@@ -1,5 +1,4 @@
-"""Validate store release notes and check or set a release train's version
-number.
+"""Check or set a release train's version number.
 
 Two trains, two numbers: `mobile` (iOS + Android share one) and `desktop`
 (macOS + Windows + Linux + ChromeOS + the browser extension share one). They move
@@ -20,33 +19,6 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
 
-MAX_STORE_CHARACTERS = 500
-# The store text is what a user reads in a list; past that it stops being read.
-# The real ceiling is MAX_STORE_CHARACTERS, which Google Play enforces — this
-# one is a shape check, loose enough to let a release that genuinely did eight
-# visible things say so.
-MAX_ENTRIES = 8
-ALLOWED_PREFIXES = ("New:", "Fixed:", "Improved:", "Changed:", "Updated:")
-FORBIDDEN_MARKETING_PHRASES = (
-    "#1",
-    "best app",
-    "best keyboard",
-    "coming soon",
-    "free for a limited time",
-)
-# The desktop train's release body is GitHub's generated notes
-# (`tools/release/lib/desktop-release.sh`). The store notes are the mobile
-# surface only, so desktop-only work never enters either What's New.
-MACOS_TERMS = ("macOS", "Mac", "Macs", "MacBook")
-# "Mac" opens ordinary English words — machine, macro, macron — so it is the one
-# term matched as a whole word. Every other term takes an open tail, which keeps
-# plurals and compounds ("Androids", "macOSX", "MacBooks") caught; the spellings
-# that tail cannot reach from "Mac" are listed above instead.
-WHOLE_WORD_ONLY_TERMS = frozenset({"Mac"})
-PLATFORM_FORBIDDEN_TERMS = {
-    "ios": ("Android", "Google Play", "Play Store", *MACOS_TERMS),
-    "android": ("App Store", "TestFlight", *MACOS_TERMS),
-}
 VERSION_PATTERN = re.compile(r"^v?(\d+\.\d+\.\d+)$")
 # The desktop train is CalVer `YYYY.M.P` after 3.9.0 (docs/architecture/desktop-release.md
 # § Version numbers). No leading zeros: Cargo reads the workspace version as
@@ -131,23 +103,8 @@ WINDOWS_WORKSPACE_VERSION_PATTERN = re.compile(
 IOS_BUILD_NUMBER = "1"
 
 
-def forbidden_term_pattern(term: str) -> str:
-    tail = "" if term in WHOLE_WORD_ONLY_TERMS else r"\w*"
-    return rf"\b{re.escape(term)}{tail}\b"
-
-
 class ReleaseNotesError(ValueError):
-    """Raised when release-note input cannot be published safely."""
-
-
-@dataclass(frozen=True)
-class PlatformNotes:
-    platform: str
-    entries: tuple[str, ...]
-
-    @property
-    def store_text(self) -> str:
-        return "\n".join(f"• {entry}" for entry in self.entries)
+    """Raised when a release train's version input or project files are unusable."""
 
 
 def normalize_version(raw_version: str) -> str:
@@ -166,74 +123,6 @@ def require_desktop_calver(version: str) -> None:
         raise ReleaseNotesError(
             f"desktop version must be YYYY.M.P — year {FIRST_DESKTOP_CALVER_YEAR} or later, "
             f"month 1-12, no leading zeros (e.g. 2026.12.0, patch 2026.12.1): {version!r}",
-        )
-
-
-def notes_path(repo_root: Path, version: str, platform: str) -> Path:
-    return repo_root / "changelog" / "store" / f"v{version}" / f"{platform}.txt"
-
-
-def load_notes(repo_root: Path, version: str, platform: str) -> PlatformNotes:
-    path = notes_path(repo_root, version, platform)
-    try:
-        raw_text = path.read_text(encoding="utf-8")
-    except FileNotFoundError as error:
-        raise ReleaseNotesError(f"missing canonical release notes: {path}") from error
-
-    entries = tuple(line.strip() for line in raw_text.splitlines() if line.strip())
-    notes = PlatformNotes(platform=platform, entries=entries)
-    validate_notes(notes, path)
-    return notes
-
-
-def check_notes(repo_root: Path, version: str) -> None:
-    """Both mobile platforms' canonical notes exist and validate."""
-    for platform in ("ios", "android"):
-        load_notes(repo_root, version, platform)
-
-
-def validate_notes(notes: PlatformNotes, path: Path | None = None) -> None:
-    label = str(path) if path is not None else notes.platform
-    if not 1 <= len(notes.entries) <= MAX_ENTRIES:
-        raise ReleaseNotesError(
-            f"{label}: expected 1-{MAX_ENTRIES} non-empty entries"
-        )
-
-    for index, entry in enumerate(notes.entries, start=1):
-        if entry.startswith(("-", "*", "•")):
-            raise ReleaseNotesError(
-                f"{label}:{index}: omit bullet markers; store formatting is generated",
-            )
-        if not entry.startswith(ALLOWED_PREFIXES):
-            allowed = ", ".join(ALLOWED_PREFIXES)
-            raise ReleaseNotesError(
-                f"{label}:{index}: entry must start with one of {allowed}"
-            )
-        if not entry.endswith((".", "!", "?")):
-            raise ReleaseNotesError(f"{label}:{index}: entry must end with punctuation")
-        if re.search(r"https?://|www\.", entry, flags=re.IGNORECASE):
-            raise ReleaseNotesError(
-                f"{label}:{index}: URLs do not belong in What's New"
-            )
-        if re.search(r"(?:#\d+|PR\s*#?\d+)", entry, flags=re.IGNORECASE):
-            raise ReleaseNotesError(f"{label}:{index}: remove issue and PR references")
-
-        lowercase_entry = entry.casefold()
-        for phrase in FORBIDDEN_MARKETING_PHRASES:
-            if phrase.casefold() in lowercase_entry:
-                raise ReleaseNotesError(
-                    f"{label}:{index}: prohibited marketing phrase {phrase!r}",
-                )
-        for term in PLATFORM_FORBIDDEN_TERMS[notes.platform]:
-            if re.search(forbidden_term_pattern(term), entry, flags=re.IGNORECASE):
-                raise ReleaseNotesError(
-                    f"{label}:{index}: {notes.platform} notes must not mention {term!r}",
-                )
-
-    if len(notes.store_text) > MAX_STORE_CHARACTERS:
-        raise ReleaseNotesError(
-            f"{label}: rendered What's New is {len(notes.store_text)} characters; "
-            f"maximum is {MAX_STORE_CHARACTERS}",
         )
 
 
@@ -832,7 +721,6 @@ def _parse_args() -> argparse.Namespace:
         )
         return subparser
 
-    add_command("check", "Validate both platforms' canonical notes")
     check_versions = add_command(
         "check-versions", "Check one release train's project versions"
     )
@@ -851,9 +739,6 @@ def _parse_args() -> argparse.Namespace:
         action="store_true",
         help="Permit a version lower than the one already in the tree",
     )
-    printer = add_command("print", "Print one platform's store text")
-    printer.add_argument("--platform", choices=("ios", "android"), required=True)
-
     return parser.parse_args()
 
 
@@ -878,19 +763,15 @@ def main() -> int:
     try:
         version = normalize_version(args.version)
         repo_root = args.repo_root.resolve()
-        if args.command == "check":
-            check_notes(repo_root, version)
-        elif args.command == "check-versions":
+        if args.command == "check-versions":
             check_project_versions(repo_root, version, args.train)
-        elif args.command == "set-versions":
+        else:
             for change in set_project_versions(
                 repo_root, version, args.train, allow_downgrade=args.allow_downgrade
             ):
                 print(change)
             if args.train == "desktop":
                 refresh_desktop_lockfiles(repo_root)
-        else:
-            print(load_notes(repo_root, version, args.platform).store_text)
     except ReleaseNotesError as error:
         print(f"error: {error}", file=sys.stderr)
         return 1

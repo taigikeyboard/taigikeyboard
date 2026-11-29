@@ -17,6 +17,8 @@ After v3.9.0, each desktop release's notes are on its [GitHub release](https://g
 
 ## Mobile — iOS + Android
 
+After v3.10.0, each mobile release's notes are on its [GitHub release](https://github.com/taigikeyboard/taigikeyboard/releases) page.
+
 - [v3.10.0](changelog/mobile-v3.10.0.md)
 - [v3.9.0](changelog/mobile-v3.9.0.md)
 - [v3.8.0](changelog/mobile-v3.8.0.md)

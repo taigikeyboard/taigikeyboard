@@ -54,4 +54,4 @@ Revisit when a shared dependency has to be bumped by hand in more than one lockf
 
 ## A release rebuilds first
 
-`/release-mobile` and `/release-desktop` (a desktop patch) run `make i18n` + `make build` themselves (and `make dict` when dictionary sources moved), and the monthly desktop train builds every package on GitHub-hosted runners from the release commit (`desktop-release.md`): the engine binaries a platform links are generated and gitignored, so nothing else can prove the shipped artifact was built from the commit being released.
+`make release-mobile` and `/release-desktop` (a desktop patch) run `make i18n` + `make build` themselves (and `make dict` when dictionary sources moved), and the monthly desktop train builds every package on GitHub-hosted runners from the release commit (`desktop-release.md`): the engine binaries a platform links are generated and gitignored, so nothing else can prove the shipped artifact was built from the commit being released.

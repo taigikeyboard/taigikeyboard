@@ -50,9 +50,9 @@ jobs:
     # cannot read them. The run waits for the environment's reviewer
     # (release-automation-roadmap.md D5).
     environment: release
-    # Desktop releases only. A mobile release published here — the mobile train
-    # ships through the stores, so there should never be one — carries no
-    # desktop installer, and the site data is the desktop train's.
+    # Desktop releases only. A mobile release (mobile-release.yml, notes only —
+    # its builds ship through the stores) carries no desktop installer, and the
+    # site data is the desktop train's.
     if: >-
       github.repository == 'taigikeyboard/taigikeyboard' &&
       (github.event_name != 'release' ||

@@ -1,0 +1,68 @@
+name: Mobile release
+
+# The GitHub release of a mobile version, made when its tag is pushed.
+#
+# `make release-mobile` tags the release commit `mobile-X.Y.Z` and pushes the
+# tag; this job publishes a GitHub release on that tag whose body is GitHub's
+# generated notes — every pull request merged since the previous `mobile-*`
+# tag. Nobody hand-writes mobile notes (docs/architecture/manual-release-notes.md
+# § Two release trains). The release carries no files: the builds go to the
+# stores by hand. It is never marked Latest, so the repository's Latest stays
+# the newest desktop release, the one the website's download links point at.
+on:
+  push:
+    tags: ['mobile-*']
+  # Backfill or re-run: a tag whose release already exists is left alone.
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Mobile tag to publish a release for (mobile-X.Y.Z)
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    name: generated notes
+    runs-on: ubuntu-latest
+    if: github.repository == 'taigikeyboard/taigikeyboard'
+    timeout-minutes: 5
+    permissions:
+      # generate-notes and release create.
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+    steps:
+      # Every tag and the commit graph (no trees or blobs), to find the
+      # previous mobile tag.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          filter: tree:0
+          persist-credentials: false
+
+      - name: Publish the release
+        run: |
+          set -euo pipefail
+          [[ "$TAG" =~ ^mobile-[0-9]+\.[0-9]+\.[0-9]+$ ]] ||
+            { echo "::error::not a mobile tag: $TAG"; exit 1; }
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            echo "::notice::release $TAG already exists; nothing to do"
+            exit 0
+          fi
+          # Named explicitly: GitHub would otherwise start from the latest
+          # release, which is a desktop one. Same rule as release-mobile.sh.
+          previous_tag="$(git describe --tags --abbrev=0 --match 'mobile-*' "$TAG^")" ||
+            { echo "::error::no mobile-* tag before $TAG to start the notes from"; exit 1; }
+          version="${TAG#mobile-}"
+          gh api --method POST "repos/$GH_REPO/releases/generate-notes" \
+            -f tag_name="$TAG" -f previous_tag_name="$previous_tag" \
+            --jq .body > "$RUNNER_TEMP/notes.md"
+          [[ -s "$RUNNER_TEMP/notes.md" ]] ||
+            { echo "::error::GitHub generated empty notes for $TAG since $previous_tag"; exit 1; }
+          gh release create "$TAG" --verify-tag --latest=false \
+            --title "TaigiKeyboard Mobile $version" --notes-file "$RUNNER_TEMP/notes.md"
+          echo "::notice::published $TAG with notes since $previous_tag"
