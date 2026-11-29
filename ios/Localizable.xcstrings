@@ -2378,7 +2378,7 @@
       }
     },
     "i18n_home_discordCommunity": {
-      "comment": "Home: last row of the Other (FAQ) section, beside the Discord logo: opens the Discord server for a question the FAQ does not answer. Matches the issue chooser's Discord entry (問題討論).",
+      "comment": "Home: last row of the Other (FAQ) section, with the external-link icon like Privacy Policy: opens the Discord server for a question the FAQ does not answer. Matches the issue chooser's Discord entry (問題討論).",
       "extractionState": "manual",
       "localizations": {
         "en": {
