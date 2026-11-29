@@ -2378,19 +2378,19 @@
       }
     },
     "i18n_home_discordCommunity": {
-      "comment": "Home: last row of the Other (FAQ) section, with the external-link icon like Privacy Policy: opens the Discord server (暗光鳥台語社) for a question the FAQ does not answer. The server name — kept in Hanji for en / ja.",
+      "comment": "Home: last row of the Other (FAQ) section, with the external-link icon like Privacy Policy: opens the Discord server (暗光鳥台語社) for a question the FAQ does not answer. The server name stays in Hanji for en / ja; only the verb is translated.",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "暗光鳥台語社"
+            "value": "Join 暗光鳥台語社"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "暗光鳥台語社"
+            "value": "暗光鳥台語社に参加"
           }
         }
       }
