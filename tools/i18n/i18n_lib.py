@@ -4,6 +4,8 @@
 # check.py compares them byte-for-byte against the committed tree. Keeping a single pure function as
 # the source of truth means the freshness gate cannot drift from the generator.
 
+from __future__ import annotations
+
 import json
 import re
 from pathlib import Path
