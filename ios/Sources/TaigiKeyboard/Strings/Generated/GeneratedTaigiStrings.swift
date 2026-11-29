@@ -3,7 +3,7 @@
 /// Hanji/TL/POJ display strings. These are product languages, not Apple bundle locales.
 enum GeneratedTaigiStrings {
     private static let hanji: [StringKey: String] = [
-        .commonCancel: "取消",
+        .commonCancel: "wololo",
         .commonOk: "好",
         .commonDelete: "刪除",
         .commonSave: "儲存",

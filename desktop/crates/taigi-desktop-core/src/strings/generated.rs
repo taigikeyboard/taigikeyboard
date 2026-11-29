@@ -529,7 +529,7 @@ pub(super) fn lookup(language: DisplayLanguage, key: StringKey) -> Option<&'stat
 
 fn hanji(key: StringKey) -> Option<&'static str> {
     Some(match key {
-        StringKey::CommonCancel => "取消",
+        StringKey::CommonCancel => "wololo",
         StringKey::CommonOk => "好",
         StringKey::CommonDelete => "刪除",
         StringKey::CommonSave => "儲存",

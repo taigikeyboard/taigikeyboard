@@ -4,7 +4,7 @@
 /// and Japanese live here alongside Hanji/TL/POJ instead of in `.lproj` bundles.
 enum GeneratedStrings {
     private static let hanji: [StringKey: String] = [
-        .commonCancel: "取消",
+        .commonCancel: "wololo",
         .commonOk: "好",
         .commonDelete: "刪除",
         .commonSave: "儲存",
