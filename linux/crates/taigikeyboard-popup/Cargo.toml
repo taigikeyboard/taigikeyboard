@@ -35,7 +35,7 @@ zbus = { workspace = true, optional = true, features = ["blocking-api"] }
 # The work area (`_NET_WORKAREA`): the screen less the desktop's panels and
 # dock, which winit does not expose. The version winit already locks.
 [target.'cfg(target_os = "linux")'.dependencies]
-x11rb = { version = "0.13", optional = true }
+x11rb = { version = "0.14", optional = true }
 
 [lib]
 path = "src/lib.rs"
