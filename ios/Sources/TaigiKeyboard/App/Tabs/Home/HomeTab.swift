@@ -88,7 +88,7 @@ struct HomeTab: View {
                     NavigationLink {
                         ContributorsView()
                     } label: {
-                        Label(lang.string(.homeContributors), systemImage: "person.3")
+                        Label(lang.string(.homeContributors), systemImage: "heart")
                     }
 
                     // Version info

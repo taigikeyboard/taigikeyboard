@@ -174,7 +174,7 @@ fun HomeScreen(
                 )
                 SettingsDivider(Modifier.padding(horizontal = 16.dp))
                 NavigationRow(
-                    icon = painterResource(R.drawable.ic_group),
+                    icon = painterResource(R.drawable.ic_favorite),
                     label = L10n.homeContributors,
                     trailingIcon = chevronRight,
                     onClick = onContributors,
