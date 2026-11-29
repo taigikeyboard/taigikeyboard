@@ -21,7 +21,7 @@ SHELL := /usr/bin/env sh
 .PHONY: build protos ios-libs android-libs macos-libs test test-crate test-changed doc dict dogfood e2e help \
         fmt lint lint-ps1 lint-rust-toolchain lint-swiftui-literals lint-agent-rule-paths lint-doc-paths lint-i18n hooks scan-secrets scan-secrets-full scan-private \
         i18n i18n-test \
-        desktop-release desktop-patch desktop-announce version-mobile version-desktop \
+        desktop-release desktop-patch desktop-announce release-mobile version-mobile version-desktop \
         windows-check windows-release desktop-check linux-check macos-rust-check web-check web-serve web-e2e \
         update-submodules
 
@@ -261,6 +261,12 @@ version-mobile version-desktop:
 	if [ -z "$$version" ]; then echo "Usage: make version-mobile <MAJOR.MINOR.PATCH> | make version-desktop <YYYY.M.P>"; exit 2; fi; \
 	python3 tools/release_notes.py set-versions --train "$(patsubst version-%,%,$@)" --version "$$version"
 
+# Prepare the mobile release of the version the tree carries: rebuild, then tag
+# `mobile-<version>` and push the tag (one y/N question before anything runs). The tag publishes the GitHub
+# release with generated notes (mobile-release.yml); store uploads stay manual.
+release-mobile:
+	bash tools/release/release-mobile.sh
+
 # ---------------------------------------------------------------------------
 # Formatting & lint — apply across all stacks (`fmt`) or check (`lint`).
 # ---------------------------------------------------------------------------
@@ -400,6 +406,7 @@ help:
 	@echo ""
 	@echo "Maintainer releases"
 	@echo "  make version-mobile 3.6.7   Set the mobile train's version (iOS + Android)"
+	@echo "  make release-mobile     Rebuild, tag mobile-<version> and push it (GitHub release follows)"
 	@echo "  make version-desktop 2026.12.0  Set the desktop train's CalVer version (macOS + Windows + Linux + ChromeOS + browser extension)"
 	@echo "  make windows-release    Build + package + stage the installer on the draft (on Windows)"
 	@echo "                          — add RELEASE_FLAGS=--skip-sign until a certificate exists"

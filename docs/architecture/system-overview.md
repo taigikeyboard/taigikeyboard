@@ -152,7 +152,7 @@ flowchart TD
 ```
 
 - Windows, Linux and Web need no `make build` step: each compiles the engine crates itself (`windows/Cargo.toml` / `linux/Cargo.toml` / `web/Cargo.toml` path deps). Host gates: `AGENTS.md` § Build & Test.
-- `make dict` must finish before `make build` when dictionary sources or syllabifier rules moved; `/release-mobile` and `/release-desktop` rerun `make i18n` + `make build` themselves.
+- `make dict` must finish before `make build` when dictionary sources or syllabifier rules moved; `make release-mobile` and `/release-desktop` rerun `make i18n` + `make build` themselves.
 
 ---
 

@@ -10,7 +10,8 @@ name: CI alerts
 # - A reusable workflow called with `uses:` fires no event of its own; its
 #   caller's run reports it.
 # - Pull-request and push runs are CI gates, not releases; cancelled runs are
-#   superseded by design. Neither alerts.
+#   superseded by design. Neither alerts — except Mobile release, whose release
+#   run is the push of its tag.
 # - `workflow_run` runs this file from the default branch only. No checkout:
 #   no repository code runs here, and run fields reach the shell only as env.
 on:
@@ -28,6 +29,7 @@ on:
       - Linux build
       - ChromeOS build
       - Browser extension build
+      - Mobile release
     types: [completed]
 
 permissions: {}
@@ -38,7 +40,8 @@ jobs:
     if: >-
       github.repository == 'taigikeyboard/taigikeyboard' &&
       contains(fromJSON('["failure", "timed_out", "startup_failure"]'), github.event.workflow_run.conclusion) &&
-      !contains(fromJSON('["pull_request", "push"]'), github.event.workflow_run.event)
+      (github.event.workflow_run.name == 'Mobile release' ||
+       !contains(fromJSON('["pull_request", "push"]'), github.event.workflow_run.event))
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     steps:
