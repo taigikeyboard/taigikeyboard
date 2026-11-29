@@ -139,6 +139,7 @@ enum StringKey: String {
     case homeSetupGuideStep2AddKeyboard = "i18n_home_setupGuideStep2AddKeyboard"
     case homeRateUs = "i18n_home_rateUs"
     case homeAboutKeyboard = "i18n_home_aboutKeyboard"
+    case homeContributors = "i18n_home_contributors"
     case homeAboutIntroProject = "i18n_home_aboutIntroProject"
     case homeAboutIntroMaintainer = "i18n_home_aboutIntroMaintainer"
     case homeWebsiteLink = "i18n_home_websiteLink"

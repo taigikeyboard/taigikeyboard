@@ -2323,6 +2323,24 @@
         }
       }
     },
+    "i18n_home_contributors": {
+      "comment": "Contributors page title and the mobile Home row (below About the Keyboard) that opens it: a grid of GitHub contributor avatars, each opening that person's GitHub profile.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Contributors"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "コントリビューター"
+          }
+        }
+      }
+    },
     "i18n_home_copyrightLine": {
       "comment": "About page footer: authorship line (desktop: beside the sponsor link; mobile has no sponsor link — App Store 3.1.1). Same in every language — a personal name carries no translation. The year is a literal, updated by hand at release time.",
       "extractionState": "manual",

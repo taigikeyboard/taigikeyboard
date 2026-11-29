@@ -55,6 +55,7 @@ fun HomeScreen(
     onUrlClick: (String) -> Unit,
     onCopyright: () -> Unit,
     onAboutDeveloper: () -> Unit,
+    onContributors: () -> Unit,
     onFaqClick: (titleKey: String, contentKeys: Array<String>) -> Unit,
 ) {
     val featureIconTint = AppStyle.warningOrange()
@@ -170,6 +171,13 @@ fun HomeScreen(
                     label = L10n.homeAboutKeyboard,
                     trailingIcon = chevronRight,
                     onClick = onAboutDeveloper,
+                )
+                SettingsDivider(Modifier.padding(horizontal = 16.dp))
+                NavigationRow(
+                    icon = painterResource(R.drawable.ic_group),
+                    label = L10n.homeContributors,
+                    trailingIcon = chevronRight,
+                    onClick = onContributors,
                 )
                 SettingsDivider(Modifier.padding(horizontal = 16.dp))
 

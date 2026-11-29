@@ -322,6 +322,25 @@
         "ja": "齒盤について"
       }
     },
+    "contributors": {
+      "comment": "Contributors page title and the mobile Home row (below About the Keyboard) that opens it: a grid of GitHub contributor avatars, each opening that person's GitHub profile.",
+      "scope": {
+        "platforms": [
+          "android",
+          "ios"
+        ],
+        "surfaces": [
+          "host"
+        ]
+      },
+      "values": {
+        "hanji": "貢獻者",
+        "tailo": "Kòng-hiàn-tsiá",
+        "poj": "Kòng-hiàn-chiá",
+        "en": "Contributors",
+        "ja": "コントリビューター"
+      }
+    },
     "aboutIntroProject": {
       "comment": "About page (all platforms), first line: what the project is. Two short paragraphs in all (USER 2026-09-20: \"the description text is too much and too long\"). Hanji authored by the USER 2026-09-20 (revised same day: paid-features + education-groups lines); tailo / poj generated 2026-09-20.",
       "scope": {

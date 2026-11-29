@@ -85,6 +85,12 @@ struct HomeTab: View {
                         Label(lang.string(.homeAboutKeyboard), systemImage: "info.circle")
                     }
 
+                    NavigationLink {
+                        ContributorsView()
+                    } label: {
+                        Label(lang.string(.homeContributors), systemImage: "person.3")
+                    }
+
                     // Version info
                     HStack {
                         Label(lang.string(.homeVersion), systemImage: "info.circle")

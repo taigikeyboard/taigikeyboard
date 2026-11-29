@@ -148,6 +148,7 @@ enum class StringKey(
     HOME_SETUP_GUIDE_STEP2_TURN_ON(R.string.i18n_home_setupGuideStep2TurnOn),
     HOME_RATE_US(R.string.i18n_home_rateUs),
     HOME_ABOUT_KEYBOARD(R.string.i18n_home_aboutKeyboard),
+    HOME_CONTRIBUTORS(R.string.i18n_home_contributors),
     HOME_ABOUT_INTRO_PROJECT(R.string.i18n_home_aboutIntroProject),
     HOME_ABOUT_INTRO_MAINTAINER(R.string.i18n_home_aboutIntroMaintainer),
     HOME_WEBSITE_LINK(R.string.i18n_home_websiteLink),

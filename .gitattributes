@@ -15,6 +15,7 @@
 #   protobuf bindings  make protos         (checked in CI: codegen-lint.yml `protos`)
 #   i18n resources     make i18n           (checked in CI: codegen-lint.yml `i18n`)
 #   dictionary         make dict
+#   contributors       make contributors
 android/app/src/main/java/com/siansiansu/taigikeyboard/engine/proto/** linguist-generated
 ios/Sources/TaigiKeyboard/Engine/Generated/** linguist-generated
 macos/Sources/TaigiInputMethodCore/DesktopCore/Generated/** linguist-generated
@@ -28,5 +29,9 @@ desktop/crates/taigi-desktop-core/src/strings/generated.rs linguist-generated
 windows/build-support/product_name_strings.rs linguist-generated
 windows/installer/Messages.iss linguist-generated
 web/src/generated/** linguist-generated
+android/app/src/main/java/com/siansiansu/taigikeyboard/ui/tabs/home/Contributors.kt linguist-generated
+android/app/src/main/res/drawable-nodpi/contributor_* linguist-generated
+ios/Sources/TaigiKeyboard/App/Tabs/Home/DetailViews/Contributors.generated.swift linguist-generated
+ios/Sources/TaigiKeyboard/App/Assets/Assets.xcassets/contributor_*.imageset/** linguist-generated
 assets/dictionaries/** linguist-generated
 dictionary/output/** linguist-generated

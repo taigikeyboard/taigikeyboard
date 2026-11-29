@@ -20,7 +20,7 @@ SHELL := /usr/bin/env sh
 
 .PHONY: build protos ios-libs android-libs macos-libs test test-crate test-changed doc dict dogfood e2e help \
         fmt lint lint-ps1 lint-rust-toolchain lint-swiftui-literals lint-agent-rule-paths lint-doc-paths lint-i18n hooks scan-secrets scan-secrets-full scan-private \
-        i18n i18n-test \
+        i18n i18n-test contributors \
         desktop-release desktop-patch desktop-announce release-mobile version-mobile version-desktop \
         windows-check windows-release desktop-check linux-check macos-rust-check web-check web-serve web-e2e \
         update-submodules
@@ -123,6 +123,11 @@ i18n:
 # Pure-Python, no Android/iOS toolchain needed — runs the same logic the platform builds compile against.
 i18n-test:
 	python3 -m unittest discover -s tools/i18n -p 'test_*.py'
+
+# Mobile Contributors page: GitHub contributors (bots excluded) + avatars into iOS + Android.
+# Needs an authenticated `gh`; rerun when someone new contributes.
+contributors:
+	python3 tools/contributors.py
 
 # Generate continuous-input dogfood test table (TL/POJ/TPS + 漢字) from the
 # built dictionary.csv. Random each run; prints to stdout for manual on-device
@@ -391,6 +396,7 @@ help:
 	@echo "  make dict               Full dictionary regeneration into assets/dictionaries/ (needs taigi-converter)"
 	@echo "  make i18n               Regenerate app-UI i18n native resources from i18n/*.json"
 	@echo "  make i18n-test          Run the i18n codegen + production-content unit tests"
+	@echo "  make contributors       Refresh the mobile Contributors page avatars from GitHub (needs gh auth)"
 	@echo "  make dogfood            Print continuous-input dogfood test table (TL/POJ/TPS + 漢字)"
 	@echo "  make e2e PLATFORM=linux End-to-end run on the Linux VM (test-mode build) + analyzer report"
 	@echo "  make e2e PLATFORM=linux-desktop  Same, inside both Linux VMs' real desktop sessions (GNOME+IBus, KDE+Fcitx5)"

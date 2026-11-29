@@ -120,6 +120,9 @@ class SettingsMainActivity : AppCompatActivity() {
                                             emptyArray(),
                                         )
                                     },
+                                    onContributors = {
+                                        startActivity(Intent(this, ContributorsActivity::class.java))
+                                    },
                                     onFaqClick = { titleKey, contentKeys ->
                                         openDetailActivity(titleKey, ContentType.FAQ, contentKeys)
                                     },
