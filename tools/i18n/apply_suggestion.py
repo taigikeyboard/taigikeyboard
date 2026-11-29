@@ -6,7 +6,7 @@
 #
 # Default mode reads the issue from $GITHUB_EVENT_PATH and writes `status` to $GITHUB_OUTPUT:
 #   skip    — the body is not a translation form (any other issue)
-#   invalid — the contributor's input was rejected; the reply for the issue is in --message-file
+#   invalid — the contributor's input was rejected; the reason goes to stderr (the run log)
 #   ok      — one value changed in place; `key`, `language`, `path` are written too, validated only
 # The text is named by the title the translate page fills in, `[i18n] <namespace>.<key> (<language>)`
 # or, for FAQ / feature text, `[i18n] content.<file>.<item id>.<field> (<language>)`;
@@ -217,18 +217,8 @@ def check_changes(repo_root: Path, source: str) -> int:
     return 0
 
 
-def rejection_comment(message: str) -> str:
-    fence = "~~~~"
-    return (
-        "This suggestion could not be applied. Edit the issue to fix it and it will be tried again.\n"
-        "這个建議無法度套用，請改 issue 內容，改好會閣試一擺。\n\n"
-        f"{fence}\n{message.replace(fence, '~ ~ ~ ~')}\n{fence}\n"
-    )
-
-
 def main() -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--message-file", type=Path)
     parser.add_argument("--check-changes", metavar="PATH")
     args = parser.parse_args()
     if args.check_changes:
@@ -239,7 +229,7 @@ def main() -> int:
         issue = event["issue"]
         outputs = apply(REPO_ROOT, issue.get("title") or "", issue.get("body") or "")
     except SuggestionError as exc:
-        args.message_file.write_text(rejection_comment(str(exc)), encoding="utf-8")
+        print(f"i18n suggestion rejected: {exc}", file=sys.stderr)
         outputs = {"status": "invalid"}
     # Every value is single-line by construction: a fixed status word, a key that names an existing text,
     # a language from PRODUCTION_LANGUAGES, a path built from both.
