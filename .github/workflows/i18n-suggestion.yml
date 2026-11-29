@@ -5,10 +5,12 @@ name: i18n suggestion
 # may not create PRs here, and an App-opened PR runs its checks (kautian-watch.yml).
 #
 # The issue title and body are untrusted: only apply_suggestion.py reads them, from the event
-# file. Nothing from them reaches a command line; the PR body and comments carry fixed text plus
-# the validated key and language. Only issues carrying the form's suggestion heading start the
-# job (test_apply_suggestion.py keeps it in step with the form); a title that no longer names
-# a text gets the script's rejection reply rather than silence.
+# file. Nothing from them reaches a command line; the PR body carries fixed text plus the
+# validated key and language. Only issues carrying the form's suggestion heading start the
+# job (test_apply_suggestion.py keeps it in step with the form).
+#
+# The job never comments on the issue: a rejected suggestion's reason is in the run log, and
+# the PR links the issue through `Closes #N`.
 #
 # An edited issue is tried again only while no PR is open for it (fixing a rejected
 # suggestion); once a PR exists the branch is the maintainer's.
@@ -35,7 +37,6 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: write
-      issues: write
       pull-requests: read
     env:
       GH_TOKEN: ${{ github.token }}
@@ -59,11 +60,7 @@ jobs:
       - name: Apply suggestion
         id: apply
         if: steps.existing.outputs.open == '0'
-        run: python3 tools/i18n/apply_suggestion.py --message-file "$RUNNER_TEMP/message.md"
-
-      - name: Reply to a rejected suggestion
-        if: steps.apply.outputs.status == 'invalid'
-        run: gh issue comment "$NUMBER" --repo "$GITHUB_REPOSITORY" --body-file "$RUNNER_TEMP/message.md"
+        run: python3 tools/i18n/apply_suggestion.py
 
       - name: Regenerate and push branch
         id: push
@@ -115,16 +112,3 @@ jobs:
           url=$(GH_TOKEN="$APP_TOKEN" gh pr create --repo "$GITHUB_REPOSITORY" --base main --head "$BRANCH" \
             --title "fix(i18n): $KEY ($LANGUAGE) wording" --body "$body")
           echo "$url" >> "$GITHUB_STEP_SUMMARY"
-          gh issue comment "$NUMBER" --repo "$GITHUB_REPOSITORY" --body "Thanks! A pull request is open for review: $url
-          Edits to this issue are not applied while it is open. Comment on the pull request instead.
-
-          多謝！已經開 PR 等審查：$url
-          PR 開咧的時陣，改這个 issue 袂閣套用，有欲改的請佇 PR 留言。"
-
-      # A failure after validation (generator, push, PR) is ours, not the contributor's: say so
-      # instead of leaving the issue silent. The red run is in the Actions tab.
-      - name: Report an internal failure
-        if: failure() && steps.apply.outputs.status == 'ok'
-        run: |
-          gh issue comment "$NUMBER" --repo "$GITHUB_REPOSITORY" --body "Something went wrong on our side while applying this suggestion. The maintainer will look into it, so there is nothing to change here.
-          套用這个建議的時出問題，毋是你的錯，維護者會處理。"

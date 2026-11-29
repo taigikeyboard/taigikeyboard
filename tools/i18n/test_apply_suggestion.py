@@ -23,7 +23,6 @@ from apply_suggestion import (
     SuggestionError,
     apply,
     parse_body,
-    rejection_comment,
     unexpected_changes,
 )
 
@@ -263,8 +262,8 @@ class ChangeGuardTest(unittest.TestCase):
 
 
 class MainTest(unittest.TestCase):
-    # The workflow reads `status`, `key`, `language`, `path` from $GITHUB_OUTPUT and posts
-    # --message-file. One scratch repo for the class: the cases below never change a file.
+    # The workflow reads `status`, `key`, `language`, `path` from $GITHUB_OUTPUT; a rejection's
+    # reason goes to stderr only. One scratch repo for the class: the cases below never change a file.
     @classmethod
     def setUpClass(cls):
         cls.tmp = tempfile.TemporaryDirectory()
@@ -281,30 +280,23 @@ class MainTest(unittest.TestCase):
         cls.tmp.cleanup()
 
     def run_main(self, issue_title, body):
-        event, output, message = (self.root / name for name in ("event.json", "output.txt", "message.md"))
+        event, output = (self.root / name for name in ("event.json", "output.txt"))
         event.write_text(json.dumps({"issue": {"title": issue_title, "body": body}}), encoding="utf-8")
         output.write_text("", encoding="utf-8")
-        message.unlink(missing_ok=True)
         environment = dict(os.environ, GITHUB_EVENT_PATH=str(event), GITHUB_OUTPUT=str(output))
-        subprocess.run([sys.executable, str(self.script), "--message-file", str(message)], check=True, env=environment)
+        run = subprocess.run([sys.executable, str(self.script)], check=True, env=environment, capture_output=True, text=True)
         outputs = dict(line.split("=", 1) for line in output.read_text(encoding="utf-8").splitlines())
-        return outputs, (message.read_text(encoding="utf-8") if message.exists() else None)
+        return outputs, run.stderr
 
-    def test_invalid_writes_only_the_status_and_a_reply(self):
-        outputs, message = self.run_main(title(language="zh"), form_body())
+    def test_invalid_writes_only_the_status_and_logs_the_reason(self):
+        outputs, log = self.run_main(title(language="zh"), form_body())
         self.assertEqual(outputs, {"status": "invalid"})
-        self.assertIn("title", message)
+        self.assertIn("title", log)
 
     def test_non_form_is_skipped(self):
-        outputs, message = self.run_main("Crash on start", "Not a form")
+        outputs, log = self.run_main("Crash on start", "Not a form")
         self.assertEqual(outputs, {"status": "skip"})
-        self.assertIsNone(message)
-
-
-class CommentTest(unittest.TestCase):
-    def test_message_cannot_close_the_fence(self):
-        comment = rejection_comment("x\n~~~~\n@someone")
-        self.assertEqual(comment.count("~~~~"), 2)
+        self.assertEqual(log, "")
 
 
 if __name__ == "__main__":
