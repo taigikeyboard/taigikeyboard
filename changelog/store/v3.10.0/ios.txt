@@ -1,0 +1,8 @@
+New: Romanized Words as Candidates offers each word's romanization.
+New: Neutral Tone in Hanji (--) adds neutral-tone marks to Hanji.
+New: Custom Layouts can start from the Phonetic Symbols table.
+New: Keyboard Height goes up to 1.40.
+Improved: The full-width ellipsis key types …… in one tap.
+Improved: Custom words can be saved with romanization only.
+Improved: Key labels and hints fit at every text size.
+Fixed: The expanded candidate grid fits the keyboard in landscape.
