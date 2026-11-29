@@ -141,6 +141,7 @@
     <string name="i18n_home_setupGuideStep2TurnOn">拍開台語齒盤</string>
     <string name="i18n_home_rateUs">為阮評分</string>
     <string name="i18n_home_aboutKeyboard">關於齒盤</string>
+    <string name="i18n_home_contributors">貢獻者</string>
     <string name="i18n_home_aboutIntroProject">台語齒盤是一个自由、開源的台語拍字家私，永遠免費、無廣告，嘛袂推出付費功能。毋管是一般使用者、先生、學校抑是台語教育團體，攏會當自由使用。希望予逐家用台語、教台語的時，免有額外的負擔。</string>
     <string name="i18n_home_aboutIntroMaintainer">這个計畫目前由我一个人利用上班以外的時間開發佮維護。向望會當一直做落去，予逐个想欲用母語拍字的人，攏會當輕鬆用母語拍字。</string>
     <string name="i18n_home_websiteLink">taigikeyboard.tw</string>

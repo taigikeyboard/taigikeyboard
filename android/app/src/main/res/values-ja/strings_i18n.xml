@@ -141,6 +141,7 @@
     <string name="i18n_home_setupGuideStep2TurnOn">台湾語キーボードをオンにする</string>
     <string name="i18n_home_rateUs">評価する</string>
     <string name="i18n_home_aboutKeyboard">齒盤について</string>
+    <string name="i18n_home_contributors">コントリビューター</string>
     <string name="i18n_home_aboutIntroProject">台語齒盤は、自由でオープンソースの台湾語入力ツールです。ずっと無料で、広告もなく、有料機能を出すこともありません。一般の利用者、先生、学校、台湾語教育団体のどなたでも自由に使えます。台湾語を使うとき、教えるときに、余計な負担がないことを願っています。</string>
     <string name="i18n_home_aboutIntroMaintainer">このプロジェクトは現在、私一人が本業以外の時間で開発と保守を行っています。これからも続けていき、母語で入力したいすべての人が、気軽に母語で入力できることを願っています。</string>
     <string name="i18n_home_websiteLink">taigikeyboard.tw</string>

@@ -101,6 +101,9 @@ jobs:
       - name: Release-notes tool tests
         run: python tools/release_notes_test.py
 
+      - name: Contributors generator tests
+        run: python tools/contributors_test.py
+
       - name: Kautian watch tests
         run: python -m pytest tools/kautian_watch_test.py -q
 

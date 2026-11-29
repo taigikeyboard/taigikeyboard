@@ -280,6 +280,8 @@ object L10n {
         @Composable get() = stringRes(StringKey.HOME_RATE_US)
     val homeAboutKeyboard: String
         @Composable get() = stringRes(StringKey.HOME_ABOUT_KEYBOARD)
+    val homeContributors: String
+        @Composable get() = stringRes(StringKey.HOME_CONTRIBUTORS)
     val homeAboutIntroProject: String
         @Composable get() = stringRes(StringKey.HOME_ABOUT_INTRO_PROJECT)
     val homeAboutIntroMaintainer: String

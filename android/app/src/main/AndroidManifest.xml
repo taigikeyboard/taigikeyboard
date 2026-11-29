@@ -79,6 +79,16 @@
             android:parentActivityName="com.siansiansu.taigikeyboard.settings.SettingsMainActivity"
             android:exported="false"/>
 
+        <!-- Contributors Activity -->
+        <activity
+            android:name="com.siansiansu.taigikeyboard.settings.ContributorsActivity"
+            android:icon="@mipmap/ic_launcher"
+            android:label="@string/i18n_home_contributors"
+            android:roundIcon="@mipmap/ic_launcher_round"
+            android:theme="@style/SettingsTheme"
+            android:parentActivityName="com.siansiansu.taigikeyboard.settings.SettingsMainActivity"
+            android:exported="false"/>
+
         <!-- Detail Activity -->
         <activity
             android:name="com.siansiansu.taigikeyboard.settings.DetailActivity"
