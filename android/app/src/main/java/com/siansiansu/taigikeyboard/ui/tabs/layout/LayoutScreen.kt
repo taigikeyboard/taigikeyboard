@@ -224,9 +224,9 @@ fun LayoutScreen(
                                                 context.startActivity(LayoutEditorActivity.editIntent(context, layout.id))
                                             },
                                         )
-                                        // The chooser leaves the app: the one link icon (ui-style-guide § External links).
+                                        // Text only, like the menu's other items (ui-style-guide § External links exception).
                                         add(
-                                            GalleryCardAction(L10n.layoutShare, isExternal = true) {
+                                            GalleryCardAction(L10n.layoutShare) {
                                                 shareLayoutLink(context, CustomLayoutLink.url(layout))
                                             },
                                         )
