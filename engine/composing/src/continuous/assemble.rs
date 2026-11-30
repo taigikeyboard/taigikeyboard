@@ -5,7 +5,9 @@ use super::partial_prefix::fetch_via_lexicon_partial_inner;
 use super::recase::{
     recase_all, recase_hanji, recase_roman, recase_tl_as_poj_display, shows_poj_roman_in_hanji,
 };
-use super::walk::{synth_consumed_span, synth_cut, walker_slot0, SynthCut};
+use super::walk::{
+    sentence_roman_with_khinsiann_spaces, synth_consumed_span, synth_cut, walker_slot0, SynthCut,
+};
 
 use crate::shadow::{build_continuous_keys, build_partial_prefix_key, ContinuousKeys};
 use lexicon::dictionary_reader::NO_ROWID;
@@ -217,8 +219,10 @@ pub(crate) fn assemble_candidates(
     let khinsiann_in_hanji = config.khinsiann_in_hanji;
     let raw_leading_run = crate::nailed::typed_separator_run(raw);
     let hanji_leading_literal = if at_buffer_start { raw_leading_run } else { "" };
+    let roman_leading_khinsiann =
+        crate::nailed::typed_leading_khinsiann(raw, prev_in_neutral, !at_buffer_start);
     let leading_khinsiann = if khinsiann_in_hanji {
-        crate::nailed::typed_leading_khinsiann(raw, prev_in_neutral, !at_buffer_start)
+        roman_leading_khinsiann
     } else {
         phonetics::api::LeadingKhinsiann::None
     };
@@ -307,6 +311,10 @@ pub(crate) fn assemble_candidates(
         // Whether that slot is a sentence the walker composed from several
         // edges, not one word: the only slot a picked extension may take.
         let mut walker_slot0_is_sentence = false;
+        // Index of an unpromoted multi-edge walker sentence in `candidates`
+        // (Step 5 uses this to apply prepended-khinsiann roman hyphenation per
+        // edge rather than across untyped inter-word boundaries).
+        let mut walker_sentence_idx: Option<usize> = None;
         // Whether a block was appended after the first sorted one (the §35
         // bare merge, Step 4b, Step 4c) — the only case Step 4d must re-sort,
         // along with a one-word path the walker placed at slot 0.
@@ -602,6 +610,9 @@ pub(crate) fn assemble_candidates(
                         });
                         c.insert(0, slot0);
                         walker_slot0_len = 1;
+                        if composed_from_edges && promote_idx.is_none() && exact_idx.is_none() {
+                            walker_sentence_idx = Some(0);
+                        }
                         // A one-word path is one word like any other row, so it
                         // joins the twelve stages (ranking-lab proposal, 2026-11):
                         // a word picked through the abbreviation `kip` can pass
@@ -813,10 +824,13 @@ pub(crate) fn assemble_candidates(
             if walker_slot0_is_sentence && picked_extension_outranks_sentence(&candidates, raw_len)
             {
                 candidates.swap(0, 1);
+                if walker_sentence_idx == Some(0) {
+                    walker_sentence_idx = Some(1);
+                }
             }
         }
-        // ---- Step 5: presentation pass (typed separators, POJ render,
-        // Syllable Separator, ⁿ case).
+        // ---- Step 5: presentation pass (prepended-khinsiann roman space
+        // hyphenation, typed separators, POJ render, Syllable Separator, ⁿ case).
         // §55 — the separator at every typed boundary is the one the user
         // typed (`phonetics::api::render_typed_separators`). `roman` only:
         // `display_text` / `canonical_tl` keep the record's form, so the
@@ -827,6 +841,45 @@ pub(crate) fn assemble_candidates(
         // the rendered dedupe; TL / POJ short-circuit (the walk itself
         // refuses TPS / English).
         let mut typed_separators_rendered = false;
+        // Prepended khinsiann (`--` or continuing `-`) replaces internal
+        // dictionary word spaces with `-` on `roman` regardless of
+        // `khinsiann_in_hanji` (and before §55, leading prefix, POJ, Syllable
+        // Separator, and dedupe). Multi-edge walker sentences apply this per
+        // edge so untyped boundaries stay spaced.
+        if matches!(
+            mode,
+            phonetics::InputMode::Tl | phonetics::InputMode::Poj | phonetics::InputMode::Tps
+        ) {
+            if let (Some(idx), Some(continuous_keys), Some(cut)) = (
+                walker_sentence_idx,
+                continuous_keys.as_ref(),
+                synth.as_ref(),
+            ) {
+                if let Some(roman) = sentence_roman_with_khinsiann_spaces(
+                    raw,
+                    continuous_keys,
+                    cut,
+                    prev_in_neutral,
+                    at_buffer_start,
+                ) {
+                    candidates[idx].roman = roman;
+                    typed_separators_rendered = true;
+                }
+            }
+            if roman_leading_khinsiann != phonetics::api::LeadingKhinsiann::None {
+                for (idx, cand) in candidates.iter_mut().enumerate() {
+                    if Some(idx) == walker_sentence_idx {
+                        continue;
+                    }
+                    if let std::borrow::Cow::Owned(roman) =
+                        phonetics::api::hyphenate_roman_spaces(&cand.roman)
+                    {
+                        cand.roman = roman;
+                        typed_separators_rendered = true;
+                    }
+                }
+            }
+        }
         if let Some(continuous_keys) = continuous_keys
             .as_ref()
             .filter(|k| !k.hyphen_runs.is_empty())

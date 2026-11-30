@@ -314,7 +314,8 @@ pub(crate) fn typed_leading_khinsiann(
 }
 
 /// Whether the last segment of `nailed` ended inside an open neutral-tone
-/// span (no word-space reset after its neutral marker).
+/// span (prepended words stay open; non-prepended words reset on a word space
+/// after their last `--`).
 pub(crate) fn nailed_ends_in_khinsiann(nailed: &[NailedSegment]) -> bool {
     let mut in_neutral = false;
     for (idx, seg) in nailed.iter().enumerate() {

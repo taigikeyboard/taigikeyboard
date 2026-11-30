@@ -110,6 +110,41 @@ pub fn apply_leading_typed_separator<'a>(
     std::borrow::Cow::Owned(out)
 }
 
+/// Replace internal ASCII word spaces in a romanization word or phrase with `-`
+/// when entering an explicit neutral-tone span (`kuí kang` → `kuí-kang`,
+/// `pàng tāng-lāi` → `pàng-tāng-lāi`, `káu--ge̍h tiông-iông` →
+/// `káu--ge̍h-tiông-iông`), so prepending `--` joins the whole word rather than
+/// resetting at dictionary word boundaries. A space beside an existing `-`
+/// (`khì --ah` → `khì--ah`) drops instead of stacking hyphens; leading/trailing
+/// spaces stay as-is, and space-free inputs borrow without allocating.
+pub fn hyphenate_roman_spaces<'a>(roman: &'a str) -> std::borrow::Cow<'a, str> {
+    if !roman.contains(' ') {
+        return std::borrow::Cow::Borrowed(roman);
+    }
+    let mut out = String::with_capacity(roman.len());
+    let mut chars = roman.chars().peekable();
+    while let Some(c) = chars.next() {
+        if c != ' ' {
+            out.push(c);
+            continue;
+        }
+        let mut space_count = 1usize;
+        while chars.next_if_eq(&' ').is_some() {
+            space_count += 1;
+        }
+        if out.is_empty() || chars.peek().is_none() {
+            out.extend(std::iter::repeat_n(' ', space_count));
+        } else if !out.ends_with('-') && chars.peek() != Some(&'-') {
+            out.push('-');
+        }
+    }
+    if out == roman {
+        std::borrow::Cow::Borrowed(roman)
+    } else {
+        std::borrow::Cow::Owned(out)
+    }
+}
+
 /// Syllable Separator (`AppConfig.syllable_separator`, `behavioral-invariants.md`
 /// §49) — the rendered form of a dictionary-supplied romanization with each
 /// run of `-` rewritten by [`push_syllable_joiner_run`]: `joiner` `""` (None)
@@ -308,6 +343,32 @@ mod tests {
             apply_leading_typed_separator("ah", ""),
             Cow::Borrowed("ah")
         ));
+    }
+
+    #[test]
+    fn hyphenate_roman_spaces_replaces_internal_word_spaces_only() {
+        use std::borrow::Cow;
+        assert!(matches!(
+            hyphenate_roman_spaces("tshut-lâi"),
+            Cow::Borrowed("tshut-lâi")
+        ));
+        assert!(matches!(hyphenate_roman_spaces(""), Cow::Borrowed("")));
+        assert!(matches!(
+            hyphenate_roman_spaces(" kuí "),
+            Cow::Borrowed(" kuí ")
+        ));
+        assert_eq!(hyphenate_roman_spaces("kuí kang"), "kuí-kang");
+        assert_eq!(hyphenate_roman_spaces("pàng tāng-lāi"), "pàng-tāng-lāi");
+        assert_eq!(hyphenate_roman_spaces("tâi-pak lâng"), "tâi-pak-lâng");
+        assert_eq!(
+            hyphenate_roman_spaces("káu--ge̍h tiông-iông"),
+            "káu--ge̍h-tiông-iông"
+        );
+        assert_eq!(hyphenate_roman_spaces("iōng sai--ê"), "iōng-sai--ê");
+        assert_eq!(hyphenate_roman_spaces("--kuí kang"), "--kuí-kang");
+        assert_eq!(hyphenate_roman_spaces("khì --ah"), "khì--ah");
+        assert_eq!(hyphenate_roman_spaces("a  b"), "a-b");
+        assert_eq!(hyphenate_roman_spaces(" kuí kang "), " kuí-kang ");
     }
 }
 

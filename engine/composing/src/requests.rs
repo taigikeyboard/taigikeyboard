@@ -316,7 +316,8 @@ pub(crate) struct Listed {
     /// the §42 split draws Hanji rows as Hanji cells only.
     pub(crate) roman_twins: bool,
     /// Whether the nailed segment immediately before `segment_raw` ended inside
-    /// an open neutral-tone span (`khinsiann_in_hanji` enabled).
+    /// an open neutral-tone span (used unconditionally for romanization; Hanji
+    /// rendering additionally gates on `khinsiann_in_hanji`).
     pub(crate) prev_in_neutral: bool,
     /// Whether `segment_raw` starts at the very beginning of the composition
     /// (nothing nailed and not a mid-tail word list).
@@ -386,14 +387,13 @@ fn listing_buffer(engine: &Engine, config: &AppConfig) -> Option<ListingBuffer> 
         Some(WordListStart::LastNailed) => buffer_input_mode(&listed, config),
         _ => buffer_input_mode(tail, config),
     };
-    let prev_in_neutral = config.khinsiann_in_hanji
-        && match word_list_start {
-            Some(WordListStart::LastNailed) => {
-                crate::nailed::nailed_ends_in_khinsiann(&nailed[..nailed.len().saturating_sub(1)])
-            }
-            Some(WordListStart::InTail(start)) if start > 0 => false,
-            _ => crate::nailed::nailed_ends_in_khinsiann(nailed),
-        };
+    let prev_in_neutral = match word_list_start {
+        Some(WordListStart::LastNailed) => {
+            crate::nailed::nailed_ends_in_khinsiann(&nailed[..nailed.len().saturating_sub(1)])
+        }
+        Some(WordListStart::InTail(start)) if start > 0 => false,
+        _ => crate::nailed::nailed_ends_in_khinsiann(nailed),
+    };
     let at_buffer_start = nailed.is_empty() && list_start == 0;
     Some(ListingBuffer {
         tail: tail.clone(),
