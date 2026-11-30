@@ -133,13 +133,9 @@ struct LayoutTab: View {
                 Button(lang.string(.themeCardMenuApply)) { apply(layout) }
                 Button(lang.string(.commonEdit)) { editorRoute = .edit(layout) }
                 if let url = shareLinks[layout.id] {
-                    // The share sheet leaves the app: the one link icon (ui-style-guide § Links).
+                    // Text only, like the menu's other items (ui-style-guide § External links exception).
                     ShareLink(item: url) {
-                        Label {
-                            Text(lang.string(.layoutShare))
-                        } icon: {
-                            Image(latinSystemName: "arrow.up.forward.square")
-                        }
+                        Text(lang.string(.layoutShare))
                     }
                 }
                 if canAddLayout {

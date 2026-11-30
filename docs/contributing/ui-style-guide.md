@@ -57,6 +57,8 @@ Intentional divergence — each platform keeps its native toggle: Android Materi
 
 Every action that leaves the app (web page, share sheet, email) uses the one link icon: iOS `arrow.up.forward.square`, Android `TaigiIcons` `Icons.AutoMirrored.Outlined.OpenInNew`. A leading glyph may name the destination (envelope for email); the trailing link icon stays. In-app actions (Copy, Export via the file exporter) use their own icons.
 
+Exception: a card's overflow menu (custom theme / layout) keeps every item text only, Share included (maintainer, 2026-12-01).
+
 Exception: a link inline in a footnote line (attribution, copyright) drops the icon and takes the surrounding text's style and colour. None ships today; a new one follows the project site's footer (`taigi-converter/index.html`).
 
 ## Grouping
