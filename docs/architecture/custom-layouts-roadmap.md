@@ -116,7 +116,7 @@ Decisions (maintainer, 2026-12-01): the link is the layout (no file, no server s
 | 5 | iOS — TPS layouts (record, places without a digit row, TPS slot, Phonetic Symbols use, TPS tray) | Merged #1174 `430e9f685` |
 | 6 | Android — TPS layouts on the same record | Merged #1176 `f0b4438ed` |
 | 7 | iOS — Share link + import from pasted link + cross-platform fixture | Merged #1203 `01614c016` |
-| 8 | Android — Share link + import, same fixture | Pending |
+| 8 | Android — Share link + import, same fixture | Merged #1204 `7c71326b8` |
 | 9 | Website — `/layout/` preview page | Pending |
 | 10 | Website + workflow — issue form, validation, bot PR, `/layouts/` gallery | Pending |
 
