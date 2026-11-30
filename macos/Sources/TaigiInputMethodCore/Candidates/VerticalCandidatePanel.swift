@@ -267,8 +267,8 @@ final class VerticalCandidatePanel: CandidateBasePanel {
 
         // Width: the rows the opening viewport shows set it; the rest join
         // as the viewport reaches them.
-        primaryWidths = cells.map { metrics.measurePrimaryWidth($0.text) }
-        annotationWidths = cells.map { metrics.annotationWidth($0.annotation) }
+        primaryWidths = cells.map { metrics.measurePrimaryWidth($0) }
+        annotationWidths = cells.map { metrics.annotationWidth($0) }
         revealedRows = rowsIntersectingViewport(minY: 0, height: windowHeight)
         let geometry = resolveWidth()
         rowsContainer.frame.size = NSSize(width: geometry.itemWidth, height: naturalContentHeight)

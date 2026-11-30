@@ -220,7 +220,7 @@ final class VerticalCandidateRowMaterialisationTests: XCTestCase {
               let candidate = labels.first(where: { $0.stringValue == "汗" })
         else { return XCTFail("row 0 is built with both scripts") }
         XCTAssertGreaterThanOrEqual(
-            candidate.frame.width, panel.metrics.measurePrimaryWidth("舅仔"),
+            candidate.frame.width, panel.metrics.measurePrimaryWidth(CandidateCellContent(text: "舅仔", annotation: nil)),
             "the revealed tail widened the column every row shares",
         )
         XCTAssertGreaterThanOrEqual(

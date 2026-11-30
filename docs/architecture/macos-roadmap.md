@@ -228,9 +228,29 @@ through `Prepare` (`macos-desktop-core-roadmap.md` P6).
   `ExpandedGridLayout`, `CandidatePanelPositioning`, `ScreenLookup`) is
   value-typed and unit-tested; AppKit layout / scroll / animation are
   dogfood-gated. Presentation keys (`candidateLayout`,
-  `candidateAppearanceMode`, `candidateTextSize`, `fontType`) sit beside the
-  store's macOS-only keys, not in `EngineSettings`.
-  `candidateTextSize` is the window's one size knob (`candidateWindowSize` is retired).
+  `candidateAppearanceMode`, the Appearance rows below, `fontType`) sit beside
+  the store's macOS-only keys, not in `EngineSettings`.
+  The Appearance pane carries the Linux row set (§ L4 of `linux-roadmap.md`)
+  under desktop-core's spellings: a primary and a secondary text size
+  (`hanjiFontSize` / `romanFontSize`, points, 10–48), the air
+  (`candidateWindowPadding`, a cell's side padding; the vertical air and the
+  Tahoe separator inset keep the ladder's ratios to it), the corner radius
+  (`candidateCornerRadius`), the highlight fill (`candidateHighlightFill`, five
+  steps 0–100: 100 meets the window's edge, 0 is the text's own box) and the
+  color theme (`candidateColorTheme`; Sakura … Catppuccin are desktop-core's
+  swatches, Custom reveals four colors, a theme paints an opaque backdrop and
+  forces the appearance its background reads as). Default is the native
+  window, and every chrome row left untouched keeps it — the air follows the
+  primary size, the corners and highlight are the generation's own, the colors
+  the system's (`CandidateAppearance`) — so the rows show the native value
+  until the user steps away from it. The typefaces stay in Manage Fonts, where
+  a Hanji / Romanization switch picks which script the table chooses for; the
+  romanization's four keys (`romanFontType` …) are absent until picked, and
+  absent draws in the Hanji typeface. `candidateTextSize`, the one size knob,
+  is retired (2026-11-30): a stored step carries over at launch to the two
+  sizes that draw the same window (`RetiredSettingsCleanup`, metrics pinned
+  equal in `RetiredSettingsCleanupTests`); `candidateWindowSize` was retired
+  before it.
   One private-API carve-out survives, guarded by `responds(to:)`: upstream's
   `_adaptiveAppearance` KVC on `NSGlassEffectView`. The
   `candidateWindowStyle` override was removed (asymmetric below

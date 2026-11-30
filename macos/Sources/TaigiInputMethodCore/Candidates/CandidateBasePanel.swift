@@ -34,8 +34,6 @@ class CandidateBasePanel: NSPanel, CandidateWindowDragging {
     /// The layouts' canvas, origin at the top-left like the layouts think.
     let contentContainer = FlippedContainerView()
 
-    static let sequoiaCornerRadius: CGFloat = 6
-
     /// Upstream's display cap, kept on purpose: a continuous fetch can answer
     /// with a very long tail of low-rank candidates, and a window that tries to
     /// build a cell for every one of them pays for candidates nobody will page
@@ -88,7 +86,11 @@ class CandidateBasePanel: NSPanel, CandidateWindowDragging {
         self.style = style
         configuredMetrics = metrics
         self.metrics = metrics
-        backdrop = CandidateBackdrop.make(style: style)
+        backdrop = CandidateBackdrop.make(
+            style: style,
+            fill: metrics.appearance.colors?.background,
+            translucent: metrics.appearance.isTranslucent,
+        )
         super.init(
             contentRect: .zero,
             // Non-activating is what keeps the host's caret blinking and its
@@ -148,13 +150,18 @@ class CandidateBasePanel: NSPanel, CandidateWindowDragging {
     // MARK: - Theme
 
     /// Re-resolves the highlight colour for the current accent and host, and
-    /// repaints every cell with it.
+    /// repaints every cell with it. A color theme's highlighted background
+    /// replaces the accent outright — it is the color the user picked.
     func syncTheme() {
-        highlightColor = CandidateAccentColor.shared.highlightColor(
-            style: style,
-            hostBundleIdentifier: hostBundleIdentifier,
-            appearance: effectiveAppearance,
-        )
+        if let colors = configuredMetrics.appearance.colors {
+            highlightColor = CandidateColors.color(colors.selectedBackground)
+        } else {
+            highlightColor = CandidateAccentColor.shared.highlightColor(
+                style: style,
+                hostBundleIdentifier: hostBundleIdentifier,
+                appearance: effectiveAppearance,
+            )
+        }
         for item in allItemViews {
             item.highlightColor = highlightColor
         }
@@ -218,8 +225,11 @@ class CandidateBasePanel: NSPanel, CandidateWindowDragging {
         self.hostBundleIdentifier = hostBundleIdentifier
         // Nil resolves against the system — the Automatic behaviour. Set before
         // `syncTheme` below, whose Tahoe correction reads the effective
-        // appearance this assignment decides.
-        appearance = forcedAppearance
+        // appearance this assignment decides. A color theme forces the one its
+        // background reads as, so the system-drawn parts — separators, the
+        // chevron, the page arrows — stay legible on the fill whatever the
+        // light / dark choice.
+        appearance = configuredMetrics.appearance.colors?.appearance ?? forcedAppearance
         setFrame(
             CandidatePanelPositioning.frame(
                 anchoredTo: caretRect,
@@ -433,19 +443,28 @@ class CandidateBasePanel: NSPanel, CandidateWindowDragging {
         false
     }
 
+    /// The radius the window rounds to: the user's, or this generation's
+    /// native one (`CandidateMetrics.containerCornerRadius(for:)`). Unclamped.
+    var windowCornerRadius: CGFloat {
+        metrics.containerCornerRadius(for: style)
+    }
+
+    /// Whether the paging edge is drawn as a half-height pill: what the
+    /// layout wants, on the native corners only — a radius the user set is
+    /// the window's one radius, paged or not.
+    var drawsPillCorners: Bool {
+        wantsPillCorners && metrics.appearance.cornerRadius == nil
+    }
+
     /// Re-applies the corner mask for the current frame size and page state.
     func updateCorners() {
         let size = frame.size
         guard size.width > 0, size.height > 0 else { return }
-        if wantsPillCorners {
+        if drawsPillCorners {
             applyPillCorners(size: size)
             return
         }
-        let radius: CGFloat = switch style {
-        case .sequoia: Self.sequoiaCornerRadius
-        case .tahoe: tahoeCornerRadius(for: size)
-        }
-        backdrop.applyUniformCorners(size: size, radius: radius)
+        backdrop.applyUniformCorners(size: size, radius: clampedCornerRadius(for: size))
     }
 
     /// The shape a paged window's turning edge takes: Sequoia rounds only the
@@ -456,17 +475,17 @@ class CandidateBasePanel: NSPanel, CandidateWindowDragging {
         case .sequoia:
             backdrop.applyAsymmetricCorners(
                 size: size,
-                leftRadius: Self.sequoiaCornerRadius,
+                leftRadius: windowCornerRadius,
                 rightRadius: size.height / 2,
             )
         case .tahoe:
-            backdrop.applyUniformCorners(size: size, radius: tahoeCornerRadius(for: size))
+            backdrop.applyUniformCorners(size: size, radius: clampedCornerRadius(for: size))
         }
     }
 
-    /// The window's Tahoe radius, held to what this window can round.
-    private func tahoeCornerRadius(for size: NSSize) -> CGFloat {
-        CandidateMetrics.cornerRadius(metrics.tahoeContainerCornerRadius, fitting: size)
+    /// The window's radius, held to what this window can round.
+    private func clampedCornerRadius(for size: NSSize) -> CGFloat {
+        CandidateMetrics.cornerRadius(windowCornerRadius, fitting: size)
     }
 }
 

@@ -281,19 +281,32 @@ final class SettingsStoreTests: XCTestCase {
         let store = makeStore()
         userDefaults.set(AppearanceMode.dark.rawValue, forKey: SettingsStore.Keys.appearanceMode.name)
         userDefaults.set(CandidateLayout.horizontal.rawValue, forKey: SettingsStore.Keys.candidateLayout.name)
-        userDefaults.set(CandidateSizeChoice.small.rawValue, forKey: SettingsStore.Keys.candidateSize.name)
         userDefaults.set(
             CandidateDisplayMode.romanOnly.rawValue,
             forKey: SettingsStore.Keys.candidateDisplayMode.name,
         )
+        userDefaults.set(23, forKey: SettingsStore.Keys.primaryFontSize.name)
+        userDefaults.set(11, forKey: SettingsStore.Keys.secondaryFontSize.name)
+        userDefaults.set(6, forKey: SettingsStore.Keys.candidatePadding.name)
+        userDefaults.set(0, forKey: SettingsStore.Keys.candidateCornerRadius.name)
+        userDefaults.set(50, forKey: SettingsStore.Keys.candidateHighlightFill.name)
+        store.applyCandidateColorTheme(.sakura)
 
         store.resetAppearanceSettings()
 
         XCTAssertEqual(store.appearanceMode, SettingsStore.Keys.appearanceMode.defaultValue)
         XCTAssertEqual(store.candidateLayout, SettingsStore.Keys.candidateLayout.defaultValue)
         XCTAssertEqual(store.candidateDisplayMode, SettingsStore.Keys.candidateDisplayMode.defaultValue)
-        XCTAssertEqual(store.candidateSize, SettingsStore.Keys.candidateSize.defaultValue)
-        XCTAssertNil(userDefaults.object(forKey: SettingsStore.Keys.candidateSize.name), "removed, not written")
+        XCTAssertEqual(store.candidateAppearance, CandidateAppearance.native)
+        for key in [
+            SettingsStore.Keys.primaryFontSize.name, SettingsStore.Keys.secondaryFontSize.name,
+            SettingsStore.Keys.candidatePadding.name, SettingsStore.Keys.candidateCornerRadius.name,
+            SettingsStore.Keys.candidateHighlightFill.name, SettingsStore.Keys.candidateColorTheme.name,
+            SettingsStore.Keys.candidateTextColor.name, SettingsStore.Keys.candidateSelectedTextColor.name,
+            SettingsStore.Keys.candidateBackgroundColor.name, SettingsStore.Keys.candidateSelectedBackgroundColor.name,
+        ] {
+            XCTAssertNil(userDefaults.object(forKey: key), "\(key) removed, not written")
+        }
     }
 
     /// The typeface is Manage Fonts', not Appearance's: a pane's reset restores the rows
@@ -356,60 +369,131 @@ final class SettingsStoreTests: XCTestCase {
         XCTAssertEqual(makeStore().appearanceMode, .auto, "unknown values fall back to 自動")
     }
 
-    /// One size knob, defaulting to Standard — a step smaller than the two-knob
-    /// ladder's 20pt default (USER 2026-09-23), so an install that never
-    /// touched the size gets the smaller window.
+    /// A fresh install is the native window at the former Standard step:
+    /// nothing about it changed when the one size knob became the Linux rows.
     @MainActor
-    func testCandidateSize_withNothingStored_isTheStandardStep() {
+    func testCandidateAppearance_withNothingStored_isTheNativeStandardWindow() {
         let store = makeStore()
 
-        XCTAssertEqual(store.candidateSize, .standard)
-        XCTAssertEqual(store.candidateMetrics, CandidateMetrics(size: .standard))
-    }
-
-    func testCandidateSize_readsEveryStepTheSliderWrites() {
-        for size in CandidateSizeChoice.allCases {
-            userDefaults.set(size.rawValue, forKey: SettingsStore.Keys.candidateSize.name)
-
-            XCTAssertEqual(makeStore().candidateSize, size)
-        }
-    }
-
-    /// The key keeps the text-size ladder's spelling, so a size chosen before
-    /// the merge carries over as the nearest step: 16pt → 15, 20 → 20,
-    /// 23 → 23 (USER 2026-09-23). Reading it migrates nothing.
-    func testCandidateSize_readsTheTwoKnobSpellingsAsTheNearestStep() {
-        for (stored, expected) in [
-            ("small", CandidateSizeChoice.small),
-            ("medium", .large),
-            ("large", .extraLarge),
-        ] {
-            userDefaults.set(stored, forKey: SettingsStore.Keys.candidateSize.name)
-
-            XCTAssertEqual(makeStore().candidateSize, expected, stored)
-            XCTAssertEqual(userDefaults.string(forKey: SettingsStore.Keys.candidateSize.name), stored)
-        }
+        XCTAssertEqual(store.candidateAppearance, CandidateSizeChoice.standard.appearance)
+        XCTAssertNil(store.candidateAppearance.padding)
+        XCTAssertNil(store.candidateAppearance.cornerRadius)
+        XCTAssertNil(store.candidateAppearance.highlightFill)
+        XCTAssertNil(store.candidateAppearance.colors)
+        XCTAssertEqual(store.candidateMetrics, CandidateMetrics(appearance: CandidateSizeChoice.standard.appearance))
     }
 
     /// The retired window-size knob is read by nothing: a stored value neither
     /// sizes the window nor stands in for a missing size.
     @MainActor
-    func testCandidateSize_ignoresTheRetiredWindowSizeKey() {
+    func testCandidateAppearance_ignoresTheRetiredWindowSizeKey() {
         userDefaults.set("large", forKey: "candidateWindowSize")
 
-        XCTAssertEqual(makeStore().candidateSize, .standard)
-        XCTAssertEqual(makeStore().candidateMetrics, CandidateMetrics(size: .standard))
+        XCTAssertEqual(makeStore().candidateMetrics, CandidateMetrics(appearance: CandidateSizeChoice.standard.appearance))
     }
 
-    /// The Extra Large tier was removed (USER 2026-08-21) before this ladder existed:
-    /// an install that stored it reads back as the default rather than
-    /// crashing or pinning a ghost size.
-    func testCandidateSize_withUnknownStoredValues_fallsBackToTheDefault() {
-        for stored in ["extraLarge", "gigantic", "16"] {
-            userDefaults.set(stored, forKey: SettingsStore.Keys.candidateSize.name)
+    /// Every number row's stored value is read back, and a hand edit past a
+    /// row's ends is held to it, as desktop-core clamps one.
+    func testCandidateAppearance_readsAndClampsTheNumberRows() {
+        userDefaults.set(20, forKey: SettingsStore.Keys.primaryFontSize.name)
+        userDefaults.set(99, forKey: SettingsStore.Keys.secondaryFontSize.name)
+        userDefaults.set(-4, forKey: SettingsStore.Keys.candidatePadding.name)
+        userDefaults.set(12, forKey: SettingsStore.Keys.candidateCornerRadius.name)
+        userDefaults.set(150, forKey: SettingsStore.Keys.candidateHighlightFill.name)
 
-            XCTAssertEqual(makeStore().candidateSize, .standard, stored)
-        }
+        let appearance = makeStore().candidateAppearance
+
+        XCTAssertEqual(appearance.primaryFontSize, 20)
+        XCTAssertEqual(appearance.secondaryFontSize, 48)
+        XCTAssertEqual(appearance.padding, 0)
+        XCTAssertEqual(appearance.cornerRadius, 12)
+        XCTAssertEqual(appearance.highlightFill, 100)
+    }
+
+    /// Which script leads a paired cell follows the swap, so each line is set
+    /// in its own script's typeface.
+    func testCandidateAppearance_followsTheSwap() {
+        userDefaults.set(false, forKey: SettingsStore.Keys.isHanjiFirst.name)
+
+        XCTAssertFalse(makeStore().candidateAppearance.hanjiLeads)
+    }
+
+    /// Default is the native window: no colors of its own. A built-in theme is
+    /// its swatch, Custom the four color keys.
+    func testCandidateColors_followTheTheme() {
+        let store = makeStore()
+        XCTAssertEqual(store.candidateColorTheme, .default)
+        XCTAssertNil(store.candidateColors)
+
+        userDefaults.set(CandidateColorTheme.catppuccin.rawValue, forKey: SettingsStore.Keys.candidateColorTheme.name)
+        XCTAssertEqual(store.candidateColors, CandidateColorTheme.catppuccin.swatch)
+
+        userDefaults.set(CandidateColorTheme.custom.rawValue, forKey: SettingsStore.Keys.candidateColorTheme.name)
+        userDefaults.set("#102030", forKey: SettingsStore.Keys.candidateBackgroundColor.name)
+        XCTAssertEqual(
+            store.candidateColors,
+            CandidateColors(text: 0x1A1A1A, selectedText: 0xFFFFFF, background: 0x102030, selectedBackground: 0x1A5FB4),
+        )
+    }
+
+    /// A hand-edited color that is not six hex digits reads as that key's
+    /// default, and an unknown theme as Default (desktop-core reads both so).
+    func testCandidateColors_withBadStoredValues_fallBackToTheDefaults() {
+        userDefaults.set(CandidateColorTheme.custom.rawValue, forKey: SettingsStore.Keys.candidateColorTheme.name)
+        userDefaults.set("teal", forKey: SettingsStore.Keys.candidateTextColor.name)
+        XCTAssertEqual(makeStore().customCandidateColors, CandidateColors.customDefaults)
+
+        userDefaults.set("neon", forKey: SettingsStore.Keys.candidateColorTheme.name)
+        XCTAssertNil(makeStore().candidateColors)
+    }
+
+    /// Picking a built-in theme writes its colors into the four keys, so
+    /// switching to Custom starts from what was on screen
+    /// (desktop-core `keys::apply_candidate_color_theme`).
+    func testApplyCandidateColorTheme_thenCustom_startsFromTheThemesColors() {
+        let store = makeStore()
+
+        store.applyCandidateColorTheme(.jade)
+        store.applyCandidateColorTheme(.custom)
+
+        XCTAssertEqual(store.candidateColors, CandidateColorTheme.jade.swatch)
+    }
+
+    /// A theme paints opaque until the user keeps the material behind it.
+    func testTranslucentBackground_isOffUntilSet() {
+        let store = makeStore()
+        XCTAssertFalse(store.candidateAppearance.isTranslucent)
+
+        userDefaults.set(true, forKey: SettingsStore.Keys.isCandidateBackgroundTranslucent.name)
+        XCTAssertTrue(store.candidateAppearance.isTranslucent)
+
+        store.resetAppearanceSettings()
+        XCTAssertNil(userDefaults.object(forKey: SettingsStore.Keys.isCandidateBackgroundTranslucent.name))
+    }
+
+    /// The romanization typeface is the Hanji one until one is picked: every
+    /// install drew both scripts in one face before the two were split.
+    @MainActor
+    func testRomanFontSelection_withNothingStored_isTheHanjiTypeface() {
+        userDefaults.set(CandidateFontChoice.genYoMin.rawValue, forKey: SettingsStore.Keys.fontType.name)
+        let store = makeStore()
+
+        XCTAssertNil(store.romanFontSelection)
+        XCTAssertEqual(store.candidateMetrics.romanFontSelection, .builtIn(.genYoMin))
+    }
+
+    @MainActor
+    func testRomanFontSelection_readsItsOwnFourKeys_andClearsBackToHanji() {
+        let store = makeStore()
+
+        store.setStoredRomanFontSelection(.builtIn(.iansui))
+        XCTAssertEqual(store.romanFontSelection, .builtIn(.iansui))
+        XCTAssertEqual(store.candidateMetrics.romanFontSelection, .builtIn(.iansui))
+        XCTAssertEqual(store.candidateMetrics.fontSelection, .builtIn(.system))
+
+        store.setStoredRomanFontSelection(nil)
+        XCTAssertNil(userDefaults.object(forKey: SettingsStore.Keys.romanFontType.name))
+        XCTAssertNil(store.romanFontSelection)
     }
 
     /// A fresh Mac renders in the system font (USER 2026-08-23) — the key

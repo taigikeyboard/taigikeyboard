@@ -29,7 +29,7 @@ final class CandidateMetricsTests: XCTestCase {
     ///      item 35.
     func testEveryStep_resolvesToItsTracedValues() {
         let resolved = CandidateSizeChoice.allCases.map { size in
-            let metrics = CandidateMetrics(size: size)
+            let metrics = CandidateMetrics(appearance: size.appearance)
             return [
                 metrics.candidateFontSize, metrics.annotationFontSize, metrics.candidateAnnotationGap,
                 metrics.horizontalPadding, metrics.verticalPadding, metrics.tahoeSeparatorInset,
@@ -50,7 +50,7 @@ final class CandidateMetricsTests: XCTestCase {
     /// ladder's default of 20pt text in a 30pt row (USER 2026-09-23: the
     /// standard size was still too big).
     func testDefault_isTheStandardStep() {
-        XCTAssertEqual(defaultMetrics.size, .standard)
+        XCTAssertEqual(defaultMetrics.appearance, CandidateSizeChoice.standard.appearance)
         XCTAssertEqual(defaultMetrics.candidateFontSize, 17)
         XCTAssertEqual(defaultMetrics.itemHeight, 27)
     }
@@ -64,8 +64,8 @@ final class CandidateMetricsTests: XCTestCase {
     /// The symbol scaler is anchored at the 16pt reference, which no step
     /// sits on any more: the chevron and page arrows scale with the text.
     func testSymbolMetrics_scaleWithTheText() {
-        XCTAssertEqual(CandidateMetrics(size: .large).scaledSymbolMetric(8), 10)
-        XCTAssertEqual(CandidateMetrics(size: .extraSmall).scaledSymbolMetric(8), 7)
+        XCTAssertEqual(CandidateMetrics(appearance: CandidateSizeChoice.large.appearance).scaledSymbolMetric(8), 10)
+        XCTAssertEqual(CandidateMetrics(appearance: CandidateSizeChoice.extraSmall.appearance).scaledSymbolMetric(8), 7)
     }
 
     // MARK: - One knob
@@ -74,8 +74,8 @@ final class CandidateMetricsTests: XCTestCase {
     /// while shrinking the other, and none may collide with its neighbour.
     func testEachStep_growsTheTextAndTheAirTogether() {
         for (smaller, larger) in zip(CandidateSizeChoice.allCases, CandidateSizeChoice.allCases.dropFirst()) {
-            let small = CandidateMetrics(size: smaller)
-            let large = CandidateMetrics(size: larger)
+            let small = CandidateMetrics(appearance: smaller.appearance)
+            let large = CandidateMetrics(appearance: larger.appearance)
             let label = "\(smaller) → \(larger)"
 
             XCTAssertGreaterThan(large.candidateFontSize, small.candidateFontSize, label)
@@ -91,7 +91,7 @@ final class CandidateMetricsTests: XCTestCase {
     /// put every cell edge on a half pixel.
     func testScaledValues_areWholePoints() {
         for size in CandidateSizeChoice.allCases {
-            let metrics = CandidateMetrics(size: size)
+            let metrics = CandidateMetrics(appearance: size.appearance)
             for value in [
                 metrics.annotationFontSize, metrics.candidateAnnotationGap,
                 metrics.horizontalPadding, metrics.verticalPadding, metrics.tahoeSeparatorInset,
@@ -109,11 +109,11 @@ final class CandidateMetricsTests: XCTestCase {
     /// each step must resolve to its own value: two steps that compared equal
     /// would leave a panel rendering at the size the user just moved away from.
     func testEveryStep_resolvesToDistinctMetrics() {
-        let resolved = CandidateSizeChoice.allCases.map { CandidateMetrics(size: $0) }
+        let resolved = CandidateSizeChoice.allCases.map { CandidateMetrics(appearance: $0.appearance) }
 
         XCTAssertEqual(Set(resolved.map(\.itemHeight)).count, resolved.count)
         for (index, metrics) in resolved.enumerated() {
-            XCTAssertFalse(resolved[..<index].contains(metrics), "\(metrics.size) collides")
+            XCTAssertFalse(resolved[..<index].contains(metrics), "\(metrics.appearance) collides")
         }
     }
 
@@ -144,6 +144,138 @@ final class CandidateMetricsTests: XCTestCase {
         }
     }
 
+    // MARK: - The Appearance rows
+
+    /// An untouched row is the native window; a stored padding replaces the
+    /// side air, and the vertical air and the separator inset keep the ratio
+    /// the ladder drew them at.
+    func testStoredPadding_setsTheSideAirAndKeepsTheRatios() {
+        var appearance = CandidateSizeChoice.standard.appearance
+        appearance.padding = 20
+        let metrics = CandidateMetrics(appearance: appearance)
+
+        XCTAssertEqual(metrics.horizontalPadding, 20)
+        XCTAssertEqual(metrics.verticalPadding, 17)
+        XCTAssertEqual(metrics.tahoeSeparatorInset, 10)
+        XCTAssertEqual(metrics.itemHeight, 17 + 17)
+    }
+
+    /// The air follows the primary size while untouched, so a size moved in
+    /// the new rows grows the window the way the ladder did.
+    func testUntouchedPadding_followsThePrimarySize() {
+        let small = CandidateMetrics(appearance: CandidateAppearance(primaryFontSize: 12, secondaryFontSize: 11))
+        let large = CandidateMetrics(appearance: CandidateAppearance(primaryFontSize: 40, secondaryFontSize: 30))
+
+        XCTAssertLessThan(small.horizontalPadding, large.horizontalPadding)
+        XCTAssertEqual(large.horizontalPadding, CandidateMetrics.followingPadding(forPrimaryFontSize: 40))
+    }
+
+    /// The second script has its own size; the gaps and the digit stay with
+    /// the primary one.
+    func testSecondarySize_movesTheSecondScriptAlone() {
+        let base = CandidateMetrics(appearance: CandidateSizeChoice.standard.appearance)
+        var appearance = CandidateSizeChoice.standard.appearance
+        appearance.secondaryFontSize = 30
+        let larger = CandidateMetrics(appearance: appearance)
+
+        XCTAssertEqual(larger.annotationFontSize, 30)
+        XCTAssertEqual(larger.candidateFontSize, base.candidateFontSize)
+        XCTAssertEqual(larger.candidateAnnotationGap, base.candidateAnnotationGap)
+        XCTAssertEqual(larger.indexFontSize, base.indexFontSize)
+    }
+
+    /// Native corners per generation; a stored radius is the window's on both.
+    func testCornerRadius_isNativeUntilStored() {
+        XCTAssertEqual(defaultMetrics.containerCornerRadius(for: .sequoia), 6)
+        XCTAssertEqual(defaultMetrics.containerCornerRadius(for: .tahoe), defaultMetrics.tahoeContainerCornerRadius)
+
+        var appearance = CandidateSizeChoice.standard.appearance
+        appearance.cornerRadius = 0
+        let square = CandidateMetrics(appearance: appearance)
+        XCTAssertEqual(square.containerCornerRadius(for: .sequoia), 0)
+        XCTAssertEqual(square.containerCornerRadius(for: .tahoe), 0)
+    }
+
+    /// Native highlight: Sequoia's whole-cell bar, Tahoe's hairline-inset
+    /// pill. A stored fill insets both from 0 (meets the edge) to the cell's
+    /// vertical air (the text's own box), concentric with the window.
+    func testHighlightFill_isNativeUntilStored() {
+        XCTAssertNil(defaultMetrics.highlightInset(for: .sequoia))
+        XCTAssertEqual(defaultMetrics.highlightCornerRadius(for: .sequoia), 0)
+        XCTAssertEqual(defaultMetrics.highlightInset(for: .tahoe), 2)
+        XCTAssertEqual(defaultMetrics.highlightCornerRadius(for: .tahoe), defaultMetrics.tahoeHighlightCornerRadius)
+
+        for (fill, inset) in [(100, 0.0), (50, 3.0), (0, 5.0)] as [(Int, CGFloat)] {
+            var appearance = CandidateSizeChoice.standard.appearance
+            appearance.highlightFill = fill
+            let metrics = CandidateMetrics(appearance: appearance)
+            for style in [CandidateWindowStyle.sequoia, .tahoe] {
+                XCTAssertEqual(metrics.highlightInset(for: style), inset, "\(fill) \(style)")
+                XCTAssertEqual(
+                    metrics.highlightCornerRadius(for: style),
+                    max(0, metrics.containerCornerRadius(for: style) - inset),
+                    "\(fill) \(style)",
+                )
+            }
+        }
+    }
+
+    /// The five steps the Linux row offers, both ways.
+    func testHighlightFillSteps_matchTheLinuxRow() {
+        XCTAssertEqual((1 ... 5).map(CandidateHighlightFillStep.storedValue(forStep:)), [0, 25, 50, 75, 100])
+        XCTAssertEqual([0, 10, 13, 60, 100, 140].map(CandidateHighlightFillStep.step(forStored:)), [1, 1, 2, 3, 5, 5])
+    }
+
+    /// Each line takes its script's typeface: a paired cell by the swap, a
+    /// one-script cell by its text.
+    func testTwoTypefaces_setEachLineInItsScriptsFace() {
+        let roman = CandidateFontSelection.builtIn(.iansui)
+        let hanjiFirst = CandidateMetrics(appearance: CandidateSizeChoice.standard.appearance, romanFontSelection: roman)
+        var swapped = CandidateSizeChoice.standard.appearance
+        swapped.hanjiLeads = false
+        let romanFirst = CandidateMetrics(appearance: swapped, romanFontSelection: roman)
+        let romanFont = roman.font(ofSize: hanjiFirst.candidateFontSize).fontName
+        let hanjiFont = CandidateFontSelection.default.font(ofSize: hanjiFirst.candidateFontSize).fontName
+
+        let paired = CandidateCellContent(text: "台語", annotation: "tâi-gí")
+        XCTAssertEqual(hanjiFirst.candidateFont(for: paired).fontName, hanjiFont)
+        XCTAssertEqual(hanjiFirst.annotationFont(for: paired).fontName, roman.font(ofSize: 15).fontName)
+        XCTAssertEqual(romanFirst.candidateFont(for: CandidateCellContent(text: "tâi-gí", annotation: "台語")).fontName, romanFont)
+
+        XCTAssertEqual(hanjiFirst.candidateFont(for: CandidateCellContent(text: "tâi-gí", annotation: nil)).fontName, romanFont)
+        XCTAssertEqual(hanjiFirst.candidateFont(for: CandidateCellContent(text: "ㄊㄞˊ", annotation: nil)).fontName, hanjiFont)
+        XCTAssertNotEqual(hanjiFirst, CandidateMetrics(appearance: CandidateSizeChoice.standard.appearance))
+    }
+
+    /// With one typeface for both scripts the swap draws nothing differently,
+    /// so it must not change the metrics — the panel cache would rebuild every
+    /// panel on each swap shortcut for nothing.
+    func testSwap_withOneTypeface_leavesTheMetricsEqual() {
+        var swapped = CandidateSizeChoice.standard.appearance
+        swapped.hanjiLeads = false
+
+        XCTAssertEqual(
+            CandidateMetrics(appearance: swapped),
+            CandidateMetrics(appearance: CandidateSizeChoice.standard.appearance),
+        )
+        XCTAssertNotEqual(
+            CandidateMetrics(appearance: swapped, romanFontSelection: .builtIn(.iansui)),
+            CandidateMetrics(appearance: CandidateSizeChoice.standard.appearance, romanFontSelection: .builtIn(.iansui)),
+        )
+    }
+
+    /// No romanization typeface is the Hanji one — the same metrics as before
+    /// the two were split, so the panels are not rebuilt for nothing.
+    func testNoRomanTypeface_isTheHanjiTypeface() {
+        let metrics = CandidateMetrics(appearance: .native, fontSelection: .builtIn(.genYoMin))
+
+        XCTAssertEqual(metrics.romanFontSelection, .builtIn(.genYoMin))
+        XCTAssertEqual(
+            metrics,
+            CandidateMetrics(appearance: .native, fontSelection: .builtIn(.genYoMin), romanFontSelection: .builtIn(.genYoMin)),
+        )
+    }
+
     // MARK: - Tahoe shape policy
 
     /// A window of one-line cells keeps upstream's capsule: at 20-35pt those
@@ -166,7 +298,7 @@ final class CandidateMetricsTests: XCTestCase {
     /// trace: container 16, inset 2, highlight 14 at every step.
     func testStackedArrangement_roundsToAFixedRectangleAtEveryStep() {
         for size in CandidateSizeChoice.allCases {
-            let metrics = CandidateMetrics(size: size, cellArrangement: .stacked)
+            let metrics = CandidateMetrics(appearance: size.appearance, cellArrangement: .stacked)
             let label = "\(size)"
 
             XCTAssertEqual(metrics.tahoeContainerCornerRadius, 16, label)
@@ -185,7 +317,7 @@ final class CandidateMetricsTests: XCTestCase {
     func testHighlightRadius_isTheContainersLessTheInsetEverywhere() {
         for size in CandidateSizeChoice.allCases {
             for arrangement in [CandidateCellArrangement.inline, .stacked] {
-                let metrics = CandidateMetrics(size: size, cellArrangement: arrangement)
+                let metrics = CandidateMetrics(appearance: size.appearance, cellArrangement: arrangement)
 
                 XCTAssertEqual(
                     metrics.tahoeContainerCornerRadius - metrics.tahoeHighlightCornerRadius,
@@ -231,8 +363,8 @@ final class CandidateMetricsTests: XCTestCase {
     /// annotation must cost the cell nothing at all.
     @MainActor
     func testAbsentAnnotation_costsNoWidth() {
-        XCTAssertEqual(defaultMetrics.annotationWidth(nil), 0)
-        XCTAssertEqual(defaultMetrics.annotationWidth(""), 0)
+        XCTAssertEqual(defaultMetrics.annotationWidth(CandidateCellContent(text: "tâi", annotation: nil)), 0)
+        XCTAssertEqual(defaultMetrics.annotationWidth(CandidateCellContent(text: "tâi", annotation: "")), 0)
     }
 
     /// The annotation is measured at ITS font, not the candidate's — measuring
@@ -240,7 +372,8 @@ final class CandidateMetricsTests: XCTestCase {
     @MainActor
     func testAnnotation_isMeasuredAtTheAnnotationFont() {
         let text = "台語"
-        let measured = defaultMetrics.annotationWidth(text) - defaultMetrics.candidateAnnotationGap
+        let measured = defaultMetrics.annotationWidth(CandidateCellContent(text: "tâi-gí", annotation: text))
+            - defaultMetrics.candidateAnnotationGap
 
         XCTAssertEqual(measured, ceil(TestFixtures.defaultFontWidth(of: text, size: defaultMetrics.annotationFontSize)))
         XCTAssertNotEqual(measured, ceil(TestFixtures.defaultFontWidth(of: text, size: defaultMetrics.candidateFontSize)))
@@ -256,7 +389,7 @@ final class CandidateMetricsTests: XCTestCase {
         let expected = defaultMetrics.horizontalPadding
             + defaultMetrics.indexWidth
             + defaultMetrics.indexCandidateGap
-            + defaultMetrics.measurePrimaryWidth(cell.text)
+            + defaultMetrics.measurePrimaryWidth(cell)
             + defaultMetrics.candidateAnnotationGap
             + ceil(TestFixtures.defaultFontWidth(of: annotation, size: defaultMetrics.annotationFontSize))
             + defaultMetrics.horizontalPadding
@@ -269,7 +402,7 @@ final class CandidateMetricsTests: XCTestCase {
     @MainActor
     func testBaseWidth_isTheNarrowestPrimaryOnlyCell() {
         for size in CandidateSizeChoice.allCases {
-            let metrics = CandidateMetrics(size: size)
+            let metrics = CandidateMetrics(appearance: size.appearance)
 
             XCTAssertEqual(
                 metrics.baseWidth,
@@ -285,7 +418,7 @@ final class CandidateMetricsTests: XCTestCase {
     /// window packing columns sized for a small one.
     @MainActor
     func testBaseWidth_growsWithTheSize() {
-        let widths = CandidateSizeChoice.allCases.map { CandidateMetrics(size: $0).baseWidth }
+        let widths = CandidateSizeChoice.allCases.map { CandidateMetrics(appearance: $0.appearance).baseWidth }
 
         XCTAssertEqual(widths, widths.sorted())
         XCTAssertEqual(Set(widths).count, widths.count)
@@ -296,12 +429,12 @@ final class CandidateMetricsTests: XCTestCase {
     /// as a speck. At the smallest step it is upstream's own 8pt.
     @MainActor
     func testIndexColumn_scalesWithTheSize() {
-        let small = CandidateMetrics(size: .small)
-        let large = CandidateMetrics(size: .extraLarge)
+        let small = CandidateMetrics(appearance: CandidateSizeChoice.small.appearance)
+        let large = CandidateMetrics(appearance: CandidateSizeChoice.extraLarge.appearance)
 
         XCTAssertGreaterThan(large.indexFontSize, small.indexFontSize)
         XCTAssertGreaterThan(large.indexWidth, small.indexWidth)
-        XCTAssertEqual(CandidateMetrics(size: .extraSmall).indexFontSize, 8)
+        XCTAssertEqual(CandidateMetrics(appearance: CandidateSizeChoice.extraSmall.appearance).indexFontSize, 8)
         // The slot holds the WIDEST form the key can take — `⌥9`, not `9` —
         // so the column keeps one width as the live key changes.
         let widest = CandidateIndexLabel.widestLabelForms

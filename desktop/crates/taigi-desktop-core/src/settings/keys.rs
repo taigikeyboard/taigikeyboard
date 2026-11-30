@@ -239,8 +239,10 @@ pub const CANDIDATE_SIZE: SettingsKey<CandidateSizeChoice> =
 /// leading script (Hanji mode or romanization mode). The stored name stays
 /// `hanjiFontSize`, so a size chosen when the row was the Hanji size remains
 /// the primary size. The other desktops size both scripts from
-/// `candidateTextSize`. Clamped to `CANDIDATE_FONT_PX_RANGE`. macOS removes
-/// it in `resetAppearanceSettings`.
+/// `candidateTextSize`, except macOS, which reads this key and the three below
+/// it too (in points, its own default and range — `SettingsStore.Keys
+/// .primaryFontSize`), and carries a stored `candidateTextSize` over to them.
+/// Clamped to `CANDIDATE_FONT_PX_RANGE`.
 pub const HANJI_FONT_SIZE: SettingsKey<i64> = SettingsKey::new("hanjiFontSize", 16);
 /// The Linux candidate window's secondary size, in px: the other line of a
 /// paired cell, and a one-script cell in the mode's other script. The stored
@@ -256,22 +258,26 @@ pub const HANJI_FONT_FAMILY: SettingsKey<&'static str> = SettingsKey::new("hanji
 /// The Linux candidate window's romanization typeface. Empty is the system sans,
 /// the same default as the Hanji row.
 pub const ROMAN_FONT_FAMILY: SettingsKey<&'static str> = SettingsKey::new("romanFontFamily", "");
-/// Corner radius of the Linux candidate window, in px. `0` is square.
+/// Corner radius of the Linux candidate window, in px. `0` is square. macOS
+/// reads it too; absent there is the native radius.
 pub const CANDIDATE_CORNER_RADIUS: SettingsKey<i64> = SettingsKey::new("candidateCornerRadius", 8);
-/// The air around the Linux candidate window's text, in px. It is the window
+/// The air around the Linux candidate window's text, in px (macOS: a cell's
+/// side padding in points, absent following the text size). It is the window
 /// pad; the cell pad, the gap, the line gap and the stacked-script gap stay
 /// in the same ratio (`taigikeyboard-popup` `pads`). A new spelling:
 /// `candidateWindowSize` is retired and must not be reused.
 pub const CANDIDATE_WINDOW_PADDING: SettingsKey<i64> =
     SettingsKey::new("candidateWindowPadding", 4);
-/// How full the Linux candidate window's highlight is, 0–100. `0` is the
+/// How full the Linux candidate window's highlight is, 0–100 (macOS reads it
+/// too; absent there is the native highlight). `0` is the
 /// cell. `100` meets the window's outer edge, so no pad shows around the
 /// highlighted candidate. A new spelling: `candidateWindowSize` stays retired.
 pub const CANDIDATE_HIGHLIGHT_FILL: SettingsKey<i64> =
     SettingsKey::new("candidateHighlightFill", 25);
 /// What `candidateHighlightFill` is allowed to be.
 pub const CANDIDATE_HIGHLIGHT_FILL_RANGE: std::ops::RangeInclusive<i64> = 0..=100;
-/// Which color set the Linux candidate window uses. `Custom` reads the four
+/// Which color set the Linux and macOS candidate windows use (on macOS,
+/// `Default` is the native window). `Custom` reads the four
 /// color keys; every other value paints its swatch. A new spelling.
 pub const CANDIDATE_COLOR_THEME: SettingsKey<CandidateColorTheme> =
     SettingsKey::new("candidateColorTheme", CandidateColorTheme::Default);

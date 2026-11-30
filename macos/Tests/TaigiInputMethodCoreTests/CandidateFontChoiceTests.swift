@@ -94,9 +94,10 @@ final class CandidateFontChoiceTests: XCTestCase {
     /// width can never be taken in a font the text is not drawn in.
     func testCellLabels_areSetInTheChosenFace() {
         for choice in CandidateFontChoice.allCases {
-            let metrics = CandidateMetrics(size: .standard, fontSelection: .builtIn(choice))
+            let metrics = CandidateMetrics(appearance: CandidateSizeChoice.standard.appearance, fontSelection: .builtIn(choice))
             let view = CandidateItemView(style: .sequoia, metrics: metrics)
-            view.configure(CandidateCellContent(text: "候選", annotation: "hāu-suán"))
+            let cell = CandidateCellContent(text: "候選", annotation: "hāu-suán")
+            view.configure(cell)
 
             // Three: the digit hint, then the two scripts. The digit is set in
             // the SYSTEM font whatever the user chose — it names a key rather
@@ -107,8 +108,8 @@ final class CandidateFontChoiceTests: XCTestCase {
                 labels.map(\.font?.fontName),
                 [
                     metrics.indexFont.fontName,
-                    metrics.candidateFont.fontName,
-                    metrics.annotationFont.fontName,
+                    metrics.candidateFont(for: cell).fontName,
+                    metrics.annotationFont(for: cell).fontName,
                 ],
             )
             XCTAssertEqual(
@@ -122,22 +123,25 @@ final class CandidateFontChoiceTests: XCTestCase {
     /// the panel cache's equality check or the window would keep drawing in the
     /// old face until something else rebuilt it (`CandidatePanel.panel(for:)`).
     func testMetrics_differByFontChoice_soThePanelsRebuild() {
-        let system = CandidateMetrics(size: .standard, fontSelection: .builtIn(.system))
+        let system = CandidateMetrics(appearance: CandidateSizeChoice.standard.appearance, fontSelection: .builtIn(.system))
         for choice in CandidateFontChoice.allCases where choice != .system {
             XCTAssertNotEqual(
                 system,
-                CandidateMetrics(size: .standard, fontSelection: .builtIn(choice)),
+                CandidateMetrics(appearance: CandidateSizeChoice.standard.appearance, fontSelection: .builtIn(choice)),
             )
         }
     }
 
     func testArranged_keepsTheFontChoice() {
         let stacked = CandidateMetrics(
-            size: .large, fontSelection: .builtIn(.genYoMin),
+            appearance: CandidateSizeChoice.large.appearance, fontSelection: .builtIn(.genYoMin),
         ).arranged(.stacked)
 
         XCTAssertEqual(stacked.fontSelection, .builtIn(.genYoMin))
-        XCTAssertEqual(stacked.candidateFont.fontName, CandidateFontChoice.genYoMin.postScriptName)
+        XCTAssertEqual(
+            stacked.candidateFont(for: CandidateCellContent(text: "永", annotation: nil)).fontName,
+            CandidateFontChoice.genYoMin.postScriptName,
+        )
     }
 
     /// The floor is memoized across metrics values, so every face has to get
@@ -147,10 +151,10 @@ final class CandidateFontChoiceTests: XCTestCase {
     /// which is the property a fifth face would break first.
     func testPrimaryColumnFloor_isTheChosenFacesOwnMeasurement() {
         for choice in CandidateFontChoice.allCases {
-            let metrics = CandidateMetrics(size: .standard, fontSelection: .builtIn(choice))
+            let metrics = CandidateMetrics(appearance: CandidateSizeChoice.standard.appearance, fontSelection: .builtIn(choice))
             XCTAssertEqual(
                 metrics.primaryColumnFloor,
-                max(metrics.candidateFontSize, metrics.measurePrimaryWidth("永")),
+                max(metrics.candidateFontSize, metrics.measurePrimaryWidth(CandidateCellContent(text: "永", annotation: nil))),
                 "\(choice): the cached floor is another typeface's",
             )
         }

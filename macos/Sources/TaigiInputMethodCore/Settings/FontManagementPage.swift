@@ -1,4 +1,4 @@
-// Manage Fonts: which typeface the candidate window is set in — bundled, added by the user, or installed on this Mac.
+// Manage Fonts: which typefaces the candidate window sets Hanji and romanization in — bundled, added by the user, or installed on this Mac.
 
 import SwiftUI
 import UniformTypeIdentifiers
@@ -7,7 +7,7 @@ import UniformTypeIdentifiers
 /// family the OS has installed.
 ///
 /// The three kinds are rows of ONE list on purpose. The list's selection is
-/// the typeface the candidate window draws in, whichever kind it is — so there
+/// the typeface the chosen script draws in, whichever kind it is — so there
 /// is one selection with one meaning, which is what a picker in Appearance beside a
 /// table here could not have had (the picker's selection and the table's would
 /// have been two highlights meaning different things).
@@ -25,8 +25,26 @@ private struct FontRow: Identifiable {
     }
 }
 
+/// Which script the typeface table is choosing for. Hanji's is the selection
+/// every install had before the two were split (`fontType` and its three
+/// companions); romanization's has its own four keys and, until one is
+/// picked, draws in Hanji's (`SettingsStore.Keys.romanFontType`).
+private enum FontTarget: CaseIterable {
+    case hanji
+    case roman
+
+    var labelKey: StringKey {
+        switch self {
+        case .hanji: .desktopHanjiFont
+        case .roman: .desktopRomanFont
+        }
+    }
+}
+
 /// The typeface pane: the whole roster in one table, a search field above it,
-/// `+` / `−` under it.
+/// `+` / `−` under it, and above them which script the table chooses for —
+/// Linux's two family rows (`linux-roadmap.md` § L4), as a switch over the one
+/// table rather than two pop-ups, for the reason the table exists.
 ///
 /// A table whose selection is the live typeface, rather than a pop-up menu:
 /// this list grows and shrinks with what the user installs, and System Settings
@@ -57,6 +75,20 @@ struct FontManagementPage: View {
 
     @AppStorage(SettingsStore.Keys.installedFontFace.name)
     private var installedFontFace = SettingsStore.Keys.installedFontFace.defaultValue
+
+    @AppStorage(SettingsStore.Keys.romanFontType.name)
+    private var romanFontType = SettingsStore.Keys.romanFontType.defaultValue
+
+    @AppStorage(SettingsStore.Keys.romanCustomFontFile.name)
+    private var romanCustomFontFile = SettingsStore.Keys.romanCustomFontFile.defaultValue
+
+    @AppStorage(SettingsStore.Keys.romanInstalledFontFamily.name)
+    private var romanInstalledFontFamily = SettingsStore.Keys.romanInstalledFontFamily.defaultValue
+
+    @AppStorage(SettingsStore.Keys.romanInstalledFontFace.name)
+    private var romanInstalledFontFace = SettingsStore.Keys.romanInstalledFontFace.defaultValue
+
+    @State private var target: FontTarget = .hanji
 
     @State private var customFonts: [CustomFont] = []
     @State private var installedFamilies: [String] = []
@@ -93,6 +125,15 @@ struct FontManagementPage: View {
         let visibleSelectedRow = visibleRows.contains { $0.id == selectedRow?.id } ? selectedRow : nil
         Form {
             Section {
+                Picker(selection: $target) {
+                    ForEach(FontTarget.allCases, id: \.self) { target in
+                        Text(language.string(target.labelKey)).tag(target)
+                    }
+                } label: {
+                    EmptyView()
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
                 if selectedRow == nil {
                     // The file or family the preference names is gone or will
                     // not activate. Said rather than silently corrected: the
@@ -136,6 +177,9 @@ struct FontManagementPage: View {
         // about rows that may no longer match.
         .onChange(of: filter) { page = 0 }
         .onChange(of: installedFontFamily) { reloadFaces() }
+        .onChange(of: romanInstalledFontFamily) { reloadFaces() }
+        .onChange(of: romanFontType) { reloadFaces() }
+        .onChange(of: target) { reloadFaces() }
         .onAppear(perform: reload)
         .onReceive(FontRegistryObserver.registrationListMoved) { reload() }
         .userDataPageChrome(activity: .idle, message: $message)
@@ -216,10 +260,10 @@ struct FontManagementPage: View {
             }
     }
 
-    /// The four stored keys, read and written as one (`StoredFontSelection`),
-    /// so a row can never leave `fontType` naming a custom or installed
-    /// typeface with nothing beside it.
-    private var stored: StoredFontSelection {
+    /// The Hanji typeface's four stored keys, read and written as one
+    /// (`StoredFontSelection`), so a row can never leave `fontType` naming a
+    /// custom or installed typeface with nothing beside it.
+    private var hanjiStored: StoredFontSelection {
         get {
             StoredFontSelection(
                 fontType: fontTypeRawValue, customFontFile: customFontFile,
@@ -231,6 +275,42 @@ struct FontManagementPage: View {
             customFontFile = newValue.customFontFile
             installedFontFamily = newValue.installedFontFamily
             installedFontFace = newValue.installedFontFace
+        }
+    }
+
+    /// The romanization typeface's four keys the same way, or nil while none
+    /// was picked (`SettingsStore.storedRomanFontSelection`).
+    private var romanStored: StoredFontSelection? {
+        get {
+            guard !romanFontType.isEmpty else { return nil }
+            return StoredFontSelection(
+                fontType: romanFontType, customFontFile: romanCustomFontFile,
+                installedFontFamily: romanInstalledFontFamily, installedFontFace: romanInstalledFontFace,
+            )
+        }
+        nonmutating set {
+            romanFontType = newValue?.fontType ?? ""
+            romanCustomFontFile = newValue?.customFontFile ?? ""
+            romanInstalledFontFamily = newValue?.installedFontFamily ?? ""
+            romanInstalledFontFace = newValue?.installedFontFace ?? ""
+        }
+    }
+
+    /// The selection the table shows and sets: the target script's. A
+    /// romanization with none picked shows Hanji's, which is the one it
+    /// draws in; picking a row gives it its own.
+    private var stored: StoredFontSelection {
+        get {
+            switch target {
+            case .hanji: hanjiStored
+            case .roman: romanStored ?? hanjiStored
+            }
+        }
+        nonmutating set {
+            switch target {
+            case .hanji: hanjiStored = newValue
+            case .roman: romanStored = newValue
+            }
         }
     }
 
@@ -320,8 +400,13 @@ struct FontManagementPage: View {
     /// rebuild a window's worth of cells to delete a typeface they were never
     /// set in.
     private func remove(_ font: CustomFont) {
-        if stored == .customFile(font.fileName) {
-            stored = .builtIn(.system)
+        if hanjiStored == .customFile(font.fileName) {
+            hanjiStored = .builtIn(.system)
+        }
+        // A romanization set in the removed face goes back to drawing in
+        // Hanji's, which is what it did before it had one of its own.
+        if romanStored == .customFile(font.fileName) {
+            romanStored = nil
         }
         for panel in CandidatePanel.allInstances {
             panel.releaseCachedPanels(drawing: font)

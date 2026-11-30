@@ -156,7 +156,10 @@ final class CandidatePanel: CandidatePresenter {
     /// and constraints to delete a typeface they were never set in.
     func releaseCachedPanels(drawing font: CustomFont) {
         let selection = CandidateFontSelection.custom(font)
-        let affected = panels.filter { $0.value.configuredMetrics.fontSelection == selection }
+        let affected = panels.filter {
+            $0.value.configuredMetrics.fontSelection == selection
+                || $0.value.configuredMetrics.romanFontSelection == selection
+        }
         guard !affected.isEmpty else { return }
         for (layout, cached) in affected {
             cached.clear()

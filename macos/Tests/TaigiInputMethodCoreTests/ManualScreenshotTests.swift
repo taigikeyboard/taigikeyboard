@@ -35,7 +35,8 @@ final class ManualScreenshotTests: XCTestCase {
         SettingsStore.Keys.isAutoSpaceEnabled.name,
         SettingsStore.Keys.candidateLayout.name,
         SettingsStore.Keys.appearanceMode.name,
-        SettingsStore.Keys.candidateSize.name,
+        SettingsStore.Keys.primaryFontSize.name,
+        SettingsStore.Keys.secondaryFontSize.name,
         SettingsStore.Keys.fontType.name,
         SettingsStore.Keys.toneInputScheme.name,
         SettingsStore.Keys.selectedSettingsPane.name,
@@ -88,7 +89,8 @@ final class ManualScreenshotTests: XCTestCase {
     private static let literal = SettingsStore.Keys.isLiteralRomanCandidateEnabled.name
     private static let toneScheme = SettingsStore.Keys.toneInputScheme.name
     private static let appearance = SettingsStore.Keys.appearanceMode.name
-    private static let size = SettingsStore.Keys.candidateSize.name
+    private static let primarySize = SettingsStore.Keys.primaryFontSize.name
+    private static let secondarySize = SettingsStore.Keys.secondaryFontSize.name
     private static let font = SettingsStore.Keys.fontType.name
     private static let inputMode = SettingsStore.Keys.inputMode.name
 
@@ -122,8 +124,8 @@ final class ManualScreenshotTests: XCTestCase {
         // Appearance
         Scene(name: "appearance-light", settings: [appearance: "light"]),
         Scene(name: "appearance-dark", settings: [appearance: "dark"]),
-        Scene(name: "size-extra-small", settings: [size: "13"]),
-        Scene(name: "size-extra-large", settings: [size: "23"], documentSize: NSSize(width: 330, height: 440)),
+        Scene(name: "size-extra-small", settings: [primarySize: 13, secondarySize: 11]),
+        Scene(name: "size-extra-large", settings: [primarySize: 23, secondarySize: 20], documentSize: NSSize(width: 330, height: 440)),
         Scene(name: "font-huninn", settings: [font: "openHuninn"]),
         Scene(name: "font-iansui", settings: [font: "iansui"]),
         Scene(name: "font-genyomin", settings: [font: "genYoMin"]),

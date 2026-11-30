@@ -19,7 +19,7 @@ enum TestFixtures {
     /// suite exercising a cell or its measurement should use, unless the case
     /// is specifically about a non-default size.
     static let defaultCandidateMetrics = CandidateMetrics(
-        size: SettingsStore.Keys.candidateSize.defaultValue,
+        appearance: .native,
         fontSelection: .builtIn(SettingsStore.Keys.fontType.defaultValue),
     )
 

@@ -328,21 +328,89 @@ final class SettingsStore: @unchecked Sendable {
             defaultValue: AppearanceMode.auto,
         )
 
-        /// How big the candidate window renders — text and air together.
-        /// Presentation-only like `candidateLayout`. The stored name keeps
-        /// the spelling from when it sized the text alone, so a size chosen
-        /// then carries over (`CandidateSizeChoice.init(rawValue:)`). The
-        /// default is a step smaller than the two-knob ladder's (USER
-        /// 2026-09-23).
-        ///
-        /// RETIRED 2026-09-23 (USER): `candidateWindowSize`, the separate
-        /// knob for the air around the text — the air now scales with the
-        /// text (`CandidateMetrics.chromeRatio`). A stored value is left in
-        /// place and read by nothing; the spelling stays reserved, so a future
-        /// padding knob takes a NEW key rather than inherit it.
-        static let candidateSize = SettingsKey(
-            name: "candidateTextSize",
-            defaultValue: CandidateSizeChoice.standard,
+        /// RETIRED 2026-11-30 (USER): `candidateTextSize`, the one size knob —
+        /// replaced by the two text sizes below and the padding, the Linux
+        /// row set. A stored step is carried over to the sizes that draw the
+        /// window exactly as it did, then removed (`RetiredSettingsCleanup`).
+        /// Earlier still, `candidateWindowSize` (retired 2026-09-23) is left in
+        /// place, read by nothing; both spellings stay reserved.
+
+        /// The candidate window's primary text size, in points: a paired
+        /// cell's leading line and a one-script cell's only one. desktop-core
+        /// `keys::HANJI_FONT_SIZE`, whose spelling it keeps; the default is
+        /// macOS's own, the former Standard step
+        /// (`CandidateAppearance.defaultPrimaryFontSize`).
+        static let primaryFontSize = SettingsKey(
+            name: "hanjiFontSize",
+            defaultValue: Int(CandidateAppearance.defaultPrimaryFontSize),
+        )
+
+        /// The secondary text size: a paired cell's other line. desktop-core
+        /// `keys::ROMAN_FONT_SIZE`.
+        static let secondaryFontSize = SettingsKey(
+            name: "romanFontSize",
+            defaultValue: Int(CandidateAppearance.defaultSecondaryFontSize),
+        )
+
+        /// The air around the text, a cell's side padding in points. Absent
+        /// follows the primary size — the native window. desktop-core
+        /// `keys::CANDIDATE_WINDOW_PADDING`; unlike Linux's, absent is not a
+        /// fixed number, so the default carried here is never read.
+        static let candidatePadding = SettingsKey(
+            name: "candidateWindowPadding",
+            defaultValue: 0,
+        )
+
+        /// The window's corner radius in points. Absent is the native radius
+        /// (Sequoia's 6pt, Tahoe's capsule). desktop-core
+        /// `keys::CANDIDATE_CORNER_RADIUS`; the default is never read.
+        static let candidateCornerRadius = SettingsKey(
+            name: "candidateCornerRadius",
+            defaultValue: 0,
+        )
+
+        /// How full the highlight is, 0–100. Absent is the native highlight
+        /// (Sequoia's row bar, Tahoe's inset pill). desktop-core
+        /// `keys::CANDIDATE_HIGHLIGHT_FILL`; the default is never read.
+        static let candidateHighlightFill = SettingsKey(
+            name: "candidateHighlightFill",
+            defaultValue: 0,
+        )
+
+        /// Which color set the candidate window paints. desktop-core
+        /// `keys::CANDIDATE_COLOR_THEME`; `default` is the native window.
+        static let candidateColorTheme = SettingsKey(
+            name: "candidateColorTheme",
+            defaultValue: CandidateColorTheme.default,
+        )
+
+        /// Whether a color theme keeps the native material behind its
+        /// background color (`CandidateAppearance.isTranslucent`). Off paints
+        /// the color opaque, as Linux does. macOS-only: Linux's window has no
+        /// material to keep.
+        static let isCandidateBackgroundTranslucent = SettingsKey(
+            name: "candidateTranslucentBackground",
+            defaultValue: false,
+        )
+
+        /// `#RRGGBB`, read while the color theme is custom; a hand-edited value
+        /// that is not six hex digits reads as the default. desktop-core's
+        /// four `keys::CANDIDATE_*_COLOR`, and their defaults.
+        static let candidateTextColor = SettingsKey(
+            name: "candidateTextColor",
+            defaultValue: CandidateColors.stored(CandidateColors.customDefaults.text),
+        )
+        static let candidateSelectedTextColor = SettingsKey(
+            name: "candidateSelectedTextColor",
+            defaultValue: CandidateColors.stored(CandidateColors.customDefaults.selectedText),
+        )
+        static let candidateBackgroundColor = SettingsKey(
+            name: "candidateBackgroundColor",
+            defaultValue: CandidateColors.stored(CandidateColors.customDefaults.background),
+        )
+        static let candidateSelectedBackgroundColor = SettingsKey(
+            name: "candidateSelectedBackgroundColor",
+            defaultValue: CandidateColors.stored(CandidateColors.customDefaults.selectedBackground),
         )
 
         /// Which typeface the candidate window draws in. The key spelling is
@@ -393,6 +461,17 @@ final class SettingsStore: @unchecked Sendable {
             name: "installedFontFace",
             defaultValue: "",
         )
+
+        /// The romanization typeface, the same four-key shape as the four
+        /// above, which are the Hanji typeface. Absent `romanFontType` is
+        /// "the Hanji typeface": every install drew both scripts in one face
+        /// before the two were split, and keeps doing so until a romanization
+        /// face is picked. macOS-only, like the library it names; Linux keeps
+        /// a fontconfig family name in `romanFontFamily` instead.
+        static let romanFontType = SettingsKey(name: "romanFontType", defaultValue: "")
+        static let romanCustomFontFile = SettingsKey(name: "romanCustomFontFile", defaultValue: "")
+        static let romanInstalledFontFamily = SettingsKey(name: "romanInstalledFontFamily", defaultValue: "")
+        static let romanInstalledFontFace = SettingsKey(name: "romanInstalledFontFace", defaultValue: "")
 
         /// Which keys type a tone, and so which keys pick a candidate
         /// (`ToneInputScheme`). macOS-only: the phone keyboards have a tone
@@ -463,12 +542,84 @@ final class SettingsStore: @unchecked Sendable {
         choice(Keys.appearanceMode)
     }
 
-    /// How big the candidate window renders.
-    var candidateSize: CandidateSizeChoice {
-        choice(Keys.candidateSize)
+    /// A stored integer, or nil when the key was never written —
+    /// `object(forKey:)` for the reason `bool(_:)` gives.
+    private func storedInt(_ key: SettingsKey<Int>) -> Int? {
+        (userDefaults.object(forKey: key.name) as? NSNumber)?.intValue
     }
 
-    /// The typeface selection as stored, decoded from its four keys.
+    private func clamped(_ value: Int, to range: ClosedRange<Int>) -> Int {
+        min(max(value, range.lowerBound), range.upperBound)
+    }
+
+    /// The candidate window's color theme.
+    var candidateColorTheme: CandidateColorTheme {
+        choice(Keys.candidateColorTheme)
+    }
+
+    /// The four colors the custom theme paints, from the four color keys.
+    var customCandidateColors: CandidateColors {
+        func rgb(_ key: SettingsKey<String>) -> UInt32 {
+            CandidateColors.rgb(fromStored: string(key)) ?? CandidateColors.rgb(fromStored: key.defaultValue) ?? 0
+        }
+        return CandidateColors(
+            text: rgb(Keys.candidateTextColor),
+            selectedText: rgb(Keys.candidateSelectedTextColor),
+            background: rgb(Keys.candidateBackgroundColor),
+            selectedBackground: rgb(Keys.candidateSelectedBackgroundColor),
+        )
+    }
+
+    /// The colors the candidate window paints, or nil for the native window.
+    var candidateColors: CandidateColors? {
+        let theme = candidateColorTheme
+        return theme == .custom ? customCandidateColors : theme.swatch
+    }
+
+    /// Stores `theme`, and the colors a built-in one paints into the four
+    /// color keys, so switching to Custom afterwards starts from the colors
+    /// that were on screen (desktop-core `keys::apply_candidate_color_theme`).
+    /// Default writes no colors: the native window has none of its own, and
+    /// Custom then starts from what it last held.
+    func applyCandidateColorTheme(_ theme: CandidateColorTheme) {
+        userDefaults.set(theme.rawValue, forKey: Keys.candidateColorTheme.name)
+        guard let swatch = theme.swatch else { return }
+        userDefaults.set(CandidateColors.stored(swatch.text), forKey: Keys.candidateTextColor.name)
+        userDefaults.set(CandidateColors.stored(swatch.selectedText), forKey: Keys.candidateSelectedTextColor.name)
+        userDefaults.set(CandidateColors.stored(swatch.background), forKey: Keys.candidateBackgroundColor.name)
+        userDefaults.set(
+            CandidateColors.stored(swatch.selectedBackground),
+            forKey: Keys.candidateSelectedBackgroundColor.name,
+        )
+    }
+
+    /// The Appearance pane's sizes, chrome and colors, as the candidate
+    /// window renders them. A stored size outside its row's range is clamped
+    /// to it, as desktop-core clamps a hand edit.
+    var candidateAppearance: CandidateAppearance {
+        let primary = clamped(storedInt(Keys.primaryFontSize) ?? Keys.primaryFontSize.defaultValue, to: CandidateAppearance.fontSizeRange)
+        let secondary = clamped(
+            storedInt(Keys.secondaryFontSize) ?? Keys.secondaryFontSize.defaultValue,
+            to: CandidateAppearance.fontSizeRange,
+        )
+        return CandidateAppearance(
+            primaryFontSize: CGFloat(primary),
+            secondaryFontSize: CGFloat(secondary),
+            // The stored swap is the effective one wherever it matters here:
+            // only Hanji–Romanization Pairing draws paired cells, and it is the
+            // one display that keeps the swap (§42).
+            hanjiLeads: storedIsHanjiFirst,
+            padding: storedInt(Keys.candidatePadding).map { CGFloat(clamped($0, to: CandidateAppearance.chromeRange)) },
+            cornerRadius: storedInt(Keys.candidateCornerRadius)
+                .map { CGFloat(clamped($0, to: CandidateAppearance.chromeRange)) },
+            highlightFill: storedInt(Keys.candidateHighlightFill)
+                .map { clamped($0, to: CandidateAppearance.highlightFillRange) },
+            colors: candidateColors,
+            isTranslucent: bool(Keys.isCandidateBackgroundTranslucent),
+        )
+    }
+
+    /// The Hanji typeface selection as stored, decoded from its four keys.
     var storedFontSelection: StoredFontSelection {
         StoredFontSelection(
             fontType: userDefaults.string(forKey: Keys.fontType.name) ?? Keys.fontType.defaultValue.rawValue,
@@ -478,7 +629,38 @@ final class SettingsStore: @unchecked Sendable {
         )
     }
 
-    /// The candidate window's typeface, resolved.
+    /// The romanization typeface selection as stored, or nil while none was
+    /// picked — both scripts then draw in the Hanji typeface.
+    var storedRomanFontSelection: StoredFontSelection? {
+        guard let fontType = userDefaults.string(forKey: Keys.romanFontType.name), !fontType.isEmpty else {
+            return nil
+        }
+        return StoredFontSelection(
+            fontType: fontType,
+            customFontFile: string(Keys.romanCustomFontFile),
+            installedFontFamily: string(Keys.romanInstalledFontFamily),
+            installedFontFace: string(Keys.romanInstalledFontFace),
+        )
+    }
+
+    /// Stores `selection` as the romanization typeface, or — nil — puts the
+    /// romanization back on the Hanji typeface. The four keys are written
+    /// together, as `FontManagementPage` writes the Hanji four.
+    func setStoredRomanFontSelection(_ selection: StoredFontSelection?) {
+        guard let selection else {
+            removeStoredValues(
+                Keys.romanFontType.name, Keys.romanCustomFontFile.name,
+                Keys.romanInstalledFontFamily.name, Keys.romanInstalledFontFace.name,
+            )
+            return
+        }
+        userDefaults.set(selection.fontType, forKey: Keys.romanFontType.name)
+        userDefaults.set(selection.customFontFile, forKey: Keys.romanCustomFontFile.name)
+        userDefaults.set(selection.installedFontFamily, forKey: Keys.romanInstalledFontFamily.name)
+        userDefaults.set(selection.installedFontFace, forKey: Keys.romanInstalledFontFace.name)
+    }
+
+    /// The candidate window's Hanji typeface, resolved.
     ///
     /// A stored custom file is honoured only while it is in the library AND
     /// activates, and a stored installed family only while the OS still has
@@ -495,7 +677,19 @@ final class SettingsStore: @unchecked Sendable {
     /// hits after the first show (`RegisteredFace`).
     @MainActor
     var candidateFontSelection: CandidateFontSelection {
-        switch storedFontSelection {
+        Self.resolved(storedFontSelection)
+    }
+
+    /// The romanization typeface, resolved the same way, or nil for "the
+    /// Hanji typeface".
+    @MainActor
+    var romanFontSelection: CandidateFontSelection? {
+        storedRomanFontSelection.map(Self.resolved)
+    }
+
+    @MainActor
+    private static func resolved(_ stored: StoredFontSelection) -> CandidateFontSelection {
+        switch stored {
         case let .builtIn(choice):
             return .builtIn(choice)
         case let .customFile(fileName):
@@ -512,14 +706,15 @@ final class SettingsStore: @unchecked Sendable {
         }
     }
 
-    /// The metrics the candidate window renders at. The one place the two
-    /// presentation choices are resolved together, so no caller has to know
-    /// that the window is drawn from two settings rather than one.
+    /// The metrics the candidate window renders at. The one place the
+    /// Appearance pane's settings and the two typefaces are resolved together,
+    /// so no caller has to know how many settings the window is drawn from.
     @MainActor
     var candidateMetrics: CandidateMetrics {
         CandidateMetrics(
-            size: candidateSize,
+            appearance: candidateAppearance,
             fontSelection: candidateFontSelection,
+            romanFontSelection: romanFontSelection,
         )
     }
 
@@ -627,22 +822,27 @@ final class SettingsStore: @unchecked Sendable {
             Keys.appearanceMode.name,
             Keys.candidateLayout.name,
             Keys.candidateDisplayMode.name,
-            Keys.candidateSize.name,
-            // The Linux candidate window's own chrome. This pane does not
-            // show them; a shared settings file still clears them here, the
-            // same list as `APPEARANCE_KEYS`.
-            "hanjiFontSize",
-            "romanFontSize",
+            // The legacy one size knob, for a value a hand edit wrote back
+            // after the launch carry-over (`RetiredSettingsCleanup`). This
+            // list is desktop-core's `APPEARANCE_KEYS` plus the macOS-only
+            // `candidateTranslucentBackground`, which desktop-core has no
+            // key for.
+            "candidateTextSize",
+            Keys.primaryFontSize.name,
+            Keys.secondaryFontSize.name,
+            // Linux's fontconfig family names. This pane does not show them;
+            // a shared settings file still clears them here.
             "hanjiFontFamily",
             "romanFontFamily",
-            "candidateCornerRadius",
-            "candidateWindowPadding",
-            "candidateHighlightFill",
-            "candidateColorTheme",
-            "candidateTextColor",
-            "candidateSelectedTextColor",
-            "candidateBackgroundColor",
-            "candidateSelectedBackgroundColor",
+            Keys.candidateCornerRadius.name,
+            Keys.candidatePadding.name,
+            Keys.candidateHighlightFill.name,
+            Keys.candidateColorTheme.name,
+            Keys.isCandidateBackgroundTranslucent.name,
+            Keys.candidateTextColor.name,
+            Keys.candidateSelectedTextColor.name,
+            Keys.candidateBackgroundColor.name,
+            Keys.candidateSelectedBackgroundColor.name,
         )
     }
 
@@ -839,7 +1039,8 @@ final class SettingsStore: @unchecked Sendable {
     /// apply a swap the romanization-only display has switched off, which is
     /// why the callers are the writers — the shortcut toggle, the General
     /// pane's Output Script picker (through `@AppStorage` on the same key) —
-    /// the width below, and the tests.
+    /// the width below, the paired cells' typefaces (`candidateAppearance`)
+    /// and the tests.
     var storedIsHanjiFirst: Bool {
         get { bool(Keys.isHanjiFirst) }
         set { userDefaults.set(newValue, forKey: Keys.isHanjiFirst.name) }

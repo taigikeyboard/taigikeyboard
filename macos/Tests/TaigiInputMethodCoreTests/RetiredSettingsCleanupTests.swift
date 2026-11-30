@@ -132,4 +132,68 @@ final class RetiredSettingsCleanupTests: XCTestCase {
             "appearance",
         )
     }
+
+    // MARK: - Candidate Window Size → the Linux rows
+
+    /// Every step an older build stored carries over to the two sizes that
+    /// draw the same window — the metrics compare equal, so the panels, the
+    /// cells and the packing are exactly what the step drew — and the retired
+    /// key goes.
+    func testAStoredCandidateSize_carriesOverToTheSameWindow() {
+        let retiredName = RetiredSettingsCleanup.retiredCandidateSizeName
+        for step in CandidateSizeChoice.allCases {
+            userDefaults.removePersistentDomain(forName: suiteName)
+            userDefaults.set(step.rawValue, forKey: retiredName)
+
+            RetiredSettingsCleanup.run(userDefaults: userDefaults)
+
+            let store = SettingsStore(userDefaults: userDefaults)
+            XCTAssertEqual(store.candidateMetrics, CandidateMetrics(appearance: step.appearance), "\(step)")
+            XCTAssertNil(userDefaults.object(forKey: retiredName), "\(step)")
+            XCTAssertNil(userDefaults.object(forKey: SettingsStore.Keys.candidatePadding.name), "the air keeps following the text")
+        }
+    }
+
+    /// The stored sizes, pinned: the candidate at the step's size, the second
+    /// script at 14/16 of it — the ladder's annotation scale.
+    func testAStoredCandidateSize_writesTheStepsTwoSizes() {
+        let expected: [(String, Int, Int)] = [
+            ("13", 13, 11), ("15", 15, 13), ("17", 17, 15), ("20", 20, 18), ("23", 23, 20),
+            // The two-knob ladder's spellings read as their nearest step.
+            ("small", 15, 13), ("medium", 20, 18), ("large", 23, 20),
+        ]
+        for (stored, primary, secondary) in expected {
+            userDefaults.removePersistentDomain(forName: suiteName)
+            userDefaults.set(stored, forKey: RetiredSettingsCleanup.retiredCandidateSizeName)
+
+            RetiredSettingsCleanup.run(userDefaults: userDefaults)
+
+            XCTAssertEqual(userDefaults.integer(forKey: SettingsStore.Keys.primaryFontSize.name), primary, stored)
+            XCTAssertEqual(userDefaults.integer(forKey: SettingsStore.Keys.secondaryFontSize.name), secondary, stored)
+        }
+    }
+
+    /// A size already chosen in the new rows wins; an unknown spelling — which
+    /// drew the default — carries nothing, and the default is the same window.
+    func testACandidateSizeCarryOver_neverOverwritesAndDropsUnknownSpellings() {
+        let retiredName = RetiredSettingsCleanup.retiredCandidateSizeName
+        let primaryName = SettingsStore.Keys.primaryFontSize.name
+
+        userDefaults.set("23", forKey: retiredName)
+        userDefaults.set(30, forKey: primaryName)
+        RetiredSettingsCleanup.run(userDefaults: userDefaults)
+        XCTAssertEqual(userDefaults.integer(forKey: primaryName), 30)
+        XCTAssertNil(userDefaults.object(forKey: SettingsStore.Keys.secondaryFontSize.name))
+        XCTAssertNil(userDefaults.object(forKey: retiredName))
+
+        userDefaults.removePersistentDomain(forName: suiteName)
+        userDefaults.set("gigantic", forKey: retiredName)
+        RetiredSettingsCleanup.run(userDefaults: userDefaults)
+        XCTAssertNil(userDefaults.object(forKey: primaryName))
+        XCTAssertNil(userDefaults.object(forKey: retiredName))
+        XCTAssertEqual(
+            SettingsStore(userDefaults: userDefaults).candidateMetrics,
+            CandidateMetrics(appearance: CandidateSizeChoice.standard.appearance),
+        )
+    }
 }
