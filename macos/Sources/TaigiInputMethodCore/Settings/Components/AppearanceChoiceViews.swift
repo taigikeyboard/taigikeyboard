@@ -237,10 +237,16 @@ struct SwatchFill {
         )
     }
 
-    /// A theme's swatch: its background color with its highlight color in
-    /// the lower-right half, so themes that share a background — or a
-    /// highlight — still read apart.
-    static func theme(_ colors: CandidateColors) -> SwatchFill {
+    /// One of System Settings' eight accents: a solid circle in its color.
+    static func accent(_ accent: CandidateAccent) -> SwatchFill {
+        let color = Color(nsColor: accent.controlAccentColor)
+        return SwatchFill(view: AnyView(color), ring: color)
+    }
+
+    /// The custom theme's swatch: its background color with its highlight
+    /// color in the lower-right half, so it reads apart from the solid accent
+    /// swatches.
+    static func custom(_ colors: CandidateColors) -> SwatchFill {
         let background = Color(nsColor: CandidateColors.color(colors.background))
         let highlight = Color(nsColor: CandidateColors.color(colors.selectedBackground))
         return SwatchFill(

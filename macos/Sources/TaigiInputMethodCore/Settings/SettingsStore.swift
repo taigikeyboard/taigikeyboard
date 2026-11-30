@@ -377,14 +377,15 @@ final class SettingsStore: @unchecked Sendable {
             defaultValue: 0,
         )
 
-        /// Which color set the candidate window paints. desktop-core
-        /// `keys::CANDIDATE_COLOR_THEME`; `default` is the native window.
+        /// Which colors the candidate window paints. desktop-core
+        /// `keys::CANDIDATE_COLOR_THEME`'s key, with macOS's own value set
+        /// (`CandidateColorTheme`); `default` is the native window.
         static let candidateColorTheme = SettingsKey(
             name: "candidateColorTheme",
             defaultValue: CandidateColorTheme.default,
         )
 
-        /// Whether a color theme keeps the native material behind its
+        /// Whether the custom theme keeps the native material behind its
         /// background color (`CandidateAppearance.isTranslucent`). Off paints
         /// the color opaque, as Linux does. macOS-only: Linux's window has no
         /// material to keep.
@@ -570,27 +571,10 @@ final class SettingsStore: @unchecked Sendable {
         )
     }
 
-    /// The colors the candidate window paints, or nil for the native window.
+    /// The colors the candidate window paints, or nil for the native window:
+    /// only the custom theme paints its own.
     var candidateColors: CandidateColors? {
-        let theme = candidateColorTheme
-        return theme == .custom ? customCandidateColors : theme.swatch
-    }
-
-    /// Stores `theme`, and the colors a built-in one paints into the four
-    /// color keys, so switching to Custom afterwards starts from the colors
-    /// that were on screen (desktop-core `keys::apply_candidate_color_theme`).
-    /// Default writes no colors: the native window has none of its own, and
-    /// Custom then starts from what it last held.
-    func applyCandidateColorTheme(_ theme: CandidateColorTheme) {
-        userDefaults.set(theme.rawValue, forKey: Keys.candidateColorTheme.name)
-        guard let swatch = theme.swatch else { return }
-        userDefaults.set(CandidateColors.stored(swatch.text), forKey: Keys.candidateTextColor.name)
-        userDefaults.set(CandidateColors.stored(swatch.selectedText), forKey: Keys.candidateSelectedTextColor.name)
-        userDefaults.set(CandidateColors.stored(swatch.background), forKey: Keys.candidateBackgroundColor.name)
-        userDefaults.set(
-            CandidateColors.stored(swatch.selectedBackground),
-            forKey: Keys.candidateSelectedBackgroundColor.name,
-        )
+        candidateColorTheme == .custom ? customCandidateColors : nil
     }
 
     /// The Appearance pane's sizes, chrome and colors, as the candidate
@@ -614,6 +598,7 @@ final class SettingsStore: @unchecked Sendable {
                 .map { CGFloat(clamped($0, to: CandidateAppearance.chromeRange)) },
             highlightFill: storedInt(Keys.candidateHighlightFill)
                 .map { clamped($0, to: CandidateAppearance.highlightFillRange) },
+            accent: candidateColorTheme.accent,
             colors: candidateColors,
             isTranslucent: bool(Keys.isCandidateBackgroundTranslucent),
         )

@@ -70,9 +70,13 @@ final class CandidateAccentColor {
     /// The colour the selection highlight paints with, for a window rendered
     /// in `style` over the app identified by `hostBundleIdentifier`.
     ///
-    /// The system is the only source: there is no per-app override to pin a
-    /// colour, because one would be a FIXED colour and so would lose both the
-    /// light/dark resolution and the frontmost-app adaptation this resolves.
+    /// `pinned` is the accent the Appearance pane's Color Theme names in
+    /// place of the system's: the shades the system resolves for that accent
+    /// (`CandidateAccent`), so it paints exactly as picking it in System
+    /// Settings would — light and dark, Sequoia's selection color as is,
+    /// Tahoe's through the same clamp. It gives up only the frontmost-app
+    /// adaptation, which is what pinning one means. A color picked freely is
+    /// the custom theme's, which `CandidateBasePanel.syncTheme` paints as is.
     /// `appearance` is the panel's effective appearance: the Tahoe
     /// luminance clamp resolves dynamic colours under it, so a light-mode
     /// yellow and a dark-mode yellow darken to different pills, as the
@@ -81,7 +85,14 @@ final class CandidateAccentColor {
         style: CandidateWindowStyle,
         hostBundleIdentifier: String?,
         appearance: NSAppearance,
+        pinned: CandidateAccent? = nil,
     ) -> NSColor {
+        if let pinned {
+            return switch style {
+            case .sequoia: pinned.selectedContentBackgroundColor
+            case .tahoe: Self.tahoeAdjusted(pinned.controlAccentColor, under: appearance)
+            }
+        }
         if isMulticolor,
            let bundleIdentifier = hostBundleIdentifier,
            let hostAccent = bundleAccentColor(bundleIdentifier: bundleIdentifier)

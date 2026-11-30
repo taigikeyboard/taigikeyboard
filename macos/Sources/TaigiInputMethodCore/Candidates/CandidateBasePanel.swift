@@ -151,8 +151,9 @@ class CandidateBasePanel: NSPanel, CandidateWindowDragging {
     // MARK: - Theme
 
     /// Re-resolves the highlight colour for the current accent and host, and
-    /// repaints every cell with it. A color theme's highlighted background
-    /// replaces the accent outright — it is the color the user picked.
+    /// repaints every cell with it. The custom theme's highlighted background
+    /// replaces the accent outright — it is the color the user picked; an
+    /// accent theme pins which accent is resolved.
     func syncTheme() {
         if let colors = configuredMetrics.appearance.colors {
             highlightColor = CandidateColors.color(colors.selectedBackground)
@@ -161,6 +162,7 @@ class CandidateBasePanel: NSPanel, CandidateWindowDragging {
                 style: style,
                 hostBundleIdentifier: hostBundleIdentifier,
                 appearance: effectiveAppearance,
+                pinned: configuredMetrics.appearance.accent,
             )
         }
         for item in allItemViews {

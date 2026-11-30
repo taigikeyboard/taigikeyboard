@@ -6,24 +6,26 @@ import SwiftUI
 /// (`linux-roadmap.md` § L4) in macOS controls: a field to try the running
 /// input method in, the light / dark thumbnails, the layout and what each cell
 /// shows, the two text sizes, the air, the corners and the highlight, then the
-/// color theme as a swatch row — any theme but Default offers to keep the native material
-/// behind its color (Translucent Background), and Custom reveals its four
-/// colors.
+/// color theme as System Settings' accent swatches — Multicolor (Default),
+/// the eight accents, which change only the highlight, and Custom, which
+/// reveals its four colors and the switch that keeps the native material
+/// behind them (Translucent Background).
 ///
 /// Default is the native window, and every row left untouched keeps it: the
 /// air follows the text size, Sequoia rounds to 6pt and Tahoe to its capsule,
 /// the highlight is the system's row bar or inset pill in the system accent,
-/// and the backdrop is vibrancy or glass (`CandidateAppearance`). A number row
-/// that the user never moved shows the native value it is drawing at, so the
-/// first step moves from what is on screen; the highlight fill, whose native
-/// look is none of its five steps, offers Default as a choice of its own.
+/// and the backdrop is vibrancy or glass (`CandidateAppearance`). Every row
+/// under the mode is a pop-up menu, so the group reads as one kind of control;
+/// the three rows whose native look follows something else — the padding,
+/// the corners and the highlight fill — offer Default as an item of their own,
+/// the way back to native.
 ///
 /// Two Linux rows live elsewhere, each argued where it lives: the typefaces in
 /// Manage Fonts (`FontManagementPage`, which chooses Hanji's and
 /// romanization's from one table), and no chrome-generation picker
 /// (`CandidateWindowStyle`). The light / dark row, which Linux hides, stays:
-/// it drives the settings window too, and the native window follows it — a
-/// color theme draws its own colors whatever it says.
+/// it drives the settings window too, and the native window follows it — the
+/// custom theme draws its own colors whatever it says.
 ///
 /// `@AppStorage`-bound like `GeneralSettingsView`, and for the same reason:
 /// the values are read live by the candidate-window router on every show, so
@@ -80,11 +82,6 @@ struct AppearanceSettingsView: View {
     @State private var sample = ""
 
     var body: some View {
-        // The native values the untouched number rows show, from the sizes
-        // alone: a UserDefaults read and arithmetic per render, no typeface
-        // resolved — the pane re-renders on every stepper click and color
-        // drag (`nativeMetrics`).
-        let metrics = nativeMetrics
         Form {
             Section {
                 // The placeholder is the PROMPT: in a grouped form a text
@@ -139,32 +136,31 @@ struct AppearanceSettingsView: View {
                         selectedOptionKey: candidateDisplayMode.displayNameKey,
                     )
                 }
-                AppearanceNumberRow(
+                AppearancePopUpRow(
                     titleKey: .desktopHanjiFontSize,
-                    value: $primaryFontSize,
-                    range: CandidateAppearance.fontSizeRange,
+                    selection: Binding(get: { primaryFontSize }, set: { primaryFontSize = $0 ?? primaryFontSize }),
+                    values: CandidateAppearance.fontSizeRange,
                 )
-                AppearanceNumberRow(
+                AppearancePopUpRow(
                     titleKey: .desktopRomanFontSize,
-                    value: $secondaryFontSize,
-                    range: CandidateAppearance.fontSizeRange,
+                    selection: Binding(get: { secondaryFontSize }, set: { secondaryFontSize = $0 ?? secondaryFontSize }),
+                    values: CandidateAppearance.fontSizeRange,
                 )
-                AppearanceNumberRow(
+                AppearancePopUpRow(
                     titleKey: .desktopCandidateWindowPadding,
-                    value: binding($padding, defaultingTo: Self.inChromeRange(Int(metrics.horizontalPadding))),
-                    range: CandidateAppearance.chromeRange,
+                    selection: $padding,
+                    values: CandidateAppearance.chromeRange,
+                    defaultKey: .themePaletteDefault,
                 )
-                AppearanceNumberRow(
+                AppearancePopUpRow(
                     titleKey: .desktopCandidateCornerRadius,
-                    value: binding($cornerRadius, defaultingTo: Self.nativeCornerRadius(of: metrics)),
-                    range: CandidateAppearance.chromeRange,
+                    selection: $cornerRadius,
+                    values: CandidateAppearance.chromeRange,
+                    defaultKey: .themePaletteDefault,
                 )
-                // A pop-up, not a number row like its neighbours: the native
-                // highlight — Sequoia's square row bar, Tahoe's hairline pill —
-                // is none of the five steps (each insets and rounds it
-                // concentrically with the window), so it is a choice of its own
-                // rather than a step the row would misstate and could not
-                // return to.
+                // The native highlight — Sequoia's square row bar, Tahoe's
+                // hairline pill — is none of the five steps (each insets and
+                // rounds it concentrically with the window), so it is Default.
                 // A hand-edited fill between steps shows as its nearest step,
                 // so the pop-up never shows a blank selection.
                 Picker(selection: Binding(
@@ -186,26 +182,22 @@ struct AppearanceSettingsView: View {
             }
 
             Section {
-                // System Settings' accent-color row: Default is its Multicolor
-                // swatch, the system's own colors; every other theme shows its
-                // background and highlight, Custom the ones it has stored.
+                // System Settings' accent-color row, in its order: Multicolor
+                // (Default) follows the system, each accent shows its own
+                // color, and Custom, last, the colors it has stored.
                 SwatchChoiceRow(
                     titleKey: .desktopCandidateColorTheme,
                     choices: CandidateColorTheme.allCases,
-                    selection: Binding(
-                        get: { colorTheme },
-                        set: { SettingsStore().applyCandidateColorTheme($0) },
-                    ),
+                    selection: $colorTheme,
                     labelKey: \.labelKey,
                     swatch: swatch(for:),
                 )
-                // Any theme but Default, which is the material already.
-                if colorTheme != .default {
+                // Only Custom paints a background of its own; every other
+                // theme is the native material already.
+                if colorTheme == .custom {
                     Toggle(isOn: $isBackgroundTranslucent) {
                         SettingsRowLabel(titleKey: .desktopCandidateTranslucentBackground)
                     }
-                }
-                if colorTheme == .custom {
                     colorRow(.desktopCandidateTextColor, SettingsStore.Keys.candidateTextColor, $textColor)
                     colorRow(
                         .desktopCandidateSelectedTextColor,
@@ -231,57 +223,23 @@ struct AppearanceSettingsView: View {
         .formStyle(.grouped)
     }
 
-    /// A stored-or-native number as one binding: reads the stored value, or
-    /// `fallback` — the native value on screen — while none is stored; writes
-    /// store it, which is the step away from native.
-    private func binding(_ stored: Binding<Int?>, defaultingTo fallback: Int) -> Binding<Int> {
-        Binding(
-            get: { stored.wrappedValue ?? fallback },
-            set: { stored.wrappedValue = $0 },
-        )
-    }
-
-    /// The window's geometry at the stored sizes and the system font, for the
-    /// native padding and radius. The typefaces are left out on purpose: they
-    /// cost a Core Text lookup per render, and move the native radius only
-    /// for a face the user brought whose line box outgrows its point size —
-    /// a capsule a point or so rounder than the row then reads. Resolved for
-    /// the cells the display mode shows, as the window resolves them
-    /// (`CandidateMetrics.forContent(hasAnnotations:)`): only Hanji–Romanization
-    /// Pairing has a second line, so the others round an inline row.
-    private var nativeMetrics: CandidateMetrics {
-        CandidateMetrics(
-            appearance: SettingsStore().candidateAppearance,
-            cellArrangement: candidateLayout.cellArrangement,
-        )
-        .forContent(hasAnnotations: candidateDisplayMode == .sideBySide)
-    }
-
-    /// The radius the native window rounds to now, as the row shows it.
-    private static func nativeCornerRadius(of metrics: CandidateMetrics) -> Int {
-        inChromeRange(Int(metrics.containerCornerRadius(for: CandidateWindowStyle.systemStyle).rounded()))
-    }
-
-    /// A native value held to what the padding and radius rows allow: the
-    /// padding that follows a 48pt primary size is past their top.
-    private static func inChromeRange(_ value: Int) -> Int {
-        min(max(value, CandidateAppearance.chromeRange.lowerBound), CandidateAppearance.chromeRange.upperBound)
-    }
-
     /// A theme's swatch. Custom's is drawn from the color keys bound above,
     /// so it repaints as its color rows change.
     private func swatch(for theme: CandidateColorTheme) -> SwatchFill {
         if theme == .default {
             return .system
         }
+        if let accent = theme.accent {
+            return .accent(accent)
+        }
         let defaults = CandidateColors.customDefaults
-        let colors = theme.swatch ?? CandidateColors(
+        let colors = CandidateColors(
             text: CandidateColors.rgb(fromStored: textColor) ?? defaults.text,
             selectedText: CandidateColors.rgb(fromStored: selectedTextColor) ?? defaults.selectedText,
             background: CandidateColors.rgb(fromStored: backgroundColor) ?? defaults.background,
             selectedBackground: CandidateColors.rgb(fromStored: selectedBackgroundColor) ?? defaults.selectedBackground,
         )
-        return .theme(colors)
+        return .custom(colors)
     }
 
     /// One of Custom's four color rows, bound to its `#RRGGBB` key. A stored
@@ -320,22 +278,24 @@ struct AppearanceSettingsView: View {
     }
 }
 
-/// A number row: the title, the value, and a stepper beside it — the macOS
-/// counterpart of the Linux pane's spin rows.
-private struct AppearanceNumberRow: View {
+/// A number row as a pop-up menu: every value in `values`, and, for a row
+/// whose native value follows something else, a Default item first that
+/// clears the key. The macOS counterpart of the Linux pane's spin rows.
+private struct AppearancePopUpRow: View {
+    @Environment(DisplayLanguageStore.self) private var language
+
     let titleKey: StringKey
-    @Binding var value: Int
-    let range: ClosedRange<Int>
+    @Binding var selection: Int?
+    let values: ClosedRange<Int>
+    var defaultKey: StringKey?
 
     var body: some View {
-        LabeledContent {
-            HStack(spacing: 4) {
-                Text(verbatim: String(value))
-                    .monospacedDigit()
-                Stepper(value: $value, in: range) {
-                    EmptyView()
-                }
-                .labelsHidden()
+        Picker(selection: $selection) {
+            if let defaultKey {
+                Text(language.string(defaultKey)).tag(Int?.none)
+            }
+            ForEach(Array(values), id: \.self) { value in
+                Text(verbatim: String(value)).tag(Int?.some(value))
             }
         } label: {
             SettingsRowLabel(titleKey: titleKey)
