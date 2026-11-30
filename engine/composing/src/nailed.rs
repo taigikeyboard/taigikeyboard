@@ -174,9 +174,18 @@ fn nailed_join_with_oracle(
         };
         for k in 0..run_len {
             let seg = &nailed[j + k];
+            let seg_leading = typed_leading_khinsiann(&seg.raw_text, in_neutral, j + k > 0);
+            let piece = if text == SegmentText::AssociationTl
+                && seg_leading != phonetics::api::LeadingKhinsiann::None
+                && !seg.association_tl.starts_with("--")
+            {
+                phonetics::api::hyphenate_roman_spaces(&seg.association_tl)
+            } else {
+                std::borrow::Cow::Borrowed(text.of(seg))
+            };
             if k > 0 {
                 push_boundary(&mut s, seg, text, joiner, syllable_joiner);
-                s.push_str(text.of(seg));
+                s.push_str(&piece);
             } else if leading_khinsiann != phonetics::api::LeadingKhinsiann::None {
                 let rendered = phonetics::api::render_hanji_khinsiann_with_leading(
                     text.of(seg),
@@ -193,9 +202,8 @@ fn nailed_join_with_oracle(
                 {
                     s.push_str("--");
                 }
-                s.push_str(text.of(seg));
+                s.push_str(&piece);
             }
-            let seg_leading = typed_leading_khinsiann(&seg.raw_text, in_neutral, j + k > 0);
             in_neutral = phonetics::api::ends_in_khinsiann(&seg.association_tl, seg_leading);
         }
         j += run_len;

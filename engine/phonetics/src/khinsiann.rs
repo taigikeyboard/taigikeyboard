@@ -195,6 +195,7 @@ pub fn render_hanji_khinsiann_with_leading<'a>(
     };
 
     let has_existing_dd = hanji.contains("--");
+    let prepended = leading != LeadingKhinsiann::None && !canonical_tl.starts_with("--");
     let mut preserve_rest = false;
     let mut out = String::with_capacity(hanji.len() + 8);
     let mut in_neutral = false;
@@ -220,7 +221,7 @@ pub fn render_hanji_khinsiann_with_leading<'a>(
             if suffix.contains("--") {
                 in_neutral = true;
                 out.push_str("--");
-            } else if leading != LeadingKhinsiann::None
+            } else if prepended
                 && !htok
                     .leading_sep
                     .chars()
@@ -271,10 +272,11 @@ pub fn apply_leading_literal_hyphens<'a>(hanji: &'a str, leading_run: &str) -> C
 }
 
 /// Whether a word with reading `canonical_tl` entered under `leading` ends
-/// inside an open neutral-tone span (prepended words stay open; otherwise
-/// resets on a word space after the last `--`).
+/// inside an open neutral-tone span (newly prepended words stay open, whereas
+/// readings already opening with `--` use their own last word after a space
+/// reset).
 pub fn ends_in_khinsiann(canonical_tl: &str, leading: LeadingKhinsiann) -> bool {
-    if leading != LeadingKhinsiann::None {
+    if leading != LeadingKhinsiann::None && !canonical_tl.starts_with("--") {
         return true;
     }
     if let Some((_, last_word)) = canonical_tl.rsplit_once(' ') {
@@ -483,6 +485,8 @@ mod tests {
         assert_eq!(dd("台北人", "tâi-pak lâng"), "--台-北-人");
         assert_eq!(dd("台北 人", "tâi-pak lâng"), "--台-北 人");
         assert_eq!(dd("九月重陽", "káu--ge̍h tiông-iông"), "--九--月-重-陽");
+        // Readings already opening with `--` preserve their own space reset.
+        assert_eq!(dd("幾工聲", "--kuí-kang siann"), "--幾-工聲");
         // Non-prepended entries still reset at dictionary spaces.
         assert_eq!(
             khinsiann_hanji_display("九月重陽", "káu--ge̍h tiông-iông"),
@@ -534,6 +538,8 @@ mod tests {
         assert!(ends_in_khinsiann("káu--ge̍h tiông-iông", DoubleDash));
         assert!(!ends_in_khinsiann("káu--ge̍h tiông-iông", None));
         assert!(ends_in_khinsiann("iōng sai--ê", None));
+        assert!(!ends_in_khinsiann("--kuí-kang siann", DoubleDash));
+        assert!(ends_in_khinsiann("--tńg-khì", DoubleDash));
     }
 
     #[test]

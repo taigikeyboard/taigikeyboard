@@ -752,7 +752,7 @@ pub(crate) fn sentence_hanji(
 
 /// The typed hyphen run in front of `edge_start` and the neutral-tone
 /// entry context it induces given `in_neutral` from preceding words.
-pub(super) fn edge_typed_run_and_leading(
+pub(crate) fn edge_typed_run_and_leading(
     continuous_keys: &crate::shadow::ContinuousKeys,
     edge_start: usize,
     edge_idx: usize,
@@ -807,7 +807,10 @@ pub(super) fn sentence_roman_with_khinsiann_spaces(
             in_neutral,
             at_buffer_start,
         );
-        if leading != phonetics::api::LeadingKhinsiann::None {
+        if leading != phonetics::api::LeadingKhinsiann::None
+            && !choice.canonical_tl.starts_with("--")
+            && !part.starts_with("--")
+        {
             if let std::borrow::Cow::Owned(hyphenated) =
                 phonetics::api::hyphenate_roman_spaces(part)
             {

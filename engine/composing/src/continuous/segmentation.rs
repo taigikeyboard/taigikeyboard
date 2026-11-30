@@ -130,6 +130,8 @@ pub(crate) fn explain_segmentation(
                     let text = raw.get(raw_start..raw_end)?.to_owned();
                     let roman = recase_roman(&choice.roman, &text);
                     let roman = if roman_leading != phonetics::api::LeadingKhinsiann::None
+                        && !choice.canonical_tl.starts_with("--")
+                        && !roman.starts_with("--")
                         && matches!(
                             mode,
                             phonetics::InputMode::Tl

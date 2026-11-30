@@ -656,17 +656,15 @@ fn walk_closed_part(
             .map(|(edge_idx, (&(s, end), choice))| {
                 let raw_span = (start, with_separator_run(closed, shadow_to_raw_end[end]));
                 start = raw_span.1;
-                let typed_run = continuous_keys
-                    .hyphen_runs
-                    .iter()
-                    .find(|&&(b, _)| b == s)
-                    .map_or(0, |&(_, run)| run);
-                let leading = if !ctx.khinsiann_in_hanji {
-                    phonetics::api::LeadingKhinsiann::None
-                } else if typed_run >= 2 {
-                    phonetics::api::LeadingKhinsiann::DoubleDash
-                } else if typed_run == 1 && in_neutral {
-                    phonetics::api::LeadingKhinsiann::ContinueHyphen
+                let (typed_run, roman_leading) = crate::continuous::edge_typed_run_and_leading(
+                    continuous_keys,
+                    s,
+                    edge_idx,
+                    in_neutral,
+                    at_buffer_start,
+                );
+                let leading = if ctx.khinsiann_in_hanji {
+                    roman_leading
                 } else {
                     phonetics::api::LeadingKhinsiann::None
                 };
