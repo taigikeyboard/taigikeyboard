@@ -272,3 +272,36 @@ fn tshutkhi_typed_separators_filter_readings_independently_of_hanji_markers() {
         }
     }
 }
+
+#[test]
+fn prepended_khinsiann_hyphenates_across_dictionary_spaces() {
+    if !production_lexicon_ready() {
+        eprintln!("production artifacts absent — run `make dict`; skipping.");
+        return;
+    }
+
+    let cfg = AppConfig {
+        is_hanji_first: true,
+        khinsiann_in_hanji: true,
+        ..fresh_install_config("tl")
+    };
+    for (raw, expected_hanji, expected_roman) in [
+        ("kong--kui2-kang", Some("講--幾-工"), "kóng--kuí-kang"),
+        ("kong--kui2kang", Some("講--幾-工"), "kóng--kuí kang"),
+        (
+            "kong--kui2-kang-ah",
+            Some("講--幾-工-矣"),
+            "kóng--kuí-kang-ah",
+        ),
+        ("--kui2-kang", Some("--幾-工"), "--kuí-kang"),
+        ("--kui2kang", Some("--幾-工"), "--kuí kang"),
+    ] {
+        let cells = fetch_cells(&cfg, raw, fresh_install_fetch());
+        let (slot0_hanji, slot0_roman, _, _) = cells.first().expect("slot 0");
+        assert_eq!(
+            (slot0_hanji.as_deref(), slot0_roman.as_str()),
+            (expected_hanji, expected_roman),
+            "{raw}: {cells:?}"
+        );
+    }
+}

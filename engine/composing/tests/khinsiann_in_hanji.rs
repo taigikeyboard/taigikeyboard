@@ -163,6 +163,13 @@ fn fixture_rows() -> Vec<Row> {
             freq: 2000,
         },
         Row {
+            toneless_key: "kuikang",
+            hanji: "幾工",
+            tl: "kuí kang",
+            syll: 2,
+            freq: 1500,
+        },
+        Row {
             toneless_key: "pangtanglai",
             hanji: "放重利",
             tl: "pàng tāng-lāi",
@@ -991,15 +998,16 @@ fn internal_double_dash_stays_distinct_and_custom_learned_space_rules_align() {
         Some("寫--四-腳--ê")
     );
 
-    // 2. Builtin space-separated entry resets neutral tone after the space.
+    // 2. Builtin space-separated entry keeps neutral tone and adds internal hyphens when prepended.
     assert_eq!(
         fetch_candidates(&on, "sia--pangtanglai", vec![])[0]
             .hanji
             .as_deref(),
-        Some("寫--放重利")
+        Some("寫--放-重-利")
     );
 
-    // 3. Custom and learned entries follow the same alignment and space-reset rules.
+    // 3. Custom and learned entries keep neutral tone across dictionary spaces
+    // while preserving literal spaces inside the Hanji text.
     let custom_point = vec![CustomEntry {
         roman: "tsi̍t-tiám-á".into(),
         hanji: Some("一点仔".into()),
@@ -1038,7 +1046,7 @@ fn internal_double_dash_stays_distinct_and_custom_learned_space_rules_align() {
         Some("寫--會--記得")
     );
 
-    for (custom_hanji, expected) in [("台北人", "寫--台-北人"), ("台北 人", "寫--台-北 人")]
+    for (custom_hanji, expected) in [("台北人", "寫--台-北-人"), ("台北 人", "寫--台-北 人")]
     {
         let row = vec![CustomEntry {
             roman: "tâi-pak lâng".into(),
@@ -1391,7 +1399,7 @@ fn buffer_initial_double_dash_matches_pr_1171_mid_composing_rules() {
     assert_eq!(learned.hanji, "一聲");
     assert_eq!(learned.canonical_tl, "--tsi̍t-siann");
 
-    // 3. `--kuelai` keeps internal `--` distinct; `--pangtanglai` resets on word space.
+    // 3. `--kuelai` keeps internal `--` distinct; `--pangtanglai` hyphenates across dictionary spaces.
     let kuelai: Vec<Option<String>> = fetch_candidates(&on, "--kuelai", vec![])
         .into_iter()
         .map(|c| c.hanji)
@@ -1404,7 +1412,7 @@ fn buffer_initial_double_dash_matches_pr_1171_mid_composing_rules() {
         fetch_candidates(&on, "--pangtanglai", vec![])[0]
             .hanji
             .as_deref(),
-        Some("--放重利")
+        Some("--放-重-利")
     );
 
     // 4. POJ Han-Lo at buffer start: `--chhinchiann` -> `--親-chiâⁿ`.
@@ -1554,5 +1562,50 @@ fn explain_mechanism_matches_buffer_initial_leading_hyphens() {
             Some(expected_sentence),
             "{raw}"
         );
+    }
+}
+
+#[test]
+fn prepended_khinsiann_adds_internal_hyphen_across_dictionary_spaces() {
+    let _lock = engine_install_lock();
+    install_fixture();
+    let on = hanji_config(true, false);
+
+    // `幾工` stores a word space (`kuí kang`). Prepending `--` adds the
+    // internal `-` (`--幾-工`) whether `-` or nothing was typed between its
+    // syllables, and keeps neutral tone open across a trailing `-ah`.
+    for (raw, expected_roman, expected_tail_roman) in [
+        ("kong--kui2-kang", "kóng--kuí-kang", "--kuí-kang"),
+        ("kong--kui2kang", "kóng--kuí kang", "--kuí kang"),
+    ] {
+        let cands = fetch_candidates(&on, raw, vec![]);
+        assert_eq!(cands[0].hanji.as_deref(), Some("講--幾-工"), "{raw}");
+        assert_eq!(cands[0].roman, expected_roman, "{raw}");
+
+        let mut engine = Engine::new();
+        let l1 = start_and_fetch(&mut engine, raw, &on);
+        pick_candidate(&mut engine, find_hanji(&l1, "講"), &on, CommitScript::Lead);
+        let l2 = fetch_pending(&mut engine, &on);
+        let kuikang = find_hanji(&l2, "--幾-工");
+        assert_eq!(kuikang.roman, expected_tail_roman, "{raw}");
+        assert_eq!(kuikang.display_text, "幾工", "{raw}");
+        assert_eq!(kuikang.canonical_tl, "kuí kang", "{raw}");
+        let fin = pick_candidate(&mut engine, kuikang, &on, CommitScript::Lead);
+        assert_eq!(commit_text(&fin.response).as_deref(), Some("講--幾-工"));
+    }
+
+    for (raw, expected_roman) in [("--kui2-kang", "--kuí-kang"), ("--kui2kang", "--kuí kang")] {
+        let cands = fetch_candidates(&on, raw, vec![]);
+        assert_eq!(cands[0].hanji.as_deref(), Some("--幾-工"), "{raw}");
+        assert_eq!(cands[0].roman, expected_roman, "{raw}");
+    }
+
+    for (raw, expected_roman) in [
+        ("kong--kui2-kang-ah", "kóng--kuí-kang-ah"),
+        ("kong--kui2kang-ah", "kóng--kuí kang-ah"),
+    ] {
+        let cands = fetch_candidates(&on, raw, vec![]);
+        assert_eq!(cands[0].hanji.as_deref(), Some("講--幾-工-矣"), "{raw}");
+        assert_eq!(cands[0].roman, expected_roman, "{raw}");
     }
 }
