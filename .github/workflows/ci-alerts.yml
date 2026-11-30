@@ -2,7 +2,8 @@ name: CI alerts
 
 # Posts one Discord message (#ci-alerts, secret DISCORD_CI_ALERTS_WEBHOOK) when a
 # release, publish or deploy run fails — the only failure reporter for these
-# workflows. Setup: docs/architecture/desktop-release.md § One-time: the
+# workflows — and one when a Desktop train run starts, so the cut's `release`
+# approvals are not missed. Setup: docs/architecture/desktop-release.md § One-time: the
 # failure channel.
 #
 # - `workflows:` matches each workflow's `name:`, not its file: a rename must
@@ -30,15 +31,42 @@ on:
       - ChromeOS build
       - Browser extension build
       - Mobile release
-    types: [completed]
+    types: [requested, completed]
 
 permissions: {}
 
 jobs:
+  started:
+    name: post a started Desktop train run to Discord
+    if: >-
+      github.repository == 'taigikeyboard/taigikeyboard' &&
+      github.event.action == 'requested' &&
+      github.event.workflow_run.name == 'Desktop train'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - name: Post to Discord
+        env:
+          WEBHOOK: ${{ secrets.DISCORD_CI_ALERTS_WEBHOOK }}
+          TITLE: ${{ github.event.workflow_run.name }} started
+          DETAIL: ${{ github.event.workflow_run.event }} on ${{ github.event.workflow_run.head_branch }} · ${{ github.event.workflow_run.triggering_actor.login }}
+          URL: ${{ github.event.workflow_run.html_url }}
+        run: |
+          if [ -z "$WEBHOOK" ]; then
+            echo "::warning::DISCORD_CI_ALERTS_WEBHOOK not set; skipping"
+            exit 0
+          fi
+          jq -n --arg title "$TITLE" --arg url "$URL" --arg desc "$DETAIL" \
+            '{allowed_mentions: {parse: []},
+              embeds: [{title: ($title | .[0:256]), url: $url,
+                        description: ($desc | .[0:4096]), color: 3447003}]}' \
+          | curl -fsS --retry 3 -H 'Content-Type: application/json' -d @- "$WEBHOOK"
+
   notify:
     name: post a failed release run to Discord
     if: >-
       github.repository == 'taigikeyboard/taigikeyboard' &&
+      github.event.action == 'completed' &&
       contains(fromJSON('["failure", "timed_out", "startup_failure"]'), github.event.workflow_run.conclusion) &&
       (github.event.workflow_run.name == 'Mobile release' ||
        !contains(fromJSON('["pull_request", "push"]'), github.event.workflow_run.event))

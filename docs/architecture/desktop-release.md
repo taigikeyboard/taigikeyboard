@@ -18,7 +18,7 @@ the Discord channel of `DISCORD_BETA_WEBHOOK` (#announcements), which the stage 
 
 | | Runs | Does |
 |---|---|---|
-| Cut (monthly) | **automatic** — `.github/workflows/desktop-train.yml`, 09:00 Asia/Taipei on the 1st (or `gh workflow run desktop-train.yml`; `-f dry_run=true` plans and builds only) | Stops while `RELEASE_HOLD` is set, or with a Discord note when no pull request merged since the last desktop release. Otherwise writes the `YYYY.M.0` release commit, then two `release`-environment approvals: **cut** fast-forwards `main` to it with the App token; after every platform built and attached, **sign-and-beta** signs and notarizes the `.pkg`, checks the draft carries every installer and mirrors it to R2 and posts it to Discord (Beta row). A re-run in a month whose release commit is already on `main` re-stages the draft from `main` (one approval). Failures post to #ci-alerts |
+| Cut (monthly) | **automatic** — `.github/workflows/desktop-train.yml`, 09:00 Asia/Taipei on the 1st (or `gh workflow run desktop-train.yml`; `-f dry_run=true` plans and builds only) | Stops while `RELEASE_HOLD` is set, or with a Discord note when no pull request merged since the last desktop release. Otherwise writes the `YYYY.M.0` release commit, then two `release`-environment approvals: **cut** fast-forwards `main` to it with the App token; after every platform built and attached, **sign-and-beta** signs and notarizes the `.pkg`, checks the draft carries every installer and mirrors it to R2 and posts it to Discord (Beta row). A re-run in a month whose release commit is already on `main` re-stages the draft from `main` (one approval). The start and any failure post to #ci-alerts |
 | Stage all | `make desktop-release` (any machine with `gh`) — what the train's builds replace; kept for a re-stage by hand | Creates the empty draft on this commit, then dispatches `macos-build.yml`, `windows-build.yml`, `linux-build.yml`, `chromeos-build.yml` and `extension-build.yml` together and waits for each: GitHub-hosted runners build the signed, notarized `.pkg`, the `.exe`, the Linux `.deb` / `.rpm` / Arch packages and the two Chrome Web Store zips (ChromeOS, browser extension) from the same commit and attach them to the same draft. Every platform or none, onto a draft it re-creates each run (`tools/release/stage-desktop.sh`) |
 | Stage a patch | `make desktop-patch PLATFORM=macos\|windows\|linux\|chromeos\|extension` | The same run for ONE platform: its installers only, on a draft of their own version |
 | Beta | **automatic** dispatch of `desktop-beta.yml` at the end of a successful stage; the run waits for the maintainer's approval like every job using the `release` environment (required reviewer since 2026-11-14; only `main` and ruleset-protected `*-*.*.*` tags may use its secrets) | Copies the draft's installers to R2 `beta/<version>-<sha7>-<run id>/` for testers, who cannot open a draft, and lists the links in the run's job summary. Only the newest beta is kept (`tools/release/beta-release.sh`). The run then posts each installer's R2 link and the release-on-the-5th note to the Discord channel of `DISCORD_BETA_WEBHOOK` (#announcements), with link previews suppressed, through the `DISCORD_BETA_WEBHOOK` secret (`release` environment); a failed post only warns — the job summary still has the links. The beta is not on the website (2026-11-14) |
@@ -184,7 +184,10 @@ identity check and hand-dispatched platform builds) to the Discord channel
 #ci-alerts. Its webhook URL is the repository-level secret
 `DISCORD_CI_ALERTS_WEBHOOK` — not an environment secret, so a failure is
 reported without waiting for an approval. Without it the workflow warns and
-posts nothing. A rejected `release` approval is expected to conclude `failure`
+posts nothing. It also posts when a Desktop train run starts (scheduled or
+dispatched; held, empty-month and dry runs included, since the post precedes
+the plan), so the cut's `release` approvals are not
+missed. A rejected `release` approval is expected to conclude `failure`
 and alert (not yet observed).
 
 ### One-time: the release App
