@@ -26,6 +26,16 @@
       "scope": { "platforms": ["android", "ios"], "surfaces": ["host"] },
       "values": { "hanji": "佈局名稱", "tailo": "Pòo-kio̍k miâ-tshing", "poj": "Pò͘-kio̍k miâ-chheng", "en": "Layout Name", "ja": "配列名" }
     },
+    "share": {
+      "comment": "Custom-layout card menu item: opens the share sheet with the layout's link (taigikeyboard.tw/layout/#v1.…).",
+      "scope": { "platforms": ["ios"], "surfaces": ["host"] },
+      "values": { "hanji": "分享", "tailo": "Hun-hióng", "poj": "Hun-hióng", "en": "Share", "ja": "共有" }
+    },
+    "importLayout": {
+      "comment": "Layout tab toolbar button (accessibility label): adds the custom layout whose link is on the clipboard.",
+      "scope": { "platforms": ["ios"], "surfaces": ["host"] },
+      "values": { "hanji": "匯入佈局", "tailo": "Huē-ji̍p pòo-kio̍k", "poj": "Hōe-ji̍p pò͘-kio̍k", "en": "Import Layout", "ja": "配列を読み込む" }
+    },
     "calloutsTitle": {
       "comment": "Layout editor: button shown while a character key is selected, and title of the sheet that edits that key's long-press list. TL/POJ DRAFT — pending USER proofread.",
       "scope": { "platforms": ["android", "ios"], "surfaces": ["host"] },

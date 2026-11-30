@@ -7,7 +7,8 @@ import SwiftUI
 /// opens `LayoutEditorView`), Universal (layouts
 /// with one key table for both scripts), Tâi-lô and Pe̍h-ōe-jī (the layouts whose POJ keys
 /// differ, once per script), and Phonetic Symbols. A Tâi-lô / Pe̍h-ōe-jī card applies its layout
-/// and switches the input mode to that script.
+/// and switches the input mode to that script. A custom card's menu shares its link
+/// (`CustomLayoutLink`); the toolbar's Import Layout adds the layout a copied link carries.
 struct LayoutTab: View {
     @Environment(DisplayLanguageStore.self) private var lang
 
@@ -25,10 +26,18 @@ struct LayoutTab: View {
     private var layoutRevision = SharedSettings.layoutRevisionKey.defaultValue
 
     @State private var customLayouts: [CustomLayout] = []
+    /// Each saved layout's share link, built once per store change rather than per render.
+    @State private var shareLinks: [UUID: URL] = [:]
     @State private var editorRoute: LayoutEditorRoute?
     @State private var showsCreateSheet = false
     @State private var newName = ""
     @State private var newUse = LayoutUse.universal
+    /// The layout a pasted link carries, waiting for its name (`importSheet`).
+    @State private var importedLayout: CustomLayout?
+    @State private var importName = ""
+    @State private var showsImportError = false
+    /// A failed save waits for the name sheet to close before its alert shows.
+    @State private var importSaveFailed = false
 
     var body: some View {
         let activeCustomLayoutId = CustomLayout.active(
@@ -41,7 +50,7 @@ struct LayoutTab: View {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: GalleryCardMetrics.shelfSpacing) {
                     GalleryShelf(title: lang.string(.layoutCustomLayoutsSection)) {
-                        if customLayouts.count < UserLayoutStore.maxLayouts {
+                        if canAddLayout {
                             GalleryCreateCard(title: lang.string(.layoutCreateNewLayout)) {
                                 newName = ""
                                 newUse = LayoutEditorView.newDraft().use
@@ -75,6 +84,16 @@ struct LayoutTab: View {
             .background(Color(.systemGroupedBackground))
             .navigationTitle(lang.string(TabType.layout.titleKey))
             .navigationBarTitleDisplayMode(.large)
+            .toolbar {
+                if canAddLayout {
+                    ToolbarItem(placement: .primaryAction) {
+                        Button(action: importFromPasteboard) {
+                            Image(latinSystemName: "square.and.arrow.down")
+                        }
+                        .accessibilityLabel(lang.string(.layoutImportLayout))
+                    }
+                }
+            }
             .navigationDestination(item: $editorRoute) { route in
                 switch route {
                 case let .create(name, use): LayoutEditorView(newNamed: name, use: use)
@@ -89,6 +108,17 @@ struct LayoutTab: View {
                 }
                 .environment(lang)
             }
+            .sheet(item: $importedLayout, onDismiss: {
+                showsImportError = importSaveFailed
+                importSaveFailed = false
+            }) { layout in
+                importSheet(layout)
+            }
+            .alert(lang.string(.commonError), isPresented: $showsImportError) {
+                Button(lang.string(.commonOk)) {}
+            } message: {
+                Text(lang.string(.commonImportFailed))
+            }
             // Every store write bumps layoutRevision; onAppear covers popping back from the editor.
             .onAppear(perform: reloadCustomLayouts)
             .onChange(of: layoutRevision) { _, _ in reloadCustomLayouts() }
@@ -102,8 +132,17 @@ struct LayoutTab: View {
             GalleryCardMenu(title: layout.name) {
                 Button(lang.string(.themeCardMenuApply)) { apply(layout) }
                 Button(lang.string(.commonEdit)) { editorRoute = .edit(layout) }
-                // A new layout, so hidden at the cap like the create card.
-                if customLayouts.count < UserLayoutStore.maxLayouts {
+                if let url = shareLinks[layout.id] {
+                    // The share sheet leaves the app: the one link icon (ui-style-guide § Links).
+                    ShareLink(item: url) {
+                        Label {
+                            Text(lang.string(.layoutShare))
+                        } icon: {
+                            Image(latinSystemName: "arrow.up.forward.square")
+                        }
+                    }
+                }
+                if canAddLayout {
                     Button(lang.string(.commonDuplicate)) {
                         SharedSettings.shared.duplicateCustomLayout(layout, named: lang.resolver.commonDuplicateName(name: layout.name))
                     }
@@ -113,6 +152,40 @@ struct LayoutTab: View {
                 }
             }
         }
+    }
+
+    /// Names the imported layout over a preview of its keys; its use comes with the link.
+    private func importSheet(_ layout: CustomLayout) -> some View {
+        LayoutDetailsSheet(
+            name: $importName,
+            use: .constant(layout.use),
+            uses: [layout.use],
+            previewRows: layout.rows(withGlobe: false),
+            confirmTitle: lang.string(.commonOk),
+        ) {
+            var named = layout
+            let trimmed = importName.trimmingCharacters(in: .whitespacesAndNewlines)
+            named.name = trimmed.isEmpty ? lang.string(.layoutEditorTitleNew) : trimmed
+            importSaveFailed = !SharedSettings.shared.importCustomLayout(named)
+            importedLayout = nil
+        }
+        .environment(lang)
+    }
+
+    /// Reads a layout link from the pasteboard (the tap is the user action that allows it); text
+    /// without a layout the keyboard can show is an import failure.
+    private func importFromPasteboard() {
+        guard let layout = UIPasteboard.general.string.flatMap(CustomLayoutLink.layout(from:)) else {
+            showsImportError = true
+            return
+        }
+        importName = layout.name
+        importedLayout = layout
+    }
+
+    /// Below the cap, a new layout fits: the create card, Import Layout and Duplicate show.
+    private var canAddLayout: Bool {
+        customLayouts.count < UserLayoutStore.maxLayouts
     }
 
     private func select(_ choice: LayoutChoice) {
@@ -129,6 +202,9 @@ struct LayoutTab: View {
 
     private func reloadCustomLayouts() {
         customLayouts = SharedSettings.shared.loadCustomLayouts()
+        shareLinks = Dictionary(uniqueKeysWithValues: customLayouts.compactMap { layout in
+            CustomLayoutLink.url(for: layout).map { (layout.id, $0) }
+        })
     }
 }
 

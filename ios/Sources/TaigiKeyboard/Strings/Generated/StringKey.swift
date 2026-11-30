@@ -183,6 +183,8 @@ enum StringKey: String {
     case layoutCreateNewLayout = "i18n_layout_createNewLayout"
     case layoutEditorTitleNew = "i18n_layout_editorTitleNew"
     case layoutNameHeader = "i18n_layout_nameHeader"
+    case layoutShare = "i18n_layout_share"
+    case layoutImportLayout = "i18n_layout_importLayout"
     case layoutCalloutsTitle = "i18n_layout_calloutsTitle"
     case layoutTrayTones = "i18n_layout_trayTones"
     case layoutCommonLayoutsSection = "i18n_layout_commonLayoutsSection"
