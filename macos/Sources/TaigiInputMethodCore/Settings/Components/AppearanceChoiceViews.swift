@@ -172,12 +172,11 @@ struct SwatchChoiceRow<Value: Hashable>: View {
         }
     }
 
-    /// The name under the end swatches is aligned to the row's outer edge,
-    /// so a name wider than its circle stays inside the row.
+    /// A name is centered under its swatch, except under the last one, where
+    /// it is aligned to the row's trailing edge so a name wider than its
+    /// circle stays inside the row. The first swatch needs no such care: the
+    /// row's title sits to its left, so a centered name has room to spread.
     private func nameAlignment(_ index: Int) -> Alignment {
-        if index == 0 {
-            return .leading
-        }
         if index == choices.count - 1 {
             return .trailing
         }
