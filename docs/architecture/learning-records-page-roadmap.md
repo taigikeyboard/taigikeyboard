@@ -103,8 +103,8 @@ Per phase: P1 — `docs/contributing/rust-migration-policy.md` §6 (user data is
 
 | Mainstream practice | Source | This plan |
 |---|---|---|
-| Auto-learned data is kept apart from the user's own words | `moe_taigi_apk` UserVoc / LearnedVoc (`docs/references/mainstream-ime-comparison.md:89`, `:305`) | own page beside Custom Dictionary, never mixed into it (all phases) |
-| A learned entry carries a count and a last-used time; rank = count with time decay | `references/librime/src/rime/dict/user_dictionary.cc` `c= d= t=` (`mainstream-ime-comparison.md:80`, `:87`) | the page shows and edits exactly those two stored facts; the formula is not duplicated in any UI (P1) |
+| Auto-learned data is kept apart from the user's own words | `references/librime` `custom_phrase` (read-only stabledb, `src/rime/dict/table_db.cc:70-76`) vs the learned userdb; McBopomofo `UserPhrasesLM` vs `UserOverrideModel` (`mainstream-ime-comparison.md` § User dictionary) | own page beside Custom Dictionary, never mixed into it (all phases) |
+| A learned entry carries a count and a last-used time; rank = count with time decay | `references/librime/src/rime/dict/user_dictionary.cc` `c= d= t=` (`mainstream-ime-comparison.md` § Candidate ranking, § User adaptation) | the page shows and edits exactly those two stored facts; the formula is not duplicated in any UI (P1) |
 | Bounded learning store, fewest-selections-then-least-recent eviction | ChiaKey `Manjusri/Headers/LanguageModel.h` (`mainstream-ime-comparison.md:90`) | a count edit keeps `last_used`, so eviction order only moves through the count the user set (P1) |
 
 **Deliberately not adopted**

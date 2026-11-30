@@ -167,7 +167,7 @@
 - Updated dictionary database (`dictionary.db`, `dictionary.trie`) for both iOS and Android
 - Updated InputNormalizer test cases (iOS and Android)
 - Translated all spec documents and CLAUDE.md from Chinese to English
-- Added new spec documents: `moe-taigi-reference.md`, `moe-taigi-asr-reference.md`, `segmentation.md`
+- Added new spec document: `segmentation.md`
 - Updated docs to reflect TL-only trie and unified TaigiPhonetics engine
 - Updated Khiin reference with detailed architecture comparison
 - Removed unused image files (`IMG_0656.png`, `images.png`)

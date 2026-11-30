@@ -89,7 +89,6 @@ Status: **Active** = living contract, kept in sync with the code · **Reference*
 | `references/mainstream-ime-comparison.md` | IME comparison index — entry point for best-practice citations | Reference |
 | `references/chiakey-reference.md` | ChiaKey | Reference |
 | `references/khiin-reference.md` | khiin-rs | Reference |
-| `references/moe-taigi-reference.md` | MOE Taigi IME (segmentation, nail mechanism) | Reference |
 | `references/rime-reference.md` | librime | Reference |
 | `references/keywords.md` | Standard names for core logic and UI concepts | Reference |
 

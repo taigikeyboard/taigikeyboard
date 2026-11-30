@@ -88,4 +88,4 @@ A keyboard press is initiated only on `ACTION_DOWN` / `ACTION_POINTER_DOWN`. If 
 ## Cross-references
 
 - Parent doc (cross-platform invariants): `behavioral-invariants.md`.
-- Architectural context for the dismiss-bug class: `incident-log.md` and `docs/contributing/known-pitfalls.md` (platform-default IME insets; reference `references/aiongtaigi-sushi` / `references/florisboard`).
+- Architectural context for the dismiss-bug class: `incident-log.md` and `docs/contributing/known-pitfalls.md` (platform-default IME insets; reference `references/florisboard`).

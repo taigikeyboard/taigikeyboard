@@ -7,7 +7,6 @@
 > **Related deep-dives**:
 > - [`khiin-reference.md`](./khiin-reference.md) — khiin-rs DP segmentation + bigram + dual-trie
 > - [`rime-reference.md`](./rime-reference.md) — librime Pipeline / Spelling Algebra / user-dict decay
-> - [`moe-taigi-reference.md`](./moe-taigi-reference.md) — MOE Taigi InputLine / Nail / segmentation
 > - [`chiakey-reference.md`](./chiakey-reference.md) — ChiaKey lexicon release contract / learning store / IME↔helper coordination / updater trust chain
 
 ---
@@ -39,8 +38,6 @@
 | 10 | `rime-moetaigi/` | YAML + dict | Cross (RIME schema) | Schema data | DAG inherits from librime | Frequency from MOE corpus + 楊允言 word stats | Auto user-phrase via librime | TPS (Bopomofo-style) + 9 tone marks | CC0 | **Only mainstream RIME-based Taigi schema**. Reference for keyboard layout, tone-mark placement, Mandarin reverse-lookup mode, TPS-display mode |
 | 11 | `McBopomofo/` | Swift + Obj-C++ + C++ | macOS (IMK) | Full IME | **Gramambular**: ReadingGrid + Span + Node, DAG with topological sort + relaxation | Unigram log-prob + Max-Match weighting (`fscale=2.7`) + heterophone penalties (×0.5 / ×0.25 / floor) | UserPhrasesLM + ExcludedPhrases; **per-syllable epsilon boost** prevents single-char overpowering multi-syllable | Bopomofo syllable validator | MIT | Cleanest open-source **Mandarin IME with deep algorithm doc**. `algorithm.md` is mandatory reading before touching our lattice walker. The epsilon-boost trick (`McBopomofoLM.cpp:120`) is directly relevant to Taigi user_freq_boost |
 | 12 | `khiin-rs/` | Rust | Desktop (Win/Linux) | Full IME (Taigi) | Word-level DP over `cost_map` with `ln(1/p^FREQ)/word_len^LET * n_syls^SYL` | Unigram `n` then conversion weight (`select_conversions.sql`); `bigrams` table is schema only — the join is commented out | SQLite `unigrams`; nothing in `khiin/src/` writes n-gram counts | POJ/TL syllable regex + Telex tones (`s/f/l/j`) | MIT | **Most architecturally aligned with us**. Our lattice walker cost (`engine/composing/src/lattice/cost.rs`) ports its segmenter. **Deep-dive**: `khiin-reference.md` |
-| 13 | `moe_taigi_apk/` (decompiled) | Java (decompiled from C++) | Android (IME) | Full IME (Taigi, MOE official) | "Nail"-based segment-by-segment commit; `InputLine` + `Segmentation` | Closed-source C++ via SWIG JNI | `UserVoc` + `LearnedVoc` separated; `RIPE_*_APPROVALS` maturity thresholds | TL only; binary `tailo.tab` syllable trie | Closed-source binaries; AGPL-equivalent terms unclear | **Reference Taigi UX baseline**. Nail commit flow, span-units, Han-lo mixed candidates (`VT_MIXED`). **Deep-dive**: `moe-taigi-reference.md` |
-| 14 | `aiongtaigi-sushi/` (decompiled) | Kotlin + Compose (decompiled) | Android (IME) | Full IME (Taigi) | Unknown (closed source; class names obfuscated `p001a0` etc.) | Unknown | Has on-device `hanji_corrections.csv` orthography map | TL primary | Closed-source | **Hanji-correction CSV** at `resources/assets/hanji_corrections.csv` — direct reference for an orthography normalisation pass (`beh,欲,卜` style mapping from preferred → deprecated form) |
 | 15 | `lexical-models/` (Keyman) | TypeScript | Cross (Keyman) | Predictive model registry | Trie-based wordlist + frequency | Keyman's prediction algorithm | Not in scope | n/a (per-locale) | MIT | **Folder convention** (`release/<author>/<bcp47>.<uniq>/`) for shipping pluggable predictive models. Worth borrowing if we ever externalise dictionary distribution |
 | 16 | `trime/` | Kotlin/Java + JNI (C++) | Android (IME) | RIME wrapper | Delegates to librime | librime's Spelling Algebra | librime user dict (LevelDB) | librime syllabifier (per-schema YAML) | **GPL-3.0-or-later** | **Android counterpart to Hamster** — only open-source, actively-maintained reference for embedding a native engine into an Android IME via JNI. Async `RimeDispatcher`/`RimeDaemon`/`RimeSession` pattern + 3 candidate-UI modes + on-device RIME data deployment |
 | 17 | `mozc/` | C++ (Bazel) | Cross (Android lib / macOS / Win / Linux / ChromeOS) | Full IME (Japanese, Google) | Connector-cost **lattice + Viterbi** (`converter/lattice.cc`, `immutable_converter.cc`, `nbest_generator.cc`) | Connection-matrix + POS cost + segment rerank (`rewriter/`) | `dictionary/user_dictionary.cc` + storage + suppression dict | Kana composer (`composer/`) | BSD-3-Clause | **Canonical n-gram + lattice + Viterbi reference** that modern Japanese IMEs (azooKey incl.) trace lineage to. Promoted from external pointer → cloned `afbf1d089` (2026-05-27) |
@@ -73,7 +70,6 @@ If you are working on… → read these in order.
 3. **`librime/src/rime/algo/syllabifier.cc`** — DAG construction with prism (double-array trie). Industry baseline.
 4. **`mozc/src/converter/immutable_converter.cc` + `lattice.cc` + `nbest_generator.cc`** — full connection-cost **Viterbi** + N-best. The "do it properly" end of the spectrum; read when justifying whether a Taigi slice needs a real connection matrix or the cheaper topological-sort relaxation (McBopomofo) / our walker suffices.
 5. **`vChewing-macOS/algorithm.md`** (#23) — Chinese-language write-up of the **Homa** DAG dynamic-programming assembler + input FSM + language-model convergence. Sibling to McBopomofo's `algorithm.md`; useful as a second opinion on the same problem class. Source in `vChewing-LibVanguard/Sources/_Modules/Homa/` (#24).
-6. **`moe-taigi-reference.md`** — segment-by-segment "Nail" UX (rejected for our UX; keep for context).
 
 ### Candidate ranking (user_freq, recency, bigram)
 
@@ -86,8 +82,8 @@ If you are working on… → read these in order.
 
 1. **`librime` LevelDB user_dict** — canonical key-value (`{code}\t{phrase}` → `c=N d=D t=T`).
 2. **`McBopomofo` UserPhrasesLM + ExcludedPhrases** — separate user-add vs system-exclude pipelines.
-3. **`moe_taigi_apk` UserVoc vs LearnedVoc** — explicit separation between manual additions and auto-learning, with maturity thresholds (`RIPE_*_APPROVALS`).
-4. **`ChiaKey/ChiaKey-Source/Frameworks/Manjusri/Headers/LanguageModel.h`** (#26) — bounded learning store: eviction = fewest selections, then least recent (bucketed, O(1)); capacities measured against a 417k-token corpus; context-keyed override becomes global only after 3 contexts; learned-bigram weight stated as a constant with the rejected tuning recorded beside it. See `chiakey-reference.md` §3.
+3. **`ChiaKey/ChiaKey-Source/Frameworks/Manjusri/Headers/LanguageModel.h`** (#26) — bounded learning store: eviction = fewest selections, then least recent (bucketed, O(1)); capacities measured against a 417k-token corpus; context-keyed override becomes global only after 3 contexts; learned-bigram weight stated as a constant with the rejected tuning recorded beside it. See `chiakey-reference.md` §3.
+4. **Manual user dictionary across every repo** — priority model, segmentation, exclusion lists, duplicates: § User dictionary (manual words) below.
 
 ### Syllabifier (POJ / TL / Bopomofo / TPS)
 
@@ -144,11 +140,43 @@ If you are working on… → read these in order.
 
 ### Taigi-specific UX / data
 
-1. **`moe_taigi_apk`** — MOE official, ships on Android. Reference for what Taiwanese users see as "default".
-2. **`aiongtaigi-sushi`** — `hanji_corrections.csv` (preferred → deprecated form). Reference data for orthography normalisation.
-3. **`rime-moetaigi`** — 中文反查 (Mandarin reverse-lookup), 注音顯示 (show TPS next to candidate). Both features we have considered.
-4. **`rime-phah-taibun`** — second RIME Taigi schema (#22): POJ/TL-unified spelling (no mode switch), tone-optional input, Han/Roman mixed output, Mandarin reverse-lookup; ~220K-entry corpus-merge pipeline.
-5. **`PhahTaigi_iOS`** — iOS Taigi-keyboard prior art (#21): keyboard-extension structure, Realm dict store, one-tap Hanji-with-romanization commit ("PhahTaigi parity" for §34/S22).
+1. **`rime-moetaigi`** — 中文反查 (Mandarin reverse-lookup), 注音顯示 (show TPS next to candidate). Both features we have considered.
+2. **`rime-phah-taibun`** — second RIME Taigi schema (#22): POJ/TL-unified spelling (no mode switch), tone-optional input, Han/Roman mixed output, Mandarin reverse-lookup; ~220K-entry corpus-merge pipeline.
+3. **`PhahTaigi_iOS`** — iOS Taigi-keyboard prior art (#21): keyboard-extension structure, Realm dict store, one-tap Hanji-with-romanization commit ("PhahTaigi parity" for §34/S22).
+
+---
+
+## User dictionary (manual words) — cross-repo comparison
+
+> Snapshot 2026-11-30, static code reads of the clones on that date (nothing executed). Covers every repo under `references/` with its own manual user-dictionary engine; wrappers inherit their engine's row (Hamster / trime → librime; azooKey / azooKey-Desktop → AzooKeyKanaKanjiConverter; McBopomofoWeb / KeyKey41-Eten-Tribute → McBopomofo; KeyKey → ChiaKey). Repos with no manual user dictionary: fcitx5-tamsui, PhahTaigi_Android / _iOS, Tailex, rime-moetaigi, khiin-rs (documented in README, not implemented), and every repo with no `user_dict` / `user_phrase` / `custom_phrase` / `UserDictionary` hit. Our behaviour: `docs/engine/custom-dictionary.md`, `docs/architecture/behavioral-invariants.md` §10 / §26, `engine/ranking/src/sort_key.rs` `preference_class`, `engine/composing/src/lattice/cost.rs` `USER_ENTRY_EFFECTIVE_COUNT`.
+
+### Priority models
+
+| Model | Repos |
+|---|---|
+| **A. Positional first** (list merge, no score) | rakukan (learned → user → system → LLM, `crates/rakukan-engine/src/lib.rs:418-460`), karukan (`karukan-im/core/src/core/engine/conversion.rs:340-393`), rittoku-ime / setsuna-ime (`ime-core/src/user_dict.rs:293-327`), ohmybias (suggestions, `shared/SuggestionEngine.kt:31-42`), PIME cin tables (`cinbase/__init__.py:2834-2845`) |
+| **B. Score at or above the top** | McBopomofo: multi-syllable score `0`, single-syllable `topScore + 1e-9` (`Source/Engine/McBopomofoLM.cpp:186-217`); vChewing: default `0`, single-syllable `min(top + 0.000114514, weight)` (`Packages/vChewing_OSNeutral_LibVanguard/Sources/LexiconAssembly/LXFacade.swift:1212-1227`) |
+| **C. Fixed high prior, not guaranteed first** | ChiaKey: 99th-percentile system probability (`Frameworks/Manjusri/Headers/MJSRUserPhrasePrior.h:14-68`); openboard: frequency 250 → 160 of 255 (`latin/UserBinaryDictionary.java:47-48,203-213`); khiin: weight 1000 as a late tie-break (`engine/data/UserDictionary.cpp:38`, `engine/input/CandidateFinder.cpp:33-51`) |
+| **D. No bonus — same model as system words** | QBopomofo (libchewing Rust port): `ln(freq/1e6)` for every layer (`base/engine/src/conversion/chewing.rs:193-212`); akaza: system unigram cost (`libakaza/src/graph/lattice_graph.rs:144-155`); mozc: POS cost + `500·ln(N+1)` size penalty (`src/dictionary/user_dictionary.cc:275-296`); azooKey: fixed value `-10` (`ConverterAPI/Session/AncoSession.swift:131`) |
+| **E. Whole-input match only, no sentence-making** | librime `custom_phrase` (`table_translator` over a read-only stabledb, `src/rime/dict/table_db.cc:18-38`), rime-khi-taigi (`hanlo.schema.yaml:268-274`, `initial_quality: 99`), rime-phah-taibun (`schema/phah_taibun.schema.yaml:151-157`, user weight column) |
+| **TaigiKeyboard** | Between B and C: never-picked custom words lead never-picked words; picked words lead both (`preference_class`); the walker prices a custom edge as a word seen 2,000 times |
+
+### Dimensions
+
+| Dimension | Who does it | TaigiKeyboard |
+|---|---|---|
+| Picked / learned words beat manual words | rakukan (`lib.rs:2056` test), karukan (`push_force`), rittoku / setsuna (learned rerank after `apply`), McBopomofo (UOM override after the walk, `KeyHandler.mm:540-549`); model-D engines by construction | Yes (`preference_class`) |
+| Manual word is a lattice / DAG node | McBopomofo, vChewing, ChiaKey, QBopomofo, mozc, akaza, azooKey | Yes (walker edge) |
+| Single-syllable damping | McBopomofo / vChewing (`topScore + ε` only for one syllable) | `WALKER_SINGLE_SYLLABLE_USER_DELTA_SCALE = 0` |
+| Exclusion / suppression list | McBopomofo `exclude-phrases.txt` (`McBopomofoLM.cpp:153-174`), vChewing `exclude-phrases-*.txt`, mozc `SUPPRESSION_WORD` (`user_dictionary.cc:359-375`), librime `dictionary_exclude` (static dict only), QBopomofo `chewing-deleted.dat` (`base/engine/src/dictionary/layered.rs:149-156`), rittoku / setsuna 抑制単語 + `hidden.jsonl` | None |
+| Bulk-import penalty | mozc only (`500·ln(N+1)`) | None — a mistaken import is fixed by one pick |
+| User-settable weight | vChewing, librime / rime-phah-taibun (weight column), florisboard (1–255; suggestion path not wired, `ime/dictionary/DictionaryManager.kt:58`), karukan (binary format) | None |
+| Duplicate of a system word | Manual copy survives: McBopomofo, vChewing (`#Override`), rakukan, karukan, rittoku, ohmybias, QBopomofo (max freq). System copy survives: khiin. Rejected on add: ChiaKey (`LanguageModel.h:1807-1819`). Merged: librime (`Uniquifier`), mozc (`(value, lid, rid)`). None: azooKey | Custom copy survives |
+| Syllable validation on add | QBopomofo (syllables == chars, `editor/mod.rs:674-687`), macos-chewing-imk import (`engine.rs:886-889`) | Structural only (`UNSEARCHABLE`), by decision (2026-10-16) |
+| Manual vs learned stores separate | All except QBopomofo (one store, no origin flag) | Yes (`custom_dictionary.db` vs learning records) |
+| Cross-romanization lookup, typed tone narrows | None | Yes (§26) |
+
+Unconfirmed code-read anomalies (not reproduced): vChewing's single-kanji factory omission compares `Gram.hashValue` with `String.hashValue` (`lxCoreEX.swift:375-416`); khiin `UserDictionary::SearchExact` is a stub (`engine/data/UserDictionary.cpp:47-52`); QBopomofo `update_phrase` does not clear an exclusion entry (`layered.rs:217-245`).
 
 ---
 
@@ -288,36 +316,6 @@ If you are working on… → read these in order.
   - Three input modes (Continuous / Classic / Manual, `khiin/src/config/conf.rs`) — not mirrored; we have one continuous path.
 - **Deep-dive**: [`khiin-reference.md`](./khiin-reference.md)
 
-### 13. moe_taigi_apk (decompiled) — `references/moe_taigi_apk/`
-
-- **What**: MOE's official Taigi Android IME, decompiled from APK. C++ engine via SWIG JNI. Closed source.
-- **Why we care**: **Reference UX** for Taiwanese users — the keyboard most teachers/learners default to.
-- **Where to look**:
-  - `decompiled/sources/moe/taigi/Tailo.java` — SWIG wrapper
-  - `decompiled/sources/moe/taigi/TailoJNI.java` — JNI method declarations (full API surface)
-  - `decompiled/sources/android/.../CandidateModel.java` — candidate shape (`spanUnits`, `tailos: List<String>`)
-  - `decompiled/sources/android/.../KeySectionsModel.java` — `composedCharacters` + `composingCharacters` split
-  - `extracted/assets/tailo.tab` — binary Trie database
-- **Inspiration takeaways**:
-  - **Multiple readings per candidate** (`List<String> tailos`) — better than single TL string. We do this.
-  - **Han-lo mixed candidates** (`VT_MIXED`) — show Hanji + TL in the same candidate. We do this.
-  - **UserVoc / LearnedVoc separation** — manual vs auto-learning. We do this: custom dictionary vs learning records (`engine/userdata/src/custom_dictionary.rs`, `learning_records.rs`).
-  - **Nail commit flow** — segment-by-segment confirmation. **Rejected** for our UX; keep for context.
-- **Deep-dive**: [`moe-taigi-reference.md`](./moe-taigi-reference.md) (engine analysis)
-
-### 14. aiongtaigi-sushi (decompiled) — `references/aiongtaigi-sushi/`
-
-- **What**: "Aiong Taigi 阿勇台語" Android IME, Compose-based, decompiled from APK. Closed source; class names obfuscated (`p001a0/`, `p002a1/`, …).
-- **Why we care**: The engine is unreadable, but `resources/assets/hanji_corrections.csv` is a goldmine — explicit `tailo,preferred_hanji,deprecated_hanji` rows like `beh,欲,卜`, `mài,莫,勿`, `siáⁿ,啥,省`. This is **prior art for an orthography normalisation pass** on top of our existing dict.
-- **Where to look**:
-  - `resources/assets/hanji_corrections.csv` — orthography map (read all of it)
-  - `resources/assets/composeResources/sushi_ime.compose.generated.resources/` — Compose resource bundle
-  - `resources/AndroidManifest.xml` — IME service entry
-- **Inspiration takeaways**:
-  - **Hanji orthography normalisation** as a separable layer (preferred → deprecated mapping). Distinct from frequency tuning.
-  - Compose-based Taigi IME on Android is feasible (we already mirror via FlorisBoard's Compose IME).
-- **Caveat**: do NOT try to read the obfuscated Kotlin classes — wasted token budget. The CSV is the only useful artefact.
-
 ### 15. lexical-models (Keyman) — `references/lexical-models/`
 
 - **What**: Keyman Foundation's open-source predictive-model registry. TypeScript build pipeline that compiles wordlists into `.model.kmp` packages keyed by BCP-47 language tags.
@@ -332,7 +330,7 @@ If you are working on… → read these in order.
 ### 16. Trime (Android) — `references/trime/`
 
 - **What**: `osfans/trime` — "Trime / 同文输入法", the **RIME IME for Android**. Kotlin/Java front-end + JNI bridge over `librime` (vendored as a submodule, alongside OpenCC / librime-predict / librime-octagram / librime-lua). ~25k LOC Kotlin/Java + ~1.3k LOC JNI C++. Nightly checkout `277b8ea2` (2026-05-17 clone). License **GPL-3.0-or-later** — the most restrictive among our refs; read for **architecture only**, never copy code.
-- **Why we care**: This is the **Android counterpart to Hamster** (which embeds librime on iOS). Hamster + Trime together are the two source-available references for "wrap a native engine in a mobile IME". Trime fills two gaps in our corpus: `florisboard` (our Android architecture mirror) has its NLP module **gutted**, and `moe_taigi_apk` (Android Taigi IME) is **decompiled/closed** — Trime is a full, readable Android IME *with a real engine wired in via a clean async daemon*. Directly relevant to how our Android side calls the **Rust** engine over FFI.
+- **Why we care**: This is the **Android counterpart to Hamster** (which embeds librime on iOS). Hamster + Trime together are the two source-available references for "wrap a native engine in a mobile IME". Trime fills a gap in our corpus: `florisboard` (our Android architecture mirror) has its NLP module **gutted** — Trime is a full, readable Android IME *with a real engine wired in via a clean async daemon*. Directly relevant to how our Android side calls the **Rust** engine over FFI.
 - **Where to look**:
   - `app/src/main/java/com/osfans/trime/core/` — JNI surface as Kotlin: `RimeApi` (suspend interface), `RimeDispatcher` (single-threaded executor exposed as a `CoroutineDispatcher`), `RimeLifecycle` (ready-gating), `RimeMessage`/`messageFlow: SharedFlow` (engine→UI events). `RimeDispatcher`/`RimeDaemon` are explicitly *adapted from fcitx5-android* (see External pointers → fcitx5).
   - `app/src/main/java/com/osfans/trime/daemon/` — `RimeDaemon` (singleton engine, ref-counted `RimeSession`s, `Rime.finalize()` when no clients) + `RimeSession` (`run` / `runOnReady` / `runIfReady` ready-state contract).
@@ -601,8 +599,7 @@ When designing a new engine slice, read in this order:
 3. **`khiin-reference.md`** (deep-dive) — closest OSS cousin; what they tried and what they tuned.
 4. **`McBopomofo/algorithm.md`** — best documented lattice algorithm; transfer the algorithm shape, not the phonetic rules.
 5. **`rime-reference.md`** (deep-dive) — pipeline modularity + user-dict math; treat as design vocabulary, not as code-to-copy.
-6. **`moe-taigi-reference.md`** (deep-dive) — what Taiwanese users currently expect as default IME UX.
-7. **This file** (mainstream-ime-comparison.md) — back-pointer when you forget which repo covers which dimension.
+6. **This file** (mainstream-ime-comparison.md) — back-pointer when you forget which repo covers which dimension.
 
 For cross-platform alignment, read:
 

@@ -14,7 +14,6 @@ The whole composition — already-**nailed** segments plus the pending raw tail 
 |---|---|---|
 | librime | `references/librime/src/rime/context.h`, `composition.cc` | One `Context::GetPreedit()` over the whole `Composition`; a selection only raises segment status; text leaves only via `GetCommitText()` on `Commit()` |
 | khiin-rs | `references/khiin-rs/swift/osx/src/controller/InputController.swift` | One `client.mark(...)` over all segments; `client.insert()` only at hard commit |
-| MOE Tâi-gí | [`moe-taigi-reference.md`](../references/moe-taigi-reference.md) § Nail Mechanism | `composedCharacters` (nailed) and `composingCharacters` (pending) both sit in the Android composing region |
 | azooKey | `references/azooKey-Desktop/Core/Sources/Core/InputUtils/SegmentsManager.swift` | One `setMarkedText` with focused (nailed) + unfocused (pending) attribute runs; `insertText` only at finalize |
 
 Writing a nailed prefix as literal text mid-composition (`insertText(prefix)` + `setMarkedText(tail)`) has no precedent, and on iOS hosts it leaks the tail into the document.

@@ -94,13 +94,13 @@ into the engine. The edge provider and selected-word cap use that same price.
 
 **G3 — the engine is the ranking authority.** Platforms render the engine's ordered list as-is: they never re-rank, add an exact-match bonus or filter by length. Ranking constants (`BOOST_ALPHA`, `MAX_BOOST`, `source_tier_rank`) are defined once in `engine/ranking` (`docs/contributing/cross-platform-alignment.md` §3a).
 
-Mainstream comparison (librime, khiin-rs, McBopomofo, MOE Tâi-gí): [`docs/references/mainstream-ime-comparison.md`](../references/mainstream-ime-comparison.md) § Candidate ranking.
+Mainstream comparison (librime, khiin-rs, McBopomofo): [`docs/references/mainstream-ime-comparison.md`](../references/mainstream-ime-comparison.md) § Candidate ranking.
 
 ---
 
 ## 9. Open Questions
 
-4. **Expose the consumed span to platform UI for navigation?** E.g. tap a Hanji segment of the composition to revisit its candidate list (MOE Tâi-gí's position-keyed `GetCandidatesAtNailPos`). A UX feature, not a ranking fix.
+4. **Expose the consumed span to platform UI for navigation?** E.g. tap a Hanji segment of the composition to revisit its candidate list. A UX feature, not a ranking fix.
 6. **Per-candidate metadata on `CandidateMessage`?** Hanji-vs-romanization is carried by the optional `hanji` field; not carried: a word count distinct from `syllable_count`, and the first-match dictionary source label (the data exists in the record's source bitmask).
 7. **Segment-level commit instead of byte-level?** `CommitContinuous` still sends `consumed_bytes` taken verbatim from the candidate; a "commit candidate N at the current nail" contract (MOE `NailCandidate`) would remove that round-trip.
 

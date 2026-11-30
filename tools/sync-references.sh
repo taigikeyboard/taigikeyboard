@@ -25,7 +25,7 @@ REF_DIR="$REPO_ROOT/references"
 
 # dir|url|mode   mode: "" = plain, shallow, pin:<tag>[:<upstream-url>]
 REPOS=(
-  # -- taigikeyboard org forks (incl. the two decompiled-APK archives) --
+  # -- taigikeyboard org forks --
   "azooKey|git@github.com:taigikeyboard/azooKey.git|"
   "CustardKit|git@github.com:taigikeyboard/CustardKit.git|"
   "florisboard|git@github.com:taigikeyboard/florisboard.git|"
@@ -41,8 +41,6 @@ REPOS=(
   "ISEmojiView|git@github.com:taigikeyboard/ISEmojiView.git|"
   "KeSi|git@github.com:taigikeyboard/KeSi.git|"
   "Taigi-Input-method-dictionary-supplement|git@github.com:taigikeyboard/Taigi-Input-method-dictionary-supplement.git|"
-  "moe_taigi_apk|git@github.com:taigikeyboard/moe_taigi_apk.git|"
-  "aiongtaigi-sushi|git@github.com:taigikeyboard/aiongtaigi-sushi.git|"
   "khiin-rs|git@github.com:taigikeyboard/khiin-rs.git|"
   "KeyKey|git@github.com:taigikeyboard/KeyKey.git|"
   "mozc|git@github.com:taigikeyboard/mozc.git|shallow"
