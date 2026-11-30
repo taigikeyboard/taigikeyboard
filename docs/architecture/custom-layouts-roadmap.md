@@ -115,7 +115,7 @@ Decisions (maintainer, 2026-12-01): the link is the layout (no file, no server s
 | 4 | iOS + Android — tray `ee` after `o͘` | Merged (#510) |
 | 5 | iOS — TPS layouts (record, places without a digit row, TPS slot, Phonetic Symbols use, TPS tray) | Merged #1174 `430e9f685` |
 | 6 | Android — TPS layouts on the same record | Merged #1176 `f0b4438ed` |
-| 7 | iOS — Share link + import from pasted link + cross-platform fixture | Pending |
+| 7 | iOS — Share link + import from pasted link + cross-platform fixture | Merged #1203 `01614c016` |
 | 8 | Android — Share link + import, same fixture | Pending |
 | 9 | Website — `/layout/` preview page | Pending |
 | 10 | Website + workflow — issue form, validation, bot PR, `/layouts/` gallery | Pending |
