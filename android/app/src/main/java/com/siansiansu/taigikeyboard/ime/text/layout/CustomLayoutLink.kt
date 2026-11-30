@@ -38,7 +38,7 @@ object CustomLayoutLink {
         text: String,
         tables: CustomLayoutTables,
     ): CustomLayout? {
-        // A UTF-16 length never exceeds the UTF-8 size, so the first check spares encoding a huge clipboard.
+        // A UTF-16 length never exceeds the UTF-8 size, so the first check spares encoding a huge paste.
         if (text.length > MAX_LENGTH || text.toByteArray(Charsets.UTF_8).size > MAX_LENGTH) return null
         val marker = text.indexOf(BASE + VERSION_MARKER).takeIf { it >= 0 } ?: return null
         val payload = text.substring(marker + BASE.length + VERSION_MARKER.length).takeWhile(::isBase64UrlCharacter)

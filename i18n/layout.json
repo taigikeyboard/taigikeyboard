@@ -32,7 +32,7 @@
       "values": { "hanji": "分享", "tailo": "Hun-hióng", "poj": "Hun-hióng", "en": "Share", "ja": "共有" }
     },
     "importLayout": {
-      "comment": "Layout tab toolbar button (accessibility label): adds the custom layout whose link is on the clipboard.",
+      "comment": "Create-layout dialog: placeholder of the optional field for a shared layout link (taigikeyboard.tw/layout/#v1.…); OK imports that layout instead of creating one.",
       "scope": { "platforms": ["android", "ios"], "surfaces": ["host"] },
       "values": { "hanji": "匯入佈局", "tailo": "Huē-ji̍p pòo-kio̍k", "poj": "Hōe-ji̍p pò͘-kio̍k", "en": "Import Layout", "ja": "配列を読み込む" }
     },

@@ -8,7 +8,7 @@ import SwiftUI
 /// with one key table for both scripts), Tâi-lô and Pe̍h-ōe-jī (the layouts whose POJ keys
 /// differ, once per script), and Phonetic Symbols. A Tâi-lô / Pe̍h-ōe-jī card applies its layout
 /// and switches the input mode to that script. A custom card's menu shares its link
-/// (`CustomLayoutLink`); the toolbar's Import Layout adds the layout a copied link carries.
+/// (`CustomLayoutLink`); a link pasted into the create sheet adds the layout it carries.
 struct LayoutTab: View {
     @Environment(DisplayLanguageStore.self) private var lang
 
@@ -32,12 +32,11 @@ struct LayoutTab: View {
     @State private var showsCreateSheet = false
     @State private var newName = ""
     @State private var newUse = LayoutUse.universal
-    /// The layout a pasted link carries, waiting for its name (`importSheet`).
-    @State private var importedLayout: CustomLayout?
-    @State private var importName = ""
+    /// A shared layout link pasted into the create sheet; when set, OK imports it instead of creating.
+    @State private var newLink = ""
     @State private var showsImportError = false
-    /// A failed save waits for the name sheet to close before its alert shows.
-    @State private var importSaveFailed = false
+    /// A failed import waits for the create sheet to close before its alert shows.
+    @State private var importFailed = false
 
     var body: some View {
         let activeCustomLayoutId = CustomLayout.active(
@@ -54,6 +53,7 @@ struct LayoutTab: View {
                             GalleryCreateCard(title: lang.string(.layoutCreateNewLayout)) {
                                 newName = ""
                                 newUse = LayoutEditorView.newDraft().use
+                                newLink = ""
                                 showsCreateSheet = true
                             }
                         }
@@ -84,35 +84,27 @@ struct LayoutTab: View {
             .background(Color(.systemGroupedBackground))
             .navigationTitle(lang.string(TabType.layout.titleKey))
             .navigationBarTitleDisplayMode(.large)
-            .toolbar {
-                if canAddLayout {
-                    ToolbarItem(placement: .primaryAction) {
-                        Button(action: importFromPasteboard) {
-                            Image(latinSystemName: "square.and.arrow.down")
-                        }
-                        .accessibilityLabel(lang.string(.layoutImportLayout))
-                    }
-                }
-            }
             .navigationDestination(item: $editorRoute) { route in
                 switch route {
                 case let .create(name, use): LayoutEditorView(newNamed: name, use: use)
                 case let .edit(layout): LayoutEditorView(editing: layout)
                 }
             }
-            .sheet(isPresented: $showsCreateSheet) {
-                LayoutDetailsSheet(name: $newName, use: $newUse, confirmTitle: lang.string(.commonOk)) {
-                    let trimmed = newName.trimmingCharacters(in: .whitespacesAndNewlines)
+            .sheet(isPresented: $showsCreateSheet, onDismiss: {
+                showsImportError = importFailed
+                importFailed = false
+            }) {
+                LayoutDetailsSheet(name: $newName, use: $newUse, link: $newLink, confirmTitle: lang.string(.commonOk)) {
                     showsCreateSheet = false
-                    editorRoute = .create(name: trimmed.isEmpty ? lang.string(.layoutEditorTitleNew) : trimmed, use: newUse)
+                    let link = newLink.trimmingCharacters(in: .whitespacesAndNewlines)
+                    if link.isEmpty {
+                        let trimmed = newName.trimmingCharacters(in: .whitespacesAndNewlines)
+                        editorRoute = .create(name: trimmed.isEmpty ? lang.string(.layoutEditorTitleNew) : trimmed, use: newUse)
+                    } else {
+                        importFailed = !importLayout(from: link)
+                    }
                 }
                 .environment(lang)
-            }
-            .sheet(item: $importedLayout, onDismiss: {
-                showsImportError = importSaveFailed
-                importSaveFailed = false
-            }) { layout in
-                importSheet(layout)
             }
             .alert(lang.string(.commonError), isPresented: $showsImportError) {
                 Button(lang.string(.commonOk)) {}
@@ -154,36 +146,16 @@ struct LayoutTab: View {
         }
     }
 
-    /// Names the imported layout over a preview of its keys; its use comes with the link.
-    private func importSheet(_ layout: CustomLayout) -> some View {
-        LayoutDetailsSheet(
-            name: $importName,
-            use: .constant(layout.use),
-            uses: [layout.use],
-            previewRows: layout.rows(withGlobe: false),
-            confirmTitle: lang.string(.commonOk),
-        ) {
-            var named = layout
-            let trimmed = importName.trimmingCharacters(in: .whitespacesAndNewlines)
-            named.name = trimmed.isEmpty ? lang.string(.layoutEditorTitleNew) : trimmed
-            importSaveFailed = !SharedSettings.shared.importCustomLayout(named)
-            importedLayout = nil
-        }
-        .environment(lang)
+    /// Saves the layout `link` carries under its own name and use; false when the link holds no
+    /// layout the keyboard can show, or the save fails.
+    private func importLayout(from link: String) -> Bool {
+        guard var layout = CustomLayoutLink.layout(from: link) else { return false }
+        let trimmed = layout.name.trimmingCharacters(in: .whitespacesAndNewlines)
+        layout.name = trimmed.isEmpty ? lang.string(.layoutEditorTitleNew) : trimmed
+        return SharedSettings.shared.importCustomLayout(layout)
     }
 
-    /// Reads a layout link from the pasteboard (the tap is the user action that allows it); text
-    /// without a layout the keyboard can show is an import failure.
-    private func importFromPasteboard() {
-        guard let layout = UIPasteboard.general.string.flatMap(CustomLayoutLink.layout(from:)) else {
-            showsImportError = true
-            return
-        }
-        importName = layout.name
-        importedLayout = layout
-    }
-
-    /// Below the cap, a new layout fits: the create card, Import Layout and Duplicate show.
+    /// Below the cap, a new layout fits: the create card and Duplicate show.
     private var canAddLayout: Bool {
         customLayouts.count < UserLayoutStore.maxLayouts
     }
