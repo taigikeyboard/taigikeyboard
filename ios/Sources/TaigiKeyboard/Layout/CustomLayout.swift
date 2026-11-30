@@ -200,7 +200,12 @@ struct CustomLayout: Codable, Identifiable, Hashable {
     /// saved before its use could be chosen shows where its base's table does.
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
-        id = try container.decode(UUID.self, forKey: .id)
+        // A shared link's record has no id: the decoder supplies a new one (`CustomLayoutLink`).
+        if let newId = decoder.userInfo[Self.newIdUserInfoKey] as? UUID {
+            id = newId
+        } else {
+            id = try container.decode(UUID.self, forKey: .id)
+        }
         name = try container.decode(String.self, forKey: .name)
         base = try container.decode(KeyboardLayoutType.self, forKey: .base)
         script = try container.decode(LayoutScript.self, forKey: .script)
@@ -297,6 +302,50 @@ struct CustomLayout: Codable, Identifiable, Hashable {
         var copy = self
         copy.id = UUID()
         copy.name = name
+        return copy
+    }
+
+    /// Decoder `userInfo` key whose UUID replaces a missing record id (a shared link's record).
+    static let newIdUserInfoKey = CodingUserInfoKey(rawValue: "CustomLayout.newId")!
+
+    /// Longest long-press entry a shared link may carry, in Unicode scalars: the editor's longest
+    /// (`tsh`, `iau`, a tone-marked `o͘`) are three.
+    static let maxImportedCalloutScalars = 3
+
+    /// Longest name a shared link's layout keeps, in characters.
+    static let maxImportedNameLength = 40
+
+    /// Whether a shared link's long-press entry could have come from the editor: short, and with no
+    /// whitespace, control, format (bidi overrides, zero-width), private-use or unassigned scalars
+    /// (a link is untrusted text).
+    static func isImportableCallout(_ entry: String) -> Bool {
+        entry.unicodeScalars.count <= maxImportedCalloutScalars && !entry.unicodeScalars.contains(where: isHiddenOrUnassigned)
+    }
+
+    private static func isHiddenOrUnassigned(_ scalar: Unicode.Scalar) -> Bool {
+        switch scalar.properties.generalCategory {
+        case .control, .format, .privateUse, .unassigned: true
+        default: scalar.properties.isWhitespace
+        }
+    }
+
+    /// A layout read from a shared link (`CustomLayoutLink`), cleaned the way the editor would have
+    /// stored it: the name without hidden characters (spaces stay) and at most
+    /// `maxImportedNameLength` long; a TPS layout's unused script TL; long-press lists only for keys
+    /// on the board, each entry importable (`isImportableCallout`), each list normalised by
+    /// `setCallouts`. `isValid` still decides whether it can be shown.
+    func imported() -> CustomLayout {
+        var copy = self
+        let visible = name.unicodeScalars.filter { $0 == " " || !Self.isHiddenOrUnassigned($0) }
+        copy.name = String(String(String.UnicodeScalarView(visible)).prefix(Self.maxImportedNameLength))
+        if base == .tps {
+            copy.script = .tl
+        }
+        copy.callouts = [:]
+        let onBoard = Set(keys.compactMap(\.self))
+        for (label, entries) in callouts where onBoard.contains(label) {
+            copy.setCallouts(entries.filter(Self.isImportableCallout), for: label)
+        }
         return copy
     }
 

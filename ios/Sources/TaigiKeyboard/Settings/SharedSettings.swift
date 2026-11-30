@@ -816,6 +816,13 @@ final class SharedSettings {
         return true
     }
 
+    /// Adds a layout read from a shared link at the end, leaving the selection alone. Returns false
+    /// at the cap or on write failure.
+    @discardableResult
+    func importCustomLayout(_ layout: CustomLayout) -> Bool {
+        userLayoutStore.save(layout)
+    }
+
     /// Saves a copy of `layout` named `name` right after it, leaving the selection alone. Returns
     /// false at the cap or on write failure.
     @discardableResult
