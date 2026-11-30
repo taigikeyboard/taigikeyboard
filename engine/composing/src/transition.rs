@@ -12,7 +12,7 @@
 //! in proto-list order. `prost` preserves order on `repeated Effect` fields.
 //!
 //! `Phase::Continuous` (v3.5.8) follows **Model B** (mainstream-aligned —
-//! librime / khiin-rs / MOE / azooKey; see
+//! librime / khiin-rs / azooKey; see
 //! `docs/engine/continuous-commit-and-display.md` §10): nailed segments are **NOT**
 //! in the host document. The whole composition — `Σ nailed[i].display_text`
 //! followed by the derived display of the pending `raw` tail — occupies a
@@ -530,8 +530,7 @@ fn step_continuous(
 /// marker `--` (e.g. `--ah` 矣). It is a **document literal**, not composing
 /// input: insert the run verbatim and — if a syllable remainder follows in the
 /// same text — begin a composition with the remainder. The underlined preedit then
-/// covers only the convertible syllable, matching the candidate strip and the
-/// reference IME (MOE).
+/// covers only the convertible syllable, matching the candidate strip.
 ///
 /// Internal hyphens (typed AFTER syllable content, e.g. the hyphen in `tai-bak`)
 /// never reach this fn — the buffer is already `Phase::Continuous`, so they stay

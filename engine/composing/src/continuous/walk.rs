@@ -605,7 +605,7 @@ pub(crate) fn edge_romans(
 /// Whether the walker path spells Hanji: a dictionary word on it (its edges
 /// are the words, [`SynthWords::Edges`]), one Hanji
 /// word at least, and every hanji-less edge a dictionary word — a roman-only
-/// dictionary word stands in romanization (Han-Lo mixed, MOE `VT_MIXED`); an
+/// dictionary word stands in romanization (Han-Lo mixed); an
 /// OOV edge leaves the whole path to the romanization.
 fn spells_hanji(path: &crate::lattice::BestPath, edges: bool) -> bool {
     edges
