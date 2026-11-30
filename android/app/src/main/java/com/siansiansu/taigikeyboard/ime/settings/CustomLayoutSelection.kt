@@ -118,6 +118,18 @@ internal object CustomLayoutSelection {
     }
 
     /**
+     * Adds [layout] (read from a shared link) at the end, leaving the selection alone; null when it
+     * would pass [CustomLayout.MAX_CUSTOM_LAYOUTS]. iOS `SharedSettings.importCustomLayout`.
+     */
+    fun forImport(
+        layouts: List<CustomLayout>,
+        layout: CustomLayout,
+    ): Map<Preferences.Key<*>, Any>? {
+        val saved = CustomLayout.upserted(layouts, layout) ?: return null
+        return buildMap { put(PreferenceKeys.USER_LAYOUTS, CustomLayout.encodeList(saved)) }
+    }
+
+    /**
      * Deletes the layout with [id]; deleting a selected one ([selectedId], or the TPS slot's [tpsId])
      * clears its slot and leaves its base selected as a built-in layout.
      */

@@ -78,6 +78,18 @@ class CustomLayoutSelectionTest {
         assertNull(CustomLayoutSelection.forDuplicate(full, full.first(), name = "Copy"))
     }
 
+    @Test
+    fun `importing adds the layout at the end and leaves the selection alone`() {
+        val imported = LayoutTestAssets.unchanged("qwerty", LayoutScript.TL, id = "new")
+        val writes = CustomLayoutSelection.forImport(listOf(layoutA, layoutB), imported)!!
+        val saved = CustomLayout.decodeList(writes[PreferenceKeys.USER_LAYOUTS] as String, LayoutTestAssets.tables)
+        assertEquals(listOf(layoutA, layoutB, imported), saved)
+        assertEquals(setOf(PreferenceKeys.USER_LAYOUTS), writes.keys)
+
+        val full = (1..CustomLayout.MAX_CUSTOM_LAYOUTS).map { layoutA.copy(id = "$it") }
+        assertNull(CustomLayoutSelection.forImport(full, imported))
+    }
+
     // forLayoutAfterMode — Layout-tab script card, mode first, one transaction
 
     @Test

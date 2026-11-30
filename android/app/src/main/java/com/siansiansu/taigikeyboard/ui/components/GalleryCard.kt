@@ -252,10 +252,11 @@ fun GalleryCreateCard(
     }
 }
 
-/** One action in a user-made card's trailing menu (apply / edit / delete). */
+/** One action in a user-made card's trailing menu (apply / edit / delete); [isExternal] marks one that leaves the app (share). */
 data class GalleryCardAction(
     val title: String,
     val isDestructive: Boolean = false,
+    val isExternal: Boolean = false,
     val onClick: () -> Unit,
 )
 
@@ -291,6 +292,8 @@ fun GalleryCardMenu(
                                 },
                         )
                     },
+                    // An action that leaves the app takes the one link icon (ui-style-guide § External links).
+                    trailingIcon = if (action.isExternal) ({ Icon(Icons.AutoMirrored.Outlined.OpenInNew, contentDescription = null) }) else null,
                     onClick = {
                         expanded = false
                         action.onClick()

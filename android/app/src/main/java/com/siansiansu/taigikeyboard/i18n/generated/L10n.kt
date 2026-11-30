@@ -368,6 +368,10 @@ object L10n {
         @Composable get() = stringRes(StringKey.LAYOUT_EDITOR_TITLE_NEW)
     val layoutNameHeader: String
         @Composable get() = stringRes(StringKey.LAYOUT_NAME_HEADER)
+    val layoutShare: String
+        @Composable get() = stringRes(StringKey.LAYOUT_SHARE)
+    val layoutImportLayout: String
+        @Composable get() = stringRes(StringKey.LAYOUT_IMPORT_LAYOUT)
     val layoutCalloutsTitle: String
         @Composable get() = stringRes(StringKey.LAYOUT_CALLOUTS_TITLE)
     val layoutTrayTones: String
