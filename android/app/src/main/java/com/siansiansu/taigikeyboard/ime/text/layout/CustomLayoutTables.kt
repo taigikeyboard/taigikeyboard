@@ -295,6 +295,28 @@ class CustomLayoutTables(
         entries: List<String>,
     ): CustomLayout = layout.withCallouts(label, entries, defaultCallouts(layout, label))
 
+    /**
+     * [layout] read from a shared link ([CustomLayoutLink]), cleaned the way the editor would have
+     * stored it: the name without hidden characters (spaces stay) and at most
+     * [CustomLayout.MAX_IMPORTED_NAME_LENGTH] characters; a TPS layout's unused script TL; long-press
+     * lists only for keys on the board, each entry importable ([CustomLayout.isImportableCallout]),
+     * each list normalised by [withCallouts]. [isValid] still decides whether it can be shown.
+     * Mirrors iOS `CustomLayout.imported()`.
+     */
+    fun imported(layout: CustomLayout): CustomLayout {
+        val onBoard = layout.keys.filterNotNullTo(HashSet())
+        val cleaned =
+            layout.copy(
+                name = CustomLayout.importedName(layout.name),
+                script = if (layout.isTps) LayoutScript.TL else layout.script,
+                callouts = emptyMap(),
+            )
+        return layout.callouts
+            .filterKeys { it in onBoard }
+            .entries
+            .fold(cleaned) { result, (label, entries) -> withCallouts(result, label, entries.filter(CustomLayout::isImportableCallout)) }
+    }
+
     /** The tray's symbol group for [layout]: spare symbols for the board, then [calloutSymbols], each once, half-width first. */
     fun traySymbols(layout: CustomLayout): List<String> = halfWidthFirst((layout.spares(traySymbols) + calloutSymbols).distinct())
 

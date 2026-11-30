@@ -192,6 +192,8 @@ enum class StringKey(
     LAYOUT_CREATE_NEW_LAYOUT(R.string.i18n_layout_createNewLayout),
     LAYOUT_EDITOR_TITLE_NEW(R.string.i18n_layout_editorTitleNew),
     LAYOUT_NAME_HEADER(R.string.i18n_layout_nameHeader),
+    LAYOUT_SHARE(R.string.i18n_layout_share),
+    LAYOUT_IMPORT_LAYOUT(R.string.i18n_layout_importLayout),
     LAYOUT_CALLOUTS_TITLE(R.string.i18n_layout_calloutsTitle),
     LAYOUT_TRAY_TONES(R.string.i18n_layout_trayTones),
     LAYOUT_COMMON_LAYOUTS_SECTION(R.string.i18n_layout_commonLayoutsSection),

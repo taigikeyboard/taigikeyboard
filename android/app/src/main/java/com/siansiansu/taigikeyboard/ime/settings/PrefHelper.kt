@@ -588,6 +588,12 @@ class PrefHelper(
         CustomLayoutSelection.forDuplicate(loadCustomLayouts(), layout, name)?.let(::updateCacheBatchAndPersist)
     }
 
+    /** Adds [layout] read from a shared link ([CustomLayoutSelection.forImport]); false, writing nothing, at the cap. */
+    fun importCustomLayout(layout: CustomLayout): Boolean {
+        updateCacheBatchAndPersist(CustomLayoutSelection.forImport(loadCustomLayouts(), layout) ?: return false)
+        return true
+    }
+
     /** Deletes the layout with [id] ([CustomLayoutSelection.forDelete]). */
     fun deleteCustomLayout(id: String) {
         updateCacheBatchAndPersist(CustomLayoutSelection.forDelete(loadCustomLayouts(), id, selectedCustomLayoutId, tpsCustomLayoutId))

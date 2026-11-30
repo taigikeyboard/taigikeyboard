@@ -9,6 +9,7 @@ import com.siansiansu.taigikeyboard.i18n.generated.StringKey
 import com.siansiansu.taigikeyboard.ime.text.key.KeyCode
 import org.json.JSONArray
 import org.json.JSONObject
+import java.text.BreakIterator
 import java.util.Collections
 import java.util.UUID
 
@@ -290,6 +291,37 @@ data class CustomLayout(
         const val MAX_CALLOUTS = 9
 
         /**
+         * Longest long-press entry a shared link may carry, in code points: the editor's longest
+         * (`tsh`, `iau`, a tone-marked `o͘`) are three. iOS `CustomLayout.maxImportedCalloutScalars`.
+         */
+        const val MAX_IMPORTED_CALLOUT_CODE_POINTS = 3
+
+        /** Longest name a shared link's layout keeps, in characters (grapheme clusters, as iOS counts). */
+        const val MAX_IMPORTED_NAME_LENGTH = 40
+
+        /**
+         * Whether a shared link's long-press entry could have come from the editor: short, and with no
+         * whitespace, control, format (bidi overrides, zero-width), private-use or unassigned code
+         * points (a link is untrusted text). Mirrors iOS `CustomLayout.isImportableCallout`.
+         */
+        fun isImportableCallout(entry: String): Boolean = entry.codePointCount(0, entry.length) <= MAX_IMPORTED_CALLOUT_CODE_POINTS && entry.codePoints().noneMatch(::isHiddenOrUnassigned)
+
+        /** A shared link's layout name without hidden characters (plain spaces stay), cut to [MAX_IMPORTED_NAME_LENGTH] characters. */
+        fun importedName(name: String): String {
+            val visible = buildString { name.codePoints().filter { it == ' '.code || !isHiddenOrUnassigned(it) }.forEach(::appendCodePoint) }
+            val characters = BreakIterator.getCharacterInstance().apply { setText(visible) }
+            val end = generateSequence { characters.next().takeIf { it != BreakIterator.DONE } }.take(MAX_IMPORTED_NAME_LENGTH).lastOrNull() ?: 0
+            return visible.substring(0, end)
+        }
+
+        // Unicode White_Space is Java's whitespace plus the no-break spaces `isSpaceChar` adds.
+        private fun isHiddenOrUnassigned(codePoint: Int): Boolean =
+            when (Character.getType(codePoint).toByte()) {
+                Character.CONTROL, Character.FORMAT, Character.PRIVATE_USE, Character.UNASSIGNED, Character.SURROGATE -> true
+                else -> Character.isWhitespace(codePoint) || Character.isSpaceChar(codePoint)
+            }
+
+        /**
          * Decodes the stored list, dropping each record that fails to decode or that [tables] cannot
          * show ([CustomLayoutTables.isValid]); the others stay. A record saved before function keys
          * could move takes the base's order; one saved before the emoji key could go keeps it; one
@@ -362,18 +394,24 @@ data class CustomLayout(
             second: Int,
         ): List<T> = toMutableList().also { Collections.swap(it, first, second) }
 
-        private fun fromJson(
+        /**
+         * One stored or shared record; null (or a thrown `JSONException` / `ClassCastException`) when a
+         * field is missing or of the wrong type, as iOS `init(from:)` throws — except `isUniversal`,
+         * which reads a malformed flag as the default like iOS. Fields are read with `get … as`, not
+         * `getString` / `optJSONArray`, which on Android coerce or skip a wrong type.
+         */
+        internal fun fromJson(
             json: JSONObject,
             tables: CustomLayoutTables,
         ): CustomLayout? {
-            val base = json.getString("base")
-            val script = LayoutScript.fromStorage(json.getString("script")) ?: return null
-            val keys = json.getJSONArray("keys")
-            val functionKeys = json.optJSONArray("functionKeys")
-            val callouts = json.optJSONObject("callouts")
+            val base = json.get("base") as String
+            val script = LayoutScript.fromStorage(json.get("script") as String) ?: return null
+            val keys = json.get("keys") as JSONArray
+            val functionKeys = json.valueOrNull("functionKeys") as JSONArray?
+            val callouts = json.valueOrNull("callouts") as JSONObject?
             return CustomLayout(
-                id = json.getString("id"),
-                name = json.getString("name"),
+                id = json.get("id") as String,
+                name = json.get("name") as String,
                 base = base,
                 script = script,
                 keys = (0 until keys.length()).map { if (keys.isNull(it)) null else keys.get(it) as String },
@@ -381,17 +419,20 @@ data class CustomLayout(
                     if (functionKeys == null) {
                         tables.baseTable(base, script)?.functionKeys ?: return null
                     } else {
-                        (0 until functionKeys.length()).map { FunctionKey.fromStorage(functionKeys.getString(it)) ?: return null }
+                        (0 until functionKeys.length()).map { FunctionKey.fromStorage(functionKeys.get(it) as String) ?: return null }
                     },
-                hasEmojiKey = json.optBoolean("hasEmojiKey", true),
+                hasEmojiKey = json.valueOrNull("hasEmojiKey") as Boolean? ?: true,
                 callouts =
                     callouts?.keys()?.asSequence()?.associateWith { label ->
-                        val entries = callouts.getJSONArray(label)
-                        (0 until entries.length()).map(entries::getString)
+                        val entries = callouts.get(label) as JSONArray
+                        (0 until entries.length()).map { entries.get(it) as String }
                     } ?: emptyMap(),
                 // A TPS record is never universal, whatever it holds.
-                isUniversal = base != TPS_BASE && json.optBoolean("isUniversal", KeyboardLayoutOptions.sharesTableAcrossScripts(base)),
+                isUniversal = base != TPS_BASE && (json.valueOrNull("isUniversal") as? Boolean ?: KeyboardLayoutOptions.sharesTableAcrossScripts(base)),
             )
         }
+
+        // An absent or null field reads as null (the record's default), anything else as stored.
+        private fun JSONObject.valueOrNull(name: String): Any? = if (isNull(name)) null else get(name)
     }
 }
