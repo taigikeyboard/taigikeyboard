@@ -141,10 +141,12 @@ pub enum LeadingKhinsiann {
     /// No preceding neutral-tone boundary (only mark `--` present in `canonical_tl`).
     None,
     /// Prepended with `--` mid-composing: opens a neutral-tone span (`--`
-    /// before syllable 0, `-` between hyphen-joined syllables until a word space).
+    /// before syllable 0, `-` between syllables across `-` and dictionary
+    /// word spaces).
     DoubleDash,
     /// Follows a typed `-` while already inside an open neutral-tone span
-    /// (`-` before syllable 0 and between hyphen-joined syllables until a word space).
+    /// (`-` before syllable 0 and between syllables across `-` and dictionary
+    /// word spaces).
     ContinueHyphen,
 }
 
@@ -164,9 +166,10 @@ pub fn render_hanji_khinsiann<'a>(
 ///
 /// When `leading` is [`LeadingKhinsiann::DoubleDash`] or
 /// [`LeadingKhinsiann::ContinueHyphen`], syllable 0 opens with `--` or `-`
-/// and hyphen-joined syllables inside the same word carry `-` until a word
-/// space resets neutral tone; any internal `--` in `canonical_tl` or `hanji`
-/// is kept as `--`.
+/// and every interior boundary inside the same word continues with `-`
+/// regardless of whether `canonical_tl` stores `-` or a word space (while
+/// preserving any literal space inside `hanji` and keeping any internal
+/// `--` as `--`).
 pub fn render_hanji_khinsiann_with_leading<'a>(
     hanji: &'a str,
     canonical_tl: &str,
@@ -192,6 +195,7 @@ pub fn render_hanji_khinsiann_with_leading<'a>(
     };
 
     let has_existing_dd = hanji.contains("--");
+    let prepended = leading != LeadingKhinsiann::None && !canonical_tl.starts_with("--");
     let mut preserve_rest = false;
     let mut out = String::with_capacity(hanji.len() + 8);
     let mut in_neutral = false;
@@ -217,6 +221,17 @@ pub fn render_hanji_khinsiann_with_leading<'a>(
             if suffix.contains("--") {
                 in_neutral = true;
                 out.push_str("--");
+            } else if prepended
+                && !htok
+                    .leading_sep
+                    .chars()
+                    .any(|c| matches!(c, ' ' | '\u{3000}'))
+            {
+                if in_neutral && i > 0 {
+                    out.push('-');
+                } else {
+                    out.push_str(htok.leading_sep);
+                }
             } else {
                 in_neutral = false;
                 out.push_str(htok.leading_sep);
@@ -257,13 +272,17 @@ pub fn apply_leading_literal_hyphens<'a>(hanji: &'a str, leading_run: &str) -> C
 }
 
 /// Whether a word with reading `canonical_tl` entered under `leading` ends
-/// inside an open neutral-tone span (no space reset after the last neutral
-/// marker).
+/// inside an open neutral-tone span (newly prepended words stay open, whereas
+/// readings already opening with `--` use their own last word after a space
+/// reset).
 pub fn ends_in_khinsiann(canonical_tl: &str, leading: LeadingKhinsiann) -> bool {
+    if leading != LeadingKhinsiann::None && !canonical_tl.starts_with("--") {
+        return true;
+    }
     if let Some((_, last_word)) = canonical_tl.rsplit_once(' ') {
         last_word.contains("--")
     } else {
-        leading != LeadingKhinsiann::None || canonical_tl.contains("--")
+        canonical_tl.contains("--")
     }
 }
 
@@ -459,11 +478,20 @@ mod tests {
         assert_eq!(dd("邊--a", "pinn--a"), "--邊--a");
         assert_eq!(dd("會--記得", "ē-kì--tit"), "--會--記得");
         assert_eq!(dd("tso̍h日", "tso̍h--ji̍t"), "--tso̍h--日");
-        // Word spaces reset neutral tone.
-        assert_eq!(dd("放重利", "pàng tāng-lāi"), "--放重利");
-        assert_eq!(dd("台北人", "tâi-pak lâng"), "--台-北人");
+        // Prepended words hyphenate across dictionary spaces, while literal
+        // spaces inside the Hanji text stay preserved.
+        assert_eq!(dd("幾工", "kuí kang"), "--幾-工");
+        assert_eq!(dd("放重利", "pàng tāng-lāi"), "--放-重-利");
+        assert_eq!(dd("台北人", "tâi-pak lâng"), "--台-北-人");
         assert_eq!(dd("台北 人", "tâi-pak lâng"), "--台-北 人");
-        assert_eq!(dd("九月重陽", "káu--ge̍h tiông-iông"), "--九--月重陽");
+        assert_eq!(dd("九月重陽", "káu--ge̍h tiông-iông"), "--九--月-重-陽");
+        // Readings already opening with `--` preserve their own space reset.
+        assert_eq!(dd("幾工聲", "--kuí-kang siann"), "--幾-工聲");
+        // Non-prepended entries still reset at dictionary spaces.
+        assert_eq!(
+            khinsiann_hanji_display("九月重陽", "káu--ge̍h tiông-iông"),
+            "九--月重陽"
+        );
         // Unalignable or non-Hanji entries still take the leading `--`.
         assert_eq!(dd("轉/去", "tńg-khì"), "--轉/去");
         assert_eq!(dd("OK", "o-khe"), "--OK");
@@ -487,8 +515,10 @@ mod tests {
         };
         assert_eq!(cont("聲", "siann"), "-聲");
         assert_eq!(cont("出來", "tshut-lâi"), "-出-來");
+        assert_eq!(cont("幾工", "kuí kang"), "-幾-工");
         assert_eq!(cont("會記得", "ē-kì--tit"), "-會-記--得");
-        assert_eq!(cont("台北人", "tâi-pak lâng"), "-台-北人");
+        assert_eq!(cont("台北人", "tâi-pak lâng"), "-台-北-人");
+        assert_eq!(cont("台北 人", "tâi-pak lâng"), "-台-北 人");
         assert_eq!(cont("--轉-去", "--tńg-khì"), "--轉-去");
         assert_eq!(cont("-聲", "siann"), "-聲");
         assert_eq!(cont("OK", "o-khe"), "-OK");
@@ -503,9 +533,13 @@ mod tests {
         assert!(ends_in_khinsiann("tshut-lâi", DoubleDash));
         assert!(ends_in_khinsiann("siann", ContinueHyphen));
         assert!(ends_in_khinsiann("ē-kì--tit", None));
-        assert!(!ends_in_khinsiann("pàng tāng-lāi", DoubleDash));
-        assert!(!ends_in_khinsiann("káu--ge̍h tiông-iông", DoubleDash));
+        assert!(ends_in_khinsiann("kuí kang", DoubleDash));
+        assert!(ends_in_khinsiann("pàng tāng-lāi", DoubleDash));
+        assert!(ends_in_khinsiann("káu--ge̍h tiông-iông", DoubleDash));
+        assert!(!ends_in_khinsiann("káu--ge̍h tiông-iông", None));
         assert!(ends_in_khinsiann("iōng sai--ê", None));
+        assert!(!ends_in_khinsiann("--kuí-kang siann", DoubleDash));
+        assert!(ends_in_khinsiann("--tńg-khì", DoubleDash));
     }
 
     #[test]

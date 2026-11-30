@@ -163,6 +163,13 @@ fn fixture_rows() -> Vec<Row> {
             freq: 2000,
         },
         Row {
+            toneless_key: "kuikang",
+            hanji: "幾工",
+            tl: "kuí kang",
+            syll: 2,
+            freq: 1500,
+        },
+        Row {
             toneless_key: "pangtanglai",
             hanji: "放重利",
             tl: "pàng tāng-lāi",
@@ -991,15 +998,16 @@ fn internal_double_dash_stays_distinct_and_custom_learned_space_rules_align() {
         Some("寫--四-腳--ê")
     );
 
-    // 2. Builtin space-separated entry resets neutral tone after the space.
+    // 2. Builtin space-separated entry keeps neutral tone and adds internal hyphens when prepended.
     assert_eq!(
         fetch_candidates(&on, "sia--pangtanglai", vec![])[0]
             .hanji
             .as_deref(),
-        Some("寫--放重利")
+        Some("寫--放-重-利")
     );
 
-    // 3. Custom and learned entries follow the same alignment and space-reset rules.
+    // 3. Custom and learned entries keep neutral tone across dictionary spaces
+    // while preserving literal spaces inside the Hanji text.
     let custom_point = vec![CustomEntry {
         roman: "tsi̍t-tiám-á".into(),
         hanji: Some("一点仔".into()),
@@ -1038,7 +1046,7 @@ fn internal_double_dash_stays_distinct_and_custom_learned_space_rules_align() {
         Some("寫--會--記得")
     );
 
-    for (custom_hanji, expected) in [("台北人", "寫--台-北人"), ("台北 人", "寫--台-北 人")]
+    for (custom_hanji, expected) in [("台北人", "寫--台-北-人"), ("台北 人", "寫--台-北 人")]
     {
         let row = vec![CustomEntry {
             roman: "tâi-pak lâng".into(),
@@ -1391,7 +1399,7 @@ fn buffer_initial_double_dash_matches_pr_1171_mid_composing_rules() {
     assert_eq!(learned.hanji, "一聲");
     assert_eq!(learned.canonical_tl, "--tsi̍t-siann");
 
-    // 3. `--kuelai` keeps internal `--` distinct; `--pangtanglai` resets on word space.
+    // 3. `--kuelai` keeps internal `--` distinct; `--pangtanglai` hyphenates across dictionary spaces.
     let kuelai: Vec<Option<String>> = fetch_candidates(&on, "--kuelai", vec![])
         .into_iter()
         .map(|c| c.hanji)
@@ -1404,7 +1412,7 @@ fn buffer_initial_double_dash_matches_pr_1171_mid_composing_rules() {
         fetch_candidates(&on, "--pangtanglai", vec![])[0]
             .hanji
             .as_deref(),
-        Some("--放重利")
+        Some("--放-重-利")
     );
 
     // 4. POJ Han-Lo at buffer start: `--chhinchiann` -> `--親-chiâⁿ`.
@@ -1554,5 +1562,507 @@ fn explain_mechanism_matches_buffer_initial_leading_hyphens() {
             Some(expected_sentence),
             "{raw}"
         );
+    }
+}
+
+#[test]
+fn prepended_khinsiann_adds_internal_hyphen_across_dictionary_spaces() {
+    let _lock = engine_install_lock();
+    install_fixture();
+    let on = hanji_config(true, false);
+
+    // `幾工` stores a word space (`kuí kang`). Prepending `--` adds the
+    // internal `-` (`--幾-工` and `kóng--kuí-kang` / `--kuí-kang`) whether `-`
+    // or nothing was typed between its syllables, and keeps neutral tone open
+    // across a trailing `-ah` while `canonical_tl` stays canonical.
+    for raw in ["kong--kui2-kang", "kong--kui2kang"] {
+        let cands = fetch_candidates(&on, raw, vec![]);
+        assert_eq!(cands[0].hanji.as_deref(), Some("講--幾-工"), "{raw}");
+        assert_eq!(cands[0].roman, "kóng--kuí-kang", "{raw}");
+        assert_eq!(cands[0].canonical_tl, "kóng kuí kang", "{raw}");
+
+        let mut engine = Engine::new();
+        let l1 = start_and_fetch(&mut engine, raw, &on);
+        pick_candidate(&mut engine, find_hanji(&l1, "講"), &on, CommitScript::Lead);
+        let l2 = fetch_pending(&mut engine, &on);
+        let kuikang = find_hanji(&l2, "--幾-工");
+        assert_eq!(kuikang.roman, "--kuí-kang", "{raw}");
+        assert_eq!(kuikang.display_text, "幾工", "{raw}");
+        assert_eq!(kuikang.canonical_tl, "kuí kang", "{raw}");
+        let fin = pick_candidate(&mut engine, kuikang, &on, CommitScript::Lead);
+        assert_eq!(commit_text(&fin.response).as_deref(), Some("講--幾-工"));
+    }
+
+    for raw in ["--kui2-kang", "--kui2kang"] {
+        let cands = fetch_candidates(&on, raw, vec![]);
+        assert_eq!(cands[0].hanji.as_deref(), Some("--幾-工"), "{raw}");
+        assert_eq!(cands[0].roman, "--kuí-kang", "{raw}");
+        assert_eq!(cands[0].canonical_tl, "kuí kang", "{raw}");
+    }
+
+    for raw in ["kong--kui2-kang-ah", "kong--kui2kang-ah"] {
+        let cands = fetch_candidates(&on, raw, vec![]);
+        assert_eq!(cands[0].hanji.as_deref(), Some("講--幾-工-矣"), "{raw}");
+        assert_eq!(cands[0].roman, "kóng--kuí-kang-ah", "{raw}");
+        assert_eq!(cands[0].canonical_tl, "kóng kuí kang ah", "{raw}");
+    }
+}
+
+#[test]
+fn prepended_khinsiann_hyphenates_roman_spaces_regardless_of_hanji_setting() {
+    let _lock = engine_install_lock();
+    install_fixture();
+
+    // Roman candidates hyphenate dictionary spaces when prepended (`--` or a
+    // continuing `-`) regardless of `khinsiann_in_hanji`, while Hanji stays
+    // plain when `khinsiann_in_hanji` is off.
+    for khinsiann in [false, true] {
+        for hanji_first in [true, false] {
+            let mut cfg = hanji_config(khinsiann, false);
+            cfg.is_hanji_first = hanji_first;
+            cfg.han_lo_mixed = !hanji_first;
+
+            for (raw, plain_hanji, khinsiann_hanji, expected_roman, expected_canonical) in [
+                ("--kui2kang", "--幾工", "--幾-工", "--kuí-kang", "kuí kang"),
+                (
+                    "---kui2kang",
+                    "---幾工",
+                    "--幾-工",
+                    "---kuí-kang",
+                    "kuí kang",
+                ),
+                (
+                    "--pangtanglai",
+                    "--放重利",
+                    "--放-重-利",
+                    "--pàng-tāng-lāi",
+                    "pàng tāng-lāi",
+                ),
+                (
+                    "kong--kui2kang",
+                    "講幾工",
+                    "講--幾-工",
+                    "kóng--kuí-kang",
+                    "kóng kuí kang",
+                ),
+                (
+                    "sia--pangtanglai",
+                    "寫放重利",
+                    "寫--放-重-利",
+                    "siá--pàng-tāng-lāi",
+                    "siá pàng tāng-lāi",
+                ),
+                (
+                    "kong--kui2kang-ah",
+                    "講幾工矣",
+                    "講--幾-工-矣",
+                    "kóng--kuí-kang-ah",
+                    "kóng kuí kang ah",
+                ),
+                (
+                    "kong--tsit-kui2kang",
+                    "講一幾工",
+                    "講--一-幾-工",
+                    "kóng--tsi̍t-kuí-kang",
+                    "kóng tsi̍t kuí kang",
+                ),
+            ] {
+                let cands = fetch_candidates(&cfg, raw, vec![]);
+                let expected_hanji = if khinsiann {
+                    khinsiann_hanji
+                } else {
+                    plain_hanji
+                };
+                assert_eq!(
+                    cands[0].hanji.as_deref(),
+                    Some(expected_hanji),
+                    "khinsiann={khinsiann} hanji_first={hanji_first} {raw}"
+                );
+                assert_eq!(
+                    cands[0].roman, expected_roman,
+                    "khinsiann={khinsiann} hanji_first={hanji_first} {raw}"
+                );
+                assert_eq!(
+                    cands[0].canonical_tl, expected_canonical,
+                    "khinsiann={khinsiann} hanji_first={hanji_first} {raw}"
+                );
+            }
+
+            // Multi-word sentence preserves untyped word boundaries after the
+            // prepended word (`--kuí-kang siann`, never `--kuí-kang-siann`).
+            let sentence = fetch_candidates(&cfg, "--kui2kangsiann", vec![]);
+            let expected_sentence_hanji = if khinsiann {
+                "--幾-工聲"
+            } else {
+                "--幾工聲"
+            };
+            assert_eq!(
+                sentence[0].hanji.as_deref(),
+                Some(expected_sentence_hanji),
+                "khinsiann={khinsiann} hanji_first={hanji_first}"
+            );
+            assert_eq!(
+                sentence[0].roman, "--kuí-kang siann",
+                "khinsiann={khinsiann} hanji_first={hanji_first}"
+            );
+
+            // Controls: single buffer-start `-`, non-prepended words, and
+            // mid-composing plain single `-` preserve dictionary spaces.
+            for (raw, expected_roman) in [
+                ("-kui2kang", "-kuí kang"),
+                ("kui2kang", "kuí kang"),
+                ("pangtanglai", "pàng tāng-lāi"),
+                ("kong-kui2kang", "kóng-kuí kang"),
+            ] {
+                let cands = fetch_candidates(&cfg, raw, vec![]);
+                assert_eq!(
+                    cands[0].roman, expected_roman,
+                    "control khinsiann={khinsiann} hanji_first={hanji_first} {raw}"
+                );
+            }
+        }
+    }
+
+    // Nailing in Roman-first mode with `khinsiann_in_hanji = false`:
+    // both `--kui2kang` tail and `-kui2kang` continuation hyphenate `roman`.
+    let mut roman_off = hanji_config(false, false);
+    roman_off.is_hanji_first = false;
+
+    let mut eng1 = Engine::new();
+    let l1 = start_and_fetch(&mut eng1, "kong--kui2kang", &roman_off);
+    pick_candidate(
+        &mut eng1,
+        find_hanji(&l1, "講"),
+        &roman_off,
+        CommitScript::Lead,
+    );
+    let l2 = fetch_pending(&mut eng1, &roman_off);
+    let tail1 = find_hanji(&l2, "幾工");
+    assert_eq!(tail1.roman, "--kuí-kang");
+    assert_eq!(tail1.canonical_tl, "kuí kang");
+    let fin1 = pick_candidate(&mut eng1, tail1, &roman_off, CommitScript::Lead);
+    assert_eq!(
+        commit_text(&fin1.response).as_deref(),
+        Some("kóng--kuí-kang")
+    );
+
+    let mut eng2 = Engine::new();
+    let l1 = start_and_fetch(&mut eng2, "kong--tsit-kui2kang", &roman_off);
+    pick_candidate(
+        &mut eng2,
+        find_hanji(&l1, "講"),
+        &roman_off,
+        CommitScript::Lead,
+    );
+    let l2 = fetch_pending(&mut eng2, &roman_off);
+    pick_candidate(
+        &mut eng2,
+        find_hanji(&l2, "一"),
+        &roman_off,
+        CommitScript::Lead,
+    );
+    let l3 = fetch_pending(&mut eng2, &roman_off);
+    let tail2 = find_hanji(&l3, "幾工");
+    assert_eq!(tail2.roman, "kuí-kang");
+    assert_eq!(tail2.canonical_tl, "kuí kang");
+    let fin2 = pick_candidate(&mut eng2, tail2, &roman_off, CommitScript::Lead);
+    assert_eq!(
+        commit_text(&fin2.response).as_deref(),
+        Some("kóng--tsi̍t-kuí-kang")
+    );
+
+    // Hàn-Lô lām roman twin cell also receives the hyphenated form with `khinsiann_in_hanji = false`.
+    let mut hanlo_cfg = hanji_config(false, false);
+    hanlo_cfg.han_lo_mixed = true;
+    hanlo_cfg.output_both_scripts = true;
+    let hanlo_cands = fetch_candidates(&hanlo_cfg, "--kui2kang", vec![]);
+    let roman_twin = hanlo_cands
+        .iter()
+        .find(|c| c.hanji.is_none() && c.roman == "--kuí-kang")
+        .unwrap_or_else(|| panic!("missing --kuí-kang roman twin in {hanlo_cands:?}"));
+    assert_eq!(roman_twin.canonical_tl, "kuí kang");
+
+    // POJ mode (custom space-separated `tsáu hōo` → `--cháu-hō͘`, plus `--pàng-tāng-lāi`).
+    let mut poj_off = hanji_config(false, false);
+    poj_off.input_mode = "poj".into();
+    assert_eq!(
+        fetch_candidates(&poj_off, "--pangtanglai", vec![])[0].roman,
+        "--pàng-tāng-lāi"
+    );
+    let poj_custom = vec![CustomEntry {
+        roman: "tsáu hōo".into(),
+        hanji: Some("走予".into()),
+    }];
+    let poj_cands = fetch_with(
+        &poj_off,
+        "--chau2hoo7",
+        Fetch {
+            custom: poj_custom.clone(),
+            edge_custom: poj_custom,
+            ..Default::default()
+        },
+    );
+    assert_eq!(poj_cands[0].roman, "--cháu-hō\u{0358}");
+    assert_eq!(poj_cands[0].canonical_tl, "tsáu hōo");
+
+    // Syllable Separator Space / None apply after space->hyphen conversion.
+    for (separator, single_expected, sentence_expected) in [
+        (
+            SyllableSeparator::Space,
+            "\u{00b7}kuí kang",
+            "kóng \u{00b7}kuí kang",
+        ),
+        (
+            SyllableSeparator::None,
+            "\u{00b7}kuíkang",
+            "kóng\u{00b7}kuíkang",
+        ),
+    ] {
+        let mut sep_cfg = hanji_config(false, false);
+        sep_cfg.syllable_separator = separator as i32;
+        assert_eq!(
+            fetch_candidates(&sep_cfg, "--kui2kang", vec![])[0].roman,
+            single_expected
+        );
+        assert_eq!(
+            fetch_candidates(&sep_cfg, "kong--kui2kang", vec![])[0].roman,
+            sentence_expected
+        );
+    }
+
+    // `explain::mechanism` WordCut.roman aligns even when `khinsiann_in_hanji = false`.
+    let mut eng_explain = Engine::new();
+    let explain_off = hanji_config(false, false);
+    eng_explain.apply(
+        Intent::Start {
+            text: "kong--kui2kang".into(),
+        },
+        &explain_off,
+    );
+    let mech = composing::explain::mechanism(
+        &eng_explain,
+        0,
+        &composing::UserRows::default(),
+        ranking::ContextRanks::empty(),
+        true,
+        &explain_off,
+    )
+    .expect("mechanism");
+    let word_romans: Vec<&str> = mech.words.iter().map(|w| w.roman.as_str()).collect();
+    assert_eq!(word_romans, vec!["kóng", "kuí-kang"]);
+    assert_eq!(mech.candidates[0].roman, "kóng--kuí-kang");
+}
+
+#[test]
+fn prepended_khinsiann_roundtrips_through_learned_phrases_and_tps() {
+    let _lock = engine_install_lock();
+    install_fixture();
+
+    for khinsiann in [false, true] {
+        let cfg = hanji_config(khinsiann, false);
+
+        // 1. Trigger A: commit `講` + `幾工` from `kong--kui2kang`, verify the
+        // learned phrase records the hyphenated span, and re-fetch both
+        // `kong--kui2kang` and `kongkui2kang`.
+        let mut eng_a = Engine::new();
+        let l1 = start_and_fetch(&mut eng_a, "kong--kui2kang", &cfg);
+        pick_candidate(&mut eng_a, find_hanji(&l1, "講"), &cfg, CommitScript::Lead);
+        let l2 = fetch_pending(&mut eng_a, &cfg);
+        let tail_hanji = if khinsiann { "--幾-工" } else { "幾工" };
+        let fin_a = pick_candidate(
+            &mut eng_a,
+            find_hanji(&l2, tail_hanji),
+            &cfg,
+            CommitScript::Lead,
+        );
+        let learned_a = fin_a.learned.expect("learned phrase for 講幾工");
+        assert_eq!(learned_a.hanji, "講幾工");
+        assert_eq!(learned_a.canonical_tl, "kóng--kuí-kang");
+
+        for raw in ["kong--kui2kang", "kongkui2kang"] {
+            let refetched = fetch_with(
+                &cfg,
+                raw,
+                Fetch {
+                    learned: vec![learned_a.clone()],
+                    edge_learned: vec![learned_a.clone()],
+                    ..Default::default()
+                },
+            );
+            let expected_hanji = if khinsiann {
+                "講--幾-工"
+            } else {
+                "講幾工"
+            };
+            assert_eq!(
+                refetched[0].hanji.as_deref(),
+                Some(expected_hanji),
+                "khinsiann={khinsiann} {raw}"
+            );
+            assert_eq!(
+                refetched[0].roman, "kóng--kuí-kang",
+                "khinsiann={khinsiann} {raw}"
+            );
+        }
+
+        // 2. Trigger B: buffer-initial `--kui2kangsiann` preserves its untyped
+        // word space before `siann` on both learning and re-fetch.
+        let mut eng_b = Engine::new();
+        let b1 = start_and_fetch(&mut eng_b, "--kui2kangsiann", &cfg);
+        let first_hanji = if khinsiann { "--幾-工" } else { "--幾工" };
+        pick_candidate(
+            &mut eng_b,
+            find_hanji(&b1, first_hanji),
+            &cfg,
+            CommitScript::Lead,
+        );
+        let b2 = fetch_pending(&mut eng_b, &cfg);
+        let fin_b = pick_candidate(&mut eng_b, find_hanji(&b2, "聲"), &cfg, CommitScript::Lead);
+        let learned_b = fin_b.learned.expect("learned phrase for 幾工聲");
+        assert_eq!(learned_b.hanji, "幾工聲");
+        assert_eq!(learned_b.canonical_tl, "--kuí-kang siann");
+
+        for edge_learned in [vec![learned_b.clone()], vec![]] {
+            let refetched_b = fetch_with(
+                &cfg,
+                "--kui2kangsiann",
+                Fetch {
+                    learned: vec![learned_b.clone()],
+                    edge_learned,
+                    ..Default::default()
+                },
+            );
+            let expected_b_hanji = if khinsiann {
+                "--幾-工聲"
+            } else {
+                "--幾工聲"
+            };
+            assert_eq!(
+                refetched_b[0].hanji.as_deref(),
+                Some(expected_b_hanji),
+                "khinsiann={khinsiann}"
+            );
+            assert_eq!(
+                refetched_b[0].roman, "--kuí-kang siann",
+                "khinsiann={khinsiann}"
+            );
+            assert!(
+                !refetched_b.iter().any(|c| c.roman == "--kuí-kang-siann"),
+                "untyped word boundary after `--kuí-kang` must stay spaced: {refetched_b:?}"
+            );
+        }
+
+        // 3. TPS layout derives `tps_text` from the hyphenated roman for
+        // Hanji-less entries (`--kuí-kang` → `˙ㄍㄨㄧˋ ˙ㄍㄤ`, whereas `-kui2kang`
+        // keeps `-kuí kang` → `ㄍㄨㄧˋ ㄍㄤ`).
+        let mut tps_cfg = config("tps");
+        tps_cfg.khinsiann_in_hanji = khinsiann;
+        let roman_only = vec![CustomEntry {
+            roman: "kuí kang".into(),
+            hanji: None,
+        }];
+        for (raw, expected_roman, expected_tps) in [
+            ("--kui2kang", "--kuí-kang", "\u{02d9}ㄍㄨㄧˋ \u{02d9}ㄍㄤ"),
+            ("-kui2kang", "-kuí kang", "ㄍㄨㄧˋ ㄍㄤ"),
+        ] {
+            let tps_cands = fetch_with(
+                &tps_cfg,
+                raw,
+                Fetch {
+                    custom: roman_only.clone(),
+                    edge_custom: roman_only.clone(),
+                    ..Default::default()
+                },
+            );
+            let cand = tps_cands
+                .iter()
+                .find(|c| c.hanji.is_none() && c.canonical_tl == "kuí kang")
+                .unwrap_or_else(|| panic!("missing roman-only kuí kang in {tps_cands:?}"));
+            assert_eq!(cand.roman, expected_roman, "khinsiann={khinsiann} {raw}");
+            assert_eq!(cand.tps_text, expected_tps, "khinsiann={khinsiann} {raw}");
+        }
+    }
+}
+
+#[test]
+fn promoted_and_exact_twin_multi_edge_slot0_keep_per_edge_khinsiann_hyphenation() {
+    let _lock = engine_install_lock();
+    let rows = vec![
+        Row {
+            toneless_key: "kong",
+            hanji: "講",
+            tl: "kóng",
+            syll: 1,
+            freq: 80_000,
+        },
+        Row {
+            toneless_key: "kuikang",
+            hanji: "幾工",
+            tl: "kuí kang",
+            syll: 2,
+            freq: 80_000,
+        },
+        Row {
+            toneless_key: "siann",
+            hanji: "聲",
+            tl: "siann",
+            syll: 1,
+            freq: 80_000,
+        },
+        // Low-frequency full-span phrase: high-frequency constituent edges win
+        // the walk (`composed_from_edges == true`) while Step 4 promotes or
+        // exact-twins this full-span dictionary row into slot 0.
+        Row {
+            toneless_key: "kongkuikang",
+            hanji: "講幾工",
+            tl: "kóng--kuí kang",
+            syll: 3,
+            freq: 16,
+        },
+        Row {
+            toneless_key: "kuikangsiann",
+            hanji: "幾工聲",
+            tl: "kuí kang siann",
+            syll: 3,
+            freq: 16,
+        },
+    ];
+    let dict_path = write_temp("khinsiann-promoted-dict.bin", &build_tkdb_v4(&rows));
+    let fst_path = build_dictionary_fst(&rows);
+    let assoc_path = write_temp("khinsiann-promoted-assoc.bin", &empty_association_bin());
+    let inv_path = write_temp(
+        "khinsiann-promoted-syll.fst",
+        &std::fs::read(crate::common::build_syllables_fst(&[
+            "kong2", "kui2", "kang1", "siann1",
+        ]))
+        .unwrap(),
+    );
+    install_lexicon(&fst_path, &dict_path, &assoc_path, &inv_path);
+
+    for khinsiann in [false, true] {
+        let cfg = hanji_config(khinsiann, false);
+        // Promoted slot 0 (`promote_idx.is_some()`): `kóng--kuí kang` -> `kóng--kuí-kang`.
+        let promoted = fetch_candidates(&cfg, "kong--kui2kang", vec![]);
+        assert_eq!(
+            promoted[0].hanji.as_deref(),
+            Some(if khinsiann {
+                "講--幾-工"
+            } else {
+                "講幾工"
+            })
+        );
+        assert_eq!(promoted[0].roman, "kóng--kuí-kang");
+
+        // Exact-twin slot 0 (`exact_idx.is_some()`): `kuí kang siann` -> `--kuí-kang siann`.
+        let exact = fetch_candidates(&cfg, "--kui2kangsiann", vec![]);
+        assert_eq!(
+            exact[0].hanji.as_deref(),
+            Some(if khinsiann {
+                "--幾-工聲"
+            } else {
+                "--幾工聲"
+            })
+        );
+        assert_eq!(exact[0].roman, "--kuí-kang siann");
     }
 }

@@ -663,17 +663,15 @@ pub(crate) fn sentence_hanji(
         {
             // The `-` run typed in front of this edge (including edge 0 so a
             // pending tail opening with `--` / `-` matches `apply_hanji_display`).
-            let typed_run = continuous_keys
-                .hyphen_runs
-                .iter()
-                .find(|&&(b, _)| b == s)
-                .map_or(0, |&(_, run)| run);
-            let leading = if !khinsiann_in_hanji {
-                phonetics::api::LeadingKhinsiann::None
-            } else if typed_run >= 2 {
-                phonetics::api::LeadingKhinsiann::DoubleDash
-            } else if typed_run == 1 && in_neutral {
-                phonetics::api::LeadingKhinsiann::ContinueHyphen
+            let (typed_run, roman_leading) = edge_typed_run_and_leading(
+                continuous_keys,
+                s,
+                edge_idx,
+                in_neutral,
+                at_buffer_start,
+            );
+            let leading = if khinsiann_in_hanji {
+                roman_leading
             } else {
                 phonetics::api::LeadingKhinsiann::None
             };
@@ -750,6 +748,79 @@ pub(crate) fn sentence_hanji(
         }
         out
     })
+}
+
+/// The typed hyphen run in front of `edge_start` and the neutral-tone
+/// entry context it induces given `in_neutral` from preceding words.
+pub(crate) fn edge_typed_run_and_leading(
+    continuous_keys: &crate::shadow::ContinuousKeys,
+    edge_start: usize,
+    edge_idx: usize,
+    in_neutral: bool,
+    at_buffer_start: bool,
+) -> (usize, phonetics::api::LeadingKhinsiann) {
+    let typed_run = continuous_keys
+        .hyphen_runs
+        .iter()
+        .find(|&&(b, _)| b == edge_start)
+        .map_or(0, |&(_, run)| run);
+    let leading = if typed_run >= 2 {
+        phonetics::api::LeadingKhinsiann::DoubleDash
+    } else if typed_run == 1 && in_neutral && (!at_buffer_start || edge_idx > 0) {
+        phonetics::api::LeadingKhinsiann::ContinueHyphen
+    } else {
+        phonetics::api::LeadingKhinsiann::None
+    };
+    (typed_run, leading)
+}
+
+/// Multi-edge walker romanization with internal dictionary word spaces replaced
+/// by `-` on each edge entered in neutral tone (`--` or a continuing `-`),
+/// regardless of `khinsiann_in_hanji`. Untyped boundaries between words remain
+/// spaced; `canonical_tl` stays untouched. Returns `None` when nothing changed
+/// or when `cut` does not use dictionary edges.
+pub(super) fn sentence_roman_with_khinsiann_spaces(
+    raw: &str,
+    continuous_keys: &crate::shadow::ContinuousKeys,
+    cut: &SynthCut,
+    prev_in_neutral: bool,
+    at_buffer_start: bool,
+) -> Option<String> {
+    if !matches!(cut.words, SynthWords::Edges) {
+        return None;
+    }
+    let mut parts = edge_romans(raw, &continuous_keys.shadow_to_raw_end, &cut.path);
+    let mut in_neutral = prev_in_neutral;
+    let mut changed = false;
+    for (edge_idx, ((&(start, _), choice), part)) in cut
+        .path
+        .edges
+        .iter()
+        .zip(&cut.path.choices)
+        .zip(&mut parts)
+        .enumerate()
+    {
+        let (_, leading) = edge_typed_run_and_leading(
+            continuous_keys,
+            start,
+            edge_idx,
+            in_neutral,
+            at_buffer_start,
+        );
+        if leading != phonetics::api::LeadingKhinsiann::None
+            && !choice.canonical_tl.starts_with("--")
+            && !part.starts_with("--")
+        {
+            if let std::borrow::Cow::Owned(hyphenated) =
+                phonetics::api::hyphenate_roman_spaces(part)
+            {
+                *part = hyphenated;
+                changed = true;
+            }
+        }
+        in_neutral = phonetics::api::ends_in_khinsiann(&choice.canonical_tl, leading);
+    }
+    changed.then(|| join_attaching_neutral_pieces(&parts))
 }
 
 /// The sentence's romanization: its pieces joined by the §10.2 word space,
