@@ -4,9 +4,9 @@ import SwiftUI
 
 /// The Appearance pane of the settings window, the Linux row set
 /// (`linux-roadmap.md` § L4) in macOS controls: a field to try the running
-/// input method in, the light / dark pop-up, the layout and what each cell
+/// input method in, the light / dark thumbnails, the layout and what each cell
 /// shows, the two text sizes, the air, the corners and the highlight, then the
-/// color theme — any theme but Default offers to keep the native material
+/// color theme as a swatch row — any theme but Default offers to keep the native material
 /// behind its color (Translucent Background), and Custom reveals its four
 /// colors.
 ///
@@ -21,7 +21,7 @@ import SwiftUI
 /// Two Linux rows live elsewhere, each argued where it lives: the typefaces in
 /// Manage Fonts (`FontManagementPage`, which chooses Hanji's and
 /// romanization's from one table), and no chrome-generation picker
-/// (`CandidateWindowStyle`). The light / dark pop-up, which Linux hides, stays:
+/// (`CandidateWindowStyle`). The light / dark row, which Linux hides, stays:
 /// it drives the settings window too, and the native window follows it — a
 /// color theme draws its own colors whatever it says.
 ///
@@ -98,19 +98,17 @@ struct AppearanceSettingsView: View {
                 .labelsHidden()
             }
 
-            // The mode selector leads the pane's window group, drawn like every
-            // pop-up under it: three named, mutually exclusive choices are a
-            // pop-up menu (Apple HIG, Pop-up Buttons).
+            // The mode row leads the pane's window group, drawn the way System
+            // Settings' Appearance pane draws its own: a picture per mode, in
+            // its order — Auto, Light, Dark (`ThumbnailChoiceRow`).
             Section {
-                Picker(selection: $appearanceMode) {
-                    Text(language.string(AppearanceMode.light.labelKey)).tag(AppearanceMode.light)
-                    Text(language.string(AppearanceMode.dark.labelKey)).tag(AppearanceMode.dark)
-                    Text(language.string(AppearanceMode.auto.labelKey)).tag(AppearanceMode.auto)
-                } label: {
-                    SettingsRowLabel(
-                        titleKey: .desktopAppearanceTab,
-                        selectedOptionKey: appearanceMode.labelKey,
-                    )
+                ThumbnailChoiceRow(
+                    titleKey: .desktopAppearanceTab,
+                    choices: AppearanceMode.allCases,
+                    selection: $appearanceMode,
+                    labelKey: \.labelKey,
+                ) { mode in
+                    AppearanceModeThumbnail(mode: mode)
                 }
                 Picker(selection: $candidateLayout) {
                     Text(language.string(CandidateLayout.expandable.labelKey)).tag(CandidateLayout.expandable)
@@ -188,16 +186,19 @@ struct AppearanceSettingsView: View {
             }
 
             Section {
-                Picker(selection: Binding(
-                    get: { colorTheme },
-                    set: { SettingsStore().applyCandidateColorTheme($0) },
-                )) {
-                    ForEach(CandidateColorTheme.allCases, id: \.self) { theme in
-                        Text(language.string(theme.labelKey)).tag(theme)
-                    }
-                } label: {
-                    SettingsRowLabel(titleKey: .desktopCandidateColorTheme, selectedOptionKey: colorTheme.labelKey)
-                }
+                // System Settings' accent-color row: Default is its Multicolor
+                // swatch, the system's own colors; every other theme shows its
+                // background and highlight, Custom the ones it has stored.
+                SwatchChoiceRow(
+                    titleKey: .desktopCandidateColorTheme,
+                    choices: CandidateColorTheme.allCases,
+                    selection: Binding(
+                        get: { colorTheme },
+                        set: { SettingsStore().applyCandidateColorTheme($0) },
+                    ),
+                    labelKey: \.labelKey,
+                    swatch: swatch(for:),
+                )
                 // Any theme but Default, which is the material already.
                 if colorTheme != .default {
                     Toggle(isOn: $isBackgroundTranslucent) {
@@ -265,6 +266,22 @@ struct AppearanceSettingsView: View {
     /// padding that follows a 48pt primary size is past their top.
     private static func inChromeRange(_ value: Int) -> Int {
         min(max(value, CandidateAppearance.chromeRange.lowerBound), CandidateAppearance.chromeRange.upperBound)
+    }
+
+    /// A theme's swatch. Custom's is drawn from the color keys bound above,
+    /// so it repaints as its color rows change.
+    private func swatch(for theme: CandidateColorTheme) -> SwatchFill {
+        if theme == .default {
+            return .system
+        }
+        let defaults = CandidateColors.customDefaults
+        let colors = theme.swatch ?? CandidateColors(
+            text: CandidateColors.rgb(fromStored: textColor) ?? defaults.text,
+            selectedText: CandidateColors.rgb(fromStored: selectedTextColor) ?? defaults.selectedText,
+            background: CandidateColors.rgb(fromStored: backgroundColor) ?? defaults.background,
+            selectedBackground: CandidateColors.rgb(fromStored: selectedBackgroundColor) ?? defaults.selectedBackground,
+        )
+        return .theme(colors)
     }
 
     /// One of Custom's four color rows, bound to its `#RRGGBB` key. A stored
