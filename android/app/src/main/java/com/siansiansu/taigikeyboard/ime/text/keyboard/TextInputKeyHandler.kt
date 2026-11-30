@@ -288,8 +288,8 @@ internal class TextInputKeyHandler(
     // editors; rich editors delete via InputConnection editing APIs. Rich web
     // editors (e.g. Gmail Google Chat, inputType TYPE_CLASS_TEXT) silently drop
     // a synthetic KEYCODE_DEL, so committed-text deletion must use the semantic
-    // path. Mirrors florisboard AbstractEditorInstance, aiongtaigi-sushi, and
-    // MOE Taigi. The composing-delete path is separate (ComposingManager).
+    // path. Mirrors florisboard AbstractEditorInstance. The composing-delete
+    // path is separate (ComposingManager).
     //
     // Any stale host composing region is dropped without being committed
     // (INVARIANT_composing_clear_preedit_does_not_commit): the selection branch's

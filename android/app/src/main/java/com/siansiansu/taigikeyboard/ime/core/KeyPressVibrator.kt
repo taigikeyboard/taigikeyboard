@@ -9,7 +9,7 @@
 // — so the in-app toggle silently did nothing on devices (e.g. Samsung) that
 // ship the OS-level touch-haptic setting off. Requires the
 // android.permission.VIBRATE normal permission. Mirrors the direct-Vibrator
-// approach used by florisboard / aiongtaigi-sushi / moe_taigi.
+// approach used by florisboard.
 //
 // Bypassing the OS touch-haptic gate is deliberate; it does NOT bypass the
 // device master vibration switch, battery-saver, or OEM policy — those still
