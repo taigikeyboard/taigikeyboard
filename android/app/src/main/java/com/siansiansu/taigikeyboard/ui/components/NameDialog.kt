@@ -24,7 +24,7 @@ import androidx.compose.ui.unit.dp
 import com.siansiansu.taigikeyboard.i18n.generated.L10n
 
 // The name dialog a user-made item (theme, layout) asks for on Save, or on create (a layout): one text
-// field, then any [options] the item adds (a layout's use), [confirmLabel] / Cancel. The caller handles
+// field, then any [options] the item adds (a layout's use and link field), [confirmLabel] / Cancel. The caller handles
 // a blank name.
 @Composable
 fun NameDialog(

@@ -550,7 +550,7 @@ struct LayoutEditorView: View {
 /// The name field and where the layout shows, among `uses` (Universal / Tâi-lô / Pe̍h-ōe-jī /
 /// Phonetic Symbols when creating; a romanization layout's three or none for a TPS one when
 /// editing), with Cancel and `confirmTitle`: OK when creating a layout (Layout tab), Save when
-/// saving an edit, OK when naming an imported layout (its keys previewed, its use fixed).
+/// saving an edit. Creating also offers `link`, a shared layout link to import instead.
 struct LayoutDetailsSheet: View {
     @Environment(DisplayLanguageStore.self) private var lang
     @Environment(\.dismiss) private var dismiss
@@ -558,19 +558,14 @@ struct LayoutDetailsSheet: View {
     @Binding var use: LayoutUse
     /// The uses offered; one alone hides the picker.
     var uses: [LayoutUse] = LayoutUse.allCases
-    /// The keys of the layout being named, drawn above the name (an import shows what it adds).
-    var previewRows: [[KeyDef]]?
+    /// A shared layout link field, shown when creating (`CustomLayoutLink`).
+    var link: Binding<String>?
     let confirmTitle: String
     let onConfirm: () -> Void
 
     var body: some View {
         NavigationStack {
             Form {
-                if let previewRows {
-                    LayoutKeyGrid(rows: previewRows)
-                        .listRowInsets(EdgeInsets())
-                        .listRowBackground(Color.clear)
-                }
                 TextField(lang.string(.layoutEditorTitleNew), text: $name)
                 if uses.count > 1 {
                     Picker(lang.string(.settingsInputMode), selection: $use) {
@@ -579,6 +574,13 @@ struct LayoutDetailsSheet: View {
                         }
                     }
                     .pickerStyle(.menu)
+                }
+                if let link {
+                    TextField(lang.string(.layoutImportLayout), text: link)
+                        .textContentType(.URL)
+                        .keyboardType(.URL)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
                 }
             }
             .navigationTitle(lang.string(.layoutNameHeader))

@@ -3260,7 +3260,7 @@
       }
     },
     "i18n_layout_importLayout": {
-      "comment": "Layout tab toolbar button (accessibility label): adds the custom layout whose link is on the clipboard.",
+      "comment": "Create-layout dialog: placeholder of the optional field for a shared layout link (taigikeyboard.tw/layout/#v1.…); OK imports that layout instead of creating one.",
       "extractionState": "manual",
       "localizations": {
         "en": {
