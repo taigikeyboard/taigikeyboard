@@ -12,12 +12,13 @@ drawn per run (PROFILE_RANGES): the same seed replays a run, a new seed
 changes its order and habits.
 
 Step vocabulary (every driver implements all of it; `docs` = SKILL.md):
-  {"t": "settings", "values": {key: value | null}}   merge into settings.json (null = remove = default)
+  {"t": "settings", "values": {key: value | null}}   the input method's settings (null = remove = default)
   {"t": "text", "keys": "...", "gaps_ms": [...]}  US-position characters (uppercase = Shift), each
                                        after its wait
   {"t": "key", "name": "enter|space|backspace|escape|tab|up|down|left|right|home|end|capslock", "shift": bool}
-  {"t": "chord", "mods": ["ctrl", "alt", "shift"], "key": "r", "mode_after": "tps"}
-                                       `mode_after` (optional): the input mode a mode shortcut leaves
+  {"t": "chord", "mods": ["ctrl", "alt", "shift", "cmd"], "key": "r", "mode_after": "tps", "positional": true}
+                                       `mode_after` (optional): the input mode a mode shortcut leaves;
+                                       `positional: false`: a key-code chord no keyboard layout moves
   {"t": "pause", "ms": 4000}
   {"t": "away", "kind": "app|ime"}     focus another window / input method, then come back
   {"t": "window", "at": "center|bottom|right"}
@@ -38,7 +39,7 @@ import math
 import random
 import sys
 import zlib
-from dataclasses import asdict
+from dataclasses import asdict, dataclass
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -59,18 +60,41 @@ AXES = {
     "keyboardLayout": ["qwerty", "dvorak", "colemak"],
     "shortcuts": ["shipped", "remapped"],
 }
-# keyboardLayout is read by Windows and macOS only (settings/keys.rs
-# KEYBOARD_LAYOUT); Linux follows the session's XKB layout.
-LINUX_SKIPPED_AXES = {"keyboardLayout"}
-# Chord letters (keys/chord.rs modifier_letters: win/cmd, ctrl, alt, shift):
-# Windows and Linux spell them `wcas`, macOS `dcos`.
-CHORD_LETTERS = "wcas"
-MACOS_CHORD_LETTERS = "dcos"
 # Remapped shortcut rows: Ctrl+N / Ctrl+P step the list, Ctrl+Alt+Shift+R / Y
 # switch romanization / TPS — chords no desktop environment of ours binds.
 REMAPPED_COMPOSING = {"nextCandidate": ("c", "n"), "previousCandidate": ("c", "p")}
 REMAPPED_GLOBAL = {"toggleRomanization": ("cas", "r"), "toggleTps": ("cas", "y")}
 SHIPPED_GLOBAL = {"toggleRomanization": ("ca", "c"), "toggleTps": ("ca", "p")}
+
+
+@dataclass(frozen=True)
+class Family:
+    """What one desktop platform's input method reads, as far as a plan cares."""
+
+    # Setting axes it has no setting for.
+    skipped_axes: frozenset[str]
+    # keys/chord.rs modifier_letters, in win/cmd, ctrl, alt, shift order.
+    chord_letters: str
+    # The shipped mode-shortcut chords, as (modifier letters in `wcas` order, key).
+    shipped_global: dict
+    # Whether a global chord written from outside the input method takes effect.
+    global_remappable: bool
+    # Whether a global chord sits at a layout position (moved by Dvorak / Colemak) or a key code.
+    global_positional: bool
+    # Whether a posted Caps Lock key toggles the lock.
+    caps_lock: bool
+
+
+FAMILIES = {
+    # Linux follows the session's XKB layout and never reads keyboardLayout (settings/keys.rs KEYBOARD_LAYOUT).
+    "linux": Family(frozenset({"keyboardLayout"}), "wcas", SHIPPED_GLOBAL, True, True, True),
+    "windows": Family(frozenset(), "wcas", SHIPPED_GLOBAL, True, True, True),
+    # macOS: no candidate color theme in SettingsStore; ⌃⌘C / ⌃⌘P shipped (ShortcutActions.swift) and
+    # kept in the KeyboardShortcuts library, which never sees an outside write, as Carbon hotkeys
+    # registered by key code; a posted Caps Lock key does not toggle the lock.
+    "macos": Family(frozenset({"candidateColorTheme"}), "dcos",
+                    {"toggleRomanization": ("cw", "c"), "toggleTps": ("cw", "p")}, False, False, False),
+}
 # Standard picks with these letters, Telex with the digits (keys/slot_key_set.rs BARE_KEY_ROW).
 BARE_KEY_ROW = ["q", "w", "d", "f", "z", "x", "v", "y", ";"]
 # Keys beside each letter on a US keyboard, for a realistic typo.
@@ -155,39 +179,40 @@ def random_color(rng: random.Random) -> str:
     return f"#{rng.randrange(0x1000000):06X}"
 
 
-def chord_value(letters: str, key: str, family: str) -> str:
+def chord_value(letters: str, key: str, family: Family) -> str:
     """keys/chord.rs raw_value: modifier letters | the key's hex scalar."""
-    platform_letters = MACOS_CHORD_LETTERS if family == "macos" else CHORD_LETTERS
-    mapped = "".join(platform_letters[CHORD_LETTERS.index(letter)] for letter in letters)
+    mapped = "".join(family.chord_letters["wcas".index(letter)] for letter in letters)
     return f"{mapped}|{ord(key):04X}"
 
 
-def settings_for(combo: dict[str, str], family: str, rng: random.Random) -> dict:
+def settings_for(combo: dict[str, str], family: Family, rng: random.Random) -> dict:
     values: dict = {
         "inputMode": combo["inputMode"],
         "toneInputScheme": combo["toneInputScheme"],
         "candidateLayout": combo["candidateLayout"],
-        "candidateColorTheme": combo["candidateColorTheme"],
         # Hanji and Han-Lo lead with Hanji; romanization output leads with romanization.
         "isTranslateSwapped": combo["output"] != "roman",
         "hanLoMixedEnabled": combo["output"] == "hanlo",
     }
-    if family != "linux":
-        values["keyboardLayout"] = combo.get("keyboardLayout", "qwerty")
-    if combo["candidateColorTheme"] == "custom":
+    # The axes the family skips are not in the combo, so neither is their setting.
+    for axis in ("keyboardLayout", "candidateColorTheme"):
+        if axis in combo:
+            values[axis] = combo[axis]
+    if combo.get("candidateColorTheme") == "custom":
         for key in ("candidateTextColor", "candidateSelectedTextColor", "candidateBackgroundColor", "candidateSelectedBackgroundColor"):
             values[key] = random_color(rng)
     remapped = combo["shortcuts"] == "remapped"
     for action, (letters, key) in REMAPPED_COMPOSING.items():
         values[f"composingShortcut.{action}"] = chord_value(letters, key, family) if remapped else None
-    for action, (letters, key) in REMAPPED_GLOBAL.items():
-        values[f"globalShortcut.{action}"] = chord_value(letters, key, family) if remapped else None
+    if family.global_remappable:
+        for action, (letters, key) in REMAPPED_GLOBAL.items():
+            values[f"globalShortcut.{action}"] = chord_value(letters, key, family) if remapped else None
     return values
 
 
 class Planner:
     def __init__(self, platform: str, seed: int) -> None:
-        self.family = platform_family(platform)
+        self.family = FAMILIES[platform_family(platform)]
         # Each target draws from its own stream, so targets run in different orders.
         self.rng = random.Random(seed ^ zlib.crc32(platform.encode()))
         self.profile = {name: round(self.rng.uniform(*span), 3) for name, span in PROFILE_RANGES.items()}
@@ -280,19 +305,19 @@ class Planner:
 
     def interrupt(self, combo: dict, edges: list[str]) -> list[dict]:
         """Something that happens to an open composition before it is committed."""
-        global_chords = REMAPPED_GLOBAL if combo["shortcuts"] == "remapped" else SHIPPED_GLOBAL
+        remapped = combo["shortcuts"] == "remapped" and self.family.global_remappable
+        global_chords = REMAPPED_GLOBAL if remapped else self.family.shipped_global
         options = [
             ("app-switch", [{"t": "away", "kind": "app"}]),
             ("ime-switch", [{"t": "away", "kind": "ime"}]),
             ("caret-move", [{"t": "key", "name": "left"}, {"t": "key", "name": "left"}, {"t": "key", "name": "end"}]),
             ("live-settings", [{"t": "settings", "values": {
-                "candidateLayout": self.rng.choice(AXES["candidateLayout"]),
-                "candidateColorTheme": self.rng.choice(AXES["candidateColorTheme"]),
-            }}]),
+                axis: self.rng.choice(AXES[axis]) for axis in ("candidateLayout", "candidateColorTheme")
+                if axis not in self.family.skipped_axes}}]),
         ]
         for action in ("toggleRomanization", "toggleTps"):
             letters, key = global_chords[action]
-            mods = [{"c": "ctrl", "a": "alt", "s": "shift"}[m] for m in letters]
+            mods = [{"w": "cmd", "c": "ctrl", "a": "alt", "s": "shift"}[m] for m in letters]
             # Pressed twice: the mode goes there and back, so the rest of the
             # segment still types in its own mode.
             # The mode each press leaves (settings/engine_settings.rs next_input_mode):
@@ -302,7 +327,9 @@ class Planner:
             # the keyboard-layout remap under TPS.
             first = next_mode(action, combo["inputMode"])
             second = next_mode(action, first)
-            chords = [{"t": "chord", "mods": mods, "key": key, "mode_after": mode} for mode in (first, second)]
+            # `positional: false` = a key-code chord, pressed at its US key whatever the layout.
+            chords = [{"t": "chord", "mods": mods, "key": key, "mode_after": mode,
+                       "positional": self.family.global_positional} for mode in (first, second)]
             back = {"t": "settings", "values": {"inputMode": combo["inputMode"]}}
             options.append((f"shortcut-{action}", [chords[0], {"t": "pause", "ms": 400}, chords[1], back]))
         name, steps = self.rng.choice(options)
@@ -380,7 +407,7 @@ class Planner:
             if interrupted:
                 cut = self.rng.randrange(1, len(steps) + 1)
                 steps = steps[:cut] + self.interrupt(combo, edges) + steps[cut:]
-            if self.rng.random() < self.profile["capslock"] and combo["inputMode"] != "tps":
+            if self.rng.random() < self.profile["capslock"] and combo["inputMode"] != "tps" and self.family.caps_lock:
                 edges.append("capslock")
                 steps = [{"t": "key", "name": "capslock"}] + steps + [{"t": "key", "name": "capslock"}]
                 interrupted = True
@@ -469,8 +496,7 @@ def build(platform: str, minutes: float, seed: int, extra_segments: list[dict] |
     vocabulary, `settings` + `clauses`); each lands at a random place in the
     first half of the plan, so a run reaches it."""
     planner = Planner(platform, seed)
-    skipped = LINUX_SKIPPED_AXES if planner.family == "linux" else set()
-    axes = {name: values for name, values in AXES.items() if name not in skipped}
+    axes = {name: values for name, values in AXES.items() if name not in planner.family.skipped_axes}
     combos = pairwise(axes, planner.rng)
     planner.rng.shuffle(combos)
     pairwise_count = len(combos)

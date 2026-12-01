@@ -34,8 +34,7 @@ RSS_GROWTH_RATIO = 1.5
 RSS_WINDOW_SECONDS = 300
 LOG_FATAL = re.compile(r"panic|segfault|core dump|SIGSEGV|SIGABRT", re.I)
 LOG_PROBLEM = re.compile(rf"{LOG_FATAL.pattern}|\berror\b|\bcritical\b|assert", re.I)
-# A session log holds every app's lines; only ours count. Linux names; a
-# later driver passes its own.
+# A session log holds every app's lines; only ours count.
 LOG_OURS = re.compile(r"taigi|ibus|fcitx", re.I)
 
 
@@ -50,12 +49,17 @@ class Finding:
     evidence: dict = field(default_factory=dict)
 
 
+def fold_poj(text: str) -> str:
+    """NFD with POJ's ⁿ as `nn` and o͘'s dot as a second `o`. In NFD a tone
+    mark (class 230) sorts before U+0358 (class 232), so the dot is replaced
+    on its own rather than as `o` + U+0358."""
+    return unicodedata.normalize("NFD", text.replace("ⁿ", "nn").replace("ᴺ", "nn")).replace("\u0358", "o")
+
+
 def letters_only(text: str) -> str:
     """Lowercase ASCII letters of a romanization: o͘ → oo, ⁿ → nn, marks,
     digits and separators dropped."""
-    text = unicodedata.normalize("NFD", text.replace("ⁿ", "nn").replace("ᴺ", "nn"))
-    text = text.replace("o͘", "oo").replace("O͘", "oo")
-    return "".join(c for c in text.lower() if "a" <= c <= "z")
+    return "".join(c for c in fold_poj(text).lower() if "a" <= c <= "z")
 
 
 # Combining mark → tone (engine/phonetics/src/tables.rs: TL and POJ share them,
@@ -64,26 +68,37 @@ MARK_TONES = {"\u0301": "2", "\u0300": "3", "\u0302": "5", "\u030c": "6", "\u030
               "\u0306": "9", "\u030b": "9"}
 
 
-def written_tones(text: str) -> list[str]:
-    """The tone of every marked syllable, in order. A syllable carries at most
-    one tone mark, so the order of the marks is the order of the syllables."""
-    return [MARK_TONES[c] for c in unicodedata.normalize("NFD", text) if c in MARK_TONES]
-
-
-def typed_tones(spelling: str) -> list[str]:
-    """The tones a typist marks in a digit-tone spelling: not 1 / 4 (no mark)
-    nor the neutral tone (keys.py types none)."""
-    return [tone for _, tone, neutral in keys.split_syllables(spelling) if tone not in ("", "1", "4") and not neutral]
+def written_tones(text: str, syllable_letters: list[str]) -> list[str] | None:
+    """The tone written on each syllable of `text`, split by the source's
+    syllable letters (no separator needed: Commit as Typed writes none). A
+    tone mark follows its letter in NFD, so it belongs to that letter's
+    syllable; an unmarked syllable reads "". None when the letters differ."""
+    text = fold_poj(text)
+    owner = [index for index, letters in enumerate(syllable_letters) for _ in letters]
+    tones = [""] * len(syllable_letters)
+    seen = 0
+    for character in text.lower():
+        if "a" <= character <= "z":
+            seen += 1
+        elif character in MARK_TONES and 0 < seen <= len(owner):
+            tones[owner[seen - 1]] = MARK_TONES[character]
+    return tones if seen == len(owner) else None
 
 
 def roman_problem(committed: str, expected: str, toned: bool) -> str | None:
     """Why a romanization commit does not match its source, or None. Both are
     in the typed system; letters are compared as one string (the engine's word
-    split need not be the source's), tones as the sequence of marks."""
+    split need not be the source's). Tones only where a tone key was typed: an
+    untyped tone (1, 4, neutral, keys.py) lets the engine pick any reading."""
     if letters_only(committed) != letters_only(expected):
         return f"letters {letters_only(committed)!r}, source {letters_only(expected)!r}"
-    if toned and written_tones(committed) != typed_tones(expected):
-        return f"tones {' '.join(written_tones(committed))}, typed {' '.join(typed_tones(expected))}"
+    if not toned:
+        return None
+    syllables = keys.split_syllables(expected)
+    written = written_tones(committed, [letters for letters, _, _ in syllables]) or []
+    for (letters, tone, neutral), got in zip(syllables, written):
+        if tone not in ("", "1", "4") and not neutral and got != tone:
+            return f"{letters} typed with tone {tone}, written with tone {got or '1/4'}"
     return None
 
 
@@ -194,14 +209,21 @@ def check_samples(samples: list[dict]) -> tuple[list[Finding], dict]:
     return findings, summary
 
 
-def check_logs(log_dir: Path, ours: re.Pattern = LOG_OURS) -> list[Finding]:
+def check_logs(log_dir: Path) -> list[Finding]:
+    """A driver's logs/, by file name: every line of crash.log is a crash of
+    an input-method process (fail), every line of errors.log an error it
+    logged (warn); any other log is a capture of the session, of which only
+    our processes' problem lines count."""
     findings = []
     for log in sorted(log_dir.glob("*.log")) if log_dir.exists() else []:
-        lines = [line for line in log.read_text(encoding="utf-8", errors="replace").splitlines()
-                 if LOG_PROBLEM.search(line) and ours.search(line)]
-        for line in dict.fromkeys(lines):
-            severity = "fail" if LOG_FATAL.search(line) else "warn"
-            findings.append(Finding(severity, f"log:{log.stem}", line.strip()[:400]))
+        lines = [line.strip() for line in log.read_text(encoding="utf-8", errors="replace").splitlines() if line.strip()]
+        if log.name == "crash.log":
+            findings += [Finding("fail", "crash", line[:400]) for line in dict.fromkeys(lines)]
+        elif log.name == "errors.log":
+            findings += [Finding("warn", "log:errors", line[:400]) for line in dict.fromkeys(lines)]
+        else:
+            for line in dict.fromkeys(line for line in lines if LOG_PROBLEM.search(line) and LOG_OURS.search(line)):
+                findings.append(Finding("fail" if LOG_FATAL.search(line) else "warn", f"log:{log.stem}", line[:400]))
     return findings
 
 
