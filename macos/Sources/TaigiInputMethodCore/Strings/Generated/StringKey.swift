@@ -64,6 +64,7 @@ enum StringKey: String {
     case desktopHanjiFont = "i18n_desktop_hanjiFont"
     case desktopRomanFont = "i18n_desktop_romanFont"
     case desktopRomanFontSameAsHanji = "i18n_desktop_romanFontSameAsHanji"
+    case desktopUnitPoints = "i18n_desktop_unitPoints"
     case desktopCandidateCornerRadius = "i18n_desktop_candidateCornerRadius"
     case desktopCandidateWindowPadding = "i18n_desktop_candidateWindowPadding"
     case desktopCandidateHighlightFill = "i18n_desktop_candidateHighlightFill"

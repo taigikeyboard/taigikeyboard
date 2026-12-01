@@ -725,6 +725,20 @@
         "ja": "漢字と同じ"
       }
     },
+    "unitPoints": {
+      "comment": "macOS Appearance: the unit beside the text size, padding and corner radius fields, as System Settings' Accessibility pane writes it (pt). 點 tiám: Kautian main reading. TL/POJ pending USER proofread.",
+      "scope": {
+        "platforms": ["macos"],
+        "surfaces": ["host"]
+      },
+      "values": {
+        "hanji": "點",
+        "tailo": "tiám",
+        "poj": "tiám",
+        "en": "pt",
+        "ja": "pt"
+      }
+    },
     "candidateCornerRadius": {
       "comment": "Linux / macOS Appearance row: the candidate window's corner radius, in px (points on macOS). Zero is square.",
       "scope": {
