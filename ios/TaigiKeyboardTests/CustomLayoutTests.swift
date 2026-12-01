@@ -34,8 +34,9 @@ final class CustomLayoutTests: XCTestCase {
     ]
 
     // trace: `TPSCallouts.glyphActions` of each tpsKeys glyph in table order, digits left out:
-    // ㆪ ㆳ · ㄅ ㆴ · ㄉ ㆵ · ㄍ ㆻ · ㄏ ㆷ · ㄗ ㄐ · ㆮ ㆯ · ㄇ ㆬ · ㄋ ㄣ · ㄫ ㆭ ㄥ · ㄘ ㄑ · ㆰ ㆱ · ㆡ ㆢ · ㄙ ㄒ · ㆤ ㄝ.
-    private static let tpsVariants = ["ㆳ", "ㆴ", "ㆵ", "ㆻ", "ㆷ", "ㄐ", "ㆯ", "ㆬ", "ㄣ", "ㆭ", "ㄥ", "ㄑ", "ㆱ", "ㆢ", "ㄒ", "ㄝ"]
+    // ㆪ ㆳ · ㄅ ㆴ · ㄉ ㆵ · ㄍ ㆻ · ㄏ ㆷ · ㄗ ㄐ · ㆮ ㆯ · ㄇ ㆬ · ㄋ ㄣ · ㄫ ㆭ ㄥ · ㄘ ㄑ · ㆰ ㆱ · ㆡ ㆢ · ㄙ ㄒ · ㆤ ㄝ,
+    // then the tone-9 mark ˆ U+02C6 the table has no key for (`engine/phonetics/src/tps.rs` `ZHUYIN_TONES`).
+    private static let tpsVariants = ["ㆳ", "ㆴ", "ㆵ", "ㆻ", "ㆷ", "ㄐ", "ㆯ", "ㆬ", "ㄣ", "ㆭ", "ㄥ", "ㄑ", "ㆱ", "ㆢ", "ㄒ", "ㄝ", "\u{02C6}"]
 
     private var suiteName: String!
     private var defaults: UserDefaults!
@@ -482,6 +483,7 @@ final class CustomLayoutTests: XCTestCase {
     func testTps_placementKeepsGlyphsAndLettersApart() {
         var tps = CustomLayout(base: .tps, script: .tl)
         XCTAssertTrue(tps.canReplace(.key(0), with: "ㆴ"), "variant")
+        XCTAssertTrue(tps.canReplace(.key(0), with: "\u{02C6}"), "tone-9 mark the table has no key for")
         XCTAssertTrue(tps.canReplace(.key(0), with: "~"), "symbol page")
         XCTAssertTrue(tps.canReplace(.key(0), with: "{"), "second symbol page")
         XCTAssertFalse(tps.canReplace(.key(0), with: "a"), "Latin letter")

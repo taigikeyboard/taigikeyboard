@@ -99,9 +99,10 @@ class CustomLayoutTables(
 
     /**
      * Glyphs a TPS layout can put on its board: the TPS table's (its `,` is a symbol-page key), then each
-     * key's long-press variants (ㆴ on ㄅ …) in table order; never a digit (digits stay long-press
-     * entries) or a Latin letter. Kept out of [catalog], so a romanization layout never takes one. iOS
-     * `CustomLayout.tpsGlyphs`.
+     * key's long-press variants (ㆴ on ㄅ …) in table order, then the tone-9 mark U+02C6, which the engine reads
+     * (`engine/phonetics/src/tps.rs` `ZHUYIN_TONES`) but the table has no key for; never a digit (digits
+     * stay long-press entries) or a Latin letter. Kept out of [catalog], so a romanization layout never
+     * takes one. iOS `CustomLayout.tpsGlyphs`.
      */
     private val tpsGlyphs: List<String>
 
@@ -215,7 +216,7 @@ class CustomLayoutTables(
         val tpsBoardGlyphs = tpsTable?.labels.orEmpty().filterNot { it in symbolLabels }
         val tpsPopups = tpsTable?.keyPopups.orEmpty()
         val tpsVariants = tpsBoardGlyphs.flatMap { glyph -> tpsPopups[glyph].orEmpty().filter { it.first().code > 0x7F } }
-        tpsGlyphs = (tpsBoardGlyphs + tpsVariants).distinct()
+        tpsGlyphs = (tpsBoardGlyphs + tpsVariants + "\u02C6").distinct()
         tpsGlyphSet = tpsGlyphs.toSet()
     }
 

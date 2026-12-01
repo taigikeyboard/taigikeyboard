@@ -284,8 +284,8 @@ data class CustomLayout(
         /** The base of a TPS layout: the Phonetic Symbols table. */
         const val TPS_BASE = "tps"
 
-        /** The most custom layouts a user can keep, as for user themes. */
-        const val MAX_CUSTOM_LAYOUTS = 5
+        /** The most custom layouts a user can keep. iOS `UserLayoutStore.maxLayouts`. */
+        const val MAX_CUSTOM_LAYOUTS = 10
 
         /** The most entries one key's long-press list holds: a universal `n` holds seven tones, both tone-9 marks and ⁿ. iOS `CustomLayout.maxCallouts`. */
         const val MAX_CALLOUTS = 9
