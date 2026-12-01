@@ -174,6 +174,11 @@ struct CustomLayout: Codable, Identifiable, Hashable {
 
     private static let tpsGlyphSet = Set(tpsGlyphs)
 
+    /// The ↻ key a TPS layout can place: it turns the glyph before the caret into the next of its
+    /// key's ring (`cycleRings`, engine `TpsCycle`). Never in a long-press list, kept out of
+    /// `tpsGlyphs` so the tray's long-press group never offers it. Android `CustomLayout.CYCLE_KEY`.
+    static let cycleKey = "↻"
+
     /// Characters a TPS key's long-press list can take beyond the symbols: every TPS glyph, then
     /// the digits the built-in row-1 lists hold (ㆠ → 1 …).
     private static let tpsCalloutCharacters = tpsGlyphs + "1234567890".map(String.init)
@@ -397,9 +402,15 @@ struct CustomLayout: Codable, Identifiable, Hashable {
         functionKeys.firstIndex(of: .emoji).map(Place.function)
     }
 
-    /// Spare letters, multi-letter keys included; on a TPS layout, spare TPS glyphs.
+    /// Spare letters, multi-letter keys included; on a TPS layout, spare TPS glyphs, then ↻.
     var spareLetters: [String] {
-        spares(from: base == .tps ? Self.tpsGlyphs : Self.trayLetters)
+        spares(from: base == .tps ? Self.tpsGlyphs + [Self.cycleKey] : Self.trayLetters)
+    }
+
+    /// The rings the ↻ key sends (engine `TpsCycle`): each board key but ↻ in reading order, its
+    /// label then the long-press list it shows. The engine picks the TPS glyphs out.
+    var cycleRings: [[String]] {
+        keys.compactMap(\.self).filter { $0 != Self.cycleKey }.map { [$0] + callouts(for: $0) }
     }
 
     /// A TPS layout's long-press group in the tray: the TPS glyphs on the board and the digits (the
@@ -464,11 +475,11 @@ struct CustomLayout: Codable, Identifiable, Hashable {
         return isPlaceable(spare) && !keys.contains(spare)
     }
 
-    /// Whether a key labelled `label` can sit on this layout's board: a TPS layout takes TPS glyphs
-    /// and symbol-page keys, a romanization layout any catalog key.
+    /// Whether a key labelled `label` can sit on this layout's board: a TPS layout takes TPS glyphs,
+    /// symbol-page keys and ↻, a romanization layout any catalog key.
     private func isPlaceable(_ label: String) -> Bool {
         base == .tps
-            ? Self.tpsGlyphSet.contains(label) || Self.symbolPageLabels.contains(label)
+            ? Self.tpsGlyphSet.contains(label) || Self.symbolPageLabels.contains(label) || label == Self.cycleKey
             : Self.catalog[label] != nil
     }
 
@@ -556,6 +567,17 @@ struct CustomLayout: Codable, Identifiable, Hashable {
         callouts(for: label).contains { $0.precomposedStringWithCanonicalMapping == char }
     }
 
+    /// Whether the key labelled `label` has a long-press list to edit: every key but ↻.
+    static func takesCallouts(_ label: String) -> Bool {
+        label != cycleKey
+    }
+
+    /// Whether `char` can join the long-press list of the key labelled `label`: never ↻, and not
+    /// already there.
+    func canAddCallout(_ char: String, for label: String) -> Bool {
+        char != Self.cycleKey && Self.takesCallouts(label) && !holdsCallout(char, for: label)
+    }
+
     /// The built-in long-press list of the key labelled `label` on this base and script; a universal
     /// layout's tone marks are both scripts', both tone-9 marks.
     func defaultCallouts(for label: String) -> [String] {
@@ -570,8 +592,14 @@ struct CustomLayout: Codable, Identifiable, Hashable {
     /// Sets the long-press list of the key labelled `label`: entries are trimmed, blanks and repeats
     /// dropped, the rest capped at `maxCallouts`. A list equal to the built-in one is not stored, so
     /// the key follows the built-in list again. An empty list leaves the key without a long-press.
+    /// The ↻ key never holds a list, nor is it an entry.
     mutating func setCallouts(_ entries: [String], for label: String) {
-        let trimmed = entries.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+        guard Self.takesCallouts(label) else {
+            callouts[label] = nil
+            return
+        }
+        let trimmed = entries.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty && $0 != Self.cycleKey }
         let list = Array(Self.unique(trimmed).prefix(Self.maxCallouts))
         callouts[label] = list == defaultCallouts(for: label) ? nil : list
     }

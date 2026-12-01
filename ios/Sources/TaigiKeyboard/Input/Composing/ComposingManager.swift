@@ -137,6 +137,18 @@ public class ComposingManager: ComposingStateProvider, ContinuousCandidateFetche
         return !transition.effects.isEmpty
     }
 
+    /// The ↻ key while composing: the engine turns the glyph before the caret into the next member
+    /// of its ring, as typed (`TpsCycle`); a glyph in no ring changes nothing.
+    public func tpsCycle(_ rings: [[String]]) {
+        logger.debug("[COMPOSE] fn=tpsCycle rings=\(rings.count)")
+        apply(RustEngineBridge.composingTpsCycle(
+            rings,
+            settings: settingsProvider.current,
+            generation: currentGeneration,
+            nextWordContext: nextWordContext?(),
+        ))
+    }
+
     // MARK: - v3.5.8 Phase 7B — Continuous-input adapters
 
     /// Synchronous span-local candidate query. Read-only; engine returns the

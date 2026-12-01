@@ -32,12 +32,13 @@ final class ActionHandlerKeyRulesTests: XCTestCase {
         }
     }
 
-    func testKeepsAutoSpaceArm_shiftAndPageKeysOnly() {
-        // trace: `keepsAutoSpaceArm` — `.shift` and every `.keyboardType`
+    func testKeepsAutoSpaceArm_shiftPageKeysAndCycleKeyOnly() {
+        // trace: `keepsAutoSpaceArm` — `.shift`, every `.keyboardType` and the TPS ↻ key
         // write nothing; a character, space or backspace writes the document.
         let keeps: [KeyboardAction] = [
             .shift(.lowercased), .keyboardType(.numeric),
             .keyboardType(.symbolic), .keyboardType(.alphabetic), .keyboardType(.emojis),
+            .character(CustomLayout.cycleKey),
         ]
         for action in keeps {
             XCTAssertTrue(ActionHandler.keepsAutoSpaceArm(action), "\(action)")

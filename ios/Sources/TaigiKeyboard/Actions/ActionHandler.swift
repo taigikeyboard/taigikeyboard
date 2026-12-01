@@ -220,12 +220,13 @@ public class ActionHandler: StandardKeyboardActionHandler {
         super.handle(gesture, on: action)
     }
 
-    /// Whether `action` writes nothing and moves no caret — shift and the
-    /// layout-page keys (emoji page included) — so the auto-space arm outlives it.
+    /// Whether `action` writes nothing and moves no caret — shift, the layout-page keys (emoji page
+    /// included) and the TPS ↻ key (it edits only the composition) — so the auto-space arm outlives it.
     /// CROSS-PLATFORM INVARIANT — mirrors Android `keepsAutoSpaceArm`.
     static func keepsAutoSpaceArm(_ action: KeyboardAction) -> Bool {
         switch action {
         case .shift, .keyboardType: true
+        case let .character(char): char == CustomLayout.cycleKey
         default: false
         }
     }
@@ -249,9 +250,9 @@ public class ActionHandler: StandardKeyboardActionHandler {
     }
 
     /// Align with Android: skip autocomplete to preserve NextWord suggestions
-    /// when not composing and pressing space during NextWord.
+    /// when not composing and pressing space (or the TPS ↻ key, which then does nothing) during NextWord.
     private func shouldSkipAutocomplete(for action: KeyboardAction) -> Bool {
-        !composingManager.isComposing && action == .space
+        !composingManager.isComposing && (action == .space || action == .character(CustomLayout.cycleKey))
     }
 
     // KeyboardKit entry for a candidate tap: English mode replaces the word before the caret, Taigi mode takes our path.

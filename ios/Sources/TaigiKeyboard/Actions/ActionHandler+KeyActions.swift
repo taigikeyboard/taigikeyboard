@@ -19,6 +19,16 @@ extension ActionHandler {
             return false
         }
 
+        // The ↻ key of a TPS custom layout types nothing: while composing it turns the glyph before
+        // the caret into the next of its key's ring (engine `TpsCycle`); idle it does nothing, and the
+        // next-word row stays.
+        if char == CustomLayout.cycleKey, settings.inputMode == .tps {
+            if composingManager.isComposing, let layout = settings.activeCustomLayout {
+                composingManager.tpsCycle(layout.cycleRings)
+            }
+            return true
+        }
+
         // Unified case transformation. Adapter: KK's Keyboard.KeyboardCase →
         // RustEngineBridge.CaseTransformLetterCase. `autoCap` is read for
         // logging only — `transformInputCase` ignores it, as the legacy
