@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "__MSG_name__",
   "short_name": "TaigiKeyboard",
-  "version": "3.9.0",
+  "version": "2026.12.0",
   "description": "__MSG_description__",
   "default_locale": "zh_TW",
   "minimum_chrome_version": "116",
