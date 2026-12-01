@@ -10,6 +10,7 @@ mod explain_slot0_cut_prod;
 mod hyphen_toned_span_prod;
 mod one_syllable_segment_prod;
 mod oov_syllable_synth_prod;
+mod phrase_dead_end_prod;
 mod telex_prod;
 mod tps_glyph_alias;
 mod tps_hanji_conversion_prod;

@@ -196,3 +196,81 @@ fn phrase_reachable_prefix_survives_while_the_remainder_is_open() {
         );
     }
 }
+
+/// `tsiok` + `siunn7` with every production syllable that is a strict
+/// prefix of either (`tsi`, `tsio`, `si`, `siu`) and the interior chain past
+/// `tsioksi` (`u`, `u7`, `un`, `ok`), so the dead-end chains actually fire.
+fn tsiok_siunn_inventory() -> lexicon::SyllableInventory {
+    build_inventory(&[
+        "tsi1", "tsio1", "tsiok4", "ok4", "si1", "siu7", "siunn7", "u1", "u7", "un1",
+    ])
+}
+
+#[test]
+fn closed_dead_end_phrase_span_is_dropped() {
+    // Guard (f): 祝壽 `tsiok-siū` at end 8 would strand `nn7`.
+    // trace: F = 11 (`tsiok`|`siunn7`). End 8 `tsioksiu`: nothing leaves 8
+    // (`nn7`). End 7 `tsioksi`: `u` / `un` leave 7 but die at 8 / 9 — a chain
+    // that never reaches F. End 9 `tsioksiun`: nothing leaves 9 (`n7`). Each
+    // remainder carries the typed `7`, so all three are closed dead ends.
+    // `tsioksiunn-`: a typed `-` closes the remainder the way a digit does
+    // (§52). `tsioksiunn7ts`: an open pending tail past F rescues nothing.
+    let inv = tsiok_siunn_inventory();
+    for (input, last) in [
+        ("tsioksiunn7", (0, 11)),
+        ("tsioksiunn-", (0, 10)),
+        ("tsioksiunn7ts", (0, 11)),
+    ] {
+        let keys = build_continuous_keys_with_inventory(input, &inv, phonetics::InputMode::Tl);
+        assert_eq!(
+            mapped(&keys),
+            vec![((0, 5), "tl:tsiok"), (last, "tl:tsioksiunn")],
+            "{input}",
+        );
+    }
+}
+
+#[test]
+fn phrase_span_survives_while_open_or_on_the_path_to_the_farthest_offset() {
+    // Guard (f) negative controls.
+    let inv = tsiok_siunn_inventory();
+    // Toneless `tsioksiunn`: nothing closes the remainder, and the guard needs
+    // a typed close, so every phrase end stays (unchanged from before (f)).
+    let open = build_continuous_keys_with_inventory("tsioksiunn", &inv, phonetics::InputMode::Tl);
+    assert!(
+        mapped(&open).contains(&((0, 8), "tl:tsioksiu")),
+        "got {open:?}"
+    );
+    // `tsioksiu7`: end 7 reaches F = 9 through `u7`, end 9 is F.
+    // `tsioksiu7xoh7`: the mistyped tail `xoh7` has no edge, so F stays 9 and
+    // the phrase before it is kept (behavioral-invariants §18: a phrase before
+    // a dead remainder is not touched).
+    for input in ["tsioksiu7", "tsioksiu7xoh7"] {
+        let keys = build_continuous_keys_with_inventory(input, &inv, phonetics::InputMode::Tl);
+        assert_eq!(
+            mapped(&keys),
+            vec![
+                ((0, 5), "tl:tsiok"),
+                ((0, 7), "tl:tsioksi"),
+                ((0, 9), "tl:tsioksiu")
+            ],
+            "{input}",
+        );
+    }
+}
+
+#[test]
+fn a_chain_that_dies_does_not_rescue_a_single_prefix() {
+    // Guard (d), chain form. trace: singles from 0 are `ku` (2), `kua` (3)
+    // and the longest `kuainn7` (7) = F. `kua` reads as `ku`+`a`, and `i` /
+    // `in` leave end 3 — but they die at 4 / 5 (`nn7` / `n7`), so end 3 never
+    // reaches F and its remainder carries `7`: a closed dead end, dropped.
+    // Ends 4 / 5 (`kua`+`i`, `kua`+`in`) go by guard (f). Hermetic on
+    // purpose: production has `inn7`, which reaches F from `kua`.
+    let inv = build_inventory(&["ku1", "kua1", "kuainn7", "u1", "a1", "i1", "in1"]);
+    let keys = build_continuous_keys_with_inventory("kuainn7", &inv, phonetics::InputMode::Tl);
+    assert_eq!(mapped(&keys), vec![((0, 7), "tl:kuainn7")]);
+    // Control: toneless, the remainder stays open and `kua` keeps surfacing.
+    let keys = build_continuous_keys_with_inventory("kuainn", &inv, phonetics::InputMode::Tl);
+    assert!(mapped(&keys).contains(&((0, 3), "tl:kua")), "got {keys:?}");
+}
