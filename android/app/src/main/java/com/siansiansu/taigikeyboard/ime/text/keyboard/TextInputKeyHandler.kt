@@ -34,6 +34,7 @@ import com.siansiansu.taigikeyboard.ime.text.composing.clearHostComposingRegion
 import com.siansiansu.taigikeyboard.ime.text.key.KeyCode
 import com.siansiansu.taigikeyboard.ime.text.key.KeyData
 import com.siansiansu.taigikeyboard.ime.text.key.KeyType
+import com.siansiansu.taigikeyboard.ime.text.layout.CustomLayout
 import com.siansiansu.taigikeyboard.ime.text.smartbar.SmartbarManager
 import java.text.BreakIterator
 import java.util.Locale
@@ -99,7 +100,7 @@ internal class TextInputKeyHandler(
         // is consumed here, before any dispatch or early return, and only the
         // auto-space paths put it back — and the keys that write nothing.
         taigikeyboard.beginInputEvent()
-        if (keepsAutoSpaceArm(keyData.code)) taigikeyboard.retainAutoSpaceArm()
+        if (keepsAutoSpaceArm(keyData.code, keyData.label)) taigikeyboard.retainAutoSpaceArm()
         val ic = taigikeyboard.currentInputConnection
 
         when (keyData.code) {
@@ -491,6 +492,21 @@ internal class TextInputKeyHandler(
             "[TAIGI] fn=handleTaigiInput code=${keyData.code} label='${keyData.label}'"
         }
 
+        // The ↻ key of a TPS custom layout types nothing: while composing it turns the glyph before the
+        // caret into the next of its key's ring (engine `TpsCycle`); idle it does nothing, and the
+        // next-word row stays. iOS `ActionHandler.handleCharacterInput`.
+        if (keyData.label == CustomLayout.CYCLE_KEY && prefs.inputMode == "tps") {
+            val manager = composingManager ?: return
+            val layout = CustomLayout.shown(prefs.activeCustomLayout, prefs.inputMode, prefs.keyboardLayoutType)
+            // RefreshCandidates is a no-op on Android: the strip follows the keystroke, as for `tpsKey`.
+            if (manager.isComposing() && layout != null &&
+                manager.tpsCycle(taigikeyboard.compositionRoot.customLayoutTables.cycleRings(layout), ic)
+            ) {
+                candidateCoordinator.updateTaigiCandidates()
+            }
+            return
+        }
+
         val baseText =
             if (keyData.label.isNotEmpty() &&
                 keyData.label != keyData.code.toChar().toString()
@@ -766,22 +782,27 @@ internal fun lastGraphemeLength(text: String): Int {
 internal fun lastGrapheme(text: String): String = text.takeLast(lastGraphemeLength(text))
 
 /**
- * Whether the key [code] writes nothing and moves no caret — shift and the
- * layout-page and emoji-page keys — so the auto-space arm outlives it.
+ * Whether the key [code] / [label] writes nothing and moves no caret — shift, the
+ * layout-page and emoji-page keys, and the TPS ↻ key (it edits only the
+ * composition) — so the auto-space arm outlives it.
  * `VIEW_NUMERIC_ADVANCED` is left out: under full width it writes `、`.
  * CROSS-PLATFORM INVARIANT — mirrors iOS `ActionHandler.keepsAutoSpaceArm`.
  */
-internal fun keepsAutoSpaceArm(code: Int): Boolean =
-    when (code) {
-        KeyCode.SHIFT,
-        KeyCode.VIEW_CHARACTERS,
-        KeyCode.VIEW_NUMERIC,
-        KeyCode.VIEW_PHONE,
-        KeyCode.VIEW_PHONE2,
-        KeyCode.VIEW_SYMBOLS,
-        KeyCode.VIEW_SYMBOLS2,
-        KeyCode.SWITCH_TO_MEDIA_CONTEXT,
-        KeyCode.SWITCH_TO_TEXT_CONTEXT,
-        -> true
-        else -> false
-    }
+internal fun keepsAutoSpaceArm(
+    code: Int,
+    label: String = "",
+): Boolean =
+    label == CustomLayout.CYCLE_KEY ||
+        when (code) {
+            KeyCode.SHIFT,
+            KeyCode.VIEW_CHARACTERS,
+            KeyCode.VIEW_NUMERIC,
+            KeyCode.VIEW_PHONE,
+            KeyCode.VIEW_PHONE2,
+            KeyCode.VIEW_SYMBOLS,
+            KeyCode.VIEW_SYMBOLS2,
+            KeyCode.SWITCH_TO_MEDIA_CONTEXT,
+            KeyCode.SWITCH_TO_TEXT_CONTEXT,
+            -> true
+            else -> false
+        }

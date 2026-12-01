@@ -335,6 +335,35 @@ fun RustEngineBridge.composingTpsKey(
     )
 }
 
+// The ↻ key: one ring per board key (label, then its long-press list); the engine turns the glyph
+// before the caret into the next member of its ring, as typed — a no-op (no effects) when no ring
+// holds it.
+fun RustEngineBridge.composingTpsCycle(
+    rings: List<List<String>>,
+    settings: EngineSettings,
+    generation: Long,
+    nextWordContext: NextWordContext? = null,
+): ComposingTransition {
+    val payload =
+        com.siansiansu.taigikeyboard.engine.proto.TpsCycle
+            .newBuilder()
+            .addAllRings(
+                rings.map { members ->
+                    com.siansiansu.taigikeyboard.engine.proto.TpsCycleRing
+                        .newBuilder()
+                        .addAllMembers(members)
+                        .build()
+                },
+            ).build()
+    return composingDispatch(
+        methodSetter = { it.tpsCycle = payload },
+        op = "composingTpsCycle",
+        generation = generation,
+        nextWordContext = nextWordContext,
+        config = continuousAppConfig(settings),
+    )
+}
+
 // Engine owns the delete-to-empty → Idle transition and the 1-char delete path that must not eat document text.
 fun RustEngineBridge.composingDeleteBackward(
     settings: EngineSettings,

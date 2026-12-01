@@ -27,6 +27,7 @@ import com.siansiansu.taigikeyboard.engine.composingDeleteBackward
 import com.siansiansu.taigikeyboard.engine.composingFetchAtPos
 import com.siansiansu.taigikeyboard.engine.composingReset
 import com.siansiansu.taigikeyboard.engine.composingStart
+import com.siansiansu.taigikeyboard.engine.composingTpsCycle
 import com.siansiansu.taigikeyboard.engine.composingTpsKey
 import com.siansiansu.taigikeyboard.engine.continuousAppConfig
 import com.siansiansu.taigikeyboard.engine.proto.NextWordContext
@@ -230,6 +231,27 @@ class ComposingManager(
         val transition =
             RustEngineBridge.composingTpsKey(
                 key,
+                settingsProvider.current,
+                currentGeneration,
+                nextWordContext(),
+            )
+        applyTransition(transition, ic)
+        return transition.effects.isNotEmpty()
+    }
+
+    /**
+     * The ↻ key while composing: the engine turns the glyph before the caret into the next member of its
+     * ring, as typed (`TpsCycle`). Returns `false` when a glyph in no ring changed nothing (no effects).
+     * iOS `ComposingManager.tpsCycle`.
+     */
+    fun tpsCycle(
+        rings: List<List<String>>,
+        ic: InputConnection,
+    ): Boolean {
+        logger.tdebug(TAG) { "[COMPOSE] fn=tpsCycle rings=${rings.size}" }
+        val transition =
+            RustEngineBridge.composingTpsCycle(
+                rings,
                 settingsProvider.current,
                 currentGeneration,
                 nextWordContext(),
