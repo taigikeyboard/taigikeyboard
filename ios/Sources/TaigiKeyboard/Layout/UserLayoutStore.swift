@@ -4,7 +4,7 @@ import Foundation
 /// keeps user themes: excluded from OS backup (`behavioral-invariants.md` §29), capped, and
 /// bumping a cross-process revision (`onMutated`) after every successful write.
 final class UserLayoutStore {
-    static let maxLayouts = 5
+    static let maxLayouts = 10
     static let fileName = "user_layouts.json"
 
     private let fileURL: URL?

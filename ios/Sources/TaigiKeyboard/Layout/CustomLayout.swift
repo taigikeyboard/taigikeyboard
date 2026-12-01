@@ -161,11 +161,16 @@ struct CustomLayout: Codable, Identifiable, Hashable {
     /// The TPS table's glyphs in reading order (its `,` is a symbol-page key).
     private static let tpsBoardGlyphs = labels(of: baseTable(.tps, .tl)).filter { !symbolPageLabelSet.contains($0) }
 
-    /// Glyphs a TPS layout can put on its board: the table's, then each key's long-press variants
-    /// (ㆴ on ㄅ …) in table order; never a digit (digits stay long-press entries) or a Latin letter.
-    private static let tpsGlyphs: [String] = unique(tpsBoardGlyphs + tpsBoardGlyphs.flatMap { glyph in
+    /// Each TPS table key's long-press variants (ㆴ on ㄅ …) in table order, digits left out.
+    private static let tpsVariants = tpsBoardGlyphs.flatMap { glyph in
         (TaigiCallouts.TPSCallouts.glyphActions[glyph] ?? []).filter { $0.first?.isASCII != true }
-    })
+    }
+
+    /// Glyphs a TPS layout can put on its board: the table's, then its long-press variants, then
+    /// the tone-9 mark ˆ, which the engine reads (`engine/phonetics/src/tps.rs` `ZHUYIN_TONES`)
+    /// but the table has no key for; never a digit (digits stay long-press entries) or a Latin
+    /// letter.
+    private static let tpsGlyphs: [String] = unique(tpsBoardGlyphs + tpsVariants + ["\u{02C6}"])
 
     private static let tpsGlyphSet = Set(tpsGlyphs)
 

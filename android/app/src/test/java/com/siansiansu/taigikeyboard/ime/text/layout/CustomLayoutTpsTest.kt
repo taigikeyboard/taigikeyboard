@@ -62,6 +62,7 @@ class CustomLayoutTpsTest {
     fun `placement keeps TPS glyphs and Latin letters apart`() {
         val key = LayoutPlace.Key(0)
         assertTrue("variant", tables.canReplace(tps, key, "ㆴ"))
+        assertTrue("tone-9 mark the table has no key for", tables.canReplace(tps, key, "\u02C6"))
         assertTrue("symbol page", tables.canReplace(tps, key, "~"))
         assertTrue("second symbol page", tables.canReplace(tps, key, "{"))
         assertFalse("Latin letter", tables.canReplace(tps, key, "a"))
@@ -207,7 +208,8 @@ class CustomLayoutTpsTest {
             )
 
         // trace: each glyph's non-ASCII popup entries in table order: ㆪ ㆳ · ㄅ ㆴ · ㄉ ㆵ · ㄍ ㆻ · ㄏ ㆷ ·
-        // ㄗ ㄐ · ㆮ ㆯ · ㄇ ㆬ · ㄋ ㄣ · ㄫ ㆭ ㄥ · ㄘ ㄑ · ㆰ ㆱ · ㆡ ㆢ · ㄙ ㄒ · ㆤ ㄝ (iOS tpsVariants).
-        val TPS_VARIANTS = listOf("ㆳ", "ㆴ", "ㆵ", "ㆻ", "ㆷ", "ㄐ", "ㆯ", "ㆬ", "ㄣ", "ㆭ", "ㄥ", "ㄑ", "ㆱ", "ㆢ", "ㄒ", "ㄝ")
+        // ㄗ ㄐ · ㆮ ㆯ · ㄇ ㆬ · ㄋ ㄣ · ㄫ ㆭ ㄥ · ㄘ ㄑ · ㆰ ㆱ · ㆡ ㆢ · ㄙ ㄒ · ㆤ ㄝ, then the off-table tone-9
+        // mark ˆ U+02C6 (the engine reads it, engine/phonetics/src/tps.rs ZHUYIN_TONES; iOS tpsVariants).
+        val TPS_VARIANTS = listOf("ㆳ", "ㆴ", "ㆵ", "ㆻ", "ㆷ", "ㄐ", "ㆯ", "ㆬ", "ㄣ", "ㆭ", "ㄥ", "ㄑ", "ㆱ", "ㆢ", "ㄒ", "ㄝ", "\u02C6")
     }
 }

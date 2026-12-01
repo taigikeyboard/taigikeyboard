@@ -24,7 +24,7 @@ Decisions (maintainer, 2026-10-14):
 - **Starting point** — chips at the top of the editor pick the base: PhahTaigi / Lohankha / MOE Layout 1 / MOE Layout 2 (existing names). Switching the base restarts the draft from it.
 - **Where it shows** — the Layout tab shelf and the in-keyboard layout picker.
 - **Platforms** — iOS (phase 1), then Android (phase 2).
-- **TPS layouts** (maintainer, 2026-11-27; supersedes "Custom TPS layouts" under Deliberately not adopted) — the Phonetic Symbols table is a base too: its own selection slot, a fourth use (Phonetic Symbols) in the create dialog, a tray of TPS glyphs (the 16 long-press variants included) and symbols with no Latin letters or digits, and row-1 digit long-presses that follow their key. See § TPS layouts.
+- **TPS layouts** (maintainer, 2026-11-27; supersedes "Custom TPS layouts" under Deliberately not adopted) — the Phonetic Symbols table is a base too: its own selection slot, a fourth use (Phonetic Symbols) in the create dialog, a tray of TPS glyphs (the 16 long-press variants included, then the tone-9 mark ˆ) and symbols with no Latin letters or digits, and row-1 digit long-presses that follow their key. See § TPS layouts.
 - **Sharing** (maintainer, 2026-12-01; supersedes "Layout export / sharing" under Deliberately not adopted) — a card's Share hands out a link that carries the layout itself; the app imports a pasted link; a gallery on the website lists layouts submitted through a GitHub issue form (a GitHub account is the first filter). See § Sharing.
 
 ## Model (grounded in code)
@@ -85,7 +85,7 @@ The layout is built once per keyboard view (`KeyboardViewController.swift`) and 
 
 ## Storage
 
-`UserLayoutStore`, mirroring `UserThemeStore`: `user_layouts.json` in the App Group, written atomically, excluded from OS backup (`behavioral-invariants.md` §29), cap 5, a revision counter in defaults, a revision-keyed cache in `SharedSettings` (as `SharedSettings.swift`). Add / update / delete return success; the UI applies or closes only on success. Not in `.taigi` backup (themes are not either). No generic store: theme seed / carry-over logic (`UserThemeStore.swift`) has no layout counterpart.
+`UserLayoutStore`, mirroring `UserThemeStore`: `user_layouts.json` in the App Group, written atomically, excluded from OS backup (`behavioral-invariants.md` §29), cap 10, a revision counter in defaults, a revision-keyed cache in `SharedSettings` (as `SharedSettings.swift`). Add / update / delete return success; the UI applies or closes only on success. Not in `.taigi` backup (themes are not either). No generic store: theme seed / carry-over logic (`UserThemeStore.swift`) has no layout counterpart.
 
 ## UI
 
