@@ -131,7 +131,8 @@ public interface ComposingRequestOrBuilder extends
   /**
    * <pre>
    * --- Desktop keys (40s: Telex tone keys, composing caret, TPS keys, the
-   * commits of a Hanji conversion); every platform sends `tps_key` ---
+   * commits of a Hanji conversion); every platform sends `tps_key`, the
+   * phones `tps_cycle` ---
    * </pre>
    *
    * <code>.taigi.engine.TelexKey telex_key = 40;</code>
@@ -141,7 +142,8 @@ public interface ComposingRequestOrBuilder extends
   /**
    * <pre>
    * --- Desktop keys (40s: Telex tone keys, composing caret, TPS keys, the
-   * commits of a Hanji conversion); every platform sends `tps_key` ---
+   * commits of a Hanji conversion); every platform sends `tps_key`, the
+   * phones `tps_cycle` ---
    * </pre>
    *
    * <code>.taigi.engine.TelexKey telex_key = 40;</code>
@@ -203,6 +205,25 @@ public interface ComposingRequestOrBuilder extends
    * @return The confirmCompositionThenInsert.
    */
   com.siansiansu.taigikeyboard.engine.proto.ConfirmCompositionThenInsert getConfirmCompositionThenInsert();
+
+  /**
+   * <pre>
+   * Mobile only: the ↻ key of a TPS custom layout.
+   * </pre>
+   *
+   * <code>.taigi.engine.TpsCycle tps_cycle = 46;</code>
+   * @return Whether the tpsCycle field is set.
+   */
+  boolean hasTpsCycle();
+  /**
+   * <pre>
+   * Mobile only: the ↻ key of a TPS custom layout.
+   * </pre>
+   *
+   * <code>.taigi.engine.TpsCycle tps_cycle = 46;</code>
+   * @return The tpsCycle.
+   */
+  com.siansiansu.taigikeyboard.engine.proto.TpsCycle getTpsCycle();
 
   /**
    * <pre>

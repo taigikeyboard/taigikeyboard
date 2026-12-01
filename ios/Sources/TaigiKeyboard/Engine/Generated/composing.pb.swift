@@ -268,7 +268,8 @@ public nonisolated struct Taigi_Engine_ComposingRequest: Sendable {
   }
 
   /// --- Desktop keys (40s: Telex tone keys, composing caret, TPS keys, the
-  /// commits of a Hanji conversion); every platform sends `tps_key` ---
+  /// commits of a Hanji conversion); every platform sends `tps_key`, the
+  /// phones `tps_cycle` ---
   public var telexKey: Taigi_Engine_TelexKey {
     get {
       if case .telexKey(let v)? = method {return v}
@@ -317,6 +318,15 @@ public nonisolated struct Taigi_Engine_ComposingRequest: Sendable {
     set {method = .confirmCompositionThenInsert(newValue)}
   }
 
+  /// Mobile only: the ↻ key of a TPS custom layout.
+  public var tpsCycle: Taigi_Engine_TpsCycle {
+    get {
+      if case .tpsCycle(let v)? = method {return v}
+      return Taigi_Engine_TpsCycle()
+    }
+    set {method = .tpsCycle(newValue)}
+  }
+
   /// The shell's next-word envelope, so the engine applies the composition's
   /// next-word handshakes in this same call (one FFI hop per commit, see
   /// `Effect`). Every request that can commit, nail or reset carries it; a
@@ -346,13 +356,16 @@ public nonisolated struct Taigi_Engine_ComposingRequest: Sendable {
     /// A NextWord prediction tap (D1): stateless, beside the Continuous pick.
     case commitPrediction(Taigi_Engine_CommitPrediction)
     /// --- Desktop keys (40s: Telex tone keys, composing caret, TPS keys, the
-    /// commits of a Hanji conversion); every platform sends `tps_key` ---
+    /// commits of a Hanji conversion); every platform sends `tps_key`, the
+    /// phones `tps_cycle` ---
     case telexKey(Taigi_Engine_TelexKey)
     case moveCaret(Taigi_Engine_MoveCaret)
     case tpsKey(Taigi_Engine_TpsKey)
     case commitAsShown(Taigi_Engine_CommitAsShown)
     case commitAsTyped(Taigi_Engine_CommitAsTyped)
     case confirmCompositionThenInsert(Taigi_Engine_ConfirmCompositionThenInsert)
+    /// Mobile only: the ↻ key of a TPS custom layout.
+    case tpsCycle(Taigi_Engine_TpsCycle)
 
   }
 
@@ -809,6 +822,49 @@ public nonisolated struct Taigi_Engine_TpsKey: Sendable {
   // methods supported on all messages.
 
   public var key: String = String()
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+/// Mobile only — the ↻ key of a TPS custom layout: turn the glyph before the
+/// caret into the next one of its ring, as typed (no TPS auto-correct), so a
+/// glyph the auto-correct folded (ㄅ → ㆴ after a vowel) can be turned back
+/// without a long-press. The caller sends one ring per board key in reading
+/// order: the key's label, then its long-press list as the keyboard shows it.
+/// The engine keeps only one-scalar TPS glyphs and tone marks, each once
+/// (`ㆳ` and `ㆪ` count as one) — tone 8 (`˙` / U+0307) never cycles: after a
+/// stop coda the raw buffer holds U+0307, which no key label is — and drops a
+/// ring left with fewer than two members. For the glyph before the caret the
+/// ring whose label it is wins (its own key), else the first ring holding it;
+/// the glyph becomes the member after it, the last wrapping to the first,
+/// written as the ring holds it. The replacement is literal: auto-correct
+/// rules that rewrite the previous glyph (palatalization ㄙ → ㄒ before ㄧ)
+/// do not run, so a custom list that cycles into ㄧ / ㆪ after ㄙ leaves the
+/// unpalatalized spelling, which lookups read as a different reading.
+/// Idle, nothing before the caret in the pending tail, or a glyph in no ring
+/// is a no-op with no effects; a replacement answers as `TpsKey` does
+/// (`UpdatePreedit`, `RefreshCandidates`). Sent only under
+/// `AppConfig.input_mode = "tps"`.
+public nonisolated struct Taigi_Engine_TpsCycle: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var rings: [Taigi_Engine_TpsCycleRing] = []
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+public nonisolated struct Taigi_Engine_TpsCycleRing: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var members: [String] = []
 
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
@@ -1317,7 +1373,7 @@ nonisolated extension Taigi_Engine_CaretDirection: SwiftProtobuf._ProtoNameProvi
 
 nonisolated extension Taigi_Engine_ComposingRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".ComposingRequest"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\u{a}start\0\u{1}append\0\u{3}append_hyphen\0\u{4}\u{2}delete_backward\0\u{4}\u{2}commit_raw\0\u{4}\u{2}commit_preedit_then_insert_external\0\u{1}reset\0\u{4}\u{c}fetch_at_pos\0\u{3}commit_continuous\0\u{4}\u{2}commit_prediction\0\u{4}\u{6}telex_key\0\u{3}move_caret\0\u{3}tps_key\0\u{3}commit_as_shown\0\u{3}commit_as_typed\0\u{3}confirm_composition_then_insert\0\u{4}\u{5}next_word_context\0\u{b}set_selected_candidate_index\0\u{b}query_state\0\u{b}commit_derived\0\u{b}enter_continuous\0\u{b}reset_continuous\0\u{b}select_candidate\0\u{b}replace_last\0\u{c}\u{14}\u{1}\u{c}\u{15}\u{1}\u{c}\u{f}\u{1}\u{c}\u{1e}\u{1}\u{c}!\u{1}\u{c}\u{11}\u{1}\u{c}\u{d}\u{1}")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\u{a}start\0\u{1}append\0\u{3}append_hyphen\0\u{4}\u{2}delete_backward\0\u{4}\u{2}commit_raw\0\u{4}\u{2}commit_preedit_then_insert_external\0\u{1}reset\0\u{4}\u{c}fetch_at_pos\0\u{3}commit_continuous\0\u{4}\u{2}commit_prediction\0\u{4}\u{6}telex_key\0\u{3}move_caret\0\u{3}tps_key\0\u{3}commit_as_shown\0\u{3}commit_as_typed\0\u{3}confirm_composition_then_insert\0\u{3}tps_cycle\0\u{4}\u{4}next_word_context\0\u{b}set_selected_candidate_index\0\u{b}query_state\0\u{b}commit_derived\0\u{b}enter_continuous\0\u{b}reset_continuous\0\u{b}select_candidate\0\u{b}replace_last\0\u{c}\u{14}\u{1}\u{c}\u{15}\u{1}\u{c}\u{f}\u{1}\u{c}\u{1e}\u{1}\u{c}!\u{1}\u{c}\u{11}\u{1}\u{c}\u{d}\u{1}")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -1533,6 +1589,19 @@ nonisolated extension Taigi_Engine_ComposingRequest: SwiftProtobuf.Message, Swif
           self.method = .confirmCompositionThenInsert(v)
         }
       }()
+      case 46: try {
+        var v: Taigi_Engine_TpsCycle?
+        var hadOneofValue = false
+        if let current = self.method {
+          hadOneofValue = true
+          if case .tpsCycle(let m) = current {v = m}
+        }
+        try decoder.decodeSingularMessageField(value: &v)
+        if let v = v {
+          if hadOneofValue {try decoder.handleConflictingOneOf()}
+          self.method = .tpsCycle(v)
+        }
+      }()
       case 50: try { try decoder.decodeSingularMessageField(value: &self._nextWordContext) }()
       default: break
       }
@@ -1608,6 +1677,10 @@ nonisolated extension Taigi_Engine_ComposingRequest: SwiftProtobuf.Message, Swif
     case .confirmCompositionThenInsert?: try {
       guard case .confirmCompositionThenInsert(let v)? = self.method else { preconditionFailure() }
       try visitor.visitSingularMessageField(value: v, fieldNumber: 45)
+    }()
+    case .tpsCycle?: try {
+      guard case .tpsCycle(let v)? = self.method else { preconditionFailure() }
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 46)
     }()
     case nil: break
     }
@@ -2134,6 +2207,66 @@ nonisolated extension Taigi_Engine_TpsKey: SwiftProtobuf.Message, SwiftProtobuf.
 
   public static func ==(lhs: Taigi_Engine_TpsKey, rhs: Taigi_Engine_TpsKey) -> Bool {
     if lhs.key != rhs.key {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Taigi_Engine_TpsCycle: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".TpsCycle"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}rings\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeRepeatedMessageField(value: &self.rings) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.rings.isEmpty {
+      try visitor.visitRepeatedMessageField(value: self.rings, fieldNumber: 1)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Taigi_Engine_TpsCycle, rhs: Taigi_Engine_TpsCycle) -> Bool {
+    if lhs.rings != rhs.rings {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Taigi_Engine_TpsCycleRing: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".TpsCycleRing"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}members\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeRepeatedStringField(value: &self.members) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.members.isEmpty {
+      try visitor.visitRepeatedStringField(value: self.members, fieldNumber: 1)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Taigi_Engine_TpsCycleRing, rhs: Taigi_Engine_TpsCycleRing) -> Bool {
+    if lhs.members != rhs.members {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

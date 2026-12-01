@@ -95,7 +95,7 @@ Each slice dispatches on its own `oneof method` and answers through `oneof resul
 |---|---|---|
 | 10–19 | Text-input mutators | `Start`, `Append`, `AppendHyphen`, `DeleteBackward`, `CommitRaw`, `CommitPreeditThenInsertExternal`, `Reset` |
 | 31–32, 34 | Continuous input | `FetchAtPos` (read-only), `CommitContinuous`, `CommitPrediction` (a NextWord prediction tap) |
-| 40–45 | Desktop keys (`TpsKey` from every platform) | `TelexKey`, `MoveCaret`, `TpsKey`, `CommitAsShown`, `CommitAsTyped`, `ConfirmCompositionThenInsert` |
+| 40–46 | Desktop keys (`TpsKey` from every platform; `TpsCycle` mobile only) | `TelexKey`, `MoveCaret`, `TpsKey`, `CommitAsShown`, `CommitAsTyped`, `ConfirmCompositionThenInsert`, `TpsCycle` |
 
 `ComposingResponse`: `preedit` (1: `raw_input`, `display_text`, `caret_utf16`), ordered `effect` list (2), `is_composing` (4), `continuous` (5, `FetchAtPos` only), `commit` (6, `CommitResolution` for a `CommitContinuous`, `CommitPrediction`, `ConfirmCompositionThenInsert`, or a finalizing `CommitRaw` / `CommitAsShown`: outcome, document text, `wrote_romanization`, `earns_auto_space`).
 

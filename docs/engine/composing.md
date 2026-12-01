@@ -30,6 +30,7 @@
 | `CommitPrediction` | Mobile: a NextWord prediction tap — the document text it writes and its usage; the composition is untouched |
 | `MoveCaret` | Desktop: step the caret inside the pending tail, or jump to its start / end; with a Hanji conversion, step over a converted word or re-open the last nailed segment |
 | `TelexKey`, `TpsKey` | Desktop Telex key; TPS key at the caret (every platform) |
+| `TpsCycle` | Mobile: the ↻ key of a TPS custom layout turns the glyph before the caret into the next of its key's ring, as typed |
 | `CommitAsShown`, `CommitAsTyped` | Desktop, under a Hanji conversion |
 
 ### deleteBackward Flow

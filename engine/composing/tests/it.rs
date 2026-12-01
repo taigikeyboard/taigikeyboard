@@ -9,6 +9,7 @@
 mod common;
 
 mod composing_caret;
+mod composing_tps_cycle;
 mod confirm_composition_then_insert;
 mod continuous_abbrev;
 mod continuous_custom_priority;
