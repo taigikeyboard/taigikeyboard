@@ -316,7 +316,8 @@ pub(crate) fn left_anchored_keys_and_restrictions(
     // re-lowercases the shadow before walking.
     //
     // An end is suppressed only when it is (a) a single-syllable end, (b) not
-    // the longest single syllable, (c) has NO multi-syllable phrase
+    // the anchor (the longest single, or the longest that reaches on when a
+    // consumed close strands it, below), (c) has NO multi-syllable phrase
     // reading — i.e. no interior edge `(m, end)` with `m > 0` reaches it —
     // AND (e) under TPS is not a straddled prefix (below). (c)
     // is the safety guard: a shorter span that ALSO parses as a phrase
@@ -335,13 +336,15 @@ pub(crate) fn left_anchored_keys_and_restrictions(
     // lattice edge leaves end 2 and the remainder `h8` already carries a
     // typed tone, so it can never grow into a syllable: committing 也 would
     // strand it. Both halves are required; the mid-typing controls
-    // (`iah`, `iakau3`) live in `tests/continuous_keys_tl_lattice.rs`.
+    // (`iah`, `iakau3`) live in `tests/continuous_keys_tl_lattice.rs`. Every
+    // closed dead end but the anchor is dropped (`khitshiu2`: `khit` goes).
     //
     // (e) TPS only — straddled prefix (user report 2026-10-10: toneless
     // `ㄌㄧㄏㄛ` listed li̍h 裂 but never li 你, while the walker cut li | ho).
     // A shorter single survives when one syllable leaving its end runs past
-    // the longest single's end: the longest single then ate the start of that
-    // syllable (`ㄌㄧㄏ` eats the ㄏ of `ㄏㄛ`; `ㄍㄚㄉㄚ` keeps ka beside kat;
+    // the anchor's end, to an end that is no closed dead end: the longest
+    // single then ate the start of that syllable (`ㄌㄧㄏ` eats the ㄏ of
+    // `ㄏㄛ`; `ㄍㄚㄉㄚ` keeps ka beside kat;
     // `ㄍㄧㄨㄧ` keeps ki beside kiu). A syllable typed alone (`ㄍㄚㆵ`,
     // `ㄍㄧㄨ`) has nothing past it, so the prefix is still dropped. The
     // shape is not TPS-specific (TL `liho` has it too); the mode gate is a
@@ -357,21 +360,34 @@ pub(crate) fn left_anchored_keys_and_restrictions(
     // mid-typing: a barrier-blind recompute reads ㄍㄚㆵ as the longest
     // single and wrongly suppresses the legitimate ㄍㄚ).
     let single_ends = valid_span_endings_lowered_with_barriers(&lowered, 0, inv, mode, 1, barriers);
-    let max_single_end = single_ends.iter().copied().max();
     let has_phrase_reading = |end: usize| lattice.edges().iter().any(|&(s, e)| e == end && s > 0);
     // "Dead" = no lattice path from `end` to the farthest edge end, so a chain
     // that leaves `end` and dies (`sisiunn7`) counts, while a span before a
     // mistyped tail (`tai5gi2` + `boh7`) does not.
-    let reaches_farthest = offsets_reaching_farthest(lattice.edges());
-    let is_closed_dead_end = |end: usize| {
+    let (farthest, reaches_farthest) = offsets_reaching_farthest(lattice.edges());
+    // Dead with a close in `end..until`.
+    let dead_before = |end: usize, until: usize| {
         !reaches_farthest.contains(&end)
-            && remainder_has_closed_syllable(shadow, end, mode, barriers)
+            && remainder_has_closed_syllable(shadow, end, until, mode, barriers)
     };
+    let is_closed_dead_end = |end: usize| dead_before(end, shadow.len());
+    // (b)'s anchor: the longest single, unless a close the best path consumes
+    // (one before `farthest`) strands it; a digit past a mistyped syllable no
+    // path consumes (`laikhi4`: `la`+`ik` reaches 4) does not move it.
+    let anchor_single_end = single_ends
+        .iter()
+        .copied()
+        .filter(|&end| !dead_before(end, farthest))
+        .max();
+    // Every lattice edge chains depth-1 hops from 0 (`lattice/builder.rs`), so
+    // the first hop of a path to the farthest offset is a single that does not
+    // give way: an anchor always exists when any single does.
+    debug_assert!(single_ends.is_empty() || anchor_single_end.is_some());
     let is_straddled_prefix = |end: usize| {
         matches!(mode, InputMode::Tps)
             && valid_span_endings_lowered_with_barriers(&lowered, end, inv, mode, 1, barriers)
                 .into_iter()
-                .any(|next_end| Some(next_end) > max_single_end)
+                .any(|next_end| Some(next_end) > anchor_single_end && !is_closed_dead_end(next_end))
     };
 
     let mut out = Vec::with_capacity(lattice.edges().len());
@@ -386,12 +402,14 @@ pub(crate) fn left_anchored_keys_and_restrictions(
         if end == 0 || end > shadow.len() || !shadow.is_char_boundary(end) {
             continue;
         }
-        // The (a)–(f) rule above: the longest single and a TPS straddled
-        // prefix always stay; any other span is dropped when it is a closed
-        // dead end (d, f), and a single also when no phrase reads it (c).
-        let is_single = single_ends.contains(&end);
-        let is_exempt = is_single && (Some(end) == max_single_end || is_straddled_prefix(end));
-        if !is_exempt && (is_closed_dead_end(end) || (is_single && !has_phrase_reading(end))) {
+        // The (a)–(f) rule above.
+        let is_anchor = Some(end) == anchor_single_end;
+        if !is_anchor
+            && (is_closed_dead_end(end)
+                || (single_ends.contains(&end)
+                    && !has_phrase_reading(end)
+                    && !is_straddled_prefix(end)))
+        {
             continue;
         }
         // Tone-aware lookup body + §35 / §41 barrier metadata, same
@@ -425,18 +443,18 @@ pub(crate) fn left_anchored_keys_and_restrictions(
     }
 }
 
-/// Every offset with a lattice path to the farthest offset any edge
-/// reaches (that offset included): one backward pass. `Lattice::edges` is
+/// The farthest offset any edge reaches, and every offset with a lattice
+/// path to it (that offset included): one backward pass. `Lattice::edges` is
 /// sorted ascending by `(start, end)` and every edge runs forward, so in
 /// reverse an edge's `end` is settled before any edge that starts earlier.
-fn offsets_reaching_farthest(edges: &[(usize, usize)]) -> HashSet<usize> {
+fn offsets_reaching_farthest(edges: &[(usize, usize)]) -> (usize, HashSet<usize>) {
     debug_assert!(
         edges.is_sorted(),
         "Lattice::edges must be sorted by (start, end)"
     );
     let mut reaching = HashSet::new();
     let Some(farthest) = edges.iter().map(|&(_, end)| end).max() else {
-        return reaching;
+        return (0, reaching);
     };
     reaching.insert(farthest);
     for &(start, end) in edges.iter().rev() {
@@ -444,24 +462,27 @@ fn offsets_reaching_farthest(edges: &[(usize, usize)]) -> HashSet<usize> {
             reaching.insert(start);
         }
     }
-    reaching
+    (farthest, reaching)
 }
 
-/// True when the user has already closed a syllable somewhere in
-/// `shadow[end..]`, so that remainder can no longer be an open pending
-/// tail (§18 guard (d)). What closes a syllable per family: a typed TL /
-/// POJ tone digit, a TPS tone mark, or a §41 stripped-space barrier
-/// strictly after `end` (one AT `end` closes the span itself, not its
-/// remainder; the barrier closes the syllable on its unmarked tone).
+/// True when the user has already closed a syllable in `shadow[end..until]`,
+/// so that remainder can no longer be an open pending tail (§18 guard (d)).
+/// What closes a syllable per family: a typed TL / POJ tone digit, a TPS
+/// tone mark, or a §41 stripped-space barrier strictly after `end` and at
+/// most `until` (one AT `end` closes the span itself, not its remainder;
+/// the barrier closes the syllable on its unmarked tone).
 /// English carries no tone marks, so its remainder is never closed.
 fn remainder_has_closed_syllable(
     shadow: &str,
     end: usize,
+    until: usize,
     mode: InputMode,
     barriers: &[usize],
 ) -> bool {
-    let remainder = &shadow[end..];
-    let barrier_after_end = || barriers.iter().any(|&b| b > end);
+    let Some(remainder) = shadow.get(end..until) else {
+        return false;
+    };
+    let barrier_after_end = || barriers.iter().any(|&b| b > end && b <= until);
     match mode {
         // §52: a typed `-` past `end` closes the syllable before it the
         // way a tone digit does (`iah-` can no longer grow past `h`).

@@ -444,3 +444,30 @@ fn build_tps_inventory(samples: &[&str]) -> SyllableInventory {
     }
     inventory_from_keys(keys)
 }
+
+#[test]
+fn a_dead_longest_single_gives_way_under_tps_too() {
+    // Guards (b) + (d) under TPS. trace: `ㄍㄚㄉㄧㄣˊ` (ka tîn): singles from 0
+    // are ka (ㄍㄚ, 6) and kat (ㄍㄚㄉ, 9). After kat, ㄧ (9..12) leaves but
+    // ㄣˊ dies and carries a tone mark: kat is a closed dead end and goes, as
+    // does the phrase kat+ㄧ at 12; ka reaches F = 17 through ㄉㄧㄣˊ.
+    // Strict prefixes: ㄍㄚ ⊂ ㄍㄚㆵ; ㄧ is a syllable.
+    // Hermetic on purpose: no ㄧㄣˊ, so nothing after kat reaches F.
+    let inv = build_tps_inventory(&["ㄍㄚ", "ㄍㄚㆵ", "ㄉㄧ", "ㄉㄧㄣˊ", "ㄧ"]);
+    let keys = build_continuous_keys_with_inventory("ㄍㄚㄉㄧㄣˊ", &inv, phonetics::InputMode::Tps);
+    assert_eq!(
+        mapped(&keys),
+        vec![
+            ((0, 6), "tps:ㄍㄚ".to_string()),
+            ((0, 17), "tps:ㄍㄚㄉㄧㄣˊ".to_string())
+        ],
+    );
+    // Control: toneless, nothing is closed — kat stays and ka survives beside
+    // it as a straddled prefix (guard (e)).
+    let keys = build_continuous_keys_with_inventory("ㄍㄚㄉㄧㄣ", &inv, phonetics::InputMode::Tps);
+    let spans: Vec<(u32, u32)> = keys.iter().map(|(span, _)| *span).collect();
+    assert!(
+        spans.contains(&(0, 6)) && spans.contains(&(0, 9)),
+        "got {keys:?}"
+    );
+}
