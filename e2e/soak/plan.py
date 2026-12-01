@@ -16,7 +16,8 @@ Step vocabulary (every driver implements all of it; `docs` = SKILL.md):
   {"t": "text", "keys": "...", "gaps_ms": [...]}  US-position characters (uppercase = Shift), each
                                        after its wait
   {"t": "key", "name": "enter|space|backspace|escape|tab|up|down|left|right|home|end|capslock", "shift": bool}
-  {"t": "chord", "mods": ["ctrl", "alt", "shift"], "key": "r"}
+  {"t": "chord", "mods": ["ctrl", "alt", "shift"], "key": "r", "mode_after": "tps"}
+                                       `mode_after` (optional): the input mode a mode shortcut leaves
   {"t": "pause", "ms": 4000}
   {"t": "away", "kind": "app|ime"}     focus another window / input method, then come back
   {"t": "window", "at": "center|bottom|right"}
@@ -140,6 +141,16 @@ def pairwise(axes: dict[str, list[str]], rng: random.Random) -> list[dict[str, s
     return rows
 
 
+def next_mode(action: str, mode: str) -> str:
+    """Where a mode shortcut leaves `mode` (desktop-tps-roadmap.md: ToggleTps
+    enters or leaves TPS; ToggleRomanization swaps TL / POJ, and from TPS goes
+    to the romanization other than the last one used — `lastRomanizationMode`,
+    TL on a clean install, so POJ)."""
+    if action == "toggleTps":
+        return "tl" if mode == "tps" else "tps"
+    return "tl" if mode == "poj" else "poj"
+
+
 def random_color(rng: random.Random) -> str:
     return f"#{rng.randrange(0x1000000):06X}"
 
@@ -225,11 +236,16 @@ class Planner:
                     for _ in characters]
         return {"t": "text", "keys": characters, "gaps_ms": gaps}
 
+    @staticmethod
+    def spelling(converted: dict, mode: str) -> str:
+        """The clause in the typed romanization, digit tones (convert.mjs)."""
+        return converted["poj_num"] if mode == "poj" else converted["tl_num"]
+
     def chunks(self, converted: dict, combo: dict) -> list[str]:
         if combo["inputMode"] == "tps":
             return keys.tps_chunks(converted["tps"])
-        spelling = converted["poj_num"] if combo["inputMode"] == "poj" else converted["tl_num"]
-        return keys.roman_chunks(spelling, combo["toneInputScheme"], combo["tones"] == "toned")
+        return keys.roman_chunks(self.spelling(converted, combo["inputMode"]), combo["toneInputScheme"],
+                                 combo["tones"] == "toned")
 
     def typed(self, chunks: list[str], combo: dict, edges: list[str]) -> list[dict]:
         """The text steps for `chunks`, with typos, redone syllables and pauses."""
@@ -279,12 +295,16 @@ class Planner:
             mods = [{"c": "ctrl", "a": "alt", "s": "shift"}[m] for m in letters]
             # Pressed twice: the mode goes there and back, so the rest of the
             # segment still types in its own mode.
-            chord = {"t": "chord", "mods": mods, "key": key}
-            # ToggleRomanization from TPS lands on a romanization and the second
-            # press only swaps TL / POJ (settings/engine_settings.rs
-            # next_input_mode), so the segment's mode is written back after.
+            # The mode each press leaves (settings/engine_settings.rs next_input_mode):
+            # ToggleTps enters or leaves TPS; ToggleRomanization always lands on a
+            # romanization, so from TPS the second press only swaps TL / POJ and the
+            # segment's mode is written back after. `mode_after` lets the player stop
+            # the keyboard-layout remap under TPS.
+            first = next_mode(action, combo["inputMode"])
+            second = next_mode(action, first)
+            chords = [{"t": "chord", "mods": mods, "key": key, "mode_after": mode} for mode in (first, second)]
             back = {"t": "settings", "values": {"inputMode": combo["inputMode"]}}
-            options.append((f"shortcut-{action}", [chord, {"t": "pause", "ms": 400}, chord, back]))
+            options.append((f"shortcut-{action}", [chords[0], {"t": "pause", "ms": 400}, chords[1], back]))
         name, steps = self.rng.choice(options)
         edges.append(name)
         return steps
@@ -301,8 +321,8 @@ class Planner:
             if mode == "tps":
                 check = {"kind": "tps_literal", "expected": keys.tps_glyphs(converted["tps"])} if exact else loose
             else:
-                check = {"kind": "literal", "typed": "".join(chunks), "system": mode,
-                         "expected_tl": converted["tl_num"]} if not interrupted else loose
+                check = {"kind": "literal", "typed": "".join(chunks), "expected": self.spelling(converted, mode)} \
+                    if not interrupted else loose
             return [{"t": "read", "press": {"name": "enter", "shift": True}, "check": check}]
         if roll < self.profile["literal"] + self.profile["browse"]:
             edges.append("browse-pick")
@@ -332,7 +352,7 @@ class Planner:
         elif combo["output"] == "hanlo":
             check = {"kind": "hanlo"}
         else:
-            check = {"kind": "roman", "system": mode, "expected_tl": converted["tl_num"], "toned": combo["tones"] == "toned"}
+            check = {"kind": "roman", "expected": self.spelling(converted, mode), "toned": combo["tones"] == "toned"}
         read = {"t": "read", "press": {"name": confirm}, "check": check, "drain": confirm}
         if self.rng.random() < self.profile["double_enter"]:
             # A second Enter once the composition is gone belongs to the host: no second commit.
