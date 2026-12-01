@@ -66,8 +66,8 @@ runs:
         DESKTOP_SOURCE_COMMIT="$SOURCE_SHA"
         join_desktop_draft
 
-    # A keychain of its own, holding only the two Developer ID identities and
-    # Apple's intermediates, first in the search list so `security
+    # A keychain of its own, holding only the two Developer ID identities,
+    # Apple's intermediates and Apple Root CA, first in the search list so `security
     # find-identity -v` (release-app.sh) sees exactly one of each. Keys are
     # imported non-exportable (-x); the partition list lets codesign /
     # productbuild use them without a prompt. GitHub docs: "Installing an
@@ -87,19 +87,24 @@ runs:
         security create-keychain -p "$keychain_password" "$keychain"
         security set-keychain-settings -lut 21600 "$keychain"
         security unlock-keychain -p "$keychain_password" "$keychain"
+        # Both Developer ID intermediates: which one issued the certificates
+        # depends on when they were created (G2 from 2021-09-17). Imported
+        # BEFORE the identities: a p12 import adds its issuer chain itself, and
+        # a CA imported after that fails "The specified item already exists in
+        # the keychain", while a p12 import tolerates a chain already there.
+        for ca in DeveloperIDCA DeveloperIDG2CA; do
+          echo "Importing $ca"
+          curl -sSfL --retry 5 -o "$RUNNER_TEMP/$ca.cer" "https://www.apple.com/certificateauthority/$ca.cer"
+          security import "$RUNNER_TEMP/$ca.cer" -k "$keychain"
+        done
         for name in APPLICATION INSTALLER; do
+          echo "Importing the $name identity"
           p12="$RUNNER_TEMP/$name.p12"
           variable="${name}_P12"
           printf '%s' "${!variable}" | base64 --decode > "$p12"
           security import "$p12" -k "$keychain" -P "$P12_PASSWORD" -f pkcs12 -x \
             -T /usr/bin/codesign -T /usr/bin/productbuild -T /usr/bin/pkgbuild
           rm -f "$p12"
-        done
-        # Both Developer ID intermediates: which one issued the certificates
-        # depends on when they were created (G2 from 2021-09-17).
-        for ca in DeveloperIDCA DeveloperIDG2CA; do
-          curl -sSfL --retry 5 -o "$RUNNER_TEMP/$ca.cer" "https://www.apple.com/certificateauthority/$ca.cer"
-          security import "$RUNNER_TEMP/$ca.cer" -k "$keychain"
         done
         security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$keychain_password" "$keychain" > /dev/null
         # shellcheck disable=SC2046
