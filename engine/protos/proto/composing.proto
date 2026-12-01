@@ -63,13 +63,16 @@ message ComposingRequest {
     CommitPrediction                commit_prediction                    = 34;
 
     // --- Desktop keys (40s: Telex tone keys, composing caret, TPS keys, the
-    // commits of a Hanji conversion); every platform sends `tps_key` ---
+    // commits of a Hanji conversion); every platform sends `tps_key`, the
+    // phones `tps_cycle` ---
     TelexKey                        telex_key                            = 40;
     MoveCaret                       move_caret                           = 41;
     TpsKey                          tps_key                              = 42;
     CommitAsShown                   commit_as_shown                      = 43;
     CommitAsTyped                   commit_as_typed                      = 44;
     ConfirmCompositionThenInsert    confirm_composition_then_insert      = 45;
+    // Mobile only: the ↻ key of a TPS custom layout.
+    TpsCycle                        tps_cycle                            = 46;
   }
 
   // The shell's next-word envelope, so the engine applies the composition's
@@ -407,6 +410,28 @@ message TelexKey { string key = 1; }
 // body becomes tone 9), a hyphen or U+0020. A key the auto-correct has no
 // rule for is inserted as typed, as `Append` would.
 message TpsKey { string key = 1; }
+
+// Mobile only — the ↻ key of a TPS custom layout: turn the glyph before the
+// caret into the next one of its ring, as typed (no TPS auto-correct), so a
+// glyph the auto-correct folded (ㄅ → ㆴ after a vowel) can be turned back
+// without a long-press. The caller sends one ring per board key in reading
+// order: the key's label, then its long-press list as the keyboard shows it.
+// The engine keeps only one-scalar TPS glyphs and tone marks, each once
+// (`ㆳ` and `ㆪ` count as one) — tone 8 (`˙` / U+0307) never cycles: after a
+// stop coda the raw buffer holds U+0307, which no key label is — and drops a
+// ring left with fewer than two members. For the glyph before the caret the
+// ring whose label it is wins (its own key), else the first ring holding it;
+// the glyph becomes the member after it, the last wrapping to the first,
+// written as the ring holds it. The replacement is literal: auto-correct
+// rules that rewrite the previous glyph (palatalization ㄙ → ㄒ before ㄧ)
+// do not run, so a custom list that cycles into ㄧ / ㆪ after ㄙ leaves the
+// unpalatalized spelling, which lookups read as a different reading.
+// Idle, nothing before the caret in the pending tail, or a glyph in no ring
+// is a no-op with no effects; a replacement answers as `TpsKey` does
+// (`UpdatePreedit`, `RefreshCandidates`). Sent only under
+// `AppConfig.input_mode = "tps"`.
+message TpsCycle { repeated TpsCycleRing rings = 1; }
+message TpsCycleRing { repeated string members = 1; }
 
 // Desktop only — move the caret inside the pending tail: LEFT / RIGHT step
 // one Unicode scalar value (`⌥←` / `⌥→` on macOS, `Ctrl+←` / `Ctrl+→` on

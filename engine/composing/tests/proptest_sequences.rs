@@ -70,6 +70,17 @@ fn arb_intent() -> impl Strategy<Value = Intent> {
         any::<u8>().prop_map(|b| Intent::TpsKey {
             key: ["ㄍ", "ㄚ", "ㄉ", "ㄧ", "ㄗ", "ˋ", " "][usize::from(b % 7)].to_string(),
         }),
+        any::<u8>().prop_map(|b| Intent::TpsCycle {
+            rings: [
+                vec![vec!["ㄉ", "ㆵ", "ˋ"], vec!["ㄧ", "ㆪ"]],
+                vec![vec!["ˋ", "ˊ", "", " "]],
+                vec![vec![""], vec![" ", "-"]],
+                vec![],
+            ][usize::from(b % 4)]
+            .iter()
+            .map(|ring| ring.iter().map(|m| m.to_string()).collect())
+            .collect(),
+        }),
         Just(Intent::CommitRaw),
         Just(Intent::Reset),
     ]

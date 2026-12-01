@@ -174,6 +174,7 @@ pub(crate) fn apply(
         }
         Intent::TelexKey { key } => telex_key(state, &key, config, frequency),
         Intent::TpsKey { key } => tps_key(state, &key, config, frequency),
+        Intent::TpsCycle { rings } => tps_cycle(state, &rings, config, frequency),
         Intent::MoveCaret { direction } => move_caret(state, direction, config, frequency),
         Intent::CommitAsShown => return commit_as_shown(state, config),
         Intent::CommitAsTyped => commit_as_typed(state, config),
@@ -552,6 +553,92 @@ fn tps_key(
             }
             None => noop(state, config),
         },
+    }
+}
+
+/// `Intent::TpsCycle` — see the `TpsCycle` proto comment. The replacement is
+/// literal (`tps_input_adjust` never runs); nailed segments stay untouched.
+fn tps_cycle(
+    state: &mut EngineState,
+    rings: &[Vec<String>],
+    config: &AppConfig,
+    frequency: Frequency<'_>,
+) -> ComposingResponse {
+    match &state.phase {
+        Phase::Idle => noop(state, config),
+        Phase::Continuous {
+            raw, caret, nailed, ..
+        } => {
+            let replaced = raw[..*caret]
+                .chars()
+                .next_back()
+                .and_then(|glyph| tps_cycle_next(glyph, rings))
+                .and_then(|next| replace_before_caret(raw, *caret, next.encode_utf8(&mut [0; 4])));
+            match replaced {
+                Some((next, caret)) => {
+                    step_continuous(state, next, caret, nailed.clone(), config, frequency)
+                }
+                None => noop(state, config),
+            }
+        }
+    }
+}
+
+/// The glyph `glyph` turns into under `TpsCycle` (ring rules: the proto
+/// comment); `None` when no ring holds it.
+fn tps_cycle_next(glyph: char, rings: &[Vec<String>]) -> Option<char> {
+    let key = phonetics::normalize_tps_lookup_scalar(glyph);
+    let is_glyph = |member: char| phonetics::normalize_tps_lookup_scalar(member) == key;
+    let rings: Vec<CycleRing> = rings
+        .iter()
+        .map(|ring| CycleRing::new(ring))
+        .filter(|ring| ring.members.len() >= 2)
+        .collect();
+    let ring = rings
+        .iter()
+        .find(|ring| ring.label_kept && is_glyph(ring.members[0]))
+        .or_else(|| {
+            rings
+                .iter()
+                .find(|ring| ring.members.iter().any(|&m| is_glyph(m)))
+        })?;
+    let at = ring.members.iter().position(|&member| is_glyph(member))?;
+    Some(ring.members[(at + 1) % ring.members.len()])
+}
+
+/// One `TpsCycle` ring's entries that can cycle, in order, each once.
+struct CycleRing {
+    /// The label (the ring's first entry) is kept, so it leads `members`.
+    label_kept: bool,
+    members: Vec<char>,
+}
+
+impl CycleRing {
+    /// Keeps one-scalar TPS glyphs and tone marks other than tone 8 (`˙` and
+    /// U+0307 share one lookup key); `ㆳ` / `ㆪ` count once.
+    fn new(ring: &[String]) -> Self {
+        let mut kept = CycleRing {
+            label_kept: false,
+            members: Vec::new(),
+        };
+        for (index, entry) in ring.iter().enumerate() {
+            let mut chars = entry.chars();
+            let (Some(member), None) = (chars.next(), chars.next()) else {
+                continue;
+            };
+            let key = phonetics::normalize_tps_lookup_scalar(member);
+            let cycles = phonetics::is_tps_char(member)
+                || (phonetics::is_tps_tone_mark(member) && key != '\u{0307}');
+            let is_repeat = kept
+                .members
+                .iter()
+                .any(|&m| phonetics::normalize_tps_lookup_scalar(m) == key);
+            if cycles && !is_repeat {
+                kept.label_kept |= index == 0;
+                kept.members.push(member);
+            }
+        }
+        kept
     }
 }
 

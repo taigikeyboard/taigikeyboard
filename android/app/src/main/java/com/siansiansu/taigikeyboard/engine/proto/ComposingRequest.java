@@ -37,6 +37,7 @@ public  final class ComposingRequest extends
     COMMIT_AS_SHOWN(43),
     COMMIT_AS_TYPED(44),
     CONFIRM_COMPOSITION_THEN_INSERT(45),
+    TPS_CYCLE(46),
     METHOD_NOT_SET(0);
     private final int value;
     private MethodCase(int value) {
@@ -68,6 +69,7 @@ public  final class ComposingRequest extends
         case 43: return COMMIT_AS_SHOWN;
         case 44: return COMMIT_AS_TYPED;
         case 45: return CONFIRM_COMPOSITION_THEN_INSERT;
+        case 46: return TPS_CYCLE;
         case 0: return METHOD_NOT_SET;
         default: return null;
       }
@@ -613,7 +615,8 @@ public  final class ComposingRequest extends
   /**
    * <pre>
    * --- Desktop keys (40s: Telex tone keys, composing caret, TPS keys, the
-   * commits of a Hanji conversion); every platform sends `tps_key` ---
+   * commits of a Hanji conversion); every platform sends `tps_key`, the
+   * phones `tps_cycle` ---
    * </pre>
    *
    * <code>.taigi.engine.TelexKey telex_key = 40;</code>
@@ -625,7 +628,8 @@ public  final class ComposingRequest extends
   /**
    * <pre>
    * --- Desktop keys (40s: Telex tone keys, composing caret, TPS keys, the
-   * commits of a Hanji conversion); every platform sends `tps_key` ---
+   * commits of a Hanji conversion); every platform sends `tps_key`, the
+   * phones `tps_cycle` ---
    * </pre>
    *
    * <code>.taigi.engine.TelexKey telex_key = 40;</code>
@@ -640,7 +644,8 @@ public  final class ComposingRequest extends
   /**
    * <pre>
    * --- Desktop keys (40s: Telex tone keys, composing caret, TPS keys, the
-   * commits of a Hanji conversion); every platform sends `tps_key` ---
+   * commits of a Hanji conversion); every platform sends `tps_key`, the
+   * phones `tps_cycle` ---
    * </pre>
    *
    * <code>.taigi.engine.TelexKey telex_key = 40;</code>
@@ -653,7 +658,8 @@ public  final class ComposingRequest extends
   /**
    * <pre>
    * --- Desktop keys (40s: Telex tone keys, composing caret, TPS keys, the
-   * commits of a Hanji conversion); every platform sends `tps_key` ---
+   * commits of a Hanji conversion); every platform sends `tps_key`, the
+   * phones `tps_cycle` ---
    * </pre>
    *
    * <code>.taigi.engine.TelexKey telex_key = 40;</code>
@@ -672,7 +678,8 @@ public  final class ComposingRequest extends
   /**
    * <pre>
    * --- Desktop keys (40s: Telex tone keys, composing caret, TPS keys, the
-   * commits of a Hanji conversion); every platform sends `tps_key` ---
+   * commits of a Hanji conversion); every platform sends `tps_key`, the
+   * phones `tps_cycle` ---
    * </pre>
    *
    * <code>.taigi.engine.TelexKey telex_key = 40;</code>
@@ -929,6 +936,76 @@ public  final class ComposingRequest extends
    */
   private void clearConfirmCompositionThenInsert() {
     if (methodCase_ == 45) {
+      methodCase_ = 0;
+      method_ = null;
+    }
+  }
+
+  public static final int TPS_CYCLE_FIELD_NUMBER = 46;
+  /**
+   * <pre>
+   * Mobile only: the ↻ key of a TPS custom layout.
+   * </pre>
+   *
+   * <code>.taigi.engine.TpsCycle tps_cycle = 46;</code>
+   */
+  @java.lang.Override
+  public boolean hasTpsCycle() {
+    return methodCase_ == 46;
+  }
+  /**
+   * <pre>
+   * Mobile only: the ↻ key of a TPS custom layout.
+   * </pre>
+   *
+   * <code>.taigi.engine.TpsCycle tps_cycle = 46;</code>
+   */
+  @java.lang.Override
+  public com.siansiansu.taigikeyboard.engine.proto.TpsCycle getTpsCycle() {
+    if (methodCase_ == 46) {
+       return (com.siansiansu.taigikeyboard.engine.proto.TpsCycle) method_;
+    }
+    return com.siansiansu.taigikeyboard.engine.proto.TpsCycle.getDefaultInstance();
+  }
+  /**
+   * <pre>
+   * Mobile only: the ↻ key of a TPS custom layout.
+   * </pre>
+   *
+   * <code>.taigi.engine.TpsCycle tps_cycle = 46;</code>
+   */
+  private void setTpsCycle(com.siansiansu.taigikeyboard.engine.proto.TpsCycle value) {
+    java.util.Objects.requireNonNull(value);
+    method_ = value;
+    methodCase_ = 46;
+  }
+  /**
+   * <pre>
+   * Mobile only: the ↻ key of a TPS custom layout.
+   * </pre>
+   *
+   * <code>.taigi.engine.TpsCycle tps_cycle = 46;</code>
+   */
+  private void mergeTpsCycle(com.siansiansu.taigikeyboard.engine.proto.TpsCycle value) {
+    java.util.Objects.requireNonNull(value);
+    if (methodCase_ == 46 &&
+        method_ != com.siansiansu.taigikeyboard.engine.proto.TpsCycle.getDefaultInstance()) {
+      method_ = com.siansiansu.taigikeyboard.engine.proto.TpsCycle.newBuilder((com.siansiansu.taigikeyboard.engine.proto.TpsCycle) method_)
+          .mergeFrom(value).buildPartial();
+    } else {
+      method_ = value;
+    }
+    methodCase_ = 46;
+  }
+  /**
+   * <pre>
+   * Mobile only: the ↻ key of a TPS custom layout.
+   * </pre>
+   *
+   * <code>.taigi.engine.TpsCycle tps_cycle = 46;</code>
+   */
+  private void clearTpsCycle() {
+    if (methodCase_ == 46) {
       methodCase_ = 0;
       method_ = null;
     }
@@ -1637,7 +1714,8 @@ public  final class ComposingRequest extends
     /**
      * <pre>
      * --- Desktop keys (40s: Telex tone keys, composing caret, TPS keys, the
-     * commits of a Hanji conversion); every platform sends `tps_key` ---
+     * commits of a Hanji conversion); every platform sends `tps_key`, the
+     * phones `tps_cycle` ---
      * </pre>
      *
      * <code>.taigi.engine.TelexKey telex_key = 40;</code>
@@ -1649,7 +1727,8 @@ public  final class ComposingRequest extends
     /**
      * <pre>
      * --- Desktop keys (40s: Telex tone keys, composing caret, TPS keys, the
-     * commits of a Hanji conversion); every platform sends `tps_key` ---
+     * commits of a Hanji conversion); every platform sends `tps_key`, the
+     * phones `tps_cycle` ---
      * </pre>
      *
      * <code>.taigi.engine.TelexKey telex_key = 40;</code>
@@ -1661,7 +1740,8 @@ public  final class ComposingRequest extends
     /**
      * <pre>
      * --- Desktop keys (40s: Telex tone keys, composing caret, TPS keys, the
-     * commits of a Hanji conversion); every platform sends `tps_key` ---
+     * commits of a Hanji conversion); every platform sends `tps_key`, the
+     * phones `tps_cycle` ---
      * </pre>
      *
      * <code>.taigi.engine.TelexKey telex_key = 40;</code>
@@ -1674,7 +1754,8 @@ public  final class ComposingRequest extends
     /**
      * <pre>
      * --- Desktop keys (40s: Telex tone keys, composing caret, TPS keys, the
-     * commits of a Hanji conversion); every platform sends `tps_key` ---
+     * commits of a Hanji conversion); every platform sends `tps_key`, the
+     * phones `tps_cycle` ---
      * </pre>
      *
      * <code>.taigi.engine.TelexKey telex_key = 40;</code>
@@ -1688,7 +1769,8 @@ public  final class ComposingRequest extends
     /**
      * <pre>
      * --- Desktop keys (40s: Telex tone keys, composing caret, TPS keys, the
-     * commits of a Hanji conversion); every platform sends `tps_key` ---
+     * commits of a Hanji conversion); every platform sends `tps_key`, the
+     * phones `tps_cycle` ---
      * </pre>
      *
      * <code>.taigi.engine.TelexKey telex_key = 40;</code>
@@ -1701,7 +1783,8 @@ public  final class ComposingRequest extends
     /**
      * <pre>
      * --- Desktop keys (40s: Telex tone keys, composing caret, TPS keys, the
-     * commits of a Hanji conversion); every platform sends `tps_key` ---
+     * commits of a Hanji conversion); every platform sends `tps_key`, the
+     * phones `tps_cycle` ---
      * </pre>
      *
      * <code>.taigi.engine.TelexKey telex_key = 40;</code>
@@ -1954,6 +2037,78 @@ public  final class ComposingRequest extends
 
     /**
      * <pre>
+     * Mobile only: the ↻ key of a TPS custom layout.
+     * </pre>
+     *
+     * <code>.taigi.engine.TpsCycle tps_cycle = 46;</code>
+     */
+    @java.lang.Override
+    public boolean hasTpsCycle() {
+      return instance.hasTpsCycle();
+    }
+    /**
+     * <pre>
+     * Mobile only: the ↻ key of a TPS custom layout.
+     * </pre>
+     *
+     * <code>.taigi.engine.TpsCycle tps_cycle = 46;</code>
+     */
+    @java.lang.Override
+    public com.siansiansu.taigikeyboard.engine.proto.TpsCycle getTpsCycle() {
+      return instance.getTpsCycle();
+    }
+    /**
+     * <pre>
+     * Mobile only: the ↻ key of a TPS custom layout.
+     * </pre>
+     *
+     * <code>.taigi.engine.TpsCycle tps_cycle = 46;</code>
+     */
+    public Builder setTpsCycle(com.siansiansu.taigikeyboard.engine.proto.TpsCycle value) {
+      copyOnWrite();
+      instance.setTpsCycle(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Mobile only: the ↻ key of a TPS custom layout.
+     * </pre>
+     *
+     * <code>.taigi.engine.TpsCycle tps_cycle = 46;</code>
+     */
+    public Builder setTpsCycle(
+        com.siansiansu.taigikeyboard.engine.proto.TpsCycle.Builder builderForValue) {
+      copyOnWrite();
+      instance.setTpsCycle(builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * Mobile only: the ↻ key of a TPS custom layout.
+     * </pre>
+     *
+     * <code>.taigi.engine.TpsCycle tps_cycle = 46;</code>
+     */
+    public Builder mergeTpsCycle(com.siansiansu.taigikeyboard.engine.proto.TpsCycle value) {
+      copyOnWrite();
+      instance.mergeTpsCycle(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Mobile only: the ↻ key of a TPS custom layout.
+     * </pre>
+     *
+     * <code>.taigi.engine.TpsCycle tps_cycle = 46;</code>
+     */
+    public Builder clearTpsCycle() {
+      copyOnWrite();
+      instance.clearTpsCycle();
+      return this;
+    }
+
+    /**
+     * <pre>
      * The shell's next-word envelope, so the engine applies the composition's
      * next-word handshakes in this same call (one FFI hop per commit, see
      * `Effect`). Every request that can commit, nail or reset carries it; a
@@ -2082,12 +2237,13 @@ public  final class ComposingRequest extends
             com.siansiansu.taigikeyboard.engine.proto.CommitAsShown.class,
             com.siansiansu.taigikeyboard.engine.proto.CommitAsTyped.class,
             com.siansiansu.taigikeyboard.engine.proto.ConfirmCompositionThenInsert.class,
+            com.siansiansu.taigikeyboard.engine.proto.TpsCycle.class,
             "nextWordContext_",
           };
           java.lang.String info =
-              "\u0000\u0011\u0001\u0001\n2\u0011\u0000\u0000\u0000\n<\u0000\u000b<\u0000\f<\u0000" +
+              "\u0000\u0012\u0001\u0001\n2\u0012\u0000\u0000\u0000\n<\u0000\u000b<\u0000\f<\u0000" +
               "\u000e<\u0000\u0010<\u0000\u0012<\u0000\u0013<\u0000\u001f<\u0000 <\u0000\"<\u0000" +
-              "(<\u0000)<\u0000*<\u0000+<\u0000,<\u0000-<\u00002\u1009\u0000";
+              "(<\u0000)<\u0000*<\u0000+<\u0000,<\u0000-<\u0000.<\u00002\u1009\u0000";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

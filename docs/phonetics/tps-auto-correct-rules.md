@@ -250,6 +250,12 @@ These are manual alternatives accessible via long-press, providing access to rel
 
 ---
 
+## Cycle Key ↻ (Mobile Custom Layouts, Not Auto-Correct)
+
+A TPS custom layout may carry a ↻ key (`Method::TpsCycle` → `composing::transition::tps_cycle`). It turns the glyph before the caret into the next glyph of its key's ring — the key's label, then its long-press list — written as typed: auto-correct does not run, so a glyph Rule 2 or Rule 3 folded (ㄅ → ㆴ, ㆮ → ㆯ) comes back. Rule 1 and Rule 2b change the previous character, which ↻ does not reach: ㄇ / ㆬ before a tone mark look up alike, but a custom list that cycles a vowel into ㄧ / ㆪ after ㄙ ㄗ ㄘ ㆡ leaves the unpalatalized spelling, which lookups read as a different reading (ㄙㄧ ≠ ㄒㄧ). The next key typed is auto-corrected as usual. Tone 8 never cycles (after a stop coda the buffer holds U+0307, no key label); ㆳ and ㆪ match each other. Ring rules: the `TpsCycle` proto comment.
+
+---
+
 ## Manual test checklist
 
 Run on every TPS-capable platform before a release that touches TPS input. Each case: keys typed → expected display (expected search key).

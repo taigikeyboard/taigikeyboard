@@ -97,6 +97,9 @@ pub fn decode_intent(req: &ComposingRequest) -> Result<Intent, ComposingError> {
         },
         Method::TelexKey(m) => Intent::TelexKey { key: m.key },
         Method::TpsKey(m) => Intent::TpsKey { key: m.key },
+        Method::TpsCycle(m) => Intent::TpsCycle {
+            rings: m.rings.into_iter().map(|ring| ring.members).collect(),
+        },
         Method::CommitAsShown(_) => Intent::CommitAsShown,
         Method::CommitAsTyped(_) => Intent::CommitAsTyped,
         Method::MoveCaret(m) => Intent::MoveCaret {

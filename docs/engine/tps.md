@@ -27,6 +27,7 @@ All TPS conversion and key-level auto-adjust live in Rust `engine/phonetics` (`t
 | Key-level auto-adjust | Rust `phonetics::tps_adjust::adjust` (rules: [`tps-auto-correct-rules.md`](../phonetics/tps-auto-correct-rules.md)) |
 | Candidate cell — TL → TPS | engine `CandidateMessage.tps_text` (`composing::requests::tps_cell_text`), filled under the TPS layout; iOS `CandidateCellHelper`, Android `CandidateStrip` / `CandidateOverlayContent`, desktop-core `CandidateCellContent::cell` show it |
 | Input adjust (every platform) | `Method::TpsKey` → `composing::transition::tps_key` → `phonetics::tps_input_adjust`, inside the engine; mobile `ComposingManager.tpsKey` (iOS / Android) |
+| Cycle key ↻ (mobile custom layouts) | `Method::TpsCycle` → `composing::transition::tps_cycle`: the glyph before the caret becomes the next of its key's ring, no auto-correct ([`tps-auto-correct-rules.md` § Cycle Key](../phonetics/tps-auto-correct-rules.md#cycle-key--mobile-custom-layouts-not-auto-correct)) |
 | iOS TPS-aware glue | `Layout/TaigiLayouts.swift` (layout def), `Settings/SharedSettings.swift` (`.tps` type), `Candidates/Views/CandidateCellHelper.swift` (candidate TPS display), `Actions/ActionHandler+KeyActions.swift` (sends `TpsKey`) |
 | Android TPS-aware glue | `ime/text/keyboard/TextInputKeyHandler.handleTaigiInput()` (sends `TpsKey`), layout JSON `assets/ime/text/characters/tps.json` |
 

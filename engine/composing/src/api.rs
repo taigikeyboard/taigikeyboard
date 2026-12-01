@@ -455,6 +455,10 @@ pub enum Intent {
     TpsKey {
         key: String,
     },
+    /// Mobile ↻ key, one ring per board key; see the `TpsCycle` proto comment.
+    TpsCycle {
+        rings: Vec<Vec<String>>,
+    },
     /// Desktop caret — step one char inside the pending tail, one word over
     /// a converted word, or jump to the tail's start / end; see the
     /// `MoveCaret` proto comment for the contract (no refetch, a move the
