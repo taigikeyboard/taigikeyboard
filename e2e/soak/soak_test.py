@@ -112,6 +112,22 @@ class ChecksTest(unittest.TestCase):
                          [("fail", "cancel-wrote-text"), ("fail", "stuck-preedit"), ("warn", "slow-commit")])
         self.assertEqual(stats["passed"], 2)
 
+    def test_a_tone_digit_after_a_letter_is_a_leak_except_commit_as_typed(self):
+        # trace: a pick that strands `nn7` writes the remainder raw; Commit as
+        # Typed after an interrupt (`as_typed`) may write the keys with digits;
+        # after an interrupt a Telex slot digit may land as text (warn).
+        events = [
+            {"t": "read", "text": "祝壽nn7beho̍htsitpōo ", "preedit": "", "check": {"kind": "clean"}},
+            {"t": "read", "text": "tsia̍h8", "preedit": "", "check": {"kind": "roman", "expected": "tsiah8", "toned": True}},
+            {"t": "read", "text": "tsiah8", "preedit": "", "check": {"kind": "clean", "as_typed": True}},
+            {"t": "read", "text": "食5", "preedit": "", "check": {"kind": "clean", "interrupted": True}},
+            {"t": "read", "text": "食飽", "preedit": "", "check": {"kind": "clean"}},
+        ]
+        findings, stats = checks.check_reads(events)
+        self.assertEqual([(f.severity, f.kind) for f in findings],
+                         [("fail", "tone-digit-leak"), ("fail", "tone-digit-leak"), ("warn", "tone-digit-leak")])
+        self.assertEqual(stats["passed"], 3)
+
     def test_roman_and_literal_checks_read_the_typed_system(self):
         # trace: POJ "chi̍t" → TL tsit8; source "tsit8" → canonical ["tsit8"] both.
         events = [
@@ -241,6 +257,45 @@ class PlanTest(unittest.TestCase):
         self.assertEqual([s["id"] for s in built["segments"]], list(range(len(names))))
         other = plan.build("linux-kde-fcitx5", 2, 11)
         self.assertNotEqual(built["profile"], other["profile"])
+
+    @unittest.skipUnless(HAS_NODE and HAS_CORPUS, "needs node and corpus/taigi-typing")
+    def test_interrupted_reads_and_their_commit_as_typed_are_marked(self):
+        built = plan.build("windows", 10, 5)
+        # TPS Commit as Typed writes glyphs only, so it stays digit-checked.
+        clauses = [clause for segment in built["segments"] for clause in segment["clauses"]
+                   if segment["combo"].get("inputMode") != "tps"]
+        marks = ("app-switch", "ime-switch", "caret-move", "live-settings", "shortcut-", "capslock")
+        interrupted = [c for c in clauses if "abandon" not in c["edges"]
+                       and any(e.startswith(marks) for e in c["edges"])]
+        self.assertTrue(interrupted)
+        for clause in interrupted:
+            read = clause["steps"][-1]
+            self.assertTrue(read["check"].get("interrupted"), clause["edges"])
+            if read.get("press") == {"name": "enter", "shift": True} and read["check"]["kind"] == "clean":
+                self.assertTrue(read["check"].get("as_typed"), clause["edges"])
+
+    def test_agent_segments_get_the_shipped_shortcuts_they_leave_out(self):
+        tab = {"t": "settings", "values": {"inputMode": "tl", "composingShortcut.nextCandidate": "c|006E"}}
+        segment = {"name": "probe", "settings": [tab], "clauses": []}
+        values = plan.with_shipped_shortcuts(segment, plan.FAMILIES["windows"])["settings"][0]["values"]
+        self.assertEqual(values["composingShortcut.nextCandidate"], "c|006E")
+        self.assertIsNone(values["composingShortcut.previousCandidate"])
+        self.assertIsNone(values["globalShortcut.toggleTps"])
+        self.assertEqual(values["inputMode"], "tl")
+        # macOS global chords never take an outside write, so none is written;
+        # a segment without a settings step gets one.
+        empty = plan.with_shipped_shortcuts({"settings": [], "clauses": []}, plan.FAMILIES["macos"])
+        self.assertEqual(empty["settings"], [{"t": "settings", "values": {
+            "composingShortcut.nextCandidate": None, "composingShortcut.previousCandidate": None}}])
+        self.assertEqual(segment["settings"][0], tab, "the agent's segment is not mutated")
+
+
+class CorpusTest(unittest.TestCase):
+    def test_ascii_poj_nasal_becomes_the_superscript_n(self):
+        # trace: nmtl_dadwt.jsonl `seN` / `koh-iuN7` → `seⁿ` / `koh-iuⁿ7`; `hoNh` → `hoⁿh`;
+        # word-initial `Ng` / `Nai` and all-caps `TIUN` untouched.
+        self.assertEqual(corpus.ASCII_POJ_NASAL.sub("ⁿ", "u7 seN si2 koh-iuN7 hoNh"), "u7 seⁿ si2 koh-iuⁿ7 hoⁿh")
+        self.assertEqual(corpus.ASCII_POJ_NASAL.sub("ⁿ", "Ng5 hoaN-hiN Nai TIUN"), "Ng5 hoaⁿ-hiⁿ Nai TIUN")
 
 
 if __name__ == "__main__":

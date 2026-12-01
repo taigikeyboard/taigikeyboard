@@ -43,7 +43,7 @@ Order and habits change every run: the pairwise combinations are shuffled with r
 
 The harness is the floor, not the ceiling (maintainer 2026-12-01: the skill must not limit the model). Use your own judgment around it:
 
-- **Before the run**, read what changed since the last published desktop release (`git log desktop-<last>..<commit> -- engine desktop linux windows macos`) and write segments that aim at it — a new setting, a touched key path, a fixed bug's neighbourhood — as a JSON list in the plan step vocabulary (`{"name", "settings": [steps], "clauses": [{"steps": [...]}]}`), passed with `--extra-segments`. They land in the first half of every target's plan.
+- **Before the run**, read what changed since the last published desktop release (`git log desktop-<last>..<commit> -- engine desktop linux windows macos`) and write segments that aim at it — a new setting, a touched key path, a fixed bug's neighbourhood — as a JSON list in the plan step vocabulary (`{"name", "settings": [steps], "clauses": [{"steps": [...]}]}`), passed with `--extra-segments`. They land in the first half of every target's plan. A settings step merges into the current settings, so set every axis the segment depends on; the composing and global shortcuts a segment leaves out are reset to the shipped ones.
 - **During and after**, look at the screenshots yourself, not only the checks: a clipped candidate, a window in the wrong place, a theme that did not apply are findings no check computes.
 - **Chase** anything odd: rerun one target with the same `--seed` and fewer `--minutes`, or a hand-written segment that isolates the keys; read the trace of the code path; vary one setting at a time. Add a check or an edge case to `e2e/soak/` when a run shows the harness missing a class of bug — that is a change for the maintainer's review, like any other.
 
@@ -59,7 +59,7 @@ The harness is the floor, not the ceiling (maintainer 2026-12-01: the skill must
    | `stuck-preedit` | a composition still open after its commit |
    | `double-commit` | the same text written twice |
    | `cancel-wrote-text` | Escape on an open composition wrote text |
-   | `nothing-committed` / `tone-digit-leak` | confirm wrote nothing / a tone digit reached the document |
+   | `nothing-committed` / `tone-digit-leak` | confirm wrote nothing / a tone digit reached the document (warn after an interrupt) |
    | `roman-mismatch` | toned input, romanization output, the committed syllables differ from the source |
    | `roman-letters-mismatch` / `literal-mismatch` / `tps-literal-mismatch` | letters lost or added (a dropped key) |
    | `process-restarted` | an IME process's pid changed — a crash or a restart |
