@@ -274,3 +274,90 @@ fn a_chain_that_dies_does_not_rescue_a_single_prefix() {
     let keys = build_continuous_keys_with_inventory("kuainn", &inv, phonetics::InputMode::Tl);
     assert!(mapped(&keys).contains(&((0, 3), "tl:kua")), "got {keys:?}");
 }
+
+#[test]
+fn a_dead_longest_single_gives_way_to_the_longest_live_one() {
+    // Guard (b) + (d): `khitshiu2` (起手). trace: singles from 0 are `khi` (3)
+    // and `khit` (4). After `khit` the remainder `shiu2` has no syllable and
+    // carries the typed `2`: a closed dead end, dropped although it is the
+    // longest single. `khi` reaches F = 9 through `tshiu2`, so it is the
+    // longest live single and stays. Strict prefixes: `khi` ⊂ `khit`,
+    // `tshi` ⊂ `tshiu`; `u2` is the interior chain past `khitshi`.
+    let inv = build_inventory(&["khi2", "khit4", "tshi1", "tshiu2", "u2", "si1", "siu2"]);
+    for (input, expected) in [
+        (
+            "khitshiu2",
+            vec![
+                ((0, 3), "tl:khi"),
+                ((0, 7), "tl:khitshi"),
+                ((0, 9), "tl:khitshiu"),
+            ],
+        ),
+        // A typed `-` closes the remainder the way a digit does (§52).
+        (
+            "khitshiu-",
+            vec![
+                ((0, 3), "tl:khi"),
+                ((0, 7), "tl:khitshi"),
+                ((0, 8), "tl:khitshiu"),
+            ],
+        ),
+        // Controls. Toneless: no typed close, `khit` stays the longest single.
+        (
+            "khitshiu",
+            vec![
+                ((0, 4), "tl:khit"),
+                ((0, 7), "tl:khitshi"),
+                ((0, 8), "tl:khitshiu"),
+            ],
+        ),
+        // `khit` continues into `siu2`, so it is live and `khi` stays dropped.
+        (
+            "khitsiu2",
+            vec![
+                ((0, 4), "tl:khit"),
+                ((0, 6), "tl:khitsi"),
+                ((0, 8), "tl:khitsiu"),
+            ],
+        ),
+        // A typed tone on `khit4` is a boundary every path shares.
+        (
+            "khit4tshiu2",
+            vec![
+                ((0, 5), "tl:khit4"),
+                ((0, 9), "tl:khittshi"),
+                ((0, 11), "tl:khit4tshiu2"),
+            ],
+        ),
+    ] {
+        let keys = build_continuous_keys_with_inventory(input, &inv, phonetics::InputMode::Tl);
+        assert_eq!(mapped(&keys), expected, "{input}");
+    }
+    // `kuain5` / POJ `koain5`: `kuai` would strand `n5`; `kua` reaches F
+    // through `in5`. Strict prefixes `ku` ⊂ `kua` ⊂ `kuai`, `i` ⊂ `in`.
+    let inv = build_inventory(&["ku1", "kua1", "kuai1", "a1", "i1", "in5"]);
+    let keys = build_continuous_keys_with_inventory("kuain5", &inv, phonetics::InputMode::Tl);
+    assert_eq!(
+        mapped(&keys),
+        vec![((0, 3), "tl:kua"), ((0, 6), "tl:kuain")]
+    );
+    let inv = build_poj_inventory(&["ko1", "koa1", "koai1", "a1", "i1", "in5"]);
+    let keys = build_continuous_keys_with_inventory("koain5", &inv, phonetics::InputMode::Poj);
+    assert_eq!(
+        mapped(&keys),
+        vec![((0, 3), "poj:koa"), ((0, 6), "poj:koain")]
+    );
+}
+
+#[test]
+fn a_tone_digit_past_the_farthest_offset_keeps_the_anchor() {
+    // `laikhi4` (來去 with a slipped tone key: `khi4` is no syllable).
+    // trace: `la`+`ik` reaches F = 4; nothing leaves 3 (`khi4` invalid, and
+    // `khi` before a digit is a false boundary), so `lai` cannot reach F —
+    // the only close, the `4`, lies past F where no path goes, so `lai` does
+    // not give way and stays the longest-match anchor.
+    // Strict prefixes: `la` ⊂ `lai`, `i` ⊂ `ik`.
+    let inv = build_inventory(&["la1", "lai5", "i1", "ik4", "khi1"]);
+    let keys = build_continuous_keys_with_inventory("laikhi4", &inv, phonetics::InputMode::Tl);
+    assert_eq!(mapped(&keys), vec![((0, 3), "tl:lai"), ((0, 4), "tl:laik")]);
+}
