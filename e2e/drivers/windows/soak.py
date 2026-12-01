@@ -13,8 +13,8 @@ windows/.../layout_remap.rs), and only while the host window is in the
 foreground: every key checks first, so nothing lands in another window.
 
 Writes into --out what player.py writes, plus logs/eventlog.log (Application
-log errors and warnings since the start; a fault naming TaigiKeyboard is
-marked `core dump:`).
+log errors and warnings since the start) and logs/crash.log (the faults
+naming TaigiKeyboard).
 """
 
 from __future__ import annotations
@@ -274,13 +274,13 @@ class Host:
 
 
 class WindowsBackend:
-    settings_path = SETTINGS_PATH
     remaps_keyboard_layout = True
 
     def __init__(self, out: Path) -> None:
         self.out = out
         self.folder = out / "hosts"
         self.started = time.time()
+        self.write_settings = player.JsonSettings(SETTINGS_PATH).write_values
         self.watched: list[tuple[str, int]] = []
         self.samples_taken = 0
         (out / "logs").mkdir(parents=True, exist_ok=True)
@@ -418,8 +418,11 @@ class WindowsBackend:
         listed = subprocess.run(["powershell", "-NoProfile", "-Command", script], capture_output=True, text=True,
                                 encoding="mbcs", errors="replace", check=False,
                                 creationflags=CREATE_NO_WINDOW).stdout.splitlines()
-        lines = [f"core dump: {line}" if "Application Error" in line and "TaigiKeyboard" in line else line for line in listed]
-        (self.out / "logs" / "eventlog.log").write_text("\n".join(lines) + "\n", encoding="utf-8")
+        # A fault naming the DLL is a crash (crash.log, every line a failure); the rest is filtered by checks.py.
+        crashes = [line for line in listed if "Application Error" in line and "TaigiKeyboard" in line]
+        (self.out / "logs" / "crash.log").write_text("\n".join(crashes) + "\n", encoding="utf-8")
+        (self.out / "logs" / "eventlog.log").write_text("\n".join(line for line in listed if line not in crashes) + "\n",
+                                                        encoding="utf-8")
 
 
 def main(argv: list[str] | None = None) -> int:

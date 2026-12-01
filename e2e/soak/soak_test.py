@@ -82,12 +82,17 @@ class ChecksTest(unittest.TestCase):
         self.assertIsNone(checks.roman_problem("Âng-enn-á khàu--ah", "Ang5-enn1-a2 khau3--ah4", True))
         # Commit as Typed writes POJ with no separators; no syllable split is needed.
         self.assertIsNone(checks.roman_problem("tōalângtehsiomē", "toa7-lang5 teh4 sio1-me7", True))
-        self.assertIn("tones", checks.roman_problem("á", "a3", True))
+        self.assertIn("tone 3", checks.roman_problem("á", "a3", True))
+        # An untyped tone is the engine's choice: tsng typed bare may come out tsńg.
+        self.assertIsNone(checks.roman_problem("i tsńg-kah suí-tang-tang", "i1 tsng1 kah4 sui2-tang1-tang1", True))
         self.assertIsNone(checks.roman_problem("á", "a3", False))
         self.assertIn("letters", checks.roman_problem("tsi", "tsit8", False))
 
     def test_letters_only_folds_poj_specials(self):
         self.assertEqual(checks.letters_only("o͘-á kōaⁿ"), "ooakoann")
+        # trace: NFD puts the grave (230) before U+0358 (232): kò͘ must still read koo, tone 3.
+        self.assertEqual(checks.letters_only("ko\u0300\u0358"), "koo")
+        self.assertIsNone(checks.roman_problem("ko\u0300\u0358 a\u0301", "koo3 a2", True))
 
     def test_doubled_commit(self):
         self.assertTrue(checks.is_doubled("台語台語"))
@@ -137,6 +142,7 @@ class FakeBackend:
 
     def __init__(self, folder: Path) -> None:
         self.settings_path = folder / "settings.json"
+        self.write_settings = player.JsonSettings(self.settings_path).write_values
         self.text, self.preedit, self.typed = "", "", ""
 
     def state(self) -> dict:
@@ -214,8 +220,8 @@ class PlanTest(unittest.TestCase):
 
     def test_chord_value_uses_each_platforms_modifier_letters(self):
         # trace: chord.rs modifier_letters — Windows / Linux w c a s, macOS d c o s; `r` = U+0072.
-        self.assertEqual(plan.chord_value("cas", "r", "linux"), "cas|0072")
-        self.assertEqual(plan.chord_value("cas", "r", "macos"), "cos|0072")
+        self.assertEqual(plan.chord_value("cas", "r", plan.FAMILIES["linux"]), "cas|0072")
+        self.assertEqual(plan.chord_value("cas", "r", plan.FAMILIES["macos"]), "cos|0072")
 
     @unittest.skipUnless(HAS_NODE and HAS_CORPUS, "needs node and corpus/taigi-typing")
     def test_same_seed_same_plan_and_linux_never_sets_keyboard_layout(self):

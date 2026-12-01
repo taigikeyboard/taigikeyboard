@@ -14,7 +14,7 @@ settings and user data removed) before and after the run, so settings.json
 is written freely here and never put back.
 
 Writes into --out what player.py writes, plus logs/*.log (the user journal,
-Fcitx5's own output, crash reports).
+Fcitx5's own output) and logs/crash.log (our processes' crash reports).
 """
 
 from __future__ import annotations
@@ -46,7 +46,6 @@ APP_SWITCH_TIMEOUT_S = 2.0
 
 
 class LinuxBackend:
-    settings_path = SETTINGS_PATH
     remaps_keyboard_layout = False
 
     def __init__(self, framework: str, out: Path, session_env: dict[str, str]) -> None:
@@ -54,10 +53,12 @@ class LinuxBackend:
         self.out = out
         self.env = {**os.environ, **session_env}
         self.children: list[subprocess.Popen] = []
+        self.hosts: list[player.LineHost] = []
         self.ticks = os.sysconf("SC_CLK_TCK")
         self.watched: list[tuple[str, int]] = []
         self.samples_taken = 0
         self.started = time.time()
+        self.write_settings = player.JsonSettings(SETTINGS_PATH).write_values
         (out / "logs").mkdir(parents=True, exist_ok=True)
 
     def run(self, command: list[str]) -> subprocess.CompletedProcess:
@@ -106,7 +107,7 @@ class LinuxBackend:
             # Waiting for it to take focus first keeps a late-mapping `other` from
             # stealing focus back from the host.
             self.other = self.spawn_host("soakother")
-            wait_until(lambda: self.ask(self.other, "state").get("focused"), STARTUP_TIMEOUT_S, "the app-switch window to map")
+            wait_until(lambda: self.other.ask("state").get("focused"), STARTUP_TIMEOUT_S, "the app-switch window to map")
             self.host = self.spawn_host("soakhost")
             wait_until(lambda: self.state().get("focused"), STARTUP_TIMEOUT_S, "the soak host window to get keyboard focus")
             wait_until(self.activate, STARTUP_TIMEOUT_S, "the input method to be active on the focused field")
@@ -116,6 +117,8 @@ class LinuxBackend:
         self.children.append(self.keyboard)
 
     def stop(self) -> None:
+        for host in self.hosts:
+            host.close()
         for process in reversed(self.children):
             if process.poll() is None:
                 process.terminate()
@@ -125,22 +128,16 @@ class LinuxBackend:
                     process.kill()
         self.write_coredumps()
 
-    def spawn_host(self, title: str) -> subprocess.Popen:
-        host = subprocess.Popen([sys.executable, str(HOST_SCRIPT), title], env=self.env,
-                                stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
-        self.children.append(host)
+    def spawn_host(self, title: str) -> player.LineHost:
+        host = player.LineHost([sys.executable, str(HOST_SCRIPT), title], env=self.env)
+        self.hosts.append(host)
         return host
 
-    def ask(self, host: subprocess.Popen, command: str) -> dict:
-        host.stdin.write(command + "\n")
-        host.stdin.flush()
-        return json.loads(host.stdout.readline() or "{}")
-
     def state(self) -> dict:
-        return self.ask(self.host, "state")
+        return self.host.ask("state")
 
     def clear(self) -> None:
-        self.ask(self.host, "clear")
+        self.host.ask("clear")
 
     def send(self, command: str) -> None:
         try:
@@ -149,7 +146,7 @@ class LinuxBackend:
             raise player.StepError(str(error)) from None
 
     def refocus(self) -> None:
-        self.ask(self.host, "present")
+        self.host.ask("present")
         time.sleep(0.5)
         if not self.state().get("focused"):
             self.send("chord alt+tab")
@@ -166,7 +163,7 @@ class LinuxBackend:
         self.send(f"chord {'+'.join(mods)}+{key}")
 
     def move(self, at: str) -> bool:
-        return bool(self.ask(self.host, f"move {at}").get("moved"))
+        return bool(self.host.ask(f"move {at}").get("moved"))
 
     def away(self, kind: str) -> None:
         if kind == "ime":
@@ -230,11 +227,13 @@ class LinuxBackend:
         if shutil.which("coredumpctl"):
             listed = subprocess.run(["coredumpctl", "list", "--no-pager", "--since", f"@{int(self.started)}"],
                                     capture_output=True, text=True, check=False)
-            lines += [f"core dump: {line}" for line in listed.stdout.splitlines()[1:] if line.strip()]
+            lines += [line for line in listed.stdout.splitlines()[1:] if line.strip()]
         crash_dir = Path("/var/crash")
         if crash_dir.is_dir():
-            lines += [f"core dump: {report}" for report in crash_dir.glob("*.crash") if report.stat().st_mtime >= self.started]
-        (self.out / "logs" / "coredump.log").write_text("\n".join(lines) + "\n", encoding="utf-8")
+            lines += [str(report) for report in crash_dir.glob("*.crash") if report.stat().st_mtime >= self.started]
+        # Only our processes' crashes: crash.log is every line a failure (checks.py).
+        ours = [line for line in lines if any(name in line for name in (*WATCHED, "ibus-daemon"))]
+        (self.out / "logs" / "crash.log").write_text("\n".join(ours) + "\n", encoding="utf-8")
 
 
 def main(argv: list[str] | None = None) -> int:

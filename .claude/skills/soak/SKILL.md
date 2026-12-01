@@ -13,7 +13,7 @@ Harness: `e2e/soak/` (planner, checks, report, orchestrator, and `player.py`, wh
 | `linux-gnome-ibus` | UTM arm64 Ubuntu, GNOME Wayland + IBus (this Mac) | available |
 | `linux-kde-fcitx5` | VirtualBox amd64 Ubuntu, KDE X11 + Fcitx5, headless on the `win` box | available |
 | `windows` | the maintainer's Windows box (`ssh win`): WPF `TextBox` host in the logged-in session, driver started as a scheduled task | available |
-| `macos` | this Mac, the real `.pkg` | driver not written yet (skipped) |
+| `macos` | this Mac: the real `.pkg`, an AppKit host (`e2e/drivers/macos/soak_host.swift`) posting CGEvents | available |
 
 ## 1. Run
 
@@ -30,6 +30,7 @@ Run it in the background; it prints the report path when done. `--minutes` count
 - **Installs are real and clean.** Before and after the typing, each target is purged (package, `settings.json`, user data) and the build under test installed fresh, so every run starts from the same state and the soak's typing never stays in the learned words. The previous version is not put back (maintainer 2026-12-01). The session's own framework is restarted onto the package; a leftover `/e2e` test-build swap is undone first.
 - A VM that is off is started; unreachable after four minutes → that target is skipped, not failed.
 - **Windows**: the box must be logged in and unlocked; do not use it during the run (every key checks the foreground window: the driver takes focus back for its host, and stops the run when it cannot). `e2e/drivers/windows/install.ps1` uninstalls and installs through `windows/scripts/smoke-installer.ps1` (which reads back what the box was left with), deletes `%APPDATA%\TaigiKeyboard` and `%LOCALAPPDATA%\TaigiKeyboard`, and installs the `.exe`, which registers the TIP from Program Files — replacing a dev registration (`windows/scripts/install-dev.ps1 install` puts the dev build back). The driver refuses to type when the TIP is registered from anywhere else. Needs Python 3 with Pillow on the box.
+- **macOS**: the Mac is unusable for the run (the host takes the foreground; every key checks it still has it) — ask the maintainer before starting. The terminal running the skill needs Accessibility (posting keys) and Screen Recording (screenshots). The clean install removes the input method from `~/Library/Input Methods` (replacing a dev build there — `make -C macos install` puts it back), deletes its `UserDefaults` domain and `~/Library/Application Support/com.siansiansu.inputmethod.TaigiKeyboard`, and installs the `.pkg` into the user's home (no admin rights). Before the first wipe it exports the settings and copies the user data to `<run>/macos/backup/` — nothing restores them automatically. Screenshots cover only the host window and the room around it, over an opaque backdrop window, so nothing else on the maintainer's screen is captured. macOS has no candidate color theme (that axis is skipped), and its global shortcuts live in the KeyboardShortcuts library, which never sees a write from outside the input method: macOS plans press the shipped ⌃⌘C / ⌃⌘P and remap only the composing chords.
 - Prerequisites per VM are the `/e2e` desktop ones (`e2e/drivers/linux-desktop/run.sh` header): autologin, no screen lock, `python3-evdev`, `gnome-screenshot`, passwordless sudo, US keyboard layout, nothing that steals focus. Plans need `node` and `corpus/taigi-typing`; `corpus/taigi-corpus` is optional (opt-in submodule) — without it only the articles and 教典 sentences are drawn.
 
 ## 2. What a run does
@@ -62,10 +63,11 @@ The harness is the floor, not the ceiling (maintainer 2026-12-01: the skill must
    | `roman-mismatch` | toned input, romanization output, the committed syllables differ from the source |
    | `roman-letters-mismatch` / `literal-mismatch` / `tps-literal-mismatch` | letters lost or added (a dropped key) |
    | `process-restarted` | an IME process's pid changed — a crash or a restart |
-   | `log:*` with panic / segfault / core dump | crash evidence |
+   | `crash` | a crash report of an input-method process (the driver's `logs/crash.log`) |
+   | `log:*` with panic / segfault / core dump | crash evidence in a session log |
    | `driver-error` | the harness could not play a step |
 
-3. **`warn` findings** — `rss-growth`, `idle-cpu`, `busy-cpu`, `slow-commit` (> 500 ms from the confirm key to the first change of the field or the composition), `no-hanji`, error lines in the logs. Context, never a verdict alone.
+3. **`warn` findings** — `log:errors` (an error or fault the input method logged, macOS), `rss-growth`, `idle-cpu`, `busy-cpu`, `slow-commit` (> 500 ms from the confirm key to the first change of the field or the composition), `no-hanji`, error lines in the logs. Context, never a verdict alone.
 
 Each finding lists the segment's settings, the clause (source id, title), the edge cases injected and the last 20 steps, plus `shots/s<segment>-c<clause>.png` (the composition just before its commit).
 

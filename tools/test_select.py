@@ -341,7 +341,7 @@ def effects_of(paths: Iterable[str], graph: EngineGraph) -> Effects:
                 "macos",
             }
             effects.macos_archive = True
-        elif path.startswith(("e2e/soak/", "e2e/drivers/linux/soak", "e2e/drivers/windows/")):
+        elif path.startswith(("e2e/soak/", "e2e/drivers/linux/soak", "e2e/drivers/windows/", "e2e/drivers/macos/")):
             effects.python.add("e2e-soak")
         elif top == "e2e":
             effects.python.add("e2e")
