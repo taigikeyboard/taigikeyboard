@@ -1,7 +1,7 @@
 name: Desktop train
 
 # The monthly desktop cut (docs/architecture/release-automation-roadmap.md,
-# Phase 5): 09:00 Asia/Taipei on the 1st, version YYYY.M.0, every platform
+# Phase 5): 09:23 Asia/Taipei on the 1st, version YYYY.M.0, every platform
 # staged on the draft, the draft mirrored to R2 and posted to Discord. desktop-publish.yml
 # publishes the draft on the 5th (Phase 6).
 #
@@ -18,7 +18,10 @@ name: Desktop train
 # signing, no beta, no approval.
 on:
   schedule:
-    - cron: '0 1 1 * *'
+    # 09:23 Asia/Taipei. Off the hour and off multiples of 5 (web.yml says why):
+    # GitHub delays or drops scheduled runs at peak minutes; the 2026-12-01 cut
+    # at '0 1 1 * *' had not started almost two hours later.
+    - cron: '23 1 1 * *'
   workflow_dispatch:
     inputs:
       dry_run:

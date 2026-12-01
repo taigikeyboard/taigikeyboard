@@ -9,7 +9,7 @@ name: Desktop nightly
 on:
   schedule:
     # 00:41 Asia/Taipei. Not a minute on a multiple of 5 (web.yml says why) and
-    # nowhere near the train's 09:00 on the 1st: windows-build.yml cancels an
+    # nowhere near the train's 09:23 on the 1st: windows-build.yml cancels an
     # in-progress run of the same commit, so a hotfix staged at this hour can
     # collide with tonight's build.
     - cron: '41 16 * * *'
