@@ -6,13 +6,13 @@ disable-model-invocation: false
 
 # Desktop soak test
 
-Harness: `e2e/soak/` (planner, checks, report, orchestrator) and `e2e/drivers/linux/soak.py`. Every module's docstring is its contract; read `e2e/soak/plan.py` for the step vocabulary before changing a driver.
+Harness: `e2e/soak/` (planner, checks, report, orchestrator, and `player.py`, which plays a plan on the target) and one backend per platform, `e2e/drivers/<platform>/soak.py`. Every module's docstring is its contract; read `e2e/soak/plan.py` for the step vocabulary and `player.py` `Backend` before writing or changing a driver.
 
 | Target | Where | Status |
 |---|---|---|
 | `linux-gnome-ibus` | UTM arm64 Ubuntu, GNOME Wayland + IBus (this Mac) | available |
 | `linux-kde-fcitx5` | VirtualBox amd64 Ubuntu, KDE X11 + Fcitx5, headless on the `win` box | available |
-| `windows` | the maintainer's Windows box | driver not written yet (skipped) |
+| `windows` | the maintainer's Windows box (`ssh win`): WPF `TextBox` host in the logged-in session, driver started as a scheduled task | available |
 | `macos` | this Mac, the real `.pkg` | driver not written yet (skipped) |
 
 ## 1. Run
@@ -29,6 +29,7 @@ Run it in the background; it prints the report path when done. `--minutes` count
 - **`main`** tests `https://nightly.taigikeyboard.tw/`. Exit 3 means the nightly is behind `origin/main`; the output lists the missing commits. Ask the maintainer: test it anyway (`--accept-stale`) or rebuild (`gh workflow run desktop-nightly.yml -f force=true` uploads to the public nightly bucket — only on their yes), then rerun once the nightly run finishes.
 - **Installs are real and clean.** Before and after the typing, each target is purged (package, `settings.json`, user data) and the build under test installed fresh, so every run starts from the same state and the soak's typing never stays in the learned words. The previous version is not put back (maintainer 2026-12-01). The session's own framework is restarted onto the package; a leftover `/e2e` test-build swap is undone first.
 - A VM that is off is started; unreachable after four minutes → that target is skipped, not failed.
+- **Windows**: the box must be logged in and unlocked; do not use it during the run (every key checks the foreground window: the driver takes focus back for its host, and stops the run when it cannot). `e2e/drivers/windows/install.ps1` uninstalls and installs through `windows/scripts/smoke-installer.ps1` (which reads back what the box was left with), deletes `%APPDATA%\TaigiKeyboard` and `%LOCALAPPDATA%\TaigiKeyboard`, and installs the `.exe`, which registers the TIP from Program Files — replacing a dev registration (`windows/scripts/install-dev.ps1 install` puts the dev build back). The driver refuses to type when the TIP is registered from anywhere else. Needs Python 3 with Pillow on the box.
 - Prerequisites per VM are the `/e2e` desktop ones (`e2e/drivers/linux-desktop/run.sh` header): autologin, no screen lock, `python3-evdev`, `gnome-screenshot`, passwordless sudo, US keyboard layout, nothing that steals focus. Plans need `node` and `corpus/taigi-typing`; `corpus/taigi-corpus` is optional (opt-in submodule) — without it only the articles and 教典 sentences are drawn.
 
 ## 2. What a run does

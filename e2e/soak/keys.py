@@ -100,3 +100,46 @@ def tps_glyphs(tps: str) -> str:
     stays U+0307 over the coda — the display form, which keeps `˙` U+02D9 for
     the neutral tone (engine/phonetics/src/tps.rs TPS_NEUTRAL_MARK)."""
     return tps.replace(" ", "")
+
+
+# windows/crates/taigi-windows-platform/src/layout_remap.rs (macOS twin in
+# SettingsStore): the US position where Dvorak / Colemak type each
+# character. Linux reads the session's XKB layout and never sees
+# `keyboardLayout`, so its driver sends characters as they are.
+DVORAK_ROWS = ("-=qwertyuiop[]asdfghjkl;'zxcvbnm,./", "[]',.pyfgcrl/=aoeuidhtns-;qjkxbmwvz")
+COLEMAK_ROWS = ("qwertyuiop;asdfghjklzxcvbnm", "qwfpgjluy;oarstdhneizxcvbkm")
+
+
+# The US key pairs (unshifted, Shift): every Dvorak and Colemak pair is one of them
+# (layout_remap.rs), so a shifted character maps through its unshifted partner.
+US_SHIFT_PAIRS = dict(zip("`1234567890-=[]\\;',./", '~!@#$%^&*()_+{}|:"<>?'))
+US_UNSHIFT = {shifted: base for base, shifted in US_SHIFT_PAIRS.items()}
+
+
+def us_base(character: str) -> tuple[str, bool]:
+    """(the unshifted character of its US key, whether Shift is held)."""
+    if character.isupper():
+        return character.lower(), True
+    if character in US_UNSHIFT:
+        return US_UNSHIFT[character], True
+    return character, False
+
+
+# The US position where each layout types a character, built once per layout.
+POSITIONS = {name: {typed: position for position, typed in zip(*rows)}
+             for name, rows in (("dvorak", DVORAK_ROWS), ("colemak", COLEMAK_ROWS))}
+
+
+def physical_keys(text: str, layout: str) -> str:
+    """The US-position characters to press so `layout` types `text`."""
+    position_of = POSITIONS.get(layout)
+    if position_of is None:
+        return text
+    out = []
+    for character in text:
+        base, shifted = us_base(character)
+        position = position_of.get(base, base)
+        if shifted:
+            position = position.upper() if position.isalpha() else US_SHIFT_PAIRS.get(position, position)
+        out.append(position)
+    return "".join(out)

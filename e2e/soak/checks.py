@@ -1,7 +1,7 @@
 """Judges a soak run: every `read` event the driver logged against the check
 its plan step carried, plus the resource samples and the logs.
 
-Runs on the Mac after the run (needs node for convert.mjs). Input is a
+Runs on the Mac after the run. Input is a
 platform's run dir as the driver leaves it:
 
   events.jsonl   `segment`, `window`, `error` and `read` events; a read
@@ -58,28 +58,32 @@ def letters_only(text: str) -> str:
     return "".join(c for c in text.lower() if "a" <= c <= "z")
 
 
-def typed_tones(tl_num: str) -> list[tuple[str, str]]:
-    """(letters, tone) per syllable, lowercased; the tone is "" where nothing
-    was typed for it (tones 1 / 4 and the neutral tone, keys.py)."""
-    return [(letters, "" if neutral or tone in ("", "1", "4") else tone)
-            for letters, tone, neutral in keys.split_syllables(tl_num)]
+# Combining mark → tone (engine/phonetics/src/tables.rs: TL and POJ share them,
+# tone 9 is U+0306 in POJ and U+030B in TL).
+MARK_TONES = {"\u0301": "2", "\u0300": "3", "\u0302": "5", "\u030c": "6", "\u0304": "7", "\u030d": "8",
+              "\u0306": "9", "\u030b": "9"}
 
 
-def roman_problem(committed_tl: str, expected_tl: str, toned: bool) -> str | None:
-    """Why a romanization commit does not match its source, or None. Letters
-    are compared as one string — the engine's syllable split may differ from
-    the source's (ti-an / tian); tones only on syllables whose tone key was
-    typed, and only when both sides split the same way."""
-    if letters_only(committed_tl) != letters_only(expected_tl):
-        return f"letters {letters_only(committed_tl)!r}, source {letters_only(expected_tl)!r}"
-    if not toned:
-        return None
-    got, want = typed_tones(committed_tl), typed_tones(expected_tl)
-    if [letters for letters, _ in got] != [letters for letters, _ in want]:
-        return None
-    for (letters, tone_got), (_, tone_want) in zip(got, want):
-        if tone_want and tone_got != tone_want:
-            return f"{letters} typed with tone {tone_want}, written with tone {tone_got or '1/4'}"
+def written_tones(text: str) -> list[str]:
+    """The tone of every marked syllable, in order. A syllable carries at most
+    one tone mark, so the order of the marks is the order of the syllables."""
+    return [MARK_TONES[c] for c in unicodedata.normalize("NFD", text) if c in MARK_TONES]
+
+
+def typed_tones(spelling: str) -> list[str]:
+    """The tones a typist marks in a digit-tone spelling: not 1 / 4 (no mark)
+    nor the neutral tone (keys.py types none)."""
+    return [tone for _, tone, neutral in keys.split_syllables(spelling) if tone not in ("", "1", "4") and not neutral]
+
+
+def roman_problem(committed: str, expected: str, toned: bool) -> str | None:
+    """Why a romanization commit does not match its source, or None. Both are
+    in the typed system; letters are compared as one string (the engine's word
+    split need not be the source's), tones as the sequence of marks."""
+    if letters_only(committed) != letters_only(expected):
+        return f"letters {letters_only(committed)!r}, source {letters_only(expected)!r}"
+    if toned and written_tones(committed) != typed_tones(expected):
+        return f"tones {' '.join(written_tones(committed))}, typed {' '.join(typed_tones(expected))}"
     return None
 
 
@@ -92,11 +96,7 @@ def check_reads(events: list[dict]) -> tuple[list[Finding], dict]:
     reads = [e for e in events if e.get("t") == "read"]
     findings: list[Finding] = []
     stats = {"reads": len(reads), "passed": 0, "by_kind": {}}
-    # Romanization commits are converted to TL in one batch.
-    roman = [(i, e) for i, e in enumerate(reads) if e["check"].get("kind") in ("roman", "literal")]
-    converted = dict(zip((i for i, _ in roman), (c["tl_num"] for c in keys.convert([(e["text"], e["check"]["system"]) for _, e in roman]))))
-
-    for i, event in enumerate(reads):
+    for event in reads:
         check, text, preedit = event["check"], event.get("text", ""), event.get("preedit", "")
         kind = check.get("kind", "clean")
         where = {"segment": event.get("segment"), "clause": event.get("clause"), "step": event.get("step")}
@@ -123,13 +123,12 @@ def check_reads(events: list[dict]) -> tuple[list[Finding], dict]:
         elif kind == "roman":
             if not text:
                 fail("nothing-committed", "confirm wrote nothing")
-            elif problem := roman_problem(converted[i], check["expected_tl"], check.get("toned", False)):
+            elif problem := roman_problem(text, check["expected"], check.get("toned", False)):
                 fail("roman-mismatch", f"wrote {text!r}: {problem}")
         elif kind == "literal":
             # Commit as Typed writes the keys as typed (Telex tone letters
             # included) or their marked spelling; either way no letter is lost.
-            if letters_only(text) != letters_only(check["typed"]) and \
-                    letters_only(converted[i]) != letters_only(check["expected_tl"]):
+            if letters_only(text) not in (letters_only(check["typed"]), letters_only(check["expected"])):
                 fail("literal-mismatch", f"Commit as Typed wrote {text!r}; typed {check['typed']!r}")
         elif kind == "tps_literal":
             if text.replace(" ", "") != check["expected"]:
