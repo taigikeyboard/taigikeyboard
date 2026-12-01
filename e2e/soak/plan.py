@@ -201,13 +201,22 @@ def settings_for(combo: dict[str, str], family: Family, rng: random.Random) -> d
     if combo.get("candidateColorTheme") == "custom":
         for key in ("candidateTextColor", "candidateSelectedTextColor", "candidateBackgroundColor", "candidateSelectedBackgroundColor"):
             values[key] = random_color(rng)
-    remapped = combo["shortcuts"] == "remapped"
-    for action, (letters, key) in REMAPPED_COMPOSING.items():
-        values[f"composingShortcut.{action}"] = chord_value(letters, key, family) if remapped else None
-    if family.global_remappable:
-        for action, (letters, key) in REMAPPED_GLOBAL.items():
-            values[f"globalShortcut.{action}"] = chord_value(letters, key, family) if remapped else None
+    values |= shipped_shortcuts(family)
+    if combo["shortcuts"] == "remapped":
+        for action, (letters, key) in REMAPPED_COMPOSING.items():
+            values[f"composingShortcut.{action}"] = chord_value(letters, key, family)
+        if family.global_remappable:
+            for action, (letters, key) in REMAPPED_GLOBAL.items():
+                values[f"globalShortcut.{action}"] = chord_value(letters, key, family)
     return values
+
+
+def shipped_shortcuts(family: Family) -> dict:
+    """Every shortcut a plan may remap, at null = removed = the shipped chord."""
+    names = [f"composingShortcut.{action}" for action in REMAPPED_COMPOSING]
+    if family.global_remappable:
+        names += [f"globalShortcut.{action}" for action in REMAPPED_GLOBAL]
+    return dict.fromkeys(names)
 
 
 class Planner:
@@ -341,7 +350,8 @@ class Planner:
         """How the composition ends, and what the read afterwards expects."""
         mode = combo["inputMode"]
         exact = clause.exact and not interrupted
-        loose = {"kind": "clean"}
+        # After an interrupt the composition may be gone, so a digit can land as text (checks.py).
+        loose = {"kind": "clean", "interrupted": True} if interrupted else {"kind": "clean"}
         roll = self.rng.random()
         if roll < self.profile["literal"]:
             edges.append("literal")
@@ -349,7 +359,7 @@ class Planner:
                 check = {"kind": "tps_literal", "expected": keys.tps_glyphs(converted["tps"])} if exact else loose
             else:
                 check = {"kind": "literal", "typed": "".join(chunks), "expected": self.spelling(converted, mode)} \
-                    if not interrupted else loose
+                    if not interrupted else {**loose, "as_typed": True}
             return [{"t": "read", "press": {"name": "enter", "shift": True}, "check": check}]
         if roll < self.profile["literal"] + self.profile["browse"]:
             edges.append("browse-pick")
@@ -491,6 +501,20 @@ def validate_segment(segment: dict) -> None:
             raise ValueError(f"{name}: every clause ends with a `read` step")
 
 
+def with_shipped_shortcuts(segment: dict, family: Family) -> dict:
+    """An agent segment that leaves a shortcut out gets the shipped one, not
+    whatever remap the segment before it left (a settings step merges: an
+    inherited Ctrl+N Next Candidate turns Tab into the host's key)."""
+    shipped = shipped_shortcuts(family)
+    settings = [dict(step) for step in segment["settings"]]
+    first = next((step for step in settings if step["t"] == "settings"), None)
+    if first is None:
+        settings.insert(0, {"t": "settings", "values": shipped})
+    else:
+        first["values"] = {**shipped, **first["values"]}
+    return {**segment, "settings": settings}
+
+
 def build(platform: str, minutes: float, seed: int, extra_segments: list[dict] | None = None) -> dict:
     """`extra_segments` = segments the running agent wrote itself (plan step
     vocabulary, `settings` + `clauses`); each lands at a random place in the
@@ -515,7 +539,7 @@ def build(platform: str, minutes: float, seed: int, extra_segments: list[dict] |
     for extra in extra_segments or []:
         validate_segment(extra)
         at = planner.rng.randrange(0, len(segments) // 2 + 1)
-        segments.insert(at, {"combo": {"extra": extra.get("name", "agent")}, **extra})
+        segments.insert(at, {"combo": {"extra": extra.get("name", "agent")}, **with_shipped_shortcuts(extra, planner.family)})
     for index, segment in enumerate(segments):
         segment["id"] = index
     return {

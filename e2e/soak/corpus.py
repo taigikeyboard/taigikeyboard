@@ -39,6 +39,10 @@ CLAUSE_SPLIT = re.compile(r"[，。；：！？,.;:!?「」『』（）()\n]+")
 SYLLABLE = re.compile(r"[^\W\d_]+\d?", re.UNICODE)
 ROMAN_ONLY = re.compile(r"^[A-Za-z0-9\u00c0-\u024f\u1e00-\u1eff\u0300-\u036f\u0358\u207f\u1d3a\s'-]+$")
 MIN_SYLLABLES, MAX_SYLLABLES = 2, 12
+# ASCII POJ writes the nasal ⁿ as a capital N after the vowel (`seN`, `koh-iuN7`,
+# `hoNh`); the converter reads only ⁿ, so the plan would type `sen` / `iun`.
+# Lowercase vowels only: all-caps titles (`TIUN`, `AN-HIOH`) stay as written.
+ASCII_POJ_NASAL = re.compile(r"(?<=[aeiou\u0300-\u036f])N(?=h?(?![A-Za-z]))")
 # taigi-corpus sources with full romanization: (file, field, from-system).
 # `text` = the document is romanization; `parallel_poj` = metadata field.
 CORPUS_SOURCES = (
@@ -149,7 +153,10 @@ def corpus_clauses(rng: random.Random) -> list[Clause]:
                 continue
             roman = document.get("text", "") if field == "text" else metadata.get(field, "")
             title = str(metadata.get("title", ""))
-            for index, clause in enumerate(clauses_of(roman or "")):
+            roman = roman or ""
+            if system == "poj":
+                roman = ASCII_POJ_NASAL.sub("ⁿ", roman)
+            for index, clause in enumerate(clauses_of(roman)):
                 if typeable(clause):
                     out.append(Clause("corpus", f"{file_name}#{document['id']}:{index}", title, clause, system, "", False))
     return out

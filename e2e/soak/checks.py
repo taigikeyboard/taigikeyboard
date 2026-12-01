@@ -36,6 +36,9 @@ LOG_FATAL = re.compile(r"panic|segfault|core dump|SIGSEGV|SIGABRT", re.I)
 LOG_PROBLEM = re.compile(rf"{LOG_FATAL.pattern}|\berror\b|\bcritical\b|assert", re.I)
 # A session log holds every app's lines; only ours count.
 LOG_OURS = re.compile(r"taigi|ibus|fcitx", re.I)
+# A tone digit after a letter / Hanji (combining marks allowed) reached the document.
+# Warn after an interrupt: with no composition a Telex slot digit lands as text (keys/intent.rs).
+TONE_DIGIT_AFTER_LETTER = re.compile(r"[^\W\d_][\u0300-\u036f]*\d")
 
 
 @dataclass
@@ -135,6 +138,8 @@ def check_reads(events: list[dict]) -> tuple[list[Finding], dict]:
                 fail("tone-digit-leak", f"digit in committed {text!r}")
             elif kind == "hanji" and not analyze.is_hanji(text):
                 fail("no-hanji", f"Hanji output wrote no Hanji: {text!r}", "warn")
+        elif kind in ("clean", "roman") and not check.get("as_typed") and TONE_DIGIT_AFTER_LETTER.search(text):
+            fail("tone-digit-leak", f"tone digit in committed {text!r}", "warn" if check.get("interrupted") else "fail")
         elif kind == "roman":
             if not text:
                 fail("nothing-committed", "confirm wrote nothing")
