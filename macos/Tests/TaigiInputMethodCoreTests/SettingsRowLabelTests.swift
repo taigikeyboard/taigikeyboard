@@ -57,23 +57,36 @@ final class SettingsRowLabelTests: XCTestCase {
     }
 
     func testSettingsPanes_fitDetailWidthAcrossAllProductionLanguages() {
-        let states: [(inputMode: InputMode, toneScheme: ToneInputScheme)] = [
-            (.tl, .telex),
-            (.tps, .standard),
+        // The color theme varies with the state: Default draws the theme row
+        // alone, Custom adds Translucent Background and the four color rows.
+        // Manage Fonts is laid out on both sides of its switch: Romanization
+        // adds Same as Hanji.
+        let states: [(inputMode: InputMode, toneScheme: ToneInputScheme, theme: CandidateColorTheme)] = [
+            (.tl, .telex, .default),
+            (.tps, .standard, .custom),
         ]
         for lang in DisplayLanguage.productionLanguages {
             let store = makeStore(lang)
             for state in states {
                 userDefaults.set(state.inputMode.rawValue, forKey: SettingsStore.Keys.inputMode.name)
                 userDefaults.set(state.toneScheme.rawValue, forKey: SettingsStore.Keys.toneInputScheme.name)
+                userDefaults.set(state.theme.rawValue, forKey: SettingsStore.Keys.candidateColorTheme.name)
+                let context = "\(lang.tag)-\(state.inputMode.rawValue)"
 
-                assertFitsDetailWidth(GeneralSettingsView(), store: store, context: "general-\(lang.tag)-\(state.inputMode.rawValue)")
-                assertFitsDetailWidth(AppearanceSettingsView(), store: store, context: "appearance-\(lang.tag)-\(state.inputMode.rawValue)")
+                assertFitsDetailWidth(GeneralSettingsView(), store: store, context: "general-\(context)")
+                assertFitsDetailWidth(AppearanceSettingsView(), store: store, context: "appearance-\(context)")
                 assertFitsDetailWidth(
                     CustomDictionaryPage(client: FakeUserDataClient()),
                     store: store,
-                    context: "customDict-\(lang.tag)-\(state.inputMode.rawValue)",
+                    context: "customDict-\(context)",
                 )
+                for target in FontTarget.allCases {
+                    assertFitsDetailWidth(
+                        FontManagementPage(target: target),
+                        store: store,
+                        context: "fonts-\(target)-\(context)",
+                    )
+                }
             }
         }
     }

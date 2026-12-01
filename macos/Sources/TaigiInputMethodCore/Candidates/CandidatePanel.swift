@@ -93,6 +93,9 @@ final class CandidatePanel: CandidatePresenter {
         // with is resolved as it is built.
         panel.slotKeySet = content.slotKeySet
         panel.leadCellIsUnkeyed = content.leadCellIsUnkeyed
+        // Before the cells too: the swap shortcut repaints through here, and
+        // it decides which typeface each line of a paired cell is set in.
+        panel.adoptSwap(from: settings.candidateMetrics.arranged(panel.configuredMetrics.cellArrangement))
         panel.rerender(content.cells, selecting: content.selectedIndex)
     }
 

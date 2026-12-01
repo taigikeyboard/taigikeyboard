@@ -93,9 +93,10 @@ struct CandidateColors: Equatable, Hashable, Sendable {
 
     /// `#RRGGBB` (or `RRGGBB`) as `0xRRGGBB`, nil for anything else.
     /// CROSS-PLATFORM INVARIANT — desktop-core `keys::rgb_from_stored`.
+    /// Trimmed of all surrounding whitespace, newlines included, and of
+    /// every leading `#`, as Rust's `trim().trim_start_matches('#')` is.
     static func rgb(fromStored text: String) -> UInt32? {
-        let trimmed = text.trimmingCharacters(in: .whitespaces)
-        let hex = trimmed.hasPrefix("#") ? String(trimmed.dropFirst()) : trimmed
+        let hex = String(text.trimmingCharacters(in: .whitespacesAndNewlines).drop { $0 == "#" })
         guard hex.count == 6, hex.allSatisfy(\.isHexDigit) else { return nil }
         return UInt32(hex, radix: 16)
     }
@@ -181,9 +182,10 @@ struct CandidateAppearance: Equatable, Sendable {
     /// `CANDIDATE_HIGHLIGHT_FILL_RANGE`.
     static let highlightFillRange: ClosedRange<Int> = 0 ... 100
 
-    /// Whether the text in a one-script cell is Hanji — Linux's `is_cjk`
-    /// (`taigikeyboard-popup` `layout.rs`): any scalar from CJK Radicals
-    /// Supplement up, which takes in Bopomofo as well.
+    /// Whether the text in a one-script cell is Hanji: any scalar from CJK
+    /// Radicals Supplement up, which takes in Bopomofo as well.
+    /// CROSS-PLATFORM INVARIANT — mirrors Linux's `is_cjk`
+    /// (`taigikeyboard-popup` `layout.rs`).
     static func isCJK(_ text: String) -> Bool {
         text.unicodeScalars.contains { $0.value >= 0x2E80 }
     }

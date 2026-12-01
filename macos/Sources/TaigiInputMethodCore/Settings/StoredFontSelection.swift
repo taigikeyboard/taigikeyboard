@@ -43,6 +43,25 @@ enum StoredFontSelection: Hashable {
         }
     }
 
+    /// Decodes the romanization's four keys, or nil while none was picked —
+    /// `romanFontType` absent or empty, so both scripts draw in the Hanji
+    /// typeface. The one decoder `SettingsStore.storedRomanFontSelection` and
+    /// `FontManagementPage` share.
+    static func roman(
+        fontType: String?,
+        customFontFile: String?,
+        installedFontFamily: String?,
+        installedFontFace: String?,
+    ) -> StoredFontSelection? {
+        guard let fontType, !fontType.isEmpty else { return nil }
+        return StoredFontSelection(
+            fontType: fontType,
+            customFontFile: customFontFile ?? "",
+            installedFontFamily: installedFontFamily ?? "",
+            installedFontFace: installedFontFace ?? "",
+        )
+    }
+
     /// What `fontType` holds for this selection.
     var fontType: String {
         switch self {

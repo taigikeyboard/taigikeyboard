@@ -238,8 +238,10 @@ through `Prepare` (`macos-desktop-core-roadmap.md` P6).
   (`candidateCornerRadius`), the highlight fill (`candidateHighlightFill`, five
   steps 0–100: 100 meets the window's edge, 0 is the text's own box) and the
   color theme (`candidateColorTheme`; Sakura … Catppuccin are desktop-core's
-  swatches, Custom reveals four colors, a theme paints an opaque backdrop and
-  forces the appearance its background reads as). Default is the native
+  swatches, Custom reveals four colors; a theme paints an opaque backdrop —
+  or, with Translucent Background on (`candidateTranslucentBackground`,
+  macOS-only), tints the native material with it — and forces the appearance
+  its background reads as). Default is the native
   window, and every chrome row left untouched keeps it — the air follows the
   primary size, the corners and highlight are the generation's own, the colors
   the system's (`CandidateAppearance`) — so the rows show the native value

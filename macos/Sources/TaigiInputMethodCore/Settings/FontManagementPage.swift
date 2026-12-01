@@ -29,7 +29,7 @@ private struct FontRow: Identifiable {
 /// every install had before the two were split (`fontType` and its three
 /// companions); romanization's has its own four keys and, until one is
 /// picked, draws in Hanji's (`SettingsStore.Keys.romanFontType`).
-private enum FontTarget: CaseIterable {
+enum FontTarget: CaseIterable {
     case hanji
     case roman
 
@@ -76,19 +76,32 @@ struct FontManagementPage: View {
     @AppStorage(SettingsStore.Keys.installedFontFace.name)
     private var installedFontFace = SettingsStore.Keys.installedFontFace.defaultValue
 
+    /// The romanization's four keys, optional: absent is "none picked", and
+    /// writing nil removes the key rather than storing an empty string, as
+    /// `SettingsStore.setStoredRomanFontSelection(nil)` does.
     @AppStorage(SettingsStore.Keys.romanFontType.name)
-    private var romanFontType = SettingsStore.Keys.romanFontType.defaultValue
+    private var romanFontType: String?
 
     @AppStorage(SettingsStore.Keys.romanCustomFontFile.name)
-    private var romanCustomFontFile = SettingsStore.Keys.romanCustomFontFile.defaultValue
+    private var romanCustomFontFile: String?
 
     @AppStorage(SettingsStore.Keys.romanInstalledFontFamily.name)
-    private var romanInstalledFontFamily = SettingsStore.Keys.romanInstalledFontFamily.defaultValue
+    private var romanInstalledFontFamily: String?
 
     @AppStorage(SettingsStore.Keys.romanInstalledFontFace.name)
-    private var romanInstalledFontFace = SettingsStore.Keys.romanInstalledFontFace.defaultValue
+    private var romanInstalledFontFace: String?
 
-    @State private var target: FontTarget = .hanji
+    @State private var target: FontTarget
+
+    /// `target` opens the switch on that side — Hanji, as the window opens it,
+    /// unless a test lays out the other.
+    init(target: FontTarget) {
+        _target = State(initialValue: target)
+    }
+
+    init() {
+        self.init(target: .hanji)
+    }
 
     @State private var customFonts: [CustomFont] = []
     @State private var installedFamilies: [String] = []
@@ -134,6 +147,18 @@ struct FontManagementPage: View {
                 }
                 .pickerStyle(.segmented)
                 .labelsHidden()
+                // The way back to drawing in the Hanji typeface: on clears the
+                // romanization's keys, off gives it the Hanji typeface as its
+                // own to change from. Picking a row turns it off, since that
+                // stores a typeface of its own.
+                if target == .roman {
+                    Toggle(isOn: Binding(
+                        get: { romanStored == nil },
+                        set: { romanStored = $0 ? nil : hanjiStored },
+                    )) {
+                        SettingsRowLabel(titleKey: .desktopRomanFontSameAsHanji)
+                    }
+                }
                 if selectedRow == nil {
                     // The file or family the preference names is gone or will
                     // not activate. Said rather than silently corrected: the
@@ -282,17 +307,16 @@ struct FontManagementPage: View {
     /// was picked (`SettingsStore.storedRomanFontSelection`).
     private var romanStored: StoredFontSelection? {
         get {
-            guard !romanFontType.isEmpty else { return nil }
-            return StoredFontSelection(
+            .roman(
                 fontType: romanFontType, customFontFile: romanCustomFontFile,
                 installedFontFamily: romanInstalledFontFamily, installedFontFace: romanInstalledFontFace,
             )
         }
         nonmutating set {
-            romanFontType = newValue?.fontType ?? ""
-            romanCustomFontFile = newValue?.customFontFile ?? ""
-            romanInstalledFontFamily = newValue?.installedFontFamily ?? ""
-            romanInstalledFontFace = newValue?.installedFontFace ?? ""
+            romanFontType = newValue?.fontType
+            romanCustomFontFile = newValue?.customFontFile
+            romanInstalledFontFamily = newValue?.installedFontFamily
+            romanInstalledFontFace = newValue?.installedFontFace
         }
     }
 

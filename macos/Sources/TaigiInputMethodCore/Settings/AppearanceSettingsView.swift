@@ -153,12 +153,12 @@ struct AppearanceSettingsView: View {
                 )
                 AppearanceNumberRow(
                     titleKey: .desktopCandidateWindowPadding,
-                    value: native($padding, Int(metrics.horizontalPadding)),
+                    value: binding($padding, defaultingTo: Self.inChromeRange(Int(metrics.horizontalPadding))),
                     range: CandidateAppearance.chromeRange,
                 )
                 AppearanceNumberRow(
                     titleKey: .desktopCandidateCornerRadius,
-                    value: native($cornerRadius, Self.nativeCornerRadius(of: metrics)),
+                    value: binding($cornerRadius, defaultingTo: Self.nativeCornerRadius(of: metrics)),
                     range: CandidateAppearance.chromeRange,
                 )
                 // A pop-up, not a number row like its neighbours: the native
@@ -205,10 +205,18 @@ struct AppearanceSettingsView: View {
                     }
                 }
                 if colorTheme == .custom {
-                    colorRow(.desktopCandidateTextColor, $textColor)
-                    colorRow(.desktopCandidateSelectedTextColor, $selectedTextColor)
-                    colorRow(.desktopCandidateBackgroundColor, $backgroundColor)
-                    colorRow(.desktopCandidateSelectedBackgroundColor, $selectedBackgroundColor)
+                    colorRow(.desktopCandidateTextColor, SettingsStore.Keys.candidateTextColor, $textColor)
+                    colorRow(
+                        .desktopCandidateSelectedTextColor,
+                        SettingsStore.Keys.candidateSelectedTextColor,
+                        $selectedTextColor,
+                    )
+                    colorRow(.desktopCandidateBackgroundColor, SettingsStore.Keys.candidateBackgroundColor, $backgroundColor)
+                    colorRow(
+                        .desktopCandidateSelectedBackgroundColor,
+                        SettingsStore.Keys.candidateSelectedBackgroundColor,
+                        $selectedBackgroundColor,
+                    )
                 }
             }
 
@@ -225,7 +233,7 @@ struct AppearanceSettingsView: View {
     /// A stored-or-native number as one binding: reads the stored value, or
     /// `fallback` — the native value on screen — while none is stored; writes
     /// store it, which is the step away from native.
-    private func native(_ stored: Binding<Int?>, _ fallback: Int) -> Binding<Int> {
+    private func binding(_ stored: Binding<Int?>, defaultingTo fallback: Int) -> Binding<Int> {
         Binding(
             get: { stored.wrappedValue ?? fallback },
             set: { stored.wrappedValue = $0 },
@@ -236,26 +244,39 @@ struct AppearanceSettingsView: View {
     /// native padding and radius. The typefaces are left out on purpose: they
     /// cost a Core Text lookup per render, and move the native radius only
     /// for a face the user brought whose line box outgrows its point size —
-    /// a capsule a point or so rounder than the row then reads.
+    /// a capsule a point or so rounder than the row then reads. Resolved for
+    /// the cells the display mode shows, as the window resolves them
+    /// (`CandidateMetrics.forContent(hasAnnotations:)`): only Hanji–Romanization
+    /// Pairing has a second line, so the others round an inline row.
     private var nativeMetrics: CandidateMetrics {
         CandidateMetrics(
             appearance: SettingsStore().candidateAppearance,
             cellArrangement: candidateLayout.cellArrangement,
         )
+        .forContent(hasAnnotations: candidateDisplayMode == .sideBySide)
     }
 
     /// The radius the native window rounds to now, as the row shows it.
     private static func nativeCornerRadius(of metrics: CandidateMetrics) -> Int {
-        let radius = Int(metrics.containerCornerRadius(for: CandidateWindowStyle.systemStyle).rounded())
-        return min(max(radius, CandidateAppearance.chromeRange.lowerBound), CandidateAppearance.chromeRange.upperBound)
+        inChromeRange(Int(metrics.containerCornerRadius(for: CandidateWindowStyle.systemStyle).rounded()))
     }
 
-    /// One of Custom's four color rows, bound to its `#RRGGBB` key.
-    private func colorRow(_ titleKey: StringKey, _ stored: Binding<String>) -> some View {
+    /// A native value held to what the padding and radius rows allow: the
+    /// padding that follows a 48pt primary size is past their top.
+    private static func inChromeRange(_ value: Int) -> Int {
+        min(max(value, CandidateAppearance.chromeRange.lowerBound), CandidateAppearance.chromeRange.upperBound)
+    }
+
+    /// One of Custom's four color rows, bound to its `#RRGGBB` key. A stored
+    /// value that is not six hex digits shows as the key's default — the
+    /// color the candidate window paints for it (`SettingsStore
+    /// .customCandidateColors`).
+    private func colorRow(_ titleKey: StringKey, _ key: SettingsKey<String>, _ stored: Binding<String>) -> some View {
         ColorPicker(
             selection: Binding(
                 get: {
-                    let rgb = CandidateColors.rgb(fromStored: stored.wrappedValue) ?? 0
+                    let rgb = CandidateColors.rgb(fromStored: stored.wrappedValue)
+                        ?? CandidateColors.rgb(fromStored: key.defaultValue) ?? 0
                     return Color(nsColor: CandidateColors.color(rgb))
                 },
                 set: { color in

@@ -711,6 +711,20 @@
         "ja": "ローマ字のフォント"
       }
     },
+    "romanFontSameAsHanji": {
+      "comment": "macOS Manage Fonts, under the Romanization side of the switch: on, the romanization draws in the Hanji typeface (no romanization typeface stored); off, it keeps one of its own. 佮 kah, 漢字 hàn-jī, 仝款 kāng-khuán: Kautian main readings. TL/POJ pending USER proofread.",
+      "scope": {
+        "platforms": ["macos"],
+        "surfaces": ["host"]
+      },
+      "values": {
+        "hanji": "佮漢字仝款",
+        "tailo": "Kah Hàn-jī kāng-khuán",
+        "poj": "Kah Hàn-jī kāng-khoán",
+        "en": "Same as Hanji",
+        "ja": "漢字と同じ"
+      }
+    },
     "candidateCornerRadius": {
       "comment": "Linux / macOS Appearance row: the candidate window's corner radius, in px (points on macOS). Zero is square.",
       "scope": {

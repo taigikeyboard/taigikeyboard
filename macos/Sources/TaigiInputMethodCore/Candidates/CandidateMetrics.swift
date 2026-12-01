@@ -199,7 +199,13 @@ struct CandidateMetrics: Equatable, Sendable {
     /// generation's native one. Unclamped, like `tahoeContainerCornerRadius`.
     func containerCornerRadius(for style: CandidateWindowStyle) -> CGFloat {
         if let radius = appearance.cornerRadius {
-            return radius
+            // Capped at half the highlight's height, as Linux caps it
+            // (`taigikeyboard-popup` `paint.rs` `capped_radius`): a larger
+            // window corner would outgrow the highlight, which could then no
+            // longer share its center (`highlightCornerRadius`). Only a radius
+            // the user set; the native corners are each generation's own.
+            let highlightHeight = itemHeight - 2 * (highlightInset(for: style) ?? 0)
+            return min(radius, max(0, highlightHeight / 2))
         }
         return switch style {
         case .sequoia: Self.sequoiaCornerRadius
@@ -221,7 +227,10 @@ struct CandidateMetrics: Equatable, Sendable {
     func highlightInset(for style: CandidateWindowStyle) -> CGFloat? {
         if let fill = appearance.highlightFill {
             let clamped = CGFloat(min(max(fill, 0), 100))
-            return ((100 - clamped) / 100 * verticalPadding / 2).rounded()
+            // Rounded down: at fill 0 the two insets must not take more than
+            // the cell's air, or the highlight would be shorter than the text
+            // it sits behind on an odd vertical padding.
+            return ((100 - clamped) / 100 * verticalPadding / 2).rounded(.down)
         }
         return switch style {
         case .sequoia: nil
@@ -350,19 +359,39 @@ struct CandidateMetrics: Equatable, Sendable {
             // are given their own measured line box instead. Bundled
             // selections keep the arithmetic they shipped with, exactly. With
             // two typefaces, either can lead a row, so the row holds both.
+            // The two lines share a baseline, so the row is sized from the
+            // larger of the two sizes (Linux: the shared-baseline box,
+            // `taigikeyboard-popup` `layout.rs`); a secondary size at or below
+            // the primary leaves every former step's row as it was.
+            let lineSize = max(primarySize, secondarySize)
             if faces.contains(where: \.requiresLineBoxMeasurement) {
-                let lineBox = faces.map { Self.lineHeight(of: $0.font(ofSize: primarySize)) }.max() ?? 0
-                itemHeight = (max(primarySize, lineBox) + padding).rounded(.up)
+                let lineBox = Self.maxLineHeight(of: faces, ofSize: lineSize)
+                itemHeight = (max(lineSize, lineBox) + padding).rounded(.up)
             } else {
-                itemHeight = primarySize + padding
+                itemHeight = lineSize + padding
             }
         case .stacked:
             // Either typeface can be on either line, so each line holds the
             // taller of the two at its size.
-            let leading = faces.map { Self.lineHeight(of: $0.font(ofSize: primarySize)) }.max() ?? 0
-            let second = faces.map { Self.lineHeight(of: $0.font(ofSize: secondarySize)) }.max() ?? 0
+            let leading = Self.maxLineHeight(of: faces, ofSize: primarySize)
+            let second = Self.maxLineHeight(of: faces, ofSize: secondarySize)
             itemHeight = (leading + second + stackedLineGap + padding).rounded(.up)
         }
+    }
+
+    /// The same metrics with `hanjiLeads` as the swap now stands — which
+    /// typeface each line of a paired cell is set in, and nothing else: no
+    /// size, padding or height reads it, so an open window can take it
+    /// without being rebuilt (`CandidateBasePanel.adoptSwap(from:)`).
+    func withHanjiLeads(_ hanjiLeads: Bool) -> CandidateMetrics {
+        var appearance = appearance
+        appearance.hanjiLeads = hanjiLeads
+        return CandidateMetrics(
+            appearance: appearance,
+            fontSelection: fontSelection,
+            romanFontSelection: romanFontSelection,
+            cellArrangement: cellArrangement,
+        )
     }
 
     /// The same sizes, resolved for a layout that arranges its cells
@@ -385,6 +414,11 @@ struct CandidateMetrics: Equatable, Sendable {
     func forContent(hasAnnotations: Bool) -> CandidateMetrics {
         guard cellArrangement == .stacked, !hasAnnotations else { return self }
         return arranged(.inline)
+    }
+
+    /// The tallest line box any of `faces` draws in at `size`.
+    private static func maxLineHeight(of faces: [CandidateFontSelection], ofSize size: CGFloat) -> CGFloat {
+        faces.map { lineHeight(of: $0.font(ofSize: size)) }.max() ?? 0
     }
 
     /// The line box `font` draws in — AppKit's own answer rather than

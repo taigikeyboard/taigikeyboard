@@ -215,14 +215,22 @@ final class CandidateItemView: NSView {
         annotationZeroWidthConstraint = zeroWidth
         primaryColumnWidthConstraint = columnWidth
 
+        // The larger line is centred and the other sits on its baseline: the
+        // larger one's box holds the smaller's, so the pair stays inside the
+        // row `CandidateMetrics.itemHeight` sizes from the larger size. A
+        // secondary size at or below the primary — every former size step —
+        // centres the candidate, as the cell always did.
+        let annotationLeads = metrics.annotationFontSize > metrics.candidateFontSize
+        let centred = annotationLeads ? annotationLabel : candidateLabel
+        let following = annotationLeads ? candidateLabel : annotationLabel
         NSLayoutConstraint.activate([
             candidateLabel.leadingAnchor.constraint(
                 equalTo: indexLabel.trailingAnchor, constant: metrics.indexCandidateGap,
             ),
-            candidateLabel.centerYAnchor.constraint(equalTo: centerYAnchor),
+            centred.centerYAnchor.constraint(equalTo: centerYAnchor),
             columnWidth,
             gap,
-            annotationLabel.firstBaselineAnchor.constraint(equalTo: candidateLabel.firstBaselineAnchor),
+            following.firstBaselineAnchor.constraint(equalTo: centred.firstBaselineAnchor),
             trailing,
         ])
     }

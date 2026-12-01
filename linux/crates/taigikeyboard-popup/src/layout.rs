@@ -1433,6 +1433,8 @@ fn is_combining(scalar: char) -> bool {
 /// Whether one line is Hanji script, and so takes the Hanji typeface. A
 /// two-script cell follows `hanji_leads` (the leading script is the cell's
 /// `text`). A one-script cell is Hanji when it contains a CJK scalar.
+/// macOS keeps a Swift twin: `CandidateAppearance.swift`
+/// `leadingLineIsHanji(_:)`.
 fn hanji_script(text: &str, is_leading: bool, paired: bool, hanji_leads: bool) -> bool {
     if paired {
         is_leading == hanji_leads
@@ -1450,6 +1452,7 @@ fn primary_line(is_leading: bool, paired: bool) -> bool {
     !paired || is_leading
 }
 
+/// macOS keeps a Swift twin: `CandidateAppearance.swift` `isCJK(_:)`.
 fn is_cjk(text: &str) -> bool {
     text.chars().any(|scalar| (scalar as u32) >= 0x2E80)
 }

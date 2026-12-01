@@ -107,8 +107,18 @@ private func asymmetricCornerPath(
     rightRadius: CGFloat,
 ) -> CGPath {
     let rect = CGRect(origin: .zero, size: size)
-    let left = min(leftRadius, rect.height / 2)
-    let right = min(rightRadius, rect.height / 2)
+    // Each radius fits the height, and the two together fit the width: on a
+    // frame narrower than its two corners (a tall thin column at a large
+    // radius) the top and bottom edges would otherwise run backwards and the
+    // arcs cross. Scaled down together, so their ratio — the pill end
+    // against the paging edge — survives.
+    var left = min(leftRadius, rect.height / 2)
+    var right = min(rightRadius, rect.height / 2)
+    if left + right > rect.width, left + right > 0 {
+        let scale = rect.width / (left + right)
+        left *= scale
+        right *= scale
+    }
     let path = CGMutablePath()
     path.move(to: CGPoint(x: left, y: rect.maxY))
     path.addLine(to: CGPoint(x: rect.maxX - right, y: rect.maxY))
@@ -178,6 +188,24 @@ private final class VibrancyBackgroundView: NSVisualEffectView {
     }
 }
 
+/// Fits `mask` to `size` with the asymmetric-corner path, in a transaction
+/// with implicit actions off. A mask is a standalone `CAShapeLayer`, not a
+/// view's backing layer, so Core Animation would otherwise animate its frame
+/// and path over a quarter second — the mask trailing the window frame on
+/// every show, page turn and expansion step.
+private func setMaskWithoutAnimation(
+    _ mask: CAShapeLayer,
+    size: NSSize,
+    leftRadius: CGFloat,
+    rightRadius: CGFloat,
+) {
+    CATransaction.begin()
+    CATransaction.setDisableActions(true)
+    mask.frame = CGRect(origin: .zero, size: size)
+    mask.path = asymmetricCornerPath(size: size, leftRadius: leftRadius, rightRadius: rightRadius)
+    CATransaction.commit()
+}
+
 /// A color theme's backdrop: one opaque color, corners cut with a shape-layer
 /// mask so they can be asymmetric like the vibrancy view's.
 private final class SolidBackgroundView: NSView {
@@ -198,8 +226,7 @@ private final class SolidBackgroundView: NSView {
 
     func applyAsymmetricCorners(size: NSSize, leftRadius: CGFloat, rightRadius: CGFloat) {
         guard size.width > 0, size.height > 0 else { return }
-        maskLayer.frame = CGRect(origin: .zero, size: size)
-        maskLayer.path = asymmetricCornerPath(size: size, leftRadius: leftRadius, rightRadius: rightRadius)
+        setMaskWithoutAnimation(maskLayer, size: size, leftRadius: leftRadius, rightRadius: rightRadius)
     }
 }
 
@@ -247,7 +274,6 @@ private final class GlassBackgroundView: NSGlassEffectView {
             maskLayer = shape
             return shape
         }()
-        shape.frame = CGRect(origin: .zero, size: size)
-        shape.path = asymmetricCornerPath(size: size, leftRadius: leftRadius, rightRadius: rightRadius)
+        setMaskWithoutAnimation(shape, size: size, leftRadius: leftRadius, rightRadius: rightRadius)
     }
 }

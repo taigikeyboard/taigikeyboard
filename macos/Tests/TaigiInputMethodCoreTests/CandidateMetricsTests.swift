@@ -205,7 +205,8 @@ final class CandidateMetricsTests: XCTestCase {
         XCTAssertEqual(defaultMetrics.highlightInset(for: .tahoe), 2)
         XCTAssertEqual(defaultMetrics.highlightCornerRadius(for: .tahoe), defaultMetrics.tahoeHighlightCornerRadius)
 
-        for (fill, inset) in [(100, 0.0), (50, 3.0), (0, 5.0)] as [(Int, CGFloat)] {
+        // Standard's vertical air is 10: fill 50 is 2.5, rounded down.
+        for (fill, inset) in [(100, 0.0), (50, 2.0), (0, 5.0)] as [(Int, CGFloat)] {
             var appearance = CandidateSizeChoice.standard.appearance
             appearance.highlightFill = fill
             let metrics = CandidateMetrics(appearance: appearance)
@@ -488,5 +489,75 @@ final class CandidateMetricsTests: XCTestCase {
             metrics.maximumPrimaryColumnWidth(inCellWidth: 1, trailingInset: trailing),
             metrics.candidateFontSize,
         )
+    }
+
+    // MARK: - Review fixes (#1199)
+
+    /// An inline row shares one baseline, so it holds the larger size — a
+    /// secondary size above the primary is not clipped.
+    func testInline_withALargerSecondarySize_holdsIt() {
+        let appearance = CandidateAppearance(primaryFontSize: 14, secondaryFontSize: 36)
+        let metrics = CandidateMetrics(appearance: appearance)
+        XCTAssertEqual(metrics.itemHeight, 36 + metrics.verticalPadding)
+    }
+
+    /// A radius the user set is capped at half the highlight's height, as
+    /// Linux caps it, so the two corners can share a center.
+    func testStoredCornerRadius_isCappedByTheHighlight() {
+        for fill in [0, 100] {
+            let metrics = CandidateMetrics(appearance: CandidateAppearance(cornerRadius: 32, highlightFill: fill))
+            for style in [CandidateWindowStyle.sequoia, .tahoe] {
+                let inset = metrics.highlightInset(for: style) ?? 0
+                XCTAssertEqual(
+                    metrics.containerCornerRadius(for: style),
+                    (metrics.itemHeight - 2 * inset) / 2,
+                    "fill \(fill) \(style)",
+                )
+            }
+        }
+        // A radius that fits is left alone.
+        let small = CandidateMetrics(appearance: CandidateAppearance(cornerRadius: 4, highlightFill: 50))
+        XCTAssertEqual(small.containerCornerRadius(for: .sequoia), 4)
+    }
+
+    /// At fill 0 the two insets never take more than the cell's air, odd
+    /// vertical paddings included, so the highlight is never shorter than
+    /// the primary size.
+    func testFillZero_highlightNeverShorterThanTheText() {
+        for padding in 0 ... 32 {
+            let metrics = CandidateMetrics(appearance: CandidateAppearance(padding: CGFloat(padding), highlightFill: 0))
+            let inset = metrics.highlightInset(for: .sequoia) ?? 0
+            XCTAssertLessThanOrEqual(2 * inset, metrics.verticalPadding, "padding \(padding)")
+        }
+    }
+
+    /// The swap shortcut flips `hanjiLeads` under an open window. With two
+    /// typefaces the panel takes it in place; any other change waits for the
+    /// rebuild at the next show.
+    @MainActor
+    func testAdoptSwap_takesOnlyTheSwap() {
+        let roman = CandidateFontSelection.builtIn(.iansui)
+        let built = CandidateMetrics(appearance: .native, romanFontSelection: roman)
+        let panel = HorizontalCandidatePanel(style: .sequoia, metrics: built)
+        var swapped = CandidateAppearance.native
+        swapped.hanjiLeads = false
+        let afterSwap = CandidateMetrics(appearance: swapped, romanFontSelection: roman)
+
+        XCTAssertTrue(panel.adoptSwap(from: afterSwap))
+        XCTAssertEqual(panel.configuredMetrics, afterSwap)
+
+        var resized = swapped
+        resized.primaryFontSize = 23
+        XCTAssertFalse(panel.adoptSwap(from: CandidateMetrics(appearance: resized, romanFontSelection: roman)))
+        XCTAssertEqual(panel.configuredMetrics, afterSwap)
+    }
+
+    /// The stored-color parser trims as desktop-core's `rgb_from_stored`
+    /// does: all surrounding whitespace, newlines included, and every
+    /// leading `#`.
+    func testRgbFromStored_trimsAsDesktopCore() {
+        XCTAssertEqual(CandidateColors.rgb(fromStored: "\n #1A5FB4\r\n"), 0x1A5FB4)
+        XCTAssertEqual(CandidateColors.rgb(fromStored: "##1A5FB4"), 0x1A5FB4)
+        XCTAssertNil(CandidateColors.rgb(fromStored: "#1A5FB"))
     }
 }

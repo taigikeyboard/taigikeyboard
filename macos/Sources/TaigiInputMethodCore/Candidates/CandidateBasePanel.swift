@@ -21,8 +21,9 @@ class CandidateBasePanel: NSPanel, CandidateWindowDragging {
     let style: CandidateWindowStyle
     /// The size metrics this window was built for. Fixed at construction, and
     /// settings-driven, so a change rebuilds the panel
-    /// (`CandidatePanel.panel(for:)` compares against this one).
-    let configuredMetrics: CandidateMetrics
+    /// (`CandidatePanel.panel(for:)` compares against this one) — except the
+    /// swap, which an open window takes in place (`adoptSwap(from:)`).
+    private(set) var configuredMetrics: CandidateMetrics
     /// The size metrics every cell and layout in this window renders at:
     /// `configuredMetrics` resolved for the list on screen
     /// (`CandidateMetrics.forContent(hasAnnotations:)` has the why).
@@ -202,6 +203,22 @@ class CandidateBasePanel: NSPanel, CandidateWindowDragging {
             selectedIndex = selecting
         }
         rerenderCandidates(cells)
+    }
+
+    /// Takes `current`'s swap if that is all that differs from what this
+    /// window was built for, and answers whether it now matches. The swap
+    /// shortcut flips it while the window is open and repaints in place
+    /// (`CandidatePanel.updateCells`), which would otherwise set each line in
+    /// the other script's typeface until the next show. Anything else that
+    /// differs is baked into the cells, and waits for the rebuild at the
+    /// next show (`CandidatePanel.panel(for:)`).
+    @discardableResult
+    final func adoptSwap(from current: CandidateMetrics) -> Bool {
+        guard configuredMetrics.withHanjiLeads(current.appearance.hanjiLeads) == current else {
+            return configuredMetrics == current
+        }
+        configuredMetrics = current
+        return true
     }
 
     private func resolveMetrics(for cells: [CandidateCellContent]) {
@@ -475,7 +492,7 @@ class CandidateBasePanel: NSPanel, CandidateWindowDragging {
         case .sequoia:
             backdrop.applyAsymmetricCorners(
                 size: size,
-                leftRadius: windowCornerRadius,
+                leftRadius: clampedCornerRadius(for: size),
                 rightRadius: size.height / 2,
             )
         case .tahoe:
@@ -483,8 +500,9 @@ class CandidateBasePanel: NSPanel, CandidateWindowDragging {
         }
     }
 
-    /// The window's radius, held to what this window can round.
-    private func clampedCornerRadius(for size: NSSize) -> CGFloat {
+    /// The window's radius, held to what a window of `size` can round. Every
+    /// corner drawn goes through it, an animation's ends and steps included.
+    final func clampedCornerRadius(for size: NSSize) -> CGFloat {
         CandidateMetrics.cornerRadius(windowCornerRadius, fitting: size)
     }
 }

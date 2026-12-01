@@ -632,14 +632,11 @@ final class SettingsStore: @unchecked Sendable {
     /// The romanization typeface selection as stored, or nil while none was
     /// picked — both scripts then draw in the Hanji typeface.
     var storedRomanFontSelection: StoredFontSelection? {
-        guard let fontType = userDefaults.string(forKey: Keys.romanFontType.name), !fontType.isEmpty else {
-            return nil
-        }
-        return StoredFontSelection(
-            fontType: fontType,
-            customFontFile: string(Keys.romanCustomFontFile),
-            installedFontFamily: string(Keys.romanInstalledFontFamily),
-            installedFontFace: string(Keys.romanInstalledFontFace),
+        .roman(
+            fontType: userDefaults.string(forKey: Keys.romanFontType.name),
+            customFontFile: userDefaults.string(forKey: Keys.romanCustomFontFile.name),
+            installedFontFamily: userDefaults.string(forKey: Keys.romanInstalledFontFamily.name),
+            installedFontFace: userDefaults.string(forKey: Keys.romanInstalledFontFace.name),
         )
     }
 

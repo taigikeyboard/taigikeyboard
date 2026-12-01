@@ -238,10 +238,10 @@ pub const CANDIDATE_SIZE: SettingsKey<CandidateSizeChoice> =
 /// line of a paired cell, and a one-script cell whose script is the mode's
 /// leading script (Hanji mode or romanization mode). The stored name stays
 /// `hanjiFontSize`, so a size chosen when the row was the Hanji size remains
-/// the primary size. The other desktops size both scripts from
-/// `candidateTextSize`, except macOS, which reads this key and the three below
-/// it too (in points, its own default and range — `SettingsStore.Keys
-/// .primaryFontSize`), and carries a stored `candidateTextSize` over to them.
+/// the primary size. Windows sizes both scripts from `candidateTextSize`.
+/// macOS reads this key and `romanFontSize` (in points, with its own default
+/// and range — `SettingsStore.Keys.primaryFontSize`) and carries a stored
+/// `candidateTextSize` over to those two at launch (`RetiredSettingsCleanup`).
 /// Clamped to `CANDIDATE_FONT_PX_RANGE`.
 pub const HANJI_FONT_SIZE: SettingsKey<i64> = SettingsKey::new("hanjiFontSize", 16);
 /// The Linux candidate window's secondary size, in px: the other line of a
@@ -253,7 +253,10 @@ pub const ROMAN_FONT_SIZE: SettingsKey<i64> = SettingsKey::new("romanFontSize", 
 pub const CANDIDATE_FONT_PX_RANGE: std::ops::RangeInclusive<i64> = 12..=48;
 /// The Linux candidate window's Hanji typeface, a fontconfig family name.
 /// Empty is the system sans — the same default as `fontType` = system on
-/// macOS and Windows. The other desktops keep one `fontType`.
+/// macOS and Windows. Neither reads this key: Windows keeps one `fontType`,
+/// and macOS keeps `fontType` for Hanji and `romanFontType` (with its three
+/// companion keys) for the romanization — a typeface table selection, not a
+/// family name (`SettingsStore.Keys.romanFontType`).
 pub const HANJI_FONT_FAMILY: SettingsKey<&'static str> = SettingsKey::new("hanjiFontFamily", "");
 /// The Linux candidate window's romanization typeface. Empty is the system sans,
 /// the same default as the Hanji row.
@@ -281,8 +284,8 @@ pub const CANDIDATE_HIGHLIGHT_FILL_RANGE: std::ops::RangeInclusive<i64> = 0..=10
 /// color keys; every other value paints its swatch. A new spelling.
 pub const CANDIDATE_COLOR_THEME: SettingsKey<CandidateColorTheme> =
     SettingsKey::new("candidateColorTheme", CandidateColorTheme::Default);
-/// `#RRGGBB` for the Linux candidate window, read while the color theme is
-/// custom. A hand-edited value that is not six hex digits reads as the default.
+/// `#RRGGBB` for the Linux and macOS candidate windows, read while the color
+/// theme is custom. A hand-edited value that is not six hex digits reads as the default.
 pub const CANDIDATE_TEXT_COLOR: SettingsKey<&'static str> =
     SettingsKey::new("candidateTextColor", "#1A1A1A");
 /// The highlighted cell's text.
@@ -298,6 +301,8 @@ pub const CANDIDATE_SELECTED_BACKGROUND_COLOR: SettingsKey<&'static str> =
 pub const CANDIDATE_CHROME_PX_RANGE: std::ops::RangeInclusive<i64> = 0..=32;
 
 /// `#RRGGBB` (or `RRGGBB`) as `0xRRGGBB`. Anything else is `fallback`.
+/// CROSS-PLATFORM INVARIANT — macOS keeps a Swift twin:
+/// `CandidateAppearance.swift` `CandidateColors.rgb(fromStored:)`.
 pub fn rgb_from_stored(text: &str, fallback: u32) -> u32 {
     let hex = text.trim().trim_start_matches('#');
     if hex.len() == 6 && hex.bytes().all(|byte| byte.is_ascii_hexdigit()) {

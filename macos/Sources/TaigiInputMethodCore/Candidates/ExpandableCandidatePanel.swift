@@ -923,7 +923,7 @@ final class ExpandableCandidatePanel: CandidateBasePanel {
         let collapsedFrames = row0ItemViews.map { ($0, $0.frame) }
         let chevronFrame = chevronView.frame
         let collapsedWindowWidth = frame.size.width
-        let collapsedCornerRadius = drawsPillCorners ? frame.size.height / 2 : windowCornerRadius
+        let collapsedCornerRadius = drawsPillCorners ? frame.size.height / 2 : clampedCornerRadius(for: frame.size)
 
         buildGridIfNeeded()
         // A column may unfold onto a later page (`→`, or walking off the foot
@@ -981,7 +981,10 @@ final class ExpandableCandidatePanel: CandidateBasePanel {
             highlightAlphaFrom: 0,
             highlightAlphaTo: 1,
             cornerFrom: collapsedCornerRadius,
-            cornerTo: windowCornerRadius,
+            // Each end held to the frame it is drawn on, as `updateCorners`
+            // holds it: a radius the user set can exceed what the collapsed
+            // bar rounds, and the animation must not jump to it.
+            cornerTo: clampedCornerRadius(for: targetFrame.size),
             isExpanding: true,
         )
         rowHighlightView?.alphaValue = 0
@@ -1132,8 +1135,8 @@ final class ExpandableCandidatePanel: CandidateBasePanel {
             chevronAlphaTo: hasOverflow ? 1 : 0,
             highlightAlphaFrom: 1,
             highlightAlphaTo: 0,
-            cornerFrom: windowCornerRadius,
-            cornerTo: drawsPillCorners ? contentSize.height / 2 : windowCornerRadius,
+            cornerFrom: clampedCornerRadius(for: frame.size),
+            cornerTo: drawsPillCorners ? contentSize.height / 2 : clampedCornerRadius(for: contentSize),
             isExpanding: false,
         )
         isAnimating = true
@@ -1408,7 +1411,7 @@ final class ExpandableCandidatePanel: CandidateBasePanel {
             if size.width > 0, size.height > 0, style == .sequoia {
                 let radius = transition.cornerFrom + (transition.cornerTo - transition.cornerFrom) * t
                 backdrop.applyAsymmetricCorners(
-                    size: size, leftRadius: windowCornerRadius, rightRadius: radius,
+                    size: size, leftRadius: clampedCornerRadius(for: size), rightRadius: radius,
                 )
             }
             for animation in transition.items {

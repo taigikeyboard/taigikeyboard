@@ -94,7 +94,8 @@ pub struct CandidateSwatch {
     pub selected_background: &'static str,
 }
 
-/// The four colors the candidate window paints, as `0xRRGGBB`.
+/// The four colors the candidate window paints, as `0xRRGGBB`. macOS keeps a
+/// Swift twin: `CandidateAppearance.swift` `CandidateColors`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct CandidateColors {
     pub text: u32,
