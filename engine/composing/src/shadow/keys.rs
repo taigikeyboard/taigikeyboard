@@ -1,6 +1,8 @@
 // Shadow-derived lookup keys: tone body, continuous / span keys, tone pins,
 // syllabification helpers, custom / partial-prefix / abbreviation keys.
 
+use std::collections::HashSet;
+
 use lexicon::{ConsumedSpan, SyllableInventory, TonePin, TpsClose, TpsCloseKind, TypedBoundary};
 use phonetics::{InputMode, KeyFamily};
 
@@ -320,8 +322,8 @@ pub(crate) fn left_anchored_keys_and_restrictions(
     // is the safety guard: a shorter span that ALSO parses as a phrase
     // (`a`+`i` ending where `ai` is a single syllable too) is a legitimate
     // different-word candidate and must survive. In practice (b)+(c) coincide
-    // for the reported bug (`ta`/`tsu` have no interior predecessor), but (c)
-    // makes the rule provably never drop a phrase candidate. Display layer
+    // for the reported bug (`ta`/`tsu` have no interior predecessor). A phrase
+    // candidate is dropped only by (d) / (f), as a closed dead end. Display layer
     // only: the lattice keeps every edge, so the walker
     // (`walk_buffer`) + min-hop `span_min_syllable_count` still
     // see every split (non-greedy `ta`+`nia` recovery, Codex PR #290 P1,
@@ -357,11 +359,14 @@ pub(crate) fn left_anchored_keys_and_restrictions(
     let single_ends = valid_span_endings_lowered_with_barriers(&lowered, 0, inv, mode, 1, barriers);
     let max_single_end = single_ends.iter().copied().max();
     let has_phrase_reading = |end: usize| lattice.edges().iter().any(|&(s, e)| e == end && s > 0);
+    // "Dead" = no lattice path from `end` to the farthest edge end, so a chain
+    // that leaves `end` and dies (`sisiunn7`) counts, while a span before a
+    // mistyped tail (`tai5gi2` + `boh7`) does not.
+    let reaches_farthest = offsets_reaching_farthest(lattice.edges());
     let is_closed_dead_end = |end: usize| {
-        lattice.edges().iter().all(|&(s, _)| s != end)
+        !reaches_farthest.contains(&end)
             && remainder_has_closed_syllable(shadow, end, mode, barriers)
     };
-    let survives_as_phrase = |end: usize| has_phrase_reading(end) && !is_closed_dead_end(end);
     let is_straddled_prefix = |end: usize| {
         matches!(mode, InputMode::Tps)
             && valid_span_endings_lowered_with_barriers(&lowered, end, inv, mode, 1, barriers)
@@ -381,15 +386,12 @@ pub(crate) fn left_anchored_keys_and_restrictions(
         if end == 0 || end > shadow.len() || !shadow.is_char_boundary(end) {
             continue;
         }
-        // Drop a strictly-shorter single-syllable-only prefix span (see the
-        // (a)–(e) rule above). Longest single, phrase ends, phrase-reachable
-        // shorter spans that can still continue, and TPS straddled prefixes
-        // are kept.
-        if single_ends.contains(&end)
-            && Some(end) != max_single_end
-            && !survives_as_phrase(end)
-            && !is_straddled_prefix(end)
-        {
+        // The (a)–(f) rule above: the longest single and a TPS straddled
+        // prefix always stay; any other span is dropped when it is a closed
+        // dead end (d, f), and a single also when no phrase reads it (c).
+        let is_single = single_ends.contains(&end);
+        let is_exempt = is_single && (Some(end) == max_single_end || is_straddled_prefix(end));
+        if !is_exempt && (is_closed_dead_end(end) || (is_single && !has_phrase_reading(end))) {
             continue;
         }
         // Tone-aware lookup body + §35 / §41 barrier metadata, same
@@ -421,6 +423,28 @@ pub(crate) fn left_anchored_keys_and_restrictions(
         final_only: restrictions,
         tone_pins,
     }
+}
+
+/// Every offset with a lattice path to the farthest offset any edge
+/// reaches (that offset included): one backward pass. `Lattice::edges` is
+/// sorted ascending by `(start, end)` and every edge runs forward, so in
+/// reverse an edge's `end` is settled before any edge that starts earlier.
+fn offsets_reaching_farthest(edges: &[(usize, usize)]) -> HashSet<usize> {
+    debug_assert!(
+        edges.is_sorted(),
+        "Lattice::edges must be sorted by (start, end)"
+    );
+    let mut reaching = HashSet::new();
+    let Some(farthest) = edges.iter().map(|&(_, end)| end).max() else {
+        return reaching;
+    };
+    reaching.insert(farthest);
+    for &(start, end) in edges.iter().rev() {
+        if reaching.contains(&end) {
+            reaching.insert(start);
+        }
+    }
+    reaching
 }
 
 /// True when the user has already closed a syllable somewhere in

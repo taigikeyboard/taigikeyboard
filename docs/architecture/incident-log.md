@@ -20,6 +20,7 @@ One entry per incident: what went wrong, the USER's words where they set the rul
 
 - **PR #310** (`ad085b3b`) — a test oracle assumed `to_tl` adds default tone diacritics; `engine/phonetics/src/tables.rs` `tl_tone_mark` returns "" for tones 1/4. Two false BLOCKs raised against the wrong oracle. Same round: grep of `tables.rs` showed uppercase `TH`/`IN`/`OR` parse as valid finals, so an "unconditional fold is safe" pre-impl claim was false.
 - **2026-05-31 `tai5`→`ta` prefix collision** (S5 / `INVARIANT_CONTINUOUS_LONGEST_MATCH_PREFIX`) — the masking test built its inventory as `build_inventory(&["tai5"])`; `ta` was never in the fixture, so the production collision could not fire. Produced the fixture rule. The first fix attempt in `syllabifier::valid_span_endings` reintroduced the PR #290 `span_min_syllable_count("tania")` regression — produced the fix-location rule.
+- **2026-12-02 desktop soak, phrase dead end** (§18 guard (f)) — on Windows and IBus, `tsioksiunn7behoh8tsitpoo7` listed 祝壽 `tsiok-siū` ending at `tsioksiu`; picking it wrote `nn7beho̍htsitpōo` raw. Guard (d) covered only single-syllable spans and counted a chain that leaves an end and dies as alive. The soak's loose `clean` check missed the leaked digit.
 
 ### UI event tests bypassing OS dispatch
 
