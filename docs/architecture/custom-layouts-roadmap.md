@@ -122,7 +122,7 @@ Decisions (maintainer, 2026-12-01): the link is the layout (no file, no server s
 | 10 | Website + workflow — issue form, validation, bot PR, `/layouts/` gallery | Pending |
 | 11 | Engine — `TpsCycle` (↻ key ring resolution, literal replace) | Merged #1209 `82f6034d7` |
 | 12 | iOS — ↻ tray item + keyboard dispatch | Merged #1210 `7cfc25e14` |
-| 13 | Android — ↻ tray item + keyboard dispatch | In progress |
+| 13 | Android — ↻ tray item + keyboard dispatch | Merged #1211 `e6fc93101` |
 
 The Theme-tab keyboard preview (`KeyboardPreviewPanel.swift`) also calls `CustomLayoutService`.
 
