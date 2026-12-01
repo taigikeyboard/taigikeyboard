@@ -142,6 +142,32 @@ final class ComposingManagerTests: XCTestCase {
         XCTAssertTrue(spy.effects.isEmpty)
     }
 
+    // MARK: - tpsCycle
+
+    // trace: ㄅ after the vowel ㄚ folds to the coda ㆴ (engine auto-correct rule 2);
+    // ↻ with ㄅ's ring [ㄅ, ㆴ] wraps ㆴ back to ㄅ, written as typed.
+    func testTpsCycle_turnsAnAutoCorrectedGlyphBack() {
+        manager.tpsKey("ㄚ")
+        manager.tpsKey("ㄅ")
+        XCTAssertEqual(manager.rawInput, "ㄚㆴ")
+        spy.effects.removeAll()
+
+        manager.tpsCycle([["ㄅ", "ㆴ"]])
+
+        XCTAssertEqual(manager.rawInput, "ㄚㄅ")
+        XCTAssertEqual(spy.effects, [
+            .updatePreedit(manager.composingText),
+            .refreshCandidates,
+        ])
+    }
+
+    func testTpsCycle_whileIdle_doesNothing() {
+        manager.tpsCycle([["ㄅ", "ㆴ"]])
+
+        XCTAssertFalse(manager.isComposing)
+        XCTAssertEqual(spy.effects, [])
+    }
+
     // MARK: - appendHyphen
 
     func testAppendHyphen_behavesAsAppendCharacter() {

@@ -195,7 +195,7 @@ struct LayoutEditorView: View {
     /// Always in place, so the tray never moves: empty slots until a character key is selected.
     private var calloutStrip: some View {
         LayoutCalloutStrip(
-            entries: selectedLabel == nil ? nil : selectedCallouts,
+            entries: selectedLabel.flatMap { CustomLayout.takesCallouts($0) ? selectedCallouts : nil },
             selectedSlot: selectedCallout,
             partnerSlot: calloutPartner,
             tailX: selected.flatMap { keyFrames[$0]?.midX },
@@ -354,7 +354,7 @@ struct LayoutEditorView: View {
     /// selected key.
     private func canPlace(_ spare: String) -> Bool {
         if selectedCallout != nil {
-            return selectedLabel.map { draft.holdsCallout(spare, for: $0) } != true
+            return selectedLabel.map { draft.canAddCallout(spare, for: $0) } ?? true
         }
         guard let selected else { return false }
         return draft.canReplace(selected, with: spare)

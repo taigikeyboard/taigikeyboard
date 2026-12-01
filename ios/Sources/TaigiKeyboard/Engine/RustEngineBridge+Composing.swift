@@ -325,6 +325,30 @@ public extension RustEngineBridge {
         )
     }
 
+    /// The ↻ key: one ring per board key (label, then its long-press list); the engine turns the
+    /// glyph before the caret into the next member of its ring, as typed — a no-op (no effects)
+    /// when no ring holds it.
+    internal static func composingTpsCycle(
+        _ rings: [[String]],
+        settings: EngineSettings,
+        generation: UInt64,
+        nextWordContext: Taigi_Engine_NextWordContext? = nil,
+    ) -> ComposingTransition {
+        var payload = Taigi_Engine_TpsCycle()
+        payload.rings = rings.map { members in
+            var ring = Taigi_Engine_TpsCycleRing()
+            ring.members = members
+            return ring
+        }
+        return composingDispatch(
+            method: .tpsCycle(payload),
+            op: "composingTpsCycle",
+            generation: generation,
+            nextWordContext: nextWordContext,
+            config: continuousAppConfig(settings),
+        )
+    }
+
     internal static func composingDeleteBackward(
         settings: EngineSettings,
         generation: UInt64,

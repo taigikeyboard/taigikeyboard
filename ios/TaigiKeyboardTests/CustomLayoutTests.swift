@@ -474,10 +474,37 @@ final class CustomLayoutTests: XCTestCase {
 
     func testTps_trayOffersVariantsAsLettersAndBoardGlyphsWithDigitsForLongPress() {
         let layout = CustomLayout(base: .tps, script: .tl)
-        XCTAssertEqual(layout.spareLetters, Self.tpsVariants)
+        XCTAssertEqual(layout.spareLetters, Self.tpsVariants + [CustomLayout.cycleKey])
         // trace: every board glyph (tpsKeys minus the symbol-page `,`), then 1…9, 0.
         XCTAssertEqual(layout.trayTpsCallouts, Self.tpsKeys.filter { $0 != "," } + "1234567890".map(String.init))
         XCTAssertEqual(CustomLayout(base: .phahTaigi, script: .tl).trayTpsCallouts, [])
+    }
+
+    func testTps_cycleKeyIsPlaceableButNeverALongPressEntry() {
+        var tps = CustomLayout(base: .tps, script: .tl)
+        XCTAssertTrue(tps.canReplace(.key(0), with: CustomLayout.cycleKey))
+        XCTAssertFalse(CustomLayout(base: .phahTaigi, script: .tl).canReplace(.key(0), with: CustomLayout.cycleKey))
+
+        tps.replace(.key(0), with: CustomLayout.cycleKey)
+        XCTAssertTrue(tps.isValid)
+        XCTAssertFalse(tps.trayTpsCallouts.contains(CustomLayout.cycleKey), "never offered for long-press lists")
+        tps.setCallouts(["ㆴ"], for: CustomLayout.cycleKey)
+        XCTAssertEqual(tps.callouts(for: CustomLayout.cycleKey), [], "↻ holds no list")
+        tps.setCallouts(["ㆠ", CustomLayout.cycleKey, "ㆴ"], for: "ㄅ")
+        XCTAssertEqual(tps.callouts(for: "ㄅ"), ["ㆠ", "ㆴ"])
+    }
+
+    func testTps_cycleRingsAreEachBoardKeyWithItsLongPressList() {
+        var tps = CustomLayout(base: .tps, script: .tl)
+        tps.replace(.key(0), with: CustomLayout.cycleKey)
+        tps.setCallouts(["ㆠ", "ㆴ"], for: "ㄅ")
+        let rings = tps.cycleRings
+        // trace: 44 places, ㆠ (key 0) now ↻ → 43 rings, the board keys in reading order.
+        XCTAssertEqual(rings.count, 43)
+        XCTAssertEqual(rings.first?.first, "ˋ")
+        XCTAssertTrue(rings.contains(["ㄅ", "ㆠ", "ㆴ"]))
+        // trace: ㄉ keeps the built-in list, which lists the glyph first (`TPSCallouts.calloutChars`).
+        XCTAssertEqual(rings.first { $0.first == "ㄉ" }, ["ㄉ", "ㄉ", "ㆵ"])
     }
 
     func testTps_placementKeepsGlyphsAndLettersApart() {
