@@ -241,16 +241,33 @@ class CustomLayoutTables(
     ): Boolean = place is LayoutPlace.Key && isPlaceable(layout, spare) && spare !in layout.keys
 
     /**
-     * Whether a key labelled [label] can sit on [layout]'s board: a TPS layout takes TPS glyphs and
-     * symbol-page keys, a romanization layout any catalog key. iOS `CustomLayout.isPlaceable`.
+     * Whether a key labelled [label] can sit on [layout]'s board: a TPS layout takes TPS glyphs,
+     * symbol-page keys and [CustomLayout.CYCLE_KEY], a romanization layout any catalog key. iOS
+     * `CustomLayout.isPlaceable`.
      */
     private fun isPlaceable(
         layout: CustomLayout,
         label: String,
-    ): Boolean = if (layout.isTps) label in tpsGlyphSet || label in symbolPageLabels else label in catalog
+    ): Boolean =
+        if (layout.isTps) {
+            label in tpsGlyphSet || label in symbolPageLabels || label == CustomLayout.CYCLE_KEY
+        } else {
+            label in catalog
+        }
 
-    /** Spare letters offered in the tray, multi-letter keys included; on a TPS layout, spare TPS glyphs. */
-    fun trayLetters(layout: CustomLayout): List<String> = layout.spares(if (layout.isTps) tpsGlyphs else trayLetters)
+    /** Spare letters offered in the tray, multi-letter keys included; on a TPS layout, spare TPS glyphs, then ↻. */
+    fun trayLetters(layout: CustomLayout): List<String> = layout.spares(if (layout.isTps) tpsGlyphs + CustomLayout.CYCLE_KEY else trayLetters)
+
+    /**
+     * The rings the ↻ key sends (engine `TpsCycle`): each board key but ↻ in reading order, its label then
+     * the long-press list it shows ([callouts]). The engine picks the TPS glyphs out. iOS
+     * `CustomLayout.cycleRings`.
+     */
+    fun cycleRings(layout: CustomLayout): List<List<String>> =
+        layout.keys
+            .filterNotNull()
+            .filter { it != CustomLayout.CYCLE_KEY }
+            .map { label -> listOf(label) + callouts(layout, label) }
 
     /**
      * A TPS layout's long-press group in the tray: the TPS glyphs on the board and the digits (the spare
@@ -518,8 +535,8 @@ class CustomLayoutTables(
         isFullWidthPunctuation: Boolean,
     ): KeyData? =
         catalog[label]?.let { (half, full) -> (if (isFullWidthPunctuation) full else half).deepCopy() }
-            // A TPS variant (ㆴ) has no key of its own in any table: code 0 types its label, as tps.json's glyphs.
-            ?: label.takeIf { it in tpsGlyphSet }?.let { KeyData(0, it) }
+            // A TPS variant (ㆴ) and ↻ have no key of their own in any table: code 0 types the label, as tps.json's glyphs.
+            ?: label.takeIf { it in tpsGlyphSet || it == CustomLayout.CYCLE_KEY }?.let { KeyData(0, it) }
 
     /** Each row's function keys, order ignored — what a reorder must keep. Null when the count is off. */
     private fun functionKeysByRow(

@@ -243,17 +243,18 @@ data class CustomLayout(
      * The key labelled [label] with [entries] as its long-press list: entries are trimmed, blanks and
      * repeats dropped, the rest capped at [MAX_CALLOUTS]. A list equal to [defaults] (the built-in one)
      * is not stored, so the key follows the built-in list again. An empty list leaves the key without
-     * a long-press.
+     * a long-press. The ↻ key never holds a list, nor is it an entry.
      */
     fun withCallouts(
         label: String,
         entries: List<String>,
         defaults: List<String>,
     ): CustomLayout {
+        if (!takesCallouts(label)) return copy(callouts = callouts - label)
         val list =
             entries
                 .map(String::trim)
-                .filter(String::isNotEmpty)
+                .filter { it.isNotEmpty() && it != CYCLE_KEY }
                 .distinct()
                 .take(MAX_CALLOUTS)
         return copy(callouts = if (list == defaults) callouts - label else callouts + (label to list))
@@ -289,6 +290,16 @@ data class CustomLayout(
 
         /** The most entries one key's long-press list holds: a universal `n` holds seven tones, both tone-9 marks and ⁿ. iOS `CustomLayout.maxCallouts`. */
         const val MAX_CALLOUTS = 9
+
+        /**
+         * The ↻ key a TPS layout can place: it turns the glyph before the caret into the next of its key's
+         * ring ([CustomLayoutTables.cycleRings], engine `TpsCycle`). Never in a long-press list, kept out of
+         * the TPS glyphs so the tray's long-press group never offers it. iOS `CustomLayout.cycleKey`.
+         */
+        const val CYCLE_KEY = "↻"
+
+        /** Whether the key labelled [label] has a long-press list to edit: every key but ↻. iOS `CustomLayout.takesCallouts`. */
+        fun takesCallouts(label: String): Boolean = label != CYCLE_KEY
 
         /**
          * Longest long-press entry a shared link may carry, in code points: the editor's longest

@@ -228,8 +228,13 @@ fun LayoutEditorScreen(
         }
     }
 
-    // Whether [spare] can go on the selected slot (the key's list does not hold it yet), else the selected key.
-    fun canPlace(spare: String): Boolean = if (selectedCallout != null) spare !in heldChips else selected?.let { tables.canReplace(draft, it, spare) } == true
+    // Whether [spare] can go on the selected slot (the key's list does not hold it yet; ↻ never), else the selected key.
+    fun canPlace(spare: String): Boolean =
+        if (selectedCallout != null) {
+            spare != CustomLayout.CYCLE_KEY && spare !in heldChips
+        } else {
+            selected?.let { tables.canReplace(draft, it, spare) } == true
+        }
 
     // A spare that cannot go on the selected key or slot stays in place, dimmed, so the rows keep their columns.
     fun isDimmed(spare: String): Boolean = selected != null && !canPlace(spare)
@@ -365,7 +370,7 @@ fun LayoutEditorScreen(
 
                 // Always in place, so the tray never moves: empty slots until a character key is selected.
                 LayoutCalloutStrip(
-                    entries = if (label == null) null else callouts,
+                    entries = label?.takeIf(CustomLayout::takesCallouts)?.let { callouts },
                     selectedSlot = selectedCallout,
                     partnerSlot = calloutPartner,
                     tailX = selectedKeyCenterX.takeIf { selected != null },
