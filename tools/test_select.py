@@ -216,6 +216,7 @@ PYTHON_SUITES = {
     "kautian-watch": Command("python3 -m pytest tools/kautian_watch_test.py -q"),
     "tools-windows": Command("python3 -m pytest tools/windows/tests -q"),
     "e2e": Command("python3 -m unittest analyze_test", "e2e/analyzer"),
+    "e2e-soak": Command("python3 -m unittest soak_test", "e2e/soak"),
     "emoji": Command("python3 -m pytest -q", "emoji"),
 }
 
@@ -340,6 +341,8 @@ def effects_of(paths: Iterable[str], graph: EngineGraph) -> Effects:
                 "macos",
             }
             effects.macos_archive = True
+        elif path.startswith(("e2e/soak/", "e2e/drivers/linux/soak")):
+            effects.python.add("e2e-soak")
         elif top == "e2e":
             effects.python.add("e2e")
         elif top == "emoji":

@@ -6,7 +6,12 @@ Runs as root (`sudo -n python3 uinput.py`; /dev/uinput is root-only). Reads
 one command per line on stdin and answers `ok` once the keys are sent:
 
   text <characters>   US-layout characters, Shift added for the upper row
-  key <name>          enter / space / backspace / escape / tab / capslock / 0–9
+  key <name>          enter / space / backspace / escape / tab / capslock / 0–9,
+                      the arrows (up / down / left / right), home / end
+  chord <mods>+<key>  modifiers (ctrl / alt / shift / super) held around one
+                      key or character: `chord ctrl+alt+r`, `chord shift+enter`
+  tap <seconds> <k>   wait, then type one character or named key, with no gap
+                      after it — the soak driver's paced typing and timed presses
 """
 
 from __future__ import annotations
@@ -20,6 +25,7 @@ from evdev import UInput, ecodes
 DEVICE_SETTLE_S = 1.0
 KEY_GAP_S = 0.04
 NAMED_KEYS = {"enter": "ENTER", "space": "SPACE", "backspace": "BACKSPACE", "escape": "ESC", "tab": "TAB"}
+MODIFIERS = {"ctrl": "LEFTCTRL", "alt": "LEFTALT", "shift": "LEFTSHIFT", "super": "LEFTMETA"}
 PUNCTUATION = {
     "-": "MINUS", "=": "EQUAL", "[": "LEFTBRACE", "]": "RIGHTBRACE", ";": "SEMICOLON", "'": "APOSTROPHE",
     "`": "GRAVE", "\\": "BACKSLASH", ",": "COMMA", ".": "DOT", "/": "SLASH", " ": "SPACE",
@@ -35,18 +41,33 @@ def key_for(character: str) -> tuple[int, bool]:
     return getattr(ecodes, f"KEY_{name}"), shift
 
 
-def tap(device: UInput, code: int, shift: bool = False) -> None:
-    if shift:
-        device.write(ecodes.EV_KEY, ecodes.KEY_LEFTSHIFT, 1)
+def named_key(name: str) -> int:
+    return getattr(ecodes, f"KEY_{NAMED_KEYS.get(name, name.upper())}")
+
+
+def tap(device: UInput, code: int, shift: bool = False, held: tuple[int, ...] = (), gap: float = KEY_GAP_S) -> None:
+    modifiers = (*held, ecodes.KEY_LEFTSHIFT) if shift and ecodes.KEY_LEFTSHIFT not in held else held
+    for modifier in modifiers:
+        device.write(ecodes.EV_KEY, modifier, 1)
         device.syn()
     device.write(ecodes.EV_KEY, code, 1)
     device.syn()
     device.write(ecodes.EV_KEY, code, 0)
     device.syn()
-    if shift:
-        device.write(ecodes.EV_KEY, ecodes.KEY_LEFTSHIFT, 0)
+    for modifier in reversed(modifiers):
+        device.write(ecodes.EV_KEY, modifier, 0)
         device.syn()
-    time.sleep(KEY_GAP_S)
+    time.sleep(gap)
+
+
+def chord(device: UInput, spec: str) -> None:
+    *mods, key = spec.split("+")
+    held = tuple(getattr(ecodes, f"KEY_{MODIFIERS[m]}") for m in mods)
+    if len(key) == 1:
+        code, shift = key_for(key)
+        tap(device, code, shift, held)
+    else:
+        tap(device, named_key(key), held=held)
 
 
 def main() -> int:
@@ -58,8 +79,16 @@ def main() -> int:
                 for character in argument:
                     tap(device, *key_for(character))
             elif command == "key":
-                name = argument.lower()
-                tap(device, getattr(ecodes, f"KEY_{NAMED_KEYS.get(name, name.upper())}"))
+                tap(device, named_key(argument.lower()))
+            elif command == "chord":
+                chord(device, argument)
+            elif command == "tap":
+                wait, _, character = argument.partition(" ")
+                time.sleep(float(wait))
+                if len(character) > 1:
+                    tap(device, named_key(character.lower()), gap=0)
+                else:
+                    tap(device, *key_for(character), gap=0)
             else:
                 print(f"error unknown command {command!r}", flush=True)
                 continue

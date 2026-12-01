@@ -243,6 +243,21 @@ def restore() -> None:
     RESTORE_MARKER.unlink()
 
 
+def start_uinput() -> subprocess.Popen:
+    """The uinput keyboard (uinput.py), as root."""
+    return subprocess.Popen(["sudo", "-n", sys.executable, str(UINPUT_SCRIPT)],
+                            stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+
+
+def send_uinput(keyboard: subprocess.Popen, command: str) -> None:
+    """One uinput.py command, answered `ok` once its keys are sent."""
+    keyboard.stdin.write(command + "\n")
+    keyboard.stdin.flush()
+    answer = keyboard.stdout.readline().strip()
+    if answer != "ok":
+        raise ScenarioError(f"uinput keyboard answered {answer or 'nothing (did sudo -n fail?)'} to {command!r}")
+
+
 class DesktopSession(Session):
     """One scenario in the logged-in session: the framework restarted on the
     scenario's settings, the host window focused by the compositor, keys
@@ -277,16 +292,11 @@ class DesktopSession(Session):
         self.processes.append(self.host)
         wait_until(self.focus_file.exists, STARTUP_TIMEOUT_S, "the host window to get keyboard focus")
         wait_until(self.activate, STARTUP_TIMEOUT_S, "the input method to be active on the focused field")
-        self.keyboard = subprocess.Popen(["sudo", "-n", sys.executable, str(UINPUT_SCRIPT)],
-                                         stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+        self.keyboard = start_uinput()
         self.processes.append(self.keyboard)
 
     def type(self, command: str) -> None:
-        self.keyboard.stdin.write(command + "\n")
-        self.keyboard.stdin.flush()
-        answer = self.keyboard.stdout.readline().strip()
-        if answer != "ok":
-            raise ScenarioError(f"uinput keyboard answered {answer or 'nothing (did sudo -n fail?)'} to {command!r}")
+        send_uinput(self.keyboard, command)
 
     def send_text(self, text: str) -> None:
         self.type(f"text {text}")

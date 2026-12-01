@@ -285,6 +285,14 @@ class PlatformSelectionTests(SelectorTestCase):
             [Command("python3 -m unittest analyze_test", "e2e/analyzer")],
         )
 
+    def test_soak_harness_runs_its_own_tests(self) -> None:
+        selection = self.select("e2e/soak/plan.py", "e2e/drivers/linux/soak.py")
+
+        self.assertEqual(
+            selection.commands["python"],
+            [Command("python3 -m unittest soak_test", "e2e/soak")],
+        )
+
     def test_docs_only_is_admin_lane_plus_doc_gates(self) -> None:
         selection = self.select(
             "docs/architecture/behavioral-invariants.md", "README.md"
