@@ -133,5 +133,11 @@ mod version_tests {
         let version = env!("CARGO_PKG_VERSION");
         let patch: u32 = version.rsplit('.').next().unwrap().parse().unwrap();
         assert_eq!(dictionary_version(version) % 100, patch);
+        // `make version-desktop` sets every desktop workspace to one version, so
+        // this crate's stamp is the Windows / Linux / macOS one too.
+        assert!(
+            dictionary_version(version) >= 30_606,
+            "the stamp never goes back past the first shipped desktop version"
+        );
     }
 }
