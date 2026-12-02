@@ -15,9 +15,9 @@ Defined in `AGENTS.md` Core Principle #6; every key / dedup / group / lookup / v
    - §3 Finals table (esp. §3.2.6 Special/Dialectal Finals: `irinn`, `irk`, `irp`, `irt`, `irm`, `irn`, `irng`, `er`, `erh`, `ee`, `ere`, etc.)
    - §4 Cross-Reference
    - §5 Tones table — TPS uses diacritic characters (full list under "Key TPS facts" below), not ASCII digit tones.
-2. **`engine/phonetics/src/<system>.rs`** — source-of-truth lookup table for each system. e.g. `tps.rs` defines `ZHUYIN_INITIALS / ZHUYIN_VOWELS / ZHUYIN_TONES / ZHUYIN_TONES_ENCODE_SAFE`.
+2. **`engine/phonetics/src/<system>.rs`** — source-of-truth lookup table for each system: where it and `taigi-converter/` disagree, the engine table wins and the converter's difference is reported (maintainer 2026-12-02). e.g. `tps.rs` defines `ZHUYIN_INITIALS / ZHUYIN_VOWELS / ZHUYIN_TONES / ZHUYIN_TONES_ENCODE_SAFE`.
 3. **`docs/phonetics/tps-auto-correct-rules.md`** — if touching TPS (palatalization, nasal, coda-position rules).
-4. **`taigi-converter/src/`** — canonical TL ↔ POJ ↔ TPS converter (git submodule). Plus `dictionary/common/taigi_bridge.py` for the Node-IPC bridge.
+4. **`taigi-converter/src/`** — reference TL ↔ POJ ↔ TPS converter (git submodule); the engine tables win a disagreement. Plus `dictionary/common/taigi_bridge.py` for the Node-IPC bridge.
 5. Ask the maintainer only for decision forks (product strategy / naming preference / scope); the reference answers phonetic facts.
 
 ## Key TPS facts (often-misremembered)

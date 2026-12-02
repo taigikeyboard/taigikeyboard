@@ -15,7 +15,7 @@ desktop/           # Rust crates shared by the desktops — taigi-desktop-core (
 dictionary/        # Dictionary sources + build pipeline + output artifacts
 assets/            # Committed shipped data every platform packages — dictionaries/ (pipeline output), fonts/, symbols/
 docs/              # engine/, architecture/, contributing/, phonetics/ (TL/POJ/TPS reference), ui/, references/, reports/, roadmap.md
-taigi-converter/   # Canonical TL↔POJ↔TPS converter (git submodule)
+taigi-converter/   # Reference TL↔POJ↔TPS converter (git submodule); engine/phonetics tables win a disagreement
 tools/             # Dev tooling — test selection, i18n codegen, release/, secret-scan/
 e2e/               # End-to-end typing tests — scenarios/, analyzer/, drivers/
 corpus/            # Real Taiwanese text — taigi-typing (manual-test sentences) + taigi-corpus (opt-in, future LM data); never a build input
