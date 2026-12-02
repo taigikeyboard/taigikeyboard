@@ -33,7 +33,7 @@
     },
     "paletteDefault": {
       "comment": "Built-in theme color name: the adaptive default palette (value = 'Default'). DRAFT TL/POJ (ī-siat, full dict main reading) + en/ja pending USER proofread.",
-      "scope": { "platforms": ["android", "ios", "linux"], "surfaces": ["host"] },
+      "scope": { "platforms": ["android", "ios", "macos", "linux"], "surfaces": ["host"] },
       "values": { "hanji": "預設", "tailo": "Ī-siat", "poj": "Ī-siat", "en": "Default", "ja": "デフォルト" }
     },
     "palettePink": {

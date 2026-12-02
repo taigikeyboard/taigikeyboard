@@ -246,13 +246,15 @@ through `Prepare` (`macos-desktop-core-roadmap.md` P6).
   appearance its background reads as). Linux's six built-in palettes are not
   offered: a named divergence, the system's accents being the macOS idiom;
   `default` and `custom` keep desktop-core's spellings, and an unknown value
-  reads as Default. The five number rows are System Settings' Accessibility
+  reads as Default. The four number rows are System Settings' Accessibility
   number field — a field to type in, a stepper, the unit. Default is the
   native window, and every chrome row left untouched keeps it — the air
   follows the primary size, the corners and highlight are the generation's
-  own, the colors the system's (`CandidateAppearance`) — so the padding,
-  corner and fill fields stay empty while untouched, the native value as
-  their placeholder, and clearing one goes back to native. The typefaces stay in Manage Fonts, where
+  own, the colors the system's (`CandidateAppearance`) — so the padding and
+  corner fields stay empty while untouched, the native value as their
+  placeholder, and clearing one goes back to native. The highlight fill is a
+  pop-up, Default first, then steps 1–5 (HIG, Pop-up buttons): the native
+  highlight is none of the steps. The typefaces stay in Manage Fonts, where
   a Hanji / Romanization switch picks which script the table chooses for; the
   romanization's four keys (`romanFontType` …) are absent until picked, and
   absent draws in the Hanji typeface. `candidateTextSize`, the one size knob,
