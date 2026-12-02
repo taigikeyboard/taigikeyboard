@@ -793,11 +793,11 @@
         ]
       },
       "values": {
-        "hanji": "1 包字，5 到選字窗的邊。",
-        "tailo": "1 pau jī, 5 kàu suán-jī-thang ê pinn.",
-        "poj": "1 pau jī, 5 kàu soán-jī-thang ê piⁿ.",
-        "en": "1 hugs the text; 5 reaches the window’s edge.",
-        "ja": "1 は文字を囲む大きさ、5 はウィンドウの端まで。"
+        "hanji": "1 字離選字窗的邊上遠，5 貼到選字窗的邊。",
+        "tailo": "1 jī lī suán-jī-thang ê pinn siōng hn̄g, 5 tah kàu suán-jī-thang ê pinn.",
+        "poj": "1 jī lī soán-jī-thang ê piⁿ siōng hn̄g, 5 tah kàu soán-jī-thang ê piⁿ.",
+        "en": "1 is farthest from the window’s edge; 5 touches it.",
+        "ja": "1 はウィンドウの端から最も遠く、5 は端に接します。"
       }
     },
     "candidateColorTheme": {
