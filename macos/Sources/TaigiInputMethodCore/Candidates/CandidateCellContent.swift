@@ -8,7 +8,7 @@ import Foundation
 /// where a candidate is two adjacent cells. desktop-core builds the cells
 /// (`desktop/crates/taigi-desktop-core/src/composing/presentation.rs`).
 ///
-/// A Taigi candidate is a `(Hanji, romanization)` pair (Core Principle #7), and showing
+/// A Taigi candidate is a `(Hanji, romanization)` pair (Core Principle #6), and showing
 /// only one of them makes several candidates read identically: two Hanji with
 /// the same reading, or one Hanji under two readings. iOS and Android have
 /// always shown both — primary text with the other script under it

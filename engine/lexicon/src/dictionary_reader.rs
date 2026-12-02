@@ -168,13 +168,13 @@ pub struct Filter {
 
 impl Filter {
     /// Decode a single 32-bit `enabled_sources_bitmask` (the wire format
-    /// both platforms send) into the 3-axis filter. Variant + khiin gates
+    /// every platform sends) into the 3-axis filter. Variant + khiin gates
     /// ride bits 12 + 9 of the same mask; bits 0..=11 carry per-source
     /// enables. `u32::MAX` is the "all sources enabled" sentinel that
     /// short-circuits the per-source mask check inside
     /// [`DictionaryReader::passes_filter`].
-    /// Pinned by `INVARIANT_LEX_FILTER_BITMASK` (audit §4); the layout
-    /// must stay byte-identical to the platform encoder.
+    /// Pinned by `INVARIANT_LEX_FILTER_BITMASK` in `tests/parity.rs`; the
+    /// layout must stay byte-identical to the platform encoders.
     pub fn from_enabled_bitmask(enabled_sources_bitmask: u32) -> Self {
         Self {
             variant: (enabled_sources_bitmask & (1 << 12)) != 0,

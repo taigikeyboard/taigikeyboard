@@ -4,7 +4,7 @@ import AppKit
 
 /// The typeface the candidate window renders its two scripts in, resolved.
 ///
-/// `CandidateFontChoice` is the roster the four platforms share, and stays
+/// `CandidateFontChoice` is the roster every platform shares, and stays
 /// exactly that. This type is the desktop's extension of it: a Mac can also
 /// draw in a font the user brought (`CustomFontLibrary`) or in any family the
 /// OS has installed (`RegisteredFace.installedFamilies`), which no phone

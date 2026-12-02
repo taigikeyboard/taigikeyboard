@@ -21,8 +21,7 @@ memmap2 = { workspace = true }
 # mutated by other processes). The single `unsafe` block lives in
 # the native `MmapHandle::open_readonly`; every other crate consumes the safe `&[u8]`
 # slice with lifetime tied to the handle. swift-ffi / android-jni keep
-# their existing FFI carve-outs unchanged. See
-# docs/engine/lexicon-slice-plan.md G4 + §4.
+# their existing FFI carve-outs unchanged.
 [lints.rust]
 unsafe_code = "allow"
 

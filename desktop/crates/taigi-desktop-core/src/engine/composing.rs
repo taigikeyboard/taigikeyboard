@@ -261,7 +261,7 @@ pub struct CommitContinuousArgs<'a> {
     pub script: CommitScript,
     /// The pick's display romanization, as the candidate carried it.
     pub roman: &'a str,
-    /// The identity keys the engine learns from (Core Principle #7).
+    /// The identity keys the engine learns from (Core Principle #6).
     pub canonical_text: &'a str,
     pub association_tl: &'a str,
     /// §50 — the picked candidate's hanji, `None` for a hanji-less pick; the

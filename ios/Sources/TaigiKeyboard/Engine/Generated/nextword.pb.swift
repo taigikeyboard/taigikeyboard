@@ -485,8 +485,9 @@ public nonisolated struct Taigi_Engine_PredictNext: Sendable {
   fileprivate var _toggles: Taigi_Engine_DictionarySourceToggles? = nil
 }
 
-/// Pre-merge un-scored row tagged by source. Platform NextWordService.predict
-/// returns these directly post-v3.5.5; Rust filter does merge + score.
+/// Pre-merge un-scored row tagged by source. `dispatch` builds these from the
+/// bundled lexicon lookup and the user rows (`dispatch/src/predict.rs`); the
+/// nextword filter merges + scores them.
 public nonisolated struct Taigi_Engine_RawNextWordPrediction: Sendable {
   // SwiftProtobuf.Message conformance is added in an extension below. See the
   // `Message` and `Message+*Additions` files in the SwiftProtobuf library for

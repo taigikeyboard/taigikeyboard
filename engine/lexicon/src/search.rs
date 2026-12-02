@@ -55,7 +55,7 @@ pub struct AssociationHit {
 pub struct SearchParams {
     // Raw user input, before normalization.
     pub input: String,
-    // Key family of the input; `api::proto_key_family` maps proto InputMode onto it.
+    // Key family of the input; `KeyFamily::for_input_mode` maps proto InputMode onto it.
     pub family: KeyFamily,
     pub limit: u32,
     // Enabled-source bitmask, including the variant + khiin control bits.

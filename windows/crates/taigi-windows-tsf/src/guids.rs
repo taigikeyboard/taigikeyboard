@@ -1,6 +1,5 @@
 //! Every GUID this text service owns. Allocated 2026-08-29 (roadmap Phase
-//! 0); recorded in `memory/project_windows_ime.md`. Never reuse another
-//! IME's.
+//! 0). Never reuse another IME's.
 
 use windows::core::GUID;
 

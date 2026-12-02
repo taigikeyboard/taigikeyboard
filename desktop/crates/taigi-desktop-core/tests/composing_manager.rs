@@ -24,7 +24,7 @@ use taigi_desktop_core::settings::{
 };
 use taigi_desktop_core::symbols::SymbolTable;
 
-// MARK: - Fixtures
+// Fixtures
 
 fn engine_lock() -> MutexGuard<'static, ()> {
     static LOCK: Mutex<()> = Mutex::new(());
@@ -281,7 +281,7 @@ impl Rig {
 /// `ㄍㄚ ㄅㄚ˫` — two closed readings; the preedit shows 家罷 (read by running).
 const GA_BA: [&str; 6] = ["ㄍ", "ㄚ", " ", "ㄅ", "ㄚ", "˫"];
 
-// MARK: - ComposingManagerTests
+// ComposingManagerTests
 
 #[test]
 fn append_shows_the_preedit_and_mirrors_the_engine() {
@@ -643,7 +643,7 @@ fn start_new_session_drops_the_composition_without_touching_the_client() {
     assert_eq!(rig.manager.raw_input(), "g");
 }
 
-// MARK: - ComposingManagerCandidateTests
+// ComposingManagerCandidateTests
 
 #[test]
 fn fetch_candidates_finds_candidates_while_composing_and_reports_idle_otherwise() {
@@ -901,7 +901,7 @@ fn alternate_on_a_single_script_candidate_commits_its_one_script() {
     assert!(!rig.manager.is_composing());
 }
 
-// MARK: - ComposingManagerLearningTests
+// ComposingManagerLearningTests
 //
 // Counting a pick under its `(display text, canonical TL)` pair, whichever
 // script it wrote, is the engine's since R5 — `continuous_commit_resolution.rs`
@@ -986,7 +986,7 @@ fn a_new_session_and_a_mid_composition_punctuation_both_forget_the_context() {
     assert_eq!(rig.memory.reported(), vec!["∅", "."]);
 }
 
-// MARK: - ported from the macOS suites
+// ported from the macOS suites
 
 /// trace: another manager's
 /// generation resets the engine underneath this one; the next fetch answers
@@ -1173,7 +1173,7 @@ fn commits_what_each_cell_shows_and_the_flip_the_other_script() {
     }
 }
 
-// MARK: - ComposingSessionCoordinatorTests
+// ComposingSessionCoordinatorTests
 
 #[test]
 fn only_the_claiming_context_can_drive_the_engine_and_handover_starts_idle() {
