@@ -283,7 +283,7 @@ final class CandidateMetricsTests: XCTestCase {
     /// cells are the size range macOS itself capsules, and the selection sits
     /// a hairline inside it.
     ///
-    /// trace: Standard inline → itemHeight 26, container 13, inset 2, highlight 11.
+    /// trace: Standard inline → itemHeight 27, container 13.5, inset 2, highlight 11.5.
     func testInlineArrangement_keepsTheCapsuleAndItsHairlineInset() {
         let inline = defaultMetrics.arranged(.inline)
 
@@ -501,23 +501,45 @@ final class CandidateMetricsTests: XCTestCase {
         XCTAssertEqual(metrics.itemHeight, 36 + metrics.verticalPadding)
     }
 
-    /// A radius the user set is capped at half the highlight's height, as
-    /// Linux caps it, so the two corners can share a center.
-    func testStoredCornerRadius_isCappedByTheHighlight() {
-        for fill in [0, 100] {
+    /// A radius the user set is capped at half the cell's height, where the
+    /// concentric highlight inside it becomes a pill: the two corners still
+    /// share a center, and the highlight never outgrows half its own height.
+    func testStoredCornerRadius_isCappedWhereTheHighlightIsAPill() {
+        for fill in [nil, 0, 50, 100] as [Int?] {
             let metrics = CandidateMetrics(appearance: CandidateAppearance(cornerRadius: 32, highlightFill: fill))
             for style in [CandidateWindowStyle.sequoia, .tahoe] {
-                let inset = metrics.highlightInset(for: style) ?? 0
-                XCTAssertEqual(
-                    metrics.containerCornerRadius(for: style),
-                    (metrics.itemHeight - 2 * inset) / 2,
-                    "fill \(fill) \(style)",
-                )
+                let label = "fill \(fill.map(String.init) ?? "nil") \(style)"
+                XCTAssertEqual(metrics.containerCornerRadius(for: style), metrics.itemHeight / 2, label)
+                if let inset = metrics.highlightInset(for: style) {
+                    XCTAssertEqual(
+                        metrics.highlightCornerRadius(for: style),
+                        (metrics.itemHeight - 2 * inset) / 2,
+                        label,
+                    )
+                }
             }
         }
         // A radius that fits is left alone.
         let small = CandidateMetrics(appearance: CandidateAppearance(cornerRadius: 4, highlightFill: 50))
         XCTAssertEqual(small.containerCornerRadius(for: .sequoia), 4)
+    }
+
+    /// On Tahoe the Corner Radius row shows the native radius, rounded up, as
+    /// its placeholder; storing that number draws the native window, at every
+    /// former size step.
+    func testTahoe_storingTheShownNativeRadius_drawsTheNativeRadius() {
+        for step in CandidateSizeChoice.allCases {
+            let native = CandidateMetrics(appearance: step.appearance, cellArrangement: .inline)
+            var stored = step.appearance
+            stored.cornerRadius = native.containerCornerRadius(for: .tahoe).rounded()
+            let metrics = CandidateMetrics(appearance: stored, cellArrangement: .inline)
+            XCTAssertEqual(
+                metrics.containerCornerRadius(for: .tahoe), native.containerCornerRadius(for: .tahoe), step.rawValue,
+            )
+            XCTAssertEqual(
+                metrics.highlightCornerRadius(for: .tahoe), native.highlightCornerRadius(for: .tahoe), step.rawValue,
+            )
+        }
     }
 
     /// At fill 0 the two insets never take more than the cell's air, odd

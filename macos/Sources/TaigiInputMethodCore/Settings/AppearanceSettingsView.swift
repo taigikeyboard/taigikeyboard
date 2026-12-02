@@ -162,6 +162,9 @@ struct AppearanceSettingsView: View {
                     titleKey: .desktopCandidateCornerRadius,
                     value: $cornerRadius,
                     range: CandidateAppearance.chromeRange,
+                    // Rounded, never truncated: a native x.5 shows as x+1, which
+                    // the stored-radius cap (half the cell) draws back at x.5,
+                    // so typing the shown number keeps the native window.
                     nativeValue: Self.inRange(
                         Int(native.containerCornerRadius(for: CandidateWindowStyle.systemStyle).rounded()),
                         CandidateAppearance.chromeRange,
