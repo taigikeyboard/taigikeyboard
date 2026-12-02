@@ -178,6 +178,28 @@ final class RustEngineBridgeContinuousTests: XCTestCase {
         XCTAssertTrue(result.transition.effects.contains(.commitTextReplacingPreedit(bopomofo)), "\(result.transition.effects)")
     }
 
+    // MARK: - CommitRaw answers the engine's auto-space verdict
+
+    /// trace: `finalized_composition_resolution` — "li2" writes "lí",
+    /// romanization off the TPS layout → earns; "li2-" ends in a hyphen →
+    /// none; the TPS layout writes Bopomofo → none; Idle writes nothing →
+    /// ignored. Mirrors engine `continuous_phase.rs`
+    /// `commit_raw_answers_the_auto_space_verdict_of_what_it_wrote`.
+    func testCommitRaw_AnswersTheEngineAutoSpaceVerdict() {
+        func commitRaw(_ raw: String, _ settings: StubEngineSettings) -> RustEngineBridge.ContinuousCommitOutcome {
+            _ = RustEngineBridge.composingStart(raw, settings: settings, generation: envelopeGen)
+            return RustEngineBridge.composingCommitRaw(settings: settings, generation: envelopeGen).outcome
+        }
+        XCTAssertEqual(commitRaw("li2", settings), .finalized(earnsAutoSpace: true))
+        XCTAssertEqual(commitRaw("li2-", settings), .finalized(earnsAutoSpace: false))
+        XCTAssertEqual(commitRaw("ㄌㄧˋ", StubEngineSettings(inputMode: .tps)), .finalized(earnsAutoSpace: false))
+        XCTAssertEqual(
+            RustEngineBridge.composingCommitRaw(settings: settings, generation: envelopeGen).outcome,
+            .ignored,
+            "Idle: nothing written",
+        )
+    }
+
     // MARK: - Dictionary toggles
 
     /// The fetch's config carries the toggles from `settings` and the engine

@@ -129,7 +129,8 @@ class NextWordController(
      * after the candidate bar has been rendered with NextWord suggestions.
      * Routes through [RustEngineBridge.nextwordSetPredictionsVisible]; no generation
      * bump per the bridge contract (the prediction round that produced
-     * these suggestions is still current).
+     * these suggestions is still current). `showing` restarts the context
+     * timeout (the engine's answer), as the query-result sync does too.
      */
     fun setShowingNextWord(showing: Boolean) {
         val settings = settingsProvider.current
@@ -374,7 +375,6 @@ class NextWordController(
             onUpdateCandidates(
                 buildPredictionWords(filterResult.predictions),
             )
-            scheduleContextTimeout(CONTEXT_TIMEOUT_MS)
         } else {
             onClearCandidates()
         }
@@ -424,13 +424,6 @@ class NextWordController(
 
     companion object {
         private const val TAG = "NextWordController"
-
-        /**
-         * Mirrors `engine/nextword/src/decide.rs` `CONTEXT_TIMEOUT_MS = 30_000`.
-         * CROSS-PLATFORM INVARIANT: changing this value requires a paired
-         * update in the Rust crate + an `INVARIANT_*` parity-test mirror.
-         */
-        const val CONTEXT_TIMEOUT_MS: Long = 30_000L
     }
 }
 

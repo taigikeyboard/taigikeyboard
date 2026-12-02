@@ -13,6 +13,7 @@ import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
 import android.view.inputmethod.InputMethodManager
 import com.siansiansu.taigikeyboard.R
+import com.siansiansu.taigikeyboard.engine.ContinuousCommitOutcome
 import com.siansiansu.taigikeyboard.engine.LetterCase
 import com.siansiansu.taigikeyboard.engine.RustEngineBridge
 import com.siansiansu.taigikeyboard.engine.doubleSpacePeriod
@@ -26,9 +27,8 @@ import com.siansiansu.taigikeyboard.ime.core.logging.tdebug
 import com.siansiansu.taigikeyboard.ime.settings.PrefHelper
 import com.siansiansu.taigikeyboard.ime.text.CandidateUpdateCoordinator
 import com.siansiansu.taigikeyboard.ime.text.CapsStateManager
-import com.siansiansu.taigikeyboard.ime.text.candidates.appendAutoSpaceIfEarned
+import com.siansiansu.taigikeyboard.ime.text.candidates.appendAutoSpace
 import com.siansiansu.taigikeyboard.ime.text.candidates.joinerReplacesAutoSpace
-import com.siansiansu.taigikeyboard.ime.text.candidates.rawPreeditWritesRomanization
 import com.siansiansu.taigikeyboard.ime.text.composing.ComposingManager
 import com.siansiansu.taigikeyboard.ime.text.composing.clearHostComposingRegion
 import com.siansiansu.taigikeyboard.ime.text.key.KeyCode
@@ -329,7 +329,6 @@ internal class TextInputKeyHandler(
         val editorAction = editorActionForEnter(taigikeyboard.currentInputEditorInfo?.imeOptions ?: 0)
 
         if (composingManager?.isComposing() == true) {
-            val committedText = composingManager?.getComposingText() ?: ""
             // Model B §10.3: clear the candidate strip + NextWord state
             // BEFORE the commit so the engine's terminal next-word decision
             // (carried by commitComposition→CommitRaw) SURVIVES. clearCandidates()
@@ -344,7 +343,7 @@ internal class TextInputKeyHandler(
             // NextWord state, never the IC composing region (owned by
             // ComposingManager), so running it pre-commit is safe.
             smartbarManager.clearCandidates()
-            composingManager?.commitComposition(ic)
+            val outcome = composingManager?.commitComposition(ic)
 
             // The first Enter in an action field (Send / Search / Go …) only
             // confirms the composition, with no auto space; the next Enter runs
@@ -353,18 +352,14 @@ internal class TextInputKeyHandler(
             logger.debug(TAG) { "[ENTER] composing mode, editorAction=$editorAction" }
             if (editorAction != null) return
 
-            // Auto-space follows what the commit WROTE, not the output mode:
-            // Enter writes the composition as typed, so the layout is the
-            // whole question — TL and POJ compose romanization, TPS composes
-            // Bopomofo, which takes no word spacing. Recorded either way, so
-            // the punctuation swap below knows what the space (if any) was
-            // written for.
-            appendAutoSpaceIfEarned(
-                taigikeyboard,
-                ic,
-                committedText,
-                rawPreeditWritesRomanization(prefs.isTpsLayout),
-            )
+            // Auto-space follows what the commit WROTE, as the engine judged it
+            // (`CommitResolution.earns_auto_space`: romanization off the TPS
+            // input mode, no trailing hyphen); the gate is Auto-Space alone,
+            // as a raw commit is no bracket unit. A commit that wrote nothing
+            // earns nothing (CROSS-PLATFORM INVARIANT — mirrors iOS
+            // ActionHandler.handleReturnAction and the desktops).
+            val earnsAutoSpace = (outcome as? ContinuousCommitOutcome.Finalized)?.earnsAutoSpace == true
+            appendAutoSpace(taigikeyboard, ic, earnsAutoSpace && prefs.isAutoSpaceEnabled)
             // Model B §10.3: NO manual handleNextWordPrediction. The engine's
             // terminal next-word decision (from commitComposition→CommitRaw
             // above, run via dispatchComposingNextWordDecision) is the

@@ -268,7 +268,7 @@ public class ActionHandler: StandardKeyboardActionHandler {
         if settings.inputMode == .english {
             performInputEvent {
                 Self.writeEnglishPick(suggestion.text, to: controllerContext.textDocumentProxy)
-                appendAutoSpaceIfEarned(documentText: suggestion.text, wroteRomanization: true)
+                appendAutoSpaceIfEarned(documentText: suggestion.text)
             }
             keyboardController?.performAutocomplete()
             return

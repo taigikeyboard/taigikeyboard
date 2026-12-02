@@ -162,16 +162,26 @@ final class RustEngineBridgeNextWordTests: XCTestCase {
     }
 
     // No generation bump either: pinned by `engine/nextword/src/decide.rs`
-    // (`set_predictions_visible_updates_state_without_bump_or_effects`).
-    func testSetPredictionsVisible_echoesVisibilityWithoutEffects() {
-        let result = RustEngineBridge.nextwordSetPredictionsVisible(
+    // (`set_predictions_visible_updates_state_without_bump`).
+    func testSetPredictionsVisible_shownRestartsTheContextTimeout() {
+        let shown = RustEngineBridge.nextwordSetPredictionsVisible(
             true,
             mode: .tl,
             hanjiFirst: false,
             generation: envelopeGen,
         )
-        XCTAssertTrue(result.predictionsVisible)
-        XCTAssertEqual(result.effects, [])
+        XCTAssertTrue(shown.predictionsVisible)
+        // trace: engine/nextword/src/decide.rs CONTEXT_TIMEOUT_MS = 30_000.
+        XCTAssertEqual(shown.effects, [.rescheduleContextTimeout(afterMs: 30000)])
+
+        let hidden = RustEngineBridge.nextwordSetPredictionsVisible(
+            false,
+            mode: .tl,
+            hanjiFirst: false,
+            generation: envelopeGen,
+        )
+        XCTAssertFalse(hidden.predictionsVisible)
+        XCTAssertEqual(hidden.effects, [])
     }
 
     // MARK: - Predict: stale drop

@@ -201,7 +201,8 @@ fun RustEngineBridge.nextwordResetAll(
  * `state.predictions_visible` stays accurate. Downstream
  * `nextwordClearForNewComposing` / sentence-end / context timeout /
  * `nextwordResetAll` paths gate `ClearPredictionsUI` emission on it.
- * No effects, no `current_generation` bump.
+ * No `current_generation` bump; `visible = true` answers
+ * `RescheduleContextTimeout` (the engine's timeout value).
  */
 fun RustEngineBridge.nextwordSetPredictionsVisible(
     visible: Boolean,

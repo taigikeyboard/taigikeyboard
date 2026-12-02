@@ -163,7 +163,8 @@ data class ContinuousPick(
 }
 
 /**
- * What a continuous pick did, as the engine answered it
+ * What a continuous pick or an Enter commit (`CommitRaw`, which never nails)
+ * did, as the engine answered it
  * (`ComposingResponse.commit`) — never read off the composing mirror: a
  * generation mismatch resets the engine to Idle before the intent runs
  * (`engine/composing/src/handle.rs`), so a mirror read would report a
@@ -198,7 +199,7 @@ sealed interface ContinuousCommitOutcome {
     }
 }
 
-/** Result of [composingCommitContinuous]: the transition to replay and what the pick did. */
+/** Result of [composingCommitContinuous] / [composingCommitRaw]: the transition to replay and what the commit did. */
 data class ContinuousCommitResult(
     val transition: ComposingTransition,
     val outcome: ContinuousCommitOutcome,
@@ -383,21 +384,28 @@ fun RustEngineBridge.composingDeleteBackward(
 }
 
 // The engine commits the whole composition
-// (`combined_display(nailed, pending, config)`), not the literal keystrokes.
+// (`combined_display(nailed, pending, config)`), not the literal keystrokes,
+// and answers its auto-space verdict (`finalized_composition_resolution`).
+// Mirrors iOS `RustEngineBridge.composingCommitRaw`.
 fun RustEngineBridge.composingCommitRaw(
     settings: EngineSettings,
     generation: Long,
     nextWordContext: NextWordContext? = null,
-): ComposingTransition {
-    val payload = com.siansiansu.taigikeyboard.engine.proto.CommitRaw
+): ContinuousCommitResult {
+    val request = com.siansiansu.taigikeyboard.engine.proto.CommitRaw
         .newBuilder()
         .build()
-    return composingDispatch(
-        methodSetter = { it.commitRaw = payload },
+    val payload = composingProtoRoundtrip(
+        methodSetter = { it.commitRaw = request },
         op = "composingCommitRaw",
         generation = generation,
         nextWordContext = nextWordContext,
         config = continuousAppConfig(settings),
+    ) ?: return ContinuousCommitResult.FAILED
+    // Idle → no `commit` → UNSPECIFIED → ignored.
+    return ContinuousCommitResult(
+        transition = synthComposing(payload),
+        outcome = ContinuousCommitOutcome.from(payload.commit),
     )
 }
 

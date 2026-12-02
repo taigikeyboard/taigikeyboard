@@ -309,14 +309,13 @@ extension ActionHandler {
 
         // Taigi mode
         if composingManager.isComposing {
-            // Captured before the commit clears it.
-            let capturedRawInput = composingManager.rawInput
             // Read before the commit, so a host callback cannot change the field first.
             let isActionField = Self.isActionReturnKey(controllerContext.textDocumentProxy.returnKeyType)
 
-            // Enter commits raw input (literal keystrokes).
-            // This allows English words to pass through without tone conversion
-            // (Google Pinyin convention: Enter = raw Latin text, Space = converted text)
+            // Enter commits the composition as rendered, not a converted
+            // candidate, so English words pass through without tone
+            // conversion (Google Pinyin convention: Enter = raw Latin text,
+            // Space = converted text).
             //
             // Model B §10.3: `commitComposition()`→CommitRaw → the engine's
             // Continuous final-commit emits the terminal
@@ -330,7 +329,7 @@ extension ActionHandler {
             // double-recorded the association. Removing it is
             // behavior-preserving and makes the engine effect the SOLE
             // source (§10.3).
-            composingManager.commitComposition()
+            let outcome = composingManager.commitComposition()
 
             // The first Return in an action field (Send / Search / Go …) only
             // confirms the composition, with no auto space; the next Return
@@ -340,14 +339,15 @@ extension ActionHandler {
                 return true
             }
 
-            // Auto-space follows what the commit WROTE, not the output mode:
-            // a raw commit is romanization in TL/POJ and Bopomofo in TPS. The
-            // hyphen check runs on the committed string, so a hyphen the user is
-            // continuing suppresses the space.
-            appendAutoSpaceIfEarned(
-                documentText: capturedRawInput,
-                wroteRomanization: Self.rawPreeditWritesRomanization(isTPSLayout: isTPSLayout),
-            )
+            // Auto-space follows what the commit WROTE, as the engine judged it
+            // (`CommitResolution.earns_auto_space`: romanization off the TPS
+            // input mode, no trailing hyphen); the gate is Auto-Space alone, as a
+            // raw commit is no bracket unit. A commit that wrote nothing earns
+            // nothing (CROSS-PLATFORM INVARIANT — mirrors Android
+            // TextInputKeyHandler.handleEnter and the desktops).
+            if case let .finalized(earnsAutoSpace) = outcome {
+                appendAutoSpace(ifEarned: earnsAutoSpace && settings.isAutoSpaceEnabled)
+            }
             return true
         } else {
             hostText.insert("\n")
