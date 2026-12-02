@@ -3,7 +3,7 @@ import XCTest
 
 /// v3.5.8 Phase 7B — `ComposingManager` Continuous-input wrapper tests.
 ///
-/// Scope (per Codex consult 2026-05-10, session 019e11d7):
+/// Scope:
 /// - One engine call per keystroke: every raw-input mutation
 ///   (`startComposing` / `appendCharacter` / `appendHyphen` /
 ///   `tpsKey`) leaves a composition `FetchAtPos` answers with
@@ -12,16 +12,14 @@ import XCTest
 ///   or `isComposing` (mirrors `RustEngineBridgeContinuousTests`).
 /// - `commitContinuous` mid-commit stays in Continuous (pending tail remains
 ///   addressable); full-commit exits to Idle and clears mirror.
-/// - `reset` from a composition returns to Idle and emits the abort
-///   effects (`ClearPreeditWithoutCommit` + `ClearCandidates`; the engine drops
-///   the next-word handshake, no envelope is set).
+///
+/// `reset` is pinned in `ComposingManagerTests`.
 ///
 /// Boundary coverage: `RustEngineBridgeContinuousTests` pins the FFI
 /// contract; this file pins the `ComposingManager` observable-mirror +
-/// effect-dispatch wrapper. UI integration (TaigiAutocompleteService /
-/// ActionHandler tap decode) is verified by Codex post-impl + manual
-/// dogfood — the wrappers are thin enough that mocking the keyboard
-/// extension context for unit tests is not cost-justified.
+/// effect-dispatch wrapper. Suggestion emission is
+/// `TaigiAutocompleteServiceContinuousTests`; the tap decode is
+/// `ActionHandlerContinuousPickTests`.
 final class ComposingManagerContinuousTests: XCTestCase {
     private final class DelegateSpy: ComposingDelegate {
         var effects: [RustEngineBridge.ComposingTransition.Effect] = []
@@ -234,34 +232,5 @@ final class ComposingManagerContinuousTests: XCTestCase {
             emittedCommitText,
             "Engine must not emit CommitTextReplacingPreedit on stale-generation noop",
         )
-    }
-
-    // MARK: - reset
-
-    /// `reset` from a composition emits the engine-defined abort
-    /// effects. Order is asserted at the engine layer
-    /// (`engine/composing/tests/continuous_phase.rs`); the wrapper just
-    /// fans the effects to the delegate.
-    func testReset_FromComposition_EmitsAbortEffects() {
-        manager.startComposing(with: "tsua")
-        spy.effects.removeAll()
-
-        manager.reset()
-
-        XCTAssertFalse(manager.isComposing, "Reset must exit to Idle")
-        XCTAssertEqual(manager.rawInput, "")
-        // Abort order pinned by engine: ClearPreeditWithoutCommit ->
-        // ClearCandidates (the next-word handshake is dropped: no envelope).
-        XCTAssertEqual(spy.effects, [
-            .clearPreeditWithoutCommit,
-            .clearCandidates,
-        ])
-    }
-
-    func testReset_FromIdle_IsNoop() {
-        manager.reset()
-
-        XCTAssertFalse(manager.isComposing)
-        XCTAssertTrue(spy.effects.isEmpty, "Reset from Idle emits no effects")
     }
 }

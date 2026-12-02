@@ -20,25 +20,17 @@ final class RustEngineBridgeTests: XCTestCase {
         RustEngineBridge.install()
     }
 
-    // MARK: - Idempotence
-
-    func test_install_isIdempotent() {
-        RustEngineBridge.install()
-        RustEngineBridge.install()
-    }
-
     // MARK: - Phonetics core
 
-    func test_op_toneVariations_lazyCache_returnsAllThreeMaps() {
+    func test_op_toneVariations_decodesAllThreeMaps() {
+        // trace: tones 2 3 5 6 7 8 9; tone 9 = U+030B (TL) / U+0306 (POJ); `n` ends with ⁿ.
         let cache = RustEngineBridge.toneVariations
-        XCTAssertFalse(cache.poj.isEmpty, "POJ map should populate")
-        XCTAssertFalse(cache.tl.isEmpty, "TL map should populate")
-        XCTAssertNotNil(cache.tl["a"])
-        XCTAssertNotNil(cache.poj["a"])
-        XCTAssertNotNil(cache.tl["oo"])
+        XCTAssertEqual(cache.tl["a"], ["á", "à", "â", "ǎ", "ā", "a̍", "a̋"])
+        XCTAssertEqual(cache.poj["a"]?.last, "ă")
         XCTAssertNotNil(cache.poj["o\u{0358}"])
+        XCTAssertEqual(cache.tl["n"]?.last, "ⁿ")
         // Universal: TL and POJ interleaved, both tone-9 marks.
-        XCTAssertEqual(cache.universal["a"]?.suffix(2), ["a\u{30B}", "ă"])
+        XCTAssertEqual(cache.universal["a"], ["á", "à", "â", "ǎ", "ā", "a̍", "a̋", "ă"])
     }
 
     // MARK: - Platform text helpers
@@ -79,7 +71,7 @@ final class RustEngineBridgeTests: XCTestCase {
     /// The FFI seam must NEVER unwind across the boundary: a valid `Response`
     /// always comes back and the process survives. Which error code depends on
     /// the linked xcframework variant — `panic_for_test`'s body is cfg-gated on
-    /// the `panic-injector` feature (engine/swift-ffi/src/lib.rs:120-136):
+    /// the `panic-injector` feature (`engine/swift-ffi/src/lib.rs` `panic_for_test`):
     /// - DEV xcframework (`build-xcframework.sh --dev`, panic-injector ON): a
     ///   real panic fires inside `catch_unwind` and is caught → `.failInternal`.
     /// - RELEASE xcframework (`make build`, the default committed artifact): the
