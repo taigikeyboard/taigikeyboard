@@ -159,8 +159,8 @@ final class ManualScreenshotTests: XCTestCase {
         // Light unless the scene is about the appearance: the system's would
         // follow whatever the Mac rendering this happens to be set to.
         let isDark = scene.isDark
-        NSApp.appearance = NSAppearance(named: isDark ? .darkAqua : .aqua)
-        defer { NSApp.appearance = nil }
+        NSApplication.shared.appearance = NSAppearance(named: isDark ? .darkAqua : .aqua)
+        defer { NSApplication.shared.appearance = nil }
 
         let document = DocumentWindow(size: scene.documentSize, isDark: isDark)
         document.orderFrontRegardless()
@@ -234,8 +234,8 @@ final class ManualScreenshotTests: XCTestCase {
     func testRenderSettingsPanes() throws {
         let frameKey = "NSWindow Frame TaigiSettingsWindow"
         setSettingRestoredAtTeardown(frameKey, to: nil)
-        NSApp.appearance = NSAppearance(named: .aqua)
-        defer { NSApp.appearance = nil }
+        NSApplication.shared.appearance = NSAppearance(named: .aqua)
+        defer { NSApplication.shared.appearance = nil }
         UserDefaults.standard.set("hanji", forKey: SettingsStore.Keys.displayLanguage.name)
         // The panes that draw from settings alone. The custom-dictionary and
         // learning-records panes list user data, which a test runner has none

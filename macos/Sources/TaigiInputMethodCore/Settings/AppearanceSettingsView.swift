@@ -95,6 +95,12 @@ struct AppearanceSettingsView: View {
                     EmptyView()
                 }
                 .labelsHidden()
+            } header: {
+                // Names the field once typing clears its placeholder (HIG,
+                // Text fields: "include a separate label describing the
+                // field"). A header, not the row label, keeps the field the
+                // row's full width.
+                Text(language.string(.desktopAppearanceTryTitle))
             }
 
             Section {
@@ -178,6 +184,9 @@ struct AppearanceSettingsView: View {
                             .tag(Int?.some(CandidateHighlightFillStep.storedValue(forStep: step)))
                     }
                 } label: {
+                    // Its caption says what the steps mean (HIG, Pop-up
+                    // buttons: "Give people a way to predict a pop-up
+                    // button's options without opening it").
                     SettingsRowLabel(titleKey: .desktopCandidateHighlightFill)
                 }
             }

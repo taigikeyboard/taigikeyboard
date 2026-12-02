@@ -781,6 +781,25 @@
         "ja": "選択中の背景の大きさ"
       }
     },
+    "candidateHighlightFillInfo": {
+      "comment": "Secondary caption under desktop.candidateHighlightFill on macOS: what the pop-up's steps mean, so the numbers read without opening it (HIG, Pop-up buttons: explanatory text). Default is the native highlight.",
+      "captionFor": "desktop.candidateHighlightFill",
+      "scope": {
+        "platforms": [
+          "macos"
+        ],
+        "surfaces": [
+          "host"
+        ]
+      },
+      "values": {
+        "hanji": "1 包字，5 到選字窗的邊。",
+        "tailo": "1 pau jī, 5 kàu suán-jī-thang ê pinn.",
+        "poj": "1 pau jī, 5 kàu soán-jī-thang ê piⁿ.",
+        "en": "1 hugs the text; 5 reaches the window’s edge.",
+        "ja": "1 は文字を囲む大きさ、5 はウィンドウの端まで。"
+      }
+    },
     "candidateColorTheme": {
       "comment": "Linux / macOS Appearance row: which color set the candidate window uses. Default keeps the shipped colors. Custom (theme.cardMenuCustomize) reveals the four color rows. Linux offers six built-in themes (theme.palette*); macOS offers only Default and Custom, Default taking the system accent.",
       "scope": {
@@ -877,6 +896,24 @@
         "poj": "Tī chia phah-jī chhek-chhì",
         "en": "Type here to test the candidate window",
         "ja": "ここに入力して候補ウィンドウをテストします"
+      }
+    },
+    "appearanceTryTitle": {
+      "comment": "Header above the macOS Appearance pane's try field: names the field once its placeholder (desktop.appearanceTryPlaceholder) is gone (HIG, Text fields: a separate label).",
+      "scope": {
+        "platforms": [
+          "macos"
+        ],
+        "surfaces": [
+          "host"
+        ]
+      },
+      "values": {
+        "hanji": "拍字測試",
+        "tailo": "Phah-jī tshik-tshì",
+        "poj": "Phah-jī chhek-chhì",
+        "en": "Test Typing",
+        "ja": "入力テスト"
       }
     },
     "systemFont": {

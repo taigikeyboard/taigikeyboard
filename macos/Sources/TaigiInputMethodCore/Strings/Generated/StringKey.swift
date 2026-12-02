@@ -68,6 +68,7 @@ enum StringKey: String {
     case desktopCandidateCornerRadius = "i18n_desktop_candidateCornerRadius"
     case desktopCandidateWindowPadding = "i18n_desktop_candidateWindowPadding"
     case desktopCandidateHighlightFill = "i18n_desktop_candidateHighlightFill"
+    case desktopCandidateHighlightFillInfo = "i18n_desktop_candidateHighlightFillInfo"
     case desktopCandidateColorTheme = "i18n_desktop_candidateColorTheme"
     case desktopCandidateTextColor = "i18n_desktop_candidateTextColor"
     case desktopCandidateSelectedTextColor = "i18n_desktop_candidateSelectedTextColor"
@@ -75,6 +76,7 @@ enum StringKey: String {
     case desktopCandidateSelectedBackgroundColor = "i18n_desktop_candidateSelectedBackgroundColor"
     case desktopCandidateTranslucentBackground = "i18n_desktop_candidateTranslucentBackground"
     case desktopAppearanceTryPlaceholder = "i18n_desktop_appearanceTryPlaceholder"
+    case desktopAppearanceTryTitle = "i18n_desktop_appearanceTryTitle"
     case desktopCandidateLayoutHorizontal = "i18n_desktop_candidateLayoutHorizontal"
     case desktopCandidateLayoutVertical = "i18n_desktop_candidateLayoutVertical"
     case desktopCandidateLayoutExpandable = "i18n_desktop_candidateLayoutExpandable"
@@ -238,6 +240,7 @@ enum StringKey: String {
     /// Companion caption key for a setting row or picker option, if one is scoped to macOS.
     var infoKey: StringKey? {
         switch self {
+        case .desktopCandidateHighlightFill: .desktopCandidateHighlightFillInfo
         case .settingsOutputBothScripts: .settingsOutputBothScriptsInfo
         case .settingsSyllableSeparator: .settingsSyllableSeparatorInfo
         case .settingsLiteralRomanCandidate: .desktopLiteralRomanCandidateInfo
