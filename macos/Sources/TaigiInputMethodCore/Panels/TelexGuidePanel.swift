@@ -112,7 +112,6 @@ final class TelexGuidePanel {
     func show(
         inputMode: InputMode,
         language: DisplayLanguageStore,
-        appearanceMode: AppearanceMode = .auto,
         ownedBy owner: ComposingSessionToken,
     ) {
         // TPS types no Telex keys; its chord is inert there too. A guide
@@ -123,11 +122,10 @@ final class TelexGuidePanel {
         }
         if !isShowing || shownLanguage != language.language {
             panel?.orderOut(nil)
-            panel = Self.makePanel(language: language, appearanceMode: appearanceMode)
+            panel = Self.makePanel(language: language)
             panelBuildCount += 1
         }
         guard let panel else { return }
-        HUDPanel.applyAppearance(appearanceMode, to: panel)
         if let frame = HUDPanel.typingScreenFrame {
             let size = panel.frame.size
             panel.setFrameOrigin(NSPoint(
@@ -164,7 +162,7 @@ final class TelexGuidePanel {
 
     /// The card: the scheme's name and the two-column table, on the same HUD
     /// chrome as the mode flash.
-    static func makePanel(language: DisplayLanguageStore, appearanceMode: AppearanceMode = .auto) -> NSPanel {
+    static func makePanel(language: DisplayLanguageStore) -> NSPanel {
         let title = NSTextField(labelWithString: language.string(.settingsToneSchemeTelex))
         title.font = .systemFont(ofSize: titleFontSize, weight: .semibold)
 
@@ -196,7 +194,7 @@ final class TelexGuidePanel {
             stack.bottomAnchor.constraint(equalTo: background.bottomAnchor, constant: -padding.bottom),
         ])
 
-        return HUDPanel.makePanel(background: background, appearance: appearanceMode.forcedAppearance)
+        return HUDPanel.makePanel(background: background)
     }
 
     /// Key | meaning. The key is monospaced semibold because it is a thing

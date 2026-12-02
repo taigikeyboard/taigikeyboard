@@ -1,15 +1,13 @@
-// The Appearance pane: how the candidate window looks — mode, layout, sizes, chrome and colors.
+// The Appearance pane: how the candidate window looks — layout, sizes, chrome and colors.
 
 import SwiftUI
 
 /// The Appearance pane of the settings window, the Linux row set
 /// (`linux-roadmap.md` § L4) in macOS controls: a field to try the running
-/// input method in, the light / dark thumbnails, the layout and what each cell
-/// shows, the two text sizes, the air, the corners and the highlight, then the
-/// color theme as System Settings' accent swatches — Multicolor (Default),
-/// the eight accents, which change only the highlight, and Custom, which
-/// reveals its four colors and the switch that keeps the native material
-/// behind them (Translucent Background).
+/// input method in, the layout and what each cell shows, the two text sizes,
+/// the air, the corners and the highlight, then the color theme — a pop-up
+/// of Default and Custom, which reveals its four colors and the switch that
+/// keeps the native material behind them (Translucent Background).
 ///
 /// Default is the native window, and every row left untouched keeps it: the
 /// air follows the text size, Sequoia rounds to 6pt and Tahoe to its capsule,
@@ -25,18 +23,19 @@ import SwiftUI
 /// Two Linux rows live elsewhere, each argued where it lives: the typefaces in
 /// Manage Fonts (`FontManagementPage`, which chooses Hanji's and
 /// romanization's from one table), and no chrome-generation picker
-/// (`CandidateWindowStyle`). The light / dark row, which Linux hides, stays:
-/// it drives the settings window too, and the native window follows it — the
-/// custom theme draws its own colors whatever it says.
+/// (`CandidateWindowStyle`).
+///
+/// What the system already sets is not offered again, as HIG asks: no
+/// light / dark row ("Avoid offering an app-specific appearance setting",
+/// Dark Mode) and no accent of the pane's own — the highlight takes the
+/// accent picked in System Settings (Color › App accent colors; Settings:
+/// "avoid including redundant versions" of systemwide settings).
 ///
 /// `@AppStorage`-bound like `GeneralSettingsView`, and for the same reason:
 /// the values are read live by the candidate-window router on every show, so
 /// a change here applies from the next keystroke with nothing told about it.
 struct AppearanceSettingsView: View {
     @Environment(DisplayLanguageStore.self) private var language
-
-    @AppStorage(SettingsStore.Keys.appearanceMode.name)
-    private var appearanceMode = SettingsStore.Keys.appearanceMode.defaultValue
 
     @AppStorage(SettingsStore.Keys.candidateLayout.name)
     private var candidateLayout = SettingsStore.Keys.candidateLayout.defaultValue
@@ -97,18 +96,7 @@ struct AppearanceSettingsView: View {
                 .labelsHidden()
             }
 
-            // The mode row leads the pane's window group, drawn the way System
-            // Settings' Appearance pane draws its own: a picture per mode, in
-            // its order — Auto, Light, Dark (`ThumbnailChoiceRow`).
             Section {
-                ThumbnailChoiceRow(
-                    titleKey: .desktopAppearanceTab,
-                    choices: AppearanceMode.allCases,
-                    selection: $appearanceMode,
-                    labelKey: \.labelKey,
-                ) { mode in
-                    AppearanceModeThumbnail(mode: mode)
-                }
                 Picker(selection: $candidateLayout) {
                     Text(language.string(CandidateLayout.expandable.labelKey)).tag(CandidateLayout.expandable)
                     Text(language.string(CandidateLayout.verticalExpandable.labelKey))
@@ -194,18 +182,18 @@ struct AppearanceSettingsView: View {
             }
 
             Section {
-                // System Settings' accent-color row, in its order: Multicolor
-                // (Default) follows the system, each accent shows its own
-                // color, and Custom, last, the colors it has stored.
-                SwatchChoiceRow(
-                    titleKey: .desktopCandidateColorTheme,
-                    choices: CandidateColorTheme.allCases,
-                    selection: $colorTheme,
-                    labelKey: \.labelKey,
-                    swatch: swatch(for:),
-                )
-                // Only Custom paints a background of its own; every other
-                // theme is the native material already.
+                // A pop-up with a Custom item that reveals the rows only it
+                // needs (HIG, Pop-up buttons: "include a Custom option in a
+                // pop-up button's menu"). Default is the native window.
+                Picker(selection: $colorTheme) {
+                    ForEach(CandidateColorTheme.allCases, id: \.self) { theme in
+                        Text(language.string(theme.labelKey)).tag(theme)
+                    }
+                } label: {
+                    SettingsRowLabel(titleKey: .desktopCandidateColorTheme)
+                }
+                // Only Custom paints a background of its own; Default is the
+                // native material already.
                 if colorTheme == .custom {
                     Toggle(isOn: $isBackgroundTranslucent) {
                         SettingsRowLabel(titleKey: .desktopCandidateTranslucentBackground)
@@ -256,25 +244,6 @@ struct AppearanceSettingsView: View {
 
     private static func inRange(_ value: Int, _ range: ClosedRange<Int>) -> Int {
         min(max(value, range.lowerBound), range.upperBound)
-    }
-
-    /// A theme's swatch. Custom's is drawn from the color keys bound above,
-    /// so it repaints as its color rows change.
-    private func swatch(for theme: CandidateColorTheme) -> SwatchFill {
-        if theme == .default {
-            return .system
-        }
-        if let accent = theme.accent {
-            return .accent(accent)
-        }
-        let defaults = CandidateColors.customDefaults
-        let colors = CandidateColors(
-            text: CandidateColors.rgb(fromStored: textColor) ?? defaults.text,
-            selectedText: CandidateColors.rgb(fromStored: selectedTextColor) ?? defaults.selectedText,
-            background: CandidateColors.rgb(fromStored: backgroundColor) ?? defaults.background,
-            selectedBackground: CandidateColors.rgb(fromStored: selectedBackgroundColor) ?? defaults.selectedBackground,
-        )
-        return .custom(colors)
     }
 
     /// One of Custom's four color rows, bound to its `#RRGGBB` key. A stored

@@ -34,7 +34,6 @@ final class ManualScreenshotTests: XCTestCase {
         SettingsStore.Keys.syllableSeparator.name,
         SettingsStore.Keys.isAutoSpaceEnabled.name,
         SettingsStore.Keys.candidateLayout.name,
-        SettingsStore.Keys.appearanceMode.name,
         SettingsStore.Keys.primaryFontSize.name,
         SettingsStore.Keys.secondaryFontSize.name,
         SettingsStore.Keys.fontType.name,
@@ -81,6 +80,9 @@ final class ManualScreenshotTests: XCTestCase {
         /// TPS key panel) instead of the document.
         var capturesFloatingPanel = false
         var documentSize = ManualScreenshotTests.tall
+        /// Renders under Dark Aqua. Every window follows the system's
+        /// appearance, so a scene sets the app's for the shot.
+        var isDark = false
     }
 
     private static let layout = SettingsStore.Keys.candidateLayout.name
@@ -88,7 +90,6 @@ final class ManualScreenshotTests: XCTestCase {
     private static let hanjiFirst = SettingsStore.Keys.isHanjiFirst.name
     private static let literal = SettingsStore.Keys.isLiteralRomanCandidateEnabled.name
     private static let toneScheme = SettingsStore.Keys.toneInputScheme.name
-    private static let appearance = SettingsStore.Keys.appearanceMode.name
     private static let primarySize = SettingsStore.Keys.primaryFontSize.name
     private static let secondarySize = SettingsStore.Keys.secondaryFontSize.name
     private static let font = SettingsStore.Keys.fontType.name
@@ -122,8 +123,8 @@ final class ManualScreenshotTests: XCTestCase {
         Scene(name: "tone-numeric", settings: [toneScheme: "standard"], keys: "tai5gi2"),
         Scene(name: "tone-telex", settings: [toneScheme: "telex"], keys: "taidgiv"),
         // Appearance
-        Scene(name: "appearance-light", settings: [appearance: "light"]),
-        Scene(name: "appearance-dark", settings: [appearance: "dark"]),
+        Scene(name: "appearance-light"),
+        Scene(name: "appearance-dark", isDark: true),
         Scene(name: "size-extra-small", settings: [primarySize: 13, secondarySize: 11]),
         Scene(name: "size-extra-large", settings: [primarySize: 23, secondarySize: 20], documentSize: NSSize(width: 330, height: 440)),
         Scene(name: "font-huninn", settings: [font: "openHuninn"]),
@@ -152,13 +153,14 @@ final class ManualScreenshotTests: XCTestCase {
         for name in Self.sceneSettingNames {
             UserDefaults.standard.removeObject(forKey: name)
         }
-        // Light unless the scene is about the appearance: Automatic would
-        // follow whatever the Mac rendering this happens to be set to.
-        UserDefaults.standard.set("light", forKey: Self.appearance)
         for (name, value) in scene.settings {
             UserDefaults.standard.set(value, forKey: name)
         }
-        let isDark = scene.settings[Self.appearance] as? String == "dark"
+        // Light unless the scene is about the appearance: the system's would
+        // follow whatever the Mac rendering this happens to be set to.
+        let isDark = scene.isDark
+        NSApp.appearance = NSAppearance(named: isDark ? .darkAqua : .aqua)
+        defer { NSApp.appearance = nil }
 
         let document = DocumentWindow(size: scene.documentSize, isDark: isDark)
         document.orderFrontRegardless()
@@ -232,7 +234,8 @@ final class ManualScreenshotTests: XCTestCase {
     func testRenderSettingsPanes() throws {
         let frameKey = "NSWindow Frame TaigiSettingsWindow"
         setSettingRestoredAtTeardown(frameKey, to: nil)
-        UserDefaults.standard.set("light", forKey: SettingsStore.Keys.appearanceMode.name)
+        NSApp.appearance = NSAppearance(named: .aqua)
+        defer { NSApp.appearance = nil }
         UserDefaults.standard.set("hanji", forKey: SettingsStore.Keys.displayLanguage.name)
         // The panes that draw from settings alone. The custom-dictionary and
         // learning-records panes list user data, which a test runner has none

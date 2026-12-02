@@ -219,16 +219,14 @@ final class SettingsWindowTests: XCTestCase {
         return scrollView
     }
 
-    /// The window follows the app's own Appearance setting, not just the system's —
-    /// the same choice the candidate window reads.
-    func testWindow_followsTheAppearanceSetting() {
+    /// The window follows the system's appearance: no override of its own
+    /// (HIG, Dark Mode: "Avoid offering an app-specific appearance setting").
+    func testWindow_followsTheSystemAppearance() {
         let window = makeWindow(language: makeStore())
 
         window.contentViewController?.viewWillAppear()
 
-        // Whatever the machine running this has stored, the window's override
-        // has to match what the setting resolves to — including nil for Automatic.
-        XCTAssertEqual(window.appearance, SettingsStore().appearanceMode.forcedAppearance)
+        XCTAssertNil(window.appearance)
     }
 
     /// The window must survive being closed: it is cached so reopening returns

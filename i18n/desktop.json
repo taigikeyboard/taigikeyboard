@@ -865,132 +865,6 @@
         "ja": "半透明の背景"
       }
     },
-    "candidateAccentMulticolor": {
-      "comment": "macOS Appearance, Color Theme swatch: Multicolor, the swatch that follows the system accent color. 五彩 ngóo-tshái: Kautian main reading. en/ja are Apple's accent names; TL/POJ pending USER proofread.",
-      "scope": {
-        "platforms": ["macos"],
-        "surfaces": ["host"]
-      },
-      "values": {
-        "hanji": "五彩",
-        "tailo": "Ngóo-tshái",
-        "poj": "Ngó͘-chhái",
-        "en": "Multicolor",
-        "ja": "マルチカラー"
-      }
-    },
-    "candidateAccentBlue": {
-      "comment": "macOS Appearance, Color Theme swatch: System Settings' Blue accent color, which paints the candidate highlight. 藍色 nâ-sik: Kautian main reading. en/ja are Apple's accent names; TL/POJ pending USER proofread.",
-      "scope": {
-        "platforms": ["macos"],
-        "surfaces": ["host"]
-      },
-      "values": {
-        "hanji": "藍色",
-        "tailo": "Nâ-sik",
-        "poj": "Nâ-sek",
-        "en": "Blue",
-        "ja": "ブルー"
-      }
-    },
-    "candidateAccentPurple": {
-      "comment": "macOS Appearance, Color Theme swatch: System Settings' Purple accent color, which paints the candidate highlight. 紫色 tsí-sik: Kautian main reading. en/ja are Apple's accent names; TL/POJ pending USER proofread.",
-      "scope": {
-        "platforms": ["macos"],
-        "surfaces": ["host"]
-      },
-      "values": {
-        "hanji": "紫色",
-        "tailo": "Tsí-sik",
-        "poj": "Chí-sek",
-        "en": "Purple",
-        "ja": "パープル"
-      }
-    },
-    "candidateAccentPink": {
-      "comment": "macOS Appearance, Color Theme swatch: System Settings' Pink accent color, which paints the candidate highlight. 粉紅色 hún-âng-sik: dictionary entry (粉紅 hún-âng is the Kautian main entry). en/ja are Apple's accent names; TL/POJ pending USER proofread.",
-      "scope": {
-        "platforms": ["macos"],
-        "surfaces": ["host"]
-      },
-      "values": {
-        "hanji": "粉紅色",
-        "tailo": "Hún-âng-sik",
-        "poj": "Hún-âng-sek",
-        "en": "Pink",
-        "ja": "ピンク"
-      }
-    },
-    "candidateAccentRed": {
-      "comment": "macOS Appearance, Color Theme swatch: System Settings' Red accent color, which paints the candidate highlight. 紅色 âng-sik: Kautian main reading. en/ja are Apple's accent names; TL/POJ pending USER proofread.",
-      "scope": {
-        "platforms": ["macos"],
-        "surfaces": ["host"]
-      },
-      "values": {
-        "hanji": "紅色",
-        "tailo": "Âng-sik",
-        "poj": "Âng-sek",
-        "en": "Red",
-        "ja": "レッド"
-      }
-    },
-    "candidateAccentOrange": {
-      "comment": "macOS Appearance, Color Theme swatch: System Settings' Orange accent color, which paints the candidate highlight. 柑仔色 kam-á-sik: Kautian main reading. en/ja are Apple's accent names; TL/POJ pending USER proofread.",
-      "scope": {
-        "platforms": ["macos"],
-        "surfaces": ["host"]
-      },
-      "values": {
-        "hanji": "柑仔色",
-        "tailo": "Kam-á-sik",
-        "poj": "Kam-á-sek",
-        "en": "Orange",
-        "ja": "オレンジ"
-      }
-    },
-    "candidateAccentYellow": {
-      "comment": "macOS Appearance, Color Theme swatch: System Settings' Yellow accent color, which paints the candidate highlight. 黃色 n̂g-sik: Kautian main reading. en/ja are Apple's accent names; TL/POJ pending USER proofread.",
-      "scope": {
-        "platforms": ["macos"],
-        "surfaces": ["host"]
-      },
-      "values": {
-        "hanji": "黃色",
-        "tailo": "N̂g-sik",
-        "poj": "N̂g-sek",
-        "en": "Yellow",
-        "ja": "イエロー"
-      }
-    },
-    "candidateAccentGreen": {
-      "comment": "macOS Appearance, Color Theme swatch: System Settings' Green accent color, which paints the candidate highlight. 青色 tshenn-sik: one of Kautian's two readings (the other is tshinn-sik). en/ja are Apple's accent names; TL/POJ pending USER proofread.",
-      "scope": {
-        "platforms": ["macos"],
-        "surfaces": ["host"]
-      },
-      "values": {
-        "hanji": "青色",
-        "tailo": "Tshenn-sik",
-        "poj": "Chheⁿ-sek",
-        "en": "Green",
-        "ja": "グリーン"
-      }
-    },
-    "candidateAccentGraphite": {
-      "comment": "macOS Appearance, Color Theme swatch: System Settings' Graphite accent color, which paints the candidate highlight. 殕色 phú-sik (grey): Kautian main reading. en/ja are Apple's accent names; TL/POJ pending USER proofread.",
-      "scope": {
-        "platforms": ["macos"],
-        "surfaces": ["host"]
-      },
-      "values": {
-        "hanji": "殕色",
-        "tailo": "Phú-sik",
-        "poj": "Phú-sek",
-        "en": "Graphite",
-        "ja": "グラファイト"
-      }
-    },
     "appearanceTryPlaceholder": {
       "comment": "Linux / macOS Appearance field: type here with the running input method, so the real candidate window is the sample. The same Taigi sentence in every display language; it is the text in the field.",
       "scope": {
@@ -1128,7 +1002,6 @@
       "comment": "Caption under the light-mode thumbnail in the Appearance pane's appearance selector, mirroring System Settings' Appearance row.",
       "scope": {
         "platforms": [
-          "macos",
           "windows",
           "linux",
           "web"
@@ -1149,7 +1022,6 @@
       "comment": "Caption under the dark-mode thumbnail in the Appearance pane's appearance selector, mirroring System Settings' Appearance row.",
       "scope": {
         "platforms": [
-          "macos",
           "windows",
           "linux",
           "web"

@@ -22,11 +22,6 @@ final class SettingsWindowController {
     /// where they left it instead of a fresh one in the middle of the screen.
     private var window: NSWindow?
 
-    /// Keeps the window's light/dark override following the Appearance setting.
-    /// A window-level fact, so it is owned here with the rest of them —
-    /// the split controller owns what is inside the window, not its chrome.
-    private var appearanceObservation: AnyObject?
-
     /// The window a sheet belongs on, or `nil` when there is none to put one
     /// on: before the window has first been shown, and after it is closed.
     ///
@@ -64,17 +59,6 @@ final class SettingsWindowController {
         NSApp.activate()
 
         let window = window ?? Self.makeWindow(language: DisplayLanguageStore.shared)
-        if self.window == nil {
-            // Once, on the window this instance keeps: `makeWindow` is static
-            // so a test can build a window without going through the shared
-            // controller, and an observation belongs to whoever holds the
-            // window it updates.
-            appearanceObservation = SettingsStore().observeChanges(of: SettingsStore.Keys.appearanceMode) {
-                // Fires on whichever thread wrote the value, and carries none —
-                // hop, then re-read.
-                Task { @MainActor in Self.applyAppearance(to: window) }
-            }
-        }
         self.window = window
 
         window.makeKeyAndOrderFront(nil)
@@ -126,7 +110,6 @@ final class SettingsWindowController {
         )
         window.contentViewController = splitViewController
         window.bind(.title, to: splitViewController, withKeyPath: "title")
-        applyAppearance(to: window)
         // The default is to release the window when it closes, which would turn
         // the second open into a message to a freed object.
         window.isReleasedWhenClosed = false
@@ -153,15 +136,6 @@ final class SettingsWindowController {
         // for a divider that cannot move.
         applyContentSizeLimits(window)
         return window
-    }
-
-    /// Puts the Appearance setting on the window: Light / Dark force it, Automatic leaves
-    /// it nil, which is an `NSWindow` resolving against the system.
-    static func applyAppearance(to window: NSWindow) {
-        let appearance = SettingsStore().appearanceMode.forcedAppearance
-        if window.appearance != appearance {
-            window.appearance = appearance
-        }
     }
 
     /// Puts a restored frame inside the limits `makeWindow` declares: the

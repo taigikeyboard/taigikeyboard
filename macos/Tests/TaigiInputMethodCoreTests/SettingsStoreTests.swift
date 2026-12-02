@@ -279,7 +279,7 @@ final class SettingsStoreTests: XCTestCase {
     @MainActor
     func testResetAppearanceSettings_putsEveryRowBack() {
         let store = makeStore()
-        userDefaults.set(AppearanceMode.dark.rawValue, forKey: SettingsStore.Keys.appearanceMode.name)
+        userDefaults.set("dark", forKey: "candidateAppearanceMode")
         userDefaults.set(CandidateLayout.horizontal.rawValue, forKey: SettingsStore.Keys.candidateLayout.name)
         userDefaults.set(
             CandidateDisplayMode.romanOnly.rawValue,
@@ -290,11 +290,11 @@ final class SettingsStoreTests: XCTestCase {
         userDefaults.set(6, forKey: SettingsStore.Keys.candidatePadding.name)
         userDefaults.set(0, forKey: SettingsStore.Keys.candidateCornerRadius.name)
         userDefaults.set(50, forKey: SettingsStore.Keys.candidateHighlightFill.name)
-        userDefaults.set(CandidateColorTheme.red.rawValue, forKey: SettingsStore.Keys.candidateColorTheme.name)
+        userDefaults.set(CandidateColorTheme.custom.rawValue, forKey: SettingsStore.Keys.candidateColorTheme.name)
 
         store.resetAppearanceSettings()
 
-        XCTAssertEqual(store.appearanceMode, SettingsStore.Keys.appearanceMode.defaultValue)
+        XCTAssertNil(userDefaults.object(forKey: "candidateAppearanceMode"))
         XCTAssertEqual(store.candidateLayout, SettingsStore.Keys.candidateLayout.defaultValue)
         XCTAssertEqual(store.candidateDisplayMode, SettingsStore.Keys.candidateDisplayMode.defaultValue)
         XCTAssertEqual(store.candidateAppearance, CandidateAppearance.native)
@@ -348,27 +348,6 @@ final class SettingsStoreTests: XCTestCase {
         XCTAssertNil(userDefaults.object(forKey: SettingsStore.Keys.isDevEnabled.name))
     }
 
-    /// The Appearance row's contract: Automatic forces nothing (the panel resolves
-    /// against the system), and the two explicit modes force the matching
-    /// appearance — a mode that resolved to nil would silently behave as Automatic.
-    func testAppearanceMode_withNothingStored_followsTheSystem() {
-        XCTAssertEqual(makeStore().appearanceMode, .auto)
-        XCTAssertNil(AppearanceMode.auto.forcedAppearance)
-        XCTAssertEqual(AppearanceMode.light.forcedAppearance?.name, .aqua)
-        XCTAssertEqual(AppearanceMode.dark.forcedAppearance?.name, .darkAqua)
-    }
-
-    func testAppearanceMode_readsWhatTheThumbnailsWrite() {
-        userDefaults.set(
-            AppearanceMode.dark.rawValue,
-            forKey: SettingsStore.Keys.appearanceMode.name,
-        )
-        XCTAssertEqual(makeStore().appearanceMode, .dark)
-
-        userDefaults.set("sepia", forKey: SettingsStore.Keys.appearanceMode.name)
-        XCTAssertEqual(makeStore().appearanceMode, .auto, "unknown values fall back to 自動")
-    }
-
     /// A fresh install is the native window at the former Standard step:
     /// nothing about it changed when the one size knob became the Linux rows.
     @MainActor
@@ -418,36 +397,30 @@ final class SettingsStoreTests: XCTestCase {
         XCTAssertFalse(makeStore().candidateAppearance.hanjiLeads)
     }
 
-    /// Default is the native window: no colors of its own and no pinned
-    /// accent. An accent theme pins only the highlight's accent; Custom
-    /// paints the four color keys.
+    /// Default is the native window, colors and accent the system's; Custom
+    /// paints the four color keys. An accent an earlier build stored reads
+    /// as Default: the highlight follows the accent picked in System
+    /// Settings (HIG, Color › App accent colors).
     func testCandidateColors_followTheTheme() {
         let store = makeStore()
         XCTAssertEqual(store.candidateColorTheme, .default)
         XCTAssertNil(store.candidateColors)
-        XCTAssertNil(store.candidateAppearance.accent)
 
-        userDefaults.set(CandidateColorTheme.orange.rawValue, forKey: SettingsStore.Keys.candidateColorTheme.name)
+        userDefaults.set("orange", forKey: SettingsStore.Keys.candidateColorTheme.name)
+        XCTAssertEqual(store.candidateColorTheme, .default)
         XCTAssertNil(store.candidateColors)
-        XCTAssertEqual(store.candidateAppearance.accent, .orange)
 
         userDefaults.set(CandidateColorTheme.custom.rawValue, forKey: SettingsStore.Keys.candidateColorTheme.name)
         userDefaults.set("#102030", forKey: SettingsStore.Keys.candidateBackgroundColor.name)
-        XCTAssertNil(store.candidateAppearance.accent)
         XCTAssertEqual(
             store.candidateColors,
             CandidateColors(text: 0x1A1A1A, selectedText: 0xFFFFFF, background: 0x102030, selectedBackground: 0x1A5FB4),
         )
     }
 
-    /// The eight accent themes are System Settings' eight, in its order,
-    /// between Default (Multicolor) and Custom.
-    func testColorThemes_areTheSystemAccentsBetweenDefaultAndCustom() {
-        XCTAssertEqual(
-            CandidateColorTheme.allCases.map(\.rawValue),
-            ["default", "blue", "purple", "pink", "red", "orange", "yellow", "green", "graphite", "custom"],
-        )
-        XCTAssertEqual(CandidateColorTheme.allCases.filter { $0.accent == nil }, [.default, .custom])
+    /// The pop-up's two items, in desktop-core's spellings.
+    func testColorThemes_areDefaultAndCustom() {
+        XCTAssertEqual(CandidateColorTheme.allCases.map(\.rawValue), ["default", "custom"])
     }
 
     /// A hand-edited color that is not six hex digits reads as that key's
