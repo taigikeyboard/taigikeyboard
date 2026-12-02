@@ -127,7 +127,6 @@ fn serve_user_data(request: &UserDataRequest) -> Result<UserDataReply, Refusal> 
                         custom_dictionary: imported.custom_dictionary,
                         frequency: imported.frequency,
                         association: imported.association,
-                        learned_phrases: imported.learned_phrases,
                     })
                 },
             ))

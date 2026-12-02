@@ -877,7 +877,10 @@ message BackupImported {
   uint32 custom_dictionary = 1;
   uint32 frequency = 2;
   uint32 association = 3;
-  uint32 learned_phrases = 4;
+  // The learned-phrase count, never shown by the restore message; removed
+  // 2026-12-02.
+  reserved 4;
+  reserved "learned_phrases";
 }
 
 message LearningRecords {
