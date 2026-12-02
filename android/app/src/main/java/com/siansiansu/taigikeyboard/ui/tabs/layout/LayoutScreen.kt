@@ -211,7 +211,7 @@ fun LayoutScreen(
                                         // Text only, like the menu's other items (ui-style-guide § External links exception).
                                         add(
                                             GalleryCardAction(L10n.layoutShare) {
-                                                shareLayoutLink(context, CustomLayoutLink.url(layout))
+                                                shareLayoutLink(context, CustomLayoutLink.text(layout))
                                             },
                                         )
                                         // A new layout, so hidden at the cap like the create card (mirrors iOS).
@@ -271,7 +271,7 @@ fun LayoutScreen(
                 onValueChange = { if (it.length <= CustomLayoutLink.MAX_LENGTH) createLink = it },
                 singleLine = true,
                 placeholder = { Text(L10n.layoutImportLayout) },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii, autoCorrectEnabled = false),
             )
         }
     }

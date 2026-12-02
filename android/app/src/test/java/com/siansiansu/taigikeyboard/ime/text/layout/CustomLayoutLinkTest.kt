@@ -19,7 +19,7 @@ import java.util.Base64
 class CustomLayoutLinkTest {
     private companion object {
         /**
-         * Records iOS writes (`CustomLayoutLink.url(for:)` payloads), one per base and script: the first
+         * Records iOS writes (`CustomLayoutLink.text(for:)` payloads), one per base and script: the first
          * two keys swapped, the third removed (null), the emoji key removed, a long-press list on the
          * first key. Captured from iOS `CustomLayout(name:base:script:)` on 2026-12-01.
          */
@@ -37,7 +37,7 @@ class CustomLayoutLinkTest {
             )
 
         /** A link built here, not by CustomLayoutLink: the decoder is checked against the format, not its own encoder. */
-        fun link(json: String): String = CustomLayoutLink.BASE + CustomLayoutLink.VERSION_MARKER + Base64.getUrlEncoder().withoutPadding().encodeToString(json.toByteArray())
+        fun link(json: String): String = CustomLayoutLink.PREFIX + CustomLayoutLink.VERSION_MARKER + Base64.getUrlEncoder().withoutPadding().encodeToString(json.toByteArray())
 
         fun read(text: String): CustomLayout? = CustomLayoutLink.layout(text, tables)
 
@@ -56,10 +56,10 @@ class CustomLayoutLinkTest {
     fun `a link round-trips everything but the id`() {
         for ((base, script) in listOf("phahTaigi" to LayoutScript.TL, "qwerty" to LayoutScript.POJ, "moe2" to LayoutScript.TL, "tps" to LayoutScript.TL)) {
             val layout = edited(base, script)
-            val url = CustomLayoutLink.url(layout)
-            assertTrue(url.startsWith("https://taigikeyboard.tw/layout/#v1."))
-            assertFalse(url.contains(layout.id))
-            val imported = read(url)!!
+            val link = CustomLayoutLink.text(layout)
+            assertTrue(link.startsWith("taigi-layout:v1."))
+            assertFalse(link.contains(layout.id))
+            val imported = read(link)!!
             assertNotEquals(layout.id, imported.id)
             assertEquals(layout.copy(id = imported.id), imported)
         }
@@ -85,8 +85,8 @@ class CustomLayoutLinkTest {
     fun `the link is found inside other text`() {
         val link = link(iosRecords[0])
         assertNotNull(read("看這个 $link\n多謝"))
-        // trace: only `BASE + #v1.` marks a link; an earlier bare `#v1.` is text.
-        assertNotNull(read("issue #v1.2 → $link"))
+        // trace: only `PREFIX + v1.` marks a link; an earlier bare `v1.` is text.
+        assertNotNull(read("v1.2 → $link"))
     }
 
     @Test
@@ -116,9 +116,9 @@ class CustomLayoutLinkTest {
         val refused =
             listOf(
                 "",
-                "https://taigikeyboard.tw/layout/",
-                link(valid).replace("#v1.", "#v2."),
-                CustomLayoutLink.BASE + "#v1.not*base64",
+                "taigi-layout:",
+                link(valid).replace(":v1.", ":v2."),
+                CustomLayoutLink.PREFIX + "v1.not*base64",
                 link("[]"),
                 // A key no table offers.
                 link(valid.replace(""""m"]""", """"☃"]""")),
@@ -132,11 +132,11 @@ class CustomLayoutLinkTest {
                 link(valid.replace(""""name":"iOS phahTaigi TL"""", """"name":123""")),
                 link(valid.replace(""""callouts":{"?":["1","2"]}""", """"callouts":"x"""")),
                 link(valid.replace(""""functionKeys":[""", """"functionKeys":"x","old":[""")),
-                // Another host.
-                "https://example.com/layout/#v1." + link(valid).substringAfter("#v1."),
+                // The web address an earlier build wrote.
+                "https://taigikeyboard.tw/layout/#v1." + link(valid).substringAfter(":v1."),
                 "a".repeat(CustomLayoutLink.MAX_LENGTH) + link(valid),
                 // Not UTF-8.
-                CustomLayoutLink.BASE + CustomLayoutLink.VERSION_MARKER + Base64.getUrlEncoder().withoutPadding().encodeToString(byteArrayOf(0xC3.toByte(), 0x28)),
+                CustomLayoutLink.PREFIX + CustomLayoutLink.VERSION_MARKER + Base64.getUrlEncoder().withoutPadding().encodeToString(byteArrayOf(0xC3.toByte(), 0x28)),
             )
         for (text in refused) {
             assertNull(text, read(text))

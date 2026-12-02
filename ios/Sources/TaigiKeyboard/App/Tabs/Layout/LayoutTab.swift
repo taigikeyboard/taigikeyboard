@@ -27,7 +27,7 @@ struct LayoutTab: View {
 
     @State private var customLayouts: [CustomLayout] = []
     /// Each saved layout's share link, built once per store change rather than per render.
-    @State private var shareLinks: [UUID: URL] = [:]
+    @State private var shareLinks: [UUID: String] = [:]
     @State private var editorRoute: LayoutEditorRoute?
     @State private var showsCreateSheet = false
     @State private var newName = ""
@@ -124,9 +124,9 @@ struct LayoutTab: View {
             GalleryCardMenu(title: layout.name) {
                 Button(lang.string(.themeCardMenuApply)) { apply(layout) }
                 Button(lang.string(.commonEdit)) { editorRoute = .edit(layout) }
-                if let url = shareLinks[layout.id] {
+                if let link = shareLinks[layout.id] {
                     // Text only, like the menu's other items (ui-style-guide § External links exception).
-                    ShareLink(item: url) {
+                    ShareLink(item: link) {
                         Text(lang.string(.layoutShare))
                     }
                 }
@@ -171,7 +171,7 @@ struct LayoutTab: View {
     private func reloadCustomLayouts() {
         customLayouts = SharedSettings.shared.loadCustomLayouts()
         shareLinks = Dictionary(uniqueKeysWithValues: customLayouts.compactMap { layout in
-            CustomLayoutLink.url(for: layout).map { (layout.id, $0) }
+            CustomLayoutLink.text(for: layout).map { (layout.id, $0) }
         })
     }
 }
