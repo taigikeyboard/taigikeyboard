@@ -38,11 +38,9 @@ from common.romanization import prefetch_numeric_tone, to_numeric_tone
 from common.kautian_provenance import COL_ACCENT_MASK, COL_ALT_READING, COL_MAIN, COL_NAME
 from common.source_bits import MAIN_SOURCE_COLUMNS
 from common.taigi_bridge import (
-    BridgeDeadError,
+    ConverterRowError,
     TpsResidueError,
-    convert_poj_to_tl,
     convert_poj_to_tl_strict,
-    convert_tl_to_poj,
     convert_tl_to_poj_strict,
     convert_tl_to_tps_strict,
     prefetch_convert,
@@ -275,13 +273,12 @@ def _prefetch_supplement(tls: set[str]) -> None:
     """Prefetch the converter calls a loader + `_assemble_supplement_row` make.
 
     `tls` are the loader's normalised TL strings. Runs in dependency order:
-    POJ first, then the POJ tone numbers. Reads the graceful converters,
-    which return the input on a per-text error, so a failed text only adds a
-    wasted prefetch — the loader's strict call still sees the error.
+    POJ first, then the POJ tone numbers. A row failure in the POJ keys
+    raises `ConverterRowError` here, before any row is built.
     """
     tls = {tl for tl in tls if tl}
     prefetch_convert(tls, "tl", "poj")
-    pojs = {convert_tl_to_poj(tl).lower().replace(" ", "-") for tl in tls}
+    pojs = {convert_tl_to_poj_strict(tl).lower().replace(" ", "-") for tl in tls}
     prefetch_numeric_tone(tls)
     prefetch_numeric_tone(pojs, ascii_only=True)
     syllables = {s for tl in tls if len(parts := _tl_syllables(tl)) >= 2 for s in parts}
@@ -412,7 +409,7 @@ def _load_khiin_new_entries(
 
     khiin_pojs = {inp.lower().replace(" ", "-") for inp in freq if all_hanzi.get(inp)}
     prefetch_convert(khiin_pojs, "poj", "tl")
-    _prefetch_supplement({convert_poj_to_tl(p).lower().replace(" ", "-") for p in khiin_pojs})
+    _prefetch_supplement({convert_poj_to_tl_strict(p).lower().replace(" ", "-") for p in khiin_pojs})
 
     new_rows = []
     for inp, _f in freq.items():
@@ -424,17 +421,12 @@ def _load_khiin_new_entries(
             khiin_poj = inp.lower().replace(" ", "-")
             tl = convert_poj_to_tl_strict(khiin_poj).lower().replace(" ", "-")
             # Re-derive POJ from TL via the canonical converter so the
-            # `poj == convert_tl_to_poj(tl)` invariant (enforced by
+            # `poj == convert_tl_to_poj_strict(tl)` invariant (enforced by
             # build/verify_poj_integrity.py) holds for khiin entries too.
             # Without this, khiin's idiosyncratic POJ encodings (e.g.,
             # `hoonn` → `hò͘ⁿ` instead of standard `hòⁿ`) would trip the gate.
             poj = convert_tl_to_poj_strict(tl).lower().replace(" ", "-")
-        except BridgeDeadError:
-            # Node subprocess died mid-IPC — fail loud, do NOT
-            # continue iterating with a dead bridge (Codex PR #334
-            # review).
-            raise
-        except Exception:
+        except ConverterRowError:
             filter_drops["khiin_romanization_fail"] += 1
             continue
 
@@ -455,12 +447,10 @@ def _load_khiin_new_entries(
                     poj=poj,
                     frequency=get_frequency(hanzi, tl, freq_map),
                 ))
-            except BridgeDeadError:
-                # _assemble_supplement_row also invokes the bridge
-                # (for tps_num + per-syllable tps_abbrev) — bridge
-                # death there must propagate too.
-                raise
-            except Exception:
+            except ConverterRowError:
+                # Bulk external source: drop the row. The dev / lkk loaders call
+                # `_assemble_supplement_row` outside any try, so a row failure
+                # there aborts the build instead.
                 filter_drops["khiin_romanization_fail"] += 1
                 continue
             existing_keys.add((hanzi, tl))
@@ -523,11 +513,7 @@ def _load_dev_supplement(
         try:
             tl = tl_key
             poj = convert_tl_to_poj_strict(tl).lower().replace(" ", "-")
-        except BridgeDeadError:
-            # Node subprocess died mid-IPC — fail loud (Codex PR #334
-            # review).
-            raise
-        except Exception as e:
+        except ConverterRowError as e:
             logger.warning(f"  [dev] romanization failed for {hanzi}/{tl_raw}: {e}")
             filter_drops["dev_romanization_fail"] += 1
             continue
@@ -611,11 +597,7 @@ def _load_lkk_entries(
         try:
             tl = tl_key
             poj = convert_tl_to_poj_strict(tl).lower().replace(" ", "-")
-        except BridgeDeadError:
-            # Node subprocess died mid-IPC — fail loud (Codex PR #334
-            # review).
-            raise
-        except Exception as e:
+        except ConverterRowError as e:
             logger.warning(f"  [lkk] romanization failed for {hanzi}/{tl_raw}: {e}")
             filter_drops["lkk_romanization_fail"] += 1
             continue

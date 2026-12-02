@@ -1,34 +1,16 @@
 # -*- coding: utf-8 -*-
 """Romanization conversion helpers.
 
-Uses taigi-converter (Node.js subprocess) for TL<->POJ conversion and tone processing.
+Tone-number conversion via the taigi-converter Node.js subprocess.
 """
 
 from collections.abc import Iterable
 
 from .taigi_bridge import (
-    convert_tl_to_poj,
     prefetch_to_tone_number,
     to_tone_number,
     to_tone_number_ascii,
 )
-
-
-def normalize_roman_spacing(text: str, preserve_spaces: bool = False) -> str:
-    """Normalize whitespace inside a romanization string.
-
-    Full-width space (U+3000) and ASCII spaces are converted to hyphens
-    (or kept as spaces when `preserve_spaces=True`, for official dicts where
-    word boundaries matter).
-
-    NB: this is a subset of `common.cleanup.normalize_roman`, which also
-    applies lowercase + NFC-via-taigi-converter. Callers that need the full
-    normalisation should import the one from `common.cleanup`.
-    """
-    text = text.replace("\u3000", " " if preserve_spaces else "-")
-    if not preserve_spaces:
-        text = text.replace(" ", "-")
-    return text
 
 
 def _to_numeric_tone_word(roman: str, ascii_only: bool = False) -> str:
@@ -98,36 +80,3 @@ def prefetch_numeric_tone(romans: Iterable[str], ascii_only: bool = False) -> No
         else:
             words.update(word for word in parts if word)
     prefetch_to_tone_number(words, ascii_only)
-
-
-def add_roman_columns(hanzi: str, tl: str, preserve_spaces: bool = False) -> dict:
-    """
-    Generate the full set of romanization columns.
-
-    Args:
-        hanzi: The Hanji.
-        tl: TL romanization.
-        preserve_spaces: True keeps spaces (official dictionaries), False
-            converts spaces to hyphens.
-
-    Returns:
-        A dict with all romanization columns.
-
-    Raises:
-        Exception: If conversion fails.
-    """
-    poj = convert_tl_to_poj(tl)
-
-    tl = normalize_roman_spacing(tl, preserve_spaces=preserve_spaces)
-    poj = normalize_roman_spacing(poj, preserve_spaces=preserve_spaces)
-
-    tl_num = to_numeric_tone(tl)
-    poj_num = to_numeric_tone(poj, ascii_only=True)
-
-    return {
-        "hanzi": hanzi,
-        "tl": tl.lower(),
-        "poj": poj.lower(),
-        "tl_num": tl_num,
-        "poj_num": poj_num,
-    }

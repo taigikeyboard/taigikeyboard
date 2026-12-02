@@ -55,7 +55,7 @@ def load_frequency_map(filepath: str | Path) -> dict[tuple[str, str], int]:
 
 def _load_khiin_frequency(freq_path: Path, conv_path: Path) -> dict[tuple[str, str], int]:
     """Load Khiin word-freq pairs, convert POJ→TL, pair with hanzi outputs."""
-    from .taigi_bridge import convert_poj_to_tl, prefetch_convert
+    from .taigi_bridge import ConverterRowError, convert_poj_to_tl_strict, prefetch_convert
 
     freq: dict[str, int] = {}
     with freq_path.open() as f:
@@ -81,8 +81,9 @@ def _load_khiin_frequency(freq_path: Path, conv_path: Path) -> dict[tuple[str, s
             continue
 
         try:
-            tl = convert_poj_to_tl(inp).lower().replace(" ", "-")
-        except Exception:
+            tl = convert_poj_to_tl_strict(inp).lower().replace(" ", "-")
+        except ConverterRowError:
+            # Skip the row rather than key it on an unconverted POJ string.
             continue
 
         for hanzi in hanzi_set:

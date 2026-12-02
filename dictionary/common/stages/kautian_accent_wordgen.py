@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from common.kautian_accent_wordgen import apply_word_accent_generation
 from common.kautian_provenance import PROVENANCE_META_KEY
-from common.taigi_bridge import BridgeDeadError, convert_tl_to_poj_strict
+from common.taigi_bridge import ConverterRowError, convert_tl_to_poj_strict
 from pipeline.context import PipelineContext
 
 
@@ -21,16 +21,14 @@ def _poj_convertible(reading: str) -> bool:
 
     The downstream `poj` stage aborts the WHOLE kautian build on any
     non-convertible tl, so generated readings are validated here first and
-    skipped on failure. A `BridgeDeadError` (Node subprocess died) is
-    re-raised — it is not a per-row failure and must fail the build loud,
-    never silently drop generated rows.
+    skipped on a row failure (`ConverterRowError`). A bridge failure is not
+    a per-row failure: it propagates and fails the build loud, never silently
+    dropping generated rows.
     """
     try:
         convert_tl_to_poj_strict(reading)
         return True
-    except BridgeDeadError:
-        raise
-    except RuntimeError:
+    except ConverterRowError:
         return False
 
 
