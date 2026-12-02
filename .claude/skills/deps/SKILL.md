@@ -30,7 +30,7 @@ Every pin carries its reason next to the version. Read these before classifying;
 
 | Source | What it holds |
 |---|---|
-| `.github/dependabot.yml` `ignore:` blocks | windows-rs sub-crate majors (`windows-core` / `windows-numerics` / `windows-sys`) — family moves together with the `windows-reactor` git rev in `windows/Cargo.toml`; `sha2` 0.10 |
+| `.github/dependabot.yml` `ignore:` blocks | every entry, per ecosystem directory, with the comment above it (e.g. the windows-rs family moving with the `windows-reactor` git rev in `windows/Cargo.toml`) — read the file, not this row, for the current list |
 | `android/app/build.gradle.kts` comments above `dependencies` | `core-ktx`, `lifecycle` group, `compose-bom` capped by `minCompileSdk=37` while `compileSdk = 36`; `protobuf-javalite` tied to protoc |
 | `android/app/build.gradle.kts` `ktlint("…")` | ktlint frozen at 1.5.0 (USER 2026-08-18) |
 | `mise.toml` comments | `protoc` = the libprotoc matching `protobuf-javalite`; `gitleaks` = `.gitleaks-scanned`; `swiftformat` = `.github/workflows/codegen-lint.yml`; `wasm-bindgen` = `web/Cargo.toml`; `biome` = `web/biome.json` `$schema` |

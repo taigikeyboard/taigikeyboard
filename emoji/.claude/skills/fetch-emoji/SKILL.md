@@ -47,8 +47,8 @@ to decide which version / verify what a version added), never the data pipe.
    glyph check (see `docs/output-contract.md`).
 
 6. **If a golden test breaks**, the grouping of a new emoji likely needs a
-   `MIXED_TONE_PATTERNS` entry — fix in `scripts/generate.py`, add a golden test. Do NOT
-   weaken `filter_and_validate`.
+   `MIXED_TONE_PATTERNS` entry — fix in `scripts/generate.py`, add a golden test. Leave
+   `filter_and_validate` as strict as it is; the fix belongs in the pattern table.
 
 ## Notes
 

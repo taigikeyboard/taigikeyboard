@@ -28,7 +28,7 @@ Principle #3.
 - For `taigi_keywords`, prefer 漢字 (unambiguous) and only add 羅馬字 (canonical TL) you have
   verified against `docs/phonetics/taigi-phonetics-reference.md` and the root-level
   `taigi-converter` submodule.
-- Do NOT guess tone marks or spelling. Leave 羅馬字 out rather than ship a wrong reading.
+- Add 羅馬字 only with tone marks and spelling taken from those sources; leave it out rather than ship a wrong reading.
 - A Taiwanese word's identity is the **(漢字, 羅馬字) pair** — same Hanji, different reading =
   different morpheme. Keep both readings when both are meaningful search terms.
 

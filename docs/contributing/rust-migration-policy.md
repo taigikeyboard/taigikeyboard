@@ -9,13 +9,13 @@ Every Rust slice meets these four goals:
 1. **High cohesion, low coupling.** Each crate owns one engine concern; dependencies flow one-way down the layer graph (`rust-best-practices.md` §1a) — a domain crate may depend on lower domain/leaf crates (`composing→lexicon/ranking/phonetics`, `lexicon→mmap-host/ranking/phonetics`) plus `protos` for the RPC façade, but **never** upward on `dispatch`/FFI. Cross-module deps minimal and explicit.
 2. **Rust idioms.** Typed `thiserror` errors, `prost` proto, sync-only, no `panic!`/`unwrap()`/`expect()` on unvalidated input (use `Result` for recoverable paths). `unsafe_code = "forbid"` on domain crates — `unsafe` is confined to the FFI crates plus the documented `mmap-host` carve-out. Canonical detail: `rust-best-practices.md` §2 (errors) / §3 (crate+type choices) / §8 (non-goals, incl. mutable process state only in `handle.rs` singletons; immutable `Lazy` tables OK) + `rust-ffi-safety.md` §1.3 (`Mutex<Engine>` guard) / §3 (`unsafe`).
 3. **Single responsibility naming.** File name = role (`trie.rs` not `util.rs`); function name = action verb (`lookup_prefix` not `process`); variable name = content (`row_ids` not `result`). One file / function / variable = one thing.
-4. **Idiomatic file organization.** Defer to Rust convention: tests live inline via `#[cfg(test)] mod tests { }`. Files split by sub-concern (cohesion-driven), NOT by line count. **No hard LOC cap**. Use length as a smell signal — "does this file actually own one concern?" — not a blocker. A 650-LOC file with one concern + cohesive tests reads better than 2 files with `#[path]` indirection.
+4. **Idiomatic file organization.** Defer to Rust convention: tests live inline via `#[cfg(test)] mod tests { }`. Files split by sub-concern (cohesion-driven), not by line count; there is no LOC cap. Use length as a smell signal — "does this file actually own one concern?" — not a blocker. A 650-LOC file with one concern + cohesive tests reads better than 2 files with `#[path]` indirection.
 
 Examples already aligned: `engine/nextword/{lib,api,requests,handle,decide,filter,scorer}.rs` — 7 files for 1 crate, each owning one concern. `engine/composing/{lib,api,requests,handle,transition,derived,conversion,commit_text,telex}.rs` + `continuous/` / `shadow/` / `lattice/` / `syllabifier/` — same pattern. Platform-side bridge files split by slice too (`RustEngineBridge+<Slice>.swift`).
 
 ## 2. No slice toggles
 
-Each slice ships as a **direct swap** with no fallback code path. Old Swift/Kotlin impl is DELETED in the same PR. No `useXxxRust: Bool` toggle, no parallel implementations.
+Each slice ships as a **direct swap** with no fallback code path. The old Swift/Kotlin implementation is deleted in the same PR. No `useXxxRust: Bool` toggle, no parallel implementations.
 
 - Solo maintainer with direct release control; revert-PR + cut hotfix is the rollback mechanism.
 - Dogfood gate is the production gate (S1/S2/S3 + no dismiss + leak-free, defined in `docs/contributing/known-pitfalls.md`).
@@ -28,15 +28,15 @@ Each slice ships as a **direct swap** with no fallback code path. Old Swift/Kotl
 When swapping `OldHelper.x(...)` → `RustEngineBridge.x(...)`, the bridge op is rarely a 1:1 replacement. The original call site often has:
 
 - Adjacent preprocessing (e.g. NFD normalization before a tone strip).
-- Mode/flag mapping that must forward ALL enum cases (e.g. ENGLISH must NOT collapse to TL).
-- Joiners / separators (iOS `joined(separator: " ")`, Android `joinToString(" ")` — NOT `""`).
-- Per-token decision branches (e.g. `or_maps_to_er` is a per-vowel-token override inside `to_zhuyin`, NOT a whole-string `.replace("er","or")`).
+- Mode/flag mapping that forwards every enum case (e.g. ENGLISH stays ENGLISH instead of collapsing to TL).
+- Joiners / separators (iOS `joined(separator: " ")`, Android `joinToString(" ")` — a space, not `""`).
+- Per-token decision branches (e.g. `or_maps_to_er` is a per-vowel-token override inside `to_zhuyin`, not a whole-string `.replace("er","or")`).
 
 When the swap drops or collapses these, the bridge call appears to "work" but produces subtly wrong output on edge inputs (POJ `o͘`, multi-syllable, dialect toggles, English mode).
 
 Procedure for each swap:
 
-1. Diff BEFORE vs AFTER with 5-10 lines of context, not just the call line.
+1. Diff before vs after with 5-10 lines of context, not just the call line.
 2. Check NFD / case / mode / joiner / special-case logic preservation.
 3. Cross-check iOS vs Android side-by-side — divergence is a strong tell that one swap dropped something.
 4. Add regression-prone modules (NFD-before-tone-strip, exhaustive mode `when`/`switch`, per-token vowel overrides, multi-syllable joiner) to the pre-implementation review explicitly.
@@ -45,11 +45,11 @@ A symbol grep does not catch this: dropped preprocessing is not a symbol referen
 
 ## 4. Proto generation: triple-touch on new .proto
 
-When adding a new `.proto` file under `engine/protos/proto/`, update ALL THREE:
+When adding a new `.proto` file under `engine/protos/proto/`, update all three:
 
 1. `engine/protos/build.rs` (Rust side via `prost`).
 2. `engine/scripts/gen-platform-protos.sh` — both `--swift_out` and `--java_out=lite` blocks.
-3. Run `make protos` (`make build` runs it first) and commit the regenerated `.pb.swift` (iOS + macOS) + `.java` (Android) files in the same commit or the immediate next commit. Platform bindings are **checked into git, NOT build-time generated**.
+3. Run `make protos` (`make build` runs it first) and commit the regenerated `.pb.swift` (iOS + macOS) + `.java` (Android) files in the same commit or the immediate next commit. Platform bindings are checked into git, not generated at build time.
 
 `engine/scripts/gen-macos-protos.sh` globs `proto/*.proto` and runs as part of `make protos`, so the macOS tree needs neither an edit nor a separate command — only the commit of its regenerated output.
 
@@ -59,7 +59,7 @@ Without this, bridge code references generated types that don't exist; the build
 
 ## 5. Path G — delete platform mirrors when slice migrates
 
-When a slice ships to Rust, **DELETE** the Kotlin/Swift mirror sources + their JVM unit tests in the same slice. Do NOT keep them as JVM-test compat shims.
+When a slice ships to Rust, delete the Kotlin/Swift mirror sources and their JVM unit tests in the same slice, rather than keeping them as JVM-test compat shims.
 
 - Solo maintainer; real-device dogfood is the production gate; Rust workspace has comprehensive algorithm tests.
 - Reference IMEs (`khiin-rs`, `McBopomofo`) ship thin bridges with no platform-side math test coverage.
