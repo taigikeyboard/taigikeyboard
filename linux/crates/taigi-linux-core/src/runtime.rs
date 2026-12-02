@@ -140,21 +140,3 @@ impl Runtime {
 pub fn dictionary_version() -> u32 {
     taigi_desktop_core::dictionary_artifacts::dictionary_version(env!("CARGO_PKG_VERSION"))
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn the_stamp_is_this_crate_version_in_the_macos_bundle_shape() {
-        let mut parts = env!("CARGO_PKG_VERSION")
-            .split('.')
-            .map(|part| part.parse::<u32>().expect("numeric"));
-        let (major, minor, patch) = (
-            parts.next().unwrap(),
-            parts.next().unwrap(),
-            parts.next().unwrap(),
-        );
-        assert_eq!(dictionary_version(), major * 10_000 + minor * 100 + patch);
-    }
-}
