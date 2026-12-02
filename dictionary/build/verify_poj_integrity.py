@@ -4,7 +4,7 @@
 
 Every row's `poj` (and the derived `poj_num` / `poj_notone` / `poj_abbrev`
 columns the FST actually indexes) MUST equal what the canonical
-`convert_tl_to_poj(tl)` produces. Any divergence means the FST ships
+`convert_tl_to_poj_strict(tl)` produces. Any divergence means the FST ships
 `poj:<wrong key>` and POJ-mode users silently miss those entries.
 
 This module is the safety gate split out of the former `build/audit.py`
@@ -96,8 +96,8 @@ def main() -> int:
     df = read_dictionary_csv(INPUT_FILE)
     fatal_errors: list[str] = []
 
-    # Canonical expected POJ for every row, via the STRICT converter so a Node
-    # IPC failure aborts the gate rather than silently returning input (which
+    # Canonical expected POJ for every row, via the STRICT converter so a bridge or
+    # row failure aborts the gate rather than silently returning input (which
     # could let stale `poj == tl` rows pass). Convert each DISTINCT `tl` once —
     # many rows share a `tl` (homophones, variants), and each conversion is a
     # synchronous Node IPC round-trip, so deduping collapses the dominant cost
@@ -118,7 +118,7 @@ def main() -> int:
         _print_samples(stale, ["hanzi", "tl", "poj", "expected_poj"])
         fatal_errors.append(
             f"Stale POJ: {len(stale)} rows; poj column doesn't match "
-            "convert_tl_to_poj(tl)."
+            "convert_tl_to_poj_strict(tl)."
         )
 
     # ── derived columns the FST indexes (poj_num / poj_notone / poj_abbrev) ──

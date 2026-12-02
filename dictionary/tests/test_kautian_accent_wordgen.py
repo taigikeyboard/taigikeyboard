@@ -221,9 +221,9 @@ def test_apply_propagates_bridge_dead_error():
 
 def test_stage_poj_convertible_reraises_bridge_dead(monkeypatch):
     # The stage's validator must re-raise BridgeDeadError (fail loud) but
-    # return False on a per-row RuntimeError (skip the reading).
+    # return False on a per-row ConverterRowError (skip the reading).
     from common.stages import kautian_accent_wordgen as stage
-    from common.taigi_bridge import BridgeDeadError
+    from common.taigi_bridge import BridgeDeadError, ConverterRowError
 
     def boom(_reading: str) -> str:
         raise BridgeDeadError("dead")
@@ -233,7 +233,7 @@ def test_stage_poj_convertible_reraises_bridge_dead(monkeypatch):
         stage._poj_convertible("tshut")
 
     def per_row(_reading: str) -> str:
-        raise RuntimeError("JS conversion error")
+        raise ConverterRowError("JS conversion error")
 
     monkeypatch.setattr(stage, "convert_tl_to_poj_strict", per_row)
     assert stage._poj_convertible("tshut") is False

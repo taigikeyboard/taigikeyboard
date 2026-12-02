@@ -1,8 +1,8 @@
 """`TaigiConverter.prefetch` fills the reply cache `_call` reads.
 
 A prefetched reply must be exactly the reply the single call returns — error
-replies included — so the per-row graceful / strict helpers behave the same
-whether or not their stage prefetched.
+replies included — so the per-text helpers raise or answer the same whether
+or not their stage prefetched.
 """
 
 from __future__ import annotations
@@ -25,13 +25,6 @@ _REQUESTS = [
     ("validate", "hó-sè", {}),
     ("validate", "xyz", {}),
 ]
-
-
-@pytest.fixture
-def converter():
-    c = TaigiConverter()
-    yield c
-    c.close()
 
 
 def _count_roundtrips(c: TaigiConverter, monkeypatch) -> list[dict]:

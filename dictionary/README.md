@@ -153,7 +153,7 @@ original URLs.
 | `build/walker_lm.py`             | Unigram walker cost per record, written into `dictionary.bin` |
 | `build/corpus_bigrams.py`        | Manual: corpus → `shared/data/word_bigrams.tsv` / `word_unigrams.tsv` |
 | `build/create_{dictionary,association}_bin.py` | Binary mmap formats the engine reads on every platform |
-| `build/verify_poj_integrity.py`  | Fatal POJ-integrity gate — halts build if `poj`/derived ≠ `convert_tl_to_poj(tl)` (+ KeSi report-only) |
+| `build/verify_poj_integrity.py`  | Fatal POJ-integrity gate — halts build if `poj`/derived ≠ `convert_tl_to_poj_strict(tl)` (+ KeSi report-only) |
 | `build/version_snapshot.py`      | Build-drop summary + `(hanzi, tl)` diff vs the previous release tag's `word-keys.tsv` (read via `git show`; writes the committed `word-keys.tsv`) |
 | `tools/compare_baseline.py`      | Parity gate — SHA256 + CSV-derived semantic diff vs baseline.json |
 | `tools/verify_known_keys.py`     | Build step 8 — known fst prefixes (`known_keys_fixture.yaml`) hit minimum counts |
