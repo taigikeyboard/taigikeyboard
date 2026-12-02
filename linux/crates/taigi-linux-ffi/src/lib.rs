@@ -153,9 +153,7 @@ fn guarded<T>(what: &str, fallback: T, work: impl FnOnce() -> T) -> T {
     }
 }
 
-// ---------------------------------------------------------------------------
 // Runtime
-// ---------------------------------------------------------------------------
 
 /// Answers the crate version; the first call the addon makes.
 #[no_mangle]
@@ -348,9 +346,7 @@ pub unsafe extern "C" fn taigi_menu_free(menu: *mut TaigiMenu) {
     drop(unsafe { Box::from_raw(menu) });
 }
 
-// ---------------------------------------------------------------------------
 // Engine (one per input context)
-// ---------------------------------------------------------------------------
 
 /// # Safety
 /// `runtime` came from `taigi_runtime_new` and outlives the engine.
@@ -570,9 +566,7 @@ pub unsafe extern "C" fn taigi_engine_click(
     })
 }
 
-// ---------------------------------------------------------------------------
 // Reply accessors
-// ---------------------------------------------------------------------------
 
 /// # Safety
 /// `reply` is a live reply or null.

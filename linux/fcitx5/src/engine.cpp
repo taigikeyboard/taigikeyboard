@@ -65,9 +65,7 @@ constexpr char kSettingsSubConfig[] = "settings";
 
 } // namespace
 
-// ---------------------------------------------------------------------------
 // State — one input context
-// ---------------------------------------------------------------------------
 
 State::State(Engine *engine, InputContext &ic) : engine_(engine), ic_(ic) {
     handle_ = taigi_engine_new(engine_->runtime());
@@ -231,9 +229,7 @@ void State::showCandidates(const TaigiReply *reply, size_t index) {
     taigi_popup_show(handle_, reply, index, rect.left(), rect.top(), rect.width(), rect.height());
 }
 
-// ---------------------------------------------------------------------------
 // Engine
-// ---------------------------------------------------------------------------
 
 SettingsConfig::SettingsConfig(std::string title)
     : settings_(this, "Settings", std::move(title),

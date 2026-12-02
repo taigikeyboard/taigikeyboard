@@ -15,8 +15,8 @@
 //!   the spelling to equal the stored roman).
 //!
 //! Pure functions — no I/O, no engine handle. INVARIANT contracts live in
-//! `docs/architecture/behavioral-invariants.md` under the umbrella label
-//! `INVARIANT_LEX_INPUT_CLASSIFICATION`.
+//! `docs/architecture/behavioral-invariants.md` §15
+//! (`INVARIANT_LEX_INPUT_CLASSIFICATION_HANJI_RANGE`).
 
 /// CJK ideograph ranges, inclusive — the same table as the dictionary
 /// pipeline's `dictionary/common/cjk.py` `CJK_RANGES`, kept equal by the

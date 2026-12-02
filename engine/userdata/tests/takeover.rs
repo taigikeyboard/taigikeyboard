@@ -80,7 +80,7 @@ fn custom_dictionary(path: &Path) -> CustomDictionaryStore {
     store
 }
 
-// ---------------------------------------------------------------- frequency
+// frequency
 
 /// iOS before R5 — `ios/Sources/TaigiKeyboard/Lexicon/Database/UserFrequencySchema.swift`
 /// at `1677e862^` (`createFrequencyTable`): `word UNIQUE`, no `tl`, stamp 0.
@@ -235,7 +235,7 @@ fn a_frequency_file_from_a_later_build_stays_closed_and_untouched() {
     assert!(!snapshot(&path).exists(), "nothing copied, nothing changed");
 }
 
-// -------------------------------------------------------------- association
+// association
 
 /// iOS v5 — `ios/Sources/TaigiKeyboard/NextWord/Repository/NextWordSchema.swift` at
 /// `c2b8a581^` (`createTables`): the key lacks `prev_tl`.
@@ -435,7 +435,7 @@ fn an_old_association_table_without_the_row_columns_is_dropped() {
     assert!(pairs(&store).is_empty());
 }
 
-// -------------------------------------------------------- custom dictionary
+// custom dictionary
 
 /// iOS v6 / Android v10 — `CustomDictionaryService.kt` `CREATE_TABLE_SQL` +
 /// `CREATE_SEARCH_KEY_TABLE_SQL`: the legacy derived columns the phones still
@@ -707,7 +707,7 @@ fn a_custom_dictionary_newer_than_every_platform_stays_closed() {
     assert_eq!(stored_keys(&path, "E1")[0].2, "stale", "untouched");
 }
 
-// ---------------------------------------------------------- the takeover
+// the takeover
 
 #[test]
 fn a_fresh_install_takes_no_copy_and_is_marked() {

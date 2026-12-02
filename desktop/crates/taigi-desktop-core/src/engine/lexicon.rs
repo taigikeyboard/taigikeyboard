@@ -44,8 +44,9 @@ pub enum DictionarySource {
 
 impl DictionarySource {
     /// The badge a search result wears for this source: the three
-    /// supplements and the custom dictionary share one, as on iOS and
-    /// Android (`DictionarySearchPanel.tagKey`, `DictionarySource.tagKey`).
+    /// supplements and the custom dictionary share one, as on iOS
+    /// (`DictionarySourcesView.tagKey(for:)`) and Android
+    /// (`DictionarySettingsComponents.tagKey()`).
     pub(crate) fn badge_key(self) -> StringKey {
         match self {
             Self::Kautian => StringKey::DictionaryKautianTag,

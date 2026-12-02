@@ -43,7 +43,7 @@ step() {
     echo ""
 }
 
-# Steps 1-8 run in one Python process (build/run.py) so the CSV is parsed and
+# Steps 1-9 run in one Python process (build/run.py) so the CSV is parsed and
 # the Node converter started once; each step module still runs on its own.
 if [ -n "$RELEASE_VERSION" ]; then
     python3 -m build.run --version "$RELEASE_VERSION"

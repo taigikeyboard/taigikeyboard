@@ -29,7 +29,7 @@ impl CandidateScript {
 
 /// One candidate as the window renders it — both scripts, in the order the
 /// user's swap setting puts them. A Taigi candidate is a `(Hanji, romanization)`
-/// pair (Core Principle #7), and showing only one makes several read
+/// pair (Core Principle #6), and showing only one makes several read
 /// identically. Display only; what a commit writes is the engine's.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CandidateCellContent {

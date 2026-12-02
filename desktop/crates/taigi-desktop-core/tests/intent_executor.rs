@@ -956,7 +956,7 @@ fn the_swap_keeps_the_selection_on_its_word_across_a_refetch() {
     assert_eq!(word(&list, cell).0, next);
 }
 
-// MARK: - TPS (desktop-tps-roadmap.md § D3, O1; Hanji conversion arm B)
+// TPS (desktop-tps-roadmap.md § D3, O1; Hanji conversion arm B)
 
 fn new_tps_rig() -> Rig {
     configured_tps_rig(|_| {})

@@ -344,7 +344,7 @@ impl SettingChoice for CandidateSizeChoice {
 /// Which typeface the candidate window draws in. The stored spelling is iOS's
 /// (`fontType`); the DEFAULT is the desktop's own — a fresh install draws in
 /// the system font (USER 2026-08-23) where iOS starts on Open Huninn.
-/// The roster is the one the four platforms share; the files themselves ship
+/// The roster is the one every platform shares; the files themselves ship
 /// from the repo-root `assets/fonts/font/`. macOS keeps a Swift twin:
 /// `macos/.../Candidates/CandidateFontChoice.swift` `CandidateFontChoice`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -408,7 +408,7 @@ pub struct InstalledFontId(pub u32);
 /// Which typeface the candidate window is set in: one of the bundled roster,
 /// one the user added, or a family the OS has installed.
 ///
-/// `CandidateFontChoice` is the roster the four platforms share and stays
+/// `CandidateFontChoice` is the roster every platform shares and stays
 /// exactly that; this is the desktop's extension of it. Two different custom
 /// typefaces have to be two different values, or the second would draw in the
 /// first's cached text format and measured widths. macOS keeps a Swift twin:

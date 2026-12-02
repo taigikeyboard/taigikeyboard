@@ -7,8 +7,9 @@ package com.siansiansu.taigikeyboard.engine.proto;
 
 /**
  * <pre>
- * Pre-merge un-scored row tagged by source. Platform NextWordService.predict
- * returns these directly post-v3.5.5; Rust filter does merge + score.
+ * Pre-merge un-scored row tagged by source. `dispatch` builds these from the
+ * bundled lexicon lookup and the user rows (`dispatch/src/predict.rs`); the
+ * nextword filter merges + scores them.
  * </pre>
  *
  * Protobuf type {@code taigi.engine.RawNextWordPrediction}
@@ -297,8 +298,9 @@ public  final class RawNextWordPrediction extends
 
   /**
    * <pre>
-   * Pre-merge un-scored row tagged by source. Platform NextWordService.predict
-   * returns these directly post-v3.5.5; Rust filter does merge + score.
+   * Pre-merge un-scored row tagged by source. `dispatch` builds these from the
+   * bundled lexicon lookup and the user rows (`dispatch/src/predict.rs`); the
+   * nextword filter merges + scores them.
    * </pre>
    *
    * Protobuf type {@code taigi.engine.RawNextWordPrediction}

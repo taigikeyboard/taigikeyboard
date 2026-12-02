@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
-"""Run build.sh steps 1–8 in one process.
+"""Run build.sh steps 1–9 in one process.
 
 Each step used to be its own `python3 -m build.<step>` process, so pandas was
-imported eight times, five steps re-parsed the same 39 MB dictionary.csv into
+imported nine times, five steps re-parsed the same 39 MB dictionary.csv into
 records, and every step started a fresh Node converter with an empty reply
 cache. In one process `load_dictionary_records` parses the CSV once and the
 converter cache carries from step to step. Every step module keeps its own

@@ -111,10 +111,9 @@ impl CandidateSource {
         self.leads_with_literal_roman = false;
     }
 
-    /// Whether the first cell is the §34 literal, which takes no slot key
-    /// (`ComposingManager::leads_with_literal_roman_candidate`). A fact about
-    /// THIS fetch under the settings snapshot that presented it — a stale copy
-    /// would shift the keys off by one.
+    /// Whether the first cell is the §34 literal, which takes no slot key.
+    /// A fact about THIS fetch under the settings snapshot that presented
+    /// it — a stale copy would shift the keys off by one.
     pub fn leads_with_literal_roman(&self) -> bool {
         self.leads_with_literal_roman
     }

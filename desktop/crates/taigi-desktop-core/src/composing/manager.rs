@@ -146,7 +146,7 @@ impl ComposingManager {
             .is_some_and(|typed_in| typed_in.crosses_tps(mode))
     }
 
-    // MARK: - Session lifecycle
+    // Session lifecycle
 
     /// Abandons any composition without touching a document, so the next
     /// session starts from an idle engine. Sends no `Reset`: the engine drops
@@ -378,7 +378,7 @@ impl ComposingManager {
         self.apply(transition, &self.current_settings(), executor);
     }
 
-    // MARK: - Candidates
+    // Candidates
 
     /// Reads the candidates for the composition as it stands, ranked against
     /// what the user has committed before. One fetch: the engine reads the
@@ -420,7 +420,7 @@ impl ComposingManager {
     /// the text under the same settings snapshot (a one-script candidate
     /// writes its one script whichever is asked for), and —
     /// with the user data open — counts the pick under its `(display text,
-    /// canonical TL)` identity (Core Principle #7), never the rendering.
+    /// canonical TL)` identity (Core Principle #6), never the rendering.
     pub fn commit_candidate(
         &mut self,
         candidate: &ContinuousCandidate,
