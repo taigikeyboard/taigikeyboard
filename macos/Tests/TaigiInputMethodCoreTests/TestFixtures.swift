@@ -291,12 +291,9 @@ enum TestFixtures {
         let candidates: [NSEvent.ModifierFlags] = [
             [.control, .option], [.command, .option], [.control, .command],
         ]
-        for modifiers in candidates {
-            if try !taken.contains(chord(key, modifiers)) {
-                return modifiers
-            }
-        }
-        throw XCTSkip("every \(key) chord this fixture knows is a default now")
+        // A failure, not a skip: every case built on this fixture would vanish silently.
+        let free = try candidates.first { try !taken.contains(chord(key, $0)) }
+        return try XCTUnwrap(free, "every \(key) chord this fixture knows is a default now — add one")
     }
 
     /// The chord desktop-core makes of `key` and `modifiers` — how a case

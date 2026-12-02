@@ -110,20 +110,10 @@ final class ShortcutActionsTests: XCTestCase {
         )
     }
 
-    /// Every action, not just the ones a case names above: one added without an
-    /// `initial:` would draw a blank row.
-    func testEveryAction_startsBound() {
-        for action in ShortcutAction.allCases {
-            XCTAssertNotNil(
-                action.defaultShortcut,
-                "\(action.name.rawValue) starts blank",
-            )
-        }
-    }
-
     /// One chord per action, or both handlers fire on one keypress — the
     /// defaults have to satisfy the same rule `ShortcutConflicts` enforces on
-    /// what the user records.
+    /// what the user records. Counting against every action also fails one
+    /// added without an `initial:`, which would draw a blank row.
     func testTheDefaults_areAllDifferent() {
         let defaults = ShortcutAction.allCases.compactMap(\.defaultShortcut)
 
