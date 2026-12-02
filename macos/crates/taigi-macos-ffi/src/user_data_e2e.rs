@@ -270,7 +270,6 @@ fn phase_pre_configure_and_ffi_contract() {
     ) {
         desktop_response::Reply::UserDataRules(rules) => {
             assert_eq!(rules.page_size, 10);
-            assert_eq!(rules.custom_csv_max_file_bytes, 5 * 1024 * 1024);
             assert_eq!(rules.learning_record_max_count, 1_000_000);
             assert_eq!(rules.backup_open_extensions, vec!["taigi", "json"]);
             assert_eq!(rules.learning_record_kinds.len(), 2);

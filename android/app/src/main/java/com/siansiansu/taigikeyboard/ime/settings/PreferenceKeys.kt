@@ -28,6 +28,9 @@ object PreferenceKeys {
      * cascade (the paired phah flag) and the subtype manager — so
      * [PrefHelper.migrateFromSharedPreferences] removes them on every start:
      * a stale value must not shadow today's default. Spellings stay reserved.
+     *
+     * The two `internal__version_*` keys were retired 2026-12-02: written on
+     * every start, never read.
      */
     val RETIRED: List<Preferences.Key<*>> =
         listOf(
@@ -39,6 +42,8 @@ object PreferenceKeys {
             booleanPreferencesKey("keyboard__phah_taigi_layout_enabled"),
             stringPreferencesKey("looknfeel__height_factor"),
             intPreferencesKey("looknfeel__long_press_delay"),
+            stringPreferencesKey("internal__version_on_install"),
+            stringPreferencesKey("internal__version_last_use"),
         )
 
     /** Set once the launcher alias has been restored to its manifest default (see `TaigiKeyboardApplication`). */
@@ -46,10 +51,6 @@ object PreferenceKeys {
 
     // App UI display language (i18n). Tag of DisplayLanguage; default "system" (Automatic) = follow device OS locale.
     val DISPLAY_LANGUAGE = stringPreferencesKey("app__display_language")
-
-    // Internal settings
-    val VERSION_ON_INSTALL = stringPreferencesKey("internal__version_on_install")
-    val VERSION_LAST_USE = stringPreferencesKey("internal__version_last_use")
 
     // Keyboard settings
     val INPUT_MODE = stringPreferencesKey("keyboard__input_mode")

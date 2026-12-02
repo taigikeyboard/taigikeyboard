@@ -317,8 +317,6 @@ class TaigiKeyboard : LifecycleInputMethodService() {
 
         setTheme(R.style.KeyboardTheme)
 
-        AppVersionTracker.updateVersionOnInstallAndLastUse(this, prefs)
-
         super.onCreate()
 
         // Bootstrap the popup Recomposer before any popup ComposeView is

@@ -57,9 +57,8 @@ pub(crate) fn decide(state: &mut PersistedState, intent: Intent, config: &AppCon
         Intent::Backspace { last_char, now_ms } => {
             decide_backspace(state, last_char, now_ms).into()
         }
-        Intent::ContextTimeoutFired { now_ms: _ } => reset_and_clear_predictions(state).into(),
-        Intent::ClearForNewComposing { now_ms: _ } => decide_clear_for_new_composing(state).into(),
-        Intent::ResetAll { now_ms: _ } => reset_and_clear_predictions(state).into(),
+        Intent::ContextTimeoutFired | Intent::ResetAll => reset_and_clear_predictions(state).into(),
+        Intent::ClearForNewComposing => decide_clear_for_new_composing(state).into(),
         Intent::SetPredictionsVisible { visible } => {
             decide_set_predictions_visible(state, visible).into()
         }
@@ -1045,9 +1044,9 @@ mod tests {
                 last_char: "你".to_owned(),
                 now_ms: 1_000,
             },
-            Intent::ContextTimeoutFired { now_ms: 2_000 },
-            Intent::ClearForNewComposing { now_ms: 3_000 },
-            Intent::ResetAll { now_ms: 4_000 },
+            Intent::ContextTimeoutFired,
+            Intent::ClearForNewComposing,
+            Intent::ResetAll,
         ];
         for intent in invalidating {
             let mut state = PersistedState {
@@ -1066,10 +1065,7 @@ mod tests {
 
     #[test]
     fn timeout_and_reset_drop_the_committed_context() {
-        for intent in [
-            Intent::ContextTimeoutFired { now_ms: 2_000 },
-            Intent::ResetAll { now_ms: 2_000 },
-        ] {
+        for intent in [Intent::ContextTimeoutFired, Intent::ResetAll] {
             let mut state = after_gua();
             apply(&mut state, intent.clone(), &config(false));
             assert_eq!(state.last_selected_word, None, "{intent:?}");
@@ -1083,11 +1079,7 @@ mod tests {
             current_generation: u64::MAX,
             ..PersistedState::default()
         };
-        let _ = apply(
-            &mut state,
-            Intent::ResetAll { now_ms: 1_000 },
-            &config(false),
-        );
+        let _ = apply(&mut state, Intent::ResetAll, &config(false));
         assert_eq!(state.current_generation, 0, "wrapping_add expected");
     }
 
@@ -1260,11 +1252,7 @@ mod tests {
             Intent::SetPredictionsVisible { visible: true },
             &config(false),
         );
-        let result = apply(
-            &mut state,
-            Intent::ClearForNewComposing { now_ms: 1_000 },
-            &config(false),
-        );
+        let result = apply(&mut state, Intent::ClearForNewComposing, &config(false));
         assert!(matches!(
             result.effects[0].kind,
             Some(next_word_effect::Kind::ClearPredictionsUi(_))
@@ -1278,11 +1266,7 @@ mod tests {
             current_generation: 3,
             ..PersistedState::default()
         };
-        let result = apply(
-            &mut state,
-            Intent::ClearForNewComposing { now_ms: 1_000 },
-            &config(false),
-        );
+        let result = apply(&mut state, Intent::ClearForNewComposing, &config(false));
         assert!(!state.predictions_visible);
         assert_eq!(state.current_generation, 4);
         assert!(matches!(
@@ -1292,11 +1276,7 @@ mod tests {
 
         // Already not showing → no effect emitted.
         state.predictions_visible = false;
-        let result = apply(
-            &mut state,
-            Intent::ClearForNewComposing { now_ms: 2_000 },
-            &config(false),
-        );
+        let result = apply(&mut state, Intent::ClearForNewComposing, &config(false));
         assert!(result.effects.is_empty());
     }
 }

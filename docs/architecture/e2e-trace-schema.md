@@ -9,7 +9,7 @@
 
 ## Test mode only
 
-The trace exists only in builds compiled with the test switch: cargo feature `e2e-trace` on `engine/dispatch` (forwarded by `swift-ffi`, `android-jni`, `taigi-macos-ffi` and the Linux crates `taigi-linux-core` / `taigi-linux-ffi` / `taigikeyboard-ibus`; the Windows crates have no such feature yet). A build without the feature holds no trace code, opens no file and writes nothing — the production IME emits no logs.
+The trace exists only in builds compiled with the test switch: cargo feature `e2e-trace` on `engine/dispatch` (forwarded by the Linux crates `taigi-linux-core` / `taigi-linux-ffi` / `taigikeyboard-ibus`; the mobile and macOS FFI crates, which have no opener, build it with `--features dispatch/e2e-trace`; the Windows crates have no such feature yet). A build without the feature holds no trace code, opens no file and writes nothing — the production IME emits no logs.
 
 Proof that a shipped library is clean:
 
@@ -25,7 +25,7 @@ The platform resolves a path inside its own sandbox and calls, from test-build c
 
 | Platform | Call |
 |---|---|
-| iOS / macOS / Android | no opener — the FFI crates export none (removed with no caller, engine audit 2026-11-23); re-add one with a mobile e2e driver. A build with the `e2e-trace` feature carries the trace code but never opens a file |
+| iOS / macOS / Android | no opener — the FFI crates export none (removed with no caller, engine audit 2026-11-23); re-add one, with the crate's `e2e-trace` forwarding (removed, audit 2026-12-02), for a mobile e2e driver. A build with `--features dispatch/e2e-trace` carries the trace code but never opens a file |
 | Linux | `taigi-linux-core` opens `$XDG_DATA_HOME/taigikeyboard/e2e-trace.jsonl` in `Runtime::probe` (features `taigi-linux-ffi/e2e-trace`, `taigikeyboard-ibus/e2e-trace`; `make -C linux build E2E=1`) |
 | Windows | not wired yet — no `e2e-trace` feature in `windows/` |
 

@@ -338,7 +338,7 @@ Retired; live candidate ranking is the Continuous `FetchAtPos` sort key — see 
 
 **Corner cases**:
 - Idle reset through the composing-aware path issues zero `InputConnection` calls / zero `Effect` emissions — the wrapper short-circuits on `!state.isComposing`.
-- The bare-IC path (`TextInputKeyHandler.resetComposingText` → `clearHostComposingRegion(ic)`) ALWAYS issues the zero-then-finish pair when `notifyInputConnection = true`, even with no host composing region — content-neutral and intentional.
+- The bare-IC path (`TextInputKeyHandler.resetComposingText` → `clearHostComposingRegion(ic)`) ALWAYS issues the zero-then-finish pair, even with no host composing region — content-neutral and intentional.
 - The `deleteBackward` empty-raw path routes through `reset(ic)` on Android; the same zero-then-finish ordering applies.
 
 **Test labels**:

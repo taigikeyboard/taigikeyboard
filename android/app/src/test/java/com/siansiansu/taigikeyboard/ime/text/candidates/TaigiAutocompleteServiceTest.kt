@@ -45,7 +45,7 @@ class TaigiAutocompleteServiceTest {
                 logger = NullLoggerBackend,
                 continuousFetcher = { emptyList() },
             )
-            val result = service.autocomplete(rawInput = "gua", displayText = "gua")
+            val result = service.autocomplete(rawInput = "gua")
             assertTrue(
                 "empty engine -> empty strip (no lexicon fallback, no slot-0 cell)",
                 result.isEmpty(),
@@ -59,19 +59,18 @@ class TaigiAutocompleteServiceTest {
                 logger = NullLoggerBackend,
                 continuousFetcher = { listOf(cand(consumedSpanEnd = 3, displayText = "guá")) },
             )
-            val result = service.autocomplete(rawInput = "gua", displayText = "gua")
+            val result = service.autocomplete(rawInput = "gua")
             assertEquals("engine candidates pass through 1:1", 1, result.size)
             assertEquals("true", result[0].additionalInfo[MetadataKeys.IS_CONTINUOUS])
         }
 
     @Test
-    fun `empty rawInput or displayText short-circuits to empty`() =
+    fun `empty rawInput short-circuits to empty`() =
         runTest {
             val service = TaigiAutocompleteService(
                 logger = NullLoggerBackend,
                 continuousFetcher = { error("fetcher must not be called when guard trips") },
             )
-            assertTrue(service.autocomplete(rawInput = "", displayText = "gua").isEmpty())
-            assertTrue(service.autocomplete(rawInput = "gua", displayText = "").isEmpty())
+            assertTrue(service.autocomplete(rawInput = "").isEmpty())
         }
 }

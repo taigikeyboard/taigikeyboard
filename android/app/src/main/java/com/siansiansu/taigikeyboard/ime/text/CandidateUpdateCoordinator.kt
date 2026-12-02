@@ -136,9 +136,7 @@ class CandidateUpdateCoordinator(
             publishIfCurrent(fetchContext) { smartbarManager.clearCandidates() }
             return
         }
-        val displayText = fetchContext.manager.getComposingText() ?: rawInput
-
-        logger.debug(TAG) { "[CANDIDATES] rawInput='$rawInput', displayText='$displayText'" }
+        logger.debug(TAG) { "[CANDIDATES] rawInput='$rawInput'" }
 
         val service =
             synchronized(serviceLock) {
@@ -156,10 +154,7 @@ class CandidateUpdateCoordinator(
             }
 
         val searchStart = System.currentTimeMillis()
-        val suggestions = service.autocomplete(
-            rawInput = rawInput,
-            displayText = displayText,
-        )
+        val suggestions = service.autocomplete(rawInput = rawInput)
         logger.debug("PERF") {
             "[3] autocomplete (${suggestions.size} results): ${System.currentTimeMillis() - searchStart}ms"
         }

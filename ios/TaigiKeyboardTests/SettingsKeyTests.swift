@@ -240,8 +240,8 @@ final class SettingsKeyTests: XCTestCase {
         settings.isCustomDictEnabled = false
 
         // RawRep enums + font.
-        settings.setInputMode(.poj)
-        settings.setKeyboardLayoutType(.qwerty)
+        settings.inputMode = .poj
+        settings.keyboardLayoutType = .qwerty
         settings.fontType = .system
 
         // App UI display language (String descriptor).

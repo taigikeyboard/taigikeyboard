@@ -14,7 +14,7 @@ final class UserDataClientTests: XCTestCase {
     /// never sees it — in desktop-core's words for the same refusal.
     func testAnImportOverTheSizeLimit_isRefusedBeforeItIsRead() throws {
         let file = try TestFixtures.scratchDirectory().appendingPathComponent("huge.csv")
-        try Data(count: UserDataRules.maxImportFileBytes + 1).write(to: file)
+        try Data(count: 5 * 1024 * 1024 + 1).write(to: file)
 
         XCTAssertThrowsError(try EngineUserDataClient().importCSV(at: file)) {
             XCTAssertEqual($0 as? UserDataClientError, .refused(refusal: .fileTooLarge, detail: "file is larger than 5 MB"))
@@ -84,7 +84,6 @@ final class UserDataClientTests: XCTestCase {
     @MainActor
     func testUserDataRules_matchDesktopCoreValues() {
         XCTAssertEqual(UserDataRules.pageSize, 10)
-        XCTAssertEqual(UserDataRules.maxImportFileBytes, 5 * 1024 * 1024)
         XCTAssertEqual(UserDataRules.learningRecordMaxCount, 1_000_000)
         XCTAssertEqual(UserDataRules.backupOpenExtensions, ["taigi", "json"])
         XCTAssertEqual(UserDataRules.learningRecordKindSpellings.map(\.value), [.frequency, .learnedPhrase])

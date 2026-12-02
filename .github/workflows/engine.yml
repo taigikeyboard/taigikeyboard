@@ -164,7 +164,7 @@ jobs:
             fi
           done
           # Positive control: the grep sees the feature when it IS on.
-          cargo tree -e features -i dispatch -p android-jni --features e2e-trace | grep -q 'dispatch feature "e2e-trace"'
+          cargo tree -e features -i dispatch -p android-jni --features dispatch/e2e-trace | grep -q 'dispatch feature "e2e-trace"'
 
       - name: release build carries the marker only when traced
         working-directory: engine
@@ -174,5 +174,5 @@ jobs:
           # One target dir: only dispatch + android-jni rebuild between the two.
           cargo build --release -p android-jni
           e2e_trace_assert_absent target/release/librust_taigi.so
-          cargo build --release -p android-jni --features e2e-trace
+          cargo build --release -p android-jni --features dispatch/e2e-trace
           e2e_trace_assert_present target/release/librust_taigi.so

@@ -40,15 +40,12 @@ class TaigiAutocompleteService(
         private const val TAG = "TaigiAutocompleteService"
     }
 
-    suspend fun autocomplete(
-        rawInput: String,
-        displayText: String,
-    ): List<TaigiWord> {
-        if (rawInput.isEmpty() || displayText.isEmpty()) {
+    suspend fun autocomplete(rawInput: String): List<TaigiWord> {
+        if (rawInput.isEmpty()) {
             return emptyList()
         }
 
-        logger.debug(TAG) { "[INPUT] rawInput='$rawInput', displayText='$displayText'" }
+        logger.debug(TAG) { "[INPUT] rawInput='$rawInput'" }
 
         return try {
             buildContinuousSuggestionsForCandidates(continuousFetcher())

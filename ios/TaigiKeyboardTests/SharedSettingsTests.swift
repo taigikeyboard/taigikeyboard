@@ -2,7 +2,8 @@ import SwiftUI
 @testable import TaigiKeyboard
 import XCTest
 
-/// Tests for `SharedSettings.setInputMode(_:)` / `setKeyboardLayoutType(_:)`
+/// Tests for the `SharedSettings.inputMode` / `keyboardLayoutType` setters
+/// (private `setInputMode(_:)` / `setKeyboardLayoutType(_:)`)
 /// — the TPS ↔ layout state machine that replaced the cross-setter cascade
 /// guarded by `TPSSyncCoordinator` (deleted in this slice).
 ///
@@ -40,10 +41,10 @@ final class SharedSettingsTests: XCTestCase {
     // MARK: - Enter TPS
 
     func test_setInputMode_tps_fromPoj_flipsLayoutAndSavesBackup() {
-        settings.setInputMode(.poj)
-        settings.setKeyboardLayoutType(.qwerty)
+        settings.inputMode = .poj
+        settings.keyboardLayoutType = .qwerty
 
-        settings.setInputMode(.tps)
+        settings.inputMode = .tps
 
         XCTAssertEqual(settings.inputMode, .tps)
         XCTAssertEqual(settings.keyboardLayoutType, .tps)
@@ -51,10 +52,10 @@ final class SharedSettingsTests: XCTestCase {
     }
 
     func test_setKeyboardLayoutType_tps_fromQwerty_flipsInputModeAndSavesBackup() {
-        settings.setInputMode(.poj)
-        settings.setKeyboardLayoutType(.qwerty)
+        settings.inputMode = .poj
+        settings.keyboardLayoutType = .qwerty
 
-        settings.setKeyboardLayoutType(.tps)
+        settings.keyboardLayoutType = .tps
 
         XCTAssertEqual(settings.inputMode, .tps)
         XCTAssertEqual(settings.keyboardLayoutType, .tps)
@@ -64,24 +65,24 @@ final class SharedSettingsTests: XCTestCase {
     // MARK: - Exit TPS (target-aware)
 
     func test_setInputMode_nonTps_fromTps_restoresLayoutFromBackup() {
-        settings.setInputMode(.poj)
-        settings.setKeyboardLayoutType(.qwerty)
-        settings.setInputMode(.tps) // saves layoutBeforeTps = .qwerty, sets layout = .tps
+        settings.inputMode = .poj
+        settings.keyboardLayoutType = .qwerty
+        settings.inputMode = .tps // saves layoutBeforeTps = .qwerty, sets layout = .tps
 
         // Back to the same script: Tâi-lô would bring back its own layout (phahTaigi, remembered
         // by the first switch to Pe̍h-ōe-jī) instead of the TPS backup.
-        settings.setInputMode(.poj)
+        settings.inputMode = .poj
 
         XCTAssertEqual(settings.inputMode, .poj)
         XCTAssertEqual(settings.keyboardLayoutType, .qwerty, "Layout should restore from layoutBeforeTps backup")
     }
 
     func test_setKeyboardLayoutType_nonTps_fromTps_restoresInputModeFromBackup() {
-        settings.setInputMode(.poj)
-        settings.setKeyboardLayoutType(.qwerty)
-        settings.setKeyboardLayoutType(.tps) // saves inputModeBeforeTps = .poj, sets inputMode = .tps
+        settings.inputMode = .poj
+        settings.keyboardLayoutType = .qwerty
+        settings.keyboardLayoutType = .tps // saves inputModeBeforeTps = .poj, sets inputMode = .tps
 
-        settings.setKeyboardLayoutType(.moe1)
+        settings.keyboardLayoutType = .moe1
 
         XCTAssertEqual(settings.inputMode, .poj, "InputMode should restore from inputModeBeforeTps backup")
         XCTAssertEqual(settings.keyboardLayoutType, .moe1)
@@ -93,9 +94,9 @@ final class SharedSettingsTests: XCTestCase {
         // Stage a stale state where layout is .tps but inputMode is not.
         defaults.set(KeyboardLayoutType.tps.rawValue, forKey: "keyboardLayoutType")
         defaults.set(KeyboardLayoutType.moe2.rawValue, forKey: "layoutBeforeTps")
-        settings.setInputMode(.poj) // oldMode = .tl (default), newMode = .poj — no TPS branch fires
+        settings.inputMode = .poj // oldMode = .tl (default), newMode = .poj — no TPS branch fires
 
-        settings.setInputMode(.tps)
+        settings.inputMode = .tps
 
         XCTAssertEqual(settings.inputMode, .tps)
         XCTAssertEqual(settings.keyboardLayoutType, .tps)
@@ -108,12 +109,12 @@ final class SharedSettingsTests: XCTestCase {
         // switching input back to a non-TPS mode. The non-TPS input switch
         // must NOT clobber the manual layout choice — the input-side exit
         // is guarded on `keyboardLayoutType == .tps`.
-        settings.setInputMode(.poj)
-        settings.setKeyboardLayoutType(.qwerty)
-        settings.setInputMode(.tps) // layoutBeforeTps = .qwerty
+        settings.inputMode = .poj
+        settings.keyboardLayoutType = .qwerty
+        settings.inputMode = .tps // layoutBeforeTps = .qwerty
         defaults.set(KeyboardLayoutType.moe2.rawValue, forKey: "keyboardLayoutType") // raw layout swap
 
-        settings.setInputMode(.poj)
+        settings.inputMode = .poj
 
         XCTAssertEqual(settings.inputMode, .poj)
         XCTAssertEqual(settings.keyboardLayoutType, .moe2, "Manual layout choice must survive non-TPS input switch")
@@ -131,7 +132,7 @@ final class SharedSettingsTests: XCTestCase {
         defaults.set(InputMode.poj.rawValue, forKey: "inputModeBeforeTps")
         // inputMode stays at default `.tl`.
 
-        settings.setKeyboardLayoutType(.moe1)
+        settings.keyboardLayoutType = .moe1
 
         XCTAssertEqual(settings.keyboardLayoutType, .moe1)
         XCTAssertEqual(settings.inputMode, .poj, "Layout-side exit is unguarded (HEAD~1 parity)")
@@ -143,18 +144,18 @@ final class SharedSettingsTests: XCTestCase {
         // Each case: arrange a state, read the prediction, pick MOE1, compare with the live mode.
         let arrangements: [(String, (SharedSettings, UserDefaults) -> Void)] = [
             ("default tl", { _, _ in }),
-            ("poj", { settings, _ in settings.setInputMode(.poj) }),
-            ("english", { settings, _ in settings.setInputMode(.english) }),
+            ("poj", { settings, _ in settings.inputMode = .poj }),
+            ("english", { settings, _ in settings.inputMode = .english }),
             ("TPS layout card from poj", { settings, _ in
-                settings.setInputMode(.poj)
-                settings.setKeyboardLayoutType(.tps)
+                settings.inputMode = .poj
+                settings.keyboardLayoutType = .tps
             }),
             ("toolbar TPS keeps the older backup", { settings, _ in
-                settings.setInputMode(.poj)
-                settings.setKeyboardLayoutType(.tps) // backup = poj
-                settings.setKeyboardLayoutType(.qwerty) // restores poj
-                settings.setInputMode(.tl)
-                settings.setInputMode(.tps) // input side: backup stays poj
+                settings.inputMode = .poj
+                settings.keyboardLayoutType = .tps // backup = poj
+                settings.keyboardLayoutType = .qwerty // restores poj
+                settings.inputMode = .tl
+                settings.inputMode = .tps // input side: backup stays poj
             }),
             ("stale: TPS layout, tl mode, poj backup", { _, defaults in
                 defaults.set(KeyboardLayoutType.tps.rawValue, forKey: "keyboardLayoutType")
@@ -169,7 +170,7 @@ final class SharedSettingsTests: XCTestCase {
             arrange(caseSettings, caseDefaults)
 
             let predicted = caseSettings.romanizationInputMode
-            caseSettings.setKeyboardLayoutType(.moe1)
+            caseSettings.keyboardLayoutType = .moe1
 
             XCTAssertEqual(predicted, caseSettings.inputMode, name)
         }
@@ -178,22 +179,22 @@ final class SharedSettingsTests: XCTestCase {
     // MARK: - Idempotency
 
     func test_setInputMode_sameValue_isNoOpForPairedField() {
-        settings.setInputMode(.poj)
-        settings.setKeyboardLayoutType(.qwerty)
+        settings.inputMode = .poj
+        settings.keyboardLayoutType = .qwerty
 
-        settings.setInputMode(.poj)
+        settings.inputMode = .poj
 
         XCTAssertEqual(settings.inputMode, .poj)
         XCTAssertEqual(settings.keyboardLayoutType, .qwerty)
     }
 
     func test_setInputMode_tpsWhenAlreadyTps_isNoOp() {
-        settings.setInputMode(.poj)
-        settings.setKeyboardLayoutType(.qwerty)
-        settings.setInputMode(.tps)
+        settings.inputMode = .poj
+        settings.keyboardLayoutType = .qwerty
+        settings.inputMode = .tps
         XCTAssertEqual(defaults.string(forKey: "layoutBeforeTps"), KeyboardLayoutType.qwerty.rawValue)
 
-        settings.setInputMode(.tps)
+        settings.inputMode = .tps
 
         XCTAssertEqual(settings.inputMode, .tps)
         XCTAssertEqual(settings.keyboardLayoutType, .tps)
@@ -201,30 +202,10 @@ final class SharedSettingsTests: XCTestCase {
         XCTAssertEqual(defaults.string(forKey: "layoutBeforeTps"), KeyboardLayoutType.qwerty.rawValue)
     }
 
-    // MARK: - Property setter forwarding
-
-    func test_inputModeSetter_forwardsToStateMachine() {
-        settings.setInputMode(.poj)
-        settings.setKeyboardLayoutType(.qwerty)
-
-        settings.inputMode = .tps
-
-        XCTAssertEqual(settings.keyboardLayoutType, .tps, "Setter must forward to setInputMode and trigger TPS sync")
-    }
-
-    func test_keyboardLayoutTypeSetter_forwardsToStateMachine() {
-        settings.setInputMode(.poj)
-        settings.setKeyboardLayoutType(.qwerty)
-
-        settings.keyboardLayoutType = .tps
-
-        XCTAssertEqual(settings.inputMode, .tps, "Setter must forward to setKeyboardLayoutType and trigger TPS sync")
-    }
-
     // MARK: - resetToDefaults
 
     func test_resetToDefaults_fromTpsState_landsOnDefaults() {
-        settings.setInputMode(.tps)
+        settings.inputMode = .tps
 
         settings.resetToDefaults()
 
@@ -233,11 +214,11 @@ final class SharedSettingsTests: XCTestCase {
     }
 
     func test_resetToDefaults_removesBothTpsBackups() {
-        settings.setInputMode(.poj)
-        settings.setKeyboardLayoutType(.qwerty)
-        settings.setInputMode(.tps) // saves layoutBeforeTps = .qwerty
-        settings.setInputMode(.poj) // leaves TPS, layout back to .qwerty
-        settings.setKeyboardLayoutType(.tps) // saves inputModeBeforeTps = .poj
+        settings.inputMode = .poj
+        settings.keyboardLayoutType = .qwerty
+        settings.inputMode = .tps // saves layoutBeforeTps = .qwerty
+        settings.inputMode = .poj // leaves TPS, layout back to .qwerty
+        settings.keyboardLayoutType = .tps // saves inputModeBeforeTps = .poj
         XCTAssertEqual(defaults.string(forKey: "layoutBeforeTps"), KeyboardLayoutType.qwerty.rawValue)
         XCTAssertEqual(defaults.string(forKey: "inputModeBeforeTps"), InputMode.poj.rawValue)
 
@@ -252,9 +233,9 @@ final class SharedSettingsTests: XCTestCase {
     // MARK: - snapshot
 
     func test_snapshot_reflectsPostTransitionPair() {
-        settings.setInputMode(.poj)
-        settings.setKeyboardLayoutType(.qwerty)
-        settings.setInputMode(.tps)
+        settings.inputMode = .poj
+        settings.keyboardLayoutType = .qwerty
+        settings.inputMode = .tps
 
         let snap = settings.snapshot(for: .light)
 
@@ -265,7 +246,7 @@ final class SharedSettingsTests: XCTestCase {
     // MARK: - Live-read
 
     func test_inputMode_liveReadsBackingDefaults() {
-        settings.setInputMode(.poj)
+        settings.inputMode = .poj
         XCTAssertEqual(settings.inputMode, .poj)
 
         // External writer flips the raw key (host app → extension scenario).
