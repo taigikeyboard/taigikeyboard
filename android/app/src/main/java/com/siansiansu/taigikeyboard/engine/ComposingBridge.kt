@@ -255,7 +255,7 @@ data class PredictionCommit(
 
 // endregion
 
-// region Composing slice (10 ops)
+// region Composing slice (9 ops)
 
 fun RustEngineBridge.composingStart(
     text: String,
@@ -441,7 +441,7 @@ fun RustEngineBridge.composingReset(
 }
 
 // endregion
-// region Continuous-input (2 ops) — v3.5.8
+// region Continuous-input (2 ops)
 
 /**
  * Read-only candidate query for the current `Phase::Continuous { raw }`.

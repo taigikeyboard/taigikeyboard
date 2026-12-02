@@ -1,5 +1,5 @@
 // IME root Composable — applies KeyboardMaterialTheme, resolves navbar insets (via declarative
-// WindowInsets, avoiding the project_ime_window_arch.md dismiss-bug path), solves per-key
+// WindowInsets, avoiding the imperative-listener dismiss-bug path), solves per-key
 // geometry, pushes keyHeightFactor to the smartbar, and mounts KeyboardLayout for the current mode
 // (narrowed + docked with a side panel in one-handed mode).
 
@@ -52,7 +52,7 @@ import kotlin.math.roundToInt
  *    block. Pins `INVARIANT_keyboard_navbar_inset_padding_factor` and
  *    `INVARIANT_keyboard_navbar_dismiss_bug_stays_resolved` (the imperative
  *    inset-listener path was the root cause behind the
- *    `project_ime_window_arch.md` dismiss bug; routing insets declaratively
+ *    keyboard dismiss bug; routing insets declaratively
  *    through Compose `WindowInsets` retires that hazard class).
  * 3. Solve per-key [KeyDimensions] via [BoxWithConstraints] + report the
  *    derived `keyHeightFactor` back to the smartbar through

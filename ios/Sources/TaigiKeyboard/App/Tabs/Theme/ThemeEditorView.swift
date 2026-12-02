@@ -12,7 +12,7 @@ import SwiftUI
 /// one surface), **Keys** (fills, text, shape, size), **Candidate Bar** (text + highlight color, size),
 /// then Reset to Defaults. Font is a global setting, not part of a theme, so the editor
 /// has no font control. The photo comes from `PhotosPicker` (no library permission
-/// needed) and is stored through `SharedSettings.saveThemeImage`.
+/// needed) and is stored through `ThemeImageStore.save`.
 ///
 /// The name is entered in a `TextField` alert at save time, not inline — so the
 /// editor has no inline text input and the software keyboard never appears to

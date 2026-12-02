@@ -76,7 +76,7 @@ data class ThemeAppearance(
 
     companion object {
         // Appearance defaults — single source of truth for theme sizes AND the PrefHelper
-        // settings keys (which reference these). Mirrors iOS ThemeDefaults <- ThemeAppearance.default.
+        // settings keys (which reference these). Mirrors iOS ThemeAppearance.default.
         const val DEFAULT_KEY_SHADOW_INTENSITY = 0.0f
         const val DEFAULT_KEY_HEIGHT_SCALE = 1.0f
         const val DEFAULT_KEY_FONT_SIZE_SCALE = 1.0f
