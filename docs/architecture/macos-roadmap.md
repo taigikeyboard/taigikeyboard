@@ -237,15 +237,22 @@ through `Prepare` (`macos-desktop-core-roadmap.md` P6).
   Tahoe separator inset keep the ladder's ratios to it), the corner radius
   (`candidateCornerRadius`), the highlight fill (`candidateHighlightFill`, five
   steps 0–100: 100 meets the window's edge, 0 is the text's own box) and the
-  color theme (`candidateColorTheme`; Sakura … Catppuccin are desktop-core's
-  swatches, Custom reveals four colors; a theme paints an opaque backdrop —
-  or, with Translucent Background on (`candidateTranslucentBackground`,
-  macOS-only), tints the native material with it — and forces the appearance
-  its background reads as). Default is the native
-  window, and every chrome row left untouched keeps it — the air follows the
-  primary size, the corners and highlight are the generation's own, the colors
-  the system's (`CandidateAppearance`) — so the rows show the native value
-  until the user steps away from it. The typefaces stay in Manage Fonts, where
+  color theme (`candidateColorTheme`, a swatch row drawn like System
+  Settings' accent colors: Multicolor is Default, then the eight system
+  accents, which keep the native window and pin only the highlight's accent,
+  then Custom, which reveals four colors and paints an opaque backdrop — or,
+  with Translucent Background on (`candidateTranslucentBackground`,
+  macOS-only), tints the native material — and forces the
+  appearance its background reads as). Linux's six built-in palettes are not
+  offered: a named divergence, the system's accents being the macOS idiom;
+  `default` and `custom` keep desktop-core's spellings, and an unknown value
+  reads as Default. The five number rows are System Settings' Accessibility
+  number field — a field to type in, a stepper, the unit. Default is the
+  native window, and every chrome row left untouched keeps it — the air
+  follows the primary size, the corners and highlight are the generation's
+  own, the colors the system's (`CandidateAppearance`) — so the padding,
+  corner and fill fields stay empty while untouched, the native value as
+  their placeholder, and clearing one goes back to native. The typefaces stay in Manage Fonts, where
   a Hanji / Romanization switch picks which script the table chooses for; the
   romanization's four keys (`romanFontType` …) are absent until picked, and
   absent draws in the Hanji typeface. `candidateTextSize`, the one size knob,

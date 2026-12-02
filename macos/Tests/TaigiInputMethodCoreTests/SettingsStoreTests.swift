@@ -290,7 +290,7 @@ final class SettingsStoreTests: XCTestCase {
         userDefaults.set(6, forKey: SettingsStore.Keys.candidatePadding.name)
         userDefaults.set(0, forKey: SettingsStore.Keys.candidateCornerRadius.name)
         userDefaults.set(50, forKey: SettingsStore.Keys.candidateHighlightFill.name)
-        store.applyCandidateColorTheme(.sakura)
+        userDefaults.set(CandidateColorTheme.red.rawValue, forKey: SettingsStore.Keys.candidateColorTheme.name)
 
         store.resetAppearanceSettings()
 
@@ -418,45 +418,51 @@ final class SettingsStoreTests: XCTestCase {
         XCTAssertFalse(makeStore().candidateAppearance.hanjiLeads)
     }
 
-    /// Default is the native window: no colors of its own. A built-in theme is
-    /// its swatch, Custom the four color keys.
+    /// Default is the native window: no colors of its own and no pinned
+    /// accent. An accent theme pins only the highlight's accent; Custom
+    /// paints the four color keys.
     func testCandidateColors_followTheTheme() {
         let store = makeStore()
         XCTAssertEqual(store.candidateColorTheme, .default)
         XCTAssertNil(store.candidateColors)
+        XCTAssertNil(store.candidateAppearance.accent)
 
-        userDefaults.set(CandidateColorTheme.catppuccin.rawValue, forKey: SettingsStore.Keys.candidateColorTheme.name)
-        XCTAssertEqual(store.candidateColors, CandidateColorTheme.catppuccin.swatch)
+        userDefaults.set(CandidateColorTheme.orange.rawValue, forKey: SettingsStore.Keys.candidateColorTheme.name)
+        XCTAssertNil(store.candidateColors)
+        XCTAssertEqual(store.candidateAppearance.accent, .orange)
 
         userDefaults.set(CandidateColorTheme.custom.rawValue, forKey: SettingsStore.Keys.candidateColorTheme.name)
         userDefaults.set("#102030", forKey: SettingsStore.Keys.candidateBackgroundColor.name)
+        XCTAssertNil(store.candidateAppearance.accent)
         XCTAssertEqual(
             store.candidateColors,
             CandidateColors(text: 0x1A1A1A, selectedText: 0xFFFFFF, background: 0x102030, selectedBackground: 0x1A5FB4),
         )
     }
 
+    /// The eight accent themes are System Settings' eight, in its order,
+    /// between Default (Multicolor) and Custom.
+    func testColorThemes_areTheSystemAccentsBetweenDefaultAndCustom() {
+        XCTAssertEqual(
+            CandidateColorTheme.allCases.map(\.rawValue),
+            ["default", "blue", "purple", "pink", "red", "orange", "yellow", "green", "graphite", "custom"],
+        )
+        XCTAssertEqual(CandidateColorTheme.allCases.filter { $0.accent == nil }, [.default, .custom])
+    }
+
     /// A hand-edited color that is not six hex digits reads as that key's
-    /// default, and an unknown theme as Default (desktop-core reads both so).
+    /// default, and a theme macOS does not offer — a Linux theme name among
+    /// them — as Default.
     func testCandidateColors_withBadStoredValues_fallBackToTheDefaults() {
         userDefaults.set(CandidateColorTheme.custom.rawValue, forKey: SettingsStore.Keys.candidateColorTheme.name)
         userDefaults.set("teal", forKey: SettingsStore.Keys.candidateTextColor.name)
         XCTAssertEqual(makeStore().customCandidateColors, CandidateColors.customDefaults)
 
-        userDefaults.set("neon", forKey: SettingsStore.Keys.candidateColorTheme.name)
-        XCTAssertNil(makeStore().candidateColors)
-    }
-
-    /// Picking a built-in theme writes its colors into the four keys, so
-    /// switching to Custom starts from what was on screen
-    /// (desktop-core `keys::apply_candidate_color_theme`).
-    func testApplyCandidateColorTheme_thenCustom_startsFromTheThemesColors() {
-        let store = makeStore()
-
-        store.applyCandidateColorTheme(.jade)
-        store.applyCandidateColorTheme(.custom)
-
-        XCTAssertEqual(store.candidateColors, CandidateColorTheme.jade.swatch)
+        for stored in ["neon", "sakura", "catppuccin"] {
+            userDefaults.set(stored, forKey: SettingsStore.Keys.candidateColorTheme.name)
+            XCTAssertEqual(makeStore().candidateColorTheme, .default, stored)
+            XCTAssertNil(makeStore().candidateColors, stored)
+        }
     }
 
     /// A theme paints opaque until the user keeps the material behind it.

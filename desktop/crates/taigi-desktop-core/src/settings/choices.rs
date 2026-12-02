@@ -69,9 +69,11 @@ impl SettingChoice for CandidateLayout {
 /// The Linux candidate window's color theme. Order is the Appearance picker:
 /// the shipped default, the six built-in palettes (the mobile theme names),
 /// then custom. A built-in theme owns the four colors; custom reads the four
-/// color keys. macOS keeps a Swift twin with the same spellings, order and
-/// swatches (`CandidateAppearance.swift` `CandidateColorTheme`), where
-/// `Default` is the native window rather than this one's four colors.
+/// color keys. macOS reads the same key with its own value set
+/// (`CandidateAppearance.swift` `CandidateColorTheme`): `default` (the native
+/// window rather than this one's four colors) and `custom` share these
+/// spellings, and the six palettes give way to the system's eight accent
+/// colors — a named divergence (`macos-roadmap.md` D11).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum CandidateColorTheme {
     Default,

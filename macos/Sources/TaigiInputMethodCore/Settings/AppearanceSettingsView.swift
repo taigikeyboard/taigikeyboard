@@ -4,26 +4,30 @@ import SwiftUI
 
 /// The Appearance pane of the settings window, the Linux row set
 /// (`linux-roadmap.md` § L4) in macOS controls: a field to try the running
-/// input method in, the light / dark pop-up, the layout and what each cell
+/// input method in, the light / dark thumbnails, the layout and what each cell
 /// shows, the two text sizes, the air, the corners and the highlight, then the
-/// color theme — any theme but Default offers to keep the native material
-/// behind its color (Translucent Background), and Custom reveals its four
-/// colors.
+/// color theme as System Settings' accent swatches — Multicolor (Default),
+/// the eight accents, which change only the highlight, and Custom, which
+/// reveals its four colors and the switch that keeps the native material
+/// behind them (Translucent Background).
 ///
 /// Default is the native window, and every row left untouched keeps it: the
 /// air follows the text size, Sequoia rounds to 6pt and Tahoe to its capsule,
 /// the highlight is the system's row bar or inset pill in the system accent,
-/// and the backdrop is vibrancy or glass (`CandidateAppearance`). A number row
-/// that the user never moved shows the native value it is drawing at, so the
-/// first step moves from what is on screen; the highlight fill, whose native
-/// look is none of its five steps, offers Default as a choice of its own.
+/// and the backdrop is vibrancy or glass (`CandidateAppearance`). The five
+/// number rows are System Settings' Accessibility number field: a field to
+/// type in, a stepper beside it and the unit after. The three whose native
+/// look follows something else — the padding, the corners and the highlight
+/// fill — are empty while untouched, showing the native value as the
+/// placeholder; the stepper moves from it, and clearing the field goes back
+/// to native.
 ///
 /// Two Linux rows live elsewhere, each argued where it lives: the typefaces in
 /// Manage Fonts (`FontManagementPage`, which chooses Hanji's and
 /// romanization's from one table), and no chrome-generation picker
-/// (`CandidateWindowStyle`). The light / dark pop-up, which Linux hides, stays:
-/// it drives the settings window too, and the native window follows it — a
-/// color theme draws its own colors whatever it says.
+/// (`CandidateWindowStyle`). The light / dark row, which Linux hides, stays:
+/// it drives the settings window too, and the native window follows it — the
+/// custom theme draws its own colors whatever it says.
 ///
 /// `@AppStorage`-bound like `GeneralSettingsView`, and for the same reason:
 /// the values are read live by the candidate-window router on every show, so
@@ -80,11 +84,6 @@ struct AppearanceSettingsView: View {
     @State private var sample = ""
 
     var body: some View {
-        // The native values the untouched number rows show, from the sizes
-        // alone: a UserDefaults read and arithmetic per render, no typeface
-        // resolved — the pane re-renders on every stepper click and color
-        // drag (`nativeMetrics`).
-        let metrics = nativeMetrics
         Form {
             Section {
                 // The placeholder is the PROMPT: in a grouped form a text
@@ -98,19 +97,17 @@ struct AppearanceSettingsView: View {
                 .labelsHidden()
             }
 
-            // The mode selector leads the pane's window group, drawn like every
-            // pop-up under it: three named, mutually exclusive choices are a
-            // pop-up menu (Apple HIG, Pop-up Buttons).
+            // The mode row leads the pane's window group, drawn the way System
+            // Settings' Appearance pane draws its own: a picture per mode, in
+            // its order — Auto, Light, Dark (`ThumbnailChoiceRow`).
             Section {
-                Picker(selection: $appearanceMode) {
-                    Text(language.string(AppearanceMode.light.labelKey)).tag(AppearanceMode.light)
-                    Text(language.string(AppearanceMode.dark.labelKey)).tag(AppearanceMode.dark)
-                    Text(language.string(AppearanceMode.auto.labelKey)).tag(AppearanceMode.auto)
-                } label: {
-                    SettingsRowLabel(
-                        titleKey: .desktopAppearanceTab,
-                        selectedOptionKey: appearanceMode.labelKey,
-                    )
+                ThumbnailChoiceRow(
+                    titleKey: .desktopAppearanceTab,
+                    choices: AppearanceMode.allCases,
+                    selection: $appearanceMode,
+                    labelKey: \.labelKey,
+                ) { mode in
+                    AppearanceModeThumbnail(mode: mode)
                 }
                 Picker(selection: $candidateLayout) {
                     Text(language.string(CandidateLayout.expandable.labelKey)).tag(CandidateLayout.expandable)
@@ -141,70 +138,67 @@ struct AppearanceSettingsView: View {
                         selectedOptionKey: candidateDisplayMode.displayNameKey,
                     )
                 }
+                let native = nativeMetrics
                 AppearanceNumberRow(
                     titleKey: .desktopHanjiFontSize,
-                    value: $primaryFontSize,
+                    value: Binding(get: { primaryFontSize }, set: { primaryFontSize = $0 ?? primaryFontSize }),
                     range: CandidateAppearance.fontSizeRange,
+                    unitKey: .desktopUnitPoints,
                 )
                 AppearanceNumberRow(
                     titleKey: .desktopRomanFontSize,
-                    value: $secondaryFontSize,
+                    value: Binding(get: { secondaryFontSize }, set: { secondaryFontSize = $0 ?? secondaryFontSize }),
                     range: CandidateAppearance.fontSizeRange,
+                    unitKey: .desktopUnitPoints,
                 )
                 AppearanceNumberRow(
                     titleKey: .desktopCandidateWindowPadding,
-                    value: binding($padding, defaultingTo: Self.inChromeRange(Int(metrics.horizontalPadding))),
+                    value: $padding,
                     range: CandidateAppearance.chromeRange,
+                    nativeValue: Self.inRange(Int(native.horizontalPadding), CandidateAppearance.chromeRange),
+                    unitKey: .desktopUnitPoints,
                 )
                 AppearanceNumberRow(
                     titleKey: .desktopCandidateCornerRadius,
-                    value: binding($cornerRadius, defaultingTo: Self.nativeCornerRadius(of: metrics)),
+                    value: $cornerRadius,
                     range: CandidateAppearance.chromeRange,
+                    nativeValue: Self.inRange(
+                        Int(native.containerCornerRadius(for: CandidateWindowStyle.systemStyle).rounded()),
+                        CandidateAppearance.chromeRange,
+                    ),
+                    unitKey: .desktopUnitPoints,
                 )
-                // A pop-up, not a number row like its neighbours: the native
-                // highlight — Sequoia's square row bar, Tahoe's hairline pill —
-                // is none of the five steps (each insets and rounds it
-                // concentrically with the window), so it is a choice of its own
-                // rather than a step the row would misstate and could not
-                // return to.
-                // A hand-edited fill between steps shows as its nearest step,
-                // so the pop-up never shows a blank selection.
-                Picker(selection: Binding(
-                    get: {
-                        highlightFill.map {
-                            CandidateHighlightFillStep.storedValue(forStep: CandidateHighlightFillStep.step(forStored: $0))
-                        }
-                    },
-                    set: { highlightFill = $0 },
-                )) {
-                    Text(language.string(.themePaletteDefault)).tag(Int?.none)
-                    ForEach(Array(CandidateHighlightFillStep.range), id: \.self) { step in
-                        Text(verbatim: String(step))
-                            .tag(Int?.some(CandidateHighlightFillStep.storedValue(forStep: step)))
-                    }
-                } label: {
-                    SettingsRowLabel(titleKey: .desktopCandidateHighlightFill)
-                }
+                // Steps 1–5, as the Linux row offers them; a hand-edited fill
+                // between steps shows as its nearest step. No unit: a step is
+                // not a length.
+                AppearanceNumberRow(
+                    titleKey: .desktopCandidateHighlightFill,
+                    value: Binding(
+                        get: { highlightFill.map(CandidateHighlightFillStep.step(forStored:)) },
+                        set: { highlightFill = $0.map(CandidateHighlightFillStep.storedValue(forStep:)) },
+                    ),
+                    range: CandidateHighlightFillStep.range,
+                    nativeValue: Self.nativeFillStep(of: native),
+                )
             }
 
             Section {
-                Picker(selection: Binding(
-                    get: { colorTheme },
-                    set: { SettingsStore().applyCandidateColorTheme($0) },
-                )) {
-                    ForEach(CandidateColorTheme.allCases, id: \.self) { theme in
-                        Text(language.string(theme.labelKey)).tag(theme)
-                    }
-                } label: {
-                    SettingsRowLabel(titleKey: .desktopCandidateColorTheme, selectedOptionKey: colorTheme.labelKey)
-                }
-                // Any theme but Default, which is the material already.
-                if colorTheme != .default {
+                // System Settings' accent-color row, in its order: Multicolor
+                // (Default) follows the system, each accent shows its own
+                // color, and Custom, last, the colors it has stored.
+                SwatchChoiceRow(
+                    titleKey: .desktopCandidateColorTheme,
+                    choices: CandidateColorTheme.allCases,
+                    selection: $colorTheme,
+                    labelKey: \.labelKey,
+                    swatch: swatch(for:),
+                )
+                // Only Custom paints a background of its own; every other
+                // theme is the native material already.
+                if colorTheme == .custom {
                     Toggle(isOn: $isBackgroundTranslucent) {
                         SettingsRowLabel(titleKey: .desktopCandidateTranslucentBackground)
                     }
-                }
-                if colorTheme == .custom {
                     colorRow(.desktopCandidateTextColor, SettingsStore.Keys.candidateTextColor, $textColor)
                     colorRow(
                         .desktopCandidateSelectedTextColor,
@@ -230,41 +224,57 @@ struct AppearanceSettingsView: View {
         .formStyle(.grouped)
     }
 
-    /// A stored-or-native number as one binding: reads the stored value, or
-    /// `fallback` — the native value on screen — while none is stored; writes
-    /// store it, which is the step away from native.
-    private func binding(_ stored: Binding<Int?>, defaultingTo fallback: Int) -> Binding<Int> {
-        Binding(
-            get: { stored.wrappedValue ?? fallback },
-            set: { stored.wrappedValue = $0 },
-        )
-    }
-
-    /// The window's geometry at the stored sizes and the system font, for the
-    /// native padding and radius. The typefaces are left out on purpose: they
-    /// cost a Core Text lookup per render, and move the native radius only
-    /// for a face the user brought whose line box outgrows its point size —
-    /// a capsule a point or so rounder than the row then reads. Resolved for
-    /// the cells the display mode shows, as the window resolves them
-    /// (`CandidateMetrics.forContent(hasAnnotations:)`): only Hanji–Romanization
-    /// Pairing has a second line, so the others round an inline row.
+    /// The window the untouched rows describe: the stored sizes and chrome,
+    /// with the system font, resolved for the cells the display mode shows —
+    /// only Hanji–Romanization Pairing has a second line
+    /// (`CandidateMetrics.forContent(hasAnnotations:)`). Built from the
+    /// `@AppStorage` values above rather than a `SettingsStore`, so it reads
+    /// the store the pane is given. The typefaces are left out: they cost a
+    /// Core Text lookup per render, and move the native radius only for a face
+    /// whose line box outgrows its point size.
     private var nativeMetrics: CandidateMetrics {
-        CandidateMetrics(
-            appearance: SettingsStore().candidateAppearance,
-            cellArrangement: candidateLayout.cellArrangement,
+        let sizes = CandidateAppearance.fontSizeRange
+        let appearance = CandidateAppearance(
+            primaryFontSize: CGFloat(Self.inRange(primaryFontSize, sizes)),
+            secondaryFontSize: CGFloat(Self.inRange(secondaryFontSize, sizes)),
+            padding: padding.map { CGFloat(Self.inRange($0, CandidateAppearance.chromeRange)) },
+            highlightFill: highlightFill.map { Self.inRange($0, CandidateAppearance.highlightFillRange) },
         )
-        .forContent(hasAnnotations: candidateDisplayMode == .sideBySide)
+        return CandidateMetrics(appearance: appearance, cellArrangement: candidateLayout.cellArrangement)
+            .forContent(hasAnnotations: candidateDisplayMode == .sideBySide)
     }
 
-    /// The radius the native window rounds to now, as the row shows it.
-    private static func nativeCornerRadius(of metrics: CandidateMetrics) -> Int {
-        inChromeRange(Int(metrics.containerCornerRadius(for: CandidateWindowStyle.systemStyle).rounded()))
+    /// The step nearest the native highlight: how much of the cell's air its
+    /// inset leaves, as a fill — Sequoia's whole-cell bar is 100, Tahoe's
+    /// hairline pill a little less.
+    private static func nativeFillStep(of metrics: CandidateMetrics) -> Int {
+        let air = metrics.verticalPadding / 2
+        let inset = metrics.highlightInset(for: CandidateWindowStyle.systemStyle) ?? 0
+        let fill = air > 0 ? 100 - Int((inset / air * 100).rounded()) : 100
+        return CandidateHighlightFillStep.step(forStored: fill)
     }
 
-    /// A native value held to what the padding and radius rows allow: the
-    /// padding that follows a 48pt primary size is past their top.
-    private static func inChromeRange(_ value: Int) -> Int {
-        min(max(value, CandidateAppearance.chromeRange.lowerBound), CandidateAppearance.chromeRange.upperBound)
+    private static func inRange(_ value: Int, _ range: ClosedRange<Int>) -> Int {
+        min(max(value, range.lowerBound), range.upperBound)
+    }
+
+    /// A theme's swatch. Custom's is drawn from the color keys bound above,
+    /// so it repaints as its color rows change.
+    private func swatch(for theme: CandidateColorTheme) -> SwatchFill {
+        if theme == .default {
+            return .system
+        }
+        if let accent = theme.accent {
+            return .accent(accent)
+        }
+        let defaults = CandidateColors.customDefaults
+        let colors = CandidateColors(
+            text: CandidateColors.rgb(fromStored: textColor) ?? defaults.text,
+            selectedText: CandidateColors.rgb(fromStored: selectedTextColor) ?? defaults.selectedText,
+            background: CandidateColors.rgb(fromStored: backgroundColor) ?? defaults.background,
+            selectedBackground: CandidateColors.rgb(fromStored: selectedBackgroundColor) ?? defaults.selectedBackground,
+        )
+        return .custom(colors)
     }
 
     /// One of Custom's four color rows, bound to its `#RRGGBB` key. A stored
@@ -303,22 +313,62 @@ struct AppearanceSettingsView: View {
     }
 }
 
-/// A number row: the title, the value, and a stepper beside it — the macOS
-/// counterpart of the Linux pane's spin rows.
+/// A number row, as System Settings' Accessibility pane draws one: the value
+/// in a field to type in, a stepper beside it, and the unit after.
+///
+/// A row with a `nativeValue` can be unset: the field is then empty with the
+/// native value as its placeholder, the stepper moves from that value, and
+/// clearing the field unsets it again. A row without one always holds a
+/// value, and clearing its field puts the value back. A typed value outside
+/// `range` is held to it, as a hand edit is (`SettingsStore`).
 private struct AppearanceNumberRow: View {
+    @Environment(DisplayLanguageStore.self) private var language
+
     let titleKey: StringKey
-    @Binding var value: Int
+    @Binding var value: Int?
     let range: ClosedRange<Int>
+    var nativeValue: Int?
+    var unitKey: StringKey?
 
     var body: some View {
         LabeledContent {
-            HStack(spacing: 4) {
-                Text(verbatim: String(value))
-                    .monospacedDigit()
-                Stepper(value: $value, in: range) {
+            HStack(spacing: 6) {
+                TextField(
+                    value: Binding(
+                        get: { value },
+                        set: { typed in
+                            if let typed {
+                                value = min(max(typed, range.lowerBound), range.upperBound)
+                            } else if nativeValue != nil {
+                                value = nil
+                            }
+                        },
+                    ),
+                    format: .number.grouping(.never),
+                    prompt: nativeValue.map { Text(verbatim: String($0)) },
+                ) {
                     EmptyView()
                 }
                 .labelsHidden()
+                .textFieldStyle(.roundedBorder)
+                .multilineTextAlignment(.trailing)
+                .frame(width: 52)
+                Stepper(
+                    value: Binding(
+                        get: { value ?? nativeValue ?? range.lowerBound },
+                        set: { value = $0 },
+                    ),
+                    in: range,
+                ) {
+                    EmptyView()
+                }
+                .labelsHidden()
+                // A row with no unit keeps the unit's width, so every
+                // stepper in the group lines up.
+                Text(language.string(unitKey ?? .desktopUnitPoints))
+                    .foregroundStyle(.secondary)
+                    .opacity(unitKey == nil ? 0 : 1)
+                    .accessibilityHidden(unitKey == nil)
             }
         } label: {
             SettingsRowLabel(titleKey: titleKey)
