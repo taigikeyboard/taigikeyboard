@@ -6,8 +6,9 @@ import SwiftUI
 /// (`linux-roadmap.md` § L4) in macOS controls: a field to try the running
 /// input method in, the layout and what each cell shows, the two text sizes,
 /// the air, the corners and the highlight, then the color theme — a pop-up
-/// of Default and Custom, which reveals its four colors and the switch that
-/// keeps the native material behind them (Translucent Background).
+/// of Default and Custom, then Custom's four colors and the switch that keeps
+/// the native material behind them (Translucent Background), always shown and
+/// dimmed under Default.
 ///
 /// Default is the native window, and every row left untouched keeps it: the
 /// air follows the text size, Sequoia rounds to 6pt and Tahoe to its capsule,
@@ -182,9 +183,9 @@ struct AppearanceSettingsView: View {
             }
 
             Section {
-                // A pop-up with a Custom item that reveals the rows only it
-                // needs (HIG, Pop-up buttons: "include a Custom option in a
-                // pop-up button's menu"). Default is the native window.
+                // A pop-up with a Custom item (HIG, Pop-up buttons: "include a
+                // Custom option in a pop-up button's menu"). Default is the
+                // native window.
                 Picker(selection: $colorTheme) {
                     ForEach(CandidateColorTheme.allCases, id: \.self) { theme in
                         Text(language.string(theme.labelKey)).tag(theme)
@@ -192,9 +193,12 @@ struct AppearanceSettingsView: View {
                 } label: {
                     SettingsRowLabel(titleKey: .desktopCandidateColorTheme)
                 }
-                // Only Custom paints a background of its own; Default is the
-                // native material already.
-                if colorTheme == .custom {
+                // Custom's rows stay in place and are dimmed under Default,
+                // which paints none of them: a row that appeared only on
+                // Custom would move the pane under the pointer (USER
+                // 2026-12-03: the pop-in felt unexpected). HIG does not say
+                // whether a pop-up's Custom item reveals rows.
+                Group {
                     Toggle(isOn: $isBackgroundTranslucent) {
                         SettingsRowLabel(titleKey: .desktopCandidateTranslucentBackground)
                     }
@@ -211,6 +215,7 @@ struct AppearanceSettingsView: View {
                         $selectedBackgroundColor,
                     )
                 }
+                .disabled(colorTheme != .custom)
             }
 
             // Its own section, at the end, drawn the way the Shortcuts pane draws

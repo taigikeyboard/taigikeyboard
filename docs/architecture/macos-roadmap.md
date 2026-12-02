@@ -238,7 +238,8 @@ through `Prepare` (`macos-desktop-core-roadmap.md` P6).
   (`candidateCornerRadius`), the highlight fill (`candidateHighlightFill`, five
   steps 0–100: 100 meets the window's edge, 0 is the text's own box) and the
   color theme (`candidateColorTheme`, a pop-up of Default — the native
-  window — and Custom, which reveals four colors and paints an opaque
+  window — and Custom, whose four colors (always shown, dimmed under
+  Default: no rows popping in, USER 2026-12-03) paint an opaque
   backdrop — or, with Translucent Background on
   (`candidateTranslucentBackground`, macOS-only), tints the native material
   — and forces the appearance its background reads as). Linux's six
