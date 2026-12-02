@@ -92,6 +92,10 @@ graph TD
     dupdate["taigi-desktop-update"] --> dcore
     web["taigi-web<br/>(web/ workspace, wasm32)"] --> dcore
     web --> dispatch
+    macosffi["taigi-macos-ffi<br/>(macos/ workspace)"] --> dcore
+    macosffi --> dispatch
+    linuxcore["taigi-linux-core<br/>(linux/ workspace)"] --> dcore
+    linuxcore --> dispatch
     dispatch --> composing
     dispatch --> lexicon
     dispatch --> nextword
@@ -111,8 +115,8 @@ graph TD
 
     classDef adapter fill:#e8f0fe,stroke:#4285f4;
     classDef leaf fill:#e6f4ea,stroke:#34a853;
-    class swiftffi,androidjni,dcore,web adapter;
-    class phonetics,mmaphost,ranking leaf;
+    class swiftffi,androidjni,dcore,web,macosffi,linuxcore adapter;
+    class phonetics,mmaphost leaf;
 ```
 
 Omitted for readability: **`protos`** (prost-generated message types; the leaf every crate depends on except `ranking`, `mmap-host`, `test-support` and `fst-builder`); external crates (`swift-bridge` / `jni` in the adapters; `fst` in `lexicon`, `fst-builder` and `test-support`; `memmap2` in `mmap-host`; `rusqlite` (bundled SQLite) in `userdata`, which only the `dispatch/user-data` feature pulls in — `taigi-desktop-core` reaches the stores only through `dispatch`'s user-data ops, so a build without that feature stays C-free); **`test-support`** (dev-dependency of `phonetics`, `composing`, `lexicon`, `userdata`, `dispatch`; no engine edge). Layers: **adapters** (`swift-ffi`, `android-jni`, `taigi-desktop-core`, `taigi-web`) → **use-case** (`dispatch`) → **domain** (`composing`, `lexicon`, `ranking`, `nextword`, `userdata`) → **leaf kernel** (`phonetics`, `protos`, `mmap-host`). `dispatch/src/trace.rs` is the test-build-only JSONL trace behind the `e2e-trace` feature ([`e2e-trace-schema.md`](e2e-trace-schema.md)).

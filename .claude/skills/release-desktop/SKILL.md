@@ -1,6 +1,6 @@
 ---
 name: release-desktop
-description: Stage a DESKTOP hotfix — a patch release (`YYYY.M.P`, P > 0) of ONE desktop platform (`macos` / `windows` / `linux` / `chromeos` / `extension`) at the version already in the tree - upgrade check, rebuild, commit, and stage that platform's installers on an unpublished draft; stops before publishing. Required arg: the platform; optional: a release base. The monthly full release is the automatic train (`desktop-train.yml` / `desktop-publish.yml`), not this skill. Mobile train (iOS + Android) is `release-mobile`.
+description: Stage a DESKTOP hotfix — a patch release (`YYYY.M.P`, P > 0) of ONE desktop platform (`macos` / `windows` / `linux` / `chromeos` / `extension`) at the version already in the tree - upgrade check, rebuild, commit, and stage that platform's installers on an unpublished draft; stops before publishing. Required arg: the platform; optional: a release base. The monthly full release is the automatic train (`desktop-train.yml` / `desktop-publish.yml`), not this skill. Mobile train (iOS + Android) is `make release-mobile`, not a skill.
 disable-model-invocation: true
 ---
 

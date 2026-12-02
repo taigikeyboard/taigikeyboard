@@ -60,8 +60,8 @@ The harness is the floor, not the ceiling (maintainer 2026-12-01: the skill must
    | `double-commit` | the same text written twice |
    | `cancel-wrote-text` | Escape on an open composition wrote text |
    | `nothing-committed` / `tone-digit-leak` | confirm wrote nothing / a tone digit reached the document (warn after an interrupt) |
-   | `roman-mismatch` | toned input, romanization output, the committed syllables differ from the source |
-   | `roman-letters-mismatch` / `literal-mismatch` / `tps-literal-mismatch` | letters lost or added (a dropped key) |
+   | `roman-mismatch` | toned input, romanization output, the committed letters or tones differ from the source |
+   | `literal-mismatch` / `tps-literal-mismatch` | letters lost or added (a dropped key) |
    | `process-restarted` | an IME process's pid changed — a crash or a restart |
    | `crash` | a crash report of an input-method process (the driver's `logs/crash.log`) |
    | `log:*` with panic / segfault / core dump | crash evidence in a session log |

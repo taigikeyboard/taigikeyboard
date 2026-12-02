@@ -12,7 +12,7 @@ Dependencies flow down only: **App → Platform → Adapter → Engine**. A lowe
 | `Strings/` | App | `Generated/` from `make i18n` + `DisplayLanguage` / `DisplayLanguageStore` / `StringResolver` |
 | `KeyboardExtension/` | Platform | extension entry (`KeyboardViewController`), `Info.plist`, `FontRegistration`, `ResourceBundleResolver` (`.appex` bundle lookup) |
 | `Actions/`, `Callouts/`, `Emojis/`, `Layout/`, `Overlays/`, `Styling/` (+ `Providers/`), `Theme/`, `Candidates/Views/`, `Candidates/Models/` | Platform | KeyboardKit / SwiftUI / UIKit allowed |
-| `Settings/` UI parts — `SharedSettings`, `KeyboardEnvironment`, `DeviceCapabilities`, `SettingsResetCoordinator`, `SettingsSnapshot` | Platform | |
+| `Settings/` UI parts — `SharedSettings`, `SettingsKey`, `SettingsModels`, `OneHandedMode`, `KeyboardEnvironment`, `DeviceCapabilities`, `SettingsResetCoordinator`, `SettingsSnapshot` | Platform | |
 | `*Adapter.swift` (e.g. `Actions/KeyboardCaseAdapter.swift`) | Adapter | translation between engine values and KeyboardKit types only |
 | `Engine/` (+ `Generated/`), `Input/` (+ `Composing/`), `Lexicon/`, `NextWord/`, `ServiceGraph/`, `Logging/`, `Candidates/Services/AutocompleteProviders.swift`, `Settings/` pure parts (`EngineSettings`, `EngineSettingsProvider`, `InputMode`, `PojMarkerOptions`) | Engine | see §2 |
 

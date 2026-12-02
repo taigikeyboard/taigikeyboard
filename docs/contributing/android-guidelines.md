@@ -1,6 +1,6 @@
 # Android Guidelines
 
-Project facts for `android/` that the code alone does not make obvious. Cross-platform contract: `cross-platform-alignment.md`; where each concept lives on both phones: its §2.
+Project facts for `android/` that the code alone does not make obvious. Cross-platform contract: `cross-platform-alignment.md`; where each concept lives on both phones: its §2. Section numbers are cited from code and CI (§3, §8a), so retired sections (§4, §7) leave gaps instead of renumbering.
 
 ## 1. Shared-core candidates
 
