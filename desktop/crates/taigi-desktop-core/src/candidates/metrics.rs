@@ -60,7 +60,8 @@ const HIGHLIGHT_INSET: f32 = 2.0;
 /// values times this, times the text scale, so the air grows and shrinks with
 /// the glyphs at one fixed ratio (USER 2026-09-23).
 ///
-/// NAMED DIVERGENCE from `CandidateMetrics.swift`'s `chromeRatio` 0.7 (USER
+/// NAMED DIVERGENCE from the Mac's 0.7 (its former `chromeRatio`, now folded
+/// into `CandidateMetrics.swift` `verticalPadding(forSidePadding:)`) (USER
 /// 2026-09-01, first real-Windows dogfood): the point values are read as DIPs
 /// here and as points on the Mac, so the same number lands differently
 /// against the platform's own chrome, and the window carried too much air on

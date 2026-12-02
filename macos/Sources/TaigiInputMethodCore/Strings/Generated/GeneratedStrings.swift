@@ -244,7 +244,6 @@ enum GeneratedStrings {
         .settingsHanLoMixedInfo: "若開開，逐个詞攏會有羅馬字候選詞，方便漢羅濫寫。",
         .settingsKhinsiannInHanjiInfo: "開啟時，漢字輸出會照台羅詞彙加上輕聲符號（例：會記--得、--轉-去）。",
         .themeCustomFont: "字型設定",
-        .themePaletteDefault: "預設",
         .themeEditorResetAll: "恢復預設設定",
         .themeCardMenuCustomize: "自訂",
     ]
@@ -489,7 +488,6 @@ enum GeneratedStrings {
         .settingsHanLoMixedInfo: "Offer each word's romanization as its own candidate for mixed Hanji and romanization writing.",
         .settingsKhinsiannInHanjiInfo: "When on, Hanji output includes neutral-tone markers matching Tâi-lô words (e.g. 會記--得, --轉-去).",
         .themeCustomFont: "Font",
-        .themePaletteDefault: "Default",
         .themeEditorResetAll: "Reset to Defaults",
         .themeCardMenuCustomize: "Customize",
     ]
@@ -734,7 +732,6 @@ enum GeneratedStrings {
         .settingsHanLoMixedInfo: "各語にローマ字の候補も加え、漢字とローマ字の混在文を書きやすくします。",
         .settingsKhinsiannInHanjiInfo: "オンにすると、漢字出力に台羅の軽声記号が付きます（例：會記--得、--轉-去）。",
         .themeCustomFont: "フォント",
-        .themePaletteDefault: "デフォルト",
         .themeEditorResetAll: "既定値に戻す",
         .themeCardMenuCustomize: "カスタマイズ",
     ]
@@ -804,7 +801,7 @@ enum GeneratedStrings {
         .desktopUnitPoints: "tiám",
         .desktopCandidateCornerRadius: "Înn-kak",
         .desktopCandidateWindowPadding: "Suán-jī-thang tshùn-tshioh",
-        .desktopCandidateHighlightFill: "Hāu-suán té sik tshùn-tshioh",
+        .desktopCandidateHighlightFill: "Hāu-suán té-sik tshùn-tshioh",
         .desktopCandidateColorTheme: "Sik-tshái tsú-tê",
         .desktopCandidateTextColor: "Bûn-jī sik-tsuí",
         .desktopCandidateSelectedTextColor: "Hāu-suán bûn-jī sik-tsuí",
@@ -979,7 +976,6 @@ enum GeneratedStrings {
         .settingsHanLoMixedInfo: "Nā khui--khui, ta̍k ê sû lóng ē ū lô-má-jī hāu-suán-sû, hong-piān Hàn-Lô lām-siá.",
         .settingsKhinsiannInHanjiInfo: "Phah-khui sî, Hàn-jī su-tshut ē tsiàu Tâi-lô sû-luī ka-siōng khin-siann hû-hō (lē: 會記--得, --轉-去).",
         .themeCustomFont: "Jī-hîng siat-tīng",
-        .themePaletteDefault: "Ī-siat",
         .themeEditorResetAll: "Hue-ho̍k ī-siat siat-tīng",
         .themeCardMenuCustomize: "Tsū-tīng",
     ]
@@ -1224,7 +1220,6 @@ enum GeneratedStrings {
         .settingsHanLoMixedInfo: "Nā khui--khui, ta̍k ê sû lóng ē ū lô-má-jī hāu-soán-sû, hong-piān Hàn-Lô lām-siá.",
         .settingsKhinsiannInHanjiInfo: "Phah-khui sî, Hàn-jī su-chhut ē chiàu Tâi-lô sû-lūi ka-siōng khin-siaⁿ hû-hō (lē: 會記--得, --轉-去).",
         .themeCustomFont: "Jī-hêng siat-tēng",
-        .themePaletteDefault: "Ī-siat",
         .themeEditorResetAll: "Hoe-ho̍k ī-siat siat-tēng",
         .themeCardMenuCustomize: "Chū-tēng",
     ]

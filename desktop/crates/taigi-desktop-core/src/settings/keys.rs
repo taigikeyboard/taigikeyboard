@@ -279,9 +279,10 @@ pub const CANDIDATE_HIGHLIGHT_FILL: SettingsKey<i64> =
     SettingsKey::new("candidateHighlightFill", 25);
 /// What `candidateHighlightFill` is allowed to be.
 pub const CANDIDATE_HIGHLIGHT_FILL_RANGE: std::ops::RangeInclusive<i64> = 0..=100;
-/// Which color set the Linux and macOS candidate windows use (on macOS,
-/// `Default` is the native window). `Custom` reads the four
-/// color keys; every other value paints its swatch. A new spelling.
+/// Which color set the Linux and macOS candidate windows use. `Custom` reads the
+/// four color keys. On Linux every other value paints its swatch; on macOS
+/// `Default` is the native window and the eight accent values keep it, pinning
+/// only the highlight's accent (`CandidateColorTheme`). A new spelling.
 pub const CANDIDATE_COLOR_THEME: SettingsKey<CandidateColorTheme> =
     SettingsKey::new("candidateColorTheme", CandidateColorTheme::Default);
 /// `#RRGGBB` for the Linux and macOS candidate windows, read while the color

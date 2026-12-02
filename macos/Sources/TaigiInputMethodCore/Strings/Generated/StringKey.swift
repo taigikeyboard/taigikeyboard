@@ -242,7 +242,6 @@ enum StringKey: String {
     case settingsHanLoMixedInfo = "i18n_settings_hanLoMixedInfo"
     case settingsKhinsiannInHanjiInfo = "i18n_settings_khinsiannInHanjiInfo"
     case themeCustomFont = "i18n_theme_customFont"
-    case themePaletteDefault = "i18n_theme_paletteDefault"
     case themeEditorResetAll = "i18n_theme_editorResetAll"
     case themeCardMenuCustomize = "i18n_theme_cardMenuCustomize"
 

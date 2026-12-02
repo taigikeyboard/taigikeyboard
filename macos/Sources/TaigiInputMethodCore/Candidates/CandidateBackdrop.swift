@@ -1,4 +1,4 @@
-// The candidate window's background: vibrancy on Sequoia, glass on Tahoe, or a color theme's fill.
+// The candidate window's background: vibrancy on Sequoia, glass on Tahoe, or the custom theme's fill.
 
 import AppKit
 
@@ -36,7 +36,7 @@ struct CandidateBackdrop {
     /// there to construct. Production never asks: the style comes from
     /// `CandidateWindowStyle.systemStyle`.
     ///
-    /// `fill` is a color theme's background (`0xRRGGBB`). Opaque by default,
+    /// `fill` is the custom theme's background (`0xRRGGBB`). Opaque by default,
     /// in place of the material: a theme names the window's color, and the
     /// material would let whatever is behind the window tint it. With
     /// `translucent` the native material stays and the color tints it instead
@@ -206,7 +206,7 @@ private func setMaskWithoutAnimation(
     CATransaction.commit()
 }
 
-/// A color theme's backdrop: one opaque color, corners cut with a shape-layer
+/// The custom theme's opaque backdrop: one color, corners cut with a shape-layer
 /// mask so they can be asymmetric like the vibrancy view's.
 private final class SolidBackgroundView: NSView {
     private let maskLayer = CAShapeLayer()

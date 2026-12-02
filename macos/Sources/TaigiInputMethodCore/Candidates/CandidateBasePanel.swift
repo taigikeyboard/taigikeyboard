@@ -217,7 +217,7 @@ class CandidateBasePanel: NSPanel, CandidateWindowDragging {
     @discardableResult
     final func adoptSwap(from current: CandidateMetrics) -> Bool {
         guard configuredMetrics.withHanjiLeads(current.appearance.hanjiLeads) == current else {
-            return configuredMetrics == current
+            return false
         }
         configuredMetrics = current
         return true
@@ -244,7 +244,7 @@ class CandidateBasePanel: NSPanel, CandidateWindowDragging {
         self.hostBundleIdentifier = hostBundleIdentifier
         // Nil resolves against the system — the Automatic behaviour. Set before
         // `syncTheme` below, whose Tahoe correction reads the effective
-        // appearance this assignment decides. A color theme forces the one its
+        // appearance this assignment decides. The custom theme forces the one its
         // background reads as, so the system-drawn parts — separators, the
         // chevron, the page arrows — stay legible on the fill whatever the
         // light / dark choice.

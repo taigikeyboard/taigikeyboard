@@ -272,8 +272,9 @@ impl SettingChoice for AppearanceMode {
 /// How big the candidate window renders — one knob for the whole window: the
 /// text, the gaps and the air around them all scale off the candidate font
 /// size (USER 2026-09-23, which merged the separate text-size and window-size
-/// pickers and made the default a step smaller). macOS keeps a Swift twin:
-/// `CandidateMetrics.swift` `CandidateSizeChoice`.
+/// pickers and made the default a step smaller). macOS retired it for
+/// `hanjiFontSize` / `romanFontSize` (2026-11-30); its Swift twin
+/// `CandidateMetrics.swift` `CandidateSizeChoice` only carries a stored step over.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum CandidateSizeChoice {
     ExtraSmall,
@@ -298,8 +299,8 @@ impl CandidateSizeChoice {
 
     /// Candidate font size in points.
     /// CROSS-PLATFORM INVARIANT — the ladder is 13 / 15 / 17 / 20 / 23 pt on every
-    /// desktop. macOS keeps a Swift twin: `macos/.../Candidates/CandidateMetrics.swift`
-    /// `CandidateSizeChoice.candidateFontSize`.
+    /// desktop that offers it. macOS reads it only to migrate a stored step:
+    /// `macos/.../Candidates/CandidateMetrics.swift` `CandidateSizeChoice.candidateFontSize`.
     pub fn font_size(self) -> f32 {
         match self {
             Self::ExtraSmall => 13.0,

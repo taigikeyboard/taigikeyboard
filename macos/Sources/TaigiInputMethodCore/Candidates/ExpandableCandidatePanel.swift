@@ -1462,8 +1462,8 @@ final class ExpandableCandidatePanel: CandidateBasePanel {
 /// © 2026 Luke Chang). Tahoe has no equivalent — its cells carry their own
 /// highlight.
 ///
-/// The native bar is a white wash, which only reads against the material. A
-/// color theme draws it in its own highlighted background instead, faint, so
+/// The native bar is a white wash, which only reads against the material. The
+/// custom theme draws it in its own highlighted background instead, faint, so
 /// the keyed row stands out from an opaque fill of any lightness.
 final class CandidateRowHighlightView: NSView {
     /// How strong a themed bar is: present, and well short of the selected
