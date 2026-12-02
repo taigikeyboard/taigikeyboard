@@ -1,4 +1,4 @@
-// The share link of a custom layout. Mirrors iOS Layout/CustomLayoutLink.swift.
+// The share text of a custom layout. Mirrors iOS Layout/CustomLayoutLink.swift.
 
 package com.siansiansu.taigikeyboard.ime.text.layout
 
@@ -8,29 +8,29 @@ import java.util.Base64
 import java.util.UUID
 
 /**
- * `https://taigikeyboard.tw/layout/#v1.<payload>`, where the payload is the base64url (unpadded)
- * record JSON the store keeps ([CustomLayout.toJson]), without its `id`. The fragment never reaches a
- * server, so the link alone carries the layout. iOS reads and writes the same link
+ * `taigi-layout:v1.<payload>`, where the payload is the base64url (unpadded)
+ * record JSON the store keeps ([CustomLayout.toJson]), without its `id`. Not a web address: the text
+ * alone carries the layout and is pasted into the app. iOS reads and writes the same text
  * (`docs/architecture/custom-layouts-roadmap.md` § Sharing).
  */
 object CustomLayoutLink {
-    const val BASE = "https://taigikeyboard.tw/layout/"
+    const val PREFIX = "taigi-layout:"
 
-    /** Names the payload format; a link with another version is refused, not guessed at. */
-    const val VERSION_MARKER = "#v1."
+    /** Names the payload format; a text with another version is refused, not guessed at. */
+    const val VERSION_MARKER = "v1."
 
     /** Longest text read for a link, in UTF-8 bytes; a real layout's link is far shorter. */
     const val MAX_LENGTH = 16384
 
-    /** The link that carries [layout]. */
-    fun url(layout: CustomLayout): String {
+    /** The share text that carries [layout]. */
+    fun text(layout: CustomLayout): String {
         val record = layout.toJson().apply { remove("id") }
-        return BASE + VERSION_MARKER + Base64.getUrlEncoder().withoutPadding().encodeToString(record.toString().toByteArray(Charsets.UTF_8))
+        return PREFIX + VERSION_MARKER + Base64.getUrlEncoder().withoutPadding().encodeToString(record.toString().toByteArray(Charsets.UTF_8))
     }
 
     /**
      * The layout a pasted text's link carries, under a new id and cleaned ([CustomLayoutTables.imported]),
-     * or null when the text holds no `v1` link to [BASE] or [tables] cannot show the record. The link
+     * or null when the text holds no [PREFIX] + `v1.` link or [tables] cannot show the record. The link
      * may sit inside other text (a chat message); its payload runs to the first character outside the
      * base64url alphabet, so a `-` or `_` right after the link spoils it.
      */
@@ -40,8 +40,8 @@ object CustomLayoutLink {
     ): CustomLayout? {
         // A UTF-16 length never exceeds the UTF-8 size, so the first check spares encoding a huge paste.
         if (text.length > MAX_LENGTH || text.toByteArray(Charsets.UTF_8).size > MAX_LENGTH) return null
-        val marker = text.indexOf(BASE + VERSION_MARKER).takeIf { it >= 0 } ?: return null
-        val payload = text.substring(marker + BASE.length + VERSION_MARKER.length).takeWhile(::isBase64UrlCharacter)
+        val marker = text.indexOf(PREFIX + VERSION_MARKER).takeIf { it >= 0 } ?: return null
+        val payload = text.substring(marker + PREFIX.length + VERSION_MARKER.length).takeWhile(::isBase64UrlCharacter)
         // Decoded straight from the payload bytes, never re-serialised (iOS: a `-1e999` field would raise).
         return runCatching {
             val bytes = Base64.getUrlDecoder().decode(payload)

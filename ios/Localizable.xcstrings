@@ -3260,7 +3260,7 @@
       }
     },
     "i18n_layout_importLayout": {
-      "comment": "Create-layout dialog: placeholder of the optional field for a shared layout link (taigikeyboard.tw/layout/#v1.…); OK imports that layout instead of creating one.",
+      "comment": "Create-layout dialog: placeholder of the optional field for a shared layout link (taigi-layout:v1.…); OK imports that layout instead of creating one.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -3368,7 +3368,7 @@
       }
     },
     "i18n_layout_share": {
-      "comment": "Custom-layout card menu item: opens the share sheet with the layout's link (taigikeyboard.tw/layout/#v1.…).",
+      "comment": "Custom-layout card menu item: opens the share sheet with the layout's link (taigi-layout:v1.…).",
       "extractionState": "manual",
       "localizations": {
         "en": {

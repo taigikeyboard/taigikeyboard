@@ -577,8 +577,6 @@ struct LayoutDetailsSheet: View {
                 }
                 if let link {
                     TextField(lang.string(.layoutImportLayout), text: link)
-                        .textContentType(.URL)
-                        .keyboardType(.URL)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
                 }

@@ -23,7 +23,7 @@ final class CustomLayoutLinkTests: XCTestCase {
             .replacingOccurrences(of: "+", with: "-")
             .replacingOccurrences(of: "/", with: "_")
             .replacingOccurrences(of: "=", with: "")
-        return CustomLayoutLink.base + CustomLayoutLink.versionMarker + base64
+        return CustomLayoutLink.prefix + CustomLayoutLink.versionMarker + base64
     }
 
     private static func edited(_ base: KeyboardLayoutType, _ script: LayoutScript) -> CustomLayout {
@@ -39,10 +39,10 @@ final class CustomLayoutLinkTests: XCTestCase {
     func testCustomLayoutLink_roundTripKeepsEverythingButTheId() throws {
         for (base, script) in [(KeyboardLayoutType.phahTaigi, LayoutScript.tl), (.qwerty, .poj), (.moe2, .tl), (.tps, .tl)] {
             let layout = Self.edited(base, script)
-            let url = try XCTUnwrap(CustomLayoutLink.url(for: layout))
-            XCTAssertTrue(url.absoluteString.hasPrefix("https://taigikeyboard.tw/layout/#v1."))
-            XCTAssertFalse(url.absoluteString.contains(layout.id.uuidString))
-            let imported = try XCTUnwrap(CustomLayoutLink.layout(from: url.absoluteString), "\(base)")
+            let link = try XCTUnwrap(CustomLayoutLink.text(for: layout))
+            XCTAssertTrue(link.hasPrefix("taigi-layout:v1."))
+            XCTAssertFalse(link.contains(layout.id.uuidString))
+            let imported = try XCTUnwrap(CustomLayoutLink.layout(from: link), "\(base)")
             XCTAssertNotEqual(imported.id, layout.id)
             XCTAssertEqual(imported.name, layout.name)
             XCTAssertEqual(imported.base, layout.base)
@@ -69,8 +69,8 @@ final class CustomLayoutLinkTests: XCTestCase {
     func testCustomLayoutLink_findsTheLinkInsideOtherText() {
         let link = Self.link(Self.androidRecords[0])
         XCTAssertNotNil(CustomLayoutLink.layout(from: "看這个 \(link)\n多謝"))
-        // trace: only `base + #v1.` marks a link; an earlier bare `#v1.` is text.
-        XCTAssertNotNil(CustomLayoutLink.layout(from: "issue #v1.2 → \(link)"))
+        // trace: only `prefix + v1.` marks a link; an earlier bare `v1.` is text.
+        XCTAssertNotNil(CustomLayoutLink.layout(from: "v1.2 → \(link)"))
     }
 
     func testCustomLayoutLink_readsARemovedKeyAsNull() throws {
@@ -95,9 +95,9 @@ final class CustomLayoutLinkTests: XCTestCase {
         let valid = Self.androidRecords[0]
         let refused = [
             "",
-            "https://taigikeyboard.tw/layout/",
-            Self.link(valid).replacingOccurrences(of: "#v1.", with: "#v2."),
-            CustomLayoutLink.base + "#v1.not*base64",
+            "taigi-layout:",
+            Self.link(valid).replacingOccurrences(of: ":v1.", with: ":v2."),
+            CustomLayoutLink.prefix + "v1.not*base64",
             Self.link("[]"),
             // A key no table offers.
             Self.link(valid.replacingOccurrences(of: #""m"]"#, with: #""☃"]"#)),
@@ -106,8 +106,8 @@ final class CustomLayoutLinkTests: XCTestCase {
             Self.link(valid.replacingOccurrences(of: #""base":"phahTaigi""#, with: #""base":"dvorak""#)),
             // A number JSONSerialization reads as -inf, in a field the record reads: refused, no crash.
             Self.link(valid.replacingOccurrences(of: #""hasEmojiKey":false"#, with: #""hasEmojiKey":-1e999"#)),
-            // Another host.
-            "https://example.com/layout/#v1." + Self.link(valid).components(separatedBy: "#v1.")[1],
+            // The web address an earlier build wrote.
+            "https://taigikeyboard.tw/layout/#v1." + Self.link(valid).components(separatedBy: ":v1.")[1],
             String(repeating: "a", count: CustomLayoutLink.maxLength) + Self.link(valid),
         ]
         for text in refused {
