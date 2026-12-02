@@ -14,7 +14,6 @@ import androidx.preference.PreferenceManager
 import com.siansiansu.taigikeyboard.i18n.DisplayLanguage
 import com.siansiansu.taigikeyboard.i18n.buildStringResolver
 import com.siansiansu.taigikeyboard.i18n.generated.StringKey
-import com.siansiansu.taigikeyboard.ime.core.AppVersionTracker
 import com.siansiansu.taigikeyboard.ime.core.CompositionRoot
 import com.siansiansu.taigikeyboard.ime.core.logging.debug
 import com.siansiansu.taigikeyboard.ime.text.layout.CustomLayout
@@ -280,10 +279,6 @@ class PrefHelper(
     }
 
     // Internal settings
-    var versionOnInstall: String by preference(PreferenceKeys.VERSION_ON_INSTALL, AppVersionTracker.DEFAULT_VERSION_RAW)
-
-    var versionLastUse: String by preference(PreferenceKeys.VERSION_LAST_USE, AppVersionTracker.DEFAULT_VERSION_RAW)
-
     var launcherAliasRestored: Boolean by preference(PreferenceKeys.LAUNCHER_ALIAS_RESTORED, false)
 
     // Language settings
@@ -968,14 +963,6 @@ class PrefHelper(
             if (prefs.asMap().isEmpty()) {
                 logger.debug(TAG) { "Migrating from SharedPreferences to DataStore" }
 
-                // Internal settings
-                prefs[PreferenceKeys.VERSION_ON_INSTALL] =
-                    sharedPrefs.getString("internal__version_on_install", AppVersionTracker.DEFAULT_VERSION_RAW)
-                        ?: AppVersionTracker.DEFAULT_VERSION_RAW
-                prefs[PreferenceKeys.VERSION_LAST_USE] =
-                    sharedPrefs.getString("internal__version_last_use", AppVersionTracker.DEFAULT_VERSION_RAW)
-                        ?: AppVersionTracker.DEFAULT_VERSION_RAW
-
                 // Keyboard settings
                 prefs[PreferenceKeys.INPUT_MODE] =
                     sharedPrefs.getString("keyboard__input_mode", "tl") ?: "tl"
@@ -995,8 +982,8 @@ class PrefHelper(
             } else {
                 logger.debug(TAG) { "DataStore already has data, skipping migration" }
             }
-            // Retired keys (2026-09-30): an older migration may have copied a
-            // pre-repo value in; removing an absent key is free, so every start.
+            // Retired keys (dates in [PreferenceKeys.RETIRED]): a stale value may still
+            // be stored; removing an absent key is free, so every start.
             PreferenceKeys.RETIRED.forEach { prefs.remove(it) }
             carryOverHyphenlessRoman(prefs)
             // A look customized before themes existed becomes a user theme (once).
@@ -1009,15 +996,13 @@ class PrefHelper(
     private fun legacyThemeName(): String = buildStringResolver(context, DisplayLanguage.fromTag(displayLanguageTag)).resolve(StringKey.THEME_EDITOR_TITLE_NEW)
 
     /**
-     * Resets every preference to its default, keeping the internal version keys.
+     * Resets every preference to its default, keeping user themes and custom layouts.
      *
      * Direct-write counterpart to [migrateFromSharedPreferences]; finishes
      * by calling [clearPendingOverlay] for the same reason.
      */
     suspend fun resetToDefaults() {
         dataStore.edit { prefs ->
-            val versionOnInstall = prefs[PreferenceKeys.VERSION_ON_INSTALL]
-            val versionLastUse = prefs[PreferenceKeys.VERSION_LAST_USE]
             // User-created themes are user content (like the SQLite user DBs) — preserved across a full settings reset.
             val userThemes = prefs[PreferenceKeys.USER_THEMES]
             // So are custom layouts; the selection goes with the rest.
@@ -1025,8 +1010,6 @@ class PrefHelper(
 
             prefs.clear()
 
-            versionOnInstall?.let { prefs[PreferenceKeys.VERSION_ON_INSTALL] = it }
-            versionLastUse?.let { prefs[PreferenceKeys.VERSION_LAST_USE] = it }
             userThemes?.let { prefs[PreferenceKeys.USER_THEMES] = it }
             userLayouts?.let { prefs[PreferenceKeys.USER_LAYOUTS] = it }
 

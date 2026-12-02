@@ -222,7 +222,7 @@ pub fn show_command(
         .as_ref()
         .map_or(&state.selection, |picker| &picker.selection);
     let bounds = selection.page_bounds();
-    let mut command = page_command_in(content, style, caret, Some(bounds))?;
+    let mut command = page_command(content, style, caret, bounds)?;
     if let Command::Show { body } = &mut command {
         if !body.vertical {
             body.min_content_width = selection.content_floor();
@@ -384,32 +384,19 @@ fn axis_tag(axis: ExpandableAxis) -> u8 {
     }
 }
 
-/// The command for the page `content.cursor` is on. `None` when there is
-/// nothing to show. Labels are already the current page's.
-pub fn page_command(
+/// The command for the cells in `bounds` (`[start, end)`, the list's page
+/// from `ListSelection::page_bounds`). `None` when there is nothing to show.
+/// Labels are already the current page's.
+fn page_command(
     content: &LookupTableContent,
     style: PopupStyle,
     caret: Caret,
-) -> Option<Command> {
-    page_command_in(content, style, caret, None)
-}
-
-fn page_command_in(
-    content: &LookupTableContent,
-    style: PopupStyle,
-    caret: Caret,
-    bounds: Option<(usize, usize)>,
+    (start, end): (usize, usize),
 ) -> Option<Command> {
     if content.cells.is_empty() {
         return None;
     }
-    let page_size = content.page_size.max(1) as usize;
     let last = content.cells.len() - 1;
-    let cursor = (content.cursor as usize).min(last);
-    let (start, end) = bounds.unwrap_or_else(|| {
-        let start = (cursor / page_size) * page_size;
-        (start, (start + page_size).min(content.cells.len()))
-    });
     let start = start.min(last);
     let end = end.clamp(start + 1, content.cells.len());
     let cells = content.cells[start..end]
@@ -757,9 +744,9 @@ mod tests {
     }
 
     #[test]
-    fn the_page_around_the_cursor_is_what_is_shown() {
+    fn the_cells_in_the_page_bounds_are_what_is_shown() {
         let Command::Show { body } =
-            page_command(&content(10, false), style(), caret()).expect("page")
+            page_command(&content(10, false), style(), caret(), (9, 12)).expect("page")
         else {
             panic!("show");
         };
@@ -800,7 +787,7 @@ mod tests {
     fn an_empty_list_is_not_a_page() {
         let mut empty = content(0, true);
         empty.cells.clear();
-        assert!(page_command(&empty, style(), caret()).is_none());
+        assert!(page_command(&empty, style(), caret(), (0, 0)).is_none());
     }
 
     #[test]

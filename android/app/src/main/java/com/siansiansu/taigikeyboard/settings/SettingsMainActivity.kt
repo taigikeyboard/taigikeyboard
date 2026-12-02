@@ -17,7 +17,6 @@ import com.siansiansu.taigikeyboard.content.ContentType
 import com.siansiansu.taigikeyboard.i18n.LocalStringResolver
 import com.siansiansu.taigikeyboard.i18n.ProvideDisplayLanguage
 import com.siansiansu.taigikeyboard.i18n.generated.StringKey
-import com.siansiansu.taigikeyboard.ime.core.AppVersionTracker
 import com.siansiansu.taigikeyboard.ime.core.CompositionRoot
 import com.siansiansu.taigikeyboard.ime.core.TaigiKeyboard
 import com.siansiansu.taigikeyboard.ime.settings.PrefHelper
@@ -66,8 +65,6 @@ class SettingsMainActivity : AppCompatActivity() {
         AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM)
 
         setupEdgeToEdge()
-
-        AppVersionTracker.updateVersionOnInstallAndLastUse(this, prefs)
 
         // Clamp to the valid tab range — the Activity is exported, so a stale or
         // out-of-range EXTRA_START_TAB from an external launcher must never land on a

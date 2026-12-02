@@ -83,10 +83,8 @@ internal class TextInputKeyHandler(
     // otherwise be silently committed by a bare `finishComposingText()`.
     // Pinned by `INVARIANT_composing_clear_preedit_does_not_commit`
     // (`behavioral-invariants.md` §13).
-    fun resetComposingText(notifyInputConnection: Boolean = true) {
-        if (notifyInputConnection) {
-            clearHostComposingRegion(taigikeyboard.currentInputConnection)
-        }
+    fun resetComposingText() {
+        clearHostComposingRegion(taigikeyboard.currentInputConnection)
     }
 
     /**

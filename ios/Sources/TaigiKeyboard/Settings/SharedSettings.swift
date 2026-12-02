@@ -262,7 +262,7 @@ final class SharedSettings {
     ///   layout (`enterLayoutScript`), after the TPS restore.
     /// - All cascading writes go through `userDefaults.set(_, for:)`, which
     ///   bypasses the property setter (no re-entry into the state machine).
-    func setInputMode(_ newMode: InputMode) {
+    private func setInputMode(_ newMode: InputMode) {
         let oldMode = inputMode
         userDefaults.set(newMode, for: Self.inputModeKey)
 
@@ -322,7 +322,7 @@ final class SharedSettings {
     /// `keyboardLayoutType == .tps` before restoring layout. This mirrors
     /// HEAD~1 byte-for-byte; any future symmetrization belongs in a
     /// separate slice.
-    func setKeyboardLayoutType(_ newLayout: KeyboardLayoutType) {
+    private func setKeyboardLayoutType(_ newLayout: KeyboardLayoutType) {
         // Choosing a layout (a built-in card, the keyboard picker, reset) ends a custom selection;
         // `applyCustomLayout(_:)` re-selects one afterwards. `setInputMode(_:)` changes it only
         // when entering the other romanization script (`enterLayoutScript`).

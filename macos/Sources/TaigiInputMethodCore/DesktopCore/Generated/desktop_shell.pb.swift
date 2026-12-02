@@ -3208,8 +3208,6 @@ public nonisolated struct Taigi_DesktopShell_UserDataRulesReply: Sendable {
 
   public var pageSize: UInt32 = 0
 
-  public var customCsvMaxFileBytes: UInt64 = 0
-
   public var learningRecordMaxCount: Int64 = 0
 
   public var learningRecordKinds: [Taigi_DesktopShell_LearningRecordKindRule] = []
@@ -8147,7 +8145,7 @@ nonisolated extension Taigi_DesktopShell_UserDataRulesRequest: SwiftProtobuf.Mes
 
 nonisolated extension Taigi_DesktopShell_UserDataRulesReply: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".UserDataRulesReply"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}page_size\0\u{3}custom_csv_max_file_bytes\0\u{3}learning_record_max_count\0\u{3}learning_record_kinds\0\u{3}learning_record_orders\0\u{3}backup_open_extensions\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}page_size\0\u{4}\u{2}learning_record_max_count\0\u{3}learning_record_kinds\0\u{3}learning_record_orders\0\u{3}backup_open_extensions\0\u{b}custom_csv_max_file_bytes\0\u{c}\u{2}\u{1}")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -8156,7 +8154,6 @@ nonisolated extension Taigi_DesktopShell_UserDataRulesReply: SwiftProtobuf.Messa
       // enabled. https://github.com/apple/swift-protobuf/issues/1034
       switch fieldNumber {
       case 1: try { try decoder.decodeSingularUInt32Field(value: &self.pageSize) }()
-      case 2: try { try decoder.decodeSingularUInt64Field(value: &self.customCsvMaxFileBytes) }()
       case 3: try { try decoder.decodeSingularInt64Field(value: &self.learningRecordMaxCount) }()
       case 4: try { try decoder.decodeRepeatedMessageField(value: &self.learningRecordKinds) }()
       case 5: try { try decoder.decodeRepeatedMessageField(value: &self.learningRecordOrders) }()
@@ -8169,9 +8166,6 @@ nonisolated extension Taigi_DesktopShell_UserDataRulesReply: SwiftProtobuf.Messa
   public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
     if self.pageSize != 0 {
       try visitor.visitSingularUInt32Field(value: self.pageSize, fieldNumber: 1)
-    }
-    if self.customCsvMaxFileBytes != 0 {
-      try visitor.visitSingularUInt64Field(value: self.customCsvMaxFileBytes, fieldNumber: 2)
     }
     if self.learningRecordMaxCount != 0 {
       try visitor.visitSingularInt64Field(value: self.learningRecordMaxCount, fieldNumber: 3)
@@ -8190,7 +8184,6 @@ nonisolated extension Taigi_DesktopShell_UserDataRulesReply: SwiftProtobuf.Messa
 
   public static func ==(lhs: Taigi_DesktopShell_UserDataRulesReply, rhs: Taigi_DesktopShell_UserDataRulesReply) -> Bool {
     if lhs.pageSize != rhs.pageSize {return false}
-    if lhs.customCsvMaxFileBytes != rhs.customCsvMaxFileBytes {return false}
     if lhs.learningRecordMaxCount != rhs.learningRecordMaxCount {return false}
     if lhs.learningRecordKinds != rhs.learningRecordKinds {return false}
     if lhs.learningRecordOrders != rhs.learningRecordOrders {return false}

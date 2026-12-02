@@ -902,7 +902,9 @@ message UserDataRulesRequest {}
 
 message UserDataRulesReply {
   uint32 page_size = 1;
-  uint64 custom_csv_max_file_bytes = 2;
+  // Was the import size cap, read only by tests; desktop-core enforces it.
+  reserved 2;
+  reserved "custom_csv_max_file_bytes";
   int64 learning_record_max_count = 3;
   repeated LearningRecordKindRule learning_record_kinds = 4;
   repeated LearningRecordOrderRule learning_record_orders = 5;

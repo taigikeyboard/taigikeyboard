@@ -186,7 +186,7 @@ jobs:
             echo "::error::taigi-macos-ffi enables dispatch/e2e-trace by default"; exit 1
           fi
           # Positive control: the grep sees the feature when it IS on.
-          traced --features e2e-trace
+          traced --features dispatch/e2e-trace
 
   # macos/Cargo.toml's `rust-version` (the floor of the desktop crates it
   # links); `native` above runs stable and never exercises it. Read from the

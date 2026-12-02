@@ -37,7 +37,7 @@ scenario (JSON)  ──►  driver (per platform)  ──►  real host app + te
 
 ### D2 — Test mode is a compile-time build variant
 
-The switch is cargo feature `e2e-trace` on `dispatch`, off by default. Cargo does not forward a same-named feature on its own, so each shell crate threads it explicitly: `swift-ffi` / `android-jni` / `taigi-macos-ffi` → `dispatch`; `taigi-linux-ffi` / `taigikeyboard-ibus` → `taigi-linux-core` → `dispatch`. Linux builds the test-mode binaries with `make -C linux build E2E=1`; the package targets refuse `E2E=1`. Release-artifact proof and the opener per platform: [`e2e-trace-schema.md`](e2e-trace-schema.md) § Test mode only, § Opening the trace.
+The switch is cargo feature `e2e-trace` on `dispatch`, off by default. Cargo does not forward a same-named feature on its own, so each shell crate with an opener threads it explicitly: `taigi-linux-ffi` / `taigikeyboard-ibus` → `taigi-linux-core` → `dispatch`. The mobile and macOS FFI crates have no opener and no forwarding ([`e2e-trace-schema.md`](e2e-trace-schema.md) § Test mode only). Linux builds the test-mode binaries with `make -C linux build E2E=1`; the package targets refuse `E2E=1`. Release-artifact proof and the opener per platform: [`e2e-trace-schema.md`](e2e-trace-schema.md) § Test mode only, § Opening the trace.
 
 A runtime env var or setting is **deliberately not** the switch: the USER requirement is that the production IME cannot emit logs at all.
 

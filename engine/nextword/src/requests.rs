@@ -4,7 +4,8 @@
 
 use crate::api::{Engine, Handled, Intent, NextWordError};
 use protos::engine::{
-    next_word_request, next_word_response, AppConfig, NextWordRequest, NextWordResponse,
+    next_word_request, next_word_response, AppConfig, DecisionInput, NextWordRequest,
+    NextWordResponse,
 };
 
 /// Decode the proto request method into a typed `Intent`. Returns
@@ -15,11 +16,7 @@ fn decode_intent(req: &NextWordRequest) -> Result<DecodedRequest, NextWordError>
     let method = req.method.clone().ok_or(NextWordError::MissingMethod)?;
     Ok(match method {
         Method::WordSelected(m) => {
-            let now_ms = m
-                .input
-                .as_ref()
-                .map(|i| i.now_ms)
-                .ok_or(NextWordError::MissingDecisionInput)?;
+            let now_ms = decision_input(m.input)?.now_ms;
             DecodedRequest::Decide(Intent::WordSelected {
                 text: m.text,
                 roman: m.roman,
@@ -30,39 +27,25 @@ fn decode_intent(req: &NextWordRequest) -> Result<DecodedRequest, NextWordError>
             })
         }
         Method::Backspace(m) => {
-            let now_ms = m
-                .input
-                .as_ref()
-                .map(|i| i.now_ms)
-                .ok_or(NextWordError::MissingDecisionInput)?;
+            let now_ms = decision_input(m.input)?.now_ms;
             DecodedRequest::Decide(Intent::Backspace {
                 last_char: m.last_char,
                 now_ms,
             })
         }
+        // These three carry a `DecisionInput` on the wire but decide without
+        // the time; the input stays required so the wire contract is unchanged.
         Method::ContextTimeoutFired(m) => {
-            let now_ms = m
-                .input
-                .as_ref()
-                .map(|i| i.now_ms)
-                .ok_or(NextWordError::MissingDecisionInput)?;
-            DecodedRequest::Decide(Intent::ContextTimeoutFired { now_ms })
+            decision_input(m.input)?;
+            DecodedRequest::Decide(Intent::ContextTimeoutFired)
         }
         Method::ClearForNewComposing(m) => {
-            let now_ms = m
-                .input
-                .as_ref()
-                .map(|i| i.now_ms)
-                .ok_or(NextWordError::MissingDecisionInput)?;
-            DecodedRequest::Decide(Intent::ClearForNewComposing { now_ms })
+            decision_input(m.input)?;
+            DecodedRequest::Decide(Intent::ClearForNewComposing)
         }
         Method::ResetAll(m) => {
-            let now_ms = m
-                .input
-                .as_ref()
-                .map(|i| i.now_ms)
-                .ok_or(NextWordError::MissingDecisionInput)?;
-            DecodedRequest::Decide(Intent::ResetAll { now_ms })
+            decision_input(m.input)?;
+            DecodedRequest::Decide(Intent::ResetAll)
         }
         Method::SetPredictionsVisible(m) => {
             DecodedRequest::Decide(Intent::SetPredictionsVisible { visible: m.visible })
@@ -75,6 +58,11 @@ fn decode_intent(req: &NextWordRequest) -> Result<DecodedRequest, NextWordError>
         },
         Method::PredictNext(_) => return Err(NextWordError::UnexpandedPredictNext),
     })
+}
+
+/// An intent's required `DecisionInput`.
+fn decision_input(input: Option<DecisionInput>) -> Result<DecisionInput, NextWordError> {
+    input.ok_or(NextWordError::MissingDecisionInput)
 }
 
 enum DecodedRequest {

@@ -90,10 +90,6 @@ enum UserDataRules {
         max(1, Int(load()?.pageSize ?? 1))
     }
 
-    static var maxImportFileBytes: Int {
-        Int(load()?.customCsvMaxFileBytes ?? 0)
-    }
-
     static var learningRecordMaxCount: Int {
         max(1, Int(load()?.learningRecordMaxCount ?? 1))
     }
