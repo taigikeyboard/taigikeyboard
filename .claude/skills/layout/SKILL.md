@@ -114,7 +114,7 @@ No harness script: you drive one emulator with `adb`, read every screenshot, and
 - **Key faces**: one screenshot of the keyboard per keyboard layout (plus the number row, where tone marks sit).
 - **Layers**: on `phahTaigi`, one screenshot each of Shift, `SYMBOLS`, `SYMBOLS2` (`ime/text/keyboard/KeyboardMode.kt`), and the number / phone pads from the contact form's Phone field.
 - **Long-press popups**: per keyboard layout, hold the key with the longest popup list (up to 9 entries, `CustomLayout.MAX_CALLOUTS`), the leftmost and the rightmost key that have one, and a top-row key, and screenshot while held: `adb -s emulator-5554 shell input swipe x y x y 3000 &`, `screencap` about 1.5 s later. Popup code: `ime/popup/` (`KeyPopupManager.kt`, `KeyPopupBox.kt`).
-- **Custom layout**: create one in the app's Layout editor (driven with taps or Maestro) that packs the longest keys the editor offers (multi-letter finals such as `ng`, `nn`) into one row and a 9-entry popup on an edge key; screenshot its key faces and that popup. Up to 5 custom layouts exist (`CustomLayout.MAX_CUSTOM_LAYOUTS`); delete the test layout at the end.
+- **Custom layout**: create one in the app's Layout editor (driven with taps or Maestro) that packs the longest keys the editor offers (multi-letter finals such as `ng`, `nn`) into one row and a 9-entry popup on an edge key; screenshot its key faces and that popup. Up to 10 custom layouts exist (`CustomLayout.MAX_CUSTOM_LAYOUTS`); delete the test layout at the end.
 - **Fullscreen**: in landscape, confirm the app's own field stays visible above the keyboard (no extract editor).
 
 ### 5.5 Instrumented tests
@@ -294,7 +294,7 @@ Plus the settings window once (at text scale 2.0 when named: no page wider than 
 
 ### 8.4 Tests and kinds
 
-Once per run, on the Mac: `cargo test -p taigikeyboard-popup -p taigi-linux-core`, `cargo test -p taigikeyboard-settings --test panes`. Check kinds: §7.4's, with `panel-past-work-area` = past monitor ∩ `_NET_WORKAREA` (GNOME top bar and dock). Design, not defects: an over-wide cell ending in "…"; a vertical list scrolling around the cursor when taller than the screen. Known, not a new finding: Fcitx5 on GNOME Wayland (GTK native client) gets a window-relative rect and can cover the field — documented in `linux/README.md`. Owning files: `linux/crates/taigikeyboard-popup/src/main.rs` (placement, `Fit`), `layout.rs`. Report as §4, a table per frontend × layout (rows: size × typeface × caret position).
+Once per run, on the Mac: `cargo test --manifest-path linux/Cargo.toml -p taigikeyboard-popup -p taigi-linux-core`, `cargo test --manifest-path linux/Cargo.toml -p taigikeyboard-settings --test panes`. Check kinds: §7.4's, with `panel-past-work-area` = past monitor ∩ `_NET_WORKAREA` (GNOME top bar and dock). Design, not defects: an over-wide cell ending in "…"; a vertical list scrolling around the cursor when taller than the screen. Known, not a new finding: Fcitx5 on GNOME Wayland (GTK native client) gets a window-relative rect and can cover the field — documented in `linux/README.md`. Owning files: `linux/crates/taigikeyboard-popup/src/main.rs` (placement, `Fit`), `layout.rs`. Report as §4, a table per frontend × layout (rows: size × typeface × caret position).
 
 ## 9. macOS
 

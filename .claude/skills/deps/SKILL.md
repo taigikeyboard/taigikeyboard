@@ -52,7 +52,7 @@ Each tracked `Cargo.lock` is its own workspace: `git ls-files '*Cargo.lock'` (en
 3. **MSRV gate** for every candidate version from steps 1–2, transitive included: `curl -s -H 'User-Agent: taigikeyboard-deps' https://crates.io/api/v1/crates/<name>/<ver> | jq -r .version.rust_version` vs the workspace's `rust-version` (`<ws>/Cargo.toml`). Above it → BLOCKED (MSRV). Ceiling: desktop / linux / macos sit at the rustc the latest Ubuntu ships (`docs/architecture/build-artifacts.md` § Six Cargo workspaces), and Linux and macOS link the engine, so no bump — and no engine `rust-version` raise — may need more than that; only windows (box-built) is exempt. A `null` `rust_version` is unverified: the PR's `msrv` CI job decides. An engine lock refresh that would take a BLOCKED crate runs as `CARGO_RESOLVER_INCOMPATIBLE_RUST_VERSIONS=fallback cargo update …`.
 4. Same crate in several workspaces → report once with every workspace it lives in; a bump should land in all of them together.
 5. Git deps (`git =` / `rev =`): `git ls-remote <url> HEAD` vs pinned rev; REVIEW.
-6. Toolchains: every `rust-toolchain.toml` is `channel = "stable"` → nothing to evaluate unless a file pins a number.
+6. Toolchains: every `rust-toolchain.toml` pins one `channel` number (all equal); compare it with the latest stable release and report a bump as REVIEW — bumps go through `tools/rust-toolchain.sh`, never a hand edit.
 
 ### android
 
