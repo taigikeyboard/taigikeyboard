@@ -33,12 +33,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // From here on, a font installed or removed behind this process — Font
         // Book, or the user's own import — drops what was resolved in it.
         FontRegistryObserver.install()
-        // The user's own typeface, if one is selected: registered here so the
-        // first candidate window of the session draws in it rather than in the
-        // system face, and so that nothing on the keystroke path has to. Only
-        // the selected one — the rest of the library is parsed when the settings
-        // window asks for the picker's roster.
-        CustomFontLibrary.shared.activate(fileName: SettingsStore().storedFontSelection.customFontFile)
+        // The user's own typefaces, if any are selected — Hanji's and
+        // romanization's: registered here so the first candidate window of the
+        // session draws in them rather than in the system face, and so that
+        // nothing on the keystroke path has to. Only the selected ones — the
+        // rest of the library is parsed when the settings window asks for the
+        // picker's roster.
+        let settings = SettingsStore()
+        CustomFontLibrary.shared.activate(fileName: settings.storedFontSelection.customFontFile)
+        if let roman = settings.storedRomanFontSelection {
+            CustomFontLibrary.shared.activate(fileName: roman.customFontFile)
+        }
         // The desktop core installs the lexicon and starts opening the user
         // data — at launch, not on the first key as on Windows and Linux
         // (inventory C6). Opening is asynchronous, so this only starts it. A

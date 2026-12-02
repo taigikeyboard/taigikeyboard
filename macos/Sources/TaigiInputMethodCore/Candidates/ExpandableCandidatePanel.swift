@@ -153,7 +153,7 @@ final class ExpandableCandidatePanel: CandidateBasePanel {
         ])
 
         if style == .sequoia {
-            let highlight = CandidateRowHighlightView()
+            let highlight = CandidateRowHighlightView(colors: metrics.appearance.colors)
             rowsContainer.addSubview(highlight)
             rowHighlightView = highlight
         }
@@ -439,10 +439,10 @@ final class ExpandableCandidatePanel: CandidateBasePanel {
         over column: ArraySlice<CandidateCellContent>,
         chrome: CGFloat,
     ) -> (width: CGFloat, primaryColumnWidth: CGFloat) {
-        let widestPrimary = column.map { metrics.measurePrimaryWidth($0.text) }.max() ?? 0
+        let widestPrimary = column.map { metrics.measurePrimaryWidth($0) }.max() ?? 0
         let width = metrics.inlineColumnWidth(
             widestPrimary: widestPrimary,
-            widestAnnotation: column.map { metrics.annotationWidth($0.annotation) }.max() ?? 0,
+            widestAnnotation: column.map { metrics.annotationWidth($0) }.max() ?? 0,
             budget: maximumWindowWidth - chrome,
         )
         // Clamped to what the capped cell can hold, as the vertical list
@@ -923,7 +923,7 @@ final class ExpandableCandidatePanel: CandidateBasePanel {
         let collapsedFrames = row0ItemViews.map { ($0, $0.frame) }
         let chevronFrame = chevronView.frame
         let collapsedWindowWidth = frame.size.width
-        let collapsedCornerRadius = wantsPillCorners ? frame.size.height / 2 : Self.sequoiaCornerRadius
+        let collapsedCornerRadius = drawsPillCorners ? frame.size.height / 2 : clampedCornerRadius(for: frame.size)
 
         buildGridIfNeeded()
         // A column may unfold onto a later page (`→`, or walking off the foot
@@ -981,7 +981,10 @@ final class ExpandableCandidatePanel: CandidateBasePanel {
             highlightAlphaFrom: 0,
             highlightAlphaTo: 1,
             cornerFrom: collapsedCornerRadius,
-            cornerTo: Self.sequoiaCornerRadius,
+            // Each end held to the frame it is drawn on, as `updateCorners`
+            // holds it: a radius the user set can exceed what the collapsed
+            // bar rounds, and the animation must not jump to it.
+            cornerTo: clampedCornerRadius(for: targetFrame.size),
             isExpanding: true,
         )
         rowHighlightView?.alphaValue = 0
@@ -1132,8 +1135,8 @@ final class ExpandableCandidatePanel: CandidateBasePanel {
             chevronAlphaTo: hasOverflow ? 1 : 0,
             highlightAlphaFrom: 1,
             highlightAlphaTo: 0,
-            cornerFrom: Self.sequoiaCornerRadius,
-            cornerTo: wantsPillCorners ? contentSize.height / 2 : Self.sequoiaCornerRadius,
+            cornerFrom: clampedCornerRadius(for: frame.size),
+            cornerTo: drawsPillCorners ? contentSize.height / 2 : clampedCornerRadius(for: contentSize),
             isExpanding: false,
         )
         isAnimating = true
@@ -1408,7 +1411,7 @@ final class ExpandableCandidatePanel: CandidateBasePanel {
             if size.width > 0, size.height > 0, style == .sequoia {
                 let radius = transition.cornerFrom + (transition.cornerTo - transition.cornerFrom) * t
                 backdrop.applyAsymmetricCorners(
-                    size: size, leftRadius: Self.sequoiaCornerRadius, rightRadius: radius,
+                    size: size, leftRadius: clampedCornerRadius(for: size), rightRadius: radius,
                 )
             }
             for animation in transition.items {
@@ -1458,9 +1461,20 @@ final class ExpandableCandidatePanel: CandidateBasePanel {
 /// from MacishType's `MacishHighlightView` (`MacishHighlightView.swift`; MIT,
 /// © 2026 Luke Chang). Tahoe has no equivalent — its cells carry their own
 /// highlight.
+///
+/// The native bar is a white wash, which only reads against the material. A
+/// color theme draws it in its own highlighted background instead, faint, so
+/// the keyed row stands out from an opaque fill of any lightness.
 final class CandidateRowHighlightView: NSView {
-    override init(frame: NSRect) {
-        super.init(frame: frame)
+    /// How strong a themed bar is: present, and well short of the selected
+    /// cell's own highlight inside it. A visual constant, dogfood-tuned.
+    private static let themedAlpha: CGFloat = 0.2
+
+    private let themedColor: NSColor?
+
+    init(colors: CandidateColors?) {
+        themedColor = colors.map { CandidateColors.color($0.selectedBackground, alpha: Self.themedAlpha) }
+        super.init(frame: .zero)
         translatesAutoresizingMaskIntoConstraints = true
         alphaValue = 0
     }
@@ -1471,8 +1485,12 @@ final class CandidateRowHighlightView: NSView {
     }
 
     override func draw(_: NSRect) {
-        let isDark = effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
-        NSColor.white.withAlphaComponent(isDark ? 0.1 : 0.6).setFill()
+        if let themedColor {
+            themedColor.setFill()
+        } else {
+            let isDark = effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+            NSColor.white.withAlphaComponent(isDark ? 0.1 : 0.6).setFill()
+        }
         bounds.fill()
     }
 }

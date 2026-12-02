@@ -1,16 +1,16 @@
-// How big the candidate window renders: the size choice, resolved to points.
+// How big the candidate window renders: the Appearance pane's sizes and chrome, resolved to points.
 
 import AppKit
 
-/// How big the candidate window renders — one knob for the whole window: the
-/// text, the gaps and the air around them all scale off the candidate font
-/// size (USER 2026-09-23, which merged the separate text-size and window-size
-/// pickers and made the default a step smaller).
+/// The size ladder the Appearance pane offered before the two text sizes were
+/// split (RETIRED 2026-11-30, USER: "follow the Linux appearance rows"). Kept
+/// for one job: reading a `candidateTextSize` an older build stored, so an
+/// upgraded install carries over to the primary and secondary sizes that draw
+/// the window exactly as that step did (`RetiredSettingsCleanup`).
 ///
-/// The raw value is the point size, so a stored step never collides with the
-/// spellings the two-knob ladder wrote under the same key; those three read as
-/// the step nearest the size they rendered (`init(rawValue:)`). An unknown
-/// stored value reads back as the default (`SettingsStore.choice`).
+/// The raw value is the point size; the three spellings of the two-knob ladder
+/// before it read as the step nearest the size they rendered
+/// (`init(rawValue:)`).
 enum CandidateSizeChoice: String, CaseIterable, Sendable {
     case extraSmall = "13"
     case small = "15"
@@ -19,8 +19,7 @@ enum CandidateSizeChoice: String, CaseIterable, Sendable {
     case extraLarge = "23"
 
     /// The current spellings, plus the text-size ladder's before the merge:
-    /// 16pt → 15, 20 → 20, 23 → 23 (USER 2026-09-23). A never-touched
-    /// install has no key and takes the new default.
+    /// 16pt → 15, 20 → 20, 23 → 23 (USER 2026-09-23).
     init?(rawValue: String) {
         switch rawValue {
         case "small": self = .small
@@ -32,8 +31,7 @@ enum CandidateSizeChoice: String, CaseIterable, Sendable {
         }
     }
 
-    /// The candidate column's font size. The annotation font, the gaps and
-    /// the paddings scale off this — see `CandidateMetrics`.
+    /// The step's candidate font size.
     var candidateFontSize: CGFloat {
         switch self {
         case .extraSmall: 13
@@ -44,50 +42,57 @@ enum CandidateSizeChoice: String, CaseIterable, Sendable {
         }
     }
 
-    /// The step's name in the size pop-up.
-    var labelKey: StringKey {
-        switch self {
-        case .extraSmall: .desktopSizeExtraSmall
-        case .small: .desktopSizeSmall
-        case .standard: .desktopSizeMedium
-        case .large: .desktopSizeLarge
-        case .extraLarge: .desktopSizeExtraLarge
-        }
+    /// What the step drew, as the sizes that replace it: the candidate at the
+    /// step's size, the second script at 14/16 of it rounded — the ladder's
+    /// annotation scale — and the air left to follow the text, which is
+    /// exactly how the ladder sized it (`CandidateMetrics.init`).
+    var appearance: CandidateAppearance {
+        CandidateAppearance(
+            primaryFontSize: candidateFontSize,
+            secondaryFontSize: (14 * candidateFontSize / 16).rounded(),
+        )
     }
 }
 
 /// Every point value the candidate window's geometry is built from, resolved
-/// once from the size choice — plus the typeface it is measured in.
+/// once from the Appearance settings — plus the typefaces it is measured in.
 ///
 /// Upstream MacishType scales one mutable set of static metrics off a single
 /// font size (`MacishCandidateItemView.updateFontSize`,
 /// `references/MacishType/macos/MacishType/MacishCandidateWindow/
 /// MacishCandidateItemView.swift:31-45`; MIT, © 2026 Luke Chang). This port
 /// resolves an immutable value instead, threaded through the panels at
-/// construction: cells capture metrics in Auto Layout constraints, so a size
-/// change rebuilds the panels (`CandidatePanel.panel(for:)`) rather than
-/// mutating metrics under views that would not follow.
+/// construction: cells capture metrics in Auto Layout constraints, so a change
+/// rebuilds the panels (`CandidatePanel.panel(for:)`) rather than mutating
+/// metrics under views that would not follow.
 ///
-/// Base values are upstream's at 16pt. The size choice scales the fonts, the
-/// text-anchored gaps and — through `chromeRatio` — the paddings, all by one
-/// text scale, so the air grows and shrinks with the glyphs. Scaled values
-/// round to whole points the way upstream rounds, so cell arithmetic stays
-/// crisp.
+/// Base values are upstream's at 16pt. The primary text size scales the
+/// text-anchored gaps and the digit hint; the second script has its own size.
+/// The air is one number — the cell's side padding — which follows the primary
+/// size unless the user set it, and the vertical air and the Tahoe separator
+/// inset keep a fixed ratio to it. Scaled values round to whole points the way
+/// upstream rounds, so cell arithmetic stays crisp.
 struct CandidateMetrics: Equatable, Sendable {
     /// What this value was resolved from, kept so a layout can ask for the
-    /// same sizes under a different cell arrangement.
-    let size: CandidateSizeChoice
-    /// The typeface both scripts render in — one of the bundled roster, or one
-    /// the user added (`CandidateFontSelection`). Not a point value like the
-    /// rest of this type, but it belongs here for the two reasons the sizes do:
-    /// every measurement below is taken in it, and a cell bakes it into the
-    /// labels it builds — so a change to it has to reach the panel cache's
-    /// equality check (`CandidatePanel.panel(for:)`) and rebuild the panels.
+    /// same sizes under a different cell arrangement, and so the panels read
+    /// the chrome (corners, highlight, colors) from the same value they were
+    /// built at.
+    let appearance: CandidateAppearance
+    /// The typeface Hanji renders in — one of the bundled roster, one the user
+    /// added, or one the Mac has (`CandidateFontSelection`). Not a point value
+    /// like the rest of this type, but it belongs here for the two reasons the
+    /// sizes do: every measurement below is taken in it, and a cell bakes it
+    /// into the labels it builds — so a change to it has to reach the panel
+    /// cache's equality check (`CandidatePanel.panel(for:)`) and rebuild the
+    /// panels.
     ///
     /// The whole SELECTION rather than the shared roster's case: two custom
     /// fonts are two typefaces, and a value that could not tell them apart
     /// would draw the second in the first's widths and keep its panels.
     let fontSelection: CandidateFontSelection
+    /// The typeface romanization renders in. The Hanji typeface unless the
+    /// user picked one of its own (`SettingsStore.romanFontSelection`).
+    let romanFontSelection: CandidateFontSelection
     let candidateFontSize: CGFloat
     let annotationFontSize: CGFloat
     let candidateAnnotationGap: CGFloat
@@ -127,16 +132,22 @@ struct CandidateMetrics: Equatable, Sendable {
     /// would give the right answer for.
     let tahoeSeparatorInset: CGFloat
 
-    /// The face the candidate column is set in. The cells' labels and the
-    /// width arithmetic below both go through this, so a measurement is always
-    /// taken in the font the text is actually drawn in.
-    var candidateFont: NSFont {
-        fontSelection.font(ofSize: candidateFontSize)
+    /// The face `cell`'s leading line is set in: Hanji's or romanization's,
+    /// by which script that line carries (`CandidateAppearance
+    /// .leadingLineIsHanji`). The cells' labels and the width arithmetic below
+    /// both go through this, so a measurement is always taken in the font the
+    /// text is actually drawn in.
+    func candidateFont(for cell: CandidateCellContent) -> NSFont {
+        selection(hanji: appearance.leadingLineIsHanji(cell)).font(ofSize: candidateFontSize)
     }
 
-    /// The face the annotation column is set in.
-    var annotationFont: NSFont {
-        fontSelection.font(ofSize: annotationFontSize)
+    /// The face `cell`'s second line is set in — the other script's.
+    func annotationFont(for cell: CandidateCellContent) -> NSFont {
+        selection(hanji: !appearance.leadingLineIsHanji(cell)).font(ofSize: annotationFontSize)
+    }
+
+    private func selection(hanji: Bool) -> CandidateFontSelection {
+        hanji ? fontSelection : romanFontSelection
     }
 
     /// The face the digit hint is set in — the system font, never the user's
@@ -147,20 +158,19 @@ struct CandidateMetrics: Equatable, Sendable {
         .systemFont(ofSize: indexFontSize)
     }
 
-    /// The radius Tahoe rounds the WINDOW to — a capsule for a window of
-    /// inline cells, a fixed rounded rectangle for one of stacked cells.
+    /// The radius Tahoe natively rounds the WINDOW to — a capsule for a window
+    /// of inline cells, a fixed rounded rectangle for one of stacked cells.
     ///
     /// Upstream takes `itemHeight / 2` unconditionally
     /// (`MacishBasePanel.swift`), which reads as macOS 26's capsule because
     /// every upstream cell is one line ~30pt tall — the size range the system
     /// itself capsules (large controls). A stacked cell is two lines tall at
-    /// every step of the size ladder, where the same formula draws a stadium
-    /// that dwarfs the text inside it (USER 2026-08-25, real device).
+    /// every text size, where the same formula draws a stadium that dwarfs the
+    /// text inside it (USER 2026-08-25, real device).
     ///
-    /// Fixed rather than scaled by the size choice: how big the window is
-    /// drawn is no licence to change the container's shape language, and a
-    /// radius that moved with it would round the window differently at every
-    /// step.
+    /// Fixed rather than scaled by the text size: how big the window is drawn
+    /// is no licence to change the container's shape language, and a radius
+    /// that moved with it would round the window differently at every size.
     var tahoeContainerCornerRadius: CGFloat {
         switch cellArrangement {
         case .inline: itemHeight / 2
@@ -168,21 +178,73 @@ struct CandidateMetrics: Equatable, Sendable {
         }
     }
 
-    /// How far Tahoe insets the selection from the cell's edge, so the
-    /// highlight nests inside the window's own curve rather than touching it.
-    /// One inset for both arrangements, so the selection sits the same
+    /// How far Tahoe natively insets the selection from the cell's edge, so
+    /// the highlight nests inside the window's own curve rather than touching
+    /// it. One inset for both arrangements, so the selection sits the same
     /// distance from the window's edge in a row as in a column; a stacked
     /// cell's wider 4pt took room from its second line.
     var tahoeHighlightInset: CGFloat {
         Self.highlightInset
     }
 
-    /// The radius the selection is drawn at: concentric with the window, which
-    /// macOS 26 asks for of nested shapes — the inner radius is the outer one
-    /// less the padding between them. Stated unclamped; the box it is drawn in
-    /// clamps it through `cornerRadius(_:fitting:)`.
+    /// The radius Tahoe natively draws the selection at: concentric with the
+    /// window, which macOS 26 asks for of nested shapes — the inner radius is
+    /// the outer one less the padding between them. Stated unclamped; the box
+    /// it is drawn in clamps it through `cornerRadius(_:fitting:)`.
     var tahoeHighlightCornerRadius: CGFloat {
         tahoeContainerCornerRadius - tahoeHighlightInset
+    }
+
+    /// The radius the window is rounded to under `style`: the user's, or the
+    /// generation's native one. Unclamped, like `tahoeContainerCornerRadius`.
+    func containerCornerRadius(for style: CandidateWindowStyle) -> CGFloat {
+        if let radius = appearance.cornerRadius {
+            // Capped at half the highlight's height, as Linux caps it
+            // (`taigikeyboard-popup` `paint.rs` `capped_radius`): a larger
+            // window corner would outgrow the highlight, which could then no
+            // longer share its center (`highlightCornerRadius`). Only a radius
+            // the user set; the native corners are each generation's own.
+            let highlightHeight = itemHeight - 2 * (highlightInset(for: style) ?? 0)
+            return min(radius, max(0, highlightHeight / 2))
+        }
+        return switch style {
+        case .sequoia: Self.sequoiaCornerRadius
+        case .tahoe: tahoeContainerCornerRadius
+        }
+    }
+
+    /// How far the selection is inset from its cell under `style`, or nil
+    /// where it paints the whole cell — Sequoia's native row bar.
+    ///
+    /// A stored fill sets it on both generations: 100 meets the window's edge
+    /// (inset 0), 0 insets it by the air above the text — half the cell's
+    /// vertical air — on every side, the steps between linearly.
+    /// desktop-core's `candidateHighlightFill`, with the cell's air in the
+    /// place of Linux's window pad because a macOS cell runs to the window's
+    /// edge. One inset on all four sides, so the highlight stays concentric
+    /// with the window; it does not shrink to the glyphs sideways, where the
+    /// side air is wider.
+    func highlightInset(for style: CandidateWindowStyle) -> CGFloat? {
+        if let fill = appearance.highlightFill {
+            let clamped = CGFloat(min(max(fill, 0), 100))
+            // Rounded down: at fill 0 the two insets must not take more than
+            // the cell's air, or the highlight would be shorter than the text
+            // it sits behind on an odd vertical padding.
+            return ((100 - clamped) / 100 * verticalPadding / 2).rounded(.down)
+        }
+        return switch style {
+        case .sequoia: nil
+        case .tahoe: tahoeHighlightInset
+        }
+    }
+
+    /// The radius the selection is drawn at under `style`: concentric with
+    /// the window (its radius less the inset between them). Sequoia's native
+    /// row bar is square. Unclamped — `cornerRadius(_:fitting:)` holds it to
+    /// the box.
+    func highlightCornerRadius(for style: CandidateWindowStyle) -> CGFloat {
+        guard let inset = highlightInset(for: style) else { return 0 }
+        return max(0, containerCornerRadius(for: style) - inset)
     }
 
     /// `radius`, held to what a box of `size` can round: a radius past half
@@ -204,12 +266,10 @@ struct CandidateMetrics: Equatable, Sendable {
     }
 
     /// Upstream's reference values at 16pt (`Base16Metrics`) — except the
-    /// annotation font and its gap, both retuned from upstream's 12/11: the
-    /// second script is a reading aid, not a footnote, so it renders larger
-    /// and sits closer to the candidate it annotates (USER 2026-08-21,
-    /// two rounds: subtitle bigger, then bigger still with less air).
+    /// annotation gap, retuned from upstream's 11: the second script is a
+    /// reading aid, not a footnote, so it sits closer to the candidate it
+    /// annotates (USER 2026-08-21).
     private static let baseCandidateFontSize: CGFloat = 16
-    private static let baseAnnotationFontSize: CGFloat = 14
     private static let baseCandidateAnnotationGap: CGFloat = 7
     private static let baseIndexFontSize: CGFloat = 10
     private static let baseIndexCandidateGap: CGFloat = 2
@@ -217,47 +277,79 @@ struct CandidateMetrics: Equatable, Sendable {
     /// + 2` (`MacishCandidateItemView.swift:22-24`), enough for a digit's
     /// bearing on either side.
     private static let indexSlotPadding: CGFloat = 2
+    /// The side air at the reference size, when it follows the text.
     private static let baseHorizontalPadding: CGFloat = 11
-    private static let baseVerticalPadding: CGFloat = 14
     private static let baseStackedLineGap: CGFloat = 2
-    private static let baseTahoeSeparatorInset: CGFloat = 8
     /// What a window of two-line cells rounds to — see
     /// `tahoeContainerCornerRadius` for why it is a constant and not a scale.
     private static let stackedContainerCornerRadius: CGFloat = 16
+    /// Sequoia's native window radius.
+    static let sequoiaCornerRadius: CGFloat = 6
     /// Upstream's inset, which a capsule needs no more of than a hairline's
     /// worth (`MacishCandidateItemView.swift`).
     private static let highlightInset: CGFloat = 2
-    /// How much of upstream's air the window keeps: the paddings are the base
-    /// values times this, times the text scale (USER 2026-09-23). The
-    /// tightest step of the former window-size ladder (0.7 / 0.85 / 1.0) —
-    /// the window left too much whitespace around the text (USER 2026-08-21).
-    /// Windows keeps a tighter ratio, a named divergence
-    /// (`taigi-desktop-core` `candidates/metrics.rs` `CHROME_RATIO`).
-    private static let chromeRatio: CGFloat = 0.7
+
+    /// The vertical air (both sides together) for a side padding of
+    /// `padding`: 17/20 of it, rounded half up, in whole points.
+    ///
+    /// The ratio is the one the size ladder's two paddings kept — upstream's
+    /// 14pt vertical base at the 0.7 chrome ratio against its 11pt side base
+    /// (USER 2026-09-23) — chosen so that every former step resolves to the
+    /// vertical air it drew (`CandidateMetricsTests`). Integer arithmetic, so
+    /// no step sits on a binary-fraction rounding edge.
+    static func verticalPadding(forSidePadding padding: Int) -> CGFloat {
+        CGFloat((padding * 17 + 10) / 20)
+    }
+
+    /// The Tahoe separator inset for a side padding of `padding`: 56/110 of
+    /// it rounded half up — the ladder's 8pt base at the 0.7 chrome ratio
+    /// against the 11pt side base, so every former step keeps its inset.
+    static func tahoeSeparatorInset(forSidePadding padding: Int) -> CGFloat {
+        CGFloat((padding * 56 + 55) / 110)
+    }
+
+    /// The side padding that follows a primary size of `primaryFontSize`.
+    static func followingPadding(forPrimaryFontSize primaryFontSize: CGFloat) -> CGFloat {
+        (baseHorizontalPadding * primaryFontSize / baseCandidateFontSize).rounded()
+    }
 
     init(
-        size: CandidateSizeChoice,
+        appearance: CandidateAppearance = .native,
         fontSelection: CandidateFontSelection = .default,
+        romanFontSelection: CandidateFontSelection? = nil,
         cellArrangement: CandidateCellArrangement = .inline,
     ) {
-        let textScale = size.candidateFontSize / Self.baseCandidateFontSize
-        let chromeScale = Self.chromeRatio * textScale
-        self.size = size
+        let textScale = appearance.primaryFontSize / Self.baseCandidateFontSize
+        let romanFontSelection = romanFontSelection ?? fontSelection
+        // Which script leads decides only which face a line is set in, so
+        // with one face for both it changes nothing drawn — normalized, so a
+        // swap does not make the panel cache rebuild every panel for nothing.
+        var appearance = appearance
+        if romanFontSelection == fontSelection {
+            appearance.hanjiLeads = true
+        }
+        self.appearance = appearance
         self.fontSelection = fontSelection
-        candidateFontSize = size.candidateFontSize
-        annotationFontSize = (Self.baseAnnotationFontSize * textScale).rounded()
+        self.romanFontSelection = romanFontSelection
+        candidateFontSize = appearance.primaryFontSize
+        annotationFontSize = appearance.secondaryFontSize
         candidateAnnotationGap = (Self.baseCandidateAnnotationGap * textScale).rounded()
         indexFontSize = (Self.baseIndexFontSize * textScale).rounded()
         indexCandidateGap = (Self.baseIndexCandidateGap * textScale).rounded()
         stackedLineGap = (Self.baseStackedLineGap * textScale).rounded()
         // Side air keeps upstream's full ratio: the capsule highlight's end
-        // curves eat into the cell's edge, so the tightened chrome ratio left
-        // the text touching or crossing the rounded corners at Standard and
-        // smaller. Only the vertical padding keeps the tighter ratio.
-        horizontalPadding = (Self.baseHorizontalPadding * textScale).rounded()
-        verticalPadding = (Self.baseVerticalPadding * chromeScale).rounded()
-        tahoeSeparatorInset = (Self.baseTahoeSeparatorInset * chromeScale).rounded()
+        // curves eat into the cell's edge, so a tighter ratio left the text
+        // touching or crossing the rounded corners at the smaller sizes. The
+        // vertical air keeps the tighter ladder ratio to it.
+        let sidePadding = appearance.padding ?? Self.followingPadding(forPrimaryFontSize: candidateFontSize)
+        horizontalPadding = sidePadding
+        verticalPadding = Self.verticalPadding(forSidePadding: Int(sidePadding))
+        tahoeSeparatorInset = Self.tahoeSeparatorInset(forSidePadding: Int(sidePadding))
         self.cellArrangement = cellArrangement
+        let faces = fontSelection == romanFontSelection ? [fontSelection] : [fontSelection, romanFontSelection]
+        let primarySize = appearance.primaryFontSize
+        let secondarySize = appearance.secondaryFontSize
+        let padding = verticalPadding
         switch cellArrangement {
         case .inline:
             // The point size is what the four bundled faces need: their line
@@ -265,27 +357,50 @@ struct CandidateMetrics: Equatable, Sendable {
             // OS supplies, has no such guarantee — tall ascenders, stacked
             // diacritics and a fallback glyph all draw outside it — so those
             // are given their own measured line box instead. Bundled
-            // selections keep the arithmetic they shipped with, exactly.
-            if fontSelection.requiresLineBoxMeasurement {
-                let lineBox = max(candidateFontSize, Self.lineHeight(of: fontSelection.font(ofSize: candidateFontSize)))
-                itemHeight = (lineBox + verticalPadding).rounded(.up)
+            // selections keep the arithmetic they shipped with, exactly. With
+            // two typefaces, either can lead a row, so the row holds both.
+            // The two lines share a baseline, so the row is sized from the
+            // larger of the two sizes (Linux: the shared-baseline box,
+            // `taigikeyboard-popup` `layout.rs`); a secondary size at or below
+            // the primary leaves every former step's row as it was.
+            let lineSize = max(primarySize, secondarySize)
+            if faces.contains(where: \.requiresLineBoxMeasurement) {
+                let lineBox = Self.maxLineHeight(of: faces, ofSize: lineSize)
+                itemHeight = (max(lineSize, lineBox) + padding).rounded(.up)
             } else {
-                itemHeight = candidateFontSize + verticalPadding
+                itemHeight = lineSize + padding
             }
         case .stacked:
-            itemHeight = (Self.lineHeight(of: fontSelection.font(ofSize: candidateFontSize))
-                + Self.lineHeight(of: fontSelection.font(ofSize: annotationFontSize))
-                + stackedLineGap
-                + verticalPadding).rounded(.up)
+            // Either typeface can be on either line, so each line holds the
+            // taller of the two at its size.
+            let leading = Self.maxLineHeight(of: faces, ofSize: primarySize)
+            let second = Self.maxLineHeight(of: faces, ofSize: secondarySize)
+            itemHeight = (leading + second + stackedLineGap + padding).rounded(.up)
         }
+    }
+
+    /// The same metrics with `hanjiLeads` as the swap now stands — which
+    /// typeface each line of a paired cell is set in, and nothing else: no
+    /// size, padding or height reads it, so an open window can take it
+    /// without being rebuilt (`CandidateBasePanel.adoptSwap(from:)`).
+    func withHanjiLeads(_ hanjiLeads: Bool) -> CandidateMetrics {
+        var appearance = appearance
+        appearance.hanjiLeads = hanjiLeads
+        return CandidateMetrics(
+            appearance: appearance,
+            fontSelection: fontSelection,
+            romanFontSelection: romanFontSelection,
+            cellArrangement: cellArrangement,
+        )
     }
 
     /// The same sizes, resolved for a layout that arranges its cells
     /// differently.
     func arranged(_ arrangement: CandidateCellArrangement) -> CandidateMetrics {
         CandidateMetrics(
-            size: size,
+            appearance: appearance,
             fontSelection: fontSelection,
+            romanFontSelection: romanFontSelection,
             cellArrangement: arrangement,
         )
     }
@@ -299,6 +414,11 @@ struct CandidateMetrics: Equatable, Sendable {
     func forContent(hasAnnotations: Bool) -> CandidateMetrics {
         guard cellArrangement == .stacked, !hasAnnotations else { return self }
         return arranged(.inline)
+    }
+
+    /// The tallest line box any of `faces` draws in at `size`.
+    private static func maxLineHeight(of faces: [CandidateFontSelection], ofSize size: CGFloat) -> CGFloat {
+        faces.map { lineHeight(of: $0.font(ofSize: size)) }.max() ?? 0
     }
 
     /// The line box `font` draws in — AppKit's own answer rather than
@@ -317,9 +437,6 @@ struct CandidateMetrics: Equatable, Sendable {
     }
 }
 
-/// The width arithmetic the layouts run over cells, moved here from the cell
-/// view with the metrics it depends on. `@MainActor` because the measuring
-/// goes through AppKit fonts.
 @MainActor
 extension CandidateMetrics {
     /// The narrowest a cell renders: enough for one full-width glyph and no
@@ -376,7 +493,9 @@ extension CandidateMetrics {
         if let cached = Self.primaryColumnFloors[key] {
             return cached
         }
-        let floor = max(candidateFontSize, measurePrimaryWidth("永"))
+        let glyph = "永" as NSString
+        let width = ceil(glyph.size(withAttributes: [.font: fontSelection.font(ofSize: candidateFontSize)]).width)
+        let floor = max(candidateFontSize, width)
         Self.primaryColumnFloors[key] = floor
         return floor
     }
@@ -400,15 +519,15 @@ extension CandidateMetrics {
     /// and a shared template view would drag its Auto Layout state into every
     /// measurement.
     func measureWidth(_ cell: CandidateCellContent) -> CGFloat {
-        let primaryWidth = measurePrimaryWidth(cell.text)
+        let primaryWidth = measurePrimaryWidth(cell)
         switch cellArrangement {
         case .inline:
-            return inlineRowWidth(primaryColumnWidth: primaryWidth, annotationWidth: annotationWidth(cell.annotation))
+            return inlineRowWidth(primaryColumnWidth: primaryWidth, annotationWidth: annotationWidth(cell))
         case .stacked:
             // The two scripts are on top of each other, so the cell is as wide
             // as the WIDER of them — not as wide as both plus a gap.
             return horizontalPadding + indexColumnWidth
-                + max(primaryColumnFloor, primaryWidth, annotationTextWidth(cell.annotation))
+                + max(primaryColumnFloor, primaryWidth, annotationTextWidth(cell))
                 + horizontalPadding
         }
     }
@@ -433,11 +552,12 @@ extension CandidateMetrics {
         return min(max(widest, baseWidth), max(baseWidth, budget))
     }
 
-    /// The candidate column's width for `text` alone — what the vertical layout
-    /// aligns its rows on, so every annotation in the column starts at the same
-    /// x. Measured at the candidate font, never the annotation's.
-    func measurePrimaryWidth(_ text: String) -> CGFloat {
-        ceil((text as NSString).size(withAttributes: [.font: candidateFont]).width)
+    /// The candidate column's width for `cell`'s leading line alone — what
+    /// the vertical layout aligns its rows on, so every annotation in the
+    /// column starts at the same x. Measured in the face and size that line
+    /// is drawn in, never the annotation's.
+    func measurePrimaryWidth(_ cell: CandidateCellContent) -> CGFloat {
+        ceil((cell.text as NSString).size(withAttributes: [.font: candidateFont(for: cell)]).width)
     }
 
     /// The widest the candidate column can be in a cell `cellWidth` points
@@ -452,17 +572,18 @@ extension CandidateMetrics {
     /// The gap plus the annotation itself, or nothing at all when there is no
     /// annotation — an absent second script must cost the cell no width. An
     /// empty string counts as absent, the way `CandidateCellContent` reads it:
-    /// charging the gap for it would reserve room beside nothing.
-    func annotationWidth(_ annotation: String?) -> CGFloat {
-        guard let annotation, !annotation.isEmpty else { return 0 }
-        return candidateAnnotationGap + annotationTextWidth(annotation)
+    /// charging the gap for it would reserve room beside nothing. The cell
+    /// normalizes it (`CandidateCellContent.init`), so nil is the one check.
+    func annotationWidth(_ cell: CandidateCellContent) -> CGFloat {
+        guard cell.annotation != nil else { return 0 }
+        return candidateAnnotationGap + annotationTextWidth(cell)
     }
 
     /// The annotation's own width, without the gap that separates it from an
     /// inline candidate — what a stacked cell measures, its second line having
     /// no candidate beside it to be separated from.
-    func annotationTextWidth(_ annotation: String?) -> CGFloat {
-        guard let annotation, !annotation.isEmpty else { return 0 }
-        return ceil((annotation as NSString).size(withAttributes: [.font: annotationFont]).width)
+    func annotationTextWidth(_ cell: CandidateCellContent) -> CGFloat {
+        guard let annotation = cell.annotation else { return 0 }
+        return ceil((annotation as NSString).size(withAttributes: [.font: annotationFont(for: cell)]).width)
     }
 }

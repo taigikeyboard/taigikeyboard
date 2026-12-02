@@ -23,12 +23,12 @@ final class CandidateStackedCellTests: XCTestCase {
 
     func testStackedWidth_isTheWiderScriptNotBothTogether() {
         for size in CandidateSizeChoice.allCases {
-            let inline = CandidateMetrics(size: size)
+            let inline = CandidateMetrics(appearance: size.appearance)
             let stacked = inline.arranged(.stacked)
 
             XCTAssertGreaterThanOrEqual(
                 stacked.measureWidth(Self.cell),
-                2 * stacked.horizontalPadding + stacked.annotationTextWidth(Self.cell.annotation),
+                2 * stacked.horizontalPadding + stacked.annotationTextWidth(Self.cell),
                 "\(size): the wider line is the romanization here, and it must fit",
             )
             XCTAssertLessThan(
@@ -74,7 +74,7 @@ final class CandidateStackedCellTests: XCTestCase {
         ]
         for choice in CandidateFontChoice.allCases {
             let metrics = CandidateMetrics(
-                size: .standard, fontSelection: .builtIn(choice),
+                appearance: CandidateSizeChoice.standard.appearance, fontSelection: .builtIn(choice),
                 cellArrangement: .stacked,
             )
             for content in contents {
@@ -195,7 +195,7 @@ final class CandidateStackedCellTests: XCTestCase {
     func testStackedCell_keepsBothLinesInsideItsFrameAtEverySize() {
         for size in CandidateSizeChoice.allCases {
             for content in [Self.cell, CandidateCellContent(text: "候", annotation: nil)] {
-                let metrics = CandidateMetrics(size: size, cellArrangement: .stacked)
+                let metrics = CandidateMetrics(appearance: size.appearance, cellArrangement: .stacked)
                 let view = CandidateItemView(style: .sequoia, metrics: metrics)
                 view.configure(content)
                 view.frame = NSRect(

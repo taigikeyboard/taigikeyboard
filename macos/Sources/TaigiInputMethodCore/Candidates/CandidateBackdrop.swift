@@ -1,4 +1,4 @@
-// The candidate window's background: vibrancy on Sequoia, glass on Tahoe.
+// The candidate window's background: vibrancy on Sequoia, glass on Tahoe, or a color theme's fill.
 
 import AppKit
 
@@ -35,9 +35,30 @@ struct CandidateBackdrop {
     /// `.tahoe` asked for below macOS 26 — `NSGlassEffectView` does not exist
     /// there to construct. Production never asks: the style comes from
     /// `CandidateWindowStyle.systemStyle`.
-    static func make(style: CandidateWindowStyle) -> CandidateBackdrop {
+    ///
+    /// `fill` is a color theme's background (`0xRRGGBB`). Opaque by default,
+    /// in place of the material: a theme names the window's color, and the
+    /// material would let whatever is behind the window tint it. With
+    /// `translucent` the native material stays and the color tints it instead
+    /// — the glass's own `tintColor` on Tahoe, a wash over the vibrancy on
+    /// Sequoia — at `translucentFillAlpha`, so the theme still reads while the
+    /// desktop shows through. Nil keeps the native material untinted.
+    static func make(style: CandidateWindowStyle, fill: UInt32? = nil, translucent: Bool = false) -> CandidateBackdrop {
+        if let fill, !translucent {
+            let solid = SolidBackgroundView(color: CandidateColors.color(fill))
+            return CandidateBackdrop(
+                view: solid,
+                contentArea: solid,
+                uniformCorners: { solid.applyAsymmetricCorners(size: $0, leftRadius: $1, rightRadius: $1) },
+                asymmetricCorners: {
+                    solid.applyAsymmetricCorners(size: $0, leftRadius: $1, rightRadius: $2)
+                },
+            )
+        }
+        let tint = fill.map { CandidateColors.color($0, alpha: translucentFillAlpha) }
         if style == .tahoe, #available(macOS 26, *) {
             let glass = GlassBackgroundView()
+            glass.tintColor = tint
             return CandidateBackdrop(
                 view: glass,
                 contentArea: glass.container,
@@ -48,6 +69,20 @@ struct CandidateBackdrop {
             )
         }
         let vibrancy = VibrancyBackgroundView()
+        if let tint {
+            // Under everything the panel adds later, over the material.
+            let wash = NSView()
+            wash.wantsLayer = true
+            wash.layer?.backgroundColor = tint.cgColor
+            wash.translatesAutoresizingMaskIntoConstraints = false
+            vibrancy.addSubview(wash)
+            NSLayoutConstraint.activate([
+                wash.topAnchor.constraint(equalTo: vibrancy.topAnchor),
+                wash.bottomAnchor.constraint(equalTo: vibrancy.bottomAnchor),
+                wash.leadingAnchor.constraint(equalTo: vibrancy.leadingAnchor),
+                wash.trailingAnchor.constraint(equalTo: vibrancy.trailingAnchor),
+            ])
+        }
         return CandidateBackdrop(
             view: vibrancy,
             contentArea: vibrancy,
@@ -59,6 +94,11 @@ struct CandidateBackdrop {
     }
 }
 
+/// How much of a translucent theme's background color covers the material:
+/// enough that the theme's text colors keep their contrast, little enough that
+/// the material still shows. A visual constant, dogfood-tuned.
+private let translucentFillAlpha: CGFloat = 0.6
+
 /// A rounded-rectangle path whose left and right corner radii differ — the
 /// pill-ended shape the horizontal window takes while its paging edge shows.
 private func asymmetricCornerPath(
@@ -67,8 +107,18 @@ private func asymmetricCornerPath(
     rightRadius: CGFloat,
 ) -> CGPath {
     let rect = CGRect(origin: .zero, size: size)
-    let left = min(leftRadius, rect.height / 2)
-    let right = min(rightRadius, rect.height / 2)
+    // Each radius fits the height, and the two together fit the width: on a
+    // frame narrower than its two corners (a tall thin column at a large
+    // radius) the top and bottom edges would otherwise run backwards and the
+    // arcs cross. Scaled down together, so their ratio — the pill end
+    // against the paging edge — survives.
+    var left = min(leftRadius, rect.height / 2)
+    var right = min(rightRadius, rect.height / 2)
+    if left + right > rect.width, left + right > 0 {
+        let scale = rect.width / (left + right)
+        left *= scale
+        right *= scale
+    }
     let path = CGMutablePath()
     path.move(to: CGPoint(x: left, y: rect.maxY))
     path.addLine(to: CGPoint(x: rect.maxX - right, y: rect.maxY))
@@ -138,6 +188,48 @@ private final class VibrancyBackgroundView: NSVisualEffectView {
     }
 }
 
+/// Fits `mask` to `size` with the asymmetric-corner path, in a transaction
+/// with implicit actions off. A mask is a standalone `CAShapeLayer`, not a
+/// view's backing layer, so Core Animation would otherwise animate its frame
+/// and path over a quarter second — the mask trailing the window frame on
+/// every show, page turn and expansion step.
+private func setMaskWithoutAnimation(
+    _ mask: CAShapeLayer,
+    size: NSSize,
+    leftRadius: CGFloat,
+    rightRadius: CGFloat,
+) {
+    CATransaction.begin()
+    CATransaction.setDisableActions(true)
+    mask.frame = CGRect(origin: .zero, size: size)
+    mask.path = asymmetricCornerPath(size: size, leftRadius: leftRadius, rightRadius: rightRadius)
+    CATransaction.commit()
+}
+
+/// A color theme's backdrop: one opaque color, corners cut with a shape-layer
+/// mask so they can be asymmetric like the vibrancy view's.
+private final class SolidBackgroundView: NSView {
+    private let maskLayer = CAShapeLayer()
+
+    init(color: NSColor) {
+        super.init(frame: .zero)
+        wantsLayer = true
+        layer?.backgroundColor = color.cgColor
+        layer?.masksToBounds = true
+        layer?.mask = maskLayer
+    }
+
+    @available(*, unavailable)
+    required init?(coder _: NSCoder) {
+        fatalError()
+    }
+
+    func applyAsymmetricCorners(size: NSSize, leftRadius: CGFloat, rightRadius: CGFloat) {
+        guard size.width > 0, size.height > 0 else { return }
+        setMaskWithoutAnimation(maskLayer, size: size, leftRadius: leftRadius, rightRadius: rightRadius)
+    }
+}
+
 /// The Tahoe backdrop: the macOS 26 glass material, corners via the view's own
 /// radius when uniform and a shape-layer mask when asymmetric.
 @available(macOS 26, *)
@@ -182,7 +274,6 @@ private final class GlassBackgroundView: NSGlassEffectView {
             maskLayer = shape
             return shape
         }()
-        shape.frame = CGRect(origin: .zero, size: size)
-        shape.path = asymmetricCornerPath(size: size, leftRadius: leftRadius, rightRadius: rightRadius)
+        setMaskWithoutAnimation(shape, size: size, leftRadius: leftRadius, rightRadius: rightRadius)
     }
 }

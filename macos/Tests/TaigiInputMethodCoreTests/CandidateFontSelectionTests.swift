@@ -24,14 +24,14 @@ final class CandidateFontSelectionTests: XCTestCase {
     /// first font's cells after the user picked the second.
     func testMetrics_differBetweenTwoCustomFonts_soThePanelsRebuild() {
         let first = CandidateMetrics(
-            size: .standard, fontSelection: .custom(customFont("one.ttf")),
+            appearance: CandidateSizeChoice.standard.appearance, fontSelection: .custom(customFont("one.ttf")),
         )
         let second = CandidateMetrics(
-            size: .standard, fontSelection: .custom(customFont("two.ttf")),
+            appearance: CandidateSizeChoice.standard.appearance, fontSelection: .custom(customFont("two.ttf")),
         )
 
         XCTAssertNotEqual(first, second)
-        XCTAssertNotEqual(first, CandidateMetrics(size: .standard))
+        XCTAssertNotEqual(first, CandidateMetrics(appearance: CandidateSizeChoice.standard.appearance))
     }
 
     /// An unresolvable face falls back to the system font, like the bundled
@@ -49,7 +49,7 @@ final class CandidateFontSelectionTests: XCTestCase {
     /// bundled arithmetic is left exactly as it shipped.
     func testInlineHeight_isMeasuredForACustomFace_andUnchangedForABundledOne() {
         let bundled = CandidateMetrics(
-            size: .standard, fontSelection: .builtIn(.iansui),
+            appearance: CandidateSizeChoice.standard.appearance, fontSelection: .builtIn(.iansui),
         )
         XCTAssertEqual(bundled.itemHeight, bundled.candidateFontSize + bundled.verticalPadding)
 
@@ -57,7 +57,7 @@ final class CandidateFontSelectionTests: XCTestCase {
         // font — whose line box at 20pt is taller than 20pt. What the case
         // pins is that the custom branch MEASURES rather than assuming.
         let custom = CandidateMetrics(
-            size: .standard, fontSelection: .custom(customFont("one.ttf")),
+            appearance: CandidateSizeChoice.standard.appearance, fontSelection: .custom(customFont("one.ttf")),
         )
         XCTAssertGreaterThan(custom.itemHeight, custom.candidateFontSize + custom.verticalPadding)
     }
@@ -141,8 +141,8 @@ final class CandidateFontSelectionTests: XCTestCase {
     func testMetrics_differBetweenTwoWeightsOfOneFamily_soThePanelsRebuild() throws {
         let (family, faces) = try TestFixtures.anyFamilyWithWeights()
 
-        let first = CandidateMetrics(size: .standard, fontSelection: .installed(family: family, face: faces[0].style))
-        let second = CandidateMetrics(size: .standard, fontSelection: .installed(family: family, face: faces[1].style))
+        let first = CandidateMetrics(appearance: CandidateSizeChoice.standard.appearance, fontSelection: .installed(family: family, face: faces[0].style))
+        let second = CandidateMetrics(appearance: CandidateSizeChoice.standard.appearance, fontSelection: .installed(family: family, face: faces[1].style))
 
         XCTAssertNotEqual(first, second)
     }
@@ -164,7 +164,7 @@ final class CandidateFontSelectionTests: XCTestCase {
     func testInlineHeight_isMeasuredForAnInstalledFace() throws {
         let family = try TestFixtures.anyInstalledFamily()
         let metrics = CandidateMetrics(
-            size: .standard, fontSelection: .installed(family: family),
+            appearance: CandidateSizeChoice.standard.appearance, fontSelection: .installed(family: family),
         )
 
         XCTAssertTrue(metrics.fontSelection.requiresLineBoxMeasurement)

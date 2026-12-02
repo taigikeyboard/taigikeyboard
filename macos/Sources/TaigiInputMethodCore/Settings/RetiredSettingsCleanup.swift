@@ -48,8 +48,18 @@ enum RetiredSettingsCleanup {
     /// desktop-core twin: `SettingsDocument::from_json`.
     static let retiredHyphenlessRomanName = "hyphenlessRomanEnabled"
 
+    /// The one size knob, retired 2026-11-30 when the Appearance pane took
+    /// the Linux rows (two text sizes, padding, corners, highlight, colors).
+    /// It described a window this build can still draw, so a stored step
+    /// carries over first as the two sizes that draw it exactly — the
+    /// padding, left unset, follows the primary size the way the step's did
+    /// (`CandidateSizeChoice.appearance`) — unless either size already holds
+    /// a choice. An unknown spelling carries nothing and is removed.
+    static let retiredCandidateSizeName = "candidateTextSize"
+
     static func run(userDefaults: UserDefaults = .standard) {
         carryOverHyphenlessRoman(userDefaults: userDefaults)
+        carryOverCandidateSize(userDefaults: userDefaults)
         for name in retiredDefaultsNames {
             userDefaults.removeObject(forKey: name)
         }
@@ -62,5 +72,20 @@ enum RetiredSettingsCleanup {
             userDefaults.set(SyllableSeparator.noSeparator.rawValue, forKey: separatorName)
         }
         userDefaults.removeObject(forKey: retiredHyphenlessRomanName)
+    }
+
+    private static func carryOverCandidateSize(userDefaults: UserDefaults) {
+        guard let stored = userDefaults.object(forKey: retiredCandidateSizeName) else { return }
+        let primaryName = SettingsStore.Keys.primaryFontSize.name
+        let secondaryName = SettingsStore.Keys.secondaryFontSize.name
+        if let step = (stored as? String).flatMap(CandidateSizeChoice.init(rawValue:)),
+           userDefaults.object(forKey: primaryName) == nil,
+           userDefaults.object(forKey: secondaryName) == nil
+        {
+            let appearance = step.appearance
+            userDefaults.set(Int(appearance.primaryFontSize), forKey: primaryName)
+            userDefaults.set(Int(appearance.secondaryFontSize), forKey: secondaryName)
+        }
+        userDefaults.removeObject(forKey: retiredCandidateSizeName)
     }
 }

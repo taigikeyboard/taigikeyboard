@@ -1,20 +1,29 @@
-// The Appearance pane: how the candidate window looks — mode, layout, size.
+// The Appearance pane: how the candidate window looks — mode, layout, sizes, chrome and colors.
 
 import SwiftUI
 
-/// The Appearance pane of the settings window: an Appearance pop-up of light/dark/auto,
-/// then the candidate window's own pickers — layout, size and what each cell
-/// shows. Every row is the same pop-up menu in one group, so the pane reads
-/// as one list rather than a drawn selector fenced off above a stack of menus
-/// (USER 2026-09-02).
+/// The Appearance pane of the settings window, the Linux row set
+/// (`linux-roadmap.md` § L4) in macOS controls: a field to try the running
+/// input method in, the light / dark pop-up, the layout and what each cell
+/// shows, the two text sizes, the air, the corners and the highlight, then the
+/// color theme — any theme but Default offers to keep the native material
+/// behind its color (Translucent Background), and Custom reveals its four
+/// colors.
 ///
-/// Three rows are deliberately absent, each argued where it lives: no
-/// accent-colour swatch (see `CandidateAccentColor`), no chrome-generation
-/// picker (see `CandidateWindowStyle`) — both follow the system — and no
-/// typeface. The typeface moved to Manage Fonts (`FontManagementPage`, USER
-/// 2026-09-08): the roster grows with what the user installs, so choosing one
-/// and managing the list is one table there rather than a pop-up here beside
-/// a list of files.
+/// Default is the native window, and every row left untouched keeps it: the
+/// air follows the text size, Sequoia rounds to 6pt and Tahoe to its capsule,
+/// the highlight is the system's row bar or inset pill in the system accent,
+/// and the backdrop is vibrancy or glass (`CandidateAppearance`). A number row
+/// that the user never moved shows the native value it is drawing at, so the
+/// first step moves from what is on screen; the highlight fill, whose native
+/// look is none of its five steps, offers Default as a choice of its own.
+///
+/// Two Linux rows live elsewhere, each argued where it lives: the typefaces in
+/// Manage Fonts (`FontManagementPage`, which chooses Hanji's and
+/// romanization's from one table), and no chrome-generation picker
+/// (`CandidateWindowStyle`). The light / dark pop-up, which Linux hides, stays:
+/// it drives the settings window too, and the native window follows it — a
+/// color theme draws its own colors whatever it says.
 ///
 /// `@AppStorage`-bound like `GeneralSettingsView`, and for the same reason:
 /// the values are read live by the candidate-window router on every show, so
@@ -28,16 +37,69 @@ struct AppearanceSettingsView: View {
     @AppStorage(SettingsStore.Keys.candidateLayout.name)
     private var candidateLayout = SettingsStore.Keys.candidateLayout.defaultValue
 
-    @AppStorage(SettingsStore.Keys.candidateSize.name)
-    private var candidateSize = SettingsStore.Keys.candidateSize.defaultValue
-
     @AppStorage(SettingsStore.Keys.candidateDisplayMode.name)
     private var candidateDisplayMode = SettingsStore.Keys.candidateDisplayMode.defaultValue
 
+    @AppStorage(SettingsStore.Keys.primaryFontSize.name)
+    private var primaryFontSize = SettingsStore.Keys.primaryFontSize.defaultValue
+
+    @AppStorage(SettingsStore.Keys.secondaryFontSize.name)
+    private var secondaryFontSize = SettingsStore.Keys.secondaryFontSize.defaultValue
+
+    /// Nil while untouched — the native value, which the row shows.
+    @AppStorage(SettingsStore.Keys.candidatePadding.name)
+    private var padding: Int?
+
+    @AppStorage(SettingsStore.Keys.candidateCornerRadius.name)
+    private var cornerRadius: Int?
+
+    @AppStorage(SettingsStore.Keys.candidateHighlightFill.name)
+    private var highlightFill: Int?
+
+    @AppStorage(SettingsStore.Keys.candidateColorTheme.name)
+    private var colorTheme = SettingsStore.Keys.candidateColorTheme.defaultValue
+
+    @AppStorage(SettingsStore.Keys.isCandidateBackgroundTranslucent.name)
+    private var isBackgroundTranslucent = SettingsStore.Keys.isCandidateBackgroundTranslucent.defaultValue
+
+    @AppStorage(SettingsStore.Keys.candidateTextColor.name)
+    private var textColor = SettingsStore.Keys.candidateTextColor.defaultValue
+
+    @AppStorage(SettingsStore.Keys.candidateSelectedTextColor.name)
+    private var selectedTextColor = SettingsStore.Keys.candidateSelectedTextColor.defaultValue
+
+    @AppStorage(SettingsStore.Keys.candidateBackgroundColor.name)
+    private var backgroundColor = SettingsStore.Keys.candidateBackgroundColor.defaultValue
+
+    @AppStorage(SettingsStore.Keys.candidateSelectedBackgroundColor.name)
+    private var selectedBackgroundColor = SettingsStore.Keys.candidateSelectedBackgroundColor.defaultValue
+
+    /// What the user typed into the try field. Not a setting: it is there for
+    /// the input method to compose into, so the real candidate window is the
+    /// sample.
+    @State private var sample = ""
+
     var body: some View {
+        // The native values the untouched number rows show, from the sizes
+        // alone: a UserDefaults read and arithmetic per render, no typeface
+        // resolved — the pane re-renders on every stepper click and color
+        // drag (`nativeMetrics`).
+        let metrics = nativeMetrics
         Form {
-            // The mode selector leads the pane's one group, drawn like every
-            // row under it: three named, mutually exclusive choices are a
+            Section {
+                // The placeholder is the PROMPT: in a grouped form a text
+                // field's title is its row label, which `labelsHidden` hides
+                // along with the only words the field had. The settings window
+                // is the input method's own process, and composition does reach
+                // this field there — checked on device 2026-11-30.
+                TextField(text: $sample, prompt: Text(language.string(.desktopAppearanceTryPlaceholder))) {
+                    EmptyView()
+                }
+                .labelsHidden()
+            }
+
+            // The mode selector leads the pane's window group, drawn like every
+            // pop-up under it: three named, mutually exclusive choices are a
             // pop-up menu (Apple HIG, Pop-up Buttons).
             Section {
                 Picker(selection: $appearanceMode) {
@@ -62,25 +124,10 @@ struct AppearanceSettingsView: View {
                         selectedOptionKey: candidateLayout.labelKey,
                     )
                 }
-                // One pop-up sizes the whole window — text and air together —
-                // over five named steps, beside the window layout it sizes
-                // (USER 2026-09-23: one knob, five steps; a pop-up like the
-                // rows around it, not a slider).
-                Picker(selection: $candidateSize) {
-                    ForEach(CandidateSizeChoice.allCases, id: \.self) { size in
-                        Text(language.string(size.labelKey)).tag(size)
-                    }
-                } label: {
-                    SettingsRowLabel(
-                        titleKey: .desktopCandidateWindowSize,
-                        selectedOptionKey: candidateSize.labelKey,
-                    )
-                }
-                // What each cell shows, after the window rows: both
-                // scripts side by side (today's rendering), each script as its
-                // own adjacent cell, or the romanization alone. Bound like the rows around
-                // it — the open bar re-renders on the write
-                // (`TaigiInputController`), the next one reads it live.
+                // What each cell shows: both scripts side by side, each script
+                // as its own adjacent cell, or the romanization alone. The open
+                // bar re-renders on the write (`TaigiInputController`), the next
+                // one reads it live.
                 Picker(selection: $candidateDisplayMode) {
                     Text(language.string(.settingsCandidateDisplayModeSideBySide))
                         .tag(CandidateDisplayMode.sideBySide)
@@ -92,6 +139,83 @@ struct AppearanceSettingsView: View {
                     SettingsRowLabel(
                         titleKey: .settingsCandidateDisplayMode,
                         selectedOptionKey: candidateDisplayMode.displayNameKey,
+                    )
+                }
+                AppearanceNumberRow(
+                    titleKey: .desktopHanjiFontSize,
+                    value: $primaryFontSize,
+                    range: CandidateAppearance.fontSizeRange,
+                )
+                AppearanceNumberRow(
+                    titleKey: .desktopRomanFontSize,
+                    value: $secondaryFontSize,
+                    range: CandidateAppearance.fontSizeRange,
+                )
+                AppearanceNumberRow(
+                    titleKey: .desktopCandidateWindowPadding,
+                    value: binding($padding, defaultingTo: Self.inChromeRange(Int(metrics.horizontalPadding))),
+                    range: CandidateAppearance.chromeRange,
+                )
+                AppearanceNumberRow(
+                    titleKey: .desktopCandidateCornerRadius,
+                    value: binding($cornerRadius, defaultingTo: Self.nativeCornerRadius(of: metrics)),
+                    range: CandidateAppearance.chromeRange,
+                )
+                // A pop-up, not a number row like its neighbours: the native
+                // highlight — Sequoia's square row bar, Tahoe's hairline pill —
+                // is none of the five steps (each insets and rounds it
+                // concentrically with the window), so it is a choice of its own
+                // rather than a step the row would misstate and could not
+                // return to.
+                // A hand-edited fill between steps shows as its nearest step,
+                // so the pop-up never shows a blank selection.
+                Picker(selection: Binding(
+                    get: {
+                        highlightFill.map {
+                            CandidateHighlightFillStep.storedValue(forStep: CandidateHighlightFillStep.step(forStored: $0))
+                        }
+                    },
+                    set: { highlightFill = $0 },
+                )) {
+                    Text(language.string(.themePaletteDefault)).tag(Int?.none)
+                    ForEach(Array(CandidateHighlightFillStep.range), id: \.self) { step in
+                        Text(verbatim: String(step))
+                            .tag(Int?.some(CandidateHighlightFillStep.storedValue(forStep: step)))
+                    }
+                } label: {
+                    SettingsRowLabel(titleKey: .desktopCandidateHighlightFill)
+                }
+            }
+
+            Section {
+                Picker(selection: Binding(
+                    get: { colorTheme },
+                    set: { SettingsStore().applyCandidateColorTheme($0) },
+                )) {
+                    ForEach(CandidateColorTheme.allCases, id: \.self) { theme in
+                        Text(language.string(theme.labelKey)).tag(theme)
+                    }
+                } label: {
+                    SettingsRowLabel(titleKey: .desktopCandidateColorTheme, selectedOptionKey: colorTheme.labelKey)
+                }
+                // Any theme but Default, which is the material already.
+                if colorTheme != .default {
+                    Toggle(isOn: $isBackgroundTranslucent) {
+                        SettingsRowLabel(titleKey: .desktopCandidateTranslucentBackground)
+                    }
+                }
+                if colorTheme == .custom {
+                    colorRow(.desktopCandidateTextColor, SettingsStore.Keys.candidateTextColor, $textColor)
+                    colorRow(
+                        .desktopCandidateSelectedTextColor,
+                        SettingsStore.Keys.candidateSelectedTextColor,
+                        $selectedTextColor,
+                    )
+                    colorRow(.desktopCandidateBackgroundColor, SettingsStore.Keys.candidateBackgroundColor, $backgroundColor)
+                    colorRow(
+                        .desktopCandidateSelectedBackgroundColor,
+                        SettingsStore.Keys.candidateSelectedBackgroundColor,
+                        $selectedBackgroundColor,
                     )
                 }
             }
@@ -106,6 +230,69 @@ struct AppearanceSettingsView: View {
         .formStyle(.grouped)
     }
 
+    /// A stored-or-native number as one binding: reads the stored value, or
+    /// `fallback` — the native value on screen — while none is stored; writes
+    /// store it, which is the step away from native.
+    private func binding(_ stored: Binding<Int?>, defaultingTo fallback: Int) -> Binding<Int> {
+        Binding(
+            get: { stored.wrappedValue ?? fallback },
+            set: { stored.wrappedValue = $0 },
+        )
+    }
+
+    /// The window's geometry at the stored sizes and the system font, for the
+    /// native padding and radius. The typefaces are left out on purpose: they
+    /// cost a Core Text lookup per render, and move the native radius only
+    /// for a face the user brought whose line box outgrows its point size —
+    /// a capsule a point or so rounder than the row then reads. Resolved for
+    /// the cells the display mode shows, as the window resolves them
+    /// (`CandidateMetrics.forContent(hasAnnotations:)`): only Hanji–Romanization
+    /// Pairing has a second line, so the others round an inline row.
+    private var nativeMetrics: CandidateMetrics {
+        CandidateMetrics(
+            appearance: SettingsStore().candidateAppearance,
+            cellArrangement: candidateLayout.cellArrangement,
+        )
+        .forContent(hasAnnotations: candidateDisplayMode == .sideBySide)
+    }
+
+    /// The radius the native window rounds to now, as the row shows it.
+    private static func nativeCornerRadius(of metrics: CandidateMetrics) -> Int {
+        inChromeRange(Int(metrics.containerCornerRadius(for: CandidateWindowStyle.systemStyle).rounded()))
+    }
+
+    /// A native value held to what the padding and radius rows allow: the
+    /// padding that follows a 48pt primary size is past their top.
+    private static func inChromeRange(_ value: Int) -> Int {
+        min(max(value, CandidateAppearance.chromeRange.lowerBound), CandidateAppearance.chromeRange.upperBound)
+    }
+
+    /// One of Custom's four color rows, bound to its `#RRGGBB` key. A stored
+    /// value that is not six hex digits shows as the key's default — the
+    /// color the candidate window paints for it (`SettingsStore
+    /// .customCandidateColors`).
+    private func colorRow(_ titleKey: StringKey, _ key: SettingsKey<String>, _ stored: Binding<String>) -> some View {
+        ColorPicker(
+            selection: Binding(
+                get: {
+                    let rgb = CandidateColors.rgb(fromStored: stored.wrappedValue)
+                        ?? CandidateColors.rgb(fromStored: key.defaultValue) ?? 0
+                    return Color(nsColor: CandidateColors.color(rgb))
+                },
+                set: { color in
+                    guard let srgb = NSColor(color).usingColorSpace(.sRGB) else { return }
+                    let channel = { (value: CGFloat) in UInt32((min(max(value, 0), 1) * 255).rounded()) }
+                    let rgb = channel(srgb.redComponent) << 16 | channel(srgb.greenComponent) << 8
+                        | channel(srgb.blueComponent)
+                    stored.wrappedValue = CandidateColors.stored(rgb)
+                },
+            ),
+            supportsOpacity: false,
+        ) {
+            SettingsRowLabel(titleKey: titleKey)
+        }
+    }
+
     /// Puts the whole pane back to what a fresh install renders with.
     ///
     /// The `@AppStorage` bindings above repaint on their own: removing a key
@@ -113,5 +300,28 @@ struct AppearanceSettingsView: View {
     /// to the default it was declared with.
     private func restoreDefaults() {
         SettingsStore().resetAppearanceSettings()
+    }
+}
+
+/// A number row: the title, the value, and a stepper beside it — the macOS
+/// counterpart of the Linux pane's spin rows.
+private struct AppearanceNumberRow: View {
+    let titleKey: StringKey
+    @Binding var value: Int
+    let range: ClosedRange<Int>
+
+    var body: some View {
+        LabeledContent {
+            HStack(spacing: 4) {
+                Text(verbatim: String(value))
+                    .monospacedDigit()
+                Stepper(value: $value, in: range) {
+                    EmptyView()
+                }
+                .labelsHidden()
+            }
+        } label: {
+            SettingsRowLabel(titleKey: titleKey)
+        }
     }
 }

@@ -869,7 +869,8 @@ fn is_style_word(word: &str) -> bool {
     )
 }
 
-/// The five highlight steps, stored as the window's 0–100 fill.
+/// The five highlight steps, stored as the window's 0–100 fill. macOS keeps a
+/// Swift twin: `CandidateAppearance.swift` `CandidateHighlightFillStep`.
 fn fill_step(stored: i64) -> i64 {
     const STEPS: [i64; 5] = [0, 25, 50, 75, 100];
     let stored = stored.clamp(0, 100);

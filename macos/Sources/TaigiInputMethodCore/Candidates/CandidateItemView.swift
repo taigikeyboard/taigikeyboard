@@ -23,9 +23,14 @@ import AppKit
 final class CandidateItemView: NSView {
     let style: CandidateWindowStyle
     private let metrics: CandidateMetrics
-    /// Tahoe's highlight: a separate view under the labels, so the cell's own
-    /// layer can stay untouched. Nil on Sequoia.
+    /// The inset highlight — Tahoe's pill, or either generation's under a
+    /// stored highlight fill: a separate view under the labels, so the cell's
+    /// own layer can stay untouched. Nil where the highlight paints the whole
+    /// cell, Sequoia's native row bar (`CandidateMetrics.highlightInset(for:)`).
     private var highlightView: NSView?
+    /// How strong a themed window draws its digit and second script against
+    /// its text color — about the system secondary label's weight.
+    private static let themedSecondaryTextAlpha: CGFloat = 0.7
 
     private let indexLabel = NSTextField(labelWithString: "")
     private let candidateLabel = NSTextField(labelWithString: "")
@@ -133,7 +138,7 @@ final class CandidateItemView: NSView {
         translatesAutoresizingMaskIntoConstraints = true
         wantsLayer = true
 
-        if style == .tahoe {
+        if metrics.highlightInset(for: style) != nil {
             let highlight = NSView()
             highlight.wantsLayer = true
             highlight.isHidden = true
@@ -145,11 +150,13 @@ final class CandidateItemView: NSView {
         indexLabel.alignment = .center
         indexLabel.translatesAutoresizingMaskIntoConstraints = false
 
-        candidateLabel.font = metrics.candidateFont
+        // The Hanji-led pair until the first `configure` names the cell, which
+        // sets each line's face by the script it carries.
+        candidateLabel.font = metrics.fontSelection.font(ofSize: metrics.candidateFontSize)
         candidateLabel.lineBreakMode = .byTruncatingTail
         candidateLabel.translatesAutoresizingMaskIntoConstraints = false
 
-        annotationLabel.font = metrics.annotationFont
+        annotationLabel.font = metrics.romanFontSelection.font(ofSize: metrics.annotationFontSize)
         annotationLabel.lineBreakMode = .byTruncatingTail
         annotationLabel.translatesAutoresizingMaskIntoConstraints = false
 
@@ -208,14 +215,22 @@ final class CandidateItemView: NSView {
         annotationZeroWidthConstraint = zeroWidth
         primaryColumnWidthConstraint = columnWidth
 
+        // The larger line is centred and the other sits on its baseline: the
+        // larger one's box holds the smaller's, so the pair stays inside the
+        // row `CandidateMetrics.itemHeight` sizes from the larger size. A
+        // secondary size at or below the primary — every former size step —
+        // centres the candidate, as the cell always did.
+        let annotationLeads = metrics.annotationFontSize > metrics.candidateFontSize
+        let centred = annotationLeads ? annotationLabel : candidateLabel
+        let following = annotationLeads ? candidateLabel : annotationLabel
         NSLayoutConstraint.activate([
             candidateLabel.leadingAnchor.constraint(
                 equalTo: indexLabel.trailingAnchor, constant: metrics.indexCandidateGap,
             ),
-            candidateLabel.centerYAnchor.constraint(equalTo: centerYAnchor),
+            centred.centerYAnchor.constraint(equalTo: centerYAnchor),
             columnWidth,
             gap,
-            annotationLabel.firstBaselineAnchor.constraint(equalTo: candidateLabel.firstBaselineAnchor),
+            following.firstBaselineAnchor.constraint(equalTo: centred.firstBaselineAnchor),
             trailing,
         ])
     }
@@ -291,6 +306,18 @@ final class CandidateItemView: NSView {
     func configure(_ cell: CandidateCellContent) {
         candidateLabel.stringValue = cell.text
         annotationLabel.stringValue = cell.annotation ?? ""
+        // Per cell, because which script leads can change from one cell to
+        // the next (a one-script cell is read by its text), and the two
+        // scripts can be set in two typefaces. The font compares equal when
+        // nothing changed, so the common case dirties no layout.
+        let candidateFont = metrics.candidateFont(for: cell)
+        if candidateLabel.font != candidateFont {
+            candidateLabel.font = candidateFont
+        }
+        let annotationFont = metrics.annotationFont(for: cell)
+        if annotationLabel.font != annotationFont {
+            annotationLabel.font = annotationFont
+        }
 
         // Reconfigured rather than rebuilt: cells are recycled across pages and
         // across renumbering, so a cell that had an annotation and now has none
@@ -351,24 +378,39 @@ final class CandidateItemView: NSView {
         }
     }
 
-    /// Places the Tahoe highlight and rounds it concentrically with the window
-    /// (`CandidateMetrics.tahoeHighlightCornerRadius`). Sequoia never reaches
-    /// here — it builds no highlight view and paints the whole cell instead.
+    /// Places the inset highlight and rounds it concentrically with the window
+    /// (`CandidateMetrics.highlightCornerRadius(for:)`). Native Sequoia never
+    /// reaches here — it builds no highlight view and paints the whole cell
+    /// instead.
     /// Held to the frame the cell was actually given rather than to the
     /// metrics' item height, which is what the layouts place cells at but not
     /// what a future one has to.
     private func layoutHighlight(_ highlight: NSView) {
-        let inset = bounds.insetBy(dx: metrics.tahoeHighlightInset, dy: metrics.tahoeHighlightInset)
+        let amount = metrics.highlightInset(for: style) ?? 0
+        let inset = bounds.insetBy(dx: amount, dy: amount)
         highlight.frame = inset
         highlight.layer?.cornerRadius = CandidateMetrics.cornerRadius(
-            metrics.tahoeHighlightCornerRadius, fitting: inset.size,
+            metrics.highlightCornerRadius(for: style), fitting: inset.size,
         )
     }
 
     private func updateAppearance() {
-        indexLabel.textColor = isHighlighted ? .white : .secondaryLabelColor
-        candidateLabel.textColor = isHighlighted ? .white : .labelColor
-        annotationLabel.textColor = isHighlighted ? .white : .secondaryLabelColor
+        if let colors = metrics.appearance.colors {
+            // A theme names two text colors. Off the highlight, the digit and
+            // the second script take the plain one at the secondary label's
+            // weight, so they still read as quieter than the candidate; on it,
+            // every label takes the highlighted color whole, as the native
+            // window draws them all white.
+            let text = CandidateColors.color(isHighlighted ? colors.selectedText : colors.text)
+            let secondary = isHighlighted ? text : text.withAlphaComponent(Self.themedSecondaryTextAlpha)
+            indexLabel.textColor = secondary
+            candidateLabel.textColor = text
+            annotationLabel.textColor = secondary
+        } else {
+            indexLabel.textColor = isHighlighted ? .white : .secondaryLabelColor
+            candidateLabel.textColor = isHighlighted ? .white : .labelColor
+            annotationLabel.textColor = isHighlighted ? .white : .secondaryLabelColor
+        }
 
         guard isHighlighted else {
             if let highlightView {
