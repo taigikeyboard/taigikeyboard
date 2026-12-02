@@ -168,18 +168,30 @@ struct AppearanceSettingsView: View {
                     ),
                     unitKey: .desktopUnitPoints,
                 )
-                // Steps 1–5, as the Linux row offers them; a hand-edited fill
-                // between steps shows as its nearest step. No unit: a step is
-                // not a length.
-                AppearanceNumberRow(
-                    titleKey: .desktopCandidateHighlightFill,
-                    value: Binding(
-                        get: { highlightFill.map(CandidateHighlightFillStep.step(forStored:)) },
-                        set: { highlightFill = $0.map(CandidateHighlightFillStep.storedValue(forStep:)) },
-                    ),
-                    range: CandidateHighlightFillStep.range,
-                    nativeValue: Self.nativeFillStep(of: native),
-                )
+                // A pop-up, Default first: a flat list of mutually exclusive
+                // choices with a default selection (HIG, Pop-up buttons). The
+                // native highlight — Sequoia's square row bar, Tahoe's hairline
+                // pill — is none of the five steps (each insets and rounds it
+                // concentrically with the window), so it is a choice of its own
+                // rather than a number the row would misstate and could not
+                // step back to. A hand-edited fill between steps shows as its
+                // nearest step, so the pop-up never shows a blank selection.
+                Picker(selection: Binding(
+                    get: {
+                        highlightFill.map {
+                            CandidateHighlightFillStep.storedValue(forStep: CandidateHighlightFillStep.step(forStored: $0))
+                        }
+                    },
+                    set: { highlightFill = $0 },
+                )) {
+                    Text(language.string(.themePaletteDefault)).tag(Int?.none)
+                    ForEach(Array(CandidateHighlightFillStep.range), id: \.self) { step in
+                        Text(verbatim: String(step))
+                            .tag(Int?.some(CandidateHighlightFillStep.storedValue(forStep: step)))
+                    }
+                } label: {
+                    SettingsRowLabel(titleKey: .desktopCandidateHighlightFill)
+                }
             }
 
             Section {
@@ -242,16 +254,6 @@ struct AppearanceSettingsView: View {
         )
         return CandidateMetrics(appearance: appearance, cellArrangement: candidateLayout.cellArrangement)
             .forContent(hasAnnotations: candidateDisplayMode == .sideBySide)
-    }
-
-    /// The step nearest the native highlight: how much of the cell's air its
-    /// inset leaves, as a fill — Sequoia's whole-cell bar is 100, Tahoe's
-    /// hairline pill a little less.
-    private static func nativeFillStep(of metrics: CandidateMetrics) -> Int {
-        let air = metrics.verticalPadding / 2
-        let inset = metrics.highlightInset(for: CandidateWindowStyle.systemStyle) ?? 0
-        let fill = air > 0 ? 100 - Int((inset / air * 100).rounded()) : 100
-        return CandidateHighlightFillStep.step(forStored: fill)
     }
 
     private static func inRange(_ value: Int, _ range: ClosedRange<Int>) -> Int {
