@@ -72,7 +72,7 @@ const FALLBACK_MAXIMUM_WINDOW_WIDTH: f32 = 640.0;
 /// Our drawn scroller (overlay style): its width and the gap to the text.
 const SCROLLER_WIDTH: f32 = 12.0;
 /// `ControlCornerRadius`: what Windows 11 rounds a list's selection to.
-/// The Mac's own value here was 6 (`CandidateBasePanel.sequoiaCornerRadius`).
+/// The Mac's own value here was 6 (`CandidateMetrics.sequoiaCornerRadius`).
 const CORNER_RADIUS: f32 = 4.0;
 /// `OverlayCornerRadius`: what Windows 11 rounds a flyout to, and what
 /// `DWMWCP_ROUND` already clips this window to — the stroke follows that

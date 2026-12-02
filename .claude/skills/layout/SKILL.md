@@ -313,7 +313,7 @@ Only when the maintainer names macOS. No IME install: installing the dev build r
 2. `TAIGI_LAYOUT_SHOTS=<scratchpad>/macos-shots swift test --package-path macos --filter LayoutSimTests`. The terminal needs Screen Recording permission; shots come out at the main display's scale. `make macos-libs` first when `desktop/` / `macos/crates/` changed (stale-artifact gate).
 3. Also `swift test --package-path macos --filter 'CandidatePanelPositioningTests|CandidateMetricsTests|ExpandedGridLayoutTests|HorizontalPageLayoutTests|CandidateElasticWidthTests|VerticalExpandableCandidatePanelTests'`.
 
-Settings are `UserDefaults.standard` keys with the desktop spellings (`SettingsStore.Keys`): `candidateLayout`, `candidateTextSize` (Swift `Keys.candidateSize`; `"13"` … `"23"`), `fontType`, `candidateDisplayMode`, `inputMode`. The test restores every key it touches (`clearSettingRestoredAtTeardown`).
+Settings are `UserDefaults.standard` keys with the desktop spellings (`SettingsStore.Keys`): `candidateLayout`, `hanjiFontSize` / `romanFontSize` (Int points, Swift `Keys.primaryFontSize` / `Keys.secondaryFontSize`; size `13` / `17` / `23` = `13`+`11` / `17`+`15` / `23`+`20`, the retired ladder's steps), `fontType`, `candidateDisplayMode`, `inputMode`. The test restores every key it touches (`clearSettingRestoredAtTeardown`).
 
 ### 9.2 Matrix and kinds
 

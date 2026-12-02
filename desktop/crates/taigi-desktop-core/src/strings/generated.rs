@@ -1329,7 +1329,7 @@ fn tailo(key: StringKey) -> Option<&'static str> {
         StringKey::DesktopRomanFont => "Lô-má-jī jī-hîng",
         StringKey::DesktopCandidateCornerRadius => "Înn-kak",
         StringKey::DesktopCandidateWindowPadding => "Suán-jī-thang tshùn-tshioh",
-        StringKey::DesktopCandidateHighlightFill => "Hāu-suán té sik tshùn-tshioh",
+        StringKey::DesktopCandidateHighlightFill => "Hāu-suán té-sik tshùn-tshioh",
         StringKey::DesktopCandidateColorTheme => "Sik-tshái tsú-tê",
         StringKey::DesktopCandidateTextColor => "Bûn-jī sik-tsuí",
         StringKey::DesktopCandidateSelectedTextColor => "Hāu-suán bûn-jī sik-tsuí",
