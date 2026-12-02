@@ -126,7 +126,14 @@ ANDROID_SERIAL=emulator-5554 android/gradlew -p android :app:connectedDebugAndro
   -Pandroid.testInstrumentationRunnerArguments.class=com.siansiansu.taigikeyboard.ime.text.candidates.CandidateLineStyleTest,com.siansiansu.taigikeyboard.ime.text.overlays.CandidateOverlayLayoutTest,com.siansiansu.taigikeyboard.ime.text.overlays.SymbolOverlayLayoutTest,com.siansiansu.taigikeyboard.ime.core.TaigiKeyboardFullscreenTest
 ```
 
-Never run the whole `connectedDebugAndroidTest`: `RustEngineBridgeTest` needs the dev `.so` with the panic injector. Results: `android/app/build/outputs/androidTest-results/connected/debug/TEST-*.xml`.
+Once per run, on one device, the real-engine round-trip — the only Android test that goes through the linked `.so` (either variant, dev or release):
+
+```sh
+ANDROID_SERIAL=emulator-5554 android/gradlew -p android :app:connectedDebugAndroidTest \
+  -Pandroid.testInstrumentationRunnerArguments.class=com.siansiansu.taigikeyboard.engine.RustEngineBridgeTest
+```
+
+Results: `android/app/build/outputs/androidTest-results/connected/debug/TEST-*.xml`.
 
 ### 5.6 What to check in each screenshot
 

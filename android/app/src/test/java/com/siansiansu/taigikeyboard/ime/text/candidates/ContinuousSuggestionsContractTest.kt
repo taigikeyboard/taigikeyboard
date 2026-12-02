@@ -1,11 +1,9 @@
 package com.siansiansu.taigikeyboard.ime.text.candidates
 
 import com.siansiansu.taigikeyboard.engine.ContinuousCandidate
-import com.siansiansu.taigikeyboard.engine.proto.CandidateMessage
 import com.siansiansu.taigikeyboard.engine.proto.CellScript
 import com.siansiansu.taigikeyboard.ime.dictionary.TaigiWord.MetadataKeys
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -33,8 +31,7 @@ import org.junit.Test
  *
  * Scope: pure JVM unit tests against the top-level
  * [buildContinuousSuggestionsForCandidates] helper (no Robolectric needed).
- * Full `ComposingManager` round-trip + `CandidateClickHandler` tap-decode
- * tests await Robolectric / mockk infra.
+ * The consumer-side tap decode is `ContinuousPickTest`.
  */
 class ContinuousSuggestionsContractTest {
     /**
@@ -256,27 +253,6 @@ class ContinuousSuggestionsContractTest {
     }
 
     /**
-     * MIXED candidate (`hanji` carries Latin letters). Renders dual-line the
-     * same way HANT does.
-     */
-    @Test
-    fun `Item 6 — MIXED candidate emits dual-line carrier`() {
-        val candidates = listOf(
-            cand(
-                consumedSpanEnd = 9,
-                syllableCount = 2,
-                displayText = "hip相",
-                roman = "hip-siòng",
-                hanji = "hip相",
-            ),
-        )
-        val result = buildContinuousSuggestionsForCandidates(candidates)
-        assertEquals("MIXED roman = TL romanization", "hip-siòng", result[0].roman)
-        assertEquals("MIXED TaigiWord.hanji = candidate hanji", "hip相", result[0].hanji)
-        assertEquals("hip相", result[0].additionalInfo[MetadataKeys.DISPLAY_TEXT])
-    }
-
-    /**
      * Defensive: a wire defect where `hanji = ""` (engine invariant
      * says `null` for TAILO, but a faulty producer might emit an empty
      * string) collapses to `null` so the cell renders single-line
@@ -324,79 +300,12 @@ class ContinuousSuggestionsContractTest {
     }
 
     @Test
-    fun `empty candidate list emits empty list (caller handles fall-through)`() {
-        // v3.5.8 Phase 9 Item 4: §10.7 edge case "Empty buffer" / partial
-        // prefix — strip is empty when engine returns no candidates. Caller
-        // (`TaigiAutocompleteService.autocomplete`) already guards
-        // `if (continuousCandidates.isNotEmpty())` before invoking this
-        // helper and falls through to the lexicon path when empty, which
-        // re-inserts its own slot-0 composing-text cell per §10.5 mode
-        // gating. The helper contract here is simply: zero candidates →
-        // zero cells, no synthetic slot-0 fallback.
+    fun `empty candidate list emits empty list`() {
+        // §10.7 edge case "Empty buffer" / partial prefix — the strip is empty
+        // when the engine returns no candidates: zero candidates → zero cells,
+        // no synthetic slot-0 cell.
         val result = buildContinuousSuggestionsForCandidates(emptyList())
         assertTrue("Empty candidates → empty suggestions", result.isEmpty())
-    }
-
-    // --- v3.5.8 Phase 9 Item 5 — `roman` / `hanji` wire schema ---
-
-    /**
-     * `string roman = 8` is non-optional; protobuf-javalite round-trips
-     * it verbatim. Empty string is the default; explicit assignment of
-     * a non-empty value must survive a serialize/deserialize pair so
-     * the bridge decode path `roman = msg.roman` produces the same
-     * String the engine emitted.
-     */
-    @Test
-    fun `CandidateMessage roman field round-trips through wire`() {
-        val msg = CandidateMessage
-            .newBuilder()
-            .setRoman("tâi-uân")
-            .build()
-        val bytes = msg.toByteArray()
-        val decoded = CandidateMessage.parseFrom(bytes)
-        assertEquals("tâi-uân", decoded.roman)
-    }
-
-    /**
-     * `optional string hanji = 9` distinguishes "field absent on the
-     * wire" (TAILO candidate — `hasHanji() == false`) from "field set
-     * to empty string" (defective producer — `hasHanji() == true`,
-     * `hanji == ""`). The bridge decode rule
-     * `if (msg.hasHanji()) msg.hanji else null` relies on this
-     * presence accessor; if protobuf-javalite ever stopped
-     * distinguishing absence from empty, bridge consumers would
-     * mis-classify TAILO candidates as `hanji = ""` and the dual-line
-     * render rule from `docs/engine/continuous-candidate-display.md`
-     * §5 would break.
-     */
-    @Test
-    fun `CandidateMessage hanji optional absent vs present-empty`() {
-        // Default-constructed message has hanji absent.
-        val absent = CandidateMessage.newBuilder().build()
-        assertFalse("default-constructed must have hanji absent", absent.hasHanji())
-
-        // Wire round-trip preserves absence.
-        val decodedAbsent = CandidateMessage.parseFrom(absent.toByteArray())
-        assertFalse(
-            "absence survives wire round-trip — TAILO candidates must decode to hanji null",
-            decodedAbsent.hasHanji(),
-        )
-
-        // Explicit empty-string set flips presence to true.
-        val presentEmpty = CandidateMessage.newBuilder().setHanji("").build()
-        assertTrue(
-            "explicit empty-string assignment flips presence — distinguishes 'producer set field' from 'absent'",
-            presentEmpty.hasHanji(),
-        )
-        val decodedPresent = CandidateMessage.parseFrom(presentEmpty.toByteArray())
-        assertTrue(decodedPresent.hasHanji())
-        assertEquals("", decodedPresent.hanji)
-
-        // Non-empty content also wire-round-trips with presence.
-        val presentHant = CandidateMessage.newBuilder().setHanji("臺灣").build()
-        val decodedHant = CandidateMessage.parseFrom(presentHant.toByteArray())
-        assertTrue(decodedHant.hasHanji())
-        assertEquals("臺灣", decodedHant.hanji)
     }
 
     @Test

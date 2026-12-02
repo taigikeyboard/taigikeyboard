@@ -16,8 +16,9 @@ import java.util.concurrent.CopyOnWriteArrayList
 /**
  * D9.2 + D9.4 platform-side acceptance tests for the Rust shared-core FFI on Android.
  *
- * **Requires** the dev `.so` built by `engine/scripts/build-android-libs.sh --dev`
- * (with the `panic-injector` Cargo feature) so `panicForTest` resolves.
+ * Runs against either `.so` variant: the dev build (`engine/scripts/build-android-libs.sh
+ * --dev`, `panic-injector` feature) or the release build `make build` produces. Only T1
+ * differs — see its comment.
  *
  * Keeps the D9.2 lifecycle / FFI-safety tests (T1/T4/T5/T6/T7') plus one
  * result-decode pin per phonetics op shape the Kotlin bridge maps itself.
@@ -92,8 +93,20 @@ class RustEngineBridgeTest {
     // endregion
     // region T1 — panic at FFI
 
-    @Test fun T1_panicForTest_returnsFailInternal_processSurvives() {
-        val response = RustEngineBridge.panicForTestRaw()
+    // The JNI symbol exists only with the `panic-injector` feature
+    // (`engine/android-jni/src/lib.rs` `…_panicForTest`):
+    // - dev `.so`: a real panic fires inside the catch boundary → FAIL_INTERNAL,
+    //   and the process survives.
+    // - release `.so`: the symbol is absent (`build-android-libs.sh` checks with
+    //   `nm`), so the call throws UnsatisfiedLinkError — no injector shipped.
+    // iOS keeps the symbol and no-ops instead (`RustEngineBridgeTests.swift` T1).
+    @Test fun T1_panicForTest_isCaughtOrAbsent_processSurvives() {
+        val response =
+            try {
+                RustEngineBridge.panicForTestRaw()
+            } catch (_: UnsatisfiedLinkError) {
+                return
+            }
         assertNotNull(response)
         assertEquals(ErrorCode.FAIL_INTERNAL, response!!.error)
     }
