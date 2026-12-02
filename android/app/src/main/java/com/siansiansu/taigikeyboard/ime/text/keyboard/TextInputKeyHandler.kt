@@ -497,7 +497,8 @@ internal class TextInputKeyHandler(
             val manager = composingManager ?: return
             val layout = CustomLayout.shown(prefs.activeCustomLayout, prefs.inputMode, prefs.keyboardLayoutType)
             // RefreshCandidates is a no-op on Android: the strip follows the keystroke, as for `tpsKey`.
-            if (manager.isComposing() && layout != null &&
+            if (manager.isComposing() &&
+                layout != null &&
                 manager.tpsCycle(taigikeyboard.compositionRoot.customLayoutTables.cycleRings(layout), ic)
             ) {
                 candidateCoordinator.updateTaigiCandidates()
