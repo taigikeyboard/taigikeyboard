@@ -9,9 +9,10 @@ record: `docs/architecture/linux-roadmap.md`.
 - Linux behaviour is observed only in the dogfood VMs and the `/e2e` run, never on the macOS host. Every PR passes
   `make linux-check` on the macOS host: `cargo test --workspace` in `linux/` (native), `cargo clippy
   --workspace --all-targets -- -D warnings` in `linux/` (native: `zbus` + gtk4-rs + libadwaita
-  from Homebrew), a real cross build of the engine for `x86_64-unknown-linux-gnu` via `cargo zigbuild`
-  (`mise install`; plain `cargo check` stops at the bundled SQLite's C build),
-  `cargo fmt -- --check`, the i18n check. The nightly CI job (`linux-build.yml`, not per PR — run `make linux-check` before a Linux PR) adds the real
+  from Homebrew), a real cross build of the engine for every `LINUX_TARGETS` triple (`x86_64-unknown-linux-gnu`,
+  `aarch64-unknown-linux-gnu`) via `cargo zigbuild` (`mise install`; plain `cargo check` stops at the
+  bundled SQLite's C build), `cargo fmt -- --check`, the i18n check, and `check-cpp` (syntax-checks
+  the Fcitx5 addon against `references/fcitx5` headers; skipped when the clone is absent). The nightly CI job (`linux-build.yml`, not per PR — run `make linux-check` before a Linux PR) adds the real
   Linux build, the daemon smoke and the `.deb` (`make -C linux deb`). These gates prove compilation and the wire's
   first contract, not behaviour — behaviour is the dogfood run-book's job. Never claim "works
   on Linux".
@@ -46,7 +47,7 @@ record: `docs/architecture/linux-roadmap.md`.
 - No `libibus`, no GObject in the Rust crates of `linux/`. The settings window
   (`taigikeyboard-settings`, GTK 4 + libadwaita) is the one crate that links a system C library;
   `taigikeyboard-ibus` and `taigi-linux-ffi` must build on the macOS host and cross-build for
-  `x86_64-unknown-linux-gnu` (`linux/Makefile` `check-target`). The ONE crate allowed `unsafe` is
+  every `LINUX_TARGETS` triple (`linux/Makefile` `check-target`). The ONE crate allowed `unsafe` is
   `taigi-linux-ffi` (the C ABI the Fcitx5 addon calls), one `// SAFETY:` line per call,
   `catch_unwind` at every exported function. The Fcitx5 addon itself (`linux/fcitx5/`, C++) is
   built only in the VM and on the Ubuntu CI job; it composes nothing — every effect comes back

@@ -322,7 +322,7 @@ The extension draws the page's own candidate panel (`panel.js`, `style.css` with
 
 1. `make -C web extension extension-fixtures` (stages `web/target/extension/` and `web/target/extension-fixtures/`; `make -C web build` first on a clean tree).
 2. Write a temporary `web/extension/e2e/layout-sim.spec.mjs` (never committed; delete it at the end) on `web/extension/e2e/helpers.mjs`: `test` (the extension in a persistent context, its `worker`), `openTyping(context, worker, page, url, selector)`, `overlay` / `preedit` / `candidates` / `chip`. Settings go in before `openTyping`: `worker.evaluate(() => chrome.storage.sync.set({ "taigi.settings": JSON.stringify({ revision: 1, values: { candidateLayout, candidateTextSize } }) }))` (pattern: `strict.spec.mjs`). Type the §1 sentences as §1 does (toneless words, arrows on the second word of a clause, Space, Enter), read the sentences from the corpus at run time the way `web/layout-sim/sentences.mjs` does, and screenshot the page after every word.
-3. `npx playwright test --config web/extension/playwright.config.mjs layout-sim` — port 4174, output `web/test-results/extension/`. Same port and `test-results/` cautions as §1: never run `make -C web e2e` or `extension-e2e` alongside.
+3. From `web/` (Playwright lives in `web/node_modules`, as `web/Makefile` `extension-e2e` runs it): `npx playwright test --config extension/playwright.config.mjs layout-sim` — port 4174, output `web/test-results/extension/`. Same port and `test-results/` cautions as §1: never run `make -C web e2e` or `extension-e2e` alongside.
 
 ### 10.2 Matrix
 

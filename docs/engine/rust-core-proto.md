@@ -48,7 +48,7 @@ Panic catching, the request-size cap, locking, the error channel and the other e
 | Tag | Slice | `.proto` | Request message | Ops |
 |---|---|---|---|---|
 | 10 | Phonetics | `phonetics.proto` | `PhoneticsRequest` | 6 |
-| 11 | Composing | `composing.proto` | `ComposingRequest` | 16 |
+| 11 | Composing | `composing.proto` | `ComposingRequest` | 17 |
 | 12 | Lexicon | `lexicon.proto` | `LexiconRequest` | 2 |
 | 13 | NextWord | `nextword.proto` | `NextWordRequest` | 8 |
 | 14 | Case | `case.proto` | `CaseRequest` (field `case_transform` — `case` is a Swift keyword) | 2 |
@@ -89,7 +89,7 @@ Each slice dispatches on its own `oneof method` and answers through `oneof resul
 
 ## 8. Composing slice
 
-[`composing.proto`](../../engine/protos/proto/composing.proto) — `ComposingRequest.oneof method`, 16 ops:
+[`composing.proto`](../../engine/protos/proto/composing.proto) — `ComposingRequest.oneof method`, 17 ops:
 
 | Tags | Group | Ops |
 |---|---|---|

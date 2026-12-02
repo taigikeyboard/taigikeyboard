@@ -8,7 +8,7 @@ The cross-platform behavior contract every Rust slice and platform change must p
 
 **Implementation pointer**: most "Scope" lines below name the Rust crate that owns the behavior plus the cross-platform bridge call. Where a behavior is partly platform-side (UI / OS backup policy / KeyboardKit / IME glue), both halves are listed. The user-data SQLite stores are engine-owned (`engine/userdata`, `docs/architecture/user-data-engine-roadmap.md`).
 
-**Test references**: each invariant ends with one or more `INVARIANT_*` test-case labels. Rust slices wire labels into `engine/<crate>/tests/`; platform tests cover bridge + integration paths. `Sn` labels below name device acceptance items from the retired dogfood checklist (last version: `git show 257b2c4da:docs/architecture/dogfood-checklist.md`).
+**Test references**: each invariant ends with one or more `INVARIANT_*` test-case labels. Rust slices wire labels into `engine/<crate>/tests/` or the crate's `src/` unit tests; platform tests cover bridge + integration paths. `Sn` labels below name device acceptance items from the retired dogfood checklist (last version: `git show 257b2c4da:docs/architecture/dogfood-checklist.md`).
 
 **Drift policy**: if any two of the five platforms diverge on an invariant, treat the divergence as a regression — open an issue, do not adjust this doc to match the code. UI-only invariants name the platforms they bind.
 
@@ -130,7 +130,7 @@ The cross-platform behavior contract every Rust slice and platform change must p
 
 **Why**: TPS mode shares the same candidate/scoring pipeline as POJ/TL. Divergent TPS conversion between platforms means the same keystroke shows different candidates.
 
-**Scope**: Rust `engine/phonetics::tps` + `tps_adjust` + `api`. A candidate cell's TPS text arrives as `CandidateMessage.tps_text`; the key-level adjust runs inside the composing `TpsKey` op. `phonetics::api::tl_numeric_to_tps`, `phonetics::api::contains_tps` and the TPS → TL direction (`phonetics::tps_to_tl`, consumed by `composing::continuous` for per-span conversion) are Rust-internal only. No platform-side TPS converter exists.
+**Scope**: Rust `engine/phonetics::tps` + `tps_adjust` + `api`. A candidate cell's TPS text arrives as `CandidateMessage.tps_text`; the key-level adjust runs inside the composing `TpsKey` op. `phonetics::api::tl_numeric_to_tps`, `phonetics::api::contains_tps` and the TPS → TL direction (`phonetics::tps_to_tl`) are Rust-internal only; `composing::continuous` does not convert TPS — it walks the same shadow → lattice path as TL / POJ (`engine/composing/src/continuous/mod.rs`). No platform-side TPS converter exists.
 
 **Corner cases**:
 - The TPS input adjuster (`phonetics::tps_adjust`) reorders initial/medial/final before conversion; round-trip must account for adjuster output, not raw keystrokes.
@@ -626,7 +626,7 @@ A continuous-input candidate commit records the **candidate's canonical TL** as 
 
 **Scope**: engine `composing` (proto + `RawCandidate.canonical_tl` + `NailedSegment.association_tl` + `commit_continuous`) and `lexicon` (candidate construction); platform round-trip is iOS / Android tap metadata.
 
-**Platform sites**: iOS `RustEngineBridge+Composing.swift` (`ContinuousCandidate.canonicalTl`, `composingCommitContinuous(associationTl:)`) + `TaigiAutocompleteService.swift` + `ActionHandler+Suggestions.swift` + `ComposingManager.swift`. Android `ComposingBridge.kt` + `TaigiAutocompleteService.kt` + `TaigiWord.MetadataKeys.CANONICAL_TL` + `CandidateClickHandler.kt` + `ComposingManager.kt`.
+**Platform sites**: iOS `RustEngineBridge+Composing.swift` (`ContinuousCandidate.canonicalTl`, `composingCommitContinuous(_:settings:generation:nextWordContext:)` with `ContinuousPick.associationTl`) + `TaigiAutocompleteService.swift` + `ActionHandler+Suggestions.swift` + `ComposingManager.swift`. Android `ComposingBridge.kt` + `TaigiAutocompleteService.kt` + `TaigiWord.MetadataKeys.CANONICAL_TL` + `CandidateClickHandler.kt` + `ComposingManager.kt`.
 
 **Tests**: engine `lexicon/src/continuous/` (`record_to_candidate` / `custom_entry_to_candidate` canonical_tl), `composing/src/continuous/recase.rs` (`poj_render_rewrites_roman_but_preserves_canonical_tl`), `composing/src/requests.rs` (`raw_to_proto_candidate` propagation), `composing/tests/continuous_phase.rs` (`bug1_*` assert `nw.roman` == canonical TL). iOS `RustEngineBridgeContinuousTests.swift` + `TaigiAutocompleteServiceContinuousTests.swift`. Android `ContinuousSuggestionsContractTest.kt`. Dogfood **S11**, **S12**.
 
