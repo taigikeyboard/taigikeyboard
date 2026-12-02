@@ -1,8 +1,8 @@
 # Custom Layouts — Roadmap
 
 > **Type**: Design record (phases 1–6 done) + live roadmap (phases 7–10, sharing)
-> **Keywords**: `custom layout`, `layout editor`, `romanization keyboard`, `Layout tab`, `layout sharing`, `layout gallery`
-> **Status**: Phases 1–4 and follow-up fixes #511 / #513 / #514 merged; device dogfood passed 2026-10-18. TPS layouts (phases 5–6, maintainer 2026-11-27) merged; device dogfood pending. Sharing (phases 7–10, maintainer 2026-12-01) pending
+> **Keywords**: `custom layout`, `layout editor`, `romanization keyboard`, `Layout tab`, `layout sharing`
+> **Status**: Phases 1–4 and follow-up fixes #511 / #513 / #514 merged; device dogfood passed 2026-10-18. TPS layouts (phases 5–6, maintainer 2026-11-27) merged; device dogfood pending. Sharing (phases 7–8, maintainer 2026-12-01) merged, device check pending; website phases 9–10 dropped (maintainer 2026-12-02)
 
 ---
 
@@ -25,7 +25,7 @@ Decisions (maintainer, 2026-10-14):
 - **Where it shows** — the Layout tab shelf and the in-keyboard layout picker.
 - **Platforms** — iOS (phase 1), then Android (phase 2).
 - **TPS layouts** (maintainer, 2026-11-27; supersedes "Custom TPS layouts" under Deliberately not adopted) — the Phonetic Symbols table is a base too: its own selection slot, a fourth use (Phonetic Symbols) in the create dialog, a tray of TPS glyphs (the 16 long-press variants included, then the tone-9 mark ˆ) and symbols with no Latin letters or digits, and row-1 digit long-presses that follow their key. See § TPS layouts.
-- **Sharing** (maintainer, 2026-12-01; supersedes "Layout export / sharing" under Deliberately not adopted) — a card's Share hands out a link that carries the layout itself; the app imports a pasted link; a gallery on the website lists layouts submitted through a GitHub issue form (a GitHub account is the first filter). See § Sharing.
+- **Sharing** (maintainer, 2026-12-01; supersedes "Layout export / sharing" under Deliberately not adopted) — a card's Share hands out a link that carries the layout itself; the app imports a pasted link; no website page or gallery (maintainer, 2026-12-02). See § Sharing.
 
 ## Model (grounded in code)
 
@@ -95,15 +95,14 @@ The layout is built once per keyboard view (`KeyboardViewController.swift`) and 
 - **Cards** — card menu Apply / Edit / Share / Duplicate / Delete (Share since phase 7, § Sharing). At the cap the create card hides, as on the Theme tab.
 - **i18n** — new (iOS scope now, Android joins in phase 2): `layout.editorTitleNew` ("New Layout"; also the blank-name fallback and the name placeholder), `layout.nameHeader` ("Layout Name"). Edit mode titles the editor with the layout's name. `layout.comingSoon` was deleted in phase 2.
 
-## Sharing (phases 7–10)
+## Sharing (phases 7–8)
 
-Decisions (maintainer, 2026-12-01): the link is the layout (no file, no server store); first version imports a pasted link (no Universal Links / App Links yet); iOS first, Android follows; gallery submissions go through a GitHub issue form — a GitHub account is the first filter, the maintainer's merge is the review.
+Decisions (maintainer, 2026-12-01): the link is the layout (no file, no server store); first version imports a pasted link (no Universal Links / App Links yet); iOS first, Android follows.
 
 - **Link** (grounded in code) — `https://taigikeyboard.tw/layout/#v1.<payload>`, `payload` = base64url (no padding) of the record JSON both platforms already store (`CustomLayout.swift` `init(from:)`, `CustomLayout.kt` `toJson`), minus `id`. The fragment never reaches a server. `v1` names the payload format; an unknown version is refused with the generic error, not guessed at. Base names already match across platforms (`phahTaigi qwerty moe1 moe2 tps`); Android function-key names are a subset of iOS's (`shift backspace numeric emoji space translate return`), so a cross-platform fixture (one iOS-made and one Android-made link per base) is a phase 7/8 acceptance test.
 - **Share** — card menu Share (beside Apply / Edit / Delete) opens the system share sheet (iOS `ShareLink`, Android `Intent.ACTION_SEND` + chooser) with the link; copy, mail and chat apps come from the sheet.
 - **Import** — Layout tab: the create card's dialog (name, use) has an optional link field; a pasted link (`base` + `#v1.` — it may sit inside other text; a `-` or `_` right after it spoils the payload) makes OK import instead of opening the editor: decode, the same `isValid` as loading, then save under the link's own name and use (no preview, no rename — the editor renames; the name field is ignored); save gives a new UUID, adds the layout at the end without applying it (as Duplicate), and respects the cap of 5 (at the cap, the create card hides). The app never reads the clipboard (maintainer, 2026-12-01: import through the create card, paste only). An invalid link shows one generic error (`common.importFailed`). The keyboard extension never imports. A link is untrusted text: the record is decoded straight from the payload bytes (never re-serialised — a `-1e999` field would raise), then cleaned the way the editor stores it (iOS `CustomLayout.imported()`, Android `CustomLayoutTables.imported`): the name loses hidden characters and keeps at most 40; a TPS record's script is TL; long-press lists stay only for keys on the board, each entry at most 3 Unicode scalars (the editor's longest, `tsh` `iau` or a tone-marked `o͘`, are 3) with no whitespace, control, format, private-use or unassigned scalars, then trimmed / deduplicated / capped at 9 by `setCallouts` (Android `withCallouts`). Both platforms refuse a field of the wrong type (a malformed `isUniversal` reads as the base's default). Known parser drift: Android's built-in `org.json` refuses a record holding any number past the double range (`-1e999`), even in a field the record does not read, which iOS ignores; it also accepts JSON leniencies (single quotes, unquoted strings) iOS refuses — either way the record still passes `isValid`.
-- **Website `/layout/`** (`taigikeyboard.github.io`) — decodes the fragment and draws a preview from the record alone (labels in rows; no platform tables), with Copy Link, store links, and "submit to the gallery" (a prefilled issue form link).
-- **Gallery `/layouts/`** — issue form (title `[layout] <name>`, one field: the link, optional note) → workflow checks the payload (decodes, `v1`, size cap, schema shape, known base, no duplicate payload) → kautian-bot opens a PR adding `_data/layouts/<slug>.json` → maintainer merges → listed with Copy Link. The apps re-validate on import, so the workflow checks shape only, not placeability. Submitter = commit author (same rule as `khiunnkhau-contrib-roadmap.md` D2).
+- **No website** (maintainer, 2026-12-02) — the `/layout/` preview page and the `/layouts/` gallery (phases 9–10) are dropped. A link is shared and pasted as text; opened in a browser, `taigikeyboard.tw/layout/` has no page (404).
 
 ## Phases
 
@@ -118,8 +117,8 @@ Decisions (maintainer, 2026-12-01): the link is the layout (no file, no server s
 | 6 | Android — TPS layouts on the same record | Merged #1176 `f0b4438ed` |
 | 7 | iOS — Share link + import from pasted link + cross-platform fixture | Merged #1203 `01614c016` |
 | 8 | Android — Share link + import, same fixture | Merged #1204 `7c71326b8` |
-| 9 | Website — `/layout/` preview page | Pending |
-| 10 | Website + workflow — issue form, validation, bot PR, `/layouts/` gallery | Pending |
+| 9 | Website — `/layout/` preview page | Dropped (maintainer, 2026-12-02) |
+| 10 | Website + workflow — issue form, validation, bot PR, `/layouts/` gallery | Dropped (maintainer, 2026-12-02) |
 | 11 | Engine — `TpsCycle` (↻ key ring resolution, literal replace) | Merged #1209 `82f6034d7` |
 | 12 | iOS — ↻ tray item + keyboard dispatch | Merged #1210 `7cfc25e14` |
 | 13 | Android — ↻ tray item + keyboard dispatch | Merged #1211 `e6fc93101` |
@@ -145,4 +144,4 @@ Rules: `code-review-rules.md` §2 (reuse theme shelf / card / store pattern), §
 - CustardKit format and `.taigi` backup (sharing itself: § Sharing, maintainer 2026-12-01).
 - A share file (`.json` attachment) — the link already carries the record and pastes anywhere.
 - Universal Links / App Links in the first version — need an Associated Domains entitlement (Xcode project, maintainer-only) and `.well-known` files on GitHub Pages; a later phase after a spike.
-- Anonymous gallery submission (Cloudflare Worker + Turnstile) — a GitHub account is the first filter (maintainer, 2026-12-01).
+- A website preview page and gallery (Cloudflare Worker + Turnstile submissions were already out) — the link pasted into the app is the whole flow (maintainer, 2026-12-02).
