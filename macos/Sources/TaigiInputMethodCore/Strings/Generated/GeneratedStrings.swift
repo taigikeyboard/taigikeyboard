@@ -791,7 +791,7 @@ enum GeneratedStrings {
         .desktopRomanFontSameAsHanji: "Kah Hàn-jī kāng-khuán",
         .desktopCandidateCornerRadius: "Înn-kak",
         .desktopCandidateWindowPadding: "Suán-jī-thang tshùn-tshioh",
-        .desktopCandidateHighlightFill: "Hāu-soán té-sek chhùn-chhioh",
+        .desktopCandidateHighlightFill: "Hāu-suán té sik tshùn-tshioh",
         .desktopCandidateColorTheme: "Sik-tshái tsú-tê",
         .desktopCandidateTextColor: "Bûn-jī sik-tsuí",
         .desktopCandidateSelectedTextColor: "Hāu-suán bûn-jī sik-tsuí",
