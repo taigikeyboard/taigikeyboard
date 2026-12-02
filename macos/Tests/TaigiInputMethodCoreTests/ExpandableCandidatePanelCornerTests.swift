@@ -30,4 +30,22 @@ final class ExpandableCandidatePanelCornerTests: XCTestCase {
             }
         }
     }
+
+    /// Tahoe rounds every edge to one radius, paged or not, so a step draws
+    /// the shape the window rests at for that size — the transition's
+    /// interpolated radius (a pill end on the row's paging edge) is Sequoia's.
+    func testTahoeAnimationStep_keepsTheRestingRadius() throws {
+        for arrangement in [CandidateCellArrangement.inline, .stacked] {
+            let metrics = Self.opaqueThemeMetrics.arranged(arrangement)
+            let panel = ExpandableCandidatePanel(style: .tahoe, metrics: metrics)
+            panel.setContentSize(NSSize(width: 320, height: 200))
+            panel.updateCorners()
+            let mask = try XCTUnwrap(panel.backdrop.view.layer?.mask as? CAShapeLayer, "\(arrangement)")
+            let resting = try XCTUnwrap(mask.path, "\(arrangement)")
+
+            panel.applyAnimationStepCorners(radius: 40)
+
+            XCTAssertEqual(mask.path, resting, "\(arrangement)")
+        }
+    }
 }
