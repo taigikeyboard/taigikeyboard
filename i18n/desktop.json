@@ -964,15 +964,15 @@
       }
     },
     "candidateAccentGreen": {
-      "comment": "macOS Appearance, Color Theme swatch: System Settings' Green accent color, which paints the candidate highlight. 綠色 li̍k-sik: Kautian main reading. en/ja are Apple's accent names; TL/POJ pending USER proofread.",
+      "comment": "macOS Appearance, Color Theme swatch: System Settings' Green accent color, which paints the candidate highlight. 青色 tshenn-sik: one of Kautian's two readings (the other is tshinn-sik). en/ja are Apple's accent names; TL/POJ pending USER proofread.",
       "scope": {
         "platforms": ["macos"],
         "surfaces": ["host"]
       },
       "values": {
-        "hanji": "綠色",
-        "tailo": "Li̍k-sik",
-        "poj": "Le̍k-sek",
+        "hanji": "青色",
+        "tailo": "Tshenn-sik",
+        "poj": "Chheⁿ-sek",
         "en": "Green",
         "ja": "グリーン"
       }
