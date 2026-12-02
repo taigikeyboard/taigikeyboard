@@ -2,7 +2,7 @@ import Foundation
 
 /// Persists user-created themes as a JSON file in the App Group container.
 ///
-/// Design constraints (per `docs/ui/theme-presets-brainstorm.md`):
+/// Design constraints:
 /// - **Excluded from OS backup** (F-Exclude): the file is marked
 ///   `isExcludedFromBackup`, uniform with the user-data DBs. A `UserDefaults`
 ///   plist cannot be selectively excluded, so themes live in a standalone file.

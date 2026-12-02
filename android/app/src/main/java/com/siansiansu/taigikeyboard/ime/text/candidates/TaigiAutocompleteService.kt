@@ -95,10 +95,8 @@ class TaigiAutocompleteService(
  * `Some("")` instead of `None` for a TAILO record) renders as single-line
  * rather than as an empty hanji line. Whitespace-only hanji is passed
  * through unchanged — engine invariant is `hanji =
- * DictionaryRecord.hanji` (real CJK text). The bridge decode layer
- * defends the inverse case (empty `candidate.roman` → falls back to
- * `displayText`), so the builder trusts both fields as
- * non-empty-when-meaningful.
+ * DictionaryRecord.hanji` (real CJK text). The builder trusts both fields as
+ * non-empty-when-meaningful: the bridge copies `roman` as the engine sent it.
  *
  * Top-level so the contract is unit-testable without instantiating
  * collaborators.

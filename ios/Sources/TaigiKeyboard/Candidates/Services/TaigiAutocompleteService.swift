@@ -152,10 +152,9 @@ class TaigiAutocompleteService: EngineFreeAutocompleteService {
     /// defect (producer emitted `Some("")` instead of `None` for a TAILO
     /// record) renders single-line rather than as an empty hanji line.
     /// Whitespace-only hanji is passed through unchanged — engine invariant
-    /// is `hanji = DictionaryRecord.hanji` (real CJK text). The bridge decode
-    /// layer defends the inverse case (empty `c.roman` → falls back to
-    /// `displayText`), so the builder trusts both fields as
-    /// non-empty-when-meaningful.
+    /// is `hanji = DictionaryRecord.hanji` (real CJK text). The builder trusts both
+    /// fields as non-empty-when-meaningful: the bridge copies `roman` as the
+    /// engine sent it.
     ///
     /// §42 Hanji with Romanization: the engine lists each hanji-bearing candidate as
     /// two rows, a Hanji cell then its romanization cell, already deduped per

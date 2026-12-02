@@ -19,20 +19,20 @@ import androidx.compose.ui.unit.dp
  * See docs/contributing/ui-style-guide.md for the cross-platform spec.
  */
 object AppStyle {
-    // ── Icon Sizes ──────────────────────────────────────────────
+    // Icon Sizes
     val trailingChevronSize = 24.dp
     val smallIconSize = 16.dp // detail icons, external link, info/help
     val selectionIconSize = 20.dp // checkmark, reset/refresh
 
-    // ── Spacing ─────────────────────────────────────────────────
+    // Spacing
     val sectionSpacing = 24.dp
     val sectionHeaderBottomPadding = 6.dp
     val scrollContentBottomPadding = 40.dp
 
-    // ── LargeTopAppBar ──────────────────────────────────────────
+    // LargeTopAppBar
     val largeTopAppBarExpandedHeight = 112.dp
 
-    // ── Colors (not in Material 3) ──────────────────────────────
+    // Colors (not in Material 3)
     // Aligned with iOS system colors (light / dark variants).
 
     /** Accent orange for warning and feature icons. iOS equivalent: .orange */

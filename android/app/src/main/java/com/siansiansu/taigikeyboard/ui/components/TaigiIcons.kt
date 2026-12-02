@@ -29,9 +29,7 @@ import androidx.compose.material.icons.materialIcon
 import androidx.compose.material.icons.materialPath
 import androidx.compose.ui.graphics.vector.ImageVector
 
-// =============================================================================
 // Outlined icons
-// =============================================================================
 
 public val Icons.Outlined.ContentCopy: ImageVector
     get() {
@@ -149,9 +147,7 @@ public val Icons.Outlined.FileUpload: ImageVector
 
 private var _fileUpload: ImageVector? = null
 
-// =============================================================================
 // AutoMirrored.Outlined icons
-// =============================================================================
 
 public val Icons.AutoMirrored.Outlined.MenuBook: ImageVector
     get() {

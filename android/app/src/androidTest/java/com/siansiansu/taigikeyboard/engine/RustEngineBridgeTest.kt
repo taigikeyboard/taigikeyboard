@@ -16,7 +16,7 @@ import java.util.concurrent.CopyOnWriteArrayList
 /**
  * D9.2 + D9.4 platform-side acceptance tests for the Rust shared-core FFI on Android.
  *
- * **Requires** the dev `.so` built by `engine/scripts/build-android-libs-dev.sh`
+ * **Requires** the dev `.so` built by `engine/scripts/build-android-libs.sh --dev`
  * (with the `panic-injector` Cargo feature) so `panicForTest` resolves.
  *
  * Keeps the D9.2 lifecycle / FFI-safety tests (T1/T4/T5/T6/T7') plus one

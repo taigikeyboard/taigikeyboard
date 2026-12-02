@@ -159,7 +159,6 @@ class TextInputKeyHandlerTest {
     // INVARIANT_NEXTWORD_LOOKUP_KEY_LAST_GRAPHEME — the next-word bundled
     // lookup key and the backspace re-predict key. 𣍐 (U+2334D) is a UTF-16
     // surrogate pair; `String.last()` used to return its low half alone.
-    // Mirrors iOS `NextWordRepositoryTests` (Swift `String.last`).
     @Test
     fun `INVARIANT nextword lookup key keeps a supplementary Hanji whole`() {
         assertEquals("𣍐", lastGrapheme("𣍐"))
