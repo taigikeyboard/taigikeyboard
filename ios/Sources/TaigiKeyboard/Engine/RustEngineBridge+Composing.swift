@@ -74,7 +74,7 @@ public extension RustEngineBridge {
         /// POJ-rendered display form in POJ mode), this stays the
         /// canonical TL the `(hanji, canonical-TL)` word identity is keyed
         /// on. The tap path round-trips it into
-        /// `commitContinuous(associationTl:)` so the NextWord association
+        /// `ContinuousPick.associationTl` so the NextWord association
         /// learns the same TL a normal candidate commit records. Empty
         /// only for TPS-OOV hanji-absent candidates with no dict TL.
         public let canonicalTl: String
@@ -255,7 +255,7 @@ public extension RustEngineBridge {
         )
     }
 
-    // MARK: Composing slice (10 ops)
+    // MARK: Composing slice (9 ops)
 
     internal static func composingStart(
         _ text: String,
@@ -411,7 +411,7 @@ public extension RustEngineBridge {
         )
     }
 
-    // MARK: Continuous-input (2 ops) — v3.5.8 Phase 6
+    // MARK: Continuous-input + next-word prediction tap (3 ops)
 
     /// Read-only candidate query for the current `Phase::Continuous { raw }`.
     /// Caller MUST share the active composing-session generation — FetchAtPos

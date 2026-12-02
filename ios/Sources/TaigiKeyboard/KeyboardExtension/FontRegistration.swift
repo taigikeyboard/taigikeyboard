@@ -10,7 +10,7 @@ enum FontRegistration {
 
     /// File names, not PostScript names — the two stopped matching when the
     /// typefaces moved to the shared `assets/fonts/font/` directory, whose names follow
-    /// Android's resource-naming rules so all four platforms can read one copy.
+    /// Android's resource-naming rules so every platform can read one copy.
     /// Ask `KeyboardFonts` for the PostScript name.
     private static let fontFileNames = [
         "jf_openhuninn_2_1.ttf",

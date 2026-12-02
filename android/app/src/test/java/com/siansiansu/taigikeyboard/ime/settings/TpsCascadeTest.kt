@@ -14,9 +14,7 @@ import org.junit.Test
  * plus the deliberate input-side ↔ layout-side asymmetry.
  */
 class TpsCascadeTest {
-    // ------------------------------------------------------------------ //
     // forInputMode — entering TPS
-    // ------------------------------------------------------------------ //
 
     @Test
     fun forInputMode_enterTps_fromPojOnPhahTaigi_writesCascade() {
@@ -66,9 +64,7 @@ class TpsCascadeTest {
         assertEquals("tps", writes[PreferenceKeys.KEYBOARD_LAYOUT_TYPE])
     }
 
-    // ------------------------------------------------------------------ //
     // forInputMode — leaving TPS (GUARDED restore)
-    // ------------------------------------------------------------------ //
 
     @Test
     fun forInputMode_exitTps_layoutStillTps_restoresLayout() {
@@ -117,9 +113,7 @@ class TpsCascadeTest {
         assertNull(writes[PreferenceKeys.LAYOUT_BEFORE_TPS])
     }
 
-    // ------------------------------------------------------------------ //
     // forInputMode — stable / non-TPS transitions
-    // ------------------------------------------------------------------ //
 
     @Test
     fun forInputMode_pojToTl_noTpsActivity_onlyInputModeWritten() {
@@ -154,9 +148,7 @@ class TpsCascadeTest {
         assertNull(writes[PreferenceKeys.KEYBOARD_LAYOUT_TYPE])
     }
 
-    // ------------------------------------------------------------------ //
     // forKeyboardLayoutType — entering TPS
-    // ------------------------------------------------------------------ //
 
     @Test
     fun forKeyboardLayoutType_enterTps_fromPhahTaigi_writesCascade() {
@@ -194,9 +186,7 @@ class TpsCascadeTest {
         assertEquals("tps", writes[PreferenceKeys.INPUT_MODE])
     }
 
-    // ------------------------------------------------------------------ //
     // forKeyboardLayoutType — leaving TPS (UNCONDITIONAL restore)
-    // ------------------------------------------------------------------ //
 
     @Test
     fun forKeyboardLayoutType_exitTps_inputModeStillTps_restoresInputMode() {
@@ -235,9 +225,7 @@ class TpsCascadeTest {
         )
     }
 
-    // ------------------------------------------------------------------ //
     // forKeyboardLayoutType — non-TPS transitions
-    // ------------------------------------------------------------------ //
 
     @Test
     fun forKeyboardLayoutType_phahTaigiToQwerty_noCascade() {
@@ -267,9 +255,7 @@ class TpsCascadeTest {
         assertNull(writes[PreferenceKeys.INPUT_MODE_BEFORE_TPS])
     }
 
-    // ------------------------------------------------------------------ //
     // inputModeAfterRomanizationLayout — layout overlay preview mode
-    // ------------------------------------------------------------------ //
 
     @Test
     fun inputModeAfterRomanizationLayout_staleTpsLayout_usesBackup() {

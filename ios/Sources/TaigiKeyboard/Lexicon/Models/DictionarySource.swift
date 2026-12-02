@@ -10,7 +10,7 @@ import Foundation
 // user-added entries).
 //
 // The localized badge label for each source is resolved at the UI call site
-// (`DictionaryTab.tagKey(for:)`), not stored here — keeps this shared-core enum
+// (`DictionarySourcesView.tagKey(for:)`), not stored here — keeps this shared-core enum
 // free of App-layer i18n types.
 
 // MARK: - Shared-Core Candidate
