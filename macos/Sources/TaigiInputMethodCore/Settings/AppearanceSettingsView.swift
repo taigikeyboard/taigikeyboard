@@ -14,13 +14,13 @@ import SwiftUI
 /// Default is the native window, and every row left untouched keeps it: the
 /// air follows the text size, Sequoia rounds to 6pt and Tahoe to its capsule,
 /// the highlight is the system's row bar or inset pill in the system accent,
-/// and the backdrop is vibrancy or glass (`CandidateAppearance`). The five
+/// and the backdrop is vibrancy or glass (`CandidateAppearance`). The four
 /// number rows are System Settings' Accessibility number field: a field to
-/// type in, a stepper beside it and the unit after. The three whose native
-/// look follows something else — the padding, the corners and the highlight
-/// fill — are empty while untouched, showing the native value as the
-/// placeholder; the stepper moves from it, and clearing the field goes back
-/// to native.
+/// type in, a stepper beside it and the unit after. The two whose native
+/// look follows something else — the padding and the corners — are empty
+/// while untouched, showing the native value as the placeholder; the stepper
+/// moves from it, and clearing the field goes back to native. The highlight
+/// fill is a pop-up, Default first: the native highlight is none of its steps.
 ///
 /// Two Linux rows live elsewhere, each argued where it lives: the typefaces in
 /// Manage Fonts (`FontManagementPage`, which chooses Hanji's and
@@ -143,20 +143,17 @@ struct AppearanceSettingsView: View {
                     titleKey: .desktopHanjiFontSize,
                     value: Binding(get: { primaryFontSize }, set: { primaryFontSize = $0 ?? primaryFontSize }),
                     range: CandidateAppearance.fontSizeRange,
-                    unitKey: .desktopUnitPoints,
                 )
                 AppearanceNumberRow(
                     titleKey: .desktopRomanFontSize,
                     value: Binding(get: { secondaryFontSize }, set: { secondaryFontSize = $0 ?? secondaryFontSize }),
                     range: CandidateAppearance.fontSizeRange,
-                    unitKey: .desktopUnitPoints,
                 )
                 AppearanceNumberRow(
                     titleKey: .desktopCandidateWindowPadding,
                     value: $padding,
                     range: CandidateAppearance.chromeRange,
                     nativeValue: Self.inRange(Int(native.horizontalPadding), CandidateAppearance.chromeRange),
-                    unitKey: .desktopUnitPoints,
                 )
                 AppearanceNumberRow(
                     titleKey: .desktopCandidateCornerRadius,
@@ -166,7 +163,6 @@ struct AppearanceSettingsView: View {
                         Int(native.containerCornerRadius(for: CandidateWindowStyle.systemStyle).rounded()),
                         CandidateAppearance.chromeRange,
                     ),
-                    unitKey: .desktopUnitPoints,
                 )
                 // A pop-up, Default first: a flat list of mutually exclusive
                 // choices with a default selection (HIG, Pop-up buttons). The
@@ -250,7 +246,6 @@ struct AppearanceSettingsView: View {
             primaryFontSize: CGFloat(Self.inRange(primaryFontSize, sizes)),
             secondaryFontSize: CGFloat(Self.inRange(secondaryFontSize, sizes)),
             padding: padding.map { CGFloat(Self.inRange($0, CandidateAppearance.chromeRange)) },
-            highlightFill: highlightFill.map { Self.inRange($0, CandidateAppearance.highlightFillRange) },
         )
         return CandidateMetrics(appearance: appearance, cellArrangement: candidateLayout.cellArrangement)
             .forContent(hasAnnotations: candidateDisplayMode == .sideBySide)
@@ -316,7 +311,7 @@ struct AppearanceSettingsView: View {
 }
 
 /// A number row, as System Settings' Accessibility pane draws one: the value
-/// in a field to type in, a stepper beside it, and the unit after.
+/// in a field to type in, a stepper beside it, and the unit (points) after.
 ///
 /// A row with a `nativeValue` can be unset: the field is then empty with the
 /// native value as its placeholder, the stepper moves from that value, and
@@ -330,7 +325,6 @@ private struct AppearanceNumberRow: View {
     @Binding var value: Int?
     let range: ClosedRange<Int>
     var nativeValue: Int?
-    var unitKey: StringKey?
 
     var body: some View {
         LabeledContent {
@@ -365,12 +359,8 @@ private struct AppearanceNumberRow: View {
                     EmptyView()
                 }
                 .labelsHidden()
-                // A row with no unit keeps the unit's width, so every
-                // stepper in the group lines up.
-                Text(language.string(unitKey ?? .desktopUnitPoints))
+                Text(language.string(.desktopUnitPoints))
                     .foregroundStyle(.secondary)
-                    .opacity(unitKey == nil ? 0 : 1)
-                    .accessibilityHidden(unitKey == nil)
             }
         } label: {
             SettingsRowLabel(titleKey: titleKey)
