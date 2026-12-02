@@ -785,15 +785,15 @@ final class SettingsStore: @unchecked Sendable {
     /// this version's default onto an install a later version means to move.
     func resetAppearanceSettings() {
         removeStoredValues(
-            // The retired light / dark choice and the legacy one size knob,
+            // This list is desktop-core's `APPEARANCE_KEYS`, in its order,
+            // plus the macOS-only `candidateTranslucentBackground`, which
+            // desktop-core has no key for. Two of them are retired here —
+            // the light / dark choice and the one size knob — and cleared
             // for a value a hand edit wrote back after the launch sweep
             // (`RetiredSettingsCleanup`).
             "candidateAppearanceMode",
             Keys.candidateLayout.name,
             Keys.candidateDisplayMode.name,
-            // This list is desktop-core's `APPEARANCE_KEYS`, in its order,
-            // plus the macOS-only `candidateTranslucentBackground`, which
-            // desktop-core has no key for.
             "candidateTextSize",
             Keys.primaryFontSize.name,
             Keys.secondaryFontSize.name,

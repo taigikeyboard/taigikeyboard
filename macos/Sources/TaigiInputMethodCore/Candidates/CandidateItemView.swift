@@ -422,8 +422,8 @@ final class CandidateItemView: NSView {
         }
         // Resolved under the panel's own appearance: `cgColor` snapshots a
         // dynamic colour against the CURRENT drawing appearance, which is not
-        // this window's unless said so — a forced-dark panel would otherwise
-        // pin its highlight at the light resolution.
+        // this window's unless said so — a panel whose appearance differs
+        // from the app's would otherwise pin its highlight at the wrong one.
         effectiveAppearance.performAsCurrentDrawingAppearance {
             if let highlightView {
                 layer?.backgroundColor = nil

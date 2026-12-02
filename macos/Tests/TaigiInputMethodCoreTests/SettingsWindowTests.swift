@@ -17,7 +17,7 @@ final class SettingsWindowTests: XCTestCase {
     private var suiteName = ""
     private var userDefaults = UserDefaults.standard
     private var stashedFrameValue: String?
-    /// The window's chrome — its title and its light/dark override — is read
+    /// The window's chrome — its title — is read
     /// from the STANDARD defaults by the split controller, which builds its
     /// own `SettingsStore` rather than taking the suite a test hands the
     /// language store. So a test that drives the chrome writes there, and

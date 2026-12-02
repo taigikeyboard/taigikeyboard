@@ -54,10 +54,6 @@ final class TelexGuidePanel {
         panel?.isVisible == true
     }
 
-    var currentAppearance: NSAppearance? {
-        panel?.appearance
-    }
-
     /// The display language the card on screen is written in, or nil when
     /// nothing is showing.
     private var shownLanguage: DisplayLanguage?

@@ -55,10 +55,6 @@ final class TpsKeyboardPanel {
         panel?.isVisible == true
     }
 
-    var currentAppearance: NSAppearance? {
-        panel?.appearance
-    }
-
     /// A key cap's side and the gap between caps, in points. Mirrors the
     /// Windows panel's `CAP_SIZE` / `CAP_GAP` (`ui/tps_keyboard.rs`).
     static let capSize: CGFloat = 48

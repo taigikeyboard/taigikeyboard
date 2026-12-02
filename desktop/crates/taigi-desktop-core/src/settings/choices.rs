@@ -245,8 +245,7 @@ pub enum AppearanceMode {
 }
 
 impl AppearanceMode {
-    /// The thumbnail caption's i18n key: `Auto` shares the display-language picker's "automatic" word.
-    /// macOS keeps a Swift twin: `AppearanceMode.swift` `labelKey`.
+    /// The option's i18n key: `Auto` shares the display-language picker's "automatic" word.
     pub fn label_key(self) -> crate::strings::StringKey {
         use crate::strings::StringKey;
         match self {

@@ -428,10 +428,9 @@ IMEs under `references/`. "Codex:" records the ANALYSIS-ONLY verdict and what ch
   native actionable-card chrome, to be judged on the box in normal / hover / pressed /
   disabled / high contrast.
   **Two more named divergences from the Mac, decided in W17-A**: (a) the Appearance mode is a
-  native pop-up, not the Mac's three drawn light / dark / auto thumbnails — the setting's
-  semantics (three options, their order, the stored value, live apply, `Auto` following
-  the system) are what parity owns, and Windows 11 Settings itself uses a pop-up for
-  "Choose your mode"; (b) the window's width floor is 600, not the Mac's fixed 760, so
+  native pop-up (Windows 11 Settings itself uses a pop-up for "Choose your mode") — macOS
+  has dropped the row since (2026-12-03): its windows follow the system's appearance, as
+  HIG asks (Dark Mode: "Avoid offering an app-specific appearance setting"); (b) the window's width floor is 600, not the Mac's fixed 760, so
   `NavigationView` can actually reach the ~641px threshold its adaptive pane behaviour —
   and dogfood item S124 (adaptive width) — exists for.
   **Timers** (Codex Q5): live reload (W10) = a re-armed single-flight

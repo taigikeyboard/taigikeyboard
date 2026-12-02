@@ -17,10 +17,6 @@ final class ModeFlashPanel {
     private var panel: NSPanel?
     private var hideTask: Task<Void, Never>?
 
-    var currentAppearance: NSAppearance? {
-        panel?.appearance
-    }
-
     /// How long the flash holds before fading, and how long the fade takes.
     /// One reading, not an exposure: by the time these could feel wrong the
     /// user has long since learned what the tap does.
