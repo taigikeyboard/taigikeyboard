@@ -263,12 +263,25 @@ class PlatformSelectionTests(SelectorTestCase):
         self.assertEqual(len(selection.commands["python"]), 2)
 
     def test_tools_shell_scripts_have_no_gate(self) -> None:
-        selection = self.select(
-            "tools/release/stage-desktop.sh", "tools/secret-scan/gitleaks-scan.sh"
-        )
+        selection = self.select("tools/release/stage-desktop.sh")
 
         self.assertEqual(selection.commands, {})
         self.assertEqual(selection.unmapped, [])
+
+    def test_secret_scan_and_pr_hook_select_secret_scan_suite(self) -> None:
+        for path in (
+            "tools/secret-scan/gitleaks-scan.sh",
+            "tools/secret-scan/scan-branch.sh",
+            "tools/secret-scan/tests/test_secret_scan.py",
+            ".claude/hooks/lint-before-pr.sh",
+        ):
+            with self.subTest(path=path):
+                selection = self.select(path)
+                self.assertEqual(
+                    selection.commands,
+                    {"python": [test_select.PYTHON_SUITES["tools-secret-scan"]]},
+                )
+                self.assertEqual(selection.unmapped, [])
 
     def test_kautian_watch_selects_pytest_suite(self) -> None:
         selection = self.select("tools/kautian_watch.py", "tools/kautian_watch_test.py")

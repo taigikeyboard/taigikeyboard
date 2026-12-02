@@ -72,12 +72,24 @@ a credential; `commit-msg` checks the message for personal data (below). A clone
 `git commit --no-verify` skips it in one that did — which is why the same scan
 also runs in CI on every pull request.
 
+Jujutsu (`jj`) does not invoke Git hooks (`core.hooksPath`), and Git's index
+lags `@` in colocated `jj` workspaces. Run `make scan-branch` (implemented by
+[`tools/secret-scan/scan-branch.sh`](tools/secret-scan/scan-branch.sh)) before
+pushing or opening a pull request — it scans credentials in `trunk()..@`
+(snapshotting `@` first, or `base..HEAD` plus staged changes in plain Git),
+checks tracked/`@` text files with `make scan-private`, and scans branch commit
+descriptions against the private denylist. [`.claude/hooks/lint-before-pr.sh`](.claude/hooks/lint-before-pr.sh)
+runs `make scan-branch` automatically before `gh pr create`.
+
 Note that `core.hooksPath` is repository-level and shared by every worktree, so
 do not run `make hooks` while another checkout of this repository is mid-task.
 
 `make scan-secrets` scans everything since the last recorded clean full-history
-pass; `.gitleaks-scanned` explains when that recording stops being valid and has
-to be redone with `make scan-secrets-full`.
+pass (and includes the snapshotted `@` working copy in colocated `jj`, while
+keeping abandoned `refs/jj/*` snapshot refs excluded); `.gitleaks-scanned`
+explains when that recording stops being valid and has to be redone with
+`make scan-secrets-full`. `make scan-private` scans tracked text files (including
+new files in `@` under colocated `jj`).
 
 On GitHub, secret scanning and push protection are enabled for this repository:
 a push carrying a recognised provider credential is rejected before it lands.
