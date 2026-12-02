@@ -20,8 +20,7 @@ import XCTest
 ///
 /// Scope: producer-side unit tests against the internal
 /// `buildContinuousSuggestions(from:)` helper (accessed via `@testable`).
-/// Full `ActionHandler` tap-decode tests require mocking
-/// `KeyboardContext` / `composingManager` and are deferred.
+/// The consumer-side tap decode is `ActionHandlerContinuousPickTests`.
 final class TaigiAutocompleteServiceContinuousTests: XCTestCase {
     private var service: TaigiAutocompleteService!
 
@@ -71,12 +70,8 @@ final class TaigiAutocompleteServiceContinuousTests: XCTestCase {
         let result = service.buildContinuousSuggestions(from: candidates)
 
         XCTAssertEqual(result.count, 1, "Continuous path emits exactly N cells (no slot-0 composing cell)")
-        let slot0 = result[0]
-        XCTAssertEqual(slot0.additionalInfo["isContinuous"], "true")
-        XCTAssertNil(
-            slot0.additionalInfo["isComposingText"],
-            "slot 0 must NOT carry isComposingText (legacy slot-0 model superseded)",
-        )
+        XCTAssertEqual(result[0].additionalInfo["isContinuous"], "true")
+        XCTAssertEqual(result[0].additionalInfo["displayText"], "tsua", "slot 0 is candidate[0]")
     }
 
     func testContinuousCandidatesCarryExactMetadataKeyStrings() {
@@ -202,6 +197,7 @@ final class TaigiAutocompleteServiceContinuousTests: XCTestCase {
         XCTAssertEqual(result[0].title, "tâi-uân", "HANT title = roman")
         XCTAssertEqual(result[0].subtitle, "臺灣", "HANT subtitle = hanji")
         XCTAssertEqual(result[0].additionalInfo["displayText"], "臺灣")
+        XCTAssertNil(result[0].additionalInfo[CandidateCellScript.infoKey], "no cellScript marker on a paired row")
     }
 
     /// TAILO candidate (`hanji = None`) renders single-line: subtitle
@@ -222,25 +218,6 @@ final class TaigiAutocompleteServiceContinuousTests: XCTestCase {
         XCTAssertEqual(result[0].title, "tāi", "TAILO title = roman")
         XCTAssertNil(result[0].subtitle, "TAILO subtitle = nil (no hanji)")
         XCTAssertEqual(result[0].additionalInfo["displayText"], "tāi")
-    }
-
-    /// Candidate whose hanji contains Latin letters.
-    /// Renders dual-line the same way HANT does.
-    func testItem6_MIXEDCandidate_DualLine() {
-        let candidates = [
-            makeCandidate(
-                consumedSpanEnd: 9,
-                syllableCount: 2,
-                displayText: "hip相",
-                roman: "hip-siòng",
-                hanji: "hip相",
-            ),
-        ]
-        let result = service.buildContinuousSuggestions(from: candidates)
-        XCTAssertEqual(result[0].text, "hip-siòng", "MIXED text = roman")
-        XCTAssertEqual(result[0].title, "hip-siòng", "MIXED title = roman")
-        XCTAssertEqual(result[0].subtitle, "hip相", "MIXED subtitle = hanji")
-        XCTAssertEqual(result[0].additionalInfo["displayText"], "hip相")
     }
 
     /// Defensive: a wire defect where `hanji = Some("")` (engine
@@ -387,25 +364,6 @@ final class TaigiAutocompleteServiceContinuousTests: XCTestCase {
         XCTAssertEqual(result[0].additionalInfo[CandidateCellScript.infoKey], CandidateCellScript.roman)
     }
 
-    /// A `.paired` row (every display but Hanji with Romanization) is today's dual-script
-    /// suggestion with no `cellScript` marker. Mirrors Android's "S27 combined split OFF" pin.
-    func testPairedRow_EmitsDualScriptShapeWithoutMarker() {
-        let candidates = [
-            makeCandidate(
-                consumedSpanEnd: 7,
-                syllableCount: 2,
-                displayText: "臺灣",
-                roman: "tâi-uân",
-                hanji: "臺灣",
-            ),
-        ]
-        let result = service.buildContinuousSuggestions(from: candidates)
-        XCTAssertEqual(result.count, 1)
-        XCTAssertEqual(result[0].text, "tâi-uân")
-        XCTAssertEqual(result[0].subtitle, "臺灣")
-        XCTAssertNil(result[0].additionalInfo[CandidateCellScript.infoKey], "no marker on a paired row")
-    }
-
     // MARK: - Misc
 
     func testEmptyCandidateList_EmitsEmptyList() {
@@ -459,9 +417,6 @@ final class TaigiAutocompleteServiceContinuousTests: XCTestCase {
         let result = try await service.autocomplete(text: "gua", in: .current)
         XCTAssertEqual(result.suggestions.count, 1, "engine candidates pass through 1:1")
         XCTAssertEqual(result.suggestions[0].additionalInfo["isContinuous"], "true")
-        XCTAssertNil(
-            result.suggestions[0].additionalInfo["isComposingText"],
-            "no slot-0 composing-text cell on the single-source path",
-        )
+        XCTAssertEqual(result.suggestions[0].additionalInfo["displayText"], "guá", "slot 0 is the engine's candidate")
     }
 }

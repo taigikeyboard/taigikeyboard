@@ -425,7 +425,7 @@ final class SharedSettingsTests: XCTestCase {
     }
 
     // trace: a user-theme id (UUID) → explicit shadow semantics → non-nil (0 = flat). An orphan
-    // UUID resolves to legacy appearance (shadow 0) but still carries the explicit 0, proving the
+    // UUID resolves to the default appearance (shadow 0) but still carries the explicit 0, proving the
     // gate keys on id shape, not on the resolved value.
     func test_snapshot_userThemeId_shadowIsExplicit() {
         settings.selectedThemeId = UUID().uuidString

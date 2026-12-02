@@ -343,8 +343,9 @@ final class ComposingManagerTests: XCTestCase {
         XCTAssertEqual(manager.rawInput, "")
         XCTAssertEqual(manager.composingText, "")
         // Under Continuous, reset exits to Idle with the composing clear pair
-        // (matches engine/composing/tests/
-        // continuous_phase.rs::reset_under_continuous_emits_nextword_clear_in_addition_to_composing_pair).
+        // (engine `composing/tests/continuous_phase.rs`
+        // `reset_under_continuous_emits_the_abort_trio`; the third effect is the
+        // next-word clear, which does not reach the delegate).
         // The clear-not-commit invariant below is unaffected.
         XCTAssertEqual(spy.effects, [
             .clearPreeditWithoutCommit,
@@ -359,7 +360,7 @@ final class ComposingManagerTests: XCTestCase {
     }
 
     /// INVARIANT_composing_reset_when_idle_is_noop — also pinned at the pure
-    /// engine layer in `ComposingStateTests.testReset_whenIdle_emitsEmptyEffects`.
+    /// engine layer in `engine/composing/tests/invariants.rs` `invariant_reset_idle_is_noop`.
     func testReset_whenIdle_emitsNoEffects() {
         manager.reset()
 
