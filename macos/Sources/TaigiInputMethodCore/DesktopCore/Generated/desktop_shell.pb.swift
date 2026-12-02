@@ -3130,8 +3130,6 @@ public nonisolated struct Taigi_DesktopShell_BackupImported: Sendable {
 
   public var association: UInt32 = 0
 
-  public var learnedPhrases: UInt32 = 0
-
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -7972,7 +7970,7 @@ nonisolated extension Taigi_DesktopShell_BackupExported: SwiftProtobuf.Message, 
 
 nonisolated extension Taigi_DesktopShell_BackupImported: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".BackupImported"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}custom_dictionary\0\u{1}frequency\0\u{1}association\0\u{3}learned_phrases\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}custom_dictionary\0\u{1}frequency\0\u{1}association\0\u{b}learned_phrases\0\u{c}\u{4}\u{1}")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -7983,7 +7981,6 @@ nonisolated extension Taigi_DesktopShell_BackupImported: SwiftProtobuf.Message, 
       case 1: try { try decoder.decodeSingularUInt32Field(value: &self.customDictionary) }()
       case 2: try { try decoder.decodeSingularUInt32Field(value: &self.frequency) }()
       case 3: try { try decoder.decodeSingularUInt32Field(value: &self.association) }()
-      case 4: try { try decoder.decodeSingularUInt32Field(value: &self.learnedPhrases) }()
       default: break
       }
     }
@@ -7999,9 +7996,6 @@ nonisolated extension Taigi_DesktopShell_BackupImported: SwiftProtobuf.Message, 
     if self.association != 0 {
       try visitor.visitSingularUInt32Field(value: self.association, fieldNumber: 3)
     }
-    if self.learnedPhrases != 0 {
-      try visitor.visitSingularUInt32Field(value: self.learnedPhrases, fieldNumber: 4)
-    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -8009,7 +8003,6 @@ nonisolated extension Taigi_DesktopShell_BackupImported: SwiftProtobuf.Message, 
     if lhs.customDictionary != rhs.customDictionary {return false}
     if lhs.frequency != rhs.frequency {return false}
     if lhs.association != rhs.association {return false}
-    if lhs.learnedPhrases != rhs.learnedPhrases {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

@@ -241,7 +241,6 @@ final class UserDataClientTests: XCTestCase {
             imported.customDictionary = 2
             imported.frequency = 3
             imported.association = 5
-            imported.learnedPhrases = 1
             reply.backupImported = imported
             return Self.userDataSuccessResponse(reply)
         }
