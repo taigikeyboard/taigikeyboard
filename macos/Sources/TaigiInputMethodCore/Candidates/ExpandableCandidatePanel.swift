@@ -1407,13 +1407,9 @@ final class ExpandableCandidatePanel: CandidateBasePanel {
         setFrame(Self.interpolate(frameAnimationFrom, frameAnimationTo, t), display: true)
 
         if let transition {
-            let size = frame.size
-            if size.width > 0, size.height > 0, style == .sequoia {
-                let radius = transition.cornerFrom + (transition.cornerTo - transition.cornerFrom) * t
-                backdrop.applyAsymmetricCorners(
-                    size: size, leftRadius: clampedCornerRadius(for: size), rightRadius: radius,
-                )
-            }
+            applyAnimationStepCorners(
+                radius: transition.cornerFrom + (transition.cornerTo - transition.cornerFrom) * t,
+            )
             for animation in transition.items {
                 animation.item.frame = Self.interpolate(animation.from, animation.to, t)
                 animation.item.alphaValue = animation.fromAlpha
@@ -1431,6 +1427,24 @@ final class ExpandableCandidatePanel: CandidateBasePanel {
         if progress >= 1 {
             stopFrameAnimation()
             frameAnimationDidFinish()
+        }
+    }
+
+    /// Fits the corners to one animation step's frame, at the transition's
+    /// interpolated `radius`. On both generations: a color theme's opaque
+    /// backdrop is masked by a shape layer that does not follow the frame, so
+    /// on Tahoe too the mask would stay at the collapsed size while the
+    /// window grows, drawing only a strip of it until the animation ends.
+    func applyAnimationStepCorners(radius: CGFloat) {
+        let size = frame.size
+        guard size.width > 0, size.height > 0 else { return }
+        switch style {
+        case .sequoia:
+            backdrop.applyAsymmetricCorners(
+                size: size, leftRadius: clampedCornerRadius(for: size), rightRadius: radius,
+            )
+        case .tahoe:
+            backdrop.applyUniformCorners(size: size, radius: CandidateMetrics.cornerRadius(radius, fitting: size))
         }
     }
 
