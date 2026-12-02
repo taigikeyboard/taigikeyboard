@@ -290,24 +290,26 @@ class ComposingManager(
         return true
     }
 
-    fun commitComposition(ic: InputConnection) {
+    /**
+     * Returns what the commit did ([ContinuousCommitOutcome.Finalized] carries
+     * the engine's auto-space verdict for the Enter key).
+     */
+    fun commitComposition(ic: InputConnection): ContinuousCommitOutcome {
         logger.tdebug(TAG) { "[COMPOSE] fn=commitComposition" }
-        if (!_isComposing.value) return
+        if (!_isComposing.value) return ContinuousCommitOutcome.Ignored
         // Model B (§10.3 + v3.5.8 Phase 9 Finding 2): finalize the WHOLE
         // current composition via CommitRaw — under Continuous the engine
         // commits `Σ nailed.display_text + derived(pending)` (the whole
         // composition) and applies its terminal next-word handshake, building the string
         // from engine state so there is no prefix duplication. An empty
         // composition makes `CommitRaw` a no-op.
-        val settings = settingsProvider.current
-        applyAsSelfCommit(
-            RustEngineBridge.composingCommitRaw(
-                settings,
-                currentGeneration,
-                nextWordContext(),
-            ),
-            ic,
+        val result = RustEngineBridge.composingCommitRaw(
+            settingsProvider.current,
+            currentGeneration,
+            nextWordContext(),
         )
+        applyAsSelfCommit(result.transition, ic)
+        return result.outcome
     }
 
     fun commitPreeditThenInsertExternal(

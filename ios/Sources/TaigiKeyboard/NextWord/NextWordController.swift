@@ -271,19 +271,18 @@ final class NextWordController {
         let nowShowing = !filterResult.predictions.isEmpty
         if nowShowing {
             contextUpdater?.setNextWordPredictions(filterResult.predictions)
-            startContextTimeoutTimer(afterMs: Self.contextTimeoutMs)
         } else {
             contextUpdater?.resetNextWordSuggestions()
         }
 
-        // Push the rendered visibility back into engine state.
-        let synced = RustEngineBridge.nextwordSetPredictionsVisible(
+        // Push the rendered visibility back into engine state; shown
+        // predictions answer the context-timeout restart.
+        applyDecideResult(RustEngineBridge.nextwordSetPredictionsVisible(
             nowShowing,
             mode: settings.inputMode,
             hanjiFirst: settings.isHanjiFirst,
             generation: envelopeGen,
-        )
-        cachedPredictionsVisible = synced.predictionsVisible
+        ))
     }
 
     /// Clear is synchronous to match the pre-Rust controller's behavior:
@@ -297,11 +296,6 @@ final class NextWordController {
     }
 
     // MARK: - Timer
-
-    /// Mirrors `engine/nextword/src/decide.rs` `CONTEXT_TIMEOUT_MS = 30_000`.
-    /// CROSS-PLATFORM INVARIANT: changing this value requires a paired update
-    /// in the Rust crate + an `INVARIANT_*` parity-test mirror.
-    static let contextTimeoutMs: UInt64 = 30000
 
     private func startContextTimeoutTimer(afterMs: UInt64) {
         stopContextTimeoutTimer()

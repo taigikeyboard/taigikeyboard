@@ -26,7 +26,7 @@ The request envelope also carries a per-IME-session generation (iOS `bumpEnvelop
 
 ### 2.4 Prediction query
 
-`PredictNext` (`word`, `roman`, toggles, `query_generation`, `now_ms`, `limit`): dispatch reads the bundled `association.bin` rows and the user's rows after `word` (`behavioral-invariants.md` §24), then runs `FilterPredictions` in the same call. `RawNextWordPrediction` is an engine-internal row. The executor gets a `FilterResult` and shows `predictions` unless `was_stale`, then reports visibility back with `SetPredictionsVisible` (mutates visibility only, no generation bump). Showing predictions is executor work, not an effect.
+`PredictNext` (`word`, `roman`, toggles, `query_generation`, `now_ms`, `limit`): dispatch reads the bundled `association.bin` rows and the user's rows after `word` (`behavioral-invariants.md` §24), then runs `FilterPredictions` in the same call. `RawNextWordPrediction` is an engine-internal row. The executor gets a `FilterResult` and shows `predictions` unless `was_stale`, then reports visibility back with `SetPredictionsVisible` (sets visibility, no generation bump; `visible = true` answers `RescheduleContextTimeout`, so the executor holds no timeout value of its own). Showing predictions is executor work, not an effect.
 
 ## 3. Scheduling and races
 

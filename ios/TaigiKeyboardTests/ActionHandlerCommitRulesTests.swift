@@ -1,8 +1,8 @@
 // Pins the commit rules the platform still owns: the §42 split-cell marker the
 // render guard and the tap's `CommitScript` share (a defective marker is declined
 // by `CandidateCellScript.marker`, so both fall back to the lead together), and
-// the auto-space verdict of the commits the engine does not resolve (an English
-// word, the raw preedit). Android parity: `AutoSpaceVerdictTest`.
+// the auto-space verdict of the one commit the engine does not resolve (an
+// English word). Android parity: `AutoSpaceVerdictTest`.
 
 import KeyboardKit
 @testable import TaigiKeyboard
@@ -41,30 +41,15 @@ final class ActionHandlerCommitRulesTests: XCTestCase {
 
     // MARK: - Auto-space verdict (the §42 refactor's shared predicate)
 
-    /// trace: `ActionHandler.rawPreeditWritesRomanization` — the layout is the
-    /// whole question for a commit that writes the composition as typed.
-    func testRawPreeditWritesRomanization_followsTheLayoutNotTheMode() {
-        XCTAssertTrue(ActionHandler.rawPreeditWritesRomanization(isTPSLayout: false))
-        XCTAssertFalse(ActionHandler.rawPreeditWritesRomanization(isTPSLayout: true))
-    }
-
-    /// Mirrors Android `shouldAppendAutoSpace_requiresSettingRomanizationAndNoHyphenTail`.
-    func testShouldAppendAutoSpace_requiresSettingRomanizationAndNoHyphenTail() {
-        XCTAssertTrue(ActionHandler.shouldAppendAutoSpace(
-            isAutoSpaceEnabled: true,
-            wroteRomanization: true,
-            documentText: "tâi-gí",
-        ))
+    /// Mirrors Android `shouldAppendAutoSpace_requiresSettingAndNoHyphenTail`.
+    func testShouldAppendAutoSpace_requiresSettingAndNoHyphenTail() {
+        XCTAssertTrue(ActionHandler.shouldAppendAutoSpace(isAutoSpaceEnabled: true, documentText: "tâi-gí"))
         XCTAssertFalse(
-            ActionHandler.shouldAppendAutoSpace(isAutoSpaceEnabled: false, wroteRomanization: true, documentText: "tâi-gí"),
+            ActionHandler.shouldAppendAutoSpace(isAutoSpaceEnabled: false, documentText: "tâi-gí"),
             "setting off",
         )
         XCTAssertFalse(
-            ActionHandler.shouldAppendAutoSpace(isAutoSpaceEnabled: true, wroteRomanization: false, documentText: "台語"),
-            "pure hanji commit wrote no romanization",
-        )
-        XCTAssertFalse(
-            ActionHandler.shouldAppendAutoSpace(isAutoSpaceEnabled: true, wroteRomanization: true, documentText: "tâi-"),
+            ActionHandler.shouldAppendAutoSpace(isAutoSpaceEnabled: true, documentText: "tâi-"),
             "trailing hyphen = 連字 continuation, keep composing",
         )
     }

@@ -190,13 +190,7 @@ fn commit_context(
     now_ms: i64,
     trigger_prediction: bool,
 ) -> DecideResult {
-    let mut effects = vec![NextWordEffect {
-        kind: Some(next_word_effect::Kind::RescheduleContextTimeout(
-            RescheduleContextTimeout {
-                after_ms: CONTEXT_TIMEOUT_MS,
-            },
-        )),
-    }];
+    let mut effects = vec![reschedule_context_timeout()];
     state.last_selected_word = Some(word.clone());
     state.last_selected_roman = Some(word_tl.clone());
     state.last_selection_time_ms = now_ms;
@@ -273,13 +267,31 @@ fn reset_and_clear_predictions(state: &mut PersistedState) -> DecideResult {
     snapshot_into_decide_result(state, effects)
 }
 
-/// Platform-driven visibility sync. No effects, no generation bump —
-/// the predict() round-trip whose render produced this update already
-/// completed; subsequent intents will bump as usual. Returns the current
-/// snapshot so the platform receives a consistent value echo.
+/// Platform-driven visibility sync, no generation bump — the predict()
+/// round-trip whose render produced this update already completed;
+/// subsequent intents will bump as usual. Shown predictions restart the
+/// context timeout, so they stay up for the whole window; hidden ones emit
+/// nothing. Returns the current snapshot so the platform receives a
+/// consistent value echo.
 fn decide_set_predictions_visible(state: &mut PersistedState, visible: bool) -> DecideResult {
     state.predictions_visible = visible;
-    snapshot_into_decide_result(state, Vec::new())
+    let effects = if visible {
+        vec![reschedule_context_timeout()]
+    } else {
+        Vec::new()
+    };
+    snapshot_into_decide_result(state, effects)
+}
+
+/// Restart the platform's context timer for the full window.
+fn reschedule_context_timeout() -> NextWordEffect {
+    NextWordEffect {
+        kind: Some(next_word_effect::Kind::RescheduleContextTimeout(
+            RescheduleContextTimeout {
+                after_ms: CONTEXT_TIMEOUT_MS,
+            },
+        )),
+    }
 }
 
 /// Strict-`<` window check; non-negative lower bound rejects clock-skew /
@@ -1222,13 +1234,13 @@ mod tests {
     }
 
     #[test]
-    fn set_predictions_visible_updates_state_without_bump_or_effects() {
+    fn set_predictions_visible_updates_state_without_bump() {
         let mut state = PersistedState {
             current_generation: 9,
             predictions_visible: false,
             ..PersistedState::default()
         };
-        let result = apply(
+        let shown = apply(
             &mut state,
             Intent::SetPredictionsVisible { visible: true },
             &config(false),
@@ -1238,7 +1250,20 @@ mod tests {
             "predictions_visible flipped to true"
         );
         assert_eq!(state.current_generation, 9, "no generation bump");
-        assert!(result.effects.is_empty(), "no effects emitted");
+        assert_eq!(
+            shown.effects,
+            vec![reschedule_context_timeout()],
+            "shown predictions restart the context timeout"
+        );
+
+        let hidden = apply(
+            &mut state,
+            Intent::SetPredictionsVisible { visible: false },
+            &config(false),
+        );
+        assert!(!state.predictions_visible);
+        assert_eq!(state.current_generation, 9, "no generation bump");
+        assert!(hidden.effects.is_empty(), "hidden predictions emit nothing");
     }
 
     #[test]

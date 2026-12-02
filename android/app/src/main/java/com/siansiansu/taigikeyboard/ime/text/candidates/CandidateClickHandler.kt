@@ -107,7 +107,7 @@ class CandidateClickHandler(
             logger.debug(TAG) { "[ENGLISH-CLICK] Replaced '$currentWord' with '${selectedWord.roman}'" }
             // CROSS-PLATFORM INVARIANT — mirrors iOS ActionHandler.handle(_ suggestion:)
             // English arm: an English word takes the Auto-Space spacing and arms the swap.
-            appendAutoSpaceIfEarned(taigikeyboard, ic, selectedWord.roman, wroteRomanization = true)
+            appendAutoSpaceIfEarned(taigikeyboard, ic, selectedWord.roman)
         }
     }
 
@@ -226,35 +226,31 @@ class CandidateClickHandler(
 }
 
 /**
- * Insert a single trailing space when auto-space is enabled, the commit wrote
- * romanization, and the committed text does not already end in a hyphen
- * continuation — and arm the punctuation swap on it.
- *
- * The ONE place a space and the knowledge that it is ours are set together, so
- * they can never come apart: a commit that earns nothing arms nothing, and the
- * event already consumed the previous arm ([TaigiKeyboard.beginInputEvent]).
- * Callers resolve [wroteRomanization] from the arm that picked the document
- * string (an English word, or [rawPreeditWritesRomanization]) — never from
- * the output mode.
+ * Insert a single trailing space after an English-word pick when auto-space is
+ * enabled and the word does not end in a hyphen continuation — and arm the
+ * punctuation swap on it.
  */
 internal fun appendAutoSpaceIfEarned(
     taigikeyboard: TaigiKeyboard,
     ic: android.view.inputmethod.InputConnection,
     committedText: String,
-    wroteRomanization: Boolean,
 ) = appendAutoSpace(
     taigikeyboard,
     ic,
-    shouldAppendAutoSpace(taigikeyboard.prefs.isAutoSpaceEnabled, wroteRomanization, committedText),
+    shouldAppendAutoSpace(taigikeyboard.prefs.isAutoSpaceEnabled, committedText),
 )
 
 /**
  * The one insertion site of the auto space: [isEarned] is the whole verdict,
- * the live setting included ([appendAutoSpaceIfEarned], or the engine's
- * `earns_auto_space` ANDed with [TaigiKeyboard.isCandidateSpacingOn] on a
- * Continuous or prediction commit).
+ * the live setting included ([appendAutoSpaceIfEarned]; the engine's
+ * `earns_auto_space` ANDed with Auto-Space on Enter, or with
+ * [TaigiKeyboard.isCandidateSpacingOn] on a Continuous or prediction commit).
+ *
+ * The ONE place a space and the knowledge that it is ours are set together, so
+ * they can never come apart: a commit that earns nothing arms nothing, and the
+ * event already consumed the previous arm ([TaigiKeyboard.beginInputEvent]).
  */
-private fun appendAutoSpace(
+internal fun appendAutoSpace(
     taigikeyboard: TaigiKeyboard,
     ic: android.view.inputmethod.InputConnection,
     isEarned: Boolean,
@@ -322,34 +318,21 @@ internal fun predictionPick(word: TaigiWord): PredictionPick =
         canonicalText = word.additionalInfo[TaigiWord.MetadataKeys.DISPLAY_TEXT] ?: "",
     )
 
-// CROSS-PLATFORM INVARIANT — ios `ActionHandler.rawPreeditWritesRomanization`;
-// the desktops (macOS / Windows / Linux) read the engine's verdict instead
-// (`CommitRaw` / `CommitAsShown` `CommitResolution.earns_auto_space`,
-// `engine/composing/src/commit_text.rs` `finalized_composition_resolution`).
-
-/**
- * Whether the layout in use composes romanization — TL and POJ do, TPS
- * composes Bopomofo, which takes no word spacing. The verdict for every commit
- * that writes the composition AS TYPED (Enter on the raw input), which does
- * not go through a candidate's rendering.
- */
-internal fun rawPreeditWritesRomanization(isTPSLayout: Boolean): Boolean = !isTPSLayout
-
 // CROSS-PLATFORM INVARIANT — mirrors ios/Sources/TaigiKeyboard/Actions/ActionHandler+Suggestions.swift
 // `shouldAppendAutoSpace`. Drift causes silent divergence (one platform spacing after a
 // hyphen continuation).
 
 /**
- * Whether to insert the trailing auto-space: the setting is on, the commit
- * wrote romanization, and the committed DOCUMENT string does not end in a
- * hyphen continuation (a mid-word hyphen keeps composing). The Continuous
- * caller still owns the final-commit gate.
+ * Whether an English-word pick takes the trailing auto-space: the setting is
+ * on and the word does not end in a hyphen continuation. The one commit that
+ * never reaches the engine; every other commit reads the engine's
+ * `CommitResolution.earns_auto_space`
+ * (`engine/composing/src/commit_text.rs` `should_append_space`).
  */
 internal fun shouldAppendAutoSpace(
     isAutoSpaceEnabled: Boolean,
-    wroteRomanization: Boolean,
     committedText: String,
-): Boolean = isAutoSpaceEnabled && wroteRomanization && !committedText.endsWith("-")
+): Boolean = isAutoSpaceEnabled && !committedText.endsWith("-")
 
 // CROSS-PLATFORM INVARIANT — mirrors ios/Sources/TaigiKeyboard/Actions/ActionHandler+Suggestions.swift
 // `spacesCandidateCommits`. Drift causes silent divergence (one platform gluing bracket units).
@@ -359,8 +342,9 @@ internal fun shouldAppendAutoSpace(
  * Auto-Space is on, or Annotate in Brackets is (EFFECTIVE, so never under
  * Romanization Only) — bracket units are always spaced apart, as one
  * composition already spaces them (`INVARIANT_BRACKETS_SPACE_CANDIDATE_COMMITS`,
- * roadmap D2). Also gates the swap of that space. Not for the raw-preedit and
- * English-word commits ([appendAutoSpaceIfEarned]), which are not bracket units.
+ * roadmap D2). Also gates the swap of that space. Not for the Enter commit
+ * (`TextInputKeyHandler.handleEnter`) and the English-word pick
+ * ([appendAutoSpaceIfEarned]), which are not bracket units.
  */
 internal fun spacesCandidateCommits(
     isAutoSpaceEnabled: Boolean,

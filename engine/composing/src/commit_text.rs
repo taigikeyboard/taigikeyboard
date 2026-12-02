@@ -239,8 +239,9 @@ fn lead(roman: &str, hanji: Option<&str>, scripts: &OutputScripts) -> ResolvedCo
 
 /// Whether written text takes a trailing space at all: a trailing hyphen
 /// (a syllable about to be continued) suppresses it. The engine's one copy;
-/// the desktops read it through `CommitResolution.earns_auto_space`, the
-/// phones still keep their own for raw-preedit commits.
+/// every platform reads it through `CommitResolution.earns_auto_space` (the
+/// phones keep `shouldAppendAutoSpace` only for the English-word pick, which
+/// never reaches the engine).
 pub(crate) fn should_append_space(text: &str) -> bool {
     !text.is_empty() && !text.ends_with('-')
 }

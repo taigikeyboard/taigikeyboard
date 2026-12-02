@@ -240,7 +240,10 @@ public class ComposingManager: ComposingStateProvider, ContinuousCandidateFetche
         ))
     }
 
-    public func commitComposition() {
+    /// Returns what the commit did (`.finalized` carries the engine's
+    /// auto-space verdict for the Return key).
+    @discardableResult
+    public func commitComposition() -> RustEngineBridge.ContinuousCommitOutcome {
         logger.debug("[COMPOSE] fn=commitComposition")
         // Model B (§10.3 + v3.5.8 Phase 9 Finding 2): finalize the WHOLE
         // current composition. Route through `CommitRaw` — under Continuous
@@ -248,12 +251,13 @@ public class ComposingManager: ComposingStateProvider, ContinuousCandidateFetche
         // whole composition) and applies its terminal next-word handshake; it builds the
         // string from engine state, so there is no prefix duplication.
         // Idle → `CommitRaw` is a no-op.
-        let settings = settingsProvider.current
-        applyAsSelfCommit(RustEngineBridge.composingCommitRaw(
-            settings: settings,
+        let result = RustEngineBridge.composingCommitRaw(
+            settings: settingsProvider.current,
             generation: currentGeneration,
             nextWordContext: nextWordContext?(),
-        ))
+        )
+        applyAsSelfCommit(result.transition)
+        return result.outcome
     }
 
     public func commitPreeditThenInsertExternal(_ text: String) {

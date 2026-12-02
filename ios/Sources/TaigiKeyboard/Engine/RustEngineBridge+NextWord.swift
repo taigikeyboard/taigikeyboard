@@ -172,7 +172,8 @@ public extension RustEngineBridge {
     /// predict() result so the engine's state.predictions_visible stays accurate;
     /// downstream `nextwordClearForNewComposing` / sentence-end / context
     /// timeout / resetFull paths gate `clearPredictionsUI` emission on it.
-    /// No effects, no current_generation bump.
+    /// No current_generation bump; `visible == true` answers
+    /// `.rescheduleContextTimeout` (the engine's timeout value).
     static func nextwordSetPredictionsVisible(
         _ visible: Bool,
         mode: InputMode,

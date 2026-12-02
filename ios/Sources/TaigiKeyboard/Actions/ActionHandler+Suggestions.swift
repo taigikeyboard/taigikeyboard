@@ -118,28 +118,28 @@ extension ActionHandler {
         )
     }
 
-    /// Whether to insert the trailing auto-space: the setting is on, the commit
-    /// wrote romanization, and the committed DOCUMENT string does not end in a
-    /// hyphen continuation (a mid-word hyphen keeps composing). The caller still
-    /// owns the final-commit gate on the Continuous path.
+    /// Whether an English-word pick takes the trailing auto-space: the setting
+    /// is on and the word does not end in a hyphen continuation. The one
+    /// commit that never reaches the engine; every other commit reads the
+    /// engine's `CommitResolution.earns_auto_space`
+    /// (`engine/composing/src/commit_text.rs` `should_append_space`).
     // CROSS-PLATFORM INVARIANT — mirrors android/.../candidates/CandidateClickHandler.kt
     // `shouldAppendAutoSpace`. Drift causes silent divergence (one platform spacing
     // after a hyphen continuation).
     static func shouldAppendAutoSpace(
         isAutoSpaceEnabled: Bool,
-        wroteRomanization: Bool,
         documentText: String,
     ) -> Bool {
-        isAutoSpaceEnabled && wroteRomanization && !documentText.hasSuffix("-")
+        isAutoSpaceEnabled && !documentText.hasSuffix("-")
     }
 
     /// Whether a candidate or prediction commit may take the engine's earned
     /// space: Auto-Space is on, or Annotate in Brackets is (EFFECTIVE, so never
     /// under Romanization Only) — bracket units are always spaced apart, as one
     /// composition already spaces them (`INVARIANT_BRACKETS_SPACE_CANDIDATE_COMMITS`,
-    /// roadmap D2). Also gates the swap of that space. Not for the raw-preedit
-    /// and English-word commits (`appendAutoSpaceIfEarned`), which are not
-    /// bracket units.
+    /// roadmap D2). Also gates the swap of that space. Not for the Return
+    /// commit (`handleReturnAction`) and the English-word pick
+    /// (`appendAutoSpaceIfEarned`), which are not bracket units.
     // CROSS-PLATFORM INVARIANT — mirrors android/.../candidates/CandidateClickHandler.kt
     // `spacesCandidateCommits`. Drift causes silent divergence (one platform gluing
     // bracket units).
@@ -171,43 +171,25 @@ extension ActionHandler {
         !isEnglishMode && syllableSeparator != .space
     }
 
-    /// Inserts the trailing auto space when this commit earned it, and arms
-    /// the punctuation swap on it — the ONE insertion site, so the space and
-    /// the knowledge that it is ours can never come apart.
-    ///
-    /// A commit that earns nothing arms nothing: the event already consumed
-    /// the previous arm (`performInputEvent`), so the next punctuation key sees
-    /// no space of ours to swap.
-    func appendAutoSpaceIfEarned(documentText: String, wroteRomanization: Bool) {
+    /// The English-word pick's auto space (`shouldAppendAutoSpace`).
+    func appendAutoSpaceIfEarned(documentText: String) {
         appendAutoSpace(ifEarned: Self.shouldAppendAutoSpace(
             isAutoSpaceEnabled: settings.isAutoSpaceEnabled,
-            wroteRomanization: wroteRomanization,
             documentText: documentText,
         ))
     }
 
-    private func appendAutoSpace(ifEarned isEarned: Bool) {
+    /// Inserts the trailing auto space when this commit earned it, and arms
+    /// the punctuation swap on it — the ONE insertion site, so the space and
+    /// the knowledge that it is ours can never come apart. `isEarned` is the
+    /// whole verdict, the live setting included.
+    ///
+    /// A commit that earns nothing arms nothing: the event already consumed
+    /// the previous arm (`performInputEvent`), so the next punctuation key sees
+    /// no space of ours to swap.
+    func appendAutoSpace(ifEarned isEarned: Bool) {
         guard isEarned else { return }
         hostText.insert(" ")
         armAutoSpaceSwap()
-    }
-
-    /// Whether the layout in use composes romanization — TL and POJ do, TPS
-    /// composes Bopomofo, which takes no word spacing. The verdict for every
-    /// commit that writes the composition AS TYPED (the raw-input candidate,
-    /// Return while composing), none of which goes through a candidate's
-    /// rendering.
-    // CROSS-PLATFORM INVARIANT — android `rawPreeditWritesRomanization`; the
-    // desktops (macOS / Windows / Linux) read the engine's verdict instead
-    // (`CommitRaw` / `CommitAsShown` `CommitResolution.earns_auto_space`,
-    // `engine/composing/src/commit_text.rs` `finalized_composition_resolution`).
-    static func rawPreeditWritesRomanization(isTPSLayout: Bool) -> Bool {
-        !isTPSLayout
-    }
-
-    /// The layout composes Bopomofo rather than romanization. Named once —
-    /// the raw-preedit commits read it (Android: `prefs.isTpsLayout`).
-    var isTPSLayout: Bool {
-        settings.keyboardLayoutType == .tps
     }
 }

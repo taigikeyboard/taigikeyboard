@@ -733,6 +733,39 @@ fn commit_raw_answers_the_auto_space_verdict_of_what_it_wrote() {
     );
 }
 
+// The verdict reads the whole written composition, nailed segments included:
+// only the pending tail decides the trailing hyphen.
+#[test]
+fn commit_raw_after_a_nailed_segment_reads_the_tail_for_the_hyphen() {
+    let nail_tsua = Intent::CommitContinuous {
+        canonical_text: "珠".to_string(),
+        association_tl: String::new(),
+        hanji: Some("珠".to_string()),
+        consumed_bytes: 4,
+        syllable_count: 1,
+        script: Some(CommitScript::Hanji),
+        roman: "tsua".to_string(),
+    };
+
+    // trace: "tsuagua" nails 珠 over "tsua", tail "gua" → writes "珠gua",
+    // romanization off the TPS layout, no trailing hyphen → earns the space.
+    let mut e = engine_in_continuous("tsuagua");
+    e.apply(nail_tsua.clone(), &config_tl());
+    assert_eq!(
+        e.apply(Intent::CommitRaw, &config_tl()).commit,
+        Some(resolution(CommitOutcome::Finalized, "珠gua", true, true))
+    );
+
+    // trace: "tsua-" nails 珠 over "tsua", tail "-" → writes "珠-" → none.
+    let mut e = engine_in_continuous("tsua");
+    e.apply(Intent::AppendHyphen, &config_tl());
+    e.apply(nail_tsua, &config_tl());
+    assert_eq!(
+        e.apply(Intent::CommitRaw, &config_tl()).commit,
+        Some(resolution(CommitOutcome::Finalized, "珠-", true, false))
+    );
+}
+
 // Enter commits the permissive rendering but learns the tail under the same
 // key a literal-candidate pick learns (behavioral-invariants §34), so a
 // hidden tone boundary does not fork the association record.

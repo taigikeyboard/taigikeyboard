@@ -145,7 +145,8 @@ public extension RustEngineBridge {
         }
     }
 
-    /// What a continuous pick did, as the engine answered it
+    /// What a continuous pick or an Enter commit (`CommitRaw`, which never
+    /// nails) did, as the engine answered it
     /// (`ComposingResponse.commit`) — never read off the composing mirror: a
     /// generation mismatch resets the engine to Idle before the intent runs
     /// (`engine/composing/src/handle.rs`), so a mirror read would report a
@@ -175,8 +176,8 @@ public extension RustEngineBridge {
         }
     }
 
-    /// Result of `composingCommitContinuous`: the transition to replay and what
-    /// the pick did.
+    /// Result of `composingCommitContinuous` / `composingCommitRaw`: the
+    /// transition to replay and what the commit did.
     struct ContinuousCommitResult: Equatable {
         public let transition: ComposingTransition
         public let outcome: ContinuousCommitOutcome
@@ -364,18 +365,26 @@ public extension RustEngineBridge {
     }
 
     // The engine commits the whole composition
-    // (`combined_display(nailed, pending, config)`), not the literal keystrokes.
+    // (`combined_display(nailed, pending, config)`), not the literal keystrokes,
+    // and answers its auto-space verdict (`finalized_composition_resolution`).
     internal static func composingCommitRaw(
         settings: EngineSettings,
         generation: UInt64,
         nextWordContext: Taigi_Engine_NextWordContext? = nil,
-    ) -> ComposingTransition {
-        composingDispatch(
+    ) -> ContinuousCommitResult {
+        guard let payload = composingProtoRoundtrip(
             method: .commitRaw(Taigi_Engine_CommitRaw()),
             op: "composingCommitRaw",
             generation: generation,
             nextWordContext: nextWordContext,
             config: continuousAppConfig(settings),
+        ) else {
+            return .failed
+        }
+        // Idle → no `commit` → UNSPECIFIED → ignored.
+        return ContinuousCommitResult(
+            transition: synthComposing(payload),
+            outcome: ContinuousCommitOutcome(payload.commit),
         )
     }
 
