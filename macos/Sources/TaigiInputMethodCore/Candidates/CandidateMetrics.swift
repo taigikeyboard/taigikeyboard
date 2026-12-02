@@ -199,13 +199,16 @@ struct CandidateMetrics: Equatable, Sendable {
     /// generation's native one. Unclamped, like `tahoeContainerCornerRadius`.
     func containerCornerRadius(for style: CandidateWindowStyle) -> CGFloat {
         if let radius = appearance.cornerRadius {
-            // Capped at half the highlight's height, as Linux caps it
-            // (`taigikeyboard-popup` `paint.rs` `capped_radius`): a larger
-            // window corner would outgrow the highlight, which could then no
-            // longer share its center (`highlightCornerRadius`). Only a radius
-            // the user set; the native corners are each generation's own.
-            let highlightHeight = itemHeight - 2 * (highlightInset(for: style) ?? 0)
-            return min(radius, max(0, highlightHeight / 2))
+            // Capped at half the cell's height: past it the highlight's
+            // concentric radius (this less the inset, `highlightCornerRadius`)
+            // would outgrow half its own height, and the two corners could no
+            // longer share a center. At the cap the highlight is a pill, as
+            // Tahoe's native capsule draws it, so a stored radius reaches the
+            // native look. NAMED DIVERGENCE from Linux's stricter
+            // `capped_radius` (half the highlight): a Linux cell away from the
+            // window edge rounds to the window radius itself, a macOS cell
+            // always to it less the inset. Only a radius the user set.
+            return min(radius, itemHeight / 2)
         }
         return switch style {
         case .sequoia: Self.sequoiaCornerRadius
