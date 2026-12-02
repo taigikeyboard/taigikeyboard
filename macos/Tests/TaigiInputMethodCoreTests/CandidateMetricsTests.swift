@@ -524,9 +524,9 @@ final class CandidateMetricsTests: XCTestCase {
         XCTAssertEqual(small.containerCornerRadius(for: .sequoia), 4)
     }
 
-    /// HIG, Steppers: make the value a stepper affects obvious. On Tahoe the
-    /// Corner Radius row shows the native radius, rounded, as its placeholder;
-    /// storing that number draws the native window, at every former size step.
+    /// On Tahoe the Corner Radius row shows the native radius, rounded up, as
+    /// its placeholder; storing that number draws the native window, at every
+    /// former size step.
     func testTahoe_storingTheShownNativeRadius_drawsTheNativeRadius() {
         for step in CandidateSizeChoice.allCases {
             let native = CandidateMetrics(appearance: step.appearance, cellArrangement: .inline)
