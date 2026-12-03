@@ -206,7 +206,7 @@ final class RustEngineBridgeContinuousTests: XCTestCase {
     /// filters by them; the user's custom dictionary is left out so only `dictionary.bin`
     /// rows carry hanji. Mirrors engine `golden_fetch_at_pos.rs`
     /// `fetch_at_pos_filters_by_the_config_dictionary_sources` and desktop-core
-    /// `engine_roundtrip.rs` `all_sources_off_fetches_no_dictionary_candidates`.
+    /// `engine_roundtrip.rs` `all_sources_off_fetches_no_candidates`.
     // INVARIANT_DICTIONARIES_ALL_OFF_OFFERS_NO_DICTIONARY_CANDIDATES (behavioral-invariants.md §57)
     func testFetchAtPos_EveryDictionaryOff_OffersNoDictionaryCandidates() {
         var allOff = settings

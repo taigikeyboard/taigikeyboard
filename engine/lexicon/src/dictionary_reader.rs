@@ -64,6 +64,8 @@ pub const NO_ROWID: u32 = 0;
 /// `IS_VARIANT_BIT` at bit 12. Drift causes silent filter divergence.
 pub const KAUTIAN_BIT: u16 = 1 << 0;
 pub const KHIIN_BIT: u16 = 1 << 9;
+/// Supplementary Word List (`dictionary/supplementary/dev`).
+pub const DEV_BIT: u16 = 1 << 10;
 /// LKK Han-Lo Recommended Characters (`dictionary/supplementary/lkk`).
 pub const LKK_BIT: u16 = 1 << 11;
 pub const VARIANT_BIT: u16 = 1 << 12;

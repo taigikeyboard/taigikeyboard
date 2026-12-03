@@ -9,7 +9,7 @@ use crate::shadow::{
     custom_toneless_key, greedy_longest_syllabification, span_min_syllable_count,
     strip_tones_for_mode,
 };
-use lexicon::dictionary_reader::NO_ROWID;
+use lexicon::dictionary_reader::{DEV_BIT, NO_ROWID};
 use lexicon::{
     best_candidate_for_key_with_barriers, ConsumedSpan, ContinuousFetchCtx, CustomEntry,
     LearnedEntry, SyllableInventory, COVERAGE_KIND_FULL,
@@ -342,8 +342,9 @@ pub(crate) enum SynthWords {
 
 /// The slot-0 synth's cut for the buffer, or `None` when the synth is
 /// suppressed: a trailing hyphen leaves the shadow short of raw, the walker
-/// cannot span the buffer, the all-OOV reading cannot be syllabified, or it
-/// is one syllable in TL/POJ, which would repeat the §34 literal (#1030).
+/// cannot span the buffer, the path is all OOV with the Supplementary Word
+/// List (dev) switched off (§57), the all-OOV reading cannot be syllabified,
+/// or it is one syllable in TL/POJ, which would repeat the §34 literal (#1030).
 /// The caller then leaves the span-local list untouched (pre-S2 behavior).
 ///
 /// `continuous_keys` is the seam's single `build_continuous_keys` result
@@ -392,6 +393,9 @@ pub(super) fn synth_cut(
             path,
             words: SynthWords::Edges,
         });
+    }
+    if ctx.enabled_sources_bitmask & u32::from(DEV_BIT) == 0 {
+        return None;
     }
     match greedy_longest_syllabification(
         shadow,
