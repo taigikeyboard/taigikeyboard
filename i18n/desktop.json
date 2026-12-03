@@ -781,25 +781,6 @@
         "ja": "選択中の背景の大きさ"
       }
     },
-    "candidateHighlightFillInfo": {
-      "comment": "Secondary caption under desktop.candidateHighlightFill on macOS: what the pop-up's steps mean, so the numbers read without opening it (HIG, Pop-up buttons: explanatory text). Default is the native highlight.",
-      "captionFor": "desktop.candidateHighlightFill",
-      "scope": {
-        "platforms": [
-          "macos"
-        ],
-        "surfaces": [
-          "host"
-        ]
-      },
-      "values": {
-        "hanji": "1 字離選字窗的邊上遠，5 貼到選字窗的邊。",
-        "tailo": "1 jī lī suán-jī-thang ê pinn siōng hn̄g, 5 tah kàu suán-jī-thang ê pinn.",
-        "poj": "1 jī lī soán-jī-thang ê piⁿ siōng hn̄g, 5 tah kàu soán-jī-thang ê piⁿ.",
-        "en": "1 is farthest from the window’s edge; 5 touches it.",
-        "ja": "1 はウィンドウの端から最も遠く、5 は端に接します。"
-      }
-    },
     "candidateColorTheme": {
       "comment": "Linux / macOS Appearance row: which color set the candidate window uses. Default keeps the shipped colors. Custom (theme.cardMenuCustomize) reveals the four color rows. Linux offers six built-in themes (theme.palette*); macOS offers only Default and Custom, Default taking the system accent.",
       "scope": {

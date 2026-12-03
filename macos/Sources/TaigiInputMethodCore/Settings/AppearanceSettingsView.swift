@@ -184,9 +184,6 @@ struct AppearanceSettingsView: View {
                             .tag(Int?.some(CandidateHighlightFillStep.storedValue(forStep: step)))
                     }
                 } label: {
-                    // Its caption says what the steps mean (HIG, Pop-up
-                    // buttons: "Give people a way to predict a pop-up
-                    // button's options without opening it").
                     SettingsRowLabel(titleKey: .desktopCandidateHighlightFill)
                 }
             }
