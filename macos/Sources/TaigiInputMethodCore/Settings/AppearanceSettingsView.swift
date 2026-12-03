@@ -5,10 +5,9 @@ import SwiftUI
 /// The Appearance pane of the settings window, the Linux row set
 /// (`linux-roadmap.md` § L4) in macOS controls: a field to try the running
 /// input method in, the layout and what each cell shows, the two text sizes,
-/// the air, the corners and the highlight, then the color theme — a pop-up
-/// of Default and Custom, whose four colors and the switch that keeps the
-/// native material behind them (Translucent Background) open in a sheet
-/// (`CandidateColorsSheet`).
+/// the air, the corners and the highlight, then the color theme — Edit…,
+/// which switches to Custom and opens its four colors and the switch that keeps the native material behind them (Translucent
+/// Background) in a sheet (`CandidateColorsSheet`).
 ///
 /// Default is the native window, and every row left untouched keeps it: the
 /// air follows the text size, Sequoia rounds to 6pt and Tahoe to its capsule,
@@ -176,30 +175,21 @@ struct AppearanceSettingsView: View {
             }
 
             Section {
-                // A pop-up with a Custom item (HIG, Pop-up buttons: "include a
-                // Custom option in a pop-up button's menu"), whose four colors
-                // and Translucent Background open in a sheet rather than
-                // living in the pane: the Custom option exists to "avoid
+                // Edit… alone, which switches to Custom and opens its colors in
+                // a sheet: asking to edit them is asking to use them, so no
+                // Default / Custom pop-up and no theme name beside the button
+                // (USER 2026-12-03). The sheet's Reset to Defaults goes back to
+                // Default. A sheet
+                // rather than rows in the pane (HIG, Pop-up buttons: "avoid
                 // cluttering the interface with items or controls that people
-                // need only occasionally". Rows dimmed under Default read as
-                // live and drew clicks (USER 2026-12-03), and rows that
-                // appeared on Custom moved the pane under the pointer, so the
-                // pane holds only this row; Edit… keeps its slot, disabled
-                // under Default.
+                // need only occasionally"; Buttons: an ellipsis "when a push
+                // button opens another window, view, or app"): rows dimmed
+                // under Default read as live and drew clicks, and rows that
+                // appeared on Custom moved the pane under the pointer.
                 LabeledContent {
-                    HStack {
-                        Picker(selection: $colorTheme) {
-                            ForEach(CandidateColorTheme.allCases, id: \.self) { theme in
-                                Text(language.string(theme.labelKey)).tag(theme)
-                            }
-                        } label: {
-                            // Hidden: the row label shows it; VoiceOver reads it.
-                            Text(language.string(.desktopCandidateColorTheme))
-                        }
-                        .labelsHidden()
-                        .fixedSize()
-                        Button(language.string(.commonEdit) + "\u{2026}") { isEditingColors = true }
-                            .disabled(colorTheme != .custom)
+                    Button(language.string(.commonEdit) + "\u{2026}") {
+                        colorTheme = .custom
+                        isEditingColors = true
                     }
                 } label: {
                     SettingsRowLabel(titleKey: .desktopCandidateColorTheme)
@@ -214,13 +204,6 @@ struct AppearanceSettingsView: View {
             }
         }
         .formStyle(.grouped)
-        // Picking Custom opens the colors at once, as System Settings'
-        // Highlight color › Other… opens the color panel.
-        .onChange(of: colorTheme) { _, theme in
-            if theme == .custom {
-                isEditingColors = true
-            }
-        }
         .sheet(isPresented: $isEditingColors) {
             CandidateColorsSheet()
                 .frame(width: CandidateColorsSheet.width)
@@ -263,7 +246,12 @@ struct AppearanceSettingsView: View {
 /// The Custom color theme's colors, opened from the Appearance pane's Color
 /// Theme row: the four colors and the switch that keeps the native material
 /// behind them. Each change is stored as it is made, like every other row of
-/// the pane, so the sheet has nothing to save and closes with OK.
+/// the pane, so the sheet has nothing to save and closes with Close (HIG,
+/// Sheets: "The Cancel (or Close) button dismisses a sheet without saving any
+/// changes"). The switch to Custom happened on Edit…, before the sheet opened,
+/// and Close keeps it. Reset to Defaults goes back to the Default theme — the
+/// native window — and the colors a fresh install starts Custom from
+/// (`SettingsStore.resetCandidateColors`).
 struct CandidateColorsSheet: View {
     /// The pane's own width, where these rows were laid out before they
     /// moved here: a grouped form asks for about 530pt whatever the language.
@@ -312,8 +300,12 @@ struct CandidateColorsSheet: View {
             }
             .formStyle(.grouped)
             HStack {
+                Button(language.string(.themeEditorResetAll)) {
+                    SettingsStore().resetCandidateColors()
+                    dismiss()
+                }
                 Spacer()
-                Button(language.string(.commonOk)) { dismiss() }
+                Button(language.string(.commonClose)) { dismiss() }
                     .keyboardShortcut(.defaultAction)
             }
         }

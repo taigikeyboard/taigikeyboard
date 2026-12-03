@@ -234,7 +234,6 @@ enum StringKey: String {
     case themeCustomFont = "i18n_theme_customFont"
     case themePaletteDefault = "i18n_theme_paletteDefault"
     case themeEditorResetAll = "i18n_theme_editorResetAll"
-    case themeCardMenuCustomize = "i18n_theme_cardMenuCustomize"
 
     /// Companion caption key for a setting row or picker option, if one is scoped to macOS.
     var infoKey: StringKey? {

@@ -813,6 +813,21 @@ final class SettingsStore: @unchecked Sendable {
         )
     }
 
+    /// Puts the color theme back to Default and clears Custom's colors and
+    /// Translucent Background — the Appearance pane's Custom colors sheet's
+    /// Reset to Defaults. Removed rather than written, like
+    /// `resetAppearanceSettings`.
+    func resetCandidateColors() {
+        removeStoredValues(
+            Keys.candidateColorTheme.name,
+            Keys.isCandidateBackgroundTranslucent.name,
+            Keys.candidateTextColor.name,
+            Keys.candidateSelectedTextColor.name,
+            Keys.candidateBackgroundColor.name,
+            Keys.candidateSelectedBackgroundColor.name,
+        )
+    }
+
     /// Puts every input setting the General pane owns back to shipped state — the
     /// romanization, the tone keys, the output script and the four switches.
     /// Removed rather than written, like `resetAppearanceSettings`, and

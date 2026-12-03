@@ -227,7 +227,7 @@
       "values": { "hanji": "輸入主題名稱", "tailo": "Su-ji̍p tsú-tê miâ-tshing", "poj": "Su-ji̍p chú-tê miâ-chheng", "en": "Enter a theme name", "ja": "テーマ名を入力" }
     },
     "editorResetAll": {
-      "comment": "Reset-to-defaults button. Theme editor on Android and iOS; every desktop settings pane (macOS, Windows, Linux) and web sidebar section reuses it for its own reset row. Mobile settings.resetSettings carries the same wording.",
+      "comment": "Reset-to-defaults button. Theme editor on Android and iOS; every desktop settings pane (macOS, Windows, Linux) and web sidebar section reuses it for its own reset row; macOS also for the Custom colors sheet's reset (back to the Default theme). Mobile settings.resetSettings carries the same wording.",
       "scope": { "platforms": ["android", "ios", "macos", "windows", "linux", "web"], "surfaces": ["host"] },
       "values": { "hanji": "恢復預設設定", "tailo": "Hue-ho̍k ī-siat siat-tīng", "poj": "Hoe-ho̍k ī-siat siat-tēng", "en": "Reset to Defaults", "ja": "既定値に戻す" }
     },
@@ -238,7 +238,7 @@
     },
     "cardMenuCustomize": {
       "comment": "Built-in theme card action-menu item: open the theme editor on a new custom theme prefilled from this built-in theme. Linux Appearance uses the same word for the custom color theme. DRAFT TL/POJ (same reading as customThemesSection's 自訂) + en/ja pending USER proofread.",
-      "scope": { "platforms": ["android", "ios", "macos", "linux"], "surfaces": ["host"] },
+      "scope": { "platforms": ["android", "ios", "linux"], "surfaces": ["host"] },
       "values": { "hanji": "自訂", "tailo": "Tsū-tīng", "poj": "Chū-tēng", "en": "Customize", "ja": "カスタマイズ" }
     },
     "capReachedTitle": {

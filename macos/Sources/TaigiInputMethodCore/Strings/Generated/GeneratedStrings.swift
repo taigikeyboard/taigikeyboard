@@ -236,7 +236,6 @@ enum GeneratedStrings {
         .themeCustomFont: "字型設定",
         .themePaletteDefault: "預設",
         .themeEditorResetAll: "恢復預設設定",
-        .themeCardMenuCustomize: "自訂",
     ]
     private static let english: [StringKey: String] = [
         .commonCancel: "Cancel",
@@ -471,7 +470,6 @@ enum GeneratedStrings {
         .themeCustomFont: "Font",
         .themePaletteDefault: "Default",
         .themeEditorResetAll: "Reset to Defaults",
-        .themeCardMenuCustomize: "Customize",
     ]
     private static let japanese: [StringKey: String] = [
         .commonCancel: "キャンセル",
@@ -706,7 +704,6 @@ enum GeneratedStrings {
         .themeCustomFont: "フォント",
         .themePaletteDefault: "デフォルト",
         .themeEditorResetAll: "既定値に戻す",
-        .themeCardMenuCustomize: "カスタマイズ",
     ]
     private static let tailo: [StringKey: String] = [
         .commonCancel: "Tshú-siau",
@@ -941,7 +938,6 @@ enum GeneratedStrings {
         .themeCustomFont: "Jī-hîng siat-tīng",
         .themePaletteDefault: "Ī-siat",
         .themeEditorResetAll: "Hue-ho̍k ī-siat siat-tīng",
-        .themeCardMenuCustomize: "Tsū-tīng",
     ]
     private static let poj: [StringKey: String] = [
         .commonCancel: "Chhú-siau",
@@ -1176,7 +1172,6 @@ enum GeneratedStrings {
         .themeCustomFont: "Jī-hêng siat-tēng",
         .themePaletteDefault: "Ī-siat",
         .themeEditorResetAll: "Hoe-ho̍k ī-siat siat-tēng",
-        .themeCardMenuCustomize: "Chū-tēng",
     ]
 
     static func lookup(_ language: DisplayLanguage, _ key: StringKey) -> String? {

@@ -332,6 +332,32 @@ final class SettingsStoreTests: XCTestCase {
         XCTAssertNil(userDefaults.object(forKey: SettingsStore.Keys.candidateLayout.name))
     }
 
+    /// The Custom colors sheet's reset: back to the native window, Custom's
+    /// colors cleared, the pane's other rows kept.
+    func testResetCandidateColors_clearsTheThemeAndColorsOnly() {
+        let colorKeys = [
+            SettingsStore.Keys.candidateTextColor.name, SettingsStore.Keys.candidateSelectedTextColor.name,
+            SettingsStore.Keys.candidateBackgroundColor.name, SettingsStore.Keys.candidateSelectedBackgroundColor.name,
+        ]
+        userDefaults.set(CandidateColorTheme.custom.rawValue, forKey: SettingsStore.Keys.candidateColorTheme.name)
+        userDefaults.set(true, forKey: SettingsStore.Keys.isCandidateBackgroundTranslucent.name)
+        for key in colorKeys {
+            userDefaults.set("#112233", forKey: key)
+        }
+        userDefaults.set(0, forKey: SettingsStore.Keys.candidateCornerRadius.name)
+
+        makeStore().resetCandidateColors()
+
+        for key in colorKeys + [
+            SettingsStore.Keys.candidateColorTheme.name, SettingsStore.Keys.isCandidateBackgroundTranslucent.name,
+        ] {
+            XCTAssertNil(userDefaults.object(forKey: key), "\(key) removed, not written")
+        }
+        XCTAssertEqual(userDefaults.integer(forKey: SettingsStore.Keys.candidateCornerRadius.name), 0)
+        XCTAssertNil(makeStore().candidateAppearance.colors)
+        XCTAssertFalse(makeStore().candidateAppearance.isTranslucent)
+    }
+
     /// The Manage Dictionaries pane's reset button, which owns the master sources and the
     /// accent subcollections alike: an accent left switched off would be a source
     /// the user had visibly restored still missing candidates.

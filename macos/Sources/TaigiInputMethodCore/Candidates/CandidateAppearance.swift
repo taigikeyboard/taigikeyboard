@@ -21,14 +21,6 @@ import AppKit
 enum CandidateColorTheme: String, CaseIterable, Sendable {
     case `default`
     case custom
-
-    /// The pop-up item's name.
-    var labelKey: StringKey {
-        switch self {
-        case .default: .themePaletteDefault
-        case .custom: .themeCardMenuCustomize
-        }
-    }
 }
 
 /// The four colors the custom theme paints, as `0xRRGGBB`.

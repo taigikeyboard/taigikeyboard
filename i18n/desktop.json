@@ -782,7 +782,7 @@
       }
     },
     "candidateColorTheme": {
-      "comment": "Linux / macOS Appearance row: which color set the candidate window uses. Default keeps the shipped colors. Custom (theme.cardMenuCustomize) reveals the four color rows on Linux; on macOS its colors open in a sheet (Edit…, common.edit), and this key also titles that sheet. Linux offers six built-in themes (theme.palette*); macOS offers only Default and Custom, Default taking the system accent.",
+      "comment": "Linux / macOS Appearance row: which color set the candidate window uses. Default keeps the shipped colors. Custom (theme.cardMenuCustomize) reveals the four color rows on Linux; on macOS the row holds only Edit… (common.edit), which switches to Custom and opens its colors in a sheet this key also titles; its Reset to Defaults goes back to Default. Linux offers six built-in themes (theme.palette*); macOS only Default and Custom, Default taking the system accent.",
       "scope": {
         "platforms": ["macos", "linux"],
         "surfaces": ["host"]

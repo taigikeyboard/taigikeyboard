@@ -237,10 +237,10 @@ through `Prepare` (`macos-desktop-core-roadmap.md` P6).
   Tahoe separator inset keep the ladder's ratios to it), the corner radius
   (`candidateCornerRadius`), the highlight fill (`candidateHighlightFill`, five
   steps 0–100: 100 meets the window's edge, 0 is the text's own box) and the
-  color theme (`candidateColorTheme`, a pop-up of Default — the native
-  window — and Custom, whose four colors (in a sheet opened by Edit… beside the
-  pop-up, and at once on picking Custom; the button keeps its slot, disabled
-  under Default, USER 2026-12-03) paint an opaque backdrop — or, with
+  color theme (`candidateColorTheme`, Default — the native window — or
+  Custom; the row holds only Edit…, which switches to Custom and opens its
+  four colors in a sheet whose Reset to Defaults goes back to Default, USER
+  2026-12-03; Custom's colors paint an opaque backdrop — or, with
   Translucent Background on (`candidateTranslucentBackground`, macOS-only),
   tints the native material — and forces the appearance its background
   reads as). Linux's six built-in palettes are not offered, a named

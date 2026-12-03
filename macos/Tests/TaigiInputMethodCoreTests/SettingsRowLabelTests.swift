@@ -57,9 +57,8 @@ final class SettingsRowLabelTests: XCTestCase {
     }
 
     func testSettingsPanes_fitDetailWidthAcrossAllProductionLanguages() {
-        // The color theme varies with the state: Edit… is disabled under
-        // Default and enabled under Custom, whose colors are a sheet laid out
-        // at its own width.
+        // The color theme varies with the state; Custom's colors are a sheet
+        // laid out at its own width.
         // Manage Fonts is laid out on both sides of its switch: Romanization
         // adds Same as Hanji.
         let states: [(inputMode: InputMode, toneScheme: ToneInputScheme, theme: CandidateColorTheme)] = [
