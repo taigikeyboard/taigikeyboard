@@ -71,6 +71,10 @@ Intentional today:
 - Layout conventions: Android English bottom row carries `,` `.` and the number row has fraction / superscript popups; iOS symbols bottom row has the emoji key where Android has the numeric-pad key. Letter-page bottom rows with a `,` key put it after the emoji key on iOS (`123 😊 ,`, the iOS keyboard's emoji-next-to-123 slot) and before it on Android (`?123 , 😊`, Gboard's order); custom layouts keep the same stored order and each platform renders its own.
 - Feedback and pickers: Settings reset gives a haptic on iOS and nothing on Android (a failure toast only); a dictionary search result opens an action sheet on iOS, expands inline on Android.
 
+Pending today (the feature ships on one mobile platform and the other is to follow; when it does, it becomes an `INVARIANT_*` entry in `behavioral-invariants.md` with a test on both platforms):
+
+- Space-bar flick: iOS only, Android to follow. With Flick Space Bar to Switch EN / Taigi on (off by default), a quick left or right flick on the space bar switches between English and the Taigi input mode used last; Android's horizontal swipe moves the cursor, so the switch needs its own gesture there. Keep the switch itself: English from any Taigi mode, from English the Taigi mode English was entered from, and nothing switches while composing or under a panel.
+
 ### 3a. Invariants: constants, tests and docs move together
 
 - Behaviour that must match carries an `INVARIANT_*` label in `behavioral-invariants.md`. A rule both platforms compute belongs in the engine (examples: `IsAttachingPunctuation`, `ExternalLookupDigitForm`, `DictionarySearchRow.sources`); a mirrored platform pair is the fallback for what cannot move.

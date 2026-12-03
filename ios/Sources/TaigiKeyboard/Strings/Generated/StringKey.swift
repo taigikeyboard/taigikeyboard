@@ -224,6 +224,8 @@ enum StringKey: String {
     case settingsToolbarAutoCollapseInfo = "i18n_settings_toolbarAutoCollapseInfo"
     case settingsGlobeKey = "i18n_settings_globeKey"
     case settingsGlobeKeyInfo = "i18n_settings_globeKeyInfo"
+    case settingsSpaceFlick = "i18n_settings_spaceFlick"
+    case settingsSpaceFlickInfo = "i18n_settings_spaceFlickInfo"
     case settingsFeedbackSectionTitle = "i18n_settings_feedbackSectionTitle"
     case settingsSoundFeedback = "i18n_settings_soundFeedback"
     case settingsVibrationFeedback = "i18n_settings_vibrationFeedback"
