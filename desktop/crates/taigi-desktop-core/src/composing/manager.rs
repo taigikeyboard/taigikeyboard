@@ -46,7 +46,7 @@ pub enum TpsKeyOutcome {
 pub struct ComposingManager {
     is_composing: bool,
     /// What the user typed, with numeric tones. Once a candidate has been
-    /// nailed this is only the pending tail (`transition.rs:585`).
+    /// nailed this is only the pending tail (`engine/composing/src/transition.rs::nail_segment`).
     raw_input: String,
     /// The composition as the preedit renders it — the whole thing, nailed
     /// prefix included. Mirrored because only the engine knows how segments
