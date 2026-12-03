@@ -277,9 +277,7 @@ struct CandidateColorsSheet: View {
     private var selectedBackgroundColor = SettingsStore.Keys.candidateSelectedBackgroundColor.defaultValue
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            Text(language.string(.desktopCandidateColorSettings))
-                .font(.headline)
+        VStack(spacing: 0) {
             Form {
                 Section {
                     Toggle(isOn: Binding(
@@ -309,6 +307,11 @@ struct CandidateColorsSheet: View {
                 .disabled(colorTheme != .custom)
             }
             .formStyle(.grouped)
+            // A grouped form is a scroll view with no height of its own: left
+            // to itself it collapses to nothing in a sheet. Sized to its rows,
+            // which always fit, instead.
+            .scrollDisabled(true)
+            .fixedSize(horizontal: false, vertical: true)
             HStack {
                 Button(language.string(.desktopCandidateColorReset)) {
                     SettingsStore().resetCandidateColors()
@@ -318,8 +321,8 @@ struct CandidateColorsSheet: View {
                 Button(language.string(.commonClose)) { dismiss() }
                     .keyboardShortcut(.defaultAction)
             }
+            .padding([.horizontal, .bottom], 20)
         }
-        .padding(20)
     }
 
     /// One of Custom's four color rows, bound to its `#RRGGBB` key. A stored

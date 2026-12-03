@@ -796,7 +796,7 @@
       }
     },
     "candidateColorSettings": {
-      "comment": "macOS Appearance row label and the title of the sheet it opens: the candidate window's own colors. The row holds only Edit… (common.edit), which opens the sheet: desktop.candidateCustomColors first (the color theme switch), then four colors + Translucent Background, enabled only while it is on; desktop.candidateColorReset goes back to the native window. Hanji is USER wording 2026-12-03; 色水 as in desktop.candidateTextColor.",
+      "comment": "macOS Appearance row label: the candidate window's own colors. The row holds only Edit… (common.edit), which opens the sheet: desktop.candidateCustomColors first (the color theme switch), then four colors + Translucent Background, enabled only while it is on; desktop.candidateColorReset goes back to the native window. Hanji is USER wording 2026-12-03; 色水 as in desktop.candidateTextColor.",
       "scope": {
         "platforms": ["macos"],
         "surfaces": ["host"]
