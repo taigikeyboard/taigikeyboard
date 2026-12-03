@@ -307,7 +307,7 @@ pub(crate) fn should_record_association(state: &PersistedState, now_ms: i64) -> 
 /// Split a commit into the words a bigram may be learned between. Whitespace
 /// is the only word boundary — `-` is a compound / neutral-tone joiner *inside* a word, in
 /// engine-rendered output and in raw typed text alike
-/// (`engine/composing/src/transition.rs:481-483` passes the pending tail's
+/// (`engine/composing/src/transition.rs::commit_raw_continuous` passes the pending tail's
 /// literal keystroke buffer). See `behavioral-invariants.md` §40.
 pub(crate) fn split_compound(word: &str) -> Vec<&str> {
     word.split_whitespace().collect()
