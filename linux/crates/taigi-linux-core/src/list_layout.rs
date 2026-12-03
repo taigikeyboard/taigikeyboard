@@ -2,13 +2,12 @@
 //! Web's `PageListLayout` (`web/crates/taigi-web/src/layout.rs`) and the
 //! Windows / macOS windows.
 
-use std::collections::HashMap;
 use std::fmt::Debug;
 use std::sync::{Arc, Mutex, OnceLock};
 
 use taigi_desktop_core::candidates::{
     CandidateChrome, CandidateMetrics, CollapsedLayout, ExpandableGeometryInput,
-    ExpandableListModel, FontSpec, HorizontalPageLayout, TextMeasurer,
+    ExpandableListModel, HorizontalPageLayout, MeasuredRuns, RunRecorder,
 };
 use taigi_desktop_core::composing::CandidateCellContent;
 use taigi_desktop_core::session::ListLayout;
@@ -25,7 +24,6 @@ use taigikeyboard_popup::{
 const CHROME: CandidateChrome = CandidateChrome::with_ratio(0.7);
 /// The chevron column beside a list (`CHEVRON_COLUMN_RATIO` on Web).
 const CHEVRON_COLUMN_RATIO: f32 = 1.5;
-const LINE_HEIGHT_RATIO: f32 = 1.2;
 /// A conservative cap when the display size is unknown (cross-host tests).
 const DEFAULT_MAXIMUM_WINDOW_WIDTH: f32 = 640.0;
 
@@ -94,42 +92,6 @@ impl Measure for RulerMeasure<'_> {
     }
 }
 
-fn line_height(font: FontSpec) -> f32 {
-    font.size * LINE_HEIGHT_RATIO
-}
-
-#[derive(Default)]
-struct RunRecorder {
-    runs: std::cell::RefCell<Vec<(String, f32)>>,
-}
-
-impl TextMeasurer for RunRecorder {
-    fn width(&self, text: &str, font: FontSpec) -> f32 {
-        self.runs.borrow_mut().push((text.to_owned(), font.size));
-        0.0
-    }
-
-    fn line_height(&self, font: FontSpec) -> f32 {
-        line_height(font)
-    }
-}
-
-struct MeasuredRuns(HashMap<u32, HashMap<String, f32>>);
-
-impl TextMeasurer for MeasuredRuns {
-    fn width(&self, text: &str, font: FontSpec) -> f32 {
-        self.0
-            .get(&font.size.to_bits())
-            .and_then(|widths| widths.get(text))
-            .copied()
-            .unwrap_or(0.0)
-    }
-
-    fn line_height(&self, font: FontSpec) -> f32 {
-        line_height(font)
-    }
-}
-
 fn drawn_annotation(cell: &CandidateCellContent) -> Option<&String> {
     cell.annotation.as_ref().filter(|text| !text.is_empty())
 }
@@ -147,15 +109,16 @@ impl PopupListLayout {
 
 impl PopupListLayout {
     /// The widths the popup draws a stacked row at (`row_widths`), each
-    /// capped at the fullest row (within the screen's `room`, when given) —
-    /// so packing agrees with what the window shows.
-    /// Whole px, each with the gap after it, floored at the slot: nine short
-    /// cells fill a row exactly, and the row packer and the unfolded grid
+    /// capped at a full `page_size` row (within the screen's `room`, when
+    /// given) — so packing agrees with what the window shows.
+    /// Whole px, each with the gap after it, floored at the slot: `page_size`
+    /// short cells fill a row exactly, and the row packer and the unfolded grid
     /// (one px per column) break at the same cell.
     fn visual_row_widths(
         &self,
         cells: &[CandidateCellContent],
         settings: &SettingsDocument,
+        page_size: usize,
         room: Option<f32>,
     ) -> Option<RowWidths> {
         let hanji_px = settings.i64(&keys::HANJI_FONT_SIZE).clamp(
@@ -187,7 +150,7 @@ impl PopupListLayout {
             gap,
         } = row_widths(&row_cells, cell_style, &measure);
         // A word wider than the budget packs as one row at the budget.
-        let budget = capped_row(slot, PAGE_SIZE_HINT, room);
+        let budget = capped_row(slot, page_size, room);
         for width in &mut widths {
             *width = width.min(budget);
         }
@@ -220,9 +183,6 @@ fn padding_of(settings: &SettingsDocument) -> u32 {
     ) as u32
 }
 
-/// The fullest slot set; a row is never wider than this many short cells.
-const PAGE_SIZE_HINT: usize = HorizontalPageLayout::PAGE_SIZE;
-
 impl ListLayout for PopupListLayout {
     fn horizontal_page_starts(
         &self,
@@ -236,7 +196,8 @@ impl ListLayout for PopupListLayout {
             return None;
         }
         let room = self.screen_room(settings);
-        let RowWidths { widths, slot, gap } = self.visual_row_widths(cells, settings, room)?;
+        let RowWidths { widths, slot, gap } =
+            self.visual_row_widths(cells, settings, page_size, room)?;
         let budget = capped_row(slot, page_size, room);
         // The floor is the cells' extent only: the window adds the arrows
         // itself.
@@ -257,7 +218,7 @@ impl ListLayout for PopupListLayout {
         ) {
             return None;
         }
-        let recorder = RunRecorder::default();
+        let recorder = RunRecorder::new();
         let sizes = CandidateMetrics::resolve_with_chrome(
             settings.choice(&keys::CANDIDATE_SIZE),
             CandidateFontSelection::default(),
@@ -265,28 +226,14 @@ impl ListLayout for PopupListLayout {
             CHROME,
             &recorder,
         );
-        let mut runs = recorder.runs.into_inner();
-        let candidate_size = sizes.candidate_font().size;
-        let annotation_size = sizes.annotation_font().size;
-        for cell in cells {
-            runs.push((cell.text.clone(), candidate_size));
-            if let Some(annotation) = drawn_annotation(cell) {
-                runs.push((annotation.clone(), annotation_size));
-            }
-        }
+        recorder.push_cells(cells, &sizes);
+        let runs = recorder.into_runs();
         let borrowed: Vec<(&str, f32)> = runs
             .iter()
             .map(|(text, size)| (text.as_str(), *size))
             .collect();
         let measured = self.ruler.measure(&borrowed)?;
-        let mut answers = HashMap::<u32, HashMap<String, f32>>::new();
-        for ((text, size), width) in runs.into_iter().zip(measured.widths) {
-            answers
-                .entry(size.to_bits())
-                .or_default()
-                .insert(text, width);
-        }
-        let answers = MeasuredRuns(answers);
+        let answers = MeasuredRuns::from_widths(runs, measured.widths);
         let has_annotations = cells.iter().any(|cell| drawn_annotation(cell).is_some());
         let metrics = sizes.for_content(has_annotations);
         let primary_widths: Vec<f32> = cells
@@ -301,7 +248,8 @@ impl ListLayout for PopupListLayout {
             // A full row of short cells, not capped at the screen: the
             // unfolded grid's columns come from the same full-row baseline in
             // `taigi-desktop-core` (`expandable.rs`).
-            let RowWidths { widths, slot, .. } = self.visual_row_widths(cells, settings, None)?;
+            let RowWidths { widths, slot, .. } =
+                self.visual_row_widths(cells, settings, page_size, None)?;
             let budget = HorizontalPageLayout::row_budget(slot, page_size);
             let chrome = metrics.candidate_font_size() * CHEVRON_COLUMN_RATIO;
             return Some(ExpandableListModel::new(
@@ -526,7 +474,7 @@ mod tests {
         let per_page = starts[1];
         assert!(per_page < PAGE_SIZE, "{per_page} cells on the first page");
         let RowWidths { widths, gap, .. } = layout
-            .visual_row_widths(&cells, &settings, layout.screen_room(&settings))
+            .visual_row_widths(&cells, &settings, PAGE_SIZE, layout.screen_room(&settings))
             .expect("widths");
         let row: f32 = widths[..per_page].iter().sum::<f32>() - gap;
         let chrome = row_chrome_width(padding_of(&settings), &RulerMeasure(&FixedRuler(None)));
@@ -547,7 +495,7 @@ mod tests {
         );
         let layout = PopupListLayout::new(Arc::new(FixedRuler(Some(640.0))));
         let RowWidths { widths, .. } = layout
-            .visual_row_widths(&[long], &settings, layout.screen_room(&settings))
+            .visual_row_widths(&[long], &settings, PAGE_SIZE, layout.screen_room(&settings))
             .expect("widths");
         let chrome = row_chrome_width(padding_of(&settings), &RulerMeasure(&FixedRuler(None)));
         assert!(widths[0] <= 640.0 - SCREEN_MARGIN_PX * 2.0 - chrome);
@@ -634,5 +582,36 @@ mod tests {
                 "scale {scale}: a packed cell was cut"
             );
         }
+    }
+
+    #[test]
+    fn expandable_and_row_cap_follow_live_page_size_under_bare_keys_without_f() {
+        use taigi_desktop_core::keys::CandidateSlotKeySet;
+        let page_size = CandidateSlotKeySet::BareKeysWithoutF.page_size();
+        assert_eq!(page_size, 8);
+
+        let layout = PopupListLayout::new(Arc::new(FixedRuler(None)));
+        let settings = settings_with(CandidateLayout::Expandable);
+        let mut cells = vec![CandidateCellContent::new("你", Some("lí".into())); page_size];
+        cells.push(CandidateCellContent::new("字".repeat(60), None));
+        cells.extend(vec![
+            CandidateCellContent::new("里", Some("lí".into()));
+            20
+        ]);
+
+        let RowWidths { widths, slot, .. } = layout
+            .visual_row_widths(&cells, &settings, page_size, None)
+            .expect("widths");
+        let budget = HorizontalPageLayout::row_budget(slot, page_size);
+        assert_eq!(widths[page_size], budget);
+
+        let mut model = layout.layout(&cells, &settings, page_size).expect("model");
+        assert_eq!(model.collapsed_cells().len(), page_size);
+        model.expand();
+        let rows = &model.grid().rows;
+        assert_eq!(rows[0].len(), page_size);
+        assert_eq!(rows[1].len(), 1);
+        assert_eq!(rows[2].len(), page_size);
+        assert!(rows.iter().all(|row| row.len() <= page_size));
     }
 }

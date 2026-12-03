@@ -4,15 +4,13 @@
 //! during the key, in one batch: `docs/architecture/web-roadmap.md` § Candidate
 //! window width source.
 
-use std::cell::RefCell;
-use std::collections::HashMap;
 use std::fmt::Debug;
 use std::sync::{Arc, Mutex};
 
 use taigi_desktop_core::candidates::{
     CandidateCellArrangement, CandidateChrome, CandidateMetrics, CollapsedLayout,
-    ExpandableGeometryInput, ExpandableListModel, FontSpec, HorizontalPageLayout, TextMeasurer,
-    MAX_DISPLAY_CANDIDATES,
+    ExpandableGeometryInput, ExpandableListModel, HorizontalPageLayout, MeasuredRuns, RunRecorder,
+    TextMeasurer, MAX_DISPLAY_CANDIDATES,
 };
 use taigi_desktop_core::composing::CandidateCellContent;
 use taigi_desktop_core::session::ListLayout;
@@ -22,8 +20,6 @@ use taigi_desktop_core::settings::{
 
 /// `#page-arrows`' width against the candidate size.
 const CHEVRON_COLUMN_RATIO: f32 = 1.5;
-/// The panel's `line-height`.
-const LINE_HEIGHT_RATIO: f32 = 1.2;
 
 /// What the page answers.
 #[derive(Debug, Default, PartialEq)]
@@ -36,11 +32,6 @@ pub(crate) struct Measured {
 /// order. `None`: the page could not say, and the list stays paged.
 pub(crate) trait TextRuler: Debug + Send + Sync {
     fn measure(&self, runs: &[(&str, f32)]) -> Option<Measured>;
-}
-
-/// The line box of the panel's text.
-fn line_height(font: FontSpec) -> f32 {
-    font.size * LINE_HEIGHT_RATIO
 }
 
 /// An annotation that draws: `CandidateMetrics::measure_annotation`'s rule.
@@ -71,41 +62,6 @@ pub(crate) fn page_lengths(settings: &SettingsDocument) -> CandidateMetrics {
         CandidateCellArrangement::Inline,
         &RunRecorder::default(),
     )
-}
-
-/// Writes down what `CandidateMetrics` wants measured. The font sizes do not
-/// depend on any answer, so one pass with no answers names every run.
-#[derive(Default)]
-struct RunRecorder {
-    runs: RefCell<Vec<(String, f32)>>,
-}
-
-impl TextMeasurer for RunRecorder {
-    fn width(&self, text: &str, font: FontSpec) -> f32 {
-        self.runs.borrow_mut().push((text.to_owned(), font.size));
-        0.0
-    }
-
-    fn line_height(&self, font: FontSpec) -> f32 {
-        line_height(font)
-    }
-}
-
-/// The ruler's answers, by font size then text, for `CandidateMetrics` to read.
-struct MeasuredRuns(HashMap<u32, HashMap<String, f32>>);
-
-impl TextMeasurer for MeasuredRuns {
-    fn width(&self, text: &str, font: FontSpec) -> f32 {
-        self.0
-            .get(&font.size.to_bits())
-            .and_then(|widths| widths.get(text))
-            .copied()
-            .unwrap_or(0.0)
-    }
-
-    fn line_height(&self, font: FontSpec) -> f32 {
-        line_height(font)
-    }
 }
 
 /// A list measured for the panel: what both the expandable model and the
@@ -186,17 +142,10 @@ impl PageListLayout {
         let resolve = |measurer: &dyn TextMeasurer| {
             page_metrics(settings, layout.cell_arrangement(), measurer)
         };
-        let recorder = RunRecorder::default();
+        let recorder = RunRecorder::new();
         let sizes = resolve(&recorder);
-        let mut runs = recorder.runs.into_inner();
-        let candidate_size = sizes.candidate_font().size;
-        let annotation_size = sizes.annotation_font().size;
-        for cell in cells {
-            runs.push((cell.text.clone(), candidate_size));
-            if let Some(annotation) = drawn_annotation(cell) {
-                runs.push((annotation.clone(), annotation_size));
-            }
-        }
+        recorder.push_cells(cells, &sizes);
+        let runs = recorder.into_runs();
         let measured = {
             let borrowed: Vec<(&str, f32)> = runs
                 .iter()
@@ -204,14 +153,7 @@ impl PageListLayout {
                 .collect();
             self.ruler.measure(&borrowed)?
         };
-        let mut answers = HashMap::<u32, HashMap<String, f32>>::new();
-        for ((text, size), width) in runs.into_iter().zip(measured.widths) {
-            answers
-                .entry(size.to_bits())
-                .or_default()
-                .insert(text, width);
-        }
-        let answers = MeasuredRuns(answers);
+        let answers = MeasuredRuns::from_widths(runs, measured.widths);
         let has_annotations = cells.iter().any(|cell| drawn_annotation(cell).is_some());
         let metrics = resolve(&answers).for_content(has_annotations);
         let primary_widths: Vec<f32> = cells
