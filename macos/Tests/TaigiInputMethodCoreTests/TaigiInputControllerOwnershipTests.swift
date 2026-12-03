@@ -112,13 +112,180 @@ final class TaigiInputControllerOwnershipTests: XCTestCase {
         XCTAssertEqual(typing.client.writes.last, .setMarkedText("ta", selectionLocation: 2))
     }
 
-    private func makeSession() throws -> (controller: TaigiInputController, client: RecordingTextInputClient) {
+    func testExternalInputSourceSwitch_commitsCompositionHidesCandidatesAndDisarmsShortcuts() throws {
+        var availability: [Bool] = []
+        ComposingSessionCoordinator.shared.shortcutAvailabilityDidChange = { availability.append($0) }
+        defer {
+            ComposingSessionCoordinator.shared.shortcutAvailabilityDidChange = nil
+            ComposingSessionCoordinator.shared.inputSourceDidChange(isOwnSourceSelected: true)
+        }
+
+        let session = try makeSession()
+        defer { session.controller.deactivateServer(session.client) }
+        for character in "taigi" {
+            XCTAssertTrue(try session.controller.handle(
+                TestFixtures.keyDownEvent(characters: String(character)),
+                client: session.client,
+            ))
+        }
+        XCTAssertTrue(session.presenter.isShowing)
+        XCTAssertEqual(availability.last, true)
+        session.client.clearWrites()
+
+        ComposingSessionCoordinator.shared.inputSourceDidChange(isOwnSourceSelected: false)
+
+        XCTAssertFalse(session.presenter.isShowing, "the candidate window must dismiss when switching away")
+        XCTAssertEqual(session.client.insertedTexts, ["taigi"])
+        XCTAssertEqual(availability.last, false)
+        XCTAssertFalse(ComposingSessionCoordinator.shared.performShortcutAction(.toggleRomanization))
+
+        // Live macOS trace: a late `commitComposition` on return after skipped
+        // `deactivateServer` must not double-insert or clear an unowned mark.
+        session.client.clearWrites()
+        session.controller.commitComposition(session.client)
+        XCTAssertEqual(session.client.writes, [])
+    }
+
+    func testReturningAfterSkippedDeactivate_acceptsKeysReappliesLayoutAndResumesShortcuts() throws {
+        var availability: [Bool] = []
+        ComposingSessionCoordinator.shared.shortcutAvailabilityDidChange = { availability.append($0) }
+        defer {
+            ComposingSessionCoordinator.shared.shortcutAvailabilityDidChange = nil
+            ComposingSessionCoordinator.shared.inputSourceDidChange(isOwnSourceSelected: true)
+        }
+
+        // Case A: return notification arrives before the next keystroke.
+        let session = try makeSession()
+        defer { session.controller.deactivateServer(session.client) }
+        session.controller.settings.userDefaults.set("dvorak", forKey: SettingsStore.Keys.keyboardLayout.name)
+        session.controller.deactivateServer(session.client)
+        session.controller.activateServer(session.client)
+        let overridesBeforeSuspend = session.client.keyboardLayoutOverrides.count
+        XCTAssertEqual(session.client.keyboardLayoutOverrides.last, KeyboardLayout.dvorak.inputSourceID)
+
+        _ = try session.controller.handle(TestFixtures.keyDownEvent(characters: "t"), client: session.client)
+        ComposingSessionCoordinator.shared.inputSourceDidChange(isOwnSourceSelected: false)
+        XCTAssertEqual(availability.last, false)
+
+        ComposingSessionCoordinator.shared.inputSourceDidChange(isOwnSourceSelected: true)
+
+        XCTAssertTrue(ComposingSessionCoordinator.shared.owns(session.controller.sessionToken))
+        XCTAssertEqual(availability.last, true)
+        XCTAssertEqual(session.client.keyboardLayoutOverrides.count, overridesBeforeSuspend + 1)
+        XCTAssertEqual(session.client.keyboardLayoutOverrides.last, KeyboardLayout.dvorak.inputSourceID)
+        XCTAssertTrue(try session.controller.handle(TestFixtures.keyDownEvent(characters: "k"), client: session.client))
+        XCTAssertTrue(try session.controller.handle(TestFixtures.keyDownEvent(characters: "a"), client: session.client))
+        XCTAssertEqual(session.client.writes.last, .setMarkedText("ka", selectionLocation: 2))
+        XCTAssertTrue(session.presenter.isShowing)
+
+        // Case B: a keystroke reaches the existing controller BEFORE the return
+        // notification runs (macOS skips `activateServer`).
+        ComposingSessionCoordinator.shared.inputSourceDidChange(isOwnSourceSelected: false)
+        XCTAssertTrue(try session.controller.handle(TestFixtures.keyDownEvent(characters: "t"), client: session.client))
+        XCTAssertTrue(ComposingSessionCoordinator.shared.owns(session.controller.sessionToken))
+        XCTAssertEqual(availability.last, true)
+        XCTAssertEqual(session.client.writes.last, .setMarkedText("t", selectionLocation: 1))
+        XCTAssertTrue(session.presenter.isShowing)
+    }
+
+    func testExternalInputSourceSwitch_hidesSymbolPickerAndFloatingPanels_andRestoresFloatingPanelsOnReturn() throws {
+        defer {
+            TelexGuidePanel.shared.hideNow()
+            TpsKeyboardPanel.shared.hideNow()
+            ComposingSessionCoordinator.shared.shortcutAvailabilityDidChange = nil
+            ComposingSessionCoordinator.shared.inputSourceDidChange(isOwnSourceSelected: true)
+        }
+
+        // Romanization: Telex guide + open symbol picker with placeholder marked text.
+        let roman = try makeSession()
+        roman.client.documentTextForReads = ""
+        roman.client.selectedRangeToReturn = NSRange(location: 0, length: 0)
+        let pickerPresenter = RecordingCandidatePresenter()
+        roman.controller.symbolPickerPresenter = pickerPresenter
+        roman.controller.performShortcutAction(.showTelexGuide)
+        roman.controller.openSymbolPicker(client: roman.client)
+        XCTAssertTrue(TelexGuidePanel.shared.isShowing)
+        XCTAssertTrue(pickerPresenter.isShowing)
+        XCTAssertTrue(roman.controller.isSymbolPickerPlaceholderMarked)
+        XCTAssertNotNil(roman.client.markedRangeInDocument)
+
+        ComposingSessionCoordinator.shared.inputSourceDidChange(isOwnSourceSelected: false)
+
+        XCTAssertFalse(pickerPresenter.isShowing)
+        XCTAssertFalse(roman.controller.isSymbolPickerOpen)
+        XCTAssertNil(roman.client.markedRangeInDocument, "picker placeholder must be cleared when switching away")
+        XCTAssertFalse(TelexGuidePanel.shared.isShowing)
+        XCTAssertTrue(roman.controller.settings.isTelexGuideShown, "panel wish stays across input-source switches")
+
+        ComposingSessionCoordinator.shared.inputSourceDidChange(isOwnSourceSelected: true)
+
+        XCTAssertTrue(TelexGuidePanel.shared.isShowing)
+        XCTAssertFalse(pickerPresenter.isShowing)
+        roman.controller.deactivateServer(roman.client)
+
+        // TPS: on-screen TPS key panel hides while away and returns when switched back.
+        let tps = try makeSession()
+        tps.controller.performShortcutAction(.toggleTps)
+        tps.controller.performShortcutAction(.showTpsKeyboard)
+        XCTAssertTrue(TpsKeyboardPanel.shared.isShowing)
+
+        ComposingSessionCoordinator.shared.inputSourceDidChange(isOwnSourceSelected: false)
+        XCTAssertFalse(TpsKeyboardPanel.shared.isShowing)
+        XCTAssertTrue(tps.controller.settings.isTpsKeyboardShown)
+
+        ComposingSessionCoordinator.shared.inputSourceDidChange(isOwnSourceSelected: true)
+        XCTAssertTrue(TpsKeyboardPanel.shared.isShowing)
+        tps.controller.deactivateServer(tps.client)
+    }
+
+    func testDeactivatedSession_staysRetiredAcrossExternalInputSourceRoundTrip() throws {
+        defer { ComposingSessionCoordinator.shared.inputSourceDidChange(isOwnSourceSelected: true) }
+
+        let session = try makeSession()
+        session.controller.deactivateServer(session.client)
+
+        ComposingSessionCoordinator.shared.inputSourceDidChange(isOwnSourceSelected: false)
+        ComposingSessionCoordinator.shared.inputSourceDidChange(isOwnSourceSelected: true)
+
+        XCTAssertFalse(ComposingSessionCoordinator.shared.owns(session.controller.sessionToken))
+        XCTAssertFalse(try session.controller.handle(TestFixtures.keyDownEvent(characters: "t"), client: session.client))
+    }
+
+    func testReactivationDuringExternalSwitchCommit_keepsNewTenureOwning() throws {
+        defer { ComposingSessionCoordinator.shared.inputSourceDidChange(isOwnSourceSelected: true) }
+
+        let session = try makeSession()
+        defer { session.controller.deactivateServer(session.client) }
+        _ = try session.controller.handle(TestFixtures.keyDownEvent(characters: "t"), client: session.client)
+        session.client.afterInsertText = { _ in
+            session.client.afterInsertText = nil
+            session.controller.activateServer(session.client)
+        }
+
+        ComposingSessionCoordinator.shared.inputSourceDidChange(isOwnSourceSelected: false)
+
+        XCTAssertTrue(ComposingSessionCoordinator.shared.owns(session.controller.sessionToken))
+        XCTAssertTrue(try session.controller.handle(TestFixtures.keyDownEvent(characters: "a"), client: session.client))
+        XCTAssertEqual(session.client.writes.last, .setMarkedText("a", selectionLocation: 1))
+    }
+
+    private func makeSession() throws -> (
+        controller: TaigiInputController,
+        client: RecordingTextInputClient,
+        presenter: RecordingCandidatePresenter,
+    ) {
         let controller = try TestFixtures.makeInputController()
-        controller.settings = try makeScratchSettingsStore()
-        controller.candidatePresenter = RecordingCandidatePresenter()
+        let settings = try makeScratchSettingsStore()
+        controller.settings = settings
+        controller.displayLanguageOverride = TestFixtures.makeDisplayLanguageStore(
+            .hanji, userDefaults: settings.userDefaults,
+        )
+        let presenter = RecordingCandidatePresenter()
+        controller.candidatePresenter = presenter
         controller.modeFlashOverride = { _ in }
         let client = RecordingTextInputClient()
+        client.caretRects = [0: CGRect(x: 120, y: 400, width: 1, height: 18)]
         controller.activateServer(client)
-        return (controller, client)
+        return (controller, client, presenter)
     }
 }

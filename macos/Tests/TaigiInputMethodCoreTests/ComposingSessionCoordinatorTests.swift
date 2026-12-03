@@ -114,6 +114,71 @@ final class ComposingSessionCoordinatorTests: XCTestCase {
         XCTAssertEqual(earlier.ownershipTakes, 0)
         XCTAssertEqual(later.ownershipTakes, 1, "one token is one session, however often it activates")
     }
+
+    func testExternalInputSourceSwitch_suspendsOwner_disarmsShortcuts_andBlocksResumeUntilReturn() {
+        let coordinator = TestFixtures.makeCoordinator()
+        var availability: [Bool] = []
+        coordinator.shortcutAvailabilityDidChange = { availability.append($0) }
+
+        let owner = RecordingInputSession(coordinator: coordinator)
+        let waiting = RecordingInputSession(coordinator: coordinator)
+        coordinator.registerActiveSession(owner, for: owner.token)
+        owner.takeInputOwnership()
+        coordinator.registerShortcutTarget(owner, for: owner.token)
+        coordinator.registerActiveSession(waiting, for: waiting.token)
+        XCTAssertEqual(availability, [true])
+
+        coordinator.inputSourceDidChange(isOwnSourceSelected: false)
+
+        XCTAssertEqual(owner.suspensions, 1)
+        XCTAssertFalse(coordinator.hasActiveOwner)
+        XCTAssertEqual(availability, [true, false])
+        XCTAssertFalse(coordinator.isOwnInputSourceSelected)
+
+        // Tearing down the previous owner while another input source is selected
+        // must not wake a waiting controller or re-arm hotkeys while in ABC.
+        coordinator.unregisterActiveSession(owner.token)
+        coordinator.resumeWaitingSession()
+        XCTAssertEqual(waiting.ownershipTakes, 0)
+        XCTAssertEqual(availability, [true, false])
+
+        // With two waiting sessions on return, key delivery chooses; with one,
+        // it resumes immediately before the first key.
+        let secondWaiting = RecordingInputSession(coordinator: coordinator)
+        coordinator.registerActiveSession(secondWaiting, for: secondWaiting.token)
+        // Re-registering sets `isOwnInputSourceSelected = true` for IMK
+        // activations, so exercise explicit away -> return with two waiting:
+        coordinator.inputSourceDidChange(isOwnSourceSelected: false)
+        coordinator.inputSourceDidChange(isOwnSourceSelected: true)
+        XCTAssertEqual(waiting.ownershipTakes, 0)
+        XCTAssertEqual(secondWaiting.ownershipTakes, 0)
+
+        coordinator.unregisterActiveSession(secondWaiting.token)
+        coordinator.inputSourceDidChange(isOwnSourceSelected: false)
+        coordinator.inputSourceDidChange(isOwnSourceSelected: true)
+        XCTAssertEqual(waiting.ownershipTakes, 1)
+        XCTAssertTrue(coordinator.owns(waiting.token))
+    }
+
+    func testExternalInputSourceSwitch_withDeallocatedOwner_stillDisarmsShortcuts() {
+        let coordinator = TestFixtures.makeCoordinator()
+        var availability: [Bool] = []
+        coordinator.shortcutAvailabilityDidChange = { availability.append($0) }
+
+        do {
+            let owner = RecordingInputSession(coordinator: coordinator)
+            coordinator.registerActiveSession(owner, for: owner.token)
+            owner.takeInputOwnership()
+            coordinator.registerShortcutTarget(owner, for: owner.token)
+        }
+        XCTAssertEqual(availability, [true])
+
+        coordinator.inputSourceDidChange(isOwnSourceSelected: false)
+
+        XCTAssertFalse(coordinator.hasActiveOwner)
+        XCTAssertEqual(availability, [true, false])
+        XCTAssertFalse(coordinator.performShortcutAction(.toggleRomanization))
+    }
 }
 
 /// Takes ownership the way the controller does: by claiming its own token.
@@ -122,6 +187,7 @@ private final class RecordingInputSession: InputSessionTarget {
     let token: ComposingSessionToken
     private let coordinator: ComposingSessionCoordinator
     private(set) var ownershipTakes = 0
+    private(set) var suspensions = 0
 
     init(coordinator: ComposingSessionCoordinator, token: ComposingSessionToken = ComposingSessionToken()) {
         self.coordinator = coordinator
@@ -131,6 +197,11 @@ private final class RecordingInputSession: InputSessionTarget {
     func takeInputOwnership() {
         ownershipTakes += 1
         coordinator.claim(token)
+    }
+
+    func suspendForExternalInputSource() {
+        suspensions += 1
+        coordinator.release(token)
     }
 
     func performShortcutAction(_: ShortcutAction) {}
