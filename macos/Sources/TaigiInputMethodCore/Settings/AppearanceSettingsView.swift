@@ -5,9 +5,10 @@ import SwiftUI
 /// The Appearance pane of the settings window, the Linux row set
 /// (`linux-roadmap.md` § L4) in macOS controls: a field to try the running
 /// input method in, the layout and what each cell shows, the two text sizes,
-/// the air, the corners and the highlight, then the color theme — Edit…,
-/// which switches to Custom and opens its four colors and the switch that keeps the native material behind them (Translucent
-/// Background) in a sheet (`CandidateColorsSheet`).
+/// the air, the corners and the highlight, then the colors — Edit…, which
+/// opens a sheet (`CandidateColorsSheet`) whose Custom Colors switch is the
+/// color theme, above Custom's four colors and the switch that keeps the
+/// native material behind them (Translucent Background).
 ///
 /// Default is the native window, and every row left untouched keeps it: the
 /// air follows the text size, Sequoia rounds to 6pt and Tahoe to its capsule,
@@ -58,9 +59,6 @@ struct AppearanceSettingsView: View {
 
     @AppStorage(SettingsStore.Keys.candidateHighlightFill.name)
     private var highlightFill: Int?
-
-    @AppStorage(SettingsStore.Keys.candidateColorTheme.name)
-    private var colorTheme = SettingsStore.Keys.candidateColorTheme.defaultValue
 
     /// What the user typed into the try field. Not a setting: it is there for
     /// the input method to compose into, so the real candidate window is the
@@ -175,22 +173,18 @@ struct AppearanceSettingsView: View {
             }
 
             Section {
-                // Edit… alone, which switches to Custom and opens its colors in
-                // a sheet: asking to edit them is asking to use them, so no
-                // Default / Custom pop-up and no theme name beside the button
-                // (USER 2026-12-03). The sheet's Reset Colors goes back to
-                // Default. A sheet
-                // rather than rows in the pane (HIG, Pop-up buttons: "avoid
+                // Edit… alone, which opens the colors in a sheet whose Custom
+                // Colors switch chooses the theme: opening it changes nothing,
+                // so a look that stays the system's needs no step back (USER
+                // 2026-12-03). No Default / Custom pop-up and no theme name
+                // beside the button. A sheet rather than rows in the pane (HIG, Pop-up buttons: "avoid
                 // cluttering the interface with items or controls that people
                 // need only occasionally"; Buttons: an ellipsis "when a push
                 // button opens another window, view, or app"): rows dimmed
                 // under Default read as live and drew clicks, and rows that
                 // appeared on Custom moved the pane under the pointer.
                 LabeledContent {
-                    Button(language.string(.commonEdit) + "\u{2026}") {
-                        colorTheme = .custom
-                        isEditingColors = true
-                    }
+                    Button(language.string(.commonEdit) + "\u{2026}") { isEditingColors = true }
                 } label: {
                     SettingsRowLabel(titleKey: .desktopCandidateColorSettings)
                 }
@@ -243,16 +237,17 @@ struct AppearanceSettingsView: View {
     }
 }
 
-/// The Custom color theme's colors, opened from the Appearance pane's Colors
-/// row (`desktop.candidateColorSettings`): the four colors and the switch that
-/// keeps the native material behind them. Each change is stored as it is
-/// made, like every other row of the pane, so the sheet has nothing to save
-/// and closes with Close (HIG,
-/// Sheets: "The Cancel (or Close) button dismisses a sheet without saving any
-/// changes"). The switch to Custom happened on Edit…, before the sheet opened,
-/// and Close keeps it. Reset Colors goes back to the Default theme — the
-/// native window — and the colors a fresh install starts Custom from
-/// (`SettingsStore.resetCandidateColors`).
+/// The candidate window's colors, opened from the Appearance pane's Colors row
+/// (`desktop.candidateColorSettings`). Custom Colors, first, is the color
+/// theme: off is Default — the native window — and on is Custom, which paints
+/// the four colors below and, with Translucent Background, keeps the native
+/// material behind them. Those rows take effect only under Custom, so they are
+/// disabled until the switch is on (USER 2026-12-03: turn it on, then adjust).
+/// Each change is stored as it is made, like every other row of the pane, so
+/// the sheet has nothing to save and closes with Close (HIG, Sheets: "The
+/// Cancel (or Close) button dismisses a sheet without saving any changes").
+/// Reset Colors goes back to Default and the colors a fresh install starts
+/// Custom from (`SettingsStore.resetCandidateColors`).
 struct CandidateColorsSheet: View {
     /// The pane's own width, where these rows were laid out before they
     /// moved here: a grouped form asks for about 530pt whatever the language.
@@ -262,6 +257,9 @@ struct CandidateColorsSheet: View {
 
     @Environment(\.dismiss) private var dismiss
     @Environment(DisplayLanguageStore.self) private var language
+
+    @AppStorage(SettingsStore.Keys.candidateColorTheme.name)
+    private var colorTheme = SettingsStore.Keys.candidateColorTheme.defaultValue
 
     @AppStorage(SettingsStore.Keys.isCandidateBackgroundTranslucent.name)
     private var isBackgroundTranslucent = SettingsStore.Keys.isCandidateBackgroundTranslucent.defaultValue
@@ -283,21 +281,32 @@ struct CandidateColorsSheet: View {
             Text(language.string(.desktopCandidateColorSettings))
                 .font(.headline)
             Form {
-                colorRow(.desktopCandidateTextColor, SettingsStore.Keys.candidateTextColor, $textColor)
-                colorRow(
-                    .desktopCandidateSelectedTextColor,
-                    SettingsStore.Keys.candidateSelectedTextColor,
-                    $selectedTextColor,
-                )
-                colorRow(.desktopCandidateBackgroundColor, SettingsStore.Keys.candidateBackgroundColor, $backgroundColor)
-                colorRow(
-                    .desktopCandidateSelectedBackgroundColor,
-                    SettingsStore.Keys.candidateSelectedBackgroundColor,
-                    $selectedBackgroundColor,
-                )
-                Toggle(isOn: $isBackgroundTranslucent) {
-                    SettingsRowLabel(titleKey: .desktopCandidateTranslucentBackground)
+                Section {
+                    Toggle(isOn: Binding(
+                        get: { colorTheme == .custom },
+                        set: { colorTheme = $0 ? .custom : .default },
+                    )) {
+                        SettingsRowLabel(titleKey: .desktopCandidateCustomColors)
+                    }
                 }
+                Section {
+                    colorRow(.desktopCandidateTextColor, SettingsStore.Keys.candidateTextColor, $textColor)
+                    colorRow(
+                        .desktopCandidateSelectedTextColor,
+                        SettingsStore.Keys.candidateSelectedTextColor,
+                        $selectedTextColor,
+                    )
+                    colorRow(.desktopCandidateBackgroundColor, SettingsStore.Keys.candidateBackgroundColor, $backgroundColor)
+                    colorRow(
+                        .desktopCandidateSelectedBackgroundColor,
+                        SettingsStore.Keys.candidateSelectedBackgroundColor,
+                        $selectedBackgroundColor,
+                    )
+                    Toggle(isOn: $isBackgroundTranslucent) {
+                        SettingsRowLabel(titleKey: .desktopCandidateTranslucentBackground)
+                    }
+                }
+                .disabled(colorTheme != .custom)
             }
             .formStyle(.grouped)
             HStack {

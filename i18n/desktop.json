@@ -796,7 +796,7 @@
       }
     },
     "candidateColorSettings": {
-      "comment": "macOS Appearance row label and the title of the sheet it opens: the candidate window's own colors. The row holds only Edit… (common.edit), which switches the color theme to Custom and opens the sheet (four colors + Translucent Background); the sheet's desktop.candidateColorReset goes back to the native window. Hanji is USER wording 2026-12-03; 色水 as in desktop.candidateTextColor.",
+      "comment": "macOS Appearance row label and the title of the sheet it opens: the candidate window's own colors. The row holds only Edit… (common.edit), which opens the sheet: desktop.candidateCustomColors first (the color theme switch), then four colors + Translucent Background, enabled only while it is on; desktop.candidateColorReset goes back to the native window. Hanji is USER wording 2026-12-03; 色水 as in desktop.candidateTextColor.",
       "scope": {
         "platforms": ["macos"],
         "surfaces": ["host"]
@@ -807,6 +807,20 @@
         "poj": "Sek-chúi siat-tēng",
         "en": "Colors",
         "ja": "色の設定"
+      }
+    },
+    "candidateCustomColors": {
+      "comment": "macOS Colors sheet (desktop.candidateColorSettings), first row, a switch: on paints the candidate window in the four colors below (the Custom color theme), off keeps the native window (Default). The color rows are enabled only while it is on. DRAFT wording pending USER proofread; 色水 as in desktop.candidateTextColor, 自訂 as in theme.cardMenuCustomize.",
+      "scope": {
+        "platforms": ["macos"],
+        "surfaces": ["host"]
+      },
+      "values": {
+        "hanji": "自訂色水",
+        "tailo": "Tsū-tīng sik-tsuí",
+        "poj": "Chū-tēng sek-chúi",
+        "en": "Custom Colors",
+        "ja": "カスタムカラー"
       }
     },
     "candidateColorReset": {

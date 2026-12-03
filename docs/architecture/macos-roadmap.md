@@ -239,14 +239,14 @@ through `Prepare` (`macos-desktop-core-roadmap.md` P6).
   steps 0–100: 100 meets the window's edge, 0 is the text's own box) and the
   color theme (`candidateColorTheme`, Default — the native window — or
   Custom; the row, Colors (`desktop.candidateColorSettings`), holds only
-  Edit…, which switches to Custom and opens its four colors in a sheet whose
-  Reset Colors goes back to Default, USER 2026-12-03; Custom's colors
-  paint an opaque backdrop — or, with Translucent Background on
-  (`candidateTranslucentBackground`, macOS-only), tints the native material —
-  and forces the appearance its background reads as). Linux's six built-in
-  palettes are not offered, a named divergence; `default` and `custom` keep
-  desktop-core's spellings, and an unknown value — a Linux palette, or an
-  accent an earlier build stored — reads as Default.
+  Edit…, which opens a sheet: a Custom Colors switch first, the theme, then
+  the four colors, enabled only while it is on, and Reset Colors, USER
+  2026-12-03; Custom's colors paint an opaque backdrop — or, with Translucent
+  Background on (`candidateTranslucentBackground`, macOS-only), tints the
+  native material — and forces the appearance its background reads as).
+  Linux's six built-in palettes are not offered, a named divergence;
+  `default` and `custom` keep desktop-core's spellings, and an unknown value
+  — a Linux palette, or an accent an earlier build stored — reads as Default.
   What the system already sets is not offered again (USER 2026-12-03:
   system design follows Apple HIG): no light / dark row — every window
   follows the system's appearance (HIG, Dark Mode: "Avoid offering an
