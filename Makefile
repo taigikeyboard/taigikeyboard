@@ -19,7 +19,7 @@ SHELL := /usr/bin/env sh
 .DEFAULT_GOAL := help
 
 .PHONY: build protos ios-libs android-libs macos-libs test test-crate test-changed doc dict dogfood e2e help \
-        fmt lint lint-ps1 lint-rust-toolchain lint-swiftui-literals lint-agent-rule-paths lint-doc-paths lint-i18n hooks scan-secrets scan-secrets-full scan-private \
+        fmt lint lint-ps1 lint-rust-toolchain lint-swiftui-literals lint-agent-rule-paths lint-doc-paths lint-i18n hooks scan-secrets scan-secrets-full scan-private scan-branch \
         i18n i18n-test contributors \
         desktop-release desktop-patch desktop-announce release-mobile version-mobile version-desktop \
         windows-check windows-release desktop-check linux-check macos-rust-check web-check web-serve web-e2e \
@@ -348,11 +348,13 @@ hooks:
 # handling live there so the local gate and the CI gate cannot drift apart.
 #
 # scan-secrets covers everything .gitleaks-scanned's watermark does not already
-# vouch for; on an 845 MB history that is ~2 s against ~72 s, and rescanning
-# immutable commits under the same rules can only find what the recorded run
-# already did. scan-secrets-full rescans everything and prints the new baseline
-# to write into .gitleaks-scanned — needed after a gitleaks upgrade, a
-# .gitleaks.toml or .gitleaksignore change, or a history rewrite.
+# vouch for (including the snapshotted jj `@` working copy when `.jj/` exists,
+# while keeping abandoned `refs/jj/*` snapshot refs excluded); on an 845 MB history
+# that is ~2 s against ~72 s, and rescanning immutable commits under the same rules
+# can only find what the recorded run already did. scan-secrets-full rescans
+# everything and prints the new baseline to write into .gitleaks-scanned — needed
+# after a gitleaks upgrade, a .gitleaks.toml or .gitleaksignore change, or a
+# history rewrite.
 scan-secrets:
 	./tools/secret-scan/gitleaks-scan.sh
 
@@ -360,11 +362,19 @@ scan-secrets-full:
 	./tools/secret-scan/gitleaks-scan.sh --full
 
 # Scan every tracked text file for the personal identifiers in the maintainer's
-# private denylist (see tools/secret-scan/private-denylist-scan.sh; the pre-commit hook runs
-# the same list over staged additions). Binaries and untracked files are not read.
-# Without the list it checks nothing and passes.
+# private denylist (see tools/secret-scan/private-denylist-scan.sh; in colocated
+# jj workspaces this reads working-copy `@` files via `jj file list`; in plain
+# Git, staged additions are also checked by the pre-commit hook). Binaries and
+# untracked/ignored files outside `@` are not read. Without the list it passes.
 scan-private:
 	./tools/secret-scan/private-denylist-scan.sh --tree
+
+# Unified local branch scan: gitleaks over the live branch (`jj trunk()..@` or
+# plain-Git `base..HEAD` + staged), tree denylist scan, and commit descriptions
+# against the private denylist. Run before opening a PR in jj workspaces (also
+# invoked automatically by .claude/hooks/lint-before-pr.sh).
+scan-branch:
+	./tools/secret-scan/scan-branch.sh
 
 # Pull the latest remote-default-branch commit for the taigi-converter submodule
 # into the working tree. Submodules always record a pinned SHA, so review + commit
@@ -409,6 +419,7 @@ help:
 	@echo "  make scan-secrets       Scan for credentials since the last clean full scan"
 	@echo "  make scan-secrets-full  Rescan the whole history and re-baseline .gitleaks-scanned"
 	@echo "  make scan-private       Scan tracked files against the maintainer's private denylist"
+	@echo "  make scan-branch        Scan live branch (credentials, tree denylist, commit descriptions)"
 	@echo ""
 	@echo "Maintainer releases"
 	@echo "  make version-mobile 3.6.7   Set the mobile train's version (iOS + Android)"

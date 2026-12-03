@@ -214,6 +214,9 @@ PYTHON_SUITES = {
     "dictionary": Command("python3 -m pytest tests -q", "dictionary"),
     "tools": Command("python3 -m unittest discover -s tools -p '*_test.py'"),
     "kautian-watch": Command("python3 -m pytest tools/kautian_watch_test.py -q"),
+    "tools-secret-scan": Command(
+        "python3 -m unittest discover -s tools/secret-scan/tests -p 'test_*.py'"
+    ),
     "tools-windows": Command("python3 -m pytest tools/windows/tests -q"),
     "e2e": Command("python3 -m unittest analyze_test", "e2e/analyzer"),
     "e2e-soak": Command("python3 -m unittest soak_test", "e2e/soak"),
@@ -268,10 +271,12 @@ def add_tools_path(path: str, effects: Effects) -> None:
         effects.platforms.add("i18n")
     elif path.startswith("tools/windows/"):
         effects.python.add("tools-windows")
+    elif path.startswith("tools/secret-scan/"):
+        effects.python.add("tools-secret-scan")
     elif path.startswith("tools/desktop/"):
         effects.notes.append(f"{path}: icon tool — no test gate")
     elif path.endswith(".sh"):
-        # Release, secret-scan and reference-sync scripts have no test suite.
+        # Release and reference-sync scripts have no test suite.
         pass
     elif path.count("/") == 1:
         effects.python.add("tools")
@@ -319,6 +324,8 @@ def effects_of(paths: Iterable[str], graph: EngineGraph) -> Effects:
                 effects.platforms.add("converter")
                 effects.python.add("dictionary")
             continue
+        if path == ".claude/hooks/lint-before-pr.sh":
+            effects.python.add("tools-secret-scan")
         if top in NO_GATE_DIRS:
             continue
         if top == "engine":

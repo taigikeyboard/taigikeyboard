@@ -7,12 +7,15 @@
 #
 #   gitleaks-scan.sh                  everything .gitleaks-scanned does not cover
 #   gitleaks-scan.sh <base>..<head>   one range, for a pull request or a push
+#   gitleaks-scan.sh --branch         the live branch (jj trunk()..@ or Git base..HEAD + staged)
 #   gitleaks-scan.sh --full           the whole history, to re-baseline
 #   gitleaks-scan.sh --staged         what is staged right now, for the commit hook
 #
 # Exit 0 clean, 1 anything else. Under GitHub Actions the messages are emitted as
 # workflow annotations.
 set -uo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 readonly BASELINE_FILE=.gitleaks-scanned
 
@@ -32,8 +35,11 @@ readonly LOG_OPTS_COMMON="--diff-filter=tuxdb --diff-merges=first-parent"
 readonly LOG_OPTS_ALL_REFS="--full-history --exclude=refs/jj/* --exclude=refs/t3/* --exclude=refs/codex/* --all"
 
 cd "$(git rev-parse --show-toplevel)" || exit 1
+source "$SCRIPT_DIR/vcs-helpers.sh"
 
-PATH="$(sh tools/mise-path-prefix.sh)$PATH"
+if [ -f "$SCRIPT_DIR/../mise-path-prefix.sh" ]; then
+  PATH="$(sh "$SCRIPT_DIR/../mise-path-prefix.sh")$PATH"
+fi
 
 fail() {
   if [ -n "${GITHUB_ACTIONS:-}" ]; then printf '::error::%s\n' "$@" >&2; else printf '%s\n' "$@" >&2; fi
@@ -80,7 +86,12 @@ command -v gitleaks >/dev/null 2>&1 || fail "gitleaks is not installed: mise ins
 case "${1:---incremental}" in
   --full)
     echo "Scanning the whole history"
-    scan_log "$LOG_OPTS_ALL_REFS"
+    if is_jj_workspace; then
+      jj_at=$(jj_snapshot_at) || fail "cannot snapshot jj working copy (@)"
+      scan_log "$LOG_OPTS_ALL_REFS" "$jj_at"
+    else
+      scan_log "$LOG_OPTS_ALL_REFS"
+    fi
     cat <<MSG
 
 ✓ full history clean. Re-baseline $BASELINE_FILE with:
@@ -100,8 +111,55 @@ MSG
     git cat-file -e "$watermark^{commit}" 2>/dev/null \
       || fail "$BASELINE_FILE names $watermark, which is not in this repository." \
               "History was rewritten, or the file is stale — re-baseline with \`make scan-secrets-full\`."
-    echo "Scanning everything not reachable from $watermark (scanned clean $(baseline date))"
-    scan_log "$LOG_OPTS_ALL_REFS" "--not $watermark"
+    if is_jj_workspace; then
+      jj_at=$(jj_snapshot_at) || fail "cannot snapshot jj working copy (@)"
+      echo "Scanning everything not reachable from $watermark (scanned clean $(baseline date)), including jj @ (${jj_at:0:7})"
+      scan_log "$LOG_OPTS_ALL_REFS" "$jj_at" "--not $watermark"
+    else
+      echo "Scanning everything not reachable from $watermark (scanned clean $(baseline date))"
+      scan_log "$LOG_OPTS_ALL_REFS" "--not $watermark"
+    fi
+    ;;
+  --branch)
+    require_recorded_version
+    if is_jj_workspace; then
+      jj_at=$(jj_snapshot_at) || fail "cannot snapshot jj working copy (@)"
+      trunk_raw=$(jj_trunk_commits) || fail "cannot resolve jj trunk()"
+      trunk_commits=()
+      if [ -n "$trunk_raw" ]; then
+        while IFS= read -r line; do
+          [ -n "$line" ] || continue
+          trunk_commits+=("$line")
+        done <<<"$trunk_raw"
+      fi
+      if [ "${#trunk_commits[@]}" -eq 0 ]; then
+        echo "Scanning jj commits up to @ (${jj_at:0:7})"
+        scan_log "$jj_at"
+      elif [ "${#trunk_commits[@]}" -eq 1 ]; then
+        trunk_sha="${trunk_commits[0]}"
+        echo "Scanning jj trunk()..@ (${trunk_sha:0:7}..${jj_at:0:7})"
+        scan_log "$trunk_sha..$jj_at"
+      else
+        echo "Scanning jj trunk()..@ (to ${jj_at:0:7})"
+        scan_log "$jj_at" "--not" "${trunk_commits[@]}"
+      fi
+    else
+      if git rev-parse --verify --quiet HEAD >/dev/null 2>&1; then
+        base=$(resolve_git_branch_base)
+        if [ -n "$base" ]; then
+          head_sha=$(git rev-parse HEAD)
+          echo "Scanning ${base:0:7}..${head_sha:0:7}"
+          scan_log "$base..HEAD"
+        else
+          echo "Scanning HEAD"
+          scan_log "HEAD"
+        fi
+      fi
+      if ! git diff --cached --quiet 2>/dev/null; then
+        echo "Scanning staged changes"
+        run --staged --log-level warn
+      fi
+    fi
     ;;
   *..*)
     require_recorded_version
@@ -109,6 +167,6 @@ MSG
     scan_log "$1"
     ;;
   *)
-    fail "usage: $0 [--full | --incremental | --staged | <base>..<head>]"
+    fail "usage: $0 [--full | --incremental | --branch | --staged | <base>..<head>]"
     ;;
 esac
