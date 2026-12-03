@@ -6,9 +6,9 @@ import SwiftUI
 /// (`linux-roadmap.md` § L4) in macOS controls: a field to try the running
 /// input method in, the layout and what each cell shows, the two text sizes,
 /// the air, the corners and the highlight, then the color theme — a pop-up
-/// of Default and Custom, then Custom's four colors and the switch that keeps
-/// the native material behind them (Translucent Background), always shown and
-/// dimmed under Default.
+/// of Default and Custom, whose four colors and the switch that keeps the
+/// native material behind them (Translucent Background) open in a sheet
+/// (`CandidateColorsSheet`).
 ///
 /// Default is the native window, and every row left untouched keeps it: the
 /// air follows the text size, Sequoia rounds to 6pt and Tahoe to its capsule,
@@ -63,25 +63,12 @@ struct AppearanceSettingsView: View {
     @AppStorage(SettingsStore.Keys.candidateColorTheme.name)
     private var colorTheme = SettingsStore.Keys.candidateColorTheme.defaultValue
 
-    @AppStorage(SettingsStore.Keys.isCandidateBackgroundTranslucent.name)
-    private var isBackgroundTranslucent = SettingsStore.Keys.isCandidateBackgroundTranslucent.defaultValue
-
-    @AppStorage(SettingsStore.Keys.candidateTextColor.name)
-    private var textColor = SettingsStore.Keys.candidateTextColor.defaultValue
-
-    @AppStorage(SettingsStore.Keys.candidateSelectedTextColor.name)
-    private var selectedTextColor = SettingsStore.Keys.candidateSelectedTextColor.defaultValue
-
-    @AppStorage(SettingsStore.Keys.candidateBackgroundColor.name)
-    private var backgroundColor = SettingsStore.Keys.candidateBackgroundColor.defaultValue
-
-    @AppStorage(SettingsStore.Keys.candidateSelectedBackgroundColor.name)
-    private var selectedBackgroundColor = SettingsStore.Keys.candidateSelectedBackgroundColor.defaultValue
-
     /// What the user typed into the try field. Not a setting: it is there for
     /// the input method to compose into, so the real candidate window is the
     /// sample.
     @State private var sample = ""
+
+    @State private var isEditingColors = false
 
     var body: some View {
         Form {
@@ -190,38 +177,33 @@ struct AppearanceSettingsView: View {
 
             Section {
                 // A pop-up with a Custom item (HIG, Pop-up buttons: "include a
-                // Custom option in a pop-up button's menu"). Default is the
-                // native window.
-                Picker(selection: $colorTheme) {
-                    ForEach(CandidateColorTheme.allCases, id: \.self) { theme in
-                        Text(language.string(theme.labelKey)).tag(theme)
+                // Custom option in a pop-up button's menu"), whose four colors
+                // and Translucent Background open in a sheet rather than
+                // living in the pane: the Custom option exists to "avoid
+                // cluttering the interface with items or controls that people
+                // need only occasionally". Rows dimmed under Default read as
+                // live and drew clicks (USER 2026-12-03), and rows that
+                // appeared on Custom moved the pane under the pointer, so the
+                // pane holds only this row; Edit… keeps its slot, disabled
+                // under Default.
+                LabeledContent {
+                    HStack {
+                        Picker(selection: $colorTheme) {
+                            ForEach(CandidateColorTheme.allCases, id: \.self) { theme in
+                                Text(language.string(theme.labelKey)).tag(theme)
+                            }
+                        } label: {
+                            // Hidden: the row label shows it; VoiceOver reads it.
+                            Text(language.string(.desktopCandidateColorTheme))
+                        }
+                        .labelsHidden()
+                        .fixedSize()
+                        Button(language.string(.commonEdit) + "\u{2026}") { isEditingColors = true }
+                            .disabled(colorTheme != .custom)
                     }
                 } label: {
                     SettingsRowLabel(titleKey: .desktopCandidateColorTheme)
                 }
-                // Custom's rows stay in place and are dimmed under Default,
-                // which paints none of them: a row that appeared only on
-                // Custom would move the pane under the pointer (USER
-                // 2026-12-03: the pop-in felt unexpected). HIG does not say
-                // whether a pop-up's Custom item reveals rows.
-                Group {
-                    Toggle(isOn: $isBackgroundTranslucent) {
-                        SettingsRowLabel(titleKey: .desktopCandidateTranslucentBackground)
-                    }
-                    colorRow(.desktopCandidateTextColor, SettingsStore.Keys.candidateTextColor, $textColor)
-                    colorRow(
-                        .desktopCandidateSelectedTextColor,
-                        SettingsStore.Keys.candidateSelectedTextColor,
-                        $selectedTextColor,
-                    )
-                    colorRow(.desktopCandidateBackgroundColor, SettingsStore.Keys.candidateBackgroundColor, $backgroundColor)
-                    colorRow(
-                        .desktopCandidateSelectedBackgroundColor,
-                        SettingsStore.Keys.candidateSelectedBackgroundColor,
-                        $selectedBackgroundColor,
-                    )
-                }
-                .disabled(colorTheme != .custom)
             }
 
             // Its own section, at the end, drawn the way the Shortcuts pane draws
@@ -232,6 +214,17 @@ struct AppearanceSettingsView: View {
             }
         }
         .formStyle(.grouped)
+        // Picking Custom opens the colors at once, as System Settings'
+        // Highlight color › Other… opens the color panel.
+        .onChange(of: colorTheme) { _, theme in
+            if theme == .custom {
+                isEditingColors = true
+            }
+        }
+        .sheet(isPresented: $isEditingColors) {
+            CandidateColorsSheet()
+                .frame(width: CandidateColorsSheet.width)
+        }
     }
 
     /// The window the untouched rows describe: the stored sizes and chrome,
@@ -255,6 +248,76 @@ struct AppearanceSettingsView: View {
 
     private static func inRange(_ value: Int, _ range: ClosedRange<Int>) -> Int {
         min(max(value, range.lowerBound), range.upperBound)
+    }
+
+    /// Puts the whole pane back to what a fresh install renders with.
+    ///
+    /// The `@AppStorage` bindings above repaint on their own: removing a key
+    /// is a `UserDefaults` change like any other, and each binding falls back
+    /// to the default it was declared with.
+    private func restoreDefaults() {
+        SettingsStore().resetAppearanceSettings()
+    }
+}
+
+/// The Custom color theme's colors, opened from the Appearance pane's Color
+/// Theme row: the four colors and the switch that keeps the native material
+/// behind them. Each change is stored as it is made, like every other row of
+/// the pane, so the sheet has nothing to save and closes with OK.
+struct CandidateColorsSheet: View {
+    /// The pane's own width, where these rows were laid out before they
+    /// moved here: a grouped form asks for about 530pt whatever the language.
+    /// Applied where the sheet is presented, so a layout test can host the
+    /// sheet unpinned at this width and see a row that does not fit.
+    static let width = SettingsPaneLayout.detailWidth
+
+    @Environment(\.dismiss) private var dismiss
+    @Environment(DisplayLanguageStore.self) private var language
+
+    @AppStorage(SettingsStore.Keys.isCandidateBackgroundTranslucent.name)
+    private var isBackgroundTranslucent = SettingsStore.Keys.isCandidateBackgroundTranslucent.defaultValue
+
+    @AppStorage(SettingsStore.Keys.candidateTextColor.name)
+    private var textColor = SettingsStore.Keys.candidateTextColor.defaultValue
+
+    @AppStorage(SettingsStore.Keys.candidateSelectedTextColor.name)
+    private var selectedTextColor = SettingsStore.Keys.candidateSelectedTextColor.defaultValue
+
+    @AppStorage(SettingsStore.Keys.candidateBackgroundColor.name)
+    private var backgroundColor = SettingsStore.Keys.candidateBackgroundColor.defaultValue
+
+    @AppStorage(SettingsStore.Keys.candidateSelectedBackgroundColor.name)
+    private var selectedBackgroundColor = SettingsStore.Keys.candidateSelectedBackgroundColor.defaultValue
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text(language.string(.desktopCandidateColorTheme))
+                .font(.headline)
+            Form {
+                colorRow(.desktopCandidateTextColor, SettingsStore.Keys.candidateTextColor, $textColor)
+                colorRow(
+                    .desktopCandidateSelectedTextColor,
+                    SettingsStore.Keys.candidateSelectedTextColor,
+                    $selectedTextColor,
+                )
+                colorRow(.desktopCandidateBackgroundColor, SettingsStore.Keys.candidateBackgroundColor, $backgroundColor)
+                colorRow(
+                    .desktopCandidateSelectedBackgroundColor,
+                    SettingsStore.Keys.candidateSelectedBackgroundColor,
+                    $selectedBackgroundColor,
+                )
+                Toggle(isOn: $isBackgroundTranslucent) {
+                    SettingsRowLabel(titleKey: .desktopCandidateTranslucentBackground)
+                }
+            }
+            .formStyle(.grouped)
+            HStack {
+                Spacer()
+                Button(language.string(.commonOk)) { dismiss() }
+                    .keyboardShortcut(.defaultAction)
+            }
+        }
+        .padding(20)
     }
 
     /// One of Custom's four color rows, bound to its `#RRGGBB` key. A stored
@@ -281,15 +344,6 @@ struct AppearanceSettingsView: View {
         ) {
             SettingsRowLabel(titleKey: titleKey)
         }
-    }
-
-    /// Puts the whole pane back to what a fresh install renders with.
-    ///
-    /// The `@AppStorage` bindings above repaint on their own: removing a key
-    /// is a `UserDefaults` change like any other, and each binding falls back
-    /// to the default it was declared with.
-    private func restoreDefaults() {
-        SettingsStore().resetAppearanceSettings()
     }
 }
 

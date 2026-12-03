@@ -782,7 +782,7 @@
       }
     },
     "candidateColorTheme": {
-      "comment": "Linux / macOS Appearance row: which color set the candidate window uses. Default keeps the shipped colors. Custom (theme.cardMenuCustomize) reveals the four color rows. Linux offers six built-in themes (theme.palette*); macOS offers only Default and Custom, Default taking the system accent.",
+      "comment": "Linux / macOS Appearance row: which color set the candidate window uses. Default keeps the shipped colors. Custom (theme.cardMenuCustomize) reveals the four color rows on Linux; on macOS its colors open in a sheet (Edit…, common.edit), and this key also titles that sheet. Linux offers six built-in themes (theme.palette*); macOS offers only Default and Custom, Default taking the system accent.",
       "scope": {
         "platforms": ["macos", "linux"],
         "surfaces": ["host"]
@@ -796,7 +796,7 @@
       }
     },
     "candidateTextColor": {
-      "comment": "Linux / macOS Appearance row: the candidate window's text color. Shown when the color theme is custom.",
+      "comment": "Linux / macOS Appearance row: the candidate window's text color. Shown when the color theme is custom (on macOS, in the Custom colors sheet).",
       "scope": {
         "platforms": ["macos", "linux"],
         "surfaces": ["host"]
@@ -810,7 +810,7 @@
       }
     },
     "candidateSelectedTextColor": {
-      "comment": "Linux / macOS Appearance row: the highlighted candidate's text color. Shown when the color theme is custom.",
+      "comment": "Linux / macOS Appearance row: the highlighted candidate's text color. Shown when the color theme is custom (on macOS, in the Custom colors sheet).",
       "scope": {
         "platforms": ["macos", "linux"],
         "surfaces": ["host"]
@@ -824,7 +824,7 @@
       }
     },
     "candidateBackgroundColor": {
-      "comment": "Linux / macOS Appearance row: the candidate window's background color. Shown when the color theme is custom.",
+      "comment": "Linux / macOS Appearance row: the candidate window's background color. Shown when the color theme is custom (on macOS, in the Custom colors sheet).",
       "scope": {
         "platforms": ["macos", "linux"],
         "surfaces": ["host"]
@@ -838,7 +838,7 @@
       }
     },
     "candidateSelectedBackgroundColor": {
-      "comment": "Linux / macOS Appearance row: the highlighted candidate's background color. Shown when the color theme is custom.",
+      "comment": "Linux / macOS Appearance row: the highlighted candidate's background color. Shown when the color theme is custom (on macOS, in the Custom colors sheet).",
       "scope": {
         "platforms": ["macos", "linux"],
         "surfaces": ["host"]
@@ -852,7 +852,7 @@
       }
     },
     "candidateTranslucentBackground": {
-      "comment": "macOS Appearance row, shown under the Custom color theme: keep the native material (vibrancy on Sequoia, glass on Tahoe) behind the custom background color instead of painting it opaque.",
+      "comment": "macOS row in the Custom colors sheet (opened from the Appearance pane's Color Theme row): keep the native material (vibrancy on Sequoia, glass on Tahoe) behind the custom background color instead of painting it opaque.",
       "scope": {
         "platforms": ["macos"],
         "surfaces": ["host"]

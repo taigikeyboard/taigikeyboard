@@ -24,7 +24,7 @@
       }
     },
     "ok": {
-      "comment": "Generic confirm button on an informational result dialog (acknowledge / dismiss); iOS reuses it for the custom-theme cap-reached alert.",
+      "comment": "Generic confirm button on an informational result dialog (acknowledge / dismiss), and the button that closes the Custom colors sheet (macOS Appearance); iOS reuses it for the custom-theme cap-reached alert.",
       "scope": {
         "platforms": [
           "android",
@@ -237,7 +237,7 @@
       }
     },
     "edit": {
-      "comment": "Generic Edit: custom-theme card action-menu item (mobile), menu-bar Edit menu title (macOS), Learning Records record dialog title when it offers both the count and Add to Custom Dictionary (desktop). Merged 2026-09-20 from theme.cardMenuEdit / desktop.menuEdit.",
+      "comment": "Generic Edit: custom-theme card action-menu item (mobile), menu-bar Edit menu title (macOS), Learning Records record dialog title when it offers both the count and Add to Custom Dictionary (desktop), and with … appended the Edit… button that opens the Custom colors sheet beside Color Theme (macOS Appearance). Merged 2026-09-20 from theme.cardMenuEdit / desktop.menuEdit.",
       "scope": {
         "platforms": [
           "android",
