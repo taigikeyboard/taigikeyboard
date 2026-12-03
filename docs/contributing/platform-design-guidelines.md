@@ -1,0 +1,43 @@
+# Platform Design Guidelines
+
+Every UI / UX change — app screens, settings pages, controls, buttons, dialogs, menus, the keyboard and the candidate window — follows the platform's own published design guideline. The guideline's text decides, not memory, taste, or another platform's convention.
+
+## The rule
+
+1. **Find the page.** Before choosing a control, a layout, a default or a behavior, open the guideline page for that component on the target platform ([Sources](#sources)). Read the page itself — not a summary, not memory.
+2. **Follow it, and cite it.** Where the page defines the case, implement what it says. Cite the page URL and the verbatim sentence in the PR body, and in the code comment or roadmap line where the decision lives. Add the definition to [Cited definitions](#cited-definitions) the first time it is applied.
+3. **Where it is silent, say so.** A guideline that does not cover the case is written as `Guideline silent: searched <pages>`. Only then does the decision fall to the codebase's existing convention (`ui-style-guide.md` for the mobile apps), and failing that to the maintainer. Never fill a gap with a guess, and never borrow another platform's guideline (an Apple HIG sentence does not decide a Windows control).
+4. **A conflict is raised, not resolved silently.** When an existing documented choice (an entry in `ui-style-guide.md`, a named divergence in a platform guide) contradicts the guideline, report it with both texts; the maintainer decides whether to change it.
+
+Out of scope: wording, Taigi naming and i18n copy (`i18n.md`; the maintainer decides) and which features exist. The guideline decides how a feature is presented and behaves, not whether it ships.
+
+## Sources
+
+| Platform / surface | Guideline | Notes |
+|---|---|---|
+| iOS, iPadOS, macOS (app, settings, keyboard, candidate window) | [Apple Human Interface Guidelines](https://developer.apple.com/design/human-interface-guidelines) | Keyboard extension: [Virtual keyboards](https://developer.apple.com/design/human-interface-guidelines/virtual-keyboards) |
+| Android (app, settings, IME) | [Material Design 3](https://m3.material.io/) · [Android design](https://developer.android.com/design) | The app's Material 3 components (`ui-style-guide.md`) |
+| Windows (settings app, TSF candidate window) | [Design Windows apps](https://learn.microsoft.com/en-us/windows/apps/design/) (Fluent Design) · [Controls](https://learn.microsoft.com/en-us/windows/apps/design/controls/) | WinUI 3 settings app |
+| Linux settings (GTK 4 + libadwaita) | [GNOME Human Interface Guidelines](https://developer.gnome.org/hig/) | Adwaita style |
+| Linux, KDE Plasma integration | [KDE Human Interface Guidelines](https://develop.kde.org/hig/) | Only for Plasma-specific behavior |
+| Fcitx5 / IBus candidate window | none found (checked 2026-12-03: the Fcitx 5 wiki and KDE HIG have no candidate-window guideline) | Silent path (rule 3) |
+| Web page, browser extension | no platform guideline | Silent path (rule 3) |
+
+### Reading the text
+
+- **Apple HIG** pages render with JavaScript, so a plain fetch returns only the title. The same content is served as JSON: `https://developer.apple.com/tutorials/data/design/human-interface-guidelines/<page>.json` (`<page>` = the last URL segment, e.g. `dark-mode`). The prose is under `primaryContentSections[].content` — paragraphs and list items carry `inlineContent` arrays of `text` runs.
+- **Material Design 3** (`m3.material.io`) also renders with JavaScript; read it in a browser, or use the component's page on `developer.android.com` (Compose Material 3).
+- **Microsoft Learn**, **GNOME HIG** and **KDE HIG** are static HTML.
+
+## Cited definitions
+
+Verbatim text, copied from the page on the date shown. A row is added when a definition is first applied; re-check the page when touching the decision again — guidelines change between OS releases.
+
+| Platform | Page | Definition (verbatim) | Applied to | Checked |
+|---|---|---|---|---|
+| Apple | [Dark Mode](https://developer.apple.com/design/human-interface-guidelines/dark-mode) | "Avoid offering an app-specific appearance setting. An app-specific appearance mode option creates more work for people because they have to adjust more than one setting to get the appearance they want. Worse, they may think your app is broken because it doesn’t respond to their systemwide appearance choice." | macOS settings: no light / dark row (`docs/architecture/macos-roadmap.md`) | 2026-12-03 |
+| Apple | [Color › App accent colors](https://developer.apple.com/design/human-interface-guidelines/color) | "If people set their accent color setting to a value other than multicolor, the system applies their chosen color to the relevant items throughout your app, replacing your accent color." | macOS candidate window: system accent, no app accent picker (`docs/architecture/macos-roadmap.md`) | 2026-12-03 |
+| Apple | [Pop-up buttons](https://developer.apple.com/design/human-interface-guidelines/pop-up-buttons) | "Use a pop-up button to present a flat list of mutually exclusive options or states." · "Provide a useful default selection." · "If necessary, include a Custom option in a pop-up button’s menu to provide additional items that are useful in some situations." | macOS Appearance pane: Highlight Fill (Default + steps), Color Theme (Default / Custom) | 2026-12-03 |
+| Apple | [Settings](https://developer.apple.com/design/human-interface-guidelines/settings) | "Dim a settings window’s minimize and maximize buttons." | Not applied yet — the macOS settings window keeps minimize enabled (raised 2026-12-03, open) | 2026-12-03 |
+| Windows | [Color in Windows](https://learn.microsoft.com/en-us/windows/apps/design/style/color) | "By default, your Windows app's theme is the user's theme preference from Windows Settings or the device's default theme." | Windows settings app: the light / dark row defaults to Auto (`taigi-desktop-core` `keys::APPEARANCE_MODE`) | 2026-12-03 |
+| GNOME | [UI Styling](https://developer.gnome.org/hig/guidelines/ui-styling.html) | "Apps that use the light UI by default style are encouraged to follow the system style setting." | Linux settings: the Default color theme follows the desktop's color scheme; no light / dark row (`linux/crates/taigikeyboard-settings/src/pages/appearance.rs`) | 2026-12-03 |

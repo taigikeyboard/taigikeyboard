@@ -47,6 +47,7 @@ emoji/             # Emoji data generator (own instructions file)
 | changing a file | every guide whose paths match it — `docs/contributing/README.md` § Which guide for which path |
 | adding / renaming / deleting an `i18n/*.json` key from platform code | `docs/contributing/i18n.md` |
 | adding or changing a framework / OS API call (KeyboardKit, `UITextDocumentProxy`, `InputMethodService`, Compose, DataStore) | `docs/contributing/doc-lookup.md` — verify against current docs, never from memory |
+| changing UI / UX — app screens, settings pages, controls, buttons, dialogs, keyboard, candidate window — on any platform | `docs/contributing/platform-design-guidelines.md` — follow the platform's guideline text and cite it verbatim; where it is silent, say so instead of guessing |
 | a real-device dogfood pass | `corpus/README.md` for test sentences |
 | a best-practices section, or any segmentation / lattice / ranking / next-word / continuous-input design | `docs/references/mainstream-ime-comparison.md` — never re-explore `references/` from scratch |
 

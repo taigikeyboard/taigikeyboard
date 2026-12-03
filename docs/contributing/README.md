@@ -16,6 +16,7 @@ Per-platform style guides and cross-cutting rules. [Which guide for which path](
 | [`ios-guidelines.md`](ios-guidelines.md) | KeyboardKit lookup, extension memory, user data + Full Access, Xcode project files |
 | [`ios-architecture.md`](ios-architecture.md) | iOS layers, Engine-layer imports, settings injection, shared-core marker |
 | [`ui-style-guide.md`](ui-style-guide.md) | App / settings UI, both mobile platforms |
+| [`platform-design-guidelines.md`](platform-design-guidelines.md) | Every UI / UX change follows the platform's published guideline (Apple HIG, Material 3, Windows, GNOME), cited verbatim |
 | [`android-guidelines.md`](android-guidelines.md) | Shared-core marker, DI + lifecycle, IME host facts, DataStore settings, user-data SQLite, Gradle |
 | [`windows-guidelines.md`](windows-guidelines.md) | Windows TSF |
 | [`linux-guidelines.md`](linux-guidelines.md) | Linux Fcitx5 / IBus and `desktop/` |
@@ -34,6 +35,7 @@ Read a guide once, before your first edit to a file one of its paths matches. Cl
 | [`ios-architecture.md`](ios-architecture.md) | `ios/**/*.swift` |
 | [`ios-guidelines.md`](ios-guidelines.md) | `ios/**/*.swift` |
 | [`linux-guidelines.md`](linux-guidelines.md) | `linux/**`, `desktop/**` |
+| [`platform-design-guidelines.md`](platform-design-guidelines.md) | `ios/**/*.swift`, `android/**/*.kt`, `macos/**/*.swift`, `windows/crates/taigi-windows-settings/**`, `linux/crates/taigikeyboard-settings/**`, `linux/crates/taigikeyboard-popup/**` |
 | [`phonetics.md`](phonetics.md) | `engine/phonetics/**`, `engine/composing/**`, `engine/lexicon/**`, `engine/protos/**`, `docs/phonetics/taigi-phonetics-reference.md`, `taigi-converter/**`, `dictionary/**`, `ios/Sources/TaigiKeyboard/Engine/RustEngineBridge+Phonetics.swift`, `ios/Sources/TaigiKeyboard/Engine/RustEngineBridge+CaseTransform.swift`, `android/app/src/main/java/com/siansiansu/taigikeyboard/ime/dictionary/ExternalLookupURLBuilder.kt`, `android/app/src/main/java/com/siansiansu/taigikeyboard/engine/PhoneticsBridge.kt`, `android/app/src/main/java/com/siansiansu/taigikeyboard/engine/CaseTransformBridge.kt` |
 | [`rust-best-practices.md`](rust-best-practices.md) | `engine/**/*.rs`, `engine/**/Cargo.toml` |
 | [`rust-ffi-safety.md`](rust-ffi-safety.md) | `engine/android-jni/**`, `engine/swift-ffi/**`, `engine/dispatch/**`, `engine/protos/**`, `engine/**/src/api.rs`, `engine/**/src/requests.rs`, `engine/**/src/handle.rs`, `macos/crates/taigi-macos-ffi/**`, `linux/crates/taigi-linux-ffi/**`, `windows/crates/taigi-windows-tsf/**`, `web/crates/taigi-web/**` |
