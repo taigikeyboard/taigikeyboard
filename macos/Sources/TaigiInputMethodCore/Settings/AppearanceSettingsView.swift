@@ -178,7 +178,7 @@ struct AppearanceSettingsView: View {
                 // Edit… alone, which switches to Custom and opens its colors in
                 // a sheet: asking to edit them is asking to use them, so no
                 // Default / Custom pop-up and no theme name beside the button
-                // (USER 2026-12-03). The sheet's Reset to Defaults goes back to
+                // (USER 2026-12-03). The sheet's Reset Colors goes back to
                 // Default. A sheet
                 // rather than rows in the pane (HIG, Pop-up buttons: "avoid
                 // cluttering the interface with items or controls that people
@@ -250,7 +250,7 @@ struct AppearanceSettingsView: View {
 /// and closes with Close (HIG,
 /// Sheets: "The Cancel (or Close) button dismisses a sheet without saving any
 /// changes"). The switch to Custom happened on Edit…, before the sheet opened,
-/// and Close keeps it. Reset to Defaults goes back to the Default theme — the
+/// and Close keeps it. Reset Colors goes back to the Default theme — the
 /// native window — and the colors a fresh install starts Custom from
 /// (`SettingsStore.resetCandidateColors`).
 struct CandidateColorsSheet: View {
@@ -301,7 +301,7 @@ struct CandidateColorsSheet: View {
             }
             .formStyle(.grouped)
             HStack {
-                Button(language.string(.themeEditorResetAll)) {
+                Button(language.string(.desktopCandidateColorReset)) {
                     SettingsStore().resetCandidateColors()
                     dismiss()
                 }

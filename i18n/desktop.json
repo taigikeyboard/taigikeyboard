@@ -796,7 +796,7 @@
       }
     },
     "candidateColorSettings": {
-      "comment": "macOS Appearance row label and the title of the sheet it opens: the candidate window's own colors. The row holds only Edit… (common.edit), which switches the color theme to Custom and opens the sheet (four colors + Translucent Background); the sheet's Reset to Defaults (theme.editorResetAll) goes back to the native window. Hanji is USER wording 2026-12-03; 色水 as in desktop.candidateTextColor.",
+      "comment": "macOS Appearance row label and the title of the sheet it opens: the candidate window's own colors. The row holds only Edit… (common.edit), which switches the color theme to Custom and opens the sheet (four colors + Translucent Background); the sheet's desktop.candidateColorReset goes back to the native window. Hanji is USER wording 2026-12-03; 色水 as in desktop.candidateTextColor.",
       "scope": {
         "platforms": ["macos"],
         "surfaces": ["host"]
@@ -807,6 +807,20 @@
         "poj": "Sek-chúi siat-tēng",
         "en": "Colors",
         "ja": "色の設定"
+      }
+    },
+    "candidateColorReset": {
+      "comment": "macOS Colors sheet (desktop.candidateColorSettings) button: back to the native window — the Default color theme — and clear Custom's four colors and Translucent Background. Hanji is USER wording 2026-12-03; TL/POJ follow theme.editorResetAll and desktop.candidateTextColor.",
+      "scope": {
+        "platforms": ["macos"],
+        "surfaces": ["host"]
+      },
+      "values": {
+        "hanji": "恢復預設色水",
+        "tailo": "Hue-ho̍k ī-siat sik-tsuí",
+        "poj": "Hoe-ho̍k ī-siat sek-chúi",
+        "en": "Reset Colors",
+        "ja": "色を既定に戻す"
       }
     },
     "candidateTextColor": {

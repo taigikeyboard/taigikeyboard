@@ -815,7 +815,7 @@ final class SettingsStore: @unchecked Sendable {
 
     /// Puts the color theme back to Default and clears Custom's colors and
     /// Translucent Background — the Appearance pane's Custom colors sheet's
-    /// Reset to Defaults. Removed rather than written, like
+    /// Reset Colors. Removed rather than written, like
     /// `resetAppearanceSettings`.
     func resetCandidateColors() {
         removeStoredValues(
