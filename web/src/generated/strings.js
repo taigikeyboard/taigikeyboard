@@ -4,7 +4,7 @@ export const STRINGS = {
   "hanji": {
     "common.delete": "刪除",
     "common.save": "儲存",
-    "common.close": "關閉",
+    "common.close": "關起來",
     "common.moeDict": "教育部臺灣台語常用詞辭典",
     "common.newwordDict": "公視台語台台語新詞辭庫",
     "common.kunggeDict": "工藝中心臺灣台語工藝詞庫",
@@ -697,7 +697,7 @@ export const STRINGS = {
   "tailo": {
     "common.delete": "San-tî",
     "common.save": "Thú-tsûn",
-    "common.close": "Kuan-pì",
+    "common.close": "Kuainn--khí-lâi",
     "common.moeDict": "Kàu-io̍k-pōo tâi-uân-tâi-gí siâng-iōng-sû sû-tián",
     "common.newwordDict": "Kong-sī tâi-gí-tâi tâi-gí sin sû sî khòo",
     "common.kunggeDict": "Kang-gē tiong-sim tâi-uân-tâi-gí kang-gē sû khòo",
@@ -928,7 +928,7 @@ export const STRINGS = {
   "poj": {
     "common.delete": "San-tî",
     "common.save": "Thú-chûn",
-    "common.close": "Koan-pì",
+    "common.close": "Koaiⁿ--khí-lâi",
     "common.moeDict": "Kàu-io̍k-pō͘ tâi-oân-tâi-gí siâng-iōng-sû sû-tián",
     "common.newwordDict": "Kong-sī tâi-gí-tâi tâi-gí sin sû sî khò͘",
     "common.kunggeDict": "Kang-gē tiong-sim tâi-oân-tâi-gí kang-gē sû khò͘",

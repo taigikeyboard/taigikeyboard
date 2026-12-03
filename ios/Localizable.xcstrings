@@ -38,7 +38,7 @@
       }
     },
     "i18n_common_close": {
-      "comment": "Generic Close: Android color-picker dismiss a11y description, setup-guide full-screen close button (mobile), File menu ⌘W item (macOS), the Custom colors sheet's Close button (macOS Appearance). Merged 2026-09-20 from home.setupGuideCloseButton / desktop.menuClose; 關起來 → 關閉 to match them.",
+      "comment": "Generic Close: Android color-picker dismiss a11y description, setup-guide full-screen close button (mobile), File menu ⌘W item (macOS), the Custom colors sheet's Close button (macOS Appearance). Merged 2026-09-20 from home.setupGuideCloseButton / desktop.menuClose; 關起來 → 關閉 to match them, back to 關起來 2026-12-03 (USER).",
       "extractionState": "manual",
       "localizations": {
         "en": {
