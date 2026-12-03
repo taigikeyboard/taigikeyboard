@@ -58,7 +58,7 @@ use crate::common::{
     fetch_at_pos_response, install_lexicon, wire_fetch_at_pos_response, Fetch, Row, Selected,
 };
 use lexicon::CustomEntry;
-use protos::engine::{AppConfig, DictionarySourceToggles, FetchAtPos};
+use protos::engine::{AppConfig, CandidateMessage, DictionarySourceToggles, FetchAtPos};
 use test_support::{engine_install_lock, fst_entry, write_fst_set, write_temp};
 
 /// `dictionary.fst` — union of every key family the golden matrix exercises,
@@ -608,16 +608,23 @@ fn first_drift_section(expected: &str, actual: &str) -> String {
     }
 }
 
-/// The hanji a wire `FetchAtPos` for `taiuantaigi` offers under the config's
-/// `dictionary_sources` (every fixture row is tagged `lkk`), plus whether the
-/// §34 literal leads.
-fn wire_fetch(dictionary_sources: Option<DictionarySourceToggles>) -> (Vec<String>, bool) {
+/// The candidates a wire `FetchAtPos` for `taiuantaigi` lists under the
+/// config's `dictionary_sources` (every fixture row is tagged `lkk`).
+fn wire_fetch_candidates(
+    dictionary_sources: Option<DictionarySourceToggles>,
+    fetch: FetchAtPos,
+) -> Vec<CandidateMessage> {
     let config = AppConfig {
         dictionary_sources,
         ..config("tl")
     };
-    let response = wire_fetch_at_pos_response(&config, "taiuantaigi", FetchAtPos::default());
-    let candidates = response.continuous.expect("continuous carrier").candidates;
+    let response = wire_fetch_at_pos_response(&config, "taiuantaigi", fetch);
+    response.continuous.expect("continuous carrier").candidates
+}
+
+/// The hanji `wire_fetch_candidates` offers, plus whether the §34 literal leads.
+fn wire_fetch(dictionary_sources: Option<DictionarySourceToggles>) -> (Vec<String>, bool) {
+    let candidates = wire_fetch_candidates(dictionary_sources, FetchAtPos::default());
     let literal_leads = candidates
         .first()
         .is_some_and(|c| c.hanji.is_none() && c.display_text == "taiuantaigi");
@@ -646,4 +653,36 @@ fn fetch_at_pos_filters_by_the_config_dictionary_sources() {
         ..DictionarySourceToggles::default()
     };
     assert_eq!(wire_fetch(Some(lkk_only)).0, unwired);
+}
+
+/// The display texts `wire_fetch_candidates` lists with Show Typed Text First
+/// off, so no §34 literal leads.
+fn wire_fetch_without_literal(dictionary_sources: DictionarySourceToggles) -> Vec<String> {
+    let fetch = FetchAtPos {
+        literal_roman_candidate_disabled: true,
+        ..FetchAtPos::default()
+    };
+    wire_fetch_candidates(Some(dictionary_sources), fetch)
+        .into_iter()
+        .map(|c| c.display_text)
+        .collect()
+}
+
+// INVARIANT_DICTIONARIES_ALL_OFF_OFFERS_NO_DICTIONARY_CANDIDATES (behavioral-invariants.md §57)
+#[test]
+fn the_all_oov_romanization_follows_the_supplementary_word_list_switch() {
+    let _lock = engine_install_lock();
+    install_union_fixture();
+
+    let all_off = wire_fetch_without_literal(DictionarySourceToggles::default());
+    assert!(all_off.is_empty(), "every dictionary off: {all_off:?}");
+
+    // trace: every fixture row is tagged lkk, so with only dev on no row
+    // passes the filter and the walk is all OOV → the greedy-longest
+    // syllable reading `tai uan tai gi`.
+    let dev_only = DictionarySourceToggles {
+        dev: true,
+        ..DictionarySourceToggles::default()
+    };
+    assert_eq!(wire_fetch_without_literal(dev_only), ["tai uan tai gi"]);
 }
