@@ -5,7 +5,7 @@
 use std::path::Path;
 use std::sync::atomic::{AtomicI64, Ordering};
 use std::sync::Arc;
-use std::time::Instant;
+use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
 use taigi_desktop_core::composing::{Clock, ContextToken};
@@ -24,6 +24,13 @@ use taigi_desktop_core::settings::{SettingsDocument, SettingsStore};
 use taigi_desktop_storage::{LiveSettings, SettingsFileStore};
 use taigi_linux_platform::DESKTOP_PLATFORM;
 
+fn current_epoch_ms() -> i64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX))
+        .unwrap_or(1_760_000_000_000)
+}
+
 #[derive(Debug)]
 pub struct SimulatedClock {
     now_ms: AtomicI64,
@@ -36,12 +43,33 @@ impl SimulatedClock {
         }
     }
 
+    /// Initializes the simulator clock at the current UTC wall-clock time.
+    /// `engine/userdata` stamps frequency picks with SQLite `CURRENT_TIMESTAMP`
+    /// and `engine/ranking::score::decayed_user_weight_delta` zeros `user_weight`
+    /// whenever `now_ms < last_used_ms`.
+    pub fn from_wall_clock() -> Self {
+        Self::new(current_epoch_ms())
+    }
+
     pub fn advance_ms(&self, delta_ms: i64) {
-        self.now_ms.fetch_add(delta_ms.max(0), Ordering::Relaxed);
+        let delta = delta_ms.max(0);
+        let wall = current_epoch_ms();
+        let mut cur = self.now_ms.load(Ordering::Relaxed);
+        loop {
+            let next = cur.max(wall).saturating_add(delta);
+            match self
+                .now_ms
+                .compare_exchange_weak(cur, next, Ordering::Relaxed, Ordering::Relaxed)
+            {
+                Ok(_) => break,
+                Err(actual) => cur = actual,
+            }
+        }
     }
 
     pub fn get_ms(&self) -> i64 {
-        self.now_ms.load(Ordering::Relaxed)
+        let wall = current_epoch_ms();
+        self.now_ms.fetch_max(wall, Ordering::Relaxed).max(wall)
     }
 }
 
@@ -195,7 +223,7 @@ impl HostSimulator {
             .expect("write initial settings");
 
         let live_settings = Arc::new(LiveSettings::new(store.clone()));
-        let clock = Arc::new(SimulatedClock::new(1_760_000_000_000));
+        let clock = Arc::new(SimulatedClock::from_wall_clock());
         let dicts = dictionaries_dir.to_path_buf();
         let runtime = DesktopRuntime::new(RuntimeParts {
             settings: live_settings,
