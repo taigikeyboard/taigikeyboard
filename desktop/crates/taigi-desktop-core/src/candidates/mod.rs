@@ -18,6 +18,7 @@ mod expandable;
 mod grid;
 mod horizontal;
 mod index_label;
+mod measured_runs;
 mod metrics;
 mod positioning;
 mod vertical;
@@ -30,6 +31,7 @@ pub use expandable::{
 pub use grid::{ExpandedGridLayout, GridCell};
 pub use horizontal::{HorizontalListModel, HorizontalPageLayout, PageSlot};
 pub use index_label::CandidateIndexLabel;
+pub use measured_runs::{MeasuredRuns, RunRecorder};
 pub use metrics::{
     CandidateCellArrangement, CandidateChrome, CandidateMetrics, FontSpec, TextMeasurer,
 };
