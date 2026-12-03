@@ -65,6 +65,19 @@ public class ActionHandler: StandardKeyboardActionHandler {
     private var plainSpaceUptime: TimeInterval?
     private var plainSpaceUptimeAtEventStart: TimeInterval?
 
+    /// Space-bar flick: a touch on the space bar has moved like a flick (`SpaceFlickController`).
+    /// KeyboardKit still tracks it as a press of the space bar, so the release it sends is held
+    /// back: dropped when the touch ends as a flick, typed after all when it does not.
+    private var isSpaceFlickArmed = false
+    /// The armed touch has had its space release held back already.
+    private var hasHeldSpaceFlickRelease = false
+    /// Uptime until which one space release is still dropped after a flick's finger lifted, or
+    /// nil. KeyboardKit and the touch watcher see the same touch-up in no guaranteed order, and
+    /// KeyboardKit sends no release at all for a finger lifted far from its key, so the drop can
+    /// neither wait for the release nor stay armed for long.
+    private var spaceFlickReleaseDeadline: TimeInterval?
+    private static let spaceFlickReleaseWindow: TimeInterval = 0.15
+
     /// Runs one user event — a key, a backspace repeat, a candidate tap, an
     /// emoji or symbol pick — as one host write.
     ///
@@ -248,6 +261,14 @@ public class ActionHandler: StandardKeyboardActionHandler {
             return
         }
 
+        if holdsReleaseForSpaceFlick(of: action) {
+            return
+        }
+        performRelease(of: action)
+    }
+
+    /// One key release: the Taigi handler first, KeyboardKit for anything it leaves.
+    private func performRelease(of action: KeyboardAction) {
         var handled = false
         TraceContext.with(TraceId.next()) {
             logger.debug("[INPUT] fn=handle gesture=release action=\(String(describing: action))")
@@ -270,7 +291,60 @@ public class ActionHandler: StandardKeyboardActionHandler {
         if handled {
             return
         }
-        super.handle(gesture, on: action)
+        super.handle(.release, on: action)
+    }
+
+    // MARK: - Space-bar Flick
+
+    /// A touch on the space bar has moved like a flick: until `endSpaceFlick(isFlick:)` its space
+    /// release is held back. A long press that begins meanwhile is untouched — the cursor drag's
+    /// end never comes this way (`isSpacebarDragGestureEnding`).
+    func beginSpaceFlick() {
+        isSpaceFlickArmed = true
+        hasHeldSpaceFlickRelease = false
+        spaceFlickReleaseDeadline = nil
+    }
+
+    /// The armed touch ended. A flick types no space: the release is dropped, also when it is
+    /// still on its way. Anything else (lifted too late, came back, a second finger) is the space
+    /// bar's as always: a release already held back is typed now, a later one passes.
+    func endSpaceFlick(isFlick: Bool) {
+        guard isSpaceFlickArmed else { return }
+        isSpaceFlickArmed = false
+        let wasHeld = hasHeldSpaceFlickRelease
+        hasHeldSpaceFlickRelease = false
+        if isFlick {
+            spaceFlickReleaseDeadline = wasHeld
+                ? nil
+                : ProcessInfo.processInfo.systemUptime + Self.spaceFlickReleaseWindow
+        } else if wasHeld {
+            performRelease(of: .space)
+        }
+    }
+
+    /// The watcher is going away mid-touch: nothing is held back or typed any more.
+    func cancelSpaceFlick() {
+        isSpaceFlickArmed = false
+        hasHeldSpaceFlickRelease = false
+        spaceFlickReleaseDeadline = nil
+    }
+
+    /// A new touch went down: a release that arrives from here on is its own.
+    func clearPendingSpaceFlickRelease() {
+        spaceFlickReleaseDeadline = nil
+    }
+
+    /// Whether this release is the one KeyboardKit sends for the space-bar touch that is, or has
+    /// just been, a flick.
+    private func holdsReleaseForSpaceFlick(of action: KeyboardAction) -> Bool {
+        guard action == .space else { return false }
+        if isSpaceFlickArmed {
+            hasHeldSpaceFlickRelease = true
+            return true
+        }
+        guard let deadline = spaceFlickReleaseDeadline else { return false }
+        spaceFlickReleaseDeadline = nil
+        return ProcessInfo.processInfo.systemUptime <= deadline
     }
 
     /// Whether `action` writes nothing and moves no caret — shift, the layout-page keys (emoji page

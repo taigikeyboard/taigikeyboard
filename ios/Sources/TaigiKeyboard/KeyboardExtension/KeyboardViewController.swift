@@ -58,6 +58,11 @@ class KeyboardViewController: KeyboardInputViewController, ComposingDelegate {
     /// is baked into the layout; `refreshSplitKeyboardIfNeeded()` re-renders when it changes
     /// (`KeyboardViewController+SplitKeyboard.swift`).
     var lastSplitGapFraction: CGFloat?
+    /// Space-bar flick (English ↔ the Taigi mode used last): where the space bar is, written by
+    /// the keyboard view, and the touch watcher, which exists only while the setting is on
+    /// (`KeyboardViewController+SpaceFlick.swift`).
+    let spaceFlickSurface = SpaceFlickSurface()
+    var spaceFlick: SpaceFlickController?
 
     /// Identity of the most recent `UITextInput` seen by `textWillChange`.
     /// Pointer-equality detects field switches without touching the iOS 26
@@ -205,6 +210,7 @@ class KeyboardViewController: KeyboardInputViewController, ComposingDelegate {
                 performAutocomplete()
             },
             isSplit: splitGapFraction != nil,
+            spaceFlickSurface: spaceFlickSurface,
         )
     }
 

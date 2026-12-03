@@ -241,6 +241,16 @@
       "scope": { "platforms": ["ios"], "surfaces": ["host"] },
       "values": { "hanji": "共齒盤分做兩爿，中央留空，予雙手較好揤。自動：齒盤夠闊的時才分開。", "tailo": "Kā khí-puânn pun tsò nn̄g-pîng, tiong-ng lâu khang, hōo siang-tshiú khah hó tshi̍h. Tsū-tōng: khí-puânn kàu khuah ê sî tsiah pun-khui.", "poj": "Kā khí-pôaⁿ pun chò nn̄g-pêng, tiong-ng lâu khang, hō͘ siang-chhiú khah hó chhi̍h. Chū-tōng: khí-pôaⁿ kàu khoah ê sî chiah pun-khui.", "en": "Splits the keys into a left and a right half with a gap in the middle, so both thumbs reach them on a wide screen such as an unfolded iPhone. Automatic splits only when the keyboard is wide and the screen close to square.", "ja": "キーを左右に分け、中央を空けて両手の親指で押しやすくします。自動：キーボードの幅が広く、画面が正方形に近いときだけ分割します。" }
     },
+    "spaceFlick": {
+      "comment": "Toggle label (default off): a quick left or right flick on the space bar switches between English and the Taigi input mode used last. iOS only. TL/POJ reuse words of this file (空白 as in syllableSeparatorSpace, 揤鈕 and 切換 as in globeKey) plus 滑 and 英文.",
+      "scope": { "platforms": ["ios"], "surfaces": ["host"] },
+      "values": { "hanji": "空白揤鈕滑咧切換英文／台語", "tailo": "Khang-pe̍h tshi̍h-liú ku̍t leh tshiat-uānn Ing-bûn / Tâi-gí", "poj": "Khang-pe̍h chhi̍h-liú ku̍t leh chhiat-ōaⁿ Eng-bûn / Tâi-gí", "en": "Flick Space Bar to Switch EN / Taigi", "ja": "スペースキーのフリックで英語／台湾語を切替" }
+    },
+    "spaceFlickInfo": {
+      "comment": "Help text for the space-bar flick toggle. TL/POJ reuse words of this file plus 倒爿, 正爿 and 頂一擺.",
+      "scope": { "platforms": ["ios"], "surfaces": ["host"] },
+      "values": { "hanji": "佇空白揤鈕頂面向倒爿抑是正爿滑一下，就會佇英文佮頂一擺用的台語齒盤中間切換。揤一下仝款是空白，揤牢咧仝款是徙游標。", "tailo": "Tī khang-pe̍h tshi̍h-liú tíng-bīn hiòng tò-pîng iah-sī tsiànn-pîng ku̍t tsi̍t-ē, tō ē tī Ing-bûn kah tíng tsi̍t-pái iōng ê Tâi-gí khí-puânn tiong-kan tshiat-uānn. Tshi̍h tsi̍t-ē kāng-khuán sī khang-pe̍h, tshi̍h tiâu leh kāng-khuán sī suá iû-piau.", "poj": "Tī khang-pe̍h chhi̍h-liú téng-bīn hiòng tò-pêng iah-sī chiàⁿ-pêng ku̍t chi̍t-ē, tō ē tī Eng-bûn kah téng chi̍t-pái iōng ê Tâi-gí khí-pôaⁿ tiong-kan chhiat-ōaⁿ. Chhi̍h chi̍t-ē kāng-khoán sī khang-pe̍h, chhi̍h tiâu leh kāng-khoán sī sóa iû-piau.", "en": "Flick left or right on the space bar to switch between English and the Taigi keyboard used last (Tâi-lô, Pe̍h-ōe-jī or TPS). A tap still types a space, and a long press still moves the cursor.", "ja": "スペースキーを左右にフリックすると、英語と最後に使った台湾語キーボード（台羅・白話字・TPS）を切り替えます。タップは今までどおりスペースを入力し、長押しはカーソルを動かします。" }
+    },
     "feedbackSectionTitle": {
       "comment": "Section header for key-press feedback settings.",
       "scope": { "platforms": ["android", "ios"], "surfaces": ["host", "extension"] },

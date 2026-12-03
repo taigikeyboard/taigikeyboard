@@ -229,6 +229,8 @@ enum StringKey: String {
     case settingsSplitKeyboardAlways = "i18n_settings_splitKeyboardAlways"
     case settingsSplitKeyboardNever = "i18n_settings_splitKeyboardNever"
     case settingsSplitKeyboardInfo = "i18n_settings_splitKeyboardInfo"
+    case settingsSpaceFlick = "i18n_settings_spaceFlick"
+    case settingsSpaceFlickInfo = "i18n_settings_spaceFlickInfo"
     case settingsFeedbackSectionTitle = "i18n_settings_feedbackSectionTitle"
     case settingsSoundFeedback = "i18n_settings_soundFeedback"
     case settingsVibrationFeedback = "i18n_settings_vibrationFeedback"

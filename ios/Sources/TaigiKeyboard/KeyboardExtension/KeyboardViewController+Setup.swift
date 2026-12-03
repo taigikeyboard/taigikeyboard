@@ -235,6 +235,8 @@ extension KeyboardViewController {
         // A change of the Split Keyboard setting, from the host app or the in-keyboard settings
         // panel; size changes come through `viewDidLayoutSubviews` instead. Same context path, no composition reset.
         refreshSplitKeyboardIfNeeded()
+        // The space-bar flick switch (off by default), set in the host app.
+        refreshSpaceFlickIfNeeded()
 
         // Auto-cap off → drop a pending uppercase. The case KeyboardKit sets itself is guarded
         // by the FIXME: layers in KeyboardViewController and ActionHandler.tryChangeKeyboardCase.

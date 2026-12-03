@@ -138,6 +138,59 @@ final class SharedSettingsTests: XCTestCase {
         XCTAssertEqual(settings.inputMode, .poj, "Layout-side exit is unguarded (HEAD~1 parity)")
     }
 
+    // MARK: - lastTaigiInputMode (space-bar flick)
+
+    func test_lastTaigiInputMode_isTheModeEnglishWasEnteredFrom() {
+        settings.inputMode = .poj
+        settings.inputMode = .english
+        XCTAssertEqual(settings.lastTaigiInputMode, .poj)
+
+        settings.inputMode = .tl
+        XCTAssertEqual(settings.lastTaigiInputMode, .poj, "updated on entering English, not before")
+        settings.inputMode = .english
+        XCTAssertEqual(settings.lastTaigiInputMode, .tl)
+    }
+
+    func test_lastTaigiInputMode_englishTwice_keepsTheTaigiMode() {
+        settings.inputMode = .poj
+        settings.inputMode = .english
+        settings.inputMode = .english
+        XCTAssertEqual(settings.lastTaigiInputMode, .poj)
+    }
+
+    func test_lastTaigiInputMode_remembersTps() {
+        settings.inputMode = .tps
+        settings.inputMode = .english
+        XCTAssertEqual(settings.lastTaigiInputMode, .tps)
+    }
+
+    func test_lastTaigiInputMode_leavingTheTpsLayoutForEnglish_remembersTps() {
+        settings.inputMode = .english
+        settings.keyboardLayoutType = .tps // English is the mode to come back to
+        XCTAssertEqual(settings.inputMode, .tps)
+
+        settings.keyboardLayoutType = .qwerty
+        XCTAssertEqual(settings.inputMode, .english)
+        XCTAssertEqual(settings.lastTaigiInputMode, .tps)
+    }
+
+    func test_lastTaigiInputMode_flickRoundTrip_returnsToTheSameTaigiMode() {
+        for mode in [InputMode.tl, .poj, .tps] {
+            settings.inputMode = mode
+            settings.inputMode = SpaceFlick.toggledMode(from: settings.inputMode, lastTaigi: settings.lastTaigiInputMode)
+            XCTAssertEqual(settings.inputMode, .english)
+            settings.inputMode = SpaceFlick.toggledMode(from: settings.inputMode, lastTaigi: settings.lastTaigiInputMode)
+            XCTAssertEqual(settings.inputMode, mode)
+        }
+    }
+
+    func test_resetToDefaults_forgetsTheLastTaigiMode() {
+        settings.inputMode = .poj
+        settings.inputMode = .english
+        settings.resetToDefaults()
+        XCTAssertEqual(settings.lastTaigiInputMode, .tl)
+    }
+
     // MARK: - romanizationInputMode (layout overlay preview)
 
     func test_romanizationInputMode_matchesModeAfterPickingRomanizationLayout() {
