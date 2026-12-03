@@ -240,10 +240,11 @@ through `Prepare` (`macos-desktop-core-roadmap.md` P6).
   color theme (`candidateColorTheme`, Default — the native window — or
   Custom; the row, Colors (`desktop.candidateColorSettings`), holds only
   Edit…, which opens a sheet: a Custom Colors switch first, the theme, then
-  the four colors, shown only while it is on, and Reset Colors, USER
-  2026-12-03; Custom's colors paint an opaque backdrop — or, with Translucent
-  Background on (`candidateTranslucentBackground`, macOS-only), tints the
-  native material — and forces the appearance its background reads as).
+  the four colors, always live — changing one turns the switch on — and
+  Reset Colors, USER 2026-12-03; Custom's colors paint an opaque backdrop —
+  or, with Translucent Background on (`candidateTranslucentBackground`,
+  macOS-only), tints the native material — and forces the appearance its
+  background reads as).
   Linux's six built-in palettes are not offered, a named divergence;
   `default` and `custom` keep desktop-core's spellings, and an unknown value
   — a Linux palette, or an accent an earlier build stored — reads as Default.

@@ -241,9 +241,9 @@ struct AppearanceSettingsView: View {
 /// (`desktop.candidateColorSettings`). Custom Colors, first, is the color
 /// theme: off is Default — the native window — and on is Custom, which paints
 /// the four colors below and, with Translucent Background, keeps the native
-/// material behind them. Those rows take effect only under Custom, so they are
-/// shown only while the switch is on (USER 2026-12-03: turn it on, then
-/// adjust; dimmed rows did not read as off).
+/// material behind them. Those rows take effect only under Custom, and
+/// changing one turns the switch on (USER 2026-12-03); they stay shown and
+/// live under Default, so the sheet never changes size.
 /// Each change is stored as it is made, like every other row of the pane, so
 /// the sheet has nothing to save and closes with Close (HIG, Sheets: "The
 /// Cancel (or Close) button dismisses a sheet without saving any changes").
@@ -288,25 +288,32 @@ struct CandidateColorsSheet: View {
                         SettingsRowLabel(titleKey: .desktopCandidateCustomColors)
                     }
                 }
-                // Shown only under Custom, the one theme they paint: dimmed
-                // rows under Default did not read as off (USER 2026-12-03).
-                if colorTheme == .custom {
-                    Section {
-                        colorRow(.desktopCandidateTextColor, SettingsStore.Keys.candidateTextColor, $textColor)
-                        colorRow(
-                            .desktopCandidateSelectedTextColor,
-                            SettingsStore.Keys.candidateSelectedTextColor,
-                            $selectedTextColor,
-                        )
-                        colorRow(.desktopCandidateBackgroundColor, SettingsStore.Keys.candidateBackgroundColor, $backgroundColor)
-                        colorRow(
-                            .desktopCandidateSelectedBackgroundColor,
-                            SettingsStore.Keys.candidateSelectedBackgroundColor,
-                            $selectedBackgroundColor,
-                        )
-                        Toggle(isOn: $isBackgroundTranslucent) {
-                            SettingsRowLabel(titleKey: .desktopCandidateTranslucentBackground)
-                        }
+                // Always shown and live, so the sheet keeps its size and
+                // nothing reads as off: changing one is asking to use them, so
+                // it turns Custom Colors on (USER 2026-12-03). Hiding them
+                // under Default resized the sheet; dimming them did not read
+                // as off.
+                Section {
+                    colorRow(.desktopCandidateTextColor, SettingsStore.Keys.candidateTextColor, $textColor)
+                    colorRow(
+                        .desktopCandidateSelectedTextColor,
+                        SettingsStore.Keys.candidateSelectedTextColor,
+                        $selectedTextColor,
+                    )
+                    colorRow(.desktopCandidateBackgroundColor, SettingsStore.Keys.candidateBackgroundColor, $backgroundColor)
+                    colorRow(
+                        .desktopCandidateSelectedBackgroundColor,
+                        SettingsStore.Keys.candidateSelectedBackgroundColor,
+                        $selectedBackgroundColor,
+                    )
+                    Toggle(isOn: Binding(
+                        get: { isBackgroundTranslucent },
+                        set: {
+                            isBackgroundTranslucent = $0
+                            colorTheme = .custom
+                        },
+                    )) {
+                        SettingsRowLabel(titleKey: .desktopCandidateTranslucentBackground)
                     }
                 }
             }
@@ -347,6 +354,7 @@ struct CandidateColorsSheet: View {
                     let rgb = channel(srgb.redComponent) << 16 | channel(srgb.greenComponent) << 8
                         | channel(srgb.blueComponent)
                     stored.wrappedValue = CandidateColors.stored(rgb)
+                    colorTheme = .custom
                 },
             ),
             supportsOpacity: false,
