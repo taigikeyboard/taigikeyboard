@@ -192,7 +192,7 @@ struct AppearanceSettingsView: View {
                         isEditingColors = true
                     }
                 } label: {
-                    SettingsRowLabel(titleKey: .desktopCandidateColorTheme)
+                    SettingsRowLabel(titleKey: .desktopCandidateColorSettings)
                 }
             }
 
@@ -243,10 +243,11 @@ struct AppearanceSettingsView: View {
     }
 }
 
-/// The Custom color theme's colors, opened from the Appearance pane's Color
-/// Theme row: the four colors and the switch that keeps the native material
-/// behind them. Each change is stored as it is made, like every other row of
-/// the pane, so the sheet has nothing to save and closes with Close (HIG,
+/// The Custom color theme's colors, opened from the Appearance pane's Colors
+/// row (`desktop.candidateColorSettings`): the four colors and the switch that
+/// keeps the native material behind them. Each change is stored as it is
+/// made, like every other row of the pane, so the sheet has nothing to save
+/// and closes with Close (HIG,
 /// Sheets: "The Cancel (or Close) button dismisses a sheet without saving any
 /// changes"). The switch to Custom happened on Edit…, before the sheet opened,
 /// and Close keeps it. Reset to Defaults goes back to the Default theme — the
@@ -279,7 +280,7 @@ struct CandidateColorsSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text(language.string(.desktopCandidateColorTheme))
+            Text(language.string(.desktopCandidateColorSettings))
                 .font(.headline)
             Form {
                 colorRow(.desktopCandidateTextColor, SettingsStore.Keys.candidateTextColor, $textColor)

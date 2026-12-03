@@ -68,7 +68,7 @@ enum StringKey: String {
     case desktopCandidateCornerRadius = "i18n_desktop_candidateCornerRadius"
     case desktopCandidateWindowPadding = "i18n_desktop_candidateWindowPadding"
     case desktopCandidateHighlightFill = "i18n_desktop_candidateHighlightFill"
-    case desktopCandidateColorTheme = "i18n_desktop_candidateColorTheme"
+    case desktopCandidateColorSettings = "i18n_desktop_candidateColorSettings"
     case desktopCandidateTextColor = "i18n_desktop_candidateTextColor"
     case desktopCandidateSelectedTextColor = "i18n_desktop_candidateSelectedTextColor"
     case desktopCandidateBackgroundColor = "i18n_desktop_candidateBackgroundColor"

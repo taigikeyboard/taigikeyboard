@@ -782,9 +782,9 @@
       }
     },
     "candidateColorTheme": {
-      "comment": "Linux / macOS Appearance row: which color set the candidate window uses. Default keeps the shipped colors. Custom (theme.cardMenuCustomize) reveals the four color rows on Linux; on macOS the row holds only Edit… (common.edit), which switches to Custom and opens its colors in a sheet this key also titles; its Reset to Defaults goes back to Default. Linux offers six built-in themes (theme.palette*); macOS only Default and Custom, Default taking the system accent.",
+      "comment": "Linux / macOS Appearance row: which color set the candidate window uses. Default keeps the shipped colors. Custom (theme.cardMenuCustomize) reveals the four color rows. Linux offers six built-in themes (theme.palette*). macOS has no theme choice and uses desktop.candidateColorSettings instead.",
       "scope": {
-        "platforms": ["macos", "linux"],
+        "platforms": ["linux"],
         "surfaces": ["host"]
       },
       "values": {
@@ -793,6 +793,20 @@
         "poj": "Sek-chhái chú-tê",
         "en": "Color Theme",
         "ja": "カラーテーマ"
+      }
+    },
+    "candidateColorSettings": {
+      "comment": "macOS Appearance row label and the title of the sheet it opens: the candidate window's own colors. The row holds only Edit… (common.edit), which switches the color theme to Custom and opens the sheet (four colors + Translucent Background); the sheet's Reset to Defaults (theme.editorResetAll) goes back to the native window. Hanji is USER wording 2026-12-03; 色水 as in desktop.candidateTextColor.",
+      "scope": {
+        "platforms": ["macos"],
+        "surfaces": ["host"]
+      },
+      "values": {
+        "hanji": "色水設定",
+        "tailo": "Sik-tsuí siat-tīng",
+        "poj": "Sek-chúi siat-tēng",
+        "en": "Colors",
+        "ja": "色の設定"
       }
     },
     "candidateTextColor": {
