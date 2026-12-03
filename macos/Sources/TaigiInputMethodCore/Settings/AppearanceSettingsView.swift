@@ -287,6 +287,11 @@ struct CandidateColorsSheet: View {
                     )) {
                         SettingsRowLabel(titleKey: .desktopCandidateCustomColors)
                     }
+                    // The primary setting at regular size over the mini
+                    // switches a grouped form draws (HIG, Toggles: "use a
+                    // regular switch for the primary setting and mini switches
+                    // for the subordinate settings").
+                    .controlSize(.regular)
                 }
                 // Always shown and live, so the sheet keeps its size and
                 // nothing reads as off: changing one is asking to use them, so
