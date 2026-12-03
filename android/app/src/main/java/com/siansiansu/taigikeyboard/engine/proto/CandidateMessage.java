@@ -28,7 +28,7 @@ package com.siansiansu.taigikeyboard.engine.proto;
  * `user_frequency.db` write keys via `display_text`
  * (= `hanji.unwrap_or(roman)`; under a single-script display the §34
  * literal carries the identity of the same-roman dictionary row it
- * absorbed — `composing::requests::adopt_collapsed_dict_identity`);
+ * absorbed — `composing::continuous::listing::adopt_collapsed_dict_identity`);
  * `roman` and `hanji` are display sidechannels: a Continuous pick sends
  * them back inside `CommitContinuous`, and the engine resolves the committed
  * text from the pick's scripts under the live settings (`commit_text.rs`).
@@ -664,7 +664,7 @@ public  final class CandidateMessage extends
    * `user_frequency.db` write keys via `display_text`
    * (= `hanji.unwrap_or(roman)`; under a single-script display the §34
    * literal carries the identity of the same-roman dictionary row it
-   * absorbed — `composing::requests::adopt_collapsed_dict_identity`);
+   * absorbed — `composing::continuous::listing::adopt_collapsed_dict_identity`);
    * `roman` and `hanji` are display sidechannels: a Continuous pick sends
    * them back inside `CommitContinuous`, and the engine resolves the committed
    * text from the pick's scripts under the live settings (`commit_text.rs`).

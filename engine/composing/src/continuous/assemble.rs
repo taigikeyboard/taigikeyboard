@@ -256,7 +256,7 @@ pub(crate) fn assemble_candidates(
     } else {
         phonetics::api::LeadingKhinsiann::None
     };
-    let roman_twins = crate::requests::lists_roman_twins(config, mode);
+    let roman_twins = super::lists_roman_twins(config, mode);
     LexiconHandle::with_state(|state| {
         let inv = state.syllable_inventory.as_ref();
         let prefix = state.prefix_index.as_ref();

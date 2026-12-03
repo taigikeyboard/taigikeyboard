@@ -62,7 +62,7 @@ pub(crate) fn presentation(
 /// (`CandidateIndexLabel::candidate_index_for_key_slot`).
 ///
 /// Read off the setting plus the shape of the leading candidate rather than
-/// re-derived: the literal is roman-only by construction (`requests.rs::literal_roman_candidate`
+/// re-derived: the literal is roman-only by construction (`continuous/listing.rs::literal_roman_candidate`
 /// `hanji: None`). Under TPS the setting reads off
 /// (`SettingsDocument::engine_settings`), so a hanji-less TPS lead keeps its
 /// key. A hanji-bearing lead means the prepend did not happen, whatever the

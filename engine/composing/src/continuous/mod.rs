@@ -85,6 +85,7 @@
 mod assemble;
 mod dedupe;
 mod edge;
+mod listing;
 mod partial_prefix;
 mod recase;
 mod segmentation;
@@ -93,5 +94,11 @@ mod walk;
 pub(crate) use assemble::{assemble_candidates, is_one_syllable_prefix_pick, Assembled, ListShape};
 pub(crate) use dedupe::retain_first_by_key;
 pub(crate) use edge::{edge_homophone_words, edge_toneless_bodies};
+#[cfg(test)]
+pub(crate) use listing::tests::row as candidate_row;
+pub(crate) use listing::{
+    first_learned_per_reading, listed_candidates, listing_buffer, lists_roman_twins,
+    writes_a_word_in_romanization, Listed, ListingBuffer,
+};
 pub(crate) use segmentation::{explain_segmentation, BufferCut, Segmentation, WordCut};
 pub(crate) use walk::{edge_typed_run_and_leading, synth_consumed_span, walk_buffer, SynthCut};

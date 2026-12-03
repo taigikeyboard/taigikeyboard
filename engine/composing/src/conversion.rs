@@ -384,11 +384,11 @@ pub(crate) fn convert(
                 })
                 .unwrap_or_default();
             // A TPS walk is never under Hàn-Lô lām: a phrase writing a word in
-            // romanization waits for it (`requests::writes_a_word_in_romanization`).
+            // romanization waits for it (`continuous::writes_a_word_in_romanization`).
             let learned: Vec<LearnedEntry> = user_rows
                 .learned
                 .iter()
-                .filter(|entry| !crate::requests::writes_a_word_in_romanization(entry))
+                .filter(|entry| !crate::continuous::writes_a_word_in_romanization(entry))
                 .cloned()
                 .collect();
             let mut ctx = ContinuousFetchCtx {

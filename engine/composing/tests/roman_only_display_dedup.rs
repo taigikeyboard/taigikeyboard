@@ -14,7 +14,7 @@
 //! slices; an attempt to install a hand-built row with a longer key and a
 //! shorter reading does not surface at all. The span-agnostic key is pinned
 //! on the helper instead
-//! (`composing::requests::tests::dedupe_display_roman_collapses_same_roman_across_spans`).
+//! (`composing::continuous::listing::tests::dedupe_display_roman_collapses_same_roman_across_spans`).
 //!
 //! Hermetic `LexiconHandle` install comes from `tests/common/mod.rs`.
 

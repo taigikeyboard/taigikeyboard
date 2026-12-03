@@ -5,7 +5,7 @@
 
 use crate::api::{Engine, UserRows};
 use crate::continuous::is_one_syllable_prefix_pick;
-use crate::requests::Listed;
+use crate::continuous::Listed;
 use lexicon::{RawCandidate, COVERAGE_KIND_ABBREV, COVERAGE_KIND_PARTIAL_PREFIX};
 use protos::engine::AppConfig;
 use ranking::{
@@ -140,7 +140,7 @@ pub struct Mechanism {
 
 /// The open composition's cut and candidate order, for a shell that shows
 /// the mechanism. `None` when nothing is being composed. The candidate rows
-/// are `requests::listed_candidates`: the same list the fetch sends.
+/// are `continuous::listed_candidates`: the same list the fetch sends.
 pub fn mechanism(
     engine: &Engine,
     now_ms: i64,
@@ -149,7 +149,7 @@ pub fn mechanism(
     literal_roman_candidate_disabled: bool,
     config: &AppConfig,
 ) -> Option<Mechanism> {
-    let listed = crate::requests::listed_candidates(
+    let listed = crate::continuous::listed_candidates(
         engine,
         now_ms,
         user_rows,
