@@ -242,7 +242,8 @@ struct AppearanceSettingsView: View {
 /// theme: off is Default — the native window — and on is Custom, which paints
 /// the four colors below and, with Translucent Background, keeps the native
 /// material behind them. Those rows take effect only under Custom, so they are
-/// disabled until the switch is on (USER 2026-12-03: turn it on, then adjust).
+/// shown only while the switch is on (USER 2026-12-03: turn it on, then
+/// adjust; dimmed rows did not read as off).
 /// Each change is stored as it is made, like every other row of the pane, so
 /// the sheet has nothing to save and closes with Close (HIG, Sheets: "The
 /// Cancel (or Close) button dismisses a sheet without saving any changes").
@@ -287,24 +288,27 @@ struct CandidateColorsSheet: View {
                         SettingsRowLabel(titleKey: .desktopCandidateCustomColors)
                     }
                 }
-                Section {
-                    colorRow(.desktopCandidateTextColor, SettingsStore.Keys.candidateTextColor, $textColor)
-                    colorRow(
-                        .desktopCandidateSelectedTextColor,
-                        SettingsStore.Keys.candidateSelectedTextColor,
-                        $selectedTextColor,
-                    )
-                    colorRow(.desktopCandidateBackgroundColor, SettingsStore.Keys.candidateBackgroundColor, $backgroundColor)
-                    colorRow(
-                        .desktopCandidateSelectedBackgroundColor,
-                        SettingsStore.Keys.candidateSelectedBackgroundColor,
-                        $selectedBackgroundColor,
-                    )
-                    Toggle(isOn: $isBackgroundTranslucent) {
-                        SettingsRowLabel(titleKey: .desktopCandidateTranslucentBackground)
+                // Shown only under Custom, the one theme they paint: dimmed
+                // rows under Default did not read as off (USER 2026-12-03).
+                if colorTheme == .custom {
+                    Section {
+                        colorRow(.desktopCandidateTextColor, SettingsStore.Keys.candidateTextColor, $textColor)
+                        colorRow(
+                            .desktopCandidateSelectedTextColor,
+                            SettingsStore.Keys.candidateSelectedTextColor,
+                            $selectedTextColor,
+                        )
+                        colorRow(.desktopCandidateBackgroundColor, SettingsStore.Keys.candidateBackgroundColor, $backgroundColor)
+                        colorRow(
+                            .desktopCandidateSelectedBackgroundColor,
+                            SettingsStore.Keys.candidateSelectedBackgroundColor,
+                            $selectedBackgroundColor,
+                        )
+                        Toggle(isOn: $isBackgroundTranslucent) {
+                            SettingsRowLabel(titleKey: .desktopCandidateTranslucentBackground)
+                        }
                     }
                 }
-                .disabled(colorTheme != .custom)
             }
             .formStyle(.grouped)
             // A grouped form is a scroll view with no height of its own: left

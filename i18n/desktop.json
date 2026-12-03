@@ -796,7 +796,7 @@
       }
     },
     "candidateColorSettings": {
-      "comment": "macOS Appearance row label: the candidate window's own colors. The row holds only Edit… (common.edit), which opens the sheet: desktop.candidateCustomColors first (the color theme switch), then four colors + Translucent Background, enabled only while it is on; desktop.candidateColorReset goes back to the native window. Hanji is USER wording 2026-12-03; 色水 as in desktop.candidateTextColor.",
+      "comment": "macOS Appearance row label: the candidate window's own colors. The row holds only Edit… (common.edit), which opens the sheet: desktop.candidateCustomColors first (the color theme switch), then four colors + Translucent Background, shown only while it is on; desktop.candidateColorReset goes back to the native window. Hanji is USER wording 2026-12-03; 色水 as in desktop.candidateTextColor.",
       "scope": {
         "platforms": ["macos"],
         "surfaces": ["host"]
@@ -810,7 +810,7 @@
       }
     },
     "candidateCustomColors": {
-      "comment": "macOS Colors sheet (desktop.candidateColorSettings), first row, a switch: on paints the candidate window in the four colors below (the Custom color theme), off keeps the native window (Default). The color rows are enabled only while it is on. DRAFT wording pending USER proofread; 色水 as in desktop.candidateTextColor, 自訂 as in theme.cardMenuCustomize.",
+      "comment": "macOS Colors sheet (desktop.candidateColorSettings), first row, a switch: on paints the candidate window in the four colors below (the Custom color theme), off keeps the native window (Default). The color rows are shown only while it is on. DRAFT wording pending USER proofread; 色水 as in desktop.candidateTextColor, 自訂 as in theme.cardMenuCustomize.",
       "scope": {
         "platforms": ["macos"],
         "surfaces": ["host"]
