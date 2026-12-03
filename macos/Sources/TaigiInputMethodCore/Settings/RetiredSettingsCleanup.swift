@@ -39,6 +39,10 @@ enum RetiredSettingsCleanup {
         // (Annotate in Brackets, retired the same day, returned 2026-11-21 under
         // its old name `outputBothScripts`, so it is no longer swept.)
         "frequencyRecordingEnabled",
+        // The light / dark choice, retired 2026-12-03: every window follows the
+        // system's appearance, as HIG asks ("Avoid offering an app-specific
+        // appearance setting", Dark Mode).
+        "candidateAppearanceMode",
     ]
 
     /// The No Hyphens switch, retired 2026-10-06 when the Syllable Separator

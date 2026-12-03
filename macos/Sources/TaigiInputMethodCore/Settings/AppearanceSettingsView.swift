@@ -1,15 +1,14 @@
-// The Appearance pane: how the candidate window looks — mode, layout, sizes, chrome and colors.
+// The Appearance pane: how the candidate window looks — layout, sizes, chrome and colors.
 
 import SwiftUI
 
 /// The Appearance pane of the settings window, the Linux row set
 /// (`linux-roadmap.md` § L4) in macOS controls: a field to try the running
-/// input method in, the light / dark thumbnails, the layout and what each cell
-/// shows, the two text sizes, the air, the corners and the highlight, then the
-/// color theme as System Settings' accent swatches — Multicolor (Default),
-/// the eight accents, which change only the highlight, and Custom, which
-/// reveals its four colors and the switch that keeps the native material
-/// behind them (Translucent Background).
+/// input method in, the layout and what each cell shows, the two text sizes,
+/// the air, the corners and the highlight, then the colors — Edit…, which
+/// opens a sheet (`CandidateColorsSheet`) whose Custom Colors switch is the
+/// color theme, above Custom's four colors and the switch that keeps the
+/// native material behind them (Translucent Background).
 ///
 /// Default is the native window, and every row left untouched keeps it: the
 /// air follows the text size, Sequoia rounds to 6pt and Tahoe to its capsule,
@@ -25,18 +24,19 @@ import SwiftUI
 /// Two Linux rows live elsewhere, each argued where it lives: the typefaces in
 /// Manage Fonts (`FontManagementPage`, which chooses Hanji's and
 /// romanization's from one table), and no chrome-generation picker
-/// (`CandidateWindowStyle`). The light / dark row, which Linux hides, stays:
-/// it drives the settings window too, and the native window follows it — the
-/// custom theme draws its own colors whatever it says.
+/// (`CandidateWindowStyle`).
+///
+/// What the system already sets is not offered again, as HIG asks: no
+/// light / dark row ("Avoid offering an app-specific appearance setting",
+/// Dark Mode) and no accent of the pane's own — the highlight takes the
+/// accent picked in System Settings (Color › App accent colors; Settings:
+/// "avoid including redundant versions" of systemwide settings).
 ///
 /// `@AppStorage`-bound like `GeneralSettingsView`, and for the same reason:
 /// the values are read live by the candidate-window router on every show, so
 /// a change here applies from the next keystroke with nothing told about it.
 struct AppearanceSettingsView: View {
     @Environment(DisplayLanguageStore.self) private var language
-
-    @AppStorage(SettingsStore.Keys.appearanceMode.name)
-    private var appearanceMode = SettingsStore.Keys.appearanceMode.defaultValue
 
     @AppStorage(SettingsStore.Keys.candidateLayout.name)
     private var candidateLayout = SettingsStore.Keys.candidateLayout.defaultValue
@@ -60,28 +60,12 @@ struct AppearanceSettingsView: View {
     @AppStorage(SettingsStore.Keys.candidateHighlightFill.name)
     private var highlightFill: Int?
 
-    @AppStorage(SettingsStore.Keys.candidateColorTheme.name)
-    private var colorTheme = SettingsStore.Keys.candidateColorTheme.defaultValue
-
-    @AppStorage(SettingsStore.Keys.isCandidateBackgroundTranslucent.name)
-    private var isBackgroundTranslucent = SettingsStore.Keys.isCandidateBackgroundTranslucent.defaultValue
-
-    @AppStorage(SettingsStore.Keys.candidateTextColor.name)
-    private var textColor = SettingsStore.Keys.candidateTextColor.defaultValue
-
-    @AppStorage(SettingsStore.Keys.candidateSelectedTextColor.name)
-    private var selectedTextColor = SettingsStore.Keys.candidateSelectedTextColor.defaultValue
-
-    @AppStorage(SettingsStore.Keys.candidateBackgroundColor.name)
-    private var backgroundColor = SettingsStore.Keys.candidateBackgroundColor.defaultValue
-
-    @AppStorage(SettingsStore.Keys.candidateSelectedBackgroundColor.name)
-    private var selectedBackgroundColor = SettingsStore.Keys.candidateSelectedBackgroundColor.defaultValue
-
     /// What the user typed into the try field. Not a setting: it is there for
     /// the input method to compose into, so the real candidate window is the
     /// sample.
     @State private var sample = ""
+
+    @State private var isEditingColors = false
 
     var body: some View {
         Form {
@@ -95,20 +79,15 @@ struct AppearanceSettingsView: View {
                     EmptyView()
                 }
                 .labelsHidden()
+            } header: {
+                // Names the field once typing clears its placeholder (HIG,
+                // Text fields: "include a separate label describing the
+                // field"). A header, not the row label, keeps the field the
+                // row's full width.
+                Text(language.string(.desktopAppearanceTryTitle))
             }
 
-            // The mode row leads the pane's window group, drawn the way System
-            // Settings' Appearance pane draws its own: a picture per mode, in
-            // its order — Auto, Light, Dark (`ThumbnailChoiceRow`).
             Section {
-                ThumbnailChoiceRow(
-                    titleKey: .desktopAppearanceTab,
-                    choices: AppearanceMode.allCases,
-                    selection: $appearanceMode,
-                    labelKey: \.labelKey,
-                ) { mode in
-                    AppearanceModeThumbnail(mode: mode)
-                }
                 Picker(selection: $candidateLayout) {
                     Text(language.string(CandidateLayout.expandable.labelKey)).tag(CandidateLayout.expandable)
                     Text(language.string(CandidateLayout.verticalExpandable.labelKey))
@@ -194,34 +173,20 @@ struct AppearanceSettingsView: View {
             }
 
             Section {
-                // System Settings' accent-color row, in its order: Multicolor
-                // (Default) follows the system, each accent shows its own
-                // color, and Custom, last, the colors it has stored.
-                SwatchChoiceRow(
-                    titleKey: .desktopCandidateColorTheme,
-                    choices: CandidateColorTheme.allCases,
-                    selection: $colorTheme,
-                    labelKey: \.labelKey,
-                    swatch: swatch(for:),
-                )
-                // Only Custom paints a background of its own; every other
-                // theme is the native material already.
-                if colorTheme == .custom {
-                    Toggle(isOn: $isBackgroundTranslucent) {
-                        SettingsRowLabel(titleKey: .desktopCandidateTranslucentBackground)
-                    }
-                    colorRow(.desktopCandidateTextColor, SettingsStore.Keys.candidateTextColor, $textColor)
-                    colorRow(
-                        .desktopCandidateSelectedTextColor,
-                        SettingsStore.Keys.candidateSelectedTextColor,
-                        $selectedTextColor,
-                    )
-                    colorRow(.desktopCandidateBackgroundColor, SettingsStore.Keys.candidateBackgroundColor, $backgroundColor)
-                    colorRow(
-                        .desktopCandidateSelectedBackgroundColor,
-                        SettingsStore.Keys.candidateSelectedBackgroundColor,
-                        $selectedBackgroundColor,
-                    )
+                // Edit… alone, which opens the colors in a sheet whose Custom
+                // Colors switch chooses the theme: opening it changes nothing,
+                // so a look that stays the system's needs no step back (USER
+                // 2026-12-03). No Default / Custom pop-up and no theme name
+                // beside the button. A sheet rather than rows in the pane (HIG, Pop-up buttons: "avoid
+                // cluttering the interface with items or controls that people
+                // need only occasionally"; Buttons: an ellipsis "when a push
+                // button opens another window, view, or app"): rows dimmed
+                // under Default read as live and drew clicks, and rows that
+                // appeared on Custom moved the pane under the pointer.
+                LabeledContent {
+                    Button(language.string(.commonEdit) + "\u{2026}") { isEditingColors = true }
+                } label: {
+                    SettingsRowLabel(titleKey: .desktopCandidateColorSettings)
                 }
             }
 
@@ -233,6 +198,10 @@ struct AppearanceSettingsView: View {
             }
         }
         .formStyle(.grouped)
+        .sheet(isPresented: $isEditingColors) {
+            CandidateColorsSheet()
+                .frame(width: CandidateColorsSheet.width)
+        }
     }
 
     /// The window the untouched rows describe: the stored sizes and chrome,
@@ -258,23 +227,118 @@ struct AppearanceSettingsView: View {
         min(max(value, range.lowerBound), range.upperBound)
     }
 
-    /// A theme's swatch. Custom's is drawn from the color keys bound above,
-    /// so it repaints as its color rows change.
-    private func swatch(for theme: CandidateColorTheme) -> SwatchFill {
-        if theme == .default {
-            return .system
+    /// Puts the whole pane back to what a fresh install renders with.
+    ///
+    /// The `@AppStorage` bindings above repaint on their own: removing a key
+    /// is a `UserDefaults` change like any other, and each binding falls back
+    /// to the default it was declared with.
+    private func restoreDefaults() {
+        SettingsStore().resetAppearanceSettings()
+    }
+}
+
+/// The candidate window's colors, opened from the Appearance pane's Colors row
+/// (`desktop.candidateColorSettings`). Custom Colors, first, is the color
+/// theme: off is Default — the native window — and on is Custom, which paints
+/// the four colors below and, with Translucent Background, keeps the native
+/// material behind them. Those rows take effect only under Custom, and
+/// changing one turns the switch on (USER 2026-12-03); they stay shown and
+/// live under Default, so the sheet never changes size.
+/// Each change is stored as it is made, like every other row of the pane, so
+/// the sheet has nothing to save and closes with Close (HIG, Sheets: "The
+/// Cancel (or Close) button dismisses a sheet without saving any changes").
+/// Reset Colors goes back to Default and the colors a fresh install starts
+/// Custom from (`SettingsStore.resetCandidateColors`).
+struct CandidateColorsSheet: View {
+    /// The pane's own width, where these rows were laid out before they
+    /// moved here: a grouped form asks for about 530pt whatever the language.
+    /// Applied where the sheet is presented, so a layout test can host the
+    /// sheet unpinned at this width and see a row that does not fit.
+    static let width = SettingsPaneLayout.detailWidth
+
+    @Environment(\.dismiss) private var dismiss
+    @Environment(DisplayLanguageStore.self) private var language
+
+    @AppStorage(SettingsStore.Keys.candidateColorTheme.name)
+    private var colorTheme = SettingsStore.Keys.candidateColorTheme.defaultValue
+
+    @AppStorage(SettingsStore.Keys.isCandidateBackgroundTranslucent.name)
+    private var isBackgroundTranslucent = SettingsStore.Keys.isCandidateBackgroundTranslucent.defaultValue
+
+    @AppStorage(SettingsStore.Keys.candidateTextColor.name)
+    private var textColor = SettingsStore.Keys.candidateTextColor.defaultValue
+
+    @AppStorage(SettingsStore.Keys.candidateSelectedTextColor.name)
+    private var selectedTextColor = SettingsStore.Keys.candidateSelectedTextColor.defaultValue
+
+    @AppStorage(SettingsStore.Keys.candidateBackgroundColor.name)
+    private var backgroundColor = SettingsStore.Keys.candidateBackgroundColor.defaultValue
+
+    @AppStorage(SettingsStore.Keys.candidateSelectedBackgroundColor.name)
+    private var selectedBackgroundColor = SettingsStore.Keys.candidateSelectedBackgroundColor.defaultValue
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Form {
+                Section {
+                    Toggle(isOn: Binding(
+                        get: { colorTheme == .custom },
+                        set: { colorTheme = $0 ? .custom : .default },
+                    )) {
+                        SettingsRowLabel(titleKey: .desktopCandidateCustomColors)
+                    }
+                    // The primary setting at regular size over the mini
+                    // switches a grouped form draws (HIG, Toggles: "use a
+                    // regular switch for the primary setting and mini switches
+                    // for the subordinate settings").
+                    .controlSize(.regular)
+                }
+                // Always shown and live, so the sheet keeps its size and
+                // nothing reads as off: changing one is asking to use them, so
+                // it turns Custom Colors on (USER 2026-12-03). Hiding them
+                // under Default resized the sheet; dimming them did not read
+                // as off.
+                Section {
+                    colorRow(.desktopCandidateTextColor, SettingsStore.Keys.candidateTextColor, $textColor)
+                    colorRow(
+                        .desktopCandidateSelectedTextColor,
+                        SettingsStore.Keys.candidateSelectedTextColor,
+                        $selectedTextColor,
+                    )
+                    colorRow(.desktopCandidateBackgroundColor, SettingsStore.Keys.candidateBackgroundColor, $backgroundColor)
+                    colorRow(
+                        .desktopCandidateSelectedBackgroundColor,
+                        SettingsStore.Keys.candidateSelectedBackgroundColor,
+                        $selectedBackgroundColor,
+                    )
+                    Toggle(isOn: Binding(
+                        get: { isBackgroundTranslucent },
+                        set: {
+                            isBackgroundTranslucent = $0
+                            colorTheme = .custom
+                        },
+                    )) {
+                        SettingsRowLabel(titleKey: .desktopCandidateTranslucentBackground)
+                    }
+                }
+            }
+            .formStyle(.grouped)
+            // A grouped form is a scroll view with no height of its own: left
+            // to itself it collapses to nothing in a sheet. Sized to its rows,
+            // which always fit, instead.
+            .scrollDisabled(true)
+            .fixedSize(horizontal: false, vertical: true)
+            HStack {
+                Button(language.string(.desktopCandidateColorReset)) {
+                    SettingsStore().resetCandidateColors()
+                    dismiss()
+                }
+                Spacer()
+                Button(language.string(.commonClose)) { dismiss() }
+                    .keyboardShortcut(.defaultAction)
+            }
+            .padding([.horizontal, .bottom], 20)
         }
-        if let accent = theme.accent {
-            return .accent(accent)
-        }
-        let defaults = CandidateColors.customDefaults
-        let colors = CandidateColors(
-            text: CandidateColors.rgb(fromStored: textColor) ?? defaults.text,
-            selectedText: CandidateColors.rgb(fromStored: selectedTextColor) ?? defaults.selectedText,
-            background: CandidateColors.rgb(fromStored: backgroundColor) ?? defaults.background,
-            selectedBackground: CandidateColors.rgb(fromStored: selectedBackgroundColor) ?? defaults.selectedBackground,
-        )
-        return .custom(colors)
     }
 
     /// One of Custom's four color rows, bound to its `#RRGGBB` key. A stored
@@ -295,21 +359,13 @@ struct AppearanceSettingsView: View {
                     let rgb = channel(srgb.redComponent) << 16 | channel(srgb.greenComponent) << 8
                         | channel(srgb.blueComponent)
                     stored.wrappedValue = CandidateColors.stored(rgb)
+                    colorTheme = .custom
                 },
             ),
             supportsOpacity: false,
         ) {
             SettingsRowLabel(titleKey: titleKey)
         }
-    }
-
-    /// Puts the whole pane back to what a fresh install renders with.
-    ///
-    /// The `@AppStorage` bindings above repaint on their own: removing a key
-    /// is a `UserDefaults` change like any other, and each binding falls back
-    /// to the default it was declared with.
-    private func restoreDefaults() {
-        SettingsStore().resetAppearanceSettings()
     }
 }
 

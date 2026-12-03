@@ -4,114 +4,23 @@ import AppKit
 
 /// Which colors the candidate window paints. `default` is the native window —
 /// vibrancy on Sequoia, glass on Tahoe, the system accent and label colors —
-/// and is what a fresh install keeps. The eight accents are System Settings'
-/// accent colors: they keep the native window and change only the highlight,
-/// as picking that accent in System Settings would. `custom` paints the four
-/// color keys.
+/// and is what a fresh install keeps. `custom` paints the four color keys.
+///
+/// No accent of its own: the highlight takes the accent the user picked in
+/// System Settings, as HIG asks of an app's accent color — the system applies
+/// an app's accent only under Multicolor and otherwise replaces it with the
+/// user's choice (HIG, Color › App accent colors), and an app's settings avoid
+/// redundant versions of systemwide ones (HIG, Settings).
 ///
 /// Named divergence from desktop-core `CandidateColorTheme`
 /// (`settings/choices.rs`): `default` and `custom` share Linux's spellings and
-/// meaning, but where Linux offers six built-in four-color themes, macOS
-/// offers the system's accents (platform-adapted presentation,
-/// `linux-roadmap.md` § L4). A value macOS does not know — a Linux theme name
-/// written by hand — reads as `default`.
+/// meaning, but Linux's six built-in four-color themes are not offered
+/// (platform-adapted presentation, `linux-roadmap.md` § L4). A value macOS does
+/// not know — a Linux theme name, or an accent an earlier build stored — reads
+/// as `default`.
 enum CandidateColorTheme: String, CaseIterable, Sendable {
     case `default`
-    case blue
-    case purple
-    case pink
-    case red
-    case orange
-    case yellow
-    case green
-    case graphite
     case custom
-
-    /// The swatch's name. Default is the Multicolor swatch, the one that
-    /// follows the system.
-    var labelKey: StringKey {
-        switch self {
-        case .default: .desktopCandidateAccentMulticolor
-        case .blue: .desktopCandidateAccentBlue
-        case .purple: .desktopCandidateAccentPurple
-        case .pink: .desktopCandidateAccentPink
-        case .red: .desktopCandidateAccentRed
-        case .orange: .desktopCandidateAccentOrange
-        case .yellow: .desktopCandidateAccentYellow
-        case .green: .desktopCandidateAccentGreen
-        case .graphite: .desktopCandidateAccentGraphite
-        case .custom: .themeCardMenuCustomize
-        }
-    }
-
-    /// The accent this theme pins, or nil when it pins none: `default`
-    /// follows the system's, `custom` paints its own colors.
-    var accent: CandidateAccent? {
-        switch self {
-        case .default, .custom: nil
-        case .blue: .blue
-        case .purple: .purple
-        case .pink: .pink
-        case .red: .red
-        case .orange: .orange
-        case .yellow: .yellow
-        case .green: .green
-        case .graphite: .graphite
-        }
-    }
-}
-
-/// One of System Settings' eight fixed accent colors, in the two shades
-/// AppKit resolves for it: `controlAccentColor` and
-/// `selectedContentBackgroundColor`, each light and dark.
-///
-/// AppKit has no API that names an accent other than the one picked, so the
-/// shades are AppKit's own answers, read on macOS 26.6 by launching a probe
-/// with each accent in the argument domain (`-AppleAccentColor 0` … `6`;
-/// Graphite is `-1` with `-AppleAquaColorVariant 6`) and printing both colors
-/// in sRGB under Aqua and Dark Aqua. `NSColor.systemPink` and its siblings
-/// are not these: Pink's accent is a magenta the system pink is not.
-enum CandidateAccent: String, Sendable {
-    case blue
-    case purple
-    case pink
-    case red
-    case orange
-    case yellow
-    case green
-    case graphite
-
-    /// `controlAccentColor` (light, dark), then
-    /// `selectedContentBackgroundColor` (light, dark), as `0xRRGGBB`.
-    private var shades: (accent: (UInt32, UInt32), selection: (UInt32, UInt32)) {
-        switch self {
-        case .blue: ((0x007AFF, 0x007AFF), (0x0064E1, 0x0059D1))
-        case .purple: ((0x953D96, 0xA550A7), (0x7D2A7E, 0x803482))
-        case .pink: ((0xF74F9E, 0xF74F9E), (0xD93B86, 0xC93379))
-        case .red: ((0xE0383E, 0xFF5257), (0xC4262B, 0xD13539))
-        case .orange: ((0xF7821B, 0xF7821B), (0xD96B0A, 0xC96003))
-        case .yellow: ((0xFFC726, 0xFFC600), (0xE1AC15, 0xD19E00))
-        case .green: ((0x62BA46, 0x62BA46), (0x4DA033, 0x43932A))
-        case .graphite: ((0x989898, 0x8C8C8C), (0x808080, 0x696969))
-        }
-    }
-
-    /// What `controlAccentColor` is with this accent picked.
-    var controlAccentColor: NSColor {
-        Self.dynamic(shades.accent)
-    }
-
-    /// What `selectedContentBackgroundColor` is with this accent picked.
-    var selectedContentBackgroundColor: NSColor {
-        Self.dynamic(shades.selection)
-    }
-
-    private static func dynamic(_ shades: (light: UInt32, dark: UInt32)) -> NSColor {
-        NSColor(name: nil) { appearance in
-            let isDark = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
-            return CandidateColors.color(isDark ? shades.dark : shades.light)
-        }
-    }
 }
 
 /// The four colors the custom theme paints, as `0xRRGGBB`.
@@ -176,8 +85,8 @@ struct CandidateColors: Equatable, Hashable, Sendable {
 /// Every chrome field is optional, and nil is the native window: the padding
 /// follows the text size, Sequoia rounds to 6pt and Tahoe to its capsule, the
 /// highlight is Sequoia's row bar or Tahoe's inset pill, the colors are the
-/// system's. `accent` replaces only the highlight's color; `colors` replaces
-/// every color. A stored value replaces exactly the one thing it names, so an
+/// system's. `colors` replaces every
+/// color. A stored value replaces exactly the one thing it names, so an
 /// install that never touched a row renders the way it did before the row
 /// existed.
 struct CandidateAppearance: Equatable, Sendable {
@@ -197,9 +106,6 @@ struct CandidateAppearance: Equatable, Sendable {
     /// How full the highlight is, 0–100: 0 is the text's own box, 100 meets
     /// the window's edge. desktop-core `candidateHighlightFill`.
     var highlightFill: Int?
-    /// The accent the highlight paints with in place of the system's, or nil
-    /// to follow the system. Read only without `colors`.
-    var accent: CandidateAccent?
     /// The custom theme's four colors, or nil for the native window.
     var colors: CandidateColors?
     /// Whether a custom-colored window keeps the native material — vibrancy on
@@ -214,7 +120,6 @@ struct CandidateAppearance: Equatable, Sendable {
         padding: CGFloat? = nil,
         cornerRadius: CGFloat? = nil,
         highlightFill: Int? = nil,
-        accent: CandidateAccent? = nil,
         colors: CandidateColors? = nil,
         isTranslucent: Bool = false,
     ) {
@@ -224,7 +129,6 @@ struct CandidateAppearance: Equatable, Sendable {
         self.padding = padding
         self.cornerRadius = cornerRadius
         self.highlightFill = highlightFill
-        self.accent = accent
         self.colors = colors
         self.isTranslucent = isTranslucent
     }

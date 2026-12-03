@@ -782,9 +782,9 @@
       }
     },
     "candidateColorTheme": {
-      "comment": "Linux / macOS Appearance row: which color set the candidate window uses. Default keeps the shipped colors. Custom (theme.cardMenuCustomize) reveals the four color rows. Linux offers six built-in themes (theme.palette*); macOS offers System Settings' accent colors instead (desktop.candidateAccent*), which change only the highlight.",
+      "comment": "Linux / macOS Appearance row: which color set the candidate window uses. Default keeps the shipped colors. Custom (theme.cardMenuCustomize) reveals the four color rows. Linux offers six built-in themes (theme.palette*). macOS has no theme choice and uses desktop.candidateColorSettings instead.",
       "scope": {
-        "platforms": ["macos", "linux"],
+        "platforms": ["linux"],
         "surfaces": ["host"]
       },
       "values": {
@@ -795,8 +795,50 @@
         "ja": "カラーテーマ"
       }
     },
+    "candidateColorSettings": {
+      "comment": "macOS Appearance row label: the candidate window's own colors. The row holds only Edit… (common.edit), which opens the sheet: desktop.candidateCustomColors first (the color theme switch), then four colors + Translucent Background, always live — changing one turns it on; desktop.candidateColorReset goes back to the native window. Hanji is USER wording 2026-12-03; 色水 as in desktop.candidateTextColor.",
+      "scope": {
+        "platforms": ["macos"],
+        "surfaces": ["host"]
+      },
+      "values": {
+        "hanji": "色水設定",
+        "tailo": "Sik-tsuí siat-tīng",
+        "poj": "Sek-chúi siat-tēng",
+        "en": "Colors",
+        "ja": "色の設定"
+      }
+    },
+    "candidateCustomColors": {
+      "comment": "macOS Colors sheet (desktop.candidateColorSettings), first row, a switch: on paints the candidate window in the four colors below (the Custom color theme), off keeps the native window (Default). The color rows stay live while it is off; changing one turns it on. DRAFT wording pending USER proofread; 色水 as in desktop.candidateTextColor, 自訂 as in theme.cardMenuCustomize.",
+      "scope": {
+        "platforms": ["macos"],
+        "surfaces": ["host"]
+      },
+      "values": {
+        "hanji": "自訂色水",
+        "tailo": "Tsū-tīng sik-tsuí",
+        "poj": "Chū-tēng sek-chúi",
+        "en": "Custom Colors",
+        "ja": "カスタムカラー"
+      }
+    },
+    "candidateColorReset": {
+      "comment": "macOS Colors sheet (desktop.candidateColorSettings) button: back to the native window — the Default color theme — and clear Custom's four colors and Translucent Background. Hanji is USER wording 2026-12-03; TL/POJ follow theme.editorResetAll and desktop.candidateTextColor.",
+      "scope": {
+        "platforms": ["macos"],
+        "surfaces": ["host"]
+      },
+      "values": {
+        "hanji": "恢復預設色水",
+        "tailo": "Hue-ho̍k ī-siat sik-tsuí",
+        "poj": "Hoe-ho̍k ī-siat sek-chúi",
+        "en": "Reset Colors",
+        "ja": "色を既定に戻す"
+      }
+    },
     "candidateTextColor": {
-      "comment": "Linux / macOS Appearance row: the candidate window's text color. Shown when the color theme is custom.",
+      "comment": "Linux / macOS Appearance row: the candidate window's text color. Shown when the color theme is custom (on macOS, in the Custom colors sheet).",
       "scope": {
         "platforms": ["macos", "linux"],
         "surfaces": ["host"]
@@ -810,7 +852,7 @@
       }
     },
     "candidateSelectedTextColor": {
-      "comment": "Linux / macOS Appearance row: the highlighted candidate's text color. Shown when the color theme is custom.",
+      "comment": "Linux / macOS Appearance row: the highlighted candidate's text color. Shown when the color theme is custom (on macOS, in the Custom colors sheet).",
       "scope": {
         "platforms": ["macos", "linux"],
         "surfaces": ["host"]
@@ -824,7 +866,7 @@
       }
     },
     "candidateBackgroundColor": {
-      "comment": "Linux / macOS Appearance row: the candidate window's background color. Shown when the color theme is custom.",
+      "comment": "Linux / macOS Appearance row: the candidate window's background color. Shown when the color theme is custom (on macOS, in the Custom colors sheet).",
       "scope": {
         "platforms": ["macos", "linux"],
         "surfaces": ["host"]
@@ -838,7 +880,7 @@
       }
     },
     "candidateSelectedBackgroundColor": {
-      "comment": "Linux / macOS Appearance row: the highlighted candidate's background color. Shown when the color theme is custom.",
+      "comment": "Linux / macOS Appearance row: the highlighted candidate's background color. Shown when the color theme is custom (on macOS, in the Custom colors sheet).",
       "scope": {
         "platforms": ["macos", "linux"],
         "surfaces": ["host"]
@@ -852,7 +894,7 @@
       }
     },
     "candidateTranslucentBackground": {
-      "comment": "macOS Appearance row, shown under the Custom color theme: keep the native material (vibrancy on Sequoia, glass on Tahoe) behind the custom background color instead of painting it opaque.",
+      "comment": "macOS row in the Custom colors sheet (opened from the Appearance pane's Color Theme row): keep the native material (vibrancy on Sequoia, glass on Tahoe) behind the custom background color instead of painting it opaque.",
       "scope": {
         "platforms": ["macos"],
         "surfaces": ["host"]
@@ -863,132 +905,6 @@
         "poj": "Poàn-thàu-bêng té-sek",
         "en": "Translucent Background",
         "ja": "半透明の背景"
-      }
-    },
-    "candidateAccentMulticolor": {
-      "comment": "macOS Appearance, Color Theme swatch: Multicolor, the swatch that follows the system accent color. 五彩 ngóo-tshái: Kautian main reading. en/ja are Apple's accent names; TL/POJ pending USER proofread.",
-      "scope": {
-        "platforms": ["macos"],
-        "surfaces": ["host"]
-      },
-      "values": {
-        "hanji": "五彩",
-        "tailo": "Ngóo-tshái",
-        "poj": "Ngó͘-chhái",
-        "en": "Multicolor",
-        "ja": "マルチカラー"
-      }
-    },
-    "candidateAccentBlue": {
-      "comment": "macOS Appearance, Color Theme swatch: System Settings' Blue accent color, which paints the candidate highlight. 藍色 nâ-sik: Kautian main reading. en/ja are Apple's accent names; TL/POJ pending USER proofread.",
-      "scope": {
-        "platforms": ["macos"],
-        "surfaces": ["host"]
-      },
-      "values": {
-        "hanji": "藍色",
-        "tailo": "Nâ-sik",
-        "poj": "Nâ-sek",
-        "en": "Blue",
-        "ja": "ブルー"
-      }
-    },
-    "candidateAccentPurple": {
-      "comment": "macOS Appearance, Color Theme swatch: System Settings' Purple accent color, which paints the candidate highlight. 紫色 tsí-sik: Kautian main reading. en/ja are Apple's accent names; TL/POJ pending USER proofread.",
-      "scope": {
-        "platforms": ["macos"],
-        "surfaces": ["host"]
-      },
-      "values": {
-        "hanji": "紫色",
-        "tailo": "Tsí-sik",
-        "poj": "Chí-sek",
-        "en": "Purple",
-        "ja": "パープル"
-      }
-    },
-    "candidateAccentPink": {
-      "comment": "macOS Appearance, Color Theme swatch: System Settings' Pink accent color, which paints the candidate highlight. 粉紅色 hún-âng-sik: dictionary entry (粉紅 hún-âng is the Kautian main entry). en/ja are Apple's accent names; TL/POJ pending USER proofread.",
-      "scope": {
-        "platforms": ["macos"],
-        "surfaces": ["host"]
-      },
-      "values": {
-        "hanji": "粉紅色",
-        "tailo": "Hún-âng-sik",
-        "poj": "Hún-âng-sek",
-        "en": "Pink",
-        "ja": "ピンク"
-      }
-    },
-    "candidateAccentRed": {
-      "comment": "macOS Appearance, Color Theme swatch: System Settings' Red accent color, which paints the candidate highlight. 紅色 âng-sik: Kautian main reading. en/ja are Apple's accent names; TL/POJ pending USER proofread.",
-      "scope": {
-        "platforms": ["macos"],
-        "surfaces": ["host"]
-      },
-      "values": {
-        "hanji": "紅色",
-        "tailo": "Âng-sik",
-        "poj": "Âng-sek",
-        "en": "Red",
-        "ja": "レッド"
-      }
-    },
-    "candidateAccentOrange": {
-      "comment": "macOS Appearance, Color Theme swatch: System Settings' Orange accent color, which paints the candidate highlight. 柑仔色 kam-á-sik: Kautian main reading. en/ja are Apple's accent names; TL/POJ pending USER proofread.",
-      "scope": {
-        "platforms": ["macos"],
-        "surfaces": ["host"]
-      },
-      "values": {
-        "hanji": "柑仔色",
-        "tailo": "Kam-á-sik",
-        "poj": "Kam-á-sek",
-        "en": "Orange",
-        "ja": "オレンジ"
-      }
-    },
-    "candidateAccentYellow": {
-      "comment": "macOS Appearance, Color Theme swatch: System Settings' Yellow accent color, which paints the candidate highlight. 黃色 n̂g-sik: Kautian main reading. en/ja are Apple's accent names; TL/POJ pending USER proofread.",
-      "scope": {
-        "platforms": ["macos"],
-        "surfaces": ["host"]
-      },
-      "values": {
-        "hanji": "黃色",
-        "tailo": "N̂g-sik",
-        "poj": "N̂g-sek",
-        "en": "Yellow",
-        "ja": "イエロー"
-      }
-    },
-    "candidateAccentGreen": {
-      "comment": "macOS Appearance, Color Theme swatch: System Settings' Green accent color, which paints the candidate highlight. 青色 tshenn-sik: one of Kautian's two readings (the other is tshinn-sik). en/ja are Apple's accent names; TL/POJ pending USER proofread.",
-      "scope": {
-        "platforms": ["macos"],
-        "surfaces": ["host"]
-      },
-      "values": {
-        "hanji": "青色",
-        "tailo": "Tshenn-sik",
-        "poj": "Chheⁿ-sek",
-        "en": "Green",
-        "ja": "グリーン"
-      }
-    },
-    "candidateAccentGraphite": {
-      "comment": "macOS Appearance, Color Theme swatch: System Settings' Graphite accent color, which paints the candidate highlight. 殕色 phú-sik (grey): Kautian main reading. en/ja are Apple's accent names; TL/POJ pending USER proofread.",
-      "scope": {
-        "platforms": ["macos"],
-        "surfaces": ["host"]
-      },
-      "values": {
-        "hanji": "殕色",
-        "tailo": "Phú-sik",
-        "poj": "Phú-sek",
-        "en": "Graphite",
-        "ja": "グラファイト"
       }
     },
     "appearanceTryPlaceholder": {
@@ -1003,6 +919,24 @@
         "poj": "Tī chia phah-jī chhek-chhì",
         "en": "Type here to test the candidate window",
         "ja": "ここに入力して候補ウィンドウをテストします"
+      }
+    },
+    "appearanceTryTitle": {
+      "comment": "Header above the macOS Appearance pane's try field: names the field once its placeholder (desktop.appearanceTryPlaceholder) is gone (HIG, Text fields: a separate label).",
+      "scope": {
+        "platforms": [
+          "macos"
+        ],
+        "surfaces": [
+          "host"
+        ]
+      },
+      "values": {
+        "hanji": "拍字測試",
+        "tailo": "Phah-jī tshik-tshì",
+        "poj": "Phah-jī chhek-chhì",
+        "en": "Test Typing",
+        "ja": "入力テスト"
       }
     },
     "systemFont": {
@@ -1125,10 +1059,9 @@
       }
     },
     "candidateAppearanceLight": {
-      "comment": "Caption under the light-mode thumbnail in the Appearance pane's appearance selector, mirroring System Settings' Appearance row.",
+      "comment": "The light option of the Appearance pane's appearance setting.",
       "scope": {
         "platforms": [
-          "macos",
           "windows",
           "linux",
           "web"
@@ -1146,10 +1079,9 @@
       }
     },
     "candidateAppearanceDark": {
-      "comment": "Caption under the dark-mode thumbnail in the Appearance pane's appearance selector, mirroring System Settings' Appearance row.",
+      "comment": "The dark option of the Appearance pane's appearance setting.",
       "scope": {
         "platforms": [
-          "macos",
           "windows",
           "linux",
           "web"

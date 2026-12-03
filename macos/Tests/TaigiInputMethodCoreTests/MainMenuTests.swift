@@ -124,7 +124,7 @@ final class MainMenuTests: XCTestCase {
         let hanji = makeMenu(.hanji)
         XCTAssertEqual(hanji.items[Position.file].title, "檔案")
         XCTAssertEqual(hanji.items[Position.edit].title, "編輯")
-        XCTAssertEqual(try submenu(at: Position.file, in: hanji).items.first?.title, "關閉")
+        XCTAssertEqual(try submenu(at: Position.file, in: hanji).items.first?.title, "關起來")
 
         let english = makeMenu(.english)
         XCTAssertEqual(english.items[Position.file].title, "File")

@@ -152,8 +152,7 @@ class CandidateBasePanel: NSPanel, CandidateWindowDragging {
 
     /// Re-resolves the highlight colour for the current accent and host, and
     /// repaints every cell with it. The custom theme's highlighted background
-    /// replaces the accent outright — it is the color the user picked; an
-    /// accent theme pins which accent is resolved.
+    /// replaces the accent outright — it is the color the user picked.
     func syncTheme() {
         if let colors = configuredMetrics.appearance.colors {
             highlightColor = CandidateColors.color(colors.selectedBackground)
@@ -162,7 +161,6 @@ class CandidateBasePanel: NSPanel, CandidateWindowDragging {
                 style: style,
                 hostBundleIdentifier: hostBundleIdentifier,
                 appearance: effectiveAppearance,
-                pinned: configuredMetrics.appearance.accent,
             )
         }
         for item in allItemViews {
@@ -235,20 +233,18 @@ class CandidateBasePanel: NSPanel, CandidateWindowDragging {
         anchoredTo caretRect: CGRect,
         hostWindowLevel: CGWindowLevel,
         hostBundleIdentifier: String?,
-        forcedAppearance: NSAppearance?,
     ) -> Bool {
         guard let screen = ScreenLookup.screen(containing: caretRect.origin) else {
             return false
         }
         lastCaretRect = caretRect
         self.hostBundleIdentifier = hostBundleIdentifier
-        // Nil resolves against the system — the Automatic behaviour. Set before
-        // `syncTheme` below, whose Tahoe correction reads the effective
-        // appearance this assignment decides. The custom theme forces the one its
-        // background reads as, so the system-drawn parts — separators, the
-        // chevron, the page arrows — stay legible on the fill whatever the
-        // light / dark choice.
-        appearance = configuredMetrics.appearance.colors?.appearance ?? forcedAppearance
+        // Nil resolves against the system's appearance. Set before `syncTheme`
+        // below, whose Tahoe correction reads the effective appearance this
+        // assignment decides. The custom theme forces the one its background
+        // reads as, so the system-drawn parts — separators, the chevron, the
+        // page arrows — stay legible on the fill whatever the system's.
+        appearance = configuredMetrics.appearance.colors?.appearance
         setFrame(
             CandidatePanelPositioning.frame(
                 anchoredTo: caretRect,

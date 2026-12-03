@@ -55,10 +55,6 @@ final class TpsKeyboardPanel {
         panel?.isVisible == true
     }
 
-    var currentAppearance: NSAppearance? {
-        panel?.appearance
-    }
-
     /// A key cap's side and the gap between caps, in points. Mirrors the
     /// Windows panel's `CAP_SIZE` / `CAP_GAP` (`ui/tps_keyboard.rs`).
     static let capSize: CGFloat = 48
@@ -106,7 +102,6 @@ final class TpsKeyboardPanel {
         ownedBy owner: ComposingSessionToken,
         target: any TpsKeyboardTarget,
         generation: Int,
-        appearanceMode: AppearanceMode = .auto,
     ) {
         // A flash or a press belongs to the session it lit for; a handover
         // puts both out. A re-show for the same tenure keeps a held cap lit.
@@ -118,7 +113,6 @@ final class TpsKeyboardPanel {
         self.generation = generation
         guard !rows.isEmpty else { return }
         let panel = panel ?? makePanel()
-        HUDPanel.applyAppearance(appearanceMode, to: panel)
         if let frame = HUDPanel.typingScreenFrame {
             let size = panel.frame.size
             panel.setFrameOrigin(NSPoint(

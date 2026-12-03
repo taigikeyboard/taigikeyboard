@@ -72,8 +72,8 @@ impl SettingChoice for CandidateLayout {
 /// color keys. macOS reads the same key with its own value set
 /// (`CandidateAppearance.swift` `CandidateColorTheme`): `default` (the native
 /// window rather than this one's four colors) and `custom` share these
-/// spellings, and the six palettes give way to the system's eight accent
-/// colors — a named divergence (`macos-roadmap.md` D11).
+/// spellings; the six palettes are not offered there, and the highlight
+/// takes the system accent — a named divergence (`macos-roadmap.md` D11).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum CandidateColorTheme {
     Default,
@@ -234,9 +234,9 @@ impl SettingChoice for KeyboardLayout {
 }
 
 /// Light / dark / follow the system. Stored under the name it had when only
-/// the candidate window read it (`candidateAppearanceMode`), like macOS.
-/// Order = the Appearance pane's thumbnail row: light, dark, auto
-/// (`AppearanceSettingsView.swift`'s appearance picker).
+/// the candidate window read it (`candidateAppearanceMode`). macOS retired
+/// it (2026-12-03): its windows follow the system's appearance, as HIG asks.
+/// Order: light, dark, auto.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum AppearanceMode {
     Light,
@@ -245,8 +245,7 @@ pub enum AppearanceMode {
 }
 
 impl AppearanceMode {
-    /// The thumbnail caption's i18n key: `Auto` shares the display-language picker's "automatic" word.
-    /// macOS keeps a Swift twin: `AppearanceMode.swift` `labelKey`.
+    /// The option's i18n key: `Auto` shares the display-language picker's "automatic" word.
     pub fn label_key(self) -> crate::strings::StringKey {
         use crate::strings::StringKey;
         match self {

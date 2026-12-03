@@ -97,6 +97,16 @@ final class RetiredSettingsCleanupTests: XCTestCase {
         )
     }
 
+    /// The light / dark choice, retired 2026-12-03: every window follows the
+    /// system's appearance (HIG, Dark Mode), so a stored Light or Dark goes.
+    func testTheAppearanceMode_isRemoved() {
+        userDefaults.set("dark", forKey: "candidateAppearanceMode")
+
+        RetiredSettingsCleanup.run(userDefaults: userDefaults)
+
+        XCTAssertNil(userDefaults.object(forKey: "candidateAppearanceMode"))
+    }
+
     /// The setting that replaced it must NOT be swept up with its neighbours.
     func testTheToneInputScheme_survivesTheSweep() {
         userDefaults.set(ToneInputScheme.telex.rawValue, forKey: SettingsStore.Keys.toneInputScheme.name)

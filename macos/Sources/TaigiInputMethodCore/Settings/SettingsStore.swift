@@ -319,15 +319,6 @@ final class SettingsStore: @unchecked Sendable {
             defaultValue: CandidateLayout.vertical,
         )
 
-        /// The app's light/dark choice — `auto` follows the system.
-        /// Presentation-only like `candidateLayout`. The stored name keeps the
-        /// spelling from when only the candidate window read it, so upgrading
-        /// installs need no migration (`AppearanceMode`).
-        static let appearanceMode = SettingsKey(
-            name: "candidateAppearanceMode",
-            defaultValue: AppearanceMode.auto,
-        )
-
         /// RETIRED 2026-11-30 (USER): `candidateTextSize`, the one size knob —
         /// replaced by the two text sizes below and the padding, the Linux
         /// row set. A stored step is carried over to the sizes that draw the
@@ -537,12 +528,6 @@ final class SettingsStore: @unchecked Sendable {
         choice(Keys.candidateLayout)
     }
 
-    /// The app's light/dark choice, read by the candidate window and the
-    /// settings window alike.
-    var appearanceMode: AppearanceMode {
-        choice(Keys.appearanceMode)
-    }
-
     /// A stored integer, or nil when the key was never written —
     /// `object(forKey:)` for the reason `bool(_:)` gives.
     private func storedInt(_ key: SettingsKey<Int>) -> Int? {
@@ -598,7 +583,6 @@ final class SettingsStore: @unchecked Sendable {
                 .map { CGFloat(clamped($0, to: CandidateAppearance.chromeRange)) },
             highlightFill: storedInt(Keys.candidateHighlightFill)
                 .map { clamped($0, to: CandidateAppearance.highlightFillRange) },
-            accent: candidateColorTheme.accent,
             colors: candidateColors,
             isTranslucent: bool(Keys.isCandidateBackgroundTranslucent),
         )
@@ -801,14 +785,15 @@ final class SettingsStore: @unchecked Sendable {
     /// this version's default onto an install a later version means to move.
     func resetAppearanceSettings() {
         removeStoredValues(
-            Keys.appearanceMode.name,
+            // This list is desktop-core's `APPEARANCE_KEYS`, in its order,
+            // plus the macOS-only `candidateTranslucentBackground`, which
+            // desktop-core has no key for. Two of them are retired here —
+            // the light / dark choice and the one size knob — and cleared
+            // for a value a hand edit wrote back after the launch sweep
+            // (`RetiredSettingsCleanup`).
+            "candidateAppearanceMode",
             Keys.candidateLayout.name,
             Keys.candidateDisplayMode.name,
-            // The legacy one size knob, for a value a hand edit wrote back
-            // after the launch carry-over (`RetiredSettingsCleanup`). This
-            // list is desktop-core's `APPEARANCE_KEYS` plus the macOS-only
-            // `candidateTranslucentBackground`, which desktop-core has no
-            // key for.
             "candidateTextSize",
             Keys.primaryFontSize.name,
             Keys.secondaryFontSize.name,
@@ -819,6 +804,21 @@ final class SettingsStore: @unchecked Sendable {
             Keys.candidateCornerRadius.name,
             Keys.candidatePadding.name,
             Keys.candidateHighlightFill.name,
+            Keys.candidateColorTheme.name,
+            Keys.isCandidateBackgroundTranslucent.name,
+            Keys.candidateTextColor.name,
+            Keys.candidateSelectedTextColor.name,
+            Keys.candidateBackgroundColor.name,
+            Keys.candidateSelectedBackgroundColor.name,
+        )
+    }
+
+    /// Puts the color theme back to Default and clears Custom's colors and
+    /// Translucent Background — the Appearance pane's Custom colors sheet's
+    /// Reset Colors. Removed rather than written, like
+    /// `resetAppearanceSettings`.
+    func resetCandidateColors() {
+        removeStoredValues(
             Keys.candidateColorTheme.name,
             Keys.isCandidateBackgroundTranslucent.name,
             Keys.candidateTextColor.name,

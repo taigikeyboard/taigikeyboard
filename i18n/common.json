@@ -194,7 +194,7 @@
       }
     },
     "close": {
-      "comment": "Generic Close: Android color-picker dismiss a11y description, setup-guide full-screen close button (mobile), File menu ⌘W item (macOS). Merged 2026-09-20 from home.setupGuideCloseButton / desktop.menuClose; 關起來 → 關閉 to match them.",
+      "comment": "Generic Close: Android color-picker dismiss a11y description, setup-guide full-screen close button (mobile), File menu ⌘W item (macOS), the Custom colors sheet's Close button (macOS Appearance). Merged 2026-09-20 from home.setupGuideCloseButton / desktop.menuClose; 關起來 → 關閉 to match them, back to 關起來 2026-12-03 (USER).",
       "scope": {
         "platforms": [
           "android",
@@ -207,9 +207,9 @@
         ]
       },
       "values": {
-        "hanji": "關閉",
-        "tailo": "Kuan-pì",
-        "poj": "Koan-pì",
+        "hanji": "關起來",
+        "tailo": "Kuainn--khí-lâi",
+        "poj": "Koaiⁿ--khí-lâi",
         "en": "Close",
         "ja": "閉じる"
       }
@@ -237,7 +237,7 @@
       }
     },
     "edit": {
-      "comment": "Generic Edit: custom-theme card action-menu item (mobile), menu-bar Edit menu title (macOS), Learning Records record dialog title when it offers both the count and Add to Custom Dictionary (desktop). Merged 2026-09-20 from theme.cardMenuEdit / desktop.menuEdit.",
+      "comment": "Generic Edit: custom-theme card action-menu item (mobile), menu-bar Edit menu title (macOS), Learning Records record dialog title when it offers both the count and Add to Custom Dictionary (desktop), and with … appended the Edit… button beside Colors (desktop.candidateColorSettings) that opens its colors sheet (macOS Appearance). Merged 2026-09-20 from theme.cardMenuEdit / desktop.menuEdit.",
       "scope": {
         "platforms": [
           "android",

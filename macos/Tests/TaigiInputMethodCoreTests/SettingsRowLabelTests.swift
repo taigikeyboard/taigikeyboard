@@ -57,8 +57,8 @@ final class SettingsRowLabelTests: XCTestCase {
     }
 
     func testSettingsPanes_fitDetailWidthAcrossAllProductionLanguages() {
-        // The color theme varies with the state: Default draws the theme row
-        // alone, Custom adds Translucent Background and the four color rows.
+        // The color theme varies with the state; Custom's colors are a sheet
+        // laid out at its own width.
         // Manage Fonts is laid out on both sides of its switch: Romanization
         // adds Same as Hanji.
         let states: [(inputMode: InputMode, toneScheme: ToneInputScheme, theme: CandidateColorTheme)] = [
@@ -75,6 +75,12 @@ final class SettingsRowLabelTests: XCTestCase {
 
                 assertFitsDetailWidth(GeneralSettingsView(), store: store, context: "general-\(context)")
                 assertFitsDetailWidth(AppearanceSettingsView(), store: store, context: "appearance-\(context)")
+                assertFitsDetailWidth(
+                    CandidateColorsSheet(),
+                    store: store,
+                    width: CandidateColorsSheet.width,
+                    context: "colorsSheet-\(context)",
+                )
                 assertFitsDetailWidth(
                     CustomDictionaryPage(client: FakeUserDataClient()),
                     store: store,
@@ -144,13 +150,18 @@ final class SettingsRowLabelTests: XCTestCase {
     }
 
     @discardableResult
-    private func assertFitsDetailWidth(_ view: some View, store: DisplayLanguageStore, context: String) -> NSSize {
+    private func assertFitsDetailWidth(
+        _ view: some View,
+        store: DisplayLanguageStore,
+        width: CGFloat = SettingsPaneLayout.detailWidth,
+        context: String,
+    ) -> NSSize {
         let root = view
             .environment(store)
             .defaultAppStorage(userDefaults)
         let hosting = NSHostingView(rootView: root)
         let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: SettingsPaneLayout.detailWidth, height: 1000),
+            contentRect: NSRect(x: 0, y: 0, width: width, height: 1000),
             styleMask: [.titled],
             backing: .buffered,
             defer: false,
@@ -161,16 +172,16 @@ final class SettingsRowLabelTests: XCTestCase {
         let size = hosting.fittingSize
         XCTAssertLessThanOrEqual(
             size.width,
-            SettingsPaneLayout.detailWidth + 1,
-            "\(context) overflowed detailWidth",
+            width + 1,
+            "\(context) overflowed \(width)",
         )
         XCTAssertGreaterThan(size.height, 0, "\(context) collapsed")
         for scrollView in TestFixtures.descendants(of: hosting, as: NSScrollView.self) {
             if let documentView = scrollView.documentView {
                 XCTAssertLessThanOrEqual(
                     documentView.frame.width,
-                    SettingsPaneLayout.detailWidth + 1,
-                    "\(context) scroll document overflowed detailWidth",
+                    width + 1,
+                    "\(context) scroll document overflowed \(width)",
                 )
             }
         }

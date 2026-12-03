@@ -227,8 +227,8 @@ through `Prepare` (`macos-desktop-core-roadmap.md` P6).
   panel is the single selection authority. Pure geometry (`HorizontalPageLayout`,
   `ExpandedGridLayout`, `CandidatePanelPositioning`, `ScreenLookup`) is
   value-typed and unit-tested; AppKit layout / scroll / animation are
-  dogfood-gated. Presentation keys (`candidateLayout`,
-  `candidateAppearanceMode`, the Appearance rows below, `fontType`) sit beside
+  dogfood-gated. Presentation keys (`candidateLayout`, the Appearance rows
+  below, `fontType`) sit beside
   the store's macOS-only keys, not in `EngineSettings`.
   The Appearance pane carries the Linux row set (§ L4 of `linux-roadmap.md`)
   under desktop-core's spellings: a primary and a secondary text size
@@ -237,16 +237,23 @@ through `Prepare` (`macos-desktop-core-roadmap.md` P6).
   Tahoe separator inset keep the ladder's ratios to it), the corner radius
   (`candidateCornerRadius`), the highlight fill (`candidateHighlightFill`, five
   steps 0–100: 100 meets the window's edge, 0 is the text's own box) and the
-  color theme (`candidateColorTheme`, a swatch row drawn like System
-  Settings' accent colors: Multicolor is Default, then the eight system
-  accents, which keep the native window and pin only the highlight's accent,
-  then Custom, which reveals four colors and paints an opaque backdrop — or,
-  with Translucent Background on (`candidateTranslucentBackground`,
-  macOS-only), tints the native material — and forces the
-  appearance its background reads as). Linux's six built-in palettes are not
-  offered: a named divergence, the system's accents being the macOS idiom;
+  color theme (`candidateColorTheme`, Default — the native window — or
+  Custom; the row, Colors (`desktop.candidateColorSettings`), holds only
+  Edit…, which opens a sheet: a Custom Colors switch first, the theme, then
+  the four colors, always live — changing one turns the switch on — and
+  Reset Colors, USER 2026-12-03; Custom's colors paint an opaque backdrop —
+  or, with Translucent Background on (`candidateTranslucentBackground`,
+  macOS-only), tints the native material — and forces the appearance its
+  background reads as).
+  Linux's six built-in palettes are not offered, a named divergence;
   `default` and `custom` keep desktop-core's spellings, and an unknown value
-  reads as Default. The four number rows are System Settings' Accessibility
+  — a Linux palette, or an accent an earlier build stored — reads as Default.
+  What the system already sets is not offered again (USER 2026-12-03:
+  system design follows Apple HIG): no light / dark row — every window
+  follows the system's appearance (HIG, Dark Mode: "Avoid offering an
+  app-specific appearance setting"; `candidateAppearanceMode` is retired
+  at launch) — and no accent of the pane's own: the highlight takes the
+  accent picked in System Settings (HIG, Color › App accent colors). The four number rows are System Settings' Accessibility
   number field — a field to type in, a stepper, the unit. Default is the
   native window, and every chrome row left untouched keeps it — the air
   follows the primary size, the corners and highlight are the generation's
