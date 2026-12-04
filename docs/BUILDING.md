@@ -139,6 +139,11 @@ each touched platform); `BASE=<ref>` diffs against another base,
 the selection. Its iOS command names the maintainer's simulator; use the table's
 command with your own.
 
+Makefile test targets (`make test`, `make -C macos test`, `make desktop-check`,
+etc.) and `make test-changed` print quiet/summary output by default; pass
+`VERBOSE=1` to restore full per-test output (and `SWIFT_TEST_ARGS="--filter Foo"`
+to forward flags to `swift test` under `make -C macos test`).
+
 Before opening a pull request, run `make lint` — rustfmt, clippy, SwiftFormat and
 Spotless, the same checks CI runs (`make fmt` applies the formatters).
 

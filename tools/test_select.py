@@ -29,7 +29,7 @@ A path no rule covers is reported as unmapped (exit 2): add its rule here.
 
 Usage:
   python3 tools/test_select.py [--base REF | --range A..B | --paths P ...]
-                               [--platform engine,macos] [--json] [--run]
+                               [--platform engine,macos] [--json] [--run] [--verbose]
 """
 
 from __future__ import annotations
@@ -39,7 +39,7 @@ import json
 import os
 import subprocess
 import sys
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -382,13 +382,21 @@ class Selection:
     engine_crates: list[str]
 
 
-def engine_commands(crates: list[str], select_dispatch_trace: bool) -> list[Command]:
+def is_verbose_env(env: Mapping[str, str] | None = None) -> bool:
+    source = os.environ if env is None else env
+    return source.get("VERBOSE", "").strip() not in ("", "0", "false", "no")
+
+
+def engine_commands(
+    crates: list[str], select_dispatch_trace: bool, *, verbose: bool = False
+) -> list[Command]:
     packages = " ".join(f"-p {crate}" for crate in crates)
     manifest = f"--manifest-path {ENGINE_MANIFEST}"
-    commands = [Command(f"cargo test {manifest} {packages}")]
+    quiet = "" if verbose else "-q "
+    commands = [Command(f"cargo test {quiet}{manifest} {packages}")]
     if select_dispatch_trace:
         commands.append(
-            Command(f"cargo test {manifest} -p dispatch --features e2e-trace")
+            Command(f"cargo test {quiet}{manifest} -p dispatch --features e2e-trace")
         )
     commands.append(
         Command(
@@ -418,7 +426,9 @@ PLATFORM_COMMANDS = {
 }
 
 
-def select(paths: Iterable[str], graph: EngineGraph) -> Selection:
+def select(
+    paths: Iterable[str], graph: EngineGraph, *, verbose: bool = False
+) -> Selection:
     effects = effects_of(paths, graph)
     notes = list(effects.notes)
     platforms = set(effects.platforms)
@@ -439,7 +449,9 @@ def select(paths: Iterable[str], graph: EngineGraph) -> Selection:
     commands: dict[str, list[Command]] = {}
     engine_crates = [crate for crate in graph.crates if crate in selected]
     if engine_crates:
-        commands["engine"] = engine_commands(engine_crates, "dispatch" in selected)
+        commands["engine"] = engine_commands(
+            engine_crates, "dispatch" in selected, verbose=verbose
+        )
         if len(engine_crates) == len(graph.crates):
             notes.append(
                 "every engine crate selected — the rule's outcome, same scope as `cargo test --workspace`"
@@ -573,8 +585,10 @@ def pinned_tools_env() -> dict[str, str]:
     return {**os.environ, "PATH": prefix + os.environ.get("PATH", "")}
 
 
-def run_selection(selection: Selection) -> int:
+def run_selection(selection: Selection, *, verbose: bool = False) -> int:
     env = pinned_tools_env()
+    if verbose:
+        env["VERBOSE"] = "1"
     for prerequisite in selection.prerequisites:
         print(f"⚠ not run by --run: {prerequisite}")
     results: dict[str, str] = {}
@@ -608,18 +622,24 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     )
     parser.add_argument("--json", action="store_true", help="machine-readable output")
     parser.add_argument("--run", action="store_true", help="execute the commands")
+    parser.add_argument(
+        "--verbose",
+        action="store_true",
+        help="run selected test commands with verbose per-test output",
+    )
     return parser.parse_args(argv)
 
 
 def main(argv: list[str]) -> int:
     args = parse_args(argv)
+    verbose = args.verbose or is_verbose_env()
     if args.paths:
         changed = sorted(set(args.paths))
     elif args.range:
         changed = changed_in_range(args.range)
     else:
         changed = changed_since(args.base or default_base())
-    selection = select(changed, load_engine_graph())
+    selection = select(changed, load_engine_graph(), verbose=verbose)
     if args.platform:
         wanted = set(args.platform.split(","))
         if unknown := wanted - set(PLATFORMS):
@@ -649,7 +669,7 @@ def main(argv: list[str]) -> int:
         print_selection(selection, changed)
     if selection.unmapped:
         return 2
-    return run_selection(selection) if args.run else 0
+    return run_selection(selection, verbose=verbose) if args.run else 0
 
 
 if __name__ == "__main__":

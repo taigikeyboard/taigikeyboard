@@ -88,7 +88,7 @@ test-crate:
 # `python3 tools/test_select.py` without --run prints the selection.
 # Usage: make test-changed [BASE=origin/main] [PLATFORM=engine,macos]
 test-changed:
-	python3 tools/test_select.py --run $(if $(BASE),--base $(BASE)) $(if $(PLATFORM),--platform $(PLATFORM))
+	$(if $(filter-out 0 false no,$(VERBOSE)),VERBOSE=1 )python3 tools/test_select.py --run $(if $(BASE),--base $(BASE)) $(if $(PLATFORM),--platform $(PLATFORM)) $(if $(filter-out 0 false no,$(VERBOSE)),--verbose)
 
 # Generate rustdoc HTML for the workspace and open in browser. Excludes
 # android-jni because it shares `[lib] name = "rust_taigi"` with swift-ffi
