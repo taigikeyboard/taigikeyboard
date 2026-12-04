@@ -7,19 +7,23 @@ name: CI tool versions
 on:
   pull_request:
     paths:
+      - 'Makefile'
       - 'mise.toml'
       - '.gitleaks-scanned'
       - '.github/actions/**'
       - '.github/workflows/**'
       - 'tools/ci_tool_versions*'
+      - 'tools/mise-path-prefix.sh'
   push:
     branches: [main]
     paths:
+      - 'Makefile'
       - 'mise.toml'
       - '.gitleaks-scanned'
       - '.github/actions/**'
       - '.github/workflows/**'
       - 'tools/ci_tool_versions*'
+      - 'tools/mise-path-prefix.sh'
 
 permissions:
   contents: read

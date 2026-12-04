@@ -80,6 +80,23 @@ class LoadMiseToolsTests(unittest.TestCase):
                 },
             )
 
+    def test_requires_plain_double_quoted_lines_for_sed_parsed_pins(self) -> None:
+        tools = {"protoc": "36.2", "swiftformat": "0.63.0", "gitleaks": "8.30.1"}
+        valid = '[tools]\nprotoc = "36.2"\nswiftformat = "0.63.0"\ngitleaks = "8.30.1"\n'
+        self.assertEqual(ci_tool_versions.check_plain_mise_pins(valid, tools), [])
+
+        invalid = (
+            '[tools]\n'
+            'protoc = { version = "36.2", os = ["linux"] }\n'
+            "swiftformat = '0.63.0'\n"
+            'gitleaks = "8.30.1" # comment\n'
+        )
+        failures = ci_tool_versions.check_plain_mise_pins(invalid, tools)
+        self.assertEqual(len(failures), 3, failures)
+        self.assertIn("`protoc`", failures[0])
+        self.assertIn("`swiftformat`", failures[1])
+        self.assertIn("`gitleaks`", failures[2])
+
 
 class ProtocActionTests(unittest.TestCase):
     def test_valid_action_passes(self) -> None:

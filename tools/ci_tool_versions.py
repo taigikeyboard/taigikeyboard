@@ -25,12 +25,13 @@ from __future__ import annotations
 import re
 import sys
 import tomllib
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 
 PROTOC_PLATFORMS = ("Linux/X64", "Linux/ARM64", "macOS/ARM64")
+PLAIN_LINE_PINS = ("protoc", "swiftformat", "gitleaks")
 SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
 BLOCK_SCALAR_START_RE = re.compile(
     r"^(\s*(?:-\s+)?)[^#\s][^:]*:\s*[|>][+0-9-]*\s*(?:#.*)?$"
@@ -62,6 +63,26 @@ def _require_tool(tools: dict[str, str], name: str, failures: list[str]) -> str 
         failures.append(f"mise.toml: missing `[tools]` pin for {name!r}")
         return None
     return version
+
+
+def check_plain_mise_pins(
+    mise_text: str, tools: dict[str, str], names: Iterable[str] = PLAIN_LINE_PINS
+) -> list[str]:
+    """Require plain `name = "version"` lines where CI reads `mise.toml` with sed / Select-String."""
+    failures: list[str] = []
+    for name in names:
+        version = tools.get(name)
+        if not version:
+            continue
+        matches = re.findall(
+            rf'(?m)^{re.escape(name)} = "{re.escape(version)}"$', mise_text
+        )
+        if len(matches) != 1:
+            failures.append(
+                f'mise.toml: `{name}` must be a plain `{name} = "{version}"` line '
+                "(no inline table, single quotes, or trailing comment) so CI `sed` / `Select-String` steps can parse it"
+            )
+    return failures
 
 
 def _parse_case_digest_arms(
@@ -466,8 +487,10 @@ def check_workflow_actions(
 def check_repo(root: Path = ROOT) -> list[str]:
     """Run all CI/mise tool-version checks against `root`."""
     mise_path = root / "mise.toml"
+    mise_text = mise_path.read_text(encoding="utf-8")
     tools = load_mise_tools(mise_path)
     failures: list[str] = []
+    failures.extend(check_plain_mise_pins(mise_text, tools))
 
     protoc_ver = _require_tool(tools, "protoc", failures)
     if protoc_ver:
