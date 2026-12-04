@@ -68,6 +68,7 @@ Status: **Active** = living contract, kept in sync with the code · **Reference*
 | `architecture/release-automation-roadmap.md` | Desktop release train automation — cut on the 1st, publish on the 5th, `RELEASE_HOLD` | Done |
 | `architecture/windows-arm64-roadmap.md` | Windows on Arm64 — Arm64X forwarder, universal installer | Done |
 | `architecture/linux-arm64-roadmap.md` | Linux arm64 packages on an Arm runner | Active |
+| `architecture/mobile-beta-roadmap.md` | Mobile beta builds — fastlane to Play internal testing + TestFlight internal | Active |
 | `architecture/bracket-annotation-roadmap.md` | Annotate in Brackets on every platform — D1–D4 | Done |
 | `architecture/khiunnkhau-contrib-roadmap.md` | Accent-variation contribution — superseded by the community-dictionary repository; D1–D7 kept | Superseded |
 
