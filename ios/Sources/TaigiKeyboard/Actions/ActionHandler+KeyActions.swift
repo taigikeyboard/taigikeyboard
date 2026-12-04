@@ -99,7 +99,7 @@ extension ActionHandler {
         } else {
             // Non-composing char (punctuation, symbols, etc.) → commit then output
             if composingManager.isComposing {
-                composingManager.commitComposition()
+                commitCompositionWithLeadingHyphenSwallow()
             }
             // Model B §10.3: the engine commit (commitComposition→CommitRaw)
             // already applies the terminal next-word handshake (records the
@@ -209,7 +209,7 @@ extension ActionHandler {
             // commit bumps the NextWord generation so the engine's in-flight
             // prediction query is dropped stale. The space joins the held
             // commit, so the host gets one write (`HostTextWriter`, #352).
-            composingManager.commitComposition()
+            commitCompositionWithLeadingHyphenSwallow()
             hostText.insert(" ")
             nextWordController.clearDisplay()
         } else if let period = insertSpaceOrDoubleSpacePeriod(isFullWidthPunctuation: settings.isFullWidthPunctuation) {
@@ -358,7 +358,7 @@ extension ActionHandler {
             // double-recorded the association. Removing it is
             // behavior-preserving and makes the engine effect the SOLE
             // source (§10.3).
-            let outcome = composingManager.commitComposition()
+            let outcome = commitCompositionWithLeadingHyphenSwallow()
 
             // The first Return in an action field (Send / Search / Go …) only
             // confirms the composition, with no auto space; the next Return
@@ -374,7 +374,7 @@ extension ActionHandler {
             // raw commit is no bracket unit. A commit that wrote nothing earns
             // nothing (CROSS-PLATFORM INVARIANT — mirrors Android
             // TextInputKeyHandler.handleEnter and the desktops).
-            if case let .finalized(earnsAutoSpace) = outcome {
+            if case let .finalized(earnsAutoSpace, _) = outcome {
                 appendAutoSpace(ifEarned: earnsAutoSpace && settings.isAutoSpaceEnabled)
             }
             return true

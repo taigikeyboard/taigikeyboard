@@ -177,6 +177,7 @@ extension KeyboardViewController {
             // any in-flight engine call to be silently dropped at the FFI
             // boundary (`engine/composing/src/handle.rs:61-65`).
             actionHandler?.composingManager.reset()
+            actionHandler?.clearCompositionAutoSpaceArm()
             actionHandler?.composingManager.bumpGeneration()
             lastInputMode = currentInputMode
             setupAutocompleteServiceForCurrentMode()

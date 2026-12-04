@@ -151,7 +151,7 @@ final class RustEngineBridgeContinuousTests: XCTestCase {
     func testCommitContinuous_RomanLedFinalPick_WritesRomanization_EarnsAutoSpace() {
         _ = RustEngineBridge.composingStart("tai", settings: settings, generation: envelopeGen)
         let result = RustEngineBridge.composingCommitContinuous(taiPick, settings: settings, generation: envelopeGen)
-        XCTAssertEqual(result.outcome, .finalized(earnsAutoSpace: true))
+        XCTAssertEqual(result.outcome, .finalized(earnsAutoSpace: true, swallowsPrecedingAutoSpace: false))
         XCTAssertTrue(result.transition.effects.contains(.commitTextReplacingPreedit("tâi")), "\(result.transition.effects)")
     }
 
@@ -174,7 +174,7 @@ final class RustEngineBridgeContinuousTests: XCTestCase {
         let result = RustEngineBridge.composingCommitContinuous(hanjiless, settings: tps, generation: envelopeGen)
         // trace: tâi → tai5 → ㄉㄞˊ (tone 5 = ˊ).
         let bopomofo = "ㄉㄞˊ"
-        XCTAssertEqual(result.outcome, .finalized(earnsAutoSpace: false))
+        XCTAssertEqual(result.outcome, .finalized(earnsAutoSpace: false, swallowsPrecedingAutoSpace: false))
         XCTAssertTrue(result.transition.effects.contains(.commitTextReplacingPreedit(bopomofo)), "\(result.transition.effects)")
     }
 
@@ -190,13 +190,96 @@ final class RustEngineBridgeContinuousTests: XCTestCase {
             _ = RustEngineBridge.composingStart(raw, settings: settings, generation: envelopeGen)
             return RustEngineBridge.composingCommitRaw(settings: settings, generation: envelopeGen).outcome
         }
-        XCTAssertEqual(commitRaw("li2", settings), .finalized(earnsAutoSpace: true))
-        XCTAssertEqual(commitRaw("li2-", settings), .finalized(earnsAutoSpace: false))
-        XCTAssertEqual(commitRaw("ㄌㄧˋ", StubEngineSettings(inputMode: .tps)), .finalized(earnsAutoSpace: false))
+        XCTAssertEqual(commitRaw("li2", settings), .finalized(earnsAutoSpace: true, swallowsPrecedingAutoSpace: false))
+        XCTAssertEqual(commitRaw("li2-", settings), .finalized(earnsAutoSpace: false, swallowsPrecedingAutoSpace: false))
+        XCTAssertEqual(commitRaw("ㄌㄧˋ", StubEngineSettings(inputMode: .tps)), .finalized(earnsAutoSpace: false, swallowsPrecedingAutoSpace: false))
         XCTAssertEqual(
             RustEngineBridge.composingCommitRaw(settings: settings, generation: envelopeGen).outcome,
             .ignored,
             "Idle: nothing written",
+        )
+    }
+
+    // INVARIANT_AUTO_SPACE_SWALLOW_LEADING_HYPHEN (behavioral-invariants.md §23)
+    func testLeadingHyphen_ReportsSwallowAcrossModesAndSyllableSeparators() {
+        func commitRaw(_ raw: String, _ settings: StubEngineSettings) -> RustEngineBridge.ContinuousCommitOutcome {
+            _ = RustEngineBridge.composingStart(raw, settings: settings, generation: envelopeGen)
+            return RustEngineBridge.composingCommitRaw(settings: settings, generation: envelopeGen).outcome
+        }
+        XCTAssertEqual(commitRaw("--ah", settings), .finalized(earnsAutoSpace: true, swallowsPrecedingAutoSpace: true))
+        XCTAssertEqual(commitRaw("-", settings), .finalized(earnsAutoSpace: false, swallowsPrecedingAutoSpace: true))
+
+        // SyllableSeparator.space keeps space for `·ah` candidate, while `--ah` raw still swallows.
+        let spaceSep = StubEngineSettings(syllableSeparator: .space)
+        _ = RustEngineBridge.composingStart("--ah", settings: spaceSep, generation: envelopeGen)
+        let dotAhPick = RustEngineBridge.ContinuousPick(
+            script: .lead,
+            roman: "·ah",
+            canonicalText: "·ah",
+            associationTl: "--ah",
+            hanji: "仔",
+            consumedBytes: UInt32("--ah".utf8.count),
+            syllableCount: 1,
+        )
+        XCTAssertEqual(
+            RustEngineBridge.composingCommitContinuous(dotAhPick, settings: spaceSep, generation: envelopeGen).outcome,
+            .finalized(earnsAutoSpace: true, swallowsPrecedingAutoSpace: false),
+        )
+        XCTAssertEqual(commitRaw("--ah", spaceSep), .finalized(earnsAutoSpace: true, swallowsPrecedingAutoSpace: true))
+
+        // SyllableSeparator.noSeparator swallows `·ah`.
+        let noSep = StubEngineSettings(syllableSeparator: .noSeparator)
+        _ = RustEngineBridge.composingStart("--ah", settings: noSep, generation: envelopeGen)
+        XCTAssertEqual(
+            RustEngineBridge.composingCommitContinuous(dotAhPick, settings: noSep, generation: envelopeGen).outcome,
+            .finalized(earnsAutoSpace: true, swallowsPrecedingAutoSpace: true),
+        )
+
+        // TPS: standalone `-` swallows; TPS Hanji-less `·ah` -> `˙ㄚㆷ` keeps preceding space.
+        let tps = StubEngineSettings(inputMode: .tps)
+        XCTAssertEqual(commitRaw("-", tps), .finalized(earnsAutoSpace: false, swallowsPrecedingAutoSpace: true))
+        _ = RustEngineBridge.composingStart("--ah", settings: tps, generation: envelopeGen)
+        let tpsDotAhPick = RustEngineBridge.ContinuousPick(
+            script: .lead,
+            roman: "--ah",
+            canonicalText: "--ah",
+            associationTl: "--ah",
+            hanji: nil,
+            consumedBytes: UInt32("--ah".utf8.count),
+            syllableCount: 1,
+        )
+        XCTAssertEqual(
+            RustEngineBridge.composingCommitContinuous(tpsDotAhPick, settings: tps, generation: envelopeGen).outcome,
+            .finalized(earnsAutoSpace: false, swallowsPrecedingAutoSpace: false),
+        )
+
+        // Partial nail swallows ONCE on final commit (nail returns `.nailed`).
+        _ = RustEngineBridge.composingStart("--tngkhi", settings: settings, generation: envelopeGen)
+        let nailPick = RustEngineBridge.ContinuousPick(
+            script: .lead,
+            roman: "--tńg",
+            canonicalText: "轉",
+            associationTl: "--tńg",
+            hanji: "轉",
+            consumedBytes: UInt32("--tng".utf8.count),
+            syllableCount: 1,
+        )
+        XCTAssertEqual(
+            RustEngineBridge.composingCommitContinuous(nailPick, settings: settings, generation: envelopeGen).outcome,
+            .nailed,
+        )
+        let tailPick = RustEngineBridge.ContinuousPick(
+            script: .lead,
+            roman: "khì",
+            canonicalText: "去",
+            associationTl: "khì",
+            hanji: "去",
+            consumedBytes: UInt32("khi".utf8.count),
+            syllableCount: 1,
+        )
+        XCTAssertEqual(
+            RustEngineBridge.composingCommitContinuous(tailPick, settings: settings, generation: envelopeGen).outcome,
+            .finalized(earnsAutoSpace: true, swallowsPrecedingAutoSpace: true),
         )
     }
 
