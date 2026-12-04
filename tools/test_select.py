@@ -112,6 +112,12 @@ INVARIANT_PREFIXES = ("docs/", "tools/invariant_labels")
 INVARIANT_SUFFIXES = (".rs", ".kt", ".swift")
 AGENT_RULE_PATH_PREFIXES = (".claude/rules/", "docs/contributing/", "tools/agent_rule_paths")
 DOC_PATHS_GATE_PREFIX = "tools/doc_paths"
+CI_TOOL_VERSION_PATHS = ("mise.toml", ".gitleaks-scanned")
+CI_TOOL_VERSION_PREFIXES = (
+    ".github/workflows/",
+    ".github/actions/",
+    "tools/ci_tool_versions",
+)
 
 
 @dataclass(frozen=True)
@@ -221,6 +227,7 @@ PYTHON_SUITES = {
     "e2e": Command("python3 -m unittest analyze_test", "e2e/analyzer"),
     "e2e-soak": Command("python3 -m unittest soak_test", "e2e/soak"),
     "emoji": Command("python3 -m pytest -q", "emoji"),
+    "ci-tool-versions": Command("python3 tools/ci_tool_versions.py"),
 }
 
 
@@ -309,6 +316,8 @@ def effects_of(paths: Iterable[str], graph: EngineGraph) -> Effects:
         # path); locally it runs when a living doc or the gate itself changes.
         if doc_paths.is_living_doc(path) or path.startswith(DOC_PATHS_GATE_PREFIX):
             effects.docs_checks.add("doc-paths")
+        if path in CI_TOOL_VERSION_PATHS or path.startswith(CI_TOOL_VERSION_PREFIXES):
+            effects.python.add("ci-tool-versions")
         if path.endswith(".md"):
             continue
         top = path.split("/", 1)[0]

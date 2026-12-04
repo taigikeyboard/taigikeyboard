@@ -2,8 +2,8 @@ name: Install protoc
 description: >-
   Installs the protoc that mise.toml pins, verified against the digest below,
   and puts it on PATH — for engine/protos/build.rs (prost-build) and the Java
-  binding check; the runner images ship none. web.yml and chromeos-build.yml
-  take the same pin through mise-action instead.
+  binding check; the runner images ship none. web.yml, chromeos-build.yml and
+  extension-build.yml take the same pin through mise-action instead.
 
 # The version is mise.toml's `protoc` (the libprotoc matching the pinned
 # protobuf-javalite runtime). Moving it means moving the digests here in the

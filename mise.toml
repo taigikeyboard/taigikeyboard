@@ -12,16 +12,17 @@
 # (android/app/build.gradle.kts: 4.36.2 <-> 36.2). engine/scripts/gen-platform-protos.sh
 # skips binding regeneration on any other version. CI reads this pin everywhere:
 # .github/actions/setup-protoc (which holds the per-platform digests — move them
-# with it) and web.yml / chromeos-build.yml through mise-action.
+# with it) and web.yml / chromeos-build.yml / extension-build.yml through mise-action.
 protoc = "36.2"
 # Must equal swift-protobuf in macos/Package.resolved: its output is committed and
 # CI only checks the Swift bindings structurally. macOS only, it builds with Swift.
 # Keep it below protoc: this package installs a protoc of its own, and the earlier
 # entry wins on PATH.
 "spm:apple/swift-protobuf" = { version = "1.39.0", os = ["macos"] }
-# Recorded in .gitleaks-scanned; an incremental scan refuses any other version.
+# Read by .github/workflows/secret-scan.yml (with its digest table) and recorded
+# in .gitleaks-scanned; an incremental scan refuses any other version.
 gitleaks = "8.30.1"
-# The version .github/workflows/codegen-lint.yml lints with.
+# Read by .github/workflows/codegen-lint.yml (with its digest table).
 swiftformat = "0.63.0"
 # make linux-check's cross build of the engine (linux/Makefile), and the web
 # build's wasm32 C compiler and archiver for SQLite (web/Makefile).
@@ -39,7 +40,8 @@ uv = "0.11.32"
 "pipx:fonttools" = { version = "4.63.0", extras = "woff" }
 # JavaScript format + lint for web/.
 biome = "2.6.5"
-# Match CI's Node major; makes node, npm and npx available without shell activation.
+# Match CI's Node major (checked against actions/setup-node by
+# tools/ci_tool_versions.py); makes node, npm and npx available without shell activation.
 node = "22"
 
 # Deliberately not pinned: python (>= 3.13). A pin here would shadow the

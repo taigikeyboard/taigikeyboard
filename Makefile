@@ -19,7 +19,7 @@ SHELL := /usr/bin/env sh
 .DEFAULT_GOAL := help
 
 .PHONY: build protos ios-libs android-libs macos-libs test test-crate test-changed doc dict dogfood e2e help \
-        fmt lint lint-ps1 lint-rust-toolchain lint-swiftui-literals lint-agent-rule-paths lint-doc-paths lint-i18n hooks scan-secrets scan-secrets-full scan-private scan-branch \
+        fmt lint lint-ps1 lint-rust-toolchain lint-swiftui-literals lint-agent-rule-paths lint-doc-paths lint-i18n lint-ci-tool-versions hooks scan-secrets scan-secrets-full scan-private scan-branch \
         i18n i18n-test contributors \
         desktop-release desktop-patch desktop-announce release-mobile version-mobile version-desktop \
         windows-check windows-release desktop-check linux-check macos-rust-check web-check web-serve web-e2e \
@@ -295,8 +295,10 @@ release-mobile:
 #           (lint-doc-paths; tools/doc_paths.py says why).
 #   i18n    generated artifacts match i18n/*.json and validation passes
 #           (lint-i18n; tools/i18n/check.py).
+#   CI      workflow/action tool pins and .gitleaks-scanned match mise.toml
+#           (lint-ci-tool-versions; tools/ci_tool_versions.py says why).
 # CI runs the same checks: engine.yml, desktop-shared.yml, macos.yml, web.yml, codegen-lint.yml,
-# android.yml, agent-rule-paths.yml, doc-paths.yml on pull requests; linux-build.yml nightly.
+# android.yml, agent-rule-paths.yml, doc-paths.yml, ci-tool-versions.yml on pull requests; linux-build.yml nightly.
 RUST_WORKSPACES := engine desktop windows linux macos
 
 fmt:
@@ -305,7 +307,7 @@ fmt:
 	swiftformat ios macos
 	cd android && ./gradlew spotlessApply
 
-lint: lint-ps1 lint-rust-toolchain lint-swiftui-literals lint-agent-rule-paths lint-doc-paths lint-i18n
+lint: lint-ps1 lint-rust-toolchain lint-swiftui-literals lint-agent-rule-paths lint-doc-paths lint-i18n lint-ci-tool-versions
 	for ws in $(RUST_WORKSPACES); do cargo fmt --all --check --manifest-path $$ws/Cargo.toml || exit 1; done
 	cargo clippy --manifest-path $(ENGINE)/Cargo.toml --workspace --all-targets --locked -- -D warnings
 	cargo clippy --manifest-path desktop/Cargo.toml --workspace --all-targets --locked -- -D warnings
@@ -331,6 +333,9 @@ lint-doc-paths:
 
 lint-i18n:
 	python3 tools/i18n/check.py
+
+lint-ci-tool-versions:
+	python3 tools/ci_tool_versions.py
 
 lint-ps1:
 	@perl -e 'my @cmd = (-d ".jj" && system("command -v jj >/dev/null 2>&1") == 0) ? ("jj", "--no-pager", "--color=never", "--quiet", "file", "list", "-T", q{path ++ "\0"}, "--", "root-glob:**/*.ps1") : qw(git ls-files -z -- *.ps1); open my $$ls, "-|", @cmd or die $$!; my @files = do { local $$/ = "\0"; map { chomp; $$_ } <$$ls> }; close $$ls or die "@cmd failed\n"; my (%seen, $$bad); for my $$f (@files) { next unless length($$f) && !$$seen{$$f}++ && -f $$f; open my $$fh, "<:raw", $$f or die "$$f: $$!\n"; my $$n = 0; while (<$$fh>) { $$n++; if (/[^\t\r\n\x20-\x7e]/) { print "$$f:$$n: non-ASCII byte (Windows PowerShell 5.1 reads BOM-less scripts as ANSI)\n"; $$bad = 1 } } } exit($$bad ? 1 : 0)'

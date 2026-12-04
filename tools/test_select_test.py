@@ -230,13 +230,45 @@ class PlatformSelectionTests(SelectorTestCase):
         self.assertEqual(set(selection.commands), {"engine", "desktop", "web"})
 
     def test_web_paths_select_the_web_gate(self) -> None:
-        for path in ("web/Makefile", "web/tests/smoke.test.mjs", "mise.toml"):
+        for path in ("web/Makefile", "web/tests/smoke.test.mjs"):
             selection = self.select(path)
 
             self.assertEqual(set(selection.commands), {"web"}, path)
             self.assertEqual(
                 self.runs(selection, "web"), ["make web-check", "make web-e2e"]
             )
+
+    def test_ci_tool_version_paths_select_the_version_gate(self) -> None:
+        mise_selection = self.select("mise.toml")
+        self.assertEqual(set(mise_selection.commands), {"web", "python"})
+        self.assertEqual(
+            mise_selection.commands["python"],
+            [test_select.PYTHON_SUITES["ci-tool-versions"]],
+        )
+
+        for path in (
+            ".gitleaks-scanned",
+            ".github/workflows/secret-scan.yml",
+            ".github/actions/setup-protoc/action.yml",
+        ):
+            with self.subTest(path=path):
+                selection = self.select(path)
+                self.assertEqual(
+                    selection.commands,
+                    {"python": [test_select.PYTHON_SUITES["ci-tool-versions"]]},
+                )
+                self.assertEqual(selection.unmapped, [])
+
+        script_selection = self.select("tools/ci_tool_versions.py")
+        self.assertEqual(
+            script_selection.commands,
+            {
+                "python": [
+                    test_select.PYTHON_SUITES["tools"],
+                    test_select.PYTHON_SUITES["ci-tool-versions"],
+                ]
+            },
+        )
 
     def test_engine_crate_web_links_selects_the_web_gate(self) -> None:
         selection = self.select("engine/mmap-host/src/registry.rs")

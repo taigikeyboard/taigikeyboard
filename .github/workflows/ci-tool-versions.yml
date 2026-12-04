@@ -1,0 +1,59 @@
+name: CI tool versions
+
+# Workflows, composite actions and .gitleaks-scanned must stay in sync with
+# mise.toml (tools/ci_tool_versions.py): swiftformat, gitleaks, protoc,
+# actions/setup-node, and scoped jdx/mise-action install_args. Reads files
+# only; seconds.
+on:
+  pull_request:
+    paths:
+      - 'Makefile'
+      - 'mise.toml'
+      - '.gitleaks-scanned'
+      - '.github/actions/**'
+      - '.github/workflows/**'
+      - 'tools/ci_tool_versions*'
+      - 'tools/mise-path-prefix.sh'
+  push:
+    branches: [main]
+    paths:
+      - 'Makefile'
+      - 'mise.toml'
+      - '.gitleaks-scanned'
+      - '.github/actions/**'
+      - '.github/workflows/**'
+      - 'tools/ci_tool_versions*'
+      - 'tools/mise-path-prefix.sh'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-tool-versions-${{ github.event_name }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  versions:
+    name: CI tool pins match mise.toml
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            Makefile
+            mise.toml
+            .gitleaks-scanned
+            .github/actions/
+            .github/workflows/
+            tools/ci_tool_versions*.py
+            tools/mise-path-prefix.sh
+          sparse-checkout-cone-mode: false
+
+      - name: Gate unit tests
+        working-directory: tools
+        run: python3 -m unittest ci_tool_versions_test
+
+      - name: make lint-ci-tool-versions
+        run: make lint-ci-tool-versions

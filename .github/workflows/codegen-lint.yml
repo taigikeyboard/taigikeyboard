@@ -67,12 +67,6 @@ concurrency:
   group: checks-${{ github.event_name }}-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
-env:
-  # The version the maintainer's machine runs. Rules change between releases,
-  # so an unpinned lint would disagree with `swiftformat ios macos` locally.
-  SWIFTFORMAT_VERSION: 0.63.0
-  SWIFTFORMAT_SHA256: b4a3cbb8c852a0baaf9adf853e221ff1dabf921a3d8957a602e0bda3af8470f1
-
 jobs:
   rust-toolchain:
     name: one pinned Rust version
@@ -141,12 +135,24 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Install swiftformat ${{ env.SWIFTFORMAT_VERSION }}
+      # The version is mise.toml's `swiftformat` (rules change between releases,
+      # so local `swiftformat ios macos` and CI must agree). SwiftFormat publishes
+      # no checksum file, so this table pins the release asset's SHA-256:
+      #   gh api repos/nicklockwood/SwiftFormat/releases/tags/<version> \
+      #     --jq '.assets[] | select(.name == "swiftformat_linux.zip") | "\(.name) \(.digest)"'
+      - name: Install swiftformat
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          curl -sSfL --retry 5 --retry-all-errors --retry-delay 10 -H "Authorization: Bearer ${{ github.token }}" -o "$RUNNER_TEMP/swiftformat.zip" \
-            "https://github.com/nicklockwood/SwiftFormat/releases/download/${SWIFTFORMAT_VERSION}/swiftformat_linux.zip"
-          echo "${SWIFTFORMAT_SHA256}  $RUNNER_TEMP/swiftformat.zip" | sha256sum -c -
+          version="$(sed -n 's/^swiftformat = "\(.*\)"$/\1/p' mise.toml)"
+          case "$version" in
+            0.63.0) sha=b4a3cbb8c852a0baaf9adf853e221ff1dabf921a3d8957a602e0bda3af8470f1 ;;
+            *) echo "::error::no swiftformat digest for '$version' — update the digest table in .github/workflows/codegen-lint.yml"; exit 1 ;;
+          esac
+          curl -sSfL --retry 5 --retry-all-errors --retry-delay 10 -H "Authorization: Bearer $GH_TOKEN" -o "$RUNNER_TEMP/swiftformat.zip" \
+            "https://github.com/nicklockwood/SwiftFormat/releases/download/$version/swiftformat_linux.zip"
+          echo "$sha  $RUNNER_TEMP/swiftformat.zip" | sha256sum -c -
           mkdir -p "$RUNNER_TEMP/bin"
           unzip -q "$RUNNER_TEMP/swiftformat.zip" -d "$RUNNER_TEMP/bin"
           mv "$RUNNER_TEMP/bin/swiftformat_linux" "$RUNNER_TEMP/bin/swiftformat"
@@ -188,7 +194,7 @@ jobs:
           bash engine/scripts/gen-platform-protos.sh --java-only
           if [ -n "$(git status --porcelain -- "$java_dir")" ]; then
             git status --short -- "$java_dir"
-            echo "::error::Java protobuf bindings are stale — run \`make protos\` (protoc 36.2) and commit the result."
+            echo "::error::Java protobuf bindings are stale — run \`make protos\` ($(protoc --version)) and commit the result."
             exit 1
           fi
 
