@@ -85,7 +85,6 @@ Canonical: `docs/BUILDING.md` §4–5; rationale and timings: `docs/architecture
 
 - Code, comments and docs in **English**. Living docs name UI labels by their i18n `en` value. CJK only for Taigi content (phonetic / Hanji examples, test data, proper names of dictionaries and fonts). Dated snapshots (`docs/reports/**`, `docs/releases/**`) are frozen.
 - Conventional Commits `type(scope): subject`; one PR per logical change; say which platforms you built and tested.
-- `changelog/` is edited only at release time.
 - No personal identifiers in tracked files, commits or PRs (`CONTRIBUTING.md` § Secrets).
 
 ## References

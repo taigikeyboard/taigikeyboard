@@ -24,7 +24,7 @@ What a reviewer — human or coding agent, whatever the tool — checks in a Tai
 
 The last four are the gates themselves: a diff that edits the check judging it is High.
 
-A diff with numeric / geometry fidelity risk (unit conversion, wide caller surface) is High whatever its paths (`docs/contributing/known-pitfalls.md` § Review and device gates).
+A diff with numeric / geometry fidelity risk (unit conversion, wide caller surface) is High whatever its paths (`docs/architecture/incident-log.md`, PR #227).
 
 ## Skip
 
