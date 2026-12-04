@@ -14,6 +14,10 @@ export PATH := $(shell sh tools/mise-path-prefix.sh)$(HOME)/.cargo/bin:$(PATH)
 # go through the shell, which reads the exported PATH; this one is still sh.
 SHELL := /usr/bin/env sh
 
+# Quiet test output by default (`VERBOSE=1` restores full per-test output).
+VERBOSE ?=
+CARGO_TEST_FLAGS := $(if $(filter-out 0 false no,$(VERBOSE)),,-q)
+
 # A bare `make` prints the target list; it used to run `build`, which needs macOS
 # with every toolchain installed (docs/BUILDING.md).
 .DEFAULT_GOAL := help
@@ -70,13 +74,13 @@ macos-libs:
 	cd $(ENGINE) && bash scripts/build-macos-xcframework.sh
 
 test:
-	cd $(ENGINE) && cargo test --workspace
+	cd $(ENGINE) && cargo test $(CARGO_TEST_FLAGS) --workspace
 
 # Per-crate scoped test: run only the crates a change touches.
 # Usage: make test-crate CRATE=phonetics
 test-crate:
 	@if [ -z "$(CRATE)" ]; then echo "Usage: make test-crate CRATE=<name>"; exit 2; fi
-	cd $(ENGINE) && cargo test -p "$(CRATE)"
+	cd $(ENGINE) && cargo test $(CARGO_TEST_FLAGS) -p "$(CRATE)"
 
 # Run only the gates this branch's changes need: tools/test_select.py maps every
 # path changed since BASE (default: merge-base with jj trunk(), upstream/main, or
@@ -169,7 +173,7 @@ desktop-check:
 # `make build` rebuilt the archive. Plain fmt, never `--all`: `--all` also
 # checks path dependencies, i.e. the engine crates.
 macos-rust-check:
-	cargo test --manifest-path macos/Cargo.toml --workspace --locked
+	cargo test $(CARGO_TEST_FLAGS) --manifest-path macos/Cargo.toml --workspace --locked
 	cargo clippy --manifest-path macos/Cargo.toml --workspace --all-targets --locked -- -D warnings
 	cargo fmt --check --manifest-path macos/Cargo.toml
 
@@ -391,7 +395,7 @@ update-submodules:
 	@git submodule status
 
 help:
-	@echo "Build and test (commands per platform: docs/BUILDING.md)"
+	@echo "Build and test (commands per platform: docs/BUILDING.md; VERBOSE=1 restores full per-test output)"
 	@echo "  make test               cargo test --workspace (engine, includes doctests)"
 	@echo "  make test-crate CRATE=<name>  cargo test for one engine crate"
 	@echo "  make test-changed [BASE=<ref>] [PLATFORM=engine,macos]  Only the gates the branch's changes need"

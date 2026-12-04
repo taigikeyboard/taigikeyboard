@@ -13,6 +13,10 @@
 
 export PATH := $(HOME)/.cargo/bin:$(PATH)
 
+# Quiet test output by default (`VERBOSE=1` restores full per-test output).
+VERBOSE ?=
+CARGO_TEST_FLAGS := $(if $(filter-out 0 false no,$(VERBOSE)),,-q)
+
 .PHONY: help i18n-check test check-gnu check-msvc check-dll check-box check fmt lint build install uninstall reload release clean
 
 # Crates with no C dependency: these are the ones the MSVC target can be
@@ -33,7 +37,7 @@ help:
 	@echo "Windows input method — dev loop"
 	@echo ""
 	@echo "  make check       - The gate: i18n check + native tests + gnu clippy + msvc check + check-box"
-	@echo "  make test        - Native tests for the host-testable crates"
+	@echo "  make test        - Native tests for the host-testable crates (VERBOSE=1 for full per-test output)"
 	@echo "  make check-gnu   - clippy -D warnings, full graph, target x86_64-pc-windows-gnu"
 	@echo "  make check-msvc  - cargo check for the C-free crates, targets x86_64 + aarch64-pc-windows-msvc"
 	@echo "  make check-dll   - GNU release link of TaigiKeyboard.dll + export-table check (W13)"
@@ -55,7 +59,7 @@ i18n-check:
 	python3 ../tools/i18n/check.py
 
 test: i18n-check
-	cargo test $(HOST_TESTABLE)
+	cargo test $(CARGO_TEST_FLAGS) $(HOST_TESTABLE)
 
 check-gnu:
 	cargo clippy --workspace --all-targets --target x86_64-pc-windows-gnu -- -D warnings
@@ -82,7 +86,7 @@ check-dll:
 # `windows-reactor-setup` refuses every target but MSVC, so there is no gnu
 # exe to build any more (the old `check-exe` went with eframe at W17-C).
 check-box:
-	bash scripts/check-box.sh
+	VERBOSE=$(if $(filter-out 0 false no,$(VERBOSE)),1,) bash scripts/check-box.sh
 
 check: test check-gnu check-msvc check-dll check-box
 	cargo fmt -- --check

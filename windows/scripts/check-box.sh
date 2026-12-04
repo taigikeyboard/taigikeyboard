@@ -80,6 +80,12 @@ remote_url="$(git -C "$REPO_DIR" config --get remote.origin.url)"
 [[ -n "$remote_url" ]] || fail "no remote.origin.url"
 case "$remote_url$BOX_REPO" in *"'"*) fail "a single quote in the remote URL or box path would break the remote command" ;; esac
 
+cargo_test_flag="-q"
+case "${VERBOSE:-}" in
+    ""|0|false|no) ;;
+    *) cargo_test_flag="" ;;
+esac
+
 # One PowerShell line (the box's ssh shell); `;` separates, each step fails
 # the whole run. Whether the SHA is pushed is decided ON THE BOX from a fresh
 # fetch of every branch (Codex: local remote-tracking refs can be stale both
@@ -91,7 +97,7 @@ remote+="; if (-not (git -C '$BOX_REPO' branch -r --contains $sha)) { Write-Erro
 remote+="; git -C '$BOX_REPO' checkout -q --detach $sha; if (\$LASTEXITCODE -ne 0) { exit 1 }"
 remote+="; Set-Location '$BOX_REPO/windows'"
 remote+="; cargo clippy -p taigi-windows-settings -p taigi-windows-platform --all-targets -- -D warnings; if (\$LASTEXITCODE -ne 0) { exit 1 }"
-remote+="; cargo test -p taigi-windows-settings -p taigi-windows-platform; if (\$LASTEXITCODE -ne 0) { exit 1 }"
+remote+="; cargo test${cargo_test_flag:+ $cargo_test_flag} -p taigi-windows-settings -p taigi-windows-platform; if (\$LASTEXITCODE -ne 0) { exit 1 }"
 # The settings exe only links here: its UI is WinUI 3, and the setup crate
 # refuses every target but MSVC. This replaces the gnu `check-exe` that
 # went with eframe at the W17-C cutover. Dev profile: the gate proves the
