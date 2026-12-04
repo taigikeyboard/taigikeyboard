@@ -88,13 +88,17 @@ define refuse_unpackageable
 	@if [ "$(INSTALL_FONTS)" = 0 ]; then echo "error: deb / rpm / arch always carry the bundled typefaces; INSTALL_FONTS=0 is for make install" >&2; exit 1; fi
 endef
 
+# Quiet test output by default (`VERBOSE=1` restores full per-test output).
+VERBOSE ?=
+CARGO_TEST_FLAGS := $(if $(filter-out 0 false no,$(VERBOSE)),,-q)
+
 .PHONY: help i18n-check test lint check-target check check-cpp fmt build build-fcitx5 install install-common install-ibus install-fcitx5 uninstall component deb rpm arch run-engine run-settings clean
 
 help:
 	@echo "Linux input method — dev loop"
 	@echo ""
 	@echo "  make check           - The gate: i18n check + native tests + clippy + cross build + fmt --check"
-	@echo "  make test            - Native tests for the workspace"
+	@echo "  make test            - Native tests for the workspace (VERBOSE=1 for full per-test output)"
 	@echo "  make lint            - clippy -D warnings, all targets, native"
 	@echo "  make check-target    - Build the engine for $(LINUX_TARGETS) (cargo zigbuild on macOS)"
 	@echo "  make check-cpp       - Syntax-check the Fcitx5 addon against ../references/fcitx5 headers (macOS host; skipped when the clone is absent)"
@@ -120,7 +124,7 @@ i18n-check:
 	python3 ../tools/i18n/check.py
 
 test: i18n-check
-	cargo test --workspace
+	cargo test $(CARGO_TEST_FLAGS) --workspace
 
 lint:
 	cargo clippy --workspace --all-targets -- -D warnings

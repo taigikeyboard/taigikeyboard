@@ -452,6 +452,50 @@ sys.exit(2)
         self.assertEqual(res.returncode, 0, res.stderr)
         self.assertEqual(res.stdout.strip(), self._git(repo, "rev-parse", "HEAD"))
 
+    def test_cargo_test_flag_defaults_to_quiet_and_respects_verbose(self) -> None:
+        repo = self.temporary_directory()
+        self._init_git_repo(repo)
+        self._git(repo, "remote", "add", "origin", "https://example.com/taigi.git")
+        script_copy = repo / "windows" / "scripts" / "check-box.sh"
+        script_copy.parent.mkdir(parents=True)
+        script_copy.write_text(CHECK_BOX.read_text(encoding="utf-8"), encoding="utf-8")
+
+        bin_dir = self.temporary_directory() / "bin"
+        bin_dir.mkdir()
+        captured_path = self.temporary_directory() / "ssh-cmd.txt"
+        fake_ssh = bin_dir / "ssh"
+        fake_ssh.write_text(
+            f"""#!/usr/bin/env python3
+import pathlib, sys
+pathlib.Path({str(captured_path)!r}).write_text(sys.argv[-1], encoding="utf-8")
+""",
+            encoding="utf-8",
+        )
+        fake_ssh.chmod(fake_ssh.stat().st_mode | stat.S_IEXEC)
+
+        for verbose_value, expected_fragment in (
+            (None, "cargo test -q -p taigi-windows-settings -p taigi-windows-platform"),
+            ("0", "cargo test -q -p taigi-windows-settings -p taigi-windows-platform"),
+            ("1", "cargo test -p taigi-windows-settings -p taigi-windows-platform"),
+        ):
+            with self.subTest(verbose=verbose_value):
+                env = self._env_with_bin(bin_dir)
+                if verbose_value is None:
+                    env.pop("VERBOSE", None)
+                else:
+                    env["VERBOSE"] = verbose_value
+                res = subprocess.run(
+                    ["bash", str(script_copy)],
+                    capture_output=True,
+                    text=True,
+                    env=env,
+                )
+                self.assertEqual(res.returncode, 0, res.stderr)
+                remote = captured_path.read_text(encoding="utf-8")
+                self.assertIn(expected_fragment, remote)
+                if verbose_value == "1":
+                    self.assertNotIn("cargo test -q", remote)
+
 
 if __name__ == "__main__":
     unittest.main()
