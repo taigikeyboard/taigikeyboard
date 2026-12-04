@@ -32,7 +32,13 @@ extension TaigiInputController {
         if backend.isComposing(sessionToken) {
             // The commit moves the caret; whatever it earns re-arms.
             armedAutoSpaceCaret = nil
-            send(client: client, armedSwap: nil) { backend.commitForSymbolPicker(in: $0) }
+            let composingArm = composingAutoSpaceCaret
+            let result = sendOutcome(
+                client: client,
+                armedSwap: composingArm,
+                isComposing: true,
+            ) { backend.commitForSymbolPicker(in: $0) }
+            updateComposingAutoSpaceCaret(wasComposing: true, idleArm: nil, wroteText: result.wroteText)
             guard !backend.isComposing(sessionToken) else { return }
         }
         presentSymbolPicker(in: client)

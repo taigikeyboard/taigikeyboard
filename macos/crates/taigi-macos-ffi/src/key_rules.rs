@@ -9,7 +9,9 @@
 //! read for its one answer and never installed, so the key path keeps what
 //! the last session request carried, a panic here included.
 
-use taigi_desktop_core::composing::{pass_through_may_swap, symbol_may_swap};
+use taigi_desktop_core::composing::{
+    composing_key_may_swallow, pass_through_may_swap, symbol_may_swap,
+};
 use taigi_desktop_core::keys::{
     evaluate_press, shortcut_labels, tps_keyboard_rows, ChordRejection, ComposingAction,
     ComposingKeyBindings, ComposingKeyChord, RecorderOutcome, RecorderTier, SymbolPickerIntent,
@@ -174,18 +176,22 @@ fn symbol_picker_key(
     })
 }
 
-/// Whether a pass-through key would consume an armed auto space under
-/// `snapshot` (`pass_through_may_swap`) — asked before Swift makes the
-/// client checks.
+/// Whether a pass-through or composing key would consume an armed auto space
+/// under `snapshot` (`pass_through_may_swap` / `composing_key_may_swallow`) —
+/// asked before Swift makes the client checks.
 fn pass_through_swap(
     request: &PassThroughSwapRequest,
     snapshot: Option<&SettingsSnapshot>,
 ) -> Result<PassThroughSwapReply, Refusal> {
     let event = request.event.as_ref().ok_or(Refusal::Missing("event"))?;
     let document = document(snapshot)?;
-    Ok(PassThroughSwapReply {
-        may_swap: pass_through_may_swap(&key_translation::snapshot(event), &document),
-    })
+    let key = key_translation::snapshot(event);
+    let may_swap = if request.is_composing {
+        composing_key_may_swallow(&key, request.is_list_on_screen, &document, DESKTOP_PLATFORM)
+    } else {
+        pass_through_may_swap(&key, &document)
+    };
+    Ok(PassThroughSwapReply { may_swap })
 }
 
 /// Whether a symbol picked from the symbol picker would take an armed auto
@@ -615,7 +621,27 @@ mod tests {
 
     fn may_swap(event: KeyEvent, entries: Vec<crate::proto::SettingEntry>) -> bool {
         pass_through_swap(
-            &PassThroughSwapRequest { event: Some(event) },
+            &PassThroughSwapRequest {
+                event: Some(event),
+                ..Default::default()
+            },
+            Some(&SettingsSnapshot { entries }),
+        )
+        .expect("answered")
+        .may_swap
+    }
+
+    fn may_composing_swallow(
+        event: KeyEvent,
+        is_list_on_screen: bool,
+        entries: Vec<crate::proto::SettingEntry>,
+    ) -> bool {
+        pass_through_swap(
+            &PassThroughSwapRequest {
+                event: Some(event),
+                is_composing: true,
+                is_list_on_screen,
+            },
             Some(&SettingsSnapshot { entries }),
         )
         .expect("answered")
@@ -674,18 +700,68 @@ mod tests {
         assert!(!may_swap(key_event(" ", SHIFT, None), vec![auto_space()]));
         assert!(!may_swap(key_event(" ", CONTROL, None), vec![auto_space()]));
         assert_eq!(
-            pass_through_swap(&PassThroughSwapRequest { event: None }, None),
+            pass_through_swap(
+                &PassThroughSwapRequest {
+                    event: None,
+                    ..Default::default()
+                },
+                None
+            ),
             Err(Refusal::Missing("event"))
         );
         assert_eq!(
             pass_through_swap(
                 &PassThroughSwapRequest {
-                    event: Some(key_event(",", 0, None))
+                    event: Some(key_event(",", 0, None)),
+                    ..Default::default()
                 },
                 None
             ),
             Err(Refusal::Missing("settings"))
         );
+
+        // INVARIANT_AUTO_SPACE_SWALLOW_LEADING_HYPHEN: mid-composition pre-IPC gate
+        // fires only on committing keys while spacing is active.
+        assert!(!may_composing_swallow(
+            key_event("\r", 0, None),
+            false,
+            vec![]
+        ));
+        assert!(may_composing_swallow(
+            key_event("\r", 0, None),
+            false,
+            vec![auto_space()]
+        ));
+        assert!(may_composing_swallow(
+            key_event(" ", 0, None),
+            true,
+            vec![auto_space()]
+        ));
+        assert!(may_composing_swallow(
+            key_event(" ", 0, None),
+            false,
+            vec![auto_space()]
+        ));
+        assert!(may_composing_swallow(
+            key_event(" ", 0, None),
+            false,
+            vec![auto_space(), tps()]
+        ));
+        assert!(may_composing_swallow(
+            key_event("?", SHIFT, None),
+            false,
+            vec![auto_space()]
+        ));
+        assert!(!may_composing_swallow(
+            key_event("a", 0, None),
+            false,
+            vec![auto_space()]
+        ));
+        assert!(!may_composing_swallow(
+            key_event("\u{1B}", 0, None),
+            false,
+            vec![auto_space()]
+        ));
     }
 
     fn picker(

@@ -296,6 +296,10 @@ message SessionReply {
   repeated Effect effects = 3;
   // The session owns the engine and a composition is running.
   bool is_composing = 4;
+  // True when `is_composing` and the open composition's first raw segment
+  // starts with ASCII `-` (`Preedit.opens_with_hyphen`), so Swift only checks
+  // the client before a committing key mid-composition.
+  bool composition_opens_with_hyphen = 5;
 }
 
 message Effect {
@@ -602,13 +606,18 @@ enum SymbolPickerAction {
   SYMBOL_PICKER_ACTION_CLOSE_AND_PASS_THROUGH = 3;
 }
 
-// Whether a key passed through outside a composition would take the place
-// of an armed auto space, read under the settings snapshot this request must
-// carry (`pass_through_may_swap`): what Swift asks before it makes the
-// swap's client checks for a Key request's `PanelState.swap_available`.
+// Whether a key would consume an armed auto space, read under the settings
+// snapshot this request must carry:
+// - When `is_composing` is false (`pass_through_may_swap`): an idle Space
+//   swallow or attaching-punctuation swap before `KeyRequest.PanelState`.
+// - When `is_composing` is true (`composing_key_may_swallow`): a committing
+//   key that would finalize a leading-hyphen composition and swallow its
+//   preceding auto-inserted space.
 // Refused without an event or a snapshot.
 message PassThroughSwapRequest {
   KeyEvent event = 1;
+  bool is_composing = 2;
+  bool is_list_on_screen = 3;
 }
 
 message PassThroughSwapReply {

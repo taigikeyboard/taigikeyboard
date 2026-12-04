@@ -43,6 +43,19 @@ extension TaigiInputController {
         return preceding.string == " "
     }
 
+    /// The client half of swallowing a preceding auto-inserted space when a
+    /// leading-hyphen composition commits (`tsia̍h ` + `--ah` → `tsia̍h--ah `):
+    /// `markedRange()` must still open right where the armed space ended, and
+    /// the character immediately before it must still be `" "`.
+    @MainActor
+    static func canSwallowAutoSpaceBeforeMarkedText(armedAt armedCaret: Int, in client: IMKTextInput) -> Bool {
+        guard armedCaret > 0 else { return false }
+        let marked = client.markedRange()
+        guard marked.location == armedCaret else { return false }
+        guard let preceding = client.attributedSubstring(from: autoSpaceRange(armedAt: armedCaret)) else { return false }
+        return preceding.string == " "
+    }
+
     /// The auto space in front of an arm: what the swap checks and what it
     /// replaces.
     static func autoSpaceRange(armedAt armedCaret: Int) -> NSRange {
