@@ -44,6 +44,7 @@ protocol ShortcutActionTarget: AnyObject {
 @MainActor
 protocol InputSessionTarget: ShortcutActionTarget {
     func takeInputOwnership()
+    func suspendForExternalInputSource()
 }
 
 /// Which input session is focused — the one that drives the process's one
@@ -77,11 +78,17 @@ final class ComposingSessionCoordinator {
     /// activate after the text field that continues receiving key events.
     private var activeSessions: [ActiveSession] = []
 
+    /// Whether TaigiKeyboard is currently the system-selected keyboard input
+    /// source. Starts `true` so unit tests that drive sessions directly
+    /// without an `InputSourceObserver` see normal ownership semantics.
+    private(set) var isOwnInputSourceSelected = true
+
     var hasActiveOwner: Bool {
         activeSessions.contains { $0.token == currentOwner && $0.target != nil }
     }
 
     func registerActiveSession(_ target: any InputSessionTarget, for token: ComposingSessionToken) {
+        isOwnInputSourceSelected = true
         activeSessions.removeAll { $0.token == token || $0.target == nil }
         activeSessions.append(ActiveSession(token: token, target: target))
     }
@@ -94,10 +101,38 @@ final class ComposingSessionCoordinator {
     /// A sole waiting controller can resume its panels and shortcuts before
     /// the first key; with several, key delivery must resolve the ambiguity.
     func resumeWaitingSession() {
-        guard !hasActiveOwner else { return }
+        guard isOwnInputSourceSelected, !hasActiveOwner else { return }
         activeSessions.removeAll { $0.target == nil }
         guard activeSessions.count == 1 else { return }
         activeSessions[0].target?.takeInputOwnership()
+    }
+
+    /// Handles `kTISNotifySelectedKeyboardInputSourceChanged`.
+    ///
+    /// When the user switches away to another input source without IMK calling
+    /// `deactivateServer`, the current owner is suspended (composition
+    /// finished, panels hidden, engine released, global hotkeys disarmed) while
+    /// keeping active sessions eligible so returning without `activateServer`
+    /// resumes cleanly.
+    func inputSourceDidChange(isOwnSourceSelected: Bool) {
+        isOwnInputSourceSelected = isOwnSourceSelected
+        if isOwnSourceSelected {
+            resumeWaitingSession()
+            return
+        }
+        activeSessions.removeAll { $0.target == nil }
+        if let owner = currentOwner {
+            if let ownerTarget = activeSessions.first(where: { $0.token == owner })?.target {
+                Self.logger.notice("input source left — suspending session=\(owner.value)")
+                ownerTarget.suspendForExternalInputSource()
+            } else {
+                Self.logger.notice("input source left — clearing dead owner session=\(owner.value)")
+                currentOwner = nil
+                clearShortcutTarget()
+            }
+        } else {
+            clearShortcutTarget()
+        }
     }
 
     /// The controller the shortcut hotkeys act through, valid only while its
@@ -128,6 +163,7 @@ final class ComposingSessionCoordinator {
     /// taking focus) with the composition intact.
     @discardableResult
     func claim(_ owner: ComposingSessionToken) -> Bool {
+        isOwnInputSourceSelected = true
         guard currentOwner != owner else {
             Self.logger.notice("claim retained session=\(owner.value)")
             return false

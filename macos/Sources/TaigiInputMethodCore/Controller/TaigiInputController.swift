@@ -386,6 +386,7 @@ public final class TaigiInputController: IMKInputController {
     func takeInputOwnership() {
         guard isSessionActive else { return }
         backend.activate(sessionToken, settings: settings)
+        applyKeyboardLayout()
         ComposingSessionCoordinator.shared.registerShortcutTarget(self, for: sessionToken)
         candidatePresenter.hideForHandover()
         isCandidateListOnScreen = false
@@ -546,7 +547,8 @@ public final class TaigiInputController: IMKInputController {
     /// including printable keys our composing classifier passes through.
     @MainActor
     private func applyKeyboardLayout() {
-        guard isSessionActive, let client = lastClient else { return }
+        guard isSessionActive, ComposingSessionCoordinator.shared.isOwnInputSourceSelected, let client = lastClient
+        else { return }
         let layout: KeyboardLayout = settings.inputMode == .tps ? .qwerty : settings.keyboardLayout
         guard appliedKeyboardLayout != layout else { return }
         client.overrideKeyboard(withKeyboardNamed: layout.inputSourceID)
@@ -1071,6 +1073,34 @@ public final class TaigiInputController: IMKInputController {
         symbolPickerShortcutObservation = nil
         Self.logger.notice("end complete session=\(sessionToken.value) tenure=\(endingTenure)")
         ComposingSessionCoordinator.shared.resumeWaitingSession()
+    }
+
+    /// Suspends the owning session when macOS switches the keyboard input
+    /// source away without delivering `deactivateServer`: commits or clears any
+    /// composition, dismisses every panel, and releases the engine (disarming
+    /// global hotkeys), while keeping `isSessionActive` true so switching back
+    /// without `activateServer` resumes cleanly.
+    @MainActor
+    func suspendForExternalInputSource() {
+        guard isSessionActive, backend.owns(sessionToken) else { return }
+        tenure += 1
+        let suspendingTenure = tenure
+        lastKeyDelivery = nil
+        Self.logger.notice(
+            "suspend begin reason=externalInputSource session=\(sessionToken.value) tenure=\(suspendingTenure) marked=\(isMarkedTextVisible) client=\(lastClient != nil)",
+        )
+        TelexGuidePanel.shared.hide(ownedBy: sessionToken)
+        TpsKeyboardPanel.shared.hide(ownedBy: sessionToken)
+        finishComposition(into: lastClient)
+        guard tenure == suspendingTenure else {
+            Self.logger.notice(
+                "suspend superseded session=\(sessionToken.value) tenure=\(suspendingTenure) currentTenure=\(tenure) owns=\(backend.owns(sessionToken))",
+            )
+            return
+        }
+        appliedKeyboardLayout = nil
+        backend.release(sessionToken, settings: settings)
+        Self.logger.notice("suspend complete session=\(sessionToken.value) tenure=\(suspendingTenure)")
     }
 
     /// Writes whatever is composing into `client` and leaves it with no marked

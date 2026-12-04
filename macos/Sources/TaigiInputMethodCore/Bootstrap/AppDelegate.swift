@@ -10,6 +10,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// events; letting it deallocate leaves a live-looking process that never
     /// receives input.
     private var server: IMKServer?
+    private var inputSourceObserver: InputSourceObserver?
 
     private let logger = DebugLogger(category: "Bootstrap")
 
@@ -91,6 +92,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         ShortcutHotkeys.registerHandlers()
         ComposingSessionCoordinator.shared.shortcutAvailabilityDidChange = ShortcutHotkeys.setEnabled
 
+        let inputSourceObserver = InputSourceObserver { isOwnSourceSelected in
+            ComposingSessionCoordinator.shared.inputSourceDidChange(isOwnSourceSelected: isOwnSourceSelected)
+        }
+        inputSourceObserver.start()
+        self.inputSourceObserver = inputSourceObserver
+
         server = IMKServer(
             name: Bundle.main.infoDictionary?["InputMethodConnectionName"] as? String,
             bundleIdentifier: Bundle.main.bundleIdentifier,
@@ -130,6 +137,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         updateCheckTimer.tolerance = UpdateChecker.checkInterval / 10
         RunLoop.main.add(updateCheckTimer, forMode: .common)
+    }
+
+    func applicationWillTerminate(_: Notification) {
+        inputSourceObserver?.stop()
     }
 
     /// Rebuilds the AppKit UI that reads its text once and keeps a copy.
