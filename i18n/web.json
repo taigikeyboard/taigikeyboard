@@ -163,6 +163,24 @@
         "ja": "教典鬥搜揣"
       }
     },
+    "communityDictionary": {
+      "comment": "Sidebar Other Resources link to the community dictionary site (taigikeyboard.tw/community-dictionary/); the hanji value is that site's own name.",
+      "scope": {
+        "platforms": [
+          "web"
+        ],
+        "surfaces": [
+          "host"
+        ]
+      },
+      "values": {
+        "hanji": "台語群眾辭典",
+        "tailo": "Tâi-gí kûn-tsiòng sû-tián",
+        "poj": "Tâi-gí kûn-chiòng sû-tián",
+        "en": "Taiwanese Community Dictionary",
+        "ja": "台湾語コミュニティ辞典"
+      }
+    },
     "loading": {
       "comment": "Status slot while the engine and the dictionaries load.",
       "scope": {
