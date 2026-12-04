@@ -93,6 +93,12 @@ pub fn standard_tl_settings() -> SettingsDocument {
     doc
 }
 
+fn roman_first_tl_settings() -> SettingsDocument {
+    let mut doc = standard_tl_settings();
+    doc.set_bool(&keys::IS_HANJI_FIRST, false);
+    doc
+}
+
 pub fn capture_probe_snapshot(user_data_dir: &Path, dictionaries_dir: &Path) -> ProbeSnapshot {
     let _ = sync_user_data_workers();
     reset_transient_engine_state();
@@ -479,21 +485,14 @@ pub fn evaluate_corpus_reachability(
         stats.words_checked += 1;
 
         // 1. Query with `digit_tl`.
-        for ch in word.digit_tl.chars() {
-            let _ = sim.step(&SimStep::KeyChar { ch, shift: false });
-        }
-        let digit_pos = sim
-            .buffer
-            .lookup
-            .as_ref()
-            .and_then(|_| word_position(&sim, &target_hanji, &word.display_tl));
-        let top_preview: Vec<String> = sim
-            .buffer
-            .lookup
-            .as_ref()
-            .map(|t| t.cells.iter().take(5).map(|c| c.text.clone()).collect())
-            .unwrap_or_default();
-        let _ = sim.step(&SimStep::Special(SpecialKey::Escape));
+        let (digit_pos, top_preview) = query_reachability_position(
+            &mut sim,
+            user_data_dir,
+            dictionaries_dir,
+            &word.digit_tl,
+            &target_hanji,
+            &word.display_tl,
+        );
 
         match digit_pos {
             Some(0) => {
@@ -549,15 +548,14 @@ pub fn evaluate_corpus_reachability(
             .iter()
             .map(|s| s.toneless_tl.as_str())
             .collect();
-        for ch in toneless.chars() {
-            let _ = sim.step(&SimStep::KeyChar { ch, shift: false });
-        }
-        let toneless_pos = sim
-            .buffer
-            .lookup
-            .as_ref()
-            .and_then(|_| word_position(&sim, &target_hanji, &word.display_tl));
-        let _ = sim.step(&SimStep::Special(SpecialKey::Escape));
+        let (toneless_pos, _) = query_reachability_position(
+            &mut sim,
+            user_data_dir,
+            dictionaries_dir,
+            &toneless,
+            &target_hanji,
+            &word.display_tl,
+        );
 
         match toneless_pos {
             Some(0) => {
@@ -677,8 +675,87 @@ fn word_position(sim: &HostSimulator, hanji: &str, canonical_tl: &str) -> Option
     })
 }
 
+fn hanji_position(sim: &HostSimulator, hanji: &str) -> Option<usize> {
+    (0..sim.state.candidates.len()).find(|&index| {
+        sim.state
+            .candidates
+            .resolve(index, false)
+            .is_some_and(|(candidate, _)| candidate.hanji.as_deref() == Some(hanji))
+    })
+}
+
+/// Checks whether the exact `(hanji, canonical_tl)` pair exists under Roman-first mode,
+/// where identical-Hanji candidates are not merged (#911).
+///
+/// MUST only be called after the outer simulator has closed its active composition
+/// (`Escape`), because `HostSimulator::new` resets the process-wide composing singleton.
+fn roman_first_has_exact_word(
+    user_data_dir: &Path,
+    dictionaries_dir: &Path,
+    input: &str,
+    hanji: &str,
+    canonical_tl: &str,
+) -> bool {
+    let settings = roman_first_tl_settings();
+    let mut roman_sim = HostSimulator::new(user_data_dir, dictionaries_dir, &settings, true);
+    for ch in input.chars() {
+        let _ = roman_sim.step(&SimStep::KeyChar { ch, shift: false });
+    }
+    let found = roman_sim
+        .buffer
+        .lookup
+        .as_ref()
+        .is_some_and(|_| word_position(&roman_sim, hanji, canonical_tl).is_some());
+    let _ = roman_sim.step(&SimStep::Special(SpecialKey::Escape));
+    drop(roman_sim);
+    reset_transient_engine_state();
+    found
+}
+
+fn query_reachability_position(
+    sim: &mut HostSimulator,
+    user_data_dir: &Path,
+    dictionaries_dir: &Path,
+    input: &str,
+    hanji: &str,
+    canonical_tl: &str,
+) -> (Option<usize>, Vec<String>) {
+    for ch in input.chars() {
+        let _ = sim.step(&SimStep::KeyChar { ch, shift: false });
+    }
+    let exact_pos = sim
+        .buffer
+        .lookup
+        .as_ref()
+        .and_then(|_| word_position(sim, hanji, canonical_tl));
+    let merged_hanji_pos = if exact_pos.is_none() {
+        sim.buffer
+            .lookup
+            .as_ref()
+            .and_then(|_| hanji_position(sim, hanji))
+    } else {
+        None
+    };
+    let top_preview: Vec<String> = sim
+        .buffer
+        .lookup
+        .as_ref()
+        .map(|t| t.cells.iter().take(5).map(|c| c.text.clone()).collect())
+        .unwrap_or_default();
+    let _ = sim.step(&SimStep::Special(SpecialKey::Escape));
+
+    let pos = exact_pos.or_else(|| {
+        merged_hanji_pos.filter(|_| {
+            roman_first_has_exact_word(user_data_dir, dictionaries_dir, input, hanji, canonical_tl)
+        })
+    });
+    (pos, top_preview)
+}
+
 #[cfg(test)]
 mod regression_tests {
+    use super::super::corpus::SyllableSpec;
+    use super::super::host::SimulatedClock;
     use super::*;
 
     #[test]
@@ -717,5 +794,137 @@ mod regression_tests {
         let tai3 = word_position(&sim, "代", "tài").expect("dictionary has 代/tài");
         assert_ne!(tai7, tai3);
         assert_eq!(word_position(&sim, "代", "tái"), None);
+    }
+
+    #[test]
+    fn reachability_accommodates_hanji_first_merge_when_roman_first_has_exact_pair() {
+        let env = super::super::acquire_process_env();
+        super::super::reset_all_persistent_state();
+        let settings = standard_tl_settings();
+        let mut sim = HostSimulator::new(env.user_data_dir, env.dictionaries_dir, &settings, true);
+
+        let (ehng_pos, _) = query_reachability_position(
+            &mut sim,
+            env.user_data_dir,
+            env.dictionaries_dir,
+            "e-hng",
+            "下昏",
+            "e-hng",
+        );
+        assert_eq!(ehng_pos, Some(0));
+
+        let (siann_pos, _) = query_reachability_position(
+            &mut sim,
+            env.user_data_dir,
+            env.dictionaries_dir,
+            "siann2-mih",
+            "啥物",
+            "siánn-mih",
+        );
+        assert_eq!(siann_pos, Some(0));
+
+        // Non-existent (hanji, canonical_tl) pair must remain missing even when Hanji appears under another reading.
+        let (bad_tai_pos, _) = query_reachability_position(
+            &mut sim,
+            env.user_data_dir,
+            env.dictionaries_dir,
+            "tai",
+            "代",
+            "tái",
+        );
+        assert_eq!(bad_tai_pos, None);
+
+        let sentence = CorpusSentence {
+            index: 0,
+            hanji: "今仔日下昏食啥物？".to_owned(),
+            tailo: "Kin-á-ji̍t e-hng tsia̍h siánn-mih?".to_owned(),
+            dic_url: "synthetic://hanji-merge".to_owned(),
+            segments: vec![
+                SentenceSegment::Word(EncodedWord {
+                    display_tl: "e-hng".to_owned(),
+                    digit_tl: "e-hng".to_owned(),
+                    syllables: vec![
+                        SyllableSpec {
+                            toneless_tl: "e".to_owned(),
+                            toneless_poj: "e".to_owned(),
+                            tone_digit: None,
+                            khinsiann_before: false,
+                        },
+                        SyllableSpec {
+                            toneless_tl: "hng".to_owned(),
+                            toneless_poj: "hng".to_owned(),
+                            tone_digit: None,
+                            khinsiann_before: false,
+                        },
+                    ],
+                    tps_keys: Vec::new(),
+                }),
+                SentenceSegment::Word(EncodedWord {
+                    display_tl: "siánn-mih".to_owned(),
+                    digit_tl: "siann2-mih".to_owned(),
+                    syllables: vec![
+                        SyllableSpec {
+                            toneless_tl: "siann".to_owned(),
+                            toneless_poj: "siann".to_owned(),
+                            tone_digit: Some(2),
+                            khinsiann_before: false,
+                        },
+                        SyllableSpec {
+                            toneless_tl: "mih".to_owned(),
+                            toneless_poj: "mih".to_owned(),
+                            tone_digit: None,
+                            khinsiann_before: false,
+                        },
+                    ],
+                    tps_keys: Vec::new(),
+                }),
+            ],
+        };
+
+        let mut stats = ReachabilityStats::default();
+        let mut seen_keys = BTreeSet::new();
+        let mut surprises = Vec::new();
+        evaluate_corpus_reachability(
+            env.user_data_dir,
+            env.dictionaries_dir,
+            &sentence,
+            &mut stats,
+            &mut seen_keys,
+            &mut surprises,
+        );
+        assert!(stats.words_checked >= 2);
+        assert_eq!(stats.digit_tl_missing, 0);
+        assert!(surprises.is_empty(), "unexpected surprises: {surprises:?}");
+    }
+
+    #[test]
+    fn learning_monotonicity_promotes_slot1_from_clean_state() {
+        let env = super::super::acquire_process_env();
+        super::super::reset_all_persistent_state();
+
+        let clock = SimulatedClock::from_wall_clock();
+        let t0 = clock.get_ms();
+        clock.advance_ms(60_000);
+        assert!(clock.get_ms() >= t0 + 60_000);
+
+        let mut stats = ReachabilityStats::default();
+        let mut seen_keys = BTreeSet::new();
+        let mut surprises = Vec::new();
+        for reading in ["ho2", "ki5"] {
+            check_learning_monotonicity(
+                env.user_data_dir,
+                env.dictionaries_dir,
+                reading,
+                0,
+                &mut stats,
+                &mut seen_keys,
+                &mut surprises,
+            );
+        }
+        assert_eq!(stats.monotonicity_checks, 2);
+        assert!(
+            surprises.is_empty(),
+            "expected slot-1 picks to promote cleanly: {surprises:?}"
+        );
     }
 }
