@@ -309,6 +309,7 @@ def run_swift_test(
         except KeyboardInterrupt:
             proc.terminate()
             proc.wait()
+            filt.finish(130)
             return 130
 
     code = 128 + (-proc.returncode) if proc.returncode < 0 else proc.returncode

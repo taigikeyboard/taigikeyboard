@@ -9,6 +9,7 @@ import signal
 import sys
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 SCRIPT_PATH = ROOT / "macos" / "scripts" / "run_tests.py"
@@ -359,6 +360,31 @@ class RunSwiftTestSubprocessTests(unittest.TestCase):
         code, out = self._run_py(sig_script)
         self.assertEqual(code, 128 + signal.SIGABRT)
         self.assertIn("Fatal error before abort", out)
+
+    def test_keyboard_interrupt_flushes_active_test_case_before_returning_130(
+        self,
+    ) -> None:
+        class InterruptedLines:
+            def __iter__(self):
+                yield "Test Suite 'All tests' started at 2026-12-05 00:00:00.000.\n"
+                yield "Test Case '-[M.S testHung]' started.\n"
+                yield "still running before Ctrl-C\n"
+                raise KeyboardInterrupt
+
+        fake_proc = mock.MagicMock()
+        fake_proc.stdout = InterruptedLines()
+        fake_proc.__enter__.return_value = fake_proc
+        fake_proc.__exit__.return_value = False
+
+        out = io.StringIO()
+        with mock.patch.object(run_tests.subprocess, "Popen", return_value=fake_proc):
+            code = run_tests.run_swift_test([], out=out)
+
+        self.assertEqual(code, 130)
+        fake_proc.terminate.assert_called_once_with()
+        fake_proc.wait.assert_called_once_with()
+        self.assertIn("testHung]' started.", out.getvalue())
+        self.assertIn("still running before Ctrl-C", out.getvalue())
 
 
 if __name__ == "__main__":
