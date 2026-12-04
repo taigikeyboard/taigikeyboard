@@ -501,13 +501,15 @@ test("the sidebar links fold under their own section", async ({ page }) => {
   await expect(links.first()).toBeHidden();
   await page.getByText("其他資源", { exact: true }).click();
   await expect(links).toHaveText([
-    // trace: web.desktopApp / web.iosApp / web.androidApp hanji (i18n/web.json).
+    // trace: the web.* link keys' hanji (i18n/web.json), in index.html order.
     "台語齒盤電腦版",
     "台語齒盤 iOS",
     "台語齒盤 Android",
     "台語羅馬字轉換器",
     "教典備援網站",
     "教典鬥搜揣",
+    "台語群眾辭典",
+    "台語齒盤翻譯校對計畫",
   ]);
 });
 

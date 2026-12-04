@@ -163,6 +163,42 @@
         "ja": "教典鬥搜揣"
       }
     },
+    "communityDictionary": {
+      "comment": "Sidebar Other Resources link to the community dictionary site (taigikeyboard.tw/community-dictionary/); the hanji value is that site's own name.",
+      "scope": {
+        "platforms": [
+          "web"
+        ],
+        "surfaces": [
+          "host"
+        ]
+      },
+      "values": {
+        "hanji": "台語群眾辭典",
+        "tailo": "Tâi-gí kûn-tsiòng sû-tián",
+        "poj": "Tâi-gí kûn-chiòng sû-tián",
+        "en": "Taiwanese Community Dictionary",
+        "ja": "台湾語コミュニティ辞典"
+      }
+    },
+    "translateProject": {
+      "comment": "Sidebar Other Resources link to the translation review page (taigikeyboard.tw/translate/); every value is that page's own title in the website's locales (nan / en / ja).",
+      "scope": {
+        "platforms": [
+          "web"
+        ],
+        "surfaces": [
+          "host"
+        ]
+      },
+      "values": {
+        "hanji": "台語齒盤翻譯校對計畫",
+        "tailo": "Tâi-gí Khí-puânn huan-i̍k kàu-tuì kè-uē",
+        "poj": "Tâi-gí Khí-pôaⁿ hoan-e̍k kàu-tùi kè-ōe",
+        "en": "TaigiKeyboard Translation Review Project",
+        "ja": "台語齒盤 翻訳校正プロジェクト"
+      }
+    },
     "loading": {
       "comment": "Status slot while the engine and the dictionaries load.",
       "scope": {
