@@ -9,8 +9,8 @@ use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
 
 use taigi_desktop_core::composing::{
     insert_symbol, pass_through_may_consume, pass_through_may_swap, perform_intent, represent_list,
-    represent_list_following, symbol_may_swap, CandidateSource, ComposingEffectExecutor,
-    ComposingManager, EngineNextWord, IntentSurface, SystemClock,
+    represent_list_following, symbol_may_swap, ArmedAutoSpace, CandidateSource,
+    ComposingEffectExecutor, ComposingManager, EngineNextWord, IntentSurface, SystemClock,
 };
 use taigi_desktop_core::dictionary_artifacts::DictionaryArtifacts;
 use taigi_desktop_core::engine::{self, Effect};
@@ -48,6 +48,8 @@ fn fresh_generation() -> u64 {
 #[derive(Debug, Default)]
 struct Surface {
     calls: Vec<String>,
+    /// Whether this key may swallow an idle Space (the shell's arm and document).
+    can_swallow: bool,
     /// Whether this key may swap (the shell's arm AND its document).
     can_swap: bool,
     has_failed: bool,
@@ -68,6 +70,11 @@ impl ComposingEffectExecutor for Surface {
 impl IntentSurface for Surface {
     fn insert_external(&mut self, text: &str) {
         self.calls.push(format!("insert {text:?}"));
+    }
+
+    fn swallow_preceding_space(&mut self) -> bool {
+        self.calls.push("swallow".to_owned());
+        self.can_swallow
     }
 
     fn swap_preceding_space(&mut self, replacement: &str) -> bool {
@@ -519,7 +526,11 @@ fn outside_tps_ctrl_punctuation_is_never_consumed_or_written() {
     let ctrl_comma = KeyEventSnapshot::chord(None, ",", KeyModifiers::CONTROL);
     for is_hanji_first in [true, false] {
         rig.settings.set_bool(&keys::IS_HANJI_FIRST, is_hanji_first);
-        assert!(!pass_through_may_consume(&ctrl_comma, &rig.settings, true));
+        assert!(!pass_through_may_consume(
+            &ctrl_comma,
+            &rig.settings,
+            ArmedAutoSpace::SwapAndSwallow
+        ));
         assert!(!rig.run(ComposingKeyIntent::PassThrough, &ctrl_comma));
         assert!(rig.calls().is_empty(), "{:?}", rig.calls());
     }
@@ -530,17 +541,67 @@ fn a_pass_through_key_is_consumed_for_punctuation_or_an_armed_swap() {
     let mut settings = SettingsDocument::default();
     settings.set_bool(&keys::IS_AUTO_SPACE_ENABLED, true);
     // Hanji-first: full-width punctuation is written by the input method.
-    assert!(pass_through_may_consume(&comma(), &settings, false));
+    assert!(pass_through_may_consume(
+        &comma(),
+        &settings,
+        ArmedAutoSpace::None
+    ));
     settings.set_bool(&keys::IS_HANJI_FIRST, false);
     // Roman-first: half width is the client's, unless a swap is armed.
-    assert!(!pass_through_may_consume(&comma(), &settings, false));
-    assert!(pass_through_may_consume(&comma(), &settings, true));
+    assert!(!pass_through_may_consume(
+        &comma(),
+        &settings,
+        ArmedAutoSpace::None
+    ));
+    assert!(!pass_through_may_consume(
+        &comma(),
+        &settings,
+        ArmedAutoSpace::SwallowOnly
+    ));
+    assert!(pass_through_may_consume(
+        &comma(),
+        &settings,
+        ArmedAutoSpace::SwapAndSwallow
+    ));
+    let space = KeyEventSnapshot::text(" ", KeyModifiers::NONE);
+    assert!(!pass_through_may_consume(
+        &space,
+        &settings,
+        ArmedAutoSpace::None
+    ));
+    assert!(pass_through_may_consume(
+        &space,
+        &settings,
+        ArmedAutoSpace::SwallowOnly
+    ));
+    assert!(pass_through_may_consume(
+        &space,
+        &settings,
+        ArmedAutoSpace::SwapAndSwallow
+    ));
     settings.set_bool(&keys::IS_AUTO_SPACE_ENABLED, false);
-    assert!(!pass_through_may_consume(&comma(), &settings, true));
+    assert!(!pass_through_may_consume(
+        &comma(),
+        &settings,
+        ArmedAutoSpace::SwapAndSwallow
+    ));
+    assert!(!pass_through_may_consume(
+        &space,
+        &settings,
+        ArmedAutoSpace::SwapAndSwallow
+    ));
     // A letter is never punctuation.
     let letter = KeyEventSnapshot::text("a", KeyModifiers::NONE);
-    assert!(!pass_through_may_consume(&letter, &settings, true));
-    assert!(!pass_through_may_consume(&no_key(), &settings, true));
+    assert!(!pass_through_may_consume(
+        &letter,
+        &settings,
+        ArmedAutoSpace::SwapAndSwallow
+    ));
+    assert!(!pass_through_may_consume(
+        &no_key(),
+        &settings,
+        ArmedAutoSpace::SwapAndSwallow
+    ));
 }
 
 #[test]
@@ -595,7 +656,7 @@ fn remapped_half_width_text_outside_a_composition_is_written_not_passed() {
     assert!(pass_through_may_consume(
         &dvorak_comma,
         &rig.settings,
-        false
+        ArmedAutoSpace::None
     ));
     assert!(rig.run(ComposingKeyIntent::PassThrough, &dvorak_comma));
     // trace: Roman-first → no full-width map; the swap is asked first (as
@@ -621,7 +682,11 @@ fn a_remapped_host_chord_stays_the_hosts() {
     // trace: Ctrl held → `document_text` answers None (host chord), so
     // neither the consume check nor the PassThrough arm writes anything.
     let ctrl_comma = remapped(KeyEventSnapshot::chord(None, ",", KeyModifiers::CONTROL));
-    assert!(!pass_through_may_consume(&ctrl_comma, &rig.settings, false));
+    assert!(!pass_through_may_consume(
+        &ctrl_comma,
+        &rig.settings,
+        ArmedAutoSpace::None
+    ));
     assert!(!rig.run(ComposingKeyIntent::PassThrough, &ctrl_comma));
     assert!(rig.calls().is_empty(), "{:?}", rig.calls());
 }
@@ -1473,7 +1538,11 @@ fn brackets_keep_the_swap_with_auto_space_off() {
     let mut settings = SettingsDocument::default();
     settings.set_bool(&keys::OUTPUT_BOTH_SCRIPTS, true);
     settings.set_bool(&keys::IS_HANJI_FIRST, false);
-    assert!(pass_through_may_consume(&comma(), &settings, true));
+    assert!(pass_through_may_consume(
+        &comma(),
+        &settings,
+        ArmedAutoSpace::SwapAndSwallow
+    ));
     assert!(pass_through_may_swap(&comma(), &settings));
 
     let mut rig = brackets_rig(|_| {});
@@ -1592,4 +1661,84 @@ fn leading_double_dash_then_ah_composes_in_buffer_without_duplicating() {
     );
     assert!(rig.run(ComposingKeyIntent::Commit, &no_key()));
     assert_eq!(rig.calls(), ["commit --ah", "list closed"]);
+}
+
+// INVARIANT_AUTO_SPACE_SWALLOW_FIRST_IDLE_SPACE (behavioral-invariants.md §23)
+#[test]
+fn idle_bare_space_swallows_armed_auto_space_without_rearming() {
+    let space = KeyEventSnapshot::text(" ", KeyModifiers::NONE);
+    let shift_space = KeyEventSnapshot::text(" ", KeyModifiers::SHIFT);
+    let ctrl_space = KeyEventSnapshot::chord(Some(" "), " ", KeyModifiers::CONTROL);
+
+    let mut rig = new_rig(true);
+    rig.surface.can_swallow = true;
+    assert!(pass_through_may_swap(&space, &rig.settings));
+    assert!(!pass_through_may_swap(&shift_space, &rig.settings));
+    assert!(!pass_through_may_swap(&ctrl_space, &rig.settings));
+
+    assert!(rig.run(ComposingKeyIntent::PassThrough, &space));
+    assert_eq!(rig.calls(), ["swallow"]);
+
+    // Surface refuses (unarmed / caret moved / non-space before caret): passes through.
+    rig.surface.calls.clear();
+    rig.surface.can_swallow = false;
+    assert!(!rig.run(ComposingKeyIntent::PassThrough, &space));
+    assert_eq!(rig.calls(), ["swallow"]);
+
+    // Remapped space refused by swallow falls through to external insert.
+    rig.surface.calls.clear();
+    assert!(rig.run(ComposingKeyIntent::PassThrough, &remapped(space.clone())));
+    assert_eq!(rig.calls(), ["swallow", "insert \" \""]);
+
+    // Shift+Space and Ctrl+Space never trigger swallow, even when armed.
+    rig.surface.calls.clear();
+    rig.surface.can_swallow = true;
+    assert!(!pass_through_may_consume(
+        &shift_space,
+        &rig.settings,
+        ArmedAutoSpace::SwapAndSwallow
+    ));
+    assert!(!pass_through_may_consume(
+        &ctrl_space,
+        &rig.settings,
+        ArmedAutoSpace::SwapAndSwallow
+    ));
+    assert!(!rig.run(ComposingKeyIntent::PassThrough, &shift_space));
+    assert!(!rig.run(ComposingKeyIntent::PassThrough, &ctrl_space));
+    assert!(rig.calls().is_empty(), "{:?}", rig.calls());
+}
+
+// INVARIANT_AUTO_SPACE_SWALLOW_FIRST_IDLE_SPACE (behavioral-invariants.md §23)
+#[test]
+fn brackets_swallow_idle_space_with_auto_space_off_except_under_roman_only() {
+    let space = KeyEventSnapshot::text(" ", KeyModifiers::NONE);
+
+    let mut rig = brackets_rig(|_| {});
+    rig.surface.can_swallow = true;
+    assert!(pass_through_may_consume(
+        &space,
+        &rig.settings,
+        ArmedAutoSpace::SwallowOnly
+    ));
+    assert!(pass_through_may_swap(&space, &rig.settings));
+    assert!(rig.run(ComposingKeyIntent::PassThrough, &space));
+    assert_eq!(rig.calls(), ["swallow"]);
+    drop(rig);
+
+    // Romanization Only masks Annotate in Brackets, so spacing and swallow are off.
+    let mut roman_only = brackets_rig(|settings| {
+        settings.set_choice(
+            &keys::CANDIDATE_DISPLAY_MODE,
+            CandidateDisplayMode::RomanOnly,
+        );
+    });
+    roman_only.surface.can_swallow = true;
+    assert!(!pass_through_may_consume(
+        &space,
+        &roman_only.settings,
+        ArmedAutoSpace::SwapAndSwallow
+    ));
+    assert!(!pass_through_may_swap(&space, &roman_only.settings));
+    assert!(!roman_only.run(ComposingKeyIntent::PassThrough, &space));
+    assert!(roman_only.calls().is_empty(), "{:?}", roman_only.calls());
 }

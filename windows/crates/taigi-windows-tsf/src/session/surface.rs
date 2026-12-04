@@ -227,6 +227,13 @@ impl IntentSurface for TsfIntentSurface<'_, '_> {
         self.editor.insert_external(text);
     }
 
+    fn swallow_preceding_space(&mut self) -> bool {
+        let Some(anchor) = self.armed_swap else {
+            return false;
+        };
+        self.editor.has_preceding_auto_space(anchor)
+    }
+
     fn swap_preceding_space(&mut self, replacement: &str) -> bool {
         let Some(anchor) = self.armed_swap else {
             return false;

@@ -18,8 +18,8 @@ use super::{
     Recorder,
 };
 use crate::composing::{
-    pass_through_may_consume, perform_intent, ComposingEffectExecutor, ComposingManager,
-    ContextToken,
+    pass_through_may_consume, perform_intent, ArmedAutoSpace, ComposingEffectExecutor,
+    ComposingManager, ContextToken,
 };
 use crate::engine::Effect;
 use crate::keys::{
@@ -174,11 +174,14 @@ pub fn process_key(
         "key.intent {intent:?} composing={is_composing} candidates={is_showing_candidates}"
     );
     let would_consume = match &intent {
-        ComposingKeyIntent::PassThrough => pass_through_may_consume(
-            snapshot,
-            &settings,
-            state.armed_auto_space && state.can_delete_surrounding,
-        ),
+        ComposingKeyIntent::PassThrough => {
+            let armed = match (state.armed_auto_space, state.can_delete_surrounding) {
+                (false, _) => ArmedAutoSpace::None,
+                (true, false) => ArmedAutoSpace::SwallowOnly,
+                (true, true) => ArmedAutoSpace::SwapAndSwallow,
+            };
+            pass_through_may_consume(snapshot, &settings, armed)
+        }
         ComposingKeyIntent::CommitThenPassThrough => is_composing,
         _ => true,
     };
