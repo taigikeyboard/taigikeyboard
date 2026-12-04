@@ -9,6 +9,9 @@
 .PHONY: help i18n-check build test bundle install uninstall reload log clean
 
 CONFIGURATION ?= debug
+# Quiet summary output by default (`VERBOSE=1` restores full `swift test` output).
+VERBOSE ?=
+SWIFT_TEST_ARGS ?=
 
 # Only what the recipes below print or filter on; the scripts read the rest.
 BUNDLE_ID := $(shell /usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" App/Info.plist)
@@ -17,7 +20,7 @@ help:
 	@echo "$(BUNDLE_ID) — macOS input method"
 	@echo ""
 	@echo "  make build      - Build the SwiftPM executable"
-	@echo "  make test       - Run swift test"
+	@echo "  make test       - Run swift test (summary only; pass VERBOSE=1 for full output)"
 	@echo "  make bundle     - Assemble and validate the .app"
 	@echo "  make i18n-check - Fail if the generated i18n Swift is stale"
 	@echo "  make install    - Bundle, then deploy to ~/Library/Input Methods"
@@ -27,6 +30,7 @@ help:
 	@echo "  make clean      - Remove build artefacts"
 	@echo ""
 	@echo "  CONFIGURATION=release make install   (default: $(CONFIGURATION))"
+	@echo "  VERBOSE=1 make test                  (full per-test output; SWIFT_TEST_ARGS=\"--filter Foo\")"
 	@echo ""
 	@echo "  Releases are staged from the repository root: make desktop-release"
 
@@ -44,7 +48,11 @@ build: i18n-check
 	swift build --configuration $(CONFIGURATION)
 
 test: i18n-check
-	swift test
+ifeq ($(filter-out 0 false no,$(VERBOSE)),)
+	python3 scripts/run_tests.py $(SWIFT_TEST_ARGS)
+else
+	swift test $(SWIFT_TEST_ARGS)
+endif
 
 bundle:
 	bash scripts/bundle-app.sh $(CONFIGURATION)
