@@ -557,6 +557,7 @@ pub fn resolution(
         earns_auto_space: space,
         leaves_trailing_auto_space: false,
         taught_next_word: outcome == CommitOutcome::Finalized,
+        swallows_preceding_auto_space: false,
     }
 }
 

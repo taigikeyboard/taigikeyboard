@@ -372,6 +372,14 @@ message CommitResolution {
   // `next_word_context` (nothing was taught). `CommitAsTyped` answers no
   // `CommitResolution`.
   bool taught_next_word = 6;
+  // True when FINALIZED from a composition whose first raw segment opened
+  // with `-` and whose committed document text attaches directly to the
+  // preceding word (§21/§23): platforms with an active composition-scoped
+  // auto-space arm swallow the preceding auto-inserted space once on finalize.
+  // False under SyllableSeparator=Space when the rendered leading separator
+  // already uses spaces (e.g. `·ah` / `siann`), and for TPS Bopomofo (`˙ㄚㆷ`),
+  // while literal `-`-prefixed outputs (`--ah`, `--轉-去`, `-`) stay true.
+  bool swallows_preceding_auto_space = 7;
 }
 
 enum CommitOutcome {
@@ -493,6 +501,10 @@ message ComposingResponse {
     // Equals the UTF-16 length of `display_text` unless a desktop moved the
     // caret (`MoveCaret`). Idle → 0.
     uint32 caret_utf16  = 3;
+    // True when the composition's first raw segment starts with ASCII `-`
+    // (`-`, `--`, `---`, idle `f` when `f_types_hyphen` is on, or TPS `=`).
+    // False when Idle or once the user edits away the leading `-`.
+    bool opens_with_hyphen = 4;
   }
 
   // Tag 3 was `selected_candidate_index` — always `is_composing ? 0 : -1`

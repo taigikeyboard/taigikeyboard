@@ -94,4 +94,20 @@ public interface CommitResolutionOrBuilder extends
    * @return The taughtNextWord.
    */
   boolean getTaughtNextWord();
+
+  /**
+   * <pre>
+   * True when FINALIZED from a composition whose first raw segment opened
+   * with `-` and whose committed document text attaches directly to the
+   * preceding word (§21/§23): platforms with an active composition-scoped
+   * auto-space arm swallow the preceding auto-inserted space once on finalize.
+   * False under SyllableSeparator=Space when the rendered leading separator
+   * already uses spaces (e.g. `·ah` / `siann`), and for TPS Bopomofo (`˙ㄚㆷ`),
+   * while literal `-`-prefixed outputs (`--ah`, `--轉-去`, `-`) stay true.
+   * </pre>
+   *
+   * <code>bool swallows_preceding_auto_space = 7;</code>
+   * @return The swallowsPrecedingAutoSpace.
+   */
+  boolean getSwallowsPrecedingAutoSpace();
 }

@@ -73,6 +73,18 @@ public  final class ComposingResponse extends
      * @return The caretUtf16.
      */
     int getCaretUtf16();
+
+    /**
+     * <pre>
+     * True when the composition's first raw segment starts with ASCII `-`
+     * (`-`, `--`, `---`, idle `f` when `f_types_hyphen` is on, or TPS `=`).
+     * False when Idle or once the user edits away the leading `-`.
+     * </pre>
+     *
+     * <code>bool opens_with_hyphen = 4;</code>
+     * @return The opensWithHyphen.
+     */
+    boolean getOpensWithHyphen();
   }
   /**
    * Protobuf type {@code taigi.engine.ComposingResponse.Preedit}
@@ -265,6 +277,50 @@ public  final class ComposingResponse extends
     private void clearCaretUtf16() {
 
       caretUtf16_ = 0;
+    }
+
+    public static final int OPENS_WITH_HYPHEN_FIELD_NUMBER = 4;
+    private boolean opensWithHyphen_;
+    /**
+     * <pre>
+     * True when the composition's first raw segment starts with ASCII `-`
+     * (`-`, `--`, `---`, idle `f` when `f_types_hyphen` is on, or TPS `=`).
+     * False when Idle or once the user edits away the leading `-`.
+     * </pre>
+     *
+     * <code>bool opens_with_hyphen = 4;</code>
+     * @return The opensWithHyphen.
+     */
+    @java.lang.Override
+    public boolean getOpensWithHyphen() {
+      return opensWithHyphen_;
+    }
+    /**
+     * <pre>
+     * True when the composition's first raw segment starts with ASCII `-`
+     * (`-`, `--`, `---`, idle `f` when `f_types_hyphen` is on, or TPS `=`).
+     * False when Idle or once the user edits away the leading `-`.
+     * </pre>
+     *
+     * <code>bool opens_with_hyphen = 4;</code>
+     * @param value The opensWithHyphen to set.
+     */
+    private void setOpensWithHyphen(boolean value) {
+
+      opensWithHyphen_ = value;
+    }
+    /**
+     * <pre>
+     * True when the composition's first raw segment starts with ASCII `-`
+     * (`-`, `--`, `---`, idle `f` when `f_types_hyphen` is on, or TPS `=`).
+     * False when Idle or once the user edits away the leading `-`.
+     * </pre>
+     *
+     * <code>bool opens_with_hyphen = 4;</code>
+     */
+    private void clearOpensWithHyphen() {
+
+      opensWithHyphen_ = false;
     }
 
     public static com.siansiansu.taigikeyboard.engine.proto.ComposingResponse.Preedit parseFrom(
@@ -551,6 +607,52 @@ public  final class ComposingResponse extends
         return this;
       }
 
+      /**
+       * <pre>
+       * True when the composition's first raw segment starts with ASCII `-`
+       * (`-`, `--`, `---`, idle `f` when `f_types_hyphen` is on, or TPS `=`).
+       * False when Idle or once the user edits away the leading `-`.
+       * </pre>
+       *
+       * <code>bool opens_with_hyphen = 4;</code>
+       * @return The opensWithHyphen.
+       */
+      @java.lang.Override
+      public boolean getOpensWithHyphen() {
+        return instance.getOpensWithHyphen();
+      }
+      /**
+       * <pre>
+       * True when the composition's first raw segment starts with ASCII `-`
+       * (`-`, `--`, `---`, idle `f` when `f_types_hyphen` is on, or TPS `=`).
+       * False when Idle or once the user edits away the leading `-`.
+       * </pre>
+       *
+       * <code>bool opens_with_hyphen = 4;</code>
+       * @param value The opensWithHyphen to set.
+       * @return This builder for chaining.
+       */
+      public Builder setOpensWithHyphen(boolean value) {
+        copyOnWrite();
+        instance.setOpensWithHyphen(value);
+        return this;
+      }
+      /**
+       * <pre>
+       * True when the composition's first raw segment starts with ASCII `-`
+       * (`-`, `--`, `---`, idle `f` when `f_types_hyphen` is on, or TPS `=`).
+       * False when Idle or once the user edits away the leading `-`.
+       * </pre>
+       *
+       * <code>bool opens_with_hyphen = 4;</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearOpensWithHyphen() {
+        copyOnWrite();
+        instance.clearOpensWithHyphen();
+        return this;
+      }
+
       // @@protoc_insertion_point(builder_scope:taigi.engine.ComposingResponse.Preedit)
     }
     @java.lang.Override
@@ -570,10 +672,11 @@ public  final class ComposingResponse extends
               "rawInput_",
               "displayText_",
               "caretUtf16_",
+              "opensWithHyphen_",
             };
             java.lang.String info =
-                "\u0000\u0003\u0000\u0000\u0001\u0003\u0003\u0000\u0000\u0000\u0001\u0208\u0002\u0208" +
-                "\u0003\u000b";
+                "\u0000\u0004\u0000\u0000\u0001\u0004\u0004\u0000\u0000\u0000\u0001\u0208\u0002\u0208" +
+                "\u0003\u000b\u0004\u0007";
             return newMessageInfo(DEFAULT_INSTANCE, info, objects);
         }
         case GET_DEFAULT_INSTANCE: {

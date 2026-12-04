@@ -330,6 +330,62 @@ public  final class CommitResolution extends
     taughtNextWord_ = false;
   }
 
+  public static final int SWALLOWS_PRECEDING_AUTO_SPACE_FIELD_NUMBER = 7;
+  private boolean swallowsPrecedingAutoSpace_;
+  /**
+   * <pre>
+   * True when FINALIZED from a composition whose first raw segment opened
+   * with `-` and whose committed document text attaches directly to the
+   * preceding word (§21/§23): platforms with an active composition-scoped
+   * auto-space arm swallow the preceding auto-inserted space once on finalize.
+   * False under SyllableSeparator=Space when the rendered leading separator
+   * already uses spaces (e.g. `·ah` / `siann`), and for TPS Bopomofo (`˙ㄚㆷ`),
+   * while literal `-`-prefixed outputs (`--ah`, `--轉-去`, `-`) stay true.
+   * </pre>
+   *
+   * <code>bool swallows_preceding_auto_space = 7;</code>
+   * @return The swallowsPrecedingAutoSpace.
+   */
+  @java.lang.Override
+  public boolean getSwallowsPrecedingAutoSpace() {
+    return swallowsPrecedingAutoSpace_;
+  }
+  /**
+   * <pre>
+   * True when FINALIZED from a composition whose first raw segment opened
+   * with `-` and whose committed document text attaches directly to the
+   * preceding word (§21/§23): platforms with an active composition-scoped
+   * auto-space arm swallow the preceding auto-inserted space once on finalize.
+   * False under SyllableSeparator=Space when the rendered leading separator
+   * already uses spaces (e.g. `·ah` / `siann`), and for TPS Bopomofo (`˙ㄚㆷ`),
+   * while literal `-`-prefixed outputs (`--ah`, `--轉-去`, `-`) stay true.
+   * </pre>
+   *
+   * <code>bool swallows_preceding_auto_space = 7;</code>
+   * @param value The swallowsPrecedingAutoSpace to set.
+   */
+  private void setSwallowsPrecedingAutoSpace(boolean value) {
+
+    swallowsPrecedingAutoSpace_ = value;
+  }
+  /**
+   * <pre>
+   * True when FINALIZED from a composition whose first raw segment opened
+   * with `-` and whose committed document text attaches directly to the
+   * preceding word (§21/§23): platforms with an active composition-scoped
+   * auto-space arm swallow the preceding auto-inserted space once on finalize.
+   * False under SyllableSeparator=Space when the rendered leading separator
+   * already uses spaces (e.g. `·ah` / `siann`), and for TPS Bopomofo (`˙ㄚㆷ`),
+   * while literal `-`-prefixed outputs (`--ah`, `--轉-去`, `-`) stay true.
+   * </pre>
+   *
+   * <code>bool swallows_preceding_auto_space = 7;</code>
+   */
+  private void clearSwallowsPrecedingAutoSpace() {
+
+    swallowsPrecedingAutoSpace_ = false;
+  }
+
   public static com.siansiansu.taigikeyboard.engine.proto.CommitResolution parseFrom(
       java.nio.ByteBuffer data)
       throws com.google.protobuf.InvalidProtocolBufferException {
@@ -754,6 +810,64 @@ public  final class CommitResolution extends
       return this;
     }
 
+    /**
+     * <pre>
+     * True when FINALIZED from a composition whose first raw segment opened
+     * with `-` and whose committed document text attaches directly to the
+     * preceding word (§21/§23): platforms with an active composition-scoped
+     * auto-space arm swallow the preceding auto-inserted space once on finalize.
+     * False under SyllableSeparator=Space when the rendered leading separator
+     * already uses spaces (e.g. `·ah` / `siann`), and for TPS Bopomofo (`˙ㄚㆷ`),
+     * while literal `-`-prefixed outputs (`--ah`, `--轉-去`, `-`) stay true.
+     * </pre>
+     *
+     * <code>bool swallows_preceding_auto_space = 7;</code>
+     * @return The swallowsPrecedingAutoSpace.
+     */
+    @java.lang.Override
+    public boolean getSwallowsPrecedingAutoSpace() {
+      return instance.getSwallowsPrecedingAutoSpace();
+    }
+    /**
+     * <pre>
+     * True when FINALIZED from a composition whose first raw segment opened
+     * with `-` and whose committed document text attaches directly to the
+     * preceding word (§21/§23): platforms with an active composition-scoped
+     * auto-space arm swallow the preceding auto-inserted space once on finalize.
+     * False under SyllableSeparator=Space when the rendered leading separator
+     * already uses spaces (e.g. `·ah` / `siann`), and for TPS Bopomofo (`˙ㄚㆷ`),
+     * while literal `-`-prefixed outputs (`--ah`, `--轉-去`, `-`) stay true.
+     * </pre>
+     *
+     * <code>bool swallows_preceding_auto_space = 7;</code>
+     * @param value The swallowsPrecedingAutoSpace to set.
+     * @return This builder for chaining.
+     */
+    public Builder setSwallowsPrecedingAutoSpace(boolean value) {
+      copyOnWrite();
+      instance.setSwallowsPrecedingAutoSpace(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * True when FINALIZED from a composition whose first raw segment opened
+     * with `-` and whose committed document text attaches directly to the
+     * preceding word (§21/§23): platforms with an active composition-scoped
+     * auto-space arm swallow the preceding auto-inserted space once on finalize.
+     * False under SyllableSeparator=Space when the rendered leading separator
+     * already uses spaces (e.g. `·ah` / `siann`), and for TPS Bopomofo (`˙ㄚㆷ`),
+     * while literal `-`-prefixed outputs (`--ah`, `--轉-去`, `-`) stay true.
+     * </pre>
+     *
+     * <code>bool swallows_preceding_auto_space = 7;</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearSwallowsPrecedingAutoSpace() {
+      copyOnWrite();
+      instance.clearSwallowsPrecedingAutoSpace();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:taigi.engine.CommitResolution)
   }
   @java.lang.Override
@@ -776,10 +890,11 @@ public  final class CommitResolution extends
             "earnsAutoSpace_",
             "leavesTrailingAutoSpace_",
             "taughtNextWord_",
+            "swallowsPrecedingAutoSpace_",
           };
           java.lang.String info =
-              "\u0000\u0006\u0000\u0000\u0001\u0006\u0006\u0000\u0000\u0000\u0001\f\u0002\u0208" +
-              "\u0003\u0007\u0004\u0007\u0005\u0007\u0006\u0007";
+              "\u0000\u0007\u0000\u0000\u0001\u0007\u0007\u0000\u0000\u0000\u0001\f\u0002\u0208" +
+              "\u0003\u0007\u0004\u0007\u0005\u0007\u0006\u0007\u0007\u0007";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {
