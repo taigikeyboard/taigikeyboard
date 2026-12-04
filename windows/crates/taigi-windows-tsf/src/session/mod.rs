@@ -348,16 +348,21 @@ impl TextService_Impl {
         (is_composing, is_showing)
     }
 
-    /// Drops the auto-space arm of this context: a key it did not take
+    /// Drops the auto-space arms of this context: a key it did not take
     /// reached the document. Moved out under the borrow, released after it.
     fn spend_auto_space_arm(&self, identity: usize) {
-        let arm = self
+        let arms = self
             .state
             .borrow_mut()
             .contexts
             .entry_mut(identity)
-            .and_then(|entry| entry.state.armed_auto_space.take());
-        drop(arm);
+            .map(|entry| {
+                (
+                    entry.state.armed_auto_space.take(),
+                    entry.state.composing_auto_space.take(),
+                )
+            });
+        drop(arms);
     }
 
     /// The pass-through keys this input method consumes: attaching
@@ -429,20 +434,22 @@ impl TextService_Impl {
         // Every key gets exactly one chance at the swap: the arm is consumed
         // here, before any early return, and only the auto-space paths below
         // re-arm it.
-        let (composition, armed_swap, mut list, presenter) = {
+        let (composition, mut armed_swap, mut composing_arm, mut list, presenter) = {
             let mut state = self.state.borrow_mut();
             let presenter = state.presenter.clone();
             match state.contexts.entry_mut(identity) {
                 Some(entry) => (
                     entry.state.composition.take(),
                     entry.state.armed_auto_space.take(),
+                    entry.state.composing_auto_space.take(),
                     std::mem::take(&mut entry.state.candidates),
                     presenter,
                 ),
-                None => (None, None, CandidateSource::default(), presenter),
+                None => (None, None, None, CandidateSource::default(), presenter),
             }
         };
         let mut armed_after: Option<ITfRange> = None;
+        let mut composing_after: Option<ITfRange> = None;
         let surface = Surface {
             presenter,
             token,
@@ -467,6 +474,7 @@ impl TextService_Impl {
                 &mut list,
                 &surface,
                 armed_swap.as_ref(),
+                composing_arm.as_ref(),
             );
             if let Some(error) = editor.failure.take() {
                 log::error!("key.document_write_failed error={error} — composition abandoned");
@@ -479,6 +487,14 @@ impl TextService_Impl {
                 return Ok((KeyOutcome::Consumed, None));
             }
             armed_after = editor.armed.take();
+            composing_after = if outcome == KeyOutcome::Consumed
+                && editor.composition.is_some()
+                && !editor.has_written
+            {
+                composing_arm.take().or_else(|| armed_swap.take())
+            } else {
+                None
+            };
             Ok((outcome, editor.composition.take()))
         });
         drop(coordinator);
@@ -511,11 +527,14 @@ impl TextService_Impl {
                 entry.state.candidates = list;
                 let previous_arm =
                     std::mem::replace(&mut entry.state.armed_auto_space, armed_after);
-                (previous, previous_arm)
+                let previous_composing_arm =
+                    std::mem::replace(&mut entry.state.composing_auto_space, composing_after);
+                (previous, previous_arm, previous_composing_arm)
             })
         };
         drop(previous);
         drop(armed_swap);
+        drop(composing_arm);
         outcome
     }
 
@@ -727,8 +746,11 @@ impl TextService_Impl {
             let mut state = self.state.borrow_mut();
             state.contexts.entry_by_token_mut(owner).map(|entry| {
                 entry.state.candidates.clear();
-                let arm = entry.state.armed_auto_space.take();
-                (arm, entry.state.composition.take())
+                (
+                    entry.state.armed_auto_space.take(),
+                    entry.state.composing_auto_space.take(),
+                    entry.state.composition.take(),
+                )
             })
         };
         drop(stale);
@@ -758,8 +780,14 @@ impl TextService_Impl {
             match found {
                 Some(entry) => {
                     entry.state.candidates.clear();
-                    entry.state.armed_auto_space = None;
-                    (Some(entry.token), entry.state.composition.take())
+                    (
+                        Some(entry.token),
+                        Some((
+                            entry.state.composition.take(),
+                            entry.state.armed_auto_space.take(),
+                            entry.state.composing_auto_space.take(),
+                        )),
+                    )
                 }
                 None => (None, None),
             }
@@ -817,6 +845,8 @@ impl TextService_Impl {
                     &inputs,
                 );
             }
+            entry.state.armed_auto_space = None;
+            entry.state.composing_auto_space = None;
             coordinator.release(entry.token);
         }
     }
@@ -891,13 +921,17 @@ impl TextService_Impl {
         // belongs to the other mode, so the promise is spent here rather than
         // left to move a space the user typed in English. The candidate list
         // goes with the composition it described.
-        {
+        let dropped_arms = {
             let mut state = self.state.borrow_mut();
-            if let Some(entry) = state.contexts.entry_mut(identity) {
-                entry.state.armed_auto_space = None;
+            state.contexts.entry_mut(identity).map(|entry| {
                 entry.state.candidates.clear();
-            }
-        }
+                (
+                    entry.state.armed_auto_space.take(),
+                    entry.state.composing_auto_space.take(),
+                )
+            })
+        };
+        drop(dropped_arms);
         self.hide_candidates(token);
         // A list of symbols is not English either.
         self.hide_symbol_picker_of(token);

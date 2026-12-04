@@ -22,9 +22,10 @@ use windows::Win32::System::Com::CoTaskMemFree;
 use windows::Win32::System::Variant::{VariantClear, VARIANT, VT_I4, VT_UNKNOWN};
 use windows::Win32::UI::TextServices::{
     ITfComposition, ITfCompositionSink, ITfContext, ITfContextComposition, ITfInputScope,
-    ITfInsertAtSelection, ITfRange, TfActiveSelEnd, GUID_PROP_ATTRIBUTE, GUID_PROP_INPUTSCOPE,
-    INSERT_TEXT_AT_SELECTION_FLAGS, IS_PASSWORD, TF_AE_NONE, TF_ANCHOR_END, TF_ANCHOR_START,
-    TF_IAS_QUERYONLY, TF_SELECTION, TF_SELECTIONSTYLE, TS_SD_READONLY,
+    ITfInsertAtSelection, ITfRange, TfActiveSelEnd, TfAnchor, GUID_PROP_ATTRIBUTE,
+    GUID_PROP_INPUTSCOPE, INSERT_TEXT_AT_SELECTION_FLAGS, IS_PASSWORD, TF_AE_NONE, TF_ANCHOR_END,
+    TF_ANCHOR_START, TF_GRAVITY_BACKWARD, TF_IAS_QUERYONLY, TF_SELECTION, TF_SELECTIONSTYLE,
+    TS_SD_READONLY,
 };
 
 /// A `TF_SELECTION` collapsed on `range` — how every edit here leaves the
@@ -176,6 +177,11 @@ pub struct CompositionEditor<'a> {
     /// Its existence is the verdict — a display mode changed afterwards does
     /// not rewrite what is already in the document.
     pub armed: Option<ITfRange>,
+    /// Whether this editor mutated document text outside/ending a composition
+    /// (`end_with`, non-empty `insert_at_caret`, or `swap_preceding_space`).
+    /// Preedit updates alone leave this `false` so a promoted composition arm
+    /// stays valid across the buffer's edits.
+    pub has_written: bool,
 }
 
 impl<'a> CompositionEditor<'a> {
@@ -194,6 +200,7 @@ impl<'a> CompositionEditor<'a> {
             composition,
             failure: None,
             armed: None,
+            has_written: false,
         }
     }
 
@@ -274,6 +281,7 @@ impl<'a> CompositionEditor<'a> {
         };
         let range = composition.GetRange()?;
         range.SetText(self.ec, 0, &to_wide(text))?;
+        self.has_written = true;
         select_end_of(self.context, self.ec, &range)?;
         composition.EndComposition(self.ec)?;
         // The handle is dropped only once the composition really ended: a
@@ -299,11 +307,14 @@ impl<'a> CompositionEditor<'a> {
     }
 
     /// Remembers where the caret sits now that an auto space is in front
-    /// of it — the position the swap re-checks. A host that cannot answer
-    /// never arms (the swap degrades to pass-through, as on the Mac).
+    /// of it — the position the swap and composition swallow re-check. A host
+    /// that cannot answer never arms (the swap degrades to pass-through, as on the Mac).
     pub fn arm_swap(&mut self) {
-        // SAFETY: a selection read under the live cookie.
+        // SAFETY: a selection read and gravity update under the live cookie.
         if let Some(caret) = unsafe { caret_range(self.context, self.ec) } {
+            // Backward gravity keeps this collapsed range pinned at the boundary
+            // immediately before any subsequent composition opened at the caret.
+            let _ = unsafe { caret.SetGravity(self.ec, TF_GRAVITY_BACKWARD, TF_GRAVITY_BACKWARD) };
             self.armed = Some(caret);
         }
     }
@@ -320,6 +331,7 @@ impl<'a> CompositionEditor<'a> {
             INSERT_TEXT_AT_SELECTION_FLAGS(0),
             &to_wide(text),
         )?;
+        self.has_written = true;
         select_end_of(self.context, self.ec, &range)
     }
 
@@ -330,19 +342,16 @@ impl<'a> CompositionEditor<'a> {
         self.record(outcome);
     }
 
-    /// Returns the 1-char range immediately before the caret when the caret is
-    /// still a collapsed selection right where `armed_caret` left it and that
-    /// preceding character is `' '`.
-    unsafe fn preceding_auto_space_range(&self, armed_caret: &ITfRange) -> Option<ITfRange> {
-        let caret = caret_range(self.context, self.ec)?;
-        if armed_caret
-            .IsEqualEnd(self.ec, &caret, TF_ANCHOR_END)
-            .map(|equal| !equal.as_bool())
-            .unwrap_or(true)
-        {
-            return None;
-        }
-        let probe = caret.Clone().ok()?;
+    /// Probes the single character immediately before `anchor` (collapsed to
+    /// `collapse_anchor`) and returns that 1-character `ITfRange` only when it
+    /// is an ASCII space `' '`.
+    unsafe fn preceding_space_at(
+        &self,
+        anchor: &ITfRange,
+        collapse_anchor: TfAnchor,
+    ) -> Option<ITfRange> {
+        let probe = anchor.Clone().ok()?;
+        probe.Collapse(self.ec, collapse_anchor).ok()?;
         let mut shifted = 0i32;
         if probe
             .ShiftStart(self.ec, -1, &mut shifted, std::ptr::null())
@@ -360,6 +369,50 @@ impl<'a> CompositionEditor<'a> {
             return None;
         }
         Some(probe)
+    }
+
+    /// Returns the 1-char range immediately before the caret when the caret is
+    /// still a collapsed selection right where `armed_caret` left it and that
+    /// preceding character is `' '`.
+    unsafe fn preceding_auto_space_range(&self, armed_caret: &ITfRange) -> Option<ITfRange> {
+        let caret = caret_range(self.context, self.ec)?;
+        if armed_caret
+            .IsEqualEnd(self.ec, &caret, TF_ANCHOR_END)
+            .map(|equal| !equal.as_bool())
+            .unwrap_or(true)
+        {
+            return None;
+        }
+        self.preceding_space_at(&caret, TF_ANCHOR_END)
+    }
+
+    /// Returns the 1-char `' '` range immediately before the active composition
+    /// when `armed_caret` is still empty and aligned with the composition's start
+    /// anchor (`TF_ANCHOR_START`). Falls back to `preceding_auto_space_range` if
+    /// no TSF composition handle is active.
+    unsafe fn preceding_auto_space_before_composition(
+        &self,
+        armed_caret: &ITfRange,
+    ) -> Option<ITfRange> {
+        let Some(composition) = &self.composition else {
+            return self.preceding_auto_space_range(armed_caret);
+        };
+        let comp_range = composition.GetRange().ok()?;
+        if !armed_caret
+            .IsEmpty(self.ec)
+            .ok()
+            .is_some_and(|empty| empty.as_bool())
+        {
+            return None;
+        }
+        if !armed_caret
+            .IsEqualStart(self.ec, &comp_range, TF_ANCHOR_START)
+            .ok()
+            .is_some_and(|equal| equal.as_bool())
+        {
+            return None;
+        }
+        self.preceding_space_at(&comp_range, TF_ANCHOR_START)
     }
 
     /// Verifies that the armed auto-inserted space is still immediately before a
@@ -385,7 +438,25 @@ impl<'a> CompositionEditor<'a> {
             if probe.SetText(self.ec, 0, &to_wide(replacement)).is_err() {
                 return false;
             }
+            self.has_written = true;
             select_end_of(self.context, self.ec, &probe).is_ok()
+        }
+    }
+
+    /// Commits `text` replacing the active composition, deleting the preceding
+    /// armed `' '` immediately before the composition start when `armed_caret`
+    /// still sits there (§23 leading-hyphen commit).
+    pub fn commit_swallowing_preceding_space(&mut self, text: &str, armed_caret: &ITfRange) {
+        // SAFETY: range edits run under the session's live cookie; `space_probe`
+        // is verified immediately before the composition's start anchor.
+        unsafe {
+            if let Some(space_probe) = self.preceding_auto_space_before_composition(armed_caret) {
+                if space_probe.SetText(self.ec, 0, &[]).is_ok() {
+                    self.has_written = true;
+                }
+            }
+            let outcome = self.end_with(text);
+            self.record(outcome);
         }
     }
 }
