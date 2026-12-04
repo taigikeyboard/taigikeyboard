@@ -26,7 +26,9 @@ extension ActionHandler {
             // Auto-space only on the FINAL commit, as the engine judged what the
             // pick wrote (romanization, no trailing `-`, §23); a nail keeps
             // composing and a stale / rejected pick wrote nothing.
-            if case let .finalized(earnsAutoSpace) = composingManager.commitContinuous(pick) {
+            let outcome = composingManager.commitContinuous(pick)
+            if case let .finalized(earnsAutoSpace, _) = outcome {
+                requestSwallowPrecedingSpaceIfNeeded(for: outcome)
                 appendAutoSpace(ifEarned: earnsAutoSpace && isCandidateSpacingOn)
             }
             return

@@ -585,6 +585,7 @@ internal class TextInputKeyHandler(
                     smartbarManager.clearCandidates()
                 }
                 if (isTps) manager.tpsKey(char, ic) else manager.startComposing(char, ic)
+                if (manager.isComposing()) taigikeyboard.promoteAutoSpaceArmToComposition()
                 if (consumesSingleShift(char)) releaseSingleShift()
                 if (prefs.isToolbarAutoCollapse) smartbarManager.collapseToolbarIfOpen()
                 logger.debug("PERF") {

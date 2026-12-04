@@ -25,9 +25,14 @@ public class ActionHandler: StandardKeyboardActionHandler {
     let nextWordController = NextWordController()
 
     /// The keyboard's own writes to the host document (issue #352).
-    lazy var hostText = HostTextWriter(proxy: { [unowned self] in
-        controllerContext.textDocumentProxy
-    })
+    lazy var hostText = HostTextWriter(
+        proxy: { [unowned self] in
+            controllerContext.textDocumentProxy
+        },
+        performAsSelfCommit: { [unowned self] body in
+            composingManager.performAsSelfCommit(body)
+        },
+    )
 
     /// Set when this handler has just written an auto space, so the space now
     /// in front of the caret is known to be OURS — the question the
@@ -40,6 +45,11 @@ public class ActionHandler: StandardKeyboardActionHandler {
     /// space the USER typed. Mirrors the desktop's `armedAutoSpaceCaret`,
     /// minus the caret verification iOS has no client query for.
     private var isAutoSpaceArmed = false
+
+    /// Set when an idle armed auto-space opened a composition, so committing
+    /// that composition with a leading hyphen can swallow the preceding space
+    /// even across multiple composing keystrokes and partial nails (§23).
+    private var isCompositionAutoSpaceArmed = false
 
     /// The arm as it stood when the current event began. Every event consumes
     /// the arm before dispatching (`performInputEvent`), so a keystroke that
@@ -70,10 +80,16 @@ public class ActionHandler: StandardKeyboardActionHandler {
         }
         wasAutoSpaceArmedAtEventStart = isAutoSpaceArmed
         isAutoSpaceArmed = false
+        let wasComposingAtEventStart = composingManager.isComposing
         plainSpaceUptimeAtEventStart = plainSpaceUptime
         plainSpaceUptime = nil
         hostText.beginEvent()
         defer {
+            if !composingManager.isComposing {
+                isCompositionAutoSpaceArmed = false
+            } else if !wasComposingAtEventStart {
+                isCompositionAutoSpaceArmed = wasAutoSpaceArmedAtEventStart
+            }
             // The held commit is the IME's own write: keep `textWillChange`
             // from reading it as a field switch, as the engine call did.
             composingManager.performAsSelfCommit { hostText.endEvent() }
@@ -112,11 +128,45 @@ public class ActionHandler: StandardKeyboardActionHandler {
         wasAutoSpaceArmedAtEventStart && isCandidateSpacingOn
     }
 
+    /// True when an active composition inherited an armed auto space from the
+    /// preceding idle state and a candidate-spacing setting is still live.
+    var isCompositionAutoSpaceSwallowArmed: Bool {
+        isCompositionAutoSpaceArmed && isCandidateSpacingOn
+    }
+
+    /// Clears the composition-scoped auto-space arm (used when resetting or
+    /// switching modes outside `performInputEvent`).
+    func clearCompositionAutoSpaceArm() {
+        isCompositionAutoSpaceArmed = false
+    }
+
+    /// Requests a pre-commit space swallow on `hostText` when a finalizing
+    /// commit reported `swallowsPrecedingAutoSpace` and the composition arm is live.
+    func requestSwallowPrecedingSpaceIfNeeded(for outcome: RustEngineBridge.ContinuousCommitOutcome) {
+        if case let .finalized(_, swallowsPrecedingAutoSpace) = outcome,
+           swallowsPrecedingAutoSpace,
+           isCompositionAutoSpaceSwallowArmed
+        {
+            hostText.requestSwallowPrecedingSpace()
+        }
+    }
+
+    /// Commits the composition via `composingManager` and requests a preceding
+    /// auto-space swallow when the engine verdict and live arm agree.
+    @discardableResult
+    func commitCompositionWithLeadingHyphenSwallow() -> RustEngineBridge.ContinuousCommitOutcome {
+        let outcome = composingManager.commitComposition()
+        requestSwallowPrecedingSpaceIfNeeded(for: outcome)
+        return outcome
+    }
+
     /// Forgets any armed space and plain-space mark — a new field's document is not ours to rewrite.
     // CROSS-PLATFORM INVARIANT — mirrors Android TaigiKeyboard.clearSpaceMarks.
     func clearSpaceMarks() {
         isAutoSpaceArmed = false
+        isCompositionAutoSpaceArmed = false
         plainSpaceUptime = nil
+        hostText.cancelDeferredWrite()
     }
 
     /// Marks this event as a plain space press — either writing a literal space

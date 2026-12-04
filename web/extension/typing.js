@@ -731,9 +731,11 @@ async function prepare() {
       if (!isOn) {
         return;
       }
-      call((current) => current.caretMoved());
       if (!overlay.holds(event)) {
+        call((current) => current.caretMoved());
         apply(call((current) => current.commitComposition()));
+      } else {
+        call((current) => current.cancelShiftTap());
       }
     },
     true,

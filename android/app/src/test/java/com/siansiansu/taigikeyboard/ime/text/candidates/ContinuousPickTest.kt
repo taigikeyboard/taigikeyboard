@@ -130,17 +130,31 @@ class ContinuousPickTest {
         fun outcome(
             outcome: CommitOutcome,
             earnsAutoSpace: Boolean = false,
+            swallowsPrecedingAutoSpace: Boolean = false,
         ) = ContinuousCommitOutcome.from(
             CommitResolution
                 .newBuilder()
                 .setOutcome(outcome)
                 .setEarnsAutoSpace(earnsAutoSpace)
+                .setSwallowsPrecedingAutoSpace(swallowsPrecedingAutoSpace)
                 .build(),
         )
         assertEquals(ContinuousCommitOutcome.Nailed, outcome(CommitOutcome.COMMIT_OUTCOME_NAILED))
         assertEquals(
-            ContinuousCommitOutcome.Finalized(earnsAutoSpace = true),
-            outcome(CommitOutcome.COMMIT_OUTCOME_FINALIZED, earnsAutoSpace = true),
+            ContinuousCommitOutcome.Finalized(earnsAutoSpace = true, swallowsPrecedingAutoSpace = true),
+            outcome(
+                CommitOutcome.COMMIT_OUTCOME_FINALIZED,
+                earnsAutoSpace = true,
+                swallowsPrecedingAutoSpace = true,
+            ),
+        )
+        assertEquals(
+            ContinuousCommitOutcome.Finalized(earnsAutoSpace = false, swallowsPrecedingAutoSpace = true),
+            outcome(
+                CommitOutcome.COMMIT_OUTCOME_FINALIZED,
+                earnsAutoSpace = false,
+                swallowsPrecedingAutoSpace = true,
+            ),
         )
         assertEquals(ContinuousCommitOutcome.Ignored, outcome(CommitOutcome.COMMIT_OUTCOME_IGNORED))
         assertEquals(

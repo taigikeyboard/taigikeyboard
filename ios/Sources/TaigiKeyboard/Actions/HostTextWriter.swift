@@ -24,6 +24,8 @@ final class HostTextWriter {
 
     private let proxy: () -> UITextDocumentProxy
     private let now: () -> TimeInterval
+    private let performAsSelfCommit: (@escaping () -> Void) -> Void
+    private let schedule: (@escaping () -> Void) -> Void
     private let logger = DebugLogger(category: "HostTextWriter")
 
     /// A stale `true` only turns the next commit into replace-and-unmark at
@@ -41,6 +43,15 @@ final class HostTextWriter {
     /// until `endEvent()` replaces it with this text.
     private var pendingCommit: String?
 
+    /// Set when the pending commit should swallow the preceding auto-inserted
+    /// space before writing `pendingCommit` (leading-hyphen commit, §23).
+    private var pendingCommitSwallowsPrecedingSpace = false
+
+    /// Turn 2 of a two-turn swallow commit (`setMarkedText("") + unmarkText()` in
+    /// Turn 1, then `deleteBackward() + insertText(text)` on the next main-thread
+    /// turn so UIKit/Compose hosts apply unmark before backward deletion).
+    private var deferredWrite: (() -> Void)?
+
     /// The text before the caret when the current marked region was first
     /// written — the baseline the commit's echo is checked against.
     private var textBeforeMarkedText: String?
@@ -52,22 +63,78 @@ final class HostTextWriter {
     init(
         proxy: @escaping () -> UITextDocumentProxy,
         now: @escaping () -> TimeInterval = { ProcessInfo.processInfo.systemUptime },
+        performAsSelfCommit: @escaping (@escaping () -> Void) -> Void = { $0() },
+        schedule: @escaping (@escaping () -> Void) -> Void = { DispatchQueue.main.async(execute: $0) },
     ) {
         self.proxy = proxy
         self.now = now
+        self.performAsSelfCommit = performAsSelfCommit
+        self.schedule = schedule
     }
 
     // MARK: - Event scope
 
     func beginEvent() {
+        flushDeferredWrite()
         isInEvent = true
     }
 
-    /// Writes the held commit, if any, as one marked replacement.
+    /// Marks the active event's pending commit as eligible to swallow a
+    /// preceding auto-inserted space in `endEvent()`.
+    func requestSwallowPrecedingSpace() {
+        guard pendingCommit != nil else { return }
+        pendingCommitSwallowsPrecedingSpace = true
+    }
+
+    /// Executes any queued Turn 2 swallow write synchronously under
+    /// `performAsSelfCommit`, before another keystroke or write lands.
+    func flushDeferredWrite() {
+        guard let write = deferredWrite else { return }
+        deferredWrite = nil
+        performAsSelfCommit(write)
+    }
+
+    /// Drops any queued Turn 2 swallow write without running it (e.g. when
+    /// switching input fields before the next run-loop turn fires).
+    func cancelDeferredWrite() {
+        deferredWrite = nil
+    }
+
+    /// Writes the held commit, if any, as one marked replacement — or splits
+    /// into two turns when swallowing a preceding auto-inserted space.
     func endEvent() {
         isInEvent = false
+        let shouldSwallow = pendingCommitSwallowsPrecedingSpace
+        pendingCommitSwallowsPrecedingSpace = false
         guard let text = pendingCommit else { return }
         pendingCommit = nil
+        if shouldSwallow, hasMarkedText, textBeforeMarkedText?.last == " " {
+            let proxy = proxy()
+            proxy.setMarkedText("", selectedRange: NSRange(location: 0, length: 0))
+            proxy.unmarkText()
+            hasMarkedText = false
+            expectedEcho = nil
+            textBeforeMarkedText = nil
+            deferredWrite = { [weak self] in
+                guard let self else { return }
+                let proxy = self.proxy()
+                let hasSelection = !(proxy.selectedText ?? "").isEmpty
+                let docBefore = proxy.documentContextBeforeInput ?? ""
+                let didDeleteSpace = !hasSelection && docBefore.last == " "
+                if didDeleteSpace {
+                    proxy.deleteBackward()
+                }
+                proxy.insertText(text)
+                if !text.isEmpty {
+                    let base = didDeleteSpace ? String(docBefore.dropLast()) : docBefore
+                    expectedEcho = (base + text, proxy.documentContextAfterInput, now())
+                }
+            }
+            schedule { [weak self] in
+                self?.flushDeferredWrite()
+            }
+            return
+        }
         replaceMarkedText(with: text)
     }
 
@@ -97,6 +164,7 @@ final class HostTextWriter {
     /// pending tail); the host renders it as one marked region until a hard
     /// finalize.
     func update(_ text: String) {
+        flushDeferredWrite()
         writeHeldCommitBeforeUnsupportedWrite("update")
         let proxy = proxy()
         if !hasMarkedText {
@@ -110,6 +178,7 @@ final class HostTextWriter {
     /// it — nailed segments were never literal document text. Two steps are
     /// required by UITextInput.
     func clear() {
+        flushDeferredWrite()
         writeHeldCommitBeforeUnsupportedWrite("clear")
         let proxy = proxy()
         proxy.setMarkedText("", selectedRange: NSRange(location: 0, length: 0))
@@ -122,6 +191,7 @@ final class HostTextWriter {
     /// when there is none. Inside an event the replacement is held until
     /// `endEvent()`.
     func commit(_ text: String) {
+        flushDeferredWrite()
         if pendingCommit != nil || !hasMarkedText {
             insert(text)
         } else if isInEvent {
@@ -136,6 +206,7 @@ final class HostTextWriter {
     /// Insert `text` at the caret — appended to a held commit, so the commit
     /// and the literal reach the host as one write.
     func insert(_ text: String) {
+        flushDeferredWrite()
         if let held = pendingCommit {
             pendingCommit = held + text
         } else {
@@ -144,6 +215,7 @@ final class HostTextWriter {
     }
 
     func deleteBackward() {
+        flushDeferredWrite()
         writeHeldCommitBeforeUnsupportedWrite("deleteBackward")
         proxy().deleteBackward()
     }

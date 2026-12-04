@@ -747,3 +747,148 @@ fn shift_space_is_not_swallowed_and_spends_the_arm() {
     assert_eq!(session.press_with(SPACE, state::SHIFT), (false, Vec::new()));
     assert!(!session.state.armed_auto_space);
 }
+
+// INVARIANT_AUTO_SPACE_SWALLOW_LEADING_HYPHEN (behavioral-invariants.md §23)
+#[test]
+fn leading_hyphen_commit_swallows_armed_space_when_surrounding_text_allows() {
+    let _serial = serial();
+
+    let delete_one = Emit::DeleteSurrounding {
+        offset: -1,
+        count: 1,
+    };
+
+    // Capable client: raw commit and candidate pick of `--ah` both swallow the
+    // preceding auto space and re-arm trailing auto-space.
+    let mut rich = Session::new(true, true);
+    set_capabilities(&mut rich.state, CAP_SURROUNDING_TEXT);
+    rich.type_word("tsiah");
+    rich.press('8' as u32);
+    rich.press(RETURN);
+    assert!(rich.state.armed_auto_space);
+    set_surrounding_text(&mut rich.state, Some(("tsia̍h ", 7, 7)));
+    rich.type_word("--ah");
+    assert!(rich.state.composing_auto_space);
+    let raw_emits = rich.press_with(RETURN, state::SHIFT).1;
+    assert_eq!(
+        raw_emits,
+        [
+            Emit::ClearPreedit,
+            delete_one.clone(),
+            commit("--ah"),
+            commit(" "),
+            Emit::HideLookupTable
+        ]
+    );
+    assert!(rich.state.armed_auto_space);
+    assert!(!rich.state.composing_auto_space);
+
+    // Capable client: candidate pick (`--矣` in Hanji-first, `·ah` in Roman-first) swallows.
+    let mut rich_pick = Session::new(true, true);
+    set_capabilities(&mut rich_pick.state, CAP_SURROUNDING_TEXT);
+    rich_pick.type_word("tsiah");
+    rich_pick.press('8' as u32);
+    rich_pick.press(RETURN);
+    set_surrounding_text(&mut rich_pick.state, Some(("tsia̍h ", 7, 7)));
+    let hanji_table = rich_pick.type_word("--ah");
+    assert_eq!(hanji_table.joined_candidates()[1], "--矣 --ah");
+    let hanji_pick_emits = rich_pick.press('q' as u32);
+    assert_eq!(
+        hanji_pick_emits,
+        [
+            Emit::ClearPreedit,
+            delete_one.clone(),
+            commit("--矣"),
+            Emit::HideLookupTable
+        ]
+    );
+    assert!(!rich_pick.state.armed_auto_space);
+
+    // Flip to roman-first (`): `tsiah8` + Return arms, then roman candidate pick swallows & re-arms.
+    rich_pick.press('`' as u32);
+    rich_pick.type_word("tsiah");
+    rich_pick.press('8' as u32);
+    rich_pick.press(RETURN);
+    let ctx = "tsia̍h--矣tsia̍h ";
+    let end = ctx.chars().count();
+    set_surrounding_text(&mut rich_pick.state, Some((ctx, end, end)));
+    let roman_table = rich_pick.type_word("--ah");
+    assert_eq!(roman_table.joined_candidates()[1], "--ah --矣");
+    let pick_emits = rich_pick.press('q' as u32);
+    assert_eq!(
+        pick_emits,
+        [
+            Emit::ClearPreedit,
+            delete_one,
+            commit("--ah"),
+            commit(" "),
+            Emit::HideLookupTable
+        ]
+    );
+    assert!(rich_pick.state.armed_auto_space);
+
+    // Client without CAP_SURROUNDING_TEXT (terminal): fails safe — does not emit
+    // DeleteSurrounding, leaves space alone.
+    let mut terminal = Session::new(true, false);
+    terminal.type_word("tsiah");
+    terminal.press('8' as u32);
+    terminal.press(RETURN);
+    terminal.type_word("--ah");
+    let term_emits = terminal.press_with(RETURN, state::SHIFT).1;
+    assert_eq!(
+        term_emits,
+        [
+            Emit::ClearPreedit,
+            commit("--ah"),
+            commit(" "),
+            Emit::HideLookupTable
+        ]
+    );
+
+    // Capable client whose reported surrounding text has no trailing space: fails safe.
+    let mut moved = Session::new(true, true);
+    set_capabilities(&mut moved.state, CAP_SURROUNDING_TEXT);
+    moved.type_word("ho");
+    moved.press(RETURN);
+    set_surrounding_text(&mut moved.state, Some(("hó", 2, 2)));
+    moved.type_word("--ah");
+    let moved_emits = moved.press_with(RETURN, state::SHIFT).1;
+    assert_eq!(
+        moved_emits,
+        [
+            Emit::ClearPreedit,
+            commit("--ah"),
+            commit(" "),
+            Emit::HideLookupTable
+        ]
+    );
+}
+
+// INVARIANT_AUTO_SPACE_SWALLOW_LEADING_HYPHEN (behavioral-invariants.md §23)
+#[test]
+fn leading_hyphen_cancel_and_backspace_preserve_preceding_space() {
+    let _serial = serial();
+
+    let mut cancelled = Session::new(true, true);
+    set_capabilities(&mut cancelled.state, CAP_SURROUNDING_TEXT);
+    cancelled.type_word("ho");
+    cancelled.press(RETURN);
+    set_surrounding_text(&mut cancelled.state, Some(("hó ", 3, 3)));
+    cancelled.press('-' as u32);
+    assert!(cancelled.state.composing_auto_space);
+    cancelled.press(ESCAPE);
+    assert!(!cancelled.state.composing_auto_space);
+    assert!(!cancelled.state.armed_auto_space);
+    assert_eq!(cancelled.press(COMMA), [commit("，")]);
+
+    let mut backspaced = Session::new(true, true);
+    set_capabilities(&mut backspaced.state, CAP_SURROUNDING_TEXT);
+    backspaced.type_word("ho");
+    backspaced.press(RETURN);
+    set_surrounding_text(&mut backspaced.state, Some(("hó ", 3, 3)));
+    backspaced.press('-' as u32);
+    backspaced.press(BACKSPACE);
+    assert!(!backspaced.state.composing_auto_space);
+    assert!(!backspaced.state.armed_auto_space);
+    assert_eq!(backspaced.press(COMMA), [commit("，")]);
+}

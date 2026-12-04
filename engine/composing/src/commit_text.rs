@@ -18,6 +18,7 @@ use protos::engine::{AppConfig, CandidateDisplayMode, CommitOutcome, CommitResol
 use unicode_normalization::{char::is_combining_mark, UnicodeNormalization};
 
 use crate::api::CommitScript;
+use crate::nailed::NailedSegment;
 
 /// One pick's document text, and whether writing it puts romanization in
 /// the document — the verdict the auto-space gate reads (§23).
@@ -246,21 +247,64 @@ pub(crate) fn should_append_space(text: &str) -> bool {
     !text.is_empty() && !text.ends_with('-')
 }
 
+/// Whether the composition's first raw segment starts with an ASCII hyphen
+/// (`-`, `--`, TPS `=`, or idle `f` expanded via `f_types_hyphen`).
+pub(crate) fn composition_opens_with_hyphen(nailed: &[NailedSegment], raw: &str) -> bool {
+    nailed
+        .iter()
+        .find(|segment| !segment.raw_text.is_empty())
+        .map_or(raw, |segment| segment.raw_text.as_str())
+        .starts_with('-')
+}
+
+/// Whether finalizing a composition with `document_text` should swallow an
+/// auto-inserted space immediately preceding the composition (§23).
+///
+/// Requires `opens_with_hyphen` (if the user deleted a leading `-` before
+/// committing, the composition keeps the preceding space) and non-empty text:
+/// - Literal `-`-prefixed outputs (`--ah`, `-siann`, `--轉-去`, `-`, `--`, or
+///   raw Enter under any Syllable Separator) always swallow.
+/// - Under TPS (`input_mode = "tps"` or a Bopomofo neutral mark `˙`), non-`-`
+///   Bopomofo forms (`˙ㄚㆷ`) keep the space, matching `聽著 (ㄊㄧㆩ ˙ㄉㄧㄛㆷ̇)`.
+/// - Under `SyllableSeparator::Space`, non-`-` rendered romanization (`·ah`,
+///   `siann`) preserves the preceding space (matching §49 `hōo ·guá` / `tâi uân`
+///   and mobile `joinerReplacesAutoSpace`), whereas `Hyphen` and `None` swallow.
+pub(crate) fn should_swallow_preceding_space(
+    opens_with_hyphen: bool,
+    document_text: &str,
+    config: &AppConfig,
+) -> bool {
+    if !opens_with_hyphen || document_text.is_empty() {
+        return false;
+    }
+    if document_text.starts_with('-') {
+        return true;
+    }
+    if config.is_tps_layout() || document_text.starts_with('\u{02d9}') {
+        return false;
+    }
+    config.rendered_syllable_joiner() != Some(" ")
+}
+
 /// The resolution of a commit that finalized the whole composition as the
 /// preedit renders it (`CommitRaw`, `CommitAsShown`, and
 /// `ConfirmCompositionThenInsert` with no final pick): romanization unless
 /// the TPS layout drew it.
 pub(crate) fn finalized_composition_resolution(
     text: String,
+    opens_with_hyphen: bool,
     config: &AppConfig,
 ) -> CommitResolution {
-    commit_resolution(
+    let mut resolution = commit_resolution(
         CommitOutcome::Finalized,
         Some(ResolvedCommit {
             text,
             wrote_romanization: !config.is_tps_layout(),
         }),
-    )
+    );
+    resolution.swallows_preceding_auto_space =
+        should_swallow_preceding_space(opens_with_hyphen, &resolution.document_text, config);
+    resolution
 }
 
 /// The wire answer for an R5 commit: `resolved` is what the pick wrote,
@@ -288,6 +332,7 @@ pub(crate) fn commit_resolution(
         leaves_trailing_auto_space: false,
         // Set from the effects once the transition is built (`Engine::apply_ranked`).
         taught_next_word: false,
+        swallows_preceding_auto_space: false,
     }
 }
 
@@ -550,5 +595,52 @@ mod tests {
                 "{text:?}",
             );
         }
+    }
+
+    #[test]
+    fn leading_hyphen_swallow_follows_opening_separator_and_mode() {
+        use protos::engine::SyllableSeparator::{Hyphen, None, Space};
+        let with_sep = |mode: &str, sep| AppConfig {
+            input_mode: mode.into(),
+            syllable_separator: sep as i32,
+            ..Default::default()
+        };
+
+        // Hyphen separator: all leading-hyphen finalized outputs swallow.
+        let tl_hyphen = with_sep("tl", Hyphen);
+        assert!(should_swallow_preceding_space(true, "--ah", &tl_hyphen));
+        assert!(should_swallow_preceding_space(true, "-siann", &tl_hyphen));
+        assert!(should_swallow_preceding_space(true, "--轉-去", &tl_hyphen));
+        assert!(should_swallow_preceding_space(true, "-", &tl_hyphen));
+        assert!(should_swallow_preceding_space(true, "--", &tl_hyphen));
+
+        // None separator: rendered `·ah` and stripped `-siann` (`siann`) swallow.
+        let tl_none = with_sep("tl", None);
+        assert!(should_swallow_preceding_space(true, "·ah", &tl_none));
+        assert!(should_swallow_preceding_space(true, "siann", &tl_none));
+        assert!(should_swallow_preceding_space(true, "--ah", &tl_none));
+
+        // Space separator: `·ah` and `siann` keep the preceding space (§49), while
+        // literal `-`-prefixed forms (`--轉-去`, raw `--ah`, `-`) still swallow.
+        let tl_space = with_sep("tl", Space);
+        assert!(!should_swallow_preceding_space(true, "·ah", &tl_space));
+        assert!(!should_swallow_preceding_space(true, "siann", &tl_space));
+        assert!(should_swallow_preceding_space(true, "--ah", &tl_space));
+        assert!(should_swallow_preceding_space(true, "--轉-去", &tl_space));
+
+        // TPS: literal `-` / `--轉-去` swallows, while Hanji-less Bopomofo (`˙ㄚㆷ`) keeps the space.
+        let tps = with_sep("tps", Hyphen);
+        assert!(should_swallow_preceding_space(true, "--轉-去", &tps));
+        assert!(should_swallow_preceding_space(true, "-", &tps));
+        assert!(!should_swallow_preceding_space(true, "\u{02d9}ㄚㆷ", &tps));
+        assert!(!should_swallow_preceding_space(
+            true,
+            "\u{02d9}ㄚㆷ",
+            &tl_hyphen
+        ));
+
+        // Deleting the leading hyphen or empty text never swallows.
+        assert!(!should_swallow_preceding_space(false, "--ah", &tl_hyphen));
+        assert!(!should_swallow_preceding_space(true, "", &tl_hyphen));
     }
 }

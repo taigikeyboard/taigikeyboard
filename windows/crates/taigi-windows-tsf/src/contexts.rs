@@ -30,6 +30,10 @@ pub struct ContextState {
     /// `armedAutoSpaceCaret`). Its EXISTENCE is the verdict: the arm is only
     /// ever set after a commit that wrote romanization earned its space (§23).
     pub armed_auto_space: Option<ITfRange>,
+    /// The armed caret carried into a subsequent composition (pinned with
+    /// backward gravity immediately before the composition start) so committing
+    /// a leading-hyphen buffer can swallow the preceding auto space (§23).
+    pub composing_auto_space: Option<ITfRange>,
     /// The host ended this context's composition while the engine could not
     /// be reached (a callback re-entering a running session): the engine is
     /// reset at the next key instead of silently drifting.

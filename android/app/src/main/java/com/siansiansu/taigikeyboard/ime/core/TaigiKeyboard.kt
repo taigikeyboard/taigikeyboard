@@ -106,6 +106,13 @@ class TaigiKeyboard : LifecycleInputMethodService() {
     private var isAutoSpaceArmed = false
 
     /**
+     * Set when an idle armed auto-space opened a composition, preserving
+     * provenance across the composition's edits and partial nails until it
+     * ends (§23 leading-hyphen swallow).
+     */
+    private var isCompositionAutoSpaceArmed = false
+
+    /**
      * The arm as it stood when the current event began. Every event consumes
      * the arm before dispatching ([beginInputEvent]), so a keystroke that
      * writes anything else to the document leaves nothing for the next
@@ -183,9 +190,32 @@ class TaigiKeyboard : LifecycleInputMethodService() {
     internal val isAutoSpaceSwapArmed: Boolean
         get() = wasAutoSpaceArmedAtEventStart && isCandidateSpacingOn
 
+    /**
+     * Whether the active composition inherited an armed auto-space from the
+     * preceding idle state and a candidate-spacing setting is still active
+     * ([isCandidateSpacingOn]), gating leading-hyphen preceding-space swallow (§23).
+     */
+    internal val isCompositionAutoSpaceSwallowArmed: Boolean
+        get() = isCompositionAutoSpaceArmed && isCandidateSpacingOn
+
+    /**
+     * Promotes the preceding event's armed auto-space into the composition just
+     * started (`startComposing` / `tpsKey`), preserving provenance across edits
+     * and partial nails until the composition ends (§23).
+     */
+    internal fun promoteAutoSpaceArmToComposition() {
+        isCompositionAutoSpaceArmed = wasAutoSpaceArmedAtEventStart
+    }
+
+    /** Clears the composition-scoped auto-space arm when a composition ends or resets. */
+    internal fun clearCompositionAutoSpaceArm() {
+        isCompositionAutoSpaceArmed = false
+    }
+
     /** Forgets any armed space and plain-space mark — a new editor's document is not ours to rewrite. */
     internal fun clearSpaceMarks() {
         isAutoSpaceArmed = false
+        isCompositionAutoSpaceArmed = false
         plainSpaceUptimeMs = null
     }
 

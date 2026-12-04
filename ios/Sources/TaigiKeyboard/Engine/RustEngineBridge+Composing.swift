@@ -160,15 +160,21 @@ public extension RustEngineBridge {
         case nailed
         /// The whole composition was written and the engine is Idle.
         /// `earnsAutoSpace` is the engine's §23 verdict on what the pick wrote;
+        /// `swallowsPrecedingAutoSpace` reports whether committing a
+        /// leading-hyphen composition should swallow an armed preceding auto-space;
         /// the live spacing gate is the caller's.
-        case finalized(earnsAutoSpace: Bool)
+        case finalized(earnsAutoSpace: Bool, swallowsPrecedingAutoSpace: Bool)
 
         // CROSS-PLATFORM INVARIANT — mirrors desktop-core `CandidateCommitOutcome::from_resolution`
         // and android `RustEngineBridge.ContinuousCommitOutcome.from`.
         init(_ resolution: Taigi_Engine_CommitResolution) {
             switch resolution.outcome {
             case .nailed: self = .nailed
-            case .finalized: self = .finalized(earnsAutoSpace: resolution.earnsAutoSpace)
+            case .finalized:
+                self = .finalized(
+                    earnsAutoSpace: resolution.earnsAutoSpace,
+                    swallowsPrecedingAutoSpace: resolution.swallowsPrecedingAutoSpace,
+                )
             // UNSPECIFIED: an answer without a resolution changed nothing this
             // side can tell.
             case .ignored, .unspecified, .UNRECOGNIZED: self = .ignored
@@ -501,7 +507,7 @@ public extension RustEngineBridge {
             op: "composingCommitPrediction",
             generation: generation,
             config: continuousAppConfig(settings),
-        ), case let .finalized(earnsAutoSpace) = ContinuousCommitOutcome(payload.commit) else {
+        ), case let .finalized(earnsAutoSpace, _) = ContinuousCommitOutcome(payload.commit) else {
             return nil
         }
         return PredictionCommit(text: payload.commit.documentText, earnsAutoSpace: earnsAutoSpace)

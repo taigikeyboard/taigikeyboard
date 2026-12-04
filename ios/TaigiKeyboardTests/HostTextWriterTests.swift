@@ -219,6 +219,130 @@ final class HostTextWriterTests: XCTestCase {
 
         XCTAssertEqual(proxy.calls, [.insert("，")])
     }
+
+    // INVARIANT_AUTO_SPACE_SWALLOW_LEADING_HYPHEN (behavioral-invariants.md §23)
+    func testHostTextWriter_swallowPrecedingSpace_splitsUnmarkAndDeferredDeleteInsert() {
+        var queued: [() -> Void] = []
+        var selfCommitDepth = 0
+        var activeSelfCommitCount = 0
+        writer = HostTextWriter(
+            proxy: { self.proxy },
+            now: { [unowned self] in clock },
+            performAsSelfCommit: { body in
+                selfCommitDepth += 1
+                activeSelfCommitCount += 1
+                defer { selfCommitDepth -= 1 }
+                body()
+            },
+            schedule: { work in queued.append(work) },
+        )
+
+        proxy.textBeforeCaret = "hó "
+        writer.update("--ah")
+        proxy.calls.removeAll()
+
+        writer.beginEvent()
+        writer.commit("--ah")
+        writer.requestSwallowPrecedingSpace()
+        writer.insert(" ")
+        writer.endEvent()
+
+        // Turn 1 clears marked text synchronously without deleting `" "` yet.
+        XCTAssertEqual(proxy.calls, [
+            .setMarked("", NSRange(location: 0, length: 0)),
+            .unmark,
+        ])
+        XCTAssertFalse(writer.hasMarkedText)
+        XCTAssertEqual(queued.count, 1)
+
+        // Turn 2 runs inside performAsSelfCommit, deletes `" "`, inserts `"--ah "`, and records echo.
+        queued.removeFirst()()
+        XCTAssertEqual(activeSelfCommitCount, 1)
+        XCTAssertEqual(selfCommitDepth, 0)
+        XCTAssertEqual(proxy.calls, [
+            .setMarked("", NSRange(location: 0, length: 0)),
+            .unmark,
+            .deleteBackward,
+            .insert("--ah "),
+        ])
+
+        clock = 0.05
+        proxy.textBeforeCaret = "hó--ah "
+        XCTAssertTrue(writer.isEchoOfOwnCommit())
+    }
+
+    func testHostTextWriter_swallowPrecedingSpace_flushesBeforeNextEventAndCancelsOnFieldSwitch() {
+        var queued: [() -> Void] = []
+        writer = HostTextWriter(
+            proxy: { self.proxy },
+            now: { [unowned self] in clock },
+            performAsSelfCommit: { body in body() },
+            schedule: { work in queued.append(work) },
+        )
+
+        // Rapid next key flushes Turn 2 synchronously at beginEvent().
+        proxy.textBeforeCaret = "hó "
+        writer.update("--ah")
+        proxy.calls.removeAll()
+        writer.beginEvent()
+        writer.commit("--ah")
+        writer.requestSwallowPrecedingSpace()
+        writer.endEvent()
+        XCTAssertEqual(proxy.calls, [.setMarked("", NSRange(location: 0, length: 0)), .unmark])
+
+        writer.beginEvent()
+        writer.endEvent()
+        XCTAssertEqual(proxy.calls, [
+            .setMarked("", NSRange(location: 0, length: 0)),
+            .unmark,
+            .deleteBackward,
+            .insert("--ah"),
+        ])
+        // Queued callback is now a safe no-op.
+        queued.removeFirst()()
+        XCTAssertEqual(proxy.calls.count, 4)
+
+        // cancelDeferredWrite() drops Turn 2 across field switches.
+        proxy.calls.removeAll()
+        proxy.textBeforeCaret = "hó "
+        writer.update("--ah")
+        proxy.calls.removeAll()
+        writer.beginEvent()
+        writer.commit("--ah")
+        writer.requestSwallowPrecedingSpace()
+        writer.endEvent()
+        writer.cancelDeferredWrite()
+        queued.removeFirst()()
+        XCTAssertEqual(proxy.calls, [.setMarked("", NSRange(location: 0, length: 0)), .unmark])
+
+        // Without a preceding space (or when selection appears before Turn 2), no backward delete fires.
+        proxy.calls.removeAll()
+        proxy.textBeforeCaret = "hó"
+        writer.update("--ah")
+        proxy.calls.removeAll()
+        writer.beginEvent()
+        writer.commit("--ah")
+        writer.requestSwallowPrecedingSpace()
+        writer.endEvent()
+        XCTAssertTrue(queued.isEmpty)
+        XCTAssertEqual(proxy.calls, [.setMarked("--ah", NSRange(location: 4, length: 0)), .unmark])
+
+        proxy.calls.removeAll()
+        proxy.textBeforeCaret = "hó "
+        writer.update("--ah")
+        proxy.calls.removeAll()
+        writer.beginEvent()
+        writer.commit("--ah")
+        writer.requestSwallowPrecedingSpace()
+        writer.endEvent()
+        proxy.selectedTextOverride = "x"
+        queued.removeFirst()()
+        XCTAssertEqual(proxy.calls, [
+            .setMarked("", NSRange(location: 0, length: 0)),
+            .unmark,
+            .insert("--ah"),
+        ])
+    }
 }
 
 final class RecordingTextDocumentProxy: NSObject, UITextDocumentProxy {
@@ -232,6 +356,7 @@ final class RecordingTextDocumentProxy: NSObject, UITextDocumentProxy {
     var calls: [Call] = []
     var textBeforeCaret: String?
     var textAfterCaret: String?
+    var selectedTextOverride: String?
 
     var documentContextBeforeInput: String? {
         textBeforeCaret
@@ -242,7 +367,7 @@ final class RecordingTextDocumentProxy: NSObject, UITextDocumentProxy {
     }
 
     var selectedText: String? {
-        nil
+        selectedTextOverride
     }
 
     var documentInputMode: UITextInputMode? {

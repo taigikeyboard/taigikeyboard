@@ -185,6 +185,12 @@ public final class TaigiInputController: IMKInputController {
     /// it.
     var armedAutoSpaceCaret: Int?
 
+    /// Auto-space provenance carried from idle into an active composition
+    /// (`armedAutoSpaceCaret` before the opening key), re-verified at marked-text
+    /// start (`canSwallowAutoSpaceBeforeMarkedText`) when a leading-hyphen
+    /// composition commits (§23).
+    var composingAutoSpaceCaret: Int?
+
     /// Where the mode flash goes. `nil` means the shared HUD panel; a test injects a
     /// recorder, for the same reason `candidatePresenter` is injectable — the
     /// shipped one puts a real window on screen.
@@ -360,6 +366,7 @@ public final class TaigiInputController: IMKInputController {
             // Whatever space a previous focus left armed was measured against
             // a document this activation may no longer be looking at.
             controller.armedAutoSpaceCaret = nil
+            controller.composingAutoSpaceCaret = nil
             // Extra activations must not reset another live session's engine
             // or hide its candidates. A delivered key selects a different
             // active controller; a sole waiting one resumes after teardown.
@@ -394,6 +401,7 @@ public final class TaigiInputController: IMKInputController {
         symbolPickerCells = []
         isSymbolPickerPlaceholderMarked = false
         armedAutoSpaceCaret = nil
+        composingAutoSpaceCaret = nil
         syncTpsKeyboard()
         syncTelexGuide()
     }
@@ -692,14 +700,19 @@ public final class TaigiInputController: IMKInputController {
 
     @MainActor
     private func handle(_ key: KeyEventSnapshot, client: IMKTextInput?) -> Bool {
-        // Every key gets exactly one chance at the swap: the arm is consumed
+        // Every key gets exactly one chance at the swap: the idle arm is consumed
         // here — before ANY early return, so an event this session cannot
         // handle still invalidates it — and only the auto-space paths of the
-        // back end re-arm it (`replay`). A key that went anywhere else changed
-        // the document or the caret, and a swap after that would be rewriting
-        // text it never measured.
+        // back end re-arm it (`replay`). A key that started a composition moves
+        // the idle arm into `composingAutoSpaceCaret` once `sendOutcome`
+        // confirms composing without document writes (§23).
+        let wasComposing = backend.isComposing(sessionToken)
         let armedSwap = armedAutoSpaceCaret
         armedAutoSpaceCaret = nil
+        let composingArm = wasComposing ? composingAutoSpaceCaret : nil
+        if !wasComposing {
+            composingAutoSpaceCaret = nil
+        }
 
         // The event itself identifies the session being typed in. Activation
         // alone cannot: another active IMK client may have activated later.
@@ -720,7 +733,10 @@ public final class TaigiInputController: IMKInputController {
                 )
             }
         }
-        guard ownsSession, let client else { return false }
+        guard ownsSession, let client else {
+            composingAutoSpaceCaret = nil
+            return false
+        }
 
         defer { isMarkedTextVisible = backend.isComposing(sessionToken) }
 
@@ -756,13 +772,27 @@ public final class TaigiInputController: IMKInputController {
         }
 
         var handled = false
-        send(client: client, armedSwap: armedSwap) { request in
+        let result = sendOutcome(
+            client: client,
+            armedSwap: wasComposing ? composingArm : armedSwap,
+            isComposing: wasComposing,
+        ) { request in
             backend.key(key, in: request).map { reply in
                 handled = reply.handled
                 return reply.effects
             }
         }
+        updateComposingAutoSpaceCaret(wasComposing: wasComposing, idleArm: armedSwap, wroteText: result.wroteText)
         return handled
+    }
+
+    @MainActor
+    func updateComposingAutoSpaceCaret(wasComposing: Bool, idleArm: Int?, wroteText: Bool) {
+        if !backend.isComposing(sessionToken) || wroteText {
+            composingAutoSpaceCaret = nil
+        } else if !wasComposing {
+            composingAutoSpaceCaret = idleArm
+        }
     }
 
     /// Sends one request made with `client` and replays the answer, with the
@@ -773,9 +803,10 @@ public final class TaigiInputController: IMKInputController {
     func send(
         client: IMKTextInput,
         armedSwap: Int?,
+        isComposing: Bool = false,
         _ call: (ComposingRequest) -> [ComposingEffect]?,
     ) -> Bool {
-        sendOutcome(client: client, armedSwap: armedSwap, call).answered
+        sendOutcome(client: client, armedSwap: armedSwap, isComposing: isComposing, call).answered
     }
 
     /// Sends one request and reports both whether this session answered and
@@ -785,9 +816,10 @@ public final class TaigiInputController: IMKInputController {
     func sendOutcome(
         client: IMKTextInput,
         armedSwap: Int?,
+        isComposing: Bool = false,
         _ call: (ComposingRequest) -> [ComposingEffect]?,
     ) -> (answered: Bool, wroteText: Bool) {
-        guard let effects = call(request(client: client, armedSwap: armedSwap)) else {
+        guard let effects = call(request(client: client, armedSwap: armedSwap, isComposing: isComposing)) else {
             return (false, false)
         }
         let wroteText = replay(effects, into: client, armedSwap: armedSwap)
@@ -798,10 +830,14 @@ public final class TaigiInputController: IMKInputController {
     /// (the one this key consumed on entry, not whatever is stored by now),
     /// the swap's client check.
     @MainActor
-    private func request(client: IMKTextInput?, armedSwap: Int?) -> ComposingRequest {
+    private func request(client: IMKTextInput?, armedSwap: Int?, isComposing: Bool = false) -> ComposingRequest {
         var canSwap: (@MainActor () -> Bool)?
         if let armedSwap, let client {
-            canSwap = { Self.canSwapAutoSpace(armedAt: armedSwap, in: client) }
+            canSwap = if isComposing {
+                { Self.canSwallowAutoSpaceBeforeMarkedText(armedAt: armedSwap, in: client) }
+            } else {
+                { Self.canSwapAutoSpace(armedAt: armedSwap, in: client) }
+            }
         }
         return ComposingRequest(
             session: sessionToken,
@@ -859,7 +895,11 @@ public final class TaigiInputController: IMKInputController {
                 // One `insertText` at the insertion point — a commit, the
                 // auto space, a mapped punctuation or a symbol alike.
                 writer.insertText(text)
-                writtenUTF16 += (text as NSString).length
+                let length = (text as NSString).length
+                writtenUTF16 += length
+                if let caret = caretAfterSwap {
+                    caretAfterSwap = caret + length
+                }
                 wroteText = true
             case let .swapPrecedingSpace(replacement):
                 // Only ever answered after `canSwapPrecedingSpace` found the
@@ -991,11 +1031,25 @@ public final class TaigiInputController: IMKInputController {
             return lastClient
         }
         guard settings.inputMode == .tps, liveClient() != nil else { return }
+        let wasComposing = backend.isComposing(sessionToken)
+        let armedSwap = armedAutoSpaceCaret
         armedAutoSpaceCaret = nil
+        let composingArm = wasComposing ? composingAutoSpaceCaret : nil
+        if !wasComposing {
+            composingAutoSpaceCaret = nil
+        }
         dismissSymbolPicker()
-        guard let client = liveClient() else { return }
+        guard let client = liveClient() else {
+            composingAutoSpaceCaret = nil
+            return
+        }
         defer { isMarkedTextVisible = backend.isComposing(sessionToken) }
-        send(client: client, armedSwap: nil) { backend.tpsKeyboardPress(glyph, in: $0) }
+        let result = sendOutcome(
+            client: client,
+            armedSwap: wasComposing ? composingArm : armedSwap,
+            isComposing: wasComposing,
+        ) { backend.tpsKeyboardPress(glyph, in: $0) }
+        updateComposingAutoSpaceCaret(wasComposing: wasComposing, idleArm: armedSwap, wroteText: result.wroteText)
     }
 
     /// Where the character of the marked text that ends at `anchorEnd` is
@@ -1127,6 +1181,7 @@ public final class TaigiInputController: IMKInputController {
         // was measured against is gone. (No auto space is appended here
         // either: lifecycle commits are not a finished word.)
         armedAutoSpaceCaret = nil
+        composingAutoSpaceCaret = nil
         guard let client else { return }
         // Clear the outgoing mark before calling the client. A callback can
         // reactivate this controller and type a new composition; clearing in

@@ -180,10 +180,13 @@ sealed interface ContinuousCommitOutcome {
     /**
      * The whole composition was written and the engine is Idle.
      * [earnsAutoSpace] is the engine's §23 verdict on what the pick wrote;
-     * the live spacing gate is the caller's.
+     * [swallowsPrecedingAutoSpace] reports whether a leading-hyphen finalize
+     * should swallow an armed preceding auto space; the live spacing gate is
+     * the caller's.
      */
     data class Finalized(
         val earnsAutoSpace: Boolean,
+        val swallowsPrecedingAutoSpace: Boolean = false,
     ) : ContinuousCommitOutcome
 
     companion object {
@@ -191,7 +194,11 @@ sealed interface ContinuousCommitOutcome {
         fun from(resolution: CommitResolution): ContinuousCommitOutcome =
             when (resolution.outcome) {
                 CommitOutcome.COMMIT_OUTCOME_NAILED -> Nailed
-                CommitOutcome.COMMIT_OUTCOME_FINALIZED -> Finalized(resolution.earnsAutoSpace)
+                CommitOutcome.COMMIT_OUTCOME_FINALIZED ->
+                    Finalized(
+                        earnsAutoSpace = resolution.earnsAutoSpace,
+                        swallowsPrecedingAutoSpace = resolution.swallowsPrecedingAutoSpace,
+                    )
                 // UNSPECIFIED: an answer without a resolution changed
                 // nothing this side can tell.
                 else -> Ignored

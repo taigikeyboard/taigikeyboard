@@ -433,3 +433,66 @@ fn each_write_reads_its_own_spacing_switch() {
         );
     }
 }
+
+// INVARIANT_AUTO_SPACE_SWALLOW_LEADING_HYPHEN (behavioral-invariants.md §23)
+#[test]
+fn leading_hyphen_confirm_then_insert_swallows_and_preserves_trailing_rules() {
+    let config = config_tl();
+    let ah_pick = CommitContinuous {
+        consumed_bytes: 4,
+        syllable_count: 1,
+        canonical_text: "--ah".into(),
+        association_tl: "--ah".into(),
+        hanji: None,
+        script: CommitScript::Lead as i32,
+        roman: "--ah".into(),
+    };
+
+    // Final candidate pick + attaching half-width punctuation: swallows preceding space and leaves trailing space.
+    let mut engine = Engine::new();
+    start(&mut engine, "--ah", &config);
+    let applied = insert(&mut engine, Some(ah_pick), ".", true, &config);
+    assert_one_write(&applied.response, "--ah. ");
+    let commit = applied.response.commit.unwrap();
+    assert!(commit.swallows_preceding_auto_space);
+    assert!(commit.leaves_trailing_auto_space);
+    assert_eq!(commit.document_text, "--ah");
+
+    // Partial nail of `-siann` + `.` over whole composition (no candidate on `.`):
+    // opens_with_hyphen comes from the nailed segment 0, so the commit still swallows once.
+    let mut engine = Engine::new();
+    start(&mut engine, "--ah", &config);
+    let applied = insert(&mut engine, None, ".", true, &config);
+    assert_one_write(&applied.response, "--ah. ");
+    let commit = applied.response.commit.unwrap();
+    assert!(commit.swallows_preceding_auto_space);
+    assert!(commit.leaves_trailing_auto_space);
+
+    // Partial pick (`--` nailed or picked front) + unpicked tail: whole finalized composition swallows once.
+    let mut engine = Engine::new();
+    start(&mut engine, "--tngkhi", &config);
+    let front_pick = CommitContinuous {
+        consumed_bytes: 5,
+        syllable_count: 1,
+        canonical_text: "--tńg".into(),
+        association_tl: "tńg".into(),
+        hanji: None,
+        script: CommitScript::Lead as i32,
+        roman: "--tńg".into(),
+    };
+    let applied = insert(&mut engine, Some(front_pick), "?", true, &config);
+    assert_one_write(&applied.response, "--tńg khi? ");
+    let commit = applied.response.commit.unwrap();
+    assert!(commit.swallows_preceding_auto_space);
+    assert!(commit.leaves_trailing_auto_space);
+
+    // Standalone `-` + Space (desktop TPS Space path): swallows preceding space, earns no trailing swap.
+    let tps = crate::common::config("tps");
+    let mut engine = Engine::new();
+    start(&mut engine, "-", &tps);
+    let applied = insert(&mut engine, None, " ", false, &tps);
+    assert_one_write(&applied.response, "- ");
+    let commit = applied.response.commit.unwrap();
+    assert!(commit.swallows_preceding_auto_space);
+    assert!(!commit.leaves_trailing_auto_space);
+}
