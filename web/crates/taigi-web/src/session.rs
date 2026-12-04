@@ -935,6 +935,40 @@ mod tests {
         assert!(!session.state.armed_auto_space);
     }
 
+    // INVARIANT_AUTO_SPACE_SWALLOW_FIRST_IDLE_SPACE (behavioral-invariants.md §23)
+    #[test]
+    fn the_first_idle_space_after_auto_space_is_swallowed_and_the_second_passes_through() {
+        let mut session = session();
+        session
+            .set_settings(r#"{"values":{"autoSpaceEnabled":true}}"#)
+            .unwrap();
+        session.state.armed_auto_space = true;
+
+        let first = parsed(session.key_down(&press(" ", "Space")));
+        assert_eq!(first["handled"], true);
+        assert_eq!(emit_types(&first), Vec::<&str>::new());
+        assert!(!session.state.armed_auto_space);
+
+        let second = parsed(session.key_down(&press(" ", "Space")));
+        assert_eq!(second["handled"], false);
+        assert_eq!(emit_types(&second), Vec::<&str>::new());
+
+        // Caret moving disarms before idle Space arrives.
+        session.state.armed_auto_space = true;
+        session.caret_moved();
+        let after_move = parsed(session.key_down(&press(" ", "Space")));
+        assert_eq!(after_move["handled"], false);
+
+        // Shift+Space is never swallowed and spends the arm.
+        session.state.armed_auto_space = true;
+        let shift_space = parsed(session.key_down(&BrowserKey {
+            shift: true,
+            ..press(" ", "Space")
+        }));
+        assert_eq!(shift_space["handled"], false);
+        assert!(!session.state.armed_auto_space);
+    }
+
     #[test]
     fn commit_composition_answers_the_commit() {
         let mut session = session();

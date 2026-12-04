@@ -15,12 +15,31 @@ use crate::keys::{
 use crate::policies;
 use crate::settings::{keys, InputMode, SettingsDocument};
 
+/// What an armed auto space allows a pass-through key to do on this surface.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ArmedAutoSpace {
+    /// No auto space is armed for this key.
+    None,
+    /// An auto space is armed, and the client cannot delete surrounding text
+    /// (e.g. a Linux terminal): an idle Space can still be swallowed, while
+    /// attaching punctuation cannot swap.
+    SwallowOnly,
+    /// An auto space is armed and the client can replace it: attaching
+    /// punctuation may swap and an idle Space may be swallowed.
+    SwapAndSwallow,
+}
+
 /// The document and the list window, as the executor reaches them. It is
 /// also the executor the engine's effects are replayed on.
 pub trait IntentSurface: ComposingEffectExecutor {
     /// Writes `text` outside any composition (a mapped punctuation, a
     /// picked symbol, the auto space).
     fn insert_external(&mut self, text: &str);
+
+    /// Absorbs an idle bare Space when an auto-inserted space is armed right
+    /// before the caret (`guá ` + `Space` → `guá `, emitting nothing). `false`
+    /// when no auto space is armed for this key, or the document check refuses.
+    fn swallow_preceding_space(&mut self) -> bool;
 
     /// Replaces the space the last commit left with `replacement` (the
     /// swap, `guá ` + `，` → `guá，`). `false` when no swap is armed for
@@ -191,6 +210,9 @@ pub fn perform_intent(
             else {
                 return false;
             };
+            if is_bare_space(snapshot, &typed) && swallow_auto_space(settings, surface) {
+                return true;
+            }
             let punctuation = document_punctuation(settings, &typed);
             // The swap attaches what the key writes: the mark follows the
             // output's width, not the script of the word before the caret.
@@ -300,14 +322,15 @@ pub fn insert_symbol(
 /// Whether a key the classifier passes through is one this input method
 /// consumes all the same: punctuation it writes itself (full width, the TPS
 /// punctuation chord included), the text of a remapped key
-/// (`KeyEventSnapshot::is_remapped`), or an attaching mark right after an
-/// auto space (`is_swap_armed`: the shell's best answer before the key
-/// runs — at least the arm; a shell that knows its document cannot take the
-/// swap folds that in too).
+/// (`KeyEventSnapshot::is_remapped`), an attaching mark right after an
+/// auto space, or the first bare idle Space immediately after an auto space
+/// (`armed`: the shell's best answer before the key runs — at least the arm;
+/// a shell that knows its document cannot take the swap folds that in via
+/// [`ArmedAutoSpace::SwallowOnly`]).
 pub fn pass_through_may_consume(
     snapshot: &KeyEventSnapshot,
     settings: &SettingsDocument,
-    is_swap_armed: bool,
+    armed: ArmedAutoSpace,
 ) -> bool {
     let Some(typed) =
         ComposingKeyIntent::document_text(snapshot, settings.choice(&keys::INPUT_MODE))
@@ -317,13 +340,22 @@ pub fn pass_through_may_consume(
     if snapshot.is_remapped || document_punctuation(settings, &typed).is_some() {
         return true;
     }
-    is_swap_armed && spaces_candidate_commits(settings) && engine::is_attaching_punctuation(&typed)
+    if !spaces_candidate_commits(settings) {
+        return false;
+    }
+    match armed {
+        ArmedAutoSpace::None => false,
+        ArmedAutoSpace::SwallowOnly => is_bare_space(snapshot, &typed),
+        ArmedAutoSpace::SwapAndSwallow => {
+            is_bare_space(snapshot, &typed) || engine::is_attaching_punctuation(&typed)
+        }
+    }
 }
 
 /// Whether a key the classifier passes through outside a composition would
-/// take an armed auto space's place: the swap's switch on
-/// (`spaces_candidate_commits`) and the text the swap writes for it attaching
-/// punctuation (`swap_auto_space`). For a shell that must make the swap's
+/// consume an armed auto space: the spacing switch on
+/// (`spaces_candidate_commits`), and either a bare idle Space (swallowed) or
+/// attaching punctuation (`swap_auto_space`). For a shell that must make the
 /// client checks before the key runs (macOS), and only asks them when this
 /// holds.
 pub fn pass_through_may_swap(snapshot: &KeyEventSnapshot, settings: &SettingsDocument) -> bool {
@@ -332,9 +364,14 @@ pub fn pass_through_may_swap(snapshot: &KeyEventSnapshot, settings: &SettingsDoc
     else {
         return false;
     };
+    if !spaces_candidate_commits(settings) {
+        return false;
+    }
+    if is_bare_space(snapshot, &typed) {
+        return true;
+    }
     let punctuation = document_punctuation(settings, &typed);
-    spaces_candidate_commits(settings)
-        && engine::is_attaching_punctuation(punctuation.as_deref().unwrap_or(&typed))
+    engine::is_attaching_punctuation(punctuation.as_deref().unwrap_or(&typed))
 }
 
 /// Whether a picked `symbol` (`insert_symbol`) would take an armed auto
@@ -473,6 +510,14 @@ fn commit_candidate(
         | CandidateCommitOutcome::Ignored
         | CandidateCommitOutcome::Unavailable => refresh(settings, manager, list, surface),
     }
+}
+
+fn is_bare_space(snapshot: &KeyEventSnapshot, typed: &str) -> bool {
+    typed == " " && snapshot.modifiers.is_empty()
+}
+
+fn swallow_auto_space(settings: &SettingsDocument, surface: &mut impl IntentSurface) -> bool {
+    spaces_candidate_commits(settings) && surface.swallow_preceding_space()
 }
 
 /// The swap for `text` about to be written outside a composition. The arm's

@@ -132,6 +132,24 @@ impl Recorder {
         self.armed_swap = true;
     }
 
+    /// Absorbs the first idle Space while an auto-inserted space is armed.
+    /// Unlike `swap_preceding_space`, this emits no `DeleteSurrounding`, so
+    /// clients without surrounding-text support (such as terminals) still
+    /// swallow based on the provenance arm alone. When the client DOES support
+    /// surrounding text (`can_delete_surrounding`), verify that a collapsed
+    /// caret still sits right after a space (on Web, `TextBeforeCaret::Unreported`
+    /// passes because `ime.js` disarms on every foreign change).
+    pub fn swallow_preceding_space(&self) -> bool {
+        if self.can_delete_surrounding && !self.text_before_caret.may_be_the_auto_space() {
+            log::debug!(
+                "auto_space.swallow_refused before_caret={:?}",
+                self.text_before_caret
+            );
+            return false;
+        }
+        true
+    }
+
     /// The §23 swap: the space the last commit left, replaced by
     /// `replacement` (`text + " "`). Possible only where the client hands
     /// the shell its surrounding text; elsewhere the mark is written after
@@ -202,6 +220,10 @@ impl ComposingEffectExecutor for KeySurface<'_> {
 impl IntentSurface for KeySurface<'_> {
     fn insert_external(&mut self, text: &str) {
         self.recorder.insert_external(text);
+    }
+
+    fn swallow_preceding_space(&mut self) -> bool {
+        self.is_swap_armed && self.recorder.swallow_preceding_space()
     }
 
     fn swap_preceding_space(&mut self, replacement: &str) -> bool {
@@ -372,5 +394,36 @@ mod tests {
         assert_eq!(reported("guá ", 3, 3), TextBeforeCaret::Reported(Some('á')));
         assert_eq!(reported("guá ", 0, 0), TextBeforeCaret::Reported(None));
         assert_eq!(reported("guá ", 4, 0), TextBeforeCaret::Reported(None));
+    }
+
+    #[test]
+    fn swallow_preceding_space_needs_surrounding_check_only_when_client_reports_it() {
+        for text_before in [TextBeforeCaret::Unreported, TextBeforeCaret::Reported(None)] {
+            let without = Recorder::new(false, text_before);
+            assert!(
+                without.swallow_preceding_space(),
+                "terminal without surrounding capability: {text_before:?}"
+            );
+            assert!(without.emits.is_empty());
+        }
+        for text_before in [
+            TextBeforeCaret::Unreported,
+            TextBeforeCaret::Reported(Some(' ')),
+        ] {
+            let with = Recorder::new(true, text_before);
+            assert!(
+                with.swallow_preceding_space(),
+                "surrounding capability with {text_before:?}"
+            );
+            assert!(with.emits.is_empty());
+        }
+        for before in [Some('2'), Some('\n'), None] {
+            let with = Recorder::new(true, TextBeforeCaret::Reported(before));
+            assert!(
+                !with.swallow_preceding_space(),
+                "surrounding capability must refuse {before:?}"
+            );
+            assert!(with.emits.is_empty());
+        }
     }
 }

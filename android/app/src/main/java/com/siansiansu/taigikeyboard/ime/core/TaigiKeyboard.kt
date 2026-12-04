@@ -93,8 +93,8 @@ class TaigiKeyboard : LifecycleInputMethodService() {
     /**
      * Set when this IME has just written an auto space, so the space now in
      * front of the caret is known to be OURS — the question the punctuation
-     * swap has to answer before it deletes anything
-     * ([com.siansiansu.taigikeyboard.ime.text.keyboard.TextInputKeyHandler]).
+     * swap and first-idle-Space swallow have to answer before deleting or
+     * absorbing anything ([com.siansiansu.taigikeyboard.ime.text.keyboard.TextInputKeyHandler]).
      *
      * Provenance, not a mode: neither a display mode changed since the commit
      * nor "the output mode would space a word like that" may authorize eating
@@ -129,7 +129,11 @@ class TaigiKeyboard : LifecycleInputMethodService() {
         plainSpaceUptimeMs = null
     }
 
-    /** Marks the space this event wrote as a plain space press — the first half of a double space. */
+    /**
+     * Marks this event as a plain space press — either writing a literal space
+     * or swallowing the first idle Space against an armed auto-space, so a
+     * rapid second Space stays eligible for double-space-to-period.
+     */
     internal fun notePlainSpace() {
         plainSpaceUptimeMs = SystemClock.uptimeMillis()
     }
@@ -171,9 +175,10 @@ class TaigiKeyboard : LifecycleInputMethodService() {
 
     /**
      * Whether the space in front of the caret is one this IME wrote and a
-     * setting that spaces candidate commits is still on ([isCandidateSpacingOn]). The settings
-     * are read live so switching them off stops the swap; the provenance is the
-     * consumed arm.
+     * setting that spaces candidate commits is still on ([isCandidateSpacingOn]),
+     * enabling attaching-punctuation swaps and first-idle-Space swallowing. The
+     * settings are read live so switching them off stops both; the provenance is
+     * the consumed arm.
      */
     internal val isAutoSpaceSwapArmed: Boolean
         get() = wasAutoSpaceArmedAtEventStart && isCandidateSpacingOn

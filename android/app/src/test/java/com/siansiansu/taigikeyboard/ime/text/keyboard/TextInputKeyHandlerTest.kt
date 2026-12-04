@@ -291,4 +291,19 @@ class TextInputKeyHandlerTest {
         val writes = listOf(KeyCode.VIEW_NUMERIC_ADVANCED, KeyCode.DELETE, KeyCode.ENTER, KeyCode.VIEW_CLIPBOARD, '?'.code)
         for (code in writes) assertFalse("$code", keepsAutoSpaceArm(code))
     }
+
+    // INVARIANT_AUTO_SPACE_SWALLOW_FIRST_IDLE_SPACE (behavioral-invariants.md §23)
+    @Test
+    fun `INVARIANT_AUTO_SPACE_SWALLOW_FIRST_IDLE_SPACE requires arm, collapsed caret, and space before caret`() {
+        assertTrue(shouldSwallowIdleSpace(isAutoSpaceSwapArmed = true, hasSelection = false, textBeforeCaret = "guá "))
+        assertTrue(shouldSwallowIdleSpace(isAutoSpaceSwapArmed = true, hasSelection = false, textBeforeCaret = " "))
+
+        assertFalse(shouldSwallowIdleSpace(isAutoSpaceSwapArmed = false, hasSelection = false, textBeforeCaret = "guá "))
+        assertFalse(shouldSwallowIdleSpace(isAutoSpaceSwapArmed = true, hasSelection = true, textBeforeCaret = "guá "))
+        assertFalse(shouldSwallowIdleSpace(isAutoSpaceSwapArmed = true, hasSelection = false, textBeforeCaret = null))
+        assertFalse(shouldSwallowIdleSpace(isAutoSpaceSwapArmed = true, hasSelection = false, textBeforeCaret = ""))
+        assertFalse(shouldSwallowIdleSpace(isAutoSpaceSwapArmed = true, hasSelection = false, textBeforeCaret = "guá"))
+        // getTextBeforeCursor(1, 0) returns one UTF-16 code unit; a trailing combining mark is not a space.
+        assertFalse(shouldSwallowIdleSpace(isAutoSpaceSwapArmed = true, hasSelection = false, textBeforeCaret = "\u0301"))
+    }
 }

@@ -61,6 +61,30 @@ test("the auto-space swap survives the page's own write", async ({ page }) => {
   await expectText(editor, "tâi-uân. ");
 });
 
+test("the first idle Space after an auto space is swallowed, the second inserts", async ({
+  page,
+}) => {
+  const editor = await open(page, { settings: AUTO_SPACE });
+  await commitRomanization(editor);
+  await expectText(editor, "tâi-uân ");
+  await editor.press(" ");
+  await expectText(editor, "tâi-uân ");
+  await editor.press(" ");
+  await expectText(editor, "tâi-uân  ");
+});
+
+test("idle Space after an auto space consumes the arm so punctuation does not swap", async ({
+  page,
+}) => {
+  const editor = await open(page, { settings: AUTO_SPACE });
+  await commitRomanization(editor);
+  await expectText(editor, "tâi-uân ");
+  await editor.press(" ");
+  await expectText(editor, "tâi-uân ");
+  await editor.press(".");
+  await expectText(editor, "tâi-uân .");
+});
+
 /**
  * The swap would delete the character before the caret, unseen.
  * @param {Locator} editor

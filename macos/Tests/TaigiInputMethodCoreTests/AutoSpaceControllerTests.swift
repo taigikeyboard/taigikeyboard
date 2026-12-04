@@ -351,6 +351,119 @@ final class AutoSpaceControllerTests: XCTestCase {
         XCTAssertTrue(session.client.writes.isEmpty)
     }
 
+    // MARK: - Idle Space swallow
+
+    // INVARIANT_AUTO_SPACE_SWALLOW_FIRST_IDLE_SPACE (behavioral-invariants.md §23)
+    func testFirstIdleSpaceAfterAutoSpace_isSwallowed_andSecondPassesThrough() throws {
+        let session = try swappableCommittedSession()
+        let documentBefore = try XCTUnwrap(session.client.documentTextForReads)
+        XCTAssertTrue(documentBefore.hasSuffix(" "))
+
+        let firstHandled = try session.controller.handle(
+            TestFixtures.keyDownEvent(characters: " "), client: session.client,
+        )
+
+        XCTAssertTrue(firstHandled, "first idle Space after auto-space is swallowed")
+        XCTAssertTrue(session.client.writes.isEmpty)
+        XCTAssertEqual(session.client.documentTextForReads, documentBefore)
+
+        let secondHandled = try session.controller.handle(
+            TestFixtures.keyDownEvent(characters: " "), client: session.client,
+        )
+
+        XCTAssertFalse(secondHandled, "second idle Space passes through to insert a literal space")
+        XCTAssertTrue(session.client.writes.isEmpty)
+    }
+
+    // INVARIANT_AUTO_SPACE_SWALLOW_FIRST_IDLE_SPACE (behavioral-invariants.md §23)
+    func testIdleSpaceAfterSwallowedSpace_disarmsPunctuationSwap() throws {
+        let session = try swappableCommittedSession()
+
+        XCTAssertTrue(try session.controller.handle(
+            TestFixtures.keyDownEvent(characters: " "), client: session.client,
+        ))
+
+        let punctHandled = try session.controller.handle(
+            TestFixtures.keyDownEvent(characters: "?"), client: session.client,
+        )
+
+        XCTAssertFalse(punctHandled, "swallowed Space consumes the arm")
+        XCTAssertTrue(session.client.writes.isEmpty)
+    }
+
+    // INVARIANT_AUTO_SPACE_SWALLOW_FIRST_IDLE_SPACE (behavioral-invariants.md §23)
+    func testIdleSpaceAfterPunctuationSwap_isSwallowed() throws {
+        let session = try swappableCommittedSession()
+        _ = try session.controller.handle(TestFixtures.keyDownEvent(characters: "?"), client: session.client)
+        session.client.clearWrites()
+
+        let handled = try session.controller.handle(
+            TestFixtures.keyDownEvent(characters: " "), client: session.client,
+        )
+
+        XCTAssertTrue(handled, "punctuation swap re-arms auto-space so the next idle Space is swallowed")
+        XCTAssertTrue(session.client.writes.isEmpty)
+    }
+
+    // INVARIANT_AUTO_SPACE_SWALLOW_FIRST_IDLE_SPACE (behavioral-invariants.md §23)
+    func testIdleSpaceWithMovedCaretNonSpaceToggleOffOrShift_passesThrough() throws {
+        // Moved caret
+        let moved = try swappableCommittedSession()
+        moved.client.selectedRangeToReturn = NSRange(
+            location: moved.client.selectedRangeToReturn.location + 2, length: 0,
+        )
+        XCTAssertFalse(try moved.controller.handle(
+            TestFixtures.keyDownEvent(characters: " "), client: moved.client,
+        ))
+        XCTAssertTrue(moved.client.writes.isEmpty)
+
+        // Character before caret is not a space
+        let nonSpace = try swappableCommittedSession()
+        nonSpace.client.documentTextForReads = String(
+            repeating: "x", count: nonSpace.client.selectedRangeToReturn.location,
+        )
+        XCTAssertFalse(try nonSpace.controller.handle(
+            TestFixtures.keyDownEvent(characters: " "), client: nonSpace.client,
+        ))
+        XCTAssertTrue(nonSpace.client.writes.isEmpty)
+
+        // Toggle flipped off after commit
+        let toggleOff = try swappableCommittedSession()
+        toggleOff.store.isAutoSpaceEnabled = false
+        XCTAssertFalse(try toggleOff.controller.handle(
+            TestFixtures.keyDownEvent(characters: " "), client: toggleOff.client,
+        ))
+        XCTAssertTrue(toggleOff.client.writes.isEmpty)
+
+        // Shift+Space is not bare Space
+        let shifted = try swappableCommittedSession()
+        XCTAssertFalse(try shifted.controller.handle(
+            TestFixtures.keyDownEvent(characters: " ", modifiers: .shift), client: shifted.client,
+        ))
+        XCTAssertTrue(shifted.client.writes.isEmpty)
+    }
+
+    // INVARIANT_AUTO_SPACE_SWALLOW_FIRST_IDLE_SPACE (behavioral-invariants.md §23)
+    func testIdleSpaceAfterBracketCandidateCommit_withAutoSpaceOff_isSwallowed() throws {
+        UserDefaults.standard.set(true, forKey: SettingsStore.Keys.isOutputBothScripts.name)
+        let session = try composedSession { $0.isAutoSpaceEnabled = false }
+        session.client.documentTextForReads = ""
+        session.client.selectedRangeToReturn = NSRange(location: 0, length: 0)
+        try session.walkToFirstTwoScriptCell()
+        _ = try session.controller.handle(TestFixtures.keyDownEvent(characters: "\r"), client: session.client)
+        session.client.clearWrites()
+
+        XCTAssertTrue(try session.controller.handle(
+            TestFixtures.keyDownEvent(characters: " "), client: session.client,
+        ))
+        XCTAssertTrue(session.client.writes.isEmpty)
+
+        XCTAssertFalse(try session.controller.handle(
+            TestFixtures.keyDownEvent(characters: " "), client: session.client,
+        ))
+        XCTAssertTrue(session.client.writes.isEmpty)
+    }
+
     // MARK: - Lifecycle and pass-through commits never append
 
     func testAClickOutsideTheComposition_commitsWithoutTheSpace() throws {

@@ -116,8 +116,9 @@ final class ComposingBackend {
         var message = Taigi_DesktopShell_KeyRequest()
         message.token = request.session.value
         message.event = Taigi_DesktopShell_KeyEvent(key)
-        // A swap is a pass-through key's, and only an idle session passes an
-        // attaching character through: composing, it commits with it.
+        // An auto-space swap or idle-space swallow is a pass-through key's,
+        // and only an idle session passes an attaching mark or bare Space
+        // through: composing, it commits or acts on the composition.
         let isIdle = !isComposing(request.session)
         message.panel = Self.panel(
             request,
@@ -311,10 +312,10 @@ final class ComposingBackend {
 
     /// The window's state, every question asked now, before the request
     /// crosses. The highlight is asked whether or not a list is up — the core's
-    /// picker commit reads it; the slots only while one is. The swap's
-    /// client check — two client queries — is asked only when a swap can
-    /// happen: an arm and what the request writes attaches (`attaches`, read
-    /// last). The switch the swap reads (Auto-Space, or Annotate in Brackets) is
+    /// picker commit reads it; the slots only while one is. The client check
+    /// — two client queries — is asked only when the arm can be consumed:
+    /// an arm and a key or symbol that swaps or swallows (`attaches`, read
+    /// last). The switch the check reads (Auto-Space, or Annotate in Brackets) is
     /// the core's: `pass_through_may_swap` on the key path, `symbol_may_swap`
     /// for a picked symbol.
     private static func panel(
@@ -340,10 +341,11 @@ final class ComposingBackend {
         return panel
     }
 
-    /// Whether a pass-through `key` would take the armed space's place: the
-    /// core's verdict (`pass_through_may_swap`) under `settings` — what the
-    /// key types, or under TPS the full-width mark it writes. False when the
-    /// seam gives no answer (logged): no swap is offered.
+    /// Whether a pass-through `key` would consume an armed auto space (idle
+    /// Space swallow or attaching-punctuation swap): the core's verdict
+    /// (`pass_through_may_swap`) under `settings` — what the key types, or under
+    /// TPS the full-width mark it writes. False when the seam gives no answer
+    /// (logged): no swap or swallow is offered.
     private func passThroughMaySwap(_ key: KeyEventSnapshot, settings: SettingsStore) -> Bool {
         var message = Taigi_DesktopShell_PassThroughSwapRequest()
         message.event = Taigi_DesktopShell_KeyEvent(key)

@@ -27,8 +27,8 @@ use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::sync::MutexGuard;
 use taigi_desktop_core::composing::{
-    pass_through_may_consume, represent_list_following, CandidateSource, ComposingManager,
-    ComposingSessionCoordinator, ContextToken,
+    pass_through_may_consume, represent_list_following, ArmedAutoSpace, CandidateSource,
+    ComposingManager, ComposingSessionCoordinator, ContextToken,
 };
 use taigi_desktop_core::global_action::{apply_global_action, ListEffect, ShellRequest};
 use taigi_desktop_core::keys::{
@@ -361,10 +361,10 @@ impl TextService_Impl {
     }
 
     /// The pass-through keys this input method consumes: attaching
-    /// punctuation right after an auto space (the swap), full-width
-    /// punctuation in hanji-first mode and under TPS, its Ctrl punctuation
-    /// chord included. Optimistic — the swap is verified against the document only
-    /// in the session. Mirrors the session's `PassThrough` arm.
+    /// punctuation or an idle Space right after an auto space (the swap /
+    /// swallow), full-width punctuation in hanji-first mode and under TPS, its
+    /// Ctrl punctuation chord included. Optimistic — verified against the
+    /// document only in the session. Mirrors the session's `PassThrough` arm.
     fn pass_through_may_consume(
         &self,
         snapshot: &KeyEventSnapshot,
@@ -377,7 +377,12 @@ impl TextService_Impl {
             .contexts
             .entry_mut(identity)
             .is_some_and(|entry| entry.state.armed_auto_space.is_some());
-        pass_through_may_consume(snapshot, settings, is_armed)
+        let armed = if is_armed {
+            ArmedAutoSpace::SwapAndSwallow
+        } else {
+            ArmedAutoSpace::None
+        };
+        pass_through_may_consume(snapshot, settings, armed)
     }
 
     /// The session: deferred engine work, ownership handover, password

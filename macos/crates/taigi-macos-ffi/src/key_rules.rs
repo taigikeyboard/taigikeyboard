@@ -174,9 +174,9 @@ fn symbol_picker_key(
     })
 }
 
-/// Whether a pass-through key would take an armed auto space's place under
+/// Whether a pass-through key would consume an armed auto space under
 /// `snapshot` (`pass_through_may_swap`) — asked before Swift makes the
-/// swap's client checks.
+/// client checks.
 fn pass_through_swap(
     request: &PassThroughSwapRequest,
     snapshot: Option<&SettingsSnapshot>,
@@ -656,6 +656,23 @@ mod tests {
                 text(keys::CANDIDATE_DISPLAY_MODE.name, "romanOnly")
             ]
         ));
+        // Bare idle Space asks the client check too (to swallow the first idle
+        // Space); Shift+Space and Ctrl+Space do not.
+        assert!(may_swap(key_event(" ", 0, None), vec![auto_space()]));
+        assert!(!may_swap(
+            key_event(" ", 0, None),
+            vec![boolean(keys::IS_AUTO_SPACE_ENABLED.name, false)]
+        ));
+        assert!(may_swap(key_event(" ", 0, None), vec![brackets()]));
+        assert!(!may_swap(
+            key_event(" ", 0, None),
+            vec![
+                brackets(),
+                text(keys::CANDIDATE_DISPLAY_MODE.name, "romanOnly")
+            ]
+        ));
+        assert!(!may_swap(key_event(" ", SHIFT, None), vec![auto_space()]));
+        assert!(!may_swap(key_event(" ", CONTROL, None), vec![auto_space()]));
         assert_eq!(
             pass_through_swap(&PassThroughSwapRequest { event: None }, None),
             Err(Refusal::Missing("event"))

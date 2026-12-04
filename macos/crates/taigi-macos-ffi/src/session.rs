@@ -462,6 +462,12 @@ impl IntentSurface for RecordingSurface<'_> {
         }));
     }
 
+    /// Swift verified the arm, caret, and preceding space before the call
+    /// (`swap_available`); swallowing emits no effect and leaves the arm spent.
+    fn swallow_preceding_space(&mut self) -> bool {
+        self.panel.swap_available
+    }
+
     /// Swift made the client checks before the call (`swap_available`);
     /// it keeps the replacement range and the re-arm arithmetic.
     fn swap_preceding_space(&mut self, replacement: &str) -> bool {
@@ -815,6 +821,7 @@ mod tests {
             };
             recorded(&panel, |surface| {
                 surface.insert_external("，");
+                assert_eq!(surface.swallow_preceding_space(), available);
                 let swapped = surface.swap_preceding_space("? ");
                 surface.arm_swap();
                 surface.list_closed();

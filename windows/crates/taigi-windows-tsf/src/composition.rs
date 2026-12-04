@@ -330,6 +330,45 @@ impl<'a> CompositionEditor<'a> {
         self.record(outcome);
     }
 
+    /// Returns the 1-char range immediately before the caret when the caret is
+    /// still a collapsed selection right where `armed_caret` left it and that
+    /// preceding character is `' '`.
+    unsafe fn preceding_auto_space_range(&self, armed_caret: &ITfRange) -> Option<ITfRange> {
+        let caret = caret_range(self.context, self.ec)?;
+        if armed_caret
+            .IsEqualEnd(self.ec, &caret, TF_ANCHOR_END)
+            .map(|equal| !equal.as_bool())
+            .unwrap_or(true)
+        {
+            return None;
+        }
+        let probe = caret.Clone().ok()?;
+        let mut shifted = 0i32;
+        if probe
+            .ShiftStart(self.ec, -1, &mut shifted, std::ptr::null())
+            .is_err()
+            || shifted != -1
+        {
+            return None;
+        }
+        let mut text = [0u16; 2];
+        let mut length = 0u32;
+        if com_out_buffer::range_text(&probe, self.ec, 0, &mut text, &mut length).is_err()
+            || length != 1
+            || text[0] != u16::from(b' ')
+        {
+            return None;
+        }
+        Some(probe)
+    }
+
+    /// Verifies that the armed auto-inserted space is still immediately before a
+    /// collapsed caret at `armed_caret`, without mutating the document.
+    pub fn has_preceding_auto_space(&self, armed_caret: &ITfRange) -> bool {
+        // SAFETY: range arithmetic under the live cookie.
+        unsafe { self.preceding_auto_space_range(armed_caret).is_some() }
+    }
+
     /// The auto-space swap (`guá ` + `?` → `guá? `, §23): only when the
     /// caret is still exactly where the space left it (`armed_caret`, an
     /// `ITfRange` that tracks the document), is a collapsed selection, and
@@ -337,39 +376,12 @@ impl<'a> CompositionEditor<'a> {
     /// against the document, never assumed. Answers whether the rewrite
     /// happened.
     pub fn swap_preceding_space(&mut self, replacement: &str, armed_caret: &ITfRange) -> bool {
-        // SAFETY: range arithmetic under the live cookie; every range is a
-        // clone this function owns.
+        // SAFETY: range arithmetic under the live cookie; `probe` is a
+        // fresh clone owned by this function.
         unsafe {
-            let Some(caret) = caret_range(self.context, self.ec) else {
+            let Some(probe) = self.preceding_auto_space_range(armed_caret) else {
                 return false;
             };
-            if armed_caret
-                .IsEqualEnd(self.ec, &caret, TF_ANCHOR_END)
-                .map(|equal| !equal.as_bool())
-                .unwrap_or(true)
-            {
-                return false;
-            }
-            let probe = match caret.Clone() {
-                Ok(probe) => probe,
-                Err(_) => return false,
-            };
-            let mut shifted = 0i32;
-            if probe
-                .ShiftStart(self.ec, -1, &mut shifted, std::ptr::null())
-                .is_err()
-                || shifted != -1
-            {
-                return false;
-            }
-            let mut text = [0u16; 2];
-            let mut length = 0u32;
-            if com_out_buffer::range_text(&probe, self.ec, 0, &mut text, &mut length).is_err()
-                || length != 1
-                || text[0] != u16::from(b' ')
-            {
-                return false;
-            }
             if probe.SetText(self.ec, 0, &to_wide(replacement)).is_err() {
                 return false;
             }
