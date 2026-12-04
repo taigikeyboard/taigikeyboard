@@ -181,6 +181,24 @@
         "ja": "台湾語コミュニティ辞典"
       }
     },
+    "translateProject": {
+      "comment": "Sidebar Other Resources link to the translation review page (taigikeyboard.tw/translate/); every value is that page's own title in the website's locales (nan / en / ja).",
+      "scope": {
+        "platforms": [
+          "web"
+        ],
+        "surfaces": [
+          "host"
+        ]
+      },
+      "values": {
+        "hanji": "台語齒盤翻譯校對計畫",
+        "tailo": "Tâi-gí Khí-puânn huan-i̍k kàu-tuì kè-uē",
+        "poj": "Tâi-gí Khí-pôaⁿ hoan-e̍k kàu-tùi kè-ōe",
+        "en": "TaigiKeyboard Translation Review Project",
+        "ja": "台語齒盤 翻訳校正プロジェクト"
+      }
+    },
     "loading": {
       "comment": "Status slot while the engine and the dictionaries load.",
       "scope": {
