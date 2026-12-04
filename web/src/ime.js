@@ -592,9 +592,11 @@ document.addEventListener(
   "pointerdown",
   (event) => {
     const target = /** @type {Node | null} */ (event.target);
-    run((current) => current.caretMoved());
     if (!panel.contains(target) && !tpsKeyboard.contains(target)) {
+      run((current) => current.caretMoved());
       apply(call((current) => current.commitComposition()));
+    } else {
+      run((current) => current.cancelShiftTap());
     }
   },
   { capture: true },

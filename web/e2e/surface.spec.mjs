@@ -3,6 +3,7 @@
 import { expect, test } from "@playwright/test";
 
 import {
+  candidates,
   caretTo,
   commitWord,
   expectNotText,
@@ -83,6 +84,36 @@ test("idle Space after an auto space consumes the arm so punctuation does not sw
   await expectText(editor, "tâi-uân ");
   await editor.press(".");
   await expectText(editor, "tâi-uân .");
+});
+
+test("leading-hyphen candidate click and Enter swallow auto space while Escape preserves it", async ({
+  page,
+}) => {
+  const editor = await open(page, { settings: AUTO_SPACE });
+  await editor.press("`");
+  await editor.pressSequentially("tsiah8");
+  await editor.press("Enter");
+  await expectText(editor, "tsia̍h ");
+
+  // Clicking a candidate in #panel selects it without triggering caretMoved();
+  // pressing Enter then commits it and swallows the preceding auto space.
+  await editor.pressSequentially("--ah");
+  const cell = candidates(page).filter({ hasText: "--ah" }).first();
+  await expect(cell).toBeVisible();
+  await cell.click();
+  await expect(cell).toHaveAttribute("aria-current", "true");
+  await editor.press("Enter");
+  await expectText(editor, "tsia̍h--ah ");
+
+  // Raw Shift+Enter on `--ah` also swallows and re-arms.
+  await editor.pressSequentially("--ah");
+  await editor.press("Shift+Enter");
+  await expectText(editor, "tsia̍h--ah--ah ");
+
+  // Escape preserves the preceding space.
+  await editor.pressSequentially("-");
+  await editor.press("Escape");
+  await expectText(editor, "tsia̍h--ah--ah ");
 });
 
 /**

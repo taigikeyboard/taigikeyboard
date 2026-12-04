@@ -12,6 +12,7 @@ export class Session {
    * ChromeOS: a text field gained focus.
    */
   beginSession(): string;
+  cancelShiftTap(): void;
   caretMoved(): void;
   /**
    * Empties the three learning stores. Custom words stay.
@@ -145,6 +146,7 @@ export interface InitOutput {
     e: number,
   ) => void;
   readonly session_beginSession: (a: number) => [number, number];
+  readonly session_cancelShiftTap: (a: number) => void;
   readonly session_caretMoved: (a: number) => void;
   readonly session_clearLearningRecords: (
     a: number,

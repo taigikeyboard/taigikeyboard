@@ -252,6 +252,11 @@ impl Session {
         self.inner.caret_moved();
     }
 
+    #[wasm_bindgen(js_name = cancelShiftTap)]
+    pub fn cancel_shift_tap(&mut self) {
+        self.inner.cancel_shift_tap();
+    }
+
     #[wasm_bindgen(js_name = focusLost)]
     pub fn focus_lost(&mut self) {
         self.inner.focus_lost();

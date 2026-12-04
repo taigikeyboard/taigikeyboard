@@ -319,6 +319,13 @@ impl WebSession {
     /// Shift-click is a click, not a tap.
     pub(crate) fn caret_moved(&mut self) {
         self.state.armed_auto_space = false;
+        self.state.composing_auto_space = false;
+        self.shift_tap.clear();
+    }
+
+    /// Clears a pending Shift-tap without disturbing auto-space arms (for
+    /// pointers that land inside the IME's own panels).
+    pub(crate) fn cancel_shift_tap(&mut self) {
         self.shift_tap.clear();
     }
 
@@ -931,7 +938,103 @@ mod tests {
     fn the_caret_moving_spends_the_auto_space_arm() {
         let mut session = session();
         session.state.armed_auto_space = true;
+        session.state.composing_auto_space = true;
         session.caret_moved();
+        assert!(!session.state.armed_auto_space);
+        assert!(!session.state.composing_auto_space);
+    }
+
+    // INVARIANT_AUTO_SPACE_SWALLOW_LEADING_HYPHEN (behavioral-invariants.md §23)
+    #[test]
+    fn leading_hyphen_commits_swallow_armed_space_and_preserve_on_cancel_backspace_or_caret_move() {
+        let mut session = session();
+        session
+            .set_settings(r#"{"values":{"autoSpaceEnabled":true}}"#)
+            .unwrap();
+        let shift_enter = BrowserKey {
+            shift: true,
+            ..press("Enter", "Enter")
+        };
+
+        // Raw Shift+Enter `--ah` after an auto-spaced commit swallows and re-arms.
+        session.key_down(&press("t", "KeyT"));
+        session.key_down(&press("a", "KeyA"));
+        session.key_down(&press("i", "KeyI"));
+        let committed_first = parsed(session.key_down(&shift_enter));
+        assert!(emit_types(&committed_first).contains(&"commit"));
+        assert!(session.state.armed_auto_space);
+
+        for (k, code) in [("-", "Minus"), ("-", "Minus"), ("a", "KeyA"), ("h", "KeyH")] {
+            session.key_down(&press(k, code));
+        }
+        assert!(session.state.composing_auto_space);
+        assert!(!session.state.armed_auto_space);
+        let raw_commit = parsed(session.key_down(&shift_enter));
+        assert_eq!(
+            emit_types(&raw_commit),
+            ["clearPreedit", "deleteSurrounding", "commit", "commit"]
+        );
+        assert_eq!(raw_commit["emits"][1]["offset"], -1);
+        assert_eq!(raw_commit["emits"][1]["count"], 1);
+        assert!(session.state.armed_auto_space);
+        assert!(!session.state.composing_auto_space);
+
+        // Mid-composition punctuation under Hanji-first (`--ah` + `.` → `--ah。`) swallows
+        // preceding auto space without leaving a trailing space. Under Roman-first, `.` leaves `. `
+        // and re-arms.
+        for (k, code) in [("-", "Minus"), ("-", "Minus"), ("a", "KeyA"), ("h", "KeyH")] {
+            session.key_down(&press(k, code));
+        }
+        assert!(session.state.composing_auto_space);
+        let full_width_punct = parsed(session.key_down(&press(".", "Period")));
+        assert_eq!(
+            emit_types(&full_width_punct),
+            ["clearPreedit", "deleteSurrounding", "commit"]
+        );
+        assert_eq!(full_width_punct["emits"][1]["offset"], -1);
+        assert_eq!(full_width_punct["emits"][1]["count"], 1);
+        assert_eq!(full_width_punct["emits"][2]["text"], "--ah。");
+        assert!(!session.state.armed_auto_space);
+
+        // Toggle to Roman-first (`), re-arm via commit, and verify `--ah.` leaves `--ah. ` & re-arms.
+        session.key_down(&press("`", "Backquote"));
+        session.key_down(&press("a", "KeyA"));
+        session.key_down(&shift_enter);
+        assert!(session.state.armed_auto_space);
+        for (k, code) in [("-", "Minus"), ("-", "Minus"), ("a", "KeyA"), ("h", "KeyH")] {
+            session.key_down(&press(k, code));
+        }
+        let spaced_punct = parsed(session.key_down(&press(".", "Period")));
+        assert_eq!(
+            emit_types(&spaced_punct),
+            ["clearPreedit", "deleteSurrounding", "commit"]
+        );
+        assert_eq!(spaced_punct["emits"][2]["text"], "--ah. ");
+        assert!(session.state.armed_auto_space);
+
+        // `caret_moved()` disarms composing_auto_space so a later `-` commit keeps the space.
+        session.key_down(&press("-", "Minus"));
+        assert!(session.state.composing_auto_space);
+        session.caret_moved();
+        assert!(!session.state.composing_auto_space);
+        let moved_commit = parsed(session.key_down(&shift_enter));
+        assert!(!emit_types(&moved_commit).contains(&"deleteSurrounding"));
+
+        // Escape and Backspace-to-empty preserve preceding space and stay disarmed.
+        session.state.armed_auto_space = true;
+        session.key_down(&press("-", "Minus"));
+        assert!(session.state.composing_auto_space);
+        let cancelled = parsed(session.key_down(&press("Escape", "Escape")));
+        assert!(!emit_types(&cancelled).contains(&"deleteSurrounding"));
+        assert!(!session.state.composing_auto_space);
+        assert!(!session.state.armed_auto_space);
+
+        session.state.armed_auto_space = true;
+        session.key_down(&press("-", "Minus"));
+        assert!(session.state.composing_auto_space);
+        let deleted = parsed(session.key_down(&press("Backspace", "Backspace")));
+        assert!(!emit_types(&deleted).contains(&"deleteSurrounding"));
+        assert!(!session.state.composing_auto_space);
         assert!(!session.state.armed_auto_space);
     }
 
