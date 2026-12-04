@@ -431,10 +431,14 @@ internal class TextInputKeyHandler(
     }
 
     /**
-     * Writes a space, or — when the previous event was a plain space, nothing
-     * is selected and the engine's `doubleSpacePeriod` earns a period —
-     * replaces that space with it. Always on, no setting. Returns the period
-     * written, or null for a plain space.
+     * Absorbs the first idle Space when an auto-inserted space is armed before
+     * a collapsed caret ([shouldSwallowIdleSpace]), marking it with
+     * `notePlainSpace()` so a rapid second Space can still trigger
+     * double-space-to-period. Otherwise writes a space, or — when the previous
+     * event was a plain space, nothing is selected and the engine's
+     * `doubleSpacePeriod` earns a period — replaces that space with it. Always
+     * on, no setting. Returns the period written, or null for a plain/swallowed
+     * space.
      *
      * CROSS-PLATFORM INVARIANT — mirrors iOS `ActionHandler.insertSpaceOrDoubleSpacePeriod`.
      */
@@ -442,6 +446,20 @@ internal class TextInputKeyHandler(
         ic: InputConnection,
         isFullWidthPunctuation: Boolean,
     ): String? {
+        if (taigikeyboard.isAutoSpaceSwapArmed) {
+            val hasSelection = !ic.getSelectedText(0).isNullOrEmpty()
+            val textBeforeCaret = if (hasSelection) null else ic.getTextBeforeCursor(1, 0)?.toString()
+            val shouldSwallow =
+                shouldSwallowIdleSpace(
+                    isAutoSpaceSwapArmed = true,
+                    hasSelection = hasSelection,
+                    textBeforeCaret = textBeforeCaret,
+                )
+            if (shouldSwallow) {
+                taigikeyboard.notePlainSpace()
+                return null
+            }
+        }
         // The selection is read last: most second spaces earn no period.
         val replacement =
             taigikeyboard.millisSincePlainSpace
@@ -800,3 +818,18 @@ internal fun keepsAutoSpaceArm(
             -> true
             else -> false
         }
+
+/**
+ * Whether an idle Space press should be absorbed by the auto-inserted space
+ * already in front of the caret (`INVARIANT_AUTO_SPACE_SWALLOW_FIRST_IDLE_SPACE`).
+ * Requires the provenance arm + live candidate-spacing switch, a collapsed
+ * caret, and a space immediately before it.
+ *
+ * CROSS-PLATFORM INVARIANT — mirrors iOS `ActionHandler.shouldSwallowIdleSpace`.
+ * Drift causes silent divergence.
+ */
+internal fun shouldSwallowIdleSpace(
+    isAutoSpaceSwapArmed: Boolean,
+    hasSelection: Boolean,
+    textBeforeCaret: String?,
+): Boolean = isAutoSpaceSwapArmed && !hasSelection && textBeforeCaret?.endsWith(" ") == true
