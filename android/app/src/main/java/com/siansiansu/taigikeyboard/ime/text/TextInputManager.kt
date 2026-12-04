@@ -359,6 +359,8 @@ class TextInputManager(
             // NextWordController, under its envelope.
             nextWordRouter = { decision -> smartbarManager.dispatchComposingNextWordDecision(decision) },
             nextWordContext = { smartbarManager.nextWordRequestContext() },
+            shouldSwallowPrecedingSpace = { taigikeyboard.isCompositionAutoSpaceSwallowArmed },
+            onCompositionEnded = { taigikeyboard.clearCompositionAutoSpaceArm() },
             logger = taigikeyboard.compositionRoot.logger,
         )
 

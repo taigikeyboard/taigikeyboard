@@ -77,6 +77,8 @@ class ComposingManager(
     // can commit, nail or reset, so the engine applies the composition's next-word handshake in
     // the same call and answers `NextWordDecided`. `null` (tests), the engine drops the handshake.
     private val nextWordContext: () -> NextWordContext? = { null },
+    private val shouldSwallowPrecedingSpace: () -> Boolean = { false },
+    private val onCompositionEnded: () -> Unit = {},
     private val logger: LoggerBackend = NullLoggerBackend,
 ) {
     // Engine-mirror state: 3 MutableStateFlow, public read-only StateFlow surface; sync getters read `.value`.
@@ -145,6 +147,7 @@ class ComposingManager(
         _rawInput.value = ""
         _displayText.value = ""
         _isComposing.value = false
+        onCompositionEnded()
         sharedGeneration.incrementAndGet()
     }
 
@@ -308,7 +311,8 @@ class ComposingManager(
             currentGeneration,
             nextWordContext(),
         )
-        applyAsSelfCommit(result.transition, ic)
+        val swallows = (result.outcome as? ContinuousCommitOutcome.Finalized)?.swallowsPrecedingAutoSpace == true
+        applyAsSelfCommit(result.transition, ic, swallowPrecedingAutoSpace = swallows)
         return result.outcome
     }
 
@@ -414,9 +418,10 @@ class ComposingManager(
             generation = currentGeneration,
             nextWordContext = nextWordContext(),
         )
+        val swallows = (result.outcome as? ContinuousCommitOutcome.Finalized)?.swallowsPrecedingAutoSpace == true
         selfCommitInProgress = true
         try {
-            applyTransition(result.transition, ic)
+            applyTransition(result.transition, ic, swallowPrecedingAutoSpace = swallows)
         } finally {
             selfCommitInProgress = false
         }
@@ -532,10 +537,11 @@ class ComposingManager(
     private fun applyAsSelfCommit(
         transition: ComposingTransition,
         ic: InputConnection,
+        swallowPrecedingAutoSpace: Boolean = false,
     ) {
         selfCommitInProgress = true
         try {
-            applyTransition(transition, ic)
+            applyTransition(transition, ic, swallowPrecedingAutoSpace = swallowPrecedingAutoSpace)
         } finally {
             selfCommitInProgress = false
         }
@@ -546,7 +552,14 @@ class ComposingManager(
     internal fun applyTransition(
         transition: ComposingTransition,
         ic: InputConnection,
+        swallowPrecedingAutoSpace: Boolean = false,
     ) {
+        // Snapshot preedit text and swallow readiness BEFORE mutating mirror state:
+        // CommitTextReplacingPreedit clears `_displayText`, whereas DefaultComposingDelegate
+        // needs the active preedit text to verify `" $previousDisplayText"` before clearing it.
+        val previousDisplayText = _displayText.value
+        val shouldSwallow = swallowPrecedingAutoSpace && shouldSwallowPrecedingSpace()
+
         // Write order: raw → display → isComposing
         // (mirrors iOS @Observable apply() — see CROSS-PLATFORM PAIR note above).
         // Per-field StateFlows emit ONLY when the assigned value differs from
@@ -569,10 +582,21 @@ class ComposingManager(
                     nextWordRouter(effect.result)
                 }
 
+                is ComposingTransition.Effect.CommitTextReplacingPreedit -> {
+                    if (shouldSwallow) {
+                        delegate.commitSwallowingPrecedingSpace(effect.text, previousDisplayText, ic)
+                    } else {
+                        delegate.execute(effect, ic)
+                    }
+                }
+
                 else -> {
                     delegate.execute(effect, ic)
                 }
             }
+        }
+        if (!transition.isComposing) {
+            onCompositionEnded()
         }
     }
 }

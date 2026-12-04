@@ -23,9 +23,51 @@ fun interface ComposingDelegate {
         effect: ComposingTransition.Effect,
         ic: InputConnection,
     )
+
+    /**
+     * Executes [ComposingTransition.Effect.CommitTextReplacingPreedit] while
+     * deleting an armed single `' '` immediately before the composing region
+     * when one is still present (§23 leading-hyphen commit).
+     */
+    fun commitSwallowingPrecedingSpace(
+        text: String,
+        composingDisplay: String,
+        ic: InputConnection,
+    ) {
+        execute(ComposingTransition.Effect.CommitTextReplacingPreedit(text), ic)
+    }
 }
 
 object DefaultComposingDelegate : ComposingDelegate {
+    override fun commitSwallowingPrecedingSpace(
+        text: String,
+        composingDisplay: String,
+        ic: InputConnection,
+    ) {
+        ic.beginBatchEdit()
+        try {
+            // Read selection and surrounding text BEFORE any mutating call:
+            // Jetpack Compose's RecordingInputConnection defers writes until
+            // `endBatchEdit()` and would otherwise report pre-clear text/state
+            // inconsistently across host implementations.
+            val hasSelection = !ic.getSelectedText(0).isNullOrEmpty()
+            val before =
+                if (composingDisplay.isNotEmpty() && !hasSelection) {
+                    ic.getTextBeforeCursor(composingDisplay.length + 1, 0)?.toString()
+                } else {
+                    null
+                }
+            if (before != null && before.endsWith(" $composingDisplay")) {
+                ic.setComposingText("", 1)
+                ic.finishComposingText()
+                ic.deleteSurroundingText(1, 0)
+            }
+            ic.commitText(text, 1)
+        } finally {
+            ic.endBatchEdit()
+        }
+    }
+
     override fun execute(
         effect: ComposingTransition.Effect,
         ic: InputConnection,
