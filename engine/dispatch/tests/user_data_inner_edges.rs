@@ -188,10 +188,14 @@ fn a_mixed_phrase_leads_the_next_composition() {
         .find(|c| c.hanji.as_deref() == Some("話"))
         .unwrap_or_else(|| panic!("話: {candidates:?}"));
     pick(&han_lo, ue);
-    // The queued writes land before the next fetch reads them.
-    assert!(common::eventually(|| {
+    // Flush the queued writes before the next fetch reads them.
+    let stores = common::user_data_stores();
+    stores.learned_phrases.all_rows().expect("learned phrases");
+    stores.frequency.all_rows().expect("frequency rows");
+    assert_eq!(
         listed(&han_lo, raw)
             .get(1)
-            .is_some_and(|row| row.hanji.as_deref() == Some("kóng話"))
-    }));
+            .and_then(|row| row.hanji.as_deref()),
+        Some("kóng話")
+    );
 }

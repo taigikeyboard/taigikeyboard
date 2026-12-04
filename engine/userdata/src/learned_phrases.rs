@@ -252,18 +252,21 @@ impl LearnedPhraseStore {
     }
 
     /// Every phrase with its last touch (epoch ms, 0 when the store has no
-    /// time for it), most composed first — the `.taigi` export.
+    /// time for it), most composed first — the `.taigi` export. Runs on the
+    /// worker behind queued writes (`perform`), so it shares
+    /// `WRITER_BUSY_TIMEOUT` and never contends with keystroke `read()`s.
     pub fn backup_rows(&self) -> Option<Vec<(LearnedPhraseRow, i64)>> {
-        self.database.wait_for_queued_writes();
-        self.database.read(|connection| {
-            let mut statement = connection.prepare(&format!(
-                "SELECT hanzi, roman, learn_count, CAST(strftime('%s', updated_at) AS INTEGER) * 1000\nFROM {TABLE_NAME}\nORDER BY learn_count DESC, updated_at DESC, id;"
-            ))?;
-            let rows = statement.query_map([], |row| {
-                Ok((decode_row(row)?, row.get::<_, Option<i64>>(3)?.unwrap_or(0)))
-            })?;
-            rows.collect()
-        })
+        self.database
+            .perform::<_, UserDataDatabaseError>(|connection| {
+                let mut statement = connection.prepare(&format!(
+                    "SELECT hanzi, roman, learn_count, CAST(strftime('%s', updated_at) AS INTEGER) * 1000\nFROM {TABLE_NAME}\nORDER BY learn_count DESC, updated_at DESC, id;"
+                ))?;
+                let rows = statement.query_map([], |row| {
+                    Ok((decode_row(row)?, row.get::<_, Option<i64>>(3)?.unwrap_or(0)))
+                })?;
+                Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
+            })
+            .ok()
     }
 
     /// Every phrase, most composed first. For the tests.

@@ -8,7 +8,6 @@ use protos::engine::{
     composing_request, AppConfig, CommitContinuous, CommitScript, ComposingResponse, FetchAtPos,
     NextWordContext, Start,
 };
-use std::time::{Duration, Instant};
 use userdata::{JournalMode, UserDataPaths, UserDataStores};
 
 /// One composing request under the next-word envelope at `now_ms`.
@@ -35,16 +34,18 @@ fn literal_picks_reuse_existing_keys_and_keep_tone_boundaries_distinct() {
         ("a4i3", "aì", "a4i3", "a4i3"),
     ];
     let directory = tempfile::tempdir().unwrap();
-    let reader = UserDataStores::at(
-        UserDataPaths::in_directory(directory.path()),
-        JournalMode::Delete,
-    );
-    reader.open_blocking();
-    for (_, _, text, tl) in cases {
-        reader.frequency.record(text, tl);
+    {
+        let seed = UserDataStores::at(
+            UserDataPaths::in_directory(directory.path()),
+            JournalMode::Delete,
+        );
+        seed.open_blocking();
+        for (_, _, text, tl) in cases {
+            seed.frequency.record(text, tl);
+        }
+        // Flush seed writes before opening the engine's connection.
+        assert_eq!(seed.frequency.all_rows().unwrap().len(), cases.len());
     }
-    // Flush seed writes before opening the engine's connection.
-    assert_eq!(reader.frequency.all_rows().unwrap().len(), cases.len());
     common::open_user_data(directory.path());
 
     // Each pick lands 1 s after the last, inside the association window, so
@@ -98,48 +99,34 @@ fn literal_picks_reuse_existing_keys_and_keep_tone_boundaries_distinct() {
     }
 
     // Each pick is learned under its stable identity, never the rendering.
-    let deadline = Instant::now() + Duration::from_secs(5);
-    loop {
-        let rows = reader.association.all_rows().unwrap();
-        let learned = |(previous, previous_tl, next, next_tl): &(&str, &str, &str, &str)| {
-            rows.iter().any(|row| {
-                row.pair.previous == *previous
-                    && row.pair.previous_tl == *previous_tl
-                    && row.pair.next == *next
-                    && row.pair.next_tl == *next_tl
-            })
-        };
-        if expected_pairs.iter().all(learned) {
-            // Writes land in order, so the last pair present means every pick
-            // landed: no pick may add a row under its rendering.
-            let mut distinct = expected_pairs.clone();
-            distinct.sort();
-            distinct.dedup();
-            assert_eq!(rows.len(), distinct.len(), "{rows:?}");
-            break;
-        }
-        assert!(
-            Instant::now() < deadline,
-            "picks were not learned under their identities: {rows:?}"
-        );
-        std::thread::sleep(Duration::from_millis(20));
-    }
+    let stores = common::user_data_stores();
+    let rows = stores.association.all_rows().expect("association rows");
+    let learned = |(previous, previous_tl, next, next_tl): &(&str, &str, &str, &str)| {
+        rows.iter().any(|row| {
+            row.pair.previous == *previous
+                && row.pair.previous_tl == *previous_tl
+                && row.pair.next == *next
+                && row.pair.next_tl == *next_tl
+        })
+    };
+    assert!(
+        expected_pairs.iter().all(learned),
+        "picks were not learned under their identities: {rows:?}"
+    );
+    // Writes land in order, so no pick may add a row under its rendering.
+    let mut distinct = expected_pairs.clone();
+    distinct.sort();
+    distinct.dedup();
+    assert_eq!(rows.len(), distinct.len(), "{rows:?}");
 
-    // Engine writes are queued; wait until all ten picks reach the old rows.
-    let deadline = Instant::now() + Duration::from_secs(5);
-    loop {
-        let rows = reader.frequency.all_rows().unwrap();
-        if cases.iter().all(|(_, _, text, tl)| {
+    // Engine writes are queued; `all_rows` waits behind them on the worker.
+    let rows = stores.frequency.all_rows().expect("frequency rows");
+    assert!(
+        cases.iter().all(|(_, _, text, tl)| {
             rows.iter()
                 .any(|row| row.word == *text && row.tl == *tl && row.count == 3)
-        }) {
-            assert_eq!(rows.len(), cases.len(), "no forked or merged keys");
-            break;
-        }
-        assert!(
-            Instant::now() < deadline,
-            "old keys were not reused: {rows:?}"
-        );
-        std::thread::sleep(Duration::from_millis(20));
-    }
+        }),
+        "old keys were not reused: {rows:?}"
+    );
+    assert_eq!(rows.len(), cases.len(), "no forked or merged keys");
 }

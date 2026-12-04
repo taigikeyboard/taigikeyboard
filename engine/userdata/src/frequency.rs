@@ -254,16 +254,19 @@ impl UserFrequencyStore {
 
     /// Every learned row, most-used first. Exists for the tests and the
     /// export: the capacity ceiling and `delete_all` are only assertable
-    /// against the table's actual contents.
+    /// against the table's actual contents. Runs on the worker behind queued
+    /// writes (`perform`), so it shares `WRITER_BUSY_TIMEOUT` and never
+    /// contends with keystroke `read()`s.
     pub fn all_rows(&self) -> Option<Vec<FrequencyRow>> {
-        self.database.wait_for_queued_writes();
-        self.database.read(|connection| {
-            let mut statement = connection.prepare(&format!(
-                "SELECT {ROW_COLUMNS} FROM {TABLE_NAME}\nORDER BY {LIST_ORDER};"
-            ))?;
-            let rows = statement.query_map([], decode_row)?;
-            rows.collect()
-        })
+        self.database
+            .perform::<_, UserDataDatabaseError>(|connection| {
+                let mut statement = connection.prepare(&format!(
+                    "SELECT {ROW_COLUMNS} FROM {TABLE_NAME}\nORDER BY {LIST_ORDER};"
+                ))?;
+                let rows = statement.query_map([], decode_row)?;
+                Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
+            })
+            .ok()
     }
 
     /// Forgets everything.

@@ -787,4 +787,58 @@ mod tests {
             "queued behind the open, not dropped"
         );
     }
+
+    #[test]
+    fn all_rows_does_not_contend_with_an_in_flight_keystroke_read() {
+        use crate::{AssociationPair, UserDataStores};
+
+        let directory = tempfile::tempdir().unwrap();
+        let stores = UserDataStores::at(
+            UserDataPaths::in_directory(directory.path()),
+            JournalMode::Wal,
+        );
+        stores.open_blocking();
+        stores.frequency.record("台灣", "tâi-uân");
+        stores.association.record(&[AssociationPair {
+            previous: "食".into(),
+            previous_tl: "tsia̍h".into(),
+            next: "飯".into(),
+            next_tl: "pn̄g".into(),
+        }]);
+        stores.learned_phrases.learn_phrase("記起來", "kì-khí-lâi");
+        assert_eq!(stores.frequency.all_rows().unwrap().len(), 1);
+        assert_eq!(stores.association.all_rows().unwrap().len(), 1);
+        assert_eq!(stores.learned_phrases.backup_rows().unwrap().len(), 1);
+
+        let assert_while_reading = |database: &UserDataDatabase, check: &dyn Fn()| {
+            let (entered_tx, entered_rx) = mpsc::channel();
+            let (release_tx, release_rx) = mpsc::channel();
+            std::thread::scope(|scope| {
+                // Move `release_tx` into the scope closure so an unwinding panic
+                // in `check()` drops and closes the channel before `scope` joins.
+                let release_tx = release_tx;
+                scope.spawn(move || {
+                    database.read(|_| {
+                        entered_tx.send(()).unwrap();
+                        release_rx.recv().ok();
+                        Ok(())
+                    });
+                });
+                entered_rx.recv().unwrap();
+                check();
+                release_tx.send(()).unwrap();
+            });
+        };
+
+        assert_while_reading(&stores.frequency.database, &|| {
+            assert_eq!(stores.frequency.all_rows().unwrap().len(), 1);
+        });
+        assert_while_reading(&stores.association.database, &|| {
+            assert_eq!(stores.association.all_rows().unwrap().len(), 1);
+        });
+        assert_while_reading(&stores.learned_phrases.database, &|| {
+            assert_eq!(stores.learned_phrases.backup_rows().unwrap().len(), 1);
+            assert_eq!(stores.learned_phrases.all_rows().unwrap().len(), 1);
+        });
+    }
 }

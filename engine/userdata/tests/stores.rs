@@ -1708,3 +1708,41 @@ fn lone_single_hyphen_custom_words_stay_intact_across_learning_stores() {
     assert_eq!(following.len(), 1);
     assert_eq!(following[0].next, "轉去");
 }
+
+#[test]
+fn all_rows_and_backup_rows_wait_out_another_connections_delete_journal_lock() {
+    let directory = scratch();
+    let files = paths(&directory);
+    let stores = UserDataStores::at(files.clone(), JournalMode::Delete);
+    stores.open_blocking();
+    stores.frequency.record("台灣", "tâi-uân");
+    stores
+        .association
+        .record(&[pair("食", "tsia̍h", "飯", "pn̄g")]);
+    stores.learned_phrases.learn_phrase("記起來", "kì-khí-lâi");
+    assert_eq!(stores.frequency.all_rows().unwrap().len(), 1);
+    assert_eq!(stores.association.all_rows().unwrap().len(), 1);
+    assert_eq!(stores.learned_phrases.backup_rows().unwrap().len(), 1);
+
+    let assert_waits_out_lock = |path: &std::path::Path, check: &dyn Fn()| {
+        let holder = rusqlite::Connection::open(path).unwrap();
+        holder.execute_batch("BEGIN EXCLUSIVE;").unwrap();
+        let release = std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_millis(60));
+            holder.execute_batch("COMMIT;").unwrap();
+        });
+        check();
+        release.join().unwrap();
+    };
+
+    assert_waits_out_lock(&files.frequency, &|| {
+        assert_eq!(stores.frequency.all_rows().unwrap().len(), 1);
+    });
+    assert_waits_out_lock(&files.association, &|| {
+        assert_eq!(stores.association.all_rows().unwrap().len(), 1);
+    });
+    assert_waits_out_lock(&files.learned_phrases, &|| {
+        assert_eq!(stores.learned_phrases.backup_rows().unwrap().len(), 1);
+        assert_eq!(stores.learned_phrases.all_rows().unwrap().len(), 1);
+    });
+}

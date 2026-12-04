@@ -13,7 +13,7 @@ use protos::engine::{
     composing_request, effect, next_word_effect, CommitRaw, ComposingResponse, NextWordContext,
     Reset, Start,
 };
-use userdata::{JournalMode, UserDataPaths, UserDataStores};
+use userdata::UserDataStores;
 
 const COMPOSING_GENERATION: u64 = 7;
 const NEXT_WORD_GENERATION: u64 = 3;
@@ -66,8 +66,8 @@ fn kind_names(response: &ComposingResponse) -> Vec<&'static str> {
         .collect()
 }
 
-fn association_count(reader: &UserDataStores) -> usize {
-    reader
+fn association_count(stores: &UserDataStores) -> usize {
+    stores
         .association
         .all_rows()
         .expect("association rows")
@@ -78,11 +78,7 @@ fn association_count(reader: &UserDataStores) -> usize {
 fn handshakes_are_applied_in_place_with_the_envelope_and_dropped_without() {
     let directory = tempfile::tempdir().unwrap();
     open_user_data(directory.path());
-    let reader = UserDataStores::at(
-        UserDataPaths::in_directory(directory.path()),
-        JournalMode::Delete,
-    );
-    reader.open_blocking();
+    let stores = common::user_data_stores();
 
     // Control: without the envelope the handshake is dropped, the commit
     // reports it taught nothing, and two quick commits learn nothing.
@@ -93,7 +89,7 @@ fn handshakes_are_applied_in_place_with_the_envelope_and_dropped_without() {
     );
     assert!(!first.commit.as_ref().unwrap().taught_next_word);
     type_and_commit("e", None);
-    assert_eq!(association_count(&reader), 0);
+    assert_eq!(association_count(stores), 0);
 
     // With the envelope: the handshake's place holds the decision, which asks
     // for predictions after the word (trigger_prediction on Enter).
@@ -119,7 +115,7 @@ fn handshakes_are_applied_in_place_with_the_envelope_and_dropped_without() {
     // trace: second commit 1 s later is inside the 10 s window
     // (decide.rs should_record_association) → pair tsit → e recorded.
     type_and_commit("e", context(now_ms + 1_000));
-    let rows = common::wait_for_association_rows(&reader);
+    let rows = stores.association.all_rows().expect("association rows");
     assert_eq!(rows.len(), 1);
     assert_eq!(rows[0].pair.previous, "tsit");
     assert_eq!(rows[0].pair.next, "e");
@@ -142,6 +138,6 @@ fn handshakes_are_applied_in_place_with_the_envelope_and_dropped_without() {
     // apart (decide.rs `ASSOCIATION_TIMEOUT_MS` = 10 s) is not counted again.
     type_and_commit("tsit", context(now_ms + 30_000));
     type_and_commit("e", context(now_ms + 60_000));
-    let rows = reader.association.all_rows().unwrap();
+    let rows = stores.association.all_rows().expect("association rows");
     assert_eq!((rows.len(), rows[0].count), (1, 1), "{rows:?}");
 }
