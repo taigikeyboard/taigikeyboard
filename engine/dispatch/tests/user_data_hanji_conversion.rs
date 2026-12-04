@@ -98,10 +98,9 @@ fn a_picked_word_ranks_the_walks_after_it() {
     assert_eq!(shown(&response), picked);
     composing(composing_request::Method::CommitAsShown(CommitAsShown {}));
 
-    common::user_data_stores()
-        .frequency
-        .all_rows()
-        .expect("frequency rows");
+    let stores = common::user_data_stores();
+    stores.learned_phrases.all_rows().expect("learned phrases");
+    stores.frequency.all_rows().expect("frequency rows");
     assert_eq!(
         compose(raw),
         picked,
