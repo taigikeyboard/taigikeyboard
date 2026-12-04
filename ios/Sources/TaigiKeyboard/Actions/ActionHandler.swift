@@ -31,8 +31,8 @@ public class ActionHandler: StandardKeyboardActionHandler {
 
     /// Set when this handler has just written an auto space, so the space now
     /// in front of the caret is known to be OURS — the question the
-    /// punctuation swap has to answer before it deletes anything
-    /// (`isAutoSpaceSwapArmed`).
+    /// punctuation swap and first-idle-Space swallow have to answer before
+    /// deleting or absorbing anything (`isAutoSpaceSwapArmed`).
     ///
     /// Provenance, not a mode: the space was written for a commit that has
     /// already happened, so neither a display mode changed since then nor
@@ -102,9 +102,10 @@ public class ActionHandler: StandardKeyboardActionHandler {
     }
 
     /// True when the space in front of the caret is one this handler wrote and
-    /// a setting that spaces candidate commits is still on (`isCandidateSpacingOn`). The
-    /// settings are read live so switching them off stops the swap; the
-    /// provenance is the consumed arm.
+    /// a setting that spaces candidate commits is still on (`isCandidateSpacingOn`),
+    /// enabling attaching-punctuation swaps and first-idle-Space swallowing. The
+    /// settings are read live so switching them off stops both; the provenance
+    /// is the consumed arm.
     /// The stored flag is read first: it is false for almost every keystroke,
     /// which keeps the App-Group defaults read off the common path.
     var isAutoSpaceSwapArmed: Bool {
@@ -118,7 +119,9 @@ public class ActionHandler: StandardKeyboardActionHandler {
         plainSpaceUptime = nil
     }
 
-    /// Marks the space this event wrote as a plain space press — the first half of a double space.
+    /// Marks this event as a plain space press — either writing a literal space
+    /// or swallowing the first idle Space against an armed auto-space, so a
+    /// rapid second Space stays eligible for double-space-to-period.
     func notePlainSpace() {
         plainSpaceUptime = ProcessInfo.processInfo.systemUptime
     }

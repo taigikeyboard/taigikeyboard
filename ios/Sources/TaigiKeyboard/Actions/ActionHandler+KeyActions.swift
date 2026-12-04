@@ -219,10 +219,27 @@ extension ActionHandler {
         return true
     }
 
-    /// Writes a space, or — when the previous event was a plain space, nothing
+    /// Whether an idle Space press should be absorbed by the auto-inserted space
+    /// already in front of the caret (`INVARIANT_AUTO_SPACE_SWALLOW_FIRST_IDLE_SPACE`).
+    /// Requires the provenance arm + live candidate-spacing switch, a collapsed
+    /// caret, and a space immediately before it.
+    // CROSS-PLATFORM INVARIANT — mirrors Android TextInputKeyHandler.kt
+    // `shouldSwallowIdleSpace`. Drift causes silent divergence.
+    static func shouldSwallowIdleSpace(
+        isAutoSpaceSwapArmed: Bool,
+        hasSelection: Bool,
+        textBeforeCaret: String?,
+    ) -> Bool {
+        isAutoSpaceSwapArmed && !hasSelection && textBeforeCaret?.last == " "
+    }
+
+    /// Absorbs the first idle Space when an auto-inserted space is armed before
+    /// a collapsed caret (`shouldSwallowIdleSpace`), marking it with `notePlainSpace()`
+    /// so a rapid second Space can still trigger double-space-to-period. Otherwise
+    /// writes a space, or — when the previous event was a plain space, nothing
     /// is selected and the engine's `doubleSpacePeriod` earns a period —
     /// replaces that space with it. Always on, no setting. Returns the period
-    /// written, or nil for a plain space.
+    /// written, or nil for a plain/swallowed space.
     // CROSS-PLATFORM INVARIANT — mirrors Android
     // TextInputKeyHandler.commitSpaceOrDoubleSpacePeriod. Drift causes silent divergence.
     // Characters of context the double-space rule reads: the space and the one before it.
@@ -232,6 +249,18 @@ extension ActionHandler {
     @discardableResult
     private func insertSpaceOrDoubleSpacePeriod(isFullWidthPunctuation: Bool) -> String? {
         let proxy = controllerContext.textDocumentProxy
+        if isAutoSpaceSwapArmed {
+            let hasSelection = !(proxy.selectedText ?? "").isEmpty
+            let textBeforeCaret = hasSelection ? nil : proxy.documentContextBeforeInput
+            if Self.shouldSwallowIdleSpace(
+                isAutoSpaceSwapArmed: true,
+                hasSelection: hasSelection,
+                textBeforeCaret: textBeforeCaret,
+            ) {
+                notePlainSpace()
+                return nil
+            }
+        }
         // The selection is read last: most second spaces earn no period.
         let replacement: String? = if let millis = millisSincePlainSpace,
                                       let context = proxy.documentContextBeforeInput,
