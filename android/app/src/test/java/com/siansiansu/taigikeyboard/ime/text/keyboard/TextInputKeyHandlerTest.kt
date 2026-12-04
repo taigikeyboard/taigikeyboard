@@ -303,7 +303,7 @@ class TextInputKeyHandlerTest {
         assertFalse(shouldSwallowIdleSpace(isAutoSpaceSwapArmed = true, hasSelection = false, textBeforeCaret = null))
         assertFalse(shouldSwallowIdleSpace(isAutoSpaceSwapArmed = true, hasSelection = false, textBeforeCaret = ""))
         assertFalse(shouldSwallowIdleSpace(isAutoSpaceSwapArmed = true, hasSelection = false, textBeforeCaret = "guá"))
-        // Trailing combining mark is not a plain space.
-        assertFalse(shouldSwallowIdleSpace(isAutoSpaceSwapArmed = true, hasSelection = false, textBeforeCaret = " \u0301"))
+        // getTextBeforeCursor(1, 0) returns one UTF-16 code unit; a trailing combining mark is not a space.
+        assertFalse(shouldSwallowIdleSpace(isAutoSpaceSwapArmed = true, hasSelection = false, textBeforeCaret = "\u0301"))
     }
 }

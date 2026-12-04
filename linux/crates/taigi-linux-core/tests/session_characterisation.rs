@@ -671,9 +671,12 @@ fn tps_converts_a_closed_reading_and_the_commit_keys_part_ways() {
 fn first_idle_space_after_auto_space_is_swallowed_even_without_surrounding_text() {
     let _serial = serial();
 
-    // Terminal without surrounding-text support (and even with Fcitx5 reporting
-    // invalid/None surrounding text): first idle Space is swallowed via arm alone,
-    // second passes through.
+    // Client without CAP_SURROUNDING_TEXT (`can_delete_surrounding == false`):
+    // Fcitx5 delivering `set_surrounding_text(None)` still swallows via the
+    // provenance arm alone (`ArmedAutoSpace::SwallowOnly`), whereas a capable
+    // client reporting `None` refuses (pinned below by
+    // `idle_space_swallow_honors_reported_surrounding_text`). The second idle
+    // Space then passes through.
     let mut terminal = Session::new(true, false);
     set_surrounding_text(&mut terminal.state, None);
     terminal.type_word("ho");
