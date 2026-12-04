@@ -8,15 +8,16 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
 
 use taigi_desktop_core::composing::{
-    insert_symbol, pass_through_may_consume, pass_through_may_swap, perform_intent, represent_list,
-    represent_list_following, symbol_may_swap, ArmedAutoSpace, CandidateSource,
-    ComposingEffectExecutor, ComposingManager, EngineNextWord, IntentSurface, SystemClock,
+    composing_key_may_swallow, insert_symbol, pass_through_may_consume, pass_through_may_swap,
+    perform_intent, represent_list, represent_list_following, symbol_may_swap, ArmedAutoSpace,
+    CandidateSource, ComposingEffectExecutor, ComposingManager, EngineNextWord, IntentSurface,
+    SystemClock,
 };
 use taigi_desktop_core::dictionary_artifacts::DictionaryArtifacts;
 use taigi_desktop_core::engine::{self, Effect};
 use taigi_desktop_core::keys::{
     CandidateNavigation, CaretDirection, ComposingKeyBindings, ComposingKeyIntent,
-    KeyEventSnapshot, KeyModifiers, TpsKeyCapIndex,
+    KeyEventSnapshot, KeyModifiers, NavigationKey, TpsKeyCapIndex,
 };
 use taigi_desktop_core::platform::DesktopPlatform;
 use taigi_desktop_core::settings::{
@@ -52,6 +53,10 @@ struct Surface {
     can_swallow: bool,
     /// Whether this key may swap (the shell's arm AND its document).
     can_swap: bool,
+    /// Whether a leading-hyphen commit finalizing on this key may swallow a
+    /// preceding auto-inserted space (default `false` — armed only after a prior
+    /// auto-space commit).
+    can_swallow_composing: bool,
     has_failed: bool,
     selected: Option<usize>,
     /// The caps of the TPS keys the engine took, in order
@@ -62,6 +67,14 @@ struct Surface {
 impl ComposingEffectExecutor for Surface {
     fn execute(&mut self, effect: &Effect) {
         if let Effect::CommitTextReplacingPreedit(text) = effect {
+            self.calls.push(format!("commit {text}"));
+        }
+    }
+
+    fn commit_swallowing_preceding_space(&mut self, text: &str) {
+        if self.can_swallow_composing {
+            self.calls.push(format!("swallow_commit {text}"));
+        } else {
             self.calls.push(format!("commit {text}"));
         }
     }
@@ -84,6 +97,10 @@ impl IntentSurface for Surface {
 
     fn arm_swap(&mut self) {
         self.calls.push("arm".to_owned());
+    }
+
+    fn disarm_composing_swallow(&mut self) {
+        self.can_swallow_composing = false;
     }
 
     fn has_write_failed(&self) -> bool {
@@ -1741,4 +1758,316 @@ fn brackets_swallow_idle_space_with_auto_space_off_except_under_roman_only() {
     assert!(!pass_through_may_swap(&space, &roman_only.settings));
     assert!(!roman_only.run(ComposingKeyIntent::PassThrough, &space));
     assert!(roman_only.calls().is_empty(), "{:?}", roman_only.calls());
+}
+
+// INVARIANT_AUTO_SPACE_SWALLOW_LEADING_HYPHEN (behavioral-invariants.md §23)
+#[test]
+fn leading_hyphen_commits_swallow_preceding_space_across_commit_paths() {
+    // 1. Candidate pick (`--ah` → `--ah` + trailing auto space + re-arm).
+    let mut rig = new_rig(true);
+    rig.surface.can_swallow_composing = true;
+    rig.type_word("--ah");
+    rig.select_cell("--ah");
+    assert!(rig.run(ComposingKeyIntent::CommitHighlightedCandidate, &no_key()));
+    assert_eq!(
+        rig.calls(),
+        ["swallow_commit --ah", "list closed", "insert \" \"", "arm"]
+    );
+    drop(rig);
+
+    // 2. `-siann` roman + `--tngkhi` Hanji under Hanji-first + khinsiann-in-Hanji.
+    let mut rig = new_rig(true);
+    rig.surface.can_swallow_composing = true;
+    rig.type_word("-siann");
+    rig.select_cell("-siann");
+    assert!(rig.run(ComposingKeyIntent::CommitHighlightedCandidate, &no_key()));
+    assert_eq!(
+        rig.calls(),
+        [
+            "swallow_commit -siann",
+            "list closed",
+            "insert \" \"",
+            "arm"
+        ]
+    );
+    drop(rig);
+
+    let mut hanji_rig = configured_rig(true, |settings| {
+        settings.set_bool(&keys::IS_HANJI_FIRST, true);
+        settings.set_bool(&keys::IS_KAUTIAN_ENABLED, true);
+        settings.set_bool(&keys::IS_KHINSIANN_IN_HANJI_ENABLED, true);
+    });
+    hanji_rig.surface.can_swallow_composing = true;
+    hanji_rig.type_word("--tngkhi");
+    hanji_rig.select_cell("--轉-去");
+    assert!(hanji_rig.run(ComposingKeyIntent::CommitHighlightedCandidate, &no_key()));
+    assert_eq!(hanji_rig.calls(), ["swallow_commit --轉-去", "list closed"]);
+    drop(hanji_rig);
+
+    // 3. Raw Enter (`--ah`, `-`, `--`).
+    let mut rig = new_rig(true);
+    rig.surface.can_swallow_composing = true;
+    rig.type_word("--ah");
+    assert!(rig.run(ComposingKeyIntent::Commit, &no_key()));
+    assert_eq!(
+        rig.calls(),
+        ["swallow_commit --ah", "list closed", "insert \" \"", "arm"]
+    );
+    drop(rig);
+
+    for bare in ["-", "--"] {
+        let mut rig = new_rig(true);
+        rig.surface.can_swallow_composing = true;
+        rig.type_word(bare);
+        assert!(rig.run(ComposingKeyIntent::Commit, &no_key()));
+        assert_eq!(
+            rig.calls(),
+            [format!("swallow_commit {bare}"), "list closed".to_owned()]
+        );
+    }
+
+    // 4. Mid-composition punctuation (half-width `.` under Roman-first, full-width `。` under Hanji-first).
+    let mut rig = configured_rig(true, |settings| {
+        settings.set_bool(&keys::IS_HANJI_FIRST, false);
+    });
+    rig.surface.can_swallow_composing = true;
+    rig.type_word("--ah");
+    assert!(rig.run(
+        ComposingKeyIntent::CommitThenInsert(".".to_owned()),
+        &KeyEventSnapshot::text(".", KeyModifiers::NONE)
+    ));
+    assert_eq!(rig.calls(), ["swallow_commit --ah. ", "list closed", "arm"]);
+    drop(rig);
+
+    let mut rig = new_rig(true);
+    rig.surface.can_swallow_composing = true;
+    rig.type_word("--ah");
+    assert!(rig.run(
+        ComposingKeyIntent::CommitThenInsert(".".to_owned()),
+        &KeyEventSnapshot::text(".", KeyModifiers::NONE)
+    ));
+    assert_eq!(rig.calls(), ["swallow_commit --ah。", "list closed"]);
+    drop(rig);
+
+    // 5. Desktop TPS hyphen-only Space (`-` + Space).
+    let mut tps = configured_tps_rig(|_| {});
+    tps.surface.can_swallow_composing = true;
+    tps.type_tps("-");
+    assert!(tps.run(
+        ComposingKeyIntent::TpsKey(" ".to_owned()),
+        &KeyEventSnapshot::text(" ", KeyModifiers::NONE)
+    ));
+    assert_eq!(tps.calls(), ["swallow_commit - ", "list closed"]);
+    drop(tps);
+
+    // 6. Brackets ON with Auto-Space OFF still swallows candidate/raw leading-hyphen commits.
+    let mut brackets = brackets_rig(|_| {});
+    brackets.surface.can_swallow_composing = true;
+    brackets.type_word("--ah");
+    brackets.select_cell("--ah");
+    assert!(brackets.run(ComposingKeyIntent::CommitHighlightedCandidate, &no_key()));
+    assert_eq!(
+        brackets.calls(),
+        ["swallow_commit --ah", "list closed", "insert \" \"", "arm"]
+    );
+}
+
+// INVARIANT_AUTO_SPACE_SWALLOW_LEADING_HYPHEN (behavioral-invariants.md §23)
+#[test]
+fn leading_hyphen_partial_nail_swallows_once_on_finalize_and_edits_preserve_space() {
+    // Partial nail (`--tngkhi` → pick `--tńg` then `khì`): nail must NOT swallow, finalize MUST swallow once.
+    let mut rig = configured_rig(true, |settings| {
+        settings.set_bool(&keys::IS_HANJI_FIRST, false);
+    });
+    rig.surface.can_swallow_composing = true;
+    rig.type_word("--tngkhi");
+    rig.select_cell("--tńg");
+    assert!(rig.run(ComposingKeyIntent::CommitHighlightedCandidate, &no_key()));
+    assert!(rig.manager.is_composing());
+    assert!(
+        !rig.calls().iter().any(|c| c.contains("commit")),
+        "nail must not commit or swallow: {:?}",
+        rig.calls()
+    );
+    rig.surface.calls.clear();
+    rig.select_cell("khì");
+    assert!(rig.run(ComposingKeyIntent::CommitHighlightedCandidate, &no_key()));
+    assert_eq!(
+        rig.calls(),
+        [
+            "swallow_commit --tńg-khì",
+            "list closed",
+            "insert \" \"",
+            "arm"
+        ]
+    );
+    drop(rig);
+
+    // Deleting leading `-` inside buffer keeps preceding space on commit.
+    let mut rig = new_rig(true);
+    rig.surface.can_swallow_composing = true;
+    rig.type_word("-tai");
+    // Move to start, insert? Wait: move left 3 chars (past `i`, `a`, `t`, after `-`), delete `-`.
+    for _ in 0..3 {
+        assert!(rig.run(
+            ComposingKeyIntent::MoveCaret(CaretDirection::Left),
+            &no_key()
+        ));
+    }
+    assert!(rig.run(ComposingKeyIntent::DeleteBackward, &no_key()));
+    assert_eq!(rig.manager.raw_input(), "tai");
+    rig.surface.calls.clear();
+    assert!(rig.run(ComposingKeyIntent::Commit, &no_key()));
+    assert_eq!(
+        rig.calls(),
+        ["commit tai", "list closed", "insert \" \"", "arm"]
+    );
+    drop(rig);
+
+    // Cross-TPS mode change commit never swallows preceding space.
+    let mut rig = new_rig(true);
+    rig.surface.can_swallow_composing = true;
+    rig.type_word("--ah");
+    rig.settings.set_choice(&keys::INPUT_MODE, InputMode::Tps);
+    assert!(rig.run(
+        ComposingKeyIntent::TpsKey("ㄏ".to_owned()),
+        &KeyEventSnapshot::text("c", KeyModifiers::NONE)
+    ));
+    assert!(
+        rig.calls().contains(&"commit --ah"),
+        "mode-change commit must not swallow: {:?}",
+        rig.calls()
+    );
+    assert!(!rig.calls().contains(&"swallow_commit --ah"));
+}
+
+// INVARIANT_AUTO_SPACE_SWALLOW_LEADING_HYPHEN (behavioral-invariants.md §23)
+#[test]
+fn leading_hyphen_swallow_respects_syllable_separator_and_key_gate() {
+    use taigi_desktop_core::settings::SyllableSeparator;
+
+    // SyllableSeparator::None → `·ah` swallows preceding space.
+    let mut none_sep = configured_rig(true, |settings| {
+        settings.set_choice(&keys::SYLLABLE_SEPARATOR, SyllableSeparator::None);
+    });
+    none_sep.surface.can_swallow_composing = true;
+    none_sep.type_word("--ah");
+    none_sep.select_cell("·ah");
+    assert!(none_sep.run(ComposingKeyIntent::CommitHighlightedCandidate, &no_key()));
+    assert_eq!(
+        none_sep.calls(),
+        ["swallow_commit ·ah", "list closed", "insert \" \"", "arm"]
+    );
+    drop(none_sep);
+
+    // SyllableSeparator::Space → `·ah` preserves preceding space; raw `--ah` still swallows.
+    let mut space_sep = configured_rig(true, |settings| {
+        settings.set_choice(&keys::SYLLABLE_SEPARATOR, SyllableSeparator::Space);
+    });
+    space_sep.surface.can_swallow_composing = true;
+    space_sep.type_word("--ah");
+    space_sep.select_cell("·ah");
+    assert!(space_sep.run(ComposingKeyIntent::CommitHighlightedCandidate, &no_key()));
+    assert_eq!(
+        space_sep.calls(),
+        ["commit ·ah", "list closed", "insert \" \"", "arm"]
+    );
+    drop(space_sep);
+
+    let mut space_raw = configured_rig(true, |settings| {
+        settings.set_choice(&keys::SYLLABLE_SEPARATOR, SyllableSeparator::Space);
+    });
+    space_raw.surface.can_swallow_composing = true;
+    space_raw.type_word("--ah");
+    assert!(space_raw.run(ComposingKeyIntent::Commit, &no_key()));
+    assert_eq!(
+        space_raw.calls(),
+        ["swallow_commit --ah", "list closed", "insert \" \"", "arm"]
+    );
+    drop(space_raw);
+
+    // composing_key_may_swallow truth table.
+    let mut settings = SettingsDocument::default();
+    let enter = KeyEventSnapshot::text("\r", KeyModifiers::NONE);
+    let space = KeyEventSnapshot::text(" ", KeyModifiers::NONE);
+    let question = KeyEventSnapshot::text("?", KeyModifiers::SHIFT);
+    let letter_a = KeyEventSnapshot::text("a", KeyModifiers::NONE);
+    let backspace = KeyEventSnapshot::text("\u{7F}", KeyModifiers::NONE);
+    let esc = KeyEventSnapshot::text("\u{1B}", KeyModifiers::NONE);
+    let down = KeyEventSnapshot::navigation(NavigationKey::DownArrow, KeyModifiers::NONE);
+    let slot_one = KeyEventSnapshot::text("1", KeyModifiers::NONE);
+
+    assert!(!composing_key_may_swallow(
+        &enter,
+        false,
+        &settings,
+        DesktopPlatform::MacOS
+    ));
+    settings.set_bool(&keys::IS_AUTO_SPACE_ENABLED, true);
+    assert!(composing_key_may_swallow(
+        &enter,
+        false,
+        &settings,
+        DesktopPlatform::MacOS
+    ));
+    assert!(composing_key_may_swallow(
+        &enter,
+        true,
+        &settings,
+        DesktopPlatform::MacOS
+    ));
+    assert!(composing_key_may_swallow(
+        &space,
+        true,
+        &settings,
+        DesktopPlatform::MacOS
+    ));
+    assert!(composing_key_may_swallow(
+        &question,
+        false,
+        &settings,
+        DesktopPlatform::MacOS
+    ));
+    let mut telex_settings = settings.clone();
+    telex_settings.set_choice(
+        &keys::TONE_INPUT_SCHEME,
+        taigi_desktop_core::keys::ToneInputScheme::Telex,
+    );
+    assert!(composing_key_may_swallow(
+        &slot_one,
+        true,
+        &telex_settings,
+        DesktopPlatform::MacOS
+    ));
+    assert!(!composing_key_may_swallow(
+        &letter_a,
+        false,
+        &settings,
+        DesktopPlatform::MacOS
+    ));
+    assert!(!composing_key_may_swallow(
+        &backspace,
+        false,
+        &settings,
+        DesktopPlatform::MacOS
+    ));
+    assert!(!composing_key_may_swallow(
+        &esc,
+        false,
+        &settings,
+        DesktopPlatform::MacOS
+    ));
+    assert!(!composing_key_may_swallow(
+        &down,
+        true,
+        &settings,
+        DesktopPlatform::MacOS
+    ));
+    settings.set_choice(&keys::INPUT_MODE, InputMode::Tps);
+    assert!(composing_key_may_swallow(
+        &space,
+        false,
+        &settings,
+        DesktopPlatform::MacOS
+    ));
 }

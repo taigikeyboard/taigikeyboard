@@ -218,9 +218,11 @@ pub(super) fn pick_symbol(
     // context.
     runtime.prepare_for_first_key();
     let is_swap_armed = std::mem::take(&mut state.armed_auto_space);
+    state.composing_auto_space = false;
     let mut surface = KeySurface {
         recorder: Recorder::new(state.can_delete_surrounding, state.text_before_caret),
         is_swap_armed,
+        is_composing_swallow_armed: false,
         selection: &mut state.selection,
         is_vertical: is_vertical_layout(settings),
     };

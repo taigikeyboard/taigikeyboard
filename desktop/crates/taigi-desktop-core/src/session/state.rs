@@ -76,6 +76,11 @@ pub struct EngineState {
     pub draws_telex_guide: bool,
     /// The auto-space swap promised to the next key.
     pub armed_auto_space: bool,
+    /// Provenance of an armed auto-space carried across an active
+    /// composition that began while `armed_auto_space` was set (§23). Consumed
+    /// if a leading-hyphen commit finalizes and swallows the preceding space,
+    /// or cleared when the composition exits without swallowing.
+    pub composing_auto_space: bool,
     /// The client can take an [`Emit::DeleteSurrounding`].
     pub can_delete_surrounding: bool,
     /// What the client last said precedes the caret, which the swap checks
@@ -108,6 +113,7 @@ impl Default for EngineState {
             list_layout: None,
             draws_telex_guide: false,
             armed_auto_space: false,
+            composing_auto_space: false,
             can_delete_surrounding: false,
             text_before_caret: TextBeforeCaret::default(),
             is_password_field: false,

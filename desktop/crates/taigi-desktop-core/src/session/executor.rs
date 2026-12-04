@@ -175,6 +175,31 @@ impl Recorder {
         self.emits.push(Emit::Commit(replacement.to_owned()));
         true
     }
+
+    /// Commits `text` over the cleared preedit, swallowing the auto-inserted
+    /// space immediately before the composition when the client supports
+    /// surrounding text and still reports a collapsed space there (§23).
+    /// Clients without surrounding-text support or with changed text before
+    /// the caret keep the existing space and still commit `text`.
+    pub fn commit_swallowing_preceding_space(&mut self, text: &str) {
+        self.emits.push(Emit::ClearPreedit);
+        if !self.can_delete_surrounding {
+            log::debug!(
+                "auto_space.composing_swallow_unavailable — client has no surrounding text"
+            );
+        } else if !self.text_before_caret.may_be_the_auto_space() {
+            log::debug!(
+                "auto_space.composing_swallow_refused before_caret={:?}",
+                self.text_before_caret
+            );
+        } else {
+            self.emits.push(Emit::DeleteSurrounding {
+                offset: -1,
+                count: 1,
+            });
+        }
+        self.emits.push(Emit::Commit(text.to_owned()));
+    }
 }
 
 impl ComposingEffectExecutor for Recorder {
@@ -207,6 +232,9 @@ pub(crate) struct KeySurface<'a> {
     /// The arm this key took over (every key gets exactly one chance at the
     /// swap); the recorder's own `armed_swap` is the arm it leaves.
     pub is_swap_armed: bool,
+    /// Whether a leading-hyphen commit finalizing during this key may swallow
+    /// the auto-inserted space that preceded the composition (§23).
+    pub is_composing_swallow_armed: bool,
     pub selection: &'a mut ListSelection,
     pub is_vertical: bool,
 }
@@ -214,6 +242,15 @@ pub(crate) struct KeySurface<'a> {
 impl ComposingEffectExecutor for KeySurface<'_> {
     fn execute(&mut self, effect: &Effect) {
         self.recorder.execute(effect);
+    }
+
+    fn commit_swallowing_preceding_space(&mut self, text: &str) {
+        if self.is_composing_swallow_armed {
+            self.recorder.commit_swallowing_preceding_space(text);
+        } else {
+            self.recorder
+                .execute(&Effect::CommitTextReplacingPreedit(text.to_owned()));
+        }
     }
 }
 
@@ -232,6 +269,10 @@ impl IntentSurface for KeySurface<'_> {
 
     fn arm_swap(&mut self) {
         self.recorder.arm_swap();
+    }
+
+    fn disarm_composing_swallow(&mut self) {
+        self.is_composing_swallow_armed = false;
     }
 
     /// A recorded emit cannot fail: the shell replays it after the lock.

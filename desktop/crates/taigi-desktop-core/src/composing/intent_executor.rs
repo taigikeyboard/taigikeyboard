@@ -10,8 +10,10 @@ use super::{
 };
 use crate::engine;
 use crate::keys::{
-    tps_keyboard_cap_of, CandidateNavigation, ComposingKeyIntent, KeyEventSnapshot, TpsKeyCapIndex,
+    tps_keyboard_cap_of, CandidateNavigation, ComposingKeyBindings, ComposingKeyIntent,
+    KeyEventSnapshot, TpsKeyCapIndex,
 };
+use crate::platform::DesktopPlatform;
 use crate::policies;
 use crate::settings::{keys, InputMode, SettingsDocument};
 
@@ -48,6 +50,10 @@ pub trait IntentSurface: ComposingEffectExecutor {
 
     /// Arms the swap for the next key, at the caret the last write left.
     fn arm_swap(&mut self);
+
+    /// Disarms any preceding auto-space swallow on this key before a
+    /// lifecycle / mode-change commit runs (default: no-op).
+    fn disarm_composing_swallow(&mut self) {}
 
     /// Whether a write of this key has failed so far (a surface keeps its
     /// first failure). A surface that cannot fail answers `false`.
@@ -298,6 +304,7 @@ fn commit_composition_left_by_mode_change(
     if !manager.is_left_by_mode_change(settings.choice(&keys::INPUT_MODE)) {
         return false;
     }
+    surface.disarm_composing_swallow();
     manager.commit_composition(surface);
     close_list(list, surface);
     true
@@ -372,6 +379,42 @@ pub fn pass_through_may_swap(snapshot: &KeyEventSnapshot, settings: &SettingsDoc
     }
     let punctuation = document_punctuation(settings, &typed);
     engine::is_attaching_punctuation(punctuation.as_deref().unwrap_or(&typed))
+}
+
+/// Whether a key arriving mid-composition could commit the composition to the
+/// document while the preceding-space spacing switch is active
+/// (`spaces_candidate_commits`). For a shell that must make the client checks
+/// before the key runs (macOS), and only asks them when this holds AND the
+/// open composition started with a hyphen.
+pub fn composing_key_may_swallow(
+    snapshot: &KeyEventSnapshot,
+    is_showing_candidates: bool,
+    settings: &SettingsDocument,
+    platform: DesktopPlatform,
+) -> bool {
+    if !spaces_candidate_commits(settings) {
+        return false;
+    }
+    let bindings = ComposingKeyBindings::from_document(settings, platform);
+    match ComposingKeyIntent::intent(snapshot, true, is_showing_candidates, &bindings, platform) {
+        ComposingKeyIntent::Commit
+        | ComposingKeyIntent::CommitThenInsert(_)
+        | ComposingKeyIntent::CommitThenPassThrough
+        | ComposingKeyIntent::CommitHighlightedCandidate
+        | ComposingKeyIntent::CommitAlternateScript
+        | ComposingKeyIntent::SelectCandidateSlot { .. } => true,
+        ComposingKeyIntent::TpsKey(ref key) => key == " ",
+        ComposingKeyIntent::Input(_)
+        | ComposingKeyIntent::TelexKey(_)
+        | ComposingKeyIntent::DeleteBackward
+        | ComposingKeyIntent::Cancel
+        | ComposingKeyIntent::PassThrough
+        | ComposingKeyIntent::Navigate(_)
+        | ComposingKeyIntent::OpenCandidates
+        | ComposingKeyIntent::CloseCandidates
+        | ComposingKeyIntent::MoveCaret(_)
+        | ComposingKeyIntent::CommitAsTyped => false,
+    }
 }
 
 /// Whether a picked `symbol` (`insert_symbol`) would take an armed auto
@@ -573,7 +616,7 @@ fn append_auto_space(
 
 /// The switch a candidate commit and the swap read (`policies::spaces_candidate_commits`):
 /// Auto-Space, or effective Annotate in Brackets.
-fn spaces_candidate_commits(settings: &SettingsDocument) -> bool {
+pub fn spaces_candidate_commits(settings: &SettingsDocument) -> bool {
     policies::spaces_candidate_commits(
         settings.bool(&keys::IS_AUTO_SPACE_ENABLED),
         settings.effective_output_both_scripts(),
