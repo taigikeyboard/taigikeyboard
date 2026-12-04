@@ -154,7 +154,7 @@ final class ComposingBackend {
         message.token = request.session.value
         message.panel = Self.panel(
             request,
-            attaches: isComposingLeadingHyphen(request.session) && spacesCandidateCommits(in: request.settings),
+            attaches: isComposingLeadingHyphen(request.session),
         )
         return session(.commitForSymbolPicker(message), in: request, op: "commitForSymbolPicker")?.effects
     }
@@ -367,17 +367,6 @@ final class ComposingBackend {
             )
         }
         return passThroughMaySwap(key, settings: request.settings)
-    }
-
-    private func spacesCandidateCommits(in settings: SettingsStore) -> Bool {
-        if settings.isAutoSpaceEnabled {
-            return true
-        }
-        let brackets = settings.userDefaults.object(forKey: SettingsStore.Keys.isOutputBothScripts.name) as? Bool
-            ?? SettingsStore.Keys.isOutputBothScripts.defaultValue
-        return settings.inputMode != .tps
-            && settings.candidateDisplayMode != .romanOnly
-            && brackets
     }
 
     /// Whether a pass-through `key` would consume an armed auto space (idle
