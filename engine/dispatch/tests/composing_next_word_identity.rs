@@ -12,7 +12,6 @@ use protos::engine::{
     composing_request, CandidateMessage, CommitContinuous, CommitScript, ComposingResponse,
     FetchAtPos, NextWordContext, Start,
 };
-use userdata::{JournalMode, UserDataPaths, UserDataStores};
 
 fn composing(method: composing_request::Method, now_ms: i64) -> ComposingResponse {
     let context = NextWordContext {
@@ -62,11 +61,6 @@ fn a_pair_written_in_two_scripts_is_learned_under_its_identity() {
     }
     let directory = tempfile::tempdir().unwrap();
     open_user_data(directory.path());
-    let reader = UserDataStores::at(
-        UserDataPaths::in_directory(directory.path()),
-        JournalMode::Delete,
-    );
-    reader.open_blocking();
 
     let now_ms = 2_000_000;
     let tai = pick("tai5", "台", CommitScript::Lead, now_ms);
@@ -75,7 +69,10 @@ fn a_pair_written_in_two_scripts_is_learned_under_its_identity() {
     // canonical TL.
     let gi = pick("gi2", "語", CommitScript::Other, now_ms + 500);
 
-    let rows = common::wait_for_association_rows(&reader);
+    let rows = common::user_data_stores()
+        .association
+        .all_rows()
+        .expect("association rows");
     assert_eq!(rows.len(), 1, "{rows:?}");
     let pair = &rows[0].pair;
     assert_eq!(

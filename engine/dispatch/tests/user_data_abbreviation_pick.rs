@@ -8,25 +8,26 @@
 
 mod common;
 
-use common::{eventually, open_user_data, production_lexicon_ready, tl_config};
+use common::{open_user_data, production_lexicon_ready, tl_config};
 use protos::engine::{
     composing_request, CommitContinuous, CommitOutcome, CommitScript, ComposingResponse,
     FetchAtPos, Start,
 };
-use userdata::{JournalMode, UserDataPaths, UserDataStores};
+use userdata::UserDataStores;
 
 /// The composing requests share one generation, so none resets the buffer.
 fn composing(method: composing_request::Method) -> ComposingResponse {
     common::composing(tl_config(false), 7, method, None)
 }
 
-/// `(count, abbrev_count)` of the `(word, tl)` frequency row.
-fn counts(reader: &UserDataStores, word: &str, tl: &str) -> Option<(i64, i64)> {
-    reader
+/// `(count, abbrev_count)` of the `(word, tl)` frequency row. Runs via
+/// `all_rows` so it waits behind any queued frequency write on the worker.
+fn counts(stores: &UserDataStores, word: &str, tl: &str) -> Option<(i64, i64)> {
+    stores
         .frequency
-        .rows_for_words(&[word.to_owned()])?
+        .all_rows()?
         .into_iter()
-        .find(|row| row.tl == tl)
+        .find(|row| row.word == word && row.tl == tl)
         .map(|row| (row.count, row.abbrev_count))
 }
 
@@ -42,16 +43,11 @@ fn a_pick_of_a_prefix_row_is_counted_as_a_reading_pick() {
     }
     let directory = tempfile::tempdir().unwrap();
     open_user_data(directory.path());
-    let reader = UserDataStores::at(
-        UserDataPaths::in_directory(directory.path()),
-        JournalMode::Delete,
-    );
-    reader.open_blocking();
+    let stores = common::user_data_stores();
 
     fetch_and_pick("am", "阿嬤", "a-má");
-    assert!(eventually(|| counts(&reader, "阿嬤", "a-má").is_some()));
     assert_eq!(
-        counts(&reader, "阿嬤", "a-má"),
+        counts(stores, "阿嬤", "a-má"),
         Some((1, 0)),
         "a reading pick: count rises, abbrev_count does not"
     );
@@ -59,8 +55,7 @@ fn a_pick_of_a_prefix_row_is_counted_as_a_reading_pick() {
     // Control (production `si`: 所以 `sóo-í` end=2, toneless `sooi`): the
     // list shows it as an abbreviation row, so its pick is one.
     fetch_and_pick("si", "所以", "sóo-í");
-    assert!(eventually(|| counts(&reader, "所以", "sóo-í").is_some()));
-    assert_eq!(counts(&reader, "所以", "sóo-í"), Some((1, 1)));
+    assert_eq!(counts(stores, "所以", "sóo-í"), Some((1, 1)));
 }
 
 /// Composes `raw`, fetches its list and picks the whole-buffer row of

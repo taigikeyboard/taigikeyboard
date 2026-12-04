@@ -9,7 +9,7 @@
 
 mod common;
 
-use common::{eventually, open_user_data, tl_config};
+use common::{open_user_data, tl_config};
 
 use protos::engine::{
     composing_request, next_word_request, next_word_response, request, response, CommitContinuous,
@@ -84,18 +84,19 @@ fn compose_resolved(raw: &str, picks: &[composing_request::Method]) {
     );
 }
 
-/// The frequency row of `word`, as `(tl, count)`.
-fn frequency_row(reader: &UserDataStores, word: &str) -> Option<(String, i64)> {
-    reader
+/// The frequency row of `word`, as `(tl, count)`. Runs via `all_rows` so it
+/// waits behind any queued frequency write on the store's worker.
+fn frequency_row(stores: &UserDataStores, word: &str) -> Option<(String, i64)> {
+    stores
         .frequency
-        .rows_for_words(&[word.to_owned()])?
+        .all_rows()?
         .into_iter()
-        .next()
+        .find(|row| row.word == word)
         .map(|row| (row.tl, row.count))
 }
 
-fn learn_count(reader: &UserDataStores, hanji: &str) -> Option<i64> {
-    reader
+fn learn_count(stores: &UserDataStores, hanji: &str) -> Option<i64> {
+    stores
         .learned_phrases
         .all_rows()?
         .into_iter()
@@ -152,8 +153,7 @@ fn the_engine_writes_what_the_platforms_wrote() {
         stores.learned_phrases.all_rows(); // flush the queued write
     }
     open_user_data(directory.path());
-    let reader = UserDataStores::at(paths.clone(), JournalMode::Delete);
-    reader.open_blocking();
+    let stores = common::user_data_stores();
 
     // A final commit of hanji picks is learned into the engine's store (§50).
     composing(composing_request::Method::Start(Start {
@@ -165,36 +165,35 @@ fn the_engine_writes_what_the_platforms_wrote() {
         !committed.is_composing,
         "the second pick is the final commit"
     );
-    assert!(eventually(|| reader
+    assert!(stores
         .learned_phrases
         .all_rows()
-        .is_some_and(|rows| rows
-            .iter()
-            .any(|row| row.hanji == "記起來"))));
+        .expect("learned phrases")
+        .iter()
+        .any(|row| row.hanji == "記起來"));
 
     // The engine records the bigram it decides on.
     word_selected("食", "tsia̍h", 10_000);
     word_selected("飯", "pn̄g", 11_000);
-    assert!(eventually(|| reader.association.all_rows().is_some_and(
-        |rows| rows
-            .iter()
-            .any(|row| row.pair.previous == "食" && row.pair.next == "飯")
-    )));
+    let rows = stores.association.all_rows().expect("association rows");
+    assert!(rows
+        .iter()
+        .any(|row| row.pair.previous == "食" && row.pair.next == "飯"));
     assert!(
-        reader.association.all_rows().is_some_and(|rows| !rows
+        !rows
             .iter()
-            .any(|row| row.pair.previous == "台" && row.pair.next == "灣")),
+            .any(|row| row.pair.previous == "台" && row.pair.next == "灣"),
         "the bigram decided before the open is not kept"
     );
 
-    engine_resolved_picks_are_counted_by_the_engine(&reader);
-    prediction_taps_are_counted_by_the_engine(&reader);
+    engine_resolved_picks_are_counted_by_the_engine(stores);
+    prediction_taps_are_counted_by_the_engine(stores);
 }
 
 /// R5: a pick whose document text the engine resolved is counted by the
 /// engine — once per pick, under the `(display, canonical TL)` pair, with a
 /// learned phrase touched only by a Hanji pick.
-fn engine_resolved_picks_are_counted_by_the_engine(reader: &UserDataStores) {
+fn engine_resolved_picks_are_counted_by_the_engine(stores: &UserDataStores) {
     // trace: 食 (`tsiah`, 5 bytes) nails, 飯 (`png`, 3 bytes) finalizes.
     compose_resolved(
         "tsiahpng",
@@ -203,19 +202,18 @@ fn engine_resolved_picks_are_counted_by_the_engine(reader: &UserDataStores) {
             commit_resolved("pn̄g", Some("飯"), "pn̄g", 3),
         ],
     );
-    assert!(eventually(|| frequency_row(reader, "飯").is_some()));
     assert_eq!(
-        frequency_row(reader, "食"),
+        frequency_row(stores, "食"),
         Some(("tsia̍h".to_owned(), 1)),
         "the nail counts once"
     );
-    assert_eq!(frequency_row(reader, "飯"), Some(("pn̄g".to_owned(), 1)));
+    assert_eq!(frequency_row(stores, "飯"), Some(("pn̄g".to_owned(), 1)));
 
     // The phrase seeded on disk above (`做進出口`): a Hanji-less pick of its
     // reading counts the romanization and touches nothing; a pick of the
     // phrase itself touches it.
-    let touched_before = learn_count(reader, "做進出口").expect("seeded phrase");
-    let counted_before = frequency_row(reader, "做進出口").map_or(0, |(_, count)| count);
+    let touched_before = learn_count(stores, "做進出口").expect("seeded phrase");
+    let counted_before = frequency_row(stores, "做進出口").map_or(0, |(_, count)| count);
     let reading = "tsò tsìn-tshut-kháu";
     compose_resolved(
         "tsotsintshutkhau",
@@ -225,40 +223,33 @@ fn engine_resolved_picks_are_counted_by_the_engine(reader: &UserDataStores) {
         "tsotsintshutkhau",
         &[commit_resolved(reading, Some("做進出口"), reading, 16)],
     );
-    assert!(eventually(
-        || learn_count(reader, "做進出口") == Some(touched_before + 1)
-    ));
-    // Each store drains its own queue, so the touch landing says nothing of
-    // the counts: the phrase pick's count landing proves the frequency queue
-    // drained past the Hanji-less pick.
-    assert!(eventually(|| frequency_row(reader, "做進出口")
-        .map(|(_, count)| count)
-        == Some(counted_before + 1)));
+    assert_eq!(learn_count(stores, "做進出口"), Some(touched_before + 1));
     assert_eq!(
-        frequency_row(reader, reading),
+        frequency_row(stores, "做進出口").map(|(_, count)| count),
+        Some(counted_before + 1)
+    );
+    assert_eq!(
+        frequency_row(stores, reading),
         Some((reading.to_owned(), 1))
     );
 
-    // A final count landing proves the frequency queue drained past every
-    // pick above: the pick made before the open was never counted, and the
+    // Every pick made before the open was never counted, and the
     // learned-phrase picks (記 / 起來) were, once each.
     compose_resolved("tsiah", &[commit_resolved("tsia̍h", Some("食"), "tsia̍h", 5)]);
-    assert!(eventually(
-        || frequency_row(reader, "食") == Some(("tsia̍h".to_owned(), 2))
-    ));
-    assert_eq!(frequency_row(reader, "早"), None);
-    assert_eq!(frequency_row(reader, "記"), Some(("kì".to_owned(), 1)));
+    assert_eq!(frequency_row(stores, "食"), Some(("tsia̍h".to_owned(), 2)));
+    assert_eq!(frequency_row(stores, "早"), None);
+    assert_eq!(frequency_row(stores, "記"), Some(("kì".to_owned(), 1)));
     assert_eq!(
-        frequency_row(reader, "起來"),
+        frequency_row(stores, "起來"),
         Some(("khí-lâi".to_owned(), 1))
     );
-    assert_eq!(learn_count(reader, "做進出口"), Some(touched_before + 1));
+    assert_eq!(learn_count(stores, "做進出口"), Some(touched_before + 1));
 }
 
 /// D1: a NextWord prediction tap is counted by the engine under the
 /// prediction's `(hanji, canonical TL)` pair, and touches no learned phrase —
 /// as the platforms' own count of it did (no Hanji).
-fn prediction_taps_are_counted_by_the_engine(reader: &UserDataStores) {
+fn prediction_taps_are_counted_by_the_engine(stores: &UserDataStores) {
     let tap = |hanji: &str, tl: &str| {
         composing_request::Method::CommitPrediction(CommitPrediction {
             script: CommitScript::Lead as i32,
@@ -270,21 +261,18 @@ fn prediction_taps_are_counted_by_the_engine(reader: &UserDataStores) {
     };
     let phrase = "做進出口";
     let reading = "tsò tsìn-tshut-kháu";
-    let touched_before = learn_count(reader, phrase).expect("seeded phrase");
-    let counted_before = frequency_row(reader, phrase).map_or(0, |(_, count)| count);
+    let touched_before = learn_count(stores, phrase).expect("seeded phrase");
+    let counted_before = frequency_row(stores, phrase).map_or(0, |(_, count)| count);
     let written = composing(tap(phrase, reading)).commit;
     assert_eq!(
         written.map(|commit| commit.outcome),
         Some(CommitOutcome::Finalized as i32)
     );
-    // A later count landing proves the queue drained past the phrase tap.
     composing(tap("茶", "tê"));
-    assert!(eventually(
-        || frequency_row(reader, "茶") == Some(("tê".to_owned(), 1))
-    ));
+    assert_eq!(frequency_row(stores, "茶"), Some(("tê".to_owned(), 1)));
     assert_eq!(
-        frequency_row(reader, phrase).map(|(_, count)| count),
+        frequency_row(stores, phrase).map(|(_, count)| count),
         Some(counted_before + 1)
     );
-    assert_eq!(learn_count(reader, phrase), Some(touched_before));
+    assert_eq!(learn_count(stores, phrase), Some(touched_before));
 }

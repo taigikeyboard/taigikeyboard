@@ -7,8 +7,6 @@
 
 mod common;
 
-use std::time::{Duration, Instant};
-
 use common::{open_user_data, production_lexicon_ready};
 use protos::engine::{
     composing_request, request, response, AppConfig, CommitAsShown, CommitContinuous,
@@ -100,12 +98,12 @@ fn a_picked_word_ranks_the_walks_after_it() {
     assert_eq!(shown(&response), picked);
     composing(composing_request::Method::CommitAsShown(CommitAsShown {}));
 
-    let deadline = Instant::now() + Duration::from_secs(5);
-    while compose(raw) != picked {
-        assert!(
-            Instant::now() < deadline,
-            "the walk never showed the picked {picked} over {neutral}"
-        );
-        std::thread::sleep(Duration::from_millis(20));
-    }
+    let stores = common::user_data_stores();
+    stores.learned_phrases.all_rows().expect("learned phrases");
+    stores.frequency.all_rows().expect("frequency rows");
+    assert_eq!(
+        compose(raw),
+        picked,
+        "the walk must show the picked {picked} over {neutral}"
+    );
 }

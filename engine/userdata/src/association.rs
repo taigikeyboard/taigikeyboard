@@ -213,26 +213,29 @@ impl UserAssociationStore {
     /// Every learned row with its count, most-used first, or `None` when
     /// the store could not be read — the `.taigi` export (times included),
     /// and the tests that assert the capacity ceiling and `delete_all`.
+    /// Runs on the worker behind queued writes (`perform`), so it shares
+    /// `WRITER_BUSY_TIMEOUT` and never contends with keystroke `read()`s.
     pub fn all_rows(&self) -> Option<Vec<AssociationRow>> {
-        self.database.wait_for_queued_writes();
-        self.database.read(|connection| {
-            let mut statement = connection.prepare(&format!(
-                "SELECT {ROW_COLUMNS} FROM {TABLE_NAME}\nORDER BY {LIST_ORDER};"
-            ))?;
-            let rows = statement.query_map([], |row| {
-                Ok(AssociationRow {
-                    pair: AssociationPair {
-                        previous: row.get(0)?,
-                        previous_tl: row.get(1)?,
-                        next: row.get(2)?,
-                        next_tl: row.get(3)?,
-                    },
-                    count: row.get(4)?,
-                    last_used_ms: row.get::<_, Option<i64>>(5)?.unwrap_or(0),
-                })
-            })?;
-            rows.collect()
-        })
+        self.database
+            .perform::<_, UserDataDatabaseError>(|connection| {
+                let mut statement = connection.prepare(&format!(
+                    "SELECT {ROW_COLUMNS} FROM {TABLE_NAME}\nORDER BY {LIST_ORDER};"
+                ))?;
+                let rows = statement.query_map([], |row| {
+                    Ok(AssociationRow {
+                        pair: AssociationPair {
+                            previous: row.get(0)?,
+                            previous_tl: row.get(1)?,
+                            next: row.get(2)?,
+                            next_tl: row.get(3)?,
+                        },
+                        count: row.get(4)?,
+                        last_used_ms: row.get::<_, Option<i64>>(5)?.unwrap_or(0),
+                    })
+                })?;
+                Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
+            })
+            .ok()
     }
 
     /// Forgets every bigram.

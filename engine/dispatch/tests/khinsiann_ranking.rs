@@ -7,8 +7,6 @@
 
 mod common;
 
-use std::time::{Duration, Instant};
-
 use common::{open_user_data, record_pick, roundtrip};
 use lexicon::LexiconPaths;
 use protos::engine::{
@@ -190,27 +188,12 @@ fn frequency_and_context_ranks_share_across_khinsiann_and_plain_hanji() {
 
     // Record usage of `--` display form `會記--得`: persisted as plain `會記得`.
     record_pick("會記--得", "ē-kì--tit");
-
-    let reader = UserDataStores::at(
-        UserDataPaths::in_directory(directory.path()),
-        JournalMode::Delete,
+    let stores = common::user_data_stores();
+    let freq = stores.frequency.all_rows().expect("frequency rows");
+    assert!(
+        freq.iter().any(|r| r.word == "會記得" && r.count == 1),
+        "expected 會記得 frequency row: {freq:?}"
     );
-    reader.open_blocking();
-    let deadline = Instant::now() + Duration::from_secs(5);
-    loop {
-        let rows = reader
-            .frequency
-            .rows_for_words(&["會記得".to_owned()])
-            .unwrap_or_default();
-        if rows.iter().any(|r| r.word == "會記得" && r.count == 1) {
-            break;
-        }
-        assert!(
-            Instant::now() < deadline,
-            "frequency write timed out: {rows:?}"
-        );
-        std::thread::sleep(Duration::from_millis(20));
-    }
 
     // With `khinsiann_in_hanji = false`, builtin `會記得` gets the frequency
     // boost from committing `會記--得` and beats `繪記直` (900).
@@ -223,21 +206,11 @@ fn frequency_and_context_ranks_share_across_khinsiann_and_plain_hanji() {
     // 2. Record usage of plain `轉去` (`tńg--khì`); verify custom `轉--去`
     // shares that `FrequencyMap` boost against custom `當--機`.
     record_pick("轉去", "tńg--khì");
-    let deadline = Instant::now() + Duration::from_secs(5);
-    loop {
-        let rows = reader
-            .frequency
-            .rows_for_words(&["轉去".to_owned()])
-            .unwrap_or_default();
-        if rows.iter().any(|r| r.word == "轉去" && r.count == 1) {
-            break;
-        }
-        assert!(
-            Instant::now() < deadline,
-            "frequency write timed out: {rows:?}"
-        );
-        std::thread::sleep(Duration::from_millis(20));
-    }
+    let freq = stores.frequency.all_rows().expect("frequency rows");
+    assert!(
+        freq.iter().any(|r| r.word == "轉去" && r.count == 1),
+        "expected 轉去 frequency row: {freq:?}"
+    );
 
     let tng_after_freq: Vec<String> = fetch_candidates(config(true), "tngkhi")
         .into_iter()
@@ -302,22 +275,16 @@ fn frequency_and_context_ranks_share_across_khinsiann_and_plain_hanji() {
         );
     }
 
-    let deadline = Instant::now() + Duration::from_secs(5);
-    loop {
-        let assoc = reader
-            .association
-            .rows_following("會記得", "ē-kì--tit", 10)
-            .unwrap_or_default();
-        if assoc.iter().any(|r| r.next == "好無") && assoc.iter().any(|r| r.next == second_plain)
-        {
-            break;
-        }
-        assert!(
-            Instant::now() < deadline,
-            "association write timed out: {assoc:?}"
-        );
-        std::thread::sleep(Duration::from_millis(20));
-    }
+    let assoc = stores.association.all_rows().expect("association rows");
+    assert!(
+        assoc.iter().any(|r| r.pair.previous == "會記得"
+            && r.pair.previous_tl == "ē-kì--tit"
+            && r.pair.next == "好無")
+            && assoc.iter().any(|r| r.pair.previous == "會記得"
+                && r.pair.previous_tl == "ē-kì--tit"
+                && r.pair.next == second_plain),
+        "expected association rows: {assoc:?}"
+    );
 
     // With `會記--得` as active context:
     // - Builtin `好--無` (freq 500) shares normalized `會記得 -> 好無` bigram

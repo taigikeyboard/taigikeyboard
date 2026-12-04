@@ -11,8 +11,7 @@ use protos::engine::{
     next_word_effect, next_word_request, next_word_response, request, response, DecisionInput,
     DictionarySourceToggles, EnginePrediction, NextWordRequest, PredictNext, WordSelected,
 };
-use std::time::{Duration, Instant};
-use userdata::{JournalMode, UserDataPaths, UserDataStores};
+use userdata::UserDataStores;
 
 fn nextword(method: next_word_request::Method) -> next_word_response::Result {
     let response = common::roundtrip(
@@ -75,8 +74,8 @@ fn predict(word: &str, roman: &str, generation: u64) -> Vec<EnginePrediction> {
 }
 
 /// Every learned association row as `previous/tl→next/tl ×count`, sorted.
-fn association_rows(reader: &UserDataStores) -> Vec<String> {
-    let mut rows: Vec<String> = reader
+fn association_rows(stores: &UserDataStores) -> Vec<String> {
+    let mut rows: Vec<String> = stores
         .association
         .all_rows()
         .unwrap()
@@ -112,25 +111,13 @@ fn tl_special_finals_are_learned_and_predicted_as_committed() {
     word_selected("台灣", "tâi-uân", start + 120_000);
     let generation = word_selected("人", "lâng", start + 121_000);
 
-    let reader = UserDataStores::at(
-        UserDataPaths::in_directory(directory.path()),
-        JournalMode::Delete,
-    );
-    reader.open_blocking();
     // The repeated 總統 → 蔣經國 commit counts the same row; no `king` row.
     let expected = vec![
         "台灣/tâi-uân→人/lâng ×1",
         "總統/tsóng-thóng→蔣經國/tsiúnn-keng-kok ×2",
         "蔣經國/tsiúnn-keng-kok→德國簫/tek-kok-siau ×1",
     ];
-    // The engine's writes queue on its own store's worker, which this
-    // reader's `all_rows` barrier does not wait for: poll until they land.
-    let deadline = Instant::now() + Duration::from_secs(5);
-    let mut rows = association_rows(&reader);
-    while rows != expected && Instant::now() < deadline {
-        std::thread::sleep(Duration::from_millis(20));
-        rows = association_rows(&reader);
-    }
+    let rows = association_rows(common::user_data_stores());
     assert_eq!(rows, expected);
 
     let after_president = predict("總統", "tsóng-thóng", generation);
