@@ -665,3 +665,82 @@ fn tps_converts_a_closed_reading_and_the_commit_keys_part_ways() {
     session.press('4' as u32);
     assert_eq!(session.press(RETURN), [Emit::ClearPreedit, commit("絞")]);
 }
+
+// INVARIANT_AUTO_SPACE_SWALLOW_FIRST_IDLE_SPACE (behavioral-invariants.md §23)
+#[test]
+fn first_idle_space_after_auto_space_is_swallowed_even_without_surrounding_text() {
+    let _serial = serial();
+
+    // Terminal without surrounding-text support (and even with Fcitx5 reporting
+    // invalid/None surrounding text): first idle Space is swallowed via arm alone,
+    // second passes through.
+    let mut terminal = Session::new(true, false);
+    set_surrounding_text(&mut terminal.state, None);
+    terminal.type_word("ho");
+    terminal.press(RETURN);
+    assert!(terminal.state.armed_auto_space);
+    assert_eq!(terminal.press_with(SPACE, 0), (true, Vec::new()));
+    assert!(!terminal.state.armed_auto_space);
+    assert_eq!(terminal.press_with(SPACE, 0), (false, Vec::new()));
+
+    // With surrounding-text support: swallowing consumes the arm so a following
+    // punctuation mark does not swap.
+    let mut rich = Session::new(true, true);
+    set_capabilities(&mut rich.state, CAP_SURROUNDING_TEXT);
+    rich.type_word("ho");
+    rich.press(RETURN);
+    assert!(rich.state.armed_auto_space);
+    set_surrounding_text(&mut rich.state, Some(("hó ", 3, 3)));
+    assert_eq!(rich.press_with(SPACE, 0), (true, Vec::new()));
+    assert!(!rich.state.armed_auto_space);
+    assert_eq!(rich.press(COMMA), [commit("，")]);
+}
+
+// INVARIANT_AUTO_SPACE_SWALLOW_FIRST_IDLE_SPACE (behavioral-invariants.md §23)
+#[test]
+fn idle_space_swallow_honors_reported_surrounding_text() {
+    let _serial = serial();
+    let armed = || {
+        let mut session = Session::new(true, true);
+        set_capabilities(&mut session.state, CAP_SURROUNDING_TEXT);
+        session.type_word("ho");
+        session.press(RETURN);
+        assert!(session.state.armed_auto_space);
+        session
+    };
+
+    // Stale/unreported surrounding text, non-space before caret, moved caret,
+    // and selection all decline swallow and disarm.
+    let mut stale = armed();
+    assert_eq!(stale.press_with(SPACE, 0), (false, Vec::new()));
+    assert!(!stale.state.armed_auto_space);
+
+    for (text, cursor, anchor) in [("hó 2", 4, 4), ("hó ", 2, 2), ("hó ", 3, 0)] {
+        let mut session = armed();
+        set_surrounding_text(&mut session.state, Some((text, cursor, anchor)));
+        assert_eq!(
+            session.press_with(SPACE, 0),
+            (false, Vec::new()),
+            "{text:?} caret {cursor} anchor {anchor}"
+        );
+        assert!(!session.state.armed_auto_space);
+    }
+
+    // Valid space right before collapsed caret: swallowed, zero emits.
+    let mut valid = armed();
+    set_surrounding_text(&mut valid.state, Some(("hó ", 3, 3)));
+    assert_eq!(valid.press_with(SPACE, 0), (true, Vec::new()));
+    assert!(!valid.state.armed_auto_space);
+}
+
+// INVARIANT_AUTO_SPACE_SWALLOW_FIRST_IDLE_SPACE (behavioral-invariants.md §23)
+#[test]
+fn shift_space_is_not_swallowed_and_spends_the_arm() {
+    let _serial = serial();
+    let mut session = Session::new(true, false);
+    session.type_word("ho");
+    session.press(RETURN);
+    assert!(session.state.armed_auto_space);
+    assert_eq!(session.press_with(SPACE, state::SHIFT), (false, Vec::new()));
+    assert!(!session.state.armed_auto_space);
+}
