@@ -35,14 +35,14 @@ REPOSITORY_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 output() { echo "$1=$2" >> "${GITHUB_OUTPUT:-/dev/stdout}"; }
 summary() { printf '%s\n' "$@" >> "${GITHUB_STEP_SUMMARY:-/dev/stdout}"; }
 
+# shellcheck source=lib/discord.sh
+source "$REPOSITORY_DIR/tools/release/lib/discord.sh"
+
 # The repository-level webhook, no environment: an empty-month note needs no
-# approval. Failures go to #ci-alerts through ci-alerts.yml. No mentions, no
-# link previews — the same payload beta-release.sh posts.
+# approval. Failures go to #ci-alerts through ci-alerts.yml.
 notify() {
     [[ -n "${DISCORD_PR_WEBHOOK:-}" ]] || { echo "warning: DISCORD_PR_WEBHOOK is not set — not posting: $1" >&2; return 0; }
-    python3 -c 'import json,sys; print(json.dumps({"content": sys.argv[1], "allowed_mentions": {"parse": []}, "flags": 4}))' "$1" |
-        curl -sSf --retry 3 -H 'Content-Type: application/json' --data-binary @- "$DISCORD_PR_WEBHOOK" > /dev/null ||
-        fail "cannot post to Discord"
+    discord_post "$DISCORD_PR_WEBHOOK" "$1" || fail "cannot post to Discord"
 }
 
 # The version this run cuts: the month it is in Taiwan, where the schedule's
@@ -224,7 +224,7 @@ check_publish() {
 # The release object's names: `plan` and `check-publish` name this month's
 # version (a mid-month patch moves the tree past it); the other
 # steps read the version from the checkout (the release commit). `notify`
-# needs none: desktop-announce.yml's success post runs it from a sparse checkout
+# needs none: desktop-announce.yml's #pr status report runs it from a sparse checkout
 # of tools/release, which lacks the version files the library reads.
 if [[ "${1:-}" != notify ]]; then
     SHORT_VERSION=""
