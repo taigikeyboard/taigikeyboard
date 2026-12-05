@@ -2990,7 +2990,7 @@
       }
     },
     "i18n_keyboard_oneHandedLeft": {
-      "comment": "One-handed mode callout item: keys dock to the left edge. TL/POJ from the bundled dictionary (倒手 tò-tshiú).",
+      "comment": "One-handed mode callout item: keys dock to the left edge; on iOS also a One-handed mode picker value. TL/POJ from the bundled dictionary (倒手 tò-tshiú).",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -3008,7 +3008,7 @@
       }
     },
     "i18n_keyboard_oneHandedMode": {
-      "comment": "Name of the one-handed mode callout opened by long-pressing the toolbar keyboard button; also its a11y long-press action name. 孤手 koo-tshiú (maintainer: Taigi says 孤手, not 單手; 孤 koo per Kautian) + 輸入模式 spelling.",
+      "comment": "Name of the one-handed mode callout opened by long-pressing the toolbar keyboard button; also its a11y long-press action name and, on iOS, the picker label in the keyboard settings overlay and the Settings tab (options: keyboard.oneHandedOff / keyboard.oneHandedLeft / keyboard.oneHandedRight). 孤手 koo-tshiú (maintainer: Taigi says 孤手, not 單手; 孤 koo per Kautian) + 輸入模式 spelling.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -3026,7 +3026,7 @@
       }
     },
     "i18n_keyboard_oneHandedOff": {
-      "comment": "One-handed mode side-panel restore button a11y label: back to the full-width keyboard. TL/POJ from the bundled dictionary (一般 it-puann).",
+      "comment": "One-handed mode side-panel restore button a11y label: back to the full-width keyboard; on iOS also the One-handed mode picker value for off. TL/POJ from the bundled dictionary (一般 it-puann).",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -3044,7 +3044,7 @@
       }
     },
     "i18n_keyboard_oneHandedRight": {
-      "comment": "One-handed mode callout item: keys dock to the right edge. TL/POJ from the bundled dictionary (正手 tsiànn-tshiú).",
+      "comment": "One-handed mode callout item: keys dock to the right edge; on iOS also a One-handed mode picker value. TL/POJ from the bundled dictionary (正手 tsiànn-tshiú).",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -3781,6 +3781,42 @@
         }
       }
     },
+    "i18n_settings_englishAutocorrect": {
+      "comment": "Toggle label (default off): in English mode, Space replaces an obvious typo with its correction. iOS only. TL/POJ reuse words of this file (英文 Ing-bûn as in spaceFlick, 自動 tsū-tōng as in splitKeyboardInfo) plus 改 kái, 字 jī; Taigi wording pending maintainer review.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auto-Correction (English)"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "英語の自動修正"
+          }
+        }
+      }
+    },
+    "i18n_settings_englishAutocorrectInfo": {
+      "comment": "Help text for the English auto-correction toggle. TL/POJ reuse words of this file (揤 tshi̍h, 空白 khang-pe̍h, 拍 phah) plus 毋著 m̄-tio̍h, 刣掉 thâi-tiāu, 原本 guân-pún; pending maintainer review.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In English, Space replaces an obvious typo with its correction (teh → the). Press Backspace right after it to get back the word as typed; that word is then left alone until the keyboard is closed. Fields that turn auto-correction off, such as user names and web addresses, are never corrected."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "英語入力で、スペースを押すと明らかな打ち間違いを自動で修正します（teh → the）。直後にバックスペースを押すと入力したとおりの単語に戻り、その単語はキーボードを閉じるまで修正されません。ユーザー名や URL など自動修正がオフの入力欄では修正しません。"
+          }
+        }
+      }
+    },
     "i18n_settings_englishMode": {
       "comment": "Input-mode option: English keyboard. Also the iOS smartbar input-mode button a11y label (extension surface), and the Windows mode-flash label when a Shift tap switches to English input.",
       "extractionState": "manual",
@@ -3795,6 +3831,42 @@
           "stringUnit": {
             "state": "translated",
             "value": "英語"
+          }
+        }
+      }
+    },
+    "i18n_settings_englishNextWord": {
+      "comment": "Toggle label (default off): in English mode, after a finished word and a space, the candidate strip shows the words likely to come next. iOS only. Reuses words of this file: 英文 as in spaceFlick, 候選 as in hanLoMixed.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "English Next-Word Suggestions"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "英語の次の単語の候補"
+          }
+        }
+      }
+    },
+    "i18n_settings_englishNextWordInfo": {
+      "comment": "Help text for the English next-word toggle. Reuses words of this file: 拍英文的時 and 揤空白 as in englishAutocorrectInfo, 候選詞列 and 點揤 as in literalRomanCandidateInfo.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In English, after you finish a word with Space, the suggestion bar shows the words most likely to come next (best → of, to, in). Tap one to type it with a space. The words come from a list of common English word pairs; nothing is learned from your typing."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "英語入力で、単語のあとにスペースを押すと、次に続きそうな単語を候補バーに表示します（best → of, to, in）。タップするとスペース付きで入力します。よく使われる英単語の組み合わせの一覧によるもので、入力内容から学習はしません。"
           }
         }
       }
@@ -4155,6 +4227,168 @@
           "stringUnit": {
             "state": "translated",
             "value": "キー音"
+          }
+        }
+      }
+    },
+    "i18n_settings_spaceFlick": {
+      "comment": "Toggle label (default off): a quick left or right flick on the space bar switches between English and the Taigi input mode used last. iOS only. TL/POJ reuse words of this file (空白 as in syllableSeparatorSpace, 揤鈕 and 切換 as in globeKey) plus 滑 and 英文.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Flick Space Bar to Switch EN / Taigi"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "スペースキーのフリックで英語／台湾語を切替"
+          }
+        }
+      }
+    },
+    "i18n_settings_spaceFlickInfo": {
+      "comment": "Help text for the space-bar flick toggle. TL/POJ reuse words of this file plus 倒爿, 正爿 and 頂一擺.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Flick left or right on the space bar to switch between English and the Taigi keyboard used last (Tâi-lô, Pe̍h-ōe-jī or TPS). A tap still types a space, and a long press still moves the cursor."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "スペースキーを左右にフリックすると、英語と最後に使った台湾語キーボード（台羅・白話字・TPS）を切り替えます。タップは今までどおりスペースを入力し、長押しはカーソルを動かします。"
+          }
+        }
+      }
+    },
+    "i18n_settings_splitKeyboard": {
+      "comment": "Picker label: split the key rows into a left and a right half with a gap in the middle (two thumbs on a wide screen such as an unfolded foldable). Options: settings.splitKeyboardAutomatic / settings.splitKeyboardAlways / settings.splitKeyboardNever. Host settings plus the keyboard settings overlay. iOS only until Android #1005. Uses 分開 and 齒盤 (as in keyboardSectionTitle); TL/POJ from the bundled dictionary.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Split Keyboard"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "キーボードを分割"
+          }
+        }
+      }
+    },
+    "i18n_settings_splitKeyboardAlways": {
+      "comment": "Split Keyboard picker value: always split, whatever the screen. TL/POJ from the bundled dictionary.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Always"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "常に分割"
+          }
+        }
+      }
+    },
+    "i18n_settings_splitKeyboardAutomatic": {
+      "comment": "Split Keyboard picker value: split only when the keyboard is wide and the screen close to square (an unfolded foldable). Same wording as displayLanguageAutomatic (自動).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automatic"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自動"
+          }
+        }
+      }
+    },
+    "i18n_settings_splitKeyboardInfo": {
+      "comment": "Help text for the Split Keyboard picker. TL/POJ from the bundled dictionary.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Splits the keys into a left and a right half with a gap in the middle, so both thumbs reach them on a wide screen such as an unfolded iPhone. Automatic splits only when the keyboard is wide and the screen close to square."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "キーを左右に分け、中央を空けて両手の親指で押しやすくします。自動：キーボードの幅が広く、画面が正方形に近いときだけ分割します。"
+          }
+        }
+      }
+    },
+    "i18n_settings_splitKeyboardNever": {
+      "comment": "Split Keyboard picker value: never split. 無 as in syllableSeparatorNone + 分開.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Never"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "分割しない"
+          }
+        }
+      }
+    },
+    "i18n_settings_swipeTyping": {
+      "comment": "Toggle label (default off): experimental swipe typing, slide one finger across the letter keys instead of tapping them; the path is decoded into a whole word on the Tâi-lô, POJ and English keyboards. iOS only. TL/POJ from the bundled dictionary (滑 ku̍t, 拍字 phah-jī as in feedbackSectionTitle, 試驗 tshì-giām); Taigi wording pending maintainer review.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Swipe Typing (experimental)"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "なぞり入力（試験的）"
+          }
+        }
+      }
+    },
+    "i18n_settings_swipeTypingInfo": {
+      "comment": "Help text for the Swipe Typing toggle: the swipe types the whole word closest to the path (Tâi-lô, POJ and English keyboards, not TPS), other guesses go to the candidate strip, and Backspace right after the swipe deletes the whole word; swipe is most stable in English and still an early alpha on the Tâi-lô and POJ keyboards. TL/POJ from the bundled dictionary (指頭仔 tsíng-thâu-á, 字母 jī-bó, 滑 ku̍t, 規个 kui-ê, 別个 pa̍t-ê, 出現 tshut-hiān, 刣掉 thâi-tiāu, 穩定 ún-tīng, 猶閣 iáu-koh, 早期 tsá-kî) and this file (候選詞列 as in englishNextWordInfo, 台羅 and 白話字 as in the input mode names); pending maintainer review.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Experimental: slide a finger across the letter keys of the Tâi-lô, Pe̍h-ōe-jī or English keyboard to type a whole word, with the other guesses in the suggestion bar. Backspace right after the swipe takes the whole word back. Swipe works best in English; on the Tâi-lô and Pe̍h-ōe-jī keyboards it is still an early alpha."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "試験的な機能：台羅・白話字・英語キーボードの文字キーを指でなぞると単語をまとめて入力し、ほかの候補は候補バーに表示します。直後にバックスペースを押すと、その単語をまとめて削除します。英語では比較的安定していますが、台羅・白話字キーボードではまだ初期のアルファ版です。"
           }
         }
       }

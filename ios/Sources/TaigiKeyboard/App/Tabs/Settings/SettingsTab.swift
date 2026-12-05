@@ -25,6 +25,12 @@ struct SettingsTab: View {
     @State private var isTpsOrMappedToER: Bool
     @State private var toolbarAutoCollapse: Bool
     @State private var isGlobeKeyEnabled: Bool
+    @State private var splitKeyboardMode: SplitKeyboardMode
+    @State private var oneHandedMode: OneHandedMode
+    @State private var isSpaceFlickEnabled: Bool
+    @State private var isSwipeTypingEnabled: Bool
+    @State private var isEnglishAutocorrectEnabled: Bool
+    @State private var isEnglishNextWordEnabled: Bool
     @State private var diagnosticCopied = false
     @State private var diagnosticText = ""
     @Environment(\.openURL) private var openURL
@@ -67,6 +73,12 @@ struct SettingsTab: View {
         _isTpsOrMappedToER = State(initialValue: settings.isTpsOrMappedToER)
         _toolbarAutoCollapse = State(initialValue: settings.isToolbarAutoCollapse)
         _isGlobeKeyEnabled = State(initialValue: settings.isGlobeKeyEnabled)
+        _splitKeyboardMode = State(initialValue: settings.splitKeyboardMode)
+        _oneHandedMode = State(initialValue: settings.oneHandedMode)
+        _isSpaceFlickEnabled = State(initialValue: settings.isSpaceFlickEnabled)
+        _isSwipeTypingEnabled = State(initialValue: settings.isSwipeTypingEnabled)
+        _isEnglishAutocorrectEnabled = State(initialValue: settings.isEnglishAutocorrectEnabled)
+        _isEnglishNextWordEnabled = State(initialValue: settings.isEnglishNextWordEnabled)
     }
 
     var body: some View {
@@ -244,6 +256,77 @@ struct SettingsTab: View {
                     .onChange(of: isGlobeKeyEnabled) { _, newValue in
                         settings.isGlobeKeyEnabled = newValue
                     }
+
+                    // Same shape as Syllable Separator: a value on a selection sub-page.
+                    Picker(selection: $splitKeyboardMode) {
+                        ForEach(SplitKeyboardMode.allCases, id: \.self) { mode in
+                            Text(lang.string(mode.displayNameKey)).tag(mode)
+                        }
+                    } label: {
+                        HStack {
+                            Text(lang.string(.settingsSplitKeyboard))
+                            SettingInfoButton(description: lang.string(.settingsSplitKeyboardInfo))
+                        }
+                    }
+                    .pickerStyle(.navigationLink)
+                    .onChange(of: splitKeyboardMode) { _, newValue in
+                        settings.splitKeyboardMode = newValue
+                    }
+
+                    // Same shape as Candidate Display. The keyboard's toolbar button also changes
+                    // the mode, so only a pick here is written, not a re-read of the stored mode.
+                    Picker(selection: $oneHandedMode) {
+                        ForEach(OneHandedMode.allCases, id: \.self) { mode in
+                            Text(lang.string(mode.displayNameKey)).tag(mode)
+                        }
+                    } label: {
+                        Text(lang.string(.keyboardOneHandedMode))
+                    }
+                    .pickerStyle(.navigationLink)
+                    .onChange(of: oneHandedMode) { _, newValue in
+                        guard newValue != settings.oneHandedMode else { return }
+                        settings.selectOneHandedMode(newValue)
+                    }
+
+                    Toggle(isOn: $isSpaceFlickEnabled) {
+                        HStack {
+                            Text(lang.string(.settingsSpaceFlick))
+                            SettingInfoButton(description: lang.string(.settingsSpaceFlickInfo))
+                        }
+                    }
+                    .onChange(of: isSpaceFlickEnabled) { _, newValue in
+                        settings.isSpaceFlickEnabled = newValue
+                    }
+
+                    Toggle(isOn: $isEnglishAutocorrectEnabled) {
+                        HStack {
+                            Text(lang.string(.settingsEnglishAutocorrect))
+                            SettingInfoButton(description: lang.string(.settingsEnglishAutocorrectInfo))
+                        }
+                    }
+                    .onChange(of: isEnglishAutocorrectEnabled) { _, newValue in
+                        settings.isEnglishAutocorrectEnabled = newValue
+                    }
+
+                    Toggle(isOn: $isEnglishNextWordEnabled) {
+                        HStack {
+                            Text(lang.string(.settingsEnglishNextWord))
+                            SettingInfoButton(description: lang.string(.settingsEnglishNextWordInfo))
+                        }
+                    }
+                    .onChange(of: isEnglishNextWordEnabled) { _, newValue in
+                        settings.isEnglishNextWordEnabled = newValue
+                    }
+
+                    Toggle(isOn: $isSwipeTypingEnabled) {
+                        HStack {
+                            Text(lang.string(.settingsSwipeTyping))
+                            SettingInfoButton(description: lang.string(.settingsSwipeTypingInfo))
+                        }
+                    }
+                    .onChange(of: isSwipeTypingEnabled) { _, newValue in
+                        settings.isSwipeTypingEnabled = newValue
+                    }
                 } header: {
                     Text(lang.string(.settingsKeyboardSectionTitle))
                         .font(AppStyle.sectionHeaderFont)
@@ -367,6 +450,8 @@ struct SettingsTab: View {
             .onAppear {
                 selectedInputMode = settings.inputMode
                 selectedFontType = settings.fontType
+                // Changed from the keyboard since the tab was built.
+                oneHandedMode = settings.oneHandedMode
                 diagnosticText = DiagnosticService.gather().formatted()
             }
         }
@@ -404,6 +489,12 @@ struct SettingsTab: View {
         isTpsOrMappedToER = settings.isTpsOrMappedToER
         toolbarAutoCollapse = settings.isToolbarAutoCollapse
         isGlobeKeyEnabled = settings.isGlobeKeyEnabled
+        splitKeyboardMode = settings.splitKeyboardMode
+        oneHandedMode = settings.oneHandedMode
+        isSpaceFlickEnabled = settings.isSpaceFlickEnabled
+        isSwipeTypingEnabled = settings.isSwipeTypingEnabled
+        isEnglishAutocorrectEnabled = settings.isEnglishAutocorrectEnabled
+        isEnglishNextWordEnabled = settings.isEnglishNextWordEnabled
         // Reset persists displayLanguage back to system (Automatic), but the live store is injected — sync it
         // back so the UI language reverts immediately.
         lang.syncFromSettings()

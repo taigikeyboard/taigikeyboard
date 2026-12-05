@@ -36,6 +36,16 @@ protocol KeyboardEnvironment: AnyObject {
     var activeCustomLayout: CustomLayout? { get }
     // Live read (not in the snapshot): a toolbar pick re-renders through KeyboardContext.objectWillChange.
     var oneHandedMode: OneHandedMode { get }
+    // Live read: the controller re-evaluates it on every size change and settings sync.
+    var splitKeyboardMode: SplitKeyboardMode { get }
+    // Live reads: the space bar publishes its frame only while the flick is on, the controller
+    // watches touches only then, and a flick in English goes back to the Taigi mode used last.
+    var isSpaceFlickEnabled: Bool { get }
+    var lastTaigiInputMode: InputMode { get }
+    // Live read: the keys publish their frames only while it is on, the controller watches touches only then.
+    var isSwipeTypingEnabled: Bool { get }
+    // Live read: the English service asks it for every strip it builds after a finished word.
+    var isEnglishNextWordEnabled: Bool { get }
 
     /// App Group `UserDefaults` used as the notification filter for
     /// `UserDefaults.didChangeNotification`. The controller observes changes

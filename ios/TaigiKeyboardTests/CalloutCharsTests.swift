@@ -18,11 +18,36 @@ final class CalloutCharsTests: XCTestCase {
     }
 
     func testEnglishMode_skipsLayoutCallouts_keepsSymbolCallouts() {
-        // trace: SymbolCallouts["."] = 。‧·  /  [","] = ，、  /  ["-"] = ·–—﹏
+        // trace: SymbolCallouts["."] = 。‧·  /  [","] = ，、  /  ["-"] = ·–—﹏, less the full-width marks
         for layoutType in [KeyboardLayoutType.qwerty, .moe1, .moe2, .phahTaigi, .tps] {
-            XCTAssertEqual(chars(".", .english, layoutType), ["。", "‧", "·"], "\(layoutType)")
-            XCTAssertEqual(chars(",", .english, layoutType), ["，", "、"], "\(layoutType)")
+            XCTAssertEqual(chars(".", .english, layoutType), ["‧", "·"], "\(layoutType)")
+            XCTAssertNil(chars(",", .english, layoutType), "\(layoutType): every entry is full-width")
             XCTAssertEqual(chars("-", .english, layoutType), ["·", "–", "—", "﹏"], "\(layoutType)")
+        }
+    }
+
+    /// English is always half-width: no callout offers `，` `。` `？` `！` `：` `；` `、`,
+    /// while Taigi keeps them.
+    func testEnglishMode_calloutsNeverOfferFullWidthPunctuation() {
+        for char in [".", ",", "?", "!", ":", ";", "(", ")", "'", "~", "=", "@"] {
+            let english = chars(char, .english, .qwerty) ?? []
+            XCTAssertFalse(english.contains(where: TaigiCallouts.isFullWidthPunctuation), "\(char): \(english)")
+        }
+        XCTAssertEqual(chars("?", .english, .qwerty), ["¿"])
+        XCTAssertEqual(chars("!", .english, .qwerty), ["¡", "‽"])
+        XCTAssertEqual(chars(":", .english, .qwerty), ["∶"])
+        XCTAssertNil(chars(";", .english, .qwerty))
+        // Taigi is unchanged.
+        XCTAssertEqual(chars(".", .tl, .qwerty), ["。", "‧", "·"])
+        XCTAssertEqual(chars(",", .poj, .qwerty), ["，", "、"])
+    }
+
+    func testIsFullWidthPunctuation() {
+        for char in ["，", "。", "、", "？", "！", "：", "；", "（", "）", "～"] {
+            XCTAssertTrue(TaigiCallouts.isFullWidthPunctuation(char), char)
+        }
+        for char in [",", ".", "?", "!", ":", ";", "(", ")", "~", "…", "‧", "·", "﹏", "「"] {
+            XCTAssertFalse(TaigiCallouts.isFullWidthPunctuation(char), char)
         }
     }
 

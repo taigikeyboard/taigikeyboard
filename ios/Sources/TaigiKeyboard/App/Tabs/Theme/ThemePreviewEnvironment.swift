@@ -48,6 +48,30 @@ final class ThemePreviewEnvironment: KeyboardEnvironment {
         .off
     }
 
+    /// The preview never splits, whatever the setting.
+    var splitKeyboardMode: SplitKeyboardMode {
+        .never
+    }
+
+    /// Nor does it take a flick on its space bar.
+    var isSpaceFlickEnabled: Bool {
+        false
+    }
+
+    var lastTaigiInputMode: InputMode {
+        base.lastTaigiInputMode
+    }
+
+    /// The preview takes no swipes.
+    var isSwipeTypingEnabled: Bool {
+        false
+    }
+
+    /// Nor does it build a strip.
+    var isEnglishNextWordEnabled: Bool {
+        false
+    }
+
     var keyboardLayoutType: KeyboardLayoutType {
         base.keyboardLayoutType
     }

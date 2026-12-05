@@ -15,6 +15,10 @@ struct SettingsSelectionOverlay: View {
     /// Routed through `KeyboardContext.candidateDisplayMode` by the host view so the strip +
     /// expanded overlay re-render immediately (same path as the 文/A toggle).
     let onCandidateDisplayModeChange: (CandidateDisplayMode) -> Void
+    /// Routed through `KeyboardContext.selectOneHandedMode` by the host view, the path the toolbar
+    /// keyboard button's long-press callout uses, so the keys dock right away and a side also
+    /// becomes that button's action.
+    let onOneHandedModeChange: (OneHandedMode) -> Void
 
     @State private var candidateDisplayMode: CandidateDisplayMode
     @State private var isOutputBothScripts: Bool
@@ -32,6 +36,10 @@ struct SettingsSelectionOverlay: View {
     @State private var syllableSeparator: SyllableSeparator
     @State private var isTpsOrMappedToER: Bool
     @State private var isGlobeKeyEnabled: Bool
+    @State private var splitKeyboardMode: SplitKeyboardMode
+    @State private var oneHandedMode: OneHandedMode
+    @State private var isSwipeTypingEnabled: Bool
+    @State private var isEnglishAutocorrectEnabled: Bool
 
     /// Prevents auto-dismiss during initial onAppear sync
     @State private var isReady = false
@@ -51,11 +59,13 @@ struct SettingsSelectionOverlay: View {
         onDismiss: @escaping () -> Void,
         onOpenApp: @escaping () -> Void,
         onCandidateDisplayModeChange: @escaping (CandidateDisplayMode) -> Void,
+        onOneHandedModeChange: @escaping (OneHandedMode) -> Void,
     ) {
         self.isExpanded = isExpanded
         self.onDismiss = onDismiss
         self.onOpenApp = onOpenApp
         self.onCandidateDisplayModeChange = onCandidateDisplayModeChange
+        self.onOneHandedModeChange = onOneHandedModeChange
         let s = SharedSettings.shared
         _candidateDisplayMode = State(initialValue: s.candidateDisplayMode)
         // Toggle binds the STORED flag: it keeps showing the user's choice while disabled under Romanization Only.
@@ -80,6 +90,10 @@ struct SettingsSelectionOverlay: View {
         _syllableSeparator = State(initialValue: s.syllableSeparator)
         _isTpsOrMappedToER = State(initialValue: s.isTpsOrMappedToER)
         _isGlobeKeyEnabled = State(initialValue: s.isGlobeKeyEnabled)
+        _splitKeyboardMode = State(initialValue: s.splitKeyboardMode)
+        _oneHandedMode = State(initialValue: s.oneHandedMode)
+        _isSwipeTypingEnabled = State(initialValue: s.isSwipeTypingEnabled)
+        _isEnglishAutocorrectEnabled = State(initialValue: s.isEnglishAutocorrectEnabled)
     }
 
     var body: some View {
@@ -141,6 +155,28 @@ struct SettingsSelectionOverlay: View {
                     settingsToggle(lang.string(.settingsGlobeKey), isOn: $isGlobeKeyEnabled) {
                         SharedSettings.shared.isGlobeKeyEnabled = $0
                     }
+                    // The write posts `UserDefaults.didChangeNotification` in this process too, so
+                    // `syncSettings()` re-renders split / whole rows (`refreshSplitKeyboardIfNeeded()`).
+                    menuPickerRow(
+                        lang.string(.settingsSplitKeyboard),
+                        selection: $splitKeyboardMode,
+                        options: SplitKeyboardMode.allCases.map { ($0, lang.string($0.displayNameKey)) },
+                    ) { SharedSettings.shared.splitKeyboardMode = $0 }
+                    menuPickerRow(
+                        lang.string(.keyboardOneHandedMode),
+                        selection: $oneHandedMode,
+                        options: OneHandedMode.allCases.map { ($0, lang.string($0.displayNameKey)) },
+                        onChange: onOneHandedModeChange,
+                    )
+                    // Read live at each Space (`ActionHandler.applyEnglishAutocorrection`).
+                    settingsToggle(lang.string(.settingsEnglishAutocorrect), isOn: $isEnglishAutocorrectEnabled) {
+                        SharedSettings.shared.isEnglishAutocorrectEnabled = $0
+                    }
+                    // Experimental. The write reaches `syncSettings()` like Split Keyboard's, which
+                    // starts or stops the swipe recogniser (`refreshSwipeTypingIfNeeded()`).
+                    settingsToggle(lang.string(.settingsSwipeTyping), isOn: $isSwipeTypingEnabled) {
+                        SharedSettings.shared.isSwipeTypingEnabled = $0
+                    }
 
                     sectionHeader(lang.string(.settingsPojMode))
                     settingsToggle(lang.string(.settingsDoubleTapOO), isOn: $isDoubleTapOOEnabled) {
@@ -199,6 +235,10 @@ struct SettingsSelectionOverlay: View {
             syllableSeparator = s.syllableSeparator
             isTpsOrMappedToER = s.isTpsOrMappedToER
             isGlobeKeyEnabled = s.isGlobeKeyEnabled
+            splitKeyboardMode = s.splitKeyboardMode
+            oneHandedMode = s.oneHandedMode
+            isSwipeTypingEnabled = s.isSwipeTypingEnabled
+            isEnglishAutocorrectEnabled = s.isEnglishAutocorrectEnabled
             isReady = true
         }
     }

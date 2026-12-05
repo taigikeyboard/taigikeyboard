@@ -13,7 +13,8 @@ public extension KeyboardContext {
     }
 
     /// Whether the character / symbol layouts type full-width punctuation —
-    /// the stored swap under Hanji–Romanization Pairing / Hanji with Romanization, never under Romanization Only, always under TPS.
+    /// the stored swap under Hanji–Romanization Pairing / Hanji with Romanization, never under Romanization Only
+    /// or in English mode, always under TPS.
     var isFullWidthPunctuation: Bool {
         SharedSettings.shared.isFullWidthPunctuation
     }
@@ -31,13 +32,14 @@ public extension KeyboardContext {
 
     /// Flips the STORED swap. Under Hanji–Romanization Pairing that flips the lead script and the
     /// punctuation width; under Hanji with Romanization only the punctuation width (each cell
-    /// already commits its own script). Inert under Romanization Only (always half-width)
-    /// and TPS (always full-width, hanji-first) — where the key is hidden
+    /// already commits its own script). Inert under Romanization Only and in English mode
+    /// (always half-width) and TPS (always full-width, hanji-first) — where the key is hidden
     /// anyway (`LayoutConverter` / `ExpandedCandidateOverlay`); the guard keeps
     /// any other caller safe.
     func toggleTranslateSwapped() {
         guard candidateDisplayMode.allowsSwapToggle,
-              SharedSettings.shared.keyboardLayoutType != .tps else { return }
+              SharedSettings.shared.keyboardLayoutType != .tps,
+              SharedSettings.shared.inputMode != .english else { return }
         SharedSettings.shared.storedIsHanjiFirst.toggle()
         notifyDisplayChange()
     }

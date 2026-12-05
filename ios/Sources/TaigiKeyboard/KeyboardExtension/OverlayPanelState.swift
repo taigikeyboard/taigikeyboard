@@ -11,6 +11,11 @@ struct OverlayPanelState: Equatable {
     var isSettingsExpanded = false
     var isOneHandedMenuExpanded = false
 
+    /// Any panel open.
+    var isAnyOpen: Bool {
+        isLayoutExpanded || isSymbolExpanded || isSettingsExpanded || isOneHandedMenuExpanded
+    }
+
     // Closes all at once; typically called on keyboard-type switch or an outside tap.
     mutating func closeAll() {
         isLayoutExpanded = false

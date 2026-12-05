@@ -21,6 +21,10 @@ extension KeyboardViewController {
         isCleanedUp = true
         cancelSubscriptions()
 
+        // Before the action handler goes: a flick under way ends through it.
+        tearDownSpaceFlick()
+        // Before the action handler goes: an open swipe ends through it.
+        tearDownSwipeTyping()
         cleanupInputState()
         cleanupServices()
 

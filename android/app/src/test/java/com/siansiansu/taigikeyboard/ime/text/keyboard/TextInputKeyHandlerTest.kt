@@ -306,4 +306,70 @@ class TextInputKeyHandlerTest {
         // getTextBeforeCursor(1, 0) returns one UTF-16 code unit; a trailing combining mark is not a space.
         assertFalse(shouldSwallowIdleSpace(isAutoSpaceSwapArmed = true, hasSelection = false, textBeforeCaret = "\u0301"))
     }
+
+    @Test
+    fun `doubleSpaceTrailingSpaces counts the ASCII spaces the text ends in`() {
+        // trace: `doubleSpaceTrailingSpaces` — "a " one (the first press),
+        // "a  " two (a space already after the word, then the first press),
+        // and every one of a longer run; U+3000 and a newline are not ASCII
+        // spaces.
+        assertEquals(1, doubleSpaceTrailingSpaces("a "))
+        assertEquals(2, doubleSpaceTrailingSpaces("a  "))
+        assertEquals(5, doubleSpaceTrailingSpaces("word     "))
+        assertEquals(200, doubleSpaceTrailingSpaces("a" + " ".repeat(200)))
+        assertEquals(2, doubleSpaceTrailingSpaces("\uD842\uDC95  "))
+        assertEquals(0, doubleSpaceTrailingSpaces("ab"))
+        assertEquals(0, doubleSpaceTrailingSpaces(""))
+        assertEquals(0, doubleSpaceTrailingSpaces("a \u3000"))
+        assertEquals(1, doubleSpaceTrailingSpaces("a\n "))
+    }
+
+    @Test
+    fun `doubleSpaceTail holds every trailing space and the code point before them`() {
+        // trace: `doubleSpaceTail` — the spaces plus two UTF-16 units; a
+        // surrogate pair (𠢕) stays whole and a split pair's low half goes.
+        assertEquals("d ", doubleSpaceTail("d "))
+        assertEquals("rd     ", doubleSpaceTail("word     "))
+        assertEquals("\uD842\uDC95   ", doubleSpaceTail("a\uD842\uDC95   "))
+        assertEquals("a  ", doubleSpaceTail("\uD842\uDC95a  "))
+        assertEquals("d.   ", doubleSpaceTail("word.   "))
+        assertEquals("   ", doubleSpaceTail("   "))
+        assertEquals("rd", doubleSpaceTail("word"))
+        assertEquals("", doubleSpaceTail(""))
+    }
+
+    @Test
+    fun `doubleSpaceContext reads back until it holds the code point before the spaces`() {
+        // trace: `doubleSpaceContext` — reads 64 units, then twice as far
+        // while spaces fill the read: 300 spaces after `word` take 64, 128,
+        // 256 and 512.
+        val reads = mutableListOf<Int>()
+        val field = "word" + " ".repeat(300)
+        val text =
+            doubleSpaceContext { length ->
+                reads += length
+                field.takeLast(length)
+            }
+        assertEquals(field, text.toString())
+        assertEquals(listOf(64, 128, 256, 512), reads)
+        assertEquals(300, doubleSpaceTrailingSpaces(text!!))
+        assertEquals("rd" + " ".repeat(300), doubleSpaceTail(text))
+    }
+
+    @Test
+    fun `doubleSpaceContext reads once when the word is near and stops at the start of the text`() {
+        // trace: `doubleSpaceContext` — `word     ` fits the first read; a
+        // field of spaces only ends at its start; a surrogate pair split by
+        // the read (63 spaces) is read again, whole; no text gives null.
+        val reads = mutableListOf<Int>()
+        val read = { field: String -> { length: Int -> field.takeLast(length).also { reads += length } } }
+        assertEquals("word     ", doubleSpaceContext(read("word     ")).toString())
+        assertEquals("     ", doubleSpaceContext(read("     ")).toString())
+        assertEquals(listOf(64, 64), reads)
+        reads.clear()
+        val pair = "\uD842\uDC95" + " ".repeat(63)
+        assertEquals(pair, doubleSpaceContext(read(pair)).toString())
+        assertEquals(listOf(64, 128), reads)
+        assertNull(doubleSpaceContext { null })
+    }
 }

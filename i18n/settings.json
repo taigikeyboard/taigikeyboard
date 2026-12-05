@@ -216,6 +216,71 @@
       "scope": { "platforms": ["android", "ios"], "surfaces": ["host"] },
       "values": { "hanji": "佇齒盤面頂加 1 粒地球揤鈕，揤著會使切換去其他齒盤。", "tailo": "Tī khí-puânn bīn-tíng ka 1 lia̍p tuē-kiû tshi̍h-liú, tshi̍h tio̍h ē-sái tshiat-uānn khì kî-thann khí-puânn.", "poj": "Tī khí-pôaⁿ bīn-téng ka 1 lia̍p tōe-kiû chhi̍h-liú, chhi̍h tio̍h ē-sái chhiat-ōaⁿ khì kî-thaⁿ khí-pôaⁿ.", "en": "Adds a globe key to the keyboard; tap it to switch to another keyboard.", "ja": "キーボードに地球儀キーを追加します。タップすると他のキーボードに切り替えられます。" }
     },
+    "splitKeyboard": {
+      "comment": "Picker label: split the key rows into a left and a right half with a gap in the middle (two thumbs on a wide screen such as an unfolded foldable). Options: settings.splitKeyboardAutomatic / settings.splitKeyboardAlways / settings.splitKeyboardNever. Host settings plus the keyboard settings overlay. iOS only until Android #1005. Uses 分開 and 齒盤 (as in keyboardSectionTitle); TL/POJ from the bundled dictionary.",
+      "scope": { "platforms": ["ios"], "surfaces": ["host", "extension"] },
+      "values": { "hanji": "分開齒盤", "tailo": "Pun-khui khí-puânn", "poj": "Pun-khui khí-pôaⁿ", "en": "Split Keyboard", "ja": "キーボードを分割" }
+    },
+    "splitKeyboardAutomatic": {
+      "comment": "Split Keyboard picker value: split only when the keyboard is wide and the screen close to square (an unfolded foldable). Same wording as displayLanguageAutomatic (自動).",
+      "scope": { "platforms": ["ios"], "surfaces": ["host", "extension"] },
+      "values": { "hanji": "自動", "tailo": "Tsū-tōng", "poj": "Chū-tōng", "en": "Automatic", "ja": "自動" }
+    },
+    "splitKeyboardAlways": {
+      "comment": "Split Keyboard picker value: always split, whatever the screen. TL/POJ from the bundled dictionary.",
+      "scope": { "platforms": ["ios"], "surfaces": ["host", "extension"] },
+      "values": { "hanji": "一直分開", "tailo": "It-ti̍t pun-khui", "poj": "It-ti̍t pun-khui", "en": "Always", "ja": "常に分割" }
+    },
+    "splitKeyboardNever": {
+      "comment": "Split Keyboard picker value: never split. 無 as in syllableSeparatorNone + 分開.",
+      "scope": { "platforms": ["ios"], "surfaces": ["host", "extension"] },
+      "values": { "hanji": "無分開", "tailo": "Bô pun-khui", "poj": "Bô pun-khui", "en": "Never", "ja": "分割しない" }
+    },
+    "splitKeyboardInfo": {
+      "comment": "Help text for the Split Keyboard picker. TL/POJ from the bundled dictionary.",
+      "scope": { "platforms": ["ios"], "surfaces": ["host"] },
+      "values": { "hanji": "共齒盤分做兩爿，中央留空，予雙手較好揤。自動：齒盤夠闊的時才分開。", "tailo": "Kā khí-puânn pun tsò nn̄g-pîng, tiong-ng lâu khang, hōo siang-tshiú khah hó tshi̍h. Tsū-tōng: khí-puânn kàu khuah ê sî tsiah pun-khui.", "poj": "Kā khí-pôaⁿ pun chò nn̄g-pêng, tiong-ng lâu khang, hō͘ siang-chhiú khah hó chhi̍h. Chū-tōng: khí-pôaⁿ kàu khoah ê sî chiah pun-khui.", "en": "Splits the keys into a left and a right half with a gap in the middle, so both thumbs reach them on a wide screen such as an unfolded iPhone. Automatic splits only when the keyboard is wide and the screen close to square.", "ja": "キーを左右に分け、中央を空けて両手の親指で押しやすくします。自動：キーボードの幅が広く、画面が正方形に近いときだけ分割します。" }
+    },
+    "spaceFlick": {
+      "comment": "Toggle label (default off): a quick left or right flick on the space bar switches between English and the Taigi input mode used last. iOS only. TL/POJ reuse words of this file (空白 as in syllableSeparatorSpace, 揤鈕 and 切換 as in globeKey) plus 滑 and 英文.",
+      "scope": { "platforms": ["ios"], "surfaces": ["host"] },
+      "values": { "hanji": "空白揤鈕滑咧切換英文／台語", "tailo": "Khang-pe̍h tshi̍h-liú ku̍t leh tshiat-uānn Ing-bûn / Tâi-gí", "poj": "Khang-pe̍h chhi̍h-liú ku̍t leh chhiat-ōaⁿ Eng-bûn / Tâi-gí", "en": "Flick Space Bar to Switch EN / Taigi", "ja": "スペースキーのフリックで英語／台湾語を切替" }
+    },
+    "spaceFlickInfo": {
+      "comment": "Help text for the space-bar flick toggle. TL/POJ reuse words of this file plus 倒爿, 正爿 and 頂一擺.",
+      "scope": { "platforms": ["ios"], "surfaces": ["host"] },
+      "values": { "hanji": "佇空白揤鈕頂面向倒爿抑是正爿滑一下，就會佇英文佮頂一擺用的台語齒盤中間切換。揤一下仝款是空白，揤牢咧仝款是徙游標。", "tailo": "Tī khang-pe̍h tshi̍h-liú tíng-bīn hiòng tò-pîng iah-sī tsiànn-pîng ku̍t tsi̍t-ē, tō ē tī Ing-bûn kah tíng tsi̍t-pái iōng ê Tâi-gí khí-puânn tiong-kan tshiat-uānn. Tshi̍h tsi̍t-ē kāng-khuán sī khang-pe̍h, tshi̍h tiâu leh kāng-khuán sī suá iû-piau.", "poj": "Tī khang-pe̍h chhi̍h-liú téng-bīn hiòng tò-pêng iah-sī chiàⁿ-pêng ku̍t chi̍t-ē, tō ē tī Eng-bûn kah téng chi̍t-pái iōng ê Tâi-gí khí-pôaⁿ tiong-kan chhiat-ōaⁿ. Chhi̍h chi̍t-ē kāng-khoán sī khang-pe̍h, chhi̍h tiâu leh kāng-khoán sī sóa iû-piau.", "en": "Flick left or right on the space bar to switch between English and the Taigi keyboard used last (Tâi-lô, Pe̍h-ōe-jī or TPS). A tap still types a space, and a long press still moves the cursor.", "ja": "スペースキーを左右にフリックすると、英語と最後に使った台湾語キーボード（台羅・白話字・TPS）を切り替えます。タップは今までどおりスペースを入力し、長押しはカーソルを動かします。" }
+    },
+    "swipeTyping": {
+      "comment": "Toggle label (default off): experimental swipe typing, slide one finger across the letter keys instead of tapping them; the path is decoded into a whole word on the Tâi-lô, POJ and English keyboards. iOS only. TL/POJ from the bundled dictionary (滑 ku̍t, 拍字 phah-jī as in feedbackSectionTitle, 試驗 tshì-giām); Taigi wording pending maintainer review.",
+      "scope": { "platforms": ["ios"], "surfaces": ["host", "extension"] },
+      "values": { "hanji": "滑咧拍字（試驗）", "tailo": "Ku̍t leh phah-jī (tshì-giām)", "poj": "Ku̍t leh phah-jī (chhì-giām)", "en": "Swipe Typing (experimental)", "ja": "なぞり入力（試験的）" }
+    },
+    "swipeTypingInfo": {
+      "comment": "Help text for the Swipe Typing toggle: the swipe types the whole word closest to the path (Tâi-lô, POJ and English keyboards, not TPS), other guesses go to the candidate strip, and Backspace right after the swipe deletes the whole word; swipe is most stable in English and still an early alpha on the Tâi-lô and POJ keyboards. TL/POJ from the bundled dictionary (指頭仔 tsíng-thâu-á, 字母 jī-bó, 滑 ku̍t, 規个 kui-ê, 別个 pa̍t-ê, 出現 tshut-hiān, 刣掉 thâi-tiāu, 穩定 ún-tīng, 猶閣 iáu-koh, 早期 tsá-kî) and this file (候選詞列 as in englishNextWordInfo, 台羅 and 白話字 as in the input mode names); pending maintainer review.",
+      "scope": { "platforms": ["ios"], "surfaces": ["host"] },
+      "values": { "hanji": "試驗功能：指頭仔佇台羅、白話字抑是英文齒盤的字母頂面滑過，就會拍出規个詞，別个詞會出現佇候選詞列。滑了若隨刣一字，規个詞就會刣掉。英文較穩定，台羅、白話字的滑咧拍字猶閣佇早期試驗（alpha）。", "tailo": "Tshì-giām kong-lîng: tsíng-thâu-á tī Tâi-lô, Pe̍h-uē-jī iah-sī Ing-bûn khí-puânn ê jī-bó tíng-bīn ku̍t--kuè, tō ē phah-tshut kui-ê sû, pa̍t-ê sû ē tshut-hiān tī hāu-suán sû lia̍t. Ku̍t liáu nā suî thâi tsi̍t jī, kui-ê sû tō ē thâi-tiāu. Ing-bûn khah ún-tīng, Tâi-lô, Pe̍h-uē-jī ê ku̍t leh phah-jī iáu-koh tī tsá-kî tshì-giām (alpha).", "poj": "Chhì-giām kong-lêng: chéng-thâu-á tī Tâi-lô, Pe̍h-ōe-jī iah-sī Eng-bûn khí-pôaⁿ ê jī-bó téng-bīn ku̍t--kòe, tō ē phah-chhut kui-ê sû, pa̍t-ê sû ē chhut-hiān tī hāu-soán sû lia̍t. Ku̍t liáu nā sûi thâi chi̍t jī, kui-ê sû tō ē thâi-tiāu. Eng-bûn khah ún-tēng, Tâi-lô, Pe̍h-ōe-jī ê ku̍t leh phah-jī iáu-koh tī chá-kî chhì-giām (alpha).", "en": "Experimental: slide a finger across the letter keys of the Tâi-lô, Pe̍h-ōe-jī or English keyboard to type a whole word, with the other guesses in the suggestion bar. Backspace right after the swipe takes the whole word back. Swipe works best in English; on the Tâi-lô and Pe̍h-ōe-jī keyboards it is still an early alpha.", "ja": "試験的な機能：台羅・白話字・英語キーボードの文字キーを指でなぞると単語をまとめて入力し、ほかの候補は候補バーに表示します。直後にバックスペースを押すと、その単語をまとめて削除します。英語では比較的安定していますが、台羅・白話字キーボードではまだ初期のアルファ版です。" }
+    },
+    "englishAutocorrect": {
+      "comment": "Toggle label (default off): in English mode, Space replaces an obvious typo with its correction. iOS only. TL/POJ reuse words of this file (英文 Ing-bûn as in spaceFlick, 自動 tsū-tōng as in splitKeyboardInfo) plus 改 kái, 字 jī; Taigi wording pending maintainer review.",
+      "scope": { "platforms": ["ios"], "surfaces": ["host", "extension"] },
+      "values": { "hanji": "英文自動改字", "tailo": "Ing-bûn tsū-tōng kái jī", "poj": "Eng-bûn chū-tōng kái jī", "en": "Auto-Correction (English)", "ja": "英語の自動修正" }
+    },
+    "englishAutocorrectInfo": {
+      "comment": "Help text for the English auto-correction toggle. TL/POJ reuse words of this file (揤 tshi̍h, 空白 khang-pe̍h, 拍 phah) plus 毋著 m̄-tio̍h, 刣掉 thâi-tiāu, 原本 guân-pún; pending maintainer review.",
+      "scope": { "platforms": ["ios"], "surfaces": ["host"] },
+      "values": { "hanji": "拍英文的時，揤空白就會自動共拍毋著的字改予著。若隨共空白刣掉，就會改轉去原本拍的字。", "tailo": "Phah Ing-bûn ê sî, tshi̍h khang-pe̍h tō ē tsū-tōng kā phah m̄-tio̍h ê jī kái hōo tio̍h. Nā suî kā khang-pe̍h thâi-tiāu, tō ē kái tńg-khì guân-pún phah ê jī.", "poj": "Phah Eng-bûn ê sî, chhi̍h khang-pe̍h tō ē chū-tōng kā phah m̄-tio̍h ê jī kái hō͘ tio̍h. Nā sûi kā khang-pe̍h thâi-tiāu, tō ē kái tńg-khì goân-pún phah ê jī.", "en": "In English, Space replaces an obvious typo with its correction (teh → the). Press Backspace right after it to get back the word as typed; that word is then left alone until the keyboard is closed. Fields that turn auto-correction off, such as user names and web addresses, are never corrected.", "ja": "英語入力で、スペースを押すと明らかな打ち間違いを自動で修正します（teh → the）。直後にバックスペースを押すと入力したとおりの単語に戻り、その単語はキーボードを閉じるまで修正されません。ユーザー名や URL など自動修正がオフの入力欄では修正しません。" }
+    },
+    "englishNextWord": {
+      "comment": "Toggle label (default off): in English mode, after a finished word and a space, the candidate strip shows the words likely to come next. iOS only. Reuses words of this file: 英文 as in spaceFlick, 候選 as in hanLoMixed.",
+      "scope": { "platforms": ["ios"], "surfaces": ["host"] },
+      "values": { "hanji": "英文後一个詞候選", "tailo": "Ing-bûn āu tsi̍t ê sû hāu-suán", "poj": "Eng-bûn āu chi̍t ê sû hāu-soán", "en": "English Next-Word Suggestions", "ja": "英語の次の単語の候補" }
+    },
+    "englishNextWordInfo": {
+      "comment": "Help text for the English next-word toggle. Reuses words of this file: 拍英文的時 and 揤空白 as in englishAutocorrectInfo, 候選詞列 and 點揤 as in literalRomanCandidateInfo.",
+      "scope": { "platforms": ["ios"], "surfaces": ["host"] },
+      "values": { "hanji": "拍英文的時，一个詞拍好揤空白，候選詞列就會顯示後一个詞，點揤就會拍出來。", "tailo": "Phah Ing-bûn ê sî, tsi̍t ê sû phah hó tshi̍h khang-pe̍h, hāu-suán sû lia̍t tō ē hián-sī āu tsi̍t ê sû, tiám-tshi̍h tō ē phah--tshut-lâi.", "poj": "Phah Eng-bûn ê sî, chi̍t ê sû phah hó chhi̍h khang-pe̍h, hāu-soán sû lia̍t tō ē hián-sī āu chi̍t ê sû, tiám-chhi̍h tō ē phah--chhut-lâi.", "en": "In English, after you finish a word with Space, the suggestion bar shows the words most likely to come next (best → of, to, in). Tap one to type it with a space. The words come from a list of common English word pairs; nothing is learned from your typing.", "ja": "英語入力で、単語のあとにスペースを押すと、次に続きそうな単語を候補バーに表示します（best → of, to, in）。タップするとスペース付きで入力します。よく使われる英単語の組み合わせの一覧によるもので、入力内容から学習はしません。" }
+    },
     "feedbackSectionTitle": {
       "comment": "Section header for key-press feedback settings.",
       "scope": { "platforms": ["android", "ios"], "surfaces": ["host", "extension"] },

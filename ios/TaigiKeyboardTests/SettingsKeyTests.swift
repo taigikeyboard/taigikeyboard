@@ -111,6 +111,12 @@ final class SettingsKeyTests: XCTestCase {
         XCTAssertEqual(settings.inputMode, .tl)
         XCTAssertEqual(settings.keyboardLayoutType, .phahTaigi)
         XCTAssertEqual(settings.fontType, .system)
+        XCTAssertEqual(settings.splitKeyboardMode, .never)
+        XCTAssertFalse(settings.isSpaceFlickEnabled, "the space-bar flick is off until the user turns it on")
+        XCTAssertFalse(settings.isEnglishAutocorrectEnabled, "English auto-correction is off until the user turns it on")
+        XCTAssertFalse(settings.isEnglishNextWordEnabled, "English next words are off until the user turns them on")
+        XCTAssertEqual(settings.lastTaigiInputMode, .tl)
+        XCTAssertFalse(settings.isSwipeTypingEnabled, "experimental swipe typing ships off")
         XCTAssertTrue(settings.isDoubleTapOOEnabled)
         XCTAssertTrue(settings.isDoubleTapNNEnabled)
         // Hanji-first out of the box (USER 2026-09-18), on every platform.
@@ -155,6 +161,19 @@ final class SettingsKeyTests: XCTestCase {
         XCTAssertFalse(settings.isFullAccessEnabled, "Descriptor default (false) applies to absent key")
         settings.isFullAccessEnabled = true
         XCTAssertTrue(settings.isFullAccessEnabled)
+    }
+
+    func test_splitKeyboardMode_defaultsToNeverAndRoundTrips() {
+        let settings = SharedSettings(userDefaults: defaults)
+
+        // Off until the user turns it on.
+        XCTAssertEqual(settings.splitKeyboardMode, .never)
+        settings.splitKeyboardMode = .automatic
+        XCTAssertEqual(settings.splitKeyboardMode, .automatic)
+        XCTAssertEqual(defaults.string(forKey: "splitKeyboardMode"), "automatic")
+        // A value from a newer build falls back to the default.
+        defaults.set("sometimes", forKey: "splitKeyboardMode")
+        XCTAssertEqual(settings.splitKeyboardMode, .never)
     }
 
     // MARK: - Globe key (device-aware default)
@@ -243,6 +262,11 @@ final class SettingsKeyTests: XCTestCase {
         settings.inputMode = .poj
         settings.keyboardLayoutType = .qwerty
         settings.fontType = .system
+        settings.splitKeyboardMode = .always
+        settings.isSpaceFlickEnabled = true
+        settings.isEnglishAutocorrectEnabled = true
+        settings.isSwipeTypingEnabled = true
+        settings.isEnglishNextWordEnabled = true
 
         // App UI display language (String descriptor).
         settings.displayLanguage = DisplayLanguage.tailo.tag
@@ -252,6 +276,11 @@ final class SettingsKeyTests: XCTestCase {
         XCTAssertEqual(settings.inputMode, .tl)
         XCTAssertEqual(settings.keyboardLayoutType, .phahTaigi)
         XCTAssertEqual(settings.fontType, .system)
+        XCTAssertEqual(settings.splitKeyboardMode, .never)
+        XCTAssertFalse(settings.isSpaceFlickEnabled)
+        XCTAssertFalse(settings.isEnglishAutocorrectEnabled)
+        XCTAssertFalse(settings.isSwipeTypingEnabled)
+        XCTAssertFalse(settings.isEnglishNextWordEnabled)
         XCTAssertEqual(settings.displayLanguage, DisplayLanguage.defaultTag)
         XCTAssertTrue(settings.isDoubleTapOOEnabled)
         XCTAssertTrue(settings.isDoubleTapNNEnabled)

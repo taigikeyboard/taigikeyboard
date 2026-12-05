@@ -83,6 +83,10 @@ class TaigiAutocompleteService: EngineFreeAutocompleteService {
     /// backing instance in practice (ComposingManager conforms to both).
     private weak var continuousFetcher: (any ContinuousCandidateFetcher)?
 
+    /// Swipe typing: the other words the last swipe could have meant, offered next to the
+    /// engine's candidates while the pre-edit is still what the swipe left.
+    var swipeAlternatives: SwipeAlternativesStore?
+
     let logger = DebugLogger(category: "TaigiAutocompleteService")
 
     // MARK: - Public API
@@ -98,11 +102,37 @@ class TaigiAutocompleteService: EngineFreeAutocompleteService {
     /// result means an empty candidate row (see
     /// `docs/engine/continuous-candidate-display.md` §15.4/§15.6).
     func autocomplete(text: String, in _: Locale) async throws -> AutocompleteResult {
-        guard !text.isEmpty, activeComposingContext() != nil else {
+        guard !text.isEmpty, let context = activeComposingContext() else {
             return AutocompleteResult(inputText: text, suggestions: [])
         }
         let candidates = continuousFetcher?.fetchContinuousCandidates() ?? []
-        return AutocompleteResult(inputText: text, suggestions: buildContinuousSuggestions(from: candidates))
+        let suggestions = Self.inserting(
+            swipeAlternatives: swipeAlternatives?.alternatives(at: context.rawInput) ?? [],
+            into: buildContinuousSuggestions(from: candidates),
+        )
+        return AutocompleteResult(inputText: text, suggestions: suggestions)
+    }
+
+    /// The strip with the swipe's other words in it: right after the engine's top candidate
+    /// (both of its cells under Hanji with Romanization), so the best reading of the swiped
+    /// word stays first and a wrong word is one tap from being swapped. Each is a plain cell
+    /// that names its word under `SwipeAlternatives.infoKey` (`ActionHandler.pickSwipeAlternative`).
+    static func inserting(
+        swipeAlternatives alternatives: [String],
+        into suggestions: [AutocompleteSuggestion],
+    ) -> [AutocompleteSuggestion] {
+        guard !alternatives.isEmpty else { return suggestions }
+        let cells = alternatives.map { word in
+            AutocompleteSuggestion(
+                text: word,
+                title: word,
+                subtitle: nil,
+                additionalInfo: [SwipeAlternatives.infoKey: word],
+            )
+        }
+        let topCellCount = suggestions.first.flatMap { CandidateCellScript.marker(for: $0) } == nil ? 1 : 2
+        let index = min(topCellCount, suggestions.count)
+        return Array(suggestions[..<index]) + cells + Array(suggestions[index...])
     }
 
     // MARK: - Internal

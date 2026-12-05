@@ -138,6 +138,59 @@ final class SharedSettingsTests: XCTestCase {
         XCTAssertEqual(settings.inputMode, .poj, "Layout-side exit is unguarded (HEAD~1 parity)")
     }
 
+    // MARK: - lastTaigiInputMode (space-bar flick)
+
+    func test_lastTaigiInputMode_isTheModeEnglishWasEnteredFrom() {
+        settings.inputMode = .poj
+        settings.inputMode = .english
+        XCTAssertEqual(settings.lastTaigiInputMode, .poj)
+
+        settings.inputMode = .tl
+        XCTAssertEqual(settings.lastTaigiInputMode, .poj, "updated on entering English, not before")
+        settings.inputMode = .english
+        XCTAssertEqual(settings.lastTaigiInputMode, .tl)
+    }
+
+    func test_lastTaigiInputMode_englishTwice_keepsTheTaigiMode() {
+        settings.inputMode = .poj
+        settings.inputMode = .english
+        settings.inputMode = .english
+        XCTAssertEqual(settings.lastTaigiInputMode, .poj)
+    }
+
+    func test_lastTaigiInputMode_remembersTps() {
+        settings.inputMode = .tps
+        settings.inputMode = .english
+        XCTAssertEqual(settings.lastTaigiInputMode, .tps)
+    }
+
+    func test_lastTaigiInputMode_leavingTheTpsLayoutForEnglish_remembersTps() {
+        settings.inputMode = .english
+        settings.keyboardLayoutType = .tps // English is the mode to come back to
+        XCTAssertEqual(settings.inputMode, .tps)
+
+        settings.keyboardLayoutType = .qwerty
+        XCTAssertEqual(settings.inputMode, .english)
+        XCTAssertEqual(settings.lastTaigiInputMode, .tps)
+    }
+
+    func test_lastTaigiInputMode_flickRoundTrip_returnsToTheSameTaigiMode() {
+        for mode in [InputMode.tl, .poj, .tps] {
+            settings.inputMode = mode
+            settings.inputMode = SpaceFlick.toggledMode(from: settings.inputMode, lastTaigi: settings.lastTaigiInputMode)
+            XCTAssertEqual(settings.inputMode, .english)
+            settings.inputMode = SpaceFlick.toggledMode(from: settings.inputMode, lastTaigi: settings.lastTaigiInputMode)
+            XCTAssertEqual(settings.inputMode, mode)
+        }
+    }
+
+    func test_resetToDefaults_forgetsTheLastTaigiMode() {
+        settings.inputMode = .poj
+        settings.inputMode = .english
+        settings.resetToDefaults()
+        XCTAssertEqual(settings.lastTaigiInputMode, .tl)
+    }
+
     // MARK: - romanizationInputMode (layout overlay preview)
 
     func test_romanizationInputMode_matchesModeAfterPickingRomanizationLayout() {
@@ -537,6 +590,23 @@ final class SharedSettingsTests: XCTestCase {
         XCTAssertFalse(settings.isFullWidthPunctuation, "leaving TPS restores the derived width")
     }
 
+    /// English types English: every page is half-width (`,` `.`, never `，` `。`)
+    /// whatever the stored swap says, and the stored swap is untouched for the way
+    /// back to Taigi, which keeps honouring it.
+    func test_englishMode_isAlwaysHalfWidthPunctuation() {
+        settings.candidateDisplayMode = .sideBySide
+        settings.storedIsHanjiFirst = true
+        settings.inputMode = .tl
+        XCTAssertTrue(settings.isFullWidthPunctuation, "Taigi follows the stored swap")
+
+        settings.inputMode = .english
+        XCTAssertFalse(settings.isFullWidthPunctuation, "English forces half-width")
+        XCTAssertTrue(settings.storedIsHanjiFirst, "stored swap untouched")
+
+        settings.inputMode = .tl
+        XCTAssertTrue(settings.isFullWidthPunctuation, "back in Taigi the full-width setting applies again")
+    }
+
     func test_candidateDisplayMode_storageContract_keyAndRawValues() {
         XCTAssertEqual(settings.candidateDisplayMode, .sideBySide, "descriptor default")
 
@@ -562,5 +632,21 @@ final class SharedSettingsTests: XCTestCase {
         settings.resetToDefaults()
 
         XCTAssertEqual(settings.candidateDisplayMode, .sideBySide)
+    }
+
+    // MARK: - One-handed mode pick
+
+    /// Every picker (callout, side panel, keyboard settings panel, Settings tab) goes through
+    /// `selectOneHandedMode`: a side also becomes the toolbar button's action, Normal keeps it.
+    func test_selectOneHandedMode_sideBecomesTheToolbarAction_offKeepsIt() {
+        settings.keyboardToolbarAction = .dismiss
+
+        settings.selectOneHandedMode(.right)
+        XCTAssertEqual(settings.oneHandedMode, .right)
+        XCTAssertEqual(settings.keyboardToolbarAction, .right)
+
+        settings.selectOneHandedMode(.off)
+        XCTAssertEqual(settings.oneHandedMode, .off)
+        XCTAssertEqual(settings.keyboardToolbarAction, .right)
     }
 }

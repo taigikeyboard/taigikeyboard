@@ -97,6 +97,19 @@ final class SharedSettings {
     // Raw strings shared with Android (`keyboard__one_handed_mode` / `keyboard__toolbar_keyboard_action`).
     private static let oneHandedModeKey: SettingsKey<OneHandedMode> = .rawRep("oneHandedMode", default: .off)
     private static let keyboardToolbarActionKey: SettingsKey<KeyboardToolbarAction> = .rawRep("keyboardToolbarAction", default: .dismiss)
+    // Off until the user turns it on. iOS only so far; Android's split keyboard (#1005) should
+    // store the same raw strings.
+    private static let splitKeyboardModeKey: SettingsKey<SplitKeyboardMode> = .rawRep("splitKeyboardMode", default: .never)
+    /// Off until the user turns it on. iOS only so far.
+    private static let isSpaceFlickEnabledKey: SettingsKey<Bool> = .bool("spaceFlickEnabled", default: false)
+    /// Off until the user turns it on. iOS only so far.
+    private static let isEnglishAutocorrectEnabledKey: SettingsKey<Bool> = .bool("englishAutocorrectEnabled", default: false)
+    /// Off until the user turns it on. iOS only so far.
+    private static let isEnglishNextWordEnabledKey: SettingsKey<Bool> = .bool("englishNextWordEnabled", default: false)
+    /// The Taigi mode English was last entered from: where a space-bar flick returns to (`SpaceFlick`).
+    private static let lastTaigiInputModeKey: SettingsKey<InputMode> = .rawRep("lastTaigiInputMode", default: .tl)
+    /// Experimental, off until the user turns it on. iOS only so far.
+    private static let isSwipeTypingEnabledKey: SettingsKey<Bool> = .bool("swipeTypingEnabled", default: false)
 
     /// Globe key has a device-dependent default (`DeviceCapabilities.prefersGlobeKeyByDefault`)
     /// so the getter is hand-written; the descriptor is reused for writes
@@ -265,6 +278,9 @@ final class SharedSettings {
     private func setInputMode(_ newMode: InputMode) {
         let oldMode = inputMode
         userDefaults.set(newMode, for: Self.inputModeKey)
+        if newMode == .english {
+            rememberTaigiInputMode(oldMode)
+        }
 
         if newMode == .tps, oldMode != .tps {
             let currentLayout = keyboardLayoutType
@@ -348,7 +364,25 @@ final class SharedSettings {
             }
         } else if newLayout != .tps, oldLayout == .tps {
             userDefaults.set(modeAfterLeavingTps, for: Self.inputModeKey)
+            if modeAfterLeavingTps == .english {
+                rememberTaigiInputMode(.tps)
+            }
         }
+    }
+
+    /// The Taigi mode (Tâi-lô, Pe̍h-ōe-jī or TPS) in use before English was entered; Tâi-lô when
+    /// English has never been entered. A space-bar flick in English returns to it (`SpaceFlick`).
+    var lastTaigiInputMode: InputMode {
+        let mode = userDefaults.value(for: Self.lastTaigiInputModeKey)
+        return mode == .english ? .tl : mode
+    }
+
+    /// Called with the mode English is entered from, on both ways in: the input mode itself
+    /// (`setInputMode(_:)`) and leaving the TPS layout for one whose mode was English.
+    private func rememberTaigiInputMode(_ mode: InputMode) {
+        // Every App Group write wakes the extension's `syncSettings()`; skip an unchanged one.
+        guard mode != .english, mode != lastTaigiInputMode else { return }
+        userDefaults.set(mode, for: Self.lastTaigiInputModeKey)
     }
 
     /// The input mode after selecting a non-TPS layout: the live mode, or — while the layout is
@@ -574,6 +608,66 @@ final class SharedSettings {
     var keyboardToolbarAction: KeyboardToolbarAction {
         get { userDefaults.value(for: Self.keyboardToolbarActionKey) }
         set { userDefaults.set(newValue, for: Self.keyboardToolbarActionKey) }
+    }
+
+    /// A pick of a mode in any picker (the long-press callout, the side panel, the keyboard
+    /// settings panel, the Settings tab). A side also becomes the toolbar button's action; `.off`
+    /// leaves the action unchanged. Writes only changed values: every App Group write also fires
+    /// `didChangeNotification` → `syncSettings()`.
+    func selectOneHandedMode(_ mode: OneHandedMode) {
+        if oneHandedMode != mode {
+            oneHandedMode = mode
+        }
+        if let action = KeyboardToolbarAction(mode: mode), keyboardToolbarAction != action {
+            keyboardToolbarAction = action
+        }
+    }
+
+    // MARK: - Split keyboard
+
+    /// Key rows split into two halves around a gap: Automatic on a wide, near-square screen
+    /// (`SplitKeyboardTrigger`), Always, or Never (the default).
+    var splitKeyboardMode: SplitKeyboardMode {
+        get { userDefaults.value(for: Self.splitKeyboardModeKey) }
+        set { userDefaults.set(newValue, for: Self.splitKeyboardModeKey) }
+    }
+
+    // MARK: - Space-bar flick
+
+    /// A quick left or right flick on the space bar switches between English and the Taigi mode
+    /// used last (`SpaceFlickController`). Off by default.
+    var isSpaceFlickEnabled: Bool {
+        get { userDefaults.value(for: Self.isSpaceFlickEnabledKey) }
+        set { userDefaults.set(newValue, for: Self.isSpaceFlickEnabledKey) }
+    }
+
+    // MARK: - Swipe typing
+
+    /// Experimental swipe typing: a finger slid across the letter keys of the Tâi-lô, Pe̍h-ōe-jī
+    /// or English keyboard writes the word its path matches best in the mode's word list
+    /// (`SwipeTypingController`, `SwipeDecoder`). Off by default.
+    var isSwipeTypingEnabled: Bool {
+        get { userDefaults.value(for: Self.isSwipeTypingEnabledKey) }
+        set { userDefaults.set(newValue, for: Self.isSwipeTypingEnabledKey) }
+    }
+
+    // MARK: - English auto-correction
+
+    /// In English, Space replaces an obvious typo with its correction, and a Backspace right
+    /// after it brings the typed word back (`ActionHandler.applyEnglishAutocorrection`). Off by
+    /// default.
+    var isEnglishAutocorrectEnabled: Bool {
+        get { userDefaults.value(for: Self.isEnglishAutocorrectEnabledKey) }
+        set { userDefaults.set(newValue, for: Self.isEnglishAutocorrectEnabledKey) }
+    }
+
+    // MARK: - English next words
+
+    /// In English, after a finished word and its space, the strip offers the words likely to
+    /// come next (`EnglishNextWords`). Off by default.
+    var isEnglishNextWordEnabled: Bool {
+        get { userDefaults.value(for: Self.isEnglishNextWordEnabledKey) }
+        set { userDefaults.set(newValue, for: Self.isEnglishNextWordEnabledKey) }
     }
 
     // MARK: - Globe Key
@@ -887,6 +981,7 @@ final class SharedSettings {
         keyboardLayoutType = .phahTaigi
         // After the pair above: its setters run the TPS state machine, which reads these backups.
         userDefaults.remove(Self.inputModeBeforeTpsKey)
+        userDefaults.remove(Self.lastTaigiInputModeKey)
         userDefaults.remove(Self.layoutBeforeTpsKey)
         userDefaults.remove(Self.tpsCustomLayoutIdKey)
         userDefaults.remove(Self.layoutScriptOwnerKey)
@@ -924,6 +1019,11 @@ final class SharedSettings {
         isToolbarAutoCollapse = true
         oneHandedMode = .off
         keyboardToolbarAction = .dismiss
+        splitKeyboardMode = .never
+        isSpaceFlickEnabled = false
+        isSwipeTypingEnabled = false
+        isEnglishAutocorrectEnabled = false
+        isEnglishNextWordEnabled = false
         // Globe key: remove stored value so device-based default takes effect
         userDefaults.remove(Self.isGlobeKeyEnabledKey)
         // TPS
@@ -964,9 +1064,13 @@ extension SharedSettings: EngineSettings {
     /// Effective punctuation width — same seam, read by the layout + 文/A icon.
     /// TPS types Chinese and is always full-width on every page (character,
     /// numeric, symbolic), whatever is stored; the key is hidden there.
+    /// English types English and is always half-width on every page: `,` `.` `?` `!`,
+    /// never `，` `。` `？` `！`, whatever is stored; the key is hidden there too.
     // CROSS-PLATFORM INVARIANT — mirrors android PrefHelper.isFullWidthPunctuation (isTpsLayout || …).
+    // The English guard is iOS only so far (cross-platform-alignment.md §3).
     var isFullWidthPunctuation: Bool {
-        keyboardLayoutType == .tps
+        guard inputMode != .english else { return false }
+        return keyboardLayoutType == .tps
             || candidateDisplayMode.effectiveFullWidthPunctuation(stored: storedIsHanjiFirst)
     }
 

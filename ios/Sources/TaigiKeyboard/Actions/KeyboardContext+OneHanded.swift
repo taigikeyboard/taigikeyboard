@@ -23,16 +23,10 @@ extension KeyboardContext {
         SharedSettings.shared.keyboardToolbarAction
     }
 
-    /// Callout / side-panel pick of a mode. A side also becomes the toolbar button's action;
-    /// `.off` leaves the action unchanged.
-    /// Writes only changed values: every App Group write also fires `didChangeNotification` → `syncSettings()`.
+    /// Callout / side-panel / settings-panel pick of a mode (`SharedSettings.selectOneHandedMode`),
+    /// re-rendered at once.
     func selectOneHandedMode(_ mode: OneHandedMode) {
-        if oneHandedMode != mode {
-            SharedSettings.shared.oneHandedMode = mode
-        }
-        if let action = KeyboardToolbarAction(mode: mode), keyboardToolbarAction != action {
-            SharedSettings.shared.keyboardToolbarAction = action
-        }
+        SharedSettings.shared.selectOneHandedMode(mode)
         notifyDisplayChange()
     }
 
