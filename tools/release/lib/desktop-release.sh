@@ -71,8 +71,8 @@ web_package_asset() {
     esac
 }
 # Every installer a full release carries (a patch carries a subset), one
-# "<asset>|<label>" row each: the label is what the beta's Discord post and job
-# summary call it.
+# "<asset>|<label>" row each: the label is what the beta's Discord post, its job
+# summary and the release's #announcements post call it.
 DESKTOP_ASSET_ROWS=(
     "$MACOS_ASSET|macOS"
     "$WINDOWS_ASSET|Windows"

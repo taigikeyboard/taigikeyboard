@@ -31,8 +31,10 @@
 #      extension), output `<package>_version` and `<package>_sha256` in Actions
 #      — the arguments of `chrome-web-store.sh submit <package>`, which the
 #      workflow runs after the cask; by hand it prints that command instead
-#   7. in Actions, output `version`, `platforms` and `release_url` for the
-#      workflow's success note on Discord
+#   7. in Actions, output `version` and `release_url` for the workflow's
+#      status report on Discord, and `announcement` — the #announcements post
+#      (each platform announced, the website's download link) a later step
+#      sends; by hand it prints that text instead
 #
 # It runs anywhere with `gh`, `curl`, `python3`, the AWS CLI and the three R2_*
 # credentials (`require_r2`) — everything it needs is on the release.
@@ -109,7 +111,10 @@ print("\n".join(asset["name"] for asset in release["assets"]))')
 
 # A desktop release usually carries every installer, but one platform can lag,
 # and announcing the platform that is there beats making it wait.
+# `announced_labels` holds the same platforms by their DESKTOP_ASSET_ROWS label
+# (the beta post's wording), for the #announcements post.
 announced_platforms=()
+announced_labels=()
 
 # Sets ASSET_URL + ASSET_SHA256 and returns 0 when this platform's installer is
 # on the release; returns 1 when it is not.
@@ -150,6 +155,10 @@ fetch_platform_asset() {
 
     ASSET_URL="$DOWNLOAD_BASE_URL/$asset_name"
     announced_platforms+=("$platform")
+    local row
+    for row in "${DESKTOP_ASSET_ROWS[@]}"; do
+        [[ "${row%%|*}" != "$asset_name" ]] || announced_labels+=("${row#*|}")
+    done
 }
 
 # The site data the website renders its appcast and download buttons from.
@@ -191,8 +200,8 @@ fi
 # No manifest to wait for: nothing installed polls for a Linux package, and the
 # Chrome Web Store updates the ChromeOS input method and the browser extension.
 # Their data still matters: the landing page's rows show the version.
-# One triple per format: platform label (no space — the `platforms` output
-# below splits on it), asset name, site data path.
+# One triple per format: platform label (log lines; ChromeOS and Extension also
+# pick the store submission's hash below), asset name, site data path.
 for unpolled_format in \
     "Linux|$LINUX_ASSET|$LINUX_SITE_PATH" \
     "Linux-arm64|$LINUX_ARM64_ASSET|$LINUX_ARM64_SITE_PATH" \
@@ -238,16 +247,29 @@ fi
 if [[ -n "${GITHUB_OUTPUT:-}" && -n "${extension_sha256:-}" ]]; then
     printf 'extension_version=%s\nextension_sha256=%s\n' "$SHORT_VERSION" "$extension_sha256" >> "$GITHUB_OUTPUT"
 fi
+
+# The #announcements post: one bullet per platform announced above.
+website_download_url="https://taigikeyboard.tw/#download"
+announcement="**$RELEASE_TITLE is out**"
+for label in "${announced_labels[@]}"; do
+    announcement+=$'\n'"- $label"
+done
+announcement+=$'\n\n'"Download: $website_download_url"
+
 if [[ -n "${GITHUB_OUTPUT:-}" ]]; then
-    platform_list="${announced_platforms[*]}"   # labels hold no space
-    printf 'version=%s\nplatforms=%s\nrelease_url=%s\n' \
-        "$SHORT_VERSION" "${platform_list// /, }" "$RELEASE_PAGE_URL" >> "$GITHUB_OUTPUT"
+    printf 'version=%s\nrelease_url=%s\n' "$SHORT_VERSION" "$RELEASE_PAGE_URL" >> "$GITHUB_OUTPUT"
+    printf 'announcement<<ANNOUNCEMENT_EOF\n%s\nANNOUNCEMENT_EOF\n' "$announcement" >> "$GITHUB_OUTPUT"
 fi
 
 echo ""
 echo "✓ announced $SHORT_VERSION for ${announced_platforms[*]}"
 echo "  release   $RELEASE_PAGE_URL"
-echo "  website   https://taigikeyboard.tw/#download"
+echo "  website   $website_download_url"
+if [[ -z "${GITHUB_OUTPUT:-}" ]]; then
+    echo ""
+    echo "  The #announcements post (not sent by hand):"
+    printf '%s\n' "$announcement" | sed 's/^/    /'
+fi
 if [[ -z "${GITHUB_OUTPUT:-}" && -n "${chromeos_sha256:-}${extension_sha256:-}" ]]; then
     echo ""
     echo "  Submit to the Chrome Web Store (CWS_* variables:"

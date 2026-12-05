@@ -58,6 +58,8 @@ esac
 source "$REPOSITORY_DIR/tools/release/lib/release-site.sh"
 # shellcheck source=lib/desktop-release.sh
 source "$REPOSITORY_DIR/tools/release/lib/desktop-release.sh"
+# shellcheck source=lib/discord.sh
+source "$REPOSITORY_DIR/tools/release/lib/discord.sh"
 
 # This run's folder under beta/: publish writes it, announce links into it.
 beta_run_name() { echo "$SHORT_VERSION-${1:0:7}-$2"; }
@@ -174,7 +176,7 @@ announce() {
     [[ -n "$downloads" ]] || fail "$assets_dir holds none of ${DESKTOP_ASSETS[*]}"
 
     message="$(python3 -c '
-import datetime, json, sys, zoneinfo
+import datetime, sys, zoneinfo
 version, sha7, downloads = sys.argv[1:4]
 # The train releases on the 5th: this month'"'"'s if it is still ahead (Taiwan
 # time), otherwise next month'"'"'s.
@@ -182,20 +184,14 @@ today = datetime.datetime.now(zoneinfo.ZoneInfo("Asia/Taipei")).date()
 release = today.replace(day=5)
 if today.day >= 5:
     release = (today.replace(day=1) + datetime.timedelta(days=32)).replace(day=5)
-print(json.dumps({
-    "content": (
-        f"**Desktop beta {version} ({sha7}) is ready for testing**\n"
-        "If no major issues turn up (crashes, unable to type), "
-        f"this build is released to all users on {release:%B} {release.day}.\n\n"
-        f"{downloads}"
-    ).rstrip(),
-    "allowed_mentions": {"parse": []},
-    # SUPPRESS_EMBEDS: no link preview cards (maintainer preference).
-    "flags": 4,
-}))
+print(
+    f"**Desktop beta {version} ({sha7}) is ready for testing**\n"
+    "If no major issues turn up (crashes, unable to type), "
+    f"this build is released to all users on {release:%B} {release.day}.\n\n"
+    f"{downloads}"
+)
 ' "$SHORT_VERSION" "${source_sha:0:7}" "$downloads")"
-    curl -q --silent --show-error --fail -H "Content-Type: application/json" \
-        --data "$message" "$DISCORD_BETA_WEBHOOK" > /dev/null ||
+    discord_post "$DISCORD_BETA_WEBHOOK" "$message" ||
         fail "the Discord webhook refused the post"
     echo "✓ posted beta ${source_sha:0:7} to Discord"
 }
