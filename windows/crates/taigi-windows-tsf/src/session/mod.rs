@@ -32,7 +32,7 @@ use taigi_desktop_core::composing::{
 };
 use taigi_desktop_core::global_action::{apply_global_action, ListEffect, ShellRequest};
 use taigi_desktop_core::keys::{
-    ComposingKeyBindings, ComposingKeyIntent, KeyEventSnapshot, ShortcutAction,
+    ComposingKeyBindings, ComposingKeyIntent, ComposingState, KeyEventSnapshot, ShortcutAction,
 };
 use taigi_desktop_core::settings::{keys, AppearanceMode, InputMode, SettingsDocument};
 use taigi_desktop_core::strings::{StringKey, StringResolver};
@@ -230,10 +230,11 @@ impl TextService_Impl {
                 return BOOL::from(false);
             }
         }
-        let (is_composing, is_showing_candidates) = self.composing_flags(runtime, token);
+        let (composing_state, is_showing_candidates) = self.composing_state_flags(runtime, token);
+        let is_composing = composing_state.is_composing();
         let intent = ComposingKeyIntent::intent(
             &snapshot,
-            is_composing,
+            composing_state,
             is_showing_candidates,
             &bindings,
             DESKTOP_PLATFORM,
@@ -334,18 +335,27 @@ impl TextService_Impl {
     /// A coordinator that does not exist yet (no key consumed so far) reads
     /// as idle.
     fn composing_flags(&self, runtime: &Runtime, token: ContextToken) -> (bool, bool) {
-        let is_composing = runtime
+        let (composing_state, is_showing) = self.composing_state_flags(runtime, token);
+        (composing_state.is_composing(), is_showing)
+    }
+
+    fn composing_state_flags(
+        &self,
+        runtime: &Runtime,
+        token: ContextToken,
+    ) -> (ComposingState, bool) {
+        let composing_state = runtime
             .try_coordinator()
             .and_then(|coordinator| {
                 coordinator
                     .manager_ref(token)
-                    .map(ComposingManager::is_composing)
+                    .map(ComposingManager::composing_state)
             })
-            .unwrap_or(false);
+            .unwrap_or(ComposingState::Idle);
         let is_showing = self
             .presenter()
             .is_some_and(|presenter| presenter.borrow().is_showing(token));
-        (is_composing, is_showing)
+        (composing_state, is_showing)
     }
 
     /// Drops the auto-space arms of this context: a key it did not take
