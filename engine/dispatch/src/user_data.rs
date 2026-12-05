@@ -8,6 +8,8 @@
 //! `docs/architecture/user-data-engine-roadmap.md`.
 
 #[cfg(feature = "user-data")]
+mod learning;
+#[cfg(feature = "user-data")]
 mod with_stores;
 
 use composing::api::ComposingError;

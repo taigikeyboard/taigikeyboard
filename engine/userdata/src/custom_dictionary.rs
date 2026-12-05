@@ -252,6 +252,55 @@ impl CustomDictionaryStore {
             .unwrap_or_default()
     }
 
+    /// If the custom dictionary holds an entry for `hanji` matching `canonical_tl`
+    /// under `input_mode`, returns the canonical TL that entry ranks and counts
+    /// under (`canonical_tl_form(roman, stored_roman_mode(roman, input_mode))`).
+    ///
+    /// An exact canonical-TL match always wins. When `exact_separators` is `false`,
+    /// a separator-insensitive, tone-preserving match (`roman_reading_eq`, matching
+    /// leading `--` polarity) also resolves to the stored entry's canonical TL
+    /// (deterministic in `KEYSTROKE_ORDER`). Best-effort on the reader connection:
+    /// returns `None` when the store is closed or busy.
+    pub fn find_canonical_reading(
+        &self,
+        hanji: &str,
+        canonical_tl: &str,
+        exact_separators: bool,
+        input_mode: InputMode,
+    ) -> Option<String> {
+        if hanji.is_empty() || canonical_tl.is_empty() {
+            return None;
+        }
+        let reading_leading_khinsiann = canonical_tl.starts_with("--");
+        self.database
+            .read(|connection| {
+                let mut statement = connection.prepare_cached(&format!(
+                    "SELECT entry.roman FROM {TABLE_NAME} AS entry WHERE entry.hanzi = ? ORDER BY {KEYSTROKE_ORDER};"
+                ))?;
+                let romans = statement.query_map(params![hanji], |row| row.get::<_, String>(0))?;
+                let mut best_relaxed: Option<String> = None;
+                for roman in romans {
+                    let roman = roman?;
+                    let stored_tl = phonetics::api::canonical_tl_form(
+                        &roman,
+                        phonetics::api::stored_roman_mode(&roman, input_mode),
+                    );
+                    if stored_tl == canonical_tl {
+                        return Ok(Some(stored_tl));
+                    }
+                    if !exact_separators
+                        && best_relaxed.is_none()
+                        && stored_tl.starts_with("--") == reading_leading_khinsiann
+                        && phonetics::api::roman_reading_eq(&stored_tl, canonical_tl)
+                    {
+                        best_relaxed = Some(stored_tl);
+                    }
+                }
+                Ok(best_relaxed)
+            })
+            .flatten()
+    }
+
     // Settings path
 
     /// The entries matching `query_key` for the dictionary search page,
@@ -850,7 +899,7 @@ fn decode_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<CustomDictionaryRow> 
 /// the shape once it has made the data match it.
 fn apply_schema(connection: &Connection) -> rusqlite::Result<()> {
     connection.execute_batch(&format!(
-        "CREATE TABLE IF NOT EXISTS {TABLE_NAME} (\n    id TEXT PRIMARY KEY,\n    roman TEXT NOT NULL,\n    hanzi TEXT NOT NULL,\n    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,\n    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP\n);\nCREATE INDEX IF NOT EXISTS idx_custom_roman ON {TABLE_NAME}(roman);\nCREATE TABLE IF NOT EXISTS {SEARCH_KEY_TABLE_NAME} (\n    entry_id TEXT NOT NULL,\n    family   TEXT NOT NULL,\n    form     TEXT NOT NULL,\n    key      TEXT NOT NULL\n);\nCREATE INDEX IF NOT EXISTS idx_csk_lookup ON {SEARCH_KEY_TABLE_NAME}(family, form, key);\nCREATE INDEX IF NOT EXISTS idx_csk_entry ON {SEARCH_KEY_TABLE_NAME}(entry_id);"
+        "CREATE TABLE IF NOT EXISTS {TABLE_NAME} (\n    id TEXT PRIMARY KEY,\n    roman TEXT NOT NULL,\n    hanzi TEXT NOT NULL,\n    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,\n    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP\n);\nCREATE INDEX IF NOT EXISTS idx_custom_roman ON {TABLE_NAME}(roman);\nCREATE INDEX IF NOT EXISTS idx_custom_hanzi ON {TABLE_NAME}(hanzi);\nCREATE TABLE IF NOT EXISTS {SEARCH_KEY_TABLE_NAME} (\n    entry_id TEXT NOT NULL,\n    family   TEXT NOT NULL,\n    form     TEXT NOT NULL,\n    key      TEXT NOT NULL\n);\nCREATE INDEX IF NOT EXISTS idx_csk_lookup ON {SEARCH_KEY_TABLE_NAME}(family, form, key);\nCREATE INDEX IF NOT EXISTS idx_csk_entry ON {SEARCH_KEY_TABLE_NAME}(entry_id);"
     ))?;
     drop_learned_rows_if_present(connection)
 }

@@ -12,7 +12,9 @@ use protos::engine::{
 use crate::dictionary_filters::source_codes;
 // The source filter alone, for an engine composing request that carries the
 // toggles in its config (`AppConfig.dictionary_sources`).
-pub use crate::dictionary_filters::{association_bitmask, dictionary_filter_bitmask};
+pub use crate::dictionary_filters::{
+    association_bitmask, dictionary_filter_bitmask, source_filter_bitmask,
+};
 use crate::dictionary_reader::DictionaryReader;
 use crate::error::LexiconError;
 use crate::handle::EngineHandle;

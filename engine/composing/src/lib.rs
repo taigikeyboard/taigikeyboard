@@ -29,8 +29,9 @@ pub mod telex;
 mod transition;
 
 pub use api::{
-    Applied, CommitScript, ComposingError, ConversionFrequency, Engine, EngineState, Intent,
-    ListedAbbreviations, NailedSegment, Phase, Usage, UserRows,
+    Applied, CommitScript, ComposingError, ComposingLearning, ConversionFrequency, Engine,
+    EngineState, Intent, LearnedComposition, ListedAbbreviations, NailedSegment, Phase, Usage,
+    UserRows,
 };
 pub use conversion::WordListStart;
 pub use handle::{EngineHandle, ListContext, PendingSnapshot};
