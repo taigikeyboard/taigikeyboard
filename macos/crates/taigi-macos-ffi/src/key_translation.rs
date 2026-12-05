@@ -166,8 +166,8 @@ mod tests {
     use super::*;
     use crate::test_support::key_event;
     use taigi_desktop_core::keys::{
-        evaluate_press, ChordRejection, ComposingKeyBindings, ComposingKeyIntent, RecorderOutcome,
-        RecorderTier,
+        evaluate_press, ChordRejection, ComposingKeyBindings, ComposingKeyIntent, ComposingState,
+        RecorderOutcome, RecorderTier,
     };
     use taigi_desktop_core::platform::DesktopPlatform;
 
@@ -267,7 +267,7 @@ mod tests {
                 assert_eq!(
                     ComposingKeyIntent::intent(
                         &snapshot(&key),
-                        true,
+                        ComposingState::Composing,
                         showing_candidates,
                         &ComposingKeyBindings::default(),
                         DesktopPlatform::MacOS,
@@ -290,7 +290,7 @@ mod tests {
                 assert_eq!(
                     ComposingKeyIntent::intent(
                         &snapshot(&key),
-                        true,
+                        ComposingState::Composing,
                         true,
                         &ComposingKeyBindings::default(),
                         DesktopPlatform::MacOS,

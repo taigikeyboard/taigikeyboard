@@ -341,7 +341,7 @@ mod tests {
     use crate::proto::{CandidateNavigation as WireNavigation, ChordRejection as Wire, KeyEvent};
     use crate::test_support::{boolean, key_event, text};
 
-    use crate::test_support::{CAPS_LOCK, FUNCTION};
+    use crate::test_support::{CAPS_LOCK, FUNCTION, NUMERIC_PAD};
 
     fn press_of(event: KeyEvent) -> press_reply::Outcome {
         press(&PressRequest { event: Some(event) })
@@ -761,6 +761,16 @@ mod tests {
             key_event("\u{1B}", 0, None),
             false,
             vec![auto_space()]
+        ));
+        assert!(may_composing_swallow(
+            key_event("\u{F703}", FUNCTION | NUMERIC_PAD, Some(0xF703)),
+            false,
+            vec![auto_space(), tps()]
+        ));
+        assert!(!may_composing_swallow(
+            key_event("\u{F701}", FUNCTION | NUMERIC_PAD, Some(0xF701)),
+            true,
+            vec![auto_space(), tps()]
         ));
     }
 

@@ -118,7 +118,7 @@ impl Session {
                 let key = key_translation::snapshot(event);
                 let intent = ComposingKeyIntent::intent(
                     &key,
-                    manager.is_composing(),
+                    manager.composing_state(),
                     !candidates.is_empty(),
                     &bindings,
                     DESKTOP_PLATFORM,
@@ -630,6 +630,7 @@ mod tests {
     // The rest of NSEvent.SpecialKey (`key_translation.rs`).
     const CARRIAGE_RETURN: u32 = 0xD;
     const LEFT_ARROW: u32 = 0xF702;
+    const RIGHT_ARROW: u32 = 0xF703;
 
     fn typed(characters: &str) -> KeyEvent {
         chord(characters, 0, None)
@@ -1622,6 +1623,29 @@ mod tests {
         let shift_enter = typist.key(chord("\r", SHIFT, Some(CARRIAGE_RETURN)), no_list());
         assert!(shift_enter.handled && !shift_enter.is_composing);
         assert_eq!(effects(&shift_enter).first(), Some(&insert("ㄍㄚˋ")));
+    }
+
+    #[test]
+    fn under_tps_hyphen_only_commits_and_passes_arrows_while_non_hyphen_steps_caret() {
+        let (_engine, shell) = engine_shell();
+        let typist = Typist::activated(shell, vec![text("inputMode", "tps")]);
+        let right = chord("\u{F703}", FUNCTION | NUMERIC_PAD, Some(RIGHT_ARROW));
+        let left = chord("\u{F702}", FUNCTION | NUMERIC_PAD, Some(LEFT_ARROW));
+
+        // `=` (`-`) followed by RightArrow commits `"-"` and hands the arrow to the host.
+        let hyphen = typist.key(typed("="), no_list());
+        assert!(hyphen.handled && hyphen.is_composing);
+        let passed = typist.key(right, no_list());
+        assert!(!passed.handled && !passed.is_composing);
+        assert_eq!(effects(&passed), vec![insert("-"), closed()]);
+
+        // `=` `=` `8` (`--ㄚ`) is no longer hyphen-only, so LeftArrow steps the caret.
+        typist.key(typed("="), no_list());
+        typist.key(typed("="), no_list());
+        typist.key(typed("8"), no_list());
+        let stepped = typist.key(left, no_list());
+        assert!(stepped.handled && stepped.is_composing);
+        assert_eq!(effects(&stepped), vec![marked("--ㄚ", 2)]);
     }
 
     /// INVARIANT_TPS_PREEDIT_HANJI_CONVERSION (§59): a TPS list is the word
