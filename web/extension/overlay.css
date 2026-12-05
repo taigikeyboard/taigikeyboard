@@ -18,6 +18,7 @@
   pointer-events: none;
 }
 
+/* Mirrors `:root[data-theme=...]` in `src/style.css`. */
 :host([data-theme="light"]) #box {
   color-scheme: light;
 }

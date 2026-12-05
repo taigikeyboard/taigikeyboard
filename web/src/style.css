@@ -36,6 +36,8 @@
   --tps-keyboard-height: calc(4 * var(--tps-cap-height) + 1.25rem);
 }
 
+/* Mirrored on `#box` in `extension/overlay.css`, where `all: initial` cuts off
+   host `color-scheme` inheritance. */
 :root[data-theme="light"] {
   color-scheme: light;
 }
