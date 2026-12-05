@@ -74,6 +74,8 @@ Intentional today:
 Pending today (the feature ships on one mobile platform and the other is to follow; when it does, it becomes an `INVARIANT_*` entry in `behavioral-invariants.md` with a test on both platforms):
 
 - Split keyboard: iOS only, Android to follow (#1005). The Split Keyboard setting (Automatic / Always / Never, off by default) breaks the key rows into a left and a right half around a gap, under Automatic only on a wide, near-square screen; the toolbar and the candidate strip stay full width, and one-handed docking is off while the rows are split. Keep the stored raw values `automatic` / `always` / `never` with the default `never`, and the gap share `SplitKeyboardLayout.gapFraction` (0.25).
+- One-handed mode in the settings: iOS only, Android to follow. The Keyboard section of the in-keyboard settings panel and of the Settings tab has a One-handed mode row (Normal / Left hand / Right hand, Normal by default) beside the toolbar keyboard button's long-press callout both platforms have; Android's `SettingsOverlayContent.kt` and settings screen have no such row. Keep the callout's path for a pick (iOS `SharedSettings.selectOneHandedMode`, Android `ToolbarManager.selectOneHandedMode`), so a side also becomes the toolbar button's action, and the callout's strings for the row.
+- One-handed candidate strip: iOS only, Android to follow. With one-handed mode on (off by default), the candidate bar with its tool shortcuts, the expanded candidate grid and the one-handed callout take the docked key area; Android docks the keys and keeps its smartbar full width. Keep the key area's span for the strip: `OneHandedMode.keyAreaFraction` / `KEY_AREA_FRACTION` (0.8) on the mode's side.
 
 ### 3a. Invariants: constants, tests and docs move together
 

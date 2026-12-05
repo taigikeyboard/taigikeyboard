@@ -26,6 +26,7 @@ struct SettingsTab: View {
     @State private var toolbarAutoCollapse: Bool
     @State private var isGlobeKeyEnabled: Bool
     @State private var splitKeyboardMode: SplitKeyboardMode
+    @State private var oneHandedMode: OneHandedMode
     @State private var diagnosticCopied = false
     @State private var diagnosticText = ""
     @Environment(\.openURL) private var openURL
@@ -69,6 +70,7 @@ struct SettingsTab: View {
         _toolbarAutoCollapse = State(initialValue: settings.isToolbarAutoCollapse)
         _isGlobeKeyEnabled = State(initialValue: settings.isGlobeKeyEnabled)
         _splitKeyboardMode = State(initialValue: settings.splitKeyboardMode)
+        _oneHandedMode = State(initialValue: settings.oneHandedMode)
     }
 
     var body: some View {
@@ -262,6 +264,21 @@ struct SettingsTab: View {
                     .onChange(of: splitKeyboardMode) { _, newValue in
                         settings.splitKeyboardMode = newValue
                     }
+
+                    // Same shape as Candidate Display. The keyboard's toolbar button also changes
+                    // the mode, so only a pick here is written, not a re-read of the stored mode.
+                    Picker(selection: $oneHandedMode) {
+                        ForEach(OneHandedMode.allCases, id: \.self) { mode in
+                            Text(lang.string(mode.displayNameKey)).tag(mode)
+                        }
+                    } label: {
+                        Text(lang.string(.keyboardOneHandedMode))
+                    }
+                    .pickerStyle(.navigationLink)
+                    .onChange(of: oneHandedMode) { _, newValue in
+                        guard newValue != settings.oneHandedMode else { return }
+                        settings.selectOneHandedMode(newValue)
+                    }
                 } header: {
                     Text(lang.string(.settingsKeyboardSectionTitle))
                         .font(AppStyle.sectionHeaderFont)
@@ -385,6 +402,8 @@ struct SettingsTab: View {
             .onAppear {
                 selectedInputMode = settings.inputMode
                 selectedFontType = settings.fontType
+                // Changed from the keyboard since the tab was built.
+                oneHandedMode = settings.oneHandedMode
                 diagnosticText = DiagnosticService.gather().formatted()
             }
         }
@@ -423,6 +442,7 @@ struct SettingsTab: View {
         toolbarAutoCollapse = settings.isToolbarAutoCollapse
         isGlobeKeyEnabled = settings.isGlobeKeyEnabled
         splitKeyboardMode = settings.splitKeyboardMode
+        oneHandedMode = settings.oneHandedMode
         // Reset persists displayLanguage back to system (Automatic), but the live store is injected — sync it
         // back so the UI language reverts immediately.
         lang.syncFromSettings()

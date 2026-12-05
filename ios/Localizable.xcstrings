@@ -2990,7 +2990,7 @@
       }
     },
     "i18n_keyboard_oneHandedLeft": {
-      "comment": "One-handed mode callout item: keys dock to the left edge. TL/POJ from the bundled dictionary (倒手 tò-tshiú).",
+      "comment": "One-handed mode callout item: keys dock to the left edge; on iOS also a One-handed mode picker value. TL/POJ from the bundled dictionary (倒手 tò-tshiú).",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -3008,7 +3008,7 @@
       }
     },
     "i18n_keyboard_oneHandedMode": {
-      "comment": "Name of the one-handed mode callout opened by long-pressing the toolbar keyboard button; also its a11y long-press action name. 孤手 koo-tshiú (maintainer: Taigi says 孤手, not 單手; 孤 koo per Kautian) + 輸入模式 spelling.",
+      "comment": "Name of the one-handed mode callout opened by long-pressing the toolbar keyboard button; also its a11y long-press action name and, on iOS, the picker label in the keyboard settings overlay and the Settings tab (options: keyboard.oneHandedOff / keyboard.oneHandedLeft / keyboard.oneHandedRight). 孤手 koo-tshiú (maintainer: Taigi says 孤手, not 單手; 孤 koo per Kautian) + 輸入模式 spelling.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -3026,7 +3026,7 @@
       }
     },
     "i18n_keyboard_oneHandedOff": {
-      "comment": "One-handed mode side-panel restore button a11y label: back to the full-width keyboard. TL/POJ from the bundled dictionary (一般 it-puann).",
+      "comment": "One-handed mode side-panel restore button a11y label: back to the full-width keyboard; on iOS also the One-handed mode picker value for off. TL/POJ from the bundled dictionary (一般 it-puann).",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -3044,7 +3044,7 @@
       }
     },
     "i18n_keyboard_oneHandedRight": {
-      "comment": "One-handed mode callout item: keys dock to the right edge. TL/POJ from the bundled dictionary (正手 tsiànn-tshiú).",
+      "comment": "One-handed mode callout item: keys dock to the right edge; on iOS also a One-handed mode picker value. TL/POJ from the bundled dictionary (正手 tsiànn-tshiú).",
       "extractionState": "manual",
       "localizations": {
         "en": {

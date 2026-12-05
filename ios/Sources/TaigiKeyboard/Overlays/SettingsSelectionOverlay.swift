@@ -15,6 +15,10 @@ struct SettingsSelectionOverlay: View {
     /// Routed through `KeyboardContext.candidateDisplayMode` by the host view so the strip +
     /// expanded overlay re-render immediately (same path as the 文/A toggle).
     let onCandidateDisplayModeChange: (CandidateDisplayMode) -> Void
+    /// Routed through `KeyboardContext.selectOneHandedMode` by the host view, the path the toolbar
+    /// keyboard button's long-press callout uses, so the keys dock right away and a side also
+    /// becomes that button's action.
+    let onOneHandedModeChange: (OneHandedMode) -> Void
 
     @State private var candidateDisplayMode: CandidateDisplayMode
     @State private var isOutputBothScripts: Bool
@@ -33,6 +37,7 @@ struct SettingsSelectionOverlay: View {
     @State private var isTpsOrMappedToER: Bool
     @State private var isGlobeKeyEnabled: Bool
     @State private var splitKeyboardMode: SplitKeyboardMode
+    @State private var oneHandedMode: OneHandedMode
 
     /// Prevents auto-dismiss during initial onAppear sync
     @State private var isReady = false
@@ -52,11 +57,13 @@ struct SettingsSelectionOverlay: View {
         onDismiss: @escaping () -> Void,
         onOpenApp: @escaping () -> Void,
         onCandidateDisplayModeChange: @escaping (CandidateDisplayMode) -> Void,
+        onOneHandedModeChange: @escaping (OneHandedMode) -> Void,
     ) {
         self.isExpanded = isExpanded
         self.onDismiss = onDismiss
         self.onOpenApp = onOpenApp
         self.onCandidateDisplayModeChange = onCandidateDisplayModeChange
+        self.onOneHandedModeChange = onOneHandedModeChange
         let s = SharedSettings.shared
         _candidateDisplayMode = State(initialValue: s.candidateDisplayMode)
         // Toggle binds the STORED flag: it keeps showing the user's choice while disabled under Romanization Only.
@@ -82,6 +89,7 @@ struct SettingsSelectionOverlay: View {
         _isTpsOrMappedToER = State(initialValue: s.isTpsOrMappedToER)
         _isGlobeKeyEnabled = State(initialValue: s.isGlobeKeyEnabled)
         _splitKeyboardMode = State(initialValue: s.splitKeyboardMode)
+        _oneHandedMode = State(initialValue: s.oneHandedMode)
     }
 
     var body: some View {
@@ -150,6 +158,12 @@ struct SettingsSelectionOverlay: View {
                         selection: $splitKeyboardMode,
                         options: SplitKeyboardMode.allCases.map { ($0, lang.string($0.displayNameKey)) },
                     ) { SharedSettings.shared.splitKeyboardMode = $0 }
+                    menuPickerRow(
+                        lang.string(.keyboardOneHandedMode),
+                        selection: $oneHandedMode,
+                        options: OneHandedMode.allCases.map { ($0, lang.string($0.displayNameKey)) },
+                        onChange: onOneHandedModeChange,
+                    )
 
                     sectionHeader(lang.string(.settingsPojMode))
                     settingsToggle(lang.string(.settingsDoubleTapOO), isOn: $isDoubleTapOOEnabled) {
@@ -209,6 +223,7 @@ struct SettingsSelectionOverlay: View {
             isTpsOrMappedToER = s.isTpsOrMappedToER
             isGlobeKeyEnabled = s.isGlobeKeyEnabled
             splitKeyboardMode = s.splitKeyboardMode
+            oneHandedMode = s.oneHandedMode
             isReady = true
         }
     }
