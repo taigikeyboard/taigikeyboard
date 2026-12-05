@@ -13,9 +13,9 @@
 //! ask "is `hanji` an n-syllable compound?" for any `n >= 2`.
 
 use crate::common::{build_tkdb_v4, write_synthetic_fst};
-use lexicon::compound_hanji_exists;
 use lexicon::dictionary_reader::{DictionaryReader, Filter};
 use lexicon::prefix_index::PrefixIndex;
+use lexicon::{compound_hanji_exists, find_dictionary_reading};
 use test_support::write_temp;
 
 #[test]
@@ -169,4 +169,113 @@ fn compound_hanji_exists_needs_the_picked_reading_under_an_enabled_source() {
     assert!(exists("查某", "tsa bóo", u32::MAX));
     // A run whose picks carry no reading matches nothing.
     assert!(!exists("查某", "", u32::MAX));
+}
+
+#[test]
+fn find_dictionary_reading_resolves_exact_and_relaxed_matches() {
+    const SOURCE_ON: u16 = 1 << 1;
+    const SOURCE_OFF: u16 = 1 << 3;
+    let fst_path = write_synthetic_fst(
+        "find-dictionary-reading.fst",
+        &[
+            ("hanzi:按呢", 1),
+            ("hanzi:俺娘", 2),
+            ("hanzi:台灣人", 3),
+            ("hanzi:予我", 4),
+            ("hanzi:轉去", 5),
+            ("hanzi:轉去", 6),
+            ("hanzi:查某", 7),
+            ("hanzi:好勢", 8),
+            ("hanzi:好勢", 9),
+            ("hanzi:同字", 10),
+            ("hanzi:同字", 11),
+        ],
+    );
+    let dict_bytes = build_tkdb_v4(
+        b"TKDB",
+        &[
+            (SOURCE_ON, 1500, 2, "按呢", "án-ne"),
+            (SOURCE_OFF, 500, 2, "俺娘", "án-niâ"),
+            (SOURCE_ON, 800, 3, "台灣人", "tâi-uân-lâng"),
+            (SOURCE_ON, 600, 2, "予我", "hōo--guá"),
+            (SOURCE_ON, 900, 2, "轉去", "--tńg-khì"),
+            (SOURCE_ON, 400, 2, "轉去", "tńg-khì"),
+            (SOURCE_ON, 500, 2, "查某", "tsa-bóo"),
+            // Exact match ("hó-sè", freq 100) must beat higher-freq relaxed match ("hó sè", freq 999).
+            (SOURCE_ON, 999, 2, "好勢", "hó sè"),
+            (SOURCE_ON, 100, 2, "好勢", "hó-sè"),
+            // Relaxed frequency + lowest-rowid tie-break.
+            (SOURCE_ON, 200, 2, "同字", "tâng-jī"),
+            (SOURCE_ON, 200, 2, "同字", "tâng jī"),
+        ],
+    );
+    let dict_path = write_temp("find-dictionary-reading-dict.bin", &dict_bytes);
+    let prefix = PrefixIndex::open(&fst_path).expect("open synthetic fst");
+    let dict = DictionaryReader::open(&dict_path).expect("open synthetic dict");
+
+    let on_only = Filter::from_enabled_bitmask(u32::from(SOURCE_ON));
+    let find = |hanji: &str, reading: &str, exact_separators: bool, filter: &Filter| {
+        find_dictionary_reading(hanji, reading, exact_separators, filter, &prefix, &dict)
+    };
+
+    // Exact match.
+    assert_eq!(
+        find("按呢", "án-ne", true, &on_only),
+        Some("án-ne".to_string())
+    );
+    assert_eq!(
+        find("按呢", "án-ne", false, &on_only),
+        Some("án-ne".to_string())
+    );
+
+    // Disabled source filtered out.
+    assert_eq!(find("俺娘", "án-niâ", false, &on_only), None);
+    let all_sources = Filter::from_enabled_bitmask(u32::MAX);
+    assert_eq!(
+        find("俺娘", "án-niâ", false, &all_sources),
+        Some("án-niâ".to_string())
+    );
+
+    // Relaxed match when exact_separators = false.
+    assert_eq!(
+        find("台灣人", "tâi-uân lâng", false, &on_only),
+        Some("tâi-uân-lâng".to_string())
+    );
+    assert_eq!(
+        find("予我", "hōo-guá", false, &on_only),
+        Some("hōo--guá".to_string())
+    );
+
+    // exact_separators = true rejects separator differences.
+    assert_eq!(find("按呢", "án--ne", true, &on_only), None);
+    assert_eq!(find("予我", "hōo-guá", true, &on_only), None);
+    assert_eq!(find("台灣人", "tâi-uân lâng", true, &on_only), None);
+
+    // Leading `--` polarity guard even when exact_separators = false.
+    assert_eq!(
+        find("轉去", "tńg-khì", false, &on_only),
+        Some("tńg-khì".to_string())
+    );
+    assert_eq!(
+        find("轉去", "--tńg-khì", false, &on_only),
+        Some("--tńg-khì".to_string())
+    );
+    // Without the plain record, `tńg-khì` must not match `--tńg-khì` and `--hōo-guá` must not match `hōo--guá`.
+    assert_eq!(find("予我", "--hōo-guá", false, &on_only), None);
+
+    // Tone mismatch rejected.
+    assert_eq!(find("查某", "tshâ bóo", false, &on_only), None);
+    assert_eq!(find("查某", "tsā bóo", false, &on_only), None);
+
+    // Exact match beats higher-frequency relaxed match.
+    assert_eq!(
+        find("好勢", "hó-sè", false, &on_only),
+        Some("hó-sè".to_string())
+    );
+
+    // Relaxed tie-break: equal frequency picks lowest rowid ("tâng-jī", rowid 10 < 11).
+    assert_eq!(
+        find("同字", "tângjī", false, &on_only),
+        Some("tâng-jī".to_string())
+    );
 }
