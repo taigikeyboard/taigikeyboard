@@ -31,7 +31,8 @@ class EnglishAutocompleteService(
          * `.,!?;:` once trailing whitespace is dropped. Apostrophe and hyphen do not split,
          * so `don't` stays one token. The suggestions and the tap that replaces the word
          * read the same rule.
-         * CROSS-PLATFORM INVARIANT — mirrors iOS `EnglishAutocompleteService.extractCurrentWord`.
+         * iOS reads a stricter rule, `EnglishWordEdit.fragment`: the trailing run of letters,
+         * digits, apostrophes and hyphens, with the whitespace after it kept apart.
          */
         fun extractCurrentWord(text: String): String {
             val trimmed = text.trimEnd()

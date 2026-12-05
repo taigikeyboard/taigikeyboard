@@ -55,7 +55,10 @@ public extension TaigiCallouts {
         universalTones: Bool = false,
     ) -> [String]? {
         if inputMode == .english {
-            return SymbolCallouts.actions[char]
+            // English is always half-width: its callouts drop the full-width marks
+            // (`.` offers `‧ ·`, never `。`; `,` offers no `，`).
+            let halfWidth = SymbolCallouts.actions[char]?.filter { !isFullWidthPunctuation($0) }
+            return halfWidth?.isEmpty == false ? halfWidth : nil
         }
 
         // Layout-specific callouts take priority over symbol/tone callouts
@@ -86,5 +89,14 @@ public extension TaigiCallouts {
             ? TaigiToneMaps.universal
             : inputMode == .poj ? TaigiToneMaps.poj : TaigiToneMaps.tl
         return toneMap[char]
+    }
+
+    /// Whether `char` is a full-width punctuation mark the width setting governs: the ideographic
+    /// comma and full stop (`、` `。`) or a full-width form of an ASCII mark (`，` `！` `？` `：` `；`
+    /// `（` `）` …, U+FF01–U+FF60).
+    internal static func isFullWidthPunctuation(_ char: String) -> Bool {
+        char.unicodeScalars.contains { scalar in
+            scalar == "\u{3001}" || scalar == "\u{3002}" || (0xFF01 ... 0xFF60).contains(scalar.value)
+        }
     }
 }

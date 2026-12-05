@@ -3,7 +3,7 @@ package com.siansiansu.taigikeyboard.ime.text.candidates
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-// Pins the English current-word rule; iOS twin: EnglishAutocompleteServiceTests.
+// Pins the English current-word rule; iOS reads a stricter one (EnglishWordEditTests).
 class EnglishCurrentWordTest {
     private fun word(text: String) = EnglishAutocompleteService.extractCurrentWord(text)
 

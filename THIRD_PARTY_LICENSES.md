@@ -58,9 +58,13 @@ no Font Awesome font file is bundled.
 | Component | Path | Licence |
 | --- | --- | --- |
 | SymSpell `frequency_dictionary_en_82_765.txt`, filtered | `android/app/src/main/assets/english_freq.txt` | MIT © Wolf Garbe (<https://github.com/wolfgarbe/SymSpell>) |
+| The same list, its 12 000 most frequent words | `ios/Sources/TaigiKeyboard/Input/SwipeTyping/swipe_words_english.txt` | MIT © Wolf Garbe (<https://github.com/wolfgarbe/SymSpell>) |
+| SymSpell `frequency_bigramdictionary_en_243_342.txt`, the likeliest next words of the words above | `ios/Sources/TaigiKeyboard/Input/SwipeTyping/english_next_words.txt` | MIT © Wolf Garbe (<https://github.com/wolfgarbe/SymSpell>) |
 
 Drives English-mode autocomplete on Android. Frequencies derive from Google
 Books Ngram + SCOWL. Regenerate with `android/tools/build_english_freq.py`.
+The iOS list (English suggestions and swipe typing) is cut from the Android one
+by `ios/tools/build_swipe_lexicons.py`.
 
 ## Submodules and sibling repositories
 

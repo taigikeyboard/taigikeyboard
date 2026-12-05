@@ -11,12 +11,13 @@ struct LayoutConverter {
     var splitGapFraction: CGFloat?
 
     /// Entry point: converts [[KeyDef]] to KeyboardLayout. The 文/A key is
-    /// dropped where it could flip nothing — Romanization Only (always half-width) and TPS
-    /// (always full-width); `.space` is `.available`, so it takes the freed width.
+    /// dropped where it could flip nothing — Romanization Only and English (always half-width)
+    /// and TPS (always full-width); `.space` is `.available`, so it takes the freed width.
     func convert(_ keyDefs: [[KeyDef]]) -> KeyboardLayout {
         let layoutType = SharedSettings.shared.keyboardLayoutType
         let showsTranslateKey = context.candidateDisplayMode.allowsSwapToggle
             && layoutType != .tps
+            && SharedSettings.shared.inputMode != .english
         // Read once per layout, not per key.
         let typesFullWidth = context.isFullWidthPunctuation
         // Dropped before a split, so the halves balance the keys actually shown.

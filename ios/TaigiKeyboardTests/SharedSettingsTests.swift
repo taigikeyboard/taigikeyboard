@@ -590,6 +590,23 @@ final class SharedSettingsTests: XCTestCase {
         XCTAssertFalse(settings.isFullWidthPunctuation, "leaving TPS restores the derived width")
     }
 
+    /// English types English: every page is half-width (`,` `.`, never `，` `。`)
+    /// whatever the stored swap says, and the stored swap is untouched for the way
+    /// back to Taigi, which keeps honouring it.
+    func test_englishMode_isAlwaysHalfWidthPunctuation() {
+        settings.candidateDisplayMode = .sideBySide
+        settings.storedIsHanjiFirst = true
+        settings.inputMode = .tl
+        XCTAssertTrue(settings.isFullWidthPunctuation, "Taigi follows the stored swap")
+
+        settings.inputMode = .english
+        XCTAssertFalse(settings.isFullWidthPunctuation, "English forces half-width")
+        XCTAssertTrue(settings.storedIsHanjiFirst, "stored swap untouched")
+
+        settings.inputMode = .tl
+        XCTAssertTrue(settings.isFullWidthPunctuation, "back in Taigi the full-width setting applies again")
+    }
+
     func test_candidateDisplayMode_storageContract_keyAndRawValues() {
         XCTAssertEqual(settings.candidateDisplayMode, .sideBySide, "descriptor default")
 

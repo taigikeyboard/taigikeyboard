@@ -105,8 +105,9 @@ class CandidateClickHandler(
             onClearCandidates()
 
             logger.debug(TAG) { "[ENGLISH-CLICK] Replaced '$currentWord' with '${selectedWord.roman}'" }
-            // CROSS-PLATFORM INVARIANT — mirrors iOS ActionHandler.handle(_ suggestion:)
-            // English arm: an English word takes the Auto-Space spacing and arms the swap.
+            // An English word takes the Auto-Space spacing and arms the swap. iOS
+            // (ActionHandler.handle(_ suggestion:), English arm) spaces a pick whatever
+            // Auto-Space says and replaces the word also once a space follows it.
             appendAutoSpaceIfEarned(taigikeyboard, ic, selectedWord.roman)
         }
     }

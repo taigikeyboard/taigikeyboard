@@ -38,6 +38,7 @@ struct SettingsSelectionOverlay: View {
     @State private var isGlobeKeyEnabled: Bool
     @State private var splitKeyboardMode: SplitKeyboardMode
     @State private var oneHandedMode: OneHandedMode
+    @State private var isEnglishAutocorrectEnabled: Bool
 
     /// Prevents auto-dismiss during initial onAppear sync
     @State private var isReady = false
@@ -90,6 +91,7 @@ struct SettingsSelectionOverlay: View {
         _isGlobeKeyEnabled = State(initialValue: s.isGlobeKeyEnabled)
         _splitKeyboardMode = State(initialValue: s.splitKeyboardMode)
         _oneHandedMode = State(initialValue: s.oneHandedMode)
+        _isEnglishAutocorrectEnabled = State(initialValue: s.isEnglishAutocorrectEnabled)
     }
 
     var body: some View {
@@ -164,6 +166,10 @@ struct SettingsSelectionOverlay: View {
                         options: OneHandedMode.allCases.map { ($0, lang.string($0.displayNameKey)) },
                         onChange: onOneHandedModeChange,
                     )
+                    // Read live at each Space (`ActionHandler.applyEnglishAutocorrection`).
+                    settingsToggle(lang.string(.settingsEnglishAutocorrect), isOn: $isEnglishAutocorrectEnabled) {
+                        SharedSettings.shared.isEnglishAutocorrectEnabled = $0
+                    }
 
                     sectionHeader(lang.string(.settingsPojMode))
                     settingsToggle(lang.string(.settingsDoubleTapOO), isOn: $isDoubleTapOOEnabled) {
@@ -224,6 +230,7 @@ struct SettingsSelectionOverlay: View {
             isGlobeKeyEnabled = s.isGlobeKeyEnabled
             splitKeyboardMode = s.splitKeyboardMode
             oneHandedMode = s.oneHandedMode
+            isEnglishAutocorrectEnabled = s.isEnglishAutocorrectEnabled
             isReady = true
         }
     }

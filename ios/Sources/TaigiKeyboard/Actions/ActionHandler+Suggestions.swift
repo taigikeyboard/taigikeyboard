@@ -140,8 +140,8 @@ extension ActionHandler {
     /// under Romanization Only) — bracket units are always spaced apart, as one
     /// composition already spaces them (`INVARIANT_BRACKETS_SPACE_CANDIDATE_COMMITS`,
     /// roadmap D2). Also gates the swap of that space. Not for the Return
-    /// commit (`handleReturnAction`) and the English-word pick
-    /// (`appendAutoSpaceIfEarned`), which are not bracket units.
+    /// commit (`handleReturnAction`), which is not a bracket unit, nor for an
+    /// English pick, which is spaced as English is (`writeEnglishPick`).
     // CROSS-PLATFORM INVARIANT — mirrors android/.../candidates/CandidateClickHandler.kt
     // `spacesCandidateCommits`. Drift causes silent divergence (one platform gluing
     // bracket units).
@@ -184,7 +184,8 @@ extension ActionHandler {
     /// Inserts the trailing auto space when this commit earned it, and arms
     /// the punctuation swap on it — the ONE insertion site, so the space and
     /// the knowledge that it is ours can never come apart. `isEarned` is the
-    /// whole verdict, the live setting included.
+    /// whole verdict, the live setting included — the engine's, or an English
+    /// pick's (`writeEnglishPick`), which does not ask Auto-Space.
     ///
     /// A commit that earns nothing arms nothing: the event already consumed
     /// the previous arm (`performInputEvent`), so the next punctuation key sees

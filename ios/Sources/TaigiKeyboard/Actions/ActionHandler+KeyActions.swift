@@ -151,42 +151,91 @@ extension ActionHandler {
     // CROSS-PLATFORM INVARIANT — mirrors Android
     // TextInputKeyHandler.commitNonComposingCharacter. Drift causes silent divergence.
     private func insertNonComposingCharacter(_ char: String) {
-        let isArmed = isAutoSpaceSwapArmed
-        let attaches = isArmed && RustEngineBridge.isAttachingPunctuation(char)
-        let joins = isArmed
-            && Self.joinerReplacesAutoSpace(
+        if !insertPunctuationOverOwnSpace(char) {
+            hostText.insert(char)
+        }
+    }
+
+    /// The swap itself, for a key and for a symbol-panel pick
+    /// (`insertExternalText`): writes `char` over the keyboard's own space
+    /// before the caret and answers true, or writes nothing and answers false.
+    func insertPunctuationOverOwnSpace(_ char: String) -> Bool {
+        // The arm first: it is nil for almost every keystroke, which keeps
+        // the engine and the host off the common path.
+        guard isAutoSpaceSwapArmed else { return false }
+        let proxy = controllerContext.textDocumentProxy
+        guard let written = Self.punctuationOverOwnSpace(
+            char,
+            replacesWithJoiner: Self.joinerReplacesAutoSpace(
                 isEnglishMode: settings.inputMode == .english,
                 syllableSeparator: settings.syllableSeparator,
-            )
-            && RustEngineBridge.isJoinerPunctuation(char)
-        let proxy = controllerContext.textDocumentProxy
-        // No-selection guard: with an active selection the preceding space is
-        // text before the selection, not an auto-space; the punctuation must
-        // replace the selection normally (Codex P2).
-        if attaches || joins,
-           (proxy.selectedText ?? "").isEmpty,
-           proxy.documentContextBeforeInput?.last == " "
-        {
-            let isSpaced = attaches && RustEngineBridge.isSpacedPunctuation(char)
-            hostText.deleteBackward()
-            hostText.insert(isSpaced ? char + " " : char)
-            // Re-armed on the space the swap just wrote, so `?!` chains keep
-            // swapping (`guá? ` + `!` → `guá?! `). A full-width mark or a
-            // joiner wrote no space.
-            if isSpaced {
-                armAutoSpaceSwap()
-            }
-            return
+            ),
+            textBeforeCaret: proxy.documentContextBeforeInput,
+            hasSelection: !(proxy.selectedText ?? "").isEmpty,
+        ) else { return false }
+        hostText.deleteBackward()
+        hostText.insert(written)
+        // Still armed on the space the swap just wrote, so `?!` chains keep
+        // swapping (`guá? ` + `!` → `guá?! `). A full-width mark or a joiner
+        // wrote no space.
+        if written.hasSuffix(" ") {
+            retainAutoSpaceArm()
         }
-        hostText.insert(char)
+        return true
+    }
+
+    /// What `char` writes in place of the keyboard's own space before the
+    /// caret, or nil when it is no mark that swaps (or there is no such space
+    /// to swap with) and goes in as it is. The caller has checked that the
+    /// space is the keyboard's own (`isAutoSpaceSwapArmed`). A half-width
+    /// attaching mark puts the space back after itself (`have ` + `?` →
+    /// `have? `); a full-width one and a joiner leave none (`have ` + `？` →
+    /// `have？`). With a selection the space before it is text, not an auto
+    /// space: the mark replaces the selection as always.
+    static func punctuationOverOwnSpace(
+        _ char: String,
+        replacesWithJoiner: Bool,
+        textBeforeCaret: String?,
+        hasSelection: Bool,
+    ) -> String? {
+        guard !hasSelection, textBeforeCaret?.last == " " else { return nil }
+        if RustEngineBridge.isAttachingPunctuation(char) {
+            return RustEngineBridge.isSpacedPunctuation(char) ? char + " " : char
+        }
+        if replacesWithJoiner, RustEngineBridge.isJoinerPunctuation(char) {
+            return char
+        }
+        return nil
     }
 
     // MARK: - Space
 
     // Do not add drag detection here — ActionHandler.handle intercepts the spacebar drag gesture first.
     func handleSpaceAction() -> Bool {
-        // English mode: insert space directly
+        // Every mode: the space the keyboard wrote itself (after an English pick, after a
+        // Taigi candidate or prediction under Auto-Space) is this press's space: nothing
+        // more is written (`word ` stays `word `, never `word  `). The press consumes the
+        // arm, so the next punctuation key no longer swaps, and counts as the first half
+        // of a double space, so a second press still writes the period
+        // (`INVARIANT_AUTO_SPACE_SWALLOW_FIRST_IDLE_SPACE`). An armed space means the
+        // event before this one finished its commit, so nothing is composing; the check
+        // keeps a TPS tone space and a composing commit out of it all the same.
+        if isAutoSpaceSwapArmed, !composingManager.isComposing {
+            let proxy = controllerContext.textDocumentProxy
+            let hasSelection = !(proxy.selectedText ?? "").isEmpty
+            if Self.shouldSwallowIdleSpace(
+                isAutoSpaceSwapArmed: true,
+                hasSelection: hasSelection,
+                textBeforeCaret: hasSelection ? nil : proxy.documentContextBeforeInput,
+            ) {
+                notePlainSpace()
+                return true
+            }
+        }
+
+        // English mode: correct an obvious typo, then insert the space directly
         if settings.inputMode == .english {
+            applyEnglishAutocorrection()
             insertSpaceOrDoubleSpacePeriod(isFullWidthPunctuation: false)
             return true
         }
@@ -251,34 +300,19 @@ extension ActionHandler {
         String(textBeforeCaret.suffix(doubleSpaceTrailingSpaces(in: textBeforeCaret) + 1))
     }
 
-    /// Absorbs the first idle Space when an auto-inserted space is armed before
-    /// a collapsed caret (`shouldSwallowIdleSpace`), marking it with `notePlainSpace()`
-    /// so a rapid second Space can still trigger double-space-to-period. Otherwise
-    /// writes a space, or — when the previous event was a space press that wrote
-    /// or swallowed a space, nothing is selected and the engine's
-    /// `doubleSpacePeriod` earns a period — replaces the spaces before the caret
-    /// with it, so the period sits on the word: `word ` → `word. `, and the same
-    /// however many spaces already stood after the word before the first press
-    /// (the auto space after a pick, or spaces typed earlier): `word     ` → `word. `.
-    /// Always on, no setting. Returns the period written, or nil for a
-    /// plain/swallowed space.
+    /// Writes a space, or — when the previous event was a space press that
+    /// wrote or took up a space, nothing is selected and the engine's `doubleSpacePeriod`
+    /// earns a period — replaces the spaces before the caret with it, so the
+    /// period sits on the word: `word ` → `word. `, and the same however many
+    /// spaces already stood after the word before the first press (the auto
+    /// space after a pick or a correction, or spaces typed
+    /// earlier): `word     ` → `word. `.
+    /// Always on, no setting. Returns the period written, or nil for a plain space.
     // CROSS-PLATFORM INVARIANT — mirrors Android
     // TextInputKeyHandler.commitSpaceOrDoubleSpacePeriod. Drift causes silent divergence.
     @discardableResult
     private func insertSpaceOrDoubleSpacePeriod(isFullWidthPunctuation: Bool) -> String? {
         let proxy = controllerContext.textDocumentProxy
-        if isAutoSpaceSwapArmed {
-            let hasSelection = !(proxy.selectedText ?? "").isEmpty
-            let textBeforeCaret = hasSelection ? nil : proxy.documentContextBeforeInput
-            if Self.shouldSwallowIdleSpace(
-                isAutoSpaceSwapArmed: true,
-                hasSelection: hasSelection,
-                textBeforeCaret: textBeforeCaret,
-            ) {
-                notePlainSpace()
-                return nil
-            }
-        }
         let tail = Self.doubleSpaceTail(of: proxy.documentContextBeforeInput ?? "")
         // The selection is read last: most second spaces earn no period.
         let replacement: String? = if let millis = millisSincePlainSpace,
@@ -311,9 +345,18 @@ extension ActionHandler {
         let caseBefore = String(describing: keyboardContext.keyboardCase)
         logger.debug("[AUTOCAP][BACKSPACE] BEFORE delete: \(caseBefore)")
 
-        // English mode: delete directly
+        // English mode: take back the auto-correction just made, or delete directly
         if settings.inputMode == .english {
-            hostText.deleteBackward()
+            if !revertEnglishAutocorrection() {
+                let proxy = controllerContext.textDocumentProxy
+                let textBeforeCaret = proxy.documentContextBeforeInput
+                // A selection is deleted whole and leaves the text before it as it was.
+                let deleteCount = (proxy.selectedText ?? "").isEmpty ? 1 : 0
+                hostText.deleteBackward()
+                if let textBeforeCaret {
+                    noteEnglishBackspaceEdit(EnglishBackspaceEdit(deleting: deleteCount, from: textBeforeCaret))
+                }
+            }
             let caseAfter = String(describing: keyboardContext.keyboardCase)
             logger.debug("[AUTOCAP][BACKSPACE] AFTER delete: \(caseAfter)")
             return true

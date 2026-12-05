@@ -128,7 +128,15 @@ extension KeyboardViewController {
     /// Called at initial setup and from syncSettings() when input mode changes.
     func setupAutocompleteServiceForCurrentMode() {
         if keyboardSettings.inputMode == .english {
-            services.autocompleteService = EnglishAutocompleteService()
+            let autocompleteService = EnglishAutocompleteService()
+            let settings = keyboardSettings
+            autocompleteService.isNextWordEnabled = { settings.isEnglishNextWordEnabled }
+            services.autocompleteService = autocompleteService
+            loadUserLexicon(into: autocompleteService)
+            // Settings-change path, as for the Taigi service below.
+            if let handler = actionHandler {
+                wireTaigiAutocompleteProviders(from: autocompleteService, to: handler)
+            }
             setupLogger.debug("[AUTOCOMPLETE] Using EnglishAutocompleteService")
         } else {
             let autocompleteService = TaigiAutocompleteService()
@@ -145,14 +153,32 @@ extension KeyboardViewController {
         // syncs handler.autocompleteService — no manual sync needed.
     }
 
+    /// Hands the system's supplementary lexicon (contact names, Text Replacement shortcuts) to
+    /// the English service, which leaves those words uncorrected and offers their expansions.
+    /// The system answers later and on a queue of its choosing; a service replaced meanwhile
+    /// is gone and takes nothing.
+    private func loadUserLexicon(into service: EnglishAutocompleteService) {
+        requestSupplementaryLexicon { [weak service] lexicon in
+            let entries = lexicon.entries.map { entry in
+                EnglishUserLexicon.Entry(userInput: entry.userInput, documentText: entry.documentText)
+            }
+            DispatchQueue.main.async {
+                service?.setUserLexicon(EnglishUserLexicon(entries: entries))
+            }
+        }
+    }
+
     /// Connects the Taigi composing provider to `TaigiAutocompleteService`. Called from
     /// `setupCoreServices()` once the handler exists, and again from
     /// `setupAutocompleteServiceForCurrentMode()` when a settings change rebuilds the service.
-    /// Non-Taigi services such as `EnglishAutocompleteService` are skipped.
+    /// The English service gets no composing provider; the handler takes it as the one that
+    /// answers auto-corrections on Space, and drops it when a Taigi service comes in.
     func wireTaigiAutocompleteProviders(
         from service: any KeyboardKit.AutocompleteService,
         to handler: ActionHandler,
     ) {
+        let englishService = service as? EnglishAutocompleteService
+        handler.englishAutocorrector = englishService
         guard let taigiService = service as? TaigiAutocompleteService else { return }
         taigiService.setComposingManager(handler.composingManager)
     }
