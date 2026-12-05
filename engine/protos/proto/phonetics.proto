@@ -85,17 +85,20 @@ message IsJoinerPunctuation { string text = 1; }
 message IsSpacedPunctuation { string text = 1; }
 
 // `DoubleSpacePeriod` — what a second space press writes in place of the
-// first space: `. ` (half-width) or `。` (`full_width`, no space after it).
-// It earns one only when `millis_since_plain_space` is under the 300 ms
-// window and `text_before_caret` ends in one ASCII space after a letter,
-// number or combining mark — a code point, so a supplementary-plane Hanji and
-// POJ's U+0358 count; punctuation, emoji or a second space do not. Answers
-// `StringResult`; empty = write a plain space. Only the space and the code
-// point before it matter, so the platform sends a short tail of the context
-// (iOS two Characters, Android three UTF-16 units). The platform asks only when the
-// previous event wrote a plain space, nothing is selected and nothing is
-// composing (a composing space commits instead); English mode sends
-// `full_width` false.
+// spaces before the caret: `. ` (half-width) or `。` (`full_width`, no space
+// after it). It earns one only when `millis_since_plain_space` is under the
+// 300 ms window and `text_before_caret` ends in one or more ASCII spaces after
+// a letter, number or combining mark — a code point, so a supplementary-plane
+// Hanji and POJ's U+0358 count; punctuation, emoji and a newline do not.
+// However many spaces: all but the last stood after the word (the auto space
+// after a pick, or spaces typed earlier) before the first press. Answers
+// `StringResult`; empty = write a plain space. The platform deletes every
+// trailing space before the caret before writing the answer, and sends the
+// tail of the context that holds them all: the spaces and the code point
+// before them (iOS one Character, Android two UTF-16 units). The platform
+// asks only when the previous event was a space press that wrote a space (a
+// plain one, or the one after the composition it committed) and nothing is
+// selected; English mode sends `full_width` false.
 message DoubleSpacePeriod {
   string text_before_caret = 1;
   int64 millis_since_plain_space = 2;

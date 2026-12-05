@@ -59,7 +59,10 @@ public class ActionHandler: StandardKeyboardActionHandler {
     /// back.
     private var wasAutoSpaceArmedAtEventStart = false
 
-    /// Uptime of the plain space the previous event wrote, or nil. Event-scoped
+    /// Uptime of the space the previous event's space press wrote, or nil. Not
+    /// set by a space the keyboard adds itself (the auto space after a pick),
+    /// which is no press: a double space after one replaces it together with
+    /// its own first space (`insertSpaceOrDoubleSpacePeriod`). Event-scoped
     /// like the arm: any other key or candidate tap in between clears it, so
     /// `Space → Backspace → Space` never reads as a double space.
     private var plainSpaceUptime: TimeInterval?
@@ -182,9 +185,10 @@ public class ActionHandler: StandardKeyboardActionHandler {
         hostText.cancelDeferredWrite()
     }
 
-    /// Marks this event as a plain space press — either writing a literal space
-    /// or swallowing the first idle Space against an armed auto-space, so a
-    /// rapid second Space stays eligible for double-space-to-period.
+    /// Marks this event as a space press — one that wrote a space, or swallowed
+    /// the first idle Space against an armed auto-space — the first half of a
+    /// double space, so a rapid second Space stays eligible for
+    /// double-space-to-period.
     func notePlainSpace() {
         plainSpaceUptime = ProcessInfo.processInfo.systemUptime
     }
