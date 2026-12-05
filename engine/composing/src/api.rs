@@ -300,31 +300,47 @@ pub struct UserRows {
     pub edge_learned: Vec<lexicon::LearnedEntry>,
 }
 
-/// What a mutating intent produced: the response the platform gets, the
-/// phrase a final commit taught (§50), and the pick an R5 commit counts. The
-/// engine keeps both in its own stores (`dispatch` crate,
-/// `user_data::handle_composing`); neither crosses the FFI.
+/// One finalized multi-segment composition eligible for learning (§50).
+/// `dispatch::user_data::learning` resolves it against enabled bundled
+/// dictionaries and the custom dictionary before deciding whether to
+/// create a learned phrase or increment frequency on an existing entry.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LearnedComposition {
+    pub entry: lexicon::LearnedEntry,
+    /// The composition holds a word picked in romanization (Hàn-Lô lām,
+    /// `我` + `tsia̍h`): when learned as a new phrase, count it once as
+    /// picked too, so the next composition of its reading leads with it (§50).
+    pub counts_as_picked: bool,
+    /// Whether any segment opened with a user-typed `-` / `--` separator
+    /// (or a non-initial segment carried a dictionary `--` prefix), requiring
+    /// exact separator equality when deduplicating against existing entries.
+    pub has_explicit_separator: bool,
+}
+
+/// Every learning side-effect emitted by a composing transition: the
+/// picked segment's usage (R5) and, on a finalized multi-segment
+/// composition, the assembled composition (§50).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct ComposingLearning {
+    pub composition: Option<LearnedComposition>,
+    pub usage: Option<Usage>,
+}
+
+/// What a mutating intent produced: the response the platform gets and the
+/// learning effects (`ComposingLearning`: picked usage and/or finalized
+/// composition). The engine keeps both in its own stores (`dispatch` crate,
+/// `user_data::learning`); neither crosses the FFI.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Applied {
     pub response: ComposingResponse,
-    pub learned: Option<lexicon::LearnedEntry>,
-    /// The `learned` phrase holds a word picked in romanization (Hàn-Lô lām,
-    /// `我` + `tsia̍h`): the user wrote that mixed form on purpose, so it is
-    /// counted once as picked too, and the next composition of its reading
-    /// leads with it (§50). A phrase of Hanji picks alone is not: it stays
-    /// behind the dictionary until picked.
-    pub learned_counts_as_picked: bool,
-    /// Set by a `CommitContinuous` that nailed or finalized (R5).
-    pub usage: Option<Usage>,
+    pub learning: ComposingLearning,
 }
 
 impl From<ComposingResponse> for Applied {
     fn from(response: ComposingResponse) -> Self {
         Self {
             response,
-            learned: None,
-            learned_counts_as_picked: false,
-            usage: None,
+            learning: ComposingLearning::default(),
         }
     }
 }

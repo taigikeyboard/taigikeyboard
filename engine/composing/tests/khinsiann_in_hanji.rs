@@ -625,7 +625,11 @@ fn typed_double_dash_in_composition_walk_and_nailing_and_learned_phrase() {
             Some(expected_sentence),
             "khinsiann={khinsiann}: nailed prefix commit"
         );
-        let learned = fin.learned.expect("learned phrase emitted");
+        let learned = fin
+            .learning
+            .composition
+            .expect("learned phrase emitted")
+            .entry;
         assert_eq!(
             learned.hanji, "走轉去",
             "learned_phrase always strips pure-Hanji neutral-tone hyphens"
@@ -802,7 +806,7 @@ fn non_khinsiann_dictionary_words_prepended_with_double_dash_add_middle_hyphens(
             commit_text(&fin.response).as_deref(),
             Some(expected_sentence)
         );
-        let learned = fin.learned.expect("learned phrase");
+        let learned = fin.learning.composition.expect("learned phrase").entry;
         assert_eq!(learned.hanji, expected_learned_hanji);
         assert_eq!(learned.canonical_tl, expected_tl);
     }
@@ -882,7 +886,11 @@ fn non_dictionary_hyphen_chained_neutral_spans_render_in_walker_and_nailing() {
     assert_eq!(siann.display_text, "聲");
     let fin = pick_candidate(&mut engine, siann, &on, CommitScript::Lead);
     assert_eq!(commit_text(&fin.response).as_deref(), Some("講--一-聲"));
-    let learned = fin.learned.expect("learned phrase emitted");
+    let learned = fin
+        .learning
+        .composition
+        .expect("learned phrase emitted")
+        .entry;
     assert_eq!(learned.hanji, "講一聲");
     assert_eq!(learned.canonical_tl, "kóng--tsi̍t-siann");
 
@@ -1395,7 +1403,7 @@ fn buffer_initial_double_dash_matches_pr_1171_mid_composing_rules() {
     let second = find_hanji(&list2, "-聲");
     let fin = pick_candidate(&mut engine, second, &on, CommitScript::Lead);
     assert_eq!(commit_text(&fin.response).as_deref(), Some("--一-聲"));
-    let learned = fin.learned.expect("learned phrase");
+    let learned = fin.learning.composition.expect("learned phrase").entry;
     assert_eq!(learned.hanji, "一聲");
     assert_eq!(learned.canonical_tl, "--tsi̍t-siann");
 
@@ -1875,7 +1883,11 @@ fn prepended_khinsiann_roundtrips_through_learned_phrases_and_tps() {
             &cfg,
             CommitScript::Lead,
         );
-        let learned_a = fin_a.learned.expect("learned phrase for 講幾工");
+        let learned_a = fin_a
+            .learning
+            .composition
+            .expect("learned phrase for 講幾工")
+            .entry;
         assert_eq!(learned_a.hanji, "講幾工");
         assert_eq!(learned_a.canonical_tl, "kóng--kuí-kang");
 
@@ -1918,7 +1930,11 @@ fn prepended_khinsiann_roundtrips_through_learned_phrases_and_tps() {
         );
         let b2 = fetch_pending(&mut eng_b, &cfg);
         let fin_b = pick_candidate(&mut eng_b, find_hanji(&b2, "聲"), &cfg, CommitScript::Lead);
-        let learned_b = fin_b.learned.expect("learned phrase for 幾工聲");
+        let learned_b = fin_b
+            .learning
+            .composition
+            .expect("learned phrase for 幾工聲")
+            .entry;
         assert_eq!(learned_b.hanji, "幾工聲");
         assert_eq!(learned_b.canonical_tl, "--kuí-kang siann");
 

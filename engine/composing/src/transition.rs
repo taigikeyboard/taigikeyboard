@@ -28,8 +28,8 @@
 //! pick write what they always wrote.
 
 use crate::api::{
-    Applied, CaretDirection, CommitScript, ContinuousPick, ConversionFrequency, EngineState,
-    Intent, ListedAbbreviations, ListingBasis, NailedSegment, Phase, Usage,
+    Applied, CaretDirection, CommitScript, ComposingLearning, ContinuousPick, ConversionFrequency,
+    EngineState, Intent, ListedAbbreviations, ListingBasis, NailedSegment, Phase, Usage,
 };
 use crate::commit_text::{
     commit_resolution, composition_opens_with_hyphen, finalized_composition_resolution,
@@ -53,8 +53,8 @@ mod payloads;
 
 pub(crate) use payloads::{association_roman, mark_taught_next_word};
 use payloads::{
-    holds_a_romanized_pick, learned_phrase, next_word_clear_for_new_composing,
-    next_word_nailed_terminal, next_word_terminal,
+    learned_composition, next_word_clear_for_new_composing, next_word_nailed_terminal,
+    next_word_terminal,
 };
 
 /// The user's learned counts a Hanji conversion walk ranks with; `None` walks
@@ -1008,14 +1008,15 @@ fn nail_segment(
         // canonical TL (raw-slice fallback) is the NextWord `roman`.
         let terminal = next_word_nailed_terminal(&new_nailed);
         // Learned phrases (§50): the whole composition, if it was a
-        // sequence of hanji picks, becomes one learned pair.
-        let learned = learned_phrase(&new_nailed, config);
-        let learned_counts_as_picked = learned.is_some() && holds_a_romanized_pick(&new_nailed);
+        // sequence of hanji picks, becomes one learned pair (or increments
+        // an existing dictionary/custom entry in dispatch).
+        let composition = learned_composition(&new_nailed, config);
         let applied = Applied {
             response: finalize(state, combined, terminal),
-            learned,
-            learned_counts_as_picked,
-            usage: None,
+            learning: ComposingLearning {
+                composition,
+                usage: None,
+            },
         };
         return (applied, CommitOutcome::Finalized);
     }
@@ -1222,20 +1223,20 @@ fn commit_as_shown(state: &mut EngineState, config: &AppConfig) -> Applied {
         return noop(state, config).into();
     }
     let opens_with_hyphen = composition_opens_with_hyphen(nailed, raw);
-    let (terminal, learned) = if raw.is_empty() {
+    let (terminal, composition) = if raw.is_empty() {
         (
             next_word_nailed_terminal(nailed),
-            learned_phrase(nailed, config),
+            learned_composition(nailed, config),
         )
     } else {
         (next_word_clear_for_new_composing(), None)
     };
-    let learned_counts_as_picked = learned.is_some() && holds_a_romanized_pick(nailed);
     Applied {
         response: finalize_composition(state, text, opens_with_hyphen, terminal, config),
-        learned,
-        learned_counts_as_picked,
-        usage: None,
+        learning: ComposingLearning {
+            composition,
+            usage: None,
+        },
     }
 }
 
@@ -1271,7 +1272,7 @@ struct SegmentPick {
 /// `Intent::CommitContinuous` (R5): [`nail_segment`] with the document text
 /// the engine resolves ([`resolve_commit_text`]), answering
 /// `ComposingResponse.commit` and, for a pick that nailed or finalized, its
-/// usage (`Applied.usage`). A pick with no script, no canonical text, or a
+/// usage (`Applied.learning.usage`). A pick with no script, no canonical text, or a
 /// script it does not have, is ignored: no state change, no usage.
 ///
 /// The usage is an abbreviation pick (§46) when `listed` lists it
@@ -1343,7 +1344,7 @@ fn commit_continuous(
         None => nail_segment(state, resolved.text.clone(), pick, config, frequency),
     };
     if outcome != CommitOutcome::Ignored {
-        applied.usage = Some(usage);
+        applied.learning.usage = Some(usage);
     }
     let mut resolution = commit_resolution(outcome, Some(resolved));
     if outcome == CommitOutcome::Finalized {
@@ -1438,7 +1439,7 @@ fn confirm_composition_then_insert(
                 committed.text.push_str(&insert.text);
             }
         }
-        applied.learned = finished.learned;
+        applied.learning.composition = finished.learning.composition;
         // The host sees only the finished composition's effects, never the
         // partial pick's transient preedit or refetch request.
         applied.response = ComposingResponse {
@@ -1507,9 +1508,10 @@ fn commit_prediction(
     response.commit = Some(commit_resolution(CommitOutcome::Finalized, resolved));
     Applied {
         response,
-        learned: None,
-        learned_counts_as_picked: false,
-        usage,
+        learning: ComposingLearning {
+            composition: None,
+            usage,
+        },
     }
 }
 

@@ -216,7 +216,7 @@ fn a_pick_nails_the_words_before_it_as_shown_and_keeps_composing() {
             ("絲".to_string(), "ㄒㄧ ".to_string(), true),
         ]
     );
-    let usage = applied.usage.expect("the pick is counted");
+    let usage = applied.learning.usage.expect("the pick is counted");
     assert_eq!(
         (usage.display_text.as_str(), usage.canonical_tl.as_str()),
         ("絲", "si")
@@ -245,7 +245,10 @@ fn a_whole_list_abbreviation_pick_after_a_converted_word_is_counted_as_one() {
     let row = sooi_row(&mut engine, &config);
     assert_eq!(row.consumed_span_end, 14);
     let applied = engine.apply_learning(pick_of(&row, CommitScript::Lead), &config);
-    assert_eq!(applied.usage.map(|usage| usage.abbreviation), Some(true));
+    assert_eq!(
+        applied.learning.usage.map(|usage| usage.abbreviation),
+        Some(true)
+    );
 }
 
 // The same row listed for the last nailed segment (H4 ↓ after a pick):
@@ -261,7 +264,10 @@ fn an_abbreviation_pick_from_the_last_nailed_words_list_is_counted_as_one() {
     let (mut engine, _) = composing_engine("ㄙㄧ", &config);
     let row = sooi_row(&mut engine, &config);
     let first = engine.apply_learning(pick_of(&row, CommitScript::Lead), &config);
-    assert_eq!(first.usage.map(|usage| usage.abbreviation), Some(true));
+    assert_eq!(
+        first.learning.usage.map(|usage| usage.abbreviation),
+        Some(true)
+    );
     assert_eq!(
         engine.word_list_start(&config),
         Some(WordListStart::LastNailed)
@@ -270,11 +276,17 @@ fn an_abbreviation_pick_from_the_last_nailed_words_list_is_counted_as_one() {
     let unfetched = engine
         .clone()
         .apply_learning(pick_of(&row, CommitScript::Lead), &config);
-    assert_eq!(unfetched.usage.map(|usage| usage.abbreviation), Some(false));
+    assert_eq!(
+        unfetched.learning.usage.map(|usage| usage.abbreviation),
+        Some(false)
+    );
     let again = sooi_row(&mut engine, &config);
     assert_eq!(again.consumed_span_end, 6);
     let second = engine.apply_learning(pick_of(&again, CommitScript::Lead), &config);
-    assert_eq!(second.usage.map(|usage| usage.abbreviation), Some(true));
+    assert_eq!(
+        second.learning.usage.map(|usage| usage.abbreviation),
+        Some(true)
+    );
 }
 
 /// The 所以 row of the list a fetch carrying the custom 所以 `sóo-í` answers.
@@ -415,7 +427,10 @@ fn commit_as_shown_writes_the_preedit_and_teaches_nothing_unpicked() {
         ]
     );
     assert!(!applied.response.is_composing);
-    assert_eq!((applied.learned, applied.usage), (None, None));
+    assert_eq!(
+        (applied.learning.composition, applied.learning.usage),
+        (None, None)
+    );
     // trace: `finalized_composition_resolution` — the TPS layout writes no
     // romanization, so no auto space; unpicked, so it teaches next word nothing.
     assert_eq!(
@@ -441,7 +456,7 @@ fn commit_as_shown_with_a_pending_tail_writes_its_glyphs() {
         effect_kinds(&applied.response.effect).last(),
         Some(&"NextWordClearForNewComposing")
     );
-    assert_eq!(applied.learned, None);
+    assert_eq!(applied.learning.composition, None);
 }
 
 // Every word picked: commit as shown teaches as a final pick does. trace:
@@ -460,7 +475,7 @@ fn commit_as_shown_of_picked_words_learns_the_phrase_and_the_sequence() {
     let applied = engine.apply_learning(Intent::CommitAsShown, &config);
     assert_eq!(commit_text(&applied.response).as_deref(), Some("是詩"));
     assert_eq!(
-        applied.learned,
+        applied.learning.composition.map(|comp| comp.entry),
         Some(LearnedEntry {
             hanji: "是詩".to_string(),
             canonical_tl: "sī si".to_string(),
@@ -508,7 +523,7 @@ fn commit_as_typed_writes_the_glyphs_of_the_whole_composition() {
         effect_kinds(&applied.response.effect).last(),
         Some(&"NextWordClearForNewComposing")
     );
-    assert_eq!(applied.learned, None);
+    assert_eq!(applied.learning.composition, None);
     assert_eq!(engine.snapshot_state().phase, Phase::Idle);
 }
 
