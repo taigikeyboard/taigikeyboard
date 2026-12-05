@@ -137,7 +137,13 @@ mod tests {
         // Negative control: the composition's own Escape tier (tier 2) reads
         // the first scalar — Cancel.
         assert_eq!(
-            ComposingKeyIntent::intent(&event, true, false, &ComposingKeyBindings::default(), mac),
+            ComposingKeyIntent::intent(
+                &event,
+                crate::keys::ComposingState::Composing,
+                false,
+                &ComposingKeyBindings::default(),
+                mac
+            ),
             ComposingKeyIntent::Cancel
         );
     }

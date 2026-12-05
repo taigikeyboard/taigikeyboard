@@ -6,14 +6,14 @@
 use std::sync::{Arc, Mutex, MutexGuard};
 
 use taigi_desktop_core::composing::{ContextToken, SystemClock};
-use taigi_desktop_core::keys::{KeyEventSnapshot, KeyModifiers};
+use taigi_desktop_core::keys::{KeyEventSnapshot, KeyModifiers, NavigationKey};
 use taigi_desktop_core::platform::DesktopPlatform;
 use taigi_desktop_core::runtime::{DesktopRuntime, RuntimeParts};
 use taigi_desktop_core::session::{
     commit_composition, end_session, is_composing, process_key, toggle_language_mode, Emit,
     EngineState,
 };
-use taigi_desktop_core::settings::{keys, SettingsDocument, StaticSettingsProvider};
+use taigi_desktop_core::settings::{keys, InputMode, SettingsDocument, StaticSettingsProvider};
 
 const TOKEN: ContextToken = ContextToken(1);
 
@@ -203,4 +203,45 @@ fn composing_auto_space_promotes_survives_edits_and_swallows_on_leading_hyphen_c
     assert_eq!(emits, vec![Emit::ClearPreedit, Emit::Commit("-".into())]);
     assert!(!fixture.state.composing_auto_space);
     assert!(!fixture.state.armed_auto_space);
+}
+
+#[test]
+fn hyphen_only_tps_commits_and_passes_arrows_like_tl() {
+    let right = KeyEventSnapshot::navigation(NavigationKey::RightArrow, KeyModifiers::NONE);
+    let left = KeyEventSnapshot::navigation(NavigationKey::LeftArrow, KeyModifiers::NONE);
+
+    // Control: TL `-` + RightArrow commits `"-"` and returns handled=false.
+    let mut tl = Fixture::new();
+    assert!(tl.letter("-"));
+    assert!(tl.is_composing());
+    let tl_reply = process_key(&tl.runtime, TOKEN, &mut tl.state, &right);
+    assert!(!tl_reply.handled);
+    assert_eq!(
+        tl_reply.emits,
+        vec![Emit::ClearPreedit, Emit::Commit("-".into())]
+    );
+    assert!(!tl.is_composing());
+    drop(tl);
+
+    // TPS `=` (`-`) + RightArrow matches TL: commits `"-"` and returns handled=false.
+    let mut tps_settings = SettingsDocument::default();
+    tps_settings.set_choice(&keys::INPUT_MODE, InputMode::Tps);
+    let mut tps = Fixture::with_settings(tps_settings);
+    assert!(tps.letter("="));
+    assert!(tps.is_composing());
+    let tps_reply = process_key(&tps.runtime, TOKEN, &mut tps.state, &right);
+    assert!(!tps_reply.handled);
+    assert_eq!(
+        tps_reply.emits,
+        vec![Emit::ClearPreedit, Emit::Commit("-".into())]
+    );
+    assert!(!tps.is_composing());
+
+    // Once a non-hyphen TPS glyph is added (`--ㄚ`), LeftArrow moves the composing caret.
+    assert!(tps.letter("="));
+    assert!(tps.letter("="));
+    assert!(tps.letter("8"));
+    let caret_reply = process_key(&tps.runtime, TOKEN, &mut tps.state, &left);
+    assert!(caret_reply.handled);
+    assert!(tps.is_composing());
 }

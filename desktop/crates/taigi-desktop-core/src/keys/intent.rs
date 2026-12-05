@@ -100,6 +100,31 @@ impl From<NavigationKey> for CandidateNavigation {
     }
 }
 
+/// What the composition holds right now, as the key classifier reads it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum ComposingState {
+    /// No composition is running.
+    Idle,
+    /// A composition is running (with syllables, glyphs, or nailed segments).
+    Composing,
+    /// A composition holding only typed ASCII hyphens (`"-"`, `"--"`, …)
+    /// with nothing nailed before them (§21). Emits zero candidates; under
+    /// TPS it still accepts layout glyphs (`--`, `--ㄚㆷ`), commits `"- "`
+    /// on bare Space, and skips `tps_window_key` so navigation, paging, and
+    /// commit keys match TL / POJ without a candidate window.
+    HyphenOnly,
+}
+
+impl ComposingState {
+    pub fn is_composing(self) -> bool {
+        !matches!(self, Self::Idle)
+    }
+
+    pub fn is_hyphen_only(self) -> bool {
+        matches!(self, Self::HyphenOnly)
+    }
+}
+
 /// The composing meaning of a key event, decided before any engine call.
 /// Every variant but `PassThrough` is a key the host never receives.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -165,12 +190,12 @@ pub enum ComposingKeyIntent {
 }
 
 impl ComposingKeyIntent {
-    /// Classifies `key` for a session whose composition is or is not active,
-    /// and whose candidate window is or is not on screen.
+    /// Classifies `key` for a session whose composition is in `state` and
+    /// whose candidate window is or is not on screen.
     ///
-    /// `is_composing` changes the meaning of most keys: Return, Escape, Space
-    /// and the digits are the composition's while it runs and the host's the
-    /// rest of the time. Under TL and POJ a bare digit never starts a
+    /// `state.is_composing()` changes the meaning of most keys: Return, Escape,
+    /// Space and the digits are the composition's while it runs and the host's
+    /// the rest of the time. Under TL and POJ a bare digit never starts a
     /// composition — under Standard digits are the numeric tone markers
     /// (`tai5`), and under Telex a tone letter has nothing to mark when idle.
     /// Under TPS every layout key starts one, number-row digits included.
@@ -178,13 +203,20 @@ impl ComposingKeyIntent {
     /// `is_showing_candidates` is the second state a key turns on: the
     /// arrows, the paging keys, Space and the slot keys belong to the window
     /// while it is up and to the host or the document the rest of the time.
+    ///
+    /// `ComposingState::HyphenOnly` under TPS keeps accepting layout glyphs
+    /// (including `=` for another `-`), commits `"- "` on bare Space, and
+    /// skips `tps_window_key` so arrows, paging keys, and commit keys match
+    /// TL and POJ without a candidate window.
     pub fn intent(
         key: &KeyEventSnapshot,
-        is_composing: bool,
+        state: ComposingState,
         is_showing_candidates: bool,
         bindings: &ComposingKeyBindings,
         platform: DesktopPlatform,
     ) -> Self {
+        let is_composing = state.is_composing();
+        let is_hyphen_only = state.is_hyphen_only() && !is_showing_candidates;
         let modifiers = key.modifiers;
 
         // Tier 0 — the caret inside the composition, on Ctrl+← / Ctrl+→
@@ -239,11 +271,17 @@ impl ComposingKeyIntent {
         }
         // TPS — ahead of the slot keys, the bindings and the typing tier, so
         // neither a binding (Space's included) nor a slot set takes a key the
-        // layout types (`desktop-tps-roadmap.md` § D3, D7).
+        // layout types (`desktop-tps-roadmap.md` § D3, D7). A hyphen-only buffer
+        // emits zero candidates (§21), so it skips `tps_window_key` and shares
+        // TL / POJ navigation, paging and commit behavior while still accepting
+        // TPS layout glyphs and committing `"- "` on bare Space.
         if bindings.input_mode == InputMode::Tps {
-            let intent =
+            let intent = if is_hyphen_only {
+                Self::tps_key(key, state)
+            } else {
                 Self::tps_window_key(key, is_composing, is_showing_candidates, bindings, platform)
-                    .or_else(|| Self::tps_key(key, is_composing));
+                    .or_else(|| Self::tps_key(key, state))
+            };
             if let Some(intent) = intent {
                 return intent;
             }
@@ -427,17 +465,19 @@ impl ComposingKeyIntent {
 
     /// A layout key types its glyph, idle or composing (a tone mark may begin
     /// a composition, as on mobile); a bare Space is the separator
-    /// mid-composition and the host's otherwise. `None` sends the key on to
-    /// the tiers every mode shares.
-    fn tps_key(key: &KeyEventSnapshot, is_composing: bool) -> Option<Self> {
+    /// mid-composition, commits `"- "` directly on a hyphen-only composition,
+    /// and is the host's when idle. `None` sends the key on to the tiers every
+    /// mode shares.
+    fn tps_key(key: &KeyEventSnapshot, state: ComposingState) -> Option<Self> {
         if let Some(glyph) = tps_glyph_for_event(key) {
             return Some(Self::TpsKey(glyph.to_owned()));
         }
         if Self::is_bare_space(key) {
-            return Some(Self::composition_or_host(
-                is_composing,
-                Self::TpsKey(" ".to_owned()),
-            ));
+            return Some(match state {
+                ComposingState::Idle => Self::PassThrough,
+                ComposingState::Composing => Self::TpsKey(" ".to_owned()),
+                ComposingState::HyphenOnly => Self::CommitThenInsert(" ".to_owned()),
+            });
         }
         None
     }
@@ -716,6 +756,14 @@ mod tests {
         );
     }
 
+    fn composing_state(is_composing: bool) -> ComposingState {
+        if is_composing {
+            ComposingState::Composing
+        } else {
+            ComposingState::Idle
+        }
+    }
+
     fn classify_on(
         key: &KeyEventSnapshot,
         is_composing: bool,
@@ -724,7 +772,7 @@ mod tests {
     ) -> ComposingKeyIntent {
         ComposingKeyIntent::intent(
             key,
-            is_composing,
+            composing_state(is_composing),
             is_showing,
             &ComposingKeyBindings::default(),
             platform,
@@ -784,7 +832,7 @@ mod tests {
                     assert_eq!(
                         ComposingKeyIntent::intent(
                             key,
-                            true,
+                            composing_state(true),
                             is_showing_candidates,
                             &tps_bindings(),
                             platform
@@ -840,7 +888,7 @@ mod tests {
                     assert_eq!(
                         ComposingKeyIntent::intent(
                             &key,
-                            true,
+                            composing_state(true),
                             is_showing_candidates,
                             &tps_bindings(),
                             platform
@@ -956,7 +1004,7 @@ mod tests {
                 assert_eq!(
                     ComposingKeyIntent::intent(
                         &control_three,
-                        true,
+                        composing_state(true),
                         is_showing_candidates,
                         &bindings,
                         mac
@@ -972,7 +1020,7 @@ mod tests {
         for modifiers in [KeyModifiers::WIN, KeyModifiers::CONTROL, KeyModifiers::ALT] {
             let three = KeyEventSnapshot::chord(Some("3"), "3", modifiers);
             assert_eq!(
-                ComposingKeyIntent::intent(&three, true, true, &telex, mac),
+                ComposingKeyIntent::intent(&three, composing_state(true), true, &telex, mac),
                 ComposingKeyIntent::CommitThenPassThrough,
                 "{modifiers:?}3 under Telex"
             );
@@ -999,15 +1047,15 @@ mod tests {
         let bindings = ComposingKeyBindings::resolve(&stored, ToneInputScheme::Standard);
         let apostrophe = text("'");
         assert_eq!(
-            ComposingKeyIntent::intent(&apostrophe, true, true, &bindings, mac),
+            ComposingKeyIntent::intent(&apostrophe, composing_state(true), true, &bindings, mac),
             ComposingKeyIntent::Navigate(CandidateNavigation::PageDown)
         );
         assert_eq!(
-            ComposingKeyIntent::intent(&apostrophe, true, false, &bindings, mac),
+            ComposingKeyIntent::intent(&apostrophe, composing_state(true), false, &bindings, mac),
             ComposingKeyIntent::CommitThenInsert("'".into())
         );
         assert_eq!(
-            ComposingKeyIntent::intent(&apostrophe, false, false, &bindings, mac),
+            ComposingKeyIntent::intent(&apostrophe, composing_state(false), false, &bindings, mac),
             ComposingKeyIntent::PassThrough
         );
     }
@@ -1098,12 +1146,12 @@ mod tests {
         for (characters, bindings, composing, idle) in cases {
             let key = text(characters);
             assert_eq!(
-                ComposingKeyIntent::intent(&key, true, false, bindings, mac),
+                ComposingKeyIntent::intent(&key, composing_state(true), false, bindings, mac),
                 composing,
                 "composing {characters:?}"
             );
             assert_eq!(
-                ComposingKeyIntent::intent(&key, false, false, bindings, mac),
+                ComposingKeyIntent::intent(&key, composing_state(false), false, bindings, mac),
                 idle,
                 "idle {characters:?}"
             );
@@ -1121,23 +1169,35 @@ mod tests {
         let slot = |slot| ComposingKeyIntent::SelectCandidateSlot { slot, flip: false };
         // trace: `1⃣` = U+0031 U+20E3 → first scalar `1` → slot 0; `3́` → 2.
         assert_eq!(
-            ComposingKeyIntent::intent(&text("1\u{20E3}"), true, true, &telex, mac),
+            ComposingKeyIntent::intent(
+                &text("1\u{20E3}"),
+                composing_state(true),
+                true,
+                &telex,
+                mac
+            ),
             slot(0)
         );
         assert_eq!(
-            ComposingKeyIntent::intent(&text("3\u{301}"), true, true, &telex, mac),
+            ComposingKeyIntent::intent(&text("3\u{301}"), composing_state(true), true, &telex, mac),
             slot(2)
         );
         for characters in ["0", "\u{FF11}"] {
             assert_eq!(
-                ComposingKeyIntent::intent(&text(characters), true, true, &telex, mac),
+                ComposingKeyIntent::intent(
+                    &text(characters),
+                    composing_state(true),
+                    true,
+                    &telex,
+                    mac
+                ),
                 ComposingKeyIntent::CommitThenInsert(characters.into()),
                 "{characters:?}"
             );
         }
         let command_keycap = KeyEventSnapshot::text("1\u{20E3}", KeyModifiers::WIN);
         assert_eq!(
-            ComposingKeyIntent::intent(&command_keycap, true, true, &telex, mac),
+            ComposingKeyIntent::intent(&command_keycap, composing_state(true), true, &telex, mac),
             ComposingKeyIntent::CommitThenPassThrough
         );
     }
@@ -1184,13 +1244,25 @@ mod tests {
         bindings.is_f_hyphen_enabled = true;
         for key in ["f", "F"] {
             assert_eq!(
-                ComposingKeyIntent::intent(&text(key), true, true, &bindings, PLATFORM),
+                ComposingKeyIntent::intent(
+                    &text(key),
+                    composing_state(true),
+                    true,
+                    &bindings,
+                    PLATFORM
+                ),
                 ComposingKeyIntent::Input(key.into()),
                 "{key}"
             );
         }
         assert_eq!(
-            ComposingKeyIntent::intent(&text("z"), true, true, &bindings, PLATFORM),
+            ComposingKeyIntent::intent(
+                &text("z"),
+                composing_state(true),
+                true,
+                &bindings,
+                PLATFORM
+            ),
             ComposingKeyIntent::SelectCandidateSlot {
                 slot: 3,
                 flip: false
@@ -1205,20 +1277,20 @@ mod tests {
         // and `h` are text.
         let telex = telex_bindings();
         assert_eq!(
-            ComposingKeyIntent::intent(&text("v"), true, false, &telex, PLATFORM),
+            ComposingKeyIntent::intent(&text("v"), composing_state(true), false, &telex, PLATFORM),
             ComposingKeyIntent::TelexKey("v".into())
         );
         assert_eq!(
-            ComposingKeyIntent::intent(&text("V"), true, false, &telex, PLATFORM),
+            ComposingKeyIntent::intent(&text("V"), composing_state(true), false, &telex, PLATFORM),
             ComposingKeyIntent::TelexKey("V".into())
         );
         assert_eq!(
-            ComposingKeyIntent::intent(&text("v"), false, false, &telex, PLATFORM),
+            ComposingKeyIntent::intent(&text("v"), composing_state(false), false, &telex, PLATFORM),
             ComposingKeyIntent::PassThrough,
             "a tone letter has nothing to mark when idle"
         );
         assert_eq!(
-            ComposingKeyIntent::intent(&text("z"), false, false, &telex, PLATFORM),
+            ComposingKeyIntent::intent(&text("z"), composing_state(false), false, &telex, PLATFORM),
             ComposingKeyIntent::PassThrough,
             "`z` writes tone 6, which has nothing to mark when idle"
         );
@@ -1228,7 +1300,13 @@ mod tests {
         for key in ["c", "C", "f", "F", "h", "H"] {
             for is_composing in [false, true] {
                 assert_eq!(
-                    ComposingKeyIntent::intent(&text(key), is_composing, false, &telex, PLATFORM),
+                    ComposingKeyIntent::intent(
+                        &text(key),
+                        composing_state(is_composing),
+                        false,
+                        &telex,
+                        PLATFORM
+                    ),
                     ComposingKeyIntent::Input(key.into()),
                     "{key} composing={is_composing}"
                 );
@@ -1236,7 +1314,7 @@ mod tests {
         }
         // A letter neither scheme claims is still text.
         assert_eq!(
-            ComposingKeyIntent::intent(&text("t"), true, false, &telex, PLATFORM),
+            ComposingKeyIntent::intent(&text("t"), composing_state(true), false, &telex, PLATFORM),
             ComposingKeyIntent::Input("t".into())
         );
         // Under Standard the same keys are text (or slots, below).
@@ -1257,33 +1335,39 @@ mod tests {
     fn under_telex_the_digits_pick_and_the_bare_letters_do_not() {
         let telex = telex_bindings();
         assert_eq!(
-            ComposingKeyIntent::intent(&text("3"), true, true, &telex, PLATFORM),
+            ComposingKeyIntent::intent(&text("3"), composing_state(true), true, &telex, PLATFORM),
             ComposingKeyIntent::SelectCandidateSlot {
                 slot: 2,
                 flip: false
             }
         );
         assert_eq!(
-            ComposingKeyIntent::intent(&text("3"), true, false, &telex, PLATFORM),
+            ComposingKeyIntent::intent(&text("3"), composing_state(true), false, &telex, PLATFORM),
             ComposingKeyIntent::CommitThenInsert("3".into()),
             "with no window a digit is punctuation: commit, then insert"
         );
         assert_eq!(
-            ComposingKeyIntent::intent(&text("3"), false, false, &telex, PLATFORM),
+            ComposingKeyIntent::intent(&text("3"), composing_state(false), false, &telex, PLATFORM),
             ComposingKeyIntent::PassThrough
         );
         assert_eq!(
-            ComposingKeyIntent::intent(&text("q"), true, true, &telex, PLATFORM),
+            ComposingKeyIntent::intent(&text("q"), composing_state(true), true, &telex, PLATFORM),
             ComposingKeyIntent::TelexKey("q".into()),
             "`q` is tone 9, not slot 0"
         );
         assert_eq!(
-            ComposingKeyIntent::intent(&text(";"), true, true, &telex, PLATFORM),
+            ComposingKeyIntent::intent(&text(";"), composing_state(true), true, &telex, PLATFORM),
             ComposingKeyIntent::CommitThenInsert(";".into())
         );
         let control_three = KeyEventSnapshot::chord(Some("\u{1B}"), "3", KeyModifiers::CONTROL);
         assert_eq!(
-            ComposingKeyIntent::intent(&control_three, true, true, &telex, PLATFORM),
+            ComposingKeyIntent::intent(
+                &control_three,
+                composing_state(true),
+                true,
+                &telex,
+                PLATFORM
+            ),
             ComposingKeyIntent::CommitThenPassThrough,
             "a chording modifier makes the digit miss"
         );
@@ -1333,7 +1417,7 @@ mod tests {
         let shift_two =
             KeyEventSnapshot::chord(Some("@"), "@", KeyModifiers::SHIFT).with_key_code(0x32);
         assert_eq!(
-            ComposingKeyIntent::intent(&shift_two, true, true, &telex, PLATFORM),
+            ComposingKeyIntent::intent(&shift_two, composing_state(true), true, &telex, PLATFORM),
             ComposingKeyIntent::SelectCandidateSlot {
                 slot: 1,
                 flip: true
@@ -1344,7 +1428,7 @@ mod tests {
             ComposingKeyIntent::CommitThenInsert("@".into())
         );
         assert_eq!(
-            ComposingKeyIntent::intent(&shift_w, true, true, &telex, PLATFORM),
+            ComposingKeyIntent::intent(&shift_w, composing_state(true), true, &telex, PLATFORM),
             ComposingKeyIntent::TelexKey("W".into())
         );
         // Shift beside a host chord is the host's, window or not.
@@ -1451,12 +1535,24 @@ mod tests {
             ("Page backward", "["),
         ] {
             assert_eq!(
-                ComposingKeyIntent::intent(&text(characters), true, false, &window_off, PLATFORM),
+                ComposingKeyIntent::intent(
+                    &text(characters),
+                    composing_state(true),
+                    false,
+                    &window_off,
+                    PLATFORM
+                ),
                 ComposingKeyIntent::Commit,
                 "{name} writes the romanization as typed when there is no window to act on"
             );
             assert_eq!(
-                ComposingKeyIntent::intent(&text(characters), false, false, &window_off, PLATFORM),
+                ComposingKeyIntent::intent(
+                    &text(characters),
+                    composing_state(false),
+                    false,
+                    &window_off,
+                    PLATFORM
+                ),
                 ComposingKeyIntent::PassThrough,
                 "{name} is the host's with no composition, window or not"
             );
@@ -1547,11 +1643,23 @@ mod tests {
                 );
                 assert_eq!(ComposingKeyIntent::document_text(key, input_mode), None);
                 assert_eq!(
-                    ComposingKeyIntent::intent(key, false, false, &bindings, PLATFORM),
+                    ComposingKeyIntent::intent(
+                        key,
+                        composing_state(false),
+                        false,
+                        &bindings,
+                        PLATFORM
+                    ),
                     ComposingKeyIntent::PassThrough
                 );
                 assert_eq!(
-                    ComposingKeyIntent::intent(key, true, true, &bindings, PLATFORM),
+                    ComposingKeyIntent::intent(
+                        key,
+                        composing_state(true),
+                        true,
+                        &bindings,
+                        PLATFORM
+                    ),
                     ComposingKeyIntent::CommitThenPassThrough,
                     "{key:?} under {input_mode:?}"
                 );
@@ -1614,7 +1722,7 @@ mod tests {
         let comma = KeyEventSnapshot::chord(None, ",", KeyModifiers::CONTROL);
 
         assert_eq!(
-            ComposingKeyIntent::intent(&comma, true, false, &recorded, PLATFORM),
+            ComposingKeyIntent::intent(&comma, composing_state(true), false, &recorded, PLATFORM),
             ComposingKeyIntent::CommitAsTyped
         );
         assert_eq!(
@@ -1635,7 +1743,13 @@ mod tests {
         is_composing: bool,
         is_showing: bool,
     ) -> ComposingKeyIntent {
-        ComposingKeyIntent::intent(key, is_composing, is_showing, &tps_bindings(), PLATFORM)
+        ComposingKeyIntent::intent(
+            key,
+            composing_state(is_composing),
+            is_showing,
+            &tps_bindings(),
+            PLATFORM,
+        )
     }
 
     fn keypad(digit: &str, code: u16) -> KeyEventSnapshot {
@@ -1694,7 +1808,13 @@ mod tests {
             let mut bindings = ComposingKeyBindings::resolve(&stored, ToneInputScheme::Standard);
             bindings.input_mode = InputMode::Tps;
             assert_eq!(
-                ComposingKeyIntent::intent(&text(" "), true, false, &bindings, PLATFORM),
+                ComposingKeyIntent::intent(
+                    &text(" "),
+                    composing_state(true),
+                    false,
+                    &bindings,
+                    PLATFORM
+                ),
                 ComposingKeyIntent::TpsKey(" ".into()),
                 "{action:?}"
             );
@@ -1844,7 +1964,13 @@ mod tests {
                 ComposingKeyIntent::MoveCaret(direction)
             );
             assert_eq!(
-                ComposingKeyIntent::intent(&arrow, true, false, &window_off, PLATFORM),
+                ComposingKeyIntent::intent(
+                    &arrow,
+                    composing_state(true),
+                    false,
+                    &window_off,
+                    PLATFORM
+                ),
                 ComposingKeyIntent::MoveCaret(direction),
                 "window off"
             );
@@ -1887,7 +2013,13 @@ mod tests {
         let chord = KeyEventSnapshot::chord(None, "'", KeyModifiers::CONTROL);
         for is_showing in [false, true] {
             assert_eq!(
-                ComposingKeyIntent::intent(&chord, true, is_showing, &bindings, PLATFORM),
+                ComposingKeyIntent::intent(
+                    &chord,
+                    composing_state(true),
+                    is_showing,
+                    &bindings,
+                    PLATFORM
+                ),
                 ComposingKeyIntent::CommitAsTyped,
                 "window up: {is_showing}"
             );
@@ -1918,11 +2050,17 @@ mod tests {
         bindings.is_candidate_window_enabled = false;
         let down = KeyEventSnapshot::navigation(NavigationKey::DownArrow, KeyModifiers::NONE);
         assert_eq!(
-            ComposingKeyIntent::intent(&down, true, false, &bindings, PLATFORM),
+            ComposingKeyIntent::intent(&down, composing_state(true), false, &bindings, PLATFORM),
             ComposingKeyIntent::CommitThenPassThrough
         );
         assert_eq!(
-            ComposingKeyIntent::intent(&text("]"), true, false, &bindings, PLATFORM),
+            ComposingKeyIntent::intent(
+                &text("]"),
+                composing_state(true),
+                false,
+                &bindings,
+                PLATFORM
+            ),
             ComposingKeyIntent::CommitThenPassThrough
         );
         // A navigation row rebound onto another key follows it.
@@ -1938,12 +2076,12 @@ mod tests {
         rebound.input_mode = InputMode::Tps;
         let chord = KeyEventSnapshot::chord(None, "'", KeyModifiers::CONTROL);
         assert_eq!(
-            ComposingKeyIntent::intent(&chord, true, false, &rebound, PLATFORM),
+            ComposingKeyIntent::intent(&chord, composing_state(true), false, &rebound, PLATFORM),
             ComposingKeyIntent::OpenCandidates
         );
         rebound.is_candidate_window_enabled = false;
         assert_eq!(
-            ComposingKeyIntent::intent(&chord, true, false, &rebound, PLATFORM),
+            ComposingKeyIntent::intent(&chord, composing_state(true), false, &rebound, PLATFORM),
             ComposingKeyIntent::CommitThenPassThrough
         );
     }
@@ -2034,7 +2172,7 @@ mod tests {
         let mut bindings = ComposingKeyBindings::resolve(&BTreeMap::new(), ToneInputScheme::Telex);
         bindings.input_mode = InputMode::Tps;
         let classify = |key: &KeyEventSnapshot| {
-            ComposingKeyIntent::intent(key, true, true, &bindings, PLATFORM)
+            ComposingKeyIntent::intent(key, composing_state(true), true, &bindings, PLATFORM)
         };
         assert_eq!(
             classify(&text("f")),
@@ -2091,13 +2229,269 @@ mod tests {
         let mut alt_enter = KeyEventSnapshot::text("\r", KeyModifiers::ALT);
         alt_enter.is_named_special_key = true;
         assert_eq!(
-            ComposingKeyIntent::intent(&alt_enter, true, true, &bindings, PLATFORM),
+            ComposingKeyIntent::intent(
+                &alt_enter,
+                composing_state(true),
+                true,
+                &bindings,
+                PLATFORM
+            ),
             ComposingKeyIntent::CommitAlternateScript
         );
         bindings.input_mode = InputMode::Tps;
         assert_eq!(
-            ComposingKeyIntent::intent(&alt_enter, true, true, &bindings, PLATFORM),
+            ComposingKeyIntent::intent(
+                &alt_enter,
+                composing_state(true),
+                true,
+                &bindings,
+                PLATFORM
+            ),
             ComposingKeyIntent::CommitThenPassThrough
+        );
+    }
+
+    #[test]
+    fn under_tps_hyphen_only_commits_and_passes_arrows_like_tl_and_poj() {
+        let mut window_on = tps_bindings();
+        window_on.is_candidate_window_enabled = true;
+        let mut window_off = tps_bindings();
+        window_off.is_candidate_window_enabled = false;
+
+        // Plain arrows and paging keys commit and pass through (window ON or OFF).
+        for nav in [
+            NavigationKey::LeftArrow,
+            NavigationKey::RightArrow,
+            NavigationKey::UpArrow,
+            NavigationKey::DownArrow,
+            NavigationKey::PageUp,
+            NavigationKey::PageDown,
+        ] {
+            let key = KeyEventSnapshot::navigation(nav, KeyModifiers::NONE);
+            for bindings in [&window_on, &window_off] {
+                assert_eq!(
+                    ComposingKeyIntent::intent(
+                        &key,
+                        ComposingState::HyphenOnly,
+                        false,
+                        bindings,
+                        PLATFORM
+                    ),
+                    ComposingKeyIntent::CommitThenPassThrough,
+                    "{nav:?} window={}",
+                    bindings.is_candidate_window_enabled
+                );
+            }
+        }
+
+        // Tab, Shift+Tab, and Enter commit and pass through with window ON, and commit with window OFF.
+        let mut enter = text("\r");
+        enter.is_named_special_key = true;
+        let mut tab = text("\t");
+        tab.is_named_special_key = true;
+        let shift_tab = KeyEventSnapshot {
+            modifiers: KeyModifiers::SHIFT,
+            ..tab.clone()
+        };
+        for key in [&enter, &tab, &shift_tab] {
+            assert_eq!(
+                ComposingKeyIntent::intent(
+                    key,
+                    ComposingState::HyphenOnly,
+                    false,
+                    &window_on,
+                    PLATFORM
+                ),
+                ComposingKeyIntent::CommitThenPassThrough,
+                "{key:?}"
+            );
+            assert_eq!(
+                ComposingKeyIntent::intent(
+                    key,
+                    ComposingState::HyphenOnly,
+                    false,
+                    &window_off,
+                    PLATFORM
+                ),
+                ComposingKeyIntent::Commit,
+                "{key:?} window off"
+            );
+        }
+
+        // `[` and `]` commit and insert with window ON, and commit with window OFF.
+        for bracket in ["[", "]"] {
+            let key = text(bracket);
+            assert_eq!(
+                ComposingKeyIntent::intent(
+                    &key,
+                    ComposingState::HyphenOnly,
+                    false,
+                    &window_on,
+                    PLATFORM
+                ),
+                ComposingKeyIntent::CommitThenInsert(bracket.into()),
+                "{bracket}"
+            );
+            assert_eq!(
+                ComposingKeyIntent::intent(
+                    &key,
+                    ComposingState::HyphenOnly,
+                    false,
+                    &window_off,
+                    PLATFORM
+                ),
+                ComposingKeyIntent::Commit,
+                "{bracket} window off"
+            );
+        }
+
+        // Shift+Enter commits.
+        let shift_enter = KeyEventSnapshot {
+            modifiers: KeyModifiers::SHIFT,
+            ..enter.clone()
+        };
+        for bindings in [&window_on, &window_off] {
+            assert_eq!(
+                ComposingKeyIntent::intent(
+                    &shift_enter,
+                    ComposingState::HyphenOnly,
+                    false,
+                    bindings,
+                    PLATFORM
+                ),
+                ComposingKeyIntent::Commit
+            );
+        }
+
+        // Bare Space commits `"- "` directly (window ON/OFF, or even if rebound).
+        let space = text(" ");
+        for bindings in [&window_on, &window_off] {
+            assert_eq!(
+                ComposingKeyIntent::intent(
+                    &space,
+                    ComposingState::HyphenOnly,
+                    false,
+                    bindings,
+                    PLATFORM
+                ),
+                ComposingKeyIntent::CommitThenInsert(" ".into())
+            );
+        }
+        let mut stored = BTreeMap::new();
+        stored.insert(
+            (ComposingAction::PageForward, ChordField::First),
+            Some(ComposingKeyChord::make(Some(" "), KeyModifiers::NONE, PLATFORM).unwrap()),
+        );
+        let mut rebound = ComposingKeyBindings::resolve(&stored, ToneInputScheme::Standard);
+        rebound.input_mode = InputMode::Tps;
+        assert_eq!(
+            ComposingKeyIntent::intent(
+                &space,
+                ComposingState::HyphenOnly,
+                false,
+                &rebound,
+                PLATFORM
+            ),
+            ComposingKeyIntent::CommitThenInsert(" ".into())
+        );
+
+        // Layout keys (`=`, `e`, `1`, `4`, `,`) still type TPS glyphs.
+        for (raw, glyph) in [
+            ("=", "-"),
+            ("e", "ㄍ"),
+            ("1", "ㄅ"),
+            ("4", "\u{02cb}"),
+            (",", "ㄝ"),
+        ] {
+            assert_eq!(
+                ComposingKeyIntent::intent(
+                    &text(raw),
+                    ComposingState::HyphenOnly,
+                    false,
+                    &window_on,
+                    PLATFORM
+                ),
+                ComposingKeyIntent::TpsKey(glyph.into()),
+                "{raw}"
+            );
+        }
+
+        // Backspace and Escape still edit/cancel.
+        assert_eq!(
+            ComposingKeyIntent::intent(
+                &text("\u{8}"),
+                ComposingState::HyphenOnly,
+                false,
+                &window_on,
+                PLATFORM
+            ),
+            ComposingKeyIntent::DeleteBackward
+        );
+        assert_eq!(
+            ComposingKeyIntent::intent(
+                &text("\u{1b}"),
+                ComposingState::HyphenOnly,
+                false,
+                &window_on,
+                PLATFORM
+            ),
+            ComposingKeyIntent::Cancel
+        );
+
+        // Under TL and POJ, HyphenOnly matches Composing with no candidate window.
+        for mode in [InputMode::Tl, InputMode::Poj] {
+            let mut bindings = ComposingKeyBindings::default();
+            bindings.input_mode = mode;
+            let probe_keys = [
+                KeyEventSnapshot::navigation(NavigationKey::LeftArrow, KeyModifiers::NONE),
+                KeyEventSnapshot::navigation(NavigationKey::RightArrow, KeyModifiers::NONE),
+                KeyEventSnapshot::navigation(NavigationKey::DownArrow, KeyModifiers::NONE),
+                space.clone(),
+                enter.clone(),
+                shift_enter.clone(),
+                text("["),
+                text("]"),
+                tab.clone(),
+                text("a"),
+                text("-"),
+                text("\u{8}"),
+                text("\u{1b}"),
+            ];
+            for key in &probe_keys {
+                assert_eq!(
+                    ComposingKeyIntent::intent(
+                        key,
+                        ComposingState::HyphenOnly,
+                        false,
+                        &bindings,
+                        PLATFORM
+                    ),
+                    ComposingKeyIntent::intent(
+                        key,
+                        ComposingState::Composing,
+                        false,
+                        &bindings,
+                        PLATFORM
+                    ),
+                    "{mode:?} {key:?}"
+                );
+            }
+        }
+
+        // Idle with a candidate list still showing (macOS lifecycle commit before window close)
+        // preserves slot selection rather than falling back to idle text.
+        assert_eq!(
+            ComposingKeyIntent::intent(
+                &text("q"),
+                ComposingState::Idle,
+                true,
+                &ComposingKeyBindings::default(),
+                PLATFORM
+            ),
+            ComposingKeyIntent::SelectCandidateSlot {
+                slot: 0,
+                flip: false
+            }
         );
     }
 }

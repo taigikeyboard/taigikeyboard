@@ -19,7 +19,7 @@ use super::presentation::{leads_with_literal_roman, presentation, PresentedCandi
 use crate::engine::{
     self, CommitContinuousArgs, ComposingTransition, ContinuousCandidate, Effect, RequestStamp,
 };
-use crate::keys::CaretDirection;
+use crate::keys::{CaretDirection, ComposingState};
 use crate::settings::{EngineSettings, InputMode, SettingsProvider};
 
 /// Writes the engine's document effects into the client that is currently
@@ -132,6 +132,26 @@ impl ComposingManager {
 
     pub fn composition_opens_with_hyphen(&self) -> bool {
         self.is_composing && self.composition_opens_with_hyphen
+    }
+
+    /// Whether the active composition consists exclusively of typed ASCII
+    /// hyphens (`"-"`, `"--"`, …) with nothing nailed before them (§21).
+    pub fn is_hyphen_only(&self) -> bool {
+        self.is_composing
+            && !self.raw_input.is_empty()
+            && self.raw_input == self.display_text
+            && self.raw_input.bytes().all(|b| b == b'-')
+    }
+
+    /// The composition state the key classifier reads.
+    pub fn composing_state(&self) -> ComposingState {
+        if !self.is_composing {
+            ComposingState::Idle
+        } else if self.is_hyphen_only() {
+            ComposingState::HyphenOnly
+        } else {
+            ComposingState::Composing
+        }
     }
 
     pub fn generation(&self) -> u64 {

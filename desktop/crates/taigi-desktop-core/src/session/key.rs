@@ -23,8 +23,8 @@ use crate::composing::{
 };
 use crate::engine::Effect;
 use crate::keys::{
-    CandidateNavigation, ComposingKeyBindings, ComposingKeyIntent, KeyEventSnapshot,
-    ShortcutAction, SymbolPickerIntent,
+    CandidateNavigation, ComposingKeyBindings, ComposingKeyIntent, ComposingState,
+    KeyEventSnapshot, ShortcutAction, SymbolPickerIntent,
 };
 use crate::runtime::DesktopRuntime;
 use crate::settings::{keys, SettingsDocument};
@@ -162,11 +162,12 @@ pub fn process_key(
         state.is_table_shown = false;
     }
     commit_left_by_mode_change(runtime, token, state, &settings, &bindings, &mut emits);
-    let is_composing = self::is_composing(runtime, token);
+    let composing_state = composing_state(runtime, token);
+    let is_composing = composing_state.is_composing();
     let is_showing_candidates = !state.candidates.is_empty();
     let intent = ComposingKeyIntent::intent(
         snapshot,
-        is_composing,
+        composing_state,
         is_showing_candidates,
         &bindings,
         runtime.platform(),
@@ -380,15 +381,22 @@ pub fn toggle_language_mode(
 /// Whether `token`'s engine is mid-composition, read without bringing the
 /// runtime up and without waiting on a held lock.
 pub fn is_composing(runtime: &DesktopRuntime, token: ContextToken) -> bool {
+    composing_state(runtime, token).is_composing()
+}
+
+/// The composition state `token`'s engine holds, read without bringing the
+/// runtime up and without waiting on a held lock.
+fn composing_state(runtime: &DesktopRuntime, token: ContextToken) -> ComposingState {
     runtime
         .coordinator_if_built()
         .and_then(|coordinator| {
-            coordinator
-                .try_lock()
-                .ok()
-                .and_then(|guard| guard.manager_ref(token).map(ComposingManager::is_composing))
+            coordinator.try_lock().ok().and_then(|guard| {
+                guard
+                    .manager_ref(token)
+                    .map(ComposingManager::composing_state)
+            })
         })
-        .unwrap_or(false)
+        .unwrap_or(ComposingState::Idle)
 }
 
 /// The commit the picker chord runs before it opens: what is highlighted
