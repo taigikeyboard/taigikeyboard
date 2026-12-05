@@ -32,6 +32,7 @@ struct SettingsSelectionOverlay: View {
     @State private var syllableSeparator: SyllableSeparator
     @State private var isTpsOrMappedToER: Bool
     @State private var isGlobeKeyEnabled: Bool
+    @State private var splitKeyboardMode: SplitKeyboardMode
 
     /// Prevents auto-dismiss during initial onAppear sync
     @State private var isReady = false
@@ -80,6 +81,7 @@ struct SettingsSelectionOverlay: View {
         _syllableSeparator = State(initialValue: s.syllableSeparator)
         _isTpsOrMappedToER = State(initialValue: s.isTpsOrMappedToER)
         _isGlobeKeyEnabled = State(initialValue: s.isGlobeKeyEnabled)
+        _splitKeyboardMode = State(initialValue: s.splitKeyboardMode)
     }
 
     var body: some View {
@@ -141,6 +143,13 @@ struct SettingsSelectionOverlay: View {
                     settingsToggle(lang.string(.settingsGlobeKey), isOn: $isGlobeKeyEnabled) {
                         SharedSettings.shared.isGlobeKeyEnabled = $0
                     }
+                    // The write posts `UserDefaults.didChangeNotification` in this process too, so
+                    // `syncSettings()` re-renders split / whole rows (`refreshSplitKeyboardIfNeeded()`).
+                    menuPickerRow(
+                        lang.string(.settingsSplitKeyboard),
+                        selection: $splitKeyboardMode,
+                        options: SplitKeyboardMode.allCases.map { ($0, lang.string($0.displayNameKey)) },
+                    ) { SharedSettings.shared.splitKeyboardMode = $0 }
 
                     sectionHeader(lang.string(.settingsPojMode))
                     settingsToggle(lang.string(.settingsDoubleTapOO), isOn: $isDoubleTapOOEnabled) {
@@ -199,6 +208,7 @@ struct SettingsSelectionOverlay: View {
             syllableSeparator = s.syllableSeparator
             isTpsOrMappedToER = s.isTpsOrMappedToER
             isGlobeKeyEnabled = s.isGlobeKeyEnabled
+            splitKeyboardMode = s.splitKeyboardMode
             isReady = true
         }
     }

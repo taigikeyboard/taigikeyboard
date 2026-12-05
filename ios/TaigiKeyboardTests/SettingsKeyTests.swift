@@ -111,6 +111,7 @@ final class SettingsKeyTests: XCTestCase {
         XCTAssertEqual(settings.inputMode, .tl)
         XCTAssertEqual(settings.keyboardLayoutType, .phahTaigi)
         XCTAssertEqual(settings.fontType, .system)
+        XCTAssertEqual(settings.splitKeyboardMode, .never)
         XCTAssertTrue(settings.isDoubleTapOOEnabled)
         XCTAssertTrue(settings.isDoubleTapNNEnabled)
         // Hanji-first out of the box (USER 2026-09-18), on every platform.
@@ -155,6 +156,19 @@ final class SettingsKeyTests: XCTestCase {
         XCTAssertFalse(settings.isFullAccessEnabled, "Descriptor default (false) applies to absent key")
         settings.isFullAccessEnabled = true
         XCTAssertTrue(settings.isFullAccessEnabled)
+    }
+
+    func test_splitKeyboardMode_defaultsToNeverAndRoundTrips() {
+        let settings = SharedSettings(userDefaults: defaults)
+
+        // Off until the user turns it on.
+        XCTAssertEqual(settings.splitKeyboardMode, .never)
+        settings.splitKeyboardMode = .automatic
+        XCTAssertEqual(settings.splitKeyboardMode, .automatic)
+        XCTAssertEqual(defaults.string(forKey: "splitKeyboardMode"), "automatic")
+        // A value from a newer build falls back to the default.
+        defaults.set("sometimes", forKey: "splitKeyboardMode")
+        XCTAssertEqual(settings.splitKeyboardMode, .never)
     }
 
     // MARK: - Globe key (device-aware default)
@@ -243,6 +257,7 @@ final class SettingsKeyTests: XCTestCase {
         settings.inputMode = .poj
         settings.keyboardLayoutType = .qwerty
         settings.fontType = .system
+        settings.splitKeyboardMode = .always
 
         // App UI display language (String descriptor).
         settings.displayLanguage = DisplayLanguage.tailo.tag
@@ -252,6 +267,7 @@ final class SettingsKeyTests: XCTestCase {
         XCTAssertEqual(settings.inputMode, .tl)
         XCTAssertEqual(settings.keyboardLayoutType, .phahTaigi)
         XCTAssertEqual(settings.fontType, .system)
+        XCTAssertEqual(settings.splitKeyboardMode, .never)
         XCTAssertEqual(settings.displayLanguage, DisplayLanguage.defaultTag)
         XCTAssertTrue(settings.isDoubleTapOOEnabled)
         XCTAssertTrue(settings.isDoubleTapNNEnabled)

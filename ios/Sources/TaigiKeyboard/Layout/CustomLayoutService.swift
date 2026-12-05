@@ -1,3 +1,4 @@
+import CoreGraphics
 import KeyboardKit
 
 private let layoutLogger = DebugLogger(category: "CustomLayoutService")
@@ -8,9 +9,13 @@ class CustomLayoutService {
     /// Builds the keyboard layout for `context`. A nil `appearance` resolves the globally selected
     /// theme's appearance (what the keyboard extension uses); the appearance editor's preview passes
     /// a draft `ThemeAppearance` so row height / corner follow it without writing to SharedSettings.
+    /// A `splitGapFraction` breaks every row into two halves around a gap that share of the width
+    /// (`SplitKeyboardLayout`); the keyboard extension decides it from `SplitKeyboardMode`,
+    /// previews leave it nil (whole rows).
     func keyboardLayout(
         for context: KeyboardContext,
         appearance: ThemeAppearance? = nil,
+        splitGapFraction: CGFloat? = nil,
     ) -> KeyboardLayout {
         var config = KeyboardLayoutConfiguration.standard(for: context)
         // Layout geometry follows the active (or draft) theme (per-theme key height /
@@ -19,10 +24,10 @@ class CustomLayoutService {
         let appearance = appearance ?? SharedSettings.shared.resolvedAppearance(for: context.colorScheme)
         config.rowHeight *= (0.87 * appearance.keyHeightScale)
         config.buttonCornerRadius = appearance.keyCornerRadius
-        let converter = LayoutConverter(context: context, config: config)
+        let converter = LayoutConverter(context: context, config: config, splitGapFraction: splitGapFraction)
         let keyDefs = selectLayout(for: context)
 
-        layoutLogger.debug("[LAYOUT] keyboardType=\(String(describing: context.keyboardType)) rows=\(keyDefs.count)")
+        layoutLogger.debug("[LAYOUT] keyboardType=\(String(describing: context.keyboardType)) rows=\(keyDefs.count) splitGap=\(splitGapFraction.map { "\($0)" } ?? "none")")
 
         return converter.convert(keyDefs)
     }

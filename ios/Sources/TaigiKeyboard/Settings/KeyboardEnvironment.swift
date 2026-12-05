@@ -36,6 +36,8 @@ protocol KeyboardEnvironment: AnyObject {
     var activeCustomLayout: CustomLayout? { get }
     // Live read (not in the snapshot): a toolbar pick re-renders through KeyboardContext.objectWillChange.
     var oneHandedMode: OneHandedMode { get }
+    // Live read: the controller re-evaluates it on every size change and settings sync.
+    var splitKeyboardMode: SplitKeyboardMode { get }
 
     /// App Group `UserDefaults` used as the notification filter for
     /// `UserDefaults.didChangeNotification`. The controller observes changes

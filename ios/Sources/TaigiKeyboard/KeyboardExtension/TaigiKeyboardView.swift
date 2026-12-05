@@ -21,6 +21,9 @@ struct TaigiKeyboardView: View {
     let onTranslateToggle: () -> Void
     let onCandidateDisplayModeChange: (CandidateDisplayMode) -> Void
     var initialInputMode: InputMode?
+    /// The layout's rows are split (`SplitKeyboardLayout`). One-handed docking is off meanwhile:
+    /// the halves already sit at the edges.
+    var isSplit: Bool
 
     @StateObject private var expandState = CandidateExpandState()
     @State private var currentInputMode: InputMode
@@ -47,6 +50,7 @@ struct TaigiKeyboardView: View {
         onTranslateToggle: @escaping () -> Void,
         onCandidateDisplayModeChange: @escaping (CandidateDisplayMode) -> Void,
         initialInputMode: InputMode? = nil,
+        isSplit: Bool = false,
     ) {
         self.settings = settings
         self.services = services
@@ -61,6 +65,7 @@ struct TaigiKeyboardView: View {
         self.onTranslateToggle = onTranslateToggle
         self.onCandidateDisplayModeChange = onCandidateDisplayModeChange
         self.initialInputMode = initialInputMode
+        self.isSplit = isSplit
         _currentInputMode = State(initialValue: settings.inputMode)
     }
 
@@ -120,7 +125,8 @@ struct TaigiKeyboardView: View {
         // gradient) owns the whole keyboard + candidate-bar surface and paints it itself.
         let useLiquidGlassBg = keyboardContext.isLiquidGlassEnabled && colors.background == nil
         let isTPSLayout = p.settings.keyboardLayoutType == .tps
-        let oneHandedMode = settings.oneHandedMode
+        // A split keyboard ignores the stored one-handed side (kept for when it is whole again).
+        let oneHandedMode: OneHandedMode = isSplit ? .off : settings.oneHandedMode
 
         keyboardWithOverlays(
             p: p,
@@ -402,6 +408,9 @@ struct TaigiKeyboardView: View {
             },
         )
         .keyboardButtonStyle { params in
+            // The split keyboard's gap is a `.none` item: keep KeyboardKit's invisible style, or
+            // the theme's shadow below would draw a key there.
+            guard params.action != .none else { return params.standardStyle() }
             var style = params.standardStyle()
             style.keyboardFont = p.font.buttonKeyboardFont(for: params.action)
             style.cornerRadius = p.settings.keyCornerRadius
