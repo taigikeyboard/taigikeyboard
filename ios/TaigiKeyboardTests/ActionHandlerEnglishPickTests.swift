@@ -107,9 +107,9 @@ final class ActionHandlerEnglishPickTests: XCTestCase {
         )
     }
 
-    /// A picked word comes with its space: Space right after it adds no second one,
+    /// A swiped or picked word comes with its space: Space right after it adds no second one,
     /// whatever the spacing settings say.
-    func testSpaceTakesOwnAutoSpace_afterAPickedWord() {
+    func testSpaceTakesOwnAutoSpace_afterASwipedOrPickedWord() {
         XCTAssertTrue(spaceTakesOwnAutoSpace())
         XCTAssertTrue(spaceTakesOwnAutoSpace(before: "hello, "), "the space a punctuation swap put back")
     }
@@ -179,6 +179,31 @@ final class ActionHandlerEnglishPickTests: XCTestCase {
             reported: reported,
             after: ActionHandler.EnglishBackspaceEdit(deleting: count, from: before, inserting: inserted),
         )
+    }
+
+    /// A word swiped at the start of the text and taken back by Backspace: the host reports
+    /// no text (or still the word) right after, and Shift must come back for the next word.
+    func testCaseAfterBackspace_swipedWordTakenBackAtTheStart_capitalises() {
+        let swiped = SwipedText.written(word: "Hello", hasLeadingSpace: false, hasTrailingSpace: true)
+        XCTAssertEqual(swiped.documentDeleteCount(textBeforeCaret: "Hello "), 6)
+
+        for reported in [nil, "Hello "] as [String?] {
+            let text = textAfterBackspace(reported: reported, deleting: 6, from: "Hello ")
+            XCTAssertEqual(text, "")
+            XCTAssertTrue(startsCapitalized(text))
+        }
+    }
+
+    func testCaseAfterBackspace_swipedWordTakenBackAfterASentence_capitalises() {
+        let text = textAfterBackspace(reported: "Done. Hello ", deleting: 6, from: "Done. Hello ")
+        XCTAssertEqual(text, "Done. ")
+        XCTAssertTrue(startsCapitalized(text))
+    }
+
+    func testCaseAfterBackspace_swipedWordTakenBackMidSentence_staysLowerCase() {
+        let text = textAfterBackspace(reported: nil, deleting: 6, from: "I said hello ")
+        XCTAssertEqual(text, "I said ")
+        XCTAssertFalse(startsCapitalized(text))
     }
 
     /// A plain Backspace: the last letter of the text goes, so the field is empty again.

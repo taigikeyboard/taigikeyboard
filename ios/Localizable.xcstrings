@@ -4357,6 +4357,42 @@
         }
       }
     },
+    "i18n_settings_swipeTyping": {
+      "comment": "Toggle label (default off): experimental swipe typing, slide one finger across the letter keys instead of tapping them; the path is decoded into a whole word on the Tâi-lô, POJ and English keyboards. iOS only. TL/POJ from the bundled dictionary (滑 ku̍t, 拍字 phah-jī as in feedbackSectionTitle, 試驗 tshì-giām); Taigi wording pending maintainer review.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Swipe Typing (experimental)"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "なぞり入力（試験的）"
+          }
+        }
+      }
+    },
+    "i18n_settings_swipeTypingInfo": {
+      "comment": "Help text for the Swipe Typing toggle: the swipe types the whole word closest to the path (Tâi-lô, POJ and English keyboards, not TPS), other guesses go to the candidate strip, and Backspace right after the swipe deletes the whole word; swipe is most stable in English and still an early alpha on the Tâi-lô and POJ keyboards. TL/POJ from the bundled dictionary (指頭仔 tsíng-thâu-á, 字母 jī-bó, 滑 ku̍t, 規个 kui-ê, 別个 pa̍t-ê, 出現 tshut-hiān, 刣掉 thâi-tiāu, 穩定 ún-tīng, 猶閣 iáu-koh, 早期 tsá-kî) and this file (候選詞列 as in englishNextWordInfo, 台羅 and 白話字 as in the input mode names); pending maintainer review.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Experimental: slide a finger across the letter keys of the Tâi-lô, Pe̍h-ōe-jī or English keyboard to type a whole word, with the other guesses in the suggestion bar. Backspace right after the swipe takes the whole word back. Swipe works best in English; on the Tâi-lô and Pe̍h-ōe-jī keyboards it is still an early alpha."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "試験的な機能：台羅・白話字・英語キーボードの文字キーを指でなぞると単語をまとめて入力し、ほかの候補は候補バーに表示します。直後にバックスペースを押すと、その単語をまとめて削除します。英語では比較的安定していますが、台羅・白話字キーボードではまだ初期のアルファ版です。"
+          }
+        }
+      }
+    },
     "i18n_settings_syllableSeparator": {
       "comment": "Picker label: how candidate / committed romanization separates syllables — the dictionary hyphen, a space, or nothing (tâi-uân / tâi uân / tâiuân); the neutral-tone -- becomes · under Space and None. Options: desktop.telexGuideHyphen, settings.syllableSeparatorSpace, settings.syllableSeparatorNone. All five platforms (host settings) plus the mobile keyboard settings overlay.",
       "extractionState": "manual",

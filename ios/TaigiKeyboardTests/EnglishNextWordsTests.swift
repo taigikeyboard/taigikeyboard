@@ -162,4 +162,28 @@ final class EnglishNextWordsTests: XCTestCase {
         XCTAssertEqual(corrections, [])
         XCTAssertEqual(strip("This is the best ", nextWords: EnglishNextWords.read(from: .main)), ["of", "to", "in"])
     }
+
+    /// `This is the best ` swiped: `best` and its best alternative stay, the next words follow,
+    /// each tapped through its own path.
+    func testBundledList_afterASwipedWord_theNextWordsFollowTheBestAlternative() {
+        let next = strip("This is the best ", nextWords: EnglishNextWords.read(from: .main))
+        let swiped = EnglishAutocompleteService.swipeStrip(
+            word: "best",
+            alternatives: ["breast", "beat", "jersey"],
+            nextWords: next,
+        )
+
+        XCTAssertEqual(swiped.map(\.text), ["best", "breast", "of", "to"])
+        XCTAssertEqual(swiped[1].additionalInfo[EnglishWordEdit.wordInfoKey], "best", "replaces the swiped word")
+        XCTAssertEqual(swiped[2].additionalInfo[EnglishWordEdit.previousWordInfoKey], "best", "written after it")
+        XCTAssertEqual(
+            EnglishAutocompleteService.swipeStrip(
+                word: "best",
+                alternatives: ["breast", "beat", "jersey"],
+                nextWords: strip("This is the best ", isEnabled: false, nextWords: EnglishNextWords.read(from: .main)),
+            ).map(\.text),
+            ["best", "breast", "beat", "jersey"],
+            "setting off: every alternative",
+        )
+    }
 }

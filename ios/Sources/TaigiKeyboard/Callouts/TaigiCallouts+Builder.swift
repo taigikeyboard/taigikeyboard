@@ -7,9 +7,17 @@
 import Foundation
 import KeyboardKit
 
+extension TaigiCallouts {
+    /// Set while a touch is a swipe across the letter keys (`ActionHandler.beginSwipeTyping()`);
+    /// main thread only. The builder below is a static closure with no handler to ask.
+    static var isSwipeTypingActive = false
+}
+
 public extension TaigiCallouts {
     /// Long-press callout builder: custom layout list → layout-specific → symbol → tone variations
     static let taigiCalloutActions: KeyboardCalloutActions.Builder = { params in
+        // A swipe across the letter keys is under way: its start key opens no callout.
+        guard !TaigiCallouts.isSwipeTypingActive else { return [] }
         guard case let .character(char) = params.action else {
             return KeyboardCalloutActions.english.actions(for: params.action)
         }

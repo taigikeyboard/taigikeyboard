@@ -1,5 +1,5 @@
-// Pins what a punctuation mark does with the space the keyboard wrote itself after a word (an
-// English pick, a Taigi candidate or prediction under Auto-Space): the
+// Pins what a punctuation mark does with the space the keyboard wrote itself after a word (a
+// swiped English word, an English pick, a Taigi candidate or prediction under Auto-Space): the
 // mark goes onto the word, and which arm lets it. A space the user typed is never armed, so it is
 // never taken. The engine's roster of marks is pinned in `phonetics::punctuation`.
 
@@ -76,7 +76,7 @@ final class ActionHandlerOwnSpaceTests: XCTestCase {
         XCTAssertFalse(ActionHandler.swapsOwnSpace(armedBy: nil, isCandidateSpacingOn: false))
     }
 
-    /// The space after a picked English word asked no setting and asks none for its
+    /// The space after a swiped or picked English word asked no setting and asks none for its
     /// swap, in whatever mode the mark is typed: a flick to a Taigi mode in between (where
     /// Auto-Space is off by default) used to leave `have ？`.
     func testSwapsOwnSpace_englishArmAsksNoSetting() {

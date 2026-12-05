@@ -42,6 +42,8 @@ protocol KeyboardEnvironment: AnyObject {
     // watches touches only then, and a flick in English goes back to the Taigi mode used last.
     var isSpaceFlickEnabled: Bool { get }
     var lastTaigiInputMode: InputMode { get }
+    // Live read: the keys publish their frames only while it is on, the controller watches touches only then.
+    var isSwipeTypingEnabled: Bool { get }
     // Live read: the English service asks it for every strip it builds after a finished word.
     var isEnglishNextWordEnabled: Bool { get }
 

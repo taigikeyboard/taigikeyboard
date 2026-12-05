@@ -2,8 +2,8 @@
 
 import Foundation
 
-/// The common English words and how common each is, read from the bundled English word list
-/// (`swipe_words_english.txt`, about 12 000 words; `ios/tools/build_swipe_lexicons.py`).
+/// The common English words and how common each is, read from the list swipe typing decodes
+/// with (`swipe_words_english.txt`, about 12 000 words; `ios/tools/build_swipe_lexicons.py`).
 ///
 /// `UITextChecker` knows which words exist but not which are likely: its guesses come without
 /// a frequency and only for a whole word. This list adds the likely words a slip of a finger

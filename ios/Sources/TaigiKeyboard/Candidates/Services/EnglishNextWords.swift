@@ -4,7 +4,7 @@ import Foundation
 
 /// The words that most often follow each common English word, read from `english_next_words.txt`
 /// (`ios/tools/build_swipe_lexicons.py`, from the SymSpell English bigram dictionary; about
-/// 10 500 words of the English word list, `EnglishWordFrequencies`, with up to five next words each).
+/// 10 500 words of the swipe list, `EnglishWordFrequencies`, with up to five next words each).
 ///
 /// The strip offers them after a finished word and its space (`EnglishAutocompleteService`), as
 /// the system keyboard does: `best ` → `of`, `to`, `in`. A word the list does not hold gets

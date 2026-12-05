@@ -191,7 +191,7 @@ final class EnglishWordFrequenciesTests: XCTestCase {
 
     // MARK: - Bundled list
 
-    /// The list is a resource of the app the tests are hosted in.
+    /// The list is a resource of the app the tests are hosted in, shared with swipe typing.
     func testBundledList_offersTheLikelyWordForACommonTypo() {
         let bundled = EnglishWordFrequencies.read(from: .main)
 
