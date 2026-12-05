@@ -31,10 +31,9 @@
 #      extension), output `<package>_version` and `<package>_sha256` in Actions
 #      — the arguments of `chrome-web-store.sh submit <package>`, which the
 #      workflow runs after the cask; by hand it prints that command instead
-#   7. in Actions, output `version` and `release_url` for the workflow's
-#      status report on Discord, and `announcement` — the #announcements post
-#      (each platform announced, the website's download link) a later step
-#      sends; by hand it prints that text instead
+#   7. in Actions, output `announcement` — the #announcements post (each
+#      platform announced, the website's download link) a later step sends;
+#      by hand it prints that text instead
 #
 # It runs anywhere with `gh`, `curl`, `python3`, the AWS CLI and the three R2_*
 # credentials (`require_r2`) — everything it needs is on the release.
@@ -257,7 +256,6 @@ done
 announcement+=$'\n\n'"Download: $website_download_url"
 
 if [[ -n "${GITHUB_OUTPUT:-}" ]]; then
-    printf 'version=%s\nrelease_url=%s\n' "$SHORT_VERSION" "$RELEASE_PAGE_URL" >> "$GITHUB_OUTPUT"
     printf 'announcement<<ANNOUNCEMENT_EOF\n%s\nANNOUNCEMENT_EOF\n' "$announcement" >> "$GITHUB_OUTPUT"
 fi
 

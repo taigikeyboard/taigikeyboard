@@ -16,8 +16,8 @@ name: Desktop announce
 # submit — the package only, never the listing). Once the website is live the
 # release is posted to #announcements (each platform, the website's download
 # link) — on the first attempt of the publish-fired run, or a dispatch with
-# `post_announcement`, so a re-run never posts twice; at the end #pr gets the
-# status report: the cask audited, each store submission, the announcement post.
+# `post_announcement`, so a re-run never posts twice. A failed run posts to
+# #ci-alerts (ci-alerts.yml); a successful one posts nothing else.
 #
 # `make desktop-announce` runs the identical script locally — for a re-run after
 # a failure here, or when the token below has expired; it prints the
@@ -79,11 +79,6 @@ jobs:
     outputs:
       macos_version: ${{ steps.announce.outputs.macos_version }}
       cask_bump: ${{ steps.cask.outcome }}
-      chromeos_store_state: ${{ steps.store.outputs.chromeos_store_state }}
-      extension_store_state: ${{ steps.extension-store.outputs.extension_store_state }}
-      version: ${{ steps.announce.outputs.version }}
-      release_url: ${{ steps.announce.outputs.release_url }}
-      announcement_post: ${{ steps.post.outcome }}
     steps:
       # For the cask bump. Minted before the checkout, so the App's key never
       # shares a job with repository code; only this homebrew-tap-contents
@@ -129,20 +124,6 @@ jobs:
             bash tools/release/announce-release.sh
           fi
 
-      # The public post, once: a re-run of this run (attempt 2+) or a plain
-      # dispatch skips it; `finish` reports the outcome. Only the webhook here,
-      # and a refused post never holds back the cask or the store steps.
-      - name: "Post to #announcements"
-        id: post
-        if: github.run_attempt == 1 && (github.event_name == 'release' || inputs.post_announcement)
-        continue-on-error: true
-        env:
-          DISCORD_BETA_WEBHOOK: ${{ secrets.DISCORD_BETA_WEBHOOK }}
-          ANNOUNCEMENT: ${{ steps.announce.outputs.announcement }}
-        run: |
-          source tools/release/lib/discord.sh
-          discord_post "$DISCORD_BETA_WEBHOOK" "$ANNOUNCEMENT"
-
       - name: Bump the cask
         id: cask
         if: steps.announce.outputs.macos_version != ''
@@ -172,7 +153,7 @@ jobs:
           create_credentials_file: false
           export_environment_variables: false
 
-      # Last, so a store failure (another version still in review) leaves the
+      # After the cask, so a store failure (another version still in review) leaves the
       # website and the cask done; a re-run of this workflow is idempotent.
       - name: Submit ChromeOS to the Chrome Web Store
         id: store
@@ -187,7 +168,7 @@ jobs:
 
       # Its own item, so a ChromeOS refusal (another ChromeOS version still in
       # review) does not hold it back; it still needs the token. The job then
-      # fails, so `finish` posts nothing and ci-alerts.yml reports the run.
+      # fails and ci-alerts.yml reports the run.
       - name: Submit the browser extension to the Chrome Web Store
         id: extension-store
         if: >-
@@ -200,6 +181,26 @@ jobs:
           EXTENSION_VERSION: ${{ steps.announce.outputs.extension_version }}
           EXTENSION_SHA256: ${{ steps.announce.outputs.extension_sha256 }}
         run: bash tools/release/chrome-web-store.sh submit extension "$EXTENSION_VERSION" "$EXTENSION_SHA256"
+
+      # The public post, once the website is live: a re-run of this run
+      # (attempt 2+) or a plain dispatch skips it. Last and behind
+      # `!cancelled()`, so a cask or store failure does not hold it back and a
+      # refused post never holds those back; a refused post fails the job, which
+      # ci-alerts.yml reports. Only the webhook here.
+      - name: "Post to #announcements"
+        if: >-
+          !cancelled() && steps.announce.outcome == 'success' &&
+          github.run_attempt == 1 &&
+          (github.event_name == 'release' || inputs.post_announcement)
+        env:
+          DISCORD_BETA_WEBHOOK: ${{ secrets.DISCORD_BETA_WEBHOOK }}
+          ANNOUNCEMENT: ${{ steps.announce.outputs.announcement }}
+        run: |
+          source tools/release/lib/discord.sh
+          discord_post "$DISCORD_BETA_WEBHOOK" "$ANNOUNCEMENT" || {
+            echo "::error::#announcements post refused — re-post with a dispatch: post_announcement=true"
+            exit 1
+          }
 
   # After the push, so a failure means the live cask is wrong: fix or revert
   # the tap commit by hand. No secret — brew runs code it downloads; the
@@ -230,53 +231,3 @@ jobs:
             exit 1
           }
           brew audit --cask --strict --online taigikeyboard/tap/taigikeyboard
-
-  # Runs only when the release is out: `announce` passed and the cask audit
-  # passed or was skipped (a release without a macOS `.pkg`; a cancelled audit
-  # is not a pass). `!cancelled()` keeps a skipped audit from skipping this job.
-  # A failed run is reported by ci-alerts.yml.
-  finish:
-    name: report to Discord
-    needs: [announce, cask-audit]
-    if: >-
-      !cancelled() && github.repository == 'taigikeyboard/taigikeyboard' &&
-      needs.announce.result == 'success' &&
-      contains(fromJSON('["success", "skipped"]'), needs.cask-audit.result)
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    permissions:
-      contents: read
-    env:
-      DISCORD_PR_WEBHOOK: ${{ secrets.DISCORD_PR_WEBHOOK }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-          sparse-checkout: tools/release
-
-      - name: Report the release
-        env:
-          ANNOUNCED_VERSION: ${{ needs.announce.outputs.version }}
-          RELEASE_URL: ${{ needs.announce.outputs.release_url }}
-          MACOS_VERSION: ${{ needs.announce.outputs.macos_version }}
-          STORE_STATE: ${{ needs.announce.outputs.chromeos_store_state }}
-          EXTENSION_STORE_STATE: ${{ needs.announce.outputs.extension_store_state }}
-          ANNOUNCEMENT_POST: ${{ needs.announce.outputs.announcement_post }}
-        run: |
-          message="Desktop $ANNOUNCED_VERSION published — $RELEASE_URL"
-          if [ -n "$MACOS_VERSION" ]; then
-            message="$message"$'\n'"- Homebrew cask $MACOS_VERSION (audit passed)"
-          fi
-          if [ -n "$STORE_STATE" ]; then
-            message="$message"$'\n'"- Chrome Web Store (ChromeOS): $STORE_STATE"
-          fi
-          if [ -n "$EXTENSION_STORE_STATE" ]; then
-            message="$message"$'\n'"- Chrome Web Store (extension): $EXTENSION_STORE_STATE"
-          fi
-          case "$ANNOUNCEMENT_POST" in
-            success) post="posted" ;;
-            skipped) post="not posted (a re-run or a plain dispatch; dispatch with post_announcement if it never went out)" ;;
-            *) post="FAILED — dispatch with post_announcement to retry" ;;
-          esac
-          message="$message"$'\n'"- #announcements: $post"
-          bash tools/release/desktop-train.sh notify "$message"

@@ -11,7 +11,6 @@
 #        desktop-train.sh check-assets   fail unless every platform is on the draft
 #        desktop-train.sh check-publish  decide stop / publish for this month's
 #                                        draft; fail unless it is complete and on main
-#        desktop-train.sh notify <text>  post to Discord (DISCORD_PR_WEBHOOK)
 #
 # `plan` holds no release secret: it runs `cargo update` (inside set-versions)
 # and pushes only a scratch branch, with GITHUB_TOKEN. The App token that moves
@@ -223,24 +222,19 @@ check_publish() {
 
 # The release object's names: `plan` and `check-publish` name this month's
 # version (a mid-month patch moves the tree past it); the other
-# steps read the version from the checkout (the release commit). `notify`
-# needs none: desktop-announce.yml's #pr status report runs it from a sparse checkout
-# of tools/release, which lacks the version files the library reads.
-if [[ "${1:-}" != notify ]]; then
-    SHORT_VERSION=""
-    case "${1:-}" in plan | check-publish) SHORT_VERSION="$(train_version)" ;; esac
-    # shellcheck source=lib/desktop-release.sh
-    source "$REPOSITORY_DIR/tools/release/lib/desktop-release.sh"
-fi
+# steps read the version from the checkout (the release commit).
+SHORT_VERSION=""
+case "${1:-}" in plan | check-publish) SHORT_VERSION="$(train_version)" ;; esac
+# shellcheck source=lib/desktop-release.sh
+source "$REPOSITORY_DIR/tools/release/lib/desktop-release.sh"
 
 case "${1:-}:$#" in
     plan:1) plan ;;
     draft:1) draft ;;
     check-assets:1) check_assets ;;
     check-publish:1) check_publish ;;
-    notify:2) notify "$2" ;;
     *)
-        echo "usage: desktop-train.sh plan | draft | check-assets | check-publish | notify <text>" >&2
+        echo "usage: desktop-train.sh plan | draft | check-assets | check-publish" >&2
         exit 2
         ;;
 esac

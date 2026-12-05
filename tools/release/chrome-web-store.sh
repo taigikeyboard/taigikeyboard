@@ -14,8 +14,7 @@
 #            fields stay as set in the Developer Dashboard. <sha256> is
 #            announce-release.sh's `<package>_sha256` — the digest of the zip it
 #            checked against the staged receipt and the R2 copy — so run this
-#            only after a successful announcement. `desktop-announce.yml` runs it;
-#            in Actions it writes `<package>_store_state` to $GITHUB_OUTPUT.
+#            only after a successful announcement. `desktop-announce.yml` runs it.
 #
 # Idempotent: a re-run finds the version already submitted or published and
 # stops. Refuses a downgrade, and a submission while another version is in
@@ -89,7 +88,6 @@ revision_version() {
 
 report_state() {
     echo "Chrome Web Store ($PACKAGE): $1"
-    [[ -z "${GITHUB_OUTPUT:-}" ]] || echo "${PACKAGE}_store_state=$1" >> "$GITHUB_OUTPUT"
 }
 
 submit() {
