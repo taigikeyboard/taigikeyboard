@@ -11,7 +11,7 @@ use super::{
 use crate::engine;
 use crate::keys::{
     tps_keyboard_cap_of, CandidateNavigation, ComposingKeyBindings, ComposingKeyIntent,
-    KeyEventSnapshot, TpsKeyCapIndex,
+    ComposingState, KeyEventSnapshot, TpsKeyCapIndex,
 };
 use crate::platform::DesktopPlatform;
 use crate::policies;
@@ -126,12 +126,7 @@ pub fn perform_intent(
                 TpsKeyOutcome::Refused {
                     is_caret_at_end: true,
                 } if key == " " => {
-                    if !manager.display_text().is_empty()
-                        && manager.display_text().bytes().all(|b| b == b'-')
-                    {
-                        manager.confirm_composition_then_insert(None, " ", false, false, surface);
-                        close_list(list, surface);
-                    } else if settings.bool(&keys::IS_CANDIDATE_WINDOW_ENABLED) {
+                    if settings.bool(&keys::IS_CANDIDATE_WINDOW_ENABLED) {
                         refresh(settings, manager, list, surface);
                     } else {
                         manager.commit_composition(surface);
@@ -396,25 +391,19 @@ pub fn composing_key_may_swallow(
         return false;
     }
     let bindings = ComposingKeyBindings::from_document(settings, platform);
-    match ComposingKeyIntent::intent(snapshot, true, is_showing_candidates, &bindings, platform) {
-        ComposingKeyIntent::Commit
-        | ComposingKeyIntent::CommitThenInsert(_)
-        | ComposingKeyIntent::CommitThenPassThrough
-        | ComposingKeyIntent::CommitHighlightedCandidate
-        | ComposingKeyIntent::CommitAlternateScript
-        | ComposingKeyIntent::SelectCandidateSlot { .. } => true,
-        ComposingKeyIntent::TpsKey(ref key) => key == " ",
-        ComposingKeyIntent::Input(_)
-        | ComposingKeyIntent::TelexKey(_)
-        | ComposingKeyIntent::DeleteBackward
-        | ComposingKeyIntent::Cancel
-        | ComposingKeyIntent::PassThrough
-        | ComposingKeyIntent::Navigate(_)
-        | ComposingKeyIntent::OpenCandidates
-        | ComposingKeyIntent::CloseCandidates
-        | ComposingKeyIntent::MoveCaret(_)
-        | ComposingKeyIntent::CommitAsTyped => false,
-    }
+    let may_commit = |state| {
+        matches!(
+            ComposingKeyIntent::intent(snapshot, state, is_showing_candidates, &bindings, platform),
+            ComposingKeyIntent::Commit
+                | ComposingKeyIntent::CommitThenInsert(_)
+                | ComposingKeyIntent::CommitThenPassThrough
+                | ComposingKeyIntent::CommitHighlightedCandidate
+                | ComposingKeyIntent::CommitAlternateScript
+                | ComposingKeyIntent::SelectCandidateSlot { .. }
+        )
+    };
+    may_commit(ComposingState::Composing)
+        || (!is_showing_candidates && may_commit(ComposingState::HyphenOnly))
 }
 
 /// Whether a picked `symbol` (`insert_symbol`) would take an armed auto

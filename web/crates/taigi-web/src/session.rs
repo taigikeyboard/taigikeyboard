@@ -891,6 +891,28 @@ mod tests {
     }
 
     #[test]
+    fn hyphen_only_tps_commits_and_passes_arrows_like_poj() {
+        let right = press("ArrowRight", "ArrowRight");
+
+        let mut poj = session();
+        poj.set_settings(r#"{"values":{"inputMode":"poj"}}"#)
+            .unwrap();
+        poj.key_down(&press("-", "Minus"));
+        let poj_reply = parsed(poj.key_down(&right));
+        assert_eq!(poj_reply["handled"], false);
+        assert_eq!(emit_types(&poj_reply), ["clearPreedit", "commit"]);
+        assert_eq!(poj_reply["emits"][1]["text"], "-");
+        drop(poj);
+
+        let mut tps = typing_tps();
+        tps.key_down(&press("=", "Equal"));
+        let tps_reply = parsed(tps.key_down(&right));
+        assert_eq!(tps_reply["handled"], false);
+        assert_eq!(emit_types(&tps_reply), ["clearPreedit", "commit"]);
+        assert_eq!(tps_reply["emits"][1]["text"], "-");
+    }
+
+    #[test]
     fn a_key_cap_click_outside_tps_does_nothing() {
         let reply = parsed(session().tps_key_press("ㄚ"));
         assert_eq!(emit_types(&reply), Vec::<&str>::new());

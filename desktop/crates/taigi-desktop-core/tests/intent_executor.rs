@@ -16,7 +16,7 @@ use taigi_desktop_core::composing::{
 use taigi_desktop_core::dictionary_artifacts::DictionaryArtifacts;
 use taigi_desktop_core::engine::{self, Effect};
 use taigi_desktop_core::keys::{
-    CandidateNavigation, CaretDirection, ComposingKeyBindings, ComposingKeyIntent,
+    CandidateNavigation, CaretDirection, ComposingKeyBindings, ComposingKeyIntent, ComposingState,
     KeyEventSnapshot, KeyModifiers, NavigationKey, TpsKeyCapIndex,
 };
 use taigi_desktop_core::platform::DesktopPlatform;
@@ -481,7 +481,13 @@ fn ideographic_comma_keys_follow_the_output_mode_idle_and_composing() {
                 rig.settings.set_bool(&keys::IS_HANJI_FIRST, hanji_first);
                 let bindings = ComposingKeyBindings::from_document(&rig.settings, platform);
                 let key = KeyEventSnapshot::text(typed, KeyModifiers::NONE);
-                let intent = ComposingKeyIntent::intent(&key, false, false, &bindings, platform);
+                let intent = ComposingKeyIntent::intent(
+                    &key,
+                    ComposingState::Idle,
+                    false,
+                    &bindings,
+                    platform,
+                );
                 assert_eq!(rig.run(intent, &key), hanji_first);
                 let mark = if hanji_first { "、" } else { typed };
                 assert_eq!(
@@ -496,7 +502,7 @@ fn ideographic_comma_keys_follow_the_output_mode_idle_and_composing() {
                 rig.type_word("ho");
                 let intent = ComposingKeyIntent::intent(
                     &key,
-                    true,
+                    rig.manager.composing_state(),
                     !rig.list.is_empty(),
                     &bindings,
                     platform,
@@ -765,7 +771,13 @@ fn punctuation_commits_the_highlighted_candidate_in_one_write() {
             rig.surface.selected = Some(1); // 好 hó, after the literal ho.
             let key = KeyEventSnapshot::text(typed, KeyModifiers::NONE);
             let bindings = ComposingKeyBindings::from_document(&rig.settings, platform);
-            let intent = ComposingKeyIntent::intent(&key, true, true, &bindings, platform);
+            let intent = ComposingKeyIntent::intent(
+                &key,
+                ComposingState::Composing,
+                true,
+                &bindings,
+                platform,
+            );
             assert!(rig.run(intent, &key));
             assert_eq!(
                 rig.calls(),
@@ -1637,7 +1649,7 @@ fn leading_hyphen_then_space_commits_without_candidate_window_or_swap_arm() {
     let space = KeyEventSnapshot::text(" ", KeyModifiers::NONE);
     let space_intent = ComposingKeyIntent::intent(
         &space,
-        rig.manager.is_composing(),
+        rig.manager.composing_state(),
         !rig.list.is_empty(),
         &bindings,
         DesktopPlatform::MacOS,
@@ -1654,9 +1666,136 @@ fn tps_leading_hyphen_then_space_commits_hyphen_and_space() {
     assert!(rig.list.is_empty());
     rig.surface.calls.clear();
 
+    let bindings = ComposingKeyBindings::from_document(&rig.settings, DesktopPlatform::MacOS);
     let space = KeyEventSnapshot::text(" ", KeyModifiers::NONE);
-    assert!(rig.run(ComposingKeyIntent::TpsKey(" ".to_owned()), &space));
+    let space_intent = ComposingKeyIntent::intent(
+        &space,
+        rig.manager.composing_state(),
+        !rig.list.is_empty(),
+        &bindings,
+        DesktopPlatform::MacOS,
+    );
+    assert!(rig.run(space_intent, &space));
     assert_eq!(rig.calls(), ["commit - ", "list closed"]);
+    assert!(!rig.manager.is_composing());
+}
+
+#[test]
+fn tps_hyphen_only_commits_and_passes_arrows_and_handles_brackets_and_caret_start_space() {
+    // 1. `-` + RightArrow commits `"-"` and passes through to the host.
+    let mut rig = configured_tps_rig(|_| {});
+    rig.type_tps("-");
+    rig.surface.calls.clear();
+    let bindings = ComposingKeyBindings::from_document(&rig.settings, DesktopPlatform::MacOS);
+    let right = KeyEventSnapshot::navigation(NavigationKey::RightArrow, KeyModifiers::NONE);
+    let right_intent = ComposingKeyIntent::intent(
+        &right,
+        rig.manager.composing_state(),
+        !rig.list.is_empty(),
+        &bindings,
+        DesktopPlatform::MacOS,
+    );
+    assert!(!rig.run(right_intent, &right));
+    assert_eq!(rig.calls(), ["commit -", "list closed"]);
+    assert!(!rig.manager.is_composing());
+    drop(rig);
+
+    // 2. `-` + LeftArrow commits `"-"` and passes through to the host.
+    let mut rig = configured_tps_rig(|_| {});
+    rig.type_tps("-");
+    rig.surface.calls.clear();
+    let bindings = ComposingKeyBindings::from_document(&rig.settings, DesktopPlatform::MacOS);
+    let left = KeyEventSnapshot::navigation(NavigationKey::LeftArrow, KeyModifiers::NONE);
+    let left_intent = ComposingKeyIntent::intent(
+        &left,
+        rig.manager.composing_state(),
+        !rig.list.is_empty(),
+        &bindings,
+        DesktopPlatform::MacOS,
+    );
+    assert!(!rig.run(left_intent, &left));
+    assert_eq!(rig.calls(), ["commit -", "list closed"]);
+    assert!(!rig.manager.is_composing());
+    drop(rig);
+
+    // 3. `-` + `[` commits `"-「"` (full-width under TPS) and consumes the key.
+    let mut rig = configured_tps_rig(|_| {});
+    rig.type_tps("-");
+    rig.surface.calls.clear();
+    let bindings = ComposingKeyBindings::from_document(&rig.settings, DesktopPlatform::MacOS);
+    let bracket = KeyEventSnapshot::text("[", KeyModifiers::NONE);
+    let bracket_intent = ComposingKeyIntent::intent(
+        &bracket,
+        rig.manager.composing_state(),
+        !rig.list.is_empty(),
+        &bindings,
+        DesktopPlatform::MacOS,
+    );
+    assert!(rig.run(bracket_intent, &bracket));
+    assert_eq!(rig.calls(), ["commit -「", "list closed"]);
+    assert!(!rig.manager.is_composing());
+    drop(rig);
+
+    // 4. `-` + MoveCaret(Start) + Space still commits `"- "`.
+    let mut rig = configured_tps_rig(|_| {});
+    rig.type_tps("-");
+    assert!(rig.run(
+        ComposingKeyIntent::MoveCaret(CaretDirection::Start),
+        &no_key()
+    ));
+    assert_eq!(rig.manager.display_caret_utf16(), 0);
+    rig.surface.calls.clear();
+    let bindings = ComposingKeyBindings::from_document(&rig.settings, DesktopPlatform::MacOS);
+    let space = KeyEventSnapshot::text(" ", KeyModifiers::NONE);
+    let space_intent = ComposingKeyIntent::intent(
+        &space,
+        rig.manager.composing_state(),
+        !rig.list.is_empty(),
+        &bindings,
+        DesktopPlatform::MacOS,
+    );
+    assert!(rig.run(space_intent, &space));
+    assert_eq!(rig.calls(), ["commit - ", "list closed"]);
+    assert!(!rig.manager.is_composing());
+    drop(rig);
+
+    // 5. `--` + `ㄚ` keeps LeftArrow as MoveCaret, then Backspace to `--` lets RightArrow commit.
+    let mut rig = configured_tps_rig(|_| {});
+    rig.type_tps("--ㄚ");
+    assert!(!rig.manager.is_hyphen_only());
+    let bindings = ComposingKeyBindings::from_document(&rig.settings, DesktopPlatform::MacOS);
+    let left_intent = ComposingKeyIntent::intent(
+        &left,
+        rig.manager.composing_state(),
+        !rig.list.is_empty(),
+        &bindings,
+        DesktopPlatform::MacOS,
+    );
+    assert_eq!(
+        left_intent,
+        ComposingKeyIntent::MoveCaret(CaretDirection::Left)
+    );
+    assert!(rig.run(left_intent, &left));
+    assert!(rig.manager.is_composing());
+    assert_eq!(rig.manager.display_caret_utf16(), 2);
+
+    assert!(rig.run(
+        ComposingKeyIntent::MoveCaret(CaretDirection::End),
+        &no_key()
+    ));
+    assert!(rig.run(ComposingKeyIntent::DeleteBackward, &no_key()));
+    assert_eq!(rig.manager.raw_input(), "--");
+    assert!(rig.manager.is_hyphen_only());
+    rig.surface.calls.clear();
+    let right_intent = ComposingKeyIntent::intent(
+        &right,
+        rig.manager.composing_state(),
+        !rig.list.is_empty(),
+        &bindings,
+        DesktopPlatform::MacOS,
+    );
+    assert!(!rig.run(right_intent, &right));
+    assert_eq!(rig.calls(), ["commit --", "list closed"]);
     assert!(!rig.manager.is_composing());
 }
 
@@ -1853,10 +1992,16 @@ fn leading_hyphen_commits_swallow_preceding_space_across_commit_paths() {
     let mut tps = configured_tps_rig(|_| {});
     tps.surface.can_swallow_composing = true;
     tps.type_tps("-");
-    assert!(tps.run(
-        ComposingKeyIntent::TpsKey(" ".to_owned()),
-        &KeyEventSnapshot::text(" ", KeyModifiers::NONE)
-    ));
+    let tps_bindings = ComposingKeyBindings::from_document(&tps.settings, DesktopPlatform::MacOS);
+    let space = KeyEventSnapshot::text(" ", KeyModifiers::NONE);
+    let space_intent = ComposingKeyIntent::intent(
+        &space,
+        tps.manager.composing_state(),
+        !tps.list.is_empty(),
+        &tps_bindings,
+        DesktopPlatform::MacOS,
+    );
+    assert!(tps.run(space_intent, &space));
     assert_eq!(tps.calls(), ["swallow_commit - ", "list closed"]);
     drop(tps);
 
@@ -2067,6 +2212,19 @@ fn leading_hyphen_swallow_respects_syllable_separator_and_key_gate() {
     assert!(composing_key_may_swallow(
         &space,
         false,
+        &settings,
+        DesktopPlatform::MacOS
+    ));
+    let right = KeyEventSnapshot::navigation(NavigationKey::RightArrow, KeyModifiers::NONE);
+    assert!(composing_key_may_swallow(
+        &right,
+        false,
+        &settings,
+        DesktopPlatform::MacOS
+    ));
+    assert!(!composing_key_may_swallow(
+        &down,
+        true,
         &settings,
         DesktopPlatform::MacOS
     ));
