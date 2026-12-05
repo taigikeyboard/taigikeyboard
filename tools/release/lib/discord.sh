@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 # Discord webhook posting, shared by the release scripts and workflows.
-# Sourced; needs only `python3` and `curl` (no version files — the desktop
-# announce workflow's `finish` job runs it from a sparse checkout).
+# Sourced; needs only `python3` and `curl`.
 
 # Posts <content> to <webhook>: no mentions, no link preview cards
 # (SUPPRESS_EMBEDS, maintainer preference). Returns curl's status; each caller

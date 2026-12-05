@@ -35,7 +35,7 @@ Automatic (maintainer 2026-11-16: upload the zip only; the listing text, screens
 3. uploads it (`…/upload/v2/publishers/<publisher>/items/<item>:upload`), waits while the upload is in progress, and checks the version the store read from the manifest when the upload response carries it
 4. submits it (`:publish`, `DEFAULT_PUBLISH`): the store reviews it and publishes it on approval
 
-The #pr status report on Discord names the state the store returned (normally `PENDING_REVIEW`). A failure posts to #ci-alerts; the website and the cask are already done by then, and the Homebrew cask audit still runs.
+The job log names the state the store returned (normally `PENDING_REVIEW`). A failure posts to #ci-alerts; the website and the cask are already done by then, and the Homebrew cask audit still runs.
 
 By hand (a failed job, or with the job's token expired): `make desktop-announce` prints the `submit` command; run it with the `CWS_*` variables of `chrome-web-store.sh`'s header. Or upload in the Developer Dashboard: the item → Package → Upload new package → Submit for review.
 
