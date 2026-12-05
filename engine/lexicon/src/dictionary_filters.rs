@@ -20,7 +20,7 @@ use crate::dictionary_reader::{
     KAUTIAN_SUBTAG_MAIN_BIT, KAUTIAN_SUBTAG_NAME_BIT, WIRE_KAUTIAN_SUBCOLL_MASK,
     WIRE_KAUTIAN_SUBCOLL_SHIFT,
 };
-use protos::engine::{DictionarySourceCode, DictionarySourceToggles};
+use protos::engine::{AppConfig, DictionarySourceCode, DictionarySourceToggles};
 use DictionarySourceCode as C;
 
 /// `association_bitmask` when every association source is on: the
@@ -60,6 +60,16 @@ pub fn dictionary_filter_bitmask(t: &DictionarySourceToggles) -> u32 {
     }
     mask |= encode_kautian_subcoll_wire(t);
     mask
+}
+
+/// The dictionary source filter `config.dictionary_sources` resolves to:
+/// every source when the request names no switches (fixtures, an un-wired
+/// sender), else [`dictionary_filter_bitmask`].
+pub fn source_filter_bitmask(config: &AppConfig) -> u32 {
+    config
+        .dictionary_sources
+        .as_ref()
+        .map_or(u32::MAX, dictionary_filter_bitmask)
 }
 
 /// Encode the user's kautian subcollection enable state into bits 14..=26

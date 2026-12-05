@@ -2,7 +2,7 @@
 //! next-word handshake effects and the `(Hanji, canonical-TL)` pair a final
 //! continuous commit learns (§50).
 
-use crate::api::NailedSegment;
+use crate::api::{LearnedComposition, NailedSegment};
 use lexicon::LearnedEntry;
 use protos::engine::effect;
 use protos::engine::AppConfig;
@@ -104,15 +104,15 @@ fn next_word_word_selected(
     }
 }
 
-/// Whether a composition [`learned_phrase`] learned holds a word picked in
+/// Whether a composition [`learned_composition`] learned holds a word picked in
 /// romanization (a hanji-less segment, which it admits only under Hàn-Lô
-/// lām): [`crate::api::Applied::learned_counts_as_picked`].
-pub(super) fn holds_a_romanized_pick(nailed: &[NailedSegment]) -> bool {
+/// lām): [`crate::api::LearnedComposition::counts_as_picked`].
+fn holds_a_romanized_pick(nailed: &[NailedSegment]) -> bool {
     nailed.iter().any(|seg| seg.hanji.is_none())
 }
 
-/// Learned phrases (§50) — the `(Hanji, canonical-TL)` pair a final
-/// continuous commit learns from its nailed segments, or `None` when the
+/// Learned phrases (§50) — the finalized multi-segment composition a final
+/// continuous commit produces from its nailed segments, or `None` when the
 /// composition is not one: fewer than two segments, any segment the user
 /// did not pick (B4), any segment without a hanji pick or without a
 /// canonical TL, or more than
@@ -134,7 +134,10 @@ pub(super) fn holds_a_romanized_pick(nailed: &[NailedSegment]) -> bool {
 /// or typo no dictionary word reads (`asdf`) never learns. The phrase still
 /// needs one Hanji segment, since one in romanization alone is already its
 /// reading's romanization row.
-pub(super) fn learned_phrase(nailed: &[NailedSegment], config: &AppConfig) -> Option<LearnedEntry> {
+pub(super) fn learned_composition(
+    nailed: &[NailedSegment],
+    config: &AppConfig,
+) -> Option<LearnedComposition> {
     if nailed.len() < 2 {
         return None;
     }
@@ -181,9 +184,17 @@ pub(super) fn learned_phrase(nailed: &[NailedSegment], config: &AppConfig) -> Op
     if syllable_count == 0 || syllable_count > MAX_LEARNED_PHRASE_SYLLABLES {
         return None;
     }
-    Some(LearnedEntry {
-        hanji,
-        canonical_tl,
+    let has_explicit_separator = nailed.iter().enumerate().any(|(i, seg)| {
+        !crate::nailed::typed_separator_run(&seg.raw_text).is_empty()
+            || (i > 0 && seg.association_tl.starts_with("--"))
+    });
+    Some(LearnedComposition {
+        entry: LearnedEntry {
+            hanji,
+            canonical_tl,
+        },
+        counts_as_picked: holds_a_romanized_pick(nailed),
+        has_explicit_separator,
     })
 }
 

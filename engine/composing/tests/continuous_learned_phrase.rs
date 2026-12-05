@@ -4,7 +4,7 @@
 //! Two halves, pinned together here:
 //!
 //! 1. **Learning** — the final `CommitContinuous` of a composition whose
-//!    every nailed segment was a hanji pick teaches a phrase (`Applied.learned`)
+//!    every nailed segment was a hanji pick teaches a phrase (`Applied.learning.composition`)
 //!    with the concatenated hanji and the `-`-joined canonical TL. Nothing
 //!    is taught mid-commit, for a single segment, for a hanji-less
 //!    segment, or past six syllables.
@@ -71,7 +71,10 @@ fn learn_installed(raw: &str, picks: &[Pick<'_>]) -> Option<LearnedEntry> {
     for p in picks {
         last = Some(e.apply_learning(pick(*p), &config_tl()));
     }
-    last.expect("at least one pick").learned
+    last.expect("at least one pick")
+        .learning
+        .composition
+        .map(|comp| comp.entry)
 }
 
 fn phrase(hanji: &str, canonical_tl: &str) -> Option<LearnedEntry> {
@@ -88,9 +91,9 @@ fn final_commit_of_hanji_picks_learns_the_joined_phrase() {
     let mut e = engine_in_continuous("kikhilai");
     let mid = e.apply_learning(pick((Some("記"), "kì", 2, 1)), &config_tl());
     assert!(
-        mid.learned.is_none(),
+        mid.learning.composition.is_none(),
         "mid-commit must not learn; got {:?}",
-        mid.learned
+        mid.learning.composition
     );
     assert!(matches!(e.snapshot_state().phase, Phase::Continuous { .. }));
 
@@ -105,7 +108,17 @@ fn final_commit_of_hanji_picks_learns_the_joined_phrase() {
         ]
     );
     // Two words, as the commit renders them: 記 + the dictionary word 起來.
-    assert_eq!(fin.learned, phrase("記起來", "kì khí-lâi"));
+    assert_eq!(
+        fin.learning.composition.as_ref().map(|c| &c.entry),
+        phrase("記起來", "kì khí-lâi").as_ref()
+    );
+    assert_eq!(
+        fin.learning
+            .composition
+            .as_ref()
+            .map(|c| c.has_explicit_separator),
+        Some(false)
+    );
     assert!(matches!(e.snapshot_state().phase, Phase::Idle));
 }
 
@@ -128,9 +141,12 @@ fn a_phrase_learns_the_stored_spelling_not_the_shown_hanji() {
         roman: "khí-lâi".into(),
     };
     let fin = e.apply_learning(shown, &config_tl());
-    assert_eq!(fin.learned, phrase("記起來", "kì khí-lâi"));
     assert_eq!(
-        fin.usage.and_then(|usage| usage.hanji),
+        fin.learning.composition.map(|c| c.entry),
+        phrase("記起來", "kì khí-lâi")
+    );
+    assert_eq!(
+        fin.learning.usage.and_then(|usage| usage.hanji),
         Some("起來".to_owned())
     );
 }
@@ -158,8 +174,11 @@ fn confirm_composition_then_insert_learns_the_same_phrase_without_the_literal() 
         },
     ));
     let applied = engine.apply_learning(requests::decode_intent(&request).unwrap(), &config_tl());
-    assert_eq!(applied.learned, phrase("記起來", "kì khí-lâi"));
-    assert_eq!(applied.usage.unwrap().canonical_tl, "khí-lâi");
+    assert_eq!(
+        applied.learning.composition.map(|c| c.entry),
+        phrase("記起來", "kì khí-lâi")
+    );
+    assert_eq!(applied.learning.usage.unwrap().canonical_tl, "khí-lâi");
     assert_eq!(
         crate::common::commit_text(&applied.response).as_deref(),
         Some("kì khí-lâi? ")
@@ -319,7 +338,7 @@ fn typed_khinsiann_survives_the_real_fetch_and_commit_path() {
     let ki = fetch_candidate(&mut engine, "記");
     assert_eq!(ki.consumed_span_end, 2, "記 ends before the typed run");
     let mid = engine.apply_learning(commit(&ki), &cfg);
-    assert!(mid.learned.is_none());
+    assert!(mid.learning.composition.is_none());
 
     let khilai = fetch_candidate(&mut engine, "起來");
     assert_eq!(
@@ -327,7 +346,9 @@ fn typed_khinsiann_survives_the_real_fetch_and_commit_path() {
         "the run folds into 起來's span"
     );
     let fin = engine.apply_learning(commit(&khilai), &cfg);
-    assert_eq!(fin.learned, phrase("記起來", "kì--khí-lâi"));
+    let comp = fin.learning.composition.expect("learned composition");
+    assert_eq!(Some(comp.entry), phrase("記起來", "kì--khí-lâi"));
+    assert!(comp.has_explicit_separator);
 }
 
 #[test]
@@ -381,7 +402,10 @@ fn learn_han_lo(raw: &str, picks: &[Pick<'_>]) -> Option<LearnedEntry> {
     for p in picks {
         last = Some(e.apply_learning(pick(*p), &config));
     }
-    last.expect("at least one pick").learned
+    last.expect("at least one pick")
+        .learning
+        .composition
+        .map(|comp| comp.entry)
 }
 
 // Hàn-Lô lām: a word picked in romanization stands in the phrase as its
@@ -460,7 +484,12 @@ fn han_lo_counts_a_mixed_phrase_as_picked() {
             last = Some(e.apply_learning(pick(*p), &config));
         }
         let last = last.expect("a pick");
-        (last.learned.is_some(), last.learned_counts_as_picked)
+        (
+            last.learning.composition.is_some(),
+            last.learning
+                .composition
+                .is_some_and(|comp| comp.counts_as_picked),
+        )
     };
     assert_eq!(
         counts(&[(Some("記"), "kì", 2, 1), (None, "khí-lâi", 6, 2)]),
@@ -496,7 +525,7 @@ fn han_lo_learns_nothing_romanized_in_english_input() {
     let mut e = engine_in_continuous("kikhilai");
     e.apply_learning(pick((Some("記"), "kì", 2, 1)), &config);
     let last = e.apply_learning(pick((None, "khí-lâi", 6, 2)), &config);
-    assert_eq!(last.learned, None);
+    assert_eq!(last.learning.composition, None);
 }
 
 // Bopomofo typed on a TL / POJ layout is a TPS buffer, which lists no
@@ -514,7 +543,7 @@ fn han_lo_learns_nothing_romanized_in_a_tps_buffer() {
     let mut e = engine_in_continuous("ㄍㄧ˪ㄎㄧˋㄌㄞˊ");
     e.apply_learning(pick((Some("記"), "kì", 8, 1)), &config);
     let last = e.apply_learning(pick((None, "khí-lâi", 16, 2)), &config);
-    assert_eq!(last.learned, None);
+    assert_eq!(last.learning.composition, None);
 }
 
 #[test]
@@ -637,7 +666,10 @@ fn commit_picks(
         last = Some(e.apply_learning(pick(*p), config));
     }
     let applied = last.expect("at least one pick");
-    (applied.learned, commit_text(&applied.response))
+    (
+        applied.learning.composition.map(|comp| comp.entry),
+        commit_text(&applied.response),
+    )
 }
 
 #[test]
@@ -1209,11 +1241,18 @@ fn a_custom_word_keeps_its_syllables_in_the_compound_run() {
     };
 
     let lai = find(&mut engine, "來", 3);
-    assert!(engine.apply_learning(commit(&lai), &cfg).learned.is_none());
+    assert!(engine
+        .apply_learning(commit(&lai), &cfg)
+        .learning
+        .composition
+        .is_none());
     let custom = find(&mut engine, "記", 3);
     assert_eq!(custom.syllable_count, 2, "kì-khí is two syllables");
     let fin = engine.apply_learning(commit(&custom), &cfg);
-    assert_eq!(fin.learned, phrase("來記", "lâi kì-khí"));
+    assert_eq!(
+        fin.learning.composition.map(|comp| comp.entry),
+        phrase("來記", "lâi kì-khí")
+    );
 }
 
 #[test]
@@ -1243,10 +1282,49 @@ fn roman_first_hanji_pick_then_insert_preserves_learning() {
         },
     ));
     let applied = engine.apply_learning(requests::decode_intent(&request).unwrap(), &config_tl());
-    assert_eq!(applied.learned, phrase("記起來", "kì khí-lâi"));
-    assert_eq!(applied.usage.unwrap().canonical_tl, "khí-lâi");
+    assert_eq!(
+        applied.learning.composition.map(|comp| comp.entry),
+        phrase("記起來", "kì khí-lâi")
+    );
+    assert_eq!(applied.learning.usage.unwrap().canonical_tl, "khí-lâi");
     assert_eq!(
         crate::common::commit_text(&applied.response).as_deref(),
         Some("記khí-lâi? ")
     );
+}
+
+#[test]
+fn explicit_separator_flag_tracks_typed_and_non_initial_khinsiann_separators() {
+    let _lock = engine_install_lock();
+    install(&fixture_rows(), FIXTURE_SYLLABLES);
+
+    let explicit = |raw: &str, picks: &[Pick<'_>]| -> bool {
+        let mut e = engine_in_continuous(raw);
+        let mut last = None;
+        for p in picks {
+            last = Some(e.apply_learning(pick(*p), &config_tl()));
+        }
+        last.expect("at least one pick")
+            .learning
+            .composition
+            .expect("composition")
+            .has_explicit_separator
+    };
+
+    assert!(!explicit(
+        "kikhilai",
+        &[(Some("記"), "kì", 2, 1), (Some("起來"), "khí-lâi", 6, 2)]
+    ));
+    assert!(explicit(
+        "ki-khilai",
+        &[(Some("記"), "kì", 2, 1), (Some("起來"), "khí-lâi", 7, 2)]
+    ));
+    assert!(explicit(
+        "ki--khilai",
+        &[(Some("記"), "kì", 2, 1), (Some("起來"), "khí-lâi", 8, 2)]
+    ));
+    assert!(explicit(
+        "kikhilai",
+        &[(Some("記"), "kì", 2, 1), (Some("起來"), "--khí-lâi", 6, 2)]
+    ));
 }

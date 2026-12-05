@@ -367,6 +367,7 @@ fn row_of<'a>(candidates: &'a [CandidateMessage], hanji: &str, end: u32) -> &'a 
 fn abbreviation(engine: &mut Engine, intent: Intent, config: &AppConfig) -> Option<bool> {
     engine
         .apply_learning(intent, config)
+        .learning
         .usage
         .map(|usage| usage.abbreviation)
 }
@@ -567,10 +568,10 @@ fn a_new_generation_forgets_the_record() {
     };
     let same = fetched(1);
     let applied = send(&same, 1, sooi.clone(), &config);
-    assert_eq!(applied.usage.map(|u| u.abbreviation), Some(true));
+    assert_eq!(applied.learning.usage.map(|u| u.abbreviation), Some(true));
     let reset = fetched(2);
     let applied = send(&reset, 2, sooi, &config);
-    assert_eq!(applied.usage.map(|u| u.abbreviation), Some(false));
+    assert_eq!(applied.learning.usage.map(|u| u.abbreviation), Some(false));
 }
 
 // A worker-thread fetch answers from a clone; one for `s` finishing after the
@@ -600,7 +601,7 @@ fn a_fetch_landing_after_the_state_moved_on_is_dropped() {
     let listing = listing.expect("composing `s`");
     handle.remember_listing(1, Some(listing), &config);
     let applied = send(&handle, 1, sooi, &config);
-    assert_eq!(applied.usage.map(|u| u.abbreviation), Some(true));
+    assert_eq!(applied.learning.usage.map(|u| u.abbreviation), Some(true));
 }
 
 // A fetch from an older generation is dropped even when the new generation
@@ -625,5 +626,5 @@ fn a_fetch_from_an_older_generation_is_dropped() {
     );
     handle.remember_listing(1, Some(listing), &config);
     let applied = send(&handle, 2, sooi, &config);
-    assert_eq!(applied.usage.map(|u| u.abbreviation), Some(false));
+    assert_eq!(applied.learning.usage.map(|u| u.abbreviation), Some(false));
 }

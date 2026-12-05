@@ -73,6 +73,58 @@ pub fn compound_hanji_exists(
     })
 }
 
+/// Looks up an enabled dictionary entry matching `(hanji, reading)` and returns
+/// its canonical `tl`.
+///
+/// An exact `record.tl == reading` match always wins. When `exact_separators`
+/// is `false` (no explicit `-`/`--` separator was typed), a separator-insensitive,
+/// tone-preserving match (`phonetics::api::roman_reading_eq`) with the same
+/// leading `--` polarity also matches — resolving multi-syllable compositions
+/// (`台灣` + `人` → `tâi-uân lâng` → `tâi-uân-lâng`) and neutral-tone compounds
+/// (`予` + `我` → `hōo-guá` → `hōo--guá`) onto the dictionary's canonical `tl`.
+/// Among multiple relaxed matches, the highest `frequency` wins (ties broken
+/// by lowest `rowid`).
+pub fn find_dictionary_reading(
+    hanji: &str,
+    reading: &str,
+    exact_separators: bool,
+    filter: &Filter,
+    prefix_index: &PrefixIndex,
+    dict: &DictionaryReader,
+) -> Option<String> {
+    if hanji.is_empty() || reading.is_empty() {
+        return None;
+    }
+    let key = format!("{HANJI_KEY_PREFIX}{hanji}");
+    let reading_leading_khinsiann = reading.starts_with("--");
+    let mut best_relaxed: Option<(u32, u32, String)> = None;
+    for rowid in prefix_index.lookup_exact(&key) {
+        let Some(record) = dict.record(rowid) else {
+            continue;
+        };
+        if record.hanji.as_deref() != Some(hanji)
+            || !DictionaryReader::passes_filter(record.bitmask, record.kautian_subtag, filter)
+        {
+            continue;
+        }
+        if record.tl == reading {
+            return Some(record.tl);
+        }
+        if !exact_separators
+            && record.tl.starts_with("--") == reading_leading_khinsiann
+            && phonetics::api::roman_reading_eq(&record.tl, reading)
+        {
+            let replace = best_relaxed.as_ref().is_none_or(|(freq, best_id, _)| {
+                record.frequency > *freq || (record.frequency == *freq && rowid < *best_id)
+            });
+            if replace {
+                best_relaxed = Some((record.frequency, rowid, record.tl));
+            }
+        }
+    }
+    best_relaxed.map(|(_, _, tl)| tl)
+}
+
 /// Whether `reading` (canonical TL) is the reading of a dictionary word under
 /// the user's source `filter`: some record under the toneless `key` (the
 /// walker's `tl:` edge key for the reading) has a `tl` equal to `reading` up
