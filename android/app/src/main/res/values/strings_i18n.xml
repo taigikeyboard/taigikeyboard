@@ -180,6 +180,7 @@
     <string name="i18n_keyboard_oneHandedRight">正手</string>
     <string name="i18n_keyboard_oneHandedOff">一般</string>
     <string name="i18n_keyboard_oneHandedSwapSide">換爿</string>
+    <string name="i18n_keyboard_splitKeyboard">分開</string>
     <string name="i18n_layout_romanizationKeyboard">羅馬字齒盤</string>
     <string name="i18n_layout_customLayoutsSection">自訂佈局</string>
     <string name="i18n_layout_createNewLayout">新佈局…</string>
@@ -226,6 +227,8 @@
     <string name="i18n_settings_toolbarAutoCollapseInfo">予齒盤面頂空間較大。</string>
     <string name="i18n_settings_globeKey">齒盤切換揤鈕</string>
     <string name="i18n_settings_globeKeyInfo">佇齒盤面頂加 1 粒地球揤鈕，揤著會使切換去其他齒盤。</string>
+    <string name="i18n_settings_splitKeyboard">分開齒盤</string>
+    <string name="i18n_settings_splitKeyboardInfo">大螢幕展開的時，會共齒盤分開做兩爿。</string>
     <string name="i18n_settings_feedbackSectionTitle">拍字反應</string>
     <string name="i18n_settings_soundFeedback">揤仔聲</string>
     <string name="i18n_settings_vibrationFeedback">震動反應</string>

@@ -180,6 +180,7 @@
     <string name="i18n_keyboard_oneHandedRight">右手</string>
     <string name="i18n_keyboard_oneHandedOff">通常</string>
     <string name="i18n_keyboard_oneHandedSwapSide">反対側へ移動</string>
+    <string name="i18n_keyboard_splitKeyboard">分割</string>
     <string name="i18n_layout_romanizationKeyboard">ローマ字キーボード</string>
     <string name="i18n_layout_customLayoutsSection">カスタム配列</string>
     <string name="i18n_layout_createNewLayout">新しい配列…</string>
@@ -226,6 +227,8 @@
     <string name="i18n_settings_toolbarAutoCollapseInfo">キーボードの表示領域が広くなります。</string>
     <string name="i18n_settings_globeKey">キーボード切替キー</string>
     <string name="i18n_settings_globeKeyInfo">キーボードに地球儀キーを追加します。タップすると他のキーボードに切り替えられます。</string>
+    <string name="i18n_settings_splitKeyboard">分割キーボード</string>
+    <string name="i18n_settings_splitKeyboardInfo">折りたたみ端末の展開時や大画面で、キーボードを左右に分割します。</string>
     <string name="i18n_settings_feedbackSectionTitle">入力フィードバック</string>
     <string name="i18n_settings_soundFeedback">キー音</string>
     <string name="i18n_settings_vibrationFeedback">バイブレーション</string>

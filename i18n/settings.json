@@ -216,6 +216,16 @@
       "scope": { "platforms": ["android", "ios"], "surfaces": ["host"] },
       "values": { "hanji": "佇齒盤面頂加 1 粒地球揤鈕，揤著會使切換去其他齒盤。", "tailo": "Tī khí-puânn bīn-tíng ka 1 lia̍p tuē-kiû tshi̍h-liú, tshi̍h tio̍h ē-sái tshiat-uānn khì kî-thann khí-puânn.", "poj": "Tī khí-pôaⁿ bīn-téng ka 1 lia̍p tōe-kiû chhi̍h-liú, chhi̍h tio̍h ē-sái chhiat-ōaⁿ khì kî-thaⁿ khí-pôaⁿ.", "en": "Adds a globe key to the keyboard; tap it to switch to another keyboard.", "ja": "キーボードに地球儀キーを追加します。タップすると他のキーボードに切り替えられます。" }
     },
+    "splitKeyboard": {
+      "comment": "Toggle label in the Keyboard section (Android foldables and wide screens): split the keyboard into left and right halves.",
+      "scope": { "platforms": ["android"], "surfaces": ["host", "extension"] },
+      "values": { "hanji": "分開齒盤", "tailo": "Hun-khui khí-puânn", "poj": "Hun-khui khí-pôaⁿ", "en": "Split Keyboard", "ja": "分割キーボード" }
+    },
+    "splitKeyboardInfo": {
+      "comment": "Help text for the Split Keyboard toggle.",
+      "scope": { "platforms": ["android"], "surfaces": ["host"] },
+      "values": { "hanji": "大螢幕展開的時，會共齒盤分開做兩爿。", "tailo": "Tuā îng-bōo tián-khui ê sî, ē kā khí-puânn hun-khui tsò nn̄g-pîng.", "poj": "Tōa êng-bō͘ tián-khui ê sî, ē kā khí-pôaⁿ hun-khui chò nn̄g-pêng.", "en": "Splits the keyboard into left and right halves on unfolded foldables and wide screens.", "ja": "折りたたみ端末の展開時や大画面で、キーボードを左右に分割します。" }
+    },
     "feedbackSectionTitle": {
       "comment": "Section header for key-press feedback settings.",
       "scope": { "platforms": ["android", "ios"], "surfaces": ["host", "extension"] },
