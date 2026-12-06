@@ -34,6 +34,7 @@ internal class ImeKeyEventDispatcher(
     private val isComposingProvider: () -> Boolean,
     private val onCursorSwipeStart: () -> Unit,
     private val onDispatchKeyPress: (KeyData) -> Unit,
+    private val isSplitProvider: () -> Boolean = { false },
 ) : KeyEventDispatcher {
     private val locationScratch = IntArray(2)
 
@@ -126,6 +127,7 @@ internal class ImeKeyEventDispatcher(
             isLandscape = isLandscape,
             desiredKeyWidth = desiredKeyWidth,
             desiredKeyHeight = desiredKeyHeight,
+            isSplit = isSplitProvider(),
         )
     }
 }

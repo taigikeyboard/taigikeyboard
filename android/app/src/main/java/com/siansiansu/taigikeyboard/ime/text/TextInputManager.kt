@@ -132,6 +132,7 @@ class TextInputManager(
                     smartbarManager.clearCandidates()
                 },
                 onDispatchKeyPress = { data -> sendKeyPress(data) },
+                isSplitProvider = { coordinator.isSplit },
             ),
         )
 
