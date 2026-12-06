@@ -336,4 +336,148 @@ class SplitKeyboardLayoutTest {
         assertFalse(SplitKeyboardPolicy.useCompactLandscapeHeight(isLandscape = true, isSplit = true, screenHeightDp = 864))
         assertTrue(SplitKeyboardPolicy.useCompactLandscapeHeight(isLandscape = true, isSplit = true, screenHeightDp = 420))
     }
+
+    // --- solveRowSegment ---
+
+    @Test
+    fun `solveRowSegment places halves flush outer edges with dead center gap`() {
+        val spec = SplitKeyboardPolicy.resolveSplitSpec(
+            containerWidthPx = 2106,
+            density = 2.4375f,
+            smallestScreenWidthDp = 864,
+            verticalFold = VerticalFoldBounds(1053, 1053),
+            isSplitEnabled = true,
+            oneHandedMode = OneHandedMode.OFF,
+            mode = KeyboardMode.CHARACTERS,
+        )!!
+        val dims = KeyboardLayoutSolver.solveKeyDimensions(
+            KeyDimensionsInput(
+                containerWidth = spec.effectiveKeyAreaWidth,
+                keyMarginH = 7,
+                keyMarginV = 11,
+                baseKeyHeight = 93f,
+                isLandscape = true,
+                keyHeightScale = 1.0f,
+                isSplit = true,
+                compactLandscapeHeight = false,
+            ),
+        )
+        val homeRow = "asdfghjkl".map { key(it.toString()) }
+        val split = SplitKeyboardPolicy.splitRow(homeRow)
+
+        val leftSpecs = solveRowSegment(
+            row = split.left,
+            segmentWidth = spec.leftHalfWidth,
+            segmentOffsetX = 0,
+            rootWidth = 2106,
+            align = RowSegmentAlign.START,
+            stretchFirstToEdge = true,
+            stretchLastToEdge = false,
+            keyDimensions = dims,
+            keyboardLayoutType = "qwerty",
+            mode = KeyboardMode.CHARACTERS,
+        )
+        val rightSpecs = solveRowSegment(
+            row = split.right,
+            segmentWidth = spec.rightHalfWidth,
+            segmentOffsetX = spec.rightHalfOffsetX,
+            rootWidth = 2106,
+            align = RowSegmentAlign.END,
+            stretchFirstToEdge = false,
+            stretchLastToEdge = true,
+            keyDimensions = dims,
+            keyboardLayoutType = "qwerty",
+            mode = KeyboardMode.CHARACTERS,
+        )
+
+        // Left half starts flush at 0; outer first key stretches hitLeft to 0; inner key does not stretch
+        assertTrue(leftSpecs.first().isFirstInRow)
+        assertEquals(0, leftSpecs.first().hitLeft)
+        assertEquals(7, leftSpecs.first().keyLeft)
+        assertFalse(leftSpecs.last().isLastInRow)
+        assertTrue(leftSpecs.last().hitRight <= spec.leftHalfWidth)
+
+        // Right half (4 keys) sits flush right against 2106; inner key leaves center gap dead
+        assertFalse(rightSpecs.first().isFirstInRow)
+        assertTrue(rightSpecs.first().hitLeft >= spec.rightHalfOffsetX)
+        assertTrue(rightSpecs.last().isLastInRow)
+        assertEquals(2106, rightSpecs.last().hitRight)
+    }
+
+    @Test
+    fun `solveRowSegment flex-grows both split spacebars and avoids overlap on crowded bottom row`() {
+        val spec = SplitKeyboardPolicy.resolveSplitSpec(
+            containerWidthPx = 1200,
+            density = 2.0f,
+            smallestScreenWidthDp = 600,
+            verticalFold = VerticalFoldBounds(590, 610),
+            isSplitEnabled = true,
+            oneHandedMode = OneHandedMode.OFF,
+            mode = KeyboardMode.CHARACTERS,
+        )!!
+        val dims = KeyboardLayoutSolver.solveKeyDimensions(
+            KeyDimensionsInput(
+                containerWidth = spec.effectiveKeyAreaWidth,
+                keyMarginH = 6,
+                keyMarginV = 9,
+                baseKeyHeight = 76f,
+                isLandscape = false,
+                keyHeightScale = 1.0f,
+                isSplit = true,
+                compactLandscapeHeight = false,
+            ),
+        )
+        val crowdedBottom = listOf(
+            key("123", KeyCode.VIEW_SYMBOLS, KeyType.SYSTEM_GUI),
+            key("globe", KeyCode.LANGUAGE_SWITCH, KeyType.SYSTEM_GUI),
+            key(","),
+            key("emoji", KeyCode.SWITCH_TO_MEDIA_CONTEXT, KeyType.SYSTEM_GUI),
+            spaceKey(),
+            key("-"),
+            key("translate", KeyCode.TRANSLATE, KeyType.FUNCTION),
+            key("enter", KeyCode.ENTER, KeyType.ENTER_EDITING),
+        )
+        val split = SplitKeyboardPolicy.splitRow(crowdedBottom)
+
+        val leftSpecs = solveRowSegment(
+            row = split.left,
+            segmentWidth = spec.leftHalfWidth,
+            segmentOffsetX = 0,
+            rootWidth = 1200,
+            align = RowSegmentAlign.START,
+            stretchFirstToEdge = true,
+            stretchLastToEdge = false,
+            keyDimensions = dims,
+            keyboardLayoutType = "qwerty",
+            mode = KeyboardMode.CHARACTERS,
+        )
+        val rightSpecs = solveRowSegment(
+            row = split.right,
+            segmentWidth = spec.rightHalfWidth,
+            segmentOffsetX = spec.rightHalfOffsetX,
+            rootWidth = 1200,
+            align = RowSegmentAlign.END,
+            stretchFirstToEdge = false,
+            stretchLastToEdge = true,
+            keyDimensions = dims,
+            keyboardLayoutType = "qwerty",
+            mode = KeyboardMode.CHARACTERS,
+        )
+
+        // Both halves expand SPACE to fill their exact half widths
+        assertEquals(spec.leftHalfWidth, leftSpecs.last().hitRight)
+        assertEquals(spec.rightHalfOffsetX, rightSpecs.first().hitLeft)
+        assertEquals(1200, rightSpecs.last().hitRight)
+
+        // Every key has positive width and non-overlapping bounds
+        for (specs in listOf(leftSpecs, rightSpecs)) {
+            for (i in specs.indices) {
+                assertTrue("width must be > 0", specs[i].width > 0)
+                if (i > 0) {
+                    assertTrue(specs[i - 1].keyLeft + specs[i - 1].width <= specs[i].keyLeft)
+                    assertEquals(specs[i - 1].hitRight, specs[i].hitLeft)
+                }
+            }
+        }
+    }
 }

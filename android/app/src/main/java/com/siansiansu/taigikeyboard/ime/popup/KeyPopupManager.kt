@@ -272,6 +272,7 @@ class KeyPopupManager(
                 desiredKeyHeight = anchor.desiredKeyHeight,
                 keyViewMeasuredWidth = anchor.measuredWidth,
                 isLandscape = anchor.isLandscape,
+                isSplit = anchor.isSplit,
             ),
         )
         keyPopupWidth = popupDims.popupWidth
