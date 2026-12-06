@@ -208,6 +208,10 @@ dependencies {
     implementation("androidx.activity:activity-compose:1.13.0")
     implementation("androidx.compose.material:material-icons-core")
 
+    // Observe FoldingFeature in InputMethodService for foldable split keyboard
+    // (minCompileSdk=34 <= compileSdk 36).
+    implementation("androidx.window:window:1.5.1")
+
     debugImplementation("androidx.compose.ui:ui-tooling")
     // PreviewAssetGeneratorTest renders KeyboardPreviewPanel with a Compose test rule.
     debugImplementation("androidx.compose.ui:ui-test-manifest")
