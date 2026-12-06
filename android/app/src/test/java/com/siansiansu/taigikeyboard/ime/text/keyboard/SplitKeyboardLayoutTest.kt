@@ -213,7 +213,182 @@ class SplitKeyboardLayoutTest {
         assertEquals(600, spec.rightHalfWidth)
         assertEquals(724, spec.gapWidth)
         assertEquals(1800, spec.leftHalfWidth + spec.gapWidth + spec.rightHalfWidth)
+        assertEquals(2 * 476, spec.effectiveKeyAreaWidth)
         assertTrue(spec.rightHalfOffsetX >= 560 + 24)
+    }
+
+    @Test
+    fun `resolveSplitSpec keeps equal letter widths across uneven halves on off-center fold`() {
+        val spec = SplitKeyboardPolicy.resolveSplitSpec(
+            containerWidthPx = 1800,
+            density = 2.0f,
+            smallestScreenWidthDp = 900,
+            verticalFold = VerticalFoldBounds(500, 560),
+            isSplitEnabled = true,
+            oneHandedMode = OneHandedMode.OFF,
+            mode = KeyboardMode.CHARACTERS,
+        )!!
+        val dims = KeyboardLayoutSolver.solveKeyDimensions(
+            KeyDimensionsInput(
+                containerWidth = spec.effectiveKeyAreaWidth,
+                keyMarginH = 6,
+                keyMarginV = 10,
+                baseKeyHeight = 80f,
+                isLandscape = true,
+                keyHeightScale = 1.0f,
+                isSplit = true,
+                compactLandscapeHeight = false,
+            ),
+        )
+        val leftRow = "asdfg".map { key(it.toString()) }
+        val rightRow = "hjkl".map { key(it.toString()) }
+
+        val leftSpecs = solveRowSegment(
+            row = leftRow,
+            segmentWidth = spec.leftHalfWidth,
+            segmentOffsetX = 0,
+            rootWidth = 1800,
+            align = RowSegmentAlign.START,
+            stretchFirstToEdge = true,
+            stretchLastToEdge = false,
+            keyDimensions = dims,
+            keyboardLayoutType = "qwerty",
+            mode = KeyboardMode.CHARACTERS,
+        )
+        val rightSpecs = solveRowSegment(
+            row = rightRow,
+            segmentWidth = spec.rightHalfWidth,
+            segmentOffsetX = spec.rightHalfOffsetX,
+            rootWidth = 1800,
+            align = RowSegmentAlign.END,
+            stretchFirstToEdge = false,
+            stretchLastToEdge = true,
+            keyDimensions = dims,
+            keyboardLayoutType = "qwerty",
+            mode = KeyboardMode.CHARACTERS,
+        )
+
+        val leftWidths = leftSpecs.map { it.width }.toSet()
+        val rightWidths = rightSpecs.map { it.width }.toSet()
+        assertEquals(1, leftWidths.size)
+        assertEquals(leftWidths, rightWidths)
+        assertTrue(leftSpecs.last().keyLeft + leftSpecs.last().width <= spec.leftHalfWidth)
+        assertTrue(rightSpecs.first().keyLeft >= spec.rightHalfOffsetX)
+    }
+
+    @Test
+    fun `resolveSplitSpec returns null when hinge cannot be cleared without violating min half width`() {
+        // 1200px @ density 2.0 (minHalfPx = 360, padPx = 24):
+        // Wide hinge [300, 900] -> foldLeft = 276 < 360 and 1200 - foldRight = 276 < 360
+        assertNull(
+            SplitKeyboardPolicy.resolveSplitSpec(
+                containerWidthPx = 1200,
+                density = 2.0f,
+                smallestScreenWidthDp = 600,
+                verticalFold = VerticalFoldBounds(300, 900),
+                isSplitEnabled = true,
+                oneHandedMode = OneHandedMode.OFF,
+                mode = KeyboardMode.CHARACTERS,
+            ),
+        )
+
+        // 1400px @ density 2.0 (minHalfPx = 360, padPx = 24):
+        // Extreme off-center fold [200, 220] -> foldLeft = 176 < 360
+        assertNull(
+            SplitKeyboardPolicy.resolveSplitSpec(
+                containerWidthPx = 1400,
+                density = 2.0f,
+                smallestScreenWidthDp = 700,
+                verticalFold = VerticalFoldBounds(200, 220),
+                isSplitEnabled = true,
+                oneHandedMode = OneHandedMode.OFF,
+                mode = KeyboardMode.CHARACTERS,
+            ),
+        )
+    }
+
+    @Test
+    fun `resolveSplitSpec translates window fold bounds into container coordinates`() {
+        val localSpec = SplitKeyboardPolicy.resolveSplitSpec(
+            containerWidthPx = 1800,
+            density = 2.0f,
+            smallestScreenWidthDp = 900,
+            verticalFold = VerticalFoldBounds(500, 560),
+            isSplitEnabled = true,
+            oneHandedMode = OneHandedMode.OFF,
+            mode = KeyboardMode.CHARACTERS,
+            containerWindowLeftPx = 0,
+        )
+        val insetSpec = SplitKeyboardPolicy.resolveSplitSpec(
+            containerWidthPx = 1800,
+            density = 2.0f,
+            smallestScreenWidthDp = 900,
+            verticalFold = VerticalFoldBounds(600, 660),
+            isSplitEnabled = true,
+            oneHandedMode = OneHandedMode.OFF,
+            mode = KeyboardMode.CHARACTERS,
+            containerWindowLeftPx = 100,
+        )
+        assertEquals(localSpec, insetSpec)
+
+        // Fold outside the container (e.g. off-screen after window inset translation) on a narrow-sw device
+        assertNull(
+            SplitKeyboardPolicy.resolveSplitSpec(
+                containerWidthPx = 1800,
+                density = 2.0f,
+                smallestScreenWidthDp = 412,
+                verticalFold = VerticalFoldBounds(2000, 2060),
+                isSplitEnabled = true,
+                oneHandedMode = OneHandedMode.OFF,
+                mode = KeyboardMode.CHARACTERS,
+                containerWindowLeftPx = 100,
+            ),
+        )
+    }
+
+    @Test
+    fun `callout eligibility via resolveSplitSpec stays false in numeric phone and clipboard modes`() {
+        val calloutSplittableModes = listOf(
+            KeyboardMode.CHARACTERS,
+            KeyboardMode.SYMBOLS,
+            KeyboardMode.SYMBOLS2,
+        )
+        val calloutUnsplittableModes = listOf(
+            KeyboardMode.NUMERIC,
+            KeyboardMode.NUMERIC_ADVANCED,
+            KeyboardMode.PHONE,
+            KeyboardMode.PHONE2,
+            KeyboardMode.CLIPBOARD,
+        )
+
+        for (mode in calloutSplittableModes) {
+            assertNotNull(
+                "Expected splittable mode $mode",
+                SplitKeyboardPolicy.resolveSplitSpec(
+                    containerWidthPx = 2106,
+                    density = 2.4375f,
+                    smallestScreenWidthDp = 864,
+                    verticalFold = VerticalFoldBounds(1053, 1053),
+                    isSplitEnabled = true,
+                    oneHandedMode = OneHandedMode.OFF,
+                    mode = mode,
+                ),
+            )
+        }
+        for (mode in calloutUnsplittableModes) {
+            assertNull(
+                "Expected unsplittable mode $mode",
+                SplitKeyboardPolicy.resolveSplitSpec(
+                    containerWidthPx = 2106,
+                    density = 2.4375f,
+                    smallestScreenWidthDp = 864,
+                    verticalFold = VerticalFoldBounds(1053, 1053),
+                    isSplitEnabled = true,
+                    oneHandedMode = OneHandedMode.OFF,
+                    mode = mode,
+                ),
+            )
+        }
     }
 
     @Test

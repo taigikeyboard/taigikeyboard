@@ -39,7 +39,8 @@ class ToolbarManager(
     private val onInputModeChanged: (String) -> Unit,
     private val onLayoutSelected: (String) -> Unit,
     private val getKeyboardHeight: () -> Int,
-    private val isSplitEligible: () -> Boolean = { false },
+    private val canSplitCurrentMode: () -> Boolean = { false },
+    private val canSplitWindow: () -> Boolean = { false },
 ) {
     // Skip updateActiveContainerVisibility() during animated transitions
     var isAnimatingContainerSwitch = false
@@ -229,7 +230,7 @@ class ToolbarManager(
             return
         }
         hideOtherPanels(keep = overlay)
-        overlay.show(getKeyboardHeight())
+        overlay.show(getKeyboardHeight(), showSplitKeyboard = canSplitWindow())
     }
 
     /**
@@ -249,7 +250,7 @@ class ToolbarManager(
     private fun showOneHandedMenu() {
         val overlay = oneHandedMenuOverlayViewProvider() ?: return
         hideOtherPanels(keep = overlay)
-        val eligible = isSplitEligible()
+        val eligible = canSplitCurrentMode()
         val splitActive = eligible && prefs.isSplitKeyboardEnabled && prefs.oneHandedMode == OneHandedMode.OFF
         overlay.show(prefs.oneHandedMode, getKeyboardHeight(), isSplitEligible = eligible, isSplitActive = splitActive)
     }

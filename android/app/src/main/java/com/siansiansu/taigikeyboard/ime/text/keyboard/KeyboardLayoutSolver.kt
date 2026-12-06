@@ -74,7 +74,8 @@ object KeyboardLayoutSolver {
      * or null for a letter-sized key. CROSS-PLATFORM INVARIANT — mirrors iOS
      * `Layout/LayoutConstants.swift` + `LayoutConverter.widthFor`.
      *
-     * Split mode uses dedicated proportions relative to `effectiveKeyAreaWidth` so
+     * Note: the `isSplit` branch (`SPLIT_*` constants) is Android-only (`docs/contributing/cross-platform-alignment.md` § 3)
+     * and has no iOS mirror; fractions are relative to `effectiveKeyAreaWidth` so
      * five-key split halves (e.g. `123`, globe, `,`, emoji, space) fit without crowding.
      */
     internal fun slotFraction(

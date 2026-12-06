@@ -82,8 +82,11 @@ class SmartbarManager(
     /** Current laid-out keyboard height (smartbar + keyboard body incl. its nav-bar padding). */
     var keyboardHeightProvider: () -> Int = { 0 }
 
-    /** True when the live IME window is eligible for split layout (foldable / wide screen). */
-    var isSplitEligibleProvider: () -> Boolean = { false }
+    /** True when the live IME window and active keyboard mode support split layout. */
+    var canSplitCurrentModeProvider: () -> Boolean = { false }
+
+    /** True when the live IME window supports split layout in character/symbol modes. */
+    var canSplitWindowProvider: () -> Boolean = { false }
 
     // EFFECTIVE script-flag cache (avoid DataStore async write timing issues). Holds the
     // derived Hanji-first flag (stored AND mode != ROMAN_ONLY); every strip /
@@ -148,7 +151,8 @@ class SmartbarManager(
                 textInputManager.onKeyboardLayoutTypeChanged(newLayoutType)
             },
             getKeyboardHeight = { keyboardHeightProvider() },
-            isSplitEligible = { isSplitEligibleProvider() },
+            canSplitCurrentMode = { canSplitCurrentModeProvider() },
+            canSplitWindow = { canSplitWindowProvider() },
         )
 
     private val candidateClickHandler =
