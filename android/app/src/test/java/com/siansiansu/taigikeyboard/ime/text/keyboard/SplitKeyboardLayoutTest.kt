@@ -480,4 +480,26 @@ class SplitKeyboardLayoutTest {
             }
         }
     }
+
+    // --- nextSplitToggleState ---
+
+    @Test
+    fun `nextSplitToggleState toggles split off when active and exits one-handed mode to split`() {
+        assertEquals(
+            SplitToggleState(OneHandedMode.OFF, isSplitEnabled = false),
+            SplitKeyboardPolicy.nextSplitToggleState(OneHandedMode.OFF, isSplitEnabled = true),
+        )
+        assertEquals(
+            SplitToggleState(OneHandedMode.OFF, isSplitEnabled = true),
+            SplitKeyboardPolicy.nextSplitToggleState(OneHandedMode.OFF, isSplitEnabled = false),
+        )
+        assertEquals(
+            SplitToggleState(OneHandedMode.OFF, isSplitEnabled = true),
+            SplitKeyboardPolicy.nextSplitToggleState(OneHandedMode.LEFT, isSplitEnabled = true),
+        )
+        assertEquals(
+            SplitToggleState(OneHandedMode.OFF, isSplitEnabled = true),
+            SplitKeyboardPolicy.nextSplitToggleState(OneHandedMode.RIGHT, isSplitEnabled = false),
+        )
+    }
 }

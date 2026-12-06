@@ -16,6 +16,7 @@ import com.siansiansu.taigikeyboard.ime.text.keyboard.KeyboardMode
 import com.siansiansu.taigikeyboard.ime.text.keyboard.KeyboardThemeSurfaceController
 import com.siansiansu.taigikeyboard.ime.text.keyboard.KeyboardUiCoordinator
 import com.siansiansu.taigikeyboard.ime.text.keyboard.KeyboardUiState
+import com.siansiansu.taigikeyboard.ime.text.keyboard.SplitKeyboardPolicy
 import com.siansiansu.taigikeyboard.ime.text.keyboard.TextInputKeyHandler
 import com.siansiansu.taigikeyboard.ime.text.layout.LayoutManager
 import com.siansiansu.taigikeyboard.ime.text.smartbar.SmartbarManager
@@ -268,6 +269,16 @@ class TextInputManager(
         // lands after the first layout.
         val contentView: android.view.View? = inputView.findViewById(R.id.text_input_content)
         smartbarManager.keyboardHeightProvider = { contentView?.height ?: 0 }
+        smartbarManager.isSplitEligibleProvider = {
+            val widthPx = contentView?.width ?: 0
+            val res = taigikeyboard.resources
+            SplitKeyboardPolicy.isSplitEligible(
+                containerWidthPx = widthPx,
+                density = res.displayMetrics.density,
+                smallestScreenWidthDp = res.configuration.smallestScreenWidthDp,
+                verticalFold = taigikeyboard.verticalFold.value,
+            )
+        }
     }
 
     override fun onDestroy() {

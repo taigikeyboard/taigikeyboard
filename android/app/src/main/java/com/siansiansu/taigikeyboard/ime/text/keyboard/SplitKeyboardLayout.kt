@@ -39,6 +39,12 @@ data class SplitRow(
     val right: List<KeyData>,
 )
 
+/** Next `(oneHandedMode, isSplitEnabled)` pair after tapping the Split callout button. */
+data class SplitToggleState(
+    val oneHandedMode: OneHandedMode,
+    val isSplitEnabled: Boolean,
+)
+
 /**
  * Pure policy and geometry math for foldable / wide-screen split keyboards.
  * No Android framework imports so every rule stays JVM-unit-testable.
@@ -178,4 +184,18 @@ object SplitKeyboardPolicy {
         isSplit: Boolean,
         screenHeightDp: Int,
     ): Boolean = isLandscape && (!isSplit || screenHeightDp < COMPACT_LANDSCAPE_HEIGHT_DP)
+
+    /**
+     * Computes the next preference state after tapping the toolbar Split callout cell.
+     * Turns split off when currently split; otherwise clears one-handed mode and enables split.
+     */
+    fun nextSplitToggleState(
+        oneHandedMode: OneHandedMode,
+        isSplitEnabled: Boolean,
+    ): SplitToggleState =
+        if (oneHandedMode == OneHandedMode.OFF && isSplitEnabled) {
+            SplitToggleState(OneHandedMode.OFF, isSplitEnabled = false)
+        } else {
+            SplitToggleState(OneHandedMode.OFF, isSplitEnabled = true)
+        }
 }
