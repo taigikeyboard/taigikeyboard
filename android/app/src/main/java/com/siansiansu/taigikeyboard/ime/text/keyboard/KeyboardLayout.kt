@@ -54,11 +54,18 @@ fun KeyboardLayout(
     popupHost: PopupHost,
     modifier: Modifier = Modifier,
     isPreview: Boolean = false,
+    splitSpec: SplitLayoutSpec? = null,
 ) {
     var pressedKeyId by remember { mutableStateOf<Long?>(null) }
+    val isSplit = splitSpec != null
     if (!isPreview) {
         LaunchedEffect(coordinator) {
             coordinator.onPressedKeyChanged = { pressedKeyId = it }
+        }
+        // Cancel any in-flight touch/popup when switching between split and unified layout
+        // (harmless on initial composition; within-split hinge/width updates republish bounds in measure).
+        LaunchedEffect(isSplit) {
+            coordinator.cancelActiveKey()
         }
     }
 
@@ -94,13 +101,19 @@ fun KeyboardLayout(
             row.filter { keyVisible(it, keyVariation) }
         }
     }
+    val rowSplits = remember(visibleRows, isSplit) {
+        if (isSplit) visibleRows.map(SplitKeyboardPolicy::splitRow) else null
+    }
+    val renderedRows = remember(visibleRows, rowSplits) {
+        rowSplits?.map { it.left + it.right } ?: visibleRows
+    }
 
     Layout(
         modifier = modifier
             .background(bgColor)
             .then(touchModifier),
         content = {
-            for ((rowIndex, row) in visibleRows.withIndex()) {
+            for ((rowIndex, row) in renderedRows.withIndex()) {
                 for ((indexInRow, key) in row.withIndex()) {
                     KeyContent(
                         data = key,
@@ -132,28 +145,81 @@ fun KeyboardLayout(
         val containerWidth = constraints.maxWidth
         val rowHeight = keyDimensions.desiredKeyHeight
         val cellSlotHeight = rowHeight + 2 * keyDimensions.keyMarginV
-        val totalHeight = cellSlotHeight * visibleRows.size
+        val totalHeight = cellSlotHeight * renderedRows.size
 
-        // Walk measurables in row-major order, slicing per row.
+        // Walk measurables in row-major order, slicing per row (and per left/right half when split).
         val placements = ArrayList<Placement>(measurables.size)
         val resolvedBounds = ArrayList<KeyBounds>(measurables.size)
         var measurableCursor = 0
-        for ((rowIndex, row) in visibleRows.withIndex()) {
-            val rowMeasurables = measurables.subList(measurableCursor, measurableCursor + row.size)
-            measurableCursor += row.size
-            val rowKeys = row
-            val rowResult = layoutRow(
-                row = rowKeys,
-                rowIndex = rowIndex,
-                rowMeasurables = rowMeasurables,
-                keyDimensions = keyDimensions,
-                rowTop = rowIndex * cellSlotHeight,
-                keyboardLayoutType = appearance.keyboardLayoutType,
-                mode = layoutData.mode,
-                rootWidth = containerWidth,
-            )
-            placements.addAll(rowResult.placements)
-            resolvedBounds.addAll(rowResult.bounds)
+        if (splitSpec == null || rowSplits == null) {
+            for ((rowIndex, row) in renderedRows.withIndex()) {
+                val rowMeasurables = measurables.subList(measurableCursor, measurableCursor + row.size)
+                measurableCursor += row.size
+                val rowResult = placeRowSegment(
+                    row = row,
+                    rowIndex = rowIndex,
+                    keyIdOffset = 0,
+                    rowMeasurables = rowMeasurables,
+                    keyDimensions = keyDimensions,
+                    rowTop = rowIndex * cellSlotHeight,
+                    keyboardLayoutType = appearance.keyboardLayoutType,
+                    mode = layoutData.mode,
+                    segmentWidth = containerWidth,
+                    segmentOffsetX = 0,
+                    rootWidth = containerWidth,
+                    align = RowSegmentAlign.CENTER,
+                    stretchFirstToEdge = true,
+                    stretchLastToEdge = true,
+                )
+                placements.addAll(rowResult.placements)
+                resolvedBounds.addAll(rowResult.bounds)
+            }
+        } else {
+            for ((rowIndex, split) in rowSplits.withIndex()) {
+                val rowTop = rowIndex * cellSlotHeight
+                val leftSize = split.left.size
+                val rightSize = split.right.size
+                val leftMeasurables = measurables.subList(measurableCursor, measurableCursor + leftSize)
+                val rightMeasurables = measurables.subList(measurableCursor + leftSize, measurableCursor + leftSize + rightSize)
+                measurableCursor += leftSize + rightSize
+
+                val leftResult = placeRowSegment(
+                    row = split.left,
+                    rowIndex = rowIndex,
+                    keyIdOffset = 0,
+                    rowMeasurables = leftMeasurables,
+                    keyDimensions = keyDimensions,
+                    rowTop = rowTop,
+                    keyboardLayoutType = appearance.keyboardLayoutType,
+                    mode = layoutData.mode,
+                    segmentWidth = splitSpec.leftHalfWidth,
+                    segmentOffsetX = 0,
+                    rootWidth = containerWidth,
+                    align = RowSegmentAlign.START,
+                    stretchFirstToEdge = true,
+                    stretchLastToEdge = false,
+                )
+                val rightResult = placeRowSegment(
+                    row = split.right,
+                    rowIndex = rowIndex,
+                    keyIdOffset = leftSize,
+                    rowMeasurables = rightMeasurables,
+                    keyDimensions = keyDimensions,
+                    rowTop = rowTop,
+                    keyboardLayoutType = appearance.keyboardLayoutType,
+                    mode = layoutData.mode,
+                    segmentWidth = splitSpec.rightHalfWidth,
+                    segmentOffsetX = splitSpec.rightHalfOffsetX,
+                    rootWidth = containerWidth,
+                    align = RowSegmentAlign.END,
+                    stretchFirstToEdge = false,
+                    stretchLastToEdge = true,
+                )
+                placements.addAll(leftResult.placements)
+                placements.addAll(rightResult.placements)
+                resolvedBounds.addAll(leftResult.bounds)
+                resolvedBounds.addAll(rightResult.bounds)
+            }
         }
 
         coordinator.updateBounds(
@@ -161,6 +227,7 @@ fun KeyboardLayout(
             keyboardWidth = containerWidth,
             desiredKeyWidth = keyDimensions.desiredKeyWidth,
             desiredKeyHeight = keyDimensions.desiredKeyHeight,
+            isSplit = isSplit,
         )
 
         layout(containerWidth, totalHeight) {
@@ -183,48 +250,65 @@ private data class RowLayoutResult(
     val bounds: List<KeyBounds>,
 )
 
+internal enum class RowSegmentAlign { START, CENTER, END }
+
+internal data class KeyPlacementSpec(
+    val keyLeft: Int,
+    val width: Int,
+    val hitLeft: Int,
+    val hitRight: Int,
+    val isFirstInRow: Boolean,
+    val isLastInRow: Boolean,
+)
+
 /**
- * Per-row flex algorithm (FlexboxLayout-style):
+ * Pure per-segment flex solver (FlexboxLayout-style):
  *
  * - sum solver widths ([KeyboardLayoutSolver.keyWidth]) plus margins
  * - if overflow: shrink keys with `flexShrink == 1` proportionally
  * - if underflow: distribute slack evenly across keys with `flexGrow == 1`
  *   (SPACE in letter / symbol modes, every key on a number pad); with nothing to
- *   grow, the row is centred
+ *   grow, align the segment within [segmentWidth] according to [align].
+ *
+ * Hit-box extends outward to `0` / [rootWidth] only for keys that actually sit on
+ * the outer window edges ([stretchFirstToEdge] / [stretchLastToEdge]); inner keys
+ * adjacent to a split center gap keep only their `keyMarginH` band so the gap
+ * remains dead.
  */
 @Suppress("LongParameterList")
-private fun androidx.compose.ui.layout.MeasureScope.layoutRow(
+internal fun solveRowSegment(
     row: List<KeyData>,
-    rowIndex: Int,
-    rowMeasurables: List<Measurable>,
+    segmentWidth: Int,
+    segmentOffsetX: Int,
+    rootWidth: Int,
+    align: RowSegmentAlign,
+    stretchFirstToEdge: Boolean,
+    stretchLastToEdge: Boolean,
     keyDimensions: KeyDimensions,
-    rowTop: Int,
     keyboardLayoutType: String,
     mode: KeyboardMode,
-    rootWidth: Int,
-): RowLayoutResult {
+): List<KeyPlacementSpec> {
     val n = row.size
-    if (n == 0) return RowLayoutResult(emptyList(), emptyList())
+    if (n == 0) return emptyList()
 
     val keyMarginH = keyDimensions.keyMarginH
-    val keyMarginV = keyDimensions.keyMarginV
     val rawWidths = IntArray(n) {
         KeyboardLayoutSolver.keyWidth(row[it].code, mode, keyboardLayoutType, keyDimensions)
     }
     val cellWidthsWithMargins = IntArray(n) { rawWidths[it] + 2 * keyMarginH }
     var totalWidth = cellWidthsWithMargins.sum()
 
-    if (totalWidth > rootWidth) {
+    if (totalWidth > segmentWidth) {
         val shrinkable = ArrayList<Int>(n)
         var shrinkableSum = 0
         for (i in 0 until n) {
-            if (flexShrinkFor(row[i], mode, keyboardLayoutType, keyDimensions.isLandscape) == 1f) {
+            if (flexShrinkFor(row[i], mode, keyboardLayoutType, keyDimensions.isLandscape, keyDimensions.isSplit) == 1f) {
                 shrinkable.add(i)
                 shrinkableSum += rawWidths[i]
             }
         }
         if (shrinkable.isNotEmpty() && shrinkableSum > 0) {
-            val overflow = totalWidth - rootWidth
+            val overflow = totalWidth - segmentWidth
             val ratio = overflow.toFloat() / shrinkableSum
             for (i in shrinkable) {
                 val shrink = (rawWidths[i] * ratio).toInt()
@@ -233,13 +317,13 @@ private fun androidx.compose.ui.layout.MeasureScope.layoutRow(
             }
             totalWidth = cellWidthsWithMargins.sum()
         }
-    } else if (totalWidth < rootWidth) {
+    } else if (totalWidth < segmentWidth) {
         val growable = ArrayList<Int>(n)
         for (i in 0 until n) {
             if (flexGrowFor(row[i], mode) == 1f) growable.add(i)
         }
         if (growable.isNotEmpty()) {
-            val slack = rootWidth - totalWidth
+            val slack = segmentWidth - totalWidth
             val perKey = slack / growable.size
             val remainder = slack - perKey * growable.size
             for ((idx, i) in growable.withIndex()) {
@@ -251,41 +335,91 @@ private fun androidx.compose.ui.layout.MeasureScope.layoutRow(
         }
     }
 
-    val placements = ArrayList<Placement>(n)
-    val bounds = ArrayList<KeyBounds>(n)
-    var xCursor = (rootWidth - totalWidth).coerceAtLeast(0) / 2
+    val slack = (segmentWidth - totalWidth).coerceAtLeast(0)
+    var xCursor = segmentOffsetX + when (align) {
+        RowSegmentAlign.START -> 0
+        RowSegmentAlign.CENTER -> slack / 2
+        RowSegmentAlign.END -> slack
+    }
+
+    val specs = ArrayList<KeyPlacementSpec>(n)
     for (i in 0 until n) {
         val width = rawWidths[i]
-        val height = keyDimensions.desiredKeyHeight
-        val placeable = rowMeasurables[i].measure(
-            Constraints.fixed(width, height),
-        )
         val keyLeft = xCursor + keyMarginH
-        val keyTop = rowTop + keyMarginV
-        placements.add(Placement(placeable, keyLeft, keyTop))
-
-        // Hit-box: include margin band; first/last key in row stretches to
-        // the keyboard root edge so finger drift to the border still hits
-        // the corner key. Mirrors KeyView.updateTouchHitBox.
-        val isFirst = i == 0
-        val isLast = i == n - 1
+        val isFirst = stretchFirstToEdge && i == 0
+        val isLast = stretchLastToEdge && i == n - 1
         val hitLeft = if (isFirst) 0 else keyLeft - keyMarginH
         val hitRight = if (isLast) rootWidth else keyLeft + width + keyMarginH
-        val hitTop = keyTop - keyMarginV
-        val hitBottom = keyTop + height + keyMarginV
-        bounds.add(
-            KeyBounds(
-                keyId = idFor(rowIndex, i),
-                data = row[i],
-                visible = Bounds(keyLeft, keyTop, keyLeft + width, keyTop + height),
-                hit = Bounds(hitLeft, hitTop, hitRight, hitBottom),
-                rowIndex = rowIndex,
+        specs.add(
+            KeyPlacementSpec(
+                keyLeft = keyLeft,
+                width = width,
+                hitLeft = hitLeft,
+                hitRight = hitRight,
                 isFirstInRow = isFirst,
                 isLastInRow = isLast,
             ),
         )
-
         xCursor += width + 2 * keyMarginH
+    }
+    return specs
+}
+
+@Suppress("LongParameterList")
+private fun androidx.compose.ui.layout.MeasureScope.placeRowSegment(
+    row: List<KeyData>,
+    rowIndex: Int,
+    keyIdOffset: Int,
+    rowMeasurables: List<Measurable>,
+    keyDimensions: KeyDimensions,
+    rowTop: Int,
+    keyboardLayoutType: String,
+    mode: KeyboardMode,
+    segmentWidth: Int,
+    segmentOffsetX: Int,
+    rootWidth: Int,
+    align: RowSegmentAlign,
+    stretchFirstToEdge: Boolean,
+    stretchLastToEdge: Boolean,
+): RowLayoutResult {
+    val specs = solveRowSegment(
+        row = row,
+        segmentWidth = segmentWidth,
+        segmentOffsetX = segmentOffsetX,
+        rootWidth = rootWidth,
+        align = align,
+        stretchFirstToEdge = stretchFirstToEdge,
+        stretchLastToEdge = stretchLastToEdge,
+        keyDimensions = keyDimensions,
+        keyboardLayoutType = keyboardLayoutType,
+        mode = mode,
+    )
+    if (specs.isEmpty()) return RowLayoutResult(emptyList(), emptyList())
+
+    val keyMarginV = keyDimensions.keyMarginV
+    val height = keyDimensions.desiredKeyHeight
+    val keyTop = rowTop + keyMarginV
+    val hitTop = keyTop - keyMarginV
+    val hitBottom = keyTop + height + keyMarginV
+    val placements = ArrayList<Placement>(specs.size)
+    val bounds = ArrayList<KeyBounds>(specs.size)
+    for (i in specs.indices) {
+        val spec = specs[i]
+        val placeable = rowMeasurables[i].measure(
+            Constraints.fixed(spec.width, height),
+        )
+        placements.add(Placement(placeable, spec.keyLeft, keyTop))
+        bounds.add(
+            KeyBounds(
+                keyId = idFor(rowIndex, keyIdOffset + i),
+                data = row[i],
+                visible = Bounds(spec.keyLeft, keyTop, spec.keyLeft + spec.width, keyTop + height),
+                hit = Bounds(spec.hitLeft, hitTop, spec.hitRight, hitBottom),
+                rowIndex = rowIndex,
+                isFirstInRow = spec.isFirstInRow,
+                isLastInRow = spec.isLastInRow,
+            ),
+        )
     }
     return RowLayoutResult(placements, bounds)
 }
@@ -295,12 +429,13 @@ private fun flexShrinkFor(
     mode: KeyboardMode,
     keyboardLayoutType: String,
     isLandscape: Boolean,
+    isSplit: Boolean,
 ): Float =
     when (mode) {
         KeyboardMode.NUMERIC, KeyboardMode.NUMERIC_ADVANCED,
         KeyboardMode.PHONE, KeyboardMode.PHONE2,
         -> 1f
-        else -> if (KeyboardLayoutSolver.isFixedWidth(key.code, keyboardLayoutType, isLandscape)) 0f else 1f
+        else -> if (KeyboardLayoutSolver.isFixedWidth(key.code, keyboardLayoutType, isLandscape, isSplit)) 0f else 1f
     }
 
 private fun flexGrowFor(

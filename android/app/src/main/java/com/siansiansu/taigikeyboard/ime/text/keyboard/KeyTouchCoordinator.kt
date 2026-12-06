@@ -138,16 +138,21 @@ class KeyTouchCoordinator(
      *  key-area-local (hit test + popup clamp); only the popup's window anchor adds it. */
     var keyAreaOffsetX: Int = 0
 
+    var isSplit: Boolean = false
+        private set
+
     fun updateBounds(
         newBounds: List<KeyBounds>,
         keyboardWidth: Int,
         desiredKeyWidth: Int,
         desiredKeyHeight: Int,
+        isSplit: Boolean = false,
     ) {
         bounds = newBounds
         this.keyboardWidth = keyboardWidth
         this.desiredKeyWidth = desiredKeyWidth
         this.desiredKeyHeight = desiredKeyHeight
+        this.isSplit = isSplit
     }
 
     /** Read-only preview hit test exposed for [KeyboardLayout] when running

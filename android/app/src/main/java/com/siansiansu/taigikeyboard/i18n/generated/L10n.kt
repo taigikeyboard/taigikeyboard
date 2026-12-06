@@ -358,6 +358,8 @@ object L10n {
         @Composable get() = stringRes(StringKey.KEYBOARD_ONE_HANDED_OFF)
     val keyboardOneHandedSwapSide: String
         @Composable get() = stringRes(StringKey.KEYBOARD_ONE_HANDED_SWAP_SIDE)
+    val keyboardSplitKeyboard: String
+        @Composable get() = stringRes(StringKey.KEYBOARD_SPLIT_KEYBOARD)
     val layoutRomanizationKeyboard: String
         @Composable get() = stringRes(StringKey.LAYOUT_ROMANIZATION_KEYBOARD)
     val layoutCustomLayoutsSection: String
@@ -450,6 +452,10 @@ object L10n {
         @Composable get() = stringRes(StringKey.SETTINGS_GLOBE_KEY)
     val settingsGlobeKeyInfo: String
         @Composable get() = stringRes(StringKey.SETTINGS_GLOBE_KEY_INFO)
+    val settingsSplitKeyboard: String
+        @Composable get() = stringRes(StringKey.SETTINGS_SPLIT_KEYBOARD)
+    val settingsSplitKeyboardInfo: String
+        @Composable get() = stringRes(StringKey.SETTINGS_SPLIT_KEYBOARD_INFO)
     val settingsFeedbackSectionTitle: String
         @Composable get() = stringRes(StringKey.SETTINGS_FEEDBACK_SECTION_TITLE)
     val settingsSoundFeedback: String

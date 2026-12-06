@@ -42,6 +42,7 @@ data class KeyAnchor(
      *  `R.dimen.key_width / key_height` resource values. */
     val desiredKeyWidth: Int,
     val desiredKeyHeight: Int,
+    val isSplit: Boolean = false,
 )
 
 /**

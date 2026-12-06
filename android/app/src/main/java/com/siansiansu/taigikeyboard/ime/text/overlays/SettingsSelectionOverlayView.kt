@@ -8,6 +8,7 @@ import android.widget.FrameLayout
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import com.siansiansu.taigikeyboard.R
@@ -37,6 +38,7 @@ class SettingsSelectionOverlayView : FrameLayout {
 
     // Incremented on each show() to refresh Compose toggle states from prefs
     private val refreshTrigger = mutableIntStateOf(0)
+    private val showSplitKeyboard = mutableStateOf(false)
 
     var onOpenApp: (() -> Unit)? = null
     var onHide: (() -> Unit)? = null
@@ -76,6 +78,7 @@ class SettingsSelectionOverlayView : FrameLayout {
         composeView?.setContent {
             KeyboardMaterialTheme {
                 val trigger by refreshTrigger
+                val splitVisible by showSplitKeyboard
                 // i18n live-switch: the IME (same process) follows the SAME DataStore tag the host
                 // writes, so a host-side change recomposes this overlay live (no IME service restart).
                 val displayLanguageTag by prefs
@@ -87,6 +90,7 @@ class SettingsSelectionOverlayView : FrameLayout {
                         refreshTrigger = trigger,
                         onDismiss = { hide() },
                         onOpenApp = { onOpenApp?.invoke() },
+                        showSplitKeyboard = splitVisible,
                     )
                 }
             }
@@ -101,9 +105,15 @@ class SettingsSelectionOverlayView : FrameLayout {
     /**
      * Show the overlay.
      * @param keyboardHeight Total keyboard height (smartbar + keyboard) to size the overlay.
+     * @param showSplitKeyboard True when the live IME window supports split layout.
      */
-    fun show(keyboardHeight: Int) {
+    fun show(
+        keyboardHeight: Int,
+        showSplitKeyboard: Boolean = false,
+    ) {
         if (isShowing) return
+
+        this.showSplitKeyboard.value = showSplitKeyboard
 
         if (keyboardHeight > 0) {
             val smartbarHeight = resources.getDimensionPixelSize(R.dimen.smartbar_height)

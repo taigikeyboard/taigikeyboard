@@ -7,6 +7,7 @@ import com.siansiansu.taigikeyboard.R
 import com.siansiansu.taigikeyboard.ime.core.InputView
 import com.siansiansu.taigikeyboard.ime.core.TaigiKeyboard
 import com.siansiansu.taigikeyboard.ime.popup.KeyPopupManager
+import com.siansiansu.taigikeyboard.ime.settings.OneHandedMode
 import com.siansiansu.taigikeyboard.ime.text.composing.ComposingManager
 import com.siansiansu.taigikeyboard.ime.text.key.KeyData
 import com.siansiansu.taigikeyboard.ime.text.key.KeyVariation
@@ -16,6 +17,7 @@ import com.siansiansu.taigikeyboard.ime.text.keyboard.KeyboardMode
 import com.siansiansu.taigikeyboard.ime.text.keyboard.KeyboardThemeSurfaceController
 import com.siansiansu.taigikeyboard.ime.text.keyboard.KeyboardUiCoordinator
 import com.siansiansu.taigikeyboard.ime.text.keyboard.KeyboardUiState
+import com.siansiansu.taigikeyboard.ime.text.keyboard.SplitKeyboardPolicy
 import com.siansiansu.taigikeyboard.ime.text.keyboard.TextInputKeyHandler
 import com.siansiansu.taigikeyboard.ime.text.layout.LayoutManager
 import com.siansiansu.taigikeyboard.ime.text.smartbar.SmartbarManager
@@ -132,6 +134,7 @@ class TextInputManager(
                     smartbarManager.clearCandidates()
                 },
                 onDispatchKeyPress = { data -> sendKeyPress(data) },
+                isSplitProvider = { coordinator.isSplit },
             ),
         )
 
@@ -228,6 +231,7 @@ class TextInputManager(
             },
             prefs = prefs,
             onOneHandedModeSelected = { mode -> smartbarManager.selectOneHandedMode(mode) },
+            verticalFoldFlow = taigikeyboard.verticalFold,
         )
 
         themeSurface = KeyboardThemeSurfaceController(inputView, scope = this)
@@ -266,6 +270,25 @@ class TextInputManager(
         // lands after the first layout.
         val contentView: android.view.View? = inputView.findViewById(R.id.text_input_content)
         smartbarManager.keyboardHeightProvider = { contentView?.height ?: 0 }
+        val windowLocation = IntArray(2)
+
+        fun canSplitForMode(mode: KeyboardMode): Boolean {
+            val view = contentView ?: return false
+            view.getLocationInWindow(windowLocation)
+            val res = taigikeyboard.resources
+            return SplitKeyboardPolicy.resolveSplitSpec(
+                containerWidthPx = view.width,
+                density = res.displayMetrics.density,
+                smallestScreenWidthDp = res.configuration.smallestScreenWidthDp,
+                verticalFold = taigikeyboard.verticalFold.value,
+                isSplitEnabled = true,
+                oneHandedMode = OneHandedMode.OFF,
+                mode = mode,
+                containerWindowLeftPx = windowLocation[0],
+            ) != null
+        }
+        smartbarManager.canSplitWindowProvider = { canSplitForMode(KeyboardMode.CHARACTERS) }
+        smartbarManager.canSplitCurrentModeProvider = { canSplitForMode(keyboardUi.value.activeMode) }
     }
 
     override fun onDestroy() {

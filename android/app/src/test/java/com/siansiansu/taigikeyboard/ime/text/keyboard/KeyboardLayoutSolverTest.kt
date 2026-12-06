@@ -169,11 +169,58 @@ class KeyboardLayoutSolverTest {
     }
 
     @Test
+    fun `solveKeyDimensions keeps full height on tall split landscape`() {
+        val result = KeyboardLayoutSolver.solveKeyDimensions(
+            KeyDimensionsInput(
+                containerWidth = 1200,
+                keyMarginH = 5,
+                keyMarginV = 0,
+                baseKeyHeight = 200f,
+                isLandscape = true,
+                keyHeightScale = 1.0f,
+                isSplit = true,
+                compactLandscapeHeight = false,
+            ),
+        )
+
+        assertEquals(1.0f, result.keyHeightFactor)
+        assertEquals(200, result.desiredKeyHeight)
+        assertTrue(result.isLandscape)
+        assertTrue(result.isSplit)
+    }
+
+    @Test
     fun `isFixedWidth is true only for slot-sized keys`() {
         assertTrue(KeyboardLayoutSolver.isFixedWidth(KeyCode.SHIFT, "qwerty", isLandscape = false))
         assertTrue(KeyboardLayoutSolver.isFixedWidth(KeyCode.SWITCH_TO_MEDIA_CONTEXT, "qwerty", isLandscape = false))
         assertFalse(KeyboardLayoutSolver.isFixedWidth('a'.code, "qwerty", isLandscape = false))
         assertFalse(KeyboardLayoutSolver.isFixedWidth(KeyCode.SPACE, "qwerty", isLandscape = false))
+    }
+
+    @Test
+    fun `keyWidth uses split slot fractions when isSplit is true`() {
+        val splitDims = KeyboardLayoutSolver.solveKeyDimensions(
+            KeyDimensionsInput(
+                containerWidth = 1000,
+                keyMarginH = 5,
+                keyMarginV = 6,
+                baseKeyHeight = 100f,
+                isLandscape = true,
+                keyHeightScale = 1.0f,
+                isSplit = true,
+                compactLandscapeHeight = false,
+            ),
+        )
+        // trace: 1000 * f - 10 → 0.12f = 110, 0.095f = 85, letter = 90
+        assertEquals(110, KeyboardLayoutSolver.keyWidth(KeyCode.SHIFT, KeyboardMode.CHARACTERS, "phahTaigi", splitDims))
+        assertEquals(110, KeyboardLayoutSolver.keyWidth(KeyCode.DELETE, KeyboardMode.CHARACTERS, "phahTaigi", splitDims))
+        assertEquals(85, KeyboardLayoutSolver.keyWidth(KeyCode.VIEW_SYMBOLS, KeyboardMode.CHARACTERS, "phahTaigi", splitDims))
+        assertEquals(85, KeyboardLayoutSolver.keyWidth(KeyCode.LANGUAGE_SWITCH, KeyboardMode.CHARACTERS, "phahTaigi", splitDims))
+        assertEquals(85, KeyboardLayoutSolver.keyWidth(KeyCode.SWITCH_TO_MEDIA_CONTEXT, KeyboardMode.CHARACTERS, "phahTaigi", splitDims))
+        assertEquals(110, KeyboardLayoutSolver.keyWidth(KeyCode.ENTER, KeyboardMode.CHARACTERS, "phahTaigi", splitDims))
+        assertEquals(110, KeyboardLayoutSolver.keyWidth(KeyCode.TRANSLATE, KeyboardMode.CHARACTERS, "phahTaigi", splitDims))
+        assertEquals(110, KeyboardLayoutSolver.keyWidth(KeyCode.TRANSLATE, KeyboardMode.CHARACTERS, "qwerty", splitDims))
+        assertEquals(90, KeyboardLayoutSolver.keyWidth('a'.code, KeyboardMode.CHARACTERS, "phahTaigi", splitDims))
     }
 
     private fun dimensions(isLandscape: Boolean = false): KeyDimensions =
@@ -233,6 +280,25 @@ class KeyboardLayoutSolverTest {
         assertEquals(20, result.popupDiffX)
         assertEquals(20, result.popupX)
         assertEquals(-600, result.popupY)
+    }
+
+    @Test
+    fun `solvePopupDimensions in split landscape uses portrait multipliers`() {
+        val result = KeyboardLayoutSolver.solvePopupDimensions(
+            PopupDimensionsInput(
+                desiredKeyWidth = 100,
+                desiredKeyHeight = 200,
+                keyViewMeasuredWidth = 100,
+                isLandscape = true,
+                isSplit = true,
+            ),
+        )
+
+        assertEquals(110, result.popupWidth)
+        assertEquals(500, result.popupHeight)
+        assertEquals(-5, result.popupDiffX)
+        assertEquals(-5, result.popupX)
+        assertEquals(-500, result.popupY)
     }
 
     // --- solveExtendedPopupGeometry — row split ---

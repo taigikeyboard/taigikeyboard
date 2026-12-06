@@ -18,7 +18,7 @@ import kotlin.math.roundToInt
  */
 object KeyboardLayoutSolver {
     fun solveKeyDimensions(input: KeyDimensionsInput): KeyDimensions {
-        val orientationFactor = if (input.isLandscape) 0.85f else 1.0f
+        val orientationFactor = if (input.compactLandscapeHeight) 0.85f else 1.0f
         val keyHeightFactor = orientationFactor * input.keyHeightScale
         val keyMarginH = input.keyMarginH
         val desiredKeyWidth = (input.containerWidth / LETTER_SLOTS_PER_ROW) - (2 * keyMarginH)
@@ -31,6 +31,7 @@ object KeyboardLayoutSolver {
             keyMarginH = keyMarginH,
             keyMarginV = input.keyMarginV,
             isLandscape = input.isLandscape,
+            isSplit = input.isSplit,
         )
     }
 
@@ -52,7 +53,7 @@ object KeyboardLayoutSolver {
             }
             else -> Unit
         }
-        val fraction = slotFraction(keyCode, keyboardLayoutType, dimensions.isLandscape)
+        val fraction = slotFraction(keyCode, keyboardLayoutType, dimensions.isLandscape, dimensions.isSplit)
         return when {
             fraction != null -> (dimensions.containerWidth * fraction).roundToInt() - 2 * dimensions.keyMarginH
             keyCode == KeyCode.SPACE && mode == KeyboardMode.SYMBOLS -> (desiredKeyWidth * 0.56f).toInt()
@@ -65,19 +66,36 @@ object KeyboardLayoutSolver {
         keyCode: Int,
         keyboardLayoutType: String,
         isLandscape: Boolean,
-    ): Boolean = slotFraction(keyCode, keyboardLayoutType, isLandscape) != null
+        isSplit: Boolean = false,
+    ): Boolean = slotFraction(keyCode, keyboardLayoutType, isLandscape, isSplit) != null
 
     /**
      * Key slot (visible key + both `keyMarginH` bands) as a fraction of the keyboard width,
      * or null for a letter-sized key. CROSS-PLATFORM INVARIANT — mirrors iOS
      * `Layout/LayoutConstants.swift` + `LayoutConverter.widthFor`.
+     *
+     * Note: the `isSplit` branch (`SPLIT_*` constants) is Android-only (`docs/contributing/cross-platform-alignment.md` § 3)
+     * and has no iOS mirror; fractions are relative to `effectiveKeyAreaWidth` so
+     * five-key split halves (e.g. `123`, globe, `,`, emoji, space) fit without crowding.
      */
     internal fun slotFraction(
         keyCode: Int,
         keyboardLayoutType: String,
         isLandscape: Boolean,
-    ): Float? =
-        when (keyCode) {
+        isSplit: Boolean = false,
+    ): Float? {
+        if (isSplit) {
+            return when (keyCode) {
+                KeyCode.SHIFT, KeyCode.DELETE -> SPLIT_SHIFT_DELETE_SLOT
+                KeyCode.VIEW_CHARACTERS, KeyCode.VIEW_SYMBOLS, KeyCode.VIEW_SYMBOLS2,
+                KeyCode.SWITCH_TO_MEDIA_CONTEXT, KeyCode.LANGUAGE_SWITCH,
+                -> SPLIT_SYSTEM_SLOT
+                KeyCode.ENTER -> SPLIT_ENTER_SLOT
+                KeyCode.TRANSLATE -> SPLIT_TRANSLATE_SLOT
+                else -> null
+            }
+        }
+        return when (keyCode) {
             KeyCode.SHIFT, KeyCode.DELETE -> SHIFT_DELETE_SLOT
             KeyCode.VIEW_CHARACTERS, KeyCode.VIEW_SYMBOLS, KeyCode.VIEW_SYMBOLS2,
             KeyCode.SWITCH_TO_MEDIA_CONTEXT, KeyCode.LANGUAGE_SWITCH,
@@ -89,6 +107,7 @@ object KeyboardLayoutSolver {
             }
             else -> null
         }
+    }
 
     /** A letter slot is 1/10 of the keyboard width on both platforms. */
     private const val LETTER_SLOTS_PER_ROW = 10
@@ -97,11 +116,15 @@ object KeyboardLayoutSolver {
     private const val SYSTEM_SLOT_LANDSCAPE = 0.10f
     private const val ENTER_SLOT_PORTRAIT = 0.15f
     private const val ENTER_SLOT_LANDSCAPE = 0.095f
+    private const val SPLIT_SHIFT_DELETE_SLOT = 0.12f
+    private const val SPLIT_SYSTEM_SLOT = 0.095f
+    private const val SPLIT_ENTER_SLOT = 0.12f
+    private const val SPLIT_TRANSLATE_SLOT = 0.12f
 
     fun solvePopupDimensions(input: PopupDimensionsInput): PopupDimensions {
         val popupWidth: Int
         val popupHeight: Int
-        if (input.isLandscape) {
+        if (input.isLandscape && !input.isSplit) {
             popupWidth = (input.desiredKeyWidth * 0.6f).toInt()
             popupHeight = (input.desiredKeyHeight * 3.0f).toInt()
         } else {
@@ -197,6 +220,8 @@ data class KeyDimensionsInput(
     val baseKeyHeight: Float,
     val isLandscape: Boolean,
     val keyHeightScale: Float,
+    val isSplit: Boolean = false,
+    val compactLandscapeHeight: Boolean = isLandscape,
 )
 
 /** Solved key geometry; also echoes the inputs the per-key layout needs, so the layout
@@ -209,6 +234,7 @@ data class KeyDimensions(
     val keyMarginH: Int,
     val keyMarginV: Int,
     val isLandscape: Boolean,
+    val isSplit: Boolean = false,
 )
 
 data class PopupDimensionsInput(
@@ -216,6 +242,7 @@ data class PopupDimensionsInput(
     val desiredKeyHeight: Int,
     val keyViewMeasuredWidth: Int,
     val isLandscape: Boolean,
+    val isSplit: Boolean = false,
 )
 
 data class PopupDimensions(
