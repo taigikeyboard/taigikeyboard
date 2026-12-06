@@ -29,7 +29,7 @@ The keyboard body never combines `onConfigureWindow` forced to `MATCH_PARENT × 
 
 ### `INVARIANT_keyboard_touch_hit_box_matches_visible_bounds`
 
-The pointer hit-box of every key matches the visible bounding box of that key, including the `key_marginH` × `key_marginV` margin band, extended outward for first/last-in-row keys (left edge → 0, right edge → `keyboardView.measuredWidth`). No off-by-pixel ghost taps near key edges; no dead band between keys.
+The pointer hit-box of every key matches the visible bounding box of that key, including the `key_marginH` × `key_marginV` margin band, extended outward for first/last-in-row keys (left edge → 0, right edge → `keyboardView.measuredWidth`). In foldable/wide-screen split mode (`SplitLayoutSpec`), only the outer edge of each half stretches to `0` / `keyboardView.measuredWidth`; inner gap-adjacent keys keep their `key_marginH` band so the center gap remains a dead zone. No off-by-pixel ghost taps near key edges; no dead band between adjacent keys in a half.
 
 ### `INVARIANT_keyboard_long_press_delay_unchanged`
 
@@ -79,7 +79,7 @@ A keyboard press is initiated only on `ACTION_DOWN` / `ACTION_POINTER_DOWN`. If 
 
 ### Tests
 
-- **JVM unit** — `KeyboardLayoutSolverTest` pins key dimensions, popup dimensions, and extended-popup geometry math (container-width-based, mode-agnostic). The `KeyTouchCoordinator` touch state machine (single-pointer state, multi-pointer first-cancel, popup-drag boundary, long-press scheduling) has no JVM test today — covered by the real-device dogfood below.
+- **JVM unit** — `KeyboardLayoutSolverTest` pins key dimensions, popup dimensions, and extended-popup geometry math (container-width-based and split-mode fractions); `SplitKeyboardLayoutTest` pins foldable/wide-screen split eligibility, gap/hinge math, row splitting, and split-segment hit boxes (`solveRowSegment`). The `KeyTouchCoordinator` touch state machine (single-pointer state, multi-pointer first-cancel, popup-drag boundary, long-press scheduling) has no JVM test today — covered by the real-device dogfood below.
 - **Real device dogfood (qualitative perf gate, `docs/contributing/known-pitfalls.md` § Review and device gates)** — S1/S2/S3 sequences plus explicit Discord/Chrome regression check for the dismiss bug.
 - **iOS** — N/A (no iOS mirror; KeyboardKit owns equivalent invariants on the iOS side).
 
