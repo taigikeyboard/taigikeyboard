@@ -181,10 +181,13 @@ object SplitKeyboardPolicy {
     /**
      * Splits a visible row into left and right halves.
      *
-     * Bottom rows whose spacebar sits in the left/middle half (`spaceIndex <= ceil(size/2)`)
-     * duplicate `KeyCode.SPACE` at the inner edge of both halves so either thumb can
-     * reach it. All other rows (letter/number/symbol rows and TPS's 9-key bottom row
-     * where 6 glyphs precede SPACE) split cleanly at `ceil(size / 2)`.
+     * - Bottom rows whose spacebar sits in the left/middle half (`spaceIndex <= ceil(size/2)`)
+     *   duplicate `KeyCode.SPACE` at the inner edge of both halves so either thumb can reach it.
+     * - Odd-length non-`SPACE` rows of at least 3 keys (such as the 9-key Shift–Delete row with
+     *   `v`/its positional equivalent at the center, 9-key QWERTY home rows with `g`, and 9-key
+     *   symbol bottom rows) repeat the center key on both halves, matching Gboard's foldable layout.
+     * - Even rows and late-`SPACE` rows (TPS's 9-key bottom row where 6 glyphs precede `SPACE`)
+     *   split cleanly at `ceil(size / 2)` without duplication.
      */
     fun splitRow(row: List<KeyData>): SplitRow {
         if (row.isEmpty()) return SplitRow(emptyList(), emptyList())
@@ -194,6 +197,12 @@ object SplitKeyboardPolicy {
             return SplitRow(
                 left = row.subList(0, spaceIndex + 1),
                 right = row.subList(spaceIndex, row.size),
+            )
+        }
+        if (spaceIndex < 0 && row.size >= 3 && row.size % 2 == 1) {
+            return SplitRow(
+                left = row.subList(0, midSplit),
+                right = row.subList(midSplit - 1, row.size),
             )
         }
         return SplitRow(
