@@ -82,6 +82,9 @@ class SmartbarManager(
     /** Current laid-out keyboard height (smartbar + keyboard body incl. its nav-bar padding). */
     var keyboardHeightProvider: () -> Int = { 0 }
 
+    /** True when the live IME window is eligible for split layout (foldable / wide screen). */
+    var isSplitEligibleProvider: () -> Boolean = { false }
+
     // EFFECTIVE script-flag cache (avoid DataStore async write timing issues). Holds the
     // derived Hanji-first flag (stored AND mode != ROMAN_ONLY); every strip /
     // overlay / layout reader goes through these, never the stored prefs.
@@ -145,6 +148,7 @@ class SmartbarManager(
                 textInputManager.onKeyboardLayoutTypeChanged(newLayoutType)
             },
             getKeyboardHeight = { keyboardHeightProvider() },
+            isSplitEligible = { isSplitEligibleProvider() },
         )
 
     private val candidateClickHandler =
@@ -311,6 +315,7 @@ class SmartbarManager(
         oneHandedMenuOverlayView = overlayView
         overlayView.onSelectMode = { mode -> toolbarManager.selectOneHandedMode(mode) }
         overlayView.onSelectDismiss = { toolbarManager.selectDismissToolbarAction() }
+        overlayView.onToggleSplit = { toolbarManager.toggleSplitKeyboard() }
     }
 
     fun registerSettingsSelectionOverlayView(overlayView: SettingsSelectionOverlayView) {

@@ -90,6 +90,7 @@ fun SettingsOverlayContent(
     var autoCap by remember(refreshTrigger) { mutableStateOf(prefs.autoCapitalizationEnabled) }
     var autoSpace by remember(refreshTrigger) { mutableStateOf(prefs.isAutoSpaceEnabled) }
     var toolbarAutoCollapse by remember(refreshTrigger) { mutableStateOf(prefs.isToolbarAutoCollapse) }
+    var isSplitKeyboardEnabled by remember(refreshTrigger) { mutableStateOf(prefs.isSplitKeyboardEnabled) }
     var isGlobeKeyEnabled by remember(refreshTrigger) { mutableStateOf(prefs.isGlobeKeyEnabled) }
     var soundFeedback by remember(refreshTrigger) { mutableStateOf(prefs.isSoundFeedbackEnabled) }
     var vibrationFeedback by remember(refreshTrigger) { mutableStateOf(prefs.isVibrationFeedbackEnabled) }
@@ -239,6 +240,18 @@ fun SettingsOverlayContent(
         )
 
         SectionHeader(L10n.settingsKeyboardSectionTitle, labelColor)
+        SwitchRow(
+            label = L10n.settingsSplitKeyboard,
+            checked = isSplitKeyboardEnabled,
+            onCheckedChange = {
+                isSplitKeyboardEnabled = it
+                prefs.isSplitKeyboardEnabled = it
+                autoDismissIfNeeded()
+            },
+            labelColor = labelColor,
+            fontFamily = fontFamily,
+            switchColors = switchColors,
+        )
         SwitchRow(
             label = L10n.settingsToolbarAutoCollapse,
             checked = toolbarAutoCollapse,

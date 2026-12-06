@@ -14,6 +14,7 @@ import com.siansiansu.taigikeyboard.ime.core.logging.debug
 import com.siansiansu.taigikeyboard.ime.settings.KeyboardToolbarAction
 import com.siansiansu.taigikeyboard.ime.settings.OneHandedMode
 import com.siansiansu.taigikeyboard.ime.settings.PrefHelper
+import com.siansiansu.taigikeyboard.ime.text.keyboard.SplitKeyboardPolicy
 import com.siansiansu.taigikeyboard.ime.text.overlays.CandidateOverlayView
 import com.siansiansu.taigikeyboard.ime.text.overlays.LayoutSelectionOverlayView
 import com.siansiansu.taigikeyboard.ime.text.overlays.OneHandedMenuOverlayView
@@ -38,6 +39,7 @@ class ToolbarManager(
     private val onInputModeChanged: (String) -> Unit,
     private val onLayoutSelected: (String) -> Unit,
     private val getKeyboardHeight: () -> Int,
+    private val isSplitEligible: () -> Boolean = { false },
 ) {
     // Skip updateActiveContainerVisibility() during animated transitions
     var isAnimatingContainerSwitch = false
@@ -247,7 +249,21 @@ class ToolbarManager(
     private fun showOneHandedMenu() {
         val overlay = oneHandedMenuOverlayViewProvider() ?: return
         hideOtherPanels(keep = overlay)
-        overlay.show(prefs.oneHandedMode, getKeyboardHeight())
+        val eligible = isSplitEligible()
+        val splitActive = eligible && prefs.isSplitKeyboardEnabled && prefs.oneHandedMode == OneHandedMode.OFF
+        overlay.show(prefs.oneHandedMode, getKeyboardHeight(), isSplitEligible = eligible, isSplitActive = splitActive)
+    }
+
+    /** Toggles split keyboard from the toolbar keyboard callout (exiting one-handed mode if active). */
+    fun toggleSplitKeyboard() {
+        oneHandedMenuOverlayViewProvider()?.hide()
+        val next = SplitKeyboardPolicy.nextSplitToggleState(prefs.oneHandedMode, prefs.isSplitKeyboardEnabled)
+        if (prefs.oneHandedMode != next.oneHandedMode) {
+            prefs.oneHandedMode = next.oneHandedMode
+        }
+        if (prefs.isSplitKeyboardEnabled != next.isSplitEnabled) {
+            prefs.isSplitKeyboardEnabled = next.isSplitEnabled
+        }
     }
 
     /** Hides the candidate overlay and every toolbar panel except [keep], which is about to open. */

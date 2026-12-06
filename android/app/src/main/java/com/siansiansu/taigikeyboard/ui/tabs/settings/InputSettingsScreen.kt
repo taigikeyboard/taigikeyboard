@@ -92,6 +92,7 @@ fun InputSettingsScreen(
     var doubleNN by remember(resetCounter) { mutableStateOf(prefs.enableDoubleTapNN) }
     var nasalMarkerUppercase by remember(resetCounter) { mutableStateOf(prefs.isNasalMarkerUppercaseEnabled) }
     var toolbarAutoCollapse by remember(resetCounter) { mutableStateOf(prefs.isToolbarAutoCollapse) }
+    var isSplitKeyboardEnabled by remember(resetCounter) { mutableStateOf(prefs.isSplitKeyboardEnabled) }
     var isGlobeKeyEnabled by remember(resetCounter) { mutableStateOf(prefs.isGlobeKeyEnabled) }
     var soundFeedback by remember(resetCounter) { mutableStateOf(prefs.isSoundFeedbackEnabled) }
     var vibrationFeedback by remember(resetCounter) { mutableStateOf(prefs.isVibrationFeedbackEnabled) }
@@ -302,6 +303,16 @@ fun InputSettingsScreen(
                         label = L10n.themeCustomFont,
                         value = fontDisplayName(fontType),
                         onClick = { showFontPicker = true },
+                    )
+                    SettingsDivider()
+                    SwitchRow(
+                        label = L10n.settingsSplitKeyboard,
+                        checked = isSplitKeyboardEnabled,
+                        infoText = L10n.settingsSplitKeyboardInfo,
+                        onCheckedChange = {
+                            isSplitKeyboardEnabled = it
+                            prefs.isSplitKeyboardEnabled = it
+                        },
                     )
                     SettingsDivider()
                     SwitchRow(
