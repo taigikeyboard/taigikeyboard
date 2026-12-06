@@ -413,7 +413,7 @@ class SplitKeyboardLayoutTest {
     // --- splitRow ---
 
     @Test
-    fun `splitRow splits 10-key and 9-key letter rows at ceil half`() {
+    fun `splitRow splits 10-key rows evenly and duplicates center key on 9-key letter rows`() {
         val tenKeys = "qwertyuiop".map { key(it.toString()) }
         val split10 = SplitKeyboardPolicy.splitRow(tenKeys)
         assertEquals(listOf("q", "w", "e", "r", "t"), split10.left.map { it.label })
@@ -422,17 +422,30 @@ class SplitKeyboardLayoutTest {
         val nineKeys = "asdfghjkl".map { key(it.toString()) }
         val split9 = SplitKeyboardPolicy.splitRow(nineKeys)
         assertEquals(listOf("a", "s", "d", "f", "g"), split9.left.map { it.label })
-        assertEquals(listOf("h", "j", "k", "l"), split9.right.map { it.label })
+        assertEquals(listOf("g", "h", "j", "k", "l"), split9.right.map { it.label })
     }
 
     @Test
-    fun `splitRow splits shift-char-delete row 5 and 4`() {
+    fun `splitRow repeats v and equivalent center key on 9-key bottom glyph rows`() {
         val row = listOf(key("shift", KeyCode.SHIFT, KeyType.MODIFIER)) +
             "zxcvbnm".map { key(it.toString()) } +
             listOf(key("delete", KeyCode.DELETE, KeyType.ENTER_EDITING))
         val split = SplitKeyboardPolicy.splitRow(row)
         assertEquals(listOf("shift", "z", "x", "c", "v"), split.left.map { it.label })
-        assertEquals(listOf("b", "n", "m", "delete"), split.right.map { it.label })
+        assertEquals(listOf("v", "b", "n", "m", "delete"), split.right.map { it.label })
+
+        // Symbols bottom glyph row: [view_symbols2, ., ,, ?, !, *, +, @, delete] -> ! repeated on both halves
+        val symbolsRow = listOf(key("1/2", KeyCode.VIEW_SYMBOLS2, KeyType.SYSTEM_GUI)) +
+            listOf(".", ",", "?", "!", "*", "+", "@").map { key(it) } +
+            listOf(key("delete", KeyCode.DELETE, KeyType.ENTER_EDITING))
+        val splitSymbols = SplitKeyboardPolicy.splitRow(symbolsRow)
+        assertEquals(listOf("1/2", ".", ",", "?", "!"), splitSymbols.left.map { it.label })
+        assertEquals(listOf("!", "*", "+", "@", "delete"), splitSymbols.right.map { it.label })
+
+        // Single-key row should not duplicate
+        val single = SplitKeyboardPolicy.splitRow(listOf(key("x")))
+        assertEquals(listOf("x"), single.left.map { it.label })
+        assertTrue(single.right.isEmpty())
     }
 
     @Test
@@ -572,7 +585,7 @@ class SplitKeyboardLayoutTest {
         assertFalse(leftSpecs.last().isLastInRow)
         assertTrue(leftSpecs.last().hitRight <= spec.leftHalfWidth)
 
-        // Right half (4 keys) sits flush right against 2106; inner key leaves center gap dead
+        // Right half (5 keys with duplicated 'g') sits flush right against 2106; inner key leaves center gap dead
         assertFalse(rightSpecs.first().isFirstInRow)
         assertTrue(rightSpecs.first().hitLeft >= spec.rightHalfOffsetX)
         assertTrue(rightSpecs.last().isLastInRow)
