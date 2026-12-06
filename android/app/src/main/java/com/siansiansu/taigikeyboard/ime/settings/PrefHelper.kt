@@ -326,6 +326,9 @@ class PrefHelper(
             )
         set(value) = updateCacheAndPersist(PreferenceKeys.KEYBOARD_TOOLBAR_ACTION, value.storageValue)
 
+    // Split keyboard on unfolded foldables / wide screens (>= 600dp); Android-only.
+    var isSplitKeyboardEnabled: Boolean by preference(PreferenceKeys.SPLIT_KEYBOARD_ENABLED, true)
+
     // App UI display language tag (i18n). Default = system (Automatic) — fresh install follows device OS locale.
     var displayLanguageTag: String by preference(PreferenceKeys.DISPLAY_LANGUAGE, DisplayLanguage.DEFAULT_TAG)
 
@@ -869,6 +872,12 @@ class PrefHelper(
             .map { prefs -> OneHandedMode.fromStorage(prefs[PreferenceKeys.ONE_HANDED_MODE]) }
             .distinctUntilChanged()
 
+    /** Observes whether split keyboard is enabled on foldables / wide screens. */
+    fun observeSplitKeyboardEnabled(): Flow<Boolean> =
+        dataStore.data
+            .map { prefs -> prefs[PreferenceKeys.SPLIT_KEYBOARD_ENABLED] ?: true }
+            .distinctUntilChanged()
+
     /**
      * Observes the app UI display-language tag as a Flow, so the host app + keyboard IME Compose
      * surfaces recompose live whenever it changes (any writer: host picker or in-keyboard overlay).
@@ -1027,6 +1036,7 @@ class PrefHelper(
             prefs[PreferenceKeys.KEYBOARD_LAYOUT_TYPE] = "phahTaigi"
             prefs[PreferenceKeys.TPS_OR_MAPS_TO_ER] = true
             prefs[PreferenceKeys.TOOLBAR_AUTO_COLLAPSE] = true
+            prefs[PreferenceKeys.SPLIT_KEYBOARD_ENABLED] = true
             prefs[PreferenceKeys.SOUND_FEEDBACK_ENABLED] = true
             prefs[PreferenceKeys.VIBRATION_FEEDBACK_ENABLED] = true
             prefs[PreferenceKeys.CUSTOM_DICT_ENABLED] = true

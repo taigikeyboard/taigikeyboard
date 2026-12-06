@@ -1,0 +1,10 @@
+<!-- Split keyboard: left and right keyboard halves separated by a center gap. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M9.5,5.5H2.5C1.67,5.5 1,6.17 1,7v10c0,0.83 0.67,1.5 1.5,1.5h7c0.83,0 1.5,-0.67 1.5,-1.5V7c0,-0.83 -0.67,-1.5 -1.5,-1.5zM9.5,17H2.5V7h7v10zM3.5,8h2v2h-2zM6.5,8h2v2h-2zM3.5,11h2v2h-2zM6.5,11h2v2h-2zM3.5,14h5v2h-5zM21.5,5.5h-7c-0.83,0 -1.5,0.67 -1.5,1.5v10c0,0.83 0.67,1.5 1.5,1.5h7c0.83,0 1.5,-0.67 1.5,-1.5V7c0,-0.83 -0.67,-1.5 -1.5,-1.5zM21.5,17h-7V7h7v10zM15.5,8h2v2h-2zM18.5,8h2v2h-2zM15.5,11h2v2h-2zM18.5,11h2v2h-2zM15.5,14h5v2h-5z" />
+</vector>
