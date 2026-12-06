@@ -1,0 +1,181 @@
+package com.siansiansu.taigikeyboard.ime.text.keyboard
+
+import com.siansiansu.taigikeyboard.ime.settings.OneHandedMode
+import com.siansiansu.taigikeyboard.ime.text.key.KeyCode
+import com.siansiansu.taigikeyboard.ime.text.key.KeyData
+import kotlin.math.roundToInt
+
+/**
+ * Horizontal span of a vertical display hinge / fold in keyboard-window px.
+ * A zero-width flexible fold has `leftPx == rightPx` (`widthPx == 0`).
+ */
+data class VerticalFoldBounds(
+    val leftPx: Int,
+    val rightPx: Int,
+) {
+    val widthPx: Int get() = (rightPx - leftPx).coerceAtLeast(0)
+}
+
+/**
+ * Resolved geometry for a split keyboard: flush-left key half, empty center
+ * gap over the fold / reach zone, and flush-right key half.
+ */
+data class SplitLayoutSpec(
+    val leftHalfWidth: Int,
+    val gapWidth: Int,
+    val rightHalfWidth: Int,
+) {
+    /** Combined width fed into [KeyboardLayoutSolver.solveKeyDimensions] so
+     *  the 10 letter slots span the two halves rather than the empty gap. */
+    val effectiveKeyAreaWidth: Int get() = leftHalfWidth + rightHalfWidth
+
+    /** X origin of the right half inside the keyboard container. */
+    val rightHalfOffsetX: Int get() = leftHalfWidth + gapWidth
+}
+
+/** One row partitioned into left and right halves for split rendering. */
+data class SplitRow(
+    val left: List<KeyData>,
+    val right: List<KeyData>,
+)
+
+/**
+ * Pure policy and geometry math for foldable / wide-screen split keyboards.
+ * No Android framework imports so every rule stays JVM-unit-testable.
+ */
+object SplitKeyboardPolicy {
+    const val MIN_SPLIT_CONTAINER_WIDTH_DP = 600f
+    const val LARGE_SCREEN_SW_DP = 600
+    const val MIN_SPLIT_GAP_FRACTION = 0.18f
+    const val MIN_SPLIT_GAP_DP = 96f
+    const val MAX_SPLIT_HALF_WIDTH_DP = 300f
+    const val MIN_SPLIT_HALF_WIDTH_DP = 180f
+    const val HINGE_PADDING_DP = 12f
+    const val COMPACT_LANDSCAPE_HEIGHT_DP = 500
+
+    /** Split applies only to character and symbol keyboards; numeric/phone pads stay compact. */
+    fun isSplittableMode(mode: KeyboardMode): Boolean =
+        when (mode) {
+            KeyboardMode.CHARACTERS,
+            KeyboardMode.SYMBOLS,
+            KeyboardMode.SYMBOLS2,
+            -> true
+            KeyboardMode.NUMERIC,
+            KeyboardMode.NUMERIC_ADVANCED,
+            KeyboardMode.PHONE,
+            KeyboardMode.PHONE2,
+            KeyboardMode.CLIPBOARD,
+            -> false
+        }
+
+    /**
+     * True when the current window is wide enough for thumb splitting (`>= 600dp`)
+     * AND either a vertical fold is present (unfolded book-style foldable / wide
+     * clamshell) or the screen itself is a large screen (`sw >= 600dp`, covering
+     * unfolded foldables rotated 90° and tablets). Phone landscape stays false.
+     */
+    fun isSplitEligible(
+        containerWidthPx: Int,
+        density: Float,
+        smallestScreenWidthDp: Int,
+        verticalFold: VerticalFoldBounds?,
+    ): Boolean {
+        if (containerWidthPx <= 0 || density <= 0f) return false
+        val containerWidthDp = containerWidthPx / density
+        return containerWidthDp >= MIN_SPLIT_CONTAINER_WIDTH_DP &&
+            (verticalFold != null || smallestScreenWidthDp >= LARGE_SCREEN_SW_DP)
+    }
+
+    /**
+     * Resolves [SplitLayoutSpec] for the current window and user preferences, or
+     * `null` when unified full-width layout applies. One-handed mode takes
+     * precedence over split while active without clearing the split preference.
+     */
+    fun resolveSplitSpec(
+        containerWidthPx: Int,
+        density: Float,
+        smallestScreenWidthDp: Int,
+        verticalFold: VerticalFoldBounds?,
+        isSplitEnabled: Boolean,
+        oneHandedMode: OneHandedMode,
+        mode: KeyboardMode,
+    ): SplitLayoutSpec? {
+        if (!isSplitEnabled) return null
+        if (oneHandedMode != OneHandedMode.OFF) return null
+        if (!isSplittableMode(mode)) return null
+        if (!isSplitEligible(containerWidthPx, density, smallestScreenWidthDp, verticalFold)) return null
+
+        val minHalfPx = (MIN_SPLIT_HALF_WIDTH_DP * density).roundToInt()
+        val maxHalfPx = (MAX_SPLIT_HALF_WIDTH_DP * density).roundToInt()
+        val minGapPx = maxOf(
+            (containerWidthPx * MIN_SPLIT_GAP_FRACTION).roundToInt(),
+            (MIN_SPLIT_GAP_DP * density).roundToInt(),
+        )
+        val capGapPx = (containerWidthPx - 2 * maxHalfPx).coerceAtLeast(0)
+        val padPx = (HINGE_PADDING_DP * density).roundToInt()
+        val hingeClearancePx =
+            if (verticalFold != null && verticalFold.widthPx > 0) {
+                verticalFold.widthPx + 2 * padPx
+            } else {
+                0
+            }
+        val maxAllowedGapPx = (containerWidthPx - 2 * minHalfPx).coerceAtLeast(0)
+
+        var gapPx = maxOf(minGapPx, capGapPx, hingeClearancePx).coerceAtMost(maxAllowedGapPx)
+        var leftHalf = (containerWidthPx - gapPx) / 2
+        var rightHalf = containerWidthPx - leftHalf - gapPx
+
+        if (verticalFold != null) {
+            val foldLeft = (verticalFold.leftPx - padPx).coerceAtLeast(0)
+            val foldRight = (verticalFold.rightPx + padPx).coerceAtMost(containerWidthPx)
+            if (leftHalf > foldLeft || containerWidthPx - rightHalf < foldRight) {
+                val maxPossibleHalf = containerWidthPx - minHalfPx
+                leftHalf = minOf(leftHalf, foldLeft).coerceIn(minHalfPx, maxPossibleHalf)
+                rightHalf = minOf(rightHalf, containerWidthPx - foldRight)
+                    .coerceIn(minHalfPx, containerWidthPx - leftHalf)
+                gapPx = containerWidthPx - leftHalf - rightHalf
+            }
+        }
+
+        return SplitLayoutSpec(
+            leftHalfWidth = leftHalf,
+            gapWidth = gapPx,
+            rightHalfWidth = rightHalf,
+        )
+    }
+
+    /**
+     * Splits a visible row into left and right halves.
+     *
+     * Bottom rows whose spacebar sits in the left/middle half (`spaceIndex <= ceil(size/2)`)
+     * duplicate `KeyCode.SPACE` at the inner edge of both halves so either thumb can
+     * reach it. All other rows (letter/number/symbol rows and TPS's 9-key bottom row
+     * where 6 glyphs precede SPACE) split cleanly at `ceil(size / 2)`.
+     */
+    fun splitRow(row: List<KeyData>): SplitRow {
+        if (row.isEmpty()) return SplitRow(emptyList(), emptyList())
+        val midSplit = (row.size + 1) / 2
+        val spaceIndex = row.indexOfFirst { it.code == KeyCode.SPACE }
+        if (spaceIndex in 0..midSplit) {
+            return SplitRow(
+                left = row.subList(0, spaceIndex + 1),
+                right = row.subList(spaceIndex, row.size),
+            )
+        }
+        return SplitRow(
+            left = row.subList(0, midSplit),
+            right = row.subList(midSplit, row.size),
+        )
+    }
+
+    /**
+     * Landscape shrinks key height (`0.85×`) only on short screens (`< 500dp`) or when
+     * unsplit, so tall unfolded foldables (e.g. ~864×864dp) keep full portrait key height
+     * in split mode.
+     */
+    fun useCompactLandscapeHeight(
+        isLandscape: Boolean,
+        isSplit: Boolean,
+        screenHeightDp: Int,
+    ): Boolean = isLandscape && (!isSplit || screenHeightDp < COMPACT_LANDSCAPE_HEIGHT_DP)
+}
