@@ -34,6 +34,8 @@ import com.siansiansu.taigikeyboard.ime.text.TextInputManager
 import com.siansiansu.taigikeyboard.ime.text.candidates.spacesCandidateCommits
 import com.siansiansu.taigikeyboard.ime.text.key.KeyCode
 import com.siansiansu.taigikeyboard.ime.text.key.KeyData
+import com.siansiansu.taigikeyboard.ime.text.keyboard.VerticalFoldBounds
+import com.siansiansu.taigikeyboard.ime.text.keyboard.observeVerticalFold
 import com.siansiansu.taigikeyboard.ime.text.smartbar.SmartbarManager
 import com.siansiansu.taigikeyboard.ime.theme.ThemeId
 import com.siansiansu.taigikeyboard.ime.theme.ThemeSurface
@@ -46,6 +48,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
 class TaigiKeyboard : LifecycleInputMethodService() {
@@ -227,6 +232,10 @@ class TaigiKeyboard : LifecycleInputMethodService() {
         private set
 
     private val navbarManager = NavigationBarManager()
+
+    private val _verticalFold = MutableStateFlow<VerticalFoldBounds?>(null)
+    val verticalFold: StateFlow<VerticalFoldBounds?> = _verticalFold.asStateFlow()
+    private var foldObserverJob: Job? = null
 
     companion object {
         private const val TAG = "TaigiKeyboard"
@@ -472,6 +481,14 @@ class TaigiKeyboard : LifecycleInputMethodService() {
 
         textInputManager.onRegisterInputView(inputView)
         mediaInputManager.onRegisterInputView(inputView)
+
+        foldObserverJob?.cancel()
+        foldObserverJob =
+            serviceScope.launch {
+                observeVerticalFold(this@TaigiKeyboard, compositionRoot.logger).collect {
+                    _verticalFold.value = it
+                }
+            }
     }
 
     /** Builds a [StringResolver] for the display-language [tag] (defaults to the persisted selection). */

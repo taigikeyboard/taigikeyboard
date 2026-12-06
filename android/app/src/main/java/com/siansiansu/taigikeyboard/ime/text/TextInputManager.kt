@@ -229,6 +229,7 @@ class TextInputManager(
             },
             prefs = prefs,
             onOneHandedModeSelected = { mode -> smartbarManager.selectOneHandedMode(mode) },
+            verticalFoldFlow = taigikeyboard.verticalFold,
         )
 
         themeSurface = KeyboardThemeSurfaceController(inputView, scope = this)
