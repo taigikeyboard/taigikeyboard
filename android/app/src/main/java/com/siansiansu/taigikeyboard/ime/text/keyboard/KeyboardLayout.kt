@@ -62,6 +62,8 @@ fun KeyboardLayout(
         LaunchedEffect(coordinator) {
             coordinator.onPressedKeyChanged = { pressedKeyId = it }
         }
+        // Cancel any in-flight touch/popup when switching between split and unified layout
+        // (harmless on initial composition; within-split hinge/width updates republish bounds in measure).
         LaunchedEffect(isSplit) {
             coordinator.cancelActiveKey()
         }

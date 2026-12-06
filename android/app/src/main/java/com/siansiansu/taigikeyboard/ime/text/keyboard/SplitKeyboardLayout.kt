@@ -26,8 +26,11 @@ data class SplitLayoutSpec(
     val rightHalfWidth: Int,
 ) {
     /** Combined width fed into [KeyboardLayoutSolver.solveKeyDimensions] so
-     *  the 10 letter slots span the two halves rather than the empty gap. */
-    val effectiveKeyAreaWidth: Int get() = leftHalfWidth + rightHalfWidth
+     *  both halves share equal letter-slot widths (2 × the narrower half).
+     *  For symmetric halves this equals `leftHalfWidth + rightHalfWidth`; for
+     *  an off-center hinge the wider half keeps inner slack instead of showing
+     *  two different key widths across the same row. */
+    val effectiveKeyAreaWidth: Int get() = 2 * minOf(leftHalfWidth, rightHalfWidth)
 
     /** X origin of the right half inside the keyboard container. */
     val rightHalfOffsetX: Int get() = leftHalfWidth + gapWidth
@@ -96,6 +99,11 @@ object SplitKeyboardPolicy {
      * Resolves [SplitLayoutSpec] for the current window and user preferences, or
      * `null` when unified full-width layout applies. One-handed mode takes
      * precedence over split while active without clearing the split preference.
+     *
+     * [verticalFold] comes from WindowManager in window coordinates; [containerWindowLeftPx]
+     * translates it into key-area-local coordinates so an inset container stays aligned
+     * with the hinge. Returns `null` rather than drawing keys over the hinge if clearing
+     * it would shrink either half below [MIN_SPLIT_HALF_WIDTH_DP].
      */
     fun resolveSplitSpec(
         containerWidthPx: Int,
@@ -105,11 +113,22 @@ object SplitKeyboardPolicy {
         isSplitEnabled: Boolean,
         oneHandedMode: OneHandedMode,
         mode: KeyboardMode,
+        containerWindowLeftPx: Int = 0,
     ): SplitLayoutSpec? {
         if (!isSplitEnabled) return null
         if (oneHandedMode != OneHandedMode.OFF) return null
         if (!isSplittableMode(mode)) return null
-        if (!isSplitEligible(containerWidthPx, density, smallestScreenWidthDp, verticalFold)) return null
+
+        val localFold =
+            verticalFold
+                ?.let {
+                    VerticalFoldBounds(
+                        leftPx = it.leftPx - containerWindowLeftPx,
+                        rightPx = it.rightPx - containerWindowLeftPx,
+                    )
+                }?.takeIf { it.rightPx > 0 && it.leftPx < containerWidthPx }
+
+        if (!isSplitEligible(containerWidthPx, density, smallestScreenWidthDp, localFold)) return null
 
         val minHalfPx = (MIN_SPLIT_HALF_WIDTH_DP * density).roundToInt()
         val maxHalfPx = (MAX_SPLIT_HALF_WIDTH_DP * density).roundToInt()
@@ -120,29 +139,38 @@ object SplitKeyboardPolicy {
         val capGapPx = (containerWidthPx - 2 * maxHalfPx).coerceAtLeast(0)
         val padPx = (HINGE_PADDING_DP * density).roundToInt()
         val hingeClearancePx =
-            if (verticalFold != null && verticalFold.widthPx > 0) {
-                verticalFold.widthPx + 2 * padPx
+            if (localFold != null && localFold.widthPx > 0) {
+                localFold.widthPx + 2 * padPx
             } else {
                 0
             }
         val maxAllowedGapPx = (containerWidthPx - 2 * minHalfPx).coerceAtLeast(0)
+        if (maxAllowedGapPx <= 0) return null
 
-        var gapPx = maxOf(minGapPx, capGapPx, hingeClearancePx).coerceAtMost(maxAllowedGapPx)
-        var leftHalf = (containerWidthPx - gapPx) / 2
-        var rightHalf = containerWidthPx - leftHalf - gapPx
-
-        if (verticalFold != null) {
-            val foldLeft = (verticalFold.leftPx - padPx).coerceAtLeast(0)
-            val foldRight = (verticalFold.rightPx + padPx).coerceAtMost(containerWidthPx)
-            if (leftHalf > foldLeft || containerWidthPx - rightHalf < foldRight) {
-                val maxPossibleHalf = containerWidthPx - minHalfPx
-                leftHalf = minOf(leftHalf, foldLeft).coerceIn(minHalfPx, maxPossibleHalf)
-                rightHalf = minOf(rightHalf, containerWidthPx - foldRight)
-                    .coerceIn(minHalfPx, containerWidthPx - leftHalf)
-                gapPx = containerWidthPx - leftHalf - rightHalf
+        if (localFold != null) {
+            val foldLeft = (localFold.leftPx - padPx).coerceAtLeast(0)
+            val foldRight = (localFold.rightPx + padPx).coerceAtMost(containerWidthPx)
+            if (foldLeft < minHalfPx || containerWidthPx - foldRight < minHalfPx) {
+                return null
             }
+
+            val gapPx = maxOf(minGapPx, capGapPx, hingeClearancePx).coerceAtMost(maxAllowedGapPx)
+            var leftHalf = (containerWidthPx - gapPx) / 2
+            var rightHalf = containerWidthPx - leftHalf - gapPx
+            if (leftHalf > foldLeft || containerWidthPx - rightHalf < foldRight) {
+                leftHalf = minOf(leftHalf, foldLeft)
+                rightHalf = minOf(rightHalf, containerWidthPx - foldRight)
+            }
+            return SplitLayoutSpec(
+                leftHalfWidth = leftHalf,
+                gapWidth = containerWidthPx - leftHalf - rightHalf,
+                rightHalfWidth = rightHalf,
+            )
         }
 
+        val gapPx = maxOf(minGapPx, capGapPx).coerceAtMost(maxAllowedGapPx)
+        val leftHalf = (containerWidthPx - gapPx) / 2
+        val rightHalf = containerWidthPx - leftHalf - gapPx
         return SplitLayoutSpec(
             leftHalfWidth = leftHalf,
             gapWidth = gapPx,

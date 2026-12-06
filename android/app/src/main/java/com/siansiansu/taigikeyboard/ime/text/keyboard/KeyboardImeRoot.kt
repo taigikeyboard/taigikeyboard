@@ -19,12 +19,16 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -136,10 +140,19 @@ private fun KeyboardSurface(
     val keyMarginH = remember(resources) { resources.getDimensionPixelSize(R.dimen.key_marginH) }
     val keyMarginV = remember(resources) { resources.getDimensionPixelSize(R.dimen.key_marginV) }
 
-    BoxWithConstraints(modifier = modifier) {
+    var containerWindowLeftPx by remember { mutableIntStateOf(0) }
+
+    BoxWithConstraints(
+        modifier =
+            modifier.onGloballyPositioned { coords ->
+                val leftPx = coords.positionInWindow().x.roundToInt()
+                if (leftPx != containerWindowLeftPx) containerWindowLeftPx = leftPx
+            },
+    ) {
         val containerWidth = constraints.maxWidth
         val splitSpec = remember(
             containerWidth,
+            containerWindowLeftPx,
             density,
             configuration.smallestScreenWidthDp,
             verticalFold,
@@ -155,6 +168,7 @@ private fun KeyboardSurface(
                 isSplitEnabled = isSplitKeyboardEnabled,
                 oneHandedMode = oneHandedMode,
                 mode = layout.mode,
+                containerWindowLeftPx = containerWindowLeftPx,
             )
         }
         val isSplit = splitSpec != null
