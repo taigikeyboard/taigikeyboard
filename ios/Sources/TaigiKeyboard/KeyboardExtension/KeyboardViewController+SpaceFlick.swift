@@ -25,16 +25,14 @@ extension KeyboardViewController {
         spaceFlick = nil
     }
 
-    /// Whether a flick may start now (`SpaceFlickController`): no panel open, no composition under
-    /// way, a keyboard page with a space bar. The emoji keyboard has none (its frame may be a stale
-    /// one from the page before); panels are the keyboard view's to report
-    /// (`SpaceFlickSurface.isPanelOpen`).
+    /// Whether a flick may start now (`SpaceFlickController`): no panel open, and a keyboard page
+    /// with a space bar. The emoji keyboard has none (its frame may be a stale one from the page
+    /// before); panels are the keyboard view's to report (`SpaceFlickSurface.isPanelOpen`). A
+    /// composition under way is no bar: the flick commits it (`switchInputModeForSpaceFlick()`).
     var isSpaceFlickAllowedNow: Bool {
-        guard let handler = actionHandler, state.keyboardContext.keyboardType != .emojis else { return false }
-        return SpaceFlick.isAllowed(
-            isPanelOpen: spaceFlickSurface.isPanelOpen,
-            isComposing: handler.composingManager.isComposing,
-        )
+        actionHandler != nil
+            && state.keyboardContext.keyboardType != .emojis
+            && !spaceFlickSurface.isPanelOpen
     }
 
     /// A flick was made (`SpaceFlickController`): English ↔ the Taigi mode used last, through the
@@ -43,6 +41,9 @@ extension KeyboardViewController {
     func switchInputModeForSpaceFlick() {
         // A long press that began in the meantime owns the touch: it moved the cursor.
         guard !isCleanedUp, !state.keyboardContext.isSpacebarDragGestureActive else { return }
+        // The switch resets the composition (`syncSettings()`): commit it first, so a flick in the
+        // middle of a syllable keeps what was typed and switches, as the user meant.
+        actionHandler?.commitCompositionForSpaceFlick()
         keyboardSettings.inputMode = SpaceFlick.toggledMode(
             from: keyboardSettings.inputMode,
             lastTaigi: keyboardSettings.lastTaigiInputMode,

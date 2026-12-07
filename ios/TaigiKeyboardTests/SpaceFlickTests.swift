@@ -4,7 +4,8 @@ import XCTest
 
 /// Pins the space-bar flick: which touches are a flick (`SpaceFlick.isFlick`), when a touch is
 /// armed and what it ends as (`SpaceFlickTracker`), which mode a flick switches to
-/// (`SpaceFlick.toggledMode`). How `SharedSettings` remembers the Taigi mode used last is in
+/// (`SpaceFlick.toggledMode`), and whether the space bar's release is held, dropped or typed
+/// (`SpaceFlickReleaseGate`). How `SharedSettings` remembers the Taigi mode used last is in
 /// `SharedSettingsTests`.
 ///
 /// Touches start at x 100, y 20 on a space bar 44 pt high.
@@ -129,10 +130,12 @@ final class SpaceFlickTests: XCTestCase {
         XCTAssertFalse(tracker.end(at: Self.point(dx: 3), time: 0.2))
     }
 
-    func testSpaceFlickTracker_liftWithoutAMove_canStillBeAFlick() {
-        // The touch-up sample is the first one past the travel.
+    func testSpaceFlickTracker_liftWithoutAMove_isNoFlick() {
+        // The touch-up sample is the first one past the travel. KeyboardKit may have typed the
+        // space already, so it stays a space: a touch is a space or a switch, never both.
         var tracker = trackerStartedOnSpaceBar()
-        XCTAssertTrue(tracker.end(at: Self.point(dx: 55), time: 0.1))
+        XCTAssertFalse(tracker.end(at: Self.point(dx: 55), time: 0.1))
+        XCTAssertEqual(tracker.phase, .idle)
     }
 
     func testSpaceFlickTracker_cancel_endsAsNoFlick() {
@@ -158,9 +161,88 @@ final class SpaceFlickTests: XCTestCase {
         XCTAssertEqual(SpaceFlick.toggledMode(from: .english, lastTaigi: .english), .tl, "never stuck in English")
     }
 
-    func testSpaceFlick_isAllowed_onlyWithNoPanelAndNoComposition() {
-        XCTAssertTrue(SpaceFlick.isAllowed(isPanelOpen: false, isComposing: false))
-        XCTAssertFalse(SpaceFlick.isAllowed(isPanelOpen: true, isComposing: false))
-        XCTAssertFalse(SpaceFlick.isAllowed(isPanelOpen: false, isComposing: true))
+    // MARK: - Release gate
+
+    /// A gate on a clock the test sets; `clock.time` starts at 0.
+    private final class Clock {
+        var time: TimeInterval = 0
+    }
+
+    private func makeGate(on clock: Clock) -> SpaceFlickReleaseGate {
+        SpaceFlickReleaseGate(now: { clock.time })
+    }
+
+    func testReleaseGate_armedReleaseThenFlick_typesNoSpace() {
+        let clock = Clock()
+        var gate = makeGate(on: clock)
+        gate.begin()
+        XCTAssertTrue(gate.holdsRelease(), "held while armed")
+        XCTAssertFalse(gate.end(isFlick: true), "a flick drops the held release")
+        XCTAssertFalse(gate.holdsRelease(), "the next touch's release passes")
+    }
+
+    func testReleaseGate_armedEndsAsNoFlickThenRelease_typesOneSpace() {
+        let clock = Clock()
+        var gate = makeGate(on: clock)
+        gate.begin()
+        XCTAssertFalse(gate.end(isFlick: false), "nothing held, nothing to replay")
+        XCTAssertFalse(gate.holdsRelease(), "the release passes and types its space")
+    }
+
+    func testReleaseGate_heldReleaseThenNoFlick_isReplayedOnce() {
+        let clock = Clock()
+        var gate = makeGate(on: clock)
+        gate.begin()
+        XCTAssertTrue(gate.holdsRelease())
+        XCTAssertTrue(gate.end(isFlick: false), "the held release is typed now")
+        XCTAssertFalse(gate.end(isFlick: false), "and only once")
+        XCTAssertFalse(gate.holdsRelease(), "a later release passes")
+    }
+
+    func testReleaseGate_flickThenLateReleaseInsideTheWindow_isDropped() {
+        let clock = Clock()
+        var gate = makeGate(on: clock)
+        clock.time = 10
+        gate.begin()
+        XCTAssertFalse(gate.end(isFlick: true))
+        clock.time = 10 + SpaceFlickReleaseGate.lateReleaseWindow
+        XCTAssertTrue(gate.holdsRelease(), "the flick's own release, still on its way")
+        XCTAssertFalse(gate.holdsRelease(), "only one release is dropped")
+    }
+
+    func testReleaseGate_flickThenReleaseAfterTheWindow_isTyped() {
+        let clock = Clock()
+        var gate = makeGate(on: clock)
+        clock.time = 10
+        gate.begin()
+        XCTAssertFalse(gate.end(isFlick: true))
+        clock.time = 10 + SpaceFlickReleaseGate.lateReleaseWindow + 0.01
+        XCTAssertFalse(gate.holdsRelease())
+    }
+
+    func testReleaseGate_flickThenNewTouch_releaseIsTyped() {
+        let clock = Clock()
+        var gate = makeGate(on: clock)
+        gate.begin()
+        XCTAssertFalse(gate.end(isFlick: true))
+        gate.clearLateRelease()
+        XCTAssertFalse(gate.holdsRelease(), "the new touch's own release, inside the window")
+    }
+
+    func testReleaseGate_cancelWithAHeldRelease_typesNothingAndTheNextPasses() {
+        let clock = Clock()
+        var gate = makeGate(on: clock)
+        gate.begin()
+        XCTAssertTrue(gate.holdsRelease())
+        gate.cancel()
+        XCTAssertFalse(gate.end(isFlick: false), "no replay after a cancel")
+        XCTAssertFalse(gate.holdsRelease(), "the next release passes")
+    }
+
+    func testReleaseGate_endWithoutBegin_doesNothing() {
+        let clock = Clock()
+        var gate = makeGate(on: clock)
+        XCTAssertFalse(gate.end(isFlick: true))
+        XCTAssertFalse(gate.holdsRelease(), "no late window opened for a touch never armed")
     }
 }

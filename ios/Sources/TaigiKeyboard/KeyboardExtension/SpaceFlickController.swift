@@ -3,8 +3,9 @@
 // Flow: `PassiveTouchRecognizer` (touches; it only watches, so KeyboardKit's tap, long press and
 // cursor drag see every touch as before) → `SpaceFlickTracker` (tap, drag or flick?) → once the
 // touch has moved like a flick, `ActionHandler.beginSpaceFlick()` holds the space bar's own key
-// release back → on touch-up `ActionHandler.endSpaceFlick(isFlick:)` drops that release (a flick)
-// or types it after all (no flick), and a flick switches the input mode through the controller.
+// release back → on touch-up a flick switches the input mode through the controller and
+// `ActionHandler.endSpaceFlick(isFlick:)` drops that release (a flick) or types it after all (no
+// flick). A touch ends as a space or as a switch, never both.
 
 import UIKit
 import UIKit.UIGestureRecognizerSubclass
@@ -58,7 +59,6 @@ final class SpaceFlickController {
         let isOnSpaceBar = surface.spaceBarFrames.contains { $0.contains(point) }
         tracker.begin(
             isOnSpaceBar: isOnSpaceBar,
-            // The composing read behind `isSpaceFlickAllowedNow` is skipped for a touch off the space bar.
             isAllowed: isOnSpaceBar && (controller?.isSpaceFlickAllowedNow ?? false),
             at: point,
             time: touch.timestamp,
@@ -88,18 +88,19 @@ final class SpaceFlickController {
     fileprivate func touchFinished(_ touch: UITouch, cancelled: Bool) {
         var isFlick = false
         if !cancelled, let anchor = surface.anchorView {
-            isFlick = tracker.end(at: touch.location(in: anchor), time: touch.timestamp)
+            // Only a touch armed by a move counts (`SpaceFlickTracker.end`), and only with its
+            // release held back or still to be dropped: then the touch ends as a switch with no
+            // space. Anything else ends as the space bar's own: a space and no switch.
+            isFlick = tracker.end(at: touch.location(in: anchor), time: touch.timestamp) && isFlickOpen
         } else {
             tracker.cancel()
         }
-        if isFlick, !isFlickOpen {
-            // The last sample alone made it a flick: the release may still be on its way.
-            openFlick()
-        }
-        closeFlick(isFlick: isFlick)
         if isFlick {
+            // Before the release's late window opens, so the switch's own work (a commit, the
+            // settings write) does not eat into it.
             controller?.switchInputModeForSpaceFlick()
         }
+        closeFlick(isFlick: isFlick)
     }
 
     // MARK: - Private

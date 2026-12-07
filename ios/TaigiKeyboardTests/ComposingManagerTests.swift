@@ -283,6 +283,26 @@ final class ComposingManagerTests: XCTestCase {
         XCTAssertTrue(spy.effects.isEmpty)
     }
 
+    /// A space-bar flick while composing (`ActionHandler.commitCompositionForSpaceFlick`): the
+    /// composition is committed as it stands, with no space, and the reset of the mode switch
+    /// that follows (`syncSettings()`) finds nothing left to drop.
+    func testCommitComposition_thenModeSwitchReset_keepsTheTextWithNoSpace() {
+        manager.startComposing(with: "tai")
+        let derived = manager.composingText
+        spy.effects.removeAll()
+
+        manager.commitComposition()
+        manager.reset()
+
+        XCTAssertFalse(manager.isComposing)
+        XCTAssertEqual(spy.effects, [
+            .commitTextReplacingPreedit(derived),
+            .clearCandidates,
+            .resetCandidateContext,
+        ])
+        XCTAssertFalse(derived.hasSuffix(" "))
+    }
+
     // MARK: - commitPreeditThenInsertExternal (emoji / clipboard path)
 
     // INVARIANT_COMPOSING_EXTERNAL_INSERT_COMMITS_PREEDIT_ATOMICALLY (behavioral-invariants.md §13)

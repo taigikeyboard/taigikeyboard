@@ -1,6 +1,6 @@
 // Space-bar flick: a quick left or right flick on the space bar switches between English and the
-// Taigi input mode used last. Pure value logic — no UIKit, no clock: the recogniser feeds it points
-// and timestamps (`SpaceFlickController`).
+// Taigi input mode used last. Pure value logic — no UIKit: the recogniser feeds it points and
+// timestamps (`SpaceFlickController`), and the release gate reads an injectable clock.
 
 import CoreGraphics
 import Foundation
@@ -19,7 +19,8 @@ enum SpaceFlick {
     /// A finger still down after this long is no flick. Deliberately shorter than KeyboardKit's
     /// long-press delay, so a flick is over before the cursor drag can start. Source for that delay:
     /// 0.5 s in `GestureButtonDefaults` of the last open-source KeyboardKit (9.x). The app links
-    /// 11.3.2, which ships as a binary; its delay was not checked.
+    /// 11.3.2, which ships as a binary; its delay is not readable, but on a device a flick lifted
+    /// at 0.25–0.3 s switches with no cursor drag, and a long press then a drag moves the cursor.
     static let maximumDuration: TimeInterval = 0.3
 
     /// The horizontal travel must be at least this many times the vertical one.
@@ -40,12 +41,6 @@ enum SpaceFlick {
     static func toggledMode(from current: InputMode, lastTaigi: InputMode) -> InputMode {
         guard current == .english else { return .english }
         return lastTaigi == .english ? .tl : lastTaigi
-    }
-
-    /// Whether a flick may start: not under a panel, and not while a syllable is being composed —
-    /// a mode switch drops the pre-edit, and the toolbar's mode buttons are out of reach then too.
-    static func isAllowed(isPanelOpen: Bool, isComposing: Bool) -> Bool {
-        !isPanelOpen && !isComposing
     }
 }
 
@@ -97,10 +92,83 @@ struct SpaceFlickTracker: Equatable {
     }
 
     /// The tracked touch lifted at `point`. Returns whether it made a flick: false when it was a
-    /// tap, a long press, or a move that came back or took too long.
+    /// tap, a long press, or a move that came back or took too long. Only an armed touch counts:
+    /// one that only its touch-up sample made a flick may have typed its space already, since the
+    /// release can come first, so it stays a space (never a space and a switch).
     mutating func end(at point: CGPoint, time: TimeInterval) -> Bool {
         defer { phase = .idle }
-        guard phase != .idle else { return false }
+        guard phase == .armed else { return false }
         return SpaceFlick.isFlick(from: startPoint, to: point, duration: time - startTime)
+    }
+}
+
+/// Holds back the space bar's key release while its touch may be a flick, so that every touch
+/// ends as either a space or a switch, never both (`ActionHandler`).
+///
+/// From `begin()` (the touch armed) to `end(isFlick:)` a space release is held. A flick drops it;
+/// anything else types it after all. KeyboardKit and the touch watcher see the same touch-up in
+/// no guaranteed order, and KeyboardKit sends no release at all for a finger lifted far from its
+/// key, so a flick that ends with nothing held drops one release that arrives within
+/// `lateReleaseWindow`, and no later one.
+struct SpaceFlickReleaseGate {
+    /// How long after a flick's end its late release is still dropped, in seconds.
+    static let lateReleaseWindow: TimeInterval = 0.15
+
+    /// The clock the window is measured on; system uptime outside tests.
+    private let now: () -> TimeInterval
+
+    private var isArmed = false
+    /// The armed touch has had its space release held back already.
+    private var hasHeldRelease = false
+    /// Time until which one space release is still dropped after a flick ended, or nil.
+    private var lateReleaseDeadline: TimeInterval?
+
+    init(now: @escaping () -> TimeInterval = { ProcessInfo.processInfo.systemUptime }) {
+        self.now = now
+    }
+
+    /// The touch armed: from now on its space release is held.
+    mutating func begin() {
+        isArmed = true
+        hasHeldRelease = false
+        lateReleaseDeadline = nil
+    }
+
+    /// The armed touch ended. Returns whether a held release must be typed now: true only for a
+    /// touch that was no flick and whose release came while it was armed.
+    mutating func end(isFlick: Bool) -> Bool {
+        guard isArmed else { return false }
+        isArmed = false
+        let wasHeld = hasHeldRelease
+        hasHeldRelease = false
+        if isFlick {
+            lateReleaseDeadline = wasHeld ? nil : now() + Self.lateReleaseWindow
+            return false
+        }
+        return wasHeld
+    }
+
+    /// The touch is abandoned (the watcher goes away, or a new touch begins before this one's
+    /// end was seen): a held release is dropped, and the next one passes.
+    mutating func cancel() {
+        isArmed = false
+        hasHeldRelease = false
+        lateReleaseDeadline = nil
+    }
+
+    /// A new touch went down: a release that arrives from here on is its own.
+    mutating func clearLateRelease() {
+        lateReleaseDeadline = nil
+    }
+
+    /// A space release arrived. Returns whether it is held or dropped rather than typed.
+    mutating func holdsRelease() -> Bool {
+        if isArmed {
+            hasHeldRelease = true
+            return true
+        }
+        guard let deadline = lateReleaseDeadline else { return false }
+        lateReleaseDeadline = nil
+        return now() <= deadline
     }
 }

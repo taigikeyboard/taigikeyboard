@@ -73,7 +73,7 @@ Intentional today:
 
 Pending today (the feature ships on one mobile platform and the other is to follow; when it does, it becomes an `INVARIANT_*` entry in `behavioral-invariants.md` with a test on both platforms):
 
-- Space-bar flick: iOS only, Android to follow. With Flick Space Bar to Switch EN / Taigi on (off by default), a quick left or right flick on the space bar switches between English and the Taigi input mode used last; Android's horizontal swipe moves the cursor, so the switch needs its own gesture there. Keep the switch itself: English from any Taigi mode, from English the Taigi mode English was entered from, and nothing switches while composing or under a panel.
+- Space-bar flick: iOS only, Android to follow. With Flick Space Bar to Switch EN / Taigi on (off by default), a quick left or right flick on the space bar switches between English and the Taigi input mode used last; Android's horizontal swipe moves the cursor, so the switch needs its own gesture there. Keep the switch itself: English from any Taigi mode, from English the Taigi mode English was entered from, a flick while composing commits the composition as it stands (no space, no TPS syllable boundary) and then switches, nothing switches under a panel, and a touch ends as a space or a switch, never both.
 
 ### 3a. Invariants: constants, tests and docs move together
 
