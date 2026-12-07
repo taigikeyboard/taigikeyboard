@@ -223,6 +223,12 @@ public class ActionHandler: StandardKeyboardActionHandler {
     // KeyboardKit gesture entry: spacebar drag-end first, then release / repeatPress are dispatched to the
     // Taigi handler; anything unhandled falls through to super.
     override public func handle(_ gesture: Keyboard.Gesture, on action: KeyboardAction) {
+        // A split row's invisible inner hit zone is the character key it stands for, for every
+        // gesture (feedback, typing, repeat): `LayoutConverter.innerHitZoneAction(typing:)`.
+        if let character = LayoutConverter.innerHitZoneCharacter(of: action) {
+            handle(gesture, on: .character(character))
+            return
+        }
         if action == .space, isSpacebarDragGestureEnding(gesture) {
             // A spacebar long-press moves the cursor instead of typing, so this gesture
             // must not emit a space — hand the teardown to KeyboardKit.

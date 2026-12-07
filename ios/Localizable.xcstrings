@@ -3080,7 +3080,7 @@
       }
     },
     "i18n_keyboard_splitKeyboard": {
-      "comment": "One-handed / toolbar keyboard callout item on foldables, tablets and wide screens: splits keys into left and right halves. 分開 is pun-khui.",
+      "comment": "One-handed / toolbar keyboard callout item on foldables, tablets and wide screens: splits keys into left and right halves. 分開 is hun-khui.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -4214,7 +4214,7 @@
       }
     },
     "i18n_settings_splitKeyboard": {
-      "comment": "Toggle label in the Keyboard section (unfolded foldables, tablets and other wide screens): split the keyboard into left and right halves. Host settings plus the keyboard settings overlay, which shows it only where the keys can split. 分開 is pun-khui.",
+      "comment": "Toggle label in the Keyboard section (unfolded foldables, tablets and other wide screens): split the keyboard into left and right halves. Host settings plus the keyboard settings overlay, which shows it only where the keys can split. 分開 is hun-khui.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -4232,7 +4232,7 @@
       }
     },
     "i18n_settings_splitKeyboardInfo": {
-      "comment": "Help text for the Split Keyboard toggle. 分開 is pun-khui.",
+      "comment": "Help text for the Split Keyboard toggle. 分開 is hun-khui.",
       "extractionState": "manual",
       "localizations": {
         "en": {

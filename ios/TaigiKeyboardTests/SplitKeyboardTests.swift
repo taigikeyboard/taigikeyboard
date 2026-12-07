@@ -6,7 +6,9 @@ import XCTest
 /// Pins the split keyboard against Android `SplitKeyboardPolicy` (`SplitKeyboardLayoutTest`):
 /// the gap geometry and row rules (`SplitKeyboardLayout`), the key widths of a half, when the
 /// window splits by itself, the split forced from the callout and one-handed precedence
-/// (`SplitKeyboardTrigger`), and which pages split (`CustomLayoutService.isSplittable`). The setting's storage is in `SettingsKeyTests`.
+/// (`SplitKeyboardTrigger`), which pages split (`CustomLayoutService.isSplittable`), the split
+/// key ratios, the inner hit zones and the rows `LayoutConverter` builds. The setting's storage is
+/// in `SettingsKeyTests`.
 final class SplitKeyboardTests: XCTestCase {
     private typealias Metrics = SplitKeyboardTrigger.Metrics
     private typealias ToggleState = SplitKeyboardTrigger.ToggleState
@@ -226,8 +228,25 @@ final class SplitKeyboardTests: XCTestCase {
             }
             XCTAssertEqual(geometry, SplitKeyboardLayout.manualGeometry(keyboardWidth: outer.keyboardWidth))
             XCTAssertGreaterThanOrEqual(geometry.halfWidth, SplitKeyboardLayout.minimumHalfWidth)
-            XCTAssertGreaterThanOrEqual(geometry.gapWidth, SplitKeyboardLayout.minimumGapWidth)
+            XCTAssertGreaterThanOrEqual(geometry.gapWidth, SplitKeyboardLayout.manualMinimumGapWidth)
         }
+    }
+
+    func testResolve_manualSplit_endsWhenTheKeyboardTurnsTooNarrowOnTheSameScreen() {
+        // An iPad window: the screen keeps its size while the keyboard narrows under 424 pt.
+        let screen = CGSize(width: 1024, height: 1366)
+        let manual = ManualSplit(screenSize: screen)
+        let wide = Metrics(keyboardWidth: 500, screenSize: screen)
+        let narrow = Metrics(keyboardWidth: 320, screenSize: screen)
+        XCTAssertEqual(SplitKeyboardTrigger.keptManualSplit(manual, metrics: wide, oneHandedMode: .off), manual)
+        XCTAssertNotNil(
+            SplitKeyboardTrigger.resolve(metrics: wide, isEnabled: true, manualSplit: manual, oneHandedMode: .off).geometry,
+        )
+        XCTAssertNil(SplitKeyboardTrigger.keptManualSplit(manual, metrics: narrow, oneHandedMode: .off))
+        XCTAssertEqual(
+            SplitKeyboardTrigger.resolve(metrics: narrow, isEnabled: true, manualSplit: manual, oneHandedMode: .off),
+            .whole,
+        )
     }
 
     func testResolve_manualSplit_endsOnANewScreenSize() {
@@ -316,34 +335,34 @@ final class SplitKeyboardTests: XCTestCase {
         )
     }
 
-    func testHalves_nineKeyHomeRow_repeatsG() {
-        assertHalves(of: TaigiLayouts.Alphabetic.qwerty_TL_iPhone[2], left: chars("asdfg"), right: chars("ghjkl"))
+    func testHalves_nineKeyHomeRow_breaksAfterG() {
+        assertHalves(of: TaigiLayouts.Alphabetic.qwerty_TL_iPhone[2], left: chars("asdfg"), right: chars("hjkl"))
     }
 
-    func testHalves_nineKeyShiftRow_repeatsV() {
+    func testHalves_nineKeyShiftRow_breaksAfterV() {
         assertHalves(
             of: TaigiLayouts.Alphabetic.qwerty_TL_iPhone[3],
             left: [.shift] + chars("zxcv"),
-            right: chars("vbnm") + [.backspace],
+            right: chars("bnm") + [.backspace],
         )
         // PhahTaigi: `v` sits in the same place.
         assertHalves(
             of: TaigiLayouts.Alphabetic.phahTaigi_iPhone[3],
             left: [.shift, .char(",", fullWidth: "，"), .char(".", fullWidth: "。"), .char("c"), .char("v")],
-            right: chars("vbnm") + [.backspace],
+            right: chars("bnm") + [.backspace],
         )
     }
 
-    func testHalves_nineKeySymbolRows_repeatTheCenterKey() {
+    func testHalves_nineKeySymbolRows_giveTheCenterKeyToTheLeft() {
         assertHalves(
             of: TaigiLayouts.Numeric.iPhone[3],
             left: [.symbolic, .char(".", fullWidth: "。"), .char(",", fullWidth: "，"), .char("?", fullWidth: "？"), .char("!", fullWidth: "！")],
-            right: [.char("!", fullWidth: "！"), .char("*"), .char("+"), .char("@"), .backspace],
+            right: [.char("*"), .char("+"), .char("@"), .backspace],
         )
         assertHalves(
             of: TaigiLayouts.Symbolic.iPhone[3],
             left: [.numeric, .char("±"), .char("×"), .char("÷"), .char("≠")],
-            right: [.char("≠"), .char("≈"), .char("∞"), .char("√"), .backspace],
+            right: [.char("≈"), .char("∞"), .char("√"), .backspace],
         )
     }
 
@@ -377,6 +396,35 @@ final class SplitKeyboardTests: XCTestCase {
         )
     }
 
+    func testHalves_shortBottomRow_repeatsASpaceBarUpToIndexFour() {
+        // English with the globe key (an iPad) in a URL / email field: 6 keys, midpoint 3, space
+        // at 4. Android repeats a space bar up to index max(midpoint, 4).
+        let fieldKeys: [(Keyboard.TextInputType, String)] = [(.url, "/"), (.emailAddress, "@")]
+        for (inputType, key) in fieldKeys {
+            let row = CustomLayoutService.applyInputTypeKey(TaigiLayouts.Alphabetic.qwerty_English_withGlobe, inputType: inputType)[4]
+            assertHalves(of: row, left: [.numeric, .globe, .emoji, .char(key), .space], right: [.space, .return])
+        }
+        // PhahTaigi / MOE1 with the globe key and the 文 key hidden (`LayoutConverter.convert`
+        // drops it before the split), in a URL field: the same 6 keys.
+        for layout in [KeyboardLayoutType.phahTaigi, .moe1] {
+            let rows = CustomLayoutService.applyInputTypeKey(
+                TaigiLayouts.Alphabetic.table(layout, script: .tl, withGlobe: true),
+                inputType: .url,
+            )
+            let row = (rows.last ?? []).filter { $0 != .translate }
+            let (left, right) = SplitKeyboardLayout.halves(of: row)
+            XCTAssertEqual(left.last, .space, layout.rawValue)
+            XCTAssertEqual(right.first, .space, layout.rawValue)
+            XCTAssertEqual(left + right.dropFirst(), row, layout.rawValue)
+        }
+        // A space bar past index 4 and past the midpoint is still not repeated.
+        assertHalves(
+            of: chars("abcde") + [.space, .return],
+            left: chars("abcd"),
+            right: [.char("e"), .space, .return],
+        )
+    }
+
     func testHalves_tpsBottomRow_lateSpaceBarIsNotRepeated() {
         // 9 keys, midpoint 5, space at 6: a clean 5 | 4 break, like Android.
         assertHalves(
@@ -391,12 +439,12 @@ final class SplitKeyboardTests: XCTestCase {
         // One key: nothing to repeat.
         assertHalves(of: chars("x"), left: chars("x"), right: [])
         assertHalves(of: chars("ab"), left: chars("a"), right: chars("b"))
-        // Three keys is the shortest odd row that repeats its center.
-        assertHalves(of: chars("abc"), left: chars("ab"), right: chars("bc"))
+        // An odd row gives its extra key to the left half; nothing repeats.
+        assertHalves(of: chars("abc"), left: chars("ab"), right: chars("c"))
     }
 
-    /// Every built-in page: no key is lost or moved; at most one key (the space bar or the
-    /// center key) repeats, at the inner edge of both halves.
+    /// Every built-in page: no key is lost or moved; at most the space bar repeats, at the inner
+    /// edge of both halves.
     func testHalves_everyBuiltInRow_keepsItsKeysInOrder() {
         for (name, _, rows) in Self.builtInPages {
             for (index, row) in rows.enumerated() {
@@ -405,7 +453,8 @@ final class SplitKeyboardTests: XCTestCase {
                 XCTAssertFalse(left.isEmpty, label)
                 XCTAssertFalse(right.isEmpty, label)
                 if left + right != row {
-                    XCTAssertEqual(left.last, right.first, label)
+                    XCTAssertEqual(left.last, .space, label)
+                    XCTAssertEqual(right.first, .space, label)
                     XCTAssertEqual(left + right.dropFirst(), row, label)
                 }
             }
@@ -420,10 +469,10 @@ final class SplitKeyboardTests: XCTestCase {
         XCTAssertEqual(slack, 0, accuracy: 1e-9)
     }
 
-    func testWidths_shiftBesideTheRepeatedV_shrinksToFit() {
-        // Shift 1.3 + 4 letters would be 5.3 letter keys: Shift gives up the 0.3.
+    func testWidths_shiftBesideFourLetters_shrinksToFit() {
+        // Shift 1.2 + 4 letters would be 5.2 letter keys: Shift gives up the 0.2.
         let (widths, slack) = SplitKeyboardLayout.widths(
-            of: [.fixed(1.3)] + letters(4),
+            of: [.fixed(1.2)] + letters(4),
             letterWidth: 0.08,
             halfWidth: 0.4,
         )
@@ -438,28 +487,28 @@ final class SplitKeyboardTests: XCTestCase {
     }
 
     func testWidths_spaceBar_takesWhatItsHalfLeaves() {
-        // 123 1.3, emoji 1.3, `,` 1, space: 0.4 - 0.08 - 0.208 = 0.112.
+        // 123 0.95, emoji 0.95, `,` 1, space: 0.4 - 0.08 - 0.152 = 0.168.
         let left = SplitKeyboardLayout.widths(
-            of: [.fixed(1.3), .fixed(1.3), .letters(1), .flexible],
+            of: [.fixed(0.95), .fixed(0.95), .letters(1), .flexible],
             letterWidth: 0.08,
             halfWidth: 0.4,
         )
-        assertEqual(left.widths, [0.104, 0.104, 0.08, 0.112])
+        assertEqual(left.widths, [0.076, 0.076, 0.08, 0.168])
         XCTAssertEqual(left.slack, 0, accuracy: 1e-9)
-        // space, `-` 1, 文 1.5, Return 1.5: the space bar is left one letter key.
+        // space, `-` 1, 文 1.2, Return 1.2: 0.4 - 0.08 - 0.192 = 0.128.
         let right = SplitKeyboardLayout.widths(
-            of: [.flexible, .letters(1), .letters(1.5), .fixed(1.5)],
+            of: [.flexible, .letters(1), .fixed(1.2), .fixed(1.2)],
             letterWidth: 0.08,
             halfWidth: 0.4,
         )
-        assertEqual(right.widths, [0.08, 0.08, 0.12, 0.12])
+        assertEqual(right.widths, [0.128, 0.08, 0.096, 0.096])
     }
 
     func testLetterWidth_sizesForTheWidestHalfButNeverFewerThanFive() {
         XCTAssertEqual(SplitKeyboardLayout.letterWidth(halves: [letters(5), letters(4)], halfWidth: 0.4), 0.08, accuracy: 1e-9)
         XCTAssertEqual(SplitKeyboardLayout.letterWidth(halves: [letters(3)], halfWidth: 0.4), 0.08, accuracy: 1e-9)
         XCTAssertEqual(SplitKeyboardLayout.letterWidth(halves: [letters(6)], halfWidth: 0.42), 0.07, accuracy: 1e-9)
-        // A function key counts at most one letter key; the 文 key all of its width.
+        // A function key counts at most one letter key; a `.letters` key all of its width.
         XCTAssertEqual(
             SplitKeyboardLayout.letterWidth(halves: [[.fixed(1.3)] + letters(5)], halfWidth: 0.42),
             0.07,
@@ -476,11 +525,11 @@ final class SplitKeyboardTests: XCTestCase {
     /// (two halves), on every row.
     func testWidths_everyBuiltInPage_hasEqualHalvesAndUniformLetters() {
         let halfWidth: CGFloat = 0.41
-        for (name, layoutType, rows) in Self.builtInPages {
+        for (name, _, rows) in Self.builtInPages {
             let halves = rows.map { SplitKeyboardLayout.halves(of: $0) }
             let allHalves = halves.flatMap { [$0.left, $0.right] }
             let sizes = allHalves.map { half in
-                half.map { keySize($0, layoutType: layoutType) }
+                half.map(SplitKeyboardLayout.keySize)
             }
             let letterWidth = SplitKeyboardLayout.letterWidth(halves: sizes, halfWidth: halfWidth)
             XCTAssertEqual(letterWidth, halfWidth / 5, accuracy: 1e-9, name)
@@ -495,6 +544,96 @@ final class SplitKeyboardTests: XCTestCase {
                     XCTAssertGreaterThan(width, 0, label)
                 }
             }
+        }
+    }
+
+    // MARK: - Split key sizes
+
+    func testKeySize_androidSplitRatiosInBothOrientations() {
+        // Android `KeyboardLayoutSolver` SPLIT_* over a 0.1 letter slot (#1272).
+        XCTAssertEqual(SplitKeyboardLayout.keySize(for: .char("a")), .letters(1))
+        XCTAssertEqual(SplitKeyboardLayout.keySize(for: .space), .flexible)
+        XCTAssertEqual(SplitKeyboardLayout.keySize(for: .shift), .fixed(1.2))
+        XCTAssertEqual(SplitKeyboardLayout.keySize(for: .backspace), .fixed(1.2))
+        XCTAssertEqual(SplitKeyboardLayout.keySize(for: .return), .fixed(1.2))
+        XCTAssertEqual(SplitKeyboardLayout.keySize(for: .translate), .fixed(1.2))
+        for key in [KeyDef.numeric, .symbolic, .alphabetic, .globe, .emoji] {
+            XCTAssertEqual(SplitKeyboardLayout.keySize(for: key), .fixed(0.95), "\(key)")
+        }
+    }
+
+    // MARK: - Inner hit zones
+
+    func testInnerHitZones_onlyBetweenTwoCharacterKeys() {
+        XCTAssertTrue(SplitKeyboardLayout.hasInnerHitZones(left: chars("asdfg"), right: chars("hjkl")))
+        XCTAssertTrue(SplitKeyboardLayout.hasInnerHitZones(left: [.shift] + chars("zxcv"), right: chars("bnm") + [.backspace]))
+        XCTAssertFalse(SplitKeyboardLayout.hasInnerHitZones(left: [.numeric, .space], right: [.space, .return]))
+        XCTAssertFalse(SplitKeyboardLayout.hasInnerHitZones(left: chars("a"), right: []))
+    }
+
+    func testInnerHitZoneWidth_halfALetterKeyCappedAtAQuarterOfTheGap() {
+        XCTAssertEqual(SplitKeyboardLayout.innerHitZoneWidth(letterWidth: 0.08, gapWidth: 0.2), 0.04, accuracy: 1e-9)
+        // A narrow manual gap: the two zones leave its middle half empty.
+        XCTAssertEqual(SplitKeyboardLayout.innerHitZoneWidth(letterWidth: 0.08, gapWidth: 0.12), 0.03, accuracy: 1e-9)
+    }
+
+    func testInnerHitZoneAction_typesItsCharacterOnly() {
+        XCTAssertEqual(LayoutConverter.innerHitZoneCharacter(of: LayoutConverter.innerHitZoneAction(typing: "g")), "g")
+        XCTAssertEqual(LayoutConverter.innerHitZoneCharacter(of: LayoutConverter.innerHitZoneAction(typing: "，")), "，")
+        XCTAssertNil(LayoutConverter.innerHitZoneCharacter(of: .custom(named: "translate")))
+        XCTAssertNil(LayoutConverter.innerHitZoneCharacter(of: .custom(named: LayoutConverter.innerHitZoneActionPrefix)))
+        XCTAssertNil(LayoutConverter.innerHitZoneCharacter(of: .character("g")))
+    }
+
+    // MARK: - Converted rows
+
+    @MainActor
+    func testConvert_oddLetterRow_putsInnerHitZonesInTheGap() {
+        let row = splitConverter(gapFraction: 0.2).convert([chars("asdfghjkl")]).itemRows[0]
+        let letterActions = "asdfghjkl".map { KeyboardAction.character(String($0)) }
+        XCTAssertEqual(
+            row.map(\.action),
+            Array(letterActions[..<5]) + [
+                LayoutConverter.innerHitZoneAction(typing: "h"),
+                .none,
+                LayoutConverter.innerHitZoneAction(typing: "g"),
+            ] + Array(letterActions[5...]),
+        )
+        let shares = row.map(share)
+        XCTAssertEqual(shares.reduce(0, +), 1, accuracy: 1e-9)
+        // Half a letter key each (0.4 / 5 = 0.08 a letter), the gap's middle keeps the rest.
+        XCTAssertEqual(shares[5], 0.04, accuracy: 1e-9)
+        XCTAssertEqual(shares[7], 0.04, accuracy: 1e-9)
+        // The gap is 0.2 plus the right half's slack of one letter key (0.08).
+        XCTAssertEqual(shares[6], 0.28 - 2 * 0.04, accuracy: 1e-9)
+    }
+
+    @MainActor
+    func testConvert_bottomRow_repeatsTheSpaceBarWithoutHitZones() {
+        let row = splitConverter(gapFraction: 0.2).convert([[.numeric, .emoji, .space, .return]]).itemRows[0]
+        XCTAssertEqual(row.map(\.action), [.keyboardType(.numeric), .keyboardType(.emojis), .space, .none, .space, .primary(.return)])
+        XCTAssertEqual(row.map(share).reduce(0, +), 1, accuracy: 1e-9)
+    }
+
+    @MainActor
+    func testKeyboardLayout_splitsOnlyTheSplittablePages() {
+        let context = KeyboardContext(settings: KeyboardSettings())
+        let service = CustomLayoutService()
+        for keyboardType in [Keyboard.KeyboardType.alphabetic, .numeric, .symbolic] {
+            context.keyboardType = keyboardType
+            let rows = service.keyboardLayout(for: context, splitGapFraction: 0.2).itemRows
+            XCTAssertFalse(rows.isEmpty, "\(keyboardType)")
+            for row in rows {
+                XCTAssertTrue(row.contains { $0.action == .none }, "\(keyboardType) splits")
+            }
+        }
+        context.keyboardType = .emojis
+        for row in service.keyboardLayout(for: context, splitGapFraction: 0.2).itemRows {
+            XCTAssertFalse(row.contains { $0.action == .none }, "emojis stay whole")
+        }
+        context.keyboardType = .alphabetic
+        for row in service.keyboardLayout(for: context).itemRows {
+            XCTAssertFalse(row.contains { $0.action == .none }, "no gap without a split")
         }
     }
 
@@ -572,6 +711,25 @@ final class SplitKeyboardTests: XCTestCase {
         XCTAssertEqual(SplitKeyboardTrigger.nextToggleState(current, metrics: metrics), expected, file: file, line: line)
     }
 
+    @MainActor
+    private func splitConverter(gapFraction: CGFloat) -> LayoutConverter {
+        let context = KeyboardContext(settings: KeyboardSettings())
+        return LayoutConverter(
+            context: context,
+            config: KeyboardLayoutConfiguration.standard(for: context),
+            splitGapFraction: gapFraction,
+        )
+    }
+
+    /// An item's share of its row; every split item has an explicit percentage.
+    private func share(_ item: KeyboardLayoutItem) -> CGFloat {
+        guard case let .percentage(value) = item.size.width else {
+            XCTFail("\(item.action) has no percentage width")
+            return 0
+        }
+        return value
+    }
+
     private func chars(_ letters: String) -> [KeyDef] {
         letters.map { .char(String($0)) }
     }
@@ -602,18 +760,6 @@ final class SplitKeyboardTests: XCTestCase {
         let halves = SplitKeyboardLayout.halves(of: row)
         XCTAssertEqual(halves.left, left, "left half", file: file, line: line)
         XCTAssertEqual(halves.right, right, "right half", file: file, line: line)
-    }
-
-    /// The portrait size `LayoutConverter` gives each key (`widthFor` → `splitKeySize`).
-    private func keySize(_ key: KeyDef, layoutType: KeyboardLayoutType) -> SplitKeyboardLayout.KeySize {
-        switch key {
-        case .char: .letters(1)
-        case .translate: .letters(LayoutConverter.translateKeyScale(for: layoutType))
-        case .space: .flexible
-        case .shift, .backspace: .fixed(LayoutConstants.shiftBackspace * 10)
-        case .return: .fixed(LayoutConstants.ReturnButton.portrait * 10)
-        case .numeric, .symbolic, .alphabetic, .globe, .emoji: .fixed(LayoutConstants.BottomSystemButton.portrait * 10)
-        }
     }
 
     /// Every page with the layout type it is shown under; the shared pages (English, numeric,

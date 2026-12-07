@@ -62,10 +62,14 @@ struct TaigiButtonContent<StandardContent: View>: View {
 
     // MARK: - Body
 
-    /// Render priority: image (ButtonImageProvider) > text (ButtonTextProvider) > standard (KeyboardKit default).
+    /// Render priority: image (ButtonImageProvider) > text (ButtonTextProvider) > standard (KeyboardKit default);
+    /// a split row's inner hit zone draws nothing.
     /// Each provider returns nil to defer to the next in chain.
     var body: some View {
-        if let image = imageProvider.buttonImage(for: action) {
+        if LayoutConverter.innerHitZoneCharacter(of: action) != nil {
+            // A split row's invisible inner hit zone: no label.
+            EmptyView()
+        } else if let image = imageProvider.buttonImage(for: action) {
             image
         } else if let text = textProvider.buttonText(for: action) {
             if let hint = textProvider.buttonHintText(for: action) {

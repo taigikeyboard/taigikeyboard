@@ -227,14 +227,14 @@
       "values": { "hanji": "佇空白揤鈕頂面向倒爿抑是正爿滑一下，就會佇英文佮頂一擺用的台語齒盤中間切換。揤一下仝款是空白，揤牢咧仝款是徙游標。", "tailo": "Tī khang-pe̍h tshi̍h-liú tíng-bīn hiòng tò-pîng iah-sī tsiànn-pîng ku̍t tsi̍t-ē, tō ē tī Ing-bûn kah tíng tsi̍t-pái iōng ê Tâi-gí khí-puânn tiong-kan tshiat-uānn. Tshi̍h tsi̍t-ē kāng-khuán sī khang-pe̍h, tshi̍h tiâu leh kāng-khuán sī suá iû-piau.", "poj": "Tī khang-pe̍h chhi̍h-liú téng-bīn hiòng tò-pêng iah-sī chiàⁿ-pêng ku̍t chi̍t-ē, tō ē tī Eng-bûn kah téng chi̍t-pái iōng ê Tâi-gí khí-pôaⁿ tiong-kan chhiat-ōaⁿ. Chhi̍h chi̍t-ē kāng-khoán sī khang-pe̍h, chhi̍h tiâu leh kāng-khoán sī sóa iû-piau.", "en": "Flick left or right on the space bar to switch between English and the Taigi keyboard used last (Tâi-lô, Pe̍h-ōe-jī or TPS). A tap still types a space, and a long press still moves the cursor.", "ja": "スペースキーを左右にフリックすると、英語と最後に使った台湾語キーボード（台羅・白話字・TPS）を切り替えます。タップは今までどおりスペースを入力し、長押しはカーソルを動かします。" }
     },
     "splitKeyboard": {
-      "comment": "Toggle label in the Keyboard section (unfolded foldables, tablets and other wide screens): split the keyboard into left and right halves. Host settings plus the keyboard settings overlay, which shows it only where the keys can split. 分開 is pun-khui.",
+      "comment": "Toggle label in the Keyboard section (unfolded foldables, tablets and other wide screens): split the keyboard into left and right halves. Host settings plus the keyboard settings overlay, which shows it only where the keys can split. 分開 is hun-khui.",
       "scope": { "platforms": ["android", "ios"], "surfaces": ["host", "extension"] },
-      "values": { "hanji": "分開齒盤", "tailo": "Pun-khui khí-puânn", "poj": "Pun-khui khí-pôaⁿ", "en": "Split Keyboard", "ja": "分割キーボード" }
+      "values": { "hanji": "分開齒盤", "tailo": "Hun-khui khí-puânn", "poj": "Hun-khui khí-pôaⁿ", "en": "Split Keyboard", "ja": "分割キーボード" }
     },
     "splitKeyboardInfo": {
-      "comment": "Help text for the Split Keyboard toggle. 分開 is pun-khui.",
+      "comment": "Help text for the Split Keyboard toggle. 分開 is hun-khui.",
       "scope": { "platforms": ["android", "ios"], "surfaces": ["host"] },
-      "values": { "hanji": "大螢幕展開的時，會共齒盤分開做兩爿。", "tailo": "Tuā îng-bōo tián-khui ê sî, ē kā khí-puânn pun-khui tsò nn̄g-pîng.", "poj": "Tōa êng-bō͘ tián-khui ê sî, ē kā khí-pôaⁿ pun-khui chò nn̄g-pêng.", "en": "Splits the keyboard into left and right halves on unfolded foldables and wide screens.", "ja": "折りたたみ端末の展開時や大画面で、キーボードを左右に分割します。" }
+      "values": { "hanji": "大螢幕展開的時，會共齒盤分開做兩爿。", "tailo": "Tuā îng-bōo tián-khui ê sî, ē kā khí-puânn hun-khui tsò nn̄g-pîng.", "poj": "Tōa êng-bō͘ tián-khui ê sî, ē kā khí-pôaⁿ hun-khui chò nn̄g-pêng.", "en": "Splits the keyboard into left and right halves on unfolded foldables and wide screens.", "ja": "折りたたみ端末の展開時や大画面で、キーボードを左右に分割します。" }
     },
     "feedbackSectionTitle": {
       "comment": "Section header for key-press feedback settings.",

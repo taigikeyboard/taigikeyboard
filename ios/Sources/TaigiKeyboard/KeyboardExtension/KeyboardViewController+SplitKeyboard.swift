@@ -59,8 +59,8 @@ extension KeyboardViewController {
 
     /// The callout's Split tap (`SplitKeyboardTrigger.nextToggleState`). On a screen that splits
     /// by itself it toggles the Split Keyboard setting; on any other it toggles a split for this
-    /// screen size only, never stored. Either way a docked side is left. Re-renders through the
-    /// context; the rebuilt layout reads the new state live (`createKeyboardView`).
+    /// screen size only, never stored. Either way a docked side is left. Re-renders through
+    /// `refreshSplitKeyboardIfNeeded()`; the rebuilt layout reads the new state live (`createKeyboardView`).
     /// Mirrors Android `ToolbarManager.toggleSplitKeyboard`.
     func toggleSplitKeyboard() {
         let settings = SharedSettings.shared
@@ -85,6 +85,8 @@ extension KeyboardViewController {
         if settings.isSplitKeyboardEnabled != next.isEnabled {
             settings.isSplitKeyboardEnabled = next.isEnabled
         }
-        state.keyboardContext.notifyDisplayChange()
+        // Same path as a layout pass: re-renders only if the split state really changed, and
+        // records it, so the next layout pass does not re-render a second time.
+        refreshSplitKeyboardIfNeeded()
     }
 }
