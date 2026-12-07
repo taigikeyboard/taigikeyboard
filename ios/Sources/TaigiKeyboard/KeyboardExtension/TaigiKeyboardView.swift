@@ -147,6 +147,8 @@ struct TaigiKeyboardView: View {
         // One-handed mode takes precedence over the split keyboard: the layout is whole while a
         // side is docked (`SplitKeyboardTrigger.resolve`).
         let oneHandedMode = settings.oneHandedMode
+        // The candidate bar docks with the keys; the emoji keyboard is not docked, so neither is it.
+        let candidateDockMode: OneHandedMode = keyboardContext.keyboardType == .emojis ? .off : oneHandedMode
 
         keyboardWithOverlays(
             p: p,
@@ -158,6 +160,7 @@ struct TaigiKeyboardView: View {
             candidateTheme: theme,
             isTPSLayout: isTPSLayout,
             oneHandedMode: oneHandedMode,
+            candidateDockMode: candidateDockMode,
         )
         .candidateTheme(theme)
         .keyboardToolbarStyle(
@@ -248,6 +251,7 @@ struct TaigiKeyboardView: View {
         candidateTheme: CandidateTheme,
         isTPSLayout: Bool,
         oneHandedMode: OneHandedMode,
+        candidateDockMode: OneHandedMode,
     ) -> some View {
         coreKeyboard(
             p: p,
@@ -258,6 +262,7 @@ struct TaigiKeyboardView: View {
             candidateStyle: candidateStyle,
             isTPSLayout: isTPSLayout,
             oneHandedMode: oneHandedMode,
+            candidateDockMode: candidateDockMode,
         )
         .withKeyboardOverlays(
             panels: $panels,
@@ -288,6 +293,7 @@ struct TaigiKeyboardView: View {
             isSplitEligible: isSplitEligible,
             canSplitCurrentPage: canSplitCurrentPage,
             isSplitActive: canSplitCurrentPage && isSplit,
+            candidateDockMode: candidateDockMode,
             oneHandedCalloutStyle: calloutStyle.themed(by: p.settings.colorSettings),
             onSelectOneHandedMode: { [keyboardContext] mode in
                 panels.isOneHandedMenuExpanded = false
@@ -339,6 +345,7 @@ struct TaigiKeyboardView: View {
         candidateStyle: CandidateView.Style,
         isTPSLayout: Bool,
         oneHandedMode: OneHandedMode,
+        candidateDockMode: OneHandedMode,
     ) -> some View {
         // The space bar measures itself only while the flick is on: nil with the setting off.
         let activeFlickSurface = settings.isSpaceFlickEnabled ? spaceFlickSurface : nil
@@ -399,61 +406,64 @@ struct TaigiKeyboardView: View {
                     .frame(height: layout.totalHeight)
             },
             toolbar: { params in
-                // Unified CandidateView; English mode passes in KeyboardKit's default view
-                CandidateView(
-                    suggestions: suggestions,
-                    selectedCandidateIndex: selectedCandidateIndex,
-                    onSuggestionTap: onSuggestionTap,
-                    isHanjiFirst: isHanjiFirst,
-                    candidateDisplayMode: candidateDisplayMode,
-                    onSettingsTap: {
-                        let wasOpen = panels.isSettingsExpanded
-                        panels.closeAll()
-                        expandState.collapse()
-                        if !wasOpen {
-                            panels.isSettingsExpanded = true
-                        }
-                    },
-                    onLayoutTap: {
-                        let wasOpen = panels.isLayoutExpanded
-                        panels.closeAll()
-                        expandState.collapse()
-                        if !wasOpen {
-                            panels.isLayoutExpanded = true
-                        }
-                    },
-                    onSymbolTap: {
-                        let wasOpen = panels.isSymbolExpanded
-                        panels.closeAll()
-                        expandState.collapse()
-                        if !wasOpen {
-                            panels.isSymbolExpanded = true
-                        }
-                    },
-                    keyboardToolbarAction: keyboardContext.keyboardToolbarAction,
-                    onKeyboardButtonTap: {
-                        panels.closeAll()
-                        if keyboardContext.performKeyboardToolbarAction() {
-                            services.actionHandler.handle(.dismissKeyboard)
-                        }
-                    },
-                    onKeyboardButtonLongPress: {
-                        panels.closeAll()
-                        expandState.collapse()
-                        panels.isOneHandedMenuExpanded = true
-                    },
-                    currentInputMode: currentInputMode,
-                    onInputModeChange: { newMode in
-                        currentInputMode = newMode
-                        settings.inputMode = newMode
-                        panels.closeAll()
-                    },
-                    englishAutocompleteView: currentInputMode == .english ? AnyView(params.view) : nil,
-                    isComposing: composingManager.isComposing,
-                    isTPSLayout: isTPSLayout,
-                )
-                .environmentObject(expandState)
-                .candidateViewStyle(candidateStyle)
+                // Unified CandidateView; English mode passes in KeyboardKit's default view.
+                // One-handed: the bar (candidates and tool shortcuts alike) docks with the keys.
+                OneHandedDockLayout(mode: candidateDockMode) {
+                    CandidateView(
+                        suggestions: suggestions,
+                        selectedCandidateIndex: selectedCandidateIndex,
+                        onSuggestionTap: onSuggestionTap,
+                        isHanjiFirst: isHanjiFirst,
+                        candidateDisplayMode: candidateDisplayMode,
+                        onSettingsTap: {
+                            let wasOpen = panels.isSettingsExpanded
+                            panels.closeAll()
+                            expandState.collapse()
+                            if !wasOpen {
+                                panels.isSettingsExpanded = true
+                            }
+                        },
+                        onLayoutTap: {
+                            let wasOpen = panels.isLayoutExpanded
+                            panels.closeAll()
+                            expandState.collapse()
+                            if !wasOpen {
+                                panels.isLayoutExpanded = true
+                            }
+                        },
+                        onSymbolTap: {
+                            let wasOpen = panels.isSymbolExpanded
+                            panels.closeAll()
+                            expandState.collapse()
+                            if !wasOpen {
+                                panels.isSymbolExpanded = true
+                            }
+                        },
+                        keyboardToolbarAction: keyboardContext.keyboardToolbarAction,
+                        onKeyboardButtonTap: {
+                            panels.closeAll()
+                            if keyboardContext.performKeyboardToolbarAction() {
+                                services.actionHandler.handle(.dismissKeyboard)
+                            }
+                        },
+                        onKeyboardButtonLongPress: {
+                            panels.closeAll()
+                            expandState.collapse()
+                            panels.isOneHandedMenuExpanded = true
+                        },
+                        currentInputMode: currentInputMode,
+                        onInputModeChange: { newMode in
+                            currentInputMode = newMode
+                            settings.inputMode = newMode
+                            panels.closeAll()
+                        },
+                        englishAutocompleteView: currentInputMode == .english ? AnyView(params.view) : nil,
+                        isComposing: composingManager.isComposing,
+                        isTPSLayout: isTPSLayout,
+                    )
+                    .environmentObject(expandState)
+                    .candidateViewStyle(candidateStyle)
+                }
             },
         )
         .keyboardButtonStyle { params in
@@ -507,8 +517,9 @@ struct TaigiKeyboardView: View {
         }
         .keyboardCalloutActions(TaigiCallouts.taigiCalloutActions)
         .keyboardCalloutStyle(calloutStyle.themed(by: p.settings.colorSettings))
-        // KeyboardKit docking narrows only the key rows to 80% and aligns them to the edge;
-        // the toolbar (candidate bar) stays full width. API: View.keyboardDockEdge(_:).
+        // KeyboardKit docking narrows only the key rows to 80% and aligns them to the edge; the
+        // toolbar slot stays full width, so `OneHandedDockLayout` docks the candidate bar inside it.
+        // API: View.keyboardDockEdge(_:).
         .keyboardDockEdge(oneHandedMode.dockEdge)
         // Around the docked rows, so the frame is where the space bar really is.
         .modifier(SpaceFlickSurfaceHost(
@@ -516,13 +527,14 @@ struct TaigiKeyboardView: View {
             isPanelOpen: panels.isAnyOpen || expandState.isExpanded,
         ))
         .overlay {
-            if oneHandedMode != .off, keyboardContext.keyboardType != .emojis {
-                oneHandedSidePanel(mode: oneHandedMode)
+            if candidateDockMode != .off {
+                oneHandedSidePanel(mode: candidateDockMode)
             }
         }
     }
 
-    /// Side panel in the 20% gap KeyboardKit leaves beside the docked keys, key-area high.
+    /// Side panel in the 20% gap KeyboardKit leaves beside the docked keys, key-area high: the gap
+    /// beside the docked candidate bar above it stays empty.
     private func oneHandedSidePanel(mode: OneHandedMode) -> some View {
         GeometryReader { geo in
             OneHandedSidePanel(
