@@ -130,10 +130,7 @@ pub fn fetch_at_pos_intent(
 /// oracle apply: every source when the request names no switches (fixtures,
 /// an un-wired sender), `0` when it turns every dictionary off (§57).
 pub(crate) fn source_filter_bitmask(config: &AppConfig) -> u32 {
-    config
-        .dictionary_sources
-        .as_ref()
-        .map_or(u32::MAX, lexicon::api::dictionary_filter_bitmask)
+    lexicon::api::source_filter_bitmask(config)
 }
 
 /// Pure dispatch entry: decode the proto request into an `Intent` and

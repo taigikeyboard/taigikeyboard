@@ -1,7 +1,7 @@
 //! D1 — a `CommitPrediction` has the engine resolve what a NextWord
 //! prediction tap writes (`composing::commit_text`, the Continuous pick's
 //! resolver) under the request's output settings, report it
-//! (`ComposingResponse.commit`) and hand back the usage (`Applied.usage`),
+//! (`ComposingResponse.commit`) and hand back the usage (`Applied.learning.usage`),
 //! leaving the composition untouched. Expected values are the outputs of the
 //! removed phone resolvers (D2) — `formatOutputText` / `resolveUnmarkedCommit`
 //! (unmarked cells) and `markedCellCommit` / `resolveMarkedCellCommit` (§42
@@ -147,7 +147,7 @@ fn a_tps_prediction_brackets_its_bopomofo() {
 
 #[test]
 fn a_written_prediction_counts_its_usage_without_a_learned_phrase() {
-    // trace: `Applied.usage` carries no Hanji, so no learned-phrase touch
+    // trace: `Applied.learning.usage` carries no Hanji, so no learned-phrase touch
     // (`userdata` `record_usage`); identity is `(hanji, canonical TL)`.
     let applied = send(
         &EngineHandle::new(),
@@ -160,8 +160,8 @@ fn a_written_prediction_counts_its_usage_without_a_learned_phrase() {
         hanji: None,
         abbreviation: false,
     };
-    assert_eq!(applied.usage, Some(expected));
-    assert_eq!(applied.learned, None);
+    assert_eq!(applied.learning.usage, Some(expected));
+    assert_eq!(applied.learning.composition, None);
 }
 
 #[test]
@@ -183,7 +183,7 @@ fn a_poj_han_lo_prediction_writes_the_shown_hanji_and_counts_the_stored_one() {
         Some("親chiâⁿ".to_owned())
     );
     assert_eq!(
-        applied.usage.map(|usage| usage.display_text),
+        applied.learning.usage.map(|usage| usage.display_text),
         Some("親tsiânn".to_owned())
     );
 }
@@ -214,7 +214,7 @@ fn a_romanization_prediction_writes_its_romanization_and_counts_its_tl() {
             hanji: None,
             abbreviation: false,
         };
-        assert_eq!(applied.usage, Some(expected), "{config:?}");
+        assert_eq!(applied.learning.usage, Some(expected), "{config:?}");
     }
 }
 
@@ -242,7 +242,7 @@ fn a_tap_the_engine_cannot_resolve_is_ignored_and_counts_nothing() {
     for (method, config) in cases {
         let applied = send(&EngineHandle::new(), method.clone(), &config);
         assert_eq!(applied.response.commit, Some(ignored()), "{method:?}");
-        assert_eq!(applied.usage, None, "{method:?}");
+        assert_eq!(applied.learning.usage, None, "{method:?}");
     }
 }
 

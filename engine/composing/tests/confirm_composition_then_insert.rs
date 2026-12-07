@@ -108,14 +108,14 @@ fn full_pick_keeps_its_identity_and_learning_separate_from_the_literal() {
         let applied = insert(&mut engine, Some(pick(3)), text, auto_space, &config);
         assert_one_write(&applied.response, expected);
         assert_eq!(engine.snapshot_state().phase, Phase::Idle);
-        let usage = applied.usage.unwrap();
+        let usage = applied.learning.usage.unwrap();
         assert_eq!(
             (usage.display_text.as_str(), usage.canonical_tl.as_str()),
             ("台", "tâi")
         );
         assert_eq!(usage.hanji.as_deref(), Some("台"));
         assert!(
-            applied.learned.is_none(),
+            applied.learning.composition.is_none(),
             "one picked syllable teaches no phrase"
         );
         let resolution = applied.response.commit.unwrap();
@@ -148,8 +148,8 @@ fn partial_pick_finishes_the_tail_without_teaching_an_unpicked_final_word() {
     // trace: the tail `gi` is romanization, so the gate is on, but `？` is
     // full width — it takes the auto space's place (`is_spaced_punctuation`).
     assert_one_write(&applied.response, "台gi？");
-    assert_eq!(applied.usage.unwrap().display_text, "台");
-    assert!(applied.learned.is_none());
+    assert_eq!(applied.learning.usage.unwrap().display_text, "台");
+    assert!(applied.learning.composition.is_none());
     assert!(!applied
         .response
         .effect
@@ -169,7 +169,7 @@ fn absent_candidate_commits_the_preedit_without_candidate_usage() {
     let applied = insert(&mut engine, None, "?", true, &config);
     assert_one_write(&applied.response, "tai-?");
     assert!(!applied.response.commit.unwrap().leaves_trailing_auto_space);
-    assert!(applied.usage.is_none() && applied.learned.is_none());
+    assert!(applied.learning.usage.is_none() && applied.learning.composition.is_none());
 }
 
 #[test]
@@ -188,7 +188,7 @@ fn invalid_pick_and_empty_literal_leave_the_composition_and_learning_untouched()
             CommitOutcome::Ignored
         );
         assert_eq!(engine.snapshot_state(), before);
-        assert!(applied.usage.is_none() && applied.learned.is_none());
+        assert!(applied.learning.usage.is_none() && applied.learning.composition.is_none());
     }
 }
 
@@ -201,7 +201,7 @@ fn idle_rejects_a_stale_candidate_without_inserting_the_literal() {
         applied.response.commit.unwrap().outcome(),
         CommitOutcome::Ignored
     );
-    assert!(applied.usage.is_none() && applied.learned.is_none());
+    assert!(applied.learning.usage.is_none() && applied.learning.composition.is_none());
 }
 
 #[test]
@@ -229,9 +229,9 @@ fn tps_pick_finishes_the_converted_preedit_without_an_intermediate_update() {
             .unwrap()
             .leaves_trailing_auto_space
     );
-    assert_eq!(applied.usage.unwrap().display_text, "絲");
+    assert_eq!(applied.learning.usage.unwrap().display_text, "絲");
     assert!(
-        applied.learned.is_none(),
+        applied.learning.composition.is_none(),
         "the preceding converted word was not picked"
     );
     assert!(selected_words(&applied.response).is_empty());
@@ -267,7 +267,7 @@ fn generation_mismatch_rejects_the_pick_and_literal_together() {
         applied.response.commit.unwrap().outcome(),
         CommitOutcome::Ignored
     );
-    assert!(applied.usage.is_none() && applied.learned.is_none());
+    assert!(applied.learning.usage.is_none() && applied.learning.composition.is_none());
 }
 
 fn tps_pick() -> CommitContinuous {
@@ -320,8 +320,14 @@ fn tps_confirmation_preserves_the_final_picks_word_learning() {
                 .unwrap()
                 .leaves_trailing_auto_space
         );
-        assert_eq!(applied.usage.is_some(), !accept_before_confirmation);
-        assert!(applied.learned.is_none(), "one word teaches no phrase");
+        assert_eq!(
+            applied.learning.usage.is_some(),
+            !accept_before_confirmation
+        );
+        assert!(
+            applied.learning.composition.is_none(),
+            "one word teaches no phrase"
+        );
         let words = selected_words(&applied.response);
         assert_eq!(
             words.len(),
@@ -355,8 +361,12 @@ fn tps_confirmation_preserves_the_fully_picked_phrases_learning() {
     accept_tps_pick(&mut ordinary, &config);
     let expected = ordinary.apply_learning(Intent::CommitAsShown, &config);
     assert_eq!(
-        expected.learned,
-        Some(lexicon::LearnedEntry {
+        expected
+            .learning
+            .composition
+            .as_ref()
+            .map(|comp| &comp.entry),
+        Some(&lexicon::LearnedEntry {
             hanji: "詩詩".into(),
             canonical_tl: "si si".into()
         })
@@ -364,7 +374,7 @@ fn tps_confirmation_preserves_the_fully_picked_phrases_learning() {
 
     let applied = insert(&mut engine, Some(tps_pick()), "？", true, &config);
     assert_one_write(&applied.response, "詩詩？");
-    assert_eq!(applied.learned, expected.learned);
+    assert_eq!(applied.learning.composition, expected.learning.composition);
     assert_eq!(
         selected_words(&applied.response),
         selected_words(&expected.response)
@@ -378,7 +388,7 @@ fn tps_confirmation_preserves_the_fully_picked_phrases_learning() {
         ),
         ("詩", "si")
     );
-    assert_eq!(applied.usage.unwrap().canonical_tl, "si");
+    assert_eq!(applied.learning.usage.unwrap().canonical_tl, "si");
 }
 
 #[test]
@@ -395,9 +405,9 @@ fn tps_confirmation_does_not_learn_an_unpicked_pending_tail() {
     );
     let applied = insert(&mut engine, Some(tps_pick()), "？", true, &config);
     assert_one_write(&applied.response, "詩詩？");
-    assert!(applied.learned.is_none());
+    assert!(applied.learning.composition.is_none());
     assert!(selected_words(&applied.response).is_empty());
-    assert_eq!(applied.usage.unwrap().canonical_tl, "si");
+    assert_eq!(applied.learning.usage.unwrap().canonical_tl, "si");
 }
 
 /// A pick that finalizes reads `candidate_spacing_enabled`; the composition
@@ -495,4 +505,149 @@ fn leading_hyphen_confirm_then_insert_swallows_and_preserves_trailing_rules() {
     let commit = applied.response.commit.unwrap();
     assert!(commit.swallows_preceding_auto_space);
     assert!(!commit.leaves_trailing_auto_space);
+}
+
+#[test]
+fn confirm_composition_then_insert_preserves_counts_as_picked_and_explicit_separator() {
+    let _lock = test_support::engine_install_lock();
+    crate::tps_hanji_conversion::install_fixture_with(&[("絲", "si", 10)]);
+    let config = AppConfig {
+        han_lo_mixed: true,
+        is_hanji_first: true,
+        ..config_tl()
+    };
+    let mut engine = Engine::new();
+    start(&mut engine, "si-si", &config);
+    // Pick first segment as Hanji 絲 (`si`).
+    engine.apply(
+        Intent::CommitContinuous {
+            canonical_text: "絲".into(),
+            association_tl: "si".into(),
+            hanji: Some("絲".into()),
+            consumed_bytes: 2,
+            syllable_count: 1,
+            script: Some(composing::CommitScript::Lead),
+            roman: "si".into(),
+        },
+        &config,
+    );
+    // When `candidate` leaves nothing pending in TPS conversion, `commit_as_shown`
+    // builds `learning.composition` and transfers it wholesale.
+    let tps_han_lo = AppConfig {
+        han_lo_mixed: true,
+        is_hanji_first: true,
+        ..crate::common::config_converting("tps")
+    };
+    let (mut tps_engine, _) =
+        crate::tps_hanji_conversion::composing_engine("ㄒㄧˋ-ㄒㄧ ", &tps_han_lo);
+    tps_engine.apply(
+        Intent::MoveCaret {
+            direction: Some(composing::api::CaretDirection::Left),
+        },
+        &tps_han_lo,
+    );
+    let first_list = requests::handle(
+        &req(Method::FetchAtPos(protos::engine::FetchAtPos::default())),
+        &mut tps_engine,
+        &tps_han_lo,
+    )
+    .unwrap()
+    .continuous
+    .unwrap()
+    .candidates;
+    let first_row = first_list
+        .iter()
+        .find(|c| c.hanji.as_deref() == Some("死"))
+        .expect("死 candidate");
+    tps_engine.apply(
+        Intent::CommitContinuous {
+            canonical_text: first_row.display_text.clone(),
+            association_tl: first_row.canonical_tl.clone(),
+            hanji: first_row.hanji.clone(),
+            consumed_bytes: first_row.consumed_span_end as usize,
+            syllable_count: first_row.syllable_count as u8,
+            script: Some(composing::CommitScript::Lead),
+            roman: first_row.roman.clone(),
+        },
+        &tps_han_lo,
+    );
+    let second_list = requests::handle(
+        &req(Method::FetchAtPos(protos::engine::FetchAtPos::default())),
+        &mut tps_engine,
+        &tps_han_lo,
+    )
+    .unwrap()
+    .continuous
+    .unwrap()
+    .candidates;
+    let second_row = second_list
+        .iter()
+        .find(|c| c.hanji.as_deref() == Some("詩"))
+        .expect("詩 candidate");
+    let tps_applied = insert(
+        &mut tps_engine,
+        Some(CommitContinuous {
+            consumed_bytes: second_row.consumed_span_end,
+            syllable_count: second_row.syllable_count,
+            canonical_text: second_row.display_text.clone(),
+            association_tl: second_row.canonical_tl.clone(),
+            hanji: second_row.hanji.clone(),
+            script: CommitScript::Lead as i32,
+            roman: second_row.roman.clone(),
+        }),
+        "？",
+        true,
+        &tps_han_lo,
+    );
+    let comp = tps_applied
+        .learning
+        .composition
+        .expect("tps commit_as_shown branch keeps composition");
+    assert_eq!(comp.entry.hanji, "死詩");
+    assert_eq!(comp.entry.canonical_tl, "sí-si");
+    assert!(comp.has_explicit_separator);
+    assert!(!comp.counts_as_picked);
+
+    let tl_rows = [crate::common::Row {
+        toneless_key: "si",
+        hanji: "絲",
+        tl: "si",
+        syll: 1,
+        freq: 10,
+    }];
+    let dict_path = test_support::write_temp(
+        "confirm-tl-dict.bin",
+        &crate::common::build_tkdb_v4(&tl_rows),
+    );
+    let fst_path = crate::common::build_dictionary_fst(&tl_rows);
+    let assoc_path = test_support::write_temp(
+        "confirm-tl-assoc.bin",
+        &crate::common::empty_association_bin(),
+    );
+    let syl_path = crate::common::build_syllables_fst(&["si1"]);
+    crate::common::install_lexicon(&fst_path, &dict_path, &assoc_path, &syl_path);
+
+    let applied = insert(
+        &mut engine,
+        Some(CommitContinuous {
+            consumed_bytes: 3,
+            syllable_count: 1,
+            canonical_text: "si".into(),
+            association_tl: "si".into(),
+            hanji: None,
+            script: CommitScript::Lead as i32,
+            roman: "si".into(),
+        }),
+        "?",
+        true,
+        &config,
+    );
+    let comp = applied
+        .learning
+        .composition
+        .expect("han-lo confirmation keeps composition");
+    assert_eq!(comp.entry.hanji, "絲-si");
+    assert_eq!(comp.entry.canonical_tl, "si-si");
+    assert!(comp.counts_as_picked);
+    assert!(comp.has_explicit_separator);
 }

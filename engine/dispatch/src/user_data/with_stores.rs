@@ -49,10 +49,9 @@ pub(crate) fn respond(id: u32, request: &UserDataRequest) -> Response {
 /// A composing request, answered with the open stores. `FetchAtPos` takes
 /// the one fetch path (`crate::fetch`) over the stores' rows. Every other
 /// request goes to composing, a Hanji conversion walk ranking with the
-/// user's counts ([`StoredRows`]); the phrase a final commit taught (§50)
-/// is written to `learned_phrases.db` here (P3c), then the pick a
-/// `CommitContinuous` counts (R5) — after the request's own walk, so a pick
-/// ranks the walks that follow it.
+/// user's counts ([`StoredRows`]); all learning side-effects (`Applied.learning`)
+/// then pass through [`super::learning::record_composing_learning`] — after the
+/// request's own walk, so a pick ranks the walks that follow it.
 pub(super) fn handle_composing(
     stores: &UserDataStores,
     request: &ComposingRequest,
@@ -74,24 +73,7 @@ pub(super) fn handle_composing(
         generation,
         Some(&rows),
     )?;
-    if let Some(learned) = applied.learned {
-        stores
-            .learned_phrases
-            .learn_phrase(&learned.hanji, &learned.canonical_tl);
-        if applied.learned_counts_as_picked {
-            stores
-                .frequency
-                .record(&learned.hanji, &learned.canonical_tl);
-        }
-    }
-    if let Some(usage) = applied.usage {
-        stores.record_usage(
-            &usage.display_text,
-            &usage.canonical_tl,
-            usage.hanji.as_deref(),
-            usage.abbreviation,
-        );
-    }
+    super::learning::record_composing_learning(stores, config, applied.learning);
     Ok(applied.response)
 }
 

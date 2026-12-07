@@ -3,15 +3,28 @@
    panel draws from the page's own rules, then this file. */
 
 /* The viewport. Nothing of the site's inherits past it, and only what the
-   extension draws takes the pointer. */
+   extension draws takes the pointer. `all: initial` resets `color-scheme` to
+   `normal` (which forces `light-dark()` to light), so `#box` sets
+   `color-scheme` directly — also shielding it from a site's `*` rule on the
+   host. */
 #box {
   all: initial;
   position: fixed;
   inset: 0;
   overflow: hidden;
+  color-scheme: light dark;
   color: var(--text);
   font: 16px / 1.4 var(--system-font);
   pointer-events: none;
+}
+
+/* Mirrors `:root[data-theme=...]` in `src/style.css`. */
+:host([data-theme="light"]) #box {
+  color-scheme: light;
+}
+
+:host([data-theme="dark"]) #box {
+  color-scheme: dark;
 }
 
 #preedit,
