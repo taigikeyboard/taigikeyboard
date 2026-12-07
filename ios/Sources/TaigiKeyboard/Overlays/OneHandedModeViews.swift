@@ -138,6 +138,13 @@ struct OneHandedSidePanel: View {
 struct OneHandedDockLayout: Layout {
     let mode: OneHandedMode
 
+    /// `.left` / `.right` are physical edges, like KeyboardKit's `Keyboard.DockEdge` cases the
+    /// key rows dock to, so the layout never mirrors under a right-to-left layout direction
+    /// (a `Layout` mirrors by default).
+    static var layoutDirectionBehavior: LayoutDirectionBehavior {
+        .fixed
+    }
+
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache _: inout ()) -> CGSize {
         guard mode != .off, let width = proposal.width, width.isFinite else {
             return fittingSize(of: subviews, proposal: proposal)

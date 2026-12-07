@@ -43,6 +43,26 @@ final class OneHandedModeTests: XCTestCase {
         XCTAssertEqual(right.width, 320, accuracy: 0.001)
     }
 
+    func testEffective_isOffUnderAFullWidthSurface() {
+        for mode in OneHandedMode.allCases {
+            XCTAssertEqual(mode.effective(isFullWidthSurfaceUp: false), mode)
+            XCTAssertEqual(mode.effective(isFullWidthSurfaceUp: true), .off)
+        }
+    }
+
+    func testOverlayPanelState_fullWidthPanelsExcludeTheOneHandedCallout() {
+        var panels = OverlayPanelState()
+        XCTAssertFalse(panels.isFullWidthPanelOpen)
+        panels.isOneHandedMenuExpanded = true
+        XCTAssertFalse(panels.isFullWidthPanelOpen)
+        let fullWidthPanels: [WritableKeyPath<OverlayPanelState, Bool>] = [\.isSettingsExpanded, \.isLayoutExpanded, \.isSymbolExpanded]
+        for open in fullWidthPanels {
+            panels = OverlayPanelState()
+            panels[keyPath: open] = true
+            XCTAssertTrue(panels.isFullWidthPanelOpen)
+        }
+    }
+
     func testFlippedAndDockEdge() {
         XCTAssertEqual(OneHandedMode.left.flipped, .right)
         XCTAssertEqual(OneHandedMode.right.flipped, .left)

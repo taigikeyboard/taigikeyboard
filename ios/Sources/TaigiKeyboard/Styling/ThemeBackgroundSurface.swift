@@ -5,10 +5,11 @@ import SwiftUI
 /// The keyboard surface for a custom theme.
 ///
 /// `slice` says where this view sits inside the whole keyboard: `nil` means the view IS
-/// the whole surface (keyboard root, expanded candidate overlay, custom-theme card); an
-/// overlay panel mounted below the candidate bar passes the keyboard's full height and
-/// the bar's height so the gradient / photo it repaints is exactly its own slice and stays
-/// continuous with the keyboard above it. A sliced photo is drawn inside a `Canvas`, which
+/// the whole surface (keyboard root, full-width expanded candidate overlay, custom-theme
+/// card); an overlay panel mounted below the candidate bar passes the keyboard's full height
+/// and the bar's height, and the expanded candidate overlay docked to a one-handed key area
+/// passes the keyboard's full width and its columns, so the gradient / photo it repaints is
+/// exactly its own slice and stays continuous with the keyboard around it. A sliced photo is drawn inside a `Canvas`, which
 /// clips to its own bounds natively — never an oversized frame + `.offset` + `.clipped()`,
 /// which froze the keyboard extension on gradient themes (#429). The whole-surface photo
 /// uses plain `Image` modifiers (one texture upload, the saturation is a render-server

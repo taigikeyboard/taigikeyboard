@@ -346,6 +346,36 @@ final class ThemeBackgroundTests: XCTestCase {
         XCTAssertEqual(slice.keyboardRect(width: 400), CGRect(x: 0, y: -50, width: 400, height: 300))
     }
 
+    // trace: the expanded candidates docked to the right 80% of a 400 pt keyboard (320 pt wide)
+    // see the whole keyboard 400 pt wide, starting 80 pt to their left; full width there is no slice
+    func testDockedSlice_coversTheKeyAreaColumns() throws {
+        XCTAssertNil(KeyboardSurfaceSlice.docked(.off, surfaceSize: CGSize(width: 400, height: 260)))
+        let right = try XCTUnwrap(KeyboardSurfaceSlice.docked(.right, surfaceSize: CGSize(width: 320, height: 260)))
+        let rightColumns = try XCTUnwrap(right.columns)
+        XCTAssertEqual(rightColumns.fullWidth, 400, accuracy: 0.001)
+        XCTAssertEqual(rightColumns.x, 80, accuracy: 0.001)
+        XCTAssertEqual(rightColumns.width, 320, accuracy: 0.001)
+        let rect = right.keyboardRect(width: 320)
+        XCTAssertEqual(rect.minX, -80, accuracy: 0.001)
+        XCTAssertEqual(rect.width, 400, accuracy: 0.001)
+        XCTAssertEqual(rect.minY, 0)
+        XCTAssertEqual(rect.height, 260)
+        let left = try XCTUnwrap(KeyboardSurfaceSlice.docked(.left, surfaceSize: CGSize(width: 320, height: 260)))
+        XCTAssertEqual(left.keyboardRect(width: 320).minX, 0, accuracy: 0.001)
+        XCTAssertEqual(left.keyboardRect(width: 320).width, 400, accuracy: 0.001)
+    }
+
+    // trace: 90° runs left → right over the whole keyboard (x 0 → 1); the right-docked surface
+    // covers x 80…400 of 400, so its own unit points run from (0 − 80) / 320 to (400 − 80) / 320
+    func testDockedSlice_remapsAHorizontalGradientIntoTheColumns() throws {
+        let slice = try XCTUnwrap(KeyboardSurfaceSlice.docked(.right, surfaceSize: CGSize(width: 320, height: 260)))
+        let points = gradient(angle: 90).unitPoints(in: slice)
+        XCTAssertEqual(points.start.x, -0.25, accuracy: 0.001)
+        XCTAssertEqual(points.end.x, 1, accuracy: 0.001)
+        XCTAssertEqual(points.start.y, 0.5, accuracy: 0.001)
+        XCTAssertEqual(points.end.y, 0.5, accuracy: 0.001)
+    }
+
     // trace: a new-format gradient with one stop is not renderable → decode degrades to adaptive
     func testDecode_newFormatSingleStopGradient_degradesToAdaptive() throws {
         let colors = try decode(#"{ "background": { "type": "gradient", "stops": [ { "red": 0, "green": 0, "blue": 0, "alpha": 1 } ] } }"#)
