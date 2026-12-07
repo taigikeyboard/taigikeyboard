@@ -36,6 +36,10 @@ protocol KeyboardEnvironment: AnyObject {
     var activeCustomLayout: CustomLayout? { get }
     // Live read (not in the snapshot): a toolbar pick re-renders through KeyboardContext.objectWillChange.
     var oneHandedMode: OneHandedMode { get }
+    // Live reads: the space bar publishes its frame only while the flick is on, the controller
+    // watches touches only then, and a flick in English goes back to the Taigi mode used last.
+    var isSpaceFlickEnabled: Bool { get }
+    var lastTaigiInputMode: InputMode { get }
 
     /// App Group `UserDefaults` used as the notification filter for
     /// `UserDefaults.didChangeNotification`. The controller observes changes
