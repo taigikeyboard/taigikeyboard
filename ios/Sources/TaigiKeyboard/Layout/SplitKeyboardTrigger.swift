@@ -1,9 +1,11 @@
 // When the split keyboard turns on. Mirrors Android `SplitKeyboardPolicy.isSplitEligible` /
-// `resolveSplitSpec`: the keys split by themselves on a wide keyboard on a large screen. iOS gives
-// a keyboard extension no fold, hinge or posture state, so Android's vertical-fold case has no
-// iOS counterpart. Unlike Android, the callout's Split also forces a split on a screen that does
-// not split by itself (`ManualSplit`), for as long as the screen keeps its size; where even that
-// does not fit, the callout hides Split (`canOfferSplit(metrics:)`).
+// `resolveSplitSpec`: the keys split by themselves on a wide keyboard on a large screen. Android's
+// vertical-fold case has no iOS counterpart yet: iOS 27.1 adds `UIView.ReservedRegion` (`.division`)
+// and `UIHingeInteraction`, but the app builds with the Xcode 26.6 SDK and it is not yet verified
+// that a keyboard extension receives them, so the gap uses the no-fold formula. Unlike Android,
+// the callout's Split also forces a split on a screen that does not split by itself
+// (`ManualSplit`), for as long as the screen keeps its size; where even that does not fit, the
+// callout hides Split (`canOfferSplit(metrics:)`).
 
 import CoreGraphics
 
