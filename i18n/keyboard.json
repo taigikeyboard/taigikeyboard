@@ -67,7 +67,7 @@
       "values": { "hanji": "換爿", "tailo": "Uānn-pîng", "poj": "Ōaⁿ-pêng", "en": "Switch side", "ja": "反対側へ移動" }
     },
     "splitKeyboard": {
-      "comment": "One-handed / toolbar keyboard callout item on foldables, tablets and wide screens: splits keys into left and right halves. 分開 is hun-khui.",
+      "comment": "One-handed / toolbar keyboard callout item on foldables, tablets and wide screens: splits keys into left and right halves. TL/POJ from the bundled dictionary (分開 hun-khui).",
       "scope": { "platforms": ["android", "ios"], "surfaces": ["extension"] },
       "values": { "hanji": "分開", "tailo": "Hun-khui", "poj": "Hun-khui", "en": "Split", "ja": "分割" }
     }
