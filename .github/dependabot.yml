@@ -54,8 +54,9 @@ updates:
       # `windows-reactor` git rev pinned in windows/Cargo.toml. Closed as PRs
       # #9 and #10 on 2026-09-07. The umbrella itself is ignored for the same
       # reason: bumping `windows` alone leaves `windows-reactor` on the old
-      # windows-core (#1273, 0.62 -> 0.101, closed 2026-12-07). It is 0.x, so
-      # Dependabot labels its breaking bumps semver-minor; both are listed.
+      # windows-core (#1273, 0.62 -> 0.101, closed 2026-12-07). The family is
+      # 0.x, so Dependabot labels its breaking bumps semver-minor; every entry
+      # lists both.
       - dependency-name: windows
         update-types:
           - version-update:semver-major
@@ -63,12 +64,15 @@ updates:
       - dependency-name: windows-core
         update-types:
           - version-update:semver-major
+          - version-update:semver-minor
       - dependency-name: windows-numerics
         update-types:
           - version-update:semver-major
+          - version-update:semver-minor
       - dependency-name: windows-sys
         update-types:
           - version-update:semver-major
+          - version-update:semver-minor
       # sha2 0.11 is the RustCrypto breaking line: no `io::Write` on the hasher
       # and a `hybrid_array::Array` output with no `LowerHex`, which is both
       # halves of `file_sha256` in taigi-windows-update. 0.10 is maintained and
