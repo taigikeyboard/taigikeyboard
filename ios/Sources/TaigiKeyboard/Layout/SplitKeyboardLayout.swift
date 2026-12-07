@@ -1,7 +1,10 @@
 // Split keyboard geometry: how wide the empty gap between the halves is, where each key row
 // breaks, and how wide each key of a half is. LayoutConverter builds the rows; this file only
-// decides. Mirrors Android `SplitKeyboardPolicy` (gap and row rules) without the hinge clearance:
-// iOS cannot see a hinge (`SplitKeyboardTrigger`).
+// decides. Mirrors Android `SplitKeyboardPolicy` (gap and row rules) without the hinge clearance,
+// on purpose (`SplitKeyboardTrigger`): on the one foldable iPhone so far the keyboard spans the
+// inner screen, so the centred gap (96 pt and up) already covers the crease. Android's clearance
+// (fold width + 2 × 12 dp, halves kept off the fold) is only needed for a fold away from the
+// keyboard's centre; revisit with iOS 27.1's `.division` reserved region if that ever happens.
 
 import CoreGraphics
 

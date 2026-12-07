@@ -2,8 +2,8 @@
 // the callout on a screen that does not split by itself, and re-renders the keys when the split
 // state changes (fold / unfold, rotation, a settings change, one-handed mode on or off).
 //
-// Whether to split never depends on a fold API (`SplitKeyboardTrigger`): iOS has none for
-// keyboard extensions.
+// Whether to split never depends on a fold API, on purpose: the size rule covers the one foldable
+// iPhone so far (`SplitKeyboardTrigger`).
 
 import KeyboardKit
 import UIKit
