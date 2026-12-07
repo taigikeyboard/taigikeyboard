@@ -54,25 +54,20 @@ updates:
       # `windows-reactor` git rev pinned in windows/Cargo.toml. Closed as PRs
       # #9 and #10 on 2026-09-07. The umbrella itself is ignored for the same
       # reason: bumping `windows` alone leaves `windows-reactor` on the old
-      # windows-core (#1273, 0.62 -> 0.101, closed 2026-12-07). The family is
-      # 0.x, so Dependabot labels its breaking bumps semver-minor; every entry
-      # lists both.
+      # windows-core (#1273, 0.62 -> 0.101, closed 2026-12-07). For a 0.y
+      # cargo crate Dependabot's semver-major covers every 0.(y+1)+ release.
       - dependency-name: windows
         update-types:
           - version-update:semver-major
-          - version-update:semver-minor
       - dependency-name: windows-core
         update-types:
           - version-update:semver-major
-          - version-update:semver-minor
       - dependency-name: windows-numerics
         update-types:
           - version-update:semver-major
-          - version-update:semver-minor
       - dependency-name: windows-sys
         update-types:
           - version-update:semver-major
-          - version-update:semver-minor
       # sha2 0.11 is the RustCrypto breaking line: no `io::Write` on the hasher
       # and a `hybrid_array::Array` output with no `LowerHex`, which is both
       # halves of `file_sha256` in taigi-windows-update. 0.10 is maintained and
@@ -181,6 +176,19 @@ updates:
       # Stays on the engine's rusqlite 0.41 (see /engine).
       - dependency-name: rusqlite
         versions: [">=0.42"]
+      # zbus 6 serves only the IBus engine (Fcitx5 is primary) and needs a
+      # migration (Builder::address, Value patterns, blocking Destroy under
+      # its runtime) checked on an IBus VM. Revisit on a CVE, a dependency
+      # that needs 6, or a toolchain break (maintainer 2026-10-29; #548).
+      - dependency-name: zbus
+        update-types:
+          - version-update:semver-major
+      # winit and softbuffer still pin x11rb 0.13; 0.14 duplicates x11rb,
+      # windows-sys and getrandom for the popup's one `_NET_WORKAREA` read.
+      # Revisit when winit moves (maintainer 2026-11-30; #1195).
+      - dependency-name: x11rb
+        update-types:
+          - version-update:semver-major
     groups:
       cargo-minor-and-patch:
         patterns:
