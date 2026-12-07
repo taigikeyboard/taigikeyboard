@@ -193,8 +193,10 @@ struct TaigiKeyboardView: View {
             // `settings.snapshot` (per-theme resolved) rather than separate @State mirrors.
             settingsRevision &+= 1
             // The input mode written outside the toolbar's own buttons (a space-bar flick): the
-            // toolbar's selected mode follows. Not in the theme preview, which pins its own mode.
-            if initialInputMode == nil, currentInputMode != settings.inputMode {
+            // toolbar's selected mode follows. Not in the theme preview, which pins its own mode,
+            // and not while the layout panel is open: a layout picked there is followed once the
+            // panel closes (`onChange(of: panels.isLayoutExpanded)`), and no flick fires under a panel.
+            if initialInputMode == nil, !panels.isLayoutExpanded, currentInputMode != settings.inputMode {
                 currentInputMode = settings.inputMode
             }
             // Best-effort in-process language sync. Apple only contracts didChangeNotification for

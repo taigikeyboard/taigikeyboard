@@ -60,20 +60,19 @@ struct SpaceFlickSurfaceHost: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .background(SpaceFlickAnchor(surface: surface))
+            .background(SpaceFlickAnchor(surface: surface, isPanelOpen: isPanelOpen))
             .coordinateSpace(name: SpaceFlickSurface.coordinateSpaceName)
             .onPreferenceChange(SpaceBarFrames.self) { [surface] frames in
                 surface?.spaceBarFrames = frames
             }
-            .onChange(of: isPanelOpen, initial: true) { _, isOpen in
-                surface?.isPanelOpen = isOpen
-            }
     }
 }
 
-/// An empty, non-interactive UIKit view the size of the key area.
+/// An empty, non-interactive UIKit view the size of the key area. Every update writes the surface
+/// afresh, so a panel state that changed while the surface was nil (the setting off) is never stale.
 private struct SpaceFlickAnchor: UIViewRepresentable {
     let surface: SpaceFlickSurface?
+    let isPanelOpen: Bool
 
     func makeUIView(context _: Context) -> UIView {
         let view = UIView()
@@ -84,5 +83,6 @@ private struct SpaceFlickAnchor: UIViewRepresentable {
 
     func updateUIView(_ uiView: UIView, context _: Context) {
         surface?.anchorView = uiView
+        surface?.isPanelOpen = isPanelOpen
     }
 }
