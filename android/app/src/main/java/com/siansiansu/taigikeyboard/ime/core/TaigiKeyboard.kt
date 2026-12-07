@@ -236,6 +236,7 @@ class TaigiKeyboard : LifecycleInputMethodService() {
     private val _verticalFold = MutableStateFlow<VerticalFoldBounds?>(null)
     val verticalFold: StateFlow<VerticalFoldBounds?> = _verticalFold.asStateFlow()
     private var foldObserverJob: Job? = null
+    private var lastGeometryConfig: Configuration? = null
 
     companion object {
         private const val TAG = "TaigiKeyboard"
@@ -362,6 +363,7 @@ class TaigiKeyboard : LifecycleInputMethodService() {
         setTheme(R.style.KeyboardTheme)
 
         super.onCreate()
+        lastGeometryConfig = Configuration(super.getResources().configuration)
 
         // Bootstrap the popup Recomposer before any popup ComposeView is
         // created. KeyPopupManager is constructed eagerly inside
@@ -485,8 +487,10 @@ class TaigiKeyboard : LifecycleInputMethodService() {
         foldObserverJob?.cancel()
         foldObserverJob =
             serviceScope.launch {
-                observeVerticalFold(this@TaigiKeyboard, compositionRoot.logger).collect {
-                    _verticalFold.value = it
+                observeVerticalFold(this@TaigiKeyboard, compositionRoot.logger).collect { fold ->
+                    val changed = _verticalFold.value != fold
+                    _verticalFold.value = fold
+                    if (changed) smartbarManager.onSplitEligibilityMaybeChanged()
                 }
             }
     }
@@ -555,6 +559,16 @@ class TaigiKeyboard : LifecycleInputMethodService() {
     override fun onConfigurationChanged(newConfig: Configuration) {
         // Compare against the real configuration: the forced-light resources never change uiMode.
         val uiModeChanged = (newConfig.diff(super.getResources().configuration) and Configuration.UI_MODE_NIGHT_MASK) != 0
+        val prevGeometry = lastGeometryConfig
+        val geometryChanged =
+            prevGeometry != null &&
+                (
+                    prevGeometry.screenWidthDp != newConfig.screenWidthDp ||
+                        prevGeometry.screenHeightDp != newConfig.screenHeightDp ||
+                        prevGeometry.smallestScreenWidthDp != newConfig.smallestScreenWidthDp ||
+                        prevGeometry.orientation != newConfig.orientation
+                )
+        lastGeometryConfig = Configuration(newConfig)
         // Keep the forced-light resources in step with every other config axis (density, locale, …).
         if (forcedLightContext != null) forcedLightContext = lightContext(newConfig)
         // Handle theme change when system dark mode changes. Under a user theme the rebuild is
@@ -563,6 +577,9 @@ class TaigiKeyboard : LifecycleInputMethodService() {
         if (uiModeChanged) rebuildInputView()
 
         super.onConfigurationChanged(newConfig)
+        if (geometryChanged && ::smartbarManager.isInitialized) {
+            smartbarManager.onSplitEligibilityMaybeChanged()
+        }
         textInputManager.onConfigurationChanged(newConfig)
         mediaInputManager.onConfigurationChanged(newConfig)
     }

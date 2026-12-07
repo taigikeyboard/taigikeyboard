@@ -326,7 +326,7 @@ class PrefHelper(
             )
         set(value) = updateCacheAndPersist(PreferenceKeys.KEYBOARD_TOOLBAR_ACTION, value.storageValue)
 
-    // Split keyboard on unfolded foldables / wide screens (>= 600dp); Android-only.
+    // Split keyboard on unfolded foldables, tablets, and wide screens (>= 600dp); default on.
     var isSplitKeyboardEnabled: Boolean by preference(PreferenceKeys.SPLIT_KEYBOARD_ENABLED, true)
 
     // App UI display language tag (i18n). Default = system (Automatic) — fresh install follows device OS locale.

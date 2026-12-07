@@ -181,19 +181,23 @@ object SplitKeyboardPolicy {
     /**
      * Splits a visible row into left and right halves.
      *
-     * - Bottom rows whose spacebar sits in the left/middle half (`spaceIndex <= ceil(size/2)`)
+     * - Bottom rows whose spacebar sits within `spaceIndex <= max(ceil(size/2), 4)`
      *   duplicate `KeyCode.SPACE` at the inner edge of both halves so either thumb can reach it.
+     *   Every non-TPS bottom row has at most 4 keys before `SPACE` (including 6-key URL/email
+     *   rows on PhahTaigi / MOE1 with Globe enabled and `KeyCode.TRANSLATE` removed under
+     *   Romanization Only).
      * - Odd-length non-`SPACE` rows of at least 3 keys (such as the 9-key Shift–Delete row with
      *   `v`/its positional equivalent at the center, 9-key QWERTY home rows with `g`, and 9-key
      *   symbol bottom rows) repeat the center key on both halves, matching Gboard's foldable layout.
-     * - Even rows and late-`SPACE` rows (TPS's 9-key bottom row where 6 glyphs precede `SPACE`)
-     *   split cleanly at `ceil(size / 2)` without duplication.
+     * - Even rows and late-`SPACE` rows (TPS's 9-key or 10-key bottom row where `SPACE` sits at
+     *   index `6` without Globe or `7` with Globe) split cleanly at `ceil(size / 2)` without
+     *   duplication.
      */
     fun splitRow(row: List<KeyData>): SplitRow {
         if (row.isEmpty()) return SplitRow(emptyList(), emptyList())
         val midSplit = (row.size + 1) / 2
         val spaceIndex = row.indexOfFirst { it.code == KeyCode.SPACE }
-        if (spaceIndex in 0..midSplit) {
+        if (spaceIndex in 0..maxOf(midSplit, 4)) {
             return SplitRow(
                 left = row.subList(0, spaceIndex + 1),
                 right = row.subList(spaceIndex, row.size),

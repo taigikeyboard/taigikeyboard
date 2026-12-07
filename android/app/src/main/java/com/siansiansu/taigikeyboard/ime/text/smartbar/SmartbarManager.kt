@@ -207,6 +207,12 @@ class SmartbarManager(
 
     fun refreshKeyboardButton(resolver: StringResolver) = toolbarManager.refreshKeyboardButton(resolver)
 
+    /** Dismisses overlays that snapshot split eligibility and window height when geometry or fold state changes. */
+    fun onSplitEligibilityMaybeChanged() {
+        oneHandedMenuOverlayView?.hide()
+        settingsSelectionOverlayView?.hide()
+    }
+
     val preferredContainer: SmartbarContainer get() = toolbarManager.preferredContainer
 
     // --- Number row ---

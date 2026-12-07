@@ -23,6 +23,7 @@ class SplitKeyboardLayoutTest {
 
     // --- eligibility ---
 
+    // INVARIANT_split_keyboard_eligibility
     @Test
     fun `isSplitEligible rejects phones in portrait and landscape`() {
         // Portrait phone: 412dp wide, sw=412
@@ -92,6 +93,8 @@ class SplitKeyboardLayoutTest {
 
     // --- resolveSplitSpec ---
 
+    // INVARIANT_split_keyboard_one_handed_precedence
+    // INVARIANT_split_keyboard_splittable_pages
     @Test
     fun `resolveSplitSpec respects disabled toggle, one-handed precedence, and non-splittable modes`() {
         assertNull(
@@ -152,6 +155,7 @@ class SplitKeyboardLayoutTest {
         }
     }
 
+    // INVARIANT_split_keyboard_gap_geometry
     @Test
     fun `resolveSplitSpec caps half width on wide foldable and preserves total width`() {
         // foldable_1_1: 2106px @ 390dpi (density 2.4375) = 864dp
@@ -346,6 +350,7 @@ class SplitKeyboardLayoutTest {
         )
     }
 
+    // INVARIANT_split_keyboard_splittable_pages
     @Test
     fun `callout eligibility via resolveSplitSpec stays false in numeric phone and clipboard modes`() {
         val calloutSplittableModes = listOf(
@@ -391,6 +396,7 @@ class SplitKeyboardLayoutTest {
         }
     }
 
+    // INVARIANT_split_keyboard_gap_geometry
     @Test
     fun `resolveSplitSpec enforces minimum gap fraction on 650dp screen`() {
         // 1300px @ density 2.0 (650dp): capGap = 1300 - 1200 = 100
@@ -506,6 +512,100 @@ class SplitKeyboardLayoutTest {
         val splitTps = SplitKeyboardPolicy.splitRow(tpsBottom)
         assertEquals(listOf("123", "ㄌ", "ㆡ", "ㄙ", "ㆨ"), splitTps.left.map { it.label })
         assertEquals(listOf("ㆤ", " ", "emoji", "enter"), splitTps.right.map { it.label })
+
+        // TPS bottom row with globe: [123, globe, ㄌ, ㆡ, ㄙ, ㆨ, ㆤ, SPACE, emoji, enter] (10 keys, spaceIndex = 7 > 5)
+        val tpsBottomWithGlobe = listOf(
+            key("123", KeyCode.VIEW_SYMBOLS, KeyType.SYSTEM_GUI),
+            key("globe", KeyCode.LANGUAGE_SWITCH, KeyType.SYSTEM_GUI),
+            key("ㄌ", 0),
+            key("ㆡ", 0),
+            key("ㄙ", 0),
+            key("ㆨ", 0),
+            key("ㆤ", 0),
+            spaceKey(),
+            key("emoji", KeyCode.SWITCH_TO_MEDIA_CONTEXT, KeyType.SYSTEM_GUI),
+            key("enter", KeyCode.ENTER, KeyType.ENTER_EDITING),
+        )
+        val splitTpsGlobe = SplitKeyboardPolicy.splitRow(tpsBottomWithGlobe)
+        assertEquals(listOf("123", "globe", "ㄌ", "ㆡ", "ㄙ"), splitTpsGlobe.left.map { it.label })
+        assertEquals(listOf("ㆨ", "ㆤ", " ", "emoji", "enter"), splitTpsGlobe.right.map { it.label })
+    }
+
+    @Test
+    fun `splitRow and solveRowSegment duplicate spacebar on 6-key URL and email bottom rows`() {
+        val spec = SplitKeyboardPolicy.resolveSplitSpec(
+            containerWidthPx = 1200,
+            density = 2.0f,
+            smallestScreenWidthDp = 600,
+            verticalFold = VerticalFoldBounds(590, 610),
+            isSplitEnabled = true,
+            oneHandedMode = OneHandedMode.OFF,
+            mode = KeyboardMode.CHARACTERS,
+        )!!
+        val dims = KeyboardLayoutSolver.solveKeyDimensions(
+            KeyDimensionsInput(
+                containerWidth = spec.effectiveKeyAreaWidth,
+                keyMarginH = 6,
+                keyMarginV = 9,
+                baseKeyHeight = 76f,
+                isLandscape = false,
+                keyHeightScale = 1.0f,
+                isSplit = true,
+                compactLandscapeHeight = false,
+            ),
+        )
+
+        for (variationKey in listOf("/", "@")) {
+            val row = listOf(
+                key("123", KeyCode.VIEW_SYMBOLS, KeyType.SYSTEM_GUI),
+                key("globe", KeyCode.LANGUAGE_SWITCH, KeyType.SYSTEM_GUI),
+                key(variationKey),
+                key("emoji", KeyCode.SWITCH_TO_MEDIA_CONTEXT, KeyType.SYSTEM_GUI),
+                spaceKey(),
+                key("enter", KeyCode.ENTER, KeyType.ENTER_EDITING),
+            )
+            val split = SplitKeyboardPolicy.splitRow(row)
+            assertEquals(listOf("123", "globe", variationKey, "emoji", " "), split.left.map { it.label })
+            assertEquals(listOf(" ", "enter"), split.right.map { it.label })
+
+            val leftSpecs = solveRowSegment(
+                row = split.left,
+                segmentWidth = spec.leftHalfWidth,
+                segmentOffsetX = 0,
+                rootWidth = 1200,
+                align = RowSegmentAlign.START,
+                stretchFirstToEdge = true,
+                stretchLastToEdge = false,
+                keyDimensions = dims,
+                keyboardLayoutType = "phahTaigi",
+                mode = KeyboardMode.CHARACTERS,
+            )
+            val rightSpecs = solveRowSegment(
+                row = split.right,
+                segmentWidth = spec.rightHalfWidth,
+                segmentOffsetX = spec.rightHalfOffsetX,
+                rootWidth = 1200,
+                align = RowSegmentAlign.END,
+                stretchFirstToEdge = false,
+                stretchLastToEdge = true,
+                keyDimensions = dims,
+                keyboardLayoutType = "phahTaigi",
+                mode = KeyboardMode.CHARACTERS,
+            )
+
+            assertEquals(spec.leftHalfWidth, leftSpecs.last().hitRight)
+            assertEquals(spec.rightHalfOffsetX, rightSpecs.first().hitLeft)
+            assertEquals(1200, rightSpecs.last().hitRight)
+            for (specs in listOf(leftSpecs, rightSpecs)) {
+                for (i in specs.indices) {
+                    assertTrue("width must be > 0", specs[i].width > 0)
+                    if (i > 0) {
+                        assertTrue(specs[i - 1].keyLeft + specs[i - 1].width <= specs[i].keyLeft)
+                        assertEquals(specs[i - 1].hitRight, specs[i].hitLeft)
+                    }
+                }
+            }
+        }
     }
 
     @Test
