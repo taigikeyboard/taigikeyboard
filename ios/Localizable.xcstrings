@@ -3079,6 +3079,24 @@
         }
       }
     },
+    "i18n_keyboard_splitKeyboard": {
+      "comment": "One-handed / toolbar keyboard callout item on foldables, tablets and wide screens: splits keys into left and right halves. 分開 is pun-khui.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Split"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "分割"
+          }
+        }
+      }
+    },
     "i18n_keyboard_switchInputMethod": {
       "comment": "Smartbar toolbar globe button a11y label (opens the system input-method picker). Android via InputView.applyAccessibilityStrings; iOS via DisplayLanguageStore in ToolShortcutsToolbar.",
       "extractionState": "manual",
@@ -4191,6 +4209,42 @@
           "stringUnit": {
             "state": "translated",
             "value": "スペースキーを左右にフリックすると、英語と最後に使った台湾語キーボード（台羅・白話字・TPS）を切り替えます。タップは今までどおりスペースを入力し、長押しはカーソルを動かします。"
+          }
+        }
+      }
+    },
+    "i18n_settings_splitKeyboard": {
+      "comment": "Toggle label in the Keyboard section (unfolded foldables, tablets and other wide screens): split the keyboard into left and right halves. Host settings plus the keyboard settings overlay, which shows it only where the keys can split. 分開 is pun-khui.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Split Keyboard"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "分割キーボード"
+          }
+        }
+      }
+    },
+    "i18n_settings_splitKeyboardInfo": {
+      "comment": "Help text for the Split Keyboard toggle. 分開 is pun-khui.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Splits the keyboard into left and right halves on unfolded foldables and wide screens."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "折りたたみ端末の展開時や大画面で、キーボードを左右に分割します。"
           }
         }
       }

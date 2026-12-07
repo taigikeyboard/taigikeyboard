@@ -101,6 +101,8 @@ final class SharedSettings {
     private static let isSpaceFlickEnabledKey: SettingsKey<Bool> = .bool("spaceFlickEnabled", default: false)
     /// The Taigi mode English was last entered from: where a space-bar flick returns to (`SpaceFlick`).
     private static let lastTaigiInputModeKey: SettingsKey<InputMode> = .rawRep("lastTaigiInputMode", default: .tl)
+    // Same key string and default (on) as Android `PreferenceKeys.SPLIT_KEYBOARD_ENABLED`.
+    private static let isSplitKeyboardEnabledKey: SettingsKey<Bool> = .bool("keyboard__split_keyboard_enabled", default: true)
 
     /// Globe key has a device-dependent default (`DeviceCapabilities.prefersGlobeKeyByDefault`)
     /// so the getter is hand-written; the descriptor is reused for writes
@@ -610,6 +612,16 @@ final class SharedSettings {
         set { userDefaults.set(newValue, for: Self.isSpaceFlickEnabledKey) }
     }
 
+    // MARK: - Split keyboard
+
+    /// Split Keyboard toggle (on by default): the key rows break into two halves around a gap
+    /// where the keyboard is wide on a large screen (`SplitKeyboardTrigger`). One-handed mode,
+    /// while on, keeps the rows whole without clearing this. Mirrors Android `isSplitKeyboardEnabled`.
+    var isSplitKeyboardEnabled: Bool {
+        get { userDefaults.value(for: Self.isSplitKeyboardEnabledKey) }
+        set { userDefaults.set(newValue, for: Self.isSplitKeyboardEnabledKey) }
+    }
+
     // MARK: - Globe Key
 
     /// Globe key toggle. Default depends on device type for backward compatibility:
@@ -960,6 +972,7 @@ final class SharedSettings {
         oneHandedMode = .off
         keyboardToolbarAction = .dismiss
         isSpaceFlickEnabled = false
+        isSplitKeyboardEnabled = true
         // Globe key: remove stored value so device-based default takes effect
         userDefaults.remove(Self.isGlobeKeyEnabledKey)
         // TPS

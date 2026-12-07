@@ -3,16 +3,27 @@
 import KeyboardKit
 import SwiftUI
 
-/// Long-press callout of the toolbar keyboard button: Dismiss / Left / Right. The docked side is
-/// highlighted (none at full width); Dismiss never is. No Normal item: a tap on the toolbar button
-/// or the side panel's restore button already returns to full width.
-/// Mirrors Android `OneHandedMenuContent`.
+/// Long-press callout of the toolbar keyboard button: Dismiss / Split / Left / Right. The docked
+/// side, or Split while the keys are split, is highlighted; Dismiss never is. No Normal item: a
+/// tap on the toolbar button or the side panel's restore button already returns to full width
+/// (or to the split keys, when Split is on). Mirrors Android `OneHandedMenuContent`, except that
+/// Split shows on every screen: where the keys do not split by themselves it forces a split for
+/// this screen size (`SplitKeyboardTrigger.ManualSplit`); on a keyboard too narrow for two
+/// 180 pt halves and a 64 pt gap (under 424 pt) it does nothing visible.
 struct OneHandedModeCallout: View {
     let currentMode: OneHandedMode
+    /// This page is one that splits (`CustomLayoutService.isSplittable(_:)`), on any screen.
+    let showsSplit: Bool
+    /// The keys are split now, by themselves or by hand, with no side docked.
+    let isSplitActive: Bool
     /// The key long-press callout style (theme key fill + key text), so both callouts look alike.
     let style: KeyboardCalloutStyle
     let onSelectMode: (OneHandedMode) -> Void
+    let onToggleSplit: () -> Void
     let onSelectDismiss: () -> Void
+
+    /// SF Symbol of the Split cell: a rectangle in two halves.
+    static let splitSystemImageName = "rectangle.split.2x1"
 
     @Environment(DisplayLanguageStore.self) private var lang
 
@@ -24,6 +35,14 @@ struct OneHandedModeCallout: View {
                 isSelected: false,
                 action: onSelectDismiss,
             )
+            if showsSplit {
+                cell(
+                    systemName: Self.splitSystemImageName,
+                    label: lang.string(.keyboardSplitKeyboard),
+                    isSelected: isSplitActive,
+                    action: onToggleSplit,
+                )
+            }
             modeCell(.left, systemName: KeyboardToolbarAction.left.systemImageName, labelKey: .keyboardOneHandedLeft)
             modeCell(.right, systemName: KeyboardToolbarAction.right.systemImageName, labelKey: .keyboardOneHandedRight)
         }
