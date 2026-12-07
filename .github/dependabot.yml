@@ -52,7 +52,14 @@ updates:
       # new windows-core while the interfaces still come from the old `windows`.
       # The whole family moves in one deliberate bump, together with the
       # `windows-reactor` git rev pinned in windows/Cargo.toml. Closed as PRs
-      # #9 and #10 on 2026-09-07.
+      # #9 and #10 on 2026-09-07. The umbrella itself is ignored for the same
+      # reason: bumping `windows` alone leaves `windows-reactor` on the old
+      # windows-core (#1273, 0.62 -> 0.101, closed 2026-12-07). It is 0.x, so
+      # Dependabot labels its breaking bumps semver-minor; both are listed.
+      - dependency-name: windows
+        update-types:
+          - version-update:semver-major
+          - version-update:semver-minor
       - dependency-name: windows-core
         update-types:
           - version-update:semver-major
