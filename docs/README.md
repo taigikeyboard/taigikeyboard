@@ -91,6 +91,7 @@ Status: **Active** = living contract, kept in sync with the code · **Reference*
 | `references/chiakey-reference.md` | ChiaKey | Reference |
 | `references/khiin-reference.md` | khiin-rs | Reference |
 | `references/rime-reference.md` | librime | Reference |
+| `references/auto-conversion-reference.md` | Asteria + BopoMola automatic whole-sentence conversion | Reference |
 | `references/keywords.md` | Standard names for core logic and UI concepts | Reference |
 
 ## `reports/` and `releases/` — frozen snapshots
@@ -112,6 +113,8 @@ A report stays while code cites it, it holds rationale found nowhere else, or it
 | `reports/2026-10-09-audit-all.md` | Maintainability audit behind `architecture/maintainability-roadmap-2026-10.md` |
 | `reports/2026-10-10-sim-real-text-tps-windows-android.md` | Real-text TPS typing simulation (Windows, Android) |
 | `reports/2026-10-30-walker-bigram-penalty.md` | Bigram P6.1 — penalty-only conditional bigram in the walker simulator |
+| `reports/2026-12-08-live-conversion-survey.md` | Live conversion (preedit shows the model's pick before Enter) in model-based IMEs; research open |
+| `reports/2026-12-07-hanlo-usage-tsbp.md` | Which words Han-Lo text writes in romanization (tsbp); input for pricing Hàn-Lô lām romanization twins |
 | `releases/v3.5.8/plan.md` | v3.5.8 continuous-input plan (code still cites its phases) |
 
 ## Other

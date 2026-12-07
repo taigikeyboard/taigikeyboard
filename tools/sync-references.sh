@@ -59,6 +59,8 @@ REPOS=(
   "ChiaKey|git@github.com:chiakich/ChiaKey.git|"
   "hazkey|git@github.com:7ka-Hiira/hazkey.git|"
   "McBopomofoWeb|git@github.com:openvanilla/McBopomofoWeb.git|"
+  "Asteria-Japanese-IME|git@github.com:aruiki/Asteria-Japanese-IME.git|shallow"
+  "BopoMola|git@github.com:Nanako0129/BopoMola.git|shallow"
   # Pinned to the fcitx5 Ubuntu 24.04 ships; `make -C linux check-cpp`
   # syntax-checks the addon against these headers.
   "fcitx5|git@github.com:fcitx/fcitx5.git|pin:5.1.7:git@github.com:fcitx/fcitx5.git"
