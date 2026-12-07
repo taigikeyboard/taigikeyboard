@@ -2,7 +2,8 @@
 // `resolveSplitSpec`: the keys split by themselves on a wide keyboard on a large screen. iOS gives
 // a keyboard extension no fold, hinge or posture state, so Android's vertical-fold case has no
 // iOS counterpart. Unlike Android, the callout's Split also forces a split on a screen that does
-// not split by itself (`ManualSplit`), for as long as the screen keeps its size.
+// not split by itself (`ManualSplit`), for as long as the screen keeps its size; where even that
+// does not fit, the callout hides Split (`canOfferSplit(metrics:)`).
 
 import CoreGraphics
 
@@ -27,10 +28,14 @@ enum SplitKeyboardTrigger {
         /// The window splits by itself (`isEligible(_:)`): the in-keyboard settings panel offers
         /// the Split Keyboard toggle (the automatic split) only then.
         var isEligible: Bool
+        /// A Split tap can split this keyboard (`canOfferSplit(metrics:)`): the one-handed callout
+        /// shows its Split cell only then.
+        var canOfferSplit: Bool
         /// The geometry the rows split with now, or nil when they stay whole.
         var geometry: SplitKeyboardLayout.Geometry?
 
-        static let whole = State(isEligible: false, geometry: nil)
+        /// Whole keys on a keyboard too narrow for any split.
+        static let whole = State(isEligible: false, canOfferSplit: false, geometry: nil)
     }
 
     /// What the callout's Split toggles: one-handed mode, the Split Keyboard setting and a split
@@ -53,6 +58,13 @@ enum SplitKeyboardTrigger {
     static func isEligible(_ metrics: Metrics) -> Bool {
         let shortSide = min(metrics.screenSize.width, metrics.screenSize.height)
         return metrics.keyboardWidth >= minimumKeyboardWidth && shortSide >= minimumScreenSmallestSide
+    }
+
+    /// Whether the callout's Split can split this keyboard: the window splits by itself, or it is
+    /// wide enough for a manual split (`SplitKeyboardLayout.manualGeometry(keyboardWidth:)`, 424 pt
+    /// and up). Elsewhere a tap could change nothing, so the callout hides the cell.
+    static func canOfferSplit(metrics: Metrics) -> Bool {
+        isEligible(metrics) || SplitKeyboardLayout.manualGeometry(keyboardWidth: metrics.keyboardWidth) != nil
     }
 
     /// The manual split still in force for `metrics`, or nil: one-handed mode ends it, and so does
@@ -83,13 +95,15 @@ enum SplitKeyboardTrigger {
         oneHandedMode: OneHandedMode,
     ) -> State {
         let splitsByItself = isEligible(metrics)
-        guard oneHandedMode == .off else { return State(isEligible: splitsByItself, geometry: nil) }
+        let offersSplit = canOfferSplit(metrics: metrics)
+        let unsplit = State(isEligible: splitsByItself, canOfferSplit: offersSplit, geometry: nil)
+        guard oneHandedMode == .off else { return unsplit }
         if splitsByItself {
             let geometry = isEnabled ? SplitKeyboardLayout.geometry(keyboardWidth: metrics.keyboardWidth) : nil
-            return State(isEligible: true, geometry: geometry)
+            return State(isEligible: true, canOfferSplit: true, geometry: geometry)
         }
-        guard keptManualSplit(manualSplit, metrics: metrics, oneHandedMode: oneHandedMode) != nil else { return .whole }
-        return State(isEligible: false, geometry: SplitKeyboardLayout.manualGeometry(keyboardWidth: metrics.keyboardWidth))
+        guard keptManualSplit(manualSplit, metrics: metrics, oneHandedMode: oneHandedMode) != nil else { return unsplit }
+        return State(isEligible: false, canOfferSplit: true, geometry: SplitKeyboardLayout.manualGeometry(keyboardWidth: metrics.keyboardWidth))
     }
 
     /// The callout's Split tap. Split keys turn whole; anything else (whole keys, or a one-handed
@@ -97,13 +111,13 @@ enum SplitKeyboardTrigger {
     /// Split Keyboard setting (Android `SplitKeyboardPolicy.nextSplitToggleState`); any other
     /// toggles a manual split on this screen and leaves the setting alone. Where even the manual
     /// split's narrowest gap (64 pt) leaves halves under 180 pt, a keyboard under 424 pt, the tap
-    /// changes nothing.
+    /// changes nothing; the callout hides Split there (`canOfferSplit(metrics:)`).
     static func nextToggleState(_ current: ToggleState, metrics: Metrics) -> ToggleState {
         if isEligible(metrics) {
             let isSplit = current.oneHandedMode == .off && current.isEnabled
             return ToggleState(oneHandedMode: .off, isEnabled: !isSplit, manualSplit: nil)
         }
-        guard SplitKeyboardLayout.manualGeometry(keyboardWidth: metrics.keyboardWidth) != nil else { return current }
+        guard canOfferSplit(metrics: metrics) else { return current }
         let kept = keptManualSplit(current.manualSplit, metrics: metrics, oneHandedMode: current.oneHandedMode)
         let manualSplit = kept == nil ? ManualSplit(screenSize: metrics.screenSize) : nil
         return ToggleState(oneHandedMode: .off, isEnabled: current.isEnabled, manualSplit: manualSplit)

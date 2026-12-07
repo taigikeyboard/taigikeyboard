@@ -25,9 +25,11 @@ struct TaigiKeyboardView: View {
     /// (the theme preview). Used only while the setting is on.
     var spaceFlickSurface: SpaceFlickSurface?
     /// The window splits by itself (`SplitKeyboardTrigger.State.isEligible`): the in-keyboard
-    /// settings panel offers the Split Keyboard toggle only then. The one-handed callout offers
-    /// Split on every screen.
+    /// settings panel offers the Split Keyboard toggle only then.
     var isSplitEligible: Bool
+    /// A Split tap can split this keyboard (`SplitKeyboardTrigger.State.canOfferSplit`), by itself
+    /// or by hand: the one-handed callout offers Split only then.
+    var canOfferSplit: Bool
     /// The rows are split now (`SplitKeyboardTrigger.State.geometry`), automatically or by hand;
     /// the split itself is baked into `layout`.
     var isSplit: Bool
@@ -61,6 +63,7 @@ struct TaigiKeyboardView: View {
         initialInputMode: InputMode? = nil,
         spaceFlickSurface: SpaceFlickSurface? = nil,
         isSplitEligible: Bool = false,
+        canOfferSplit: Bool = false,
         isSplit: Bool = false,
         onToggleSplitKeyboard: @escaping () -> Void = {},
     ) {
@@ -79,6 +82,7 @@ struct TaigiKeyboardView: View {
         self.initialInputMode = initialInputMode
         self.spaceFlickSurface = spaceFlickSurface
         self.isSplitEligible = isSplitEligible
+        self.canOfferSplit = canOfferSplit
         self.isSplit = isSplit
         self.onToggleSplitKeyboard = onToggleSplitKeyboard
         _currentInputMode = State(initialValue: settings.inputMode)
@@ -223,10 +227,11 @@ struct TaigiKeyboardView: View {
         }
     }
 
-    /// This page is one that splits: the one-handed callout offers Split, on any screen (Android
-    /// `canSplitCurrentMode` also asks for a window that splits by itself; iOS can force a split).
+    /// This page is one that splits and a Split tap can split this keyboard: the one-handed
+    /// callout offers Split only then (Android `canSplitCurrentMode` asks for a window that splits
+    /// by itself; iOS can also force a split on a keyboard of 424 pt and up).
     private var canSplitCurrentPage: Bool {
-        CustomLayoutService.isSplittable(keyboardContext.keyboardType)
+        canOfferSplit && CustomLayoutService.isSplittable(keyboardContext.keyboardType)
     }
 
     // MARK: - Keyboard with Overlays

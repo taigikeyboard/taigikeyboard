@@ -3,16 +3,18 @@
 import KeyboardKit
 import SwiftUI
 
-/// Long-press callout of the toolbar keyboard button: Dismiss / Split / Left / Right. The docked
-/// side, or Split while the keys are split, is highlighted; Dismiss never is. No Normal item: a
-/// tap on the toolbar button or the side panel's restore button already returns to full width
-/// (or to the split keys, when Split is on). Mirrors Android `OneHandedMenuContent`, except that
-/// Split shows on every screen: where the keys do not split by themselves it forces a split for
-/// this screen size (`SplitKeyboardTrigger.ManualSplit`); on a keyboard too narrow for two
-/// 180 pt halves and a 64 pt gap (under 424 pt) it does nothing visible.
+/// Long-press callout of the toolbar keyboard button: Dismiss / Split / Left / Right (Dismiss /
+/// Left / Right where Split is hidden). The docked side, or Split while the keys are split, is
+/// highlighted; Dismiss never is. No Normal item: a tap on the toolbar button or the side panel's
+/// restore button already returns to full width (or to the split keys, when Split is on). Mirrors Android `OneHandedMenuContent`, except that
+/// Split also shows where the keys do not split by themselves: there it forces a split for this
+/// screen size (`SplitKeyboardTrigger.ManualSplit`). It is hidden on a keyboard too narrow for two
+/// 180 pt halves and a 64 pt gap (under 424 pt), where a tap could change nothing
+/// (`SplitKeyboardTrigger.canOfferSplit(metrics:)`).
 struct OneHandedModeCallout: View {
     let currentMode: OneHandedMode
-    /// This page is one that splits (`CustomLayoutService.isSplittable(_:)`), on any screen.
+    /// This page is one that splits (`CustomLayoutService.isSplittable(_:)`) and a tap can split
+    /// this keyboard (`SplitKeyboardTrigger.canOfferSplit(metrics:)`).
     let showsSplit: Bool
     /// The keys are split now, by themselves or by hand, with no side docked.
     let isSplitActive: Bool

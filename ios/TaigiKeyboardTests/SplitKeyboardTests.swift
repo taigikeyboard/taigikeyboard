@@ -134,6 +134,42 @@ final class SplitKeyboardTests: XCTestCase {
         XCTAssertFalse(SplitKeyboardTrigger.isEligible(metrics(keyboard: 700, screen: 0, 0)))
     }
 
+    // MARK: - Whether the callout offers Split
+
+    func testCanOfferSplit_windowThatSplitsByItself() {
+        XCTAssertTrue(SplitKeyboardTrigger.canOfferSplit(metrics: foldable))
+        XCTAssertTrue(SplitKeyboardTrigger.canOfferSplit(metrics: innerPortrait))
+        XCTAssertTrue(SplitKeyboardTrigger.canOfferSplit(metrics: metrics(keyboard: 1024, screen: 1024, 1366)))
+    }
+
+    func testCanOfferSplit_wideEnoughForAManualSplit() {
+        XCTAssertTrue(SplitKeyboardTrigger.canOfferSplit(metrics: outerPortrait))
+        XCTAssertTrue(SplitKeyboardTrigger.canOfferSplit(metrics: outerLandscape))
+        // Phones in landscape, and 430 / 440 pt phones in portrait.
+        XCTAssertTrue(SplitKeyboardTrigger.canOfferSplit(metrics: metrics(keyboard: 852, screen: 852, 393)))
+        XCTAssertTrue(SplitKeyboardTrigger.canOfferSplit(metrics: metrics(keyboard: 430, screen: 430, 932)))
+        XCTAssertTrue(SplitKeyboardTrigger.canOfferSplit(metrics: metrics(keyboard: 424, screen: 424, 900)))
+    }
+
+    func testCanOfferSplit_under424pt_hidesSplit() {
+        // Too narrow even for a manual split: a tap could change nothing, so the cell is hidden.
+        for width: CGFloat in [423.5, 402, 393, 375] {
+            let phone = metrics(keyboard: width, screen: width, 852)
+            XCTAssertFalse(SplitKeyboardTrigger.canOfferSplit(metrics: phone), "\(width)")
+            XCTAssertEqual(SplitKeyboardTrigger.resolve(metrics: phone, isEnabled: true, oneHandedMode: .off), .whole, "\(width)")
+            XCTAssertEqual(SplitKeyboardTrigger.resolve(metrics: phone, isEnabled: true, oneHandedMode: .left), .whole, "\(width)")
+        }
+    }
+
+    func testResolve_carriesCanOfferSplit() {
+        for screen in [foldable, innerPortrait, outerPortrait, outerLandscape, metrics(keyboard: 393, screen: 393, 852)] {
+            for mode in [OneHandedMode.off, .left] {
+                let state = SplitKeyboardTrigger.resolve(metrics: screen, isEnabled: true, oneHandedMode: mode)
+                XCTAssertEqual(state.canOfferSplit, SplitKeyboardTrigger.canOfferSplit(metrics: screen), "\(screen.keyboardWidth) \(mode.rawValue)")
+            }
+        }
+    }
+
     // MARK: - Resolve and one-handed precedence
 
     func testResolve_enabledOnAnEligibleWindow_splitsWithTheGeometry() {
@@ -151,7 +187,7 @@ final class SplitKeyboardTests: XCTestCase {
 
     func testResolve_settingOff_staysWholeButEligible() {
         let state = SplitKeyboardTrigger.resolve(metrics: foldable, isEnabled: false, oneHandedMode: .off)
-        XCTAssertEqual(state, SplitKeyboardTrigger.State(isEligible: true, geometry: nil))
+        XCTAssertEqual(state, SplitKeyboardTrigger.State(isEligible: true, canOfferSplit: true, geometry: nil))
     }
 
     func testResolve_oneHandedMode_takesPrecedenceOverSplit() {
@@ -165,14 +201,14 @@ final class SplitKeyboardTests: XCTestCase {
                 manualSplit: ManualSplit(screenSize: outerLandscape.screenSize),
                 oneHandedMode: mode,
             )
-            XCTAssertEqual(manual, .whole, mode.rawValue)
+            XCTAssertEqual(manual, wholeButSplittable, mode.rawValue)
         }
     }
 
     func testResolve_ineligibleWindow_isWholeWithoutAManualSplit() {
         let phone = metrics(keyboard: 393, screen: 393, 852)
         XCTAssertEqual(SplitKeyboardTrigger.resolve(metrics: phone, isEnabled: true, oneHandedMode: .off), .whole)
-        XCTAssertEqual(SplitKeyboardTrigger.resolve(metrics: outerLandscape, isEnabled: true, oneHandedMode: .off), .whole)
+        XCTAssertEqual(SplitKeyboardTrigger.resolve(metrics: outerLandscape, isEnabled: true, oneHandedMode: .off), wholeButSplittable)
     }
 
     func testResolve_manualSplit_splitsTheFoldableOuterScreen() {
@@ -199,7 +235,7 @@ final class SplitKeyboardTests: XCTestCase {
         let portrait = ManualSplit(screenSize: outerPortrait.screenSize)
         XCTAssertEqual(
             SplitKeyboardTrigger.resolve(metrics: outerLandscape, isEnabled: true, manualSplit: portrait, oneHandedMode: .off),
-            .whole,
+            wholeButSplittable,
         )
         XCTAssertNil(SplitKeyboardTrigger.keptManualSplit(portrait, metrics: outerLandscape, oneHandedMode: .off))
         // Unfolded: the inner screen splits by itself, under the setting.
@@ -241,7 +277,7 @@ final class SplitKeyboardTests: XCTestCase {
                 // Split → whole.
                 let off = SplitKeyboardTrigger.nextToggleState(on, metrics: outer)
                 XCTAssertEqual(off, ToggleState(oneHandedMode: .off, isEnabled: isEnabled))
-                XCTAssertEqual(SplitKeyboardTrigger.resolve(metrics: outer, isEnabled: isEnabled, manualSplit: off.manualSplit, oneHandedMode: off.oneHandedMode), .whole)
+                XCTAssertEqual(SplitKeyboardTrigger.resolve(metrics: outer, isEnabled: isEnabled, manualSplit: off.manualSplit, oneHandedMode: off.oneHandedMode), wholeButSplittable)
             }
             // One-handed → leave it and split by hand.
             assertNextToggle(from: ToggleState(oneHandedMode: .left, isEnabled: true), on: outer, to: ToggleState(oneHandedMode: .off, isEnabled: true, manualSplit: manual))
@@ -252,6 +288,7 @@ final class SplitKeyboardTests: XCTestCase {
     }
 
     func testNextToggleState_tooNarrowForAManualSplit_changesNothing() {
+        // The callout hides Split here (`canOfferSplit`); a tap that still arrives changes nothing.
         let phone = metrics(keyboard: 393, screen: 393, 852)
         for current in [ToggleState(oneHandedMode: .off, isEnabled: true), ToggleState(oneHandedMode: .left, isEnabled: false)] {
             assertNextToggle(from: current, on: phone, to: current)
@@ -465,6 +502,12 @@ final class SplitKeyboardTests: XCTestCase {
 
     private var foldable: Metrics {
         metrics(keyboard: 864, screen: 864, 864)
+    }
+
+    /// Whole keys on a screen that does not split by itself but fits a manual split: the callout
+    /// still offers Split.
+    private var wholeButSplittable: SplitKeyboardTrigger.State {
+        SplitKeyboardTrigger.State(isEligible: false, canOfferSplit: true, geometry: nil)
     }
 
     /// A book-style foldable's outer screen (1398 × 2034 px at 3×) and inner screen
