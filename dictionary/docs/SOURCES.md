@@ -47,12 +47,13 @@ current-at-release values when cutting a dictionary refresh.
   provenance, source CSV, derived variants, merged dictionary, walker statistics,
   word keys and four shipped artifacts to an `automation/kautian-*` branch,
   then opens the data PR as a dedicated GitHub App (repository variable
-  `KAUTIAN_APP_CLIENT_ID`, secret `KAUTIAN_APP_PRIVATE_KEY`; installed on this
+  `KAUTIAN_APP_CLIENT_ID`, secret `KAUTIAN_APP_PRIVATE_KEY` in environment
+  `kautian-app`, deployable from `main` only; installed on this
   repository only, with contents, pull-request and issue access): the
   repository's workflow permissions do not let `GITHUB_TOKEN` create PRs. The
   token is minted only for the final PR step, after the rebuild. Rotate the key
-  in the App settings, then update the secret. The PR body closes the issue, so
-  merging it closes the issue and preserves its report. Callable Python and
+  in the App settings, then update the environment secret. The PR body closes
+  the issue, so merging it closes the issue and preserves its report. Callable Python and
   Engine workflows validate the branch's exact commit in the same run; the
   App-opened PR then runs the regular PR checks.
   Rebuild failures stop the push. Verification failures remain visible for
