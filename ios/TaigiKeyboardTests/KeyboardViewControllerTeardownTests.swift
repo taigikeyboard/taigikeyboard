@@ -22,4 +22,93 @@ final class KeyboardViewControllerTeardownTests: XCTestCase {
         )
         XCTAssertEqual(hostingView?.isUserInteractionEnabled, false, "detached keys must not reach the torn-down ActionHandler")
     }
+
+    /// iOS may re-show the same controller after cleanup (rotation on a foldable's inner
+    /// screen); it must rebuild a real keyboard instead of KeyboardKit's empty view.
+    func testKeyboardViewController_reshownAfterDisappear_rebuildsSession() {
+        let controller = KeyboardViewController()
+        controller.loadViewIfNeeded()
+        controller.viewWillAppear(false)
+        let detachedHostingView = controller.children.first?.view
+        controller.viewWillDisappear(false)
+        XCTAssertTrue(controller.isCleanedUp, "precondition: viewWillDisappear cleans up")
+        XCTAssertNil(controller.actionHandler, "precondition: cleanup drops the ActionHandler")
+        XCTAssertTrue(detachedHostingView?.superview === controller.view, "precondition: the detached view stays for the dismissal")
+
+        controller.viewWillAppear(false)
+
+        XCTAssertFalse(controller.isCleanedUp, "re-shown controller must leave the cleaned-up state")
+        XCTAssertNotNil(controller.actionHandler, "re-shown controller must rebuild its ActionHandler")
+        XCTAssertEqual(controller.children.count, 1, "KeyboardKit must install a fresh hosting controller")
+        XCTAssertEqual(controller.children.first?.view.isUserInteractionEnabled, true)
+        XCTAssertNil(detachedHostingView?.superview, "the detached hosting view must not stay stacked behind the new one")
+    }
+
+    /// UIKit's rotation transition callback is skipped on some foldable inner-screen rotations; a
+    /// layout pass at a new size must re-lay out the keyboard, and one at the same size must not
+    /// (no layout loop).
+    func testKeyboardViewController_sizeChangeWithoutTransition_relayoutsOnce() {
+        let controller = KeyboardViewController()
+        controller.loadViewIfNeeded()
+        controller.viewWillAppear(false)
+        controller.view.frame = CGRect(x: 0, y: 0, width: 655, height: 330)
+
+        XCTAssertTrue(controller.relayoutKeyboardIfGeometryChanged(), "first layout at a size must lay out the keyboard")
+        XCTAssertFalse(controller.relayoutKeyboardIfGeometryChanged(), "same geometry must not lay out again")
+        XCTAssertEqual(controller.lastKeyboardGeometry?.size, CGSize(width: 655, height: 330))
+
+        controller.view.frame = CGRect(x: 0, y: 0, width: 801, height: 294)
+
+        XCTAssertTrue(controller.relayoutKeyboardIfGeometryChanged(), "new size must re-lay out the keyboard")
+        XCTAssertEqual(controller.lastKeyboardGeometry?.size, CGSize(width: 801, height: 294))
+    }
+
+    /// The real entry point: a layout pass at a new size reaches `viewDidLayoutSubviews()`, which
+    /// re-lays out once; the pass it forces re-enters `viewDidLayoutSubviews()` and must stop there.
+    func testKeyboardViewController_layoutPassAtNewSize_relayoutsThroughViewDidLayoutSubviews() {
+        let controller = KeyboardViewController()
+        controller.loadViewIfNeeded()
+        controller.viewWillAppear(false)
+        controller.view.frame = CGRect(x: 0, y: 0, width: 655, height: 330)
+        controller.view.setNeedsLayout()
+        controller.view.layoutIfNeeded()
+        XCTAssertEqual(controller.lastKeyboardGeometry?.size, CGSize(width: 655, height: 330), "precondition: first layout pass recorded")
+
+        controller.view.frame = CGRect(x: 0, y: 0, width: 801, height: 294)
+        controller.view.setNeedsLayout()
+        controller.view.layoutIfNeeded()
+
+        XCTAssertEqual(controller.lastKeyboardGeometry?.size, CGSize(width: 801, height: 294), "layout pass must record the new size")
+        XCTAssertFalse(controller.isRelayingOutKeyboard, "re-entrancy flag must be cleared after the pass")
+        XCTAssertFalse(controller.relayoutKeyboardIfGeometryChanged(), "the pass already laid out this geometry")
+    }
+
+    /// A size change while the controller is cleaned up (dismissed, hosting controller unparented)
+    /// must not be recorded; the re-shown controller then lays out its fresh hosting view.
+    func testKeyboardViewController_geometryChangeWhileCleanedUp_relayoutsAfterReshow() {
+        let controller = KeyboardViewController()
+        controller.loadViewIfNeeded()
+        controller.viewWillAppear(false)
+        controller.view.frame = CGRect(x: 0, y: 0, width: 801, height: 294)
+        XCTAssertTrue(controller.relayoutKeyboardIfGeometryChanged(), "precondition: live controller lays out")
+
+        controller.viewWillDisappear(false)
+        XCTAssertNil(controller.lastKeyboardGeometry, "cleanup must forget the last geometry")
+
+        controller.view.frame = CGRect(x: 0, y: 0, width: 655, height: 330)
+        XCTAssertFalse(controller.relayoutKeyboardIfGeometryChanged(), "cleaned-up controller must not lay out")
+        controller.view.setNeedsLayout()
+        controller.view.layoutIfNeeded()
+        XCTAssertNil(controller.lastKeyboardGeometry, "a layout pass while cleaned up must not record the geometry")
+
+        controller.viewWillAppear(false)
+        controller.view.setNeedsLayout()
+        controller.view.layoutIfNeeded()
+
+        XCTAssertEqual(
+            controller.lastKeyboardGeometry?.size,
+            CGSize(width: 655, height: 330),
+            "re-shown controller must lay out its fresh hosting view",
+        )
+    }
 }

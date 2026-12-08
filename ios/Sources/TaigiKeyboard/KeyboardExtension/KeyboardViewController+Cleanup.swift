@@ -10,15 +10,20 @@ extension KeyboardViewController {
     // Idempotent entry point — clears input state, service references, the emoji delegate,
     // subscriptions and the keyboard view's hosting controller.
     //
-    // A re-shown keyboard gets a NEW controller (iOS 27, simulator and device), and UIKit may
-    // keep the dismissed one until its host app returns; after this it must neither react to
-    // settings changes nor call into the process-shared engine.
+    // A re-shown keyboard usually gets a NEW controller (iOS 27, simulator and device), and UIKit
+    // may keep the dismissed one until its host app returns; after this it must neither react to
+    // settings changes nor call into the process-shared engine. When iOS re-shows the SAME
+    // controller instead (rotation on a foldable's inner screen), `viewWillAppear` rebuilds
+    // what this tears down via `setupKeyboardSession()`.
     func performCleanup() {
         guard !isCleanedUp else {
             return
         }
 
         isCleanedUp = true
+        // A re-shown controller gets a fresh hosting view, which must be laid out even at the
+        // size the dismissed one last had (`KeyboardViewController+Geometry.swift`).
+        lastKeyboardGeometry = nil
         cancelSubscriptions()
 
         // Before the action handler goes: a flick under way ends through it.
