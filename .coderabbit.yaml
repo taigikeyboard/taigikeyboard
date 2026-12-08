@@ -1,0 +1,72 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+# CodeRabbit configuration (on-demand reviews only, org-member-gated).
+# Repository rules live in AGENTS.md, REVIEW.md, and docs/contributing/
+# (auto-loaded via knowledge_base.code_guidelines); path_instructions below
+# only reinforce high-risk seams already defined there.
+
+language: en-US
+
+reviews:
+  # Keep PR threads quiet when auto-review is off (no "Review skipped" comment).
+  review_status: false
+
+  auto_review:
+    # Off: reviews run on demand via `@coderabbitai review` or
+    # `@coderabbitai full review` so OSS rate limits are spent only when asked.
+    enabled: false
+
+  # Generated files, binary artifacts, cloned references, and frozen snapshots
+  # (.gitattributes `linguist-generated` and REVIEW.md § Skip).
+  path_filters:
+    - "!android/app/src/main/java/com/siansiansu/taigikeyboard/engine/proto/**"
+    - "!ios/Sources/TaigiKeyboard/Engine/Generated/**"
+    - "!macos/Sources/TaigiInputMethodCore/DesktopCore/Generated/**"
+    - "!android/app/src/main/java/com/siansiansu/taigikeyboard/i18n/generated/**"
+    - "!android/app/src/main/res/values*/strings_i18n.xml"
+    - "!ios/Sources/TaigiKeyboard/Strings/Generated/**"
+    - "!macos/Sources/TaigiInputMethodCore/Strings/Generated/**"
+    - "!macos/App/*.lproj/InfoPlist.strings"
+    - "!ios/Localizable.xcstrings"
+    - "!desktop/crates/taigi-desktop-core/src/strings/generated.rs"
+    - "!windows/build-support/product_name_strings.rs"
+    - "!windows/installer/Messages.iss"
+    - "!web/src/generated/**"
+    - "!android/app/src/main/java/com/siansiansu/taigikeyboard/ui/tabs/home/Contributors.kt"
+    - "!android/app/src/main/res/drawable-nodpi/contributor_*"
+    - "!ios/Sources/TaigiKeyboard/App/Tabs/Home/DetailViews/Contributors.generated.swift"
+    - "!ios/Sources/TaigiKeyboard/App/Assets/Assets.xcassets/contributor_*.imageset/**"
+    - "!assets/dictionaries/**"
+    - "!dictionary/output/**"
+    - "!references/**"
+    - "!docs/reports/**"
+    - "!docs/releases/**"
+
+  path_instructions:
+    - path: "{engine/swift-ffi,engine/android-jni,engine/dispatch,macos/crates/taigi-macos-ffi,linux/crates/taigi-linux-ffi,windows/crates/taigi-windows-tsf,web/crates/taigi-web}/**"
+      instructions: |
+        Enforce docs/contributing/rust-ffi-safety.md and REVIEW.md § What counts
+        as a defect (FFI boundary): flag any new `unsafe`, any panic that can
+        cross the FFI seam, or any opaque handle/ownership leak.
+    - path: "engine/userdata/**"
+      instructions: |
+        High-risk path (REVIEW.md § Risk tiers). Enforce REVIEW.md § What counts
+        as a defect (User data lost): flag any schema, migration, backup, or
+        settings change that could drop or silently reset learned words, custom
+        dictionary entries, or `.taigi` backups on upgrade.
+    - path: "{engine/phonetics,engine/composing,engine/lexicon,dictionary}/**"
+      instructions: |
+        Enforce AGENTS.md Core Principles 3 and 6 and docs/contributing/phonetics.md:
+        word identity is the `(漢字, canonical-TL)` pair, never either alone;
+        flag any TL/POJ/TPS rule added or changed without citing
+        docs/phonetics/taigi-phonetics-reference.md or taigi-converter/.
+    - path: "ios/**"
+      instructions: |
+        Enforce AGENTS.md Core Principle 1, REVIEW.md, and
+        docs/contributing/ios-guidelines.md: flag edits to `.xcodeproj` /
+        `.pbxproj` files and anything in the keyboard extension that risks the
+        64 MB memory cap or an unexpected keyboard dismiss.
+
+chat:
+  # Restrict `@coderabbitai` commands (`review`, `full review`, chat) to members
+  # of the `taigikeyboard` GitHub organization.
+  allow_non_org_members: false
