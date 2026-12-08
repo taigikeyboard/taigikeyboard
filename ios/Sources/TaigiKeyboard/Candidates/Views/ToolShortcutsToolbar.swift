@@ -23,26 +23,25 @@ struct ToolShortcutsToolbar: View {
     @State private var isKeyboardButtonPressed = false
 
     var body: some View {
-        // The first bar whose ideal width fits the offered width; the compact one otherwise.
-        ViewThatFits(in: .horizontal) {
-            bar(metrics: .regular)
-            bar(metrics: .compact)
-        }
-    }
-
-    private func bar(metrics: ToolShortcutsMetrics) -> some View {
         HStack(spacing: 0) {
-            toggleButton(metrics: metrics)
+            // Outside the ViewThatFits, so one toggle view keeps its +/× rotation and the buttons
+            // slide in the same way whichever metrics the buttons are drawn with.
+            toggleButton
 
             if isExpanded {
-                expandedButtons(metrics: metrics)
-                    .transition(.move(edge: .bottom))
+                // The first set of buttons whose ideal width fits the width the toggle leaves;
+                // the compact one otherwise.
+                ViewThatFits(in: .horizontal) {
+                    expandedButtons(metrics: .regular)
+                    expandedButtons(metrics: .compact)
+                }
+                .transition(.move(edge: .bottom))
             }
         }
     }
 
     /// `+` expand/collapse button; rotates 45° into a `×` when expanded.
-    private func toggleButton(metrics: ToolShortcutsMetrics) -> some View {
+    private var toggleButton: some View {
         Button(action: {
             withAnimation(.easeInOut(duration: 0.2)) {
                 isExpanded.toggle()
@@ -54,7 +53,7 @@ struct ToolShortcutsToolbar: View {
                 .foregroundColor(theme.primaryTextColor)
                 .rotationEffect(.degrees(isExpanded ? 45 : 0))
                 .animation(.easeInOut(duration: 0.2), value: isExpanded)
-                .frame(width: metrics.toggleWidth, height: theme.height)
+                .frame(width: ToolShortcutsMetrics.toggleWidth, height: theme.height)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -174,8 +173,9 @@ extension KeyboardToolbarAction {
 /// The fixed widths of the toolbar: every chip and icon also takes `.frame(maxWidth: .infinity)`,
 /// but none shrinks below these, so they set the expanded bar's minimum width.
 struct ToolShortcutsMetrics: Equatable {
-    /// The `+` / `×` toggle.
-    let toggleWidth: CGFloat
+    /// The `+` / `×` toggle, the same in both metrics: it is drawn once, outside the buttons'
+    /// `ViewThatFits`, so expanding never moves it.
+    static let toggleWidth: CGFloat = 36
     /// Padding on each side of an input-mode chip's label.
     let chipHorizontalPadding: CGFloat
     /// Each of the five icon buttons (symbol, layout, globe, keyboard, settings).
@@ -184,10 +184,10 @@ struct ToolShortcutsMetrics: Equatable {
     let iconScale: CGFloat
 
     /// The full-width bar (unchanged look).
-    static let regular = ToolShortcutsMetrics(toggleWidth: 36, chipHorizontalPadding: 6, iconWidth: 30, iconScale: 1.2)
-    /// Narrower chip padding and icon frames, same toggle: fits the 300 pt bar docked to 80% of a
-    /// 375 pt iPhone with every bundled font (`ToolShortcutsMetricsTests`).
-    static let compact = ToolShortcutsMetrics(toggleWidth: 36, chipHorizontalPadding: 3, iconWidth: 25, iconScale: 1.0)
+    static let regular = ToolShortcutsMetrics(chipHorizontalPadding: 6, iconWidth: 30, iconScale: 1.2)
+    /// Narrower chip padding and icon frames: with the toggle, fits the 300 pt bar docked to 80%
+    /// of a 375 pt iPhone with every bundled font (`ToolShortcutsMetricsTests`).
+    static let compact = ToolShortcutsMetrics(chipHorizontalPadding: 3, iconWidth: 25, iconScale: 1.0)
 
     static let iconCount = 5
 
@@ -205,10 +205,10 @@ struct ToolShortcutsMetrics: Equatable {
         InputModeChip(mode: .tps, label: "TPS"),
     ]
 
-    /// The expanded bar's minimum width, given each chip label's text width.
+    /// The expanded bar's minimum width (toggle included), given each chip label's text width.
     func minimumExpandedWidth(chipLabelWidths: [CGFloat]) -> CGFloat {
         let chips = chipLabelWidths.reduce(0) { $0 + $1 + 2 * chipHorizontalPadding }
-        return toggleWidth + chips + CGFloat(Self.iconCount) * iconWidth
+        return Self.toggleWidth + chips + CGFloat(Self.iconCount) * iconWidth
     }
 }
 

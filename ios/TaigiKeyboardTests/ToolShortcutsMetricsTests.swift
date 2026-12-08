@@ -33,9 +33,4 @@ final class ToolShortcutsMetricsTests: XCTestCase {
         let width = ToolShortcutsMetrics.regular.minimumExpandedWidth(chipLabelWidths: chipLabelWidths(.system))
         XCTAssertGreaterThan(width, dockedWidthOn375)
     }
-
-    func testToolShortcutsMetrics_compactKeepsTheToggleWidth() {
-        // The collapsed bar is the toggle alone: the same width in both, so expanding never moves it.
-        XCTAssertEqual(ToolShortcutsMetrics.compact.toggleWidth, ToolShortcutsMetrics.regular.toggleWidth)
-    }
 }
