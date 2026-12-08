@@ -72,6 +72,7 @@ internal class KeyboardUiCoordinator(
         onHeightFactorChanged: (Float) -> Unit,
         prefs: PrefHelper,
         onOneHandedModeSelected: (OneHandedMode) -> Unit,
+        verticalFoldFlow: StateFlow<VerticalFoldBounds?>,
     ): View? {
         val container = inputView.findViewById<ViewGroup>(R.id.text_input_content) ?: return null
         val placeholder = inputView.findViewById<View>(R.id.keyboard_compose_host)
@@ -90,6 +91,7 @@ internal class KeyboardUiCoordinator(
                     onHeightFactorChanged = onHeightFactorChanged,
                     prefs = prefs,
                     onOneHandedModeSelected = onOneHandedModeSelected,
+                    verticalFoldFlow = verticalFoldFlow,
                 )
             }
         }

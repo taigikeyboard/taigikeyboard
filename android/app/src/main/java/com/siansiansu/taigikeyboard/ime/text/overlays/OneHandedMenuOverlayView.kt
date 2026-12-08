@@ -58,10 +58,13 @@ class OneHandedMenuOverlayView : FrameLayout {
 
     // Refreshed on each show(): the highlight follows the live mode, the colours a live theme change.
     private val currentMode = mutableStateOf(OneHandedMode.OFF)
+    private val isSplitEligible = mutableStateOf(false)
+    private val isSplitActive = mutableStateOf(false)
     private val refreshTrigger = mutableIntStateOf(0)
 
     var onSelectMode: ((OneHandedMode) -> Unit)? = null
     var onSelectDismiss: (() -> Unit)? = null
+    var onToggleSplit: (() -> Unit)? = null
 
     constructor(context: Context) : this(context, null)
     constructor(context: Context, attrs: AttributeSet?) : this(context, attrs, 0)
@@ -87,12 +90,17 @@ class OneHandedMenuOverlayView : FrameLayout {
                 val displayLanguageTag by displayLanguageFlow.collectAsState(initial = prefs.displayLanguageTag)
                 ProvideDisplayLanguage(DisplayLanguage.fromTag(displayLanguageTag)) {
                     val mode by currentMode
+                    val splitEligible by isSplitEligible
+                    val splitActive by isSplitActive
                     val trigger by refreshTrigger
                     OneHandedMenuContent(
                         currentMode = mode,
+                        isSplitEligible = splitEligible,
+                        isSplitActive = splitActive,
                         appearance = rememberKeyboardOverlayAppearance(prefs, trigger),
                         onSelectMode = { onSelectMode?.invoke(it) },
                         onSelectDismiss = { onSelectDismiss?.invoke() },
+                        onToggleSplit = { onToggleSplit?.invoke() },
                         onClose = { hide() },
                     )
                 }
@@ -113,10 +121,14 @@ class OneHandedMenuOverlayView : FrameLayout {
     fun show(
         mode: OneHandedMode,
         keyboardHeight: Int,
+        isSplitEligible: Boolean = false,
+        isSplitActive: Boolean = false,
     ) {
         if (keyboardHeight <= 0) return
         layoutParams = layoutParams.apply { height = keyboardHeight }
         currentMode.value = mode
+        this.isSplitEligible.value = isSplitEligible
+        this.isSplitActive.value = isSplitActive
         refreshTrigger.intValue++
         visibility = VISIBLE
     }
@@ -127,16 +139,19 @@ class OneHandedMenuOverlayView : FrameLayout {
 }
 
 /**
- * Dismiss / Left / Right. The docked side is highlighted (none at full width); Dismiss never is.
- * No Normal item: the toolbar-button tap or the side panel's restore returns to full width.
- * Mirrors iOS `OneHandedModeCallout`.
+ * Dismiss / (Split when eligible) / Left / Right. The docked side (or Split) is highlighted;
+ * Dismiss never is. No Normal item: the toolbar-button tap or the side panel's restore returns
+ * to full width (or Split when enabled on a foldable). Mirrors iOS `OneHandedModeCallout`.
  */
 @Composable
 private fun OneHandedMenuContent(
     currentMode: OneHandedMode,
+    isSplitEligible: Boolean,
+    isSplitActive: Boolean,
     appearance: KeyboardOverlayAppearance,
     onSelectMode: (OneHandedMode) -> Unit,
     onSelectDismiss: () -> Unit,
+    onToggleSplit: () -> Unit,
     onClose: () -> Unit,
 ) {
     val shape = RoundedCornerShape(12.dp)
@@ -156,6 +171,9 @@ private fun OneHandedMenuContent(
             horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             MenuCell(KeyboardToolbarAction.DISMISS.iconRes, L10n.keyboardDismissKeyboard, appearance, isSelected = false, onSelectDismiss)
+            if (isSplitEligible) {
+                MenuCell(R.drawable.ic_keyboard_split, L10n.keyboardSplitKeyboard, appearance, isSelected = isSplitActive, onToggleSplit)
+            }
             ModeCell(OneHandedMode.LEFT, KeyboardToolbarAction.LEFT.iconRes, L10n.keyboardOneHandedLeft, currentMode, appearance, onSelectMode)
             ModeCell(OneHandedMode.RIGHT, KeyboardToolbarAction.RIGHT.iconRes, L10n.keyboardOneHandedRight, currentMode, appearance, onSelectMode)
         }

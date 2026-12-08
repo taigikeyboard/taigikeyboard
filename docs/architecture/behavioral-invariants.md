@@ -78,6 +78,7 @@ The cross-platform behavior contract every Rust slice and platform change must p
 61. [On macOS an activation makes a session eligible; a delivered key makes it the owner](#61--on-macos-an-activation-makes-a-session-eligible-a-delivered-key-makes-it-the-owner)
 62. [Telex writes tone 6 on `z`; `c` → `ts` / `ch` and `f` → `-` are their own opt-in settings](#62--telex-writes-tone-6-on-z-c--ts--ch-and-f----are-their-own-opt-in-settings)
 63. [A custom long-press list types the board's full-width forms under full-width punctuation](#63--a-custom-long-press-list-types-the-boards-full-width-forms-under-full-width-punctuation)
+64. [Split keyboard on wide mobile screens follows shared geometry, row-splitting, and precedence rules](#64--split-keyboard-on-wide-mobile-screens-follows-shared-geometry-row-splitting-and-precedence-rules)
 - [Change protocol](#change-protocol) · [Cross-references](#cross-references)
 
 ---
@@ -1422,6 +1423,42 @@ A custom layout's own long-press list (mobile, TL / POJ letter page) follows the
 iOS `CustomLayout.typedCallouts` (called from `TaigiCallouts.taigiCalloutActions`); Android `CustomLayoutTables.applyCallouts(…, isFullWidthPunctuation)`.
 
 **Tests**: iOS `CustomLayoutTests.testCallouts_fullWidthPunctuationTypesTheBoardsForm`; Android `CustomLayoutCalloutsTest` `full-width punctuation types each entry in the board's form`.
+
+---
+
+## §64 — Split keyboard on wide mobile screens follows shared geometry, row-splitting, and precedence rules
+
+On foldable inner screens, tablets, and other wide screens, both mobile apps split the key area around a dead center gap so thumbs can reach both halves (`docs/contributing/cross-platform-alignment.md` §3 records intentional platform-specific extensions such as Android hinge clearance and iOS's transient manual split).
+
+### `INVARIANT_split_keyboard_eligibility`
+
+- **Automatic split threshold**: keys split automatically when the keyboard container is at least `600` dp/pt wide (`MIN_SPLIT_CONTAINER_WIDTH_DP` / `minimumKeyboardWidth`) and the screen's smallest side is at least `600` dp/pt (`LARGE_SCREEN_SW_DP` / `minimumScreenSmallestSide`), or on Android when a vertical `FoldingFeature` is present (`containerWidth >= 600` dp). Phones in portrait and landscape never auto-split.
+- **Shared setting**: stored under `keyboard__split_keyboard_enabled` (`PreferenceKeys.SPLIT_KEYBOARD_ENABLED` / `SharedSettings.isSplitKeyboardEnabledKey`), defaults to `true`, and resets to `true` on settings reset. Host Settings always shows the toggle; the in-keyboard settings panel shows it only where the live window can auto-split.
+
+**Scope**: iOS `ios/Sources/TaigiKeyboard/Layout/SplitKeyboardTrigger.swift`, `ios/Sources/TaigiKeyboard/Settings/SharedSettings.swift`; Android `android/app/src/main/java/com/siansiansu/taigikeyboard/ime/text/keyboard/SplitKeyboardLayout.kt`, `android/app/src/main/java/com/siansiansu/taigikeyboard/ime/settings/PreferenceKeys.kt`.
+
+### `INVARIANT_split_keyboard_gap_geometry`
+
+- **Automatic gap math**: `gap = max(18% of width, 96, width - 2 * 300)` clamped so each half keeps at least `180` dp/pt (else unified full-width rows). Android additionally enforces vertical-hinge clearance (`foldWidth + 2 * 12` dp) and falls back to unified rows rather than placing keys over the hinge if clearing it would shrink either half below `180` dp.
+- **Orientation-independent split key ratios**: over a `0.1` letter slot, Shift / Backspace = `1.2`, bottom-row system keys = `0.95`, Return = `1.2`, 文/A = `1.2` (`SPLIT_*` in `KeyboardLayoutSolver.kt` / `SplitKeyboardLayout.swift`).
+- **Row-splitting rules**: a `SPACE` key at `spaceIndex <= max(ceil(count / 2), 4)` (`MIN_SPACE_REPEAT_INDEX` / `minimumSpaceRepeatIndex`) repeats at the inner edge of both halves (covering 6-key URL/email bottom rows); an odd-length non-`SPACE` row of at least 3 keys repeats its center key in both halves (`a s d f g | g h j k l`, `⇧ z x c v | v b n m ⌫`, and 9-key symbol rows); even rows and TPS's late-`SPACE` bottom row (`spaceIndex` 6 or 7) break cleanly at `ceil(count / 2)` with no duplication. The center gap accepts no key press.
+
+**Scope**: iOS `ios/Sources/TaigiKeyboard/Layout/SplitKeyboardLayout.swift`, `ios/Sources/TaigiKeyboard/Layout/LayoutConverter.swift`; Android `android/app/src/main/java/com/siansiansu/taigikeyboard/ime/text/keyboard/SplitKeyboardLayout.kt`, `android/app/src/main/java/com/siansiansu/taigikeyboard/ime/text/keyboard/KeyboardLayoutSolver.kt`, `android/app/src/main/java/com/siansiansu/taigikeyboard/ime/text/keyboard/KeyboardLayout.kt`.
+
+### `INVARIANT_split_keyboard_one_handed_precedence`
+
+- Active `OneHandedMode` (`.left` / `.right` / `LEFT` / `RIGHT`) keeps the keyboard unified and docked without clearing `keyboard__split_keyboard_enabled` (and ends any transient iOS manual split).
+- Tapping `Split` in the toolbar keyboard callout while in one-handed mode exits one-handed mode and activates split; tapping `Split` while already split turns split off.
+
+**Scope**: iOS `ios/Sources/TaigiKeyboard/Layout/SplitKeyboardTrigger.swift`, `ios/Sources/TaigiKeyboard/KeyboardExtension/KeyboardViewController+SplitKeyboard.swift`; Android `android/app/src/main/java/com/siansiansu/taigikeyboard/ime/text/keyboard/SplitKeyboardLayout.kt`, `android/app/src/main/java/com/siansiansu/taigikeyboard/ime/text/smartbar/ToolbarManager.kt`.
+
+### `INVARIANT_split_keyboard_splittable_pages`
+
+- Only the letter page and the two symbol pages split (`CHARACTERS`, `SYMBOLS`, `SYMBOLS2` on Android; `.alphabetic`, `.numeric`, `.symbolic` on iOS). Emoji, numeric/phone pads, clipboard, and theme/layout previews stay whole, and the toolbar callout omits `Split` on non-splittable pages.
+
+**Scope**: iOS `ios/Sources/TaigiKeyboard/Layout/CustomLayoutService.swift`; Android `android/app/src/main/java/com/siansiansu/taigikeyboard/ime/text/keyboard/SplitKeyboardLayout.kt`, `android/app/src/main/java/com/siansiansu/taigikeyboard/ime/text/TextInputManager.kt`.
+
+**Tests**: iOS `ios/TaigiKeyboardTests/SplitKeyboardTests.swift`, `ios/TaigiKeyboardTests/SettingsKeyTests.swift`; Android `android/app/src/test/java/com/siansiansu/taigikeyboard/ime/text/keyboard/SplitKeyboardLayoutTest.kt`, `android/app/src/test/java/com/siansiansu/taigikeyboard/ime/text/keyboard/KeyboardLayoutSolverTest.kt`.
 
 ---
 

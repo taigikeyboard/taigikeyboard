@@ -19,12 +19,17 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
@@ -71,10 +76,14 @@ fun KeyboardImeRoot(
     onHeightFactorChanged: (Float) -> Unit,
     prefs: PrefHelper,
     onOneHandedModeSelected: (OneHandedMode) -> Unit,
+    verticalFoldFlow: StateFlow<VerticalFoldBounds?>,
 ) {
     val uiState by uiStateFlow.collectAsState()
     val oneHandedModeFlow = remember(prefs) { prefs.observeOneHandedMode() }
     val oneHandedMode by oneHandedModeFlow.collectAsState(initial = prefs.oneHandedMode)
+    val splitEnabledFlow = remember(prefs) { prefs.observeSplitKeyboardEnabled() }
+    val isSplitKeyboardEnabled by splitEnabledFlow.collectAsState(initial = prefs.isSplitKeyboardEnabled)
+    val verticalFold by verticalFoldFlow.collectAsState()
     val activeLayout = uiState.layouts[uiState.activeMode]
     val appearance = uiState.appearance
 
@@ -99,6 +108,9 @@ fun KeyboardImeRoot(
                         coordinator = coordinator,
                         popupHost = popupHost,
                         onHeightFactorChanged = onHeightFactorChanged,
+                        oneHandedMode = oneHandedMode,
+                        isSplitKeyboardEnabled = isSplitKeyboardEnabled,
+                        verticalFold = verticalFold,
                         modifier = keyAreaModifier,
                     )
                 }
@@ -115,32 +127,77 @@ private fun KeyboardSurface(
     coordinator: KeyTouchCoordinator,
     popupHost: PopupHost,
     onHeightFactorChanged: (Float) -> Unit,
+    oneHandedMode: OneHandedMode,
+    isSplitKeyboardEnabled: Boolean,
+    verticalFold: VerticalFoldBounds?,
     modifier: Modifier = Modifier,
 ) {
     val resources = LocalResources.current
+    val configuration = LocalConfiguration.current
+    val density = LocalDensity.current.density
     val isLandscape = isLandscape()
     val baseKeyHeight = remember(resources) { resources.getDimension(R.dimen.key_height) }
     val keyMarginH = remember(resources) { resources.getDimensionPixelSize(R.dimen.key_marginH) }
     val keyMarginV = remember(resources) { resources.getDimensionPixelSize(R.dimen.key_marginV) }
 
-    BoxWithConstraints(modifier = modifier) {
+    var containerWindowLeftPx by remember { mutableIntStateOf(0) }
+
+    BoxWithConstraints(
+        modifier =
+            modifier.onGloballyPositioned { coords ->
+                val leftPx = coords.positionInWindow().x.roundToInt()
+                if (leftPx != containerWindowLeftPx) containerWindowLeftPx = leftPx
+            },
+    ) {
         val containerWidth = constraints.maxWidth
-        val keyDimensions = remember(
+        val splitSpec = remember(
             containerWidth,
+            containerWindowLeftPx,
+            density,
+            configuration.smallestScreenWidthDp,
+            verticalFold,
+            isSplitKeyboardEnabled,
+            oneHandedMode,
+            layout.mode,
+        ) {
+            SplitKeyboardPolicy.resolveSplitSpec(
+                containerWidthPx = containerWidth,
+                density = density,
+                smallestScreenWidthDp = configuration.smallestScreenWidthDp,
+                verticalFold = verticalFold,
+                isSplitEnabled = isSplitKeyboardEnabled,
+                oneHandedMode = oneHandedMode,
+                mode = layout.mode,
+                containerWindowLeftPx = containerWindowLeftPx,
+            )
+        }
+        val isSplit = splitSpec != null
+        val solverWidth = splitSpec?.effectiveKeyAreaWidth ?: containerWidth
+        val compactLandscapeHeight = SplitKeyboardPolicy.useCompactLandscapeHeight(
+            isLandscape = isLandscape,
+            isSplit = isSplit,
+            screenHeightDp = configuration.screenHeightDp,
+        )
+        val keyDimensions = remember(
+            solverWidth,
             keyMarginH,
             keyMarginV,
             baseKeyHeight,
             isLandscape,
+            compactLandscapeHeight,
+            isSplit,
             appearance.keyHeightScale,
         ) {
             KeyboardLayoutSolver.solveKeyDimensions(
                 KeyDimensionsInput(
-                    containerWidth = containerWidth,
+                    containerWidth = solverWidth,
                     keyMarginH = keyMarginH,
                     keyMarginV = keyMarginV,
                     baseKeyHeight = baseKeyHeight,
                     isLandscape = isLandscape,
                     keyHeightScale = appearance.keyHeightScale,
+                    isSplit = isSplit,
+                    compactLandscapeHeight = compactLandscapeHeight,
                 ),
             )
         }
@@ -154,6 +211,7 @@ private fun KeyboardSurface(
             keyVariation = keyVariation,
             coordinator = coordinator,
             popupHost = popupHost,
+            splitSpec = splitSpec,
         )
     }
 }

@@ -77,7 +77,7 @@ enum SplitKeyboardLayout {
     static let minimumSpaceRepeatIndex = 4
 
     /// The two halves of `row`. Mirrors Android `SplitKeyboardPolicy.splitRow`, and Apple's own
-    /// split keyboard on iPad:
+    /// split keyboard on the book-style foldable iPhone (iOS 27.1):
     /// - A space bar at or before the midpoint (`(count + 1) / 2`, or index 4 on a shorter row)
     ///   repeats at the inner edge of both halves, so either thumb reaches it.
     /// - A row of an odd number (at least 3) of keys and no space bar repeats its center key in

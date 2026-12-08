@@ -82,6 +82,12 @@ class SmartbarManager(
     /** Current laid-out keyboard height (smartbar + keyboard body incl. its nav-bar padding). */
     var keyboardHeightProvider: () -> Int = { 0 }
 
+    /** True when the live IME window and active keyboard mode support split layout. */
+    var canSplitCurrentModeProvider: () -> Boolean = { false }
+
+    /** True when the live IME window supports split layout in character/symbol modes. */
+    var canSplitWindowProvider: () -> Boolean = { false }
+
     // EFFECTIVE script-flag cache (avoid DataStore async write timing issues). Holds the
     // derived Hanji-first flag (stored AND mode != ROMAN_ONLY); every strip /
     // overlay / layout reader goes through these, never the stored prefs.
@@ -145,6 +151,8 @@ class SmartbarManager(
                 textInputManager.onKeyboardLayoutTypeChanged(newLayoutType)
             },
             getKeyboardHeight = { keyboardHeightProvider() },
+            canSplitCurrentMode = { canSplitCurrentModeProvider() },
+            canSplitWindow = { canSplitWindowProvider() },
         )
 
     private val candidateClickHandler =
@@ -198,6 +206,12 @@ class SmartbarManager(
     fun selectOneHandedMode(mode: OneHandedMode) = toolbarManager.selectOneHandedMode(mode)
 
     fun refreshKeyboardButton(resolver: StringResolver) = toolbarManager.refreshKeyboardButton(resolver)
+
+    /** Dismisses overlays that snapshot split eligibility and window height when geometry or fold state changes. */
+    fun onSplitEligibilityMaybeChanged() {
+        oneHandedMenuOverlayView?.hide()
+        settingsSelectionOverlayView?.hide()
+    }
 
     val preferredContainer: SmartbarContainer get() = toolbarManager.preferredContainer
 
@@ -311,6 +325,7 @@ class SmartbarManager(
         oneHandedMenuOverlayView = overlayView
         overlayView.onSelectMode = { mode -> toolbarManager.selectOneHandedMode(mode) }
         overlayView.onSelectDismiss = { toolbarManager.selectDismissToolbarAction() }
+        overlayView.onToggleSplit = { toolbarManager.toggleSplitKeyboard() }
     }
 
     fun registerSettingsSelectionOverlayView(overlayView: SettingsSelectionOverlayView) {

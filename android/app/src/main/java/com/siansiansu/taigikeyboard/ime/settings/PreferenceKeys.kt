@@ -89,6 +89,10 @@ object PreferenceKeys {
     // Raw values = OneHandedMode / KeyboardToolbarAction storageValue (shared with iOS).
     val ONE_HANDED_MODE = stringPreferencesKey("keyboard__one_handed_mode")
     val KEYBOARD_TOOLBAR_ACTION = stringPreferencesKey("keyboard__toolbar_keyboard_action")
+
+    // CROSS-PLATFORM INVARIANT — mirrors iOS SharedSettings.isSplitKeyboardEnabledKey (same key
+    // string and default true). Drift causes silent divergence.
+    val SPLIT_KEYBOARD_ENABLED = booleanPreferencesKey("keyboard__split_keyboard_enabled")
     val GLOBE_KEY_ENABLED = booleanPreferencesKey("keyboard__globe_key_enabled")
     val SOUND_FEEDBACK_ENABLED = booleanPreferencesKey("keyboard__sound_feedback_enabled")
     val VIBRATION_FEEDBACK_ENABLED = booleanPreferencesKey("keyboard__vibration_feedback_enabled")
