@@ -135,15 +135,13 @@ struct OneHandedSidePanel: View {
 /// keeps the full offered width; `.off` lays the content out as if the layout were not there.
 /// A `Layout`, not a `GeometryReader`: it takes its content's height, where a GeometryReader would
 /// take all the height offered (the whole toolbar slot).
+///
+/// `.left` / `.right` are the leading / trailing edge, like KeyboardKit's `Keyboard.DockEdge` the
+/// key rows dock to and the side panel's alignment: the layout keeps SwiftUI's default
+/// `layoutDirectionBehavior` (it mirrors), so under a right-to-left layout direction the bar
+/// still sits over the keys.
 struct OneHandedDockLayout: Layout {
     let mode: OneHandedMode
-
-    /// `.left` / `.right` are physical edges, like KeyboardKit's `Keyboard.DockEdge` cases the
-    /// key rows dock to, so the layout never mirrors under a right-to-left layout direction
-    /// (a `Layout` mirrors by default).
-    static var layoutDirectionBehavior: LayoutDirectionBehavior {
-        .fixed
-    }
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache _: inout ()) -> CGSize {
         guard mode != .off, let width = proposal.width, width.isFinite else {

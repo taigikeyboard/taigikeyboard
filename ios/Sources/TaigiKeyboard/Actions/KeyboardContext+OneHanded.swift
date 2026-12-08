@@ -1,7 +1,8 @@
 import KeyboardKit
 
 extension OneHandedMode {
-    /// KeyboardKit dock edge that narrows the key rows to 80%; `nil` keeps full width.
+    /// KeyboardKit dock edge that narrows the key rows to 80%; `nil` keeps full width. Its `.left` /
+    /// `.right` are the leading / trailing edge, so they swap sides under a right-to-left layout.
     var dockEdge: Keyboard.DockEdge? {
         switch self {
         case .off: nil
