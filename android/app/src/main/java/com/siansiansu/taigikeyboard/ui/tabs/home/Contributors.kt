@@ -16,6 +16,7 @@ val contributors =
         Contributor("siansiansu", R.drawable.contributor_siansiansu),
         Contributor("madmaxieee", R.drawable.contributor_madmaxieee),
         Contributor("luke871016", R.drawable.contributor_luke871016),
+        Contributor("xerothermic", R.drawable.contributor_xerothermic),
         Contributor("kisaragi-hiu", R.drawable.contributor_kisaragi_hiu),
         Contributor("MiaShopgal", R.drawable.contributor_miashopgal),
     )
