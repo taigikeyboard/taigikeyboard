@@ -7,7 +7,7 @@ import XCTest
 /// the gap geometry and row rules (`SplitKeyboardLayout`), the key widths of a half, when the
 /// window splits by itself, the split forced from the callout and one-handed precedence
 /// (`SplitKeyboardTrigger`), which pages split (`CustomLayoutService.isSplittable`), the split
-/// key ratios, the inner hit zones and the rows `LayoutConverter` builds. The setting's storage is
+/// key ratios and the rows `LayoutConverter` builds. The setting's storage is
 /// in `SettingsKeyTests`.
 final class SplitKeyboardTests: XCTestCase {
     private typealias Metrics = SplitKeyboardTrigger.Metrics
@@ -335,34 +335,35 @@ final class SplitKeyboardTests: XCTestCase {
         )
     }
 
-    func testHalves_nineKeyHomeRow_breaksAfterG() {
-        assertHalves(of: TaigiLayouts.Alphabetic.qwerty_TL_iPhone[2], left: chars("asdfg"), right: chars("hjkl"))
+    /// Apple's split keyboard and Android's both show the center key of an odd row in both halves.
+    func testHalves_nineKeyHomeRow_repeatsG() {
+        assertHalves(of: TaigiLayouts.Alphabetic.qwerty_TL_iPhone[2], left: chars("asdfg"), right: chars("ghjkl"))
     }
 
-    func testHalves_nineKeyShiftRow_breaksAfterV() {
+    func testHalves_nineKeyShiftRow_repeatsV() {
         assertHalves(
             of: TaigiLayouts.Alphabetic.qwerty_TL_iPhone[3],
             left: [.shift] + chars("zxcv"),
-            right: chars("bnm") + [.backspace],
+            right: chars("vbnm") + [.backspace],
         )
         // PhahTaigi: `v` sits in the same place.
         assertHalves(
             of: TaigiLayouts.Alphabetic.phahTaigi_iPhone[3],
             left: [.shift, .char(",", fullWidth: "，"), .char(".", fullWidth: "。"), .char("c"), .char("v")],
-            right: chars("bnm") + [.backspace],
+            right: chars("vbnm") + [.backspace],
         )
     }
 
-    func testHalves_nineKeySymbolRows_giveTheCenterKeyToTheLeft() {
+    func testHalves_nineKeySymbolRows_repeatTheCenterKey() {
         assertHalves(
             of: TaigiLayouts.Numeric.iPhone[3],
             left: [.symbolic, .char(".", fullWidth: "。"), .char(",", fullWidth: "，"), .char("?", fullWidth: "？"), .char("!", fullWidth: "！")],
-            right: [.char("*"), .char("+"), .char("@"), .backspace],
+            right: [.char("!", fullWidth: "！"), .char("*"), .char("+"), .char("@"), .backspace],
         )
         assertHalves(
             of: TaigiLayouts.Symbolic.iPhone[3],
             left: [.numeric, .char("±"), .char("×"), .char("÷"), .char("≠")],
-            right: [.char("≈"), .char("∞"), .char("√"), .backspace],
+            right: [.char("≠"), .char("≈"), .char("∞"), .char("√"), .backspace],
         )
     }
 
@@ -439,12 +440,12 @@ final class SplitKeyboardTests: XCTestCase {
         // One key: nothing to repeat.
         assertHalves(of: chars("x"), left: chars("x"), right: [])
         assertHalves(of: chars("ab"), left: chars("a"), right: chars("b"))
-        // An odd row gives its extra key to the left half; nothing repeats.
-        assertHalves(of: chars("abc"), left: chars("ab"), right: chars("c"))
+        // Three keys is the shortest odd row that repeats its center.
+        assertHalves(of: chars("abc"), left: chars("ab"), right: chars("bc"))
     }
 
-    /// Every built-in page: no key is lost or moved; at most the space bar repeats, at the inner
-    /// edge of both halves.
+    /// Every built-in page: no key is lost or moved; at most one key (the space bar or the
+    /// center key) repeats, at the inner edge of both halves.
     func testHalves_everyBuiltInRow_keepsItsKeysInOrder() {
         for (name, _, rows) in Self.builtInPages {
             for (index, row) in rows.enumerated() {
@@ -453,8 +454,7 @@ final class SplitKeyboardTests: XCTestCase {
                 XCTAssertFalse(left.isEmpty, label)
                 XCTAssertFalse(right.isEmpty, label)
                 if left + right != row {
-                    XCTAssertEqual(left.last, .space, label)
-                    XCTAssertEqual(right.first, .space, label)
+                    XCTAssertEqual(left.last, right.first, label)
                     XCTAssertEqual(left + right.dropFirst(), row, label)
                 }
             }
@@ -562,54 +562,26 @@ final class SplitKeyboardTests: XCTestCase {
         }
     }
 
-    // MARK: - Inner hit zones
-
-    func testInnerHitZones_onlyBetweenTwoCharacterKeys() {
-        XCTAssertTrue(SplitKeyboardLayout.hasInnerHitZones(left: chars("asdfg"), right: chars("hjkl")))
-        XCTAssertTrue(SplitKeyboardLayout.hasInnerHitZones(left: [.shift] + chars("zxcv"), right: chars("bnm") + [.backspace]))
-        XCTAssertFalse(SplitKeyboardLayout.hasInnerHitZones(left: [.numeric, .space], right: [.space, .return]))
-        XCTAssertFalse(SplitKeyboardLayout.hasInnerHitZones(left: chars("a"), right: []))
-    }
-
-    func testInnerHitZoneWidth_halfALetterKeyCappedAtAQuarterOfTheGap() {
-        XCTAssertEqual(SplitKeyboardLayout.innerHitZoneWidth(letterWidth: 0.08, gapWidth: 0.2), 0.04, accuracy: 1e-9)
-        // A narrow manual gap: the two zones leave its middle half empty.
-        XCTAssertEqual(SplitKeyboardLayout.innerHitZoneWidth(letterWidth: 0.08, gapWidth: 0.12), 0.03, accuracy: 1e-9)
-    }
-
-    func testInnerHitZoneAction_typesItsCharacterOnly() {
-        XCTAssertEqual(LayoutConverter.innerHitZoneCharacter(of: LayoutConverter.innerHitZoneAction(typing: "g")), "g")
-        XCTAssertEqual(LayoutConverter.innerHitZoneCharacter(of: LayoutConverter.innerHitZoneAction(typing: "，")), "，")
-        XCTAssertNil(LayoutConverter.innerHitZoneCharacter(of: .custom(named: "translate")))
-        XCTAssertNil(LayoutConverter.innerHitZoneCharacter(of: .custom(named: LayoutConverter.innerHitZoneActionPrefix)))
-        XCTAssertNil(LayoutConverter.innerHitZoneCharacter(of: .character("g")))
-    }
-
     // MARK: - Converted rows
 
     @MainActor
-    func testConvert_oddLetterRow_putsInnerHitZonesInTheGap() {
+    func testConvert_oddLetterRow_repeatsTheCenterKeyAroundAnEmptyGap() {
         let row = splitConverter(gapFraction: 0.2).convert([chars("asdfghjkl")]).itemRows[0]
-        let letterActions = "asdfghjkl".map { KeyboardAction.character(String($0)) }
-        XCTAssertEqual(
-            row.map(\.action),
-            Array(letterActions[..<5]) + [
-                LayoutConverter.innerHitZoneAction(typing: "h"),
-                .none,
-                LayoutConverter.innerHitZoneAction(typing: "g"),
-            ] + Array(letterActions[5...]),
-        )
+        let left: [KeyboardAction] = "asdfg".map { .character(String($0)) }
+        let right: [KeyboardAction] = "ghjkl".map { .character(String($0)) }
+        // `g` in both halves, nothing but the empty gap between them.
+        XCTAssertEqual(row.map(\.action), left + [KeyboardAction.none] + right)
         let shares = row.map(share)
         XCTAssertEqual(shares.reduce(0, +), 1, accuracy: 1e-9)
-        // Half a letter key each (0.4 / 5 = 0.08 a letter), the gap's middle keeps the rest.
-        XCTAssertEqual(shares[5], 0.04, accuracy: 1e-9)
-        XCTAssertEqual(shares[7], 0.04, accuracy: 1e-9)
-        // The gap is 0.2 plus the right half's slack of one letter key (0.08).
-        XCTAssertEqual(shares[6], 0.28 - 2 * 0.04, accuracy: 1e-9)
+        // Two full halves of five letters (0.4 / 5 = 0.08 a letter): the gap is just its 0.2.
+        for index in [0, 4, 6, 10] {
+            XCTAssertEqual(shares[index], 0.08, accuracy: 1e-9)
+        }
+        XCTAssertEqual(shares[5], 0.2, accuracy: 1e-9)
     }
 
     @MainActor
-    func testConvert_bottomRow_repeatsTheSpaceBarWithoutHitZones() {
+    func testConvert_bottomRow_repeatsTheSpaceBar() {
         let row = splitConverter(gapFraction: 0.2).convert([[.numeric, .emoji, .space, .return]]).itemRows[0]
         XCTAssertEqual(row.map(\.action), [.keyboardType(.numeric), .keyboardType(.emojis), .space, .none, .space, .primary(.return)])
         XCTAssertEqual(row.map(share).reduce(0, +), 1, accuracy: 1e-9)

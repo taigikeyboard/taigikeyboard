@@ -376,8 +376,7 @@ struct TaigiKeyboardView: View {
                 let spaceBarFrame = SpaceBarFrameReporter(
                     isSpaceBar: activeFlickSurface != nil && params.item.action == .space,
                 )
-                if borderWidth > 0, params.item.action != .none,
-                   LayoutConverter.innerHitZoneCharacter(of: params.item.action) == nil {
+                if borderWidth > 0, params.item.action != .none {
                     // Border follows the key text color (role-first → adaptive
                     // Color(.label) when the theme leaves keyTextColor nil), so the
                     // The Outlined family's outline stays visible on both light and adaptive-dark
@@ -462,14 +461,6 @@ struct TaigiKeyboardView: View {
             // the theme's shadow below would draw a key there.
             guard params.action != .none else { return params.standardStyle() }
             var style = params.standardStyle()
-            // A split row's inner hit zone types a key but shows nothing, pressed or not.
-            if LayoutConverter.innerHitZoneCharacter(of: params.action) != nil {
-                style.backgroundColor = .clear
-                style.background = .color(.clear)
-                style.foregroundColor = .clear
-                style.shadow = .noShadow
-                return style
-            }
             style.keyboardFont = p.font.buttonKeyboardFont(for: params.action)
             style.cornerRadius = p.settings.keyCornerRadius
 

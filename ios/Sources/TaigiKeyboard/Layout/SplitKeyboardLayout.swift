@@ -1,8 +1,7 @@
 // Split keyboard geometry: how wide the empty gap between the halves is, where each key row
 // breaks, and how wide each key of a half is. LayoutConverter builds the rows; this file only
-// decides, and where a split row's invisible inner hit zones go. Mirrors Android
-// `SplitKeyboardPolicy` (gap and row rules) except the odd-row center-key repeat (`halves(of:)`),
-// and without the hinge clearance, on purpose (`SplitKeyboardTrigger`): on the one foldable iPhone so far the keyboard spans the
+// decides. Mirrors Android `SplitKeyboardPolicy` (gap and row rules) without the hinge clearance,
+// on purpose (`SplitKeyboardTrigger`): on the one foldable iPhone so far the keyboard spans the
 // inner screen, so the centred gap (96 pt and up) already covers the crease. Android's clearance
 // (fold width + 2 × 12 dp, halves kept off the fold) is only needed for a fold away from the
 // keyboard's centre; revisit with iOS 27.1's `.division` reserved region if that ever happens.
@@ -77,43 +76,27 @@ enum SplitKeyboardLayout {
     /// `.emailAddress` field, PhahTaigi / MOE1 with the globe key and no 文 key) still repeats it.
     static let minimumSpaceRepeatIndex = 4
 
-    /// The two halves of `row`:
+    /// The two halves of `row`. Mirrors Android `SplitKeyboardPolicy.splitRow`, and Apple's own
+    /// split keyboard on iPad:
     /// - A space bar at or before the midpoint (`(count + 1) / 2`, or index 4 on a shorter row)
-    ///   repeats at the inner edge of both halves, so either thumb reaches it. As on Android.
-    /// - Any other row breaks at the midpoint with nothing repeated; an odd row gives its extra
-    ///   key to the left half (`a s d f g | h j k l`, `⇧ z x c v | b n m ⌫`). Android repeats the
-    ///   center key (`g`, `v`) in both halves instead; iOS leaves the halves' inner keys single
-    ///   and gives each an invisible hit zone in the gap (`innerHitZoneWidth`), so the far thumb
-    ///   still reaches it without the keyboard showing a key twice.
+    ///   repeats at the inner edge of both halves, so either thumb reaches it.
+    /// - A row of an odd number (at least 3) of keys and no space bar repeats its center key in
+    ///   both halves, so either thumb reaches it: `a s d f g | g h j k l` on the 9-key home rows,
+    ///   `⇧ z x c v | v b n m ⌫` on the 9-key Shift–Backspace rows, the center key of the 9-key
+    ///   symbol rows.
+    /// - Any other row (even rows, and TPS's bottom row with its space bar after the midpoint)
+    ///   breaks at the midpoint with nothing repeated.
     static func halves(of row: [KeyDef]) -> (left: [KeyDef], right: [KeyDef]) {
         guard !row.isEmpty else { return ([], []) }
         let midSplit = (row.count + 1) / 2
-        if let spaceIndex = row.firstIndex(of: .space), spaceIndex <= max(midSplit, minimumSpaceRepeatIndex) {
+        let spaceIndex = row.firstIndex(of: .space)
+        if let spaceIndex, spaceIndex <= max(midSplit, minimumSpaceRepeatIndex) {
             return (Array(row[...spaceIndex]), Array(row[spaceIndex...]))
         }
+        if spaceIndex == nil, row.count >= 3, row.count % 2 == 1 {
+            return (Array(row[..<midSplit]), Array(row[(midSplit - 1)...]))
+        }
         return (Array(row[..<midSplit]), Array(row[midSplit...]))
-    }
-
-    // MARK: - Inner hit zones
-
-    /// Width of an inner hit zone, in letter keys, and the most of the gap one may take: two
-    /// zones never cover more than half the gap, so its middle stays empty.
-    static let innerHitZoneLetters: CGFloat = 0.5
-    static let innerHitZoneMaximumGapShare: CGFloat = 0.25
-
-    /// Whether a split row gets inner hit zones: both halves end on a character key at the gap
-    /// (a repeated space bar already sits on both sides).
-    static func hasInnerHitZones(left: [KeyDef], right: [KeyDef]) -> Bool {
-        guard case .char = left.last, case .char = right.first else { return false }
-        return true
-    }
-
-    /// Width of each of a row's two inner hit zones, in the unit of `letterWidth` and `gapWidth`:
-    /// half a letter key, capped at a quarter of the gap. The zone beside the left half types the
-    /// right half's first key and the zone beside the right half the left half's last key, so a
-    /// thumb that reaches past its own half types the key it was reaching for.
-    static func innerHitZoneWidth(letterWidth: CGFloat, gapWidth: CGFloat) -> CGFloat {
-        max(0, min(letterWidth * innerHitZoneLetters, gapWidth * innerHitZoneMaximumGapShare))
     }
 
     // MARK: - Key widths
@@ -123,7 +106,8 @@ enum SplitKeyboardLayout {
         /// Scales with the letter width and never shrinks: a character key is 1. Keeps the
         /// letter keys the same width on every row and in both halves.
         case letters(CGFloat)
-        /// A function key's split width (`keySize(for:)`). Shrinks to fit when its half is full.
+        /// A function key's split width (`keySize(for:)`). Shrinks to fit when its half is full,
+        /// like the Shift key beside the repeated `v`.
         case fixed(CGFloat)
         /// A space bar: takes what its half leaves.
         case flexible

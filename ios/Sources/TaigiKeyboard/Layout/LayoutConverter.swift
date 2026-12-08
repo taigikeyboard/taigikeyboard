@@ -42,8 +42,6 @@ struct LayoutConverter {
     /// Split rows: left half, the gap, right half. Every key gets an explicit share of the row
     /// (`SplitKeyboardLayout.widths`), so both halves are the same width and the letter keys the
     /// same size on every row; KeyboardKit's input-key width (the narrowest row's) plays no part.
-    /// A row whose halves end on character keys at the gap gets an invisible hit zone at each
-    /// inner edge (`SplitKeyboardLayout.innerHitZoneWidth`).
     private func splitItemRows(
         _ rows: [[KeyDef]],
         gapFraction: CGFloat,
@@ -68,47 +66,9 @@ struct LayoutConverter {
                 createItem(from: keyDef, width: .percentage(width), typesFullWidth: typesFullWidth)
             }
             // A half that is not full leaves its room on the inner side: the gap takes it.
-            let gapWidth = gapFraction + left.slack + right.slack
-            guard SplitKeyboardLayout.hasInnerHitZones(left: half.left, right: half.right),
-                  let lastLeft = half.left.last, let firstRight = half.right.first
-            else {
-                return leftItems + [splitGapItem(fraction: gapWidth)] + rightItems
-            }
-            let zoneWidth = SplitKeyboardLayout.innerHitZoneWidth(letterWidth: letterWidth, gapWidth: gapWidth)
-            let gap = [
-                innerHitZoneItem(typing: firstRight, width: zoneWidth, typesFullWidth: typesFullWidth),
-                splitGapItem(fraction: gapWidth - 2 * zoneWidth),
-                innerHitZoneItem(typing: lastLeft, width: zoneWidth, typesFullWidth: typesFullWidth),
-            ]
-            return leftItems + gap + rightItems
+            let gap = splitGapItem(fraction: gapFraction + left.slack + right.slack)
+            return leftItems + [gap] + rightItems
         }
-    }
-
-    // MARK: - Inner hit zones
-
-    /// Prefix of the custom action an inner hit zone sends; the character it types follows.
-    static let innerHitZoneActionPrefix = "splitInnerHitZone:"
-
-    /// The action of an invisible zone in the gap that types `character`.
-    static func innerHitZoneAction(typing character: String) -> KeyboardAction {
-        .custom(named: innerHitZoneActionPrefix + character)
-    }
-
-    /// The character an inner hit zone's action types, or nil for any other action.
-    /// `ActionHandler` types it as that character; the key style and content draw nothing.
-    static func innerHitZoneCharacter(of action: KeyboardAction) -> String? {
-        guard case let .custom(name) = action, name.hasPrefix(innerHitZoneActionPrefix) else { return nil }
-        let character = String(name.dropFirst(innerHitZoneActionPrefix.count))
-        return character.isEmpty ? nil : character
-    }
-
-    /// An invisible zone at the inner edge of a half that types `keyDef` (a character key of the
-    /// other half), with the character it types there (its full-width form when `typesFullWidth`).
-    private func innerHitZoneItem(typing keyDef: KeyDef, width: CGFloat, typesFullWidth: Bool) -> KeyboardLayoutItem {
-        guard case let .character(character) = keyDefToAction(keyDef, typesFullWidth: typesFullWidth) else {
-            return splitGapItem(fraction: width)
-        }
-        return Self.innerHitZoneAction(typing: character).standardLayoutItem(for: config, width: .percentage(width))
     }
 
     // MARK: - Private
@@ -122,8 +82,8 @@ struct LayoutConverter {
         return action.standardLayoutItem(for: config, width: width)
     }
 
-    /// The empty middle of the gap between the halves of a split row. KeyboardKit draws a `.none`
-    /// key with no fill, border or shadow and gives it no action, so a tap there types nothing.
+    /// The empty gap between the halves of a split row. KeyboardKit draws a `.none` key with no
+    /// fill, border or shadow and gives it no action, so a tap in the gap types nothing.
     private func splitGapItem(fraction: CGFloat) -> KeyboardLayoutItem {
         KeyboardAction.none.standardLayoutItem(for: config, width: .percentage(fraction))
     }
