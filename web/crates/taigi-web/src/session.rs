@@ -1171,4 +1171,34 @@ mod tests {
             WebSession::new("{", DesktopPlatform::Linux, "en".to_owned(), clock, ruler).is_err()
         );
     }
+
+    #[test]
+    fn tps_slash_types_ng_and_shifted_slash_types_ing() {
+        let preedit_text = |reply: Value| -> String {
+            reply["emits"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .rfind(|emit| emit["type"] == "preedit")
+                .unwrap()["text"]
+                .as_str()
+                .unwrap()
+                .to_owned()
+        };
+
+        {
+            let mut bare = typing_tps();
+            let reply = parsed(bare.key_down(&press("/", "Slash")));
+            assert_eq!(preedit_text(reply), "ㆭ");
+        }
+
+        {
+            let mut shifted = typing_tps();
+            let reply = parsed(shifted.key_down(&BrowserKey {
+                shift: true,
+                ..press("?", "Slash")
+            }));
+            assert_eq!(preedit_text(reply), "ㄥ");
+        }
+    }
 }

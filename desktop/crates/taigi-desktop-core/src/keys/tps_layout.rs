@@ -1,9 +1,9 @@
 //! The physical-keyboard TPS layout: which glyph a key types under TPS
 //! (`docs/architecture/desktop-tps-roadmap.md` § D2). Every symbol Mandarin
-//! Zhuyin shares with TPS keeps its system (Dachen) key, so a Zhuyin typist's
-//! hands already know the base layer; the TPS-only glyphs take the keys
-//! Dachen leaves free and the Shift layer, where Shift is the key's sister
-//! sound (voiced, syllabic or nasalized).
+//! Zhuyin shares with TPS keeps its system (Dachen) key (except ˇ on Shift+3
+//! and ㄥ on Shift+/), so a Zhuyin typist's hands already know the base layer;
+//! the TPS-only glyphs take the keys Dachen leaves free and the Shift layer,
+//! where Shift is the key's sister sound (voiced, syllabic or nasalized).
 //!
 //! Keyed on the character a key types on a US layout — the same assumption
 //! the slot keys make. A letter is read lowercased with the Shift modifier
@@ -63,9 +63,9 @@ const KEYS: &[(char, &str)] = &[
     ('(', "ㆮ"),
     ('l', "ㄠ"),
     ('L', "ㆯ"),
-    // Nasal finals, each with its sister on Shift: ㄣ ㆬ (n / m), ㄥ ㆭ
-    // (ng), ㄢ ㆰ (an / am), ㆲ ㆱ (ong / om) — ㆲ, the common one, bare on
-    // the free Dachen ㄦ key.
+    // Nasal finals, each with its sister on Shift: ㄣ ㆬ (n / m), ㆭ ㄥ
+    // (ng / ing — ㆭ bare on /, ㄥ on Shift+/), ㄢ ㆰ (an / am), ㆲ ㆱ
+    // (ong / om) — ㆲ, the common one, bare on the free Dachen ㄦ key.
     ('0', "ㄢ"),
     (')', "ㆰ"),
     (';', "ㄤ"),
@@ -73,8 +73,8 @@ const KEYS: &[(char, &str)] = &[
     ('_', "ㆱ"),
     ('p', "ㄣ"),
     ('P', "ㆬ"),
-    ('/', "ㄥ"),
-    ('?', "ㆭ"),
+    ('/', "ㆭ"),
+    ('?', "ㄥ"),
     // Stop codas in p t k order down one column, ㆷ on `z`.
     ('t', "ㆴ"),
     ('g', "ㆵ"),
@@ -179,7 +179,7 @@ mod tests {
     #[test]
     fn shift_selects_the_tps_only_layer() {
         // trace: Shift+e types `E` → ㆣ; Shift+1 types `!` → ㆠ; Shift+p → ㆬ;
-        // Shift+/ types `?` → ㆭ; Shift+- types `_` → ㆱ; Shift+. types `>`
+        // Shift+/ types `?` → ㄥ; Shift+- types `_` → ㆱ; Shift+. types `>`
         // → ㆧ; Shift+3 types `#` → ˇ.
         assert_eq!(glyph("e", KeyModifiers::NONE), Some("ㄍ"));
         assert_eq!(glyph("E", KeyModifiers::SHIFT), Some("ㆣ"));
@@ -187,8 +187,8 @@ mod tests {
         assert_eq!(glyph("!", KeyModifiers::SHIFT), Some("ㆠ"));
         assert_eq!(glyph("p", KeyModifiers::NONE), Some("ㄣ"));
         assert_eq!(glyph("P", KeyModifiers::SHIFT), Some("ㆬ"));
-        assert_eq!(glyph("/", KeyModifiers::NONE), Some("ㄥ"));
-        assert_eq!(glyph("?", KeyModifiers::SHIFT), Some("ㆭ"));
+        assert_eq!(glyph("/", KeyModifiers::NONE), Some("ㆭ"));
+        assert_eq!(glyph("?", KeyModifiers::SHIFT), Some("ㄥ"));
         assert_eq!(glyph("-", KeyModifiers::NONE), Some("ㆲ"));
         assert_eq!(glyph("_", KeyModifiers::SHIFT), Some("ㆱ"));
         assert_eq!(glyph(".", KeyModifiers::NONE), Some("ㆦ"));
