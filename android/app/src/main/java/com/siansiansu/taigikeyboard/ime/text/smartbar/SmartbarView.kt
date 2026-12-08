@@ -70,19 +70,16 @@ class SmartbarView : LinearLayout {
     constructor(context: Context, attrs: AttributeSet?) : this(context, attrs, 0)
     constructor(context: Context, attrs: AttributeSet?, defStyleAttr: Int) : super(context, attrs, defStyleAttr)
 
-    override fun onAttachedToWindow() {
-        CompositionRoot.shared(context).logger.i("SmartbarView", "onAttachedToWindow()")
-
-        super.onAttachedToWindow()
+    // Children are bound at inflate, not attach: the parent InputView registers (and the
+    // theme surface is applied) before this view's own onAttachedToWindow runs.
+    override fun onFinishInflate() {
+        super.onFinishInflate()
 
         candidatesContainer = findViewById(R.id.candidates_container)
         candidatesComposeView = findViewById(R.id.candidates_compose)
 
         expandToggleButton = findViewById(R.id.expand_toggle_button)
         dividerView = findViewById(R.id.candidate_divider)
-
-        applyExpandButtonTint()
-        applyDividerColor()
 
         numberRowView = findViewById(R.id.number_row)
 
@@ -92,6 +89,15 @@ class SmartbarView : LinearLayout {
         toolbarContainer = findViewById(R.id.toolbar_container)
         toolbarToggleButton = findViewById(R.id.toolbar_toggle_button)
         toolbarGlobeButton = findViewById(R.id.toolbar_globe_button)
+    }
+
+    override fun onAttachedToWindow() {
+        CompositionRoot.shared(context).logger.i("SmartbarView", "onAttachedToWindow()")
+
+        super.onAttachedToWindow()
+
+        applyExpandButtonTint()
+        applyDividerColor()
 
         installCandidateComposeContent()
 

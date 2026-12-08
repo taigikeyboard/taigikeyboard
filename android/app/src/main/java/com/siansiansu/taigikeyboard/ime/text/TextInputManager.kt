@@ -193,7 +193,8 @@ class TextInputManager(
         logger.i(TAG, "onRegisterInputView(inputView)")
 
         // All Main-thread setup runs synchronously so `TaigiKeyboard.onWindowShown`
-        // (which fires after this returns) sees `textViewGroup` already populated.
+        // (which usually fires after this returns; a fresh service can run it before
+        // the InputView attaches) sees `textViewGroup` already populated.
         // Without this, `setActiveInput(R.id.text_input)` would race the
         // background coroutine, find `textViewGroup == null`, and
         // `mainViewFlipper.indexOfChild(null) == -1` would wrap to the last
@@ -230,7 +231,10 @@ class TextInputManager(
             onOneHandedModeSelected = { mode -> smartbarManager.selectOneHandedMode(mode) },
         )
 
-        themeSurface = KeyboardThemeSurfaceController(inputView, scope = this)
+        // Paint the theme surface now: the InputView attaches inside the host ComposeView, so
+        // `onWindowShown` can fire before this registration (observed on a fresh service after
+        // an IME switch) and its `refreshTheme` then finds no controller to apply.
+        themeSurface = KeyboardThemeSurfaceController(inputView, scope = this).also { it.apply(appearanceResolver.resolvedColors()) }
 
         val overlayView =
             inputView.findViewById<com.siansiansu.taigikeyboard.ime.text.overlays.CandidateOverlayView>(
@@ -378,8 +382,8 @@ class TextInputManager(
      * Re-pushes the key appearance AND re-applies the View-layer theme (background
      * gradient on the common parent + smartbar chrome transparency). Called when the
      * keyboard becomes visible so a theme change made while it was hidden takes
-     * effect. The smartbar child views are reliably registered by this point
-     * (onWindowShown fires after the full attach dispatch).
+     * effect. The input view may register after this runs; `onRegisterInputView`
+     * applies the surface itself for that order.
      */
     fun refreshTheme() {
         pushAppearance()
