@@ -77,6 +77,20 @@ pub fn build<'a>(mut context: PageContext<'a>, page: &adw::PreferencesPage) -> P
     context.on_refresh(move |document| {
         f_hyphen_row.set_sensitive(document.allows_f_hyphen());
     });
+    // TPS keystroke auto-correct (`allows_tps_auto_correct`): greys outside TPS
+    // while keeping its stored value. GNOME HIG, Switches
+    // (https://developer.gnome.org/hig/patterns/controls/switches.html):
+    // "Switches can be used for controlling features, settings or hardware that
+    // have a clear on/off logic."
+    let tps_auto_correct_row = context.switch_row_in(
+        |row| group.add(row),
+        StringKey::SettingsTpsAutoCorrect,
+        keys::IS_TPS_AUTO_CORRECT_ENABLED,
+    );
+    tps_auto_correct_row.set_sensitive(context.document.allows_tps_auto_correct());
+    context.on_refresh(move |document| {
+        tps_auto_correct_row.set_sensitive(document.allows_tps_auto_correct());
+    });
     context.switch_row(
         &group,
         StringKey::SettingsCandidateWindow,

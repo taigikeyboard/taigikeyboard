@@ -98,24 +98,43 @@ pub fn view(
                 context.callback(|is_on| Message::SetSwitch(keys::IS_HAN_LO_MIXED_ENABLED, is_on)),
             ),
         )),
-        // Under Tone Keys, independent of it: both say what a letter types.
-        // TPS has no `c` initial, so the row greys there (`allows_c_affricate`).
-        switch_row(
-            strings,
-            StringKey::SettingsCAffricate,
-            document.bool(&keys::IS_C_AFFRICATE_ENABLED),
-            document.allows_c_affricate(),
-            context.callback(|is_on| Message::SetSwitch(keys::IS_C_AFFRICATE_ENABLED, is_on)),
-        ),
-        // Beside it for the same reason; TPS has no romanization hyphen on
-        // `f`, so the row greys there too (`allows_f_hyphen`).
-        switch_row(
-            strings,
-            StringKey::SettingsFHyphen,
-            document.bool(&keys::IS_F_HYPHEN_ENABLED),
-            document.allows_f_hyphen(),
-            context.callback(|is_on| Message::SetSwitch(keys::IS_F_HYPHEN_ENABLED, is_on)),
-        ),
+        // Three keystroke-behaviour toggles in one fragment: keeps the outer
+        // tuple within `IntoViews`' 16-element limit.
+        View::fragment((
+            // Under Tone Keys, independent of it: both say what a letter types.
+            // TPS has no `c` initial, so the row greys there (`allows_c_affricate`).
+            switch_row(
+                strings,
+                StringKey::SettingsCAffricate,
+                document.bool(&keys::IS_C_AFFRICATE_ENABLED),
+                document.allows_c_affricate(),
+                context.callback(|is_on| Message::SetSwitch(keys::IS_C_AFFRICATE_ENABLED, is_on)),
+            ),
+            // Beside it for the same reason; TPS has no romanization hyphen on
+            // `f`, so the row greys there too (`allows_f_hyphen`).
+            switch_row(
+                strings,
+                StringKey::SettingsFHyphen,
+                document.bool(&keys::IS_F_HYPHEN_ENABLED),
+                document.allows_f_hyphen(),
+                context.callback(|is_on| Message::SetSwitch(keys::IS_F_HYPHEN_ENABLED, is_on)),
+            ),
+            // TPS keystroke auto-correct (`allows_tps_auto_correct`): greys
+            // outside TPS while keeping its stored value. Windows Design,
+            // Toggle switches
+            // (https://learn.microsoft.com/en-us/windows/apps/design/controls/toggles):
+            // "Use toggle switch controls to present users with two mutually
+            // exclusive options (such as on/off), where choosing an option
+            // provides immediate results."
+            switch_row(
+                strings,
+                StringKey::SettingsTpsAutoCorrect,
+                document.bool(&keys::IS_TPS_AUTO_CORRECT_ENABLED),
+                document.allows_tps_auto_correct(),
+                context
+                    .callback(|is_on| Message::SetSwitch(keys::IS_TPS_AUTO_CORRECT_ENABLED, is_on)),
+            ),
+        )),
         // S33 (USER 2026-09-08): off means no window at all — the user types
         // romanization and Space / Enter write it as typed. Directly above
         // Show Typed Text First, which describes the window's content and so reads

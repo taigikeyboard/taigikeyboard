@@ -198,6 +198,7 @@ export class Settings {
       isTranslateSwapped,
       khinsiannInHanjiEnabled,
       outputBothScripts,
+      tpsAutoCorrectEnabled,
       tpsKeyboardShown,
     } = elements;
     const dependentControls =
@@ -220,6 +221,9 @@ export class Settings {
     // `allows_f_hyphen`), while stored switches keep their values.
     cAffricateEnabled.disabled = isTyping;
     fHyphenEnabled.disabled = isTyping;
+    // TPS keystroke auto-correct (`allows_tps_auto_correct`): greys outside TPS
+    // while keeping its stored value.
+    tpsAutoCorrectEnabled.disabled = !isTyping;
     // No Hanji to lead with (`allows_swap_toggle`) or mark (`shows_hanji`).
     const isRomanOnly = candidateDisplayMode.value === "romanOnly";
     isTranslateSwapped.disabled = isRomanOnly;
