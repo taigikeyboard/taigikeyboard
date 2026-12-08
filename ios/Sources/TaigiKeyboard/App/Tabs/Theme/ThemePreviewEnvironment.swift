@@ -57,6 +57,11 @@ final class ThemePreviewEnvironment: KeyboardEnvironment {
         base.lastTaigiInputMode
     }
 
+    /// The preview never splits, whatever the setting.
+    var isSplitKeyboardEnabled: Bool {
+        false
+    }
+
     var keyboardLayoutType: KeyboardLayoutType {
         base.keyboardLayoutType
     }

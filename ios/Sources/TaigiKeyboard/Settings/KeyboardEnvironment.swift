@@ -40,6 +40,8 @@ protocol KeyboardEnvironment: AnyObject {
     // watches touches only then, and a flick in English goes back to the Taigi mode used last.
     var isSpaceFlickEnabled: Bool { get }
     var lastTaigiInputMode: InputMode { get }
+    // Live read: the controller re-evaluates it on every size change and settings sync.
+    var isSplitKeyboardEnabled: Bool { get }
 
     /// App Group `UserDefaults` used as the notification filter for
     /// `UserDefaults.didChangeNotification`. The controller observes changes

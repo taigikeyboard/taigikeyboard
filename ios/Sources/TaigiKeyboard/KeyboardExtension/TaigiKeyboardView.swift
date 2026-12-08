@@ -24,6 +24,17 @@ struct TaigiKeyboardView: View {
     /// Where the space bar reports its frame for the space-bar flick; nil where no flick is taken
     /// (the theme preview). Used only while the setting is on.
     var spaceFlickSurface: SpaceFlickSurface?
+    /// The window splits by itself (`SplitKeyboardTrigger.State.isEligible`): the in-keyboard
+    /// settings panel offers the Split Keyboard toggle only then.
+    var isSplitEligible: Bool
+    /// A Split tap can split this keyboard (`SplitKeyboardTrigger.State.canOfferSplit`), by itself
+    /// or by hand: the one-handed callout offers Split only then.
+    var canOfferSplit: Bool
+    /// The rows are split now (`SplitKeyboardTrigger.State.geometry`), automatically or by hand;
+    /// the split itself is baked into `layout`.
+    var isSplit: Bool
+    /// The callout's Split tap (`KeyboardViewController.toggleSplitKeyboard()`).
+    let onToggleSplitKeyboard: () -> Void
 
     @StateObject private var expandState = CandidateExpandState()
     @State private var currentInputMode: InputMode
@@ -51,6 +62,10 @@ struct TaigiKeyboardView: View {
         onCandidateDisplayModeChange: @escaping (CandidateDisplayMode) -> Void,
         initialInputMode: InputMode? = nil,
         spaceFlickSurface: SpaceFlickSurface? = nil,
+        isSplitEligible: Bool = false,
+        canOfferSplit: Bool = false,
+        isSplit: Bool = false,
+        onToggleSplitKeyboard: @escaping () -> Void = {},
     ) {
         self.settings = settings
         self.services = services
@@ -66,6 +81,10 @@ struct TaigiKeyboardView: View {
         self.onCandidateDisplayModeChange = onCandidateDisplayModeChange
         self.initialInputMode = initialInputMode
         self.spaceFlickSurface = spaceFlickSurface
+        self.isSplitEligible = isSplitEligible
+        self.canOfferSplit = canOfferSplit
+        self.isSplit = isSplit
+        self.onToggleSplitKeyboard = onToggleSplitKeyboard
         _currentInputMode = State(initialValue: settings.inputMode)
     }
 
@@ -125,6 +144,8 @@ struct TaigiKeyboardView: View {
         // gradient) owns the whole keyboard + candidate-bar surface and paints it itself.
         let useLiquidGlassBg = keyboardContext.isLiquidGlassEnabled && colors.background == nil
         let isTPSLayout = p.settings.keyboardLayoutType == .tps
+        // One-handed mode takes precedence over the split keyboard: the layout is whole while a
+        // side is docked (`SplitKeyboardTrigger.resolve`).
         let oneHandedMode = settings.oneHandedMode
 
         keyboardWithOverlays(
@@ -206,6 +227,13 @@ struct TaigiKeyboardView: View {
         }
     }
 
+    /// This page is one that splits and a Split tap can split this keyboard: the one-handed
+    /// callout offers Split only then (Android `canSplitCurrentMode` asks for a window that splits
+    /// by itself; iOS can also force a split on a keyboard of 424 pt and up).
+    private var canSplitCurrentPage: Bool {
+        canOfferSplit && CustomLayoutService.isSplittable(keyboardContext.keyboardType)
+    }
+
     // MARK: - Keyboard with Overlays
 
     /// Core keyboard + overlay panels + state change handlers.
@@ -257,10 +285,17 @@ struct TaigiKeyboardView: View {
                 services.actionHandler.handle(.settings)
             },
             oneHandedMode: oneHandedMode,
+            isSplitEligible: isSplitEligible,
+            canSplitCurrentPage: canSplitCurrentPage,
+            isSplitActive: canSplitCurrentPage && isSplit,
             oneHandedCalloutStyle: calloutStyle.themed(by: p.settings.colorSettings),
             onSelectOneHandedMode: { [keyboardContext] mode in
                 panels.isOneHandedMenuExpanded = false
                 keyboardContext.selectOneHandedMode(mode)
+            },
+            onToggleSplitKeyboard: { [onToggleSplitKeyboard] in
+                panels.isOneHandedMenuExpanded = false
+                onToggleSplitKeyboard()
             },
             onSelectDismissKeyboard: { [keyboardContext, unowned services] in
                 panels.closeAll()
@@ -422,6 +457,9 @@ struct TaigiKeyboardView: View {
             },
         )
         .keyboardButtonStyle { params in
+            // The split keyboard's gap is a `.none` item: keep KeyboardKit's invisible style, or
+            // the theme's shadow below would draw a key there.
+            guard params.action != .none else { return params.standardStyle() }
             var style = params.standardStyle()
             style.keyboardFont = p.font.buttonKeyboardFont(for: params.action)
             style.cornerRadius = p.settings.keyCornerRadius

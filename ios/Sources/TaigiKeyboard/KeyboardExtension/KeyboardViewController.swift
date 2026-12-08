@@ -60,6 +60,15 @@ class KeyboardViewController: KeyboardInputViewController, ComposingDelegate {
     let spaceFlickSurface = SpaceFlickSurface()
     var spaceFlick: SpaceFlickController?
 
+    /// Split state the current layout was built with. The split is baked into the layout;
+    /// `refreshSplitKeyboardIfNeeded()` re-renders when it changes
+    /// (`KeyboardViewController+SplitKeyboard.swift`).
+    var lastSplitKeyboardState: SplitKeyboardTrigger.State = .whole
+
+    /// A split forced from the callout on a screen that does not split by itself. Kept in memory
+    /// only, for the screen size it was made on (`SplitKeyboardTrigger.ManualSplit`).
+    var manualSplitKeyboard: SplitKeyboardTrigger.ManualSplit?
+
     /// Identity of the most recent `UITextInput` seen by `textWillChange`.
     /// Pointer-equality detects field switches without touching the iOS 26
     /// SDK's broken `documentIdentifier` UUID bridge.
@@ -178,7 +187,14 @@ class KeyboardViewController: KeyboardInputViewController, ComposingDelegate {
         composingManager: ComposingManager,
     ) -> some View {
         let layoutService = CustomLayoutService()
-        let layout = layoutService.keyboardLayout(for: state.keyboardContext)
+        // Read live, not from the last refresh: a one-handed pick re-renders through the context
+        // before its settings sync arrives, and must not dock a split layout.
+        let split = resolveSplitKeyboardState()
+        lastSplitKeyboardState = split
+        let layout = layoutService.keyboardLayout(
+            for: state.keyboardContext,
+            splitGapFraction: split.geometry?.gapFraction,
+        )
 
         return TaigiKeyboardView(
             settings: keyboardSettings,
@@ -205,12 +221,26 @@ class KeyboardViewController: KeyboardInputViewController, ComposingDelegate {
                 performAutocomplete()
             },
             spaceFlickSurface: spaceFlickSurface,
+            isSplitEligible: split.isEligible,
+            canOfferSplit: split.canOfferSplit,
+            isSplit: split.geometry != nil,
+            onToggleSplitKeyboard: { [unowned self] in
+                toggleSplitKeyboard()
+            },
         )
     }
 
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
         performCleanup()
+    }
+
+    // MARK: - Size Changes
+
+    /// Fold / unfold and rotation resize the keyboard; the split keyboard follows the new width.
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        refreshSplitKeyboardIfNeeded()
     }
 
     // MARK: - Autocomplete

@@ -122,6 +122,7 @@ extension KeyboardViewController {
         lastResolvedKeyHeightScale = keyboardSettings
             .resolvedAppearance(for: state.keyboardContext.colorScheme).keyHeightScale
         lastCandidateDisplayMode = state.keyboardContext.candidateDisplayMode
+        lastSplitKeyboardState = resolveSplitKeyboardState()
     }
 
     /// Called at initial setup and from syncSettings() when input mode changes.
@@ -231,6 +232,9 @@ extension KeyboardViewController {
             state.keyboardContext.notifyDisplayChange()
         }
 
+        // A change of the Split Keyboard setting, from the host app or the in-keyboard settings
+        // panel; size changes come through `viewDidLayoutSubviews` instead. Same context path, no composition reset.
+        refreshSplitKeyboardIfNeeded()
         // The space-bar flick switch (off by default), set in the host app.
         refreshSpaceFlickIfNeeded()
 

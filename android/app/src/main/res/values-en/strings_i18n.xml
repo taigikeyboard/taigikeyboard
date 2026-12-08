@@ -180,6 +180,7 @@
     <string name="i18n_keyboard_oneHandedRight">Right hand</string>
     <string name="i18n_keyboard_oneHandedOff">Normal</string>
     <string name="i18n_keyboard_oneHandedSwapSide">Switch side</string>
+    <string name="i18n_keyboard_splitKeyboard">Split</string>
     <string name="i18n_layout_romanizationKeyboard">Romanization Keyboards</string>
     <string name="i18n_layout_customLayoutsSection">Custom Layouts</string>
     <string name="i18n_layout_createNewLayout">New Layout…</string>
@@ -226,6 +227,8 @@
     <string name="i18n_settings_toolbarAutoCollapseInfo">Gives the keyboard more room.</string>
     <string name="i18n_settings_globeKey">Keyboard-Switch Key</string>
     <string name="i18n_settings_globeKeyInfo">Adds a globe key to the keyboard; tap it to switch to another keyboard.</string>
+    <string name="i18n_settings_splitKeyboard">Split Keyboard</string>
+    <string name="i18n_settings_splitKeyboardInfo">Splits the keyboard into left and right halves on unfolded foldables and wide screens.</string>
     <string name="i18n_settings_feedbackSectionTitle">Key-Press Feedback</string>
     <string name="i18n_settings_soundFeedback">Key Sound</string>
     <string name="i18n_settings_vibrationFeedback">Vibration</string>
