@@ -291,9 +291,7 @@ release-mobile:
 #           (spotlessCheck doubles as ktlint).
 #   JS      Biome — config: web/biome.json (version: mise.toml); TypeScript
 #           (`tsc --noEmit` checkJs) — configs: web/tsconfig.*.json (`web/types/`).
-#   PS      every tracked .ps1 is ASCII (lint-ps1): Windows PowerShell 5.1 reads a
-#           BOM-less script in the ANSI code page, where a UTF-8 em dash decodes
-#           to a curly quote that ends the string it sits in.
+#   PS      every tracked .ps1 is ASCII (lint-ps1; its message says why).
 #   Agents  `.claude/rules/` names the same paths as docs/contributing/README.md
 #           (lint-agent-rule-paths; tools/agent_rule_paths.py says why).
 #   Docs    every repo path a living doc names exists
@@ -302,8 +300,7 @@ release-mobile:
 #           (lint-i18n; tools/i18n/check.py).
 #   CI      workflow/action tool pins and .gitleaks-scanned match mise.toml
 #           (lint-ci-tool-versions; tools/ci_tool_versions.py says why).
-# CI runs the same checks: engine.yml, desktop-shared.yml, macos.yml, web.yml, codegen-lint.yml,
-# android.yml, agent-rule-paths.yml, doc-paths.yml, ci-tool-versions.yml on pull requests; linux-build.yml nightly.
+# CI runs the same checks (.github/workflows/).
 RUST_WORKSPACES := engine desktop windows linux macos
 
 fmt:
