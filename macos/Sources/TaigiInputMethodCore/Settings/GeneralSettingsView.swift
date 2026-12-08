@@ -167,13 +167,15 @@ struct GeneralSettingsView: View {
                     SettingsRowLabel(titleKey: .settingsFHyphen)
                 }
                 .disabled(inputMode == .tps)
-                // TPS keystroke auto-conversion (`tps-auto-correct-rules.md`
+                // TPS keystroke auto-correct (`tps-auto-correct-rules.md`
                 // Rules 1, 2, 2b, 3; Rule 4 combining tone-8 dot stays active
                 // when off). Apple HIG, Toggles
                 // (https://developer.apple.com/design/human-interface-guidelines/toggles):
-                // a list-row switch toggle lets people choose between two
-                // opposing values that affect typing state. Greys outside TPS
-                // (desktop-core `allows_tps_auto_correct`).
+                // "Use a toggle to help people choose between two opposing
+                // values that affect the state of content or a view." · "Use
+                // switches, checkboxes, and radio buttons in the window body,
+                // not the window frame." Greys outside TPS (desktop-core
+                // `allows_tps_auto_correct`).
                 Toggle(isOn: $isTpsAutoCorrectEnabled) {
                     SettingsRowLabel(titleKey: .settingsTpsAutoCorrect)
                 }
