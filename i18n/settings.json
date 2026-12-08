@@ -181,6 +181,11 @@
       "scope": { "platforms": ["macos", "windows", "linux", "web"], "surfaces": ["host"] },
       "values": { "hanji": "用 f 拍 -", "tailo": "Iōng f phah -", "poj": "Iōng f phah -", "en": "Type - with f", "ja": "f で - を入力" }
     },
+    "tpsAutoCorrect": {
+      "comment": "Toggle label on the macOS General pane: TPS keystroke auto-correct (tps-auto-correct-rules.md Rules 1, 2, 2b, 3; Rule 4 combining tone-8 dot over a stop coda stays active when off because physical keyboards have no dedicated key for U+0307). On by default. Matches features.json tpsAutoCorrect title.",
+      "scope": { "platforms": ["macos"], "surfaces": ["host"] },
+      "values": { "hanji": "方音符號自動校正", "tailo": "Hong-im-hû-hō tsū-tōng kàu-tsìng", "poj": "Hong-im-hû-hō chū-tōng kàu-chèng", "en": "Phonetic Symbol Correction", "ja": "方音符号の自動補正" }
+    },
     "autoSpace": {
       "comment": "Toggle label: auto-insert a space after committing a word.",
       "scope": { "platforms": ["android", "ios", "macos", "windows", "linux", "web"], "surfaces": ["host", "extension"] },

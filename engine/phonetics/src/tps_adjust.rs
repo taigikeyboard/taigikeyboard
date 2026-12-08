@@ -274,8 +274,23 @@ fn palatalization_replacement(incoming: &str, last_raw_char: Option<char>) -> Op
 /// the caret), plus the glyph to put in place of its last character when a
 /// rule asks for one: `(adjusted, replace_last?)`.
 pub fn adjust(incoming: &str, raw_input: &str) -> (String, Option<String>) {
+    adjust_with_auto_correct(incoming, raw_input, true)
+}
+
+/// [`adjust`] gated by `auto_correct`: when `false`, consonant and vowel
+/// substitutions (Rules 1, 2, 2b and 3) are skipped so the typed glyph enters
+/// `raw_input` verbatim, while Rule 4 (the combining tone-8 dot over a stop
+/// coda) and the tone-9 digit still normalize.
+pub fn adjust_with_auto_correct(
+    incoming: &str,
+    raw_input: &str,
+    auto_correct: bool,
+) -> (String, Option<String>) {
     let mut adjusted = adjust_tone_nine_digit(incoming, raw_input);
     adjusted = adjust_tone_eight_dot(&adjusted, raw_input);
+    if !auto_correct {
+        return (adjusted, None);
+    }
     adjusted = adjust_initial_key(&adjusted, raw_input);
     adjusted = adjust_nasalized_vowel_key(&adjusted, raw_input);
 
@@ -543,5 +558,38 @@ mod tests {
         assert_eq!(adjust_initial_key("ㄉ", "ㄍㄚ\u{02cb}"), "ㄉ"); // after tone-2
         assert_eq!(adjust_initial_key("ㄉ", "ㄍㄚㆵ"), "ㄉ"); // after stop coda
         assert_eq!(adjust_initial_key("ㄉ", "ㄍㄠ "), "ㄉ"); // after space
+    }
+
+    #[test]
+    fn auto_correct_off_skips_glyph_substitutions_and_keeps_tone_eight_dot() {
+        // Rules 1, 2, 2b and 3 stay off when `auto_correct` is false.
+        for (incoming, raw) in [
+            ("ㄧ", "ㄗ"),   // Rule 1 palatalization
+            ("ㆪ", "ㄙ"),   // Rule 1 palatalization before nasalized i
+            ("ㄉ", "ㄍㄚ"), // Rule 2 stop coda
+            ("ㄇ", "ㄚ"),   // Rule 2 nasal coda
+            ("ㄫ", "ㄧ"),   // Rule 2 -ing coda
+            ("˫", "ㄇ"),    // Rule 2b syllabic nasal + tone
+            ("ˊ", "ㄫ"),    // Rule 2b syllabic ng + tone
+            ("ㆮ", "ㄧ"),   // Rule 3 ㆮ → ㆯ
+        ] {
+            assert_eq!(
+                super::adjust_with_auto_correct(incoming, raw, false),
+                (incoming.to_string(), None),
+                "{raw:?}+{incoming:?} must stay untouched with auto-correct off",
+            );
+        }
+        // Rule 4 (combining tone-8 dot over a stop coda) stays active.
+        for raw in ["ㄉㄧㄛㆷ", "ㄏㄚㆴ", "ㄅㄚㆵ", "ㄌㄚㆻ"] {
+            assert_eq!(
+                super::adjust_with_auto_correct("\u{02d9}", raw, false),
+                ("\u{0307}".to_string(), None),
+                "{raw:?} tone-8 dot must still combine",
+            );
+        }
+        assert_eq!(
+            super::adjust_with_auto_correct("\u{02d9}", "ㄍㄚ", false),
+            ("\u{02d9}".to_string(), None),
+        );
     }
 }

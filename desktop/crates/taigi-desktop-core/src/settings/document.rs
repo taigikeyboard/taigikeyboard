@@ -287,6 +287,11 @@ impl SettingsDocument {
         !self.is_typing_tps()
     }
 
+    /// Whether TPS keystroke auto-correct takes effect: TPS input mode only.
+    pub fn allows_tps_auto_correct(&self) -> bool {
+        self.is_typing_tps()
+    }
+
     /// Annotate in Brackets as the engine gets it: the stored switch where
     /// [`Self::allows_output_both_scripts`].
     pub fn effective_output_both_scripts(&self) -> bool {
@@ -421,6 +426,7 @@ impl SettingsDocument {
                 && self.bool(&keys::IS_C_AFFRICATE_ENABLED),
             // The romanization hyphen: off under TPS, whose `f` key is a glyph.
             is_f_hyphen_enabled: self.allows_f_hyphen() && self.bool(&keys::IS_F_HYPHEN_ENABLED),
+            is_tps_auto_correct_enabled: self.bool(&keys::IS_TPS_AUTO_CORRECT_ENABLED),
             is_khinsiann_in_hanji_enabled: self.bool(&keys::IS_KHINSIANN_IN_HANJI_ENABLED),
             is_han_lo_mixed_enabled: self.bool(&keys::IS_HAN_LO_MIXED_ENABLED),
             is_output_both_scripts: self.effective_output_both_scripts(),
@@ -1062,6 +1068,7 @@ mod tests {
             is_hanji_conversion_enabled: false,
             is_c_affricate_enabled: true,
             is_f_hyphen_enabled: true,
+            is_tps_auto_correct_enabled: true,
             is_khinsiann_in_hanji_enabled: true,
             is_han_lo_mixed_enabled: true,
             is_output_both_scripts: true,
@@ -1182,5 +1189,21 @@ mod tests {
         doc.reset_general();
         assert!(!doc.contains(keys::LAST_ROMANIZATION_MODE.name));
         assert!(!doc.contains(keys::INPUT_MODE.name));
+    }
+
+    #[test]
+    fn tps_auto_correct_defaults_on_and_general_reset_restores_it() {
+        let mut doc = SettingsDocument::default();
+        assert!(!doc.allows_tps_auto_correct());
+        assert!(doc.engine_settings().is_tps_auto_correct_enabled);
+
+        doc.set_choice(&keys::INPUT_MODE, InputMode::Tps);
+        assert!(doc.allows_tps_auto_correct());
+        doc.set_bool(&keys::IS_TPS_AUTO_CORRECT_ENABLED, false);
+        assert!(!doc.engine_settings().is_tps_auto_correct_enabled);
+
+        doc.reset_general();
+        assert!(!doc.contains(keys::IS_TPS_AUTO_CORRECT_ENABLED.name));
+        assert!(doc.engine_settings().is_tps_auto_correct_enabled);
     }
 }

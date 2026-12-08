@@ -198,7 +198,7 @@ Lookups fold both dots to U+0307 (`tps::normalize_tps_lookup_scalar`), so the st
 
 ## Input Pipeline Execution Order
 
-All auto-correct rules run in one engine call, `engine/phonetics/src/tps_adjust.rs::adjust`, inside `Method::TpsKey` on every platform, BEFORE the character is inserted into the raw input. The platform gates `TpsKey` by TPS input; `tps_key` applies both results:
+All auto-correct rules run in one engine call, `engine/phonetics/src/tps_adjust.rs::adjust_with_auto_correct` (`adjust` passes `auto_correct = true`), inside `Method::TpsKey` on every platform, BEFORE the character is inserted into the raw input. `AppConfig.tps_auto_correct_disabled` gates Rules 1, 2, 2b and 3 while keeping Rule 4 (combining tone-8 dot over a stop coda, which has no dedicated physical key) and the tone-9 digit active. The platform gates `TpsKey` by TPS input; `tps_key` applies both results:
 
 ```
 User taps key

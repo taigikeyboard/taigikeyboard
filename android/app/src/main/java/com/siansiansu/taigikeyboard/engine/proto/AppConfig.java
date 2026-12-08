@@ -841,6 +841,56 @@ public  final class AppConfig extends
     hanLoMixed_ = false;
   }
 
+  public static final int TPS_AUTO_CORRECT_DISABLED_FIELD_NUMBER = 21;
+  private boolean tpsAutoCorrectDisabled_;
+  /**
+   * <pre>
+   * TPS keystroke auto-correct OFF: skips the consonant and vowel
+   * substitutions (`tps-auto-correct-rules.md` Rules 1, 2, 2b, 3 in
+   * `engine/phonetics/src/tps_adjust.rs`) while keeping Rule 4 (the combining
+   * tone-8 dot over a stop coda) and the tone-9 digit. Negative, so an
+   * un-wired sender keeps auto-correct on.
+   * </pre>
+   *
+   * <code>bool tps_auto_correct_disabled = 21;</code>
+   * @return The tpsAutoCorrectDisabled.
+   */
+  @java.lang.Override
+  public boolean getTpsAutoCorrectDisabled() {
+    return tpsAutoCorrectDisabled_;
+  }
+  /**
+   * <pre>
+   * TPS keystroke auto-correct OFF: skips the consonant and vowel
+   * substitutions (`tps-auto-correct-rules.md` Rules 1, 2, 2b, 3 in
+   * `engine/phonetics/src/tps_adjust.rs`) while keeping Rule 4 (the combining
+   * tone-8 dot over a stop coda) and the tone-9 digit. Negative, so an
+   * un-wired sender keeps auto-correct on.
+   * </pre>
+   *
+   * <code>bool tps_auto_correct_disabled = 21;</code>
+   * @param value The tpsAutoCorrectDisabled to set.
+   */
+  private void setTpsAutoCorrectDisabled(boolean value) {
+
+    tpsAutoCorrectDisabled_ = value;
+  }
+  /**
+   * <pre>
+   * TPS keystroke auto-correct OFF: skips the consonant and vowel
+   * substitutions (`tps-auto-correct-rules.md` Rules 1, 2, 2b, 3 in
+   * `engine/phonetics/src/tps_adjust.rs`) while keeping Rule 4 (the combining
+   * tone-8 dot over a stop coda) and the tone-9 digit. Negative, so an
+   * un-wired sender keeps auto-correct on.
+   * </pre>
+   *
+   * <code>bool tps_auto_correct_disabled = 21;</code>
+   */
+  private void clearTpsAutoCorrectDisabled() {
+
+    tpsAutoCorrectDisabled_ = false;
+  }
+
   public static com.siansiansu.taigikeyboard.engine.proto.AppConfig parseFrom(
       java.nio.ByteBuffer data)
       throws com.google.protobuf.InvalidProtocolBufferException {
@@ -1808,6 +1858,58 @@ public  final class AppConfig extends
       return this;
     }
 
+    /**
+     * <pre>
+     * TPS keystroke auto-correct OFF: skips the consonant and vowel
+     * substitutions (`tps-auto-correct-rules.md` Rules 1, 2, 2b, 3 in
+     * `engine/phonetics/src/tps_adjust.rs`) while keeping Rule 4 (the combining
+     * tone-8 dot over a stop coda) and the tone-9 digit. Negative, so an
+     * un-wired sender keeps auto-correct on.
+     * </pre>
+     *
+     * <code>bool tps_auto_correct_disabled = 21;</code>
+     * @return The tpsAutoCorrectDisabled.
+     */
+    @java.lang.Override
+    public boolean getTpsAutoCorrectDisabled() {
+      return instance.getTpsAutoCorrectDisabled();
+    }
+    /**
+     * <pre>
+     * TPS keystroke auto-correct OFF: skips the consonant and vowel
+     * substitutions (`tps-auto-correct-rules.md` Rules 1, 2, 2b, 3 in
+     * `engine/phonetics/src/tps_adjust.rs`) while keeping Rule 4 (the combining
+     * tone-8 dot over a stop coda) and the tone-9 digit. Negative, so an
+     * un-wired sender keeps auto-correct on.
+     * </pre>
+     *
+     * <code>bool tps_auto_correct_disabled = 21;</code>
+     * @param value The tpsAutoCorrectDisabled to set.
+     * @return This builder for chaining.
+     */
+    public Builder setTpsAutoCorrectDisabled(boolean value) {
+      copyOnWrite();
+      instance.setTpsAutoCorrectDisabled(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * TPS keystroke auto-correct OFF: skips the consonant and vowel
+     * substitutions (`tps-auto-correct-rules.md` Rules 1, 2, 2b, 3 in
+     * `engine/phonetics/src/tps_adjust.rs`) while keeping Rule 4 (the combining
+     * tone-8 dot over a stop coda) and the tone-9 digit. Negative, so an
+     * un-wired sender keeps auto-correct on.
+     * </pre>
+     *
+     * <code>bool tps_auto_correct_disabled = 21;</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearTpsAutoCorrectDisabled() {
+      copyOnWrite();
+      instance.clearTpsAutoCorrectDisabled();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:taigi.engine.AppConfig)
   }
   @java.lang.Override
@@ -1841,11 +1943,13 @@ public  final class AppConfig extends
             "fTypesHyphen_",
             "khinsiannInHanji_",
             "hanLoMixed_",
+            "tpsAutoCorrectDisabled_",
           };
           java.lang.String info =
-              "\u0000\u0010\u0000\u0001\u0002\u0014\u0010\u0000\u0000\u0000\u0002\u0208\u0003\u0007" +
+              "\u0000\u0011\u0000\u0001\u0002\u0015\u0011\u0000\u0000\u0000\u0002\u0208\u0003\u0007" +
               "\u0004\u0007\u0005\u0007\b\u0007\t\f\u000b\u0007\f\u0007\r\u1009\u0000\u000e\f\u000f" +
-              "\u1009\u0001\u0010\u0007\u0011\u0007\u0012\u0007\u0013\u0007\u0014\u0007";
+              "\u1009\u0001\u0010\u0007\u0011\u0007\u0012\u0007\u0013\u0007\u0014\u0007\u0015\u0007" +
+              "";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

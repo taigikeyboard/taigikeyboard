@@ -64,5 +64,7 @@ pub use tps::{
     tps_notone_syllable_ends_from_tl, tps_num_from_tl, tps_num_syllable_ends_from_tl,
     tps_tone_mark_number,
 };
-pub use tps_adjust::adjust as tps_input_adjust;
+pub use tps_adjust::{
+    adjust as tps_input_adjust, adjust_with_auto_correct as tps_input_adjust_with_auto_correct,
+};
 pub use tps_ambiguity::{tps_ambiguity_family, TpsFamilyMember, TpsGlyphRole};

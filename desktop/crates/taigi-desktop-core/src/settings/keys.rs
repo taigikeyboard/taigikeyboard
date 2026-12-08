@@ -97,6 +97,13 @@ pub const IS_C_AFFRICATE_ENABLED: SettingsKey<bool> =
 /// `SettingsStore.swift` `isFHyphenEnabled`.
 pub const IS_F_HYPHEN_ENABLED: SettingsKey<bool> =
     SettingsKey::new("fHyphenEnabled", ENGINE_DEFAULTS.is_f_hyphen_enabled);
+/// TPS keystroke auto-correct (`EngineSettings::is_tps_auto_correct_enabled`).
+/// Defaults ON. macOS keeps a Swift twin: `SettingsStore.swift`
+/// `isTpsAutoCorrectEnabled`.
+pub const IS_TPS_AUTO_CORRECT_ENABLED: SettingsKey<bool> = SettingsKey::new(
+    "tpsAutoCorrectEnabled",
+    ENGINE_DEFAULTS.is_tps_auto_correct_enabled,
+);
 // RETIRED 2026-09-30: `frequencyRecordingEnabled`. No platform has a UI for it
 // and the engine counts every pick now. A hand-edited `false` in an existing
 // `settings.json` is inert; spelling reserved.
@@ -474,7 +481,7 @@ pub(crate) const CLEARED_COMPOSING_CHORD: &str = "";
 /// Swift twin: `SettingsStore.swift` `resetGeneralSettings`. The input mode
 /// takes the romanization TPS returns to and the TPS key panel with it; the
 /// Telex guide's wish resets beside them.
-pub(crate) const GENERAL_KEYS: [&str; 17] = [
+pub(crate) const GENERAL_KEYS: [&str; 18] = [
     INPUT_MODE.name,
     KEYBOARD_LAYOUT.name,
     LAST_ROMANIZATION_MODE.name,
@@ -484,6 +491,7 @@ pub(crate) const GENERAL_KEYS: [&str; 17] = [
     IS_HAN_LO_MIXED_ENABLED.name,
     IS_C_AFFRICATE_ENABLED.name,
     IS_F_HYPHEN_ENABLED.name,
+    IS_TPS_AUTO_CORRECT_ENABLED.name,
     IS_HANJI_FIRST.name,
     OUTPUT_BOTH_SCRIPTS.name,
     IS_AUTO_SPACE_ENABLED.name,

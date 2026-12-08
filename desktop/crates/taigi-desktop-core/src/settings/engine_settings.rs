@@ -337,6 +337,12 @@ pub struct EngineSettings {
     /// under TPS. macOS keeps a Swift twin of the default:
     /// `EngineSettings.swift` `isFHyphenEnabled`.
     pub is_f_hyphen_enabled: bool,
+    /// TPS keystroke auto-correct (`tps-auto-correct-rules.md` Rules 1–3;
+    /// Rule 4 combining tone-8 dot stays active) — inverted onto
+    /// `AppConfig.tps_auto_correct_disabled`. Defaults ON. macOS keeps a
+    /// Swift twin of the default: `EngineSettings.swift`
+    /// `isTpsAutoCorrectEnabled`.
+    pub is_tps_auto_correct_enabled: bool,
     /// Opt-in neutral-tone (khinsiann) markers (-- / -) in Hanji output
     /// (`AppConfig.khinsiann_in_hanji`). Off by default. macOS keeps a
     /// Swift twin of the default: `EngineSettings.swift`
@@ -382,6 +388,7 @@ impl EngineSettings {
             is_hanji_conversion_enabled: false,
             is_c_affricate_enabled: false,
             is_f_hyphen_enabled: false,
+            is_tps_auto_correct_enabled: true,
             is_khinsiann_in_hanji_enabled: false,
             is_han_lo_mixed_enabled: false,
             is_output_both_scripts: false,

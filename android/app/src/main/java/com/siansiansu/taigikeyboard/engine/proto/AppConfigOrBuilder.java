@@ -226,4 +226,18 @@ public interface AppConfigOrBuilder extends
    * @return The hanLoMixed.
    */
   boolean getHanLoMixed();
+
+  /**
+   * <pre>
+   * TPS keystroke auto-correct OFF: skips the consonant and vowel
+   * substitutions (`tps-auto-correct-rules.md` Rules 1, 2, 2b, 3 in
+   * `engine/phonetics/src/tps_adjust.rs`) while keeping Rule 4 (the combining
+   * tone-8 dot over a stop coda) and the tone-9 digit. Negative, so an
+   * un-wired sender keeps auto-correct on.
+   * </pre>
+   *
+   * <code>bool tps_auto_correct_disabled = 21;</code>
+   * @return The tpsAutoCorrectDisabled.
+   */
+  boolean getTpsAutoCorrectDisabled();
 }

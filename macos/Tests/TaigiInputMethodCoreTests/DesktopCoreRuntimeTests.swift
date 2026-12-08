@@ -137,7 +137,7 @@ final class DesktopCoreRuntimeTests: XCTestCase {
             Keys.isLiteralRomanCandidateEnabled, Keys.isNasalMarkerUppercaseEnabled,
             Keys.isKhinsiannInHanjiEnabled, Keys.isHanLoMixedEnabled, Keys.isOutputBothScripts,
             Keys.isCustomDictEnabled,
-            Keys.isCAffricateEnabled, Keys.isFHyphenEnabled,
+            Keys.isCAffricateEnabled, Keys.isFHyphenEnabled, Keys.isTpsAutoCorrectEnabled,
             Keys.isKautianEnabled, Keys.isTaigitvEnabled, Keys.isItaigiEnabled, Keys.isSitbutEnabled,
             Keys.isTaihoaEnabled, Keys.isTaijitEnabled, Keys.isKunggeEnabled, Keys.isSttiEnabled,
             Keys.isKhpooEnabled, Keys.isVariantEnabled, Keys.isKhiinEnabled, Keys.isLkkEnabled,

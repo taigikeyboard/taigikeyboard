@@ -72,6 +72,7 @@ fn tl_config() -> AppConfig {
         f_types_hyphen: false,
         khinsiann_in_hanji: false,
         han_lo_mixed: false,
+        tps_auto_correct_disabled: false,
     }
 }
 
@@ -93,6 +94,7 @@ fn poj_config(oo: bool, nn: bool) -> AppConfig {
         f_types_hyphen: false,
         khinsiann_in_hanji: false,
         han_lo_mixed: false,
+        tps_auto_correct_disabled: false,
     }
 }
 

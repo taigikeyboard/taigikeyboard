@@ -317,3 +317,32 @@ fn space_before_a_tone_mark_or_a_separator_is_a_no_op() {
         assert_eq!(raw_of(&engine), keys);
     }
 }
+
+#[test]
+fn tps_auto_correct_disabled_keeps_typed_glyphs_and_combines_tone_eight_dot() {
+    let config = AppConfig {
+        tps_auto_correct_disabled: true,
+        ..config_tps()
+    };
+    for (keys, expected) in [
+        ("ㄗㄧㄚˋ", "ㄗㄧㄚˋ"),             // Rule 1 off: no palatalization
+        ("ㄍㄚㄉ", "ㄍㄚㄉ"),               // Rule 2 off: stop stays initial
+        ("ㄏㄧㄫ", "ㄏㄧㄫ"),               // Rule 2 off: nasal stays initial
+        ("ㄇˊㄫ˫", "ㄇˊㄫ˫"),               // Rule 2b off: bare nasal stays initial
+        ("ㆮㄧㆮ", "ㆮㄧㆮ"),               // Rule 3 off: ㆮ stays ㆮ after ㄧ
+        ("ㄍㄚㆵ˙ ㄅ", "ㄍㄚㆵ\u{0307}ㄅ"), // Rule 4 stays on: combining tone-8 dot closes syllable
+    ] {
+        let mut engine = Engine::new();
+        for key in keys.chars() {
+            requests::handle(
+                &req(Method::TpsKey(TpsKey {
+                    key: key.to_string(),
+                })),
+                &mut engine,
+                &config,
+            )
+            .unwrap();
+        }
+        assert_eq!(raw_of(&engine), expected, "{keys:?}");
+    }
+}
