@@ -233,7 +233,7 @@ struct ExpandedCandidateOverlay: View {
                     slice: KeyboardSurfaceSlice.docked(dockMode, surfaceSize: containerSize),
                 )
                 .equatable()
-                    .shadow(color: .black.opacity(0.15), radius: 6, x: 0, y: -2)
+                .shadow(color: .black.opacity(0.15), radius: 6, x: 0, y: -2)
             } else if style.isLiquidGlassEnabled {
                 Color.keyboardBackground
             } else {

@@ -144,7 +144,9 @@ struct ThemeGradient: Codable, Equatable {
         let points = unitPoints
         let panelHeight = slice.fullHeight - slice.topInset
         guard panelHeight > 0 else { return points }
-        if let columns = slice.columns, columns.width <= 0 { return points }
+        if let columns = slice.columns, columns.width <= 0 {
+            return points
+        }
         func mapped(_ point: UnitPoint) -> UnitPoint {
             let x = slice.columns.map { (point.x * $0.fullWidth - $0.x) / $0.width } ?? point.x
             return UnitPoint(x: x, y: (point.y * slice.fullHeight - slice.topInset) / panelHeight)
