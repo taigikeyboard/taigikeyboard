@@ -31,7 +31,7 @@ struct OneHandedModeCallout: View {
     @Environment(DisplayLanguageStore.self) private var lang
 
     var body: some View {
-        HStack(spacing: 4) {
+        HStack(spacing: Metrics.cellSpacing) {
             cell(
                 systemName: KeyboardToolbarAction.dismiss.systemImageName,
                 label: lang.string(.keyboardDismissKeyboard),
@@ -49,7 +49,7 @@ struct OneHandedModeCallout: View {
             modeCell(.left, systemName: KeyboardToolbarAction.left.systemImageName, labelKey: .keyboardOneHandedLeft)
             modeCell(.right, systemName: KeyboardToolbarAction.right.systemImageName, labelKey: .keyboardOneHandedRight)
         }
-        .padding(6)
+        .padding(Metrics.calloutPadding)
         .background(style.backgroundColor, in: RoundedRectangle(cornerRadius: 12))
         .shadow(color: .black.opacity(0.2), radius: 6, y: 2)
         .accessibilityElement(children: .contain)
@@ -71,14 +71,16 @@ struct OneHandedModeCallout: View {
                 Image(latinSystemName: systemName)
                     .font(KeyboardFonts.globalFont(size: 22))
                     .fontWeight(.light)
+                // Not fixed-size: where four cells do not fit the docked key area (Split on a
+                // 424–440 pt iPhone), the label shrinks instead of pushing the callout off screen.
                 Text(label)
-                    .font(KeyboardFonts.globalFont(size: 12))
+                    .font(KeyboardFonts.globalFont(size: Metrics.labelFontSize))
                     .lineLimit(1)
-                    .fixedSize()
+                    .minimumScaleFactor(Metrics.minimumLabelScale)
             }
             .foregroundColor(isSelected ? .white : style.foregroundColor)
-            .frame(minWidth: 56, minHeight: 56)
-            .padding(.horizontal, 4)
+            .frame(minWidth: Metrics.cellMinWidth, minHeight: Metrics.cellMinWidth)
+            .padding(.horizontal, Metrics.cellHorizontalPadding)
             .background(
                 RoundedRectangle(cornerRadius: 8)
                     .fill(isSelected ? Color.accentColor : Color.clear),
@@ -87,6 +89,30 @@ struct OneHandedModeCallout: View {
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+
+    /// The callout's fixed sizes. Its host insets it by `edgeInset` on each side of the width it
+    /// is offered (the docked key area in one-handed mode), so it never reaches the screen edge.
+    enum Metrics {
+        static let labelFontSize: CGFloat = 12
+        /// The smallest a label shrinks to before it is truncated.
+        static let minimumLabelScale: CGFloat = 0.7
+        /// A cell's minimum width and height, before its horizontal padding.
+        static let cellMinWidth: CGFloat = 56
+        static let cellHorizontalPadding: CGFloat = 4
+        static let cellSpacing: CGFloat = 4
+        static let calloutPadding: CGFloat = 6
+        static let edgeInset: CGFloat = 8
+
+        /// The width the callout and its edge insets need with every label at its minimum scale,
+        /// given each label's full-size text width: above it, a label is truncated.
+        static func minimumWidth(labelWidths: [CGFloat]) -> CGFloat {
+            let cells = labelWidths.reduce(0) {
+                $0 + max(cellMinWidth, $1 * minimumLabelScale) + 2 * cellHorizontalPadding
+            }
+            let gaps = CGFloat(max(labelWidths.count - 1, 0)) * cellSpacing
+            return cells + gaps + 2 * calloutPadding + 2 * edgeInset
+        }
     }
 }
 

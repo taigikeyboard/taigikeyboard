@@ -112,6 +112,9 @@ extension View {
                     Color.black.opacity(0.001)
                         .onTapGesture { panels.wrappedValue.isOneHandedMenuExpanded = false }
                     // Under the toolbar keyboard button, which sits near the bar's trailing end.
+                    // Inset on both sides inside the docked key area: in Left-hand mode the area
+                    // starts at the screen edge, and a callout wider than it (four cells on a
+                    // 424–440 pt iPhone) shrinks its labels rather than run past that edge.
                     OneHandedDockLayout(mode: effectiveOneHandedMode) {
                         OneHandedModeCallout(
                             currentMode: oneHandedMode,
@@ -123,7 +126,7 @@ extension View {
                             onSelectDismiss: onSelectDismissKeyboard,
                         )
                         .padding(.top, candidateTheme.height)
-                        .padding(.trailing, 8)
+                        .padding(.horizontal, OneHandedModeCallout.Metrics.edgeInset)
                         .frame(maxWidth: .infinity, alignment: .trailing)
                     }
                 }
