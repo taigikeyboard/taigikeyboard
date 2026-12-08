@@ -581,7 +581,6 @@ final class SettingsStoreTests: XCTestCase {
         XCTAssertEqual(makeStore().candidateFontSelection, .installed(family: family))
     }
 
-    /// A picked weight the family has reads as that weight.
     @MainActor
     func testStoredInstalled_withAWeightTheFamilyHas_readsAsThatWeight() throws {
         let (family, faces) = try TestFixtures.anyFamilyWithWeights()
