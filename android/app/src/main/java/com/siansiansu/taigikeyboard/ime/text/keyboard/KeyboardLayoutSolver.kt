@@ -72,12 +72,15 @@ object KeyboardLayoutSolver {
     /**
      * Key slot (visible key + both `keyMarginH` bands) as a fraction of the keyboard width,
      * or null for a letter-sized key. CROSS-PLATFORM INVARIANT — mirrors iOS
-     * `Layout/LayoutConstants.swift` + `LayoutConverter.widthFor`.
+     * `Layout/LayoutConstants.swift` + `LayoutConverter.widthFor` (whole rows) and
+     * `Layout/SplitKeyboardLayout.swift` (`shiftBackspaceLetters`, `systemKeyLetters`,
+     * `returnLetters`, `translateLetters`) when split.
      *
-     * Note: the `isSplit` branch (`SPLIT_*` constants) is Android-specific solver sizing
-     * (the split keyboard feature itself is shared, while iOS sizes split halves via KeyboardKit);
-     * fractions are relative to `effectiveKeyAreaWidth` so five-key split halves
-     * (e.g. `123`, globe, `,`, emoji, space) fit without crowding.
+     * Split fractions are orientation-independent and relative to `effectiveKeyAreaWidth` so
+     * five-key split halves fit comfortably. Intentional 5-key Shift/Delete overflow difference:
+     * Android keeps `SPLIT_SHIFT_DELETE_SLOT` (`0.12f`) fixed and flex-shrinks the four letters on
+     * that half (matching Gboard); iOS keeps uniform `halfWidth / 5` letters and scales Shift/Backspace
+     * down to `1.0×` (`SplitKeyboardLayout.widths`).
      */
     internal fun slotFraction(
         keyCode: Int,
@@ -117,6 +120,10 @@ object KeyboardLayoutSolver {
     private const val SYSTEM_SLOT_LANDSCAPE = 0.10f
     private const val ENTER_SLOT_PORTRAIT = 0.15f
     private const val ENTER_SLOT_LANDSCAPE = 0.095f
+
+    // CROSS-PLATFORM INVARIANT — mirrors ios/Sources/TaigiKeyboard/Layout/SplitKeyboardLayout.swift
+    // shiftBackspaceLetters, systemKeyLetters, returnLetters and translateLetters (over a 0.1 letter
+    // slot). Drift causes silent divergence.
     private const val SPLIT_SHIFT_DELETE_SLOT = 0.12f
     private const val SPLIT_SYSTEM_SLOT = 0.095f
     private const val SPLIT_ENTER_SLOT = 0.12f

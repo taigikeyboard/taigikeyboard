@@ -53,12 +53,23 @@ data class SplitToggleState(
  * No Android framework imports so every rule stays JVM-unit-testable.
  */
 object SplitKeyboardPolicy {
+    // CROSS-PLATFORM INVARIANT — mirrors ios/Sources/TaigiKeyboard/Layout/SplitKeyboardTrigger.swift
+    // minimumKeyboardWidth and minimumScreenSmallestSide. Drift causes silent divergence.
     const val MIN_SPLIT_CONTAINER_WIDTH_DP = 600f
     const val LARGE_SCREEN_SW_DP = 600
+
+    // CROSS-PLATFORM INVARIANT — mirrors ios/Sources/TaigiKeyboard/Layout/SplitKeyboardLayout.swift
+    // minimumGapFraction, minimumGapWidth, maximumHalfWidth and minimumHalfWidth. Drift causes silent divergence.
     const val MIN_SPLIT_GAP_FRACTION = 0.18f
     const val MIN_SPLIT_GAP_DP = 96f
     const val MAX_SPLIT_HALF_WIDTH_DP = 300f
     const val MIN_SPLIT_HALF_WIDTH_DP = 180f
+
+    // CROSS-PLATFORM INVARIANT — mirrors ios/Sources/TaigiKeyboard/Layout/SplitKeyboardLayout.swift
+    // minimumSpaceRepeatIndex. Drift causes silent divergence.
+    const val MIN_SPACE_REPEAT_INDEX = 4
+
+    // Android-only: hinge clearance padding and height breakpoint (iOS covers its current foldable via size).
     const val HINGE_PADDING_DP = 12f
     const val COMPACT_LANDSCAPE_HEIGHT_DP = 500
 
@@ -197,7 +208,7 @@ object SplitKeyboardPolicy {
         if (row.isEmpty()) return SplitRow(emptyList(), emptyList())
         val midSplit = (row.size + 1) / 2
         val spaceIndex = row.indexOfFirst { it.code == KeyCode.SPACE }
-        if (spaceIndex in 0..maxOf(midSplit, 4)) {
+        if (spaceIndex in 0..maxOf(midSplit, MIN_SPACE_REPEAT_INDEX)) {
             return SplitRow(
                 left = row.subList(0, spaceIndex + 1),
                 right = row.subList(spaceIndex, row.size),

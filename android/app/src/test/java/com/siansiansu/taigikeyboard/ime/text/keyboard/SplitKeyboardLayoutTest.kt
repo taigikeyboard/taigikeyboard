@@ -1,6 +1,7 @@
 package com.siansiansu.taigikeyboard.ime.text.keyboard
 
 import com.siansiansu.taigikeyboard.ime.settings.OneHandedMode
+import com.siansiansu.taigikeyboard.ime.settings.PreferenceKeys
 import com.siansiansu.taigikeyboard.ime.text.key.KeyCode
 import com.siansiansu.taigikeyboard.ime.text.key.KeyData
 import com.siansiansu.taigikeyboard.ime.text.key.KeyType
@@ -789,5 +790,21 @@ class SplitKeyboardLayoutTest {
             SplitToggleState(OneHandedMode.OFF, isSplitEnabled = true),
             SplitKeyboardPolicy.nextSplitToggleState(OneHandedMode.RIGHT, isSplitEnabled = false),
         )
+    }
+
+    // --- shared invariant constants ---
+
+    // INVARIANT_split_keyboard_eligibility
+    // INVARIANT_split_keyboard_gap_geometry
+    @Test
+    fun `split constants and preference key match iOS`() {
+        assertEquals(600f, SplitKeyboardPolicy.MIN_SPLIT_CONTAINER_WIDTH_DP)
+        assertEquals(600, SplitKeyboardPolicy.LARGE_SCREEN_SW_DP)
+        assertEquals(0.18f, SplitKeyboardPolicy.MIN_SPLIT_GAP_FRACTION)
+        assertEquals(96f, SplitKeyboardPolicy.MIN_SPLIT_GAP_DP)
+        assertEquals(300f, SplitKeyboardPolicy.MAX_SPLIT_HALF_WIDTH_DP)
+        assertEquals(180f, SplitKeyboardPolicy.MIN_SPLIT_HALF_WIDTH_DP)
+        assertEquals(4, SplitKeyboardPolicy.MIN_SPACE_REPEAT_INDEX)
+        assertEquals("keyboard__split_keyboard_enabled", PreferenceKeys.SPLIT_KEYBOARD_ENABLED.name)
     }
 }
