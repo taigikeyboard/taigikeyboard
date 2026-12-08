@@ -16,6 +16,7 @@ final class SplitKeyboardTests: XCTestCase {
 
     // MARK: - Gap geometry
 
+    // INVARIANT_split_keyboard_gap_geometry
     func testGeometry_600pt_takesEighteenPercent() {
         // max(108, 96, 600 - 600 = 0) = 108; halves 246.
         assertGeometry(width: 600, gap: 108, half: 246)
@@ -48,6 +49,7 @@ final class SplitKeyboardTests: XCTestCase {
         XCTAssertNil(SplitKeyboardLayout.geometry(keyboardWidth: 0))
     }
 
+    // INVARIANT_split_keyboard_gap_geometry, INVARIANT_split_keyboard_eligibility (600 / 600)
     func testGeometry_constantsMatchAndroid() {
         XCTAssertEqual(SplitKeyboardLayout.minimumGapFraction, 0.18)
         XCTAssertEqual(SplitKeyboardLayout.minimumGapWidth, 96)
@@ -99,6 +101,7 @@ final class SplitKeyboardTests: XCTestCase {
 
     // MARK: - Eligibility
 
+    // INVARIANT_split_keyboard_eligibility
     func testEligibility_phone_staysWholeInBothOrientations() {
         XCTAssertFalse(SplitKeyboardTrigger.isEligible(metrics(keyboard: 393, screen: 393, 852)))
         // Landscape: wide enough, but a 430 pt smaller side is a phone's.
@@ -192,6 +195,7 @@ final class SplitKeyboardTests: XCTestCase {
         XCTAssertEqual(state, SplitKeyboardTrigger.State(isEligible: true, canOfferSplit: true, geometry: nil))
     }
 
+    // INVARIANT_split_keyboard_one_handed_precedence
     func testResolve_oneHandedMode_takesPrecedenceOverSplit() {
         for mode in [OneHandedMode.left, .right] {
             let state = SplitKeyboardTrigger.resolve(metrics: foldable, isEnabled: true, oneHandedMode: mode)
@@ -266,6 +270,7 @@ final class SplitKeyboardTests: XCTestCase {
         XCTAssertEqual(SplitKeyboardTrigger.keptManualSplit(portrait, metrics: outerPortrait, oneHandedMode: .off), portrait)
     }
 
+    // INVARIANT_split_keyboard_one_handed_precedence
     func testKeptManualSplit_oneHandedModeEndsIt() {
         let manual = ManualSplit(screenSize: outerLandscape.screenSize)
         XCTAssertNil(SplitKeyboardTrigger.keptManualSplit(manual, metrics: outerLandscape, oneHandedMode: .left))
@@ -316,6 +321,7 @@ final class SplitKeyboardTests: XCTestCase {
 
     // MARK: - Which pages split
 
+    // INVARIANT_split_keyboard_splittable_pages
     func testIsSplittable_lettersAndBothSymbolPagesOnly() {
         XCTAssertTrue(CustomLayoutService.isSplittable(.alphabetic))
         XCTAssertTrue(CustomLayoutService.isSplittable(.numeric))
@@ -587,6 +593,7 @@ final class SplitKeyboardTests: XCTestCase {
         XCTAssertEqual(row.map(share).reduce(0, +), 1, accuracy: 1e-9)
     }
 
+    // INVARIANT_split_keyboard_splittable_pages
     @MainActor
     func testKeyboardLayout_splitsOnlyTheSplittablePages() {
         let context = KeyboardContext(settings: KeyboardSettings())
