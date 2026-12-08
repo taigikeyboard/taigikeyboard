@@ -34,6 +34,8 @@ jobs:
       contains(github.event.issue.body, '### Suggested text（建議的文字）') &&
       (github.event.action == 'opened' || github.event.changes.body != null || github.event.changes.title != null)
     runs-on: ubuntu-24.04
+    # Holds KAUTIAN_APP_PRIVATE_KEY; deploys from main only.
+    environment: kautian-app
     timeout-minutes: 10
     permissions:
       contents: write
