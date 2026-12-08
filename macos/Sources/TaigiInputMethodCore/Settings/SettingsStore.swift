@@ -121,6 +121,11 @@ final class SettingsStore: @unchecked Sendable {
             name: "fHyphenEnabled",
             defaultValue: EngineSettings.defaults.isFHyphenEnabled,
         )
+        /// TPS keystroke auto-conversion — desktop-core `keys::IS_TPS_AUTO_CORRECT_ENABLED`.
+        static let isTpsAutoCorrectEnabled = SettingsKey(
+            name: "tpsAutoCorrectEnabled",
+            defaultValue: EngineSettings.defaults.isTpsAutoCorrectEnabled,
+        )
         static let isCustomDictEnabled = SettingsKey(
             name: "customDictEnabled",
             defaultValue: EngineSettings.defaults.isCustomDictEnabled,
@@ -846,6 +851,7 @@ final class SettingsStore: @unchecked Sendable {
             Keys.isHanLoMixedEnabled.name,
             Keys.isCAffricateEnabled.name,
             Keys.isFHyphenEnabled.name,
+            Keys.isTpsAutoCorrectEnabled.name,
             Keys.isHanjiFirst.name,
             Keys.isOutputBothScripts.name,
             Keys.isAutoSpaceEnabled.name,

@@ -348,7 +348,12 @@ const TPS_SEPARATOR: &str = " ";
 /// nothing precedes the caret or where a tone mark or a separator sits on
 /// either side of it (the syllable is already closed, or the separator would
 /// part a syllable from its own tone mark).
-fn tps_key_before_caret(raw: &str, caret: usize, key: &str) -> Option<(String, usize)> {
+fn tps_key_before_caret(
+    raw: &str,
+    caret: usize,
+    key: &str,
+    auto_correct: bool,
+) -> Option<(String, usize)> {
     let prefix = &raw[..caret];
     if key == TPS_SEPARATOR {
         let closes_syllable = |c: char| c == ' ' || phonetics::is_tps_tone_mark(c);
@@ -363,7 +368,8 @@ fn tps_key_before_caret(raw: &str, caret: usize, key: &str) -> Option<(String, u
     if key.is_empty() {
         return None;
     }
-    let (adjusted, replace_last) = phonetics::tps_input_adjust(key, prefix);
+    let (adjusted, replace_last) =
+        phonetics::tps_input_adjust_with_auto_correct(key, prefix, auto_correct);
     match replace_last {
         Some(replacement) => {
             // The adjuster replaces the character it read, so one precedes the caret.
@@ -543,14 +549,15 @@ fn tps_key(
     config: &AppConfig,
     frequency: Frequency<'_>,
 ) -> ComposingResponse {
+    let auto_correct = !config.tps_auto_correct_disabled;
     match &state.phase {
-        Phase::Idle => match tps_key_before_caret("", 0, key) {
+        Phase::Idle => match tps_key_before_caret("", 0, key, auto_correct) {
             Some((text, _)) => begin_composition(state, text, config, frequency),
             None => noop(state, config),
         },
         Phase::Continuous {
             raw, caret, nailed, ..
-        } => match tps_key_before_caret(raw, *caret, key) {
+        } => match tps_key_before_caret(raw, *caret, key, auto_correct) {
             Some((next, caret)) => {
                 step_continuous(state, next, caret, nailed.clone(), config, frequency)
             }

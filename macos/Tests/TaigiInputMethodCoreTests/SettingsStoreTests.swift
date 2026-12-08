@@ -55,6 +55,7 @@ final class SettingsStoreTests: XCTestCase {
         userDefaults.set(false, forKey: SettingsStore.Keys.isNasalMarkerUppercaseEnabled.name)
         userDefaults.set(true, forKey: SettingsStore.Keys.isKhinsiannInHanjiEnabled.name)
         userDefaults.set(true, forKey: SettingsStore.Keys.isOutputBothScripts.name)
+        userDefaults.set(false, forKey: SettingsStore.Keys.isTpsAutoCorrectEnabled.name)
         userDefaults.set(CandidateLayout.horizontal.rawValue, forKey: SettingsStore.Keys.candidateLayout.name)
         userDefaults.set("1.0.0", forKey: SettingsStore.Keys.updateLastNotifiedVersion.name)
 
@@ -74,6 +75,7 @@ final class SettingsStoreTests: XCTestCase {
             SettingsStore.Keys.isNasalMarkerUppercaseEnabled,
             SettingsStore.Keys.isKhinsiannInHanjiEnabled,
             SettingsStore.Keys.isOutputBothScripts,
+            SettingsStore.Keys.isTpsAutoCorrectEnabled,
         ] {
             XCTAssertNil(userDefaults.object(forKey: key.name), "\(key.name) removed, not written")
         }

@@ -186,6 +186,12 @@ struct EngineSettings: Sendable {
     /// `EngineSettings::is_f_hyphen_enabled`, OFF.
     let isFHyphenEnabled: Bool
 
+    /// TPS keystroke auto-conversion (`tps-auto-correct-rules.md` Rules 1, 2,
+    /// 2b, 3; Rule 4 combining tone-8 dot stays active when off). Sent inverted
+    /// as `AppConfig.tps_auto_correct_disabled`. Mirrors desktop-core
+    /// `EngineSettings::is_tps_auto_correct_enabled`, ON.
+    let isTpsAutoCorrectEnabled: Bool
+
     /// Opt-in neutral-tone (khinsiann) markers (-- / -) in Hanji output.
     /// Mirrors desktop-core `EngineSettings::is_khinsiann_in_hanji_enabled`, OFF.
     let isKhinsiannInHanjiEnabled: Bool
@@ -217,6 +223,7 @@ struct EngineSettings: Sendable {
         dictionarySources: .defaults,
         isCAffricateEnabled: false,
         isFHyphenEnabled: false,
+        isTpsAutoCorrectEnabled: true,
         isKhinsiannInHanjiEnabled: false,
         isHanLoMixedEnabled: false,
         isOutputBothScripts: false,

@@ -333,6 +333,44 @@ final class TaigiInputControllerTpsKeyboardTests: XCTestCase {
         XCTAssertNil(TpsKeyboardPanel.shared.flashedCapIndex)
     }
 
+    /// TPS keystroke auto-conversion: on by default (`2` after `8` converts
+    /// `ㄉ` → `ㆵ`, Rule 2); off keeps initial/vowel glyphs verbatim (`ㄚㄉㄧ`,
+    /// `ㄗㄧ` instead of `ㄐㄧ`) while still combining Rule 4's tone-8 dot over a
+    /// stop coda (`ㆵ` + `˙` → `ㆵ\u{0307}`).
+    func testTpsAutoCorrect_onConvertsDualKeys_andOffKeepsTypedGlyphsWithRuleFour() throws {
+        userDefaults.set(false, forKey: SettingsStore.Keys.isHanjiFirst.name)
+        let onSession = try makeSession(under: .tps)
+        for ch in ["8", "2"] {
+            _ = try onSession.controller.handle(TestFixtures.keyDownEvent(characters: ch), client: onSession.client)
+        }
+        XCTAssertEqual(onSession.client.writes.last, .setMarkedText("ㄚㆵ", selectionLocation: 2))
+
+        userDefaults.set(false, forKey: SettingsStore.Keys.isTpsAutoCorrectEnabled.name)
+        let offRule2Session = try makeSession(under: .tps)
+        for ch in ["8", "2", "u"] {
+            _ = try offRule2Session.controller.handle(
+                TestFixtures.keyDownEvent(characters: ch), client: offRule2Session.client,
+            )
+        }
+        XCTAssertEqual(offRule2Session.client.writes.last, .setMarkedText("ㄚㄉㄧ", selectionLocation: 3))
+
+        let offRule1Session = try makeSession(under: .tps)
+        for ch in ["y", "u"] {
+            _ = try offRule1Session.controller.handle(
+                TestFixtures.keyDownEvent(characters: ch), client: offRule1Session.client,
+            )
+        }
+        XCTAssertEqual(offRule1Session.client.writes.last, .setMarkedText("ㄗㄧ", selectionLocation: 2))
+
+        let toneEightSession = try makeSession(under: .tps)
+        for ch in ["e", "8", "g", "7"] {
+            _ = try toneEightSession.controller.handle(
+                TestFixtures.keyDownEvent(characters: ch), client: toneEightSession.client,
+            )
+        }
+        XCTAssertEqual(toneEightSession.client.writes.last, .setMarkedText("ㄍㄚㆵ\u{0307}", selectionLocation: 4))
+    }
+
     // MARK: - Harness
 
     private struct Session {

@@ -45,6 +45,9 @@ struct GeneralSettingsView: View {
     @AppStorage(SettingsStore.Keys.isFHyphenEnabled.name)
     private var isFHyphenEnabled = SettingsStore.Keys.isFHyphenEnabled.defaultValue
 
+    @AppStorage(SettingsStore.Keys.isTpsAutoCorrectEnabled.name)
+    private var isTpsAutoCorrectEnabled = SettingsStore.Keys.isTpsAutoCorrectEnabled.defaultValue
+
     /// The STORED swap — the same key the `` ` `` shortcut flips, so the
     /// picker and the chord are one setting seen from two places. Read raw
     /// on purpose: the picker shows what is stored, and `candidateDisplayMode`
@@ -164,6 +167,19 @@ struct GeneralSettingsView: View {
                     SettingsRowLabel(titleKey: .settingsFHyphen)
                 }
                 .disabled(inputMode == .tps)
+                // TPS keystroke auto-correct (`tps-auto-correct-rules.md`
+                // Rules 1, 2, 2b, 3; Rule 4 combining tone-8 dot stays active
+                // when off). Apple HIG, Toggles
+                // (https://developer.apple.com/design/human-interface-guidelines/toggles):
+                // "Use a toggle to help people choose between two opposing
+                // values that affect the state of content or a view." · "Use
+                // switches, checkboxes, and radio buttons in the window body,
+                // not the window frame." Greys outside TPS (desktop-core
+                // `allows_tps_auto_correct`).
+                Toggle(isOn: $isTpsAutoCorrectEnabled) {
+                    SettingsRowLabel(titleKey: .settingsTpsAutoCorrect)
+                }
+                .disabled(inputMode != .tps)
 
                 // S33 (USER 2026-09-08): off means no window at all — the
                 // user types romanization and Space / Return write it as

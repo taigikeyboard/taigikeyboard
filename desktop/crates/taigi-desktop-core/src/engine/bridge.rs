@@ -125,6 +125,7 @@ pub(super) fn app_config(settings: &EngineSettings) -> AppConfig {
         custom_dictionary_disabled: !settings.is_custom_dict_enabled,
         c_types_affricate: settings.is_c_affricate_enabled,
         f_types_hyphen: settings.is_f_hyphen_enabled,
+        tps_auto_correct_disabled: !settings.is_tps_auto_correct_enabled,
         khinsiann_in_hanji: settings.is_khinsiann_in_hanji_enabled,
         han_lo_mixed: settings.is_han_lo_mixed_enabled,
         output_both_scripts: settings.is_output_both_scripts,
@@ -240,6 +241,19 @@ mod tests {
             ..EngineSettings::default()
         };
         assert!(app_config(&settings).f_types_hyphen);
+    }
+
+    #[test]
+    fn tps_auto_correct_reaches_the_config_inverted() {
+        assert!(
+            !app_config(&EngineSettings::default()).tps_auto_correct_disabled,
+            "ships ON = wire default false"
+        );
+        let settings = EngineSettings {
+            is_tps_auto_correct_enabled: false,
+            ..EngineSettings::default()
+        };
+        assert!(app_config(&settings).tps_auto_correct_disabled);
     }
 
     #[test]

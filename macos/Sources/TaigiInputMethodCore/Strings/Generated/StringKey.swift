@@ -224,6 +224,7 @@ enum StringKey: String {
     case settingsToneSchemeTelexInfo = "i18n_settings_toneSchemeTelexInfo"
     case settingsCAffricate = "i18n_settings_cAffricate"
     case settingsFHyphen = "i18n_settings_fHyphen"
+    case settingsTpsAutoCorrect = "i18n_settings_tpsAutoCorrect"
     case settingsAutoSpace = "i18n_settings_autoSpace"
     case settingsAutoSpaceInfo = "i18n_settings_autoSpaceInfo"
     case settingsNasalMarkerUppercase = "i18n_settings_nasalMarkerUppercase"

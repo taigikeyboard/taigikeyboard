@@ -552,6 +552,7 @@ pub(crate) mod tests {
             f_types_hyphen: false,
             khinsiann_in_hanji: false,
             han_lo_mixed: false,
+            tps_auto_correct_disabled: false,
         }
     }
 
