@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """No SwiftUI call in `ios/` or `macos/` takes a string literal as its text.
 
-SwiftUI reads such a literal as a `LocalizedStringKey`; `docs/contributing/i18n.md`
-says why that is wrong here and what to write instead.
+SwiftUI reads such a literal as a `LocalizedStringKey`: on iOS Xcode extracts it
+into the generated `ios/Localizable.xcstrings`, on macOS it is text that bypasses
+the generated strings. The failure message says what to write instead.
 
 Flagged: a non-empty literal — an interpolation-only `"\\(x)"` included, it
 extracts as `"%@"`, and a raw `#"…"#` — as the first argument of the views and modifiers listed
@@ -144,9 +145,10 @@ def main() -> int:
         return 0
     print("\n".join(failures), file=sys.stderr)
     print(
-        "swiftui-literals: use a generated string (`lang.string(.key)`), or `Text(verbatim:)`"
-        " for text that is not a translation — docs/contributing/i18n.md. A comment that"
-        " quotes such a call is matched too: reword it.",
+        "swiftui-literals: SwiftUI reads a literal as a localization key, which bypasses"
+        " the generated strings. Use a generated string (`lang.string(.key)`), or"
+        " `Text(verbatim:)` for text that is not a translation. A comment that quotes"
+        " such a call is matched too: reword it.",
         file=sys.stderr,
     )
     return 1

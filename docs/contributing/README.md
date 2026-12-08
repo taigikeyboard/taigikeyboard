@@ -2,6 +2,8 @@
 
 Per-platform style guides and cross-cutting rules. [Which guide for which path](#which-guide-for-which-path) says which to read; [`AGENTS.md`](../../AGENTS.md) lists what else to read before which kind of task. Repository-wide basics (licensing, build, commits) are in [`CONTRIBUTING.md`](../../CONTRIBUTING.md).
 
+A rule a CI check, unit test or integration test enforces lives in that check: its failure message says the fix, and no guide, code comment or Makefile comment restates it. Prose keeps a pointer to the check and only what the check cannot express. A gate that runs only locally (a git or agent hook) does not count — its rule stays written.
+
 | Guide | Covers |
 |---|---|
 | [`known-pitfalls.md`](known-pitfalls.md) | Rules distilled from past incidents — read once before your first change |

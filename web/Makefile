@@ -55,7 +55,7 @@ bindgen-version:
 	@crate=$$(grep -A1 '^name = "wasm-bindgen"$$' Cargo.lock | sed -n 's/^version = "\(.*\)"$$/\1/p'); \
 	cli=$$(wasm-bindgen --version | cut -d' ' -f2); \
 	if [ "$$crate" != "$$cli" ]; then \
-		echo "wasm-bindgen crate $$crate (web/Cargo.toml) != CLI $$cli (mise.toml)" >&2; \
+		echo "wasm-bindgen crate $$crate (web/Cargo.toml) != CLI $$cli (mise.toml): move both in one change" >&2; \
 		exit 1; \
 	fi
 
