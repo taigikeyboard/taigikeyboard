@@ -53,7 +53,7 @@ The wrapper reads `EngineSettingsProvider.current` once per intent and sends it 
 
 ### 11.2 `InputConnection` rules
 
-1. **Zero, then finish.** `finishComposingText()` commits the composing region. Every clear without commit — the `ClearPreeditWithoutCommit` binding, `ComposingManager.reset(ic)`, and the bare-`InputConnection` sites through `clearHostComposingRegion(ic)` — issues `setComposingText("", 1)` first (`INVARIANT_composing_clear_preedit_does_not_commit`).
+1. **Zero, then finish.** `finishComposingText()` commits the composing region. Every clear without commit — the `ClearPreeditWithoutCommit` binding, `ComposingManager.reset(ic)`, and the bare-`InputConnection` sites through `clearHostComposingRegion(ic)` — issues `setComposingText("", 1)` first (`INVARIANT_composing_clear_preedit_does_not_commit`). Exception: `clearHostComposingRegion` skips the zero while the host holds a selection, which `setComposingText` would otherwise delete (rationale in its KDoc).
 2. **Atomic commit.** `CommitTextReplacingPreedit` is one `commitText(text, 1)`; a preceding `finishComposingText()` would commit the old preedit and double the text.
 3. **Main thread.** `InputConnection` calls run on the IME main thread; a coroutine hops back with `withContext(Dispatchers.Main.immediate)` first.
 

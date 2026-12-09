@@ -339,11 +339,11 @@ Retired; live candidate ranking is the Continuous `FetchAtPos` sort key — see 
 
 **Corner cases**:
 - Idle reset through the composing-aware path issues zero `InputConnection` calls / zero `Effect` emissions — the wrapper short-circuits on `!state.isComposing`.
-- The bare-IC path (`TextInputKeyHandler.resetComposingText` → `clearHostComposingRegion(ic)`) ALWAYS issues the zero-then-finish pair, even with no host composing region — content-neutral and intentional.
+- The bare-IC path (`TextInputKeyHandler.resetComposingText` → `clearHostComposingRegion(ic)`) issues the zero-then-finish pair even with no host composing region — content-neutral only without a selection, so with a host selection it issues `finishComposingText()` alone (§11.2 rule 1 of `composing-state-boundary.md`).
 - The `deleteBackward` empty-raw path routes through `reset(ic)` on Android; the same zero-then-finish ordering applies.
 
 **Test labels**:
-- `INVARIANT_composing_clear_preedit_does_not_commit` — iOS `ComposingManagerTests` (wrapper). Android: no JVM test; the zero-then-finish order is pinned only in `ComposingDelegate.kt` / `TextInputKeyHandler.kt` comments and dogfood.
+- `INVARIANT_composing_clear_preedit_does_not_commit` — iOS `ComposingManagerTests` (wrapper). Android: the bare-IC helper and its selection exception in `ClearHostComposingRegionTest`; the `ComposingDelegate` binding only in comments and dogfood.
 - `INVARIANT_composing_reset_when_idle_is_noop` — `ComposingManagerTests.testReset_whenIdle_emitsNoEffects` (iOS). Android: no JVM test.
 - `INVARIANT_composing_idle_to_idle_is_noop` — `engine/composing/tests/invariants.rs::invariant_reset_idle_is_noop`.
 - `INVARIANT_composing_external_region_clear_discards_state` — Android `ComposingManagerHostReconciliationTest`.

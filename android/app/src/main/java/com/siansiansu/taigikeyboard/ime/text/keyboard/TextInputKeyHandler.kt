@@ -81,8 +81,8 @@ internal class TextInputKeyHandler(
     // content. Called at session-start + non-composing fallback paths
     // (DELETE / ENTER / NUMERIC-PHONE key) where a stale region could
     // otherwise be silently committed by a bare `finishComposingText()`.
-    // Pinned by `INVARIANT_composing_clear_preedit_does_not_commit`
-    // (`behavioral-invariants.md` §13).
+    // A host selection is kept (`clearHostComposingRegion`). Pinned by
+    // `INVARIANT_composing_clear_preedit_does_not_commit` (`behavioral-invariants.md` §13).
     fun resetComposingText() {
         clearHostComposingRegion(taigikeyboard.currentInputConnection)
     }
@@ -292,10 +292,9 @@ internal class TextInputKeyHandler(
     //
     // Any stale host composing region is dropped without being committed
     // (INVARIANT_composing_clear_preedit_does_not_commit): the selection branch's
-    // commitText clears it atomically, the no-selection branch calls
-    // resetComposingText (zero-then-finish) first. The clear is deliberately
-    // skipped when a selection is present — there setComposingText("") would
-    // itself delete the selection and the following delete would double-delete.
+    // commitText clears it atomically, the rich no-selection branch clears it
+    // (zero-then-finish) before reading cursor context; TYPE_NULL editors get
+    // a raw key event and neither.
     private fun deleteCommittedTextBackward(ic: InputConnection) {
         val inputType = taigikeyboard.currentInputEditorInfo?.inputType ?: InputType.TYPE_NULL
         val isRawEditor = (inputType and InputType.TYPE_MASK_CLASS) == InputType.TYPE_NULL
@@ -304,7 +303,7 @@ internal class TextInputKeyHandler(
         // Only the no-selection rich path reads cursor context + defensively
         // clears a stale composing region; TYPE_NULL and selection need neither.
         val readsContext = !isRawEditor && !hasSelection
-        if (readsContext) resetComposingText()
+        if (readsContext) clearHostComposingRegion(ic, hostHasSelection = false)
         val textBefore =
             if (readsContext) ic.getTextBeforeCursor(GRAPHEME_LOOKBEHIND, 0)?.toString() else null
 

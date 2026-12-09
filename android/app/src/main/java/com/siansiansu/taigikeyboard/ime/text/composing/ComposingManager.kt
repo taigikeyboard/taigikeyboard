@@ -637,8 +637,20 @@ private fun hostReportsNoComposingRegion(
  * Used by bare-IC sites that do NOT route through [ComposingManager.reset]
  * (e.g. `TextInputManager.resetComposingText` when composingManager is
  * null or the keyboard mode bypasses composing).
+ *
+ * The zero is skipped while the host holds a selection: with no composing
+ * span active, `setComposingText` removes the selected characters first
+ * (`InputConnection` contract), so a session start would delete a host's
+ * initial selection — the basename a file-rename dialog pre-selects. A stale
+ * region beside a selection is then kept as plain text:
+ * `finishComposingText()` leaves the text as-is. A caller that already read
+ * the selection passes [hostHasSelection] to save the synchronous probe.
  */
-internal fun clearHostComposingRegion(ic: InputConnection?) {
-    ic?.setComposingText("", 1)
-    ic?.finishComposingText()
+internal fun clearHostComposingRegion(
+    ic: InputConnection?,
+    hostHasSelection: Boolean = !ic?.getSelectedText(0).isNullOrEmpty(),
+) {
+    if (ic == null) return
+    if (!hostHasSelection) ic.setComposingText("", 1)
+    ic.finishComposingText()
 }
