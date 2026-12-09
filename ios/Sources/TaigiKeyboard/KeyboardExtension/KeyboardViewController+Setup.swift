@@ -22,7 +22,6 @@ extension KeyboardViewController {
         state.keyboardContext.settings.isUndoManagerEnabled = false
 
         setupLiquidGlass()
-        setupCoreServices()
     }
 
     /// Install the Rust shared-core lexicon engine state once at extension
