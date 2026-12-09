@@ -13,6 +13,8 @@ struct ExpandedCandidateOverlay: View {
     let onTranslateToggle: () -> Void
     let onCollapse: () -> Void
     let isTPSLayout: Bool
+    /// The one-handed side the overlay is docked to (`OneHandedDockLayout`); `.off` = full width.
+    var dockMode: OneHandedMode = .off
 
     @Environment(\.candidateViewStyle) private var style
     @Environment(\.candidateTheme) private var theme
@@ -26,7 +28,7 @@ struct ExpandedCandidateOverlay: View {
 
     var body: some View {
         GeometryReader { geometry in
-            candidateGridContent(containerWidth: geometry.size.width)
+            candidateGridContent(containerSize: geometry.size)
                 .frame(
                     maxWidth: .infinity,
                     minHeight: geometry.size.height,
@@ -38,8 +40,9 @@ struct ExpandedCandidateOverlay: View {
 
     // MARK: - Row Layout
 
-    /// Rows packed into the overlay's own width — the keyboard view's, which a landscape iPhone
-    /// insets by the safe area and a floating iPad keyboard narrows, so never the screen's.
+    /// Rows packed into the overlay's own width — the keyboard view's (its docked key area in
+    /// one-handed mode), which a landscape iPhone insets by the safe area and a floating iPad
+    /// keyboard narrows, so never the screen's.
     private func arrangedRows(containerWidth: CGFloat) -> [[ExpandedCandidateRowLayout.RowItem]] {
         let controlPanelWidth: CGFloat = 60
         let horizontalPadding: CGFloat = 16 // 8 left + 8 right
@@ -63,15 +66,15 @@ struct ExpandedCandidateOverlay: View {
 
     // MARK: - Main Content
 
-    private func candidateGridContent(containerWidth: CGFloat) -> some View {
+    private func candidateGridContent(containerSize: CGSize) -> some View {
         ScrollViewReader { proxy in
             ZStack {
-                candidateScrollContent(containerWidth: containerWidth)
+                candidateScrollContent(containerWidth: containerSize.width)
                 controlButtonPanel(proxy: proxy)
             }
         }
         .onAppear { currentPage = 0 }
-        .background(backgroundView)
+        .background(backgroundView(containerSize: containerSize))
         .overlay(
             FixedColumnDivider()
                 .padding(.top, 6)
@@ -215,17 +218,22 @@ struct ExpandedCandidateOverlay: View {
 
     // MARK: - Background
 
-    private var backgroundView: some View {
+    private func backgroundView(containerSize: CGSize) -> some View {
         Group {
             if let surface = theme.surface {
                 // Custom theme: repaint the surface as an opaque backdrop so the overlay
-                // stays continuous with the keyboard root (the overlay spans the full
-                // keyboard, so no slice). Without this it would inherit the candidate
-                // strip's `.clear` style (see TaigiKeyboardView.candidateStyle) and render
-                // see-through.
-                ThemeBackgroundSurface(surface: surface)
-                    .equatable()
-                    .shadow(color: .black.opacity(0.15), radius: 6, x: 0, y: -2)
+                // stays continuous with the keyboard root. The overlay is as tall as the
+                // keyboard; full width it is the whole surface (no slice), docked to a
+                // one-handed key area it paints only those columns of it, so a photo or a
+                // sideways gradient meets the exposed side column without a seam. Without
+                // this it would inherit the candidate strip's `.clear` style (see
+                // TaigiKeyboardView.candidateStyle) and render see-through.
+                ThemeBackgroundSurface(
+                    surface: surface,
+                    slice: KeyboardSurfaceSlice.docked(dockMode, surfaceSize: containerSize),
+                )
+                .equatable()
+                .shadow(color: .black.opacity(0.15), radius: 6, x: 0, y: -2)
             } else if style.isLiquidGlassEnabled {
                 Color.keyboardBackground
             } else {

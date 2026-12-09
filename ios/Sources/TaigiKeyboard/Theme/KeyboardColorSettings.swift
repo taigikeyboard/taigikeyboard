@@ -135,31 +135,66 @@ struct ThemeGradient: Codable, Equatable {
     }
 
     /// The unit points remapped into a panel that covers `[topInset, fullHeight]` of the
-    /// keyboard: x is unchanged (same width), `y' = (y · fullHeight − topInset) / panelHeight`,
-    /// so the panel paints exactly its slice of the whole-keyboard gradient and stays
-    /// continuous with the keyboard above it. A degenerate panel height falls back to the
-    /// unshifted points.
+    /// keyboard: `y' = (y · fullHeight − topInset) / panelHeight`, and, for a panel narrower
+    /// than the keyboard (`slice.columns`), `x' = (x · fullWidth − x₀) / panelWidth` (x is
+    /// unchanged otherwise), so the panel paints exactly its slice of the whole-keyboard
+    /// gradient and stays continuous with the keyboard around it. A degenerate panel height
+    /// or width falls back to the unshifted points.
     func unitPoints(in slice: KeyboardSurfaceSlice) -> (start: UnitPoint, end: UnitPoint) {
         let points = unitPoints
         let panelHeight = slice.fullHeight - slice.topInset
         guard panelHeight > 0 else { return points }
+        if let columns = slice.columns, columns.width <= 0 {
+            return points
+        }
         func mapped(_ point: UnitPoint) -> UnitPoint {
-            UnitPoint(x: point.x, y: (point.y * slice.fullHeight - slice.topInset) / panelHeight)
+            let x = slice.columns.map { (point.x * $0.fullWidth - $0.x) / $0.width } ?? point.x
+            return UnitPoint(x: x, y: (point.y * slice.fullHeight - slice.topInset) / panelHeight)
         }
         return (start: mapped(points.start), end: mapped(points.end))
     }
 }
 
-/// Where a painted surface sits inside the whole keyboard: the keyboard's full height and
-/// the height of the chrome above the surface (the candidate bar for the overlay panels).
+/// Where a painted surface sits inside the whole keyboard: the keyboard's full height, the
+/// height of the chrome above the surface (the candidate bar for the overlay panels) and,
+/// for a surface narrower than the keyboard, the columns it covers (the expanded candidates
+/// docked to a one-handed key area). The surface reaches the keyboard's bottom edge.
 struct KeyboardSurfaceSlice: Equatable {
     let fullHeight: CGFloat
     let topInset: CGFloat
+    /// `nil`: the surface is as wide as the keyboard.
+    var columns: Columns?
+
+    /// The keyboard's full width and the span `[x, x + width]` of it the surface covers.
+    struct Columns: Equatable {
+        let fullWidth: CGFloat
+        let x: CGFloat
+        let width: CGFloat
+    }
 
     /// The whole keyboard's frame in the coordinates of a surface `width` wide that shows
-    /// this slice: same width, full height, shifted up by the chrome above it.
+    /// this slice: full height, shifted up by the chrome above it; the surface's own width
+    /// without `columns`, else the full width shifted left by the columns' start.
     func keyboardRect(width: CGFloat) -> CGRect {
-        CGRect(x: 0, y: -topInset, width: width, height: fullHeight)
+        guard let columns else {
+            return CGRect(x: 0, y: -topInset, width: width, height: fullHeight)
+        }
+        return CGRect(x: -columns.x, y: -topInset, width: columns.fullWidth, height: fullHeight)
+    }
+
+    /// A full-height surface of `size` laid out over `mode`'s docked key area by
+    /// `OneHandedDockLayout` (the expanded candidates): the keyboard is `size.width /
+    /// keyAreaFraction` wide and the surface covers `mode.keyAreaSpan` of it. `nil` for `.off`,
+    /// where the surface is the whole keyboard.
+    static func docked(_ mode: OneHandedMode, surfaceSize size: CGSize) -> KeyboardSurfaceSlice? {
+        guard mode != .off, OneHandedMode.keyAreaFraction > 0 else { return nil }
+        let fullWidth = size.width / OneHandedMode.keyAreaFraction
+        let span = mode.keyAreaSpan(inWidth: fullWidth)
+        return KeyboardSurfaceSlice(
+            fullHeight: size.height,
+            topInset: 0,
+            columns: Columns(fullWidth: fullWidth, x: span.x, width: span.width),
+        )
     }
 }
 

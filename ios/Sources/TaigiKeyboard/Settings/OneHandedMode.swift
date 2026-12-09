@@ -21,6 +21,23 @@ enum OneHandedMode: String, CaseIterable {
         case .right: .left
         }
     }
+
+    /// Horizontal span of the docked key area inside a keyboard `width` points wide: the leading
+    /// 80% for `.left`, the trailing 80% for `.right`, all of it for `.off`.
+    func keyAreaSpan(inWidth width: CGFloat) -> (x: CGFloat, width: CGFloat) {
+        let keyAreaWidth = width * Self.keyAreaFraction
+        switch self {
+        case .off: return (0, width)
+        case .left: return (0, keyAreaWidth)
+        case .right: return (width - keyAreaWidth, keyAreaWidth)
+        }
+    }
+
+    /// The mode the candidate bar and its overlays dock to: this one, or `.off` (full width)
+    /// while a surface that is never docked is up (the emoji keyboard, a full-width panel).
+    func effective(isFullWidthSurfaceUp: Bool) -> OneHandedMode {
+        isFullWidthSurfaceUp ? .off : self
+    }
 }
 
 /// The action behind the toolbar keyboard button — the most recent pick from its
