@@ -351,7 +351,7 @@ object GeneratedTaigiStrings {
             StringKey.COMMON_TAI_HUA_DICT to "Tâi hôa sòaⁿ-téng tùi-chiàu tián",
             StringKey.COMMON_TAIWAN_PLANT_DICT to "Tâi-oân chi̍t-bu̍t miâ lūi",
             StringKey.COMMON_STTI_DICT to "Kàu-io̍k-pō͘ ha̍k-kho su̍t-gí tâi-oân-tâi-gí tùi-e̍k",
-            StringKey.COMMON_ACCENT_DICT to "Khiuⁿ-kháu chha",
+            StringKey.COMMON_ACCENT_DICT to "Khiuⁿ-kháu-chha",
             StringKey.COMMON_FONT_SYSTEM_DEFAULT to "Hē-thóng",
             StringKey.COMMON_FONT_OPEN_HUNINN to "Hún-îⁿ",
             StringKey.COMMON_FONT_IANSUI to "Ian-sui",
