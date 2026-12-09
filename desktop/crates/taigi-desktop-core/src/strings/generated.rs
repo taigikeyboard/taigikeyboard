@@ -1297,7 +1297,7 @@ fn tailo(key: StringKey) -> Option<&'static str> {
         StringKey::CommonFontOpenHuninn => "Hún-înn",
         StringKey::CommonFontIansui => "Ian-sui",
         StringKey::CommonFontGenYoMin => "Guân-iūnn bîng-thé",
-        StringKey::CommonFontGenYoGothic => "Guân iūnn oo thé",
+        StringKey::CommonFontGenYoGothic => "Guân-iūnn oo-thé",
         StringKey::DesktopGeneralTab => "It-puann",
         StringKey::DesktopShortcutSectionCandidateSelection => "Suán-jī",
         StringKey::DesktopShortcutSectionOutput => "Su-tshut",

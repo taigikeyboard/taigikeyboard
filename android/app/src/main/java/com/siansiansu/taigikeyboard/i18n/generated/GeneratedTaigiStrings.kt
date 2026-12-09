@@ -41,7 +41,7 @@ object GeneratedTaigiStrings {
             StringKey.COMMON_FONT_OPEN_HUNINN to "Hún-înn",
             StringKey.COMMON_FONT_IANSUI to "Ian-sui",
             StringKey.COMMON_FONT_GEN_YO_MIN to "Guân-iūnn bîng-thé",
-            StringKey.COMMON_FONT_GEN_YO_GOTHIC to "Guân iūnn oo thé",
+            StringKey.COMMON_FONT_GEN_YO_GOTHIC to "Guân-iūnn oo-thé",
             StringKey.DESKTOP_TELEX_GUIDE_HYPHEN to "Liân-jī-hû",
             StringKey.DESKTOP_MENU_UNDO to "Huân-guân",
             StringKey.DESKTOP_DICTIONARY_SOURCES_LINK to "Sû-tián kuán-lí",
