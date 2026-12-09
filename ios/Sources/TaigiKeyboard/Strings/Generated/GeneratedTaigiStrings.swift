@@ -915,7 +915,7 @@ enum GeneratedTaigiStrings {
         .themeCardMenuApply: "Thò-iōng",
         .themeCardMenuCustomize: "Chū-tēng",
         .themeCapReachedTitle: "Í ta̍t chú-tê sò͘-liōng siōng hān",
-        .themeCapReachedMessage: "Chū-tēng chú-tê siōng hān sī 5 ê, chhiáⁿ sian san-tî chi̍t-ê chiah ē-sái koh sin-cheng.",
+        .themeCapReachedMessage: "Chū-tēng chú-tê siōng hān sī 5 ê, chhiáⁿ sian san-tû chi̍t-ê chiah ē-sái koh sin-cheng.",
     ]
 
     static func lookup(_ language: DisplayLanguage, _ key: StringKey) -> String? {
