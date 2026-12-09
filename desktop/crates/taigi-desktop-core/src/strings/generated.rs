@@ -570,7 +570,7 @@ fn hanji(key: StringKey) -> Option<&'static str> {
         StringKey::DesktopTelexGuideTone => "第 {0} 調",
         StringKey::DesktopTelexGuideHyphen => "連字符",
         StringKey::DesktopDictionarySourcesLink => "辭典管理",
-        StringKey::DesktopOpenURLFailed => "網頁拍開失敗",
+        StringKey::DesktopOpenURLFailed => "網頁拍袂開",
         StringKey::DesktopCustomDictReadFailed => "自訂詞庫讀失敗",
         StringKey::DesktopCustomDictWriteFailed => "自訂詞庫寫入失敗",
         StringKey::DesktopSettingsWriteFailed => "設定寫入失敗",
