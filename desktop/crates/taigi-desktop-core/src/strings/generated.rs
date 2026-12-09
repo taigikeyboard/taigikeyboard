@@ -1562,7 +1562,7 @@ fn poj(key: StringKey) -> Option<&'static str> {
         StringKey::DesktopTelexGuideTone => "Tē {0} tiāu",
         StringKey::DesktopTelexGuideHyphen => "Liân-jī-hû",
         StringKey::DesktopDictionarySourcesLink => "Sû-tián koán-lí",
-        StringKey::DesktopOpenURLFailed => "Bāng-ia̍h phah-khui sit-pāi",
+        StringKey::DesktopOpenURLFailed => "Bāng-ia̍h phah bē khui",
         StringKey::DesktopCustomDictReadFailed => "Chū-tēng-sû-khò͘ tha̍k sit-pāi",
         StringKey::DesktopCustomDictWriteFailed => "Chū-tēng-sû-khò͘ siá-ji̍p sit-pāi",
         StringKey::DesktopSettingsWriteFailed => "Siat-tēng siá-ji̍p sit-pāi",
