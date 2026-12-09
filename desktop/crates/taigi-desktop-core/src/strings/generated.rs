@@ -1529,7 +1529,7 @@ fn poj(key: StringKey) -> Option<&'static str> {
     Some(match key {
         StringKey::CommonCancel => "Chhú-siau",
         StringKey::CommonOk => "Hó",
-        StringKey::CommonDelete => "San-tî",
+        StringKey::CommonDelete => "San-tû",
         StringKey::CommonSave => "Thú-chûn",
         StringKey::CommonPagePrevious => "Téng chi̍t ia̍h",
         StringKey::CommonPageNext => "Āu chi̍t ia̍h",

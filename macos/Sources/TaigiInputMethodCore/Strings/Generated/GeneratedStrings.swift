@@ -954,7 +954,7 @@ enum GeneratedStrings {
     private static let poj: [StringKey: String] = [
         .commonCancel: "Chhú-siau",
         .commonOk: "Hó",
-        .commonDelete: "San-tî",
+        .commonDelete: "San-tû",
         .commonSave: "Thú-chûn",
         .commonPagePrevious: "Téng chi̍t ia̍h",
         .commonPageNext: "Āu chi̍t ia̍h",

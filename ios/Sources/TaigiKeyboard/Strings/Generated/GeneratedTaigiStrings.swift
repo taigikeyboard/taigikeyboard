@@ -615,7 +615,7 @@ enum GeneratedTaigiStrings {
     private static let poj: [StringKey: String] = [
         .commonCancel: "Chhú-siau",
         .commonOk: "Hó",
-        .commonDelete: "San-tî",
+        .commonDelete: "San-tû",
         .commonSave: "Thú-chûn",
         .commonSettings: "Siat-tēng",
         .commonPagePrevious: "Téng chi̍t ia̍h",
