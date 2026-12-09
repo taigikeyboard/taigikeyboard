@@ -950,7 +950,7 @@ export const STRINGS = {
     "common.fontOpenHuninn": "Hún-îⁿ",
     "common.fontIansui": "Ian-sui",
     "common.fontGenYoMin": "Goân iūⁿ bêng-thé",
-    "common.fontGenYoGothic": "Goân iūⁿ o͘ thé",
+    "common.fontGenYoGothic": "Goân-iūⁿ o͘-thé",
     "desktop.generalTab": "It-poaⁿ",
     "desktop.shortcutShowTpsKeyboard": "Hián-sī Hong-im-hû-hō sió khí-pôaⁿ",
     "desktop.telexGuideHyphen": "Liân-jī-hû",
