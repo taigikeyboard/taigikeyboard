@@ -1292,7 +1292,7 @@ fn tailo(key: StringKey) -> Option<&'static str> {
         StringKey::CommonTaiHuaDict => "Tâi huâ suànn-tíng tuì-tsiàu tián",
         StringKey::CommonTaiwanPlantDict => "Tâi-uân tsi̍t-bu̍t miâ luī",
         StringKey::CommonSttiDict => "Kàu-io̍k-pōo ha̍k-kho su̍t-gí tâi-uân-tâi-gí tuì-i̍k",
-        StringKey::CommonAccentDict => "Khiunn-kháu tsha",
+        StringKey::CommonAccentDict => "Khiunn-kháu-tsha",
         StringKey::CommonFontSystemDefault => "Hē-thóng",
         StringKey::CommonFontOpenHuninn => "Hún-înn",
         StringKey::CommonFontIansui => "Ian-sui",

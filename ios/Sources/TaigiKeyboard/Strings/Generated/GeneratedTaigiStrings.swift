@@ -333,7 +333,7 @@ enum GeneratedTaigiStrings {
         .commonTaiHuaDict: "Tâi huâ suànn-tíng tuì-tsiàu tián",
         .commonTaiwanPlantDict: "Tâi-uân tsi̍t-bu̍t miâ luī",
         .commonSttiDict: "Kàu-io̍k-pōo ha̍k-kho su̍t-gí tâi-uân-tâi-gí tuì-i̍k",
-        .commonAccentDict: "Khiunn-kháu tsha",
+        .commonAccentDict: "Khiunn-kháu-tsha",
         .commonFontSystemDefault: "Hē-thóng",
         .commonFontOpenHuninn: "Hún-înn",
         .commonFontIansui: "Ian-sui",
