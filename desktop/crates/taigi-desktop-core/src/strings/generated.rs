@@ -1314,7 +1314,7 @@ fn tailo(key: StringKey) -> Option<&'static str> {
         StringKey::DesktopTelexGuideTone => "Tē {0} tiāu",
         StringKey::DesktopTelexGuideHyphen => "Liân-jī-hû",
         StringKey::DesktopDictionarySourcesLink => "Sû-tián kuán-lí",
-        StringKey::DesktopOpenURLFailed => "Bāng-ia̍h phah-khui sit-pāi",
+        StringKey::DesktopOpenURLFailed => "Bāng-ia̍h phah bē khui",
         StringKey::DesktopCustomDictReadFailed => "Tsū-tīng-sû-khòo tha̍k sit-pāi",
         StringKey::DesktopCustomDictWriteFailed => "Tsū-tīng-sû-khòo siá-ji̍p sit-pāi",
         StringKey::DesktopSettingsWriteFailed => "Siat-tīng siá-ji̍p sit-pāi",

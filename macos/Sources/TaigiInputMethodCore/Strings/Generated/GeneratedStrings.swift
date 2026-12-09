@@ -764,7 +764,7 @@ enum GeneratedStrings {
         .desktopMenuPaste: "Tah--siōng-khì",
         .desktopMenuSelectAll: "Tsuân-suán",
         .desktopDictionarySourcesLink: "Sû-tián kuán-lí",
-        .desktopOpenURLFailed: "Bāng-ia̍h phah-khui sit-pāi",
+        .desktopOpenURLFailed: "Bāng-ia̍h phah bē khui",
         .desktopCustomDictReadFailed: "Tsū-tīng-sû-khòo tha̍k sit-pāi",
         .desktopCustomDictWriteFailed: "Tsū-tīng-sû-khòo siá-ji̍p sit-pāi",
         .desktopProgressWorking: "Teh tshú-lí…",
