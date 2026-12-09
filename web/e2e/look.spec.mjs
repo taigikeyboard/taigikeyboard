@@ -596,6 +596,30 @@ test("c affricate and f hyphen toggles grey out under TPS", async ({
   await expect(fToggle).toBeChecked();
 });
 
+test("TPS auto-correct toggle greys outside TPS and keeps value", async ({
+  page,
+}) => {
+  await open(page);
+  const tpsAutoCorrect = page.locator('input[name="tpsAutoCorrectEnabled"]');
+  await expect(tpsAutoCorrect).toBeDisabled();
+  await expect(tpsAutoCorrect).toBeChecked();
+
+  await inputMode(page).selectOption("tps");
+  await expect(tpsAutoCorrect).toBeEnabled();
+  await expect(tpsAutoCorrect).toBeChecked();
+
+  await tpsAutoCorrect.uncheck();
+  await expect(tpsAutoCorrect).not.toBeChecked();
+
+  await inputMode(page).selectOption("tl");
+  await expect(tpsAutoCorrect).toBeDisabled();
+  await expect(tpsAutoCorrect).not.toBeChecked();
+
+  await inputMode(page).selectOption("tps");
+  await expect(tpsAutoCorrect).toBeEnabled();
+  await expect(tpsAutoCorrect).not.toBeChecked();
+});
+
 test("a dictionary row keeps its default and its value", async ({ page }) => {
   await open(page);
   const moe = page.locator('input[name="moeDictEnabled"]');

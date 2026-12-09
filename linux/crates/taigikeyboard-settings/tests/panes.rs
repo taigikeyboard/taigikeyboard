@@ -797,6 +797,7 @@ fn c_affricate_and_f_hyphen_grey_out_under_tps(window: &Rc<SettingsWindow>) {
         document.set_string(&keys::DISPLAY_LANGUAGE, DisplayLanguage::English.tag());
         document.set_bool(&keys::IS_C_AFFRICATE_ENABLED, true);
         document.set_bool(&keys::IS_F_HYPHEN_ENABLED, true);
+        document.set_bool(&keys::IS_TPS_AUTO_CORRECT_ENABLED, false);
         document.set_choice(&keys::INPUT_MODE, InputMode::Tl);
     });
     let english = StringResolver::new(DisplayLanguage::English);
@@ -810,22 +811,26 @@ fn c_affricate_and_f_hyphen_grey_out_under_tps(window: &Rc<SettingsWindow>) {
     };
     let c_row = switch_row(StringKey::SettingsCAffricate);
     let f_row = switch_row(StringKey::SettingsFHyphen);
+    let tps_auto_correct_row = switch_row(StringKey::SettingsTpsAutoCorrect);
     assert!(c_row.is_sensitive() && c_row.is_active());
     assert!(f_row.is_sensitive() && f_row.is_active());
+    assert!(!tps_auto_correct_row.is_sensitive() && !tps_auto_correct_row.is_active());
 
     window.update(|document| document.set_choice(&keys::INPUT_MODE, InputMode::Tps));
     assert!(!c_row.is_sensitive() && c_row.is_active());
     assert!(!f_row.is_sensitive() && f_row.is_active());
+    assert!(tps_auto_correct_row.is_sensitive() && !tps_auto_correct_row.is_active());
 
     window.update(|document| document.set_choice(&keys::INPUT_MODE, InputMode::Poj));
     assert!(c_row.is_sensitive() && c_row.is_active());
     assert!(f_row.is_sensitive() && f_row.is_active());
+    assert!(!tps_auto_correct_row.is_sensitive() && !tps_auto_correct_row.is_active());
 
     window.update(|document| {
         document.reset_general();
         document.set_string(&keys::DISPLAY_LANGUAGE, DisplayLanguage::System.tag());
     });
-    eprintln!("panes: c/f toggles grey out under TPS and keep their stored values");
+    eprintln!("panes: c/f and TPS auto-correct toggles grey out by mode and keep stored values");
 }
 
 /// Runs the main context until `done` answers true or ten seconds pass —

@@ -1171,4 +1171,59 @@ mod tests {
             WebSession::new("{", DesktopPlatform::Linux, "en".to_owned(), clock, ruler).is_err()
         );
     }
+
+    #[test]
+    fn tps_auto_correct_off_keeps_typed_glyphs_and_rule_four() {
+        let preedit_text = |reply: Value| -> String {
+            reply["emits"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .rfind(|emit| emit["type"] == "preedit")
+                .unwrap()["text"]
+                .as_str()
+                .unwrap()
+                .to_owned()
+        };
+
+        {
+            let mut on = typing_tps();
+            on.key_down(&press("8", "Digit8"));
+            let on_reply = parsed(on.key_down(&press("2", "Digit2")));
+            assert_eq!(preedit_text(on_reply), "ㄚㆵ");
+        }
+
+        {
+            let mut off_rule2 = session();
+            off_rule2
+                .set_settings(r#"{"values":{"inputMode":"tps","tpsAutoCorrectEnabled":false}}"#)
+                .unwrap();
+            off_rule2.key_down(&press("8", "Digit8"));
+            off_rule2.key_down(&press("2", "Digit2"));
+            let rule2_reply = parsed(off_rule2.key_down(&press("u", "KeyU")));
+            assert_eq!(preedit_text(rule2_reply), "ㄚㄉㄧ");
+        }
+
+        {
+            let mut off_rule1 = session();
+            off_rule1
+                .set_settings(r#"{"values":{"inputMode":"tps","tpsAutoCorrectEnabled":false}}"#)
+                .unwrap();
+            off_rule1.key_down(&press("y", "KeyY"));
+            let rule1_reply = parsed(off_rule1.key_down(&press("u", "KeyU")));
+            assert_eq!(preedit_text(rule1_reply), "ㄗㄧ");
+        }
+
+        {
+            let mut rule4 = session();
+            rule4
+                .set_settings(r#"{"values":{"inputMode":"tps","tpsAutoCorrectEnabled":false}}"#)
+                .unwrap();
+            rule4.key_down(&press("e", "KeyE"));
+            rule4.key_down(&press("8", "Digit8"));
+            rule4.key_down(&press("g", "KeyG"));
+            let rule4_reply = parsed(rule4.key_down(&press("7", "Digit7")));
+            assert_eq!(preedit_text(rule4_reply), "ㄍㄚㆵ\u{0307}");
+        }
+    }
 }

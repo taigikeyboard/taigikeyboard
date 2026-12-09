@@ -595,3 +595,31 @@ fn disabled_rows_dim_both_header_and_caption() {
         );
     }
 }
+
+#[test]
+fn tps_auto_correct_row_dims_outside_tps_and_enables_under_tps() {
+    use taigi_desktop_core::settings::InputMode;
+    use taigi_desktop_core::strings::{DisplayLanguage, StringKey, StringResolver};
+
+    let strings = StringResolver::new(DisplayLanguage::English);
+    let title = strings.resolve(StringKey::SettingsTpsAutoCorrect);
+
+    let tl_dir = directory_with_settings(|document| {
+        document.set_string(&keys::DISPLAY_LANGUAGE, DisplayLanguage::English.tag());
+        document.set_choice(&keys::INPUT_MODE, InputMode::Tl);
+    });
+    let tl_pump = planned(&tl_dir, SettingsPane::General, false).expect("general plans under TL");
+    let tl_headers = text_blocks_matching(&tl_pump, title);
+    assert_eq!(tl_headers.len(), 1);
+    assert_eq!(tl_headers[0].1, Some(cards::DISABLED_LABEL_OPACITY));
+
+    let tps_dir = directory_with_settings(|document| {
+        document.set_string(&keys::DISPLAY_LANGUAGE, DisplayLanguage::English.tag());
+        document.set_choice(&keys::INPUT_MODE, InputMode::Tps);
+    });
+    let tps_pump =
+        planned(&tps_dir, SettingsPane::General, false).expect("general plans under TPS");
+    let tps_headers = text_blocks_matching(&tps_pump, title);
+    assert_eq!(tps_headers.len(), 1);
+    assert_eq!(tps_headers[0].1, Some(1.0));
+}
