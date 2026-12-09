@@ -53,7 +53,7 @@ enum GeneratedStrings {
         .desktopMenuPaste: "貼上",
         .desktopMenuSelectAll: "全選",
         .desktopDictionarySourcesLink: "辭典管理",
-        .desktopOpenURLFailed: "網頁拍開失敗",
+        .desktopOpenURLFailed: "網頁拍袂開",
         .desktopCustomDictReadFailed: "自訂詞庫讀失敗",
         .desktopCustomDictWriteFailed: "自訂詞庫寫入失敗",
         .desktopProgressWorking: "咧處理…",
