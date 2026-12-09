@@ -338,7 +338,7 @@ enum GeneratedTaigiStrings {
         .commonFontOpenHuninn: "Hún-înn",
         .commonFontIansui: "Ian-sui",
         .commonFontGenYoMin: "Guân-iūnn bîng-thé",
-        .commonFontGenYoGothic: "Guân iūnn oo thé",
+        .commonFontGenYoGothic: "Guân-iūnn oo-thé",
         .desktopTelexGuideHyphen: "Liân-jī-hû",
         .desktopMenuUndo: "Huân-guân",
         .desktopDictionarySourcesLink: "Sû-tián kuán-lí",

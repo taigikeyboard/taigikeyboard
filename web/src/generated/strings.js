@@ -717,7 +717,7 @@ export const STRINGS = {
     "common.fontOpenHuninn": "Hún-înn",
     "common.fontIansui": "Ian-sui",
     "common.fontGenYoMin": "Guân-iūnn bîng-thé",
-    "common.fontGenYoGothic": "Guân iūnn oo thé",
+    "common.fontGenYoGothic": "Guân-iūnn oo-thé",
     "desktop.generalTab": "It-puann",
     "desktop.shortcutShowTpsKeyboard": "Hián-sī Hong-im-hû-hō sió khí-puânn",
     "desktop.telexGuideHyphen": "Liân-jī-hû",
