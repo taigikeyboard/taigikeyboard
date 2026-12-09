@@ -22,12 +22,14 @@
 | `buildNumber` | String (iOS) / Int (Android) | Build number |
 | `osVersion` | String | OS version |
 | `deviceModel` | String | Hardware model identifier |
+| `bottomInset` | String (Android only) | The keyboard bottom-gap inputs as the app window sees them: largest bottom inset, `navigation_bar_frame_height`, gesture navigation (`ime/core/KeyboardBottomInset.kt`) |
 
 **Formatted output** (`DiagnosticInfo.formatted()`):
 ```
 App: v<version> (<build>)
 OS: iOS 17.3.1                      (Android: "OS: Android <release> (API <SDK_INT>)")
 Device: iPhone14,5
+Bottom inset: app window 42px, frame 135px, gesture navigation true   (Android only)
 ```
 
 ---
@@ -40,6 +42,7 @@ Device: iPhone14,5
 | buildNumber | `CFBundleVersion` | `BuildConfig.VERSION_CODE` |
 | osVersion | `UIDevice.current.systemVersion` | `Build.VERSION.RELEASE` (+ `SDK_INT` in the formatted text) |
 | deviceModel | `utsname()` syscall | `Build.MANUFACTURER` + `Build.MODEL` |
+| bottomInset | — | the Settings view's root `WindowInsetsCompat` + `KeyboardBottomInset` (the IME window's own inset can differ) |
 
 ---
 
@@ -47,7 +50,7 @@ Device: iPhone14,5
 
 ```
 User taps button (Copy/Share/Email)
-  → DiagnosticService.gather()
+  → DiagnosticService.gather()   (Android: gather(context, windowInsets))
   → DiagnosticInfo
   → .formatted() → plain text
   → Platform sharing mechanism

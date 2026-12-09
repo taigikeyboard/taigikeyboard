@@ -10,7 +10,7 @@ The Android-only half of `behavioral-invariants.md` (same change protocol): the 
 2. [`INVARIANT_keyboard_long_press_delay_unchanged`](#invariant_keyboard_long_press_delay_unchanged)
 3. [`INVARIANT_keyboard_popup_drag_select_tracks_pointer`](#invariant_keyboard_popup_drag_select_tracks_pointer)
 4. [`INVARIANT_keyboard_multi_touch_first_pointer_cancels`](#invariant_keyboard_multi_touch_first_pointer_cancels)
-5. [`INVARIANT_keyboard_navbar_inset_padding_factor`](#invariant_keyboard_navbar_inset_padding_factor)
+5. [`INVARIANT_keyboard_navbar_inset_padding`](#invariant_keyboard_navbar_inset_padding)
 6. [`INVARIANT_keyboard_navbar_dismiss_bug_stays_resolved`](#invariant_keyboard_navbar_dismiss_bug_stays_resolved)
 7. [`INVARIANT_keyboard_action_cancel_unconditional_cleanup`](#invariant_keyboard_action_cancel_unconditional_cleanup)
 8. [`INVARIANT_keyboard_popup_hide_clears_anchor`](#invariant_keyboard_popup_hide_clears_anchor)
@@ -45,13 +45,19 @@ When a second `ACTION_POINTER_DOWN` arrives while a first pointer is mid-press, 
 
 Distinct from this: a same-`pointerId` `ACTION_DOWN` arriving without a clearing UP/CANCEL (stale-state recovery) drops the prior press without committing.
 
-### `INVARIANT_keyboard_navbar_inset_padding_factor`
+### `INVARIANT_keyboard_navbar_inset_padding`
 
-The bottom padding of the keyboard body equals `max(navigationBars.bottom, mandatorySystemGestures.bottom, systemGestures.bottom) × 0.90f` (truncated to int / converted to dp). The 0.90 factor is empirical-tuned to keep the keyboard visually close to the navigation-bar boundary without overlapping the gesture region. Any deviation re-introduces the visual shift that necessitated the factor in the first place.
+The bottom padding of the keyboard body is `KeyboardBottomInset.paddingPx` (`ime/core/KeyboardBottomInset.kt`). With `inset = max(navigationBars.bottom, mandatorySystemGestures.bottom, systemGestures.bottom)` and `frame` = the framework's `navigation_bar_frame_height` (48dp when the resource is missing):
+
+- `inset > 0` → `max(inset, frame)`. On AOSP gesture navigation the system's IME navigation bar already makes the inset at least `frame`; this keeps the same gap where an OEM reports less (`references/trime` `BaseInputView.getNavBarBottomInset`).
+- `inset == 0` while gesture navigation is on (AOSP `Settings.Secure` `navigation_mode` = 2, or MIUI / HyperOS `Settings.Global` `force_fsg_nav_bar` = 1) → `frame`. Xiaomi draws no IME navigation bar for third-party keyboards and reports no inset, which left the bottom row on the screen edge (user reports, 2026-12-09).
+- otherwise → 0.
+
+The earlier `× 0.90` factor was dropped: it placed the keys closer to the edge than the system's own IME navigation bar does.
 
 ### `INVARIANT_keyboard_navbar_dismiss_bug_stays_resolved`
 
-Opening the IME in Discord, Chrome, and any default `WRAP_CONTENT`-host app does not cause an "open then immediately dismiss" cycle. This is the regression surface for the 3-element IME-window hazard (`onConfigureWindow` overridden to `MATCH_PARENT × MATCH_PARENT` + custom child-position insets + `TOUCHABLE_INSETS_VISIBLE`). The keyboard body's bottom padding is derived declaratively from Compose `WindowInsets` in `KeyboardImeRoot`; `InputView.onApplyWindowInsets` applies the same factor to the emoji `media_input` root only (see `INVARIANT_keyboard_navbar_inset_padding_factor`).
+Opening the IME in Discord, Chrome, and any default `WRAP_CONTENT`-host app does not cause an "open then immediately dismiss" cycle. This is the regression surface for the 3-element IME-window hazard (`onConfigureWindow` overridden to `MATCH_PARENT × MATCH_PARENT` + custom child-position insets + `TOUCHABLE_INSETS_VISIBLE`). The keyboard body's bottom padding is derived declaratively from Compose `WindowInsets` in `KeyboardImeRoot`; `InputView.onApplyWindowInsets` applies the same padding to the emoji `media_input` root only (see `INVARIANT_keyboard_navbar_inset_padding`).
 
 ### `INVARIANT_keyboard_action_cancel_unconditional_cleanup`
 

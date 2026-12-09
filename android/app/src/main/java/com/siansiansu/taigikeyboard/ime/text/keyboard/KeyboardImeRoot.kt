@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.Dp
 import com.siansiansu.taigikeyboard.R
 import com.siansiansu.taigikeyboard.i18n.DisplayLanguage
 import com.siansiansu.taigikeyboard.i18n.ProvideDisplayLanguage
+import com.siansiansu.taigikeyboard.ime.core.KeyboardBottomInset
 import com.siansiansu.taigikeyboard.ime.popup.PopupHost
 import com.siansiansu.taigikeyboard.ime.settings.OneHandedMode
 import com.siansiansu.taigikeyboard.ime.settings.PrefHelper
@@ -54,7 +55,7 @@ import kotlin.math.roundToInt
  *    Compose subtrees in this codebase (Phase A/B/C convention).
  * 2. Resolve the bottom inset padding that used to live in
  *    `TaigiKeyboard.onCreateInputView`'s `setOnApplyWindowInsetsListener`
- *    block. Pins `INVARIANT_keyboard_navbar_inset_padding_factor` and
+ *    block. Pins `INVARIANT_keyboard_navbar_inset_padding` and
  *    `INVARIANT_keyboard_navbar_dismiss_bug_stays_resolved` (the imperative
  *    inset-listener path was the root cause behind the
  *    keyboard dismiss bug; routing insets declaratively
@@ -217,23 +218,28 @@ private fun KeyboardSurface(
 }
 
 /**
- * Replicates the legacy inset math that ran inside the imperative
- * `setOnApplyWindowInsetsListener` block:
- * `bottom = max(navigationBars, mandatorySystemGestures, systemGestures) × 0.9f`.
- * The 0.9× factor is kept from that legacy math and
- * pins `INVARIANT_keyboard_navbar_inset_padding_factor`. The overlays that cover the
- * keyboard (expanded candidates, symbols, layouts, settings) keep their content above the
- * same inset.
+ * The keyboard's bottom gap ([KeyboardBottomInset], `INVARIANT_keyboard_navbar_inset_padding`),
+ * read from Compose `WindowInsets`. The overlays that cover the keyboard (expanded candidates,
+ * symbols, layouts, settings) keep their content above the same gap.
  */
 @Composable
-internal fun computeBottomInsetPadding(): Dp =
-    with(LocalDensity.current) {
-        val navBars = WindowInsets.navigationBars.getBottom(this)
-        val mandatory = WindowInsets.mandatorySystemGestures.getBottom(this)
-        val gestures = WindowInsets.systemGestures.getBottom(this)
-        val maxPx = maxOf(navBars, mandatory, gestures)
-        (maxPx * 0.9f).toDp()
+internal fun computeBottomInsetPadding(): Dp {
+    val context = LocalContext.current
+    val resources = LocalResources.current
+    return with(LocalDensity.current) {
+        val insetPx =
+            maxOf(
+                WindowInsets.navigationBars.getBottom(this),
+                WindowInsets.mandatorySystemGestures.getBottom(this),
+                WindowInsets.systemGestures.getBottom(this),
+            )
+        // Switching between three-button and gesture navigation changes the inset (> 0 vs 0 on
+        // a device that reports none for gestures), so the inset keys the settings read.
+        val isGestureNavigation = remember(insetPx) { KeyboardBottomInset.isGestureNavigation(context) }
+        val frameHeightPx = remember(resources) { KeyboardBottomInset.frameHeightPx(resources) }
+        KeyboardBottomInset.paddingPx(insetPx, frameHeightPx, isGestureNavigation).toDp()
     }
+}
 
 /**
  * Lays the key area out full width, or — one-handed — at [OneHandedMode.KEY_AREA_FRACTION]
