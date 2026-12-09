@@ -57,17 +57,10 @@ class InputView : FrameLayout {
     }
 
     override fun onApplyWindowInsets(insets: WindowInsets): WindowInsets {
-        val compat = WindowInsetsCompat.toWindowInsetsCompat(insets, this)
-        val navBars = compat.getInsets(WindowInsetsCompat.Type.navigationBars())
-        val mandatory = compat.getInsets(WindowInsetsCompat.Type.mandatorySystemGestures())
-        val gestures = compat.getInsets(WindowInsetsCompat.Type.systemGestures())
-        val navBarHeight = maxOf(navBars.bottom, mandatory.bottom, gestures.bottom)
-        // 0.9× factor preserved verbatim from the legacy listener — pins
-        // `INVARIANT_keyboard_navbar_inset_padding_factor`. Applied only to
-        // `media_input`; the text-input keyboard body computes its own
-        // padding via Compose `WindowInsets`.
-        val adjusted = (navBarHeight * 0.9f).toInt()
+        // `INVARIANT_keyboard_navbar_inset_padding`, applied only to `media_input`; the text-input
+        // keyboard body computes the same gap via Compose `WindowInsets`.
         findViewById<LinearLayout>(R.id.media_input)?.let { mediaRoot ->
+            val adjusted = KeyboardBottomInset.paddingPx(WindowInsetsCompat.toWindowInsetsCompat(insets, this), context)
             if (mediaRoot.paddingBottom != adjusted) {
                 mediaRoot.setPadding(
                     mediaRoot.paddingLeft,

@@ -31,7 +31,7 @@ Logging goes through the `LoggerBackend` interface (`ime/core/logging/LoggerBack
 - `InputConnection.finishComposingText()` **commits** the composing region. To clear without committing, `setComposingText("", 1)` first (`ComposingDelegate.kt`; `docs/architecture/composing-state-boundary.md` §2.2).
 - Deleting committed text: raw `KEYCODE_DEL` only for `TYPE_NULL` editors (terminals, some games). Rich editors — WebView / contenteditable hosts such as Google Chat — silently drop synthetic key events, so everything else uses `deleteSurroundingText` with a `BreakIterator` grapheme length, or `commitText("", 1)` for a selection (`TextInputKeyHandler.kt`).
 - `InputConnection` calls run on the main thread. Async candidate work hops back with `withContext(Dispatchers.Main.immediate)` and drops a result whose input-context generation is stale (`CandidateUpdateCoordinator.kt`); cancel the old `Job` before launching its replacement.
-- The IME window is `MATCH_PARENT × WRAP_CONTENT`; the keyboard body takes Compose `WindowInsets`, and the only custom inset is the 0.9× navigation-bar padding on `media_input` (`ime/core/InputView.kt`, `INVARIANT_keyboard_navbar_inset_padding_factor`). Reference: `references/florisboard`.
+- The IME window is `MATCH_PARENT × WRAP_CONTENT`; the keyboard body takes Compose `WindowInsets`, and the only custom inset is the navigation-bar padding on `media_input` (`ime/core/InputView.kt`); both use `ime/core/KeyboardBottomInset.kt` (`INVARIANT_keyboard_navbar_inset_padding`). Reference: `references/florisboard`.
 - FlorisBoard-derived code (keyboard views, layout JSON loaders) is platform code; do not purify it.
 
 ## 6. Settings

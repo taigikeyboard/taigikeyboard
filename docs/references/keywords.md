@@ -103,7 +103,7 @@ NextWord state machine lives in Rust `engine/nextword`. Platform glue handles ti
 ### 7. Diagnostics (`engine/diagnostics.md`)
 | Keyword | Definition | Key Class/Method |
 |---------|-----------|-----------------|
-| **DiagnosticInfo** | Minimal device metadata (appVersion, buildNumber, osVersion, deviceModel) | `DiagnosticService.gather()` |
+| **DiagnosticInfo** | Minimal device metadata (appVersion, buildNumber, osVersion, deviceModel; Android also bottomInset) | `DiagnosticService.gather()` |
 | **diagnosticActions** | Copy / Share / Email — user-initiated only, no automatic transmission | Tab4 UI buttons |
 
 ### 8. Keyboard Overlays
