@@ -13,6 +13,7 @@ enum Contributors {
         Contributor(login: "luke871016", image: "contributor_luke871016"),
         Contributor(login: "xerothermic", image: "contributor_xerothermic"),
         Contributor(login: "kisaragi-hiu", image: "contributor_kisaragi_hiu"),
+        Contributor(login: "kuragegurashi", image: "contributor_kuragegurashi"),
         Contributor(login: "MiaShopgal", image: "contributor_miashopgal"),
     ]
 }
