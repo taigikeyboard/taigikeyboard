@@ -50,7 +50,7 @@ enum GeneratedStrings {
         .desktopMenuRedo: "重做",
         .desktopMenuCut: "剪下",
         .desktopMenuCopy: "拷貝",
-        .desktopMenuPaste: "貼上",
+        .desktopMenuPaste: "貼起去",
         .desktopMenuSelectAll: "全選",
         .desktopDictionarySourcesLink: "辭典管理",
         .desktopOpenURLFailed: "網頁拍袂開",
