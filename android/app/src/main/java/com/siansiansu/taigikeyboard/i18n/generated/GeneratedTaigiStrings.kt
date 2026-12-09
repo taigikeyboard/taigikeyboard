@@ -630,7 +630,7 @@ object GeneratedTaigiStrings {
             StringKey.THEME_CARD_MENU_APPLY to "Thò-iōng",
             StringKey.THEME_CARD_MENU_CUSTOMIZE to "Chū-tēng",
             StringKey.THEME_CAP_REACHED_TITLE to "Í ta̍t chú-tê sò͘-liōng siōng hān",
-            StringKey.THEME_CAP_REACHED_MESSAGE to "Chū-tēng chú-tê siōng hān sī 5 ê, chhiáⁿ sian san-tî chi̍t-ê chiah ē-sái koh sin-cheng.",
+            StringKey.THEME_CAP_REACHED_MESSAGE to "Chū-tēng chú-tê siōng hān sī 5 ê, chhiáⁿ sian san-tî chi̍t-ê chiah ē-sái koh cheng-ka.",
             StringKey.THEME_COLOR_PICKER_GRID to "Keh-á",
             StringKey.THEME_COLOR_PICKER_SPECTRUM to "Kong phó͘",
             StringKey.THEME_COLOR_PICKER_SLIDERS to "Ku̍t koáiⁿ",
