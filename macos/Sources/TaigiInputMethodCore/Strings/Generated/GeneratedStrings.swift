@@ -1001,7 +1001,7 @@ enum GeneratedStrings {
         .desktopMenuPaste: "Tah--siōng-khì",
         .desktopMenuSelectAll: "Choân-soán",
         .desktopDictionarySourcesLink: "Sû-tián koán-lí",
-        .desktopOpenURLFailed: "Bāng-ia̍h phah-khui sit-pāi",
+        .desktopOpenURLFailed: "Bāng-ia̍h phah bē khui",
         .desktopCustomDictReadFailed: "Chū-tēng-sû-khò͘ tha̍k sit-pāi",
         .desktopCustomDictWriteFailed: "Chū-tēng-sû-khò͘ siá-ji̍p sit-pāi",
         .desktopProgressWorking: "Teh chhú-lí…",
