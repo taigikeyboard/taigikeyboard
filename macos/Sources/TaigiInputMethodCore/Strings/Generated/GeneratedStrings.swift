@@ -976,7 +976,7 @@ enum GeneratedStrings {
         .commonFontSystemDefault: "Hē-thóng",
         .commonFontOpenHuninn: "Hún-îⁿ",
         .commonFontIansui: "Ian-sui",
-        .commonFontGenYoMin: "Goân iūⁿ bêng-thé",
+        .commonFontGenYoMin: "Goân-iūⁿ bêng-thé",
         .commonFontGenYoGothic: "Goân-iūⁿ o͘-thé",
         .desktopGeneralTab: "It-poaⁿ",
         .desktopShortcutSectionCandidateSelection: "Soán-jī",

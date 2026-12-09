@@ -642,7 +642,7 @@ enum GeneratedTaigiStrings {
         .commonFontSystemDefault: "Hē-thóng",
         .commonFontOpenHuninn: "Hún-îⁿ",
         .commonFontIansui: "Ian-sui",
-        .commonFontGenYoMin: "Goân iūⁿ bêng-thé",
+        .commonFontGenYoMin: "Goân-iūⁿ bêng-thé",
         .commonFontGenYoGothic: "Goân-iūⁿ o͘-thé",
         .desktopTelexGuideHyphen: "Liân-jī-hû",
         .desktopMenuUndo: "Hoân-goân",
