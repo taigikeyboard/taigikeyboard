@@ -951,6 +951,79 @@ fn learned_phrases_v1_migration_strips_pure_hanji_and_cleans_loser_search_keys()
     assert_eq!(loser_keys, 0);
 }
 
+// trace: a v2 row learned before the 2026-09-18 leading-unit face carries
+// the first-letter abbreviation `kkl` for 記起來 `kì--khí-lâi`;
+// `derive_custom_search_keys` now gives TL `kkhl` (`kh` whole, §46).
+#[test]
+fn learned_phrases_v3_rederives_every_phrase_s_search_keys_once() {
+    let directory = scratch();
+    let path = paths(&directory).learned_phrases;
+    build(
+        &path,
+        "CREATE TABLE learned_phrases (
+            id INTEGER PRIMARY KEY,
+            roman TEXT NOT NULL,
+            hanzi TEXT NOT NULL,
+            learn_count INTEGER NOT NULL DEFAULT 1,
+            updated_at TEXT NOT NULL,
+            UNIQUE(hanzi, roman)
+        );
+        CREATE TABLE learned_search_key (
+            phrase_id INTEGER NOT NULL,
+            family TEXT NOT NULL,
+            form TEXT NOT NULL,
+            key TEXT NOT NULL
+        );
+        INSERT INTO learned_phrases VALUES (1, 'kì--khí-lâi', '記起來', 2, '2026-09-01 00:00:00');
+        INSERT INTO learned_search_key VALUES
+            (1, 'tl', 'notone', 'kikhilai'),
+            (1, 'tl', 'abbrev', 'kkl');
+        PRAGMA user_version = 2;",
+    );
+    let tl_abbreviations = || -> Vec<String> {
+        let connection = raw(&path);
+        let mut statement = connection
+            .prepare(
+                "SELECT key FROM learned_search_key
+                 WHERE phrase_id = 1 AND family = 'tl' AND form = 'abbrev';",
+            )
+            .unwrap();
+        statement
+            .query_map([], |row| row.get(0))
+            .unwrap()
+            .collect::<rusqlite::Result<_>>()
+            .unwrap()
+    };
+    let open = || {
+        let store = LearnedPhraseStore::new(
+            path.clone(),
+            JournalMode::Delete,
+            Arc::new(derive_custom_search_keys),
+            LearnedPhraseStore::MAX_ENTRIES,
+        );
+        store.open_blocking();
+        store.finish_takeover();
+        store
+    };
+
+    let store = open();
+    assert_eq!(pragma(&path, "user_version"), 3);
+    assert_eq!(tl_abbreviations(), ["kkhl"], "the stale face is replaced");
+    assert_eq!(store.all_rows().unwrap()[0].learn_count, 2);
+
+    // Stamped: a reopen leaves a key the derivation would not write alone.
+    drop(store);
+    raw(&path)
+        .execute(
+            "UPDATE learned_search_key SET key = 'kkl' WHERE form = 'abbrev' AND family = 'tl';",
+            [],
+        )
+        .unwrap();
+    drop(open());
+    assert_eq!(tl_abbreviations(), ["kkl"]);
+    assert_eq!(pragma(&path, "user_version"), 3);
+}
+
 #[test]
 fn association_v6_and_v5_migrations_strip_pure_hanji_and_merge_collisions() {
     // 1. v6 -> v7

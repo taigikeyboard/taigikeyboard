@@ -192,6 +192,7 @@ pub(crate) fn listed_candidates(
         now_ms,
         &user_rows.custom,
         &learned,
+        &first_learned_per_reading(&user_rows.abbreviated_learned, roman_twins),
         (
             &user_rows.edge_custom,
             &first_learned_per_reading(&user_rows.edge_learned, roman_twins),

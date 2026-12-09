@@ -398,6 +398,7 @@ pub(crate) fn convert(
                 now_ms: 0,
                 custom: &user_rows.custom,
                 learned: &learned,
+                abbreviated_learned: &[],
                 prefix_index,
                 dict,
                 mode: InputMode::Tps,

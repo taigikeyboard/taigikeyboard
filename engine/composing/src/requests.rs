@@ -363,6 +363,7 @@ pub fn walker_edge_words(engine: &Engine, user_rows: &UserRows, config: &AppConf
             context: ranking::ContextRanks::empty(),
             custom: &custom,
             learned: &learned,
+            abbreviated_learned: &[],
             prefix_index,
             dict,
             mode,

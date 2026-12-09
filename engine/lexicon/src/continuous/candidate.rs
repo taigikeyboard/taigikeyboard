@@ -27,7 +27,7 @@ use crate::dictionary_reader::{DictionaryRecord, NO_ROWID, WALKER_COST_UNPRICED}
 /// partial-prefix path an `Exact` or an
 /// [`Extension`](super::CustomReach::Extension) one — never a word whose final
 /// syllable was not typed into. `typed_key = None` admits none. The
-/// abbreviation block takes its own ([`merge_custom_abbreviations`]). Each
+/// abbreviation block takes its own ([`merge_user_abbreviations`]). Each
 /// admitted entry is synthesized as a full-buffer candidate
 /// (`consumed_span = (0, raw_len)`, `is_custom = true` → `source_tier_rank`
 /// rank 0) and appended AFTER the FST hits so a `(canonical_tl, hanji)`
@@ -118,9 +118,10 @@ pub(super) fn merge_custom_dedupe_sort(
 /// The custom entries whose abbreviation face is exactly `abbrev_key`'s body
 /// (`tl-abbrev:tkt` → 陳建中 `Tân Kiàn-tiong`), appended to the abbreviation
 /// block as [`COVERAGE_KIND_ABBREV`] synths — the exact-face rule a
-/// dictionary row answers to (`fetch_abbrev_candidates`). Learned phrases
-/// stay out: their store matches whole readings only.
-pub(super) fn merge_custom_abbreviations(
+/// dictionary row answers to (`fetch_abbrev_candidates`). The learned
+/// phrases the store matched on the same face (`ctx.abbreviated_learned`,
+/// `kkhl` → 記起來 `kì--khí-lâi`) join them under the same check.
+pub(super) fn merge_user_abbreviations(
     out: &mut Vec<RawCandidate>,
     abbrev_key: &str,
     raw_len: u32,
@@ -129,6 +130,23 @@ pub(super) fn merge_custom_abbreviations(
     push_custom_entries(out, ctx, raw_len, COVERAGE_KIND_ABBREV, |roman| {
         custom_abbreviation_matches(abbrev_key, roman)
     });
+    for entry in ctx.abbreviated_learned {
+        // The store re-derives its keys when the derivation changes
+        // (`LearnedPhraseStore::rederive_search_keys_if_needed`), so this
+        // agrees with its match; it keeps the engine the authority on the
+        // face, as for a custom row.
+        if !custom_abbreviation_matches(abbrev_key, &entry.canonical_tl) {
+            continue;
+        }
+        out.push(learned_entry_to_candidate(
+            entry,
+            (0, raw_len),
+            ctx.freq_map,
+            ctx.now_ms,
+            ctx.context,
+            COVERAGE_KIND_ABBREV,
+        ));
+    }
 }
 
 /// Every custom entry `admits` and the buffer's tone pin let through, as a

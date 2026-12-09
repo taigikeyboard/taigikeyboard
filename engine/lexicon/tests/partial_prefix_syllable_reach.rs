@@ -116,6 +116,7 @@ fn ctx<'a>(
         now_ms: 0,
         custom,
         learned: &[],
+        abbreviated_learned: &[],
         prefix_index,
         dict,
         mode,

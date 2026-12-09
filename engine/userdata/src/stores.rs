@@ -75,8 +75,8 @@ impl UserDataStores {
         self.learned_phrases.open();
     }
 
-    /// Opens all of them and finishes the custom dictionary's takeover —
-    /// its search keys re-derived — before returning, so a caller learns
+    /// Opens all of them and finishes the custom dictionary's and the learned
+    /// phrases' takeover — their search keys re-derived — before returning, so a caller learns
     /// which stores are ready. Blocks: never on a UI thread or a store worker.
     /// A failure is logged and leaves that store as it is; the others go on.
     pub fn open_blocking(&self) {
@@ -89,6 +89,9 @@ impl UserDataStores {
         self.custom_dictionary.open_blocking();
         if self.custom_dictionary.is_ready() {
             self.custom_dictionary.finish_takeover();
+        }
+        if self.learned_phrases.is_ready() {
+            self.learned_phrases.finish_takeover();
         }
     }
 

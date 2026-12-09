@@ -289,6 +289,11 @@ pub struct UserRows {
     /// The learned phrases (§50) matching the buffer, most-learned first —
     /// the order decides which of two separator forms of one reading wins.
     pub learned: Vec<lexicon::LearnedEntry>,
+    /// The learned phrases (§50) whose abbreviation face (§46) is the whole
+    /// buffer (`kkhl` → 記起來 `kì--khí-lâi`) and that `learned` does not
+    /// already hold, most-learned first: the abbreviation block's only
+    /// (Step 4c), never a reading's row or a walker edge.
+    pub abbreviated_learned: Vec<lexicon::LearnedEntry>,
     /// The custom-dictionary entries filed under an edge of the buffer's
     /// sentence walk that `custom` does not already hold (`m̄知影` inside
     /// `guamtsaiiann`): the walker's edge pick only, never a listed row — a
