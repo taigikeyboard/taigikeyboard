@@ -305,7 +305,7 @@ enum GeneratedTaigiStrings {
         .themeCardMenuApply: "套用",
         .themeCardMenuCustomize: "自訂",
         .themeCapReachedTitle: "已達主題數量上限",
-        .themeCapReachedMessage: "自訂主題上限是 5 个，請先刪除一个才會使閣新增。",
+        .themeCapReachedMessage: "自訂主題上限是 5 个，請先刪除一个才會使閣增加。",
     ]
     private static let tailo: [StringKey: String] = [
         .commonCancel: "Tshú-siau",
