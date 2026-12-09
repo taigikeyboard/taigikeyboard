@@ -355,7 +355,7 @@ object GeneratedTaigiStrings {
             StringKey.COMMON_FONT_SYSTEM_DEFAULT to "Hē-thóng",
             StringKey.COMMON_FONT_OPEN_HUNINN to "Hún-îⁿ",
             StringKey.COMMON_FONT_IANSUI to "Ian-sui",
-            StringKey.COMMON_FONT_GEN_YO_MIN to "Goân iūⁿ bêng-thé",
+            StringKey.COMMON_FONT_GEN_YO_MIN to "Goân-iūⁿ bêng-thé",
             StringKey.COMMON_FONT_GEN_YO_GOTHIC to "Goân-iūⁿ o͘-thé",
             StringKey.DESKTOP_TELEX_GUIDE_HYPHEN to "Liân-jī-hû",
             StringKey.DESKTOP_MENU_UNDO to "Hoân-goân",

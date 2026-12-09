@@ -1544,7 +1544,7 @@ fn poj(key: StringKey) -> Option<&'static str> {
         StringKey::CommonFontSystemDefault => "Hē-thóng",
         StringKey::CommonFontOpenHuninn => "Hún-îⁿ",
         StringKey::CommonFontIansui => "Ian-sui",
-        StringKey::CommonFontGenYoMin => "Goân iūⁿ bêng-thé",
+        StringKey::CommonFontGenYoMin => "Goân-iūⁿ bêng-thé",
         StringKey::CommonFontGenYoGothic => "Goân-iūⁿ o͘-thé",
         StringKey::DesktopGeneralTab => "It-poaⁿ",
         StringKey::DesktopShortcutSectionCandidateSelection => "Soán-jī",
