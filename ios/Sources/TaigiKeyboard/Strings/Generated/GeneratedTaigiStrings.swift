@@ -610,7 +610,7 @@ enum GeneratedTaigiStrings {
         .themeCardMenuApply: "Thò-iōng",
         .themeCardMenuCustomize: "Tsū-tīng",
         .themeCapReachedTitle: "Í ta̍t tsú-tê sòo-liōng siōng hān",
-        .themeCapReachedMessage: "Tsū-tīng tsú-tê siōng hān sī 5 ê, tshiánn sian san-tî tsi̍t-ê tsiah ē-sái koh sin-tsing.",
+        .themeCapReachedMessage: "Tsū-tīng tsú-tê siōng hān sī 5 ê, tshiánn sian san-tû tsi̍t-ê tsiah ē-sái koh sin-tsing.",
     ]
     private static let poj: [StringKey: String] = [
         .commonCancel: "Chhú-siau",

@@ -315,7 +315,7 @@ object GeneratedTaigiStrings {
             StringKey.THEME_CARD_MENU_APPLY to "Thò-iōng",
             StringKey.THEME_CARD_MENU_CUSTOMIZE to "Tsū-tīng",
             StringKey.THEME_CAP_REACHED_TITLE to "Í ta̍t tsú-tê sòo-liōng siōng hān",
-            StringKey.THEME_CAP_REACHED_MESSAGE to "Tsū-tīng tsú-tê siōng hān sī 5 ê, tshiánn sian san-tî tsi̍t-ê tsiah ē-sái koh sin-tsing.",
+            StringKey.THEME_CAP_REACHED_MESSAGE to "Tsū-tīng tsú-tê siōng hān sī 5 ê, tshiánn sian san-tû tsi̍t-ê tsiah ē-sái koh sin-tsing.",
             StringKey.THEME_COLOR_PICKER_GRID to "Keh-á",
             StringKey.THEME_COLOR_PICKER_SPECTRUM to "Kong phóo",
             StringKey.THEME_COLOR_PICKER_SLIDERS to "Ku̍t kuáinn",
