@@ -704,7 +704,7 @@ export const STRINGS = {
     "web.extensionUnsupported": "この欄は非対応です"
   },
   "tailo": {
-    "common.delete": "San-tî",
+    "common.delete": "San-tû",
     "common.save": "Thú-tsûn",
     "common.close": "Kuainn--khí-lâi",
     "common.moeDict": "Kàu-io̍k-pōo tâi-uân-tâi-gí siâng-iōng-sû sû-tián",

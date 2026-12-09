@@ -12,7 +12,7 @@ object GeneratedTaigiStrings {
         mapOf(
             StringKey.COMMON_CANCEL to "Tshú-siau",
             StringKey.COMMON_OK to "Hó",
-            StringKey.COMMON_DELETE to "San-tî",
+            StringKey.COMMON_DELETE to "San-tû",
             StringKey.COMMON_SAVE to "Thú-tsûn",
             StringKey.COMMON_SETTINGS to "Siat-tīng",
             StringKey.COMMON_PAGE_PREVIOUS to "Tíng tsi̍t ia̍h",

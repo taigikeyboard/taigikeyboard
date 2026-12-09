@@ -717,7 +717,7 @@ enum GeneratedStrings {
     private static let tailo: [StringKey: String] = [
         .commonCancel: "Tshú-siau",
         .commonOk: "Hó",
-        .commonDelete: "San-tî",
+        .commonDelete: "San-tû",
         .commonSave: "Thú-tsûn",
         .commonPagePrevious: "Tíng tsi̍t ia̍h",
         .commonPageNext: "Āu tsi̍t ia̍h",

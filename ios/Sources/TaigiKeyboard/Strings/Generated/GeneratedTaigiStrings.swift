@@ -310,7 +310,7 @@ enum GeneratedTaigiStrings {
     private static let tailo: [StringKey: String] = [
         .commonCancel: "Tshú-siau",
         .commonOk: "Hó",
-        .commonDelete: "San-tî",
+        .commonDelete: "San-tû",
         .commonSave: "Thú-tsûn",
         .commonSettings: "Siat-tīng",
         .commonPagePrevious: "Tíng tsi̍t ia̍h",
