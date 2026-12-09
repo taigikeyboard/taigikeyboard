@@ -1540,7 +1540,7 @@ fn poj(key: StringKey) -> Option<&'static str> {
         StringKey::CommonTaiHuaDict => "Tâi hôa sòaⁿ-téng tùi-chiàu tián",
         StringKey::CommonTaiwanPlantDict => "Tâi-oân chi̍t-bu̍t miâ lūi",
         StringKey::CommonSttiDict => "Kàu-io̍k-pō͘ ha̍k-kho su̍t-gí tâi-oân-tâi-gí tùi-e̍k",
-        StringKey::CommonAccentDict => "Khiuⁿ-kháu chha",
+        StringKey::CommonAccentDict => "Khiuⁿ-kháu-chha",
         StringKey::CommonFontSystemDefault => "Hē-thóng",
         StringKey::CommonFontOpenHuninn => "Hún-îⁿ",
         StringKey::CommonFontIansui => "Ian-sui",

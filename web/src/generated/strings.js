@@ -945,7 +945,7 @@ export const STRINGS = {
     "common.taiHuaDict": "Tâi hôa sòaⁿ-téng tùi-chiàu tián",
     "common.taiwanPlantDict": "Tâi-oân chi̍t-bu̍t miâ lūi",
     "common.sttiDict": "Kàu-io̍k-pō͘ ha̍k-kho su̍t-gí tâi-oân-tâi-gí tùi-e̍k",
-    "common.accentDict": "Khiuⁿ-kháu chha",
+    "common.accentDict": "Khiuⁿ-kháu-chha",
     "common.fontSystemDefault": "Hē-thóng",
     "common.fontOpenHuninn": "Hún-îⁿ",
     "common.fontIansui": "Ian-sui",

@@ -972,7 +972,7 @@ enum GeneratedStrings {
         .commonTaiHuaDict: "Tâi hôa sòaⁿ-téng tùi-chiàu tián",
         .commonTaiwanPlantDict: "Tâi-oân chi̍t-bu̍t miâ lūi",
         .commonSttiDict: "Kàu-io̍k-pō͘ ha̍k-kho su̍t-gí tâi-oân-tâi-gí tùi-e̍k",
-        .commonAccentDict: "Khiuⁿ-kháu chha",
+        .commonAccentDict: "Khiuⁿ-kháu-chha",
         .commonFontSystemDefault: "Hē-thóng",
         .commonFontOpenHuninn: "Hún-îⁿ",
         .commonFontIansui: "Ian-sui",
