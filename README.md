@@ -12,6 +12,10 @@ A Taiwanese IME for iPhone, iPad, Android, macOS, Windows, Linux, ChromeOS, and 
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-blue)](LICENSE)
 [![Discord](https://img.shields.io/badge/Discord-Join_chat-5865F2?logo=discord&logoColor=white)](https://discord.gg/UFn9RdynPu)
 
+<p align="center">
+  <img src="media/demo/web.gif" width="720" alt="Typing Taiwanese with TaigiKeyboard on the web" />
+</p>
+
 ## Download
 
 | Platform | Download |
