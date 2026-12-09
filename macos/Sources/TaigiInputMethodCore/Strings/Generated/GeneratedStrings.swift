@@ -739,7 +739,7 @@ enum GeneratedStrings {
         .commonFontSystemDefault: "Hē-thóng",
         .commonFontOpenHuninn: "Hún-înn",
         .commonFontIansui: "Ian-sui",
-        .commonFontGenYoMin: "Guân iūnn bîng-thé",
+        .commonFontGenYoMin: "Guân-iūnn bîng-thé",
         .commonFontGenYoGothic: "Guân iūnn oo thé",
         .desktopGeneralTab: "It-puann",
         .desktopShortcutSectionCandidateSelection: "Suán-jī",
