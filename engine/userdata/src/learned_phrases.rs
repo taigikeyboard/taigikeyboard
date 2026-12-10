@@ -2,7 +2,8 @@
 //! in its own `learned_phrases.db`, never the custom dictionary's (USER
 //! 2026-09-21). Port of the former Swift `LearnedPhraseStore`; SQL
 //! byte-identical apart from the `.taigi` v4 restore (`import_merge`,
-//! #1032).
+//! #1032), the §46 abbreviation query (`abbreviation_rows`) and the v3
+//! search-key re-derivation (`rederive_search_keys_if_needed`).
 
 use crate::custom_dictionary::SearchKeyDeriver;
 use crate::database::{

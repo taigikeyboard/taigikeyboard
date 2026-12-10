@@ -266,7 +266,7 @@ Retired; live candidate ranking is the Continuous `FetchAtPos` sort key — see 
 
 **Why**: custom-dictionary entries must be searchable by the same keys the engine fst uses, or the user's added words will not surface.
 
-**Scope**: engine `phonetics::derivation` (`derive_notone`, `derive_abbrev`) + `phonetics::custom_search::derive_custom_search_keys` (§26), called in-process by `engine/userdata` (`userdata::derive_custom_search_keys`, the `CustomDictionaryStore` / `LearnedPhraseStore` deriver) on every write and by `CustomDictionaryStore::rederive_search_keys_if_needed` on takeover. No platform derives a key.
+**Scope**: engine `phonetics::derivation` (`derive_notone`, `derive_abbrev`) + `phonetics::custom_search::derive_custom_search_keys` (§26), called in-process by `engine/userdata` (`userdata::derive_custom_search_keys`, the `CustomDictionaryStore` / `LearnedPhraseStore` deriver) on every write and by `CustomDictionaryStore::rederive_search_keys_if_needed` / `LearnedPhraseStore::rederive_search_keys_if_needed` once at open. No platform derives a key.
 
 **Corner cases**:
 - `abbrev` key: the §46 face — one leading spelling unit per syllable, `ph` / `th` / `kh` / `tsh` whole — derived by `phonetics::derive_abbrev`.
