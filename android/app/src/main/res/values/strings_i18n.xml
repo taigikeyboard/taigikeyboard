@@ -58,8 +58,8 @@
     <string name="i18n_dictionary_exportSuccess">匯出完成</string>
     <string name="i18n_dictionary_importResult">成功匯入 %1$d 項，跳過 %2$d 項</string>
     <string name="i18n_dictionary_invalidCSVFormat">檔案格式無正確，請使用 CSV 格式</string>
-    <string name="i18n_dictionary_fileTooLarge">檔案傷大（上限 5 MB）</string>
-    <string name="i18n_dictionary_tooManyEntries">詞傷濟（上限 30,000 項）</string>
+    <string name="i18n_dictionary_fileTooLarge">檔案傷大（盡磅 5 MB）</string>
+    <string name="i18n_dictionary_tooManyEntries">詞傷濟（盡磅 30,000 項）</string>
     <string name="i18n_dictionary_importExportTitle">匯入佮匯出</string>
     <string name="i18n_dictionary_moeSectionTitle">教育部用字</string>
     <string name="i18n_dictionary_otherSectionTitle">其他辭典</string>
@@ -305,8 +305,8 @@
     <string name="i18n_theme_editorResetAll">恢復預設設定</string>
     <string name="i18n_theme_cardMenuApply">套用</string>
     <string name="i18n_theme_cardMenuCustomize">自訂</string>
-    <string name="i18n_theme_capReachedTitle">已達主題數量上限</string>
-    <string name="i18n_theme_capReachedMessage">自訂主題上限是 10 个，請先刪除一个才會使閣增加。</string>
+    <string name="i18n_theme_capReachedTitle">已達主題數量盡磅</string>
+    <string name="i18n_theme_capReachedMessage">自訂主題盡磅是 10 个，請先刪除一个才會使閣增加。</string>
     <string name="i18n_theme_colorPickerGrid">格仔</string>
     <string name="i18n_theme_colorPickerSpectrum">光譜</string>
     <string name="i18n_theme_colorPickerSliders">滑桿</string>
