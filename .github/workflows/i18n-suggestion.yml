@@ -6,8 +6,9 @@ name: i18n suggestion
 #
 # The issue title and body are untrusted: only apply_suggestion.py reads them, from the event
 # file. Nothing from them reaches a command line; the PR body carries fixed text plus the
-# validated key and language. Only issues carrying the form's suggestion heading start the
-# job (test_apply_suggestion.py keeps it in step with the form).
+# validated key and languages. Only issues carrying the form's first heading (Hanji) start the
+# job (test_apply_suggestion.py keeps it in step with the form). One issue carries every language
+# the contributor changed for one text, so they land as one PR.
 #
 # The job never comments on the issue: a rejected suggestion's reason is in the run log, and
 # the PR links the issue through `Closes #N`.
@@ -31,7 +32,7 @@ jobs:
     if: >-
       github.event.issue.state == 'open' &&
       github.event.issue.user.type == 'User' &&
-      contains(github.event.issue.body, '### Suggested text（建議的文字）') &&
+      contains(github.event.issue.body, '### Hanji（漢字）') &&
       (github.event.action == 'opened' || github.event.changes.body != null || github.event.changes.title != null)
     runs-on: ubuntu-24.04
     # Holds KAUTIAN_APP_PRIVATE_KEY; deploys from main only.
@@ -71,7 +72,7 @@ jobs:
           AUTHOR_LOGIN: ${{ github.event.issue.user.login }}
           AUTHOR_ID: ${{ github.event.issue.user.id }}
           KEY: ${{ steps.apply.outputs.key }}
-          LANGUAGE: ${{ steps.apply.outputs.language }}
+          LANGUAGES: ${{ steps.apply.outputs.languages }}
           SOURCE: ${{ steps.apply.outputs.path }}
         run: |
           set -euo pipefail
@@ -82,7 +83,7 @@ jobs:
           git -c user.name='github-actions[bot]' \
             -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
             commit --author "$AUTHOR_LOGIN <$AUTHOR_ID+$AUTHOR_LOGIN@users.noreply.github.com>" \
-            -m "fix(i18n): $KEY ($LANGUAGE) wording" -m "Closes #$NUMBER"
+            -m "fix(i18n): $KEY ($LANGUAGES) wording" -m "Closes #$NUMBER"
           # A branch left by a closed, unmerged PR is replaced.
           git push --force origin "HEAD:refs/heads/$BRANCH"
           echo "pushed=true" >> "$GITHUB_OUTPUT"
@@ -105,12 +106,12 @@ jobs:
         env:
           APP_TOKEN: ${{ steps.app.outputs.token }}
           KEY: ${{ steps.apply.outputs.key }}
-          LANGUAGE: ${{ steps.apply.outputs.language }}
+          LANGUAGES: ${{ steps.apply.outputs.languages }}
         run: |
           set -euo pipefail
-          body="Translation suggestion for \`$KEY\` (\`$LANGUAGE\`). The wording is in the issue.
+          body="Translation suggestion for \`$KEY\` ($LANGUAGES). The wording is in the issue.
 
           Closes #$NUMBER"
           url=$(GH_TOKEN="$APP_TOKEN" gh pr create --repo "$GITHUB_REPOSITORY" --base main --head "$BRANCH" \
-            --title "fix(i18n): $KEY ($LANGUAGE) wording" --body "$body")
+            --title "fix(i18n): $KEY ($LANGUAGES) wording" --body "$body")
           echo "$url" >> "$GITHUB_STEP_SUMMARY"
