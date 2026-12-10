@@ -304,7 +304,7 @@ enum GeneratedTaigiStrings {
         .themeEditorResetAll: "恢復預設設定",
         .themeCardMenuApply: "套用",
         .themeCardMenuCustomize: "自訂",
-        .themeCapReachedTitle: "已達主題數量盡磅",
+        .themeCapReachedTitle: "主題數量已經到盡磅",
         .themeCapReachedMessage: "自訂主題盡磅是 10 个，請先刪除一个才會使閣增加。",
     ]
     private static let tailo: [StringKey: String] = [
@@ -609,7 +609,7 @@ enum GeneratedTaigiStrings {
         .themeEditorResetAll: "Hue-ho̍k ī-siat siat-tīng",
         .themeCardMenuApply: "Thò-iōng",
         .themeCardMenuCustomize: "Tsū-tīng",
-        .themeCapReachedTitle: "Í ta̍t tsú-tê sòo-liōng tsīn-pōng",
+        .themeCapReachedTitle: "Tsú-tê sòo-liōng í-king kàu-tsīn-pōng",
         .themeCapReachedMessage: "Tsū-tīng tsú-tê tsīn-pōng sī 10 ê, tshiánn sian san-tû tsi̍t-ê tsiah ē-sái koh tsing-ka.",
     ]
     private static let poj: [StringKey: String] = [
@@ -914,7 +914,7 @@ enum GeneratedTaigiStrings {
         .themeEditorResetAll: "Hoe-ho̍k ī-siat siat-tēng",
         .themeCardMenuApply: "Thò-iōng",
         .themeCardMenuCustomize: "Chū-tēng",
-        .themeCapReachedTitle: "Í ta̍t chú-tê sò͘-liōng chīn-pōng",
+        .themeCapReachedTitle: "Chú-tê sò͘-liōng í-keng kàu-chīn-pōng",
         .themeCapReachedMessage: "Chū-tēng chú-tê chīn-pōng sī 10 ê, chhiáⁿ sian san-tû chi̍t-ê chiah ē-sái koh cheng-ka.",
     ]
 
