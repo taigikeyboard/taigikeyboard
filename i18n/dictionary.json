@@ -441,9 +441,9 @@
         ]
       },
       "values": {
-        "hanji": "檔案傷大（上限 5 MB）",
-        "tailo": "Tòng-àn siong tuā (siōng hān 5 MB)",
-        "poj": "Tòng-àn siong tōa (siōng hān 5 MB)",
+        "hanji": "檔案傷大（盡磅 5 MB）",
+        "tailo": "Tòng-àn siong tuā (tsīn-pōng 5 MB)",
+        "poj": "Tòng-àn siong tōa (chīn-pōng 5 MB)",
         "en": "File too large (5 MB limit)",
         "ja": "ファイルが大きすぎます（上限 5 MB）"
       }
@@ -460,9 +460,9 @@
         ]
       },
       "values": {
-        "hanji": "詞傷濟（上限 30,000 項）",
-        "tailo": "Sû siunn-tse (siōng hān 30,000 hāng)",
-        "poj": "Sû siuⁿ-che (siōng hān 30,000 hāng)",
+        "hanji": "詞傷濟（盡磅 30,000 項）",
+        "tailo": "Sû siunn-tse (tsīn-pōng 30,000 hāng)",
+        "poj": "Sû siuⁿ-che (chīn-pōng 30,000 hāng)",
         "en": "Too many entries (30,000 limit)",
         "ja": "単語が多すぎます（上限 30,000 件）"
       }

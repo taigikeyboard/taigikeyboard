@@ -57,8 +57,8 @@ enum GeneratedTaigiStrings {
         .dictionaryExportSuccess: "匯出完成",
         .dictionaryImportResult: "成功匯入 %1$lld 項，跳過 %2$lld 項",
         .dictionaryInvalidCSVFormat: "檔案格式無正確，請使用 CSV 格式",
-        .dictionaryFileTooLarge: "檔案傷大（上限 5 MB）",
-        .dictionaryTooManyEntries: "詞傷濟（上限 30,000 項）",
+        .dictionaryFileTooLarge: "檔案傷大（盡磅 5 MB）",
+        .dictionaryTooManyEntries: "詞傷濟（盡磅 30,000 項）",
         .dictionaryImportExportTitle: "匯入佮匯出",
         .dictionaryMoeSectionTitle: "教育部用字",
         .dictionaryOtherSectionTitle: "其他辭典",
@@ -304,8 +304,8 @@ enum GeneratedTaigiStrings {
         .themeEditorResetAll: "恢復預設設定",
         .themeCardMenuApply: "套用",
         .themeCardMenuCustomize: "自訂",
-        .themeCapReachedTitle: "已達主題數量上限",
-        .themeCapReachedMessage: "自訂主題上限是 10 个，請先刪除一个才會使閣增加。",
+        .themeCapReachedTitle: "已達主題數量盡磅",
+        .themeCapReachedMessage: "自訂主題盡磅是 10 个，請先刪除一个才會使閣增加。",
     ]
     private static let tailo: [StringKey: String] = [
         .commonCancel: "Tshú-siau",
@@ -362,8 +362,8 @@ enum GeneratedTaigiStrings {
         .dictionaryExportSuccess: "Huē-tshut uân-sîng",
         .dictionaryImportResult: "Sîng-kong huē-ji̍p %1$lld hāng, thiàu-kuè %2$lld hāng",
         .dictionaryInvalidCSVFormat: "Tòng-àn keh-sik bô tsìng-khak, tshiánn sú-iōng CSV keh-sik",
-        .dictionaryFileTooLarge: "Tòng-àn siong tuā (siōng hān 5 MB)",
-        .dictionaryTooManyEntries: "Sû siunn-tse (siōng hān 30,000 hāng)",
+        .dictionaryFileTooLarge: "Tòng-àn siong tuā (tsīn-pōng 5 MB)",
+        .dictionaryTooManyEntries: "Sû siunn-tse (tsīn-pōng 30,000 hāng)",
         .dictionaryImportExportTitle: "Huē-ji̍p kah huē-tshut",
         .dictionaryMoeSectionTitle: "Kàu-io̍k-pōo iōng-jī",
         .dictionaryOtherSectionTitle: "Kî-thann sû-tián",
@@ -609,8 +609,8 @@ enum GeneratedTaigiStrings {
         .themeEditorResetAll: "Hue-ho̍k ī-siat siat-tīng",
         .themeCardMenuApply: "Thò-iōng",
         .themeCardMenuCustomize: "Tsū-tīng",
-        .themeCapReachedTitle: "Í ta̍t tsú-tê sòo-liōng siōng hān",
-        .themeCapReachedMessage: "Tsū-tīng tsú-tê siōng hān sī 10 ê, tshiánn sian san-tû tsi̍t-ê tsiah ē-sái koh tsing-ka.",
+        .themeCapReachedTitle: "Í ta̍t tsú-tê sòo-liōng tsīn-pōng",
+        .themeCapReachedMessage: "Tsū-tīng tsú-tê tsīn-pōng sī 10 ê, tshiánn sian san-tû tsi̍t-ê tsiah ē-sái koh tsing-ka.",
     ]
     private static let poj: [StringKey: String] = [
         .commonCancel: "Chhú-siau",
@@ -667,8 +667,8 @@ enum GeneratedTaigiStrings {
         .dictionaryExportSuccess: "Hōe-chhut oân-sêng",
         .dictionaryImportResult: "Sêng-kong hōe-ji̍p %1$lld hāng, thiàu-kòe %2$lld hāng",
         .dictionaryInvalidCSVFormat: "Tòng-àn keh-sek bô chèng-khak, chhiáⁿ sú-iōng CSV keh-sek",
-        .dictionaryFileTooLarge: "Tòng-àn siong tōa (siōng hān 5 MB)",
-        .dictionaryTooManyEntries: "Sû siuⁿ-che (siōng hān 30,000 hāng)",
+        .dictionaryFileTooLarge: "Tòng-àn siong tōa (chīn-pōng 5 MB)",
+        .dictionaryTooManyEntries: "Sû siuⁿ-che (chīn-pōng 30,000 hāng)",
         .dictionaryImportExportTitle: "Hōe-ji̍p kah hōe-chhut",
         .dictionaryMoeSectionTitle: "Kàu-io̍k-pō͘ iōng-jī",
         .dictionaryOtherSectionTitle: "Kî-thaⁿ sû-tián",
@@ -914,8 +914,8 @@ enum GeneratedTaigiStrings {
         .themeEditorResetAll: "Hoe-ho̍k ī-siat siat-tēng",
         .themeCardMenuApply: "Thò-iōng",
         .themeCardMenuCustomize: "Chū-tēng",
-        .themeCapReachedTitle: "Í ta̍t chú-tê sò͘-liōng siōng hān",
-        .themeCapReachedMessage: "Chū-tēng chú-tê siōng hān sī 10 ê, chhiáⁿ sian san-tû chi̍t-ê chiah ē-sái koh cheng-ka.",
+        .themeCapReachedTitle: "Í ta̍t chú-tê sò͘-liōng chīn-pōng",
+        .themeCapReachedMessage: "Chū-tēng chú-tê chīn-pōng sī 10 ê, chhiáⁿ sian san-tû chi̍t-ê chiah ē-sái koh cheng-ka.",
     ]
 
     static func lookup(_ language: DisplayLanguage, _ key: StringKey) -> String? {
