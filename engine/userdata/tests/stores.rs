@@ -807,6 +807,60 @@ fn learning_the_same_pair_twice_is_one_row_with_count_two_found_by_the_whole_buf
     );
 }
 
+fn learned_abbreviation_matches(
+    store: &LearnedPhraseStore,
+    input: &str,
+    mode: &str,
+) -> Vec<String> {
+    store.all_rows();
+    let key = derive_custom_query_key(input, mode).expect("query key");
+    store
+        .abbreviation_rows(&key, LearnedPhraseStore::KEYSTROKE_LIMIT)
+        .into_iter()
+        .map(|row| row.hanji)
+        .collect()
+}
+
+// trace: `derive_custom_search_keys("kì--khí-lâi")` abbreviation keys — TL
+// `kkhl`, POJ `kkhl` (`kì--khí-lâi` reads the same), TPS `ㄍㄎㄌ`
+// (`tps_abbrev_from_tl`); `tshut-khì tsia̍h` → TL `tshkhts`, POJ
+// `chhut-khì chia̍h` → `chhkhch`.
+#[test]
+fn a_learned_phrase_is_found_by_its_whole_abbreviation_face_in_each_family() {
+    let directory = scratch();
+    let store = learned_store(&directory, LearnedPhraseStore::MAX_ENTRIES);
+    store.learn_phrase("記起來", "kì--khí-lâi");
+    store.learn_phrase("出去食", "tshut-khì tsia̍h");
+    assert_eq!(
+        learned_abbreviation_matches(&store, "kkhl", "tl"),
+        ["記起來"]
+    );
+    assert_eq!(
+        learned_abbreviation_matches(&store, "kkhl", "poj"),
+        ["記起來"]
+    );
+    assert_eq!(
+        learned_abbreviation_matches(&store, "ㄍㄎㄌ", "tps"),
+        ["記起來"]
+    );
+    assert_eq!(
+        learned_abbreviation_matches(&store, "tshkhts", "tl"),
+        ["出去食"]
+    );
+    assert_eq!(
+        learned_abbreviation_matches(&store, "chhkhch", "poj"),
+        ["出去食"]
+    );
+    assert!(
+        learned_abbreviation_matches(&store, "kkh", "tl").is_empty(),
+        "a prefix of the face must not match"
+    );
+    assert!(
+        learned_matches(&store, "kkhl", "tl").is_empty(),
+        "the reading query never matches a face"
+    );
+}
+
 #[test]
 fn touching_bumps_a_known_pair_and_ignores_an_unknown_one_most_composed_first() {
     let directory = scratch();

@@ -151,16 +151,25 @@ impl UserRowSource for StoredRows<'_> {
                 .map(custom_entry)
                 .collect()
         };
-        let learned = self
+        let learned: Vec<_> = self
             .stores
             .learned_phrases
             .rows_matching(&key, LearnedPhraseStore::KEYSTROKE_LIMIT)
             .into_iter()
             .map(learned_entry)
             .collect();
+        let abbreviated_learned = self
+            .stores
+            .learned_phrases
+            .abbreviation_rows(&key, LearnedPhraseStore::KEYSTROKE_LIMIT)
+            .into_iter()
+            .map(learned_entry)
+            .filter(|entry| !learned.contains(entry))
+            .collect();
         UserRows {
             custom,
             learned,
+            abbreviated_learned,
             ..UserRows::default()
         }
     }

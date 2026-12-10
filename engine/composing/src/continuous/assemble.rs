@@ -233,6 +233,7 @@ pub(crate) fn assemble_candidates(
     now_ms: i64,
     custom: &[CustomEntry],
     learned: &[LearnedEntry],
+    abbreviated_learned: &[LearnedEntry],
     edge_rows: (&[CustomEntry], &[LearnedEntry]),
     mode: phonetics::InputMode,
     context: &ranking::ContextRanks,
@@ -286,6 +287,7 @@ pub(crate) fn assemble_candidates(
                 now_ms,
                 custom,
                 learned,
+                abbreviated_learned,
                 prefix_index,
                 dict,
                 // v3.5.9 B-4 — thread the active input mode through so
@@ -503,6 +505,7 @@ pub(crate) fn assemble_candidates(
                         walker_ctx = ContinuousFetchCtx {
                             custom: &walker_custom,
                             learned: &walker_learned,
+                            abbreviated_learned: &[],
                             tone_pin: list_ctx.tone_pin.clone(),
                             whole_buffer_key: list_ctx.whole_buffer_key.clone(),
                             ..*list_ctx

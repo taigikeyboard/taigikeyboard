@@ -58,6 +58,7 @@ fn ctx<'a>(
         now_ms,
         custom: &[],
         learned: &[],
+        abbreviated_learned: &[],
         prefix_index,
         dict,
         mode: phonetics::InputMode::Tl,

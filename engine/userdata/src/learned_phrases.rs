@@ -7,18 +7,28 @@
 use crate::custom_dictionary::SearchKeyDeriver;
 use crate::database::{
     immediate_transaction, migrate_to_version, normalize_khinsiann_rows,
-    strip_khinsiann_if_changed, JournalMode, StoreSchema, UserDataDatabase, UserDataDatabaseError,
+    strip_khinsiann_if_changed, user_version, JournalMode, StoreSchema, UserDataDatabase,
+    UserDataDatabaseError,
 };
 use crate::timestamp::RESTORED_TIMESTAMP_SQL;
 use phonetics::api::CustomSearchKey;
 use rusqlite::types::Value;
 use rusqlite::{params, Connection};
+use std::collections::HashMap;
 use std::path::PathBuf;
 
 const TABLE_NAME: &str = "learned_phrases";
 const SEARCH_KEY_TABLE_NAME: &str = "learned_search_key";
 /// `user_version` — a key-derivation change bumps it and adds a backfill step.
-const SCHEMA_VERSION: i64 = 2;
+/// v3 (2026-12-10): every phrase's search keys re-derived once
+/// ([`LearnedPhraseStore::rederive_search_keys_if_needed`]) — the abbreviation
+/// block reads the stored `abbrev` keys, and a row learned before the
+/// 2026-09-18 leading-unit face (§46), or by a platform's native store, holds
+/// the first-letter one.
+const SCHEMA_VERSION: i64 = 3;
+/// v2: pure-Hanji neutral-tone keys normalized
+/// ([`migrate_khinsiann_hanji_if_needed`]).
+const KHINSIANN_HANJI_VERSION: i64 = 2;
 
 /// The table as the Learning Records page reads it. A phrase's search keys
 /// go with it.
@@ -186,6 +196,71 @@ impl LearnedPhraseStore {
         Some((hanji.into_owned(), search_keys))
     }
 
+    /// Rebuilds every phrase's search keys once when the file predates the
+    /// current derivation (`user_version` below [`SCHEMA_VERSION`]), then
+    /// stamps it. Every file this store ever opened is at most v2, so the
+    /// stamp reaches each one — a native store's included, which the open
+    /// marks taken over without re-deriving. The keys are derived outside the
+    /// transaction (an FFI round-trip has no business holding the write lock);
+    /// a phrase whose reading will not derive keeps its keys. Idempotent: two
+    /// processes doing it together write the same keys.
+    pub fn rederive_search_keys_if_needed(&self) -> Result<(), UserDataDatabaseError> {
+        let stored: Option<Vec<(i64, String)>> = self
+            .database
+            .perform::<_, UserDataDatabaseError>(|connection| {
+                if user_version(connection)? >= SCHEMA_VERSION {
+                    return Ok(None);
+                }
+                Ok(Some(phrase_readings(connection)?))
+            })?;
+        let Some(stored) = stored else {
+            return Ok(());
+        };
+        let mut derived_by_reading: HashMap<String, Vec<CustomSearchKey>> = HashMap::new();
+        for (_, reading) in &stored {
+            if derived_by_reading.contains_key(reading) {
+                continue;
+            }
+            if let Some(keys) = (self.derive_search_keys)(reading).filter(|keys| !keys.is_empty()) {
+                derived_by_reading.insert(reading.clone(), keys);
+            }
+        }
+        self.database
+            .perform::<_, UserDataDatabaseError>(move |connection| {
+                immediate_transaction(connection, |connection| {
+                    // Re-read inside the transaction: a phrase evicted or wiped
+                    // since the snapshot is skipped, not given keys again.
+                    let current: HashMap<i64, String> =
+                        phrase_readings(connection)?.into_iter().collect();
+                    for (id, reading) in &stored {
+                        if current.get(id) != Some(reading) {
+                            continue;
+                        }
+                        if let Some(keys) = derived_by_reading.get(reading) {
+                            delete_search_keys(connection, *id)?;
+                            write_search_keys(connection, *id, keys)?;
+                        }
+                    }
+                    let version = user_version(connection)?;
+                    connection.pragma_update(None, "user_version", version.max(SCHEMA_VERSION))?;
+                    Ok(())
+                })
+            })
+    }
+
+    /// What every launch runs once the file is open: the key re-derivation.
+    /// Blocks (it goes through `perform`), so never on a UI thread or a store
+    /// worker. A failure is logged and the store stays usable.
+    pub fn finish_takeover(&self) {
+        // Another process re-deriving the same file is waited out as long as
+        // the open waits.
+        self.database.wait_long_for_locks(true);
+        if let Err(error) = self.rederive_search_keys_if_needed() {
+            log::error!("learned_phrases.rederive_failed error={error}");
+        }
+        self.database.wait_long_for_locks(false);
+    }
+
     /// Bumps a phrase the user just committed as one candidate, so a phrase
     /// that is used stays ahead of the eviction line. No-op for an unknown pair.
     pub fn touch_phrase(&self, hanji: &str, canonical_tl: &str) {
@@ -251,6 +326,34 @@ impl LearnedPhraseStore {
             .unwrap_or_default()
     }
 
+    /// The phrases whose abbreviation face (§46, one leading spelling unit
+    /// per syllable: 記起來 `kì--khí-lâi` → `kkhl`) EQUALS `query_key`'s body
+    /// in its family — the whole typed buffer, as the custom dictionary's
+    /// abbreviation rows match (`CustomDictionaryStore::keystroke_rows`), for
+    /// `composing::UserRows.abbreviated_learned`, most composed first.
+    /// Empty when the store cannot answer right now.
+    pub fn abbreviation_rows(
+        &self,
+        query_key: &CustomSearchKey,
+        limit: usize,
+    ) -> Vec<LearnedPhraseRow> {
+        self.database
+            .read(|connection| {
+                // Cached: the keystroke path runs it beside `rows_matching_any`.
+                let mut statement = connection.prepare_cached(&format!(
+                    "SELECT p.hanzi, p.roman, p.learn_count\nFROM {TABLE_NAME} p\nJOIN {SEARCH_KEY_TABLE_NAME} k ON k.phrase_id = p.id\nWHERE k.family = ? AND k.form = 'abbrev' AND k.key = ?\nORDER BY p.learn_count DESC, p.updated_at DESC\nLIMIT ?;"
+                ))?;
+                let rows = statement
+                    .query_map(
+                        params![query_key.family, query_key.key, limit as i64],
+                        decode_row,
+                    )?
+                    .collect::<rusqlite::Result<Vec<_>>>()?;
+                Ok(rows)
+            })
+            .unwrap_or_default()
+    }
+
     /// Every phrase with its last touch (epoch ms, 0 when the store has no
     /// time for it), most composed first — the `.taigi` export. Runs on the
     /// worker behind queued writes (`perform`), so it shares
@@ -297,6 +400,13 @@ fn decode_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<LearnedPhraseRow> {
         canonical_tl: row.get(1)?,
         learn_count: row.get(2)?,
     })
+}
+
+/// Every phrase's `(id, reading)`, the input of a key re-derivation.
+fn phrase_readings(connection: &Connection) -> rusqlite::Result<Vec<(i64, String)>> {
+    let mut statement = connection.prepare(&format!("SELECT id, roman FROM {TABLE_NAME};"))?;
+    let rows = statement.query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?;
+    rows.collect()
 }
 
 /// The keys of one phrase, deleted with it.
@@ -370,7 +480,7 @@ fn apply_schema(connection: &Connection) -> rusqlite::Result<()> {
 
 /// Normalizes pure-Hanji neutral-tone keys (`走--轉-去` -> `走轉去`) inside an
 /// `immediate_transaction`, cleaning `learned_search_key` rows for deleted
-/// collision losers, and stamps `SCHEMA_VERSION` (`2`).
+/// collision losers, and stamps `KHINSIANN_HANJI_VERSION` (`2`).
 fn migrate_khinsiann_hanji_if_needed(connection: &Connection) -> rusqlite::Result<()> {
     let select_sql = format!(
         "SELECT id, hanzi, roman, learn_count, updated_at FROM {TABLE_NAME} WHERE hanzi LIKE '%--%' ORDER BY id ASC;"
@@ -380,7 +490,7 @@ fn migrate_khinsiann_hanji_if_needed(connection: &Connection) -> rusqlite::Resul
         "UPDATE {TABLE_NAME}\nSET learn_count = MIN(learn_count + ?1, {}),\n    updated_at = CASE WHEN updated_at IS NULL THEN ?2 WHEN ?2 IS NULL THEN updated_at ELSE MAX(updated_at, ?2) END\nWHERE hanzi = ?3 AND roman = ?4;",
         LearnedPhraseStore::MAX_LEARN_COUNT
     );
-    migrate_to_version(connection, SCHEMA_VERSION, |connection| {
+    migrate_to_version(connection, KHINSIANN_HANJI_VERSION, |connection| {
         normalize_khinsiann_rows(
             connection,
             TABLE_NAME,

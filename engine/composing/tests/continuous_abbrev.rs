@@ -24,7 +24,7 @@ use crate::common::{
     continuous, empty_association_bin, fetch_at_pos_response, fetch_hanji, fetch_hanji_with_custom,
     fetched_engine, install_lexicon, pick_of, send, Row,
 };
-use lexicon::CustomEntry;
+use lexicon::{CustomEntry, LearnedEntry};
 use test_support::{engine_install_lock, write_temp};
 
 /// Abbreviation-only rows under `mk` beyond the ones that are also partial
@@ -334,6 +334,33 @@ fn custom_entry_sharing_the_abbreviated_word_shows_once() {
         hanji,
         vec!["鎖匙", "先生"],
         "custom first, dictionary 鎖匙 deduped onto it"
+    );
+}
+
+#[test]
+fn a_learned_phrase_joins_the_block_on_its_own_face_only() {
+    let _lock = engine_install_lock();
+    install_fixture();
+    // trace: `derive_abbrev("sù-sîn")` → `ss` (no fixture row carries 四神).
+    // The store hands the phrase over for `ss`; the block takes it as an
+    // abbreviation row over the whole buffer.
+    let phrase = LearnedEntry {
+        hanji: "四神".into(),
+        canonical_tl: "sù-sîn".into(),
+    };
+    let with_phrase = || Fetch {
+        abbreviated_learned: vec![phrase.clone()],
+        ..Fetch::default()
+    };
+    let (_, ss) = listed("ss", &config("tl"), with_phrase());
+    let row = row_of(&ss, "四神", 2);
+    assert_eq!(row.canonical_tl, "sù-sîn");
+    // A row handed over for a buffer that is not its face (`ms`, a valid
+    // abbreviation shape) fails closed: never listed.
+    let (_, ms) = listed("ms", &config("tl"), with_phrase());
+    assert!(
+        ms.iter().all(|c| c.hanji.as_deref() != Some("四神")),
+        "{ms:?}"
     );
 }
 

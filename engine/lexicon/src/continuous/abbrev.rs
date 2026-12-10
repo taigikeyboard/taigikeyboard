@@ -3,9 +3,7 @@
 use crate::dictionary_reader::{DictionaryReader, Filter};
 use ranking::sort_by_candidate_key;
 
-use super::candidate::{
-    dedupe_by_roman_hanji_span, merge_custom_abbreviations, record_to_candidate,
-};
+use super::candidate::{dedupe_by_roman_hanji_span, merge_user_abbreviations, record_to_candidate};
 use super::{ContinuousFetchCtx, RawCandidate, COVERAGE_KIND_ABBREV};
 
 /// Whole-buffer abbreviation lookup — every dictionary row indexed under
@@ -29,8 +27,9 @@ use super::{ContinuousFetchCtx, RawCandidate, COVERAGE_KIND_ABBREV};
 /// `syllable_count` stays the record's (鎖匙 = 2). Sorted by the same
 /// [`CandidateSortKey`]; **not truncated** — the caller excludes rows already on
 /// screen first, then applies [`PARTIAL_PREFIX_OUTPUT_CAP`] (the Step 4b
-/// lesson, Codex PR #351). A custom entry whose abbreviation face IS the
-/// key body joins the block the same way ([`merge_custom_abbreviations`]);
+/// lesson, Codex PR #351). A custom entry, or a learned phrase the store
+/// matched on it (`ctx.abbreviated_learned`), whose abbreviation face IS the
+/// key body joins the block the same way ([`merge_user_abbreviations`]);
 /// the phonetic fetches never offer it on an acronym. Hydration is
 /// uncapped: `tl-abbrev:tt` resolves ~8.5k rowids and a rank-blind cap in
 /// rowid order would drop the frequent words the sort exists to surface.
@@ -68,7 +67,7 @@ pub fn fetch_abbrev_candidates(
             COVERAGE_KIND_ABBREV,
         ));
     }
-    merge_custom_abbreviations(&mut out, fst_key, raw_len, ctx);
+    merge_user_abbreviations(&mut out, fst_key, raw_len, ctx);
     dedupe_by_roman_hanji_span(&mut out, ctx.khinsiann_in_hanji);
     super::han_lo::add_roman_twins(&mut out, ctx);
     sort_by_candidate_key(out, raw_len, RawCandidate::rank_facts)

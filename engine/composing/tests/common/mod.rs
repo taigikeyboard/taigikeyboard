@@ -447,6 +447,9 @@ pub struct Fetch {
     pub frequency: Vec<Selected>,
     pub custom: Vec<CustomEntry>,
     pub learned: Vec<LearnedEntry>,
+    /// The learned phrases the store matched on their abbreviation face
+    /// (`UserRows::abbreviated_learned`).
+    pub abbreviated_learned: Vec<LearnedEntry>,
     /// The rows the dispatch layer reads under the sentence walk's inner
     /// edges (`UserRows::edge_custom` / `edge_learned`).
     pub edge_custom: Vec<CustomEntry>,
@@ -524,6 +527,7 @@ impl Fetch {
                 frequency,
                 custom: self.custom,
                 learned: self.learned,
+                abbreviated_learned: self.abbreviated_learned,
                 edge_custom: self.edge_custom,
                 edge_learned: self.edge_learned,
             },

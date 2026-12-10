@@ -346,6 +346,11 @@ pub struct ContinuousFetchCtx<'a> {
     /// exactly against the raw buffer; merged as `(0, raw_len)` rows like
     /// `custom`. Empty slice = feature off / un-wired.
     pub learned: &'a [LearnedEntry],
+    /// Learned phrases whose abbreviation face the store matched against the
+    /// whole buffer (`kkhl` → 記起來); merged into the abbreviation block only
+    /// ([`fetch_abbrev_candidates`]), never the phonetic fetches. Empty
+    /// slice = none.
+    pub abbreviated_learned: &'a [LearnedEntry],
     /// FST prefix index reader.
     pub prefix_index: &'a PrefixIndex,
     /// Dictionary record reader (mmap-backed).
