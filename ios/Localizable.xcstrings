@@ -4664,25 +4664,25 @@
       }
     },
     "i18n_theme_capReachedMessage": {
-      "comment": "Body of the custom-theme cap-reached alert (cap is UserThemeStore.MAX_USER_THEMES = 5).",
+      "comment": "Body of the custom-theme cap-reached alert (cap is UserThemeStore.MAX_USER_THEMES = 10).",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "You can save up to 5 custom themes. Delete one before adding another."
+            "value": "You can save up to 10 custom themes. Delete one before adding another."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "カスタムテーマは 5 個まで保存できます。追加する前に 1 個削除してください。"
+            "value": "カスタムテーマは 10 個まで保存できます。追加する前に 1 個削除してください。"
           }
         }
       }
     },
     "i18n_theme_capReachedTitle": {
-      "comment": "Title of the alert shown when the custom-theme count cap (5) is reached.",
+      "comment": "Title of the alert shown when the custom-theme count cap (10) is reached.",
       "extractionState": "manual",
       "localizations": {
         "en": {

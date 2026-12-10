@@ -16,7 +16,7 @@ import Foundation
 /// host-app writer / extension reader stay consistent without invalidation.
 final class UserThemeStore {
     /// Maximum number of user themes (USER 2026-06-07). At cap, `add` no-ops.
-    static let maxUserThemes = 5
+    static let maxUserThemes = 10
     static let fileName = "user_themes.json"
 
     private let fileURL: URL?
