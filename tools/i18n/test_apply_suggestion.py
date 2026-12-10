@@ -8,6 +8,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import unicodedata
 import unittest
 from unittest import mock
 from pathlib import Path
@@ -16,15 +17,16 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import apply_suggestion
 from apply_suggestion import (
-    FORM_LABELS,
+    FIRST_LANGUAGE,
+    FORM_FIELDS,
     TITLE_PREFIX,
     TITLE_RE,
-    LABEL_SUGGESTION,
     SuggestionError,
     apply,
     parse_body,
     unexpected_changes,
 )
+from i18n_lib import PRODUCTION_LANGUAGES
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 TEMPLATE = REPO_ROOT / ".github" / "ISSUE_TEMPLATE" / "translation.yml"
@@ -35,20 +37,35 @@ WORKFLOW = REPO_ROOT / ".github" / "workflows" / "i18n-suggestion.yml"
 KEY = "nav.tabHome"
 
 
-def title(key=KEY, language="en"):
+def title(key=KEY):
     # The title the translate page fills in (assets/translate.js in the website repository).
-    return f"{TITLE_PREFIX}{key} ({language})"
+    return f"{TITLE_PREFIX}{key}"
 
 
-def form_body(suggestion="Start page", newline="\n"):
-    # The shape GitHub renders an issue form into.
-    return f"### {LABEL_SUGGESTION}{newline}{newline}{suggestion}{newline}"
+def form_body(suggestion="Start page", newline="\n", language="en", **others):
+    # The shape GitHub renders an issue form into: every field, `_No response_` when left empty.
+    # `suggestion` fills `language`; `others` fill more languages by id.
+    texts = dict(others, **{language: suggestion})
+    return "".join(
+        f"### {label}{newline}{newline}{texts.get(field, '_No response_')}{newline}{newline}"
+        for field, label in FORM_FIELDS.items()
+    )
 
 
 class FormLabelsTest(unittest.TestCase):
     def test_labels_match_the_issue_template(self):
-        labels = re.findall(r"^\s+label: (.+)$", TEMPLATE.read_text(encoding="utf-8"), re.M)
-        self.assertEqual(tuple(labels), FORM_LABELS)
+        template = TEMPLATE.read_text(encoding="utf-8")
+        self.assertEqual(tuple(re.findall(r"^\s+label: (.+)$", template, re.M)), tuple(FORM_FIELDS.values()))
+        # The field ids are the languages, the prefill parameters the translate page sends.
+        self.assertEqual(tuple(re.findall(r"^\s+id: (.+)$", template, re.M)), tuple(FORM_FIELDS))
+
+    def test_fields_are_the_production_languages(self):
+        self.assertEqual(set(FORM_FIELDS), set(PRODUCTION_LANGUAGES))
+
+    def test_labels_are_nfc(self):
+        # A decomposed ō in one of the YAML / Python pair would never match the rendered heading.
+        for label in FORM_FIELDS.values():
+            self.assertEqual(label, unicodedata.normalize("NFC", label))
 
     def test_template_title_is_the_prefix_the_script_parses(self):
         template_title = re.search(r'^title: "(.*)"$', TEMPLATE.read_text(encoding="utf-8"), re.M).group(1)
@@ -56,32 +73,35 @@ class FormLabelsTest(unittest.TestCase):
         self.assertIsNotNone(TITLE_RE.fullmatch(title()))
 
     def test_workflow_starts_only_for_the_form(self):
-        # The job's `if:` matches the suggestion heading; a rename that misses it would silence the workflow.
-        self.assertIn(f"contains(github.event.issue.body, '### {LABEL_SUGGESTION}')", WORKFLOW.read_text(encoding="utf-8"))
+        # The job's `if:` matches the first heading; a rename that misses it would silence the workflow.
+        self.assertIn(f"contains(github.event.issue.body, '### {FORM_FIELDS[FIRST_LANGUAGE]}')", WORKFLOW.read_text(encoding="utf-8"))
 
 
 class ParseBodyTest(unittest.TestCase):
     def test_sections_and_no_response(self):
-        sections = parse_body(form_body())
-        self.assertEqual(sections[LABEL_SUGGESTION], "Start page")
-
-    def test_no_response_is_empty(self):
-        self.assertEqual(parse_body(form_body(suggestion="_No response_"))[LABEL_SUGGESTION], "")
+        sections = parse_body(form_body(tailo="Thâu-iah"))
+        self.assertEqual(sections, {"hanji": "", "tailo": "Thâu-iah", "poj": "", "en": "Start page", "ja": ""})
 
     def test_crlf_and_lone_cr_become_line_feeds(self):
         sections = parse_body(form_body(suggestion="one\rtwo", newline="\r\n"))
-        self.assertEqual(sections[LABEL_SUGGESTION], "one\ntwo")
+        self.assertEqual(sections["en"], "one\ntwo")
 
     def test_blank_issue_is_not_a_form(self):
         self.assertIsNone(parse_body("The keyboard crashes when I type."))
 
+    def test_body_without_the_first_heading_is_not_a_form(self):
+        self.assertIsNone(parse_body(f"### {FORM_FIELDS['en']}\n\nStart page\n"))
+
     def test_other_headings_stay_in_the_text(self):
         sections = parse_body(form_body(suggestion="### Start\npage"))
-        self.assertEqual(sections[LABEL_SUGGESTION], "### Start\npage")
+        self.assertEqual(sections["en"], "### Start\npage")
 
-    def test_a_repeated_form_heading_cannot_override_a_field(self):
-        sections = parse_body(form_body(suggestion=f"Start page\n### {LABEL_SUGGESTION}\n\nOther"))
-        self.assertEqual(sections[LABEL_SUGGESTION], "Start page")
+    def test_a_form_heading_typed_into_a_field_is_refused(self):
+        # Either direction: an earlier field's heading in a later field, or a later one in an earlier field.
+        for language, typed_label in (("en", "hanji"), ("hanji", "en")):
+            with self.subTest(field=language, heading=typed_label), self.assertRaises(SuggestionError) as caught:
+                parse_body(form_body(suggestion=f"Start\n### {FORM_FIELDS[typed_label]}\n\nOther", language=language))
+            self.assertIn(FORM_FIELDS[typed_label], str(caught.exception))
 
 
 class ApplyTest(unittest.TestCase):
@@ -101,8 +121,8 @@ class ApplyTest(unittest.TestCase):
     def tearDown(self):
         self.nav.write_text(self.original, encoding="utf-8")
 
-    def english(self):
-        return json.loads(self.nav.read_text(encoding="utf-8"))["keys"]["tabHome"]["values"]["en"]
+    def current(self, language="en"):
+        return json.loads(self.nav.read_text(encoding="utf-8"))["keys"]["tabHome"]["values"][language]
 
     def assert_rejected(self, body, fragment, issue_title=None):
         with self.assertRaises(SuggestionError) as caught:
@@ -111,22 +131,43 @@ class ApplyTest(unittest.TestCase):
         self.assertEqual(self.nav.read_text(encoding="utf-8"), self.original)
 
     def test_changes_only_that_value(self):
-        old = self.english()
+        old = self.current()
         new = old + " page"
         outputs = apply(self.root, title(), form_body(suggestion=new))
-        self.assertEqual(outputs, {"status": "ok", "key": KEY, "language": "en", "path": "i18n/nav.json"})
+        self.assertEqual(outputs, {"status": "ok", "key": KEY, "languages": "en", "path": "i18n/nav.json"})
         # Same bytes except the one value: the hand formatting survives.
         expected = self.original.replace(
             f'"en": {json.dumps(old, ensure_ascii=False)}', f'"en": {json.dumps(new, ensure_ascii=False)}', 1
         )
         self.assertEqual(self.nav.read_text(encoding="utf-8"), expected)
 
-    def test_title_language_is_case_and_space_insensitive(self):
-        self.assertEqual(apply(self.root, f"  [i18n] {KEY} ( EN ) ", form_body())["language"], "en")
+    def test_several_languages_change_together_in_form_order(self):
+        old = {language: self.current(language) for language in ("tailo", "poj", "en")}
+        new = {language: value + "-a" for language, value in old.items()}
+        # Passed in another order; the outputs follow the form.
+        outputs = apply(self.root, title(), form_body(suggestion=new["en"], poj=new["poj"], tailo=new["tailo"]))
+        self.assertEqual(outputs["languages"], "tailo, poj, en")
+        expected = self.original
+        for language, value in old.items():
+            expected = expected.replace(
+                f'"{language}": {json.dumps(value, ensure_ascii=False)}',
+                f'"{language}": {json.dumps(new[language], ensure_ascii=False)}', 1
+            )
+        self.assertEqual(self.nav.read_text(encoding="utf-8"), expected)
+
+    def test_unchanged_and_empty_fields_are_left_alone(self):
+        outputs = apply(self.root, title(), form_body(suggestion="Start page", tailo=self.current("tailo"), ja="  "))
+        self.assertEqual(outputs["languages"], "en")
+
+    def test_one_rejected_field_rejects_every_field(self):
+        self.assert_rejected(form_body(suggestion="Start page", ja="a" * 3001), "Japanese")
+
+    def test_title_surrounding_space_is_ignored(self):
+        self.assertEqual(apply(self.root, f"  [i18n] {KEY} ", form_body())["key"], KEY)
 
     def test_escapes_quotes_and_backslashes(self):
         apply(self.root, title(), form_body(suggestion='Start "main" \\ page'))
-        self.assertEqual(self.english(), 'Start "main" \\ page')
+        self.assertEqual(self.current(), 'Start "main" \\ page')
 
     def test_non_form_is_skipped(self):
         self.assertEqual(apply(self.root, title(), "Some other report"), {"status": "skip"})
@@ -140,20 +181,17 @@ class ApplyTest(unittest.TestCase):
     def test_content_files_are_not_keys(self):
         self.assert_rejected(form_body(), "title", title(key="content.faqs"))
 
-    def test_unknown_language_lists_the_languages(self):
-        self.assert_rejected(form_body(), "hanji, en, ja, tailo, poj", title(language="zh"))
-
-    def test_full_width_parentheses_are_accepted(self):
-        self.assertEqual(apply(self.root, f"[i18n] {KEY}（en）", form_body())["key"], KEY)
+    def test_old_title_with_a_language_is_refused(self):
+        self.assert_rejected(form_body(), "title", f"[i18n] {KEY} (en)")
 
     def test_edited_title(self):
         self.assert_rejected(form_body(), "title", "Please fix the home tab")
 
-    def test_empty_suggestion(self):
-        self.assert_rejected(form_body(suggestion="_No response_"), "empty")
+    def test_every_field_empty(self):
+        self.assert_rejected(form_body(suggestion="_No response_"), "changes no text")
 
     def test_same_as_current(self):
-        self.assert_rejected(form_body(suggestion=self.english()), "same")
+        self.assert_rejected(form_body(suggestion=self.current()), "changes no text")
 
     def test_too_long(self):
         self.assert_rejected(form_body(suggestion="a" * 3001), "longer")
@@ -212,6 +250,14 @@ class ContentApplyTest(unittest.TestCase):
         # Canonical form kept, so the diff is that one line.
         self.assertEqual(self.faq.read_text(encoding="utf-8"), json.dumps(wanted, ensure_ascii=False, indent=2))
 
+    def test_several_languages_change_together(self):
+        new = {language: self.item["title"][language] + " now" for language in ("hanji", "ja")}
+        outputs = apply(self.root, title(self.key("title")), form_body(suggestion=new["ja"], language="ja", hanji=new["hanji"]))
+        self.assertEqual(outputs["languages"], "hanji, ja")
+        wanted = json.loads(self.original)
+        wanted["faqs"][0]["title"].update(new)
+        self.assertEqual(self.faq.read_text(encoding="utf-8"), json.dumps(wanted, ensure_ascii=False, indent=2))
+
     def test_paragraph_is_one_based(self):
         apply(self.root, title(self.key("paragraph1")), form_body(suggestion="First paragraph."))
         self.assertEqual(json.loads(self.faq.read_text(encoding="utf-8"))["faqs"][0]["paragraphs"][0]["text"]["en"], "First paragraph.")
@@ -262,7 +308,7 @@ class ChangeGuardTest(unittest.TestCase):
 
 
 class MainTest(unittest.TestCase):
-    # The workflow reads `status`, `key`, `language`, `path` from $GITHUB_OUTPUT; a rejection's
+    # The workflow reads `status`, `key`, `languages`, `path` from $GITHUB_OUTPUT; a rejection's
     # reason goes to stderr only. One scratch repo for the class: the cases below never change a file.
     @classmethod
     def setUpClass(cls):
@@ -289,7 +335,7 @@ class MainTest(unittest.TestCase):
         return outputs, run.stderr
 
     def test_invalid_writes_only_the_status_and_logs_the_reason(self):
-        outputs, log = self.run_main(title(language="zh"), form_body())
+        outputs, log = self.run_main(title(key="nav.noSuchKey"), form_body())
         self.assertEqual(outputs, {"status": "invalid"})
         self.assertIn("title", log)
 

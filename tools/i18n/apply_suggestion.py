@@ -7,10 +7,12 @@
 # Default mode reads the issue from $GITHUB_EVENT_PATH and writes `status` to $GITHUB_OUTPUT:
 #   skip    — the body is not a translation form (any other issue)
 #   invalid — the contributor's input was rejected; the reason goes to stderr (the run log)
-#   ok      — one value changed in place; `key`, `language`, `path` are written too, validated only
-# The text is named by the title the translate page fills in, `[i18n] <namespace>.<key> (<language>)`
-# or, for FAQ / feature text, `[i18n] content.<file>.<item id>.<field> (<language>)`;
-# the form body carries only the suggested text.
+#   ok      — the changed values were replaced in place; `key`, `languages` (comma-separated, form
+#             order), `path` are written too, validated only
+# The text is named by the title the translate page fills in, `[i18n] <namespace>.<key>` or, for
+# FAQ / feature text, `[i18n] content.<file>.<item id>.<field>`; the form body carries one field
+# per language, and every non-empty field that differs from the current text is applied, all in
+# one change, so the languages of one text arrive as one PR.
 # `--check-changes PATH` runs after generate.py: it stages the change and fails when the worktree
 # differs anywhere other than PATH and the generated artifacts.
 
@@ -23,19 +25,27 @@ import sys
 import unicodedata
 from pathlib import Path
 
-from i18n_lib import IDENTIFIER_RE, PRODUCTION_LANGUAGES, build_outputs, load_namespace
+from i18n_lib import IDENTIFIER_RE, build_outputs, load_namespace
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
-# The form's field labels, as GitHub renders them into `### <label>` body headings. Keep in step
-# with translation.yml (test_apply_suggestion.py checks).
-LABEL_SUGGESTION = "Suggested text（建議的文字）"
-FORM_LABELS = (LABEL_SUGGESTION,)
+# The form's fields in form order, language → label, as GitHub renders them into `### <label>` body
+# headings (every field, `_No response_` when left empty). Labels are NFC. Keep in step with
+# translation.yml (test_apply_suggestion.py checks) and with LANGUAGES in assets/translate.js
+# (website repository), whose ids are these languages.
+FORM_FIELDS = {
+    "hanji": "Hanji（漢字）",
+    "tailo": "Tâi-lô（台羅）",
+    "poj": "Pe̍h-ōe-jī（白話字）",
+    "en": "English（英文）",
+    "ja": "Japanese（日文）",
+}
+LANGUAGE_BY_LABEL = {label: language for language, label in FORM_FIELDS.items()}
+# The first field: its heading marks an issue as this form (the workflow's `if:` checks the same).
+FIRST_LANGUAGE = next(iter(FORM_FIELDS))
 NO_RESPONSE = "_No response_"
 TITLE_PREFIX = "[i18n] "
-TITLE_RE = re.compile(r"\[i18n\]\s*(\S+)\s*\(\s*([A-Za-z]+)\s*\)")
-# A Taiwanese or Japanese keyboard types full-width parentheses when someone retypes the title.
-FULL_WIDTH_PARENTHESES = str.maketrans({"（": "(", "）": ")"})
+TITLE_RE = re.compile(r"\[i18n\]\s*(\S+)")
 
 # Longest value today is about 1,200 characters (web.intro, tailo).
 MAX_LENGTH = 3000
@@ -44,8 +54,8 @@ MAX_LENGTH = 3000
 # are not valid XML.
 REJECTED_CATEGORIES = {"Cc", "Cf", "Zl", "Zp", "Cs", "Co", "Cn"}
 
-# Only the form's own headings delimit sections, so a `### ` line the contributor typed stays text.
-HEADING_RE = re.compile(r"^### (" + "|".join(re.escape(label) for label in FORM_LABELS) + r")[ \t]*$", re.M)
+# Only the form's own headings delimit sections, so any other `### ` line the contributor typed stays text.
+HEADING_RE = re.compile(r"^### (" + "|".join(re.escape(label) for label in FORM_FIELDS.values()) + r")[ \t]*$", re.M)
 
 # Checked before the namespace lookup: a future i18n/content.json namespace would be shadowed.
 CONTENT_PREFIX = "content."
@@ -55,7 +65,7 @@ CONTENT_FIELD_RE = re.compile(r"(title|summary)|paragraph([1-9][0-9]*)(\.attachm
 
 UNKNOWN_KEY = (
     "The issue title does not name a text the app uses. Start again from the Fix button on the "
-    "translate page and keep the title it fills in, like `[i18n] nav.tabHome (hanji)`."
+    "translate page and keep the title it fills in, like `[i18n] nav.tabHome`."
 )
 
 
@@ -64,23 +74,27 @@ class SuggestionError(ValueError):
 
 
 def parse_body(body: str):
-    """Returns {label: value} for every form section, or None when the suggestion field is absent."""
+    """Returns {language: text} for every form field, or None when the first field is absent."""
     body = body.replace("\r\n", "\n").replace("\r", "\n")
     parts = HEADING_RE.split(body)
     sections = {}
     # parts = [preamble, label1, value1, label2, value2, ...]
     for label, value in zip(parts[1::2], parts[2::2]):
+        language = LANGUAGE_BY_LABEL[label]
+        # GitHub renders each field once; a form heading typed into a field would make the field
+        # boundaries ambiguous, so the issue is refused rather than split by guess.
+        if language in sections:
+            raise SuggestionError(f"The heading `### {label}` appears more than once; remove the copy typed into a field.")
         value = value.strip("\n")
-        # The form renders each field once, in order; a repeat typed into a later field is ignored.
-        sections.setdefault(label, "" if value.strip() == NO_RESPONSE else value)
-    return sections if LABEL_SUGGESTION in sections else None
+        sections[language] = "" if value.strip() == NO_RESPONSE else value
+    return sections if FIRST_LANGUAGE in sections else None
 
 
-def check_characters(text: str) -> None:
+def check_characters(text: str, label: str) -> None:
     for char in text:
         if char != "\n" and unicodedata.category(char) in REJECTED_CATEGORIES:
             raise SuggestionError(
-                f"The suggested text contains an invisible or control character (U+{ord(char):04X})."
+                f"The {label} text contains an invisible or control character (U+{ord(char):04X})."
             )
 
 
@@ -139,12 +153,12 @@ def locate_content_text(repo_root: Path, key_id: str):
 
 
 def apply(repo_root: Path, title: str, body: str) -> dict:
-    """Applies the suggestion in place and returns the workflow outputs."""
+    """Applies every changed language in place, all or nothing, and returns the workflow outputs."""
     sections = parse_body(body)
     if sections is None:
         return {"status": "skip"}
 
-    named = TITLE_RE.fullmatch(title.translate(FULL_WIDTH_PARENTHESES).strip())
+    named = TITLE_RE.fullmatch(title.strip())
     if named is None:
         raise SuggestionError(UNKNOWN_KEY)
     key_id = named.group(1)
@@ -152,41 +166,52 @@ def apply(repo_root: Path, title: str, body: str) -> dict:
     locate = locate_content_text if is_content else locate_namespace_text
     path, data, values = locate(repo_root, key_id)
 
-    language = named.group(2).lower()
-    if language not in PRODUCTION_LANGUAGES or not isinstance(values.get(language), str):
-        raise SuggestionError(f"{UNKNOWN_KEY} The language in parentheses is one of: {', '.join(PRODUCTION_LANGUAGES)}.")
-
-    new = sections.get(LABEL_SUGGESTION, "").strip()
-    if not new:
-        raise SuggestionError("The suggested text is empty.")
-    if len(new) > MAX_LENGTH:
-        raise SuggestionError(f"The suggested text is longer than {MAX_LENGTH} characters.")
-    check_characters(new)
-    if is_content and CONTENT_SINGLE_LINE_RE.search(key_id) and "\n" in new:
-        raise SuggestionError("This text is shown on one line in the app, so the suggestion cannot contain a line break.")
-    old = values[language]
-    if new == old:
-        raise SuggestionError("The suggested text is the same as the current text.")
+    # Every language is checked before anything is written, so one rejected field rejects the issue.
+    single_line = is_content and CONTENT_SINGLE_LINE_RE.search(key_id) is not None
+    changes = {}
+    for language, text in sections.items():
+        new = text.strip()
+        # An empty field leaves that language as it is; a value is never cleared.
+        if not new:
+            continue
+        label = FORM_FIELDS[language]
+        if not isinstance(values.get(language), str):
+            raise SuggestionError(f"{UNKNOWN_KEY} This text has no {label} value.")
+        if len(new) > MAX_LENGTH:
+            raise SuggestionError(f"The {label} text is longer than {MAX_LENGTH} characters.")
+        check_characters(new, label)
+        if single_line and "\n" in new:
+            raise SuggestionError(
+                f"This text is shown on one line in the app, so the {label} text cannot contain a line break."
+            )
+        if new != values[language]:
+            changes[language] = new
+    if not changes:
+        raise SuggestionError("The suggestion changes no text: every field is empty or the same as the current text.")
 
     original = path.read_text(encoding="utf-8")
     if is_content and original != json.dumps(data, ensure_ascii=False, indent=2):
-        # Re-serializing moves only one value only while the file is canonical (test_i18n.py checks).
+        # Re-serializing moves only the changed values only while the file is canonical (test_i18n.py checks).
         raise RuntimeError(f"{path.name} is not in canonical json.dumps(indent=2) form")
-    # `values` lives inside `data`, which was parsed from `original`: after this assignment `data` is
-    # the original document with exactly that one value replaced.
-    values[language] = new
+    languages = ", ".join(changes)
     if is_content:
+        values.update(changes)
         # Canonical (checked above), so re-serializing moves nothing else. No generator reads them.
         updated = json.dumps(data, ensure_ascii=False, indent=2)
     else:
-        updated = replace_value(original, key_id.partition(".")[2], language, old, new)
+        updated = original
+        for language, new in changes.items():
+            updated = replace_value(updated, key_id.partition(".")[2], language, values[language], new)
+        values.update(changes)
+    # `values` lives inside `data`, which was parsed from `original`: `data` is now the original
+    # document with exactly the changed values replaced.
     if json.loads(updated) != data:
-        raise RuntimeError(f"editing {key_id} changed more than {language}")
+        raise RuntimeError(f"editing {key_id} changed more than {languages}")
 
     path.write_text(updated, encoding="utf-8")
     if not is_content:
         try:
-            # The generator's own rules (placeholders, punctuation, completeness) judge the new value.
+            # The generator's own rules (placeholders, punctuation, completeness) judge the new values.
             build_outputs(repo_root, enforce_production_completeness=True)
         except ValueError as exc:
             path.write_text(original, encoding="utf-8")
@@ -194,7 +219,7 @@ def apply(repo_root: Path, title: str, body: str) -> dict:
         except BaseException:
             path.write_text(original, encoding="utf-8")
             raise
-    return {"status": "ok", "key": key_id, "language": language, "path": path.relative_to(repo_root).as_posix()}
+    return {"status": "ok", "key": key_id, "languages": languages, "path": path.relative_to(repo_root).as_posix()}
 
 
 def unexpected_changes(changed: set, allowed: set, source: str) -> list:
@@ -232,7 +257,7 @@ def main() -> int:
         print(f"i18n suggestion rejected: {exc}", file=sys.stderr)
         outputs = {"status": "invalid"}
     # Every value is single-line by construction: a fixed status word, a key that names an existing text,
-    # a language from PRODUCTION_LANGUAGES, a path built from both.
+    # languages from FORM_FIELDS, a path built from the key.
     with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
         for name, value in outputs.items():
             output.write(f"{name}={value}\n")
