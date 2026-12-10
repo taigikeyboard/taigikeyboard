@@ -244,7 +244,7 @@
     "capReachedTitle": {
       "comment": "Title of the alert shown when the custom-theme count cap (10) is reached.",
       "scope": { "platforms": ["android", "ios"], "surfaces": ["host"] },
-      "values": { "hanji": "已達主題數量盡磅", "tailo": "Í ta̍t tsú-tê sòo-liōng tsīn-pōng", "poj": "Í ta̍t chú-tê sò͘-liōng chīn-pōng", "en": "Theme Limit Reached", "ja": "テーマ数の上限に達しました" }
+      "values": { "hanji": "主題數量已經到盡磅", "tailo": "Tsú-tê sòo-liōng í-king kàu-tsīn-pōng", "poj": "Chú-tê sò͘-liōng í-keng kàu-chīn-pōng", "en": "Theme Limit Reached", "ja": "テーマ数の上限に達しました" }
     },
     "capReachedMessage": {
       "comment": "Body of the custom-theme cap-reached alert (cap is UserThemeStore.MAX_USER_THEMES = 10).",
