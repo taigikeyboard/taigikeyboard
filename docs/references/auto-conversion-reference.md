@@ -16,7 +16,7 @@
   - **BopoMola** (Mandarin Bopomofo, macOS + Windows) runs an **n-gram beam decoder** per keystroke (bigram + trigram + word-class backoff + Kneser-Ney continuation, interpolated with a lexicon prior). A 31M-parameter character model only **re-ranks the decoder's top 8** in the background; it never adds text. Most of the accuracy is the n-gram decoder.
 - Both treat every output token as an independent word chosen by the language model. In our modes that matches **Hàn-Lô lām** (漢羅濫, `AppConfig.han_lo_mixed`), where a word's Hanji and its romanization twin are separate words in the walker (`engine/lexicon/src/continuous/han_lo.rs:1-29`) — so automatic Hanji-or-romanization choice per word is implemented there (maintainer, 2026-12-07). The default **Hanji–Romanization Pairing** (漢羅對應) keeps one `(漢字, TL)` pair per word with a manual script switch; there the transferable part is automatic word choice (homophones, segmentation) only.
 - Hàn-Lô lām's twin prior is a flat penalty today, and a twin shares its Hanji sibling's context hit, so context cannot pick the script. The Han-Lo report measures both the per-word practice and its context dependence: on 11 words written both ways, the neighbouring words raise script accuracy from 95.3 % (per-word default) to 97.3 %, 愛 / ài from 65.7 % to 83.1 % (word sense: modal `ài` vs 愛 "love"); a script-aware `(word, previous, next)` table is the smallest model that captures it.
-- The binding constraint for Taigi is **running text with readings**, not engine design: both projects trained on 10⁸–10⁹ tokens; our corpus is mostly dictionary entries.
+- The binding constraint for Taigi is **running text**, not engine design: both projects trained on 10⁸–10⁹ tokens; our corpus is mostly dictionary entries. n-gram counts over `(漢字, TL)` words need text with readings; a re-ranker over lattice candidates needs plain Hanji / Han-Lo text only (§5).
 
 ---
 
@@ -120,8 +120,49 @@ Ranked by cost against expected gain. None is scheduled.
 2. **Stronger n-gram decoding (BopoMola's path)** — beam over the walker keyed on the last words, smoothed bigram with backoff, λ-interpolated lexicon prior, context-keyed learning with decay. Pure Rust, CPU, fits the mobile memory budget if pruned; mmapped like `association.bin`.
 3. **Exact-sentence memory (Asteria ADR 0082)** — same reading + same context replays the committed sentence; no model needed.
 4. **Lattice-cost typo posterior (Asteria ADR 0089 light mode)** — one-edit correction scored by lattice cost alone.
-5. **Small model re-ranker or generator** — only after running Han-Lo / Hanji text with readings grows by orders of magnitude; fine-tuning an existing character model is the realistic route, not training from scratch. Asteria's finding: a task-specific small model beat general LLMs 10–20× its size (`docs/adr/0015-zenz-vs-small-llm.md:31-32`).
+5. **Small model re-ranker or generator** — only after running Han-Lo / Hanji text grows by orders of magnitude; fine-tuning an existing character model is the realistic route, not training from scratch (§5). Asteria's finding: a task-specific small model beat general LLMs 10–20× its size (`docs/adr/0015-zenz-vs-small-llm.md:31-32`).
 
 **Deliberately not adopted**: Asteria's GPU-resident 1.6 GB model stack — it does not fit a keyboard extension (64 MB iOS cap) or the CPU-only desktop targets; per-segment LM re-ranking alone — Asteria measured its ceiling at 60–62 %.
 
 **Romanization output**: with tones typed, TL / POJ output has little homophone ambiguity; the gain from either approach is in Hanji output and toneless input. Per-word script choice belongs to Hàn-Lô lām mode only — see Summary.
+
+---
+
+## 5. Low-resource neural re-ranker
+
+Research note 2026-12-11 (maintainer discussion). Nothing here is scheduled.
+
+### Readings are not needed for a re-ranker
+
+BopoMola's re-ranker 會意 is a plain character LM: each training sequence is `BOS` + Hanji, with no Bopomofo (`docs/training.md:157`). The reading constraint comes from the lattice — the model only picks among candidates the decoder already matched to the input. For us the walker plays that role, so a re-ranker learns "which Hanji / Han-Lo sentence reads naturally" and trains on text without readings. Readings stay necessary for n-gram counts over `(漢字, TL)` words and for the evaluation set.
+
+### Approaches, ranked by fit
+
+| Approach | Fit for us |
+|---|---|
+| Transfer: continue pretraining a Mandarin character model on Taigi text | Best fit. Taigi Hanji overlap Mandarin heavily; the model only has to learn Taigi word choice and order. 會意 (SJ-SR-10-31M, CC BY-SA 4.0) is a ready starting point |
+| Re-rank only, never generate | Already the design: discrimination needs less data than generation, and the lattice rejects invented text (BopoMola re-ranks its top 8 only, `docs/spec/models.md:342`) |
+| Parameter-efficient fine-tuning (LoRA / adapters) | Less overfitting on a small corpus; small weight delta |
+| Data augmentation (台華 parallel text, 教典 example-sentence substitution, LLM synthesis with human review) | Fills colloquial gaps; unreviewed LLM Taigi teaches its errors |
+| Distillation from a large model | Needs a good Taigi teacher model; none exists today |
+| A smaller model (a few M parameters) | Matches small data; the only size with a chance at the iOS 64 MB cap |
+
+### Constraints of reusing 會意
+
+- **License**: CC BY-SA 4.0 — fine-tuned weights ship under CC BY-SA 4.0 with attribution (Wikipedia, Tatoeba, OpenSubtitles citation; `LICENSES/data.md:71`). Code stays Apache-2.0; BopoMola licenses code and weights separately the same way.
+- **Only int8 weights are public**: the f32 `tinylm-L.npz` is not released (`docs/releases/sj-sr-10-31m.md:42`); fine-tuning starts from dequantized int8.
+- **No training code**: the architecture is specified (`tools/lib/tinylm.py` `NumpyLM`); the training loop must be written.
+- **Vocabulary**: 10,374 characters seen ≥ 5 times in Mandarin text (`docs/training.md:150`; `docs/spec/models.md:339`). Taigi-specific Hanji and all romanization (Han-Lo tokens) are likely UNK — coverage unmeasured; extending the vocabulary means new embeddings learned from scratch.
+- **Mandarin prior**: on homophones it leans to Mandarin wording (要 over 欲, 在 over 佇) until fine-tuning moves it.
+- **Memory**: 30.9 MB file, 250 MiB inference cap (`docs/spec/models.md:339, 342`) — desktop-only as is.
+
+### Social-media scraping
+
+Facebook / Threads text is not a usable source: Meta's terms forbid automated collection without permission, posts carry personal data and their authors' copyright, and nothing scraped can be redistributed under the CC BY-SA terms the weights need. The text is also mostly Mandarin with Taigi in Mandarin-phonetic spellings (哩賀, 母湯) that map to no `(漢字, TL)` word.
+
+### Order
+
+1. Evaluation set (§4 item 1) — a few hundred reviewed `context|sentence|reading` rows; low-resource training overfits easily, so a guarded holdout matters more, not less.
+2. Inventory licensed Taigi text (corpora with explicit licences, author permission, transcribed Taigi broadcasts) — plain text counts, readings optional.
+3. Experiment: 會意 + extended vocabulary, continued pretraining on the inventory; compare whole-sentence top-1 against the current walker on the evaluation set. How far transfer lowers the data floor is unknown until measured.
+4. Deployment (size, iOS memory, desktop-only) only if step 3 shows a gain.
