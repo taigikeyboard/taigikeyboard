@@ -1280,7 +1280,7 @@ fn tailo(key: StringKey) -> Option<&'static str> {
     Some(match key {
         StringKey::CommonCancel => "Tshú-siau",
         StringKey::CommonOk => "Hó",
-        StringKey::CommonDelete => "San-tî",
+        StringKey::CommonDelete => "San-tû",
         StringKey::CommonSave => "Thú-tsûn",
         StringKey::CommonPagePrevious => "Tíng tsi̍t ia̍h",
         StringKey::CommonPageNext => "Āu tsi̍t ia̍h",
