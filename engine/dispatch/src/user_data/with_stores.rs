@@ -161,10 +161,13 @@ impl UserRowSource for StoredRows<'_> {
         let abbreviated_learned = self
             .stores
             .learned_phrases
-            .abbreviation_rows(&key, LearnedPhraseStore::KEYSTROKE_LIMIT)
+            // Over-fetch by `learned.len()`: rows dropped below as reading
+            // matches must not cost an abbreviation-only phrase its slot.
+            .abbreviation_rows(&key, LearnedPhraseStore::KEYSTROKE_LIMIT + learned.len())
             .into_iter()
             .map(learned_entry)
             .filter(|entry| !learned.contains(entry))
+            .take(LearnedPhraseStore::KEYSTROKE_LIMIT)
             .collect();
         UserRows {
             custom,
@@ -459,5 +462,43 @@ mod tests {
         assert_eq!(custom_count("tkt"), 1);
         assert_eq!(custom_count("tk"), 0);
         assert_eq!(custom_count("tankiant"), 1);
+    }
+
+    #[test]
+    fn a_full_reading_list_leaves_abbreviation_only_phrases_their_slots() {
+        // trace: `a-i` keys tl notone `ai` and abbrev `ai` (one leading unit
+        // per syllable), so 阿伊0..4 (learned twice) fill `learned` (limit 5)
+        // and lead the abbrev query too. 暗閒 `àm-îng` keys abbrev `ai` only
+        // and ranks 6th there; it is still handed over once the reading
+        // matches are dropped.
+        let directory = tempfile::tempdir().unwrap();
+        let stores = UserDataStores::at(
+            userdata::UserDataPaths::in_directory(directory.path()),
+            JournalMode::Delete,
+        );
+        stores.open_blocking();
+        for index in 0..5 {
+            for _ in 0..2 {
+                stores
+                    .learned_phrases
+                    .learn_phrase(&format!("阿伊{index}"), "a-i");
+            }
+        }
+        stores.learned_phrases.learn_phrase("暗閒", "àm-îng");
+        // Flushes the queued learns.
+        assert_eq!(stores.learned_phrases.all_rows().unwrap().len(), 6);
+        let config = AppConfig {
+            input_mode: "tl".into(),
+            ..AppConfig::default()
+        };
+
+        let rows = buffer_rows(&stores, "ai", &config);
+        assert_eq!(rows.learned.len(), LearnedPhraseStore::KEYSTROKE_LIMIT);
+        let abbreviated: Vec<_> = rows
+            .abbreviated_learned
+            .iter()
+            .map(|entry| entry.hanji.clone())
+            .collect();
+        assert_eq!(abbreviated, vec!["暗閒"]);
     }
 }

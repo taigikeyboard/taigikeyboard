@@ -109,8 +109,8 @@ impl UserDataHandle {
     /// The open stores once they have finished opening — for the pages'
     /// requests (`requests.rs::handle_page`) and the dictionary search's
     /// custom entries, which run off the key path and must
-    /// not read or edit a custom dictionary still being taken over or re-derived
-    /// by a background open. Waits for that open, or finishes it here.
+    /// not read or edit a custom dictionary or learned-phrase store still being
+    /// taken over or re-derived by a background open. Waits for that open, or finishes it here.
     pub(crate) fn settled_stores(&self) -> Result<&UserDataStores, RequestError> {
         let opened = self
             .opened
@@ -122,7 +122,7 @@ impl UserDataHandle {
 }
 
 /// Waits for every store to open and finishes the custom dictionary's
-/// takeover, once per process.
+/// takeover and the learned phrases' key re-derivation, once per process.
 fn finish_open(stores: &UserDataStores, initialized: &Once) {
     initialized.call_once(|| {
         stores.open_blocking();
