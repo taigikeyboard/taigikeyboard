@@ -215,11 +215,19 @@ pub fn render_hanji_khinsiann_with_leading<'a>(
     let mut in_neutral = false;
     for (i, htok) in htoks.iter().enumerate() {
         if i == 0 && leading != LeadingKhinsiann::None {
-            in_neutral = true;
+            let has_leading_space = htok
+                .leading_sep
+                .chars()
+                .any(|c| matches!(c, ' ' | '\u{3000}'));
+            in_neutral = !has_leading_space;
             match leading {
                 LeadingKhinsiann::DoubleDash => out.push_str("--"),
                 LeadingKhinsiann::ContinueHyphen => out.push('-'),
                 LeadingKhinsiann::None => {}
+            }
+            out.push_str(htok.leading_sep);
+            if has_existing_dd && htok.leading_sep.contains("--") {
+                preserve_rest = true;
             }
             out.push_str(htok.token);
             continue;
@@ -568,6 +576,13 @@ mod tests {
         assert_eq!(cont("昨hng", "tsa̋ng"), "-昨-hng");
         assert_eq!(cont("一點", "tsi̍t-tiám-á"), "-一-點");
         assert_eq!(cont("台北 人", "taipak"), "-台-北 人");
+        // Leading literal spaces on token 0 stay preserved and reset neutral tone.
+        assert_eq!(dd(" 台北 人民", "taipak"), "-- 台北 人民");
+        assert_eq!(dd("\u{3000}落去", "lueh"), "--\u{3000}落去");
+        assert_eq!(cont(" 落去", "lueh"), "- 落去");
+        assert_eq!(dd(" 台北", "tâi-pak"), "-- 台北");
+        assert_eq!(dd(" 會記得", "ē-kì--tit"), "-- 會記--得");
+        assert_eq!(dd(" --會記得", "ē-kì--tit"), "-- --會記得");
         // Mid-entry `--` (LeadingKhinsiann::None) still requires 1:1 alignment.
         assert_eq!(khinsiann_hanji_display("落去", "lo̍h--khì-ah"), "落去");
     }
