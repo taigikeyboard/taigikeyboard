@@ -319,3 +319,50 @@ fn prepended_khinsiann_hyphenates_across_dictionary_spaces() {
         }
     }
 }
+
+#[test]
+fn prepended_khinsiann_hyphenates_unaligned_contractions() {
+    if !production_lexicon_ready() {
+        eprintln!("production artifacts absent — run `make dict`; skipping.");
+        return;
+    }
+
+    for khinsiann_in_hanji in [false, true] {
+        let cfg = AppConfig {
+            is_hanji_first: true,
+            khinsiann_in_hanji,
+            ..fresh_install_config("tl")
+        };
+        for (raw, plain_hanji, khinsiann_hanji, expected_roman) in [
+            ("--phangkinn", "--拍毋見", "--拍-毋-見", "--phàng-kìnn"),
+            ("--tsaugina", "--查某囡仔", "--查-某-囡-仔", "--tsa̋u-gín-á"),
+        ] {
+            let expected_hanji = Some(if khinsiann_in_hanji {
+                khinsiann_hanji
+            } else {
+                plain_hanji
+            });
+            let cells = fetch_cells(&cfg, raw, fresh_install_fetch());
+            let (slot0_hanji, slot0_roman, _, _) = cells.first().expect("slot 0");
+            assert_eq!(
+                (slot0_hanji.as_deref(), slot0_roman.as_str()),
+                (expected_hanji, expected_roman),
+                "khinsiann_in_hanji={khinsiann_in_hanji} {raw}: {cells:?}"
+            );
+        }
+
+        let lueh_cells = fetch_cells(&cfg, "--lueh", fresh_install_fetch());
+        let expected_lueh = if khinsiann_in_hanji {
+            "--落-去"
+        } else {
+            "--落去"
+        };
+        assert!(
+            lueh_cells
+                .iter()
+                .any(|(hanji, roman, _, _)| hanji.as_deref() == Some(expected_lueh)
+                    && roman == "--lueh"),
+            "missing ({expected_lueh:?}, \"--lueh\") for khinsiann_in_hanji={khinsiann_in_hanji}: {lueh_cells:?}"
+        );
+    }
+}

@@ -2082,3 +2082,219 @@ fn promoted_and_exact_twin_multi_edge_slot0_keep_per_edge_khinsiann_hyphenation(
         assert_eq!(exact[0].roman, "--kuí-kang siann");
     }
 }
+
+#[test]
+fn unaligned_entries_hyphenate_under_prepended_khinsiann() {
+    let _lock = engine_install_lock();
+    let rows = vec![
+        Row {
+            toneless_key: "kong",
+            hanji: "講",
+            tl: "kóng",
+            syll: 1,
+            freq: 80_000,
+        },
+        Row {
+            toneless_key: "tsit",
+            hanji: "一",
+            tl: "tsi̍t",
+            syll: 1,
+            freq: 80_000,
+        },
+        Row {
+            toneless_key: "lueh",
+            hanji: "落去",
+            tl: "lueh",
+            syll: 1,
+            freq: 80_000,
+        },
+        Row {
+            toneless_key: "tsaugina",
+            hanji: "查某囡仔",
+            tl: "tsa̋u gín-á",
+            syll: 3,
+            freq: 80_000,
+        },
+        Row {
+            toneless_key: "tsang",
+            hanji: "昨hng",
+            tl: "tsa̋ng",
+            syll: 1,
+            freq: 80_000,
+        },
+        Row {
+            toneless_key: "khiai",
+            hanji: "起來",
+            tl: "khiài",
+            syll: 1,
+            freq: 80_000,
+        },
+        Row {
+            toneless_key: "khiai",
+            hanji: "起來",
+            tl: "khí-âi",
+            syll: 2,
+            freq: 40_000,
+        },
+        Row {
+            toneless_key: "ekitit",
+            hanji: "會記得仔",
+            tl: "ē-kì--tit",
+            syll: 3,
+            freq: 80_000,
+        },
+    ];
+    let dict_path = write_temp("khinsiann-unaligned-dict.bin", &build_tkdb_v4(&rows));
+    let fst_path = build_dictionary_fst(&rows);
+    let assoc_path = write_temp("khinsiann-unaligned-assoc.bin", &empty_association_bin());
+    let inv_path = write_temp(
+        "khinsiann-unaligned-syll.fst",
+        &std::fs::read(crate::common::build_syllables_fst(&[
+            "kong2", "tsit8", "lueh4", "tsau2", "gin2", "a2", "tsang1", "khiai3", "khi2", "ai5",
+            "e7", "ki3", "tit4",
+        ]))
+        .unwrap(),
+    );
+    install_lexicon(&fst_path, &dict_path, &assoc_path, &inv_path);
+
+    let on = hanji_config(true, false);
+    let off = hanji_config(false, false);
+
+    // 1. Buffer-prefix `--` with khinsiann_in_hanji on vs off.
+    for (raw, expected_on, expected_off, expected_roman, expected_display, expected_canonical) in [
+        ("--lueh", "--落-去", "--落去", "--lueh", "落去", "lueh"),
+        (
+            "--tsaugina",
+            "--查-某-囡-仔",
+            "--查某囡仔",
+            "--tsa̋u-gín-á",
+            "查某囡仔",
+            "tsa̋u gín-á",
+        ),
+        (
+            "--tsang",
+            "--昨-hng",
+            "--昨hng",
+            "--tsa̋ng",
+            "昨hng",
+            "tsa̋ng",
+        ),
+    ] {
+        let cands_on = fetch_candidates(&on, raw, vec![]);
+        assert_eq!(cands_on[0].hanji.as_deref(), Some(expected_on), "{raw}");
+        assert_eq!(cands_on[0].roman, expected_roman, "{raw}");
+        assert_eq!(cands_on[0].display_text, expected_display, "{raw}");
+        assert_eq!(cands_on[0].canonical_tl, expected_canonical, "{raw}");
+
+        let cands_off = fetch_candidates(&off, raw, vec![]);
+        assert_eq!(cands_off[0].hanji.as_deref(), Some(expected_off), "{raw}");
+        assert_eq!(cands_off[0].roman, expected_roman, "{raw}");
+    }
+
+    // 2. Single buffer-start `-` keeps literal `-` without interior hyphens.
+    let single_dash = fetch_candidates(&on, "-lueh", vec![]);
+    assert_eq!(single_dash[0].hanji.as_deref(), Some("-落去"));
+
+    // 3. Mid-composing `--`: walker slot 0 and nailing + learned phrase.
+    let mid_cands = fetch_candidates(&on, "kong--lueh", vec![]);
+    assert_eq!(mid_cands[0].hanji.as_deref(), Some("講--落-去"));
+    assert_eq!(mid_cands[0].roman, "kóng--lueh");
+
+    let mut eng_mid = Engine::new();
+    let l1 = start_and_fetch(&mut eng_mid, "kong--lueh", &on);
+    pick_candidate(&mut eng_mid, find_hanji(&l1, "講"), &on, CommitScript::Lead);
+    let l2 = fetch_pending(&mut eng_mid, &on);
+    let fin_mid = pick_candidate(
+        &mut eng_mid,
+        find_hanji(&l2, "--落-去"),
+        &on,
+        CommitScript::Lead,
+    );
+    assert_eq!(commit_text(&fin_mid.response).as_deref(), Some("講--落-去"));
+    let learned_mid = fin_mid.learning.composition.expect("learned phrase").entry;
+    assert_eq!(learned_mid.hanji, "講落去");
+    assert_eq!(learned_mid.canonical_tl, "kóng--lueh");
+
+    // 4. Chained continuing `-`: walker slot 0 and nailing.
+    let chain_cands = fetch_candidates(&on, "kong--tsit-lueh", vec![]);
+    assert_eq!(chain_cands[0].hanji.as_deref(), Some("講--一-落-去"));
+
+    let mut eng_chain = Engine::new();
+    let c1 = start_and_fetch(&mut eng_chain, "kong--tsit-lueh", &on);
+    pick_candidate(
+        &mut eng_chain,
+        find_hanji(&c1, "講"),
+        &on,
+        CommitScript::Lead,
+    );
+    let c2 = fetch_pending(&mut eng_chain, &on);
+    pick_candidate(
+        &mut eng_chain,
+        find_hanji(&c2, "--一"),
+        &on,
+        CommitScript::Lead,
+    );
+    let c3 = fetch_pending(&mut eng_chain, &on);
+    let fin_chain = pick_candidate(
+        &mut eng_chain,
+        find_hanji(&c3, "-落-去"),
+        &on,
+        CommitScript::Lead,
+    );
+    assert_eq!(
+        commit_text(&fin_chain.response).as_deref(),
+        Some("講--一-落-去")
+    );
+    let learned_chain = fin_chain
+        .learning
+        .composition
+        .expect("learned phrase")
+        .entry;
+    assert_eq!(learned_chain.hanji, "講一落去");
+    assert_eq!(learned_chain.canonical_tl, "kóng--tsi̍t-lueh");
+
+    // 5. `explain::mechanism` matches on both buffer-start and mid-composing.
+    for (raw, expected_words, expected_sentence) in [
+        ("--lueh", vec!["--落-去"], "--落-去"),
+        ("kong--lueh", vec!["講", "--落-去"], "講--落-去"),
+    ] {
+        let mut eng = Engine::new();
+        eng.apply(Intent::Start { text: raw.into() }, &on);
+        let mech = composing::explain::mechanism(
+            &eng,
+            0,
+            &composing::UserRows::default(),
+            ranking::ContextRanks::empty(),
+            true,
+            &on,
+        )
+        .expect("mechanism");
+        let word_hanjis: Vec<&str> = mech
+            .words
+            .iter()
+            .filter_map(|w| w.hanji.as_deref())
+            .collect();
+        assert_eq!(word_hanjis, expected_words, "{raw}");
+        assert_eq!(
+            mech.candidates[0].hanji.as_deref(),
+            Some(expected_sentence),
+            "{raw}"
+        );
+    }
+
+    // 6. Same-commit-Hanji dedupe merges contraction (`起來`/`khiài`) and full
+    //    reading (`起來`/`khí-âi`) when both render `--起-來`.
+    let khiai_cands = fetch_candidates(&on, "--khiai", vec![]);
+    let khiai_hanjis: Vec<&str> = khiai_cands
+        .iter()
+        .filter_map(|c| c.hanji.as_deref())
+        .collect();
+    assert_eq!(khiai_hanjis, vec!["--起-來"]);
+
+    // 7. Mid-entry `--` control: unaligned `會記得仔` (`ē-kì--tit`) stays
+    //    unmarked without a leading `--`, while `--ekitit` hyphenates all tokens.
+    let mid_entry_cands = fetch_candidates(&on, "ekitit", vec![]);
+    assert_eq!(mid_entry_cands[0].hanji.as_deref(), Some("會記得仔"));
+    let prefixed_cands = fetch_candidates(&on, "--ekitit", vec![]);
+    assert_eq!(prefixed_cands[0].hanji.as_deref(), Some("--會-記-得-仔"));
+}
