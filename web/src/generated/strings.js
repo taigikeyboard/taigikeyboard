@@ -938,7 +938,7 @@ export const STRINGS = {
     "web.extensionUnsupported": "Tsit keh bô tsi-uān"
   },
   "poj": {
-    "common.delete": "San-tî",
+    "common.delete": "San-tû",
     "common.save": "Thú-chûn",
     "common.close": "Koaiⁿ--khí-lâi",
     "common.moeDict": "Kàu-io̍k-pō͘ tâi-oân-tâi-gí siâng-iōng-sû sû-tián",

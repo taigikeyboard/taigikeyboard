@@ -305,7 +305,7 @@ enum GeneratedTaigiStrings {
         .themeCardMenuApply: "套用",
         .themeCardMenuCustomize: "自訂",
         .themeCapReachedTitle: "已達主題數量上限",
-        .themeCapReachedMessage: "自訂主題上限是 5 个，請先刪除一个才會使閣新增。",
+        .themeCapReachedMessage: "自訂主題上限是 5 个，請先刪除一个才會使閣增加。",
     ]
     private static let tailo: [StringKey: String] = [
         .commonCancel: "Tshú-siau",
@@ -610,12 +610,12 @@ enum GeneratedTaigiStrings {
         .themeCardMenuApply: "Thò-iōng",
         .themeCardMenuCustomize: "Tsū-tīng",
         .themeCapReachedTitle: "Í ta̍t tsú-tê sòo-liōng siōng hān",
-        .themeCapReachedMessage: "Tsū-tīng tsú-tê siōng hān sī 5 ê, tshiánn sian san-tî tsi̍t-ê tsiah ē-sái koh sin-tsing.",
+        .themeCapReachedMessage: "Tsū-tīng tsú-tê siōng hān sī 5 ê, tshiánn sian san-tû tsi̍t-ê tsiah ē-sái koh tsing-ka.",
     ]
     private static let poj: [StringKey: String] = [
         .commonCancel: "Chhú-siau",
         .commonOk: "Hó",
-        .commonDelete: "San-tî",
+        .commonDelete: "San-tû",
         .commonSave: "Thú-chûn",
         .commonSettings: "Siat-tēng",
         .commonPagePrevious: "Téng chi̍t ia̍h",
@@ -915,7 +915,7 @@ enum GeneratedTaigiStrings {
         .themeCardMenuApply: "Thò-iōng",
         .themeCardMenuCustomize: "Chū-tēng",
         .themeCapReachedTitle: "Í ta̍t chú-tê sò͘-liōng siōng hān",
-        .themeCapReachedMessage: "Chū-tēng chú-tê siōng hān sī 5 ê, chhiáⁿ sian san-tî chi̍t-ê chiah ē-sái koh sin-cheng.",
+        .themeCapReachedMessage: "Chū-tēng chú-tê siōng hān sī 5 ê, chhiáⁿ sian san-tû chi̍t-ê chiah ē-sái koh cheng-ka.",
     ]
 
     static func lookup(_ language: DisplayLanguage, _ key: StringKey) -> String? {
