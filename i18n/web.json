@@ -403,8 +403,8 @@
       "scope": { "platforms": ["web"], "surfaces": ["host"] },
       "values": {
         "hanji": "佇遮加入的詞，書寫頁面也會揣著。刪除學習紀錄袂清掉自訂詞。",
-        "tailo": "Tī tsia ka-ji̍p ê sû, su-siá ia̍h-bīn iā ē tshuē--tio̍h. San-tî ha̍k-si̍p kì-lio̍k bē tshing-tiāu tsū-tīng-sû.",
-        "poj": "Tī chia ka-ji̍p ê sû, su-siá ia̍h-bīn iā ē chhōe--tio̍h. San-tî ha̍k-si̍p kì-lio̍k bē chheng-tiāu chū-tēng-sû.",
+        "tailo": "Tī tsia ka-ji̍p ê sû, su-siá ia̍h-bīn iā ē tshuē--tio̍h. San-tû ha̍k-si̍p kì-lio̍k bē tshing-tiāu tsū-tīng-sû.",
+        "poj": "Tī chia ka-ji̍p ê sû, su-siá ia̍h-bīn iā ē chhōe--tio̍h. San-tû ha̍k-si̍p kì-lio̍k bē chheng-tiāu chū-tēng-sû.",
         "en": "A word saved here is found on the writing page too. Delete Learning Records leaves custom words in place.",
         "ja": "ここで保存した語は執筆ページでも見つかります。学習記録を削除してもカスタム語は残ります。"
       }
