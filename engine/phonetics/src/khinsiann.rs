@@ -140,13 +140,15 @@ pub fn align_hanji_syllables<'a>(
 pub enum LeadingKhinsiann {
     /// No preceding neutral-tone boundary (only mark `--` present in `canonical_tl`).
     None,
-    /// Prepended with `--` mid-composing: opens a neutral-tone span (`--`
-    /// before syllable 0, `-` between syllables across `-` and dictionary
-    /// word spaces).
+    /// Prepended with `--` (buffer-initial or mid-composing): opens a neutral-tone
+    /// span (`--` before syllable 0, `-` between syllables across `-` and
+    /// dictionary word spaces, or between all tokenized Hanji/Han-Lo syllables
+    /// when `hanji` does not align 1:1 with `canonical_tl`).
     DoubleDash,
     /// Follows a typed `-` while already inside an open neutral-tone span
     /// (`-` before syllable 0 and between syllables across `-` and dictionary
-    /// word spaces).
+    /// word spaces, or between all tokenized Hanji/Han-Lo syllables when
+    /// `hanji` does not align 1:1 with `canonical_tl`).
     ContinueHyphen,
 }
 
@@ -167,9 +169,9 @@ pub fn render_hanji_khinsiann<'a>(
 /// When `leading` is [`LeadingKhinsiann::DoubleDash`] or
 /// [`LeadingKhinsiann::ContinueHyphen`], syllable 0 opens with `--` or `-`
 /// and every interior boundary inside the same word continues with `-`
-/// regardless of whether `canonical_tl` stores `-` or a word space (while
-/// preserving any literal space inside `hanji` and keeping any internal
-/// `--` as `--`).
+/// regardless of whether `canonical_tl` stores `-`, stores a word space, or
+/// has a different syllable count than `hanji` (while preserving any literal
+/// space inside `hanji` and keeping any internal `--` as `--`).
 pub fn render_hanji_khinsiann_with_leading<'a>(
     hanji: &'a str,
     canonical_tl: &str,
@@ -186,20 +188,32 @@ pub fn render_hanji_khinsiann_with_leading<'a>(
     } else if hanji.starts_with('-') {
         return Cow::Borrowed(hanji);
     }
-    let Some((htoks, htrail, ttoks)) = align_hanji_syllables(hanji, canonical_tl) else {
+    let parsed = hanji
+        .chars()
+        .any(|c| is_cjk_char(c) || is_kana(c))
+        .then(|| tokenize_hanji(hanji))
+        .flatten();
+    let Some((htoks, htrail)) = parsed else {
         return match leading {
             LeadingKhinsiann::None => Cow::Borrowed(hanji),
             LeadingKhinsiann::DoubleDash => Cow::Owned(format!("--{hanji}")),
             LeadingKhinsiann::ContinueHyphen => Cow::Owned(format!("-{hanji}")),
         };
     };
+    let ttoks = {
+        let candidate = tokenize_tl(canonical_tl);
+        (htoks.len() == candidate.len()).then_some(candidate)
+    };
+    if ttoks.is_none() && leading == LeadingKhinsiann::None {
+        return Cow::Borrowed(hanji);
+    }
 
     let has_existing_dd = hanji.contains("--");
     let prepended = leading != LeadingKhinsiann::None && !canonical_tl.starts_with("--");
     let mut preserve_rest = false;
-    let mut out = String::with_capacity(hanji.len() + 8);
+    let mut out = String::with_capacity(hanji.len() + htoks.len() + 2);
     let mut in_neutral = false;
-    for (i, (htok, ttok)) in htoks.iter().zip(ttoks.iter()).enumerate() {
+    for (i, htok) in htoks.iter().enumerate() {
         if i == 0 && leading != LeadingKhinsiann::None {
             in_neutral = true;
             match leading {
@@ -216,17 +230,30 @@ pub fn render_hanji_khinsiann_with_leading<'a>(
             out.push_str(htok.token);
             continue;
         }
+        let has_literal_space = htok
+            .leading_sep
+            .chars()
+            .any(|c| matches!(c, ' ' | '\u{3000}'));
+        let Some(ttok) = ttoks.as_deref().and_then(|ts| ts.get(i)) else {
+            // Unaligned under leading `--` / `-`: every boundary inside the
+            // word takes `-` unless a literal space in `hanji` resets neutral tone.
+            if has_literal_space {
+                in_neutral = false;
+                out.push_str(htok.leading_sep);
+            } else if in_neutral {
+                out.push('-');
+            } else {
+                out.push_str(htok.leading_sep);
+            }
+            out.push_str(htok.token);
+            continue;
+        };
         let tsep = ttok.leading_sep;
         if let Some((_, suffix)) = tsep.rsplit_once(' ') {
             if suffix.contains("--") {
                 in_neutral = true;
                 out.push_str("--");
-            } else if prepended
-                && !htok
-                    .leading_sep
-                    .chars()
-                    .any(|c| matches!(c, ' ' | '\u{3000}'))
-            {
+            } else if prepended && !has_literal_space {
                 if in_neutral && i > 0 {
                     out.push('-');
                 } else {
@@ -492,7 +519,7 @@ mod tests {
             khinsiann_hanji_display("九月重陽", "káu--ge̍h tiông-iông"),
             "九--月重陽"
         );
-        // Unalignable or non-Hanji entries still take the leading `--`.
+        // Non-tokenizable or non-Hanji entries still take the leading `--`.
         assert_eq!(dd("轉/去", "tńg-khì"), "--轉/去");
         assert_eq!(dd("OK", "o-khe"), "--OK");
         assert_eq!(dd("", "tshut-lâi"), "");
@@ -505,6 +532,44 @@ mod tests {
             ),
             Cow::Borrowed("出來")
         ));
+    }
+
+    #[test]
+    fn leading_khinsiann_hyphenates_unaligned_hanji_tokens() {
+        let dd = |hanji, tl| {
+            render_hanji_khinsiann_with_leading(hanji, tl, true, LeadingKhinsiann::DoubleDash)
+                .into_owned()
+        };
+        let cont = |hanji, tl| {
+            render_hanji_khinsiann_with_leading(hanji, tl, true, LeadingKhinsiann::ContinueHyphen)
+                .into_owned()
+        };
+        // Contractions / more Hanji tokens than TL syllables.
+        assert_eq!(dd("落去", "lueh"), "--落-去");
+        assert_eq!(dd("起來", "khiài"), "--起-來");
+        assert_eq!(dd("今仔日", "kin"), "--今-仔-日");
+        assert_eq!(dd("查某囝", "tsa̋u-kiánn"), "--查-某-囝");
+        assert_eq!(dd("查某囡仔", "tsa̋u gín-á"), "--查-某-囡-仔");
+        // Fewer Hanji tokens than TL syllables.
+        assert_eq!(dd("一點", "tsi̍t-tiám-á"), "--一-點");
+        assert_eq!(dd("卅", "sann-tsa̍p"), "--卅");
+        // Han-Lo contraction.
+        assert_eq!(dd("昨hng", "tsa̋ng"), "--昨-hng");
+        // Unaligned Hanji with literal spaces preserves the space and resets neutral tone.
+        assert_eq!(dd("台北 人", "taipak"), "--台-北 人");
+        assert_eq!(dd("台北 人民", "taipak"), "--台-北 人民");
+        // Unaligned Hanji with pre-existing internal `--` or single `-`.
+        assert_eq!(dd("四腳--ê", "sì-kha"), "--四-腳--ê");
+        assert_eq!(dd("會--記得", "ē-kì"), "--會--記得");
+        assert_eq!(dd("大-片", "tuā"), "--大-片");
+        // ContinueHyphen mirrors the same unaligned behavior with leading `-`.
+        assert_eq!(cont("落去", "lueh"), "-落-去");
+        assert_eq!(cont("查某囡仔", "tsa̋u gín-á"), "-查-某-囡-仔");
+        assert_eq!(cont("昨hng", "tsa̋ng"), "-昨-hng");
+        assert_eq!(cont("一點", "tsi̍t-tiám-á"), "-一-點");
+        assert_eq!(cont("台北 人", "taipak"), "-台-北 人");
+        // Mid-entry `--` (LeadingKhinsiann::None) still requires 1:1 alignment.
+        assert_eq!(khinsiann_hanji_display("落去", "lo̍h--khì-ah"), "落去");
     }
 
     #[test]
