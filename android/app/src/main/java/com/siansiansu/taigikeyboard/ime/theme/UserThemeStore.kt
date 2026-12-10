@@ -59,6 +59,6 @@ class UserThemeStore(
 
     companion object {
         /** Maximum number of user themes (USER 2026-06-07). At cap, [add] no-ops. */
-        const val MAX_USER_THEMES = 5
+        const val MAX_USER_THEMES = 10
     }
 }

@@ -242,14 +242,14 @@
       "values": { "hanji": "自訂", "tailo": "Tsū-tīng", "poj": "Chū-tēng", "en": "Customize", "ja": "カスタマイズ" }
     },
     "capReachedTitle": {
-      "comment": "Title of the alert shown when the custom-theme count cap (5) is reached.",
+      "comment": "Title of the alert shown when the custom-theme count cap (10) is reached.",
       "scope": { "platforms": ["android", "ios"], "surfaces": ["host"] },
       "values": { "hanji": "已達主題數量上限", "tailo": "Í ta̍t tsú-tê sòo-liōng siōng hān", "poj": "Í ta̍t chú-tê sò͘-liōng siōng hān", "en": "Theme Limit Reached", "ja": "テーマ数の上限に達しました" }
     },
     "capReachedMessage": {
-      "comment": "Body of the custom-theme cap-reached alert (cap is UserThemeStore.MAX_USER_THEMES = 5).",
+      "comment": "Body of the custom-theme cap-reached alert (cap is UserThemeStore.MAX_USER_THEMES = 10).",
       "scope": { "platforms": ["android", "ios"], "surfaces": ["host"] },
-      "values": { "hanji": "自訂主題上限是 5 个，請先刪除一个才會使閣增加。", "tailo": "Tsū-tīng tsú-tê siōng hān sī 5 ê, tshiánn sian san-tû tsi̍t-ê tsiah ē-sái koh tsing-ka.", "poj": "Chū-tēng chú-tê siōng hān sī 5 ê, chhiáⁿ sian san-tû chi̍t-ê chiah ē-sái koh cheng-ka.", "en": "You can save up to 5 custom themes. Delete one before adding another.", "ja": "カスタムテーマは 5 個まで保存できます。追加する前に 1 個削除してください。" }
+      "values": { "hanji": "自訂主題上限是 10 个，請先刪除一个才會使閣增加。", "tailo": "Tsū-tīng tsú-tê siōng hān sī 10 ê, tshiánn sian san-tû tsi̍t-ê tsiah ē-sái koh tsing-ka.", "poj": "Chū-tēng chú-tê siōng hān sī 10 ê, chhiáⁿ sian san-tû chi̍t-ê chiah ē-sái koh cheng-ka.", "en": "You can save up to 10 custom themes. Delete one before adding another.", "ja": "カスタムテーマは 10 個まで保存できます。追加する前に 1 個削除してください。" }
     },
     "colorPickerGrid": {
       "comment": "Color picker dialog tab label: the swatch-grid picker. Android-only (iOS uses a native color picker).",

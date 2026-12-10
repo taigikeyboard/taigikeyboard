@@ -8,7 +8,7 @@
 
 ## Summary
 
-- Theme tab (tab order in [app-ui.md](app-ui.md)): built-in theme families + up to 5 saved custom themes
+- Theme tab (tab order in [app-ui.md](app-ui.md)): built-in theme families + up to 10 saved custom themes
 - Keys keep the platform's standard subtle key shadow by default; a custom theme can set its own key-shadow intensity (0 = flat … 4)
 - Font is a global keyboard setting (Settings tab), not part of a theme
 - Platform-native color systems with custom overrides via `KeyboardColorSettings`, bundled per theme as `ThemeAppearance`
@@ -31,7 +31,7 @@ Colours per family: Default (adaptive, follows light/dark), five light-only soft
 
 ### Custom themes
 
-`New Theme…` on the custom shelf opens the editor (`App/Tabs/Theme/ThemeEditorView.swift` + `ThemeEditorViewModel.swift`; Android `ui/tabs/theme/ThemeEditorScreen.kt` hosted by `settings/ThemeEditorActivity.kt`). A custom theme captures one `ThemeAppearance` bundle (`Theme/KeyboardThemeModels.swift`, Android `ime/theme/ThemeAppearance.kt`): the background surface + five role colours (`KeyboardColorSettings`), the five size scalars, and `keyShadowIntensity`. Up to `UserThemeStore.maxUserThemes = 5` (`Theme/UserThemeStore.swift`; Android `ime/theme/UserThemeStore.kt` `MAX_USER_THEMES`). A live keyboard preview (`KeyboardPreviewPanel.swift` / `ThemePreviewEnvironment.swift`; Android `ui/tabs/theme/KeyboardPreviewPanel.kt`) is pinned in the editor, always rendered light like the user theme on the keyboard. A chevron bar above it folds the preview away so the settings list gets the whole screen (accessibility labels Expand Preview / Collapse Preview).
+`New Theme…` on the custom shelf opens the editor (`App/Tabs/Theme/ThemeEditorView.swift` + `ThemeEditorViewModel.swift`; Android `ui/tabs/theme/ThemeEditorScreen.kt` hosted by `settings/ThemeEditorActivity.kt`). A custom theme captures one `ThemeAppearance` bundle (`Theme/KeyboardThemeModels.swift`, Android `ime/theme/ThemeAppearance.kt`): the background surface + five role colours (`KeyboardColorSettings`), the five size scalars, and `keyShadowIntensity`. Up to `UserThemeStore.maxUserThemes = 10` (`Theme/UserThemeStore.swift`; Android `ime/theme/UserThemeStore.kt` `MAX_USER_THEMES`). A live keyboard preview (`KeyboardPreviewPanel.swift` / `ThemePreviewEnvironment.swift`; Android `ui/tabs/theme/KeyboardPreviewPanel.kt`) is pinned in the editor, always rendered light like the user theme on the keyboard. A chevron bar above it folds the preview away so the settings list gets the whole screen (accessibility labels Expand Preview / Collapse Preview).
 
 **Editor order** (three sections = three surfaces; both platforms):
 
