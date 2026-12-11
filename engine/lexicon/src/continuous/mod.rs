@@ -130,7 +130,7 @@ pub const PARTIAL_PREFIX_OUTPUT_CAP: usize = 30;
 /// excluding overlaps and visible duplicates. Kept bounded for large
 /// two-letter keys (`kk` / `ss` / `tt` hydrate ~1,200+ rows) while giving
 /// mixed-syllable-count abbreviations room beyond the partial-prefix cap.
-pub const ABBREV_OUTPUT_CAP: usize = 60;
+pub const ABBREV_OUTPUT_CAP: usize = 45;
 
 /// Minimum candidates reserved per distinct `syllable_count` when Step 4c
 /// truncates a multi-syllable-count abbreviation pool (`phs`, `tsm`, `tsh`,

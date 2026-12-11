@@ -431,7 +431,7 @@ fn span_local_branch_dedupes_partial_overlap_before_capping() {
     // branch (毋); the seven `m̄-k…` rows arrive as Step 4b partial
     // extensions AND as abbreviation hits and must show once; the
     // abbreviation block is then filled to `ABBREV_OUTPUT_CAP` from the rows
-    // the exclude did not touch (物件 + the 60 `mó-ka` rows → 60 survive).
+    // the exclude did not touch (物件 + the `ABBREV_OUTPUT_CAP` `mó-ka` rows → `ABBREV_OUTPUT_CAP` survive).
     // Every two-syllable row covers the whole input, so 毋 — covering only
     // `m` — follows them all (tier first, USER 2026-10-12). An abbreviation
     // ties a full syllable on `coverage_kind`, so the abbreviation block

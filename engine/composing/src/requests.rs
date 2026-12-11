@@ -297,8 +297,8 @@ fn handle_fetch_at_pos(
 /// rows before truncation. Used by `dispatch::fetch` to skip loading
 /// `abbrev_count > 0` rows in Pass 1 whenever Step 4c cannot truncate
 /// (single letters, tone-pinned or multi-syllable buffers, and small
-/// `*-abbrev:` keys such as `tai` / `lan` / `gua` / `kip` with ≤ 60
-/// entries, or ≤ 30 entries when [`lists_roman_twins`] is active because
+/// `*-abbrev:` keys such as `tai` / `lan` / `gua` / `kip` with ≤ 45
+/// entries, or ≤ 22 entries when [`lists_roman_twins`] is active because
 /// `han_lo::add_roman_twins` can emit up to two rows per source entry);
 /// larger keys (e.g. `si`, `li`, `ai`, or `ksl` under Hàn-Lô lām) still seed
 /// Pass 1, reading `abbrev_count > 0` rows via `idx_abbrev_used` (bounded by

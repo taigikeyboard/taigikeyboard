@@ -8,7 +8,7 @@
 //!   rows;
 //! - reading-only picks (`abbrev_count == 0`) of another cold-start-absent
 //!   entry (`保險絲`) stay unseeded on bare `phs`;
-//! - with Hàn-Lô lām (`han_lo_mixed = true`) on a 31–60 rowid key (`ksl`
+//! - with Hàn-Lô lām (`han_lo_mixed = true`) on a 23–45 rowid key (`ksl`
 //!   → `kim-sia̍h-liû`), roman twins push Step 4c past `ABBREV_OUTPUT_CAP`
 //!   and Pass 1 still seeds the picked entry.
 //!
@@ -286,8 +286,8 @@ fn abbreviation_picks_lift_cold_start_and_beyond_cap_words_in_fetch_and_explain(
     assert!(stores.frequency.all_rows().unwrap().is_empty());
     reset_nextword(&all_cfg, now_ms);
 
-    // Scenario 3: Hàn-Lô lām roman twins overflow on a 31–60 rowid key (`ksl`):
-    // `tl-abbrev:ksl` has 35 rowids (≤ 60 alone), so without accounting for
+    // Scenario 3: Hàn-Lô lām roman twins overflow on a 23–45 rowid key (`ksl`):
+    // `tl-abbrev:ksl` has 35 rowids (≤ 45 alone), so without accounting for
     // `add_roman_twins` the Pass 1 gate would stay false. Under Hàn-Lô lām,
     // roman twins push Step 4c past `ABBREV_OUTPUT_CAP` and truncate
     // `kim-sia̍h-liû`. With `abbrev_count > 0` recorded for it, bare `ksl`
