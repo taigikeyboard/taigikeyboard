@@ -45,6 +45,158 @@ pub(crate) fn derive_notone(roman: &str) -> String {
     result.nfc().collect::<String>()
 }
 
+/// Per-syllable leading spelling units of a romanized reading — the
+/// underlying segments of [`derive_abbrev`], in order.
+///
+/// Splits `roman` on [`SYLLABLE_DELIMITERS`], lowercases, strips combining
+/// diacritics, and maps each non-empty syllable to its [`leading_unit`].
+/// Unlike [`derive_abbrev`], single-syllable inputs return a 1-element vector
+/// rather than empty so callers can verify exact syllable counts.
+pub fn derive_abbrev_units(roman: &str) -> Vec<String> {
+    roman
+        .to_lowercase()
+        .split(SYLLABLE_DELIMITERS)
+        .filter(|s| !s.is_empty())
+        .map(|s| leading_unit(&strip_diacritics(s)))
+        .collect()
+}
+
+/// Number of non-empty syllables [`derive_abbrev_units`] sees in `roman`,
+/// computed without allocating.
+pub fn abbrev_syllable_count(roman: &str) -> usize {
+    roman
+        .split(SYLLABLE_DELIMITERS)
+        .filter(|s| !s.is_empty())
+        .count()
+}
+
+/// Whether `roman`'s per-syllable leading units match `expected_units` in order
+/// and count — zero-allocation equivalent of
+/// `derive_abbrev_units(roman) == expected_units`.
+pub fn matches_abbrev_units<S: AsRef<str>>(roman: &str, expected_units: &[S]) -> bool {
+    matches_abbrev_chunks(
+        roman,
+        expected_units.iter().map(|u| (u.as_ref(), true)),
+        |_, _| true,
+    )
+    .is_some()
+}
+
+/// Match `roman`'s syllables sequentially against `(expected, single_unit)`
+/// chunks without heap allocation:
+/// - `single_unit == true`: consumes 1 syllable whose leading unit equals
+///   `expected`.
+/// - `single_unit == false`: consumes `>= 2` contiguous syllables whose
+///   concatenated leading units equal `expected`.
+///
+/// Before consuming chunk `i > 0`, calls `on_boundary(i - 1, next_syll_idx)`
+/// and aborts with `None` if it returns `false`. Returns
+/// `Some(total_syllables)` when every chunk matched and all syllables of
+/// `roman` were consumed.
+pub fn matches_abbrev_chunks<'a>(
+    roman: &str,
+    chunks: impl IntoIterator<Item = (&'a str, bool)>,
+    mut on_boundary: impl FnMut(usize, usize) -> bool,
+) -> Option<usize> {
+    let mut syllables = roman.split(SYLLABLE_DELIMITERS).filter(|s| !s.is_empty());
+    let mut syll_idx = 0usize;
+    let mut buf = [0u8; 4];
+
+    for (chunk_idx, (expected, single_unit)) in chunks.into_iter().enumerate() {
+        if chunk_idx > 0 && !on_boundary(chunk_idx - 1, syll_idx) {
+            return None;
+        }
+        if single_unit {
+            let syllable = syllables.next()?;
+            if syllable_leading_unit(syllable, &mut buf) != expected {
+                return None;
+            }
+            syll_idx += 1;
+        } else {
+            let mut rem = expected;
+            let mut consumed = 0usize;
+            while !rem.is_empty() {
+                let syllable = syllables.next()?;
+                let unit = syllable_leading_unit(syllable, &mut buf);
+                if unit.is_empty() {
+                    return None;
+                }
+                rem = rem.strip_prefix(unit)?;
+                consumed += 1;
+                syll_idx += 1;
+            }
+            if consumed < 2 {
+                return None;
+            }
+        }
+    }
+
+    syllables.next().is_none().then_some(syll_idx)
+}
+
+/// Zero-allocation equivalent of `leading_unit(&strip_diacritics(&syllable.to_lowercase()))`.
+fn syllable_leading_unit<'a>(syllable: &str, buf: &'a mut [u8; 4]) -> &'a str {
+    struct PrefixAcc {
+        ascii: [u8; 3],
+        ascii_len: usize,
+        ascii_stopped: bool,
+        first_char: Option<char>,
+    }
+    impl PrefixAcc {
+        fn push(&mut self, ch: char) {
+            if is_nonspacing_mark(ch) {
+                return;
+            }
+            if self.first_char.is_none() {
+                self.first_char = Some(ch);
+            }
+            if !self.ascii_stopped && self.ascii_len < self.ascii.len() {
+                if ch.is_ascii() {
+                    self.ascii[self.ascii_len] = ch as u8;
+                    self.ascii_len += 1;
+                } else {
+                    self.ascii_stopped = true;
+                }
+            }
+        }
+        fn done(&self) -> bool {
+            self.ascii_stopped || self.ascii_len == self.ascii.len()
+        }
+    }
+
+    let mut acc = PrefixAcc {
+        ascii: [0u8; 3],
+        ascii_len: 0,
+        ascii_stopped: false,
+        first_char: None,
+    };
+    for raw_ch in syllable.chars() {
+        for lower_ch in raw_ch.to_lowercase() {
+            if lower_ch.is_ascii() {
+                acc.push(lower_ch);
+            } else {
+                unicode_normalization::char::decompose_canonical(lower_ch, |ch| acc.push(ch));
+            }
+        }
+        if acc.done() {
+            break;
+        }
+    }
+    let Some(first) = acc.first_char else {
+        return "";
+    };
+    if acc.ascii_len > 0 {
+        let prefix = std::str::from_utf8(&acc.ascii[..acc.ascii_len]).unwrap_or("");
+        if let Some(initial) = ABBREV_INITIALS
+            .iter()
+            .find(|initial| prefix.starts_with(*initial))
+        {
+            return initial;
+        }
+    }
+    first.encode_utf8(buf)
+}
+
 /// The abbreviation face of a romanized reading — the runtime mirror of
 /// `dictionary/common/abbrev.py::extract_abbrev`, which fills the
 /// `tl_abbrev` / `poj_abbrev` CSV columns `create_fst.py` indexes under
@@ -66,18 +218,22 @@ pub(crate) fn derive_notone(roman: &str) -> String {
 /// Whitespace split = ASCII `[ \t\n\x0B\f\r-]+` literal (matches Android JVM
 /// behavior; NBSP U+00A0 stays a non-delimiter).
 pub fn derive_abbrev(roman: &str) -> String {
-    let lowered = roman.to_lowercase();
-    let syllables: Vec<&str> = lowered
-        .split(SYLLABLE_DELIMITERS)
-        .filter(|s| !s.is_empty())
-        .collect();
-    if syllables.len() < 2 {
+    let units = derive_abbrev_units(roman);
+    if units.len() < 2 {
         return String::new();
     }
-    syllables
-        .iter()
-        .map(|s| leading_unit(&strip_diacritics(s)))
-        .collect::<String>()
+    units.concat()
+}
+
+/// Whether `segment` is a valid §46 leading spelling unit: one of the
+/// multi-letter initials in [`ABBREV_INITIALS`] (`tsh` / `chh` / `ts` / `ch` /
+/// `ph` / `th` / `kh` / `ng`, ASCII case-insensitive) or a single ASCII letter
+/// (single-letter initials and the zero-initial first-letter rule).
+pub fn is_abbrev_leading_unit(segment: &str) -> bool {
+    (segment.len() == 1 && segment.as_bytes()[0].is_ascii_alphabetic())
+        || ABBREV_INITIALS
+            .iter()
+            .any(|initial| initial.len() > 1 && segment.eq_ignore_ascii_case(initial))
 }
 
 /// ASCII whitespace + hyphen, the syllable delimiters of the abbreviation face
@@ -182,5 +338,195 @@ mod tests {
         assert_eq!(poj_abbrev_from_tl("tsia̍h-pn̄g"), "chp");
         assert_eq!(poj_abbrev_from_tl("tshut-khì"), "chhkh");
         assert_eq!(poj_abbrev_from_tl("só-sî"), "ss");
+    }
+
+    #[test]
+    fn is_abbrev_leading_unit_accepts_initials_and_single_ascii_letters() {
+        for valid in [
+            "tsh", "chh", "ts", "ch", "ph", "th", "kh", "ng", "TSH", "Chh", "Ts", "CH", "Ph", "TH",
+            "Kh", "NG", "a", "e", "i", "o", "u", "m", "n", "k", "p", "t", "s", "A", "K",
+        ] {
+            assert!(is_abbrev_leading_unit(valid), "{valid:?} should be valid");
+        }
+        for invalid in [
+            "",
+            "kau",
+            "iok",
+            "poo",
+            "ka",
+            "hh",
+            "tshh",
+            "k2",
+            "2",
+            "-",
+            " ",
+            "á",
+            "a\u{0301}",
+            "o\u{0358}",
+        ] {
+            assert!(
+                !is_abbrev_leading_unit(invalid),
+                "{invalid:?} should be rejected"
+            );
+        }
+    }
+
+    #[test]
+    fn derive_abbrev_units_splits_per_syllable_and_agrees_with_derive_abbrev() {
+        for (roman, expected) in [
+            ("kàu-io̍k-pōo", vec!["k", "i", "p"]),
+            ("táng-sū-huē", vec!["t", "s", "h"]),
+            ("tsìng-hú", vec!["ts", "h"]),
+            ("kì--khí-lâi", vec!["k", "kh", "l"]),
+            ("--tńg-khì", vec!["t", "kh"]),
+            ("guá beh tsia̍h-pn̄g", vec!["g", "b", "ts", "p"]),
+            ("nn̄g-á", vec!["n", "a"]),
+            ("n̂g-sng", vec!["ng", "s"]),
+            ("chia̍h-pn̄g", vec!["ch", "p"]),
+            ("chèng-hú", vec!["ch", "h"]),
+            ("chhut-khì", vec!["chh", "kh"]),
+        ] {
+            let units = derive_abbrev_units(roman);
+            assert_eq!(units, expected, "{roman}");
+            assert_eq!(units.concat(), derive_abbrev(roman), "{roman}");
+        }
+        assert_eq!(derive_abbrev_units("tâi"), vec!["t"]);
+        assert!(derive_abbrev_units("").is_empty());
+    }
+
+    #[test]
+    fn matches_abbrev_units_agrees_with_derive_abbrev_units() {
+        for (roman, expected) in [
+            ("kàu-io̍k-pōo", &["k", "i", "p"][..]),
+            ("táng-sū-huē", &["t", "s", "h"]),
+            ("tsìng-hú", &["ts", "h"]),
+            ("kì--khí-lâi", &["k", "kh", "l"]),
+            ("--tńg-khì", &["t", "kh"]),
+            ("guá beh tsia̍h-pn̄g", &["g", "b", "ts", "p"]),
+            ("nn̄g-á", &["n", "a"]),
+            ("NN̄G-Á", &["n", "a"]),
+            ("n̂g-sng", &["ng", "s"]),
+            ("âng-enn-á", &["a", "e", "a"]),
+            ("Áng-Enn-Á", &["a", "e", "a"]),
+            ("o͘-á", &["o", "a"]),
+            ("Guá SĪ", &["g", "s"]),
+            ("chia̍h-pn̄g", &["ch", "p"]),
+            ("chèng-hú", &["ch", "h"]),
+            ("chhut-khì", &["chh", "kh"]),
+            ("tâi", &["t"]),
+            ("", &[]),
+        ] {
+            assert_eq!(abbrev_syllable_count(roman), expected.len(), "{roman}");
+            assert!(matches_abbrev_units(roman, expected), "{roman}");
+        }
+        assert!(!matches_abbrev_units("tsìng-hú", &["t", "s", "h"]));
+        assert!(!matches_abbrev_units("táng-sū-huē", &["ts", "h"]));
+        assert!(!matches_abbrev_units("n̂g-sng", &["n", "s"]));
+        assert!(!matches_abbrev_units("khí-lâi", &["k", "l"]));
+        assert!(!matches_abbrev_units("kàu-io̍k-pōo", &["k", "i"]));
+        assert!(!matches_abbrev_units("kàu-io̍k", &["k", "i", "p"]));
+    }
+
+    #[test]
+    fn matches_abbrev_chunks_handles_units_clusters_and_boundaries() {
+        // `ng-hk` -> [("ng", true), ("hk", false)]:
+        // matches 3-syllable 五福宮 `ngóo-hok-kiong`, excludes 4-syllable 藍牙耳機 `nâ-gê hī-ki`.
+        let mut boundaries = Vec::new();
+        assert_eq!(
+            matches_abbrev_chunks(
+                "ngóo-hok-kiong",
+                [("ng", true), ("hk", false)],
+                |chunk_idx, next_syll| {
+                    boundaries.push((chunk_idx, next_syll));
+                    true
+                }
+            ),
+            Some(3)
+        );
+        assert_eq!(boundaries, vec![(0, 1)]);
+        assert_eq!(
+            matches_abbrev_chunks("nâ-gê hī-ki", [("ng", true), ("hk", false)], |_, _| true),
+            None
+        );
+
+        // `t-sh` vs `ts-h`: unit `ts` stays 1 syllable, cluster `sh` spans 2 syllables.
+        assert_eq!(
+            matches_abbrev_chunks("táng-sū-huē", [("t", true), ("sh", false)], |_, _| true),
+            Some(3)
+        );
+        assert_eq!(
+            matches_abbrev_chunks("tsìng-hú", [("t", true), ("sh", false)], |_, _| true),
+            None
+        );
+        assert_eq!(
+            matches_abbrev_chunks("tsìng-hú", [("ts", true), ("h", true)], |_, _| true),
+            Some(2)
+        );
+        assert_eq!(
+            matches_abbrev_chunks("táng-sū-huē", [("ts", true), ("h", true)], |_, _| true),
+            None
+        );
+
+        // Boundary syllable indices for `k--khl` and `gb-k--khl`.
+        boundaries.clear();
+        assert_eq!(
+            matches_abbrev_chunks(
+                "kì--khí-lâi",
+                [("k", true), ("khl", false)],
+                |chunk_idx, next_syll| {
+                    boundaries.push((chunk_idx, next_syll));
+                    true
+                }
+            ),
+            Some(3)
+        );
+        assert_eq!(boundaries, vec![(0, 1)]);
+
+        boundaries.clear();
+        assert_eq!(
+            matches_abbrev_chunks(
+                "guá beh kì--khí-lâi",
+                [("gb", false), ("k", true), ("khl", false)],
+                |chunk_idx, next_syll| {
+                    boundaries.push((chunk_idx, next_syll));
+                    true
+                }
+            ),
+            Some(5)
+        );
+        assert_eq!(boundaries, vec![(0, 2), (1, 3)]);
+        // Reject via `on_boundary`.
+        assert_eq!(
+            matches_abbrev_chunks(
+                "guá beh kng-khí-lâi",
+                [("gb", false), ("k", true), ("khl", false)],
+                |chunk_idx, _| chunk_idx != 1
+            ),
+            None
+        );
+
+        // `gbt-sp` cannot split `ts` across a chunk boundary.
+        assert_eq!(
+            matches_abbrev_chunks(
+                "guá beh tsia̍h-pn̄g",
+                [("gbt", false), ("sp", false)],
+                |_, _| true
+            ),
+            None
+        );
+
+        // Cluster matching < 2 syllables, empty cluster, and mark-only syllable reject cleanly.
+        assert_eq!(
+            matches_abbrev_chunks("tshut", [("tsh", false)], |_, _| true),
+            None
+        );
+        assert_eq!(
+            matches_abbrev_chunks("kì-lâi", [("", false), ("kl", false)], |_, _| true),
+            None
+        );
+        assert_eq!(
+            matches_abbrev_chunks("k\u{0301}-\u{0301}", [("k", false)], |_, _| true),
+            None
+        );
     }
 }

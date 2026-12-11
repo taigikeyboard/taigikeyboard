@@ -43,7 +43,10 @@ pub use api::{
     contains_tps, is_nasal_marker, is_word_material, to_tone_marks, to_tone_number,
     toneless_reading_key, InputMode, PhoneticsError, System,
 };
-pub use derivation::{derive_abbrev, poj_abbrev_from_tl};
+pub use derivation::{
+    abbrev_syllable_count, derive_abbrev, derive_abbrev_units, is_abbrev_leading_unit,
+    matches_abbrev_chunks, matches_abbrev_units, poj_abbrev_from_tl,
+};
 pub use key_family::{abbrev_family_key, split_abbrev_family_key, KeyFamily, HANJI_KEY_PREFIX};
 pub use normalization::{
     has_tone_marks, is_combining_tone_mark, normalize_input, taigi_unicode_base_form,
