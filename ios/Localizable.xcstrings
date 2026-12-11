@@ -3565,20 +3565,20 @@
         }
       }
     },
-    "i18n_settings_autoSpaceInfo": {
-      "comment": "Help text for the Auto-Space toggle; also a secondary caption on desktop.",
+    "i18n_settings_autoSpaceHelp": {
+      "comment": "Help text for the iOS Auto-Space toggle.",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Automatically inserts a space after committing romanization."
+            "value": "Turn on Auto-Space to add a space after romanization automatically."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "ローマ字の確定後に自動でスペースを入れます。"
+            "value": "「自動スペース」をオンにすると、ローマ字の後に自動でスペースが入ります。"
           }
         }
       }
@@ -4123,20 +4123,20 @@
         }
       }
     },
-    "i18n_settings_outputBothScriptsInfo": {
-      "comment": "Help text for the Annotate in Brackets toggle; also a secondary caption on desktop.",
+    "i18n_settings_outputBothScriptsHelp": {
+      "comment": "Help text for the iOS Annotate in Brackets toggle.",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Commits Hanji and romanization together, e.g. 台語 (Tâi-gí)."
+            "value": "Turn on Annotate in Brackets to enter Hanji and romanization together, like 台語 (Tâi-gí)."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "漢字とローマ字を一緒に確定します（例：台語 (Tâi-gí)）。"
+            "value": "「括弧で併記」をオンにすると、漢字とローマ字を一緒に入力します。例：台語 (Tâi-gí)。"
           }
         }
       }
