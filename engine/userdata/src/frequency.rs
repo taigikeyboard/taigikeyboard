@@ -254,7 +254,8 @@ impl UserFrequencyStore {
 
     /// Every learned row picked through a whole-buffer abbreviation
     /// (`abbrev_count > 0`), or `None` when the store could not be read.
-    /// Served by the partial index `idx_abbrev_used`.
+    /// Served by the partial index `idx_abbrev_used` and bounded by
+    /// `UserFrequencyStore::shipped_capacity()` (20,000 rows).
     pub fn abbreviation_rows(&self) -> Option<Vec<FrequencyRow>> {
         self.database.read(|connection| {
             let mut statement = connection.prepare(&format!(

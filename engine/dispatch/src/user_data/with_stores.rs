@@ -188,6 +188,10 @@ impl UserRowSource for StoredRows<'_> {
             .collect()
     }
 
+    /// Loads all `abbrev_count > 0` pairs from `user_frequency` via
+    /// `idx_abbrev_used` (bounded by `UserFrequencyStore::shipped_capacity()`,
+    /// 20,000 rows, holding only abbreviation-picked pairs) for Pass 1 seeding
+    /// when Step 4c may truncate.
     fn abbreviation_frequency(&self) -> FrequencyMap {
         self.stores
             .frequency
@@ -202,7 +206,8 @@ impl UserRowSource for StoredRows<'_> {
 /// Pass 1 abbreviation seed: keeps only `abbrev_count` and
 /// `abbrev_last_used_ms` (`count = 0`, `last_used_ms = 0`) so Step 4c can lift
 /// previously picked abbreviation words without biasing any reading or
-/// walker-edge candidate.
+/// walker-edge candidate. Bounded by `UserFrequencyStore::shipped_capacity()`
+/// (20,000 rows), and in practice holds only abbreviation-picked pairs.
 fn abbreviation_frequency_entry(row: FrequencyRow) -> (String, String, FrequencyData) {
     let data = FrequencyData {
         count: 0,

@@ -374,8 +374,22 @@ impl PrefixIndex {
     /// Exact-match existence probe — returns `true` iff at least one rowid's
     /// stored key equals `key` exactly, without allocating a `Vec<u32>`.
     pub fn has_exact(&self, key: &str) -> bool {
-        self.visit_exact(key, |_| std::ops::ControlFlow::Break(()))
-            .is_some()
+        self.has_exact_more_than(key, 0)
+    }
+
+    /// Returns `true` iff strictly more than `limit` rowids have exact stored
+    /// key `key`, without allocating a `Vec<u32>`.
+    pub fn has_exact_more_than(&self, key: &str, limit: usize) -> bool {
+        let mut count = 0usize;
+        self.visit_exact(key, |_| {
+            count += 1;
+            if count > limit {
+                std::ops::ControlFlow::Break(())
+            } else {
+                std::ops::ControlFlow::Continue(())
+            }
+        })
+        .is_some()
     }
 
     /// Exact-match lookup — returns rowids whose key equals `key` exactly.
@@ -525,5 +539,13 @@ mod tests {
         assert!(!index.has_exact("tl-abbrev:tsh"));
         assert!(!index.has_exact("tl-abbrev:ph"));
         assert!(!index.has_exact("tl-abbrev:zzz"));
+
+        assert!(!index.has_exact_more_than("", 0));
+        assert!(index.has_exact_more_than("tl-abbrev:phs", 0));
+        assert!(index.has_exact_more_than("tl-abbrev:phs", 1));
+        assert!(!index.has_exact_more_than("tl-abbrev:phs", 2));
+        assert!(!index.has_exact_more_than("tl-abbrev:tshk", 1));
+        assert!(!index.has_exact_more_than("tl-abbrev:tsh", 0));
+        assert!(!index.has_exact_more_than("tl-abbrev:zzz", 0));
     }
 }

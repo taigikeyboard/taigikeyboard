@@ -31,11 +31,15 @@ pub(super) type PartialPrefixFetch =
 /// makes the emitter mode-aware so POJ partial-prefix keys land in the
 /// `poj:` family rather than folding through the TL chain.
 ///
-/// `fetch`: the empty-keys branch (Step 2a) and Step 4b both pass
-/// [`fetch_partial_prefix_candidates_unbounded`] so visible-Hanji dedupe and
-/// FULL-block exclusion run before [`lexicon::PARTIAL_PREFIX_OUTPUT_CAP`]
-/// truncation (Codex PR #351 r3321758666); the TPS bare-nasal merge passes
-/// bounded [`fetch_partial_prefix_candidates`].
+/// `fetch`: Step 2a (empty-keys branch) and Step 4b pass
+/// [`fetch_partial_prefix_candidates_unbounded`] so overlap exclusion and
+/// visible-Hanji dedupe run before [`lexicon::PARTIAL_PREFIX_OUTPUT_CAP`]
+/// truncation (Codex PR #351 r3321758666). The §35 TPS bare-nasal merge keeps
+/// bounded [`fetch_partial_prefix_candidates`] because Step 4b immediately runs
+/// the unbounded pre-deduped scan on the same `tps:ㄇ`/`tps:ㄫ` key later in
+/// the same arm (pre-deduping the merge block alone would drop alternate
+/// readings from `c` so they escape Step 4b's `retain_absent_from` and re-burn
+/// Step 4b's cap, and collapsing the two passes is a separate decision).
 ///
 /// [`fetch_partial_prefix_candidates`]: lexicon::fetch_partial_prefix_candidates
 /// [`fetch_partial_prefix_candidates_unbounded`]: lexicon::fetch_partial_prefix_candidates_unbounded

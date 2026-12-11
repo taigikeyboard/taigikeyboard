@@ -9,7 +9,7 @@
 
 use composing::explain::mechanism;
 use composing::requests::{
-    fetch_at_pos_intent, has_dictionary_abbrev_hits, query_listing, walker_edge_keys,
+    abbrev_query_may_truncate, fetch_at_pos_intent, query_listing, walker_edge_keys,
     walker_edge_words,
 };
 use composing::{ConversionFrequency, Engine, EngineHandle, UserRows};
@@ -54,7 +54,9 @@ pub(crate) fn fetch_at_pos(
     let (response, listing) = match source {
         None => query_listing(&fetch_at_pos_intent(sent, rows, context), &engine, config),
         Some(source) => {
-            let pass1 = pass1_rows(source, &engine, &rows, config);
+            let pass1_freq = pass1_abbreviation_frequency(source, &engine, &rows, config);
+            let mut pass1 = rows.clone();
+            pass1.frequency = pass1_freq;
             let neutral = query_listing(
                 &fetch_at_pos_intent(sent, pass1, context.clone()),
                 &engine,
@@ -84,14 +86,21 @@ pub(crate) fn explain(
     let engine = EngineHandle::instance().engine_at(generation)?;
     let (mut rows, context) = ranking_inputs(source, &engine, config, sent.now_ms);
     if let Some(source) = source {
-        let pass1 = pass1_rows(source, &engine, &rows, config);
+        let pass1_freq = pass1_abbreviation_frequency(source, &engine, &rows, config);
+        let mut pass1 = rows.clone();
+        pass1.frequency = pass1_freq.clone();
         let neutral = query_listing(
             &fetch_at_pos_intent(sent, pass1, context.clone()),
             &engine,
             config,
         )
         .0;
-        rows.frequency = candidate_frequency(source, &neutral, &engine, &rows, config);
+        let frequency = candidate_frequency(source, &neutral, &engine, &rows, config);
+        rows.frequency = if frequency.is_empty() {
+            pass1_freq
+        } else {
+            frequency
+        };
     }
     mechanism(
         &engine,
@@ -143,21 +152,21 @@ fn ranking_inputs(
     (rows, context)
 }
 
-/// Seeds Pass 1 with `abbrev_count > 0` rows (`count = 0`) when the listed
-/// buffer hits the dictionary's `*-abbrev:` index, so a previously picked
-/// abbreviation word past `ABBREV_OUTPUT_CAP` still enters Pass 1 and reaches
+/// Pass 1 abbreviation frequency seed (`abbrev_count > 0`, `count = 0`) when
+/// Step 4c may exceed [`lexicon::ABBREV_OUTPUT_CAP`], so a previously picked
+/// abbreviation word past the cap still enters Pass 1 and reaches
 /// `candidate_frequency` without altering any reading or walker-edge score.
-fn pass1_rows(
+fn pass1_abbreviation_frequency(
     source: &dyn UserRowSource,
     engine: &Engine,
     rows: &UserRows,
     config: &AppConfig,
-) -> UserRows {
-    let mut seeded = rows.clone();
-    if has_dictionary_abbrev_hits(engine, config) {
-        seeded.frequency = source.abbreviation_frequency();
+) -> FrequencyMap {
+    if abbrev_query_may_truncate(engine, rows, config) {
+        source.abbreviation_frequency()
+    } else {
+        FrequencyMap::new()
     }
-    seeded
 }
 
 /// The learned counts for the candidates `neutral` offers and for every word

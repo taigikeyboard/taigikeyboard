@@ -292,11 +292,21 @@ fn handle_fetch_at_pos(
     )
 }
 
-/// Whether the open continuous composition's current listed buffer triggers a
-/// whole-buffer abbreviation query that has at least one exact match in the
-/// installed dictionary's `*-abbrev:` index. Used by `dispatch::fetch` to avoid
-/// loading `abbrev_count > 0` frequency rows for ordinary syllabic buffers.
-pub fn has_dictionary_abbrev_hits(engine: &Engine, config: &AppConfig) -> bool {
+/// Whether the open continuous composition's current listed buffer can run
+/// Step 4c and produce more than [`lexicon::ABBREV_OUTPUT_CAP`] candidate
+/// rows before truncation. Used by `dispatch::fetch` to skip loading
+/// `abbrev_count > 0` rows in Pass 1 whenever Step 4c cannot truncate
+/// (single letters, tone-pinned or multi-syllable buffers, and small
+/// `*-abbrev:` keys such as `tai` / `lan` / `gua` / `kip` with ≤ 60 entries);
+/// dense short syllables whose `*-abbrev:` key has > 60 dictionary entries
+/// (e.g. `si`, `li`, `ai`) still seed Pass 1, reading `abbrev_count > 0` rows
+/// via `idx_abbrev_used` (bounded by `UserFrequencyStore::shipped_capacity()`,
+/// 20,000 rows).
+pub fn abbrev_query_may_truncate(
+    engine: &Engine,
+    user_rows: &UserRows,
+    config: &AppConfig,
+) -> bool {
     let Some(ListingBuffer { listed, mode, .. }) = listing_buffer(engine, config) else {
         return false;
     };
@@ -306,11 +316,20 @@ pub fn has_dictionary_abbrev_hits(engine: &Engine, config: &AppConfig) -> bool {
     let Some(query) = crate::shadow::abbrev_query(&listed, mode) else {
         return false;
     };
+    let user_upper = user_rows
+        .custom
+        .len()
+        .saturating_add(user_rows.learned.len())
+        .saturating_add(user_rows.abbreviated_learned.len());
+    if user_upper > lexicon::ABBREV_OUTPUT_CAP {
+        return true;
+    }
+    let remaining_budget = lexicon::ABBREV_OUTPUT_CAP - user_upper;
     lexicon::EngineHandle::with_state(|state| {
         Ok(state
             .prefix_index
             .as_ref()
-            .is_some_and(|index| index.has_exact(&query.fst_key)))
+            .is_some_and(|index| index.has_exact_more_than(&query.fst_key, remaining_budget)))
     })
     .unwrap_or(false)
 }
