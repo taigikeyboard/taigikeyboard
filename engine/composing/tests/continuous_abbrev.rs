@@ -28,8 +28,8 @@ use lexicon::{CustomEntry, LearnedEntry};
 use test_support::{engine_install_lock, write_temp};
 
 /// Abbreviation-only rows under `mk` beyond the ones that are also partial
-/// extensions — enough that the block would overflow the output cap.
-const MK_ABBREV_ONLY_ROWS: usize = 30;
+/// extensions — enough that the block would overflow `ABBREV_OUTPUT_CAP`.
+const MK_ABBREV_ONLY_ROWS: usize = lexicon::ABBREV_OUTPUT_CAP;
 
 fn fixture_rows() -> Vec<Row> {
     let mut rows = vec![
@@ -430,8 +430,8 @@ fn span_local_branch_dedupes_partial_overlap_before_capping() {
     // `mk`: `m` is a lattice syllable so the fetch takes the span-local
     // branch (毋); the seven `m̄-k…` rows arrive as Step 4b partial
     // extensions AND as abbreviation hits and must show once; the
-    // abbreviation block is then filled to the cap from the rows the
-    // exclude did not touch (物件 + the 30 `mó-ka` rows → 30 survive).
+    // abbreviation block is then filled to `ABBREV_OUTPUT_CAP` from the rows
+    // the exclude did not touch (物件 + the 60 `mó-ka` rows → 60 survive).
     // Every two-syllable row covers the whole input, so 毋 — covering only
     // `m` — follows them all (tier first, USER 2026-10-12). An abbreviation
     // ties a full syllable on `coverage_kind`, so the abbreviation block
@@ -456,7 +456,7 @@ fn span_local_branch_dedupes_partial_overlap_before_capping() {
     let two_syllable = cands.iter().filter(|c| c.syllable_count == 2).count();
     assert_eq!(
         two_syllable,
-        7 + lexicon::PARTIAL_PREFIX_OUTPUT_CAP,
+        7 + lexicon::ABBREV_OUTPUT_CAP,
         "7 partial overlaps + a full abbreviation block; got {hanji:?}"
     );
     let mihkiann = cands
@@ -1406,5 +1406,112 @@ fn mixed_style_partial_hyphenation_works_without_hijacking_phonetic_syllables() 
     assert_eq!(
         abbreviation(&mut engine, pick_of(ng_row, CommitScript::Lead), &cfg),
         Some(true)
+    );
+}
+
+#[test]
+fn stratified_abbrev_cap_and_pre_dedupe_hanji_preserve_minority_syllables_and_fill_cap() {
+    let _lock = engine_install_lock();
+    // Build a crowded `phs` abbreviation pool with:
+    // - 70 high-freq 2-syllable `ph…-s…` rows whose Hanji has duplicate
+    //   readings (each Hanji repeated twice with distinct readings),
+    //   totaling 70 duplicate-bearing rows / 35 distinct Hanji, PLUS 40 more
+    //   unique 2-syllable rows = 110 rows / 75 distinct 2-syllable Hanji.
+    // - 3 low-freq 3-syllable `p…-h…-s…` rows (`放風聲` etc.) ranked well
+    //   behind all 2-syllable rows.
+    let mut rows = Vec::new();
+    for i in 0..35 {
+        let hanji: &'static str = Box::leak(format!("二字重{i}").into_boxed_str());
+        rows.push(Row {
+            toneless_key: "phoksu",
+            hanji,
+            tl: "phok-sū",
+            syll: 2,
+            freq: 1000 - i as u32,
+        });
+        rows.push(Row {
+            toneless_key: "phoksu",
+            hanji,
+            tl: "phók-sū",
+            syll: 2,
+            freq: 999 - i as u32,
+        });
+    }
+    for i in 0..40 {
+        let hanji: &'static str = Box::leak(format!("二字獨{i}").into_boxed_str());
+        rows.push(Row {
+            toneless_key: "phoksu",
+            hanji,
+            tl: "phòk-sū",
+            syll: 2,
+            freq: 500 - i as u32,
+        });
+    }
+    for (i, (hanji, tl, key)) in [
+        ("放風聲", "pàng-hong-siann", "panghongsiann"),
+        ("辯護士", "piān-hōo-sū", "pianhoosu"),
+        ("保險箱", "pó-hiám-siunn", "pohiamsiunn"),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        rows.push(Row {
+            toneless_key: key,
+            hanji,
+            tl,
+            syll: 3,
+            freq: 10 - i as u32,
+        });
+    }
+    let dict_path = write_temp("dictionary.bin", &build_tkdb_v4(&rows));
+    let fst_path = build_dictionary_fst(&rows);
+    let association_path = write_temp("association.bin", &empty_association_bin());
+    let syllables_path = build_syllables_fst(&["phok", "su7"]);
+    install_lexicon(&fst_path, &dict_path, &association_path, &syllables_path);
+
+    // 1. Fresh-install config (Hanji-first Side-by-Side, no brackets):
+    //    `dedupe_same_commit_hanji` collapses the 35 duplicate-Hanji pairs BEFORE
+    //    `ABBREV_OUTPUT_CAP`, so the returned list has all `ABBREV_OUTPUT_CAP`
+    //    unique Hanji cells (instead of shrinking below cap) AND retains all 3
+    //    3-syllable entries despite 75 higher-ranked 2-syllable Hanji.
+    let hanji_first_cfg = AppConfig {
+        is_hanji_first: true,
+        candidate_display_mode: CandidateDisplayMode::SideBySide as i32,
+        ..config("tl")
+    };
+    let no_literal = || Fetch {
+        literal_roman_candidate_disabled: true,
+        ..Fetch::default()
+    };
+    let (_, cands) = listed("phs", &hanji_first_cfg, no_literal());
+    let unique_hanji: std::collections::HashSet<&str> =
+        cands.iter().filter_map(|c| c.hanji.as_deref()).collect();
+    assert_eq!(cands.len(), lexicon::ABBREV_OUTPUT_CAP);
+    assert_eq!(unique_hanji.len(), lexicon::ABBREV_OUTPUT_CAP);
+    assert!(unique_hanji.contains("放風聲"), "{unique_hanji:?}");
+    assert!(unique_hanji.contains("辯護士"), "{unique_hanji:?}");
+    assert!(unique_hanji.contains("保險箱"), "{unique_hanji:?}");
+    // Global `CandidateSortKey` order stays intact: highest-freq 2-syllable
+    // leads slot 0 ahead of the 3-syllable words.
+    assert_eq!(cands[0].hanji.as_deref(), Some("二字重0"));
+
+    // 2. Roman-first Side-by-Side keeps distinct readings separately while the
+    //    stratified cap still reserves `ABBREV_PER_SYLLABLE_FLOOR` for 3-syllable.
+    let roman_first_cfg = config("tl");
+    let (_, roman_cands) = listed("phs", &roman_first_cfg, no_literal());
+    assert_eq!(roman_cands.len(), lexicon::ABBREV_OUTPUT_CAP);
+    assert!(
+        roman_cands
+            .iter()
+            .any(|c| c.hanji.as_deref() == Some("放風聲")),
+        "{roman_cands:?}"
+    );
+    // Notice the duplicate readings of 二字重0 stay separate when Roman-first.
+    assert_eq!(
+        roman_cands
+            .iter()
+            .filter(|c| c.hanji.as_deref() == Some("二字重0"))
+            .count(),
+        2
     );
 }

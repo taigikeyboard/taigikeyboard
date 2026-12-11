@@ -14,8 +14,8 @@ use lexicon::dictionary_reader::NO_ROWID;
 use lexicon::{
     fetch_candidates_for_keys_with_barriers, fetch_partial_prefix_candidates,
     fetch_partial_prefix_candidates_unbounded, ConsumedSpan, ContinuousFetchCtx, CustomEntry,
-    EngineHandle as LexiconHandle, LearnedEntry, RawCandidate, COVERAGE_KIND_FULL,
-    PARTIAL_PREFIX_OUTPUT_CAP,
+    EngineHandle as LexiconHandle, LearnedEntry, RawCandidate, ABBREV_OUTPUT_CAP,
+    ABBREV_PER_SYLLABLE_FLOOR, COVERAGE_KIND_FULL, PARTIAL_PREFIX_OUTPUT_CAP,
 };
 use phonetics::api::roman_reading_eq;
 use ranking::{
@@ -382,7 +382,7 @@ pub(crate) fn assemble_candidates(
                     raw_len,
                     mode,
                     ctx,
-                    fetch_partial_prefix_candidates,
+                    fetch_partial_prefix_candidates_unbounded,
                 );
                 apply_hanji_display(
                     &mut partial,
@@ -392,6 +392,10 @@ pub(crate) fn assemble_candidates(
                     hanji_leading_literal,
                     mode,
                 );
+                if dedupe_commit_hanji {
+                    dedupe_same_commit_hanji(&mut partial);
+                }
+                partial.truncate(PARTIAL_PREFIX_OUTPUT_CAP);
                 partial
             } else {
                 Vec::new()
@@ -788,12 +792,15 @@ pub(crate) fn assemble_candidates(
                     // follow-up. The normal lowercase path (the v3.5.9
                     // continuous dogfood baseline) is unaffected.
                     retain_absent_from(&c, &mut ext);
-                    // Truncate AFTER exclude so the visible top-N is the
-                    // best-scoring subset of the non-duplicate extensions,
-                    // not the post-truncate dregs of a homophone-dominated
-                    // pool. The lexicon-side sort is preserved (the
-                    // un-truncated pool was already sorted by CandidateSortKey),
-                    // so `truncate` keeps the global score order.
+                    if dedupe_commit_hanji {
+                        dedupe_same_commit_hanji(&mut ext);
+                    }
+                    // Truncate AFTER exclude + visible-Hanji dedupe so the
+                    // visible top-N is the best-scoring subset of unique
+                    // non-duplicate extensions, not the post-truncate dregs of
+                    // a homophone-dominated pool. The lexicon-side sort is
+                    // preserved (the un-truncated pool was already sorted by
+                    // CandidateSortKey), so `truncate` keeps global score order.
                     ext.truncate(PARTIAL_PREFIX_OUTPUT_CAP);
                     appended_blocks |= !ext.is_empty();
                     c.extend(ext);
@@ -811,10 +818,13 @@ pub(crate) fn assemble_candidates(
         // below PARTIAL within a tier (Step 4d) — for a valid onset like `ts`
         // the single-syllable partial hits stay ahead and the abbreviated
         // words trail them; a whole-input abbreviation leads front-segment rows
-        // (`mk` 物件 before `m` 毋). Same recase → exclude → truncate order as
-        // Step 4b: a row can be both a partial extension and an abbreviation
-        // hit (`m̄-khíng` under `mk`), and truncating before the exclude would
-        // lose real candidates to the duplicates cut. The §34 literal is
+        // (`mk` 物件 before `m` 毋). Recase → exclude → visible-Hanji dedupe →
+        // stratified truncate (`ABBREV_OUTPUT_CAP`, reserving
+        // `ABBREV_PER_SYLLABLE_FLOOR` per distinct `syllable_count` when
+        // multiple syllable counts compete): a row can be both a partial
+        // extension and an abbreviation hit (`m̄-khíng` under `mk`), and
+        // duplicate-Hanji accent/variant readings would otherwise burn slots
+        // inside the cap before Step 5 collapses them. The §34 literal is
         // prepended later by the dispatch caller.
         if let Some(ctx) = lex_ctx.as_ref() {
             if let Some(query) = crate::shadow::abbrev_query(raw, mode) {
@@ -829,7 +839,14 @@ pub(crate) fn assemble_candidates(
                     mode,
                 );
                 retain_absent_from(&candidates, &mut abbrev);
-                abbrev.truncate(PARTIAL_PREFIX_OUTPUT_CAP);
+                if dedupe_commit_hanji {
+                    dedupe_same_commit_hanji(&mut abbrev);
+                }
+                truncate_abbrev_stratified(
+                    &mut abbrev,
+                    ABBREV_OUTPUT_CAP,
+                    ABBREV_PER_SYLLABLE_FLOOR,
+                );
                 appended_blocks |= !abbrev.is_empty();
                 candidates.extend(abbrev);
             }
@@ -1086,4 +1103,176 @@ pub(crate) fn assemble_candidates(
     .unwrap_or_default()
     // Step 6 (wrap into `ContinuousResponse` via `raw_to_proto_candidate`
     // + `with_continuous`) stays in `requests::handle_fetch_at_pos`.
+}
+
+/// Truncate a `CandidateSortKey`-ordered abbreviation pool to `cap` while
+/// reserving up to `per_syllable_floor` slots per distinct `syllable_count`
+/// when multiple syllable counts compete (e.g. `phs` = 2-syllable `ph…-s…`
+/// vs 3-syllable `p…-h…-s…`). Preserves the input `CandidateSortKey` order.
+fn truncate_abbrev_stratified(
+    abbrev: &mut Vec<RawCandidate>,
+    cap: usize,
+    per_syllable_floor: usize,
+) {
+    if abbrev.len() <= cap {
+        return;
+    }
+    let mut seen_syll = [false; 256];
+    let mut distinct_counts = 0usize;
+    for cand in abbrev.iter() {
+        let slot = &mut seen_syll[cand.syllable_count as usize];
+        if !*slot {
+            *slot = true;
+            distinct_counts += 1;
+        }
+    }
+    if distinct_counts <= 1 || per_syllable_floor == 0 {
+        abbrev.truncate(cap);
+        return;
+    }
+    let floor = per_syllable_floor.min(cap / distinct_counts);
+    let mut keep = vec![false; abbrev.len()];
+    let mut per_syll_kept = [0usize; 256];
+    let mut kept_total = 0usize;
+    for (idx, cand) in abbrev.iter().enumerate() {
+        let count = &mut per_syll_kept[cand.syllable_count as usize];
+        if *count < floor {
+            *count += 1;
+            keep[idx] = true;
+            kept_total += 1;
+        }
+    }
+    for flag in &mut keep {
+        if kept_total >= cap {
+            break;
+        }
+        if !*flag {
+            *flag = true;
+            kept_total += 1;
+        }
+    }
+    let mut iter = keep.into_iter();
+    abbrev.retain(|_| iter.next().unwrap_or(false));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use lexicon::COVERAGE_KIND_ABBREV;
+
+    fn abbrev_cand(syllable_count: u8, tag: &str) -> RawCandidate {
+        RawCandidate {
+            rowid: NO_ROWID,
+            consumed_span: (0, 3),
+            syllable_count,
+            display_text: tag.to_owned(),
+            roman: tag.to_owned(),
+            hanji: Some(tag.to_owned()),
+            canonical_tl: tag.to_owned(),
+            score: 0.0,
+            frequency: 0,
+            walker_cost: WALKER_COST_UNPRICED,
+            bitmask: 0,
+            user_weight: 0.0,
+            context_rank: ranking::CONTEXT_RANK_NONE,
+            coverage_kind: COVERAGE_KIND_ABBREV,
+            is_custom: false,
+        }
+    }
+
+    #[test]
+    fn truncate_abbrev_stratified_is_noop_within_cap() {
+        let mut cands = vec![abbrev_cand(2, "a"), abbrev_cand(3, "b")];
+        truncate_abbrev_stratified(&mut cands, 5, 8);
+        assert_eq!(cands.len(), 2);
+    }
+
+    #[test]
+    fn truncate_abbrev_stratified_matches_truncate_for_single_syllable_count() {
+        let mut cands: Vec<RawCandidate> =
+            (0..40).map(|i| abbrev_cand(2, &format!("w{i}"))).collect();
+        truncate_abbrev_stratified(&mut cands, 30, 8);
+        let tags: Vec<&str> = cands.iter().map(|c| c.display_text.as_str()).collect();
+        let expected: Vec<String> = (0..30).map(|i| format!("w{i}")).collect();
+        assert_eq!(
+            tags,
+            expected.iter().map(String::as_str).collect::<Vec<_>>()
+        );
+    }
+
+    #[test]
+    fn truncate_abbrev_stratified_keeps_minority_syllables_and_preserves_order() {
+        // 55 2-syllable items followed by 4 3-syllable items, cap=30, floor=8:
+        // all 4 3-syllable items + top 26 2-syllable items stay, in input order.
+        let mut cands: Vec<RawCandidate> = (0..55)
+            .map(|i| abbrev_cand(2, &format!("s2_{i}")))
+            .chain((0..4).map(|i| abbrev_cand(3, &format!("s3_{i}"))))
+            .collect();
+        truncate_abbrev_stratified(&mut cands, 30, 8);
+        assert_eq!(cands.len(), 30);
+        let s2: Vec<&str> = cands
+            .iter()
+            .filter(|c| c.syllable_count == 2)
+            .map(|c| c.display_text.as_str())
+            .collect();
+        let s3: Vec<&str> = cands
+            .iter()
+            .filter(|c| c.syllable_count == 3)
+            .map(|c| c.display_text.as_str())
+            .collect();
+        let expected_s2: Vec<String> = (0..26).map(|i| format!("s2_{i}")).collect();
+        assert_eq!(
+            s2,
+            expected_s2.iter().map(String::as_str).collect::<Vec<_>>()
+        );
+        assert_eq!(s3, vec!["s3_0", "s3_1", "s3_2", "s3_3"]);
+        // Input order: s2_0..s2_25 stay before s3_0..s3_3.
+        assert_eq!(cands[25].display_text, "s2_25");
+        assert_eq!(cands[26].display_text, "s3_0");
+    }
+
+    #[test]
+    fn truncate_abbrev_stratified_caps_minority_at_floor_when_pool_overflows() {
+        // 40 2-syllable items then 12 3-syllable items (with one 3-syllable item
+        // already in slot 5 ahead of the rest), cap=30, floor=8:
+        // keeps top 8 3-syllable items + top 22 2-syllable items in exact order.
+        let mut cands: Vec<RawCandidate> = (0..5)
+            .map(|i| abbrev_cand(2, &format!("s2_{i}")))
+            .chain([abbrev_cand(3, "s3_early")])
+            .chain((5..40).map(|i| abbrev_cand(2, &format!("s2_{i}"))))
+            .chain((1..12).map(|i| abbrev_cand(3, &format!("s3_{i}"))))
+            .collect();
+        truncate_abbrev_stratified(&mut cands, 30, 8);
+        assert_eq!(cands.len(), 30);
+        let s3: Vec<&str> = cands
+            .iter()
+            .filter(|c| c.syllable_count == 3)
+            .map(|c| c.display_text.as_str())
+            .collect();
+        assert_eq!(
+            s3,
+            vec!["s3_early", "s3_1", "s3_2", "s3_3", "s3_4", "s3_5", "s3_6", "s3_7"]
+        );
+        assert_eq!(cands.iter().filter(|c| c.syllable_count == 2).count(), 22);
+        assert_eq!(cands[5].display_text, "s3_early");
+        assert_eq!(cands[22].display_text, "s2_21");
+        assert_eq!(cands[23].display_text, "s3_1");
+    }
+
+    #[test]
+    fn truncate_abbrev_stratified_clamps_floor_when_many_syllable_counts() {
+        // 5 distinct syllable counts × 4 items each = 20 items, cap=10, floor=8:
+        // floor clamps to 10 / 5 = 2 so output never exceeds cap=10.
+        let mut cands = Vec::new();
+        for syll in 2..=6 {
+            for i in 0..4 {
+                cands.push(abbrev_cand(syll, &format!("s{syll}_{i}")));
+            }
+        }
+        truncate_abbrev_stratified(&mut cands, 10, 8);
+        assert_eq!(cands.len(), 10);
+        for syll in 2..=6 {
+            assert_eq!(cands.iter().filter(|c| c.syllable_count == syll).count(), 2);
+        }
+    }
 }

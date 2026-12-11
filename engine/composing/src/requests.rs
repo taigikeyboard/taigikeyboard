@@ -292,6 +292,29 @@ fn handle_fetch_at_pos(
     )
 }
 
+/// Whether the open continuous composition's current listed buffer triggers a
+/// whole-buffer abbreviation query that has at least one exact match in the
+/// installed dictionary's `*-abbrev:` index. Used by `dispatch::fetch` to avoid
+/// loading `abbrev_count > 0` frequency rows for ordinary syllabic buffers.
+pub fn has_dictionary_abbrev_hits(engine: &Engine, config: &AppConfig) -> bool {
+    let Some(ListingBuffer { listed, mode, .. }) = listing_buffer(engine, config) else {
+        return false;
+    };
+    if listed.is_empty() || is_hanji(&listed) {
+        return false;
+    }
+    let Some(query) = crate::shadow::abbrev_query(&listed, mode) else {
+        return false;
+    };
+    lexicon::EngineHandle::with_state(|state| {
+        Ok(state
+            .prefix_index
+            .as_ref()
+            .is_some_and(|index| index.has_exact(&query.fst_key)))
+    })
+    .unwrap_or(false)
+}
+
 /// The toneless body of every edge of the sentence walk a fetch of `engine`
 /// makes now, and the mode they are keyed in — what the dispatch layer reads
 /// the custom words and learned phrases filed inside the buffer with

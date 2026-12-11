@@ -31,12 +31,11 @@ pub(super) type PartialPrefixFetch =
 /// makes the emitter mode-aware so POJ partial-prefix keys land in the
 /// `poj:` family rather than folding through the TL chain.
 ///
-/// `fetch`: the empty-keys branch passes the bounded
-/// [`fetch_partial_prefix_candidates`] (no FULL block to exclude against).
-/// v3.5.9 Step 4b passes [`fetch_partial_prefix_candidates_unbounded`]: it
-/// applies its FULL-block exclude on the un-truncated pool, then truncates
-/// itself — addresses Codex PR #351 r3321758666 (exact-key homophones
-/// would otherwise eat the entire output cap before the dedupe ran).
+/// `fetch`: the empty-keys branch (Step 2a) and Step 4b both pass
+/// [`fetch_partial_prefix_candidates_unbounded`] so visible-Hanji dedupe and
+/// FULL-block exclusion run before [`lexicon::PARTIAL_PREFIX_OUTPUT_CAP`]
+/// truncation (Codex PR #351 r3321758666); the TPS bare-nasal merge passes
+/// bounded [`fetch_partial_prefix_candidates`].
 ///
 /// [`fetch_partial_prefix_candidates`]: lexicon::fetch_partial_prefix_candidates
 /// [`fetch_partial_prefix_candidates_unbounded`]: lexicon::fetch_partial_prefix_candidates_unbounded
