@@ -1,7 +1,11 @@
 //! Production-lexicon regression tests for hyphenated TL/POJ abbreviations
 //! (`docs/architecture/behavioral-invariants.md` §46, issue #1352).
 
-use crate::common::{config, fetch_cells, production_lexicon_ready, Cell, Fetch};
+use std::collections::HashSet;
+
+use crate::common::{
+    config, default_source_toggles, fetch_cells, production_lexicon_ready, Cell, Fetch,
+};
 
 fn fetch_tl(raw: &str) -> Vec<Cell> {
     fetch_cells(&config("tl"), raw, Fetch::default())
@@ -243,4 +247,156 @@ fn mixed_style_partial_hyphenation_on_production_lexicon() {
     assert!(has_hanji(&ki_p, "基本"), "{ki_p:?}");
     assert!(!has_hanji(&ki_p, "教育部"), "{ki_p:?}");
     assert!(!has_hanji(&fetch_tl("k-ip"), "教育部"));
+}
+
+fn fresh_hanji_first_cfg(mode: &str, default_sources: bool) -> protos::engine::AppConfig {
+    protos::engine::AppConfig {
+        is_hanji_first: true,
+        candidate_display_mode: protos::engine::CandidateDisplayMode::SideBySide as i32,
+        dictionary_sources: default_sources.then(default_source_toggles),
+        ..config(mode)
+    }
+}
+
+fn no_literal_fetch() -> Fetch {
+    Fetch {
+        literal_roman_candidate_disabled: true,
+        ..Fetch::default()
+    }
+}
+
+fn assert_no_duplicate_hanji(cells: &[Cell], label: &str) {
+    let mut seen = HashSet::new();
+    for cell in cells {
+        if let Some(hanji) = cell.0.as_deref().filter(|h| !h.is_empty()) {
+            assert!(
+                seen.insert(hanji),
+                "{label}: duplicate visible Hanji {hanji:?} in {cells:?}"
+            );
+        }
+    }
+}
+
+#[test]
+fn bare_tsm_and_phs_surface_three_syllable_targets_cold_start() {
+    if !production_lexicon_ready() {
+        eprintln!("production artifacts absent — run `make dict`; skipping.");
+        return;
+    }
+
+    // 1. Default fresh-install sources (Hanji-first Side-by-Side, no brackets, no literal):
+    //    `tsm` surfaces 帶身命 behind 這馬, POJ `tsm` surfaces 帶身命 at slot 0,
+    //    `phs` fills past PARTIAL_PREFIX_OUTPUT_CAP to surface 放風聲 behind 博士/拍算/歹勢,
+    //    POJ `phs` renders `pàng-hong-siaⁿ`, and `tsh` includes 董事會 alongside 政府/做伙.
+    let tl_default = fresh_hanji_first_cfg("tl", true);
+    let poj_default = fresh_hanji_first_cfg("poj", true);
+
+    let tsm_tl = fetch_cells(&tl_default, "tsm", no_literal_fetch());
+    assert_no_duplicate_hanji(&tsm_tl, "tl default tsm");
+    let this_now = tsm_tl
+        .iter()
+        .position(|c| c.0.as_deref() == Some("這馬"))
+        .unwrap_or_else(|| panic!("tl default `tsm` missing 這馬: {tsm_tl:?}"));
+    let tai_sin_mia = tsm_tl
+        .iter()
+        .position(|c| c.0.as_deref() == Some("帶身命") && c.3 == "tài-sin-miā")
+        .unwrap_or_else(|| panic!("tl default `tsm` missing 帶身命: {tsm_tl:?}"));
+    assert!(this_now < tai_sin_mia, "{tsm_tl:?}");
+
+    let tsm_poj = fetch_cells(&poj_default, "tsm", no_literal_fetch());
+    assert_no_duplicate_hanji(&tsm_poj, "poj default tsm");
+    assert_eq!(
+        tsm_poj.first().map(|c| (c.0.as_deref(), c.3.as_str())),
+        Some((Some("帶身命"), "tài-sin-miā")),
+        "{tsm_poj:?}"
+    );
+
+    let phs_tl = fetch_cells(&tl_default, "phs", no_literal_fetch());
+    assert_no_duplicate_hanji(&phs_tl, "tl default phs");
+    assert!(
+        phs_tl.len() > lexicon::PARTIAL_PREFIX_OUTPUT_CAP
+            && phs_tl.len() <= lexicon::ABBREV_OUTPUT_CAP,
+        "expected len in ({}, {}], got {}: {phs_tl:?}",
+        lexicon::PARTIAL_PREFIX_OUTPUT_CAP,
+        lexicon::ABBREV_OUTPUT_CAP,
+        phs_tl.len()
+    );
+    let pang_hong_siann = phs_tl
+        .iter()
+        .position(|c| c.0.as_deref() == Some("放風聲") && c.3 == "pàng-hong-siann")
+        .unwrap_or_else(|| panic!("tl default `phs` missing 放風聲: {phs_tl:?}"));
+    for top2 in ["博士", "拍算", "歹勢"] {
+        let pos = phs_tl
+            .iter()
+            .position(|c| c.0.as_deref() == Some(top2))
+            .unwrap_or_else(|| panic!("tl default `phs` missing {top2}: {phs_tl:?}"));
+        assert!(
+            pos < pang_hong_siann,
+            "{top2} ({pos}) vs 放風聲 ({pang_hong_siann})"
+        );
+    }
+
+    let phs_poj = fetch_cells(&poj_default, "phs", no_literal_fetch());
+    assert_no_duplicate_hanji(&phs_poj, "poj default phs");
+    assert!(
+        phs_poj.iter().any(|c| c.0.as_deref() == Some("放風聲")
+            && c.1 == "pàng-hong-sia\u{207f}"
+            && c.3 == "pàng-hong-siann"),
+        "poj default `phs` missing 放風聲: {phs_poj:?}"
+    );
+
+    let tsh_tl = fetch_cells(&tl_default, "tsh", no_literal_fetch());
+    assert_no_duplicate_hanji(&tsh_tl, "tl default tsh");
+    assert!(
+        has_hanji(&tsh_tl, "中選會")
+            && has_hanji(&tsh_tl, "大細漢")
+            && has_hanji(&tsh_tl, "政府")
+            && has_hanji(&tsh_tl, "做伙"),
+        "tl default `tsh` must surface 3-syllable 中選會/大細漢 alongside 政府 and 做伙: {tsh_tl:?}"
+    );
+
+    // 2. All sources enabled (`dictionary_sources: None`): stratified cap + pre-dedupe keep
+    //    both 帶身命 (`tsm`) and 放風聲 (`phs`, TL & POJ) within the full `ABBREV_OUTPUT_CAP` list,
+    //    and `tsh` includes 董事會 alongside 政府 and 做伙.
+    let tl_all = fresh_hanji_first_cfg("tl", false);
+    let poj_all = fresh_hanji_first_cfg("poj", false);
+
+    let tsm_tl_all = fetch_cells(&tl_all, "tsm", no_literal_fetch());
+    assert_no_duplicate_hanji(&tsm_tl_all, "tl all tsm");
+    assert_eq!(tsm_tl_all.len(), lexicon::ABBREV_OUTPUT_CAP);
+    assert!(
+        tsm_tl_all
+            .iter()
+            .any(|c| c.0.as_deref() == Some("帶身命") && c.3 == "tài-sin-miā"),
+        "tl all `tsm` missing 帶身命: {tsm_tl_all:?}"
+    );
+
+    let phs_tl_all = fetch_cells(&tl_all, "phs", no_literal_fetch());
+    assert_no_duplicate_hanji(&phs_tl_all, "tl all phs");
+    assert_eq!(phs_tl_all.len(), lexicon::ABBREV_OUTPUT_CAP);
+    assert!(
+        phs_tl_all
+            .iter()
+            .any(|c| c.0.as_deref() == Some("放風聲") && c.3 == "pàng-hong-siann"),
+        "tl all `phs` missing 放風聲: {phs_tl_all:?}"
+    );
+
+    let phs_poj_all = fetch_cells(&poj_all, "phs", no_literal_fetch());
+    assert_no_duplicate_hanji(&phs_poj_all, "poj all phs");
+    assert_eq!(phs_poj_all.len(), lexicon::ABBREV_OUTPUT_CAP);
+    assert!(
+        phs_poj_all.iter().any(|c| c.0.as_deref() == Some("放風聲")
+            && c.1 == "pàng-hong-sia\u{207f}"
+            && c.3 == "pàng-hong-siann"),
+        "poj all `phs` missing 放風聲: {phs_poj_all:?}"
+    );
+
+    let tsh_tl_all = fetch_cells(&tl_all, "tsh", no_literal_fetch());
+    assert_no_duplicate_hanji(&tsh_tl_all, "tl all tsh");
+    assert!(
+        has_hanji(&tsh_tl_all, "董事會")
+            && has_hanji(&tsh_tl_all, "政府")
+            && has_hanji(&tsh_tl_all, "做伙"),
+        "tl all `tsh` must surface 董事會 alongside 政府 and 做伙: {tsh_tl_all:?}"
+    );
 }
