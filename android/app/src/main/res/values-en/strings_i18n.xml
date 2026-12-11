@@ -214,6 +214,7 @@
     <string name="i18n_settings_candidateDisplayModeCombined">Hanji with Romanization</string>
     <string name="i18n_settings_candidateDisplayModeRomanOnly">Romanization Only</string>
     <string name="i18n_settings_outputBothScripts">Annotate in Brackets</string>
+    <string name="i18n_settings_outputBothScriptsHelp">Turn on Annotate in Brackets to enter Hanji and romanization together, like 台語 (Tâi-gí).</string>
     <string name="i18n_settings_syllableSeparator">Syllable Separator</string>
     <string name="i18n_settings_syllableSeparatorSpace">Space</string>
     <string name="i18n_settings_syllableSeparatorNone">None</string>
@@ -222,6 +223,7 @@
     <string name="i18n_settings_literalRomanCandidateInfo">Shows what you typed in the first slot of the candidate bar; tap it or press Enter to commit. When off, only Enter commits it.</string>
     <string name="i18n_settings_autoCapitalization">Auto-Capitalization</string>
     <string name="i18n_settings_autoSpace">Auto-Space</string>
+    <string name="i18n_settings_autoSpaceHelp">Turn on Auto-Space to add a space after romanization automatically.</string>
     <string name="i18n_settings_keyboardSectionTitle">Keyboard</string>
     <string name="i18n_settings_toolbarAutoCollapse">Collapse Toolbar After Selection</string>
     <string name="i18n_settings_toolbarAutoCollapseInfo">Gives the keyboard more room.</string>

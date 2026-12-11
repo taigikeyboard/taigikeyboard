@@ -3566,7 +3566,7 @@
       }
     },
     "i18n_settings_autoSpaceHelp": {
-      "comment": "Help text for the iOS Auto-Space toggle.",
+      "comment": "Help text for the Auto-Space toggle in mobile settings.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -4124,7 +4124,7 @@
       }
     },
     "i18n_settings_outputBothScriptsHelp": {
-      "comment": "Help text for the iOS Annotate in Brackets toggle.",
+      "comment": "Help text for the Annotate in Brackets toggle in mobile settings.",
       "extractionState": "manual",
       "localizations": {
         "en": {

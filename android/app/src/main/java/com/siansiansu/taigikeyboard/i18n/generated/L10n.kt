@@ -426,6 +426,8 @@ object L10n {
         @Composable get() = stringRes(StringKey.SETTINGS_CANDIDATE_DISPLAY_MODE_ROMAN_ONLY)
     val settingsOutputBothScripts: String
         @Composable get() = stringRes(StringKey.SETTINGS_OUTPUT_BOTH_SCRIPTS)
+    val settingsOutputBothScriptsHelp: String
+        @Composable get() = stringRes(StringKey.SETTINGS_OUTPUT_BOTH_SCRIPTS_HELP)
     val settingsSyllableSeparator: String
         @Composable get() = stringRes(StringKey.SETTINGS_SYLLABLE_SEPARATOR)
     val settingsSyllableSeparatorSpace: String
@@ -442,6 +444,8 @@ object L10n {
         @Composable get() = stringRes(StringKey.SETTINGS_AUTO_CAPITALIZATION)
     val settingsAutoSpace: String
         @Composable get() = stringRes(StringKey.SETTINGS_AUTO_SPACE)
+    val settingsAutoSpaceHelp: String
+        @Composable get() = stringRes(StringKey.SETTINGS_AUTO_SPACE_HELP)
     val settingsKeyboardSectionTitle: String
         @Composable get() = stringRes(StringKey.SETTINGS_KEYBOARD_SECTION_TITLE)
     val settingsToolbarAutoCollapse: String

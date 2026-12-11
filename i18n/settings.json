@@ -87,8 +87,8 @@
       "values": { "hanji": "漢字佮羅馬字做伙送出，像台語 (Tâi-gí)。", "tailo": "Hàn-jī kah lô-má-jī tsò-hué sàng-tshut, tshiūnn 台語 (Tâi-gí).", "poj": "Hàn-jī kah lô-má-jī chò-hóe sàng-chhut, chhiūⁿ 台語 (Tâi-gí).", "en": "Commits Hanji and romanization together, e.g. 台語 (Tâi-gí).", "ja": "漢字とローマ字を一緒に確定します（例：台語 (Tâi-gí)）。" }
     },
     "outputBothScriptsHelp": {
-      "comment": "Help text for the iOS Annotate in Brackets toggle.",
-      "scope": { "platforms": ["ios"], "surfaces": ["host"] },
+      "comment": "Help text for the Annotate in Brackets toggle in mobile settings.",
+      "scope": { "platforms": ["android", "ios"], "surfaces": ["host"] },
       "values": { "hanji": "拍開「括號標註」，漢字佮羅馬字會做伙送出，像台語 (Tâi-gí)。", "tailo": "Phah-khui “Kuat-hō phiau-tsù”, hàn-jī kah lô-má-jī ē tsò-hué sàng-tshut, tshiūnn 台語 (Tâi-gí).", "poj": "Phah-khui “Koat-hō phiau-chù”, hàn-jī kah lô-má-jī ē chò-hóe sàng-chhut, chhiūⁿ 台語 (Tâi-gí).", "en": "Turn on Annotate in Brackets to enter Hanji and romanization together, like 台語 (Tâi-gí).", "ja": "「括弧で併記」をオンにすると、漢字とローマ字を一緒に入力します。例：台語 (Tâi-gí)。" }
     },
     "inputScript": {
@@ -202,8 +202,8 @@
       "values": { "hanji": "送出羅馬字了後自動加空格。", "tailo": "Sàng-tshut lô-má-jī liáu-āu tsū-tōng ka khang-keh.", "poj": "Sàng-chhut lô-má-jī liáu-āu chū-tōng ka khang-keh.", "en": "Automatically inserts a space after committing romanization.", "ja": "ローマ字の確定後に自動でスペースを入れます。" }
     },
     "autoSpaceHelp": {
-      "comment": "Help text for the iOS Auto-Space toggle.",
-      "scope": { "platforms": ["ios"], "surfaces": ["host"] },
+      "comment": "Help text for the Auto-Space toggle in mobile settings.",
+      "scope": { "platforms": ["android", "ios"], "surfaces": ["host"] },
       "values": { "hanji": "拍開「自動插入空白」，送出羅馬字了後會自動加空格。", "tailo": "Phah-khui “Tsū-tōng tshah-ji̍p khàng-pe̍h”, sàng-tshut lô-má-jī liáu-āu ē tsū-tōng ka khang-keh.", "poj": "Phah-khui “Chū-tōng chhah-ji̍p khàng-pe̍h”, sàng-chhut lô-má-jī liáu-āu ē chū-tōng ka khang-keh.", "en": "Turn on Auto-Space to add a space after romanization automatically.", "ja": "「自動スペース」をオンにすると、ローマ字の後に自動でスペースが入ります。" }
     },
     "keyboardSectionTitle": {

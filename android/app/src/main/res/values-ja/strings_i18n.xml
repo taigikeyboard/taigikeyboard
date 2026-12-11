@@ -214,6 +214,7 @@
     <string name="i18n_settings_candidateDisplayModeCombined">漢字＋ローマ字</string>
     <string name="i18n_settings_candidateDisplayModeRomanOnly">ローマ字のみ</string>
     <string name="i18n_settings_outputBothScripts">括弧で併記</string>
+    <string name="i18n_settings_outputBothScriptsHelp">「括弧で併記」をオンにすると、漢字とローマ字を一緒に入力します。例：台語 (Tâi-gí)。</string>
     <string name="i18n_settings_syllableSeparator">音節の区切り</string>
     <string name="i18n_settings_syllableSeparatorSpace">スペース</string>
     <string name="i18n_settings_syllableSeparatorNone">なし</string>
@@ -222,6 +223,7 @@
     <string name="i18n_settings_literalRomanCandidateInfo">入力したローマ字を候補バーの先頭に表示し、タップか Enter で確定できます。オフの場合は Enter でのみ確定できます。</string>
     <string name="i18n_settings_autoCapitalization">自動大文字化</string>
     <string name="i18n_settings_autoSpace">自動スペース</string>
+    <string name="i18n_settings_autoSpaceHelp">「自動スペース」をオンにすると、ローマ字の後に自動でスペースが入ります。</string>
     <string name="i18n_settings_keyboardSectionTitle">キーボード</string>
     <string name="i18n_settings_toolbarAutoCollapse">候補選択後にツールバーを折りたたむ</string>
     <string name="i18n_settings_toolbarAutoCollapseInfo">キーボードの表示領域が広くなります。</string>
