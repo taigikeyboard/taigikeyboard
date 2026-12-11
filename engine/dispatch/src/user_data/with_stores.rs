@@ -187,6 +187,30 @@ impl UserRowSource for StoredRows<'_> {
             .map(|row| (row.next, row.next_tl))
             .collect()
     }
+
+    fn abbreviation_frequency(&self) -> FrequencyMap {
+        self.stores
+            .frequency
+            .abbreviation_rows()
+            .into_iter()
+            .flatten()
+            .map(abbreviation_frequency_entry)
+            .collect()
+    }
+}
+
+/// Pass 1 abbreviation seed: keeps only `abbrev_count` and
+/// `abbrev_last_used_ms` (`count = 0`, `last_used_ms = 0`) so Step 4c can lift
+/// previously picked abbreviation words without biasing any reading or
+/// walker-edge candidate.
+fn abbreviation_frequency_entry(row: FrequencyRow) -> (String, String, FrequencyData) {
+    let data = FrequencyData {
+        count: 0,
+        last_used_ms: 0,
+        abbrev_count: ranked_count(row.abbrev_count),
+        abbrev_last_used_ms: row.abbrev_last_used_ms,
+    };
+    (row.word, row.tl, data)
 }
 
 /// A stored row as the `(word, canonical TL)`-keyed entry ranking reads:
