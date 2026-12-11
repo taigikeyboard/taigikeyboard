@@ -803,21 +803,21 @@ pub(crate) fn assemble_candidates(
         };
         // ---- Step 4c: whole-buffer abbreviation lookup (both branches).
         //
-        // `ss` → 鎖匙 `só-sî`, TPS `ㄙㄒ` → 鎖匙 (§46). The gate is the
-        // buffer's shape (`shadow::abbrev_query_key`), not "no exact keys":
-        // `mk` has the left-anchored syllable `m` and is still the
-        // abbreviation of 物件. Hits carry `COVERAGE_KIND_ABBREV`, which
-        // `CandidateSortKey` ranks below PARTIAL within a tier (Step 4d) —
-        // for a valid onset like `ts` the single-syllable partial hits stay
-        // ahead and the abbreviated words trail them; a whole-input
-        // abbreviation leads front-segment rows (`mk` 物件 before `m` 毋). Same recase → exclude → truncate
-        // order as Step 4b: a row can be both a partial extension and an
-        // abbreviation hit (`m̄-khíng` under `mk`), and truncating before
-        // the exclude would lose real candidates to the duplicates cut.
-        // The §34 literal is prepended later by the dispatch caller.
+        // `ss` / `s-s` → 鎖匙 `só-sî`, `k-i-p` → 教育部 `kàu-io̍k-pōo`,
+        // TPS `ㄙㄒ` → 鎖匙 (§46). The gate is the buffer's shape
+        // (`shadow::abbrev_query`), not "no exact keys": `mk` has the
+        // left-anchored syllable `m` and is still the abbreviation of 物件.
+        // Hits carry `COVERAGE_KIND_ABBREV`, which `CandidateSortKey` ranks
+        // below PARTIAL within a tier (Step 4d) — for a valid onset like `ts`
+        // the single-syllable partial hits stay ahead and the abbreviated
+        // words trail them; a whole-input abbreviation leads front-segment rows
+        // (`mk` 物件 before `m` 毋). Same recase → exclude → truncate order as
+        // Step 4b: a row can be both a partial extension and an abbreviation
+        // hit (`m̄-khíng` under `mk`), and truncating before the exclude would
+        // lose real candidates to the duplicates cut. The §34 literal is
+        // prepended later by the dispatch caller.
         if let Some(ctx) = lex_ctx.as_ref() {
-            if let Some(key) = crate::shadow::abbrev_query_key(raw, mode) {
-                let query = lexicon::AbbrevQuery::unhyphenated(key);
+            if let Some(query) = crate::shadow::abbrev_query(raw, mode) {
                 let mut abbrev = lexicon::fetch_abbrev_candidates(&query, raw_len, ctx);
                 recase_all(&mut abbrev, raw);
                 apply_hanji_display(
@@ -921,10 +921,13 @@ pub(crate) fn assemble_candidates(
         // typed (`phonetics::api::render_typed_separators`). `roman` only:
         // `display_text` / `canonical_tl` keep the record's form, so the
         // `(hanji, canonical_tl)` identity never forks on a typed
-        // separator. Every row is left-anchored at 0 (span-local keys and
-        // the walker alike), so the whole shadow is each row's typed
-        // body. Before the POJ render (same `-` / space tokens) and before
-        // the rendered dedupe; TL / POJ short-circuit (the walk itself
+        // separator. Every phonetic row is left-anchored at 0 (span-local
+        // keys and the walker alike), so the whole shadow is each row's typed
+        // body. Skip `COVERAGE_KIND_ABBREV` rows so hyphenated abbreviations
+        // whose leading units happen to phonetically align (`m-ts` on
+        // `m̄--tsai`) preserve the reading's own `-` / `--` / space
+        // separators. Before the POJ render (same `-` / space tokens) and
+        // before the rendered dedupe; TL / POJ short-circuit (the walk itself
         // refuses TPS / English).
         if let Some(continuous_keys) = continuous_keys
             .as_ref()
@@ -932,8 +935,11 @@ pub(crate) fn assemble_candidates(
             .filter(|_| matches!(mode, phonetics::InputMode::Tl | phonetics::InputMode::Poj))
         {
             for cand in &mut candidates {
-                // A one-token roman has no separator to rewrite.
-                if !cand.roman.contains(['-', ' ']) {
+                // Skip abbreviations (they keep their reading's separators) and
+                // one-token romans (nothing to rewrite).
+                if cand.coverage_kind == lexicon::COVERAGE_KIND_ABBREV
+                    || !cand.roman.contains(['-', ' '])
+                {
                     continue;
                 }
                 if let Some(roman) = phonetics::api::render_typed_separators(

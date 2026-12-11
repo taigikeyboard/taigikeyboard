@@ -3,7 +3,10 @@
 
 use std::collections::HashSet;
 
-use lexicon::{ConsumedSpan, SyllableInventory, TonePin, TpsClose, TpsCloseKind, TypedBoundary};
+use lexicon::{
+    AbbrevLeadingBoundary, AbbrevQuery, AbbrevSegment, AbbrevSegments, ConsumedSpan,
+    SyllableInventory, TonePin, TpsClose, TpsCloseKind, TypedBoundary,
+};
 use phonetics::{InputMode, KeyFamily};
 
 use crate::lattice::Lattice;
@@ -1027,43 +1030,115 @@ pub(crate) fn build_partial_prefix_key(
     Some(((0u32, raw.len() as u32), key))
 }
 
-/// Whole-buffer abbreviation query key (`tl-abbrev:ss`, `tps-abbrev:ㄙㄒ`)
-/// for [`lexicon::fetch_abbrev_candidates`], or `None` when the buffer
-/// cannot be an abbreviation — `behavioral-invariants.md` §46.
+/// Whole-buffer abbreviation query (`tl-abbrev:ss`, `tl-abbrev:kip` for
+/// `k-i-p`, `tl-abbrev:nghk` for `ng-hk`, `tps-abbrev:ㄙㄒ`) for
+/// [`lexicon::fetch_abbrev_candidates`], or `None` when the buffer cannot be an
+/// abbreviation — `behavioral-invariants.md` §46.
 ///
-/// An abbreviation is one leading spelling unit per syllable (one glyph in
-/// TPS, one to three letters in TL / POJ), so the buffer must be ≥ 2
-/// glyphs of letter material only: TL / POJ ASCII letters (vowels included —
-/// a zero-initial syllable abbreviates to its first vowel, 紅嬰仔 `aea`),
-/// TPS initial / vowel glyphs (`is_tps_char`, no tone mark). A digit, tone
-/// mark, hyphen or space disqualifies the buffer, so no [`TonePin`] or
-/// barrier ever applies to this path. English has no abbreviation family.
-/// Whether the buffer IS an abbreviation is decided by the index, not by
-/// shape: the `*-abbrev:` family holds nothing else, and a buffer that is
-/// also a reading (`ai` 愛 / 阿姨) simply gets both — the syllabic block
-/// first, the abbreviation block after it.
-///
-/// Runs every keystroke; the per-char screen rejects before allocating.
-pub(crate) fn abbrev_query_key(raw: &str, mode: InputMode) -> Option<String> {
-    if raw.chars().count() < 2 {
+/// Accepts:
+/// - **TL / POJ unhyphenated** (with optional leading `-` / `--`+): `>= 2`
+///   ASCII letters after any leading hyphens (`ss`, `--khl`, `-tkh`).
+/// - **TL / POJ hyphenated** (with optional leading `-` / `--`+): `>= 2`
+///   ASCII-alphabetic chunks separated by `-` or `--`+ where each chunk is
+///   either a single leading unit ([`phonetics::is_abbrev_leading_unit`],
+///   pinned to 1 syllable) or a non-syllable multi-unit cluster
+///   (`!phonetics::is_valid_syllable`, spanning `>= 2` syllables) — e.g.
+///   `k-i-p`, `ts-h`, `t-s-h`, `ng-hk`, `t-sh`, `k--khl`, `g-btsp`, `--kh-l`.
+///   Rejects trailing `-`, digits, spaces, and chunks that spell valid
+///   syllables (`si-k`, `li-k`, `ki-p`, `k-ip`, `kau-i-p`, `k-iok-p`, `k-i-poo`).
+/// - **TPS**: `>= 2` Bopomofo glyphs (`is_tps_char`, no tone mark / separator).
+/// - **English**: always `None`.
+pub(crate) fn abbrev_query(raw: &str, mode: InputMode) -> Option<AbbrevQuery> {
+    match mode {
+        InputMode::Tl | InputMode::Poj => tl_poj_abbrev_query(raw, mode),
+        InputMode::Tps => {
+            if raw.chars().count() < 2
+                || !raw
+                    .chars()
+                    .all(|c| phonetics::is_tps_char(c) && !phonetics::is_tps_tone_mark(c))
+            {
+                return None;
+            }
+            let key = format!(
+                "{}{}",
+                KeyFamily::for_input_mode(mode).prefix(),
+                lookup_form(raw)
+            );
+            phonetics::abbrev_family_key(&key).map(AbbrevQuery::unhyphenated)
+        }
+        InputMode::English => None,
+    }
+}
+
+fn tl_poj_abbrev_query(raw: &str, mode: InputMode) -> Option<AbbrevQuery> {
+    let leading_hyphens = raw.bytes().take_while(|&b| b == b'-').count();
+    let rest = &raw[leading_hyphens..];
+    if rest.is_empty() || rest.ends_with('-') {
         return None;
     }
-    let shaped = match mode {
-        InputMode::Tl | InputMode::Poj => raw.chars().all(|c| c.is_ascii_alphabetic()),
-        InputMode::Tps => raw
-            .chars()
-            .all(|c| phonetics::is_tps_char(c) && !phonetics::is_tps_tone_mark(c)),
-        InputMode::English => false,
+    let leading = match leading_hyphens {
+        0 => AbbrevLeadingBoundary::Absent,
+        1 => AbbrevLeadingBoundary::Plain,
+        _ => AbbrevLeadingBoundary::Khinsiann,
     };
-    if !shaped {
+    let prefix = KeyFamily::for_input_mode(mode).prefix();
+    if !rest.contains('-') {
+        if rest.len() < 2 || !rest.bytes().all(|b| b.is_ascii_alphabetic()) {
+            return None;
+        }
+        let body = rest.to_ascii_lowercase();
+        let fst_key = phonetics::abbrev_family_key(&format!("{prefix}{body}"))?;
+        return Some(AbbrevQuery {
+            fst_key,
+            leading,
+            segments: None,
+        });
+    }
+
+    let mut body = String::with_capacity(rest.len());
+    let mut parts: Vec<AbbrevSegment> = Vec::new();
+    let mut khinsiann_after: Vec<bool> = Vec::new();
+    let bytes = rest.as_bytes();
+    let mut pos = 0usize;
+    while pos < bytes.len() {
+        let seg_start = pos;
+        while pos < bytes.len() && bytes[pos] != b'-' {
+            pos += 1;
+        }
+        let seg = &rest[seg_start..pos];
+        if seg.is_empty() || !seg.bytes().all(|b| b.is_ascii_alphabetic()) {
+            return None;
+        }
+        let lower = seg.to_ascii_lowercase();
+        let part = if phonetics::is_abbrev_leading_unit(&lower) {
+            AbbrevSegment::Unit(lower.clone())
+        } else if !phonetics::is_valid_syllable(&lower) {
+            AbbrevSegment::Cluster(lower.clone())
+        } else {
+            return None;
+        };
+        body.push_str(&lower);
+        parts.push(part);
+        if pos < bytes.len() {
+            let run_start = pos;
+            while pos < bytes.len() && bytes[pos] == b'-' {
+                pos += 1;
+            }
+            khinsiann_after.push(pos - run_start >= 2);
+        }
+    }
+    if parts.len() < 2 {
         return None;
     }
-    let key = format!(
-        "{}{}",
-        KeyFamily::for_input_mode(mode).prefix(),
-        lookup_form(raw)
-    );
-    phonetics::abbrev_family_key(&key)
+    let fst_key = phonetics::abbrev_family_key(&format!("{prefix}{body}"))?;
+    Some(AbbrevQuery {
+        fst_key,
+        leading,
+        segments: Some(AbbrevSegments {
+            parts,
+            khinsiann_after,
+        }),
+    })
 }
 
 #[cfg(test)]
@@ -2119,9 +2194,9 @@ mod tests {
         );
     }
 
-    // `abbrev_query_key` — the whole-buffer abbreviation gate.
+    // `abbrev_query` — the whole-buffer abbreviation gate.
     #[test]
-    fn abbrev_query_key_accepts_letter_only_buffers_of_two_or_more() {
+    fn abbrev_query_accepts_unhyphenated_letter_only_buffers_of_two_or_more() {
         // trace: consonant acronyms, vowel-initial abbreviations (紅嬰仔
         // `aea`) and plain readings (`ai`, `tai`) all pass — the index
         // decides which of them are abbreviations.
@@ -2129,40 +2204,316 @@ mod tests {
             "ss", "tk", "mk", "ngs", "ts", "SS", "Tk", "aea", "iii", "ai", "tai",
         ] {
             assert_eq!(
-                abbrev_query_key(raw, InputMode::Tl).as_deref(),
-                Some(format!("tl-abbrev:{}", raw.to_lowercase()).as_str()),
+                abbrev_query(raw, InputMode::Tl),
+                Some(AbbrevQuery::unhyphenated(format!(
+                    "tl-abbrev:{}",
+                    raw.to_lowercase()
+                ))),
                 "{raw}"
             );
         }
         assert_eq!(
-            abbrev_query_key("chp", InputMode::Poj).as_deref(),
-            Some("poj-abbrev:chp")
+            abbrev_query("chp", InputMode::Poj),
+            Some(AbbrevQuery::unhyphenated("poj-abbrev:chp"))
         );
     }
 
     #[test]
-    fn abbrev_query_key_rejects_short_digit_and_separated_buffers() {
-        // trace: one glyph; a digit / hyphen / space; English mode.
-        for raw in ["s", "", "ss2", "s-s", "s s", "tai5"] {
-            assert_eq!(abbrev_query_key(raw, InputMode::Tl), None, "{raw:?}");
+    fn abbrev_query_accepts_hyphenated_leading_unit_sequences_and_leading_hyphens() {
+        use AbbrevSegment::{Cluster, Unit};
+        let unit = |s: &str| Unit(s.into());
+        let cluster = |s: &str| Cluster(s.into());
+
+        assert_eq!(
+            abbrev_query("k-i-p", InputMode::Tl),
+            Some(AbbrevQuery {
+                fst_key: "tl-abbrev:kip".into(),
+                leading: AbbrevLeadingBoundary::Absent,
+                segments: Some(AbbrevSegments {
+                    parts: vec![unit("k"), unit("i"), unit("p")],
+                    khinsiann_after: vec![false, false],
+                }),
+            })
+        );
+        assert_eq!(
+            abbrev_query("K-I-P", InputMode::Tl),
+            abbrev_query("k-i-p", InputMode::Tl)
+        );
+        assert_eq!(
+            abbrev_query("t-s-h", InputMode::Tl),
+            Some(AbbrevQuery {
+                fst_key: "tl-abbrev:tsh".into(),
+                leading: AbbrevLeadingBoundary::Absent,
+                segments: Some(AbbrevSegments {
+                    parts: vec![unit("t"), unit("s"), unit("h")],
+                    khinsiann_after: vec![false, false],
+                }),
+            })
+        );
+        assert_eq!(
+            abbrev_query("ts-h", InputMode::Tl),
+            Some(AbbrevQuery {
+                fst_key: "tl-abbrev:tsh".into(),
+                leading: AbbrevLeadingBoundary::Absent,
+                segments: Some(AbbrevSegments {
+                    parts: vec![unit("ts"), unit("h")],
+                    khinsiann_after: vec![false],
+                }),
+            })
+        );
+        assert_eq!(
+            abbrev_query("tsh-kh", InputMode::Tl),
+            Some(AbbrevQuery {
+                fst_key: "tl-abbrev:tshkh".into(),
+                leading: AbbrevLeadingBoundary::Absent,
+                segments: Some(AbbrevSegments {
+                    parts: vec![unit("tsh"), unit("kh")],
+                    khinsiann_after: vec![false],
+                }),
+            })
+        );
+        assert_eq!(
+            abbrev_query("ch-p", InputMode::Poj),
+            Some(AbbrevQuery {
+                fst_key: "poj-abbrev:chp".into(),
+                leading: AbbrevLeadingBoundary::Absent,
+                segments: Some(AbbrevSegments {
+                    parts: vec![unit("ch"), unit("p")],
+                    khinsiann_after: vec![false],
+                }),
+            })
+        );
+        assert_eq!(
+            abbrev_query("chh-kh", InputMode::Poj),
+            Some(AbbrevQuery {
+                fst_key: "poj-abbrev:chhkh".into(),
+                leading: AbbrevLeadingBoundary::Absent,
+                segments: Some(AbbrevSegments {
+                    parts: vec![unit("chh"), unit("kh")],
+                    khinsiann_after: vec![false],
+                }),
+            })
+        );
+        assert_eq!(
+            abbrev_query("ng-s", InputMode::Tl),
+            Some(AbbrevQuery {
+                fst_key: "tl-abbrev:ngs".into(),
+                leading: AbbrevLeadingBoundary::Absent,
+                segments: Some(AbbrevSegments {
+                    parts: vec![unit("ng"), unit("s")],
+                    khinsiann_after: vec![false],
+                }),
+            })
+        );
+        assert_eq!(
+            abbrev_query("n-g", InputMode::Tl),
+            Some(AbbrevQuery {
+                fst_key: "tl-abbrev:ng".into(),
+                leading: AbbrevLeadingBoundary::Absent,
+                segments: Some(AbbrevSegments {
+                    parts: vec![unit("n"), unit("g")],
+                    khinsiann_after: vec![false],
+                }),
+            })
+        );
+        for raw in ["a-e-a", "i-i-i", "a-i", "m-k", "m-s", "s-s"] {
+            assert!(abbrev_query(raw, InputMode::Tl).is_some(), "{raw:?}");
         }
-        assert_eq!(abbrev_query_key("ss", InputMode::English), None);
+        assert_eq!(
+            abbrev_query("k--kh-l", InputMode::Tl),
+            Some(AbbrevQuery {
+                fst_key: "tl-abbrev:kkhl".into(),
+                leading: AbbrevLeadingBoundary::Absent,
+                segments: Some(AbbrevSegments {
+                    parts: vec![unit("k"), unit("kh"), unit("l")],
+                    khinsiann_after: vec![true, false],
+                }),
+            })
+        );
+        assert_eq!(
+            abbrev_query("k---kh-l", InputMode::Tl),
+            abbrev_query("k--kh-l", InputMode::Tl)
+        );
+        assert_eq!(
+            abbrev_query("h--g", InputMode::Tl),
+            Some(AbbrevQuery {
+                fst_key: "tl-abbrev:hg".into(),
+                leading: AbbrevLeadingBoundary::Absent,
+                segments: Some(AbbrevSegments {
+                    parts: vec![unit("h"), unit("g")],
+                    khinsiann_after: vec![true],
+                }),
+            })
+        );
+
+        // Mixed-style partial hyphenation: `Unit` + non-syllable `Cluster`.
+        assert_eq!(
+            abbrev_query("ng-hk", InputMode::Tl),
+            Some(AbbrevQuery {
+                fst_key: "tl-abbrev:nghk".into(),
+                leading: AbbrevLeadingBoundary::Absent,
+                segments: Some(AbbrevSegments {
+                    parts: vec![unit("ng"), cluster("hk")],
+                    khinsiann_after: vec![false],
+                }),
+            })
+        );
+        assert_eq!(
+            abbrev_query("t-sh", InputMode::Tl),
+            Some(AbbrevQuery {
+                fst_key: "tl-abbrev:tsh".into(),
+                leading: AbbrevLeadingBoundary::Absent,
+                segments: Some(AbbrevSegments {
+                    parts: vec![unit("t"), cluster("sh")],
+                    khinsiann_after: vec![false],
+                }),
+            })
+        );
+        assert_eq!(
+            abbrev_query("k--khl", InputMode::Tl),
+            Some(AbbrevQuery {
+                fst_key: "tl-abbrev:kkhl".into(),
+                leading: AbbrevLeadingBoundary::Absent,
+                segments: Some(AbbrevSegments {
+                    parts: vec![unit("k"), cluster("khl")],
+                    khinsiann_after: vec![true],
+                }),
+            })
+        );
+        assert_eq!(
+            abbrev_query("g-btsp", InputMode::Tl),
+            Some(AbbrevQuery {
+                fst_key: "tl-abbrev:gbtsp".into(),
+                leading: AbbrevLeadingBoundary::Absent,
+                segments: Some(AbbrevSegments {
+                    parts: vec![unit("g"), cluster("btsp")],
+                    khinsiann_after: vec![false],
+                }),
+            })
+        );
+        assert_eq!(
+            abbrev_query("gb-tsp", InputMode::Tl),
+            Some(AbbrevQuery {
+                fst_key: "tl-abbrev:gbtsp".into(),
+                leading: AbbrevLeadingBoundary::Absent,
+                segments: Some(AbbrevSegments {
+                    parts: vec![cluster("gb"), cluster("tsp")],
+                    khinsiann_after: vec![false],
+                }),
+            })
+        );
+        assert_eq!(
+            abbrev_query("g-b-k--khl", InputMode::Tl),
+            Some(AbbrevQuery {
+                fst_key: "tl-abbrev:gbkkhl".into(),
+                leading: AbbrevLeadingBoundary::Absent,
+                segments: Some(AbbrevSegments {
+                    parts: vec![unit("g"), unit("b"), unit("k"), cluster("khl")],
+                    khinsiann_after: vec![false, false, true],
+                }),
+            })
+        );
+        assert_eq!(
+            abbrev_query("g-bchp", InputMode::Poj),
+            Some(AbbrevQuery {
+                fst_key: "poj-abbrev:gbchp".into(),
+                leading: AbbrevLeadingBoundary::Absent,
+                segments: Some(AbbrevSegments {
+                    parts: vec![unit("g"), cluster("bchp")],
+                    khinsiann_after: vec![false],
+                }),
+            })
+        );
+
+        // Leading `-`, `--`, `---` before both hyphenated and unhyphenated buffers.
+        assert_eq!(
+            abbrev_query("-k-i-p", InputMode::Tl),
+            Some(AbbrevQuery {
+                fst_key: "tl-abbrev:kip".into(),
+                leading: AbbrevLeadingBoundary::Plain,
+                segments: Some(AbbrevSegments {
+                    parts: vec![unit("k"), unit("i"), unit("p")],
+                    khinsiann_after: vec![false, false],
+                }),
+            })
+        );
+        assert_eq!(
+            abbrev_query("--kh-l", InputMode::Tl),
+            Some(AbbrevQuery {
+                fst_key: "tl-abbrev:khl".into(),
+                leading: AbbrevLeadingBoundary::Khinsiann,
+                segments: Some(AbbrevSegments {
+                    parts: vec![unit("kh"), unit("l")],
+                    khinsiann_after: vec![false],
+                }),
+            })
+        );
+        assert_eq!(
+            abbrev_query("--k-khl", InputMode::Tl),
+            Some(AbbrevQuery {
+                fst_key: "tl-abbrev:kkhl".into(),
+                leading: AbbrevLeadingBoundary::Khinsiann,
+                segments: Some(AbbrevSegments {
+                    parts: vec![unit("k"), cluster("khl")],
+                    khinsiann_after: vec![false],
+                }),
+            })
+        );
+        assert_eq!(
+            abbrev_query("---kh-l", InputMode::Tl),
+            abbrev_query("--kh-l", InputMode::Tl)
+        );
+        assert_eq!(
+            abbrev_query("-khl", InputMode::Tl),
+            Some(AbbrevQuery {
+                fst_key: "tl-abbrev:khl".into(),
+                leading: AbbrevLeadingBoundary::Plain,
+                segments: None,
+            })
+        );
+        assert_eq!(
+            abbrev_query("--khl", InputMode::Tl),
+            Some(AbbrevQuery {
+                fst_key: "tl-abbrev:khl".into(),
+                leading: AbbrevLeadingBoundary::Khinsiann,
+                segments: None,
+            })
+        );
+        assert_eq!(
+            abbrev_query("---khl", InputMode::Tl),
+            abbrev_query("--khl", InputMode::Tl)
+        );
     }
 
     #[test]
-    fn abbrev_query_key_tps_glyphs_without_tone_marks() {
-        // trace: ㄙ + ㄒ initials, ㄤ + ㆤ + ㄚ vowels (紅嬰仔) both pass.
+    fn abbrev_query_rejects_invalid_short_trailing_mixed_digit_and_space_buffers() {
+        // trace: one glyph, hyphen-only, trailing hyphen, valid-syllable chunks,
+        // digits, spaces, non-ASCII, and English mode.
+        for raw in [
+            "s", "", "-", "--", "-s", "--s", "s-", "ss-", "k-i-", "k-i-p-", "--khl-", "--kh-l-",
+            "si-k", "li-k", "ka-k", "ki-p", "k-ip", "ti-a", "go-a", "kau-i-p", "k-iok-p",
+            "k-i-poo", "ka-i-p", "ss2", "k-i-p2", "k2-i-p", "tai5", "s s", "k-i p", "k-á-p",
+        ] {
+            assert_eq!(abbrev_query(raw, InputMode::Tl), None, "{raw:?}");
+        }
+        assert_eq!(abbrev_query("ss", InputMode::English), None);
+        assert_eq!(abbrev_query("k-i-p", InputMode::English), None);
+    }
+
+    #[test]
+    fn abbrev_query_tps_glyphs_without_tone_marks_or_separators() {
+        // trace: ㄙ + ㄒ initials, ㄤ + ㆤ + ㄚ vowels (紅嬰仔) both pass;
+        // hyphenated / leading-hyphen TPS remains out of scope for #1352.
         assert_eq!(
-            abbrev_query_key("ㄙㄒ", InputMode::Tps).as_deref(),
-            Some("tps-abbrev:ㄙㄒ")
+            abbrev_query("ㄙㄒ", InputMode::Tps),
+            Some(AbbrevQuery::unhyphenated("tps-abbrev:ㄙㄒ"))
         );
         assert_eq!(
-            abbrev_query_key("ㄤㆤㄚ", InputMode::Tps).as_deref(),
-            Some("tps-abbrev:ㄤㆤㄚ")
+            abbrev_query("ㄤㆤㄚ", InputMode::Tps),
+            Some(AbbrevQuery::unhyphenated("tps-abbrev:ㄤㆤㄚ"))
         );
-        // A tone mark, a space, a lone glyph or Latin letters disqualify.
-        for raw in ["ㄙㄒˊ", "ㄙ ㄒ", "ㄙ", "ㄙs"] {
-            assert_eq!(abbrev_query_key(raw, InputMode::Tps), None, "{raw:?}");
+        for raw in ["ㄙㄒˊ", "ㄙ ㄒ", "ㄙ-ㄒ", "--ㄙㄒ", "ㄙ", "ㄙs"] {
+            assert_eq!(abbrev_query(raw, InputMode::Tps), None, "{raw:?}");
         }
     }
 }

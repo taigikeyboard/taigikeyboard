@@ -268,9 +268,9 @@ fn uppercase_buffer_recases_the_abbreviated_roman() {
 fn syllabic_and_separated_buffers_get_no_abbreviation_hits() {
     let _lock = engine_install_lock();
     install_fixture();
-    // `s` alone: one glyph, no word abbreviates to it; `s-s` / `s s` / `ss2`
-    // carry a non-consonant and stay on the syllable paths.
-    for raw in ["s", "s-s", "s s", "ss2"] {
+    // `s` alone: one glyph, no word abbreviates to it; `s s` / `ss2` / `s-`
+    // carry spaces, digits or trailing hyphens and stay on the syllable paths.
+    for raw in ["s", "s s", "ss2", "s-"] {
         let hanji = hanji(raw, "tl");
         assert!(
             !hanji.iter().any(|h| h == "鎖匙" || h == "先生"),
