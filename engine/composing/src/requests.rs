@@ -297,11 +297,12 @@ fn handle_fetch_at_pos(
 /// rows before truncation. Used by `dispatch::fetch` to skip loading
 /// `abbrev_count > 0` rows in Pass 1 whenever Step 4c cannot truncate
 /// (single letters, tone-pinned or multi-syllable buffers, and small
-/// `*-abbrev:` keys such as `tai` / `lan` / `gua` / `kip` with ≤ 60 entries);
-/// dense short syllables whose `*-abbrev:` key has > 60 dictionary entries
-/// (e.g. `si`, `li`, `ai`) still seed Pass 1, reading `abbrev_count > 0` rows
-/// via `idx_abbrev_used` (bounded by `UserFrequencyStore::shipped_capacity()`,
-/// 20,000 rows).
+/// `*-abbrev:` keys such as `tai` / `lan` / `gua` / `kip` with ≤ 60
+/// entries, or ≤ 30 entries when [`lists_roman_twins`] is active because
+/// `han_lo::add_roman_twins` can emit up to two rows per source entry);
+/// larger keys (e.g. `si`, `li`, `ai`, or `ksl` under Hàn-Lô lām) still seed
+/// Pass 1, reading `abbrev_count > 0` rows via `idx_abbrev_used` (bounded by
+/// `UserFrequencyStore::shipped_capacity()`, 20,000 rows).
 pub fn abbrev_query_may_truncate(
     engine: &Engine,
     user_rows: &UserRows,
@@ -316,15 +317,21 @@ pub fn abbrev_query_may_truncate(
     let Some(query) = crate::shadow::abbrev_query(&listed, mode) else {
         return false;
     };
+    let per_entry_max = if lists_roman_twins(config, mode) {
+        2
+    } else {
+        1
+    };
+    let max_untruncated_sources = lexicon::ABBREV_OUTPUT_CAP / per_entry_max;
     let user_upper = user_rows
         .custom
         .len()
         .saturating_add(user_rows.learned.len())
         .saturating_add(user_rows.abbreviated_learned.len());
-    if user_upper > lexicon::ABBREV_OUTPUT_CAP {
+    if user_upper > max_untruncated_sources {
         return true;
     }
-    let remaining_budget = lexicon::ABBREV_OUTPUT_CAP - user_upper;
+    let remaining_budget = max_untruncated_sources - user_upper;
     lexicon::EngineHandle::with_state(|state| {
         Ok(state
             .prefix_index

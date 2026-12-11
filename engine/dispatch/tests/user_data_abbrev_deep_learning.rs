@@ -7,7 +7,10 @@
 //!   `phs`) still lifts it to slot 0 once Pass 1 seeds `abbrev_count > 0`
 //!   rows;
 //! - reading-only picks (`abbrev_count == 0`) of another cold-start-absent
-//!   entry (`保險絲`) stay unseeded on bare `phs`.
+//!   entry (`保險絲`) stay unseeded on bare `phs`;
+//! - with Hàn-Lô lām (`han_lo_mixed = true`) on a 31–60 rowid key (`ksl`
+//!   → `kim-sia̍h-liû`), roman twins push Step 4c past `ABBREV_OUTPUT_CAP`
+//!   and Pass 1 still seeds the picked entry.
 //!
 //! Own process: the user-data handle is process-wide.
 #![cfg(feature = "user-data")]
@@ -98,14 +101,16 @@ fn listed(cfg: &AppConfig, generation: u64, raw: &str, now_ms: i64) -> Vec<Candi
     .candidates
 }
 
-fn explained_hanji(cfg: &AppConfig, generation: u64, now_ms: i64) -> Vec<String> {
+fn explained_candidates(cfg: &AppConfig, generation: u64, now_ms: i64) -> Vec<serde_json::Value> {
     let json = dispatch::explain_composition(cfg, generation, now_ms, true)
         .expect("a composition is open");
     let view: serde_json::Value = serde_json::from_str(&json).unwrap();
-    view["candidates"]
-        .as_array()
-        .unwrap()
-        .iter()
+    view["candidates"].as_array().unwrap().clone()
+}
+
+fn explained_hanji(cfg: &AppConfig, generation: u64, now_ms: i64) -> Vec<String> {
+    explained_candidates(cfg, generation, now_ms)
+        .into_iter()
         .filter_map(|row| row["hanji"].as_str().map(str::to_owned))
         .collect()
 }
@@ -275,5 +280,54 @@ fn abbreviation_picks_lift_cold_start_and_beyond_cap_words_in_fetch_and_explain(
             .map(String::as_str),
         Some("百分數"),
         "explain_composition must agree with FetchAtPos for beyond-cap seeding"
+    );
+
+    stores.frequency.delete_all().unwrap();
+    assert!(stores.frequency.all_rows().unwrap().is_empty());
+    reset_nextword(&all_cfg, now_ms);
+
+    // Scenario 3: Hàn-Lô lām roman twins overflow on a 31–60 rowid key (`ksl`):
+    // `tl-abbrev:ksl` has 35 rowids (≤ 60 alone), so without accounting for
+    // `add_roman_twins` the Pass 1 gate would stay false. Under Hàn-Lô lām,
+    // roman twins push Step 4c past `ABBREV_OUTPUT_CAP` and truncate
+    // `kim-sia̍h-liû`. With `abbrev_count > 0` recorded for it, bare `ksl`
+    // under Hàn-Lô lām still seeds and lifts `kim-sia̍h-liû` to slot 0 in both
+    // `FetchAtPos` and `explain_composition`.
+    let han_lo_cfg = AppConfig {
+        han_lo_mixed: true,
+        ..fresh_tl_config(false)
+    };
+    let ksl_hanlo_cold = listed(&han_lo_cfg, 9, "ksl", userdata::unix_millis_now() + 1_000);
+    assert_eq!(ksl_hanlo_cold.len(), lexicon::ABBREV_OUTPUT_CAP);
+    assert!(
+        ksl_hanlo_cold
+            .iter()
+            .all(|c| !(c.hanji.is_none() && c.canonical_tl == "kim-sia̍h-liû")),
+        "roman twin `kim-sia̍h-liû` must be truncated cold-start on `ksl` under Hàn-Lô lām: {ksl_hanlo_cold:?}"
+    );
+
+    stores
+        .frequency
+        .record_abbreviation("kim-sia̍h-liû", "kim-sia̍h-liû");
+    assert_eq!(counts(stores, "kim-sia̍h-liû", "kim-sia̍h-liû"), Some((1, 1)));
+
+    let now_ms = userdata::unix_millis_now() + 1_000;
+    let ksl_hanlo_after = listed(&han_lo_cfg, 10, "ksl", now_ms);
+    assert_eq!(
+        ksl_hanlo_after
+            .first()
+            .map(|c| (c.hanji.as_deref(), c.canonical_tl.as_str())),
+        Some((None, "kim-sia̍h-liû")),
+        "picked roman twin `kim-sia̍h-liû` must lift to slot 0 on `ksl` under Hàn-Lô lām: {ksl_hanlo_after:?}"
+    );
+    let explained = explained_candidates(&han_lo_cfg, 10, now_ms);
+    assert_eq!(
+        explained.first().and_then(|row| row["roman"].as_str()),
+        Some("kim-sia̍h-liû"),
+        "explain_composition must agree with FetchAtPos under Hàn-Lô lām twin overflow"
+    );
+    assert!(
+        explained.first().is_some_and(|row| row["hanji"].is_null()),
+        "slot 0 must remain the roman twin: {explained:?}"
     );
 }
