@@ -5,6 +5,7 @@ use ranking::{
     calculate_continuous_score, sort_by_candidate_key, source_tier_rank, ContextRanks, FrequencyMap,
 };
 
+use super::abbrev::AbbrevQuery;
 use super::{
     custom_abbreviation_matches, custom_reach, fused_custom_typed_key, ConsumedSpan,
     ContinuousFetchCtx, CustomEntry, CustomReach, LearnedEntry, RawCandidate, COVERAGE_KIND_ABBREV,
@@ -115,27 +116,59 @@ pub(super) fn merge_custom_dedupe_sort(
     sort_by_candidate_key(out, raw_len, RawCandidate::rank_facts)
 }
 
-/// The custom entries whose abbreviation face is exactly `abbrev_key`'s body
-/// (`tl-abbrev:tkt` → 陳建中 `Tân Kiàn-tiong`), appended to the abbreviation
-/// block as [`COVERAGE_KIND_ABBREV`] synths — the exact-face rule a
-/// dictionary row answers to (`fetch_abbrev_candidates`). The learned
-/// phrases the store matched on the same face (`ctx.abbreviated_learned`,
-/// `kkhl` → 記起來 `kì--khí-lâi`) join them under the same check.
+/// The custom entries whose abbreviation face matches `query` (`tl-abbrev:tkt`
+/// → 陳建中 `Tân Kiàn-tiong`, including hyphenated / leading-hyphen queries),
+/// appended to the abbreviation block as [`COVERAGE_KIND_ABBREV`] synths —
+/// the same predicate a dictionary row answers to (`fetch_abbrev_candidates`).
+///
+/// Bypasses the phonetic `ctx.tone_pin.admits_custom` walk (which would reject
+/// every abbreviated entry on a hyphenated buffer like `t-k-t`) and applies
+/// [`AbbrevQuery::admits_tl_reading`] instead.
+///
+/// Also checks `ctx.learned` alongside `ctx.abbreviated_learned`: when a
+/// learned phrase's `notone` equals its `abbrev` (e.g. `a--î`), the store
+/// hands it over in `learned` and omits it from `abbreviated_learned`; if the
+/// phonetic `TonePin` rejects it (`a-i` vs `a--î`), the abbreviation path can
+/// still admit it (and Step 4c's `retain_absent_from` drops any duplicate
+/// already admitted phonetically).
 pub(super) fn merge_user_abbreviations(
     out: &mut Vec<RawCandidate>,
-    abbrev_key: &str,
+    query: &AbbrevQuery,
     raw_len: u32,
     ctx: &ContinuousFetchCtx<'_>,
 ) {
-    push_custom_entries(out, ctx, raw_len, COVERAGE_KIND_ABBREV, |roman| {
-        custom_abbreviation_matches(abbrev_key, roman)
-    });
-    for entry in ctx.abbreviated_learned {
+    let check_reading = query.needs_reading_check();
+    for entry in ctx.custom {
+        if !custom_abbreviation_matches(&query.fst_key, &entry.roman) {
+            continue;
+        }
+        if check_reading
+            && !query.admits_tl_reading(
+                &phonetics::api::custom_search_reading(&entry.roman),
+                ctx.mode,
+            )
+        {
+            continue;
+        }
+        out.push(custom_entry_to_candidate(
+            entry,
+            (0, raw_len),
+            ctx.freq_map,
+            ctx.now_ms,
+            ctx.context,
+            COVERAGE_KIND_ABBREV,
+            ctx.mode,
+        ));
+    }
+    for entry in ctx.abbreviated_learned.iter().chain(ctx.learned.iter()) {
         // The store re-derives its keys when the derivation changes
         // (`LearnedPhraseStore::rederive_search_keys_if_needed`), so this
         // agrees with its match; it keeps the engine the authority on the
         // face, as for a custom row.
-        if !custom_abbreviation_matches(abbrev_key, &entry.canonical_tl) {
+        if !custom_abbreviation_matches(&query.fst_key, &entry.canonical_tl) {
+            continue;
+        }
+        if check_reading && !query.admits_tl_reading(&entry.canonical_tl, ctx.mode) {
             continue;
         }
         out.push(learned_entry_to_candidate(

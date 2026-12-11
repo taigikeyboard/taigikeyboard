@@ -8,7 +8,10 @@
 
 use lexicon::dictionary_reader::{DictionaryReader, KAUTIAN_BIT};
 use lexicon::search::{self, SearchParams};
-use lexicon::{fetch_abbrev_candidates, COVERAGE_KIND_ABBREV};
+use lexicon::{
+    fetch_abbrev_candidates, AbbrevLeadingBoundary, AbbrevQuery, AbbrevSegment, AbbrevSegments,
+    CustomEntry, LearnedEntry, TonePin, TypedBoundary, COVERAGE_KIND_ABBREV,
+};
 use phonetics::{InputMode, KeyFamily};
 use ranking::{FrequencyData, FrequencyMap};
 
@@ -57,7 +60,7 @@ fn tl_abbreviation_family_hits_ranked_by_frequency_with_record_metadata() {
     let dict = open_dict("abbrev-tl.dict.bin", &rows());
     let freq = FrequencyMap::new();
     let ctx = neutral_ctx(&idx, &dict, &freq, InputMode::Tl);
-    let out = fetch_abbrev_candidates("tl-abbrev:ss", 2, &ctx);
+    let out = fetch_abbrev_candidates(&AbbrevQuery::unhyphenated("tl-abbrev:ss"), 2, &ctx);
     assert_eq!(hanji_of(&out), vec!["先生", "鎖匙"], "{out:?}");
     let sosi = &out[1];
     assert_eq!(sosi.roman, "só-sî");
@@ -76,12 +79,19 @@ fn source_filter_applies() {
     // Kautian on → 食飯 surfaces; only the default source on → dropped.
     let all = neutral_ctx(&idx, &dict, &freq, InputMode::Tl);
     assert_eq!(
-        hanji_of(&fetch_abbrev_candidates("tl-abbrev:tp", 2, &all)),
+        hanji_of(&fetch_abbrev_candidates(
+            &AbbrevQuery::unhyphenated("tl-abbrev:tp"),
+            2,
+            &all
+        )),
         vec!["食飯"]
     );
     let mut default_only = neutral_ctx(&idx, &dict, &freq, InputMode::Tl);
     default_only.enabled_sources_bitmask = u32::from(DEFAULT_SOURCE);
-    assert!(fetch_abbrev_candidates("tl-abbrev:tp", 2, &default_only).is_empty());
+    assert!(
+        fetch_abbrev_candidates(&AbbrevQuery::unhyphenated("tl-abbrev:tp"), 2, &default_only)
+            .is_empty()
+    );
 }
 
 /// 鎖匙 picked through `ss` before: its abbreviation picks lift it over
@@ -105,7 +115,7 @@ fn abbreviation_selection_outranks_dictionary_frequency() {
     );
     let mut ctx = neutral_ctx(&idx, &dict, &freq, InputMode::Tl);
     ctx.now_ms = 2_000;
-    let out = fetch_abbrev_candidates("tl-abbrev:ss", 2, &ctx);
+    let out = fetch_abbrev_candidates(&AbbrevQuery::unhyphenated("tl-abbrev:ss"), 2, &ctx);
     assert_eq!(hanji_of(&out), vec!["鎖匙", "先生"], "{out:?}");
 }
 
@@ -131,7 +141,7 @@ fn reading_selection_does_not_lift_an_abbreviation_hit() {
     );
     let mut ctx = neutral_ctx(&idx, &dict, &freq, InputMode::Tl);
     ctx.now_ms = 2_000;
-    let out = fetch_abbrev_candidates("tl-abbrev:ss", 2, &ctx);
+    let out = fetch_abbrev_candidates(&AbbrevQuery::unhyphenated("tl-abbrev:ss"), 2, &ctx);
     assert_eq!(hanji_of(&out), vec!["先生", "鎖匙"], "{out:?}");
     assert!(out.iter().all(|c| c.user_weight == 0.0), "{out:?}");
 }
@@ -152,12 +162,22 @@ fn poj_family_is_read_independently_of_tl() {
     let freq = FrequencyMap::new();
     let ctx = neutral_ctx(&idx, &dict, &freq, InputMode::Poj);
     assert_eq!(
-        hanji_of(&fetch_abbrev_candidates("poj-abbrev:cp", 2, &ctx)),
+        hanji_of(&fetch_abbrev_candidates(
+            &AbbrevQuery::unhyphenated("poj-abbrev:cp"),
+            2,
+            &ctx
+        )),
         vec!["食飯"]
     );
-    assert!(fetch_abbrev_candidates("poj-abbrev:tp", 2, &ctx).is_empty());
+    assert!(
+        fetch_abbrev_candidates(&AbbrevQuery::unhyphenated("poj-abbrev:tp"), 2, &ctx).is_empty()
+    );
     assert_eq!(
-        hanji_of(&fetch_abbrev_candidates("poj-abbrev:ss", 2, &ctx)),
+        hanji_of(&fetch_abbrev_candidates(
+            &AbbrevQuery::unhyphenated("poj-abbrev:ss"),
+            2,
+            &ctx
+        )),
         vec!["鎖匙"]
     );
 }
@@ -174,14 +194,20 @@ fn tps_family_keys_are_bopomofo_glyph_exact() {
     let dict = open_dict("abbrev-tps.dict.bin", &rows());
     let freq = FrequencyMap::new();
     let ctx = neutral_ctx(&idx, &dict, &freq, InputMode::Tps);
-    let sosi = fetch_abbrev_candidates("tps-abbrev:ㄙㄒ", 6, &ctx);
+    let sosi = fetch_abbrev_candidates(&AbbrevQuery::unhyphenated("tps-abbrev:ㄙㄒ"), 6, &ctx);
     assert_eq!(hanji_of(&sosi), vec!["鎖匙"]);
     assert_eq!(sosi[0].consumed_span, (0, 6));
     assert_eq!(
-        hanji_of(&fetch_abbrev_candidates("tps-abbrev:ㆬㄒ", 6, &ctx)),
+        hanji_of(&fetch_abbrev_candidates(
+            &AbbrevQuery::unhyphenated("tps-abbrev:ㆬㄒ"),
+            6,
+            &ctx
+        )),
         vec!["毋是"]
     );
-    assert!(fetch_abbrev_candidates("tps-abbrev:ㄇㄒ", 6, &ctx).is_empty());
+    assert!(
+        fetch_abbrev_candidates(&AbbrevQuery::unhyphenated("tps-abbrev:ㄇㄒ"), 6, &ctx).is_empty()
+    );
 }
 
 #[test]
@@ -200,7 +226,7 @@ fn pool_is_sorted_and_not_truncated() {
     let idx = build_wire_index("abbrev-pool.fst", &entries);
     let freq = FrequencyMap::new();
     let ctx = neutral_ctx(&idx, &dict, &freq, InputMode::Tl);
-    let out = fetch_abbrev_candidates("tl-abbrev:kk", 2, &ctx);
+    let out = fetch_abbrev_candidates(&AbbrevQuery::unhyphenated("tl-abbrev:kk"), 2, &ctx);
     assert_eq!(out.len(), 40, "un-truncated pool");
     assert_eq!(out[0].hanji.as_deref(), Some("詞39"), "most frequent first");
     assert_eq!(out[39].hanji.as_deref(), Some("詞0"));
@@ -233,4 +259,613 @@ fn tab3_search_unions_the_phonetic_and_abbreviation_families() {
     let rows = search::search(&params, &idx, &dict).expect("search succeeds");
     let hanji: Vec<&str> = rows.iter().filter_map(|r| r.hanji.as_deref()).collect();
     assert_eq!(hanji, vec!["先生", "鎖匙", "總鎖匙"], "{rows:?}");
+}
+
+fn segmented_query(
+    fst_key: &str,
+    leading: AbbrevLeadingBoundary,
+    units: &[&str],
+    khinsiann_after: &[bool],
+) -> AbbrevQuery {
+    AbbrevQuery {
+        fst_key: fst_key.to_owned(),
+        leading,
+        segments: Some(AbbrevSegments {
+            parts: units
+                .iter()
+                .map(|s| AbbrevSegment::Unit((*s).to_owned()))
+                .collect(),
+            khinsiann_after: khinsiann_after.to_vec(),
+        }),
+    }
+}
+
+fn mixed_query(
+    fst_key: &str,
+    leading: AbbrevLeadingBoundary,
+    parts: Vec<AbbrevSegment>,
+    khinsiann_after: &[bool],
+) -> AbbrevQuery {
+    AbbrevQuery {
+        fst_key: fst_key.to_owned(),
+        leading,
+        segments: Some(AbbrevSegments {
+            parts,
+            khinsiann_after: khinsiann_after.to_vec(),
+        }),
+    }
+}
+
+fn hyphenated_rows() -> Vec<DictRow> {
+    vec![
+        (DEFAULT_SOURCE, 16, 3, "教育部", "kàu-io̍k-pōo"), // 1: k-i-p
+        (DEFAULT_SOURCE, 100, 2, "政府", "tsìng-hú"),     // 2: ts-h (POJ ch-h)
+        (DEFAULT_SOURCE, 231, 2, "做伙", "tsò-hué"),      // 3: ts-h (POJ ch-h)
+        (DEFAULT_SOURCE, 16, 3, "董事會", "táng-sū-huē"), // 4: t-s-h (POJ t-s-h)
+        (DEFAULT_SOURCE, 100, 2, "保護", "pó-hōo"),       // 5: p-h
+        (DEFAULT_SOURCE, 300, 2, "ph-word", "phóo-hōo"),  // 6: ph (not p-h)
+        (DEFAULT_SOURCE, 25, 2, "年月", "nî-ge̍h"),        // 7: n-g
+        (DEFAULT_SOURCE, 200, 2, "黃酸", "n̂g-sng"),       // 8: ng-s
+        (DEFAULT_SOURCE, 16, 3, "記起來", "kì--khí-lâi"), // 9: k--kh-l
+        (DEFAULT_SOURCE, 32, 3, "光起來", "kng-khí-lâi"), // 10: k-kh-l
+        (DEFAULT_SOURCE, 25, 2, "予我", "hōo--guá"),      // 11: h--g
+        (DEFAULT_SOURCE, 100, 2, "戶外", "hōo-guā"),      // 12: h-g
+        (DEFAULT_SOURCE, 50, 2, "毋是", "m̄ sī"),          // 13: m-s (space)
+        (DEFAULT_SOURCE, 506, 2, "起來", "khí-lâi"),      // 14: kh-l (plain opening)
+        (DEFAULT_SOURCE, 25, 2, "起來", "--khí-lâi"),     // 15: kh-l (-- opening)
+        (DEFAULT_SOURCE, 257, 2, "返去", "tńg-khì"),      // 16: t-kh (plain opening)
+        (DEFAULT_SOURCE, 25, 2, "--tńg-去", "--tńg-khì"), // 17: t-kh (-- opening)
+        (DEFAULT_SOURCE, 500, 2, "台灣", "tâi-uân"),      // 18: t-u in TL, t-o in POJ
+        (DEFAULT_SOURCE, 16, 3, "五福宮", "ngóo-hok-kiong"), // 19: ng-hk / ng-h-k
+        (DEFAULT_SOURCE, 12, 4, "藍牙耳機", "nâ-gê hī-ki"), // 20: n-g-h-k
+    ]
+}
+
+#[test]
+fn segmented_query_matches_exact_leading_units_and_syllable_count() {
+    let idx = build_wire_index(
+        "abbrev-segmented.fst",
+        &[
+            ("tl-abbrev:kip", 1),
+            ("tl-abbrev:tsh", 2),
+            ("tl-abbrev:tsh", 3),
+            ("tl-abbrev:tsh", 4),
+            ("tl-abbrev:ph", 5),
+            ("tl-abbrev:ng", 7),
+            ("tl-abbrev:tu", 18),
+            ("poj-abbrev:chh", 2),
+            ("poj-abbrev:chh", 3),
+            ("poj-abbrev:tsh", 4),
+            ("poj-abbrev:to", 18),
+        ],
+    );
+    let dict = open_dict("abbrev-segmented.dict.bin", &hyphenated_rows());
+    let freq = FrequencyMap::new();
+    let tl = neutral_ctx(&idx, &dict, &freq, InputMode::Tl);
+
+    // k-i-p matches 教育部 (3 syllables); k-i rejects 3-syllable k-i-p.
+    let kip = segmented_query(
+        "tl-abbrev:kip",
+        AbbrevLeadingBoundary::Absent,
+        &["k", "i", "p"],
+        &[false, false],
+    );
+    assert_eq!(
+        hanji_of(&fetch_abbrev_candidates(&kip, 5, &tl)),
+        vec!["教育部"]
+    );
+    let ki = segmented_query(
+        "tl-abbrev:ki",
+        AbbrevLeadingBoundary::Absent,
+        &["k", "i"],
+        &[false],
+    );
+    assert!(fetch_abbrev_candidates(&ki, 3, &tl).is_empty());
+
+    // ts-h vs t-s-h under shared tl-abbrev:tsh key.
+    let ts_h = segmented_query(
+        "tl-abbrev:tsh",
+        AbbrevLeadingBoundary::Absent,
+        &["ts", "h"],
+        &[false],
+    );
+    assert_eq!(
+        hanji_of(&fetch_abbrev_candidates(&ts_h, 4, &tl)),
+        vec!["做伙", "政府"]
+    );
+    let t_s_h = segmented_query(
+        "tl-abbrev:tsh",
+        AbbrevLeadingBoundary::Absent,
+        &["t", "s", "h"],
+        &[false, false],
+    );
+    assert_eq!(
+        hanji_of(&fetch_abbrev_candidates(&t_s_h, 5, &tl)),
+        vec!["董事會"]
+    );
+
+    // p-h rejects phóo-hōo; n-g keeps nî-ge̍h and rejects ng-…
+    let ph = segmented_query(
+        "tl-abbrev:ph",
+        AbbrevLeadingBoundary::Absent,
+        &["p", "h"],
+        &[false],
+    );
+    assert_eq!(
+        hanji_of(&fetch_abbrev_candidates(&ph, 3, &tl)),
+        vec!["保護"]
+    );
+    assert!(!ph.admits_tl_reading("phóo-hōo", InputMode::Tl));
+
+    let ng = segmented_query(
+        "tl-abbrev:ng",
+        AbbrevLeadingBoundary::Absent,
+        &["n", "g"],
+        &[false],
+    );
+    assert_eq!(
+        hanji_of(&fetch_abbrev_candidates(&ng, 3, &tl)),
+        vec!["年月"]
+    );
+    assert!(!ng.admits_tl_reading("n̂g-sng", InputMode::Tl));
+
+    // POJ mode evaluates against POJ display form (`ch-h`, `t-s-h`, `t-o`).
+    let poj = neutral_ctx(&idx, &dict, &freq, InputMode::Poj);
+    let ch_h = segmented_query(
+        "poj-abbrev:chh",
+        AbbrevLeadingBoundary::Absent,
+        &["ch", "h"],
+        &[false],
+    );
+    assert_eq!(
+        hanji_of(&fetch_abbrev_candidates(&ch_h, 4, &poj)),
+        vec!["做伙", "政府"]
+    );
+    let poj_t_s_h = segmented_query(
+        "poj-abbrev:tsh",
+        AbbrevLeadingBoundary::Absent,
+        &["t", "s", "h"],
+        &[false, false],
+    );
+    assert_eq!(
+        hanji_of(&fetch_abbrev_candidates(&poj_t_s_h, 5, &poj)),
+        vec!["董事會"]
+    );
+    let poj_ts_h = segmented_query(
+        "poj-abbrev:tsh",
+        AbbrevLeadingBoundary::Absent,
+        &["ts", "h"],
+        &[false],
+    );
+    assert!(fetch_abbrev_candidates(&poj_ts_h, 4, &poj).is_empty());
+    let poj_t_o = segmented_query(
+        "poj-abbrev:to",
+        AbbrevLeadingBoundary::Absent,
+        &["t", "o"],
+        &[false],
+    );
+    assert_eq!(
+        hanji_of(&fetch_abbrev_candidates(&poj_t_o, 3, &poj)),
+        vec!["台灣"]
+    );
+}
+
+#[test]
+fn interior_single_hyphen_matches_any_boundary_and_double_hyphen_requires_khinsiann() {
+    let idx = build_wire_index(
+        "abbrev-khinsiann.fst",
+        &[
+            ("tl-abbrev:kkhl", 9),
+            ("tl-abbrev:kkhl", 10),
+            ("tl-abbrev:hg", 11),
+            ("tl-abbrev:hg", 12),
+            ("tl-abbrev:ms", 13),
+        ],
+    );
+    let dict = open_dict("abbrev-khinsiann.dict.bin", &hyphenated_rows());
+    let freq = FrequencyMap::new();
+    let ctx = neutral_ctx(&idx, &dict, &freq, InputMode::Tl);
+
+    // Single `-` matches `-`, space, and `--`.
+    let k_kh_l = segmented_query(
+        "tl-abbrev:kkhl",
+        AbbrevLeadingBoundary::Absent,
+        &["k", "kh", "l"],
+        &[false, false],
+    );
+    assert_eq!(
+        hanji_of(&fetch_abbrev_candidates(&k_kh_l, 6, &ctx)),
+        vec!["光起來", "記起來"]
+    );
+    let m_s = segmented_query(
+        "tl-abbrev:ms",
+        AbbrevLeadingBoundary::Absent,
+        &["m", "s"],
+        &[false],
+    );
+    assert_eq!(
+        hanji_of(&fetch_abbrev_candidates(&m_s, 3, &ctx)),
+        vec!["毋是"]
+    );
+
+    // Explicit `--` requires khinsiann `--` at that boundary.
+    let k_dd_kh_l = segmented_query(
+        "tl-abbrev:kkhl",
+        AbbrevLeadingBoundary::Absent,
+        &["k", "kh", "l"],
+        &[true, false],
+    );
+    assert_eq!(
+        hanji_of(&fetch_abbrev_candidates(&k_dd_kh_l, 7, &ctx)),
+        vec!["記起來"]
+    );
+
+    let h_g = segmented_query(
+        "tl-abbrev:hg",
+        AbbrevLeadingBoundary::Absent,
+        &["h", "g"],
+        &[false],
+    );
+    assert_eq!(
+        hanji_of(&fetch_abbrev_candidates(&h_g, 3, &ctx)),
+        vec!["戶外", "予我"]
+    );
+    let h_dd_g = segmented_query(
+        "tl-abbrev:hg",
+        AbbrevLeadingBoundary::Absent,
+        &["h", "g"],
+        &[true],
+    );
+    assert_eq!(
+        hanji_of(&fetch_abbrev_candidates(&h_dd_g, 4, &ctx)),
+        vec!["予我"]
+    );
+}
+
+#[test]
+fn leading_boundary_zero_filters_khinsiann_opening_readings() {
+    let idx = build_wire_index(
+        "abbrev-leading.fst",
+        &[
+            ("tl-abbrev:khl", 14),
+            ("tl-abbrev:khl", 15),
+            ("tl-abbrev:tkh", 16),
+            ("tl-abbrev:tkh", 17),
+        ],
+    );
+    let dict = open_dict("abbrev-leading.dict.bin", &hyphenated_rows());
+    let freq = FrequencyMap::new();
+    let ctx = neutral_ctx(&idx, &dict, &freq, InputMode::Tl);
+
+    // Unhyphenated `-khl` vs `--khl`.
+    let plain_unhyph = AbbrevQuery {
+        fst_key: "tl-abbrev:khl".into(),
+        leading: AbbrevLeadingBoundary::Plain,
+        segments: None,
+    };
+    let out = fetch_abbrev_candidates(&plain_unhyph, 4, &ctx);
+    assert_eq!(
+        out.iter().map(|c| c.roman.as_str()).collect::<Vec<_>>(),
+        vec!["khí-lâi"]
+    );
+    let khinsiann_unhyph = AbbrevQuery {
+        fst_key: "tl-abbrev:khl".into(),
+        leading: AbbrevLeadingBoundary::Khinsiann,
+        segments: None,
+    };
+    let out = fetch_abbrev_candidates(&khinsiann_unhyph, 5, &ctx);
+    assert_eq!(
+        out.iter().map(|c| c.roman.as_str()).collect::<Vec<_>>(),
+        vec!["khí-lâi", "--khí-lâi"]
+    );
+
+    // Hyphenated `-t-kh` vs `--t-kh`.
+    let plain_hyph = segmented_query(
+        "tl-abbrev:tkh",
+        AbbrevLeadingBoundary::Plain,
+        &["t", "kh"],
+        &[false],
+    );
+    let out = fetch_abbrev_candidates(&plain_hyph, 5, &ctx);
+    assert_eq!(
+        out.iter().map(|c| c.roman.as_str()).collect::<Vec<_>>(),
+        vec!["tńg-khì"]
+    );
+    let khinsiann_hyph = segmented_query(
+        "tl-abbrev:tkh",
+        AbbrevLeadingBoundary::Khinsiann,
+        &["t", "kh"],
+        &[false],
+    );
+    let out = fetch_abbrev_candidates(&khinsiann_hyph, 6, &ctx);
+    assert_eq!(
+        out.iter().map(|c| c.roman.as_str()).collect::<Vec<_>>(),
+        vec!["tńg-khì", "--tńg-khì"]
+    );
+}
+
+#[test]
+fn user_rows_bypass_phonetic_tone_pin_and_follow_abbrev_query_rules() {
+    let idx = build_wire_index("abbrev-user-rows.fst", &[]);
+    let dict = open_dict("abbrev-user-rows.dict.bin", &hyphenated_rows());
+    let freq = FrequencyMap::new();
+
+    // Simulate a live phonetic TonePin::TypedTones from `t-k-t` (which rejects
+    // abbreviated readings on the phonetic path).
+    let custom = vec![
+        CustomEntry {
+            roman: "Tân Kiàn-tiong".into(),
+            hanji: Some("陳建中".into()),
+        },
+        CustomEntry {
+            roman: "chia̍h-pn̄g".into(),
+            hanji: Some("食飯".into()),
+        },
+        CustomEntry {
+            roman: "--tńg-khì".into(),
+            hanji: Some("返去".into()),
+        },
+    ];
+    let learned = vec![LearnedEntry {
+        hanji: "阿姨".into(),
+        canonical_tl: "a--î".into(),
+    }];
+    let abbreviated_learned = vec![
+        LearnedEntry {
+            hanji: "記起來".into(),
+            canonical_tl: "kì--khí-lâi".into(),
+        },
+        LearnedEntry {
+            hanji: "光起來".into(),
+            canonical_tl: "kng-khí-lâi".into(),
+        },
+    ];
+
+    let mut ctx = neutral_ctx(&idx, &dict, &freq, InputMode::Tl);
+    ctx.custom = &custom;
+    ctx.learned = &learned;
+    ctx.abbreviated_learned = &abbreviated_learned;
+    ctx.tone_pin = TonePin::TypedTones {
+        mode: InputMode::Tl,
+        typed: "tkt".into(),
+        boundaries: vec![
+            TypedBoundary {
+                at: 1,
+                khinsiann: false,
+            },
+            TypedBoundary {
+                at: 2,
+                khinsiann: false,
+            },
+        ],
+        one_syllable_stretches: vec![],
+    };
+
+    // Custom 陳建中 succeeds despite live TonePin::TypedTones.
+    let t_k_t = segmented_query(
+        "tl-abbrev:tkt",
+        AbbrevLeadingBoundary::Absent,
+        &["t", "k", "t"],
+        &[false, false],
+    );
+    assert_eq!(
+        hanji_of(&fetch_abbrev_candidates(&t_k_t, 5, &ctx)),
+        vec!["陳建中"]
+    );
+
+    // POJ-stored custom `chia̍h-pn̄g` answers TL `ts-p` (never `t-s-p`) and POJ `ch-p`.
+    let ts_p = segmented_query(
+        "tl-abbrev:tsp",
+        AbbrevLeadingBoundary::Absent,
+        &["ts", "p"],
+        &[false],
+    );
+    assert_eq!(
+        hanji_of(&fetch_abbrev_candidates(&ts_p, 4, &ctx)),
+        vec!["食飯"]
+    );
+    let t_s_p = segmented_query(
+        "tl-abbrev:tsp",
+        AbbrevLeadingBoundary::Absent,
+        &["t", "s", "p"],
+        &[false, false],
+    );
+    assert!(fetch_abbrev_candidates(&t_s_p, 5, &ctx).is_empty());
+    ctx.mode = InputMode::Poj;
+    let ch_p = segmented_query(
+        "poj-abbrev:chp",
+        AbbrevLeadingBoundary::Absent,
+        &["ch", "p"],
+        &[false],
+    );
+    assert_eq!(
+        hanji_of(&fetch_abbrev_candidates(&ch_p, 4, &ctx)),
+        vec!["食飯"]
+    );
+    ctx.mode = InputMode::Tl;
+
+    // Leading `-` rejects custom `--tńg-khì`; `--` admits it.
+    let plain_tkh = segmented_query(
+        "tl-abbrev:tkh",
+        AbbrevLeadingBoundary::Plain,
+        &["t", "kh"],
+        &[false],
+    );
+    assert!(fetch_abbrev_candidates(&plain_tkh, 5, &ctx).is_empty());
+    let khinsiann_tkh = segmented_query(
+        "tl-abbrev:tkh",
+        AbbrevLeadingBoundary::Khinsiann,
+        &["t", "kh"],
+        &[false],
+    );
+    assert_eq!(
+        hanji_of(&fetch_abbrev_candidates(&khinsiann_tkh, 6, &ctx)),
+        vec!["返去"]
+    );
+
+    // Learned phrases: `k--kh-l` keeps `記起來` and drops `光起來`.
+    let k_dd_kh_l = segmented_query(
+        "tl-abbrev:kkhl",
+        AbbrevLeadingBoundary::Absent,
+        &["k", "kh", "l"],
+        &[true, false],
+    );
+    assert_eq!(
+        hanji_of(&fetch_abbrev_candidates(&k_dd_kh_l, 7, &ctx)),
+        vec!["記起來"]
+    );
+
+    // Learned phrase with `notone == abbrev` (`a--î`, `ai`) handed over in `ctx.learned`.
+    let a_i = segmented_query(
+        "tl-abbrev:ai",
+        AbbrevLeadingBoundary::Absent,
+        &["a", "i"],
+        &[false],
+    );
+    assert_eq!(
+        hanji_of(&fetch_abbrev_candidates(&a_i, 3, &ctx)),
+        vec!["阿姨"]
+    );
+}
+
+#[test]
+fn mixed_unit_and_cluster_segments_match_boundaries_and_khinsiann() {
+    let idx = build_wire_index(
+        "abbrev-mixed.fst",
+        &[
+            ("tl-abbrev:nghk", 19),
+            ("tl-abbrev:nghk", 20),
+            ("tl-abbrev:tsh", 2),
+            ("tl-abbrev:tsh", 3),
+            ("tl-abbrev:tsh", 4),
+            ("tl-abbrev:kkhl", 9),
+            ("tl-abbrev:kkhl", 10),
+            ("poj-abbrev:chh", 2),
+            ("poj-abbrev:chh", 3),
+            ("poj-abbrev:tsh", 4),
+        ],
+    );
+    let dict = open_dict("abbrev-mixed.dict.bin", &hyphenated_rows());
+    let freq = FrequencyMap::new();
+    let tl = neutral_ctx(&idx, &dict, &freq, InputMode::Tl);
+
+    // `ng-hk` pins `ng` to 1 syllable (`五福宮`) and excludes 4-syllable `藍牙耳機`.
+    let ng_hk = mixed_query(
+        "tl-abbrev:nghk",
+        AbbrevLeadingBoundary::Absent,
+        vec![
+            AbbrevSegment::Unit("ng".into()),
+            AbbrevSegment::Cluster("hk".into()),
+        ],
+        &[false],
+    );
+    assert_eq!(
+        hanji_of(&fetch_abbrev_candidates(&ng_hk, 5, &tl)),
+        vec!["五福宮"]
+    );
+
+    // `t-sh` pins `t` to 1 syllable (`董事會`) and excludes 2-syllable `ts` (`政府` / `做伙`).
+    let t_sh = mixed_query(
+        "tl-abbrev:tsh",
+        AbbrevLeadingBoundary::Absent,
+        vec![
+            AbbrevSegment::Unit("t".into()),
+            AbbrevSegment::Cluster("sh".into()),
+        ],
+        &[false],
+    );
+    assert_eq!(
+        hanji_of(&fetch_abbrev_candidates(&t_sh, 4, &tl)),
+        vec!["董事會"]
+    );
+
+    // `k--khl` matches `記起來` (`kì--khí-lâi`) and excludes `光起來` (`kng-khí-lâi`).
+    let k_dd_khl = mixed_query(
+        "tl-abbrev:kkhl",
+        AbbrevLeadingBoundary::Absent,
+        vec![
+            AbbrevSegment::Unit("k".into()),
+            AbbrevSegment::Cluster("khl".into()),
+        ],
+        &[true],
+    );
+    assert_eq!(
+        hanji_of(&fetch_abbrev_candidates(&k_dd_khl, 6, &tl)),
+        vec!["記起來"]
+    );
+
+    // Learned phrases: `gb-k--khl` checks boundary index after `gb` (`next_syll = 3`)
+    // and keeps `我欲記起來`, rejecting `我欲光起來`. `gbt-sp` cannot split `ts`.
+    let learned = vec![
+        LearnedEntry {
+            hanji: "我欲記起來".into(),
+            canonical_tl: "guá beh kì--khí-lâi".into(),
+        },
+        LearnedEntry {
+            hanji: "我欲光起來".into(),
+            canonical_tl: "guá beh kng-khí-lâi".into(),
+        },
+        LearnedEntry {
+            hanji: "我欲食飯".into(),
+            canonical_tl: "guá beh tsia̍h-pn̄g".into(),
+        },
+    ];
+    let mut learned_ctx = neutral_ctx(&idx, &dict, &freq, InputMode::Tl);
+    learned_ctx.abbreviated_learned = &learned;
+
+    let gb_k_dd_khl = mixed_query(
+        "tl-abbrev:gbkkhl",
+        AbbrevLeadingBoundary::Absent,
+        vec![
+            AbbrevSegment::Cluster("gb".into()),
+            AbbrevSegment::Unit("k".into()),
+            AbbrevSegment::Cluster("khl".into()),
+        ],
+        &[false, true],
+    );
+    assert_eq!(
+        hanji_of(&fetch_abbrev_candidates(&gb_k_dd_khl, 10, &learned_ctx)),
+        vec!["我欲記起來"]
+    );
+
+    let gbt_sp = mixed_query(
+        "tl-abbrev:gbtsp",
+        AbbrevLeadingBoundary::Absent,
+        vec![
+            AbbrevSegment::Cluster("gbt".into()),
+            AbbrevSegment::Cluster("sp".into()),
+        ],
+        &[false],
+    );
+    assert!(fetch_abbrev_candidates(&gbt_sp, 6, &learned_ctx).is_empty());
+
+    // POJ mode: `t-sh` matches `董事會` (`táng-sū-hōe`), and `g-bchp` matches learned `我欲食飯` (`góa beh chia̍h-pn̄g`).
+    let mut poj_learned_ctx = neutral_ctx(&idx, &dict, &freq, InputMode::Poj);
+    poj_learned_ctx.abbreviated_learned = &learned;
+    let poj_t_sh = mixed_query(
+        "poj-abbrev:tsh",
+        AbbrevLeadingBoundary::Absent,
+        vec![
+            AbbrevSegment::Unit("t".into()),
+            AbbrevSegment::Cluster("sh".into()),
+        ],
+        &[false],
+    );
+    assert_eq!(
+        hanji_of(&fetch_abbrev_candidates(&poj_t_sh, 4, &poj_learned_ctx)),
+        vec!["董事會"]
+    );
+    let g_bchp = mixed_query(
+        "poj-abbrev:gbchp",
+        AbbrevLeadingBoundary::Absent,
+        vec![
+            AbbrevSegment::Unit("g".into()),
+            AbbrevSegment::Cluster("bchp".into()),
+        ],
+        &[false],
+    );
+    assert_eq!(
+        hanji_of(&fetch_abbrev_candidates(&g_bchp, 6, &poj_learned_ctx)),
+        vec!["我欲食飯"]
+    );
 }

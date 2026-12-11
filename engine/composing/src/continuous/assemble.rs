@@ -817,7 +817,8 @@ pub(crate) fn assemble_candidates(
         // The §34 literal is prepended later by the dispatch caller.
         if let Some(ctx) = lex_ctx.as_ref() {
             if let Some(key) = crate::shadow::abbrev_query_key(raw, mode) {
-                let mut abbrev = lexicon::fetch_abbrev_candidates(&key, raw_len, ctx);
+                let query = lexicon::AbbrevQuery::unhyphenated(key);
+                let mut abbrev = lexicon::fetch_abbrev_candidates(&query, raw_len, ctx);
                 recase_all(&mut abbrev, raw);
                 apply_hanji_display(
                     &mut abbrev,
