@@ -152,9 +152,55 @@ fn a_table_from_before_the_split_gains_the_columns_and_keeps_its_counts() {
         ),
         (1548, 0, 0)
     );
+    let has_abbrev_idx: bool = rusqlite::Connection::open(&path)
+        .unwrap()
+        .query_row(
+            "SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type='index' AND name='idx_abbrev_used');",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert!(has_abbrev_idx, "idx_abbrev_used must be created on upgrade");
     store.record_abbreviation("是", "sī");
     let rows = store.all_rows().unwrap();
     assert_eq!((rows[0].count, rows[0].abbrev_count), (1549, 1));
+    let abbrev_rows = store.abbreviation_rows().unwrap();
+    assert_eq!(abbrev_rows.len(), 1);
+    assert_eq!(
+        (
+            abbrev_rows[0].word.as_str(),
+            abbrev_rows[0].tl.as_str(),
+            abbrev_rows[0].abbrev_count
+        ),
+        ("是", "sī", 1)
+    );
+}
+
+#[test]
+fn abbreviation_rows_returns_only_abbreviation_picked_pairs() {
+    let directory = scratch();
+    let store = frequency_store(&directory, UserFrequencyStore::shipped_capacity());
+    assert!(store.abbreviation_rows().unwrap().is_empty());
+
+    // Reading-only picks stay excluded; abbreviation picks on distinct
+    // `(word, tl)` pairs stay separated.
+    store.record("博士", "phok-sū");
+    store.record("重", "tāng");
+    store.record_abbreviation("重", "tîng");
+    store.record_abbreviation("放風聲", "pàng-hong-siann");
+    store.record_abbreviation("放風聲", "pàng-hong-siann");
+    // Wait behind queued writes before opening the read-only snapshot.
+    assert_eq!(store.all_rows().unwrap().len(), 4);
+
+    let mut abbrev = store.abbreviation_rows().unwrap();
+    abbrev.sort_by(|a, b| (&a.word, &a.tl).cmp(&(&b.word, &b.tl)));
+    assert_eq!(
+        abbrev
+            .iter()
+            .map(|r| (r.word.as_str(), r.tl.as_str(), r.count, r.abbrev_count))
+            .collect::<Vec<_>>(),
+        vec![("放風聲", "pàng-hong-siann", 2, 2), ("重", "tîng", 1, 1),]
+    );
 }
 
 /// The khinsiann migration merging `會記--得` into `會記得` merges the
@@ -212,6 +258,7 @@ fn a_store_that_is_not_open_answers_none_rather_than_waiting() {
     );
     assert!(!store.is_ready());
     assert_eq!(store.rows_for_words(&["字".to_owned()]), None);
+    assert_eq!(store.abbreviation_rows(), None);
     store.record("字", "ji");
     assert!(
         store.delete_all().is_err(),
