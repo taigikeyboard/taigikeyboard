@@ -214,6 +214,7 @@
     <string name="i18n_settings_candidateDisplayModeCombined">漢羅濫</string>
     <string name="i18n_settings_candidateDisplayModeRomanOnly">羅馬字</string>
     <string name="i18n_settings_outputBothScripts">括號標註</string>
+    <string name="i18n_settings_outputBothScriptsHelp">拍開「括號標註」，漢字佮羅馬字會做伙送出，像台語 (Tâi-gí)。</string>
     <string name="i18n_settings_syllableSeparator">音節分隔</string>
     <string name="i18n_settings_syllableSeparatorSpace">空白</string>
     <string name="i18n_settings_syllableSeparatorNone">無</string>
@@ -222,6 +223,7 @@
     <string name="i18n_settings_literalRomanCandidateInfo">候選詞列第一格顯示你拍的羅馬字，點揤抑是揤 Enter 送出。關閉了後干焦會當用 Enter 送出。</string>
     <string name="i18n_settings_autoCapitalization">自動大本字</string>
     <string name="i18n_settings_autoSpace">自動插入空白</string>
+    <string name="i18n_settings_autoSpaceHelp">拍開「自動插入空白」，送出羅馬字了後會自動加空格。</string>
     <string name="i18n_settings_keyboardSectionTitle">齒盤設定</string>
     <string name="i18n_settings_toolbarAutoCollapse">選字後自動收合工具列</string>
     <string name="i18n_settings_toolbarAutoCollapseInfo">予齒盤面頂空間較大。</string>

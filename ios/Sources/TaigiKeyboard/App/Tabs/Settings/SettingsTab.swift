@@ -139,7 +139,7 @@ struct SettingsTab: View {
                     Toggle(isOn: $isOutputBothScripts) {
                         HStack {
                             Text(lang.string(.settingsOutputBothScripts))
-                            SettingInfoButton(description: featureSummary("typingSettings"))
+                            SettingInfoButton(description: lang.string(.settingsOutputBothScriptsHelp))
                         }
                     }
                     // Annotate in Brackets is meaningless without hanji; stored value stays untouched.
@@ -202,7 +202,7 @@ struct SettingsTab: View {
                     Toggle(isOn: $autoSpaceEnabled) {
                         HStack {
                             Text(lang.string(.settingsAutoSpace))
-                            SettingInfoButton(description: featureSummary("typingSettings"))
+                            SettingInfoButton(description: lang.string(.settingsAutoSpaceHelp))
                         }
                     }
                     .onChange(of: autoSpaceEnabled) { _, newValue in

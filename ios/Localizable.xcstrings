@@ -3565,6 +3565,24 @@
         }
       }
     },
+    "i18n_settings_autoSpaceHelp": {
+      "comment": "Help text for the Auto-Space toggle in mobile settings.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turn on Auto-Space to add a space after romanization automatically."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「自動スペース」をオンにすると、ローマ字の後に自動でスペースが入ります。"
+          }
+        }
+      }
+    },
     "i18n_settings_candidateDisplayMode": {
       "comment": "Picker label: how a candidate cell renders the (Hanji, romanization) pair — side by side (today) or romanization only. Host settings + iOS/Android in-keyboard settings overlay; desktop appearance pane.",
       "extractionState": "manual",
@@ -4101,6 +4119,24 @@
           "stringUnit": {
             "state": "translated",
             "value": "括弧で併記"
+          }
+        }
+      }
+    },
+    "i18n_settings_outputBothScriptsHelp": {
+      "comment": "Help text for the Annotate in Brackets toggle in mobile settings.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turn on Annotate in Brackets to enter Hanji and romanization together, like 台語 (Tâi-gí)."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「括弧で併記」をオンにすると、漢字とローマ字を一緒に入力します。例：台語 (Tâi-gí)。"
           }
         }
       }

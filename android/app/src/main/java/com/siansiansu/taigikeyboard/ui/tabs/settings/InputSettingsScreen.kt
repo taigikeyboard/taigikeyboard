@@ -52,7 +52,6 @@ import com.siansiansu.taigikeyboard.ui.components.SwitchRow
 import com.siansiansu.taigikeyboard.ui.theme.AppStyle
 import com.siansiansu.taigikeyboard.ui.theme.SectionHeader
 
-private const val FEATURE_ID_TYPING_SETTINGS = "typingSettings"
 private const val FEATURE_ID_CASE_SWITCH = "caseSwitch"
 private const val DIAGNOSTIC_CLIP_LABEL = "TaigiKeyboard Diagnostic"
 private const val DIAGNOSTIC_MIME_TYPE = "text/plain"
@@ -233,7 +232,7 @@ fun InputSettingsScreen(
                     SwitchRow(
                         label = L10n.settingsOutputBothScripts,
                         checked = outputBoth,
-                        infoText = featureSummary(FEATURE_ID_TYPING_SETTINGS),
+                        infoText = L10n.settingsOutputBothScriptsHelp,
                         enabled = candidateDisplayMode.showsHanji,
                         onCheckedChange = {
                             outputBoth = it
@@ -288,7 +287,7 @@ fun InputSettingsScreen(
                     SwitchRow(
                         label = L10n.settingsAutoSpace,
                         checked = autoSpace,
-                        infoText = featureSummary(FEATURE_ID_TYPING_SETTINGS),
+                        infoText = L10n.settingsAutoSpaceHelp,
                         onCheckedChange = {
                             autoSpace = it
                             prefs.isAutoSpaceEnabled = it
