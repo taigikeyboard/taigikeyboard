@@ -277,8 +277,10 @@ impl Default for EngineState {
 /// no boost, no custom or learned candidates.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct UserRows {
-    /// The learned counts for the candidates a neutral fetch offered, keyed
-    /// by the `(display_text, canonical_tl)` pair.
+    /// Learned counts keyed by the `(display_text, canonical_tl)` pair:
+    /// Pass 1 holds `abbrev_count > 0` seed rows (`count = 0`) when Step 4c
+    /// may truncate (`composing::requests::abbrev_query_may_truncate`), and
+    /// Pass 2 holds the full counts for Pass 1 survivors and walker edge words.
     pub frequency: ranking::FrequencyMap,
     /// The custom-dictionary entries matching the buffer — raw stored
     /// `(roman, hanji)` columns. `roman` may be TL or POJ display form

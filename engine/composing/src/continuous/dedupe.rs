@@ -107,10 +107,15 @@ pub(super) fn retain_absent_from(existing: &[RawCandidate], batch: &mut Vec<RawC
 ///   `RomanOnly` / `Combined` (`is_single_script_display()`; Combined already
 ///   dedupes Hanji cells and needs each distinct Roman cell).
 ///
-/// Runs AFTER sort + walker slot-0 prepend + presentation passes so
-/// first-seen = highest-ranked. `consumed_span` stays in the key so a partial
-/// prefix candidate vs full-buffer candidate with the same Hanji remains
-/// reachable. `hanji = None` or empty Hanji passes through untouched.
+/// Runs block-locally in Steps 2a, 4b, and 4c BEFORE cap truncation (after each
+/// block's `CandidateSortKey` sort, `apply_hanji_display`, and overlap exclude)
+/// so duplicate-Hanji variants do not burn cap slots before Step 5 — sound
+/// because Step 4d's merge sort is stable, so each block's first-seen winner is
+/// the same row Step 5 would keep — and again in Step 5 across the merged list
+/// after the walker slot-0 prepend, Step 4d re-sort, and presentation passes.
+/// `consumed_span` stays in the key so a partial prefix candidate vs
+/// full-buffer candidate with the same Hanji remains reachable. `hanji = None`
+/// or empty Hanji passes through untouched.
 pub(super) fn dedupe_same_commit_hanji(candidates: &mut Vec<RawCandidate>) {
     retain_first_by_key(candidates, |c| {
         c.hanji
