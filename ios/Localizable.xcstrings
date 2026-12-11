@@ -3565,6 +3565,24 @@
         }
       }
     },
+    "i18n_settings_autoSpaceInfo": {
+      "comment": "Help text for the Auto-Space toggle; also a secondary caption on desktop.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automatically inserts a space after committing romanization."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ローマ字の確定後に自動でスペースを入れます。"
+          }
+        }
+      }
+    },
     "i18n_settings_candidateDisplayMode": {
       "comment": "Picker label: how a candidate cell renders the (Hanji, romanization) pair — side by side (today) or romanization only. Host settings + iOS/Android in-keyboard settings overlay; desktop appearance pane.",
       "extractionState": "manual",
@@ -4101,6 +4119,24 @@
           "stringUnit": {
             "state": "translated",
             "value": "括弧で併記"
+          }
+        }
+      }
+    },
+    "i18n_settings_outputBothScriptsInfo": {
+      "comment": "Help text for the Annotate in Brackets toggle; also a secondary caption on desktop.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Commits Hanji and romanization together, e.g. 台語 (Tâi-gí)."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "漢字とローマ字を一緒に確定します（例：台語 (Tâi-gí)）。"
           }
         }
       }

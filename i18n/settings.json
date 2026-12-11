@@ -82,8 +82,8 @@
       "values": { "hanji": "括號標註", "tailo": "Kuat-hō phiau-tsù", "poj": "Koat-hō phiau-chù", "en": "Annotate in Brackets", "ja": "括弧で併記" }
     },
     "outputBothScriptsInfo": {
-      "comment": "Secondary caption for the Annotate in Brackets toggle.",
-      "scope": { "platforms": ["macos", "windows", "linux", "web"], "surfaces": ["host"] },
+      "comment": "Help text for the Annotate in Brackets toggle; also a secondary caption on desktop.",
+      "scope": { "platforms": ["ios", "macos", "windows", "linux", "web"], "surfaces": ["host"] },
       "values": { "hanji": "漢字佮羅馬字做伙送出，像台語 (Tâi-gí)。", "tailo": "Hàn-jī kah lô-má-jī tsò-hué sàng-tshut, tshiūnn 台語 (Tâi-gí).", "poj": "Hàn-jī kah lô-má-jī chò-hóe sàng-chhut, chhiūⁿ 台語 (Tâi-gí).", "en": "Commits Hanji and romanization together, e.g. 台語 (Tâi-gí).", "ja": "漢字とローマ字を一緒に確定します（例：台語 (Tâi-gí)）。" }
     },
     "inputScript": {
@@ -192,8 +192,8 @@
       "values": { "hanji": "自動插入空白", "tailo": "Tsū-tōng tshah-ji̍p khàng-pe̍h", "poj": "Chū-tōng chhah-ji̍p khàng-pe̍h", "en": "Auto-Space", "ja": "自動スペース" }
     },
     "autoSpaceInfo": {
-      "comment": "Secondary caption for the Auto-Space toggle.",
-      "scope": { "platforms": ["macos", "windows", "linux", "web"], "surfaces": ["host"] },
+      "comment": "Help text for the Auto-Space toggle; also a secondary caption on desktop.",
+      "scope": { "platforms": ["ios", "macos", "windows", "linux", "web"], "surfaces": ["host"] },
       "values": { "hanji": "送出羅馬字了後自動加空格。", "tailo": "Sàng-tshut lô-má-jī liáu-āu tsū-tōng ka khang-keh.", "poj": "Sàng-chhut lô-má-jī liáu-āu chū-tōng ka khang-keh.", "en": "Automatically inserts a space after committing romanization.", "ja": "ローマ字の確定後に自動でスペースを入れます。" }
     },
     "keyboardSectionTitle": {
