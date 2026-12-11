@@ -340,12 +340,14 @@ impl PrefixIndex {
         decode_rowids(&mut stream, lo.len())
     }
 
-    /// Exact-match lookup — returns rowids whose key equals `key` exactly.
-    /// Filters the prefix-scan output by entry-length parity.
-    pub fn lookup_exact(&self, key: &str) -> Vec<u32> {
+    fn visit_exact<T>(
+        &self,
+        key: &str,
+        mut visit: impl FnMut(u32) -> std::ops::ControlFlow<T>,
+    ) -> Option<T> {
         let key_bytes = key.as_bytes();
         if key_bytes.is_empty() {
-            return Vec::new();
+            return None;
         }
         // Range `[key + 0xFF, next_lex_sibling(key)]`. Because the
         // separator is 0xFF, the upper bound is the next sibling of the
@@ -354,19 +356,36 @@ impl PrefixIndex {
         let mut lo = Vec::with_capacity(key_bytes.len() + 1);
         lo.extend_from_slice(key_bytes);
         lo.push(SEPARATOR);
-        let Some(hi) = next_lex_sibling(key_bytes) else {
-            return Vec::new();
-        };
+        let hi = next_lex_sibling(key_bytes)?;
         let mut stream = self.set.range().ge(&lo).lt(&hi).into_stream();
-        let mut out: Vec<u32> = Vec::new();
         while let Some(entry) = stream.next() {
             if entry.len() != key_bytes.len() + WIRE_SUFFIX_LEN {
                 continue;
             }
             if let Some((_, rowid)) = split_wire_entry(entry) {
-                out.push(rowid);
+                if let std::ops::ControlFlow::Break(out) = visit(rowid) {
+                    return Some(out);
+                }
             }
         }
+        None
+    }
+
+    /// Exact-match existence probe — returns `true` iff at least one rowid's
+    /// stored key equals `key` exactly, without allocating a `Vec<u32>`.
+    pub fn has_exact(&self, key: &str) -> bool {
+        self.visit_exact(key, |_| std::ops::ControlFlow::Break(()))
+            .is_some()
+    }
+
+    /// Exact-match lookup — returns rowids whose key equals `key` exactly.
+    /// Filters the prefix-scan output by entry-length parity.
+    pub fn lookup_exact(&self, key: &str) -> Vec<u32> {
+        let mut out: Vec<u32> = Vec::new();
+        self.visit_exact::<()>(key, |rowid| {
+            out.push(rowid);
+            std::ops::ControlFlow::Continue(())
+        });
         out
     }
 }
@@ -481,4 +500,30 @@ fn decode_rowids(
         }
     }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use test_support::{fst_entry, write_fst_set};
+
+    #[test]
+    fn has_exact_distinguishes_exact_from_prefix_only_and_absent() {
+        let fst_path = write_fst_set(
+            "prefix-index-has-exact.fst",
+            vec![
+                fst_entry(b"tl-abbrev:", "phs", 1),
+                fst_entry(b"tl-abbrev:", "phs", 2),
+                fst_entry(b"tl-abbrev:", "tshk", 3),
+            ],
+        );
+        let index = PrefixIndex::open(&fst_path).expect("open synthetic fst");
+
+        assert!(!index.has_exact(""));
+        assert!(index.has_exact("tl-abbrev:phs"));
+        assert!(index.has_exact("tl-abbrev:tshk"));
+        assert!(!index.has_exact("tl-abbrev:tsh"));
+        assert!(!index.has_exact("tl-abbrev:ph"));
+        assert!(!index.has_exact("tl-abbrev:zzz"));
+    }
 }
