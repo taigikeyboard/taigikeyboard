@@ -325,5 +325,6 @@
     <string name="i18n_web_kautianMirror">Kautian Mirror</string>
     <string name="i18n_web_kautianSearchExtension">教典鬥搜揣</string>
     <string name="i18n_web_communityDictionary">Taiwanese Community Dictionary</string>
+    <string name="i18n_web_layoutShare">Share Your Layout</string>
     <string name="i18n_web_translateProject">TaigiKeyboard Translation Review Project</string>
 </resources>

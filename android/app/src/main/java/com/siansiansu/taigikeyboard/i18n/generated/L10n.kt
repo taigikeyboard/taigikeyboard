@@ -648,6 +648,8 @@ object L10n {
         @Composable get() = stringRes(StringKey.WEB_KAUTIAN_SEARCH_EXTENSION)
     val webCommunityDictionary: String
         @Composable get() = stringRes(StringKey.WEB_COMMUNITY_DICTIONARY)
+    val webLayoutShare: String
+        @Composable get() = stringRes(StringKey.WEB_LAYOUT_SHARE)
     val webTranslateProject: String
         @Composable get() = stringRes(StringKey.WEB_TRANSLATE_PROJECT)
 }

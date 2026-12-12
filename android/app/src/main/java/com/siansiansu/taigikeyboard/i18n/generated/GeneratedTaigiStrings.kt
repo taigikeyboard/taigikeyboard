@@ -334,6 +334,7 @@ object GeneratedTaigiStrings {
             StringKey.WEB_KAUTIAN_MIRROR to "Kàu-tián pī-uān bāng-tsām",
             StringKey.WEB_KAUTIAN_SEARCH_EXTENSION to "教典鬥搜揣",
             StringKey.WEB_COMMUNITY_DICTIONARY to "Tâi-gí kûn-tsiòng sû-tián",
+            StringKey.WEB_LAYOUT_SHARE to "Hun-hióng lí ê khí-puânn",
             StringKey.WEB_TRANSLATE_PROJECT to "Tâi-gí Khí-puânn huan-i̍k kàu-tuì kè-uē",
         )
     private val poj: Map<StringKey, String> =
@@ -662,6 +663,7 @@ object GeneratedTaigiStrings {
             StringKey.WEB_KAUTIAN_MIRROR to "Kàu-tián pī-oān bāng-chām",
             StringKey.WEB_KAUTIAN_SEARCH_EXTENSION to "教典鬥搜揣",
             StringKey.WEB_COMMUNITY_DICTIONARY to "Tâi-gí kûn-chiòng sû-tián",
+            StringKey.WEB_LAYOUT_SHARE to "Hun-hióng lí ê khí-pôaⁿ",
             StringKey.WEB_TRANSLATE_PROJECT to "Tâi-gí Khí-pôaⁿ hoan-e̍k kàu-tùi kè-ōe",
         )
 

@@ -5635,6 +5635,24 @@
         }
       }
     },
+    "i18n_web_layoutShare": {
+      "comment": "Mobile Home Other Resources link to the layout submission page (taigikeyboard.tw/layout/); every value is that page's own title in the website's locales (nan / en / ja).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Share Your Layout"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "キーボード配列を共有"
+          }
+        }
+      }
+    },
     "i18n_web_notepad": {
       "comment": "Mobile Home Other Resources link to the web notepad (taigikeyboard.tw/web/); the hanji value is that page's own title.",
       "extractionState": "manual",

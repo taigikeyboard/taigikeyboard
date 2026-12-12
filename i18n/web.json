@@ -212,6 +212,25 @@
         "ja": "台湾語コミュニティ辞典"
       }
     },
+    "layoutShare": {
+      "comment": "Mobile Home Other Resources link to the layout submission page (taigikeyboard.tw/layout/); every value is that page's own title in the website's locales (nan / en / ja).",
+      "scope": {
+        "platforms": [
+          "android",
+          "ios"
+        ],
+        "surfaces": [
+          "host"
+        ]
+      },
+      "values": {
+        "hanji": "分享你的齒盤",
+        "tailo": "Hun-hióng lí ê khí-puânn",
+        "poj": "Hun-hióng lí ê khí-pôaⁿ",
+        "en": "Share Your Layout",
+        "ja": "キーボード配列を共有"
+      }
+    },
     "translateProject": {
       "comment": "Web sidebar and mobile Home Other Resources link to the translation review page (taigikeyboard.tw/translate/); every value is that page's own title in the website's locales (nan / en / ja).",
       "scope": {
