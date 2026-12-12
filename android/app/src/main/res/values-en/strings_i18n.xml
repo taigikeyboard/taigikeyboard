@@ -190,7 +190,9 @@
     <string name="i18n_layout_importLayout">Import Layout</string>
     <string name="i18n_layout_calloutsTitle">Long-Press Characters</string>
     <string name="i18n_layout_trayTones">Tones</string>
-    <string name="i18n_layout_commonLayoutsSection">Universal</string>
+    <string name="i18n_layout_commonLayoutsSection">Tâi-lô &amp; Pe̍h-ōe-jī</string>
+    <string name="i18n_layout_tlLayoutsSection">Tâi-lô Only</string>
+    <string name="i18n_layout_pojLayoutsSection">Pe̍h-ōe-jī Only</string>
     <string name="i18n_layout_standardLayout">Lohankha</string>
     <string name="i18n_layout_phahTaigiLayout">PhahTaigi</string>
     <string name="i18n_layout_tpsLayout">Phonetic Symbols</string>

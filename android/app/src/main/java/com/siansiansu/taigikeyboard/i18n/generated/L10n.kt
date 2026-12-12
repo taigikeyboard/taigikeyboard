@@ -380,6 +380,10 @@ object L10n {
         @Composable get() = stringRes(StringKey.LAYOUT_TRAY_TONES)
     val layoutCommonLayoutsSection: String
         @Composable get() = stringRes(StringKey.LAYOUT_COMMON_LAYOUTS_SECTION)
+    val layoutTlLayoutsSection: String
+        @Composable get() = stringRes(StringKey.LAYOUT_TL_LAYOUTS_SECTION)
+    val layoutPojLayoutsSection: String
+        @Composable get() = stringRes(StringKey.LAYOUT_POJ_LAYOUTS_SECTION)
     val layoutStandardLayout: String
         @Composable get() = stringRes(StringKey.LAYOUT_STANDARD_LAYOUT)
     val layoutPhahTaigiLayout: String

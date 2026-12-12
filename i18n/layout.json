@@ -47,9 +47,19 @@
       "values": { "hanji": "聲調", "tailo": "Siann-tiāu", "poj": "Siaⁿ-tiāu", "en": "Tones", "ja": "声調" }
     },
     "commonLayoutsSection": {
-      "comment": "Section header on the Layout tab for layouts whose keys are the same in Tâi-lô and Pe̍h-ōe-jī.",
+      "comment": "Section header on the Layout tab for layouts whose keys are the same in Tâi-lô and Pe̍h-ōe-jī; also the matching use option in the custom-layout editor. TL/POJ DRAFT — pending USER proofread.",
       "scope": { "platforms": ["android", "ios"], "surfaces": ["host"] },
-      "values": { "hanji": "通用", "tailo": "Thong-iōng", "poj": "Thong-iōng", "en": "Universal", "ja": "共通" }
+      "values": { "hanji": "台羅、白話字攏會使拍", "tailo": "Tâi-lô, Pe̍h-uē-jī lóng ē-sái phah", "poj": "Tâi-lô, Pe̍h-ōe-jī lóng ē-sái phah", "en": "Tâi-lô & Pe̍h-ōe-jī", "ja": "Tâi-lô・Pe̍h-ōe-jī 共通" }
+    },
+    "tlLayoutsSection": {
+      "comment": "Section header on the Layout tab for layouts used only in Tâi-lô; also the matching use option in the custom-layout editor. TL/POJ DRAFT — pending USER proofread.",
+      "scope": { "platforms": ["android", "ios"], "surfaces": ["host"] },
+      "values": { "hanji": "台羅專用", "tailo": "Tâi-lô tsuan-iōng", "poj": "Tâi-lô choan-iōng", "en": "Tâi-lô Only", "ja": "Tâi-lô 専用" }
+    },
+    "pojLayoutsSection": {
+      "comment": "Section header on the Layout tab for layouts used only in Pe̍h-ōe-jī; also the matching use option in the custom-layout editor. TL/POJ DRAFT — pending USER proofread.",
+      "scope": { "platforms": ["android", "ios"], "surfaces": ["host"] },
+      "values": { "hanji": "白話字專用", "tailo": "Pe̍h-uē-jī tsuan-iōng", "poj": "Pe̍h-ōe-jī choan-iōng", "en": "Pe̍h-ōe-jī Only", "ja": "Pe̍h-ōe-jī 専用" }
     },
     "standardLayout": {
       "comment": "Layout name: the standard QWERTY-style romanization layout (Lohankha).",
