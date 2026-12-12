@@ -137,7 +137,7 @@ Maintainer, 2026-12-13: a store page on taigikeyboard.tw lists the submitted cus
 | 11 | Engine — `TpsCycle` (↻ key ring resolution, literal replace) | Merged #1209 `82f6034d7` |
 | 12 | iOS — ↻ tray item + keyboard dispatch | Merged #1210 `7cfc25e14` |
 | 13 | Android — ↻ tray item + keyboard dispatch | Merged #1211 `e6fc93101` |
-| 14 | iOS + Android — `tools/layouts/geometry/base-geometry.json` + `preview-fixture.json`, Android generator test, iOS check | In progress |
+| 14 | iOS + Android — `tools/layouts/geometry/base-geometry.json` + `preview-fixture.json`, Android generator test, iOS check | Merged #1374 `2c3424ed8` |
 | 15 | Workflow — `tools/layouts/build_index.py` → `community-layouts.json` | Pending |
 | 16 | Website — `/layouts/` store page: cards, browser-drawn preview, Copy share code | Pending |
 | 17 | Website + workflow — build reads the index; merged record dispatches a site build | Pending |
