@@ -325,5 +325,6 @@
     <string name="i18n_web_kautianMirror">教典ミラーサイト</string>
     <string name="i18n_web_kautianSearchExtension">教典鬥搜揣</string>
     <string name="i18n_web_communityDictionary">台湾語コミュニティ辞典</string>
+    <string name="i18n_web_layoutShare">キーボード配列を共有</string>
     <string name="i18n_web_translateProject">台語齒盤 翻訳校正プロジェクト</string>
 </resources>

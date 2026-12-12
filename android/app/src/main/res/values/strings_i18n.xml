@@ -325,5 +325,6 @@
     <string name="i18n_web_kautianMirror">教典備援網站</string>
     <string name="i18n_web_kautianSearchExtension">教典鬥搜揣</string>
     <string name="i18n_web_communityDictionary">台語群眾辭典</string>
+    <string name="i18n_web_layoutShare">分享你的齒盤</string>
     <string name="i18n_web_translateProject">台語齒盤翻譯校對計畫</string>
 </resources>

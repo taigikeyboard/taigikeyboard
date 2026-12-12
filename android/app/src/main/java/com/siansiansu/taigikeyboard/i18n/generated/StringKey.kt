@@ -332,5 +332,6 @@ enum class StringKey(
     WEB_KAUTIAN_MIRROR(R.string.i18n_web_kautianMirror),
     WEB_KAUTIAN_SEARCH_EXTENSION(R.string.i18n_web_kautianSearchExtension),
     WEB_COMMUNITY_DICTIONARY(R.string.i18n_web_communityDictionary),
+    WEB_LAYOUT_SHARE(R.string.i18n_web_layoutShare),
     WEB_TRANSLATE_PROJECT(R.string.i18n_web_translateProject),
 }

@@ -318,6 +318,7 @@ enum GeneratedTaigiStrings {
         .webKautianMirror: "教典備援網站",
         .webKautianSearchExtension: "教典鬥搜揣",
         .webCommunityDictionary: "台語群眾辭典",
+        .webLayoutShare: "分享你的齒盤",
         .webTranslateProject: "台語齒盤翻譯校對計畫",
     ]
     private static let tailo: [StringKey: String] = [
@@ -636,6 +637,7 @@ enum GeneratedTaigiStrings {
         .webKautianMirror: "Kàu-tián pī-uān bāng-tsām",
         .webKautianSearchExtension: "教典鬥搜揣",
         .webCommunityDictionary: "Tâi-gí kûn-tsiòng sû-tián",
+        .webLayoutShare: "Hun-hióng lí ê khí-puânn",
         .webTranslateProject: "Tâi-gí Khí-puânn huan-i̍k kàu-tuì kè-uē",
     ]
     private static let poj: [StringKey: String] = [
@@ -954,6 +956,7 @@ enum GeneratedTaigiStrings {
         .webKautianMirror: "Kàu-tián pī-oān bāng-chām",
         .webKautianSearchExtension: "教典鬥搜揣",
         .webCommunityDictionary: "Tâi-gí kûn-chiòng sû-tián",
+        .webLayoutShare: "Hun-hióng lí ê khí-pôaⁿ",
         .webTranslateProject: "Tâi-gí Khí-pôaⁿ hoan-e̍k kàu-tùi kè-ōe",
     ]
 

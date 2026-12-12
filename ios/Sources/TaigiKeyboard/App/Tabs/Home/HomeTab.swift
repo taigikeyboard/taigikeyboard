@@ -153,5 +153,6 @@ struct HomeTab: View {
         ),
         (.webCommunityDictionary, URL(string: "https://taigikeyboard.tw/community-dictionary/")!),
         (.webTranslateProject, URL(string: "https://taigikeyboard.tw/translate/")!),
+        (.webLayoutShare, URL(string: "https://taigikeyboard.tw/layout/")!),
     ]
 }

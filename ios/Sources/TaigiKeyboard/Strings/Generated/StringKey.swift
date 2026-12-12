@@ -317,5 +317,6 @@ enum StringKey: String {
     case webKautianMirror = "i18n_web_kautianMirror"
     case webKautianSearchExtension = "i18n_web_kautianSearchExtension"
     case webCommunityDictionary = "i18n_web_communityDictionary"
+    case webLayoutShare = "i18n_web_layoutShare"
     case webTranslateProject = "i18n_web_translateProject"
 }

@@ -275,6 +275,7 @@ private fun otherResources(): List<Pair<String, String>> =
             "https://chromewebstore.google.com/detail/%E6%95%99%E5%85%B8%E9%AC%A5%E6%90%9C%E6%8F%A3/ioagpnnbmmpmbdndjloaadpocgfolpjj",
         L10n.webCommunityDictionary to "https://taigikeyboard.tw/community-dictionary/",
         L10n.webTranslateProject to "https://taigikeyboard.tw/translate/",
+        L10n.webLayoutShare to "https://taigikeyboard.tw/layout/",
     )
 
 @Composable
