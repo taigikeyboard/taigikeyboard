@@ -102,8 +102,18 @@ Decisions (maintainer, 2026-12-01): the link is the layout (no file, no server s
 - **Link** (grounded in code) — `taigi-layout:v1.<payload>` (maintainer, 2026-12-02: not a web address — the earlier `https://taigikeyboard.tw/layout/#v1.` form, never released, opened a page that does not exist), `payload` = base64url (no padding) of the record JSON both platforms already store (`CustomLayout.swift` `init(from:)`, `CustomLayout.kt` `toJson`), minus `id`. `v1` names the payload format; an unknown version is refused with the generic error, not guessed at. Base names already match across platforms (`phahTaigi qwerty moe1 moe2 tps`); Android function-key names are a subset of iOS's (`shift backspace numeric emoji space translate return`), so a cross-platform fixture (one iOS-made and one Android-made link per base) is a phase 7/8 acceptance test.
 - **Share** — card menu Share (beside Apply / Edit / Delete) opens the system share sheet (iOS `ShareLink`, Android `Intent.ACTION_SEND` + chooser) with the link; copy, mail and chat apps come from the sheet.
 - **Import** — Layout tab: the create card's dialog (name, use) has an optional link field; a pasted link (`taigi-layout:v1.` — it may sit inside other text; a `-` or `_` right after it spoils the payload) makes OK import instead of opening the editor: decode, the same `isValid` as loading, then save under the link's own name and use (no preview, no rename — the editor renames; the name field is ignored); save gives a new UUID, adds the layout at the end without applying it (as Duplicate), and respects the cap of 5 (at the cap, the create card hides). The app never reads the clipboard (maintainer, 2026-12-01: import through the create card, paste only). An invalid link shows one generic error (`common.importFailed`). The keyboard extension never imports. A link is untrusted text: the record is decoded straight from the payload bytes (never re-serialised — a `-1e999` field would raise), then cleaned the way the editor stores it (iOS `CustomLayout.imported()`, Android `CustomLayoutTables.imported`): the name loses hidden characters and keeps at most 40; a TPS record's script is TL; long-press lists stay only for keys on the board, each entry at most 3 Unicode scalars (the editor's longest, `tsh` `iau` or a tone-marked `o͘`, are 3) with no whitespace, control, format, private-use or unassigned scalars, then trimmed / deduplicated / capped at 9 by `setCallouts` (Android `withCallouts`). Both platforms refuse a field of the wrong type (a malformed `isUniversal` reads as the base's default). Known parser drift: Android's built-in `org.json` refuses a record holding any number past the double range (`-1e999`), even in a field the record does not read, which iOS ignores; it also accepts JSON leniencies (single quotes, unquoted strings) iOS refuses — either way the record still passes `isValid`.
-- **No preview, no gallery** (maintainer, 2026-12-02) — no page previews a layout and no `/layouts/` gallery lists them; a link is shared and pasted as text. The `/layout/` path now hosts the submission page below.
+- **Preview and gallery** — dropped 2026-12-02, revived 2026-12-13 as the layout store (§ Layout store).
 - **Submission record** (maintainer, 2026-12-12; phase 10) — `taigikeyboard.tw/layout/` takes a share code, a name and a description and opens the `layout.yml` issue form prefilled; `.github/workflows/layout-submission.yml` turns the issue into a PR adding `docs/community-layouts/<issue>.md`, with the contributor as commit author (credit). The page checks only the `taigi-layout:v1.` prefix; the workflow checks that the payload decodes to a record with a known base; the app judges the layout on import. One file per submission, so two submissions never conflict. See `docs/community-layouts/README.md`.
+
+## Layout store (phases 14–17)
+
+Maintainer, 2026-12-13: a store page on taigikeyboard.tw lists the submitted custom layouts (`docs/community-layouts/`), each with a keyboard preview and a button that copies its share code. Custom layouts only — themes have no share code. Choices 2–4 below are the planner's defaults, not yet confirmed by the maintainer.
+
+- **Source** (grounded in code) — the records `tools/layouts/apply_submission.py` writes: title, description, name in the app, contributor, issue number, share code. The store adds no submission path and no second copy of a record; the website reads them at build time.
+- **Preview** (default) — drawn in the browser from the record, not a screenshot: a screenshot needs a simulator run per submission, which CI cannot do. Drawing needs each base's geometry, which lives twice today (iOS `CustomLayout.filledRows` over `baseTable` + `places(of:)`, Android `CustomLayoutTables`); the page would be a third reader. So the geometry is exported once as data (`assets/layouts/base-geometry.json`: rows, character places, function-key slots per base × script) and both platforms' unit tests assert it equals their own tables, so a table change that skips the JSON fails CI. A golden fixture (records → expected key-label grid) is shared by those tests and the page's Node test.
+- **Index** — `tools/layouts/build_index.py` turns the record files into `community-layouts.json` (record fields + the decoded layout's base, script, keys, function keys); a test keeps it in step with the files.
+- **Page** (default) — new path `/layouts/` (nan / en / ja); the submission page `/layout/` stays where the app's Home row (#1366) points, and the two link to each other. One card per layout: title, description, contributor, preview, Copy share code (`navigator.clipboard.writeText`; when refused, the code is selected for manual copy), anchor `#<issue>`. No search, sort, ratings or accounts.
+- **Refresh** (default) — the site's build checks out the public taigikeyboard repository (sparse, `assets/layouts/`, no token); a merged record triggers a site build through `repository_dispatch`, which needs a token that can dispatch to the website repository (environment `release`, maintainer to provide).
 
 ## Phases
 
@@ -119,10 +129,14 @@ Decisions (maintainer, 2026-12-01): the link is the layout (no file, no server s
 | 7 | iOS — Share link + import from pasted link + cross-platform fixture | Merged #1203 `01614c016` |
 | 8 | Android — Share link + import, same fixture | Merged #1204 `7c71326b8` |
 | 9 | Website — `/layout/` preview page | Dropped (maintainer, 2026-12-02) |
-| 10 | Website + workflow — submission page, issue form, bot PR adding a docs record (gallery dropped, maintainer 2026-12-02) | In progress (maintainer, 2026-12-12) |
+| 10 | Website + workflow — submission page, issue form, bot PR adding a docs record | Merged #1365 `b5f5d6b7a` + website #54 `c9fbe89` |
 | 11 | Engine — `TpsCycle` (↻ key ring resolution, literal replace) | Merged #1209 `82f6034d7` |
 | 12 | iOS — ↻ tray item + keyboard dispatch | Merged #1210 `7cfc25e14` |
 | 13 | Android — ↻ tray item + keyboard dispatch | Merged #1211 `e6fc93101` |
+| 14 | iOS + Android — `assets/layouts/base-geometry.json` + table-equality tests + golden preview fixture | Pending |
+| 15 | Workflow — `tools/layouts/build_index.py` → `community-layouts.json` | Pending |
+| 16 | Website — `/layouts/` store page: cards, browser-drawn preview, Copy share code | Pending |
+| 17 | Website + workflow — build reads the index; merged record dispatches a site build | Pending |
 
 The Theme-tab keyboard preview (`KeyboardPreviewPanel.swift`) also calls `CustomLayoutService`.
 
@@ -145,4 +159,7 @@ Rules: `code-review-rules.md` §2 (reuse theme shelf / card / store pattern), §
 - CustardKit format and `.taigi` backup (sharing itself: § Sharing, maintainer 2026-12-01).
 - A share file (`.json` attachment) — the link already carries the record and pastes anywhere.
 - Universal Links / App Links — the share text is not a web address (maintainer, 2026-12-02), so there is no link for the OS to hand to the app.
-- A website preview page and gallery (Cloudflare Worker + Turnstile submissions were already out) — the link pasted into the app is the whole flow (maintainer, 2026-12-02).
+- Cloudflare Worker + Turnstile submissions — a GitHub account is the first filter (maintainer, 2026-12-01).
+- Store screenshots from a simulator — one manual run per submission; the browser draws the preview from the record (§ Layout store).
+- Store search, sorting, ratings, accounts, import by link (no app link handling) — a handful of records, copy + paste is the flow.
+- No mainstream IME reference in `docs/references/` covers a community layout gallery; the closest in-repo pattern is the `/translate/` page (form → issue → bot PR).
