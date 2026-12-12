@@ -5,13 +5,13 @@
   "steps": [
     { "type": "text", "value": "tng--lai-khi" },
     { "type": "pick", "hanji": "轉", "tl": "tńg" },
-    { "type": "pick", "hanji": "來", "tl": "lâi" },
+    { "type": "pick", "hanji": "來", "tl": "--lâi" },
     { "type": "key", "value": "backspace" },
     { "type": "key", "value": "backspace" },
     { "type": "key", "value": "backspace" },
     { "type": "key", "value": "backspace" },
     { "type": "key", "value": "backspace" },
-    { "type": "pick", "hanji": "來", "tl": "lâi" }
+    { "type": "pick", "hanji": "來", "tl": "--lâi" }
   ],
   "expect": { "committed": "tńg--lâi" }
 }
