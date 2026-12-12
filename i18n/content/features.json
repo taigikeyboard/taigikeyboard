@@ -852,51 +852,6 @@
           }
         }
       ]
-    },
-    {
-      "id": "taigiConverter",
-      "title": {
-        "hanji": "台語通用轉換器",
-        "tailo": "Tâi-gí thong-iōng tsuán-uānn khì",
-        "poj": "Tâi-gí thong-iōng choán-ōaⁿ khì",
-        "en": "Taigi Universal Converter",
-        "ja": "台語汎用コンバーター"
-      },
-      "icon": {
-        "ios": "globe",
-        "android": "ic_globe"
-      },
-      "paragraphs": [
-        {
-          "text": {
-            "hanji": "線頂工具：白話字、台羅、方音符號互相轉換，聲調數字一擺轉做符號。",
-            "tailo": "Suànn-tíng kang-kū: Pe̍h-uē-jī, Tâi-lô, Hong-im-hû-hō hōo-siong tsuán-uānn, siann-tiāu sòo-jī tsi̍t-pái tsuán-tsò hû-hō.",
-            "poj": "Sòaⁿ-téng kang-kū: Pe̍h-ōe-jī, Tâi-lô, Hong-im-hû-hō hō͘-siong choán-ōaⁿ, siaⁿ-tiāu sò͘-jī chi̍t-pái choán-chò hû-hō.",
-            "en": "An online tool that converts between Pe̍h-ōe-jī, Tâi-lô, and Phonetic Symbols, and turns tone numbers into marks in one step.",
-            "ja": "白話字・台羅・方音符号を相互に変換し、声調数字をまとめて声調記号にするオンラインツールです。"
-          },
-          "attachment": {
-            "type": "link",
-            "text": {
-              "hanji": "揤遮去台語通用轉換器",
-              "tailo": "Tshi̍h jia khì tâi-gí thong-iōng tsuán-uānn khì",
-              "poj": "Chhi̍h jia khì tâi-gí thong-iōng choán-ōaⁿ khì",
-              "en": "Tap here to go to the Taigi Universal Converter",
-              "ja": "ここをタップして台語汎用コンバーターへ"
-            },
-            "url": "https://taigikeyboard.tw/taigi-converter/"
-          }
-        },
-        {
-          "text": {
-            "hanji": "佮齒盤用仝一个核心，結果仝款。看著有毋著，請共我講。",
-            "tailo": "Kah khí-puânn iōng kāng tsi̍t ê hi̍k-sim, kiat-kó kāng-khuán. Khuànn-tio̍h ū m̄-tio̍h, tshiánn kā guá kóng.",
-            "poj": "Kah khí-pôaⁿ iōng kāng chi̍t ê he̍k-sim, kiat-kó kāng-khoán. Khòaⁿ-tio̍h ū m̄-tio̍h, chhiáⁿ kā góa kóng.",
-            "en": "It shares the keyboard's engine, so the results match. If something looks wrong, let me know.",
-            "ja": "キーボードと同じエンジンを使うので、結果も同じです。誤りを見つけたらお知らせください。"
-          }
-        }
-      ]
     }
   ]
 }
