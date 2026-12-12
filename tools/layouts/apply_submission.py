@@ -95,8 +95,8 @@ def check_text(text: str, field: str, limit: int, multiline: bool) -> None:
             raise SubmissionError(f"The {label} field contains an invisible or control character (U+{ord(char):04X}).")
 
 
-def share_code(text: str) -> tuple[str, str]:
-    """The `taigi-layout:v1.<payload>` share text inside the field and the layout's own name, once
+def share_record(text: str) -> tuple[str, dict]:
+    """The `taigi-layout:v1.<payload>` share text inside `text` and the layout record it holds, once
     the payload reads as a layout. Only the matched text is kept: base64url, safe inside a fence."""
     if len(text) > MAX_CODE:
         raise SubmissionError(f"The share code is longer than {MAX_CODE} characters.")
@@ -116,14 +116,14 @@ def share_code(text: str) -> tuple[str, str]:
         or not isinstance(record.get("name"), str)
     ):
         raise SubmissionError("The share code does not hold a layout: copy it again from the app.")
-    # The name the app saves on import (CustomLayout.imported()): the plain space stays, every other
-    # whitespace and hidden character goes. The app's 40-grapheme cap is left out: names made in the
-    # app already fit it, and a code-point cut could split a tone mark from its letter.
-    name = "".join(
-        char for char in record["name"]
-        if char == " " or not (char.isspace() or is_hidden(char))
-    )
-    return match.group(0), name
+    return match.group(0), record
+
+
+def imported_name(name: str) -> str:
+    """The name the app saves on import (CustomLayout.imported()): the plain space stays, every other
+    whitespace and hidden character goes. The app's 40-grapheme cap is left out: names made in the
+    app already fit it, and a code-point cut could split a tone mark from its letter."""
+    return "".join(char for char in name if char == " " or not (char.isspace() or is_hidden(char)))
 
 
 def escape_markdown(text: str) -> str:
@@ -143,13 +143,56 @@ def record_text(number: int, login: str, name: str, description: str, code: str,
     )
 
 
+# A record file as record_text writes it.
+RECORD_RE = re.compile(
+    r"# (?P<title>[^\n]*)\n\n"
+    r"(?P<description>.+?)\n\n"
+    r"Name in the app: (?P<app_name>[^\n]*)\n\n"
+    rf"Contributor: \[@(?P<login>{LOGIN_RE.pattern})\]\(https://github\.com/(?P=login)\) · "
+    rf"\[Issue #(?P<number>\d+)\]\({re.escape(REPO_URL)}/issues/(?P=number)\)\n\n"
+    r"```text\n(?P<code>[^\n]*)\n```\n",
+    re.S,
+)
+# A backslash before any character escape_markdown escapes.
+MARKDOWN_ESCAPE_RE = re.compile(r"\\" + MARKDOWN_PUNCTUATION_RE.pattern)
+
+
+def unescape_markdown(text: str) -> str:
+    return MARKDOWN_ESCAPE_RE.sub(r"\1", text)
+
+
+def read_record(text: str) -> dict:
+    """The fields of a record file (record_text's output) as plain text, with the layout its share
+    code holds; ValueError when the text is not such a record."""
+    match = RECORD_RE.fullmatch(text)
+    if match is None:
+        raise ValueError("not a layout record as tools/layouts/apply_submission.py writes it")
+    try:
+        code, layout = share_record(match["code"])
+    except SubmissionError:
+        raise ValueError("its share code does not hold a layout") from None
+    # The writer keeps only the share text; anything around it was added later.
+    if code != match["code"]:
+        raise ValueError("its share code line holds more than the share code")
+    return {
+        "number": int(match["number"]),
+        "title": unescape_markdown(match["title"]),
+        "description": [unescape_markdown(paragraph) for paragraph in match["description"].split("\n\n")],
+        "appName": unescape_markdown(match["app_name"]),
+        "contributor": match["login"],
+        "code": code,
+        "layout": layout,
+    }
+
+
 def apply(repo_root: Path, number: int, login: str, body: str) -> dict:
     sections = parse_body(body)
     if sections is None:
         return {"status": "skip"}
     if not LOGIN_RE.fullmatch(login):
         raise SubmissionError("The issue author is not a GitHub user.")
-    code, app_name = share_code(sections.get("code", ""))
+    code, record = share_record(sections.get("code", ""))
+    app_name = imported_name(record["name"])
     name = sections.get("name", "")
     description = sections.get("description", "")
     check_text(name, "name", MAX_NAME, multiline=False)
