@@ -210,6 +210,28 @@ fun HomeScreen(
 
             Spacer(Modifier.height(AppStyle.sectionSpacing))
 
+            // Sibling-site links of the web and kautian-mirror sidebars (each
+            // omits itself) minus the app-store links
+            SectionHeader(L10n.webOtherResources)
+            Spacer(Modifier.height(8.dp))
+
+            val otherResources = otherResources()
+            SettingsCard {
+                otherResources.forEachIndexed { index, (label, url) ->
+                    NavigationRow(
+                        icon = painterResource(R.drawable.ic_open_in_new),
+                        label = label,
+                        labelColor = linkBlue,
+                        onClick = { onUrlClick(url) },
+                    )
+                    if (index < otherResources.lastIndex) {
+                        SettingsDivider(Modifier.padding(horizontal = 16.dp))
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(AppStyle.sectionSpacing))
+
             SectionHeader(L10n.commonOther)
             Spacer(Modifier.height(8.dp))
 
@@ -240,6 +262,20 @@ fun HomeScreen(
         }
     }
 }
+
+// (label, URL) pairs; L10n getters are composable, so this is too
+@Composable
+private fun otherResources(): List<Pair<String, String>> =
+    listOf(
+        L10n.webDesktopApp to "https://taigikeyboard.tw/",
+        L10n.webNotepad to "https://taigikeyboard.tw/web/",
+        L10n.webConverter to "https://taigikeyboard.tw/taigi-converter/",
+        L10n.webKautianMirror to "https://taigikeyboard.tw/kautian-mirror/",
+        L10n.webKautianSearchExtension to
+            "https://chromewebstore.google.com/detail/%E6%95%99%E5%85%B8%E9%AC%A5%E6%90%9C%E6%8F%A3/ioagpnnbmmpmbdndjloaadpocgfolpjj",
+        L10n.webCommunityDictionary to "https://taigikeyboard.tw/community-dictionary/",
+        L10n.webTranslateProject to "https://taigikeyboard.tw/translate/",
+    )
 
 @Composable
 private fun FeatureList(

@@ -38,9 +38,11 @@
       }
     },
     "otherResources": {
-      "comment": "Sidebar section holding the links to sibling sites.",
+      "comment": "Web sidebar and mobile Home section holding the links to sibling sites.",
       "scope": {
         "platforms": [
+          "android",
+          "ios",
           "web"
         ],
         "surfaces": [
@@ -56,9 +58,11 @@
       }
     },
     "converter": {
-      "comment": "Sidebar link to taigi-converter.",
+      "comment": "Web sidebar and mobile Home link to taigi-converter.",
       "scope": {
         "platforms": [
+          "android",
+          "ios",
           "web"
         ],
         "surfaces": [
@@ -74,9 +78,11 @@
       }
     },
     "desktopApp": {
-      "comment": "Sidebar Other Resources link to taigikeyboard.tw, where the desktop versions are downloaded.",
+      "comment": "Web sidebar and mobile Home Other Resources link to taigikeyboard.tw, where the desktop versions are downloaded.",
       "scope": {
         "platforms": [
+          "android",
+          "ios",
           "web"
         ],
         "surfaces": [
@@ -89,6 +95,25 @@
         "poj": "Tâi-gí Khí-pôaⁿ tiān-náu-pán",
         "en": "TaigiKeyboard for Desktop",
         "ja": "台湾語キーボード パソコン版"
+      }
+    },
+    "notepad": {
+      "comment": "Mobile Home Other Resources link to the web notepad (taigikeyboard.tw/web/); the hanji value is that page's own title.",
+      "scope": {
+        "platforms": [
+          "android",
+          "ios"
+        ],
+        "surfaces": [
+          "host"
+        ]
+      },
+      "values": {
+        "hanji": "台語齒盤簿仔紙",
+        "tailo": "Tâi-gí Khí-puânn phōo-á-tsuá",
+        "poj": "Tâi-gí Khí-pôaⁿ phō͘-á-chóa",
+        "en": "TaigiKeyboard Notepad",
+        "ja": "台湾語キーボード メモ帳"
       }
     },
     "iosApp": {
@@ -128,9 +153,11 @@
       }
     },
     "kautianMirror": {
-      "comment": "Sidebar link to the kautian-mirror site; the hanji value is that site's own name.",
+      "comment": "Web sidebar and mobile Home link to the kautian-mirror site; the hanji value is that site's own name.",
       "scope": {
         "platforms": [
+          "android",
+          "ios",
           "web"
         ],
         "surfaces": [
@@ -146,9 +173,11 @@
       }
     },
     "kautianSearchExtension": {
-      "comment": "Sidebar Other Resources link to the 教典鬥搜揣 browser extension (Chrome Web Store). Its own name, which has no English or romanized form, in every language.",
+      "comment": "Web sidebar and mobile Home Other Resources link to the 教典鬥搜揣 browser extension (Chrome Web Store). Its own name, which has no English or romanized form, in every language.",
       "scope": {
         "platforms": [
+          "android",
+          "ios",
           "web"
         ],
         "surfaces": [
@@ -164,9 +193,11 @@
       }
     },
     "communityDictionary": {
-      "comment": "Sidebar Other Resources link to the community dictionary site (taigikeyboard.tw/community-dictionary/); the hanji value is that site's own name.",
+      "comment": "Web sidebar and mobile Home Other Resources link to the community dictionary site (taigikeyboard.tw/community-dictionary/); the hanji value is that site's own name.",
       "scope": {
         "platforms": [
+          "android",
+          "ios",
           "web"
         ],
         "surfaces": [
@@ -182,9 +213,11 @@
       }
     },
     "translateProject": {
-      "comment": "Sidebar Other Resources link to the translation review page (taigikeyboard.tw/translate/); every value is that page's own title in the website's locales (nan / en / ja).",
+      "comment": "Web sidebar and mobile Home Other Resources link to the translation review page (taigikeyboard.tw/translate/); every value is that page's own title in the website's locales (nan / en / ja).",
       "scope": {
         "platforms": [
+          "android",
+          "ios",
           "web"
         ],
         "surfaces": [

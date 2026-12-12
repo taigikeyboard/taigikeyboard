@@ -327,6 +327,14 @@ object GeneratedTaigiStrings {
             StringKey.THEME_COLOR_RED to "Âng-sik",
             StringKey.THEME_COLOR_GREEN to "Li̍k-sik",
             StringKey.THEME_COLOR_BLUE to "Nâ-sik",
+            StringKey.WEB_OTHER_RESOURCES to "Kî-thann tsu-guân",
+            StringKey.WEB_CONVERTER to "Tâi-gí Lô-má-jī tsuán-uānn-khì",
+            StringKey.WEB_DESKTOP_APP to "Tâi-gí Khí-puânn tiān-náu-pán",
+            StringKey.WEB_NOTEPAD to "Tâi-gí Khí-puânn phōo-á-tsuá",
+            StringKey.WEB_KAUTIAN_MIRROR to "Kàu-tián pī-uān bāng-tsām",
+            StringKey.WEB_KAUTIAN_SEARCH_EXTENSION to "教典鬥搜揣",
+            StringKey.WEB_COMMUNITY_DICTIONARY to "Tâi-gí kûn-tsiòng sû-tián",
+            StringKey.WEB_TRANSLATE_PROJECT to "Tâi-gí Khí-puânn huan-i̍k kàu-tuì kè-uē",
         )
     private val poj: Map<StringKey, String> =
         mapOf(
@@ -647,6 +655,14 @@ object GeneratedTaigiStrings {
             StringKey.THEME_COLOR_RED to "Âng-sek",
             StringKey.THEME_COLOR_GREEN to "Le̍k-sek",
             StringKey.THEME_COLOR_BLUE to "Nâ-sek",
+            StringKey.WEB_OTHER_RESOURCES to "Kî-thaⁿ chu-goân",
+            StringKey.WEB_CONVERTER to "Tâi-gí Lô-má-jī choán-ōaⁿ-khì",
+            StringKey.WEB_DESKTOP_APP to "Tâi-gí Khí-pôaⁿ tiān-náu-pán",
+            StringKey.WEB_NOTEPAD to "Tâi-gí Khí-pôaⁿ phō͘-á-chóa",
+            StringKey.WEB_KAUTIAN_MIRROR to "Kàu-tián pī-oān bāng-chām",
+            StringKey.WEB_KAUTIAN_SEARCH_EXTENSION to "教典鬥搜揣",
+            StringKey.WEB_COMMUNITY_DICTIONARY to "Tâi-gí kûn-chiòng sû-tián",
+            StringKey.WEB_TRANSLATE_PROJECT to "Tâi-gí Khí-pôaⁿ hoan-e̍k kàu-tùi kè-ōe",
         )
 
     fun lookup(

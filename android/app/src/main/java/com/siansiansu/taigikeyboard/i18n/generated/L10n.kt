@@ -634,4 +634,20 @@ object L10n {
         @Composable get() = stringRes(StringKey.THEME_COLOR_GREEN)
     val themeColorBlue: String
         @Composable get() = stringRes(StringKey.THEME_COLOR_BLUE)
+    val webOtherResources: String
+        @Composable get() = stringRes(StringKey.WEB_OTHER_RESOURCES)
+    val webConverter: String
+        @Composable get() = stringRes(StringKey.WEB_CONVERTER)
+    val webDesktopApp: String
+        @Composable get() = stringRes(StringKey.WEB_DESKTOP_APP)
+    val webNotepad: String
+        @Composable get() = stringRes(StringKey.WEB_NOTEPAD)
+    val webKautianMirror: String
+        @Composable get() = stringRes(StringKey.WEB_KAUTIAN_MIRROR)
+    val webKautianSearchExtension: String
+        @Composable get() = stringRes(StringKey.WEB_KAUTIAN_SEARCH_EXTENSION)
+    val webCommunityDictionary: String
+        @Composable get() = stringRes(StringKey.WEB_COMMUNITY_DICTIONARY)
+    val webTranslateProject: String
+        @Composable get() = stringRes(StringKey.WEB_TRANSLATE_PROJECT)
 }

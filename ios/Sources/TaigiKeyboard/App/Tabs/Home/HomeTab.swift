@@ -100,6 +100,19 @@ struct HomeTab: View {
                     }
                 }
 
+                // Sibling-site links of the web and kautian-mirror sidebars
+                // (each omits itself) minus the app-store links
+                Section {
+                    ForEach(Self.otherResources, id: \.key) { resource in
+                        Link(destination: resource.url) {
+                            Label(lang.string(resource.key), systemImage: "arrow.up.right.square")
+                        }
+                    }
+                } header: {
+                    Text(lang.string(.webOtherResources))
+                        .font(AppStyle.sectionHeaderFont)
+                }
+
                 // FAQ
                 Section {
                     ForEach(FeatureContentLoader.faqs) { faq in
@@ -128,4 +141,17 @@ struct HomeTab: View {
             .navigationBarTitleDisplayMode(.large)
         }
     }
+
+    private static let otherResources: [(key: StringKey, url: URL)] = [
+        (.webDesktopApp, URL(string: "https://taigikeyboard.tw/")!),
+        (.webNotepad, URL(string: "https://taigikeyboard.tw/web/")!),
+        (.webConverter, URL(string: "https://taigikeyboard.tw/taigi-converter/")!),
+        (.webKautianMirror, URL(string: "https://taigikeyboard.tw/kautian-mirror/")!),
+        (
+            .webKautianSearchExtension,
+            URL(string: "https://chromewebstore.google.com/detail/%E6%95%99%E5%85%B8%E9%AC%A5%E6%90%9C%E6%8F%A3/ioagpnnbmmpmbdndjloaadpocgfolpjj")!
+        ),
+        (.webCommunityDictionary, URL(string: "https://taigikeyboard.tw/community-dictionary/")!),
+        (.webTranslateProject, URL(string: "https://taigikeyboard.tw/translate/")!),
+    ]
 }

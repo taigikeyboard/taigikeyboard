@@ -325,4 +325,12 @@ enum class StringKey(
     THEME_COLOR_RED(R.string.i18n_theme_colorRed),
     THEME_COLOR_GREEN(R.string.i18n_theme_colorGreen),
     THEME_COLOR_BLUE(R.string.i18n_theme_colorBlue),
+    WEB_OTHER_RESOURCES(R.string.i18n_web_otherResources),
+    WEB_CONVERTER(R.string.i18n_web_converter),
+    WEB_DESKTOP_APP(R.string.i18n_web_desktopApp),
+    WEB_NOTEPAD(R.string.i18n_web_notepad),
+    WEB_KAUTIAN_MIRROR(R.string.i18n_web_kautianMirror),
+    WEB_KAUTIAN_SEARCH_EXTENSION(R.string.i18n_web_kautianSearchExtension),
+    WEB_COMMUNITY_DICTIONARY(R.string.i18n_web_communityDictionary),
+    WEB_TRANSLATE_PROJECT(R.string.i18n_web_translateProject),
 }

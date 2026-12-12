@@ -310,4 +310,12 @@ enum StringKey: String {
     case themeCardMenuCustomize = "i18n_theme_cardMenuCustomize"
     case themeCapReachedTitle = "i18n_theme_capReachedTitle"
     case themeCapReachedMessage = "i18n_theme_capReachedMessage"
+    case webOtherResources = "i18n_web_otherResources"
+    case webConverter = "i18n_web_converter"
+    case webDesktopApp = "i18n_web_desktopApp"
+    case webNotepad = "i18n_web_notepad"
+    case webKautianMirror = "i18n_web_kautianMirror"
+    case webKautianSearchExtension = "i18n_web_kautianSearchExtension"
+    case webCommunityDictionary = "i18n_web_communityDictionary"
+    case webTranslateProject = "i18n_web_translateProject"
 }
