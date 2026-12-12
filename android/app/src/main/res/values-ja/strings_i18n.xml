@@ -190,7 +190,10 @@
     <string name="i18n_layout_importLayout">配列を読み込む</string>
     <string name="i18n_layout_calloutsTitle">長押しの文字</string>
     <string name="i18n_layout_trayTones">声調</string>
-    <string name="i18n_layout_commonLayoutsSection">共通</string>
+    <string name="i18n_layout_commonLayoutsSection">Tâi-lô・Pe̍h-ōe-jī 共通</string>
+    <string name="i18n_layout_tlLayoutsSection">Tâi-lô 専用</string>
+    <string name="i18n_layout_pojLayoutsSection">Pe̍h-ōe-jī 専用</string>
+    <string name="i18n_layout_tpsLayoutsSection">方音符号専用</string>
     <string name="i18n_layout_standardLayout">Lohankha</string>
     <string name="i18n_layout_phahTaigiLayout">PhahTaigi</string>
     <string name="i18n_layout_tpsLayout">方音符号</string>

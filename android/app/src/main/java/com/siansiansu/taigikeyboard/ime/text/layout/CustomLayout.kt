@@ -45,9 +45,9 @@ enum class LayoutUse(
     val labelKey: StringKey,
 ) {
     UNIVERSAL(StringKey.LAYOUT_COMMON_LAYOUTS_SECTION),
-    TL(StringKey.SETTINGS_TL_MODE),
-    POJ(StringKey.SETTINGS_POJ_MODE),
-    TPS(StringKey.SETTINGS_TPS_MODE),
+    TL(StringKey.LAYOUT_TL_LAYOUTS_SECTION),
+    POJ(StringKey.LAYOUT_POJ_LAYOUTS_SECTION),
+    TPS(StringKey.LAYOUT_TPS_LAYOUTS_SECTION),
     ;
 
     /**

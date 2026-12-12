@@ -203,9 +203,9 @@ struct LayoutChoice: Hashable {
         let perScript = KeyboardLayoutType.romanizationLayouts.filter { !$0.sharesTableAcrossScripts }
         return [
             Shelf(titleKey: .layoutCommonLayoutsSection, choices: universal.map { LayoutChoice(layout: $0, script: nil) }),
-            Shelf(titleKey: .settingsTlMode, choices: perScript.map { LayoutChoice(layout: $0, script: .tl) }),
-            Shelf(titleKey: .settingsPojMode, choices: perScript.map { LayoutChoice(layout: $0, script: .poj) }),
-            Shelf(titleKey: .settingsTpsMode, choices: [LayoutChoice(layout: .tps, script: nil)]),
+            Shelf(titleKey: .layoutTlLayoutsSection, choices: perScript.map { LayoutChoice(layout: $0, script: .tl) }),
+            Shelf(titleKey: .layoutPojLayoutsSection, choices: perScript.map { LayoutChoice(layout: $0, script: .poj) }),
+            Shelf(titleKey: .layoutTpsLayoutsSection, choices: [LayoutChoice(layout: .tps, script: nil)]),
         ]
     }()
 

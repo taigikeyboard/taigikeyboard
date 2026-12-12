@@ -24,9 +24,9 @@ class LayoutChoiceTest {
         assertEquals(
             listOf(
                 StringKey.LAYOUT_COMMON_LAYOUTS_SECTION,
-                StringKey.SETTINGS_TL_MODE,
-                StringKey.SETTINGS_POJ_MODE,
-                StringKey.SETTINGS_TPS_MODE,
+                StringKey.LAYOUT_TL_LAYOUTS_SECTION,
+                StringKey.LAYOUT_POJ_LAYOUTS_SECTION,
+                StringKey.LAYOUT_TPS_LAYOUTS_SECTION,
             ),
             layoutShelves.map { it.titleKey },
         )

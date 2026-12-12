@@ -92,9 +92,9 @@ internal val layoutShelves: List<LayoutShelf> =
     KeyboardLayoutOptions.romanization.partition { it.sharesTableAcrossScripts }.let { (universal, perScript) ->
         listOf(
             LayoutShelf(StringKey.LAYOUT_COMMON_LAYOUTS_SECTION, universal.map { LayoutChoice(it, null) }),
-            LayoutShelf(StringKey.SETTINGS_TL_MODE, perScript.map { LayoutChoice(it, LayoutScript.TL) }),
-            LayoutShelf(StringKey.SETTINGS_POJ_MODE, perScript.map { LayoutChoice(it, LayoutScript.POJ) }),
-            LayoutShelf(StringKey.SETTINGS_TPS_MODE, KeyboardLayoutOptions.phonetic.map { LayoutChoice(it, null) }),
+            LayoutShelf(StringKey.LAYOUT_TL_LAYOUTS_SECTION, perScript.map { LayoutChoice(it, LayoutScript.TL) }),
+            LayoutShelf(StringKey.LAYOUT_POJ_LAYOUTS_SECTION, perScript.map { LayoutChoice(it, LayoutScript.POJ) }),
+            LayoutShelf(StringKey.LAYOUT_TPS_LAYOUTS_SECTION, KeyboardLayoutOptions.phonetic.map { LayoutChoice(it, null) }),
         )
     }
 

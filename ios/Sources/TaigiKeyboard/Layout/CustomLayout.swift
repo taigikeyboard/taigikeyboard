@@ -33,9 +33,9 @@ enum LayoutUse: CaseIterable, Hashable {
     var nameKey: StringKey {
         switch self {
         case .universal: .layoutCommonLayoutsSection
-        case .tl: .settingsTlMode
-        case .poj: .settingsPojMode
-        case .tps: .settingsTpsMode
+        case .tl: .layoutTlLayoutsSection
+        case .poj: .layoutPojLayoutsSection
+        case .tps: .layoutTpsLayoutsSection
         }
     }
 

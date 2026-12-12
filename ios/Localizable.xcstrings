@@ -3206,19 +3206,19 @@
       }
     },
     "i18n_layout_commonLayoutsSection": {
-      "comment": "Section header on the Layout tab for layouts whose keys are the same in Tâi-lô and Pe̍h-ōe-jī.",
+      "comment": "Section header on the Layout tab for layouts whose keys are the same in Tâi-lô and Pe̍h-ōe-jī; also the matching use option in the custom-layout editor. TL/POJ DRAFT — pending USER proofread.",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Universal"
+            "value": "Tâi-lô & Pe̍h-ōe-jī"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "共通"
+            "value": "Tâi-lô・Pe̍h-ōe-jī 共通"
           }
         }
       }
@@ -3367,6 +3367,24 @@
         }
       }
     },
+    "i18n_layout_pojLayoutsSection": {
+      "comment": "Section header on the Layout tab for layouts used only in Pe̍h-ōe-jī; also the matching use option in the custom-layout editor. TL/POJ DRAFT — pending USER proofread.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pe̍h-ōe-jī Only"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pe̍h-ōe-jī 専用"
+          }
+        }
+      }
+    },
     "i18n_layout_romanizationKeyboard": {
       "comment": "Section header for the romanization keyboard layouts (host tab + IME layout overlay).",
       "extractionState": "manual",
@@ -3421,6 +3439,24 @@
         }
       }
     },
+    "i18n_layout_tlLayoutsSection": {
+      "comment": "Section header on the Layout tab for layouts used only in Tâi-lô; also the matching use option in the custom-layout editor. TL/POJ DRAFT — pending USER proofread.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tâi-lô Only"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tâi-lô 専用"
+          }
+        }
+      }
+    },
     "i18n_layout_tpsLayout": {
       "comment": "Layout name: the Taiwanese Phonetic Symbols (TPS) keyboard.",
       "extractionState": "manual",
@@ -3435,6 +3471,24 @@
           "stringUnit": {
             "state": "translated",
             "value": "方音符号"
+          }
+        }
+      }
+    },
+    "i18n_layout_tpsLayoutsSection": {
+      "comment": "Section header on the Layout tab for the Phonetic Symbols layouts; also the matching use option in the custom-layout editor. TL/POJ DRAFT — pending USER proofread.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Phonetic Symbols Only"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "方音符号専用"
           }
         }
       }
@@ -4412,7 +4466,7 @@
       }
     },
     "i18n_settings_tpsMode": {
-      "comment": "Input-mode option: Taiwanese Phonetic Symbols (TPS). Also the iOS smartbar input-mode button a11y label (extension surface). Also the desktop Shortcuts pane header above the TPS switch and key panel (USER 2026-10-16). Also the TPS settings section header and the layout page's TPS section header (tpsSettingsSectionTitle / layout.taigiPhonetic merged 2026-09-20).",
+      "comment": "Input-mode option: Taiwanese Phonetic Symbols (TPS). Also the iOS smartbar input-mode button a11y label (extension surface). Also the desktop Shortcuts pane header above the TPS switch and key panel (USER 2026-10-16). Also the TPS settings section header (tpsSettingsSectionTitle merged 2026-09-20).",
       "extractionState": "manual",
       "localizations": {
         "en": {
