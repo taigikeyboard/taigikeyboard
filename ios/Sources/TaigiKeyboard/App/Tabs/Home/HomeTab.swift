@@ -105,12 +105,7 @@ struct HomeTab: View {
                 Section {
                     ForEach(Self.otherResources, id: \.key) { resource in
                         Link(destination: resource.url) {
-                            HStack {
-                                Label(lang.string(resource.key), systemImage: "globe")
-                                Spacer()
-                                Image(systemName: "arrow.up.forward.square")
-                                    .foregroundStyle(.secondary)
-                            }
+                            Label(lang.string(resource.key), systemImage: "arrow.up.right.square")
                         }
                     }
                 } header: {

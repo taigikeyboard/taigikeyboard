@@ -36,7 +36,6 @@ import com.siansiansu.taigikeyboard.content.FeatureContentLoader
 import com.siansiansu.taigikeyboard.i18n.LocalDisplayLanguage
 import com.siansiansu.taigikeyboard.i18n.generated.L10n
 import com.siansiansu.taigikeyboard.ui.components.NavigationRow
-import com.siansiansu.taigikeyboard.ui.components.OpenInNew
 import com.siansiansu.taigikeyboard.ui.components.SettingsCard
 import com.siansiansu.taigikeyboard.ui.components.SettingsDivider
 import com.siansiansu.taigikeyboard.ui.components.resolveDrawableResId
@@ -220,10 +219,9 @@ fun HomeScreen(
             SettingsCard {
                 otherResources.forEachIndexed { index, (label, url) ->
                     NavigationRow(
-                        icon = painterResource(R.drawable.ic_globe),
+                        icon = painterResource(R.drawable.ic_open_in_new),
                         label = label,
-                        trailingIcon = Icons.AutoMirrored.Outlined.OpenInNew,
-                        trailingIconSize = AppStyle.smallIconSize,
+                        labelColor = linkBlue,
                         onClick = { onUrlClick(url) },
                     )
                     if (index < otherResources.lastIndex) {
