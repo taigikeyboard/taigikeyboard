@@ -26,7 +26,7 @@ CARGO_TEST_FLAGS := $(if $(filter-out 0 false no,$(VERBOSE)),,-q)
         fmt lint lint-ps1 lint-rust-toolchain lint-swiftui-literals lint-agent-rule-paths lint-doc-paths lint-i18n lint-ci-tool-versions hooks scan-secrets scan-secrets-full scan-private scan-branch \
         i18n i18n-test contributors \
         desktop-release desktop-patch desktop-announce release-mobile version-mobile version-desktop \
-        windows-check windows-release desktop-check linux-check macos-rust-check web-check web-serve web-e2e \
+        windows-check windows-release desktop-check soak linux-check macos-rust-check web-check web-serve web-e2e \
         update-submodules
 
 # Every generated artefact at once — platform bindings, then the iOS xcframework,
@@ -166,6 +166,12 @@ windows-check:
 # link): native tests + clippy + fmt + i18n check, any host.
 desktop-check:
 	$(MAKE) -C desktop check
+
+# Stateful, multi-persona desktop typing soak over `taigi-desktop-core::session`,
+# shipped dictionaries, and SQLite user-data stores.
+# Usage: make soak [SECS=600] [SEED=0x...] [OUT_DIR=...]
+soak:
+	$(if $(SECS),TAIGI_SOAK_SECS=$(SECS) )$(if $(SEED),TAIGI_SOAK_SEED=$(SEED) )$(if $(OUT_DIR),TAIGI_SOAK_OUT_DIR=$(OUT_DIR) )cargo test --release --manifest-path desktop/Cargo.toml -p taigi-desktop-soak --test typing_soak typing_soak_run -- --ignored --nocapture
 
 # The macOS Cargo workspace (`macos/`: the `taigi-macos-ffi` archive the app
 # links): native tests + clippy + fmt, any host. Here, not in macos/Makefile,
@@ -404,6 +410,7 @@ help:
 	@echo "  make macos-libs         Engine xcframework for the macOS input method (macOS host)"
 	@echo "  make build              All four above, in order (macOS host, every toolchain; no tests)"
 	@echo "  make desktop-check      Native gate for the desktop-shared crates (desktop/)"
+	@echo "  make soak [SECS=600]    Stateful desktop typing soak over real dictionaries + SQLite"
 	@echo "  make macos-rust-check   Native gate for the macOS Cargo workspace (macos/)"
 	@echo "  make linux-check        Host-side compile + test gate for the Linux input method"
 	@echo "  make windows-check      Host-side compile + test gate for the Windows input method"

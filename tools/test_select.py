@@ -356,15 +356,18 @@ def effects_of(paths: Iterable[str], graph: EngineGraph) -> Effects:
         elif top == "i18n":
             effects.platforms |= {"i18n", "ios", "android", "macos", "web"}
         elif top == "desktop":
-            effects.platforms |= {
-                "desktop",
-                "windows",
-                "linux",
-                "web",
-                "macos-rust",
-                "macos",
-            }
-            effects.macos_archive = True
+            if path.startswith("desktop/crates/taigi-desktop-soak/"):
+                effects.platforms.add("desktop")
+            else:
+                effects.platforms |= {
+                    "desktop",
+                    "windows",
+                    "linux",
+                    "web",
+                    "macos-rust",
+                    "macos",
+                }
+                effects.macos_archive = True
         elif path.startswith(("e2e/soak/", "e2e/drivers/linux/soak", "e2e/drivers/windows/", "e2e/drivers/macos/")):
             effects.python.add("e2e-soak")
         elif top == "e2e":
