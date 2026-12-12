@@ -126,6 +126,19 @@ pub const PARTIAL_PREFIX_HYDRATE_CAP: usize = 500;
 /// [`CandidateSortKey`]: ranking::CandidateSortKey
 pub const PARTIAL_PREFIX_OUTPUT_CAP: usize = 30;
 
+/// Maximum candidates kept from Step 4c [`fetch_abbrev_candidates`] after
+/// excluding overlaps and visible duplicates. Kept bounded for large
+/// two-letter keys (`kk` / `ss` / `tt` hydrate ~1,200+ rows) while giving
+/// mixed-syllable-count abbreviations room beyond the partial-prefix cap.
+pub const ABBREV_OUTPUT_CAP: usize = 45;
+
+/// Minimum candidates reserved per distinct `syllable_count` when Step 4c
+/// truncates a multi-syllable-count abbreviation pool (`phs`, `tsm`, `tsh`,
+/// where digraph initials like `ph` / `ts` share the key with split
+/// `p-h` / `t-s`), so high-corpus 2-syllable words never crowd out the top
+/// 3+ syllable words.
+pub const ABBREV_PER_SYLLABLE_FLOOR: usize = 8;
+
 /// One span-local candidate. Mirrors the 5-field shape pinned by
 /// `docs/releases/v3.5.8/plan.md` § Phase 5 — Each Candidate carries (5-field shape).
 #[derive(Debug, Clone, PartialEq)]

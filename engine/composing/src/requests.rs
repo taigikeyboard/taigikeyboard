@@ -292,6 +292,55 @@ fn handle_fetch_at_pos(
     )
 }
 
+/// Whether the open continuous composition's current listed buffer can run
+/// Step 4c and produce more than [`lexicon::ABBREV_OUTPUT_CAP`] candidate
+/// rows before truncation. Used by `dispatch::fetch` to skip loading
+/// `abbrev_count > 0` rows in Pass 1 whenever Step 4c cannot truncate
+/// (single letters, tone-pinned or multi-syllable buffers, and small
+/// `*-abbrev:` keys such as `tai` / `lan` / `gua` / `kip` with ≤ 45
+/// entries, or ≤ 22 entries when [`lists_roman_twins`] is active because
+/// `han_lo::add_roman_twins` can emit up to two rows per source entry);
+/// larger keys (e.g. `si`, `li`, `ai`, or `ksl` under Hàn-Lô lām) still seed
+/// Pass 1, reading `abbrev_count > 0` rows via `idx_abbrev_used` (bounded by
+/// `UserFrequencyStore::shipped_capacity()`, 20,000 rows).
+pub fn abbrev_query_may_truncate(
+    engine: &Engine,
+    user_rows: &UserRows,
+    config: &AppConfig,
+) -> bool {
+    let Some(ListingBuffer { listed, mode, .. }) = listing_buffer(engine, config) else {
+        return false;
+    };
+    if listed.is_empty() || is_hanji(&listed) {
+        return false;
+    }
+    let Some(query) = crate::shadow::abbrev_query(&listed, mode) else {
+        return false;
+    };
+    let per_entry_max = if lists_roman_twins(config, mode) {
+        2
+    } else {
+        1
+    };
+    let max_untruncated_sources = lexicon::ABBREV_OUTPUT_CAP / per_entry_max;
+    let user_upper = user_rows
+        .custom
+        .len()
+        .saturating_add(user_rows.learned.len())
+        .saturating_add(user_rows.abbreviated_learned.len());
+    if user_upper > max_untruncated_sources {
+        return true;
+    }
+    let remaining_budget = max_untruncated_sources - user_upper;
+    lexicon::EngineHandle::with_state(|state| {
+        Ok(state
+            .prefix_index
+            .as_ref()
+            .is_some_and(|index| index.has_exact_more_than(&query.fst_key, remaining_budget)))
+    })
+    .unwrap_or(false)
+}
+
 /// The toneless body of every edge of the sentence walk a fetch of `engine`
 /// makes now, and the mode they are keyed in — what the dispatch layer reads
 /// the custom words and learned phrases filed inside the buffer with

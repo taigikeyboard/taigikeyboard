@@ -1,14 +1,16 @@
 //! The one `FetchAtPos` path (and the developer view of it): the listed
 //! buffer's user rows (those filed under the sentence walk's inner edges
-//! too) and previous-word context, a neutral fetch, then a fetch re-ranked by
-//! the learned counts of the candidates it offered and of every word the
-//! sentence walk could write — roadmap P3b, brainstorm R5, §56. Without user
-//! data (the stores not open yet, or a build without them) the bundled
-//! context ranks one pass alone.
+//! too), Pass 1 abbreviation-frequency seeding (`abbrev_count > 0`) for
+//! dictionary abbreviation buffers before Step 4c truncates, and previous-word
+//! context, followed by a second fetch re-ranked by the learned counts of the
+//! candidates it offered and of every word the sentence walk could write —
+//! roadmap P3b, brainstorm R5, §56. Without user data (the stores not open yet,
+//! or a build without them) the bundled context ranks one pass alone.
 
 use composing::explain::mechanism;
 use composing::requests::{
-    fetch_at_pos_intent, query_listing, walker_edge_keys, walker_edge_words,
+    abbrev_query_may_truncate, fetch_at_pos_intent, query_listing, walker_edge_keys,
+    walker_edge_words,
 };
 use composing::{ConversionFrequency, Engine, EngineHandle, UserRows};
 use protos::engine::{AppConfig, ComposingResponse, FetchAtPos};
@@ -26,6 +28,11 @@ pub(crate) trait UserRowSource: ConversionFrequency {
     /// The user's learned continuations of `(word, word_tl)`, best evidence
     /// first.
     fn continuations(&self, word: &str, word_tl: &str, limit: usize) -> Vec<(String, String)>;
+    /// Frequency rows carrying `abbrev_count` / `abbrev_last_used_ms` only
+    /// (`count = 0`, `last_used_ms = 0`) so Pass 1 surfaces previously picked
+    /// abbreviation words before Step 4c truncates without perturbing readings
+    /// or the sentence walker.
+    fn abbreviation_frequency(&self) -> FrequencyMap;
 }
 
 /// Answers a `FetchAtPos`. The main thread keeps typing while a worker
@@ -47,8 +54,11 @@ pub(crate) fn fetch_at_pos(
     let (response, listing) = match source {
         None => query_listing(&fetch_at_pos_intent(sent, rows, context), &engine, config),
         Some(source) => {
+            let pass1_freq = pass1_abbreviation_frequency(source, &engine, &rows, config);
+            let mut pass1 = rows.clone();
+            pass1.frequency = pass1_freq;
             let neutral = query_listing(
-                &fetch_at_pos_intent(sent, rows.clone(), context.clone()),
+                &fetch_at_pos_intent(sent, pass1, context.clone()),
                 &engine,
                 config,
             );
@@ -76,13 +86,21 @@ pub(crate) fn explain(
     let engine = EngineHandle::instance().engine_at(generation)?;
     let (mut rows, context) = ranking_inputs(source, &engine, config, sent.now_ms);
     if let Some(source) = source {
+        let pass1_freq = pass1_abbreviation_frequency(source, &engine, &rows, config);
+        let mut pass1 = rows.clone();
+        pass1.frequency = pass1_freq.clone();
         let neutral = query_listing(
-            &fetch_at_pos_intent(sent, rows.clone(), context.clone()),
+            &fetch_at_pos_intent(sent, pass1, context.clone()),
             &engine,
             config,
         )
         .0;
-        rows.frequency = candidate_frequency(source, &neutral, &engine, &rows, config);
+        let frequency = candidate_frequency(source, &neutral, &engine, &rows, config);
+        rows.frequency = if frequency.is_empty() {
+            pass1_freq
+        } else {
+            frequency
+        };
     }
     mechanism(
         &engine,
@@ -132,6 +150,23 @@ fn ranking_inputs(
         }
     }
     (rows, context)
+}
+
+/// Pass 1 abbreviation frequency seed (`abbrev_count > 0`, `count = 0`) when
+/// Step 4c may exceed [`lexicon::ABBREV_OUTPUT_CAP`], so a previously picked
+/// abbreviation word past the cap still enters Pass 1 and reaches
+/// `candidate_frequency` without altering any reading or walker-edge score.
+fn pass1_abbreviation_frequency(
+    source: &dyn UserRowSource,
+    engine: &Engine,
+    rows: &UserRows,
+    config: &AppConfig,
+) -> FrequencyMap {
+    if abbrev_query_may_truncate(engine, rows, config) {
+        source.abbreviation_frequency()
+    } else {
+        FrequencyMap::new()
+    }
 }
 
 /// The learned counts for the candidates `neutral` offers and for every word

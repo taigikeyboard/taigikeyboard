@@ -167,7 +167,7 @@ impl AbbrevQuery {
 /// [`COVERAGE_KIND_ABBREV`] at `consumed_span = (0, raw_len)`;
 /// `syllable_count` stays the record's (鎖匙 = 2). Sorted by the same
 /// [`CandidateSortKey`]; **not truncated** — the caller excludes rows already on
-/// screen first, then applies [`PARTIAL_PREFIX_OUTPUT_CAP`] (the Step 4b
+/// screen first, then applies [`ABBREV_OUTPUT_CAP`] (the Step 4b
 /// lesson, Codex PR #351). A custom entry, or a learned phrase the store
 /// matched (`ctx.abbreviated_learned` / `ctx.learned`), whose abbreviation face
 /// matches `query` joins the block the same way ([`merge_user_abbreviations`]);
@@ -176,7 +176,7 @@ impl AbbrevQuery {
 /// rowid order would drop the frequent words the sort exists to surface.
 ///
 /// [`CandidateSortKey`]: ranking::CandidateSortKey
-/// [`PARTIAL_PREFIX_OUTPUT_CAP`]: super::PARTIAL_PREFIX_OUTPUT_CAP
+/// [`ABBREV_OUTPUT_CAP`]: super::ABBREV_OUTPUT_CAP
 /// [`TonePin`]: super::TonePin
 pub fn fetch_abbrev_candidates(
     query: &AbbrevQuery,

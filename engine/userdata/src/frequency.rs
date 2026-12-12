@@ -252,6 +252,20 @@ impl UserFrequencyStore {
         })
     }
 
+    /// Every learned row picked through a whole-buffer abbreviation
+    /// (`abbrev_count > 0`), or `None` when the store could not be read.
+    /// Served by the partial index `idx_abbrev_used` and bounded by
+    /// `UserFrequencyStore::shipped_capacity()` (20,000 rows).
+    pub fn abbreviation_rows(&self) -> Option<Vec<FrequencyRow>> {
+        self.database.read(|connection| {
+            let mut statement = connection.prepare(&format!(
+                "SELECT {ROW_COLUMNS} FROM {TABLE_NAME}\nWHERE abbrev_count > 0;"
+            ))?;
+            let rows = statement.query_map([], decode_row)?;
+            rows.collect()
+        })
+    }
+
     /// Every learned row, most-used first. Exists for the tests and the
     /// export: the capacity ceiling and `delete_all` are only assertable
     /// against the table's actual contents. Runs on the worker behind queued
@@ -306,7 +320,7 @@ fn apply_schema(connection: &Connection) -> rusqlite::Result<()> {
     // No index on `word` alone: the UNIQUE constraint's automatic index
     // already has it as the leftmost column, so it serves `WHERE word IN`.
     connection.execute_batch(&format!(
-        "CREATE INDEX IF NOT EXISTS idx_count ON {TABLE_NAME}(count DESC);\nCREATE INDEX IF NOT EXISTS idx_last_used ON {TABLE_NAME}(last_used DESC);"
+        "CREATE INDEX IF NOT EXISTS idx_count ON {TABLE_NAME}(count DESC);\nCREATE INDEX IF NOT EXISTS idx_last_used ON {TABLE_NAME}(last_used DESC);\nCREATE INDEX IF NOT EXISTS idx_abbrev_used ON {TABLE_NAME}(abbrev_count) WHERE abbrev_count > 0;"
     ))?;
     migrate_khinsiann_hanji_if_needed(connection)?;
     Ok(())
