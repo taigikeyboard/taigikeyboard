@@ -311,6 +311,14 @@ enum GeneratedTaigiStrings {
         .themeCardMenuCustomize: "自訂",
         .themeCapReachedTitle: "主題數量已經到盡磅",
         .themeCapReachedMessage: "自訂主題盡磅是 10 个，請先刪除一个才會使閣增加。",
+        .webOtherResources: "其他資源",
+        .webConverter: "台語羅馬字轉換器",
+        .webDesktopApp: "台語齒盤電腦版",
+        .webNotepad: "台語齒盤簿仔紙",
+        .webKautianMirror: "教典備援網站",
+        .webKautianSearchExtension: "教典鬥搜揣",
+        .webCommunityDictionary: "台語群眾辭典",
+        .webTranslateProject: "台語齒盤翻譯校對計畫",
     ]
     private static let tailo: [StringKey: String] = [
         .commonCancel: "Tshú-siau",
@@ -621,6 +629,14 @@ enum GeneratedTaigiStrings {
         .themeCardMenuCustomize: "Tsū-tīng",
         .themeCapReachedTitle: "Tsú-tê sòo-liōng í-king kàu-tsīn-pōng",
         .themeCapReachedMessage: "Tsū-tīng tsú-tê tsīn-pōng sī 10 ê, tshiánn sian san-tû tsi̍t-ê tsiah ē-sái koh tsing-ka.",
+        .webOtherResources: "Kî-thann tsu-guân",
+        .webConverter: "Tâi-gí Lô-má-jī tsuán-uānn-khì",
+        .webDesktopApp: "Tâi-gí Khí-puânn tiān-náu-pán",
+        .webNotepad: "Tâi-gí Khí-puânn phōo-á-tsuá",
+        .webKautianMirror: "Kàu-tián pī-uān bāng-tsām",
+        .webKautianSearchExtension: "教典鬥搜揣",
+        .webCommunityDictionary: "Tâi-gí kûn-tsiòng sû-tián",
+        .webTranslateProject: "Tâi-gí Khí-puânn huan-i̍k kàu-tuì kè-uē",
     ]
     private static let poj: [StringKey: String] = [
         .commonCancel: "Chhú-siau",
@@ -931,6 +947,14 @@ enum GeneratedTaigiStrings {
         .themeCardMenuCustomize: "Chū-tēng",
         .themeCapReachedTitle: "Chú-tê sò͘-liōng í-keng kàu-chīn-pōng",
         .themeCapReachedMessage: "Chū-tēng chú-tê chīn-pōng sī 10 ê, chhiáⁿ sian san-tû chi̍t-ê chiah ē-sái koh cheng-ka.",
+        .webOtherResources: "Kî-thaⁿ chu-goân",
+        .webConverter: "Tâi-gí Lô-má-jī choán-ōaⁿ-khì",
+        .webDesktopApp: "Tâi-gí Khí-pôaⁿ tiān-náu-pán",
+        .webNotepad: "Tâi-gí Khí-pôaⁿ phō͘-á-chóa",
+        .webKautianMirror: "Kàu-tián pī-oān bāng-chām",
+        .webKautianSearchExtension: "教典鬥搜揣",
+        .webCommunityDictionary: "Tâi-gí kûn-chiòng sû-tián",
+        .webTranslateProject: "Tâi-gí Khí-pôaⁿ hoan-e̍k kàu-tùi kè-ōe",
     ]
 
     static func lookup(_ language: DisplayLanguage, _ key: StringKey) -> String? {

@@ -5544,6 +5544,150 @@
           }
         }
       }
+    },
+    "i18n_web_communityDictionary": {
+      "comment": "Web sidebar and mobile Home Other Resources link to the community dictionary site (taigikeyboard.tw/community-dictionary/); the hanji value is that site's own name.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Taiwanese Community Dictionary"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "台湾語コミュニティ辞典"
+          }
+        }
+      }
+    },
+    "i18n_web_converter": {
+      "comment": "Web sidebar and mobile Home link to taigi-converter.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Taiwanese Romanization Converter"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "台湾語ローマ字変換ツール"
+          }
+        }
+      }
+    },
+    "i18n_web_desktopApp": {
+      "comment": "Web sidebar and mobile Home Other Resources link to taigikeyboard.tw, where the desktop versions are downloaded.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "TaigiKeyboard for Desktop"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "台湾語キーボード パソコン版"
+          }
+        }
+      }
+    },
+    "i18n_web_kautianMirror": {
+      "comment": "Web sidebar and mobile Home link to the kautian-mirror site; the hanji value is that site's own name.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kautian Mirror"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "教典ミラーサイト"
+          }
+        }
+      }
+    },
+    "i18n_web_kautianSearchExtension": {
+      "comment": "Web sidebar and mobile Home Other Resources link to the 教典鬥搜揣 browser extension (Chrome Web Store). Its own name, which has no English or romanized form, in every language.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "教典鬥搜揣"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "教典鬥搜揣"
+          }
+        }
+      }
+    },
+    "i18n_web_notepad": {
+      "comment": "Mobile Home Other Resources link to the web notepad (taigikeyboard.tw/web/); the hanji value is that page's own title.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "TaigiKeyboard Notepad"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "台湾語キーボード メモ帳"
+          }
+        }
+      }
+    },
+    "i18n_web_otherResources": {
+      "comment": "Web sidebar and mobile Home section holding the links to sibling sites.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Other Resources"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "その他のリソース"
+          }
+        }
+      }
+    },
+    "i18n_web_translateProject": {
+      "comment": "Web sidebar and mobile Home Other Resources link to the translation review page (taigikeyboard.tw/translate/); every value is that page's own title in the website's locales (nan / en / ja).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "TaigiKeyboard Translation Review Project"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "台語齒盤 翻訳校正プロジェクト"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

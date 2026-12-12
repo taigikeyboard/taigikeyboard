@@ -318,4 +318,12 @@
     <string name="i18n_theme_colorRed">Red</string>
     <string name="i18n_theme_colorGreen">Green</string>
     <string name="i18n_theme_colorBlue">Blue</string>
+    <string name="i18n_web_otherResources">Other Resources</string>
+    <string name="i18n_web_converter">Taiwanese Romanization Converter</string>
+    <string name="i18n_web_desktopApp">TaigiKeyboard for Desktop</string>
+    <string name="i18n_web_notepad">TaigiKeyboard Notepad</string>
+    <string name="i18n_web_kautianMirror">Kautian Mirror</string>
+    <string name="i18n_web_kautianSearchExtension">教典鬥搜揣</string>
+    <string name="i18n_web_communityDictionary">Taiwanese Community Dictionary</string>
+    <string name="i18n_web_translateProject">TaigiKeyboard Translation Review Project</string>
 </resources>

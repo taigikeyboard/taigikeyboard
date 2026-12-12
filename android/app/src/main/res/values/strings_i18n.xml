@@ -318,4 +318,12 @@
     <string name="i18n_theme_colorRed">紅色</string>
     <string name="i18n_theme_colorGreen">綠色</string>
     <string name="i18n_theme_colorBlue">藍色</string>
+    <string name="i18n_web_otherResources">其他資源</string>
+    <string name="i18n_web_converter">台語羅馬字轉換器</string>
+    <string name="i18n_web_desktopApp">台語齒盤電腦版</string>
+    <string name="i18n_web_notepad">台語齒盤簿仔紙</string>
+    <string name="i18n_web_kautianMirror">教典備援網站</string>
+    <string name="i18n_web_kautianSearchExtension">教典鬥搜揣</string>
+    <string name="i18n_web_communityDictionary">台語群眾辭典</string>
+    <string name="i18n_web_translateProject">台語齒盤翻譯校對計畫</string>
 </resources>

@@ -16,6 +16,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.siansiansu.taigikeyboard.ui.theme.AppStyle
 
@@ -26,6 +27,7 @@ fun NavigationRow(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     trailingIcon: ImageVector? = null,
+    trailingIconSize: Dp = AppStyle.trailingChevronSize,
     iconTint: Color = MaterialTheme.colorScheme.primary,
     labelColor: Color = MaterialTheme.colorScheme.onSurface,
 ) {
@@ -57,7 +59,7 @@ fun NavigationRow(
             Icon(
                 imageVector = trailingIcon,
                 contentDescription = null,
-                modifier = Modifier.size(AppStyle.trailingChevronSize),
+                modifier = Modifier.size(trailingIconSize),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }

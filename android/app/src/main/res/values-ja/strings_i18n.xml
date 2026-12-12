@@ -318,4 +318,12 @@
     <string name="i18n_theme_colorRed">赤</string>
     <string name="i18n_theme_colorGreen">緑</string>
     <string name="i18n_theme_colorBlue">青</string>
+    <string name="i18n_web_otherResources">その他のリソース</string>
+    <string name="i18n_web_converter">台湾語ローマ字変換ツール</string>
+    <string name="i18n_web_desktopApp">台湾語キーボード パソコン版</string>
+    <string name="i18n_web_notepad">台湾語キーボード メモ帳</string>
+    <string name="i18n_web_kautianMirror">教典ミラーサイト</string>
+    <string name="i18n_web_kautianSearchExtension">教典鬥搜揣</string>
+    <string name="i18n_web_communityDictionary">台湾語コミュニティ辞典</string>
+    <string name="i18n_web_translateProject">台語齒盤 翻訳校正プロジェクト</string>
 </resources>
