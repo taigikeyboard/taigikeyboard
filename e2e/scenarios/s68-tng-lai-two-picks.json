@@ -5,7 +5,7 @@
   "steps": [
     { "type": "text", "value": "tng--lai" },
     { "type": "pick", "hanji": "轉", "tl": "tńg" },
-    { "type": "pick", "hanji": "來", "tl": "lâi" }
+    { "type": "pick", "hanji": "來", "tl": "--lâi" }
   ],
   "expect": { "committed": "tńg--lâi" }
 }
