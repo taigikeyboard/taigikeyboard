@@ -2,7 +2,7 @@
 
 > **Type**: Design record (phases 1–6 done) + live roadmap (phases 7–10, sharing)
 > **Keywords**: `custom layout`, `layout editor`, `romanization keyboard`, `Layout tab`, `layout sharing`
-> **Status**: Phases 1–4 and follow-up fixes #511 / #513 / #514 merged; device dogfood passed 2026-10-18. TPS layouts (phases 5–6, maintainer 2026-11-27) merged; device dogfood pending. Sharing (phases 7–8, maintainer 2026-12-01) merged, device check pending; website phases 9–10 dropped (maintainer 2026-12-02)
+> **Status**: Phases 1–4 and follow-up fixes #511 / #513 / #514 merged; device dogfood passed 2026-10-18. TPS layouts (phases 5–6, maintainer 2026-11-27) merged; device dogfood pending. Sharing (phases 7–8, maintainer 2026-12-01) merged, device check pending; preview page and gallery (phase 9, gallery part of 10) dropped (maintainer 2026-12-02); submission page + issue + docs record (phase 10, maintainer 2026-12-12) in progress
 
 ---
 
@@ -25,7 +25,7 @@ Decisions (maintainer, 2026-10-14):
 - **Where it shows** — the Layout tab shelf and the in-keyboard layout picker.
 - **Platforms** — iOS (phase 1), then Android (phase 2).
 - **TPS layouts** (maintainer, 2026-11-27; supersedes "Custom TPS layouts" under Deliberately not adopted) — the Phonetic Symbols table is a base too: its own selection slot, a fourth use (Phonetic Symbols) in the create dialog, a tray of TPS glyphs (the 16 long-press variants included, then the tone-9 mark ˆ) and symbols with no Latin letters or digits, and row-1 digit long-presses that follow their key. See § TPS layouts.
-- **Sharing** (maintainer, 2026-12-01; supersedes "Layout export / sharing" under Deliberately not adopted) — a card's Share hands out a link that carries the layout itself; the app imports a pasted link; no website page or gallery (maintainer, 2026-12-02). See § Sharing.
+- **Sharing** (maintainer, 2026-12-01; supersedes "Layout export / sharing" under Deliberately not adopted) — a card's Share hands out a link that carries the layout itself; the app imports a pasted link; no preview page or gallery (maintainer, 2026-12-02); a submission page records shared layouts in `docs/community-layouts/` (maintainer, 2026-12-12). See § Sharing.
 
 ## Model (grounded in code)
 
@@ -102,7 +102,8 @@ Decisions (maintainer, 2026-12-01): the link is the layout (no file, no server s
 - **Link** (grounded in code) — `taigi-layout:v1.<payload>` (maintainer, 2026-12-02: not a web address — the earlier `https://taigikeyboard.tw/layout/#v1.` form, never released, opened a page that does not exist), `payload` = base64url (no padding) of the record JSON both platforms already store (`CustomLayout.swift` `init(from:)`, `CustomLayout.kt` `toJson`), minus `id`. `v1` names the payload format; an unknown version is refused with the generic error, not guessed at. Base names already match across platforms (`phahTaigi qwerty moe1 moe2 tps`); Android function-key names are a subset of iOS's (`shift backspace numeric emoji space translate return`), so a cross-platform fixture (one iOS-made and one Android-made link per base) is a phase 7/8 acceptance test.
 - **Share** — card menu Share (beside Apply / Edit / Delete) opens the system share sheet (iOS `ShareLink`, Android `Intent.ACTION_SEND` + chooser) with the link; copy, mail and chat apps come from the sheet.
 - **Import** — Layout tab: the create card's dialog (name, use) has an optional link field; a pasted link (`taigi-layout:v1.` — it may sit inside other text; a `-` or `_` right after it spoils the payload) makes OK import instead of opening the editor: decode, the same `isValid` as loading, then save under the link's own name and use (no preview, no rename — the editor renames; the name field is ignored); save gives a new UUID, adds the layout at the end without applying it (as Duplicate), and respects the cap of 5 (at the cap, the create card hides). The app never reads the clipboard (maintainer, 2026-12-01: import through the create card, paste only). An invalid link shows one generic error (`common.importFailed`). The keyboard extension never imports. A link is untrusted text: the record is decoded straight from the payload bytes (never re-serialised — a `-1e999` field would raise), then cleaned the way the editor stores it (iOS `CustomLayout.imported()`, Android `CustomLayoutTables.imported`): the name loses hidden characters and keeps at most 40; a TPS record's script is TL; long-press lists stay only for keys on the board, each entry at most 3 Unicode scalars (the editor's longest, `tsh` `iau` or a tone-marked `o͘`, are 3) with no whitespace, control, format, private-use or unassigned scalars, then trimmed / deduplicated / capped at 9 by `setCallouts` (Android `withCallouts`). Both platforms refuse a field of the wrong type (a malformed `isUniversal` reads as the base's default). Known parser drift: Android's built-in `org.json` refuses a record holding any number past the double range (`-1e999`), even in a field the record does not read, which iOS ignores; it also accepts JSON leniencies (single quotes, unquoted strings) iOS refuses — either way the record still passes `isValid`.
-- **No website** (maintainer, 2026-12-02) — the `/layout/` preview page and the `/layouts/` gallery (phases 9–10) are dropped; a link is shared and pasted as text.
+- **No preview, no gallery** (maintainer, 2026-12-02) — no page previews a layout and no `/layouts/` gallery lists them; a link is shared and pasted as text. The `/layout/` path now hosts the submission page below.
+- **Submission record** (maintainer, 2026-12-12; phase 10) — `taigikeyboard.tw/layout/` takes a share code, a name and a description and opens the `layout.yml` issue form prefilled; `.github/workflows/layout-submission.yml` turns the issue into a PR adding `docs/community-layouts/<issue>.md`, with the contributor as commit author (credit). The page checks only the `taigi-layout:v1.` prefix; the workflow checks that the payload decodes to a record with a known base; the app judges the layout on import. One file per submission, so two submissions never conflict. See `docs/community-layouts/README.md`.
 
 ## Phases
 
@@ -118,7 +119,7 @@ Decisions (maintainer, 2026-12-01): the link is the layout (no file, no server s
 | 7 | iOS — Share link + import from pasted link + cross-platform fixture | Merged #1203 `01614c016` |
 | 8 | Android — Share link + import, same fixture | Merged #1204 `7c71326b8` |
 | 9 | Website — `/layout/` preview page | Dropped (maintainer, 2026-12-02) |
-| 10 | Website + workflow — issue form, validation, bot PR, `/layouts/` gallery | Dropped (maintainer, 2026-12-02) |
+| 10 | Website + workflow — submission page, issue form, bot PR adding a docs record (gallery dropped, maintainer 2026-12-02) | In progress (maintainer, 2026-12-12) |
 | 11 | Engine — `TpsCycle` (↻ key ring resolution, literal replace) | Merged #1209 `82f6034d7` |
 | 12 | iOS — ↻ tray item + keyboard dispatch | Merged #1210 `7cfc25e14` |
 | 13 | Android — ↻ tray item + keyboard dispatch | Merged #1211 `e6fc93101` |

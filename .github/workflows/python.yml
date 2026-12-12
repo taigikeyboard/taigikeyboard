@@ -25,6 +25,9 @@ on:
       - 'tools/mise-path-prefix.sh'
       - 'mise.toml'
       - 'tools/windows/**'
+      - 'tools/layouts/**'
+      - '.github/ISSUE_TEMPLATE/layout.yml'
+      - '.github/workflows/layout-submission.yml'
       - 'e2e/**'
       - 'dictionary/sources/official/kautian/config.yaml'
       - '.github/workflows/kautian-watch.yml'
@@ -42,6 +45,9 @@ on:
       - 'tools/mise-path-prefix.sh'
       - 'mise.toml'
       - 'tools/windows/**'
+      - 'tools/layouts/**'
+      - '.github/ISSUE_TEMPLATE/layout.yml'
+      - '.github/workflows/layout-submission.yml'
       - 'e2e/**'
       - 'dictionary/sources/official/kautian/config.yaml'
       - '.github/workflows/kautian-watch.yml'
@@ -103,6 +109,10 @@ jobs:
 
       - name: Contributors generator tests
         run: python tools/contributors_test.py
+
+      # Also keeps the script in step with .github/ISSUE_TEMPLATE/layout.yml.
+      - name: Layout submission tests
+        run: python -m unittest discover -s tools/layouts -p 'test_*.py'
 
       - name: Kautian watch tests
         run: python -m pytest tools/kautian_watch_test.py -q

@@ -224,6 +224,9 @@ PYTHON_SUITES = {
         "python3 -m unittest discover -s tools/secret-scan/tests -p 'test_*.py'"
     ),
     "tools-windows": Command("python3 -m pytest tools/windows/tests -q"),
+    "tools-layouts": Command(
+        "python3 -m unittest discover -s tools/layouts -p 'test_*.py'"
+    ),
     "e2e": Command("python3 -m unittest analyze_test", "e2e/analyzer"),
     "e2e-soak": Command("python3 -m unittest soak_test", "e2e/soak"),
     "emoji": Command("python3 -m pytest -q", "emoji"),
@@ -280,6 +283,8 @@ def add_tools_path(path: str, effects: Effects) -> None:
         effects.python.add("tools-windows")
     elif path.startswith("tools/secret-scan/"):
         effects.python.add("tools-secret-scan")
+    elif path.startswith("tools/layouts/"):
+        effects.python.add("tools-layouts")
     elif path.startswith("tools/desktop/"):
         effects.notes.append(f"{path}: icon tool — no test gate")
     elif path.endswith(".sh"):
