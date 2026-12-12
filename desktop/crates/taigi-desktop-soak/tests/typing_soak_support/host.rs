@@ -177,7 +177,7 @@ pub enum SimStep {
     FlipLiveSettings,
 }
 
-/// Simulated host text widget state receiving IBus / Fcitx5 signals.
+/// Simulated host text widget state receiving desktop session emits.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct HostBuffer {
     pub committed: String,

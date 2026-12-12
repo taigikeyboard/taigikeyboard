@@ -1,5 +1,5 @@
 //! Shared process-singleton initialization and synchronization helpers for the
-//! long-horizon realistic user-interaction simulator.
+//! desktop typing soak simulator.
 
 pub mod corpus;
 pub mod host;
@@ -265,7 +265,7 @@ mod regression_tests {
     #[test]
     fn sqlite_snapshot_reopens_all_stores_in_a_fresh_process() {
         const INPUT: &str = "TAIGI_SNAPSHOT_TEST_INPUT";
-        const TEST: &str = "long_horizon_support::regression_tests::sqlite_snapshot_reopens_all_stores_in_a_fresh_process";
+        const TEST: &str = "typing_soak_support::regression_tests::sqlite_snapshot_reopens_all_stores_in_a_fresh_process";
         if let Ok(path) = std::env::var(INPUT) {
             let (snapshot, counts): (UserDataSnapshot, UserDataCounts) =
                 serde_json::from_slice(&std::fs::read(path).expect("read snapshot fixture"))

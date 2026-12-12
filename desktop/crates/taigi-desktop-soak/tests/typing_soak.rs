@@ -1,41 +1,41 @@
-//! Long-horizon user-interaction simulator and metamorphic / corpus-guided
-//! oracle suite over `taigi_desktop_core::session` + real dictionaries + real
-//! SQLite `userdata` stores.
+//! Desktop typing soak simulator and metamorphic / corpus-guided oracle suite
+//! over `taigi_desktop_core::session` + real dictionaries + real SQLite
+//! `userdata` stores.
 //!
 //! Quick smoke suite (runs in normal `cargo test`):
-//!   `cargo test -p taigi-linux-core --test long_horizon`
+//!   `cargo test --manifest-path desktop/Cargo.toml -p taigi-desktop-soak --test typing_soak`
 //!
-//! 30-minute marathon run (release-optimized):
-//!   `TAIGI_MARATHON_SECS=1800 cargo test --release -p taigi-linux-core --test long_horizon long_horizon_marathon -- --ignored --nocapture`
+//! 30-minute soak run (release-optimized; or `make soak SECS=1800` from repo root):
+//!   `TAIGI_SOAK_SECS=1800 cargo test --release --manifest-path desktop/Cargo.toml -p taigi-desktop-soak --test typing_soak typing_soak_run -- --ignored --nocapture`
 //!
 //! Failure reports include lossless `<id>.repro.json` artifacts. Replay one in
 //! a fresh filtered process (the saved SQLite state is loaded before opening):
-//!   `TAIGI_REPRO_PATH=<report-dir>/<id>.repro.json cargo test --release -p taigi-linux-core --test long_horizon long_horizon_replay -- --ignored --nocapture`
+//!   `TAIGI_REPRO_PATH=<report-dir>/<id>.repro.json cargo test --release --manifest-path desktop/Cargo.toml -p taigi-desktop-soak --test typing_soak typing_soak_replay -- --ignored --nocapture`
 //! These artifacts retain full settings, capabilities, priming and exact actions.
 //! Metamorphic replays also retain both input sequences and all four user-data
 //! stores. Portable e2e scenarios are explicitly unavailable: that schema cannot
 //! express these failure predicates and every simulator interaction faithfully.
 
-mod long_horizon_support;
+mod typing_soak_support;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
-use long_horizon_support::corpus::{load_corpus, parse_example_sentences_js};
-use long_horizon_support::host::{HostSimulator, SimStep, SpecialKey};
-use long_horizon_support::oracles::{
+use typing_soak_support::corpus::{load_corpus, parse_example_sentences_js};
+use typing_soak_support::host::{HostSimulator, SimStep, SpecialKey};
+use typing_soak_support::oracles::{
     capture_probe_snapshot, check_committed_output_surprises, check_learning_monotonicity,
     check_metamorphic_case, diff_probe_snapshots, evaluate_corpus_reachability,
     run_metamorphic_suite, standard_tl_settings, ReachabilityStats, SurpriseFinding,
 };
-use long_horizon_support::personas::{build_episode_settings, compile_sentence_steps, PersonaKind};
-use long_horizon_support::report::{BugReproRecord, LatencySummary, MarathonReport, PersonaStats};
-use long_horizon_support::rng::Rng;
-use long_horizon_support::shrinker::{
+use typing_soak_support::personas::{build_episode_settings, compile_sentence_steps, PersonaKind};
+use typing_soak_support::report::{BugReproRecord, LatencySummary, PersonaStats, SoakReport};
+use typing_soak_support::rng::Rng;
+use typing_soak_support::shrinker::{
     shrink_episode_failure, shrink_metamorphic_failure, ReproSetup,
 };
-use long_horizon_support::{
+use typing_soak_support::{
     acquire_process_env, acquire_process_env_with_snapshot, capture_user_data_snapshot,
     reset_all_persistent_state, sync_user_data_workers, LockedProcessEnv, UserDataCounts,
 };
@@ -192,16 +192,16 @@ fn metamorphic_confluences_and_shrinker_work() {
 }
 
 #[test]
-#[ignore = "long-horizon marathon; invoke explicitly with --ignored --nocapture"]
-fn long_horizon_marathon() {
+#[ignore = "desktop typing soak; invoke explicitly with --ignored --nocapture"]
+fn typing_soak_run() {
     let env = acquire_process_env();
     reset_all_persistent_state();
 
-    let target_secs: u64 = std::env::var("TAIGI_MARATHON_SECS")
+    let target_secs: u64 = std::env::var("TAIGI_SOAK_SECS")
         .ok()
         .and_then(|s| s.parse().ok())
         .unwrap_or(1800);
-    let master_seed: u64 = std::env::var("TAIGI_MARATHON_SEED")
+    let master_seed: u64 = std::env::var("TAIGI_SOAK_SEED")
         .ok()
         .and_then(|s| {
             let trimmed = s.trim();
@@ -212,20 +212,20 @@ fn long_horizon_marathon() {
             }
         })
         .unwrap_or(0x5441_4947_495F_3236);
-    let out_dir: PathBuf = std::env::var("TAIGI_MARATHON_OUT_DIR")
+    let out_dir: PathBuf = std::env::var("TAIGI_SOAK_OUT_DIR")
         .map(PathBuf::from)
         .unwrap_or_else(|_| {
-            long_horizon_support::corpus::repo_root().join("linux/target/long-horizon-latest")
+            typing_soak_support::corpus::repo_root().join("desktop/target/typing-soak-latest")
         });
 
     println!(
-        "[long-horizon] loading corpus (target_secs={target_secs}, seed=0x{master_seed:016X}, out={})...",
+        "[typing-soak] loading corpus (target_secs={target_secs}, seed=0x{master_seed:016X}, out={})...",
         out_dir.display()
     );
     let load_t0 = Instant::now();
     let corpus = load_corpus(None);
     println!(
-        "[long-horizon] loaded {} sentences (real_moe_corpus={}) from {} in {:.2}s",
+        "[typing-soak] loaded {} sentences (real_moe_corpus={}) from {} in {:.2}s",
         corpus.sentences.len(),
         corpus.is_real_corpus,
         corpus.source_label,
@@ -364,7 +364,7 @@ fn long_horizon_marathon() {
                         },
                     );
                     println!(
-                        "[long-horizon] BUG FOUND: {} ({}) shrunk {}->{} prior, {}->{} steps",
+                        "[typing-soak] BUG FOUND: {} ({}) shrunk {}->{} prior, {}->{} steps",
                         violation.code,
                         persona.name(),
                         repro.original_prior_sentences,
@@ -436,7 +436,7 @@ fn long_horizon_marathon() {
                                 .is_err_and(|failure| failure.oracle == oracle_fail.oracle)
                             });
                         println!(
-                            "[long-horizon] METAMORPHIC FAILURE: {} on sentence #{}",
+                            "[typing-soak] METAMORPHIC FAILURE: {} on sentence #{}",
                             oracle_fail.oracle, sentence.index
                         );
                         hard_failures.push(BugReproRecord {
@@ -482,7 +482,7 @@ fn long_horizon_marathon() {
             // Periodic 60s checkpoint report flush.
             if last_checkpoint.elapsed() >= Duration::from_secs(60) {
                 let elapsed = start_instant.elapsed().as_secs_f64();
-                let ckpt = MarathonReport {
+                let ckpt = SoakReport {
                     seed: master_seed,
                     elapsed_secs: elapsed,
                     target_secs,
@@ -505,7 +505,7 @@ fn long_horizon_marathon() {
                     let _ = std::fs::write(out_dir.join("khinsiann_coverage.json"), cov_bytes);
                 }
                 println!(
-                    "[long-horizon] checkpoint {:.0}s/{target_secs}s | episodes={} sentences={} steps={} ({:.0}/s) | khinsiann(on/off) ep={}/{} sent={}/{} | bugs={} surprises={}",
+                    "[typing-soak] checkpoint {:.0}s/{target_secs}s | episodes={} sentences={} steps={} ({:.0}/s) | khinsiann(on/off) ep={}/{} sent={}/{} | bugs={} surprises={}",
                     elapsed,
                     episodes_completed,
                     total_sentences_typed,
@@ -563,7 +563,7 @@ fn long_horizon_marathon() {
 
     reset_all_persistent_state();
     let elapsed = start_instant.elapsed().as_secs_f64();
-    let final_report = MarathonReport {
+    let final_report = SoakReport {
         seed: master_seed,
         elapsed_secs: elapsed,
         target_secs,
@@ -583,14 +583,14 @@ fn long_horizon_marathon() {
     };
     final_report
         .write_to_dir(&out_dir)
-        .expect("write final marathon report");
+        .expect("write final soak report");
     std::fs::write(
         out_dir.join("khinsiann_coverage.json"),
         serde_json::to_vec_pretty(&khinsiann_cov).expect("serialize khinsiann coverage"),
     )
     .expect("write khinsiann coverage");
     println!(
-        "[long-horizon] DONE in {:.1}s | episodes={} sentences={} steps={} ({:.0}/s) | khinsiann(on/off) ep={}/{} (hanji={}/{}) sent={}/{} steps={}/{} | bugs={} surprises={} | report={}",
+        "[typing-soak] DONE in {:.1}s | episodes={} sentences={} steps={} ({:.0}/s) | khinsiann(on/off) ep={}/{} (hanji={}/{}) sent={}/{} steps={}/{} | bugs={} surprises={} | report={}",
         elapsed,
         final_report.episodes_completed,
         final_report.total_sentences_typed,
@@ -643,11 +643,11 @@ fn reproduces_host_failure(
     false
 }
 
-/// TAIGI_REPRO_PATH=<report-dir>/<id>.repro.json cargo test -p taigi-linux-core
-/// --test long_horizon long_horizon_replay -- --ignored --nocapture
+/// TAIGI_REPRO_PATH=<report-dir>/<id>.repro.json cargo test --manifest-path desktop/Cargo.toml
+/// -p taigi-desktop-soak --test typing_soak typing_soak_replay -- --ignored --nocapture
 #[test]
 #[ignore = "native reproducer replay; requires TAIGI_REPRO_PATH and a fresh filtered test process"]
-fn long_horizon_replay() {
+fn typing_soak_replay() {
     let path =
         std::env::var("TAIGI_REPRO_PATH").expect("set TAIGI_REPRO_PATH to a .repro.json file");
     let record: BugReproRecord =
@@ -677,5 +677,5 @@ fn long_horizon_replay() {
         "native replay did not reproduce {}",
         record.code
     );
-    println!("[long-horizon] reproduced {} ({})", record.id, record.code);
+    println!("[typing-soak] reproduced {} ({})", record.id, record.code);
 }
