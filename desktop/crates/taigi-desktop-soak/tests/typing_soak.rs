@@ -5,7 +5,7 @@
 //! Quick smoke suite (runs in normal `cargo test`):
 //!   `cargo test --manifest-path desktop/Cargo.toml -p taigi-desktop-soak --test typing_soak`
 //!
-//! 30-minute soak run (release-optimized; or `make soak SECS=1800` from repo root):
+//! 30-minute soak run (release-optimized; or `make typing-soak SECS=1800` from repo root):
 //!   `TAIGI_SOAK_SECS=1800 cargo test --release --manifest-path desktop/Cargo.toml -p taigi-desktop-soak --test typing_soak typing_soak_run -- --ignored --nocapture`
 //!
 //! Failure reports include lossless `<id>.repro.json` artifacts. Replay one in

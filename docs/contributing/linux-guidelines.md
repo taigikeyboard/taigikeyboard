@@ -20,9 +20,11 @@ record: `docs/architecture/linux-roadmap.md`.
   § desktop-core is the behaviour oracle) whenever it needs no D-Bus / GTK handle. `taigikeyboard-ibus` and
   `taigikeyboard-settings` are thin shells; `taigi-linux-platform` holds the few
   Linux-specific pure pieces (XDG paths, keysym translation, launcher).
-- A change to `desktop/` is a change to all three desktops: `python3 tools/test_select.py --run`
-  selects the desktop, Windows, Linux and both macOS gates (the macOS ones behind `make build`);
-  `make windows-check`'s gnu cross-clippy compiles the crates through the Windows graph.
+- A change to `desktop/` is a change to all three desktops (except the test-only
+  `desktop/crates/taigi-desktop-soak/`, which selects only `desktop`):
+  `python3 tools/test_select.py --run` selects the desktop, Windows, Linux and both macOS
+  gates (the macOS ones behind `make build`); `make windows-check`'s gnu cross-clippy
+  compiles the shared crates through the Windows graph.
 
 ## IBus wire discipline
 

@@ -21,4 +21,4 @@ Behaviour oracle for the three desktops: [`../docs/contributing/windows-guidelin
 make check   # i18n check + tests + clippy + fmt --check (from desktop/)
 ```
 
-Quick smoke tests for the typing soak run inside `make check` (`cargo test -p taigi-desktop-soak --test typing_soak`); run a timed release soak from the repo root with `make soak SECS=600`.
+Quick smoke tests for the typing soak run inside `make check` (`cargo test -p taigi-desktop-soak --test typing_soak`); run a timed release soak from the repo root with `make typing-soak SECS=600` (1800 s default).
