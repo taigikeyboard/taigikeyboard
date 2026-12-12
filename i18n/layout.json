@@ -61,6 +61,11 @@
       "scope": { "platforms": ["android", "ios"], "surfaces": ["host"] },
       "values": { "hanji": "白話字專用", "tailo": "Pe̍h-uē-jī tsuan-iōng", "poj": "Pe̍h-ōe-jī choan-iōng", "en": "Pe̍h-ōe-jī Only", "ja": "Pe̍h-ōe-jī 専用" }
     },
+    "tpsLayoutsSection": {
+      "comment": "Section header on the Layout tab for the Phonetic Symbols layouts; also the matching use option in the custom-layout editor. TL/POJ DRAFT — pending USER proofread.",
+      "scope": { "platforms": ["android", "ios"], "surfaces": ["host"] },
+      "values": { "hanji": "方音符號專用", "tailo": "Hong-im-hû-hō tsuan-iōng", "poj": "Hong-im-hû-hō choan-iōng", "en": "Phonetic Symbols Only", "ja": "方音符号専用" }
+    },
     "standardLayout": {
       "comment": "Layout name: the standard QWERTY-style romanization layout (Lohankha).",
       "scope": { "platforms": ["android", "ios"], "surfaces": ["host", "extension"] },

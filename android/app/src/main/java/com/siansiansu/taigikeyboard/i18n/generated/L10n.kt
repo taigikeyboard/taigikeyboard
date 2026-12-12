@@ -384,6 +384,8 @@ object L10n {
         @Composable get() = stringRes(StringKey.LAYOUT_TL_LAYOUTS_SECTION)
     val layoutPojLayoutsSection: String
         @Composable get() = stringRes(StringKey.LAYOUT_POJ_LAYOUTS_SECTION)
+    val layoutTpsLayoutsSection: String
+        @Composable get() = stringRes(StringKey.LAYOUT_TPS_LAYOUTS_SECTION)
     val layoutStandardLayout: String
         @Composable get() = stringRes(StringKey.LAYOUT_STANDARD_LAYOUT)
     val layoutPhahTaigiLayout: String

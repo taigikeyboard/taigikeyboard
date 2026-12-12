@@ -35,7 +35,7 @@ enum LayoutUse: CaseIterable, Hashable {
         case .universal: .layoutCommonLayoutsSection
         case .tl: .layoutTlLayoutsSection
         case .poj: .layoutPojLayoutsSection
-        case .tps: .settingsTpsMode
+        case .tps: .layoutTpsLayoutsSection
         }
     }
 

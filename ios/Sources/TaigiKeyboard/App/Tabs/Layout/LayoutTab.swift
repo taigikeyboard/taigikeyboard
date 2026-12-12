@@ -205,7 +205,7 @@ struct LayoutChoice: Hashable {
             Shelf(titleKey: .layoutCommonLayoutsSection, choices: universal.map { LayoutChoice(layout: $0, script: nil) }),
             Shelf(titleKey: .layoutTlLayoutsSection, choices: perScript.map { LayoutChoice(layout: $0, script: .tl) }),
             Shelf(titleKey: .layoutPojLayoutsSection, choices: perScript.map { LayoutChoice(layout: $0, script: .poj) }),
-            Shelf(titleKey: .settingsTpsMode, choices: [LayoutChoice(layout: .tps, script: nil)]),
+            Shelf(titleKey: .layoutTpsLayoutsSection, choices: [LayoutChoice(layout: .tps, script: nil)]),
         ]
     }()
 

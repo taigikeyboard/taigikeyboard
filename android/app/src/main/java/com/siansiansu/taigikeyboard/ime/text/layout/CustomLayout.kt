@@ -47,7 +47,7 @@ enum class LayoutUse(
     UNIVERSAL(StringKey.LAYOUT_COMMON_LAYOUTS_SECTION),
     TL(StringKey.LAYOUT_TL_LAYOUTS_SECTION),
     POJ(StringKey.LAYOUT_POJ_LAYOUTS_SECTION),
-    TPS(StringKey.SETTINGS_TPS_MODE),
+    TPS(StringKey.LAYOUT_TPS_LAYOUTS_SECTION),
     ;
 
     /**

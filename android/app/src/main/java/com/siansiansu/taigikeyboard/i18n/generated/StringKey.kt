@@ -200,6 +200,7 @@ enum class StringKey(
     LAYOUT_COMMON_LAYOUTS_SECTION(R.string.i18n_layout_commonLayoutsSection),
     LAYOUT_TL_LAYOUTS_SECTION(R.string.i18n_layout_tlLayoutsSection),
     LAYOUT_POJ_LAYOUTS_SECTION(R.string.i18n_layout_pojLayoutsSection),
+    LAYOUT_TPS_LAYOUTS_SECTION(R.string.i18n_layout_tpsLayoutsSection),
     LAYOUT_STANDARD_LAYOUT(R.string.i18n_layout_standardLayout),
     LAYOUT_PHAH_TAIGI_LAYOUT(R.string.i18n_layout_phahTaigiLayout),
     LAYOUT_TPS_LAYOUT(R.string.i18n_layout_tpsLayout),

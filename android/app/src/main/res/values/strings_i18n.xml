@@ -193,6 +193,7 @@
     <string name="i18n_layout_commonLayoutsSection">台羅、白話字攏會使拍</string>
     <string name="i18n_layout_tlLayoutsSection">台羅專用</string>
     <string name="i18n_layout_pojLayoutsSection">白話字專用</string>
+    <string name="i18n_layout_tpsLayoutsSection">方音符號專用</string>
     <string name="i18n_layout_standardLayout">Lohankha</string>
     <string name="i18n_layout_phahTaigiLayout">PhahTaigi</string>
     <string name="i18n_layout_tpsLayout">方音符號齒盤</string>

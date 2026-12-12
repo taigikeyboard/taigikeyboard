@@ -191,6 +191,7 @@ enum StringKey: String {
     case layoutCommonLayoutsSection = "i18n_layout_commonLayoutsSection"
     case layoutTlLayoutsSection = "i18n_layout_tlLayoutsSection"
     case layoutPojLayoutsSection = "i18n_layout_pojLayoutsSection"
+    case layoutTpsLayoutsSection = "i18n_layout_tpsLayoutsSection"
     case layoutStandardLayout = "i18n_layout_standardLayout"
     case layoutPhahTaigiLayout = "i18n_layout_phahTaigiLayout"
     case layoutTpsLayout = "i18n_layout_tpsLayout"

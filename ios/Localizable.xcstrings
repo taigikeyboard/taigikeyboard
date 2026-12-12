@@ -3475,6 +3475,24 @@
         }
       }
     },
+    "i18n_layout_tpsLayoutsSection": {
+      "comment": "Section header on the Layout tab for the Phonetic Symbols layouts; also the matching use option in the custom-layout editor. TL/POJ DRAFT — pending USER proofread.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Phonetic Symbols Only"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "方音符号専用"
+          }
+        }
+      }
+    },
     "i18n_layout_trayTones": {
       "comment": "Layout editor tray header above tone-marked letters.",
       "extractionState": "manual",
@@ -4448,7 +4466,7 @@
       }
     },
     "i18n_settings_tpsMode": {
-      "comment": "Input-mode option: Taiwanese Phonetic Symbols (TPS). Also the iOS smartbar input-mode button a11y label (extension surface). Also the desktop Shortcuts pane header above the TPS switch and key panel (USER 2026-10-16). Also the TPS settings section header and the layout page's TPS section header (tpsSettingsSectionTitle / layout.taigiPhonetic merged 2026-09-20).",
+      "comment": "Input-mode option: Taiwanese Phonetic Symbols (TPS). Also the iOS smartbar input-mode button a11y label (extension surface). Also the desktop Shortcuts pane header above the TPS switch and key panel (USER 2026-10-16). Also the TPS settings section header (tpsSettingsSectionTitle merged 2026-09-20).",
       "extractionState": "manual",
       "localizations": {
         "en": {

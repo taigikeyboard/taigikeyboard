@@ -27,7 +27,7 @@ final class LayoutChoiceTests: XCTestCase {
         let shelves = LayoutChoice.shelves.map { shelf in
             (shelf.titleKey, shelf.choices.map { "\($0.layout.rawValue)/\($0.script.map { "\($0)" } ?? "-")" })
         }
-        XCTAssertEqual(shelves.map(\.0), [.layoutCommonLayoutsSection, .layoutTlLayoutsSection, .layoutPojLayoutsSection, .settingsTpsMode])
+        XCTAssertEqual(shelves.map(\.0), [.layoutCommonLayoutsSection, .layoutTlLayoutsSection, .layoutPojLayoutsSection, .layoutTpsLayoutsSection])
         XCTAssertEqual(shelves.map(\.1), [
             ["phahTaigi/-"],
             ["qwerty/tl", "moe1/tl", "moe2/tl"],
