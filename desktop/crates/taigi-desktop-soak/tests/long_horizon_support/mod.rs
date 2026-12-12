@@ -21,6 +21,13 @@ use protos::engine::{
 };
 use taigi_desktop_core::dictionary_artifacts::DictionaryArtifacts;
 use taigi_desktop_core::engine::{self, user_data};
+use taigi_desktop_core::platform::DesktopPlatform;
+
+pub const SOAK_PLATFORM: DesktopPlatform = DesktopPlatform::Linux;
+
+pub fn dictionary_version() -> u32 {
+    taigi_desktop_core::dictionary_artifacts::dictionary_version(env!("CARGO_PKG_VERSION"))
+}
 
 struct ProcessEnv {
     _temp_dir: tempfile::TempDir,
@@ -77,10 +84,9 @@ pub fn acquire_process_env_with_snapshot(
         let dictionaries_dir = corpus::repo_root().join("assets/dictionaries");
         let artifacts =
             DictionaryArtifacts::locate(&dictionaries_dir).expect("shipped dictionaries present");
-        engine::lexicon_install(&artifacts, taigi_linux_core::runtime::dictionary_version())
-            .expect("lexicon installs");
+        engine::lexicon_install(&artifacts, dictionary_version()).expect("lexicon installs");
 
-        // Open synchronously (`in_background = false`) under `Wal` so `DesktopPlatform::Linux`
+        // Open synchronously (`in_background = false`) under `Wal` so `SOAK_PLATFORM`
         // matches the journal mode and all 4 worker threads are ready immediately.
         let open_req = Request {
             id: 1,
@@ -198,8 +204,8 @@ pub fn export_backup_bytes() -> Vec<u8> {
         config_snapshot: None,
         payload: Some(request::Payload::UserData(UserDataRequest {
             method: Some(user_data_request::Method::ExportBackup(ExportBackup {
-                platform: "linux".to_owned(),
-                app_version: "3.9.0".to_owned(),
+                platform: SOAK_PLATFORM.backup_name().to_owned(),
+                app_version: env!("CARGO_PKG_VERSION").to_owned(),
             })),
         })),
     };

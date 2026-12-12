@@ -22,7 +22,8 @@ use taigi_desktop_core::session::{
 };
 use taigi_desktop_core::settings::{SettingsDocument, SettingsStore};
 use taigi_desktop_storage::{LiveSettings, SettingsFileStore};
-use taigi_linux_platform::DESKTOP_PLATFORM;
+
+use super::{dictionary_version, SOAK_PLATFORM};
 
 fn current_epoch_ms() -> i64 {
     SystemTime::now()
@@ -230,9 +231,9 @@ impl HostSimulator {
             settings_store: Some(Box::new(store.clone())),
             data_directory: Some(user_data_dir.to_path_buf()),
             dictionaries: Box::new(move || Some(dicts.clone())),
-            dictionary_version: taigi_linux_core::runtime::dictionary_version(),
+            dictionary_version: dictionary_version(),
             system_locale: Box::new(|| "en-US".to_owned()),
-            platform: DESKTOP_PLATFORM,
+            platform: SOAK_PLATFORM,
             clock: Arc::clone(&clock) as _,
         });
         runtime.prepare_for_first_key();
@@ -430,7 +431,7 @@ impl HostSimulator {
                 alternate_script,
             } => {
                 let settings = self.runtime.settings.current();
-                let bindings = ComposingKeyBindings::from_document(&settings, DESKTOP_PLATFORM);
+                let bindings = ComposingKeyBindings::from_document(&settings, SOAK_PLATFORM);
                 let set = bindings.slot_key_set();
                 let clamped = (*slot).min(set.page_size().saturating_sub(1));
                 let mods = if *alternate_script {
