@@ -15,12 +15,14 @@ on:
     paths:
       - 'android/**'
       - 'i18n/**'
+      - 'tools/layouts/geometry/**'
       - '.github/workflows/android.yml'
   push:
     branches: [main]
     paths:
       - 'android/**'
       - 'i18n/**'
+      - 'tools/layouts/geometry/**'
       - '.github/workflows/android.yml'
 
 permissions:

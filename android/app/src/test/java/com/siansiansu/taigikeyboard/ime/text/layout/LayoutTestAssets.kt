@@ -91,5 +91,9 @@ internal object LayoutTestAssets {
 
     fun codes(row: List<KeyData>): List<Int> = row.map { it.code }
 
+    fun key(index: Int) = LayoutPlace.Key(index)
+
+    fun function(index: Int) = LayoutPlace.Function(index)
+
     fun withoutGlobe(rows: ComputedLayoutDataArrangement): List<List<KeyData>> = rows.map { row -> row.filter { it.code != KeyCode.LANGUAGE_SWITCH } }
 }

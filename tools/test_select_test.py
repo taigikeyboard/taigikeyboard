@@ -323,6 +323,13 @@ class PlatformSelectionTests(SelectorTestCase):
         )
         self.assertEqual(selection.unmapped, [])
 
+    def test_layout_geometry_selects_ios_and_android(self) -> None:
+        for path in ("tools/layouts/geometry/base-geometry.json", "tools/layouts/geometry/preview-fixture.json"):
+            with self.subTest(path=path):
+                selection = self.select(path)
+                self.assertEqual(set(selection.commands), {"ios", "android"})
+                self.assertEqual(selection.unmapped, [])
+
     def test_kautian_watch_selects_pytest_suite(self) -> None:
         selection = self.select("tools/kautian_watch.py", "tools/kautian_watch_test.py")
         self.assertEqual(

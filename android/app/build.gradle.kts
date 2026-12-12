@@ -147,11 +147,13 @@ base {
     )
 }
 
+// The repository root: the i18n check and the layout geometry files live outside the Android project.
+val repoRoot: File = rootProject.projectDir.parentFile
+
 // Fail the build if committed i18n generated output (res/values/strings_i18n.xml + the
 // i18n/generated Kotlin) is stale vs the i18n/*.json sources. A Make-only gate cannot protect
 // Android Studio / archive / direct `assemble`, so this hooks into preBuild. Run `make i18n` to fix.
 tasks.register<Exec>("checkI18nGenerated") {
-    val repoRoot = rootProject.projectDir.parentFile
     workingDir = repoRoot
     commandLine("python3", "tools/i18n/check.py")
     // Declare inputs/outputs so Gradle skips the python run on builds that touched neither the
@@ -166,6 +168,15 @@ tasks.register<Exec>("checkI18nGenerated") {
 
 tasks.named("preBuild") {
     dependsOn("checkI18nGenerated")
+}
+
+// LayoutGeometryTest compares the committed custom-layout geometry files with the tables; declared as
+// inputs so an edit to them alone reruns the unit tests instead of reporting them up to date.
+tasks.withType<Test>().configureEach {
+    inputs
+        .dir(repoRoot.resolve("tools/layouts/geometry"))
+        .withPropertyName("layoutGeometry")
+        .withPathSensitivity(PathSensitivity.RELATIVE)
 }
 
 tasks.register("printVersionCode") {

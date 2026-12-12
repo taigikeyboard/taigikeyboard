@@ -1,0 +1,78 @@
+[
+  {
+    "case": "qwerty/tl: keys 0 and 1 swapped, key 2 removed, shift and backspace swapped",
+    "record": {"base": "qwerty", "script": "tl", "name": "qwerty", "keys": ["w", "q", null, "r", "t", "y", "u", "i", "o", "p", "a", "s", "d", "f", "g", "h", "j", "k", "l", "z", "x", "c", "v", "b", "n", "m", ",", "-"], "functionKeys": ["backspace", "shift", "numeric", "emoji", "space", "translate", "return"], "hasEmojiKey": true, "isUniversal": false, "callouts": {}},
+    "rows": [
+      ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"],
+      ["w", "q", "r", "t", "y", "u", "i", "o", "p"],
+      ["a", "s", "d", "f", "g", "h", "j", "k", "l"],
+      [{"function": "backspace"}, "z", "x", "c", "v", "b", "n", "m", {"function": "shift"}],
+      [{"function": "numeric"}, ",", {"function": "emoji"}, {"function": "space"}, "-", {"function": "translate"}, {"function": "return"}]
+    ]
+  },
+  {
+    "case": "qwerty/tl: the a-l row removed, emoji key removed",
+    "record": {"base": "qwerty", "script": "tl", "name": "qwerty", "keys": ["q", "w", "e", "r", "t", "y", "u", "i", "o", "p", null, null, null, null, null, null, null, null, null, "z", "x", "c", "v", "b", "n", "m", ",", "-"], "functionKeys": ["shift", "backspace", "numeric", "emoji", "space", "translate", "return"], "hasEmojiKey": false, "isUniversal": false, "callouts": {}},
+    "rows": [
+      ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"],
+      ["q", "w", "e", "r", "t", "y", "u", "i", "o", "p"],
+      [{"function": "shift"}, "z", "x", "c", "v", "b", "n", "m", {"function": "backspace"}],
+      [{"function": "numeric"}, ",", {"function": "space"}, "-", {"function": "translate"}, {"function": "return"}]
+    ]
+  },
+  {
+    "case": "qwerty/poj: tsh replaces q",
+    "record": {"base": "qwerty", "script": "poj", "name": "qwerty", "keys": ["tsh", "w", "e", "r", "t", "y", "u", "i", "o", "p", "a", "s", "d", "f", "g", "h", "j", "k", "l", "o͘", "z", "x", "c", "v", "b", "n", "m", ",", "-"], "functionKeys": ["shift", "backspace", "numeric", "emoji", "space", "translate", "return"], "hasEmojiKey": true, "isUniversal": false, "callouts": {}},
+    "rows": [
+      ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"],
+      ["tsh", "w", "e", "r", "t", "y", "u", "i", "o", "p"],
+      ["a", "s", "d", "f", "g", "h", "j", "k", "l", "o͘"],
+      [{"function": "shift"}, "z", "x", "c", "v", "b", "n", "m", {"function": "backspace"}],
+      [{"function": "numeric"}, ",", {"function": "emoji"}, {"function": "space"}, "-", {"function": "translate"}, {"function": "return"}]
+    ]
+  },
+  {
+    "case": "moe2/poj: old record without functionKeys",
+    "record": {"base": "moe2", "script": "poj", "name": "moe2", "keys": ["p", "ph", "m", "b", "ch", "chh", "a", "i", "o", "o͘", "t", "th", "n", "l", "s", "j", "u", "e", "r", "-", "k", "kh", "ng", "g", "h", "nn", "?", ",", "."], "hasEmojiKey": true, "isUniversal": false, "callouts": {}},
+    "rows": [
+      ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"],
+      ["p", "ph", "m", "b", "ch", "chh", "a", "i", "o", "o͘"],
+      ["t", "th", "n", "l", "s", "j", "u", "e", "r", "-"],
+      [{"function": "shift"}, "k", "kh", "ng", "g", "h", "nn", "?", {"function": "backspace"}],
+      [{"function": "numeric"}, ",", {"function": "emoji"}, {"function": "space"}, ".", {"function": "translate"}, {"function": "return"}]
+    ]
+  },
+  {
+    "case": "phahTaigi/tl: unchanged",
+    "record": {"base": "phahTaigi", "script": "tl", "name": "phahTaigi", "keys": ["!", "?", "e", "r", "t", "y", "u", "i", "o", "p", "a", "s", "d", "f", "g", "h", "j", "k", "l", "-", ",", ".", "c", "v", "b", "n", "m"], "functionKeys": ["shift", "backspace", "numeric", "emoji", "space", "translate", "return"], "hasEmojiKey": true, "isUniversal": true, "callouts": {}},
+    "rows": [
+      ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"],
+      ["!", "?", "e", "r", "t", "y", "u", "i", "o", "p"],
+      ["a", "s", "d", "f", "g", "h", "j", "k", "l", "-"],
+      [{"function": "shift"}, ",", ".", "c", "v", "b", "n", "m", {"function": "backspace"}],
+      [{"function": "numeric"}, {"function": "emoji"}, {"function": "space"}, {"function": "translate"}, {"function": "return"}]
+    ]
+  },
+  {
+    "case": "moe1/tl: last key removed, emoji key removed",
+    "record": {"base": "moe1", "script": "tl", "name": "moe1", "keys": ["*", "?", "e", "r", "t", "y", "u", "i", "o", "p", "a", "s", "d", "f", "g", "h", "j", "k", "l", "-", ",", ".", "(", ")", "b", "n", null], "functionKeys": ["shift", "backspace", "numeric", "emoji", "space", "translate", "return"], "hasEmojiKey": false, "isUniversal": false, "callouts": {}},
+    "rows": [
+      ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"],
+      ["*", "?", "e", "r", "t", "y", "u", "i", "o", "p"],
+      ["a", "s", "d", "f", "g", "h", "j", "k", "l", "-"],
+      [{"function": "shift"}, ",", ".", "(", ")", "b", "n", {"function": "backspace"}],
+      [{"function": "numeric"}, {"function": "space"}, {"function": "translate"}, {"function": "return"}]
+    ]
+  },
+  {
+    "case": "tps: keys 0 and 1 swapped, ↻ replaces key 2, record says script poj",
+    "record": {"base": "tps", "script": "poj", "name": "tps", "keys": ["ˋ", "ㆠ", "↻", "ㆣ", "ˊ", "ˇ", "˫", "˙", "ㆪ", "ㆩ", "ㄅ", "ㄉ", "ㄍ", "ㄏ", "ㄧ", "ㄚ", "ㄞ", "ㄤ", "ㆫ", "ㆧ", "ㄆ", "ㄊ", "ㄎ", "ㄗ", "ㄨ", "ㄛ", "ㄠ", "ㆲ", "ㆥ", "ㆮ", "ㄇ", "ㄋ", "ㄫ", "ㄘ", "ㄜ", "ㆦ", "ㄢ", "ㆰ", ",", "ㄌ", "ㆡ", "ㄙ", "ㆨ", "ㆤ"], "functionKeys": ["backspace", "numeric", "space", "emoji", "return"], "hasEmojiKey": true, "isUniversal": false, "callouts": {}},
+    "rows": [
+      ["ˋ", "ㆠ", "↻", "ㆣ", "ˊ", "ˇ", "˫", "˙", "ㆪ", "ㆩ"],
+      ["ㄅ", "ㄉ", "ㄍ", "ㄏ", "ㄧ", "ㄚ", "ㄞ", "ㄤ", "ㆫ", "ㆧ"],
+      ["ㄆ", "ㄊ", "ㄎ", "ㄗ", "ㄨ", "ㄛ", "ㄠ", "ㆲ", "ㆥ", "ㆮ"],
+      ["ㄇ", "ㄋ", "ㄫ", "ㄘ", "ㄜ", "ㆦ", "ㄢ", "ㆰ", ",", {"function": "backspace"}],
+      [{"function": "numeric"}, "ㄌ", "ㆡ", "ㄙ", "ㆨ", "ㆤ", {"function": "space"}, {"function": "emoji"}, {"function": "return"}]
+    ]
+  }
+]

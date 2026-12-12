@@ -1,0 +1,84 @@
+{
+  "phahTaigi/tl": {
+    "digits": ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"],
+    "rows": [
+      ["!", "?", "e", "r", "t", "y", "u", "i", "o", "p"],
+      ["a", "s", "d", "f", "g", "h", "j", "k", "l", "-"],
+      [{"function": "shift"}, ",", ".", "c", "v", "b", "n", "m", {"function": "backspace"}],
+      [{"function": "numeric"}, {"function": "emoji"}, {"function": "space"}, {"function": "translate"}, {"function": "return"}]
+    ]
+  },
+  "phahTaigi/poj": {
+    "digits": ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"],
+    "rows": [
+      ["!", "?", "e", "r", "t", "y", "u", "i", "o", "p"],
+      ["a", "s", "d", "f", "g", "h", "j", "k", "l", "-"],
+      [{"function": "shift"}, ",", ".", "c", "v", "b", "n", "m", {"function": "backspace"}],
+      [{"function": "numeric"}, {"function": "emoji"}, {"function": "space"}, {"function": "translate"}, {"function": "return"}]
+    ]
+  },
+  "qwerty/tl": {
+    "digits": ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"],
+    "rows": [
+      ["q", "w", "e", "r", "t", "y", "u", "i", "o", "p"],
+      ["a", "s", "d", "f", "g", "h", "j", "k", "l"],
+      [{"function": "shift"}, "z", "x", "c", "v", "b", "n", "m", {"function": "backspace"}],
+      [{"function": "numeric"}, ",", {"function": "emoji"}, {"function": "space"}, "-", {"function": "translate"}, {"function": "return"}]
+    ]
+  },
+  "qwerty/poj": {
+    "digits": ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"],
+    "rows": [
+      ["q", "w", "e", "r", "t", "y", "u", "i", "o", "p"],
+      ["a", "s", "d", "f", "g", "h", "j", "k", "l", "o͘"],
+      [{"function": "shift"}, "z", "x", "c", "v", "b", "n", "m", {"function": "backspace"}],
+      [{"function": "numeric"}, ",", {"function": "emoji"}, {"function": "space"}, "-", {"function": "translate"}, {"function": "return"}]
+    ]
+  },
+  "moe1/tl": {
+    "digits": ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"],
+    "rows": [
+      ["*", "?", "e", "r", "t", "y", "u", "i", "o", "p"],
+      ["a", "s", "d", "f", "g", "h", "j", "k", "l", "-"],
+      [{"function": "shift"}, ",", ".", "(", ")", "b", "n", "m", {"function": "backspace"}],
+      [{"function": "numeric"}, {"function": "emoji"}, {"function": "space"}, {"function": "translate"}, {"function": "return"}]
+    ]
+  },
+  "moe1/poj": {
+    "digits": ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"],
+    "rows": [
+      ["*", "?", "e", "r", "t", "y", "u", "i", "o", "p"],
+      ["a", "s", "d", "f", "g", "h", "j", "k", "l", "-"],
+      [{"function": "shift"}, ",", ".", "c", "v", "b", "n", "m", {"function": "backspace"}],
+      [{"function": "numeric"}, {"function": "emoji"}, {"function": "space"}, {"function": "translate"}, {"function": "return"}]
+    ]
+  },
+  "moe2/tl": {
+    "digits": ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"],
+    "rows": [
+      ["p", "ph", "m", "b", "ts", "tsh", "a", "i", "o", "oo"],
+      ["t", "th", "n", "l", "s", "j", "u", "e", "r", "-"],
+      [{"function": "shift"}, "k", "kh", "ng", "g", "h", "nn", "?", {"function": "backspace"}],
+      [{"function": "numeric"}, ",", {"function": "emoji"}, {"function": "space"}, ".", {"function": "translate"}, {"function": "return"}]
+    ]
+  },
+  "moe2/poj": {
+    "digits": ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"],
+    "rows": [
+      ["p", "ph", "m", "b", "ch", "chh", "a", "i", "o", "o͘"],
+      ["t", "th", "n", "l", "s", "j", "u", "e", "r", "-"],
+      [{"function": "shift"}, "k", "kh", "ng", "g", "h", "nn", "?", {"function": "backspace"}],
+      [{"function": "numeric"}, ",", {"function": "emoji"}, {"function": "space"}, ".", {"function": "translate"}, {"function": "return"}]
+    ]
+  },
+  "tps": {
+    "digits": [],
+    "rows": [
+      ["ㆠ", "ˋ", "˪", "ㆣ", "ˊ", "ˇ", "˫", "˙", "ㆪ", "ㆩ"],
+      ["ㄅ", "ㄉ", "ㄍ", "ㄏ", "ㄧ", "ㄚ", "ㄞ", "ㄤ", "ㆫ", "ㆧ"],
+      ["ㄆ", "ㄊ", "ㄎ", "ㄗ", "ㄨ", "ㄛ", "ㄠ", "ㆲ", "ㆥ", "ㆮ"],
+      ["ㄇ", "ㄋ", "ㄫ", "ㄘ", "ㄜ", "ㆦ", "ㄢ", "ㆰ", ",", {"function": "backspace"}],
+      [{"function": "numeric"}, "ㄌ", "ㆡ", "ㄙ", "ㆨ", "ㆤ", {"function": "space"}, {"function": "emoji"}, {"function": "return"}]
+    ]
+  }
+}
