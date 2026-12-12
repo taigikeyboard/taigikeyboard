@@ -138,7 +138,7 @@ Maintainer, 2026-12-13: a store page on taigikeyboard.tw lists the submitted cus
 | 12 | iOS — ↻ tray item + keyboard dispatch | Merged #1210 `7cfc25e14` |
 | 13 | Android — ↻ tray item + keyboard dispatch | Merged #1211 `e6fc93101` |
 | 14 | iOS + Android — `tools/layouts/geometry/base-geometry.json` + `preview-fixture.json`, Android generator test, iOS check | Merged #1374 `2c3424ed8` |
-| 15 | Workflow — `tools/layouts/build_index.py` (index built by the site, not committed) | In progress |
+| 15 | Workflow — `tools/layouts/build_index.py` (index built by the site, not committed) | Merged #1375 `7a5733777` |
 | 16 | Website — `/layouts/` store page: cards, browser-drawn preview, Copy share code | Pending |
 | 17 | Website + workflow — build reads the index; merged record dispatches a site build | Pending |
 
