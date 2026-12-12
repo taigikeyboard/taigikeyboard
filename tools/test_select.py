@@ -283,6 +283,9 @@ def add_tools_path(path: str, effects: Effects) -> None:
         effects.python.add("tools-windows")
     elif path.startswith("tools/secret-scan/"):
         effects.python.add("tools-secret-scan")
+    elif path.startswith("tools/layouts/geometry/"):
+        # The custom-layout geometry: Android LayoutGeometryTest / iOS LayoutGeometryTests pin it.
+        effects.platforms |= {"ios", "android"}
     elif path.startswith("tools/layouts/"):
         effects.python.add("tools-layouts")
     elif path.startswith("tools/desktop/"):

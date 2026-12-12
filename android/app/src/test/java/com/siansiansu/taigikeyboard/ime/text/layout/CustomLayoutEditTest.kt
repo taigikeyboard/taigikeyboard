@@ -8,6 +8,8 @@ import com.siansiansu.taigikeyboard.ime.text.key.KeyCode
 import com.siansiansu.taigikeyboard.ime.text.key.KeyData
 import com.siansiansu.taigikeyboard.ime.text.key.KeyVariation
 import com.siansiansu.taigikeyboard.ime.text.layout.LayoutTestAssets.assets
+import com.siansiansu.taigikeyboard.ime.text.layout.LayoutTestAssets.function
+import com.siansiansu.taigikeyboard.ime.text.layout.LayoutTestAssets.key
 import com.siansiansu.taigikeyboard.ime.text.layout.LayoutTestAssets.substituted
 import com.siansiansu.taigikeyboard.ime.text.layout.LayoutTestAssets.tables
 import com.siansiansu.taigikeyboard.ime.text.layout.LayoutTestAssets.unchanged
@@ -25,10 +27,6 @@ class CustomLayoutEditTest {
     //   123(F2) [globe] [@] ,(Key 26) [/] emoji(F3) space(F4) -(Key 27) 文/A×3(F5) enter(F6)
     private val lohankha = unchanged("qwerty", LayoutScript.TL)
     private val lohankhaTable = tables.baseTable("qwerty", LayoutScript.TL)!!
-
-    private fun key(index: Int) = LayoutPlace.Key(index)
-
-    private fun function(index: Int) = LayoutPlace.Function(index)
 
     @Test
     fun `editor rows number every place in reading order`() {
