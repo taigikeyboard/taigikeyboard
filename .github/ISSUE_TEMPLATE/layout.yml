@@ -1,0 +1,28 @@
+name: Layout submission（佈局投稿）
+description: Share a custom keyboard layout you made in the app.
+title: "[layout] "
+labels: ["layout"]
+body:
+  # The field ids are the URL query parameters taigikeyboard.tw/layout prefills; change them only
+  # together with that page (assets/layout.js in the website repository).
+  # The field labels (NFC, form order) are parsed by tools/layouts/apply_submission.py
+  # (.github/workflows/layout-submission.yml); change them only together with that script.
+  - type: textarea
+    id: code
+    attributes:
+      label: Share code（分享碼）
+      description: From the layout card's Share menu in the app, starting with `taigi-layout:v1.`
+    validations:
+      required: true
+  - type: input
+    id: name
+    attributes:
+      label: Layout name（佈局名稱）
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: Description（說明）
+    validations:
+      required: true

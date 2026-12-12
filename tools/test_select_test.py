@@ -315,6 +315,14 @@ class PlatformSelectionTests(SelectorTestCase):
                 )
                 self.assertEqual(selection.unmapped, [])
 
+    def test_layout_submission_selects_layouts_suite(self) -> None:
+        selection = self.select("tools/layouts/apply_submission.py")
+        self.assertEqual(
+            selection.commands,
+            {"python": [test_select.PYTHON_SUITES["tools-layouts"]]},
+        )
+        self.assertEqual(selection.unmapped, [])
+
     def test_kautian_watch_selects_pytest_suite(self) -> None:
         selection = self.select("tools/kautian_watch.py", "tools/kautian_watch_test.py")
         self.assertEqual(

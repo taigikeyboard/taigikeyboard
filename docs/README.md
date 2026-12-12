@@ -83,6 +83,12 @@ Status: **Active** = living contract, kept in sync with the code · **Reference*
 | `ui/emoji.md` | Emoji keyboard (iOS / Android) over `emoji/` data | Active |
 | `ui/callouts.md` | Long-press callouts and tone-variation menus | Active |
 
+## `community-layouts/` — shared custom layouts
+
+| File | Description | Status |
+|------|-------------|--------|
+| `community-layouts/README.md` | How layouts are submitted and recorded; one `<issue>.md` per layout | Active |
+
 ## `references/` — other IMEs
 
 | File | Description | Status |

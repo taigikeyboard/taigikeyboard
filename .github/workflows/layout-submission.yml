@@ -1,0 +1,110 @@
+name: Layout submission
+
+# Layout-submission issue (taigikeyboard.tw/layout) → PR adding docs/community-layouts/<issue>.md;
+# the steps are in tools/layouts/apply_submission.py. The contributor is the commit author, so the
+# account appears in Contributors. Same shape as i18n-suggestion.yml: the branch is pushed with
+# GITHUB_TOKEN and the kautian App opens the PR (GITHUB_TOKEN may not create PRs here).
+#
+# The issue body is untrusted: only apply_submission.py reads it, from the event file. Nothing from
+# it reaches a command line; the PR title and body carry fixed text plus the issue number. Only
+# issues carrying the form's first heading start the job (test_apply_submission.py keeps it in
+# step with the form). The job never comments: a rejected submission's reason is in the run log.
+#
+# An edited issue is tried again only while no PR is open for it (fixing a rejected submission);
+# once a PR exists the branch is the maintainer's.
+on:
+  issues:
+    types: [opened, edited]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: layout-submission-${{ github.event.issue.number }}
+  cancel-in-progress: false
+
+jobs:
+  record:
+    name: record layout, open PR
+    if: >-
+      github.event.issue.state == 'open' &&
+      github.event.issue.user.type == 'User' &&
+      contains(github.event.issue.body, '### Share code（分享碼）') &&
+      (github.event.action == 'opened' || github.event.changes.body != null)
+    runs-on: ubuntu-24.04
+    # Holds KAUTIAN_APP_PRIVATE_KEY; deploys from main only.
+    environment: kautian-app
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      NUMBER: ${{ github.event.issue.number }}
+      BRANCH: automation/layout-issue-${{ github.event.issue.number }}
+    steps:
+      - name: Check for an open PR
+        id: existing
+        run: |
+          open=$(gh api "repos/$GITHUB_REPOSITORY/pulls?state=open&head=$GITHUB_REPOSITORY_OWNER:$BRANCH" --jq length)
+          echo "open=$open" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.existing.outputs.open == '0'
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        if: steps.existing.outputs.open == '0'
+        with:
+          python-version: '3.13'
+
+      - name: Write record
+        id: record
+        if: steps.existing.outputs.open == '0'
+        run: python3 tools/layouts/apply_submission.py
+
+      - name: Commit and push branch
+        id: push
+        if: steps.record.outputs.status == 'ok'
+        env:
+          AUTHOR_LOGIN: ${{ github.event.issue.user.login }}
+          AUTHOR_ID: ${{ github.event.issue.user.id }}
+          RECORD: ${{ steps.record.outputs.path }}
+        run: |
+          set -euo pipefail
+          # The record is the only change.
+          test "$(git status --porcelain)" = "?? $RECORD"
+          git add -- "$RECORD"
+          git switch -c "$BRANCH"
+          git -c user.name='github-actions[bot]' \
+            -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+            commit --author "$AUTHOR_LOGIN <$AUTHOR_ID+$AUTHOR_LOGIN@users.noreply.github.com>" \
+            -m "docs(layouts): add community layout #$NUMBER" -m "Closes #$NUMBER"
+          # A branch left by a closed, unmerged PR is replaced.
+          git push --force origin "HEAD:refs/heads/$BRANCH"
+          echo "pushed=true" >> "$GITHUB_OUTPUT"
+
+      # Last step: no repository code runs while the App token exists.
+      - name: Mint the kautian App token
+        id: app
+        if: steps.push.outputs.pushed == 'true'
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.KAUTIAN_APP_CLIENT_ID }}
+          private-key: ${{ secrets.KAUTIAN_APP_PRIVATE_KEY }}
+          owner: taigikeyboard
+          repositories: taigikeyboard
+          permission-contents: read
+          permission-pull-requests: write
+
+      - name: Open PR
+        if: steps.app.outputs.token != ''
+        env:
+          APP_TOKEN: ${{ steps.app.outputs.token }}
+        run: |
+          set -euo pipefail
+          body="Community layout submission. The layout's name, description and share code are in the issue.
+
+          Closes #$NUMBER"
+          url=$(GH_TOKEN="$APP_TOKEN" gh pr create --repo "$GITHUB_REPOSITORY" --base main --head "$BRANCH" \
+            --title "docs(layouts): add community layout #$NUMBER" --body "$body")
+          echo "$url" >> "$GITHUB_STEP_SUMMARY"
