@@ -23,6 +23,7 @@ const SEPARATOR: u8 = 0xFF;
 /// Bytes a wire entry carries after its key: the separator + the rowid.
 const WIRE_SUFFIX_LEN: usize = 1 + std::mem::size_of::<u32>();
 
+/// Memory-mapped FST prefix index backed by `dictionary.fst`.
 pub struct PrefixIndex {
     set: Set<MmappedSetData>,
     entry_count: u64,
@@ -56,6 +57,7 @@ impl PrefixIndex {
         Ok(Self { set, entry_count })
     }
 
+    /// Returns the total number of entries in the FST set.
     pub fn entry_count(&self) -> u64 {
         self.entry_count
     }

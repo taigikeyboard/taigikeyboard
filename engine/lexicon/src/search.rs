@@ -23,11 +23,13 @@ use crate::prefix_index::PrefixIndex;
 /// avoid coupling search internals to prost types.
 #[derive(Debug, Clone)]
 pub struct SearchRow {
-    // 1-based dictionary rowid.
+    /// 1-based dictionary rowid.
     pub id: i64,
+    /// Canonical TL romanization of the matched entry.
     pub roman: String,
+    /// Optional Hanji text (`None` for romanization-only entries).
     pub hanji: Option<String>,
-    // Source bitmask, so the platform can tag the source.
+    /// Effective enabled source bitmask for this entry.
     pub source_bitmask: Option<u32>,
 }
 
@@ -42,26 +44,30 @@ impl SearchRow {
 /// One bundled bigram continuation — what `api::lookup_associations` returns.
 #[derive(Debug, Clone)]
 pub struct AssociationHit {
-    // Previous word — the key that was queried.
+    /// Previous word key that was queried.
     pub previous_word: String,
-    // Following candidate, written in hanji.
+    /// Following candidate word written in Hanji.
     pub candidate_word: String,
+    /// Canonical TL reading of `candidate_word`.
     pub candidate_tl: String,
-    // Bigram occurrence count.
+    /// Bigram occurrence count stored in `association.bin`.
     pub count: u32,
 }
 
+/// Parameters for a romanization or abbreviation dictionary search ([`search`]).
 #[derive(Debug, Clone)]
 pub struct SearchParams {
-    // Raw user input, before normalization.
+    /// Raw user query before normalization.
     pub input: String,
-    // Key family of the input; `KeyFamily::for_input_mode` maps proto InputMode onto it.
+    /// Key family matching the active input mode.
     pub family: KeyFamily,
+    /// Maximum number of rows to return.
     pub limit: u32,
-    // Enabled-source bitmask, including the variant + khiin control bits.
+    /// Enabled-source bitmask, including variant and Khiin control bits.
     pub enabled_sources_bitmask: u32,
 }
 
+/// Searches `prefix_index` and `dict` for exact and prefix hits in `params.family` and its abbreviation family.
 pub fn search(
     params: &SearchParams,
     prefix_index: &PrefixIndex,
@@ -110,7 +116,7 @@ pub fn search(
     ))
 }
 
-// Tab3 hanji lookup — scans the FST for `hanzi:`-prefixed keys.
+/// Searches `prefix_index` and `dict` for `hanzi:`-prefixed keys matching `query`.
 pub fn search_by_hanji(
     query: &str,
     limit: u32,
@@ -183,13 +189,7 @@ fn collect_filtered_sorted(
     rows
 }
 
-// NextWord bigram lookup for a committed word: its word key `hanji\u{1}tl`
-// when `previous_tl` is known and the key has rows under the source mask,
-// else the character key of its last character (an empty `previous_tl` goes
-// straight there). The bigram model's own backoff, word → character, never a
-// merge (behavioral-invariants §24 `INVARIANT_NEXTWORD_WORD_KEY_BACKOFF`).
-// Up to `limit` records, filtered before the cut so disabled top entries
-// never starve the list.
+/// Looks up bundled bigram continuations for `previous_word`, trying `(hanji, previous_tl)` first and backing off to the last character.
 pub fn lookup_associations(
     previous_word: &str,
     previous_tl: &str,

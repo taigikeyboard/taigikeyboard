@@ -40,7 +40,7 @@ pub struct EngineState {
     pub syllable_inventory: Option<SyllableInventory>,
 }
 
-// Zero-sized control handle; every API is an associated function.
+/// Zero-sized control handle; every API is an associated function.
 pub struct EngineHandle;
 
 static STATE: Lazy<RwLock<Option<EngineState>>> = Lazy::new(|| RwLock::new(None));
@@ -87,9 +87,9 @@ impl EngineHandle {
         Ok(stats)
     }
 
-    // Runs the closure over the active EngineState under a shared read lock; NotInitialized
-    // before install. Closures must not call `with_state` again (a pending writer can
-    // deadlock a recursive reader).
+    /// Runs `f` against the installed `EngineState` under a shared read lock (or returns [`LexiconError::NotInitialized`]).
+    ///
+    /// Closures must not call `with_state` recursively while a writer may wait on the lock.
     pub fn with_state<F, R>(f: F) -> Result<R, LexiconError>
     where
         F: FnOnce(&EngineState) -> Result<R, LexiconError>,

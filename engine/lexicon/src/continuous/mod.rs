@@ -293,7 +293,9 @@ impl RawCandidate {
 /// `DictionaryRecord.hanji` / `RawCandidate.hanji` `Option` semantics).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CustomEntry {
+    /// Stored romanization as entered by the user (TL or POJ display form).
     pub roman: String,
+    /// Optional Hanji text (`None` for romanization-only entries).
     pub hanji: Option<String>,
 }
 
@@ -308,7 +310,9 @@ pub struct CustomEntry {
 /// [`CandidateSortKey`]: ranking::CandidateSortKey
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LearnedEntry {
+    /// Canonical Hanji text of the learned phrase.
     pub hanji: String,
+    /// Canonical TL reading of the learned phrase.
     pub canonical_tl: String,
 }
 

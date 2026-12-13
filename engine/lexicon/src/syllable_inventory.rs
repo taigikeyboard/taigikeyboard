@@ -26,6 +26,7 @@ use phonetics::{InputMode, KeyFamily};
 
 use crate::error::LexiconError;
 
+/// Memory-mapped FST syllable inventory (`tl:`, `poj:`, and `tps:` key families) backed by `syllables.fst`.
 pub struct SyllableInventory {
     set: Set<MmappedSetData>,
 }
@@ -138,11 +139,12 @@ impl SyllableInventory {
         self.set.contains(key.as_bytes())
     }
 
-    // Total key count, deduped across numeric + toneless forms in both the tl: and poj: families.
+    /// Total number of tagged syllable keys across all families in `syllables.fst`.
     pub fn entry_count(&self) -> u64 {
         self.set.len() as u64
     }
 
+    /// Returns `true` when `syllables.fst` contains no keys.
     pub fn is_empty(&self) -> bool {
         self.set.is_empty()
     }
