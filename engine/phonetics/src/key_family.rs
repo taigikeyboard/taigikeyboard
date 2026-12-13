@@ -19,8 +19,11 @@ use crate::tps::{normalize_tps_lookup_scalar, tps_notone_from_tl};
 /// A phonetic key family.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum KeyFamily {
+    /// Tâi-lô family (`tl:` / `tl-abbrev:`).
     Tl,
+    /// Pe̍h-ōe-jī family (`poj:` / `poj-abbrev:`).
     Poj,
+    /// Taiwanese Phonetic Symbols family (`tps:` / `tps-abbrev:`).
     Tps,
 }
 

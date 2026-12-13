@@ -8,28 +8,36 @@ use crate::tps::is_zhuyin;
 use protos::engine::AppConfig;
 use thiserror::Error;
 
-// Keyboard input mode, mirroring the `AppConfig.input_mode` string. The TPS layout composes with
-// the TL tables ([`composing_mode`]); `composing::requests` upgrades to `Tps` once
-// `contains_tps(raw)` fires, so the `Tps` variant mostly circulates inside the engine.
+/// Keyboard input mode, mirroring the `AppConfig.input_mode` string. The TPS layout composes with
+/// the TL tables ([`composing_mode`]); `composing::requests` upgrades to `Tps` once
+/// `contains_tps(raw)` fires, so the `Tps` variant mostly circulates inside the engine.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum InputMode {
+    /// Tâi-lô romanization mode.
     Tl,
+    /// Pe̍h-ōe-jī romanization mode.
     Poj,
+    /// Taiwanese Phonetic Symbols (Zhuyin) mode.
     Tps,
+    /// Pass-through English keyboard mode.
     English,
 }
 
-// Target writing system of a conversion: TL / POJ romanization, or TPS Bopomofo.
+/// Target writing system of a conversion: TL / POJ romanization, or TPS Bopomofo.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum System {
+    /// Tâi-lô romanization system.
     Tl,
+    /// Pe̍h-ōe-jī romanization system.
     Poj,
+    /// Taiwanese Phonetic Symbols (Zhuyin) system.
     Tps,
 }
 
-// Public error type; the single unsupported-op variant usually means proto schema drift.
+/// Public error type; the single unsupported-op variant usually means proto schema drift.
 #[derive(Debug, Error)]
 pub enum PhoneticsError {
+    /// Request `method` oneof was `None`, typically due to a proto schema mismatch.
     #[error(
         "unsupported op (e.g. PhoneticsRequest.method is None — likely proto schema mismatch)"
     )]

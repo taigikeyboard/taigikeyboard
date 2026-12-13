@@ -32,12 +32,19 @@ pub fn walker_cost_from_fixture_frequency(frequency: u32) -> u16 {
 /// - `walker_cost = None` → v1–v3 layout (no walker-cost bytes);
 ///   `Some(c)` → v4 layout with the 2-byte cost after the subtag.
 pub struct TkdbRow<'a> {
+    /// Source / variant bitmask stored on the record.
     pub bitmask: u16,
+    /// Raw dictionary frequency.
     pub frequency: u32,
+    /// Optional syllable count byte (`Some` emits v2+ layout).
     pub syllable_count: Option<u8>,
+    /// Optional Kautian subcollection bitmask (`Some` emits v3+ layout).
     pub kautian_subtag: Option<u16>,
+    /// Optional corpus unigram cost in milli-nats (`Some` emits v4+ layout).
     pub walker_cost: Option<u16>,
+    /// Display Hanji text (empty string encodes an absent Hanji entry).
     pub hanji: &'a str,
+    /// Canonical TL romanization.
     pub tl: &'a str,
 }
 
@@ -50,8 +57,11 @@ pub fn build_tkdb(magic: &[u8; 4], version: u32, rows: &[TkdbRow<'_>]) -> Vec<u8
 /// Hermetic model metadata; independent of the production dictionary build.
 #[derive(Clone, Copy)]
 pub struct TkdbModel {
+    /// Total corpus token count recorded in the v5+ header.
     pub tokens: u64,
+    /// Corpus vocabulary size recorded in the v5+ header.
     pub vocabulary: u64,
+    /// Smoothing weight `alpha` recorded in the v5+ header.
     pub alpha: f64,
 }
 
@@ -78,6 +88,7 @@ pub fn build_tkdb_with_model(
 /// The v6 bigram section of a fixture. Word ids are the fixture's own; the
 /// builder sorts each word's pairs and derives the totals.
 pub struct TkdbBigrams {
+    /// Bigram absolute discount `D` written to the v6 bigram header.
     pub discount: f64,
     /// Bigram word per row, in rowid order; a missing tail entry = no word.
     pub word_of_row: Vec<Option<u32>>,

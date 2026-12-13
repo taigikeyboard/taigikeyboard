@@ -1,4 +1,5 @@
 #![forbid(unsafe_code)]
+#![warn(missing_docs)]
 
 //! NextWord slice — Intent → Effect state machine for the v3.5.5 Rust core.
 //!

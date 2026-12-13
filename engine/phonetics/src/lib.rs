@@ -1,4 +1,5 @@
 #![forbid(unsafe_code)]
+#![warn(missing_docs)]
 #![doc = include_str!("../../README.md")]
 
 // Phonetics crate entry point — TL/POJ/TPS conversion, tone normalization, case, and syllable parsing.

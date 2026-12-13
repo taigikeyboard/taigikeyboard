@@ -51,7 +51,9 @@ pub enum TpsGlyphRole {
 /// One reading of an ambiguous key: the glyph plus its positional role.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct TpsFamilyMember {
+    /// Bopomofo glyph scalar belonging to the ambiguity family.
     pub glyph: char,
+    /// Positional syllable role of `glyph` (`Initial` or `Final`).
     pub role: TpsGlyphRole,
 }
 

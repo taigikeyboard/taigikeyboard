@@ -8,6 +8,8 @@
 //! (`lexicon::LexiconPaths`, composing requests) stays in that crate's
 //! `tests/common/mod.rs`.
 
+#![warn(missing_docs)]
+
 use std::path::PathBuf;
 use std::sync::{Mutex, MutexGuard, OnceLock, PoisonError};
 

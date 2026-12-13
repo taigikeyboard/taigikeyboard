@@ -9,9 +9,13 @@ use crate::repo_root;
 /// Paths of the four production lexicon artifacts, as the `String`s
 /// `lexicon::LexiconPaths::validated` takes.
 pub struct ProductionArtifacts {
+    /// Path to `assets/dictionaries/dictionary.fst`.
     pub dictionary_fst: String,
+    /// Path to `assets/dictionaries/dictionary.bin`.
     pub dictionary_bin: String,
+    /// Path to `assets/dictionaries/association.bin`.
     pub association_bin: String,
+    /// Path to `assets/dictionaries/syllables.fst`.
     pub syllables_fst: String,
 }
 

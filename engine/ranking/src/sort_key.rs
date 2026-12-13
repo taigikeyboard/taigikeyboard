@@ -176,28 +176,27 @@ fn preference_class(facts: &CandidateRankFacts) -> u8 {
     }
 }
 
-// v3.5.8 Phase 9.1 — CandidateSortKey
-//
-// Encodes the lexicographic sort policy pinned in
-// `docs/releases/v3.5.8/plan.md` § Phase 9 (+ whole-sentence lattice + walker S8). Field
-// order in this struct is [`SORT_FIELDS`], which `Ord` compares in turn
-// unless [`set_dev_sort_order`] installed another order; `Reverse<T>` flips
-// individual dimensions whose policy is descending. NaN-safe because floats are wrapped in `NonNanF64`
-// which coerces NaN to `f64::MIN` at construction.
-//
-// Order: tier, preference_class, coverage_kind, -user_weight, abbreviation,
-// context_rank, walker_cost, -score, -freq, -coverage, source_rank,
-// stable_idx. The ranking-lab proposal (2026-11) moved `abbreviation` from
-// second to after `-user_weight`, so a word picked through its abbreviation
-// can lead the never-picked readings of its letters. Bigram P5 (§56) added
-// `context_rank` between `-user_weight` and `-score`; E1 P5a added
-// `walker_cost` below it for the walker's edge pick, and P5b made the
-// candidate list read it too, so the list and slot 0 share one scale. S8 moved `-coverage` from
-// dim 3 (above score) down to dim 6 (a weak tiebreak below
-// score/freq): the slot-0 whole-sentence walker now owns phrase
-// priority, so longest-coverage-first inside a tier only buried the
-// short single-syllable first-segment candidate.
-
+/// v3.5.8 Phase 9.1 — CandidateSortKey
+///
+/// Encodes the lexicographic sort policy pinned in
+/// `docs/releases/v3.5.8/plan.md` § Phase 9 (+ whole-sentence lattice + walker S8). Field
+/// order in this struct is `SORT_FIELDS`, which `Ord` compares in turn
+/// unless [`set_dev_sort_order`] installed another order; `Reverse<T>` flips
+/// individual dimensions whose policy is descending. NaN-safe because floats are wrapped in `NonNanF64`
+/// which coerces NaN to `f64::MIN` at construction.
+///
+/// Order: tier, preference_class, coverage_kind, -user_weight, abbreviation,
+/// context_rank, walker_cost, -score, -freq, -coverage, source_rank,
+/// stable_idx. The ranking-lab proposal (2026-11) moved `abbreviation` from
+/// second to after `-user_weight`, so a word picked through its abbreviation
+/// can lead the never-picked readings of its letters. Bigram P5 (§56) added
+/// `context_rank` between `-user_weight` and `-score`; E1 P5a added
+/// `walker_cost` below it for the walker's edge pick, and P5b made the
+/// candidate list read it too, so the list and slot 0 share one scale. S8 moved `-coverage` from
+/// dim 3 (above score) down to dim 6 (a weak tiebreak below
+/// score/freq): the slot-0 whole-sentence walker now owns phrase
+/// priority, so longest-coverage-first inside a tier only buried the
+/// short single-syllable first-segment candidate.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct CandidateSortKey {
     /// Leading dim: `0` = Tier 0 (the candidate consumes the whole input),
@@ -269,6 +268,7 @@ pub struct CandidateSortKey {
 }
 
 impl CandidateSortKey {
+    /// Builds a sort key from `facts` for a composition of `raw_len` bytes and tie-break index `stable_idx`.
     pub fn new(facts: &CandidateRankFacts, raw_len: u32, stable_idx: u32) -> Self {
         let (start, end) = facts.consumed_span;
         let coverage_bytes = end.saturating_sub(start);

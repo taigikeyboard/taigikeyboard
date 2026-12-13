@@ -25,6 +25,7 @@ pub struct ContextRanks {
 }
 
 impl ContextRanks {
+    /// Returns an empty context rank map.
     pub fn new() -> Self {
         Self::default()
     }
@@ -35,6 +36,7 @@ impl ContextRanks {
         EMPTY.get_or_init(Self::new)
     }
 
+    /// Returns `true` when no continuation pairs are recorded.
     pub fn is_empty(&self) -> bool {
         self.by_display.is_empty()
     }

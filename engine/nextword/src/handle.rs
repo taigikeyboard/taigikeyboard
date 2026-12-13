@@ -24,12 +24,14 @@ use once_cell::sync::OnceCell;
 use protos::engine::{AppConfig, NextWordRequest, NextWordResponse};
 use std::sync::Mutex;
 
+/// Process-wide singleton wrapper around `Mutex<Engine>` and the last seen envelope generation.
 pub struct EngineHandle {
     nextword: Mutex<Engine>,
     last_generation: Mutex<u64>,
 }
 
 impl EngineHandle {
+    /// Creates a fresh handle initialized at generation `0`.
     pub fn new() -> Self {
         Self {
             nextword: Mutex::new(Engine::new()),

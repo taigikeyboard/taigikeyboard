@@ -14,8 +14,11 @@ use std::borrow::Cow;
 /// (capsLock → CapsLocked; caps → Uppercased; else Lowercased).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum LetterCase {
+    /// All letters lowercase.
     Lowercased,
+    /// Initial letter uppercase, remaining letters preserved or lowered.
     Uppercased,
+    /// All letters uppercase.
     CapsLocked,
 }
 

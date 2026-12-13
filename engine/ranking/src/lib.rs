@@ -15,6 +15,8 @@
 //! `CONTINUOUS_DEFAULT_SOURCE_RANK`) are the cross-platform single source
 //! of truth — platforms never redefine them.
 
+#![warn(missing_docs)]
+
 mod context;
 mod score;
 mod sort_key;

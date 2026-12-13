@@ -19,22 +19,32 @@ use std::borrow::Cow;
 use crate::hanji::{is_cjk_char, is_kana};
 use unicode_normalization::char::is_combining_mark;
 
+/// Script classification of a tokenized Hanji/Han-Lo syllable.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum HanjiTokenKind {
+    /// A single CJK ideograph or kana character.
     IdeographOrKana,
+    /// A contiguous romanization syllable embedded in a Han-Lo entry.
     Roman,
 }
 
+/// One token extracted from a Hanji or Han-Lo string with its preceding separator.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct HanjiToken<'a> {
+    /// Separator slice immediately preceding `token`.
     pub leading_sep: &'a str,
+    /// Matched ideograph, kana, or romanization token slice.
     pub token: &'a str,
+    /// Script classification of `token`.
     pub kind: HanjiTokenKind,
 }
 
+/// One syllable extracted from a canonical TL reading with its preceding separator.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TlToken<'a> {
+    /// Hyphen or space separator slice immediately preceding `syllable`.
     pub leading_sep: &'a str,
+    /// Canonical TL syllable slice.
     pub syllable: &'a str,
 }
 

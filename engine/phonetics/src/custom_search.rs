@@ -42,8 +42,11 @@ const FORM_ABBREV: &str = "abbrev";
 /// string. `engine/userdata` writes and queries its side tables with it.
 #[derive(Clone)]
 pub struct CustomSearchKey {
+    /// Key family tag (`"tl"`, `"poj"`, or `"tps"`).
     pub family: &'static str,
+    /// Key normalization form (`"num"`, `"notone"`, or `"abbrev"`).
     pub form: &'static str,
+    /// Fused family-native search key body.
     pub key: String,
 }
 

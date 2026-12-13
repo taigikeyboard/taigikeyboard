@@ -11,17 +11,26 @@
 //! All consumers (currently `engine/lexicon`) take a `&[u8]` whose lifetime
 //! is tied to the `&MmapHandle` borrow, so neither backend leaks into them.
 
+#![warn(missing_docs)]
+
+/// Error returned when opening or memory-mapping a dictionary file fails.
 #[derive(thiserror::Error, Debug)]
 pub enum MmapError {
+    /// Opening the file failed.
     #[error("open `{path}`: {source}")]
     Open {
+        /// Path that could not be opened.
         path: String,
+        /// Underlying I/O error.
         #[source]
         source: std::io::Error,
     },
+    /// Memory-mapping the opened file failed.
     #[error("mmap `{path}`: {source}")]
     Map {
+        /// Path that could not be mapped.
         path: String,
+        /// Underlying I/O error.
         #[source]
         source: std::io::Error,
     },

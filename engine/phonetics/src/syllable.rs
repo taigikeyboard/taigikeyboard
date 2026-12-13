@@ -94,7 +94,9 @@ pub fn reading_opens_khinsiann(record_tl: &str) -> bool {
 /// syllable after the last one in `ends` (the partial-prefix path).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TypedSyllableWalk {
+    /// Typed byte offset immediately after each matched syllable (including any typed tone digit).
     pub ends: Vec<usize>,
+    /// Whether the entire typed input was consumed (either at a syllable boundary or mid-syllable).
     pub typed_consumed: bool,
 }
 
@@ -232,6 +234,7 @@ pub fn is_stop_coda(c: char) -> bool {
     matches!(c.to_ascii_lowercase(), 'p' | 't' | 'k' | 'h')
 }
 
+/// Splits a single syllable into `(toneless_base, tone_digit)`, stripping a combining tone mark or trailing digit `1..=9` (empty tone if unmarked).
 pub fn strip_tone_mark(text: &str) -> (String, String) {
     // Fast path: pure-ASCII input cannot carry combining marks. NFD/NFC are
     // no-ops on ASCII, so skip the allocation. This is the common case for
@@ -498,6 +501,7 @@ pub fn is_valid_syllable(token: &str) -> bool {
 /// `onn`/`oⁿ` as canonical, so `oonn` is an INPUT spelling only and never
 /// appears in a dictionary column.
 const NASAL_OO_CANONICAL_SPELLING: &str = "onn";
+/// Alternate ASCII spelling (`"oonn"`) for the nasal final /ɔ̃/ (POJ `o͘ⁿ`, canonical TL `"onn"`).
 pub const NASAL_OO_ALIAS_SPELLING: &str = "oonn";
 
 /// Rewrite ONE canonical syllable into the alternate nasal-`oo` spelling
