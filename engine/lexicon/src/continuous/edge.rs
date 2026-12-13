@@ -14,8 +14,8 @@ use super::{
 };
 
 /// v3.5.8 S2 — single best dictionary candidate for one exact FST
-/// key. Returns the [`record_to_candidate`] over
-/// `prefix_index.lookup_exact(key)` that [`pick_edge_word`] chooses
+/// key. Returns the `record_to_candidate` over
+/// `prefix_index.lookup_exact(key)` that `pick_edge_word` chooses
 /// (user-selected word, then the corpus `walker_cost`, then the dictionary
 /// score; NaN coerced low via `CandidateSortKey`; ties keep the first
 /// inserted row for determinism) together with the key's
@@ -52,8 +52,6 @@ use super::{
 /// so the edge's word is the list's own order (USER 2026-10-16: a
 /// never-selected custom 屢 `lí` no longer takes the `li2` edge from 你 the
 /// user picks, nor from a custom 李 the user picks).
-///
-/// [`record_to_candidate`]: super::candidate::record_to_candidate
 pub fn best_candidate_for_key_with_barriers(
     key: &str,
     tps_final_only: &[usize],
@@ -257,7 +255,7 @@ pub fn homophone_words_for_key(
 pub struct EdgeBest {
     /// The homophone the user sees for this edge — user-selected word
     /// first, then the previous word's context, then the corpus
-    /// `walker_cost` ([`pick_edge_word`]).
+    /// `walker_cost` (`pick_edge_word`).
     pub candidate: RawCandidate,
     /// Lowest `dict.bin` `walker_cost` among the key's homophones that
     /// pass the edge's source / tone-pin / barrier filters — not the

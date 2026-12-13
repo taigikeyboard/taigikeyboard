@@ -24,9 +24,13 @@ const LIST_ORDER: &str = "count DESC, last_used DESC, prev_word ASC, next_word A
 /// identity axis of Core Principle #6.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct AssociationPair {
+    /// Preceding word (Hanji when present, otherwise romanization).
     pub previous: String,
+    /// Canonical TL reading of the preceding word.
     pub previous_tl: String,
+    /// Following word (Hanji when present, otherwise romanization).
     pub next: String,
+    /// Canonical TL reading of the following word.
     pub next_tl: String,
 }
 
@@ -34,17 +38,24 @@ pub struct AssociationPair {
 /// ms, 0 when the store has no time for it).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct AssociationRow {
+    /// Stored `(previous, next)` bigram pair with canonical TL readings.
     pub pair: AssociationPair,
+    /// Observed transition count.
     pub count: i64,
+    /// Last-used timestamp in Unix epoch milliseconds (`0` when absent).
     pub last_used_ms: i64,
 }
 
 /// One word learned after a previous one, as a prediction reads it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FollowingRow {
+    /// Following word (Hanji when present, otherwise romanization).
     pub next: String,
+    /// Canonical TL reading of the following word.
     pub next_tl: String,
+    /// Observed transition count.
     pub count: i64,
+    /// Last-used timestamp in Unix epoch milliseconds (`0` when absent).
     pub last_used_ms: i64,
 }
 
@@ -67,6 +78,7 @@ impl UserAssociationStore {
         )
     }
 
+    /// Creates an association store handle at `path` with the given `journal` mode and `capacity` policy (not opened yet).
     pub fn new(path: PathBuf, journal: JournalMode, capacity: LearningCapacity) -> Self {
         Self {
             database: UserDataDatabase::new(
@@ -83,14 +95,17 @@ impl UserAssociationStore {
         }
     }
 
+    /// True once the database file is open and its schema has been applied.
     pub fn is_ready(&self) -> bool {
         self.database.is_ready()
     }
 
+    /// Enqueues opening the database and applying its schema on the background worker.
     pub fn open(&self) {
         self.database.open();
     }
 
+    /// Opens the database synchronously, blocking until the schema is ready.
     pub fn open_blocking(&self) {
         self.database.open_blocking();
     }
@@ -140,7 +155,7 @@ impl UserAssociationStore {
 
     /// Merges a backup's `(pair, count, last_used)` rows: a pair already
     /// stored keeps the larger count and the later use. `last_used` is the
-    /// file's text, stored through [`RESTORED_TIMESTAMP_SQL`] — empty (a
+    /// file's text, stored through `RESTORED_TIMESTAMP_SQL` — empty (a
     /// backup before version 4) counts as used now. One transaction, then
     /// the cap. Answers how many pairs were merged.
     pub fn import_merge(

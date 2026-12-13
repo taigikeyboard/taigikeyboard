@@ -9,6 +9,8 @@
 //! Crate is `unsafe_code = "forbid"`. The mmap unsafe carve-out lives
 //! exclusively in `engine/mmap-host`.
 
+#![warn(missing_docs)]
+
 pub mod api;
 #[doc(hidden)]
 pub mod association_reader;

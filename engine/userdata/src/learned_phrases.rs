@@ -45,8 +45,11 @@ pub(crate) const LEARNING_TABLE: crate::learning_records::Table = crate::learnin
 /// One learned phrase with its count, as a fetch reads it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct LearnedPhraseRow {
+    /// Stored Hanji text of the learned phrase.
     pub hanji: String,
+    /// Canonical TL reading of the learned phrase.
     pub canonical_tl: String,
+    /// Number of times this phrase was committed.
     pub learn_count: i64,
 }
 
@@ -93,14 +96,17 @@ impl LearnedPhraseStore {
         }
     }
 
+    /// True once the database file is open and its schema has been applied.
     pub fn is_ready(&self) -> bool {
         self.database.is_ready()
     }
 
+    /// Enqueues opening the database and applying its schema on the background worker.
     pub fn open(&self) {
         self.database.open();
     }
 
+    /// Opens the database synchronously, blocking until the schema is ready.
     pub fn open_blocking(&self) {
         self.database.open_blocking();
     }
@@ -142,7 +148,7 @@ impl LearnedPhraseStore {
     /// Merges a backup's `(hanji, canonical TL, learn_count, updated_at)`
     /// rows: a pair already stored keeps the larger count and the later
     /// touch; `updated_at` is the file's text, stored through
-    /// [`RESTORED_TIMESTAMP_SQL`]. Unlike [`learn_phrase`](Self::learn_phrase)
+    /// `RESTORED_TIMESTAMP_SQL`. Unlike [`learn_phrase`](Self::learn_phrase)
     /// every row writes its keys (`OR IGNORE` absorbs the ones a stored row
     /// already has) — a restored count is rarely 1 — and the cap is enforced
     /// once, after the batch. Rows whose Hanji or reading is empty, or whose
@@ -198,7 +204,7 @@ impl LearnedPhraseStore {
     }
 
     /// Rebuilds every phrase's search keys once when the file predates the
-    /// current derivation (`user_version` below [`SCHEMA_VERSION`]), then
+    /// current derivation (`user_version` below `SCHEMA_VERSION`), then
     /// stamps it. Every file this store ever opened is at most v2, so the
     /// stamp reaches each one — a native store's included, which the open
     /// marks taken over without re-deriving. The keys are derived outside the

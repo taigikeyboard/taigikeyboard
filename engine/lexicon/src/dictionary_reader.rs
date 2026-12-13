@@ -63,11 +63,13 @@ pub const NO_ROWID: u32 = 0;
 /// `dictionary/common/source_bits.py::SOURCE_BITS` (positions 0-11) +
 /// `IS_VARIANT_BIT` at bit 12. Drift causes silent filter divergence.
 pub const KAUTIAN_BIT: u16 = 1 << 0;
+/// Bit flag for the Khiin dictionary source.
 pub const KHIIN_BIT: u16 = 1 << 9;
 /// Supplementary Word List (`dictionary/supplementary/dev`).
 pub const DEV_BIT: u16 = 1 << 10;
 /// LKK Han-Lo Recommended Characters (`dictionary/supplementary/lkk`).
 pub const LKK_BIT: u16 = 1 << 11;
+/// Bit flag marking variant entries (`IS_VARIANT_BIT`).
 pub const VARIANT_BIT: u16 = 1 << 12;
 
 /// kautian subcollection subtag (dictionary.bin v3) — a SEPARATE u16 per
@@ -82,9 +84,13 @@ pub const KAUTIAN_SUBTAG_USED_MASK: u16 = (1 << (KAUTIAN_SUBTAG_ALT_READING_BIT 
 /// ENCODE side (`dictionary_filters::dictionary_filter_bitmask`) packs the wire enable
 /// mask from these so the subcollection bit layout lives in Rust only.
 pub const KAUTIAN_SUBTAG_MAIN_BIT: u16 = 0;
+/// Starting bit shift for the 10 Kautian dialect-accent flags in `kautian_subtag`.
 pub const KAUTIAN_SUBTAG_ACCENT_SHIFT: u16 = 1;
+/// Number of Kautian dialect-accent bits in `kautian_subtag`.
 pub const KAUTIAN_SUBTAG_ACCENT_COUNT: usize = 10;
+/// Bit index for Kautian proper-name entries in `kautian_subtag`.
 pub const KAUTIAN_SUBTAG_NAME_BIT: u16 = 11;
+/// Bit index for Kautian alternate-reading entries in `kautian_subtag`.
 pub const KAUTIAN_SUBTAG_ALT_READING_BIT: u16 = 12;
 
 /// Layout: the user's kautian subcollection ENABLE bits ride the high region
@@ -94,25 +100,27 @@ pub const KAUTIAN_SUBTAG_ALT_READING_BIT: u16 = 12;
 /// subcollection toggles). `u32::MAX` (the all-enabled sentinel) carries every
 /// enable bit; a mask from `dictionary_filter_bitmask` never equals it.
 pub const WIRE_KAUTIAN_SUBCOLL_SHIFT: u32 = 14;
+/// Unshifted 13-bit mask matching the Kautian subcollection enable bits in `enabled_sources_bitmask`.
 pub const WIRE_KAUTIAN_SUBCOLL_MASK: u32 = KAUTIAN_SUBTAG_USED_MASK as u32;
 
+/// One decoded record from `dictionary.bin` (or synthesized for a learned phrase).
 #[derive(Debug, Clone)]
 pub struct DictionaryRecord {
-    // 1-based rowid this record was read at; 0 for a record built outside
-    // `dictionary.bin` (a learned phrase), which has no bigram word.
+    /// 1-based rowid this record was read at; `0` for synthetic records outside `dictionary.bin`.
     pub rowid: u32,
-    // Source-attribution bitmask (13 bits: 12 source bits + the variant-marker bit).
+    /// Source-attribution bitmask (13 bits: 12 source bits + the variant-marker bit).
     pub bitmask: u16,
-    // Selection frequency, used for candidate ranking (DESC).
+    /// Selection frequency, used for candidate ranking (DESC).
     pub frequency: u32,
-    // Optional — some syllables have no corresponding Hanji.
+    /// Optional Hanji text (`None` for romanization-only entries).
     pub hanji: Option<String>,
+    /// Canonical TL romanization stored in `dictionary.bin`.
     pub tl: String,
-    // Number of TL syllables in this key (1..=4).
+    /// Number of TL syllables in this entry (`1..=4`).
     pub syllable_count: u8,
+    /// Kautian subcollection provenance bitmask (`0` for non-Kautian rows).
     pub kautian_subtag: u16,
-    // Walker model cost, −ln p × 1000 (milli-nats) of this record's
-    // `(hanji, tl_num)` in the segmented corpus; priced by the walker from E1 P3.
+    /// Walker model cost (`-ln p * 1000` in milli-nats) in the segmented corpus.
     pub walker_cost: u16,
 }
 
@@ -130,6 +138,7 @@ pub struct BigramContinuations {
     pair_start: u32,
 }
 
+/// Memory-mapped reader for `dictionary.bin` (TKDB v6 records, walker model metadata, and bigram table).
 pub struct DictionaryReader {
     handle: MmapHandle,
     record_count: u32,
@@ -153,6 +162,7 @@ impl std::fmt::Debug for DictionaryReader {
     }
 }
 
+/// Decoded source, variant, Khiin, and Kautian-subcollection filter flags.
 #[derive(Debug, Clone, Copy)]
 pub struct Filter {
     /// All variant entries excluded when false.
@@ -164,7 +174,7 @@ pub struct Filter {
     /// Per-source enable bitmask (12 bits, low-order = source bit).
     pub enabled_mask: u16,
     /// Enabled kautian subcollections — 13-bit mask, SAME layout as the record
-    /// subtag (main | accent[10] | name | alt_reading).
+    /// subtag (`main | accent[10] | name | alt_reading`).
     pub kautian_subcoll_mask: u16,
 }
 
@@ -190,6 +200,7 @@ impl Filter {
 }
 
 impl DictionaryReader {
+    /// Opens `dictionary.bin` read-only and validates the TKDB v6 header and section bounds.
     pub fn open(path: &std::path::Path) -> Result<Self, LexiconError> {
         let handle = MmapHandle::open_readonly(path).map_err(|source| LexiconError::Mmap {
             path: path.display().to_string(),
@@ -344,14 +355,17 @@ impl DictionaryReader {
         (word != NO_BIGRAM_WORD && word < self.bigram_word_count).then_some(word)
     }
 
+    /// Returns the number of records stored in `dictionary.bin`.
     pub fn record_count(&self) -> u32 {
         self.record_count
     }
 
+    /// Returns the build timestamp recorded in the TKDB header.
     pub fn build_timestamp(&self) -> u32 {
         self.build_timestamp
     }
 
+    /// Returns the unigram/bigram probability model loaded from the TKDB header.
     pub fn walker_model(&self) -> &WalkerModel {
         &self.walker_model
     }

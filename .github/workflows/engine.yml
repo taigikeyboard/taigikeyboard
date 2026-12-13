@@ -1,7 +1,7 @@
 name: Engine
 
-# The shared Rust engine, gated on every change to it: tests, clippy, then
-# formatting. The desktop-shared and Windows workspaces link the engine and are
+# The shared Rust engine, gated on every change to it: tests, clippy, rustdoc,
+# then formatting. The desktop-shared and Windows workspaces link the engine and are
 # gated in desktop-shared.yml, which an engine change also triggers; Linux gates its
 # own in linux-build.yml, nightly — `make linux-check` before a Linux PR.
 # Ubuntu only — the engine has no platform code, and
@@ -51,7 +51,7 @@ concurrency:
 
 jobs:
   test:
-    name: cargo test + clippy + fmt
+    name: cargo test + clippy + doc + fmt
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -93,7 +93,19 @@ jobs:
 
       # Same gate as `make lint`, engine half; desktop-shared.yml runs the desktop half.
       - name: cargo clippy -D warnings (engine)
-        run: cargo clippy --manifest-path engine/Cargo.toml --workspace --all-targets --locked -- -D warnings
+        run: |
+          cargo clippy --manifest-path engine/Cargo.toml --workspace --all-targets --locked -- -D warnings
+          cargo clippy --manifest-path engine/Cargo.toml -p dispatch --features e2e-trace --lib --test e2e_trace --locked -- -D warnings
+
+      # Same rustdoc gate as `make lint`; android-jni runs separately because it
+      # shares `[lib] name = "rust_taigi"` with swift-ffi (see `make doc`).
+      - name: cargo doc -D warnings (engine)
+        env:
+          RUSTDOCFLAGS: -D warnings
+        run: |
+          cargo doc --manifest-path engine/Cargo.toml --no-deps --workspace --exclude android-jni --locked
+          cargo doc --manifest-path engine/Cargo.toml --no-deps -p android-jni --locked
+          cargo doc --manifest-path engine/Cargo.toml --no-deps -p dispatch --features e2e-trace --locked
 
       - name: cargo fmt --check (engine)
         run: cargo fmt --all --check --manifest-path engine/Cargo.toml

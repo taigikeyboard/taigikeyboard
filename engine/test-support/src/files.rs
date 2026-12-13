@@ -18,7 +18,7 @@ fn temp_path(tag: &str) -> PathBuf {
     std::env::temp_dir().join(format!("taigi-test-{pid}-{n}-{tag}"))
 }
 
-/// Write `bytes` to a fresh [`temp_path`] and return it.
+/// Write `bytes` to a fresh `temp_path` and return it.
 pub fn write_temp(tag: &str, bytes: &[u8]) -> PathBuf {
     let path = temp_path(tag);
     std::fs::write(&path, bytes).unwrap_or_else(|e| panic!("write {}: {e}", path.display()));
@@ -38,7 +38,7 @@ pub fn fst_entry(family: &[u8], body: &str, rowid: u32) -> Vec<u8> {
 }
 
 /// Write `entries` (sorted and deduped here) as an FST set to a fresh
-/// [`temp_path`] and return it.
+/// `temp_path` and return it.
 pub fn write_fst_set(tag: &str, mut entries: Vec<Vec<u8>>) -> PathBuf {
     entries.sort();
     entries.dedup();

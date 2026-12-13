@@ -16,6 +16,8 @@
 //! Host-testable: nothing here touches a platform API, so the tests run
 //! against temporary directories.
 
+#![warn(missing_docs)]
+
 mod association;
 mod backup;
 mod capacity;

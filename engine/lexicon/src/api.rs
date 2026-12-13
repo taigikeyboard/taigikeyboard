@@ -22,7 +22,7 @@ use crate::paths::LexiconPaths;
 use crate::prefix_index::PrefixIndex;
 use crate::search::{self, AssociationHit, SearchParams, SearchRow};
 
-// Validates paths, opens FST/TKDB/TKWA (+ optional syllables.fst), atomically swaps the handle.
+/// Validates paths, opens FST/TKDB/TKWA (+ optional `syllables.fst`), and atomically swaps the handle.
 pub fn install(req: InstallRequest) -> Result<InstallResponse, LexiconError> {
     let paths = LexiconPaths::validated(
         &req.trie_path,
@@ -38,15 +38,12 @@ pub fn install(req: InstallRequest) -> Result<InstallResponse, LexiconError> {
     })
 }
 
-// The Manage Dictionaries search. A Hanji query takes the Hanji lookup,
-// anything else the romanization lookup in the input mode's family, and
-// also lists the custom entries `custom_entries` finds for it (asked only
-// when Enable Custom Dictionary is on — engine/dispatch answers from the
-// user data, an answer without it passes `|_| Vec::new()`). Rows: the
-// custom entries, then the dictionary rows, each romanization rendered
-// (POJ under POJ, TL otherwise — TPS shows TL, as every platform did) and
-// badged with the sources the user has on. Before the dictionary is
-// installed there are no dictionary rows; the custom entries still show.
+/// Runs Manage Dictionaries search (`dictionary_search`), returning custom entries ahead of dictionary rows.
+///
+/// A Hanji query runs the Hanji lookup; any other query searches the active input mode's key family
+/// (rendering POJ display forms under POJ mode, TL otherwise). When `custom_dictionary_enabled` is
+/// set for a non-Hanji query, `custom_entries` supplies the custom rows; before the dictionary is
+/// installed, dictionary rows are empty while custom entries still surface.
 pub fn dictionary_search(
     req: DictionarySearchRequest,
     custom_entries: impl FnOnce(&DictionarySearchRequest) -> Vec<CustomDictionaryEntry>,
@@ -163,9 +160,7 @@ fn with_search_readers<R>(
     })
 }
 
-// NextWord bigram lookup for the committed word (word key, character-key backoff), source-filtered.
-// Not a wire method: only engine/dispatch calls it (nextword `PredictNext`, the fetch context).
-// `previous_tl` empty → character key only; `enabled_sources_bitmask` `u32::MAX` → no filter.
+/// Looks up bundled bigram continuations for `previous_word` (`previous_tl` empty uses the last character key).
 pub fn lookup_associations(
     previous_word: &str,
     previous_tl: &str,

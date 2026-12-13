@@ -48,8 +48,8 @@ pub(crate) fn derive_notone(roman: &str) -> String {
 /// Per-syllable leading spelling units of a romanized reading — the
 /// underlying segments of [`derive_abbrev`], in order.
 ///
-/// Splits `roman` on [`SYLLABLE_DELIMITERS`], lowercases, strips combining
-/// diacritics, and maps each non-empty syllable to its [`leading_unit`].
+/// Splits `roman` on `SYLLABLE_DELIMITERS`, lowercases, strips combining
+/// diacritics, and maps each non-empty syllable to its `leading_unit`.
 /// Unlike [`derive_abbrev`], single-syllable inputs return a 1-element vector
 /// rather than empty so callers can verify exact syllable counts.
 pub fn derive_abbrev_units(roman: &str) -> Vec<String> {
@@ -206,7 +206,7 @@ fn syllable_leading_unit<'a>(syllable: &str, buf: &'a mut [u8; 4]) -> &'a str {
 ///
 /// One **leading spelling unit** per syllable: the longest prefix of the
 /// lowercased, diacritic-stripped syllable that is a TL or POJ initial
-/// ([`ABBREV_INITIALS`] — `docs/phonetics/taigi-phonetics-reference.md` §2, so
+/// (`ABBREV_INITIALS` — `docs/phonetics/taigi-phonetics-reference.md` §2, so
 /// `ph` / `th` / `kh` / `tsh` / `chh` / `ng` stay whole), or the first
 /// letter when no initial matches (a zero-initial syllable, `âng` → `a`).
 /// This is what TPS has always done with its one-glyph initials (披頭巾
@@ -226,7 +226,7 @@ pub fn derive_abbrev(roman: &str) -> String {
 }
 
 /// Whether `segment` is a valid §46 leading spelling unit: one of the
-/// multi-letter initials in [`ABBREV_INITIALS`] (`tsh` / `chh` / `ts` / `ch` /
+/// multi-letter initials in `ABBREV_INITIALS` (`tsh` / `chh` / `ts` / `ch` /
 /// `ph` / `th` / `kh` / `ng`, ASCII case-insensitive) or a single ASCII letter
 /// (single-letter initials and the zero-initial first-letter rule).
 pub fn is_abbrev_leading_unit(segment: &str) -> bool {

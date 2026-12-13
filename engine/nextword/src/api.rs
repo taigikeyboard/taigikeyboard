@@ -59,9 +59,13 @@ pub(crate) enum Intent {
 /// `user_data::handle_nextword`); it never crosses the FFI.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Association {
+    /// Preceding committed word (Hanji when present, otherwise romanization).
     pub previous: String,
+    /// Canonical TL reading of the preceding word.
     pub previous_tl: String,
+    /// Following committed word (Hanji when present, otherwise romanization).
     pub next: String,
+    /// Canonical TL reading of the following word.
     pub next_tl: String,
 }
 
@@ -70,7 +74,9 @@ pub struct Association {
 /// a compound's internal pairs).
 #[derive(Clone, Debug, PartialEq)]
 pub struct Handled {
+    /// Response returned to the platform caller.
     pub response: NextWordResponse,
+    /// `previous -> next` bigrams recorded by this request, in commit order.
     pub associations: Vec<Association>,
 }
 
@@ -104,10 +110,13 @@ pub fn effective_prediction_limit(limit: i32) -> usize {
 /// Engine errors surface as `ErrorCode::FailInvariant` at the FFI seam.
 #[derive(Debug, Error)]
 pub enum NextWordError {
+    /// Request arrived without a `method` oneof set.
     #[error("nextword request missing method")]
     MissingMethod,
+    /// Request omitted the input required by the selected `decide` method.
     #[error("intent missing decision input")]
     MissingDecisionInput,
+    /// Prediction row carried an unrecognised `Source` enum value.
     #[error("invalid Source on RawNextWordPrediction")]
     InvalidSource,
     /// `PredictNext` needs the bundled lookup, which only `engine/dispatch`
@@ -123,6 +132,7 @@ pub struct Engine {
 }
 
 impl Engine {
+    /// Creates a nextword engine with default empty state.
     pub fn new() -> Self {
         Self::default()
     }

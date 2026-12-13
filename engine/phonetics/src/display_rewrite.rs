@@ -15,6 +15,7 @@ use crate::syllable::{
 };
 use crate::tl::to_tl;
 
+/// Rewrites display-level POJ romanization tokens into display-level TL, preserving `-`/` ` delimiters and leading capitalization.
 pub fn poj_display_to_tl_display(text: &str) -> String {
     rewrite_display(text, System::Tl, false, DisplayCase::Keep)
 }
@@ -26,12 +27,13 @@ pub(crate) fn tl_display_keeping_tl_finals(text: &str) -> String {
     rewrite_display(text, System::Tl, true, DisplayCase::Keep)
 }
 
+/// Rewrites display-level TL romanization tokens into display-level POJ, preserving `-`/` ` delimiters and leading capitalization.
 pub fn tl_display_to_poj_display(text: &str) -> String {
     rewrite_display(text, System::Poj, false, DisplayCase::Keep)
 }
 
 /// A dictionary or learned word's Hanji as the candidate strip shows it: the
-/// khinsiann marks when `khinsiann` is on ([`render_hanji_khinsiann`]), its TL
+/// khinsiann marks when `khinsiann` is on ([`render_hanji_khinsiann`](crate::api::render_hanji_khinsiann)), its TL
 /// runs in POJ when `poj_roman` is on ([`tl_roman_in_hanji_to_poj`]). Neither
 /// changes the syllable count, so the order does not matter. Borrows when
 /// nothing changes.

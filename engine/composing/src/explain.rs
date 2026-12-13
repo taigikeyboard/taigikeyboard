@@ -16,6 +16,7 @@ use ranking::{
 /// One ordered piece of the typed buffer.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BufferPiece {
+    /// Slice of the typed buffer belonging to this piece.
     pub text: String,
     /// A stretch the cut did not take (an unfinished onset, a trailing hyphen).
     pub gap: bool,
@@ -26,13 +27,16 @@ pub struct BufferPiece {
 pub struct WordPiece {
     /// The letters the user typed for this word.
     pub text: String,
+    /// Chosen Hanji for this word (`None` for gap or reading-only stretches).
     pub hanji: Option<String>,
+    /// Display romanization for this word (empty for uncovered gaps).
     pub roman: String,
     /// `dictionary`, `custom`, `reading` or `gap`.
     pub kind: &'static str,
     /// A word the user saved or learned sits on this stretch, so the walk
     /// prices it as one word.
     pub user_row: bool,
+    /// Recorded user selection count (`0` when never picked).
     pub picks: i32,
     /// Decayed selection weight, `0.0` when this word was never picked.
     pub weight: f64,
@@ -41,11 +45,15 @@ pub struct WordPiece {
 /// One candidate row and the reason it sits where it does.
 #[derive(Debug, Clone, PartialEq)]
 pub struct CandidatePiece {
+    /// Candidate Hanji text (`None` for romanization-only candidates).
     pub hanji: Option<String>,
+    /// Candidate display romanization.
     pub roman: String,
     /// Typed text before / inside / after the span this row would commit.
     pub before: String,
+    /// Typed slice covered by this candidate.
     pub head: String,
+    /// Remaining typed text after the covered span.
     pub rest: String,
     /// `sentence`, `literal` or `word`.
     pub role: &'static str,
@@ -62,20 +70,25 @@ pub struct CandidatePiece {
     pub coverage: &'static str,
     /// `learned`, `bundled` or `none` — whether it continues the previous word.
     pub context: &'static str,
+    /// Recorded user selection count (`0` when never picked).
     pub picks: i32,
     /// Syllables in this row's reading. The front slot can be taken only by a
     /// prefix of at least two.
     pub syllables: u8,
+    /// Decayed user-selection weight (`0.0` when never picked).
     pub weight: f64,
     /// `0` when the word was never picked.
     pub last_used_ms: i64,
     /// `whole` when the span reaches the end of the buffer the list orders,
     /// otherwise `front`. The same test as [`ranking::CandidateSortKey`]'s tier.
     pub tier: &'static str,
+    /// Continuous-ranking score (`0.0` if non-finite).
     pub score: f32,
+    /// Raw dictionary frequency.
     pub frequency: u32,
     /// `None` when the corpus does not price this row.
     pub walker_cost: Option<u16>,
+    /// Byte length of the typed span covered by this candidate.
     pub coverage_bytes: u32,
     /// [`ranking::source_tier_rank`].
     pub source_rank: u8,
@@ -133,8 +146,11 @@ pub struct Mechanism {
     pub raw: String,
     /// `walker`, `syllables` or `none`.
     pub cut_by: &'static str,
+    /// Ordered syllable pieces segmented from `raw`.
     pub syllables: Vec<BufferPiece>,
+    /// Ordered word pieces along the sentence cut.
     pub words: Vec<WordPiece>,
+    /// Ordered candidate rows with ranking explanations.
     pub candidates: Vec<CandidatePiece>,
 }
 

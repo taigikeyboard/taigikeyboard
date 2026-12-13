@@ -49,6 +49,7 @@ impl MmapHandle {
         }
     }
 
+    /// Borrows the registered read-only bytes.
     pub fn as_slice(&self) -> &[u8] {
         &self.bytes
     }

@@ -34,7 +34,12 @@ pub enum TonePin {
     /// sources align against; the exact / walker / partial-prefix paths
     /// align against the MATCHED key instead (a §35 substituted reading
     /// reconstructs to the matched key, never the typed one).
-    TpsTyped { body: String, closes: Vec<TpsClose> },
+    TpsTyped {
+        /// Fused `tps_notone` body of the span or buffer.
+        body: String,
+        /// Ordered syllable close points and their tone requirements.
+        closes: Vec<TpsClose>,
+    },
     /// §17 case 3 — a TL/POJ span carrying at least one ASCII tone digit:
     /// the hyphenless typed body with its digits (`teng5sek`) and the
     /// mode whose numeric-tone face it is read against. Every syllable
@@ -52,9 +57,13 @@ pub enum TonePin {
     /// syllable strictly inside one, so `ai-` keeps 愛 `ài` and drops 阿姨
     /// `a-î`, both under the key `ai`.
     TypedTones {
+        /// Active input mode (`Tl`, `Poj`, or `English`) whose numeric-tone face is checked.
         mode: phonetics::InputMode,
+        /// Hyphenless typed body including typed ASCII tone digits.
         typed: String,
+        /// Byte offsets into `typed` where the user typed `-` or `--`.
         boundaries: Vec<TypedBoundary>,
+        /// `(start, end)` ranges of `typed` closed as single inventory syllables.
         one_syllable_stretches: Vec<(usize, usize)>,
     },
 }
@@ -67,7 +76,9 @@ pub enum TonePin {
 /// a typed `-` does the reverse (a dictionary space counts as plain).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TypedBoundary {
+    /// Byte offset into `typed` where the separator sits.
     pub at: usize,
+    /// `true` when the typed separator run was `--` (or more); `false` for a single `-`.
     pub khinsiann: bool,
 }
 
@@ -76,7 +87,9 @@ pub struct TypedBoundary {
 /// closed syllable ends.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TpsClose {
+    /// Byte offset into the toneless TPS body where this syllable ends.
     pub body_end: usize,
+    /// Tone or boundary constraint imposed at `body_end`.
     pub kind: TpsCloseKind,
 }
 
@@ -130,10 +143,8 @@ impl TonePin {
     /// applies for the identity key. TPS mode's identity fold leaves the
     /// Latin roman as stored, so there the pin reads the same
     /// [`phonetics::api::custom_tps_reading`] the TPS search keys and
-    /// [`custom_reach`] are derived from. The fold is skipped when nothing
+    /// `custom_reach` are derived from. The fold is skipped when nothing
     /// is pinned, including for a stored roman opening with `--`.
-    ///
-    /// [`custom_reach`]: super::reach::custom_reach
     pub fn admits_custom(&self, roman: &str, mode: phonetics::InputMode) -> bool {
         if matches!(self, TonePin::None) {
             return true;

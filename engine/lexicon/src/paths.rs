@@ -10,10 +10,14 @@ use std::path::{Path, PathBuf};
 
 use crate::error::LexiconError;
 
+/// Validated install-time paths and dictionary metadata version.
 #[derive(Debug, Clone)]
 pub struct LexiconPaths {
+    /// Absolute path to `dictionary.fst`.
     pub fst: PathBuf,
+    /// Absolute path to `dictionary.bin`.
     pub dictionary_bin: PathBuf,
+    /// Absolute path to `association.bin`.
     pub association_bin: PathBuf,
     /// v3.5.8 Phase 6 — optional absolute path to `syllables.fst`. `None`
     /// when the platform did not supply a path (empty string in the
@@ -22,6 +26,7 @@ pub struct LexiconPaths {
     /// `FetchAtPos` returns an empty candidate list. Populated for real
     /// once Phase 7 / 8 platform bundles add the file.
     pub syllables_fst: Option<PathBuf>,
+    /// Dictionary schema/bundle version passed in `InstallRequest`.
     pub dictionary_version: u32,
 }
 

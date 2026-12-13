@@ -1,4 +1,5 @@
 #![forbid(unsafe_code)]
+#![warn(missing_docs)]
 
 //! Composing slice — Intent → Effect state machine for the v3.5.4 Rust core.
 //!

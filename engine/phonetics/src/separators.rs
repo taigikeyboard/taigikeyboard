@@ -9,7 +9,7 @@ use crate::api::InputMode;
 pub(crate) const KHINSIANN_DOT: &str = "\u{00b7}";
 
 /// Whether a rendered piece opens with its own neutral-tone mark: the
-/// romanization's [`KHINSIANN_DOT`] (`·guá`) or the TPS
+/// romanization's `KHINSIANN_DOT` (`·guá`) or the TPS
 /// `tps::TPS_NEUTRAL_MARK` (`˙ㄚㆷ`).
 pub fn opens_with_neutral_mark(rendered: &str) -> bool {
     rendered.starts_with(KHINSIANN_DOT) || rendered.starts_with(crate::tps::TPS_NEUTRAL_MARK)
@@ -188,7 +188,7 @@ pub fn syllable_joiner_display(roman: &str, joiner: &str) -> String {
 }
 
 /// Appends one run of `run_len` hyphens between two syllables, rendered:
-/// `joiner`, then one [`KHINSIANN_DOT`] per neutral-tone `--` (an
+/// `joiner`, then one `KHINSIANN_DOT` per neutral-tone `--` (an
 /// odd hyphen left over is the plain syllable boundary the joiner already
 /// wrote). The dot stays glued to the syllable after it: `---` → ` ·`, never
 /// `· `. `composing::nailed::push_boundary` calls it for a typed run between

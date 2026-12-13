@@ -8,28 +8,36 @@ use crate::tps::is_zhuyin;
 use protos::engine::AppConfig;
 use thiserror::Error;
 
-// Keyboard input mode, mirroring the `AppConfig.input_mode` string. The TPS layout composes with
-// the TL tables ([`composing_mode`]); `composing::requests` upgrades to `Tps` once
-// `contains_tps(raw)` fires, so the `Tps` variant mostly circulates inside the engine.
+/// Keyboard input mode, mirroring the `AppConfig.input_mode` string. The TPS layout composes with
+/// the TL tables ([`composing_mode`]); `composing::requests` upgrades to `Tps` once
+/// `contains_tps(raw)` fires, so the `Tps` variant mostly circulates inside the engine.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum InputMode {
+    /// Tâi-lô romanization mode.
     Tl,
+    /// Pe̍h-ōe-jī romanization mode.
     Poj,
+    /// Taiwanese Phonetic Symbols (Zhuyin) mode.
     Tps,
+    /// Pass-through English keyboard mode.
     English,
 }
 
-// Target writing system of a conversion: TL / POJ romanization, or TPS Bopomofo.
+/// Target writing system of a conversion: TL / POJ romanization, or TPS Bopomofo.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum System {
+    /// Tâi-lô romanization system.
     Tl,
+    /// Pe̍h-ōe-jī romanization system.
     Poj,
+    /// Taiwanese Phonetic Symbols (Zhuyin) system.
     Tps,
 }
 
-// Public error type; the single unsupported-op variant usually means proto schema drift.
+/// Public error type; the single unsupported-op variant usually means proto schema drift.
 #[derive(Debug, Error)]
 pub enum PhoneticsError {
+    /// Request `method` oneof was `None`, typically due to a proto schema mismatch.
     #[error(
         "unsupported op (e.g. PhoneticsRequest.method is None — likely proto schema mismatch)"
     )]
@@ -96,9 +104,9 @@ pub fn contains_tps(text: &str) -> bool {
 /// (the platforms' `joined(separator: " ")` / `joinToString(" ")`); a
 /// continuous pick's words are space-joined, so `-` alone is not a boundary.
 /// A neutral-tone `--` marks every later syllable of its word with
-/// [`crate::tps::TPS_NEUTRAL_MARK`] `˙` (reference §5.5; scope as
+/// `crate::tps::TPS_NEUTRAL_MARK` `˙` (reference §5.5; scope as
 /// [`crate::khinsiann::render_hanji_khinsiann`]), so words are split before
-/// [`crate::tps::tl_syllable_tokens`] drops the `--`.
+/// `crate::tps::tl_syllable_tokens` drops the `--`.
 pub fn tl_numeric_to_tps(text: &str, or_maps_to_er: bool) -> String {
     let mut syllables = Vec::new();
     for word in text.split([' ', '\t']) {
@@ -149,7 +157,7 @@ pub fn is_nasal_marker(c: char) -> bool {
 /// the POJ nasal. Attached to a syllable they are harmless — the syllable
 /// already brought its own base letter — but alone they are a diacritic.
 ///
-/// Distinct from [`is_letter_like`], which asks whether a character *carries*
+/// Distinct from `is_letter_like`, which asks whether a character *carries*
 /// case or a diacritic and so counts a bare nasal in; this asks whether a
 /// character could stand in a word, and a bare nasal cannot.
 pub fn is_word_material(c: char) -> bool {

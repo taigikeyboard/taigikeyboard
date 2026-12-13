@@ -11,9 +11,12 @@ use super::{ContinuousFetchCtx, RawCandidate, COVERAGE_KIND_ABBREV};
 /// `--` (`--tńg-khì`), whereas no leading hyphen or `--`+ admits both.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum AbbrevLeadingBoundary {
+    /// No leading hyphen before the abbreviation buffer.
     #[default]
     Absent,
+    /// Single leading `-` (rejects readings opening with `--`).
     Plain,
+    /// Leading `--` (or more hyphens), admitting both plain and khinsiann-opening readings.
     Khinsiann,
 }
 
@@ -27,7 +30,9 @@ pub enum AbbrevLeadingBoundary {
 ///   concatenated leading units equal the cluster.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum AbbrevSegment {
+    /// Single leading spelling unit (`ng`, `ts`, `kh`, `k`, `a`, ...) matching exactly 1 syllable.
     Unit(String),
+    /// Multi-unit cluster (`hk`, `sh`, `khl`, ...) matching >= 2 contiguous syllables.
     Cluster(String),
 }
 
@@ -73,8 +78,11 @@ impl AbbrevSegments {
 /// leading-hyphen TL/POJ inputs.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct AbbrevQuery {
+    /// Full `*-abbrev:` FST key looked up in `prefix_index`.
     pub fst_key: String,
+    /// Boundary-0 constraint before the first syllable.
     pub leading: AbbrevLeadingBoundary,
+    /// Per-segment filters for hyphenated TL/POJ inputs, if any.
     pub segments: Option<AbbrevSegments>,
 }
 
@@ -163,14 +171,14 @@ impl AbbrevQuery {
 /// [`AbbrevQuery::admits_tl_reading`] (bypassing the phonetic [`TonePin`]).
 /// Caller gate: `composing::shadow::abbrev_query`.
 ///
-/// Per row: source `filter`, reading check, then [`record_to_candidate`] with
+/// Per row: source `filter`, reading check, then `record_to_candidate` with
 /// [`COVERAGE_KIND_ABBREV`] at `consumed_span = (0, raw_len)`;
 /// `syllable_count` stays the record's (鎖匙 = 2). Sorted by the same
 /// [`CandidateSortKey`]; **not truncated** — the caller excludes rows already on
 /// screen first, then applies [`PARTIAL_PREFIX_OUTPUT_CAP`] (the Step 4b
 /// lesson, Codex PR #351). A custom entry, or a learned phrase the store
 /// matched (`ctx.abbreviated_learned` / `ctx.learned`), whose abbreviation face
-/// matches `query` joins the block the same way ([`merge_user_abbreviations`]);
+/// matches `query` joins the block the same way (`merge_user_abbreviations`);
 /// the phonetic fetches never offer it on an acronym. Hydration is
 /// uncapped: `tl-abbrev:tt` resolves ~8.5k rowids and a rank-blind cap in
 /// rowid order would drop the frequent words the sort exists to surface.

@@ -33,6 +33,7 @@ pub enum UserDataDatabaseError {
     /// than migrated by guesswork (user-data-engine-roadmap U7).
     #[error("{0}: user_version {1} is newer than this build knows")]
     FutureVersion(String, i64),
+    /// Error returned by `rusqlite`.
     #[error(transparent)]
     Sqlite(#[from] rusqlite::Error),
     /// The pre-takeover copy could not be published.

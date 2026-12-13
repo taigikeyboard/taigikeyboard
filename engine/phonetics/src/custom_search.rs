@@ -42,8 +42,11 @@ const FORM_ABBREV: &str = "abbrev";
 /// string. `engine/userdata` writes and queries its side tables with it.
 #[derive(Clone)]
 pub struct CustomSearchKey {
+    /// Key family tag (`"tl"`, `"poj"`, or `"tps"`).
     pub family: &'static str,
+    /// Key normalization form (`"num"`, `"notone"`, or `"abbrev"`).
     pub form: &'static str,
+    /// Fused family-native search key body.
     pub key: String,
 }
 
@@ -199,7 +202,7 @@ pub fn derive_custom_query_key(input: &str, input_mode: &str) -> Option<CustomSe
 /// `mode`'s family equals, matched whole, never as a prefix. A TPS body
 /// (`ㄉㄢㄙㆩ`) is already the fused toneless face the write side stores
 /// (`tps_notone_from_tl`, plus its ㄜ→ㄛ variant row); a TL / POJ body
-/// (`mtsaiiann`, `chiah`) folds through the same [`derive_notone`] the write
+/// (`mtsaiiann`, `chiah`) folds through the same `derive_notone` the write
 /// side's `tl:` / `poj:` `notone` keys do. English reads as TL, as
 /// [`derive_custom_query_key`] does.
 pub fn toneless_edge_key(body: &str, mode: InputMode) -> CustomSearchKey {

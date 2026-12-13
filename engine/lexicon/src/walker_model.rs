@@ -6,6 +6,7 @@
 
 use crate::LexiconError;
 
+/// Unigram and bigram probability parameters read from the `dictionary.bin` header.
 #[derive(Debug, Clone, Copy)]
 pub struct WalkerModel {
     alpha: f64,
@@ -14,6 +15,7 @@ pub struct WalkerModel {
 }
 
 impl WalkerModel {
+    /// Validates and constructs a [`WalkerModel`] from header counts, smoothing `alpha`, and bigram discount `D`.
     pub fn new(
         tokens: u64,
         vocabulary: u64,

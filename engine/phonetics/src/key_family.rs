@@ -19,8 +19,11 @@ use crate::tps::{normalize_tps_lookup_scalar, tps_notone_from_tl};
 /// A phonetic key family.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum KeyFamily {
+    /// Tâi-lô family (`tl:` / `tl-abbrev:`).
     Tl,
+    /// Pe̍h-ōe-jī family (`poj:` / `poj-abbrev:`).
     Poj,
+    /// Taiwanese Phonetic Symbols family (`tps:` / `tps-abbrev:`).
     Tps,
 }
 
@@ -65,7 +68,7 @@ impl KeyFamily {
     /// The prefix-qualified lookup key for raw user input (`tl:gua2`,
     /// `tps:ㄍㄨㄚˋ`). TL / POJ run through [`normalize_input`] so diacritic
     /// and numeric tone forms meet the same stored key; TPS keeps Bopomofo
-    /// literal ([`tps_key_body`]).
+    /// literal (`tps_key_body`).
     pub fn search_key(self, input: &str) -> String {
         let body = match self {
             Self::Tl | Self::Poj => normalize_input(input),

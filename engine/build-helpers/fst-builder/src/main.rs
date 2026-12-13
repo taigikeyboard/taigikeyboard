@@ -4,17 +4,19 @@
 //! documented per subcommand below.
 //!
 //! Subcommands:
-//!   build <output.fst>
-//!     reads stdin TL\tkey\trowid pairs, writes fst
+//!   `build <output.fst>`
+//!     reads stdin `TL\tkey\trowid` pairs, writes fst
 //!
-//!   build-syllables <output.fst> --tl-input <path> --poj-input <path> --tps-input <path>
+//!   `build-syllables <output.fst> --tl-input <path> --poj-input <path> --tps-input <path>`
 //!     reads canonical `tl_num` / `poj_num` lines from two paths and
 //!     one TPS syllable per line from a third, emits the v3.5.9 D / C-0
 //!     tagged-single-FST syllable inventory (`tl:` + `poj:` + `tps:`
 //!     families in one fst::Set)
 //!
-//!   query <input.fst> <prefix>
+//!   `query <input.fst> <prefix>`
 //!     list keys + rowids whose key has prefix
+
+#![warn(missing_docs)]
 
 mod builder;
 mod query;

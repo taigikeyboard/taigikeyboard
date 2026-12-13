@@ -38,10 +38,13 @@ pub(crate) const LEARNING_TABLE: crate::learning_records::Table = crate::learnin
 /// One learned frequency row, as the store hands it over.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FrequencyRow {
+    /// Committed display word (Hanji when present, otherwise romanization).
     pub word: String,
+    /// Canonical TL reading for `word` (empty when unkeyed / legacy).
     pub tl: String,
     /// Every pick, abbreviation picks included.
     pub count: i64,
+    /// Last-used timestamp in Unix epoch milliseconds (`0` when absent).
     pub last_used_ms: i64,
     /// The picks of [`count`](Self::count) made through a whole-buffer
     /// abbreviation. Rows from before the split hold 0: every earlier pick
@@ -54,7 +57,9 @@ pub struct FrequencyRow {
 /// One `.taigi` frequency row to merge ([`UserFrequencyStore::import_merge`]).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FrequencyImportRow {
+    /// Committed display word (Hanji when present, otherwise romanization).
     pub word: String,
+    /// Canonical TL reading for `word` (empty when unkeyed / legacy).
     pub tl: String,
     /// Every pick, abbreviation picks included; at least 1.
     pub count: i64,
@@ -106,14 +111,17 @@ impl UserFrequencyStore {
         }
     }
 
+    /// True once the database file is open and its schema has been applied.
     pub fn is_ready(&self) -> bool {
         self.database.is_ready()
     }
 
+    /// Enqueues opening the database and applying its schema on the background worker.
     pub fn open(&self) {
         self.database.open();
     }
 
+    /// Opens the database synchronously, blocking until the schema is ready.
     pub fn open_blocking(&self) {
         self.database.open_blocking();
     }
@@ -169,7 +177,7 @@ impl UserFrequencyStore {
     /// abbreviation picks on either side, the larger count — and the later
     /// use, so the walker's decay reads the same history it read on the
     /// device that wrote the file. `last_used` is the file's text, stored
-    /// through [`RESTORED_TIMESTAMP_SQL`] — empty (a backup before version 4)
+    /// through `RESTORED_TIMESTAMP_SQL` — empty (a backup before version 4)
     /// counts as used now. `abbrev_count` is clamped to `0..=count` first (a
     /// hand-edited file). `abbrev_last_used` is read the same way as
     /// `last_used`, the later of the two kept, only for a row with
@@ -223,7 +231,7 @@ impl UserFrequencyStore {
 
     /// Every learned row for any of `words`, or `None` when the store could
     /// not be read. Any number of words: they are bound
-    /// [`WORDS_PER_QUERY`] at a time, one read.
+    /// `WORDS_PER_QUERY` at a time, one read.
     pub fn rows_for_words(&self, words: &[String]) -> Option<Vec<FrequencyRow>> {
         if words.is_empty() {
             return Some(Vec::new());

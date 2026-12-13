@@ -146,6 +146,43 @@ class EngineSelectionTests(SelectorTestCase):
             set(selection.commands),
             {"engine", "android", "docs-checks"},
         )
+        doc_runs = [r for r in self.runs(selection, "engine") if "cargo doc" in r]
+        self.assertEqual(
+            doc_runs,
+            [
+                'RUSTDOCFLAGS="-D warnings" cargo doc --manifest-path engine/Cargo.toml --no-deps -p android-jni --locked'
+            ],
+        )
+
+    def test_rustdoc_splits_android_jni_from_other_selected_crates(self) -> None:
+        selection = self.select("engine/phonetics/src/tl.rs")
+        runs = self.runs(selection, "engine")
+        self.assertIn(
+            "cargo clippy --manifest-path engine/Cargo.toml -p dispatch --features e2e-trace --lib --test e2e_trace --locked -- -D warnings",
+            runs,
+        )
+        doc_runs = [r for r in runs if "cargo doc" in r]
+        self.assertEqual(len(doc_runs), 3)
+        self.assertIn("-p swift-ffi", doc_runs[0])
+        self.assertNotIn("-p android-jni", doc_runs[0])
+        self.assertEqual(
+            doc_runs[1],
+            'RUSTDOCFLAGS="-D warnings" cargo doc --manifest-path engine/Cargo.toml --no-deps -p android-jni --locked',
+        )
+        self.assertEqual(
+            doc_runs[2],
+            'RUSTDOCFLAGS="-D warnings" cargo doc --manifest-path engine/Cargo.toml --no-deps -p dispatch --features e2e-trace --locked',
+        )
+
+    def test_rustdoc_single_non_jni_crate_emits_one_doc_command(self) -> None:
+        selection = self.select("engine/build-helpers/fst-builder/src/main.rs")
+        doc_runs = [r for r in self.runs(selection, "engine") if "cargo doc" in r]
+        self.assertEqual(
+            doc_runs,
+            [
+                'RUSTDOCFLAGS="-D warnings" cargo doc --manifest-path engine/Cargo.toml --no-deps -p fst-builder --locked'
+            ],
+        )
 
     def test_engine_build_script_selects_mobile_only(self) -> None:
         selection = self.select("engine/scripts/build-xcframework.sh")

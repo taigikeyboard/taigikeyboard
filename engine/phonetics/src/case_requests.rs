@@ -17,6 +17,7 @@ use crate::case_transform::{
 use protos::engine::case_request::Method;
 use protos::engine::{AppConfig, CaseRequest, CaseResponse, CaseStringResult, ToneCaseKind};
 
+/// Handles a `CaseRequest` and returns `None` when `method` or `ToneCase.kind` is unset.
 pub fn handle(request: &CaseRequest, config: &AppConfig) -> Option<CaseResponse> {
     let method = request.method.as_ref()?;
 

@@ -40,7 +40,7 @@ pub fn poj_num_syllable_ends_from_tl(record_tl: &str) -> (String, Vec<u32>) {
 }
 
 /// For each syllable of a record reading (the tokens of
-/// [`crate::tps::tl_syllable_tokens`], in order), whether the separator
+/// `crate::tps::tl_syllable_tokens`, in order), whether the separator
 /// in front of it is the khinsiann `--` (`kì--khí-lâi` → `[false, true,
 /// false]`). A single `-` or a space is a plain boundary; the first
 /// syllable is preceded by nothing unless the reading itself opens with
@@ -94,7 +94,9 @@ pub fn reading_opens_khinsiann(record_tl: &str) -> bool {
 /// syllable after the last one in `ends` (the partial-prefix path).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TypedSyllableWalk {
+    /// Typed byte offset immediately after each matched syllable (including any typed tone digit).
     pub ends: Vec<usize>,
+    /// Whether the entire typed input was consumed (either at a syllable boundary or mid-syllable).
     pub typed_consumed: bool,
 }
 
@@ -232,6 +234,7 @@ pub fn is_stop_coda(c: char) -> bool {
     matches!(c.to_ascii_lowercase(), 'p' | 't' | 'k' | 'h')
 }
 
+/// Splits a single syllable into `(toneless_base, tone_digit)`, stripping a combining tone mark or trailing digit `1..=9` (empty tone if unmarked).
 pub fn strip_tone_mark(text: &str) -> (String, String) {
     // Fast path: pure-ASCII input cannot carry combining marks. NFD/NFC are
     // no-ops on ASCII, so skip the allocation. This is the common case for
@@ -278,8 +281,8 @@ pub fn strip_tone_mark(text: &str) -> (String, String) {
 /// canonicalize POJ-shaped input into TL, for cross-system conversion
 /// (`rewrite_token`), or for the FST inventory build. Do NOT use for
 /// already-canonical TL **literal** user input: the spelling rules rewrite
-/// valid TL — e.g. they collapse the TL special nasal final `eng` [ɛŋ]
-/// (`docs/phonetics/taigi-phonetics-reference.md` §3.2.6) into `ing` [iŋ], so a
+/// valid TL — e.g. they collapse the TL special nasal final `eng` \[ɛŋ\]
+/// (`docs/phonetics/taigi-phonetics-reference.md` §3.2.6) into `ing` \[iŋ\], so a
 /// user typing `téng` would see `tíng`. The TL-literal search shadow uses
 /// [`TL_ENCODING_RULES`] (encoding only); the literal composing **display**
 /// places the tone mark directly on the typed letters via
@@ -332,7 +335,7 @@ pub fn normalize_to_tl(text: &str) -> String {
 /// [`NORMALIZE_TO_TL_RULES`] with the POJ→TL **spelling** fold
 /// (`ch`/`oa`/`oe`/`eng`/`ek`) and the `ou→oo` alias deliberately removed, so
 /// TL search input is taken **literally**: a real TL special final like `eng`
-/// [ɛŋ] is preserved (not collapsed to `ing` [iŋ]), and `toui` is not garbled
+/// \[ɛŋ\] is preserved (not collapsed to `ing` \[iŋ\]), and `toui` is not garbled
 /// to `tooi`. Consumed by `composing::shadow::canonicalize_poj_shadow` (the FST
 /// search shadow for TL / English / TPS) via the offset-aware
 /// `apply_normalize_with_offsets`. (The composing *display* path —
@@ -498,6 +501,7 @@ pub fn is_valid_syllable(token: &str) -> bool {
 /// `onn`/`oⁿ` as canonical, so `oonn` is an INPUT spelling only and never
 /// appears in a dictionary column.
 const NASAL_OO_CANONICAL_SPELLING: &str = "onn";
+/// Alternate ASCII spelling (`"oonn"`) for the nasal final /ɔ̃/ (POJ `o͘ⁿ`, canonical TL `"onn"`).
 pub const NASAL_OO_ALIAS_SPELLING: &str = "oonn";
 
 /// Rewrite ONE canonical syllable into the alternate nasal-`oo` spelling
