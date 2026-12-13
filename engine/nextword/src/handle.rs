@@ -24,7 +24,7 @@ use once_cell::sync::OnceCell;
 use protos::engine::{AppConfig, NextWordRequest, NextWordResponse};
 use std::sync::Mutex;
 
-/// Process-wide singleton wrapper around `Mutex<Engine>` and the last seen envelope generation.
+/// Synchronized handle wrapping `Mutex<Engine>` and the last seen envelope generation; use [`EngineHandle::instance`] for the process-wide singleton.
 pub struct EngineHandle {
     nextword: Mutex<Engine>,
     last_generation: Mutex<u64>,

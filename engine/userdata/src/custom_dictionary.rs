@@ -102,9 +102,9 @@ pub struct CustomDictionaryRow {
     /// Stable across edits so the side table can be replaced rather than
     /// accumulated — a UUID, because editing either column keeps identity.
     pub id: String,
-    /// Normalized display romanization (NFC, tone marks).
+    /// Romanization as given; persisted in Unicode NFC with tone marks (`stored_roman`).
     pub roman: String,
-    /// Hanji text (empty string when romanization-only).
+    /// Hanji text as given; empty when romanization-only once persisted (`stored_hanji`).
     pub hanji: String,
     /// Creation timestamp (`yyyy-MM-dd HH:mm:ss` UTC).
     pub created_at: String,

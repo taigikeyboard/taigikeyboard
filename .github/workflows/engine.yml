@@ -93,7 +93,9 @@ jobs:
 
       # Same gate as `make lint`, engine half; desktop-shared.yml runs the desktop half.
       - name: cargo clippy -D warnings (engine)
-        run: cargo clippy --manifest-path engine/Cargo.toml --workspace --all-targets --locked -- -D warnings
+        run: |
+          cargo clippy --manifest-path engine/Cargo.toml --workspace --all-targets --locked -- -D warnings
+          cargo clippy --manifest-path engine/Cargo.toml -p dispatch --features e2e-trace --lib --test e2e_trace --locked -- -D warnings
 
       # Same rustdoc gate as `make lint`; android-jni runs separately because it
       # shares `[lib] name = "rust_taigi"` with swift-ffi (see `make doc`).
@@ -103,6 +105,7 @@ jobs:
         run: |
           cargo doc --manifest-path engine/Cargo.toml --no-deps --workspace --exclude android-jni --locked
           cargo doc --manifest-path engine/Cargo.toml --no-deps -p android-jni --locked
+          cargo doc --manifest-path engine/Cargo.toml --no-deps -p dispatch --features e2e-trace --locked
 
       - name: cargo fmt --check (engine)
         run: cargo fmt --all --check --manifest-path engine/Cargo.toml

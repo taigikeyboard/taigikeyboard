@@ -55,7 +55,7 @@ pub enum ListContext {
     Cut,
 }
 
-/// Process-wide singleton wrapper around `Mutex<Engine>` and the last seen envelope generation.
+/// Synchronized handle wrapping `Mutex<Engine>` and the last seen envelope generation; use [`EngineHandle::instance`] for the process-wide singleton.
 pub struct EngineHandle {
     composing: Mutex<Engine>,
     // Only compared and stored; atomic so a stale read-only request can be

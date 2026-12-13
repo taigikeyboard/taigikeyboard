@@ -319,8 +319,10 @@ fmt:
 lint: lint-ps1 lint-rust-toolchain lint-swiftui-literals lint-agent-rule-paths lint-doc-paths lint-i18n lint-ci-tool-versions
 	for ws in $(RUST_WORKSPACES); do cargo fmt --all --check --manifest-path $$ws/Cargo.toml || exit 1; done
 	cargo clippy --manifest-path $(ENGINE)/Cargo.toml --workspace --all-targets --locked -- -D warnings
+	cargo clippy --manifest-path $(ENGINE)/Cargo.toml -p dispatch --features e2e-trace --lib --test e2e_trace --locked -- -D warnings
 	RUSTDOCFLAGS="-D warnings" cargo doc --manifest-path $(ENGINE)/Cargo.toml --no-deps --workspace --exclude android-jni --locked
 	RUSTDOCFLAGS="-D warnings" cargo doc --manifest-path $(ENGINE)/Cargo.toml --no-deps -p android-jni --locked
+	RUSTDOCFLAGS="-D warnings" cargo doc --manifest-path $(ENGINE)/Cargo.toml --no-deps -p dispatch --features e2e-trace --locked
 	cargo clippy --manifest-path desktop/Cargo.toml --workspace --exclude taigi-desktop-soak --all-targets --locked -- -D warnings
 	cargo clippy --manifest-path desktop/Cargo.toml -p taigi-desktop-soak --all-targets --locked -- -D warnings
 	cargo clippy --manifest-path macos/Cargo.toml --workspace --all-targets --locked -- -D warnings

@@ -24,7 +24,7 @@ impl LearningCapacity {
     /// Default number of written records between cap-enforcement checks.
     pub const DEFAULT_RECORDS_BETWEEN_CHECKS: usize = 100;
 
-    /// Creates a capacity policy for `table`, pruning `delete_batch` least-useful rows once count exceeds `max_rows`.
+    /// Creates a capacity policy for `table`: callers check [`Self::should_enforce`] every `records_between_checks` recorded rows and invoke [`Self::enforce`] to prune up to `delete_batch` least-useful rows when count exceeds `max_rows`.
     pub fn new(
         table: &'static str,
         max_rows: i64,

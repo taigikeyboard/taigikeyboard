@@ -414,6 +414,12 @@ def engine_commands(
             f"cargo clippy {manifest} {packages} --all-targets --locked -- -D warnings"
         )
     )
+    if select_dispatch_trace:
+        commands.append(
+            Command(
+                f"cargo clippy {manifest} -p dispatch --features e2e-trace --lib --test e2e_trace --locked -- -D warnings"
+            )
+        )
     # android-jni shares `[lib] name = "rust_taigi"` with swift-ffi, so
     # rustdoc must check it separately whenever android-jni is selected.
     doc_crates = [crate for crate in crates if crate != "android-jni"]
@@ -428,6 +434,12 @@ def engine_commands(
         commands.append(
             Command(
                 f'RUSTDOCFLAGS="-D warnings" cargo doc {manifest} --no-deps -p android-jni --locked'
+            )
+        )
+    if select_dispatch_trace:
+        commands.append(
+            Command(
+                f'RUSTDOCFLAGS="-D warnings" cargo doc {manifest} --no-deps -p dispatch --features e2e-trace --locked'
             )
         )
     commands.append(Command(f"cargo fmt --all --check {manifest}"))
