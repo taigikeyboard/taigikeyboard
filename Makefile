@@ -287,7 +287,8 @@ release-mobile:
 # Formatting & lint — apply across all stacks (`fmt`) or check (`lint`).
 # ---------------------------------------------------------------------------
 #   Rust    rustfmt over all six workspaces (fmt); clippy -D warnings over the
-#           engine, desktop-shared, macOS and web crates (lint). The Windows and
+#           engine, desktop-shared, macOS and web crates (lint); rustdoc -D
+#           warnings over the engine workspace (lint). The Windows and
 #           Linux workspaces are linted by `make windows-check` /
 #           `make linux-check`, which need their cross targets.
 #   Swift   SwiftFormat (Nick Lockwood) — config: .swiftformat (version: mise.toml).
@@ -318,6 +319,8 @@ fmt:
 lint: lint-ps1 lint-rust-toolchain lint-swiftui-literals lint-agent-rule-paths lint-doc-paths lint-i18n lint-ci-tool-versions
 	for ws in $(RUST_WORKSPACES); do cargo fmt --all --check --manifest-path $$ws/Cargo.toml || exit 1; done
 	cargo clippy --manifest-path $(ENGINE)/Cargo.toml --workspace --all-targets --locked -- -D warnings
+	RUSTDOCFLAGS="-D warnings" cargo doc --manifest-path $(ENGINE)/Cargo.toml --no-deps --workspace --exclude android-jni --locked
+	RUSTDOCFLAGS="-D warnings" cargo doc --manifest-path $(ENGINE)/Cargo.toml --no-deps -p android-jni --locked
 	cargo clippy --manifest-path desktop/Cargo.toml --workspace --exclude taigi-desktop-soak --all-targets --locked -- -D warnings
 	cargo clippy --manifest-path desktop/Cargo.toml -p taigi-desktop-soak --all-targets --locked -- -D warnings
 	cargo clippy --manifest-path macos/Cargo.toml --workspace --all-targets --locked -- -D warnings
@@ -429,7 +432,7 @@ help:
 	@echo ""
 	@echo "Quality and hooks"
 	@echo "  make fmt                Apply formatting: rustfmt (5 workspaces) + SwiftFormat + Spotless"
-	@echo "  make lint               Check it: rustfmt + clippy (engine, desktop, macos, web) + web typecheck/biome + SwiftFormat + SwiftUI literals + Spotless + i18n"
+	@echo "  make lint               Check it: rustfmt + clippy (engine, desktop, macos, web) + cargo doc (engine) + web typecheck/biome + SwiftFormat + SwiftUI literals + Spotless + i18n"
 	@echo "  make hooks              Activate the repo's git hooks in this clone (secret scan on commit)"
 	@echo "  make scan-secrets       Scan for credentials since the last clean full scan"
 	@echo "  make scan-secrets-full  Rescan the whole history and re-baseline .gitleaks-scanned"
