@@ -41,12 +41,19 @@ pub enum CustomDictionaryError {
     /// The dictionary already holds `limit` words and this would be one
     /// more. Editing an entry that is already there is never refused.
     #[error("custom dictionary is full (max {limit} entries)")]
-    CapacityReached { limit: usize },
+    CapacityReached {
+        /// Maximum number of entries allowed in the dictionary.
+        limit: usize,
+    },
     /// The engine could not derive the search keys. The row is not written:
     /// an entry with no side keys is visible in the list and unreachable
     /// from the keyboard, which is worse than a refusal.
     #[error("could not derive search keys for {roman}")]
-    SearchKeyDerivationFailed { roman: String },
+    SearchKeyDerivationFailed {
+        /// Romanization whose search keys could not be derived.
+        roman: String,
+    },
+    /// Underlying SQLite store failure.
     #[error(transparent)]
     Database(#[from] UserDataDatabaseError),
 }
@@ -61,7 +68,9 @@ impl From<rusqlite::Error> for CustomDictionaryError {
 /// and a rejected row all land in one bucket, as on iOS and Android.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct CustomDictionaryImportResult {
+    /// Entries newly inserted by the import.
     pub imported: usize,
+    /// Entries skipped because they were duplicates, invalid, or exceeded the cap.
     pub skipped: usize,
 }
 
@@ -69,7 +78,9 @@ pub struct CustomDictionaryImportResult {
 /// the same way (a file has no ids).
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct CustomDictionaryIdentity {
+    /// Stored romanization spelling.
     pub roman: String,
+    /// Stored Hanji spelling (empty for romanization-only entries).
     pub hanji: String,
 }
 
@@ -91,13 +102,18 @@ pub struct CustomDictionaryRow {
     /// Stable across edits so the side table can be replaced rather than
     /// accumulated — a UUID, because editing either column keeps identity.
     pub id: String,
+    /// Normalized display romanization (NFC, tone marks).
     pub roman: String,
+    /// Hanji text (empty string when romanization-only).
     pub hanji: String,
+    /// Creation timestamp (`yyyy-MM-dd HH:mm:ss` UTC).
     pub created_at: String,
+    /// Last-update timestamp (`yyyy-MM-dd HH:mm:ss` UTC).
     pub updated_at: String,
 }
 
 impl CustomDictionaryRow {
+    /// Creates a row with a freshly generated uppercase UUIDv4 identifier and current UTC timestamps.
     pub fn new(roman: &str, hanji: &str) -> Self {
         Self::with_id(
             &uuid::Uuid::new_v4().to_string().to_uppercase(),
@@ -106,6 +122,7 @@ impl CustomDictionaryRow {
         )
     }
 
+    /// Creates a row with an explicit `id` and current UTC timestamps.
     pub fn with_id(id: &str, roman: &str, hanji: &str) -> Self {
         let now = utc_timestamp_now();
         Self {
@@ -117,6 +134,7 @@ impl CustomDictionaryRow {
         }
     }
 
+    /// Returns this row's `(roman, hanji)` import-dedup identity.
     pub fn identity(&self) -> CustomDictionaryIdentity {
         CustomDictionaryIdentity {
             roman: self.roman.clone(),
@@ -173,14 +191,17 @@ impl CustomDictionaryStore {
         }
     }
 
+    /// True once the database file is open and its schema has been applied.
     pub fn is_ready(&self) -> bool {
         self.database.is_ready()
     }
 
+    /// Enqueues opening the database and applying its schema on the background worker.
     pub fn open(&self) {
         self.database.open();
     }
 
+    /// Opens the database synchronously, blocking until the schema is ready.
     pub fn open_blocking(&self) {
         self.database.open_blocking();
     }
@@ -384,6 +405,7 @@ impl CustomDictionaryStore {
         })
     }
 
+    /// Returns the total number of custom-dictionary entries stored.
     pub fn count(&self) -> Result<usize, CustomDictionaryError> {
         self.database
             .perform::<_, CustomDictionaryError>(|connection| Ok(entry_count(connection)?))

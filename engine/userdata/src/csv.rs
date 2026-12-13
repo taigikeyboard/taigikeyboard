@@ -58,14 +58,22 @@ impl UserDataCSV {
 pub enum CustomDictionaryCSVError {
     /// Bigger than `MAX_FILE_SIZE_BYTES`. Checked before the file is read.
     #[error("file is larger than {} MB", .limit_bytes / (1024 * 1024))]
-    FileTooLarge { limit_bytes: u64 },
+    FileTooLarge {
+        /// Maximum permitted CSV byte length.
+        limit_bytes: u64,
+    },
+    /// Input bytes were not valid UTF-8.
     #[error("file is not UTF-8 text")]
     NotUtf8,
     /// Content but not one usable row — a wrong-format file, worth saying so.
     #[error("no usable rows in the file")]
     NoUsableRows,
+    /// File contained more entries than `limit`.
     #[error("file holds more than {limit} entries")]
-    TooManyRows { limit: usize },
+    TooManyRows {
+        /// Maximum number of entries allowed.
+        limit: usize,
+    },
 }
 
 /// The `roman,hanji` CSV the Custom Dictionary page reads and writes.
@@ -75,6 +83,7 @@ impl CustomDictionaryCSV {
     /// Largest CSV file an import accepts (5 MiB).
     pub const MAX_FILE_SIZE_BYTES: u64 = 5 * 1024 * 1024;
 
+    /// Encodes `rows` as LF-delimited `roman,hanji` CSV lines with RFC 4180 field escaping.
     pub fn encode(rows: &[CustomDictionaryRow]) -> String {
         rows.iter()
             .map(|row| {

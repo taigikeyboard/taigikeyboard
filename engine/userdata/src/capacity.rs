@@ -21,8 +21,10 @@ pub struct LearningCapacity {
 }
 
 impl LearningCapacity {
+    /// Default number of written records between cap-enforcement checks.
     pub const DEFAULT_RECORDS_BETWEEN_CHECKS: usize = 100;
 
+    /// Creates a capacity policy for `table`, pruning `delete_batch` least-useful rows once count exceeds `max_rows`.
     pub fn new(
         table: &'static str,
         max_rows: i64,

@@ -3,10 +3,13 @@
 
 use std::path::{Path, PathBuf};
 
-/// Every platform's file names for the four stores.
+/// File name for the user word-frequency database.
 pub const FREQUENCY_FILE: &str = "user_frequency.db";
+/// File name for the user bigram-association database.
 pub const ASSOCIATION_FILE: &str = "user_association.db";
+/// File name for the user custom-dictionary database.
 pub const CUSTOM_DICTIONARY_FILE: &str = "custom_dictionary.db";
+/// File name for the user learned-phrases database.
 pub const LEARNED_PHRASES_FILE: &str = "learned_phrases.db";
 /// All four, for a platform that moves the files itself (the web).
 pub const USER_DATA_FILES: [&str; 4] = [
@@ -21,9 +24,13 @@ pub const USER_DATA_FILES: [&str; 4] = [
 /// always lived in `filesDir` beside the others' `databases/`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct UserDataPaths {
+    /// Path to `user_frequency.db`.
     pub frequency: PathBuf,
+    /// Path to `user_association.db`.
     pub association: PathBuf,
+    /// Path to `custom_dictionary.db`.
     pub custom_dictionary: PathBuf,
+    /// Path to `learned_phrases.db`.
     pub learned_phrases: PathBuf,
 }
 

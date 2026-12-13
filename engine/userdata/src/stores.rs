@@ -23,9 +23,13 @@ pub fn derive_custom_search_keys(roman: &str) -> Option<Vec<CustomSearchKey>> {
 /// different capacity policies, very different write rates, and a user
 /// clearing one kind of data keeps the others.
 pub struct UserDataStores {
+    /// Store tracking committed candidate pick counts.
     pub frequency: Arc<UserFrequencyStore>,
+    /// Store tracking committed `previous -> next` word bigrams.
     pub association: Arc<UserAssociationStore>,
+    /// Store holding user-added dictionary entries and search keys.
     pub custom_dictionary: Arc<CustomDictionaryStore>,
+    /// Store holding multi-segment phrases learned from final commits.
     pub learned_phrases: Arc<LearnedPhraseStore>,
 }
 

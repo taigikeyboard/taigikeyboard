@@ -38,10 +38,13 @@ pub(crate) const LEARNING_TABLE: crate::learning_records::Table = crate::learnin
 /// One learned frequency row, as the store hands it over.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FrequencyRow {
+    /// Committed display word (Hanji when present, otherwise romanization).
     pub word: String,
+    /// Canonical TL reading for `word` (empty when unkeyed / legacy).
     pub tl: String,
     /// Every pick, abbreviation picks included.
     pub count: i64,
+    /// Last-used timestamp in Unix epoch milliseconds (`0` when absent).
     pub last_used_ms: i64,
     /// The picks of [`count`](Self::count) made through a whole-buffer
     /// abbreviation. Rows from before the split hold 0: every earlier pick
@@ -54,7 +57,9 @@ pub struct FrequencyRow {
 /// One `.taigi` frequency row to merge ([`UserFrequencyStore::import_merge`]).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FrequencyImportRow {
+    /// Committed display word (Hanji when present, otherwise romanization).
     pub word: String,
+    /// Canonical TL reading for `word` (empty when unkeyed / legacy).
     pub tl: String,
     /// Every pick, abbreviation picks included; at least 1.
     pub count: i64,
@@ -106,14 +111,17 @@ impl UserFrequencyStore {
         }
     }
 
+    /// True once the database file is open and its schema has been applied.
     pub fn is_ready(&self) -> bool {
         self.database.is_ready()
     }
 
+    /// Enqueues opening the database and applying its schema on the background worker.
     pub fn open(&self) {
         self.database.open();
     }
 
+    /// Opens the database synchronously, blocking until the schema is ready.
     pub fn open_blocking(&self) {
         self.database.open_blocking();
     }

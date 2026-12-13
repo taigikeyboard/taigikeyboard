@@ -45,8 +45,11 @@ pub(crate) const LEARNING_TABLE: crate::learning_records::Table = crate::learnin
 /// One learned phrase with its count, as a fetch reads it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct LearnedPhraseRow {
+    /// Stored Hanji text of the learned phrase.
     pub hanji: String,
+    /// Canonical TL reading of the learned phrase.
     pub canonical_tl: String,
+    /// Number of times this phrase was committed.
     pub learn_count: i64,
 }
 
@@ -93,14 +96,17 @@ impl LearnedPhraseStore {
         }
     }
 
+    /// True once the database file is open and its schema has been applied.
     pub fn is_ready(&self) -> bool {
         self.database.is_ready()
     }
 
+    /// Enqueues opening the database and applying its schema on the background worker.
     pub fn open(&self) {
         self.database.open();
     }
 
+    /// Opens the database synchronously, blocking until the schema is ready.
     pub fn open_blocking(&self) {
         self.database.open_blocking();
     }

@@ -112,10 +112,13 @@ fn is_zero(value: &i64) -> bool {
 /// Why a backup could not be restored.
 #[derive(Debug, PartialEq, Eq, thiserror::Error)]
 pub enum BackupError {
+    /// Backup bytes could not be parsed as a valid `.taigi` JSON envelope.
     #[error("not a .taigi backup: {0}")]
     Unreadable(String),
+    /// Backup declared a schema `version` outside the supported range.
     #[error("unsupported backup version {0}")]
     UnsupportedVersion(i64),
+    /// Underlying store read, write, or serialization error.
     #[error("{0}")]
     Store(String),
 }
@@ -127,9 +130,13 @@ fn store_error(error: impl Display) -> BackupError {
 /// What a restore merged, per store.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct BackupImported {
+    /// Number of custom-dictionary entries merged.
     pub custom_dictionary: usize,
+    /// Number of word-frequency rows merged.
     pub frequency: usize,
+    /// Number of bigram association pairs merged.
     pub association: usize,
+    /// Number of learned-phrase rows merged.
     pub learned_phrases: usize,
 }
 
