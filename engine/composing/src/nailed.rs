@@ -18,34 +18,37 @@ use protos::engine::AppConfig;
 /// span-local fetch distinguish e.g. `tsua` → 紙(1) vs 珠仔(2).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct NailedSegment {
-    // Formatted for the current display mode (swap / TPS / both-scripts); a hard finalize writes
-    // the whole region at once.
+    /// Formatted for the current display mode (swap / TPS / both-scripts); a hard finalize writes
+    /// the whole region at once.
     pub display_text: String,
-    // Canonical dictionary key (`hanji.unwrap_or(roman)`). The backspace-pop NextWord
-    // last-selected fix reads this so association learning stays display-mode independent
-    // (v3.5.8 Phase 9 Bug 1, Option A). Equals `display_text` when not swapped.
+    /// Canonical dictionary key (`hanji.unwrap_or(roman)`). The backspace-pop NextWord
+    /// last-selected fix reads this so association learning stays display-mode independent
+    /// (v3.5.8 Phase 9 Bug 1, Option A). Equals `display_text` when not swapped.
     pub canonical_text: String,
+    /// Raw input slice typed for this nailed segment.
     pub raw_text: String,
-    // v3.6.1 R2 — canonical TL romanization of the committed candidate
-    // (the chosen `CandidateMessage.canonical_tl`). The NextWord
-    // `WordSelected` `roman` (terminal or `preceding`) is built from
-    // this (so the learned `prev_tl` / `next_tl` matches a normal
-    // candidate commit), falling back to `raw_text` when empty (a picked
-    // candidate with no canonical TL: TPS-OOV, hanji-absent). Kept SEPARATE from `raw_text`,
-    // which stays the authority for span / unnail mechanics (Codex
-    // pre-impl 2026-06-03 SHOULD).
+    /// v3.6.1 R2 — canonical TL romanization of the committed candidate
+    /// (the chosen `CandidateMessage.canonical_tl`). The NextWord
+    /// `WordSelected` `roman` (terminal or `preceding`) is built from
+    /// this (so the learned `prev_tl` / `next_tl` matches a normal
+    /// candidate commit), falling back to `raw_text` when empty (a picked
+    /// candidate with no canonical TL: TPS-OOV, hanji-absent). Kept SEPARATE from `raw_text`,
+    /// which stays the authority for span / unnail mechanics (Codex
+    /// pre-impl 2026-06-03 SHOULD).
     pub association_tl: String,
-    // Learned phrases (§50) — the chosen `CandidateMessage.hanji`, present
-    // only when the platform picked a hanji-bearing candidate (any output
-    // script). `None` for a hanji-less pick; the final
-    // commit learns the composition only when every nailed segment has one.
+    /// Learned phrases (§50) — the chosen `CandidateMessage.hanji`, present
+    /// only when the platform picked a hanji-bearing candidate (any output
+    /// script). `None` for a hanji-less pick; the final
+    /// commit learns the composition only when every nailed segment has one.
     pub hanji: Option<String>,
+    /// Byte offsets `(start, end)` in the original raw buffer for this segment.
     pub raw_span: (usize, usize),
+    /// Number of syllables represented by this nailed segment.
     pub syllable_count: u8,
-    // Whether the user picked this segment from the list. A Hanji conversion's
-    // pick nails the words before it as shown (`roadmap` H4), not picked: such
-    // a segment records no usage, keeps the composition from teaching a §50
-    // phrase, and is never one end of a next-word pair (B4, H7).
+    /// Whether the user picked this segment from the list. A Hanji conversion's
+    /// pick nails the words before it as shown (`roadmap` H4), not picked: such
+    /// a segment records no usage, keeps the composition from teaching a §50
+    /// phrase, and is never one end of a next-word pair (B4, H7).
     pub is_picked: bool,
 }
 
