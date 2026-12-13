@@ -20,7 +20,7 @@ pub fn stored_roman_mode(roman: &str, mode: InputMode) -> InputMode {
 /// (ⁿ U+207F / ᴺ U+1D3A → `nn`), then drops every tone diacritic, ASCII
 /// digit, hyphen, and space.
 ///
-/// Reuses [`derivation::derive_notone`] (the custom-dictionary `notone`
+/// Reuses `crate::derivation::derive_notone` (the custom-dictionary `notone`
 /// derivation) verbatim so the two never drift — both want exactly
 /// "strip everything that is not a base spelling letter". Used by
 /// `nextword::filter` to recognize that a continuous-input raw next_tl

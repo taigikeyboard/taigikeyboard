@@ -65,7 +65,7 @@ impl KeyFamily {
     /// The prefix-qualified lookup key for raw user input (`tl:gua2`,
     /// `tps:ㄍㄨㄚˋ`). TL / POJ run through [`normalize_input`] so diacritic
     /// and numeric tone forms meet the same stored key; TPS keeps Bopomofo
-    /// literal ([`tps_key_body`]).
+    /// literal (`tps_key_body`).
     pub fn search_key(self, input: &str) -> String {
         let body = match self {
             Self::Tl | Self::Poj => normalize_input(input),

@@ -9,7 +9,7 @@
 //! syllable inventory) and so it is resolved here in dispatch outside
 //! the pure transition table; it changes no composing state
 //! ([`ListedAbbreviations`]). After v3.5.9 A2 the candidate-assembly
-//! 6-step seam lives in [`crate::continuous::assemble_candidates`];
+//! 6-step seam lives in `crate::continuous::assemble_candidates`;
 //! the listing around it (phase / hanji guards, the §34 literal) lives in
 //! `continuous::listing`; dispatch only handles the proto → domain hoists
 //! (`mode`, the source filter from `AppConfig.dictionary_sources`) and wire

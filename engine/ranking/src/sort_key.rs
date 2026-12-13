@@ -33,7 +33,7 @@ thread_local! {
 }
 
 /// Install a comparison order for this thread. `fields` is a permutation of
-/// [`SORT_FIELDS`]. Returns `false` and keeps the current order when it is
+/// `SORT_FIELDS`. Returns `false` and keeps the current order when it is
 /// not. Official input methods never call this.
 pub fn set_dev_sort_order(fields: &[&str]) -> bool {
     let Some(order) = order_from_names(fields) else {
@@ -43,7 +43,7 @@ pub fn set_dev_sort_order(fields: &[&str]) -> bool {
     true
 }
 
-/// Restore this thread to [`SORT_FIELDS`].
+/// Restore this thread to `SORT_FIELDS`.
 pub fn reset_dev_sort_order() {
     DEV_SORT_ORDER.with(|cell| cell.set([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]));
 }
@@ -303,7 +303,7 @@ impl CandidateSortKey {
 
     /// The first dimension on which `self` sorts ahead of `other`, in the
     /// order this thread is comparing ([`set_dev_sort_order`], or
-    /// [`SORT_FIELDS`]). Equal keys answer `stable_idx`.
+    /// `SORT_FIELDS`). Equal keys answer `stable_idx`.
     pub fn deciding_field(&self, other: &Self) -> &'static str {
         for dim in active_order() {
             if self.cmp_dim(other, dim) != Ordering::Equal {

@@ -123,7 +123,7 @@ fn trie_key_unicode_form(text: &str) -> String {
 /// search keys and `external_lookup::digit_tone_form` (the
 /// `ExternalLookupDigitForm` op behind the lookup URLs).
 ///
-/// Distinct from [`trie_key_unicode_form`] — see module-level docs.
+/// Distinct from `trie_key_unicode_form` — see module-level docs.
 pub fn taigi_unicode_base_form(input: &str) -> String {
     let with_nasal = input.replace(['\u{207f}', '\u{1d3a}'], "nn");
     let decomposed: String = with_nasal.nfd().collect();

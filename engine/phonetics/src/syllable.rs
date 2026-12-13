@@ -40,7 +40,7 @@ pub fn poj_num_syllable_ends_from_tl(record_tl: &str) -> (String, Vec<u32>) {
 }
 
 /// For each syllable of a record reading (the tokens of
-/// [`crate::tps::tl_syllable_tokens`], in order), whether the separator
+/// `crate::tps::tl_syllable_tokens`, in order), whether the separator
 /// in front of it is the khinsiann `--` (`kì--khí-lâi` → `[false, true,
 /// false]`). A single `-` or a space is a plain boundary; the first
 /// syllable is preceded by nothing unless the reading itself opens with
@@ -278,8 +278,8 @@ pub fn strip_tone_mark(text: &str) -> (String, String) {
 /// canonicalize POJ-shaped input into TL, for cross-system conversion
 /// (`rewrite_token`), or for the FST inventory build. Do NOT use for
 /// already-canonical TL **literal** user input: the spelling rules rewrite
-/// valid TL — e.g. they collapse the TL special nasal final `eng` [ɛŋ]
-/// (`docs/phonetics/taigi-phonetics-reference.md` §3.2.6) into `ing` [iŋ], so a
+/// valid TL — e.g. they collapse the TL special nasal final `eng` \[ɛŋ\]
+/// (`docs/phonetics/taigi-phonetics-reference.md` §3.2.6) into `ing` \[iŋ\], so a
 /// user typing `téng` would see `tíng`. The TL-literal search shadow uses
 /// [`TL_ENCODING_RULES`] (encoding only); the literal composing **display**
 /// places the tone mark directly on the typed letters via
@@ -332,7 +332,7 @@ pub fn normalize_to_tl(text: &str) -> String {
 /// [`NORMALIZE_TO_TL_RULES`] with the POJ→TL **spelling** fold
 /// (`ch`/`oa`/`oe`/`eng`/`ek`) and the `ou→oo` alias deliberately removed, so
 /// TL search input is taken **literally**: a real TL special final like `eng`
-/// [ɛŋ] is preserved (not collapsed to `ing` [iŋ]), and `toui` is not garbled
+/// \[ɛŋ\] is preserved (not collapsed to `ing` \[iŋ\]), and `toui` is not garbled
 /// to `tooi`. Consumed by `composing::shadow::canonicalize_poj_shadow` (the FST
 /// search shadow for TL / English / TPS) via the offset-aware
 /// `apply_normalize_with_offsets`. (The composing *display* path —

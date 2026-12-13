@@ -130,10 +130,8 @@ impl TonePin {
     /// applies for the identity key. TPS mode's identity fold leaves the
     /// Latin roman as stored, so there the pin reads the same
     /// [`phonetics::api::custom_tps_reading`] the TPS search keys and
-    /// [`custom_reach`] are derived from. The fold is skipped when nothing
+    /// `custom_reach` are derived from. The fold is skipped when nothing
     /// is pinned, including for a stored roman opening with `--`.
-    ///
-    /// [`custom_reach`]: super::reach::custom_reach
     pub fn admits_custom(&self, roman: &str, mode: phonetics::InputMode) -> bool {
         if matches!(self, TonePin::None) {
             return true;

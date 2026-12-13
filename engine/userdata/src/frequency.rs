@@ -169,7 +169,7 @@ impl UserFrequencyStore {
     /// abbreviation picks on either side, the larger count — and the later
     /// use, so the walker's decay reads the same history it read on the
     /// device that wrote the file. `last_used` is the file's text, stored
-    /// through [`RESTORED_TIMESTAMP_SQL`] — empty (a backup before version 4)
+    /// through `RESTORED_TIMESTAMP_SQL` — empty (a backup before version 4)
     /// counts as used now. `abbrev_count` is clamped to `0..=count` first (a
     /// hand-edited file). `abbrev_last_used` is read the same way as
     /// `last_used`, the later of the two kept, only for a row with
@@ -223,7 +223,7 @@ impl UserFrequencyStore {
 
     /// Every learned row for any of `words`, or `None` when the store could
     /// not be read. Any number of words: they are bound
-    /// [`WORDS_PER_QUERY`] at a time, one read.
+    /// `WORDS_PER_QUERY` at a time, one read.
     pub fn rows_for_words(&self, words: &[String]) -> Option<Vec<FrequencyRow>> {
         if words.is_empty() {
             return Some(Vec::new());

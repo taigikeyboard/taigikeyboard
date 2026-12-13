@@ -140,7 +140,7 @@ impl UserAssociationStore {
 
     /// Merges a backup's `(pair, count, last_used)` rows: a pair already
     /// stored keeps the larger count and the later use. `last_used` is the
-    /// file's text, stored through [`RESTORED_TIMESTAMP_SQL`] — empty (a
+    /// file's text, stored through `RESTORED_TIMESTAMP_SQL` — empty (a
     /// backup before version 4) counts as used now. One transaction, then
     /// the cap. Answers how many pairs were merged.
     pub fn import_merge(

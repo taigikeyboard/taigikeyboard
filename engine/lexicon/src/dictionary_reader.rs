@@ -164,7 +164,7 @@ pub struct Filter {
     /// Per-source enable bitmask (12 bits, low-order = source bit).
     pub enabled_mask: u16,
     /// Enabled kautian subcollections — 13-bit mask, SAME layout as the record
-    /// subtag (main | accent[10] | name | alt_reading).
+    /// subtag (`main | accent[10] | name | alt_reading`).
     pub kautian_subcoll_mask: u16,
 }
 

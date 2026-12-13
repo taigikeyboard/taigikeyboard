@@ -100,7 +100,7 @@ impl FrequencyData {
         decayed_user_weight_delta(count, now_ms, self.abbrev_last_used_ms)
     }
 
-    /// [`abbreviation_weight`](Self::abbreviation_weight) for an
+    /// `Self::abbreviation_weight` for an
     /// abbreviation hit, [`user_weight`](Self::user_weight) otherwise.
     pub fn weight_for(&self, abbreviation: bool, now_ms: i64) -> f64 {
         if abbreviation {
@@ -115,9 +115,9 @@ impl FrequencyData {
 /// `(display_text, canonical_tl)` PAIR identity (Core Principle #6;
 /// v3.6.1 R5). `display_text` = `hanji` if non-empty else `roman` (same
 /// key the platform writes to `user_frequency.db` on commit and the
-/// Continuous-input [`RawCandidate::display_text`] carries);
+/// Continuous-input `RawCandidate::display_text` carries);
 /// `canonical_tl` = the candidate's canonical-TL reading
-/// ([`RawCandidate::canonical_tl`], snapshotted before the POJ-render
+/// (`RawCandidate::canonical_tl`, snapshotted before the POJ-render
 /// pass). One `display_text` (e.g. 重) holds one bucket PER reading so
 /// Polyphonic characters (重/tîng vs 重/tāng) keep separate counts.
 ///

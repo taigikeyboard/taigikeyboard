@@ -31,7 +31,7 @@ pub fn tl_display_to_poj_display(text: &str) -> String {
 }
 
 /// A dictionary or learned word's Hanji as the candidate strip shows it: the
-/// khinsiann marks when `khinsiann` is on ([`render_hanji_khinsiann`]), its TL
+/// khinsiann marks when `khinsiann` is on ([`render_hanji_khinsiann`](crate::api::render_hanji_khinsiann)), its TL
 /// runs in POJ when `poj_roman` is on ([`tl_roman_in_hanji_to_poj`]). Neither
 /// changes the syllable count, so the order does not matter. Borrows when
 /// nothing changes.

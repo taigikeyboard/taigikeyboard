@@ -26,7 +26,7 @@ use thiserror::Error;
 /// `EngineState` so replacing the phase can never leave a stale offset.
 ///
 /// `conversion` is the Hanji conversion of the pending `raw`
-/// ([`crate::conversion`]), kept beside it for the same reason. Only a
+/// (`crate::conversion`), kept beside it for the same reason. Only a
 /// mutation whose `AppConfig` asks for one (`hanji_conversion`) on a TPS
 /// buffer stores it, so every TL / POJ and mobile composition carries `None`.
 /// A request that does not ask for it is shown the glyphs even while the
@@ -93,7 +93,7 @@ pub struct Usage {
 
 /// What a `FetchAtPos` list was built from: the pending tail, the segments
 /// nailed before it and where the list starts
-/// ([`crate::conversion::word_list_start`]). Not the whole [`Phase`]: the
+/// (`crate::conversion::word_list_start`). Not the whole [`Phase`]: the
 /// caret moves without a refetch (desktop `MoveCaret` keeps the list on
 /// screen), and it only changes what is listed through `word_list_start`
 /// — never outside a conversion, at every word boundary under one.
@@ -547,11 +547,11 @@ impl Engine {
     }
 
     /// What a `FetchAtPos` ranks against (`PendingSnapshot`): the text it
-    /// lists ([`crate::WordListStart::listed`] — part of the pending tail, or
+    /// lists (`crate::WordListStart::listed` — part of the pending tail, or
     /// the last nailed segment's raw text followed by the tail) and the word
     /// that text follows — the converted word ending where it starts, else the
     /// segment nailed before it — when that is a word
-    /// ([`NailedSegment::context_word`]). With no segment before it, the list
+    /// (`NailedSegment::context_word`). With no segment before it, the list
     /// starts the composition and follows the committed context (§56);
     /// anything else before it — glyphs — cuts the context.
     pub fn pending_snapshot(&self, config: &AppConfig) -> PendingSnapshot {

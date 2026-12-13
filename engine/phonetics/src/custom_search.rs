@@ -199,7 +199,7 @@ pub fn derive_custom_query_key(input: &str, input_mode: &str) -> Option<CustomSe
 /// `mode`'s family equals, matched whole, never as a prefix. A TPS body
 /// (`ㄉㄢㄙㆩ`) is already the fused toneless face the write side stores
 /// (`tps_notone_from_tl`, plus its ㄜ→ㄛ variant row); a TL / POJ body
-/// (`mtsaiiann`, `chiah`) folds through the same [`derive_notone`] the write
+/// (`mtsaiiann`, `chiah`) folds through the same `derive_notone` the write
 /// side's `tl:` / `poj:` `notone` keys do. English reads as TL, as
 /// [`derive_custom_query_key`] does.
 pub fn toneless_edge_key(body: &str, mode: InputMode) -> CustomSearchKey {

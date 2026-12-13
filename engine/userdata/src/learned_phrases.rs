@@ -142,7 +142,7 @@ impl LearnedPhraseStore {
     /// Merges a backup's `(hanji, canonical TL, learn_count, updated_at)`
     /// rows: a pair already stored keeps the larger count and the later
     /// touch; `updated_at` is the file's text, stored through
-    /// [`RESTORED_TIMESTAMP_SQL`]. Unlike [`learn_phrase`](Self::learn_phrase)
+    /// `RESTORED_TIMESTAMP_SQL`. Unlike [`learn_phrase`](Self::learn_phrase)
     /// every row writes its keys (`OR IGNORE` absorbs the ones a stored row
     /// already has) — a restored count is rarely 1 — and the cap is enforced
     /// once, after the batch. Rows whose Hanji or reading is empty, or whose
@@ -198,7 +198,7 @@ impl LearnedPhraseStore {
     }
 
     /// Rebuilds every phrase's search keys once when the file predates the
-    /// current derivation (`user_version` below [`SCHEMA_VERSION`]), then
+    /// current derivation (`user_version` below `SCHEMA_VERSION`), then
     /// stamps it. Every file this store ever opened is at most v2, so the
     /// stamp reaches each one — a native store's included, which the open
     /// marks taken over without re-deriving. The keys are derived outside the

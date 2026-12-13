@@ -177,7 +177,7 @@ pub(crate) fn is_zhuyin(text: &str) -> bool {
 
 /// True when `ch` lies in the Bopomofo (U+3100–U+312F) or Bopomofo
 /// Extended (U+31A0–U+31BF) block — the same range `ZHUYIN_RE` scans.
-/// Single-`char` companion to [`is_zhuyin`] for callers that walk a
+/// Single-`char` companion to `is_zhuyin` for callers that walk a
 /// stream char-by-char (the composing TPS syllabifier) and must not
 /// allocate a `&str` per code point.
 pub fn is_tps_char(ch: char) -> bool {
@@ -211,7 +211,7 @@ pub fn is_tps_tone_mark(ch: char) -> bool {
 }
 
 /// The numeric tone a standalone TPS tone mark writes (`ˋ` → `'2'`, `˙` /
-/// `U+0307` → `'8'`), read back from [`ZHUYIN_TONES`]; `None` for any other
+/// `U+0307` → `'8'`), read back from `ZHUYIN_TONES`; `None` for any other
 /// char. Only a row encoding the mark alone matches — the coda-carrying
 /// `p4` / `p8` rows hold a final plus a mark, and tone 1's space is a
 /// separator, not a mark.
@@ -246,7 +246,7 @@ pub fn fold_tps_glyph_alias(ch: char) -> char {
 /// [`fold_tps_glyph_alias`], plus the tone-8 dot — platform keyboards type
 /// the standalone modifier-letter dot `U+02D9` (˙), but the build pipeline
 /// stores tone-8 as the combining dot above `U+0307` in every `tps:<tps_num>`
-/// FST key (see [`ZHUYIN_TONES`] vs [`ZHUYIN_TONES_ENCODE_SAFE`]), so map
+/// FST key (see `ZHUYIN_TONES` vs `ZHUYIN_TONES_ENCODE_SAFE`), so map
 /// `U+02D9 → U+0307`. Every other char (including the already-combining
 /// `U+0307`) passes through.
 ///
@@ -438,7 +438,7 @@ fn tps_notone_from_numeric_token(numeric_token: &str) -> String {
 /// answers "which syllable does each close end on, and what is its tone".
 ///
 /// Accepts the C-3a or→er dialect variant of the accumulated prefix for
-/// the same reason [`matches_continuous_tps_toneless_key`] does: a user
+/// the same reason `matches_continuous_tps_toneless_key` does: a user
 /// typing the ㄛ form reaches the row through `tps_notone_var`, so a
 /// primary-only comparison would reject a legitimate hit.
 pub fn tps_notone_boundary_tones(

@@ -108,7 +108,7 @@ impl PrefixIndex {
     /// (`create_fst.py`), so a `tl:` / `poj:` / `tps:` range only ever
     /// holds phonetic readings — no per-key exclusion is needed to keep the
     /// short single-syllable keys from being starved out of the cap. See
-    /// [`Self::collect_shortest_first`] for the walk.
+    /// `Self::collect_shortest_first` for the walk.
     pub fn lookup_prefix_shortest_first(&self, prefix: &str, cap: usize) -> Vec<u32> {
         if prefix.is_empty() || cap == 0 {
             return Vec::new();

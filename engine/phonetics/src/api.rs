@@ -96,9 +96,9 @@ pub fn contains_tps(text: &str) -> bool {
 /// (the platforms' `joined(separator: " ")` / `joinToString(" ")`); a
 /// continuous pick's words are space-joined, so `-` alone is not a boundary.
 /// A neutral-tone `--` marks every later syllable of its word with
-/// [`crate::tps::TPS_NEUTRAL_MARK`] `˙` (reference §5.5; scope as
+/// `crate::tps::TPS_NEUTRAL_MARK` `˙` (reference §5.5; scope as
 /// [`crate::khinsiann::render_hanji_khinsiann`]), so words are split before
-/// [`crate::tps::tl_syllable_tokens`] drops the `--`.
+/// `crate::tps::tl_syllable_tokens` drops the `--`.
 pub fn tl_numeric_to_tps(text: &str, or_maps_to_er: bool) -> String {
     let mut syllables = Vec::new();
     for word in text.split([' ', '\t']) {
@@ -149,7 +149,7 @@ pub fn is_nasal_marker(c: char) -> bool {
 /// the POJ nasal. Attached to a syllable they are harmless — the syllable
 /// already brought its own base letter — but alone they are a diacritic.
 ///
-/// Distinct from [`is_letter_like`], which asks whether a character *carries*
+/// Distinct from `is_letter_like`, which asks whether a character *carries*
 /// case or a diacritic and so counts a bare nasal in; this asks whether a
 /// character could stand in a word, and a bare nasal cannot.
 pub fn is_word_material(c: char) -> bool {
