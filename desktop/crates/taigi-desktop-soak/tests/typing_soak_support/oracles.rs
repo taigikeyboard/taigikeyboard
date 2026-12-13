@@ -1,4 +1,4 @@
-//! Metamorphic equivalence oracles, long-horizon learning drift probes,
+//! Metamorphic equivalence oracles, typing soak learning drift probes,
 //! learning monotonicity checks, and corpus reachability / behavioral surprise
 //! detectors.
 
@@ -146,7 +146,7 @@ pub fn diff_probe_snapshots(
                     sentence_hanji: String::new(),
                     sentence_tailo: reading.clone(),
                     detail: format!(
-                        "probe {reading:?} rank-1 shifted from {base_top:?} to {new_top:?} after long-horizon episode #{episode_id}"
+                        "probe {reading:?} rank-1 shifted from {base_top:?} to {new_top:?} after soak episode #{episode_id}"
                     ),
                 });
             }

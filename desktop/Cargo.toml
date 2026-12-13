@@ -18,6 +18,7 @@ members = [
     "crates/taigi-desktop-core",
     "crates/taigi-desktop-storage",
     "crates/taigi-desktop-update",
+    "crates/taigi-desktop-soak",
 ]
 
 [workspace.package]
@@ -34,10 +35,14 @@ publish = false
 # Engine crates, by path. `dispatch` is the one entry point a desktop shell
 # calls; `protos` gives the prost types the envelope is built from.
 # `default-features = false`: no user-data stores (SQLite) in `taigi-desktop-core`
-# by default; the settings windows and the Windows TIP turn on its `user-data`
-# feature, `taigi-linux-core` keeps its own `dispatch` edge.
+# by default; the settings windows, the Windows TIP, and `taigi-desktop-soak`'s
+# `[dev-dependencies]` turn on its `user-data` feature, while `taigi-linux-core`
+# keeps its own `dispatch` edge.
 dispatch = { path = "../engine/dispatch", default-features = false }
 protos = { path = "../engine/protos" }
+# Test-only edge: the corpus encoders spell TL as POJ / TPS through the
+# engine's native converters (no wire op since 2026-11-23).
+phonetics = { path = "../engine/phonetics" }
 prost = "0.14"
 log = "0.4"
 serde = { version = "1", features = ["derive"] }
@@ -56,6 +61,7 @@ tempfile = "3"
 ureq = { version = "3", default-features = false, features = ["native-tls"] }
 
 taigi-desktop-core = { path = "crates/taigi-desktop-core" }
+taigi-desktop-storage = { path = "crates/taigi-desktop-storage" }
 taigi-desktop-update = { path = "crates/taigi-desktop-update" }
 
 [workspace.lints.rust]

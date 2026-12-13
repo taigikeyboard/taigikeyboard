@@ -1,5 +1,5 @@
 //! Structured JSON + Markdown report writer and latency percentile tracker for
-//! long-horizon simulation runs.
+//! typing soak runs.
 
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
@@ -59,7 +59,7 @@ pub struct BugReproRecord {
 }
 
 #[derive(Clone, Debug, Serialize)]
-pub struct MarathonReport {
+pub struct SoakReport {
     pub seed: u64,
     pub elapsed_secs: f64,
     pub target_secs: u64,
@@ -78,7 +78,7 @@ pub struct MarathonReport {
     pub surprises: Vec<SurpriseFinding>,
 }
 
-impl MarathonReport {
+impl SoakReport {
     pub fn write_to_dir(&self, out_dir: &Path) -> std::io::Result<()> {
         std::fs::create_dir_all(out_dir)?;
         let json_bytes = serde_json::to_vec_pretty(self).expect("serialize report json");
@@ -94,7 +94,7 @@ impl MarathonReport {
 
     pub fn to_markdown(&self) -> String {
         let mut md = String::with_capacity(8192);
-        let _ = writeln!(md, "# Long-Horizon User-Interaction Marathon Report\n");
+        let _ = writeln!(md, "# Desktop Typing Soak Report\n");
         let _ = writeln!(md, "## Run Overview\n");
         let _ = writeln!(md, "| Metric | Value |");
         let _ = writeln!(md, "|---|---|");
@@ -145,10 +145,10 @@ impl MarathonReport {
             self.surprises.len()
         );
 
-        let _ = writeln!(md, "## Latency Across Horizon (Early vs. Late Episode)\n");
+        let _ = writeln!(md, "## Latency Across Soak (Early vs. Late Episode)\n");
         let _ = writeln!(
             md,
-            "| Horizon Window | Samples | p50 (µs) | p95 (µs) | p99 (µs) | max (µs) |"
+            "| Episode Window | Samples | p50 (µs) | p95 (µs) | p99 (µs) | max (µs) |"
         );
         let _ = writeln!(md, "|---|---:|---:|---:|---:|---:|");
         let _ = writeln!(

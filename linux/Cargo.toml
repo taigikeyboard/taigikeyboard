@@ -34,12 +34,6 @@ tempfile = "3"
 # SQLite stores) on its own edge; `taigikeyboard-settings` through
 # `taigi-desktop-core`'s `user-data` feature.
 dispatch = { path = "../engine/dispatch", default-features = false }
-protos = { path = "../engine/protos" }
-# Test-only edge: the long-horizon corpus encoders spell TL as POJ / TPS
-# through the engine's native converters (no wire op since 2026-11-23).
-phonetics = { path = "../engine/phonetics" }
-# The long-horizon tests build engine requests directly.
-prost = "0.14"
 taigi-desktop-core = { path = "../desktop/crates/taigi-desktop-core" }
 taigi-desktop-storage = { path = "../desktop/crates/taigi-desktop-storage" }
 taigi-linux-platform = { path = "crates/taigi-linux-platform" }
@@ -48,7 +42,6 @@ taigikeyboard-popup = { path = "crates/taigikeyboard-popup", default-features = 
 log = "0.4"
 env_logger = "0.11"
 thiserror = "2"
-serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 # The D-Bus stack: pure Rust, no libdbus / libibus (roadmap L1). Default
 # features = the `async-io` executor; no tokio in this process.

@@ -26,7 +26,7 @@ CARGO_TEST_FLAGS := $(if $(filter-out 0 false no,$(VERBOSE)),,-q)
         fmt lint lint-ps1 lint-rust-toolchain lint-swiftui-literals lint-agent-rule-paths lint-doc-paths lint-i18n lint-ci-tool-versions hooks scan-secrets scan-secrets-full scan-private scan-branch \
         i18n i18n-test contributors \
         desktop-release desktop-patch desktop-announce release-mobile version-mobile version-desktop \
-        windows-check windows-release desktop-check linux-check macos-rust-check web-check web-serve web-e2e \
+        windows-check windows-release desktop-check typing-soak linux-check macos-rust-check web-check web-serve web-e2e \
         update-submodules
 
 # Every generated artefact at once — platform bindings, then the iOS xcframework,
@@ -166,6 +166,12 @@ windows-check:
 # link): native tests + clippy + fmt + i18n check, any host.
 desktop-check:
 	$(MAKE) -C desktop check
+
+# Stateful, multi-persona desktop typing soak over `taigi-desktop-core::session`,
+# shipped dictionaries, and SQLite user-data stores.
+# Usage: make typing-soak [SECS=1800] [SEED=0x...] [OUT_DIR=...]
+typing-soak:
+	$(if $(SECS),TAIGI_SOAK_SECS=$(SECS) )$(if $(SEED),TAIGI_SOAK_SEED=$(SEED) )$(if $(OUT_DIR),TAIGI_SOAK_OUT_DIR=$(abspath $(OUT_DIR)) )cargo test --release --manifest-path desktop/Cargo.toml -p taigi-desktop-soak --test typing_soak typing_soak_run -- --ignored --nocapture
 
 # The macOS Cargo workspace (`macos/`: the `taigi-macos-ffi` archive the app
 # links): native tests + clippy + fmt, any host. Here, not in macos/Makefile,
@@ -312,7 +318,8 @@ fmt:
 lint: lint-ps1 lint-rust-toolchain lint-swiftui-literals lint-agent-rule-paths lint-doc-paths lint-i18n lint-ci-tool-versions
 	for ws in $(RUST_WORKSPACES); do cargo fmt --all --check --manifest-path $$ws/Cargo.toml || exit 1; done
 	cargo clippy --manifest-path $(ENGINE)/Cargo.toml --workspace --all-targets --locked -- -D warnings
-	cargo clippy --manifest-path desktop/Cargo.toml --workspace --all-targets --locked -- -D warnings
+	cargo clippy --manifest-path desktop/Cargo.toml --workspace --exclude taigi-desktop-soak --all-targets --locked -- -D warnings
+	cargo clippy --manifest-path desktop/Cargo.toml -p taigi-desktop-soak --all-targets --locked -- -D warnings
 	cargo clippy --manifest-path macos/Cargo.toml --workspace --all-targets --locked -- -D warnings
 	$(MAKE) -C web lint
 	swiftformat --lint ios   # one directory per call: `--lint ios macos` reads macos as --lint's value
@@ -404,6 +411,7 @@ help:
 	@echo "  make macos-libs         Engine xcframework for the macOS input method (macOS host)"
 	@echo "  make build              All four above, in order (macOS host, every toolchain; no tests)"
 	@echo "  make desktop-check      Native gate for the desktop-shared crates (desktop/)"
+	@echo "  make typing-soak        Stateful desktop typing soak (SECS=1800 default; e.g. SECS=600)"
 	@echo "  make macos-rust-check   Native gate for the macOS Cargo workspace (macos/)"
 	@echo "  make linux-check        Host-side compile + test gate for the Linux input method"
 	@echo "  make windows-check      Host-side compile + test gate for the Windows input method"

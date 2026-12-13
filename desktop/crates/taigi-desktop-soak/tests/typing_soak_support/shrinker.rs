@@ -40,7 +40,7 @@ pub struct ShrunkReproducer {
     pub e2e_scenario_unavailable: String,
 }
 
-const E2E_UNAVAILABLE: &str = "The portable e2e schema cannot express this failure predicate and full simulator setup/actions. Use the lossless .repro.json with long_horizon_replay.";
+const E2E_UNAVAILABLE: &str = "The portable e2e schema cannot express this failure predicate and full simulator setup/actions. Use the lossless .repro.json with typing_soak_replay.";
 
 /// Generic `ddmin` over a slice, preserving element order, bounded by `budget`.
 fn ddmin_bounded<T: Clone>(

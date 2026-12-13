@@ -1,8 +1,11 @@
 # Dev loop for the desktop-shared crates (`taigi-desktop-core`,
-# `taigi-desktop-storage`, `taigi-desktop-update`): the pure Rust the Windows and Linux input methods
-# link (the update check: Windows only). Everything here runs natively on any host — no cross target, no
-# OS handle. The shells' own gates (`make windows-check`, `make linux-check`)
-# compile these crates for their targets through the graph.
+# `taigi-desktop-storage`, `taigi-desktop-update`) — the pure Rust the Windows
+# and Linux input methods link (the update check: Windows only) — plus the
+# test-only `taigi-desktop-soak` crate (run separately so the shared crates stay
+# tested SQLite-free). Everything here runs natively on any host — no cross
+# target, no OS handle. The shells' own gates (`make windows-check`,
+# `make linux-check`) compile the shared crates for their targets through the
+# graph.
 #
 # The repo-root `make desktop-check` forwards here.
 
@@ -30,10 +33,12 @@ i18n-check:
 	python3 ../tools/i18n/check.py
 
 test: i18n-check
-	cargo test $(CARGO_TEST_FLAGS) --workspace
+	cargo test $(CARGO_TEST_FLAGS) --workspace --exclude taigi-desktop-soak
+	cargo test $(CARGO_TEST_FLAGS) -p taigi-desktop-soak
 
 lint:
-	cargo clippy --workspace --all-targets -- -D warnings
+	cargo clippy --workspace --exclude taigi-desktop-soak --all-targets -- -D warnings
+	cargo clippy -p taigi-desktop-soak --all-targets -- -D warnings
 
 # Plain `cargo fmt`, never `--all`: `--all` also formats path dependencies, i.e.
 # the engine crates.

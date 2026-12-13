@@ -1,0 +1,23 @@
+[package]
+name = "taigi-desktop-soak"
+description = "Stateful, multi-persona desktop typing soak and metamorphic/reachability oracle suite over taigi-desktop-core, shipped dictionaries, and SQLite user-data stores"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dev-dependencies]
+dispatch = { workspace = true, features = ["user-data"] }
+phonetics.workspace = true
+prost.workspace = true
+protos.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+taigi-desktop-core = { workspace = true, features = ["user-data"] }
+taigi-desktop-storage.workspace = true
+tempfile.workspace = true
+
+[lints]
+workspace = true

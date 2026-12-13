@@ -183,6 +183,17 @@ class PlatformSelectionTests(SelectorTestCase):
         # The macOS archive links desktop/: the Swift suite needs a rebuild.
         self.assertEqual(selection.prerequisites, [test_select.MAKE_BUILD_PREREQUISITE])
 
+    def test_desktop_soak_change_selects_only_desktop(self) -> None:
+        selection = self.select("desktop/crates/taigi-desktop-soak/tests/typing_soak.rs")
+
+        self.assertEqual(set(selection.commands), {"desktop", "docs-checks"})
+        self.assertEqual(self.runs(selection, "desktop"), ["make desktop-check"])
+        self.assertEqual(selection.prerequisites, [])
+
+        manifest_selection = self.select("desktop/crates/taigi-desktop-soak/Cargo.toml")
+        self.assertEqual(set(manifest_selection.commands), {"desktop"})
+        self.assertEqual(manifest_selection.prerequisites, [])
+
     def test_macos_rust_change_selects_both_macos_gates(self) -> None:
         for path in (
             "macos/crates/taigi-macos-ffi/src/lib.rs",
