@@ -16,6 +16,8 @@
 //!   `query <input.fst> <prefix>`
 //!     list keys + rowids whose key has prefix
 
+#![warn(missing_docs)]
+
 mod builder;
 mod query;
 mod syllables;

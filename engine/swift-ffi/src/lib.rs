@@ -6,6 +6,8 @@
 //! plan v3 §B3 so an oversized payload returns `FAIL_INVARIANT` instead of
 //! allocating without bound.
 
+#![warn(missing_docs)]
+
 use dispatch::{encode_error, log_level_to_byte};
 use protos::engine::ErrorCode;
 use std::panic::{catch_unwind, AssertUnwindSafe};

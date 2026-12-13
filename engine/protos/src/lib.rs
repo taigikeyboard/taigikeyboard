@@ -10,7 +10,10 @@
 //! prost output lints noisily and is regenerated on every build.
 
 #![allow(clippy::all, clippy::pedantic)]
+#![warn(missing_docs)]
 
+/// Prost-generated protobuf wire types compiled from `engine/protos/proto/*.proto`.
+#[allow(missing_docs)]
 pub mod engine {
     include!(concat!(env!("OUT_DIR"), "/taigi.engine.rs"));
 }

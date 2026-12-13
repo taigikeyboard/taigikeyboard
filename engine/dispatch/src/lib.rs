@@ -13,6 +13,8 @@
 //! Empty / missing payload is reported as `FailInvariant` so the platform
 //! side can distinguish "you forgot to fill `payload`" from "we crashed".
 
+#![warn(missing_docs)]
+
 use std::panic::{catch_unwind, AssertUnwindSafe};
 
 use prost::Message;

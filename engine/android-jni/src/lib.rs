@@ -10,6 +10,8 @@
 //! `jbyteArray` BEFORE copying into a Rust `Vec<u8>`, so an oversized payload
 //! is rejected without the matching allocation.
 
+#![warn(missing_docs)]
+
 use dispatch::{encode_error, log_level_to_byte};
 use jni::objects::{Global, JByteArray, JClass, JObject, JStaticMethodID, JValue};
 use jni::signature::{MethodSignature, Primitive, ReturnType};
