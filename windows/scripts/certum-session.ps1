@@ -5,7 +5,7 @@
 #   -Step Install   install the pinned SimplySign Desktop
 #   -Step Login     log in once and write the certificate's thumbprint to
 #                   WINDOWS_SIGNING_THUMBPRINT for the steps that follow
-#   -Step Stop      end the session
+#   -Step Stop      stop SimplySign Desktop
 #
 # SimplySign Desktop has no command-line login, so Login types into its window.
 # Login reads CERTUM_EMAIL and CERTUM_TOTP_SECRET (the otpauth:// URI of the
@@ -50,7 +50,10 @@ function Read-TotpSettings([string]$Stored) {
     $settings = @{ secret = $stored; algorithm = 'SHA256'; digits = '6'; period = '30' }
     if ($stored -match '^otpauth://') {
         $settings.secret = ''
-        foreach ($pair in ([Uri]$stored).Query.TrimStart('?') -split '&') {
+        # Not a cast: its error message would print the whole URI.
+        $uri = $null
+        if (-not [Uri]::TryCreate($stored, [UriKind]::Absolute, [ref]$uri)) { throw 'CERTUM_TOTP_SECRET is not a readable otpauth:// URI' }
+        foreach ($pair in $uri.Query.TrimStart('?') -split '&') {
             $name, $value = $pair -split '=', 2
             if ($name -and $value -and $settings.ContainsKey($name)) { $settings[$name] = [Uri]::UnescapeDataString($value) }
         }
@@ -91,6 +94,9 @@ function Test-Totp {
         $actual = Get-Totp (Read-TotpSettings $case[0]) $case[1]
         if ($actual -ne $case[2]) { throw "one-time code at $($case[1]) is $actual, expected $($case[2])" }
     }
+    $message = ''
+    try { Read-TotpSettings "otpauth://totp:SimplySign?secret=$sha1" | Out-Null } catch { $message = "$_" }
+    if ($message -ne 'CERTUM_TOTP_SECRET is not a readable otpauth:// URI') { throw 'a malformed URI was not refused with the fixed message' }
     Write-Host "one-time codes match RFC 6238 ($($cases.Count) cases)"
 }
 
@@ -161,6 +167,8 @@ function Open-Session {
     $settings = Read-TotpSettings $env:CERTUM_TOTP_SECRET
     Write-Host "::add-mask::$email"
     Write-Host "::add-mask::$($settings.secret)"
+    # SimplySign Desktop outlives this step and would inherit both.
+    Remove-Item Env:CERTUM_EMAIL, Env:CERTUM_TOTP_SECRET
     if (@(Get-SigningCertificates).Count -ne 0) { throw 'a code-signing certificate is already in the store before the login' }
 
     Add-Type -AssemblyName System.Windows.Forms
@@ -197,11 +205,11 @@ public static class CertumWindow {
         $found = @(Get-SigningCertificates)
     } while ($found.Count -eq 0 -and (Get-Date) -lt $deadline)
     if ($found.Count -eq 0) {
-        $state = if ((Get-LoginHandle) -ne [IntPtr]::Zero) { 'a SimplySign window is still open: the login was probably refused' } else { 'the login window closed: the account may hold no certificate' }
+        $state = if ((Get-LoginHandle) -ne [IntPtr]::Zero) { 'a SimplySign window is still open: the login was refused, or never submitted' } else { 'the login window closed: the account may hold no certificate' }
         throw "no code-signing certificate after the login ($state)"
     }
-    if ($found.Count -ne 1) { throw "$($found.Count) code-signing certificates after the login, expected one" }
-    $certificate = $found[0]
+    # Around a renewal the account holds the old certificate and the new one.
+    $certificate = $found | Sort-Object NotAfter | Select-Object -Last 1
     Write-Host "certificate $($certificate.Thumbprint), valid until $($certificate.NotAfter.ToString('yyyy-MM-dd'))"
     "WINDOWS_SIGNING_THUMBPRINT=$($certificate.Thumbprint)" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
 }
@@ -210,5 +218,5 @@ switch ($Step) {
     'SelfTest' { Test-Totp }
     'Install' { Install-Desktop }
     'Login' { Open-Session }
-    'Stop' { Get-DesktopProcess | Stop-Process -Force; Write-Host 'SimplySign Desktop stopped' }
+    'Stop' { Get-DesktopProcess | Stop-Process -Force -ErrorAction SilentlyContinue; Write-Host 'SimplySign Desktop stopped' }
 }

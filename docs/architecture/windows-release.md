@@ -8,9 +8,9 @@ an Inno Setup installer in place of a product archive.
 
 ## Signing status — UNSIGNED is the current channel
 
-There is no code-signing certificate for this project yet (signing path:
-§ Building on a GitHub-hosted runner). Until a certificate is issued, releases are cut and published with
-`--skip-sign`, and the published artifact carries the plain
+The project holds a Certum Open Source Code Signing certificate, but no release
+is signed with it yet (§ The signing test). Until `windows-build.yml` signs,
+releases are cut and published with `--skip-sign`, and the published artifact carries the plain
 release name — `TaigiKeyboard-<version>.exe`, the same shape macOS publishes.
 
 What that costs, and what it does not (SmartScreen behaviour per
@@ -201,6 +201,9 @@ the binaries *inside* it is a separate signing operation before packaging,
 which is the shape `windows/scripts/release-app.sh` already has.
 
 ## The signing test
+
+Certum is the signing path. The SignPath requirements above are why the build
+runs where it does; they do not bind a Certum signature.
 
 `.github/workflows/windows-sign-test.yml` (dispatched by hand, `main` only)
 proves the Certum signing path before a release depends on it. It installs the

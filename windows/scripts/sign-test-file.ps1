@@ -1,7 +1,5 @@
 # Signs a throwaway executable with the certificate WINDOWS_SIGNING_THUMBPRINT
 # names and checks the result (windows-sign-test.yml). Publishes nothing.
-#   -Untrusted  for a self-signed certificate: check everything but the chain
-param([switch]$Untrusted)
 $ErrorActionPreference = 'Stop'
 
 if ($env:WINDOWS_SIGNING_THUMBPRINT -notmatch '^[0-9A-Fa-f]{40}$') { throw 'WINDOWS_SIGNING_THUMBPRINT names no certificate' }
@@ -15,15 +13,14 @@ Add-Type -OutputAssembly $file -OutputType ConsoleApplication -TypeDefinition 'p
 $before = (Get-AuthenticodeSignature -LiteralPath $file).Status
 if ($before -ne 'NotSigned') { throw "the test file starts out $before" }
 
-& $signtool.FullName sign /q /fd SHA256 /td SHA256 /tr http://time.certum.pl /sha1 $env:WINDOWS_SIGNING_THUMBPRINT $file
+# The timestamp server release-app.sh defaults to.
+& $signtool.FullName sign /q /fd SHA256 /td SHA256 /tr http://timestamp.digicert.com /sha1 $env:WINDOWS_SIGNING_THUMBPRINT $file
 if ($LASTEXITCODE -ne 0) { throw "signtool sign exited $LASTEXITCODE" }
 
 $signature = Get-AuthenticodeSignature -LiteralPath $file
 if (-not $signature.SignerCertificate -or $signature.SignerCertificate.Thumbprint -ne $env:WINDOWS_SIGNING_THUMBPRINT) { throw 'signed by another certificate' }
 if (-not $signature.TimeStamperCertificate) { throw 'the signature carries no timestamp' }
-if (-not $Untrusted) {
-    & $signtool.FullName verify /pa /q $file
-    if ($LASTEXITCODE -ne 0) { throw "signtool verify exited $LASTEXITCODE" }
-    if ($signature.Status -ne 'Valid') { throw "Windows reads the signature as $($signature.Status)" }
-}
-Write-Host "signed and timestamped; Windows reads it as $($signature.Status)"
+& $signtool.FullName verify /pa /q $file
+if ($LASTEXITCODE -ne 0) { throw "signtool verify exited $LASTEXITCODE" }
+if ($signature.Status -ne 'Valid') { throw "Windows reads the signature as $($signature.Status)" }
+Write-Host 'signed, timestamped and trusted'

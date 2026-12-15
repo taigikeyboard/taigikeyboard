@@ -4,17 +4,18 @@ name: Windows signing test
 # account, the pinned SimplySign Desktop and the login script still work. Run it
 # after changing any of them. It builds no project code and publishes nothing.
 #
-# `release` holds the credentials and opens only for `main`, after the Approver
-# approves the run.
+# The credentials are in the `release` environment, so the Approver approves each
+# run; the job's `if` keeps it to `main`.
 on:
   workflow_dispatch:
 
 permissions:
   contents: read
 
-# Certum accepts each one-time code once, so two logins never overlap.
+# Certum accepts each one-time code once, so two tests never overlap. The group is
+# this workflow's own: a test waiting for approval must not hold up a release.
 concurrency:
-  group: certum-session
+  group: windows-sign-test
   cancel-in-progress: false
 
 jobs:
@@ -52,7 +53,7 @@ jobs:
         timeout-minutes: 5
         run: '& windows/scripts/sign-test-file.ps1'
 
-      - name: End the session
+      - name: Stop SimplySign Desktop
         if: always()
         shell: powershell
         run: '& windows/scripts/certum-session.ps1 -Step Stop'
