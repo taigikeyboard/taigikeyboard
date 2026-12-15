@@ -59,17 +59,29 @@ pub(crate) fn retain_first_by_key<K: std::hash::Hash + Eq>(
 /// Cross-batch exclude: drop from `batch` every candidate already in
 /// `existing` — the same word identity `(canonical_tl, hanji,
 /// consumed_span)` (Core Principle #6), or the same recased `(roman,
-/// hanji, consumed_span)`. The per-fetch `dedupe_by_roman_hanji_span`
-/// inside the lexicon does not span batches, so a dict row reachable
-/// through two fetches of the same buffer (Step 4b extension vs the FULL
-/// block, Step 4c abbreviation vs a partial hit) would otherwise show
-/// twice. Identity catches a custom row whose stored roman differs from
-/// the dict row's only in form (NFD import, POJ spelling); the recased
-/// roman still catches a walker slot 0, whose `canonical_tl` went through
-/// `canonical_tl_form` while a dict row's is verbatim. Borrowed keys —
-/// `existing` is not mutated during the retain, so the set holds `&str`
-/// slices into it and costs no per-keystroke String allocs.
+/// hanji, consumed_span)`.
 pub(super) fn retain_absent_from(existing: &[RawCandidate], batch: &mut Vec<RawCandidate>) {
+    retain_absent_from_slices(&[existing], batch);
+}
+
+/// Like [`retain_absent_from`], excluding rows present in any slice of
+/// `existing`.
+///
+/// The per-fetch `dedupe_by_roman_hanji_span` inside the lexicon does not span
+/// batches, so a dict row reachable through two fetches of the same buffer
+/// (Step 4b extension vs the FULL block, Step 4c abbreviation vs a partial
+/// hit — including lower-ranked readings absorbed into retained prefix groups
+/// by [`dedupe_same_commit_hanji_and_truncate`]) would otherwise show twice.
+/// Identity catches a custom row whose stored roman differs from the dict row's
+/// only in form (NFD import, POJ spelling); the recased roman still catches a
+/// walker slot 0, whose `canonical_tl` went through `canonical_tl_form` while a
+/// dict row's is verbatim. Borrowed keys — `existing` slices are not mutated
+/// during the retain, so the set holds `&str` slices into them and costs no
+/// per-keystroke `String` allocs.
+pub(super) fn retain_absent_from_slices(
+    existing: &[&[RawCandidate]],
+    batch: &mut Vec<RawCandidate>,
+) {
     if batch.is_empty() {
         return;
     }
@@ -78,6 +90,7 @@ pub(super) fn retain_absent_from(existing: &[RawCandidate], batch: &mut Vec<RawC
     // the same word either way.
     let seen: std::collections::HashSet<(&str, Option<&str>, ConsumedSpan)> = existing
         .iter()
+        .flat_map(|slice| slice.iter())
         .flat_map(|x| {
             [x.canonical_tl.as_str(), x.roman.as_str()]
                 .map(|reading| (reading, x.hanji.as_deref(), x.consumed_span))
@@ -107,22 +120,63 @@ pub(super) fn retain_absent_from(existing: &[RawCandidate], batch: &mut Vec<RawC
 ///   `RomanOnly` / `Combined` (`is_single_script_display()`; Combined already
 ///   dedupes Hanji cells and needs each distinct Roman cell).
 ///
-/// Runs block-locally in Steps 2a and 4b BEFORE `PARTIAL_PREFIX_OUTPUT_CAP`
-/// truncation (so duplicate-Hanji variants do not burn cap slots) and in
-/// Step 4c BEFORE Step 4d's merge sort (trimming duplicate visible Hanji early
-/// before Step 4d/Step 5 — sound because Step 4d's merge sort is stable, so
-/// each block's first-seen winner is the same row Step 5 would keep), and again
-/// in Step 5 across the merged list after the walker slot-0 prepend, Step 4d
-/// re-sort, and presentation passes. `consumed_span` stays in the key so a
-/// partial prefix candidate vs full-buffer candidate with the same Hanji remains
-/// reachable. `hanji = None` or empty Hanji passes through untouched.
+fn commit_hanji_key(cand: &RawCandidate) -> Option<(String, ConsumedSpan)> {
+    cand.hanji
+        .as_deref()
+        .filter(|h| !h.is_empty())
+        .map(|h| (h.to_owned(), cand.consumed_span))
+}
+
+/// Runs block-locally in Steps 2a and 4b via
+/// [`dedupe_same_commit_hanji_and_truncate`] BEFORE `PARTIAL_PREFIX_OUTPUT_CAP`
+/// truncation (so duplicate-Hanji variants do not burn cap slots while absorbed
+/// rows from retained prefix groups stay in Step 4c's overlap exclusion set),
+/// in Step 4c BEFORE Step 4d's merge sort (trimming duplicate visible Hanji
+/// early before Step 4d/Step 5 — sound because Step 4d's merge sort is stable,
+/// so each block's first-seen winner is the same row Step 5 would keep), and
+/// again in Step 5 across the merged list after the walker slot-0 prepend,
+/// Step 4d re-sort, and presentation passes. `consumed_span` stays in the key
+/// so a partial prefix candidate vs full-buffer candidate with the same Hanji
+/// remains reachable. `hanji = None` or empty Hanji passes through untouched.
 pub(super) fn dedupe_same_commit_hanji(candidates: &mut Vec<RawCandidate>) {
-    retain_first_by_key(candidates, |c| {
-        c.hanji
-            .as_deref()
-            .filter(|h| !h.is_empty())
-            .map(|h| (h.to_owned(), c.consumed_span))
-    });
+    retain_first_by_key(candidates, commit_hanji_key);
+}
+
+/// Collapse duplicate `(hanji, consumed_span)` rows and truncate to `cap`,
+/// returning the duplicate rows absorbed into groups that survived `cap`.
+///
+/// Used by Steps 2a and 4b so Step 4c's [`retain_absent_from_slices`] still
+/// excludes abbreviation twins of lower-ranked readings whose Hanji group
+/// was retained in the prefix block — including duplicates appearing past
+/// the `cap`-th kept group — while leaving groups dropped by `cap`
+/// unexcluded.
+pub(super) fn dedupe_same_commit_hanji_and_truncate(
+    candidates: &mut Vec<RawCandidate>,
+    cap: usize,
+) -> Vec<RawCandidate> {
+    let mut retained_keys: std::collections::HashSet<(String, ConsumedSpan)> =
+        std::collections::HashSet::with_capacity(cap.min(candidates.len()));
+    let mut kept = Vec::with_capacity(cap.min(candidates.len()));
+    let mut absorbed = Vec::new();
+    for cand in std::mem::take(candidates) {
+        match commit_hanji_key(&cand) {
+            Some(k) => {
+                if retained_keys.contains(&k) {
+                    absorbed.push(cand);
+                } else if kept.len() < cap {
+                    retained_keys.insert(k);
+                    kept.push(cand);
+                }
+            }
+            None => {
+                if kept.len() < cap {
+                    kept.push(cand);
+                }
+            }
+        }
+    }
+    *candidates = kept;
+    absorbed
 }
 
 /// Whether `config` (in active buffer `mode`) displays and commits Hanji alone
@@ -278,5 +332,68 @@ mod tests {
             &mk_cfg("tps", false, true, CandidateDisplayMode::SideBySide),
             InputMode::Tps
         ));
+    }
+
+    #[test]
+    fn dedupe_same_commit_hanji_and_truncate_records_only_retained_group_duplicates() {
+        let mut rows = vec![
+            mk("a-má", Some("阿嬤"), (0, 2)),  // 0: Group A winner (kept)
+            mk("a-mà", Some("阿嬤"), (0, 2)),  // 1: Group A dup before cap fills (absorbed)
+            mk("a-bî", Some("阿眉"), (0, 2)),  // 2: Group B winner (fills cap=2)
+            mk("a-móo", Some("阿某"), (0, 2)), // 3: Group C winner outside cap (dropped)
+            mk("a-mā", Some("阿嬤"), (0, 2)),  // 4: Group A dup past cap (still absorbed!)
+            mk("a-môo", Some("阿某"), (0, 2)), // 5: Group C second reading outside cap (dropped)
+            mk("empty", Some(""), (0, 2)),     // 6: empty hanji outside cap (dropped, not absorbed)
+            mk("none", None, (0, 2)),          // 7: None hanji outside cap (dropped, not absorbed)
+        ];
+        let absorbed = dedupe_same_commit_hanji_and_truncate(&mut rows, 2);
+
+        let kept_pairs: Vec<(Option<&str>, &str)> = rows
+            .iter()
+            .map(|r| (r.hanji.as_deref(), r.canonical_tl.as_str()))
+            .collect();
+        assert_eq!(
+            kept_pairs,
+            vec![(Some("阿嬤"), "a-má"), (Some("阿眉"), "a-bî")]
+        );
+
+        let absorbed_pairs: Vec<(Option<&str>, &str)> = absorbed
+            .iter()
+            .map(|r| (r.hanji.as_deref(), r.canonical_tl.as_str()))
+            .collect();
+        assert_eq!(
+            absorbed_pairs,
+            vec![(Some("阿嬤"), "a-mà"), (Some("阿嬤"), "a-mā")]
+        );
+
+        // `hanji = None` / `Some("")` within cap survive untouched and absorb nothing.
+        let mut unkeyed = vec![mk("r1", None, (0, 2)), mk("r2", Some(""), (0, 2))];
+        let unkeyed_absorbed = dedupe_same_commit_hanji_and_truncate(&mut unkeyed, 2);
+        assert!(unkeyed_absorbed.is_empty());
+        assert_eq!(unkeyed.len(), 2);
+    }
+
+    #[test]
+    fn retain_absent_from_slices_excludes_across_multiple_slices() {
+        let existing = vec![mk("a-má", Some("阿嬤"), (0, 2))];
+        let absorbed = vec![RawCandidate {
+            canonical_tl: "a-mà".to_string(),
+            roman: "A-MÀ".to_string(),
+            ..mk("a-mà", Some("阿嬤"), (0, 2))
+        }];
+        let mut batch = vec![
+            mk("a-má", Some("阿嬤"), (0, 2)), // matches `existing`
+            mk("a-mà", Some("阿嬤"), (0, 2)), // matches `absorbed` via canonical_tl
+            RawCandidate {
+                canonical_tl: "other-tl".to_string(),
+                roman: "A-MÀ".to_string(),
+                ..mk("other-tl", Some("阿嬤"), (0, 2))
+            }, // matches `absorbed` via recased roman
+            mk("a-móo", Some("阿某"), (0, 2)), // outside retained prefix set -> kept
+        ];
+        retain_absent_from_slices(&[&existing, &absorbed], &mut batch);
+        assert_eq!(batch.len(), 1);
+        assert_eq!(batch[0].hanji.as_deref(), Some("阿某"));
+        assert_eq!(batch[0].canonical_tl, "a-móo");
     }
 }

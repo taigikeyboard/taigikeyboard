@@ -1514,3 +1514,146 @@ fn uncapped_abbrev_preserves_minority_syllables_and_dedupes_visible_hanji() {
         2
     );
 }
+
+#[test]
+fn pre_cap_hanji_dedupe_preserves_prefix_overlap_exclusions_in_step4b_and_step2a() {
+    let _lock = engine_install_lock();
+
+    let mut rows = vec![
+        // Retained prefix group ("阿嬤", key `ama`, abbrev `am`) with 3 readings:
+        // winner (`a-má`), absorbed before cap (`a-mà`), and absorbed past cap (`a-mā`).
+        Row {
+            toneless_key: "ama",
+            hanji: "阿嬤",
+            tl: "a-má",
+            syll: 2,
+            freq: 1000,
+        },
+        Row {
+            toneless_key: "ama",
+            hanji: "阿嬤",
+            tl: "a-mà",
+            syll: 2,
+            freq: 950,
+        },
+        Row {
+            toneless_key: "ama",
+            hanji: "阿嬤",
+            tl: "a-mā",
+            syll: 2,
+            freq: 10,
+        },
+        // Pure-abbreviation anchor under `am` (`angmi` does not start with `am`).
+        Row {
+            toneless_key: "angmi",
+            hanji: "紅麵",
+            tl: "âng-mī",
+            syll: 2,
+            freq: 500,
+        },
+        // Truncated-group negative control (ranked outside PARTIAL_PREFIX_OUTPUT_CAP = 30):
+        // Step 4c must still surface `阿某` via its `am` abbreviation reading `a-móo`.
+        Row {
+            toneless_key: "amia",
+            hanji: "阿某",
+            tl: "a-mî-á",
+            syll: 3,
+            freq: 50,
+        },
+        Row {
+            toneless_key: "amoo",
+            hanji: "阿某",
+            tl: "a-móo",
+            syll: 2,
+            freq: 40,
+        },
+    ];
+    // 29 filler prefix rows (`PARTIAL_PREFIX_OUTPUT_CAP - 1`) fill slots 1..30.
+    for i in 0..29 {
+        let hanji: &'static str = Box::leak(format!("阿名{i}").into_boxed_str());
+        rows.push(Row {
+            toneless_key: "ama",
+            hanji,
+            tl: "a-má",
+            syll: 2,
+            freq: 900 - i as u32,
+        });
+    }
+
+    let dict_path = write_temp("dictionary.bin", &build_tkdb_v4(&rows));
+    let fst_path = build_dictionary_fst(&rows);
+    let association_path = write_temp("association.bin", &empty_association_bin());
+
+    let hanji_first_cfg = AppConfig {
+        is_hanji_first: true,
+        candidate_display_mode: CandidateDisplayMode::SideBySide as i32,
+        ..config("tl")
+    };
+    let no_literal = || Fetch {
+        literal_roman_candidate_disabled: true,
+        ..Fetch::default()
+    };
+
+    // Case 1: `"a1"` in syllables -> `"am"` takes Step 4b (span-local branch).
+    // Case 2: `"ka1"` in syllables -> `"am"` has empty keys and takes Step 2a.
+    for (label, syllables) in [("step4b", ["a1"]), ("step2a", ["ka1"])] {
+        let syllables_path = build_syllables_fst(&syllables);
+        install_lexicon(&fst_path, &dict_path, &association_path, &syllables_path);
+
+        let (mut engine, cands) = listed("am", &hanji_first_cfg, no_literal());
+        let ama_rows: Vec<&CandidateMessage> = cands
+            .iter()
+            .filter(|c| c.hanji.as_deref() == Some("阿嬤"))
+            .collect();
+        assert_eq!(
+            ama_rows.len(),
+            1,
+            "{label}: 阿嬤 must appear once without absorbed twin leaking: {cands:?}"
+        );
+        assert_eq!(
+            ama_rows[0].canonical_tl, "a-má",
+            "{label}: absorbed `a-mà`/`a-mā` must not displace `a-má`: {cands:?}"
+        );
+
+        let angmi_pos = cands
+            .iter()
+            .position(|c| c.hanji.as_deref() == Some("紅麵"))
+            .unwrap_or_else(|| panic!("{label}: missing pure-abbrev 紅麵: {cands:?}"));
+        let ama_pos = cands
+            .iter()
+            .position(|c| c.hanji.as_deref() == Some("阿嬤"))
+            .unwrap();
+        assert!(
+            angmi_pos < ama_pos,
+            "{label}: pure Step 4c abbrev 紅麵 ({angmi_pos}) should rank ahead of Step 4b/2a prefix 阿嬤 ({ama_pos})"
+        );
+
+        assert_eq!(
+            abbreviation(
+                &mut engine,
+                pick_of(ama_rows[0], CommitScript::Lead),
+                &hanji_first_cfg
+            ),
+            Some(false),
+            "{label}: picking 阿嬤 must count as a reading pick, not an abbreviation pick"
+        );
+
+        // Truncated group ("阿某") was outside `PARTIAL_PREFIX_OUTPUT_CAP` so Step 4c keeps it.
+        let (mut engine_amoo, cands_amoo) = listed("am", &hanji_first_cfg, no_literal());
+        let amoo_rows: Vec<&CandidateMessage> = cands_amoo
+            .iter()
+            .filter(|c| c.hanji.as_deref() == Some("阿某"))
+            .collect();
+        assert_eq!(amoo_rows.len(), 1, "{label}: {cands_amoo:?}");
+        assert_eq!(amoo_rows[0].canonical_tl, "a-móo", "{label}: {amoo_rows:?}");
+        assert_eq!(
+            abbreviation(
+                &mut engine_amoo,
+                pick_of(amoo_rows[0], CommitScript::Lead),
+                &hanji_first_cfg
+            ),
+            Some(true),
+            "{label}: truncated-group 阿某 must arrive via Step 4c and count as an abbreviation pick"
+        );
+    }
+}
