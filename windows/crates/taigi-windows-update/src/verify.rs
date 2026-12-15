@@ -17,9 +17,10 @@
 //! The signer is pinned by WHO it is (`SignerIdentity`), not by which
 //! certificate it used: a code-signing certificate lives about a year, so a
 //! thumbprint pin would refuse every in-app update after a renewal. Windows has
-//! no equivalent of Apple's team id. The subject alone is too weak, since two
-//! authorities may certify the same name, so the issuer's organization is
-//! pinned with it, on top of the trusted chain.
+//! no equivalent of Apple's team id. The issuer's organization is pinned with
+//! the subject so that no other authority can vouch for the name. What stays
+//! open is a namesake: somebody the same authority certified under an identical
+//! subject passes, and would still need the manifest's digest to match.
 
 use sha2::{Digest, Sha256};
 use std::path::Path;
@@ -161,10 +162,13 @@ fn product_name_from_versioninfo(units: &[u16]) -> String {
 #[cfg(windows)]
 fn running_identity() -> Option<PackageIdentity> {
     let exe = std::env::current_exe().ok()?;
-    if win::verify_trust(&exe).is_err() {
-        return None;
-    }
-    let signer = win::signer_identity(&exe).ok()?;
+    let signer = match win::trusted_signer(&exe) {
+        Ok(signer) => signer,
+        Err(rejection) => {
+            log::debug!("update.running_copy_unpinned reason={rejection:?}");
+            return None;
+        }
+    };
     let (product_name, _) = win::version_info(&exe).ok()?;
     Some(PackageIdentity {
         signer,
@@ -182,9 +186,7 @@ fn running_identity() -> Option<PackageIdentity> {
 /// `Admission::admit`, which has already matched the published digest.
 #[cfg(windows)]
 fn verify(package: &Path, expected: &PackageIdentity, version: &str) -> Result<(), Rejection> {
-    win::verify_trust(package).map_err(|_| Rejection::Untrusted)?;
-    let signer = win::signer_identity(package).map_err(|_| Rejection::Unreadable)?;
-    if signer != expected.signer {
+    if win::trusted_signer(package)? != expected.signer {
         return Err(Rejection::WrongSigner);
     }
     let (product_name, declared_version) =
@@ -212,24 +214,19 @@ fn verify(_package: &Path, _expected: &PackageIdentity, _version: &str) -> Resul
 
 #[cfg(windows)]
 mod win {
-    use super::SignerIdentity;
+    use super::{Rejection, SignerIdentity};
     use std::ffi::c_void;
     use std::os::windows::ffi::OsStrExt;
     use std::path::Path;
-    use windows::core::{s, Error, Result, PCWSTR};
+    use taigi_windows_platform::os_out_buffer;
+    use windows::core::{Error, Result, PCWSTR};
     use windows::Win32::Foundation::{E_UNEXPECTED, HANDLE, HWND};
-    use windows::Win32::Security::Cryptography::{
-        CertCloseStore, CertFindCertificateInStore, CertFreeCertificateContext, CertGetNameStringW,
-        CertNameToStrW, CryptMsgClose, CryptMsgGetParam, CryptQueryObject, CERT_CONTEXT,
-        CERT_FIND_SUBJECT_CERT, CERT_INFO, CERT_NAME_ATTR_TYPE, CERT_NAME_ISSUER_FLAG,
-        CERT_QUERY_CONTENT_FLAG_PKCS7_SIGNED_EMBED, CERT_QUERY_ENCODING_TYPE,
-        CERT_QUERY_FORMAT_FLAG_BINARY, CERT_QUERY_OBJECT_FILE, CERT_X500_NAME_STR,
-        CMSG_SIGNER_INFO, CMSG_SIGNER_INFO_PARAM, HCERTSTORE,
-    };
     use windows::Win32::Security::WinTrust::{
-        WinVerifyTrust, WINTRUST_ACTION_GENERIC_VERIFY_V2, WINTRUST_DATA, WINTRUST_DATA_0,
-        WINTRUST_FILE_INFO, WTD_CACHE_ONLY_URL_RETRIEVAL, WTD_CHOICE_FILE, WTD_REVOKE_NONE,
-        WTD_STATEACTION_CLOSE, WTD_STATEACTION_VERIFY, WTD_UI_NONE,
+        WTHelperGetProvCertFromChain, WTHelperGetProvSignerFromChain,
+        WTHelperProvDataFromStateData, WinVerifyTrust, WINTRUST_ACTION_GENERIC_VERIFY_V2,
+        WINTRUST_DATA, WINTRUST_DATA_0, WINTRUST_FILE_INFO, WTD_CACHE_ONLY_URL_RETRIEVAL,
+        WTD_CHOICE_FILE, WTD_REVOKE_NONE, WTD_STATEACTION_CLOSE, WTD_STATEACTION_VERIFY,
+        WTD_UI_NONE,
     };
     use windows::Win32::Storage::FileSystem::{
         GetFileVersionInfoSizeW, GetFileVersionInfoW, VerQueryValueW, VS_FIXEDFILEINFO,
@@ -246,46 +243,14 @@ mod win {
         text.encode_utf16().chain(std::iter::once(0)).collect()
     }
 
-    /// Every CryptoAPI handle is released by a guard, so a failure between
-    /// acquiring and using one cannot leak it — whatever the API filled in
-    /// before it failed included.
-    struct StoreGuard(HCERTSTORE);
-
-    impl Drop for StoreGuard {
-        fn drop(&mut self) {
-            if !self.0.is_invalid() {
-                // SAFETY: a store this guard owns, closed once.
-                unsafe { CertCloseStore(Some(self.0), 0).ok() };
-            }
-        }
-    }
-
-    struct MessageGuard(*mut c_void);
-
-    impl Drop for MessageGuard {
-        fn drop(&mut self) {
-            if !self.0.is_null() {
-                // SAFETY: a message handle this guard owns, closed once.
-                unsafe { CryptMsgClose(Some(self.0)).ok() };
-            }
-        }
-    }
-
-    struct CertificateGuard(*mut CERT_CONTEXT);
-
-    impl Drop for CertificateGuard {
-        fn drop(&mut self) {
-            if !self.0.is_null() {
-                // SAFETY: a context this guard owns, freed once.
-                let _ = unsafe { CertFreeCertificateContext(Some(self.0)) };
-            }
-        }
-    }
-
-    /// Authenticode: the file's embedded signature chains to a trusted
-    /// root. No UI, no online revocation (a check must not hang on a
+    /// Who signed `path`, when its embedded Authenticode signature chains to a
+    /// trusted root. No UI, no online revocation (a check must not hang on a
     /// network); the state handle is closed whatever the answer.
-    pub fn verify_trust(path: &Path) -> Result<()> {
+    ///
+    /// The identity comes out of the verification's own state: the file
+    /// carries its certificates itself, so looking the signer up a second time
+    /// could find a forged one beside the one Windows validated.
+    pub fn trusted_signer(path: &Path) -> std::result::Result<SignerIdentity, Rejection> {
         let path = wide(path);
         let mut file_info = WINTRUST_FILE_INFO {
             cbStruct: std::mem::size_of::<WINTRUST_FILE_INFO>() as u32,
@@ -306,150 +271,51 @@ mod win {
             ..Default::default()
         };
         let mut action = WINTRUST_ACTION_GENERIC_VERIFY_V2;
-        // SAFETY: both structs are valid locals for the two calls; the
-        // path buffer outlives them.
-        let status = unsafe {
+        // SAFETY: both structs are valid locals for the two calls; the path
+        // buffer outlives them. The signer is read between them, while the
+        // state it points into is open.
+        unsafe {
             let status = WinVerifyTrust(
                 HWND::default(),
                 &mut action,
                 &mut data as *mut WINTRUST_DATA as *mut c_void,
             );
+            let signer = if status == 0 {
+                signer_in(data.hWVTStateData).ok_or(Rejection::Unreadable)
+            } else {
+                Err(Rejection::Untrusted)
+            };
             data.dwStateAction = WTD_STATEACTION_CLOSE;
             WinVerifyTrust(
                 HWND::default(),
                 &mut action,
                 &mut data as *mut WINTRUST_DATA as *mut c_void,
             );
-            status
-        };
-        if status == 0 {
-            Ok(())
-        } else {
-            Err(Error::from_hresult(windows::core::HRESULT(status)))
+            signer
         }
     }
 
-    /// Who signed `path`: the signer info names issuer + serial, and the
-    /// store the signature carries holds that certificate.
-    pub fn signer_identity(path: &Path) -> Result<SignerIdentity> {
-        let path = wide(path);
-        let mut encoding = CERT_QUERY_ENCODING_TYPE::default();
-        let mut store = HCERTSTORE::default();
-        let mut message: *mut c_void = std::ptr::null_mut();
-        // SAFETY: out-pointers to locals; whatever the call filled in is
-        // owned by the guards from here on, on every path.
-        unsafe {
-            let queried = CryptQueryObject(
-                CERT_QUERY_OBJECT_FILE,
-                path.as_ptr() as *const c_void,
-                CERT_QUERY_CONTENT_FLAG_PKCS7_SIGNED_EMBED,
-                CERT_QUERY_FORMAT_FLAG_BINARY,
-                0,
-                Some(&mut encoding),
-                None,
-                None,
-                Some(&mut store),
-                Some(&mut message),
-                None,
-            );
-            let store = StoreGuard(store);
-            let message = MessageGuard(message);
-            queried?;
-            identity_from(message.0, store.0, encoding)
+    /// The leaf certificate of the primary signature an open, successful
+    /// verification holds. `None` when a name is missing: a name that cannot
+    /// be read must not compare equal to another one.
+    unsafe fn signer_in(state: HANDLE) -> Option<SignerIdentity> {
+        let provider = WTHelperProvDataFromStateData(state);
+        if provider.is_null() {
+            return None;
         }
-    }
-
-    /// The signer's issuer + serial from the message, then the matching
-    /// certificate's names. The signer info is copied out of a byte buffer
-    /// with `read_unaligned` (a `Vec<u8>` promises no alignment); its blob
-    /// pointers point back into that buffer, which outlives the lookup.
-    unsafe fn identity_from(
-        message: *mut c_void,
-        store: HCERTSTORE,
-        encoding: CERT_QUERY_ENCODING_TYPE,
-    ) -> Result<SignerIdentity> {
-        let mut size = 0u32;
-        CryptMsgGetParam(message, CMSG_SIGNER_INFO_PARAM, 0, None, &mut size)?;
-        let mut buffer = vec![0u8; size as usize];
-        CryptMsgGetParam(
-            message,
-            CMSG_SIGNER_INFO_PARAM,
-            0,
-            Some(buffer.as_mut_ptr() as *mut c_void),
-            &mut size,
-        )?;
-        if (size as usize) < std::mem::size_of::<CMSG_SIGNER_INFO>() {
-            return Err(Error::from_hresult(E_UNEXPECTED));
+        let signer = WTHelperGetProvSignerFromChain(provider, 0, false, 0);
+        if signer.is_null() {
+            return None;
         }
-        let signer = std::ptr::read_unaligned(buffer.as_ptr() as *const CMSG_SIGNER_INFO);
-        let wanted = CERT_INFO {
-            Issuer: signer.Issuer,
-            SerialNumber: signer.SerialNumber,
-            ..Default::default()
-        };
-        let certificate = CertificateGuard(CertFindCertificateInStore(
-            store,
-            encoding,
-            0,
-            CERT_FIND_SUBJECT_CERT,
-            Some(&wanted as *const CERT_INFO as *const c_void),
-            None,
-        ));
-        if certificate.0.is_null() {
-            return Err(Error::from_thread());
+        let leaf = WTHelperGetProvCertFromChain(signer, 0);
+        if leaf.is_null() {
+            return None;
         }
-        let identity = SignerIdentity {
-            subject: subject_of(certificate.0, encoding),
-            issuer_organization: issuer_organization_of(certificate.0),
-        };
-        // The buffer the signer's blobs point into stays alive to here.
-        drop(buffer);
-        // A name that cannot be read must not compare equal to another one.
-        if identity.subject.is_empty() || identity.issuer_organization.is_empty() {
-            return Err(Error::from_hresult(E_UNEXPECTED));
-        }
-        Ok(identity)
-    }
-
-    /// The whole subject as an X.500 string. The decoded text rather than the
-    /// encoded bytes: a renewal may encode the same name as another string type.
-    unsafe fn subject_of(
-        certificate: *const CERT_CONTEXT,
-        encoding: CERT_QUERY_ENCODING_TYPE,
-    ) -> String {
-        let subject = &raw const (*(*certificate).pCertInfo).Subject;
-        let length = CertNameToStrW(encoding, subject, CERT_X500_NAME_STR, None);
-        let mut units = vec![0u16; length as usize];
-        CertNameToStrW(encoding, subject, CERT_X500_NAME_STR, Some(&mut units));
-        text_of(&units)
-    }
-
-    unsafe fn issuer_organization_of(certificate: *const CERT_CONTEXT) -> String {
-        let organization = s!("2.5.4.10");
-        let attribute = Some(organization.as_ptr() as *const c_void);
-        let length = CertGetNameStringW(
-            certificate,
-            CERT_NAME_ATTR_TYPE,
-            CERT_NAME_ISSUER_FLAG,
-            attribute,
-            None,
-        );
-        let mut units = vec![0u16; length as usize];
-        CertGetNameStringW(
-            certificate,
-            CERT_NAME_ATTR_TYPE,
-            CERT_NAME_ISSUER_FLAG,
-            attribute,
-            Some(&mut units),
-        );
-        text_of(&units)
-    }
-
-    /// CryptoAPI counts the terminating NUL in the lengths it answers.
-    fn text_of(units: &[u16]) -> String {
-        String::from_utf16_lossy(units)
-            .trim_end_matches('\0')
-            .to_owned()
+        let certificate = (*leaf).pCert.as_ref()?;
+        Some(SignerIdentity {
+            subject: os_out_buffer::certificate_subject(certificate)?,
+            issuer_organization: os_out_buffer::certificate_issuer_organization(certificate)?,
+        })
     }
 
     /// VERSIONINFO: the product name (first translation) and the product
@@ -594,19 +460,44 @@ mod tests {
         );
     }
 
-    /// Edge ships with every supported Windows and carries an embedded
-    /// signature (most system files are catalog-signed, which has no store to read).
+    /// Edge, because the gate box has it and its signature is embedded (most
+    /// system files are catalog-signed).
     #[cfg(windows)]
     #[test]
-    fn a_signed_file_names_its_signer_and_issuer() {
+    fn a_package_signed_by_somebody_else_is_refused() {
         let edge = Path::new(r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe");
-        assert!(win::verify_trust(edge).is_ok());
-        let signer = win::signer_identity(edge).expect("an embedded signature");
+        let microsoft = win::trusted_signer(edge).expect("a trusted signature");
         assert!(
-            signer.subject.contains("CN=Microsoft Corporation"),
-            "{signer:?}"
+            microsoft.subject.contains("CN=Microsoft Corporation"),
+            "{microsoft:?}"
         );
-        assert_eq!(signer.issuer_organization, "Microsoft Corporation");
+        assert_eq!(microsoft.issuer_organization, "Microsoft Corporation");
+
+        let refusal = |signer: SignerIdentity| {
+            let running = PackageIdentity {
+                signer,
+                product_name: "TaigiKeyboard".to_owned(),
+            };
+            verify(edge, &running, "3.7.0")
+        };
+        assert!(matches!(
+            refusal(microsoft.clone()),
+            Err(Rejection::WrongPackage { .. })
+        ));
+        assert_eq!(
+            refusal(SignerIdentity {
+                subject: "CN=Somebody".to_owned(),
+                ..microsoft.clone()
+            }),
+            Err(Rejection::WrongSigner)
+        );
+        assert_eq!(
+            refusal(SignerIdentity {
+                issuer_organization: "Some Authority".to_owned(),
+                ..microsoft
+            }),
+            Err(Rejection::WrongSigner)
+        );
     }
 
     #[test]

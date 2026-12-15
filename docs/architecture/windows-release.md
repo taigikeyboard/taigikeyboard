@@ -243,8 +243,8 @@ does not ship it, and every `make` target below needs it), `protoc` (the engine'
    all three there. The Visual Studio component **MSVC ARM64/ARM64EC build
    tools** too: the Arm64 build's bundled SQLite and the Arm64X forwarder
    need it.
-4. **A code-signing certificate** — *not held today; skip this item and pass
-   `--skip-sign`* (§ Signing status). When one exists: in the current user's
+4. **A code-signing certificate** — *no release is signed yet; skip this item
+   and pass `--skip-sign`* (§ Signing status). To sign: in the current user's
    certificate store, named by its SHA-1 thumbprint,
    `export WINDOWS_SIGNING_THUMBPRINT=<40 hex>`. The updater pins its
    signer (see *Notes*). `TIMESTAMP_URL`
@@ -409,8 +409,7 @@ What `windows/scripts/publish-release.sh` asserts that no other platform can:
 
 1. A `-dirty` name is refused, as is an installer whose VERSIONINFO is not
    `TaigiKeyboard` / the checkout's version, and — when
-   `WINDOWS_SIGNING_THUMBPRINT` is set — a signer other than that certificate
-   (what a signed installed copy pins). The Authenticode gate (`signtool verify`
+   `WINDOWS_SIGNING_THUMBPRINT` is set — a signer other than that certificate. The Authenticode gate (`signtool verify`
    must trust the installer) stands unless `--allow-unsigned` is passed, which is
    what `release-app.sh --skip-sign --publish` passes down; naming a certificate
    AND `--allow-unsigned` is a contradiction and fails. A direct invocation
@@ -428,9 +427,12 @@ on — the data file alone does not.
 
 - **Certificate rotation.** A signed copy accepts an in-app update whose
   signer has the same certificate subject and the same issuing organization as
-  its own (`taigi-windows-update::verify::SignerIdentity`), so a renewal under
-  the same name at the same authority needs nothing. A changed subject (name,
-  locality) or another authority is refused: plan that release as a
+  its own (`taigi-windows-update::verify::SignerIdentity`), so an
+  ordinary renewal needs nothing. Both must be unchanged to the letter: an
+  added, dropped or reworded subject field is refused, and so is a new issuer
+  name (Certum's older CA says `Unizeto Technologies S.A.`, its 2021 one `Asseco
+  Data Systems S.A.`). Compare both with the last signed release before staging
+  under a new certificate; when one differs, plan that release as a
   download-page release (the manifest's `downloadPageURL` route, which every
   copy has); the copies it installs pin the new identity and in-app updates
   resume.

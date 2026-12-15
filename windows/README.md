@@ -25,7 +25,7 @@ make check          # from windows/: i18n check + native tests + gnu clippy + ms
                     #   + check-dll + check-box + cargo fmt --check
 ```
 
-`check-box` runs clippy and tests for the settings and platform crates, the
+`check-box` runs clippy and tests for the settings, platform and update crates, the
 settings exe build and i686 + Arm64 checks of the DLL on the maintainer's Windows box
 over ssh (`scripts/check-box.sh`), against the pushed `HEAD`; an unreachable box
 is a failure, never a skip, so `make check` fails for anyone without that box.

@@ -20,6 +20,9 @@ uuid.workspace = true
 windows = { workspace = true, features = [
     "Win32_Foundation",
     "Win32_Security_Cryptography",
+    # The signer inside a verification's state (`WTHelper*`) needs both.
+    "Win32_Security_Cryptography_Catalog",
+    "Win32_Security_Cryptography_Sip",
     "Win32_Security_WinTrust",
     "Win32_Storage_FileSystem",
     "Win32_System_LibraryLoader",

@@ -71,9 +71,9 @@ else
 fi
 # What every installed copy checks the download against
 # (taigi-windows-update::verify::admit): the digest staged beside the
-# installer, this product, this version, and — when the release
-# certificate is named — signed by exactly it. A renamed file signed by anyone
-# else never reaches the manifest.
+# installer, this product, this version and, for a signed copy, its signer. When
+# the release certificate is named, this asks for more than a copy does: signed
+# by exactly that certificate.
 require_version_info "$installer_path"
 if [[ -n "${WINDOWS_SIGNING_THUMBPRINT:-}" ]]; then
     signer="$(signer_thumbprint_of "$installer_path")"

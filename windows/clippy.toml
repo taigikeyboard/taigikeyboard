@@ -16,6 +16,7 @@ disallowed-methods = [
     { path = "windows::Win32::UI::Input::KeyboardAndMouse::ToUnicodeEx", reason = "read-only provenance on the output buffer: use taigi_windows_platform::os_out_buffer::to_unicode" },
     { path = "windows::Win32::Globalization::GetUserDefaultLocaleName", reason = "read-only provenance: use taigi_windows_platform::os_out_buffer::user_default_locale_name" },
     { path = "windows::Win32::System::LibraryLoader::GetModuleFileNameW", reason = "read-only provenance: use taigi_windows_platform::os_out_buffer::module_file_name" },
+    { path = "windows::Win32::Security::Cryptography::CertGetNameStringW", reason = "read-only provenance: use taigi_windows_platform::os_out_buffer::certificate_subject / certificate_issuer_organization" },
     { path = "windows::Win32::UI::TextServices::ITfContext::GetSelection", reason = "read-only provenance: use crate::com_out_buffer::context_selection" },
     { path = "windows::Win32::UI::TextServices::ITfRange::GetText", reason = "read-only provenance: use crate::com_out_buffer::range_text" },
     { path = "windows::Win32::Graphics::DirectWrite::IDWriteTextLayout::GetLineMetrics", reason = "read-only provenance: use crate::com_out_buffer::line_metrics" },

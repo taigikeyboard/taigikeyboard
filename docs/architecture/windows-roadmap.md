@@ -309,7 +309,7 @@ IMEs under `references/`. "Codex:" records the ANALYSIS-ONLY verdict and what ch
   (`docs/architecture/windows-release.md` § Signing status).
   ⚠ **SUPERSEDED 2026-12-15**: the pin is the signer's subject + issuing organization
   (`windows-release.md` § Notes, *Certificate rotation*), so a renewal keeps in-app updates.
-  **PR9 decisions (Codex post-impl)**: the pin is the signer LEAF's thumbprint — stronger
+  **PR9 decisions (Codex post-impl)**, the pin superseded as above: the pin was the signer LEAF's thumbprint — stronger
   than a subject compare, with a known break: a renewed certificate is not accepted by
   the copies signed with the old one, so the first release under a new certificate
   ships through the download page and in-app updates resume from it (Windows has no
@@ -498,7 +498,7 @@ IMEs under `references/`. "Codex:" records the ANALYSIS-ONLY verdict and what ch
 - **W16 Docs** — this roadmap = design decisions;
   `docs/architecture/windows-release.md` = operator procedure. **PR10 contract for PR9's
   code** (Codex): sign `TaigiKeyboardSettings.exe` and every installer with the SAME
-  Authenticode leaf; VERSIONINFO on both with an identical non-empty `ProductName` and
+  signer identity (subject + issuing organization); VERSIONINFO on both with an identical non-empty `ProductName` and
   the installer's `ProductVersion` = the workspace version; `packageURL` names the
   final `.exe` (⚠ 2026-09-04: releases ship UNSIGNED until a certificate exists, so the
   signing half of this contract is dormant and a package is admitted by the manifest's
