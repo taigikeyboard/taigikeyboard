@@ -191,7 +191,7 @@ fn adjust_nasalized_vowel_key(char_str: &str, raw_input: &str) -> String {
 /// `ㄧ` + `ㄫ` → `ㄥ`. Elsewhere `ㆭ` stays `ㆭ` (bare syllabic `ng`,
 /// consonant + `ㆭ` such as `ㄍㆭ` `kng`, `ㄨㆭ` `ung`, `ㆨㆭ` `irng`).
 fn adjust_ing_coda_key(char_str: &str, raw_input: &str) -> String {
-    if char_str == "ㆭ" && raw_input.chars().last() == Some('ㄧ') {
+    if char_str == "ㆭ" && raw_input.ends_with('ㄧ') {
         "ㄥ".to_string()
     } else {
         char_str.to_string()
