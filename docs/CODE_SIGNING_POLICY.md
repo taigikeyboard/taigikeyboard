@@ -93,6 +93,9 @@ Only first-party binaries produced by this project's own release scripts:
 - `windows/scripts/publish-release.sh` — publishes the installer and records
   its digest
 
+One exception, never published: `.github/workflows/windows-sign-test.yml` signs a
+throwaway executable it generates itself, to prove the signing path works.
+
 Third-party Rust dependencies are statically linked into those binaries and are
 not separately signed. The installer also carries Microsoft's Windows App Runtime
 and WebView2 projection beside the settings executable; they are Microsoft's own
@@ -155,10 +158,9 @@ Get-FileHash .\TaigiKeyboard-<version>.exe -Algorithm SHA256
 
 ## Why Windows releases are unsigned
 
-An Authenticode certificate costs a few hundred US dollars a year, so signing
-goes through SignPath Foundation's free programme for open-source projects.
-Until a certificate is issued, this page describes what a user can verify
-instead.
+The project holds a Certum Open Source Code Signing certificate, but the release
+build does not sign with it yet. Until it does, this page describes what a user
+can verify instead.
 
 ## Licence
 
