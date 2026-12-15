@@ -358,7 +358,7 @@ IMEs under `references/`. "Codex:" records the ANALYSIS-ONLY verdict and what ch
   itself type-checks on it. So the settings crate's build script stages the runtime
   only for MSVC and the gnu `cargo check` stays a type-check; the REAL gate for the
   settings crate is `make check-box` (`windows/scripts/check-box.sh`: clippy, tests and
-  a build of the settings + platform crates, plus the i686 / aarch64 TSF checks, on the
+  a build of the settings + platform + update crates, plus the i686 / aarch64 TSF checks, on the
   MSVC box over ssh), folded into `make windows-check`
   (Codex Q4: an unreachable box is a gate FAILURE, never a silent skip; the daily gate
   now depends on that box — the only clean alternative is Windows CI, user-gated).
