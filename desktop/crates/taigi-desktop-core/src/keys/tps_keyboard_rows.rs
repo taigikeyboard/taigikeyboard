@@ -182,6 +182,8 @@ mod tests {
         assert_eq!(cap('-').shift_glyph, Some("ㆱ"));
         assert_eq!(cap('=').glyph, "-");
         assert_eq!(cap('=').shift_glyph, None);
+        assert_eq!(cap('/').glyph, "ㆭ");
+        assert_eq!(cap('/').shift_glyph, Some("ㄥ"));
     }
 
     #[test]
@@ -190,6 +192,8 @@ mod tests {
         assert_eq!(cap('E').pressed_glyph(false), "ㄍ");
         assert_eq!(cap('E').pressed_glyph(true), "ㆣ");
         assert_eq!(cap('Q').pressed_glyph(true), "ㄆ");
+        assert_eq!(cap('/').pressed_glyph(false), "ㆭ");
+        assert_eq!(cap('/').pressed_glyph(true), "ㄥ");
     }
 
     #[test]
@@ -205,6 +209,8 @@ mod tests {
         assert_eq!(tps_keyboard_cap_of("-"), index(0, 11));
         assert_eq!(tps_keyboard_cap_of("ㆲ"), index(0, 10));
         assert_eq!(tps_keyboard_cap_of("ㆱ"), index(0, 10));
+        assert_eq!(tps_keyboard_cap_of("ㆭ"), index(3, 9));
+        assert_eq!(tps_keyboard_cap_of("ㄥ"), index(3, 9));
     }
 
     #[test]

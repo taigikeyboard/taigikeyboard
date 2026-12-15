@@ -185,6 +185,19 @@ fn adjust_nasalized_vowel_key(char_str: &str, raw_input: &str) -> String {
     }
 }
 
+/// Auto-correct `ㆭ` → `ㄥ` when preceded by `ㄧ`: the `-ing` rhyme is
+/// written `ㄧㄥ` in TPS (`tps::to_zhuyin` rule 5b, `taigi-converter/src/zhuyin.js`;
+/// `taigi-phonetics-reference.md` §3.2.3), matching `dual_final_form`'s
+/// `ㄧ` + `ㄫ` → `ㄥ`. Elsewhere `ㆭ` stays `ㆭ` (bare syllabic `ng`,
+/// consonant + `ㆭ` such as `ㄍㆭ` `kng`, `ㄨㆭ` `ung`, `ㆨㆭ` `irng`).
+fn adjust_ing_coda_key(char_str: &str, raw_input: &str) -> String {
+    if char_str == "ㆭ" && raw_input.ends_with('ㄧ') {
+        "ㄥ".to_string()
+    } else {
+        char_str.to_string()
+    }
+}
+
 /// Convert the TPS digit-popup `9` to the tone-9 mark `ˆ` (U+02C6) when a
 /// toneable syllable is pending. Tone-9 is the ONLY Taiwanese tone with no
 /// dedicated TPS mark key — neither layout exposes `ˆ`, so its sole input
@@ -278,7 +291,7 @@ pub fn adjust(incoming: &str, raw_input: &str) -> (String, Option<String>) {
 }
 
 /// [`adjust`] gated by `auto_correct`: when `false`, consonant and vowel
-/// substitutions (Rules 1, 2, 2b and 3) are skipped so the typed glyph enters
+/// substitutions (Rules 1, 2, 2b, 3 and 3b) are skipped so the typed glyph enters
 /// `raw_input` verbatim, while Rule 4 (the combining tone-8 dot over a stop
 /// coda) and the tone-9 digit still normalize.
 pub fn adjust_with_auto_correct(
@@ -293,6 +306,7 @@ pub fn adjust_with_auto_correct(
     }
     adjusted = adjust_initial_key(&adjusted, raw_input);
     adjusted = adjust_nasalized_vowel_key(&adjusted, raw_input);
+    adjusted = adjust_ing_coda_key(&adjusted, raw_input);
 
     let last_char = raw_input.chars().last();
     let replace_last = syllabic_nasal_replacement(&adjusted, last_char)
@@ -561,8 +575,21 @@ mod tests {
     }
 
     #[test]
+    fn ng_after_i_converts_to_ing_and_keeps_ng_elsewhere() {
+        assert_eq!(super::adjust("ㆭ", "ㄧ"), ("ㄥ".to_string(), None));
+        assert_eq!(super::adjust("ㆭ", "ㄍㄧ"), ("ㄥ".to_string(), None));
+        for raw in ["", "ㄍ", "ㄨ", "ㄙㆨ", "ㄚ", "ㆦ", "ㄠ"] {
+            assert_eq!(
+                super::adjust("ㆭ", raw),
+                ("ㆭ".to_string(), None),
+                "{raw:?}+ㆭ must stay ㆭ",
+            );
+        }
+    }
+
+    #[test]
     fn auto_correct_off_skips_glyph_substitutions_and_keeps_tone_eight_dot() {
-        // Rules 1, 2, 2b and 3 stay off when `auto_correct` is false.
+        // Rules 1, 2, 2b, 3 and 3b stay off when `auto_correct` is false.
         for (incoming, raw) in [
             ("ㄧ", "ㄗ"),   // Rule 1 palatalization
             ("ㆪ", "ㄙ"),   // Rule 1 palatalization before nasalized i
@@ -572,6 +599,8 @@ mod tests {
             ("˫", "ㄇ"),    // Rule 2b syllabic nasal + tone
             ("ˊ", "ㄫ"),    // Rule 2b syllabic ng + tone
             ("ㆮ", "ㄧ"),   // Rule 3 ㆮ → ㆯ
+            ("ㆭ", "ㄧ"),   // Rule 3b ㆭ → ㄥ after ㄧ
+            ("ㆭ", "ㄍㄧ"), // Rule 3b ㆭ → ㄥ after ㄍㄧ
         ] {
             assert_eq!(
                 super::adjust_with_auto_correct(incoming, raw, false),
