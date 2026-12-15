@@ -833,7 +833,7 @@ dependencies = [
 
 [[package]]
 name = "taigi-desktop-core"
-version = "2026.12.0"
+version = "2026.12.1"
 dependencies = [
  "dispatch",
  "log",
@@ -847,7 +847,7 @@ dependencies = [
 
 [[package]]
 name = "taigi-desktop-soak"
-version = "2026.12.0"
+version = "2026.12.1"
 dependencies = [
  "dispatch",
  "phonetics",
@@ -862,7 +862,7 @@ dependencies = [
 
 [[package]]
 name = "taigi-desktop-storage"
-version = "2026.12.0"
+version = "2026.12.1"
 dependencies = [
  "log",
  "serde_json",
@@ -873,7 +873,7 @@ dependencies = [
 
 [[package]]
 name = "taigi-desktop-update"
-version = "2026.12.0"
+version = "2026.12.1"
 dependencies = [
  "log",
  "serde",

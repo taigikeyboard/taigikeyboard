@@ -716,7 +716,7 @@ dependencies = [
 
 [[package]]
 name = "taigi-desktop-core"
-version = "2026.12.0"
+version = "2026.12.1"
 dependencies = [
  "dispatch",
  "log",
@@ -729,7 +729,7 @@ dependencies = [
 
 [[package]]
 name = "taigi-macos-ffi"
-version = "2026.12.0"
+version = "2026.12.1"
 dependencies = [
  "dispatch",
  "log",
