@@ -118,6 +118,11 @@ MinVersion=10.0.17763
 UninstallDisplayName={#AppName}
 UninstallDisplayIcon={app}\{#SettingsExe}
 SetupIconFile=..\resources\TaigiKeyboard.ico
+; `release` is the signtool command windows/scripts/lib/packaging.sh passes. It
+; signs Setup and, because a SignTool is set, the uninstaller.
+#ifdef Signed
+SignTool=release
+#endif
 OutputBaseFilename=TaigiKeyboard-{#AppVersion}
 Compression=lzma2/ultra64
 SolidCompression=yes

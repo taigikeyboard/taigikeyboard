@@ -3,7 +3,7 @@
 # release — one release per desktop version in this repository, holding both
 # platforms' installers (`tools/release/lib/desktop-release.sh`).
 #
-#   bash windows/scripts/publish-release.sh [--installer <path>] [--allow-unsigned]
+#   bash windows/scripts/publish-release.sh [--installer <path>]
 #
 # NOTHING HERE REACHES A USER. The release is a draft: no tag, no public
 # download. The maintainer downloads what was staged, tests it, publishes the
@@ -12,11 +12,8 @@
 # `appcast/windows.json` — the manifest every installed copy polls
 # (windows/updates/README.md).
 #
-# An installer without a trusted Authenticode signature is refused unless
-# --allow-unsigned says so out loud. That flag is how this project ships today
-# (docs/architecture/windows-release.md § Signing status); release-app.sh
-# passes it down when it was itself run with --skip-sign, so a direct
-# invocation of this script cannot publish unsigned by accident.
+# An installer without a trusted Authenticode signature is refused: a signed
+# installed copy would refuse it too.
 
 set -euo pipefail
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib/identity.sh"
@@ -24,7 +21,6 @@ source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib/identity.sh"
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/../../tools/release/lib/desktop-release.sh"
 
 installer_path=""
-allow_unsigned=false
 while [[ $# -gt 0 ]]; do
     case "$1" in
         --installer)
@@ -32,10 +28,9 @@ while [[ $# -gt 0 ]]; do
             installer_path="$2"
             shift
             ;;
-        --allow-unsigned) allow_unsigned=true ;;
         *)
             echo "error: unknown argument '$1'" >&2
-            echo "usage: publish-release.sh [--installer <path>] [--allow-unsigned]" >&2
+            echo "usage: publish-release.sh [--installer <path>]" >&2
             exit 2
             ;;
     esac
@@ -51,24 +46,16 @@ INSTALLER_NAME="$(basename "$installer_path")"
 installer_path="$(cd "$(dirname "$installer_path")" && pwd)/$INSTALLER_NAME"
 
 echo "==> Verifying the installer is publishable"
-[[ "$allow_unsigned" == false || -z "${WINDOWS_SIGNING_THUMBPRINT:-}" ]] ||
-    fail "--allow-unsigned and WINDOWS_SIGNING_THUMBPRINT contradict: a certificate is named, so sign the installer instead of publishing it unsigned"
 [[ "$INSTALLER_NAME" == "$WINDOWS_ASSET" ]] ||
     fail "$INSTALLER_NAME is not the release name for $SHORT_VERSION (a -dirty build is not publishable)"
 # Staging needs a digest and PowerShell's file metadata; the announcement's
 # tools (curl, python3) are `tools/release/announce-release.sh`'s problem, and it can
 # run on either machine.
-declare -a REQUIRED_TOOLS=(sha256sum powershell.exe)
-[[ "$allow_unsigned" == true ]] || REQUIRED_TOOLS+=(signtool)
-for tool in "${REQUIRED_TOOLS[@]}"; do
+for tool in sha256sum powershell.exe signtool; do
     command -v "$tool" > /dev/null || fail "$tool is not on PATH"
 done
-if [[ "$allow_unsigned" == true ]]; then
-    echo "  ⚠ --allow-unsigned: the Authenticode gate is skipped for this release"
-else
-    run_windows_tool signtool verify /pa /q "$(windows_path "$installer_path")" > /dev/null ||
-        fail "$INSTALLER_NAME carries no Authenticode signature Windows trusts — the in-app updater would refuse it (pass --allow-unsigned to publish it anyway)"
-fi
+run_windows_tool signtool verify /pa /q "$(windows_path "$installer_path")" > /dev/null ||
+    fail "$INSTALLER_NAME carries no Authenticode signature Windows trusts — the in-app updater would refuse it"
 # What installed copies check the download against
 # (taigi-windows-update::verify::admit): all of them the digest staged beside
 # the installer; a signed copy also its signer, this product and this version.
@@ -79,17 +66,10 @@ if [[ -n "${WINDOWS_SIGNING_THUMBPRINT:-}" ]]; then
     signer="$(signer_thumbprint_of "$installer_path")"
     [[ "${signer^^}" == "${WINDOWS_SIGNING_THUMBPRINT^^}" ]] ||
         fail "$INSTALLER_NAME is signed by '${signer:-nobody}', not the release certificate $WINDOWS_SIGNING_THUMBPRINT"
-elif [[ "$allow_unsigned" == false ]]; then
+else
     echo "  note: WINDOWS_SIGNING_THUMBPRINT is not set — the signer is trusted but not pinned to the release certificate"
 fi
 
 ensure_desktop_draft
 stage_desktop_asset "$installer_path"
 desktop_draft_summary Windows
-
-if [[ "$allow_unsigned" == true ]]; then
-    echo ""
-    echo "  ⚠ staged UNSIGNED. SmartScreen typically warns (其他資訊 → 仍要執行) and Win11 Smart App"
-    echo "    Control can refuse it — worth checking during the manual test. Installed copies DO"
-    echo "    still update in-app, on the published SHA-256."
-fi

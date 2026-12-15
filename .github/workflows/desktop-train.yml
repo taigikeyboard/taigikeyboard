@@ -171,6 +171,9 @@ jobs:
     permissions:
       contents: write
     uses: ./.github/workflows/windows-build.yml
+    # Its `sign` job reads the Certum secrets from the `release` environment,
+    # which a called workflow reaches only through `inherit`.
+    secrets: inherit
     with:
       source_sha: ${{ needs.plan.outputs.source_sha }}
       build_only: ${{ needs.plan.outputs.stage != 'true' }}

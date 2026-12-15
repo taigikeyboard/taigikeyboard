@@ -16,22 +16,16 @@
 # certificate in the current user's store; TIMESTAMP_URL the RFC 3161 server.
 # Without a thumbprint the build is refused unless --skip-sign.
 #
-# UNSIGNED IS A RELEASE CHANNEL, not a throwaway: `--skip-sign --publish`
-# ships, and the installer carries the same plain name a signed one would.
-# Why, what it costs the user, and when it ends are one fact in one place —
-# docs/architecture/windows-release.md § Signing status.
-#
-# NAMED DIVERGENCE from macOS: macos/scripts/release-app.sh keeps its
-# --publish x --skip-notarize contradiction and its `-unnotarized` qualifier,
-# because macOS HAS a Developer ID certificate. Windows deliberately no longer
-# mirrors that half.
+# Releases are signed on a separate GitHub-hosted machine
+# (windows/scripts/package-installer.sh; docs/architecture/windows-release.md
+# § Signing), which gets its binaries from this script's --skip-sign run.
 
 set -euo pipefail
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib/identity.sh"
 # shellcheck source=../../tools/release/lib/desktop-release.sh
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/../../tools/release/lib/desktop-release.sh"
+source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib/packaging.sh"
 
-TIMESTAMP_URL="${TIMESTAMP_URL:-http://timestamp.digicert.com}"
 allow_dirty=false
 skip_sign=false
 force_overwrite=false
@@ -53,6 +47,8 @@ done
 if [[ "$publish" == true ]]; then
     [[ "$allow_dirty" == false ]] ||
         fail "--publish and --allow-dirty contradict: a published installer must be reproducible from a commit"
+    [[ "$skip_sign" == false ]] ||
+        fail "--publish and --skip-sign contradict: releases are signed, and a signed installed copy refuses an unsigned update"
 fi
 
 [[ "$SHORT_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] ||
@@ -68,10 +64,8 @@ if [[ -n "$TREE_STATUS" ]]; then
     echo "  ⚠ dirty tree — this installer is a throwaway, do not publish it"
 fi
 HEAD_COMMIT="$(git -C "$REPOSITORY_DIR" rev-parse --short HEAD)"
-# Only what makes an installer UNPUBLISHABLE is spelled out in its name, so a
-# throwaway can never be mistaken for the file people are told to download. An
-# unsigned installer is publishable, so it carries the plain release name —
-# the same one macOS publishes (`TaigiKeyboard-<version>.pkg`).
+# A dirty build says so in its name. An unsigned one does not: publish-release.sh
+# reads the signature itself, and the nightly build renames the file.
 QUALIFIER=""
 [[ -z "$TREE_STATUS" ]] || QUALIFIER="$QUALIFIER-dirty"
 OUTPUT_EXE="$DISTRIBUTION_DIR/${WINDOWS_ASSET%.exe}$QUALIFIER.exe"
@@ -94,28 +88,17 @@ for target in "$RELEASE_TARGET" "$RELEASE_TARGET_32" "$RELEASE_TARGET_ARM64"; do
     grep -qx "$target" <<< "$installed_targets" ||
         fail "the $target target is not installed (rustup target add $target)"
 done
-resolve_iscc() {
-    if command -v iscc > /dev/null; then
-        command -v iscc
-        return
-    fi
-    local candidate
-    for candidate in "${ISCC:-}" "/c/Program Files (x86)/Inno Setup 6/ISCC.exe" "/c/Program Files/Inno Setup 6/ISCC.exe"; do
-        [[ -n "$candidate" && -x "$candidate" ]] && { printf '%s' "$candidate"; return; }
-    done
-    fail "Inno Setup 6.5+ (ISCC.exe) not found — install it or set ISCC=<path>"
-}
-ISCC_BIN="$(resolve_iscc)"
 command -v rc.exe > /dev/null || command -v rc > /dev/null ||
     fail "rc.exe (Windows SDK) is not on PATH — run from a Developer Command Prompt, or add the SDK's bin to PATH; without it the DLL and exe carry no icon or VERSIONINFO"
 command -v dumpbin > /dev/null ||
     fail "dumpbin (Visual Studio Build Tools, beside link.exe) is not on PATH — the import-table check needs it"
-SIGN_THUMBPRINT="${WINDOWS_SIGNING_THUMBPRINT:-}"
-if [[ "$skip_sign" == false ]]; then
+if [[ "$skip_sign" == true ]]; then
+    SIGN_THUMBPRINT=""
+else
     [[ -n "$SIGN_THUMBPRINT" ]] ||
-        fail "WINDOWS_SIGNING_THUMBPRINT is not set — see docs/architecture/windows-release.md, or pass --skip-sign for the unsigned release channel"
-    command -v signtool > /dev/null || fail "signtool (Windows SDK) is not on PATH"
+        fail "WINDOWS_SIGNING_THUMBPRINT is not set — see docs/architecture/windows-release.md, or pass --skip-sign for an unsigned test build"
 fi
+require_packaging_tools
 if [[ "$publish" == true ]]; then
     # Checked before the build rather than after it: publish-release.sh checks
     # the same list, but reaching it costs a full release build first.
@@ -125,18 +108,6 @@ if [[ "$publish" == true ]]; then
     command -v gh > /dev/null || fail "the GitHub CLI (gh) is not installed"
     gh auth status > /dev/null 2>&1 || fail "gh is not authenticated — run 'gh auth login'"
 fi
-
-# signtool's switches exist only in `/` form, so it runs through
-# `run_windows_tool` — which means the file it signs must be handed over
-# already converted, since it was the MSYS conversion that used to do that.
-sign_file() {
-    local file="$1" windows_file
-    [[ "$skip_sign" == false ]] || return 0
-    windows_file="$(windows_path "$file")"
-    run_windows_tool signtool sign /fd SHA256 /td SHA256 /tr "$TIMESTAMP_URL" /sha1 "$SIGN_THUMBPRINT" "$windows_file" > /dev/null ||
-        fail "signing $file failed"
-    run_windows_tool signtool verify /pa /q "$windows_file" > /dev/null || fail "$file does not verify after signing"
-}
 
 # windows-reactor-setup extracts the Windows App Runtime once per machine,
 # not per architecture (`ensure_msix_extracted` at the pinned windows-rs rev),
@@ -331,30 +302,7 @@ stage_runtime "$TARGET_DIR" Runtime 8664
 # The installer picks this set on an Arm64 machine (Phase 4).
 stage_runtime "$TARGET_DIR_ARM64" RuntimeArm64 AA64
 
-[[ "$skip_sign" == true ]] || echo "==> Signing the binaries"
-sign_file "$STAGING_DIR/$SERVICE_DLL"
-sign_file "$STAGING_DIR/$SERVICE_DLL_32"
-sign_file "$STAGING_DIR/$SERVICE_DLL_ARM64"
-sign_file "$STAGING_DIR/$FORWARDER_DLL"
-sign_file "$STAGING_DIR/$SETTINGS_EXE"
-sign_file "$STAGING_DIR/arm64/$SETTINGS_EXE"
-
-echo "==> Compiling the installer"
-STAGING_WIN="$(windows_path "$STAGING_DIR")"
-OUTPUT_WIN="$(windows_path "$DISTRIBUTION_DIR")"
-"$ISCC_BIN" -Q "-DAppVersion=$SHORT_VERSION" "-DDist=$STAGING_WIN" \
-    "-DProductNameStringId=$PRODUCT_NAME_STRING_ID" "-O$OUTPUT_WIN" \
-    "$(windows_path "$INSTALLER_SCRIPT")" ||
-    fail "iscc failed"
-BUILT_EXE="$DISTRIBUTION_DIR/$APP_NAME-$SHORT_VERSION.exe"
-[[ -f "$BUILT_EXE" ]] || fail "iscc produced no $BUILT_EXE"
-# The installer's own VERSIONINFO (the .iss VersionInfo* directives) is what
-# an installed copy verifies a downloaded package by.
-require_version_info "$BUILT_EXE"
-
-[[ "$skip_sign" == true ]] || echo "==> Signing the installer"
-sign_file "$BUILT_EXE"
-
+package_installer
 if [[ "$BUILT_EXE" != "$OUTPUT_EXE" ]]; then
     mv -f "$BUILT_EXE" "$OUTPUT_EXE"
 fi
@@ -364,14 +312,9 @@ echo "  version   $SHORT_VERSION"
 echo "  commit    $HEAD_COMMIT"
 echo "  installs  %ProgramFiles%\\TaigiKeyboard (administrator prompt)"
 echo "  sha256    $(release_sha256 "$OUTPUT_EXE")"
-declare -a PUBLISH_ARGS=(--installer "$OUTPUT_EXE")
 if [[ "$skip_sign" == true ]]; then
-    PUBLISH_ARGS+=(--allow-unsigned)
     echo ""
-    echo "  ⚠ unsigned — the current release channel. SmartScreen typically warns (an unsigned file"
-    echo "    inherits no reputation, so every version starts over) and Win11 Smart App Control can"
-    echo "    refuse it outright. Installed copies DO still update in-app: with no signature to pin a"
-    echo "    package to, the manifest's SHA-256 is what admits the download."
+    echo "  ⚠ unsigned — a test build. A signed installed copy refuses it as an update."
 fi
 
 if [[ "$publish" == true ]]; then
@@ -379,10 +322,10 @@ if [[ "$publish" == true ]]; then
         -z "$(git -C "$REPOSITORY_DIR" status --porcelain --ignore-submodules=none)" ]] ||
         fail "the working tree changed during the build — this installer no longer matches $HEAD_COMMIT, rebuild before publishing"
     echo ""
-    bash "$WINDOWS_DIR/scripts/publish-release.sh" "${PUBLISH_ARGS[@]}"
-else
+    bash "$WINDOWS_DIR/scripts/publish-release.sh" --installer "$OUTPUT_EXE"
+elif [[ "$skip_sign" == false ]]; then
     echo ""
-    # %q per argument: the distribution path can hold a space, and a command
-    # printed for pasting has to survive being pasted.
-    echo "  Publish it with: bash windows/scripts/publish-release.sh $(printf '%q ' "${PUBLISH_ARGS[@]}")"
+    # %q: the distribution path can hold a space, and a command printed for
+    # pasting has to survive being pasted.
+    echo "  Publish it with: bash windows/scripts/publish-release.sh --installer $(printf '%q' "$OUTPUT_EXE")"
 fi

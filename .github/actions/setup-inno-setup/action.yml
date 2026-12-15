@@ -1,0 +1,30 @@
+name: Set up Inno Setup
+description: Installs the pinned Inno Setup and puts ISCC on PATH.
+
+runs:
+  using: composite
+  steps:
+    # Pinned by version AND digest: what gets signed is only as trustworthy as
+    # what packaged it. windows/scripts/lib/packaging.sh needs 6.5 or newer, and
+    # the installer script is written against 6.x, so this does not follow
+    # Inno Setup 7. On PATH because resolve_iscc looks there first.
+    - name: Install Inno Setup
+      shell: pwsh
+      env:
+        INNO_SETUP_VERSION: 6.7.3
+        INNO_SETUP_SHA256: 9c73c3bae7ed48d44112a0f48e66742c00090bdb5bef71d9d3c056c66e97b732
+      run: |
+        $ErrorActionPreference = 'Stop'
+        $exe = "$env:RUNNER_TEMP\innosetup.exe"
+        $tag = "is-" + $env:INNO_SETUP_VERSION.Replace('.', '_')
+        Invoke-WebRequest -UseBasicParsing -MaximumRetryCount 5 -RetryIntervalSec 10 -Uri `
+          "https://github.com/jrsoftware/issrc/releases/download/$tag/innosetup-$env:INNO_SETUP_VERSION.exe" `
+          -OutFile $exe
+        $actual = (Get-FileHash -Algorithm SHA256 -LiteralPath $exe).Hash.ToLower()
+        if ($actual -ne $env:INNO_SETUP_SHA256) { throw "Inno Setup digest $actual, expected $env:INNO_SETUP_SHA256" }
+        $process = Start-Process -FilePath $exe -Wait -PassThru `
+          -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/SP-'
+        if ($process.ExitCode -ne 0) { throw "Inno Setup installer exited $($process.ExitCode)" }
+        $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+        if (-not (Test-Path -LiteralPath $iscc)) { throw "no ISCC.exe at $iscc" }
+        Split-Path -Parent $iscc | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
