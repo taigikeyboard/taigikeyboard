@@ -102,8 +102,15 @@ function Test-Totp {
 
 function Install-Desktop {
     $msi = Join-Path $env:RUNNER_TEMP 'SimplySignDesktop.msi'
-    $ProgressPreference = 'SilentlyContinue'
-    Invoke-WebRequest -UseBasicParsing -Uri $Url -OutFile $msi
+    # Certum's server can slow to a stall: each try gives up on one and the next
+    # resumes where it stopped. The digest below judges the whole file.
+    for ($try = 1; $try -le 20; $try++) {
+        & curl.exe --silent --show-error --fail --location --continue-at - --connect-timeout 30 --speed-limit 20000 --speed-time 20 --output $msi $Url
+        if ($LASTEXITCODE -eq 0) { break }
+        Write-Host "download try $try stopped (curl $LASTEXITCODE)"
+        Start-Sleep -Seconds 5
+    }
+    if ($LASTEXITCODE -ne 0) { throw 'SimplySign Desktop could not be downloaded' }
     $actual = (Get-FileHash -Algorithm SHA256 -LiteralPath $msi).Hash.ToLower()
     if ($actual -ne $Sha256) { throw "SimplySign Desktop digest $actual, expected $Sha256" }
     $log = Join-Path $env:RUNNER_TEMP 'simplysign-install.log'

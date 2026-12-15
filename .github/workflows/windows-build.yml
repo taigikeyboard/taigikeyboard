@@ -265,7 +265,7 @@ jobs:
       github.repository == 'taigikeyboard/taigikeyboard' &&
       github.ref == 'refs/heads/main'
     runs-on: windows-2025
-    timeout-minutes: 40
+    timeout-minutes: 60
     environment: release
     steps:
       # Before the checkout: the scripts that will hold the credentials come
@@ -300,6 +300,7 @@ jobs:
 
       - name: Install SimplySign Desktop
         shell: powershell
+        timeout-minutes: 25
         run: '& windows/scripts/certum-session.ps1 -Step Install'
 
       # A re-run logs in again with a new code.
