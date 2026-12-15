@@ -69,11 +69,11 @@ else
     run_windows_tool signtool verify /pa /q "$(windows_path "$installer_path")" > /dev/null ||
         fail "$INSTALLER_NAME carries no Authenticode signature Windows trusts — the in-app updater would refuse it (pass --allow-unsigned to publish it anyway)"
 fi
-# What every installed copy checks the download against
-# (taigi-windows-update::verify::admit): the digest staged beside the
-# installer, this product, this version, and — when the release
-# certificate is named — signed by exactly it. A renamed file signed by anyone
-# else never reaches the manifest.
+# What installed copies check the download against
+# (taigi-windows-update::verify::admit): all of them the digest staged beside
+# the installer; a signed copy also its signer, this product and this version.
+# When the release certificate is named, this asks for more than a copy does:
+# signed by exactly that certificate.
 require_version_info "$installer_path"
 if [[ -n "${WINDOWS_SIGNING_THUMBPRINT:-}" ]]; then
     signer="$(signer_thumbprint_of "$installer_path")"

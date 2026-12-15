@@ -34,9 +34,14 @@
 //! binding, never through a `&mut [T]` wrapper.
 
 use windows::Win32::Foundation::{HMODULE, MAX_PATH};
+use windows::Win32::Security::Cryptography::CERT_CONTEXT;
 use windows::Win32::System::SystemServices::LOCALE_NAME_MAX_LENGTH;
 use windows::Win32::UI::Input::KeyboardAndMouse::HKL;
 use windows_sys::Win32::Globalization::GetUserDefaultLocaleName;
+use windows_sys::Win32::Security::Cryptography::{
+    szOID_ORGANIZATION_NAME, CertGetNameStringW, CERT_NAME_ATTR_TYPE, CERT_NAME_ISSUER_FLAG,
+    CERT_NAME_RDN_TYPE, CERT_X500_NAME_STR,
+};
 use windows_sys::Win32::System::LibraryLoader::GetModuleFileNameW;
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::{GetKeyboardState, ToUnicodeEx};
 
@@ -114,4 +119,68 @@ pub fn module_file_name(module: HMODULE) -> Option<String> {
         return None;
     }
     Some(String::from_utf16_lossy(&buffer[..length]))
+}
+
+/// The whole subject of `certificate` as an X.500 string (`C=TW, …, CN=…`), or
+/// `None` when it has none (an empty subject is read from the certificate's
+/// alternative name). Text rather than the encoded bytes, so the same name
+/// encoded as another string type reads the same.
+///
+/// # Safety
+/// `certificate` is a context CryptoAPI made, still open.
+pub unsafe fn certificate_subject(certificate: &CERT_CONTEXT) -> Option<String> {
+    let format = CERT_X500_NAME_STR;
+    certificate_name(
+        certificate,
+        CERT_NAME_RDN_TYPE,
+        0,
+        std::ptr::from_ref(&format).cast(),
+    )
+}
+
+/// The organization (`O`) of the authority that issued `certificate`, or `None`
+/// when it names none.
+///
+/// # Safety
+/// `certificate` is a context CryptoAPI made, still open.
+pub unsafe fn certificate_issuer_organization(certificate: &CERT_CONTEXT) -> Option<String> {
+    certificate_name(
+        certificate,
+        CERT_NAME_ATTR_TYPE,
+        CERT_NAME_ISSUER_FLAG,
+        szOID_ORGANIZATION_NAME.cast(),
+    )
+}
+
+/// `parameter` is what `CertGetNameStringW` documents for `kind`: a pointer to
+/// the string format, or the attribute's NUL-terminated OID.
+///
+/// # Safety
+/// `certificate` is a context CryptoAPI made, still open; `parameter` fits `kind`.
+unsafe fn certificate_name(
+    certificate: &CERT_CONTEXT,
+    kind: u32,
+    flags: u32,
+    parameter: *const core::ffi::c_void,
+) -> Option<String> {
+    let certificate = std::ptr::from_ref(certificate).cast();
+    // SAFETY: a live certificate context and the parameter its kind asks for (the caller's promise);
+    // without a buffer the call only answers the length.
+    let length =
+        unsafe { CertGetNameStringW(certificate, kind, flags, parameter, std::ptr::null_mut(), 0) };
+    let mut buffer = vec![0u16; length as usize];
+    // SAFETY: as above, with a buffer written through a pointer that may be,
+    // its length passed alongside.
+    let length = unsafe {
+        CertGetNameStringW(
+            certificate,
+            kind,
+            flags,
+            parameter,
+            buffer.as_mut_ptr(),
+            length,
+        )
+    };
+    // The count includes the terminating NUL, so 1 is the empty name.
+    (length > 1).then(|| String::from_utf16_lossy(&buffer[..length as usize - 1]))
 }

@@ -3,7 +3,7 @@
 #   * on the macOS host: `make check` is the whole gate — native tests for the
 #     host-testable crates + cross-target checks for every crate the workspace
 #     holds (docs/architecture/windows-roadmap.md W13), plus `check-box`: the
-#     settings crate's clippy + tests on the Windows box over ssh (W17 — its
+#     settings, platform and update crates' clippy + tests on the Windows box over ssh (W17 — its
 #     WinUI dependency has no host build). Compilation proof only, never
 #     behaviour;
 #   * on a Windows machine: `make build` produces the release DLL + exe;
@@ -41,7 +41,7 @@ help:
 	@echo "  make check-gnu   - clippy -D warnings, full graph, target x86_64-pc-windows-gnu"
 	@echo "  make check-msvc  - cargo check for the C-free crates, targets x86_64 + aarch64-pc-windows-msvc"
 	@echo "  make check-dll   - GNU release link of TaigiKeyboard.dll + export-table check (W13)"
-	@echo "  make check-box   - Settings + platform crates: clippy, tests and the release link on the Windows box, pushed HEAD (W17)"
+	@echo "  make check-box   - Settings + platform + update crates: clippy, tests and the release link on the Windows box, pushed HEAD (W17)"
 	@echo "  make i18n-check  - Fail if the generated i18n Rust is stale"
 	@echo "  make fmt         - cargo fmt"
 	@echo "  make build       - (Windows) cargo build --release for the shipping target"

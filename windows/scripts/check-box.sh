@@ -96,8 +96,8 @@ remote+="; git -C '$BOX_REPO' fetch -q --prune origin '+refs/heads/*:refs/remote
 remote+="; if (-not (git -C '$BOX_REPO' branch -r --contains $sha)) { Write-Error 'commit $sha is on no remote branch: push first, the box gates the pushed commit'; exit 1 }"
 remote+="; git -C '$BOX_REPO' checkout -q --detach $sha; if (\$LASTEXITCODE -ne 0) { exit 1 }"
 remote+="; Set-Location '$BOX_REPO/windows'"
-remote+="; cargo clippy -p taigi-windows-settings -p taigi-windows-platform --all-targets -- -D warnings; if (\$LASTEXITCODE -ne 0) { exit 1 }"
-remote+="; cargo test${cargo_test_flag:+ $cargo_test_flag} -p taigi-windows-settings -p taigi-windows-platform; if (\$LASTEXITCODE -ne 0) { exit 1 }"
+remote+="; cargo clippy -p taigi-windows-settings -p taigi-windows-platform -p taigi-windows-update --all-targets -- -D warnings; if (\$LASTEXITCODE -ne 0) { exit 1 }"
+remote+="; cargo test${cargo_test_flag:+ $cargo_test_flag} -p taigi-windows-settings -p taigi-windows-platform -p taigi-windows-update; if (\$LASTEXITCODE -ne 0) { exit 1 }"
 # The settings exe only links here: its UI is WinUI 3, and the setup crate
 # refuses every target but MSVC. This replaces the gnu `check-exe` that
 # went with eframe at the W17-C cutover. Dev profile: the gate proves the

@@ -307,7 +307,9 @@ IMEs under `references/`. "Codex:" records the ANALYSIS-ONLY verdict and what ch
   the manifest's `packageSHA256` always, the Authenticode checks only when the running
   copy has an identity — so an unsigned copy DOES install in-app
   (`docs/architecture/windows-release.md` § Signing status).
-  **PR9 decisions (Codex post-impl)**: the pin is the signer LEAF's thumbprint — stronger
+  ⚠ **SUPERSEDED 2026-12-15**: the pin is the signer's subject + issuing organization
+  (`windows-release.md` § Notes, *Certificate rotation*), so a renewal keeps in-app updates.
+  **PR9 decisions (Codex post-impl)**, the pin superseded as above: the pin was the signer LEAF's thumbprint — stronger
   than a subject compare, with a known break: a renewed certificate is not accepted by
   the copies signed with the old one, so the first release under a new certificate
   ships through the download page and in-app updates resume from it (Windows has no
@@ -356,7 +358,7 @@ IMEs under `references/`. "Codex:" records the ANALYSIS-ONLY verdict and what ch
   itself type-checks on it. So the settings crate's build script stages the runtime
   only for MSVC and the gnu `cargo check` stays a type-check; the REAL gate for the
   settings crate is `make check-box` (`windows/scripts/check-box.sh`: clippy, tests and
-  a build of the settings + platform crates, plus the i686 / aarch64 TSF checks, on the
+  a build of the settings + platform + update crates, plus the i686 / aarch64 TSF checks, on the
   MSVC box over ssh), folded into `make windows-check`
   (Codex Q4: an unreachable box is a gate FAILURE, never a silent skip; the daily gate
   now depends on that box — the only clean alternative is Windows CI, user-gated).
@@ -496,7 +498,7 @@ IMEs under `references/`. "Codex:" records the ANALYSIS-ONLY verdict and what ch
 - **W16 Docs** — this roadmap = design decisions;
   `docs/architecture/windows-release.md` = operator procedure. **PR10 contract for PR9's
   code** (Codex): sign `TaigiKeyboardSettings.exe` and every installer with the SAME
-  Authenticode leaf; VERSIONINFO on both with an identical non-empty `ProductName` and
+  signer identity (subject + issuing organization); VERSIONINFO on both with an identical non-empty `ProductName` and
   the installer's `ProductVersion` = the workspace version; `packageURL` names the
   final `.exe` (⚠ 2026-09-04: releases ship UNSIGNED until a certificate exists, so the
   signing half of this contract is dormant and a package is admitted by the manifest's
