@@ -159,8 +159,7 @@ shared engine). Read before modifying Windows code. Design record: `docs/archite
   without the maintainer's explicit release instruction.
 - Releases currently ship unsigned — policy and the package admission rule: `docs/architecture/windows-release.md` § Signing status (the single source; do not restate it).
 - Signing, when a certificate exists, is by thumbprint (`WINDOWS_SIGNING_THUMBPRINT`); the updater
-  pins the signer's LEAF, so a certificate rotation costs the in-app Authenticode check for the
-  copies signed with the old one (`windows-release.md` § Notes). Both binaries and the installer
+  pins the signer's subject and issuing organization (`windows-release.md` § Notes). Both binaries and the installer
   carry VERSIONINFO `ProductName = TaigiKeyboard` + `ProductVersion = <workspace version>` — the
   updater's package check reads them; keep the `build-support/resource.rs` block and the `.iss`
   `VersionInfo*` directives in step.

@@ -307,6 +307,8 @@ IMEs under `references/`. "Codex:" records the ANALYSIS-ONLY verdict and what ch
   the manifest's `packageSHA256` always, the Authenticode checks only when the running
   copy has an identity — so an unsigned copy DOES install in-app
   (`docs/architecture/windows-release.md` § Signing status).
+  ⚠ **SUPERSEDED 2026-12-15**: the pin is the signer's subject + issuing organization
+  (`windows-release.md` § Notes, *Certificate rotation*), so a renewal keeps in-app updates.
   **PR9 decisions (Codex post-impl)**: the pin is the signer LEAF's thumbprint — stronger
   than a subject compare, with a known break: a renewed certificate is not accepted by
   the copies signed with the old one, so the first release under a new certificate

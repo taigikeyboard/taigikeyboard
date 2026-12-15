@@ -1,7 +1,7 @@
 //! What a downloaded package has to prove before the Install button appears:
 //! the SHA-256 the manifest published, always — and, when the running copy
 //! carries a trusted Authenticode signature of its own, that the package is
-//! signed by the SAME certificate (the leaf's thumbprint) with a VERSIONINFO
+//! signed by the SAME signer (`SignerIdentity`) with a VERSIONINFO
 //! naming this product at the manifest's version. Both, never one instead of
 //! the other, and only through `Admission`.
 //!
@@ -11,23 +11,33 @@
 //!
 //! Port of `UpdatePackageVerifier` + `UpdatePackageIdentity`: the Mac pins
 //! the Developer ID team and the package's bundle id + version; the Windows
-//! analogue is the signer's thumbprint and the executable's product name +
+//! analogue is the signer's identity and the executable's product name +
 //! version.
 //!
-//! Pinning the LEAF is the stronger, less continuous choice (PR9 Codex): a
-//! renewed signing certificate is not accepted by the copies signed with the
-//! old one, so the first release under a new certificate is admitted on its
-//! digest alone. Windows has no equivalent of Apple's team id to pin instead.
+//! The signer is pinned by WHO it is (`SignerIdentity`), not by which
+//! certificate it used: a code-signing certificate lives about a year, so a
+//! thumbprint pin would refuse every in-app update after a renewal. Windows has
+//! no equivalent of Apple's team id. The subject alone is too weak, since two
+//! authorities may certify the same name, so the issuer's organization is
+//! pinned with it, on top of the trusted chain.
 
 use sha2::{Digest, Sha256};
 use std::path::Path;
+
+/// Who a file is signed by, independent of which of their certificates did it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SignerIdentity {
+    /// The certificate's whole subject, as an X.500 string.
+    pub subject: String,
+    /// The organization (`O`) of the authority that issued it.
+    pub issuer_organization: String,
+}
 
 /// What the running copy is signed as, and named: the bar a package must
 /// clear.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PackageIdentity {
-    /// SHA-1 thumbprint of the signer's leaf certificate.
-    pub signer_thumbprint: Vec<u8>,
+    pub signer: SignerIdentity,
     /// VERSIONINFO `ProductName`.
     pub product_name: String,
 }
@@ -36,7 +46,7 @@ pub struct PackageIdentity {
 pub enum Rejection {
     /// No signature, or one Windows does not trust.
     Untrusted,
-    /// Trusted, but not by the certificate the running copy was signed with.
+    /// Trusted, but not signed by whoever signed the running copy.
     WrongSigner,
     /// Signed right, but not this product at the manifest's version.
     WrongPackage {
@@ -154,10 +164,10 @@ fn running_identity() -> Option<PackageIdentity> {
     if win::verify_trust(&exe).is_err() {
         return None;
     }
-    let signer_thumbprint = win::signer_thumbprint(&exe).ok()?;
+    let signer = win::signer_identity(&exe).ok()?;
     let (product_name, _) = win::version_info(&exe).ok()?;
     Some(PackageIdentity {
-        signer_thumbprint,
+        signer,
         product_name,
     })
 }
@@ -167,14 +177,14 @@ fn running_identity() -> Option<PackageIdentity> {
     None
 }
 
-/// `package` is signed by `expected`'s certificate and declares
+/// `package` is signed by `expected`'s signer and declares
 /// `expected`'s product at `version`. Reached only through
 /// `Admission::admit`, which has already matched the published digest.
 #[cfg(windows)]
 fn verify(package: &Path, expected: &PackageIdentity, version: &str) -> Result<(), Rejection> {
     win::verify_trust(package).map_err(|_| Rejection::Untrusted)?;
-    let thumbprint = win::signer_thumbprint(package).map_err(|_| Rejection::Unreadable)?;
-    if thumbprint != expected.signer_thumbprint {
+    let signer = win::signer_identity(package).map_err(|_| Rejection::Unreadable)?;
+    if signer != expected.signer {
         return Err(Rejection::WrongSigner);
     }
     let (product_name, declared_version) =
@@ -202,18 +212,19 @@ fn verify(_package: &Path, _expected: &PackageIdentity, _version: &str) -> Resul
 
 #[cfg(windows)]
 mod win {
+    use super::SignerIdentity;
     use std::ffi::c_void;
     use std::os::windows::ffi::OsStrExt;
     use std::path::Path;
-    use windows::core::{Error, Result, PCWSTR};
+    use windows::core::{s, Error, Result, PCWSTR};
     use windows::Win32::Foundation::{E_UNEXPECTED, HANDLE, HWND};
     use windows::Win32::Security::Cryptography::{
-        CertCloseStore, CertFindCertificateInStore, CertFreeCertificateContext,
-        CertGetCertificateContextProperty, CryptMsgClose, CryptMsgGetParam, CryptQueryObject,
-        CERT_CONTEXT, CERT_FIND_SUBJECT_CERT, CERT_HASH_PROP_ID, CERT_INFO,
+        CertCloseStore, CertFindCertificateInStore, CertFreeCertificateContext, CertGetNameStringW,
+        CertNameToStrW, CryptMsgClose, CryptMsgGetParam, CryptQueryObject, CERT_CONTEXT,
+        CERT_FIND_SUBJECT_CERT, CERT_INFO, CERT_NAME_ATTR_TYPE, CERT_NAME_ISSUER_FLAG,
         CERT_QUERY_CONTENT_FLAG_PKCS7_SIGNED_EMBED, CERT_QUERY_ENCODING_TYPE,
-        CERT_QUERY_FORMAT_FLAG_BINARY, CERT_QUERY_OBJECT_FILE, CMSG_SIGNER_INFO,
-        CMSG_SIGNER_INFO_PARAM, HCERTSTORE,
+        CERT_QUERY_FORMAT_FLAG_BINARY, CERT_QUERY_OBJECT_FILE, CERT_X500_NAME_STR,
+        CMSG_SIGNER_INFO, CMSG_SIGNER_INFO_PARAM, HCERTSTORE,
     };
     use windows::Win32::Security::WinTrust::{
         WinVerifyTrust, WINTRUST_ACTION_GENERIC_VERIFY_V2, WINTRUST_DATA, WINTRUST_DATA_0,
@@ -318,10 +329,9 @@ mod win {
         }
     }
 
-    /// The SHA-1 thumbprint of the certificate that signed `path`: the
-    /// signer info names issuer + serial, the store the signature carries
-    /// holds the certificate, the hash property is the thumbprint.
-    pub fn signer_thumbprint(path: &Path) -> Result<Vec<u8>> {
+    /// Who signed `path`: the signer info names issuer + serial, and the
+    /// store the signature carries holds that certificate.
+    pub fn signer_identity(path: &Path) -> Result<SignerIdentity> {
         let path = wide(path);
         let mut encoding = CERT_QUERY_ENCODING_TYPE::default();
         let mut store = HCERTSTORE::default();
@@ -345,19 +355,19 @@ mod win {
             let store = StoreGuard(store);
             let message = MessageGuard(message);
             queried?;
-            thumbprint_from(message.0, store.0, encoding)
+            identity_from(message.0, store.0, encoding)
         }
     }
 
     /// The signer's issuer + serial from the message, then the matching
-    /// certificate's hash. The signer info is copied out of a byte buffer
+    /// certificate's names. The signer info is copied out of a byte buffer
     /// with `read_unaligned` (a `Vec<u8>` promises no alignment); its blob
     /// pointers point back into that buffer, which outlives the lookup.
-    unsafe fn thumbprint_from(
+    unsafe fn identity_from(
         message: *mut c_void,
         store: HCERTSTORE,
         encoding: CERT_QUERY_ENCODING_TYPE,
-    ) -> Result<Vec<u8>> {
+    ) -> Result<SignerIdentity> {
         let mut size = 0u32;
         CryptMsgGetParam(message, CMSG_SIGNER_INFO_PARAM, 0, None, &mut size)?;
         let mut buffer = vec![0u8; size as usize];
@@ -388,19 +398,58 @@ mod win {
         if certificate.0.is_null() {
             return Err(Error::from_thread());
         }
-        let mut hash_size = 0u32;
-        CertGetCertificateContextProperty(certificate.0, CERT_HASH_PROP_ID, None, &mut hash_size)?;
-        let mut hash = vec![0u8; hash_size as usize];
-        CertGetCertificateContextProperty(
-            certificate.0,
-            CERT_HASH_PROP_ID,
-            Some(hash.as_mut_ptr() as *mut c_void),
-            &mut hash_size,
-        )?;
-        hash.truncate(hash_size as usize);
+        let identity = SignerIdentity {
+            subject: subject_of(certificate.0, encoding),
+            issuer_organization: issuer_organization_of(certificate.0),
+        };
         // The buffer the signer's blobs point into stays alive to here.
         drop(buffer);
-        Ok(hash)
+        // A name that cannot be read must not compare equal to another one.
+        if identity.subject.is_empty() || identity.issuer_organization.is_empty() {
+            return Err(Error::from_hresult(E_UNEXPECTED));
+        }
+        Ok(identity)
+    }
+
+    /// The whole subject as an X.500 string. The decoded text rather than the
+    /// encoded bytes: a renewal may encode the same name as another string type.
+    unsafe fn subject_of(
+        certificate: *const CERT_CONTEXT,
+        encoding: CERT_QUERY_ENCODING_TYPE,
+    ) -> String {
+        let subject = &raw const (*(*certificate).pCertInfo).Subject;
+        let length = CertNameToStrW(encoding, subject, CERT_X500_NAME_STR, None);
+        let mut units = vec![0u16; length as usize];
+        CertNameToStrW(encoding, subject, CERT_X500_NAME_STR, Some(&mut units));
+        text_of(&units)
+    }
+
+    unsafe fn issuer_organization_of(certificate: *const CERT_CONTEXT) -> String {
+        let organization = s!("2.5.4.10");
+        let attribute = Some(organization.as_ptr() as *const c_void);
+        let length = CertGetNameStringW(
+            certificate,
+            CERT_NAME_ATTR_TYPE,
+            CERT_NAME_ISSUER_FLAG,
+            attribute,
+            None,
+        );
+        let mut units = vec![0u16; length as usize];
+        CertGetNameStringW(
+            certificate,
+            CERT_NAME_ATTR_TYPE,
+            CERT_NAME_ISSUER_FLAG,
+            attribute,
+            Some(&mut units),
+        );
+        text_of(&units)
+    }
+
+    /// CryptoAPI counts the terminating NUL in the lengths it answers.
+    fn text_of(units: &[u16]) -> String {
+        String::from_utf16_lossy(units)
+            .trim_end_matches('\0')
+            .to_owned()
     }
 
     /// VERSIONINFO: the product name (first translation) and the product
@@ -517,7 +566,10 @@ mod tests {
             Err(Rejection::Unreadable)
         );
         let signed = Admission::pinned_to(PackageIdentity {
-            signer_thumbprint: vec![1, 2, 3],
+            signer: SignerIdentity {
+                subject: "CN=Somebody".to_owned(),
+                issuer_organization: "Some Authority".to_owned(),
+            },
             product_name: "TaigiKeyboard".to_owned(),
         });
         assert_eq!(
@@ -536,6 +588,21 @@ mod tests {
             file_sha256(empty.path()).expect("hash"),
             "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
         );
+    }
+
+    /// Edge ships with every supported Windows and carries an embedded
+    /// signature (most system files are catalog-signed, which has no store to read).
+    #[cfg(windows)]
+    #[test]
+    fn a_signed_file_names_its_signer_and_issuer() {
+        let edge = Path::new(r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe");
+        assert!(win::verify_trust(edge).is_ok());
+        let signer = win::signer_identity(edge).expect("an embedded signature");
+        assert!(
+            signer.subject.contains("CN=Microsoft Corporation"),
+            "{signer:?}"
+        );
+        assert_eq!(signer.issuer_organization, "Microsoft Corporation");
     }
 
     #[test]

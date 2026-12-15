@@ -28,7 +28,7 @@ read 2026-09-04):
 The in-app install is NOT gated by the running copy's signature. What admits
 a package is `taigi-windows-update::verify::admit`: the published SHA-256
 always, plus — only when `running_identity` answers `Some` — the signer
-thumbprint and VERSIONINFO checks. `can_install_in_app` therefore wants a
+identity and VERSIONINFO checks. `can_install_in_app` therefore wants a
 `packageURL`, a `packageSHA256` and a `%LOCALAPPDATA%` staging folder, and
 nothing else.
 
@@ -246,9 +246,8 @@ does not ship it, and every `make` target below needs it), `protoc` (the engine'
 4. **A code-signing certificate** — *not held today; skip this item and pass
    `--skip-sign`* (§ Signing status). When one exists: in the current user's
    certificate store, named by its SHA-1 thumbprint,
-   `export WINDOWS_SIGNING_THUMBPRINT=<40 hex>`. The updater pins THIS
-   certificate: every installed copy accepts an in-app update only from an
-   installer signed with the same leaf (see *Notes*). `TIMESTAMP_URL`
+   `export WINDOWS_SIGNING_THUMBPRINT=<40 hex>`. The updater pins its
+   signer (see *Notes*). `TIMESTAMP_URL`
    overrides the RFC 3161 server (default DigiCert). `signtool.exe` in item 3
    is needed only on this path.
 5. **`gh`** authenticated to an account that can write this repository's
@@ -427,11 +426,14 @@ on — the data file alone does not.
 
 ## Notes
 
-- **Certificate rotation.** The updater pins the signer's LEAF thumbprint: the first release signed with a renewed
-  certificate is not accepted in-app by the copies signed with the old one.
-  Plan that release as a download-page release (the manifest's
-  `downloadPageURL` route, which every copy has); the copies it installs pin
-  the new certificate and in-app updates resume.
+- **Certificate rotation.** A signed copy accepts an in-app update whose
+  signer has the same certificate subject and the same issuing organization as
+  its own (`taigi-windows-update::verify::SignerIdentity`), so a renewal under
+  the same name at the same authority needs nothing. A changed subject (name,
+  locality) or another authority is refused: plan that release as a
+  download-page release (the manifest's `downloadPageURL` route, which every
+  copy has); the copies it installs pin the new identity and in-app updates
+  resume.
 - **`rc.exe` absent** — a development build compiles, with a warning, without
   its icon and VERSIONINFO; the release script sets `TAIGI_REQUIRE_RESOURCES=1`,
   under which the build fails instead, and reads the VERSIONINFO back
