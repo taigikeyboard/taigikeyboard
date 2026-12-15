@@ -157,8 +157,8 @@ shared engine). Read before modifying Windows code. Design record: `docs/archite
   by hand for a patch (apart from the beta links posted to Discord) — and the publish
   runs the announcement itself (`docs/architecture/desktop-release.md`). Never dispatch any of it
   without the maintainer's explicit release instruction.
-- Releases currently ship unsigned — policy and the package admission rule: `docs/architecture/windows-release.md` § Signing status (the single source; do not restate it).
-- Signing, when a certificate exists, is by thumbprint (`WINDOWS_SIGNING_THUMBPRINT`); the updater
+- Releases are signed in CI — policy, procedure and the package admission rule: `docs/architecture/windows-release.md` § Signing status, § Signing (the single source; do not restate it).
+- Signing is by thumbprint (`WINDOWS_SIGNING_THUMBPRINT`); the updater
   pins the signer's subject and issuing organization (`windows-release.md` § Notes). Both binaries and the installer
   carry VERSIONINFO `ProductName = TaigiKeyboard` + `ProductVersion = <workspace version>` — the
   updater's package check reads them; keep the `build-support/resource.rs` block and the `.iss`

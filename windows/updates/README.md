@@ -16,9 +16,9 @@ installer. Where it cannot (a manifest without a `packageURL` or without its
 `downloadPageURL` instead.
 
 "Verifies it" is `packageSHA256` always, plus the package's Authenticode
-signature when the running copy carries one of its own. Releases are unsigned
-today, so for now the digest is the whole bar — what that is and is not worth
-is `docs/architecture/windows-release.md` § Signing status, which owns that
+signature when the running copy carries one of its own. Copies up to
+2026.12.0 are unsigned, so for them the digest is the whole bar — what that is and is
+not worth is `docs/architecture/windows-release.md` § Signing status, which owns that
 policy.
 
 The manifest file itself carries no signature of its own, and does not need

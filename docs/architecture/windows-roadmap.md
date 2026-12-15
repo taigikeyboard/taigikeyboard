@@ -500,9 +500,8 @@ IMEs under `references/`. "Codex:" records the ANALYSIS-ONLY verdict and what ch
   code** (Codex): sign `TaigiKeyboardSettings.exe` and every installer with the SAME
   signer identity (subject + issuing organization); VERSIONINFO on both with an identical non-empty `ProductName` and
   the installer's `ProductVersion` = the workspace version; `packageURL` names the
-  final `.exe` (⚠ 2026-09-04: releases ship UNSIGNED until a certificate exists, so the
-  signing half of this contract is dormant and a package is admitted by the manifest's
-  `packageSHA256` instead — `docs/architecture/windows-release.md` § Signing status);
+  final `.exe` (releases up to 2026.12.0 shipped UNSIGNED, and their copies admit a package by the
+  manifest's `packageSHA256` alone — `docs/architecture/windows-release.md` § Signing status);
   a Start-menu shortcut to the settings exe with
   `System.AppUserModel.ID = TaigiKeyboard.Settings`; a per-user scheduled task running
   the installed exe with exactly `--check-updates`, `MultipleInstances=IgnoreNew`;

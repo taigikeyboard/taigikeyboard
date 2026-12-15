@@ -5,7 +5,7 @@ name: Desktop train
 # staged on the draft, the draft mirrored to R2 and posted to Discord. desktop-publish.yml
 # publishes the draft on the 5th (Phase 6).
 #
-# Two jobs read release secrets, so a cut asks for two approvals of the
+# Three jobs read release secrets, so a cut asks for three approvals of the
 # `release` environment (D5):
 #   cut            moves `main` to the release commit with the App token
 #   sign-and-beta  signs + notarizes the macOS package, checks every platform
@@ -160,7 +160,7 @@ jobs:
     uses: ./.github/workflows/macos-build.yml
     with:
       source_sha: ${{ needs.plan.outputs.source_sha }}
-      # Signed in sign-and-beta, so the two approvals stay two.
+      # Signed in sign-and-beta, so macOS adds no approval of its own.
       build_only: true
 
   windows:

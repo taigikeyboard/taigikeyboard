@@ -263,8 +263,7 @@ require_staged_assets() {
 # `tools/release/announce-release.sh`'s job, after the draft is published.
 #
 # Alongside the installer goes `<installer>.sha256`, the digest of what was
-# staged: on Windows, where releases are unsigned, it is what a user can check a
-# manual download against, and `windows-release.md` promises every release
+# staged: it is what a user can check a manual download against, and `windows-release.md` promises every release
 # publishes one.
 #
 # The caller opens the draft first — `ensure_desktop_draft` or

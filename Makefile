@@ -238,11 +238,8 @@ desktop-announce:
 # desktop release the macOS package goes on (windows/scripts/release-app.sh;
 # procedure and one-time setup in docs/architecture/windows-release.md). It
 # announces nothing — `make desktop-announce` does, after a
-# person has tested and published. There is no certificate, so today the
-# operator types `make windows-release RELEASE_FLAGS=--skip-sign` — unsigned is
-# the Windows release channel (that doc's § Signing status), and the flag stays
-# explicit rather than defaulted so nothing publishes unsigned by accident.
-# --publish therefore does NOT refuse the skip flag.
+# person has tested and published. Releases are built and signed in CI; this is
+# the by-hand path, and needs WINDOWS_SIGNING_THUMBPRINT.
 windows-release:
 	bash windows/scripts/release-app.sh --force --publish $(RELEASE_FLAGS)
 
@@ -446,7 +443,6 @@ help:
 	@echo "  make release-mobile     Rebuild, tag mobile-<version> and push it (GitHub release follows)"
 	@echo "  make version-desktop 2026.12.0  Set the desktop train's CalVer version (macOS + Windows + Linux + ChromeOS + browser extension)"
 	@echo "  make windows-release    Build + package + stage the installer on the draft (on Windows)"
-	@echo "                          — add RELEASE_FLAGS=--skip-sign until a certificate exists"
 	@echo "  make desktop-release    Stage every desktop platform on the draft (hosted runners)"
 	@echo "  make desktop-patch PLATFORM=linux  Stage ONE platform's patch release on its own draft"
 	@echo "  make desktop-announce   Announce a published desktop release (website + appcasts)"

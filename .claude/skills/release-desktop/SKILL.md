@@ -182,7 +182,7 @@ make desktop-patch PLATFORM=<platform>
 
 It creates a clean draft `desktop-<target>` on this commit and dispatches that
 platform's hosted build onto it (Linux: the x86_64 and arm64 `.deb` / `.rpm` and Arch together;
-macOS: signed + notarized on the runner, waiting for the `release`
+macOS and Windows: signed on the runner, waiting for the `release`
 environment approval). What each step checks:
 `docs/architecture/desktop-release.md` § The flow, § What staging checks. An
 existing draft for this version is deleted first, so if the build fails, fix
