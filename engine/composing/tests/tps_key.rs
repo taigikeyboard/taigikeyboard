@@ -330,6 +330,7 @@ fn tps_auto_correct_disabled_keeps_typed_glyphs_and_combines_tone_eight_dot() {
         ("ㄏㄧㄫ", "ㄏㄧㄫ"),               // Rule 2 off: nasal stays initial
         ("ㄇˊㄫ˫", "ㄇˊㄫ˫"),               // Rule 2b off: bare nasal stays initial
         ("ㆮㄧㆮ", "ㆮㄧㆮ"),               // Rule 3 off: ㆮ stays ㆮ after ㄧ
+        ("ㄍㄧㆭ", "ㄍㄧㆭ"),               // Rule 3b off: ㆭ stays ㆭ after ㄧ
         ("ㄍㄚㆵ˙ ㄅ", "ㄍㄚㆵ\u{0307}ㄅ"), // Rule 4 stays on: combining tone-8 dot closes syllable
     ] {
         let mut engine = Engine::new();
@@ -343,6 +344,16 @@ fn tps_auto_correct_disabled_keeps_typed_glyphs_and_combines_tone_eight_dot() {
             )
             .unwrap();
         }
+        assert_eq!(raw_of(&engine), expected, "{keys:?}");
+    }
+}
+
+#[test]
+fn tps_ing_auto_correct_rewrites_ng_after_i_when_enabled() {
+    for (keys, expected) in [("ㄍㄧㆭ", "ㄍㄧㄥ"), ("ㄍㆭ", "ㄍㆭ"), ("ㄨㆭ", "ㄨㆭ")]
+    {
+        let mut engine = Engine::new();
+        type_keys(&mut engine, keys);
         assert_eq!(raw_of(&engine), expected, "{keys:?}");
     }
 }

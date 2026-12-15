@@ -175,6 +175,27 @@ When the incoming character is **ㆮ** (ainn) and the last character of rawInput
 
 ---
 
+## Rule 3b: ㄧ + ㆭ → ㄧㄥ (-ing Rhyme Auto-Correct / -ing 韻母自動校正)
+
+### Phonetic basis
+
+The `-ing` rhyme (`taigi-phonetics-reference.md` Section 3.2.3) is written **ㄧㄥ** in TPS, whereas **ㆭ** represents syllabic `ng` (`黃` `ㆭˊ`, `光` `ㄍㆭ`) and the `-ng` coda in `ㄨㆭ` (`ung`) / `ㆨㆭ` (`irng`) (`engine/phonetics/src/tps.rs` `to_zhuyin` rule 5b; `taigi-converter/src/zhuyin.js`). On the desktop physical layout (`/` = `ㆭ`, `Shift+/` = `ㄥ`), typing `/` right after `ㄧ` therefore auto-corrects `ㆭ` to `ㄥ`, matching Rule 2's `ㄧ` + `ㄫ` → `ㄧㄥ`.
+
+### Rule
+
+When the incoming character is **ㆭ** and the last character of rawInput is **ㄧ**, replace the incoming character with **ㄥ**:
+
+| rawInput last char | Incoming | Adjusted to | Reason |
+|---|---|---|---|
+| ㄧ | ㆭ | ㄥ | `-ing` is spelled `ㄧㄥ` in TPS |
+| anything else | ㆭ | ㆭ (no change) | Syllabic `ng` (`ㆭ`, `ㄍㆭ`) and `ㄨㆭ` / `ㆨㆭ` keep `ㆭ` |
+
+### Implementation
+
+`engine/phonetics/src/tps_adjust.rs::adjust_ing_coda_key`.
+
+---
+
 ## Rule 4: Tone-8 Dot Over a Stop Coda (第八調點)
 
 ### Basis
@@ -198,7 +219,7 @@ Lookups fold both dots to U+0307 (`tps::normalize_tps_lookup_scalar`), so the st
 
 ## Input Pipeline Execution Order
 
-All auto-correct rules run in one engine call, `engine/phonetics/src/tps_adjust.rs::adjust_with_auto_correct` (`adjust` passes `auto_correct = true`), inside `Method::TpsKey` on every platform, BEFORE the character is inserted into the raw input. `AppConfig.tps_auto_correct_disabled` gates Rules 1, 2, 2b and 3 while keeping Rule 4 (combining tone-8 dot over a stop coda, which has no dedicated physical key) and the tone-9 digit active. The platform gates `TpsKey` by TPS input; `tps_key` applies both results:
+All auto-correct rules run in one engine call, `engine/phonetics/src/tps_adjust.rs::adjust_with_auto_correct` (`adjust` passes `auto_correct = true`), inside `Method::TpsKey` on every platform, BEFORE the character is inserted into the raw input. `AppConfig.tps_auto_correct_disabled` gates Rules 1, 2, 2b, 3 and 3b while keeping Rule 4 (combining tone-8 dot over a stop coda, which has no dedicated physical key) and the tone-9 digit active. The platform gates `TpsKey` by TPS input; `tps_key` applies both results:
 
 ```
 User taps key
@@ -210,13 +231,14 @@ User taps key
         ├─ adjust_tone_eight_dot()       ← Rule 4: tone-8 dot over a stop coda
         ├─ adjust_initial_key()          ← Rule 2: initial vs coda position
         ├─ adjust_nasalized_vowel_key()  ← Rule 3: ㆮ/ㆯ
+        ├─ adjust_ing_coda_key()         ← Rule 3b: ㄧ + ㆭ → ㄧㄥ
         │     (these modify the incoming character)
         ├─ syllabic_nasal_replacement()  ← Rule 2b: ㄇ/ㄫ + tone
         └─ palatalization_replacement()  ← Rule 1: palatalization (only when 2b returns nothing)
               (these return a replacement for the LAST raw character)
 ```
 
-**Key difference**: Rules 2, 3 and 4 modify the **incoming** character before it enters the raw input. Rules 1 and 2b replace the **previous** character already in the raw input (look-back correction, `replace_last`).
+**Key difference**: Rules 2, 3, 3b and 4 modify the **incoming** character before it enters the raw input. Rules 1 and 2b replace the **previous** character already in the raw input (look-back correction, `replace_last`).
 
 ---
 
@@ -252,7 +274,7 @@ These are manual alternatives accessible via long-press, providing access to rel
 
 ## Cycle Key ↻ (Mobile Custom Layouts, Not Auto-Correct)
 
-A TPS custom layout may carry a ↻ key (`Method::TpsCycle` → `composing::transition::tps_cycle`). It turns the glyph before the caret into the next glyph of its key's ring — the key's label, then its long-press list — written as typed: auto-correct does not run, so a glyph Rule 2 or Rule 3 folded (ㄅ → ㆴ, ㆮ → ㆯ) comes back. Rule 1 and Rule 2b change the previous character, which ↻ does not reach: ㄇ / ㆬ before a tone mark look up alike, but a custom list that cycles a vowel into ㄧ / ㆪ after ㄙ ㄗ ㄘ ㆡ leaves the unpalatalized spelling, which lookups read as a different reading (ㄙㄧ ≠ ㄒㄧ). The next key typed is auto-corrected as usual. Tone 8 never cycles (after a stop coda the buffer holds U+0307, no key label); ㆳ and ㆪ match each other. Ring rules: the `TpsCycle` proto comment.
+A TPS custom layout may carry a ↻ key (`Method::TpsCycle` → `composing::transition::tps_cycle`). It turns the glyph before the caret into the next glyph of its key's ring — the key's label, then its long-press list — written as typed: auto-correct does not run, so a glyph Rule 2, Rule 3 or Rule 3b folded (ㄅ → ㆴ, ㆮ → ㆯ) comes back. Rule 1 and Rule 2b change the previous character, which ↻ does not reach: ㄇ / ㆬ before a tone mark look up alike, but a custom list that cycles a vowel into ㄧ / ㆪ after ㄙ ㄗ ㄘ ㆡ leaves the unpalatalized spelling, which lookups read as a different reading (ㄙㄧ ≠ ㄒㄧ). The next key typed is auto-corrected as usual. Tone 8 never cycles (after a stop coda the buffer holds U+0307, no key label); ㆳ and ㆪ match each other. Ring rules: the `TpsCycle` proto comment.
 
 ---
 
@@ -294,6 +316,13 @@ The same key is an initial at a syllable start and a coda after a vowel.
 
 - [ ] ㄧ + ㆮ → ㄧㆯ (iaunn — Taigi has no iainn)
 - [ ] ㄚ + ㆮ → ㄚㆮ (ainn is valid, unchanged)
+
+### Rule 3b: ㄧ + ㆭ → ㄧㄥ
+
+- [ ] ㄧ + ㆭ → ㄧㄥ (ing)
+- [ ] ㄍ + ㄧ + ㆭ → ㄍㄧㄥ (king)
+- [ ] ㄍ + ㆭ → ㄍㆭ (kng, unchanged)
+- [ ] ㄨ + ㆭ → ㄨㆭ (ung, unchanged)
 
 ### Real words
 
