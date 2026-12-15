@@ -6,18 +6,17 @@ installers ([`desktop-release.md`](desktop-release.md) owns the flow) — the sa
 manifest contract, with Authenticode in place of Developer ID + notarization and
 an Inno Setup installer in place of a product archive.
 
-## Signing status — UNSIGNED is the current channel
+## Signing status
 
-The project holds a Certum Open Source Code Signing certificate, but no release
-is signed with it yet (§ The signing test). Until `windows-build.yml` signs,
-releases are cut and published with `--skip-sign`, and the published artifact carries the plain
-release name — `TaigiKeyboard-<version>.exe`, the same shape macOS publishes.
+Releases are signed with the project's Certum Open Source Code Signing
+certificate from 2026.12.1 on; 2026.12.0 and earlier are unsigned. How:
+§ Signing. Nightly and test builds stay unsigned.
 
-What that costs, and what it does not (SmartScreen behaviour per
+What a signature buys, and what it does not (SmartScreen behaviour per
 [Microsoft's own account](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/smartscreen-reputation),
 read 2026-09-04):
 
-| | Unsigned (today) | Signed (when a certificate exists) |
+| | Unsigned (2026.12.0 and earlier, test builds) | Signed |
 |---|---|---|
 | Download | "Windows protected your PC" — More info → Run anyway. Reputation restarts from zero **every version**: an unsigned file cannot inherit any. Enterprise policy can remove the "run anyway" choice | Also warns while the file is new — an OV or EV certificate does NOT buy a bypass, and has not for years — but reputation can then carry across versions on the same certificate |
 | Win11 Smart App Control | Blocks execution outright unless the file has positive reputation | Same rule, but signing is how reputation accrues |
@@ -51,14 +50,6 @@ is published either way. What that release's own copies gain is the extra
 Authenticode check on everything after it — which is also why the reverse is
 NOT seamless: a signed copy offered an unsigned package rejects it
 (`Untrusted`) and falls back to the download page.
-
-Returning to signed: set `WINDOWS_SIGNING_THUMBPRINT`, stop passing
-`--skip-sign`. No code changes; the two flags are the whole switch.
-
-**Named divergence from macOS**: `macos/scripts/release-app.sh` still refuses
-`--publish --skip-notarize` and stamps `-unnotarized` into a name, because
-macOS HAS a Developer ID certificate. Windows deliberately no longer mirrors
-that half.
 
 ## Architectures
 
@@ -172,7 +163,7 @@ Issue #721; design, measurements and the spike record:
 
 `.github/workflows/windows-build.yml` builds the release installer on a
 GitHub-hosted `windows-2025` runner — `bash windows/scripts/release-app.sh
---skip-sign`, the same entry point, with Inno Setup, `protoc` and the Windows App
+--skip-sign`; for a release, § Signing then packages the staged files again — with Inno Setup, `protoc` and the Windows App
 Runtime packages taken from version- and digest-pinned downloads, the compiler
 from the version `windows/rust-toolchain.toml` names, and the MSVC developer
 environment applied.
@@ -187,35 +178,39 @@ published release or a draft on another commit. A run without `source_sha`, or
 dispatched on any other branch,
 builds and smoke-tests and attaches nothing.
 
-It exists for provenance, not convenience. SignPath Foundation signs only "a
-valid, automated build resulting from the source code at the noted source code
-repository", and for open-source projects requires every job leading up to the
-signing request to have run on a GitHub-hosted agent, with the artifact handed
-to its action from inside that workflow. A build cut by hand on a Windows
-machine can never satisfy that.
+It exists for provenance, not convenience: a published installer comes from a
+public commit, built on a clean machine with a public log.
 
-When a certificate exists, signing goes into the dispatched run before its
-attach step — signing after the release is published is too late. SignPath
-signs an Inno Setup installer as a plain PE file, not as a composite: signing
-the binaries *inside* it is a separate signing operation before packaging,
-which is the shape `windows/scripts/release-app.sh` already has.
+## Signing
 
-## The signing test
+The `sign` job of `windows-build.yml` runs when the run will attach a release
+(`main`, with a `source_sha`, not `build_only`). It uses the `release`
+environment, so it **waits for the Approver** — one approval in the GitHub app
+is the whole manual step. It compiles no project code: the credentials never
+meet a build script.
 
-Certum is the signing path. The SignPath requirements above are why the build
-runs where it does; they do not bind a Certum signature.
+1. Refuses a commit `main` does not have.
+2. Takes the staged files (`windows-staging-unsigned`) the `build` job made.
+3. Installs the pinned SimplySign Desktop and logs in
+   (`windows/scripts/certum-session.ps1`).
+4. `windows/scripts/package-installer.sh` signs the six first-party binaries,
+   then compiles the installer; Inno Setup signs the uninstaller and Setup
+   itself (`SignTool=` in `TaigiKeyboard.iss`). Each signature is checked:
+   trusted, and by the certificate the login found.
 
-`.github/workflows/windows-sign-test.yml` (dispatched by hand, `main` only)
-proves the Certum signing path before a release depends on it. It installs the
-pinned SimplySign Desktop, logs in with `windows/scripts/certum-session.ps1`,
-signs a throwaway executable with `signtool` and verifies it
-(`windows/scripts/sign-test-file.ps1`). It builds no project code and publishes
-nothing; releases stay unsigned until `windows-build.yml` signs.
+The smoke jobs then install that signed installer and read the signer of every
+installed first-party file, the uninstaller included, before `attach`.
 
 The credentials are `CERTUM_EMAIL` and `CERTUM_TOTP_SECRET` in the `release`
-environment, so each run waits for the Approver. The second one generates the
-login codes and can sign for as long as it lives. If it may have leaked, reset
-it at Certum and replace the secret. Run the test after moving the SimplySign
+environment. The second one generates the login codes and can sign for as long
+as it lives. If it may have leaked, reset it at Certum and replace the secret.
+
+A failed login is not retried (a locked account is worse): read the log, then
+**Re-run failed jobs**, which asks for the approval again.
+
+**The signing test** — `.github/workflows/windows-sign-test.yml` (dispatched by
+hand, `main` only) logs in the same way and signs a throwaway executable. It
+builds no project code and publishes nothing. Run it after moving the SimplySign
 Desktop pin, renewing the certificate or replacing either secret.
 
 ## One-time machine setup
@@ -238,13 +233,13 @@ does not ship it, and every `make` target below needs it), `protoc` (the engine'
 3. **Windows SDK + Visual Studio Build Tools** — `rc.exe` (the resource
    compiler the crates' build scripts use for the icon + VERSIONINFO) and
    `dumpbin.exe` (beside `link.exe`; the import-table check) on `PATH`, plus
-   `signtool.exe` **on the signed path only** (neither script asks for it
-   under `--skip-sign` / `--allow-unsigned`); a Developer Command Prompt puts
+   `signtool.exe` **on the signed path only** (not under `--skip-sign`); a
+   Developer Command Prompt puts
    all three there. The Visual Studio component **MSVC ARM64/ARM64EC build
    tools** too: the Arm64 build's bundled SQLite and the Arm64X forwarder
    need it.
-4. **A code-signing certificate** — *no release is signed yet; skip this item
-   and pass `--skip-sign`* (§ Signing status). To sign: in the current user's
+4. **A code-signing certificate** — only to sign by hand; releases are signed in
+   CI (§ Signing), and a test build passes `--skip-sign`. In the current user's
    certificate store, named by its SHA-1 thumbprint,
    `export WINDOWS_SIGNING_THUMBPRINT=<40 hex>`. The updater pins its
    signer (see *Notes*). `TIMESTAMP_URL`
@@ -277,8 +272,7 @@ they cannot link a stale copy the way the Mac's xcframework can.
 What `windows/scripts/release-app.sh` does, in order:
 
 1. **Preflight** — `MAJOR.MINOR.PATCH` in `windows/Cargo.toml`, clean working
-   tree, the tools above present, a thumbprint named (or `--skip-sign`, which
-   is what today's releases pass).
+   tree, the tools above present, a thumbprint named (or `--skip-sign`).
 2. **Build** — `TAIGI_REQUIRE_RESOURCES=1 cargo build --release --target
    x86_64-pc-windows-msvc` for the DLL and the settings exe; each crate's
    `build.rs` compiles its icon and VERSIONINFO (`ProductName` = `Taigi
@@ -305,22 +299,22 @@ What `windows/scripts/release-app.sh` does, in order:
    → `TaigiKeyboard-<version>.exe`, with the same `ProductName` /
    `ProductVersion` in its own VERSIONINFO (`VersionInfo*` directives) —
    read back and compared the same way.
-7. **Sign the installer** — same certificate, then verify. Skipped entirely
-   under `--skip-sign`.
+7. **Sign the uninstaller and the installer** — Inno Setup runs the same
+   `signtool` command during the compile; the script then verifies the
+   installer. Skipped entirely under `--skip-sign`. Steps 5–7 live in
+   `windows/scripts/lib/packaging.sh`, shared with the CI `sign` job.
 8. **Name the output** — `windows/.build/distribution/TaigiKeyboard-<version>.exe`
-   and its SHA-256. Only a DIRTY tree stamps a qualifier (`-dirty`) into the
-   name, so a throwaway cannot be mistaken for a release; an unsigned
-   installer is publishable and keeps the plain name.
+   and its SHA-256. A dirty tree stamps `-dirty` into the name.
 9. **Stage** — `windows/scripts/publish-release.sh` (below) uploads it to the
-   draft, with `--allow-unsigned` passed down when the build was `--skip-sign`.
+   draft.
 
-Flags: `make windows-release` passes `--force --publish`. `--publish` still
-refuses `--allow-dirty` (a published installer must be reproducible from a
-commit). Today's release adds `--skip-sign`:
+Flags: `make windows-release` passes `--force --publish`. `--publish` refuses
+`--allow-dirty` (a published installer must be reproducible from a commit) and
+`--skip-sign` (a signed installed copy refuses an unsigned update).
 
 ```sh
-make windows-release RELEASE_FLAGS=--skip-sign       # the unsigned release channel
-bash windows/scripts/release-app.sh --skip-sign      # package only, no publish
+make windows-release                                 # signed, staged on the draft
+bash windows/scripts/release-app.sh --skip-sign      # unsigned test build
 bash windows/scripts/release-app.sh --allow-dirty    # build from a dirty tree
 ```
 
@@ -409,13 +403,10 @@ What `windows/scripts/publish-release.sh` asserts that no other platform can:
 
 1. A `-dirty` name is refused, as is an installer whose VERSIONINFO is not
    `TaigiKeyboard` / the checkout's version, and — when
-   `WINDOWS_SIGNING_THUMBPRINT` is set — a signer other than that certificate. The Authenticode gate (`signtool verify`
-   must trust the installer) stands unless `--allow-unsigned` is passed, which is
-   what `release-app.sh --skip-sign --publish` passes down; naming a certificate
-   AND `--allow-unsigned` is a contradiction and fails. A direct invocation
-   without the flag therefore cannot publish unsigned by accident.
-2. `TaigiKeyboard-<version>.exe.sha256` goes up beside the installer. On an
-   unsigned channel that digest is what a user can check a manual download
+   `WINDOWS_SIGNING_THUMBPRINT` is set — a signer other than that certificate. The
+   installer must carry a signature Windows trusts.
+2. `TaigiKeyboard-<version>.exe.sha256` goes up beside the installer. That
+   digest is what a user can check a manual download
    against, and it is what `_data/windows_release.json` publishes as
    `packageSHA256` — the field `taigi-windows-update::verify::admit` requires
    before it will install anything.

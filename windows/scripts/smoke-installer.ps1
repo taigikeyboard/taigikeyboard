@@ -5,7 +5,7 @@
 # CI jobs run it on an x64 and an Arm64 runner; it also runs on a dogfood VM.
 # Typing is not exercised.
 #
-#   powershell -File smoke-installer.ps1 -Action Install -Installer <exe> [-Previous <exe>]
+#   powershell -File smoke-installer.ps1 -Action Install -Installer <exe> [-Previous <exe>] [-Signed]
 #   powershell -File smoke-installer.ps1 -Action Uninstall
 #
 # ASCII only: Windows PowerShell 5.1 reads a BOM-less script in the ANSI code
@@ -17,7 +17,9 @@ param(
     # The installer under test.
     [string] $Installer,
     # An earlier release to install first, so -Installer runs as an upgrade.
-    [string] $Previous
+    [string] $Previous,
+    # Every first-party file must carry the installer's own trusted signature.
+    [switch] $Signed
 )
 
 $ErrorActionPreference = 'Stop'
@@ -105,6 +107,14 @@ function Get-InProcServer([string] $ClsidKey) {
     (Get-ItemProperty -Path "$ClsidKey\InProcServer32").'(default)'
 }
 
+# The thumbprint of a trusted, timestamped signature; fails on anything else.
+function Get-Signer([string] $Path) {
+    $signature = Get-AuthenticodeSignature -LiteralPath $Path
+    if ($signature.Status -ne 'Valid') { Fail "the signature of $Path reads $($signature.Status)" }
+    if (-not $signature.TimeStamperCertificate) { Fail "the signature of $Path carries no timestamp" }
+    $signature.SignerCertificate.Thumbprint
+}
+
 function Invoke-Setup([string] $Exe) {
     $log = Join-Path $env:TEMP ("taigi-setup-" + [IO.Path]::GetFileNameWithoutExtension($Exe) + '.log')
     Write-Host "==> $Exe"
@@ -142,6 +152,12 @@ switch ($Action) {
         foreach ($name in $Arm64Files) {
             $present = Test-Path (Join-Path $AppDir $name)
             if ($present -ne $IsArm64) { Fail "$name installed: $present, expected: $IsArm64" }
+        }
+        if ($Signed) {
+            $signer = Get-Signer $Installer
+            $names = $SharedFiles + 'unins000.exe'
+            if ($IsArm64) { $names += $Arm64Files }
+            foreach ($name in $names) { Assert-Equal "$name signer" (Get-Signer (Join-Path $AppDir $name)) $signer }
         }
         Write-Host 'OK  installed'
     }

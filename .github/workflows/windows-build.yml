@@ -2,13 +2,10 @@ name: Windows build
 
 # Builds the Windows installer the way a release does, on a GitHub-hosted runner.
 #
-# The point is provenance, not convenience. SignPath Foundation signs only "a
-# valid, automated build resulting from the source code at the noted source code
-# repository", and for open-source projects it requires that every job leading up
-# to the signing request ran on a GitHub-hosted agent, with the artifact handed to
-# its action from inside the workflow that produced it. A build cut by hand with
-# `make windows-release` can never satisfy that, so releases are built here. The
-# signing step is a later, small addition once a certificate exists.
+# The point is provenance, not convenience: an installer a person signs for is
+# built from a public commit, on a clean machine, with a public log. `build` and
+# the smoke jobs hold no credential; `sign` holds the certificate's and compiles
+# nothing (docs/architecture/windows-release.md § Signing).
 #
 # It does NOT publish. A run dispatched on `main` attaches the installer to the draft, a
 # person publishes that draft, and `tools/release/announce-release.sh` announces it.
@@ -30,6 +27,12 @@ on:
   # The monthly train (desktop-train.yml) calls this with its release commit;
   # the nightly channel (desktop-nightly.yml) with `main`, `build_only`.
   workflow_call:
+    # Read by the `sign` job; a `build_only` caller passes neither.
+    secrets:
+      CERTUM_EMAIL:
+        required: false
+      CERTUM_TOTP_SECRET:
+        required: false
     inputs:
       source_sha:
         description: The commit to build (the train's release commit)
@@ -42,9 +45,7 @@ on:
         default: false
   # No push / pull_request trigger: `make windows-check` stays the host-side
   # gate the maintainer runs by hand. The installer users download is the
-  # train's (or a dispatch's) run; when SignPath signing lands it goes into that
-  # run, before the attach step (docs/architecture/windows-release.md § Building
-  # on a GitHub-hosted runner).
+  # train's (or a dispatch's) run.
 
 permissions:
   # Read-only by default: the build and smoke jobs run whatever ref was
@@ -52,17 +53,14 @@ permissions:
   contents: read
 
 concurrency:
-  group: windows-build-${{ inputs.source_sha || github.ref }}
+  # `build_only` keeps the nightly build of a commit from cancelling a release
+  # of the same commit that is waiting for its approval.
+  group: windows-build-${{ inputs.source_sha || github.ref }}-${{ inputs.build_only && 'test' || 'release' }}
   cancel-in-progress: true
 
 env:
-  # Every external input is pinned by version AND digest: what gets signed later
-  # is only as trustworthy as what built it. `windows/scripts/release-app.sh`
-  # requires Inno Setup 6.5 or newer, so this stays on the 6.x line rather than
-  # following Inno Setup 7 — the installer script is written against 6.x, and the
-  # release script probes the "Inno Setup 6" directory.
-  INNO_SETUP_VERSION: 6.7.3
-  INNO_SETUP_SHA256: 9c73c3bae7ed48d44112a0f48e66742c00090bdb5bef71d9d3c056c66e97b732
+  # Every external input is pinned by version AND digest: what gets signed is
+  # only as trustworthy as what built it.
   # The packages windows-reactor-setup stages beside the settings exe. Versions
   # equal RUNTIME_VER / WEBVIEW2_VER at the windows-rs rev windows/Cargo.toml pins;
   # move them together with that pin.
@@ -80,8 +78,7 @@ jobs:
     runs-on: windows-2025
     # Only this repository builds, and only for the desktop train (and its
     # nightly test builds, desktop-nightly.yml). A Windows
-    # runner is the most expensive gate this project has: a fork has nothing to
-    # sign with. Any ref may be dispatched, so a branch that
+    # runner is the most expensive gate this project has. Any ref may be dispatched, so a branch that
     # changes the release path can be built before it merges; only a `main`
     # run attaches anything (the `attach` job), and this job holds a read-only
     # token with no credential left in the checkout.
@@ -144,25 +141,8 @@ jobs:
       - name: Install protoc
         uses: ./.github/actions/setup-protoc
 
-      # release-app.sh resolves ISCC from PATH first and only then from $ISCC, so
-      # the pinned installation has to be on PATH rather than named by variable.
-      - name: Install Inno Setup ${{ env.INNO_SETUP_VERSION }}
-        shell: pwsh
-        run: |
-          $ErrorActionPreference = 'Stop'
-          $exe = "$env:RUNNER_TEMP\innosetup.exe"
-          $tag = "is-" + $env:INNO_SETUP_VERSION.Replace('.', '_')
-          Invoke-WebRequest -UseBasicParsing -MaximumRetryCount 5 -RetryIntervalSec 10 -Uri `
-            "https://github.com/jrsoftware/issrc/releases/download/$tag/innosetup-$env:INNO_SETUP_VERSION.exe" `
-            -OutFile $exe
-          $actual = (Get-FileHash -Algorithm SHA256 -LiteralPath $exe).Hash.ToLower()
-          if ($actual -ne $env:INNO_SETUP_SHA256) { throw "Inno Setup digest $actual, expected $env:INNO_SETUP_SHA256" }
-          $process = Start-Process -FilePath $exe -Wait -PassThru `
-            -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/SP-'
-          if ($process.ExitCode -ne 0) { throw "Inno Setup installer exited $($process.ExitCode)" }
-          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
-          if (-not (Test-Path -LiteralPath $iscc)) { throw "no ISCC.exe at $iscc" }
-          Split-Path -Parent $iscc | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+      - name: Install Inno Setup
+        uses: ./.github/actions/setup-inno-setup
 
       # The 32-bit and Arm64 text services' targets, added explicitly rather
       # than trusted to rustup's handling of `windows/rust-toolchain.toml` on a
@@ -211,9 +191,9 @@ jobs:
             if ($actual -ne $expected) { throw "$name digest $actual, expected $expected" }
           }
 
-      # The same entry point a release uses. --skip-sign is the current release
-      # channel (docs/architecture/windows-release.md § Signing status); omitting
-      # --publish is what makes this a build rather than a release.
+      # Unsigned on purpose: this machine ran every build script the project and
+      # its dependencies have. The `sign` job packages a release again, signed,
+      # from the staged files.
       - name: Build the installer
         shell: bash
         run: bash windows/scripts/release-app.sh --skip-sign
@@ -255,11 +235,9 @@ jobs:
           cd windows/.build/distribution
           sha256sum ./*.exe | tee SHA256SUMS
 
-      # `id` is set so a later signing step can hand SignPath's action this
-      # artifact by id without restructuring the job. include-hidden-files is
+      # include-hidden-files is
       # required because the output lives under the hidden `windows/.build`.
       - name: Upload the installer
-        id: installer
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: windows-installer-unsigned
@@ -270,11 +248,110 @@ jobs:
           include-hidden-files: true
           retention-days: 14
 
+      # What the installer is compiled from, for the `sign` job. Kept 30 days:
+      # an environment approval expires after that.
+      - name: Upload the staged files
+        if: inputs.source_sha != '' && !inputs.build_only
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows-staging-unsigned
+          path: windows/.build/staging/
+          if-no-files-found: error
+          include-hidden-files: true
+          retention-days: 30
+
+  # Signs the staged files and compiles the installer from them. It holds the
+  # certificate's credentials, so it compiles no project code and waits for the
+  # Approver; only a release (the conditions `attach` has) reaches it.
+  sign:
+    name: sign the installer
+    needs: build
+    if: >-
+      inputs.source_sha != '' && !inputs.build_only &&
+      github.repository == 'taigikeyboard/taigikeyboard' &&
+      github.ref == 'refs/heads/main'
+    runs-on: windows-2025
+    timeout-minutes: 75
+    environment: release
+    steps:
+      # Before the checkout: the scripts that will hold the credentials come
+      # from this commit, so it must be one main has.
+      - name: Check the commit is on main
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_SHA: ${{ inputs.source_sha }}
+        run: |
+          # A branch name could mean one commit to `build` and another here,
+          # after the approval.
+          [[ "$SOURCE_SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::source_sha must be a full commit SHA"; exit 1; }
+          status="$(gh api "repos/$GITHUB_REPOSITORY/compare/main...$SOURCE_SHA" --jq .status)"
+          case "$status" in
+            identical | behind) ;;
+            *) echo "::error::$SOURCE_SHA is not on main (compare: $status) — only a reviewed commit is signed"; exit 1 ;;
+          esac
+
+      - name: Check out with LF line endings
+        run: git config --global core.autocrlf false
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.source_sha }}
+          persist-credentials: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: windows-staging-unsigned
+          path: windows/.build/staging
+
+      - name: Install Inno Setup
+        uses: ./.github/actions/setup-inno-setup
+
+      - name: Install SimplySign Desktop
+        shell: powershell
+        timeout-minutes: 40
+        run: '& windows/scripts/certum-session.ps1 -Step Install'
+
+      # A re-run logs in again with a new code.
+      - name: Log in to SimplySign
+        shell: powershell
+        timeout-minutes: 5
+        env:
+          CERTUM_EMAIL: ${{ secrets.CERTUM_EMAIL }}
+          CERTUM_TOTP_SECRET: ${{ secrets.CERTUM_TOTP_SECRET }}
+        run: '& windows/scripts/certum-session.ps1 -Step Login'
+
+      - name: Sign and package
+        shell: bash
+        timeout-minutes: 20
+        run: bash windows/scripts/package-installer.sh
+
+      - name: Stop SimplySign Desktop
+        if: always()
+        shell: powershell
+        run: '& windows/scripts/certum-session.ps1 -Step Stop'
+
+      - name: Upload the signed installer
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows-installer-signed
+          path: windows/.build/distribution/*.exe
+          if-no-files-found: error
+          include-hidden-files: true
+          retention-days: 14
+
   # The installer on x64 Windows, as an UPGRADE from the last published
   # release (windows/scripts/smoke-installer.ps1).
   installer-x64:
     name: Installer smoke (x64 upgrade)
-    needs: build
+    needs: [build, sign]
+    # The signed installer when this run makes one, else the unsigned build.
+    if: >-
+      !cancelled() && needs.build.result == 'success' &&
+      (needs.sign.result == 'success' || needs.sign.result == 'skipped')
+    env:
+      INSTALLER_ARTIFACT: ${{ needs.sign.result == 'success' && 'windows-installer-signed' || 'windows-installer-unsigned' }}
+      INSTALLER_SIGNED: ${{ needs.sign.result == 'success' }}
     runs-on: windows-2025
     timeout-minutes: 20
     steps:
@@ -287,7 +364,7 @@ jobs:
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: windows-installer-unsigned
+          name: ${{ env.INSTALLER_ARTIFACT }}
           path: distribution
 
       # The previous release is the newest published (not draft, not
@@ -319,7 +396,7 @@ jobs:
           Invoke-WebRequest -UseBasicParsing -OutFile $previous -Uri $asset.browser_download_url
           $actual = (Get-FileHash -Algorithm SHA256 -LiteralPath $previous).Hash.ToLower()
           if ($actual -ne $expected) { throw "previous installer digest $actual, expected $expected" }
-          & windows/scripts/smoke-installer.ps1 -Action Install -Installer $installer.FullName -Previous $previous
+          & windows/scripts/smoke-installer.ps1 -Action Install -Installer $installer.FullName -Previous $previous -Signed:($env:INSTALLER_SIGNED -eq 'true')
 
       - name: Uninstall
         shell: powershell
@@ -332,10 +409,16 @@ jobs:
   # Activation, not typing: typing is the VM dogfood.
   installer-arm64:
     name: Installer smoke (Arm64, activation)
-    needs: build
+    needs: [build, sign]
     runs-on: windows-11-arm
     timeout-minutes: 20
+    # The signed installer when this run makes one, else the unsigned build.
+    if: >-
+      !cancelled() && needs.build.result == 'success' &&
+      (needs.sign.result == 'success' || needs.sign.result == 'skipped')
     env:
+      INSTALLER_ARTIFACT: ${{ needs.sign.result == 'success' && 'windows-installer-signed' || 'windows-installer-unsigned' }}
+      INSTALLER_SIGNED: ${{ needs.sign.result == 'success' }}
       # An x64 process to activate from: Windows 11 on Arm ships no x64
       # PowerShell (SysWOW64's is x86, which reads the 32-bit registry view).
       PWSH_X64_VERSION: 7.6.9
@@ -352,7 +435,7 @@ jobs:
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: windows-installer-unsigned
+          name: ${{ env.INSTALLER_ARTIFACT }}
           path: distribution
 
       - name: Install
@@ -360,7 +443,7 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           $installer = (Get-ChildItem distribution\TaigiKeyboard-*.exe | Select-Object -First 1).FullName
-          & windows/scripts/smoke-installer.ps1 -Action Install -Installer $installer
+          & windows/scripts/smoke-installer.ps1 -Action Install -Installer $installer -Signed:($env:INSTALLER_SIGNED -eq 'true')
 
       - name: Activate from an Arm64 process
         shell: powershell
@@ -392,8 +475,10 @@ jobs:
   # tests passed. A branch run builds and tests, and attaches nothing.
   attach:
     name: Attach the installer to the draft release
-    needs: [build, installer-x64, installer-arm64]
+    needs: [sign, installer-x64, installer-arm64]
     if: >-
+      !cancelled() && needs.sign.result == 'success' &&
+      needs.installer-x64.result == 'success' && needs.installer-arm64.result == 'success' &&
       inputs.source_sha != '' && !inputs.build_only &&
       github.repository == 'taigikeyboard/taigikeyboard' &&
       github.ref == 'refs/heads/main'
@@ -413,7 +498,7 @@ jobs:
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: windows-installer-unsigned
+          name: windows-installer-signed
           path: distribution
 
       - name: Attach
@@ -455,8 +540,7 @@ jobs:
           installer="TaigiKeyboard-$version.exe"
           [ -f "$installer" ] || { echo "no $installer in $(pwd)" >&2; exit 1; }
           # The digest beside the installer, in the same shape the macOS half
-          # stages: an unsigned channel gives a user nothing else to check a
-          # manual download against.
+          # stages: what a user can check a manual download against.
           sha256sum "$installer" | cut -d' ' -f1 > "$installer.sha256.tmp"
           printf '%s  %s\n' "$(cat "$installer.sha256.tmp")" "$installer" > "$installer.sha256"
           rm -f "$installer.sha256.tmp"

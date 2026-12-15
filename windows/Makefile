@@ -49,7 +49,7 @@ help:
 	@echo "  make uninstall   - (Windows, elevated) unregister it"
 	@echo "  make reload      - (Windows, elevated) re-register without rebuilding"
 	@echo "  make release     - (Windows) build, package with Inno Setup and publish (scripts/release-app.sh);"
-	@echo "                     pass RELEASE_FLAGS=--skip-sign — no certificate, unsigned is the channel"
+	@echo "                     needs WINDOWS_SIGNING_THUMBPRINT; releases are normally signed in CI"
 
 # The generated strings (`desktop/crates/taigi-desktop-core/src/strings/
 # generated.rs`) and this workspace's `installer/Messages.iss` are written by

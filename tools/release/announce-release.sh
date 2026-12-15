@@ -161,8 +161,8 @@ fetch_platform_asset() {
 }
 
 # The site data the website renders its appcast and download buttons from.
-# `sha256` is for the unsigned channels (Windows, Linux): an unsigned download
-# has nothing else to be held against, while a package carries Apple's own
+# `sha256` is for Windows and Linux: the Windows updater admits a package by it
+# and an unsigned Linux download has nothing else to be held against, while a macOS package carries Apple's own
 # signature, so it is dropped when no digest is passed.
 site_release_json() {
     python3 -c '

@@ -20,13 +20,12 @@ as an update. The release flow (`desktop-release.md`) is unchanged by it.
 
 A failed run posts to #ci-alerts (`.github/workflows/ci-alerts.yml`).
 
-The schedule is 00:41 Asia/Taipei. `windows-build.yml` cancels an in-progress run
-of the same commit, so do not stage a hotfix at that hour.
+The schedule is 00:41 Asia/Taipei.
 
 | File | Install |
 |---|---|
 | `TaigiKeyboard-nightly.pkg` | Unsigned. macOS blocks the first open; go to **System Settings → Privacy & Security → Open Anyway**. The Installer does not carry the download's quarantine onto the installed input method |
-| `TaigiKeyboard-nightly.exe` | Unsigned, like the current release installer; SmartScreen asks once |
+| `TaigiKeyboard-nightly.exe` | Unsigned; SmartScreen asks once |
 | `taigikeyboard-nightly_amd64.deb` | `sudo apt install --reinstall ./taigikeyboard-nightly_amd64.deb`. Without `--reinstall`, apt skips a package whose version is already installed |
 | `taigikeyboard-nightly_arm64.deb` | The arm64 build of the `.deb` above; install it the same way |
 | `taigikeyboard-nightly.x86_64.rpm` | `sudo dnf reinstall ./taigikeyboard-nightly.x86_64.rpm` (or `install` when it is not installed) |

@@ -1,7 +1,7 @@
 ﻿; TaigiKeyboard for Windows — Inno Setup 6.5+ script (roadmap W8; `x64compatible`
 ; is 6.3 syntax, the official ChineseTraditional.isl 6.5).
 ;
-; Compiled by windows/scripts/release-app.sh:
+; Compiled by windows/scripts/lib/packaging.sh:
 ;   iscc /DAppVersion=<x.y.z> /DDist=<staging dir> /O<output dir> TaigiKeyboard.iss
 ;
 ; The staging dir holds what the script ships:
@@ -118,6 +118,11 @@ MinVersion=10.0.17763
 UninstallDisplayName={#AppName}
 UninstallDisplayIcon={app}\{#SettingsExe}
 SetupIconFile=..\resources\TaigiKeyboard.ico
+; `release` is the signtool command windows/scripts/lib/packaging.sh passes. It
+; signs Setup and, because a SignTool is set, the uninstaller.
+#ifdef Signed
+SignTool=release
+#endif
 OutputBaseFilename=TaigiKeyboard-{#AppVersion}
 Compression=lzma2/ultra64
 SolidCompression=yes
@@ -259,7 +264,7 @@ end;
 // until they exit; new hosts load the new ones.
 //
 // WHICH files are moved is defined by EXCLUSION — everything under {app}
-// except the two files Setup itself owns. The obvious alternative, listing what
+// except the uninstaller files Setup itself owns. The obvious alternative, listing what
 // a host can hold (the DLL, Dictionaries\*, Fonts\*, the runtime), is a second
 // copy of the payload list that [Files] already defines 250 lines above, with
 // nothing keeping the two in step: `update-check-task.xml` was in [Files] and

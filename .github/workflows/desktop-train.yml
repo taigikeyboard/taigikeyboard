@@ -5,13 +5,14 @@ name: Desktop train
 # staged on the draft, the draft mirrored to R2 and posted to Discord. desktop-publish.yml
 # publishes the draft on the 5th (Phase 6).
 #
-# Two jobs read release secrets, so a cut asks for two approvals of the
+# Three jobs read release secrets, so a cut asks for three approvals of the
 # `release` environment (D5):
 #   cut            moves `main` to the release commit with the App token
+#   windows / sign the installer  signs the Windows half (windows-build.yml)
 #   sign-and-beta  signs + notarizes the macOS package, checks every platform
 #                  is staged, mirrors the draft to R2 and posts it to Discord
 # Everything else holds GITHUB_TOKEN at most. A re-cut (the tree already
-# carries this month's version) needs only the second.
+# carries this month's version) needs only the last two.
 #
 # `RELEASE_HOLD` (repository variable, D4) stops the cut. `dry_run` runs the
 # plan and every build from a scratch branch: no push to main, no draft, no
@@ -160,7 +161,7 @@ jobs:
     uses: ./.github/workflows/macos-build.yml
     with:
       source_sha: ${{ needs.plan.outputs.source_sha }}
-      # Signed in sign-and-beta, so the two approvals stay two.
+      # Signed in sign-and-beta, so macOS adds no approval of its own.
       build_only: true
 
   windows:
@@ -171,6 +172,11 @@ jobs:
     permissions:
       contents: write
     uses: ./.github/workflows/windows-build.yml
+    # Both live in the `release` environment, which the called `sign` job names;
+    # a secret the caller does not pass reads as empty there.
+    secrets:
+      CERTUM_EMAIL: ${{ secrets.CERTUM_EMAIL }}
+      CERTUM_TOTP_SECRET: ${{ secrets.CERTUM_TOTP_SECRET }}
     with:
       source_sha: ${{ needs.plan.outputs.source_sha }}
       build_only: ${{ needs.plan.outputs.stage != 'true' }}

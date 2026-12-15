@@ -7,14 +7,14 @@ user can verify for themselves.
 
 | Platform | Artifact | Status |
 | --- | --- | --- |
-| Windows | `TaigiKeyboard-<version>.exe` (Inno Setup installer), `TaigiKeyboard.dll`, `TaigiKeyboard32.dll`, `TaigiKeyboardArm64.dll`, `TaigiKeyboard64X.dll` (Arm64X forwarder), `TaigiKeyboardSettings.exe` (x64 and Arm64 builds) | **Unsigned.** Integrity rests on the SHA-256 digest published in the update manifest. |
+| Windows | `TaigiKeyboard-<version>.exe` (Inno Setup installer), `TaigiKeyboard.dll`, `TaigiKeyboard32.dll`, `TaigiKeyboardArm64.dll`, `TaigiKeyboard64X.dll` (Arm64X forwarder), `TaigiKeyboardSettings.exe` (x64 and Arm64 builds) | Signed with a Certum Open Source Code Signing certificate from 2026.12.1 on, the uninstaller included. 2026.12.0 and earlier are unsigned. |
 | Linux | `taigikeyboard_<version>_amd64.deb`, `taigikeyboard_<version>_arm64.deb`, `taigikeyboard-<version>-1.x86_64.rpm`, `taigikeyboard-<version>-1.aarch64.rpm`, `taigikeyboard-<version>-1-x86_64.pkg.tar.zst` | **Unsigned.** Integrity rests on the `.sha256` attached beside each package on the release (`docs/architecture/linux-release.md`). |
 | macOS | `TaigiKeyboard-<version>.pkg` | Signed and notarized with an Apple Developer ID. |
 | iOS / Android | App Store / Google Play builds | Signed by the respective store pipeline. |
 
-Windows releases being unsigned is the gap this policy exists to close. What
-that costs a user (SmartScreen, Smart App Control) and what the published
-SHA-256 does and does not prove: [`docs/architecture/windows-release.md` § Signing status](architecture/windows-release.md#signing-status--unsigned-is-the-current-channel).
+What a Windows signature changes for a user (SmartScreen, Smart App Control), and
+what the published SHA-256 does and does not prove:
+[`docs/architecture/windows-release.md` § Signing status](architecture/windows-release.md#signing-status).
 
 ## Roles
 
@@ -73,7 +73,7 @@ This table changes whenever a maintainer joins or leaves.
 Every release is approved by hand by the Approver above. No publish is
 triggered automatically — not by a push, not by a tag, not by a
 scheduled job, and not by a successful build. A build that completes produces
-an unsigned artifact and waits.
+an unsigned artifact and waits for the Approver before it is signed.
 
 Nightly test builds are the one scheduled upload, and they are not releases:
 `.github/workflows/desktop-nightly.yml` builds `main` with no signing step and
@@ -89,7 +89,9 @@ account that can publish a release.
 Only first-party binaries produced by this project's own release scripts:
 
 - `windows/scripts/release-app.sh` — builds the DLL, the settings executable,
-  and stages the installer payload
+  and stages the installer payload, on a machine with no signing credential
+- `windows/scripts/package-installer.sh` — signs them and the installer, on a
+  GitHub-hosted machine that compiled nothing
 - `windows/scripts/publish-release.sh` — publishes the installer and records
   its digest
 
@@ -154,13 +156,8 @@ locally, so it attests the file that URL actually serves.
 
 ```powershell
 Get-FileHash .\TaigiKeyboard-<version>.exe -Algorithm SHA256
+Get-AuthenticodeSignature .\TaigiKeyboard-<version>.exe | Format-List Status, SignerCertificate
 ```
-
-## Why Windows releases are unsigned
-
-The project holds a Certum Open Source Code Signing certificate, but the release
-build does not sign with it yet. Until it does, this page describes what a user
-can verify instead.
 
 ## Licence
 
