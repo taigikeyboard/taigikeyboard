@@ -54,11 +54,12 @@ pub use normalization::{
 };
 pub use poj::to_poj;
 pub use syllable::{
-    canonicalize_poj_syllable, canonicalize_syllable, is_stop_coda, is_valid_syllable,
-    nasal_oo_alias_spelling, normalize_to_poj, normalize_to_tl, poj_num_syllable_ends_from_tl,
-    reading_opens_khinsiann, strip_tone_mark, tl_num_syllable_ends_from_tl,
-    tl_syllable_khinsiann_flags, typed_syllable_walk, TypedSyllableWalk, NASAL_OO_ALIAS_SPELLING,
-    NORMALIZE_TO_POJ_GLYPH_RULES, NORMALIZE_TO_POJ_RULES, NORMALIZE_TO_TL_RULES, TL_ENCODING_RULES,
+    canonicalize_poj_syllable, canonicalize_syllable, canonicalize_tl_syllable, is_stop_coda,
+    is_valid_syllable, nasal_oo_alias_spelling, normalize_to_poj, normalize_to_tl,
+    poj_num_syllable_ends_from_tl, reading_opens_khinsiann, strip_tone_mark,
+    tl_num_syllable_ends_from_tl, tl_syllable_khinsiann_flags, typed_syllable_walk,
+    TypedSyllableWalk, NASAL_OO_ALIAS_SPELLING, NORMALIZE_TO_POJ_GLYPH_RULES,
+    NORMALIZE_TO_POJ_RULES, NORMALIZE_TO_TL_RULES, TL_ENCODING_RULES,
 };
 pub use tl::to_tl;
 pub use tps::{
@@ -66,7 +67,7 @@ pub use tps::{
     is_tps_tone_mark, normalize_tps_lookup_scalar, to_zhuyin as tl_numeric_token_to_tps,
     tps_abbrev_from_tl, tps_notone_boundary_tones, tps_notone_from_tl, tps_notone_or_variant,
     tps_notone_syllable_ends_from_tl, tps_num_from_tl, tps_num_syllable_ends_from_tl,
-    tps_tone_mark_number,
+    tps_oral_ng_coda_variant, tps_tone_mark_number,
 };
 pub use tps_adjust::{
     adjust as tps_input_adjust, adjust_with_auto_correct as tps_input_adjust_with_auto_correct,

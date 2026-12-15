@@ -250,7 +250,7 @@ sè-sin,細辛,25,sè-sin,se3sin1,se3sin1,ㄙㆤ˪ㄒㄧㄣ,,sesin,sesin,ㄙㆤ�
 si-kue,絲瓜,25,si-koe,si1kue1,si1koe1,ㄒㄧㄍㄨㆤ,,sikue,sikoe,ㄒㄧㄍㄨㆤ,,sk,sk,ㄒㄍ,,True,False
 li̍k-tsiunn,綠樟,25,le̍k-chiuⁿ,lik8tsiunn1,lek8chiunn1,ㄌㄧㆻ̇ㄐㄧㆫ,,liktsiunn,lekchiunn,ㄌㄧㆻㄐㄧㆫ,,lts,lch,ㄌㄐ,,True,False
 lik-tik,綠竹,25,lek-tek,lik4tik4,lek4tek4,ㄌㄧㆻㄉㄧㆻ,,liktik,lektek,ㄌㄧㆻㄉㄧㆻ,,lt,lt,ㄌㄉ,,True,False
-eng-be̍h,罌麥,25,eng-be̍h,eng1beh8,eng1beh8,ㆤㆭㆠㆤㆷ̇,,engbeh,engbeh,ㆤㆭㆠㆤㆷ,,eb,eb,ㆤㆠ,,True,False
+eng-be̍h,罌麥,25,eng-be̍h,eng1beh8,eng1beh8,ㄝㄥㆠㆤㆷ̇,,engbeh,engbeh,ㄝㄥㆠㆤㆷ,,eb,eb,ㄝㆠ,,True,False
 iûnn-tāu,羊豆,25,iûⁿ-tāu,iunn5tau7,iunn5tau7,ㄧㆫˊㄉㄠ˫,,iunntau,iunntau,ㄧㆫㄉㄠ,,it,it,ㄧㄉ,,True,False
 bah-tāu,肉豆,25,bah-tāu,bah4tau7,bah4tau7,ㆠㄚㆷㄉㄠ˫,,bahtau,bahtau,ㆠㄚㆷㄉㄠ,,bt,bt,ㆠㄉ,,True,False
 siau-lâm,肖楠,25,siau-lâm,siau1lam5,siau1lam5,ㄒㄧㄠㄌㆰˊ,,siaulam,siaulam,ㄒㄧㄠㄌㆰ,,sl,sl,ㄒㄌ,,True,False
@@ -538,7 +538,7 @@ thian-bûn-tong,天門冬,16,thian-bûn-tong,thian1bun5tong1,thian1bun5tong1,ㄊ
 kip-tik-thô,夾竹桃,16,kip-tek-thô,kip4tik4tho5,kip4tek4tho5,ㄍㄧㆴㄉㄧㆻㄊㄛˊ,,kiptiktho,kiptektho,ㄍㄧㆴㄉㄧㆻㄊㄛ,,ktth,ktth,ㄍㄉㄊ,,True,False
 ko-pô-ōo,姑婆芋,16,ko-pô-ō͘,ko1po5oo7,ko1po5oo7,ㄍㄛㄅㄛˊㆦ˫,,kopooo,kopooo,ㄍㄛㄅㄛㆦ,,kpo,kpo,ㄍㄅㆦ,,True,False
 ui-lîng-sian,威靈仙,16,ui-lêng-sian,ui1ling5sian1,ui1leng5sian1,ㄨㄧㄌㄧㄥˊㄒㄧㄢ,,uilingsian,uilengsian,ㄨㄧㄌㄧㄥㄒㄧㄢ,,uls,uls,ㄨㄌㄒ,,True,False
-bēng-tsong-tik,孟宗竹,16,bēng-chong-tek,beng7tsong1tik4,beng7chong1tek4,ㆠㆤㆭ˫ㄗㆲㄉㄧㆻ,,bengtsongtik,bengchongtek,ㆠㆤㆭㄗㆲㄉㄧㆻ,,btst,bcht,ㆠㄗㄉ,,True,False
+bēng-tsong-tik,孟宗竹,16,bēng-chong-tek,beng7tsong1tik4,beng7chong1tek4,ㆠㄝㄥ˫ㄗㆲㄉㄧㆻ,,bengtsongtik,bengchongtek,ㆠㄝㄥㄗㆲㄉㄧㆻ,,btst,bcht,ㆠㄗㄉ,,True,False
 tīng-king-tsháu,定經草,16,tēng-keng-chháu,ting7king1tshau2,teng7keng1chhau2,ㄉㄧㄥ˫ㄍㄧㄥㄘㄠˋ,,tingkingtshau,tengkengchhau,ㄉㄧㄥㄍㄧㄥㄘㄠ,,tktsh,tkchh,ㄉㄍㄘ,,True,False
 gî-hoo-tuan,宜呼端,16,gî-ho͘-toan,gi5hoo1tuan1,gi5hoo1toan1,ㆣㄧˊㄏㆦㄉㄨㄢ,,gihootuan,gihootoan,ㆣㄧㄏㆦㄉㄨㄢ,,ght,ght,ㆣㄏㄉ,,True,False
 hu-kuì-tāu,富貴豆,16,hu-kùi-tāu,hu1kui3tau7,hu1kui3tau7,ㄏㄨㄍㄨㄧ˪ㄉㄠ˫,,hukuitau,hukuitau,ㄏㄨㄍㄨㄧㄉㄠ,,hkt,hkt,ㄏㄍㄉ,,True,False
@@ -564,7 +564,7 @@ suann-kun-lîng,山根龍,16,soaⁿ-kun-lêng,suann1kun1ling5,soann1kun1leng5,�
 suann-kuì-hue,山桂花,16,soaⁿ-kùi-hoe,suann1kui3hue1,soann1kui3hoe1,ㄙㄨㆩㄍㄨㄧ˪ㄏㄨㆤ,,suannkuihue,soannkuihoe,ㄙㄨㆩㄍㄨㄧㄏㄨㆤ,,skh,skh,ㄙㄍㄏ,,True,False
 suann-suāinn-á,山檨仔,16,soaⁿ-soāiⁿ-á,suann1suainn7a2,soann1soainn7a2,ㄙㄨㆩㄙㄨㆮ˫ㄚˋ,,suannsuainna,soannsoainna,ㄙㄨㆩㄙㄨㆮㄚ,,ssa,ssa,ㄙㄙㄚ,,True,False
 suann-pin-nn̂g,山檳榔,16,soaⁿ-pin-nn̂g,suann1pin1nng5,soann1pin1nng5,ㄙㄨㆩㄅㄧㄣㄋㆭˊ,,suannpinnng,soannpinnng,ㄙㄨㆩㄅㄧㄣㄋㆭ,,spn,spn,ㄙㄅㄋ,,True,False
-suann-eng-thô,山櫻桃,16,soaⁿ-eng-thô,suann1eng1tho5,soann1eng1tho5,ㄙㄨㆩㆤㆭㄊㄛˊ,,suannengtho,soannengtho,ㄙㄨㆩㆤㆭㄊㄛ,,seth,seth,ㄙㆤㄊ,,True,False
+suann-eng-thô,山櫻桃,16,soaⁿ-eng-thô,suann1eng1tho5,soann1eng1tho5,ㄙㄨㆩㄝㄥㄊㄛˊ,,suannengtho,soannengtho,ㄙㄨㆩㄝㄥㄊㄛ,,seth,seth,ㄙㄝㄊ,,True,False
 suann-tsuí-liú,山水柳,16,soaⁿ-chúi-liú,suann1tsui2liu2,soann1chui2liu2,ㄙㄨㆩㄗㄨㄧˋㄌㄧㄨˋ,,suanntsuiliu,soannchuiliu,ㄙㄨㆩㄗㄨㄧㄌㄧㄨ,,stsl,schl,ㄙㄗㄌ,,True,False
 suann-ti̍k-lân,山澤蘭,16,soaⁿ-te̍k-lân,suann1tik8lan5,soann1tek8lan5,ㄙㄨㆩㄉㄧㆻ̇ㄌㄢˊ,,suanntiklan,soannteklan,ㄙㄨㆩㄉㄧㆻㄌㄢ,,stl,stl,ㄙㄉㄌ,,True,False
 suann-hun-tsháu,山煙草,16,soaⁿ-hun-chháu,suann1hun1tshau2,soann1hun1chhau2,ㄙㄨㆩㄏㄨㄣㄘㄠˋ,,suannhuntshau,soannhunchhau,ㄙㄨㆩㄏㄨㄣㄘㄠ,,shtsh,shchh,ㄙㄏㄘ,,True,False

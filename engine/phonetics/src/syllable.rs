@@ -486,6 +486,25 @@ pub fn canonicalize_syllable(token: &str) -> Option<(String, String)> {
     Some((canonical, tone))
 }
 
+/// Canonicalize one TL syllable token into its TL form while preserving the
+/// TL special final `eng` `[ɛŋ]` (without folding `eng` → `ing`), returning
+/// `(canonical_toneless, tone_digit)` on phonotactic success.
+///
+/// Unambiguous POJ/encoding folds (`ch`→`ts`, `oa`→`ua`, `oe`→`ue`, `ek`→`ik`,
+/// `o͘`→`oo`, `ⁿ`/`ᴺ`→`nn`, `oonn`→`onn`) still apply so dirty/mixed rows
+/// validate, while TL `eng` stays `eng` in the `tl:` family of `syllables.fst`.
+pub fn canonicalize_tl_syllable(token: &str) -> Option<(String, String)> {
+    let (bare, tone) = strip_tone_mark(token);
+    let canonical = NORMALIZE_TO_TL_RULES
+        .iter()
+        .filter(|(find, _)| *find != "eng")
+        .fold(bare.to_lowercase(), |acc, (find, repl)| {
+            acc.replace(find, repl)
+        });
+    split_initial_final(&canonical)?;
+    Some((canonical, tone))
+}
+
 /// Phonotactic validity test for a single TL/POJ-shaped syllable token.
 /// Equivalent to `canonicalize_syllable(token).is_some()`. Empty input,
 /// initial-without-final (`tsh`), and unknown letters (`xyz`, `tj`) all
@@ -964,6 +983,34 @@ mod tests {
             assert_eq!(tl_form, expected_tl, "TL canonical of {input}");
             assert_ne!(poj_form, tl_form, "POJ/TL must differ for {input}");
         }
+    }
+
+    #[test]
+    fn canonicalize_tl_syllable_preserves_tl_eng_without_affecting_poj_fold() {
+        assert_eq!(
+            canonicalize_tl_syllable("teng2"),
+            Some(("teng".to_string(), "2".to_string()))
+        );
+        assert_eq!(
+            canonicalize_tl_syllable("eng1"),
+            Some(("eng".to_string(), "1".to_string()))
+        );
+        assert_eq!(
+            canonicalize_tl_syllable("tseng7"),
+            Some(("tseng".to_string(), "7".to_string()))
+        );
+        assert_eq!(
+            canonicalize_tl_syllable("phek4"),
+            Some(("phik".to_string(), "4".to_string()))
+        );
+        assert_eq!(
+            canonicalize_syllable("teng2"),
+            Some(("ting".to_string(), "2".to_string()))
+        );
+        assert_eq!(
+            canonicalize_poj_syllable("cheng5"),
+            Some(("cheng".to_string(), "5".to_string()))
+        );
     }
 }
 

@@ -46,6 +46,7 @@ pub(crate) const ZHUYIN_VOWELS: &[(&str, &str)] = &[
     ("unn", "\u{31ab}"),
     ("ang", "\u{3124}"),
     ("ong", "\u{31b2}"),
+    ("eng", "\u{311d}\u{3125}"),
     ("oo", "\u{31a6}"),
     ("ee", "\u{311d}"),
     ("er", "\u{311c}"),
@@ -154,6 +155,7 @@ static REV_INITIALS: Lazy<Vec<(&'static str, &'static str)>> = Lazy::new(|| {
 static REV_VOWELS: Lazy<Vec<(&'static str, &'static str)>> = Lazy::new(|| {
     let mut rev: Vec<(&'static str, &'static str)> =
         ZHUYIN_VOWELS.iter().map(|(tl, tps)| (*tps, *tl)).collect();
+    rev.push(("\u{311d}\u{31ad}", "eng"));
     rev.push(("\u{3125}", "ng"));
     rev.sort_by_key(|entry| std::cmp::Reverse(entry.0.len()));
     rev
@@ -461,14 +463,83 @@ pub fn tps_notone_boundary_tones(
             continue;
         }
         let typed = notone_body.get(..end)?;
-        let variant = tps_notone_or_variant(&accumulated);
-        if accumulated != typed && (variant.is_empty() || variant != typed) {
+        if !tps_notone_prefix_matches(&accumulated, typed) {
             return None;
         }
         tones.push(tone);
         ends.next();
     }
     Some(tones)
+}
+
+fn is_tps_oral_vowel(ch: char) -> bool {
+    matches!(
+        ch,
+        '\u{3127}' // ㄧ
+            | '\u{3128}' // ㄨ
+            | '\u{31a8}' // ㆨ
+            | '\u{311a}' // ㄚ
+            | '\u{311b}' // ㄛ
+            | '\u{311c}' // ㄜ
+            | '\u{311d}' // ㄝ
+            | '\u{311e}' // ㄞ
+            | '\u{31a4}' // ㆤ
+            | '\u{3120}' // ㄠ
+            | '\u{31a6}' // ㆦ
+    )
+}
+
+/// Alternate TPS surface replacing every `ㄥ` coda immediately following an
+/// oral vowel with legacy `ㆭ`, returning `String::new()` when nothing changes.
+/// Used by custom-dictionary search/reach and continuous edge lookup so typing
+/// oral-vowel + `ㆭ` matches rows indexed with `ㄥ`.
+pub fn tps_oral_ng_coda_variant(tps: &str) -> String {
+    let mut out = String::with_capacity(tps.len());
+    let mut prev: Option<char> = None;
+    let mut changed = false;
+    for ch in tps.chars() {
+        let emit = if ch == '\u{3125}' && prev.is_some_and(is_tps_oral_vowel) {
+            changed = true;
+            '\u{31ad}'
+        } else {
+            ch
+        };
+        out.push(emit);
+        prev = Some(ch);
+    }
+    if changed {
+        out
+    } else {
+        String::new()
+    }
+}
+
+/// Whether `typed` matches `accumulated`, allowing the C-3a `ㄜ`→`ㄛ` dialect
+/// variant and an oral-vowel + `ㆭ` input against a canonical oral-vowel + `ㄥ`.
+fn tps_notone_prefix_matches(accumulated: &str, typed: &str) -> bool {
+    if accumulated == typed {
+        return true;
+    }
+    let mut prev_acc: Option<char> = None;
+    let mut acc_chars = accumulated.chars();
+    let mut typed_chars = typed.chars();
+    loop {
+        match (acc_chars.next(), typed_chars.next()) {
+            (None, None) => return true,
+            (Some(a), Some(t)) => {
+                let matches = a == t
+                    || (a == '\u{311c}' && t == '\u{311b}')
+                    || (a == '\u{3125}'
+                        && t == '\u{31ad}'
+                        && prev_acc.is_some_and(is_tps_oral_vowel));
+                if !matches {
+                    return false;
+                }
+                prev_acc = Some(a);
+            }
+            _ => return false,
+        }
+    }
 }
 
 /// v3.5.9 D / C-3b — runtime mirror of
@@ -661,8 +732,9 @@ pub fn to_zhuyin(text: &str, encode_safe: bool, or_maps_to_er: bool) -> String {
         vowel = "\u{31ad}".to_string();
     }
     let cv = format!("{consonant}{vowel}");
-    if cv.ends_with('\u{31ad}') && cv.chars().rev().nth(1) == Some('\u{3127}') {
-        vowel = vowel.replace('\u{31ad}', "\u{3125}");
+    if vowel.ends_with('\u{31ad}') && cv.chars().rev().nth(1).is_some_and(is_tps_oral_vowel) {
+        vowel.pop();
+        vowel.push('\u{3125}');
     }
     if consonant.ends_with('\u{3127}') && vowel == "\u{3123}\u{3123}" {
         consonant.pop();
@@ -982,12 +1054,55 @@ mod tests {
         assert_eq!(to_zhuyin("jir5", false, true), "ㆡㆨˊ");
         // ir-family codas (irinn / irng) ride the same fix.
         assert_eq!(to_zhuyin("tsirinn5", false, true), "ㄗㆨㆪˊ");
-        assert_eq!(to_zhuyin("sirng1", false, true), "ㄙㆨㆭ ");
+        assert_eq!(to_zhuyin("sirng1", false, true), "ㄙㆨㄥ ");
         // Non-sibilant `ir` was always fine; genuine palatalization (non-`r`
         // medial) is unchanged — the guard fires only before `r`.
         assert_eq!(to_zhuyin("kir1", false, true), "ㄍㆨ ");
         assert_eq!(to_zhuyin("tsinn5", false, true), "ㄐㆪˊ");
         assert_eq!(to_zhuyin("tsia2", false, true), "ㄐㄧㄚˋ");
+    }
+
+    #[test]
+    fn to_zhuyin_oral_vowel_ng_coda_maps_to_eng() {
+        assert_eq!(to_zhuyin("ing1", false, true), "ㄧㄥ ");
+        assert_eq!(to_zhuyin("ung1", false, true), "ㄨㄥ ");
+        assert_eq!(to_zhuyin("tsung7", false, true), "ㄗㄨㄥ˫");
+        assert_eq!(to_zhuyin("irng1", false, true), "ㆨㄥ ");
+        assert_eq!(to_zhuyin("erng1", false, true), "ㄜㄥ ");
+        assert_eq!(to_zhuyin("terng2", false, true), "ㄉㄜㄥˋ");
+        assert_eq!(to_zhuyin("orng1", false, true), "ㄜㄥ ");
+        assert_eq!(to_zhuyin("orng1", false, false), "ㄛㄥ ");
+        assert_eq!(to_zhuyin("aing1", false, true), "ㄞㄥ ");
+        assert_eq!(to_zhuyin("eng1", false, true), "ㄝㄥ ");
+        assert_eq!(to_zhuyin("teng2", false, true), "ㄉㄝㄥˋ");
+        assert_eq!(to_zhuyin("aung1", false, true), "ㄠㄥ ");
+        // ang/ong and syllabic ng keep existing TPS finals.
+        assert_eq!(to_zhuyin("ang1", false, true), "ㄤ ");
+        assert_eq!(to_zhuyin("ong1", false, true), "ㆲ ");
+        assert_eq!(to_zhuyin("ng5", false, true), "ㆭˊ");
+        assert_eq!(to_zhuyin("kng1", false, true), "ㄍㆭ ");
+        // Reverse conversion accepts ㄥ and legacy oral-vowel + ㆭ back to TL ng.
+        assert_eq!(from_zhuyin("ㄨㄥ "), "ung1");
+        assert_eq!(from_zhuyin("ㄨㆭ "), "ung1");
+        assert_eq!(from_zhuyin("ㄧㆭ "), "ing1");
+        assert_eq!(from_zhuyin("ㆨㆭ "), "irng1");
+        assert_eq!(from_zhuyin("ㄜㆭ "), "erng1");
+        assert_eq!(from_zhuyin("ㄞㆭ "), "aing1");
+        assert_eq!(from_zhuyin("ㄠㆭ "), "aung1");
+        assert_eq!(from_zhuyin("ㄝㄥ "), "eng1");
+        assert_eq!(from_zhuyin("ㄝㆭ "), "eng1");
+        assert_eq!(from_zhuyin("ㄉㄝㄥˋ"), "teng2");
+        assert_eq!(from_zhuyin("ㄉㄝㆭˋ"), "teng2");
+        assert_eq!(tps_oral_ng_coda_variant("ㄝㄥˋㄗㄝㄥ˫"), "ㄝㆭˋㄗㄝㆭ˫");
+        assert_eq!(tps_oral_ng_coda_variant("ㄍㆭ "), "");
+        assert_eq!(
+            tps_notone_boundary_tones("éng-tsēng", "ㄝㆭㄗㄝㆭ", [6, 15]),
+            Some(vec!['2', '7'])
+        );
+        assert_eq!(
+            tps_notone_boundary_tones("sing", "ㄒㄧㆭ", [9]),
+            Some(vec!['1'])
+        );
     }
 
     /// `canonicalize_tps_syllable` splits a trailing tone mark off a

@@ -55,9 +55,26 @@ pub(super) fn custom_reach(fused_key: &str, roman: &str) -> CustomReach {
         let reading = phonetics::api::custom_tps_reading(roman).to_lowercase();
         tps_matched_body(&reading, body)
             .and_then(|matched_body| reach.syllable_ends(&matched_body, &reading))
+            .or_else(|| {
+                let alt = phonetics::api::custom_tl_literal_tps_reading(roman)?.to_lowercase();
+                (alt != reading)
+                    .then(|| {
+                        tps_matched_body(&alt, body)
+                            .and_then(|matched_body| reach.syllable_ends(&matched_body, &alt))
+                    })
+                    .flatten()
+            })
     } else {
         let reading = phonetics::api::custom_search_reading(roman).to_lowercase();
-        reach.syllable_ends(body, &reading)
+        reach.syllable_ends(body, &reading).or_else(|| {
+            if reach.family != KeyFamily::Tl.prefix() {
+                return None;
+            }
+            let alt = phonetics::api::tl_literal_custom_reading(roman)?.to_lowercase();
+            (alt != reading)
+                .then(|| reach.syllable_ends(body, &alt))
+                .flatten()
+        })
     };
     let Some(ends) = ends else {
         return CustomReach::Unreached;

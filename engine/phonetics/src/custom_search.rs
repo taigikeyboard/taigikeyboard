@@ -29,6 +29,7 @@ use crate::key_family::KeyFamily;
 use crate::tps::{
     from_zhuyin, is_tps_tone_mark, normalize_tps_lookup_scalar, tl_syllable_tokens,
     tps_abbrev_from_tl, tps_notone_from_tl, tps_notone_or_variant, tps_num_from_tl,
+    tps_oral_ng_coda_variant,
 };
 use std::collections::HashSet;
 
@@ -62,7 +63,44 @@ pub fn derive_custom_search_keys(roman: &str) -> Vec<CustomSearchKey> {
     push_latin_family(&mut keys, KeyFamily::Tl, &tl);
     push_latin_family(&mut keys, KeyFamily::Poj, &poj);
     push_tps_family(&mut keys, &without_number_tokens(&tl));
+    // Ambiguous Latin spellings (no POJ-only markers) carrying TL `eng` [ɛŋ]
+    // also index their TL `eng` / TPS `ㄝㄥ` keys alongside the POJ `ing` /
+    // `ㄧㄥ` fold above.
+    if let Some(tl_literal) = tl_literal_custom_reading(roman) {
+        if tl_literal != tl {
+            push_latin_family(&mut keys, KeyFamily::Tl, &tl_literal);
+            push_tps_family(&mut keys, &without_number_tokens(&tl_literal));
+        }
+    }
     dedup_nonempty(keys)
+}
+
+/// Returns the TL reading preserving `eng` / `ek` when `roman` is Latin and
+/// carries no POJ-only spelling (`ch`, `oa`, `oe`, `ek`, `o͘`, `ⁿ`, `ᴺ`).
+pub fn tl_literal_custom_reading(roman: &str) -> Option<String> {
+    if contains_tps(roman) || has_poj_only_spelling(roman) {
+        None
+    } else {
+        Some(tl_display_keeping_tl_finals(roman))
+    }
+}
+
+/// [`tl_literal_custom_reading`] with number tokens removed (TPS variant).
+pub fn custom_tl_literal_tps_reading(roman: &str) -> Option<String> {
+    tl_literal_custom_reading(roman).map(|reading| without_number_tokens(&reading))
+}
+
+fn has_poj_only_spelling(roman: &str) -> bool {
+    tl_syllable_tokens(roman).any(|token| {
+        let lowered = token.to_lowercase();
+        lowered.starts_with("ch")
+            || lowered.contains("oa")
+            || lowered.contains("oe")
+            || lowered.ends_with("ek")
+            || lowered.contains('\u{0358}')
+            || lowered.contains('\u{207f}')
+            || lowered.contains('\u{1d3a}')
+    })
 }
 
 /// The TL reading the TL / POJ search keys of a stored custom-dictionary
@@ -116,7 +154,7 @@ pub fn custom_display_roman(roman: &str, mode: InputMode, or_maps_to_er: bool) -
     let reading = || {
         let reading = if is_bopomofo {
             from_zhuyin(roman)
-        } else if mode == InputMode::Poj {
+        } else if mode == InputMode::Poj || has_poj_only_spelling(roman) {
             poj_display_to_tl_display(roman)
         } else {
             tl_display_keeping_tl_finals(roman)
@@ -240,19 +278,42 @@ fn push_tps_family(keys: &mut Vec<CustomSearchKey>, tl: &str) {
     // er/or dialect variants — additional same-(family, form) rows (ㄜ→ㄛ) so a
     // query producing whichever glyph the user typed still matches. Empty when
     // the form carries no ㄜ.
-    push_key(keys, KeyFamily::Tps, FORM_NUM, tps_notone_or_variant(&num));
+    let num_or = tps_notone_or_variant(&num);
+    let notone_or = tps_notone_or_variant(&notone);
+    let abbrev_or = tps_notone_or_variant(&abbrev);
+    push_key(keys, KeyFamily::Tps, FORM_NUM, num_or.clone());
+    push_key(keys, KeyFamily::Tps, FORM_NOTONE, notone_or.clone());
+    push_key(keys, KeyFamily::Tps, FORM_ABBREV, abbrev_or);
+    // Oral-vowel + legacy `ㆭ` variants (oral-vowel + ㄥ → ㆭ) so typing with
+    // auto-correct off / pasted `ㆭ` finds the row too.
+    push_key(
+        keys,
+        KeyFamily::Tps,
+        FORM_NUM,
+        tps_oral_ng_coda_variant(&num),
+    );
     push_key(
         keys,
         KeyFamily::Tps,
         FORM_NOTONE,
-        tps_notone_or_variant(&notone),
+        tps_oral_ng_coda_variant(&notone),
     );
-    push_key(
-        keys,
-        KeyFamily::Tps,
-        FORM_ABBREV,
-        tps_notone_or_variant(&abbrev),
-    );
+    if !num_or.is_empty() {
+        push_key(
+            keys,
+            KeyFamily::Tps,
+            FORM_NUM,
+            tps_oral_ng_coda_variant(&num_or),
+        );
+    }
+    if !notone_or.is_empty() {
+        push_key(
+            keys,
+            KeyFamily::Tps,
+            FORM_NOTONE,
+            tps_oral_ng_coda_variant(&notone_or),
+        );
+    }
 }
 
 fn push_key(keys: &mut Vec<CustomSearchKey>, family: KeyFamily, form: &'static str, key: String) {
@@ -695,15 +756,43 @@ mod tests {
     }
 
     // trace: TL special final `eng` [ɛŋ] (reference §3.2.6) stays in TL, as
-    // canonical_tl_form keeps it; TPS: t=ㄉ eng=ㆤㆭ 2=ˋ. POJ reads the same
+    // canonical_tl_form keeps it; TPS: t=ㄉ eng=ㄝㄥ 2=ˋ. POJ reads the same
     // letters as POJ `eng` (TL `ing`), which POJ spells `téng` too.
+    // An explicitly POJ-spelled `chêng` converts to TL `tsîng` and TPS `ㄐㄧㄥˊ`.
     #[test]
     fn display_roman_keeps_a_tl_special_final_in_tl() {
         assert_eq!(custom_display_roman("téng", InputMode::Tl, true), "téng");
         assert_eq!(
             custom_display_roman("téng", InputMode::Tps, true),
-            "ㄉㆤㆭˋ"
+            "ㄉㄝㄥˋ"
         );
         assert_eq!(custom_display_roman("téng", InputMode::Poj, true), "téng");
+        assert_eq!(custom_display_roman("chêng", InputMode::Tl, true), "tsîng");
+        assert_eq!(
+            custom_display_roman("chêng", InputMode::Tps, true),
+            "ㄐㄧㄥˊ"
+        );
+    }
+
+    #[test]
+    fn tps_oral_vowel_legacy_ng_query_finds_stored_entries() {
+        let tl_stored = derive_custom_search_keys("téng");
+        assert!(has(&tl_stored, "tl", FORM_NOTONE, "teng"));
+        assert!(has(&tl_stored, "tl", FORM_NOTONE, "ting"));
+        assert!(has(&tl_stored, "poj", FORM_NOTONE, "teng"));
+        assert!(has(&tl_stored, "tps", FORM_NUM, "ㄉㄝㄥˋ"));
+        assert!(has(&tl_stored, "tps", FORM_NUM, "ㄉㄝㆭˋ"));
+
+        for query in ["ㄉㄝㄥˋ", "ㄉㄝㆭˋ", "ㄉㄧㄥˋ", "ㄉㄧㆭˋ"] {
+            let q = derive_custom_query_key(query, "tps").unwrap();
+            assert!(
+                query_hits_stored(&tl_stored, &q),
+                "TPS query {query:?} must find `téng`"
+            );
+        }
+
+        let poj_stored = derive_custom_search_keys("chêng");
+        let q_sing = derive_custom_query_key("ㄐㄧㆭˊ", "tps").unwrap();
+        assert!(query_hits_stored(&poj_stored, &q_sing));
     }
 }

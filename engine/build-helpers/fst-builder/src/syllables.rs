@@ -46,8 +46,8 @@ use std::io::{BufRead, BufReader, BufWriter};
 use std::path::Path;
 
 use phonetics::{
-    canonicalize_poj_syllable, canonicalize_syllable, canonicalize_tps_syllable,
-    nasal_oo_alias_spelling,
+    canonicalize_poj_syllable, canonicalize_tl_syllable, canonicalize_tps_syllable,
+    nasal_oo_alias_spelling, tl_numeric_token_to_tps,
 };
 
 const INVALID_SAMPLE_LIMIT: usize = 10;
@@ -84,7 +84,7 @@ impl Family {
 
     fn canonicalize(self, token: &str) -> Option<(String, String)> {
         match self {
-            Family::Tl => canonicalize_syllable(token),
+            Family::Tl => canonicalize_tl_syllable(token),
             Family::Poj => canonicalize_poj_syllable(token),
             Family::Tps => canonicalize_tps_syllable(token),
         }
@@ -99,11 +99,28 @@ impl Family {
     }
 }
 
+#[allow(dead_code)]
 pub(crate) fn run_build(
     output_path: &str,
     tl_input_path: &str,
     poj_input_path: &str,
     tps_input_path: &str,
+) -> Result<SyllableBuildStats, String> {
+    run_build_with_options(
+        output_path,
+        tl_input_path,
+        poj_input_path,
+        tps_input_path,
+        false,
+    )
+}
+
+pub(crate) fn run_build_with_options(
+    output_path: &str,
+    tl_input_path: &str,
+    poj_input_path: &str,
+    tps_input_path: &str,
+    seed_tl_eng: bool,
 ) -> Result<SyllableBuildStats, String> {
     let mut keys: Vec<String> = Vec::new();
     let mut invalid_samples: Vec<String> = Vec::new();
@@ -153,6 +170,10 @@ pub(crate) fn run_build(
         );
     }
 
+    if seed_tl_eng {
+        seed_legal_tl_eng_syllables(&mut keys);
+    }
+
     keys.sort_unstable();
     keys.dedup();
     let distinct_keys_out = keys.len();
@@ -178,6 +199,32 @@ pub(crate) fn run_build(
         invalid_skipped,
         distinct_keys_out,
     })
+}
+
+const TL_INITIALS_FOR_ENG_SEED: &[&str] = &[
+    "", "p", "ph", "m", "b", "t", "th", "n", "l", "k", "kh", "ng", "g", "ts", "tsh", "s", "j", "h",
+];
+
+const TL_NON_STOP_TONES: &[&str] = &["1", "2", "3", "5", "6", "7", "9"];
+
+/// Ensure every legal `Initial + eng` syllable and its `ㄝㄥ` TPS equivalent
+/// exist in the `tl:` / `tps:` families (so unattested TL `eng` tones/initials
+/// segment in TL and TPS modes), without touching the `poj:` family.
+fn seed_legal_tl_eng_syllables(keys: &mut Vec<String>) {
+    for init in TL_INITIALS_FOR_ENG_SEED {
+        keys.push(format!("tl:{init}eng"));
+        for tone in TL_NON_STOP_TONES {
+            let tl_num = format!("{init}eng{tone}");
+            keys.push(format!("tl:{tl_num}"));
+            let tps_raw = tl_numeric_token_to_tps(&tl_num, false, true);
+            if let Some((toneless, tone_mark)) = canonicalize_tps_syllable(tps_raw.trim()) {
+                keys.push(format!("tps:{toneless}"));
+                if !tone_mark.is_empty() {
+                    keys.push(format!("tps:{toneless}{tone_mark}"));
+                }
+            }
+        }
+    }
 }
 
 /// Per-family running counters; returned by [`ingest_family`] so
@@ -622,5 +669,36 @@ mod tests {
                 "tps:\u{3110}\u{3127}\u{02cb}".to_string(),
             ]
         );
+    }
+
+    #[test]
+    fn seed_tl_eng_populates_tl_and_tps_without_touching_poj() {
+        let tl = write_temp("tl-eng-seed", "tai5\n");
+        let poj = write_temp("poj-eng-seed", "chit8\n");
+        let tps = write_temp("tps-eng-seed", "\u{3110}\u{3127}\u{02cb}\n");
+        let out = write_temp("out-eng-seed", "");
+        run_build_with_options(
+            out.to_str().unwrap(),
+            tl.to_str().unwrap(),
+            poj.to_str().unwrap(),
+            tps.to_str().unwrap(),
+            true,
+        )
+        .expect("seeded build should succeed");
+        let bytes = std::fs::read(&out).expect("read out");
+        let set = fst::Set::new(bytes).expect("parse fst");
+        assert!(set.contains(b"tl:eng"));
+        assert!(set.contains(b"tl:teng2"));
+        assert!(set.contains(b"tl:geng5"));
+        assert!(set.contains("tps:\u{311d}\u{3125}".as_bytes()));
+        assert!(set.contains("tps:\u{3109}\u{311d}\u{3125}\u{02cb}".as_bytes()));
+        assert!(set.contains("tps:\u{31a3}\u{311d}\u{3125}\u{02ca}".as_bytes()));
+        // POJ family must remain isolated to explicit POJ inputs.
+        assert!(!set.contains(b"poj:teng2"));
+        assert!(!set.contains(b"poj:geng5"));
+        let _ = std::fs::remove_file(tl);
+        let _ = std::fs::remove_file(poj);
+        let _ = std::fs::remove_file(tps);
+        let _ = std::fs::remove_file(out);
     }
 }

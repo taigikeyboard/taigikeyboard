@@ -164,12 +164,17 @@ impl TonePin {
     /// reading, so the glyph before it is a final without a separate
     /// Final-only check.
     fn admits_tps_user_row(&self, roman: &str) -> bool {
-        let reading = phonetics::api::custom_tps_reading(roman);
-        let matched_body = match self {
-            TonePin::TpsTyped { body, .. } => tps_matched_body(&reading, body),
-            _ => None,
+        let check = |reading: &str| {
+            let matched_body = match self {
+                TonePin::TpsTyped { body, .. } => tps_matched_body(reading, body),
+                _ => None,
+            };
+            self.admits(matched_body.as_deref(), reading)
         };
-        self.admits(matched_body.as_deref(), &reading)
+        let reading = phonetics::api::custom_tps_reading(roman);
+        check(&reading)
+            || phonetics::api::custom_tl_literal_tps_reading(roman)
+                .is_some_and(|alt| alt != reading && check(&alt))
     }
 
     /// [`TonePin::admits`] for a `learned_phrases.db` row, whose reading is
