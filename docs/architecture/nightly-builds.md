@@ -20,8 +20,7 @@ as an update. The release flow (`desktop-release.md`) is unchanged by it.
 
 A failed run posts to #ci-alerts (`.github/workflows/ci-alerts.yml`).
 
-The schedule is 00:41 Asia/Taipei. `windows-build.yml` cancels an in-progress run
-of the same commit, so do not stage a hotfix at that hour.
+The schedule is 00:41 Asia/Taipei.
 
 | File | Install |
 |---|---|

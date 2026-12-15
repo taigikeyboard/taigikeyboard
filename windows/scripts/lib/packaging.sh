@@ -55,11 +55,19 @@ require_signed() {
 # `run_windows_tool` — which means the file it signs must be handed over
 # already converted, since it was the MSYS conversion that used to do that.
 sign_file() {
-    local file="$1"
-    run_windows_tool "$SIGNTOOL_BIN" sign /q /fd SHA256 /td SHA256 /tr "$TIMESTAMP_URL" \
-        /sha1 "$SIGN_THUMBPRINT" "$(windows_path "$file")" > /dev/null ||
-        fail "signing $file failed"
-    require_signed "$file"
+    local file="$1" attempt
+    # Three tries, as Inno makes for the files it signs: the timestamp server
+    # drops a request now and then.
+    for attempt in 1 2 3; do
+        if run_windows_tool "$SIGNTOOL_BIN" sign /q /fd SHA256 /td SHA256 /tr "$TIMESTAMP_URL" \
+            /sha1 "$SIGN_THUMBPRINT" "$(windows_path "$file")" > /dev/null; then
+            require_signed "$file"
+            return
+        fi
+        echo "  signing $(basename "$file"): try $attempt failed" >&2
+        sleep 5
+    done
+    fail "signing $file failed"
 }
 
 # STAGING_DIR → $DISTRIBUTION_DIR/$APP_NAME-$SHORT_VERSION.exe, whose path it

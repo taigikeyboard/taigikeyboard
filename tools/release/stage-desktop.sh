@@ -75,9 +75,8 @@ echo "==> Staging $DESKTOP_TAG (${PLATFORMS[*]}) from ${SOURCE_COMMIT:0:7}"
 # `.github/workflows/macos-build.yml`, `windows-build.yml`, `linux-build.yml`,
 # `chromeos-build.yml` and `extension-build.yml` on clean GitHub-hosted runners, never on the
 # maintainer's own machines (`windows-release.md` § Building on a GitHub-hosted
-# runner says why; the macOS half signs with the Developer ID certificates and
-# notarizes with the API key held in the `release` environment —
-# `macos-release.md`).
+# runner says why; the macOS and Windows halves sign with the certificates held
+# in the `release` environment — `macos-release.md`, `windows-release.md` § Signing).
 #
 # workflow_dispatch takes a branch or tag, never a bare SHA, so the runs are
 # dispatched on `main` and handed the commit as `source_sha`, which every job

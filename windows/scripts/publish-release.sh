@@ -19,6 +19,7 @@ set -euo pipefail
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib/identity.sh"
 # shellcheck source=../../tools/release/lib/desktop-release.sh
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/../../tools/release/lib/desktop-release.sh"
+source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib/packaging.sh"
 
 installer_path=""
 while [[ $# -gt 0 ]]; do
@@ -51,10 +52,11 @@ echo "==> Verifying the installer is publishable"
 # Staging needs a digest and PowerShell's file metadata; the announcement's
 # tools (curl, python3) are `tools/release/announce-release.sh`'s problem, and it can
 # run on either machine.
-for tool in sha256sum powershell.exe signtool; do
+for tool in sha256sum powershell.exe; do
     command -v "$tool" > /dev/null || fail "$tool is not on PATH"
 done
-run_windows_tool signtool verify /pa /q "$(windows_path "$installer_path")" > /dev/null ||
+SIGNTOOL_BIN="$(resolve_signtool)"
+run_windows_tool "$SIGNTOOL_BIN" verify /pa /q "$(windows_path "$installer_path")" > /dev/null ||
     fail "$INSTALLER_NAME carries no Authenticode signature Windows trusts — the in-app updater would refuse it"
 # What installed copies check the download against
 # (taigi-windows-update::verify::admit): all of them the digest staged beside
@@ -62,10 +64,8 @@ run_windows_tool signtool verify /pa /q "$(windows_path "$installer_path")" > /d
 # When the release certificate is named, this asks for more than a copy does:
 # signed by exactly that certificate.
 require_version_info "$installer_path"
-if [[ -n "${WINDOWS_SIGNING_THUMBPRINT:-}" ]]; then
-    signer="$(signer_thumbprint_of "$installer_path")"
-    [[ "${signer^^}" == "${WINDOWS_SIGNING_THUMBPRINT^^}" ]] ||
-        fail "$INSTALLER_NAME is signed by '${signer:-nobody}', not the release certificate $WINDOWS_SIGNING_THUMBPRINT"
+if [[ -n "$SIGN_THUMBPRINT" ]]; then
+    require_signed "$installer_path"
 else
     echo "  note: WINDOWS_SIGNING_THUMBPRINT is not set — the signer is trusted but not pinned to the release certificate"
 fi
