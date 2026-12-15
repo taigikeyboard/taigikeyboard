@@ -695,14 +695,14 @@ mod tests {
     }
 
     // trace: TL special final `eng` [ɛŋ] (reference §3.2.6) stays in TL, as
-    // canonical_tl_form keeps it; TPS: t=ㄉ eng=ㆤㆭ 2=ˋ. POJ reads the same
+    // canonical_tl_form keeps it; TPS: t=ㄉ eng=ㆤㄥ 2=ˋ. POJ reads the same
     // letters as POJ `eng` (TL `ing`), which POJ spells `téng` too.
     #[test]
     fn display_roman_keeps_a_tl_special_final_in_tl() {
         assert_eq!(custom_display_roman("téng", InputMode::Tl, true), "téng");
         assert_eq!(
             custom_display_roman("téng", InputMode::Tps, true),
-            "ㄉㆤㆭˋ"
+            "ㄉㆤㄥˋ"
         );
         assert_eq!(custom_display_roman("téng", InputMode::Poj, true), "téng");
     }
