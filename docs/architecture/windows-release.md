@@ -200,6 +200,21 @@ signs an Inno Setup installer as a plain PE file, not as a composite: signing
 the binaries *inside* it is a separate signing operation before packaging,
 which is the shape `windows/scripts/release-app.sh` already has.
 
+## The signing test
+
+`.github/workflows/windows-sign-test.yml` (dispatched by hand, `main` only)
+proves the Certum signing path before a release depends on it. It installs the
+pinned SimplySign Desktop, logs in with `windows/scripts/certum-session.ps1`,
+signs a throwaway executable with `signtool` and verifies it
+(`windows/scripts/sign-test-file.ps1`). It builds no project code and publishes
+nothing; releases stay unsigned until `windows-build.yml` signs.
+
+The credentials are `CERTUM_EMAIL` and `CERTUM_TOTP_SECRET` in the `release`
+environment, so each run waits for the Approver. The second one generates the
+login codes and can sign for as long as it lives. If it may have leaked, reset
+it at Certum and replace the secret. Run the test after moving the SimplySign
+Desktop pin, renewing the certificate or replacing either secret.
+
 ## One-time machine setup
 
 A Windows machine (or VM) with Git Bash (`cygpath`, `sha256sum`, and — on the

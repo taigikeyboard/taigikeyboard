@@ -1,0 +1,58 @@
+name: Windows signing test
+
+# Logs in to Certum SimplySign and signs a throwaway executable: proof that the
+# account, the pinned SimplySign Desktop and the login script still work. Run it
+# after changing any of them. It builds no project code and publishes nothing.
+#
+# `release` holds the credentials and opens only for `main`, after the Approver
+# approves the run.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Certum accepts each one-time code once, so two logins never overlap.
+concurrency:
+  group: certum-session
+  cancel-in-progress: false
+
+jobs:
+  sign:
+    name: log in and sign a test file
+    if: github.repository == 'taigikeyboard/taigikeyboard' && github.ref == 'refs/heads/main'
+    runs-on: windows-2025
+    timeout-minutes: 20
+    environment: release
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: windows/scripts
+          sparse-checkout-cone-mode: false
+
+      - name: Check the one-time-code generator
+        shell: powershell
+        run: '& windows/scripts/certum-session.ps1 -Step SelfTest'
+
+      - name: Install SimplySign Desktop
+        shell: powershell
+        run: '& windows/scripts/certum-session.ps1 -Step Install'
+
+      - name: Log in to SimplySign
+        shell: powershell
+        timeout-minutes: 5
+        env:
+          CERTUM_EMAIL: ${{ secrets.CERTUM_EMAIL }}
+          CERTUM_TOTP_SECRET: ${{ secrets.CERTUM_TOTP_SECRET }}
+        run: '& windows/scripts/certum-session.ps1 -Step Login'
+
+      - name: Sign and verify a test file
+        shell: powershell
+        timeout-minutes: 5
+        run: '& windows/scripts/sign-test-file.ps1'
+
+      - name: End the session
+        if: always()
+        shell: powershell
+        run: '& windows/scripts/certum-session.ps1 -Step Stop'
