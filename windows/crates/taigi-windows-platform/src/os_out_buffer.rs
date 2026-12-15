@@ -122,9 +122,13 @@ pub fn module_file_name(module: HMODULE) -> Option<String> {
 }
 
 /// The whole subject of `certificate` as an X.500 string (`C=TW, …, CN=…`), or
-/// `None` when it has none. Text rather than the encoded bytes, so the same
-/// name encoded as another string type reads the same.
-pub fn certificate_subject(certificate: &CERT_CONTEXT) -> Option<String> {
+/// `None` when it has none (an empty subject is read from the certificate's
+/// alternative name). Text rather than the encoded bytes, so the same name
+/// encoded as another string type reads the same.
+///
+/// # Safety
+/// `certificate` is a context CryptoAPI made, still open.
+pub unsafe fn certificate_subject(certificate: &CERT_CONTEXT) -> Option<String> {
     let format = CERT_X500_NAME_STR;
     certificate_name(
         certificate,
@@ -136,7 +140,10 @@ pub fn certificate_subject(certificate: &CERT_CONTEXT) -> Option<String> {
 
 /// The organization (`O`) of the authority that issued `certificate`, or `None`
 /// when it names none.
-pub fn certificate_issuer_organization(certificate: &CERT_CONTEXT) -> Option<String> {
+///
+/// # Safety
+/// `certificate` is a context CryptoAPI made, still open.
+pub unsafe fn certificate_issuer_organization(certificate: &CERT_CONTEXT) -> Option<String> {
     certificate_name(
         certificate,
         CERT_NAME_ATTR_TYPE,
@@ -147,14 +154,17 @@ pub fn certificate_issuer_organization(certificate: &CERT_CONTEXT) -> Option<Str
 
 /// `parameter` is what `CertGetNameStringW` documents for `kind`: a pointer to
 /// the string format, or the attribute's NUL-terminated OID.
-fn certificate_name(
+///
+/// # Safety
+/// `certificate` is a context CryptoAPI made, still open; `parameter` fits `kind`.
+unsafe fn certificate_name(
     certificate: &CERT_CONTEXT,
     kind: u32,
     flags: u32,
     parameter: *const core::ffi::c_void,
 ) -> Option<String> {
     let certificate = std::ptr::from_ref(certificate).cast();
-    // SAFETY: a live certificate context and the parameter its kind asks for;
+    // SAFETY: a live certificate context and the parameter its kind asks for (the caller's promise);
     // without a buffer the call only answers the length.
     let length =
         unsafe { CertGetNameStringW(certificate, kind, flags, parameter, std::ptr::null_mut(), 0) };

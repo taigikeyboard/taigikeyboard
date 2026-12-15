@@ -3,7 +3,7 @@
 #   * on the macOS host: `make check` is the whole gate — native tests for the
 #     host-testable crates + cross-target checks for every crate the workspace
 #     holds (docs/architecture/windows-roadmap.md W13), plus `check-box`: the
-#     settings crate's clippy + tests on the Windows box over ssh (W17 — its
+#     settings, platform and update crates' clippy + tests on the Windows box over ssh (W17 — its
 #     WinUI dependency has no host build). Compilation proof only, never
 #     behaviour;
 #   * on a Windows machine: `make build` produces the release DLL + exe;
