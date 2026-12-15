@@ -543,10 +543,10 @@ mod tests {
     #[test]
     fn the_digest_admits_a_package_and_an_identity_is_an_addition_not_an_alternative() {
         // trace: Admission::admit hashes the staged file, compares it to the
-        // manifest's digest, and only then asks the Authenticode half. On
-        // this host that half answers `Unavailable` — which is the proof
-        // wanted: a matching digest did NOT let a copy with an identity
-        // return Ok on its own.
+        // manifest's digest, and only then asks the Authenticode half. That
+        // half refuses a text file on Windows and answers `Unavailable`
+        // elsewhere — which is the proof wanted: a matching digest did NOT
+        // let a copy with an identity return Ok on its own.
         let staged = tempfile::NamedTempFile::new().expect("a temporary file");
         std::fs::write(staged.path(), b"an installer").expect("write");
         let digest = file_sha256(staged.path()).expect("hash");
@@ -574,7 +574,11 @@ mod tests {
         });
         assert_eq!(
             signed.admit(staged.path(), &digest, "3.7.0"),
-            Err(Rejection::Unavailable)
+            Err(if cfg!(windows) {
+                Rejection::Untrusted
+            } else {
+                Rejection::Unavailable
+            })
         );
     }
 
