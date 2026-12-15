@@ -382,7 +382,7 @@ pub(crate) fn assemble_candidates(
                     raw_len,
                     mode,
                     ctx,
-                    fetch_partial_prefix_candidates,
+                    fetch_partial_prefix_candidates_unbounded,
                 );
                 apply_hanji_display(
                     &mut partial,
@@ -392,6 +392,10 @@ pub(crate) fn assemble_candidates(
                     hanji_leading_literal,
                     mode,
                 );
+                if dedupe_commit_hanji {
+                    dedupe_same_commit_hanji(&mut partial);
+                }
+                partial.truncate(PARTIAL_PREFIX_OUTPUT_CAP);
                 partial
             } else {
                 Vec::new()
@@ -788,12 +792,15 @@ pub(crate) fn assemble_candidates(
                     // follow-up. The normal lowercase path (the v3.5.9
                     // continuous dogfood baseline) is unaffected.
                     retain_absent_from(&c, &mut ext);
-                    // Truncate AFTER exclude so the visible top-N is the
-                    // best-scoring subset of the non-duplicate extensions,
-                    // not the post-truncate dregs of a homophone-dominated
-                    // pool. The lexicon-side sort is preserved (the
-                    // un-truncated pool was already sorted by CandidateSortKey),
-                    // so `truncate` keeps the global score order.
+                    if dedupe_commit_hanji {
+                        dedupe_same_commit_hanji(&mut ext);
+                    }
+                    // Truncate AFTER exclude + visible-Hanji dedupe so the
+                    // visible top-N is the best-scoring subset of unique
+                    // non-duplicate extensions, not the post-truncate dregs of
+                    // a homophone-dominated pool. The lexicon-side sort is
+                    // preserved (the un-truncated pool was already sorted by
+                    // CandidateSortKey), so `truncate` keeps global score order.
                     ext.truncate(PARTIAL_PREFIX_OUTPUT_CAP);
                     appended_blocks |= !ext.is_empty();
                     c.extend(ext);
@@ -807,15 +814,18 @@ pub(crate) fn assemble_candidates(
         // TPS `ㄙㄒ` → 鎖匙 (§46). The gate is the buffer's shape
         // (`shadow::abbrev_query`), not "no exact keys": `mk` has the
         // left-anchored syllable `m` and is still the abbreviation of 物件.
-        // Hits carry `COVERAGE_KIND_ABBREV`, which `CandidateSortKey` ranks
-        // below PARTIAL within a tier (Step 4d) — for a valid onset like `ts`
-        // the single-syllable partial hits stay ahead and the abbreviated
-        // words trail them; a whole-input abbreviation leads front-segment rows
-        // (`mk` 物件 before `m` 毋). Same recase → exclude → truncate order as
-        // Step 4b: a row can be both a partial extension and an abbreviation
-        // hit (`m̄-khíng` under `mk`), and truncating before the exclude would
-        // lose real candidates to the duplicates cut. The §34 literal is
-        // prepended later by the dispatch caller.
+        // Step 4c runs `fetch_abbrev_candidates` → `recase_all` →
+        // `apply_hanji_display` → `retain_absent_from` →
+        // `dedupe_same_commit_hanji` (when `dedupe_commit_hanji`, collapsing
+        // duplicate visible Hanji early before Step 4d and Step 5). Output is
+        // **uncapped** so minority longer-syllable abbreviations (`phs` →
+        // `放風聲` / `百分數`, `tsm` → `帶身命`, `tsh` → `中選會` / `董事會`)
+        // and deep abbreviation picks survive Pass 1 and reach Pass 2 frequency
+        // lookup directly. Step 4d orders them by `CandidateSortKey` (where
+        // `coverage_kind_rank` ties `COVERAGE_KIND_ABBREV` with
+        // `COVERAGE_KIND_FULL` ahead of `COVERAGE_KIND_PARTIAL_PREFIX`, and
+        // `abbreviation` ranks readings ahead of abbreviations on equal
+        // weight). The §34 literal is prepended later by the dispatch caller.
         if let Some(ctx) = lex_ctx.as_ref() {
             if let Some(query) = crate::shadow::abbrev_query(raw, mode) {
                 let mut abbrev = lexicon::fetch_abbrev_candidates(&query, raw_len, ctx);
@@ -829,7 +839,9 @@ pub(crate) fn assemble_candidates(
                     mode,
                 );
                 retain_absent_from(&candidates, &mut abbrev);
-                abbrev.truncate(PARTIAL_PREFIX_OUTPUT_CAP);
+                if dedupe_commit_hanji {
+                    dedupe_same_commit_hanji(&mut abbrev);
+                }
                 appended_blocks |= !abbrev.is_empty();
                 candidates.extend(abbrev);
             }

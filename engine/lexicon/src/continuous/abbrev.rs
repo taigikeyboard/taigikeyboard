@@ -174,9 +174,10 @@ impl AbbrevQuery {
 /// Per row: source `filter`, reading check, then `record_to_candidate` with
 /// [`COVERAGE_KIND_ABBREV`] at `consumed_span = (0, raw_len)`;
 /// `syllable_count` stays the record's (鎖匙 = 2). Sorted by the same
-/// [`CandidateSortKey`]; **not truncated** — the caller excludes rows already on
-/// screen first, then applies [`PARTIAL_PREFIX_OUTPUT_CAP`] (the Step 4b
-/// lesson, Codex PR #351). A custom entry, or a learned phrase the store
+/// [`CandidateSortKey`]; **uncapped** — the caller excludes rows already on
+/// screen (`retain_absent_from`) and collapses duplicate visible Hanji when
+/// plain-Hanji display is active, without truncating the abbreviation block.
+/// A custom entry, or a learned phrase the store
 /// matched (`ctx.abbreviated_learned` / `ctx.learned`), whose abbreviation face
 /// matches `query` joins the block the same way (`merge_user_abbreviations`);
 /// the phonetic fetches never offer it on an acronym. Hydration is
@@ -184,7 +185,6 @@ impl AbbrevQuery {
 /// rowid order would drop the frequent words the sort exists to surface.
 ///
 /// [`CandidateSortKey`]: ranking::CandidateSortKey
-/// [`PARTIAL_PREFIX_OUTPUT_CAP`]: super::PARTIAL_PREFIX_OUTPUT_CAP
 /// [`TonePin`]: super::TonePin
 pub fn fetch_abbrev_candidates(
     query: &AbbrevQuery,
