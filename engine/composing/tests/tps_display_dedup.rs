@@ -229,3 +229,114 @@ fn hanji_first_tl_collapses_same_commit_hanji_when_brackets_off() {
         "roman_only: {roman_only:?}"
     );
 }
+
+#[test]
+fn pre_truncation_hanji_dedupe_fills_partial_prefix_cap_in_step2a_and_step4b() {
+    use protos::engine::CandidateDisplayMode;
+    use std::collections::HashSet;
+
+    let _lock = engine_install_lock();
+    let mut rows: Vec<Row> = Vec::new();
+
+    // 1. Step 2a (`pha` — no exact syllable): 20 duplicate-Hanji pairs + 20 unique Hanji = 60 rows / 40 unique Hanji.
+    for i in 0..20 {
+        let hanji: &'static str = Box::leak(format!("步複{i}").into_boxed_str());
+        rows.push(Row {
+            toneless_key: "phang",
+            hanji,
+            tl: "phang",
+            syll: 1,
+            freq: 1000 - i as u32 * 2,
+        });
+        rows.push(Row {
+            toneless_key: "phang",
+            hanji,
+            tl: "pháng",
+            syll: 1,
+            freq: 999 - i as u32 * 2,
+        });
+    }
+    for i in 0..20 {
+        let hanji: &'static str = Box::leak(format!("步獨{i}").into_boxed_str());
+        rows.push(Row {
+            toneless_key: "phang",
+            hanji,
+            tl: "phâng",
+            syll: 1,
+            freq: 500 - i as u32,
+        });
+    }
+
+    // 2. Step 4b (`ka` exact + `kan` extensions): 1 exact `ka` row + 20 duplicate pairs + 20 unique Hanji = 60 extensions / 40 unique Hanji.
+    rows.push(Row {
+        toneless_key: "ka",
+        hanji: "家",
+        tl: "ka",
+        syll: 1,
+        freq: 2000,
+    });
+    for i in 0..20 {
+        let hanji: &'static str = Box::leak(format!("延複{i}").into_boxed_str());
+        rows.push(Row {
+            toneless_key: "kan",
+            hanji,
+            tl: "kan",
+            syll: 1,
+            freq: 1000 - i as u32 * 2,
+        });
+        rows.push(Row {
+            toneless_key: "kan",
+            hanji,
+            tl: "kán",
+            syll: 1,
+            freq: 999 - i as u32 * 2,
+        });
+    }
+    for i in 0..20 {
+        let hanji: &'static str = Box::leak(format!("延獨{i}").into_boxed_str());
+        rows.push(Row {
+            toneless_key: "kan",
+            hanji,
+            tl: "kàn",
+            syll: 1,
+            freq: 500 - i as u32,
+        });
+    }
+
+    let dict_path = write_temp("dictionary.bin", &build_tkdb_v4(&rows));
+    let fst_path = build_dictionary_fst(&rows);
+    let association_path = write_temp("association.bin", &empty_association_bin());
+    let syllables_path = build_syllables_fst(&["ka1"]);
+    install_lexicon(&fst_path, &dict_path, &association_path, &syllables_path);
+
+    let hanji_first_tl = protos::engine::AppConfig {
+        is_hanji_first: true,
+        candidate_display_mode: CandidateDisplayMode::SideBySide as i32,
+        ..config("tl")
+    };
+    let no_literal = || Fetch {
+        literal_roman_candidate_disabled: true,
+        ..Default::default()
+    };
+
+    let step2a = fetch_at_pos_response(&hanji_first_tl, "pha", no_literal())
+        .continuous
+        .expect("step2a list")
+        .candidates;
+    let step2a_hanji: Vec<&str> = step2a.iter().filter_map(|c| c.hanji.as_deref()).collect();
+    let step2a_unique: HashSet<&str> = step2a_hanji.iter().copied().collect();
+    assert_eq!(step2a.len(), lexicon::PARTIAL_PREFIX_OUTPUT_CAP);
+    assert_eq!(step2a_unique.len(), lexicon::PARTIAL_PREFIX_OUTPUT_CAP);
+    assert!(step2a_unique.contains("步獨0"), "{step2a_hanji:?}");
+
+    let step4b = fetch_at_pos_response(&hanji_first_tl, "ka", no_literal())
+        .continuous
+        .expect("step4b list")
+        .candidates;
+    let step4b_hanji: Vec<&str> = step4b.iter().filter_map(|c| c.hanji.as_deref()).collect();
+    let step4b_unique: HashSet<&str> = step4b_hanji.iter().copied().collect();
+    assert_eq!(step4b.len(), 1 + lexicon::PARTIAL_PREFIX_OUTPUT_CAP);
+    assert_eq!(step4b_unique.len(), 1 + lexicon::PARTIAL_PREFIX_OUTPUT_CAP);
+    assert_eq!(step4b_hanji.first().copied(), Some("家"));
+    assert!(step4b_unique.contains("延獨0"), "{step4b_hanji:?}");
+}
