@@ -1,6 +1,9 @@
 //! The seam orchestrator: the 6-step [`assemble_candidates`] contract.
 
-use super::dedupe::{dedupe_rendered_continuous, dedupe_same_commit_hanji, retain_absent_from};
+use super::dedupe::{
+    dedupe_rendered_continuous, dedupe_same_commit_hanji, dedupe_same_commit_hanji_and_truncate,
+    retain_absent_from, retain_absent_from_slices,
+};
 use super::partial_prefix::fetch_via_lexicon_partial_inner;
 use super::recase::{
     recase_all, recase_hanji, recase_roman, recase_tl_as_poj_display, shows_poj_roman_in_hanji,
@@ -357,6 +360,12 @@ pub(crate) fn assemble_candidates(
         let mut walker_moved = false;
         let mut synth: Option<SynthCut> = None;
 
+        // Duplicates absorbed by pre-cap visible-Hanji dedupe in Steps 2a/4b
+        // whose Hanji groups survived truncation; Step 4c still excludes
+        // their abbreviation twins so an absorbed variant cannot resurface
+        // ahead of the retained prefix reading.
+        let mut absorbed_prefix_rows: Vec<RawCandidate> = Vec::new();
+
         // ---- Step 2: empty-keys partial-prefix vs span-local fetch.
         let mut candidates: Vec<RawCandidate> = if keys.is_empty() {
             // v3.5.8 Phase 9 Item 10 — partial-prefix fallthrough.
@@ -393,9 +402,13 @@ pub(crate) fn assemble_candidates(
                     mode,
                 );
                 if dedupe_commit_hanji {
-                    dedupe_same_commit_hanji(&mut partial);
+                    absorbed_prefix_rows = dedupe_same_commit_hanji_and_truncate(
+                        &mut partial,
+                        PARTIAL_PREFIX_OUTPUT_CAP,
+                    );
+                } else {
+                    partial.truncate(PARTIAL_PREFIX_OUTPUT_CAP);
                 }
-                partial.truncate(PARTIAL_PREFIX_OUTPUT_CAP);
                 partial
             } else {
                 Vec::new()
@@ -792,16 +805,22 @@ pub(crate) fn assemble_candidates(
                     // follow-up. The normal lowercase path (the v3.5.9
                     // continuous dogfood baseline) is unaffected.
                     retain_absent_from(&c, &mut ext);
-                    if dedupe_commit_hanji {
-                        dedupe_same_commit_hanji(&mut ext);
-                    }
                     // Truncate AFTER exclude + visible-Hanji dedupe so the
                     // visible top-N is the best-scoring subset of unique
                     // non-duplicate extensions, not the post-truncate dregs of
                     // a homophone-dominated pool. The lexicon-side sort is
                     // preserved (the un-truncated pool was already sorted by
-                    // CandidateSortKey), so `truncate` keeps global score order.
-                    ext.truncate(PARTIAL_PREFIX_OUTPUT_CAP);
+                    // CandidateSortKey), so truncation keeps global score order;
+                    // absorbed duplicates of retained prefix groups stay
+                    // excluded in Step 4c.
+                    if dedupe_commit_hanji {
+                        absorbed_prefix_rows = dedupe_same_commit_hanji_and_truncate(
+                            &mut ext,
+                            PARTIAL_PREFIX_OUTPUT_CAP,
+                        );
+                    } else {
+                        ext.truncate(PARTIAL_PREFIX_OUTPUT_CAP);
+                    }
                     appended_blocks |= !ext.is_empty();
                     c.extend(ext);
                 }
@@ -815,7 +834,10 @@ pub(crate) fn assemble_candidates(
         // (`shadow::abbrev_query`), not "no exact keys": `mk` has the
         // left-anchored syllable `m` and is still the abbreviation of 物件.
         // Step 4c runs `fetch_abbrev_candidates` → `recase_all` →
-        // `apply_hanji_display` → `retain_absent_from` →
+        // `apply_hanji_display` → `retain_absent_from_slices` (excluding both
+        // surviving `candidates` and `absorbed_prefix_rows` from retained
+        // Step 2a/4b prefix groups so an absorbed prefix variant's abbreviation
+        // twin cannot resurface ahead of the kept prefix reading) →
         // `dedupe_same_commit_hanji` (when `dedupe_commit_hanji`, collapsing
         // duplicate visible Hanji early before Step 4d and Step 5). Output is
         // **uncapped** so minority longer-syllable abbreviations (`phs` →
@@ -838,7 +860,7 @@ pub(crate) fn assemble_candidates(
                     hanji_leading_literal,
                     mode,
                 );
-                retain_absent_from(&candidates, &mut abbrev);
+                retain_absent_from_slices(&[&candidates, &absorbed_prefix_rows], &mut abbrev);
                 if dedupe_commit_hanji {
                     dedupe_same_commit_hanji(&mut abbrev);
                 }
