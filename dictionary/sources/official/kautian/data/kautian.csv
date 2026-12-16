@@ -29200,6 +29200,7 @@ bo̍k-piau,目標,True,False,0,False,25,bo̍k-piau,bok8piau1,bok8piau1,ㆠㆦㆻ
 ba̍k-tsiu,目睭,True,False,0,False,25,ba̍k-chiu,bak8tsiu1,bak8chiu1,ㆠㄚㆻ̇ㄐㄧㄨ,,baktsiu,bakchiu,ㆠㄚㆻㄐㄧㄨ,,bts,bch,ㆠㄐ,,True,False
 ba̍k-khoo,目箍,True,False,0,False,25,ba̍k-kho͘,bak8khoo1,bak8khoo1,ㆠㄚㆻ̇ㄎㆦ,,bakkhoo,bakkhoo,ㆠㄚㆻㄎㆦ,,bkh,bkh,ㆠㄎ,,True,False
 ba̍k-tsìnn,目箭,True,False,0,False,25,ba̍k-chìⁿ,bak8tsinn3,bak8chinn3,ㆠㄚㆻ̇ㄐㆪ˪,,baktsinn,bakchinn,ㆠㄚㆻㄐㆪ,,bts,bch,ㆠㄐ,,True,False
+ba̍k-âng,目紅,True,False,0,False,25,ba̍k-âng,bak8ang5,bak8ang5,ㆠㄚㆻ̇ㄤˊ,,bakang,bakang,ㆠㄚㆻㄤ,,ba,ba,ㆠㄤ,,True,False
 ba̍k-hue,目花,True,False,0,False,25,ba̍k-hoe,bak8hue1,bak8hoe1,ㆠㄚㆻ̇ㄏㄨㆤ,,bakhue,bakhoe,ㆠㄚㆻㄏㄨㆤ,,bh,bh,ㆠㄏ,,True,False
 ba̍k-ham,目蚶,True,False,0,False,25,ba̍k-ham,bak8ham1,bak8ham1,ㆠㄚㆻ̇ㄏㆰ,,bakham,bakham,ㆠㄚㆻㄏㆰ,,bh,bh,ㆠㄏ,,True,False
 ba̍k-sik,目識,True,False,0,False,25,ba̍k-sek,bak8sik4,bak8sek4,ㆠㄚㆻ̇ㄒㄧㆻ,,baksik,baksek,ㆠㄚㆻㄒㄧㆻ,,bs,bs,ㆠㄒ,,True,False
@@ -29376,6 +29377,7 @@ khùn-tshénn,睏醒,True,False,568,False,25,khùn-chhéⁿ,khun3tshenn2,khun3ch
 khùn-tshínn,睏醒,True,False,455,False,25,khùn-chhíⁿ,khun3tshinn2,khun3chhinn2,ㄎㄨㄣ˪ㄑㆪˋ,,khuntshinn,khunchhinn,ㄎㄨㄣㄑㆪ,,khtsh,khchh,ㄎㄑ,,True,False
 tok-ha̍k,督學,True,False,0,False,25,tok-ha̍k,tok4hak8,tok4hak8,ㄉㆦㆻㄏㄚㆻ̇,,tokhak,tokhak,ㄉㆦㆻㄏㄚㆻ,,th,th,ㄉㄏ,,True,False
 muâ-khàm,瞞崁,True,False,0,False,25,môa-khàm,mua5kham3,moa5kham3,ㄇㄨㄚˊㄎㆰ˪,,muakham,moakham,ㄇㄨㄚㄎㆰ,,mkh,mkh,ㄇㄎ,,True,False
+thînn-ba̍k,瞠目,True,False,0,False,25,thîⁿ-ba̍k,thinn5bak8,thinn5bak8,ㄊㆪˊㆠㄚㆻ̇,,thinnbak,thinnbak,ㄊㆪㆠㄚㆻ,,thb,thb,ㄊㆠ,,True,False
 tènn-la̍t,瞪力,True,False,568,False,25,tèⁿ-la̍t,tenn3lat8,tenn3lat8,ㄉㆥ˪ㄌㄚㆵ̇,,tennlat,tennlat,ㄉㆥㄌㄚㆵ,,tl,tl,ㄉㄌ,,True,False
 tìnn-la̍t,瞪力,True,False,455,False,25,tìⁿ-la̍t,tinn3lat8,tinn3lat8,ㄉㆪ˪ㄌㄚㆵ̇,,tinnlat,tinnlat,ㄉㆪㄌㄚㆵ,,tl,tl,ㄉㄌ,,True,False
 tènn-sái,瞪屎,True,False,568,False,25,tèⁿ-sái,tenn3sai2,tenn3sai2,ㄉㆥ˪ㄙㄞˋ,,tennsai,tennsai,ㄉㆥㄙㄞ,,ts,ts,ㄉㄙ,,True,False
@@ -32902,6 +32904,7 @@ tāu-thâu,豆頭,True,False,0,False,25,tāu-thâu,tau7thau5,tau7thau5,ㄉㄠ˫�
 tāu-piánn,豆餅,True,False,0,False,25,tāu-piáⁿ,tau7piann2,tau7piann2,ㄉㄠ˫ㄅㄧㆩˋ,,taupiann,taupiann,ㄉㄠㄅㄧㆩ,,tp,tp,ㄉㄅ,,True,False
 tāu-ānn,豆餡,True,False,0,False,25,tāu-āⁿ,tau7ann7,tau7ann7,ㄉㄠ˫ㆩ˫,,tauann,tauann,ㄉㄠㆩ,,ta,ta,ㄉㆩ,,True,False
 tāu-kiâm,豆鹹,True,False,0,False,25,tāu-kiâm,tau7kiam5,tau7kiam5,ㄉㄠ˫ㄍㄧㆰˊ,,taukiam,taukiam,ㄉㄠㄍㄧㆰ,,tk,tk,ㄉㄍ,,True,False
+sīnn-ba̍k,豉目,True,False,0,False,25,sīⁿ-ba̍k,sinn7bak8,sinn7bak8,ㄒㆪ˫ㆠㄚㆻ̇,,sinnbak,sinnbak,ㄒㆪㆠㄚㆻ,,sb,sb,ㄒㆠ,,True,False
 sīnn-kerê,豉膎,False,False,2,False,25,sīⁿ-kerê,sinn7kere5,sinn7kere5,ㄒㆪ˫ㄍㄜㆤˊ,ㄒㆪ˫ㄍㄛㆤˊ,sinnkere,sinnkere,ㄒㆪㄍㄜㆤ,ㄒㆪㄍㄛㆤ,sk,sk,ㄒㄍ,,True,False
 sīnn-kuê,豉膎,True,False,453,False,25,sīⁿ-kôe,sinn7kue5,sinn7koe5,ㄒㆪ˫ㄍㄨㆤˊ,,sinnkue,sinnkoe,ㄒㆪㄍㄨㆤ,,sk,sk,ㄒㄍ,,True,False
 sīnn-kê,豉膎,True,False,568,False,25,sīⁿ-kê,sinn7ke5,sinn7ke5,ㄒㆪ˫ㄍㆤˊ,,sinnke,sinnke,ㄒㆪㄍㆤ,,sk,sk,ㄒㄍ,,True,False
