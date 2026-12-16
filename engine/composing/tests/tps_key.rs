@@ -6,7 +6,7 @@
 use composing::api::CaretDirection;
 use composing::{requests, Engine, Intent};
 use protos::engine::composing_request::Method;
-use protos::engine::{AppConfig, ComposingResponse, TpsKey};
+use protos::engine::{AppConfig, ComposingResponse, TpsAutoCorrectRules, TpsKey};
 
 use crate::common;
 use crate::common::req;
@@ -49,18 +49,17 @@ fn glyph_from_idle_begins_the_composition() {
     assert_eq!(preedit.display_text, "ㄍ");
 }
 
-// INVARIANT_TPS_STOPCODA_PHONOTACTIC_GATE (§32)
-// trace: tps_adjust tests — ("ㄉ", "ㄍㄚ") → "ㆵ" (kat is a valid final);
-// "ㄍㄠ" + "ㄉ" keeps ㄉ (kaut is not), so ㄉ starts the next syllable.
+// Rule 2-2 (`B1 + ㄉ → B1 + ㆵ`): fires purely by character class without
+// phonotactic gating (`ㄍㄠ + ㄉ → ㄍㄠㆵ`; space separates `ㄍㄠ ㄉㄞ`).
 #[test]
-fn stop_after_a_vowel_folds_only_where_the_final_is_valid() {
+fn stop_after_oral_vowel_folds_by_class() {
     let mut engine = Engine::new();
     type_keys(&mut engine, "ㄍㄚㄉ");
     assert_eq!(raw_of(&engine), "ㄍㄚㆵ");
 
     let mut engine = Engine::new();
     type_keys(&mut engine, "ㄍㄠㄉ");
-    assert_eq!(raw_of(&engine), "ㄍㄠㄉ");
+    assert_eq!(raw_of(&engine), "ㄍㄠㆵ");
 }
 
 // trace: palatalization_replacement — last ㄗ + incoming ㄧ → replace ㄗ with ㄐ,
@@ -208,17 +207,17 @@ fn engine_with_nailed_ka() -> Engine {
 #[test]
 fn typed_keys_leave_the_expected_buffer() {
     for (keys, expected) in [
-        ("ㄍㄠㄉㄞ", "ㄍㄠㄉㄞ"),          // §32: 交代 without a separator
-        ("ㄍㄠ ㄉㄞ", "ㄍㄠ ㄉㄞ"),        // §31: with one
-        ("ㄍㄨㄇㆦ", "ㄍㄨㄇㆦ"),          // §33: 龜毛
-        ("ㄗㄧㄚˋ", "ㄐㄧㄚˋ"),            // palatalization
-        ("ㄇˊㄫ˫", "ㆬˊㆭ˫"),              // syllabic nasals
+        ("ㄍㄠㄉㄞ", "ㄍㄠㆵㄞ"),          // Rule 2-2: B1 + ㄉ → B1 + ㆵ
+        ("ㄍㄠ ㄉㄞ", "ㄍㄠ ㄉㄞ"),        // §31: space separates syllables
+        ("ㄍㄨㄇㆦ", "ㄍㄨㆬㆦ"),          // Rule 3-1: B1 + ㄇ → B1 + ㆬ
+        ("ㄗㄧㄚˋ", "ㄐㄧㄚˋ"),            // Rule 1: palatalization
+        ("ㄇˊㄫ˫", "ㆬˊㆭ˫"),              // Rules 4-4 / 4-5: syllabic nasals
         ("ㄗㄤ9", "ㄗㄤˆ"),                // tone 9 from the digit
         ("ㄍㄚㄉ  ㄅㄚ", "ㄍㄚㆵ ㄅㄚ"),   // a second Space changes nothing
-        ("ㄍㄚㄉ˙ ㄅ", "ㄍㄚㆵ\u{307}ㄅ"), // tone 8 closes the syllable
+        ("ㄍㄚㄉ˙ ㄅ", "ㄍㄚㆵ\u{307}ㄅ"), // Rule 6: tone 8 closes the syllable
         ("ㄏㄧㄫㄉㄧㄅ", "ㄏㄧㄥㄉㄧㆴ"),
         ("ㄚ0123456789", "ㄚ0123456789"), // digits after a digit stay literal
-        ("ㄍㄚ-ㄇ", "ㄍㄚ-ㆬ"),           // hyphen is no syllable boundary
+        ("ㄍㄚ-ㄇ", "ㄍㄚ-ㄇ"),           // hyphen is not in A/B/B1
         ("-ㄍ", "-ㄍ"),                   // leading hyphen enters the buffer (§21)
         ("ㄒㄧㄍ˙ ", "ㄒㄧㆻ\u{307}"),    // Space after the tone-8 dot refused
         ("ㆮㄧㆮ", "ㆮㄧㆯ"),
@@ -239,7 +238,7 @@ fn typed_keys_after_a_nailed_segment_leave_the_expected_buffer() {
         ("ㄧㄚˋ", "ㄒㄧㄚˋ"),
         (" ", "ㄙ "),
         ("ㄇˊ", "ㄙㆬˊ"),
-        ("-ㄅ", "ㄙ-ㆴ"),
+        ("-ㄅ", "ㄙ-ㄅ"),
         ("ㄚ0123456789", "ㄙㄚ0123456789"),
     ] {
         let mut engine = engine_with_nailed_ka();
@@ -319,19 +318,19 @@ fn space_before_a_tone_mark_or_a_separator_is_a_no_op() {
 }
 
 #[test]
-fn tps_auto_correct_disabled_keeps_typed_glyphs_and_combines_tone_eight_dot() {
+fn tps_auto_correct_disabled_skips_all_sixteen_rules() {
     let config = AppConfig {
         tps_auto_correct_disabled: true,
         ..config_tps()
     };
     for (keys, expected) in [
-        ("ㄗㄧㄚˋ", "ㄗㄧㄚˋ"),             // Rule 1 off: no palatalization
-        ("ㄍㄚㄉ", "ㄍㄚㄉ"),               // Rule 2 off: stop stays initial
-        ("ㄏㄧㄫ", "ㄏㄧㄫ"),               // Rule 2 off: nasal stays initial
-        ("ㄇˊㄫ˫", "ㄇˊㄫ˫"),               // Rule 2b off: bare nasal stays initial
-        ("ㆮㄧㆮ", "ㆮㄧㆮ"),               // Rule 3 off: ㆮ stays ㆮ after ㄧ
-        ("ㄍㄧㆭ", "ㄍㄧㆭ"),               // Rule 3b off: ㆭ stays ㆭ after ㄧ
-        ("ㄍㄚㆵ˙ ㄅ", "ㄍㄚㆵ\u{0307}ㄅ"), // Rule 4 stays on: combining tone-8 dot closes syllable
+        ("ㄗㄧㄚˋ", "ㄗㄧㄚˋ"),             // Rule 1 off
+        ("ㄍㄚㄉ", "ㄍㄚㄉ"),               // Rule 2-2 off
+        ("ㄏㄧㄫ", "ㄏㄧㄫ"),               // Rule 3-3 off
+        ("ㄇˊㄫ˫", "ㄇˊㄫ˫"),               // Rules 4-4/4-5 off
+        ("ㆮㄧㆮ", "ㆮㄧㆮ"),               // Rule 5 off
+        ("ㄍㄧㆭ", "ㄍㄧㆭ"),               // Rule 3-4 off
+        ("ㄍㄚㆵ˙ ㄅ", "ㄍㄚㆵ\u{02d9}ㄅ"), // Rule 6 off: ˙ stays U+02D9
     ] {
         let mut engine = Engine::new();
         for key in keys.chars() {
@@ -349,11 +348,47 @@ fn tps_auto_correct_disabled_keeps_typed_glyphs_and_combines_tone_eight_dot() {
 }
 
 #[test]
-fn tps_ing_auto_correct_rewrites_ng_after_i_when_enabled() {
-    for (keys, expected) in [("ㄍㄧㆭ", "ㄍㄧㄥ"), ("ㄍㆭ", "ㄍㆭ"), ("ㄨㆭ", "ㄨㆭ")]
+fn tps_oral_vowel_plus_ng_converts_and_individual_rule_toggles_gate_cleanly() {
+    for (keys, expected) in [("ㄍㄧㆭ", "ㄍㄧㄥ"), ("ㄍㆭ", "ㄍㆭ"), ("ㄨㆭ", "ㄨㄥ")]
     {
         let mut engine = Engine::new();
         type_keys(&mut engine, keys);
         assert_eq!(raw_of(&engine), expected, "{keys:?}");
     }
+
+    // Disabling only `nasal_syllabic_ng` (3-4) leaves `ㄨㆭ` as `ㄨㆭ` while
+    // `palatalization` (1) and `stop_t` (2-2) still fire.
+    let partial = AppConfig {
+        tps_auto_correct_rules: Some(TpsAutoCorrectRules {
+            palatalization: true,
+            stop_p: true,
+            stop_t: true,
+            stop_k: true,
+            stop_h: true,
+            nasal_m: true,
+            nasal_n: true,
+            nasal_ng: true,
+            nasal_syllabic_ng: false,
+            syllabic_m_after_initial: true,
+            syllabic_n_after_initial: true,
+            syllabic_ng_after_initial: true,
+            syllabic_m_before_tone: true,
+            syllabic_ng_before_tone: true,
+            nasalized_diphthong: true,
+            tone_eight_dot: true,
+        }),
+        ..config_tps()
+    };
+    let mut engine = Engine::new();
+    for key in "ㄗㄧㄚㄉ ㄨㆭ".chars() {
+        requests::handle(
+            &req(Method::TpsKey(TpsKey {
+                key: key.to_string(),
+            })),
+            &mut engine,
+            &partial,
+        )
+        .unwrap();
+    }
+    assert_eq!(raw_of(&engine), "ㄐㄧㄚㆵ ㄨㆭ");
 }

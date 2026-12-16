@@ -70,8 +70,8 @@ use TpsGlyphRole::{Final, Initial};
 /// a member too).
 ///
 /// `ㄫ`'s two Final forms mirror [`super::tps_adjust`]'s context rule
-/// (`ㄥ` = the `-ing` coda after `ㄧ`, `ㆭ` = syllabic / `-ng` coda
-/// elsewhere); the pattern layer offers both and lets the FST decide,
+/// (`ㄥ` = nasal coda after oral vowel `B1`, `ㆭ` = syllabic after initial `A`
+/// or before tone `C`); the pattern layer offers both and lets the FST decide,
 /// so no context look-back is re-implemented here.
 const FAMILIES: &[&[TpsFamilyMember]] = &[
     &[member('ㄅ', Initial), member('ㆴ', Final)],
@@ -119,7 +119,7 @@ mod tests {
 
     #[test]
     fn families_cover_exactly_the_auto_correct_dual_forms() {
-        // The keystroke path (`dual_final_form`) and this table must agree
+        // The keystroke path (`tps_adjust`) and this table must agree
         // glyph-for-glyph — one policy, two consumers.
         for (initial, previous, expected_final) in [
             ('ㄅ', 'ㄚ', 'ㆴ'),
@@ -128,7 +128,8 @@ mod tests {
             ('ㄏ', 'ㄚ', 'ㆷ'),
             ('ㄇ', 'ㄚ', 'ㆬ'),
             ('ㄋ', 'ㄚ', 'ㄣ'),
-            ('ㄫ', 'ㄚ', 'ㆭ'),
+            ('ㄫ', 'ㄍ', 'ㆭ'),
+            ('ㄫ', 'ㄚ', 'ㄥ'),
             ('ㄫ', 'ㄧ', 'ㄥ'),
         ] {
             let family = tps_ambiguity_family(initial).expect("dual-form initial has a family");

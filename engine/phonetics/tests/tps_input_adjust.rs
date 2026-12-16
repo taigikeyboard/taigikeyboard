@@ -31,8 +31,15 @@ fn tps_adjust_ng_after_i_returns_ing() {
 }
 
 #[test]
-fn tps_adjust_ng_after_other_vowel_returns_syllabic_ng() {
+fn tps_adjust_ng_after_oral_vowel_returns_eng() {
     let (adjusted, replace) = tps_adjust("ㄫ", "ㄚ");
+    assert_eq!(adjusted, "ㄥ");
+    assert_eq!(replace, None);
+}
+
+#[test]
+fn tps_adjust_ng_after_initial_returns_syllabic_ng() {
+    let (adjusted, replace) = tps_adjust("ㄫ", "ㄍ");
     assert_eq!(adjusted, "ㆭ");
     assert_eq!(replace, None);
 }
@@ -94,12 +101,11 @@ fn tps_adjust_palatalization_negative_non_affricate() {
 }
 
 #[test]
-fn tps_adjust_dual_form_after_hyphen_returns_final() {
-    // Locks the hyphen quirk — "-" is NOT in syllableBoundaryChars on iOS or
-    // Android, so dual-form key after hyphen still gets final form. If
-    // parity audit later flags this, fix as a separate parity: PR.
+fn tps_adjust_dual_form_after_hyphen_stays_initial() {
+    // Rules only match class A/B/B1/STOP_CODAS immediately before the caret,
+    // so "-" leaves dual-form keys in their initial form.
     let (adjusted, _) = tps_adjust("ㄇ", "ㄚ-");
-    assert_eq!(adjusted, "ㆬ");
+    assert_eq!(adjusted, "ㄇ");
 }
 
 #[test]
@@ -136,81 +142,67 @@ fn tps_adjust_reported_bug_repro_taiuan_tai() {
 
 #[test]
 fn tps_adjust_precomposed_nasal_coda_finals_are_boundary() {
-    // Every precomposed nasal-coda compound final (am/an/ang/om/ong) ends
-    // the syllable for every dual-form initial. Mirrors the existing
-    // syllabic-nasal coverage of `ㆬ ㄣ ㆭ ㄥ`.
+    // Non-B1 nasal-coda finals (B3/B4/B5) keep ㄇ/ㄋ/ㄫ/ㄅ/ㄉ/ㄍ as initials,
+    // while ㄏ converts to ㆷ under Rule 2-4 (`B + ㄏ → B + ㆷ`).
     let finals = ["ㆬ", "ㄣ", "ㆭ", "ㄥ", "ㆰ", "ㄢ", "ㄤ", "ㆱ", "ㆲ"];
-    let initials = ["ㄇ", "ㄋ", "ㄫ", "ㄅ", "ㄉ", "ㄍ", "ㄏ"];
+    let non_h_initials = ["ㄇ", "ㄋ", "ㄫ", "ㄅ", "ㄉ", "ㄍ"];
     for last in finals {
-        for incoming in initials {
-            let raw = format!("ㄚ{last}");
+        let raw = format!("ㄚ{last}");
+        for incoming in non_h_initials {
             let (adjusted, _) = tps_adjust(incoming, &raw);
             assert_eq!(
                 adjusted, incoming,
                 "{incoming} after nasal-coda final {last} must stay initial"
             );
         }
+        let (adjusted, _) = tps_adjust("ㄏ", &raw);
+        assert_eq!(
+            adjusted, "ㆷ",
+            "ㄏ after nasal-coda final {last} must convert to ㆷ via Rule 2-4"
+        );
     }
 }
 
 #[test]
-fn tps_adjust_nasalized_vowel_is_boundary_for_all_initials() {
-    // Nasalized vowels (ainn/aunn/ann/enn/inn/onn/unn) are complete syllables
-    // and end the syllable for EVERY dual-form initial — including `ㄏ`. The
-    // earlier `ㄏ`-exception (treating `<nasalized-vowel> + ㄏ` as the
-    // nasalized checked final `-nnh`) was reverted because it broke common
-    // continuous-input cases like `ㄏㄨㆩㄏㄧ` (歡喜 = huann-hi); see the
-    // dedicated regression test `tps_adjust_continuous_input_huann_hi_keeps_h_initial`.
-    // Each fixture uses a realistic raw-input prefix that produces a legal
-    // standalone nasalized syllable.
+fn tps_adjust_nasalized_vowel_keeps_non_h_initials_and_folds_h_via_rule_2_4() {
+    // Nasalized vowels (B2) are not in B1 or A, so ㄇ/ㄋ/ㄫ/ㄅ/ㄉ/ㄍ stay
+    // initial, while ㄏ converts to ㆷ under Rule 2-4 (`B + ㄏ → B + ㆷ`).
     let cases: [(&str, &str); 7] = [
-        ("ㆪ", "ㄒㄧㆪ"), // sinn (新)
+        ("ㆪ", "ㄒㄧㆪ"), // sinn
         ("ㆥ", "ㄙㆥ"),   // senn
         ("ㆧ", "ㆧ"),     // onn standalone
         ("ㆫ", "ㄏㄧㆫ"), // hiunn
-        ("ㆩ", "ㄍㄧㆩ"), // kiann (驚)
-        ("ㆮ", "ㄆㆮ"),   // phainn (歹)
+        ("ㆩ", "ㄍㄧㆩ"), // kiann
+        ("ㆮ", "ㄆㆮ"),   // phainn
         ("ㆯ", "ㄎㆯ"),   // khaunn
     ];
-    let all_dual_initials = ["ㄇ", "ㄋ", "ㄫ", "ㄅ", "ㄉ", "ㄍ", "ㄏ"];
+    let non_h_initials = ["ㄇ", "ㄋ", "ㄫ", "ㄅ", "ㄉ", "ㄍ"];
     for (last, raw) in cases {
-        for incoming in all_dual_initials {
+        for incoming in non_h_initials {
             let (adjusted, _) = tps_adjust(incoming, raw);
             assert_eq!(
                 adjusted, incoming,
                 "{incoming} after nasalized vowel {last} (raw `{raw}`) must stay initial"
             );
         }
+        let (adjusted, _) = tps_adjust("ㄏ", raw);
+        assert_eq!(
+            adjusted, "ㆷ",
+            "ㄏ after nasalized vowel {last} (raw `{raw}`) must convert to ㆷ via Rule 2-4"
+        );
     }
 }
 
 #[test]
-fn tps_adjust_continuous_input_huann_hi_keeps_h_initial() {
-    // Regression for Codex PR #348 r3308735236 — dictionary entry `歡喜`
-    // (huann-hi) has TPS key `ㄏㄨㆩㄏㄧ`. The second `ㄏ` lands after the
-    // nasalized vowel `ㆩ` and MUST stay as initial; otherwise it converts
-    // to `ㆷ`, producing `ㄏㄨㆩㆷㄧ` which misses the FST key.
-    let (adjusted, replace) = tps_adjust("ㄏ", "ㄏㄨㆩ");
-    assert_eq!(
-        adjusted, "ㄏ",
-        "ㄏ after nasalized vowel ㆩ in continuous input (huann-hi 歡喜) must stay initial"
-    );
-    assert_eq!(replace, None);
-}
-
-#[test]
-fn tps_adjust_standalone_nasalized_vowel_plus_h_no_longer_synthesizes_nnh() {
-    // Pin the documented trade-off (docs/phonetics/tps-auto-correct-rules.md
-    // Rule 2): TPS auto-correct deliberately does NOT synthesize the
-    // nasalized checked final `-nnh` from `<nasalized-vowel> + ㄏ` because
-    // it cannot disambiguate from cross-syllable `<nasalized-vowel> + ㄏ-initial`
-    // (e.g. 歡喜 = ㄏㄨㆩㄏㄧ). `-nnh` dictionary entries store `ㆷ`
-    // directly and surface via lookup, not via input rewriting.
-    for raw in ["ㆩ", "ㆥ", "ㆪ", "ㆫ", "ㆧ", "ㆮ", "ㆯ"] {
+fn tps_adjust_non_entering_final_plus_h_synthesizes_h_coda() {
+    for raw in [
+        "ㆩ", "ㆥ", "ㆪ", "ㆳ", "ㆫ", "ㆧ", "ㆮ", "ㆯ", "ㆬ", "ㄣ", "ㄥ", "ㆰ", "ㄢ", "ㄤ", "ㆱ",
+        "ㆲ", "ㆭ",
+    ] {
         let (adjusted, _) = tps_adjust("ㄏ", raw);
         assert_eq!(
-            adjusted, "ㄏ",
-            "ㄏ after standalone nasalized vowel {raw} must stay initial (no -nnh synthesis)"
+            adjusted, "ㆷ",
+            "ㄏ after B-class final {raw} must convert to ㆷ"
         );
     }
 }

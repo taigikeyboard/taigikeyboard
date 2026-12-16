@@ -788,48 +788,9 @@ In **TPS** continuous input, the ASCII space (`U+0020`) is the keyboard's tone-1
 
 **Tests**: `composing/src/shadow/mod.rs` (`build_separator_shadow_tps_strips_space_and_maps_to_raw`, `build_separator_shadow_non_tps_is_identity`, `build_separator_shadow_tps_keeps_entering_tone_coda`); `composing/tests/continuous_keys_tps.rs` (`tps_lattice_spans_tone1_separator_space_into_phrase_key`); `composing/tests/continuous_keys_tl_lattice.rs` (`tl_space_stays_hard_boundary_not_collapsed`). Dogfood **S18**. The no-space path (`ㄍㄠㄉㄞ` typed directly) is §32.
 
-## 32. TPS stop coda is phonotactically gated (no-space first-tone continuous input)
+## 32–33. TPS keystroke auto-correct is class-based (16 toggleable rules, no phonotactic gate)
 
-### `INVARIANT_TPS_STOPCODA_PHONOTACTIC_GATE`
-
-In **TPS** input, a dual-form STOP key (`ㄅ`/`ㄉ`/`ㄍ`/`ㄏ`) typed after a pure vowel converts to its entering-tone coda form (`ㆴ`/`ㆵ`/`ㆻ`/`ㆷ`) ONLY when the resulting final is phonotactically valid (entering-tone finals, `taigi-phonetics-reference.md` §3.2.4 / `tables.rs::TL_FINALS`). When the coda would form a non-syllable, the key stays an INITIAL so it begins the next syllable.
-
-`au` admits no stop coda (only `-h`, `auh` 搯), so `ㄍㄠㄉㄞ` keeps `ㄉ` an initial → the lattice segments it → 交代 (kau-tài) with no space.
-
-- **Valid coda → convert**: `ㄚ`+`ㄉ`=`kat`, `ㄚ`+`ㄅ`=`kap`, `ㄚ`+`ㄍ`=`kak`, `ㄛ`+`ㄅ`=`op`, `ㄛ`+`ㄍ`=`ok`, `ㄍㄨㄚ`+`ㄉ`=`kuat`, `ㄍㄨㄚ`+`ㄍ`=`kuak`; `ㄍㄠ`+`ㄏ`=`kauh` (the gate is coda-specific).
-- **Impossible coda → keep initial**: `ㄍㄠ`+`ㄉ`(kaut), `ㄍㄠ`+`ㄅ`/`ㄍ`, `ㄛ`+`ㄉ`(ot), `ㄍㄧㄠ`+`ㄉ`(kiaut), `ㄠ`+`ㄉ`, `ㄧㄛ`+`ㄅ`(iop), `ㄍㄨㄚ`+`ㄅ`(kuap — `uap` is absent from MOE §4, every code table and the dictionary).
-
-**Scope / decisions:**
-- **Nasals too** — §33 generalized the helper to `dual_final_form` so one gate handles stops and nasals.
-- **No segmentation.** The gate fires only when the boundary-suffix (chars after the last `SYLLABLE_BOUNDARY_CHARS`/space) is exactly ONE valid syllable AND `<suffix><coda>` is invalid. A multi-syllable no-space run (`ㄍㄠㄉㄚ`) falls through to the default convert.
-- **Ambiguous-by-default.** When both readings are valid (`ㄚ`+`ㄉ` = `kat` or `ka`+`ta`-), the gate keeps the coda; the alternate is reached via the boundary space (§31).
-- **Residuals** (space-disambiguated): chained no-space multi-syllable with a mid impossible coda (`ㄍㄠㄍㄠ`+`ㄉ`); zero-onset second syllable after an open syllable (`ㄍㄠ`+`ㄧ`+`ㄉ`).
-
-**Scope**: shared Rust engine (`phonetics`). Every platform sends `TpsKey` per keystroke (gated on the TPS input mode). Needs `make build`.
-
-**Engine sites**: `phonetics/src/tps_adjust.rs` — `adjust_initial_key`, `dual_final_form(initial, last)`, `pending_open_syllable`. Validity via `crate::tps_to_tl` → `crate::is_valid_syllable`.
-
-**Tests**: `phonetics/src/tps_adjust.rs` (`stop_after_vowel_with_valid_coda_converts`, `stop_after_vowel_with_impossible_coda_keeps_initial`, `h_coda_after_au_still_converts`, `multi_syllable_no_space_suffix_falls_through_to_convert`, `boundary_and_empty_buffer_keep_initial_as_before`). Dogfood **S19**.
-
-## 33. TPS nasal coda is phonotactically gated (no-space first-tone continuous input)
-
-### `INVARIANT_TPS_NASALCODA_PHONOTACTIC_GATE`
-
-Sibling of §32 for dual-form NASALS. In **TPS** input, `ㄇ`/`ㄋ`/`ㄫ` typed after a pure vowel converts to its nasal-coda form (`ㄇ`→`ㆬ`, `ㄋ`→`ㄣ`, `ㄫ`→`ㄥ` after `ㄧ` else `ㆭ`) ONLY when the resulting final is valid (`taigi-phonetics-reference.md` §3.2.3 / `tables.rs::TL_FINALS`); otherwise the key stays an INITIAL. `u` admits no `-m`, so `ㄍㄨㄇㆦ` keeps `ㄇ` an initial → 龜毛 (ku-môo).
-
-- **Valid → convert**: `ㄚ`+`ㄇ`=`am`, `ㄚ`+`ㄋ`=`an`, `ㄚ`+`ㄫ`=`ang` (`ㆭ`), `ㄧ`+`ㄫ`=`ing` (`ㄥ`), `ㄍㄨ`+`ㄋ`=`kun`, `ㄒㄧ`+`ㄋ`=`sin`.
-- **Impossible → keep initial**: `ㄍㄨ`+`ㄇ` (kum), `ㄍㄠ`+`ㄇ`/`ㄋ`/`ㄫ`, `ㄍㄨㄧ`+`ㄫ` (kuing).
-
-**Scope / decisions:**
-- **One gate, one glyph source.** `dual_final_form(initial, last)` feeds both the validity test and the emitted glyph; the `ㄫ`→`ㄥ`/`ㆭ` context branch lives once inside it.
-- **Rule 2b interaction is benign.** `syllabic_nasal_replacement` (Rule 2b, ungated, `ㄇ`/`ㄫ` only) still folds a kept `ㄇ`/`ㄫ` to syllabic `ㆬ`/`ㆭ` when a tone mark follows; those `<vowel><nasal><tone>` sequences map to no dictionary word either way.
-- **No segmentation / ambiguous-by-default / residuals** — as §32.
-
-**Scope**: shared Rust engine (`phonetics`), reached through `TpsKey`. Needs `make build`.
-
-**Engine sites**: `phonetics/src/tps_adjust.rs` — `adjust_initial_key`, `dual_final_form`, `pending_open_syllable`.
-
-**Tests**: `phonetics/src/tps_adjust.rs` (`nasals_with_valid_coda_convert`, `nasal_after_vowel_with_impossible_coda_keeps_initial`, `nasal_rule2b_interaction_is_benign`). Dogfood **S20**.
+Superseded the former stop-coda and nasal-coda phonotactic gates: TPS keystroke auto-correct (`engine/phonetics/src/tps_adjust.rs`) now applies 16 mutually-disjoint rules purely by character class (`A`/`A2`/`A3`/`B`/`B1`/`C`), each individually toggleable via `AppConfig.tps_auto_correct_rules` under the **「方音符號自動校正」** (`tpsAutoCorrect`) master switch in General (surfaced as nested per-rule switches on Web; `docs/phonetics/tps-auto-correct-rules.md`). Syllable disambiguation for open + initial sequences (`ㄍㄠ ㄉㄞ` = 交代, `ㄍㄨ ㄇㆦ` = 龜毛) uses the Space boundary (§31) or toggling the relevant rule off.
 
 ## §34 — Continuous literal-roman candidate (Hanji-with-romanization fast input)
 

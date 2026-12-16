@@ -165,3 +165,13 @@ test("all 8 inline captions are scoped for web and kept in the ChromeOS form", (
     assert.match(rowOf(name), /<label class="setting">/, name);
   }
 });
+
+test("TPS auto-correct sub-rule toggles start hidden under General", () => {
+  const generalEnd = form.indexOf("</details>");
+  const general = form.slice(0, generalEnd);
+  assert.equal(general.match(/data-tps-rule hidden/g)?.length, 22);
+  assert.equal(
+    general.match(/name="tpsAutoCorrect[^"]*Enabled" checked/g)?.length,
+    17,
+  );
+});

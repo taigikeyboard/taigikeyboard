@@ -427,9 +427,33 @@ impl SettingsDocument {
             // The romanization hyphen: off under TPS, whose `f` key is a glyph.
             is_f_hyphen_enabled: self.allows_f_hyphen() && self.bool(&keys::IS_F_HYPHEN_ENABLED),
             is_tps_auto_correct_enabled: self.bool(&keys::IS_TPS_AUTO_CORRECT_ENABLED),
+            tps_auto_correct_rules: self.tps_auto_correct_rules(),
             is_khinsiann_in_hanji_enabled: self.bool(&keys::IS_KHINSIANN_IN_HANJI_ENABLED),
             is_han_lo_mixed_enabled: self.bool(&keys::IS_HAN_LO_MIXED_ENABLED),
             is_output_both_scripts: self.effective_output_both_scripts(),
+        }
+    }
+
+    /// Reads the 16 per-rule TPS keystroke auto-correct toggles.
+    pub fn tps_auto_correct_rules(&self) -> super::TpsAutoCorrectRules {
+        super::TpsAutoCorrectRules {
+            palatalization: self.bool(&keys::IS_TPS_AC_PALATALIZATION_ENABLED),
+            stop_p: self.bool(&keys::IS_TPS_AC_STOP_P_ENABLED),
+            stop_t: self.bool(&keys::IS_TPS_AC_STOP_T_ENABLED),
+            stop_k: self.bool(&keys::IS_TPS_AC_STOP_K_ENABLED),
+            stop_h: self.bool(&keys::IS_TPS_AC_STOP_H_ENABLED),
+            nasal_m: self.bool(&keys::IS_TPS_AC_NASAL_M_ENABLED),
+            nasal_n: self.bool(&keys::IS_TPS_AC_NASAL_N_ENABLED),
+            nasal_ng: self.bool(&keys::IS_TPS_AC_NASAL_NG_ENABLED),
+            nasal_syllabic_ng: self.bool(&keys::IS_TPS_AC_NASAL_SYLLABIC_NG_ENABLED),
+            syllabic_m_after_initial: self.bool(&keys::IS_TPS_AC_SYLLABIC_M_AFTER_INITIAL_ENABLED),
+            syllabic_n_after_initial: self.bool(&keys::IS_TPS_AC_SYLLABIC_N_AFTER_INITIAL_ENABLED),
+            syllabic_ng_after_initial: self
+                .bool(&keys::IS_TPS_AC_SYLLABIC_NG_AFTER_INITIAL_ENABLED),
+            syllabic_m_before_tone: self.bool(&keys::IS_TPS_AC_SYLLABIC_M_BEFORE_TONE_ENABLED),
+            syllabic_ng_before_tone: self.bool(&keys::IS_TPS_AC_SYLLABIC_NG_BEFORE_TONE_ENABLED),
+            nasalized_diphthong: self.bool(&keys::IS_TPS_AC_NASALIZED_DIPHTHONG_ENABLED),
+            tone_eight_dot: self.bool(&keys::IS_TPS_AC_TONE_EIGHT_DOT_ENABLED),
         }
     }
 
@@ -1069,6 +1093,7 @@ mod tests {
             is_c_affricate_enabled: true,
             is_f_hyphen_enabled: true,
             is_tps_auto_correct_enabled: true,
+            tps_auto_correct_rules: crate::settings::TpsAutoCorrectRules::DEFAULT,
             is_khinsiann_in_hanji_enabled: true,
             is_han_lo_mixed_enabled: true,
             is_output_both_scripts: true,
@@ -1196,14 +1221,22 @@ mod tests {
         let mut doc = SettingsDocument::default();
         assert!(!doc.allows_tps_auto_correct());
         assert!(doc.engine_settings().is_tps_auto_correct_enabled);
+        assert_eq!(
+            doc.engine_settings().tps_auto_correct_rules,
+            super::super::TpsAutoCorrectRules::DEFAULT
+        );
 
         doc.set_choice(&keys::INPUT_MODE, InputMode::Tps);
         assert!(doc.allows_tps_auto_correct());
         doc.set_bool(&keys::IS_TPS_AUTO_CORRECT_ENABLED, false);
+        doc.set_bool(&keys::IS_TPS_AC_STOP_H_ENABLED, false);
         assert!(!doc.engine_settings().is_tps_auto_correct_enabled);
+        assert!(!doc.engine_settings().tps_auto_correct_rules.stop_h);
 
         doc.reset_general();
         assert!(!doc.contains(keys::IS_TPS_AUTO_CORRECT_ENABLED.name));
+        assert!(!doc.contains(keys::IS_TPS_AC_STOP_H_ENABLED.name));
         assert!(doc.engine_settings().is_tps_auto_correct_enabled);
+        assert!(doc.engine_settings().tps_auto_correct_rules.stop_h);
     }
 }

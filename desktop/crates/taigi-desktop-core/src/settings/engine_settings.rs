@@ -337,12 +337,15 @@ pub struct EngineSettings {
     /// under TPS. macOS keeps a Swift twin of the default:
     /// `EngineSettings.swift` `isFHyphenEnabled`.
     pub is_f_hyphen_enabled: bool,
-    /// TPS keystroke auto-correct (`tps-auto-correct-rules.md` Rules 1–3;
-    /// Rule 4 combining tone-8 dot stays active) — inverted onto
+    /// TPS keystroke auto-correct master switch — inverted onto
     /// `AppConfig.tps_auto_correct_disabled`. Defaults ON. macOS keeps a
     /// Swift twin of the default: `EngineSettings.swift`
     /// `isTpsAutoCorrectEnabled`.
     pub is_tps_auto_correct_enabled: bool,
+    /// Per-rule enable flags for the 16 TPS keystroke auto-correct rules —
+    /// forwarded onto `AppConfig.tps_auto_correct_rules`. All default ON.
+    /// macOS keeps a Swift twin: `EngineSettings.swift` `tpsAutoCorrectRules`.
+    pub tps_auto_correct_rules: TpsAutoCorrectRules,
     /// Opt-in neutral-tone (khinsiann) markers (-- / -) in Hanji output
     /// (`AppConfig.khinsiann_in_hanji`). Off by default. macOS keeps a
     /// Swift twin of the default: `EngineSettings.swift`
@@ -389,6 +392,7 @@ impl EngineSettings {
             is_c_affricate_enabled: false,
             is_f_hyphen_enabled: false,
             is_tps_auto_correct_enabled: true,
+            tps_auto_correct_rules: TpsAutoCorrectRules::DEFAULT,
             is_khinsiann_in_hanji_enabled: false,
             is_han_lo_mixed_enabled: false,
             is_output_both_scripts: false,
@@ -397,6 +401,57 @@ impl EngineSettings {
 }
 
 impl Default for EngineSettings {
+    fn default() -> Self {
+        Self::DEFAULT
+    }
+}
+
+/// Per-rule enable flags for the 16 TPS keystroke auto-correct rules.
+/// Field order mirrors `engine/protos/proto/envelope.proto::TpsAutoCorrectRules`.
+/// macOS keeps a Swift twin: `EngineSettings.swift` `TpsAutoCorrectRules`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct TpsAutoCorrectRules {
+    pub palatalization: bool,
+    pub stop_p: bool,
+    pub stop_t: bool,
+    pub stop_k: bool,
+    pub stop_h: bool,
+    pub nasal_m: bool,
+    pub nasal_n: bool,
+    pub nasal_ng: bool,
+    pub nasal_syllabic_ng: bool,
+    pub syllabic_m_after_initial: bool,
+    pub syllabic_n_after_initial: bool,
+    pub syllabic_ng_after_initial: bool,
+    pub syllabic_m_before_tone: bool,
+    pub syllabic_ng_before_tone: bool,
+    pub nasalized_diphthong: bool,
+    pub tone_eight_dot: bool,
+}
+
+impl TpsAutoCorrectRules {
+    /// Every TPS auto-correct sub-rule defaults ON.
+    pub const DEFAULT: Self = Self {
+        palatalization: true,
+        stop_p: true,
+        stop_t: true,
+        stop_k: true,
+        stop_h: true,
+        nasal_m: true,
+        nasal_n: true,
+        nasal_ng: true,
+        nasal_syllabic_ng: true,
+        syllabic_m_after_initial: true,
+        syllabic_n_after_initial: true,
+        syllabic_ng_after_initial: true,
+        syllabic_m_before_tone: true,
+        syllabic_ng_before_tone: true,
+        nasalized_diphthong: true,
+        tone_eight_dot: true,
+    };
+}
+
+impl Default for TpsAutoCorrectRules {
     fn default() -> Self {
         Self::DEFAULT
     }

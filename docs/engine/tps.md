@@ -236,7 +236,7 @@ After the table lookup, `to_zhuyin` applies these display corrections:
 
 ## Input Auto-Correct
 
-Key-level auto-correct (`phonetics::tps_adjust::adjust` / `adjust_with_auto_correct`) is specified in [`../phonetics/tps-auto-correct-rules.md`](../phonetics/tps-auto-correct-rules.md): Rule 1 palatalization, Rule 2 nasal / stop position with its phonotactic gate, Rule 2b syllabic nasal + tone, Rule 3 ㆮ→ㆯ, Rule 4 combining tone-8 dot over a stop coda, plus the tone-9 digit. Setting `AppConfig.tps_auto_correct_disabled` skips Rules 1, 2, 2b and 3 while preserving Rule 4 and the tone-9 digit.
+Key-level auto-correct (`phonetics::tps_adjust::adjust` / `adjust_with_auto_correct` / `adjust_with_rules`) is specified in [`../phonetics/tps-auto-correct-rules.md`](../phonetics/tps-auto-correct-rules.md): 16 mutually-disjoint class-based rules (Rule 1 palatalization, Rules 2-1..2-4 entering-tone codas, Rules 3-1..3-4 nasal codas, Rules 4-1..4-5 syllabic nasals, Rule 5 `ㄧ+ㆮ→ㄧ+ㆯ`, Rule 6 combining tone-8 dot over a stop coda). Setting `AppConfig.tps_auto_correct_disabled` skips all 16 rules while preserving tone-9 digit normalization; `AppConfig.tps_auto_correct_rules` gates each of the 16 rules independently.
 
 `from_zhuyin` inserts a syllable separator (`-`) between adjacent syllables, using tone marks and entering-tone codas as boundaries.
 

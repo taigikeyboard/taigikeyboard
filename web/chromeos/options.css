@@ -223,6 +223,10 @@ body.options {
   font-weight: 500;
 }
 
+.options .setting-group-nested {
+  padding-left: 40px;
+}
+
 .options .setting:not([hidden]) ~ .setting-group {
   border-top: 1px solid var(--hairline);
 }
