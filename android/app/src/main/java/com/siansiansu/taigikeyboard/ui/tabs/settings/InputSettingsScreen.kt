@@ -31,10 +31,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
-import androidx.core.view.ViewCompat
 import com.siansiansu.taigikeyboard.content.FeatureContentLoader
 import com.siansiansu.taigikeyboard.i18n.LocalDisplayLanguage
 import com.siansiansu.taigikeyboard.i18n.LocalSelectedDisplayLanguage
@@ -429,7 +427,6 @@ fun InputSettingsScreen(
 @Composable
 private fun DiagnosticSection(viewModel: DiagnosticViewModel) {
     val context = LocalContext.current
-    val view = LocalView.current
     // Toast strings fire from onClick (outside Composition) — capture the live resolver here
     // (same seam as the R2a-2 dictionary screens).
     val stringResolver by rememberUpdatedState(LocalStringResolver.current)
@@ -439,7 +436,7 @@ private fun DiagnosticSection(viewModel: DiagnosticViewModel) {
             label = L10n.settingsDiagnosticCopy,
             icon = Icons.Outlined.ContentCopy,
             onClick = {
-                val info = viewModel.gather(ViewCompat.getRootWindowInsets(view))
+                val info = viewModel.gather()
                 val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                 clipboard.setPrimaryClip(
                     ClipData.newPlainText(DIAGNOSTIC_CLIP_LABEL, info.formatted()),
@@ -453,7 +450,7 @@ private fun DiagnosticSection(viewModel: DiagnosticViewModel) {
             icon = Icons.AutoMirrored.Outlined.OpenInNew,
             textColor = MaterialTheme.colorScheme.primary,
             onClick = {
-                val info = viewModel.gather(ViewCompat.getRootWindowInsets(view))
+                val info = viewModel.gather()
                 val sendIntent =
                     Intent().apply {
                         action = Intent.ACTION_SEND
@@ -469,7 +466,7 @@ private fun DiagnosticSection(viewModel: DiagnosticViewModel) {
             icon = Icons.AutoMirrored.Outlined.OpenInNew,
             textColor = MaterialTheme.colorScheme.primary,
             onClick = {
-                val info = viewModel.gather(ViewCompat.getRootWindowInsets(view))
+                val info = viewModel.gather()
                 val subject = Uri.encode("TaigiKeyboard Bug Report (v${info.appVersion})")
                 val body = Uri.encode(info.formatted())
                 val uri = "mailto:$DIAGNOSTIC_EMAIL?subject=$subject&body=$body".toUri()
