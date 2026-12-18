@@ -1,7 +1,6 @@
 package com.siansiansu.taigikeyboard.ui.tabs.settings
 
 import android.app.Application
-import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.AndroidViewModel
 
 // ViewModel for the diagnostic section of InputSettingsScreen.
@@ -9,5 +8,5 @@ import androidx.lifecycle.AndroidViewModel
 class DiagnosticViewModel(
     application: Application,
 ) : AndroidViewModel(application) {
-    fun gather(windowInsets: WindowInsetsCompat?): DiagnosticInfo = DiagnosticService.gather(getApplication(), windowInsets)
+    fun gather(): DiagnosticInfo = DiagnosticService.gather(getApplication())
 }
