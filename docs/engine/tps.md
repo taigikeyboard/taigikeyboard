@@ -228,7 +228,7 @@ After the table lookup, `to_zhuyin` applies these display corrections:
 | Step | Rule | Examples |
 |------|------|----------|
 | 5 | Consonant with no vowel is a syllabic nasal: ㄇ→ㆬ, ㄫ→ㆭ | `m7` → ㆬ˫, `ng5` → ㆭˊ |
-| 5b | ㄧㆭ → ㄧㄥ (ㄥ is the dedicated `-ing` rhyme); ㄨㆭ and bare ㆭ unchanged | `ing5` → ㄧㄥˊ, `king5` → ㄍㄧㄥˊ, `ung7` → ㄨㆭ˫ |
+| 5b | ㆭ → ㄥ after any oral vowel (ㄧㄨㆨㄚㄛㄜㄝㄞㆤㄠㆦ); `ang` (`ㄤ`), `ong` (`ㆲ`), and syllabic ㆭ unchanged | `ing5` → ㄧㄥˊ, `ung7` → ㄨㄥ˫, `teng2` → ㄉㆤㄥˋ, `kng1` → ㄍㆭ |
 | 6 | Palatalized initial + ㄣㄣ (nn) → nasalized ㆪ | `tsinn5` → ㄐㆪˊ, `tshinn5` → ㄑㆪˊ |
 | 7 | ㄛ → ㆦ before ㆴ/ㆵ/ㆻ (not ㆷ) | `ok4` → ㆦㆻ, `bok4` → ㆠㆦㆻ, `oh4` → ㄛㆷ |
 

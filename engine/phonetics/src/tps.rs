@@ -661,8 +661,26 @@ pub fn to_zhuyin(text: &str, encode_safe: bool, or_maps_to_er: bool) -> String {
         vowel = "\u{31ad}".to_string();
     }
     let cv = format!("{consonant}{vowel}");
-    if cv.ends_with('\u{31ad}') && cv.chars().rev().nth(1) == Some('\u{3127}') {
-        vowel = vowel.replace('\u{31ad}', "\u{3125}");
+    if vowel.ends_with('\u{31ad}')
+        && cv.chars().rev().nth(1).is_some_and(|ch| {
+            matches!(
+                ch,
+                '\u{3127}' // ㄧ
+                    | '\u{3128}' // ㄨ
+                    | '\u{31a8}' // ㆨ
+                    | '\u{311a}' // ㄚ
+                    | '\u{311b}' // ㄛ
+                    | '\u{311c}' // ㄜ
+                    | '\u{311d}' // ㄝ
+                    | '\u{311e}' // ㄞ
+                    | '\u{31a4}' // ㆤ
+                    | '\u{3120}' // ㄠ
+                    | '\u{31a6}' // ㆦ
+            )
+        })
+    {
+        vowel.pop();
+        vowel.push('\u{3125}');
     }
     if consonant.ends_with('\u{3127}') && vowel == "\u{3123}\u{3123}" {
         consonant.pop();
@@ -982,12 +1000,37 @@ mod tests {
         assert_eq!(to_zhuyin("jir5", false, true), "ㆡㆨˊ");
         // ir-family codas (irinn / irng) ride the same fix.
         assert_eq!(to_zhuyin("tsirinn5", false, true), "ㄗㆨㆪˊ");
-        assert_eq!(to_zhuyin("sirng1", false, true), "ㄙㆨㆭ ");
+        assert_eq!(to_zhuyin("sirng1", false, true), "ㄙㆨㄥ ");
         // Non-sibilant `ir` was always fine; genuine palatalization (non-`r`
         // medial) is unchanged — the guard fires only before `r`.
         assert_eq!(to_zhuyin("kir1", false, true), "ㄍㆨ ");
         assert_eq!(to_zhuyin("tsinn5", false, true), "ㄐㆪˊ");
         assert_eq!(to_zhuyin("tsia2", false, true), "ㄐㄧㄚˋ");
+    }
+
+    #[test]
+    fn to_zhuyin_oral_vowel_ng_coda_maps_to_eng() {
+        assert_eq!(to_zhuyin("ing1", false, true), "ㄧㄥ ");
+        assert_eq!(to_zhuyin("ung1", false, true), "ㄨㄥ ");
+        assert_eq!(to_zhuyin("tsung7", false, true), "ㄗㄨㄥ˫");
+        assert_eq!(to_zhuyin("irng1", false, true), "ㆨㄥ ");
+        assert_eq!(to_zhuyin("erng1", false, true), "ㄜㄥ ");
+        assert_eq!(to_zhuyin("terng2", false, true), "ㄉㄜㄥˋ");
+        assert_eq!(to_zhuyin("orng1", false, true), "ㄜㄥ ");
+        assert_eq!(to_zhuyin("orng1", false, false), "ㄛㄥ ");
+        assert_eq!(to_zhuyin("eeng1", false, true), "ㄝㄥ ");
+        assert_eq!(to_zhuyin("aing1", false, true), "ㄞㄥ ");
+        assert_eq!(to_zhuyin("eng1", false, true), "ㆤㄥ ");
+        assert_eq!(to_zhuyin("teng2", false, true), "ㄉㆤㄥˋ");
+        assert_eq!(to_zhuyin("aung1", false, true), "ㄠㄥ ");
+        // ang/ong and syllabic ng keep existing TPS finals.
+        assert_eq!(to_zhuyin("ang1", false, true), "ㄤ ");
+        assert_eq!(to_zhuyin("ong1", false, true), "ㆲ ");
+        assert_eq!(to_zhuyin("ng5", false, true), "ㆭˊ");
+        assert_eq!(to_zhuyin("kng1", false, true), "ㄍㆭ ");
+        // Reverse conversion accepts ㄥ back to TL ng.
+        assert_eq!(from_zhuyin("ㄨㄥ "), "ung1");
+        assert_eq!(from_zhuyin("ㆤㄥ "), "eng1");
     }
 
     /// `canonicalize_tps_syllable` splits a trailing tone mark off a
