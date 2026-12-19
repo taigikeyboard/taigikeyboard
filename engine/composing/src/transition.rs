@@ -32,8 +32,8 @@ use crate::api::{
     EngineState, Intent, ListedAbbreviations, ListingBasis, NailedSegment, Phase, Usage,
 };
 use crate::commit_text::{
-    commit_resolution, composition_opens_with_hyphen, finalized_composition_resolution,
-    resolve_commit_text, should_swallow_preceding_space,
+    commit_resolution, finalized_composition_resolution, resolve_commit_text,
+    should_swallow_preceding_space,
 };
 use crate::conversion::{next_raw_span, PreviousTail, WordListStart};
 use crate::derived::{
@@ -439,12 +439,10 @@ fn phase_preedit(phase: &Phase, config: &AppConfig) -> Preedit {
     let caret_in_tail =
         converted_caret.unwrap_or_else(|| display_caret_utf16(raw, tail, *caret, config));
     let caret_utf16 = prefix.encode_utf16().count() + caret_in_tail;
-    let opens_with_hyphen = composition_opens_with_hyphen(nailed, raw);
     Preedit {
         raw_input: raw.clone(),
         display_text: display,
         caret_utf16: caret_utf16 as u32,
-        opens_with_hyphen,
     }
 }
 

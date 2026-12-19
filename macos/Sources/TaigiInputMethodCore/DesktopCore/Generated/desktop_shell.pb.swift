@@ -1511,11 +1511,6 @@ public nonisolated struct Taigi_DesktopShell_SessionReply: Sendable {
   /// The session owns the engine and a composition is running.
   public var isComposing: Bool = false
 
-  /// True when `is_composing` and the open composition's first raw segment
-  /// starts with ASCII `-` (`Preedit.opens_with_hyphen`), so Swift only checks
-  /// the client before a committing key mid-composition.
-  public var compositionOpensWithHyphen: Bool = false
-
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -5018,7 +5013,7 @@ nonisolated extension Taigi_DesktopShell_PanelState: SwiftProtobuf.Message, Swif
 
 nonisolated extension Taigi_DesktopShell_SessionReply: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".SessionReply"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}ignored\0\u{1}handled\0\u{1}effects\0\u{3}is_composing\0\u{3}composition_opens_with_hyphen\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}ignored\0\u{1}handled\0\u{1}effects\0\u{3}is_composing\0\u{b}composition_opens_with_hyphen\0\u{c}\u{5}\u{1}")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -5030,7 +5025,6 @@ nonisolated extension Taigi_DesktopShell_SessionReply: SwiftProtobuf.Message, Sw
       case 2: try { try decoder.decodeSingularBoolField(value: &self.handled) }()
       case 3: try { try decoder.decodeRepeatedMessageField(value: &self.effects) }()
       case 4: try { try decoder.decodeSingularBoolField(value: &self.isComposing) }()
-      case 5: try { try decoder.decodeSingularBoolField(value: &self.compositionOpensWithHyphen) }()
       default: break
       }
     }
@@ -5049,9 +5043,6 @@ nonisolated extension Taigi_DesktopShell_SessionReply: SwiftProtobuf.Message, Sw
     if self.isComposing != false {
       try visitor.visitSingularBoolField(value: self.isComposing, fieldNumber: 4)
     }
-    if self.compositionOpensWithHyphen != false {
-      try visitor.visitSingularBoolField(value: self.compositionOpensWithHyphen, fieldNumber: 5)
-    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -5060,7 +5051,6 @@ nonisolated extension Taigi_DesktopShell_SessionReply: SwiftProtobuf.Message, Sw
     if lhs.handled != rhs.handled {return false}
     if lhs.effects != rhs.effects {return false}
     if lhs.isComposing != rhs.isComposing {return false}
-    if lhs.compositionOpensWithHyphen != rhs.compositionOpensWithHyphen {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

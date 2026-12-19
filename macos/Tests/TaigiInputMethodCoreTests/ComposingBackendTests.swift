@@ -303,7 +303,7 @@ final class ComposingBackendTests: XCTestCase {
     /// `answer`, activated for `session` with a composition running or not.
     /// The swap gate is the core's verdict, so that request goes to the real
     /// core, under the settings of the request's store.
-    private func activatedBackend(composing: Bool, opensWithHyphen: Bool = false) throws -> ComposingBackend {
+    private func activatedBackend(composing: Bool) throws -> ComposingBackend {
         let runtime = try XCTUnwrap(TestDesktopCore.runtime, "the process's one Configure")
         let backend = ComposingBackend(
             coordinator: TestFixtures.makeCoordinator(),
@@ -323,7 +323,6 @@ final class ComposingBackendTests: XCTestCase {
         )
         var reply = Taigi_DesktopShell_SessionReply()
         reply.isComposing = composing
-        reply.compositionOpensWithHyphen = opensWithHyphen
         answer = { _ in Self.ok(reply) }
         backend.activate(session, settings: SettingsStore())
         XCTAssertEqual(backend.isComposing(session), composing)

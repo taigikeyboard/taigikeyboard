@@ -334,13 +334,12 @@ public  final class CommitResolution extends
   private boolean swallowsPrecedingAutoSpace_;
   /**
    * <pre>
-   * True when FINALIZED from a composition whose first raw segment opened
-   * with `-` and whose committed document text attaches directly to the
-   * preceding word (§21/§23): platforms with an active composition-scoped
+   * True when FINALIZED and the committed document text starts with ASCII `-`
+   * (`-`, `--`, `-siann`, `--ah`, `--轉-去`, `--tńg-khì`, etc.; §23), for both
+   * composition commits and NextWord predictions: platforms with an active
    * auto-space arm swallow the preceding auto-inserted space once on finalize.
-   * False under SyllableSeparator=Space when the rendered leading separator
-   * already uses spaces (e.g. `·ah` / `siann`), and for TPS Bopomofo (`˙ㄚㆷ`),
-   * while literal `-`-prefixed outputs (`--ah`, `--轉-去`, `-`) stay true.
+   * False for text that does not start with `-` (e.g. `·ah` / `siánn` under
+   * SyllableSeparator=Space/None, or TPS Bopomofo `˙ㄚㆷ`).
    * </pre>
    *
    * <code>bool swallows_preceding_auto_space = 7;</code>
@@ -352,13 +351,12 @@ public  final class CommitResolution extends
   }
   /**
    * <pre>
-   * True when FINALIZED from a composition whose first raw segment opened
-   * with `-` and whose committed document text attaches directly to the
-   * preceding word (§21/§23): platforms with an active composition-scoped
+   * True when FINALIZED and the committed document text starts with ASCII `-`
+   * (`-`, `--`, `-siann`, `--ah`, `--轉-去`, `--tńg-khì`, etc.; §23), for both
+   * composition commits and NextWord predictions: platforms with an active
    * auto-space arm swallow the preceding auto-inserted space once on finalize.
-   * False under SyllableSeparator=Space when the rendered leading separator
-   * already uses spaces (e.g. `·ah` / `siann`), and for TPS Bopomofo (`˙ㄚㆷ`),
-   * while literal `-`-prefixed outputs (`--ah`, `--轉-去`, `-`) stay true.
+   * False for text that does not start with `-` (e.g. `·ah` / `siánn` under
+   * SyllableSeparator=Space/None, or TPS Bopomofo `˙ㄚㆷ`).
    * </pre>
    *
    * <code>bool swallows_preceding_auto_space = 7;</code>
@@ -370,13 +368,12 @@ public  final class CommitResolution extends
   }
   /**
    * <pre>
-   * True when FINALIZED from a composition whose first raw segment opened
-   * with `-` and whose committed document text attaches directly to the
-   * preceding word (§21/§23): platforms with an active composition-scoped
+   * True when FINALIZED and the committed document text starts with ASCII `-`
+   * (`-`, `--`, `-siann`, `--ah`, `--轉-去`, `--tńg-khì`, etc.; §23), for both
+   * composition commits and NextWord predictions: platforms with an active
    * auto-space arm swallow the preceding auto-inserted space once on finalize.
-   * False under SyllableSeparator=Space when the rendered leading separator
-   * already uses spaces (e.g. `·ah` / `siann`), and for TPS Bopomofo (`˙ㄚㆷ`),
-   * while literal `-`-prefixed outputs (`--ah`, `--轉-去`, `-`) stay true.
+   * False for text that does not start with `-` (e.g. `·ah` / `siánn` under
+   * SyllableSeparator=Space/None, or TPS Bopomofo `˙ㄚㆷ`).
    * </pre>
    *
    * <code>bool swallows_preceding_auto_space = 7;</code>
@@ -812,13 +809,12 @@ public  final class CommitResolution extends
 
     /**
      * <pre>
-     * True when FINALIZED from a composition whose first raw segment opened
-     * with `-` and whose committed document text attaches directly to the
-     * preceding word (§21/§23): platforms with an active composition-scoped
+     * True when FINALIZED and the committed document text starts with ASCII `-`
+     * (`-`, `--`, `-siann`, `--ah`, `--轉-去`, `--tńg-khì`, etc.; §23), for both
+     * composition commits and NextWord predictions: platforms with an active
      * auto-space arm swallow the preceding auto-inserted space once on finalize.
-     * False under SyllableSeparator=Space when the rendered leading separator
-     * already uses spaces (e.g. `·ah` / `siann`), and for TPS Bopomofo (`˙ㄚㆷ`),
-     * while literal `-`-prefixed outputs (`--ah`, `--轉-去`, `-`) stay true.
+     * False for text that does not start with `-` (e.g. `·ah` / `siánn` under
+     * SyllableSeparator=Space/None, or TPS Bopomofo `˙ㄚㆷ`).
      * </pre>
      *
      * <code>bool swallows_preceding_auto_space = 7;</code>
@@ -830,13 +826,12 @@ public  final class CommitResolution extends
     }
     /**
      * <pre>
-     * True when FINALIZED from a composition whose first raw segment opened
-     * with `-` and whose committed document text attaches directly to the
-     * preceding word (§21/§23): platforms with an active composition-scoped
+     * True when FINALIZED and the committed document text starts with ASCII `-`
+     * (`-`, `--`, `-siann`, `--ah`, `--轉-去`, `--tńg-khì`, etc.; §23), for both
+     * composition commits and NextWord predictions: platforms with an active
      * auto-space arm swallow the preceding auto-inserted space once on finalize.
-     * False under SyllableSeparator=Space when the rendered leading separator
-     * already uses spaces (e.g. `·ah` / `siann`), and for TPS Bopomofo (`˙ㄚㆷ`),
-     * while literal `-`-prefixed outputs (`--ah`, `--轉-去`, `-`) stay true.
+     * False for text that does not start with `-` (e.g. `·ah` / `siánn` under
+     * SyllableSeparator=Space/None, or TPS Bopomofo `˙ㄚㆷ`).
      * </pre>
      *
      * <code>bool swallows_preceding_auto_space = 7;</code>
@@ -850,13 +845,12 @@ public  final class CommitResolution extends
     }
     /**
      * <pre>
-     * True when FINALIZED from a composition whose first raw segment opened
-     * with `-` and whose committed document text attaches directly to the
-     * preceding word (§21/§23): platforms with an active composition-scoped
+     * True when FINALIZED and the committed document text starts with ASCII `-`
+     * (`-`, `--`, `-siann`, `--ah`, `--轉-去`, `--tńg-khì`, etc.; §23), for both
+     * composition commits and NextWord predictions: platforms with an active
      * auto-space arm swallow the preceding auto-inserted space once on finalize.
-     * False under SyllableSeparator=Space when the rendered leading separator
-     * already uses spaces (e.g. `·ah` / `siann`), and for TPS Bopomofo (`˙ㄚㆷ`),
-     * while literal `-`-prefixed outputs (`--ah`, `--轉-去`, `-`) stay true.
+     * False for text that does not start with `-` (e.g. `·ah` / `siánn` under
+     * SyllableSeparator=Space/None, or TPS Bopomofo `˙ㄚㆷ`).
      * </pre>
      *
      * <code>bool swallows_preceding_auto_space = 7;</code>

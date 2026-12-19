@@ -18,7 +18,6 @@ use protos::engine::{AppConfig, CandidateDisplayMode, CommitOutcome, CommitResol
 use unicode_normalization::{char::is_combining_mark, UnicodeNormalization};
 
 use crate::api::CommitScript;
-use crate::nailed::NailedSegment;
 
 /// One pick's document text, and whether writing it puts romanization in
 /// the document — the verdict the auto-space gate reads (§23).
@@ -245,16 +244,6 @@ fn lead(roman: &str, hanji: Option<&str>, scripts: &OutputScripts) -> ResolvedCo
 /// never reaches the engine).
 pub(crate) fn should_append_space(text: &str) -> bool {
     !text.is_empty() && !text.ends_with('-')
-}
-
-/// Whether the composition's first raw segment starts with an ASCII hyphen
-/// (`-`, `--`, TPS `=`, or idle `f` expanded via `f_types_hyphen`).
-pub(crate) fn composition_opens_with_hyphen(nailed: &[NailedSegment], raw: &str) -> bool {
-    nailed
-        .iter()
-        .find(|segment| !segment.raw_text.is_empty())
-        .map_or(raw, |segment| segment.raw_text.as_str())
-        .starts_with('-')
 }
 
 /// Whether finalizing a commit with `document_text` should swallow an
