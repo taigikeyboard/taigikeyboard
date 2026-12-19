@@ -84,6 +84,9 @@ hanzi	tl
 	e-pú-lóng
 	e̋
 	ga-sóo-lín
+	gat-lá
+	ga̍t-là
+	ga̍t-lá
 	gi-lòo-sià
 	giap
 	gia̍p
@@ -730,6 +733,8 @@ a小調	a-sió-tiāu
 ba-sóng管	ba-sóng-kuán
 buân白胚	buân-pe̍h-phue
 gat-lá油	gat-lá-iû
+ga̍t-la炭	gat-lá-thuànn
+ga̍t-la炭	ga̍t-la-thuànn
 gá-suh 爐	gá-suh-lôo
 gá-suh窯	gá-suh-iô
 gí仔	gí-á
@@ -922,11 +927,6 @@ tín動	tín-tāng
 カーテン	kha-tián
 ガス	gá-suh
 ガソリン	ga-sóo-lín
-ガラ	gat-lá
-ガラ	ga̍t-là
-ガラ	ga̍t-lá
-ガラ炭	gat-lá-thuànn
-ガラ炭	ga̍t-la-thuànn
 キロ	khí-looh
 ギター	gì-tà
 クォータ	khòo-tah
@@ -6807,8 +6807,8 @@ tín動	tín-tāng
 予啦箍仔	hōo-la-khoo-á
 予我	hōo--guá
 予我請	hōo-guá-tshiánn
-予招个	hōo-tsio--ê
-予招个	hǒo-tsio--ê
+予招的	hōo-tsio--ê
+予招的	hǒo-tsio--ê
 予焦啦	hōo-ta--lah
 予球擉著	hōo kiû tia̍k-tio̍h
 予醫生看	hōo i-sing khuànn
@@ -12564,7 +12564,6 @@ tín動	tín-tāng
 倩	tshiàn
 倩	tshiànn
 倩	tshìng
-倩个	tshiànn--ê
 倩人	tshiànn-lâng
 倩倩	tshiànn-tshiànn
 倩工	tshiànn-kang
@@ -78326,11 +78325,11 @@ tín動	tín-tāng
 楗	kān
 楗	kīng
 楗	kǐng
-楗个	kāinn--ê
-楗个	kān--ê
-楗个	kīng--ê
-楗个	kǐng--ê
 楗地牚身	kīng-tē-thénn-sin
+楗的	kāinn--ê
+楗的	kān--ê
+楗的	kīng--ê
+楗的	kǐng--ê
 楗空	kāinn-khang
 楗空	kān-khang
 楗空	kīng-khang

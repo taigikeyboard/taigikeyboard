@@ -23366,6 +23366,9 @@ hanzi,tl,kautian_main,kautian_alt_reading,kautian_accent_mask,kautian_name,frequ
 ,bóo-khuh,False,False,0,False,25,bó͘-khuh,boo2khuh4,boo2khuh4,ㆠㆦˋㄎㄨㆷ,,bookhuh,bookhuh,ㆠㆦㄎㄨㆷ,,bkh,bkh,ㆠㄎ,,False,False,True,False,False,False,False,False,False,False,False,False,False
 ,bā-hio̍h,False,False,0,False,25,bā-hio̍h,ba7hioh8,ba7hioh8,ㆠㄚ˫ㄏㄧㄛㆷ̇,,bahioh,bahioh,ㆠㄚㄏㄧㄛㆷ,,bh,bh,ㆠㄏ,,False,False,False,False,False,False,False,False,False,False,False,True,False
 ,bē-tàng,False,False,0,False,25,bē-tàng,be7tang3,be7tang3,ㆠㆤ˫ㄉㄤ˪,,betang,betang,ㆠㆤㄉㄤ,,bt,bt,ㆠㄉ,,False,False,False,False,False,False,False,False,False,False,False,True,False
+,gat-lá,True,False,0,False,25,gat-lá,gat4la2,gat4la2,ㆣㄚㆵㄌㄚˋ,,gatla,gatla,ㆣㄚㆵㄌㄚ,,gl,gl,ㆣㄌ,,True,False,False,False,False,False,False,False,False,False,False,False,False
+,ga̍t-là,True,False,0,False,25,ga̍t-là,gat8la3,gat8la3,ㆣㄚㆵ̇ㄌㄚ˪,,gatla,gatla,ㆣㄚㆵㄌㄚ,,gl,gl,ㆣㄌ,,True,False,False,False,False,False,False,False,False,False,False,False,False
+,ga̍t-lá,True,False,0,False,25,ga̍t-lá,gat8la2,gat8la2,ㆣㄚㆵ̇ㄌㄚˋ,,gatla,gatla,ㆣㄚㆵㄌㄚ,,gl,gl,ㆣㄌ,,True,False,False,False,False,False,False,False,False,False,False,False,False
 ,gia̍t-siâu,False,False,0,False,25,gia̍t-siâu,giat8siau5,giat8siau5,ㆣㄧㄚㆵ̇ㄒㄧㄠˊ,,giatsiau,giatsiau,ㆣㄧㄚㆵㄒㄧㄠ,,gs,gs,ㆣㄒ,,False,False,False,False,False,False,False,False,False,False,False,True,False
 ,gá-lah,True,False,0,False,25,gá-lah,ga2lah4,ga2lah4,ㆣㄚˋㄌㄚㆷ,,galah,galah,ㆣㄚㄌㄚㆷ,,gl,gl,ㆣㄌ,,True,False,False,False,False,False,False,False,False,False,False,False,False
 ,gá-suh,True,False,0,False,25,gá-suh,ga2suh4,ga2suh4,ㆣㄚˋㄙㄨㆷ,,gasuh,gasuh,ㆣㄚㄙㄨㆷ,,gs,gs,ㆣㄙ,,True,False,False,False,False,False,False,False,False,False,False,False,False
@@ -23711,9 +23714,6 @@ tín動,tín-tāng,False,False,0,False,25,tín-tāng,tin2tang7,tin2tang7,ㄉㄧ�
 オーバー,òo-bà,False,False,0,False,25,ò͘-bà,oo3ba3,oo3ba3,ㆦ˪ㆠㄚ˪,,ooba,ooba,ㆦㆠㄚ,,ob,ob,ㆦㆠ,,False,False,False,False,False,False,False,False,False,True,False,False,False
 カーテン,kha-tián,False,False,0,False,25,kha-tián,kha1tian2,kha1tian2,ㄎㄚㄉㄧㄢˋ,,khatian,khatian,ㄎㄚㄉㄧㄢ,,kht,kht,ㄎㄉ,,False,False,False,False,False,False,False,False,False,True,False,False,False
 ガス,gá-suh,False,False,0,False,25,gá-suh,ga2suh4,ga2suh4,ㆣㄚˋㄙㄨㆷ,,gasuh,gasuh,ㆣㄚㄙㄨㆷ,,gs,gs,ㆣㄙ,,False,False,False,False,False,False,False,False,False,True,False,False,False
-ガラ,gat-lá,True,False,0,False,25,gat-lá,gat4la2,gat4la2,ㆣㄚㆵㄌㄚˋ,,gatla,gatla,ㆣㄚㆵㄌㄚ,,gl,gl,ㆣㄌ,,True,False,False,False,False,False,False,False,False,False,False,False,False
-ガラ,ga̍t-là,True,False,0,False,25,ga̍t-là,gat8la3,gat8la3,ㆣㄚㆵ̇ㄌㄚ˪,,gatla,gatla,ㆣㄚㆵㄌㄚ,,gl,gl,ㆣㄌ,,True,False,False,False,False,False,False,False,False,False,False,False,False
-ガラ,ga̍t-lá,True,False,0,False,25,ga̍t-lá,gat8la2,gat8la2,ㆣㄚㆵ̇ㄌㄚˋ,,gatla,gatla,ㆣㄚㆵㄌㄚ,,gl,gl,ㆣㄌ,,True,False,False,False,False,False,False,False,False,False,False,False,False
 キロ,khí-looh,False,False,0,False,25,khí-lo͘h,khi2looh4,khi2looh4,ㄎㄧˋㄌㆦㆷ,,khilooh,khilooh,ㄎㄧㄌㆦㆷ,,khl,khl,ㄎㄌ,,False,False,False,False,False,False,False,False,False,True,False,False,False
 ギター,gì-tà,False,False,0,False,25,gì-tà,gi3ta3,gi3ta3,ㆣㄧ˪ㄉㄚ˪,,gita,gita,ㆣㄧㄉㄚ,,gt,gt,ㆣㄉ,,False,False,False,False,False,False,False,False,False,True,False,False,False
 クォータ,khòo-tah,False,False,0,False,25,khò͘-tah,khoo3tah4,khoo3tah4,ㄎㆦ˪ㄉㄚㆷ,,khootah,khootah,ㄎㆦㄉㄚㆷ,,kht,kht,ㄎㄉ,,False,False,False,False,False,False,False,False,False,True,False,False,False
@@ -28053,7 +28053,6 @@ tín動,tín-tāng,False,False,0,False,25,tín-tāng,tin2tang7,tin2tang7,ㄉㄧ�
 倦雨,siān-hōo,False,False,0,False,25,siān-hō͘,sian7hoo7,sian7hoo7,ㄒㄧㄢ˫ㄏㆦ˫,,sianhoo,sianhoo,ㄒㄧㄢㄏㆦ,,sh,sh,ㄒㄏ,,False,True,False,False,False,False,True,False,False,False,False,False,False
 倦頭,siān-thâu,False,False,0,False,25,siān-thâu,sian7thau5,sian7thau5,ㄒㄧㄢ˫ㄊㄠˊ,,sianthau,sianthau,ㄒㄧㄢㄊㄠ,,sth,sth,ㄒㄊ,,False,True,False,False,False,False,True,False,False,False,False,False,False
 倨傲,kù-ngōo,False,False,0,False,25,kù-ngō͘,ku3ngoo7,ku3ngoo7,ㄍㄨ˪ㄫㆦ˫,,kungoo,kungoo,ㄍㄨㄫㆦ,,kng,kng,ㄍㄫ,,False,False,False,False,False,False,True,False,False,False,False,False,False
-倩个,tshiànn--ê,True,False,0,False,25,chhiàⁿ--ê,tshiann3e5,chhiann3e5,ㄑㄧㆩ˪ㆤˊ,,tshianne,chhianne,ㄑㄧㆩㆤ,,tshe,chhe,ㄑㆤ,,True,False,False,False,False,False,False,False,False,False,False,False,False
 倩人,tshiànn-lâng,False,False,0,False,25,chhiàⁿ-lâng,tshiann3lang5,chhiann3lang5,ㄑㄧㆩ˪ㄌㄤˊ,,tshiannlang,chhiannlang,ㄑㄧㆩㄌㄤ,,tshl,chhl,ㄑㄌ,,False,False,False,False,False,True,False,False,False,False,False,False,False
 倩倩,tshiànn-tshiànn,False,False,0,False,25,chhiàⁿ-chhiàⁿ,tshiann3tshiann3,chhiann3chhiann3,ㄑㄧㆩ˪ㄑㄧㆩ˪,,tshianntshiann,chhiannchhiann,ㄑㄧㆩㄑㄧㆩ,,tshtsh,chhchh,ㄑㄑ,,False,False,False,False,False,False,True,False,False,False,False,False,False
 倩工,tshiànn-kang,False,False,0,False,25,chhiàⁿ-kang,tshiann3kang1,chhiann3kang1,ㄑㄧㆩ˪ㄍㄤ,,tshiannkang,chhiannkang,ㄑㄧㆩㄍㄤ,,tshk,chhk,ㄑㄍ,,False,False,False,False,False,True,True,False,False,False,False,False,False
@@ -58519,10 +58518,10 @@ tín動,tín-tāng,False,False,0,False,25,tín-tāng,tin2tang7,tin2tang7,ㄉㄧ�
 楔空,seh-khang,True,False,0,False,25,seh-khang,seh4khang1,seh4khang1,ㄙㆤㆷㄎㄤ,,sehkhang,sehkhang,ㄙㆤㆷㄎㄤ,,skh,skh,ㄙㄎ,,True,False,False,False,False,False,False,False,False,False,False,False,False
 楔空,sueh-khang,False,False,0,False,25,soeh-khang,sueh4khang1,soeh4khang1,ㄙㄨㆤㆷㄎㄤ,,suehkhang,soehkhang,ㄙㄨㆤㆷㄎㄤ,,skh,skh,ㄙㄎ,,False,False,False,False,False,True,False,False,False,False,False,False,False
 楔縫,seh-phāng,True,False,0,False,25,seh-phāng,seh4phang7,seh4phang7,ㄙㆤㆷㄆㄤ˫,,sehphang,sehphang,ㄙㆤㆷㄆㄤ,,sph,sph,ㄙㄆ,,True,False,False,False,False,False,False,False,False,False,False,False,False
-楗个,kāinn--ê,True,False,0,False,25,kāiⁿ--ê,kainn7e5,kainn7e5,ㄍㆮ˫ㆤˊ,,kainne,kainne,ㄍㆮㆤ,,ke,ke,ㄍㆤ,,True,False,False,False,False,False,False,False,False,False,False,False,False
-楗个,kān--ê,False,False,128,False,25,kān--ê,kan7e5,kan7e5,ㄍㄢ˫ㆤˊ,,kane,kane,ㄍㄢㆤ,,ke,ke,ㄍㆤ,,True,False,False,False,False,False,False,False,False,False,False,False,False
-楗个,kīng--ê,False,False,830,False,25,kēng--ê,king7e5,keng7e5,ㄍㄧㄥ˫ㆤˊ,,kinge,kenge,ㄍㄧㄥㆤ,,ke,ke,ㄍㆤ,,True,False,False,False,False,False,False,False,False,False,False,False,False
-楗个,kǐng--ê,False,False,1,False,25,kěng--ê,king6e5,keng6e5,ㄍㄧㄥˇㆤˊ,,kinge,kenge,ㄍㄧㄥㆤ,,ke,ke,ㄍㆤ,,True,False,False,False,False,False,False,False,False,False,False,False,False
+楗的,kāinn--ê,True,False,0,False,25,kāiⁿ--ê,kainn7e5,kainn7e5,ㄍㆮ˫ㆤˊ,,kainne,kainne,ㄍㆮㆤ,,ke,ke,ㄍㆤ,,True,False,False,False,False,False,False,False,False,False,False,False,False
+楗的,kān--ê,False,False,128,False,25,kān--ê,kan7e5,kan7e5,ㄍㄢ˫ㆤˊ,,kane,kane,ㄍㄢㆤ,,ke,ke,ㄍㆤ,,True,False,False,False,False,False,False,False,False,False,False,False,False
+楗的,kīng--ê,False,False,830,False,25,kēng--ê,king7e5,keng7e5,ㄍㄧㄥ˫ㆤˊ,,kinge,kenge,ㄍㄧㄥㆤ,,ke,ke,ㄍㆤ,,True,False,False,False,False,False,False,False,False,False,False,False,False
+楗的,kǐng--ê,False,False,1,False,25,kěng--ê,king6e5,keng6e5,ㄍㄧㄥˇㆤˊ,,kinge,kenge,ㄍㄧㄥㆤ,,ke,ke,ㄍㆤ,,True,False,False,False,False,False,False,False,False,False,False,False,False
 楗空,kāinn-khang,True,False,0,False,25,kāiⁿ-khang,kainn7khang1,kainn7khang1,ㄍㆮ˫ㄎㄤ,,kainnkhang,kainnkhang,ㄍㆮㄎㄤ,,kkh,kkh,ㄍㄎ,,True,False,False,False,False,False,False,False,False,False,False,False,False
 楗空,kān-khang,False,False,128,False,25,kān-khang,kan7khang1,kan7khang1,ㄍㄢ˫ㄎㄤ,,kankhang,kankhang,ㄍㄢㄎㄤ,,kkh,kkh,ㄍㄎ,,True,False,False,False,False,False,False,False,False,False,False,False,False
 楗空,kīng-khang,False,False,830,False,25,kēng-khang,king7khang1,keng7khang1,ㄍㄧㄥ˫ㄎㄤ,,kingkhang,kengkhang,ㄍㄧㄥㄎㄤ,,kkh,kkh,ㄍㄎ,,True,False,False,False,False,False,False,False,False,False,False,False,False
@@ -99967,6 +99966,8 @@ a小調,a-sió-tiāu,False,False,0,False,16,a-sió-tiāu,a1sio2tiau7,a1sio2tiau7
 ba-sóng管,ba-sóng-kuán,False,False,0,False,16,ba-sóng-koán,ba1song2kuan2,ba1song2koan2,ㆠㄚㄙㆲˋㄍㄨㄢˋ,,basongkuan,basongkoan,ㆠㄚㄙㆲㄍㄨㄢ,,bsk,bsk,ㆠㄙㄍ,,False,False,False,False,False,False,False,False,True,False,False,False,False
 buân白胚,buân-pe̍h-phue,False,False,0,False,16,boân-pe̍h-phoe,buan5peh8phue1,boan5peh8phoe1,ㆠㄨㄢˊㄅㆤㆷ̇ㄆㄨㆤ,,buanpehphue,boanpehphoe,ㆠㄨㄢㄅㆤㆷㄆㄨㆤ,,bpph,bpph,ㆠㄅㄆ,,False,False,False,False,False,False,False,True,False,False,False,False,False
 gat-lá油,gat-lá-iû,True,False,0,False,16,gat-lá-iû,gat4la2iu5,gat4la2iu5,ㆣㄚㆵㄌㄚˋㄧㄨˊ,,gatlaiu,gatlaiu,ㆣㄚㆵㄌㄚㄧㄨ,,gli,gli,ㆣㄌㄧ,,True,False,False,False,False,False,False,False,False,False,False,False,False
+ga̍t-la炭,gat-lá-thuànn,True,False,0,False,16,gat-lá-thòaⁿ,gat4la2thuann3,gat4la2thoann3,ㆣㄚㆵㄌㄚˋㄊㄨㆩ˪,,gatlathuann,gatlathoann,ㆣㄚㆵㄌㄚㄊㄨㆩ,,glth,glth,ㆣㄌㄊ,,True,False,False,False,False,False,False,False,False,False,False,False,False
+ga̍t-la炭,ga̍t-la-thuànn,True,False,0,False,16,ga̍t-la-thòaⁿ,gat8la1thuann3,gat8la1thoann3,ㆣㄚㆵ̇ㄌㄚㄊㄨㆩ˪,,gatlathuann,gatlathoann,ㆣㄚㆵㄌㄚㄊㄨㆩ,,glth,glth,ㆣㄌㄊ,,True,False,False,False,False,False,False,False,False,False,False,False,False
 gá-suh 爐,gá-suh-lôo,False,False,0,False,16,gá-suh-lô͘,ga2suh4loo5,ga2suh4loo5,ㆣㄚˋㄙㄨㆷㄌㆦˊ,,gasuhloo,gasuhloo,ㆣㄚㄙㄨㆷㄌㆦ,,gsl,gsl,ㆣㄙㄌ,,False,False,True,False,False,False,False,False,False,False,False,False,False
 gá-suh窯,gá-suh-iô,False,False,0,False,16,gá-suh-iô,ga2suh4io5,ga2suh4io5,ㆣㄚˋㄙㄨㆷㄧㄛˊ,,gasuhio,gasuhio,ㆣㄚㄙㄨㆷㄧㄛ,,gsi,gsi,ㆣㄙㄧ,,False,False,False,False,False,False,False,True,False,False,False,False,False
 gí仔組,gí-á-tsoo,False,False,0,False,16,gí-á-cho͘,gi2a2tsoo1,gi2a2choo1,ㆣㄧˋㄚˋㄗㆦ,,giatsoo,giachoo,ㆣㄧㄚㄗㆦ,,gats,gach,ㆣㄚㄗ,,False,False,False,False,False,False,False,False,True,False,False,False,False
@@ -100021,8 +100022,6 @@ tàu跤手,tàu-kha-tshiú,False,False,0,False,16,tàu-kha-chhiú,tau3kha1tshiu2
 オートバイ,oo-tóo-bái,False,False,0,False,16,o͘-tó͘-bái,oo1too2bai2,oo1too2bai2,ㆦㄉㆦˋㆠㄞˋ,,ootoobai,ootoobai,ㆦㄉㆦㆠㄞ,,otb,otb,ㆦㄉㆠ,,False,False,False,False,False,False,False,False,False,True,False,False,False
 カメラ,kha-mé-lah,False,False,0,False,16,kha-mé-lah,kha1me2lah4,kha1me2lah4,ㄎㄚㄇㆤˋㄌㄚㆷ,,khamelah,khamelah,ㄎㄚㄇㆤㄌㄚㆷ,,khml,khml,ㄎㄇㄌ,,False,False,False,False,False,False,False,False,False,True,False,False,False
 ガソリン,ga-sóo-lín,False,False,0,False,16,ga-só͘-lín,ga1soo2lin2,ga1soo2lin2,ㆣㄚㄙㆦˋㄌㄧㄣˋ,,gasoolin,gasoolin,ㆣㄚㄙㆦㄌㄧㄣ,,gsl,gsl,ㆣㄙㄌ,,False,False,False,False,False,False,False,False,False,True,False,False,False
-ガラ炭,gat-lá-thuànn,True,False,0,False,16,gat-lá-thòaⁿ,gat4la2thuann3,gat4la2thoann3,ㆣㄚㆵㄌㄚˋㄊㄨㆩ˪,,gatlathuann,gatlathoann,ㆣㄚㆵㄌㄚㄊㄨㆩ,,glth,glth,ㆣㄌㄊ,,True,False,False,False,False,False,False,False,False,False,False,False,False
-ガラ炭,ga̍t-la-thuànn,True,False,0,False,16,ga̍t-la-thòaⁿ,gat8la1thuann3,gat8la1thoann3,ㆣㄚㆵ̇ㄌㄚㄊㄨㆩ˪,,gatlathuann,gatlathoann,ㆣㄚㆵㄌㄚㄊㄨㆩ,,glth,glth,ㆣㄌㄊ,,True,False,False,False,False,False,False,False,False,False,False,False,False
 クラッチ,khu-lá-tsih,False,False,0,False,16,khu-lá-chih,khu1la2tsih4,khu1la2chih4,ㄎㄨㄌㄚˋㄐㄧㆷ,,khulatsih,khulachih,ㄎㄨㄌㄚㄐㄧㆷ,,khlts,khlch,ㄎㄌㄐ,,False,False,False,False,False,False,False,False,False,True,False,False,False
 クリーム,khu-lì-mù,False,False,0,False,16,khu-lì-mù,khu1li3mu3,khu1li3mu3,ㄎㄨㄌㄧ˪ㄇㄨ˪,,khulimu,khulimu,ㄎㄨㄌㄧㄇㄨ,,khlm,khlm,ㄎㄌㄇ,,False,False,False,False,False,False,False,False,False,True,False,False,False
 ケチャップ,khe-tsiap-puh,False,False,0,False,16,khe-chiap-puh,khe1tsiap4puh4,khe1chiap4puh4,ㄎㆤㄐㄧㄚㆴㄅㄨㆷ,,khetsiappuh,khechiappuh,ㄎㆤㄐㄧㄚㆴㄅㄨㆷ,,khtsp,khchp,ㄎㄐㄅ,,False,False,False,False,False,False,False,False,False,True,False,False,False
@@ -100039,7 +100038,7 @@ tàu跤手,tàu-kha-tshiú,False,False,0,False,16,tàu-kha-chhiú,tau3kha1tshiu2
 タクシー,tha-khú-sih,False,False,0,False,16,tha-khú-sih,tha1khu2sih4,tha1khu2sih4,ㄊㄚㄎㄨˋㄒㄧㆷ,,thakhusih,thakhusih,ㄊㄚㄎㄨㄒㄧㆷ,,thkhs,thkhs,ㄊㄎㄒ,,False,False,False,False,False,False,False,False,False,True,False,False,False
 テニス,the-ní-suh,False,False,0,False,16,the-ní-suh,the1ni2suh4,the1ni2suh4,ㄊㆤㄋㄧˋㄙㄨㆷ,,thenisuh,thenisuh,ㄊㆤㄋㄧㄙㄨㆷ,,thns,thns,ㄊㄋㄙ,,False,False,False,False,False,False,False,False,False,True,False,False,False
 テンプラ,thia̋n-pú-lah,False,False,0,False,16,thiăn-pú-lah,thian9pu2lah4,thian9pu2lah4,ㄊㄧㄢˆㄅㄨˋㄌㄚㆷ,,thianpulah,thianpulah,ㄊㄧㄢㄅㄨㄌㄚㆷ,,thpl,thpl,ㄊㄅㄌ,,False,False,False,False,False,False,False,False,False,True,False,False,False
-トマト,thoo-má-tooh,True,False,0,False,16,tho͘-má-to͘h,thoo1ma2tooh4,thoo1ma2tooh4,ㄊㆦㄇㄚˋㄉㆦㆷ,,thoomatooh,thoomatooh,ㄊㆦㄇㄚㄉㆦㆷ,,thmt,thmt,ㄊㄇㄉ,,True,False,False,False,False,False,False,False,False,True,False,False,False
+トマト,thoo-má-tooh,False,False,0,False,16,tho͘-má-to͘h,thoo1ma2tooh4,thoo1ma2tooh4,ㄊㆦㄇㄚˋㄉㆦㆷ,,thoomatooh,thoomatooh,ㄊㆦㄇㄚㄉㆦㆷ,,thmt,thmt,ㄊㄇㄉ,,False,False,False,False,False,False,False,False,False,True,False,False,False
 トラック,thoo-lá-khuh,False,False,0,False,16,tho͘-lá-khuh,thoo1la2khuh4,thoo1la2khuh4,ㄊㆦㄌㄚˋㄎㄨㆷ,,thoolakhuh,thoolakhuh,ㄊㆦㄌㄚㄎㄨㆷ,,thlkh,thlkh,ㄊㄌㄎ,,False,False,False,False,False,False,False,False,False,True,False,False,False
 ドライバー,loo-lài-bà,False,False,0,False,16,lo͘-lài-bà,loo1lai3ba3,loo1lai3ba3,ㄌㆦㄌㄞ˪ㆠㄚ˪,,loolaiba,loolaiba,ㄌㆦㄌㄞㆠㄚ,,llb,llb,ㄌㄌㆠ,,False,False,False,False,False,False,False,False,False,True,False,False,False
 ネクタイ,ne-kut-tái,True,False,0,False,16,ne-kut-tái,ne1kut4tai2,ne1kut4tai2,ㄋㆤㄍㄨㆵㄉㄞˋ,,nekuttai,nekuttai,ㄋㆤㄍㄨㆵㄉㄞ,,nkt,nkt,ㄋㄍㄉ,,True,False,False,False,False,False,False,False,False,True,False,False,False
@@ -101619,8 +101618,8 @@ tàu跤手,tàu-kha-tshiú,False,False,0,False,16,tàu-kha-chhiú,tau3kha1tshiu2
 予你熨,hōo-lí-ut,False,False,0,False,16,hō͘-lí-ut,hoo7li2ut4,hoo7li2ut4,ㄏㆦ˫ㄌㄧˋㄨㆵ,,hooliut,hooliut,ㄏㆦㄌㄧㄨㆵ,,hlu,hlu,ㄏㄌㄨ,,False,False,False,True,False,False,False,False,False,False,False,False,False
 予你臆,hōo-lí-ioh,False,False,0,False,16,hō͘-lí-ioh,hoo7li2ioh4,hoo7li2ioh4,ㄏㆦ˫ㄌㄧˋㄧㄛㆷ,,hooliioh,hooliioh,ㄏㆦㄌㄧㄧㄛㆷ,,hli,hli,ㄏㄌㄧ,,False,False,False,True,False,False,False,False,False,False,False,False,False
 予我請,hōo-guá-tshiánn,False,False,0,False,16,hō͘-góa-chhiáⁿ,hoo7gua2tshiann2,hoo7goa2chhiann2,ㄏㆦ˫ㆣㄨㄚˋㄑㄧㆩˋ,,hooguatshiann,hoogoachhiann,ㄏㆦㆣㄨㄚㄑㄧㆩ,,hgtsh,hgchh,ㄏㆣㄑ,,False,False,False,True,False,False,False,False,False,False,False,False,False
-予招个,hōo-tsio--ê,True,False,0,False,16,hō͘-chio--ê,hoo7tsio1e5,hoo7chio1e5,ㄏㆦ˫ㄐㄧㄛㆤˊ,,hootsioe,hoochioe,ㄏㆦㄐㄧㄛㆤ,,htse,hche,ㄏㄐㆤ,,True,False,False,False,False,False,False,False,False,False,False,False,False
-予招个,hǒo-tsio--ê,False,False,1,False,16,hǒ͘-chio--ê,hoo6tsio1e5,hoo6chio1e5,ㄏㆦˇㄐㄧㄛㆤˊ,,hootsioe,hoochioe,ㄏㆦㄐㄧㄛㆤ,,htse,hche,ㄏㄐㆤ,,True,False,False,False,False,False,False,False,False,False,False,False,False
+予招的,hōo-tsio--ê,True,False,0,False,16,hō͘-chio--ê,hoo7tsio1e5,hoo7chio1e5,ㄏㆦ˫ㄐㄧㄛㆤˊ,,hootsioe,hoochioe,ㄏㆦㄐㄧㄛㆤ,,htse,hche,ㄏㄐㆤ,,True,False,False,False,False,False,False,False,False,False,False,False,False
+予招的,hǒo-tsio--ê,False,False,1,False,16,hǒ͘-chio--ê,hoo6tsio1e5,hoo6chio1e5,ㄏㆦˇㄐㄧㄛㆤˊ,,hootsioe,hoochioe,ㄏㆦㄐㄧㄛㆤ,,htse,hche,ㄏㄐㆤ,,True,False,False,False,False,False,False,False,False,False,False,False,False
 予焦啦,hōo-ta--lah,False,False,0,False,16,hō͘-ta--lah,hoo7ta1lah4,hoo7ta1lah4,ㄏㆦ˫ㄉㄚㄌㄚㆷ,,hootalah,hootalah,ㄏㆦㄉㄚㄌㄚㆷ,,htl,htl,ㄏㄉㄌ,,False,False,False,True,False,False,False,False,False,False,False,False,False
 事務員,sū-bū-uân,False,False,0,False,16,sū-bū-oân,su7bu7uan5,su7bu7oan5,ㄙㄨ˫ㆠㄨ˫ㄨㄢˊ,,subuuan,subuoan,ㄙㄨㆠㄨㄨㄢ,,sbu,sbo,ㄙㆠㄨ,,False,False,False,False,False,False,True,False,False,False,False,False,False
 事務官,sū-bū-kuann,False,False,0,False,16,sū-bū-koaⁿ,su7bu7kuann1,su7bu7koann1,ㄙㄨ˫ㆠㄨ˫ㄍㄨㆩ,,subukuann,subukoann,ㄙㄨㆠㄨㄍㄨㆩ,,sbk,sbk,ㄙㆠㄍ,,False,False,False,False,False,True,True,False,False,False,False,False,False

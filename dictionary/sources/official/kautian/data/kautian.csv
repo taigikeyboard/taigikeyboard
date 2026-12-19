@@ -17509,6 +17509,9 @@ bì-lù,,True,False,0,False,25,bì-lù,bi3lu3,bi3lu3,ㆠㄧ˪ㄌㄨ˪,,bilu,bilu
 bí-sooh,,True,False,0,False,25,bí-so͘h,bi2sooh4,bi2sooh4,ㆠㄧˋㄙㆦㆷ,,bisooh,bisooh,ㆠㄧㄙㆦㆷ,,bs,bs,ㆠㄙ,,True,False
 bòo-lù,,True,False,0,False,25,bò͘-lù,boo3lu3,boo3lu3,ㆠㆦ˪ㄌㄨ˪,,boolu,boolu,ㆠㆦㄌㄨ,,bl,bl,ㆠㄌ,,True,False
 bòo-tòo,,True,False,0,False,25,bò͘-tò͘,boo3too3,boo3too3,ㆠㆦ˪ㄉㆦ˪,,bootoo,bootoo,ㆠㆦㄉㆦ,,bt,bt,ㆠㄉ,,True,False
+gat-lá,,True,False,0,False,25,gat-lá,gat4la2,gat4la2,ㆣㄚㆵㄌㄚˋ,,gatla,gatla,ㆣㄚㆵㄌㄚ,,gl,gl,ㆣㄌ,,True,False
+ga̍t-là,,True,False,0,False,25,ga̍t-là,gat8la3,gat8la3,ㆣㄚㆵ̇ㄌㄚ˪,,gatla,gatla,ㆣㄚㆵㄌㄚ,,gl,gl,ㆣㄌ,,True,False
+ga̍t-lá,,True,False,0,False,25,ga̍t-lá,gat8la2,gat8la2,ㆣㄚㆵ̇ㄌㄚˋ,,gatla,gatla,ㆣㄚㆵㄌㄚ,,gl,gl,ㆣㄌ,,True,False
 gá-lah,,True,False,0,False,25,gá-lah,ga2lah4,ga2lah4,ㆣㄚˋㄌㄚㆷ,,galah,galah,ㆣㄚㄌㄚㆷ,,gl,gl,ㆣㄌ,,True,False
 gá-suh,,True,False,0,False,25,gá-suh,ga2suh4,ga2suh4,ㆣㄚˋㄙㄨㆷ,,gasuh,gasuh,ㆣㄚㄙㄨㆷ,,gs,gs,ㆣㄙ,,True,False
 gì-tà,,True,False,0,False,25,gì-tà,gi3ta3,gi3ta3,ㆣㄧ˪ㄉㄚ˪,,gita,gita,ㆣㄧㄉㄚ,,gt,gt,ㆣㄉ,,True,False
@@ -17602,9 +17605,6 @@ jīn-jîn,にんじん,True,False,0,False,25,jīn-jîn,jin7jin5,jin7jin5,ㆢㄧ�
 li̋n-jín,にんじん,True,False,0,False,25,lĭn-jín,lin9jin2,lin9jin2,ㄌㄧㄣˆㆢㄧㄣˋ,,linjin,linjin,ㄌㄧㄣㆢㄧㄣ,,lj,lj,ㄌㆢ,,True,False
 li̋n-tsín,にんじん,True,False,0,False,25,lĭn-chín,lin9tsin2,lin9chin2,ㄌㄧㄣˆㄐㄧㄣˋ,,lintsin,linchin,ㄌㄧㄣㄐㄧㄣ,,lts,lch,ㄌㄐ,,True,False
 lìn-gòo,りんご,True,False,0,False,25,lìn-gò͘,lin3goo3,lin3goo3,ㄌㄧㄣ˪ㆣㆦ˪,,lingoo,lingoo,ㄌㄧㄣㆣㆦ,,lg,lg,ㄌㆣ,,True,False
-gat-lá,ガラ,True,False,0,False,25,gat-lá,gat4la2,gat4la2,ㆣㄚㆵㄌㄚˋ,,gatla,gatla,ㆣㄚㆵㄌㄚ,,gl,gl,ㆣㄌ,,True,False
-ga̍t-là,ガラ,True,False,0,False,25,ga̍t-là,gat8la3,gat8la3,ㆣㄚㆵ̇ㄌㄚ˪,,gatla,gatla,ㆣㄚㆵㄌㄚ,,gl,gl,ㆣㄌ,,True,False
-ga̍t-lá,ガラ,True,False,0,False,25,ga̍t-lá,gat8la2,gat8la2,ㆣㄚㆵ̇ㄌㄚˋ,,gatla,gatla,ㆣㄚㆵㄌㄚ,,gl,gl,ㆣㄌ,,True,False
 bì-lù,ビール,True,False,0,False,25,bì-lù,bi3lu3,bi3lu3,ㆠㄧ˪ㄌㄨ˪,,bilu,bilu,ㆠㄧㄌㄨ,,bl,bl,ㆠㄌ,,True,False
 lòo-sìr,ロース,True,False,0,False,25,lò͘-sìr,loo3sir3,loo3sir3,ㄌㆦ˪ㄙㆨ˪,,loosir,loosir,ㄌㆦㄙㆨ,,ls,ls,ㄌㄙ,,True,False
 gê-siâu,㤉潲,True,False,0,False,25,gê-siâu,ge5siau5,ge5siau5,ㆣㆤˊㄒㄧㄠˊ,,gesiau,gesiau,ㆣㆤㄒㄧㄠ,,gs,gs,ㆣㄒ,,True,False
@@ -18628,7 +18628,6 @@ tsioh-īng,借用,False,True,0,False,25,chioh-ēng,tsioh4ing7,chioh4eng7,ㄐㄧ�
 tsioh-tuà,借蹛,True,False,0,False,25,chioh-tòa,tsioh4tua3,chioh4toa3,ㄐㄧㄛㆷㄉㄨㄚ˪,,tsiohtua,chiohtoa,ㄐㄧㄛㆷㄉㄨㄚ,,tst,cht,ㄐㄉ,,True,False
 tsioh tsînn,借錢,True,False,0,False,25,chioh chîⁿ,tsioh4tsinn5,chioh4chinn5,ㄐㄧㄛㆷㄐㆪˊ,,tsiohtsinn,chiohchinn,ㄐㄧㄛㆷㄐㆪ,,tsts,chch,ㄐㄐ,,True,False
 khong--ê,倥的,True,False,0,False,25,khong--ê,khong1e5,khong1e5,ㄎㆲㆤˊ,,khonge,khonge,ㄎㆲㆤ,,khe,khe,ㄎㆤ,,True,False
-tshiànn--ê,倩个,True,False,0,False,25,chhiàⁿ--ê,tshiann3e5,chhiann3e5,ㄑㄧㆩ˪ㆤˊ,,tshianne,chhianne,ㄑㄧㆩㆤ,,tshe,chhe,ㄑㆤ,,True,False
 tshiànn--ê,倩的,True,False,0,False,25,chhiàⁿ--ê,tshiann3e5,chhiann3e5,ㄑㄧㆩ˪ㆤˊ,,tshianne,chhianne,ㄑㄧㆩㆤ,,tshe,chhe,ㄑㆤ,,True,False
 lûn-siông,倫常,True,False,0,False,25,lûn-siông,lun5siong5,lun5siong5,ㄌㄨㄣˊㄒㄧㆲˊ,,lunsiong,lunsiong,ㄌㄨㄣㄒㄧㆲ,,ls,ls,ㄌㄒ,,True,False
 ti̍t-pan,值班,True,False,0,False,25,ti̍t-pan,tit8pan1,tit8pan1,ㄉㄧㆵ̇ㄅㄢ,,titpan,titpan,ㄉㄧㆵㄅㄢ,,tp,tp,ㄉㄅ,,True,False
@@ -26180,10 +26179,10 @@ iûnn-muê,楊梅,False,False,32,False,25,iûⁿ-môe,iunn5mue5,iunn5moe5,ㄧㆫ
 iûnn-m̂,楊梅,False,False,199,False,25,iûⁿ-m̂,iunn5m5,iunn5m5,ㄧㆫˊㆬˊ,,iunnm,iunnm,ㄧㆫㆬ,,im,im,ㄧㆬ,,True,False
 seh-khang,楔空,True,False,0,False,25,seh-khang,seh4khang1,seh4khang1,ㄙㆤㆷㄎㄤ,,sehkhang,sehkhang,ㄙㆤㆷㄎㄤ,,skh,skh,ㄙㄎ,,True,False
 seh-phāng,楔縫,True,False,0,False,25,seh-phāng,seh4phang7,seh4phang7,ㄙㆤㆷㄆㄤ˫,,sehphang,sehphang,ㄙㆤㆷㄆㄤ,,sph,sph,ㄙㄆ,,True,False
-kāinn--ê,楗个,True,False,0,False,25,kāiⁿ--ê,kainn7e5,kainn7e5,ㄍㆮ˫ㆤˊ,,kainne,kainne,ㄍㆮㆤ,,ke,ke,ㄍㆤ,,True,False
-kān--ê,楗个,False,False,128,False,25,kān--ê,kan7e5,kan7e5,ㄍㄢ˫ㆤˊ,,kane,kane,ㄍㄢㆤ,,ke,ke,ㄍㆤ,,True,False
-kīng--ê,楗个,False,False,830,False,25,kēng--ê,king7e5,keng7e5,ㄍㄧㄥ˫ㆤˊ,,kinge,kenge,ㄍㄧㄥㆤ,,ke,ke,ㄍㆤ,,True,False
-kǐng--ê,楗个,False,False,1,False,25,kěng--ê,king6e5,keng6e5,ㄍㄧㄥˇㆤˊ,,kinge,kenge,ㄍㄧㄥㆤ,,ke,ke,ㄍㆤ,,True,False
+kāinn--ê,楗的,True,False,0,False,25,kāiⁿ--ê,kainn7e5,kainn7e5,ㄍㆮ˫ㆤˊ,,kainne,kainne,ㄍㆮㆤ,,ke,ke,ㄍㆤ,,True,False
+kān--ê,楗的,False,False,128,False,25,kān--ê,kan7e5,kan7e5,ㄍㄢ˫ㆤˊ,,kane,kane,ㄍㄢㆤ,,ke,ke,ㄍㆤ,,True,False
+kīng--ê,楗的,False,False,830,False,25,kēng--ê,king7e5,keng7e5,ㄍㄧㄥ˫ㆤˊ,,kinge,kenge,ㄍㄧㄥㆤ,,ke,ke,ㄍㆤ,,True,False
+kǐng--ê,楗的,False,False,1,False,25,kěng--ê,king6e5,keng6e5,ㄍㄧㄥˇㆤˊ,,kinge,kenge,ㄍㄧㄥㆤ,,ke,ke,ㄍㆤ,,True,False
 kāinn-khang,楗空,True,False,0,False,25,kāiⁿ-khang,kainn7khang1,kainn7khang1,ㄍㆮ˫ㄎㄤ,,kainnkhang,kainnkhang,ㄍㆮㄎㄤ,,kkh,kkh,ㄍㄎ,,True,False
 kān-khang,楗空,False,False,128,False,25,kān-khang,kan7khang1,kan7khang1,ㄍㄢ˫ㄎㄤ,,kankhang,kankhang,ㄍㄢㄎㄤ,,kkh,kkh,ㄍㄎ,,True,False
 kīng-khang,楗空,False,False,830,False,25,kēng-khang,king7khang1,keng7khang1,ㄍㄧㄥ˫ㄎㄤ,,kingkhang,kengkhang,ㄍㄧㄥㄎㄤ,,kkh,kkh,ㄍㄎ,,True,False
@@ -36953,13 +36952,12 @@ ua-lù-tsuh,,True,False,0,False,16,oa-lù-chuh,ua1lu3tsuh4,oa1lu3chuh4,ㄨㄚㄌ
 ua-sá-bih,,True,False,0,False,16,oa-sá-bih,ua1sa2bih4,oa1sa2bih4,ㄨㄚㄙㄚˋㆠㄧㆷ,,uasabih,oasabih,ㄨㄚㄙㄚㆠㄧㆷ,,usb,osb,ㄨㄙㆠ,,True,False
 ua̋i-siat-tsuh,,True,False,0,False,16,oăi-siat-chuh,uai9siat4tsuh4,oai9siat4chuh4,ㄨㄞˆㄒㄧㄚㆵㄗㄨㆷ,,uaisiattsuh,oaisiatchuh,ㄨㄞㄒㄧㄚㆵㄗㄨㆷ,,usts,osch,ㄨㄒㄗ,,True,False
 gat-lá-iû,gat-lá油,True,False,0,False,16,gat-lá-iû,gat4la2iu5,gat4la2iu5,ㆣㄚㆵㄌㄚˋㄧㄨˊ,,gatlaiu,gatlaiu,ㆣㄚㆵㄌㄚㄧㄨ,,gli,gli,ㆣㄌㄧ,,True,False
+gat-lá-thuànn,ga̍t-la炭,True,False,0,False,16,gat-lá-thòaⁿ,gat4la2thuann3,gat4la2thoann3,ㆣㄚㆵㄌㄚˋㄊㄨㆩ˪,,gatlathuann,gatlathoann,ㆣㄚㆵㄌㄚㄊㄨㆩ,,glth,glth,ㆣㄌㄊ,,True,False
+ga̍t-la-thuànn,ga̍t-la炭,True,False,0,False,16,ga̍t-la-thòaⁿ,gat8la1thuann3,gat8la1thoann3,ㆣㄚㆵ̇ㄌㄚㄊㄨㆩ˪,,gatlathuann,gatlathoann,ㆣㄚㆵㄌㄚㄊㄨㆩ,,glth,glth,ㆣㄌㄊ,,True,False
 lòo-sù-bah,lòo-sù肉,True,False,0,False,16,lò͘-sù-bah,loo3su3bah4,loo3su3bah4,ㄌㆦ˪ㄙㄨ˪ㆠㄚㆷ,,loosubah,loosubah,ㄌㆦㄙㄨㆠㄚㆷ,,lsb,lsb,ㄌㄙㆠ,,True,False
 ló-lí-á,ló-lí仔,True,False,0,False,16,ló-lí-á,lo2li2a2,lo2li2a2,ㄌㄛˋㄌㄧˋㄚˋ,,lolia,lolia,ㄌㄛㄌㄧㄚ,,lla,lla,ㄌㄌㄚ,,True,False
 lóo-sú-bah,lóo-sú肉,True,False,0,False,16,ló͘-sú-bah,loo2su2bah4,loo2su2bah4,ㄌㆦˋㄙㄨˋㆠㄚㆷ,,loosubah,loosubah,ㄌㆦㄙㄨㆠㄚㆷ,,lsb,lsb,ㄌㄙㆠ,,True,False
 phih-pheh-kiò,phih-pheh叫,True,False,0,False,16,phih-pheh-kiò,phih4pheh4kio3,phih4pheh4kio3,ㄆㄧㆷㄆㆤㆷㄍㄧㄛ˪,,phihphehkio,phihphehkio,ㄆㄧㆷㄆㆤㆷㄍㄧㄛ,,phphk,phphk,ㄆㄆㄍ,,True,False
-gat-lá-thuànn,ガラ炭,True,False,0,False,16,gat-lá-thòaⁿ,gat4la2thuann3,gat4la2thoann3,ㆣㄚㆵㄌㄚˋㄊㄨㆩ˪,,gatlathuann,gatlathoann,ㆣㄚㆵㄌㄚㄊㄨㆩ,,glth,glth,ㆣㄌㄊ,,True,False
-ga̍t-la-thuànn,ガラ炭,True,False,0,False,16,ga̍t-la-thòaⁿ,gat8la1thuann3,gat8la1thoann3,ㆣㄚㆵ̇ㄌㄚㄊㄨㆩ˪,,gatlathuann,gatlathoann,ㆣㄚㆵㄌㄚㄊㄨㆩ,,glth,glth,ㆣㄌㄊ,,True,False
-thoo-má-tooh,トマト,True,False,0,False,16,tho͘-má-to͘h,thoo1ma2tooh4,thoo1ma2tooh4,ㄊㆦㄇㄚˋㄉㆦㆷ,,thoomatooh,thoomatooh,ㄊㆦㄇㄚㄉㆦㆷ,,thmt,thmt,ㄊㄇㄉ,,True,False
 ne-kut-tái,ネクタイ,True,False,0,False,16,ne-kut-tái,ne1kut4tai2,ne1kut4tai2,ㄋㆤㄍㄨㆵㄉㄞˋ,,nekuttai,nekuttai,ㄋㆤㄍㄨㆵㄉㄞ,,nkt,nkt,ㄋㄍㄉ,,True,False
 pha-tshìn-kò,パチンコ,True,False,0,False,16,pha-chhìn-kò,pha1tshin3ko3,pha1chhin3ko3,ㄆㄚㄑㄧㄣ˪ㄍㄛ˪,,phatshinko,phachhinko,ㄆㄚㄑㄧㄣㄍㄛ,,phtshk,phchhk,ㄆㄑㄍ,,True,False
 lân kam-tsià,㔂甘蔗,True,False,0,False,16,lân kam-chià,lan5kam1tsia3,lan5kam1chia3,ㄌㄢˊㄍㆰㄐㄧㄚ˪,,lankamtsia,lankamchia,ㄌㄢㄍㆰㄐㄧㄚ,,lkts,lkch,ㄌㄍㄐ,,True,False
@@ -37233,8 +37231,8 @@ hōo-lâng-tsio,予人招,False,False,1022,False,16,hō͘-lâng-chio,hoo7lang5ts
 hōo-n̂g-tsio,予人招,True,False,0,False,16,hō͘-n̂g-chio,hoo7ng5tsio1,hoo7ng5chio1,ㄏㆦ˫ㆭˊㄐㄧㄛ,,hoongtsio,hoongchio,ㄏㆦㆭㄐㄧㄛ,,hngts,hngch,ㄏㆭㄐ,,True,False
 hǒo-lâng-tsio,予人招,True,False,0,False,16,hǒ͘-lâng-chio,hoo6lang5tsio1,hoo6lang5chio1,ㄏㆦˇㄌㄤˊㄐㄧㄛ,,hoolangtsio,hoolangchio,ㄏㆦㄌㄤㄐㄧㄛ,,hlts,hlch,ㄏㄌㄐ,,True,False
 hǒo-n̂g-tsio,予人招,False,False,1,False,16,hǒ͘-n̂g-chio,hoo6ng5tsio1,hoo6ng5chio1,ㄏㆦˇㆭˊㄐㄧㄛ,,hoongtsio,hoongchio,ㄏㆦㆭㄐㄧㄛ,,hngts,hngch,ㄏㆭㄐ,,True,False
-hōo-tsio--ê,予招个,True,False,0,False,16,hō͘-chio--ê,hoo7tsio1e5,hoo7chio1e5,ㄏㆦ˫ㄐㄧㄛㆤˊ,,hootsioe,hoochioe,ㄏㆦㄐㄧㄛㆤ,,htse,hche,ㄏㄐㆤ,,True,False
-hǒo-tsio--ê,予招个,False,False,1,False,16,hǒ͘-chio--ê,hoo6tsio1e5,hoo6chio1e5,ㄏㆦˇㄐㄧㄛㆤˊ,,hootsioe,hoochioe,ㄏㆦㄐㄧㄛㆤ,,htse,hche,ㄏㄐㆤ,,True,False
+hōo-tsio--ê,予招的,True,False,0,False,16,hō͘-chio--ê,hoo7tsio1e5,hoo7chio1e5,ㄏㆦ˫ㄐㄧㄛㆤˊ,,hootsioe,hoochioe,ㄏㆦㄐㄧㄛㆤ,,htse,hche,ㄏㄐㆤ,,True,False
+hǒo-tsio--ê,予招的,False,False,1,False,16,hǒ͘-chio--ê,hoo6tsio1e5,hoo6chio1e5,ㄏㆦˇㄐㄧㄛㆤˊ,,hootsioe,hoochioe,ㄏㆦㄐㄧㄛㆤ,,htse,hche,ㄏㄐㆤ,,True,False
 jī-káu-mê,二九暝,True,False,0,False,16,jī-káu-mê,ji7kau2me5,ji7kau2me5,ㆢㄧ˫ㄍㄠˋㄇㆤˊ,,jikaume,jikaume,ㆢㄧㄍㄠㄇㆤ,,jkm,jkm,ㆢㄍㄇ,,True,False
 jī-káu-mî,二九暝,False,False,455,False,16,jī-káu-mî,ji7kau2mi5,ji7kau2mi5,ㆢㄧ˫ㄍㄠˋㄇㄧˊ,,jikaumi,jikaumi,ㆢㄧㄍㄠㄇㄧ,,jkm,jkm,ㆢㄍㄇ,,True,False
 lī-káu-mê,二九暝,False,False,568,False,16,lī-káu-mê,li7kau2me5,li7kau2me5,ㄌㄧ˫ㄍㄠˋㄇㆤˊ,,likaume,likaume,ㄌㄧㄍㄠㄇㆤ,,lkm,lkm,ㄌㄍㄇ,,True,False
