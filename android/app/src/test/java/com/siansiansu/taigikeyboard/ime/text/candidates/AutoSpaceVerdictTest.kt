@@ -53,4 +53,70 @@ class AutoSpaceVerdictTest {
         }
         assertFalse(joinerReplacesAutoSpace(isEnglishMode = false, syllableSeparator = SyllableSeparator.SPACE))
     }
+
+    // INVARIANT_AUTO_SPACE_SWALLOW_LEADING_HYPHEN (behavioral-invariants.md §23)
+    @Test
+    fun INVARIANT_AUTO_SPACE_SWALLOW_LEADING_HYPHEN_predictionSwallowRequiresVerdictArmNoComposingNoSelectionAndSpace() {
+        assertTrue(
+            shouldSwallowPredictionSpace(
+                swallowsPrecedingAutoSpace = true,
+                isAutoSpaceSwapArmed = true,
+                isComposing = false,
+                hasSelection = false,
+                textBeforeCaret = "tsia̍h ",
+            ),
+        )
+        assertFalse(
+            "engine verdict must be true",
+            shouldSwallowPredictionSpace(
+                swallowsPrecedingAutoSpace = false,
+                isAutoSpaceSwapArmed = true,
+                isComposing = false,
+                hasSelection = false,
+                textBeforeCaret = "tsia̍h ",
+            ),
+        )
+        assertFalse(
+            "auto-space arm and spacing setting must be active",
+            shouldSwallowPredictionSpace(
+                swallowsPrecedingAutoSpace = true,
+                isAutoSpaceSwapArmed = false,
+                isComposing = false,
+                hasSelection = false,
+                textBeforeCaret = "tsia̍h ",
+            ),
+        )
+        assertFalse(
+            "must not swallow when composing is active",
+            shouldSwallowPredictionSpace(
+                swallowsPrecedingAutoSpace = true,
+                isAutoSpaceSwapArmed = true,
+                isComposing = true,
+                hasSelection = false,
+                textBeforeCaret = "tsia̍h ",
+            ),
+        )
+        assertFalse(
+            "must not swallow when text is selected",
+            shouldSwallowPredictionSpace(
+                swallowsPrecedingAutoSpace = true,
+                isAutoSpaceSwapArmed = true,
+                isComposing = false,
+                hasSelection = true,
+                textBeforeCaret = "tsia̍h ",
+            ),
+        )
+        for (before in listOf(null, "", "tsia̍h")) {
+            assertFalse(
+                "must require space before caret: $before",
+                shouldSwallowPredictionSpace(
+                    swallowsPrecedingAutoSpace = true,
+                    isAutoSpaceSwapArmed = true,
+                    isComposing = false,
+                    hasSelection = false,
+                    textBeforeCaret = before,
+                ),
+            )
+        }
+    }
 }

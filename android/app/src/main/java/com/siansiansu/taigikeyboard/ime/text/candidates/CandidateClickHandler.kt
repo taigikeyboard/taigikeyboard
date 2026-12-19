@@ -160,7 +160,26 @@ class CandidateClickHandler(
             return
         }
         logger.debug(TAG) { "[NEXTWORD-CLICK] id=${word.id}, roman='${word.roman}', hanji='${word.hanji}', text='${commit.text}'" }
-        ic.commitText(commit.text, 1)
+        ic.beginBatchEdit()
+        try {
+            if (commit.swallowsPrecedingAutoSpace && taigikeyboard.isAutoSpaceSwapArmed && !manager.isComposing()) {
+                val hasSelection = !ic.getSelectedText(0).isNullOrEmpty()
+                val textBeforeCaret = if (hasSelection) null else ic.getTextBeforeCursor(1, 0)?.toString()
+                if (shouldSwallowPredictionSpace(
+                        swallowsPrecedingAutoSpace = true,
+                        isAutoSpaceSwapArmed = true,
+                        isComposing = false,
+                        hasSelection = hasSelection,
+                        textBeforeCaret = textBeforeCaret,
+                    )
+                ) {
+                    ic.deleteSurroundingText(1, 0)
+                }
+            }
+            ic.commitText(commit.text, 1)
+        } finally {
+            ic.endBatchEdit()
+        }
         manager.reset(ic)
         appendAutoSpace(taigikeyboard, ic, commit.earnsAutoSpace && taigikeyboard.isCandidateSpacingOn)
         // NextWord learns the canonical reading, not the rendered `roman` (the
@@ -317,6 +336,29 @@ internal fun predictionPick(word: TaigiWord): PredictionPick =
         canonicalTl = word.additionalInfo[TaigiWord.MetadataKeys.CANONICAL_TL] ?: "",
         canonicalText = word.additionalInfo[TaigiWord.MetadataKeys.DISPLAY_TEXT] ?: "",
     )
+
+// CROSS-PLATFORM INVARIANT — mirrors ios/Sources/TaigiKeyboard/Actions/ActionHandler+Suggestions.swift
+// `shouldSwallowPredictionSpace`. Drift causes silent divergence.
+
+/**
+ * Whether a NextWord prediction tap should swallow the auto-inserted space
+ * immediately before the caret (`INVARIANT_AUTO_SPACE_SWALLOW_LEADING_HYPHEN`):
+ * requires the engine verdict ([swallowsPrecedingAutoSpace]), the armed
+ * provenance + live spacing switch, no active composition, a collapsed caret,
+ * and a space immediately before it.
+ */
+internal fun shouldSwallowPredictionSpace(
+    swallowsPrecedingAutoSpace: Boolean,
+    isAutoSpaceSwapArmed: Boolean,
+    isComposing: Boolean,
+    hasSelection: Boolean,
+    textBeforeCaret: String?,
+): Boolean =
+    swallowsPrecedingAutoSpace &&
+        isAutoSpaceSwapArmed &&
+        !isComposing &&
+        !hasSelection &&
+        textBeforeCaret?.endsWith(" ") == true
 
 // CROSS-PLATFORM INVARIANT — mirrors ios/Sources/TaigiKeyboard/Actions/ActionHandler+Suggestions.swift
 // `shouldAppendAutoSpace`. Drift causes silent divergence (one platform spacing after a

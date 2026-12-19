@@ -53,6 +53,20 @@ extension ActionHandler {
             )
             return
         }
+        if commit.swallowsPrecedingAutoSpace, isAutoSpaceSwapArmed, !hostText.hasMarkedText {
+            let proxy = controllerContext.textDocumentProxy
+            let hasSelection = !(proxy.selectedText ?? "").isEmpty
+            let textBeforeCaret = hasSelection ? nil : proxy.documentContextBeforeInput
+            if Self.shouldSwallowPredictionSpace(
+                swallowsPrecedingAutoSpace: true,
+                isAutoSpaceSwapArmed: true,
+                hasMarkedText: false,
+                hasSelection: hasSelection,
+                textBeforeCaret: textBeforeCaret,
+            ) {
+                hostText.deleteBackward()
+            }
+        }
         hostText.insert(commit.text)
         logger.debug("[SELECT] prediction script=\(pick.script) textToCommit='\(commit.text)'")
         appendAutoSpace(ifEarned: commit.earnsAutoSpace && isCandidateSpacingOn)
@@ -118,6 +132,27 @@ extension ActionHandler {
             canonicalTl: info["canonicalTl"] ?? "",
             canonicalText: info["displayText"] ?? "",
         )
+    }
+
+    /// Whether a NextWord prediction tap should swallow the auto-inserted space
+    /// immediately before the caret (`INVARIANT_AUTO_SPACE_SWALLOW_LEADING_HYPHEN`):
+    /// requires the engine verdict (`swallowsPrecedingAutoSpace`), the armed
+    /// provenance + live spacing switch, no marked text, a collapsed caret, and
+    /// a space immediately before it.
+    // CROSS-PLATFORM INVARIANT — mirrors android/.../candidates/CandidateClickHandler.kt
+    // `shouldSwallowPredictionSpace`. Drift causes silent divergence.
+    static func shouldSwallowPredictionSpace(
+        swallowsPrecedingAutoSpace: Bool,
+        isAutoSpaceSwapArmed: Bool,
+        hasMarkedText: Bool,
+        hasSelection: Bool,
+        textBeforeCaret: String?,
+    ) -> Bool {
+        swallowsPrecedingAutoSpace
+            && isAutoSpaceSwapArmed
+            && !hasMarkedText
+            && !hasSelection
+            && textBeforeCaret?.last == " "
     }
 
     /// Whether an English-word pick takes the trailing auto-space: the setting

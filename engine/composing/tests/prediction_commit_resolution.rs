@@ -285,3 +285,39 @@ fn a_prediction_tap_on_a_new_generation_resets_the_composition_first() {
     assert_eq!(applied.response.commit, Some(written(TL, true, true)));
     assert!(!applied.response.is_composing);
 }
+
+// INVARIANT_AUTO_SPACE_SWALLOW_LEADING_HYPHEN (behavioral-invariants.md §23)
+#[test]
+fn a_prediction_tap_swallows_preceding_space_iff_document_text_starts_with_hyphen() {
+    use CandidateDisplayMode::SideBySide;
+    use CommitScript::Lead;
+
+    let roman_led = config(false, false, SideBySide);
+    let hanji_led = config(true, false, SideBySide);
+    let tps = AppConfig {
+        input_mode: "tps".into(),
+        ..config(false, false, SideBySide)
+    };
+
+    for (roman, hanji, canonical_text, cfg, expected_text, expected_swallow) in [
+        ("--ah", "", "--ah", &roman_led, "--ah", true),
+        ("-siann", "", "-siann", &roman_led, "-siann", true),
+        ("--tńg-khì", "--轉-去", "轉去", &hanji_led, "--轉-去", true),
+        (TL, HANJI, HANJI, &roman_led, TL, false),
+        (TL, HANJI, HANJI, &hanji_led, HANJI, false),
+        ("·ah", "", "·ah", &roman_led, "·ah", false),
+        ("--ah", "", "--ah", &tps, "\u{02d9}ㄚㆷ", false),
+    ] {
+        let applied = send(
+            &EngineHandle::new(),
+            tap_shown(Lead, roman, hanji, canonical_text),
+            cfg,
+        );
+        let commit = applied.response.commit.expect("prediction commit");
+        assert_eq!(commit.document_text, expected_text, "{roman:?} {hanji:?}");
+        assert_eq!(
+            commit.swallows_preceding_auto_space, expected_swallow,
+            "{roman:?} {hanji:?}"
+        );
+    }
+}

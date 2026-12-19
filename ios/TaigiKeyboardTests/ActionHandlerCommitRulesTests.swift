@@ -79,6 +79,71 @@ final class ActionHandlerCommitRulesTests: XCTestCase {
         XCTAssertFalse(ActionHandler.joinerReplacesAutoSpace(isEnglishMode: false, syllableSeparator: .space))
     }
 
+    // INVARIANT_AUTO_SPACE_SWALLOW_LEADING_HYPHEN (behavioral-invariants.md §23)
+    func testINVARIANT_AUTO_SPACE_SWALLOW_LEADING_HYPHEN_predictionSwallowRequiresVerdictArmNoMarkedTextNoSelectionAndSpace() {
+        XCTAssertTrue(
+            ActionHandler.shouldSwallowPredictionSpace(
+                swallowsPrecedingAutoSpace: true,
+                isAutoSpaceSwapArmed: true,
+                hasMarkedText: false,
+                hasSelection: false,
+                textBeforeCaret: "tsia̍h ",
+            ),
+        )
+        XCTAssertFalse(
+            ActionHandler.shouldSwallowPredictionSpace(
+                swallowsPrecedingAutoSpace: false,
+                isAutoSpaceSwapArmed: true,
+                hasMarkedText: false,
+                hasSelection: false,
+                textBeforeCaret: "tsia̍h ",
+            ),
+            "engine verdict must be true",
+        )
+        XCTAssertFalse(
+            ActionHandler.shouldSwallowPredictionSpace(
+                swallowsPrecedingAutoSpace: true,
+                isAutoSpaceSwapArmed: false,
+                hasMarkedText: false,
+                hasSelection: false,
+                textBeforeCaret: "tsia̍h ",
+            ),
+            "auto-space arm and spacing setting must be active",
+        )
+        XCTAssertFalse(
+            ActionHandler.shouldSwallowPredictionSpace(
+                swallowsPrecedingAutoSpace: true,
+                isAutoSpaceSwapArmed: true,
+                hasMarkedText: true,
+                hasSelection: false,
+                textBeforeCaret: "tsia̍h ",
+            ),
+            "must not swallow when marked text is active",
+        )
+        XCTAssertFalse(
+            ActionHandler.shouldSwallowPredictionSpace(
+                swallowsPrecedingAutoSpace: true,
+                isAutoSpaceSwapArmed: true,
+                hasMarkedText: false,
+                hasSelection: true,
+                textBeforeCaret: "tsia̍h ",
+            ),
+            "must not swallow when text is selected",
+        )
+        for before in [nil, "", "tsia̍h"] {
+            XCTAssertFalse(
+                ActionHandler.shouldSwallowPredictionSpace(
+                    swallowsPrecedingAutoSpace: true,
+                    isAutoSpaceSwapArmed: true,
+                    hasMarkedText: false,
+                    hasSelection: false,
+                    textBeforeCaret: before,
+                ),
+                "must require space before caret: \(String(describing: before))",
+            )
+        }
+    }
+
     // MARK: - Helpers
 
     private func markedCell(_ marker: String, text: String) -> AutocompleteSuggestion {

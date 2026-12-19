@@ -253,12 +253,14 @@ data class PredictionPick(
 
 /**
  * What a prediction tap writes into the document, as the engine resolved
- * it. [earnsAutoSpace] is the engine's §23 verdict; the live spacing gate
+ * it. [earnsAutoSpace] is the engine's §23 verdict; [swallowsPrecedingAutoSpace]
+ * is true when the resolved text starts with ASCII `-`; the live spacing gate
  * is the caller's.
  */
 data class PredictionCommit(
     val text: String,
     val earnsAutoSpace: Boolean,
+    val swallowsPrecedingAutoSpace: Boolean = false,
 )
 
 // endregion
@@ -550,7 +552,11 @@ fun RustEngineBridge.composingCommitPrediction(
     ) ?: return null
     val outcome = ContinuousCommitOutcome.from(payload.commit)
     if (outcome !is ContinuousCommitOutcome.Finalized) return null
-    return PredictionCommit(text = payload.commit.documentText, earnsAutoSpace = outcome.earnsAutoSpace)
+    return PredictionCommit(
+        text = payload.commit.documentText,
+        earnsAutoSpace = outcome.earnsAutoSpace,
+        swallowsPrecedingAutoSpace = outcome.swallowsPrecedingAutoSpace,
+    )
 }
 
 // endregion

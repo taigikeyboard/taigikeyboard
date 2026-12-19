@@ -252,6 +252,41 @@ final class RustEngineBridgeContinuousTests: XCTestCase {
             .finalized(earnsAutoSpace: true, swallowsPrecedingAutoSpace: true),
         )
 
+        // NextWord prediction tap swallows iff committed document text starts with `-`.
+        XCTAssertEqual(
+            RustEngineBridge.composingCommitPrediction(
+                RustEngineBridge.PredictionPick(script: .lead, roman: "--ah", hanji: "", canonicalTl: "--ah", canonicalText: "--ah"),
+                settings: settings,
+                generation: envelopeGen,
+            ),
+            RustEngineBridge.PredictionCommit(text: "--ah", earnsAutoSpace: true, swallowsPrecedingAutoSpace: true),
+        )
+        let hanjiFirst = StubEngineSettings(isHanjiFirst: true)
+        XCTAssertEqual(
+            RustEngineBridge.composingCommitPrediction(
+                RustEngineBridge.PredictionPick(script: .lead, roman: "--tńg-khì", hanji: "--轉-去", canonicalTl: "tńg-khì", canonicalText: "轉去"),
+                settings: hanjiFirst,
+                generation: envelopeGen,
+            ),
+            RustEngineBridge.PredictionCommit(text: "--轉-去", earnsAutoSpace: false, swallowsPrecedingAutoSpace: true),
+        )
+        XCTAssertEqual(
+            RustEngineBridge.composingCommitPrediction(
+                RustEngineBridge.PredictionPick(script: .lead, roman: "tâi-gí", hanji: "台語", canonicalTl: "tâi-gí", canonicalText: "台語"),
+                settings: settings,
+                generation: envelopeGen,
+            ),
+            RustEngineBridge.PredictionCommit(text: "tâi-gí", earnsAutoSpace: true, swallowsPrecedingAutoSpace: false),
+        )
+        XCTAssertEqual(
+            RustEngineBridge.composingCommitPrediction(
+                RustEngineBridge.PredictionPick(script: .lead, roman: "·ah", hanji: "", canonicalTl: "--ah", canonicalText: "·ah"),
+                settings: settings,
+                generation: envelopeGen,
+            ),
+            RustEngineBridge.PredictionCommit(text: "·ah", earnsAutoSpace: true, swallowsPrecedingAutoSpace: false),
+        )
+
         // TPS: standalone `-` swallows; TPS Hanji-less `·ah` -> `˙ㄚㆷ` keeps preceding space.
         let tps = StubEngineSettings(inputMode: .tps)
         XCTAssertEqual(commitRaw("-", tps), .finalized(earnsAutoSpace: false, swallowsPrecedingAutoSpace: true))
