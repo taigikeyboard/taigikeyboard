@@ -112,6 +112,20 @@ test("the drawer's values stay readable at a large text size", async ({
       )
       .toEqual([]);
   }
+  // Only a select stacks: a switch or a key stays beside its label.
+  const stacked = await page.evaluate(() =>
+    [...document.querySelectorAll(".setting:not([hidden], :has(> select))")]
+      .filter((row) => {
+        const label = /** @type {Element} */ (row.firstElementChild);
+        const control = /** @type {Element} */ (row.lastElementChild);
+        return (
+          control.getBoundingClientRect().top >=
+          label.getBoundingClientRect().bottom
+        );
+      })
+      .map((row) => row.textContent?.trim()),
+  );
+  expect(stacked).toEqual([]);
 });
 
 test("every section starts folded and unfolds on a click", async ({ page }) => {

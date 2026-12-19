@@ -379,9 +379,11 @@ summary:focus-visible {
 }
 
 /* A sidebar narrow for its text size (a phone at a large text size) stacks a
-   value under its label, at the row's end, rather than squeeze either. */
+   value under its label, at the row's end, rather than squeeze either. The
+   query matches every row, and the rule after it keeps the others on one line:
+   when only the select rows match, Firefox leaves some of them unwrapped. */
 @container sidebar (max-width: 13em) {
-  .setting:has(> select) {
+  .setting {
     flex-wrap: wrap;
     row-gap: 0;
   }
@@ -390,6 +392,10 @@ summary:focus-visible {
     max-width: 100%;
     margin-left: auto;
   }
+}
+
+.setting:not(:has(> select)) {
+  flex-wrap: nowrap;
 }
 
 .setting select:hover:not(:disabled) {
