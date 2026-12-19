@@ -574,8 +574,8 @@ fn leading_hyphen_final_commit_swallows_once_and_respects_separator() {
     assert!(commit.earns_auto_space);
     assert_eq!(commit_text(&applied.response).as_deref(), Some("--ah"));
 
-    // Partial nail of `--tng` before `khi`: preedit advertises `opens_with_hyphen = true`,
-    // the intermediate nail does NOT swallow, and finalizing the last segment DOES swallow once.
+    // Partial nail of `--tng` before `khi`: the intermediate nail does NOT swallow,
+    // and finalizing the last segment DOES swallow once (whole committed text `--tńg-khì` starts with `-`).
     let handle = continuous("--tngkhi", 2, &config);
     let nailed = send(
         &handle,
@@ -586,7 +586,6 @@ fn leading_hyphen_final_commit_swallows_once_and_respects_separator() {
     let nailed_commit = nailed.response.commit.unwrap();
     assert_eq!(nailed_commit.outcome(), CommitOutcome::Nailed);
     assert!(!nailed_commit.swallows_preceding_auto_space);
-    assert!(nailed.response.preedit.unwrap().opens_with_hyphen);
 
     let finalized = send(
         &handle,
@@ -598,6 +597,93 @@ fn leading_hyphen_final_commit_swallows_once_and_respects_separator() {
     assert_eq!(finalized_commit.outcome(), CommitOutcome::Finalized);
     assert!(finalized_commit.swallows_preceding_auto_space);
     assert!(finalized_commit.earns_auto_space);
+
+    // Untyped leading hyphens: candidate picks starting with `--` swallow even when
+    // the raw buffer had no leading `-` (both roman and Hanji, and partial nails).
+    let handle = continuous("ah", 10, &config);
+    let untyped_ah = send(
+        &handle,
+        10,
+        pick(CommitScript::Lead, "--ah", Option::None, "--ah", 2),
+        &config,
+    )
+    .response
+    .commit
+    .unwrap();
+    assert!(untyped_ah.swallows_preceding_auto_space);
+    assert!(untyped_ah.earns_auto_space);
+
+    let hanji_cfg = AppConfig {
+        is_hanji_first: true,
+        ..config_tl()
+    };
+    let handle = continuous("tngkhi", 11, &hanji_cfg);
+    let untyped_hanji = send(
+        &handle,
+        11,
+        pick(
+            CommitScript::Lead,
+            "--tńg-khì",
+            Some("--轉-去"),
+            "tńg-khì",
+            6,
+        ),
+        &hanji_cfg,
+    )
+    .response
+    .commit
+    .unwrap();
+    assert!(untyped_hanji.swallows_preceding_auto_space);
+    assert!(!untyped_hanji.earns_auto_space);
+
+    let handle = continuous("tngkhi", 12, &config);
+    let untyped_nailed = send(
+        &handle,
+        12,
+        pick(CommitScript::Lead, "--tńg", Some("--轉"), "tńg", 3),
+        &config,
+    )
+    .response
+    .commit
+    .unwrap();
+    assert_eq!(untyped_nailed.outcome(), CommitOutcome::Nailed);
+    assert!(!untyped_nailed.swallows_preceding_auto_space);
+    let untyped_final = send(
+        &handle,
+        12,
+        pick(CommitScript::Lead, "khì", Some("去"), "khì", 3),
+        &config,
+    )
+    .response
+    .commit
+    .unwrap();
+    assert_eq!(untyped_final.outcome(), CommitOutcome::Finalized);
+    assert!(untyped_final.swallows_preceding_auto_space);
+
+    // Multi-segment composition whose first segment does NOT open with `-` must NOT
+    // swallow when only the final segment opens with `--`.
+    let handle = continuous("tsiahah", 13, &config);
+    let seg0 = send(
+        &handle,
+        13,
+        pick(CommitScript::Lead, "tsia̍h", Some("食"), "tsia̍h", 5),
+        &config,
+    )
+    .response
+    .commit
+    .unwrap();
+    assert_eq!(seg0.outcome(), CommitOutcome::Nailed);
+    let seg1 = send(
+        &handle,
+        13,
+        pick(CommitScript::Lead, "--ah", Option::None, "--ah", 2),
+        &config,
+    )
+    .response
+    .commit
+    .unwrap();
+    assert_eq!(seg1.outcome(), CommitOutcome::Finalized);
+    assert!(!seg1.swallows_preceding_auto_space);
 
     // Romanization-led pick vs Hanji pick (with or without `khinsiann_in_hanji`), and brackets.
     for hanji_first in [false, true] {
@@ -629,17 +715,11 @@ fn leading_hyphen_final_commit_swallows_once_and_respects_separator() {
     // Deleting the leading hyphen before committing keeps the preceding space.
     let mut engine = composing::Engine::new();
     engine.apply(Intent::Start { text: "-ah".into() }, &config);
-    assert!(
-        engine
-            .apply(
-                Intent::MoveCaret {
-                    direction: Some(composing::api::CaretDirection::Start)
-                },
-                &config
-            )
-            .preedit
-            .unwrap()
-            .opens_with_hyphen
+    engine.apply(
+        Intent::MoveCaret {
+            direction: Some(composing::api::CaretDirection::Start),
+        },
+        &config,
     );
     // Advance past '-' and delete it.
     engine.apply(
@@ -648,8 +728,7 @@ fn leading_hyphen_final_commit_swallows_once_and_respects_separator() {
         },
         &config,
     );
-    let after_delete = engine.apply(Intent::DeleteBackward, &config);
-    assert!(!after_delete.preedit.unwrap().opens_with_hyphen);
+    engine.apply(Intent::DeleteBackward, &config);
     let raw_commit = engine.apply(Intent::CommitRaw, &config);
     assert!(!raw_commit.commit.unwrap().swallows_preceding_auto_space);
 
@@ -665,9 +744,9 @@ fn leading_hyphen_final_commit_swallows_once_and_respects_separator() {
     // SyllableSeparator interaction for rendered candidate picks vs CommitRaw.
     for (sep, picked_roman, expected_swallow) in [
         (Hyphen, "--ah", true),
-        (None, "·ah", true),
+        (None, "·ah", false),
         (Space, "·ah", false),
-        (None, "siánn", true),
+        (None, "siánn", false),
         (Space, "siánn", false),
     ] {
         let cfg = AppConfig {

@@ -377,7 +377,6 @@ fn owner_reply(handled: bool, effects: Vec<Effect>, manager: &ComposingManager) 
         handled,
         effects,
         is_composing,
-        composition_opens_with_hyphen: is_composing && manager.composition_opens_with_hyphen(),
     }
 }
 
@@ -1156,30 +1155,56 @@ mod tests {
 
     // INVARIANT_AUTO_SPACE_SWALLOW_LEADING_HYPHEN (behavioral-invariants.md §23)
     #[test]
-    fn leading_hyphen_compositions_advertise_flag_and_swallow_when_panel_arms() {
+    fn leading_hyphen_compositions_swallow_when_panel_arms_and_non_hyphen_keeps_space() {
         let (_engine, shell) = engine_shell();
         let typist = Typist::activated(shell, auto_space());
-
-        // Plain word does not advertise `composition_opens_with_hyphen`.
-        let h = typist.key(typed("h"), no_list());
-        assert!(h.is_composing && !h.composition_opens_with_hyphen);
-        assert!(!typist.cancel().composition_opens_with_hyphen);
-
-        // Leading hyphen composition advertises `composition_opens_with_hyphen`.
-        for ch in ["-", "-", "a", "h"] {
-            let reply = typist.key(typed(ch), no_list());
-            assert!(reply.is_composing);
-            assert!(reply.composition_opens_with_hyphen, "{ch}");
-        }
         let swappable = PanelState {
             swap_available: true,
             ..no_list()
         };
+
+        // Non-hyphen raw commit does NOT swallow even when `panel.swap_available` is true.
+        typist.type_text("h");
+        let plain_reply = typist.key(chord("\r", SHIFT, Some(CARRIAGE_RETURN)), swappable.clone());
+        assert!(!plain_reply.is_composing);
+        assert_eq!(
+            effects(&plain_reply),
+            vec![insert("h"), closed(), insert(" "), arm()]
+        );
+
+        // Leading hyphen composition `--ah` swallows when `panel.swap_available` is true.
+        typist.type_text("--ah");
         let commit_reply = typist.key(chord("\r", SHIFT, Some(CARRIAGE_RETURN)), swappable.clone());
         assert!(!commit_reply.is_composing);
-        assert!(!commit_reply.composition_opens_with_hyphen);
         assert_eq!(
             effects(&commit_reply),
+            vec![
+                cleared(),
+                effect::Effect::SwapPrecedingSpace(proto::SwapPrecedingSpace {
+                    replacement: "--ah".to_owned(),
+                }),
+                closed(),
+                insert(" "),
+                arm(),
+            ]
+        );
+
+        // Untyped-hyphen candidate pick (`ah` picking `--ah`) swallows when `panel.swap_available` is true.
+        let cells = shown_list(&typist.type_text("ah")).cells;
+        let idx = cells
+            .iter()
+            .position(|cell| cell.text == "--ah" || cell.annotation.as_deref() == Some("--ah"))
+            .expect("fixture should list --ah for raw `ah`");
+        let pick_reply = typist.key(
+            chord("\r", 0, Some(CARRIAGE_RETURN)),
+            PanelState {
+                swap_available: true,
+                ..list(Some(idx as u32))
+            },
+        );
+        assert!(!pick_reply.is_composing);
+        assert_eq!(
+            effects(&pick_reply),
             vec![
                 cleared(),
                 effect::Effect::SwapPrecedingSpace(proto::SwapPrecedingSpace {

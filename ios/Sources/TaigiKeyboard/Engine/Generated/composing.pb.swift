@@ -773,13 +773,12 @@ public nonisolated struct Taigi_Engine_CommitResolution: Sendable {
   /// `CommitResolution`.
   public var taughtNextWord: Bool = false
 
-  /// True when FINALIZED from a composition whose first raw segment opened
-  /// with `-` and whose committed document text attaches directly to the
-  /// preceding word (§21/§23): platforms with an active composition-scoped
+  /// True when FINALIZED and the committed document text starts with ASCII `-`
+  /// (`-`, `--`, `-siann`, `--ah`, `--轉-去`, `--tńg-khì`, etc.; §23), for both
+  /// composition commits and NextWord predictions: platforms with an active
   /// auto-space arm swallow the preceding auto-inserted space once on finalize.
-  /// False under SyllableSeparator=Space when the rendered leading separator
-  /// already uses spaces (e.g. `·ah` / `siann`), and for TPS Bopomofo (`˙ㄚㆷ`),
-  /// while literal `-`-prefixed outputs (`--ah`, `--轉-去`, `-`) stay true.
+  /// False for text that does not start with `-` (e.g. `·ah` / `siánn` under
+  /// SyllableSeparator=Space/None, or TPS Bopomofo `˙ㄚㆷ`).
   public var swallowsPrecedingAutoSpace: Bool = false
 
   public var unknownFields = SwiftProtobuf.UnknownStorage()
@@ -1015,11 +1014,6 @@ public nonisolated struct Taigi_Engine_ComposingResponse: Sendable {
     /// Equals the UTF-16 length of `display_text` unless a desktop moved the
     /// caret (`MoveCaret`). Idle → 0.
     public var caretUtf16: UInt32 = 0
-
-    /// True when the composition's first raw segment starts with ASCII `-`
-    /// (`-`, `--`, `---`, idle `f` when `f_types_hyphen` is on, or TPS `=`).
-    /// False when Idle or once the user edits away the leading `-`.
-    public var opensWithHyphen: Bool = false
 
     public var unknownFields = SwiftProtobuf.UnknownStorage()
 
@@ -2415,7 +2409,7 @@ nonisolated extension Taigi_Engine_ComposingResponse: SwiftProtobuf.Message, Swi
 
 nonisolated extension Taigi_Engine_ComposingResponse.Preedit: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = Taigi_Engine_ComposingResponse.protoMessageName + ".Preedit"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}raw_input\0\u{3}display_text\0\u{3}caret_utf16\0\u{3}opens_with_hyphen\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}raw_input\0\u{3}display_text\0\u{3}caret_utf16\0\u{b}opens_with_hyphen\0\u{c}\u{4}\u{1}")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -2426,7 +2420,6 @@ nonisolated extension Taigi_Engine_ComposingResponse.Preedit: SwiftProtobuf.Mess
       case 1: try { try decoder.decodeSingularStringField(value: &self.rawInput) }()
       case 2: try { try decoder.decodeSingularStringField(value: &self.displayText) }()
       case 3: try { try decoder.decodeSingularUInt32Field(value: &self.caretUtf16) }()
-      case 4: try { try decoder.decodeSingularBoolField(value: &self.opensWithHyphen) }()
       default: break
       }
     }
@@ -2442,9 +2435,6 @@ nonisolated extension Taigi_Engine_ComposingResponse.Preedit: SwiftProtobuf.Mess
     if self.caretUtf16 != 0 {
       try visitor.visitSingularUInt32Field(value: self.caretUtf16, fieldNumber: 3)
     }
-    if self.opensWithHyphen != false {
-      try visitor.visitSingularBoolField(value: self.opensWithHyphen, fieldNumber: 4)
-    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -2452,7 +2442,6 @@ nonisolated extension Taigi_Engine_ComposingResponse.Preedit: SwiftProtobuf.Mess
     if lhs.rawInput != rhs.rawInput {return false}
     if lhs.displayText != rhs.displayText {return false}
     if lhs.caretUtf16 != rhs.caretUtf16 {return false}
-    if lhs.opensWithHyphen != rhs.opensWithHyphen {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

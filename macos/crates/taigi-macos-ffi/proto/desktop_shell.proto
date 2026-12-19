@@ -296,10 +296,11 @@ message SessionReply {
   repeated Effect effects = 3;
   // The session owns the engine and a composition is running.
   bool is_composing = 4;
-  // True when `is_composing` and the open composition's first raw segment
-  // starts with ASCII `-` (`Preedit.opens_with_hyphen`), so Swift only checks
-  // the client before a committing key mid-composition.
-  bool composition_opens_with_hyphen = 5;
+  // Tag 5 was `composition_opens_with_hyphen` — removed once preceding
+  // auto-space swallowing depends solely on whether the committed text
+  // starts with `-`.
+  reserved 5;
+  reserved "composition_opens_with_hyphen";
 }
 
 message Effect {

@@ -32,8 +32,8 @@ use crate::api::{
     EngineState, Intent, ListedAbbreviations, ListingBasis, NailedSegment, Phase, Usage,
 };
 use crate::commit_text::{
-    commit_resolution, composition_opens_with_hyphen, finalized_composition_resolution,
-    resolve_commit_text, should_swallow_preceding_space,
+    commit_resolution, finalized_composition_resolution, resolve_commit_text,
+    should_swallow_preceding_space,
 };
 use crate::conversion::{next_raw_span, PreviousTail, WordListStart};
 use crate::derived::{
@@ -439,12 +439,10 @@ fn phase_preedit(phase: &Phase, config: &AppConfig) -> Preedit {
     let caret_in_tail =
         converted_caret.unwrap_or_else(|| display_caret_utf16(raw, tail, *caret, config));
     let caret_utf16 = prefix.encode_utf16().count() + caret_in_tail;
-    let opens_with_hyphen = composition_opens_with_hyphen(nailed, raw);
     Preedit {
         raw_input: raw.clone(),
         display_text: display,
         caret_utf16: caret_utf16 as u32,
-        opens_with_hyphen,
     }
 }
 
@@ -823,7 +821,6 @@ fn commit_raw_continuous(
     // mode-independent, v3.5.8 Phase 9 Bug 1 Option A / decision b). Every
     // nailed segment before it rides along as `preceding` — the only place
     // NextWord learns a nailed segment (behavioral-invariants §40).
-    let opens_with_hyphen = composition_opens_with_hyphen(&nailed, &raw);
     let terminal_nextword = if !raw.is_empty() {
         // §41 — both fields drop the separator marker. `text` is the tail's
         // learning text (§34: the literal candidate's key, not its permissive
@@ -847,13 +844,7 @@ fn commit_raw_continuous(
         // empty raw implies a nailed segment exists).
         next_word_nailed_terminal(&nailed)
     };
-    finalize_composition(
-        state,
-        combined,
-        opens_with_hyphen,
-        terminal_nextword,
-        config,
-    )
+    finalize_composition(state, combined, terminal_nextword, config)
 }
 
 /// `Intent::CommitPreeditThenInsertExternal` from Idle — a plain insert
@@ -1103,11 +1094,10 @@ fn finalize(state: &mut EngineState, text: String, terminal: Effect) -> Composin
 fn finalize_composition(
     state: &mut EngineState,
     text: String,
-    opens_with_hyphen: bool,
     terminal: Effect,
     config: &AppConfig,
 ) -> ComposingResponse {
-    let resolution = finalized_composition_resolution(text.clone(), opens_with_hyphen, config);
+    let resolution = finalized_composition_resolution(text.clone(), config);
     let mut response = finalize(state, text, terminal);
     response.commit = Some(resolution);
     response
@@ -1229,7 +1219,6 @@ fn commit_as_shown(state: &mut EngineState, config: &AppConfig) -> Applied {
     if text.is_empty() {
         return noop(state, config).into();
     }
-    let opens_with_hyphen = composition_opens_with_hyphen(nailed, raw);
     let (terminal, composition) = if raw.is_empty() {
         (
             next_word_nailed_terminal(nailed),
@@ -1239,7 +1228,7 @@ fn commit_as_shown(state: &mut EngineState, config: &AppConfig) -> Applied {
         (next_word_clear_for_new_composing(), None)
     };
     Applied {
-        response: finalize_composition(state, text, opens_with_hyphen, terminal, config),
+        response: finalize_composition(state, text, terminal, config),
         learning: ComposingLearning {
             composition,
             usage: None,
@@ -1320,10 +1309,6 @@ fn commit_continuous(
         hanji: hanji.as_ref().map(|_| pick.canonical_text.clone()),
         abbreviation,
     };
-    let opens_with_hyphen = match &state.phase {
-        Phase::Continuous { raw, nailed, .. } => composition_opens_with_hyphen(nailed, raw),
-        Phase::Idle => false,
-    };
     let word_list_start = ListingBasis::start_of(&state.phase, config);
     let (mut applied, outcome) = match word_list_start {
         Some(WordListStart::InTail(start)) => nail_pick_keeping_composition(
@@ -1366,8 +1351,7 @@ fn commit_continuous(
                 _ => None,
             })
             .unwrap_or(&resolution.document_text);
-        resolution.swallows_preceding_auto_space =
-            should_swallow_preceding_space(opens_with_hyphen, finalized_text, config);
+        resolution.swallows_preceding_auto_space = should_swallow_preceding_space(finalized_text);
     }
     applied.response.commit = Some(resolution);
     applied
@@ -1387,17 +1371,16 @@ fn confirm_composition_then_insert(
     frequency: Frequency<'_>,
     listed: Option<&ListedAbbreviations>,
 ) -> Applied {
-    let Phase::Continuous { raw, nailed, .. } = &state.phase else {
+    if !matches!(state.phase, Phase::Continuous { .. }) {
         let mut response = noop(state, config);
         response.commit = Some(commit_resolution(CommitOutcome::Ignored, None));
         return response.into();
-    };
+    }
     if text.is_empty() {
         let mut response = noop(state, config);
         response.commit = Some(commit_resolution(CommitOutcome::Ignored, None));
         return response.into();
     }
-    let opens_with_hyphen = composition_opens_with_hyphen(nailed, raw);
     let mut applied = if let Some(candidate) = candidate {
         let pick = SegmentPick {
             canonical_text: candidate.canonical_text,
@@ -1434,7 +1417,7 @@ fn confirm_composition_then_insert(
             &committed,
             auto_space_enabled && !config.is_tps_layout(),
         );
-        let mut resolution = finalized_composition_resolution(committed, opens_with_hyphen, config);
+        let mut resolution = finalized_composition_resolution(committed, config);
         resolution.leaves_trailing_auto_space = insert.leaves_trailing_auto_space;
         // A TPS pick can leave the composition all nailed with no raw tail.
         // Use normal confirmation learning: only fully picked compositions

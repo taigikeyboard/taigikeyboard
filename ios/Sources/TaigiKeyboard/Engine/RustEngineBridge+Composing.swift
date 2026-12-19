@@ -221,11 +221,23 @@ public extension RustEngineBridge {
     }
 
     /// What a prediction tap writes into the document, as the engine resolved
-    /// it. `earnsAutoSpace` is the engine's §23 verdict; the live spacing gate
-    /// is the caller's.
+    /// it. `earnsAutoSpace` is the engine's §23 verdict; `swallowsPrecedingAutoSpace`
+    /// is true when the resolved text starts with ASCII `-`; the live spacing
+    /// gate is the caller's.
     struct PredictionCommit: Equatable {
         public let text: String
         public let earnsAutoSpace: Bool
+        public let swallowsPrecedingAutoSpace: Bool
+
+        public init(
+            text: String,
+            earnsAutoSpace: Bool,
+            swallowsPrecedingAutoSpace: Bool = false,
+        ) {
+            self.text = text
+            self.earnsAutoSpace = earnsAutoSpace
+            self.swallowsPrecedingAutoSpace = swallowsPrecedingAutoSpace
+        }
     }
 
     /// Read-query result for `composingFetchAtPos`. The `candidates` tri-state
@@ -507,10 +519,14 @@ public extension RustEngineBridge {
             op: "composingCommitPrediction",
             generation: generation,
             config: continuousAppConfig(settings),
-        ), case let .finalized(earnsAutoSpace, _) = ContinuousCommitOutcome(payload.commit) else {
+        ), case let .finalized(earnsAutoSpace, swallowsPrecedingAutoSpace) = ContinuousCommitOutcome(payload.commit) else {
             return nil
         }
-        return PredictionCommit(text: payload.commit.documentText, earnsAutoSpace: earnsAutoSpace)
+        return PredictionCommit(
+            text: payload.commit.documentText,
+            earnsAutoSpace: earnsAutoSpace,
+            swallowsPrecedingAutoSpace: swallowsPrecedingAutoSpace,
+        )
     }
 
     // MARK: - Private dispatch (composing envelope)

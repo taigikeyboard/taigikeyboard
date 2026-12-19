@@ -203,6 +203,15 @@ fn composing_auto_space_promotes_survives_edits_and_swallows_on_leading_hyphen_c
     assert_eq!(emits, vec![Emit::ClearPreedit, Emit::Commit("-".into())]);
     assert!(!fixture.state.composing_auto_space);
     assert!(!fixture.state.armed_auto_space);
+
+    // Typing a plain letter (no leading `-`) also promotes `armed_auto_space` into `composing_auto_space`.
+    fixture.state.armed_auto_space = true;
+    assert!(fixture.letter("a"));
+    assert!(!fixture.state.armed_auto_space);
+    assert!(fixture.state.composing_auto_space);
+    let cancel_reply = process_key(&fixture.runtime, TOKEN, &mut fixture.state, &esc);
+    assert_eq!(cancel_reply.emits, vec![Emit::ClearPreedit]);
+    assert!(!fixture.state.composing_auto_space);
 }
 
 #[test]

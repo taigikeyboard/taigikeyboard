@@ -379,8 +379,7 @@ pub fn pass_through_may_swap(snapshot: &KeyEventSnapshot, settings: &SettingsDoc
 /// Whether a key arriving mid-composition could commit the composition to the
 /// document while the preceding-space spacing switch is active
 /// (`spaces_candidate_commits`). For a shell that must make the client checks
-/// before the key runs (macOS), and only asks them when this holds AND the
-/// open composition started with a hyphen.
+/// before the key runs (macOS), and only asks them when this holds.
 pub fn composing_key_may_swallow(
     snapshot: &KeyEventSnapshot,
     is_showing_candidates: bool,

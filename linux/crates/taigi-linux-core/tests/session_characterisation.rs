@@ -819,6 +819,31 @@ fn leading_hyphen_commit_swallows_armed_space_when_surrounding_text_allows() {
         pick_emits,
         [
             Emit::ClearPreedit,
+            delete_one.clone(),
+            commit("--ah"),
+            commit(" "),
+            Emit::HideLookupTable
+        ]
+    );
+    assert!(rich_pick.state.armed_auto_space);
+
+    // Untyped leading hyphens: typing `ah` (no `-`) and picking `--ah` swallows too.
+    let ctx = "tsia̍h--矣tsia̍h--ah ";
+    let end = ctx.chars().count();
+    set_surrounding_text(&mut rich_pick.state, Some((ctx, end, end)));
+    let untyped_table = rich_pick.type_word("ah");
+    assert!(rich_pick.state.composing_auto_space);
+    let slot_idx = untyped_table
+        .cells
+        .iter()
+        .position(|cell| cell.text == "--ah")
+        .expect("`ah` should list `--ah`");
+    rich_pick.state.selection.select(slot_idx);
+    let untyped_pick_emits = rich_pick.press(RETURN);
+    assert_eq!(
+        untyped_pick_emits,
+        [
+            Emit::ClearPreedit,
             delete_one,
             commit("--ah"),
             commit(" "),

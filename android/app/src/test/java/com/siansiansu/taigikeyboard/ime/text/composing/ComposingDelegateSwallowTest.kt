@@ -188,6 +188,32 @@ class ComposingDelegateSwallowTest {
 
     // INVARIANT_AUTO_SPACE_SWALLOW_LEADING_HYPHEN (behavioral-invariants.md §23)
     @Test
+    fun defaultDelegate_swallowsPrecedingSpace_whenPreeditHasNoLeadingHyphen() {
+        for (mode in BatchMode.entries) {
+            // Document: "hó " + composing "ah" (composing span [3, 5)) picking "--ah".
+            val fake =
+                FakeEditableIc(
+                    initialText = "hó ah",
+                    initialCompStart = 3,
+                    initialCompEnd = 5,
+                    batchMode = mode,
+                )
+            DefaultComposingDelegate.commitSwallowingPrecedingSpace(
+                text = "--ah",
+                composingDisplay = "ah",
+                ic = fake.ic,
+            )
+            assertEquals("mode=$mode", "hó--ah", fake.documentText)
+            assertFalse("mode=$mode", fake.hasComposingRegion)
+            assertEquals(
+                listOf("setComposingText:", "finishComposingText", "deleteSurroundingText:1:0", "commitText:--ah"),
+                fake.ops,
+            )
+        }
+    }
+
+    // INVARIANT_AUTO_SPACE_SWALLOW_LEADING_HYPHEN (behavioral-invariants.md §23)
+    @Test
     fun defaultDelegate_skipsDeleteWhenNoPrecedingSpaceSelectionPresentOrEmptyDisplay() {
         // Without a preceding space, commits directly without deleting characters before preedit.
         val noSpace = FakeEditableIc(initialText = "hó--ah", initialCompStart = 2, initialCompEnd = 6)

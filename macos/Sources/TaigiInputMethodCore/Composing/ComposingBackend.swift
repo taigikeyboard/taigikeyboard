@@ -49,8 +49,6 @@ final class ComposingBackend {
 
     /// The owner's composition as the last reply described it.
     private var isOwnerComposing = false
-    /// Whether the owner's composition opens with a raw ASCII hyphen (`Preedit.opens_with_hyphen`).
-    private var isOwnerLeadingHyphen = false
 
     init(
         coordinator: ComposingSessionCoordinator,
@@ -72,11 +70,6 @@ final class ComposingBackend {
         owns(session) && isOwnerComposing
     }
 
-    /// Whether `session` owns the engine and its open composition began with `-`.
-    func isComposingLeadingHyphen(_ session: ComposingSessionToken) -> Bool {
-        owns(session) && isOwnerComposing && isOwnerLeadingHyphen
-    }
-
     /// `session` takes the engine (`takeInputOwnership`); a session that already
     /// holds it keeps its composition. Any list held for a session is dropped:
     /// the window went down with the handover.
@@ -96,14 +89,12 @@ final class ComposingBackend {
         var message = Taigi_DesktopShell_ActivateRequest()
         message.token = session.value
         // A session that already held the engine keeps its composition.
-        if case let .reply(_, _, isComposing, compositionOpensWithHyphen) = exchange(
+        if case let .reply(_, _, isComposing) = exchange(
             .activate(message), settings: snapshot(in: settings.userDefaults), op: "activate",
         ) {
             isOwnerComposing = isComposing
-            isOwnerLeadingHyphen = isComposing && compositionOpensWithHyphen
         } else {
             isOwnerComposing = false
-            isOwnerLeadingHyphen = false
         }
     }
 
@@ -114,7 +105,6 @@ final class ComposingBackend {
     func release(_ session: ComposingSessionToken, settings: SettingsStore) {
         guard coordinator.release(session) else { return }
         isOwnerComposing = false
-        isOwnerLeadingHyphen = false
         var message = Taigi_DesktopShell_ReleaseRequest()
         message.token = session.value
         _ = exchange(.release(message), settings: snapshot(in: settings.userDefaults), op: "release")
@@ -154,7 +144,7 @@ final class ComposingBackend {
         message.token = request.session.value
         message.panel = Self.panel(
             request,
-            attaches: isComposingLeadingHyphen(request.session),
+            attaches: isComposing(request.session),
         )
         return session(.commitForSymbolPicker(message), in: request, op: "commitForSymbolPicker")?.effects
     }
@@ -198,9 +188,8 @@ final class ComposingBackend {
         message.refetch = refetch
         message.panel = Self.panel(request, attaches: false)
         switch exchange(.represent(message), settings: snapshot(in: request.settings.userDefaults), op: "represent") {
-        case let .reply(_, effects, isComposing, compositionOpensWithHyphen):
+        case let .reply(_, effects, isComposing):
             isOwnerComposing = isComposing
-            isOwnerLeadingHyphen = isComposing && compositionOpensWithHyphen
             switch effects.first {
             case nil:
                 return .unchanged
@@ -221,7 +210,7 @@ final class ComposingBackend {
     /// What became of one request.
     private enum Outcome {
         /// The owner's reply, every effect translated.
-        case reply(handled: Bool, effects: [ComposingEffect], isComposing: Bool, compositionOpensWithHyphen: Bool)
+        case reply(handled: Bool, effects: [ComposingEffect], isComposing: Bool)
         /// Nothing ran, or the session does not own the engine: nothing to
         /// replay, and the key goes to the host.
         case nothing
@@ -239,9 +228,8 @@ final class ComposingBackend {
         op: String,
     ) -> ComposingKeyReply? {
         switch exchange(message, settings: snapshot(in: request.settings.userDefaults), op: op) {
-        case let .reply(handled, effects, isComposing, compositionOpensWithHyphen):
+        case let .reply(handled, effects, isComposing):
             isOwnerComposing = isComposing
-            isOwnerLeadingHyphen = isComposing && compositionOpensWithHyphen
             return ComposingKeyReply(handled: handled, effects: effects)
         case .nothing:
             return nil
@@ -300,7 +288,6 @@ final class ComposingBackend {
                 handled: reply.handled,
                 effects: effects,
                 isComposing: reply.isComposing,
-                compositionOpensWithHyphen: reply.compositionOpensWithHyphen,
             )
         case .failInternal:
             Self.logger.error("[\(op)] core failed internally")
@@ -317,7 +304,6 @@ final class ComposingBackend {
     private func recoverFromInternalFailure(session: ComposingSessionToken) -> [ComposingEffect] {
         let wasComposing = isOwnerComposing
         isOwnerComposing = false
-        isOwnerLeadingHyphen = false
         var cancel = Taigi_DesktopShell_CancelRequest()
         cancel.token = session.value
         cancel.panel = Taigi_DesktopShell_PanelState()
@@ -360,7 +346,7 @@ final class ComposingBackend {
 
     private func keyAttachesToAutoSpace(_ key: KeyEventSnapshot, request: ComposingRequest) -> Bool {
         if isComposing(request.session) {
-            return isOwnerLeadingHyphen && composingKeyMaySwallow(
+            return composingKeyMaySwallow(
                 key,
                 isListOnScreen: request.panel.isListOnScreen,
                 settings: request.settings,

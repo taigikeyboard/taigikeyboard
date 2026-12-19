@@ -75,9 +75,6 @@ pub struct ComposingManager {
     /// under them (`composition_settings`): the Hanji the preedit shows is
     /// the conversion those settings asked for.
     preedit_settings: Option<EngineSettings>,
-    /// Whether the composition in flight opened with a raw ASCII hyphen
-    /// (`Preedit.opens_with_hyphen`), mirrored from the engine.
-    composition_opens_with_hyphen: bool,
     settings: Arc<dyn SettingsProvider>,
     /// Where the reports no composition carries go (a character typed outside
     /// one, a forgotten context), stamped with `clock` — as is every engine
@@ -106,7 +103,6 @@ impl ComposingManager {
             display_caret_utf16: 0,
             composition_input_mode: None,
             preedit_settings: None,
-            composition_opens_with_hyphen: false,
             settings,
             next_word,
             clock,
@@ -128,10 +124,6 @@ impl ComposingManager {
 
     pub fn display_caret_utf16(&self) -> u32 {
         self.display_caret_utf16
-    }
-
-    pub fn composition_opens_with_hyphen(&self) -> bool {
-        self.is_composing && self.composition_opens_with_hyphen
     }
 
     /// Whether the active composition consists exclusively of typed ASCII
@@ -598,11 +590,9 @@ impl ComposingManager {
         self.display_caret_utf16 = transition.caret_utf16;
         if transition.is_composing {
             self.composition_input_mode = self.composition_input_mode.or(Some(input_mode));
-            self.composition_opens_with_hyphen = transition.opens_with_hyphen;
         } else {
             self.composition_input_mode = None;
             self.preedit_settings = None;
-            self.composition_opens_with_hyphen = false;
         }
     }
 
@@ -613,7 +603,6 @@ impl ComposingManager {
         self.display_caret_utf16 = 0;
         self.composition_input_mode = None;
         self.preedit_settings = None;
-        self.composition_opens_with_hyphen = false;
     }
 }
 
