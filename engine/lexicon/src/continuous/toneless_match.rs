@@ -141,6 +141,28 @@ pub(super) fn tps_face_starts_with(
     primary.starts_with(body) || variant.as_deref().is_some_and(|v| v.starts_with(body))
 }
 
+/// The start of a user row's TPS face that the typed `body` is a reading of
+/// (§35: `ㄍㄠㆵㄞ` reads the `ㄍㄠㄉㄞ` of `kau-tài`), as the row's own glyphs —
+/// what a dictionary hit's matched key is to it. `None` when neither face
+/// starts with such a reading. Toned when `body` carries a tone mark.
+/// `reading` is the row's [`phonetics::api::custom_tps_reading`].
+pub(super) fn tps_matched_body(reading: &str, body: &str) -> Option<String> {
+    let primary = if body.chars().any(phonetics::is_tps_tone_mark) {
+        phonetics::tps_num_from_tl(reading)
+    } else {
+        phonetics::tps_notone_from_tl(reading)
+    };
+    let (primary, variant) = with_tps_or_variant(primary);
+    let folded_body = phonetics::fold_tps_ambiguity(body);
+    [Some(primary), variant]
+        .into_iter()
+        .flatten()
+        .find_map(|face| {
+            let start = face.get(..body.len())?;
+            (phonetics::fold_tps_ambiguity(start) == folded_body).then(|| start.to_owned())
+        })
+}
+
 /// Select the toneless-key guard by FST key family. Production span-local
 /// and walker paths both route through here so a `poj:` key cannot hit the
 /// TL guard (which would always reject a POJ body) or vice versa; `tps:`

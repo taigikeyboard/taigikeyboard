@@ -97,6 +97,16 @@ pub fn tps_ambiguity_family(glyph: char) -> Option<&'static [TpsFamilyMember]> {
         .find(|family| family.iter().any(|m| m.glyph == glyph))
 }
 
+/// `text` with every family glyph replaced by its family's first member, so
+/// two TPS texts are readings of the same pressed keys exactly when their
+/// folds are equal. Byte offsets carry over (every member is 3 bytes); text
+/// without a family glyph comes back unchanged, romanization included.
+pub fn fold_tps_ambiguity(text: &str) -> String {
+    text.chars()
+        .map(|c| tps_ambiguity_family(c).map_or(c, |family| family[0].glyph))
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -138,6 +148,18 @@ mod tests {
                 "{initial}+{previous} keystroke fold target {expected_final} must be a Final member",
             );
         }
+    }
+
+    #[test]
+    fn fold_equates_the_readings_of_one_key_and_nothing_else() {
+        assert_eq!(
+            fold_tps_ambiguity("ㄎㄛㆻㄫ"),
+            fold_tps_ambiguity("ㄎㄛㄍㆭ")
+        );
+        assert_eq!(fold_tps_ambiguity("ㄌㄧㄥ"), fold_tps_ambiguity("ㄌㄧㆭ"));
+        assert_ne!(fold_tps_ambiguity("ㄍㄚ"), fold_tps_ambiguity("ㄉㄚ"));
+        assert_ne!(fold_tps_ambiguity("ㄒㄧ"), fold_tps_ambiguity("ㄙㄧ"));
+        assert_eq!(fold_tps_ambiguity("tl:kau-tài"), "tl:kau-tài");
     }
 
     #[test]

@@ -5,6 +5,8 @@ use std::borrow::Cow;
 
 use phonetics::KeyFamily;
 
+use super::toneless_match::tps_matched_body;
+
 /// Post-lookup tone constraint on the readings one continuous lookup
 /// returns. The FST only has two romanization key families per record —
 /// the fused toneless one and the fully-toned one
@@ -30,10 +32,11 @@ pub enum TonePin {
     /// the close names. `ㄉㄞ˫ㄨㄢ` keeps 大員 `tāi-uân` and drops 台灣
     /// `tâi-uân`; `ㄌㄧˋㄫ` drops 靈 `lîng` (no syllable ends after ㄧ);
     /// `ㄒㄧ`␣ keeps 詩 si1 and drops 是 sī. `body` is the fused
-    /// `tps_notone` body of the span / buffer, which the whole-buffer
-    /// sources align against; the exact / walker / partial-prefix paths
-    /// align against the MATCHED key instead (a §35 substituted reading
-    /// reconstructs to the matched key, never the typed one).
+    /// `tps_notone` body of the span / buffer. The exact / walker /
+    /// partial-prefix paths align against the MATCHED key instead (a §35
+    /// substituted reading reconstructs to the matched key, never the typed
+    /// one), and a user row against its own glyphs for the typed body
+    /// (`admits_tps_user_row`).
     TpsTyped {
         /// Fused `tps_notone` body of the span or buffer.
         body: String,
@@ -112,9 +115,9 @@ impl TonePin {
     /// satisfy this pin? `matched_key` is the FST key the reading came
     /// back under on the exact / walker / partial-prefix paths (for a
     /// strict-prefix extension it runs past the typed text — only the TPS
-    /// pin reads it, cut at each close); the custom and learned merges
-    /// pass `None` and the pin aligns against its own carried body, since
-    /// a custom entry has no key at all.
+    /// pin reads it, cut at each close). A user row has no such key: under
+    /// the TPS pin the custom and learned merges pass the row's own reading
+    /// of the typed body instead (`admits_tps_user_row`), otherwise `None`.
     pub fn admits(&self, matched_key: Option<&str>, reading: &str) -> bool {
         match self {
             TonePin::None => true,
@@ -149,11 +152,24 @@ impl TonePin {
         if matches!(self, TonePin::None) {
             return true;
         }
-        let reading = match mode {
-            phonetics::InputMode::Tps => phonetics::api::custom_tps_reading(roman),
-            _ => phonetics::api::canonical_tl_form(roman, mode),
+        match mode {
+            phonetics::InputMode::Tps => self.admits_tps_user_row(roman),
+            _ => self.admits(None, &phonetics::api::canonical_tl_form(roman, mode)),
+        }
+    }
+
+    /// The pin for a user row under TPS: its typed body aligns against the
+    /// row's own glyphs ([`tps_matched_body`]), as it aligns against a
+    /// dictionary row's matched key. Every close must be a syllable end of the
+    /// reading, so the glyph before it is a final without a separate
+    /// Final-only check.
+    fn admits_tps_user_row(&self, roman: &str) -> bool {
+        let reading = phonetics::api::custom_tps_reading(roman);
+        let matched_body = match self {
+            TonePin::TpsTyped { body, .. } => tps_matched_body(&reading, body),
+            _ => None,
         };
-        self.admits(None, &reading)
+        self.admits(matched_body.as_deref(), &reading)
     }
 
     /// [`TonePin::admits`] for a `learned_phrases.db` row, whose reading is
@@ -163,9 +179,7 @@ impl TonePin {
     pub fn admits_learned(&self, canonical_tl: &str, mode: phonetics::InputMode) -> bool {
         match self {
             TonePin::None => true,
-            _ if mode == phonetics::InputMode::Tps => {
-                self.admits(None, &phonetics::api::custom_tps_reading(canonical_tl))
-            }
+            _ if mode == phonetics::InputMode::Tps => self.admits_tps_user_row(canonical_tl),
             _ => self.admits(None, canonical_tl),
         }
     }
@@ -239,8 +253,8 @@ fn is_unmarked_tps_tone(tone: char) -> bool {
 /// the exact / walker / partial-prefix dictionary paths, since §35
 /// substitutions reconstruct to the matched form and the literal query key
 /// would reject legitimate ambiguity-family hits — or a bare body, which is
-/// the shape the whole-buffer sources (custom entries, the walker's custom
-/// override) carry. Its tone marks are stripped before aligning (a
+/// what a user row's own glyphs for the typed keys are
+/// (`TonePin::admits_tps_user_row`). Its tone marks are stripped before aligning (a
 /// fully-toned span matched the verbatim toned key; every §35 substitution
 /// is byte-length preserving), and it may run past the last close (a
 /// partial-prefix extension's later syllables). A key in any other family

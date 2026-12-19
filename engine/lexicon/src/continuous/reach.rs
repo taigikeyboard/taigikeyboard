@@ -1,7 +1,7 @@
 //! Syllable reach: whether typed input reaches into a record's final syllable,
 //! for custom entries and partial-prefix extensions.
 
-use super::toneless_match::{tps_face_starts_with, with_tps_or_variant, KeyFace};
+use super::toneless_match::{tps_face_starts_with, tps_matched_body, with_tps_or_variant, KeyFace};
 use phonetics::KeyFamily;
 
 /// Where a `custom_dictionary.db` entry stands against the typed whole-buffer
@@ -39,7 +39,9 @@ pub(super) fn fused_custom_typed_key(typed_key: &str) -> String {
 /// judged on the same surface (not the identity fold
 /// `canonical_tl_form`, which keeps a TL-literal `eng` the search keys
 /// fold). A TPS key reads [`phonetics::api::custom_tps_reading`], the
-/// number-token-free surface the TPS search keys come from.
+/// number-token-free surface the TPS search keys come from, and is measured
+/// on the reading of the typed keys the entry matches ([`tps_matched_body`],
+/// §35).
 ///
 /// Fail-closed where [`SyllableReach::admits`] fails open: a face that does
 /// not cover the typed body is exactly what the store's loose prefix query
@@ -49,13 +51,15 @@ pub(super) fn custom_reach(fused_key: &str, roman: &str) -> CustomReach {
         return CustomReach::Unreached;
     };
     let body = &fused_key[reach.family.len()..];
-    let reading = if reach.family == KeyFamily::Tps.prefix() {
-        phonetics::api::custom_tps_reading(roman)
+    let ends = if reach.family == KeyFamily::Tps.prefix() {
+        let reading = phonetics::api::custom_tps_reading(roman).to_lowercase();
+        tps_matched_body(&reading, body)
+            .and_then(|matched_body| reach.syllable_ends(&matched_body, &reading))
     } else {
-        phonetics::api::custom_search_reading(roman)
-    }
-    .to_lowercase();
-    let Some(ends) = reach.syllable_ends(body, &reading) else {
+        let reading = phonetics::api::custom_search_reading(roman).to_lowercase();
+        reach.syllable_ends(body, &reading)
+    };
+    let Some(ends) = ends else {
         return CustomReach::Unreached;
     };
     if ends
@@ -75,14 +79,20 @@ pub(super) fn custom_reach(fused_key: &str, roman: &str) -> CustomReach {
 /// off the store's own write-side bundle
 /// ([`phonetics::api::derive_custom_search_keys`], TPS `ㄜ`→`ㄛ` variant
 /// included), so the engine and the store's whole-abbreviation match cannot
-/// drift.
+/// drift. A TPS body matches under any reading of its keys (§35), as the
+/// dictionary's abbreviation lookup does; the fold leaves romanization alone.
 pub(super) fn custom_abbreviation_matches(abbrev_key: &str, roman: &str) -> bool {
     let Some((tag, body)) = phonetics::split_abbrev_family_key(abbrev_key) else {
         return false;
     };
+    let folded_body = phonetics::fold_tps_ambiguity(body);
     phonetics::api::derive_custom_search_keys(roman)
         .iter()
-        .any(|key| key.family == tag && key.form == "abbrev" && key.key == body)
+        .any(|key| {
+            key.family == tag
+                && key.form == "abbrev"
+                && phonetics::fold_tps_ambiguity(&key.key) == folded_body
+        })
 }
 
 /// The typed input must reach INTO a record's FINAL syllable for a

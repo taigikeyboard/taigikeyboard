@@ -183,10 +183,9 @@ fn poj_family_is_read_independently_of_tl() {
 }
 
 #[test]
-fn tps_family_keys_are_bopomofo_glyph_exact() {
-    // 毋是's abbreviation face is ㆬㄒ (syllabic nasal); the literal ㄇㄒ is a
-    // different key — the §35 ambiguity path, not this fetch, is how a
-    // typed `ㄇㄒ` reaches 毋是 as a reading.
+fn a_tps_abbreviation_answers_every_reading_of_its_keys() {
+    // 毋是's abbreviation face is ㆬㄒ (syllabic nasal). ㄇ and ㆬ are one key
+    // (§35), so a typed `ㄇㄒ` finds it too; ㄋ is another key and does not.
     let idx = build_wire_index(
         "abbrev-tps.fst",
         &[("tps-abbrev:ㄙㄒ", 1), ("tps-abbrev:ㆬㄒ", 5)],
@@ -205,8 +204,16 @@ fn tps_family_keys_are_bopomofo_glyph_exact() {
         )),
         vec!["毋是"]
     );
+    assert_eq!(
+        hanji_of(&fetch_abbrev_candidates(
+            &AbbrevQuery::unhyphenated("tps-abbrev:ㄇㄒ"),
+            6,
+            &ctx
+        )),
+        vec!["毋是"]
+    );
     assert!(
-        fetch_abbrev_candidates(&AbbrevQuery::unhyphenated("tps-abbrev:ㄇㄒ"), 6, &ctx).is_empty()
+        fetch_abbrev_candidates(&AbbrevQuery::unhyphenated("tps-abbrev:ㄋㄒ"), 6, &ctx).is_empty()
     );
 }
 

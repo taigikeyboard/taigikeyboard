@@ -807,6 +807,112 @@ fn learning_the_same_pair_twice_is_one_row_with_count_two_found_by_the_whole_buf
     );
 }
 
+// INVARIANT_TPS_DEFOLD_ENUMERATE (behavioral-invariants.md §35)
+// trace: `kat-sí` files `ㄍㄚㆵㄒㄧ`; `ka-ta` … file `ㄍㄚㄉ…`. The typed `ㄍㄚㆵ`
+// reads both, and the store cannot see a typed space that closes it as kat.
+#[test]
+fn a_tps_keys_other_readings_do_not_crowd_out_the_word_typed_as_is() {
+    let directory = scratch();
+    let store = custom_store(
+        &directory,
+        Arc::new(derive_custom_search_keys),
+        CustomDictionaryStore::MAX_ENTRIES,
+    );
+    for index in 0..45 {
+        store
+            .upsert(&CustomDictionaryRow::new("ka-ta", &format!("家{index}")))
+            .unwrap();
+        store
+            .upsert(&CustomDictionaryRow::new("a-ka", &format!("阿{index}")))
+            .unwrap();
+    }
+    store
+        .upsert(&CustomDictionaryRow::new("kat-sí", "結死"))
+        .unwrap();
+    store.upsert(&CustomDictionaryRow::new("ak", "沃")).unwrap();
+    let limit = CustomDictionaryStore::KEYSTROKE_LIMIT;
+
+    let typed = derive_custom_query_key("ㄍㄚㆵ", "tps").expect("query key");
+    let rows = store.keystroke_rows(&typed, limit);
+    assert_eq!(rows[0].hanji, "結死");
+    assert_eq!(rows.len(), 1 + limit, "the other reading has its own limit");
+
+    // `ㄚㆻ` is ak in full and the abbreviation `ㄚㄍ` of `a-ka`.
+    let typed = derive_custom_query_key("ㄚㆻ", "tps").expect("query key");
+    assert_eq!(store.keystroke_rows(&typed, limit)[0].hanji, "沃");
+
+    // A whole edge body: only the other reading holds words.
+    let edge = phonetics::api::toneless_edge_key("ㄍㄚㆵㄚ", InputMode::Tps);
+    let rows = store.rows_with_keys(&[edge], limit);
+    assert_eq!(rows.len(), limit);
+    assert!(rows.iter().all(|row| row.roman == "ka-ta"));
+}
+
+// The other direction: however many words the typed key holds itself, they
+// spend their own limit only. trace: `ka-ta` files `ㄍㄚㄉㄚ`, `kat-a` `ㄍㄚㆵㄚ`.
+#[test]
+fn words_typed_as_is_do_not_crowd_out_a_tps_keys_other_readings() {
+    let limit = CustomDictionaryStore::KEYSTROKE_LIMIT;
+    let directory = scratch();
+    let store = custom_store(
+        &directory,
+        Arc::new(derive_custom_search_keys),
+        CustomDictionaryStore::MAX_ENTRIES,
+    );
+    for index in 0..(2 * limit + 5) {
+        store
+            .upsert(&CustomDictionaryRow::new("ka-ta", &format!("家{index}")))
+            .unwrap();
+    }
+    store
+        .upsert(&CustomDictionaryRow::new("kat-a", "結仔"))
+        .unwrap();
+    let typed = derive_custom_query_key("ㄍㄚㄉㄚ", "tps").expect("query key");
+    let edge = phonetics::api::toneless_edge_key("ㄍㄚㄉㄚ", InputMode::Tps);
+    for rows in [
+        store.keystroke_rows(&typed, limit),
+        store.rows_with_keys(&[edge], limit),
+    ] {
+        assert_eq!(rows.len(), limit + 1);
+        assert_eq!(rows[limit].hanji, "結仔");
+    }
+    // No word starts with `ㆻ`, so a lone `ㄍ` reads what it always did.
+    let typed = derive_custom_query_key("ㄍ", "tps").expect("query key");
+    assert_eq!(store.keystroke_rows(&typed, limit).len(), limit);
+
+    let learned_limit = LearnedPhraseStore::KEYSTROKE_LIMIT;
+    let learned = learned_store(&directory, LearnedPhraseStore::MAX_ENTRIES);
+    for index in 0..(2 * learned_limit + 5) {
+        learned.learn_phrase(&format!("家{index}"), "ka-ta");
+    }
+    assert_eq!(
+        learned_matches(&learned, "ㄍㄚㄉㄚ", "tps").len(),
+        learned_limit
+    );
+    learned.learn_phrase("結仔", "kat-a");
+    let found = learned_matches(&learned, "ㄍㄚㄉㄚ", "tps");
+    assert_eq!(found.len(), learned_limit + 1);
+    assert_eq!(found[learned_limit], "結仔");
+}
+
+// trace: `m̄-á` files `ㆬㄚ`, `má` files `ㄇㄚ` — one key sequence.
+#[test]
+fn a_learned_phrase_typed_as_is_outlasts_more_composed_other_readings() {
+    let directory = scratch();
+    let store = learned_store(&directory, LearnedPhraseStore::MAX_ENTRIES);
+    for index in 0..6 {
+        for _ in 0..3 {
+            store.learn_phrase(&format!("馬{index}"), "má");
+        }
+    }
+    store.learn_phrase("毋仔", "m̄-á");
+    let found = learned_matches(&store, "ㆬㄚ", "tps");
+    assert_eq!(found[0], "毋仔");
+    assert_eq!(found.len(), 1 + LearnedPhraseStore::KEYSTROKE_LIMIT);
+    // A typed wildcard is text: it lists nothing.
+    assert!(learned_matches(&store, "ㄇ*", "tps").is_empty());
+}
+
 fn learned_abbreviation_matches(
     store: &LearnedPhraseStore,
     input: &str,

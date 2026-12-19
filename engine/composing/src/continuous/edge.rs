@@ -4,14 +4,14 @@
 use crate::shadow::{custom_toneless_key, strip_tones_for_mode};
 use lexicon::{homophone_words_for_key, ConsumedSpan, ContinuousFetchCtx};
 
-/// The rows `map` holds under an edge's `key` that `admits` lets through,
-/// in `map` order.
+/// The rows `map` ([`edge_key_map`]) holds under an edge's `key` that `admits`
+/// lets through, in `map` order.
 pub(super) fn rows_for_edge<'a, T>(
     map: &std::collections::HashMap<String, Vec<&'a T>>,
     key: &str,
     admits: impl Fn(&T) -> bool,
 ) -> Vec<&'a T> {
-    map.get(key)
+    map.get(&phonetics::fold_tps_ambiguity(key))
         .into_iter()
         .flatten()
         .copied()
@@ -33,6 +33,10 @@ pub(super) fn rows_for_edge<'a, T>(
 /// the build files a dictionary row under (`phonetics::tps_notone_or_variant`):
 /// that alias is not disjoint — TL `to` is canonically ㄉㄛ — and need not be,
 /// since the dictionary itself answers both spellings with the row.
+/// Keys are stored folded over the TPS ambiguity families (§35,
+/// `phonetics::fold_tps_ambiguity`; a romanized key is unchanged), so an edge
+/// finds a row under any reading of its keys; the edge's tone pin then drops
+/// a row that ends no syllable where the user closed one.
 pub(super) fn edge_key_map<'a, T>(
     rows: &'a [T],
     key_of: impl Fn(&T) -> Option<String>,
@@ -41,14 +45,19 @@ pub(super) fn edge_key_map<'a, T>(
         std::collections::HashMap::with_capacity(rows.len());
     for row in rows {
         if let Some(key) = key_of(row) {
+            let mut register = |key: &str| {
+                map.entry(phonetics::fold_tps_ambiguity(key))
+                    .or_default()
+                    .push(row);
+            };
             if let Some(alias) = phonetics::nasal_oo_alias_spelling(&key) {
-                map.entry(alias).or_default().push(row);
+                register(&alias);
             }
             let or_variant = phonetics::tps_notone_or_variant(&key);
             if !or_variant.is_empty() {
-                map.entry(or_variant).or_default().push(row);
+                register(&or_variant);
             }
-            map.entry(key).or_default().push(row);
+            register(&key);
         }
     }
     map
