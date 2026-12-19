@@ -3,7 +3,10 @@
 use std::sync::atomic::{AtomicU32, Ordering};
 
 use prost::Message;
-use protos::engine::{request, response, AppConfig, ErrorCode, HanjiConversion, Request, Response};
+use protos::engine::{
+    request, response, AppConfig, ErrorCode, HanjiConversion, Request, Response,
+    TpsAutoCorrectRules,
+};
 
 use super::lexicon::dictionary_toggles;
 use crate::settings::EngineSettings;
@@ -126,6 +129,24 @@ pub(super) fn app_config(settings: &EngineSettings) -> AppConfig {
         c_types_affricate: settings.is_c_affricate_enabled,
         f_types_hyphen: settings.is_f_hyphen_enabled,
         tps_auto_correct_disabled: !settings.is_tps_auto_correct_enabled,
+        tps_auto_correct_rules: Some(TpsAutoCorrectRules {
+            palatalization: settings.tps_auto_correct_rules.palatalization,
+            stop_p: settings.tps_auto_correct_rules.stop_p,
+            stop_t: settings.tps_auto_correct_rules.stop_t,
+            stop_k: settings.tps_auto_correct_rules.stop_k,
+            stop_h: settings.tps_auto_correct_rules.stop_h,
+            nasal_m: settings.tps_auto_correct_rules.nasal_m,
+            nasal_n: settings.tps_auto_correct_rules.nasal_n,
+            nasal_ng: settings.tps_auto_correct_rules.nasal_ng,
+            nasal_syllabic_ng: settings.tps_auto_correct_rules.nasal_syllabic_ng,
+            syllabic_m_after_initial: settings.tps_auto_correct_rules.syllabic_m_after_initial,
+            syllabic_n_after_initial: settings.tps_auto_correct_rules.syllabic_n_after_initial,
+            syllabic_ng_after_initial: settings.tps_auto_correct_rules.syllabic_ng_after_initial,
+            syllabic_m_before_tone: settings.tps_auto_correct_rules.syllabic_m_before_tone,
+            syllabic_ng_before_tone: settings.tps_auto_correct_rules.syllabic_ng_before_tone,
+            nasalized_diphthong: settings.tps_auto_correct_rules.nasalized_diphthong,
+            tone_eight_dot: settings.tps_auto_correct_rules.tone_eight_dot,
+        }),
         khinsiann_in_hanji: settings.is_khinsiann_in_hanji_enabled,
         han_lo_mixed: settings.is_han_lo_mixed_enabled,
         output_both_scripts: settings.is_output_both_scripts,
@@ -249,11 +270,14 @@ mod tests {
             !app_config(&EngineSettings::default()).tps_auto_correct_disabled,
             "ships ON = wire default false"
         );
-        let settings = EngineSettings {
+        let mut settings = EngineSettings {
             is_tps_auto_correct_enabled: false,
             ..EngineSettings::default()
         };
-        assert!(app_config(&settings).tps_auto_correct_disabled);
+        settings.tps_auto_correct_rules.stop_h = false;
+        let config = app_config(&settings);
+        assert!(config.tps_auto_correct_disabled);
+        assert!(!config.tps_auto_correct_rules.unwrap().stop_h);
     }
 
     #[test]

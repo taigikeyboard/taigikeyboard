@@ -352,7 +352,7 @@ fn tps_key_before_caret(
     raw: &str,
     caret: usize,
     key: &str,
-    auto_correct: bool,
+    rules: phonetics::TpsAutoCorrectConfig,
 ) -> Option<(String, usize)> {
     let prefix = &raw[..caret];
     if key == TPS_SEPARATOR {
@@ -368,8 +368,7 @@ fn tps_key_before_caret(
     if key.is_empty() {
         return None;
     }
-    let (adjusted, replace_last) =
-        phonetics::tps_input_adjust_with_auto_correct(key, prefix, auto_correct);
+    let (adjusted, replace_last) = phonetics::tps_input_adjust_with_rules(key, prefix, rules);
     match replace_last {
         Some(replacement) => {
             // The adjuster replaces the character it read, so one precedes the caret.
@@ -538,6 +537,33 @@ fn step_continuous(
     step_response(phase_preedit(&state.phase, config))
 }
 
+fn tps_auto_correct_config(config: &AppConfig) -> phonetics::TpsAutoCorrectConfig {
+    if config.tps_auto_correct_disabled {
+        return phonetics::TpsAutoCorrectConfig::ALL_DISABLED;
+    }
+    match config.tps_auto_correct_rules.as_ref() {
+        Some(rules) => phonetics::TpsAutoCorrectConfig {
+            palatalization: rules.palatalization,
+            stop_p: rules.stop_p,
+            stop_t: rules.stop_t,
+            stop_k: rules.stop_k,
+            stop_h: rules.stop_h,
+            nasal_m: rules.nasal_m,
+            nasal_n: rules.nasal_n,
+            nasal_ng: rules.nasal_ng,
+            nasal_syllabic_ng: rules.nasal_syllabic_ng,
+            syllabic_m_after_initial: rules.syllabic_m_after_initial,
+            syllabic_n_after_initial: rules.syllabic_n_after_initial,
+            syllabic_ng_after_initial: rules.syllabic_ng_after_initial,
+            syllabic_m_before_tone: rules.syllabic_m_before_tone,
+            syllabic_ng_before_tone: rules.syllabic_ng_before_tone,
+            nasalized_diphthong: rules.nasalized_diphthong,
+            tone_eight_dot: rules.tone_eight_dot,
+        },
+        None => phonetics::TpsAutoCorrectConfig::ALL_ENABLED,
+    }
+}
+
 /// `Intent::TpsKey` — see the `TpsKey` proto comment. From Idle any accepted key
 /// (including a leading hyphen) enters composing; under Continuous the nailed
 /// segments stay untouched.
@@ -547,15 +573,15 @@ fn tps_key(
     config: &AppConfig,
     frequency: Frequency<'_>,
 ) -> ComposingResponse {
-    let auto_correct = !config.tps_auto_correct_disabled;
+    let rules = tps_auto_correct_config(config);
     match &state.phase {
-        Phase::Idle => match tps_key_before_caret("", 0, key, auto_correct) {
+        Phase::Idle => match tps_key_before_caret("", 0, key, rules) {
             Some((text, _)) => begin_composition(state, text, config, frequency),
             None => noop(state, config),
         },
         Phase::Continuous {
             raw, caret, nailed, ..
-        } => match tps_key_before_caret(raw, *caret, key, auto_correct) {
+        } => match tps_key_before_caret(raw, *caret, key, rules) {
             Some((next, caret)) => {
                 step_continuous(state, next, caret, nailed.clone(), config, frequency)
             }

@@ -222,8 +222,16 @@ export class Settings {
     cAffricateEnabled.disabled = isTyping;
     fHyphenEnabled.disabled = isTyping;
     // TPS keystroke auto-correct (`allows_tps_auto_correct`): greys outside TPS
-    // while keeping its stored value.
-    tpsAutoCorrectEnabled.disabled = !isTyping;
+    // while keeping its stored value. Its nested per-rule switches unfold only
+    // when TPS is active and the master switch is on.
+    const tpsMaster = /** @type {HTMLInputElement} */ (tpsAutoCorrectEnabled);
+    tpsMaster.disabled = !isTyping;
+    const showTpsRules = isTyping && tpsMaster.checked;
+    for (const item of this.#form.querySelectorAll("[data-tps-rule]")) {
+      if (item instanceof HTMLElement) {
+        item.hidden = !showTpsRules;
+      }
+    }
     // No Hanji to lead with (`allows_swap_toggle`) or mark (`shows_hanji`).
     const isRomanOnly = candidateDisplayMode.value === "romanOnly";
     isTranslateSwapped.disabled = isRomanOnly;

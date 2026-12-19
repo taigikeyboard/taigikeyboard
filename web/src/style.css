@@ -315,6 +315,10 @@ summary:focus-visible {
   font-weight: 400;
 }
 
+.setting-group-nested {
+  padding-left: 0.75rem;
+}
+
 .setting {
   display: flex;
   align-items: center;
@@ -403,6 +407,11 @@ summary:focus-visible {
    double-dimming checkboxes or fading the row's hairline divider. */
 .setting:has(:disabled) {
   cursor: default;
+}
+
+.setting-group[hidden],
+.setting[hidden] {
+  display: none;
 }
 
 .setting:has(:disabled) > span {

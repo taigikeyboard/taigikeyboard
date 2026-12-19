@@ -222,6 +222,7 @@ mod tests {
             khinsiann_in_hanji: false,
             han_lo_mixed: false,
             tps_auto_correct_disabled: false,
+            tps_auto_correct_rules: None,
         }
     }
 

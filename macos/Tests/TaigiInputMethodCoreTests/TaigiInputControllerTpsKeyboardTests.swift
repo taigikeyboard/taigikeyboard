@@ -334,10 +334,9 @@ final class TaigiInputControllerTpsKeyboardTests: XCTestCase {
     }
 
     /// TPS keystroke auto-conversion: on by default (`2` after `8` converts
-    /// `ㄉ` → `ㆵ`, Rule 2); off keeps initial/vowel glyphs verbatim (`ㄚㄉㄧ`,
-    /// `ㄗㄧ` instead of `ㄐㄧ`) while still combining Rule 4's tone-8 dot over a
-    /// stop coda (`ㆵ` + `˙` → `ㆵ\u{0307}`).
-    func testTpsAutoCorrect_onConvertsDualKeys_andOffKeepsTypedGlyphsWithRuleFour() throws {
+    /// `ㄉ` → `ㆵ`, Rule 2-2); off skips all 16 rules including Rule 6 (`ㆵ` + `˙`
+    /// keeps spacing `˙`), while per-rule toggles disable only their own rule.
+    func testTpsAutoCorrect_onConvertsDualKeys_andOffKeepsTypedGlyphsWithPerRuleControl() throws {
         userDefaults.set(false, forKey: SettingsStore.Keys.isHanjiFirst.name)
         let onSession = try makeSession(under: .tps)
         for ch in ["8", "2"] {
@@ -368,7 +367,19 @@ final class TaigiInputControllerTpsKeyboardTests: XCTestCase {
                 TestFixtures.keyDownEvent(characters: ch), client: toneEightSession.client,
             )
         }
-        XCTAssertEqual(toneEightSession.client.writes.last, .setMarkedText("ㄍㄚㆵ\u{0307}", selectionLocation: 4))
+        XCTAssertEqual(toneEightSession.client.writes.last, .setMarkedText("ㄍㄚㆵ\u{02d9}", selectionLocation: 4))
+
+        // Re-enable master and disable only Rule 2-2 (`stopT`): ㄗ+ㄧ still
+        // palatalizes while ㄚ+ㄉ stays ㄚㄉ.
+        userDefaults.set(true, forKey: SettingsStore.Keys.isTpsAutoCorrectEnabled.name)
+        userDefaults.set(false, forKey: SettingsStore.Keys.isTpsAcStopTEnabled.name)
+        let perRuleSession = try makeSession(under: .tps)
+        for ch in ["y", "u", "8", "2"] {
+            _ = try perRuleSession.controller.handle(
+                TestFixtures.keyDownEvent(characters: ch), client: perRuleSession.client,
+            )
+        }
+        XCTAssertEqual(perRuleSession.client.writes.last, .setMarkedText("ㄐㄧㄚㄉ", selectionLocation: 4))
     }
 
     // MARK: - Harness

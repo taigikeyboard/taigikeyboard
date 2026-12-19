@@ -187,9 +187,119 @@
       "values": { "hanji": "用 f 拍 -", "tailo": "Iōng f phah -", "poj": "Iōng f phah -", "en": "Type - with f", "ja": "f で - を入力" }
     },
     "tpsAutoCorrect": {
-      "comment": "Toggle label on the desktop General panes and web sidebar: TPS keystroke auto-correct (tps-auto-correct-rules.md Rules 1, 2, 2b, 3; Rule 4 combining tone-8 dot over a stop coda stays active when off because physical keyboards have no dedicated key for U+0307). On by default. Matches features.json tpsAutoCorrect title.",
+      "comment": "Toggle label on the desktop General panes and web sidebar: TPS keystroke auto-correct master switch (16 rules in tps-auto-correct-rules.md; nested per-rule switches unfold beneath it on web when active). On by default. Matches features.json tpsAutoCorrect title.",
       "scope": { "platforms": ["macos", "windows", "linux", "web"], "surfaces": ["host"] },
       "values": { "hanji": "方音符號自動校正", "tailo": "Hong-im-hû-hō tsū-tōng kàu-tsìng", "poj": "Hong-im-hû-hō chū-tōng kàu-chèng", "en": "Phonetic Symbol Correction", "ja": "方音符号の自動補正" }
+    },
+    "tpsAutoCorrectSectionPalatalization": {
+      "comment": "Section title for Rule 1 sibilant palatalization.",
+      "scope": { "platforms": ["web"], "surfaces": ["host"] },
+      "values": { "hanji": "舌尖前音顎化", "tailo": "Tsi̍h-tsiam tsîng-im go̍k-huà", "poj": "Chi̍h-chiam chêng-im go̍k-hòa", "en": "Sibilant Palatalization", "ja": "歯茎音の口蓋化" }
+    },
+    "tpsAutoCorrectSectionEntering": {
+      "comment": "Section title for Rules 2-1..2-4 entering-tone codas.",
+      "scope": { "platforms": ["web"], "surfaces": ["host"] },
+      "values": { "hanji": "入聲韻", "tailo": "Ji̍p-siann-ūn", "poj": "Ji̍p-siaⁿ-ūn", "en": "Entering-Tone Codas", "ja": "入声韻尾" }
+    },
+    "tpsAutoCorrectSectionNasal": {
+      "comment": "Section title for Rules 3-1..3-4 nasal codas.",
+      "scope": { "platforms": ["web"], "surfaces": ["host"] },
+      "values": { "hanji": "陽聲韻", "tailo": "Iông-siann-ūn", "poj": "Iông-siaⁿ-ūn", "en": "Nasal Codas", "ja": "陽声韻" }
+    },
+    "tpsAutoCorrectSectionSyllabic": {
+      "comment": "Section title for Rules 4-1..4-5 syllabic nasals.",
+      "scope": { "platforms": ["web"], "surfaces": ["host"] },
+      "values": { "hanji": "聲母韻化", "tailo": "Siann-bió ūn-huà", "poj": "Siaⁿ-bó ūn-hòa", "en": "Syllabic Nasals", "ja": "成音節鼻音" }
+    },
+    "tpsAutoCorrectSectionNasalized": {
+      "comment": "Section title for Rule 5 nasalized vowels.",
+      "scope": { "platforms": ["web"], "surfaces": ["host"] },
+      "values": { "hanji": "鼻化韻", "tailo": "Phīnn-huà-ūn", "poj": "Phīⁿ-hòa-ūn", "en": "Nasalized Vowels", "ja": "鼻母音" }
+    },
+    "tpsAutoCorrectSectionToneEight": {
+      "comment": "Section title for Rule 6 entering tone 8 dot.",
+      "scope": { "platforms": ["web"], "surfaces": ["host"] },
+      "values": { "hanji": "入聲第八調", "tailo": "Ji̍p-siann tē-peh tiāu", "poj": "Ji̍p-siaⁿ tē-peh tiāu", "en": "Entering Tone 8", "ja": "入声第8声" }
+    },
+    "tpsAutoCorrectRulePalatalization": {
+      "comment": "Rule 1 toggle label: A2 + ㄧ/ㆪ/ㆳ -> A3 + ㄧ/ㆪ/ㆳ.",
+      "scope": { "platforms": ["web"], "surfaces": ["host"] },
+      "values": { "hanji": "ㄗㄘㄙㆡ（＋ㄧ/ㆪ）→ㄐㄑㄒㆢ", "tailo": "ㄗㄘㄙㆡ (+ ㄧ/ㆪ) → ㄐㄑㄒㆢ", "poj": "ㄗㄘㄙㆡ (+ ㄧ/ㆪ) → ㄐㄑㄒㆢ", "en": "ㄗㄘㄙㆡ (+ ㄧ/ㆪ) → ㄐㄑㄒㆢ", "ja": "ㄗㄘㄙㆡ（＋ㄧ／ㆪ）→ㄐㄑㄒㆢ" }
+    },
+    "tpsAutoCorrectRuleStopP": {
+      "comment": "Rule 2-1 toggle label: B1 + ㄅ -> B1 + ㆴ.",
+      "scope": { "platforms": ["web"], "surfaces": ["host"] },
+      "values": { "hanji": "（口腔元音＋）ㄅ→ㆴ", "tailo": "(Kháu-khiunn guân-im +) ㄅ → ㆴ", "poj": "(Kháu-khiuⁿ goân-im +) ㄅ → ㆴ", "en": "(Oral vowel +) ㄅ → ㆴ", "ja": "（口音母音＋）ㄅ→ㆴ" }
+    },
+    "tpsAutoCorrectRuleStopT": {
+      "comment": "Rule 2-2 toggle label: B1 + ㄉ -> B1 + ㆵ.",
+      "scope": { "platforms": ["web"], "surfaces": ["host"] },
+      "values": { "hanji": "（口腔元音＋）ㄉ→ㆵ", "tailo": "(Kháu-khiunn guân-im +) ㄉ → ㆵ", "poj": "(Kháu-khiuⁿ goân-im +) ㄉ → ㆵ", "en": "(Oral vowel +) ㄉ → ㆵ", "ja": "（口音母音＋）ㄉ→ㆵ" }
+    },
+    "tpsAutoCorrectRuleStopK": {
+      "comment": "Rule 2-3 toggle label: B1 + ㄍ -> B1 + ㆻ.",
+      "scope": { "platforms": ["web"], "surfaces": ["host"] },
+      "values": { "hanji": "（口腔元音＋）ㄍ→ㆻ", "tailo": "(Kháu-khiunn guân-im +) ㄍ → ㆻ", "poj": "(Kháu-khiuⁿ goân-im +) ㄍ → ㆻ", "en": "(Oral vowel +) ㄍ → ㆻ", "ja": "（口音母音＋）ㄍ→ㆻ" }
+    },
+    "tpsAutoCorrectRuleStopH": {
+      "comment": "Rule 2-4 toggle label: B + ㄏ -> B + ㆷ.",
+      "scope": { "platforms": ["web"], "surfaces": ["host"] },
+      "values": { "hanji": "（舒聲韻母＋）ㄏ→ㆷ", "tailo": "(Su-siann ūn-bió +) ㄏ → ㆷ", "poj": "(Su-siaⁿ ūn-bó +) ㄏ → ㆷ", "en": "(Non-entering final +) ㄏ → ㆷ", "ja": "（舒声韻母＋）ㄏ→ㆷ" }
+    },
+    "tpsAutoCorrectRuleNasalM": {
+      "comment": "Rule 3-1 toggle label: B1 + ㄇ -> B1 + ㆬ.",
+      "scope": { "platforms": ["web"], "surfaces": ["host"] },
+      "values": { "hanji": "（口腔元音＋）ㄇ→ㆬ", "tailo": "(Kháu-khiunn guân-im +) ㄇ → ㆬ", "poj": "(Kháu-khiuⁿ goân-im +) ㄇ → ㆬ", "en": "(Oral vowel +) ㄇ → ㆬ", "ja": "（口音母音＋）ㄇ→ㆬ" }
+    },
+    "tpsAutoCorrectRuleNasalN": {
+      "comment": "Rule 3-2 toggle label: B1 + ㄋ -> B1 + ㄣ.",
+      "scope": { "platforms": ["web"], "surfaces": ["host"] },
+      "values": { "hanji": "（口腔元音＋）ㄋ→ㄣ", "tailo": "(Kháu-khiunn guân-im +) ㄋ → ㄣ", "poj": "(Kháu-khiuⁿ goân-im +) ㄋ → ㄣ", "en": "(Oral vowel +) ㄋ → ㄣ", "ja": "（口音母音＋）ㄋ→ㄣ" }
+    },
+    "tpsAutoCorrectRuleNasalNg": {
+      "comment": "Rule 3-3 toggle label: B1 + ㄫ -> B1 + ㄥ.",
+      "scope": { "platforms": ["web"], "surfaces": ["host"] },
+      "values": { "hanji": "（口腔元音＋）ㄫ→ㄥ", "tailo": "(Kháu-khiunn guân-im +) ㄫ → ㄥ", "poj": "(Kháu-khiuⁿ goân-im +) ㄫ → ㄥ", "en": "(Oral vowel +) ㄫ → ㄥ", "ja": "（口音母音＋）ㄫ→ㄥ" }
+    },
+    "tpsAutoCorrectRuleNasalSyllabicNg": {
+      "comment": "Rule 3-4 toggle label: B1 + ㆭ -> B1 + ㄥ.",
+      "scope": { "platforms": ["web"], "surfaces": ["host"] },
+      "values": { "hanji": "（口腔元音＋）ㆭ→ㄥ", "tailo": "(Kháu-khiunn guân-im +) ㆭ → ㄥ", "poj": "(Kháu-khiuⁿ goân-im +) ㆭ → ㄥ", "en": "(Oral vowel +) ㆭ → ㄥ", "ja": "（口音母音＋）ㆭ→ㄥ" }
+    },
+    "tpsAutoCorrectRuleSyllabicMAfterInitial": {
+      "comment": "Rule 4-1 toggle label: A + ㄇ -> A + ㆬ.",
+      "scope": { "platforms": ["web"], "surfaces": ["host"] },
+      "values": { "hanji": "（聲母＋）ㄇ→ㆬ", "tailo": "(Siann-bió +) ㄇ → ㆬ", "poj": "(Siaⁿ-bó +) ㄇ → ㆬ", "en": "(Initial +) ㄇ → ㆬ", "ja": "（声母＋）ㄇ→ㆬ" }
+    },
+    "tpsAutoCorrectRuleSyllabicNAfterInitial": {
+      "comment": "Rule 4-2 toggle label: A + ㄋ -> A + ㄣ.",
+      "scope": { "platforms": ["web"], "surfaces": ["host"] },
+      "values": { "hanji": "（聲母＋）ㄋ→ㄣ", "tailo": "(Siann-bió +) ㄋ → ㄣ", "poj": "(Siaⁿ-bó +) ㄋ → ㄣ", "en": "(Initial +) ㄋ → ㄣ", "ja": "（声母＋）ㄋ→ㄣ" }
+    },
+    "tpsAutoCorrectRuleSyllabicNgAfterInitial": {
+      "comment": "Rule 4-3 toggle label: A + ㄫ -> A + ㆭ.",
+      "scope": { "platforms": ["web"], "surfaces": ["host"] },
+      "values": { "hanji": "（聲母＋）ㄫ→ㆭ", "tailo": "(Siann-bió +) ㄫ → ㆭ", "poj": "(Siaⁿ-bó +) ㄫ → ㆭ", "en": "(Initial +) ㄫ → ㆭ", "ja": "（声母＋）ㄫ→ㆭ" }
+    },
+    "tpsAutoCorrectRuleSyllabicMBeforeTone": {
+      "comment": "Rule 4-4 toggle label: ㄇ + C -> ㆬ + C.",
+      "scope": { "platforms": ["web"], "surfaces": ["host"] },
+      "values": { "hanji": "ㄇ（＋聲調）→ㆬ", "tailo": "ㄇ (+ siann-tiāu) → ㆬ", "poj": "ㄇ (+ siaⁿ-tiāu) → ㆬ", "en": "ㄇ (+ tone) → ㆬ", "ja": "ㄇ（＋声調）→ㆬ" }
+    },
+    "tpsAutoCorrectRuleSyllabicNgBeforeTone": {
+      "comment": "Rule 4-5 toggle label: ㄫ + C -> ㆭ + C.",
+      "scope": { "platforms": ["web"], "surfaces": ["host"] },
+      "values": { "hanji": "ㄫ（＋聲調）→ㆭ", "tailo": "ㄫ (+ siann-tiāu) → ㆭ", "poj": "ㄫ (+ siaⁿ-tiāu) → ㆭ", "en": "ㄫ (+ tone) → ㆭ", "ja": "ㄫ（＋声調）→ㆭ" }
+    },
+    "tpsAutoCorrectRuleNasalizedDiphthong": {
+      "comment": "Rule 5 toggle label: ㄧ + ㆮ -> ㄧ + ㆯ.",
+      "scope": { "platforms": ["web"], "surfaces": ["host"] },
+      "values": { "hanji": "（ㄧ＋）ㆮ→ㆯ", "tailo": "(ㄧ +) ㆮ → ㆯ", "poj": "(ㄧ +) ㆮ → ㆯ", "en": "(ㄧ +) ㆮ → ㆯ", "ja": "（ㄧ＋）ㆮ→ㆯ" }
+    },
+    "tpsAutoCorrectRuleToneEightDot": {
+      "comment": "Rule 6 toggle label: ㆴㆵㆻㆷ + ˙ -> ㆴ̇ㆵ̇ㆻ̇ㆷ̇.",
+      "scope": { "platforms": ["web"], "surfaces": ["host"] },
+      "values": { "hanji": "ㆴㆵㆻㆷ（＋˙）→ㆴ̇ ㆵ̇ ㆻ̇ ㆷ̇", "tailo": "ㆴㆵㆻㆷ (+ ˙) → ㆴ̇ ㆵ̇ ㆻ̇ ㆷ̇", "poj": "ㆴㆵㆻㆷ (+ ˙) → ㆴ̇ ㆵ̇ ㆻ̇ ㆷ̇", "en": "ㆴㆵㆻㆷ (+ ˙) → ㆴ̇ ㆵ̇ ㆻ̇ ㆷ̇", "ja": "ㆴㆵㆻㆷ（＋˙）→ㆴ̇ ㆵ̇ ㆻ̇ ㆷ̇" }
     },
     "autoSpace": {
       "comment": "Toggle label: auto-insert a space after committing a word.",

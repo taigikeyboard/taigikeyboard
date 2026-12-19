@@ -229,15 +229,36 @@ public interface AppConfigOrBuilder extends
 
   /**
    * <pre>
-   * TPS keystroke auto-correct OFF: skips the consonant and vowel
-   * substitutions (`tps-auto-correct-rules.md` Rules 1, 2, 2b, 3 in
-   * `engine/phonetics/src/tps_adjust.rs`) while keeping Rule 4 (the combining
-   * tone-8 dot over a stop coda) and the tone-9 digit. Negative, so an
-   * un-wired sender keeps auto-correct on.
+   * TPS keystroke auto-correct OFF: when true, skips ALL 16 TPS auto-correct
+   * rules (`tps-auto-correct-rules.md` Rules 1, 2-1..2-4, 3-1..3-4, 4-1..4-5,
+   * 5, and 6 in `engine/phonetics/src/tps_adjust.rs`), while keeping the
+   * tone-9 digit normalization active. Negative, so an un-wired sender keeps
+   * auto-correct on.
    * </pre>
    *
    * <code>bool tps_auto_correct_disabled = 21;</code>
    * @return The tpsAutoCorrectDisabled.
    */
   boolean getTpsAutoCorrectDisabled();
+
+  /**
+   * <pre>
+   * Per-rule toggles for the 16 TPS keystroke auto-correct rules. Absent =
+   * all 16 rules enabled (unless `tps_auto_correct_disabled` is true).
+   * </pre>
+   *
+   * <code>.taigi.engine.TpsAutoCorrectRules tps_auto_correct_rules = 22;</code>
+   * @return Whether the tpsAutoCorrectRules field is set.
+   */
+  boolean hasTpsAutoCorrectRules();
+  /**
+   * <pre>
+   * Per-rule toggles for the 16 TPS keystroke auto-correct rules. Absent =
+   * all 16 rules enabled (unless `tps_auto_correct_disabled` is true).
+   * </pre>
+   *
+   * <code>.taigi.engine.TpsAutoCorrectRules tps_auto_correct_rules = 22;</code>
+   * @return The tpsAutoCorrectRules.
+   */
+  com.siansiansu.taigikeyboard.engine.proto.TpsAutoCorrectRules getTpsAutoCorrectRules();
 }

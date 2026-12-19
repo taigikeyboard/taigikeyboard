@@ -1223,15 +1223,29 @@ mod tests {
         }
 
         {
-            let mut rule4 = session();
-            rule4
+            let mut rule6_off = session();
+            rule6_off
                 .set_settings(r#"{"values":{"inputMode":"tps","tpsAutoCorrectEnabled":false}}"#)
                 .unwrap();
-            rule4.key_down(&press("e", "KeyE"));
-            rule4.key_down(&press("8", "Digit8"));
-            rule4.key_down(&press("g", "KeyG"));
-            let rule4_reply = parsed(rule4.key_down(&press("7", "Digit7")));
-            assert_eq!(preedit_text(rule4_reply), "ㄍㄚㆵ\u{0307}");
+            rule6_off.key_down(&press("e", "KeyE"));
+            rule6_off.key_down(&press("8", "Digit8"));
+            rule6_off.key_down(&press("g", "KeyG"));
+            let rule6_reply = parsed(rule6_off.key_down(&press("7", "Digit7")));
+            assert_eq!(preedit_text(rule6_reply), "ㄍㄚㆵ\u{02d9}");
+        }
+
+        {
+            let mut per_rule = session();
+            per_rule
+                .set_settings(
+                    r#"{"values":{"inputMode":"tps","tpsAutoCorrectStopTEnabled":false}}"#,
+                )
+                .unwrap();
+            per_rule.key_down(&press("y", "KeyY"));
+            per_rule.key_down(&press("u", "KeyU"));
+            per_rule.key_down(&press("8", "Digit8"));
+            let per_rule_reply = parsed(per_rule.key_down(&press("2", "Digit2")));
+            assert_eq!(preedit_text(per_rule_reply), "ㄐㄧㄚㄉ");
         }
     }
 

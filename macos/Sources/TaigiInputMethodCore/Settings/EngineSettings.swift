@@ -186,11 +186,14 @@ struct EngineSettings: Sendable {
     /// `EngineSettings::is_f_hyphen_enabled`, OFF.
     let isFHyphenEnabled: Bool
 
-    /// TPS keystroke auto-conversion (`tps-auto-correct-rules.md` Rules 1, 2,
-    /// 2b, 3; Rule 4 combining tone-8 dot stays active when off). Sent inverted
-    /// as `AppConfig.tps_auto_correct_disabled`. Mirrors desktop-core
+    /// TPS keystroke auto-conversion master switch. Sent inverted as
+    /// `AppConfig.tps_auto_correct_disabled`. Mirrors desktop-core
     /// `EngineSettings::is_tps_auto_correct_enabled`, ON.
     let isTpsAutoCorrectEnabled: Bool
+
+    /// Per-rule enable flags for the 16 TPS keystroke auto-correct rules.
+    /// Mirrors desktop-core `EngineSettings::tps_auto_correct_rules`, all ON.
+    let tpsAutoCorrectRules: TpsAutoCorrectRules
 
     /// Opt-in neutral-tone (khinsiann) markers (-- / -) in Hanji output.
     /// Mirrors desktop-core `EngineSettings::is_khinsiann_in_hanji_enabled`, OFF.
@@ -224,8 +227,49 @@ struct EngineSettings: Sendable {
         isCAffricateEnabled: false,
         isFHyphenEnabled: false,
         isTpsAutoCorrectEnabled: true,
+        tpsAutoCorrectRules: .defaults,
         isKhinsiannInHanjiEnabled: false,
         isHanLoMixedEnabled: false,
         isOutputBothScripts: false,
+    )
+}
+
+/// Per-rule enable flags for the 16 TPS keystroke auto-correct rules.
+/// Mirrors desktop-core `TpsAutoCorrectRules` (`engine_settings.rs`).
+struct TpsAutoCorrectRules: Sendable {
+    let palatalization: Bool
+    let stopP: Bool
+    let stopT: Bool
+    let stopK: Bool
+    let stopH: Bool
+    let nasalM: Bool
+    let nasalN: Bool
+    let nasalNg: Bool
+    let nasalSyllabicNg: Bool
+    let syllabicMAfterInitial: Bool
+    let syllabicNAfterInitial: Bool
+    let syllabicNgAfterInitial: Bool
+    let syllabicMBeforeTone: Bool
+    let syllabicNgBeforeTone: Bool
+    let nasalizedDiphthong: Bool
+    let toneEightDot: Bool
+
+    static let defaults = TpsAutoCorrectRules(
+        palatalization: true,
+        stopP: true,
+        stopT: true,
+        stopK: true,
+        stopH: true,
+        nasalM: true,
+        nasalN: true,
+        nasalNg: true,
+        nasalSyllabicNg: true,
+        syllabicMAfterInitial: true,
+        syllabicNAfterInitial: true,
+        syllabicNgAfterInitial: true,
+        syllabicMBeforeTone: true,
+        syllabicNgBeforeTone: true,
+        nasalizedDiphthong: true,
+        toneEightDot: true,
     )
 }
