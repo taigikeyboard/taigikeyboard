@@ -227,11 +227,28 @@ final class RustEngineBridgeContinuousTests: XCTestCase {
         )
         XCTAssertEqual(commitRaw("--ah", spaceSep), .finalized(earnsAutoSpace: true, swallowsPrecedingAutoSpace: true))
 
-        // SyllableSeparator.noSeparator swallows `·ah`.
+        // SyllableSeparator.noSeparator / .space keep space for `·ah` candidate, while `--ah` raw still swallows.
         let noSep = StubEngineSettings(syllableSeparator: .noSeparator)
         _ = RustEngineBridge.composingStart("--ah", settings: noSep, generation: envelopeGen)
         XCTAssertEqual(
             RustEngineBridge.composingCommitContinuous(dotAhPick, settings: noSep, generation: envelopeGen).outcome,
+            .finalized(earnsAutoSpace: true, swallowsPrecedingAutoSpace: false),
+        )
+        XCTAssertEqual(commitRaw("--ah", noSep), .finalized(earnsAutoSpace: true, swallowsPrecedingAutoSpace: true))
+
+        // Untyped-hyphen pick: `ah` picking `--ah` swallows preceding space.
+        _ = RustEngineBridge.composingStart("ah", settings: settings, generation: envelopeGen)
+        let untypedAhPick = RustEngineBridge.ContinuousPick(
+            script: .lead,
+            roman: "--ah",
+            canonicalText: "--ah",
+            associationTl: "--ah",
+            hanji: nil,
+            consumedBytes: UInt32("ah".utf8.count),
+            syllableCount: 1,
+        )
+        XCTAssertEqual(
+            RustEngineBridge.composingCommitContinuous(untypedAhPick, settings: settings, generation: envelopeGen).outcome,
             .finalized(earnsAutoSpace: true, swallowsPrecedingAutoSpace: true),
         )
 

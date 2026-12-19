@@ -755,10 +755,34 @@ final class AutoSpaceControllerTests: XCTestCase {
             UserDefaults.standard.set(true, forKey: SettingsStore.Keys.isKhinsiannInHanjiEnabled.name)
             let session = try leadingHyphenSession(firstWord: "tsiah8")
             session.store.storedIsHanjiFirst = true
+            defer { UserDefaults.standard.set(false, forKey: SettingsStore.Keys.isHanjiFirst.name) }
             try session.type("--tngkhi")
             try session.walk(to: "--轉-去")
             _ = try session.controller.handle(TestFixtures.keyDownEvent(characters: "\r"), client: session.client)
             XCTAssertEqual(session.client.documentTextForReads, "tsia̍h--轉-去")
+        }
+
+        // 5. Untyped leading hyphens: `ah` picking `--ah` and `tngkhi` picking `--tńg-去` swallow too.
+        do {
+            let session = try leadingHyphenSession(firstWord: "tsiah8")
+            XCTAssertEqual(session.client.documentTextForReads, "tsia̍h ")
+            try session.type("ah")
+            try session.walk(to: "--ah")
+            _ = try session.controller.handle(TestFixtures.keyDownEvent(characters: "\r"), client: session.client)
+            XCTAssertEqual(session.client.documentTextForReads, "tsia̍h--ah ")
+
+            _ = try session.controller.handle(TestFixtures.keyDownEvent(characters: "."), client: session.client)
+            XCTAssertEqual(session.client.documentTextForReads, "tsia̍h--ah. ")
+        }
+        do {
+            UserDefaults.standard.set(true, forKey: SettingsStore.Keys.isKautianEnabled.name)
+            UserDefaults.standard.set(true, forKey: SettingsStore.Keys.isKhinsiannInHanjiEnabled.name)
+            let session = try leadingHyphenSession(firstWord: "tsiah8")
+            session.store.storedIsHanjiFirst = true
+            try session.type("tngkhi")
+            try session.walk(to: "--tńg-去")
+            _ = try session.controller.handle(TestFixtures.keyDownEvent(characters: "\r"), client: session.client)
+            XCTAssertEqual(session.client.documentTextForReads, "tsia̍h--tńg-去")
         }
     }
 
@@ -885,8 +909,8 @@ final class AutoSpaceControllerTests: XCTestCase {
             XCTAssertEqual(session.client.documentTextForReads, "hó --ah")
         }
 
-        // SyllableSeparator = .noSeparator swallows `·ah`; .space preserves preceding space before `·ah`
-        // while raw Enter `--ah` still swallows.
+        // SyllableSeparator = .noSeparator / .space preserve preceding space before `·ah`
+        // (does not start with `-`), while raw Enter `--ah` still swallows.
         do {
             let session = try leadingHyphenSession(firstWord: "tsiah8") {
                 $0.userDefaults.set(SyllableSeparator.noSeparator.rawValue, forKey: SettingsStore.Keys.syllableSeparator.name)
@@ -896,7 +920,17 @@ final class AutoSpaceControllerTests: XCTestCase {
             }
             try session.walk(to: "·ah")
             _ = try session.controller.handle(TestFixtures.keyDownEvent(characters: "\r"), client: session.client)
-            XCTAssertEqual(session.client.documentTextForReads, "tsia̍h·ah ")
+            XCTAssertEqual(session.client.documentTextForReads, "tsia̍h ·ah ")
+        }
+        do {
+            let session = try leadingHyphenSession(firstWord: "tsiah8") {
+                $0.userDefaults.set(SyllableSeparator.noSeparator.rawValue, forKey: SettingsStore.Keys.syllableSeparator.name)
+            }
+            for ch in "--ah".map(String.init) {
+                _ = try session.controller.handle(TestFixtures.keyDownEvent(characters: ch), client: session.client)
+            }
+            _ = try session.controller.handle(TestFixtures.keyDownEvent(characters: "\r", modifiers: .shift), client: session.client)
+            XCTAssertEqual(session.client.documentTextForReads, "tsia̍h--ah ")
         }
 
         do {

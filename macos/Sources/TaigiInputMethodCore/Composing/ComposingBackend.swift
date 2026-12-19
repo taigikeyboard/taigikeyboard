@@ -154,7 +154,7 @@ final class ComposingBackend {
         message.token = request.session.value
         message.panel = Self.panel(
             request,
-            attaches: isComposingLeadingHyphen(request.session),
+            attaches: isComposing(request.session),
         )
         return session(.commitForSymbolPicker(message), in: request, op: "commitForSymbolPicker")?.effects
     }
@@ -360,7 +360,7 @@ final class ComposingBackend {
 
     private func keyAttachesToAutoSpace(_ key: KeyEventSnapshot, request: ComposingRequest) -> Bool {
         if isComposing(request.session) {
-            return isOwnerLeadingHyphen && composingKeyMaySwallow(
+            return composingKeyMaySwallow(
                 key,
                 isListOnScreen: request.panel.isListOnScreen,
                 settings: request.settings,

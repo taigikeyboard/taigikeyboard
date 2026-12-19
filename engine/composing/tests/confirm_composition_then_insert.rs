@@ -468,8 +468,8 @@ fn leading_hyphen_confirm_then_insert_swallows_and_preserves_trailing_rules() {
     assert!(commit.leaves_trailing_auto_space);
     assert_eq!(commit.document_text, "--ah");
 
-    // Partial nail of `-siann` + `.` over whole composition (no candidate on `.`):
-    // opens_with_hyphen comes from the nailed segment 0, so the commit still swallows once.
+    // Raw `--ah` + `.` (no candidate picked on `.`): the finalized preedit starts
+    // with `-`, so the commit still swallows once.
     let mut engine = Engine::new();
     start(&mut engine, "--ah", &config);
     let applied = insert(&mut engine, None, ".", true, &config);
@@ -505,6 +505,43 @@ fn leading_hyphen_confirm_then_insert_swallows_and_preserves_trailing_rules() {
     let commit = applied.response.commit.unwrap();
     assert!(commit.swallows_preceding_auto_space);
     assert!(!commit.leaves_trailing_auto_space);
+
+    // Untyped-hyphen candidate pick (`ah` -> `--ah`) + `.` swallows preceding space.
+    let untyped_ah_pick = CommitContinuous {
+        consumed_bytes: 2,
+        syllable_count: 1,
+        canonical_text: "--ah".into(),
+        association_tl: "--ah".into(),
+        hanji: None,
+        script: CommitScript::Lead as i32,
+        roman: "--ah".into(),
+    };
+    let mut engine = Engine::new();
+    start(&mut engine, "ah", &config);
+    let applied = insert(&mut engine, Some(untyped_ah_pick), ".", true, &config);
+    assert_one_write(&applied.response, "--ah. ");
+    let commit = applied.response.commit.unwrap();
+    assert!(commit.swallows_preceding_auto_space);
+    assert!(commit.leaves_trailing_auto_space);
+    assert_eq!(commit.document_text, "--ah");
+
+    // Untyped-hyphen partial front pick (`tngkhi` -> `--tńg` + unpicked tail) + `?` swallows.
+    let untyped_front_pick = CommitContinuous {
+        consumed_bytes: 3,
+        syllable_count: 1,
+        canonical_text: "--tńg".into(),
+        association_tl: "tńg".into(),
+        hanji: None,
+        script: CommitScript::Lead as i32,
+        roman: "--tńg".into(),
+    };
+    let mut engine = Engine::new();
+    start(&mut engine, "tngkhi", &config);
+    let applied = insert(&mut engine, Some(untyped_front_pick), "?", true, &config);
+    assert_one_write(&applied.response, "--tńg khi? ");
+    let commit = applied.response.commit.unwrap();
+    assert!(commit.swallows_preceding_auto_space);
+    assert!(commit.leaves_trailing_auto_space);
 }
 
 #[test]

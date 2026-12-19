@@ -1042,6 +1042,14 @@ mod tests {
         let moved_commit = parsed(session.key_down(&shift_enter));
         assert!(!emit_types(&moved_commit).contains(&"deleteSurrounding"));
 
+        // Plain letter (no leading `-`) also promotes `armed_auto_space` into `composing_auto_space`.
+        session.state.armed_auto_space = true;
+        session.key_down(&press("a", "KeyA"));
+        assert!(!session.state.armed_auto_space);
+        assert!(session.state.composing_auto_space);
+        session.key_down(&press("Escape", "Escape"));
+        assert!(!session.state.composing_auto_space);
+
         // Escape and Backspace-to-empty preserve preceding space and stay disarmed.
         session.state.armed_auto_space = true;
         session.key_down(&press("-", "Minus"));

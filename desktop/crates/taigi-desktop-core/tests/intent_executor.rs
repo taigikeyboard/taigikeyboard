@@ -1931,6 +1931,33 @@ fn leading_hyphen_commits_swallow_preceding_space_across_commit_paths() {
     );
     drop(rig);
 
+    // 2b. Untyped leading hyphens: candidate pick `--ah` from `ah` and `--tńg-去` from `tngkhi`.
+    let mut untyped_rig = new_rig(true);
+    untyped_rig.surface.can_swallow_composing = true;
+    untyped_rig.type_word("ah");
+    untyped_rig.select_cell("--ah");
+    assert!(untyped_rig.run(ComposingKeyIntent::CommitHighlightedCandidate, &no_key()));
+    assert_eq!(
+        untyped_rig.calls(),
+        ["swallow_commit --ah", "list closed", "insert \" \"", "arm"]
+    );
+    drop(untyped_rig);
+
+    let mut untyped_hanji_rig = configured_rig(true, |settings| {
+        settings.set_bool(&keys::IS_HANJI_FIRST, true);
+        settings.set_bool(&keys::IS_KAUTIAN_ENABLED, true);
+        settings.set_bool(&keys::IS_KHINSIANN_IN_HANJI_ENABLED, true);
+    });
+    untyped_hanji_rig.surface.can_swallow_composing = true;
+    untyped_hanji_rig.type_word("tngkhi");
+    untyped_hanji_rig.select_cell("--tńg-去");
+    assert!(untyped_hanji_rig.run(ComposingKeyIntent::CommitHighlightedCandidate, &no_key()));
+    assert_eq!(
+        untyped_hanji_rig.calls(),
+        ["swallow_commit --tńg-去", "list closed"]
+    );
+    drop(untyped_hanji_rig);
+
     let mut hanji_rig = configured_rig(true, |settings| {
         settings.set_bool(&keys::IS_HANJI_FIRST, true);
         settings.set_bool(&keys::IS_KAUTIAN_ENABLED, true);
@@ -2091,7 +2118,8 @@ fn leading_hyphen_partial_nail_swallows_once_on_finalize_and_edits_preserve_spac
 fn leading_hyphen_swallow_respects_syllable_separator_and_key_gate() {
     use taigi_desktop_core::settings::SyllableSeparator;
 
-    // SyllableSeparator::None → `·ah` swallows preceding space.
+    // SyllableSeparator::None → `·ah` does not start with `-`, so it preserves preceding space;
+    // raw `--ah` still swallows.
     let mut none_sep = configured_rig(true, |settings| {
         settings.set_choice(&keys::SYLLABLE_SEPARATOR, SyllableSeparator::None);
     });
@@ -2101,9 +2129,21 @@ fn leading_hyphen_swallow_respects_syllable_separator_and_key_gate() {
     assert!(none_sep.run(ComposingKeyIntent::CommitHighlightedCandidate, &no_key()));
     assert_eq!(
         none_sep.calls(),
-        ["swallow_commit ·ah", "list closed", "insert \" \"", "arm"]
+        ["commit ·ah", "list closed", "insert \" \"", "arm"]
     );
     drop(none_sep);
+
+    let mut none_raw = configured_rig(true, |settings| {
+        settings.set_choice(&keys::SYLLABLE_SEPARATOR, SyllableSeparator::None);
+    });
+    none_raw.surface.can_swallow_composing = true;
+    none_raw.type_word("--ah");
+    assert!(none_raw.run(ComposingKeyIntent::Commit, &no_key()));
+    assert_eq!(
+        none_raw.calls(),
+        ["swallow_commit --ah", "list closed", "insert \" \"", "arm"]
+    );
+    drop(none_raw);
 
     // SyllableSeparator::Space → `·ah` preserves preceding space; raw `--ah` still swallows.
     let mut space_sep = configured_rig(true, |settings| {

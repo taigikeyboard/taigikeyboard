@@ -156,9 +156,10 @@ final class ComposingBackendTests: XCTestCase {
     }
 
     /// Outside TPS ⌃, is the host's chord, so it attaches nothing and no
-    /// check is asked; a composing session commits with the character instead
-    /// of passing it through, so nothing is asked either.
-    func testTheSwapCheck_skipsAHostChord_andAComposingSession() throws {
+    /// check is asked; while composing, a committing punctuation key (`?`)
+    /// asks the client check so a hyphen-prefixed commit can swallow an armed
+    /// space, while a non-committing key (`a`) skips it.
+    func testTheSwapCheck_skipsAHostChord_andNonCommittingComposingKey() throws {
         let store = try makeScratchSettingsStore()
         store.isAutoSpaceEnabled = true
         let chord = KeyEventSnapshot(characters: ",", modifiers: .control, isNamedSpecialKey: false)
@@ -170,14 +171,19 @@ final class ComposingBackendTests: XCTestCase {
         isSwapCheckAsked = false
         _ = try activatedBackend(composing: true)
             .key(Self.key("?"), in: request(settings: store, armed: true))
-        XCTAssertFalse(isSwapCheckAsked, "composing: the ? commits with the composition")
+        XCTAssertTrue(isSwapCheckAsked, "composing: ? commits and may swallow a leading-hyphen pick")
+
+        isSwapCheckAsked = false
+        _ = try activatedBackend(composing: true)
+            .key(Self.key("a"), in: request(settings: store, armed: true))
+        XCTAssertFalse(isSwapCheckAsked, "composing: letter a never commits")
     }
 
     // INVARIANT_AUTO_SPACE_SWALLOW_LEADING_HYPHEN (behavioral-invariants.md §23)
-    func testComposingSwallowCheck_asksClientOnlyForLeadingHyphenComposingOnCommittingKeys() throws {
+    func testComposingSwallowCheck_asksClientOnlyOnCommittingKeys() throws {
         let store = try makeScratchSettingsStore()
         store.isAutoSpaceEnabled = true
-        let backend = try activatedBackend(composing: true, opensWithHyphen: true)
+        let backend = try activatedBackend(composing: true)
 
         let cases: [(key: KeyEventSnapshot, listOnScreen: Bool, expected: Bool, label: String)] = try [
             (Self.key("\r"), false, true, "Return"),
