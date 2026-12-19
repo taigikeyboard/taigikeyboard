@@ -33,6 +33,7 @@ mod paths;
 mod requests;
 mod stores;
 mod timestamp;
+mod tps_readings;
 
 pub use association::{AssociationPair, AssociationRow, FollowingRow, UserAssociationStore};
 pub use backup::{export_backup, import_backup, BackupError, BackupImported, BACKUP_VERSION};

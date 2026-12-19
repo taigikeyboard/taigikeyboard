@@ -162,7 +162,8 @@ impl UserRowSource for StoredRows<'_> {
             .stores
             .learned_phrases
             // Over-fetch by `learned.len()`: rows dropped below as reading
-            // matches must not cost an abbreviation-only phrase its slot.
+            // matches must not cost an abbreviation-only phrase its slot. One
+            // limit for every reading of a TPS key, the key as typed first.
             .abbreviation_rows(&key, LearnedPhraseStore::KEYSTROKE_LIMIT + learned.len())
             .into_iter()
             .map(learned_entry)

@@ -192,7 +192,18 @@ pub fn fetch_abbrev_candidates(
     ctx: &ContinuousFetchCtx<'_>,
 ) -> Vec<RawCandidate> {
     let filter = Filter::from_enabled_bitmask(ctx.enabled_sources_bitmask);
-    let rowids = ctx.prefix_index.lookup_exact(&query.fst_key);
+    // A TPS key answers every reading of the pressed keys (§35): the
+    // auto-correct writes the second initial of `ㄉㄋ` (電腦) as `ㄣ`. Every
+    // glyph of the buffer opens a syllable, so there is no Final-only slot.
+    let rowids: Vec<u32> = if crate::tps_pattern::has_ambiguous_glyph(&query.fst_key) {
+        ctx.prefix_index
+            .lookup_exact_tps_readings(&query.fst_key, &[])
+            .into_iter()
+            .map(|(_, rowid, _)| rowid)
+            .collect()
+    } else {
+        ctx.prefix_index.lookup_exact(&query.fst_key)
+    };
     let mut out: Vec<RawCandidate> = Vec::with_capacity(rowids.len());
     for rowid in rowids {
         let Some(record) = ctx.dict.record(rowid) else {
