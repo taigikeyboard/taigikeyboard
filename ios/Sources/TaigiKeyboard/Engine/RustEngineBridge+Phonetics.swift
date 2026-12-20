@@ -14,6 +14,14 @@ import SwiftProtobuf
 /// helpers, so colocation keeps those helpers `private` to one file
 /// instead of widening to `internal`.
 public extension RustEngineBridge {
+    static func goodTaigi(_ stroke: Taigi_Engine_GoodTaigiStroke) -> Taigi_Engine_GoodTaigiResult? {
+        guard case let .goodTaigi(out)? = dispatch(method: .goodTaigi(stroke), op: "goodTaigi")?.result else {
+            recordFailure(op: "goodTaigi", message: "missing result")
+            return nil
+        }
+        return out
+    }
+
     // MARK: Phonetics core
 
     /// Lazy-init cache for `Method::GetToneVariations`. Swift `static let`

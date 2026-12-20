@@ -1,0 +1,605 @@
+//! GoodTaigi flicks. Slot zero is a tap, then clockwise from east.
+//! Relative coordinates keep device pixels and host document text out of the decoder.
+use protos::engine::{GoodTaigiResult as Output, GoodTaigiStroke as Stroke};
+
+const QUICK: [&str; 18] = [
+    "n", "lâi", "mài", "bô", "bē", "khì", "hó", "tio̍h", "beh", "↻", "lán", "bián", "lí", "sái",
+    "gún", "--lah", "guá", "kám",
+];
+const DIR: [(i32, i32); 9] = [
+    (0, 0),
+    (1, 0),
+    (1, 1),
+    (0, 1),
+    (-1, 1),
+    (-1, 0),
+    (-1, -1),
+    (0, -1),
+    (1, -1),
+];
+type Row<'a> = [&'a str; 9];
+
+fn quick(s: &Stroke, layer: usize) -> Row<'_> {
+    std::array::from_fn(|i| {
+        let n = layer * 9 + i;
+        s.shortcuts.get(n).map_or(QUICK[n], String::as_str)
+    })
+}
+fn checked(raw: &str) -> bool {
+    let r = raw.trim_end_matches(|c: char| c.is_ascii_digit());
+    r.ends_with(['p', 't', 'k', 'h', 'ㆴ', 'ㆵ', 'ㆶ', 'ㆷ', 'ㆻ'])
+        && !["ph", "th", "kh", "ch", "sh"]
+            .iter()
+            .any(|v| r.ends_with(v))
+}
+fn row(s: &Stroke, key: i32) -> Row<'_> {
+    let poj = s.mode == "poj";
+    let d = s.dialect;
+    let mut r = [""; 9];
+    match key {
+        0 if s.letters => return ["r", "q", "y", "w", "z", "f", "v", "d", "c"],
+        0 => r[0] = "ABC",
+        1 => return ["p", "", "", "m", "", "b", "", "ph", ""],
+        2 => return ["t", "n", "", "nn", "", "l", "", "th", ""],
+        3 => return ["k", "h", "", "ng", "", "g", "", "kh", ""],
+        4 => r[0] = "⌫",
+        5 => r[0] = "123",
+        6 => {
+            return [
+                if poj { "ch" } else { "ts" },
+                "s",
+                "",
+                "",
+                "",
+                "j",
+                "",
+                if poj { "chh" } else { "tsh" },
+                "",
+            ]
+        }
+        7 if poj => return ["a", "ai", "au", "", "", "", "an", "", ""],
+        8 if poj => {
+            return [
+                "i",
+                "ioo",
+                "",
+                "iu",
+                "io",
+                "ia",
+                "in",
+                if d { "ir" } else { "" },
+                if d { "ior" } else { "" },
+            ]
+        }
+        11 if poj => {
+            return [
+                "e",
+                "iau",
+                "",
+                if d { "er" } else { "" },
+                if d { "ere" } else { "" },
+                if d { "ee" } else { "" },
+                "ian",
+                "",
+                "oai",
+            ]
+        }
+        12 if poj => {
+            return [
+                "o",
+                "oo",
+                "",
+                if d { "or" } else { "" },
+                "",
+                "oe",
+                "ong",
+                "oa",
+                "",
+            ]
+        }
+        13 if poj => return ["u", "", "", "", "", "", "un", "ui", ""],
+        7 => return ["a", "", "au", "ai", "", "", "", "", "an"],
+        8 => {
+            return [
+                "e",
+                if d { "ee" } else { "" },
+                "",
+                "iau",
+                "uai",
+                "",
+                if d { "ere" } else { "" },
+                if d { "er" } else { "" },
+                "ian",
+            ]
+        }
+        9 => r[0] = if s.hanji { "漢" } else { "lô" },
+        10 => r[0] = "⇧",
+        11 => {
+            return [
+                "o",
+                "",
+                "",
+                if d { "or" } else { "" },
+                "",
+                "",
+                "",
+                "oo",
+                "ong",
+            ]
+        }
+        12 => {
+            return [
+                "i",
+                "iu",
+                if d { "ior" } else { "" },
+                if d { "ir" } else { "" },
+                "",
+                "io",
+                "ioo",
+                "ia",
+                "in",
+            ]
+        }
+        13 => return ["u", "", "", "", "", "ui", "ua", "ue", "un"],
+        14 => r[0] = if s.raw.is_empty() { "␣" } else { "⇥" },
+        15 => r[0] = "☺",
+        16 if checked(&s.raw) => return ["4", "", "", "9", "", "", "", "8", ""],
+        16 => return ["1", "7", "", "9", "", "3", "6", "2", "5"],
+        17 => return quick(s, 0),
+        18 if s.hanji => return ["-", "！", "", "，", "", "。", "", "？", ""],
+        18 => return ["-", "!", "", ",", "", ".", "", "?", ""],
+        19 => {
+            r[0] = "↵";
+            r[7] = "⤴"
+        }
+        _ => {}
+    };
+    r
+}
+fn tails<'a>(s: &Stroke, base: &str) -> Option<Row<'a>> {
+    let valid = match base {
+        "i" if s.mode == "poj" => "h nn n m p t",
+        "e" if s.mode == "poj" => "h nn ng n k",
+        "a" | "i" | "ia" => "h nn ng n m p t k",
+        "e" => "h nn ng n",
+        "o" => "h nn ng m p k",
+        "u" => "h n t",
+        "ua" | "oa" => "h nn ng n t k",
+        "io" => "h nn ng k",
+        "iu" | "ai" | "au" | "ui" | "ue" | "oe" | "iau" | "uai" | "oai" => "h nn",
+        "ir" => "h p t k m n ng",
+        "er" => "h k m",
+        "oo" | "ioo" | "ere" | "or" | "ior" | "ee" | "m" | "ng" | "nn" => "h",
+        "an" | "in" | "ian" | "un" | "ong" => "",
+        _ if ["m", "ng", "nn"].iter().any(|v| base.ends_with(v)) => "h",
+        _ => return None,
+    };
+    Some(["h", "n", "ng", "nn", "m", "-á", "p", "t", "k"].map(|t| {
+        if t == "-á" || valid.split_whitespace().any(|v| v == t) {
+            t
+        } else {
+            ""
+        }
+    }))
+}
+fn nearest(row: Row<'_>, x: i32, y: i32) -> usize {
+    if x * x + y * y < 18 * 18 {
+        return 0;
+    }
+    (1..9)
+        .filter(|&i| !row[i].is_empty())
+        .max_by_key(|&i| {
+            let (a, b) = DIR[i];
+            (x * a + y * b) * if a * b == 0 { 100 } else { 71 }
+        })
+        .unwrap_or(0)
+}
+// Shortcuts are stored as readings, but the preedit takes keystrokes.
+fn shortcut(s: &Stroke, t: &str) -> String {
+    match (s.mode.as_str(), t) {
+        ("tps", "n") => "ㄣ".into(),
+        ("tps", _) if t.chars().any(crate::tps::is_tps_char) => t.into(),
+        ("tps", _) => crate::tps::tps_num_from_tl(t),
+        ("poj", _) => crate::external_lookup::digit_tone_form(
+            &crate::display_rewrite::tl_display_to_poj_display(t),
+        ),
+        _ => crate::external_lookup::digit_tone_form(t),
+    }
+}
+
+fn repeat_last(s: &Stroke) -> String {
+    use std::sync::LazyLock;
+    static LAST: LazyLock<regex::Regex> = LazyLock::new(|| {
+        regex::Regex::new(
+    r"(?i)(?:tsh|chh|ts|ch|ph|kh|th|ng|[pbmtlnkgjsh])?(?:[aeiou͘]+(?:r[aeiou]*)?(?:ng|nn|ⁿ|[mn])?[hptk]?|(?:ng|m)h?)[1-9]?$"
+    ).expect("fixed syllable pattern")
+    });
+    if s.mode == "tps" {
+        let last = s.raw.rsplit('-').next().unwrap_or_default();
+        if last.is_empty() {
+            return String::new();
+        }
+        return format!("-{last}");
+    }
+    LAST.find(&s.raw)
+        .map_or_else(String::new, |m| format!("-{}", m.as_str()))
+}
+
+fn encode(s: &Stroke, t: &str) -> String {
+    if let ("tps", Some((head, tail))) = (s.mode.as_str(), t.split_once('-')) {
+        return format!(
+            "{}-{}",
+            encode(s, head),
+            match tail {
+                "a2" | "á" => "ㄚˋ",
+                "e5" | "ê" => "ㆤˊ",
+                _ => tail,
+            }
+        );
+    }
+    if s.mode == "poj" {
+        return t.replace("oo", "o͘").replace("nn", "ⁿ").replace("--", "・");
+    }
+    if s.mode != "tps" {
+        return t.to_owned();
+    }
+    match t {
+        "p" => "ㄅ",
+        "ph" => "ㄆ",
+        "b" => "ㆠ",
+        "m" => "ㄇ",
+        "t" => "ㄉ",
+        "th" => "ㄊ",
+        "n" => "ㄋ",
+        "l" => "ㄌ",
+        "k" => "ㄍ",
+        "kh" => "ㄎ",
+        "g" => "ㆣ",
+        "ng" => "ㆭ",
+        "h" => "ㄏ",
+        "ts" => "ㄗ",
+        "tsh" => "ㄘ",
+        "s" => "ㄙ",
+        "j" => "ㆡ",
+        "nn" => "ㆩ",
+        "1" => "",
+        "2" => "ˋ",
+        "3" => "˪",
+        "4" => "",
+        "mh" => "ㆬㆷ",
+        "ngh" => "ㆭㆷ",
+        "nnh" => "ㆩㆷ",
+        _ if t.ends_with("ng") && !t.starts_with(['a', 'e', 'i', 'o', 'u']) => {
+            return format!("{}ㆭ", encode(s, &t[..t.len() - 2]))
+        }
+        "5" => "ˊ",
+        "7" => "˫",
+        "8" => "˙",
+        "6" => "ˇ",
+        "9" => "ˆ",
+        _ if t.starts_with(['a', 'e', 'i', 'o', 'u']) => {
+            return crate::tps::to_zhuyin(
+                &format!("{t}{}", if checked(t) { 4 } else { 1 }),
+                false,
+                true,
+            )
+            .trim_end()
+            .to_owned()
+        }
+        _ => t,
+    }
+    .to_owned()
+}
+fn legend(s: &Stroke, key: i32, t: &str) -> String {
+    if key == 17 && !t.is_empty() && t != "↻" {
+        if s.mode == "tps" {
+            return shortcut(s, t);
+        }
+        if s.mode == "poj" {
+            return crate::display_rewrite::tl_display_to_poj_display(t);
+        }
+    }
+    if s.mode == "tps" {
+        match (key, t) {
+            (6, "ts") => return "ㄗ/ㄐ".into(),
+            (6, "tsh") => return "ㄘ/ㄑ".into(),
+            (6, "s") => return "ㄙ/ㄒ".into(),
+            (6, "j") => return "ㆡ/ㆢ".into(),
+            (17, "n") => return "ㄣ".into(),
+            (16, _) => return t.into(),
+            _ => {}
+        }
+    }
+    encode(s, t)
+}
+
+fn trace(s: &Stroke) -> String {
+    let keys = row(s, s.key);
+    let mut base = String::new();
+    let mut anchor = (0, 0);
+    let mut last = 0;
+    let mut prev = (0i32, 0i32);
+    let mut held = false;
+    let mut paused = None;
+    let mut slot = 0;
+    let mut candidate = String::new();
+    let mut layer = false;
+    if tails(s, &s.previous).is_some() {
+        base.clone_from(&s.previous);
+        layer = true;
+    }
+    for p in s.path.as_chunks::<3>().0.iter().take(512) {
+        let (x, y) = (p[0].clamp(-800, 800), p[1].clamp(-800, 800));
+        let time = p[2].clamp(0, 60000);
+
+        if time - last >= 95
+            && !layer
+            && "p ph m t th n k kh ts tsh s h ch chh"
+                .split_whitespace()
+                .any(|v| v == keys[slot])
+        {
+            paused = Some((keys[slot], prev.0, prev.1));
+        }
+        if !layer
+            && time - last >= 340
+            && prev.0.abs() < 18
+            && prev.1.abs() < 18
+            && tails(s, keys[0]).is_some()
+        {
+            held = true;
+            layer = true;
+            base = keys[0].into();
+        }
+        if (x - prev.0).abs() > 13 || (y - prev.1).abs() > 13 {
+            last = time;
+            prev = (x, y);
+        }
+        if let Some((initial, a, b)) = paused {
+            if y - b > 52
+                && (if initial == "h" {
+                    (x - a).abs() < 46
+                } else {
+                    x - a > 48
+                })
+            {
+                base = format!("{initial}ng");
+                candidate.clone_from(&base);
+                anchor = (x, y);
+                layer = true;
+                paused = None;
+                continue;
+            }
+        }
+        if !layer {
+            let j = nearest(keys, x, y);
+            if j != 0 || slot == 0 {
+                slot = j
+            }
+            candidate = keys[slot].to_string();
+            if slot != 0 && tails(s, &candidate).is_some() {
+                let (dx, dy) = DIR[slot];
+                if (dx == 0 || x * dx >= 65) && (dy == 0 || y * dy >= 65) {
+                    anchor = (dx * 100, dy * 100);
+                    base.clone_from(&candidate);
+                    layer = true;
+                }
+            }
+            if !layer {
+                continue;
+            }
+        }
+        let (u, v) = (x - anchor.0, y - anchor.1);
+        let distance = u.abs().max(v.abs());
+        candidate.clone_from(&base);
+        if distance < if anchor == (0, 0) { 18 } else { 56 } {
+            continue;
+        }
+        if matches!(base.as_str(), "m" | "ng" | "nn") && v > u.abs() {
+            candidate.push('h');
+            continue;
+        }
+        let Some(options) = tails(s, &base) else {
+            continue;
+        };
+        let j = nearest(options, u, v);
+        if j == 0 {
+            continue;
+        }
+        candidate.push_str(options[j]);
+        if candidate == "en" && !s.keep_en {
+            candidate = "ian".into()
+        }
+        if distance >= 80 && tails(s, &candidate).is_some() {
+            anchor = (x, y);
+            base.clone_from(&candidate);
+        }
+    }
+    if !held
+        && !s.previous.is_empty()
+        && candidate == s.previous
+        && tails(s, &base).is_some_and(|t| t[0] == "h")
+    {
+        candidate.push('h')
+    }
+    candidate
+}
+pub(super) fn resolve(s: &Stroke) -> Output {
+    let mut out = Output::default();
+    if s.key == -1 {
+        out.defaults = QUICK.map(str::to_string).to_vec();
+        for k in 0..20 {
+            out.labels.extend(row(s, k).map(|t| legend(s, k, t)))
+        }
+        return out;
+    }
+    let Some(p) = s.path.as_chunks::<3>().0.last() else {
+        return out;
+    };
+    let (x, y) = (p[0].clamp(-800, 800), p[1].clamp(-800, 800));
+    let keys = row(s, s.key);
+    let j = nearest(keys, x, y);
+    let tap = x.abs().max(y.abs()) < 18;
+    let mut t = keys[j].to_owned();
+    let repeat = tap && !s.previous.is_empty();
+    if tails(s, &s.previous).is_some() {
+        t = trace(s);
+        out.replace = true;
+    } else if s.previous.ends_with("-á") && tap {
+        t = format!("{}-ê", s.previous.trim_end_matches("-á"));
+        out.replace = true;
+    } else {
+        let action = match s.key {
+            0 if !s.letters => "abc",
+            0 if repeat => {
+                t = "x".into();
+                out.replace = true;
+                ""
+            }
+            4 => "delete",
+            5 => "numbers",
+            9 => "translate",
+            10 => "shift",
+            14 if p[2] > 340 => "cursor",
+            14 if s.raw.is_empty() => "space",
+            14 if (if s.left { x } else { -x }) > 24 => "previous",
+            14 => "next",
+            15 => "emoji",
+            16 if repeat => {
+                t = "--".into();
+                out.replace = true;
+                ""
+            }
+            17 => {
+                let second = s.previous == "@quick";
+                let q = quick(s, usize::from(second));
+                t = q[nearest(q, x, y)].into();
+                out.replace = second;
+                if t == "↻" {
+                    "repeat"
+                } else {
+                    ""
+                }
+            }
+            18 if j != 0 => "punctuation",
+            19 if y < -22 => "direct",
+            19 => "enter",
+            1..=3 | 6..=8 | 11..=13 => {
+                t = trace(s);
+                ""
+            }
+            _ => "",
+        };
+        out.action = action.into()
+    }
+    if out.action.is_empty() && !t.is_empty() {
+        out.endpoint = if s.key == 17 && !out.replace {
+            "@quick".into()
+        } else if (s.key == 16 || s.key == 0) && tap && !out.replace {
+            "@double".into()
+        } else if tails(s, &t).is_some() || t.ends_with("-á") {
+            t.clone()
+        } else {
+            String::new()
+        };
+        let token = if s.key == 17 && (s.previous == "@quick" || s.previous.is_empty()) {
+            shortcut(s, &t)
+        } else {
+            encode(s, &t.replace("-á", "-a2").replace("-ê", "-e5"))
+        };
+        if !token.is_empty() {
+            out.tokens.push(token)
+        }
+    }
+    if out.action == "repeat" {
+        let repeated = repeat_last(s);
+        if !repeated.is_empty() {
+            out.tokens.push(repeated)
+        }
+    }
+    if out.tokens.is_empty() && out.action.is_empty() {
+        out.replace = false;
+    }
+    out.preview = legend(s, s.key, &t);
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    fn flick(key: i32, path: &[i32], previous: &str) -> Output {
+        resolve(&Stroke {
+            key,
+            path: path.to_vec(),
+            previous: previous.into(),
+            ..Default::default()
+        })
+    }
+    #[test]
+    fn coda() {
+        assert_eq!(flick(12, &[0, -110, 90], "").preview, "ia");
+        assert_eq!(flick(12, &[0, -100, 90, 0, 0, 180], "").preview, "iann");
+        assert_eq!(flick(7, &[0, 0, 0], "ia").preview, "iah");
+        assert_eq!(flick(12, &[0, 0, 0], "iann").preview, "iannh");
+        assert_eq!(flick(8, &[80, 0, 0], "e").preview, "ian");
+        assert_eq!(flick(6, &[0, -100, 40, 100, 0, 100], "").preview, "s");
+        assert_eq!(flick(3, &[0, 0, 110, 95, 95, 230], "").preview, "kng");
+        assert_eq!(flick(12, &[0, 0, 350, 90, 85, 420], "").preview, "ing");
+    }
+    #[test]
+    fn quick_repeat_and_layouts() {
+        let mut request = Stroke {
+            key: 17,
+            raw: "ting7khok".into(),
+            previous: "@quick".into(),
+            path: vec![0, 0, 0],
+            ..Default::default()
+        };
+        assert_eq!(resolve(&request).tokens, ["-khok"]);
+        request.previous.clear();
+        request.path = vec![0, -82, 50];
+        assert_eq!(resolve(&request).tokens, ["tioh8"]);
+        request.shortcuts = QUICK.map(str::to_string).to_vec();
+        request.shortcuts[7].clear();
+        request.path = vec![15, -82, 55];
+        assert_eq!(resolve(&request).tokens, ["beh"]);
+        request.mode = "tps".into();
+        request.key = -1;
+        let labels = resolve(&request).labels;
+        assert_eq!(labels[17 * 9], "ㄣ");
+        assert_eq!(labels[6 * 9], "ㄗ/ㄐ");
+        assert_eq!(labels[7 * 9 + 3], "ㄞ");
+        request.mode = "poj".into();
+        assert_eq!(resolve(&request).labels[6 * 9], "ch");
+        assert_eq!(resolve(&request).labels[8 * 9], "i");
+    }
+    #[test]
+    fn no_onset_to_vowel_glide() {
+        assert_eq!(
+            flick(
+                2,
+                &[0, 0, 0, 0, -95, 35, 0, 200, 100, 0, 100, 140, 0, 200, 190],
+                ""
+            )
+            .preview,
+            "nnh"
+        );
+        assert_eq!(flick(7, &[0, 0, 0, 85, 85, 410], "").preview, "ang");
+        assert_eq!(
+            flick(12, &[0, 0, 0, 0, -100, 60, 0, -147, 99], "").preview,
+            "ia"
+        );
+        assert_eq!(
+            flick(12, &[0, 0, 0, 0, -100, 60, 0, -169, 99], "").preview,
+            "iat"
+        );
+        assert_ne!(flick(12, &[90, 0, 50, 90, -100, 90], "").preview, "iut");
+        assert_eq!(flick(14, &[0, 0, 0, -55, 0, 400], "").action, "cursor");
+    }
+    #[test]
+    fn options() {
+        assert_eq!(flick(16, &[0, 0, 0], "@double").preview, "--");
+        assert_eq!(flick(17, &[80, -80, 40], "@quick").preview, "kám");
+        assert_eq!(flick(2, &[0, 90, 40], "").preview, "nn");
+        assert_eq!(flick(-1, &[], "").labels.len(), 180);
+    }
+}

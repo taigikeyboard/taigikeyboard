@@ -43,5 +43,16 @@ public interface PhoneticsResponseOrBuilder extends
    */
   com.siansiansu.taigikeyboard.engine.proto.ToneVariationsResult getToneVariationsResult();
 
+  /**
+   * <code>.taigi.engine.GoodTaigiResult good_taigi = 17;</code>
+   * @return Whether the goodTaigi field is set.
+   */
+  boolean hasGoodTaigi();
+  /**
+   * <code>.taigi.engine.GoodTaigiResult good_taigi = 17;</code>
+   * @return The goodTaigi.
+   */
+  com.siansiansu.taigikeyboard.engine.proto.GoodTaigiResult getGoodTaigi();
+
   public com.siansiansu.taigikeyboard.engine.proto.PhoneticsResponse.ResultCase getResultCase();
 }

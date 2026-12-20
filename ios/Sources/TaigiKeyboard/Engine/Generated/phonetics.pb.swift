@@ -76,6 +76,14 @@ public nonisolated struct Taigi_Engine_PhoneticsRequest: Sendable {
     set {method = .doubleSpacePeriod(newValue)}
   }
 
+  public var goodTaigi: Taigi_Engine_GoodTaigiStroke {
+    get {
+      if case .goodTaigi(let v)? = method {return v}
+      return Taigi_Engine_GoodTaigiStroke()
+    }
+    set {method = .goodTaigi(newValue)}
+  }
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public nonisolated enum OneOf_Method: Equatable, Sendable {
@@ -86,6 +94,7 @@ public nonisolated struct Taigi_Engine_PhoneticsRequest: Sendable {
     case isJoinerPunctuation(Taigi_Engine_IsJoinerPunctuation)
     case isSpacedPunctuation(Taigi_Engine_IsSpacedPunctuation)
     case doubleSpacePeriod(Taigi_Engine_DoubleSpacePeriod)
+    case goodTaigi(Taigi_Engine_GoodTaigiStroke)
 
   }
 
@@ -231,12 +240,21 @@ public nonisolated struct Taigi_Engine_PhoneticsResponse: Sendable {
     set {result = .toneVariationsResult(newValue)}
   }
 
+  public var goodTaigi: Taigi_Engine_GoodTaigiResult {
+    get {
+      if case .goodTaigi(let v)? = result {return v}
+      return Taigi_Engine_GoodTaigiResult()
+    }
+    set {result = .goodTaigi(newValue)}
+  }
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public nonisolated enum OneOf_Result: Equatable, Sendable {
     case stringResult(Taigi_Engine_StringResult)
     case boolResult(Taigi_Engine_BoolResult)
     case toneVariationsResult(Taigi_Engine_ToneVariationsResult)
+    case goodTaigi(Taigi_Engine_GoodTaigiResult)
 
   }
 
@@ -300,13 +318,76 @@ public nonisolated struct Taigi_Engine_ToneVariationList: Sendable {
   public init() {}
 }
 
+/// Stateless mobile UI protocol. Coordinates are hundredths of a key pitch,
+/// relative to the first touch. Never send host text or screen coordinates.
+public nonisolated struct Taigi_Engine_GoodTaigiStroke: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var mode: String = String()
+
+  /// row-major, 0..19. -1 returns the whole legend.
+  public var key: Int32 = 0
+
+  /// x, y, elapsed milliseconds per sample
+  public var path: [Int32] = []
+
+  public var raw: String = String()
+
+  /// endpoint token, only for an immediate second touch
+  public var previous: String = String()
+
+  public var dialect: Bool = false
+
+  public var keepEn: Bool = false
+
+  public var letters: Bool = false
+
+  public var left: Bool = false
+
+  public var shortcuts: [String] = []
+
+  public var hanji: Bool = false
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+public nonisolated struct Taigi_Engine_GoodTaigiResult: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  /// center then clockwise from right, nine per key
+  public var labels: [String] = []
+
+  /// one preedit deletion group per token
+  public var tokens: [String] = []
+
+  public var preview: String = String()
+
+  public var endpoint: String = String()
+
+  public var replace: Bool = false
+
+  public var action: String = String()
+
+  public var defaults: [String] = []
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
 // MARK: - Code below here is support for the SwiftProtobuf runtime.
 
 fileprivate nonisolated let _protobuf_package = "taigi.engine"
 
 nonisolated extension Taigi_Engine_PhoneticsRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".PhoneticsRequest"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{4}\u{12}get_tone_variations\0\u{4}\u{16}is_attaching_punctuation\0\u{3}external_lookup_digit_form\0\u{3}is_joiner_punctuation\0\u{3}is_spaced_punctuation\0\u{3}double_space_period\0\u{b}normalize_tone\0\u{b}normalize_to_tl\0\u{b}restore_tone\0\u{b}contains_tps\0\u{b}poj_to_tl\0\u{b}normalize_input\0\u{b}derive_notone\0\u{b}derive_abbrev\0\u{b}derive_custom_search_keys\0\u{b}derive_custom_query_key\0\u{b}strip_tone\0\u{b}nfd_preprocess_for_lookup\0\u{b}tl_numeric_to_tps\0\u{b}is_tps_tone_mark\0\u{b}tps_input_adjust\0\u{b}tl_to_poj\0\u{b}tl_display_to_tps\0\u{c}\u{a}\u{1}\u{c}\u{c}\u{1}\u{c}\u{e}\u{1}\u{c}\u{f}\u{1}\u{c}\u{10}\u{1}\u{c}\u{14}\u{1}\u{c}\u{15}\u{1}\u{c}\u{16}\u{1}\u{c}\u{17}\u{1}\u{c}\u{1e}\u{1}\u{c}\u{b}\u{1}\u{c}\u{13}\u{1}\u{c} \u{1}\u{c}\"\u{1}\u{c}#\u{1}\u{c}\u{d}\u{1}\u{c}!\u{1}")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{4}\u{12}get_tone_variations\0\u{4}\u{16}is_attaching_punctuation\0\u{3}external_lookup_digit_form\0\u{3}is_joiner_punctuation\0\u{3}is_spaced_punctuation\0\u{3}double_space_period\0\u{3}good_taigi\0\u{b}normalize_tone\0\u{b}normalize_to_tl\0\u{b}restore_tone\0\u{b}contains_tps\0\u{b}poj_to_tl\0\u{b}normalize_input\0\u{b}derive_notone\0\u{b}derive_abbrev\0\u{b}derive_custom_search_keys\0\u{b}derive_custom_query_key\0\u{b}strip_tone\0\u{b}nfd_preprocess_for_lookup\0\u{b}tl_numeric_to_tps\0\u{b}is_tps_tone_mark\0\u{b}tps_input_adjust\0\u{b}tl_to_poj\0\u{b}tl_display_to_tps\0\u{c}\u{a}\u{1}\u{c}\u{c}\u{1}\u{c}\u{e}\u{1}\u{c}\u{f}\u{1}\u{c}\u{10}\u{1}\u{c}\u{14}\u{1}\u{c}\u{15}\u{1}\u{c}\u{16}\u{1}\u{c}\u{17}\u{1}\u{c}\u{1e}\u{1}\u{c}\u{b}\u{1}\u{c}\u{13}\u{1}\u{c} \u{1}\u{c}\"\u{1}\u{c}#\u{1}\u{c}\u{d}\u{1}\u{c}!\u{1}")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -392,6 +473,19 @@ nonisolated extension Taigi_Engine_PhoneticsRequest: SwiftProtobuf.Message, Swif
           self.method = .doubleSpacePeriod(v)
         }
       }()
+      case 45: try {
+        var v: Taigi_Engine_GoodTaigiStroke?
+        var hadOneofValue = false
+        if let current = self.method {
+          hadOneofValue = true
+          if case .goodTaigi(let m) = current {v = m}
+        }
+        try decoder.decodeSingularMessageField(value: &v)
+        if let v = v {
+          if hadOneofValue {try decoder.handleConflictingOneOf()}
+          self.method = .goodTaigi(v)
+        }
+      }()
       default: break
       }
     }
@@ -426,6 +520,10 @@ nonisolated extension Taigi_Engine_PhoneticsRequest: SwiftProtobuf.Message, Swif
     case .doubleSpacePeriod?: try {
       guard case .doubleSpacePeriod(let v)? = self.method else { preconditionFailure() }
       try visitor.visitSingularMessageField(value: v, fieldNumber: 44)
+    }()
+    case .goodTaigi?: try {
+      guard case .goodTaigi(let v)? = self.method else { preconditionFailure() }
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 45)
     }()
     case nil: break
     }
@@ -620,7 +718,7 @@ nonisolated extension Taigi_Engine_ExternalLookupDigitForm: SwiftProtobuf.Messag
 
 nonisolated extension Taigi_Engine_PhoneticsResponse: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".PhoneticsResponse"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{4}\u{a}string_result\0\u{4}\u{3}bool_result\0\u{3}tone_variations_result\0\u{b}optional_string_result\0\u{b}custom_search_keys_result\0\u{b}strip_tone_result\0\u{b}tps_adjust_result\0\u{c}\u{c}\u{1}\u{c}\u{10}\u{1}\u{c}\u{b}\u{1}\u{c}\u{f}\u{1}")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{4}\u{a}string_result\0\u{4}\u{3}bool_result\0\u{3}tone_variations_result\0\u{4}\u{3}good_taigi\0\u{b}optional_string_result\0\u{b}custom_search_keys_result\0\u{b}strip_tone_result\0\u{b}tps_adjust_result\0\u{c}\u{c}\u{1}\u{c}\u{10}\u{1}\u{c}\u{b}\u{1}\u{c}\u{f}\u{1}")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -667,6 +765,19 @@ nonisolated extension Taigi_Engine_PhoneticsResponse: SwiftProtobuf.Message, Swi
           self.result = .toneVariationsResult(v)
         }
       }()
+      case 17: try {
+        var v: Taigi_Engine_GoodTaigiResult?
+        var hadOneofValue = false
+        if let current = self.result {
+          hadOneofValue = true
+          if case .goodTaigi(let m) = current {v = m}
+        }
+        try decoder.decodeSingularMessageField(value: &v)
+        if let v = v {
+          if hadOneofValue {try decoder.handleConflictingOneOf()}
+          self.result = .goodTaigi(v)
+        }
+      }()
       default: break
       }
     }
@@ -689,6 +800,10 @@ nonisolated extension Taigi_Engine_PhoneticsResponse: SwiftProtobuf.Message, Swi
     case .toneVariationsResult?: try {
       guard case .toneVariationsResult(let v)? = self.result else { preconditionFailure() }
       try visitor.visitSingularMessageField(value: v, fieldNumber: 14)
+    }()
+    case .goodTaigi?: try {
+      guard case .goodTaigi(let v)? = self.result else { preconditionFailure() }
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 17)
     }()
     case nil: break
     }
@@ -827,6 +942,146 @@ nonisolated extension Taigi_Engine_ToneVariationList: SwiftProtobuf.Message, Swi
 
   public static func ==(lhs: Taigi_Engine_ToneVariationList, rhs: Taigi_Engine_ToneVariationList) -> Bool {
     if lhs.variations != rhs.variations {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Taigi_Engine_GoodTaigiStroke: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".GoodTaigiStroke"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}mode\0\u{1}key\0\u{1}path\0\u{1}raw\0\u{1}previous\0\u{1}dialect\0\u{3}keep_en\0\u{1}letters\0\u{1}left\0\u{1}shortcuts\0\u{1}hanji\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.mode) }()
+      case 2: try { try decoder.decodeSingularInt32Field(value: &self.key) }()
+      case 3: try { try decoder.decodeRepeatedSInt32Field(value: &self.path) }()
+      case 4: try { try decoder.decodeSingularStringField(value: &self.raw) }()
+      case 5: try { try decoder.decodeSingularStringField(value: &self.previous) }()
+      case 6: try { try decoder.decodeSingularBoolField(value: &self.dialect) }()
+      case 7: try { try decoder.decodeSingularBoolField(value: &self.keepEn) }()
+      case 8: try { try decoder.decodeSingularBoolField(value: &self.letters) }()
+      case 9: try { try decoder.decodeSingularBoolField(value: &self.left) }()
+      case 10: try { try decoder.decodeRepeatedStringField(value: &self.shortcuts) }()
+      case 11: try { try decoder.decodeSingularBoolField(value: &self.hanji) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.mode.isEmpty {
+      try visitor.visitSingularStringField(value: self.mode, fieldNumber: 1)
+    }
+    if self.key != 0 {
+      try visitor.visitSingularInt32Field(value: self.key, fieldNumber: 2)
+    }
+    if !self.path.isEmpty {
+      try visitor.visitPackedSInt32Field(value: self.path, fieldNumber: 3)
+    }
+    if !self.raw.isEmpty {
+      try visitor.visitSingularStringField(value: self.raw, fieldNumber: 4)
+    }
+    if !self.previous.isEmpty {
+      try visitor.visitSingularStringField(value: self.previous, fieldNumber: 5)
+    }
+    if self.dialect != false {
+      try visitor.visitSingularBoolField(value: self.dialect, fieldNumber: 6)
+    }
+    if self.keepEn != false {
+      try visitor.visitSingularBoolField(value: self.keepEn, fieldNumber: 7)
+    }
+    if self.letters != false {
+      try visitor.visitSingularBoolField(value: self.letters, fieldNumber: 8)
+    }
+    if self.left != false {
+      try visitor.visitSingularBoolField(value: self.left, fieldNumber: 9)
+    }
+    if !self.shortcuts.isEmpty {
+      try visitor.visitRepeatedStringField(value: self.shortcuts, fieldNumber: 10)
+    }
+    if self.hanji != false {
+      try visitor.visitSingularBoolField(value: self.hanji, fieldNumber: 11)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Taigi_Engine_GoodTaigiStroke, rhs: Taigi_Engine_GoodTaigiStroke) -> Bool {
+    if lhs.mode != rhs.mode {return false}
+    if lhs.key != rhs.key {return false}
+    if lhs.path != rhs.path {return false}
+    if lhs.raw != rhs.raw {return false}
+    if lhs.previous != rhs.previous {return false}
+    if lhs.dialect != rhs.dialect {return false}
+    if lhs.keepEn != rhs.keepEn {return false}
+    if lhs.letters != rhs.letters {return false}
+    if lhs.left != rhs.left {return false}
+    if lhs.shortcuts != rhs.shortcuts {return false}
+    if lhs.hanji != rhs.hanji {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Taigi_Engine_GoodTaigiResult: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".GoodTaigiResult"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}labels\0\u{1}tokens\0\u{1}preview\0\u{1}endpoint\0\u{1}replace\0\u{1}action\0\u{1}defaults\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeRepeatedStringField(value: &self.labels) }()
+      case 2: try { try decoder.decodeRepeatedStringField(value: &self.tokens) }()
+      case 3: try { try decoder.decodeSingularStringField(value: &self.preview) }()
+      case 4: try { try decoder.decodeSingularStringField(value: &self.endpoint) }()
+      case 5: try { try decoder.decodeSingularBoolField(value: &self.replace) }()
+      case 6: try { try decoder.decodeSingularStringField(value: &self.action) }()
+      case 7: try { try decoder.decodeRepeatedStringField(value: &self.defaults) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.labels.isEmpty {
+      try visitor.visitRepeatedStringField(value: self.labels, fieldNumber: 1)
+    }
+    if !self.tokens.isEmpty {
+      try visitor.visitRepeatedStringField(value: self.tokens, fieldNumber: 2)
+    }
+    if !self.preview.isEmpty {
+      try visitor.visitSingularStringField(value: self.preview, fieldNumber: 3)
+    }
+    if !self.endpoint.isEmpty {
+      try visitor.visitSingularStringField(value: self.endpoint, fieldNumber: 4)
+    }
+    if self.replace != false {
+      try visitor.visitSingularBoolField(value: self.replace, fieldNumber: 5)
+    }
+    if !self.action.isEmpty {
+      try visitor.visitSingularStringField(value: self.action, fieldNumber: 6)
+    }
+    if !self.defaults.isEmpty {
+      try visitor.visitRepeatedStringField(value: self.defaults, fieldNumber: 7)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Taigi_Engine_GoodTaigiResult, rhs: Taigi_Engine_GoodTaigiResult) -> Bool {
+    if lhs.labels != rhs.labels {return false}
+    if lhs.tokens != rhs.tokens {return false}
+    if lhs.preview != rhs.preview {return false}
+    if lhs.endpoint != rhs.endpoint {return false}
+    if lhs.replace != rhs.replace {return false}
+    if lhs.action != rhs.action {return false}
+    if lhs.defaults != rhs.defaults {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

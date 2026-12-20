@@ -18,6 +18,7 @@ mod derivation;
 mod display_rewrite;
 mod double_space;
 mod external_lookup;
+mod good_taigi;
 mod hanji;
 mod key_family;
 mod khinsiann;

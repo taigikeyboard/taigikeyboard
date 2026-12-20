@@ -8,6 +8,8 @@ import com.siansiansu.taigikeyboard.engine.proto.BoolResult
 import com.siansiansu.taigikeyboard.engine.proto.DoubleSpacePeriod
 import com.siansiansu.taigikeyboard.engine.proto.ExternalLookupDigitForm
 import com.siansiansu.taigikeyboard.engine.proto.GetToneVariations
+import com.siansiansu.taigikeyboard.engine.proto.GoodTaigiResult
+import com.siansiansu.taigikeyboard.engine.proto.GoodTaigiStroke
 import com.siansiansu.taigikeyboard.engine.proto.IsAttachingPunctuation
 import com.siansiansu.taigikeyboard.engine.proto.IsJoinerPunctuation
 import com.siansiansu.taigikeyboard.engine.proto.IsSpacedPunctuation
@@ -169,3 +171,5 @@ private inline fun boolDispatch(
 }
 
 // endregion
+
+fun RustEngineBridge.goodTaigi(stroke: GoodTaigiStroke): GoodTaigiResult? = phoneticsDispatch({ it.goodTaigi = stroke }, "goodTaigi")?.takeIf { it.hasGoodTaigi() }?.goodTaigi

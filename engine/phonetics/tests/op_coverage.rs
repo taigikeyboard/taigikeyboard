@@ -524,3 +524,13 @@ fn tl_numeric_to_tps_marks_neutral_tone_syllables_to_word_end() {
     // roman) passes through unchanged.
     assert_eq!(tl_numeric_to_tps("ㄉㄞˊ ㄏㄛˋ", false), "ㄉㄞˊ ㄏㄛˋ");
 }
+
+#[test]
+fn good_taigi_dispatches_a_flick() {
+    let resp = run(Method::GoodTaigi(protos::engine::GoodTaigiStroke {
+        key: 6,
+        path: vec![0, 0, 0, 0, -90, 50],
+        ..Default::default()
+    }));
+    assert!(matches!(ok_phon(&resp), PhonResult::GoodTaigi(r) if r.tokens == ["tsh"]));
+}

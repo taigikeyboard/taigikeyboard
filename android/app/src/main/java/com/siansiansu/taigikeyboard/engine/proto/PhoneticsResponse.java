@@ -23,6 +23,7 @@ public  final class PhoneticsResponse extends
     STRING_RESULT(10),
     BOOL_RESULT(13),
     TONE_VARIATIONS_RESULT(14),
+    GOOD_TAIGI(17),
     RESULT_NOT_SET(0);
     private final int value;
     private ResultCase(int value) {
@@ -41,6 +42,7 @@ public  final class PhoneticsResponse extends
         case 10: return STRING_RESULT;
         case 13: return BOOL_RESULT;
         case 14: return TONE_VARIATIONS_RESULT;
+        case 17: return GOOD_TAIGI;
         case 0: return RESULT_NOT_SET;
         default: return null;
       }
@@ -207,6 +209,56 @@ public  final class PhoneticsResponse extends
    */
   private void clearToneVariationsResult() {
     if (resultCase_ == 14) {
+      resultCase_ = 0;
+      result_ = null;
+    }
+  }
+
+  public static final int GOOD_TAIGI_FIELD_NUMBER = 17;
+  /**
+   * <code>.taigi.engine.GoodTaigiResult good_taigi = 17;</code>
+   */
+  @java.lang.Override
+  public boolean hasGoodTaigi() {
+    return resultCase_ == 17;
+  }
+  /**
+   * <code>.taigi.engine.GoodTaigiResult good_taigi = 17;</code>
+   */
+  @java.lang.Override
+  public com.siansiansu.taigikeyboard.engine.proto.GoodTaigiResult getGoodTaigi() {
+    if (resultCase_ == 17) {
+       return (com.siansiansu.taigikeyboard.engine.proto.GoodTaigiResult) result_;
+    }
+    return com.siansiansu.taigikeyboard.engine.proto.GoodTaigiResult.getDefaultInstance();
+  }
+  /**
+   * <code>.taigi.engine.GoodTaigiResult good_taigi = 17;</code>
+   */
+  private void setGoodTaigi(com.siansiansu.taigikeyboard.engine.proto.GoodTaigiResult value) {
+    java.util.Objects.requireNonNull(value);
+    result_ = value;
+    resultCase_ = 17;
+  }
+  /**
+   * <code>.taigi.engine.GoodTaigiResult good_taigi = 17;</code>
+   */
+  private void mergeGoodTaigi(com.siansiansu.taigikeyboard.engine.proto.GoodTaigiResult value) {
+    java.util.Objects.requireNonNull(value);
+    if (resultCase_ == 17 &&
+        result_ != com.siansiansu.taigikeyboard.engine.proto.GoodTaigiResult.getDefaultInstance()) {
+      result_ = com.siansiansu.taigikeyboard.engine.proto.GoodTaigiResult.newBuilder((com.siansiansu.taigikeyboard.engine.proto.GoodTaigiResult) result_)
+          .mergeFrom(value).buildPartial();
+    } else {
+      result_ = value;
+    }
+    resultCase_ = 17;
+  }
+  /**
+   * <code>.taigi.engine.GoodTaigiResult good_taigi = 17;</code>
+   */
+  private void clearGoodTaigi() {
+    if (resultCase_ == 17) {
       resultCase_ = 0;
       result_ = null;
     }
@@ -465,6 +517,54 @@ public  final class PhoneticsResponse extends
       return this;
     }
 
+    /**
+     * <code>.taigi.engine.GoodTaigiResult good_taigi = 17;</code>
+     */
+    @java.lang.Override
+    public boolean hasGoodTaigi() {
+      return instance.hasGoodTaigi();
+    }
+    /**
+     * <code>.taigi.engine.GoodTaigiResult good_taigi = 17;</code>
+     */
+    @java.lang.Override
+    public com.siansiansu.taigikeyboard.engine.proto.GoodTaigiResult getGoodTaigi() {
+      return instance.getGoodTaigi();
+    }
+    /**
+     * <code>.taigi.engine.GoodTaigiResult good_taigi = 17;</code>
+     */
+    public Builder setGoodTaigi(com.siansiansu.taigikeyboard.engine.proto.GoodTaigiResult value) {
+      copyOnWrite();
+      instance.setGoodTaigi(value);
+      return this;
+    }
+    /**
+     * <code>.taigi.engine.GoodTaigiResult good_taigi = 17;</code>
+     */
+    public Builder setGoodTaigi(
+        com.siansiansu.taigikeyboard.engine.proto.GoodTaigiResult.Builder builderForValue) {
+      copyOnWrite();
+      instance.setGoodTaigi(builderForValue.build());
+      return this;
+    }
+    /**
+     * <code>.taigi.engine.GoodTaigiResult good_taigi = 17;</code>
+     */
+    public Builder mergeGoodTaigi(com.siansiansu.taigikeyboard.engine.proto.GoodTaigiResult value) {
+      copyOnWrite();
+      instance.mergeGoodTaigi(value);
+      return this;
+    }
+    /**
+     * <code>.taigi.engine.GoodTaigiResult good_taigi = 17;</code>
+     */
+    public Builder clearGoodTaigi() {
+      copyOnWrite();
+      instance.clearGoodTaigi();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:taigi.engine.PhoneticsResponse)
   }
   @java.lang.Override
@@ -486,10 +586,11 @@ public  final class PhoneticsResponse extends
             com.siansiansu.taigikeyboard.engine.proto.StringResult.class,
             com.siansiansu.taigikeyboard.engine.proto.BoolResult.class,
             com.siansiansu.taigikeyboard.engine.proto.ToneVariationsResult.class,
+            com.siansiansu.taigikeyboard.engine.proto.GoodTaigiResult.class,
           };
           java.lang.String info =
-              "\u0000\u0003\u0001\u0000\n\u000e\u0003\u0000\u0000\u0000\n<\u0000\r<\u0000\u000e" +
-              "<\u0000";
+              "\u0000\u0004\u0001\u0000\n\u0011\u0004\u0000\u0000\u0000\n<\u0000\r<\u0000\u000e" +
+              "<\u0000\u0011<\u0000";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {
