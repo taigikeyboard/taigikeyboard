@@ -25,6 +25,7 @@ public  final class GoodTaigiStroke extends
     raw_ = "";
     previous_ = "";
     shortcuts_ = emptyProtobufList();
+    marks_ = emptyProtobufList();
   }
   public static final int MODE_FIELD_NUMBER = 1;
   private java.lang.String mode_;
@@ -545,6 +546,177 @@ public  final class GoodTaigiStroke extends
   private void clearHanji() {
 
     hanji_ = false;
+  }
+
+  public static final int HIDE_TRIPLES_FIELD_NUMBER = 12;
+  private boolean hideTriples_;
+  /**
+   * <code>bool hide_triples = 12;</code>
+   * @return The hideTriples.
+   */
+  @java.lang.Override
+  public boolean getHideTriples() {
+    return hideTriples_;
+  }
+  /**
+   * <code>bool hide_triples = 12;</code>
+   * @param value The hideTriples to set.
+   */
+  private void setHideTriples(boolean value) {
+
+    hideTriples_ = value;
+  }
+  /**
+   * <code>bool hide_triples = 12;</code>
+   */
+  private void clearHideTriples() {
+
+    hideTriples_ = false;
+  }
+
+  public static final int TRIANGLE_FIELD_NUMBER = 13;
+  private boolean triangle_;
+  /**
+   * <code>bool triangle = 13;</code>
+   * @return The triangle.
+   */
+  @java.lang.Override
+  public boolean getTriangle() {
+    return triangle_;
+  }
+  /**
+   * <code>bool triangle = 13;</code>
+   * @param value The triangle to set.
+   */
+  private void setTriangle(boolean value) {
+
+    triangle_ = value;
+  }
+  /**
+   * <code>bool triangle = 13;</code>
+   */
+  private void clearTriangle() {
+
+    triangle_ = false;
+  }
+
+  public static final int DIRECT_NG_FIELD_NUMBER = 14;
+  private boolean directNg_;
+  /**
+   * <code>bool direct_ng = 14;</code>
+   * @return The directNg.
+   */
+  @java.lang.Override
+  public boolean getDirectNg() {
+    return directNg_;
+  }
+  /**
+   * <code>bool direct_ng = 14;</code>
+   * @param value The directNg to set.
+   */
+  private void setDirectNg(boolean value) {
+
+    directNg_ = value;
+  }
+  /**
+   * <code>bool direct_ng = 14;</code>
+   */
+  private void clearDirectNg() {
+
+    directNg_ = false;
+  }
+
+  public static final int MARKS_FIELD_NUMBER = 15;
+  private com.google.protobuf.Internal.ProtobufList<java.lang.String> marks_;
+  /**
+   * <code>repeated string marks = 15;</code>
+   * @return A list containing the marks.
+   */
+  @java.lang.Override
+  public java.util.List<java.lang.String> getMarksList() {
+    return marks_;
+  }
+  /**
+   * <code>repeated string marks = 15;</code>
+   * @return The count of marks.
+   */
+  @java.lang.Override
+  public int getMarksCount() {
+    return marks_.size();
+  }
+  /**
+   * <code>repeated string marks = 15;</code>
+   * @param index The index of the element to return.
+   * @return The marks at the given index.
+   */
+  @java.lang.Override
+  public java.lang.String getMarks(int index) {
+    return marks_.get(index);
+  }
+  /**
+   * <code>repeated string marks = 15;</code>
+   * @param index The index of the value to return.
+   * @return The bytes of the marks at the given index.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getMarksBytes(int index) {
+    return com.google.protobuf.ByteString.copyFromUtf8(
+        marks_.get(index));
+  }
+  private void ensureMarksIsMutable() {
+    com.google.protobuf.Internal.ProtobufList<java.lang.String> tmp =
+        marks_;  if (!tmp.isModifiable()) {
+      marks_ =
+          com.google.protobuf.GeneratedMessageLite.mutableCopy(tmp);
+     }
+  }
+  /**
+   * <code>repeated string marks = 15;</code>
+   * @param index The index to set the value at.
+   * @param value The marks to set.
+   */
+  private void setMarks(
+      int index, java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+    ensureMarksIsMutable();
+    marks_.set(index, value);
+  }
+  /**
+   * <code>repeated string marks = 15;</code>
+   * @param value The marks to add.
+   */
+  private void addMarks(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+    ensureMarksIsMutable();
+    marks_.add(value);
+  }
+  /**
+   * <code>repeated string marks = 15;</code>
+   * @param values The marks to add.
+   */
+  private void addAllMarks(
+      java.lang.Iterable<java.lang.String> values) {
+    ensureMarksIsMutable();
+    com.google.protobuf.AbstractMessageLite.addAll(
+        values, marks_);
+  }
+  /**
+   * <code>repeated string marks = 15;</code>
+   */
+  private void clearMarks() {
+    marks_ = emptyProtobufList();
+  }
+  /**
+   * <code>repeated string marks = 15;</code>
+   * @param value The bytes of the marks to add.
+   */
+  private void addMarksBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    ensureMarksIsMutable();
+    marks_.add(value.toStringUtf8());
   }
 
   public static com.siansiansu.taigikeyboard.engine.proto.GoodTaigiStroke parseFrom(
@@ -1185,6 +1357,182 @@ public  final class GoodTaigiStroke extends
       return this;
     }
 
+    /**
+     * <code>bool hide_triples = 12;</code>
+     * @return The hideTriples.
+     */
+    @java.lang.Override
+    public boolean getHideTriples() {
+      return instance.getHideTriples();
+    }
+    /**
+     * <code>bool hide_triples = 12;</code>
+     * @param value The hideTriples to set.
+     * @return This builder for chaining.
+     */
+    public Builder setHideTriples(boolean value) {
+      copyOnWrite();
+      instance.setHideTriples(value);
+      return this;
+    }
+    /**
+     * <code>bool hide_triples = 12;</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearHideTriples() {
+      copyOnWrite();
+      instance.clearHideTriples();
+      return this;
+    }
+
+    /**
+     * <code>bool triangle = 13;</code>
+     * @return The triangle.
+     */
+    @java.lang.Override
+    public boolean getTriangle() {
+      return instance.getTriangle();
+    }
+    /**
+     * <code>bool triangle = 13;</code>
+     * @param value The triangle to set.
+     * @return This builder for chaining.
+     */
+    public Builder setTriangle(boolean value) {
+      copyOnWrite();
+      instance.setTriangle(value);
+      return this;
+    }
+    /**
+     * <code>bool triangle = 13;</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearTriangle() {
+      copyOnWrite();
+      instance.clearTriangle();
+      return this;
+    }
+
+    /**
+     * <code>bool direct_ng = 14;</code>
+     * @return The directNg.
+     */
+    @java.lang.Override
+    public boolean getDirectNg() {
+      return instance.getDirectNg();
+    }
+    /**
+     * <code>bool direct_ng = 14;</code>
+     * @param value The directNg to set.
+     * @return This builder for chaining.
+     */
+    public Builder setDirectNg(boolean value) {
+      copyOnWrite();
+      instance.setDirectNg(value);
+      return this;
+    }
+    /**
+     * <code>bool direct_ng = 14;</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearDirectNg() {
+      copyOnWrite();
+      instance.clearDirectNg();
+      return this;
+    }
+
+    /**
+     * <code>repeated string marks = 15;</code>
+     * @return A list containing the marks.
+     */
+    @java.lang.Override
+    public java.util.List<java.lang.String>
+        getMarksList() {
+      return java.util.Collections.unmodifiableList(
+          instance.getMarksList());
+    }
+    /**
+     * <code>repeated string marks = 15;</code>
+     * @return The count of marks.
+     */
+    @java.lang.Override
+    public int getMarksCount() {
+      return instance.getMarksCount();
+    }
+    /**
+     * <code>repeated string marks = 15;</code>
+     * @param index The index of the element to return.
+     * @return The marks at the given index.
+     */
+    @java.lang.Override
+    public java.lang.String getMarks(int index) {
+      return instance.getMarks(index);
+    }
+    /**
+     * <code>repeated string marks = 15;</code>
+     * @param index The index of the value to return.
+     * @return The bytes of the marks at the given index.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getMarksBytes(int index) {
+      return instance.getMarksBytes(index);
+    }
+    /**
+     * <code>repeated string marks = 15;</code>
+     * @param index The index to set the value at.
+     * @param value The marks to set.
+     * @return This builder for chaining.
+     */
+    public Builder setMarks(
+        int index, java.lang.String value) {
+      copyOnWrite();
+      instance.setMarks(index, value);
+      return this;
+    }
+    /**
+     * <code>repeated string marks = 15;</code>
+     * @param value The marks to add.
+     * @return This builder for chaining.
+     */
+    public Builder addMarks(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.addMarks(value);
+      return this;
+    }
+    /**
+     * <code>repeated string marks = 15;</code>
+     * @param values The marks to add.
+     * @return This builder for chaining.
+     */
+    public Builder addAllMarks(
+        java.lang.Iterable<java.lang.String> values) {
+      copyOnWrite();
+      instance.addAllMarks(values);
+      return this;
+    }
+    /**
+     * <code>repeated string marks = 15;</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearMarks() {
+      copyOnWrite();
+      instance.clearMarks();
+      return this;
+    }
+    /**
+     * <code>repeated string marks = 15;</code>
+     * @param value The bytes of the marks to add.
+     * @return This builder for chaining.
+     */
+    public Builder addMarksBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.addMarksBytes(value);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:taigi.engine.GoodTaigiStroke)
   }
   @java.lang.Override
@@ -1212,11 +1560,15 @@ public  final class GoodTaigiStroke extends
             "left_",
             "shortcuts_",
             "hanji_",
+            "hideTriples_",
+            "triangle_",
+            "directNg_",
+            "marks_",
           };
           java.lang.String info =
-              "\u0000\u000b\u0000\u0000\u0001\u000b\u000b\u0000\u0002\u0000\u0001\u0208\u0002\u0004" +
+              "\u0000\u000f\u0000\u0000\u0001\u000f\u000f\u0000\u0003\u0000\u0001\u0208\u0002\u0004" +
               "\u0003/\u0004\u0208\u0005\u0208\u0006\u0007\u0007\u0007\b\u0007\t\u0007\n\u021a\u000b" +
-              "\u0007";
+              "\u0007\f\u0007\r\u0007\u000e\u0007\u000f\u021a";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

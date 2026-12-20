@@ -1,11 +1,14 @@
 package com.siansiansu.taigikeyboard.ime.text.keyboard
 
 import android.graphics.Paint
+import android.os.Handler
+import android.os.Looper
 import android.view.MotionEvent
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -22,6 +25,22 @@ import com.siansiansu.taigikeyboard.engine.proto.GoodTaigiResult
 import com.siansiansu.taigikeyboard.engine.proto.GoodTaigiStroke
 import com.siansiansu.taigikeyboard.ime.text.key.KeyCode
 import com.siansiansu.taigikeyboard.ime.text.key.KeyData
+
+// Preserve the legacy five flags and first shortcut bank verbatim.
+internal class GridSettings(config: String) {
+    private val parts = config.split('\u001e')
+    val flags = parts.first().take(5).padEnd(5, '0') + (parts.getOrNull(1) ?: "100").take(3).padEnd(3, '0')
+    val quick = entries(parts.first().drop(5))
+    val marks = entries(parts.getOrNull(2).orEmpty())
+
+    private fun entries(value: String) = value.split('\u001f').takeIf { it.size == 18 }.orEmpty()
+
+    fun encode(
+        flags: String = this.flags,
+        quick: List<String> = this.quick,
+        marks: List<String> = this.marks,
+    ) = listOf(flags.take(5) + quick.joinToString("\u001f"), flags.drop(5), marks.joinToString("\u001f")).joinToString("\u001e")
+}
 
 private val dx = listOf(0, 1, 1, 0, -1, -1, -1, 0, 1)
 private val dy = listOf(0, 0, 1, 1, 1, 0, -1, -1, -1)
@@ -40,8 +59,10 @@ internal fun GoodTaigiGrid(
     val raw by composer.rawInput.collectAsState()
     val mode = appearance.inputMode
     val session = remember(ime, config, mode, left, composer) { GridSession(ime) }
+    DisposableEffect(session) { onDispose { session.cancelMark() } }
     val hanji = service.smartbarManager.getCachedIsHanjiFirst()
     val request = remember(config, raw, mode, left, hanji) {
+        val settings = GridSettings(config)
         GoodTaigiStroke
             .newBuilder()
             .setKey(-1)
@@ -52,7 +73,11 @@ internal fun GoodTaigiGrid(
             .setLetters(config.getOrNull(4) == '1')
             .setLeft(left)
             .setHanji(hanji)
-            .addAllShortcuts(if (config.length > 5) config.drop(5).split('\u001f') else emptyList())
+            .setHideTriples(settings.flags[5] == '0')
+            .setTriangle(settings.flags[6] == '1')
+            .setDirectNg(settings.flags[7] == '1')
+            .addAllShortcuts(settings.quick)
+            .addAllMarks(settings.marks)
             .build()
     }
     val labels = remember(request) { RustEngineBridge.goodTaigi(request)?.labelsList.orEmpty() }
@@ -111,6 +136,14 @@ private class GridSession(
     private val raw get() = manager.getComposingManager()?.getRawInput().orEmpty()
     private val history = mutableListOf<Pair<String, String>>()
     private var stroke: GoodTaigiStroke.Builder? = null
+    private val handler = Handler(Looper.getMainLooper())
+    private var pending: Runnable? = null
+
+    fun cancelMark() {
+        pending?.let { handler.removeCallbacks(it) }
+        pending = null
+    }
+
     private var endpoint = ""
     private var landing = -1
     private var last = 0L
@@ -134,11 +167,16 @@ private class GridSession(
         val i = key((y / h).toInt().coerceIn(0, 3) * 5 + (x / w).toInt().coerceIn(0, 4))
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
+                val secondMark = pending != null && i == 18
+                if (!secondMark) pending?.run()
+                cancelMark()
                 moved = 0
                 startX = x
                 startY = y
                 stroke = request.toBuilder().setKey(i).setRaw(raw)
-                if (i == landing && event.eventTime - last < 380 && history.lastOrNull()?.second == raw) {
+                if (secondMark) {
+                    stroke?.setPrevious("@mark")
+                } else if (i == landing && event.eventTime - last < 380 && history.lastOrNull()?.second == raw) {
                     stroke?.setPrevious(endpoint)
                 }
                 ime.keyPressVibrate()
@@ -184,7 +222,20 @@ private class GridSession(
             preview = ""
             landing = i
             last = event.eventTime
-            if (s.raw == raw) apply(result)
+            if (s.raw != raw) return true
+            // Only a customized second bank needs a double-tap window.
+            if (s.key == 18 && s.previous != "@mark" && s.marksList.drop(9).any { it.isNotEmpty() } &&
+                event.eventTime - event.downTime < 300 && kotlin.math.abs(x - startX) < w * 0.18f &&
+                kotlin.math.abs(y - startY) < h * 0.18f
+            ) {
+                val connection = service.currentInputConnection
+                pending = Runnable {
+                    cancelMark()
+                    if (connection === service.currentInputConnection && s.raw == raw) apply(result)
+                }.also { handler.postDelayed(it, 300) }
+            } else {
+                apply(result)
+            }
         }
         return true
     }

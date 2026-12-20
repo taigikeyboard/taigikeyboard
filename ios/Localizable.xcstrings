@@ -3313,6 +3313,24 @@
         }
       }
     },
+    "i18n_layout_gridBank": {
+      "comment": "GoodTaigi keyboard preferences in the layout picker.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Left column for the first layer, right for the second. Hold before flicking or double-tap for the second layer."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "左は一段目、右は二段目です。長押ししてからフリックするか、ダブルタップで二段目を選びます。"
+          }
+        }
+      }
+    },
     "i18n_layout_gridCursor": {
       "comment": "GoodTaigi keyboard help in the layout picker.",
       "extractionState": "manual",
@@ -3421,6 +3439,60 @@
         }
       }
     },
+    "i18n_layout_gridMarks": {
+      "comment": "GoodTaigi keyboard preferences in the layout picker.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Punctuation"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "句読点"
+          }
+        }
+      }
+    },
+    "i18n_layout_gridNg": {
+      "comment": "GoodTaigi keyboard preferences in the layout picker.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Direct ng final"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "韻尾 ng を直接入力"
+          }
+        }
+      }
+    },
+    "i18n_layout_gridPickMark": {
+      "comment": "GoodTaigi keyboard preferences in the layout picker.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose a symbol, then tap a slot."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "記号を選んでから登録先をタップします。"
+          }
+        }
+      }
+    },
     "i18n_layout_gridQuick": {
       "comment": "GoodTaigi keyboard preferences in the layout picker.",
       "extractionState": "manual",
@@ -3435,6 +3507,42 @@
           "stringUnit": {
             "state": "translated",
             "value": "ショートカット"
+          }
+        }
+      }
+    },
+    "i18n_layout_gridTriangle": {
+      "comment": "GoodTaigi keyboard preferences in the layout picker.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Triangle flick"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "三角フリック"
+          }
+        }
+      }
+    },
+    "i18n_layout_gridTriples": {
+      "comment": "GoodTaigi keyboard preferences in the layout picker.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Flick from e"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "e からフリック"
           }
         }
       }

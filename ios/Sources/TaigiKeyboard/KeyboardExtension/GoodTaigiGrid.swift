@@ -3,14 +3,14 @@ import SwiftUI
 
 private let arrows = ["•", "→", "↘", "↓", "↙", "←", "↖", "↑", "↗"]
 
-private func shortcuts(_ stored: String) -> [String] {
+private func shortcuts(_ stored: String, marks: Bool = false) -> [String] {
     let values = stored.components(separatedBy: "\u{1f}")
     if values.count == 18 {
         return values
     }
     var request = Taigi_Engine_GoodTaigiStroke()
     request.key = -1
-    return RustEngineBridge.goodTaigi(request)?.defaults ?? []
+    return Array((RustEngineBridge.goodTaigi(request)?.defaults ?? []).dropFirst(marks ? 18 : 0).prefix(18))
 }
 
 struct GoodTaigiOptions: View {
@@ -21,7 +21,13 @@ struct GoodTaigiOptions: View {
     @AppStorage("gridDialect") private var dialect = false
     @AppStorage("gridLetters") private var letters = false
     @AppStorage("gridConvert") private var convert = true
+    @AppStorage("gridTriples") private var triples = true
+    @AppStorage("gridTriangle") private var triangle = false
+    @AppStorage("gridNg") private var directNg = false
+    @AppStorage("gridMarks") private var marks = ""
     @AppStorage("gridShortcuts") private var stored = ""
+
+    @State private var symbol = "-"
 
     var body: some View {
         Toggle(lang.string(.layoutGoodTaigi), isOn: $enabled)
@@ -29,35 +35,58 @@ struct GoodTaigiOptions: View {
             DisclosureGroup(lang.string(.layoutGridHelp)) {
                 Text(lang.string(.layoutGridGuide))
                 Text(verbatim: "TL   p↑ ph · t→ n · i↑↓ iann\nPOJ   p↑ ph · t→ n · i←↓ iaⁿ\nㄅ↑ ㄆ · ㄉ→ ㄋ · ㄚ↓ ㄞ\na · a↑ at   a · a↗ ak   a · a↖ ap\na · a→ an   a · a↘ ang   a · a↙ am")
+                Text(verbatim: "TL   i↑↘← iau · u↖↓→ uai\nPOJ   i←↘↑ iau · o↑→↙ oai\nTL   a↙ ang · i↙ ing · o↙ ong\nPOJ   a↙ ang · e↙ eng · o↙ ong\n← -á → ê → --ê   ·   → n")
                 Text(lang.string(.layoutGridCursor))
             }.font(.callout)
             Toggle(lang.string(.layoutGridHints), isOn: $hints)
             Toggle(lang.string(.layoutGridDialect), isOn: $dialect)
-            Toggle("en → ian", isOn: $convert)
+            Toggle(isOn: $convert) { Text(verbatim: "en → ian") }
             Toggle(lang.string(.layoutGridLetters), isOn: $letters)
+            Toggle(isOn: $triples) { Text(verbatim: "iau · uai / oai  \(lang.string(.layoutGridTriples))") }
+            Toggle(lang.string(.layoutGridTriangle), isOn: $triangle)
+            Toggle(lang.string(.layoutGridNg), isOn: $directNg)
             DisclosureGroup(lang.string(.layoutGridQuick)) {
-                let values = shortcuts(stored)
                 Text(lang.string(.layoutGridAssign)).font(.caption)
-                Text("↻ · \(input) → ↓").font(.caption)
-                ForEach(0 ..< 9, id: \.self) { i in
-                    HStack {
-                        Text(arrows[i])
-                        ForEach([i, i + 9], id: \.self) { j in
-                            if values.indices.contains(j) {
-                                Button {
-                                    var updated = values
-                                    updated[j] = String(input.prefix(32))
-                                    stored = updated.joined(separator: "\u{1f}")
-                                } label: {
-                                    Text(values[j]).frame(maxWidth: .infinity, minHeight: 32)
-                                        .background(.secondary.opacity(0.12), in: RoundedRectangle(cornerRadius: 6))
-                                }
+                Text(verbatim: "↻ · \(input) → ↓").font(.caption)
+                assignments($stored, punctuation: false)
+            }
+            DisclosureGroup(lang.string(.layoutGridMarks)) {
+                Text(lang.string(.layoutGridPickMark)).font(.caption)
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 6)) {
+                    ForEach("-!?,.、：；…—「」『』（）《》〈〉～".map { String($0) } + [""], id: \.self) { mark in
+                        Button { symbol = mark } label: {
+                            Text(mark.isEmpty ? "⌫" : mark).frame(maxWidth: .infinity, minHeight: 32)
+                                .background(.secondary.opacity(symbol == mark ? 0.3 : 0.08))
+                        }
+                    }
+                }
+                assignments($marks, punctuation: true)
+            }
+        }
+    }
+
+    private func assignments(_ bank: Binding<String>, punctuation: Bool) -> some View {
+        let values = shortcuts(bank.wrappedValue, marks: punctuation)
+        return VStack {
+            Text(lang.string(.layoutGridBank)).font(.caption)
+            ForEach(0 ..< 9, id: \.self) { i in
+                HStack {
+                    Text(arrows[i])
+                    ForEach([i, i + 9], id: \.self) { j in
+                        if values.indices.contains(j) {
+                            Button {
+                                var updated = values
+                                updated[j] = punctuation ? symbol : String(input.filter { $0 >= " " }.prefix(32))
+                                bank.wrappedValue = updated.joined(separator: "\u{1f}")
+                            } label: {
+                                Text(values[j]).frame(maxWidth: .infinity, minHeight: 32)
+                                    .background(.secondary.opacity(0.12), in: RoundedRectangle(cornerRadius: 6))
                             }
                         }
                     }
                 }
-                Button("↺") { stored = "" }
             }
+            Button { bank.wrappedValue = "" } label: { Text(verbatim: "↺") }
         }
     }
 }
@@ -73,7 +102,14 @@ struct GoodTaigiGrid: View {
     @AppStorage("gridDialect") private var dialect = false
     @AppStorage("gridLetters") private var letters = false
     @AppStorage("gridConvert") private var convert = true
+    @AppStorage("gridTriples") private var triples = true
+    @AppStorage("gridTriangle") private var triangle = false
+    @AppStorage("gridNg") private var directNg = false
+    @AppStorage("gridMarks") private var marks = ""
     @AppStorage("gridShortcuts") private var stored = ""
+    @State private var pendingMark: Taigi_Engine_GoodTaigiResult?
+    @State private var pendingRaw = ""
+    @State private var markTimer: Task<Void, Never>?
     @State private var stroke: Taigi_Engine_GoodTaigiStroke?
     @State private var start = Date.distantPast
     @State private var last = Date.distantPast
@@ -99,6 +135,12 @@ struct GoodTaigiGrid: View {
         s.dialect = dialect
         s.keepEn = !convert
         s.letters = letters
+        s.hideTriples = !triples
+        s.triangle = triangle
+        s.directNg = directNg
+        if !marks.isEmpty {
+            s.marks = shortcuts(marks, marks: true)
+        }
         if !stored.isEmpty {
             s.shortcuts = shortcuts(stored)
         }
@@ -129,7 +171,18 @@ struct GoodTaigiGrid: View {
                 .onChanged { update($0, w, h, false) }
                 .onEnded { update($0, w, h, true) })
         }
-        .onChange(of: mode) { _, _ in clear() }
+        .onChange(of: mode) { _, _ in finishMark(false); clear() }
+        .onDisappear { finishMark(false) }
+    }
+
+    private func finishMark(_ send: Bool) {
+        markTimer?.cancel()
+        markTimer = nil
+        let result = pendingMark
+        pendingMark = nil
+        if send, let result, raw == pendingRaw {
+            apply(result)
+        }
     }
 
     private func key(_ i: Int) -> Int {
@@ -161,8 +214,12 @@ struct GoodTaigiGrid: View {
             start = value.time
             moved = 0
             let k = index(value.startLocation)
+            let secondMark = k == 18 && pendingMark != nil
+            finishMark(!secondMark)
             var s = request(k)
-            if k == landing, value.time.timeIntervalSince(last) < 0.38, history.last?.1 == raw {
+            if secondMark {
+                s.previous = "@mark"
+            } else if k == landing, value.time.timeIntervalSince(last) < 0.38, history.last?.1 == raw {
                 s.previous = endpoint
             }
             stroke = s
@@ -198,7 +255,18 @@ struct GoodTaigiGrid: View {
             preview = ""
             last = value.time
             landing = index(value.location)
-            if raw == s.raw {
+            guard raw == s.raw else { return }
+            if s.key == 18, s.previous != "@mark", s.marks.dropFirst(9).contains(where: { !$0.isEmpty }),
+               value.time.timeIntervalSince(start) < 0.3,
+               abs(value.translation.width) < w * 0.18, abs(value.translation.height) < h * 0.18
+            {
+                pendingRaw = raw
+                pendingMark = result
+                markTimer = Task { @MainActor in
+                    do { try await Task.sleep(nanoseconds: 300_000_000) } catch { return }
+                    finishMark(true)
+                }
+            } else {
                 apply(result)
             }
         }

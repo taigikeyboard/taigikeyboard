@@ -188,6 +188,12 @@
     <string name="i18n_layout_gridHints">ヒント</string>
     <string name="i18n_layout_gridDialect">方言の母音</string>
     <string name="i18n_layout_gridLetters">英字フリック</string>
+    <string name="i18n_layout_gridMarks">句読点</string>
+    <string name="i18n_layout_gridTriangle">三角フリック</string>
+    <string name="i18n_layout_gridTriples">e からフリック</string>
+    <string name="i18n_layout_gridNg">韻尾 ng を直接入力</string>
+    <string name="i18n_layout_gridBank">左は一段目、右は二段目です。長押ししてからフリックするか、ダブルタップで二段目を選びます。</string>
+    <string name="i18n_layout_gridPickMark">記号を選んでから登録先をタップします。</string>
     <string name="i18n_layout_gridQuick">ショートカット</string>
     <string name="i18n_layout_gridGuide">中央をタップ、または小さい文字へフリック。母音を二度押し、二度目にフリックして韻尾を入力します。</string>
     <string name="i18n_layout_romanizationKeyboard">ローマ字キーボード</string>

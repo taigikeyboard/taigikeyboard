@@ -147,4 +147,47 @@ public interface GoodTaigiStrokeOrBuilder extends
    * @return The hanji.
    */
   boolean getHanji();
+
+  /**
+   * <code>bool hide_triples = 12;</code>
+   * @return The hideTriples.
+   */
+  boolean getHideTriples();
+
+  /**
+   * <code>bool triangle = 13;</code>
+   * @return The triangle.
+   */
+  boolean getTriangle();
+
+  /**
+   * <code>bool direct_ng = 14;</code>
+   * @return The directNg.
+   */
+  boolean getDirectNg();
+
+  /**
+   * <code>repeated string marks = 15;</code>
+   * @return A list containing the marks.
+   */
+  java.util.List<java.lang.String>
+      getMarksList();
+  /**
+   * <code>repeated string marks = 15;</code>
+   * @return The count of marks.
+   */
+  int getMarksCount();
+  /**
+   * <code>repeated string marks = 15;</code>
+   * @param index The index of the element to return.
+   * @return The marks at the given index.
+   */
+  java.lang.String getMarks(int index);
+  /**
+   * <code>repeated string marks = 15;</code>
+   * @param index The index of the element to return.
+   * @return The marks at the given index.
+   */
+  com.google.protobuf.ByteString
+      getMarksBytes(int index);
 }

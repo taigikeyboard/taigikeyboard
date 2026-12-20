@@ -17,3 +17,12 @@ The layout picker enables this option locally. It starts off. Selecting an ordin
 3. Try consonant flicks, a compound vowel, a turn for a final, and a fast tap at the landing. Delete each group. Try a shortcut, disable a direction, and reset the shortcuts.
 4. Move the candidate highlight in both directions and commit it. Check the reading commit with an upward Return flick. Try a mid-preedit drag, insertion and backspace with a combining mark. Drag over emoji after committing.
 5. Open another layout. Verify the grid is gone and the editor and existing candidate strip still work. Verify input method switching and accessibility with VoiceOver and TalkBack.
+
+## Optional flicks and editable keys
+
+The first 18 defaults are shortcut slots, the next 18 punctuation slots. Each bank contains two rows of nine (tap, then clockwise from east). Android keeps the five original flags and the shortcut list as its first settings field. iOS keeps the original shortcut preference. An absent bank uses the shared defaults. An explicitly empty slot is disabled. A populated second punctuation layer adds a 300 ms double-tap window for center taps only. A different grid key flushes the first tap. Leaving the keyboard cancels a pending mark.
+
+- Flicking from e starts enabled. The independent triangle and direct ng options start disabled. Try TL i ↑ ↘ ← and u ↖ ↓ →, then POJ i ← ↘ ↑ and o ↑ → ↙. Release at the source for iau and uai (POJ oai), tap there to add h, or continue downward for nasalization. Check that a two-leg i ↑ ↓ still gives iann.
+- With direct ng, flick southwest from TL a/i/o or POJ a/e/o. Check POJ ere southeast with dialect vowels enabled. Turn off en conversion and check e northeast.
+- From a shortcut landing, move left for -á or right for n. Tap the -á landing once for ê and again for --ê. Keep a possessive in preedit without inserting a space, since a space dispatch would commit a candidate.
+- Assign a second-layer punctuation mark. Check hold then flick, double tap, a fast switch to a different key, and reset. Test the two banks independently after upgrading. Verify that deleting an or iang entered with one stroke undoes that entire stroke.

@@ -188,6 +188,12 @@
     <string name="i18n_layout_gridHints">Hints</string>
     <string name="i18n_layout_gridDialect">Regional vowels</string>
     <string name="i18n_layout_gridLetters">Letter flicks</string>
+    <string name="i18n_layout_gridMarks">Punctuation</string>
+    <string name="i18n_layout_gridTriangle">Triangle flick</string>
+    <string name="i18n_layout_gridTriples">Flick from e</string>
+    <string name="i18n_layout_gridNg">Direct ng final</string>
+    <string name="i18n_layout_gridBank">Left column for the first layer, right for the second. Hold before flicking or double-tap for the second layer.</string>
+    <string name="i18n_layout_gridPickMark">Choose a symbol, then tap a slot.</string>
     <string name="i18n_layout_gridQuick">Shortcuts</string>
     <string name="i18n_layout_gridGuide">Tap the center or flick toward a hint. Tap a vowel twice and flick on the second touch for a final.</string>
     <string name="i18n_layout_romanizationKeyboard">Romanization Keyboards</string>

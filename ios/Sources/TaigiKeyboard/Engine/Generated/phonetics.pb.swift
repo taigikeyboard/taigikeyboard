@@ -350,6 +350,14 @@ public nonisolated struct Taigi_Engine_GoodTaigiStroke: Sendable {
 
   public var hanji: Bool = false
 
+  public var hideTriples: Bool = false
+
+  public var triangle: Bool = false
+
+  public var directNg: Bool = false
+
+  public var marks: [String] = []
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -949,7 +957,7 @@ nonisolated extension Taigi_Engine_ToneVariationList: SwiftProtobuf.Message, Swi
 
 nonisolated extension Taigi_Engine_GoodTaigiStroke: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".GoodTaigiStroke"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}mode\0\u{1}key\0\u{1}path\0\u{1}raw\0\u{1}previous\0\u{1}dialect\0\u{3}keep_en\0\u{1}letters\0\u{1}left\0\u{1}shortcuts\0\u{1}hanji\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}mode\0\u{1}key\0\u{1}path\0\u{1}raw\0\u{1}previous\0\u{1}dialect\0\u{3}keep_en\0\u{1}letters\0\u{1}left\0\u{1}shortcuts\0\u{1}hanji\0\u{3}hide_triples\0\u{1}triangle\0\u{3}direct_ng\0\u{1}marks\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -968,6 +976,10 @@ nonisolated extension Taigi_Engine_GoodTaigiStroke: SwiftProtobuf.Message, Swift
       case 9: try { try decoder.decodeSingularBoolField(value: &self.left) }()
       case 10: try { try decoder.decodeRepeatedStringField(value: &self.shortcuts) }()
       case 11: try { try decoder.decodeSingularBoolField(value: &self.hanji) }()
+      case 12: try { try decoder.decodeSingularBoolField(value: &self.hideTriples) }()
+      case 13: try { try decoder.decodeSingularBoolField(value: &self.triangle) }()
+      case 14: try { try decoder.decodeSingularBoolField(value: &self.directNg) }()
+      case 15: try { try decoder.decodeRepeatedStringField(value: &self.marks) }()
       default: break
       }
     }
@@ -1007,6 +1019,18 @@ nonisolated extension Taigi_Engine_GoodTaigiStroke: SwiftProtobuf.Message, Swift
     if self.hanji != false {
       try visitor.visitSingularBoolField(value: self.hanji, fieldNumber: 11)
     }
+    if self.hideTriples != false {
+      try visitor.visitSingularBoolField(value: self.hideTriples, fieldNumber: 12)
+    }
+    if self.triangle != false {
+      try visitor.visitSingularBoolField(value: self.triangle, fieldNumber: 13)
+    }
+    if self.directNg != false {
+      try visitor.visitSingularBoolField(value: self.directNg, fieldNumber: 14)
+    }
+    if !self.marks.isEmpty {
+      try visitor.visitRepeatedStringField(value: self.marks, fieldNumber: 15)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -1022,6 +1046,10 @@ nonisolated extension Taigi_Engine_GoodTaigiStroke: SwiftProtobuf.Message, Swift
     if lhs.left != rhs.left {return false}
     if lhs.shortcuts != rhs.shortcuts {return false}
     if lhs.hanji != rhs.hanji {return false}
+    if lhs.hideTriples != rhs.hideTriples {return false}
+    if lhs.triangle != rhs.triangle {return false}
+    if lhs.directNg != rhs.directNg {return false}
+    if lhs.marks != rhs.marks {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

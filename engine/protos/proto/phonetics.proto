@@ -164,6 +164,10 @@ message GoodTaigiStroke {
   bool left = 9;
   repeated string shortcuts = 10;
   bool hanji = 11;
+  bool hide_triples = 12;
+  bool triangle = 13;
+  bool direct_ng = 14;
+  repeated string marks = 15;
 }
 
 message GoodTaigiResult {

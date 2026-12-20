@@ -36,6 +36,36 @@
       "scope": { "platforms": ["android", "ios"], "surfaces": ["extension"] },
       "values": {"hanji": "英字齒", "tailo": "Ing-jī khí", "poj": "Eng-jī khí", "en": "Letter flicks", "ja": "英字フリック"}
     },
+    "gridMarks": {
+      "comment": "GoodTaigi keyboard preferences in the layout picker.",
+      "scope": { "platforms": ["android", "ios"], "surfaces": ["extension"] },
+      "values": {"hanji": "標符仔", "tailo": "Piau-hû-á", "poj": "Piau-hû-á", "en": "Punctuation", "ja": "句読点"}
+    },
+    "gridTriangle": {
+      "comment": "GoodTaigi keyboard preferences in the layout picker.",
+      "scope": { "platforms": ["android", "ios"], "surfaces": ["extension"] },
+      "values": {"hanji": "三角掰", "tailo": "Sam-kak pue", "poj": "Sam-kak poe", "en": "Triangle flick", "ja": "三角フリック"}
+    },
+    "gridTriples": {
+      "comment": "GoodTaigi keyboard preferences in the layout picker.",
+      "scope": { "platforms": ["android", "ios"], "surfaces": ["extension"] },
+      "values": {"hanji": "用 e 掰", "tailo": "Īng e pue", "poj": "Ēng e poe", "en": "Flick from e", "ja": "e からフリック"}
+    },
+    "gridNg": {
+      "comment": "GoodTaigi keyboard preferences in the layout picker.",
+      "scope": { "platforms": ["android", "ios"], "surfaces": ["extension"] },
+      "values": {"hanji": "ng 韻尾直掰", "tailo": "ng ūn-bué ti̍t pue", "poj": "ng ūn-bé ti̍t poe", "en": "Direct ng final", "ja": "韻尾 ng を直接入力"}
+    },
+    "gridBank": {
+      "comment": "GoodTaigi keyboard preferences in the layout picker.",
+      "scope": { "platforms": ["android", "ios"], "surfaces": ["extension"] },
+      "values": {"hanji": "倒爿是頭一層，正爿是第二層。欲用第二層，揤牢才掰，抑是緊揤兩改。", "tailo": "Tò-pîng sī thâu tsi̍t tsân, tsiànn-pîng sī tē-jī tsân. Jih tiâu tsiah pue, ia̍h-sī kín jih nn̄g kái.", "poj": "Tò-pêng sī thâu chi̍t chân, chiàⁿ-pêng sī tē-jī chân. Ji̍h tiâu chiah poe, ia̍h-sī kín ji̍h nn̄g kái.", "en": "Left column for the first layer, right for the second. Hold before flicking or double-tap for the second layer.", "ja": "左は一段目、右は二段目です。長押ししてからフリックするか、ダブルタップで二段目を選びます。"}
+    },
+    "gridPickMark": {
+      "comment": "GoodTaigi keyboard preferences in the layout picker.",
+      "scope": { "platforms": ["android", "ios"], "surfaces": ["extension"] },
+      "values": {"hanji": "先揀標符仔，閣揤欲囥的位。", "tailo": "Sing kíng piau-hû-á, koh jih beh khǹg ê uī.", "poj": "Seng kéng piau-hû-á, koh ji̍h beh khǹg ê ūi.", "en": "Choose a symbol, then tap a slot.", "ja": "記号を選んでから登録先をタップします。"}
+    },
     "gridQuick": {
       "comment": "GoodTaigi keyboard preferences in the layout picker.",
       "scope": { "platforms": ["android", "ios"], "surfaces": ["extension"] },

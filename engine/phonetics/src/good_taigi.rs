@@ -6,6 +6,9 @@ const QUICK: [&str; 18] = [
     "n", "lâi", "mài", "bô", "bē", "khì", "hó", "tio̍h", "beh", "↻", "lán", "bián", "lí", "sái",
     "gún", "--lah", "guá", "kám",
 ];
+const MARKS: [&str; 18] = [
+    "-", "!", "", ",", "", ".", "", "?", "", "", "", "", "", "", "", "", "", "",
+];
 const DIR: [(i32, i32); 9] = [
     (0, 0),
     (1, 0),
@@ -32,7 +35,58 @@ fn checked(raw: &str) -> bool {
             .iter()
             .any(|v| r.ends_with(v))
 }
+fn marks(s: &Stroke, layer: usize) -> Row<'_> {
+    std::array::from_fn(|i| {
+        let n = layer * 9 + i;
+        let value = s.marks.get(n).map_or(MARKS[n], String::as_str);
+        match (s.hanji, value) {
+            (true, "!") => "！",
+            (true, "?") => "？",
+            (true, ".") => "。",
+            (true, ",") => "，",
+            _ => value,
+        }
+    })
+}
+
 fn row(s: &Stroke, key: i32) -> Row<'_> {
+    let mut r = base_row(s, key);
+    let poj = s.mode == "poj";
+    if key == if poj { 11 } else { 8 } {
+        if s.keep_en {
+            if poj {
+                r[6] = "oai";
+            }
+            r[8] = "en";
+        }
+        if s.hide_triples {
+            for slot in &mut r {
+                if matches!(*slot, "uai" | "oai" | "iau") {
+                    *slot = "";
+                }
+            }
+        }
+    }
+    if s.direct_ng {
+        match (poj, key) {
+            (_, 7) => r[4] = "ang",
+            (false, 12) => r[4] = "ing",
+            (false, 11) => {
+                r[4] = "ong";
+                r[8] = "";
+            }
+            (true, 11) => {
+                r[2] = r[4];
+                r[4] = "eng";
+            }
+            (true, 12) => r[4] = "ong",
+            _ => {}
+        }
+    }
+    r
+}
+
+fn base_row(s: &Stroke, key: i32) -> Row<'_> {
     let poj = s.mode == "poj";
     let d = s.dialect;
     let mut r = [""; 9];
@@ -146,8 +200,7 @@ fn row(s: &Stroke, key: i32) -> Row<'_> {
         16 if checked(&s.raw) => return ["4", "", "", "9", "", "", "", "8", ""],
         16 => return ["1", "7", "", "9", "", "3", "6", "2", "5"],
         17 => return quick(s, 0),
-        18 if s.hanji => return ["-", "！", "", "，", "", "。", "", "？", ""],
-        18 => return ["-", "!", "", ",", "", ".", "", "?", ""],
+        18 => return marks(s, 0),
         19 => {
             r[0] = "↵";
             r[7] = "⤴"
@@ -170,7 +223,7 @@ fn tails<'a>(s: &Stroke, base: &str) -> Option<Row<'a>> {
         "ir" => "h p t k m n ng",
         "er" => "h k m",
         "oo" | "ioo" | "ere" | "or" | "ior" | "ee" | "m" | "ng" | "nn" => "h",
-        "an" | "in" | "ian" | "un" | "ong" => "",
+        "an" | "in" | "ian" | "un" | "en" => "",
         _ if ["m", "ng", "nn"].iter().any(|v| base.ends_with(v)) => "h",
         _ => return None,
     };
@@ -226,6 +279,9 @@ fn repeat_last(s: &Stroke) -> String {
 }
 
 fn encode(s: &Stroke, t: &str) -> String {
+    if s.mode == "tps" && t.ends_with("--e5") {
+        return format!("{}--ㆤˊ", encode(s, t.trim_end_matches("--e5")));
+    }
     if let ("tps", Some((head, tail))) = (s.mode.as_str(), t.split_once('-')) {
         return format!(
             "{}-{}",
@@ -306,11 +362,36 @@ fn legend(s: &Stroke, key: i32, t: &str) -> String {
             (6, "s") => return "ㄙ/ㄒ".into(),
             (6, "j") => return "ㆡ/ㆢ".into(),
             (17, "n") => return "ㄣ".into(),
-            (16, _) => return t.into(),
+            (9, "lô") => return "ㄏ".into(),
+            (16 | 18, _) => return t.into(),
             _ => {}
         }
     }
     encode(s, t)
+}
+
+// Require three ordered landings, including the return to the starting cell.
+// Once closed, the remaining samples describe a coda relative to that cell.
+fn triangle(s: &Stroke) -> Option<(&'static str, usize)> {
+    if !s.triangle || !s.previous.is_empty() {
+        return None;
+    }
+    let (word, corners) = match (s.mode == "poj", s.key) {
+        (false, 12) => ("iau", [(0, -100), (100, 0), (0, 0)]),
+        (false, 13) => ("uai", [(-100, -100), (-100, 0), (0, 0)]),
+        (true, 8) => ("iau", [(-100, 0), (0, 100), (0, 0)]),
+        (true, 12) => ("oai", [(0, -100), (100, -100), (0, 0)]),
+        _ => return None,
+    };
+    let mut path = s.path.as_chunks::<3>().0.iter().take(512).enumerate();
+    let mut end = 0;
+    for (x, y) in corners {
+        end = path
+            .find(|(_, p)| p[0].abs_diff(x) <= 40 && p[1].abs_diff(y) <= 40)?
+            .0
+            + 1;
+    }
+    Some((word, end))
 }
 
 fn trace(s: &Stroke) -> String {
@@ -328,7 +409,14 @@ fn trace(s: &Stroke) -> String {
         base.clone_from(&s.previous);
         layer = true;
     }
-    for p in s.path.as_chunks::<3>().0.iter().take(512) {
+    let mut skip = 0;
+    if let Some((word, end)) = triangle(s) {
+        base = word.into();
+        candidate.clone_from(&base);
+        layer = true;
+        skip = end;
+    }
+    for p in s.path.as_chunks::<3>().0.iter().take(512).skip(skip) {
         let (x, y) = (p[0].clamp(-800, 800), p[1].clamp(-800, 800));
         let time = p[2].clamp(0, 60000);
 
@@ -391,7 +479,13 @@ fn trace(s: &Stroke) -> String {
         let (u, v) = (x - anchor.0, y - anchor.1);
         let distance = u.abs().max(v.abs());
         candidate.clone_from(&base);
-        if distance < if anchor == (0, 0) { 18 } else { 56 } {
+        if distance
+            < if skip == 0 && anchor == (0, 0) {
+                18
+            } else {
+                56
+            }
+        {
             continue;
         }
         if matches!(base.as_str(), "m" | "ng" | "nn") && v > u.abs() {
@@ -423,10 +517,38 @@ fn trace(s: &Stroke) -> String {
     }
     candidate
 }
+// A short hold before leaving the center selects the second bank.
+fn held_center(s: &Stroke) -> bool {
+    s.path
+        .as_chunks::<3>()
+        .0
+        .iter()
+        .find(|p| p[0].unsigned_abs().max(p[1].unsigned_abs()) >= 18)
+        .or_else(|| s.path.as_chunks::<3>().0.last())
+        .is_some_and(|p| p[2] >= 300)
+}
+
+fn quick_turn(s: &Stroke) -> Option<(&str, &str)> {
+    let q = quick(s, usize::from(s.previous == "@quick" || held_center(s)));
+    let path = s.path.as_chunks::<3>().0;
+    let end = path.last()?;
+    for p in path.iter().take(512) {
+        let j = nearest(q, p[0].clamp(-800, 800), p[1].clamp(-800, 800));
+        let (a, b) = DIR[j];
+        if j != 0 && p[0].abs_diff(a * 100) < 36 && p[1].abs_diff(b * 100) < 36 {
+            let dx = end[0].clamp(-800, 800) - a * 100;
+            let dy = end[1].clamp(-800, 800) - b * 100;
+            return (dx.abs() > 55 && dx.abs() > dy.abs())
+                .then_some((q[j], if dx < 0 { "-á" } else { "n" }));
+        }
+    }
+    None
+}
+
 pub(super) fn resolve(s: &Stroke) -> Output {
     let mut out = Output::default();
     if s.key == -1 {
-        out.defaults = QUICK.map(str::to_string).to_vec();
+        out.defaults = QUICK.into_iter().chain(MARKS).map(str::to_string).collect();
         for k in 0..20 {
             out.labels.extend(row(s, k).map(|t| legend(s, k, t)))
         }
@@ -444,8 +566,19 @@ pub(super) fn resolve(s: &Stroke) -> Output {
     if tails(s, &s.previous).is_some() {
         t = trace(s);
         out.replace = true;
-    } else if s.previous.ends_with("-á") && tap {
-        t = format!("{}-ê", s.previous.trim_end_matches("-á"));
+    } else if tap
+        && (s.previous.ends_with("-á")
+            || s.previous.ends_with("-ê") && !s.previous.ends_with("--ê"))
+    {
+        let (stem, end) = s.previous.rsplit_once('-').unwrap();
+        t = format!("{stem}{}ê", if end == "á" { "-" } else { "--" });
+        out.replace = true;
+    } else if let Some(word) = s
+        .previous
+        .strip_prefix("@q:")
+        .filter(|_| x.abs() >= 18 && x.abs() > y.abs())
+    {
+        t = format!("@q:{word}{}", if x < 0 { "-á" } else { "n" });
         out.replace = true;
     } else {
         let action = match s.key {
@@ -471,16 +604,30 @@ pub(super) fn resolve(s: &Stroke) -> Output {
             }
             17 => {
                 let second = s.previous == "@quick";
-                let q = quick(s, usize::from(second));
-                t = q[nearest(q, x, y)].into();
+                let q = quick(s, usize::from(second || held_center(s)));
                 out.replace = second;
+                if let Some((word, suffix)) = quick_turn(s) {
+                    t = format!("@q:{word}{suffix}");
+                } else {
+                    t = q[nearest(q, x, y)].into();
+                }
                 if t == "↻" {
                     "repeat"
                 } else {
                     ""
                 }
             }
-            18 if j != 0 => "punctuation",
+            18 => {
+                let bank = marks(s, 1);
+                if (held_center(s) || s.previous == "@mark") && bank.iter().any(|v| !v.is_empty()) {
+                    t = bank[nearest(bank, x, y)].into();
+                }
+                if t == "-" || t.is_empty() {
+                    ""
+                } else {
+                    "punctuation"
+                }
+            }
             19 if y < -22 => "direct",
             19 => "enter",
             1..=3 | 6..=8 | 11..=13 => {
@@ -492,16 +639,46 @@ pub(super) fn resolve(s: &Stroke) -> Output {
         out.action = action.into()
     }
     if out.action.is_empty() && !t.is_empty() {
-        out.endpoint = if s.key == 17 && tap && !out.replace {
+        out.endpoint = if t.ends_with("-á") || t.ends_with("-ê") && !t.ends_with("--ê") {
+            t.clone()
+        } else if s.key == 17 && !tap && !t.starts_with("@q:") {
+            format!("@q:{t}")
+        } else if s.key == 17 && tap && !out.replace {
             "@quick".into()
         } else if (s.key == 16 || s.key == 0) && tap && !out.replace {
             "@double".into()
-        } else if tails(s, &t).is_some() || t.ends_with("-á") {
+        } else if tails(s, &t).is_some() {
             t.clone()
         } else {
             String::new()
         };
-        let token = if s.key == 17 && (s.previous == "@quick" || s.previous.is_empty()) {
+        let token = if let Some(word) = t.strip_prefix("@q:") {
+            // Encode the shortcut separately so the tone stays on the stem.
+            let suffix = ["--ê", "-ê", "-á", "n"]
+                .into_iter()
+                .find(|end| word.ends_with(end))
+                .unwrap_or("");
+            let stem = word.strip_suffix(suffix).unwrap();
+            let mut value = shortcut(s, stem);
+            if suffix == "n" {
+                if s.mode == "tps" {
+                    value = shortcut(s, word);
+                } else {
+                    let pos = value.trim_end_matches(|c: char| c.is_ascii_digit()).len();
+                    value.insert(pos, 'n');
+                }
+            } else {
+                // A literal space commits the preedit. Keep the possessive searchable.
+                let tail = match suffix {
+                    "-ê" => "e5",
+                    "--ê" => "--e5",
+                    _ => "-a2",
+                };
+                value.push_str(&encode(s, tail));
+            }
+            t = word.to_owned();
+            value
+        } else if s.key == 17 && (!out.replace || s.previous == "@quick") {
             shortcut(s, &t)
         } else {
             encode(s, &t.replace("-á", "-a2").replace("-ê", "-e5"))
@@ -623,5 +800,93 @@ mod tests {
         assert_eq!(flick(17, &[80, -80, 40], "@quick").preview, "kám");
         assert_eq!(flick(2, &[0, 90, 40], "").preview, "nn");
         assert_eq!(flick(-1, &[], "").labels.len(), 180);
+    }
+
+    #[test]
+    fn triangles_close_at_home_before_codas() {
+        for (mode, key, x, y, u, v, word) in [
+            ("tl", 12, 0, -100, 100, 0, "iau"),
+            ("tps", 13, -100, -100, -100, 0, "uai"),
+            ("tl", 13, -100, -100, -100, 0, "uai"),
+            ("poj", 8, -100, 0, 0, 100, "iau"),
+            ("poj", 12, 0, -100, 100, -100, "oai"),
+        ] {
+            let mut s = Stroke {
+                key,
+                mode: mode.into(),
+                hide_triples: true,
+                triangle: true,
+                path: vec![0, 0, 0, x, y, 65, u, v, 130, 5, -6, 200],
+                ..Default::default()
+            };
+            assert_eq!(resolve(&s).tokens, [encode(&s, word)]);
+            s.path.extend([0, 95, 270]);
+            assert_eq!(resolve(&s).tokens, [encode(&s, &format!("{word}nn"))]);
+            s.path = vec![0, 0, 0];
+            s.previous = word.into();
+            assert_eq!(resolve(&s).preview, encode(&s, &format!("{word}h")));
+        }
+        assert_eq!(flick(12, &[0, -100, 70, 0, 0, 150], "").tokens, ["iann"]);
+        assert_eq!(flick(7, &[95, -95, 70], "").tokens, ["an"]);
+        assert_eq!(flick(12, &[0, -100, 70, 100, 0, 150], "").tokens, ["iang"]);
+    }
+
+    #[test]
+    fn configurable_finals() {
+        let mut s = Stroke::default();
+        assert_eq!(row(&s, 8)[8], "ian");
+        assert_eq!(row(&s, 11)[8], "ong");
+        s.keep_en = true;
+        s.direct_ng = true;
+        s.dialect = true;
+        assert_eq!(row(&s, 8)[8], "en");
+        assert_eq!(row(&s, 11)[8], "");
+        for (key, word) in [(7, "ang"), (12, "ing"), (11, "ong")] {
+            s.key = key;
+            s.path = vec![-95, 95, 85];
+            assert_eq!(resolve(&s).tokens, [word]);
+        }
+        s.mode = "poj".into();
+        assert_eq!(
+            row(&s, 11),
+            ["e", "iau", "ere", "er", "eng", "ee", "oai", "", "en"]
+        );
+        assert_eq!(row(&s, 12)[4], "ong");
+        s.hide_triples = true;
+        assert_eq!(row(&s, 11)[6], "");
+        assert_eq!(row(&s, 11)[1], "");
+    }
+
+    #[test]
+    fn shortcut_endpoints_and_marks() {
+        let q = flick(17, &[0, 0, 0, 0, -100, 350], "");
+        assert_eq!(q.tokens, ["gua2"]);
+        let n = flick(2, &[85, 0, 70], &q.endpoint);
+        assert_eq!(n.tokens, ["guan2"]);
+        assert!(n.replace);
+        let a = flick(17, &[0, 0, 0, 0, -100, 350, -100, -100, 410], "");
+        assert_eq!(a.tokens, ["gua2-a2"]);
+        let e = flick(16, &[0, 0, 10], &a.endpoint);
+        assert_eq!(e.tokens, ["gua2e5"]);
+        assert!(e.replace);
+        let neutral = flick(16, &[0, 0, 10], &e.endpoint);
+        assert_eq!(neutral.tokens, ["gua2--e5"]);
+        assert!(neutral.endpoint.is_empty());
+        assert_eq!(flick(11, &[0, 0, 0], "oo-ê").tokens, ["oo--e5"]);
+        let mut s = Stroke {
+            key: 18,
+            hanji: true,
+            marks: MARKS.map(str::to_string).to_vec(),
+            path: vec![90, 0, 50],
+            ..Default::default()
+        };
+        assert_eq!(resolve(&s).preview, "！");
+        s.marks[10] = "「".into();
+        s.path[2] = 350;
+        assert_eq!(resolve(&s).preview, "「");
+        s.previous = "@mark".into();
+        s.marks[9] = "」".into();
+        s.path = vec![0, 0, 0];
+        assert_eq!(resolve(&s).preview, "」");
     }
 }
