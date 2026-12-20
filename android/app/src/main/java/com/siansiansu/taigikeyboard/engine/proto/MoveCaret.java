@@ -7,7 +7,7 @@ package com.siansiansu.taigikeyboard.engine.proto;
 
 /**
  * <pre>
- * Desktop only — move the caret inside the pending tail: LEFT / RIGHT step
+ * Move the caret inside the pending tail: LEFT / RIGHT step
  * one Unicode scalar value (`⌥←` / `⌥→` on macOS, `Ctrl+←` / `Ctrl+→` on
  * Windows and Linux), START / END jump to the tail's first / last position
  * (`⌥↑` / `⌥↓`, `Ctrl+↑` / `Ctrl+↓`). The buffer does not change, so the
@@ -18,8 +18,8 @@ package com.siansiansu.taigikeyboard.engine.proto;
  * where it is, with no effects unless a conversion is rebuilt (below). Every mutator
  * then edits at the caret: `Append` inserts there, `DeleteBackward` acts on
  * the character before it, `TelexKey` and `TpsKey` on
- * the chunk before it. Mobile never sends this, so its caret stays at the end and
- * every mutator behaves as before.
+ * the chunk before it. On mobile the GoodTaigi candidate key sends LEFT and
+ * RIGHT while dragging. Other mobile layouts leave the caret at the end.
  * Under a Hanji conversion the request asks for (`AppConfig.hanji_conversion`,
  * a TPS tail): a step over a converted word moves past the whole word, and a
  * step left from the start of the tail with a segment nailed re-opens that
@@ -170,7 +170,7 @@ public  final class MoveCaret extends
 
   /**
    * <pre>
-   * Desktop only — move the caret inside the pending tail: LEFT / RIGHT step
+   * Move the caret inside the pending tail: LEFT / RIGHT step
    * one Unicode scalar value (`⌥←` / `⌥→` on macOS, `Ctrl+←` / `Ctrl+→` on
    * Windows and Linux), START / END jump to the tail's first / last position
    * (`⌥↑` / `⌥↓`, `Ctrl+↑` / `Ctrl+↓`). The buffer does not change, so the
@@ -181,8 +181,8 @@ public  final class MoveCaret extends
    * where it is, with no effects unless a conversion is rebuilt (below). Every mutator
    * then edits at the caret: `Append` inserts there, `DeleteBackward` acts on
    * the character before it, `TelexKey` and `TpsKey` on
-   * the chunk before it. Mobile never sends this, so its caret stays at the end and
-   * every mutator behaves as before.
+   * the chunk before it. On mobile the GoodTaigi candidate key sends LEFT and
+   * RIGHT while dragging. Other mobile layouts leave the caret at the end.
    * Under a Hanji conversion the request asks for (`AppConfig.hanji_conversion`,
    * a TPS tail): a step over a converted word moves past the whole word, and a
    * step left from the start of the tail with a segment nailed re-opens that

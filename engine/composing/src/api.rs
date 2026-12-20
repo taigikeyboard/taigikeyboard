@@ -20,8 +20,8 @@ use thiserror::Error;
 ///
 /// `caret` is the editing position inside the pending `raw`: a UTF-8 byte
 /// offset on a char boundary, `0..=raw.len()`. Every mutator edits there;
-/// only `Intent::MoveCaret` (desktop) moves it away from `raw.len()`, so on
-/// mobile it is always the end. Under a conversion it is never inside a
+/// only `Intent::MoveCaret` (desktop navigation or mobile flick input)
+/// moves it away from `raw.len()`. Under a conversion it is never inside a
 /// converted word. It lives beside `raw` rather than on
 /// `EngineState` so replacing the phase can never leave a stale offset.
 ///
@@ -526,7 +526,7 @@ pub enum Intent {
         /// Key-ring sequences used to cycle the glyph before the caret.
         rings: Vec<Vec<String>>,
     },
-    /// Desktop caret — step one char inside the pending tail, one word over
+    /// Composing caret — step one char inside the pending tail, one word over
     /// a converted word, or jump to the tail's start / end; see the
     /// `MoveCaret` proto comment for the contract (no refetch, a move the
     /// caret cannot make = no effects unless a conversion is rebuilt, re-open

@@ -238,6 +238,7 @@ struct GoodTaigiGrid: View {
         case "shift": handler.handle(.shift(parent.keyboardContext.keyboardCase))
         case "emoji": handler.handle(.keyboardType(.emojis))
         case "delete":
+            selection = 0
             if history.isEmpty {
                 handler.handle(.backspace)
             } else {
@@ -251,8 +252,11 @@ struct GoodTaigiGrid: View {
         case "previous", "next":
             if !suggestions.isEmpty {
                 selection = (selection + suggestions.count + (r.action == "next" ? 1 : -1)) % suggestions.count
+            } else {
+                handler.handle(.space)
             }
         case "enter":
+            defer { selection = 0 }
             if !raw.isEmpty, suggestions.indices.contains(selection) {
                 parent.onSuggestionTap(suggestions[selection])
             } else {
@@ -266,6 +270,9 @@ struct GoodTaigiGrid: View {
                 }
             }
             if raw != before, raw.hasPrefix(before) {
+                if history.count >= 64 {
+                    history.removeFirst()
+                }
                 history.append((before, raw))
                 endpoint = r.endpoint
                 selection = 0

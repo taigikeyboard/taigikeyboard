@@ -218,7 +218,10 @@ private class GridSession(
             "numbers" -> press(KeyCode.VIEW_SYMBOLS)
             "shift" -> press(KeyCode.SHIFT)
             "emoji" -> press(KeyCode.SWITCH_TO_MEDIA_CONTEXT)
-            "delete" -> if (history.isEmpty()) press(KeyCode.DELETE) else undo()
+            "delete" -> {
+                choice = 0
+                if (history.isEmpty()) press(KeyCode.DELETE) else undo()
+            }
             "space" -> press(KeyCode.SPACE)
             "translate" -> bar.toggleTranslateSwapped()
             "direct" -> service.currentInputConnection?.let { manager.getComposingManager()?.commitComposition(it) }
@@ -226,14 +229,20 @@ private class GridSession(
             "previous", "next" -> if (words.isNotEmpty()) {
                 choice = (choice + words.size + if (result.action == "next") 1 else -1) % words.size
                 bar.highlightGridChoice(choice)
+            } else {
+                press(KeyCode.SPACE)
             }
-            "enter" -> if (raw.isNotEmpty() && choice in words.indices) bar.onTaigiCandidateClicked(words[choice], choice) else press(KeyCode.ENTER)
+            "enter" -> {
+                if (raw.isNotEmpty() && choice in words.indices) bar.onTaigiCandidateClicked(words[choice], choice) else press(KeyCode.ENTER)
+                choice = 0
+            }
             "punctuation" -> ime.dispatchKeyPress(KeyData.ofEntry(result.preview))
             else -> {
                 result.tokensList.forEach { token ->
                     token.forEach { ime.dispatchKeyPress(KeyData.ofEntry(it.toString())) }
                 }
                 if (raw != before && raw.startsWith(before)) {
+                    if (history.size >= 64) history.removeAt(0)
                     history.add(before to raw)
                     endpoint = result.endpoint
                     choice = 0
