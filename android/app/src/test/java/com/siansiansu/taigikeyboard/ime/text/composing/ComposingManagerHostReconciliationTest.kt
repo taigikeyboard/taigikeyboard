@@ -30,6 +30,7 @@ class ComposingManagerHostReconciliationTest {
     ) {
         val writes = mutableListOf<String>()
         val regions = mutableListOf<Pair<Int, Int>>()
+        val selections = mutableListOf<Pair<Int, Int>>()
 
         val ic: InputConnection =
             Proxy.newProxyInstance(
@@ -48,6 +49,10 @@ class ComposingManagerHostReconciliationTest {
                             }
                         }
                     }
+                    "setSelection" -> {
+                        selections += (args!![0] as Int) to (args[1] as Int)
+                        true
+                    }
                     "setComposingRegion" -> {
                         regions += (args!![0] as Int) to (args[1] as Int)
                         true
@@ -59,6 +64,18 @@ class ComposingManagerHostReconciliationTest {
                     else -> null
                 }
             } as InputConnection
+    }
+
+    @Test
+    fun gridCaret_movesInMatchingPreeditOnly() {
+        val effect = Effect.UpdatePreedit("tai", 1)
+        val host = FakeHost("xtai", startOffset = 100)
+        DefaultComposingDelegate.execute(effect, host.ic)
+        assertEquals(listOf(102 to 102), host.selections)
+        for (stale in listOf(FakeHost("x"), FakeHost("xtai", selectionStart = 0), FakeHost(null))) {
+            DefaultComposingDelegate.execute(effect, stale.ic)
+            assertTrue(stale.selections.isEmpty())
+        }
     }
 
     private fun preedit(display: String) =

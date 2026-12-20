@@ -60,6 +60,17 @@ final class ComposingManagerTests: XCTestCase {
 
     // MARK: - Initial State
 
+    func testFlickCaretEditsInsidePreedit() {
+        manager.startComposing(with: "ka")
+        spy.effects.removeAll()
+        manager.moveCaret(right: false)
+        XCTAssertEqual(spy.effects, [.updatePreedit("ka", caret: 1)])
+        manager.appendCharacter("h")
+        XCTAssertEqual(manager.rawInput, "kha")
+        manager.deleteBackward()
+        XCTAssertEqual(manager.rawInput, "ka")
+    }
+
     func testInitialState_isIdle() {
         XCTAssertFalse(manager.isComposing)
         XCTAssertEqual(manager.rawInput, "")

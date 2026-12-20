@@ -6,6 +6,8 @@ import SwiftUI
 /// the user to switch layouts directly from the keyboard toolbar.
 /// Follows the same overlay pattern as `ExpandedCandidateOverlay`.
 struct LayoutSelectionOverlay: View {
+    private let gridInput: String
+    @AppStorage("goodTaigi") private var gridEnabled = false
     let isExpanded: Bool
     let onDismiss: () -> Void
 
@@ -20,7 +22,8 @@ struct LayoutSelectionOverlay: View {
     @Environment(\.candidateTheme) private var theme
     @Environment(DisplayLanguageStore.self) private var lang
 
-    init(isExpanded: Bool, onDismiss: @escaping () -> Void) {
+    init(gridInput: String = "", isExpanded: Bool, onDismiss: @escaping () -> Void) {
+        self.gridInput = gridInput
         self.isExpanded = isExpanded
         self.onDismiss = onDismiss
         let settings = SharedSettings.shared
@@ -39,6 +42,7 @@ struct LayoutSelectionOverlay: View {
     private var contentView: some View {
         ScrollView(.vertical, showsIndicators: false) {
             VStack(alignment: .leading, spacing: 12) {
+                GoodTaigiOptions(enabled: $gridEnabled, input: gridInput)
                 if !customLayouts.isEmpty {
                     customLayoutSection
                 }
@@ -130,6 +134,7 @@ struct LayoutSelectionOverlay: View {
     // MARK: - Selection
 
     private func selectLayout(_ layout: KeyboardLayoutType) {
+        gridEnabled = false
         withAnimation(.easeInOut(duration: 0.15)) {
             selectedLayout = layout
             selectedCustomLayoutId = nil
@@ -139,6 +144,7 @@ struct LayoutSelectionOverlay: View {
     }
 
     private func selectCustomLayout(_ layout: CustomLayout) {
+        gridEnabled = false
         withAnimation(.easeInOut(duration: 0.15)) {
             selectedCustomLayoutId = layout.id
         }

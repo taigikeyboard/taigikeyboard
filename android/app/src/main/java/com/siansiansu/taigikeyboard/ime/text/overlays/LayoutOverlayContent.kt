@@ -86,6 +86,7 @@ private const val SelectedScrimAlpha = 0.25f
  */
 @Composable
 fun LayoutOverlayContent(
+    gridOptions: @Composable () -> Unit = {},
     appearance: KeyboardOverlayAppearance,
     selectedKey: String,
     selectedCustomLayoutId: String?,
@@ -126,6 +127,7 @@ fun LayoutOverlayContent(
                 .verticalScroll(rememberScrollState())
                 .padding(top = 10.dp, bottom = 4.dp),
     ) {
+        gridOptions()
         if (customLayouts.isNotEmpty()) {
             SectionHeader(L10n.layoutCustomLayoutsSection, appearance.foreground, topPadding = 0.dp)
             CardRow {

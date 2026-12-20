@@ -3277,6 +3277,168 @@
         }
       }
     },
+    "i18n_layout_goodTaigi": {
+      "comment": "GoodTaigi keyboard preferences in the layout picker.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "GoodTaigi"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "GoodTaigi"
+          }
+        }
+      }
+    },
+    "i18n_layout_gridAssign": {
+      "comment": "GoodTaigi keyboard help in the layout picker.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Type a reading before opening this panel. Tap a slot to save it, or tap with an empty composition to clear it."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "先に読みを入力し、ここで登録する位置をタップします。未入力でタップすると解除できます。"
+          }
+        }
+      }
+    },
+    "i18n_layout_gridCursor": {
+      "comment": "GoodTaigi keyboard help in the layout picker.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hold ⇥ or ␣ and drag to move the caret. Flick ↵ up to commit the reading."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "⇥ または ␣ を長押しして左右に動かすとカーソルが移動します。↵ を上にフリックすると読みを確定します。"
+          }
+        }
+      }
+    },
+    "i18n_layout_gridDialect": {
+      "comment": "GoodTaigi keyboard preferences in the layout picker.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Regional vowels"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "方言の母音"
+          }
+        }
+      }
+    },
+    "i18n_layout_gridGuide": {
+      "comment": "GoodTaigi keyboard preferences in the layout picker.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tap the center or flick toward a hint. Tap a vowel twice and flick on the second touch for a final."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "中央をタップ、または小さい文字へフリック。母音を二度押し、二度目にフリックして韻尾を入力します。"
+          }
+        }
+      }
+    },
+    "i18n_layout_gridHelp": {
+      "comment": "GoodTaigi keyboard help in the layout picker.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "How to type"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "入力方法"
+          }
+        }
+      }
+    },
+    "i18n_layout_gridHints": {
+      "comment": "GoodTaigi keyboard preferences in the layout picker.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hints"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ヒント"
+          }
+        }
+      }
+    },
+    "i18n_layout_gridLetters": {
+      "comment": "GoodTaigi keyboard preferences in the layout picker.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Letter flicks"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "英字フリック"
+          }
+        }
+      }
+    },
+    "i18n_layout_gridQuick": {
+      "comment": "GoodTaigi keyboard preferences in the layout picker.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shortcuts"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ショートカット"
+          }
+        }
+      }
+    },
     "i18n_layout_importLayout": {
       "comment": "Create-layout dialog: placeholder of the optional field for a shared layout link (taigi-layout:v1.…); OK imports that layout instead of creating one.",
       "extractionState": "manual",

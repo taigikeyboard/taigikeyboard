@@ -28,6 +28,7 @@ sealed class CandidateMode {
 
     data class Taigi(
         val items: List<TaigiWord>,
+        val selected: Int = 0,
     ) : CandidateMode()
 
     data class English(

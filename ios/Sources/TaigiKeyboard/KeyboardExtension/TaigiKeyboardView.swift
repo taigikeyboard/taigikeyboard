@@ -37,6 +37,8 @@ struct TaigiKeyboardView: View {
     let onToggleSplitKeyboard: () -> Void
 
     @StateObject private var expandState = CandidateExpandState()
+    @AppStorage("goodTaigi") private var goodTaigi = false
+    @State private var gridChoice = 0
     @State private var currentInputMode: InputMode
     @State private var panels = OverlayPanelState()
     // Re-render trigger for the settings-edit axis. A colorScheme change already comes through
@@ -139,8 +141,8 @@ struct TaigiKeyboardView: View {
         // Read beside the swap on the same live path: both come from SharedSettings via the
         // KeyboardContext extension, so a mode change re-renders exactly like a swap does.
         let candidateDisplayMode = keyboardContext.candidateDisplayMode
-        // While typing the first candidate is always selected; idle has no selection.
-        let selectedCandidateIndex = composingManager.isComposing ? 0 : -1
+        // A flick can move the selection while composing.
+        let selectedCandidateIndex = composingManager.isComposing ? (goodTaigi && suggestions.indices.contains(gridChoice) ? gridChoice : 0) : -1
         let theme = CandidateTheme.resolved(
             candidateTextSizeScale: p.settings.candidateTextSizeScale,
             colorSettings: colors,
@@ -263,7 +265,17 @@ struct TaigiKeyboardView: View {
             candidateStyle: candidateStyle,
             isTPSLayout: isTPSLayout,
         )
+        .overlay(alignment: .bottom) {
+            if goodTaigi, initialInputMode == nil, !isSplit, currentInputMode != .english, keyboardContext.keyboardType == .alphabetic {
+                OneHandedDockLayout(mode: effectiveOneHandedMode) {
+                    GoodTaigiGrid(parent: self, mode: currentInputMode, hanji: isHanjiFirst,
+                                  left: effectiveOneHandedMode == .left, suggestions: suggestions, selection: $gridChoice)
+                        .frame(height: layout.totalHeight)
+                }
+            }
+        }
         .withKeyboardOverlays(
+            gridInput: composingManager.rawInput,
             panels: $panels,
             expandState: expandState,
             suggestions: suggestions,

@@ -329,6 +329,14 @@ class PrefHelper(
     // Split keyboard on unfolded foldables, tablets, and wide screens (>= 600dp); default on.
     var isSplitKeyboardEnabled: Boolean by preference(PreferenceKeys.SPLIT_KEYBOARD_ENABLED, true)
 
+    // Enabled, hints, regional vowels, convert en, letter flicks, then optional shortcut slots.
+    var goodTaigi: String by preference(PreferenceKeys.GOOD_TAIGI, "01010")
+
+    fun observeGoodTaigi(): Flow<String> =
+        dataStore.data
+            .map { it[PreferenceKeys.GOOD_TAIGI] ?: "01010" }
+            .distinctUntilChanged()
+
     // App UI display language tag (i18n). Default = system (Automatic) — fresh install follows device OS locale.
     var displayLanguageTag: String by preference(PreferenceKeys.DISPLAY_LANGUAGE, DisplayLanguage.DEFAULT_TAG)
 

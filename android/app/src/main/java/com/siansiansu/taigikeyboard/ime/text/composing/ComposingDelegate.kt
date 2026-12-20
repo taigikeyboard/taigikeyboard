@@ -75,6 +75,21 @@ object DefaultComposingDelegate : ComposingDelegate {
         when (effect) {
             is ComposingTransition.Effect.UpdatePreedit -> {
                 ic.setComposingText(effect.display, 1)
+                if (effect.caret in 0 until effect.display.length) {
+                    // Do not move a different selection on a host returning a stale snapshot.
+                    val snapshot = ic.getExtractedText(android.view.inputmethod.ExtractedTextRequest(), 0) ?: return
+                    val end = snapshot.selectionEnd
+                    val start = end - effect.display.length
+                    val text = snapshot.text ?: return
+                    if (snapshot.selectionStart == end &&
+                        start >= 0 &&
+                        end <= text.length &&
+                        text.subSequence(start, end).toString() == effect.display
+                    ) {
+                        val position = snapshot.startOffset + start + effect.caret
+                        ic.setSelection(position, position)
+                    }
+                }
             }
 
             ComposingTransition.Effect.ClearPreeditWithoutCommit -> {

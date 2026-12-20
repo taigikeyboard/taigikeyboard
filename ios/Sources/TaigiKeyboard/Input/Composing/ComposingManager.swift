@@ -230,6 +230,11 @@ public class ComposingManager: ComposingStateProvider, ContinuousCandidateFetche
         )
     }
 
+    func moveCaret(right: Bool) {
+        guard isComposing else { return }
+        apply(RustEngineBridge.composingMoveCaret(right: right, settings: settingsProvider.current, generation: currentGeneration))
+    }
+
     public func deleteBackward() {
         logger.debug("[COMPOSE] fn=deleteBackward")
         let settings = settingsProvider.current

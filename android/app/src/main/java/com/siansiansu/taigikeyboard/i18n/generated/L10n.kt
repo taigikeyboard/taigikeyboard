@@ -360,6 +360,24 @@ object L10n {
         @Composable get() = stringRes(StringKey.KEYBOARD_ONE_HANDED_SWAP_SIDE)
     val keyboardSplitKeyboard: String
         @Composable get() = stringRes(StringKey.KEYBOARD_SPLIT_KEYBOARD)
+    val layoutGridHelp: String
+        @Composable get() = stringRes(StringKey.LAYOUT_GRID_HELP)
+    val layoutGridCursor: String
+        @Composable get() = stringRes(StringKey.LAYOUT_GRID_CURSOR)
+    val layoutGridAssign: String
+        @Composable get() = stringRes(StringKey.LAYOUT_GRID_ASSIGN)
+    val layoutGoodTaigi: String
+        @Composable get() = stringRes(StringKey.LAYOUT_GOOD_TAIGI)
+    val layoutGridHints: String
+        @Composable get() = stringRes(StringKey.LAYOUT_GRID_HINTS)
+    val layoutGridDialect: String
+        @Composable get() = stringRes(StringKey.LAYOUT_GRID_DIALECT)
+    val layoutGridLetters: String
+        @Composable get() = stringRes(StringKey.LAYOUT_GRID_LETTERS)
+    val layoutGridQuick: String
+        @Composable get() = stringRes(StringKey.LAYOUT_GRID_QUICK)
+    val layoutGridGuide: String
+        @Composable get() = stringRes(StringKey.LAYOUT_GRID_GUIDE)
     val layoutRomanizationKeyboard: String
         @Composable get() = stringRes(StringKey.LAYOUT_ROMANIZATION_KEYBOARD)
     val layoutCustomLayoutsSection: String

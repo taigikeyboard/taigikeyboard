@@ -87,6 +87,16 @@ class LayoutSelectionOverlayView : FrameLayout {
                     .collectAsState(initial = prefs.displayLanguageTag)
                 ProvideDisplayLanguage(DisplayLanguage.fromTag(displayLanguageTag)) {
                     LayoutOverlayContent(
+                        gridOptions = {
+                            GoodTaigiOptions(
+                                prefs,
+                                (context as TaigiKeyboard)
+                                    .textInputManager
+                                    .getComposingManager()
+                                    ?.getRawInput()
+                                    .orEmpty(),
+                            )
+                        },
                         appearance = rememberKeyboardOverlayAppearance(prefs, trigger),
                         selectedKey = remember(trigger) { prefs.keyboardLayoutType },
                         // Tapping the active custom layout's base selects the built-in layout.
@@ -113,6 +123,7 @@ class LayoutSelectionOverlayView : FrameLayout {
     }
 
     private fun notifySelected(layoutType: String) {
+        if (prefs.goodTaigi.startsWith("1")) prefs.goodTaigi = "0" + prefs.goodTaigi.drop(1)
         onLayoutSelected?.invoke(layoutType)
         // The registered callback already hides synchronously; this defensive close covers a null
         // callback so the overlay still collapses on selection.

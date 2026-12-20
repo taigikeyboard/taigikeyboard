@@ -492,7 +492,7 @@ pub(super) fn resolve(s: &Stroke) -> Output {
         out.action = action.into()
     }
     if out.action.is_empty() && !t.is_empty() {
-        out.endpoint = if s.key == 17 && !out.replace {
+        out.endpoint = if s.key == 17 && tap && !out.replace {
             "@quick".into()
         } else if (s.key == 16 || s.key == 0) && tap && !out.replace {
             "@double".into()
@@ -506,8 +506,17 @@ pub(super) fn resolve(s: &Stroke) -> Output {
         } else {
             encode(s, &t.replace("-á", "-a2").replace("-ê", "-e5"))
         };
-        if !token.is_empty() {
-            out.tokens.push(token)
+        // Keep a separately tapped coda as its own undo group. Recompose only
+        // when the spelling changes (e+n -> ian, TPS fused vowels).
+        let mut commit = token.as_str();
+        if out.replace && tails(s, &s.previous).is_some() && !t.ends_with("-á") {
+            if let Some(rest) = token.strip_prefix(&encode(s, &s.previous)) {
+                out.replace = false;
+                commit = rest;
+            }
+        }
+        if !commit.is_empty() {
+            out.tokens.push(commit.into())
         }
     }
     if out.action == "repeat" {
@@ -594,6 +603,19 @@ mod tests {
         );
         assert_ne!(flick(12, &[90, 0, 50, 90, -100, 90], "").preview, "iut");
         assert_eq!(flick(14, &[0, 0, 0, -55, 0, 400], "").action, "cursor");
+    }
+    #[test]
+    fn separate_codas_preserve_the_previous_group() {
+        let nasal = flick(13, &[0, 0, 0, 0, 82, 70], "iu");
+        assert_eq!(nasal.tokens, ["nn"]);
+        assert!(!nasal.replace);
+        let stop = flick(12, &[0, 0, 0], "iann");
+        assert_eq!(stop.tokens, ["h"]);
+        assert!(!stop.replace);
+        let en = flick(8, &[0, 0, 0, 82, 0, 70], "e");
+        assert!(en.replace);
+        assert_eq!(en.tokens, ["ian"]);
+        assert_eq!(flick(11, &[0, 0, 0], "oo-á").tokens, ["oo-e5"]);
     }
     #[test]
     fn options() {

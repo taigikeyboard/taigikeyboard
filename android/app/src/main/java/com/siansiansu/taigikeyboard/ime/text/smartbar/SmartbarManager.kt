@@ -287,6 +287,12 @@ class SmartbarManager(
         pushCandidateState(_candidateStripState.value.mode)
     }
 
+    internal fun gridSuggestions() = currentSuggestions
+
+    internal fun highlightGridChoice(index: Int) {
+        if (index in currentSuggestions.indices) pushCandidateState(CandidateMode.Taigi(currentSuggestions, index))
+    }
+
     fun onTaigiCandidateClicked(
         word: TaigiWord,
         index: Int,

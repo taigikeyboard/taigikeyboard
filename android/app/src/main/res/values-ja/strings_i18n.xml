@@ -181,6 +181,15 @@
     <string name="i18n_keyboard_oneHandedOff">通常</string>
     <string name="i18n_keyboard_oneHandedSwapSide">反対側へ移動</string>
     <string name="i18n_keyboard_splitKeyboard">分割</string>
+    <string name="i18n_layout_gridHelp">入力方法</string>
+    <string name="i18n_layout_gridCursor">⇥ または ␣ を長押しして左右に動かすとカーソルが移動します。↵ を上にフリックすると読みを確定します。</string>
+    <string name="i18n_layout_gridAssign">先に読みを入力し、ここで登録する位置をタップします。未入力でタップすると解除できます。</string>
+    <string name="i18n_layout_goodTaigi">GoodTaigi</string>
+    <string name="i18n_layout_gridHints">ヒント</string>
+    <string name="i18n_layout_gridDialect">方言の母音</string>
+    <string name="i18n_layout_gridLetters">英字フリック</string>
+    <string name="i18n_layout_gridQuick">ショートカット</string>
+    <string name="i18n_layout_gridGuide">中央をタップ、または小さい文字へフリック。母音を二度押し、二度目にフリックして韻尾を入力します。</string>
     <string name="i18n_layout_romanizationKeyboard">ローマ字キーボード</string>
     <string name="i18n_layout_customLayoutsSection">カスタム配列</string>
     <string name="i18n_layout_createNewLayout">新しい配列…</string>

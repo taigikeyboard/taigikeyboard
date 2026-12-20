@@ -111,7 +111,7 @@ data class Bounds(
  */
 class KeyTouchCoordinator(
     private val popupHost: PopupHost,
-    private val dispatcher: KeyEventDispatcher,
+    internal val dispatcher: KeyEventDispatcher,
 ) {
     private val osHandler = Handler(Looper.getMainLooper())
     private var bounds: List<KeyBounds> = emptyList()

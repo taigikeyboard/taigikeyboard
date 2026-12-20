@@ -19,7 +19,7 @@ public extension RustEngineBridge {
     /// Consumed by `ComposingManager` and its delegate.
     struct ComposingTransition: Equatable {
         public enum Effect: Equatable {
-            case updatePreedit(String)
+            case updatePreedit(String, caret: Int? = nil)
             case clearPreeditWithoutCommit
             case commitTextReplacingPreedit(String)
             case clearCandidates
@@ -368,6 +368,18 @@ public extension RustEngineBridge {
         )
     }
 
+    internal static func composingMoveCaret(right: Bool, settings: EngineSettings, generation: UInt64) -> ComposingTransition {
+        var move = Taigi_Engine_MoveCaret()
+        move.direction = right ? .right : .left
+        return composingDispatch(
+            method: .moveCaret(move),
+            op: "composingMoveCaret",
+            generation: generation,
+            nextWordContext: nil,
+            config: continuousAppConfig(settings),
+        )
+    }
+
     internal static func composingDeleteBackward(
         settings: EngineSettings,
         generation: UInt64,
@@ -693,7 +705,7 @@ public extension RustEngineBridge {
         let effects: [ComposingTransition.Effect] = proto.effect.compactMap { eff -> ComposingTransition.Effect? in
             guard let kind = eff.kind else { return nil }
             switch kind {
-            case let .updatePreedit(m): return .updatePreedit(m.display)
+            case let .updatePreedit(m): return .updatePreedit(m.display, caret: Int(m.caretUtf16) == m.display.utf16.count ? nil : Int(m.caretUtf16))
             case .clearPreeditWithoutCommit_p: return .clearPreeditWithoutCommit
             case let .commitTextReplacingPreedit(m): return .commitTextReplacingPreedit(m.text)
             case .clearCandidates_p: return .clearCandidates

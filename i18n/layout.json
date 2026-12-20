@@ -1,6 +1,51 @@
 {
   "namespace": "layout",
   "keys": {
+    "gridHelp": {
+      "comment": "GoodTaigi keyboard help in the layout picker.",
+      "scope": { "platforms": ["android", "ios"], "surfaces": ["extension"] },
+      "values": {"hanji": "欲按怎拍？", "tailo": "Beh án-tsuánn phah?", "poj": "Beh án-chóaⁿ phah?", "en": "How to type", "ja": "入力方法"}
+    },
+    "gridCursor": {
+      "comment": "GoodTaigi keyboard help in the layout picker.",
+      "scope": { "platforms": ["android", "ios"], "surfaces": ["extension"] },
+      "values": {"hanji": "揤牢 ⇥ 抑是 ␣，掰倒正來徙游標。↵ 掰起去會直送。", "tailo": "Jih tiâu ⇥ ia̍h-sī ␣, pue tò-tsiànn lâi suá iû-piau. ↵ pue khí--khì ē ti̍t-sàng.", "poj": "Jih tiâu ⇥ ia̍h-sī ␣, poe tò-chiàⁿ lâi sóa iû-piau. ↵ poe khí--khì ē ti̍t-sàng.", "en": "Hold ⇥ or ␣ and drag to move the caret. Flick ↵ up to commit the reading.", "ja": "⇥ または ␣ を長押しして左右に動かすとカーソルが移動します。↵ を上にフリックすると読みを確定します。"}
+    },
+    "gridAssign": {
+      "comment": "GoodTaigi keyboard help in the layout picker.",
+      "scope": { "platforms": ["android", "ios"], "surfaces": ["extension"] },
+      "values": {"hanji": "先拍欲留的音，閣入來揀方向。留空就取消。", "tailo": "Sing phah beh lâu ê im, koh ji̍p-lâi kíng hong-hiòng. Lâu khang tō tshú-siau.", "poj": "Seng phah beh lâu ê im, koh ji̍p-lâi kéng hong-hiòng. Lâu khang tō chhú-siau.", "en": "Type a reading before opening this panel. Tap a slot to save it, or tap with an empty composition to clear it.", "ja": "先に読みを入力し、ここで登録する位置をタップします。未入力でタップすると解除できます。"}
+    },
+    "goodTaigi": {
+      "comment": "GoodTaigi keyboard preferences in the layout picker.",
+      "scope": { "platforms": ["android", "ios"], "surfaces": ["extension"] },
+      "values": {"hanji": "滑台語", "tailo": "Kut Tâi-gí", "poj": "Kut Tâi-gí", "en": "GoodTaigi", "ja": "GoodTaigi"}
+    },
+    "gridHints": {
+      "comment": "GoodTaigi keyboard preferences in the layout picker.",
+      "scope": { "platforms": ["android", "ios"], "surfaces": ["extension"] },
+      "values": {"hanji": "提示", "tailo": "Thê-sī", "poj": "Thê-sī", "en": "Hints", "ja": "ヒント"}
+    },
+    "gridDialect": {
+      "comment": "GoodTaigi keyboard preferences in the layout picker.",
+      "scope": { "platforms": ["android", "ios"], "surfaces": ["extension"] },
+      "values": {"hanji": "特殊韻母", "tailo": "Ti̍k-sû ūn-bó", "poj": "Te̍k-sû ūn-bó", "en": "Regional vowels", "ja": "方言の母音"}
+    },
+    "gridLetters": {
+      "comment": "GoodTaigi keyboard preferences in the layout picker.",
+      "scope": { "platforms": ["android", "ios"], "surfaces": ["extension"] },
+      "values": {"hanji": "英字齒", "tailo": "Ing-jī khí", "poj": "Eng-jī khí", "en": "Letter flicks", "ja": "英字フリック"}
+    },
+    "gridQuick": {
+      "comment": "GoodTaigi keyboard preferences in the layout picker.",
+      "scope": { "platforms": ["android", "ios"], "surfaces": ["extension"] },
+      "values": {"hanji": "緊齒", "tailo": "Kín-khí", "poj": "Kín-khí", "en": "Shortcuts", "ja": "ショートカット"}
+    },
+    "gridGuide": {
+      "comment": "GoodTaigi keyboard preferences in the layout picker.",
+      "scope": { "platforms": ["android", "ios"], "surfaces": ["extension"] },
+      "values": {"hanji": "揤中央，掰對細字。揤母音兩改，第二改掰出韻尾。", "tailo": "Jih tiong-ng，pue tuì sè-jī. Jih bó-im nn̄g kái，tē-jī kái pue tshut ūn-bué.", "poj": "Jih tiong-ng，poe tùi sè-jī. Jih bó-im nn̄g kái，tē-jī kái poe chhut ūn-bé.", "en": "Tap the center or flick toward a hint. Tap a vowel twice and flick on the second touch for a final.", "ja": "中央をタップ、または小さい文字へフリック。母音を二度押し、二度目にフリックして韻尾を入力します。"}
+    },
     "romanizationKeyboard": {
       "comment": "Section header for the romanization keyboard layouts (host tab + IME layout overlay).",
       "scope": { "platforms": ["android", "ios"], "surfaces": ["host", "extension"] },

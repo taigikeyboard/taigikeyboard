@@ -159,18 +159,18 @@ final class HostTextWriter {
 
     // MARK: - Composition
 
-    /// Show `text` as the whole marked region, caret at its end. **Model B**:
+    /// Show `text` as the whole marked region, caret at the requested UTF-16 offset. **Model B**:
     /// `text` is the whole composition (`Σ nailed.display_text` + derived
     /// pending tail); the host renders it as one marked region until a hard
     /// finalize.
-    func update(_ text: String) {
+    func update(_ text: String, caret: Int? = nil) {
         flushDeferredWrite()
         writeHeldCommitBeforeUnsupportedWrite("update")
         let proxy = proxy()
         if !hasMarkedText {
             textBeforeMarkedText = proxy.documentContextBeforeInput ?? ""
         }
-        proxy.setMarkedText(text, selectedRange: NSRange(location: text.utf16.count, length: 0))
+        proxy.setMarkedText(text, selectedRange: NSRange(location: min(caret ?? text.utf16.count, text.utf16.count), length: 0))
         hasMarkedText = !text.isEmpty
     }
 

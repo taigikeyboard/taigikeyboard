@@ -181,6 +181,15 @@
     <string name="i18n_keyboard_oneHandedOff">Normal</string>
     <string name="i18n_keyboard_oneHandedSwapSide">Switch side</string>
     <string name="i18n_keyboard_splitKeyboard">Split</string>
+    <string name="i18n_layout_gridHelp">How to type</string>
+    <string name="i18n_layout_gridCursor">Hold ⇥ or ␣ and drag to move the caret. Flick ↵ up to commit the reading.</string>
+    <string name="i18n_layout_gridAssign">Type a reading before opening this panel. Tap a slot to save it, or tap with an empty composition to clear it.</string>
+    <string name="i18n_layout_goodTaigi">GoodTaigi</string>
+    <string name="i18n_layout_gridHints">Hints</string>
+    <string name="i18n_layout_gridDialect">Regional vowels</string>
+    <string name="i18n_layout_gridLetters">Letter flicks</string>
+    <string name="i18n_layout_gridQuick">Shortcuts</string>
+    <string name="i18n_layout_gridGuide">Tap the center or flick toward a hint. Tap a vowel twice and flick on the second touch for a final.</string>
     <string name="i18n_layout_romanizationKeyboard">Romanization Keyboards</string>
     <string name="i18n_layout_customLayoutsSection">Custom Layouts</string>
     <string name="i18n_layout_createNewLayout">New Layout…</string>
