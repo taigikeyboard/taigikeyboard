@@ -145,6 +145,8 @@ internal class KeyboardThemeSurfaceController(
      */
     private fun gradientDrawable(gradient: ThemeGradient): Drawable =
         PaintDrawable().apply {
+            // Without dither, gradient colors only a few 8-bit levels apart (Catppuccin) show as visible bands.
+            paint.isDither = true
             shape = android.graphics.drawable.shapes
                 .RectShape()
             shaderFactory =
