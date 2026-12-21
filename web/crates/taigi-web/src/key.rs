@@ -19,6 +19,7 @@ use taigi_desktop_core::keys::{
     LEFT_SHIFT_SCAN_CODE, RIGHT_SHIFT_SCAN_CODE, SEMICOLON_KEY_CODE,
 };
 use taigi_desktop_core::platform::DesktopPlatform;
+use taigi_desktop_core::policies::is_punctuation_chord_key;
 
 /// The global tier in the core's defaults (`ShortcutAction::default_chord`).
 const CORE_TIER: KeyModifiers = KeyModifiers::CONTROL.with(KeyModifiers::ALT);
@@ -43,6 +44,145 @@ pub(crate) fn core_tier_snapshot(
 /// A press of the core's tier on a Mac, which the app does not have.
 pub(crate) fn is_mac_core_tier(snapshot: &KeyEventSnapshot, platform: DesktopPlatform) -> bool {
     platform == DesktopPlatform::MacOS && snapshot.modifiers == CORE_TIER
+}
+
+/// Bare keys whose TPS punctuation chord types the mark of their US Shift
+/// layer (USER 2026-12-21): the number row, `/`, `-`, and `=`. `;` stays `；`.
+const BARE_SHIFTED_CHORD_KEYS: [(char, char); 13] = [
+    ('/', '?'),
+    ('1', '!'),
+    ('2', '@'),
+    ('3', '#'),
+    ('4', '$'),
+    ('5', '%'),
+    ('6', '^'),
+    ('7', '&'),
+    ('8', '*'),
+    ('9', '('),
+    ('0', ')'),
+    ('-', '_'),
+    ('=', '+'),
+];
+
+fn bare_shifted_chord_key(ch: char) -> Option<char> {
+    BARE_SHIFTED_CHORD_KEYS
+        .iter()
+        .find(|(bare, _)| *bare == ch)
+        .map(|(_, shifted)| *shifted)
+}
+
+/// The US Shift layer for non-letter keys, to recover what Option+Shift meant
+/// on a Mac where `event.key` is the composed symbol.
+fn us_shifted_character(unshifted: &str) -> Option<&'static str> {
+    match unshifted {
+        "`" => Some("~"),
+        "1" => Some("!"),
+        "2" => Some("@"),
+        "3" => Some("#"),
+        "4" => Some("$"),
+        "5" => Some("%"),
+        "6" => Some("^"),
+        "7" => Some("&"),
+        "8" => Some("*"),
+        "9" => Some("("),
+        "0" => Some(")"),
+        "-" => Some("_"),
+        "=" => Some("+"),
+        "[" => Some("{"),
+        "]" => Some("}"),
+        "\\" => Some("|"),
+        ";" => Some(":"),
+        "'" => Some("\""),
+        "," => Some("<"),
+        "." => Some(">"),
+        "/" => Some("?"),
+        _ => None,
+    }
+}
+
+/// Rewrites a browser snapshot for the page's TPS punctuation chord
+/// (USER 2026-12-21) so `taigi_desktop_core`'s `tps_punctuation_chord` can
+/// handle it without changing the shared desktop core:
+/// - On every platform, bare keys in [`BARE_SHIFTED_CHORD_KEYS`] map to their
+///   US Shift mark. `;` stays `；`.
+/// - On a Mac, Option (⌥) replaces Control (⌃) as the chord modifier, and
+///   Control on a mapped punctuation key is rewritten to a host chord (Alt)
+///   so the core leaves it to the browser.
+pub(crate) fn tps_punctuation_snapshot(
+    key: &BrowserKey,
+    snapshot: &KeyEventSnapshot,
+    platform: DesktopPlatform,
+) -> Option<KeyEventSnapshot> {
+    if snapshot.is_named_special_key {
+        return None;
+    }
+    let is_mac = platform == DesktopPlatform::MacOS;
+    if is_mac && key.ctrl && !key.alt && !key.meta {
+        if snapshot
+            .unmodified_characters()
+            .is_some_and(is_punctuation_chord_key)
+        {
+            return Some(KeyEventSnapshot {
+                modifiers: KeyModifiers {
+                    control: false,
+                    alt: true,
+                    ..snapshot.modifiers
+                },
+                ..snapshot.clone()
+            });
+        }
+        return None;
+    }
+    let is_page_chord = if is_mac {
+        key.alt && !key.ctrl && !key.meta
+    } else {
+        key.ctrl && !key.alt && !key.meta
+    };
+    if !is_page_chord {
+        return None;
+    }
+    let mark_key = if is_mac {
+        let base = us_character(&key.code)?;
+        let effective = if key.shift {
+            us_shifted_character(base)?
+        } else {
+            base
+        };
+        if !key.shift {
+            let mut chars = effective.chars();
+            let (Some(ch), None) = (chars.next(), chars.next()) else {
+                return None;
+            };
+            bare_shifted_chord_key(ch)
+                .map(|shifted| shifted.to_string())
+                .unwrap_or_else(|| effective.to_owned())
+        } else {
+            effective.to_owned()
+        }
+    } else {
+        if key.shift {
+            return None;
+        }
+        let unmodified = snapshot.unmodified_characters()?;
+        let mut chars = unmodified.chars();
+        let (Some(ch), None) = (chars.next(), chars.next()) else {
+            return None;
+        };
+        bare_shifted_chord_key(ch)?.to_string()
+    };
+    if !is_punctuation_chord_key(&mark_key) {
+        return None;
+    }
+    Some(KeyEventSnapshot {
+        characters_ignoring_modifiers: Some(mark_key),
+        modifiers: KeyModifiers {
+            shift: key.shift,
+            control: true,
+            alt: false,
+            win: false,
+        },
+        ..snapshot.clone()
+    })
 }
 
 /// A global chord as the visitor presses it: ⌃⌘ on a Mac, as in the app.
@@ -545,5 +685,143 @@ mod tests {
         assert_eq!(shift_index("ShiftLeft"), Some(0));
         assert_eq!(shift_index("ShiftRight"), Some(1));
         assert_eq!(shift_index("KeyA"), None);
+    }
+
+    #[test]
+    fn tps_punctuation_chord_rewrites_bare_shifted_keys_off_mac() {
+        let cases = [
+            ("1", "Digit1", "!"),
+            ("/", "Slash", "?"),
+            ("-", "Minus", "_"),
+            ("=", "Equal", "+"),
+            ("0", "Digit0", ")"),
+            ("6", "Digit6", "^"),
+        ];
+        for (raw, code, expected) in cases {
+            let event = BrowserKey {
+                ctrl: true,
+                ..press(raw, code)
+            };
+            let snap = event.snapshot(LINUX).unwrap();
+            let rewritten = tps_punctuation_snapshot(&event, &snap, LINUX).expect(raw);
+            assert_eq!(
+                rewritten.characters_ignoring_modifiers.as_deref(),
+                Some(expected),
+                "{raw}"
+            );
+            assert_eq!(rewritten.modifiers, KeyModifiers::CONTROL, "{raw}");
+        }
+
+        // Unchanged / non-rewritten cases.
+        let untouched = [
+            BrowserKey {
+                ctrl: true,
+                ..press(";", "Semicolon")
+            },
+            BrowserKey {
+                ctrl: true,
+                ..press(",", "Comma")
+            },
+            BrowserKey {
+                ctrl: true,
+                shift: true,
+                ..press("!", "Digit1")
+            },
+            BrowserKey {
+                ctrl: true,
+                alt: true,
+                ..press("1", "Digit1")
+            },
+            press("1", "Digit1"),
+        ];
+        for event in untouched {
+            let snap = event.snapshot(LINUX).unwrap();
+            assert!(
+                tps_punctuation_snapshot(&event, &snap, LINUX).is_none(),
+                "{event:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn tps_punctuation_chord_uses_option_on_mac_and_releases_control() {
+        let cases = [
+            (
+                BrowserKey {
+                    alt: true,
+                    ..press("¡", "Digit1")
+                },
+                "!",
+                KeyModifiers::CONTROL,
+            ),
+            (
+                BrowserKey {
+                    alt: true,
+                    shift: true,
+                    ..press("¯", "Comma")
+                },
+                "<",
+                KeyModifiers::CONTROL.with(KeyModifiers::SHIFT),
+            ),
+            (
+                BrowserKey {
+                    alt: true,
+                    ..press("≤", "Comma")
+                },
+                ",",
+                KeyModifiers::CONTROL,
+            ),
+            (
+                BrowserKey {
+                    alt: true,
+                    ..press("…", "Semicolon")
+                },
+                ";",
+                KeyModifiers::CONTROL,
+            ),
+        ];
+        for (event, expected_char, expected_mods) in cases {
+            let snap = event.snapshot(MAC).unwrap();
+            let rewritten = tps_punctuation_snapshot(&event, &snap, MAC).expect("mac rewrite");
+            assert_eq!(
+                rewritten.characters_ignoring_modifiers.as_deref(),
+                Some(expected_char),
+                "{event:?}"
+            );
+            assert_eq!(rewritten.modifiers, expected_mods, "{event:?}");
+        }
+
+        // Option+letter and Option+Dead stay untouched.
+        let option_s = BrowserKey {
+            alt: true,
+            ..press("ß", "KeyS")
+        };
+        assert!(
+            tps_punctuation_snapshot(&option_s, &option_s.snapshot(MAC).unwrap(), MAC).is_none()
+        );
+        let option_dead = BrowserKey {
+            alt: true,
+            ..press("Dead", "KeyE")
+        };
+        assert!(
+            tps_punctuation_snapshot(&option_dead, &option_dead.snapshot(MAC).unwrap(), MAC)
+                .is_none()
+        );
+
+        // Control on a mapped punctuation key becomes a host chord (Alt) on a Mac.
+        let ctrl_comma = BrowserKey {
+            ctrl: true,
+            ..press(",", "Comma")
+        };
+        let released =
+            tps_punctuation_snapshot(&ctrl_comma, &ctrl_comma.snapshot(MAC).unwrap(), MAC).unwrap();
+        assert!(!released.modifiers.control);
+        assert!(released.modifiers.alt);
+
+        let ctrl_s = BrowserKey {
+            ctrl: true,
+            ..press("s", "KeyS")
+        };
+        assert!(tps_punctuation_snapshot(&ctrl_s, &ctrl_s.snapshot(MAC).unwrap(), MAC).is_none());
     }
 }
