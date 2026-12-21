@@ -213,6 +213,9 @@ fn base_row(s: &Stroke, key: i32) -> Row<'_> {
     r
 }
 fn tails<'a>(s: &Stroke, base: &str) -> Option<Row<'a>> {
+    if base == "m" {
+        return Some(["h", "", "ng", "h", "", "-á", "", "", ""]);
+    }
     let valid = match base {
         "i" if s.mode == "poj" => "h nn n m p t",
         "e" if s.mode == "poj" => "h nn ng n k",
@@ -225,7 +228,7 @@ fn tails<'a>(s: &Stroke, base: &str) -> Option<Row<'a>> {
         "iu" | "ai" | "au" | "ui" | "ue" | "oe" | "iau" | "uai" | "oai" => "h nn",
         "ir" => "h p t k m n ng",
         "er" => "h k m",
-        "oo" | "ioo" | "ere" | "or" | "ior" | "ee" | "m" | "ng" | "nn" => "h",
+        "oo" | "ioo" | "ere" | "or" | "ior" | "ee" | "ng" | "nn" => "h",
         "an" | "in" | "ian" | "un" | "en" => "",
         _ if ["m", "ng", "nn"].iter().any(|v| base.ends_with(v)) => "h",
         _ => return None,
@@ -489,7 +492,11 @@ fn trace(s: &Stroke, out: &mut Output) -> String {
         // A bent stroke selects the aspirate even if there was no dwell.
         // Measure the diagonal from the turning point, not the starting key.
         if !layer && matches!(s.key, 1..=3 | 6) {
-            if y <= -28 && x.abs() * 5 <= -y * 4 && peak.is_none_or(|(_, py)| y < py) {
+            if paused.is_none()
+                && y <= -28
+                && x.abs() * 5 <= -y * 4
+                && peak.is_none_or(|(_, py)| y < py)
+            {
                 peak = Some((x, y));
                 paused = None;
             }
@@ -509,7 +516,9 @@ fn trace(s: &Stroke, out: &mut Output) -> String {
             }
         }
         if time - last >= 95
+            && paused.is_none()
             && !layer
+            && matches!(s.key, 1..=3 | 6)
             && "p ph m t th n k kh ts tsh s h ch chh"
                 .split_whitespace()
                 .any(|v| v == keys[slot])
@@ -526,16 +535,26 @@ fn trace(s: &Stroke, out: &mut Output) -> String {
             layer = true;
             base = keys[0].into();
         }
+        if layer && base == "m" && !held && s.previous.is_empty() && time - last >= 95 {
+            held = true;
+            anchor = prev;
+        }
         if (x - prev.0).abs() > 13 || (y - prev.1).abs() > 13 {
             last = time;
             prev = (x, y);
         }
         if let Some((initial, a, b)) = paused {
-            if y - b > 52
+            if initial == "m" {
+                held = true;
+                anchor = (a, b);
+                base = initial.into();
+                layer = true;
+                paused = None;
+            } else if y - b > 52
                 && (if initial == "h" {
                     (x - a).abs() < 46
                 } else {
-                    x - a > 48
+                    x - a > 48 && (x - a) * 10 < (y - b) * 21 && (y - b) * 10 < (x - a) * 21
                 })
             {
                 base = format!("{initial}ng");
@@ -546,6 +565,17 @@ fn trace(s: &Stroke, out: &mut Output) -> String {
                 continue;
             }
         }
+        if let Some((initial, a, b)) = paused {
+            let (dx, dy) = (x - a, y - b);
+            if (-42..=150).contains(&dy)
+                && (-36..=156).contains(&dx)
+                && (dy <= 72 || dx >= 20 || initial == "h")
+            {
+                candidate = initial.into();
+                continue;
+            }
+            paused = None;
+        }
         if !layer {
             let j = nearest(keys, x, y);
             if j != 0 || slot == 0 {
@@ -555,6 +585,8 @@ fn trace(s: &Stroke, out: &mut Output) -> String {
             if slot != 0 && tails(s, &candidate).is_some() {
                 let (dx, dy) = DIR[slot];
                 if (dx == 0 || x * dx >= 65) && (dy == 0 || y * dy >= 65) {
+                    // A continuous downward sweep crosses the upper edge of
+                    // the next key before reaching the intended m landing.
                     anchor = (dx * 100, dy * 100);
                     base.clone_from(&candidate);
                     layer = true;
@@ -569,12 +601,22 @@ fn trace(s: &Stroke, out: &mut Output) -> String {
         candidate.clone_from(&base);
         last_coda = Some((base.clone(), 0));
         if distance
-            < if skip == 0 && anchor == (0, 0) {
+            < if held && base == "m" || skip == 0 && anchor == (0, 0) {
                 18
             } else {
                 56
             }
         {
+            continue;
+        }
+        if base == "m" && u > 0 && v > 0 && u * 10 < v * 24 && v * 10 < u * 24 {
+            candidate.push_str("ng");
+            base.clone_from(&candidate);
+            anchor = (x, y);
+            last_coda = Some((base.clone(), 0));
+            continue;
+        }
+        if base == "m" && !(u < 0 && v.abs() < -u) && v <= u.abs() {
             continue;
         }
         if matches!(base.as_str(), "m" | "ng" | "nn") && v > u.abs() {
@@ -619,6 +661,11 @@ fn trace(s: &Stroke, out: &mut Output) -> String {
     }
     if corner.is_some() || candidate.ends_with("-á") {
         return layers::ring(s, out, candidate.trim_end_matches("-á"), 0, 0);
+    }
+    if let Some((initial, _, _)) = paused {
+        let mut hints = [""; 9];
+        hints[if initial == "h" { 3 } else { 2 }] = "ng";
+        layers::display(out, s, s.key, hints, 0);
     }
     if let Some((word, slot)) = last_coda {
         if let Some(options) = tails(s, &word) {
@@ -1011,6 +1058,41 @@ mod tests {
         assert_eq!(resolve(&s).preview, "iau");
     }
 
+    #[test]
+    fn held_initial_wheel() {
+        for (key, initial) in [(1, "ph"), (2, "th"), (3, "kh"), (6, "tsh")] {
+            let held = flick(key, &[0, 0, 0, 0, -80, 50, 0, -80, 200], "");
+            assert_eq!(held.preview, initial);
+            assert_eq!(held.labels[2], "ng");
+            assert_eq!(held.picked, 0);
+            assert_eq!(
+                flick(key, &[0, 0, 0, 0, -80, 50, 0, -80, 200, 85, 0, 260], "").preview,
+                format!("{initial}ng")
+            );
+        }
+        let across = [0, 0, 0, 0, 40, 35, 0, 68, 58, 0, 98, 88, 0, 98, 230];
+        assert_eq!(flick(1, &across, "").preview, "m");
+        assert_eq!(
+            flick(1, &[&across[..], &[35, 132, 270]].concat(), "").preview,
+            "mng"
+        );
+        let held = flick(1, &[0, 40, 50, 0, 40, 200], "");
+        assert_eq!(held.labels[2], "ng");
+        assert_eq!(held.labels[3], "h");
+        assert_eq!(held.labels[5], "-á");
+        for (x, y, word) in [(40, 80, "mng"), (0, 90, "mh"), (-60, 40, "m-á")] {
+            assert_eq!(
+                flick(1, &[0, 40, 50, 0, 40, 200, x, y, 300], "").preview,
+                word
+            );
+        }
+        assert_eq!(flick(3, &[90, 0, 40, 90, 0, 200], "").labels[3], "ng");
+        assert_eq!(
+            flick(3, &[90, 0, 40, 90, 0, 200, 90, 90, 300], "").preview,
+            "hng"
+        );
+        assert_eq!(flick(3, &[0, 0, 200], "").labels[2], "ng");
+    }
     #[test]
     fn aspirate_corner_without_dwell() {
         for (key, onset) in [(1, "ph"), (2, "th"), (3, "kh"), (6, "tsh")] {

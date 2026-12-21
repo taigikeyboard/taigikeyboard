@@ -311,23 +311,25 @@ private class GridSession(
             resetContact()
             return true
         }
-        if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+        val onset = (s.key in 1..3 || s.key == 6) && s.previous.isEmpty()
+        if (event.actionMasked == MotionEvent.ACTION_DOWN || onset && event.actionMasked == MotionEvent.ACTION_MOVE) {
+            hold?.let { handler.removeCallbacks(it) }
+            val delay = if (onset) 125L else 350L
             hold = Runnable {
-                if (stroke === s && kotlin.math.abs(x - startX) < w * .18f && kotlin.math.abs(y - startY) < h * .18f) {
-                    val sample = s
-                        .clone()
-                        .addPath(0)
-                        .addPath(0)
-                        .addPath(350)
-                        .build()
-                    RustEngineBridge.goodTaigi(sample)?.let { held ->
+                if (stroke === s) {
+                    val len = s.pathCount
+                    val px = s.getPath(len - 3)
+                    val py = s.getPath(len - 2)
+                    if (!onset && maxOf(kotlin.math.abs(px), kotlin.math.abs(py)) >= 18) return@Runnable
+                    val sample = s.clone().addPath(px).addPath(py).addPath(s.getPath(len - 1) + delay.toInt())
+                    RustEngineBridge.goodTaigi(sample.build())?.let { held ->
                         labels = held.labelsList
                         picked = held.picked
-                        preview = if (s.key == 14)"" else held.preview
+                        preview = if (s.key == 14) "" else held.preview
                         tracking = held.action == "cursor"
                     }
                 }
-            }.also { handler.postDelayed(it, 350) }
+            }.also { handler.postDelayed(it, delay) }
         }
         tracking = result.action == "cursor"
         labels = result.labelsList

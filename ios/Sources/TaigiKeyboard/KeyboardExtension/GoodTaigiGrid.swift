@@ -392,12 +392,21 @@ struct GoodTaigiGrid: View {
                 s.previous = endpoint
             }
             stroke = s
+        }
+        guard var s = stroke else { return }
+        s.path += [Int32(100 * value.translation.width / w), Int32(100 * value.translation.height / h),
+                   Int32(value.time.timeIntervalSince(start) * 1000)]
+        stroke = s
+        let onset = ((1 ... 3).contains(s.key) || s.key == 6) && s.previous.isEmpty
+        if !ended, onset || s.path.count == 3 {
+            holdTimer?.cancel()
+            let delay: Int32 = onset ? 125 : 350
             holdTimer = Task { @MainActor in
-                do { try await Task.sleep(nanoseconds: 350_000_000) } catch { return }
+                do { try await Task.sleep(nanoseconds: UInt64(delay) * 1_000_000) } catch { return }
                 guard var sample = stroke, sample.path.count >= 3 else { return }
-                let coords = sample.path.suffix(3)
-                guard coords.dropLast().allSatisfy({ abs($0) < 18 }) else { return }
-                sample.path += [0, 0, 350]
+                let coords = Array(sample.path.suffix(3))
+                guard onset || coords.dropLast().allSatisfy({ abs($0) < 18 }) else { return }
+                sample.path += [coords[0], coords[1], coords[2] + delay]
                 if let held = RustEngineBridge.goodTaigi(sample) {
                     petals = held.labels
                     picked = Int(held.picked)
@@ -406,10 +415,6 @@ struct GoodTaigiGrid: View {
                 }
             }
         }
-        guard var s = stroke else { return }
-        s.path += [Int32(100 * value.translation.width / w), Int32(100 * value.translation.height / h),
-                   Int32(value.time.timeIntervalSince(start) * 1000)]
-        stroke = s
         var input = s
         if s.previous == "@quick", let prior = history.last {
             input.raw = prior.0
