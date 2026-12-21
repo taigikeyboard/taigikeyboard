@@ -320,47 +320,121 @@ public nonisolated struct Taigi_Engine_ToneVariationList: Sendable {
 
 /// Stateless mobile UI protocol. Coordinates are hundredths of a key pitch,
 /// relative to the first touch. Never send host text or screen coordinates.
-public nonisolated struct Taigi_Engine_GoodTaigiStroke: Sendable {
+public nonisolated struct Taigi_Engine_GoodTaigiStroke: @unchecked Sendable {
   // SwiftProtobuf.Message conformance is added in an extension below. See the
   // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
   // methods supported on all messages.
 
-  public var mode: String = String()
+  public var mode: String {
+    get {_storage._mode}
+    set {_uniqueStorage()._mode = newValue}
+  }
 
   /// row-major, 0..19. -1 returns the whole legend.
-  public var key: Int32 = 0
+  public var key: Int32 {
+    get {_storage._key}
+    set {_uniqueStorage()._key = newValue}
+  }
 
   /// x, y, elapsed milliseconds per sample
-  public var path: [Int32] = []
+  public var path: [Int32] {
+    get {_storage._path}
+    set {_uniqueStorage()._path = newValue}
+  }
 
-  public var raw: String = String()
+  public var raw: String {
+    get {_storage._raw}
+    set {_uniqueStorage()._raw = newValue}
+  }
 
   /// endpoint token, only for an immediate second touch
-  public var previous: String = String()
+  public var previous: String {
+    get {_storage._previous}
+    set {_uniqueStorage()._previous = newValue}
+  }
 
-  public var dialect: Bool = false
+  public var dialect: Bool {
+    get {_storage._dialect}
+    set {_uniqueStorage()._dialect = newValue}
+  }
 
-  public var keepEn: Bool = false
+  public var keepEn: Bool {
+    get {_storage._keepEn}
+    set {_uniqueStorage()._keepEn = newValue}
+  }
 
-  public var letters: Bool = false
+  public var letters: Bool {
+    get {_storage._letters}
+    set {_uniqueStorage()._letters = newValue}
+  }
 
-  public var left: Bool = false
+  public var left: Bool {
+    get {_storage._left}
+    set {_uniqueStorage()._left = newValue}
+  }
 
-  public var shortcuts: [String] = []
+  public var shortcuts: [String] {
+    get {_storage._shortcuts}
+    set {_uniqueStorage()._shortcuts = newValue}
+  }
 
-  public var hanji: Bool = false
+  public var hanji: Bool {
+    get {_storage._hanji}
+    set {_uniqueStorage()._hanji = newValue}
+  }
 
-  public var hideTriples: Bool = false
+  public var hideTriples: Bool {
+    get {_storage._hideTriples}
+    set {_uniqueStorage()._hideTriples = newValue}
+  }
 
-  public var triangle: Bool = false
+  public var triangle: Bool {
+    get {_storage._triangle}
+    set {_uniqueStorage()._triangle = newValue}
+  }
 
-  public var directNg: Bool = false
+  public var directNg: Bool {
+    get {_storage._directNg}
+    set {_uniqueStorage()._directNg = newValue}
+  }
 
-  public var marks: [String] = []
+  public var marks: [String] {
+    get {_storage._marks}
+    set {_uniqueStorage()._marks = newValue}
+  }
+
+  public var digits: Bool {
+    get {_storage._digits}
+    set {_uniqueStorage()._digits = newValue}
+  }
+
+  public var pojDot: Bool {
+    get {_storage._pojDot}
+    set {_uniqueStorage()._pojDot = newValue}
+  }
+
+  public var toneRing: Bool {
+    get {_storage._toneRing}
+    set {_uniqueStorage()._toneRing = newValue}
+  }
+
+  /// two banks of 18 (open, checked)
+  public var tones: [String] {
+    get {_storage._tones}
+    set {_uniqueStorage()._tones = newValue}
+  }
+
+  /// center then clockwise from east
+  public var ring: [String] {
+    get {_storage._ring}
+    set {_uniqueStorage()._ring = newValue}
+  }
 
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
+
+  fileprivate var _storage = _StorageClass.defaultInstance
 }
 
 public nonisolated struct Taigi_Engine_GoodTaigiResult: Sendable {
@@ -383,6 +457,12 @@ public nonisolated struct Taigi_Engine_GoodTaigiResult: Sendable {
   public var action: String = String()
 
   public var defaults: [String] = []
+
+  /// highlighted slot in the current nine labels
+  public var picked: Int32 = 0
+
+  /// literal suffix, following any preedit tokens
+  public var literal: String = String()
 
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
@@ -957,99 +1037,198 @@ nonisolated extension Taigi_Engine_ToneVariationList: SwiftProtobuf.Message, Swi
 
 nonisolated extension Taigi_Engine_GoodTaigiStroke: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".GoodTaigiStroke"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}mode\0\u{1}key\0\u{1}path\0\u{1}raw\0\u{1}previous\0\u{1}dialect\0\u{3}keep_en\0\u{1}letters\0\u{1}left\0\u{1}shortcuts\0\u{1}hanji\0\u{3}hide_triples\0\u{1}triangle\0\u{3}direct_ng\0\u{1}marks\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}mode\0\u{1}key\0\u{1}path\0\u{1}raw\0\u{1}previous\0\u{1}dialect\0\u{3}keep_en\0\u{1}letters\0\u{1}left\0\u{1}shortcuts\0\u{1}hanji\0\u{3}hide_triples\0\u{1}triangle\0\u{3}direct_ng\0\u{1}marks\0\u{1}digits\0\u{3}poj_dot\0\u{3}tone_ring\0\u{1}tones\0\u{1}ring\0")
+
+  fileprivate class _StorageClass {
+    var _mode: String = String()
+    var _key: Int32 = 0
+    var _path: [Int32] = []
+    var _raw: String = String()
+    var _previous: String = String()
+    var _dialect: Bool = false
+    var _keepEn: Bool = false
+    var _letters: Bool = false
+    var _left: Bool = false
+    var _shortcuts: [String] = []
+    var _hanji: Bool = false
+    var _hideTriples: Bool = false
+    var _triangle: Bool = false
+    var _directNg: Bool = false
+    var _marks: [String] = []
+    var _digits: Bool = false
+    var _pojDot: Bool = false
+    var _toneRing: Bool = false
+    var _tones: [String] = []
+    var _ring: [String] = []
+
+      // This property is used as the initial default value for new instances of the type.
+      // The type itself is protecting the reference to its storage via CoW semantics.
+      // This will force a copy to be made of this reference when the first mutation occurs;
+      // hence, it is safe to mark this as `nonisolated(unsafe)`.
+      static nonisolated(unsafe) let defaultInstance = _StorageClass()
+
+    private init() {}
+
+    init(copying source: _StorageClass) {
+      _mode = source._mode
+      _key = source._key
+      _path = source._path
+      _raw = source._raw
+      _previous = source._previous
+      _dialect = source._dialect
+      _keepEn = source._keepEn
+      _letters = source._letters
+      _left = source._left
+      _shortcuts = source._shortcuts
+      _hanji = source._hanji
+      _hideTriples = source._hideTriples
+      _triangle = source._triangle
+      _directNg = source._directNg
+      _marks = source._marks
+      _digits = source._digits
+      _pojDot = source._pojDot
+      _toneRing = source._toneRing
+      _tones = source._tones
+      _ring = source._ring
+    }
+  }
+
+  fileprivate mutating func _uniqueStorage() -> _StorageClass {
+    if !isKnownUniquelyReferenced(&_storage) {
+      _storage = _StorageClass(copying: _storage)
+    }
+    return _storage
+  }
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
-    while let fieldNumber = try decoder.nextFieldNumber() {
-      // The use of inline closures is to circumvent an issue where the compiler
-      // allocates stack space for every case branch when no optimizations are
-      // enabled. https://github.com/apple/swift-protobuf/issues/1034
-      switch fieldNumber {
-      case 1: try { try decoder.decodeSingularStringField(value: &self.mode) }()
-      case 2: try { try decoder.decodeSingularInt32Field(value: &self.key) }()
-      case 3: try { try decoder.decodeRepeatedSInt32Field(value: &self.path) }()
-      case 4: try { try decoder.decodeSingularStringField(value: &self.raw) }()
-      case 5: try { try decoder.decodeSingularStringField(value: &self.previous) }()
-      case 6: try { try decoder.decodeSingularBoolField(value: &self.dialect) }()
-      case 7: try { try decoder.decodeSingularBoolField(value: &self.keepEn) }()
-      case 8: try { try decoder.decodeSingularBoolField(value: &self.letters) }()
-      case 9: try { try decoder.decodeSingularBoolField(value: &self.left) }()
-      case 10: try { try decoder.decodeRepeatedStringField(value: &self.shortcuts) }()
-      case 11: try { try decoder.decodeSingularBoolField(value: &self.hanji) }()
-      case 12: try { try decoder.decodeSingularBoolField(value: &self.hideTriples) }()
-      case 13: try { try decoder.decodeSingularBoolField(value: &self.triangle) }()
-      case 14: try { try decoder.decodeSingularBoolField(value: &self.directNg) }()
-      case 15: try { try decoder.decodeRepeatedStringField(value: &self.marks) }()
-      default: break
+    _ = _uniqueStorage()
+    try withExtendedLifetime(_storage) { (_storage: _StorageClass) in
+      while let fieldNumber = try decoder.nextFieldNumber() {
+        // The use of inline closures is to circumvent an issue where the compiler
+        // allocates stack space for every case branch when no optimizations are
+        // enabled. https://github.com/apple/swift-protobuf/issues/1034
+        switch fieldNumber {
+        case 1: try { try decoder.decodeSingularStringField(value: &_storage._mode) }()
+        case 2: try { try decoder.decodeSingularInt32Field(value: &_storage._key) }()
+        case 3: try { try decoder.decodeRepeatedSInt32Field(value: &_storage._path) }()
+        case 4: try { try decoder.decodeSingularStringField(value: &_storage._raw) }()
+        case 5: try { try decoder.decodeSingularStringField(value: &_storage._previous) }()
+        case 6: try { try decoder.decodeSingularBoolField(value: &_storage._dialect) }()
+        case 7: try { try decoder.decodeSingularBoolField(value: &_storage._keepEn) }()
+        case 8: try { try decoder.decodeSingularBoolField(value: &_storage._letters) }()
+        case 9: try { try decoder.decodeSingularBoolField(value: &_storage._left) }()
+        case 10: try { try decoder.decodeRepeatedStringField(value: &_storage._shortcuts) }()
+        case 11: try { try decoder.decodeSingularBoolField(value: &_storage._hanji) }()
+        case 12: try { try decoder.decodeSingularBoolField(value: &_storage._hideTriples) }()
+        case 13: try { try decoder.decodeSingularBoolField(value: &_storage._triangle) }()
+        case 14: try { try decoder.decodeSingularBoolField(value: &_storage._directNg) }()
+        case 15: try { try decoder.decodeRepeatedStringField(value: &_storage._marks) }()
+        case 16: try { try decoder.decodeSingularBoolField(value: &_storage._digits) }()
+        case 17: try { try decoder.decodeSingularBoolField(value: &_storage._pojDot) }()
+        case 18: try { try decoder.decodeSingularBoolField(value: &_storage._toneRing) }()
+        case 19: try { try decoder.decodeRepeatedStringField(value: &_storage._tones) }()
+        case 20: try { try decoder.decodeRepeatedStringField(value: &_storage._ring) }()
+        default: break
+        }
       }
     }
   }
 
   public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
-    if !self.mode.isEmpty {
-      try visitor.visitSingularStringField(value: self.mode, fieldNumber: 1)
-    }
-    if self.key != 0 {
-      try visitor.visitSingularInt32Field(value: self.key, fieldNumber: 2)
-    }
-    if !self.path.isEmpty {
-      try visitor.visitPackedSInt32Field(value: self.path, fieldNumber: 3)
-    }
-    if !self.raw.isEmpty {
-      try visitor.visitSingularStringField(value: self.raw, fieldNumber: 4)
-    }
-    if !self.previous.isEmpty {
-      try visitor.visitSingularStringField(value: self.previous, fieldNumber: 5)
-    }
-    if self.dialect != false {
-      try visitor.visitSingularBoolField(value: self.dialect, fieldNumber: 6)
-    }
-    if self.keepEn != false {
-      try visitor.visitSingularBoolField(value: self.keepEn, fieldNumber: 7)
-    }
-    if self.letters != false {
-      try visitor.visitSingularBoolField(value: self.letters, fieldNumber: 8)
-    }
-    if self.left != false {
-      try visitor.visitSingularBoolField(value: self.left, fieldNumber: 9)
-    }
-    if !self.shortcuts.isEmpty {
-      try visitor.visitRepeatedStringField(value: self.shortcuts, fieldNumber: 10)
-    }
-    if self.hanji != false {
-      try visitor.visitSingularBoolField(value: self.hanji, fieldNumber: 11)
-    }
-    if self.hideTriples != false {
-      try visitor.visitSingularBoolField(value: self.hideTriples, fieldNumber: 12)
-    }
-    if self.triangle != false {
-      try visitor.visitSingularBoolField(value: self.triangle, fieldNumber: 13)
-    }
-    if self.directNg != false {
-      try visitor.visitSingularBoolField(value: self.directNg, fieldNumber: 14)
-    }
-    if !self.marks.isEmpty {
-      try visitor.visitRepeatedStringField(value: self.marks, fieldNumber: 15)
+    try withExtendedLifetime(_storage) { (_storage: _StorageClass) in
+      if !_storage._mode.isEmpty {
+        try visitor.visitSingularStringField(value: _storage._mode, fieldNumber: 1)
+      }
+      if _storage._key != 0 {
+        try visitor.visitSingularInt32Field(value: _storage._key, fieldNumber: 2)
+      }
+      if !_storage._path.isEmpty {
+        try visitor.visitPackedSInt32Field(value: _storage._path, fieldNumber: 3)
+      }
+      if !_storage._raw.isEmpty {
+        try visitor.visitSingularStringField(value: _storage._raw, fieldNumber: 4)
+      }
+      if !_storage._previous.isEmpty {
+        try visitor.visitSingularStringField(value: _storage._previous, fieldNumber: 5)
+      }
+      if _storage._dialect != false {
+        try visitor.visitSingularBoolField(value: _storage._dialect, fieldNumber: 6)
+      }
+      if _storage._keepEn != false {
+        try visitor.visitSingularBoolField(value: _storage._keepEn, fieldNumber: 7)
+      }
+      if _storage._letters != false {
+        try visitor.visitSingularBoolField(value: _storage._letters, fieldNumber: 8)
+      }
+      if _storage._left != false {
+        try visitor.visitSingularBoolField(value: _storage._left, fieldNumber: 9)
+      }
+      if !_storage._shortcuts.isEmpty {
+        try visitor.visitRepeatedStringField(value: _storage._shortcuts, fieldNumber: 10)
+      }
+      if _storage._hanji != false {
+        try visitor.visitSingularBoolField(value: _storage._hanji, fieldNumber: 11)
+      }
+      if _storage._hideTriples != false {
+        try visitor.visitSingularBoolField(value: _storage._hideTriples, fieldNumber: 12)
+      }
+      if _storage._triangle != false {
+        try visitor.visitSingularBoolField(value: _storage._triangle, fieldNumber: 13)
+      }
+      if _storage._directNg != false {
+        try visitor.visitSingularBoolField(value: _storage._directNg, fieldNumber: 14)
+      }
+      if !_storage._marks.isEmpty {
+        try visitor.visitRepeatedStringField(value: _storage._marks, fieldNumber: 15)
+      }
+      if _storage._digits != false {
+        try visitor.visitSingularBoolField(value: _storage._digits, fieldNumber: 16)
+      }
+      if _storage._pojDot != false {
+        try visitor.visitSingularBoolField(value: _storage._pojDot, fieldNumber: 17)
+      }
+      if _storage._toneRing != false {
+        try visitor.visitSingularBoolField(value: _storage._toneRing, fieldNumber: 18)
+      }
+      if !_storage._tones.isEmpty {
+        try visitor.visitRepeatedStringField(value: _storage._tones, fieldNumber: 19)
+      }
+      if !_storage._ring.isEmpty {
+        try visitor.visitRepeatedStringField(value: _storage._ring, fieldNumber: 20)
+      }
     }
     try unknownFields.traverse(visitor: &visitor)
   }
 
   public static func ==(lhs: Taigi_Engine_GoodTaigiStroke, rhs: Taigi_Engine_GoodTaigiStroke) -> Bool {
-    if lhs.mode != rhs.mode {return false}
-    if lhs.key != rhs.key {return false}
-    if lhs.path != rhs.path {return false}
-    if lhs.raw != rhs.raw {return false}
-    if lhs.previous != rhs.previous {return false}
-    if lhs.dialect != rhs.dialect {return false}
-    if lhs.keepEn != rhs.keepEn {return false}
-    if lhs.letters != rhs.letters {return false}
-    if lhs.left != rhs.left {return false}
-    if lhs.shortcuts != rhs.shortcuts {return false}
-    if lhs.hanji != rhs.hanji {return false}
-    if lhs.hideTriples != rhs.hideTriples {return false}
-    if lhs.triangle != rhs.triangle {return false}
-    if lhs.directNg != rhs.directNg {return false}
-    if lhs.marks != rhs.marks {return false}
+    if lhs._storage !== rhs._storage {
+      let storagesAreEqual: Bool = withExtendedLifetime((lhs._storage, rhs._storage)) { (_args: (_StorageClass, _StorageClass)) in
+        let _storage = _args.0
+        let rhs_storage = _args.1
+        if _storage._mode != rhs_storage._mode {return false}
+        if _storage._key != rhs_storage._key {return false}
+        if _storage._path != rhs_storage._path {return false}
+        if _storage._raw != rhs_storage._raw {return false}
+        if _storage._previous != rhs_storage._previous {return false}
+        if _storage._dialect != rhs_storage._dialect {return false}
+        if _storage._keepEn != rhs_storage._keepEn {return false}
+        if _storage._letters != rhs_storage._letters {return false}
+        if _storage._left != rhs_storage._left {return false}
+        if _storage._shortcuts != rhs_storage._shortcuts {return false}
+        if _storage._hanji != rhs_storage._hanji {return false}
+        if _storage._hideTriples != rhs_storage._hideTriples {return false}
+        if _storage._triangle != rhs_storage._triangle {return false}
+        if _storage._directNg != rhs_storage._directNg {return false}
+        if _storage._marks != rhs_storage._marks {return false}
+        if _storage._digits != rhs_storage._digits {return false}
+        if _storage._pojDot != rhs_storage._pojDot {return false}
+        if _storage._toneRing != rhs_storage._toneRing {return false}
+        if _storage._tones != rhs_storage._tones {return false}
+        if _storage._ring != rhs_storage._ring {return false}
+        return true
+      }
+      if !storagesAreEqual {return false}
+    }
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
@@ -1057,7 +1236,7 @@ nonisolated extension Taigi_Engine_GoodTaigiStroke: SwiftProtobuf.Message, Swift
 
 nonisolated extension Taigi_Engine_GoodTaigiResult: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".GoodTaigiResult"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}labels\0\u{1}tokens\0\u{1}preview\0\u{1}endpoint\0\u{1}replace\0\u{1}action\0\u{1}defaults\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}labels\0\u{1}tokens\0\u{1}preview\0\u{1}endpoint\0\u{1}replace\0\u{1}action\0\u{1}defaults\0\u{1}picked\0\u{1}literal\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -1072,6 +1251,8 @@ nonisolated extension Taigi_Engine_GoodTaigiResult: SwiftProtobuf.Message, Swift
       case 5: try { try decoder.decodeSingularBoolField(value: &self.replace) }()
       case 6: try { try decoder.decodeSingularStringField(value: &self.action) }()
       case 7: try { try decoder.decodeRepeatedStringField(value: &self.defaults) }()
+      case 8: try { try decoder.decodeSingularInt32Field(value: &self.picked) }()
+      case 9: try { try decoder.decodeSingularStringField(value: &self.literal) }()
       default: break
       }
     }
@@ -1099,6 +1280,12 @@ nonisolated extension Taigi_Engine_GoodTaigiResult: SwiftProtobuf.Message, Swift
     if !self.defaults.isEmpty {
       try visitor.visitRepeatedStringField(value: self.defaults, fieldNumber: 7)
     }
+    if self.picked != 0 {
+      try visitor.visitSingularInt32Field(value: self.picked, fieldNumber: 8)
+    }
+    if !self.literal.isEmpty {
+      try visitor.visitSingularStringField(value: self.literal, fieldNumber: 9)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -1110,6 +1297,8 @@ nonisolated extension Taigi_Engine_GoodTaigiResult: SwiftProtobuf.Message, Swift
     if lhs.replace != rhs.replace {return false}
     if lhs.action != rhs.action {return false}
     if lhs.defaults != rhs.defaults {return false}
+    if lhs.picked != rhs.picked {return false}
+    if lhs.literal != rhs.literal {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

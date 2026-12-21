@@ -34,13 +34,28 @@ internal fun GoodTaigiOptions(
     var help by remember { mutableStateOf(false) }
     val settings = remember(config) { GridSettings(config) }
     val flags = settings.flags
+    var spacing by remember { mutableStateOf(prefs.isAutoSpaceEnabled) }
+    val extra = settings.extra
+    val defaults = remember { RustEngineBridge.goodTaigi(GoodTaigiStroke.newBuilder().setKey(-1).build())?.defaultsList.orEmpty() }
+
+    fun change(
+        i: Int,
+        code: Int,
+    ) {
+        prefs.goodTaigi = settings.encode(extra = extra.replaceRange(i, i + 1, code.toString()))
+    }
     val triples = "iau · uai / oai"
     Column(Modifier.padding(horizontal = 16.dp)) {
         listOf(
-            L10n.layoutGoodTaigi, L10n.layoutGridHints, L10n.layoutGridDialect, "en → ian", L10n.layoutGridLetters,
-            "$triples  ${L10n.layoutGridTriples}", L10n.layoutGridTriangle, L10n.layoutGridNg,
-        )
-            .take(if (flags[0] == '1') 8 else 1)
+            L10n.layoutGoodTaigi,
+            L10n.layoutGridHints,
+            L10n.layoutGridDialect,
+            "en → ian",
+            L10n.layoutGridLetters,
+            "$triples  ${L10n.layoutGridTriples}",
+            L10n.layoutGridTriangle,
+            L10n.layoutGridNg,
+        ).take(if (flags[0] == '1') 8 else 1)
             .forEachIndexed { i, title ->
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text(title, Modifier.weight(1f))
@@ -50,29 +65,72 @@ internal fun GoodTaigiOptions(
                 }
             }
         if (flags[0] == '1') {
+            listOf(L10n.layoutGridDigits, L10n.layoutGridWheel, L10n.layoutGridToneRing, L10n.layoutGridDot, L10n.layoutGridSpace).forEachIndexed { i, title ->
+                if (i != 3 || prefs.inputMode == "poj") {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text(title, Modifier.weight(1f))
+                        Switch(if (i == 4)spacing else extra[i] == '1', {
+                            if (i == 4) {
+                                spacing = it
+                                prefs.isAutoSpaceEnabled = it
+                            } else {
+                                change(i, if (it)1 else 0)
+                            }
+                        })
+                    }
+                }
+            }
+            if (extra[1] == '1') {
+                Row {
+                    listOf(L10n.layoutGridGlass, L10n.layoutGridMint, L10n.layoutGridPearl).forEachIndexed { j, label ->
+                        TextButton(onClick = { change(4, j) }) { Text((if (extra[4].digitToIntOrNull() == j)"✓ " else "") + label) }
+                    }
+                }
+                if (extra[4] != '0') {
+                    val pos = if (extra[4] == '1')5 else 6
+                    Text(L10n.layoutGridTint)
+                    Row(Modifier.fillMaxWidth()) {
+                        com.siansiansu.taigikeyboard.ime.text.keyboard.gridColors.forEachIndexed { j, color ->
+                            TextButton(modifier = Modifier.weight(1f), onClick = { change(pos, j) }) {
+                                Text(
+                                    if (extra[pos].digitToIntOrNull() == j)"◉" else "●",
+                                    color = androidx.compose.ui.graphics
+                                        .Color(color),
+                                )
+                            }
+                        }
+                    }
+                }
+            }
             TextButton(onClick = { help = !help }) { Text(L10n.layoutGridHelp) }
             if (help) {
                 Text(L10n.layoutGridGuide)
                 Text("TL   p↑ ph · t→ n · i↑↓ iann\nPOJ   p↑ ph · t→ n · i←↓ iaⁿ\nㄅ↑ ㄆ · ㄉ→ ㄋ · ㄚ↓ ㄞ\na · a↑ at   a · a↗ ak   a · a↖ ap\na · a→ an   a · a↘ ang   a · a↙ am")
-                Text("TL   i↑↘← iau · u↖↓→ uai\nPOJ   i←↘↑ iau · o↑→↙ oai\nTL   a↙ ang · i↙ ing · o↙ ong\nPOJ   a↙ ang · e↙ eng · o↙ ong\n← -á → ê → --ê   ·   → n")
+                Text("TL   i↑↘← iau · u↖↓→ uai\nPOJ   i←↘↑ iau · o↑→↙ oai\nTL   a↙ ang · i↙ ing · o↙ ong\nPOJ   a↙ ang · e↙ eng · o↙ ong\n← -á · ←→ ê · ←↓ --á · ←← --ê · → n\n↑↘ tshng · 1→↙ --bē")
                 Text(L10n.layoutGridCursor)
             }
-            listOf(L10n.layoutGridQuick, L10n.layoutGridMarks).forEachIndexed { bank, title ->
+            listOf(L10n.layoutGridQuick, L10n.layoutGridMarks, L10n.layoutGridOpen, L10n.layoutGridStopped, L10n.layoutGridRing).forEachIndexed { bank, title ->
                 TextButton(onClick = { expanded = if (expanded == bank) -1 else bank }) { Text(title) }
                 if (expanded == bank) {
-                    val values = remember(config, bank) {
-                        (if (bank == 0) settings.quick else settings.marks).ifEmpty {
-                            RustEngineBridge.goodTaigi(GoodTaigiStroke.newBuilder().setKey(-1).build())
-                                ?.defaultsList.orEmpty().drop(bank * 18).take(18)
-                        }
-                    }
+                    val count = if (bank == 4)9 else 18
+                    val original = defaults.drop(bank * 18).take(count)
+                    val values = settings.bank(bank).ifEmpty { original }
 
                     fun save(updated: List<String>) {
-                        prefs.goodTaigi = if (bank == 0) settings.encode(quick = updated) else settings.encode(marks = updated)
+                        prefs.goodTaigi = settings.save(bank, updated)
                     }
-
-                    Text(L10n.layoutGridBank)
-                    if (bank == 0) {
+                    if (bank != 4) Text(L10n.layoutGridBank)
+                    val custom = input.filter { it >= ' ' }.take(32)
+                    var selected by remember(bank, custom) { mutableStateOf("") }
+                    if (bank == 2 || bank == 3) {
+                        (listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "--", "␣", "")).chunked(6).forEach { line ->
+                            Row(Modifier.fillMaxWidth()) {
+                                line.forEach { v -> TextButton(modifier = Modifier.weight(1f), onClick = { selected = v }) { Text(v.ifEmpty { "⌫" }) } }
+                            }
+                        }
+                        TextButton(onClick = { selected = "@" + custom }) { Text(L10n.layoutGridCustom + " " + custom) }
+                        Text("↓ " + selected.removePrefix("@").ifEmpty { "⌫" })
+                    } else if (bank == 0 || bank == 4) {
                         Text(L10n.layoutGridAssign)
                         Text("↻ · $input → ↓")
                     } else {
@@ -88,21 +146,33 @@ internal fun GoodTaigiOptions(
                         }
                         Text("↓ ${symbol.ifEmpty { "⌫" }}")
                     }
-                    if (values.size == 18) {
+                    if (values.size == count && original.size == count) {
                         "•→↘↓↙←↖↑↗".forEachIndexed { i, arrow ->
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(arrow.toString())
-                                for (j in listOf(i, i + 9)) {
+                                for (j in listOf(i, i + 9).filter { it < count }) {
                                     TextButton(modifier = Modifier.weight(1f), onClick = {
                                         val next = values.toMutableList()
-                                        next[j] = if (bank == 0) input.filter { it >= ' ' }.take(32) else symbol
+                                        next[j] = when (bank) {
+                                            1 -> symbol
+                                            2, 3 -> selected
+                                            else -> custom
+                                        }
                                         save(next)
-                                    }) { Text(values[j]) }
+                                    }, enabled = bank != 4 || j != 0) { Text(if (bank in 2..3)values[j].removePrefix("@") else values[j]) }
                                 }
                             }
                         }
                     }
-                    TextButton(onClick = { save(emptyList()) }) { Text("↺") }
+                    Text(L10n.layoutGridReset)
+                    if (values.size == count && original.size == count) {
+                        Row {
+                            repeat(count / 9) { layer ->
+                                TextButton(onClick = { save(values.mapIndexed { j, v -> if (j / 9 == layer)original[j] else v }) }) { Text("↺ " + (layer + 1)) }
+                            }
+                            TextButton(onClick = { save(emptyList()) }) { Text("↺") }
+                        }
+                    }
                 }
             }
         }

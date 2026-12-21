@@ -21,6 +21,7 @@ public  final class GoodTaigiResult extends
     endpoint_ = "";
     action_ = "";
     defaults_ = emptyProtobufList();
+    literal_ = "";
   }
   public static final int LABELS_FIELD_NUMBER = 1;
   private com.google.protobuf.Internal.ProtobufList<java.lang.String> labels_;
@@ -538,6 +539,111 @@ public  final class GoodTaigiResult extends
     checkByteStringIsUtf8(value);
     ensureDefaultsIsMutable();
     defaults_.add(value.toStringUtf8());
+  }
+
+  public static final int PICKED_FIELD_NUMBER = 8;
+  private int picked_;
+  /**
+   * <pre>
+   * highlighted slot in the current nine labels
+   * </pre>
+   *
+   * <code>int32 picked = 8;</code>
+   * @return The picked.
+   */
+  @java.lang.Override
+  public int getPicked() {
+    return picked_;
+  }
+  /**
+   * <pre>
+   * highlighted slot in the current nine labels
+   * </pre>
+   *
+   * <code>int32 picked = 8;</code>
+   * @param value The picked to set.
+   */
+  private void setPicked(int value) {
+
+    picked_ = value;
+  }
+  /**
+   * <pre>
+   * highlighted slot in the current nine labels
+   * </pre>
+   *
+   * <code>int32 picked = 8;</code>
+   */
+  private void clearPicked() {
+
+    picked_ = 0;
+  }
+
+  public static final int LITERAL_FIELD_NUMBER = 9;
+  private java.lang.String literal_;
+  /**
+   * <pre>
+   * literal suffix, following any preedit tokens
+   * </pre>
+   *
+   * <code>string literal = 9;</code>
+   * @return The literal.
+   */
+  @java.lang.Override
+  public java.lang.String getLiteral() {
+    return literal_;
+  }
+  /**
+   * <pre>
+   * literal suffix, following any preedit tokens
+   * </pre>
+   *
+   * <code>string literal = 9;</code>
+   * @return The bytes for literal.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getLiteralBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(literal_);
+  }
+  /**
+   * <pre>
+   * literal suffix, following any preedit tokens
+   * </pre>
+   *
+   * <code>string literal = 9;</code>
+   * @param value The literal to set.
+   */
+  private void setLiteral(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    literal_ = value;
+  }
+  /**
+   * <pre>
+   * literal suffix, following any preedit tokens
+   * </pre>
+   *
+   * <code>string literal = 9;</code>
+   */
+  private void clearLiteral() {
+
+    literal_ = getDefaultInstance().getLiteral();
+  }
+  /**
+   * <pre>
+   * literal suffix, following any preedit tokens
+   * </pre>
+   *
+   * <code>string literal = 9;</code>
+   * @param value The bytes for literal to set.
+   */
+  private void setLiteralBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    literal_ = value.toStringUtf8();
+
   }
 
   public static com.siansiansu.taigikeyboard.engine.proto.GoodTaigiResult parseFrom(
@@ -1160,6 +1266,115 @@ public  final class GoodTaigiResult extends
       return this;
     }
 
+    /**
+     * <pre>
+     * highlighted slot in the current nine labels
+     * </pre>
+     *
+     * <code>int32 picked = 8;</code>
+     * @return The picked.
+     */
+    @java.lang.Override
+    public int getPicked() {
+      return instance.getPicked();
+    }
+    /**
+     * <pre>
+     * highlighted slot in the current nine labels
+     * </pre>
+     *
+     * <code>int32 picked = 8;</code>
+     * @param value The picked to set.
+     * @return This builder for chaining.
+     */
+    public Builder setPicked(int value) {
+      copyOnWrite();
+      instance.setPicked(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * highlighted slot in the current nine labels
+     * </pre>
+     *
+     * <code>int32 picked = 8;</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearPicked() {
+      copyOnWrite();
+      instance.clearPicked();
+      return this;
+    }
+
+    /**
+     * <pre>
+     * literal suffix, following any preedit tokens
+     * </pre>
+     *
+     * <code>string literal = 9;</code>
+     * @return The literal.
+     */
+    @java.lang.Override
+    public java.lang.String getLiteral() {
+      return instance.getLiteral();
+    }
+    /**
+     * <pre>
+     * literal suffix, following any preedit tokens
+     * </pre>
+     *
+     * <code>string literal = 9;</code>
+     * @return The bytes for literal.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getLiteralBytes() {
+      return instance.getLiteralBytes();
+    }
+    /**
+     * <pre>
+     * literal suffix, following any preedit tokens
+     * </pre>
+     *
+     * <code>string literal = 9;</code>
+     * @param value The literal to set.
+     * @return This builder for chaining.
+     */
+    public Builder setLiteral(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setLiteral(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * literal suffix, following any preedit tokens
+     * </pre>
+     *
+     * <code>string literal = 9;</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearLiteral() {
+      copyOnWrite();
+      instance.clearLiteral();
+      return this;
+    }
+    /**
+     * <pre>
+     * literal suffix, following any preedit tokens
+     * </pre>
+     *
+     * <code>string literal = 9;</code>
+     * @param value The bytes for literal to set.
+     * @return This builder for chaining.
+     */
+    public Builder setLiteralBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setLiteralBytes(value);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:taigi.engine.GoodTaigiResult)
   }
   @java.lang.Override
@@ -1183,10 +1398,12 @@ public  final class GoodTaigiResult extends
             "replace_",
             "action_",
             "defaults_",
+            "picked_",
+            "literal_",
           };
           java.lang.String info =
-              "\u0000\u0007\u0000\u0000\u0001\u0007\u0007\u0000\u0003\u0000\u0001\u021a\u0002\u021a" +
-              "\u0003\u0208\u0004\u0208\u0005\u0007\u0006\u0208\u0007\u021a";
+              "\u0000\t\u0000\u0000\u0001\t\t\u0000\u0003\u0000\u0001\u021a\u0002\u021a\u0003\u0208" +
+              "\u0004\u0208\u0005\u0007\u0006\u0208\u0007\u021a\b\u0004\t\u0208";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

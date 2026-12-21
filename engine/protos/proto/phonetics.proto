@@ -168,6 +168,11 @@ message GoodTaigiStroke {
   bool triangle = 13;
   bool direct_ng = 14;
   repeated string marks = 15;
+  bool digits = 16;
+  bool poj_dot = 17;
+  bool tone_ring = 18;
+  repeated string tones = 19; // two banks of 18 (open, checked)
+  repeated string ring = 20; // center then clockwise from east
 }
 
 message GoodTaigiResult {
@@ -178,4 +183,6 @@ message GoodTaigiResult {
   bool replace = 5;
   string action = 6;
   repeated string defaults = 7;
+  int32 picked = 8; // highlighted slot in the current nine labels
+  string literal = 9; // literal suffix, following any preedit tokens
 }

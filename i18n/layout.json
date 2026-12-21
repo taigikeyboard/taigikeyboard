@@ -1,6 +1,76 @@
 {
   "namespace": "layout",
   "keys": {
+    "gridDigits": {
+      "comment": "GoodTaigi keyboard preferences in the layout picker.",
+      "scope": { "platforms": ["android", "ios"], "surfaces": ["extension"] },
+      "values": {"hanji": "數字齒", "tailo": "Sòo-jī khí", "poj": "Sò͘-jī khí", "en": "Digit flicks", "ja": "数字キー"}
+    },
+    "gridWheel": {
+      "comment": "GoodTaigi keyboard preferences in the layout picker.",
+      "scope": { "platforms": ["android", "ios"], "surfaces": ["extension"] },
+      "values": {"hanji": "提示箍仔", "tailo": "Thê-sī khoo-á", "poj": "Thê-sī kho͘-á", "en": "Hint wheel", "ja": "ヒントリング"}
+    },
+    "gridGlass": {
+      "comment": "GoodTaigi keyboard preferences in the layout picker.",
+      "scope": { "platforms": ["android", "ios"], "surfaces": ["extension"] },
+      "values": {"hanji": "玻璃", "tailo": "Po-lê", "poj": "Po-lê", "en": "Glass", "ja": "ガラス"}
+    },
+    "gridMint": {
+      "comment": "GoodTaigi keyboard preferences in the layout picker.",
+      "scope": { "platforms": ["android", "ios"], "surfaces": ["extension"] },
+      "values": {"hanji": "薄荷", "tailo": "Pō-hô", "poj": "Pō-hô", "en": "Mint", "ja": "ミント"}
+    },
+    "gridPearl": {
+      "comment": "GoodTaigi keyboard preferences in the layout picker.",
+      "scope": { "platforms": ["android", "ios"], "surfaces": ["extension"] },
+      "values": {"hanji": "圓粒", "tailo": "Înn-lia̍p", "poj": "Îⁿ-lia̍p", "en": "Beads", "ja": "ビーズ"}
+    },
+    "gridTint": {
+      "comment": "GoodTaigi keyboard preferences in the layout picker.",
+      "scope": { "platforms": ["android", "ios"], "surfaces": ["extension"] },
+      "values": {"hanji": "揀色", "tailo": "Kíng sik", "poj": "Kéng sek", "en": "Color", "ja": "色"}
+    },
+    "gridOpen": {
+      "comment": "GoodTaigi keyboard preferences in the layout picker.",
+      "scope": { "platforms": ["android", "ios"], "surfaces": ["extension"] },
+      "values": {"hanji": "聲調齒・一般", "tailo": "Siann-tiāu khí · it-puann", "poj": "Siaⁿ-tiāu khí · it-poaⁿ", "en": "Tones · open", "ja": "声調・平上去声"}
+    },
+    "gridStopped": {
+      "comment": "GoodTaigi keyboard preferences in the layout picker.",
+      "scope": { "platforms": ["android", "ios"], "surfaces": ["extension"] },
+      "values": {"hanji": "聲調齒・入聲", "tailo": "Siann-tiāu khí · ji̍p-siann", "poj": "Siaⁿ-tiāu khí · ji̍p-siaⁿ", "en": "Tones · checked", "ja": "声調・入声"}
+    },
+    "gridRing": {
+      "comment": "GoodTaigi keyboard preferences in the layout picker.",
+      "scope": { "platforms": ["android", "ios"], "surfaces": ["extension"] },
+      "values": {"hanji": "緊箍仔", "tailo": "Kín khoo-á", "poj": "Kín kho͘-á", "en": "Shortcut wheel", "ja": "ショートカットリング"}
+    },
+    "gridToneRing": {
+      "comment": "GoodTaigi keyboard preferences in the layout picker.",
+      "scope": { "platforms": ["android", "ios"], "surfaces": ["extension"] },
+      "values": {"hanji": "聲調緊箍仔", "tailo": "Siann-tiāu kín khoo-á", "poj": "Siaⁿ-tiāu kín kho͘-á", "en": "Tone wheel", "ja": "声調リング"}
+    },
+    "gridDot": {
+      "comment": "GoodTaigi keyboard preferences in the layout picker.",
+      "scope": { "platforms": ["android", "ios"], "surfaces": ["extension"] },
+      "values": {"hanji": "白話字輕聲圓點", "tailo": "Pe̍h-uē-jī khin-siann înn-tiám", "poj": "Pe̍h-ōe-jī khin-siaⁿ îⁿ-tiám", "en": "POJ neutral dot", "ja": "白話字の軽声を中点にする"}
+    },
+    "gridSpace": {
+      "comment": "GoodTaigi keyboard preferences in the layout picker.",
+      "scope": { "platforms": ["android", "ios"], "surfaces": ["extension"] },
+      "values": {"hanji": "自動閬縫", "tailo": "Tsū-tōng làng-phāng", "poj": "Chū-tōng làng-phāng", "en": "Automatic spacing", "ja": "自動スペース"}
+    },
+    "gridReset": {
+      "comment": "GoodTaigi keyboard preferences in the layout picker.",
+      "scope": { "platforms": ["android", "ios"], "surfaces": ["extension"] },
+      "values": {"hanji": "改轉去原本設定", "tailo": "Kái tńg-khì guân-pún siat-tīng", "poj": "Kái tńg-khì goân-pún siat-tēng", "en": "Restore defaults", "ja": "初期設定に戻す"}
+    },
+    "gridCustom": {
+      "comment": "GoodTaigi keyboard preferences in the layout picker.",
+      "scope": { "platforms": ["android", "ios"], "surfaces": ["extension"] },
+      "values": {"hanji": "家己填", "tailo": "Ka-kī thiān", "poj": "Ka-kī thiān", "en": "Custom text", "ja": "カスタム入力"}
+    },
     "gridHelp": {
       "comment": "GoodTaigi keyboard help in the layout picker.",
       "scope": { "platforms": ["android", "ios"], "surfaces": ["extension"] },
@@ -9,7 +79,7 @@
     "gridCursor": {
       "comment": "GoodTaigi keyboard help in the layout picker.",
       "scope": { "platforms": ["android", "ios"], "surfaces": ["extension"] },
-      "values": {"hanji": "揤牢 ⇥ 抑是 ␣，掰倒正來徙游標。↵ 掰起去會直送。", "tailo": "Jih tiâu ⇥ ia̍h-sī ␣, pue tò-tsiànn lâi suá iû-piau. ↵ pue khí--khì ē ti̍t-sàng.", "poj": "Jih tiâu ⇥ ia̍h-sī ␣, poe tò-chiàⁿ lâi sóa iû-piau. ↵ poe khí--khì ē ti̍t-sàng.", "en": "Hold ⇥ or ␣ and drag to move the caret. Flick ↵ up to commit the reading.", "ja": "⇥ または ␣ を長押しして左右に動かすとカーソルが移動します。↵ を上にフリックすると読みを確定します。"}
+      "values": {"hanji": "對 ␣ 掰倒正徙游標。若有候選詞，愛先揤牢 ⇥ 才掰。↵ 掰起去會直送。", "tailo": "Tuì ␣ pue tò-tsiànn suá iû-piau. Nā ū hāu-suán-sû, ài sing jih tiâu ⇥ tsiah pue. ↵ pue khí--khì ē ti̍t-sàng.", "poj": "Tùi ␣ poe tò-chiàⁿ sóa iû-piau. Nā ū hāu-soán-sû, ài seng jih tiâu ⇥ chiah poe. ↵ poe khí--khì ē ti̍t-sàng.", "en": "Drag ␣ to move the caret. With candidates, hold ⇥ before dragging. Flick ↵ up to commit the reading.", "ja": "␣ を左右に動かすとカーソルが移動します。候補があるときは ⇥ を長押ししてから動かします。↵ を上にフリックすると読みを確定します。"}
     },
     "gridAssign": {
       "comment": "GoodTaigi keyboard help in the layout picker.",
@@ -24,7 +94,7 @@
     "gridHints": {
       "comment": "GoodTaigi keyboard preferences in the layout picker.",
       "scope": { "platforms": ["android", "ios"], "surfaces": ["extension"] },
-      "values": {"hanji": "提示", "tailo": "Thê-sī", "poj": "Thê-sī", "en": "Hints", "ja": "ヒント"}
+      "values": {"hanji": "齒提示", "tailo": "Thê-sī", "poj": "Thê-sī", "en": "Hints", "ja": "ヒント"}
     },
     "gridDialect": {
       "comment": "GoodTaigi keyboard preferences in the layout picker.",
@@ -74,7 +144,7 @@
     "gridGuide": {
       "comment": "GoodTaigi keyboard preferences in the layout picker.",
       "scope": { "platforms": ["android", "ios"], "surfaces": ["extension"] },
-      "values": {"hanji": "揤中央，掰對細字。揤母音兩改，第二改掰出韻尾。", "tailo": "Jih tiong-ng，pue tuì sè-jī. Jih bó-im nn̄g kái，tē-jī kái pue tshut ūn-bué.", "poj": "Jih tiong-ng，poe tùi sè-jī. Jih bó-im nn̄g kái，tē-jī kái poe chhut ūn-bé.", "en": "Tap the center or flick toward a hint. Tap a vowel twice and flick on the second touch for a final.", "ja": "中央をタップ、または小さい文字へフリック。母音を二度押し、二度目にフリックして韻尾を入力します。"}
+      "values": {"hanji": "揤中央，掰對細字。緊揤 a 兩改，第二改揤咧，ah 就留咧。歇一下仔才倒掰就是 ah-á。", "tailo": "Jih tiong-ng, pue tuì sè-jī. Kín jih a nn̄g kái, tē-jī kái jih leh, ah tō lâu leh. Hioh tsi̍t-ē-á tsiah tò pue tō sī ah-á.", "poj": "Jih tiong-ng, poe tùi sè-jī. Kín jih a nn̄g kái, tē-jī kái jih leh, ah tō lâu leh. Hioh chi̍t-ē-á chiah tò poe tō sī ah-á.", "en": "Tap the center or flick toward a hint. Tap a twice and hold the second touch to keep ah. Pause briefly, then flick left for ah-á.", "ja": "中央をタップするか、小さい文字へフリックします。a を二度押して二度目を押さえたままにすると ah が残ります。少し待って左へ動かすと ah-á になります。"}
     },
     "romanizationKeyboard": {
       "comment": "Section header for the romanization keyboard layouts (host tab + IME layout overlay).",

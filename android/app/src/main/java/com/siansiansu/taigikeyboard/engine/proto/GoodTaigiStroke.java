@@ -26,6 +26,8 @@ public  final class GoodTaigiStroke extends
     previous_ = "";
     shortcuts_ = emptyProtobufList();
     marks_ = emptyProtobufList();
+    tones_ = emptyProtobufList();
+    ring_ = emptyProtobufList();
   }
   public static final int MODE_FIELD_NUMBER = 1;
   private java.lang.String mode_;
@@ -717,6 +719,342 @@ public  final class GoodTaigiStroke extends
     checkByteStringIsUtf8(value);
     ensureMarksIsMutable();
     marks_.add(value.toStringUtf8());
+  }
+
+  public static final int DIGITS_FIELD_NUMBER = 16;
+  private boolean digits_;
+  /**
+   * <code>bool digits = 16;</code>
+   * @return The digits.
+   */
+  @java.lang.Override
+  public boolean getDigits() {
+    return digits_;
+  }
+  /**
+   * <code>bool digits = 16;</code>
+   * @param value The digits to set.
+   */
+  private void setDigits(boolean value) {
+
+    digits_ = value;
+  }
+  /**
+   * <code>bool digits = 16;</code>
+   */
+  private void clearDigits() {
+
+    digits_ = false;
+  }
+
+  public static final int POJ_DOT_FIELD_NUMBER = 17;
+  private boolean pojDot_;
+  /**
+   * <code>bool poj_dot = 17;</code>
+   * @return The pojDot.
+   */
+  @java.lang.Override
+  public boolean getPojDot() {
+    return pojDot_;
+  }
+  /**
+   * <code>bool poj_dot = 17;</code>
+   * @param value The pojDot to set.
+   */
+  private void setPojDot(boolean value) {
+
+    pojDot_ = value;
+  }
+  /**
+   * <code>bool poj_dot = 17;</code>
+   */
+  private void clearPojDot() {
+
+    pojDot_ = false;
+  }
+
+  public static final int TONE_RING_FIELD_NUMBER = 18;
+  private boolean toneRing_;
+  /**
+   * <code>bool tone_ring = 18;</code>
+   * @return The toneRing.
+   */
+  @java.lang.Override
+  public boolean getToneRing() {
+    return toneRing_;
+  }
+  /**
+   * <code>bool tone_ring = 18;</code>
+   * @param value The toneRing to set.
+   */
+  private void setToneRing(boolean value) {
+
+    toneRing_ = value;
+  }
+  /**
+   * <code>bool tone_ring = 18;</code>
+   */
+  private void clearToneRing() {
+
+    toneRing_ = false;
+  }
+
+  public static final int TONES_FIELD_NUMBER = 19;
+  private com.google.protobuf.Internal.ProtobufList<java.lang.String> tones_;
+  /**
+   * <pre>
+   * two banks of 18 (open, checked)
+   * </pre>
+   *
+   * <code>repeated string tones = 19;</code>
+   * @return A list containing the tones.
+   */
+  @java.lang.Override
+  public java.util.List<java.lang.String> getTonesList() {
+    return tones_;
+  }
+  /**
+   * <pre>
+   * two banks of 18 (open, checked)
+   * </pre>
+   *
+   * <code>repeated string tones = 19;</code>
+   * @return The count of tones.
+   */
+  @java.lang.Override
+  public int getTonesCount() {
+    return tones_.size();
+  }
+  /**
+   * <pre>
+   * two banks of 18 (open, checked)
+   * </pre>
+   *
+   * <code>repeated string tones = 19;</code>
+   * @param index The index of the element to return.
+   * @return The tones at the given index.
+   */
+  @java.lang.Override
+  public java.lang.String getTones(int index) {
+    return tones_.get(index);
+  }
+  /**
+   * <pre>
+   * two banks of 18 (open, checked)
+   * </pre>
+   *
+   * <code>repeated string tones = 19;</code>
+   * @param index The index of the value to return.
+   * @return The bytes of the tones at the given index.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getTonesBytes(int index) {
+    return com.google.protobuf.ByteString.copyFromUtf8(
+        tones_.get(index));
+  }
+  private void ensureTonesIsMutable() {
+    com.google.protobuf.Internal.ProtobufList<java.lang.String> tmp =
+        tones_;  if (!tmp.isModifiable()) {
+      tones_ =
+          com.google.protobuf.GeneratedMessageLite.mutableCopy(tmp);
+     }
+  }
+  /**
+   * <pre>
+   * two banks of 18 (open, checked)
+   * </pre>
+   *
+   * <code>repeated string tones = 19;</code>
+   * @param index The index to set the value at.
+   * @param value The tones to set.
+   */
+  private void setTones(
+      int index, java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+    ensureTonesIsMutable();
+    tones_.set(index, value);
+  }
+  /**
+   * <pre>
+   * two banks of 18 (open, checked)
+   * </pre>
+   *
+   * <code>repeated string tones = 19;</code>
+   * @param value The tones to add.
+   */
+  private void addTones(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+    ensureTonesIsMutable();
+    tones_.add(value);
+  }
+  /**
+   * <pre>
+   * two banks of 18 (open, checked)
+   * </pre>
+   *
+   * <code>repeated string tones = 19;</code>
+   * @param values The tones to add.
+   */
+  private void addAllTones(
+      java.lang.Iterable<java.lang.String> values) {
+    ensureTonesIsMutable();
+    com.google.protobuf.AbstractMessageLite.addAll(
+        values, tones_);
+  }
+  /**
+   * <pre>
+   * two banks of 18 (open, checked)
+   * </pre>
+   *
+   * <code>repeated string tones = 19;</code>
+   */
+  private void clearTones() {
+    tones_ = emptyProtobufList();
+  }
+  /**
+   * <pre>
+   * two banks of 18 (open, checked)
+   * </pre>
+   *
+   * <code>repeated string tones = 19;</code>
+   * @param value The bytes of the tones to add.
+   */
+  private void addTonesBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    ensureTonesIsMutable();
+    tones_.add(value.toStringUtf8());
+  }
+
+  public static final int RING_FIELD_NUMBER = 20;
+  private com.google.protobuf.Internal.ProtobufList<java.lang.String> ring_;
+  /**
+   * <pre>
+   * center then clockwise from east
+   * </pre>
+   *
+   * <code>repeated string ring = 20;</code>
+   * @return A list containing the ring.
+   */
+  @java.lang.Override
+  public java.util.List<java.lang.String> getRingList() {
+    return ring_;
+  }
+  /**
+   * <pre>
+   * center then clockwise from east
+   * </pre>
+   *
+   * <code>repeated string ring = 20;</code>
+   * @return The count of ring.
+   */
+  @java.lang.Override
+  public int getRingCount() {
+    return ring_.size();
+  }
+  /**
+   * <pre>
+   * center then clockwise from east
+   * </pre>
+   *
+   * <code>repeated string ring = 20;</code>
+   * @param index The index of the element to return.
+   * @return The ring at the given index.
+   */
+  @java.lang.Override
+  public java.lang.String getRing(int index) {
+    return ring_.get(index);
+  }
+  /**
+   * <pre>
+   * center then clockwise from east
+   * </pre>
+   *
+   * <code>repeated string ring = 20;</code>
+   * @param index The index of the value to return.
+   * @return The bytes of the ring at the given index.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getRingBytes(int index) {
+    return com.google.protobuf.ByteString.copyFromUtf8(
+        ring_.get(index));
+  }
+  private void ensureRingIsMutable() {
+    com.google.protobuf.Internal.ProtobufList<java.lang.String> tmp =
+        ring_;  if (!tmp.isModifiable()) {
+      ring_ =
+          com.google.protobuf.GeneratedMessageLite.mutableCopy(tmp);
+     }
+  }
+  /**
+   * <pre>
+   * center then clockwise from east
+   * </pre>
+   *
+   * <code>repeated string ring = 20;</code>
+   * @param index The index to set the value at.
+   * @param value The ring to set.
+   */
+  private void setRing(
+      int index, java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+    ensureRingIsMutable();
+    ring_.set(index, value);
+  }
+  /**
+   * <pre>
+   * center then clockwise from east
+   * </pre>
+   *
+   * <code>repeated string ring = 20;</code>
+   * @param value The ring to add.
+   */
+  private void addRing(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+    ensureRingIsMutable();
+    ring_.add(value);
+  }
+  /**
+   * <pre>
+   * center then clockwise from east
+   * </pre>
+   *
+   * <code>repeated string ring = 20;</code>
+   * @param values The ring to add.
+   */
+  private void addAllRing(
+      java.lang.Iterable<java.lang.String> values) {
+    ensureRingIsMutable();
+    com.google.protobuf.AbstractMessageLite.addAll(
+        values, ring_);
+  }
+  /**
+   * <pre>
+   * center then clockwise from east
+   * </pre>
+   *
+   * <code>repeated string ring = 20;</code>
+   */
+  private void clearRing() {
+    ring_ = emptyProtobufList();
+  }
+  /**
+   * <pre>
+   * center then clockwise from east
+   * </pre>
+   *
+   * <code>repeated string ring = 20;</code>
+   * @param value The bytes of the ring to add.
+   */
+  private void addRingBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    ensureRingIsMutable();
+    ring_.add(value.toStringUtf8());
   }
 
   public static com.siansiansu.taigikeyboard.engine.proto.GoodTaigiStroke parseFrom(
@@ -1533,6 +1871,346 @@ public  final class GoodTaigiStroke extends
       return this;
     }
 
+    /**
+     * <code>bool digits = 16;</code>
+     * @return The digits.
+     */
+    @java.lang.Override
+    public boolean getDigits() {
+      return instance.getDigits();
+    }
+    /**
+     * <code>bool digits = 16;</code>
+     * @param value The digits to set.
+     * @return This builder for chaining.
+     */
+    public Builder setDigits(boolean value) {
+      copyOnWrite();
+      instance.setDigits(value);
+      return this;
+    }
+    /**
+     * <code>bool digits = 16;</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearDigits() {
+      copyOnWrite();
+      instance.clearDigits();
+      return this;
+    }
+
+    /**
+     * <code>bool poj_dot = 17;</code>
+     * @return The pojDot.
+     */
+    @java.lang.Override
+    public boolean getPojDot() {
+      return instance.getPojDot();
+    }
+    /**
+     * <code>bool poj_dot = 17;</code>
+     * @param value The pojDot to set.
+     * @return This builder for chaining.
+     */
+    public Builder setPojDot(boolean value) {
+      copyOnWrite();
+      instance.setPojDot(value);
+      return this;
+    }
+    /**
+     * <code>bool poj_dot = 17;</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearPojDot() {
+      copyOnWrite();
+      instance.clearPojDot();
+      return this;
+    }
+
+    /**
+     * <code>bool tone_ring = 18;</code>
+     * @return The toneRing.
+     */
+    @java.lang.Override
+    public boolean getToneRing() {
+      return instance.getToneRing();
+    }
+    /**
+     * <code>bool tone_ring = 18;</code>
+     * @param value The toneRing to set.
+     * @return This builder for chaining.
+     */
+    public Builder setToneRing(boolean value) {
+      copyOnWrite();
+      instance.setToneRing(value);
+      return this;
+    }
+    /**
+     * <code>bool tone_ring = 18;</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearToneRing() {
+      copyOnWrite();
+      instance.clearToneRing();
+      return this;
+    }
+
+    /**
+     * <pre>
+     * two banks of 18 (open, checked)
+     * </pre>
+     *
+     * <code>repeated string tones = 19;</code>
+     * @return A list containing the tones.
+     */
+    @java.lang.Override
+    public java.util.List<java.lang.String>
+        getTonesList() {
+      return java.util.Collections.unmodifiableList(
+          instance.getTonesList());
+    }
+    /**
+     * <pre>
+     * two banks of 18 (open, checked)
+     * </pre>
+     *
+     * <code>repeated string tones = 19;</code>
+     * @return The count of tones.
+     */
+    @java.lang.Override
+    public int getTonesCount() {
+      return instance.getTonesCount();
+    }
+    /**
+     * <pre>
+     * two banks of 18 (open, checked)
+     * </pre>
+     *
+     * <code>repeated string tones = 19;</code>
+     * @param index The index of the element to return.
+     * @return The tones at the given index.
+     */
+    @java.lang.Override
+    public java.lang.String getTones(int index) {
+      return instance.getTones(index);
+    }
+    /**
+     * <pre>
+     * two banks of 18 (open, checked)
+     * </pre>
+     *
+     * <code>repeated string tones = 19;</code>
+     * @param index The index of the value to return.
+     * @return The bytes of the tones at the given index.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getTonesBytes(int index) {
+      return instance.getTonesBytes(index);
+    }
+    /**
+     * <pre>
+     * two banks of 18 (open, checked)
+     * </pre>
+     *
+     * <code>repeated string tones = 19;</code>
+     * @param index The index to set the value at.
+     * @param value The tones to set.
+     * @return This builder for chaining.
+     */
+    public Builder setTones(
+        int index, java.lang.String value) {
+      copyOnWrite();
+      instance.setTones(index, value);
+      return this;
+    }
+    /**
+     * <pre>
+     * two banks of 18 (open, checked)
+     * </pre>
+     *
+     * <code>repeated string tones = 19;</code>
+     * @param value The tones to add.
+     * @return This builder for chaining.
+     */
+    public Builder addTones(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.addTones(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * two banks of 18 (open, checked)
+     * </pre>
+     *
+     * <code>repeated string tones = 19;</code>
+     * @param values The tones to add.
+     * @return This builder for chaining.
+     */
+    public Builder addAllTones(
+        java.lang.Iterable<java.lang.String> values) {
+      copyOnWrite();
+      instance.addAllTones(values);
+      return this;
+    }
+    /**
+     * <pre>
+     * two banks of 18 (open, checked)
+     * </pre>
+     *
+     * <code>repeated string tones = 19;</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearTones() {
+      copyOnWrite();
+      instance.clearTones();
+      return this;
+    }
+    /**
+     * <pre>
+     * two banks of 18 (open, checked)
+     * </pre>
+     *
+     * <code>repeated string tones = 19;</code>
+     * @param value The bytes of the tones to add.
+     * @return This builder for chaining.
+     */
+    public Builder addTonesBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.addTonesBytes(value);
+      return this;
+    }
+
+    /**
+     * <pre>
+     * center then clockwise from east
+     * </pre>
+     *
+     * <code>repeated string ring = 20;</code>
+     * @return A list containing the ring.
+     */
+    @java.lang.Override
+    public java.util.List<java.lang.String>
+        getRingList() {
+      return java.util.Collections.unmodifiableList(
+          instance.getRingList());
+    }
+    /**
+     * <pre>
+     * center then clockwise from east
+     * </pre>
+     *
+     * <code>repeated string ring = 20;</code>
+     * @return The count of ring.
+     */
+    @java.lang.Override
+    public int getRingCount() {
+      return instance.getRingCount();
+    }
+    /**
+     * <pre>
+     * center then clockwise from east
+     * </pre>
+     *
+     * <code>repeated string ring = 20;</code>
+     * @param index The index of the element to return.
+     * @return The ring at the given index.
+     */
+    @java.lang.Override
+    public java.lang.String getRing(int index) {
+      return instance.getRing(index);
+    }
+    /**
+     * <pre>
+     * center then clockwise from east
+     * </pre>
+     *
+     * <code>repeated string ring = 20;</code>
+     * @param index The index of the value to return.
+     * @return The bytes of the ring at the given index.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getRingBytes(int index) {
+      return instance.getRingBytes(index);
+    }
+    /**
+     * <pre>
+     * center then clockwise from east
+     * </pre>
+     *
+     * <code>repeated string ring = 20;</code>
+     * @param index The index to set the value at.
+     * @param value The ring to set.
+     * @return This builder for chaining.
+     */
+    public Builder setRing(
+        int index, java.lang.String value) {
+      copyOnWrite();
+      instance.setRing(index, value);
+      return this;
+    }
+    /**
+     * <pre>
+     * center then clockwise from east
+     * </pre>
+     *
+     * <code>repeated string ring = 20;</code>
+     * @param value The ring to add.
+     * @return This builder for chaining.
+     */
+    public Builder addRing(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.addRing(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * center then clockwise from east
+     * </pre>
+     *
+     * <code>repeated string ring = 20;</code>
+     * @param values The ring to add.
+     * @return This builder for chaining.
+     */
+    public Builder addAllRing(
+        java.lang.Iterable<java.lang.String> values) {
+      copyOnWrite();
+      instance.addAllRing(values);
+      return this;
+    }
+    /**
+     * <pre>
+     * center then clockwise from east
+     * </pre>
+     *
+     * <code>repeated string ring = 20;</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearRing() {
+      copyOnWrite();
+      instance.clearRing();
+      return this;
+    }
+    /**
+     * <pre>
+     * center then clockwise from east
+     * </pre>
+     *
+     * <code>repeated string ring = 20;</code>
+     * @param value The bytes of the ring to add.
+     * @return This builder for chaining.
+     */
+    public Builder addRingBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.addRingBytes(value);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:taigi.engine.GoodTaigiStroke)
   }
   @java.lang.Override
@@ -1564,11 +2242,17 @@ public  final class GoodTaigiStroke extends
             "triangle_",
             "directNg_",
             "marks_",
+            "digits_",
+            "pojDot_",
+            "toneRing_",
+            "tones_",
+            "ring_",
           };
           java.lang.String info =
-              "\u0000\u000f\u0000\u0000\u0001\u000f\u000f\u0000\u0003\u0000\u0001\u0208\u0002\u0004" +
+              "\u0000\u0014\u0000\u0000\u0001\u0014\u0014\u0000\u0005\u0000\u0001\u0208\u0002\u0004" +
               "\u0003/\u0004\u0208\u0005\u0208\u0006\u0007\u0007\u0007\b\u0007\t\u0007\n\u021a\u000b" +
-              "\u0007\f\u0007\r\u0007\u000e\u0007\u000f\u021a";
+              "\u0007\f\u0007\r\u0007\u000e\u0007\u000f\u021a\u0010\u0007\u0011\u0007\u0012\u0007" +
+              "\u0013\u021a\u0014\u021a";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

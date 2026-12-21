@@ -27,20 +27,58 @@ import com.siansiansu.taigikeyboard.ime.text.key.KeyCode
 import com.siansiansu.taigikeyboard.ime.text.key.KeyData
 
 // Preserve the legacy five flags and first shortcut bank verbatim.
-internal class GridSettings(config: String) {
+internal class GridSettings(
+    config: String,
+) {
     private val parts = config.split('\u001e')
     val flags = parts.first().take(5).padEnd(5, '0') + (parts.getOrNull(1) ?: "100").take(3).padEnd(3, '0')
     val quick = entries(parts.first().drop(5))
     val marks = entries(parts.getOrNull(2).orEmpty())
 
-    private fun entries(value: String) = value.split('\u001f').takeIf { it.size == 18 }.orEmpty()
+    // digits, wheel, tone ring, POJ dot, wheel style, mint tint, bead tint
+    val extra = (parts.getOrNull(3) ?: "0100000").take(7).padEnd(7, '0')
+    val open = entries(parts.getOrNull(4).orEmpty())
+    val stopped = entries(parts.getOrNull(5).orEmpty())
+    val ring = entries(parts.getOrNull(6).orEmpty(), 9)
+
+    private fun entries(
+        value: String,
+        count: Int = 18,
+    ) = value.split('\u001f').takeIf { it.size == count }.orEmpty()
 
     fun encode(
         flags: String = this.flags,
         quick: List<String> = this.quick,
         marks: List<String> = this.marks,
-    ) = listOf(flags.take(5) + quick.joinToString("\u001f"), flags.drop(5), marks.joinToString("\u001f")).joinToString("\u001e")
+        extra: String = this.extra,
+        open: List<String> = this.open,
+        stopped: List<String> = this.stopped,
+        ring: List<String> = this.ring,
+    ) = listOf(
+        flags.take(5) + quick.joinToString("\u001f"),
+        flags.drop(5),
+        marks.joinToString("\u001f"),
+        extra,
+        open.joinToString("\u001f"),
+        stopped.joinToString("\u001f"),
+        ring.joinToString("\u001f"),
+    ).joinToString("\u001e")
+
+    fun bank(i: Int) = listOf(quick, marks, open, stopped, ring)[i]
+
+    fun save(
+        i: Int,
+        values: List<String>,
+    ) = when (i) {
+        0 -> encode(quick = values)
+        1 -> encode(marks = values)
+        2 -> encode(open = values)
+        3 -> encode(stopped = values)
+        else -> encode(ring = values)
+    }
 }
+
+internal val gridColors = listOf(0xff107669.toInt(), 0xff295fac.toInt(), 0xff7551a4.toInt(), 0xffad4464.toInt(), 0xff995420.toInt())
 
 private val dx = listOf(0, 1, 1, 0, -1, -1, -1, 0, 1)
 private val dy = listOf(0, 0, 1, 1, 1, 0, -1, -1, -1)
@@ -59,10 +97,11 @@ internal fun GoodTaigiGrid(
     val raw by composer.rawInput.collectAsState()
     val mode = appearance.inputMode
     val session = remember(ime, config, mode, left, composer) { GridSession(ime) }
-    DisposableEffect(session) { onDispose { session.cancelMark() } }
+    DisposableEffect(session) { onDispose { session.dispose() } }
     val hanji = service.smartbarManager.getCachedIsHanjiFirst()
+    val settings = remember(config) { GridSettings(config) }
+    val defaults = remember { RustEngineBridge.goodTaigi(GoodTaigiStroke.newBuilder().setKey(-1).build())?.defaultsList.orEmpty() }
     val request = remember(config, raw, mode, left, hanji) {
-        val settings = GridSettings(config)
         GoodTaigiStroke
             .newBuilder()
             .setKey(-1)
@@ -76,6 +115,12 @@ internal fun GoodTaigiGrid(
             .setHideTriples(settings.flags[5] == '0')
             .setTriangle(settings.flags[6] == '1')
             .setDirectNg(settings.flags[7] == '1')
+            .setDigits(settings.extra[0] == '1')
+            .setPojDot(settings.extra[3] == '1' && mode == "poj")
+            .setToneRing(settings.extra[2] == '1')
+            .addAllRing(settings.ring)
+            .addAllTones(settings.open.ifEmpty { defaults.drop(36).take(18) })
+            .addAllTones(settings.stopped.ifEmpty { defaults.drop(54).take(18) })
             .addAllShortcuts(settings.quick)
             .addAllMarks(settings.marks)
             .build()
@@ -106,6 +151,10 @@ internal fun GoodTaigiGrid(
             val y = h * (i / 5 + 0.5f)
             paint.color = appearance.colorSettings.normalKeyFillColor ?: palette.keyBg
             canvas.drawRoundRect(x - w / 2 + 2 * density, y - h / 2 + 2 * density, x + w / 2 - 2 * density, y + h / 2 - 2 * density, 7 * density, 7 * density, paint)
+            if ((key(i) == 0 && request.letters) || (key(i) == 5 && request.digits)) {
+                paint.color = 0x18235ba6
+                canvas.drawRoundRect(x - w / 2 + 2 * density, y - h / 2 + 2 * density, x + w / 2 - 2 * density, y + h / 2 - 2 * density, 7 * density, 7 * density, paint)
+            }
             for (j in 0..if (config.getOrNull(1) == '1') 8 else 0) {
                 val label = labels[key(i) * 9 + j]
                 if (label.isEmpty()) continue
@@ -116,13 +165,52 @@ internal fun GoodTaigiGrid(
                 canvas.drawText(label, x + w * dx[j] * 0.31f, y + h * dy[j] * 0.31f - (paint.ascent() + paint.descent()) / 2, paint)
             }
         }
-        if (session.preview.isNotEmpty()) {
-            val x = session.x.coerceIn(w / 2, size.width - w / 2)
-            val y = session.y - h
-            paint.color = 0xff275f99.toInt()
-            canvas.drawRoundRect(x - w / 2, y - h / 2, x + w / 2, y + h / 2, 12 * density, 12 * density, paint)
+        if (session.tracking) {
+            val y = (session.y - h).coerceIn(h / 2, size.height - h / 2)
+            paint.color = palette.keyBg
+            canvas.drawRoundRect(w * .16f, y - h * .32f, size.width - w * .16f, y + h * .32f, 12 * density, 12 * density, paint)
+            for (j in 1..29) {
+                val half = if (j % 5 == 0)h * .19f else h * .10f
+                val x = w * .2f + (size.width - w * .4f) * j / 30
+                paint.color = palette.keyFg
+                canvas.drawRect(x - density * .5f, y - half, x + density * .5f, y + half, paint)
+            }
+            paint.color = 0xff3374d5.toInt()
+            val px = session.x.coerceIn(w * .2f, size.width - w * .2f)
+            canvas.drawRect(px - 2 * density, y - h * .26f, px + 2 * density, y + h * .26f, paint)
+        } else if (session.preview.isNotEmpty()) {
+            val ring = settings.extra[1] == '1' && session.labels.size == 9 && session.labels.drop(1).any(String::isNotBlank)
+            val radius = if (ring) minOf(1.3f * h, w * 1.18f) else h * .48f
+            val x = session.x.coerceIn(radius, size.width - radius)
+            val y = (session.y - radius - h * .24f).coerceIn(radius, size.height - radius)
+            val style = settings.extra[4]
+            val accent = if (style == '0') 0xff275f99.toInt() else gridColors.getOrElse(settings.extra[if (style == '1')5 else 6].digitToIntOrNull() ?: 0) { gridColors.first() }
+            if (ring) {
+                paint.color = if (style == '0')0xf1edf4ff.toInt() else 0xf6ffffff.toInt()
+                canvas.drawCircle(x, y, radius, paint)
+                for (j in 1..8) {
+                    val text = session.labels[j].trim()
+                    val distance = if (j % 2 == 0) .52f else .74f
+                    val cx = x + radius * dx[j] * distance
+                    val cy = y + radius * dy[j] * distance
+                    val selected = j == session.picked
+                    if (style == '2' || selected) {
+                        paint.color = if (selected) accent else (accent and 0xffffff) or 0x22000000
+                        canvas.drawCircle(cx, cy, radius * .23f, paint)
+                    }
+                    if (text.isEmpty())continue
+                    paint.color = if (selected) android.graphics.Color.WHITE else 0xff142942.toInt()
+                    paint.textSize = radius * .2f
+                    paint.textSize *= minOf(1f, radius * .46f / paint.measureText(text))
+                    canvas.drawText(text, cx, cy - (paint.ascent() + paint.descent()) / 2, paint)
+                }
+            }
+            paint.color = accent
+            val core = if (ring) radius * .42f else radius
+            canvas.drawRoundRect(x - core, y - core, x + core, y + core, core, core, paint)
             paint.color = android.graphics.Color.WHITE
-            paint.textSize = h * 0.36f
+            paint.textSize = h * .34f
+            paint.textSize *= minOf(1f, core * 1.75f / paint.measureText(session.preview))
             canvas.drawText(session.preview, x, y - (paint.ascent() + paint.descent()) / 2, paint)
         }
     }
@@ -137,9 +225,26 @@ private class GridSession(
     private val history = mutableListOf<Pair<String, String>>()
     private var stroke: GoodTaigiStroke.Builder? = null
     private val handler = Handler(Looper.getMainLooper())
+    private var pendingKey = -1
     private var pending: Runnable? = null
 
-    fun cancelMark() {
+    var tracking by mutableStateOf(false)
+    private var hold: Runnable? = null
+
+    fun dispose() {
+        cancelMark()
+        resetContact()
+    }
+
+    private fun resetContact() {
+        hold?.let { handler.removeCallbacks(it) }
+        hold = null
+        stroke = null
+        preview = ""
+        tracking = false
+    }
+
+    private fun cancelMark() {
         pending?.let { handler.removeCallbacks(it) }
         pending = null
     }
@@ -151,6 +256,8 @@ private class GridSession(
     private var startY = 0f
     private var moved = 0
     private var choice = 0
+    var labels by mutableStateOf<List<String>>(emptyList())
+    var picked by mutableStateOf(0)
     var preview by mutableStateOf("")
     var x by mutableStateOf(0f)
     var y by mutableStateOf(0f)
@@ -167,7 +274,7 @@ private class GridSession(
         val i = key((y / h).toInt().coerceIn(0, 3) * 5 + (x / w).toInt().coerceIn(0, 4))
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
-                val secondMark = pending != null && i == 18
+                val secondMark = pending != null && i == pendingKey
                 if (!secondMark) pending?.run()
                 cancelMark()
                 moved = 0
@@ -175,7 +282,7 @@ private class GridSession(
                 startY = y
                 stroke = request.toBuilder().setKey(i).setRaw(raw)
                 if (secondMark) {
-                    stroke?.setPrevious("@mark")
+                    stroke?.setPrevious(if (i == 5)"@double" else "@mark")
                 } else if (i == landing && event.eventTime - last < 380 && history.lastOrNull()?.second == raw) {
                     stroke?.setPrevious(endpoint)
                 }
@@ -192,15 +299,39 @@ private class GridSession(
                 )
             }
             MotionEvent.ACTION_CANCEL, MotionEvent.ACTION_POINTER_DOWN -> {
-                stroke = null
-                preview = ""
+                resetContact()
                 return true
             }
         }
         val s = stroke ?: return true
         s.addPath(((x - startX) * 100 / w).toInt()).addPath(((y - startY) * 100 / h).toInt()).addPath((event.eventTime - event.downTime).toInt())
         val input = if (s.previous == "@quick") s.clone().setRaw(history.lastOrNull()?.first.orEmpty()) else s
-        val result = RustEngineBridge.goodTaigi(input.build()) ?: return true
+        val result = RustEngineBridge.goodTaigi(input.build())
+        if (result == null) {
+            resetContact()
+            return true
+        }
+        if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+            hold = Runnable {
+                if (stroke === s && kotlin.math.abs(x - startX) < w * .18f && kotlin.math.abs(y - startY) < h * .18f) {
+                    val sample = s
+                        .clone()
+                        .addPath(0)
+                        .addPath(0)
+                        .addPath(350)
+                        .build()
+                    RustEngineBridge.goodTaigi(sample)?.let { held ->
+                        labels = held.labelsList
+                        picked = held.picked
+                        preview = if (s.key == 14)"" else held.preview
+                        tracking = held.action == "cursor"
+                    }
+                }
+            }.also { handler.postDelayed(it, 350) }
+        }
+        tracking = result.action == "cursor"
+        labels = result.labelsList
+        picked = result.picked
         preview = if (s.key == 14) "" else result.preview
         if (result.action == "cursor") {
             val steps = ((x - startX) / ime.cursorSwipeUnitPx).toInt()
@@ -218,17 +349,20 @@ private class GridSession(
             }
         }
         if (event.actionMasked == MotionEvent.ACTION_UP) {
-            stroke = null
-            preview = ""
+            resetContact()
             landing = i
             last = event.eventTime
             if (s.raw != raw) return true
-            // Only a customized second bank needs a double-tap window.
-            if (s.key == 18 && s.previous != "@mark" && s.marksList.drop(9).any { it.isNotEmpty() } &&
-                event.eventTime - event.downTime < 300 && kotlin.math.abs(x - startX) < w * 0.18f &&
+            // Delay only a center tap whose next tap can replace it.
+            val pendingDigit = s.key == 5 && s.digits && result.endpoint == "@double"
+            val pendingMark = s.key == 18 && s.previous != "@mark" && s.marksList.drop(9).any { it.isNotEmpty() }
+            if ((pendingMark || pendingDigit) &&
+                event.eventTime - event.downTime < 300 &&
+                kotlin.math.abs(x - startX) < w * 0.18f &&
                 kotlin.math.abs(y - startY) < h * 0.18f
             ) {
                 val connection = service.currentInputConnection
+                pendingKey = s.key
                 pending = Runnable {
                     cancelMark()
                     if (connection === service.currentInputConnection && s.raw == raw) apply(result)
@@ -265,7 +399,10 @@ private class GridSession(
         val bar = service.smartbarManager
         val words = bar.gridSuggestions()
         when (result.action) {
-            "abc" -> service.prefs.goodTaigi = "0" + service.prefs.goodTaigi.drop(1)
+            "abc" -> {
+                service.currentInputConnection?.let { manager.getComposingManager()?.commitComposition(it) }
+                service.prefs.inputMode = "english"
+            }
             "numbers" -> press(KeyCode.VIEW_SYMBOLS)
             "shift" -> press(KeyCode.SHIFT)
             "emoji" -> press(KeyCode.SWITCH_TO_MEDIA_CONTEXT)
@@ -292,7 +429,14 @@ private class GridSession(
                 result.tokensList.forEach { token ->
                     token.forEach { ime.dispatchKeyPress(KeyData.ofEntry(it.toString())) }
                 }
-                if (raw != before && raw.startsWith(before)) {
+                if (result.literal.isNotEmpty()) {
+                    service.currentInputConnection?.let {
+                        manager.getComposingManager()?.commitComposition(it)
+                        it.commitText(result.literal, 1)
+                    }
+                    history.clear()
+                    choice = 0
+                } else if (raw != before && raw.startsWith(before)) {
                     if (history.size >= 64) history.removeAt(0)
                     history.add(before to raw)
                     endpoint = result.endpoint

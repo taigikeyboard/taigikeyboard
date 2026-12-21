@@ -190,4 +190,104 @@ public interface GoodTaigiStrokeOrBuilder extends
    */
   com.google.protobuf.ByteString
       getMarksBytes(int index);
+
+  /**
+   * <code>bool digits = 16;</code>
+   * @return The digits.
+   */
+  boolean getDigits();
+
+  /**
+   * <code>bool poj_dot = 17;</code>
+   * @return The pojDot.
+   */
+  boolean getPojDot();
+
+  /**
+   * <code>bool tone_ring = 18;</code>
+   * @return The toneRing.
+   */
+  boolean getToneRing();
+
+  /**
+   * <pre>
+   * two banks of 18 (open, checked)
+   * </pre>
+   *
+   * <code>repeated string tones = 19;</code>
+   * @return A list containing the tones.
+   */
+  java.util.List<java.lang.String>
+      getTonesList();
+  /**
+   * <pre>
+   * two banks of 18 (open, checked)
+   * </pre>
+   *
+   * <code>repeated string tones = 19;</code>
+   * @return The count of tones.
+   */
+  int getTonesCount();
+  /**
+   * <pre>
+   * two banks of 18 (open, checked)
+   * </pre>
+   *
+   * <code>repeated string tones = 19;</code>
+   * @param index The index of the element to return.
+   * @return The tones at the given index.
+   */
+  java.lang.String getTones(int index);
+  /**
+   * <pre>
+   * two banks of 18 (open, checked)
+   * </pre>
+   *
+   * <code>repeated string tones = 19;</code>
+   * @param index The index of the element to return.
+   * @return The tones at the given index.
+   */
+  com.google.protobuf.ByteString
+      getTonesBytes(int index);
+
+  /**
+   * <pre>
+   * center then clockwise from east
+   * </pre>
+   *
+   * <code>repeated string ring = 20;</code>
+   * @return A list containing the ring.
+   */
+  java.util.List<java.lang.String>
+      getRingList();
+  /**
+   * <pre>
+   * center then clockwise from east
+   * </pre>
+   *
+   * <code>repeated string ring = 20;</code>
+   * @return The count of ring.
+   */
+  int getRingCount();
+  /**
+   * <pre>
+   * center then clockwise from east
+   * </pre>
+   *
+   * <code>repeated string ring = 20;</code>
+   * @param index The index of the element to return.
+   * @return The ring at the given index.
+   */
+  java.lang.String getRing(int index);
+  /**
+   * <pre>
+   * center then clockwise from east
+   * </pre>
+   *
+   * <code>repeated string ring = 20;</code>
+   * @param index The index of the element to return.
+   * @return The ring at the given index.
+   */
+  com.google.protobuf.ByteString
+      getRingBytes(int index);
 }

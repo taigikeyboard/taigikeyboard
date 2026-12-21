@@ -360,6 +360,34 @@ object L10n {
         @Composable get() = stringRes(StringKey.KEYBOARD_ONE_HANDED_SWAP_SIDE)
     val keyboardSplitKeyboard: String
         @Composable get() = stringRes(StringKey.KEYBOARD_SPLIT_KEYBOARD)
+    val layoutGridDigits: String
+        @Composable get() = stringRes(StringKey.LAYOUT_GRID_DIGITS)
+    val layoutGridWheel: String
+        @Composable get() = stringRes(StringKey.LAYOUT_GRID_WHEEL)
+    val layoutGridGlass: String
+        @Composable get() = stringRes(StringKey.LAYOUT_GRID_GLASS)
+    val layoutGridMint: String
+        @Composable get() = stringRes(StringKey.LAYOUT_GRID_MINT)
+    val layoutGridPearl: String
+        @Composable get() = stringRes(StringKey.LAYOUT_GRID_PEARL)
+    val layoutGridTint: String
+        @Composable get() = stringRes(StringKey.LAYOUT_GRID_TINT)
+    val layoutGridOpen: String
+        @Composable get() = stringRes(StringKey.LAYOUT_GRID_OPEN)
+    val layoutGridStopped: String
+        @Composable get() = stringRes(StringKey.LAYOUT_GRID_STOPPED)
+    val layoutGridRing: String
+        @Composable get() = stringRes(StringKey.LAYOUT_GRID_RING)
+    val layoutGridToneRing: String
+        @Composable get() = stringRes(StringKey.LAYOUT_GRID_TONE_RING)
+    val layoutGridDot: String
+        @Composable get() = stringRes(StringKey.LAYOUT_GRID_DOT)
+    val layoutGridSpace: String
+        @Composable get() = stringRes(StringKey.LAYOUT_GRID_SPACE)
+    val layoutGridReset: String
+        @Composable get() = stringRes(StringKey.LAYOUT_GRID_RESET)
+    val layoutGridCustom: String
+        @Composable get() = stringRes(StringKey.LAYOUT_GRID_CUSTOM)
     val layoutGridHelp: String
         @Composable get() = stringRes(StringKey.LAYOUT_GRID_HELP)
     val layoutGridCursor: String

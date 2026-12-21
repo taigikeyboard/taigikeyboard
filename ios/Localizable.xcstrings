@@ -3338,13 +3338,31 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Hold ⇥ or ␣ and drag to move the caret. Flick ↵ up to commit the reading."
+            "value": "Drag ␣ to move the caret. With candidates, hold ⇥ before dragging. Flick ↵ up to commit the reading."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "⇥ または ␣ を長押しして左右に動かすとカーソルが移動します。↵ を上にフリックすると読みを確定します。"
+            "value": "␣ を左右に動かすとカーソルが移動します。候補があるときは ⇥ を長押ししてから動かします。↵ を上にフリックすると読みを確定します。"
+          }
+        }
+      }
+    },
+    "i18n_layout_gridCustom": {
+      "comment": "GoodTaigi keyboard preferences in the layout picker.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Custom text"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "カスタム入力"
           }
         }
       }
@@ -3367,6 +3385,60 @@
         }
       }
     },
+    "i18n_layout_gridDigits": {
+      "comment": "GoodTaigi keyboard preferences in the layout picker.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Digit flicks"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "数字キー"
+          }
+        }
+      }
+    },
+    "i18n_layout_gridDot": {
+      "comment": "GoodTaigi keyboard preferences in the layout picker.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "POJ neutral dot"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "白話字の軽声を中点にする"
+          }
+        }
+      }
+    },
+    "i18n_layout_gridGlass": {
+      "comment": "GoodTaigi keyboard preferences in the layout picker.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Glass"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ガラス"
+          }
+        }
+      }
+    },
     "i18n_layout_gridGuide": {
       "comment": "GoodTaigi keyboard preferences in the layout picker.",
       "extractionState": "manual",
@@ -3374,13 +3446,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tap the center or flick toward a hint. Tap a vowel twice and flick on the second touch for a final."
+            "value": "Tap the center or flick toward a hint. Tap a twice and hold the second touch to keep ah. Pause briefly, then flick left for ah-á."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "中央をタップ、または小さい文字へフリック。母音を二度押し、二度目にフリックして韻尾を入力します。"
+            "value": "中央をタップするか、小さい文字へフリックします。a を二度押して二度目を押さえたままにすると ah が残ります。少し待って左へ動かすと ah-á になります。"
           }
         }
       }
@@ -3457,6 +3529,24 @@
         }
       }
     },
+    "i18n_layout_gridMint": {
+      "comment": "GoodTaigi keyboard preferences in the layout picker.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mint"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ミント"
+          }
+        }
+      }
+    },
     "i18n_layout_gridNg": {
       "comment": "GoodTaigi keyboard preferences in the layout picker.",
       "extractionState": "manual",
@@ -3471,6 +3561,42 @@
           "stringUnit": {
             "state": "translated",
             "value": "韻尾 ng を直接入力"
+          }
+        }
+      }
+    },
+    "i18n_layout_gridOpen": {
+      "comment": "GoodTaigi keyboard preferences in the layout picker.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tones · open"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "声調・平上去声"
+          }
+        }
+      }
+    },
+    "i18n_layout_gridPearl": {
+      "comment": "GoodTaigi keyboard preferences in the layout picker.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Beads"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ビーズ"
           }
         }
       }
@@ -3511,6 +3637,114 @@
         }
       }
     },
+    "i18n_layout_gridReset": {
+      "comment": "GoodTaigi keyboard preferences in the layout picker.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restore defaults"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "初期設定に戻す"
+          }
+        }
+      }
+    },
+    "i18n_layout_gridRing": {
+      "comment": "GoodTaigi keyboard preferences in the layout picker.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shortcut wheel"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ショートカットリング"
+          }
+        }
+      }
+    },
+    "i18n_layout_gridSpace": {
+      "comment": "GoodTaigi keyboard preferences in the layout picker.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automatic spacing"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自動スペース"
+          }
+        }
+      }
+    },
+    "i18n_layout_gridStopped": {
+      "comment": "GoodTaigi keyboard preferences in the layout picker.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tones · checked"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "声調・入声"
+          }
+        }
+      }
+    },
+    "i18n_layout_gridTint": {
+      "comment": "GoodTaigi keyboard preferences in the layout picker.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Color"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "色"
+          }
+        }
+      }
+    },
+    "i18n_layout_gridToneRing": {
+      "comment": "GoodTaigi keyboard preferences in the layout picker.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tone wheel"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "声調リング"
+          }
+        }
+      }
+    },
     "i18n_layout_gridTriangle": {
       "comment": "GoodTaigi keyboard preferences in the layout picker.",
       "extractionState": "manual",
@@ -3543,6 +3777,24 @@
           "stringUnit": {
             "state": "translated",
             "value": "e からフリック"
+          }
+        }
+      }
+    },
+    "i18n_layout_gridWheel": {
+      "comment": "GoodTaigi keyboard preferences in the layout picker.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hint wheel"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ヒントリング"
           }
         }
       }

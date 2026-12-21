@@ -158,4 +158,34 @@ public interface GoodTaigiResultOrBuilder extends
    */
   com.google.protobuf.ByteString
       getDefaultsBytes(int index);
+
+  /**
+   * <pre>
+   * highlighted slot in the current nine labels
+   * </pre>
+   *
+   * <code>int32 picked = 8;</code>
+   * @return The picked.
+   */
+  int getPicked();
+
+  /**
+   * <pre>
+   * literal suffix, following any preedit tokens
+   * </pre>
+   *
+   * <code>string literal = 9;</code>
+   * @return The literal.
+   */
+  java.lang.String getLiteral();
+  /**
+   * <pre>
+   * literal suffix, following any preedit tokens
+   * </pre>
+   *
+   * <code>string literal = 9;</code>
+   * @return The bytes for literal.
+   */
+  com.google.protobuf.ByteString
+      getLiteralBytes();
 }

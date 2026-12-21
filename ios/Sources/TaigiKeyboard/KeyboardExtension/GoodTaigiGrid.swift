@@ -3,20 +3,33 @@ import SwiftUI
 
 private let arrows = ["•", "→", "↘", "↓", "↙", "←", "↖", "↑", "↗"]
 
-private func shortcuts(_ stored: String, marks: Bool = false) -> [String] {
+private let gridTints: [Color] = [.teal, .blue, .purple, .pink, .orange]
+
+private func shortcuts(_ stored: String, bank: Int = 0) -> [String] {
     let values = stored.components(separatedBy: "\u{1f}")
-    if values.count == 18 {
+    let count = bank == 4 ? 9 : 18
+    if values.count == count {
         return values
     }
     var request = Taigi_Engine_GoodTaigiStroke()
     request.key = -1
-    return Array((RustEngineBridge.goodTaigi(request)?.defaults ?? []).dropFirst(marks ? 18 : 0).prefix(18))
+    return Array((RustEngineBridge.goodTaigi(request)?.defaults ?? []).dropFirst(bank * 18).prefix(count))
 }
 
 struct GoodTaigiOptions: View {
     @Environment(DisplayLanguageStore.self) private var lang
     @Binding var enabled: Bool
     let input: String
+    @AppStorage("gridDigits") private var digits = false
+    @AppStorage("gridWheel") private var wheel = true
+    @AppStorage("gridWheelStyle") private var style = 0
+    @AppStorage("gridMintColor") private var mint = 0
+    @AppStorage("gridPearlColor") private var pearl = 1
+    @AppStorage("gridToneRing") private var toneRing = false
+    @AppStorage("gridPojDot") private var dot = false
+    @AppStorage("gridToneOpen") private var openBank = ""
+    @AppStorage("gridToneStop") private var stopBank = ""
+    @AppStorage("gridRing") private var ring = ""
     @AppStorage("gridHints") private var hints = true
     @AppStorage("gridDialect") private var dialect = false
     @AppStorage("gridLetters") private var letters = false
@@ -27,6 +40,8 @@ struct GoodTaigiOptions: View {
     @AppStorage("gridMarks") private var marks = ""
     @AppStorage("gridShortcuts") private var stored = ""
 
+    @State private var spacing = SharedSettings.shared.isAutoSpaceEnabled
+    @State private var toneChoice = ""
     @State private var symbol = "-"
 
     var body: some View {
@@ -35,10 +50,47 @@ struct GoodTaigiOptions: View {
             DisclosureGroup(lang.string(.layoutGridHelp)) {
                 Text(lang.string(.layoutGridGuide))
                 Text(verbatim: "TL   p↑ ph · t→ n · i↑↓ iann\nPOJ   p↑ ph · t→ n · i←↓ iaⁿ\nㄅ↑ ㄆ · ㄉ→ ㄋ · ㄚ↓ ㄞ\na · a↑ at   a · a↗ ak   a · a↖ ap\na · a→ an   a · a↘ ang   a · a↙ am")
-                Text(verbatim: "TL   i↑↘← iau · u↖↓→ uai\nPOJ   i←↘↑ iau · o↑→↙ oai\nTL   a↙ ang · i↙ ing · o↙ ong\nPOJ   a↙ ang · e↙ eng · o↙ ong\n← -á → ê → --ê   ·   → n")
+                Text(verbatim: "TL   i↑↘← iau · u↖↓→ uai\nPOJ   i←↘↑ iau · o↑→↙ oai\nTL   a↙ ang · i↙ ing · o↙ ong\nPOJ   a↙ ang · e↙ eng · o↙ ong\n← -á · ←→ ê · ←↓ --á · ←← --ê · → n\n↑↘ tshng · 1→↙ --bē")
                 Text(lang.string(.layoutGridCursor))
             }.font(.callout)
             Toggle(lang.string(.layoutGridHints), isOn: $hints)
+            Toggle(lang.string(.layoutGridWheel), isOn: $wheel)
+            if wheel {
+                Picker(lang.string(.layoutGridWheel), selection: $style) {
+                    Text(lang.string(.layoutGridGlass)).tag(0)
+                    Text(lang.string(.layoutGridMint)).tag(1)
+                    Text(lang.string(.layoutGridPearl)).tag(2)
+                }.pickerStyle(.segmented)
+                if style != 0 {
+                    HStack {
+                        Text(lang.string(.layoutGridTint))
+                        ForEach(gridTints.indices, id: \.self) { i in
+                            Button {
+                                if style == 1 {
+                                    mint = i
+                                } else {
+                                    pearl = i
+                                }
+                            } label: {
+                                Image(systemName: (style == 1 ? mint : pearl) == i ? "checkmark.circle.fill" : "circle.fill")
+                                    .foregroundStyle(gridTints[i]).frame(width: 32, height: 36)
+                            }
+                        }
+                    }
+                }
+            }
+            Toggle(lang.string(.layoutGridDigits), isOn: $digits)
+            if SharedSettings.shared.inputMode == .poj {
+                Toggle(lang.string(.layoutGridDot), isOn: $dot)
+            }
+            Toggle(lang.string(.layoutGridSpace), isOn: $spacing)
+                .onChange(of: spacing) { _, value in SharedSettings.shared.isAutoSpaceEnabled = value }
+            Toggle(lang.string(.layoutGridToneRing), isOn: $toneRing)
+            if !toneRing {
+                DisclosureGroup(lang.string(.layoutGridRing)) { assignments($ring, bank: 4) }
+            }
+            DisclosureGroup(lang.string(.layoutGridOpen)) { assignments($openBank, bank: 2) }
+            DisclosureGroup(lang.string(.layoutGridStopped)) { assignments($stopBank, bank: 3) }
             Toggle(lang.string(.layoutGridDialect), isOn: $dialect)
             Toggle(isOn: $convert) { Text(verbatim: "en → ian") }
             Toggle(lang.string(.layoutGridLetters), isOn: $letters)
@@ -48,7 +100,7 @@ struct GoodTaigiOptions: View {
             DisclosureGroup(lang.string(.layoutGridQuick)) {
                 Text(lang.string(.layoutGridAssign)).font(.caption)
                 Text(verbatim: "↻ · \(input) → ↓").font(.caption)
-                assignments($stored, punctuation: false)
+                assignments($stored, bank: 0)
             }
             DisclosureGroup(lang.string(.layoutGridMarks)) {
                 Text(lang.string(.layoutGridPickMark)).font(.caption)
@@ -60,15 +112,31 @@ struct GoodTaigiOptions: View {
                         }
                     }
                 }
-                assignments($marks, punctuation: true)
+                assignments($marks, bank: 1)
             }
         }
     }
 
-    private func assignments(_ bank: Binding<String>, punctuation: Bool) -> some View {
-        let values = shortcuts(bank.wrappedValue, marks: punctuation)
+    private func assignments(_ bank: Binding<String>, bank index: Int) -> some View {
+        let values = shortcuts(bank.wrappedValue, bank: index)
+        let original = shortcuts("", bank: index)
+        let isTone = index == 2 || index == 3
+        let custom = String(input.filter { $0 >= " " }.prefix(32))
         return VStack {
-            Text(lang.string(.layoutGridBank)).font(.caption)
+            if index != 4 {
+                Text(lang.string(.layoutGridBank)).font(.caption)
+            }
+            if isTone {
+                Picker(lang.string(.layoutGridCustom), selection: $toneChoice) {
+                    ForEach(["1", "2", "3", "4", "5", "6", "7", "8", "9", "--", "␣", ""], id: \.self) { code in
+                        Text(code.isEmpty ? "⌫" : code).tag(code)
+                    }
+                    Text(lang.string(.layoutGridCustom) + " " + custom).tag("@")
+                }.pickerStyle(.menu)
+            }
+            if index == 4 || isTone {
+                Text(lang.string(.layoutGridAssign)).font(.caption)
+            }
             ForEach(0 ..< 9, id: \.self) { i in
                 HStack {
                     Text(arrows[i])
@@ -76,17 +144,35 @@ struct GoodTaigiOptions: View {
                         if values.indices.contains(j) {
                             Button {
                                 var updated = values
-                                updated[j] = punctuation ? symbol : String(input.filter { $0 >= " " }.prefix(32))
+                                if index == 1 {
+                                    updated[j] = symbol
+                                } else if isTone {
+                                    updated[j] = toneChoice == "@" ? "@" + custom : toneChoice
+                                } else {
+                                    updated[j] = custom
+                                }
                                 bank.wrappedValue = updated.joined(separator: "\u{1f}")
                             } label: {
-                                Text(values[j]).frame(maxWidth: .infinity, minHeight: 32)
+                                Text(isTone && values[j].hasPrefix("@") ? String(values[j].dropFirst()) : values[j])
+                                    .frame(maxWidth: .infinity, minHeight: 32)
                                     .background(.secondary.opacity(0.12), in: RoundedRectangle(cornerRadius: 6))
-                            }
+                            }.disabled(index == 4 && j == 0)
                         }
                     }
                 }
             }
-            Button { bank.wrappedValue = "" } label: { Text(verbatim: "↺") }
+            HStack {
+                Text(lang.string(.layoutGridReset))
+                if original.count == values.count {
+                    ForEach(0 ..< (values.count / 9), id: \.self) { layer in
+                        Button {
+                            let next = values.indices.map { $0 / 9 == layer ? original[$0] : values[$0] }
+                            bank.wrappedValue = next.joined(separator: "\u{1f}")
+                        } label: { Text(verbatim: "↺ \(layer + 1)") }
+                    }
+                }
+                Button { bank.wrappedValue = "" } label: { Text(verbatim: "↺") }
+            }
         }
     }
 }
@@ -97,7 +183,18 @@ struct GoodTaigiGrid: View {
     let hanji: Bool
     let left: Bool
     let suggestions: [AutocompleteSuggestion]
-    @AppStorage("goodTaigi") private var enabled = false
+    @State private var tracking = false
+    @State private var holdTimer: Task<Void, Never>?
+    @AppStorage("gridDigits") private var digits = false
+    @AppStorage("gridWheel") private var wheel = true
+    @AppStorage("gridWheelStyle") private var style = 0
+    @AppStorage("gridMintColor") private var mint = 0
+    @AppStorage("gridPearlColor") private var pearl = 1
+    @AppStorage("gridToneRing") private var toneRing = false
+    @AppStorage("gridPojDot") private var dot = false
+    @AppStorage("gridToneOpen") private var openBank = ""
+    @AppStorage("gridToneStop") private var stopBank = ""
+    @AppStorage("gridRing") private var ring = ""
     @AppStorage("gridHints") private var hints = true
     @AppStorage("gridDialect") private var dialect = false
     @AppStorage("gridLetters") private var letters = false
@@ -108,6 +205,7 @@ struct GoodTaigiGrid: View {
     @AppStorage("gridMarks") private var marks = ""
     @AppStorage("gridShortcuts") private var stored = ""
     @State private var pendingMark: Taigi_Engine_GoodTaigiResult?
+    @State private var pendingKey = -1
     @State private var pendingRaw = ""
     @State private var markTimer: Task<Void, Never>?
     @State private var stroke: Taigi_Engine_GoodTaigiStroke?
@@ -116,6 +214,9 @@ struct GoodTaigiGrid: View {
     @State private var landing = -1
     @State private var endpoint = ""
     @State private var history: [(String, String)] = []
+    @GestureState private var touching = false
+    @State private var petals: [String] = []
+    @State private var picked = 0
     @State private var preview = ""
     @State private var position = CGPoint.zero
     @Binding var selection: Int
@@ -135,11 +236,20 @@ struct GoodTaigiGrid: View {
         s.dialect = dialect
         s.keepEn = !convert
         s.letters = letters
+        s.digits = digits
+        s.pojDot = mode == .poj && dot
+        s.toneRing = toneRing
+        if !ring.isEmpty {
+            s.ring = shortcuts(ring, bank: 4)
+        }
+        if !openBank.isEmpty || !stopBank.isEmpty {
+            s.tones = shortcuts(openBank, bank: 2) + shortcuts(stopBank, bank: 3)
+        }
         s.hideTriples = !triples
         s.triangle = triangle
         s.directNg = directNg
         if !marks.isEmpty {
-            s.marks = shortcuts(marks, marks: true)
+            s.marks = shortcuts(marks, bank: 1)
         }
         if !stored.isEmpty {
             s.shortcuts = shortcuts(stored)
@@ -158,21 +268,56 @@ struct GoodTaigiGrid: View {
                     let k = key(i)
                     if labels.count == 180 {
                         cell(Array(labels[k * 9 ..< k * 9 + 9]), w: w, h: h)
+                            .overlay {
+                                if k == 0 && letters || k == 5 && digits {
+                                    RoundedRectangle(cornerRadius: 8).fill(Color.blue.opacity(0.09))
+                                }
+                            }
                             .position(x: (CGFloat(i % 5) + 0.5) * w, y: (CGFloat(i / 5) + 0.5) * h)
                     }
                 }
-                if !preview.isEmpty {
-                    Text(preview).font(.title3).padding(10).background(.tint, in: Capsule())
-                        .foregroundStyle(.white).position(position)
+                if touching, tracking {
+                    ZStack {
+                        RoundedRectangle(cornerRadius: 10).fill(.regularMaterial)
+                        ForEach(1 ..< 30, id: \.self) { i in
+                            Rectangle().fill(Color.secondary).frame(width: 1, height: h * (i % 5 == 0 ? 0.38 : 0.20))
+                                .offset(x: (CGFloat(i) - 15) * w * 4.6 / 30)
+                        }
+                        Capsule().fill(.tint).frame(width: 4, height: h * 0.52).offset(x: position.x - w * 2.5)
+                    }.frame(width: w * 4.7, height: h * 0.64).position(x: w * 2.5, y: max(h / 2, position.y))
+                } else if touching, !preview.isEmpty {
+                    if wheel, petals.count == 9, petals.dropFirst().contains(where: { !$0.isEmpty }) {
+                        let radius = min(w * 1.18, h * 1.3)
+                        wheelView(radius)
+                            .position(x: min(w * 5 - radius, max(radius, position.x)), y: max(radius, position.y + h * 0.76 - radius))
+                    } else {
+                        Text(preview).font(.title3).padding(10).background(.tint, in: Capsule())
+                            .foregroundStyle(.white).position(position)
+                    }
                 }
             }
             .contentShape(Rectangle())
             .gesture(DragGesture(minimumDistance: 0)
+                .updating($touching) { _, state, _ in state = true }
                 .onChanged { update($0, w, h, false) }
                 .onEnded { update($0, w, h, true) })
         }
-        .onChange(of: mode) { _, _ in finishMark(false); clear() }
-        .onDisappear { finishMark(false) }
+        .onChange(of: touching) { _, active in
+            // A cancelled drag never receives onEnded.
+            if !active {
+                resetContact()
+            }
+        }
+        .onChange(of: mode) { _, _ in resetContact(); finishMark(false); clear() }
+        .onDisappear { resetContact(); finishMark(false) }
+    }
+
+    private func resetContact() {
+        holdTimer?.cancel()
+        holdTimer = nil
+        tracking = false
+        stroke = nil
+        preview = ""
     }
 
     private func finishMark(_ send: Bool) {
@@ -183,6 +328,30 @@ struct GoodTaigiGrid: View {
         if send, let result, raw == pendingRaw {
             apply(result)
         }
+    }
+
+    private func wheelView(_ r: CGFloat) -> some View {
+        let tint = style == 1 ? mint : pearl
+        let accent: Color = style == 0 || !gridTints.indices.contains(tint) ? .blue : gridTints[tint]
+        return ZStack {
+            Circle().fill(.regularMaterial)
+            if style != 0 {
+                Circle().fill(accent.opacity(0.12))
+            }
+            ForEach(1 ..< 9, id: \.self) { i in
+                let angle = Double(i - 1) * Double.pi / 4
+                Text(petals[i]).lineLimit(1).minimumScaleFactor(0.4)
+                    .font(.system(size: r * 0.2, weight: .medium))
+                    .foregroundStyle(i == picked ? Color.white : Color.primary)
+                    .frame(width: r * 0.46, height: r * 0.46)
+                    .background(i == picked ? accent : accent.opacity(style == 2 ? 0.14 : 0), in: Circle())
+                    .offset(x: CGFloat(cos(angle)) * r * 0.74, y: CGFloat(sin(angle)) * r * 0.74)
+            }
+            Text(preview).lineLimit(1).minimumScaleFactor(0.36)
+                .font(.system(size: r * 0.32, weight: .semibold)).foregroundStyle(.white)
+                .frame(width: r * 0.84, height: r * 0.84).background(accent, in: Circle())
+        }.frame(width: 2 * r, height: 2 * r).allowsHitTesting(false)
+            .animation(.easeOut(duration: 0.1), value: picked)
     }
 
     private func key(_ i: Int) -> Int {
@@ -214,15 +383,28 @@ struct GoodTaigiGrid: View {
             start = value.time
             moved = 0
             let k = index(value.startLocation)
-            let secondMark = k == 18 && pendingMark != nil
+            let secondMark = k == pendingKey && pendingMark != nil
             finishMark(!secondMark)
             var s = request(k)
             if secondMark {
-                s.previous = "@mark"
+                s.previous = k == 5 ? "@double" : "@mark"
             } else if k == landing, value.time.timeIntervalSince(last) < 0.38, history.last?.1 == raw {
                 s.previous = endpoint
             }
             stroke = s
+            holdTimer = Task { @MainActor in
+                do { try await Task.sleep(nanoseconds: 350_000_000) } catch { return }
+                guard var sample = stroke, sample.path.count >= 3 else { return }
+                let coords = sample.path.suffix(3)
+                guard coords.dropLast().allSatisfy({ abs($0) < 18 }) else { return }
+                sample.path += [0, 0, 350]
+                if let held = RustEngineBridge.goodTaigi(sample) {
+                    petals = held.labels
+                    picked = Int(held.picked)
+                    tracking = held.action == "cursor"
+                    preview = sample.key == 14 ? "" : held.preview
+                }
+            }
         }
         guard var s = stroke else { return }
         s.path += [Int32(100 * value.translation.width / w), Int32(100 * value.translation.height / h),
@@ -234,7 +416,8 @@ struct GoodTaigiGrid: View {
         }
         guard let result = RustEngineBridge.goodTaigi(input) else { stroke = nil; preview = ""; return }
         position = CGPoint(x: min(w * 4.5, max(w / 2, value.location.x)), y: value.location.y - h)
-        if result.action == "cursor" {
+        tracking = result.action == "cursor"
+        if tracking {
             let steps = Int(value.translation.width / 10)
             let change = steps - moved
             if change != 0 {
@@ -249,17 +432,21 @@ struct GoodTaigiGrid: View {
                 moved = steps
             }
         }
+        petals = result.labels
+        picked = Int(result.picked)
         preview = s.key == 14 ? "" : result.preview
         if ended {
-            stroke = nil
-            preview = ""
+            resetContact()
             last = value.time
             landing = index(value.location)
             guard raw == s.raw else { return }
-            if s.key == 18, s.previous != "@mark", s.marks.dropFirst(9).contains(where: { !$0.isEmpty }),
+            let digit = s.key == 5 && s.digits && result.endpoint == "@double"
+            let mark = s.key == 18 && s.previous != "@mark" && s.marks.dropFirst(9).contains(where: { !$0.isEmpty })
+            if digit || mark,
                value.time.timeIntervalSince(start) < 0.3,
                abs(value.translation.width) < w * 0.18, abs(value.translation.height) < h * 0.18
             {
+                pendingKey = Int(s.key)
                 pendingRaw = raw
                 pendingMark = result
                 markTimer = Task { @MainActor in
@@ -301,7 +488,9 @@ struct GoodTaigiGrid: View {
         }
         let before = raw
         switch r.action {
-        case "abc": enabled = false
+        case "abc":
+            _ = parent.composingManager.commitComposition()
+            SharedSettings.shared.inputMode = .english
         case "numbers": handler.handle(.keyboardType(.numeric))
         case "shift": handler.handle(.shift(parent.keyboardContext.keyboardCase))
         case "emoji": handler.handle(.keyboardType(.emojis))
@@ -337,7 +526,11 @@ struct GoodTaigiGrid: View {
                     handler.handle(.character(String(c)))
                 }
             }
-            if raw != before, raw.hasPrefix(before) {
+            if !r.literal.isEmpty {
+                _ = parent.composingManager.commitComposition()
+                parent.controllerContext.textDocumentProxy.insertText(r.literal)
+                clear()
+            } else if raw != before, raw.hasPrefix(before) {
                 if history.count >= 64 {
                     history.removeFirst()
                 }
