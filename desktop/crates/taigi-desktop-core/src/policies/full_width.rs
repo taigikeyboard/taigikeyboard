@@ -6,6 +6,10 @@
 //! (USER 2026-10-07). TPS is full width only; there Ctrl on a key of this map
 //! types its mark (`ComposingKeyIntent::tps_punctuation_chord`), except the
 //! keys in [`HOST_CHORD_KEYS`], and the swap attaches the full-width glyph.
+//! The web page also takes the chord on the bare keys in
+//! [`BARE_SHIFTED_CHORD_KEYS`], typing the mark of their Shift layer, and on
+//! a Mac it takes Option (⌥) instead of Control (`taigi-web`
+//! `tps_punctuation_snapshot`); the native desktops do not yet (#1243).
 
 /// The MOE manual's symbol shortcut table, minus what this input method must keep
 /// half-width: digits (tone markers), the hyphen (syllable separator),
@@ -53,6 +57,25 @@ const MAP: [(char, &str); 26] = [
 /// Ctrl+Shift+` (`~`) is VS Code's New Terminal on every desktop.
 const HOST_CHORD_KEYS: [char; 1] = ['~'];
 
+/// Bare keys whose TPS punctuation chord types the mark of the key's Shift
+/// layer instead (USER 2026-12-21): the number row, `/`, `-` and `=`, so
+/// Ctrl+1 types `！` as Ctrl+Shift+1 does. Their bare marks stay half width
+/// (digits are tones, the hyphen separates syllables); `;` keeps `；`. Read
+/// by the web page only (see the module doc).
+const BARE_SHIFTED_CHORD_KEYS: [char; 13] = [
+    '1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '/', '-', '=',
+];
+
+/// Whether `text` is a bare key whose TPS punctuation chord types its Shift
+/// layer's mark ([`BARE_SHIFTED_CHORD_KEYS`]).
+pub fn is_bare_shifted_chord_key(text: &str) -> bool {
+    let mut chars = text.chars();
+    matches!(
+        (chars.next(), chars.next()),
+        (Some(c), None) if BARE_SHIFTED_CHORD_KEYS.contains(&c)
+    )
+}
+
 /// Whether Ctrl on the key that typed `text` is the TPS punctuation chord: a
 /// mapped key outside [`HOST_CHORD_KEYS`].
 pub fn is_punctuation_chord_key(text: &str) -> bool {
@@ -98,6 +121,17 @@ mod tests {
         // Still mapped keys, so their Ctrl chord types the mark under TPS.
         assert!(is_punctuation_chord_key("^"));
         assert!(is_punctuation_chord_key("_"));
+    }
+
+    #[test]
+    fn bare_shifted_chord_keys_are_the_number_row_slash_minus_and_equal() {
+        // trace: the 13 rows of `BARE_SHIFTED_CHORD_KEYS`; `;` has its own mark.
+        for key in ["1", "5", "0", "/", "-", "="] {
+            assert!(is_bare_shifted_chord_key(key), "{key}");
+        }
+        for key in [";", ",", "!", "a", "", "12", "`"] {
+            assert!(!is_bare_shifted_chord_key(key), "{key}");
+        }
     }
 
     #[test]

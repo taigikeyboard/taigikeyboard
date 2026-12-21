@@ -19,7 +19,7 @@ use taigi_desktop_core::keys::{
     LEFT_SHIFT_SCAN_CODE, RIGHT_SHIFT_SCAN_CODE, SEMICOLON_KEY_CODE,
 };
 use taigi_desktop_core::platform::DesktopPlatform;
-use taigi_desktop_core::policies::is_punctuation_chord_key;
+use taigi_desktop_core::policies::{is_bare_shifted_chord_key, is_punctuation_chord_key};
 
 /// The global tier in the core's defaults (`ShortcutAction::default_chord`).
 const CORE_TIER: KeyModifiers = KeyModifiers::CONTROL.with(KeyModifiers::ALT);
@@ -44,31 +44,6 @@ pub(crate) fn core_tier_snapshot(
 /// A press of the core's tier on a Mac, which the app does not have.
 pub(crate) fn is_mac_core_tier(snapshot: &KeyEventSnapshot, platform: DesktopPlatform) -> bool {
     platform == DesktopPlatform::MacOS && snapshot.modifiers == CORE_TIER
-}
-
-/// Bare keys whose TPS punctuation chord types the mark of their US Shift
-/// layer (USER 2026-12-21): the number row, `/`, `-`, and `=`. `;` stays `；`.
-const BARE_SHIFTED_CHORD_KEYS: [(char, char); 13] = [
-    ('/', '?'),
-    ('1', '!'),
-    ('2', '@'),
-    ('3', '#'),
-    ('4', '$'),
-    ('5', '%'),
-    ('6', '^'),
-    ('7', '&'),
-    ('8', '*'),
-    ('9', '('),
-    ('0', ')'),
-    ('-', '_'),
-    ('=', '+'),
-];
-
-fn bare_shifted_chord_key(ch: char) -> Option<char> {
-    BARE_SHIFTED_CHORD_KEYS
-        .iter()
-        .find(|(bare, _)| *bare == ch)
-        .map(|(_, shifted)| *shifted)
 }
 
 /// The US Shift layer for non-letter keys, to recover what Option+Shift meant
@@ -100,11 +75,22 @@ fn us_shifted_character(unshifted: &str) -> Option<&'static str> {
     }
 }
 
+/// The mark a bare key's TPS punctuation chord types: its US Shift layer for
+/// a key in the core's `is_bare_shifted_chord_key` (`1` → `!`), else the key.
+fn bare_chord_mark(bare: &str) -> &str {
+    if is_bare_shifted_chord_key(bare) {
+        us_shifted_character(bare).unwrap_or(bare)
+    } else {
+        bare
+    }
+}
+
 /// Rewrites a browser snapshot for the page's TPS punctuation chord
 /// (USER 2026-12-21) so `taigi_desktop_core`'s `tps_punctuation_chord` can
 /// handle it without changing the shared desktop core:
-/// - On every platform, bare keys in [`BARE_SHIFTED_CHORD_KEYS`] map to their
-///   US Shift mark. `;` stays `；`.
+/// - On every platform, the bare keys `is_bare_shifted_chord_key` names map
+///   to their US Shift mark. `;` stays `；`. Only keys of the main block: a
+///   keypad `-` or `/` keeps the browser's Ctrl chord (zoom out, …).
 /// - On a Mac, Option (⌥) replaces Control (⌃) as the chord modifier, and
 ///   Control on a mapped punctuation key is rewritten to a host chord (Alt)
 ///   so the core leaves it to the browser.
@@ -141,40 +127,26 @@ pub(crate) fn tps_punctuation_snapshot(
     if !is_page_chord {
         return None;
     }
+    // The main block only; `us_character` names no keypad key.
+    let base = us_character(&key.code)?;
     let mark_key = if is_mac {
-        let base = us_character(&key.code)?;
-        let effective = if key.shift {
+        if key.shift {
             us_shifted_character(base)?
         } else {
-            base
-        };
-        if !key.shift {
-            let mut chars = effective.chars();
-            let (Some(ch), None) = (chars.next(), chars.next()) else {
-                return None;
-            };
-            bare_shifted_chord_key(ch)
-                .map(|shifted| shifted.to_string())
-                .unwrap_or_else(|| effective.to_owned())
-        } else {
-            effective.to_owned()
+            bare_chord_mark(base)
         }
     } else {
-        if key.shift {
+        let unmodified = snapshot.unmodified_characters()?;
+        if key.shift || !is_bare_shifted_chord_key(unmodified) {
             return None;
         }
-        let unmodified = snapshot.unmodified_characters()?;
-        let mut chars = unmodified.chars();
-        let (Some(ch), None) = (chars.next(), chars.next()) else {
-            return None;
-        };
-        bare_shifted_chord_key(ch)?.to_string()
+        bare_chord_mark(unmodified)
     };
-    if !is_punctuation_chord_key(&mark_key) {
+    if !is_punctuation_chord_key(mark_key) {
         return None;
     }
     Some(KeyEventSnapshot {
-        characters_ignoring_modifiers: Some(mark_key),
+        characters_ignoring_modifiers: Some(mark_key.to_owned()),
         modifiers: KeyModifiers {
             shift: key.shift,
             control: true,
@@ -807,6 +779,23 @@ mod tests {
             tps_punctuation_snapshot(&option_dead, &option_dead.snapshot(MAC).unwrap(), MAC)
                 .is_none()
         );
+
+        // Keypad keys keep the browser's Ctrl chord (zoom out, …) off a Mac.
+        for (raw, code) in [
+            ("-", "NumpadSubtract"),
+            ("1", "Numpad1"),
+            ("/", "NumpadDivide"),
+        ] {
+            let keypad = BrowserKey {
+                ctrl: true,
+                ..press(raw, code)
+            };
+            assert!(
+                tps_punctuation_snapshot(&keypad, &keypad.snapshot(LINUX).unwrap(), LINUX)
+                    .is_none(),
+                "{code}"
+            );
+        }
 
         // Control on a mapped punctuation key becomes a host chord (Alt) on a Mac.
         let ctrl_comma = BrowserKey {

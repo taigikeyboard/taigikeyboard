@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use taigi_desktop_core::composing::{Clock, ContextToken};
 use taigi_desktop_core::keys::{
-    CandidateNavigation, ShiftTapTracker, ShortcutAction, VK_SHIFT_CODE,
+    CandidateNavigation, ComposingKeyBindings, ShiftTapTracker, ShortcutAction, VK_SHIFT_CODE,
 };
 use taigi_desktop_core::mode_indicator::ModeIndicator;
 use taigi_desktop_core::platform::DesktopPlatform;
@@ -213,13 +213,24 @@ impl WebSession {
         };
         // The page's TPS punctuation chord (USER 2026-12-21): Ctrl on the
         // number row, `/`, `-`, `=` types its Shift mark; ⌥ instead of ⌃ on a
-        // Mac.
-        let snapshot =
+        // Mac. A chord the user recorded keeps its action, as the core reads
+        // bindings before its own chord (`ComposingKeyIntent::intent` tier 4).
+        let rewritten =
             if action.is_none() && document.engine_settings().input_mode == InputMode::Tps {
-                tps_punctuation_snapshot(key, &snapshot, platform).unwrap_or(snapshot)
+                tps_punctuation_snapshot(key, &snapshot, platform)
             } else {
-                snapshot
+                None
             };
+        let snapshot = match rewritten {
+            Some(rewritten)
+                if ComposingKeyBindings::from_document(&document, platform)
+                    .action_for(&snapshot, platform)
+                    .is_none() =>
+            {
+                rewritten
+            }
+            _ => snapshot,
+        };
         // A toggle here, where the desktops open a window: a repeat would flip
         // it back. The core latches only its own toggles.
         if action == Some(ShortcutAction::OpenLastSettingsPane) && key.repeat {
@@ -1370,6 +1381,51 @@ mod tests {
             }));
             assert_eq!(reply["handled"], false);
             assert_eq!(committed_text(&reply), None);
+        }
+    }
+
+    #[test]
+    fn a_recorded_composing_chord_is_not_rewritten_into_the_tps_mark() {
+        use taigi_desktop_core::keys::{
+            ChordField, ComposingAction, ComposingKeyChord, KeyModifiers,
+        };
+        let record = |platform: DesktopPlatform, key: &str| {
+            let stored = ComposingKeyChord {
+                key: key.into(),
+                modifiers: KeyModifiers::CONTROL,
+            }
+            .raw_value(platform);
+            let field = ComposingAction::CommitLiteral.settings_key_name(ChordField::First);
+            json!({"values": {"inputMode": "tps", field: stored}}).to_string()
+        };
+
+        {
+            // Off a Mac, Ctrl+1 recorded: with nothing composing the binding has
+            // nothing to do, and the press stays the host's instead of typing `！`.
+            let session = session();
+            session
+                .set_settings(&record(DesktopPlatform::Linux, "1"))
+                .unwrap();
+            let mut session = session;
+            let reply = parsed(session.key_down(&BrowserKey {
+                ctrl: true,
+                ..press("1", "Digit1")
+            }));
+            assert_eq!(reply["handled"], false);
+        }
+        {
+            // On a Mac, ⌃, recorded is not handed to the browser as ⌥,: the core
+            // reads it as the user's chord (here, idle, its own TPS mark).
+            let session = session_for(DesktopPlatform::MacOS, Arc::default());
+            session
+                .set_settings(&record(DesktopPlatform::MacOS, ","))
+                .unwrap();
+            let mut session = session;
+            let reply = parsed(session.key_down(&BrowserKey {
+                ctrl: true,
+                ..press(",", "Comma")
+            }));
+            assert_eq!(reply["handled"], true);
         }
     }
 }
