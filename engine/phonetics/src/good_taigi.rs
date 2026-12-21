@@ -389,7 +389,7 @@ fn legend(s: &Stroke, key: i32, t: &str) -> String {
             (6, "s") => return "ㄙ/ㄒ".into(),
             (6, "j") => return "ㆡ/ㆢ".into(),
             (17, "n") => return "ㄣ".into(),
-            (9, "lô") => return "ㄏ".into(),
+            (9, "lô") => return "ㄗ".into(),
             (16 | 18, _) => return t.into(),
             _ => {}
         }
@@ -962,6 +962,25 @@ pub(super) fn resolve(s: &Stroke) -> Output {
 #[cfg(test)]
 mod tests {
     #[test]
+    fn upward_shortcut_inserts_a_separate_word_unless_customized() {
+        let mut s = Stroke {
+            key: 7,
+            previous: "a".into(),
+            path: vec![0, 0, 0, -80, 0, 105, -100, 0, 150, -100, -90, 220],
+            ..Default::default()
+        };
+        for mode in ["tl", "poj", "tps"] {
+            s.mode = mode.into();
+            let result = resolve(&s);
+            assert_eq!(result.literal, " teh");
+            assert_eq!(result.picked, 7);
+        }
+        s.ring = layers::RING.map(str::to_owned).to_vec();
+        s.ring[7] = " ".into();
+        assert_eq!(resolve(&s).literal, " ");
+    }
+
+    #[test]
     fn native_options_and_follow_through() {
         let mut s = Stroke {
             key: 16,
@@ -1146,6 +1165,8 @@ mod tests {
         request.mode = "tps".into();
         request.key = -1;
         let labels = resolve(&request).labels;
+        assert_eq!(labels[9 * 9], "ㄗ");
+        assert_eq!(labels[3 * 9 + 1], "ㄏ");
         assert_eq!(labels[17 * 9], "ㄣ");
         assert_eq!(labels[6 * 9], "ㄗ/ㄐ");
         assert_eq!(labels[7 * 9 + 3], "ㄞ");

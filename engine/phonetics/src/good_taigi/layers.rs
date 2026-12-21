@@ -3,8 +3,9 @@ use super::{checked, encode, legend, nearest, quick, shortcut, Output, Row, Stro
 
 pub(super) const OPEN: Row<'static> = ["1", "--", "3", "6", "2", "7", "9", "␣", "5"];
 pub(super) const STOP: Row<'static> = ["4", "--", "", "8", "", "", "9", "␣", ""];
-pub(super) const RING: Row<'static> =
-    ["-á", " ê", "--ah", "--á", " kā", "--ê", " m̄ sī", " ", " sī"];
+pub(super) const RING: Row<'static> = [
+    "-á", " ê", "--ah", "--á", " kā", "--ê", " m̄ sī", " teh", " sī",
+];
 
 pub(super) fn tones(s: &Stroke, stop: bool, second: bool) -> Row<'_> {
     let offset = usize::from(stop) * 18 + usize::from(second) * 9;
