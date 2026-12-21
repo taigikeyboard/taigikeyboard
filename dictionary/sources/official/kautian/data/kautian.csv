@@ -21956,6 +21956,7 @@ hū-lí,婦女,True,False,520,False,25,hū-lí,hu7li2,hu7li2,ㄏㄨ˫ㄌㄧˋ,,h
 hū-lír,婦女,False,False,67,False,25,hū-lír,hu7lir2,hu7lir2,ㄏㄨ˫ㄌㆨˋ,,hulir,hulir,ㄏㄨㄌㆨ,,hl,hl,ㄏㄌ,,True,False
 hū-lú,婦女,True,False,180,False,25,hū-lú,hu7lu2,hu7lu2,ㄏㄨ˫ㄌㄨˋ,,hulu,hulu,ㄏㄨㄌㄨ,,hl,hl,ㄏㄌ,,True,False
 bâ-á,媌仔,True,False,0,False,25,bâ-á,ba5a2,ba5a2,ㆠㄚˊㄚˋ,,baa,baa,ㆠㄚㄚ,,ba,ba,ㆠㄚ,,True,False
+bâ-thâu,媌頭,True,False,0,False,25,bâ-thâu,ba5thau5,ba5thau5,ㆠㄚˊㄊㄠˊ,,bathau,bathau,ㆠㄚㄊㄠ,,bth,bth,ㆠㄊ,,True,False
 hûn-lâng,媒人,True,False,128,False,25,hûn-lâng,hun5lang5,hun5lang5,ㄏㄨㄣˊㄌㄤˊ,,hunlang,hunlang,ㄏㄨㄣㄌㄤ,,hl,hl,ㄏㄌ,,True,False
 muî-kài,媒介,True,False,0,False,25,mûi-kài,mui5kai3,mui5kai3,ㄇㄨㄧˊㄍㄞ˪,,muikai,muikai,ㄇㄨㄧㄍㄞ,,mk,mk,ㄇㄍ,,True,False
 suí-miā,媠命,True,False,0,False,25,súi-miā,sui2mia7,sui2mia7,ㄙㄨㄧˋㄇㄧㄚ˫,,suimia,suimia,ㄙㄨㄧㄇㄧㄚ,,sm,sm,ㄙㄇ,,True,False
@@ -30787,6 +30788,7 @@ lāu-khì,老去,False,False,568,False,25,lāu-khì,lau7khi3,lau7khi3,ㄌㄠ˫�
 lāu-khìr,老去,True,False,0,False,25,lāu-khìr,lau7khir3,lau7khir3,ㄌㄠ˫ㄎㆨ˪,,laukhir,laukhir,ㄌㄠㄎㆨ,,lkh,lkh,ㄌㄎ,,True,False
 lāu-khù,老去,False,False,132,False,25,lāu-khù,lau7khu3,lau7khu3,ㄌㄠ˫ㄎㄨ˪,,laukhu,laukhu,ㄌㄠㄎㄨ,,lkh,lkh,ㄌㄎ,,True,False
 lāu-miā,老命,True,False,0,False,25,lāu-miā,lau7mia7,lau7mia7,ㄌㄠ˫ㄇㄧㄚ˫,,laumia,laumia,ㄌㄠㄇㄧㄚ,,lm,lm,ㄌㄇ,,True,False
+lāu-tshang,老娼,True,False,0,False,25,lāu-chhang,lau7tshang1,lau7chhang1,ㄌㄠ˫ㄘㄤ,,lautshang,lauchhang,ㄌㄠㄘㄤ,,ltsh,lchh,ㄌㄘ,,True,False
 lāu-sir,老師,True,False,67,False,25,lāu-sir,lau7sir1,lau7sir1,ㄌㄠ˫ㄙㆨ,,lausir,lausir,ㄌㄠㄙㆨ,,ls,ls,ㄌㄙ,,True,False
 lǎu-sir,老師,True,False,0,False,25,lǎu-sir,lau6sir1,lau6sir1,ㄌㄠˇㄙㆨ,,lausir,lausir,ㄌㄠㄙㆨ,,ls,ls,ㄌㄙ,,True,False
 lǎu-su,老師,False,False,700,False,25,lǎu-su,lau6su1,lau6su1,ㄌㄠˇㄙㄨ,,lausu,lausu,ㄌㄠㄙㄨ,,ls,ls,ㄌㄙ,,True,False
@@ -41192,6 +41194,7 @@ hái-tu-á,海豬仔,True,False,132,False,16,hái-tu-á,hai2tu1a2,hai2tu1a2,ㄏ�
 hái-lîng-ông,海龍王,True,False,0,False,16,hái-lêng-ông,hai2ling5ong5,hai2leng5ong5,ㄏㄞˋㄌㄧㄥˊㆲˊ,,hailingong,hailengong,ㄏㄞㄌㄧㄥㆲ,,hlo,hlo,ㄏㄌㆲ,,True,False
 siau-ki-huē,消基會,True,False,0,False,16,siau-ki-hōe,siau1ki1hue7,siau1ki1hoe7,ㄒㄧㄠㄍㄧㄏㄨㆤ˫,,siaukihue,siaukihoe,ㄒㄧㄠㄍㄧㄏㄨㆤ,,skh,skh,ㄒㄍㄏ,,True,False
 siau-huì-tsiá,消費者,True,False,0,False,16,siau-hùi-chiá,siau1hui3tsia2,siau1hui3chia2,ㄒㄧㄠㄏㄨㄧ˪ㄐㄧㄚˋ,,siauhuitsia,siauhuichia,ㄒㄧㄠㄏㄨㄧㄐㄧㄚ,,shts,shch,ㄒㄏㄐ,,True,False
+siau-hông-tshia,消防車,True,False,0,False,16,siau-hông-chhia,siau1hong5tshia1,siau1hong5chhia1,ㄒㄧㄠㄏㆲˊㄑㄧㄚ,,siauhongtshia,siauhongchhia,ㄒㄧㄠㄏㆲㄑㄧㄚ,,shtsh,shchh,ㄒㄏㄑ,,True,False
 siau-hông-tuī,消防隊,True,False,0,False,16,siau-hông-tūi,siau1hong5tui7,siau1hong5tui7,ㄒㄧㄠㄏㆲˊㄉㄨㄧ˫,,siauhongtui,siauhongtui,ㄒㄧㄠㄏㆲㄉㄨㄧ,,sht,sht,ㄒㄏㄉ,,True,False
 âm-khang-ku,涵空龜,True,False,0,False,16,âm-khang-ku,am5khang1ku1,am5khang1ku1,ㆰˊㄎㄤㄍㄨ,,amkhangku,amkhangku,ㆰㄎㄤㄍㄨ,,akhk,akhk,ㆰㄎㄍ,,True,False
 tām-tsuí-khu,淡水區,True,False,0,False,16,tām-chúi-khu,tam7tsui2khu1,tam7chui2khu1,ㄉㆰ˫ㄗㄨㄧˋㄎㄨ,,tamtsuikhu,tamchuikhu,ㄉㆰㄗㄨㄧㄎㄨ,,ttskh,tchkh,ㄉㄗㄎ,,True,False
@@ -46731,6 +46734,7 @@ hái-tir-á-siû,海豬仔泅,False,False,67,False,12,hái-tir-á-siû,hai2tir1a
 hái-tu-á-siû,海豬仔泅,True,False,132,False,12,hái-tu-á-siû,hai2tu1a2siu5,hai2tu1a2siu5,ㄏㄞˋㄉㄨㄚˋㄒㄧㄨˊ,,haituasiu,haituasiu,ㄏㄞㄉㄨㄚㄒㄧㄨ,,htas,htas,ㄏㄉㄚㄒ,,True,False
 siau-tsai-kái-eh,消災解厄,True,False,0,False,12,siau-chai-kái-eh,siau1tsai1kai2eh4,siau1chai1kai2eh4,ㄒㄧㄠㄗㄞㄍㄞˋㆤㆷ,,siautsaikaieh,siauchaikaieh,ㄒㄧㄠㄗㄞㄍㄞㆤㆷ,,stske,schke,ㄒㄗㄍㆤ,,True,False
 siau-sán-lo̍h-bah,消瘦落肉,True,False,0,False,12,siau-sán-lo̍h-bah,siau1san2loh8bah4,siau1san2loh8bah4,ㄒㄧㄠㄙㄢˋㄌㄛㆷ̇ㆠㄚㆷ,,siausanlohbah,siausanlohbah,ㄒㄧㄠㄙㄢㄌㄛㆷㆠㄚㆷ,,sslb,sslb,ㄒㄙㄌㆠ,,True,False
+siau-hông-tsoo-tshia,消防組車,True,False,0,False,12,siau-hông-cho͘-chhia,siau1hong5tsoo1tshia1,siau1hong5choo1chhia1,ㄒㄧㄠㄏㆲˊㄗㆦㄑㄧㄚ,,siauhongtsootshia,siauhongchoochhia,ㄒㄧㄠㄏㆲㄗㆦㄑㄧㄚ,,shtstsh,shchchh,ㄒㄏㄗㄑ,,True,False
 liâng-tîng-á-kha,涼亭仔跤,True,False,0,False,12,liâng-têng-á-kha,liang5ting5a2kha1,liang5teng5a2kha1,ㄌㄧㄤˊㄉㄧㄥˊㄚˋㄎㄚ,,liangtingakha,liangtengakha,ㄌㄧㄤㄉㄧㄥㄚㄎㄚ,,ltakh,ltakh,ㄌㄉㄚㄎ,,True,False
 lîng-tîng-á-kha,涼亭仔跤,True,False,0,False,12,lêng-têng-á-kha,ling5ting5a2kha1,leng5teng5a2kha1,ㄌㄧㄥˊㄉㄧㄥˊㄚˋㄎㄚ,,lingtingakha,lengtengakha,ㄌㄧㄥㄉㄧㄥㄚㄎㄚ,,ltakh,ltakh,ㄌㄉㄚㄎ,,True,False
 liâng-tsuí-tsu-á,涼水珠仔,True,False,0,False,12,liâng-chúi-chu-á,liang5tsui2tsu1a2,liang5chui2chu1a2,ㄌㄧㄤˊㄗㄨㄧˋㄗㄨㄚˋ,,liangtsuitsua,liangchuichua,ㄌㄧㄤㄗㄨㄧㄗㄨㄚ,,ltstsa,lchcha,ㄌㄗㄗㄚ,,True,False
