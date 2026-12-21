@@ -126,8 +126,9 @@ impl ComposingKeyBindings {
 
     /// The action `event` is bound to, if any, on either field. Linear over
     /// the roster: fourteen fields, and a chord-keyed map would need the
-    /// duplicate handling twice.
-    pub(crate) fn action_for(
+    /// duplicate handling twice. Public for the web page, which must not
+    /// rewrite a chord the user recorded (`taigi-web` `key_down`).
+    pub fn action_for(
         &self,
         event: &KeyEventSnapshot,
         platform: DesktopPlatform,
