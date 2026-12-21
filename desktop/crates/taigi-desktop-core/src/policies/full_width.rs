@@ -62,8 +62,9 @@ const HOST_CHORD_KEYS: [char; 1] = ['~'];
 /// Ctrl+1 types `！` as Ctrl+Shift+1 does. Their bare marks stay half width
 /// (digits are tones, the hyphen separates syllables); `;` keeps `；`. Read
 /// by the web page only (see the module doc).
-const BARE_SHIFTED_CHORD_KEYS: [char; 13] =
-    ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '/', '-', '='];
+const BARE_SHIFTED_CHORD_KEYS: [char; 13] = [
+    '1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '/', '-', '=',
+];
 
 /// Whether `text` is a bare key whose TPS punctuation chord types its Shift
 /// layer's mark ([`BARE_SHIFTED_CHORD_KEYS`]).
