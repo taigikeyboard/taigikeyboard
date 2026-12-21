@@ -41301,7 +41301,7 @@ tín動,tín-tāng,False,False,0,False,25,tín-tāng,tin2tang7,tin2tang7,ㄉㄧ�
 媌仔,bâ-á,True,False,0,False,25,bâ-á,ba5a2,ba5a2,ㆠㄚˊㄚˋ,,baa,baa,ㆠㄚㄚ,,ba,ba,ㆠㄚ,,True,False,False,False,False,True,False,False,False,False,False,False,False
 媌母,bâ-bó,False,False,0,False,25,bâ-bó,ba5bo2,ba5bo2,ㆠㄚˊㆠㄛˋ,,babo,babo,ㆠㄚㆠㄛ,,bb,bb,ㆠㆠ,,False,False,False,False,False,True,False,False,False,False,False,False,False
 媌片,bâ-phiánn,False,False,0,False,25,bâ-phiáⁿ,ba5phiann2,ba5phiann2,ㆠㄚˊㄆㄧㆩˋ,,baphiann,baphiann,ㆠㄚㄆㄧㆩ,,bph,bph,ㆠㄆ,,False,False,False,False,False,False,True,False,False,False,False,False,False
-媌頭,bâ-thâu,False,False,0,False,25,bâ-thâu,ba5thau5,ba5thau5,ㆠㄚˊㄊㄠˊ,,bathau,bathau,ㆠㄚㄊㄠ,,bth,bth,ㆠㄊ,,False,False,False,False,False,True,True,False,False,False,False,False,False
+媌頭,bâ-thâu,True,False,0,False,25,bâ-thâu,ba5thau5,ba5thau5,ㆠㄚˊㄊㄠˊ,,bathau,bathau,ㆠㄚㄊㄠ,,bth,bth,ㆠㄊ,,True,False,False,False,False,True,True,False,False,False,False,False,False
 媒人,hûn-lâng,True,False,128,False,25,hûn-lâng,hun5lang5,hun5lang5,ㄏㄨㄣˊㄌㄤˊ,,hunlang,hunlang,ㄏㄨㄣㄌㄤ,,hl,hl,ㄏㄌ,,True,False,False,False,False,False,False,False,False,False,False,False,False
 媒介,muî-kài,True,False,0,False,25,mûi-kài,mui5kai3,mui5kai3,ㄇㄨㄧˊㄍㄞ˪,,muikai,muikai,ㄇㄨㄧㄍㄞ,,mk,mk,ㄇㄍ,,True,False,False,False,False,True,False,False,False,False,False,False,False
 媒婆,muê-pô,False,False,0,False,25,môe-pô,mue5po5,moe5po5,ㄇㄨㆤˊㄅㄛˊ,,muepo,moepo,ㄇㄨㆤㄅㄛ,,mp,mp,ㄇㄅ,,False,False,False,False,False,True,False,False,False,False,False,False,False
@@ -77239,7 +77239,7 @@ tín動,tín-tāng,False,False,0,False,25,tín-tāng,tin2tang7,tin2tang7,ㄉㄧ�
 老奸,lāu-kan,False,False,0,False,25,lāu-kan,lau7kan1,lau7kan1,ㄌㄠ˫ㄍㄢ,,laukan,laukan,ㄌㄠㄍㄢ,,lk,lk,ㄌㄍ,,False,False,False,False,False,False,True,False,False,False,False,False,False
 老妝,lāu-tsong,False,False,0,False,25,lāu-chong,lau7tsong1,lau7chong1,ㄌㄠ˫ㄗㆲ,,lautsong,lauchong,ㄌㄠㄗㆲ,,lts,lch,ㄌㄗ,,False,False,True,False,False,False,False,False,False,False,False,False,False
 老娘,lāu-niû,False,False,0,False,25,lāu-niû,lau7niu5,lau7niu5,ㄌㄠ˫ㄋㄧㄨˊ,,launiu,launiu,ㄌㄠㄋㄧㄨ,,ln,ln,ㄌㄋ,,False,False,False,False,False,False,True,False,False,False,False,False,False
-老娼,lāu-tshang,False,False,0,False,25,lāu-chhang,lau7tshang1,lau7chhang1,ㄌㄠ˫ㄘㄤ,,lautshang,lauchhang,ㄌㄠㄘㄤ,,ltsh,lchh,ㄌㄘ,,False,False,False,False,False,True,True,False,False,False,False,False,False
+老娼,lāu-tshang,True,False,0,False,25,lāu-chhang,lau7tshang1,lau7chhang1,ㄌㄠ˫ㄘㄤ,,lautshang,lauchhang,ㄌㄠㄘㄤ,,ltsh,lchh,ㄌㄘ,,True,False,False,False,False,True,True,False,False,False,False,False,False
 老婆,láu-phó,False,False,0,False,25,láu-phó,lau2pho2,lau2pho2,ㄌㄠˋㄆㄛˋ,,laupho,laupho,ㄌㄠㄆㄛ,,lph,lph,ㄌㄆ,,False,False,False,False,False,False,True,False,False,False,False,False,False
 老婆,lāu-pô,False,False,0,False,25,lāu-pô,lau7po5,lau7po5,ㄌㄠ˫ㄅㄛˊ,,laupo,laupo,ㄌㄠㄅㄛ,,lp,lp,ㄌㄅ,,False,False,False,False,False,True,True,False,False,False,False,False,False
 老婊,lāu-piáu,False,False,0,False,25,lāu-piáu,lau7piau2,lau7piau2,ㄌㄠ˫ㄅㄧㄠˋ,,laupiau,laupiau,ㄌㄠㄅㄧㄠ,,lp,lp,ㄌㄅ,,False,False,False,False,False,True,True,False,False,False,False,False,False
@@ -120247,7 +120247,7 @@ tàu跤手,tàu-kha-tshiú,False,False,0,False,16,tàu-kha-chhiú,tau3kha1tshiu2
 消防組,siau-hông-tsoo,False,False,0,False,16,siau-hông-cho͘,siau1hong5tsoo1,siau1hong5choo1,ㄒㄧㄠㄏㆲˊㄗㆦ,,siauhongtsoo,siauhongchoo,ㄒㄧㄠㄏㆲㄗㆦ,,shts,shch,ㄒㄏㄗ,,False,False,False,False,False,False,True,False,False,False,False,False,False
 消防罐,siau-hông-kuàn,False,False,0,False,16,siau-hông-koàn,siau1hong5kuan3,siau1hong5koan3,ㄒㄧㄠㄏㆲˊㄍㄨㄢ˪,,siauhongkuan,siauhongkoan,ㄒㄧㄠㄏㆲㄍㄨㄢ,,shk,shk,ㄒㄏㄍ,,False,False,False,True,False,False,False,False,False,False,False,False,False
 消防署,siau-hông-sú,False,False,0,False,16,siau-hông-sú,siau1hong5su2,siau1hong5su2,ㄒㄧㄠㄏㆲˊㄙㄨˋ,,siauhongsu,siauhongsu,ㄒㄧㄠㄏㆲㄙㄨ,,shs,shs,ㄒㄏㄙ,,False,False,False,True,False,False,False,False,False,False,False,False,False
-消防車,siau-hông-tshia,False,False,0,False,16,siau-hông-chhia,siau1hong5tshia1,siau1hong5chhia1,ㄒㄧㄠㄏㆲˊㄑㄧㄚ,,siauhongtshia,siauhongchhia,ㄒㄧㄠㄏㆲㄑㄧㄚ,,shtsh,shchh,ㄒㄏㄑ,,False,False,False,False,False,True,False,False,False,False,False,False,False
+消防車,siau-hông-tshia,True,False,0,False,16,siau-hông-chhia,siau1hong5tshia1,siau1hong5chhia1,ㄒㄧㄠㄏㆲˊㄑㄧㄚ,,siauhongtshia,siauhongchhia,ㄒㄧㄠㄏㆲㄑㄧㄚ,,shtsh,shchh,ㄒㄏㄑ,,True,False,False,False,False,True,False,False,False,False,False,False,False
 消防隊,siau-hông-tuī,True,False,0,False,16,siau-hông-tūi,siau1hong5tui7,siau1hong5tui7,ㄒㄧㄠㄏㆲˊㄉㄨㄧ˫,,siauhongtui,siauhongtui,ㄒㄧㄠㄏㆲㄉㄨㄧ,,sht,sht,ㄒㄏㄉ,,True,False,False,False,False,False,False,False,False,False,False,False,False
 消食丹,siau-si̍t-tan,False,False,0,False,16,siau-si̍t-tan,siau1sit8tan1,siau1sit8tan1,ㄒㄧㄠㄒㄧㆵ̇ㄉㄢ,,siausittan,siausittan,ㄒㄧㄠㄒㄧㆵㄉㄢ,,sst,sst,ㄒㄒㄉ,,False,False,False,False,False,False,True,False,False,False,False,False,False
 涉出來,sia̍p-tshut-lâi,False,False,0,False,16,sia̍p-chhut-lâi,siap8tshut4lai5,siap8chhut4lai5,ㄒㄧㄚㆴ̇ㄘㄨㆵㄌㄞˊ,,siaptshutlai,siapchhutlai,ㄒㄧㄚㆴㄘㄨㆵㄌㄞ,,stshl,schhl,ㄒㄘㄌ,,False,False,False,False,False,True,False,False,False,False,False,False,False
@@ -146991,6 +146991,7 @@ si-lí-khóng 筅,si-lí-khóng-tshíng,False,False,0,False,12,si-lí-khóng-chh
 消費權益,siau-huì-khuân-ik,False,False,0,False,12,siau-hùi-khoân-ek,siau1hui3khuan5ik4,siau1hui3khoan5ek4,ㄒㄧㄠㄏㄨㄧ˪ㄎㄨㄢˊㄧㆻ,,siauhuikhuanik,siauhuikhoanek,ㄒㄧㄠㄏㄨㄧㄎㄨㄢㄧㆻ,,shkhi,shkhe,ㄒㄏㄎㄧ,,False,False,False,False,False,False,False,False,True,False,False,False,False
 消費權益,siau-huì-kuân-ik,False,False,0,False,12,siau-hùi-koân-ek,siau1hui3kuan5ik4,siau1hui3koan5ek4,ㄒㄧㄠㄏㄨㄧ˪ㄍㄨㄢˊㄧㆻ,,siauhuikuanik,siauhuikoanek,ㄒㄧㄠㄏㄨㄧㄍㄨㄢㄧㆻ,,shki,shke,ㄒㄏㄍㄧ,,False,False,False,False,False,False,False,False,True,False,False,False,False
 消費行為,siau-huì-hîng-uî,False,False,0,False,12,siau-hùi-hêng-ûi,siau1hui3hing5ui5,siau1hui3heng5ui5,ㄒㄧㄠㄏㄨㄧ˪ㄏㄧㄥˊㄨㄧˊ,,siauhuihingui,siauhuihengui,ㄒㄧㄠㄏㄨㄧㄏㄧㄥㄨㄧ,,shhu,shhu,ㄒㄏㄏㄨ,,False,False,False,False,False,False,False,False,True,False,False,False,False
+消防組車,siau-hông-tsoo-tshia,True,False,0,False,12,siau-hông-cho͘-chhia,siau1hong5tsoo1tshia1,siau1hong5choo1chhia1,ㄒㄧㄠㄏㆲˊㄗㆦㄑㄧㄚ,,siauhongtsootshia,siauhongchoochhia,ㄒㄧㄠㄏㆲㄗㆦㄑㄧㄚ,,shtstsh,shchchh,ㄒㄏㄗㄑ,,True,False,False,False,False,False,False,False,False,False,False,False,False
 消防隊員,siau-hông-tuī-uân,False,False,0,False,12,siau-hông-tūi-oân,siau1hong5tui7uan5,siau1hong5tui7oan5,ㄒㄧㄠㄏㆲˊㄉㄨㄧ˫ㄨㄢˊ,,siauhongtuiuan,siauhongtuioan,ㄒㄧㄠㄏㆲㄉㄨㄧㄨㄢ,,shtu,shto,ㄒㄏㄉㄨ,,False,False,False,True,False,False,False,False,False,False,False,False,False
 消骨落肉,siau-kut-lo̍h-bah,False,False,0,False,12,siau-kut-lo̍h-bah,siau1kut4loh8bah4,siau1kut4loh8bah4,ㄒㄧㄠㄍㄨㆵㄌㄛㆷ̇ㆠㄚㆷ,,siaukutlohbah,siaukutlohbah,ㄒㄧㄠㄍㄨㆵㄌㄛㆷㆠㄚㆷ,,sklb,sklb,ㄒㄍㄌㆠ,,False,False,False,False,False,False,True,False,False,False,False,False,False
 液晶螢幕,ik-tsing-îng-bōo,False,False,0,False,12,ek-cheng-êng-bō͘,ik4tsing1ing5boo7,ek4cheng1eng5boo7,ㄧㆻㄐㄧㄥㄧㄥˊㆠㆦ˫,,iktsingingboo,ekchengengboo,ㄧㆻㄐㄧㄥㄧㄥㆠㆦ,,itsib,echeb,ㄧㄐㄧㆠ,,False,False,False,True,False,False,False,False,False,False,False,False,False
