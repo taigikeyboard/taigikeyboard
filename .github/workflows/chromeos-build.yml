@@ -58,7 +58,7 @@ jobs:
       # Only what `make -C web chromeos` runs (web/Makefile `build`): protoc for
       # engine/protos/build.rs, wasm-bindgen, binaryen's wasm-opt, zig for the
       # SQLite wasm objects. Versions are mise.toml's, as in web.yml.
-      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
           version: 2026.11.2
           install_args: protoc github:wasm-bindgen/wasm-bindgen github:WebAssembly/binaryen zig
