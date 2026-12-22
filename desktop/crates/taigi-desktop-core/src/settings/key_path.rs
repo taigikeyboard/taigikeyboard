@@ -47,6 +47,8 @@ pub fn key_path_settings() -> Vec<KeyPathSetting> {
         keys::IS_HANJI_FIRST,
         keys::OUTPUT_BOTH_SCRIPTS,
         keys::IS_AUTO_SPACE_ENABLED,
+        keys::IS_HAN_LO_AUTO_SPACE_ENABLED,
+        keys::IS_HAN_LO_IN_WORD_HYPHEN_ENABLED,
         keys::IS_CANDIDATE_WINDOW_ENABLED,
         keys::IS_LITERAL_ROMAN_CANDIDATE_ENABLED,
         keys::IS_NASAL_MARKER_UPPERCASE_ENABLED,
