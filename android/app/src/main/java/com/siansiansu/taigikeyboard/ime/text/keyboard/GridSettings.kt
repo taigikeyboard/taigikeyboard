@@ -4,6 +4,7 @@ package com.siansiansu.taigikeyboard.ime.text.keyboard
 
 import com.siansiansu.taigikeyboard.engine.RustEngineBridge
 import com.siansiansu.taigikeyboard.engine.goodTaigi
+import com.siansiansu.taigikeyboard.engine.proto.GoodTaigiPage
 import com.siansiansu.taigikeyboard.engine.proto.GoodTaigiStroke
 import com.siansiansu.taigikeyboard.ime.settings.GoodTaigiLayoutSelection
 import com.siansiansu.taigikeyboard.ime.text.layout.GoodTaigiSlotBank
@@ -75,21 +76,23 @@ internal class GridSettings(
 
     /** The engine request these settings make, asking for the grid's legends until a key is set. */
     fun request(
+        page: GoodTaigiPage,
         mode: String,
         raw: String,
-        hanji: Boolean,
+        isFullWidth: Boolean,
         left: Boolean,
     ): GoodTaigiStroke =
         GoodTaigiStroke
             .newBuilder()
             .setKey(-1)
+            .setPage(page)
             .setRaw(raw)
             .setMode(mode)
             .setDialect(flags[2] == '1')
             .setKeepEn(flags[3] == '0')
             .setLetters(hasLetters)
             .setLeft(left)
-            .setHanji(hanji)
+            .setHanji(isFullWidth)
             .setHideTriples(flags[5] == '0')
             .setTriangle(flags[6] == '1')
             .setDirectNg(flags[7] == '1')

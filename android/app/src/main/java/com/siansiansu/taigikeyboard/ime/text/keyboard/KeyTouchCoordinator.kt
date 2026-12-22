@@ -425,7 +425,7 @@ class KeyTouchCoordinator(
     ): KeyBounds? = bounds.firstOrNull { it.hit.contains(x, y) }
 
     companion object {
-        private const val DELETE_REPEAT_INITIAL_DELAY_MS = 500L
-        private const val DELETE_REPEAT_INTERVAL_MS = 50L
+        internal const val DELETE_REPEAT_INITIAL_DELAY_MS = 500L
+        internal const val DELETE_REPEAT_INTERVAL_MS = 50L
     }
 }

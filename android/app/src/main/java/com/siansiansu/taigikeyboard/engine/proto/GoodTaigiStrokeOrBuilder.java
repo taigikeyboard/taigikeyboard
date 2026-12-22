@@ -143,6 +143,10 @@ public interface GoodTaigiStrokeOrBuilder extends
       getShortcutsBytes(int index);
 
   /**
+   * <pre>
+   * full-width punctuation
+   * </pre>
+   *
    * <code>bool hanji = 11;</code>
    * @return The hanji.
    */
@@ -290,4 +294,15 @@ public interface GoodTaigiStrokeOrBuilder extends
    */
   com.google.protobuf.ByteString
       getRingBytes(int index);
+
+  /**
+   * <code>.taigi.engine.GoodTaigiPage page = 21;</code>
+   * @return The enum numeric value on the wire for page.
+   */
+  int getPageValue();
+  /**
+   * <code>.taigi.engine.GoodTaigiPage page = 21;</code>
+   * @return The page.
+   */
+  com.siansiansu.taigikeyboard.engine.proto.GoodTaigiPage getPage();
 }

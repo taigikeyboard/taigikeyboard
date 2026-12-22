@@ -4,7 +4,10 @@ import SwiftUI
 struct GoodTaigiGrid: View {
     let parent: TaigiKeyboardView
     let mode: InputMode
-    let hanji: Bool
+    let page: Taigi_Engine_GoodTaigiPage
+    /// The width of the other layouts' punctuation, not the lead script: 文/A flips only the width
+    /// where each candidate carries both scripts, and TPS is always full-width.
+    let isFullWidth: Bool
     let left: Bool
     let suggestions: [AutocompleteSuggestion]
     @State private var choosing = false
@@ -16,6 +19,10 @@ struct GoodTaigiGrid: View {
     @State private var caretFromEnd = 0
     @State private var tracking = false
     @State private var holdTimer: Task<Void, Never>?
+    /// The hold of Delete or of the emoji key.
+    @State private var keyHold: Task<Void, Never>?
+    /// The held key has already acted, so its release does nothing more.
+    @State private var hasActedOnHold = false
     @AppStorage("gridDigits", store: SharedSettings.sharedUserDefaults) private var digits = false
     @AppStorage("gridWheel", store: SharedSettings.sharedUserDefaults) private var wheel = true
     @AppStorage("gridToneRing", store: SharedSettings.sharedUserDefaults) private var toneRing = false
@@ -50,17 +57,18 @@ struct GoodTaigiGrid: View {
         parent.composingManager.rawInput
     }
 
-    /// Whether 文/A could flip anything: not under Romanization Only or TPS, where the other layouts drop the key.
+    /// Whether 文/A could flip anything: not under Romanization Only, TPS or English, where the other layouts drop the key.
     private var isScriptToggleAvailable: Bool {
-        parent.keyboardContext.candidateDisplayMode.allowsSwapToggle && mode != .tps
+        parent.keyboardContext.candidateDisplayMode.allowsSwapToggle && mode != .tps && mode != .english
     }
 
     private func request(_ key: Int) -> Taigi_Engine_GoodTaigiStroke {
         var s = Taigi_Engine_GoodTaigiStroke()
         s.key = Int32(key)
+        s.page = page
         s.raw = raw
         s.mode = mode.rawValue
-        s.hanji = hanji
+        s.hanji = isFullWidth
         s.left = left
         s.dialect = dialect
         s.keepEn = !convert
@@ -92,15 +100,17 @@ struct GoodTaigiGrid: View {
             let h = proxy.size.height / 4
             ZStack(alignment: .topLeading) {
                 ForEach(0 ..< 20, id: \.self) { i in
-                    let k = key(i)
-                    if labels.count == 180 {
-                        cell(k, Array(labels[k * 9 ..< k * 9 + 9]), look: look, w: w, h: h)
+                    let k = GoodTaigiKeys.key(at: i, left: left)
+                    // The space key covers the place of 文/A too on the English page.
+                    let isJoinedSpace = page == .english && k == GoodTaigiKeys.space
+                    if labels.count == 180, GoodTaigiKeys.key(k, on: page) == k {
+                        cell(k, Array(labels[k * 9 ..< k * 9 + 9]), look: look, w: w, h: isJoinedSpace ? 2 * h : h)
                             .overlay {
-                                if k == 0 && letters || k == 5 && digits {
+                                if page == .taigi, k == 0 && letters || k == 5 && digits {
                                     RoundedRectangle(cornerRadius: look.keyCornerRadius).fill(Color.blue.opacity(0.09))
                                 }
                             }
-                            .position(x: (CGFloat(i % 5) + 0.5) * w, y: (CGFloat(i / 5) + 0.5) * h)
+                            .position(x: (CGFloat(i % 5) + 0.5) * w, y: (CGFloat(i / 5) + (isJoinedSpace ? 0 : 0.5)) * h)
                     }
                 }
                 if touching, choosing {
@@ -141,6 +151,7 @@ struct GoodTaigiGrid: View {
             }
         }
         .onChange(of: mode) { _, _ in resetContact(); finishMark(false); clear() }
+        .onChange(of: page) { _, _ in resetContact(); finishMark(false); clear() }
         .onDisappear { resetContact(); finishMark(false) }
     }
 
@@ -206,6 +217,8 @@ struct GoodTaigiGrid: View {
         pageTurn = nil
         holdTimer?.cancel()
         holdTimer = nil
+        keyHold?.cancel()
+        keyHold = nil
         tracking = false
         touching = false
         stroke = nil
@@ -242,8 +255,56 @@ struct GoodTaigiGrid: View {
             .animation(.easeOut(duration: 0.1), value: picked)
     }
 
-    private func key(_ i: Int) -> Int {
-        left && (i % 5 == 0 || i % 5 == 4) ? i / 5 * 5 + 4 - i % 5 : i
+    /// Deletes again and again while Delete is held, at KeyboardKit's own pace
+    /// (`GestureButtonDefaults.repeatDelay`, `GestureButtonTimer`), as on the other layouts.
+    private func startDeleteRepeat() {
+        keyHold?.cancel()
+        let generation = parent.composingManager.currentGeneration
+        var delete = Taigi_Engine_GoodTaigiResult()
+        delete.action = "delete"
+        keyHold = Task { @MainActor in
+            var delay: UInt64 = 500_000_000
+            while true {
+                do { try await Task.sleep(nanoseconds: delay) } catch { return }
+                // The generation changes with the input field: a hold never deletes in the next one.
+                guard !Task.isCancelled, parent.composingManager.currentGeneration == generation else { return }
+                hasActedOnHold = true
+                apply(delete)
+                delay = 100_000_000
+            }
+        }
+    }
+
+    /// Switches to the next keyboard once the emoji key is held: the grid has no globe key. A finger
+    /// that has moved off the tap is no hold.
+    private func startKeyboardSwitch() {
+        keyHold?.cancel()
+        keyHold = Task { @MainActor in
+            do { try await Task.sleep(nanoseconds: 500_000_000) } catch { return }
+            guard !Task.isCancelled, let path = stroke?.path, path.suffix(3).dropLast().allSatisfy({ abs($0) < 18 }) else { return }
+            hasActedOnHold = true
+            // As before a script switch: leaving the keyboard resets the composition.
+            (parent.services.actionHandler as? ActionHandler)?.commitCompositionForSpaceFlick()
+            parent.onNextKeyboard()
+        }
+    }
+
+    /// Turns to another keyboard page. KeyboardKit's action does it on press, and a stroke only has
+    /// a release to send.
+    private func show(_ type: Keyboard.KeyboardType) {
+        parent.keyboardContext.keyboardType = type
+    }
+
+    /// Switches the script and shows its letters. The composition is the old script's: it is
+    /// committed first, as before a space-bar flick, or the mode change would drop it.
+    private func showLetters(in newMode: InputMode, _ handler: ActionHandler) {
+        if newMode != mode {
+            handler.commitCompositionForSpaceFlick()
+            parent.switchInputMode(to: newMode)
+        }
+        if page == .number {
+            show(.alphabetic)
+        }
     }
 
     /// Shift, Delete, the page switches and Return take the theme's special-key fill.
@@ -299,7 +360,8 @@ struct GoodTaigiGrid: View {
     private func update(_ samples: [GoodTaigiTouch], _ w: CGFloat, _ h: CGFloat, _ ended: Bool) {
         guard w > 0, h > 0, let value = samples.last else { return }
         func index(_ p: CGPoint) -> Int {
-            key(min(3, max(0, Int(p.y / h))) * 5 + min(4, max(0, Int(p.x / w))))
+            let i = min(3, max(0, Int(p.y / h))) * 5 + min(4, max(0, Int(p.x / w)))
+            return GoodTaigiKeys.key(GoodTaigiKeys.key(at: i, left: left), on: page)
         }
         if stroke == nil {
             start = value.time
@@ -316,6 +378,12 @@ struct GoodTaigiGrid: View {
                 s.previous = endpoint
             }
             stroke = s
+            hasActedOnHold = false
+            if k == 4 {
+                startDeleteRepeat()
+            } else if k == 15 {
+                startKeyboardSwitch()
+            }
         }
         guard var s = stroke else { return }
         for sample in samples {
@@ -323,7 +391,7 @@ struct GoodTaigiGrid: View {
                        Int32(sample.time.timeIntervalSince(start) * 1000)]
         }
         stroke = s
-        let onset = ((1 ... 3).contains(s.key) || s.key == 6) && s.previous.isEmpty
+        let onset = page == .taigi && ((1 ... 3).contains(s.key) || s.key == 6) && s.previous.isEmpty
         if !ended, onset || s.path.count == 3 {
             holdTimer?.cancel()
             let delay: Int32 = onset ? 125 : (s.key == 14 ? 300 : 350)
@@ -341,7 +409,7 @@ struct GoodTaigiGrid: View {
                     if held.action == "choose", raw == sample.raw {
                         aim(value, w, h)
                     }
-                    preview = sample.key == 14 ? "" : held.preview
+                    preview = held.preview
                 }
             }
         }
@@ -392,14 +460,14 @@ struct GoodTaigiGrid: View {
         }
         petals = result.labels
         picked = Int(result.picked)
-        preview = s.key == 14 ? "" : result.preview
+        preview = result.preview
         if ended {
             resetContact()
             last = value.time
             landing = index(value.location)
-            guard raw == s.raw else { return }
+            guard raw == s.raw, !hasActedOnHold else { return }
             let digit = s.key == 5 && s.digits && result.endpoint == "@double"
-            let mark = s.key == 18 && s.previous != "@mark" && s.marks.dropFirst(9).contains(where: { !$0.isEmpty })
+            let mark = page == .taigi && s.key == 18 && s.previous != "@mark" && s.marks.dropFirst(9).contains(where: { !$0.isEmpty })
             if digit || mark,
                value.time.timeIntervalSince(start) < 0.3,
                abs(value.translation.width) < w * 0.18, abs(value.translation.height) < h * 0.18
@@ -475,12 +543,12 @@ struct GoodTaigiGrid: View {
         }
         let before = raw
         switch r.action {
-        case "abc":
-            handler.commitCompositionForSpaceFlick()
-            SharedSettings.shared.inputMode = .english
-        case "numbers": handler.handle(.keyboardType(.numeric))
+        case "abc": showLetters(in: .english, handler)
+        case "taigi":
+            showLetters(in: mode == .english ? parent.settings.lastTaigiInputMode : mode, handler)
+        case "numbers": show(.numeric)
         case "shift": handler.handle(.shift(parent.keyboardContext.keyboardCase))
-        case "emoji": handler.handle(.keyboardType(.emojis))
+        case "emoji": show(.emojis)
         case "split":
             if let suffix = r.tokens.first, !suffix.isEmpty, before.hasSuffix(suffix) {
                 editBoundary(suffix, remove: false)
@@ -519,7 +587,7 @@ struct GoodTaigiGrid: View {
             } else {
                 handler.handle(.primary(.return))
             }
-        case "punctuation": handler.handle(.character(r.preview))
+        case "punctuation", "character": handler.handle(.character(r.preview))
         default:
             for token in r.tokens {
                 for c in token {

@@ -24,6 +24,8 @@ class GoodTaigiKeyLabelsTest {
             "tps two letters a side" to listOf("ㄗ/ㄐ", "ㆡ/ㆢ", "", "ㄙ/ㄒ", "", "ㄗ/ㄐ", "", "ㄘ/ㄑ", ""),
             "tps full" to listOf("ㄗ/ㄐ", "ㆡ/ㆢ", "ㄥ", "ㄙ/ㄒ", "ㄫ", "ㄗ/ㄐ", "ㆬ", "ㄘ/ㄑ", "ㆭ"),
             "phrases" to listOf("斷", "斷候選", "--bē", "--ah", " kā", "m̄ sī", " teh", " sī", " ê "),
+            "digit over its flicks" to listOf("8", "", "", "《》〈〉", "", "", "", "", ""),
+            "punctuation in one line" to listOf("。，？！-", "", "", "", "", "", "", "", ""),
             "tap only" to listOf("123", "", "", "", "", "", "", "", ""),
         )
 

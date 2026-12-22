@@ -37,7 +37,7 @@ enum SymbolCategory: CaseIterable {
 
 /// Symbol data for the symbol selection overlay
 enum SymbolData {
-    // MARK: - Tab 1: Full-width (14 rows x 6 cols)
+    // MARK: - Tab 1: Full-width (17 rows x 6 cols, the last one short)
 
     static let fullWidthRows: [[String]] = [
         ["，", "。", "！", "？", "；", "："],
@@ -54,6 +54,9 @@ enum SymbolData {
         ["⟪", "⟫", "⌈", "⌉", "⌊", "⌋"],
         ["←", "↑", "→", "↓", "⇐", "⇒"],
         ["⇑", "⇓", "⇔", "⇕", "⏎", "↵"],
+        ["※", "§", "†", "¶", "‰", "•"],
+        ["℃", "℉", "©", "®", "™", "±"],
+        ["≠", "≈", "∞", "√"],
     ]
 
     // MARK: - Tab 2: Half-width (8 rows x 6 cols)

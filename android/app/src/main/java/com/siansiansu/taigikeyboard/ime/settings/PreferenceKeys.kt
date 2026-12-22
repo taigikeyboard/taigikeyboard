@@ -54,6 +54,7 @@ object PreferenceKeys {
 
     // Keyboard settings
     val INPUT_MODE = stringPreferencesKey("keyboard__input_mode")
+    val LAST_TAIGI_INPUT_MODE = stringPreferencesKey("keyboard__last_taigi_input_mode")
     val IS_HANJI_FIRST = booleanPreferencesKey("keyboard__is_translate_swapped")
     val OUTPUT_BOTH_SCRIPTS = booleanPreferencesKey("keyboard__output_both_scripts")
 
