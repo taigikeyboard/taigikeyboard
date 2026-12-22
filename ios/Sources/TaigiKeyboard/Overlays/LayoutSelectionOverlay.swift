@@ -40,7 +40,6 @@ struct LayoutSelectionOverlay: View {
     private var contentView: some View {
         ScrollView(.vertical, showsIndicators: false) {
             VStack(alignment: .leading, spacing: 12) {
-                gridSection
                 if !customLayouts.isEmpty {
                     customLayoutSection
                 }
@@ -54,6 +53,7 @@ struct LayoutSelectionOverlay: View {
                         (.moe1, lang.string(.layoutMoe1Layout)),
                         (.moe2, lang.string(.layoutMoe2Layout)),
                     ],
+                    goodTaigiMode: previewInputMode,
                 )
 
                 // Taigi phonetic
@@ -62,6 +62,7 @@ struct LayoutSelectionOverlay: View {
                     layouts: [
                         (.tps, lang.string(.layoutTpsLayout)),
                     ],
+                    goodTaigiMode: .tps,
                 )
             }
             .padding(.top, 10)
@@ -80,26 +81,6 @@ struct LayoutSelectionOverlay: View {
     }
 
     // MARK: - Section
-
-    private var gridSection: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            KeyboardOverlaySectionHeader(title: lang.string(.layoutGoodTaigi)).padding(.horizontal, 12)
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 8) {
-                    ForEach([InputMode.tl, .poj, .tps], id: \.rawValue) { mode in
-                        LayoutCard(name: mode == .tps ? "ㄗ" : mode.rawValue.uppercased(),
-                                   isSelected: gridEnabled && SharedSettings.shared.inputMode == mode,
-                                   action: {
-                                       SharedSettings.shared.selectGoodTaigi(mode)
-                                       collapseSoon()
-                                   }) {
-                            GoodTaigiPreview(mode: mode)
-                        }
-                    }
-                }.padding(.horizontal, 12)
-            }
-        }
-    }
 
     private var customLayoutSection: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -127,6 +108,7 @@ struct LayoutSelectionOverlay: View {
     private func layoutSection(
         header: String,
         layouts: [(KeyboardLayoutType, String)],
+        goodTaigiMode: InputMode,
     ) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             KeyboardOverlaySectionHeader(title: header)
@@ -143,6 +125,14 @@ struct LayoutSelectionOverlay: View {
                             LayoutScreenshot(imageName: layoutType.previewImageName(for: previewInputMode), name: name)
                         }
                     }
+                    let name = lang.string(.layoutGoodTaigi)
+                    LayoutCard(
+                        name: name,
+                        isSelected: gridEnabled && SharedSettings.shared.inputMode == goodTaigiMode,
+                        action: { selectGoodTaigi(goodTaigiMode) },
+                    ) {
+                        LayoutScreenshot(imageName: GoodTaigiCard.previewImageName(for: goodTaigiMode), name: name)
+                    }
                 }
                 .padding(.horizontal, 12)
             }
@@ -157,6 +147,13 @@ struct LayoutSelectionOverlay: View {
             selectedCustomLayoutId = nil
         }
         SharedSettings.shared.keyboardLayoutType = layout
+        collapseSoon()
+    }
+
+    private func selectGoodTaigi(_ mode: InputMode) {
+        withAnimation(.easeInOut(duration: 0.15)) {
+            SharedSettings.shared.selectGoodTaigi(mode)
+        }
         collapseSoon()
     }
 

@@ -415,6 +415,8 @@ fn legend(s: &Stroke, key: i32, t: &str) -> String {
             (6, "j") => return "ㆡ/ㆢ".into(),
             (17, "n") => return "ㄣ".into(),
             (9, "lô") => return "ㄗ".into(),
+            // The number-page key, not three tone digits.
+            (5, "123") => return t.into(),
             (16 | 18, _) => return t.into(),
             _ => {}
         }
@@ -1335,6 +1337,7 @@ mod tests {
         assert_eq!(labels[9 * 9], "ㄗ");
         assert_eq!(labels[3 * 9 + 1], "ㄏ");
         assert_eq!(labels[17 * 9], "斷");
+        assert_eq!(labels[5 * 9], "123");
         assert_eq!(labels[6 * 9], "ㄗ/ㄐ");
         assert_eq!(labels[7 * 9 + 3], "ㄞ");
         request.mode = "poj".into();

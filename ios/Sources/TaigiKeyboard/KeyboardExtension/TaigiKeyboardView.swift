@@ -245,7 +245,7 @@ struct TaigiKeyboardView: View {
         canOfferSplit && CustomLayoutService.isSplittable(keyboardContext.keyboardType)
     }
 
-    /// The GoodTaigi grid covers the key rows.
+    /// The GoodTaigi grid takes the place of the key rows, which stay laid out but hidden.
     private var isGoodTaigiGridUp: Bool {
         goodTaigi && initialInputMode == nil && !isSplit
             && currentInputMode != .english && keyboardContext.keyboardType == .alphabetic
@@ -417,9 +417,11 @@ struct TaigiKeyboardView: View {
                             .padding(params.item.edgeInsets),
                     )
                     .modifier(spaceBarFrame)
+                    .opacity(isGoodTaigiGridUp ? 0 : 1)
                 } else {
                     params.view
                         .modifier(spaceBarFrame)
+                        .opacity(isGoodTaigiGridUp ? 0 : 1)
                 }
             },
             collapsedView: { $0.view },

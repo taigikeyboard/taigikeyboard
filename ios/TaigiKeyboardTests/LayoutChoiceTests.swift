@@ -16,7 +16,7 @@ final class LayoutChoiceTests: XCTestCase {
     }
 
     func testGoodTaigiScriptCardsAndReturnToLinearLayout() {
-        XCTAssertEqual(LayoutChoice.shelves.compactMap(\.gridScript), [.tl, .poj, .tps])
+        XCTAssertEqual(LayoutChoice.shelves.map(\.goodTaigiMode), [nil, .tl, .poj, .tps])
         for mode in [InputMode.tl, .poj, .tps, .tl] {
             settings.selectGoodTaigi(mode)
             XCTAssertEqual(settings.inputMode, mode)

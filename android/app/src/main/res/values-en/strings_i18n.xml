@@ -194,8 +194,6 @@
     <string name="i18n_layout_gridDot">POJ neutral dot</string>
     <string name="i18n_layout_gridReset">Restore defaults</string>
     <string name="i18n_layout_gridCustom">Custom text</string>
-    <string name="i18n_layout_gridHelp">How to type</string>
-    <string name="i18n_layout_gridCursor">Drag ␣ or ⇥ to move the caret. Tap ⇥ for the next word or hold, aim the dot and release to pick. Tap 斷 to split a syllable, then ⌫ to undo. Assign 斷候選 to shortcuts or tones. Flick ↵ up to commit the reading.</string>
     <string name="i18n_layout_gridAssign">Enter text here, then tap a slot. Leave the field empty to clear it.</string>
     <string name="i18n_layout_goodTaigi">GoodTaigi</string>
     <string name="i18n_layout_gridHints">Hints</string>
@@ -208,7 +206,6 @@
     <string name="i18n_layout_gridBank">Left column for the first layer, right for the second. Hold before flicking or double-tap for the second layer.</string>
     <string name="i18n_layout_gridPickMark">Choose a symbol, then tap a slot.</string>
     <string name="i18n_layout_gridQuick">Shortcuts</string>
-    <string name="i18n_layout_gridGuide">Tap the center or flick toward a hint. Tap a twice and hold the second touch to keep ah. Pause briefly, then flick left for ah-á.</string>
     <string name="i18n_layout_romanizationKeyboard">Romanization Keyboards</string>
     <string name="i18n_layout_customLayoutsSection">Custom Layouts</string>
     <string name="i18n_layout_createNewLayout">New Layout…</string>

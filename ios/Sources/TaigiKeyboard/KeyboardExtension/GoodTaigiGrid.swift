@@ -18,9 +18,6 @@ struct GoodTaigiGrid: View {
     @State private var holdTimer: Task<Void, Never>?
     @AppStorage("gridDigits", store: SharedSettings.sharedUserDefaults) private var digits = false
     @AppStorage("gridWheel", store: SharedSettings.sharedUserDefaults) private var wheel = true
-    @AppStorage("gridWheelStyle", store: SharedSettings.sharedUserDefaults) private var style = 0
-    @AppStorage("gridMintColor", store: SharedSettings.sharedUserDefaults) private var mint = 0
-    @AppStorage("gridPearlColor", store: SharedSettings.sharedUserDefaults) private var pearl = 1
     @AppStorage("gridToneRing", store: SharedSettings.sharedUserDefaults) private var toneRing = false
     @AppStorage("gridPojDot", store: SharedSettings.sharedUserDefaults) private var dot = false
     @AppStorage("gridToneOpen", store: SharedSettings.sharedUserDefaults) private var openBank = ""
@@ -91,18 +88,18 @@ struct GoodTaigiGrid: View {
 
     var body: some View {
         let labels = RustEngineBridge.goodTaigi(request(-1))?.labels ?? []
+        let look = parent.settings.snapshot(for: parent.keyboardContext.colorScheme)
         GeometryReader { proxy in
             let w = proxy.size.width / 5
             let h = proxy.size.height / 4
             ZStack(alignment: .topLeading) {
-                Color(uiColor: .systemGray4)
                 ForEach(0 ..< 20, id: \.self) { i in
                     let k = key(i)
                     if labels.count == 180 {
-                        cell(Array(labels[k * 9 ..< k * 9 + 9]), w: w, h: h)
+                        cell(k, Array(labels[k * 9 ..< k * 9 + 9]), look: look, w: w, h: h)
                             .overlay {
                                 if k == 0 && letters || k == 5 && digits {
-                                    RoundedRectangle(cornerRadius: 8).fill(Color.blue.opacity(0.09))
+                                    RoundedRectangle(cornerRadius: look.keyCornerRadius).fill(Color.blue.opacity(0.09))
                                 }
                             }
                             .position(x: (CGFloat(i % 5) + 0.5) * w, y: (CGFloat(i / 5) + 0.5) * h)
@@ -215,25 +212,20 @@ struct GoodTaigiGrid: View {
     }
 
     private func wheelView(_ r: CGFloat) -> some View {
-        let tint = style == 1 ? mint : pearl
-        let accent: Color = style == 0 || !gridTints.indices.contains(tint) ? .blue : gridTints[tint]
-        return ZStack {
+        ZStack {
             Circle().fill(.regularMaterial)
-            if style != 0 {
-                Circle().fill(accent.opacity(0.12))
-            }
             ForEach(1 ..< 9, id: \.self) { i in
                 let angle = Double(i - 1) * Double.pi / 4
                 Text(petals[i]).lineLimit(1).minimumScaleFactor(0.4)
                     .font(.system(size: r * 0.2, weight: .medium))
                     .foregroundStyle(i == picked ? Color.white : Color.primary)
                     .frame(width: r * 0.46, height: r * 0.46)
-                    .background(i == picked ? accent : accent.opacity(style == 2 ? 0.14 : 0), in: Circle())
+                    .background(i == picked ? Color.blue : Color.clear, in: Circle())
                     .offset(x: CGFloat(cos(angle)) * r * 0.74, y: CGFloat(sin(angle)) * r * 0.74)
             }
             Text(preview).lineLimit(1).minimumScaleFactor(0.36)
                 .font(.system(size: r * 0.32, weight: .semibold)).foregroundStyle(.white)
-                .frame(width: r * 0.84, height: r * 0.84).background(accent, in: Circle())
+                .frame(width: r * 0.84, height: r * 0.84).background(Color.blue, in: Circle())
         }.frame(width: 2 * r, height: 2 * r).allowsHitTesting(false)
             .animation(.easeOut(duration: 0.1), value: picked)
     }
@@ -242,20 +234,36 @@ struct GoodTaigiGrid: View {
         left && (i % 5 == 0 || i % 5 == 4) ? i / 5 * 5 + 4 - i % 5 : i
     }
 
-    private func cell(_ labels: [String], w: CGFloat, h: CGFloat) -> some View {
-        let alignment: [Alignment] = [.center, .trailing, .bottomTrailing, .bottom, .bottomLeading,
-                                      .leading, .topLeading, .top, .topTrailing]
-        return ZStack {
-            RoundedRectangle(cornerRadius: 8).fill(Color(uiColor: .secondarySystemGroupedBackground))
-            ForEach(0 ..< (hints ? 9 : 1), id: \.self) { j in
-                Text(labels[j]).font(.system(size: j == 0 ? (labels[j] == "斷" ? 14 : 17) : 10))
-                    .foregroundStyle(Color.primary.opacity(j == 0 ? 1 : 0.63))
-                    .lineLimit(1).minimumScaleFactor(0.5)
-                    .frame(width: w * (j == 0 ? 0.56 : 0.31))
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: alignment[j])
-                    .padding(2)
-            }
-        }.frame(width: max(1, w - 5), height: max(1, h - 6))
+    /// Shift, Delete, the page switches and Return take the theme's special-key fill.
+    private func action(_ key: Int) -> KeyboardAction {
+        switch key {
+        case 0: .keyboardType(.alphabetic)
+        case 4: .backspace
+        case 5: .keyboardType(.numeric)
+        case 10: .shift(parent.keyboardContext.keyboardCase)
+        case 19: .primary(.return)
+        default: .character("a")
+        }
+    }
+
+    private func cell(_ key: Int, _ labels: [String], look: SettingsSnapshot, w: CGFloat, h: CGFloat) -> some View {
+        let context = parent.keyboardContext
+        let isSpecial = [0, 4, 5, 10, 19].contains(key)
+        let themed = isSpecial ? look.colorSettings.specialKeyFillColor : look.colorSettings.normalKeyFillColor
+        var shown = hints ? labels : [labels[0]] + Array(repeating: "", count: 8)
+        if key == 10, context.keyboardCase.isUppercasedOrCapslocked {
+            shown[0] = "⇪"
+        }
+        return GoodTaigiKey(
+            labels: shown,
+            size: CGSize(width: max(1, w - 6), height: max(1, h - 9)),
+            fontType: look.fontType,
+            textColor: look.colorSettings.keyTextColor?.color ?? Color(.label),
+            fill: themed?.color ?? action(key).standardButtonStyle(for: context).backgroundColor ?? .keyboardButtonBackground,
+            cornerRadius: look.keyCornerRadius,
+            borderWidth: look.keyBorderWidth,
+            returnSymbol: ButtonImageProvider.returnKeySymbolName(for: parent.controllerContext.textDocumentProxy.returnKeyType),
+        )
     }
 
     private func update(_ value: DragGesture.Value, _ w: CGFloat, _ h: CGFloat, _ ended: Bool) {

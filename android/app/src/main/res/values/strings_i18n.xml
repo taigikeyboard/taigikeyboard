@@ -194,8 +194,6 @@
     <string name="i18n_layout_gridDot">白話字輕聲圓點</string>
     <string name="i18n_layout_gridReset">改轉去原本設定</string>
     <string name="i18n_layout_gridCustom">家己填</string>
-    <string name="i18n_layout_gridHelp">欲按怎拍？</string>
-    <string name="i18n_layout_gridCursor">對 ␣ 抑是 ⇥ 正倒掰徙游標。揤 ⇥ 換後一个，揤牢徙光點，放手揀詞。揤「斷」斷音節，隨揤 ⌫ 退掉連字符。緊齒佮聲調齒攏會使設「斷候選」。↵ 掰起去直送。</string>
     <string name="i18n_layout_gridAssign">佇遮拍欲留的字詞，閣揤方向。留空就取消。</string>
     <string name="i18n_layout_goodTaigi">滑台語</string>
     <string name="i18n_layout_gridHints">齒提示</string>
@@ -208,7 +206,6 @@
     <string name="i18n_layout_gridBank">倒爿是頭一層，正爿是第二層。欲用第二層，揤牢才掰，抑是緊揤兩改。</string>
     <string name="i18n_layout_gridPickMark">先揀標符仔，閣揤欲囥的位。</string>
     <string name="i18n_layout_gridQuick">緊齒</string>
-    <string name="i18n_layout_gridGuide">揤中央，掰對細字。緊揤 a 兩改，第二改揤咧，ah 就留咧。歇一下仔才倒掰就是 ah-á。</string>
     <string name="i18n_layout_romanizationKeyboard">羅馬字齒盤</string>
     <string name="i18n_layout_customLayoutsSection">自訂佈局</string>
     <string name="i18n_layout_createNewLayout">新佈局…</string>

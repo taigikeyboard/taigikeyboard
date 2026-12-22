@@ -33,11 +33,6 @@ struct ThemePickerView: View {
     var body: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: GalleryCardMetrics.shelfSpacing) {
-                NavigationLink {
-                    GoodTaigiTheme()
-                } label: {
-                    Label(lang.string(.layoutGoodTaigi) + " · " + lang.string(.layoutGridWheel), systemImage: "paintpalette")
-                }.padding(.horizontal, AppStyle.horizontalPadding)
                 // Custom Themes: user's saved themes + Create New.
                 GalleryShelf(title: lang.string(.themeCustomThemesSection)) {
                     if canCreateTheme {

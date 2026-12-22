@@ -1,8 +1,8 @@
 # GoodTaigi mobile flick input
 
-On Android and iOS, choose the GoodTaigi card in the TL, POJ or TPS section of Layout. The keyboard layout panel also offers three cards. Each selects the script and grid together. The grid takes over the unsplit Taigi character page. Selecting a regular or custom layout exits the grid and preserves its preferences. The default layout is unchanged.
+On Android and iOS, choose a GoodTaigi card (TL, POJ or TPS) in Layout. On iOS it is the last card of each script's section; in the keyboard layout panel it ends the romanization section (in the current script) and the TPS section. Each selects the script and grid together. The grid takes over the unsplit Taigi character page. Selecting a regular or custom layout exits the grid and preserves its preferences. The default layout is unchanged.
 
-Home provides a quick guide. Theme controls the wheel style and colors. Settings contains gesture preferences and editable slots. Automatic spacing uses the existing global preference.
+Home provides a quick guide. On iOS the keys follow the selected keyboard theme and the wheel has one fixed look; on Android, Theme controls the wheel style and colors. Settings contains gesture preferences and editable slots. Automatic spacing uses the existing global preference.
 
 ## Input contract
 
@@ -36,7 +36,7 @@ Defaults contain four banks of 18 (shortcuts, punctuation, ordinary tones and ch
 - In the shortcut wheel, turn down for --á, west for --ê, east for a space and ê, north for a space and teh, northeast for a space and sī, southeast for --ah, southwest for a space and kā, northwest for a space and m̄ sī. A literal suffix commits the current spelling first. Confirm spaces survive saving a custom assignment. In tone-wheel mode the center is 1 or 4.
 - Check ordinary and checked banks independently. Down is 6 or 8. Right is the neutral marker, upward is a space. Move right into the shortcut key and then southwest for --bē. Test a literal digit alongside the corresponding tone. Clear one direction and reset a single layer without changing the other.
 - In POJ, toggle the optional neutral dot. Test digit flicks clockwise from north (2 through 9), center 1 and double tap 0. Hold the letter or number key to enter the host English or numeric layout. Return via the native layout controls. Keep the GoodTaigi preference enabled.
-- Try all four combinations of key hints and the wheel. On iOS the glass treatment uses SwiftUI material. Mint and bead tints persist separately. Interrupt a drag by switching layouts or backgrounding the keyboard. A cancelled contact must leave no preview.
+- Try all four combinations of key hints and the wheel. On iOS the wheel uses SwiftUI material. On Android the mint and bead tints persist separately. Interrupt a drag by switching layouts or backgrounding the keyboard. A cancelled contact must leave no preview.
 - Automatic spacing uses the app-wide setting and the normal candidate commit pipeline. The explicit upward reading commit bypasses suggestion spacing. Verify punctuation after a Roman candidate in each host. These controls do not change global candidate presentation, ranking or filtering.
 
 ## Scope

@@ -201,18 +201,3 @@ internal fun GoodTaigiOptions(
         }
     }
 }
-
-@Composable
-internal fun GoodTaigiHelp() {
-    var help by remember { mutableStateOf(false) }
-    Column(Modifier.padding(horizontal = 16.dp)) {
-            TextButton(onClick = { help = !help }) { Text(L10n.layoutGoodTaigi + " · " + L10n.layoutGridHelp) }
-            if (help) {
-                Text(L10n.layoutGridGuide)
-                Text("TL   p↑ ph · t→ n · i↑↓ iann\nPOJ   p↑ ph · t→ n · i←↓ iaⁿ\nㄅ↑ ㄆ · ㄉ→ ㄋ · ㄚ↓ ㄞ\na · a↑ at   a · a↗ ak   a · a↖ ap\na · a→ an   a · a↘ ang   a · a↙ am")
-                Text("TL   i↑↘← iau · u↖↓→ uai\nPOJ   i←↘↑ iau · o↑→↙ oai\nTL   a↙ ang · i↙ ing · o↙ ong\nPOJ   a↙ ang · e↙ eng · o↙ ong\n← -á · ←→ ê · ←↓ --á · ←← --ê · → n\n↑↘ tshng · 1→↙ --bē")
-                Text("TL   a↗↓ ann · a↗↙ am · a↗↘ ang\nPOJ   a↖↓ aⁿ · a↖↙ am · a↖↘ ang")
-                Text(L10n.layoutGridCursor)
-            }
-    }
-}

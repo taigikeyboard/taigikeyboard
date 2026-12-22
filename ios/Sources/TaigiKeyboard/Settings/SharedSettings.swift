@@ -327,7 +327,7 @@ final class SharedSettings {
     /// Move the previous extension-local preferences once, preserving edits made in the app.
     func migrateGoodTaigi(from source: UserDefaults) {
         guard source !== userDefaults, !userDefaults.bool(forKey: "gridSharedMigration") else { return }
-        let keys = ["goodTaigi", "gridConvert", "gridDialect", "gridDigits", "gridHints", "gridLetters", "gridMarks", "gridMintColor", "gridNg", "gridPearlColor", "gridPojDot", "gridRing", "gridShortcuts", "gridToneOpen", "gridToneRing", "gridToneStop", "gridTriangle", "gridTriples", "gridWheel", "gridWheelStyle"]
+        let keys = ["goodTaigi", "gridConvert", "gridDialect", "gridDigits", "gridHints", "gridLetters", "gridMarks", "gridNg", "gridPojDot", "gridRing", "gridShortcuts", "gridToneOpen", "gridToneRing", "gridToneStop", "gridTriangle", "gridTriples", "gridWheel"]
         for key in keys where userDefaults.object(forKey: key) == nil {
             if let value = source.object(forKey: key) {
                 userDefaults.set(value, forKey: key)
