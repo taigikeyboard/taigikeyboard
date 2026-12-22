@@ -29,11 +29,11 @@ internal object GoodTaigiKeyLabels {
 
     /**
      * Splits a side hint that names two letters (`ㆡ/ㆢ`) over two lines when no corner needs the
-     * room, so it does not shrink the tap label between the sides.
+     * room, so it does not shrink the tap label between the sides. A `/` alone is a key of its own.
      */
     fun stackingSides(labels: List<String>): List<String> {
         if (labels.size != SLOTS || corners.any { labels[it].isNotEmpty() }) return labels
-        return labels.mapIndexed { slot, label -> if (slot == 1 || slot == 5) label.replace("/", "\n") else label }
+        return labels.mapIndexed { slot, label -> if ((slot == 1 || slot == 5) && label.length > 1) label.replace("/", "\n") else label }
     }
 
     /**

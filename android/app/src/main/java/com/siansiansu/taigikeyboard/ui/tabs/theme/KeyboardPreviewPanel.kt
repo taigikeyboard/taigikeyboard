@@ -51,8 +51,8 @@ import com.siansiansu.taigikeyboard.ime.text.keyboard.KeyboardLayoutData
 import com.siansiansu.taigikeyboard.ime.text.keyboard.KeyboardLayoutSolver
 import com.siansiansu.taigikeyboard.ime.text.keyboard.KeyboardMode
 import com.siansiansu.taigikeyboard.ime.text.keyboard.goodTaigiGridHeight
+import com.siansiansu.taigikeyboard.ime.text.keyboard.goodTaigiPage
 import com.siansiansu.taigikeyboard.ime.text.keyboard.isLandscape
-import com.siansiansu.taigikeyboard.ime.text.keyboard.showsGoodTaigiGrid
 import com.siansiansu.taigikeyboard.ime.text.layout.LayoutManager
 import com.siansiansu.taigikeyboard.ime.theme.KeyboardColorSettings
 import com.siansiansu.taigikeyboard.ime.theme.ThemeAppearance
@@ -171,10 +171,11 @@ fun KeyboardPreviewPanel(
             val coordinator = remember { KeyTouchCoordinator(NoOpPopupHost, NoOpKeyEventDispatcher) }
             val grid by remember(prefs) { prefs.observeGoodTaigi() }.collectAsState(initial = prefs.goodTaigi)
             CompositionLocalProvider(LocalContext provides themedContext) {
-                if (showsGoodTaigiGrid(grid, KeyboardMode.CHARACTERS, previewInputMode, isSplit = false)) {
+                val page = goodTaigiPage(grid, KeyboardMode.CHARACTERS, previewInputMode, isSplit = false)
+                if (page != null) {
                     val settings = remember(grid) { GridSettings(grid) }
                     GoodTaigiKeys(
-                        request = remember(settings, previewInputMode) { settings.request(previewInputMode, raw = "", hanji = true, left = false) },
+                        request = remember(settings, page, previewInputMode) { settings.request(page, previewInputMode, raw = "", isFullWidth = true, left = false) },
                         settings = settings,
                         appearance = appearance,
                         dimensions = keyDimensions,

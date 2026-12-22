@@ -1,3 +1,4 @@
+import KeyboardKit
 @testable import TaigiKeyboard
 import XCTest
 
@@ -17,13 +18,51 @@ final class GoodTaigiKeyLabelsTests: XCTestCase {
                 request.letters = hasOptions
                 request.dialect = hasOptions
                 request.directNg = hasOptions
-                let labels = try XCTUnwrap(RustEngineBridge.goodTaigi(request)).labels
-                XCTAssertEqual(labels.count, 180)
-                for key in 0 ..< 20 {
-                    for size in Self.sizes {
-                        assertApart(GoodTaigiKeyLabels.stackingSides(Array(labels[key * 9 ..< key * 9 + 9])), size, "\(mode) options=\(hasOptions) key=\(key)")
-                    }
-                }
+                try assertApart(request, "\(mode) options=\(hasOptions)")
+            }
+        }
+    }
+
+    func testGoodTaigiKeyLabels_englishAndNumberPages_labelsStayApartInsideTheKey() throws {
+        for page in [Taigi_Engine_GoodTaigiPage.english, .number] {
+            for hanji in [false, true] {
+                var request = Taigi_Engine_GoodTaigiStroke()
+                request.key = -1
+                request.page = page
+                request.mode = InputMode.tl.rawValue
+                request.hanji = hanji
+                try assertApart(request, "\(page) hanji=\(hanji)")
+            }
+        }
+    }
+
+    func testGoodTaigiKeys_pageFollowsTheKeyboardPageAndScript() {
+        for mode in GoodTaigiCard.modes {
+            XCTAssertEqual(GoodTaigiKeys.page(for: .alphabetic, mode: mode), .taigi)
+            XCTAssertEqual(GoodTaigiKeys.page(for: .numeric, mode: mode), .number)
+        }
+        XCTAssertEqual(GoodTaigiKeys.page(for: .alphabetic, mode: .english), .english)
+        XCTAssertEqual(GoodTaigiKeys.page(for: .numeric, mode: .english), .number)
+        XCTAssertNil(GoodTaigiKeys.page(for: .emojis, mode: .tl))
+    }
+
+    func testGoodTaigiKeys_spaceCoversTheScriptKeyOnTheEnglishPageOnly() {
+        XCTAssertEqual(GoodTaigiKeys.key(GoodTaigiKeys.script, on: .english), GoodTaigiKeys.space)
+        XCTAssertEqual(GoodTaigiKeys.key(GoodTaigiKeys.script, on: .number), GoodTaigiKeys.script)
+        XCTAssertEqual(GoodTaigiKeys.key(2, on: .english), 2)
+        XCTAssertEqual(GoodTaigiKeys.key(at: 5, left: true), GoodTaigiKeys.script)
+    }
+
+    func testStackingSides_splitsTwoLettersButKeepsALoneSlash() {
+        XCTAssertEqual(GoodTaigiKeyLabels.stackingSides(["1", "ㆡ/ㆢ", "", "", "", "/", "", "", ""]), ["1", "ㆡ\nㆢ", "", "", "", "/", "", "", ""])
+    }
+
+    private func assertApart(_ request: Taigi_Engine_GoodTaigiStroke, _ context: String) throws {
+        let labels = try XCTUnwrap(RustEngineBridge.goodTaigi(request)).labels
+        XCTAssertEqual(labels.count, 180)
+        for key in 0 ..< 20 {
+            for size in Self.sizes {
+                assertApart(GoodTaigiKeyLabels.stackingSides(Array(labels[key * 9 ..< key * 9 + 9])), size, "\(context) key=\(key)")
             }
         }
     }

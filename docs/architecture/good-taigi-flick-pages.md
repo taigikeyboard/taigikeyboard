@@ -1,8 +1,8 @@
 # GoodTaigi English and number flick pages
 
-> **Status**: Design accepted (maintainer, 2026-12-23). Implementation starts on a new branch after #1403 merges, as one pull request.
+> **Status**: Built (design accepted by the maintainer, 2026-12-23). Key tables and decoding: `engine/phonetics/src/good_taigi/pages.rs`.
 
-With a [GoodTaigi](good-taigi.md) card selected, `ABC` and `123` leave the flick grid today for the QWERTY English rows and the ordinary symbol rows. Both become flick pages of the same grid. The frame is GoodTaigi's; the twelve middle keys follow azooKey (`references/azooKey/AzooKeyCore/Sources/KeyboardViews/Custard/FlickEnglishCustard.swift`, `FlickNumberSymbolsCustard.swift`, checked at `e5c31f1e`).
+With a [GoodTaigi](good-taigi.md) card selected, `ABC` and `123` used to leave the flick grid for the QWERTY English rows and the ordinary symbol rows. Both are flick pages of the same grid. The frame is GoodTaigi's; the twelve middle keys follow azooKey (`references/azooKey/AzooKeyCore/Sources/KeyboardViews/Custard/FlickEnglishCustard.swift`, `FlickNumberSymbolsCustard.swift`, checked at `e5c31f1e`).
 
 ## Decisions
 
@@ -26,7 +26,7 @@ Key numbers are the engine's, row-major, 0–19. The left-hand dock mirrors the 
 | 14 | Space / next candidate | Space | Space / next candidate |
 | 19 | Return | Return | Return |
 
-`台` returns to the last Taigi script (`lastTaigiInputMode`). The letter and digit flicks a user can switch on for keys 0 and 5 of the Taigi page stay; holding the key opens the page, as now.
+`台` returns to the last Taigi script (`lastTaigiInputMode`). On the number page in a Taigi script it only turns the page, so the composition stays; a change of script commits it first. The letter and digit flicks a user can switch on for keys 0 and 5 of the Taigi page stay; holding the key opens the page, as now.
 
 ## Middle keys
 
@@ -67,18 +67,18 @@ Each cell reads tap, ← left, ↑ up, → right, ↓ down. A dash means no char
 - Key 18 matches the Taigi page's default punctuation key for `?`, `!` and `,`; only `.` and `-` trade places.
 - Punctuation on the number page follows 漢 / lô for half or full width, by the rule the Taigi page's punctuation key uses. English is always half width.
 
-## Behaviour to build
+## Behaviour
 
-1. **Empty directions.** `nearest` in `engine/phonetics/src/good_taigi.rs` picks the closest filled direction, so a right flick on `a b c` would type `c`. On the two new pages a flick towards an empty direction counts as a tap, as in azooKey (`isFlickAble`). The Taigi page keeps its rule.
-2. **Delete repeats while held**, on all three pages. Today both platforms delete once, on release (`apply` in `GoodTaigiGrid.swift` and `GoodTaigiGrid.kt`).
-3. **Digits are literal text.** They commit the pending composition and never act as tone numbers.
-4. **English goes through the ordinary English key path**, so capitalization and word suggestions keep working.
+1. **Empty directions.** `nearest` in `engine/phonetics/src/good_taigi.rs` picks the closest filled direction, which on `a b c` would turn a right flick into `c`. On these two pages a flick towards an empty direction counts as a tap, as in azooKey (`isFlickAble`). The Taigi page keeps its rule.
+2. **Delete repeats while held**, on all three pages.
+3. **Digits are literal text.** They commit the pending composition and never act as tone numbers. No next-word row follows, as after Space.
+4. **English goes through the ordinary English key path**, so capitalization and word suggestions keep working. The key labels stay lowercase; the Shift key shows the case.
 
 ## Where the code goes
 
-- Engine: `GoodTaigiStroke` gains a `page` field. Key tables and flick decoding for the two pages live in Rust, shared by both platforms, and return before the syllable tracing.
-- iOS and Android: show the grid on the two pages too (`isGoodTaigiGridUp`, `showsGoodTaigiGrid`), switch pages, and draw the joined space key. Theme, font, hints and wheel are the existing ones.
+- Engine: `GoodTaigiStroke.page` names the page. Key tables and flick decoding for the two pages live in Rust, shared by both platforms, and return before the syllable tracing.
+- iOS (`GoodTaigiKeys`) and Android (`goodTaigiPage`): pick the page from the keyboard page and script, switch pages, and draw the joined space key. Theme, font, hints and wheel are the existing ones.
 
 ## Symbols added to the panel
 
-The symbol panel (`SymbolData.swift`, `SymbolData.kt`) lacks 16 characters of the current symbol rows: `※ § † ¶ ‰ ℃ ℉ © ® ™ • ± ≠ ≈ ∞ √`. A GoodTaigi user could no longer type them without changing layout, so the same pull request adds them to the panel on both platforms (maintainer, 2026-12-23). The panel is shared, so every other layout gets them too.
+The symbol panel (`SymbolData.swift`, `SymbolData.kt`) lacked 16 characters of the ordinary symbol rows: `※ § † ¶ ‰ ℃ ℉ © ® ™ • ± ≠ ≈ ∞ √`. A GoodTaigi user could no longer type them without changing layout, so the same pull request added them to the panel on both platforms (maintainer, 2026-12-23). The panel is shared, so every other layout gets them too.

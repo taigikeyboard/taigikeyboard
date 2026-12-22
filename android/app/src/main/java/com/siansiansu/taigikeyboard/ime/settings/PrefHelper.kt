@@ -422,6 +422,12 @@ class PrefHelper(
     private val inputModeBeforeTps: String
         get() = cached(PreferenceKeys.INPUT_MODE_BEFORE_TPS, "tl")
 
+    // The Taigi mode ("tl", "poj" or "tps") in use before English was entered, "tl" when it never was:
+    // what the GoodTaigi grid's 台 key returns to. Written with the mode itself ([TpsCascade]).
+    // CROSS-PLATFORM INVARIANT — mirrors iOS SharedSettings.lastTaigiInputMode.
+    val lastTaigiInputMode: String
+        get() = cached(PreferenceKeys.LAST_TAIGI_INPUT_MODE, "tl")
+
     // The input mode after selecting a non-TPS layout: the live mode, or — while the layout is
     // TPS — the mode [applyKeyboardLayoutType] restores on leaving it. Any mode, English included.
     // Mirrors iOS SharedSettings.romanizationInputMode.

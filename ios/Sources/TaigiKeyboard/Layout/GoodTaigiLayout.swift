@@ -22,6 +22,32 @@ enum GoodTaigiCard {
     }
 }
 
+/// The grid's engine keys: row-major, 0–19.
+enum GoodTaigiKeys {
+    static let script = 9
+    static let space = 14
+
+    /// The key at grid position `i`: the outer columns trade places when docked left.
+    static func key(at i: Int, left: Bool) -> Int {
+        left && (i % 5 == 0 || i % 5 == 4) ? i / 5 * 5 + 4 - i % 5 : i
+    }
+
+    /// The key that answers at `key`'s place: 文/A means nothing in English, so on that page the
+    /// space key below it takes its place too.
+    static func key(_ key: Int, on page: Taigi_Engine_GoodTaigiPage) -> Int {
+        page == .english && key == script ? space : key
+    }
+
+    /// The flick page for a keyboard page and script, nil for one that keeps its own keys (emoji).
+    static func page(for type: Keyboard.KeyboardType, mode: InputMode) -> Taigi_Engine_GoodTaigiPage? {
+        switch type {
+        case .alphabetic: mode == .english ? .english : .taigi
+        case .numeric: .number
+        default: nil
+        }
+    }
+}
+
 /// Where a grid key draws its tap label and its eight flick hints.
 ///
 /// Each of the three rows (top, middle, bottom) shares one scale, taken from the measured widths,
@@ -39,10 +65,10 @@ enum GoodTaigiKeyLabels {
     private static let rows = [[6, 7, 8], [5, 0, 1], [4, 3, 2]]
 
     /// Splits a side hint that names two letters (`ㆡ/ㆢ`) over two lines when no corner needs the
-    /// room, so it does not shrink the tap label between the sides.
+    /// room, so it does not shrink the tap label between the sides. A `/` alone is a key of its own.
     static func stackingSides(_ labels: [String]) -> [String] {
         guard labels.count == 9, [2, 4, 6, 8].allSatisfy({ labels[$0].isEmpty }) else { return labels }
-        return labels.enumerated().map { [1, 5].contains($0) ? $1.replacingOccurrences(of: "/", with: "\n") : $1 }
+        return labels.enumerated().map { [1, 5].contains($0) && $1.count > 1 ? $1.replacingOccurrences(of: "/", with: "\n") : $1 }
     }
 
     static func place(_ labels: [String], in size: CGSize, width: (Int, CGFloat) -> CGFloat) -> [Placement] {

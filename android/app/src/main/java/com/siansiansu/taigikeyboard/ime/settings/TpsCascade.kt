@@ -27,7 +27,8 @@ internal object TpsCascade {
     /**
      * Computes the write plan for [PrefHelper.applyInputMode]. Includes the
      * `INPUT_MODE` write itself plus, on TPS entry/exit, the paired
-     * `LAYOUT_BEFORE_TPS` save and `KEYBOARD_LAYOUT_TYPE` cascade write.
+     * `LAYOUT_BEFORE_TPS` save and `KEYBOARD_LAYOUT_TYPE` cascade write, and on entering English
+     * the mode it is entered from ([PrefHelper.lastTaigiInputMode]).
      */
     fun forInputMode(
         newValue: String,
@@ -50,6 +51,7 @@ internal object TpsCascade {
                     put(PreferenceKeys.KEYBOARD_LAYOUT_TYPE, layoutBeforeTps)
                 }
             }
+            if (newValue == "english" && oldValue != "english") put(PreferenceKeys.LAST_TAIGI_INPUT_MODE, oldValue)
             put(PreferenceKeys.INPUT_MODE, newValue)
         }
 
@@ -77,7 +79,9 @@ internal object TpsCascade {
                 put(PreferenceKeys.INPUT_MODE, "tps")
             } else if (newValue != "tps" && oldValue == "tps") {
                 // Exit: unconditional restore — mirrors HEAD~1 + iOS PR-1 deliberate asymmetry.
-                put(PreferenceKeys.INPUT_MODE, inputModeAfterRomanizationLayout(oldValue, currentInputMode, inputModeBeforeTps))
+                val restored = inputModeAfterRomanizationLayout(oldValue, currentInputMode, inputModeBeforeTps)
+                if (restored == "english") put(PreferenceKeys.LAST_TAIGI_INPUT_MODE, "tps")
+                put(PreferenceKeys.INPUT_MODE, restored)
             }
             put(PreferenceKeys.KEYBOARD_LAYOUT_TYPE, newValue)
         }

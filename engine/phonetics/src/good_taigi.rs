@@ -1,7 +1,8 @@
 //! GoodTaigi flicks. Slot zero is a tap, then clockwise from east.
 //! Relative coordinates keep device pixels and host document text out of the decoder.
 mod layers;
-use protos::engine::{GoodTaigiResult as Output, GoodTaigiStroke as Stroke};
+mod pages;
+use protos::engine::{GoodTaigiPage as Page, GoodTaigiResult as Output, GoodTaigiStroke as Stroke};
 
 const QUICK: [&str; 18] = [
     "斷候選",
@@ -55,29 +56,32 @@ fn checked(raw: &str) -> bool {
 fn marks(s: &Stroke, layer: usize) -> Row<'_> {
     std::array::from_fn(|i| {
         let n = layer * 9 + i;
-        let value = s.marks.get(n).map_or(MARKS[n], String::as_str);
-        match (s.hanji, value) {
-            (true, "!") => "！",
-            (true, "?") => "？",
-            (true, ".") => "。",
-            (true, ",") => "，",
-            (true, ":") => "：",
-            (true, ";") => "；",
-            (true, "(") => "（",
-            (true, ")") => "）",
-            (true, "~") => "～",
-            (false, "！") => "!",
-            (false, "？") => "?",
-            (false, "。") => ".",
-            (false, "，") => ",",
-            (false, "：") => ":",
-            (false, "；") => ";",
-            (false, "（") => "(",
-            (false, "）") => ")",
-            (false, "～") => "~",
-            _ => value,
-        }
+        sized(s.hanji, s.marks.get(n).map_or(MARKS[n], String::as_str))
     })
+}
+/// A punctuation mark in the keyboard's punctuation width; other text unchanged.
+fn sized(is_full_width: bool, value: &str) -> &str {
+    match (is_full_width, value) {
+        (true, "!") => "！",
+        (true, "?") => "？",
+        (true, ".") => "。",
+        (true, ",") => "，",
+        (true, ":") => "：",
+        (true, ";") => "；",
+        (true, "(") => "（",
+        (true, ")") => "）",
+        (true, "~") => "～",
+        (false, "！") => "!",
+        (false, "？") => "?",
+        (false, "。") => ".",
+        (false, "，") => ",",
+        (false, "：") => ":",
+        (false, "；") => ";",
+        (false, "（") => "(",
+        (false, "）") => ")",
+        (false, "～") => "~",
+        _ => value,
+    }
 }
 
 fn row(s: &Stroke, key: i32) -> Row<'_> {
@@ -115,6 +119,14 @@ fn row(s: &Stroke, key: i32) -> Row<'_> {
         }
     }
     r
+}
+
+fn space_label(s: &Stroke) -> &'static str {
+    if s.raw.is_empty() {
+        "␣"
+    } else {
+        "⇥"
+    }
 }
 
 fn base_row(s: &Stroke, key: i32) -> Row<'_> {
@@ -215,7 +227,7 @@ fn base_row(s: &Stroke, key: i32) -> Row<'_> {
             ];
         }
         13 => return ["u", "", "", "", "", "ui", "ua", "ue", "un"],
-        14 => r[0] = if s.raw.is_empty() { "␣" } else { "⇥" },
+        14 => r[0] = space_label(s),
         15 => r[0] = "☺",
         16 => return layers::tones(s, checked(&s.raw), false),
         17 => return quick(s, 0),
@@ -768,6 +780,23 @@ fn held_center(s: &Stroke) -> bool {
         .is_some_and(|p| p[2] >= 300)
 }
 
+/// What the space key does: candidates are chosen from a hold, the caret follows a slide.
+fn space_action(s: &Stroke, elapsed: i32) -> &'static str {
+    let slid = || {
+        s.path
+            .as_chunks::<3>()
+            .0
+            .iter()
+            .any(|p| p[0].unsigned_abs() >= 16 && p[0].unsigned_abs() > p[1].unsigned_abs())
+    };
+    match s.raw.is_empty() {
+        false if held_center(s) => "choose",
+        _ if elapsed > 340 || slid() => "cursor",
+        true => "space",
+        false => "next",
+    }
+}
+
 // After reaching a shortcut, measure the suffix from that landing. A
 // separate touch at the landing uses the same path relative to (0, 0).
 fn quick_turn(s: &Stroke, out: &mut Output, previous: Option<&str>) -> bool {
@@ -832,6 +861,10 @@ fn quick_turn(s: &Stroke, out: &mut Output, previous: Option<&str>) -> bool {
 }
 
 pub(super) fn resolve(s: &Stroke) -> Output {
+    // English and numbers are plain keys: no endpoint of an earlier touch, no syllable tracing.
+    if s.page() != Page::Taigi {
+        return pages::resolve(s);
+    }
     // The endpoint is an opaque value passed back by the host.
     // A prompt outward stroke after a glide can start another syllable.
     let mut contact;
@@ -907,16 +940,7 @@ pub(super) fn resolve(s: &Stroke) -> Output {
             5 => "",
             9 => "translate",
             10 => "shift",
-            14 if !s.raw.is_empty() && held_center(s) => "choose",
-            14 if p[2] > 340
-                || s.path.as_chunks::<3>().0.iter().any(|p| {
-                    p[0].unsigned_abs() >= 16 && p[0].unsigned_abs() > p[1].unsigned_abs()
-                }) =>
-            {
-                "cursor"
-            }
-            14 if s.raw.is_empty() => "space",
-            14 => "next",
+            14 => space_action(s, p[2]),
             15 => "emoji",
             16 => {
                 layers::tone(s, &mut out, x, y, held_center(s));

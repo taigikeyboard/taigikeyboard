@@ -247,8 +247,19 @@ struct TaigiKeyboardView: View {
 
     /// The GoodTaigi grid takes the place of the key rows, which stay laid out but hidden.
     private var isGoodTaigiGridUp: Bool {
-        goodTaigi && initialInputMode == nil && !isSplit
-            && currentInputMode != .english && keyboardContext.keyboardType == .alphabetic
+        goodTaigiPage != nil
+    }
+
+    /// The grid's flick page now, nil while the key rows show.
+    private var goodTaigiPage: Taigi_Engine_GoodTaigiPage? {
+        guard goodTaigi, initialInputMode == nil, !isSplit else { return nil }
+        return GoodTaigiKeys.page(for: keyboardContext.keyboardType, mode: currentInputMode)
+    }
+
+    /// Writes the input mode and moves the view with it, so no frame shows the old one.
+    func switchInputMode(to mode: InputMode) {
+        currentInputMode = mode
+        settings.inputMode = mode
     }
 
     // MARK: - Keyboard with Overlays
@@ -275,9 +286,9 @@ struct TaigiKeyboardView: View {
             isTPSLayout: isTPSLayout,
         )
         .overlay(alignment: .bottom) {
-            if isGoodTaigiGridUp {
+            if let page = goodTaigiPage {
                 OneHandedDockLayout(mode: effectiveOneHandedMode) {
-                    GoodTaigiGrid(parent: self, mode: currentInputMode, hanji: isHanjiFirst,
+                    GoodTaigiGrid(parent: self, mode: currentInputMode, page: page, isFullWidth: SharedSettings.shared.isFullWidthPunctuation,
                                   left: effectiveOneHandedMode == .left, suggestions: suggestions, selection: $gridChoice)
                         .frame(height: layout.totalHeight)
                 }
@@ -480,8 +491,7 @@ struct TaigiKeyboardView: View {
                         },
                         currentInputMode: currentInputMode,
                         onInputModeChange: { newMode in
-                            currentInputMode = newMode
-                            settings.inputMode = newMode
+                            switchInputMode(to: newMode)
                             panels.closeAll()
                         },
                         englishAutocompleteView: currentInputMode == .english ? AnyView(params.view) : nil,
