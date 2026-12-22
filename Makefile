@@ -22,7 +22,7 @@ CARGO_TEST_FLAGS := $(if $(filter-out 0 false no,$(VERBOSE)),,-q)
 # with every toolchain installed (docs/BUILDING.md).
 .DEFAULT_GOAL := help
 
-.PHONY: build protos ios-libs android-libs macos-libs test test-crate test-changed doc dict dogfood e2e help \
+.PHONY: build protos ios-libs android-libs macos-libs ios-test test test-crate test-changed doc dict dogfood e2e help \
         fmt lint lint-ps1 lint-rust-toolchain lint-swiftui-literals lint-agent-rule-paths lint-doc-paths lint-i18n lint-ci-tool-versions hooks scan-secrets scan-secrets-full scan-private scan-branch \
         i18n i18n-test contributors \
         desktop-release desktop-patch desktop-announce release-mobile version-mobile version-desktop \
@@ -72,6 +72,16 @@ android-libs:
 macos-libs:
 	@echo "==> Building macOS xcframework"
 	cd $(ENGINE) && bash scripts/build-macos-xcframework.sh
+
+# Run the iOS simulator test suite through the crash-aware wrapper
+# (tools/ios-test.sh): disables scheme parallelism, rejects silent test-host
+# respawns in the xcresult action log, and fails on new TaigiKeyboard*.ips
+# crash reports.
+# Usage: make ios-test [IOS_SIMULATOR="iPhone 17"] [IOS_TEST_ARGS="-only-testing:..."]
+IOS_SIMULATOR ?=
+IOS_TEST_ARGS ?=
+ios-test:
+	$(if $(IOS_SIMULATOR),IOS_SIMULATOR="$(IOS_SIMULATOR)" )bash tools/ios-test.sh $(IOS_TEST_ARGS)
 
 test:
 	cd $(ENGINE) && cargo test $(CARGO_TEST_FLAGS) --workspace
@@ -412,6 +422,7 @@ help:
 	@echo "  make android-libs       Engine jniLibs for Android (cargo-ndk + NDK)"
 	@echo "  make macos-libs         Engine xcframework for the macOS input method (macOS host)"
 	@echo "  make build              All four above, in order (macOS host, every toolchain; no tests)"
+	@echo "  make ios-test           Run iOS simulator tests via tools/ios-test.sh (IOS_SIMULATOR, IOS_TEST_ARGS)"
 	@echo "  make desktop-check      Native gate for the desktop-shared crates (desktop/)"
 	@echo "  make typing-soak        Stateful desktop typing soak (SECS=1800 default; e.g. SECS=600)"
 	@echo "  make macos-rust-check   Native gate for the macOS Cargo workspace (macos/)"

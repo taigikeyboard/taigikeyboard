@@ -119,7 +119,7 @@ make hooks          # gitleaks + personal-data checks on staged changes and the 
 | --- | --- | --- |
 | Engine | `cargo build --workspace --manifest-path engine/Cargo.toml` | `make test` (`cargo test --workspace` in `engine/`) |
 | Android | native libraries: `make android-libs`; app: `android/gradlew -p android :app:assembleDebug` | `android/gradlew -p android :app:testDebugUnitTest` |
-| iOS | `make ios-libs`, then open `ios/TaigiKeyboard.xcodeproj` and build the keyboard extension | `xcodebuild -project ios/TaigiKeyboard.xcodeproj -scheme TaigiKeyboardTests -destination 'platform=iOS Simulator,name=<an installed iPhone simulator>' test` |
+| iOS | `make ios-libs`, then open `ios/TaigiKeyboard.xcodeproj` and build the keyboard extension | `make ios-test` (runs `tools/ios-test.sh`; pass `IOS_SIMULATOR="<an installed iPhone simulator>"` or `IOS_TEST_ARGS="..."` to override) |
 | macOS | `make macos-libs`, then `make -C macos build` | `make -C macos test` |
 | Windows | on Windows: [`architecture/windows-release.md`](architecture/windows-release.md); elsewhere: `make windows-check` — its `check-box` step runs on the maintainer's Windows box over ssh and fails without it; run the box-free steps in [`windows/README.md`](../windows/README.md) instead | included in `make windows-check` |
 | Linux | on Linux: `make -C linux build` (packages: `make -C linux deb`); on macOS: `make linux-check` | included in `make linux-check` |
@@ -133,8 +133,7 @@ make hooks          # gitleaks + personal-data checks on staged changes and the 
 (`tools/test_select.py`: engine crates plus their reverse dependencies, and
 each touched platform); `BASE=<ref>` diffs against another base,
 `PLATFORM=engine,macos` narrows it, and the script without `--run` only prints
-the selection. Its iOS command names the maintainer's simulator; use the table's
-command with your own.
+the selection. Its iOS command (`tools/ios-test.sh`) defaults to `iPhone 17` and fails on silent test-host respawns or new `TaigiKeyboard*.ips` crash reports; set `IOS_SIMULATOR="<device>"` when running `make test-changed` (or pass `-destination ...` when calling `tools/ios-test.sh` directly).
 
 The `cargo test` Makefile targets (`make test`, `make desktop-check`, etc.),
 `make -C macos test`, and the `cargo test` / `swift test` steps run by
