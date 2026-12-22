@@ -50,12 +50,6 @@ pub trait IntentSurface: ComposingEffectExecutor {
     /// lifecycle / mode-change commit runs (default: no-op).
     fn disarm_composing_swallow(&mut self) {}
 
-    /// temporary: removed once macOS and Windows drop their overrides.
-    #[allow(dead_code)]
-    fn swallow_preceding_space(&mut self) -> bool {
-        false
-    }
-
     /// Whether a write of this key has failed so far (a surface keeps its
     /// first failure). A surface that cannot fail answers `false`.
     fn has_write_failed(&self) -> bool;

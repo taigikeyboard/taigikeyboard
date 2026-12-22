@@ -11,8 +11,8 @@ use crate::ui::presenter::CandidatePresenter;
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use taigi_desktop_core::composing::{
-    insert_symbol, perform_intent, spaces_candidate_commits, CandidateSource,
-    ComposingEffectExecutor, ComposingManager, ContextToken, IntentSurface,
+    insert_symbol, perform_intent, CandidateSource, ComposingEffectExecutor, ComposingManager,
+    ContextToken, IntentSurface,
 };
 use taigi_desktop_core::engine::Effect;
 use taigi_desktop_core::keys::{CandidateNavigation, KeyEventSnapshot, TpsKeyCapIndex};
@@ -184,7 +184,6 @@ pub(super) fn perform_work(
         surface,
         armed_swap,
         composing_swallow,
-        allow_composing_swallow: spaces_candidate_commits(settings),
     };
     match work {
         KeyWork::InsertSymbol(symbol) => {
@@ -220,8 +219,6 @@ struct TsfIntentSurface<'k, 'e> {
     /// The armed caret captured before a composition opened, to swallow its
     /// preceding auto space when committing a leading-hyphen buffer.
     composing_swallow: Option<&'k ITfRange>,
-    /// Live `spaces_candidate_commits` setting for this key.
-    allow_composing_swallow: bool,
 }
 
 impl ComposingEffectExecutor for TsfIntentSurface<'_, '_> {
@@ -230,27 +227,30 @@ impl ComposingEffectExecutor for TsfIntentSurface<'_, '_> {
     }
 
     fn commit_swallowing_preceding_space(&mut self, text: &str) {
-        if self.allow_composing_swallow {
-            if let Some(anchor) = self.composing_swallow.take() {
-                self.editor.commit_swallowing_preceding_space(text, anchor);
-                return;
-            }
+        if let Some(anchor) = self.composing_swallow.take() {
+            self.editor.commit_swallowing_preceding_space(text, anchor);
+            return;
         }
         self.editor
             .execute(&Effect::CommitTextReplacingPreedit(text.to_owned()));
+    }
+
+    fn host_cursor(
+        &self,
+        is_composing: bool,
+    ) -> Option<taigi_desktop_core::engine::HostCursorContext> {
+        let armed = if is_composing {
+            self.composing_swallow
+        } else {
+            self.armed_swap
+        };
+        Some(self.editor.host_cursor_context(armed, is_composing))
     }
 }
 
 impl IntentSurface for TsfIntentSurface<'_, '_> {
     fn insert_external(&mut self, text: &str) {
         self.editor.insert_external(text);
-    }
-
-    fn swallow_preceding_space(&mut self) -> bool {
-        let Some(anchor) = self.armed_swap else {
-            return false;
-        };
-        self.editor.has_preceding_auto_space(anchor)
     }
 
     fn swap_preceding_space(&mut self, replacement: &str) -> bool {

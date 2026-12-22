@@ -426,6 +426,10 @@ fn general_pane_renders_expected_captions_across_production_languages() {
         StringKey::SettingsSyllableSeparatorInfo,
         StringKey::SettingsAutoSpaceInfo,
     ];
+    let disabled_defaults = [
+        StringKey::SettingsHanLoAutoSpaceInfo,
+        StringKey::SettingsHanLoInWordHyphenInfo,
+    ];
 
     for language in DisplayLanguage::PICKER.into_iter().skip(1) {
         let directory = directory_with_settings(|document| {
@@ -460,6 +464,27 @@ fn general_pane_renders_expected_captions_across_production_languages() {
             text_blocks_matching(&pump, telex_text).is_empty(),
             "{language:?} unexpectedly rendered Telex caption under default Standard scheme"
         );
+
+        for caption_key in disabled_defaults {
+            let text = strings.resolve(caption_key);
+            let blocks = text_blocks_matching(&pump, text);
+            assert_eq!(
+                blocks.len(),
+                1,
+                "{language:?} expected 1 caption TextBlock for {caption_key:?}, found {}",
+                blocks.len()
+            );
+            assert_eq!(
+                blocks[0].1,
+                Some(cards::DISABLED_LABEL_OPACITY),
+                "{language:?} {caption_key:?} opacity"
+            );
+            assert_eq!(
+                blocks[0].2,
+                Some(cards::CAPTION_FONT_SIZE),
+                "{language:?} {caption_key:?} font size"
+            );
+        }
     }
 }
 
@@ -622,4 +647,69 @@ fn tps_auto_correct_row_dims_outside_tps_and_enables_under_tps() {
     let tps_headers = text_blocks_matching(&tps_pump, title);
     assert_eq!(tps_headers.len(), 1);
     assert_eq!(tps_headers[0].1, Some(1.0));
+}
+
+#[test]
+fn auto_space_cascade_captions_follow_parent_switches_and_tps() {
+    use taigi_desktop_core::settings::InputMode;
+    use taigi_desktop_core::strings::{DisplayLanguage, StringKey, StringResolver};
+
+    let strings = StringResolver::new(DisplayLanguage::English);
+    let cases = [
+        (
+            InputMode::Tl,
+            false,
+            false,
+            cards::SECONDARY_OPACITY,
+            cards::DISABLED_LABEL_OPACITY,
+            cards::DISABLED_LABEL_OPACITY,
+        ),
+        (
+            InputMode::Tl,
+            true,
+            false,
+            cards::SECONDARY_OPACITY,
+            cards::SECONDARY_OPACITY,
+            cards::DISABLED_LABEL_OPACITY,
+        ),
+        (
+            InputMode::Tl,
+            true,
+            true,
+            cards::SECONDARY_OPACITY,
+            cards::SECONDARY_OPACITY,
+            cards::SECONDARY_OPACITY,
+        ),
+        (
+            InputMode::Tps,
+            true,
+            true,
+            cards::DISABLED_LABEL_OPACITY,
+            cards::DISABLED_LABEL_OPACITY,
+            cards::DISABLED_LABEL_OPACITY,
+        ),
+    ];
+
+    for (mode, s1, s2, exp1, exp2, exp3) in cases {
+        let dir = directory_with_settings(|document| {
+            document.set_string(&keys::DISPLAY_LANGUAGE, DisplayLanguage::English.tag());
+            document.set_choice(&keys::INPUT_MODE, mode);
+            document.set_bool(&keys::IS_AUTO_SPACE_ENABLED, s1);
+            document.set_bool(&keys::IS_HAN_LO_AUTO_SPACE_ENABLED, s2);
+        });
+        let pump = planned(&dir, SettingsPane::General, false).expect("general plans");
+        for (key, expected) in [
+            (StringKey::SettingsAutoSpaceInfo, exp1),
+            (StringKey::SettingsHanLoAutoSpaceInfo, exp2),
+            (StringKey::SettingsHanLoInWordHyphenInfo, exp3),
+        ] {
+            let blocks = text_blocks_matching(&pump, strings.resolve(key));
+            assert_eq!(blocks.len(), 1, "{mode:?} s1={s1} s2={s2} {key:?}");
+            assert_eq!(
+                blocks[0].1,
+                Some(expected),
+                "{mode:?} s1={s1} s2={s2} {key:?}"
+            );
+        }
+    }
 }

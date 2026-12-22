@@ -15,7 +15,7 @@ use crate::edit_session::EditCookie;
 use crate::wide::to_wide;
 use std::mem::ManuallyDrop;
 use taigi_desktop_core::composing::ComposingEffectExecutor;
-use taigi_desktop_core::engine::Effect;
+use taigi_desktop_core::engine::{Effect, HostContextAvailability, HostCursorContext};
 use windows::core::{Error, IUnknown, Interface, Result, BOOL};
 use windows::Win32::Foundation::{E_FAIL, E_INVALIDARG};
 use windows::Win32::System::Com::CoTaskMemFree;
@@ -417,9 +417,162 @@ impl<'a> CompositionEditor<'a> {
 
     /// Verifies that the armed auto-inserted space is still immediately before a
     /// collapsed caret at `armed_caret`, without mutating the document.
+    #[allow(dead_code)]
     pub fn has_preceding_auto_space(&self, armed_caret: &ITfRange) -> bool {
         // SAFETY: range arithmetic under the live cookie.
         unsafe { self.preceding_auto_space_range(armed_caret).is_some() }
+    }
+
+    /// Reads the 1-character host cursor snapshot around the active caret (or
+    /// marked composition range when `is_composing`), distinguishing BOF/EOF
+    /// (`shifted == 0` → `""`, still `HostContextAvailable`) from COM failure
+    /// (`HostContextUnavailable`) and decoding UTF-16 surrogate pairs.
+    pub fn host_cursor_context(
+        &self,
+        armed_caret: Option<&ITfRange>,
+        is_composing: bool,
+    ) -> HostCursorContext {
+        let unavailable = HostCursorContext {
+            availability: HostContextAvailability::HostContextUnavailable as i32,
+            ..HostCursorContext::default()
+        };
+        // SAFETY: range arithmetic runs under the session's live cookie; cloned
+        // `ITfRange` instances are owned locally and dropped before returning.
+        unsafe {
+            let (anchor, caret_matches_arm) = if is_composing {
+                let Some(composition) = &self.composition else {
+                    return unavailable;
+                };
+                let Ok(comp_range) = composition.GetRange() else {
+                    return unavailable;
+                };
+                let matched = armed_caret.is_some_and(|armed| {
+                    armed
+                        .IsEmpty(self.ec)
+                        .ok()
+                        .is_some_and(|empty| empty.as_bool())
+                        && armed
+                            .IsEqualStart(self.ec, &comp_range, TF_ANCHOR_START)
+                            .ok()
+                            .is_some_and(|equal| equal.as_bool())
+                });
+                (comp_range, matched)
+            } else {
+                let Some(caret) = caret_range(self.context, self.ec) else {
+                    return unavailable;
+                };
+                if !caret
+                    .IsEmpty(self.ec)
+                    .ok()
+                    .is_some_and(|empty| empty.as_bool())
+                {
+                    return unavailable;
+                }
+                let matched = armed_caret.is_some_and(|armed| {
+                    armed
+                        .IsEqualEnd(self.ec, &caret, TF_ANCHOR_END)
+                        .ok()
+                        .is_some_and(|equal| equal.as_bool())
+                });
+                (caret, matched)
+            };
+
+            let Some((char_before, can_delete_surrounding)) = self.read_char_before(&anchor) else {
+                return HostCursorContext {
+                    caret_matches_arm,
+                    ..unavailable
+                };
+            };
+            // Best-effort 1-char look-ahead: EOF (`shifted == 0`) or error yields `""`.
+            let char_after = self.read_char_after(&anchor).unwrap_or_default();
+
+            HostCursorContext {
+                availability: HostContextAvailability::HostContextAvailable as i32,
+                caret_matches_arm,
+                char_before,
+                char_after,
+                can_delete_surrounding,
+            }
+        }
+    }
+
+    unsafe fn read_char_before(&self, anchor: &ITfRange) -> Option<(String, bool)> {
+        let probe = anchor.Clone().ok()?;
+        probe.Collapse(self.ec, TF_ANCHOR_START).ok()?;
+        let mut shifted = 0i32;
+        probe
+            .ShiftStart(self.ec, -1, &mut shifted, std::ptr::null())
+            .ok()?;
+        if shifted == 0 {
+            return Some((String::new(), false));
+        }
+        if shifted != -1 {
+            return None;
+        }
+        let mut text = [0u16; 2];
+        let mut length = 0u32;
+        com_out_buffer::range_text(&probe, self.ec, 0, &mut text, &mut length).ok()?;
+        if length == 0 {
+            return None;
+        }
+        let decoded = if length == 1 && (0xDC00..=0xDFFF).contains(&text[0]) {
+            let mut shifted_pair = 0i32;
+            probe
+                .ShiftStart(self.ec, -1, &mut shifted_pair, std::ptr::null())
+                .ok()?;
+            if shifted_pair != -1 {
+                return None;
+            }
+            let mut pair = [0u16; 2];
+            let mut pair_len = 0u32;
+            com_out_buffer::range_text(&probe, self.ec, 0, &mut pair, &mut pair_len).ok()?;
+            if pair_len == 0 {
+                return None;
+            }
+            String::from_utf16_lossy(&pair[..pair_len as usize])
+        } else {
+            String::from_utf16_lossy(&text[..length as usize])
+        };
+        Some((decoded, true))
+    }
+
+    unsafe fn read_char_after(&self, anchor: &ITfRange) -> Option<String> {
+        let probe = anchor.Clone().ok()?;
+        probe.Collapse(self.ec, TF_ANCHOR_END).ok()?;
+        let mut shifted = 0i32;
+        probe
+            .ShiftEnd(self.ec, 1, &mut shifted, std::ptr::null())
+            .ok()?;
+        if shifted != 1 {
+            return Some(String::new());
+        }
+        let mut text = [0u16; 2];
+        let mut length = 0u32;
+        com_out_buffer::range_text(&probe, self.ec, 0, &mut text, &mut length).ok()?;
+        if length == 0 {
+            return Some(String::new());
+        }
+        let decoded = if length == 1 && (0xD800..=0xDBFF).contains(&text[0]) {
+            let mut shifted_pair = 0i32;
+            if probe
+                .ShiftEnd(self.ec, 1, &mut shifted_pair, std::ptr::null())
+                .is_err()
+                || shifted_pair != 1
+            {
+                return Some(String::new());
+            }
+            let mut pair = [0u16; 2];
+            let mut pair_len = 0u32;
+            if com_out_buffer::range_text(&probe, self.ec, 0, &mut pair, &mut pair_len).is_err()
+                || pair_len == 0
+            {
+                return Some(String::new());
+            }
+            String::from_utf16_lossy(&pair[..pair_len as usize])
+        } else {
+            String::from_utf16_lossy(&text[..length as usize])
+        };
+        Some(decoded)
     }
 
     /// The auto-space swap (`guá ` + `?` → `guá? `, §23): only when the
@@ -443,16 +596,36 @@ impl<'a> CompositionEditor<'a> {
         }
     }
 
-    /// Commits `text` replacing the active composition, deleting the preceding
-    /// armed `' '` immediately before the composition start when `armed_caret`
-    /// still sits there (§23 leading-hyphen commit).
+    /// Commits `text` replacing the active composition, swallowing the
+    /// preceding armed `' '` immediately before the composition start when
+    /// `armed_caret` still sits there (leading-hyphen commits and Han-Lo OFF
+    /// romanization→Hanji commits).
     pub fn commit_swallowing_preceding_space(&mut self, text: &str, armed_caret: &ITfRange) {
-        // SAFETY: range edits run under the session's live cookie; `space_probe`
-        // is verified immediately before the composition's start anchor.
+        // SAFETY: range and composition edits run under the session's live
+        // cookie; `space_probe` starts 1 char before the active composition's
+        // start anchor (never past its end anchor) or immediately before the
+        // collapsed caret when no composition is active.
         unsafe {
             if let Some(space_probe) = self.preceding_auto_space_before_composition(armed_caret) {
-                if space_probe.SetText(self.ec, 0, &[]).is_ok() {
-                    self.has_written = true;
+                if let Some(composition) = &self.composition {
+                    // Expand the active composition backward to cover the
+                    // preceding armed `' '` so `end_with(text)` replaces both
+                    // the space and the preedit in one `SetText` inside the
+                    // composition. Calling `space_probe.SetText` outside an
+                    // active composition fails with `TF_E_RANGE_NOT_COVERED`
+                    // (0x80040507).
+                    if let Err(error) = composition.ShiftStart(self.ec, &space_probe) {
+                        log::debug!("composition.shift_start_failed error={error}");
+                    }
+                } else {
+                    let outcome = space_probe
+                        .SetText(self.ec, 0, &to_wide(text))
+                        .and_then(|()| {
+                            self.has_written = true;
+                            select_end_of(self.context, self.ec, &space_probe)
+                        });
+                    self.record(outcome);
+                    return;
                 }
             }
             let outcome = self.end_with(text);
