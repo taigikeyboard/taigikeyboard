@@ -601,3 +601,35 @@ fn tps_key_typing_leading_hyphens_before_dual_form_initial_converts() {
         assert_eq!(words, vec!["--今"]);
     }
 }
+
+// trace: desktop `TpsKey` typing `ㄐ`, `ㄧ`, `ㄉ` (auto-adjusted to `ㆵ`),
+// `ㆤ`, `˫` yields raw `ㄐㄧㆵㆤ˫`. Because `span_is_fully_toned_tps` rejects
+// the fused group `ㄐㄧㆵㆤ`, the walker keys `tps:ㄐㄧㆵㆤ` with `TonePin`
+// pinning `ㆤ˫` to tone 7, converting to the single word 一下 instead of
+// splitting into 一 + 會. `之` (`tsi`) is the strict-prefix control under `ㄐㄧㆵ`.
+#[test]
+fn tps_key_typing_leading_untoned_syllable_converts_to_phrase() {
+    let _lock = engine_install_lock();
+    let rows = vec![
+        row("一下", "tsi̍t-ē", 2, 300),
+        row("一", "tsi̍t", 1, 900),
+        row("這", "tsit", 1, 200),
+        row("之", "tsi", 1, 500),
+        row("會", "ē", 1, 800),
+    ];
+    install_rows(&rows, &rows, build_dictionary_fst_tps);
+
+    let cfg = config_converting("tps");
+    let mut engine = Engine::new();
+    let mut last = None;
+    for k in ["ㄐ", "ㄧ", "ㄉ", "ㆤ", "˫"] {
+        last = Some(tps_key(&mut engine, k, &cfg));
+    }
+    let resp = last.expect("last response");
+    assert_eq!(raw_input(&resp), "ㄐㄧㆵㆤ˫");
+    assert_eq!(display(&resp), "一下");
+    assert_eq!(
+        converted_words(&engine),
+        vec![((0, "ㄐㄧㆵㆤ˫".len()), "一下".to_string())]
+    );
+}

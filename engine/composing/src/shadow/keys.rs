@@ -71,62 +71,60 @@ fn span_is_fully_toned_ascii(span: &str, barriers: &[usize]) -> bool {
 }
 
 /// TPS analogue of [`span_is_fully_toned_ascii`]: true iff `span` matches the
-/// `(bopomofo-body+ mark-bearing-tone)+` grammar — a non-empty sequence of
-/// Bopomofo bodies each closed by a standalone TPS tone scalar (tones
-/// 2/3/5/6/7/8/9 per `phonetics::is_tps_tone_mark`, including the
-/// `U+02D9`/`U+0307` tone-8 pair) — with no orphan/leading mark and a
-/// **trailing** mark. Such a span maps verbatim, after tone-8 scalar
-/// normalization, onto the `tps:<tps_num>` FST family, so an exact lookup
-/// filters candidates to the typed tone(s).
+/// `(tps-syllable mark-bearing-tone)+` grammar — a non-empty sequence of
+/// valid single TPS syllable bodies ([`phonetics::is_valid_tps_syllable`]) each
+/// closed by a standalone TPS tone scalar (tones 2/3/5/6/7/8/9 per
+/// `phonetics::is_tps_tone_mark`, including the `U+02D9`/`U+0307` tone-8 pair),
+/// with no orphan/leading mark, a **trailing** mark, and no stripped separator
+/// barrier strictly inside any group ([`crate::syllabifier::crosses_barrier`]).
+/// Such a span maps verbatim, after tone-8 scalar normalization, onto the
+/// `tps:<tps_num>` FST family, so an exact lookup filters candidates to the
+/// typed tone(s).
 ///
-/// **Tones 1 and 4 produce no mark, so a span whose LAST syllable is tone-1/4
-/// returns false → toneless all-tones key.** Tone-1 carries no mark (its
-/// keyboard space separator is stripped upstream by [`build_separator_shadow`])
-/// and tone-4 is a bare stop-coda glyph (ㆴㆵㆻㆷ, part of the body, NOT in
-/// `is_tps_tone_mark`); neither has a distinguishing `tps:<tps_num>` key
-/// (`tps_num == tps_notone`), so the toneless key is the only key they can
-/// take. A3 (§41) narrows what that means at the CANDIDATE layer: when the
-/// span ends on the stripped keyboard space, the same toneless lookup runs
-/// but the results are filtered to the unmarked tone
-/// ([`tps_span_closes`]). Surfacing all tones stays correct only
-/// for a tone-1/4 span the user has NOT closed with a space.
-///
-/// **Text-only, unlike [`span_is_fully_toned_ascii`]**: with no syllable
-/// splitter it cannot split a fused multi-syllable body, so a tone-1/4
-/// syllable that is *leading or interior* (followed later by a marked
-/// syllable) is NOT detected — `ㄍㄠㄉㄞˊ` (kau1+tai5, e.g. the §18 `ㄍㄠ ␣ ㄉㄞˊ`
-/// space-phrase after the separator strip) reads as fully toned and keys the
-/// verbatim `tps:ㄍㄠㄉㄞˊ`. This is exact, NOT a wrong-tone hit: a tone-1/4
-/// syllable contributes no mark to `tps_num` either, so the verbatim span
-/// equals the phrase's real toned key (kau**1**-tai5) — the unmarked leading
-/// syllable resolves to its no-mark tone, mirroring how the TL/POJ path keys
-/// `tl:taigi5` for `taigi5`. The per-syllable all-tones affordance for the
-/// unmarked syllable is preserved separately via the shorter single-syllable
-/// span (`tps:ㄍㄠ`, toneless), which §18 keeps alongside the phrase; only the
-/// multi-syllable PHRASE candidate is tone-pinned. A fully-toned-LOOKING but
-/// nonexistent body simply MISSES the FST (zero candidates).
+/// **Tones 1 and 4 produce no mark, so any span containing an unmarked
+/// syllable returns false → toneless key + [`TonePin::TpsTyped`].** Tone-1
+/// carries no mark (its keyboard space separator is stripped upstream by
+/// [`build_separator_shadow`]) and tone-4 is a bare stop-coda glyph
+/// (ㆴㆵㆻㆷ, part of the body, NOT in `is_tps_tone_mark`); neither has a
+/// distinguishing `tps:<tps_num>` key (`tps_num == tps_notone`).
+/// - When the LAST syllable is unmarked, the toneless key is the only key it
+///   can take; A3 (§41) narrows that at the candidate layer when the span ends
+///   on the stripped keyboard space ([`tps_span_closes`]).
+/// - When a LEADING or INTERIOR syllable is unmarked and followed later by a
+///   marked syllable (`ㄐㄧㆵㆤ˫`, `ㄊㆦㄎㄨㄧ˪`, `ㄍㄠㄉㄞˊ`), the fused
+///   mark-closed group fails `is_valid_tps_syllable`, so `fst_body_for_span`
+///   selects the toneless key instead of emitting a verbatim `tps:<tps_num>`
+///   key that would silently pin the unmarked syllable to tone 1 or tone 4.
+///   [`span_tone_pin`] (`TonePin::TpsTyped`) then enforces every typed mark
+///   and space boundary while leaving unmarked non-space-closed syllables free.
+/// - When a stripped separator barrier splits a vowel sequence that would
+///   otherwise look like one valid syllable (`ㄧ ㄚˋ` → shadow `ㄧㄚˋ` with a
+///   barrier at `3`), `crosses_barrier` returns `true`, so the span keys
+///   toneless + `TonePin::TpsTyped` (mirroring TL `ti-a2`).
 ///
 /// The span reaching here is already hyphen- and separator-stripped, so it is
 /// pure Bopomofo + tone marks; any other char is a leak and returns false.
-fn span_is_fully_toned_tps(span: &str) -> bool {
+fn span_is_fully_toned_tps(span: &str, barriers: &[usize]) -> bool {
     if span.is_empty() {
         return false;
     }
-    let mut group_has_body = false;
-    for c in span.chars() {
+    let mut group_start = 0;
+    for (i, c) in span.char_indices() {
         if phonetics::is_tps_tone_mark(c) {
-            if !group_has_body {
-                return false; // orphan tone mark — no body opened this group
+            let group = &span[group_start..i];
+            if group.is_empty() || !phonetics::is_valid_tps_syllable(group) {
+                return false;
             }
-            group_has_body = false; // tone mark closes the current syllable group
-        } else if phonetics::is_tps_char(c) {
-            group_has_body = true;
-        } else {
+            if crate::syllabifier::crosses_barrier(barriers, group_start, i) {
+                return false;
+            }
+            group_start = i + c.len_utf8();
+        } else if !phonetics::is_tps_char(c) {
             return false; // leaked separator / non-TPS — not a clean toned reading
         }
     }
     // A trailing un-marked body (tone 1 / tone 4) leaves a group open.
-    !group_has_body
+    group_start == span.len()
 }
 
 /// FST lookup body for a continuous-input span. When `span` is a
@@ -151,14 +149,15 @@ fn span_is_fully_toned_tps(span: &str) -> bool {
 /// `English` mode has no tone semantics (a trailing digit in an English
 /// buffer is not a tone), so it keeps the legacy digit-strip.
 ///
-/// `barriers` are the typed-`-` offsets in SPAN coordinates
-/// ([`span_local_barriers`]); only the TL / POJ check reads them.
+/// `barriers` are the span-local separator/hyphen offsets
+/// ([`span_local_barriers`]), read by both [`span_is_fully_toned_ascii`] and
+/// [`span_is_fully_toned_tps`].
 pub(crate) fn fst_body_for_span(span: &str, mode: InputMode, barriers: &[usize]) -> String {
     match mode {
         InputMode::Tl | InputMode::Poj if span_is_fully_toned_ascii(span, barriers) => {
             span.to_string()
         }
-        InputMode::Tps if span_is_fully_toned_tps(span) => span
+        InputMode::Tps if span_is_fully_toned_tps(span, barriers) => span
             .chars()
             .map(phonetics::normalize_tps_lookup_scalar)
             .collect(),
@@ -1782,7 +1781,7 @@ mod tests {
         ] {
             let span = format!("\u{3109}\u{311e}{tone_mark}"); // ㄉㄞ + tone
             assert!(
-                span_is_fully_toned_tps(&span),
+                span_is_fully_toned_tps(&span, &[]),
                 "tone mark U+{:04X} should mark the span fully toned",
                 tone_mark as u32
             );
@@ -1793,7 +1792,8 @@ mod tests {
     fn span_is_fully_toned_tps_multi_syllable_each_toned() {
         // ㄍㄠˋㄉㄞˊ — two syllables, both marked → fully toned.
         assert!(span_is_fully_toned_tps(
-            "\u{310d}\u{3120}\u{02cb}\u{3109}\u{311e}\u{02ca}"
+            "\u{310d}\u{3120}\u{02cb}\u{3109}\u{311e}\u{02ca}",
+            &[]
         ));
     }
 
@@ -1801,14 +1801,15 @@ mod tests {
     fn span_is_fully_toned_tps_excludes_tone1_and_tone4_and_mixed() {
         // tone-1 / tone-4 (no trailing mark) and mixed partial-tone spans are
         // NOT fully toned → toneless all-tones key.
-        assert!(!span_is_fully_toned_tps("\u{3109}\u{311e}")); // ㄉㄞ tone-1 (no mark)
-        assert!(!span_is_fully_toned_tps("\u{310d}\u{311a}\u{31b5}")); // ㄍㄚㆵ tone-4 coda
-                                                                       // ㄍㄠˋㄉㄞ — first syllable toned, second toneless → mixed.
+        assert!(!span_is_fully_toned_tps("\u{3109}\u{311e}", &[])); // ㄉㄞ tone-1 (no mark)
+        assert!(!span_is_fully_toned_tps("\u{310d}\u{311a}\u{31b5}", &[])); // ㄍㄚㆵ tone-4 coda
+                                                                            // ㄍㄠˋㄉㄞ — first syllable toned, second toneless → mixed.
         assert!(!span_is_fully_toned_tps(
-            "\u{310d}\u{3120}\u{02cb}\u{3109}\u{311e}"
+            "\u{310d}\u{3120}\u{02cb}\u{3109}\u{311e}",
+            &[]
         ));
-        assert!(!span_is_fully_toned_tps("")); // empty
-        assert!(!span_is_fully_toned_tps("\u{02ca}")); // orphan tone mark
+        assert!(!span_is_fully_toned_tps("", &[])); // empty
+        assert!(!span_is_fully_toned_tps("\u{02ca}", &[])); // orphan tone mark
     }
 
     #[test]
@@ -1829,30 +1830,34 @@ mod tests {
     }
 
     #[test]
-    fn span_is_fully_toned_tps_leading_untoned_syllable_reads_as_toned() {
-        // Documented text-only limitation: a LEADING tone-1 syllable
-        // followed by a marked syllable is not split, so `ㄍㄠㄉㄞˊ` (kau1+tai5, the
-        // §18 `ㄍㄠ ␣ ㄉㄞˊ` space-phrase after the separator strip) reads as
-        // fully toned and keys the verbatim `tps:ㄍㄠㄉㄞˊ`. This is EXACT, not a
-        // wrong-tone hit — kau's tone-1 contributes no mark to `tps_num` either,
-        // so the verbatim span equals the real kau1-tai5 phrase key. The
-        // per-syllable all-tones affordance for kau stays available via the
-        // shorter single-syllable `tps:ㄍㄠ` span (§18).
-        assert!(span_is_fully_toned_tps(
-            "\u{310d}\u{3120}\u{3109}\u{311e}\u{02ca}"
-        ));
-        assert_eq!(
-            fst_body_for_span(
-                "\u{310d}\u{3120}\u{3109}\u{311e}\u{02ca}",
-                InputMode::Tps,
-                &[]
-            ),
-            "\u{310d}\u{3120}\u{3109}\u{311e}\u{02ca}"
-        );
-        // A leading tone-4 stop-coda syllable behaves the same way.
-        assert!(span_is_fully_toned_tps(
-            "\u{310d}\u{311a}\u{31b5}\u{3109}\u{311e}\u{02ca}"
-        ));
+    fn span_is_fully_toned_tps_leading_untoned_or_barrier_split_keys_toneless() {
+        // A leading or interior unmarked syllable followed by a marked one is a
+        // partial-tone span (§17 case 4), mirroring `span_is_fully_toned_ascii`.
+        // The fused mark-closed group fails `is_valid_tps_syllable`, so
+        // `fst_body_for_span` emits the toneless key and `TonePin::TpsTyped`
+        // pins only the marked syllable(s).
+        for (span, expected_toneless) in [
+            ("ㄍㄠㄉㄞˊ", "ㄍㄠㄉㄞ"),
+            ("ㄍㄚㆵㄉㄞˊ", "ㄍㄚㆵㄉㄞ"),
+            ("ㄐㄧㆵㆤ˫", "ㄐㄧㆵㆤ"),
+        ] {
+            assert!(
+                !span_is_fully_toned_tps(span, &[]),
+                "{span} must NOT read as fully toned"
+            );
+            assert_eq!(
+                fst_body_for_span(span, InputMode::Tps, &[]),
+                expected_toneless,
+                "{span} should key toneless"
+            );
+        }
+        // Barrier strictly inside `ㄧㄚˋ` (`ㄧ ㄚˋ` → `i` + `á`) splits the
+        // group, so it keys toneless; without a barrier (`iá`) or with a
+        // barrier at the span end (`ㄍㄠ˪ `), the span stays fully toned.
+        assert!(!span_is_fully_toned_tps("ㄧㄚˋ", &[3]));
+        assert_eq!(fst_body_for_span("ㄧㄚˋ", InputMode::Tps, &[3]), "ㄧㄚ");
+        assert!(span_is_fully_toned_tps("ㄧㄚˋ", &[]));
+        assert!(span_is_fully_toned_tps("ㄍㄠ˪", &[8]));
     }
 
     // Hermetic `SyllableInventory` builder. Pins the carve-out helper
