@@ -1,0 +1,17 @@
+{
+  "id": "s1427-roman-space-hanji-swallow-han-lo-off",
+  "source": "Issue #1427 / #1416: with Romanization Auto-Space ON and Han-Lo Auto-Space OFF, a Hanji commit immediately following an armed RomanSpace swallows the preceding space (啥mih + 我 -> 啥mih我).",
+  "settings": {
+    "romanization": "tl",
+    "output": "hanji",
+    "auto_space": true,
+    "han_lo_auto_space": false
+  },
+  "steps": [
+    { "type": "text", "value": "siannmih" },
+    { "type": "pick", "hanji": "啥mih", "tl": "siánn-mih" },
+    { "type": "text", "value": "gua" },
+    { "type": "pick", "hanji": "我", "tl": "guá" }
+  ],
+  "expect": { "committed": "啥mih我" }
+}
