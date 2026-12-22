@@ -1,3 +1,4 @@
+import KeyboardKit
 @testable import TaigiKeyboard
 import UIKit
 import XCTest
@@ -110,5 +111,63 @@ final class KeyboardViewControllerTeardownTests: XCTestCase {
             CGSize(width: 655, height: 330),
             "re-shown controller must lay out its fresh hosting view",
         )
+    }
+
+    /// SwiftUI can flush a queued `ViewGraph` transaction after a dismissed controller has
+    /// deallocated. The `setupKeyboardView` closure must not trap on an `unowned self` capture.
+    func testKeyboardViewController_deferredSwiftUIFlushAfterDeinit_doesNotCrash() {
+        var window: UIWindow? = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844))
+        var hostingController: UIViewController?
+        var hostingView: UIView?
+        var keyboardContext: KeyboardContext?
+        weak var weakController: KeyboardViewController?
+
+        autoreleasepool {
+            let controller = KeyboardViewController()
+            weakController = controller
+            controller.loadViewIfNeeded()
+            controller.viewWillAppear(false)
+            controller.view.frame = CGRect(x: 0, y: 0, width: 390, height: 300)
+            window?.addSubview(controller.view)
+            window?.isHidden = false
+            window?.layoutIfNeeded()
+            controller.view.layoutIfNeeded()
+
+            hostingController = controller.children.first
+            hostingView = hostingController?.view
+            keyboardContext = controller.state.keyboardContext
+
+            controller.viewWillDisappear(false)
+            controller.view.removeFromSuperview()
+            if let hostingView {
+                window?.addSubview(hostingView)
+            }
+        }
+
+        XCTAssertNotNil(hostingController, "precondition: hosting controller survived detach")
+        XCTAssertNotNil(hostingView, "precondition: hosting view survived detach")
+
+        withExtendedLifetime(hostingController) {
+            // Drain transient UIKit/KeyboardKit references before checking deallocation.
+            // Without the fix, this flush can already trap on the dead `unowned self`.
+            let deadline = Date(timeIntervalSinceNow: 2.0)
+            while weakController != nil, Date() < deadline {
+                RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.05))
+            }
+            XCTAssertNil(weakController, "precondition: controller must deallocate before the deferred SwiftUI flush")
+
+            keyboardContext?.notifyDisplayChange()
+            keyboardContext?.keyboardType = .numeric
+            keyboardContext?.keyboardCase = .uppercased
+            hostingView?.setNeedsLayout()
+            hostingView?.layoutIfNeeded()
+            RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.1))
+        }
+
+        hostingView?.removeFromSuperview()
+        hostingView = nil
+        hostingController = nil
+        window?.isHidden = true
+        window = nil
     }
 }
