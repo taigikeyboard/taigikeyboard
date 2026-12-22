@@ -1,6 +1,6 @@
 //! The English and number flick pages. The twelve middle keys follow azooKey, the frame is the
 //! Taigi page's (`docs/architecture/good-taigi-flick-pages.md`).
-use super::{sized, space_action, space_label, Output, Page, Row, Stroke};
+use super::{is_function, sized, space_action, space_label, Output, Page, Row, Stroke};
 
 /// A middle key's characters: tap, left, up, right, down.
 type Flicks = [&'static str; 5];
@@ -166,6 +166,9 @@ pub(super) fn resolve(s: &Stroke) -> Output {
         _ => "",
     }
     .into();
+    if is_function(&out.action) {
+        out.preview.clear();
+    }
     out
 }
 

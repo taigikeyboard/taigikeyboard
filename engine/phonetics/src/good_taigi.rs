@@ -404,6 +404,26 @@ fn encode(s: &Stroke, t: &str) -> String {
     }
     .to_owned()
 }
+/// Whether the action is a key's own function. It types nothing to preview, so no bubble shows, as
+/// on the other layouts. The upward flick on Return (`direct`) is a choice and keeps its preview.
+fn is_function(action: &str) -> bool {
+    matches!(
+        action,
+        "abc"
+            | "taigi"
+            | "numbers"
+            | "delete"
+            | "translate"
+            | "shift"
+            | "emoji"
+            | "enter"
+            | "space"
+            | "next"
+            | "cursor"
+            | "choose"
+    )
+}
+
 fn legend(s: &Stroke, key: i32, t: &str) -> String {
     if key == 17 && t == "斷候選" {
         return "斷".into();
@@ -1053,13 +1073,40 @@ pub(super) fn resolve(s: &Stroke) -> Output {
     if out.tokens.is_empty() && out.action.is_empty() {
         out.replace = false;
     }
-    out.preview = legend(s, s.key, &t);
-    out.preview.push_str(&out.literal);
+    if !is_function(&out.action) {
+        out.preview = legend(s, s.key, &t);
+        out.preview.push_str(&out.literal);
+    }
     out
 }
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_function_key_has_no_preview() {
+        let tap = |key, y| {
+            let mut s = Stroke {
+                key,
+                mode: "tl".into(),
+                path: vec![0, y, 60],
+                ..Default::default()
+            };
+            let taigi = resolve(&s);
+            s.set_page(Page::Number);
+            [taigi, resolve(&s)]
+        };
+        for key in [0, 4, 5, 9, 10, 14, 15, 19] {
+            for out in tap(key, 0) {
+                assert_eq!(out.preview, "", "key {key} {}", out.action);
+                assert_ne!(out.action, "");
+            }
+        }
+        for out in tap(19, -60) {
+            assert_eq!((out.action.as_str(), out.preview.as_str()), ("direct", "⤴"));
+        }
+        assert!(tap(1, 0).iter().all(|out| !out.preview.is_empty()));
+    }
+
     #[test]
     fn upward_shortcut_inserts_a_separate_word_unless_customized() {
         let mut s = Stroke {

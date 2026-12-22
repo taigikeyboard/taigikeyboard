@@ -399,7 +399,7 @@ private class GridSession(
                     RustEngineBridge.goodTaigi(sample.build())?.let { held ->
                         labels = held.labelsList
                         picked = held.picked
-                        preview = if (s.key == 14) "" else held.preview
+                        preview = held.preview
                         tracking = held.action == "cursor"
                         if (held.action == "choose" && raw == s.raw) aim(w, h)
                     }
@@ -425,7 +425,7 @@ private class GridSession(
         tracking = result.action == "cursor"
         labels = result.labelsList
         picked = result.picked
-        preview = if (s.key == 14) "" else result.preview
+        preview = result.preview
         if (result.action == "cursor") {
             val steps = ((x - startX) / ime.cursorSwipeUnitPx).toInt()
             val delta = steps - moved

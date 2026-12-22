@@ -416,7 +416,7 @@ struct GoodTaigiGrid: View {
                     if held.action == "choose", raw == sample.raw {
                         aim(value, w, h)
                     }
-                    preview = sample.key == 14 ? "" : held.preview
+                    preview = held.preview
                 }
             }
         }
@@ -467,7 +467,7 @@ struct GoodTaigiGrid: View {
         }
         petals = result.labels
         picked = Int(result.picked)
-        preview = s.key == 14 ? "" : result.preview
+        preview = result.preview
         if ended {
             resetContact()
             last = value.time
