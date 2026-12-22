@@ -23,6 +23,7 @@ on:
       - 'taigi-converter'
       - 'tools/*.py'
       - 'tools/mise-path-prefix.sh'
+      - 'tools/ios-test.sh'
       - 'mise.toml'
       - 'tools/windows/**'
       - 'tools/layouts/**'
@@ -44,6 +45,7 @@ on:
       - 'taigi-converter'
       - 'tools/*.py'
       - 'tools/mise-path-prefix.sh'
+      - 'tools/ios-test.sh'
       - 'mise.toml'
       - 'tools/windows/**'
       - 'tools/layouts/**'
@@ -128,6 +130,9 @@ jobs:
 
       - name: Pinned-tool PATH tests
         run: python tools/mise_path_prefix_test.py
+
+      - name: iOS test wrapper tests
+        run: python tools/ios_test_test.py
 
       - name: Windows icon tool tests
         run: python -m pytest tools/windows/tests -q

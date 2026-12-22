@@ -195,6 +195,7 @@ class PlatformSelectionTests(SelectorTestCase):
     def test_ios_swift_change(self) -> None:
         selection = self.select("ios/Sources/TaigiKeyboard/Keyboard/A.swift")
 
+        self.assertEqual(test_select.IOS_TEST, "bash tools/ios-test.sh")
         self.assertEqual(
             self.runs(selection, "ios"),
             ["swiftformat --lint ios", test_select.IOS_TEST],
@@ -346,6 +347,18 @@ class PlatformSelectionTests(SelectorTestCase):
         selection = self.select("tools/release/stage-desktop.sh")
 
         self.assertEqual(selection.commands, {})
+        self.assertEqual(selection.unmapped, [])
+
+    def test_ios_test_wrapper_selects_tools_and_ios(self) -> None:
+        selection = self.select("tools/ios-test.sh")
+
+        self.assertEqual(
+            selection.commands,
+            {
+                "ios": [Command(test_select.IOS_TEST)],
+                "python": [test_select.PYTHON_SUITES["tools"]],
+            },
+        )
         self.assertEqual(selection.unmapped, [])
 
     def test_secret_scan_and_pr_hook_select_secret_scan_suite(self) -> None:
