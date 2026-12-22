@@ -80,9 +80,11 @@ it before pushing or opening a pull request — it scans credentials in
 `mutable() & ::@` (snapshotting `@` first, or `base..HEAD` plus staged changes
 in plain Git), checks tracked/`@` text files with `make scan-private`, and scans
 branch commit descriptions against the private denylist. Already-immutable
-ancestors (such as `trunk()`, tags, and untracked remote bookmarks) are skipped
-locally; CI (`.github/workflows/secret-scan.yml`) still scans the full PR and
-push range. [`.claude/hooks/lint-before-pr.sh`](.claude/hooks/lint-before-pr.sh)
+ancestor commits (such as `trunk()`, tags, and untracked remote bookmarks) are
+not re-walked locally; CI (`.github/workflows/secret-scan.yml`) still scans
+credentials across the full PR and push range, whereas private-denylist
+scanning is local-only and covers working-copy files plus `mutable() & ::@`
+commit descriptions. [`.claude/hooks/lint-before-pr.sh`](.claude/hooks/lint-before-pr.sh)
 runs `make scan-branch` automatically before `gh pr create`.
 
 Note that `core.hooksPath` is repository-level and shared by every worktree, so

@@ -26,35 +26,40 @@ jj_snapshot_at() {
   printf '%s\n' "$sha"
 }
 
-# Print Git commit ID(s) matching a jj revset, omitting root() (0000... when no remote exists).
-_jj_commits_for_revset() {
-  local revset="$1"
-  local out line
-  out=$(jj --no-pager --color=never --quiet --ignore-working-copy log -r "$revset" --no-graph -T 'if(!root, commit_id ++ "\n")') || {
-    echo "vcs-helpers: jj log -r $revset failed" >&2
+# Print the mutable working-copy Git commit ID (`mutable() & @`), or nothing when @ is immutable.
+# Because jj's immutable set is downward-closed, @ is the sole head whenever mutable() & ::@ is non-empty.
+jj_mutable_head() {
+  local out
+  out=$(jj --no-pager --color=never --quiet --ignore-working-copy log -r 'mutable() & @' --no-graph -T 'if(!root, commit_id ++ "\n")') || {
+    echo "vcs-helpers: jj log -r mutable() & @ failed" >&2
     return 1
   }
   [ -n "$out" ] || return 0
-  while IFS= read -r line; do
-    [ -n "$line" ] || continue
-    if ! _is_valid_git_commit "$line"; then
-      echo "vcs-helpers: invalid jj commit ID for revset '$revset': $line" >&2
-      return 1
-    fi
-    printf '%s\n' "$line"
-  done <<<"$out"
-}
-
-# Print the head Git commit ID(s) of mutable ancestors of @ (empty when @ is immutable).
-jj_mutable_heads() {
-  _jj_commits_for_revset 'heads(mutable() & ::@)'
+  if ! _is_valid_git_commit "$out"; then
+    echo "vcs-helpers: invalid jj commit ID for revset 'mutable() & @': $out" >&2
+    return 1
+  fi
+  printf '%s\n' "$out"
 }
 
 # Print the boundary immutable Git commit ID(s) just below mutable() & ::@, omitting root().
 # Uses parents(mutable() & ::@) ~ mutable() so immutable parents merged directly into a
 # non-root mutable commit are excluded as well.
 jj_mutable_bases() {
-  _jj_commits_for_revset 'heads(parents(mutable() & ::@) ~ mutable())'
+  local out line
+  out=$(jj --no-pager --color=never --quiet --ignore-working-copy log -r 'heads(parents(mutable() & ::@) ~ mutable())' --no-graph -T 'if(!root, commit_id ++ "\n")') || {
+    echo "vcs-helpers: jj log -r heads(parents(mutable() & ::@) ~ mutable()) failed" >&2
+    return 1
+  }
+  [ -n "$out" ] || return 0
+  while IFS= read -r line; do
+    [ -n "$line" ] || continue
+    if ! _is_valid_git_commit "$line"; then
+      echo "vcs-helpers: invalid jj commit ID for revset 'heads(parents(mutable() & ::@) ~ mutable())': $line" >&2
+      return 1
+    fi
+    printf '%s\n' "$line"
+  done <<<"$out"
 }
 
 # Resolve the base commit for plain-Git branch scans, or print nothing to scan from root.

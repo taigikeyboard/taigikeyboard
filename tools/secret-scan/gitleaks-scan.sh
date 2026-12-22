@@ -124,15 +124,8 @@ MSG
     require_recorded_version
     if is_jj_workspace; then
       jj_at=$(jj_snapshot_at) || fail "cannot snapshot jj working copy (@)"
-      heads_raw=$(jj_mutable_heads) || fail "cannot resolve jj mutable() & ::@"
-      mutable_heads=()
-      if [ -n "$heads_raw" ]; then
-        while IFS= read -r line; do
-          [ -n "$line" ] || continue
-          mutable_heads+=("$line")
-        done <<<"$heads_raw"
-      fi
-      if [ "${#mutable_heads[@]}" -eq 0 ]; then
+      head_sha=$(jj_mutable_head) || fail "cannot resolve jj mutable() & ::@"
+      if [ -z "$head_sha" ]; then
         echo "No mutable jj commits on @ (${jj_at:0:7}); skipping history scan."
       else
         bases_raw=$(jj_mutable_bases) || fail "cannot resolve jj mutable base commits"
@@ -144,16 +137,15 @@ MSG
           done <<<"$bases_raw"
         fi
         if [ "${#mutable_bases[@]}" -eq 0 ]; then
-          echo "Scanning jj mutable() & ::@ (to ${jj_at:0:7})"
-          scan_log "${mutable_heads[@]}"
-        elif [ "${#mutable_heads[@]}" -eq 1 ] && [ "${#mutable_bases[@]}" -eq 1 ]; then
-          head_sha="${mutable_heads[0]}"
+          echo "Scanning jj mutable() & ::@ (to ${head_sha:0:7})"
+          scan_log "$head_sha"
+        elif [ "${#mutable_bases[@]}" -eq 1 ]; then
           base_sha="${mutable_bases[0]}"
           echo "Scanning jj mutable() & ::@ (${base_sha:0:7}..${head_sha:0:7})"
           scan_log "$base_sha..$head_sha"
         else
-          echo "Scanning jj mutable() & ::@ (to ${jj_at:0:7})"
-          scan_log "${mutable_heads[@]}" "--not" "${mutable_bases[@]}"
+          echo "Scanning jj mutable() & ::@ (to ${head_sha:0:7})"
+          scan_log "$head_sha" "--not" "${mutable_bases[@]}"
         fi
       fi
     else

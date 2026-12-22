@@ -662,6 +662,13 @@ class GitleaksScanTests(SecretScanTestBase):
         )
         self.assertEqual(res_sb.returncode, 0, res_sb.stderr + res_sb.stdout)
 
+        # Dirtying an immutable @ auto-creates a mutable child on snapshot and catches leaks there.
+        (repo / "dirty_on_immut.txt").write_text(f"{SYNTHETIC_EMAIL_2}\n", encoding="utf-8")
+        res_dirty = self.run_script(
+            GITLEAKS_SCAN, ["--branch"], cwd=repo, env=env, shell_bin="/bin/bash"
+        )
+        self.assertEqual(res_dirty.returncode, 1, res_dirty.stderr + res_dirty.stdout)
+
     @unittest.skipUnless(JJ_BIN, "jj not installed")
     def test_colocated_jj_multi_parent_mutable_roots_and_direct_immutable_merge(
         self,
@@ -813,6 +820,10 @@ class GitleaksScanTests(SecretScanTestBase):
             ),
             (
                 [(0, head), (0, "not-a-sha")],
+                "invalid jj commit ID",
+            ),
+            (
+                [(0, head), (0, f"{head}\n{head}")],
                 "invalid jj commit ID",
             ),
             (
