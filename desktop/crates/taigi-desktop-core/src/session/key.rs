@@ -73,8 +73,7 @@ pub fn process_key(
     // picker left up from before the field changed goes down unpicked, and
     // the auto-space promise is spent: its swap would delete in this field.
     if state.is_password_field {
-        state.armed_auto_space = false;
-        state.composing_auto_space = false;
+        disarm_auto_space(runtime, token, state);
         if state.symbol_picker.take().is_some() {
             present_table(runtime, state, &settings, &bindings, &mut emits);
         }
@@ -194,10 +193,13 @@ pub fn process_key(
         // outside a composition also ends the next-word context.
         state.armed_auto_space = false;
         state.composing_auto_space = false;
-        if let Some(typed) = ComposingKeyIntent::document_text(snapshot, bindings.input_mode) {
-            if let Some(coordinator) = runtime.coordinator_if_built() {
-                if let Ok(mut coordinator) = coordinator.try_lock() {
-                    if let Some(manager) = coordinator.manager(token) {
+        if let Some(coordinator) = runtime.coordinator_if_built() {
+            if let Ok(mut coordinator) = coordinator.try_lock() {
+                if let Some(manager) = coordinator.manager(token) {
+                    manager.disarm_auto_space();
+                    if let Some(typed) =
+                        ComposingKeyIntent::document_text(snapshot, bindings.input_mode)
+                    {
                         manager.note_character_typed_outside_composition(&typed);
                     }
                 }
@@ -241,6 +243,7 @@ pub fn end_session(
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner());
         if let Some(manager) = coordinator.manager(token) {
+            manager.disarm_auto_space();
             if manager.is_composing() {
                 manager.cancel_composition(&mut NullRecorder);
             }
@@ -291,6 +294,21 @@ pub fn begin_session(runtime: &DesktopRuntime, state: &mut EngineState) -> Vec<E
     emits
 }
 
+/// Clears both shell and engine auto-space arms for `token` (without bringing
+/// the runtime up when no key has built it yet).
+pub fn disarm_auto_space(runtime: &DesktopRuntime, token: ContextToken, state: &mut EngineState) {
+    state.armed_auto_space = false;
+    state.composing_auto_space = false;
+    if let Some(coordinator) = runtime.coordinator_if_built() {
+        let mut coordinator = coordinator
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        if let Some(manager) = coordinator.manager(token) {
+            manager.disarm_auto_space();
+        }
+    }
+}
+
 /// The composition written to the document before the caret leaves it: as
 /// typed, no auto space, because the user did not finish a word there (macOS
 /// `Session::commit_composition`). What was on screen for it goes too. Linux
@@ -300,12 +318,15 @@ pub fn commit_composition(
     token: ContextToken,
     state: &mut EngineState,
 ) -> Vec<Emit> {
-    let mut recorder = Recorder::new(state.can_delete_surrounding, state.text_before_caret);
+    let mut recorder = Recorder::new(state.can_delete_surrounding, state.text_before_caret)
+        .with_surrounding(state.surrounding);
     if is_composing(runtime, token) {
         let mut coordinator = runtime.lock_coordinator();
         if let Some(manager) = coordinator.manager(token) {
-            manager.commit_composition(&mut recorder);
+            manager.commit_composition_lifecycle(&mut recorder);
         }
+    } else {
+        disarm_auto_space(runtime, token, state);
     }
     let mut emits = recorder.emits;
     let settings = runtime.settings.current();
@@ -369,6 +390,7 @@ pub fn toggle_language_mode(
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner());
         if let Some(manager) = coordinator.manager(token) {
+            manager.disarm_auto_space();
             manager.start_new_session();
         }
     }
@@ -596,7 +618,8 @@ fn run_key(
     let manager = coordinator.claim(token);
     let was_composing = manager.is_composing();
     let mut surface = KeySurface {
-        recorder: Recorder::new(state.can_delete_surrounding, state.text_before_caret),
+        recorder: Recorder::new(state.can_delete_surrounding, state.text_before_caret)
+            .with_surrounding(state.surrounding),
         is_swap_armed,
         is_composing_swallow_armed: was_composing
             && was_composing_armed
@@ -624,6 +647,7 @@ fn run_key(
     };
     if recorder.has_written() {
         state.text_before_caret.outdate();
+        state.surrounding.outdate();
     }
     drop(coordinator);
     let mut emits = recorder.emits;
