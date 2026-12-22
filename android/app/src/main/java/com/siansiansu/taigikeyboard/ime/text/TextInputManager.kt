@@ -447,6 +447,11 @@ class TextInputManager(
             getComposingManager()?.reset(ic)
         }
         getComposingManager()?.bumpGeneration()
+        // The strip was made for the mode just left; the reset above leaves its candidates up
+        // (`DefaultComposingDelegate` ignores the engine's `ClearCandidates`). Unconditional: a
+        // next-word strip outlives its composition, and a tap on it would still write its word.
+        // CROSS-PLATFORM INVARIANT — mirrors iOS `KeyboardViewController.syncSettings()`.
+        smartbarManager.clearCandidates()
 
         uiCoordinator.reloadCharacters(overrideInputMode = newInputMode)
     }
