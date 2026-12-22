@@ -9,6 +9,7 @@ mod cross_mode_parity;
 mod explain_slot0_cut_prod;
 mod hyphen_toned_span_prod;
 mod hyphenated_abbrev_prod;
+mod neutral_tone_piece_prod;
 mod one_syllable_segment_prod;
 mod oov_syllable_synth_prod;
 mod phrase_dead_end_prod;

@@ -30,7 +30,12 @@ import polars as pl
 
 from build.common import BASE_DIR, LOG_DIR
 from common.abbrev import extract_abbrev, extract_tps_abbrev
-from common.cleanup import blank_roman_only_hanzi, count_syllables, strip_pure_hanji_khinsiann
+from common.cleanup import (
+    blank_roman_only_hanzi,
+    count_syllables,
+    is_pure_hanji,
+    strip_pure_hanji_khinsiann,
+)
 from common.frequency import load_frequency_map, get_frequency
 from common.logging_utils import setup_logging, log_header
 from common.notone import apply_or_dialect_variant, remove_tone, remove_tps_tone
@@ -602,11 +607,16 @@ def _load_lkk_entries(
             filter_drops["lkk_romanization_fail"] += 1
             continue
 
+        frequency = get_frequency(hanzi, tl, freq_map)
+        if tl.startswith("--") and is_pure_hanji(hanzi):
+            # Lose the tie against a plain reading of the same word: `--khí-khì`
+            # only follows another word, so it must not lead `khí--khì`.
+            frequency = max(1, frequency - 1)
         new_rows.append(_assemble_supplement_row(
             hanzi=hanzi,
             tl=tl,
             poj=poj,
-            frequency=get_frequency(hanzi, tl, freq_map),
+            frequency=frequency,
             source_flags={"dev": False, "lkk": True},
         ))
         existing_key_index[(hanzi, tl_key)] = -1  # sentinel: already added as new

@@ -177,7 +177,7 @@ current-at-release values when cutting a dictionary refresh.
   not a complete or official LKK dataset. `data/lkk.csv` holds LKK
   mixed-script recommendations, fully romanized recommendations, and
   neutral-tone (`--`) pieces (`--ah`, `--起-來`, `--tńg-來`, ...). Plain
-  all-Hanji spellings are excluded. Current total: 499 unique pairs. Tests
+  all-Hanji spellings are excluded. Current total: 500 unique pairs. Tests
   enforce spelling shape, pair uniqueness, exact MoE-pair exclusion, paired
   leading `--`, and sorted order. The source pipeline does not regenerate
   this CSV. The aggregate build adds source bit 11 to matching entries in
