@@ -175,6 +175,7 @@ struct GalleryCreateCard: View {
 
     /// A card that asks which kind to create. HIG › Pull-down buttons: "An Add button could present
     /// a menu that lets people specify the item they want to add."
+    /// Pass `menu:` by name: an unlabeled trailing closure picks the `onTap` initializer.
     init(title: String, @ViewBuilder menu: () -> some View) {
         self.title = title
         action = .menu(AnyView(menu()))

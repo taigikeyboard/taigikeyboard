@@ -11,6 +11,14 @@ import SwiftUI
 /// and switches the input mode to that script. A custom card's menu shares its link
 /// (`CustomLayoutLink`); a link pasted into the create sheet adds the layout it carries.
 struct LayoutTab: View {
+    private enum CreateKind: Identifiable {
+        case regular, goodTaigi
+
+        var id: Self {
+            self
+        }
+    }
+
     @Environment(DisplayLanguageStore.self) private var lang
 
     // Read-only observers of the App Group store, so a mode change on the Settings tab (or in the
@@ -34,9 +42,8 @@ struct LayoutTab: View {
     @State private var shareLinks: [UUID: String] = [:]
     @State private var goodTaigiLayouts: [GoodTaigiCustomLayout] = []
     @State private var editorRoute: LayoutEditorRoute?
-    @State private var showsCreateSheet = false
-    /// The create sheet is for a GoodTaigi layout.
-    @State private var createsGoodTaigi = false
+    /// The kind the create sheet makes; nil while the sheet is closed.
+    @State private var createKind: CreateKind?
     @State private var newName = ""
     @State private var newUse = LayoutUse.universal
     /// A shared layout link pasted into the create sheet; when set, OK imports it instead of creating.
@@ -60,16 +67,16 @@ struct LayoutTab: View {
                 LazyVStack(alignment: .leading, spacing: GalleryCardMetrics.shelfSpacing) {
                     GalleryShelf(title: lang.string(.layoutCustomLayoutsSection)) {
                         if canAddLayout || canAddGoodTaigiLayout {
-                            GalleryCreateCard(title: lang.string(.layoutCreateNewLayout)) {
+                            GalleryCreateCard(title: lang.string(.layoutCreateNewLayout), menu: {
                                 Button(lang.string(.layoutRegularKeyboard)) {
-                                    startCreating(goodTaigi: false, use: LayoutEditorView.newDraft().use)
+                                    startCreating(.regular, use: LayoutEditorView.newDraft().use)
                                 }
                                 .disabled(!canAddLayout)
                                 Button(lang.string(.layoutGoodTaigi)) {
-                                    startCreating(goodTaigi: true, use: inputMode == .tps ? .tps : .universal)
+                                    startCreating(.goodTaigi, use: inputMode == .tps ? .tps : .universal)
                                 }
                                 .disabled(!canAddGoodTaigiLayout)
-                            }
+                            })
                         }
                         ForEach(customLayouts) { layout in
                             customLayoutCard(layout, isSelected: !gridEnabled && activeCustomLayoutId == layout.id)
@@ -119,17 +126,17 @@ struct LayoutTab: View {
                 case let .editGoodTaigi(layout): GoodTaigiEditorView(layout, isEditing: true)
                 }
             }
-            .sheet(isPresented: $showsCreateSheet, onDismiss: {
+            .sheet(item: $createKind, onDismiss: {
                 showsImportError = importFailed
                 importFailed = false
-            }) {
-                LayoutDetailsSheet(name: $newName, use: $newUse, link: createsGoodTaigi ? nil : $newLink, confirmTitle: lang.string(.commonOk)) {
-                    showsCreateSheet = false
+            }) { kind in
+                LayoutDetailsSheet(name: $newName, use: $newUse, link: kind == .regular ? $newLink : nil, confirmTitle: lang.string(.commonOk)) {
+                    createKind = nil
                     let link = newLink.trimmingCharacters(in: .whitespacesAndNewlines)
                     if link.isEmpty {
                         let trimmed = newName.trimmingCharacters(in: .whitespacesAndNewlines)
                         let name = trimmed.isEmpty ? lang.string(.layoutEditorTitleNew) : trimmed
-                        editorRoute = createsGoodTaigi
+                        editorRoute = kind == .goodTaigi
                             ? .createGoodTaigi(GoodTaigiCustomLayout(name: name, use: newUse))
                             : .create(name: name, use: newUse)
                     } else {
@@ -193,12 +200,11 @@ struct LayoutTab: View {
         }
     }
 
-    private func startCreating(goodTaigi: Bool, use: LayoutUse) {
-        createsGoodTaigi = goodTaigi
+    private func startCreating(_ kind: CreateKind, use: LayoutUse) {
         newName = ""
         newUse = use
         newLink = ""
-        showsCreateSheet = true
+        createKind = kind
     }
 
     /// Saves the layout `link` carries under its own name and use; false when the link holds no
