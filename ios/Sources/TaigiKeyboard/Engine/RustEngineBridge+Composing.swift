@@ -368,9 +368,13 @@ public extension RustEngineBridge {
         )
     }
 
-    internal static func composingMoveCaret(right: Bool, settings: EngineSettings, generation: UInt64) -> ComposingTransition {
+    internal static func composingMoveCaret(
+        _ direction: Taigi_Engine_CaretDirection,
+        settings: EngineSettings,
+        generation: UInt64,
+    ) -> ComposingTransition {
         var move = Taigi_Engine_MoveCaret()
-        move.direction = right ? .right : .left
+        move.direction = direction
         return composingDispatch(
             method: .moveCaret(move),
             op: "composingMoveCaret",

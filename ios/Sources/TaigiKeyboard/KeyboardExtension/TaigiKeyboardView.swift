@@ -242,6 +242,12 @@ struct TaigiKeyboardView: View {
         canOfferSplit && CustomLayoutService.isSplittable(keyboardContext.keyboardType)
     }
 
+    /// The GoodTaigi grid covers the key rows.
+    private var isGoodTaigiGridUp: Bool {
+        goodTaigi && initialInputMode == nil && !isSplit
+            && currentInputMode != .english && keyboardContext.keyboardType == .alphabetic
+    }
+
     // MARK: - Keyboard with Overlays
 
     /// Core keyboard + overlay panels + state change handlers.
@@ -266,7 +272,7 @@ struct TaigiKeyboardView: View {
             isTPSLayout: isTPSLayout,
         )
         .overlay(alignment: .bottom) {
-            if goodTaigi, initialInputMode == nil, !isSplit, currentInputMode != .english, keyboardContext.keyboardType == .alphabetic {
+            if isGoodTaigiGridUp {
                 OneHandedDockLayout(mode: effectiveOneHandedMode) {
                     GoodTaigiGrid(parent: self, mode: currentInputMode, hanji: isHanjiFirst,
                                   left: effectiveOneHandedMode == .left, suggestions: suggestions, selection: $gridChoice)
@@ -322,6 +328,10 @@ struct TaigiKeyboardView: View {
                 services.actionHandler.handle(.dismissKeyboard)
             },
         )
+        // The highlight and what Return commits both read `gridChoice`; a new list starts over.
+        .onChange(of: goodTaigi ? suggestions.map(\.text) : []) { _, _ in
+            gridChoice = 0
+        }
         .onChange(of: expandState.isExpanded) { _, isExpanded in
             if isExpanded {
                 panels.closeAll()
@@ -535,7 +545,8 @@ struct TaigiKeyboardView: View {
         // Around the docked rows, so the frame is where the space bar really is.
         .modifier(SpaceFlickSurfaceHost(
             surface: activeFlickSurface,
-            isPanelOpen: panels.isAnyOpen || expandState.isExpanded,
+            // The grid covers the space bar too, and its bottom row takes sideways drags itself.
+            isPanelOpen: panels.isAnyOpen || expandState.isExpanded || isGoodTaigiGridUp,
         ))
         .overlay {
             if effectiveOneHandedMode != .off {

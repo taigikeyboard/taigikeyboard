@@ -46,7 +46,7 @@ fn quick(s: &Stroke, layer: usize) -> Row<'_> {
     })
 }
 fn checked(raw: &str) -> bool {
-    let r = raw.trim_end_matches(|c: char| c.is_ascii_digit());
+    let r = raw.trim_end_matches(|c: char| c.is_ascii_digit() || crate::tps::is_tps_tone_mark(c));
     r.ends_with(['p', 't', 'k', 'h', 'ㆴ', 'ㆵ', 'ㆶ', 'ㆷ', 'ㆻ'])
         && !["ph", "th", "kh", "ch", "sh"]
             .iter()
@@ -290,7 +290,7 @@ fn repeat_last(s: &Stroke) -> String {
     ).expect("fixed syllable pattern")
     });
     if s.mode == "tps" {
-        let last = s.raw.rsplit('-').next().unwrap_or_default();
+        let last = s.raw.rsplit(['-', ' ']).next().unwrap_or_default();
         if last.is_empty() {
             return String::new();
         }
@@ -810,7 +810,7 @@ fn quick_turn(s: &Stroke, out: &mut Output, previous: Option<&str>) -> bool {
 }
 
 pub(super) fn resolve(s: &Stroke) -> Output {
-    // The endpoint is an opaque value passed back by either mobile host.
+    // The endpoint is an opaque value passed back by the host.
     // A prompt outward stroke after a glide can start another syllable.
     let mut contact;
     let s = if let Some(base) = s.previous.strip_prefix("@swipe:") {
@@ -1242,6 +1242,35 @@ mod tests {
         s.path = vec![0, 0, 350];
         assert_eq!(resolve(&s).tokens, ["lai5"]);
     }
+    // A TPS buffer keeps Space as its syllable boundary.
+    #[test]
+    fn repeat_takes_the_tps_syllable_after_a_space() {
+        let mut s = Stroke {
+            key: 17,
+            mode: "tps".into(),
+            previous: "@quick".into(),
+            path: vec![0, 0, 0],
+            raw: "ㄉㄞˊ ㆣㄧˋ".into(),
+            ..Default::default()
+        };
+        assert_eq!(resolve(&s).tokens, ["-ㆣㄧˋ"]);
+        s.raw = "ㄉㄞˊ ".into();
+        assert!(resolve(&s).tokens.is_empty());
+    }
+
+    #[test]
+    fn a_marked_tps_stop_keeps_the_checked_bank() {
+        let s = Stroke {
+            key: 16,
+            mode: "tps".into(),
+            raw: "ㄚㆷ\u{307}".into(),
+            path: vec![0, 100, 50],
+            ..Default::default()
+        };
+        assert_eq!(resolve(&s).picked, 3);
+        assert_eq!(resolve(&s).labels[3], "8");
+    }
+
     #[test]
     fn quick_repeat_and_layouts() {
         let mut request = Stroke {

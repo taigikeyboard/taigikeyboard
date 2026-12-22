@@ -199,7 +199,8 @@ struct GoodTaigiGrid: View {
     @State private var edge = 0
     @State private var pageTurn: Task<Void, Never>?
     @State private var repeatRaw = ""
-    @State private var caretMoved = false
+    /// Steps from the end of the preedit back to the caret. An edit at the caret leaves it as is.
+    @State private var caretFromEnd = 0
     @State private var tracking = false
     @State private var holdTimer: Task<Void, Never>?
     @AppStorage("gridDigits") private var digits = false
@@ -224,6 +225,7 @@ struct GoodTaigiGrid: View {
     @State private var pendingMark: Taigi_Engine_GoodTaigiResult?
     @State private var pendingKey = -1
     @State private var pendingRaw = ""
+    @State private var pendingGeneration: UInt64 = 0
     @State private var markTimer: Task<Void, Never>?
     @State private var stroke: Taigi_Engine_GoodTaigiStroke?
     @State private var start = Date.distantPast
@@ -393,7 +395,8 @@ struct GoodTaigiGrid: View {
         markTimer = nil
         let result = pendingMark
         pendingMark = nil
-        if send, let result, raw == pendingRaw {
+        // The generation changes with the input field: a mark tapped in the old one is dropped.
+        if send, let result, raw == pendingRaw, parent.composingManager.currentGeneration == pendingGeneration {
             apply(result)
         }
     }
@@ -513,10 +516,11 @@ struct GoodTaigiGrid: View {
             let change = steps - moved
             if change != 0 {
                 clear()
-                caretMoved = parent.composingManager.isComposing
                 if parent.composingManager.isComposing {
                     for _ in 0 ..< abs(change) {
-                        parent.composingManager.moveCaret(right: change > 0)
+                        if parent.composingManager.moveCaret(change > 0 ? .right : .left) {
+                            caretFromEnd += change > 0 ? -1 : 1
+                        }
                     }
                 } else {
                     parent.controllerContext.textDocumentProxy.adjustTextPosition(byCharacterOffset: change)
@@ -540,6 +544,7 @@ struct GoodTaigiGrid: View {
             {
                 pendingKey = Int(s.key)
                 pendingRaw = raw
+                pendingGeneration = parent.composingManager.currentGeneration
                 pendingMark = result
                 markTimer = Task { @MainActor in
                     do { try await Task.sleep(nanoseconds: 300_000_000) } catch { return }
@@ -560,23 +565,14 @@ struct GoodTaigiGrid: View {
     // A new composition would discard previously selected words.
     private func editBoundary(_ suffix: String, remove: Bool) {
         let composer = parent.composingManager
-        if caretMoved {
-            for _ in raw.unicodeScalars {
-                composer.moveCaret(right: true)
+        composer.editBeforeSuffix(suffix) {
+            if remove {
+                composer.deleteBackward()
+            } else {
+                composer.appendHyphen()
             }
         }
-        caretMoved = false
-        for _ in suffix.unicodeScalars {
-            composer.moveCaret(right: false)
-        }
-        if remove {
-            composer.deleteBackward()
-        } else {
-            composer.appendHyphen()
-        }
-        for _ in suffix.unicodeScalars {
-            composer.moveCaret(right: true)
-        }
+        caretFromEnd = 0
     }
 
     private func undo() {
@@ -600,10 +596,14 @@ struct GoodTaigiGrid: View {
     }
 
     private func apply(_ r: Taigi_Engine_GoodTaigiResult) {
-        let handler = parent.services.actionHandler
+        guard let handler = parent.services.actionHandler as? ActionHandler else { return }
         endpoint = ""
-        if history.last?.1 != raw {
+        // An empty history says nothing about the preedit, so the highlight stays.
+        if let last = history.last, last.1 != raw {
             clear()
+        }
+        if raw.isEmpty {
+            caretFromEnd = 0
         }
         if r.replace {
             undo()
@@ -614,7 +614,7 @@ struct GoodTaigiGrid: View {
         let before = raw
         switch r.action {
         case "abc":
-            _ = parent.composingManager.commitComposition()
+            handler.commitCompositionForSpaceFlick()
             SharedSettings.shared.inputMode = .english
         case "numbers": handler.handle(.keyboardType(.numeric))
         case "shift": handler.handle(.shift(parent.keyboardContext.keyboardCase))
@@ -636,7 +636,7 @@ struct GoodTaigiGrid: View {
             } else {
                 undo()
             }
-        case "direct": _ = parent.composingManager.commitComposition()
+        case "direct": handler.performInputEvent { handler.commitCompositionWithLeadingHyphenSwallow() }
         case "translate": parent.onTranslateToggle()
         case "space": handler.handle(.space)
         case "cursor":
@@ -663,10 +663,16 @@ struct GoodTaigiGrid: View {
                 }
             }
             if !r.literal.isEmpty {
-                _ = parent.composingManager.commitComposition()
-                parent.controllerContext.textDocumentProxy.insertText(r.literal)
+                // One host write for the preedit and the literal (`HostTextWriter`).
+                handler.performInputEvent {
+                    handler.commitCompositionWithLeadingHyphenSwallow()
+                    handler.hostText.insert(r.literal)
+                    // As after Space: the word is learned, but no next-word row follows.
+                    handler.nextWordController.clearDisplay()
+                }
                 clear()
-            } else if raw != before, raw.hasPrefix(before) {
+            } else if raw != before, raw.hasPrefix(before), caretFromEnd == 0 {
+                // Group undo deletes at the end, so an edit at a moved caret is not a group.
                 if history.count >= 64 {
                     history.removeFirst()
                 }
