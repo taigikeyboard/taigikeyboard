@@ -29,6 +29,7 @@ import com.siansiansu.taigikeyboard.engine.proto.GoodTaigiStroke
 import com.siansiansu.taigikeyboard.ime.text.composing.ComposingManager
 import com.siansiansu.taigikeyboard.ime.text.key.KeyCode
 import com.siansiansu.taigikeyboard.ime.text.key.KeyData
+import com.siansiansu.taigikeyboard.ime.text.keyboard.GoodTaigiTouchTracker.Phase
 import com.siansiansu.taigikeyboard.ime.theme.getColorFromAttr
 
 /** The GoodTaigi page that takes the place of the key rows, null while they stay; [config] is the stored preference. */
@@ -195,6 +196,7 @@ private class GridSession(
     private val manager get() = service.textInputManager
     private val raw get() = manager.getComposingManager()?.getRawInput().orEmpty()
     private val history = mutableListOf<Pair<String, String>>()
+    private val tracker = GoodTaigiTouchTracker()
     private var stroke: GoodTaigiStroke.Builder? = null
     private val handler = Handler(Looper.getMainLooper())
     private var pendingKey = -1
@@ -310,23 +312,38 @@ private class GridSession(
         request: GoodTaigiStroke,
         key: (Int) -> Int,
     ): Boolean {
-        x = event.x
-        y = event.y
+        val events = tracker.track(event.goodTaigiFrame(), keepsCurrent = choosing || tracking) { finger ->
+            finger.x in 0f..5 * w && finger.y in 0f..4 * h
+        }
+        events.forEach { contact(it.phase, it.touch, w, h, request, key) }
+        return true
+    }
+
+    private fun contact(
+        phase: Phase,
+        touch: GoodTaigiTouch,
+        w: Float,
+        h: Float,
+        request: GoodTaigiStroke,
+        key: (Int) -> Int,
+    ) {
+        x = touch.x
+        y = touch.y
         val i = key((y / h).toInt().coerceIn(0, 3) * 5 + (x / w).toInt().coerceIn(0, 4))
-        when (event.actionMasked) {
-            MotionEvent.ACTION_DOWN -> {
+        when (phase) {
+            Phase.BEGAN -> {
                 val secondMark = pending != null && i == pendingKey
                 if (!secondMark) pending?.run()
                 cancelMark()
                 // A blank 文/A key takes no touch.
-                if (i == SCRIPT_KEY && (!service.prefs.isScriptToggleAvailable || request.mode == "english")) return true
+                if (i == SCRIPT_KEY && (!service.prefs.isScriptToggleAvailable || request.mode == "english")) return
                 moved = 0
-                startX = x
-                startY = y
+                startX = touch.startX
+                startY = touch.startY
                 stroke = request.toBuilder().setKey(i).setRaw(raw)
                 if (secondMark) {
                     stroke?.setPrevious(if (i == 5)"@double" else "@mark")
-                } else if (i == landing && event.eventTime - last < 380 && (history.lastOrNull()?.second == raw || endpoint == "@again" && repeatRaw == raw)) {
+                } else if (i == landing && touch.time - last < 380 && (history.lastOrNull()?.second == raw || endpoint == "@again" && repeatRaw == raw)) {
                     stroke?.setPrevious(endpoint)
                 }
                 hasRepeatedDelete = false
@@ -343,22 +360,23 @@ private class GridSession(
                     ),
                 )
             }
-            MotionEvent.ACTION_CANCEL, MotionEvent.ACTION_POINTER_DOWN -> {
+            Phase.CANCELLED -> {
                 resetContact()
-                return true
+                return
             }
+            Phase.MOVED, Phase.ENDED -> Unit
         }
-        val s = stroke ?: return true
-        s.addPath(((x - startX) * 100 / w).toInt()).addPath(((y - startY) * 100 / h).toInt()).addPath((event.eventTime - event.downTime).toInt())
+        val s = stroke ?: return
+        s.addPath(((x - startX) * 100 / w).toInt()).addPath(((y - startY) * 100 / h).toInt()).addPath(touch.elapsed.toInt())
         val input = if (s.previous == "@quick") s.clone().setRaw(history.lastOrNull()?.first.orEmpty()) else s
         val result = RustEngineBridge.goodTaigi(input.build())
         if (result == null) {
             resetContact()
-            return true
+            return
         }
         val isTaigiPage = s.page == GoodTaigiPage.GOOD_TAIGI_PAGE_TAIGI
         val onset = isTaigiPage && (s.key in 1..3 || s.key == 6) && s.previous.isEmpty()
-        if (event.actionMasked == MotionEvent.ACTION_DOWN || onset && event.actionMasked == MotionEvent.ACTION_MOVE) {
+        if (phase == Phase.BEGAN || onset && phase == Phase.MOVED) {
             hold?.let { handler.removeCallbacks(it) }
             val delay = if (onset) {
                 125L
@@ -390,7 +408,7 @@ private class GridSession(
         }
         if (result.action == "choose" || choosing) {
             if (s.raw == raw) aim(w, h)
-            if (event.actionMasked == MotionEvent.ACTION_UP) {
+            if (phase == Phase.ENDED) {
                 val bar = service.smartbarManager
                 val words = bar.gridSuggestions()
                 val commit = choosing && focused in words.indices && raw == s.raw
@@ -402,7 +420,7 @@ private class GridSession(
                     bar.onTaigiCandidateClicked(words[focused], focused)
                 }
             }
-            return true
+            return
         }
         tracking = result.action == "cursor"
         labels = result.labelsList
@@ -424,16 +442,16 @@ private class GridSession(
                 moved = steps
             }
         }
-        if (event.actionMasked == MotionEvent.ACTION_UP) {
+        if (phase == Phase.ENDED) {
             resetContact()
             landing = i
-            last = event.eventTime
-            if (s.raw != raw || s.key == DELETE_KEY && hasRepeatedDelete) return true
+            last = touch.time
+            if (s.raw != raw || s.key == DELETE_KEY && hasRepeatedDelete) return
             // Delay only a center tap whose next tap can replace it.
             val pendingDigit = s.key == 5 && s.digits && result.endpoint == "@double"
             val pendingMark = isTaigiPage && s.key == 18 && s.previous != "@mark" && s.marksList.drop(9).any { it.isNotEmpty() }
             if ((pendingMark || pendingDigit) &&
-                event.eventTime - event.downTime < 300 &&
+                touch.elapsed < 300 &&
                 kotlin.math.abs(x - startX) < w * 0.18f &&
                 kotlin.math.abs(y - startY) < h * 0.18f
             ) {
@@ -447,7 +465,6 @@ private class GridSession(
                 apply(result)
             }
         }
-        return true
     }
 
     // Edit only the pending tail. Restarting composition would discard prior picks.

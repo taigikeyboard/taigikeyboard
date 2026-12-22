@@ -7,6 +7,7 @@ Home provides a quick guide. The keys follow the selected keyboard theme and the
 ## Input contract
 
 - The keyboard sends a row-major key number, relative touch samples (hundredths of a key pitch and elapsed milliseconds), the current preedit and local options to the phonetics dispatcher. Key -1 asks for legends. No host document context enters the decoder.
+- A new finger completes the key under the previous finger, then starts its own. While the previous one chooses a candidate or drags the caret, the new finger is ignored. A cancelled touch types nothing.
 - A short flick picks the nearest populated direction. A turn beyond the first landing can append a legal final. A second touch within 380 ms on the landing can also append a final. A held vowel exposes the same layer. The two outer columns trade places when docked left.
 - A replacement applies only while the earlier preedit is still present. Group deletion stops at a composition boundary. Cursor movement discards group history so an edit in the middle cannot undo a stale end group.
 - Drag the space or candidate key immediately to move the caret. Tap for the next word or hold to open the candidate grid. Move the dot, release to pick, or cancel to leave preedit alone. Hold at the top or bottom edge to change pages.
