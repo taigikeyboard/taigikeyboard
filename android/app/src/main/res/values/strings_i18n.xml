@@ -196,7 +196,7 @@
     <string name="i18n_layout_gridReset">改轉去原本設定</string>
     <string name="i18n_layout_gridCustom">家己填</string>
     <string name="i18n_layout_gridHelp">欲按怎拍？</string>
-    <string name="i18n_layout_gridCursor">對 ␣ 掰倒正徙游標。若有候選詞，愛先揤牢 ⇥ 才掰。↵ 掰起去會直送。</string>
+    <string name="i18n_layout_gridCursor">對 ␣ 抑是 ⇥ 正倒掰徙游標。揤 ⇥ 換後一个，揤牢徙光點，放手揀詞。揤「斷」斷音節，隨揤 ⌫ 退掉連字符。緊齒佮聲調齒攏會使設「斷候選」。↵ 掰起去直送。</string>
     <string name="i18n_layout_gridAssign">先拍欲留的音，閣入來揀方向。留空就取消。</string>
     <string name="i18n_layout_goodTaigi">滑台語</string>
     <string name="i18n_layout_gridHints">齒提示</string>

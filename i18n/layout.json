@@ -79,7 +79,7 @@
     "gridCursor": {
       "comment": "GoodTaigi keyboard help in the layout picker.",
       "scope": { "platforms": ["android", "ios"], "surfaces": ["extension"] },
-      "values": {"hanji": "對 ␣ 掰倒正徙游標。若有候選詞，愛先揤牢 ⇥ 才掰。↵ 掰起去會直送。", "tailo": "Tuì ␣ pue tò-tsiànn suá iû-piau. Nā ū hāu-suán-sû, ài sing jih tiâu ⇥ tsiah pue. ↵ pue khí--khì ē ti̍t-sàng.", "poj": "Tùi ␣ poe tò-chiàⁿ sóa iû-piau. Nā ū hāu-soán-sû, ài seng jih tiâu ⇥ chiah poe. ↵ poe khí--khì ē ti̍t-sàng.", "en": "Drag ␣ to move the caret. With candidates, hold ⇥ before dragging. Flick ↵ up to commit the reading.", "ja": "␣ を左右に動かすとカーソルが移動します。候補があるときは ⇥ を長押ししてから動かします。↵ を上にフリックすると読みを確定します。"}
+      "values": {"hanji": "對 ␣ 抑是 ⇥ 正倒掰徙游標。揤 ⇥ 換後一个，揤牢徙光點，放手揀詞。揤「斷」斷音節，隨揤 ⌫ 退掉連字符。緊齒佮聲調齒攏會使設「斷候選」。↵ 掰起去直送。", "tailo": "␣ / ⇥ tuì tsiànn tò pue, suá iû-piau. Jih ⇥ uānn āu tsi̍t ê, jih tiâu suá kng-tiám, pàng tshiú kíng sû. Jih 斷 tn̄g im-tsiat, suî jih ⌫ thè tiau -. Kín-khí kap siann-tiāu-khí lóng ē-sái siat 斷候選. ↵ ↑ ti̍t sàng.", "poj": "␣ / ⇥ tùi chiàⁿ tò pue, sóa iû-piau. Ji̍h ⇥ ōaⁿ āu chi̍t ê, ji̍h tiâu sóa kng-tiám, pàng chhiú kéng sû. Ji̍h 斷 tn̄g im-chiat, sûi ji̍h ⌫ thè tiau -. Kín-khí kap siaⁿ-tiāu-khí lóng ē-sái siat 斷候選. ↵ ↑ ti̍t sàng.", "en": "Drag ␣ or ⇥ to move the caret. Tap ⇥ for the next word or hold, aim the dot and release to pick. Tap 斷 to split a syllable, then ⌫ to undo. Assign 斷候選 to shortcuts or tones. Flick ↵ up to commit the reading.", "ja": "␣ または ⇥ を左右に動かすとカーソルが移動します。⇥ で次の候補、長押しで点を動かし、離して選択します。斷 で音節を区切り、直後の ⌫ で戻します。斷候選 はショートカットと声調キーに設定できます。↵ を上にフリックすると読みを確定します。"}
     },
     "gridAssign": {
       "comment": "GoodTaigi keyboard help in the layout picker.",

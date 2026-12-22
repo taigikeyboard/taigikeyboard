@@ -3338,13 +3338,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Drag ␣ to move the caret. With candidates, hold ⇥ before dragging. Flick ↵ up to commit the reading."
+            "value": "Drag ␣ or ⇥ to move the caret. Tap ⇥ for the next word or hold, aim the dot and release to pick. Tap 斷 to split a syllable, then ⌫ to undo. Assign 斷候選 to shortcuts or tones. Flick ↵ up to commit the reading."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "␣ を左右に動かすとカーソルが移動します。候補があるときは ⇥ を長押ししてから動かします。↵ を上にフリックすると読みを確定します。"
+            "value": "␣ または ⇥ を左右に動かすとカーソルが移動します。⇥ で次の候補、長押しで点を動かし、離して選択します。斷 で音節を区切り、直後の ⌫ で戻します。斷候選 はショートカットと声調キーに設定できます。↵ を上にフリックすると読みを確定します。"
           }
         }
       }

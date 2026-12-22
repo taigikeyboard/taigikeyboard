@@ -160,12 +160,28 @@ internal fun GoodTaigiGrid(
                 if (label.isEmpty()) continue
                 paint.color = appearance.colorSettings.keyTextColor ?: palette.keyFg
                 paint.alpha = if (j == 0) 255 else 155
-                paint.textSize = h * if (j == 0) 0.33f else 0.18f
+                paint.textSize = h * if (j != 0) 0.18f else if (label == "斷") 0.26f else 0.33f
                 paint.textSize *= minOf(1f, w * (if (j == 0) 0.50f else 0.29f) / paint.measureText(label))
                 canvas.drawText(label, x + w * dx[j] * 0.31f, y + h * dy[j] * 0.31f - (paint.ascent() + paint.descent()) / 2, paint)
             }
         }
-        if (session.tracking) {
+        if (session.choosing) {
+            val column = size.width / 4
+            paint.alpha = 255
+            paint.color = appearance.colorSettings.normalKeyFillColor ?: palette.keyBg
+            canvas.drawRect(0f, 0f, size.width, size.height, paint)
+            session.options.forEachIndexed { i, text ->
+                val x = (i % 4 + .5f) * column
+                val y = (i / 4 + .5f) * h
+                paint.color = appearance.colorSettings.keyTextColor ?: palette.keyFg
+                paint.textSize = minOf(h * .34f, column * .86f / text.length.coerceAtLeast(1))
+                canvas.drawText(text, x, y - (paint.ascent() + paint.descent()) / 2, paint)
+                if (i == session.focused % 16) {
+                    paint.color = android.graphics.Color.rgb(16, 173, 159)
+                    canvas.drawCircle(x, y + h * .32f, h * .07f, paint)
+                }
+            }
+        } else if (session.tracking) {
             val y = (session.y - h).coerceIn(h / 2, size.height - h / 2)
             paint.color = palette.keyBg
             canvas.drawRoundRect(w * .16f, y - h * .32f, size.width - w * .16f, y + h * .32f, 12 * density, 12 * density, paint)
@@ -230,6 +246,38 @@ private class GridSession(
 
     var tracking by mutableStateOf(false)
     private var hold: Runnable? = null
+    private var pageTurn: Runnable? = null
+    private var edge = 0
+    private var caretMoved = false
+    var choosing by mutableStateOf(false)
+    var focused by mutableStateOf(0)
+    val options get() = service.smartbarManager.gridSuggestions().drop(focused / 16 * 16).take(16).map { it.displayText }
+
+    private fun aim(w: Float, h: Float) {
+        val words = service.smartbarManager.gridSuggestions()
+        if (words.isEmpty()) return
+        if (!choosing) focused = choice.coerceIn(words.indices)
+        choosing = true
+        if (kotlin.math.abs(x - startX) + kotlin.math.abs(y - startY) < h * .15f) return
+        val col = (x / (w * 1.25f)).toInt().coerceIn(0, 3)
+        val row = (y / h).toInt().coerceIn(0, 3)
+        val page = focused / 16 * 16
+        focused = (page + row * 4 + col).coerceIn(words.indices)
+        val direction = when {
+            y < h * .16f -> -1
+            y > h * 3.84f -> 1
+            else -> 0
+        }
+        if (edge == direction) return
+        pageTurn?.let { handler.removeCallbacks(it) }
+        edge = direction
+        if (edge != 0) {
+            pageTurn = Runnable {
+                val next = page + 16 * direction
+                if (choosing && next in words.indices) focused = (next + col).coerceIn(words.indices)
+            }.also { handler.postDelayed(it, 380L) }
+        }
+    }
 
     fun dispose() {
         cancelMark()
@@ -239,6 +287,10 @@ private class GridSession(
     private fun resetContact() {
         hold?.let { handler.removeCallbacks(it) }
         hold = null
+        choosing = false
+        pageTurn?.let { handler.removeCallbacks(it) }
+        pageTurn = null
+        edge = 0
         stroke = null
         preview = ""
         tracking = false
@@ -250,6 +302,7 @@ private class GridSession(
     }
 
     private var endpoint = ""
+    private var repeatRaw = ""
     private var landing = -1
     private var last = 0L
     private var startX = 0f
@@ -283,7 +336,7 @@ private class GridSession(
                 stroke = request.toBuilder().setKey(i).setRaw(raw)
                 if (secondMark) {
                     stroke?.setPrevious(if (i == 5)"@double" else "@mark")
-                } else if (i == landing && event.eventTime - last < 380 && history.lastOrNull()?.second == raw) {
+                } else if (i == landing && event.eventTime - last < 380 && (history.lastOrNull()?.second == raw || endpoint == "@again" && repeatRaw == raw)) {
                     stroke?.setPrevious(endpoint)
                 }
                 ime.keyPressVibrate()
@@ -314,7 +367,7 @@ private class GridSession(
         val onset = (s.key in 1..3 || s.key == 6) && s.previous.isEmpty()
         if (event.actionMasked == MotionEvent.ACTION_DOWN || onset && event.actionMasked == MotionEvent.ACTION_MOVE) {
             hold?.let { handler.removeCallbacks(it) }
-            val delay = if (onset) 125L else 350L
+            val delay = if (onset) 125L else if (s.key == 14) 300L else 350L
             hold = Runnable {
                 if (stroke === s) {
                     val len = s.pathCount
@@ -327,9 +380,26 @@ private class GridSession(
                         picked = held.picked
                         preview = if (s.key == 14) "" else held.preview
                         tracking = held.action == "cursor"
+                        if (held.action == "choose" && raw == s.raw) aim(w, h)
                     }
                 }
             }.also { handler.postDelayed(it, delay) }
+        }
+        if (result.action == "choose" || choosing) {
+            if (s.raw == raw) aim(w, h)
+            if (event.actionMasked == MotionEvent.ACTION_UP) {
+                val bar = service.smartbarManager
+                val words = bar.gridSuggestions()
+                val commit = choosing && focused in words.indices && raw == s.raw
+                resetContact()
+                if (commit) {
+                    history.clear()
+                    endpoint = ""
+                    choice = 0
+                    bar.onTaigiCandidateClicked(words[focused], focused)
+                }
+            }
+            return true
         }
         tracking = result.action == "cursor"
         labels = result.labelsList
@@ -340,6 +410,7 @@ private class GridSession(
             val delta = steps - moved
             if (delta != 0) {
                 history.clear()
+                caretMoved = true
                 endpoint = ""
                 val ic = service.currentInputConnection
                 if (manager.getComposingManager()?.isComposing() == true && ic != null) {
@@ -376,9 +447,29 @@ private class GridSession(
         return true
     }
 
+    // Edit only the pending tail. Restarting composition would discard prior picks.
+    private fun editBoundary(suffix: String, remove: Boolean) {
+        val ic = service.currentInputConnection ?: return
+        val composer = manager.getComposingManager() ?: return
+        if (caretMoved) repeat(raw.codePointCount(0, raw.length)) { composer.moveCaret(ic, true) }
+        caretMoved = false
+        val steps = suffix.codePointCount(0, suffix.length)
+        repeat(steps) { composer.moveCaret(ic, false) }
+        if (remove) composer.deleteBackward(ic) else composer.appendHyphen(ic)
+        repeat(steps) { composer.moveCaret(ic, true) }
+        manager.requestTaigiCandidateRefresh()
+    }
+
     private fun undo() {
         val (before, after) = history.removeLastOrNull() ?: return
         if (after != raw) return
+        if (!after.startsWith(before)) {
+            val index = before.commonPrefixWith(after).length
+            if (after.getOrNull(index) == '-' && after.removeRange(index, index + 1) == before) {
+                editBoundary(after.substring(index + 1), true)
+            }
+            return
+        }
         val ic = service.currentInputConnection ?: return
         while (raw.length > before.length && raw.startsWith(before)) {
             val old = raw
@@ -395,6 +486,9 @@ private class GridSession(
             choice = 0
         }
         if (result.replace) undo()
+        if (result.action != "split" && result.action != "delete" &&
+            history.lastOrNull()?.let { !it.second.startsWith(it.first) } == true
+        ) history.clear()
         val before = raw
 
         fun press(code: Int) = ime.dispatchKeyPress(KeyData(code))
@@ -408,6 +502,16 @@ private class GridSession(
             "numbers" -> press(KeyCode.VIEW_SYMBOLS)
             "shift" -> press(KeyCode.SHIFT)
             "emoji" -> press(KeyCode.SWITCH_TO_MEDIA_CONTEXT)
+            "split" -> {
+                val suffix = result.tokensList.firstOrNull()
+                if (!suffix.isNullOrEmpty() && before.endsWith(suffix)) {
+                    editBoundary(suffix, false)
+                    if (raw != before) history.add(before to raw)
+                }
+                endpoint = result.endpoint
+                repeatRaw = if (endpoint == "@again") raw else ""
+                choice = 0
+            }
             "delete" -> {
                 choice = 0
                 if (history.isEmpty()) press(KeyCode.DELETE) else undo()
@@ -416,8 +520,9 @@ private class GridSession(
             "translate" -> bar.toggleTranslateSwapped()
             "direct" -> service.currentInputConnection?.let { manager.getComposingManager()?.commitComposition(it) }
             "cursor" -> Unit
-            "previous", "next" -> if (words.isNotEmpty()) {
-                choice = (choice + words.size + if (result.action == "next") 1 else -1) % words.size
+            "next" -> if (words.isNotEmpty()) {
+                history.clear()
+                choice = (choice + 1) % words.size
                 bar.highlightGridChoice(choice)
             } else {
                 press(KeyCode.SPACE)

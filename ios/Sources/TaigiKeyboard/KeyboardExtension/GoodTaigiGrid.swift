@@ -41,6 +41,7 @@ struct GoodTaigiOptions: View {
     @AppStorage("gridShortcuts") private var stored = ""
 
     @State private var spacing = SharedSettings.shared.isAutoSpaceEnabled
+    @State private var quickChoice = ""
     @State private var toneChoice = ""
     @State private var symbol = "-"
 
@@ -126,12 +127,22 @@ struct GoodTaigiOptions: View {
             if index != 4 {
                 Text(lang.string(.layoutGridBank)).font(.caption)
             }
+            if index == 0 {
+                Picker(lang.string(.layoutGridQuick), selection: $quickChoice) {
+                    Text(lang.string(.layoutGridCustom) + " " + custom).tag("")
+                    Text(verbatim: "斷候選").tag("斷候選")
+                    Text(verbatim: "↻").tag("↻")
+                }.pickerStyle(.menu)
+            }
             if isTone {
                 Picker(lang.string(.layoutGridCustom), selection: $toneChoice) {
                     ForEach(["1", "2", "3", "4", "5", "6", "7", "8", "9", "--", "␣", ""], id: \.self) { code in
                         Text(code.isEmpty ? "⌫" : code).tag(code)
                     }
                     Text(lang.string(.layoutGridCustom) + " " + custom).tag("@")
+                    Text(lang.string(.layoutGridQuick) + " " + custom).tag("#")
+                    Text(verbatim: "斷候選").tag("#斷候選")
+                    Text(verbatim: "↻").tag("#↻")
                 }.pickerStyle(.menu)
             }
             if index == 4 || isTone {
@@ -147,13 +158,13 @@ struct GoodTaigiOptions: View {
                                 if index == 1 {
                                     updated[j] = symbol
                                 } else if isTone {
-                                    updated[j] = toneChoice == "@" ? "@" + custom : toneChoice
+                                    updated[j] = ["@", "#"].contains(toneChoice) ? toneChoice + custom : toneChoice
                                 } else {
-                                    updated[j] = custom
+                                    updated[j] = index == 0 && !quickChoice.isEmpty ? quickChoice : custom
                                 }
                                 bank.wrappedValue = updated.joined(separator: "\u{1f}")
                             } label: {
-                                Text(isTone && values[j].hasPrefix("@") ? String(values[j].dropFirst()) : values[j])
+                                Text(isTone && (values[j].hasPrefix("@") || values[j].hasPrefix("#")) ? String(values[j].dropFirst()) : values[j])
                                     .frame(maxWidth: .infinity, minHeight: 32)
                                     .background(.secondary.opacity(0.12), in: RoundedRectangle(cornerRadius: 6))
                             }.disabled(index == 4 && j == 0)
@@ -183,6 +194,12 @@ struct GoodTaigiGrid: View {
     let hanji: Bool
     let left: Bool
     let suggestions: [AutocompleteSuggestion]
+    @State private var choosing = false
+    @State private var focused = 0
+    @State private var edge = 0
+    @State private var pageTurn: Task<Void, Never>?
+    @State private var repeatRaw = ""
+    @State private var caretMoved = false
     @State private var tracking = false
     @State private var holdTimer: Task<Void, Never>?
     @AppStorage("gridDigits") private var digits = false
@@ -276,7 +293,9 @@ struct GoodTaigiGrid: View {
                             .position(x: (CGFloat(i % 5) + 0.5) * w, y: (CGFloat(i / 5) + 0.5) * h)
                     }
                 }
-                if touching, tracking {
+                if touching, choosing {
+                    candidatePanel(w, h)
+                } else if touching, tracking {
                     ZStack {
                         RoundedRectangle(cornerRadius: 10).fill(.regularMaterial)
                         ForEach(1 ..< 30, id: \.self) { i in
@@ -312,7 +331,56 @@ struct GoodTaigiGrid: View {
         .onDisappear { resetContact(); finishMark(false) }
     }
 
+    private func candidatePanel(_ w: CGFloat, _ h: CGFloat) -> some View {
+        let first = focused / 16 * 16
+        return ZStack(alignment: .topLeading) {
+            Color(uiColor: .systemGray6)
+            ForEach(0 ..< 16, id: \.self) { j in
+                if suggestions.indices.contains(first + j) {
+                    Text(suggestions[first + j].text).font(.callout).lineLimit(1).minimumScaleFactor(0.5)
+                        .frame(width: w * 1.25, height: h)
+                        .overlay(alignment: .bottom) {
+                            if focused == first + j {
+                                Circle().fill(Color.teal).frame(width: 7, height: 7).padding(.bottom, 4)
+                            }
+                        }
+                        .position(x: (CGFloat(j % 4) + 0.5) * w * 1.25, y: (CGFloat(j / 4) + 0.5) * h)
+                }
+            }
+        }.frame(width: w * 5, height: h * 4)
+    }
+
+    private func aim(_ value: DragGesture.Value, _ w: CGFloat, _ h: CGFloat) {
+        guard !suggestions.isEmpty else { return }
+        if !choosing {
+            focused = max(0, min(selection, suggestions.count - 1))
+        }
+        choosing = true
+        guard abs(value.translation.width) + abs(value.translation.height) >= h * 0.15 else { return }
+        let col = max(0, min(3, Int(value.location.x / (w * 1.25))))
+        let row = max(0, min(3, Int(value.location.y / h)))
+        let page = focused / 16 * 16
+        focused = min(page + row * 4 + col, suggestions.count - 1)
+        let direction = value.location.y < h * 0.16 ? -1 : (value.location.y > h * 3.84 ? 1 : 0)
+        guard edge != direction else { return }
+        pageTurn?.cancel()
+        edge = direction
+        let next = page + direction * 16
+        if direction != 0, suggestions.indices.contains(next) {
+            pageTurn = Task { @MainActor in
+                do { try await Task.sleep(nanoseconds: 380_000_000) } catch { return }
+                if choosing {
+                    focused = min(next + col, suggestions.count - 1)
+                }
+            }
+        }
+    }
+
     private func resetContact() {
+        choosing = false
+        edge = 0
+        pageTurn?.cancel()
+        pageTurn = nil
         holdTimer?.cancel()
         holdTimer = nil
         tracking = false
@@ -364,7 +432,7 @@ struct GoodTaigiGrid: View {
         return ZStack {
             RoundedRectangle(cornerRadius: 8).fill(Color(uiColor: .secondarySystemGroupedBackground))
             ForEach(0 ..< (hints ? 9 : 1), id: \.self) { j in
-                Text(labels[j]).font(.system(size: j == 0 ? 17 : 10))
+                Text(labels[j]).font(.system(size: j == 0 ? (labels[j] == "斷" ? 14 : 17) : 10))
                     .foregroundStyle(Color.primary.opacity(j == 0 ? 1 : 0.63))
                     .lineLimit(1).minimumScaleFactor(0.5)
                     .frame(width: w * (j == 0 ? 0.56 : 0.31))
@@ -388,7 +456,7 @@ struct GoodTaigiGrid: View {
             var s = request(k)
             if secondMark {
                 s.previous = k == 5 ? "@double" : "@mark"
-            } else if k == landing, value.time.timeIntervalSince(last) < 0.38, history.last?.1 == raw {
+            } else if k == landing, value.time.timeIntervalSince(last) < 0.38, history.last?.1 == raw || (endpoint == "@again" && repeatRaw == raw) {
                 s.previous = endpoint
             }
             stroke = s
@@ -400,7 +468,7 @@ struct GoodTaigiGrid: View {
         let onset = ((1 ... 3).contains(s.key) || s.key == 6) && s.previous.isEmpty
         if !ended, onset || s.path.count == 3 {
             holdTimer?.cancel()
-            let delay: Int32 = onset ? 125 : 350
+            let delay: Int32 = onset ? 125 : (s.key == 14 ? 300 : 350)
             holdTimer = Task { @MainActor in
                 do { try await Task.sleep(nanoseconds: UInt64(delay) * 1_000_000) } catch { return }
                 guard var sample = stroke, sample.path.count >= 3 else { return }
@@ -411,6 +479,9 @@ struct GoodTaigiGrid: View {
                     petals = held.labels
                     picked = Int(held.picked)
                     tracking = held.action == "cursor"
+                    if held.action == "choose", raw == sample.raw {
+                        aim(value, w, h)
+                    }
                     preview = sample.key == 14 ? "" : held.preview
                 }
             }
@@ -420,6 +491,21 @@ struct GoodTaigiGrid: View {
             input.raw = prior.0
         }
         guard let result = RustEngineBridge.goodTaigi(input) else { stroke = nil; preview = ""; return }
+        if result.action == "choose" || choosing {
+            if raw == s.raw {
+                aim(value, w, h)
+            }
+            if ended {
+                let pick = focused
+                let valid = choosing && raw == s.raw && suggestions.indices.contains(pick)
+                resetContact()
+                if valid {
+                    clear()
+                    parent.onSuggestionTap(suggestions[pick])
+                }
+            }
+            return
+        }
         position = CGPoint(x: min(w * 4.5, max(w / 2, value.location.x)), y: value.location.y - h)
         tracking = result.action == "cursor"
         if tracking {
@@ -427,6 +513,7 @@ struct GoodTaigiGrid: View {
             let change = steps - moved
             if change != 0 {
                 clear()
+                caretMoved = parent.composingManager.isComposing
                 if parent.composingManager.isComposing {
                     for _ in 0 ..< abs(change) {
                         parent.composingManager.moveCaret(right: change > 0)
@@ -470,9 +557,39 @@ struct GoodTaigiGrid: View {
         endpoint = ""
     }
 
+    // A new composition would discard previously selected words.
+    private func editBoundary(_ suffix: String, remove: Bool) {
+        let composer = parent.composingManager
+        if caretMoved {
+            for _ in raw.unicodeScalars {
+                composer.moveCaret(right: true)
+            }
+        }
+        caretMoved = false
+        for _ in suffix.unicodeScalars {
+            composer.moveCaret(right: false)
+        }
+        if remove {
+            composer.deleteBackward()
+        } else {
+            composer.appendHyphen()
+        }
+        for _ in suffix.unicodeScalars {
+            composer.moveCaret(right: true)
+        }
+    }
+
     private func undo() {
         guard let (before, after) = history.last, after == raw, before != after else { return }
         history.removeLast()
+        if !after.hasPrefix(before) {
+            let prefix = before.commonPrefix(with: after)
+            let rest = after.dropFirst(prefix.count)
+            if rest.first == "-", prefix + String(rest.dropFirst()) == before {
+                editBoundary(String(rest.dropFirst()), remove: true)
+            }
+            return
+        }
         while raw.count > before.count, raw.hasPrefix(before) {
             let old = raw
             parent.composingManager.deleteBackward()
@@ -491,6 +608,9 @@ struct GoodTaigiGrid: View {
         if r.replace {
             undo()
         }
+        if r.action != "split", r.action != "delete", let (prior, current) = history.last, !current.hasPrefix(prior) {
+            history.removeAll()
+        }
         let before = raw
         switch r.action {
         case "abc":
@@ -499,6 +619,16 @@ struct GoodTaigiGrid: View {
         case "numbers": handler.handle(.keyboardType(.numeric))
         case "shift": handler.handle(.shift(parent.keyboardContext.keyboardCase))
         case "emoji": handler.handle(.keyboardType(.emojis))
+        case "split":
+            if let suffix = r.tokens.first, !suffix.isEmpty, before.hasSuffix(suffix) {
+                editBoundary(suffix, remove: false)
+                if before != raw {
+                    history.append((before, raw))
+                }
+            }
+            endpoint = r.endpoint
+            repeatRaw = endpoint == "@again" ? raw : ""
+            selection = 0
         case "delete":
             selection = 0
             if history.isEmpty {
@@ -511,9 +641,10 @@ struct GoodTaigiGrid: View {
         case "space": handler.handle(.space)
         case "cursor":
             break
-        case "previous", "next":
+        case "next":
             if !suggestions.isEmpty {
-                selection = (selection + suggestions.count + (r.action == "next" ? 1 : -1)) % suggestions.count
+                history.removeAll()
+                selection = (selection + 1) % suggestions.count
             } else {
                 handler.handle(.space)
             }

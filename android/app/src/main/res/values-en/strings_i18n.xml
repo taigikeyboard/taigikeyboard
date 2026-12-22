@@ -196,7 +196,7 @@
     <string name="i18n_layout_gridReset">Restore defaults</string>
     <string name="i18n_layout_gridCustom">Custom text</string>
     <string name="i18n_layout_gridHelp">How to type</string>
-    <string name="i18n_layout_gridCursor">Drag ␣ to move the caret. With candidates, hold ⇥ before dragging. Flick ↵ up to commit the reading.</string>
+    <string name="i18n_layout_gridCursor">Drag ␣ or ⇥ to move the caret. Tap ⇥ for the next word or hold, aim the dot and release to pick. Tap 斷 to split a syllable, then ⌫ to undo. Assign 斷候選 to shortcuts or tones. Flick ↵ up to commit the reading.</string>
     <string name="i18n_layout_gridAssign">Type a reading before opening this panel. Tap a slot to save it, or tap with an empty composition to clear it.</string>
     <string name="i18n_layout_goodTaigi">GoodTaigi</string>
     <string name="i18n_layout_gridHints">Hints</string>

@@ -4,8 +4,24 @@ mod layers;
 use protos::engine::{GoodTaigiResult as Output, GoodTaigiStroke as Stroke};
 
 const QUICK: [&str; 18] = [
-    "n", "lâi", "mài", "bô", "bē", "khì", "hó", "tio̍h", "beh", "↻", "lán", "bián", "guá", "sái",
-    "gún", "--lah", "lí", "kám",
+    "斷候選",
+    "lâi",
+    "mài",
+    "bô",
+    "bē",
+    "khì",
+    "hó",
+    "tio̍h",
+    "beh",
+    "↻",
+    "lán",
+    "bián",
+    "guá",
+    "sái",
+    "gún",
+    "--lah",
+    "lí",
+    "kám",
 ];
 const MARKS: [&str; 18] = [
     "-", "!", "", ",", "", ".", "", "?", "", "", "", "", "", "", "", "", "", "",
@@ -371,6 +387,9 @@ fn encode(s: &Stroke, t: &str) -> String {
     .to_owned()
 }
 fn legend(s: &Stroke, key: i32, t: &str) -> String {
+    if key == 17 && t == "斷候選" {
+        return "斷".into();
+    }
     if key == 16 {
         return layers::label(s, t);
     }
@@ -682,12 +701,47 @@ fn trace(s: &Stroke, out: &mut Output) -> String {
     candidate
 }
 // A short hold before leaving the center selects the second bank.
+// Return the untouched suffix so the host can insert a boundary through
+// MoveCaret + AppendHyphen without restarting composition or losing nailed words.
+fn split_candidate(s: &Stroke, out: &mut Output) {
+    out.action = "split".into();
+    out.preview = "斷".into();
+    let tail = s.raw.rsplit(['-', ' ', '·']).next().unwrap_or_default();
+    let valid = |word: &str| match s.mode.as_str() {
+        "tps" => crate::is_valid_syllable(&crate::tps_to_tl(word)),
+        "poj" => crate::canonicalize_poj_syllable(word).is_some(),
+        _ => crate::is_valid_syllable(word),
+    };
+    if s.key == 17 && valid(tail) {
+        out.endpoint = "@again".into();
+    }
+    for (at, c) in tail.char_indices().skip(1).take(16) {
+        if c.is_ascii_digit() || crate::tps::is_tps_tone_mark(c) || !valid(&tail[..at]) {
+            continue;
+        }
+        let rest = &tail[at..];
+        if s.mode != "tps"
+            && !rest
+                .to_ascii_lowercase()
+                .contains(['a', 'e', 'i', 'o', 'u', 'm'])
+            && !rest.to_ascii_lowercase().contains("ng")
+        {
+            continue;
+        }
+        out.tokens.push(rest.into());
+        if !out.endpoint.is_empty() {
+            out.endpoint = "@quick".into();
+        }
+        return;
+    }
+}
+
 fn held_center(s: &Stroke) -> bool {
     s.path
         .as_chunks::<3>()
         .0
         .iter()
-        .find(|p| p[0].unsigned_abs().max(p[1].unsigned_abs()) >= 18)
+        .find(|p| p[0].unsigned_abs().max(p[1].unsigned_abs()) >= if s.key == 14 { 16 } else { 18 })
         .or_else(|| s.path.as_chunks::<3>().0.last())
         .is_some_and(|p| p[2] >= 300)
 }
@@ -760,13 +814,9 @@ pub(super) fn resolve(s: &Stroke) -> Output {
     // A prompt outward stroke after a glide can start another syllable.
     let mut contact;
     let s = if let Some(base) = s.previous.strip_prefix("@swipe:") {
-        let depart = s
-            .path
-            .as_chunks::<3>()
-            .0
-            .iter()
-            .take(512)
-            .find(|p| p[0].unsigned_abs().max(p[1].unsigned_abs()) >= 18);
+        let depart = s.path.as_chunks::<3>().0.iter().take(512).find(|p| {
+            p[0].unsigned_abs().max(p[1].unsigned_abs()) >= if s.key == 14 { 16 } else { 18 }
+        });
         contact = s.clone();
         contact.previous = if depart.is_some_and(|p| p[2] < 85) {
             String::new()
@@ -835,16 +885,15 @@ pub(super) fn resolve(s: &Stroke) -> Output {
             5 => "",
             9 => "translate",
             10 => "shift",
+            14 if !s.raw.is_empty() && held_center(s) => "choose",
             14 if p[2] > 340
-                || s.raw.is_empty()
-                    && s.path.as_chunks::<3>().0.iter().any(|p| {
-                        p[0].unsigned_abs() >= 16 && p[0].unsigned_abs() > p[1].unsigned_abs()
-                    }) =>
+                || s.path.as_chunks::<3>().0.iter().any(|p| {
+                    p[0].unsigned_abs() >= 16 && p[0].unsigned_abs() > p[1].unsigned_abs()
+                }) =>
             {
                 "cursor"
             }
             14 if s.raw.is_empty() => "space",
-            14 if (if s.left { x } else { -x }) > 24 => "previous",
             14 => "next",
             15 => "emoji",
             16 => {
@@ -852,15 +901,19 @@ pub(super) fn resolve(s: &Stroke) -> Output {
                 return out;
             }
             17 => {
-                let second = s.previous == "@quick";
+                let second = matches!(s.previous.as_str(), "@quick" | "@again");
                 let q = quick(s, usize::from(second || held_center(s)));
                 layers::display(&mut out, s, 17, q, nearest(q, x, y));
-                out.replace = second;
+                out.replace = s.previous == "@quick";
                 if quick_turn(s, &mut out, None) {
                     return out;
                 }
                 t = q[nearest(q, x, y)].into();
-                if t == "↻" {
+                if t == "斷候選" {
+                    split_candidate(s, &mut out);
+                    return out;
+                }
+                if t == "↻" || t == "重拍" {
                     "repeat"
                 } else {
                     ""
@@ -1146,6 +1199,50 @@ mod tests {
         assert_eq!(flick(12, &[0, 0, 350, 90, 85, 420], "").preview, "ing");
     }
     #[test]
+    fn boundaries_and_candidate_gestures() {
+        let mut s = Stroke {
+            key: 17,
+            path: vec![0, 0, 0],
+            ..Default::default()
+        };
+        for mode in ["tl", "poj"] {
+            s.mode = mode.into();
+            for (word, rest) in [
+                ("tithauhongenalai", "thauhongenalai"),
+                ("ti-thauhongenalai", "uhongenalai"),
+                ("hongenalai", "ngenalai"),
+                ("li2ho2", "ho2"),
+            ] {
+                s.raw = word.into();
+                let r = resolve(&s);
+                assert_eq!(r.action, "split");
+                assert_eq!(r.tokens, [rest], "{mode} {word}");
+                assert!(r.endpoint.is_empty());
+            }
+        }
+        s.mode = "tps".into();
+        s.raw = "ㄉㄧㄊㄠ".into();
+        assert_eq!(resolve(&s).tokens, ["ㄊㄠ"]);
+        s.mode = "tl".into();
+        s.raw = "ting7-khok".into();
+        assert_eq!(resolve(&s).endpoint, "@again");
+        s.previous = "@again".into();
+        assert_eq!(resolve(&s).tokens, ["-khok"]);
+        assert!(!resolve(&s).replace);
+        s.previous.clear();
+        s.key = 14;
+        assert_eq!(resolve(&s).action, "next");
+        s.path.extend([-45, 0, 60, 0, 0, 510]);
+        assert_eq!(resolve(&s).action, "cursor");
+        s.path = vec![0, 0, 0, 0, 0, 355, -130, 100, 420];
+        assert_eq!(resolve(&s).action, "choose");
+        s.key = 16;
+        s.tones = vec![String::new(); 36];
+        s.tones[27] = "#lâi".into();
+        s.path = vec![0, 0, 350];
+        assert_eq!(resolve(&s).tokens, ["lai5"]);
+    }
+    #[test]
     fn quick_repeat_and_layouts() {
         let mut request = Stroke {
             key: 17,
@@ -1167,7 +1264,7 @@ mod tests {
         let labels = resolve(&request).labels;
         assert_eq!(labels[9 * 9], "ㄗ");
         assert_eq!(labels[3 * 9 + 1], "ㄏ");
-        assert_eq!(labels[17 * 9], "ㄣ");
+        assert_eq!(labels[17 * 9], "斷");
         assert_eq!(labels[6 * 9], "ㄗ/ㄐ");
         assert_eq!(labels[7 * 9 + 3], "ㄞ");
         request.mode = "poj".into();

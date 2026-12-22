@@ -129,7 +129,8 @@ internal fun GoodTaigiOptions(
                             }
                         }
                         TextButton(onClick = { selected = "@" + custom }) { Text(L10n.layoutGridCustom + " " + custom) }
-                        Text("↓ " + selected.removePrefix("@").ifEmpty { "⌫" })
+                        TextButton(onClick = { selected = "#" + custom }) { Text(L10n.layoutGridQuick + " " + custom) }
+                        Text("↓ " + selected.removePrefix("@").removePrefix("#").ifEmpty { "⌫" })
                     } else if (bank == 0 || bank == 4) {
                         Text(L10n.layoutGridAssign)
                         Text("↻ · $input → ↓")
@@ -146,6 +147,15 @@ internal fun GoodTaigiOptions(
                         }
                         Text("↓ ${symbol.ifEmpty { "⌫" }}")
                     }
+                    if (bank in listOf(0, 2, 3)) {
+                        val prefix = if (bank == 0) "" else "#"
+                        Row {
+                            listOf("斷候選", "↻").forEach { name ->
+                                TextButton(onClick = { selected = prefix + name }) { Text(name) }
+                            }
+                            if (bank == 0) TextButton(onClick = { selected = "" }) { Text("↓ " + selected.ifEmpty { custom }) }
+                        }
+                    }
                     if (values.size == count && original.size == count) {
                         "•→↘↓↙←↖↑↗".forEachIndexed { i, arrow ->
                             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -154,17 +164,27 @@ internal fun GoodTaigiOptions(
                                     TextButton(modifier = Modifier.weight(1f), onClick = {
                                         val next = values.toMutableList()
                                         next[j] = when (bank) {
+                                            0 -> selected.ifEmpty { custom }
                                             1 -> symbol
                                             2, 3 -> selected
                                             else -> custom
                                         }
                                         save(next)
-                                    }, enabled = bank != 4 || j != 0) { Text(if (bank in 2..3)values[j].removePrefix("@") else values[j]) }
+                                    }, enabled = bank != 4 || j != 0) { Text(if (bank in 2..3)values[j].removePrefix("@").removePrefix("#") else values[j]) }
                                 }
                             }
                         }
                     }
                     Text(L10n.layoutGridReset)
+                    if (bank in listOf(0, 2, 3)) {
+                        val prefix = if (bank == 0) "" else "#"
+                        Row {
+                            listOf("斷候選", "↻").forEach { name ->
+                                TextButton(onClick = { selected = prefix + name }) { Text(name) }
+                            }
+                            if (bank == 0) TextButton(onClick = { selected = "" }) { Text("↓ " + selected.ifEmpty { custom }) }
+                        }
+                    }
                     if (values.size == count && original.size == count) {
                         Row {
                             repeat(count / 9) { layer ->

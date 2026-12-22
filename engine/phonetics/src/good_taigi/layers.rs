@@ -19,6 +19,9 @@ pub(super) fn tones(s: &Stroke, stop: bool, second: bool) -> Row<'_> {
     std::array::from_fn(|i| s.tones.get(offset + i).map_or(defaults[i], String::as_str))
 }
 pub(super) fn label(s: &Stroke, v: &str) -> String {
+    if let Some(word) = v.strip_prefix('#') {
+        return legend(s, 17, word);
+    }
     if let Some(word) = v.strip_prefix('@') {
         return word.into();
     }
@@ -56,6 +59,23 @@ pub(super) fn coda(out: &mut Output, s: &Stroke, base: &str, row: Row<'_>, slot:
 
 // A custom word is explicitly tagged so that e.g. a literal "2" is not a tone.
 fn tone_value(s: &Stroke, out: &mut Output, v: &str) -> String {
+    if let Some(word) = v.strip_prefix('#') {
+        match word {
+            "斷候選" => super::split_candidate(s, out),
+            "重拍" | "↻" => return super::repeat_last(s),
+            _ if word.chars().all(|c| {
+                c.is_ascii()
+                    || crate::is_tps_char(c)
+                    || c.is_alphabetic() && (c as u32) < 0x2000
+                    || unicode_normalization::char::is_combining_mark(c)
+            }) =>
+            {
+                return shortcut(s, word)
+            }
+            _ => out.literal = word.into(),
+        }
+        return String::new();
+    }
     if let Some(custom) = v.strip_prefix('@') {
         out.literal = custom.into();
         return String::new();
@@ -143,6 +163,12 @@ pub(super) fn ring(s: &Stroke, out: &mut Output, base: &str, x: i32, y: i32) -> 
     out.picked = j as i32;
     let v = row[j];
     if s.tone_ring {
+        if v.starts_with('#') {
+            if v == "#斷候選" {
+                return format!("{base}-");
+            }
+            return format!("{base}{}", tone_value(s, out, v));
+        }
         if v.starts_with('@') || v == "␣" {
             tone_value(s, out, v);
             return base.into();
