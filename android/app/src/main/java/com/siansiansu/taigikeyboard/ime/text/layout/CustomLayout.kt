@@ -42,13 +42,30 @@ enum class LayoutScript(
  * the romanization uses on save. A TPS layout stays TPS. Mirrors iOS `LayoutUse`.
  */
 enum class LayoutUse(
+    /** iOS `LayoutUse` raw value. */
+    val storageValue: String,
     val labelKey: StringKey,
 ) {
-    UNIVERSAL(StringKey.LAYOUT_COMMON_LAYOUTS_SECTION),
-    TL(StringKey.LAYOUT_TL_LAYOUTS_SECTION),
-    POJ(StringKey.LAYOUT_POJ_LAYOUTS_SECTION),
-    TPS(StringKey.LAYOUT_TPS_LAYOUTS_SECTION),
+    UNIVERSAL("universal", StringKey.LAYOUT_COMMON_LAYOUTS_SECTION),
+    TL("tl", StringKey.LAYOUT_TL_LAYOUTS_SECTION),
+    POJ("poj", StringKey.LAYOUT_POJ_LAYOUTS_SECTION),
+    TPS("tps", StringKey.LAYOUT_TPS_LAYOUTS_SECTION),
     ;
+
+    /** Whether a GoodTaigi layout with this use shows in [inputMode]; English shows no grid. */
+    fun showsIn(inputMode: String): Boolean =
+        when (this) {
+            UNIVERSAL -> inputMode == "tl" || inputMode == "poj"
+            else -> inputMode == storageValue
+        }
+
+    /** The input mode a GoodTaigi card with this use pictures: its own, or the script of [current]. */
+    fun cardMode(current: String): String =
+        when {
+            this != UNIVERSAL -> storageValue
+            showsIn(current) -> current
+            else -> LayoutScript.TL.inputMode
+        }
 
     /**
      * The script this use lays the keys out in; null for universal, which keeps the layout's, and for

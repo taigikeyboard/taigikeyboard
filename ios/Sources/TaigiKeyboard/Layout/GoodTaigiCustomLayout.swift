@@ -1,0 +1,138 @@
+import Foundation
+
+// A user-made GoodTaigi layout: what each flick direction of the grid's editable keys types.
+
+/// The editable flick slots of the GoodTaigi grid. The raw value names the bank in a stored record;
+/// Android `GoodTaigiSlotBank` uses the same names.
+enum GoodTaigiSlotBank: String, CaseIterable, Codable {
+    case quick, marks, openTones, stoppedTones, ring
+
+    /// Slots of one layer: the tap, then the eight flicks clockwise from east (the engine's order).
+    static let layerSlots = 9
+
+    var titleKey: StringKey {
+        switch self {
+        case .quick: .layoutGridQuick
+        case .marks: .layoutGridMarks
+        case .openTones: .layoutGridOpen
+        case .stoppedTones: .layoutGridStopped
+        case .ring: .layoutGridRing
+        }
+    }
+
+    var isTone: Bool {
+        self == .openTones || self == .stoppedTones
+    }
+
+    /// The shortcut wheel has one layer; every other bank a second one, for a held key.
+    var layers: Int {
+        self == .ring ? 1 : 2
+    }
+
+    var slotCount: Int {
+        layers * Self.layerSlots
+    }
+
+    /// The shortcut wheel's centre is the key itself.
+    func isEditable(_ slot: Int) -> Bool {
+        self != .ring || slot != 0
+    }
+
+    /// A tone slot holds a tone code, or text behind one of these: typed as it is, or as a shortcut.
+    static let textPrefix = "@"
+    static let shortcutPrefix = "#"
+
+    /// A slot's value as shown, without a tone bank's prefix.
+    func label(of value: String) -> String {
+        let hasPrefix = isTone && [Self.textPrefix, Self.shortcutPrefix].contains(String(value.prefix(1)))
+        return hasPrefix ? String(value.dropFirst()) : value
+    }
+
+    /// What the engine types while nothing is customized.
+    var defaults: [String] {
+        let offset = Self.allCases.prefix { $0 != self }.reduce(0) { $0 + $1.slotCount }
+        return Array(Self.engineDefaults.dropFirst(offset).prefix(slotCount))
+    }
+
+    /// Every bank's default slots, in `allCases` order.
+    private static let engineDefaults: [String] = {
+        var request = Taigi_Engine_GoodTaigiStroke()
+        request.key = -1
+        return RustEngineBridge.goodTaigi(request)?.defaults ?? []
+    }()
+}
+
+/// The GoodTaigi grid with its editable slots assigned by the user. Android `GoodTaigiCustomLayout.kt`
+/// stores the same record.
+struct GoodTaigiCustomLayout: StoredLayout, Hashable {
+    static let fileName = "user_goodtaigi_layouts.json"
+
+    private(set) var id: UUID
+    var name: String
+    /// The input modes it shows in.
+    var use: LayoutUse
+    /// The customized banks by name; one that types what the engine does by default is absent, so
+    /// it follows the engine.
+    private var slots: [String: [String]]
+
+    init(id: UUID = UUID(), name: String = "", use: LayoutUse = .universal) {
+        self.id = id
+        self.name = name
+        self.use = use
+        slots = [:]
+    }
+
+    /// Whether a decoded record can be shown: each bank it holds is complete.
+    var isValid: Bool {
+        GoodTaigiSlotBank.allCases.allSatisfy { bank in
+            slots[bank.rawValue].map { $0.count == bank.slotCount } ?? true
+        }
+    }
+
+    /// The bank as customized; nil while it is the engine's.
+    func customized(_ bank: GoodTaigiSlotBank) -> [String]? {
+        slots[bank.rawValue]
+    }
+
+    subscript(bank: GoodTaigiSlotBank) -> [String] {
+        get { customized(bank) ?? bank.defaults }
+        set { slots[bank.rawValue] = newValue == bank.defaults ? nil : newValue }
+    }
+
+    /// The selected layout in `layouts` while `inputMode` is one it shows in; elsewhere the built-in
+    /// grid shows and the selection waits.
+    static func active(in layouts: [GoodTaigiCustomLayout], selectedId: UUID?, inputMode: InputMode) -> GoodTaigiCustomLayout? {
+        guard let selectedId else { return nil }
+        return layouts.first { $0.id == selectedId && $0.use.shows(in: inputMode) }
+    }
+
+    /// This layout under a new id and `name` — what the Duplicate card action saves.
+    func duplicated(named name: String) -> GoodTaigiCustomLayout {
+        var copy = self
+        copy.id = UUID()
+        copy.name = name
+        return copy
+    }
+}
+
+extension LayoutUse {
+    /// Whether a GoodTaigi layout with this use shows in `inputMode`; English shows no grid.
+    func shows(in inputMode: InputMode) -> Bool {
+        switch self {
+        case .universal: inputMode == .tl || inputMode == .poj
+        case .tl: inputMode == .tl
+        case .poj: inputMode == .poj
+        case .tps: inputMode == .tps
+        }
+    }
+
+    /// The script a GoodTaigi card with this use pictures: its own, or the current one's.
+    func cardMode(current: InputMode) -> InputMode {
+        switch self {
+        case .universal: LayoutScript(inputMode: current).inputMode
+        case .tl: .tl
+        case .poj: .poj
+        case .tps: .tps
+        }
+    }
+}

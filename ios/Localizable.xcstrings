@@ -3295,24 +3295,6 @@
         }
       }
     },
-    "i18n_layout_gridAssign": {
-      "comment": "GoodTaigi keyboard help in the app.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Enter text here, then tap a slot. Leave the field empty to clear it."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "文字を入力し、登録する位置をタップします。空欄なら解除します。"
-          }
-        }
-      }
-    },
     "i18n_layout_gridBank": {
       "comment": "GoodTaigi keyboard preferences in the app.",
       "extractionState": "manual",
@@ -3489,24 +3471,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "声調・平上去声"
-          }
-        }
-      }
-    },
-    "i18n_layout_gridPickMark": {
-      "comment": "GoodTaigi keyboard preferences in the app.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Choose a symbol, then tap a slot."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "記号を選んでから登録先をタップします。"
           }
         }
       }
@@ -3759,6 +3723,24 @@
           "stringUnit": {
             "state": "translated",
             "value": "Pe̍h-ōe-jī 専用"
+          }
+        }
+      }
+    },
+    "i18n_layout_regularKeyboard": {
+      "comment": "Create-new-layout card menu item: a layout over the ordinary key rows (the other item is GoodTaigi). TL/POJ DRAFT — pending USER proofread.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Regular Keyboard"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "通常のキーボード"
           }
         }
       }

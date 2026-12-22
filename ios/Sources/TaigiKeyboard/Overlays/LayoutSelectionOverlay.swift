@@ -14,6 +14,9 @@ struct LayoutSelectionOverlay: View {
     /// The active custom layout's id; nil while a built-in layout shows.
     @State private var selectedCustomLayoutId: UUID?
     @State private var customLayouts: [CustomLayout]
+    @State private var goodTaigiLayouts: [GoodTaigiCustomLayout]
+    /// The active GoodTaigi custom layout's id; nil while the built-in grid or another layout shows.
+    @State private var selectedGoodTaigiLayoutId: UUID?
     /// The mode the romanization cards render in once picked, so a POJ user sees the POJ keys.
     /// A snapshot is enough: the toolbar's mode switch closes this panel.
     @State private var previewInputMode: InputMode
@@ -28,6 +31,8 @@ struct LayoutSelectionOverlay: View {
         _selectedLayout = State(initialValue: settings.keyboardLayoutType)
         _selectedCustomLayoutId = State(initialValue: settings.activeCustomLayout?.id)
         _customLayouts = State(initialValue: settings.loadCustomLayouts())
+        _goodTaigiLayouts = State(initialValue: settings.loadGoodTaigiLayouts())
+        _selectedGoodTaigiLayoutId = State(initialValue: settings.goodTaigiLayout(for: settings.inputMode)?.id)
         _previewInputMode = State(initialValue: settings.romanizationInputMode)
     }
 
@@ -40,7 +45,7 @@ struct LayoutSelectionOverlay: View {
     private var contentView: some View {
         ScrollView(.vertical, showsIndicators: false) {
             VStack(alignment: .leading, spacing: 12) {
-                if !customLayouts.isEmpty {
+                if !customLayouts.isEmpty || !goodTaigiLayouts.isEmpty {
                     customLayoutSection
                 }
 
@@ -76,6 +81,8 @@ struct LayoutSelectionOverlay: View {
             selectedLayout = settings.keyboardLayoutType
             selectedCustomLayoutId = settings.activeCustomLayout?.id
             customLayouts = settings.loadCustomLayouts()
+            goodTaigiLayouts = settings.loadGoodTaigiLayouts()
+            selectedGoodTaigiLayoutId = settings.goodTaigiLayout(for: settings.inputMode)?.id
             previewInputMode = settings.romanizationInputMode
         }
     }
@@ -97,6 +104,15 @@ struct LayoutSelectionOverlay: View {
                         ) {
                             LayoutKeyGrid(rows: layout.rows(withGlobe: false))
                                 .aspectRatio(LayoutKeyGrid.cardAspectRatio, contentMode: .fit)
+                        }
+                    }
+                    ForEach(goodTaigiLayouts) { layout in
+                        LayoutCard(
+                            name: layout.name,
+                            isSelected: gridEnabled && selectedGoodTaigiLayoutId == layout.id,
+                            action: { selectGoodTaigiLayout(layout) },
+                        ) {
+                            LayoutScreenshot(imageName: GoodTaigiCard.previewImageName(for: layout.use.cardMode(current: previewInputMode)), name: layout.name)
                         }
                     }
                 }
@@ -128,7 +144,7 @@ struct LayoutSelectionOverlay: View {
                     let name = lang.string(.layoutGoodTaigi)
                     LayoutCard(
                         name: name,
-                        isSelected: gridEnabled && SharedSettings.shared.inputMode == goodTaigiMode,
+                        isSelected: gridEnabled && selectedGoodTaigiLayoutId == nil && SharedSettings.shared.inputMode == goodTaigiMode,
                         action: { selectGoodTaigi(goodTaigiMode) },
                     ) {
                         LayoutScreenshot(imageName: GoodTaigiCard.previewImageName(for: goodTaigiMode), name: name)
@@ -152,7 +168,16 @@ struct LayoutSelectionOverlay: View {
 
     private func selectGoodTaigi(_ mode: InputMode) {
         withAnimation(.easeInOut(duration: 0.15)) {
+            selectedGoodTaigiLayoutId = nil
             SharedSettings.shared.selectGoodTaigi(mode)
+        }
+        collapseSoon()
+    }
+
+    private func selectGoodTaigiLayout(_ layout: GoodTaigiCustomLayout) {
+        withAnimation(.easeInOut(duration: 0.15)) {
+            selectedGoodTaigiLayoutId = layout.id
+            SharedSettings.shared.applyGoodTaigiLayout(layout)
         }
         collapseSoon()
     }

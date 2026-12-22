@@ -562,8 +562,8 @@ final class CustomLayoutTests: XCTestCase {
     // MARK: - Store
 
     func testUserLayoutStore_capAndUpdate() throws {
-        let store = try UserLayoutStore(containerURL: makeDirectory(), onMutated: {})
-        let layouts = (0 ..< UserLayoutStore.maxLayouts).map { _ in CustomLayout(base: .moe1, script: .tl) }
+        let store = try UserLayoutStore<CustomLayout>(containerURL: makeDirectory(), onMutated: {})
+        let layouts = (0 ..< UserLayoutStore<CustomLayout>.maxLayouts).map { _ in CustomLayout(base: .moe1, script: .tl) }
         for layout in layouts {
             XCTAssertTrue(store.save(layout))
         }
@@ -573,7 +573,7 @@ final class CustomLayoutTests: XCTestCase {
         XCTAssertTrue(store.save(edited), "an update never hits the cap")
         XCTAssertEqual(store.load().map(\.name).first, "edited")
         XCTAssertTrue(store.delete(id: edited.id))
-        XCTAssertEqual(store.load().count, UserLayoutStore.maxLayouts - 1)
+        XCTAssertEqual(store.load().count, UserLayoutStore<CustomLayout>.maxLayouts - 1)
     }
 
     func testUserLayoutStore_dropsInvalidRecords() throws {
@@ -585,8 +585,8 @@ final class CustomLayoutTests: XCTestCase {
         let malformed: [String: Any] = ["id": "not-a-uuid", "base": "unknownLayout"]
         let validObject = try JSONSerialization.jsonObject(with: JSONEncoder().encode(valid))
         let data = try JSONSerialization.data(withJSONObject: [validObject, invalid, malformed])
-        try data.write(to: directory.appendingPathComponent(UserLayoutStore.fileName))
-        XCTAssertEqual(UserLayoutStore(containerURL: directory, onMutated: {}).load(), [valid])
+        try data.write(to: directory.appendingPathComponent(CustomLayout.fileName))
+        XCTAssertEqual(UserLayoutStore<CustomLayout>(containerURL: directory, onMutated: {}).load(), [valid])
     }
 
     func testSharedSettings_duplicateAddsRenamedCopyAfterOriginalWithoutApplying() throws {
@@ -612,10 +612,10 @@ final class CustomLayoutTests: XCTestCase {
 
     func testUserLayoutStore_neverOverwritesUnreadableFile() throws {
         let directory = try makeDirectory()
-        let fileURL = directory.appendingPathComponent(UserLayoutStore.fileName)
+        let fileURL = directory.appendingPathComponent(CustomLayout.fileName)
         let garbage = Data("not json".utf8)
         try garbage.write(to: fileURL)
-        let store = UserLayoutStore(containerURL: directory, onMutated: {})
+        let store = UserLayoutStore<CustomLayout>(containerURL: directory, onMutated: {})
         XCTAssertEqual(store.load(), [])
         XCTAssertFalse(store.save(CustomLayout(base: .moe1, script: .tl)))
         XCTAssertEqual(try Data(contentsOf: fileURL), garbage)

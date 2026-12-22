@@ -48,6 +48,8 @@ struct TaigiKeyboardApp: App {
         SharedSettings.shared.retireLegacyAppearance(themeName: DisplayLanguageStore().string(.themeEditorTitleNew))
         // The retired No Hyphens switch becomes the Syllable Separator (once).
         SharedSettings.shared.carryOverHyphenlessRoman()
+        // The flick slots all GoodTaigi cards shared become a custom layout (once).
+        SharedSettings.shared.carryOverGoodTaigiSlots(named: DisplayLanguageStore().string(.layoutGoodTaigi))
 
         // Navigation bar title font (UIKit appearance, not affected by SwiftUI .environment)
         let navAppearance = UINavigationBarAppearance()

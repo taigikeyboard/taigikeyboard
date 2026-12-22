@@ -24,7 +24,7 @@ enum LayoutScript: String, Codable {
 /// Where a custom layout shows: in both Tâi-lô and Pe̍h-ōe-jī, in one of them, or in Phonetic
 /// Symbols (a TPS layout). Chosen when the layout is created; editing a romanization layout can
 /// change it among the romanization uses on save. A TPS layout stays TPS.
-enum LayoutUse: CaseIterable, Hashable {
+enum LayoutUse: String, CaseIterable, Codable {
     case universal, tl, poj, tps
 
     /// The uses a romanization layout can take.
@@ -60,7 +60,9 @@ enum LayoutUse: CaseIterable, Hashable {
 /// - `isUniversal` shows it in both scripts; otherwise only in `script`. Always false for TPS.
 /// The globe key is not part of it: the keyboard puts it right after 123 when the device needs it.
 /// The editor only swaps, trades a key for a spare or removes one, so a key never appears twice.
-struct CustomLayout: Codable, Identifiable, Hashable {
+struct CustomLayout: StoredLayout, Hashable {
+    static let fileName = "user_layouts.json"
+
     /// A key the editor can select: a slot of `keys`, or a slot of `functionKeys`.
     enum Place: Hashable {
         case key(Int)

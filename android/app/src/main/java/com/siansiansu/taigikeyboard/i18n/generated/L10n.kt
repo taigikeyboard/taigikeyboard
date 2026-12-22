@@ -378,8 +378,6 @@ object L10n {
         @Composable get() = stringRes(StringKey.LAYOUT_GRID_RESET)
     val layoutGridCustom: String
         @Composable get() = stringRes(StringKey.LAYOUT_GRID_CUSTOM)
-    val layoutGridAssign: String
-        @Composable get() = stringRes(StringKey.LAYOUT_GRID_ASSIGN)
     val layoutGoodTaigi: String
         @Composable get() = stringRes(StringKey.LAYOUT_GOOD_TAIGI)
     val layoutGridHints: String
@@ -398,14 +396,14 @@ object L10n {
         @Composable get() = stringRes(StringKey.LAYOUT_GRID_NG)
     val layoutGridBank: String
         @Composable get() = stringRes(StringKey.LAYOUT_GRID_BANK)
-    val layoutGridPickMark: String
-        @Composable get() = stringRes(StringKey.LAYOUT_GRID_PICK_MARK)
     val layoutGridQuick: String
         @Composable get() = stringRes(StringKey.LAYOUT_GRID_QUICK)
     val layoutRomanizationKeyboard: String
         @Composable get() = stringRes(StringKey.LAYOUT_ROMANIZATION_KEYBOARD)
     val layoutCustomLayoutsSection: String
         @Composable get() = stringRes(StringKey.LAYOUT_CUSTOM_LAYOUTS_SECTION)
+    val layoutRegularKeyboard: String
+        @Composable get() = stringRes(StringKey.LAYOUT_REGULAR_KEYBOARD)
     val layoutCreateNewLayout: String
         @Composable get() = stringRes(StringKey.LAYOUT_CREATE_NEW_LAYOUT)
     val layoutEditorTitleNew: String

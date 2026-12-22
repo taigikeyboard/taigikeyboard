@@ -2,7 +2,16 @@
 
 On Android and iOS, choose a GoodTaigi card (TL, POJ or TPS) in Layout. It is the last card of each script's section; in the keyboard layout panel it ends the romanization section (in the current script) and the TPS section. Each selects the script and grid together. The grid takes over the unsplit Taigi character page. On Android a field that takes no composition (a password) keeps the ordinary key rows. Selecting a regular or custom layout exits the grid and preserves its preferences. The default layout is unchanged.
 
-Home provides a quick guide. The keys follow the selected keyboard theme and the wheel has one fixed look. Settings contains gesture preferences and editable slots. Automatic spacing uses the existing global preference.
+Home provides a quick guide. The keys follow the selected keyboard theme and the wheel has one fixed look. Settings contains the gesture preferences; the flick slots are edited in a custom layout (below). Automatic spacing uses the existing global preference.
+
+## Custom layouts
+
+A GoodTaigi custom layout is the grid with its own flick slots: the shortcut, punctuation, tone and shortcut-wheel banks. On the Layout tab, tap Create New Layout, choose GoodTaigi, name it and pick where it shows (Universal, Tâi-lô, Pe̍h-ōe-jī or Phonetic Symbols). Up to 10 are saved, apart from the 10 regular custom layouts. They have no share link.
+
+- **Record**, the same on both platforms: `{ id, name, use, slots: { quick, marks, openTones, stoppedTones, ring } }` (`GoodTaigiCustomLayout.swift` / `.kt`). A bank that equals the engine's defaults is left out, so it follows the engine. A record with an incomplete bank is dropped.
+- **Storage**: iOS `user_goodtaigi_layouts.json` in the App Group (`UserLayoutStore`) with the selected id in `goodTaigiLayoutId`; Android DataStore `keyboard__user_good_taigi_layouts` and `keyboard__good_taigi_layout_id`. Resetting settings keeps the layouts and clears the selection.
+- **Which one shows**: the selected one, while the grid is on and the input mode is one its `use` covers (Universal = TL and POJ). In another mode the built-in grid shows and the selection waits. Applying a layout enters a mode it shows in; a universal one applied from English or TPS returns to the romanization script used last. A GoodTaigi card of the built-in shelves clears the selection.
+- **Carry-over (2026-12)**: until then every GoodTaigi card shared one set of slots, edited in Settings. On the first start after the update, customized slots become one saved layout named GoodTaigi, selected when the grid is on (`carryOverGoodTaigiSlots`, Android `GoodTaigiLayoutSelection.carryOverSlots`). The old value is removed only once the layout is stored.
 
 ## Input contract
 

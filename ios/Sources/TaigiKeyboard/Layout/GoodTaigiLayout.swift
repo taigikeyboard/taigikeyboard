@@ -1,17 +1,6 @@
 import KeyboardKit
 import SwiftUI
 
-func gridShortcuts(_ stored: String, bank: Int = 0) -> [String] {
-    let values = stored.components(separatedBy: "\u{1f}")
-    let count = bank == 4 ? 9 : 18
-    if values.count == count {
-        return values
-    }
-    var request = Taigi_Engine_GoodTaigiStroke()
-    request.key = -1
-    return Array((RustEngineBridge.goodTaigi(request)?.defaults ?? []).dropFirst(bank * 18).prefix(count))
-}
-
 /// The GoodTaigi cards: one per script.
 enum GoodTaigiCard {
     static let modes: [InputMode] = [.tl, .poj, .tps]

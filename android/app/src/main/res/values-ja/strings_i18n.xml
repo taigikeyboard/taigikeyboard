@@ -190,7 +190,6 @@
     <string name="i18n_layout_gridDot">白話字の軽声を中点にする</string>
     <string name="i18n_layout_gridReset">初期設定に戻す</string>
     <string name="i18n_layout_gridCustom">カスタム入力</string>
-    <string name="i18n_layout_gridAssign">文字を入力し、登録する位置をタップします。空欄なら解除します。</string>
     <string name="i18n_layout_goodTaigi">GoodTaigi</string>
     <string name="i18n_layout_gridHints">ヒント</string>
     <string name="i18n_layout_gridDialect">方言の母音</string>
@@ -200,10 +199,10 @@
     <string name="i18n_layout_gridTriples">e からフリック</string>
     <string name="i18n_layout_gridNg">韻尾 ng を直接入力</string>
     <string name="i18n_layout_gridBank">左は一段目、右は二段目です。長押ししてからフリックするか、ダブルタップで二段目を選びます。</string>
-    <string name="i18n_layout_gridPickMark">記号を選んでから登録先をタップします。</string>
     <string name="i18n_layout_gridQuick">ショートカット</string>
     <string name="i18n_layout_romanizationKeyboard">ローマ字キーボード</string>
     <string name="i18n_layout_customLayoutsSection">カスタム配列</string>
+    <string name="i18n_layout_regularKeyboard">通常のキーボード</string>
     <string name="i18n_layout_createNewLayout">新しい配列…</string>
     <string name="i18n_layout_editorTitleNew">新しい配列</string>
     <string name="i18n_layout_nameHeader">配列名</string>

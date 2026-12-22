@@ -20,9 +20,6 @@ struct GoodTaigiGrid: View {
     @AppStorage("gridWheel", store: SharedSettings.sharedUserDefaults) private var wheel = true
     @AppStorage("gridToneRing", store: SharedSettings.sharedUserDefaults) private var toneRing = false
     @AppStorage("gridPojDot", store: SharedSettings.sharedUserDefaults) private var dot = false
-    @AppStorage("gridToneOpen", store: SharedSettings.sharedUserDefaults) private var openBank = ""
-    @AppStorage("gridToneStop", store: SharedSettings.sharedUserDefaults) private var stopBank = ""
-    @AppStorage("gridRing", store: SharedSettings.sharedUserDefaults) private var ring = ""
     @AppStorage("gridHints", store: SharedSettings.sharedUserDefaults) private var hints = true
     @AppStorage("gridDialect", store: SharedSettings.sharedUserDefaults) private var dialect = false
     @AppStorage("gridLetters", store: SharedSettings.sharedUserDefaults) private var letters = false
@@ -30,8 +27,6 @@ struct GoodTaigiGrid: View {
     @AppStorage("gridTriples", store: SharedSettings.sharedUserDefaults) private var triples = true
     @AppStorage("gridTriangle", store: SharedSettings.sharedUserDefaults) private var triangle = false
     @AppStorage("gridNg", store: SharedSettings.sharedUserDefaults) private var directNg = false
-    @AppStorage("gridMarks", store: SharedSettings.sharedUserDefaults) private var marks = ""
-    @AppStorage("gridShortcuts", store: SharedSettings.sharedUserDefaults) private var stored = ""
     @State private var pendingMark: Taigi_Engine_GoodTaigiResult?
     @State private var pendingKey = -1
     @State private var pendingRaw = ""
@@ -73,20 +68,18 @@ struct GoodTaigiGrid: View {
         s.digits = digits
         s.pojDot = mode == .poj && dot
         s.toneRing = toneRing
-        if !ring.isEmpty {
-            s.ring = gridShortcuts(ring, bank: 4)
-        }
-        if !openBank.isEmpty || !stopBank.isEmpty {
-            s.tones = gridShortcuts(openBank, bank: 2) + gridShortcuts(stopBank, bank: 3)
-        }
         s.hideTriples = !triples
         s.triangle = triangle
         s.directNg = directNg
-        if !marks.isEmpty {
-            s.marks = gridShortcuts(marks, bank: 1)
-        }
-        if !stored.isEmpty {
-            s.shortcuts = gridShortcuts(stored)
+        // A bank left out is the engine's.
+        if let layout = SharedSettings.shared.goodTaigiLayout(for: mode) {
+            s.shortcuts = layout.customized(.quick) ?? []
+            s.marks = layout.customized(.marks) ?? []
+            s.ring = layout.customized(.ring) ?? []
+            // Both tone banks travel together.
+            if layout.customized(.openTones) != nil || layout.customized(.stoppedTones) != nil {
+                s.tones = layout[.openTones] + layout[.stoppedTones]
+            }
         }
         return s
     }

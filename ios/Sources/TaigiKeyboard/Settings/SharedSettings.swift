@@ -128,6 +128,8 @@ final class SharedSettings {
     // both), and a revision bumped on every store write. Internal: the Layout tab observes them.
     static let selectedCustomLayoutIdKey: SettingsKey<String> = .string("selectedCustomLayoutId", default: "")
     static let tpsCustomLayoutIdKey: SettingsKey<String> = .string("tpsCustomLayoutId", default: "")
+    /// The selected GoodTaigi custom layout's UUID; "" while the built-in grid is selected.
+    static let goodTaigiLayoutIdKey: SettingsKey<String> = .string("goodTaigiLayoutId", default: "")
     static let layoutRevisionKey: SettingsKey<Int> = .int("layoutRevision", default: 0)
     // Per-script layout memory (`LayoutScriptMemory`): the script the live selection belongs to
     // ("" = the input mode's), and each script's selection while the other one is live ("" = none).
@@ -142,7 +144,7 @@ final class SharedSettings {
 
     static let shared = SharedSettings()
 
-    /// Where `user_themes.json` and `user_layouts.json` live: the App Group container, or a test's
+    /// Where `user_themes.json` and the custom layouts' files live: the App Group container, or a test's
     /// own directory.
     private let themesContainerURL: URL?
 
@@ -336,10 +338,47 @@ final class SharedSettings {
         userDefaults.set(true, forKey: "gridSharedMigration")
     }
 
+    /// The flick slots every GoodTaigi card shared before they became custom layouts (2026-12):
+    /// customized ones become one layout named `name`, selected when the grid is, then the old
+    /// values go. Kept for the next launch when the layout cannot be written. The fixed id keeps
+    /// the app and the keyboard, which can both run this, from saving it twice.
+    func carryOverGoodTaigiSlots(named name: String) {
+        let stored: [(GoodTaigiSlotBank, key: String)] = [
+            (.quick, "gridShortcuts"), (.marks, "gridMarks"), (.openTones, "gridToneOpen"),
+            (.stoppedTones, "gridToneStop"), (.ring, "gridRing"),
+        ]
+        guard stored.contains(where: { userDefaults.object(forKey: $0.key) != nil }) else { return }
+        var layout = GoodTaigiCustomLayout(
+            id: UUID(uuidString: "6F0D7A16-0C5B-4B0E-9C55-2B8A3B1F2D10")!,
+            name: name,
+            use: inputMode == .tps ? .tps : .universal,
+        )
+        for (bank, key) in stored {
+            let values = (userDefaults.string(forKey: key) ?? "").components(separatedBy: "\u{1f}")
+            if values.count == bank.slotCount {
+                layout[bank] = values
+            }
+        }
+        if GoodTaigiSlotBank.allCases.contains(where: { layout.customized($0) != nil }) {
+            guard goodTaigiLayoutStore.save(layout) else { return }
+            if userDefaults.bool(forKey: "goodTaigi") {
+                userDefaults.set(layout.id.uuidString, for: Self.goodTaigiLayoutIdKey)
+            }
+        }
+        for (_, key) in stored {
+            userDefaults.removeObject(forKey: key)
+        }
+    }
+
     // Grid cards select a renderer over the current script. Keep the remembered
     // linear layout for English, split keyboards and switching back.
     func selectGoodTaigi(_ mode: InputMode) {
         guard mode != .english else { return }
+        userDefaults.remove(Self.goodTaigiLayoutIdKey)
+        showGoodTaigi(mode)
+    }
+
+    private func showGoodTaigi(_ mode: InputMode) {
         setInputMode(mode)
         userDefaults.set(true, forKey: "goodTaigi")
     }
@@ -811,7 +850,7 @@ final class SharedSettings {
 
     // MARK: - Custom layouts
 
-    private lazy var userLayoutStore = UserLayoutStore(
+    private lazy var userLayoutStore = UserLayoutStore<CustomLayout>(
         containerURL: themesContainerURL,
         onMutated: { [weak self] in self?.bumpLayoutRevision() },
     )
@@ -913,6 +952,78 @@ final class SharedSettings {
         return true
     }
 
+    // MARK: - GoodTaigi custom layouts
+
+    private lazy var goodTaigiLayoutStore = UserLayoutStore<GoodTaigiCustomLayout>(
+        containerURL: themesContainerURL,
+        onMutated: { [weak self] in self?.bumpLayoutRevision() },
+    )
+
+    private var goodTaigiLayoutsCache: (revision: Int, layouts: [GoodTaigiCustomLayout])?
+
+    /// Saved GoodTaigi layouts, cached by `layoutRevision` so a stroke never re-reads the file.
+    func loadGoodTaigiLayouts() -> [GoodTaigiCustomLayout] {
+        let revision = userDefaults.value(for: Self.layoutRevisionKey)
+        if let cache = goodTaigiLayoutsCache, cache.revision == revision {
+            return cache.layouts
+        }
+        let layouts = goodTaigiLayoutStore.load()
+        goodTaigiLayoutsCache = (revision, layouts)
+        return layouts
+    }
+
+    /// The custom layout the GoodTaigi grid shows in `mode`; nil while it is the built-in one or
+    /// another layout is selected.
+    func goodTaigiLayout(for mode: InputMode) -> GoodTaigiCustomLayout? {
+        guard userDefaults.bool(forKey: "goodTaigi") else { return nil }
+        return .active(
+            in: loadGoodTaigiLayouts(),
+            selectedId: UUID(uuidString: userDefaults.value(for: Self.goodTaigiLayoutIdKey)),
+            inputMode: mode,
+        )
+    }
+
+    /// Selects `layout`, entering a mode it shows in: the current one when it does, else its script —
+    /// for a universal layout the romanization script used last.
+    func applyGoodTaigiLayout(_ layout: GoodTaigiCustomLayout) {
+        let mode: InputMode = switch layout.use {
+        case .tl: .tl
+        case .poj: .poj
+        case .tps: .tps
+        case .universal:
+            layout.use.shows(in: inputMode)
+                ? inputMode
+                : (LayoutScript(rawValue: userDefaults.value(for: Self.layoutScriptOwnerKey)) ?? LayoutScript(inputMode: romanizationInputMode)).inputMode
+        }
+        userDefaults.set(layout.id.uuidString, for: Self.goodTaigiLayoutIdKey)
+        showGoodTaigi(mode)
+    }
+
+    /// Saves `layout` and applies it. Returns false, applying nothing, when the write fails or a
+    /// new layout would pass the cap.
+    func saveGoodTaigiLayout(_ layout: GoodTaigiCustomLayout) -> Bool {
+        guard goodTaigiLayoutStore.save(layout) else { return false }
+        applyGoodTaigiLayout(layout)
+        return true
+    }
+
+    /// Saves a copy of `layout` named `name` right after it, leaving the selection alone. Returns
+    /// false at the cap or on write failure.
+    @discardableResult
+    func duplicateGoodTaigiLayout(_ layout: GoodTaigiCustomLayout, named name: String) -> Bool {
+        goodTaigiLayoutStore.save(layout.duplicated(named: name), after: layout.id)
+    }
+
+    /// Deletes the layout with `id`; deleting the selected one leaves the built-in grid selected.
+    @discardableResult
+    func deleteGoodTaigiLayout(id: UUID) -> Bool {
+        guard goodTaigiLayoutStore.delete(id: id) else { return false }
+        if userDefaults.value(for: Self.goodTaigiLayoutIdKey) == id.uuidString {
+            userDefaults.remove(Self.goodTaigiLayoutIdKey)
+        }
+        return true
+    }
+
     /// Creates an immutable snapshot of render-relevant settings.
     /// Call once per render cycle to avoid repeated UserDefaults reads.
     func snapshot(for colorScheme: ColorScheme) -> SettingsSnapshot {
@@ -959,6 +1070,7 @@ final class SharedSettings {
         userDefaults.remove(Self.lastTaigiInputModeKey)
         userDefaults.remove(Self.layoutBeforeTpsKey)
         userDefaults.remove(Self.tpsCustomLayoutIdKey)
+        userDefaults.remove(Self.goodTaigiLayoutIdKey)
         userDefaults.remove(Self.layoutScriptOwnerKey)
         userDefaults.remove(Self.tlLayoutSelectionKey)
         userDefaults.remove(Self.pojLayoutSelectionKey)

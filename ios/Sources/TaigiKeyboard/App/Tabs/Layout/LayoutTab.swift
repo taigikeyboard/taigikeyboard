@@ -3,8 +3,9 @@ import SwiftUI
 /// Layout tab.
 ///
 /// A gallery of horizontal shelves (`GalleryShelf`, shared with the Theme tab): Custom Layouts
-/// (the user's layouts after a create card that names the layout and picks where it shows, then
-/// opens `LayoutEditorView`), Universal (layouts
+/// (the user's layouts, GoodTaigi ones last, after a create card whose menu picks a regular or a
+/// GoodTaigi layout; a sheet then names it and picks where it shows, and opens `LayoutEditorView` or
+/// `GoodTaigiEditorView`), Universal (layouts
 /// with one key table for both scripts), Tâi-lô and Pe̍h-ōe-jī (the layouts whose POJ keys
 /// differ, once per script), and Phonetic Symbols; each script shelf ends with its GoodTaigi card. A Tâi-lô / Pe̍h-ōe-jī card applies its layout
 /// and switches the input mode to that script. A custom card's menu shares its link
@@ -26,11 +27,16 @@ struct LayoutTab: View {
     private var layoutRevision = SharedSettings.layoutRevisionKey.defaultValue
 
     @AppStorage("goodTaigi", store: SharedSettings.sharedUserDefaults) private var gridEnabled = false
+    @AppStorage(SharedSettings.goodTaigiLayoutIdKey.key, store: SharedSettings.sharedUserDefaults)
+    private var goodTaigiLayoutId = SharedSettings.goodTaigiLayoutIdKey.defaultValue
     @State private var customLayouts: [CustomLayout] = []
     /// Each saved layout's share link, built once per store change rather than per render.
     @State private var shareLinks: [UUID: String] = [:]
+    @State private var goodTaigiLayouts: [GoodTaigiCustomLayout] = []
     @State private var editorRoute: LayoutEditorRoute?
     @State private var showsCreateSheet = false
+    /// The create sheet is for a GoodTaigi layout.
+    @State private var createsGoodTaigi = false
     @State private var newName = ""
     @State private var newUse = LayoutUse.universal
     /// A shared layout link pasted into the create sheet; when set, OK imports it instead of creating.
@@ -46,20 +52,30 @@ struct LayoutTab: View {
             tpsId: UUID(uuidString: tpsCustomLayoutId),
             layoutType: keyboardLayoutType,
         )?.id
+        let activeGoodTaigiLayoutId = gridEnabled
+            ? GoodTaigiCustomLayout.active(in: goodTaigiLayouts, selectedId: UUID(uuidString: goodTaigiLayoutId), inputMode: inputMode)?.id
+            : nil
         NavigationStack {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: GalleryCardMetrics.shelfSpacing) {
                     GalleryShelf(title: lang.string(.layoutCustomLayoutsSection)) {
-                        if canAddLayout {
+                        if canAddLayout || canAddGoodTaigiLayout {
                             GalleryCreateCard(title: lang.string(.layoutCreateNewLayout)) {
-                                newName = ""
-                                newUse = LayoutEditorView.newDraft().use
-                                newLink = ""
-                                showsCreateSheet = true
+                                Button(lang.string(.layoutRegularKeyboard)) {
+                                    startCreating(goodTaigi: false, use: LayoutEditorView.newDraft().use)
+                                }
+                                .disabled(!canAddLayout)
+                                Button(lang.string(.layoutGoodTaigi)) {
+                                    startCreating(goodTaigi: true, use: inputMode == .tps ? .tps : .universal)
+                                }
+                                .disabled(!canAddGoodTaigiLayout)
                             }
                         }
                         ForEach(customLayouts) { layout in
                             customLayoutCard(layout, isSelected: !gridEnabled && activeCustomLayoutId == layout.id)
+                        }
+                        ForEach(goodTaigiLayouts) { layout in
+                            goodTaigiLayoutCard(layout, isSelected: activeGoodTaigiLayoutId == layout.id)
                         }
                     }
 
@@ -80,7 +96,7 @@ struct LayoutTab: View {
                                 let title = lang.string(.layoutGoodTaigi)
                                 GalleryCard(
                                     title: title,
-                                    isSelected: gridEnabled && inputMode == mode,
+                                    isSelected: gridEnabled && activeGoodTaigiLayoutId == nil && inputMode == mode,
                                     onTap: { selectGoodTaigi(mode) },
                                 ) {
                                     GalleryScreenshot(imageName: GoodTaigiCard.previewImageName(for: mode), title: title)
@@ -99,18 +115,23 @@ struct LayoutTab: View {
                 switch route {
                 case let .create(name, use): LayoutEditorView(newNamed: name, use: use)
                 case let .edit(layout): LayoutEditorView(editing: layout)
+                case let .createGoodTaigi(layout): GoodTaigiEditorView(layout, isEditing: false)
+                case let .editGoodTaigi(layout): GoodTaigiEditorView(layout, isEditing: true)
                 }
             }
             .sheet(isPresented: $showsCreateSheet, onDismiss: {
                 showsImportError = importFailed
                 importFailed = false
             }) {
-                LayoutDetailsSheet(name: $newName, use: $newUse, link: $newLink, confirmTitle: lang.string(.commonOk)) {
+                LayoutDetailsSheet(name: $newName, use: $newUse, link: createsGoodTaigi ? nil : $newLink, confirmTitle: lang.string(.commonOk)) {
                     showsCreateSheet = false
                     let link = newLink.trimmingCharacters(in: .whitespacesAndNewlines)
                     if link.isEmpty {
                         let trimmed = newName.trimmingCharacters(in: .whitespacesAndNewlines)
-                        editorRoute = .create(name: trimmed.isEmpty ? lang.string(.layoutEditorTitleNew) : trimmed, use: newUse)
+                        let name = trimmed.isEmpty ? lang.string(.layoutEditorTitleNew) : trimmed
+                        editorRoute = createsGoodTaigi
+                            ? .createGoodTaigi(GoodTaigiCustomLayout(name: name, use: newUse))
+                            : .create(name: name, use: newUse)
                     } else {
                         importFailed = !importLayout(from: link)
                     }
@@ -153,6 +174,33 @@ struct LayoutTab: View {
         }
     }
 
+    private func goodTaigiLayoutCard(_ layout: GoodTaigiCustomLayout, isSelected: Bool) -> some View {
+        GalleryCard(title: layout.name, isSelected: isSelected, onTap: { apply(layout) }) {
+            GalleryScreenshot(imageName: GoodTaigiCard.previewImageName(for: layout.use.cardMode(current: inputMode)), title: layout.name)
+        } accessory: {
+            GalleryCardMenu(title: layout.name) {
+                Button(lang.string(.themeCardMenuApply)) { apply(layout) }
+                Button(lang.string(.commonEdit)) { editorRoute = .editGoodTaigi(layout) }
+                if canAddGoodTaigiLayout {
+                    Button(lang.string(.commonDuplicate)) {
+                        SharedSettings.shared.duplicateGoodTaigiLayout(layout, named: lang.resolver.commonDuplicateName(name: layout.name))
+                    }
+                }
+                Button(lang.string(.commonDelete), role: .destructive) {
+                    SharedSettings.shared.deleteGoodTaigiLayout(id: layout.id)
+                }
+            }
+        }
+    }
+
+    private func startCreating(goodTaigi: Bool, use: LayoutUse) {
+        createsGoodTaigi = goodTaigi
+        newName = ""
+        newUse = use
+        newLink = ""
+        showsCreateSheet = true
+    }
+
     /// Saves the layout `link` carries under its own name and use; false when the link holds no
     /// layout the keyboard can show, or the save fails.
     private func importLayout(from link: String) -> Bool {
@@ -162,9 +210,13 @@ struct LayoutTab: View {
         return SharedSettings.shared.importCustomLayout(layout)
     }
 
-    /// Below the cap, a new layout fits: the create card and Duplicate show.
+    /// Below the cap, a new layout fits: its create item and Duplicate show. Each kind has its own cap.
     private var canAddLayout: Bool {
-        customLayouts.count < UserLayoutStore.maxLayouts
+        customLayouts.count < UserLayoutStore<CustomLayout>.maxLayouts
+    }
+
+    private var canAddGoodTaigiLayout: Bool {
+        goodTaigiLayouts.count < UserLayoutStore<GoodTaigiCustomLayout>.maxLayouts
     }
 
     private func select(_ choice: LayoutChoice) {
@@ -185,7 +237,14 @@ struct LayoutTab: View {
         }
     }
 
+    private func apply(_ layout: GoodTaigiCustomLayout) {
+        withAnimation(.easeInOut(duration: 0.15)) {
+            SharedSettings.shared.applyGoodTaigiLayout(layout)
+        }
+    }
+
     private func reloadCustomLayouts() {
+        goodTaigiLayouts = SharedSettings.shared.loadGoodTaigiLayouts()
         customLayouts = SharedSettings.shared.loadCustomLayouts()
         shareLinks = Dictionary(uniqueKeysWithValues: customLayouts.compactMap { layout in
             CustomLayoutLink.text(for: layout).map { (layout.id, $0) }
@@ -196,10 +255,12 @@ struct LayoutTab: View {
 // MARK: - Editor route
 
 /// Navigation route for the layout editor: a new layout with the name and use the create sheet
-/// chose, or an edit of a saved one.
+/// chose, or an edit of a saved one, for each kind.
 enum LayoutEditorRoute: Hashable {
     case create(name: String, use: LayoutUse)
     case edit(CustomLayout)
+    case createGoodTaigi(GoodTaigiCustomLayout)
+    case editGoodTaigi(GoodTaigiCustomLayout)
 }
 
 // MARK: - Layout choice

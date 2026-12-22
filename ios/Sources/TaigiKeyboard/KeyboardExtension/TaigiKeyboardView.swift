@@ -210,6 +210,7 @@ struct TaigiKeyboardView: View {
         .onAppear {
             if initialInputMode == nil {
                 SharedSettings.shared.migrateGoodTaigi(from: .standard)
+                SharedSettings.shared.carryOverGoodTaigiSlots(named: displayLanguageStore.string(.layoutGoodTaigi))
             }
             if let mode = initialInputMode {
                 currentInputMode = mode

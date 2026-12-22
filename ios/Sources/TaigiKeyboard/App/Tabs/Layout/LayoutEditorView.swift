@@ -155,37 +155,11 @@ struct LayoutEditorView: View {
             calloutStrip
 
             // Fixed between the bubble and the tray, in thumb reach and always in view.
-            HStack(spacing: 12) {
-                Button(action: swapMarked) {
-                    Image(latinSystemName: "arrow.left.arrow.right")
-                        .font(AppStyle.bodyFont)
-                        .frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.borderedProminent)
-                .disabled(swapPartner == nil && calloutPartner == nil && markedSpare == nil)
-                .accessibilityLabel(lang.string(.themePhotoHintMove))
-
-                Button(action: undo) {
-                    Image(latinSystemName: "arrow.uturn.backward")
-                        .font(AppStyle.bodyFont)
-                        .frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.bordered)
-                .disabled(history.isEmpty)
-                .accessibilityLabel(lang.string(.desktopMenuUndo))
-
-                Button(action: removeSelected) {
-                    Image(latinSystemName: "trash")
-                        .font(AppStyle.bodyFont)
-                        .frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.bordered)
-                .tint(.red)
-                .disabled(!canRemove)
-                .accessibilityLabel(lang.string(.commonDelete))
-            }
-            .buttonBorderShape(.capsule)
-            .controlSize(.large)
+            LayoutEditorActions(
+                onSwap: swapPartner == nil && calloutPartner == nil && markedSpare == nil ? nil : swapMarked,
+                onUndo: history.isEmpty ? nil : undo,
+                onRemove: canRemove ? removeSelected : nil,
+            )
             .frame(width: boardWidth)
         }
         // Inside the scroll content, so key frames stay put (no preference churn) while the editor scrolls.
@@ -206,26 +180,7 @@ struct LayoutEditorView: View {
 
     /// The romanization bases, or for a TPS layout its one base (tapping it starts the board over).
     private var baseChips: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                ForEach(draft.editorBases, id: \.self) { base in
-                    let isSelected = base == draft.base
-                    Button {
-                        restart(from: base)
-                    } label: {
-                        Text(lang.string(base.displayNameKey))
-                            .font(AppStyle.captionFont)
-                            .foregroundStyle(isSelected ? Color.white : Color.primary)
-                            .padding(.horizontal, 14)
-                            .padding(.vertical, 8)
-                            .background(isSelected ? AppStyle.accentBlue : Color(.secondarySystemGroupedBackground), in: Capsule())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityAddTraits(isSelected ? .isSelected : [])
-                }
-            }
-            .padding(.horizontal, AppStyle.horizontalPadding)
-        }
+        LayoutEditorChips(items: draft.editorBases, selected: draft.base, titleKey: \.displayNameKey, onSelect: restart)
     }
 
     private var canRemove: Bool {
@@ -242,33 +197,24 @@ struct LayoutEditorView: View {
                 letterGrid
             }
             if draft.base == .tps {
-                traySection(lang.string(.settingsTpsMode)) { symbolGrid(draft.trayTpsCallouts) }
+                LayoutTraySection(title: lang.string(.settingsTpsMode)) { symbolGrid(draft.trayTpsCallouts) }
             } else {
-                traySection(lang.string(.layoutTrayTones)) { toneGrid }
+                LayoutTraySection(title: lang.string(.layoutTrayTones)) { toneGrid }
             }
-            traySection(lang.string(.symbolHalfWidth)) {
+            LayoutTraySection(title: lang.string(.symbolHalfWidth)) {
                 symbolGrid(draft.traySymbols.filter { !CustomLayout.isFullWidth($0) })
             }
-            traySection(lang.string(.symbolFullWidth)) {
+            LayoutTraySection(title: lang.string(.symbolFullWidth)) {
                 symbolGrid(draft.traySymbols.filter(CustomLayout.isFullWidth))
             }
         }
         .padding(.horizontal, AppStyle.horizontalPadding)
     }
 
-    private func traySection(_ title: String, @ViewBuilder content: () -> some View) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(title)
-                .font(AppStyle.sectionHeaderFont)
-                .foregroundStyle(.secondary)
-            content()
-        }
-    }
-
     private var letterGrid: some View {
-        trayGrid {
+        LayoutTrayGrid {
             if !draft.hasEmojiKey {
-                trayButton(action: restoreEmojiKey) {
+                LayoutTrayButton(action: restoreEmojiKey) {
                     Image(latinSystemName: "face.smiling")
                 }
                 .accessibilityLabel(LayoutKeyGrid.accessibilityName(of: .emoji))
@@ -279,7 +225,7 @@ struct LayoutEditorView: View {
     }
 
     private func symbolGrid(_ symbols: [String]) -> some View {
-        trayGrid {
+        LayoutTrayGrid {
             ForEach(symbols, id: \.self, content: spareButton)
         }
     }
@@ -306,28 +252,11 @@ struct LayoutEditorView: View {
     /// cannot stays in place, dimmed, so the rows keep their columns.
     private func spareButton(_ spare: String) -> some View {
         let isDimmed = selected != nil && !canPlace(spare)
-        return trayButton(isSelected: spare == markedSpare, action: { markSpare(spare) }) {
+        return LayoutTrayButton(isSelected: spare == markedSpare, action: { markSpare(spare) }) {
             Text(verbatim: spare)
         }
         .disabled(isDimmed)
         .opacity(isDimmed ? 0.3 : 1)
-    }
-
-    private func trayGrid(@ViewBuilder content: () -> some View) -> some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 44), spacing: 8)], spacing: 8, content: content)
-    }
-
-    private func trayButton(isSelected: Bool = false, action: @escaping () -> Void, @ViewBuilder label: () -> some View) -> some View {
-        Button(action: action) {
-            label()
-                .font(AppStyle.bodyFont)
-                .foregroundStyle(isSelected ? Color.white : Color.primary)
-                .frame(maxWidth: .infinity, minHeight: 44)
-                .background(isSelected ? AppStyle.accentBlue : Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 8))
-                .animation(nil, value: isSelected)
-        }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 
     // MARK: - Editing
