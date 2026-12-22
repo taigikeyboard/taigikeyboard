@@ -276,7 +276,8 @@ struct TaigiKeyboardView: View {
             candidateStyle: candidateStyle,
             candidateTheme: candidateTheme,
             isTPSLayout: isTPSLayout,
-            onSymbolInsert: { [controllerContext, unowned services] symbol in
+            onSymbolInsert: { [controllerContext, weak services] symbol in
+                guard let services else { return }
                 // Same route as an emoji: the toolbar stays reachable while
                 // composing, so an active preedit commits with the symbol.
                 if let handler = services.actionHandler as? ActionHandler {
@@ -285,8 +286,8 @@ struct TaigiKeyboardView: View {
                     controllerContext.textDocumentProxy.insertText(symbol)
                 }
             },
-            onOpenSettingsApp: { [unowned services] in
-                services.actionHandler.handle(.settings)
+            onOpenSettingsApp: { [weak services] in
+                services?.actionHandler.handle(.settings)
             },
             // One-handed mode takes precedence over the split keyboard: the layout is whole while
             // a side is docked (`SplitKeyboardTrigger.resolve`).
@@ -304,7 +305,8 @@ struct TaigiKeyboardView: View {
                 panels.isOneHandedMenuExpanded = false
                 onToggleSplitKeyboard()
             },
-            onSelectDismissKeyboard: { [keyboardContext, unowned services] in
+            onSelectDismissKeyboard: { [keyboardContext, weak services] in
+                guard let services else { return }
                 panels.closeAll()
                 keyboardContext.selectDismissToolbarAction()
                 services.actionHandler.handle(.dismissKeyboard)
