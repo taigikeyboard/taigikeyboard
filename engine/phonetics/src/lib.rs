@@ -19,6 +19,7 @@ mod display_rewrite;
 mod double_space;
 mod external_lookup;
 mod good_taigi;
+mod han_lo_spacing;
 mod hanji;
 mod key_family;
 mod khinsiann;
