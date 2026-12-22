@@ -17,7 +17,7 @@ use protos::engine::{
     composing_request, request, response, Append, CaretDirection as WireCaretDirection,
     CommitAsShown, CommitAsTyped, CommitContinuous, CommitRaw, ComposingRequest, ComposingResponse,
     ConfirmCompositionThenInsert, DeleteBackward, FetchAtPos, MoveCaret, NextWordContext, Reset,
-    TelexKey, TpsKey,
+    TelexKey, TpsKey, TpsManualConvert,
 };
 
 use crate::keys::CaretDirection;
@@ -105,6 +105,21 @@ pub fn tps_key(
             key: key.to_owned(),
         }),
         "composingTpsKey",
+        stamp,
+        Some(app_config(settings)),
+    )
+}
+
+/// Converts the TPS glyph or tone mark immediately before the caret using the
+/// desktop manual conversion table (`composing.proto` `TpsManualConvert`),
+/// without re-running keystroke auto-correct.
+pub fn tps_manual_convert(
+    settings: &EngineSettings,
+    stamp: RequestStamp,
+) -> Option<ComposingTransition> {
+    dispatch(
+        composing_request::Method::TpsManualConvert(TpsManualConvert {}),
+        "composingTpsManualConvert",
         stamp,
         Some(app_config(settings)),
     )

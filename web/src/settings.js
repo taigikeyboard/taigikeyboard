@@ -200,6 +200,7 @@ export class Settings {
       outputBothScripts,
       tpsAutoCorrectEnabled,
       tpsKeyboardShown,
+      tpsManualConversionEnabled,
     } = elements;
     const dependentControls =
       /** @type {NodeListOf<HTMLInputElement | HTMLSelectElement>} */ (
@@ -232,6 +233,9 @@ export class Settings {
         item.hidden = !showTpsRules;
       }
     }
+    // Manual TPS conversion via Shift tap (`allows_tps_manual_conversion`):
+    // greys outside TPS while keeping its stored value.
+    tpsManualConversionEnabled.disabled = !isTyping;
     // No Hanji to lead with (`allows_swap_toggle`) or mark (`shows_hanji`).
     const isRomanOnly = candidateDisplayMode.value === "romanOnly";
     isTranslateSwapped.disabled = isRomanOnly;

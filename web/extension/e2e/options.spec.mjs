@@ -7,6 +7,7 @@ import { expect, test, toggleShortcut } from "./helpers.mjs";
 /** @type {ReadonlyArray<readonly [string, string]>} */
 const CAPTIONED_GENERAL_ROWS = [
   ["toneInputScheme", "settings.toneSchemeStandardInfo"],
+  ["tpsManualConversionEnabled", "settings.tpsManualConversionInfo"],
   ["hanLoMixedEnabled", "settings.hanLoMixedInfo"],
   ["literalRomanCandidateEnabled", "desktop.literalRomanCandidateInfo"],
   ["outputBothScripts", "settings.outputBothScriptsInfo"],

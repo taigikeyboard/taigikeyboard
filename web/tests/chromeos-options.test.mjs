@@ -127,10 +127,11 @@ test("markup drift fails the build", () => {
   assert.throws(() => optionsMarkup("<p>no form</p>"), /form id="settings"/);
 });
 
-test("all 8 inline captions are scoped for web and kept in the ChromeOS form", () => {
+test("all 9 inline captions are scoped for web and kept in the ChromeOS form", () => {
   assert.deepEqual(CAPTIONS, {
     "settings.toneSchemeStandard": "settings.toneSchemeStandardInfo",
     "settings.toneSchemeTelex": "settings.toneSchemeTelexInfo",
+    "settings.tpsManualConversion": "settings.tpsManualConversionInfo",
     "settings.hanLoMixed": "settings.hanLoMixedInfo",
     "settings.literalRomanCandidate": "desktop.literalRomanCandidateInfo",
     "settings.outputBothScripts": "settings.outputBothScriptsInfo",
@@ -155,6 +156,7 @@ test("all 8 inline captions are scoped for web and kept in the ChromeOS form", (
   }
   for (const name of [
     "toneInputScheme",
+    "tpsManualConversionEnabled",
     "hanLoMixedEnabled",
     "literalRomanCandidateEnabled",
     "outputBothScripts",

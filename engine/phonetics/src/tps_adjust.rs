@@ -298,6 +298,62 @@ pub fn adjust_with_rules(
     (final_incoming, replace_last)
 }
 
+/// Converts a single TPS glyph or tone mark using the desktop manual
+/// conversion table (`None` for unmapped characters).
+///
+/// The replacement is literal (caller does not re-run keystroke auto-correct),
+/// keeping distinct cycles such as `ㄧ → ㆪ → ㆳ → ㄧ` and stop-coda reversions
+/// (`ㆴ → ㄅ`) intact.
+pub fn manual_convert(ch: char) -> Option<char> {
+    Some(match ch {
+        'ㄅ' => 'ㆠ',
+        'ㆠ' => 'ㆴ',
+        'ㄉ' => 'ㆵ',
+        'ㄍ' => 'ㆣ',
+        'ㆣ' => 'ㆻ',
+        'ㄏ' => 'ㆷ',
+        'ㄎ' => 'ㄫ',
+        'ㄫ' => 'ㄎ',
+        'ㄐ' => 'ㆢ',
+        'ㆢ' => 'ㄐ',
+        'ㄗ' => 'ㆡ',
+        'ㆡ' => 'ㄗ',
+        '\u{3127}' => '\u{31aa}', // ㄧ → ㆪ
+        '\u{31aa}' => '\u{31b3}', // ㆪ → ㆳ
+        '\u{31b3}' => '\u{3127}', // ㆳ → ㄧ
+        'ㄨ' => 'ㆫ',
+        'ㆫ' => 'ㄨ',
+        'ㄚ' => 'ㆩ',
+        'ㆩ' => 'ㄚ',
+        'ㄞ' => 'ㆮ',
+        'ㆮ' => 'ㄞ',
+        'ㆤ' => 'ㆥ',
+        'ㆥ' => 'ㆤ',
+        'ㄠ' => 'ㆯ',
+        'ㆯ' => 'ㄠ',
+        'ㆦ' => 'ㆧ',
+        'ㆧ' => 'ㆦ',
+        'ㄢ' => 'ㆰ',
+        'ㆰ' => 'ㄢ',
+        'ㄣ' => 'ㆬ',
+        'ㆬ' => 'ㄇ',
+        'ㄇ' => 'ㆬ',
+        'ㆭ' => 'ㄥ',
+        'ㄥ' => 'ㆭ',
+        'ㆲ' => 'ㆱ',
+        'ㆱ' => 'ㆲ',
+        '\u{02ea}' => '\u{02c7}', // ˪ → ˇ
+        '\u{02c7}' => '\u{02ea}', // ˇ → ˪
+        '\u{02ca}' => '\u{02c6}', // ˊ → ˆ
+        '\u{02c6}' => '\u{02ca}', // ˆ → ˊ
+        'ㆴ' => 'ㄅ',
+        'ㆵ' => 'ㄉ',
+        'ㆻ' => 'ㄍ',
+        'ㆷ' => 'ㄏ',
+        _ => return None,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::{
@@ -595,6 +651,66 @@ mod tests {
                 (incoming.to_string(), None),
                 "{raw:?}+{incoming:?} must stay untouched with auto-correct off"
             );
+        }
+    }
+
+    #[test]
+    fn manual_convert_covers_all_44_entries_and_ignores_unmapped_chars() {
+        let pairs = [
+            ('ㄅ', 'ㆠ'),
+            ('ㆠ', 'ㆴ'),
+            ('ㄉ', 'ㆵ'),
+            ('ㄍ', 'ㆣ'),
+            ('ㆣ', 'ㆻ'),
+            ('ㄏ', 'ㆷ'),
+            ('ㄎ', 'ㄫ'),
+            ('ㄫ', 'ㄎ'),
+            ('ㄐ', 'ㆢ'),
+            ('ㆢ', 'ㄐ'),
+            ('ㄗ', 'ㆡ'),
+            ('ㆡ', 'ㄗ'),
+            ('\u{3127}', '\u{31aa}'),
+            ('\u{31aa}', '\u{31b3}'),
+            ('\u{31b3}', '\u{3127}'),
+            ('ㄨ', 'ㆫ'),
+            ('ㆫ', 'ㄨ'),
+            ('ㄚ', 'ㆩ'),
+            ('ㆩ', 'ㄚ'),
+            ('ㄞ', 'ㆮ'),
+            ('ㆮ', 'ㄞ'),
+            ('ㆤ', 'ㆥ'),
+            ('ㆥ', 'ㆤ'),
+            ('ㄠ', 'ㆯ'),
+            ('ㆯ', 'ㄠ'),
+            ('ㆦ', 'ㆧ'),
+            ('ㆧ', 'ㆦ'),
+            ('ㄢ', 'ㆰ'),
+            ('ㆰ', 'ㄢ'),
+            ('ㄣ', 'ㆬ'),
+            ('ㆬ', 'ㄇ'),
+            ('ㄇ', 'ㆬ'),
+            ('ㆭ', 'ㄥ'),
+            ('ㄥ', 'ㆭ'),
+            ('ㆲ', 'ㆱ'),
+            ('ㆱ', 'ㆲ'),
+            ('\u{02ea}', '\u{02c7}'),
+            ('\u{02c7}', '\u{02ea}'),
+            ('\u{02ca}', '\u{02c6}'),
+            ('\u{02c6}', '\u{02ca}'),
+            ('ㆴ', 'ㄅ'),
+            ('ㆵ', 'ㄉ'),
+            ('ㆻ', 'ㄍ'),
+            ('ㆷ', 'ㄏ'),
+        ];
+        assert_eq!(pairs.len(), 44);
+        for (input, expected) in pairs {
+            assert_eq!(super::manual_convert(input), Some(expected), "{input:?}");
+        }
+        for unmapped in [
+            ' ', '-', 'ㄤ', 'ㄛ', 'ㄜ', 'ㄊ', 'ㄆ', 'ㄝ', 'ㆨ', '\u{02cb}', '\u{02eb}', '\u{02d9}',
+            '\u{0307}', 'a',
+        ] {
+            assert_eq!(super::manual_convert(unmapped), None, "{unmapped:?}");
         }
     }
 }

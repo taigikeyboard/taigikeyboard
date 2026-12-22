@@ -110,7 +110,8 @@ mod tests {
     /// it, never a key. Nor the TPS key panel or the Telex guide, which no key
     /// reads. Nor the keyboard layout: the Windows key translation reads it
     /// before a key reaches the shared path, and macOS sets it on IMK, not in
-    /// a snapshot.
+    /// a snapshot. Nor `tpsManualConversionEnabled`: Web's Shift-tap session
+    /// path reads it directly, and no other platform exposes it yet.
     #[test]
     fn the_key_path_settings_are_the_ones_the_key_path_reads() {
         let mut expected: Vec<String> = keys::GENERAL_KEYS
@@ -120,6 +121,7 @@ mod tests {
                     && **name != keys::TPS_KEYBOARD_SHOWN.name
                     && **name != keys::TELEX_GUIDE_SHOWN.name
                     && **name != keys::KEYBOARD_LAYOUT.name
+                    && **name != keys::IS_TPS_MANUAL_CONVERSION_ENABLED.name
             })
             .chain(&keys::DICTIONARY_SOURCE_KEYS)
             .chain(&[

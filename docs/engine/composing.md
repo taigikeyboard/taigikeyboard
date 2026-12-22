@@ -31,6 +31,7 @@
 | `MoveCaret` | Desktop: step the caret inside the pending tail, or jump to its start / end; with a Hanji conversion, step over a converted word or re-open the last nailed segment |
 | `TelexKey`, `TpsKey` | Desktop Telex key; TPS key at the caret (every platform) |
 | `TpsCycle` | Mobile: the ↻ key of a TPS custom layout turns the glyph before the caret into the next of its key's ring, as typed |
+| `TpsManualConvert` | Web: tapping Shift inside an active TPS buffer converts the glyph or tone mark before the caret via the manual conversion table, as typed |
 | `CommitAsShown`, `CommitAsTyped` | Desktop, under a Hanji conversion |
 
 ### deleteBackward Flow

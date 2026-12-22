@@ -14,7 +14,7 @@ import { hostPlatform } from "./platform.js";
 import { emptyDocument, parseStored, STORAGE_KEY } from "./settings.js";
 import { Sidebar } from "./sidebar.js";
 import { Surface } from "./surface.js";
-import { TpsKeyboard } from "./tps_keyboard.js";
+import { shiftKeyJson, TpsKeyboard } from "./tps_keyboard.js";
 
 /** @typedef {import("./pkg/taigi_web.js").Session} Session */
 /** @typedef {import("./i18n.js").StringKey} StringKey */
@@ -112,10 +112,18 @@ const customSave = /** @type {HTMLButtonElement} */ (
 );
 const customStatus = requireElement("custom-status");
 const customList = requireElement("custom-list");
-const tpsKeyboard = new TpsKeyboard(requireElement("tps-keyboard"), (glyph) => {
-  editor.focus();
-  apply(call((current) => current.tpsKeyPress(glyph)));
-});
+const tpsKeyboard = new TpsKeyboard(
+  requireElement("tps-keyboard"),
+  (glyph) => {
+    editor.focus();
+    apply(call((current) => current.tpsKeyPress(glyph)));
+  },
+  (code) => {
+    editor.focus();
+    run((current) => current.keyDown(shiftKeyJson(code, true)));
+    apply(call((current) => current.keyUp(shiftKeyJson(code, false))));
+  },
+);
 
 showControls();
 rememberedPreset();

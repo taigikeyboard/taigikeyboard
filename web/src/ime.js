@@ -17,7 +17,7 @@ import { drawShortcuts } from "./shortcuts.js";
 import { drawBuild, Sidebar } from "./sidebar.js";
 import { Surface } from "./surface.js";
 import { TelexGuide } from "./telex_guide.js";
-import { TpsKeyboard } from "./tps_keyboard.js";
+import { shiftKeyJson, TpsKeyboard } from "./tps_keyboard.js";
 
 /** @typedef {import("./pkg/taigi_web.js").Session} Session */
 /** @typedef {import("../types/shared.d.ts").Reply} Reply */
@@ -83,11 +83,19 @@ const panel = new Panel(
 );
 // The session measures during a key: it needs the widths for that key's labels.
 globalThis.taigiMeasureCells = (runs) => panel.measure(runs);
-const tpsKeyboard = new TpsKeyboard(requireElement("tps-keyboard"), (glyph) => {
-  // The next physical key belongs here too, not to a sidebar control.
-  editor.focus();
-  apply(call((session) => session.tpsKeyPress(glyph)));
-});
+const tpsKeyboard = new TpsKeyboard(
+  requireElement("tps-keyboard"),
+  (glyph) => {
+    // The next physical key belongs here too, not to a sidebar control.
+    editor.focus();
+    apply(call((session) => session.tpsKeyPress(glyph)));
+  },
+  (code) => {
+    editor.focus();
+    run((current) => current.keyDown(shiftKeyJson(code, true)));
+    apply(call((current) => current.keyUp(shiftKeyJson(code, false))));
+  },
+);
 const telexGuide = new TelexGuide(requireElement("telex-guide"));
 const sidebar = new Sidebar(
   requireElement("sidebar-toggle"),

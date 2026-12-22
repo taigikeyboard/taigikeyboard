@@ -292,6 +292,16 @@ impl SettingsDocument {
         self.is_typing_tps()
     }
 
+    /// Whether manual TPS conversion via Shift tap applies: TPS input mode only.
+    pub fn allows_tps_manual_conversion(&self) -> bool {
+        self.is_typing_tps()
+    }
+
+    /// Whether tapping Shift inside the TPS buffer triggers manual conversion.
+    pub fn is_tps_manual_conversion_enabled(&self) -> bool {
+        self.allows_tps_manual_conversion() && self.bool(&keys::IS_TPS_MANUAL_CONVERSION_ENABLED)
+    }
+
     /// Annotate in Brackets as the engine gets it: the stored switch where
     /// [`Self::allows_output_both_scripts`].
     pub fn effective_output_both_scripts(&self) -> bool {
@@ -1238,5 +1248,24 @@ mod tests {
         assert!(!doc.contains(keys::IS_TPS_AC_STOP_H_ENABLED.name));
         assert!(doc.engine_settings().is_tps_auto_correct_enabled);
         assert!(doc.engine_settings().tps_auto_correct_rules.stop_h);
+    }
+
+    #[test]
+    fn tps_manual_conversion_defaults_on_only_under_tps_and_resets_with_general() {
+        let mut doc = SettingsDocument::default();
+        assert!(!doc.allows_tps_manual_conversion());
+        assert!(!doc.is_tps_manual_conversion_enabled());
+
+        doc.set_choice(&keys::INPUT_MODE, InputMode::Tps);
+        assert!(doc.allows_tps_manual_conversion());
+        assert!(doc.is_tps_manual_conversion_enabled());
+
+        doc.set_bool(&keys::IS_TPS_MANUAL_CONVERSION_ENABLED, false);
+        assert!(!doc.is_tps_manual_conversion_enabled());
+
+        doc.reset_general();
+        assert!(!doc.contains(keys::IS_TPS_MANUAL_CONVERSION_ENABLED.name));
+        doc.set_choice(&keys::INPUT_MODE, InputMode::Tps);
+        assert!(doc.is_tps_manual_conversion_enabled());
     }
 }

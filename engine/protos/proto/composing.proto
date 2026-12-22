@@ -73,6 +73,8 @@ message ComposingRequest {
     ConfirmCompositionThenInsert    confirm_composition_then_insert      = 45;
     // Mobile only: the ↻ key of a TPS custom layout.
     TpsCycle                        tps_cycle                            = 46;
+    // Desktop / Web: manual conversion of the TPS glyph before the caret.
+    TpsManualConvert                tps_manual_convert                   = 47;
   }
 
   // The shell's next-word envelope, so the engine applies the composition's
@@ -439,6 +441,11 @@ message TpsKey { string key = 1; }
 // `AppConfig.input_mode = "tps"`.
 message TpsCycle { repeated TpsCycleRing rings = 1; }
 message TpsCycleRing { repeated string members = 1; }
+
+// Desktop / Web — convert the TPS glyph or tone mark immediately before the
+// caret via the desktop manual conversion table, literally (no TPS auto-correct
+// re-applied). Idle, caret at start, or an unmapped character is a no-op.
+message TpsManualConvert {}
 
 // Desktop only — move the caret inside the pending tail: LEFT / RIGHT step
 // one Unicode scalar value (`⌥←` / `⌥→` on macOS, `Ctrl+←` / `Ctrl+→` on

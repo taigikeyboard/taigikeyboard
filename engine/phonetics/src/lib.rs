@@ -70,6 +70,7 @@ pub use tps::{
 };
 pub use tps_adjust::{
     adjust as tps_input_adjust, adjust_with_auto_correct as tps_input_adjust_with_auto_correct,
-    adjust_with_rules as tps_input_adjust_with_rules, TpsAutoCorrectConfig,
+    adjust_with_rules as tps_input_adjust_with_rules, manual_convert as tps_manual_convert,
+    TpsAutoCorrectConfig,
 };
 pub use tps_ambiguity::{fold_tps_ambiguity, tps_ambiguity_family, TpsFamilyMember, TpsGlyphRole};

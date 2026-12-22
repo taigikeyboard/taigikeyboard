@@ -301,6 +301,16 @@
       "scope": { "platforms": ["web"], "surfaces": ["host"] },
       "values": { "hanji": "ㆴㆵㆻㆷ（＋˙）→ㆴ̇ ㆵ̇ ㆻ̇ ㆷ̇", "tailo": "ㆴㆵㆻㆷ (+ ˙) → ㆴ̇ ㆵ̇ ㆻ̇ ㆷ̇", "poj": "ㆴㆵㆻㆷ (+ ˙) → ㆴ̇ ㆵ̇ ㆻ̇ ㆷ̇", "en": "ㆴㆵㆻㆷ (+ ˙) → ㆴ̇ ㆵ̇ ㆻ̇ ㆷ̇", "ja": "ㆴㆵㆻㆷ（＋˙）→ㆴ̇ ㆵ̇ ㆻ̇ ㆷ̇" }
     },
+    "tpsManualConversion": {
+      "comment": "Toggle label on the web sidebar: manual TPS symbol conversion by tapping Shift while composing in the TPS buffer. On by default.",
+      "scope": { "platforms": ["web"], "surfaces": ["host"] },
+      "values": { "hanji": "方音符號手動轉換", "tailo": "Hong-im-hû-hō tshiú-tōng tsuán-uānn", "poj": "Hong-im-hû-hō chhiú-tōng choán-ōaⁿ", "en": "Phonetic Symbol Conversion", "ja": "方音符号の手動変換" }
+    },
+    "tpsManualConversionInfo": {
+      "comment": "Secondary caption for the Phonetic Symbol Conversion toggle on the web sidebar.",
+      "scope": { "platforms": ["web"], "surfaces": ["host"] },
+      "values": { "hanji": "拍字的時，揤shift一遍會將徛線頭前的方音符號轉換（例：ㄚ→ㆩ）。", "tailo": "Phah-jī ê sî, tshi̍h shift tsi̍t-piàn ē tsiong khiā-suànn thâu-tsîng ê hong-im-hû-hō tsuán-uānn (lē: ㄚ→ㆩ).", "poj": "Phah-jī ê sî, chhi̍h shift chi̍t-piàn ē chiong khiā-sòaⁿ thâu-chêng ê hong-im-hû-hō choán-ōaⁿ (lē: ㄚ→ㆩ).", "en": "While typing, tap Shift once to convert the phonetic symbol before the caret (e.g. ㄚ→ㆩ).", "ja": "入力中に Shift を1回押すと、カーソル直前の方音符号を変換します（例：ㄚ→ㆩ）。" }
+    },
     "autoSpace": {
       "comment": "Toggle label: auto-insert a space after committing a word.",
       "scope": { "platforms": ["android", "ios", "macos", "windows", "linux", "web"], "surfaces": ["host", "extension"] },

@@ -526,6 +526,8 @@ pub enum Intent {
         /// Key-ring sequences used to cycle the glyph before the caret.
         rings: Vec<Vec<String>>,
     },
+    /// Desktop / Web manual conversion of the TPS glyph before the caret.
+    TpsManualConvert,
     /// Desktop caret — step one char inside the pending tail, one word over
     /// a converted word, or jump to the tail's start / end; see the
     /// `MoveCaret` proto comment for the contract (no refetch, a move the

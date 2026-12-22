@@ -564,6 +564,48 @@ pub fn tps_keyboard_press(
     emits
 }
 
+/// Handles a Shift tap while TPS manual conversion is enabled and `token` is
+/// actively composing a TPS buffer. Returns `None` when the tap should fall
+/// back to the caller's normal Shift-tap behaviour (e.g. toggling English mode).
+pub fn tps_shift_tap(
+    runtime: &DesktopRuntime,
+    token: ContextToken,
+    state: &mut EngineState,
+) -> Option<Vec<Emit>> {
+    let settings = runtime.settings.current();
+    if state.language_mode.is_english()
+        || state.symbol_picker.is_some()
+        || !settings.is_tps_manual_conversion_enabled()
+    {
+        return None;
+    }
+    let is_active_tps = {
+        let mut coordinator = runtime.lock_coordinator();
+        if coordinator.current_owner() != Some(token) {
+            false
+        } else {
+            let manager = coordinator.claim(token);
+            manager.is_composing()
+                && manager.is_tps_composition()
+                && !manager.is_left_by_mode_change(settings.choice(&keys::INPUT_MODE))
+        }
+    };
+    if !is_active_tps {
+        return None;
+    }
+    let bindings = ComposingKeyBindings::from_document(&settings, runtime.platform());
+    let reply = run_key(
+        runtime,
+        token,
+        state,
+        &KeyEventSnapshot::default(),
+        ComposingKeyIntent::TpsManualConvert,
+        &settings,
+        &bindings,
+    );
+    Some(reply.emits)
+}
+
 /// The Windows `run_key` + `perform_work`, against the recorder.
 fn run_key(
     runtime: &DesktopRuntime,

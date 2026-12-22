@@ -3,9 +3,53 @@
 // is a button out of the tab order: whoever can reach it by Tab has the key itself.
 
 /** @typedef {import("../types/shared.d.ts").WireTpsRow} WireTpsRow */
+/** @typedef {"left" | "right"} ShiftSide */
+/**
+ * @typedef {{
+ *   cap: HTMLButtonElement | null,
+ *   held: boolean,
+ *   downAt: number,
+ *   timer: ReturnType<typeof setTimeout> | undefined,
+ * }} ShiftCapState
+ */
 
 /** How long a typed key lights its cap (desktop TPS roadmap § Flash). */
 const FLASH_MS = 150;
+
+/**
+ * Encodes a synthetic Shift key event JSON for an on-screen Shift cap click.
+ *
+ * @param {"ShiftLeft" | "ShiftRight"} code
+ * @param {boolean} shift
+ * @returns {string}
+ */
+export function shiftKeyJson(code, shift) {
+  return JSON.stringify({
+    key: "Shift",
+    code,
+    shift,
+    ctrl: false,
+    alt: false,
+    meta: false,
+    repeat: false,
+  });
+}
+
+/**
+ * Maps a `KeyboardEvent.code` to `"left"`, `"right"`, or `null`.
+ *
+ * @param {string} code
+ * @returns {ShiftSide | null}
+ */
+function shiftSideOf(code) {
+  if (code === "ShiftLeft") {
+    return "left";
+  }
+  if (code === "ShiftRight") {
+    return "right";
+  }
+  return null;
+}
 
 /**
  * @param {string} text
@@ -20,19 +64,28 @@ function cell(text) {
 export class TpsKeyboard {
   /** @type {HTMLElement} */
   #root;
+  /** @type {HTMLButtonElement[][]} */
+  #caps = [];
   /** @type {Element | null} */
   #lit = null;
   /** @type {ReturnType<typeof setTimeout> | undefined} */
   #timer;
+  /** @type {Record<ShiftSide, ShiftCapState>} */
+  #shifts = {
+    left: { cap: null, held: false, downAt: 0, timer: undefined },
+    right: { cap: null, held: false, downAt: 0, timer: undefined },
+  };
 
   /**
-   * `onPress(glyph)`: a cap was clicked. A click is the release over the cap
-   * the press began on, as on both desktop panels.
+   * `onPress(glyph)`: a glyph cap was clicked. A click is the release over the
+   * cap the press began on, as on both desktop panels.
+   * `onShift(code)`: a left or right `⇧` cap was clicked.
    *
    * @param {HTMLElement} root
    * @param {(glyph: string) => void} onPress
+   * @param {(code: "ShiftLeft" | "ShiftRight") => void} [onShift]
    */
-  constructor(root, onPress) {
+  constructor(root, onPress, onShift) {
     this.#root = root;
     // Focus stays in the editor, which a commit needs.
     root.addEventListener("mousedown", (event) => event.preventDefault());
@@ -44,6 +97,12 @@ export class TpsKeyboard {
       if (!cap) {
         return;
       }
+      const { shift } = cap.dataset;
+      if (shift === "left" || shift === "right") {
+        this.#flashShift(shift);
+        onShift?.(shift === "left" ? "ShiftLeft" : "ShiftRight");
+        return;
+      }
       const { glyph = "", shiftGlyph } = cap.dataset;
       const { top, height } = cap.getBoundingClientRect();
       // `detail` 0: a screen reader's activation, which has no position.
@@ -51,6 +110,98 @@ export class TpsKeyboard {
       const isShiftLayer = event.shiftKey || isTopHalf;
       onPress(isShiftLayer && shiftGlyph ? shiftGlyph : glyph);
     });
+    window.addEventListener(
+      "keydown",
+      (event) => {
+        const side = shiftSideOf(event.code);
+        if (!side) {
+          return;
+        }
+        const state = this.#shifts[side];
+        if (!state.held) {
+          state.held = true;
+          state.downAt = performance.now();
+        }
+        clearTimeout(state.timer);
+        state.timer = undefined;
+        state.cap?.toggleAttribute("data-lit", true);
+      },
+      { capture: true },
+    );
+    window.addEventListener(
+      "keyup",
+      (event) => {
+        const side = shiftSideOf(event.code);
+        if (!side) {
+          return;
+        }
+        const state = this.#shifts[side];
+        const elapsed = performance.now() - state.downAt;
+        const remaining = state.held ? Math.max(0, FLASH_MS - elapsed) : 0;
+        state.held = false;
+        clearTimeout(state.timer);
+        if (remaining > 0) {
+          state.timer = setTimeout(() => {
+            state.timer = undefined;
+            if (!state.held) {
+              state.cap?.removeAttribute("data-lit");
+            }
+          }, remaining);
+        } else {
+          state.timer = undefined;
+          state.cap?.removeAttribute("data-lit");
+        }
+      },
+      { capture: true },
+    );
+    window.addEventListener("blur", () => {
+      for (const side of /** @type {const} */ (["left", "right"])) {
+        const state = this.#shifts[side];
+        state.held = false;
+        clearTimeout(state.timer);
+        state.timer = undefined;
+        state.cap?.removeAttribute("data-lit");
+      }
+    });
+  }
+
+  /**
+   * Flashes a Shift cap briefly when clicked while not physically held.
+   *
+   * @param {ShiftSide} side
+   * @returns {void}
+   */
+  #flashShift(side) {
+    const state = this.#shifts[side];
+    if (state.held) {
+      return;
+    }
+    clearTimeout(state.timer);
+    state.cap?.toggleAttribute("data-lit", true);
+    state.timer = setTimeout(() => {
+      state.timer = undefined;
+      if (!state.held) {
+        state.cap?.removeAttribute("data-lit");
+      }
+    }, FLASH_MS);
+  }
+
+  /**
+   * Builds a `⇧` Shift cap button and binds it to `this.#shifts[side]`.
+   *
+   * @param {ShiftSide} side
+   * @returns {HTMLButtonElement}
+   */
+  #shiftCap(side) {
+    const cap = document.createElement("button");
+    cap.type = "button";
+    cap.className = "tps-cap tps-cap-shift";
+    cap.tabIndex = -1;
+    cap.dataset.shift = side;
+    cap.toggleAttribute("data-lit", this.#shifts[side].held);
+    cap.append(cell(""), cell(""), cell("⇧"));
+    this.#shifts[side].cap = cap;
+    return cap;
   }
 
   /**
@@ -66,25 +217,38 @@ export class TpsKeyboard {
    * @returns {void}
    */
   draw(rows) {
+    this.#caps = [];
+    this.#shifts.left.cap = null;
+    this.#shifts.right.cap = null;
     this.#root.replaceChildren(
-      ...rows.map(({ indent, caps }) => {
+      ...rows.map(({ indent, caps }, rowIndex) => {
+        const isBottomRow = rowIndex === rows.length - 1;
         const row = document.createElement("div");
         row.className = "tps-row";
-        row.style.setProperty("--indent", String(indent));
-        row.append(
-          ...caps.map(({ label, glyph, shiftGlyph }) => {
-            const cap = document.createElement("button");
-            cap.type = "button";
-            cap.className = "tps-cap";
-            cap.tabIndex = -1;
-            cap.dataset.glyph = glyph;
-            if (shiftGlyph) {
-              cap.dataset.shiftGlyph = shiftGlyph;
-            }
-            cap.append(cell(label), cell(shiftGlyph ?? ""), cell(glyph));
-            return cap;
-          }),
-        );
+        // Left Shift (1.25u) takes the bottom row's ANSI stagger before Z.
+        row.style.setProperty("--indent", String(isBottomRow ? 0 : indent));
+        const glyphCaps = caps.map(({ label, glyph, shiftGlyph }) => {
+          const cap = document.createElement("button");
+          cap.type = "button";
+          cap.className = "tps-cap";
+          cap.tabIndex = -1;
+          cap.dataset.glyph = glyph;
+          if (shiftGlyph) {
+            cap.dataset.shiftGlyph = shiftGlyph;
+          }
+          cap.append(cell(label), cell(shiftGlyph ?? ""), cell(glyph));
+          return cap;
+        });
+        this.#caps.push(glyphCaps);
+        if (isBottomRow) {
+          row.append(
+            this.#shiftCap("left"),
+            ...glyphCaps,
+            this.#shiftCap("right"),
+          );
+        } else {
+          row.append(...glyphCaps);
+        }
         return row;
       }),
     );
@@ -100,7 +264,7 @@ export class TpsKeyboard {
   flash(row, cap) {
     this.#lit?.removeAttribute("data-lit");
     clearTimeout(this.#timer);
-    const target = this.#root.children[row]?.children[cap] ?? null;
+    const target = this.#caps[row]?.[cap] ?? null;
     this.#lit = target;
     if (!target) {
       return;
