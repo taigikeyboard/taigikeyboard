@@ -26,18 +26,36 @@ jj_snapshot_at() {
   printf '%s\n' "$sha"
 }
 
-# Print the Git commit ID(s) of jj trunk(), omitting root() (0000... when no remote exists).
-jj_trunk_commits() {
+# Print the mutable working-copy Git commit ID (`mutable() & @`), or nothing when @ is immutable.
+# Because jj's immutable set is downward-closed, @ is the sole head whenever mutable() & ::@ is non-empty.
+jj_mutable_head() {
+  local out
+  out=$(jj --no-pager --color=never --quiet --ignore-working-copy log -r 'mutable() & @' --no-graph -T 'if(!root, commit_id ++ "\n")') || {
+    echo "vcs-helpers: jj log -r mutable() & @ failed" >&2
+    return 1
+  }
+  [ -n "$out" ] || return 0
+  if ! _is_valid_git_commit "$out"; then
+    echo "vcs-helpers: invalid jj commit ID for revset 'mutable() & @': $out" >&2
+    return 1
+  fi
+  printf '%s\n' "$out"
+}
+
+# Print the boundary immutable Git commit ID(s) just below mutable() & ::@, omitting root().
+# Uses parents(mutable() & ::@) ~ mutable() so immutable parents merged directly into a
+# non-root mutable commit are excluded as well.
+jj_mutable_bases() {
   local out line
-  out=$(jj --no-pager --color=never --quiet --ignore-working-copy log -r 'trunk()' --no-graph -T 'if(!root, commit_id ++ "\n")') || {
-    echo "vcs-helpers: jj log -r trunk() failed" >&2
+  out=$(jj --no-pager --color=never --quiet --ignore-working-copy log -r 'heads(parents(mutable() & ::@) ~ mutable())' --no-graph -T 'if(!root, commit_id ++ "\n")') || {
+    echo "vcs-helpers: jj log -r heads(parents(mutable() & ::@) ~ mutable()) failed" >&2
     return 1
   }
   [ -n "$out" ] || return 0
   while IFS= read -r line; do
     [ -n "$line" ] || continue
     if ! _is_valid_git_commit "$line"; then
-      echo "vcs-helpers: invalid jj trunk() commit ID: $line" >&2
+      echo "vcs-helpers: invalid jj commit ID for revset 'heads(parents(mutable() & ::@) ~ mutable())': $line" >&2
       return 1
     fi
     printf '%s\n' "$line"
