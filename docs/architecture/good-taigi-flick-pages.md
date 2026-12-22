@@ -62,6 +62,7 @@ Each cell reads tap, ← left, ↑ up, → right, ↓ down. A dash means no char
 | 17 | `0` | `~` | `…` | `—` | – |
 | 18 | `.` | `-` | `?` | `!` | `,` |
 
+- The key faces read as on azooKey: a key names its characters in one line, letters in capitals (`ABC`, `@#/&_`), and a digit has its flicks in a small line below it (`2` over `¥$€`). The order is tap, left, up, right, down, but brackets read in pairs (`「」『』`) and key 18 reads `.,?!-`. The hints setting hides the small line. The flick wheel still shows each character in its direction.
 - Letters keep azooKey's keys and directions. azooKey's a/A key is not needed because Shift has its own key; key 16 takes `-` `:` `;` `~` instead.
 - The number page replaces azooKey's Japanese symbols (`☆ ♪ 〒 々 〆`) with ones Taigi text uses.
 - Key 18 matches the Taigi page's default punctuation key for `?`, `!` and `,`; only `.` and `-` trade places.
@@ -72,7 +73,7 @@ Each cell reads tap, ← left, ↑ up, → right, ↓ down. A dash means no char
 1. **Empty directions.** `nearest` in `engine/phonetics/src/good_taigi.rs` picks the closest filled direction, which on `a b c` would turn a right flick into `c`. On these two pages a flick towards an empty direction counts as a tap, as in azooKey (`isFlickAble`). The Taigi page keeps its rule.
 2. **Delete repeats while held**, on all three pages.
 3. **Digits are literal text.** They commit the pending composition and never act as tone numbers. No next-word row follows, as after Space.
-4. **English goes through the ordinary English key path**, so capitalization and word suggestions keep working. The key labels stay lowercase; the Shift key shows the case.
+4. **English goes through the ordinary English key path**, so capitalization and word suggestions keep working. The key labels are always capitals; the Shift key shows the case.
 
 ## Where the code goes
 

@@ -62,6 +62,7 @@ enum GoodTaigiKeyLabels {
 
     static let padding: CGFloat = 4
     private static let gap: CGFloat = 5
+    private static let captionGap: CGFloat = 2
     private static let rows = [[6, 7, 8], [5, 0, 1], [4, 3, 2]]
 
     /// Splits a side hint that names two letters (`ㆡ/ㆢ`) over two lines when no corner needs the
@@ -75,10 +76,14 @@ enum GoodTaigiKeyLabels {
         guard labels.count == 9 else { return [] }
         let inner = CGSize(width: max(1, size.width - 2 * padding), height: max(1, size.height - 2 * padding))
         let hasHints = labels.dropFirst().contains { !$0.isEmpty }
+        // A line below the tap label and nothing around it: the two are centred as a pair.
+        let isCaptioned = !labels[3].isEmpty && labels.indices.allSatisfy { $0 == 0 || $0 == 3 || labels[$0].isEmpty }
+        let isLarge = !hasHints || isCaptioned
         // A key without hints reads like the other layouts' keys.
-        let tap = min(hasHints ? 30 : 34, size.height * (hasHints ? 0.38 : 0.46))
+        let tap = min(isLarge ? 34 : 30, size.height * (isLarge ? 0.46 : 0.38))
         let hint = tap * 0.58
-        let fit = min(1, inner.height / (tap + 2 * hint + 2))
+        let fit = min(1, inner.height / (tap + (isCaptioned ? 1 : 2) * hint + captionGap))
+        let pairTop = (size.height - (tap + hint) * fit - captionGap) / 2
         return rows.enumerated().flatMap { index, slots -> [Placement] in
             let sizes = slots.map { ($0 == 0 ? tap : hint) * (hasHints ? fit : 1) }
             let widths = zip(slots, sizes).map { labels[$0].isEmpty ? 0 : width($0, $1) }
@@ -96,6 +101,8 @@ enum GoodTaigiKeyLabels {
                 default: size.width - padding - label.width
                 }
                 let y = switch index {
+                case 1 where isCaptioned: pairTop + (sizes[column] - label.height) / 2
+                case 2 where isCaptioned: size.height - pairTop - (sizes[column] + label.height) / 2
                 case 0: padding
                 case 1: (size.height - label.height) / 2
                 default: size.height - padding - label.height

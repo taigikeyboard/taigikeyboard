@@ -45,19 +45,44 @@ fn is_english(s: &Stroke) -> bool {
     s.mode == "english"
 }
 
-/// A middle key's labels in slot order, `None` for a key of the frame.
-fn middle_row(s: &Stroke, key: i32) -> Option<Row<'static>> {
-    let flicks = if s.page() == Page::English {
+/// A middle key's characters at the page's width, `None` for a key of the frame.
+fn middle_key(s: &Stroke, key: i32) -> Option<Flicks> {
+    if s.page() == Page::English {
         english_key(key)
     } else {
         number_key(key).map(|v| v.map(|t| sized(s.hanji && !is_english(s), t)))
+    }
+}
+
+fn is_digit(text: &str) -> bool {
+    text.chars().all(|c| c.is_ascii_digit())
+}
+
+/// What is printed on a key, in slot order. As on azooKey, a middle key names its characters in one
+/// line (`ABC`), and a digit has its flicks in a line below it, in the slot of the downward flick.
+/// The order is tap, left, up, right, down, but brackets read in pairs and key 18 as `.,?!-`.
+fn face(s: &Stroke, key: i32) -> [String; 9] {
+    let Some(flicks @ [tap, left, up, right, down]) = middle_key(s, key) else {
+        return row(s, key).map(str::to_owned);
     };
-    flicks.map(|[tap, left, up, right, down]| [tap, right, "", down, "", left, "", up, ""])
+    let flicks = match key {
+        11 | 12 if s.page() == Page::Number => [tap, left, right, up, down],
+        18 => [tap, down, up, right, left],
+        _ => flicks,
+    };
+    let mut face = [const { String::new() }; 9];
+    if is_digit(flicks[0]) {
+        face[0] = flicks[0].to_owned();
+        face[3] = flicks[1..].concat();
+    } else {
+        face[0] = flicks.concat().to_ascii_uppercase();
+    }
+    face
 }
 
 fn row(s: &Stroke, key: i32) -> Row<'static> {
-    if let Some(row) = middle_row(s, key) {
-        return row;
+    if let Some([tap, left, up, right, down]) = middle_key(s, key) {
+        return [tap, right, "", down, "", left, "", up, ""];
     }
     let is_english_page = s.page() == Page::English;
     let mut r = [""; 9];
@@ -104,7 +129,7 @@ fn picked(row: &Row<'_>, x: i32, y: i32) -> usize {
 pub(super) fn resolve(s: &Stroke) -> Output {
     let mut out = Output::default();
     if s.key == -1 {
-        out.labels = (0..20).flat_map(|k| row(s, k)).map(str::to_owned).collect();
+        out.labels = (0..20).flat_map(|k| face(s, k)).collect();
         return out;
     }
     let Some(p) = s.path.as_chunks::<3>().0.last() else {
@@ -116,9 +141,9 @@ pub(super) fn resolve(s: &Stroke) -> Output {
     out.picked = slot as i32;
     out.labels = labels.map(str::to_owned).to_vec();
     out.preview = labels[slot].to_owned();
-    if middle_row(s, s.key).is_some() {
+    if middle_key(s, s.key).is_some() {
         // The composer would read a digit as a tone number.
-        if !s.raw.is_empty() && out.preview.chars().all(|c| c.is_ascii_digit()) {
+        if !s.raw.is_empty() && is_digit(&out.preview) {
             out.literal.clone_from(&out.preview);
         } else {
             out.action = "character".into();
@@ -273,11 +298,19 @@ mod tests {
         assert_eq!(labels[5 * 9], "123");
         assert_eq!(labels[9 * 9], "");
         assert_eq!(labels[19 * 9 + 7], "");
+        let key = |labels: &[String], k: usize| labels[k * 9..][..9].join(",");
+        assert_eq!(key(&labels, 1), "@#/&_,,,,,,,,");
+        assert_eq!(key(&labels, 11), "PQRS,,,,,,,,");
+        assert_eq!(labels[18 * 9], ".,?!-");
         s.set_page(Page::Number);
         s.mode = "poj".into();
         let labels = resolve(&s).labels;
         assert_eq!((labels[0].as_str(), labels[5 * 9].as_str()), ("ABC", "台"));
         assert_eq!(labels[19 * 9 + 7], "⤴");
+        assert_eq!(key(&labels, 2), "2,,,¥$€,,,,,");
+        assert_eq!(key(&labels, 11), "7,,,「」『』,,,,,");
+        assert_eq!(key(&labels, 16), "()[],,,,,,,,");
+        assert_eq!(labels[18 * 9], ".,?!-");
         assert_eq!(flick(&s, 5, TAP).endpoint, "");
     }
 }
