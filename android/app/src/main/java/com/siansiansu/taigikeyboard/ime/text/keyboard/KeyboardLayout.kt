@@ -498,6 +498,8 @@ data class KeyboardAppearance(
     val isComposing: Boolean,
     /** Layout-facing punctuation width (`PrefHelper.isFullWidthPunctuation`); lights 文/A and the `、` slot. */
     val isFullWidthPunctuation: Boolean,
+    /** GoodTaigi's fixed grid blanks the 文/A key where the other layouts drop it. */
+    val isScriptToggleAvailable: Boolean,
     val imeOptions: Int,
     val confirmKeyLabel: String,
     val colorSettings: KeyboardColorSettings,

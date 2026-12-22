@@ -4,6 +4,7 @@
 
 package com.siansiansu.taigikeyboard.ime.text.overlays
 
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -69,7 +70,7 @@ private const val SelectedScrimAlpha = 0.25f
 
 /**
  * Layout picker: horizontally-scrolling sections of preview cards — the user's custom layouts (when
- * there are any), romanization, phonetic. The selected card shows an accent border + checkmark;
+ * there are any), romanization, phonetic, the last two ending with a GoodTaigi card. The selected card shows an accent border + checkmark;
  * tapping a card reports its layout key, or the custom layout.
  *
  * @param appearance user keyboard overlay colors — gradient backdrop + role-first foreground +
@@ -83,6 +84,9 @@ private const val SelectedScrimAlpha = 0.25f
  * @param resetKey bumped on each overlay show() — re-seeds the local selection.
  * @param onLayoutSelected invoked with the tapped built-in layout key.
  * @param onCustomLayoutSelected invoked with the tapped custom layout.
+ * @param goodTaigiMode the input mode of the GoodTaigi grid while it shows, else null; no other card is
+ *   checked then.
+ * @param onGoodTaigiSelected invoked with the tapped GoodTaigi card's input mode.
  */
 @Composable
 fun LayoutOverlayContent(
@@ -96,6 +100,8 @@ fun LayoutOverlayContent(
     resetKey: Int,
     onLayoutSelected: (String) -> Unit,
     onCustomLayoutSelected: (CustomLayout) -> Unit,
+    goodTaigiMode: String?,
+    onGoodTaigiSelected: (String) -> Unit,
     modifier: Modifier = Modifier,
     /** Navigation-bar inset the keyboard body pads by; the overlay covers that band too. */
     bottomInset: Dp = computeBottomInsetPadding(),
@@ -107,10 +113,18 @@ fun LayoutOverlayContent(
     var activeKey by remember(resetKey) { mutableStateOf(selectedKey) }
     var activeCustomLayoutId by remember(resetKey) { mutableStateOf(selectedCustomLayoutId) }
 
+    var activeGoodTaigiMode by remember(resetKey) { mutableStateOf(goodTaigiMode) }
+
     val onSelect: (String) -> Unit = { key ->
+        activeGoodTaigiMode = null
         activeKey = key
         activeCustomLayoutId = null
         onLayoutSelected(key)
+    }
+
+    val onSelectGoodTaigi: (String) -> Unit = { mode ->
+        activeGoodTaigiMode = mode
+        onGoodTaigiSelected(mode)
     }
 
     // Panel sits below the smartbar; offset the gradient by it so the slice stays continuous.
@@ -132,9 +146,10 @@ fun LayoutOverlayContent(
                 customLayouts.forEach { layout ->
                     LayoutCard(
                         label = layout.name,
-                        isSelected = layout.id == activeCustomLayoutId,
+                        isSelected = activeGoodTaigiMode == null && layout.id == activeCustomLayoutId,
                         appearance = appearance,
                         onClick = {
+                            activeGoodTaigiMode = null
                             activeCustomLayoutId = layout.id
                             onCustomLayoutSelected(layout)
                         },
@@ -150,13 +165,17 @@ fun LayoutOverlayContent(
             }
         }
 
-        // No built-in card is checked while a custom layout is.
-        val builtInKey = activeKey.takeIf { activeCustomLayoutId == null }
+        // No built-in card is checked while a custom layout or the GoodTaigi grid is.
+        val builtInKey = activeKey.takeIf { activeCustomLayoutId == null && activeGoodTaigiMode == null }
         SectionHeader(L10n.layoutRomanizationKeyboard, appearance.foreground, topPadding = if (customLayouts.isEmpty()) 0.dp else 12.dp)
-        LayoutCardRow(KeyboardLayoutOptions.romanization, builtInKey, previewInputMode, appearance, onSelect)
+        LayoutCardRow(KeyboardLayoutOptions.romanization, builtInKey, previewInputMode, appearance, onSelect) {
+            GoodTaigiCard(KeyboardLayoutOptions.goodTaigiRomanization(previewInputMode), activeGoodTaigiMode, appearance, onSelectGoodTaigi)
+        }
 
         SectionHeader(L10n.settingsTpsMode, appearance.foreground, topPadding = 12.dp)
-        LayoutCardRow(KeyboardLayoutOptions.phonetic, builtInKey, previewInputMode, appearance, onSelect)
+        LayoutCardRow(KeyboardLayoutOptions.phonetic, builtInKey, previewInputMode, appearance, onSelect) {
+            GoodTaigiCard("tps", activeGoodTaigiMode, appearance, onSelectGoodTaigi)
+        }
     }
 }
 
@@ -198,6 +217,7 @@ private fun LayoutCardRow(
     previewInputMode: String,
     appearance: KeyboardOverlayAppearance,
     onSelect: (String) -> Unit,
+    lastCard: @Composable () -> Unit,
 ) {
     CardRow {
         options.forEach { option ->
@@ -207,18 +227,42 @@ private fun LayoutCardRow(
                 isSelected = option.key == activeKey,
                 appearance = appearance,
                 onClick = { onSelect(option.key) },
-            ) {
-                Image(
-                    painter = painterResource(option.previewRes(previewInputMode)),
-                    contentDescription = label,
-                    // FillWidth mirrors the legacy ImageView FIT_CENTER + adjustViewBounds: pin
-                    // width to the card, let height follow the preview's aspect ratio.
-                    modifier = Modifier.fillMaxWidth(),
-                    contentScale = ContentScale.FillWidth,
-                )
-            }
+            ) { CardScreenshot(option.previewRes(previewInputMode), label) }
         }
+        lastCard()
     }
+}
+
+/** The GoodTaigi grid in [mode]'s script. */
+@Composable
+private fun GoodTaigiCard(
+    mode: String,
+    activeMode: String?,
+    appearance: KeyboardOverlayAppearance,
+    onSelect: (String) -> Unit,
+) {
+    val label = L10n.layoutGoodTaigi
+    LayoutCard(
+        label = label,
+        isSelected = activeMode == mode,
+        appearance = appearance,
+        onClick = { onSelect(mode) },
+    ) { CardScreenshot(KeyboardLayoutOptions.goodTaigiPreviews.getValue(mode), label) }
+}
+
+@Composable
+private fun CardScreenshot(
+    @DrawableRes previewRes: Int,
+    label: String,
+) {
+    Image(
+        painter = painterResource(previewRes),
+        contentDescription = label,
+        // FillWidth mirrors the legacy ImageView FIT_CENTER + adjustViewBounds: pin
+        // width to the card, let height follow the preview's aspect ratio.
+        modifier = Modifier.fillMaxWidth(),
+        contentScale = ContentScale.FillWidth,
+    )
 }
 
 @Composable

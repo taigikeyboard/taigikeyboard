@@ -34,22 +34,27 @@ final class ButtonImageProvider {
         case let .custom(name):
             switch name {
             case "translate":
-                // Lit when the key has been taken OFF the shipped state — the
-                // layouts type half-width marks and a commit leads with the
-                // romanization (USER 2026-09-18, after hanji-first became the
-                // default: a key that lights up on a fresh install reads as a
-                // mode the user never chose). Outlined = hanji + full-width,
-                // what the key flips in every mode it is shown in.
-                let iconName = keyboardContext.isFullWidthPunctuation
-                    ? "character.square" // Default: outlined
-                    : "character.square.fill" // Off the default: filled
-                return Image(latinSystemName: iconName)
+                return Image(latinSystemName: Self.translateSymbolName(for: keyboardContext))
             default:
                 return nil
             }
         default:
             return nil
         }
+    }
+
+    /// SF Symbol for the 文/A key.
+    ///
+    /// Lit when the key has been taken OFF the shipped state — the
+    /// layouts type half-width marks and a commit leads with the
+    /// romanization (USER 2026-09-18, after hanji-first became the
+    /// default: a key that lights up on a fresh install reads as a
+    /// mode the user never chose). Outlined = hanji + full-width,
+    /// what the key flips in every mode it is shown in.
+    static func translateSymbolName(for context: KeyboardContext) -> String {
+        context.isFullWidthPunctuation
+            ? "character.square" // Default: outlined
+            : "character.square.fill" // Off the default: filled
     }
 
     /// SF Symbol for the idle Return key, by the host field's return key type.

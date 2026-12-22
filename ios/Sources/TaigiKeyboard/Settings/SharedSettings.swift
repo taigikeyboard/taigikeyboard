@@ -324,6 +324,26 @@ final class SharedSettings {
         }
     }
 
+    /// Move the previous extension-local preferences once, preserving edits made in the app.
+    func migrateGoodTaigi(from source: UserDefaults) {
+        guard source !== userDefaults, !userDefaults.bool(forKey: "gridSharedMigration") else { return }
+        let keys = ["goodTaigi", "gridConvert", "gridDialect", "gridDigits", "gridHints", "gridLetters", "gridMarks", "gridNg", "gridPojDot", "gridRing", "gridShortcuts", "gridToneOpen", "gridToneRing", "gridToneStop", "gridTriangle", "gridTriples", "gridWheel"]
+        for key in keys where userDefaults.object(forKey: key) == nil {
+            if let value = source.object(forKey: key) {
+                userDefaults.set(value, forKey: key)
+            }
+        }
+        userDefaults.set(true, forKey: "gridSharedMigration")
+    }
+
+    // Grid cards select a renderer over the current script. Keep the remembered
+    // linear layout for English, split keyboards and switching back.
+    func selectGoodTaigi(_ mode: InputMode) {
+        guard mode != .english else { return }
+        setInputMode(mode)
+        userDefaults.set(true, forKey: "goodTaigi")
+    }
+
     /// Writes `newLayout` to `keyboardLayoutType` and applies the TPS ↔
     /// input-mode 1:1 sync. Mirrors `setInputMode(_:)` with one deliberate
     /// asymmetry preserved from the pre-refactor cascade: leaving `.tps` on
@@ -333,6 +353,7 @@ final class SharedSettings {
     /// HEAD~1 byte-for-byte; any future symmetrization belongs in a
     /// separate slice.
     private func setKeyboardLayoutType(_ newLayout: KeyboardLayoutType) {
+        userDefaults.set(false, forKey: "goodTaigi")
         // Choosing a layout (a built-in card, the keyboard picker, reset) ends a custom selection;
         // `applyCustomLayout(_:)` re-selects one afterwards. `setInputMode(_:)` changes it only
         // when entering the other romanization script (`enterLayoutScript`).
@@ -840,6 +861,7 @@ final class SharedSettings {
     /// Pe̍h-ōe-jī card (a universal layout keeps the mode), then its base through the TPS-aware
     /// setter, then its id.
     func applyCustomLayout(_ layout: CustomLayout) {
+        userDefaults.set(false, forKey: "goodTaigi")
         if layout.base == .tps {
             if inputMode != .tps {
                 inputModeBeforeTps = inputMode

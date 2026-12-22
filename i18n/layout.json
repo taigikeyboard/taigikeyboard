@@ -1,6 +1,111 @@
 {
   "namespace": "layout",
   "keys": {
+    "gridDigits": {
+      "comment": "GoodTaigi keyboard preferences in the app.",
+      "scope": { "platforms": ["android", "ios"], "surfaces": ["host", "extension"] },
+      "values": {"hanji": "數字齒", "tailo": "Sòo-jī khí", "poj": "Sò͘-jī khí", "en": "Digit flicks", "ja": "数字キー"}
+    },
+    "gridWheel": {
+      "comment": "GoodTaigi keyboard preferences in the app.",
+      "scope": { "platforms": ["android", "ios"], "surfaces": ["host", "extension"] },
+      "values": {"hanji": "提示箍仔", "tailo": "Thê-sī khoo-á", "poj": "Thê-sī kho͘-á", "en": "Hint wheel", "ja": "ヒントリング"}
+    },
+    "gridOpen": {
+      "comment": "GoodTaigi keyboard preferences in the app.",
+      "scope": { "platforms": ["android", "ios"], "surfaces": ["host", "extension"] },
+      "values": {"hanji": "聲調齒・一般", "tailo": "Siann-tiāu khí · it-puann", "poj": "Siaⁿ-tiāu khí · it-poaⁿ", "en": "Tones · open", "ja": "声調・平上去声"}
+    },
+    "gridStopped": {
+      "comment": "GoodTaigi keyboard preferences in the app.",
+      "scope": { "platforms": ["android", "ios"], "surfaces": ["host", "extension"] },
+      "values": {"hanji": "聲調齒・入聲", "tailo": "Siann-tiāu khí · ji̍p-siann", "poj": "Siaⁿ-tiāu khí · ji̍p-siaⁿ", "en": "Tones · checked", "ja": "声調・入声"}
+    },
+    "gridRing": {
+      "comment": "GoodTaigi keyboard preferences in the app.",
+      "scope": { "platforms": ["android", "ios"], "surfaces": ["host", "extension"] },
+      "values": {"hanji": "緊箍仔", "tailo": "Kín khoo-á", "poj": "Kín kho͘-á", "en": "Shortcut wheel", "ja": "ショートカットリング"}
+    },
+    "gridToneRing": {
+      "comment": "GoodTaigi keyboard preferences in the app.",
+      "scope": { "platforms": ["android", "ios"], "surfaces": ["host", "extension"] },
+      "values": {"hanji": "聲調緊箍仔", "tailo": "Siann-tiāu kín khoo-á", "poj": "Siaⁿ-tiāu kín kho͘-á", "en": "Tone wheel", "ja": "声調リング"}
+    },
+    "gridDot": {
+      "comment": "GoodTaigi keyboard preferences in the app.",
+      "scope": { "platforms": ["android", "ios"], "surfaces": ["host", "extension"] },
+      "values": {"hanji": "白話字輕聲圓點", "tailo": "Pe̍h-uē-jī khin-siann înn-tiám", "poj": "Pe̍h-ōe-jī khin-siaⁿ îⁿ-tiám", "en": "POJ neutral dot", "ja": "白話字の軽声を中点にする"}
+    },
+    "gridReset": {
+      "comment": "GoodTaigi keyboard preferences in the app.",
+      "scope": { "platforms": ["android", "ios"], "surfaces": ["host", "extension"] },
+      "values": {"hanji": "改轉去原本設定", "tailo": "Kái tńg-khì guân-pún siat-tīng", "poj": "Kái tńg-khì goân-pún siat-tēng", "en": "Restore defaults", "ja": "初期設定に戻す"}
+    },
+    "gridCustom": {
+      "comment": "GoodTaigi keyboard preferences in the app.",
+      "scope": { "platforms": ["android", "ios"], "surfaces": ["host", "extension"] },
+      "values": {"hanji": "家己填", "tailo": "Ka-kī thiān", "poj": "Ka-kī thiān", "en": "Custom text", "ja": "カスタム入力"}
+    },
+    "gridAssign": {
+      "comment": "GoodTaigi keyboard help in the app.",
+      "scope": { "platforms": ["android", "ios"], "surfaces": ["host", "extension"] },
+      "values": {"hanji": "佇遮拍欲留的字詞，閣揤方向。留空就取消。", "tailo": "Tī tsia phah beh lâu ê jī-sû, koh jih hong-hiòng. Lâu khang tō tshú-siau.", "poj": "Tī chia phah beh lâu ê jī-sû, koh ji̍p hong-hiòng. Lâu khang tō chhú-siau.", "en": "Enter text here, then tap a slot. Leave the field empty to clear it.", "ja": "文字を入力し、登録する位置をタップします。空欄なら解除します。"}
+    },
+    "goodTaigi": {
+      "comment": "GoodTaigi keyboard preferences in the app.",
+      "scope": { "platforms": ["android", "ios"], "surfaces": ["host", "extension"] },
+      "values": {"hanji": "滑台語", "tailo": "Kut Tâi-gí", "poj": "Kut Tâi-gí", "en": "GoodTaigi", "ja": "GoodTaigi"}
+    },
+    "gridHints": {
+      "comment": "GoodTaigi keyboard preferences in the app.",
+      "scope": { "platforms": ["android", "ios"], "surfaces": ["host", "extension"] },
+      "values": {"hanji": "齒提示", "tailo": "Thê-sī", "poj": "Thê-sī", "en": "Hints", "ja": "ヒント"}
+    },
+    "gridDialect": {
+      "comment": "GoodTaigi keyboard preferences in the app.",
+      "scope": { "platforms": ["android", "ios"], "surfaces": ["host", "extension"] },
+      "values": {"hanji": "特殊韻母", "tailo": "Ti̍k-sû ūn-bó", "poj": "Te̍k-sû ūn-bó", "en": "Regional vowels", "ja": "方言の母音"}
+    },
+    "gridLetters": {
+      "comment": "GoodTaigi keyboard preferences in the app.",
+      "scope": { "platforms": ["android", "ios"], "surfaces": ["host", "extension"] },
+      "values": {"hanji": "英字齒", "tailo": "Ing-jī khí", "poj": "Eng-jī khí", "en": "Letter flicks", "ja": "英字フリック"}
+    },
+    "gridMarks": {
+      "comment": "GoodTaigi keyboard preferences in the app.",
+      "scope": { "platforms": ["android", "ios"], "surfaces": ["host", "extension"] },
+      "values": {"hanji": "標符仔", "tailo": "Piau-hû-á", "poj": "Piau-hû-á", "en": "Punctuation", "ja": "句読点"}
+    },
+    "gridTriangle": {
+      "comment": "GoodTaigi keyboard preferences in the app.",
+      "scope": { "platforms": ["android", "ios"], "surfaces": ["host", "extension"] },
+      "values": {"hanji": "三角掰", "tailo": "Sam-kak pue", "poj": "Sam-kak poe", "en": "Triangle flick", "ja": "三角フリック"}
+    },
+    "gridTriples": {
+      "comment": "GoodTaigi keyboard preferences in the app.",
+      "scope": { "platforms": ["android", "ios"], "surfaces": ["host", "extension"] },
+      "values": {"hanji": "用 e 掰", "tailo": "Īng e pue", "poj": "Ēng e poe", "en": "Flick from e", "ja": "e からフリック"}
+    },
+    "gridNg": {
+      "comment": "GoodTaigi keyboard preferences in the app.",
+      "scope": { "platforms": ["android", "ios"], "surfaces": ["host", "extension"] },
+      "values": {"hanji": "ng 韻尾直掰", "tailo": "ng ūn-bué ti̍t pue", "poj": "ng ūn-bé ti̍t poe", "en": "Direct ng final", "ja": "韻尾 ng を直接入力"}
+    },
+    "gridBank": {
+      "comment": "GoodTaigi keyboard preferences in the app.",
+      "scope": { "platforms": ["android", "ios"], "surfaces": ["host", "extension"] },
+      "values": {"hanji": "倒爿是頭一層，正爿是第二層。欲用第二層，揤牢才掰，抑是緊揤兩改。", "tailo": "Tò-pîng sī thâu tsi̍t tsân, tsiànn-pîng sī tē-jī tsân. Jih tiâu tsiah pue, ia̍h-sī kín jih nn̄g kái.", "poj": "Tò-pêng sī thâu chi̍t chân, chiàⁿ-pêng sī tē-jī chân. Ji̍h tiâu chiah poe, ia̍h-sī kín ji̍h nn̄g kái.", "en": "Left column for the first layer, right for the second. Hold before flicking or double-tap for the second layer.", "ja": "左は一段目、右は二段目です。長押ししてからフリックするか、ダブルタップで二段目を選びます。"}
+    },
+    "gridPickMark": {
+      "comment": "GoodTaigi keyboard preferences in the app.",
+      "scope": { "platforms": ["android", "ios"], "surfaces": ["host", "extension"] },
+      "values": {"hanji": "先揀標符仔，閣揤欲囥的位。", "tailo": "Sing kíng piau-hû-á, koh jih beh khǹg ê uī.", "poj": "Seng kéng piau-hû-á, koh ji̍h beh khǹg ê ūi.", "en": "Choose a symbol, then tap a slot.", "ja": "記号を選んでから登録先をタップします。"}
+    },
+    "gridQuick": {
+      "comment": "GoodTaigi keyboard preferences in the app.",
+      "scope": { "platforms": ["android", "ios"], "surfaces": ["host", "extension"] },
+      "values": {"hanji": "緊齒", "tailo": "Kín-khí", "poj": "Kín-khí", "en": "Shortcuts", "ja": "ショートカット"}
+    },
     "romanizationKeyboard": {
       "comment": "Section header for the romanization keyboard layouts (host tab + IME layout overlay).",
       "scope": { "platforms": ["android", "ios"], "surfaces": ["host", "extension"] },

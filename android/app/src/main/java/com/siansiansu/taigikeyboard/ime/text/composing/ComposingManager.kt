@@ -25,6 +25,7 @@ import com.siansiansu.taigikeyboard.engine.composingCommitPreeditThenInsertExter
 import com.siansiansu.taigikeyboard.engine.composingCommitRaw
 import com.siansiansu.taigikeyboard.engine.composingDeleteBackward
 import com.siansiansu.taigikeyboard.engine.composingFetchAtPos
+import com.siansiansu.taigikeyboard.engine.composingMoveCaret
 import com.siansiansu.taigikeyboard.engine.composingReset
 import com.siansiansu.taigikeyboard.engine.composingStart
 import com.siansiansu.taigikeyboard.engine.composingTpsCycle
@@ -278,6 +279,14 @@ class ComposingManager(
      *
      * The engine owns every sub-case (pending shrink / unnail / exit).
      */
+    fun moveCaret(
+        ic: InputConnection,
+        right: Boolean,
+    ) {
+        if (!_isComposing.value) return
+        applyTransition(RustEngineBridge.composingMoveCaret(right, settingsProvider.current, currentGeneration, nextWordContext()), ic)
+    }
+
     fun deleteBackward(ic: InputConnection): Boolean {
         logger.tdebug(TAG) { "[COMPOSE] fn=deleteBackward" }
         if (!_isComposing.value) return false

@@ -3277,6 +3277,384 @@
         }
       }
     },
+    "i18n_layout_goodTaigi": {
+      "comment": "GoodTaigi keyboard preferences in the app.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "GoodTaigi"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "GoodTaigi"
+          }
+        }
+      }
+    },
+    "i18n_layout_gridAssign": {
+      "comment": "GoodTaigi keyboard help in the app.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter text here, then tap a slot. Leave the field empty to clear it."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "文字を入力し、登録する位置をタップします。空欄なら解除します。"
+          }
+        }
+      }
+    },
+    "i18n_layout_gridBank": {
+      "comment": "GoodTaigi keyboard preferences in the app.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Left column for the first layer, right for the second. Hold before flicking or double-tap for the second layer."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "左は一段目、右は二段目です。長押ししてからフリックするか、ダブルタップで二段目を選びます。"
+          }
+        }
+      }
+    },
+    "i18n_layout_gridCustom": {
+      "comment": "GoodTaigi keyboard preferences in the app.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Custom text"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "カスタム入力"
+          }
+        }
+      }
+    },
+    "i18n_layout_gridDialect": {
+      "comment": "GoodTaigi keyboard preferences in the app.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Regional vowels"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "方言の母音"
+          }
+        }
+      }
+    },
+    "i18n_layout_gridDigits": {
+      "comment": "GoodTaigi keyboard preferences in the app.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Digit flicks"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "数字キー"
+          }
+        }
+      }
+    },
+    "i18n_layout_gridDot": {
+      "comment": "GoodTaigi keyboard preferences in the app.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "POJ neutral dot"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "白話字の軽声を中点にする"
+          }
+        }
+      }
+    },
+    "i18n_layout_gridHints": {
+      "comment": "GoodTaigi keyboard preferences in the app.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hints"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ヒント"
+          }
+        }
+      }
+    },
+    "i18n_layout_gridLetters": {
+      "comment": "GoodTaigi keyboard preferences in the app.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Letter flicks"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "英字フリック"
+          }
+        }
+      }
+    },
+    "i18n_layout_gridMarks": {
+      "comment": "GoodTaigi keyboard preferences in the app.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Punctuation"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "句読点"
+          }
+        }
+      }
+    },
+    "i18n_layout_gridNg": {
+      "comment": "GoodTaigi keyboard preferences in the app.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Direct ng final"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "韻尾 ng を直接入力"
+          }
+        }
+      }
+    },
+    "i18n_layout_gridOpen": {
+      "comment": "GoodTaigi keyboard preferences in the app.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tones · open"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "声調・平上去声"
+          }
+        }
+      }
+    },
+    "i18n_layout_gridPickMark": {
+      "comment": "GoodTaigi keyboard preferences in the app.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose a symbol, then tap a slot."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "記号を選んでから登録先をタップします。"
+          }
+        }
+      }
+    },
+    "i18n_layout_gridQuick": {
+      "comment": "GoodTaigi keyboard preferences in the app.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shortcuts"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ショートカット"
+          }
+        }
+      }
+    },
+    "i18n_layout_gridReset": {
+      "comment": "GoodTaigi keyboard preferences in the app.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restore defaults"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "初期設定に戻す"
+          }
+        }
+      }
+    },
+    "i18n_layout_gridRing": {
+      "comment": "GoodTaigi keyboard preferences in the app.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shortcut wheel"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ショートカットリング"
+          }
+        }
+      }
+    },
+    "i18n_layout_gridStopped": {
+      "comment": "GoodTaigi keyboard preferences in the app.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tones · checked"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "声調・入声"
+          }
+        }
+      }
+    },
+    "i18n_layout_gridToneRing": {
+      "comment": "GoodTaigi keyboard preferences in the app.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tone wheel"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "声調リング"
+          }
+        }
+      }
+    },
+    "i18n_layout_gridTriangle": {
+      "comment": "GoodTaigi keyboard preferences in the app.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Triangle flick"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "三角フリック"
+          }
+        }
+      }
+    },
+    "i18n_layout_gridTriples": {
+      "comment": "GoodTaigi keyboard preferences in the app.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Flick from e"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "e からフリック"
+          }
+        }
+      }
+    },
+    "i18n_layout_gridWheel": {
+      "comment": "GoodTaigi keyboard preferences in the app.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hint wheel"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ヒントリング"
+          }
+        }
+      }
+    },
     "i18n_layout_importLayout": {
       "comment": "Create-layout dialog: placeholder of the optional field for a shared layout link (taigi-layout:v1.…); OK imports that layout instead of creating one.",
       "extractionState": "manual",

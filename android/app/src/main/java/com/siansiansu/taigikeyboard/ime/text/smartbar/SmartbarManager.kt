@@ -287,6 +287,12 @@ class SmartbarManager(
         pushCandidateState(_candidateStripState.value.mode)
     }
 
+    internal fun gridSuggestions() = currentSuggestions
+
+    internal fun highlightGridChoice(index: Int) {
+        if (index in currentSuggestions.indices) pushCandidateState(CandidateMode.Taigi(currentSuggestions, index))
+    }
+
     fun onTaigiCandidateClicked(
         word: TaigiWord,
         index: Int,
@@ -475,7 +481,7 @@ class SmartbarManager(
      * Both caches re-derive from the stored flag.
      */
     fun toggleTranslateSwapped() {
-        if (!prefs.candidateDisplayMode.allowsSwapToggle || prefs.isTpsLayout) return
+        if (!prefs.isScriptToggleAvailable) return
         prefs.storedIsHanjiFirst = !prefs.storedIsHanjiFirst
         refreshScriptFlagCache()
         refreshSurfacesForScriptFlags()

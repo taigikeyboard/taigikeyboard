@@ -19,7 +19,7 @@ taigi-converter/   # Reference TL↔POJ↔TPS converter (git submodule); engine/
 tools/             # Dev tooling — test selection, i18n codegen, release/, secret-scan/
 e2e/               # End-to-end typing tests — scenarios/, analyzer/, drivers/
 corpus/            # Real Taiwanese text — taigi-typing (manual-test sentences) + taigi-corpus (opt-in, future LM data); never a build input
-changelog/         # Per-release changelogs — edit only at release time
+changelog/         # Frozen release notes (mobile up to v3.10.0) — GitHub generates the notes now
 references/        # Cloned external IME repos (gitignored)
 emoji/             # Emoji data generator (own instructions file)
 ```

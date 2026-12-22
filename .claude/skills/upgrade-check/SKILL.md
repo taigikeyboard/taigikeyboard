@@ -26,10 +26,10 @@ This is a **persistence + upgrade-mechanics** audit. In scope: anything that tra
 | Tier | Meaning | Examples |
 |---|---|---|
 | **BLOCKING** | Upgrade crashes, wipes user data, or the store/OS refuses the install | settings key removed but still read; schema bumped with no forward migration; `.taigi` accept-floor raised so old backups reject; versionCode not monotonic; new **dangerous** permission silently breaking a flow |
-| **BEHAVIOR-CHANGE** | Upgrade succeeds, but a user sees something different — must be in the changelog | settings default flipped (default-reliant users change); a bundled item removed from recents; intentional UX default change |
+| **BEHAVIOR-CHANGE** | Upgrade succeeds, but a user sees something different — the report lists it for the maintainer | settings default flipped (default-reliant users change); a bundled item removed from recents; intentional UX default change |
 | **SAFE** | No user-visible upgrade effect | new key with default; new normal permission auto-granted; schema unchanged (no migration runs); bundled artifact rebuilt with identical content |
 
-A BLOCKING finding fails the check. BEHAVIOR-CHANGE findings must each map to a changelog line. SAFE findings are listed for the receipt.
+A BLOCKING finding fails the check. BEHAVIOR-CHANGE findings are each listed in the report. SAFE findings are listed for the receipt.
 
 ## Procedure
 
@@ -68,7 +68,7 @@ Engine `engine/userdata/src/backup.rs` — `BACKUP_VERSION` (write version) + th
 iOS `Settings/SharedSettings.swift` (`SettingsKey` definitions + `resetToDefaults()`); Android `ime/settings/PreferenceKeys.kt` (key names) + `ime/settings/PrefHelper.kt` (`preference(...)` delegates and defaults); desktop: macOS `macos/Sources/TaigiInputMethodCore/Settings/SettingsStore.swift` (+ `RetiredSettingsCleanup.swift`), Windows + Linux `desktop/crates/taigi-desktop-core/src/settings/keys.rs` / `document.rs` (`settings.json` via `desktop/crates/taigi-desktop-storage/src/settings_file.rs`); web page, ChromeOS and browser extension: the same desktop-core keys in one `taigi.settings` document (`web/src/settings.js` `STORAGE_KEY` â `localStorage` on the page, `chrome.storage.sync` in the extension and ChromeOS). `git diff` each.
 
 - **Key removed** while a reader still references it → BLOCKING (crash / lost setting). Grep the codebase for the removed key name at `<target>` to confirm no live reader.
-- **Default value flipped** on an existing key → BEHAVIOR-CHANGE. Only default-reliant users (never wrote the key) are affected; users who explicitly set it keep their stored value (the default applies only when the key is absent). The `resetToDefaults()` change does not run on upgrade — it fires only on an explicit user reset. Must be in the changelog.
+- **Default value flipped** on an existing key → BEHAVIOR-CHANGE. Only default-reliant users (never wrote the key) are affected; users who explicitly set it keep their stored value (the default applies only when the key is absent). The `resetToDefaults()` change does not run on upgrade — it fires only on an explicit user reset.
 - **Semantics changed** (same key, new meaning / new encoding) → BEHAVIOR-CHANGE, possibly BLOCKING if the stored value is now misread.
 - **New key + default** → SAFE.
 
@@ -117,7 +117,7 @@ Emit a markdown report:
 |---|------|------|-------------------------------|--------|
 ...
 
-## Behavior changes — confirm each is in changelog/mobile-v<version>.md (mobile; desktop notes are GitHub-generated)
+## Behavior changes — what users will notice (release notes are GitHub-generated, so there is no changelog to check)
 - ...
 
 ## Blocking — must fix before release
@@ -127,7 +127,7 @@ Emit a markdown report:
 Rules:
 - Every row cites `file:line` + the old→new value. No claim without evidence.
 - A SAFE result for a whole area still gets one row ("schema: all unchanged → no migration runs").
-- Mobile: BEHAVIOR-CHANGE findings are cross-checked against `changelog/mobile-v<version>.md`; flag any that are missing. Desktop: the release body is GitHub's generated notes (PR titles), so there is no file to check — report the findings only.
+- BEHAVIOR-CHANGE findings are reported only: every release body is GitHub's generated notes (PR titles), so there is no changelog file to check them against.
 - Never assign release scope (in/out of vX) — that is the maintainer's call. Report compat facts only.
 - This skill does not fix anything. If a BLOCKING finding needs a code change, that is a separate user-gated bugfix round (Core Principle #4).
 

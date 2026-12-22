@@ -61,7 +61,8 @@ import com.siansiansu.taigikeyboard.ui.theme.AppStyle
 // LayoutEditorActivity; then the user's layouts with an
 // apply / edit / share / duplicate / delete menu; a link pasted into the create dialog adds the layout
 // it carries instead), Universal (one key table for both scripts),
-// Tâi-lô and Pe̍h-ōe-jī (the layouts whose POJ keys differ, once per script), Phonetic Symbols.
+// Tâi-lô and Pe̍h-ōe-jī (the layouts whose POJ keys differ, once per script), Phonetic Symbols; each script shelf ends
+// with its GoodTaigi card.
 // A Tâi-lô / Pe̍h-ōe-jī card applies its layout and switches the input mode to that script.
 // Mirrors iOS LayoutTab.
 
@@ -86,15 +87,17 @@ internal data class LayoutChoice(
 internal data class LayoutShelf(
     val titleKey: StringKey,
     val choices: List<LayoutChoice>,
+    // The input mode of the GoodTaigi card that ends the shelf; null on the Universal shelf.
+    val goodTaigiMode: String? = null,
 )
 
 internal val layoutShelves: List<LayoutShelf> =
     KeyboardLayoutOptions.romanization.partition { it.sharesTableAcrossScripts }.let { (universal, perScript) ->
         listOf(
             LayoutShelf(StringKey.LAYOUT_COMMON_LAYOUTS_SECTION, universal.map { LayoutChoice(it, null) }),
-            LayoutShelf(StringKey.LAYOUT_TL_LAYOUTS_SECTION, perScript.map { LayoutChoice(it, LayoutScript.TL) }),
-            LayoutShelf(StringKey.LAYOUT_POJ_LAYOUTS_SECTION, perScript.map { LayoutChoice(it, LayoutScript.POJ) }),
-            LayoutShelf(StringKey.LAYOUT_TPS_LAYOUTS_SECTION, KeyboardLayoutOptions.phonetic.map { LayoutChoice(it, null) }),
+            LayoutShelf(StringKey.LAYOUT_TL_LAYOUTS_SECTION, perScript.map { LayoutChoice(it, LayoutScript.TL) }, goodTaigiMode = "tl"),
+            LayoutShelf(StringKey.LAYOUT_POJ_LAYOUTS_SECTION, perScript.map { LayoutChoice(it, LayoutScript.POJ) }, goodTaigiMode = "poj"),
+            LayoutShelf(StringKey.LAYOUT_TPS_LAYOUTS_SECTION, KeyboardLayoutOptions.phonetic.map { LayoutChoice(it, null) }, goodTaigiMode = "tps"),
         )
     }
 
@@ -104,6 +107,8 @@ fun LayoutScreen(
     prefs: PrefHelper,
     tables: CustomLayoutTables,
 ) {
+    val grid by remember(prefs) { prefs.observeGoodTaigi() }.collectAsStateWithLifecycle(initialValue = prefs.goodTaigi)
+    val gridActive = grid.startsWith("1")
     val selectedLayout by prefs
         .observeKeyboardLayoutType()
         .collectAsStateWithLifecycle(initialValue = prefs.keyboardLayoutType)
@@ -126,7 +131,7 @@ fun LayoutScreen(
     // A built-in card is selected only while no custom layout is (iOS LayoutTab), so tapping the
     // base of the active custom layout selects the built-in one.
     val isChoiceSelected: (LayoutChoice) -> Boolean = { choice ->
-        activeCustomLayout == null && choice.isSelected(selectedLayout, inputMode)
+        !gridActive && activeCustomLayout == null && choice.isSelected(selectedLayout, inputMode)
     }
 
     val selectChoice: (LayoutChoice) -> Unit = { choice ->
@@ -187,7 +192,7 @@ fun LayoutScreen(
                 customLayouts.forEach { layout ->
                     GalleryCard(
                         title = layout.name,
-                        isSelected = activeCustomLayout?.id == layout.id,
+                        isSelected = !gridActive && activeCustomLayout?.id == layout.id,
                         onClick = { prefs.applyCustomLayout(layout) },
                         preview = {
                             LayoutKeyGrid(
@@ -235,6 +240,15 @@ fun LayoutScreen(
                             isSelected = isChoiceSelected(choice),
                             onClick = { selectChoice(choice) },
                             preview = { GalleryScreenshot(previewRes = choice.previewRes, title = title) },
+                        )
+                    }
+                    shelf.goodTaigiMode?.let { mode ->
+                        val title = L10n.layoutGoodTaigi
+                        GalleryCard(
+                            title = title,
+                            isSelected = gridActive && inputMode == mode,
+                            onClick = { prefs.selectGoodTaigi(mode) },
+                            preview = { GalleryScreenshot(previewRes = KeyboardLayoutOptions.goodTaigiPreviews.getValue(mode), title = title) },
                         )
                     }
                 }

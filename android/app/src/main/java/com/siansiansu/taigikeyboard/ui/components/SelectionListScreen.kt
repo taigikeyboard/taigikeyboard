@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
@@ -31,11 +33,21 @@ import com.siansiansu.taigikeyboard.ui.theme.AppStyle
 
 // Single-choice sub-screen: one card of label rows, checkmark on the selected value.
 // Shared by the input-mode and candidate-display-mode pickers.
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun <T> SelectionListScreen(
     title: String,
     options: List<Pair<T, StringKey>>,
+    selected: T,
+    onSelected: (T) -> Unit,
+    onBack: () -> Unit,
+) = LabelSelectionListScreen(title, options.map { (value, labelKey) -> value to stringRes(labelKey) }, selected, onSelected, onBack)
+
+/** [SelectionListScreen] over labels that are not all i18n keys (GoodTaigi's flick codes). */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun <T> LabelSelectionListScreen(
+    title: String,
+    options: List<Pair<T, String>>,
     selected: T,
     onSelected: (T) -> Unit,
     onBack: () -> Unit,
@@ -62,10 +74,11 @@ fun <T> SelectionListScreen(
                 Modifier
                     .fillMaxSize()
                     .padding(innerPadding)
+                    .verticalScroll(rememberScrollState())
                     .padding(horizontal = 20.dp, vertical = 16.dp),
         ) {
             SettingsCard {
-                options.forEachIndexed { index, (value, labelKey) ->
+                options.forEachIndexed { index, (value, label) ->
                     Row(
                         modifier =
                             Modifier
@@ -76,7 +89,7 @@ fun <T> SelectionListScreen(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
-                            text = stringRes(labelKey),
+                            text = label,
                             modifier = Modifier.weight(1f),
                             color = MaterialTheme.colorScheme.onSurface,
                             style = MaterialTheme.typography.bodyLarge,
