@@ -70,6 +70,7 @@ Status: **Active** = living contract, kept in sync with the code · **Reference*
 | `architecture/linux-arm64-roadmap.md` | Linux arm64 packages on an Arm runner | Active |
 | `architecture/mobile-beta-roadmap.md` | Mobile beta builds — fastlane to Play internal testing + TestFlight internal | Active |
 | `architecture/bracket-annotation-roadmap.md` | Annotate in Brackets on every platform — D1–D4 | Done |
+| `architecture/auto-space-revamp-roadmap.md` | Engine-level auto-space and Han-Lo spacing revamp — 3-switch cascade, word-aware in-entry formatting, engine provenance FSM, host context (D1–D14) | Active |
 | `architecture/khiunnkhau-contrib-roadmap.md` | Accent-variation contribution — superseded by the community-dictionary repository; D1–D7 kept | Superseded |
 
 ## `ui/` — app and keyboard UI
