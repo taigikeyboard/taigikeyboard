@@ -407,6 +407,7 @@ fn step_response(preedit: Preedit) -> ComposingResponse {
         is_composing: true,
         continuous: None,
         commit: None,
+        idle_auto_space: None,
     }
 }
 
@@ -802,6 +803,7 @@ fn unnail_last(
         is_composing: true,
         continuous: None,
         commit: None,
+        idle_auto_space: None,
     }
 }
 
@@ -909,6 +911,7 @@ pub(crate) fn snapshot(state: &EngineState, config: &AppConfig) -> ComposingResp
         is_composing: matches!(state.phase, Phase::Continuous { .. }),
         continuous: None,
         commit: None,
+        idle_auto_space: None,
     }
 }
 
@@ -920,6 +923,7 @@ fn exit_to_idle(state: &mut EngineState, effects: Vec<Effect>) -> ComposingRespo
         is_composing: false,
         continuous: None,
         commit: None,
+        idle_auto_space: None,
     }
 }
 
@@ -1104,6 +1108,7 @@ fn nailed_response(
         is_composing: true,
         continuous: None,
         commit: None,
+        idle_auto_space: None,
     }
 }
 

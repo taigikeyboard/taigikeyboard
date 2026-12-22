@@ -389,6 +389,23 @@ public nonisolated struct Taigi_Engine_AppConfig: @unchecked Sendable {
   /// Clears the value of `tpsAutoCorrectRules`. Subsequent reads from it will return its default value.
   public mutating func clearTpsAutoCorrectRules() {_uniqueStorage()._tpsAutoCorrectRules = nil}
 
+  /// Auto-space and Han-Lo spacing cascade (auto-space-revamp-roadmap.md D1–D5).
+  /// All three default to false; TPS mode ignores all three.
+  public var autoSpaceEnabled: Bool {
+    get {_storage._autoSpaceEnabled}
+    set {_uniqueStorage()._autoSpaceEnabled = newValue}
+  }
+
+  public var hanLoAutoSpaceEnabled: Bool {
+    get {_storage._hanLoAutoSpaceEnabled}
+    set {_uniqueStorage()._hanLoAutoSpaceEnabled = newValue}
+  }
+
+  public var hanLoInWordHyphenEnabled: Bool {
+    get {_storage._hanLoInWordHyphenEnabled}
+    set {_uniqueStorage()._hanLoInWordHyphenEnabled = newValue}
+  }
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -656,7 +673,7 @@ nonisolated extension Taigi_Engine_SyllableSeparator: SwiftProtobuf._ProtoNamePr
 
 nonisolated extension Taigi_Engine_AppConfig: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".AppConfig"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{4}\u{2}input_mode\0\u{3}oo_doubletap_enabled\0\u{3}nn_doubletap_enabled\0\u{3}is_hanji_first\0\u{4}\u{3}output_both_scripts\0\u{3}candidate_display_mode\0\u{4}\u{2}force_lowercase_nasal_marker\0\u{3}tps_or_maps_to_er\0\u{3}hanji_conversion\0\u{3}syllable_separator\0\u{3}dictionary_sources\0\u{3}custom_dictionary_disabled\0\u{3}c_types_affricate\0\u{3}f_types_hyphen\0\u{3}khinsiann_in_hanji\0\u{3}han_lo_mixed\0\u{3}tps_auto_correct_disabled\0\u{3}tps_auto_correct_rules\0\u{b}tone_mode\0\u{b}is_association_recording_enabled\0\u{b}platform_id\0\u{b}hyphenless_roman\0\u{c}\u{1}\u{1}\u{c}\u{6}\u{1}\u{c}\u{7}\u{1}\u{c}\u{a}\u{1}")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{4}\u{2}input_mode\0\u{3}oo_doubletap_enabled\0\u{3}nn_doubletap_enabled\0\u{3}is_hanji_first\0\u{4}\u{3}output_both_scripts\0\u{3}candidate_display_mode\0\u{4}\u{2}force_lowercase_nasal_marker\0\u{3}tps_or_maps_to_er\0\u{3}hanji_conversion\0\u{3}syllable_separator\0\u{3}dictionary_sources\0\u{3}custom_dictionary_disabled\0\u{3}c_types_affricate\0\u{3}f_types_hyphen\0\u{3}khinsiann_in_hanji\0\u{3}han_lo_mixed\0\u{3}tps_auto_correct_disabled\0\u{3}tps_auto_correct_rules\0\u{3}auto_space_enabled\0\u{3}han_lo_auto_space_enabled\0\u{3}han_lo_in_word_hyphen_enabled\0\u{b}tone_mode\0\u{b}is_association_recording_enabled\0\u{b}platform_id\0\u{b}hyphenless_roman\0\u{c}\u{1}\u{1}\u{c}\u{6}\u{1}\u{c}\u{7}\u{1}\u{c}\u{a}\u{1}")
 
   fileprivate class _StorageClass {
     var _inputMode: String = String()
@@ -677,6 +694,9 @@ nonisolated extension Taigi_Engine_AppConfig: SwiftProtobuf.Message, SwiftProtob
     var _hanLoMixed: Bool = false
     var _tpsAutoCorrectDisabled: Bool = false
     var _tpsAutoCorrectRules: Taigi_Engine_TpsAutoCorrectRules? = nil
+    var _autoSpaceEnabled: Bool = false
+    var _hanLoAutoSpaceEnabled: Bool = false
+    var _hanLoInWordHyphenEnabled: Bool = false
 
       // This property is used as the initial default value for new instances of the type.
       // The type itself is protecting the reference to its storage via CoW semantics.
@@ -705,6 +725,9 @@ nonisolated extension Taigi_Engine_AppConfig: SwiftProtobuf.Message, SwiftProtob
       _hanLoMixed = source._hanLoMixed
       _tpsAutoCorrectDisabled = source._tpsAutoCorrectDisabled
       _tpsAutoCorrectRules = source._tpsAutoCorrectRules
+      _autoSpaceEnabled = source._autoSpaceEnabled
+      _hanLoAutoSpaceEnabled = source._hanLoAutoSpaceEnabled
+      _hanLoInWordHyphenEnabled = source._hanLoInWordHyphenEnabled
     }
   }
 
@@ -741,6 +764,9 @@ nonisolated extension Taigi_Engine_AppConfig: SwiftProtobuf.Message, SwiftProtob
         case 20: try { try decoder.decodeSingularBoolField(value: &_storage._hanLoMixed) }()
         case 21: try { try decoder.decodeSingularBoolField(value: &_storage._tpsAutoCorrectDisabled) }()
         case 22: try { try decoder.decodeSingularMessageField(value: &_storage._tpsAutoCorrectRules) }()
+        case 23: try { try decoder.decodeSingularBoolField(value: &_storage._autoSpaceEnabled) }()
+        case 24: try { try decoder.decodeSingularBoolField(value: &_storage._hanLoAutoSpaceEnabled) }()
+        case 25: try { try decoder.decodeSingularBoolField(value: &_storage._hanLoInWordHyphenEnabled) }()
         default: break
         }
       }
@@ -807,6 +833,15 @@ nonisolated extension Taigi_Engine_AppConfig: SwiftProtobuf.Message, SwiftProtob
       try { if let v = _storage._tpsAutoCorrectRules {
         try visitor.visitSingularMessageField(value: v, fieldNumber: 22)
       } }()
+      if _storage._autoSpaceEnabled != false {
+        try visitor.visitSingularBoolField(value: _storage._autoSpaceEnabled, fieldNumber: 23)
+      }
+      if _storage._hanLoAutoSpaceEnabled != false {
+        try visitor.visitSingularBoolField(value: _storage._hanLoAutoSpaceEnabled, fieldNumber: 24)
+      }
+      if _storage._hanLoInWordHyphenEnabled != false {
+        try visitor.visitSingularBoolField(value: _storage._hanLoInWordHyphenEnabled, fieldNumber: 25)
+      }
     }
     try unknownFields.traverse(visitor: &visitor)
   }
@@ -834,6 +869,9 @@ nonisolated extension Taigi_Engine_AppConfig: SwiftProtobuf.Message, SwiftProtob
         if _storage._hanLoMixed != rhs_storage._hanLoMixed {return false}
         if _storage._tpsAutoCorrectDisabled != rhs_storage._tpsAutoCorrectDisabled {return false}
         if _storage._tpsAutoCorrectRules != rhs_storage._tpsAutoCorrectRules {return false}
+        if _storage._autoSpaceEnabled != rhs_storage._autoSpaceEnabled {return false}
+        if _storage._hanLoAutoSpaceEnabled != rhs_storage._hanLoAutoSpaceEnabled {return false}
+        if _storage._hanLoInWordHyphenEnabled != rhs_storage._hanLoInWordHyphenEnabled {return false}
         return true
       }
       if !storagesAreEqual {return false}

@@ -362,6 +362,7 @@ fn composing_response(
     let payload = request::Payload::Composing(ComposingRequest {
         method: Some(method),
         next_word_context: Some(stamp.into()),
+        host_cursor: None,
     });
     match roundtrip(payload, op, stamp.generation, config)? {
         response::Payload::Composing(response) => Some(response),

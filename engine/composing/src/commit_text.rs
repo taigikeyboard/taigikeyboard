@@ -299,6 +299,9 @@ pub(crate) fn commit_resolution(
         // Set from the effects once the transition is built (`Engine::apply_ranked`).
         taught_next_word: false,
         swallows_preceding_auto_space,
+        prepends_leading_space: false,
+        appends_trailing_space: false,
+        next_arm: protos::engine::AutoSpaceArmKind::AutoSpaceArmNone as i32,
     }
 }
 

@@ -194,6 +194,11 @@ message AppConfig {
   // Per-rule toggles for the 16 TPS keystroke auto-correct rules. Absent =
   // all 16 rules enabled (unless `tps_auto_correct_disabled` is true).
   TpsAutoCorrectRules tps_auto_correct_rules = 22;
+  // Auto-space and Han-Lo spacing cascade (auto-space-revamp-roadmap.md D1–D5).
+  // All three default to false; TPS mode ignores all three.
+  bool auto_space_enabled = 23;
+  bool han_lo_auto_space_enabled = 24;
+  bool han_lo_in_word_hyphen_enabled = 25;
 }
 
 // Per-rule toggles for TPS keystroke auto-correct (`engine/phonetics/src/tps_adjust.rs`).

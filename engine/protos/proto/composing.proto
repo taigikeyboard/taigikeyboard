@@ -73,6 +73,10 @@ message ComposingRequest {
     ConfirmCompositionThenInsert    confirm_composition_then_insert      = 45;
     // Mobile only: the ↻ key of a TPS custom layout.
     TpsCycle                        tps_cycle                            = 46;
+    // Auto-space provenance FSM & idle key verdicts (auto-space-revamp-roadmap.md D9–D11).
+    ResolveIdleKey                  resolve_idle_key                     = 47;
+    DisarmAutoSpace                 disarm_auto_space                    = 48;
+    RecordExternalCommit            record_external_commit               = 49;
   }
 
   // The shell's next-word envelope, so the engine applies the composition's
@@ -81,6 +85,10 @@ message ComposingRequest {
   // read-only `FetchAtPos` or a `CommitPrediction` (no handshake) may leave it
   // unset.
   NextWordContext next_word_context = 50;
+
+  // Platform-supplied 1-character host cursor context for auto-space swallow,
+  // swap, leading-space prepend, and trailing-space suppression (D9–D10).
+  optional HostCursorContext host_cursor = 51;
 }
 
 // `generation` is the next-word envelope generation (`Request.generation` of
@@ -379,6 +387,71 @@ message CommitResolution {
   // False for text that does not start with `-` (e.g. `·ah` / `siánn` under
   // SyllableSeparator=Space/None, or TPS Bopomofo `˙ㄚㆷ`).
   bool swallows_preceding_auto_space = 7;
+  // True when the host should prepend a leading ASCII space before the
+  // committed text (non-destructive Han-Lo boundary prepend, D10).
+  bool prepends_leading_space = 8;
+  // True when the host should append a trailing ASCII space after the
+  // committed text (Roman-ending commit or Annotate in Brackets, D1/D10/D11).
+  bool appends_trailing_space = 9;
+  // Provenance arm left behind after this commit.
+  AutoSpaceArmKind next_arm = 10;
+}
+
+// Availability of surrounding-text probes supplied by the host platform (D10).
+enum HostContextAvailability {
+  HOST_CONTEXT_UNSPECIFIED = 0;
+  HOST_CONTEXT_AVAILABLE   = 1;
+  HOST_CONTEXT_UNAVAILABLE = 2;
+}
+
+// Platform-supplied 1-character host cursor snapshot around the caret (D9–D10).
+message HostCursorContext {
+  HostContextAvailability availability = 1;
+  bool caret_matches_arm = 2;
+  string char_before = 3;
+  string char_after = 4;
+  bool can_delete_surrounding = 5;
+}
+
+// Engine-owned provenance arm stored in `idle_arm` / `composing_arm` (D9).
+enum AutoSpaceArmKind {
+  AUTO_SPACE_ARM_NONE          = 0;
+  AUTO_SPACE_ARM_ROMAN_SPACE   = 1;
+  AUTO_SPACE_ARM_BRACKET_SPACE = 2;
+  AUTO_SPACE_ARM_BARE_HANJI    = 3;
+}
+
+// Action the host should perform for an idle key (`ResolveIdleKey`).
+enum IdleAutoSpaceAction {
+  IDLE_AUTO_SPACE_NONE                         = 0;
+  IDLE_AUTO_SPACE_SWAP_PRECEDING_SPACE_WITH_TEXT = 1;
+  IDLE_AUTO_SPACE_SWALLOW_PRECEDING_SPACE_ONLY = 2;
+  IDLE_AUTO_SPACE_PREPEND_LEADING_SPACE_TO_TEXT = 3;
+}
+
+// Engine verdict for `ResolveIdleKey`.
+message IdleAutoSpaceResolution {
+  IdleAutoSpaceAction action = 1;
+  string replacement_text = 2;
+  AutoSpaceArmKind next_arm = 3;
+}
+
+// Ask the engine how an idle key (attaching punctuation, bare Space, or
+// external/English text) interacts with `idle_arm` and `host_cursor` (D9–D10, D13).
+message ResolveIdleKey {
+  string text = 1;
+  bool is_bare_space = 2;
+  bool is_external_text = 3;
+}
+
+// Clear both `idle_arm` and `composing_arm` on caret jump, reset, focus loss,
+// or mode switch (D9).
+message DisarmAutoSpace {}
+
+// Notify the engine after an external commit (e.g. mobile English word or paste)
+// so `idle_arm` updates cleanly (D9).
+message RecordExternalCommit {
+  string text = 1;
 }
 
 enum CommitOutcome {
@@ -529,6 +602,9 @@ message ComposingResponse {
   // `ConfirmCompositionThenInsert`, and by a `CommitRaw` / `CommitAsShown`
   // that finalizes; absent for every other request.
   optional CommitResolution commit = 6;
+
+  // Set by `ResolveIdleKey`; absent for every other request.
+  optional IdleAutoSpaceResolution idle_auto_space = 7;
 }
 
 // v3.5.8 Phase 6 — payload for `FetchAtPos` responses. Carries the

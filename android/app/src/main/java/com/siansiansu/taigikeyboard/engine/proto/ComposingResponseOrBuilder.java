@@ -110,4 +110,23 @@ public interface ComposingResponseOrBuilder extends
    * @return The commit.
    */
   com.siansiansu.taigikeyboard.engine.proto.CommitResolution getCommit();
+
+  /**
+   * <pre>
+   * Set by `ResolveIdleKey`; absent for every other request.
+   * </pre>
+   *
+   * <code>optional .taigi.engine.IdleAutoSpaceResolution idle_auto_space = 7;</code>
+   * @return Whether the idleAutoSpace field is set.
+   */
+  boolean hasIdleAutoSpace();
+  /**
+   * <pre>
+   * Set by `ResolveIdleKey`; absent for every other request.
+   * </pre>
+   *
+   * <code>optional .taigi.engine.IdleAutoSpaceResolution idle_auto_space = 7;</code>
+   * @return The idleAutoSpace.
+   */
+  com.siansiansu.taigikeyboard.engine.proto.IdleAutoSpaceResolution getIdleAutoSpace();
 }

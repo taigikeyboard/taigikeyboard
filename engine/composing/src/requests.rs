@@ -97,6 +97,10 @@ pub fn decode_intent(req: &ComposingRequest) -> Result<Intent, ComposingError> {
         },
         Method::CommitAsShown(_) => Intent::CommitAsShown,
         Method::CommitAsTyped(_) => Intent::CommitAsTyped,
+        // temporary: wired in the auto-space provenance FSM commit.
+        Method::ResolveIdleKey(_)
+        | Method::DisarmAutoSpace(_)
+        | Method::RecordExternalCommit(_) => return Err(ComposingError::MissingMethod),
         Method::MoveCaret(m) => Intent::MoveCaret {
             direction: match m.direction() {
                 protos::engine::CaretDirection::Left => Some(CaretDirection::Left),
