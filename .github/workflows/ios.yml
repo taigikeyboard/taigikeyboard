@@ -1,0 +1,202 @@
+name: iOS
+
+# The iOS app's XCTest suite (`TaigiKeyboardTests`) on a hosted macos-26
+# simulator runner through `tools/ios-test.sh`, against a dev simulator engine
+# xcframework (`build-xcframework.sh --dev`, so RustEngineBridgeTests.test_T1_*
+# exercises the panic-injector catch_unwind boundary).
+#
+# Starts non-required; promote to required after a clean week with zero
+# simulator flakiness (#1424).
+#
+# Runner: macos-26 (arm64). Needs Xcode 26.6+ (Swift 6.3.3+, per
+# ios/Sources/TaigiKeyboard/Engine/ToolchainFloor.swift) and an iOS 26.1+
+# simulator runtime (TaigiKeyboardTests' deployment target). Only the arm64
+# simulator slice is built (TAIGI_IOS_TARGETS).
+on:
+  pull_request:
+    paths:
+      - 'ios/**'
+      - 'engine/**'
+      - '!engine/android-jni/**'
+      - '!engine/build-helpers/fst-builder/**'
+      - 'assets/dictionaries/**'
+      - 'assets/fonts/font/**'
+      - 'emoji/dist/emoji.json'
+      - 'i18n/**'
+      - 'tools/i18n/**'
+      - 'tools/layouts/geometry/**'
+      - 'tools/ios-test.sh'
+      - '.github/actions/setup-protoc/**'
+      - '.github/actions/setup-rust/**'
+      - 'rust-toolchain.toml'
+      - 'tools/rust-toolchain.sh'
+      - 'mise.toml'
+      - '.github/workflows/ios.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'ios/**'
+      - 'engine/**'
+      - '!engine/android-jni/**'
+      - '!engine/build-helpers/fst-builder/**'
+      - 'assets/dictionaries/**'
+      - 'assets/fonts/font/**'
+      - 'emoji/dist/emoji.json'
+      - 'i18n/**'
+      - 'tools/i18n/**'
+      - 'tools/layouts/geometry/**'
+      - 'tools/ios-test.sh'
+      - '.github/actions/setup-protoc/**'
+      - '.github/actions/setup-rust/**'
+      - 'rust-toolchain.toml'
+      - 'tools/rust-toolchain.sh'
+      - 'mise.toml'
+      - '.github/workflows/ios.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-${{ github.event_name }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  test:
+    name: iOS TaigiKeyboardTests
+    runs-on: macos-26
+    timeout-minutes: 45
+    env:
+      # Only the runner's simulator architecture is linked by TaigiKeyboardTests;
+      # release/TestFlight builds keep all three defaults in build-xcframework.sh.
+      TAIGI_IOS_TARGETS: aarch64-apple-ios-sim
+      # Test build only: thin LTO over 16 units cuts Rust link time while
+      # keeping the same codegen semantics (matching macos.yml).
+      CARGO_PROFILE_RELEASE_LTO: "thin"
+      CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install protoc
+        uses: ./.github/actions/setup-protoc
+
+      - uses: ./.github/actions/setup-rust
+
+      - name: Add iOS simulator Rust target
+        run: rustup target add aarch64-apple-ios-sim
+
+      - name: Record Xcode
+        id: xcode
+        run: |
+          set -euo pipefail
+          xcodebuild -version && swift --version
+          echo "version=$(xcodebuild -version 2>&1 | shasum -a 256 | cut -c1-16)" >> "$GITHUB_OUTPUT"
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: engine
+          key: ios-sim-dev
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+
+      - name: Build dev iOS simulator xcframework
+        run: bash engine/scripts/build-xcframework.sh --dev
+
+      - id: spm
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/SourcePackages
+          key: ios-spm-${{ runner.os }}-${{ steps.xcode.outputs.version }}-${{ hashFiles('ios/TaigiKeyboard.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
+
+      - name: Resolve available iPhone simulator
+        id: sim
+        run: |
+          python3 - <<'EOF'
+          import json, os, re, subprocess, sys
+
+          raw = subprocess.check_output(
+              ["xcrun", "simctl", "list", "devices", "available", "-j"],
+              text=True,
+          )
+          devices_by_runtime = json.loads(raw).get("devices", {})
+
+          candidates = []
+          for runtime_id, devices in devices_by_runtime.items():
+              prefix = "com.apple.CoreSimulator.SimRuntime.iOS-"
+              if not runtime_id.startswith(prefix):
+                  continue
+              ver_text = runtime_id[len(prefix):]
+              try:
+                  ver_tuple = tuple(int(part) for part in ver_text.split("-"))
+              except ValueError:
+                  continue
+              iphones = [
+                  d for d in devices
+                  if d.get("isAvailable") is True and "iPhone" in d.get("name", "")
+              ]
+              if iphones:
+                  candidates.append((ver_tuple, runtime_id, iphones))
+
+          if not candidates:
+              print("::error::No available iPhone simulator found", file=sys.stderr)
+              sys.exit(1)
+
+          candidates.sort(key=lambda item: item[0], reverse=True)
+          _, runtime_id, iphones = candidates[0]
+
+          numbered = []
+          for dev in iphones:
+              match = re.fullmatch(r"iPhone (\d+)", dev.get("name", ""))
+              if match:
+                  numbered.append((int(match.group(1)), dev))
+          if numbered:
+              numbered.sort(key=lambda item: item[0], reverse=True)
+              chosen = numbered[0][1]
+          else:
+              chosen = iphones[0]
+
+          udid = chosen["udid"]
+          print(f"Selected simulator: {chosen['name']} ({runtime_id}) [{udid}]")
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as fh:
+              fh.write(f"udid={udid}\n")
+          EOF
+
+      - name: Run TaigiKeyboardTests via tools/ios-test.sh
+        # Shorter than the 45-min job timeout so a hang fails this step and
+        # still runs the `if: failure()` artifact-upload steps below.
+        timeout-minutes: 25
+        run: |
+          bash tools/ios-test.sh \
+            -destination "platform=iOS Simulator,id=${{ steps.sim.outputs.udid }}" \
+            -clonedSourcePackagesDirPath "$RUNNER_TEMP/SourcePackages" \
+            -resultBundlePath "$RUNNER_TEMP/TaigiKeyboardTests.xcresult"
+
+      - if: github.ref == 'refs/heads/main' && steps.spm.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/SourcePackages
+          key: ${{ steps.spm.outputs.cache-primary-key }}
+
+      - name: Stage failure artifacts
+        if: failure()
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/ios-failure-artifacts"
+          rm -rf "$out"
+          mkdir -p "$out"
+          if [[ -e "$RUNNER_TEMP/TaigiKeyboardTests.xcresult" ]]; then
+            cp -R "$RUNNER_TEMP/TaigiKeyboardTests.xcresult" "$out/"
+          fi
+          shopt -s nullglob
+          for ips in "$HOME"/Library/Logs/DiagnosticReports/TaigiKeyboard*.ips; do
+            cp "$ips" "$out/"
+          done
+
+      - name: Upload failure artifacts
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ios-test-failure-artifacts
+          path: ${{ runner.temp }}/ios-failure-artifacts
+          if-no-files-found: ignore
+          retention-days: 14
