@@ -3950,13 +3950,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Auto-Space"
+            "value": "Romanization Auto-Space"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "自動スペース"
+            "value": "ローマ字自動スペース"
           }
         }
       }
@@ -3968,13 +3968,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Turn on Auto-Space to add a space after romanization automatically."
+            "value": "Turn on Romanization Auto-Space to add a space after romanization automatically."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "「自動スペース」をオンにすると、ローマ字の後に自動でスペースが入ります。"
+            "value": "「ローマ字自動スペース」をオンにすると、ローマ字の後に自動でスペースが入ります。"
           }
         }
       }
