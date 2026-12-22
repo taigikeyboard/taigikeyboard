@@ -160,13 +160,15 @@ fn apply_hanji_display(
     leading: phonetics::api::LeadingKhinsiann,
     leading_literal: &str,
     mode: phonetics::InputMode,
+    han_lo_in_word_joiner: Option<&str>,
 ) {
     let renders = khinsiann || mode == phonetics::InputMode::Poj;
     let has_leading_literal = !leading_literal.is_empty();
+    let has_han_lo = han_lo_in_word_joiner.is_some();
     // A buffer typed without a capital has no case to raise: the common path
     // stays a render-only (or no-op) pass.
     let recases = raw.chars().any(char::is_uppercase);
-    if !renders && !recases && !has_leading_literal {
+    if !renders && !recases && !has_leading_literal && !has_han_lo {
         return;
     }
     for cand in candidates {
@@ -198,6 +200,13 @@ fn apply_hanji_display(
             let seg = raw.get(start as usize..end as usize).unwrap_or("");
             if let std::borrow::Cow::Owned(raised) = recase_hanji(hanji, seg, cand.is_custom) {
                 *hanji = raised;
+            }
+        }
+        if let Some(joiner) = han_lo_in_word_joiner {
+            if let std::borrow::Cow::Owned(spaced) =
+                phonetics::api::format_han_lo_boundaries(hanji, Some(&cand.canonical_tl), joiner)
+            {
+                *hanji = spaced;
             }
         }
     }
@@ -248,6 +257,8 @@ pub(crate) fn assemble_candidates(
     let raw_len = raw.len() as u32;
     let enabled_sources_bitmask = crate::requests::source_filter_bitmask(config);
     let syllable_joiner = config.rendered_syllable_joiner();
+    let han_lo_auto_space = config.effective_han_lo_auto_space();
+    let han_lo_in_word_joiner = config.effective_han_lo_in_word_joiner();
     let force_lowercase_nasal_marker = config.force_lowercase_nasal_marker;
     let dedupe_commit_hanji = super::dedupe::should_dedupe_commit_hanji(config, mode);
     let khinsiann_in_hanji = config.khinsiann_in_hanji;
@@ -400,6 +411,7 @@ pub(crate) fn assemble_candidates(
                     leading_khinsiann,
                     hanji_leading_literal,
                     mode,
+                    han_lo_in_word_joiner,
                 );
                 if dedupe_commit_hanji {
                     absorbed_prefix_rows = dedupe_same_commit_hanji_and_truncate(
@@ -476,6 +488,7 @@ pub(crate) fn assemble_candidates(
                 leading_khinsiann,
                 hanji_leading_literal,
                 mode,
+                han_lo_in_word_joiner,
             );
             // ---- Step 4: walker slot-0 prepend (all modes).
             // v3.5.8 S2 — whole-sentence walker. The synthesized
@@ -539,6 +552,8 @@ pub(crate) fn assemble_candidates(
                             cut,
                             prev_in_neutral,
                             at_buffer_start,
+                            han_lo_auto_space,
+                            han_lo_in_word_joiner,
                         )
                     }) {
                         let composed_from_edges = slot0.edge_count >= 2;
@@ -782,6 +797,7 @@ pub(crate) fn assemble_candidates(
                         leading_khinsiann,
                         hanji_leading_literal,
                         mode,
+                        han_lo_in_word_joiner,
                     );
                     // Borrowed key shape — `c` is not mutated during the
                     // retain on `ext`, so HashSet entries can hold &str
@@ -859,6 +875,7 @@ pub(crate) fn assemble_candidates(
                     leading_khinsiann,
                     hanji_leading_literal,
                     mode,
+                    han_lo_in_word_joiner,
                 );
                 retain_absent_from_slices(&[&candidates, &absorbed_prefix_rows], &mut abbrev);
                 if dedupe_commit_hanji {
@@ -1048,7 +1065,11 @@ pub(crate) fn assemble_candidates(
                 // renders them; its Hanji and their khinsiann markers stay.
                 if let Some(hanji) = &cand.hanji {
                     if let std::borrow::Cow::Owned(rendered) =
-                        phonetics::api::syllable_joiner_in_hanji(hanji, joiner)
+                        phonetics::api::syllable_joiner_in_hanji_with_han_lo_space(
+                            hanji,
+                            joiner,
+                            han_lo_auto_space,
+                        )
                     {
                         cand.hanji = Some(rendered);
                     }
@@ -1085,6 +1106,7 @@ pub(crate) fn assemble_candidates(
         }
         if mode == phonetics::InputMode::Poj
             || syllable_joiner.is_some()
+            || han_lo_in_word_joiner.is_some()
             || roman_separators_rendered
             || leading_khinsiann != phonetics::api::LeadingKhinsiann::None
             || !hanji_leading_literal.is_empty()

@@ -429,6 +429,7 @@ pub(super) fn synth_cut(
 /// `build_shadow_lattice_with_barriers` (seam) and `custom_toneless_key`
 /// ([`walk_buffer`]), so the single-source-of-truth invariant cannot be
 /// silently broken by a future seam refactor.
+#[allow(clippy::too_many_arguments)]
 pub(super) fn walker_slot0(
     raw: &str,
     continuous_keys: &crate::shadow::ContinuousKeys,
@@ -436,6 +437,8 @@ pub(super) fn walker_slot0(
     cut: &SynthCut,
     prev_in_neutral: bool,
     at_buffer_start: bool,
+    han_lo_auto_space: bool,
+    han_lo_in_word_joiner: Option<&str>,
 ) -> WalkerSlot0 {
     let crate::shadow::ContinuousKeys {
         shadow,
@@ -504,6 +507,8 @@ pub(super) fn walker_slot0(
         edges,
         prev_in_neutral,
         at_buffer_start,
+        han_lo_auto_space,
+        han_lo_in_word_joiner,
     );
     // v3.5.9 B-4 (Codex pre-impl BLOCK #2 close): the walker
     // greedy-longest OOV synth builds `roman` from the
@@ -575,7 +580,7 @@ pub(super) fn walker_slot0(
 
 /// Two words in romanization meeting in the sentence's Hanji keep a word
 /// space between them (`我kap i食`), as the nailed commit spaces them
-/// (`nailed::has_word_space_boundary`); a romanized word beside Hanji, or
+/// (`nailed::has_word_space_boundary_with_han_lo`); a romanized word beside Hanji, or
 /// one opening with the neutral-tone mark (`tsia̍h--ah`), is written against
 /// it (`我kap`).
 fn push_romanized_word_space(out: &mut String, piece: &str) {
@@ -635,6 +640,8 @@ pub(crate) fn sentence_hanji(
     edges: bool,
     prev_in_neutral: bool,
     at_buffer_start: bool,
+    han_lo_auto_space: bool,
+    han_lo_in_word_joiner: Option<&str>,
 ) -> Option<String> {
     let shadow_to_raw_end = &continuous_keys.shadow_to_raw_end;
     let raw_leading_run = if at_buffer_start {
@@ -718,6 +725,17 @@ pub(crate) fn sentence_hanji(
                 }
                 _ => piece,
             };
+            let piece = match (&choice.hanji, han_lo_in_word_joiner) {
+                (Some(_), Some(joiner)) => match phonetics::api::format_han_lo_boundaries(
+                    &piece,
+                    Some(&choice.canonical_tl),
+                    joiner,
+                ) {
+                    std::borrow::Cow::Owned(spaced) => std::borrow::Cow::Owned(spaced),
+                    std::borrow::Cow::Borrowed(_) => piece,
+                },
+                _ => piece,
+            };
             if choice.hanji.is_some() && leading != phonetics::api::LeadingKhinsiann::None {
                 if out.ends_with('-') && piece.starts_with('-') {
                     out.push_str(piece.trim_start_matches('-'));
@@ -743,6 +761,15 @@ pub(crate) fn sentence_hanji(
                 && !piece.starts_with('-')
             {
                 out.push_str(raw_leading_run);
+                out.push_str(&piece);
+            } else if han_lo_auto_space
+                && !out.is_empty()
+                && !out.ends_with('-')
+                && !piece.starts_with(['-', '·'])
+                && phonetics::api::is_han_lo_boundary(&out, &piece)
+            {
+                // D7 Rule 2: cross-word Hanji↔Latin edge joins always use ' '.
+                out.push(' ');
                 out.push_str(&piece);
             } else {
                 push_sentence_piece(&mut out, &piece);

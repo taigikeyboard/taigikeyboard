@@ -74,13 +74,20 @@ use crate::commit_text::{ends_in_romanization, is_pure_romanization, starts_with
 ///
 /// Adjacent rendered pieces take one ASCII space when both sides carry
 /// romanization at their meeting edge (`iáu` + `leh` → `iáu leh`, `啥mih` +
-/// `tāi-tsì` → `啥mih tāi-tsì`, `iáu` + `m̄好` → `iáu m̄好`), or when
+/// `tāi-tsì` → `啥mih tāi-tsì`, `iáu` + `m̄好` → `iáu m̄好`), when
 /// `output_both_scripts` annotates every pick in brackets (`hit (彼)` +
-/// `tui (隻)`, `彼 (hit)` + `隻 (tui)`). Pure Hanji, Bopomofo, and Hanji↔roman
-/// script transitions (`啥mih頭路`, `我beh`, `iáu咧`, `m̄好tāi-tsì`) take no
+/// `tui (隻)`, `彼 (hit)` + `隻 (tui)`), or when `han_lo_auto_space` is on
+/// across a Hanji↔roman boundary. Pure Hanji and Bopomofo join with no
 /// automatic space.
-pub(crate) fn has_word_space_boundary(left: &str, right: &str, output_both_scripts: bool) -> bool {
-    output_both_scripts || (ends_in_romanization(left) && starts_with_romanization(right))
+pub(crate) fn has_word_space_boundary_with_han_lo(
+    left: &str,
+    right: &str,
+    output_both_scripts: bool,
+    han_lo_auto_space: bool,
+) -> bool {
+    output_both_scripts
+        || (ends_in_romanization(left) && starts_with_romanization(right))
+        || (han_lo_auto_space && phonetics::api::is_han_lo_boundary(left, right))
 }
 
 /// Pure `Σ text.of(nailed[i])` join (the display, or the learned TL),
@@ -100,7 +107,7 @@ pub(crate) fn has_word_space_boundary(left: &str, right: &str, output_both_scrip
 ///   If found, emit `joiner` (`-`, or the Syllable Separator's `""` / `" "`)
 ///   between run members;
 /// - otherwise advance one segment and emit a single space when the neighboring
-///   rendered pieces form a roman word boundary ([`has_word_space_boundary`]),
+///   rendered pieces form a roman word boundary ([`has_word_space_boundary_with_han_lo`]),
 ///   or preserve an explicit user-typed `-` / `--` continuation before a
 ///   romanized segment (`講` + `--leh` → `講--leh`), or emit nothing across
 ///   Hanji / Bopomofo / script-transition boundaries.
@@ -132,16 +139,19 @@ fn nailed_prefix_with_oracle(
         text,
         output_both_scripts,
         false,
+        false,
         syllable_joiner,
         is_compound,
     )
 }
 
+#[allow(clippy::too_many_arguments)]
 fn nailed_join_with_oracle(
     nailed: &[NailedSegment],
     text: SegmentText,
     output_both_scripts: bool,
     khinsiann_in_hanji: bool,
+    han_lo_auto_space: bool,
     syllable_joiner: Option<&str>,
     is_compound: impl Fn(&str, &str, u8) -> bool,
 ) -> String {
@@ -169,6 +179,7 @@ fn nailed_join_with_oracle(
                 text,
                 output_both_scripts,
                 khinsiann_in_hanji,
+                han_lo_auto_space,
                 in_neutral,
                 syllable_joiner,
             )
@@ -227,13 +238,23 @@ fn push_inter_segment_boundary(
     text: SegmentText,
     output_both_scripts: bool,
     khinsiann_in_hanji: bool,
+    han_lo_auto_space: bool,
     prev_in_neutral: bool,
     syllable_joiner: Option<&str>,
 ) -> phonetics::api::LeadingKhinsiann {
     let next_rendered = text.of(next);
     let word_space = match text {
         SegmentText::Display => {
-            has_word_space_boundary(prev_rendered, next_rendered, output_both_scripts)
+            let han_lo_boundary = han_lo_auto_space
+                && (typed_separator_run(&next.raw_text).is_empty()
+                    || phonetics::api::leading_script(next_rendered)
+                        != phonetics::api::BoundaryScript::Hanji);
+            has_word_space_boundary_with_han_lo(
+                prev_rendered,
+                next_rendered,
+                output_both_scripts,
+                han_lo_boundary,
+            )
         }
         SegmentText::AssociationTl => true,
     };
@@ -244,11 +265,21 @@ fn push_inter_segment_boundary(
     let run = typed_separator_run(&next.raw_text);
     if !run.is_empty() && starts_with_romanization(next_rendered) {
         // An explicit `-` / `--` continuation before romanization after Hanji
-        // (`講` + `--leh` → `講--leh`, `講·leh` under None/Space): keep the
-        // user's continuation without inserting an inter-syllable space before
-        // the neutral-tone dot.
-        let joiner = syllable_joiner.map(|_| "");
+        // (`講` + `--leh` → `講--leh`, `講·leh` under None, `講 ·leh` under
+        // Space with Han-Lo auto-space per D11).
+        let joiner = if han_lo_auto_space {
+            syllable_joiner
+        } else {
+            syllable_joiner.map(|_| "")
+        };
         push_boundary(s, next, text, "", joiner);
+        phonetics::api::LeadingKhinsiann::None
+    } else if han_lo_auto_space
+        && syllable_joiner == Some(" ")
+        && phonetics::api::opens_with_neutral_mark(next_rendered)
+        && phonetics::api::trailing_script(prev_rendered) == phonetics::api::BoundaryScript::Hanji
+    {
+        s.push(' ');
         phonetics::api::LeadingKhinsiann::None
     } else if khinsiann_in_hanji && text == SegmentText::Display {
         typed_leading_khinsiann(&next.raw_text, prev_in_neutral, true)
@@ -404,7 +435,7 @@ fn longest_compound_run<F: Fn(&str, &str, u8) -> bool>(
 }
 
 /// `Σ nailed[i].display_text` joined with the §10.2 word-boundary
-/// separator (see [`has_word_space_boundary`]), with a contiguous run of
+/// separator (see [`has_word_space_boundary_with_han_lo`]), with a contiguous run of
 /// single-syllable romanization segments that reconstructs a **known
 /// n-syllable dictionary compound** joined by internal hyphens instead
 /// (紅尾冬 → `Âng-bóe-tang`, 查某 → `tsa-bóo`). v3.5.9 extends the
@@ -476,13 +507,14 @@ impl SegmentText {
 /// The compound oracle reads the user's dictionary switches from
 /// `config.dictionary_sources` (absent = every source, an un-wired sender).
 fn nailed_join(nailed: &[NailedSegment], text: SegmentText, config: &AppConfig) -> String {
-    let (output_both_scripts, khinsiann_in_hanji, syllable_joiner) = match text {
+    let (output_both_scripts, khinsiann_in_hanji, han_lo_auto_space, syllable_joiner) = match text {
         SegmentText::Display => (
             config.output_both_scripts,
             config.khinsiann_in_hanji,
+            config.effective_han_lo_auto_space(),
             config.rendered_syllable_joiner(),
         ),
-        SegmentText::AssociationTl => (false, false, None),
+        SegmentText::AssociationTl => (false, false, false, None),
     };
     let eligible = nailed.len() >= 2
         && nailed
@@ -494,6 +526,7 @@ fn nailed_join(nailed: &[NailedSegment], text: SegmentText, config: &AppConfig) 
             text,
             output_both_scripts,
             khinsiann_in_hanji,
+            han_lo_auto_space,
             syllable_joiner,
             |_, _, _| false,
         );
@@ -507,6 +540,7 @@ fn nailed_join(nailed: &[NailedSegment], text: SegmentText, config: &AppConfig) 
                 text,
                 output_both_scripts,
                 khinsiann_in_hanji,
+                han_lo_auto_space,
                 syllable_joiner,
                 |_, _, _| false,
             ));
@@ -516,6 +550,7 @@ fn nailed_join(nailed: &[NailedSegment], text: SegmentText, config: &AppConfig) 
             text,
             output_both_scripts,
             khinsiann_in_hanji,
+            han_lo_auto_space,
             syllable_joiner,
             |hanji, reading, n| compound_hanji_exists(hanji, reading, n, &filter, prefix, dict),
         ))
@@ -526,6 +561,7 @@ fn nailed_join(nailed: &[NailedSegment], text: SegmentText, config: &AppConfig) 
             text,
             output_both_scripts,
             khinsiann_in_hanji,
+            han_lo_auto_space,
             syllable_joiner,
             |_, _, _| false,
         )
@@ -574,13 +610,21 @@ pub(crate) fn join_nailed_prefix_and_tail(
     // trailing-`-` suppression as the inter-segment join; a tail that opens
     // with a typed `-` run carries its own boundary (`tńg--lai`, not
     // `tńg --lai`).
-    if !s.is_empty()
-        && !derived.is_empty()
-        && has_word_space_boundary(&s, derived, config.output_both_scripts)
-        && !s.ends_with('-')
-        && !derived.starts_with('-')
-    {
-        s.push(' ');
+    let han_lo_auto_space = config.effective_han_lo_auto_space();
+    if !s.is_empty() && !derived.is_empty() && !s.ends_with('-') {
+        let word_space = has_word_space_boundary_with_han_lo(
+            &s,
+            derived,
+            config.output_both_scripts,
+            han_lo_auto_space,
+        ) && !derived.starts_with(['-', '·']);
+        let han_lo_space_dot = han_lo_auto_space
+            && config.rendered_syllable_joiner() == Some(" ")
+            && phonetics::api::opens_with_neutral_mark(derived)
+            && phonetics::api::trailing_script(&s) == phonetics::api::BoundaryScript::Hanji;
+        if word_space || han_lo_space_dot {
+            s.push(' ');
+        }
     }
     let tail_start = s.len();
     s.push_str(derived);
@@ -1425,6 +1469,7 @@ mod tests {
                 SegmentText::Display,
                 both,
                 true,
+                false,
                 None,
                 |_, _, _| false,
             )
@@ -1494,6 +1539,35 @@ mod tests {
                 true
             ),
             "講 (kóng)--一 (tsi̍t)-聲 (siann)"
+        );
+    }
+
+    #[test]
+    fn nailed_join_with_han_lo_space_keeps_typed_run_before_hanji_and_spaces_dot_before_roman() {
+        let join = |segs: &[NailedSegment]| {
+            super::nailed_join_with_oracle(
+                segs,
+                SegmentText::Display,
+                false,
+                true,
+                true,
+                Some(" "),
+                |_, _, _| false,
+            )
+        };
+        assert_eq!(
+            join(&[
+                seg_raw("tso̍h", "tso̍h", "tsoh"),
+                seg_raw("日", "ji̍t", "--jit"),
+            ]),
+            "tso̍h--日"
+        );
+        assert_eq!(
+            join(&[
+                seg_raw("講", "kóng", "kong"),
+                seg_raw("·leh", "--leh", "--leh"),
+            ]),
+            "講 \u{00b7}leh"
         );
     }
 }

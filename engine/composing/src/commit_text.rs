@@ -181,7 +181,13 @@ pub(crate) fn resolve_commit_text(
     config: &AppConfig,
 ) -> Option<ResolvedCommit> {
     let scripts = OutputScripts::of(config);
-    let hanji = hanji.filter(|hanji| !hanji.is_empty());
+    let formatted_hanji = hanji.filter(|hanji| !hanji.is_empty()).map(|h| {
+        match config.effective_han_lo_in_word_joiner() {
+            Some(joiner) => phonetics::api::format_han_lo_boundaries(h, None, joiner),
+            None => std::borrow::Cow::Borrowed(h),
+        }
+    });
+    let hanji = formatted_hanji.as_deref();
     match (script, hanji) {
         (CommitScript::Hanji, Some(hanji)) => {
             Some(if scripts.annotate_in_brackets && !roman.is_empty() {
