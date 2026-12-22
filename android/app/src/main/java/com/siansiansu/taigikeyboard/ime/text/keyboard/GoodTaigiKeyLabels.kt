@@ -24,16 +24,17 @@ internal object GoodTaigiKeyLabels {
     const val SLOTS = 9
     private const val PADDING = 4f
     private const val GAP = 5f
+    private const val CAPTION_GAP = 2f
     private val rows = listOf(listOf(6, 7, 8), listOf(5, 0, 1), listOf(4, 3, 2))
     private val corners = listOf(2, 4, 6, 8)
 
     /**
      * Splits a side hint that names two letters (`ㆡ/ㆢ`) over two lines when no corner needs the
-     * room, so it does not shrink the tap label between the sides.
+     * room, so it does not shrink the tap label between the sides. A `/` alone is a key of its own.
      */
     fun stackingSides(labels: List<String>): List<String> {
         if (labels.size != SLOTS || corners.any { labels[it].isNotEmpty() }) return labels
-        return labels.mapIndexed { slot, label -> if (slot == 1 || slot == 5) label.replace("/", "\n") else label }
+        return labels.mapIndexed { slot, label -> if ((slot == 1 || slot == 5) && label.length > 1) label.replace("/", "\n") else label }
     }
 
     /**
@@ -50,10 +51,13 @@ internal object GoodTaigiKeyLabels {
         val innerWidth = maxOf(1f, size.width - 2 * PADDING)
         val innerHeight = maxOf(1f, size.height - 2 * PADDING)
         val hasHints = labels.drop(1).any { it.isNotEmpty() }
+        // A line below the tap label and nothing around it: the two are centred as a pair.
+        val isCaptioned = labels[3].isNotEmpty() && labels.withIndex().all { (slot, label) -> slot == 0 || slot == 3 || label.isEmpty() }
         // A key without hints reads like the other layouts' keys.
-        val tap = fontScale * if (hasHints) minOf(30f, size.height * 0.38f) else minOf(34f, size.height * 0.46f)
+        val tap = fontScale * if (hasHints && !isCaptioned) minOf(30f, size.height * 0.38f) else minOf(34f, size.height * 0.46f)
         val hint = tap * 0.58f
-        val fit = minOf(1f, innerHeight / if (hasHints) tap + 2 * hint + 2 else tap)
+        val fit = minOf(1f, innerHeight / if (hasHints) tap + (if (isCaptioned) 1 else 2) * hint + CAPTION_GAP else tap)
+        val pairTop = (size.height - (tap + hint) * fit - CAPTION_GAP) / 2
         return rows.flatMapIndexed { row, slots ->
             val sizes = slots.map { (if (it == 0) tap else hint) * fit }
             val widths = slots.mapIndexed { column, slot -> if (labels[slot].isEmpty()) 0f else width(slot, sizes[column]) }
@@ -67,7 +71,12 @@ internal object GoodTaigiKeyLabels {
                 val fontSize = sizes[column] * scale
                 val label = Size(widths[column] * scale, if ('\n' in labels[slot]) fontSize * STACKED_HEIGHT else fontSize)
                 val x = aligned(column, size.width, label.width)
-                val y = aligned(row, size.height, label.height)
+                val y =
+                    when {
+                        !isCaptioned -> aligned(row, size.height, label.height)
+                        row == 1 -> pairTop + (sizes[column] - label.height) / 2
+                        else -> size.height - pairTop - (sizes[column] + label.height) / 2
+                    }
                 Placement(slot, Rect(Offset(x, y), label), fontSize)
             }
         }

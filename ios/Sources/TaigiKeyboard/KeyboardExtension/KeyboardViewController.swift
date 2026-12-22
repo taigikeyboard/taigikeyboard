@@ -255,6 +255,9 @@ class KeyboardViewController: KeyboardInputViewController, ComposingDelegate {
             onToggleSplitKeyboard: { [weak self] in
                 self?.toggleSplitKeyboard()
             },
+            onNextKeyboard: { [weak self] in
+                self?.advanceToNextInputMode()
+            },
         )
     }
 

@@ -337,7 +337,7 @@ final class SharedSettings {
     }
 
     // Grid cards select a renderer over the current script. Keep the remembered
-    // linear layout for English, split keyboards and switching back.
+    // linear layout for split keyboards and switching back.
     func selectGoodTaigi(_ mode: InputMode) {
         guard mode != .english else { return }
         setInputMode(mode)
@@ -386,7 +386,8 @@ final class SharedSettings {
     }
 
     /// The Taigi mode (Tâi-lô, Pe̍h-ōe-jī or TPS) in use before English was entered; Tâi-lô when
-    /// English has never been entered. A space-bar flick in English returns to it (`SpaceFlick`).
+    /// English has never been entered. A space-bar flick in English (`SpaceFlick`) and the
+    /// GoodTaigi grid's 台 key return to it.
     var lastTaigiInputMode: InputMode {
         let mode = userDefaults.value(for: Self.lastTaigiInputModeKey)
         return mode == .english ? .tl : mode

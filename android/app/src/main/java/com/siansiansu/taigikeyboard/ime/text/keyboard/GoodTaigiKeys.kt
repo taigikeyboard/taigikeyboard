@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import com.siansiansu.taigikeyboard.R
 import com.siansiansu.taigikeyboard.engine.RustEngineBridge
 import com.siansiansu.taigikeyboard.engine.goodTaigi
+import com.siansiansu.taigikeyboard.engine.proto.GoodTaigiPage
 import com.siansiansu.taigikeyboard.engine.proto.GoodTaigiStroke
 import com.siansiansu.taigikeyboard.ime.text.key.KeyCode
 import com.siansiansu.taigikeyboard.ime.text.key.KeyData
@@ -40,10 +41,11 @@ private const val KEYS = COLUMNS * ROWS
 
 // Engine key numbers with a function of their own.
 private const val LETTERS_KEY = 0
-private const val DELETE_KEY = 4
+internal const val DELETE_KEY = 4
 private const val NUMBERS_KEY = 5
 internal const val SCRIPT_KEY = 9
 private const val SHIFT_KEY = 10
+internal const val SPACE_KEY = 14
 private const val RETURN_KEY = 19
 
 /** The engine key at grid position [i]: the outer columns trade places when docked [left]. */
@@ -51,6 +53,15 @@ internal fun goodTaigiKeyAt(
     i: Int,
     left: Boolean,
 ): Int = if (left && (i % COLUMNS == 0 || i % COLUMNS == COLUMNS - 1)) i / COLUMNS * COLUMNS + COLUMNS - 1 - i % COLUMNS else i
+
+/**
+ * The key that answers at [key]'s place on [page]: 文/A means nothing in English, so on that page
+ * the space key below it takes its place too.
+ */
+internal fun goodTaigiKeyOn(
+    page: GoodTaigiPage,
+    key: Int,
+): Int = if (page == GoodTaigiPage.GOOD_TAIGI_PAGE_ENGLISH && key == SCRIPT_KEY) SPACE_KEY else key
 
 /**
  * Draws the grid's keys with the labels the engine gives for [request].
@@ -90,17 +101,21 @@ internal fun GoodTaigiKeys(
         if (labels.size != KEYS * GoodTaigiKeyLabels.SLOTS) return@Box
         for (i in 0 until KEYS) {
             val key = goodTaigiKeyAt(i, request.left)
+            if (goodTaigiKeyOn(request.page, key) != key) continue
+            val isJoinedSpace = key == SPACE_KEY && request.page == GoodTaigiPage.GOOD_TAIGI_PAGE_ENGLISH
             // 文/A keeps its place in the grid but shows nothing where it could flip nothing.
-            val isBlank = key == SCRIPT_KEY && !appearance.isScriptToggleAvailable
+            val isBlank = key == SCRIPT_KEY && (!appearance.isScriptToggleAvailable || request.mode == "english")
             val all = if (isBlank) List(GoodTaigiKeyLabels.SLOTS) { "" } else labels.subList(key * GoodTaigiKeyLabels.SLOTS, (key + 1) * GoodTaigiKeyLabels.SLOTS)
             val left = with(density) { (i % COLUMNS * pitchX + dimensions.keyMarginH).toDp() }
-            val top = with(density) { (i / COLUMNS * pitchY + dimensions.keyMarginV).toDp() }
+            val row = if (isJoinedSpace) i / COLUMNS - 1 else i / COLUMNS
+            val top = with(density) { (row * pitchY + dimensions.keyMarginV).toDp() }
             GoodTaigiKey(
                 key = key,
                 labels = if (settings.showsHints) all else listOf(all[0]) + List(GoodTaigiKeyLabels.SLOTS - 1) { "" },
-                size = keySize,
+                size = if (isJoinedSpace) keySize.copy(height = keySize.height + with(density) { pitchY.toDp().value }) else keySize,
                 isBlank = isBlank,
-                isSwitchedOn = key == LETTERS_KEY && settings.hasLetters || key == NUMBERS_KEY && settings.hasDigits,
+                isSwitchedOn = request.page == GoodTaigiPage.GOOD_TAIGI_PAGE_TAIGI &&
+                    (key == LETTERS_KEY && settings.hasLetters || key == NUMBERS_KEY && settings.hasDigits),
                 appearance = appearance,
                 palette = palette,
                 isPreview = isPreview,

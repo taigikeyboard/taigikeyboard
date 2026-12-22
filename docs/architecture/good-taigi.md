@@ -1,6 +1,6 @@
 # GoodTaigi mobile flick input
 
-On Android and iOS, choose a GoodTaigi card (TL, POJ or TPS) in Layout. It is the last card of each script's section; in the keyboard layout panel it ends the romanization section (in the current script) and the TPS section. Each selects the script and grid together. The grid takes over the unsplit Taigi character page. On Android a field that takes no composition (a password) keeps the ordinary key rows. Selecting a regular or custom layout exits the grid and preserves its preferences. The default layout is unchanged.
+On Android and iOS, choose a GoodTaigi card (TL, POJ or TPS) in Layout. It is the last card of each script's section; in the keyboard layout panel it ends the romanization section (in the current script) and the TPS section. Each selects the script and grid together. The grid takes over the unsplit character and number pages, in Taigi and in English; the English and number pages have their own keys ([`good-taigi-flick-pages.md`](good-taigi-flick-pages.md)). On Android a field that takes no composition (a password) keeps the ordinary key rows. Selecting a regular or custom layout exits the grid and preserves its preferences. The default layout is unchanged.
 
 Home provides a quick guide. The keys follow the selected keyboard theme and the wheel has one fixed look. Settings contains gesture preferences and editable slots. Automatic spacing uses the existing global preference.
 
@@ -12,6 +12,11 @@ Home provides a quick guide. The keys follow the selected keyboard theme and the
 - A replacement applies only while the earlier preedit is still present. Group deletion stops at a composition boundary. Cursor movement discards group history so an edit in the middle cannot undo a stale end group.
 - Drag the space or candidate key immediately to move the caret. Tap for the next word or hold to open the candidate grid. Move the dot, release to pick, or cancel to leave preedit alone. Hold at the top or bottom edge to change pages.
 - Tap 斷 to insert a hyphen after the shortest complete syllable of the pending tail. Try tithauhongenalai → ti-thauhongenalai → ti-tha-uhongenalai and undo both boundaries with Backspace. Move the caret before deleting to get ordinary editing instead. Check a partial pick, a tone shortcut and rapid repeat of tīng-khok. The split action carries the untouched suffix for the host to step across.
+- A literal suffix (a shortcut flick with a space, a digit flick) commits the word and shows no next-word row, as after Space.
+- A key that performs its own function (page switches, Shift, Delete, emoji, 漢 / lô, Space, Return) shows no bubble. Flicking Return upward still previews its choice.
+- Holding Delete deletes again and again, at the pace of the other layouts on each platform. Each step undoes one group while there are any, then one character.
+- On iOS, holding the emoji key for half a second commits the composition and switches to the next keyboard. The globe in the toolbar stays the visible way to switch. Android has no such hold.
+- Punctuation takes the width the other layouts use (`isFullWidthPunctuation`): it follows 漢 / lô, is always full under TPS and always half under Romanization Only.
 - The existing candidate pipeline owns lookup, spelling display, sources and ranking. No extra dictionary, fuzzy ranking, training corpus or network service ships with this keyboard.
 
 ## Device checks before promotion
@@ -36,7 +41,7 @@ Defaults contain four banks of 18 (shortcuts, punctuation, ordinary tones and ch
 - Try ts ↑ ↘, k ↑ ↘ and t ↑ ↘ without waiting. Check tshng, khng and thng. A straight return must not add ng. In triangle mode, pause at iang for at least 125 ms and turn left. Only a continuous triangle should close to iau.
 - In the shortcut wheel, turn down for --á, west for --ê, east for a space and ê, north for a space and teh, northeast for a space and sī, southeast for --ah, southwest for a space and kā, northwest for a space and m̄ sī. A literal suffix commits the current spelling first. Confirm spaces survive saving a custom assignment. In tone-wheel mode the center is 1 or 4.
 - Check ordinary and checked banks independently. Down is 6 or 8. Right is the neutral marker, upward is a space. Move right into the shortcut key and then southwest for --bē. Test a literal digit alongside the corresponding tone. Clear one direction and reset a single layer without changing the other.
-- In POJ, toggle the optional neutral dot. Test digit flicks clockwise from north (2 through 9), center 1 and double tap 0. Hold the letter or number key to enter the host English or numeric layout. Return via the native layout controls. Keep the GoodTaigi preference enabled.
+- In POJ, toggle the optional neutral dot. Test digit flicks clockwise from north (2 through 9), center 1 and double tap 0. Hold the letter or number key to open the English or number page, and return with 台. Keep the GoodTaigi preference enabled.
 - Try all four combinations of key hints and the wheel. On iOS the wheel uses SwiftUI material; on Android it uses the key-popup colors, light and dark. Interrupt a drag by switching layouts or backgrounding the keyboard. A cancelled contact must leave no preview.
 - Automatic spacing uses the app-wide setting and the normal candidate commit pipeline. The explicit upward reading commit bypasses suggestion spacing. Verify punctuation after a Roman candidate in each host. These controls do not change global candidate presentation, ranking or filtering.
 

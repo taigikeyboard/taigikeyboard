@@ -6,6 +6,8 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.siansiansu.taigikeyboard.engine.RustEngineBridge
 import com.siansiansu.taigikeyboard.engine.goodTaigi
+import com.siansiansu.taigikeyboard.engine.proto.GoodTaigiPage
+import com.siansiansu.taigikeyboard.engine.proto.GoodTaigiStroke
 import com.siansiansu.taigikeyboard.typeface.TypefaceLoader
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -27,15 +29,25 @@ class GoodTaigiKeyLabelsEngineTest {
         for (font in TypefaceLoader.FontType.entries) {
             val paint = Paint().apply { typeface = TypefaceLoader.getTypefaceByType(font.value, context) }
             for (mode in listOf("tl", "poj", "tps")) {
-                for (config in configs) {
-                    val request = GridSettings(config).request(mode, raw = "", hanji = true, left = false)
-                    val labels = checkNotNull(RustEngineBridge.goodTaigi(request)).labelsList
-                    assertEquals(180, labels.size)
-                    labels.chunked(GoodTaigiKeyLabels.SLOTS).forEachIndexed { key, slots ->
-                        for (size in sizes) assertApart(GoodTaigiKeyLabels.stackingSides(slots), size, paint, "$font $mode $config key=$key")
-                    }
+                for (config in configs) assertApart(GridSettings(config).request(GoodTaigiPage.GOOD_TAIGI_PAGE_TAIGI, mode, raw = "", isFullWidth = true, left = false), paint, "$font $mode $config")
+            }
+            for (page in listOf(GoodTaigiPage.GOOD_TAIGI_PAGE_ENGLISH, GoodTaigiPage.GOOD_TAIGI_PAGE_NUMBER)) {
+                for (isFullWidth in listOf(false, true)) {
+                    assertApart(GridSettings("1").request(page, "tl", raw = "", isFullWidth = isFullWidth, left = false), paint, "$font $page isFullWidth=$isFullWidth")
                 }
             }
+        }
+    }
+
+    private fun assertApart(
+        request: GoodTaigiStroke,
+        paint: Paint,
+        context: String,
+    ) {
+        val labels = checkNotNull(RustEngineBridge.goodTaigi(request)).labelsList
+        assertEquals(180, labels.size)
+        labels.chunked(GoodTaigiKeyLabels.SLOTS).forEachIndexed { key, slots ->
+            for (size in sizes) assertApart(GoodTaigiKeyLabels.stackingSides(slots), size, paint, "$context key=$key")
         }
     }
 

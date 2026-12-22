@@ -23,6 +23,7 @@ import androidx.compose.ui.platform.LocalContext
 import com.siansiansu.taigikeyboard.R
 import com.siansiansu.taigikeyboard.engine.RustEngineBridge
 import com.siansiansu.taigikeyboard.engine.goodTaigi
+import com.siansiansu.taigikeyboard.engine.proto.GoodTaigiPage
 import com.siansiansu.taigikeyboard.engine.proto.GoodTaigiResult
 import com.siansiansu.taigikeyboard.engine.proto.GoodTaigiStroke
 import com.siansiansu.taigikeyboard.ime.text.composing.ComposingManager
@@ -31,13 +32,20 @@ import com.siansiansu.taigikeyboard.ime.text.key.KeyData
 import com.siansiansu.taigikeyboard.ime.text.keyboard.GoodTaigiTouchTracker.Phase
 import com.siansiansu.taigikeyboard.ime.theme.getColorFromAttr
 
-/** Whether the GoodTaigi grid takes the place of the key rows; [config] is the stored preference. */
-internal fun showsGoodTaigiGrid(
+/** The GoodTaigi page that takes the place of the key rows, null while they stay; [config] is the stored preference. */
+internal fun goodTaigiPage(
     config: String,
     mode: KeyboardMode,
     inputMode: String,
     isSplit: Boolean,
-): Boolean = config.startsWith("1") && !isSplit && mode == KeyboardMode.CHARACTERS && inputMode != "english"
+): GoodTaigiPage? =
+    when {
+        !config.startsWith("1") || isSplit -> null
+        mode == KeyboardMode.SYMBOLS -> GoodTaigiPage.GOOD_TAIGI_PAGE_NUMBER
+        mode != KeyboardMode.CHARACTERS -> null
+        inputMode == "english" -> GoodTaigiPage.GOOD_TAIGI_PAGE_ENGLISH
+        else -> GoodTaigiPage.GOOD_TAIGI_PAGE_TAIGI
+    }
 
 /** The grid's height: that of the key rows it replaces, so switching layouts keeps the keyboard's size. */
 internal fun goodTaigiGridHeight(
@@ -55,6 +63,7 @@ internal fun GoodTaigiGrid(
     ime: ImeKeyEventDispatcher,
     composer: ComposingManager,
     config: String,
+    page: GoodTaigiPage,
     appearance: KeyboardAppearance,
     dimensions: KeyDimensions,
     rowCount: Int,
@@ -63,14 +72,16 @@ internal fun GoodTaigiGrid(
     val service = ime.taigikeyboard
     val raw by composer.rawInput.collectAsState()
     val mode = appearance.inputMode
-    val session = remember(ime, config, mode, left, composer) { GridSession(ime) }
+    val session = remember(ime, config, page, mode, left, composer) { GridSession(ime) }
     DisposableEffect(session) { onDispose { session.dispose() } }
-    val hanji = service.smartbarManager.getCachedIsHanjiFirst()
+    // The width of the other layouts' punctuation, not the lead script: 文/A flips only the width
+    // where each candidate carries both scripts, and TPS is always full-width.
+    val isFullWidth = service.prefs.isFullWidthPunctuation
     val settings = remember(config) { GridSettings(config) }
-    val request = remember(settings, raw, mode, left, hanji) { settings.request(mode, raw, hanji, left) }
+    val request = remember(settings, raw, page, mode, left, isFullWidth) { settings.request(page, mode, raw, isFullWidth, left) }
     val gridHeight = goodTaigiGridHeight(rowCount, dimensions)
 
-    fun key(i: Int) = goodTaigiKeyAt(i, left)
+    fun key(i: Int) = goodTaigiKeyOn(page, goodTaigiKeyAt(i, left))
     Box(
         Modifier.pointerInteropFilter {
             session.touch(it, dimensions.containerWidth / 5f, gridHeight / 4f, request, ::key)
@@ -193,6 +204,10 @@ private class GridSession(
 
     var tracking by mutableStateOf(false)
     private var hold: Runnable? = null
+    private var deleteRepeat: Runnable? = null
+
+    // The held Delete has already deleted, so its release deletes nothing more.
+    private var hasRepeatedDelete = false
     private var pageTurn: Runnable? = null
     private var edge = 0
     private var caretMoved = false
@@ -241,6 +256,8 @@ private class GridSession(
     private fun resetContact() {
         hold?.let { handler.removeCallbacks(it) }
         hold = null
+        deleteRepeat?.let { handler.removeCallbacks(it) }
+        deleteRepeat = null
         choosing = false
         pageTurn?.let { handler.removeCallbacks(it) }
         pageTurn = null
@@ -248,6 +265,24 @@ private class GridSession(
         stroke = null
         preview = ""
         tracking = false
+    }
+
+    /** Deletes again and again while Delete is held, at the pace of the other layouts ([KeyTouchCoordinator]). */
+    private fun startDeleteRepeat() {
+        val connection = service.currentInputConnection
+        val delete = GoodTaigiResult.newBuilder().setAction("delete").build()
+        val tick =
+            object : Runnable {
+                override fun run() {
+                    // A hold never deletes in the next field.
+                    if (connection !== service.currentInputConnection) return
+                    hasRepeatedDelete = true
+                    handler.postDelayed(this, KeyTouchCoordinator.DELETE_REPEAT_INTERVAL_MS)
+                    apply(delete)
+                }
+            }
+        deleteRepeat = tick
+        handler.postDelayed(tick, KeyTouchCoordinator.DELETE_REPEAT_INITIAL_DELAY_MS)
     }
 
     private fun cancelMark() {
@@ -301,7 +336,7 @@ private class GridSession(
                 if (!secondMark) pending?.run()
                 cancelMark()
                 // A blank 文/A key takes no touch.
-                if (i == SCRIPT_KEY && !service.prefs.isScriptToggleAvailable) return
+                if (i == SCRIPT_KEY && (!service.prefs.isScriptToggleAvailable || request.mode == "english")) return
                 moved = 0
                 startX = touch.startX
                 startY = touch.startY
@@ -311,6 +346,8 @@ private class GridSession(
                 } else if (i == landing && touch.time - last < 380 && (history.lastOrNull()?.second == raw || endpoint == "@again" && repeatRaw == raw)) {
                     stroke?.setPrevious(endpoint)
                 }
+                hasRepeatedDelete = false
+                if (i == DELETE_KEY) startDeleteRepeat()
                 ime.keyPressVibrate()
                 ime.keyPressSound(
                     KeyData(
@@ -337,7 +374,8 @@ private class GridSession(
             resetContact()
             return
         }
-        val onset = (s.key in 1..3 || s.key == 6) && s.previous.isEmpty()
+        val isTaigiPage = s.page == GoodTaigiPage.GOOD_TAIGI_PAGE_TAIGI
+        val onset = isTaigiPage && (s.key in 1..3 || s.key == 6) && s.previous.isEmpty()
         if (phase == Phase.BEGAN || onset && phase == Phase.MOVED) {
             hold?.let { handler.removeCallbacks(it) }
             val delay = if (onset) {
@@ -361,7 +399,7 @@ private class GridSession(
                     RustEngineBridge.goodTaigi(sample.build())?.let { held ->
                         labels = held.labelsList
                         picked = held.picked
-                        preview = if (s.key == 14) "" else held.preview
+                        preview = held.preview
                         tracking = held.action == "cursor"
                         if (held.action == "choose" && raw == s.raw) aim(w, h)
                     }
@@ -387,7 +425,7 @@ private class GridSession(
         tracking = result.action == "cursor"
         labels = result.labelsList
         picked = result.picked
-        preview = if (s.key == 14) "" else result.preview
+        preview = result.preview
         if (result.action == "cursor") {
             val steps = ((x - startX) / ime.cursorSwipeUnitPx).toInt()
             val delta = steps - moved
@@ -408,10 +446,10 @@ private class GridSession(
             resetContact()
             landing = i
             last = touch.time
-            if (s.raw != raw) return
+            if (s.raw != raw || s.key == DELETE_KEY && hasRepeatedDelete) return
             // Delay only a center tap whose next tap can replace it.
             val pendingDigit = s.key == 5 && s.digits && result.endpoint == "@double"
-            val pendingMark = s.key == 18 && s.previous != "@mark" && s.marksList.drop(9).any { it.isNotEmpty() }
+            val pendingMark = isTaigiPage && s.key == 18 && s.previous != "@mark" && s.marksList.drop(9).any { it.isNotEmpty() }
             if ((pendingMark || pendingDigit) &&
                 touch.elapsed < 300 &&
                 kotlin.math.abs(x - startX) < w * 0.18f &&
@@ -464,6 +502,20 @@ private class GridSession(
         manager.requestTaigiCandidateRefresh()
     }
 
+    /**
+     * Switches the script and shows its letters. The composition is the old script's: it is
+     * committed first, or the mode change would drop it.
+     */
+    private fun showLetters(inputMode: String) {
+        if (inputMode != service.prefs.inputMode) {
+            service.currentInputConnection?.let { manager.getComposingManager()?.commitComposition(it) }
+            service.prefs.inputMode = inputMode
+            // The keys learn the mode with this push; without it the page turns to the old script first.
+            manager.invalidateAllKeys()
+        }
+        ime.dispatchKeyPress(KeyData(KeyCode.VIEW_CHARACTERS))
+    }
+
     private fun apply(result: GoodTaigiResult) {
         endpoint = ""
         if (history.lastOrNull()?.let { it.second != raw } == true) {
@@ -489,10 +541,8 @@ private class GridSession(
         }
         if (before.isEmpty()) caretMoved = false
         when (result.action) {
-            "abc" -> {
-                service.currentInputConnection?.let { manager.getComposingManager()?.commitComposition(it) }
-                service.prefs.inputMode = "english"
-            }
+            "abc" -> showLetters("english")
+            "taigi" -> showLetters(if (service.prefs.inputMode == "english") service.prefs.lastTaigiInputMode else service.prefs.inputMode)
             "numbers" -> press(KeyCode.VIEW_SYMBOLS)
             "shift" -> press(KeyCode.SHIFT)
             "emoji" -> press(KeyCode.SWITCH_TO_MEDIA_CONTEXT)
@@ -525,7 +575,7 @@ private class GridSession(
                 if (raw.isNotEmpty() && choice in words.indices) bar.onTaigiCandidateClicked(words[choice], choice) else press(KeyCode.ENTER)
                 choice = 0
             }
-            "punctuation" -> ime.dispatchKeyPress(KeyData.ofEntry(result.preview))
+            "punctuation", "character" -> ime.dispatchKeyPress(KeyData.ofEntry(result.preview))
             else -> {
                 result.tokensList.forEach { token ->
                     token.forEach { ime.dispatchKeyPress(KeyData.ofEntry(it.toString())) }
@@ -535,6 +585,8 @@ private class GridSession(
                         manager.getComposingManager()?.commitComposition(it)
                         it.commitText(result.literal, 1)
                     }
+                    // As after Space: the word is learned, but no next-word row follows.
+                    bar.clearCandidates()
                     history.clear()
                     choice = 0
                 } else if (!caretMoved && raw != before && raw.startsWith(before)) {

@@ -214,8 +214,9 @@ private fun KeyboardSurface(
                 .collectAsState()
                 .value
         }
-        if (composer != null && showsGoodTaigiGrid(grid, layout.mode, appearance.inputMode, isSplit)) {
-            GoodTaigiGrid(ime, composer, grid, appearance, keyDimensions, layout.rows.size, oneHandedMode == OneHandedMode.LEFT)
+        val page = goodTaigiPage(grid, layout.mode, appearance.inputMode, isSplit)
+        if (composer != null && page != null) {
+            GoodTaigiGrid(ime, composer, grid, page, appearance, keyDimensions, layout.rows.size, oneHandedMode == OneHandedMode.LEFT)
         } else {
             KeyboardLayout(
                 layoutData = layout,

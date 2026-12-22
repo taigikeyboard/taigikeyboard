@@ -22,6 +22,32 @@ enum GoodTaigiCard {
     }
 }
 
+/// The grid's engine keys: row-major, 0–19.
+enum GoodTaigiKeys {
+    static let script = 9
+    static let space = 14
+
+    /// The key at grid position `i`: the outer columns trade places when docked left.
+    static func key(at i: Int, left: Bool) -> Int {
+        left && (i % 5 == 0 || i % 5 == 4) ? i / 5 * 5 + 4 - i % 5 : i
+    }
+
+    /// The key that answers at `key`'s place: 文/A means nothing in English, so on that page the
+    /// space key below it takes its place too.
+    static func key(_ key: Int, on page: Taigi_Engine_GoodTaigiPage) -> Int {
+        page == .english && key == script ? space : key
+    }
+
+    /// The flick page for a keyboard page and script, nil for one that keeps its own keys (emoji).
+    static func page(for type: Keyboard.KeyboardType, mode: InputMode) -> Taigi_Engine_GoodTaigiPage? {
+        switch type {
+        case .alphabetic: mode == .english ? .english : .taigi
+        case .numeric: .number
+        default: nil
+        }
+    }
+}
+
 /// Where a grid key draws its tap label and its eight flick hints.
 ///
 /// Each of the three rows (top, middle, bottom) shares one scale, taken from the measured widths,
@@ -36,23 +62,28 @@ enum GoodTaigiKeyLabels {
 
     static let padding: CGFloat = 4
     private static let gap: CGFloat = 5
+    private static let captionGap: CGFloat = 2
     private static let rows = [[6, 7, 8], [5, 0, 1], [4, 3, 2]]
 
     /// Splits a side hint that names two letters (`ㆡ/ㆢ`) over two lines when no corner needs the
-    /// room, so it does not shrink the tap label between the sides.
+    /// room, so it does not shrink the tap label between the sides. A `/` alone is a key of its own.
     static func stackingSides(_ labels: [String]) -> [String] {
         guard labels.count == 9, [2, 4, 6, 8].allSatisfy({ labels[$0].isEmpty }) else { return labels }
-        return labels.enumerated().map { [1, 5].contains($0) ? $1.replacingOccurrences(of: "/", with: "\n") : $1 }
+        return labels.enumerated().map { [1, 5].contains($0) && $1.count > 1 ? $1.replacingOccurrences(of: "/", with: "\n") : $1 }
     }
 
     static func place(_ labels: [String], in size: CGSize, width: (Int, CGFloat) -> CGFloat) -> [Placement] {
         guard labels.count == 9 else { return [] }
         let inner = CGSize(width: max(1, size.width - 2 * padding), height: max(1, size.height - 2 * padding))
         let hasHints = labels.dropFirst().contains { !$0.isEmpty }
+        // A line below the tap label and nothing around it: the two are centred as a pair.
+        let isCaptioned = !labels[3].isEmpty && labels.indices.allSatisfy { $0 == 0 || $0 == 3 || labels[$0].isEmpty }
+        let isLarge = !hasHints || isCaptioned
         // A key without hints reads like the other layouts' keys.
-        let tap = min(hasHints ? 30 : 34, size.height * (hasHints ? 0.38 : 0.46))
+        let tap = min(isLarge ? 34 : 30, size.height * (isLarge ? 0.46 : 0.38))
         let hint = tap * 0.58
-        let fit = min(1, inner.height / (tap + 2 * hint + 2))
+        let fit = min(1, inner.height / (tap + (isCaptioned ? 1 : 2) * hint + captionGap))
+        let pairTop = (size.height - (tap + hint) * fit - captionGap) / 2
         return rows.enumerated().flatMap { index, slots -> [Placement] in
             let sizes = slots.map { ($0 == 0 ? tap : hint) * (hasHints ? fit : 1) }
             let widths = zip(slots, sizes).map { labels[$0].isEmpty ? 0 : width($0, $1) }
@@ -70,6 +101,8 @@ enum GoodTaigiKeyLabels {
                 default: size.width - padding - label.width
                 }
                 let y = switch index {
+                case 1 where isCaptioned: pairTop + (sizes[column] - label.height) / 2
+                case 2 where isCaptioned: size.height - pairTop - (sizes[column] + label.height) / 2
                 case 0: padding
                 case 1: (size.height - label.height) / 2
                 default: size.height - padding - label.height
