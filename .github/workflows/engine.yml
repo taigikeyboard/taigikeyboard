@@ -4,10 +4,10 @@ name: Engine
 # then formatting. The desktop-shared and Windows workspaces link the engine and are
 # gated in desktop-shared.yml, which an engine change also triggers; Linux gates its
 # own in linux-build.yml, nightly — `make linux-check` before a Linux PR.
-# Ubuntu only — the engine has no platform code, and
-# the platform builds that link it (Xcode, Gradle, SwiftPM, the TSF DLL) stay on
-# the maintainer's machines and the release runners; each needs a toolchain that
-# would cost more runner time than the tests it would run.
+# Ubuntu only — the engine has no platform code. The macOS (`macos.yml`) and iOS
+# (`ios.yml`) Swift suites run on hosted `macos-26` runners; Android native
+# builds and the Windows TSF DLL stay on the maintainer's machines and the
+# release runners.
 #
 # Budget: ~2 min with a warm cache, ~5 min cold (dependency compile). Nothing
 # here needs a macOS or Windows runner.

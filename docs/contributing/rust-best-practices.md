@@ -89,7 +89,7 @@ CI per workspace: `.github/workflows/` — each workflow's jobs are the record o
 - `make help` lists the root targets.
 - **`cargo-audit`** scans against the RustSec advisory DB (CI `rust-audit.yml`; locally, install via `cargo install cargo-audit --locked`).
 - **`cargo-deny check`** enforces dependency policy via `engine/deny.toml` (the policy's only record). Runs in CI `rust-audit.yml`; locally, install via `cargo install cargo-deny --locked`.
-- **FFI integration tests** are run on representative Android emulator + iOS simulator targets when relevant to the round — user-gated, no CI matrix, no fixed schedule.
+- **FFI integration tests**: iOS `RustEngineBridgeTests` runs on matching PRs in `.github/workflows/ios.yml` (against a `--dev` simulator `RustTaigi.xcframework`); Android emulator FFI tests remain user-gated with no CI matrix or fixed schedule.
 - **Supply chain**: no git dependencies in the engine workspace (`engine/deny.toml` `unknown-git = deny`); the one pinned git dependency elsewhere is `windows-reactor` (`windows-guidelines.md`). Patches go through explicit `[patch.crates-io]` with version pins and written justification.
 
 ## 8. Explicit non-goals
