@@ -150,7 +150,7 @@ message ToneVariationsResult {
 message ToneVariationList { repeated string variations = 1; }
 
 
-// Stateless mobile UI protocol. Coordinates are hundredths of a key pitch,
+// Stateless flick-grid protocol (iOS GoodTaigi layout). Coordinates are hundredths of a key pitch,
 // relative to the first touch. Never send host text or screen coordinates.
 message GoodTaigiStroke {
   string mode = 1;

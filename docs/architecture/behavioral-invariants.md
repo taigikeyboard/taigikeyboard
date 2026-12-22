@@ -1428,9 +1428,9 @@ On foldable inner screens, tablets, and other wide screens, both mobile apps spl
 
 ---
 
-### Mobile flick input
+### iOS flick input
 
-[GoodTaigi](good-taigi.md) uses the same gesture dispatcher on iOS and Android. The mobile composing caret can now move inside a pending segment when the grid is active. Both platforms use the existing UTF-16 preedit offset. Android may leave the visible caret at the end if the host withholds its selection snapshot.
+[GoodTaigi](good-taigi.md) is an iOS-only layout; Android does not offer it. While its grid is up, the iOS composing caret can move inside the pending tail (`MoveCaret`), and the marked text shows it at the engine's UTF-16 preedit offset. Android's caret stays at the end.
 
 ## Change protocol
 

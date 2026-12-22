@@ -102,7 +102,6 @@ fun KeyboardImeRoot(
                     onModeSelected = onOneHandedModeSelected,
                 ) { keyAreaModifier ->
                     KeyboardSurface(
-                        prefs = prefs,
                         layout = activeLayout,
                         appearance = appearance,
                         keyVariation = uiState.keyVariation,
@@ -122,7 +121,6 @@ fun KeyboardImeRoot(
 
 @Composable
 private fun KeyboardSurface(
-    prefs: PrefHelper,
     layout: KeyboardLayoutData,
     appearance: KeyboardAppearance,
     keyVariation: KeyVariation,
@@ -206,21 +204,15 @@ private fun KeyboardSurface(
         LaunchedEffect(keyDimensions.keyHeightFactor) {
             onHeightFactorChanged(keyDimensions.keyHeightFactor)
         }
-        val grid by remember(prefs) { prefs.observeGoodTaigi() }.collectAsState(initial = prefs.goodTaigi)
-        val ime = coordinator.dispatcher as? ImeKeyEventDispatcher
-        if (grid.startsWith("1") && !isSplit && layout.mode == KeyboardMode.CHARACTERS && appearance.inputMode != "english" && ime != null) {
-            GoodTaigiGrid(ime, grid, appearance, keyDimensions, oneHandedMode == OneHandedMode.LEFT)
-        } else {
-            KeyboardLayout(
-                layoutData = layout,
-                keyDimensions = keyDimensions,
-                appearance = appearance,
-                keyVariation = keyVariation,
-                coordinator = coordinator,
-                popupHost = popupHost,
-                splitSpec = splitSpec,
-            )
-        }
+        KeyboardLayout(
+            layoutData = layout,
+            keyDimensions = keyDimensions,
+            appearance = appearance,
+            keyVariation = keyVariation,
+            coordinator = coordinator,
+            popupHost = popupHost,
+            splitSpec = splitSpec,
+        )
     }
 }
 

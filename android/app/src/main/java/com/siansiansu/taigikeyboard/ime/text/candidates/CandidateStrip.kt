@@ -63,7 +63,7 @@ fun TaigiCandidateStrip(
     val listState = rememberLazyListState()
 
     LaunchedEffect(state.updateSeq) {
-        listState.scrollToItem(taigiMode.selected)
+        listState.scrollToItem(0)
     }
 
     val context = LocalContext.current
@@ -131,7 +131,7 @@ fun TaigiCandidateStrip(
         itemsIndexed(items) { index, word ->
             CandidateCell(
                 word = word,
-                selected = index == taigiMode.selected,
+                index = index,
                 display = display,
                 fontFamily = fontFamily,
                 fontSizes = candidateFontSizes,
@@ -206,7 +206,7 @@ fun EnglishCandidateStrip(
 @Composable
 private fun CandidateCell(
     word: TaigiWord,
-    selected: Boolean,
+    index: Int,
     display: CandidateDisplayParams,
     fontFamily: FontFamily,
     fontSizes: Pair<Float, Float>,
@@ -233,7 +233,7 @@ private fun CandidateCell(
     val backgroundColor =
         candidateCellBackground(
             isPressed = isPressed,
-            isFirstCandidate = selected,
+            isFirstCandidate = index == 0,
             firstCandidateColor = Color(display.themeKeyBgColor),
             pressedColor = Color(display.themePressedHighlightColor),
         )

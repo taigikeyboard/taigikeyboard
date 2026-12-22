@@ -1,4 +1,4 @@
-//! Shared layout, hint and follow-through rules for both native grids.
+//! Shared layout, hint and follow-through rules for the native grid.
 use super::{checked, encode, legend, nearest, quick, shortcut, Output, Row, Stroke};
 
 pub(super) const OPEN: Row<'static> = ["1", "--", "3", "6", "2", "7", "9", "␣", "5"];
