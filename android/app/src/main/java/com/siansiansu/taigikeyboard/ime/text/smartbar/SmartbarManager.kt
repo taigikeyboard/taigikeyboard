@@ -396,6 +396,10 @@ class SmartbarManager(
         // Reset NextWord context (switching input fields)
         nextWordController.resetContext()
 
+        // A host can turn a text editor into a password one by a restart alone, with no
+        // `onFinishInputView`: the previous field's candidates, and a fetch still in flight, end here.
+        if (!isComposingEnabled) clearCandidates()
+
         // Initialize cache
         refreshScriptFlagCache()
 
