@@ -3,7 +3,7 @@
 # also invoked before `gh pr create` by .claude/hooks/lint-before-pr.sh).
 #
 # Runs all checks in one pass so every finding is reported together:
-#   1. gitleaks-scan.sh --branch (jj trunk()..@ after snapshotting @, or Git base..HEAD + staged)
+#   1. gitleaks-scan.sh --branch (jj mutable() & ::@ after snapshotting @, or Git base..HEAD + staged)
 #   2. private-denylist-scan.sh --tree (jj working copy @ files, or Git tracked files)
 #   3. private-denylist-scan.sh --staged (plain Git with staged changes only)
 #   4. private-denylist-scan.sh --stdin over branch commit descriptions
@@ -33,11 +33,11 @@ if ! is_jj_workspace && ! git diff --cached --quiet 2>/dev/null; then
 fi
 
 if is_jj_workspace; then
-  if ! jj --no-pager --color=never --quiet log -r 'trunk()..@' --no-graph -T 'description ++ "\n"' >"$MSGS_FILE"; then
+  if ! jj --no-pager --color=never --quiet log -r 'mutable() & ::@' --no-graph -T 'description ++ "\n"' >"$MSGS_FILE"; then
     echo "scan-branch: failed to read jj commit descriptions" >&2
     status=1
   elif [ -s "$MSGS_FILE" ]; then
-    "$SCRIPT_DIR/private-denylist-scan.sh" --stdin 'branch commit descriptions (trunk()..@)' <"$MSGS_FILE" || status=1
+    "$SCRIPT_DIR/private-denylist-scan.sh" --stdin 'branch commit descriptions (mutable() & ::@)' <"$MSGS_FILE" || status=1
   fi
 else
   if git rev-parse --verify --quiet HEAD >/dev/null 2>&1; then

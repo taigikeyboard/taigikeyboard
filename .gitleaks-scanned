@@ -2,7 +2,7 @@
 # clean. History is immutable, so everything reachable from this commit never
 # needs scanning again — only what has been added since.
 #
-# Read by tools/secret-scan/gitleaks-scan.sh, which `make scan-secrets`, the pre-commit hook
+# Read by tools/secret-scan/gitleaks-scan.sh, which `make scan-branch`, `make scan-secrets`, the pre-commit hook
 # and .github/workflows/secret-scan.yml all go through. An incremental scan is
 # `--all --not <commit>`, excluding local refs/jj/*, refs/t3/* and refs/codex/*
 # snapshots: every commit on the remaining refs that this one does not already
@@ -40,6 +40,9 @@
 # Refreshed 2026-11-14: exclude local Jujutsu, T3 Code and Codex snapshot refs.
 # Full-history rescan, 3523 commits, 1.21 GB, no leaks. Watermark = main's tip
 # at scan time; all other ref namespaces and worktree HEADs remain in scope.
-commit=b6de4fda0ca40d870eec79eae43124b6b05dcb2b
-date=2026-11-14
+# Refreshed 2026-12-22: advance watermark from b6de4fda to main's tip after clean
+# incremental range scan (1020 commits, 15.41 MB, no leaks; .gitleaks.toml,
+# .gitleaksignore, log options and gitleaks 8.30.1 unchanged since 2026-11-14).
+commit=d55cc84b8ec5c1a2d37de7c2f6c0345122e72e60
+date=2026-12-22
 gitleaks=8.30.1

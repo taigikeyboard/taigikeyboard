@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # The one place that decides what a credential scan covers and how its result is
-# read. `make scan-secrets`, `make scan-secrets-full` and
+# read. `make scan-branch`, `make scan-secrets`, `make scan-secrets-full` and
 # .github/workflows/secret-scan.yml all go through here, so the local gate and the CI
 # gate cannot drift apart — they did once already, when only one of the two
 # carried --exit-code 2.
 #
 #   gitleaks-scan.sh                  everything .gitleaks-scanned does not cover
 #   gitleaks-scan.sh <base>..<head>   one range, for a pull request or a push
-#   gitleaks-scan.sh --branch         the live branch (jj trunk()..@ or Git base..HEAD + staged)
+#   gitleaks-scan.sh --branch         the live branch (jj mutable() & ::@ or Git base..HEAD + staged)
 #   gitleaks-scan.sh --full           the whole history, to re-baseline
 #   gitleaks-scan.sh --staged         what is staged right now, for the commit hook
 #
@@ -124,24 +124,37 @@ MSG
     require_recorded_version
     if is_jj_workspace; then
       jj_at=$(jj_snapshot_at) || fail "cannot snapshot jj working copy (@)"
-      trunk_raw=$(jj_trunk_commits) || fail "cannot resolve jj trunk()"
-      trunk_commits=()
-      if [ -n "$trunk_raw" ]; then
+      heads_raw=$(jj_mutable_heads) || fail "cannot resolve jj mutable() & ::@"
+      mutable_heads=()
+      if [ -n "$heads_raw" ]; then
         while IFS= read -r line; do
           [ -n "$line" ] || continue
-          trunk_commits+=("$line")
-        done <<<"$trunk_raw"
+          mutable_heads+=("$line")
+        done <<<"$heads_raw"
       fi
-      if [ "${#trunk_commits[@]}" -eq 0 ]; then
-        echo "Scanning jj commits up to @ (${jj_at:0:7})"
-        scan_log "$jj_at"
-      elif [ "${#trunk_commits[@]}" -eq 1 ]; then
-        trunk_sha="${trunk_commits[0]}"
-        echo "Scanning jj trunk()..@ (${trunk_sha:0:7}..${jj_at:0:7})"
-        scan_log "$trunk_sha..$jj_at"
+      if [ "${#mutable_heads[@]}" -eq 0 ]; then
+        echo "No mutable jj commits on @ (${jj_at:0:7}); skipping history scan."
       else
-        echo "Scanning jj trunk()..@ (to ${jj_at:0:7})"
-        scan_log "$jj_at" "--not" "${trunk_commits[@]}"
+        bases_raw=$(jj_mutable_bases) || fail "cannot resolve jj mutable base commits"
+        mutable_bases=()
+        if [ -n "$bases_raw" ]; then
+          while IFS= read -r line; do
+            [ -n "$line" ] || continue
+            mutable_bases+=("$line")
+          done <<<"$bases_raw"
+        fi
+        if [ "${#mutable_bases[@]}" -eq 0 ]; then
+          echo "Scanning jj mutable() & ::@ (to ${jj_at:0:7})"
+          scan_log "${mutable_heads[@]}"
+        elif [ "${#mutable_heads[@]}" -eq 1 ] && [ "${#mutable_bases[@]}" -eq 1 ]; then
+          head_sha="${mutable_heads[0]}"
+          base_sha="${mutable_bases[0]}"
+          echo "Scanning jj mutable() & ::@ (${base_sha:0:7}..${head_sha:0:7})"
+          scan_log "$base_sha..$head_sha"
+        else
+          echo "Scanning jj mutable() & ::@ (to ${jj_at:0:7})"
+          scan_log "${mutable_heads[@]}" "--not" "${mutable_bases[@]}"
+        fi
       fi
     else
       if git rev-parse --verify --quiet HEAD >/dev/null 2>&1; then

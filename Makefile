@@ -363,14 +363,14 @@ hooks:
 # what CI runs — the coverage rules, the baseline checks and the exit-code
 # handling live there so the local gate and the CI gate cannot drift apart.
 #
-# scan-secrets covers everything .gitleaks-scanned's watermark does not already
-# vouch for (including the snapshotted jj `@` working copy when `.jj/` exists,
-# while keeping abandoned `refs/jj/*` snapshot refs excluded); on an 845 MB history
-# that is ~2 s against ~72 s, and rescanning immutable commits under the same rules
-# can only find what the recorded run already did. scan-secrets-full rescans
-# everything and prints the new baseline to write into .gitleaks-scanned — needed
-# after a gitleaks upgrade, a .gitleaks.toml or .gitleaksignore change, or a
-# history rewrite.
+# Routine local pre-PR and branch checks should use `make scan-branch` below, not
+# `make scan-secrets`. scan-secrets is the repo-wide watermark audit (and CI's
+# weekly/fallback sweep) covering every non-snapshot ref that .gitleaks-scanned's
+# watermark does not already vouch for (including the snapshotted jj `@` working
+# copy when `.jj/` exists, while keeping abandoned `refs/jj/*` snapshot refs
+# excluded). scan-secrets-full rescans everything and prints the new baseline to
+# write into .gitleaks-scanned — needed after a gitleaks upgrade, a
+# .gitleaks.toml or .gitleaksignore change, or a history rewrite.
 scan-secrets:
 	./tools/secret-scan/gitleaks-scan.sh
 
@@ -385,10 +385,10 @@ scan-secrets-full:
 scan-private:
 	./tools/secret-scan/private-denylist-scan.sh --tree
 
-# Unified local branch scan: gitleaks over the live branch (`jj trunk()..@` or
-# plain-Git `base..HEAD` + staged), tree denylist scan, and commit descriptions
-# against the private denylist. Run before opening a PR in jj workspaces (also
-# invoked automatically by .claude/hooks/lint-before-pr.sh).
+# Default local pre-PR and branch gate: gitleaks over the live branch
+# (`jj mutable() & ::@` or plain-Git `base..HEAD` + staged), tree denylist scan,
+# and commit descriptions against the private denylist. Run before opening a PR
+# (also invoked automatically by .claude/hooks/lint-before-pr.sh).
 scan-branch:
 	./tools/secret-scan/scan-branch.sh
 
@@ -433,10 +433,10 @@ help:
 	@echo "  make fmt                Apply formatting: rustfmt (5 workspaces) + SwiftFormat + Spotless"
 	@echo "  make lint               Check it: rustfmt + clippy (engine, desktop, macos, web) + cargo doc (engine) + web typecheck/biome + SwiftFormat + SwiftUI literals + Spotless + i18n"
 	@echo "  make hooks              Activate the repo's git hooks in this clone (secret scan on commit)"
-	@echo "  make scan-secrets       Scan for credentials since the last clean full scan"
+	@echo "  make scan-branch        Default local pre-PR gate (live branch credentials, tree denylist, commit descriptions)"
+	@echo "  make scan-secrets       Repo-wide credential audit since .gitleaks-scanned"
 	@echo "  make scan-secrets-full  Rescan the whole history and re-baseline .gitleaks-scanned"
 	@echo "  make scan-private       Scan tracked files against the maintainer's private denylist"
-	@echo "  make scan-branch        Scan live branch (credentials, tree denylist, commit descriptions)"
 	@echo ""
 	@echo "Maintainer releases"
 	@echo "  make version-mobile 3.6.7   Set the mobile train's version (iOS + Android)"

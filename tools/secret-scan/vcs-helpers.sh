@@ -26,22 +26,35 @@ jj_snapshot_at() {
   printf '%s\n' "$sha"
 }
 
-# Print the Git commit ID(s) of jj trunk(), omitting root() (0000... when no remote exists).
-jj_trunk_commits() {
+# Print Git commit ID(s) matching a jj revset, omitting root() (0000... when no remote exists).
+_jj_commits_for_revset() {
+  local revset="$1"
   local out line
-  out=$(jj --no-pager --color=never --quiet --ignore-working-copy log -r 'trunk()' --no-graph -T 'if(!root, commit_id ++ "\n")') || {
-    echo "vcs-helpers: jj log -r trunk() failed" >&2
+  out=$(jj --no-pager --color=never --quiet --ignore-working-copy log -r "$revset" --no-graph -T 'if(!root, commit_id ++ "\n")') || {
+    echo "vcs-helpers: jj log -r $revset failed" >&2
     return 1
   }
   [ -n "$out" ] || return 0
   while IFS= read -r line; do
     [ -n "$line" ] || continue
     if ! _is_valid_git_commit "$line"; then
-      echo "vcs-helpers: invalid jj trunk() commit ID: $line" >&2
+      echo "vcs-helpers: invalid jj commit ID for revset '$revset': $line" >&2
       return 1
     fi
     printf '%s\n' "$line"
   done <<<"$out"
+}
+
+# Print the head Git commit ID(s) of mutable ancestors of @ (empty when @ is immutable).
+jj_mutable_heads() {
+  _jj_commits_for_revset 'heads(mutable() & ::@)'
+}
+
+# Print the boundary immutable Git commit ID(s) just below mutable() & ::@, omitting root().
+# Uses parents(mutable() & ::@) ~ mutable() so immutable parents merged directly into a
+# non-root mutable commit are excluded as well.
+jj_mutable_bases() {
+  _jj_commits_for_revset 'heads(parents(mutable() & ::@) ~ mutable())'
 }
 
 # Resolve the base commit for plain-Git branch scans, or print nothing to scan from root.

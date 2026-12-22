@@ -11,7 +11,7 @@
 # workspace, run `make scan-branch` (also invoked automatically before `gh pr create`
 # by .claude/hooks/lint-before-pr.sh) to scan `@`, branch commits, and descriptions.
 #
-# The credential scan is tools/secret-scan/gitleaks-scan.sh, shared with `make scan-secrets`,
+# The credential scan is tools/secret-scan/gitleaks-scan.sh, shared with `make scan-branch` and `make scan-secrets`,
 # so the entry points cannot drift apart.
 set -uo pipefail
 
