@@ -10,6 +10,11 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class LayoutChoiceTest {
+    @Test
+    fun goodTaigiHasOneCardPerScript() {
+        assertEquals(listOf(null, "tl", "poj", "tps"), layoutShelves.map { it.gridScript })
+    }
+
     private fun choice(
         key: String,
         script: LayoutScript?,

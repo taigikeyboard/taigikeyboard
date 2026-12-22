@@ -890,8 +890,8 @@ public nonisolated struct Taigi_Engine_TpsCycleRing: Sendable {
 /// where it is, with no effects unless a conversion is rebuilt (below). Every mutator
 /// then edits at the caret: `Append` inserts there, `DeleteBackward` acts on
 /// the character before it, `TelexKey` and `TpsKey` on
-/// the chunk before it. On iOS the GoodTaigi grid sends LEFT, RIGHT
-/// and END; every other mobile layout leaves the caret at the end.
+/// the chunk before it. On mobile the GoodTaigi candidate key sends LEFT and
+/// RIGHT while dragging. Other mobile layouts leave the caret at the end.
 /// Under a Hanji conversion the request asks for (`AppConfig.hanji_conversion`,
 /// a TPS tail): a step over a converted word moves past the whole word, and a
 /// step left from the start of the tail with a segment nailed re-opens that

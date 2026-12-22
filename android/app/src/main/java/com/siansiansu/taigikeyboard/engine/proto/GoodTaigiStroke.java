@@ -7,7 +7,7 @@ package com.siansiansu.taigikeyboard.engine.proto;
 
 /**
  * <pre>
- * Stateless flick-grid protocol (iOS GoodTaigi layout). Coordinates are hundredths of a key pitch,
+ * Stateless mobile UI protocol. Coordinates are hundredths of a key pitch,
  * relative to the first touch. Never send host text or screen coordinates.
  * </pre>
  *
@@ -1142,7 +1142,7 @@ public  final class GoodTaigiStroke extends
 
   /**
    * <pre>
-   * Stateless flick-grid protocol (iOS GoodTaigi layout). Coordinates are hundredths of a key pitch,
+   * Stateless mobile UI protocol. Coordinates are hundredths of a key pitch,
    * relative to the first touch. Never send host text or screen coordinates.
    * </pre>
    *

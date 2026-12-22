@@ -23,6 +23,13 @@ struct HomeTab: View {
                         .font(AppStyle.sectionHeaderFont)
                 }
 
+                Section {
+                    NavigationLink {
+                        GoodTaigiHelp()
+                    } label: {
+                        Label(lang.string(.layoutGoodTaigi) + " · " + lang.string(.layoutGridHelp), systemImage: "square.grid.3x3")
+                    }
+                }
                 // Typing guide
                 Section {
                     ForEach(Array(FeatureContentLoader.features.prefix(6))) { feature in

@@ -1,6 +1,8 @@
-# GoodTaigi flick input (iOS)
+# GoodTaigi mobile flick input
 
-The layout picker enables this option locally. It starts off. Selecting an ordinary layout turns it off. The grid takes over an unsplit Taigi character page and uses the active TL, POJ or TPS spelling. The candidate strip and app dictionaries stay in place. English, numeric and emoji pages keep their existing surfaces.
+On Android and iOS, choose the GoodTaigi card in the TL, POJ or TPS section of Layout. The keyboard layout panel also offers three cards. Each selects the script and grid together. The grid takes over the unsplit Taigi character page. Selecting a regular or custom layout exits the grid and preserves its preferences. The default layout is unchanged.
+
+Home provides a quick guide. Theme controls the wheel style and colors. Settings contains gesture preferences and editable slots. Automatic spacing uses the existing global preference.
 
 ## Input contract
 
@@ -13,16 +15,17 @@ The layout picker enables this option locally. It starts off. Selecting an ordin
 
 ## Device checks before promotion
 
-1. Open the layout picker on a fresh install. Check the default layout, enable GoodTaigi and return to the character page.
+1. Check the default layout on a fresh install. Select each of the three GoodTaigi cards in the app and in the keyboard panel.
 2. Check TL, POJ and TPS, both docks, split, landscape, light and dark themes. Try a hardware-keyboard disconnect and a change of text field.
 3. Try consonant flicks, a compound vowel, a turn for a final, and a fast tap at the landing. Delete each group. Try a shortcut, disable a direction, and reset the shortcuts.
-4. Move the candidate highlight in both directions and commit it. Check the reading commit with an upward Return flick. Try a mid-preedit drag, insertion and backspace with a combining mark. Drag over emoji after committing.
+4. Tap for the next candidate, then hold and steer to pick. Check the reading commit with an upward Return flick. Try a mid-preedit drag, insertion and backspace with a combining mark. Drag over emoji after committing.
 5. Open another layout. Verify the grid is gone and the editor and existing candidate strip still work. Verify input method switching and accessibility with VoiceOver.
 
 ## Optional flicks and editable keys
 
 Defaults contain four banks of 18 (shortcuts, punctuation, ordinary tones and checked tones), followed by nine shortcut-wheel slots. Each full bank contains two rows of nine (tap, then clockwise from east). An absent bank uses the shared defaults. An explicitly empty slot is disabled. A populated second punctuation layer adds a 300 ms double-tap window for center taps only. A different grid key flushes the first tap. Leaving the keyboard cancels a pending mark.
 
+- After a ↗, turn ↙, ↓ or ↘ for am, ann or ang. Verify i ↑ ↓ ↓ gives iannh.
 - Flicking from e starts enabled. The independent triangle and direct ng options start disabled. Try TL i ↑ ↘ ← and u ↖ ↓ →, then POJ i ← ↘ ↑ and o ↑ → ↙. Release at the source for iau and uai (POJ oai), tap there to add h, or continue downward for nasalization. Check that a two-leg i ↑ ↓ still gives iann.
 - With direct ng, flick southwest from TL a/i/o or POJ a/e/o. Check POJ ere southeast with dialect vowels enabled. Turn off en conversion and check e northeast.
 - From a shortcut landing, turn left for the shortcut wheel, right for n or up for space. Holding the shortcut key selects the second bank. The default second bank uses north for lí and south for guá. Existing assignments take precedence.
@@ -33,9 +36,9 @@ Defaults contain four banks of 18 (shortcuts, punctuation, ordinary tones and ch
 - In the shortcut wheel, turn down for --á, west for --ê, east for a space and ê, north for a space and teh, northeast for a space and sī, southeast for --ah, southwest for a space and kā, northwest for a space and m̄ sī. A literal suffix commits the current spelling first. Confirm spaces survive saving a custom assignment. In tone-wheel mode the center is 1 or 4.
 - Check ordinary and checked banks independently. Down is 6 or 8. Right is the neutral marker, upward is a space. Move right into the shortcut key and then southwest for --bē. Test a literal digit alongside the corresponding tone. Clear one direction and reset a single layer without changing the other.
 - In POJ, toggle the optional neutral dot. Test digit flicks clockwise from north (2 through 9), center 1 and double tap 0. Hold the letter or number key to enter the host English or numeric layout. Return via the native layout controls. Keep the GoodTaigi preference enabled.
-- Try all four combinations of key hints and the wheel. The glass treatment uses SwiftUI material. Mint and bead tints persist separately. Interrupt a drag by switching layouts or backgrounding the keyboard. A cancelled contact must leave no preview.
+- Try all four combinations of key hints and the wheel. On iOS the glass treatment uses SwiftUI material. Mint and bead tints persist separately. Interrupt a drag by switching layouts or backgrounding the keyboard. A cancelled contact must leave no preview.
 - Automatic spacing uses the app-wide setting and the normal candidate commit pipeline. The explicit upward reading commit bypasses suggestion spacing. Verify punctuation after a Roman candidate in each host. These controls do not change global candidate presentation, ranking or filtering.
 
 ## Scope
 
-iOS only: Android does not offer this layout. The native layout uses the iOS candidate strip, configuration overlay, preedit and input-mode controls. It does not embed the web application. Browser lesson progression, practice records, efficiency pages, whole-word beta gestures and fuzzy candidate ranking are outside this change. The pane uses the current preedit to assign text because a keyboard extension cannot safely invoke itself for a nested text editor.
+Both platforms use native candidate, composition and input-mode controls. Browser lessons, practice records, efficiency pages, experimental whole-word and direct shortcut gestures, and fuzzy ranking are outside this change.

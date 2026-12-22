@@ -6,8 +6,7 @@ import SwiftUI
 /// the user to switch layouts directly from the keyboard toolbar.
 /// Follows the same overlay pattern as `ExpandedCandidateOverlay`.
 struct LayoutSelectionOverlay: View {
-    private let gridInput: String
-    @AppStorage("goodTaigi") private var gridEnabled = false
+    @AppStorage("goodTaigi", store: SharedSettings.sharedUserDefaults) private var gridEnabled = false
     let isExpanded: Bool
     let onDismiss: () -> Void
 
@@ -22,8 +21,7 @@ struct LayoutSelectionOverlay: View {
     @Environment(\.candidateTheme) private var theme
     @Environment(DisplayLanguageStore.self) private var lang
 
-    init(gridInput: String = "", isExpanded: Bool, onDismiss: @escaping () -> Void) {
-        self.gridInput = gridInput
+    init(isExpanded: Bool, onDismiss: @escaping () -> Void) {
         self.isExpanded = isExpanded
         self.onDismiss = onDismiss
         let settings = SharedSettings.shared
@@ -42,7 +40,7 @@ struct LayoutSelectionOverlay: View {
     private var contentView: some View {
         ScrollView(.vertical, showsIndicators: false) {
             VStack(alignment: .leading, spacing: 12) {
-                GoodTaigiOptions(enabled: $gridEnabled, input: gridInput)
+                gridSection
                 if !customLayouts.isEmpty {
                     customLayoutSection
                 }
@@ -83,6 +81,26 @@ struct LayoutSelectionOverlay: View {
 
     // MARK: - Section
 
+    private var gridSection: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            KeyboardOverlaySectionHeader(title: lang.string(.layoutGoodTaigi)).padding(.horizontal, 12)
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    ForEach([InputMode.tl, .poj, .tps], id: \.rawValue) { mode in
+                        LayoutCard(name: mode == .tps ? "ㄗ" : mode.rawValue.uppercased(),
+                                   isSelected: gridEnabled && SharedSettings.shared.inputMode == mode,
+                                   action: {
+                                       SharedSettings.shared.selectGoodTaigi(mode)
+                                       collapseSoon()
+                                   }) {
+                            GoodTaigiPreview(mode: mode)
+                        }
+                    }
+                }.padding(.horizontal, 12)
+            }
+        }
+    }
+
     private var customLayoutSection: some View {
         VStack(alignment: .leading, spacing: 6) {
             KeyboardOverlaySectionHeader(title: lang.string(.layoutCustomLayoutsSection))
@@ -93,7 +111,7 @@ struct LayoutSelectionOverlay: View {
                     ForEach(customLayouts) { layout in
                         LayoutCard(
                             name: layout.name,
-                            isSelected: selectedCustomLayoutId == layout.id,
+                            isSelected: !gridEnabled && selectedCustomLayoutId == layout.id,
                             action: { selectCustomLayout(layout) },
                         ) {
                             LayoutKeyGrid(rows: layout.rows(withGlobe: false))
@@ -119,7 +137,7 @@ struct LayoutSelectionOverlay: View {
                     ForEach(layouts, id: \.0) { layoutType, name in
                         LayoutCard(
                             name: name,
-                            isSelected: selectedCustomLayoutId == nil && selectedLayout == layoutType,
+                            isSelected: !gridEnabled && selectedCustomLayoutId == nil && selectedLayout == layoutType,
                             action: { selectLayout(layoutType) },
                         ) {
                             LayoutScreenshot(imageName: layoutType.previewImageName(for: previewInputMode), name: name)
@@ -134,7 +152,6 @@ struct LayoutSelectionOverlay: View {
     // MARK: - Selection
 
     private func selectLayout(_ layout: KeyboardLayoutType) {
-        gridEnabled = false
         withAnimation(.easeInOut(duration: 0.15)) {
             selectedLayout = layout
             selectedCustomLayoutId = nil
@@ -144,7 +161,6 @@ struct LayoutSelectionOverlay: View {
     }
 
     private func selectCustomLayout(_ layout: CustomLayout) {
-        gridEnabled = false
         withAnimation(.easeInOut(duration: 0.15)) {
             selectedCustomLayoutId = layout.id
         }

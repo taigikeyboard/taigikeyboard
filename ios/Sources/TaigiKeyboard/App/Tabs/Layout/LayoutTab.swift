@@ -25,6 +25,7 @@ struct LayoutTab: View {
     @AppStorage(SharedSettings.layoutRevisionKey.key, store: SharedSettings.sharedUserDefaults)
     private var layoutRevision = SharedSettings.layoutRevisionKey.defaultValue
 
+    @AppStorage("goodTaigi", store: SharedSettings.sharedUserDefaults) private var gridEnabled = false
     @State private var customLayouts: [CustomLayout] = []
     /// Each saved layout's share link, built once per store change rather than per render.
     @State private var shareLinks: [UUID: String] = [:]
@@ -58,17 +59,25 @@ struct LayoutTab: View {
                             }
                         }
                         ForEach(customLayouts) { layout in
-                            customLayoutCard(layout, isSelected: activeCustomLayoutId == layout.id)
+                            customLayoutCard(layout, isSelected: !gridEnabled && activeCustomLayoutId == layout.id)
                         }
                     }
 
                     ForEach(LayoutChoice.shelves, id: \.titleKey) { shelf in
                         GalleryShelf(title: lang.string(shelf.titleKey)) {
+                            if let script = shelf.gridScript {
+                                GalleryCard(title: lang.string(.layoutGoodTaigi),
+                                            isSelected: gridEnabled && inputMode == script,
+                                            onTap: { SharedSettings.shared.selectGoodTaigi(script) })
+                                {
+                                    GoodTaigiPreview(mode: script)
+                                }
+                            }
                             ForEach(shelf.choices, id: \.self) { choice in
                                 let title = lang.string(choice.layout.displayNameKey)
                                 GalleryCard(
                                     title: title,
-                                    isSelected: activeCustomLayoutId == nil
+                                    isSelected: !gridEnabled && activeCustomLayoutId == nil
                                         && choice.isSelected(layout: keyboardLayoutType, inputMode: inputMode),
                                     onTap: { select(choice) },
                                 ) {
@@ -192,6 +201,14 @@ struct LayoutChoice: Hashable {
     struct Shelf {
         let titleKey: StringKey
         let choices: [LayoutChoice]
+        var gridScript: InputMode? {
+            switch titleKey {
+            case .layoutTlLayoutsSection: .tl
+            case .layoutPojLayoutsSection: .poj
+            case .layoutTpsLayoutsSection: .tps
+            default: nil
+            }
+        }
     }
 
     let layout: KeyboardLayoutType

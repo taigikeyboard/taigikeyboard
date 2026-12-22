@@ -3278,7 +3278,7 @@
       }
     },
     "i18n_layout_goodTaigi": {
-      "comment": "GoodTaigi keyboard preferences in the layout picker.",
+      "comment": "GoodTaigi keyboard preferences in the app.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -3296,25 +3296,25 @@
       }
     },
     "i18n_layout_gridAssign": {
-      "comment": "GoodTaigi keyboard help in the layout picker.",
+      "comment": "GoodTaigi keyboard help in the app.",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Type a reading before opening this panel. Tap a slot to save it, or tap with an empty composition to clear it."
+            "value": "Enter text here, then tap a slot. Leave the field empty to clear it."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "先に読みを入力し、ここで登録する位置をタップします。未入力でタップすると解除できます。"
+            "value": "文字を入力し、登録する位置をタップします。空欄なら解除します。"
           }
         }
       }
     },
     "i18n_layout_gridBank": {
-      "comment": "GoodTaigi keyboard preferences in the layout picker.",
+      "comment": "GoodTaigi keyboard preferences in the app.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -3332,7 +3332,7 @@
       }
     },
     "i18n_layout_gridCursor": {
-      "comment": "GoodTaigi keyboard help in the layout picker.",
+      "comment": "GoodTaigi keyboard help in the app.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -3350,7 +3350,7 @@
       }
     },
     "i18n_layout_gridCustom": {
-      "comment": "GoodTaigi keyboard preferences in the layout picker.",
+      "comment": "GoodTaigi keyboard preferences in the app.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -3368,7 +3368,7 @@
       }
     },
     "i18n_layout_gridDialect": {
-      "comment": "GoodTaigi keyboard preferences in the layout picker.",
+      "comment": "GoodTaigi keyboard preferences in the app.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -3386,7 +3386,7 @@
       }
     },
     "i18n_layout_gridDigits": {
-      "comment": "GoodTaigi keyboard preferences in the layout picker.",
+      "comment": "GoodTaigi keyboard preferences in the app.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -3404,7 +3404,7 @@
       }
     },
     "i18n_layout_gridDot": {
-      "comment": "GoodTaigi keyboard preferences in the layout picker.",
+      "comment": "GoodTaigi keyboard preferences in the app.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -3422,7 +3422,7 @@
       }
     },
     "i18n_layout_gridGlass": {
-      "comment": "GoodTaigi keyboard preferences in the layout picker.",
+      "comment": "GoodTaigi keyboard preferences in the app.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -3440,7 +3440,7 @@
       }
     },
     "i18n_layout_gridGuide": {
-      "comment": "GoodTaigi keyboard preferences in the layout picker.",
+      "comment": "GoodTaigi keyboard preferences in the app.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -3458,7 +3458,7 @@
       }
     },
     "i18n_layout_gridHelp": {
-      "comment": "GoodTaigi keyboard help in the layout picker.",
+      "comment": "GoodTaigi keyboard help in the app.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -3476,7 +3476,7 @@
       }
     },
     "i18n_layout_gridHints": {
-      "comment": "GoodTaigi keyboard preferences in the layout picker.",
+      "comment": "GoodTaigi keyboard preferences in the app.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -3494,7 +3494,7 @@
       }
     },
     "i18n_layout_gridLetters": {
-      "comment": "GoodTaigi keyboard preferences in the layout picker.",
+      "comment": "GoodTaigi keyboard preferences in the app.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -3512,7 +3512,7 @@
       }
     },
     "i18n_layout_gridMarks": {
-      "comment": "GoodTaigi keyboard preferences in the layout picker.",
+      "comment": "GoodTaigi keyboard preferences in the app.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -3530,7 +3530,7 @@
       }
     },
     "i18n_layout_gridMint": {
-      "comment": "GoodTaigi keyboard preferences in the layout picker.",
+      "comment": "GoodTaigi keyboard preferences in the app.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -3548,7 +3548,7 @@
       }
     },
     "i18n_layout_gridNg": {
-      "comment": "GoodTaigi keyboard preferences in the layout picker.",
+      "comment": "GoodTaigi keyboard preferences in the app.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -3566,7 +3566,7 @@
       }
     },
     "i18n_layout_gridOpen": {
-      "comment": "GoodTaigi keyboard preferences in the layout picker.",
+      "comment": "GoodTaigi keyboard preferences in the app.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -3584,7 +3584,7 @@
       }
     },
     "i18n_layout_gridPearl": {
-      "comment": "GoodTaigi keyboard preferences in the layout picker.",
+      "comment": "GoodTaigi keyboard preferences in the app.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -3602,7 +3602,7 @@
       }
     },
     "i18n_layout_gridPickMark": {
-      "comment": "GoodTaigi keyboard preferences in the layout picker.",
+      "comment": "GoodTaigi keyboard preferences in the app.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -3620,7 +3620,7 @@
       }
     },
     "i18n_layout_gridQuick": {
-      "comment": "GoodTaigi keyboard preferences in the layout picker.",
+      "comment": "GoodTaigi keyboard preferences in the app.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -3638,7 +3638,7 @@
       }
     },
     "i18n_layout_gridReset": {
-      "comment": "GoodTaigi keyboard preferences in the layout picker.",
+      "comment": "GoodTaigi keyboard preferences in the app.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -3656,7 +3656,7 @@
       }
     },
     "i18n_layout_gridRing": {
-      "comment": "GoodTaigi keyboard preferences in the layout picker.",
+      "comment": "GoodTaigi keyboard preferences in the app.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -3673,26 +3673,8 @@
         }
       }
     },
-    "i18n_layout_gridSpace": {
-      "comment": "GoodTaigi keyboard preferences in the layout picker.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Automatic spacing"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "自動スペース"
-          }
-        }
-      }
-    },
     "i18n_layout_gridStopped": {
-      "comment": "GoodTaigi keyboard preferences in the layout picker.",
+      "comment": "GoodTaigi keyboard preferences in the app.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -3710,7 +3692,7 @@
       }
     },
     "i18n_layout_gridTint": {
-      "comment": "GoodTaigi keyboard preferences in the layout picker.",
+      "comment": "GoodTaigi keyboard preferences in the app.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -3728,7 +3710,7 @@
       }
     },
     "i18n_layout_gridToneRing": {
-      "comment": "GoodTaigi keyboard preferences in the layout picker.",
+      "comment": "GoodTaigi keyboard preferences in the app.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -3746,7 +3728,7 @@
       }
     },
     "i18n_layout_gridTriangle": {
-      "comment": "GoodTaigi keyboard preferences in the layout picker.",
+      "comment": "GoodTaigi keyboard preferences in the app.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -3764,7 +3746,7 @@
       }
     },
     "i18n_layout_gridTriples": {
-      "comment": "GoodTaigi keyboard preferences in the layout picker.",
+      "comment": "GoodTaigi keyboard preferences in the app.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -3782,7 +3764,7 @@
       }
     },
     "i18n_layout_gridWheel": {
-      "comment": "GoodTaigi keyboard preferences in the layout picker.",
+      "comment": "GoodTaigi keyboard preferences in the app.",
       "extractionState": "manual",
       "localizations": {
         "en": {

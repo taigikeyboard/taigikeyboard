@@ -51,7 +51,10 @@ pub(super) fn coda(out: &mut Output, s: &Stroke, base: &str, row: Row<'_>, slot:
         .map(|v| match v {
             "-á" if s.tone_ring => "1/4".to_owned(),
             "" | "-á" => v.to_owned(),
-            _ if s.mode == "tps" => encode(s, &format!("{base}{v}")),
+            _ if s.mode == "tps" => encode(
+                s,
+                &format!("{}{v}", super::nasal_stem(base).unwrap_or(base)),
+            ),
             _ => encode(s, v),
         })
         .to_vec();

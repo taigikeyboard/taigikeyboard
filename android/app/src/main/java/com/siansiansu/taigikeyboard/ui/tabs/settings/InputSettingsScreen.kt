@@ -186,6 +186,7 @@ fun InputSettingsScreen(
                         .padding(horizontal = 20.dp)
                         .padding(bottom = AppStyle.scrollContentBottomPadding),
             ) {
+                com.siansiansu.taigikeyboard.ui.tabs.GoodTaigiOptions(prefs)
                 // App UI display language — its own card, kept distinct from the input-mode card below
                 // so the two "language / mode" pickers don't read as related. Mirrors iOS SettingsTab.
                 SettingsCard {
