@@ -88,6 +88,14 @@ internal data class LayoutShelf(
     val choices: List<LayoutChoice>,
 )
 
+internal val LayoutShelf.gridScript: String?
+    get() = when (titleKey) {
+        StringKey.LAYOUT_TL_LAYOUTS_SECTION -> "tl"
+        StringKey.LAYOUT_POJ_LAYOUTS_SECTION -> "poj"
+        StringKey.LAYOUT_TPS_LAYOUTS_SECTION -> "tps"
+        else -> null
+    }
+
 internal val layoutShelves: List<LayoutShelf> =
     KeyboardLayoutOptions.romanization.partition { it.sharesTableAcrossScripts }.let { (universal, perScript) ->
         listOf(
@@ -104,6 +112,8 @@ fun LayoutScreen(
     prefs: PrefHelper,
     tables: CustomLayoutTables,
 ) {
+    val grid by remember(prefs) { prefs.observeGoodTaigi() }.collectAsStateWithLifecycle(initialValue = prefs.goodTaigi)
+    val gridActive = grid.startsWith("1")
     val selectedLayout by prefs
         .observeKeyboardLayoutType()
         .collectAsStateWithLifecycle(initialValue = prefs.keyboardLayoutType)
@@ -126,7 +136,7 @@ fun LayoutScreen(
     // A built-in card is selected only while no custom layout is (iOS LayoutTab), so tapping the
     // base of the active custom layout selects the built-in one.
     val isChoiceSelected: (LayoutChoice) -> Boolean = { choice ->
-        activeCustomLayout == null && choice.isSelected(selectedLayout, inputMode)
+        !gridActive && activeCustomLayout == null && choice.isSelected(selectedLayout, inputMode)
     }
 
     val selectChoice: (LayoutChoice) -> Unit = { choice ->
@@ -187,7 +197,7 @@ fun LayoutScreen(
                 customLayouts.forEach { layout ->
                     GalleryCard(
                         title = layout.name,
-                        isSelected = activeCustomLayout?.id == layout.id,
+                        isSelected = !gridActive && activeCustomLayout?.id == layout.id,
                         onClick = { prefs.applyCustomLayout(layout) },
                         preview = {
                             LayoutKeyGrid(
@@ -228,6 +238,15 @@ fun LayoutScreen(
 
             layoutShelves.forEach { shelf ->
                 GalleryShelf(stringRes(shelf.titleKey)) {
+                    val script = shelf.gridScript
+                    if (script != null) {
+                        GalleryCard(
+                            title = L10n.layoutGoodTaigi,
+                            isSelected = gridActive && inputMode == script,
+                            onClick = { prefs.selectGoodTaigi(script) },
+                            preview = { com.siansiansu.taigikeyboard.ime.text.overlays.GoodTaigiPreview(script) },
+                        )
+                    }
                     shelf.choices.forEach { choice ->
                         val title = stringRes(choice.option.labelKey)
                         GalleryCard(

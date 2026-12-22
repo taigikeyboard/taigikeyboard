@@ -37,7 +37,7 @@ struct TaigiKeyboardView: View {
     let onToggleSplitKeyboard: () -> Void
 
     @StateObject private var expandState = CandidateExpandState()
-    @AppStorage("goodTaigi") private var goodTaigi = false
+    @AppStorage("goodTaigi", store: SharedSettings.sharedUserDefaults) private var goodTaigi = false
     @State private var gridChoice = 0
     @State private var currentInputMode: InputMode
     @State private var panels = OverlayPanelState()
@@ -208,6 +208,9 @@ struct TaigiKeyboardView: View {
         .environment(displayLanguageStore)
         .hidingScrollEdgeEffects()
         .onAppear {
+            if initialInputMode == nil {
+                SharedSettings.shared.migrateGoodTaigi(from: .standard)
+            }
             if let mode = initialInputMode {
                 currentInputMode = mode
             }
@@ -281,7 +284,6 @@ struct TaigiKeyboardView: View {
             }
         }
         .withKeyboardOverlays(
-            gridInput: composingManager.rawInput,
             panels: $panels,
             expandState: expandState,
             suggestions: suggestions,

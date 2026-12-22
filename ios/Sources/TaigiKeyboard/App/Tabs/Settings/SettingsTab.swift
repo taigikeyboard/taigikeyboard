@@ -76,6 +76,13 @@ struct SettingsTab: View {
     var body: some View {
         NavigationStack {
             Form {
+                Section {
+                    NavigationLink {
+                        GoodTaigiOptions()
+                    } label: {
+                        Label(lang.string(.layoutGoodTaigi), systemImage: "square.grid.3x3")
+                    }
+                }
                 // App UI display language — its own Section (separate card), kept distinct from the
                 // input-mode row below so the two "language / mode" pickers don't read as related.
                 Section {

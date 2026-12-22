@@ -31,6 +31,7 @@ data class ComposingTransition(
     sealed class Effect {
         data class UpdatePreedit(
             val display: String,
+            val caret: Int = display.length,
         ) : Effect()
 
         object ClearPreeditWithoutCommit : Effect()
@@ -392,6 +393,30 @@ fun RustEngineBridge.composingDeleteBackward(
     )
 }
 
+fun RustEngineBridge.composingMoveCaret(
+    right: Boolean,
+    settings: EngineSettings,
+    generation: Long,
+    nextWordContext: NextWordContext? = null,
+): ComposingTransition {
+    val payload = com.siansiansu.taigikeyboard.engine.proto.MoveCaret
+        .newBuilder()
+        .setDirection(
+            if (right) {
+                com.siansiansu.taigikeyboard.engine.proto.CaretDirection.CARET_DIRECTION_RIGHT
+            } else {
+                com.siansiansu.taigikeyboard.engine.proto.CaretDirection.CARET_DIRECTION_LEFT
+            },
+        ).build()
+    return composingDispatch(
+        methodSetter = { it.moveCaret = payload },
+        op = "composingMoveCaret",
+        generation = generation,
+        nextWordContext = nextWordContext,
+        config = continuousAppConfig(settings),
+    )
+}
+
 // The engine commits the whole composition
 // (`combined_display(nailed, pending, config)`), not the literal keystrokes,
 // and answers its auto-space verdict (`finalized_composition_resolution`).
@@ -669,7 +694,7 @@ private fun synthComposing(proto: ComposingResponse): ComposingTransition {
     val effects: List<ComposingTransition.Effect> = proto.effectList.mapNotNull { eff ->
         when {
             eff.hasUpdatePreedit() -> {
-                ComposingTransition.Effect.UpdatePreedit(eff.updatePreedit.display)
+                ComposingTransition.Effect.UpdatePreedit(eff.updatePreedit.display, eff.updatePreedit.caretUtf16)
             }
 
             eff.hasClearPreeditWithoutCommit() -> {

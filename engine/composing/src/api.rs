@@ -20,7 +20,7 @@ use thiserror::Error;
 ///
 /// `caret` is the editing position inside the pending `raw`: a UTF-8 byte
 /// offset on a char boundary, `0..=raw.len()`. Every mutator edits there;
-/// only `Intent::MoveCaret` (desktop navigation or iOS flick input)
+/// only `Intent::MoveCaret` (desktop navigation or mobile flick input)
 /// moves it away from `raw.len()`. Under a conversion it is never inside a
 /// converted word. It lives beside `raw` rather than on
 /// `EngineState` so replacing the phase can never leave a stale offset.

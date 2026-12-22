@@ -329,6 +329,23 @@ class PrefHelper(
     // Split keyboard on unfolded foldables, tablets, and wide screens (>= 600dp); default on.
     var isSplitKeyboardEnabled: Boolean by preference(PreferenceKeys.SPLIT_KEYBOARD_ENABLED, true)
 
+    // Enabled, hints, regional vowels, convert en, letter flicks, then optional shortcut slots.
+    var goodTaigi: String by preference(PreferenceKeys.GOOD_TAIGI, "01010")
+
+    // Preserve all custom banks when switching between grid and linear layouts.
+    fun selectGoodTaigi(script: String) {
+        require(script in setOf("tl", "poj", "tps"))
+        updateCacheBatchAndPersist(inputModeWrites(script) + Pair(PreferenceKeys.GOOD_TAIGI, ("1" + goodTaigi.drop(1))))
+    }
+
+    private fun withoutGrid(writes: Map<Preferences.Key<*>, Any>): Map<Preferences.Key<*>, Any> =
+        if (goodTaigi.startsWith("1")) writes + Pair(PreferenceKeys.GOOD_TAIGI, ("0" + goodTaigi.drop(1))) else writes
+
+    fun observeGoodTaigi(): Flow<String> =
+        dataStore.data
+            .map { it[PreferenceKeys.GOOD_TAIGI] ?: "01010" }
+            .distinctUntilChanged()
+
     // App UI display language tag (i18n). Default = system (Automatic) — fresh install follows device OS locale.
     var displayLanguageTag: String by preference(PreferenceKeys.DISPLAY_LANGUAGE, DisplayLanguage.DEFAULT_TAG)
 
@@ -482,7 +499,7 @@ class PrefHelper(
         // HEAD~1 fired the same log inside the `dataStore.edit { }` transform
         // (during persist); the new placement fires immediately after the
         // edit completes — observationally indistinguishable for a debug log.
-        updateCacheBatchAndPersist(writes) {
+        updateCacheBatchAndPersist(withoutGrid(writes)) {
             CompositionRoot.shared(context).logger.debug(TAG) { "[PREF] KeyboardLayoutType set to: $value" }
         }
     }
@@ -504,7 +521,7 @@ class PrefHelper(
                 this.inputMode,
                 inputModeBeforeTps,
             )
-        updateCacheBatchAndPersist(CustomLayoutSelection.forBuiltIn(writes, oldLayout = keyboardLayoutType))
+        updateCacheBatchAndPersist(withoutGrid(CustomLayoutSelection.forBuiltIn(writes, oldLayout = keyboardLayoutType)))
     }
 
     // Custom layouts: a JSON list (iOS `user_layouts.json`), the selected romanization one's id (""
@@ -552,7 +569,7 @@ class PrefHelper(
     /** Selects [layout] ([CustomLayoutSelection.forApply]). */
     fun applyCustomLayout(layout: CustomLayout) {
         updateCacheBatchAndPersist(
-            CustomLayoutSelection.forApply(layout, modeWrites(layout), keyboardLayoutType, inputMode, inputModeBeforeTps),
+            withoutGrid(CustomLayoutSelection.forApply(layout, modeWrites(layout), keyboardLayoutType, inputMode, inputModeBeforeTps)),
         )
     }
 

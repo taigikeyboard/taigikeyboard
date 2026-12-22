@@ -14,7 +14,6 @@ extension View {
     /// candidates and the one-handed callout follow the bar. `oneHandedMode` is the stored mode
     /// the callout highlights. The panels stay full width.
     func withKeyboardOverlays(
-        gridInput: String,
         panels: Binding<OverlayPanelState>,
         expandState: CandidateExpandState,
         suggestions: [AutocompleteSuggestion],
@@ -65,7 +64,6 @@ extension View {
             Group {
                 if panels.wrappedValue.isLayoutExpanded {
                     LayoutSelectionOverlay(
-                        gridInput: gridInput,
                         isExpanded: true,
                         onDismiss: { panels.wrappedValue.isLayoutExpanded = false },
                     )

@@ -318,7 +318,7 @@ public nonisolated struct Taigi_Engine_ToneVariationList: Sendable {
   public init() {}
 }
 
-/// Stateless flick-grid protocol (iOS GoodTaigi layout). Coordinates are hundredths of a key pitch,
+/// Stateless mobile UI protocol. Coordinates are hundredths of a key pitch,
 /// relative to the first touch. Never send host text or screen coordinates.
 public nonisolated struct Taigi_Engine_GoodTaigiStroke: @unchecked Sendable {
   // SwiftProtobuf.Message conformance is added in an extension below. See the

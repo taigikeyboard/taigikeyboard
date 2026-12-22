@@ -86,6 +86,8 @@ private const val SelectedScrimAlpha = 0.25f
  */
 @Composable
 fun LayoutOverlayContent(
+    gridScript: String? = null,
+    onGrid: (String) -> Unit = {},
     appearance: KeyboardOverlayAppearance,
     selectedKey: String,
     selectedCustomLayoutId: String?,
@@ -126,13 +128,24 @@ fun LayoutOverlayContent(
                 .verticalScroll(rememberScrollState())
                 .padding(top = 10.dp, bottom = 4.dp),
     ) {
+        SectionHeader(L10n.layoutGoodTaigi, appearance.foreground, topPadding = 0.dp)
+        CardRow {
+            for (script in listOf("tl", "poj", "tps")) {
+                LayoutCard(
+                    label = if (script == "tps") "ㄗ" else script.uppercase(),
+                    isSelected = gridScript == script,
+                    appearance = appearance,
+                    onClick = { onGrid(script) },
+                ) { GoodTaigiPreview(script) }
+            }
+        }
         if (customLayouts.isNotEmpty()) {
             SectionHeader(L10n.layoutCustomLayoutsSection, appearance.foreground, topPadding = 0.dp)
             CardRow {
                 customLayouts.forEach { layout ->
                     LayoutCard(
                         label = layout.name,
-                        isSelected = layout.id == activeCustomLayoutId,
+                        isSelected = gridScript == null && layout.id == activeCustomLayoutId,
                         appearance = appearance,
                         onClick = {
                             activeCustomLayoutId = layout.id
@@ -151,7 +164,7 @@ fun LayoutOverlayContent(
         }
 
         // No built-in card is checked while a custom layout is.
-        val builtInKey = activeKey.takeIf { activeCustomLayoutId == null }
+        val builtInKey = activeKey.takeIf { activeCustomLayoutId == null && gridScript == null }
         SectionHeader(L10n.layoutRomanizationKeyboard, appearance.foreground, topPadding = if (customLayouts.isEmpty()) 0.dp else 12.dp)
         LayoutCardRow(KeyboardLayoutOptions.romanization, builtInKey, previewInputMode, appearance, onSelect)
 
@@ -281,5 +294,27 @@ private fun LayoutCard(
             maxLines = 1,
             textAlign = TextAlign.Center,
         )
+    }
+}
+
+@Composable
+internal fun GoodTaigiPreview(script: String) {
+    val keys = when (script) {
+        "poj" -> "p t k ch a i e o u"
+        "tps" -> "ㄅ ㄉ ㄍ ㄗ ㄚ ㆤ ㄜ ㄧ ㄨ"
+        else -> "p t k ts a e o i u"
+    }
+    Column(Modifier.fillMaxWidth().aspectRatio(1.9f).padding(3.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        keys.split(" ").chunked(3).forEach { row ->
+            Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                row.forEach { key ->
+                    Surface(Modifier.weight(1f), shape = RoundedCornerShape(4.dp)) {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Text(key, fontSize = 12.sp)
+                        }
+                    }
+                }
+            }
+        }
     }
 }

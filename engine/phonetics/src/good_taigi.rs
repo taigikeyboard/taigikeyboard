@@ -228,6 +228,11 @@ fn base_row(s: &Stroke, key: i32) -> Row<'_> {
     };
     r
 }
+// A downward turn replaces the pending n, never a bare initial or nasalization.
+fn nasal_stem(base: &str) -> Option<&str> {
+    base.strip_suffix('n')
+        .filter(|v| matches!(*v, "a" | "e" | "i" | "u" | "ia" | "ua" | "oa" | "ir"))
+}
 fn tails<'a>(s: &Stroke, base: &str) -> Option<Row<'a>> {
     if base == "m" {
         return Some(["h", "", "ng", "h", "", "-á", "", "", ""]);
@@ -245,7 +250,8 @@ fn tails<'a>(s: &Stroke, base: &str) -> Option<Row<'a>> {
         "ir" => "h p t k m n ng",
         "er" => "h k m",
         "oo" | "ioo" | "ere" | "or" | "ior" | "ee" | "ng" | "nn" => "h",
-        "an" | "in" | "ian" | "un" | "en" => "",
+        _ if base.ends_with("nn") => return Some(["h", "", "", "h", "", "-á", "", "", ""]),
+        _ if nasal_stem(base).is_some() => "ng nn m",
         _ if ["m", "ng", "nn"].iter().any(|v| base.ends_with(v)) => "h",
         _ => return None,
     };
@@ -638,14 +644,22 @@ fn trace(s: &Stroke, out: &mut Output) -> String {
         if base == "m" && !(u < 0 && v.abs() < -u) && v <= u.abs() {
             continue;
         }
-        if matches!(base.as_str(), "m" | "ng" | "nn") && v > u.abs() {
+        if (matches!(base.as_str(), "m" | "ng") || base.ends_with("nn")) && v > u.abs() {
             candidate.push('h');
             continue;
         }
         let Some(options) = tails(s, &base) else {
             continue;
         };
-        let j = nearest(options, u, v);
+        let j = if nasal_stem(&base).is_some() {
+            let direction = nearest(["x"; 9], u, v);
+            if options[direction].is_empty() {
+                continue;
+            }
+            direction
+        } else {
+            nearest(options, u, v)
+        };
         if j == 0 {
             continue;
         }
@@ -669,6 +683,9 @@ fn trace(s: &Stroke, out: &mut Output) -> String {
             continue;
         }
         last_coda = Some((base.clone(), j));
+        if nasal_stem(&base).is_some() {
+            candidate.pop();
+        }
         candidate.push_str(options[j]);
         if candidate == "en" && !s.keep_en {
             candidate = "ian".into()
@@ -676,6 +693,9 @@ fn trace(s: &Stroke, out: &mut Output) -> String {
         if distance >= 80 && tails(s, &candidate).is_some() {
             anchor = (x, y);
             base.clone_from(&candidate);
+            if nasal_stem(&base).is_some() {
+                last_coda = Some((base.clone(), 0));
+            }
         }
     }
     if corner.is_some() || candidate.ends_with("-á") {
@@ -1187,6 +1207,27 @@ mod tests {
             ..Default::default()
         })
     }
+    #[test]
+    fn replace_pending_n_in_one_stroke() {
+        for (dx, word) in [(-100, "am"), (0, "ann"), (100, "ang")] {
+            let out = flick(7, &[100, -100, 60, 100 + dx, 0, 115], "");
+            assert_eq!(out.tokens, [word]);
+        }
+        assert_eq!(
+            flick(12, &[0, -100, 60, 100, -100, 120, 100, 0, 180], "").tokens,
+            ["iann"]
+        );
+        assert_eq!(
+            flick(13, &[-100, -100, 60, 0, -100, 120, 100, 0, 180], "").tokens,
+            ["uang"]
+        );
+        assert_eq!(flick(7, &[100, -100, 60], "").labels[3], "nn");
+        assert_eq!(
+            flick(12, &[0, -100, 60, 0, 0, 120, 0, 100, 180], "").tokens,
+            ["iannh"]
+        );
+    }
+
     #[test]
     fn coda() {
         assert_eq!(flick(12, &[0, -110, 90], "").preview, "ia");

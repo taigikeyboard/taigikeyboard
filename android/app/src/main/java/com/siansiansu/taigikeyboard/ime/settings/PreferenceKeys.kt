@@ -93,6 +93,7 @@ object PreferenceKeys {
     // CROSS-PLATFORM INVARIANT — mirrors iOS SharedSettings.isSplitKeyboardEnabledKey (same key
     // string and default true). Drift causes silent divergence.
     val SPLIT_KEYBOARD_ENABLED = booleanPreferencesKey("keyboard__split_keyboard_enabled")
+    val GOOD_TAIGI = stringPreferencesKey("keyboard__good_taigi")
     val GLOBE_KEY_ENABLED = booleanPreferencesKey("keyboard__globe_key_enabled")
     val SOUND_FEEDBACK_ENABLED = booleanPreferencesKey("keyboard__sound_feedback_enabled")
     val VIBRATION_FEEDBACK_ENABLED = booleanPreferencesKey("keyboard__vibration_feedback_enabled")

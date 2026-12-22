@@ -91,6 +91,7 @@ fun HomeScreen(
                     .padding(horizontal = 20.dp)
                     .padding(bottom = AppStyle.scrollContentBottomPadding),
         ) {
+            com.siansiansu.taigikeyboard.ui.tabs.GoodTaigiHelp()
             SectionHeader(L10n.homeSetupKeyboard)
             Spacer(Modifier.height(8.dp))
 

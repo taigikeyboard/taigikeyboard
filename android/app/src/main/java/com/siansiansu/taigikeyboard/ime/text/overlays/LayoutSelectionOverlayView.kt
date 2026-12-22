@@ -87,6 +87,11 @@ class LayoutSelectionOverlayView : FrameLayout {
                     .collectAsState(initial = prefs.displayLanguageTag)
                 ProvideDisplayLanguage(DisplayLanguage.fromTag(displayLanguageTag)) {
                     LayoutOverlayContent(
+                        gridScript = if (prefs.goodTaigi.startsWith("1")) prefs.inputMode else null,
+                        onGrid = { script ->
+                            prefs.selectGoodTaigi(script)
+                            notifySelected(prefs.keyboardLayoutType)
+                        },
                         appearance = rememberKeyboardOverlayAppearance(prefs, trigger),
                         selectedKey = remember(trigger) { prefs.keyboardLayoutType },
                         // Tapping the active custom layout's base selects the built-in layout.
