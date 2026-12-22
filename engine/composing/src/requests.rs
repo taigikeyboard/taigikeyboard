@@ -97,10 +97,9 @@ pub fn decode_intent(req: &ComposingRequest) -> Result<Intent, ComposingError> {
         },
         Method::CommitAsShown(_) => Intent::CommitAsShown,
         Method::CommitAsTyped(_) => Intent::CommitAsTyped,
-        // temporary: wired in the auto-space provenance FSM commit.
-        Method::ResolveIdleKey(_)
-        | Method::DisarmAutoSpace(_)
-        | Method::RecordExternalCommit(_) => return Err(ComposingError::MissingMethod),
+        Method::ResolveIdleKey(m) => Intent::ResolveIdleKey(m),
+        Method::DisarmAutoSpace(_) => Intent::DisarmAutoSpace,
+        Method::RecordExternalCommit(m) => Intent::RecordExternalCommit { text: m.text },
         Method::MoveCaret(m) => Intent::MoveCaret {
             direction: match m.direction() {
                 protos::engine::CaretDirection::Left => Some(CaretDirection::Left),
@@ -151,7 +150,15 @@ pub fn handle(
     config: &AppConfig,
 ) -> Result<ComposingResponse, ComposingError> {
     let intent = decode_intent(req)?;
-    Ok(apply(intent, engine, config))
+    if intent.is_read_only() {
+        let (response, listing) = query_listing(&intent, engine, config);
+        engine.remember_listing(listing, config);
+        Ok(response)
+    } else {
+        Ok(engine
+            .apply_ranked_with_cursor(intent, config, None, req.host_cursor.as_ref())
+            .response)
+    }
 }
 
 /// Apply an already-decoded intent. Read-only intents are answered by

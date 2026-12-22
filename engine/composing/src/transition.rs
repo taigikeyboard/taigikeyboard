@@ -33,7 +33,6 @@ use crate::api::{
 };
 use crate::commit_text::{
     commit_resolution, finalized_composition_resolution, resolve_commit_text,
-    should_swallow_preceding_space,
 };
 use crate::conversion::{next_raw_span, PreviousTail, WordListStart};
 use crate::derived::{
@@ -45,8 +44,9 @@ use protos::engine::composing_response::Preedit;
 use protos::engine::effect;
 use protos::engine::AppConfig;
 use protos::engine::{
-    ClearCandidates, ClearPreeditWithoutCommit, CommitOutcome, CommitTextReplacingPreedit,
-    ComposingResponse, Effect, RefreshCandidates, ResetCandidateContext, UpdatePreedit,
+    AutoSpaceArmKind, ClearCandidates, ClearPreeditWithoutCommit, CommitOutcome,
+    CommitTextReplacingPreedit, ComposingResponse, Effect, HostCursorContext, RefreshCandidates,
+    ResetCandidateContext, UpdatePreedit,
 };
 
 mod payloads;
@@ -70,6 +70,7 @@ pub(crate) fn apply(
     config: &AppConfig,
     frequency: Frequency<'_>,
     listed: Option<&ListedAbbreviations>,
+    host_cursor: Option<&HostCursorContext>,
 ) -> Applied {
     let response = match intent {
         Intent::Start { text } => match &state.phase {
@@ -103,10 +104,11 @@ pub(crate) fn apply(
                 config,
                 frequency,
                 listed,
+                host_cursor,
             )
         }
         Intent::DeleteBackward => delete_backward(state, config, frequency),
-        Intent::CommitRaw => commit_raw(state, config),
+        Intent::CommitRaw => commit_raw(state, config, host_cursor),
         Intent::CommitPreeditThenInsertExternal { text } => match &state.phase {
             Phase::Continuous { .. } => {
                 commit_preedit_then_insert_external_under_continuous(state, text, config)
@@ -128,6 +130,7 @@ pub(crate) fn apply(
                 config,
                 frequency,
                 listed,
+                host_cursor,
             );
         }
         Intent::Reset => reset(state, config),
@@ -154,7 +157,17 @@ pub(crate) fn apply(
                 consumed_bytes,
                 syllable_count,
             };
-            return commit_continuous(state, pick, script, &roman, config, frequency, listed);
+            return commit_continuous(
+                state,
+                pick,
+                script,
+                &roman,
+                config,
+                frequency,
+                listed,
+                host_cursor,
+            )
+            .0;
         }
         Intent::CommitPrediction {
             script,
@@ -171,14 +184,34 @@ pub(crate) fn apply(
                 canonical_tl,
                 canonical_text,
                 config,
+                host_cursor,
             )
         }
         Intent::TelexKey { key } => telex_key(state, &key, config, frequency),
         Intent::TpsKey { key } => tps_key(state, &key, config, frequency),
         Intent::TpsCycle { rings } => tps_cycle(state, &rings, config, frequency),
         Intent::MoveCaret { direction } => move_caret(state, direction, config, frequency),
-        Intent::CommitAsShown => return commit_as_shown(state, config),
+        Intent::CommitAsShown => return commit_as_shown(state, config, host_cursor),
         Intent::CommitAsTyped => commit_as_typed(state, config),
+        Intent::ResolveIdleKey(req) => {
+            let resolution = crate::auto_space::resolve_idle_key(
+                &req,
+                &mut state.auto_space,
+                config,
+                host_cursor,
+            );
+            let mut resp = snapshot(state, config);
+            resp.idle_auto_space = Some(resolution);
+            resp
+        }
+        Intent::DisarmAutoSpace => {
+            crate::auto_space::disarm(&mut state.auto_space);
+            snapshot(state, config)
+        }
+        Intent::RecordExternalCommit { text } => {
+            crate::auto_space::record_external_commit(&text, &mut state.auto_space, config);
+            snapshot(state, config)
+        }
     };
     response.into()
 }
@@ -520,6 +553,7 @@ fn begin_composition(
     if raw.is_empty() {
         return noop(state, config);
     }
+    state.auto_space.composing_arm = state.auto_space.idle_arm;
     let caret = raw.len();
     step_continuous(state, raw, caret, Vec::new(), config, frequency)
 }
@@ -728,14 +762,14 @@ fn delete_backward_continuous(
             return noop(state, config);
         };
         if new_pending.is_empty() && nailed.is_empty() {
-            return exit_to_idle(state, abort_continuous_effects());
+            return abort_to_idle(state, abort_continuous_effects());
         }
         return step_continuous(state, new_pending, caret, nailed, config, frequency);
     }
 
     // pending empty branches
     if nailed.is_empty() {
-        return exit_to_idle(state, abort_continuous_effects());
+        return abort_to_idle(state, abort_continuous_effects());
     }
     unnail_last(
         state,
@@ -807,10 +841,14 @@ fn unnail_last(
     }
 }
 
-fn commit_raw(state: &mut EngineState, config: &AppConfig) -> ComposingResponse {
+fn commit_raw(
+    state: &mut EngineState,
+    config: &AppConfig,
+    host_cursor: Option<&HostCursorContext>,
+) -> ComposingResponse {
     match &state.phase {
         Phase::Continuous { raw, nailed, .. } => {
-            commit_raw_continuous(state, raw.clone(), nailed.clone(), config)
+            commit_raw_continuous(state, raw.clone(), nailed.clone(), config, host_cursor)
         }
         Phase::Idle => noop(state, config),
     }
@@ -835,6 +873,7 @@ fn commit_raw_continuous(
     raw: String,
     nailed: Vec<NailedSegment>,
     config: &AppConfig,
+    host_cursor: Option<&HostCursorContext>,
 ) -> ComposingResponse {
     let combined = combined_display(&nailed, &raw, config);
     // Defensive guard: empty composition (no nailed, empty raw) violates the
@@ -872,7 +911,7 @@ fn commit_raw_continuous(
         // empty raw implies a nailed segment exists).
         next_word_nailed_terminal(&nailed)
     };
-    finalize_composition(state, combined, terminal_nextword, config)
+    finalize_composition(state, combined, terminal_nextword, config, host_cursor)
 }
 
 /// `Intent::CommitPreeditThenInsertExternal` from Idle — a plain insert
@@ -886,6 +925,7 @@ fn insert_external_when_idle(
     if external.is_empty() {
         return noop(state, config);
     }
+    crate::auto_space::record_external_commit(&external, &mut state.auto_space, config);
     exit_to_idle(state, vec![commit_text_replacing_preedit(external)])
 }
 
@@ -897,7 +937,7 @@ fn insert_external_when_idle(
 fn reset(state: &mut EngineState, config: &AppConfig) -> ComposingResponse {
     match state.phase {
         Phase::Idle => noop(state, config),
-        Phase::Continuous { .. } => exit_to_idle(state, abort_continuous_effects()),
+        Phase::Continuous { .. } => abort_to_idle(state, abort_continuous_effects()),
     }
 }
 
@@ -927,6 +967,15 @@ fn exit_to_idle(state: &mut EngineState, effects: Vec<Effect>) -> ComposingRespo
     }
 }
 
+pub(crate) fn abort_to_idle(state: &mut EngineState, effects: Vec<Effect>) -> ComposingResponse {
+    state.auto_space.idle_arm = match state.auto_space.composing_arm {
+        AutoSpaceArmKind::AutoSpaceArmBareHanji => AutoSpaceArmKind::AutoSpaceArmBareHanji,
+        _ => AutoSpaceArmKind::AutoSpaceArmNone,
+    };
+    state.auto_space.composing_arm = AutoSpaceArmKind::AutoSpaceArmNone;
+    exit_to_idle(state, effects)
+}
+
 fn noop(state: &EngineState, config: &AppConfig) -> ComposingResponse {
     snapshot(state, config)
 }
@@ -943,10 +992,17 @@ fn start_under_continuous(
     config: &AppConfig,
     frequency: Frequency<'_>,
 ) -> ComposingResponse {
+    let saved_composing_arm = state.auto_space.composing_arm;
     // Drop continuous state to Idle first.
     state.phase = Phase::Idle;
     let mut effects = abort_continuous_effects();
     let resp = begin_composition(state, text, config, frequency);
+    if matches!(state.phase, Phase::Continuous { .. }) {
+        state.auto_space.composing_arm = saved_composing_arm;
+    } else {
+        state.auto_space.idle_arm = saved_composing_arm;
+        state.auto_space.composing_arm = AutoSpaceArmKind::AutoSpaceArmNone;
+    }
     effects.extend(resp.effect);
     ComposingResponse {
         effect: effects,
@@ -972,6 +1028,7 @@ fn commit_preedit_then_insert_external_under_continuous(
     }
     let mut combined = phase_preedit(&state.phase, config).display_text;
     combined.push_str(&external);
+    crate::auto_space::record_external_commit(&combined, &mut state.auto_space, config);
     let mut effects = finalize_effects(combined);
     effects.push(next_word_clear_for_new_composing());
     exit_to_idle(state, effects)
@@ -1127,8 +1184,23 @@ fn finalize_composition(
     text: String,
     terminal: Effect,
     config: &AppConfig,
+    host_cursor: Option<&HostCursorContext>,
 ) -> ComposingResponse {
-    let resolution = finalized_composition_resolution(text.clone(), config);
+    let verdict = crate::auto_space::resolve_commit_auto_space(
+        state.auto_space.composing_arm,
+        &text,
+        false,
+        false,
+        config,
+        host_cursor,
+    );
+    let mut resolution = finalized_composition_resolution(text.clone(), config);
+    resolution.swallows_preceding_auto_space = verdict.swallows;
+    resolution.prepends_leading_space = verdict.prepends;
+    resolution.appends_trailing_space = verdict.appends;
+    resolution.next_arm = verdict.next_arm as i32;
+    state.auto_space.idle_arm = verdict.next_arm;
+    state.auto_space.composing_arm = AutoSpaceArmKind::AutoSpaceArmNone;
     let mut response = finalize(state, text, terminal);
     response.commit = Some(resolution);
     response
@@ -1242,7 +1314,11 @@ fn nail_pick_keeping_composition(
 /// `NextWordClearForNewComposing`, after which the platform forgets its
 /// next-word context. Records no usage; answers the commit's
 /// `CommitResolution` (the auto-space verdict).
-fn commit_as_shown(state: &mut EngineState, config: &AppConfig) -> Applied {
+fn commit_as_shown(
+    state: &mut EngineState,
+    config: &AppConfig,
+    host_cursor: Option<&HostCursorContext>,
+) -> Applied {
     let Phase::Continuous { raw, nailed, .. } = &state.phase else {
         return noop(state, config).into();
     };
@@ -1259,7 +1335,7 @@ fn commit_as_shown(state: &mut EngineState, config: &AppConfig) -> Applied {
         (next_word_clear_for_new_composing(), None)
     };
     Applied {
-        response: finalize_composition(state, text, terminal, config),
+        response: finalize_composition(state, text, terminal, config, host_cursor),
         learning: ComposingLearning {
             composition,
             usage: None,
@@ -1284,6 +1360,7 @@ fn commit_as_typed(state: &mut EngineState, config: &AppConfig) -> ComposingResp
     if text.is_empty() {
         return noop(state, config);
     }
+    crate::auto_space::record_external_commit(&text, &mut state.auto_space, config);
     finalize(state, text, next_word_clear_for_new_composing())
 }
 
@@ -1304,6 +1381,7 @@ struct SegmentPick {
 ///
 /// The usage is an abbreviation pick (§46) when `listed` lists it
 /// ([`ListedAbbreviations`]).
+#[allow(clippy::too_many_arguments)]
 fn commit_continuous(
     state: &mut EngineState,
     pick: SegmentPick,
@@ -1312,16 +1390,29 @@ fn commit_continuous(
     config: &AppConfig,
     frequency: Frequency<'_>,
     listed: Option<&ListedAbbreviations>,
-) -> Applied {
-    let hanji = pick.hanji.clone().filter(|hanji| !hanji.is_empty());
+    host_cursor: Option<&HostCursorContext>,
+) -> (Applied, bool) {
+    let prev_arm = state.auto_space.composing_arm;
+    let hanji = pick
+        .hanji
+        .clone()
+        .filter(|hanji| !hanji.is_empty())
+        .map(|h| match config.effective_han_lo_in_word_joiner() {
+            Some(joiner) => {
+                phonetics::api::format_han_lo_boundaries(&h, Some(&pick.association_tl), joiner)
+                    .into_owned()
+            }
+            None => h,
+        });
     let resolved = script
         .filter(|_| !pick.canonical_text.is_empty())
         .and_then(|script| resolve_commit_text(script, roman, hanji.as_deref(), config));
     let Some(resolved) = resolved else {
         let mut response = noop(state, config);
         response.commit = Some(commit_resolution(CommitOutcome::Ignored, None));
-        return response.into();
+        return (response.into(), false);
     };
+    let is_bracketed = resolved.is_bracketed;
     let abbreviation = listed.is_some_and(|listed| {
         listed.lists(
             &state.phase,
@@ -1382,10 +1473,23 @@ fn commit_continuous(
                 _ => None,
             })
             .unwrap_or(&resolution.document_text);
-        resolution.swallows_preceding_auto_space = should_swallow_preceding_space(finalized_text);
+        let verdict = crate::auto_space::resolve_commit_auto_space(
+            prev_arm,
+            finalized_text,
+            is_bracketed,
+            true,
+            config,
+            host_cursor,
+        );
+        resolution.swallows_preceding_auto_space = verdict.swallows;
+        resolution.prepends_leading_space = verdict.prepends;
+        resolution.appends_trailing_space = verdict.appends;
+        resolution.next_arm = verdict.next_arm as i32;
+        state.auto_space.idle_arm = verdict.next_arm;
+        state.auto_space.composing_arm = AutoSpaceArmKind::AutoSpaceArmNone;
     }
     applied.response.commit = Some(resolution);
-    applied
+    (applied, is_bracketed)
 }
 
 /// Accept a pick and finish with a literal in the same transition. Learning
@@ -1401,6 +1505,7 @@ fn confirm_composition_then_insert(
     config: &AppConfig,
     frequency: Frequency<'_>,
     listed: Option<&ListedAbbreviations>,
+    host_cursor: Option<&HostCursorContext>,
 ) -> Applied {
     if !matches!(state.phase, Phase::Continuous { .. }) {
         let mut response = noop(state, config);
@@ -1412,7 +1517,8 @@ fn confirm_composition_then_insert(
         response.commit = Some(commit_resolution(CommitOutcome::Ignored, None));
         return response.into();
     }
-    let mut applied = if let Some(candidate) = candidate {
+    let prev_arm = state.auto_space.composing_arm;
+    let (mut applied, was_bracketed) = if let Some(candidate) = candidate {
         let pick = SegmentPick {
             canonical_text: candidate.canonical_text,
             association_tl: candidate.association_tl,
@@ -1420,7 +1526,7 @@ fn confirm_composition_then_insert(
             consumed_bytes: candidate.consumed_bytes,
             syllable_count: candidate.syllable_count,
         };
-        let applied = commit_continuous(
+        let (applied, is_bracketed) = commit_continuous(
             state,
             pick,
             candidate.script,
@@ -1428,6 +1534,7 @@ fn confirm_composition_then_insert(
             config,
             frequency,
             listed,
+            host_cursor,
         );
         if applied
             .response
@@ -1437,29 +1544,68 @@ fn confirm_composition_then_insert(
         {
             return applied;
         }
-        applied
+        (applied, is_bracketed)
     } else {
-        noop(state, config).into()
+        (noop(state, config).into(), false)
     };
+    let suppress_trailing = crate::auto_space::char_after_suppresses_trailing(host_cursor);
     if matches!(state.phase, Phase::Continuous { .. }) {
         let committed = phase_preedit(&state.phase, config).display_text;
-        let insert = crate::external_insert::augment_insert(
+        let effective_auto =
+            // temporary, remove after Phase 5 (#1430): legacy ConfirmCompositionThenInsert tag 3 fallback.
+            config.effective_auto_space() || (auto_space_enabled && !config.is_tps_layout());
+        let insert = crate::external_insert::augment_insert_with_after(
             text,
             &committed,
-            auto_space_enabled && !config.is_tps_layout(),
+            effective_auto,
+            suppress_trailing,
+        );
+        let verdict = crate::auto_space::resolve_commit_auto_space(
+            prev_arm,
+            &committed,
+            false,
+            false,
+            config,
+            host_cursor,
         );
         let mut resolution = finalized_composition_resolution(committed, config);
+        resolution.swallows_preceding_auto_space = verdict.swallows;
+        resolution.prepends_leading_space = verdict.prepends;
+        resolution.appends_trailing_space = false;
         resolution.leaves_trailing_auto_space = insert.leaves_trailing_auto_space;
         // A TPS pick can leave the composition all nailed with no raw tail.
         // Use normal confirmation learning: only fully picked compositions
         // teach words/phrases; unpicked segments or a pending tail teach none.
-        let mut finished = commit_as_shown(state, config);
+        let mut finished = commit_as_shown(state, config, host_cursor);
+        let mut next_arm = AutoSpaceArmKind::AutoSpaceArmNone;
         for effect in &mut finished.response.effect {
             if let Some(effect::Kind::CommitTextReplacingPreedit(committed)) = effect.kind.as_mut()
             {
+                let pre_append_text = committed.text.clone();
                 committed.text.push_str(&insert.text);
+                next_arm = if insert.leaves_trailing_auto_space {
+                    if text != " " {
+                        AutoSpaceArmKind::AutoSpaceArmBracketSpace
+                    } else if phonetics::api::trailing_script(&pre_append_text)
+                        == phonetics::api::BoundaryScript::Latin
+                    {
+                        AutoSpaceArmKind::AutoSpaceArmRomanSpace
+                    } else {
+                        AutoSpaceArmKind::AutoSpaceArmNone
+                    }
+                } else if config.is_tps_layout() {
+                    AutoSpaceArmKind::AutoSpaceArmNone
+                } else {
+                    crate::auto_space::arm_after_plain_text(
+                        &committed.text,
+                        config.effective_han_lo_auto_space(),
+                    )
+                };
             }
         }
+        resolution.next_arm = next_arm as i32;
+        state.auto_space.idle_arm = next_arm;
+        state.auto_space.composing_arm = AutoSpaceArmKind::AutoSpaceArmNone;
         applied.learning.composition = finished.learning.composition;
         // The host sees only the finished composition's effects, never the
         // partial pick's transient preedit or refetch request.
@@ -1471,21 +1617,50 @@ fn confirm_composition_then_insert(
         // The pick finalized already. Its one document write receives the
         // literal; its learning effects and phrase identity stay untouched.
         if let Some(resolution) = applied.response.commit.as_mut() {
+            let gate_active = if was_bracketed {
+                config.effective_bracket_spacing()
+                    // temporary, remove after Phase 5 (#1430): legacy ConfirmCompositionThenInsert tag 4 fallback.
+                    || (candidate_spacing_enabled && !config.is_tps_layout())
+            } else {
+                (config.effective_auto_space()
+                    // temporary, remove after Phase 5 (#1430): legacy ConfirmCompositionThenInsert tag 4 fallback.
+                    || (candidate_spacing_enabled && !config.is_tps_layout()))
+                    && resolution.earns_auto_space
+            };
             for effect in &mut applied.response.effect {
                 if let Some(effect::Kind::CommitTextReplacingPreedit(committed)) =
                     effect.kind.as_mut()
                 {
-                    let insert = crate::external_insert::augment_insert(
+                    let insert = crate::external_insert::augment_insert_with_after(
                         text,
                         &committed.text,
-                        candidate_spacing_enabled && resolution.earns_auto_space,
+                        gate_active,
+                        suppress_trailing,
                     );
                     // The pick's resolution names its own segment; the write
                     // is the whole composition, which `document_text` reports
                     // (`composing.proto` `CommitResolution`).
                     resolution.document_text = committed.text.clone();
                     resolution.leaves_trailing_auto_space = insert.leaves_trailing_auto_space;
+                    resolution.appends_trailing_space = false;
                     committed.text.push_str(&insert.text);
+                    let next_arm = if insert.leaves_trailing_auto_space {
+                        if was_bracketed || text != " " {
+                            AutoSpaceArmKind::AutoSpaceArmBracketSpace
+                        } else {
+                            AutoSpaceArmKind::AutoSpaceArmRomanSpace
+                        }
+                    } else if config.is_tps_layout() {
+                        AutoSpaceArmKind::AutoSpaceArmNone
+                    } else {
+                        crate::auto_space::arm_after_plain_text(
+                            &committed.text,
+                            config.effective_han_lo_auto_space(),
+                        )
+                    };
+                    resolution.next_arm = next_arm as i32;
+                    state.auto_space.idle_arm = next_arm;
+                    state.auto_space.composing_arm = AutoSpaceArmKind::AutoSpaceArmNone;
                 }
             }
         }
@@ -1503,30 +1678,57 @@ fn confirm_composition_then_insert(
 /// usage is counted under `canonical_text`, the stored spelling, not the
 /// shown `hanji`; it carries no `hanji`, so counting it touches no learned
 /// phrase.
+#[allow(clippy::too_many_arguments)]
 fn commit_prediction(
-    state: &EngineState,
+    state: &mut EngineState,
     script: Option<CommitScript>,
     roman: &str,
     hanji: String,
     canonical_tl: String,
     canonical_text: String,
     config: &AppConfig,
+    host_cursor: Option<&HostCursorContext>,
 ) -> Applied {
-    let hanji = Some(hanji.as_str()).filter(|hanji| !hanji.is_empty());
+    let hanji = (!hanji.is_empty()).then(|| match config.effective_han_lo_in_word_joiner() {
+        Some(joiner) => {
+            phonetics::api::format_han_lo_boundaries(&hanji, Some(&canonical_tl), joiner)
+                .into_owned()
+        }
+        None => hanji,
+    });
+    let hanji = hanji.as_deref();
     let resolved = script
         .filter(|_| (hanji.is_some() || !roman.is_empty()) && !canonical_text.is_empty())
         .and_then(|script| resolve_commit_text(script, roman, hanji, config))
         // A Hanji-only prediction led by its (absent) romanization — the swap
         // turned off between the strip and the tap — writes nothing.
         .filter(|resolved| !resolved.text.is_empty());
+    let verdict = resolved.as_ref().map(|r| {
+        crate::auto_space::resolve_commit_auto_space(
+            state.auto_space.idle_arm,
+            &r.text,
+            r.is_bracketed,
+            true,
+            config,
+            host_cursor,
+        )
+    });
     let usage = resolved.is_some().then_some(Usage {
         display_text: canonical_text,
         canonical_tl,
         hanji: None,
         abbreviation: false,
     });
+    let mut resolution = commit_resolution(CommitOutcome::Finalized, resolved);
+    if let Some(verdict) = verdict {
+        resolution.swallows_preceding_auto_space = verdict.swallows;
+        resolution.prepends_leading_space = verdict.prepends;
+        resolution.appends_trailing_space = verdict.appends;
+        resolution.next_arm = verdict.next_arm as i32;
+        state.auto_space.idle_arm = verdict.next_arm;
+    }
     let mut response = snapshot(state, config);
-    response.commit = Some(commit_resolution(CommitOutcome::Finalized, resolved));
+    response.commit = Some(resolution);
     Applied {
         response,
         learning: ComposingLearning {

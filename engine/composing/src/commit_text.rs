@@ -25,6 +25,7 @@ use crate::api::CommitScript;
 pub(crate) struct ResolvedCommit {
     pub(crate) text: String,
     pub(crate) wrote_romanization: bool,
+    pub(crate) is_bracketed: bool,
 }
 
 impl ResolvedCommit {
@@ -32,6 +33,15 @@ impl ResolvedCommit {
         Self {
             text: text.into(),
             wrote_romanization: true,
+            is_bracketed: false,
+        }
+    }
+
+    fn bracketed(text: impl Into<String>) -> Self {
+        Self {
+            text: text.into(),
+            wrote_romanization: true,
+            is_bracketed: true,
         }
     }
 
@@ -41,6 +51,7 @@ impl ResolvedCommit {
         Self {
             text,
             wrote_romanization,
+            is_bracketed: false,
         }
     }
 
@@ -49,6 +60,7 @@ impl ResolvedCommit {
         Self {
             text: text.into(),
             wrote_romanization: false,
+            is_bracketed: false,
         }
     }
 }
@@ -191,7 +203,7 @@ pub(crate) fn resolve_commit_text(
     match (script, hanji) {
         (CommitScript::Hanji, Some(hanji)) => {
             Some(if scripts.annotate_in_brackets && !roman.is_empty() {
-                ResolvedCommit::romanization(format!("{hanji} ({roman})"))
+                ResolvedCommit::bracketed(format!("{hanji} ({roman})"))
             } else {
                 ResolvedCommit::hanji(hanji)
             })
@@ -234,7 +246,7 @@ fn lead(roman: &str, hanji: Option<&str>, scripts: &OutputScripts) -> ResolvedCo
         } else {
             format!("{bracket_roman} ({hanji})")
         };
-        return ResolvedCommit::romanization(text);
+        return ResolvedCommit::bracketed(text);
     }
     if scripts.hanji_leads {
         ResolvedCommit::hanji(hanji)
@@ -273,6 +285,7 @@ pub(crate) fn finalized_composition_resolution(
         Some(ResolvedCommit {
             text,
             wrote_romanization: !config.is_tps_layout(),
+            is_bracketed: false,
         }),
     )
 }
@@ -498,6 +511,7 @@ mod tests {
             Some(ResolvedCommit {
                 text: text.to_owned(),
                 wrote_romanization,
+                is_bracketed: false,
             })
         };
         let finalized = commit_resolution(CommitOutcome::Finalized, pick("tâi-gí", true));

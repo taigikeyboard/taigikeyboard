@@ -127,7 +127,7 @@ impl EngineHandle {
             engine.reset();
             self.last_generation.store(generation, Ordering::Release);
         }
-        Ok(engine.apply_ranked(intent, config, frequency))
+        Ok(engine.apply_ranked_with_cursor(intent, config, frequency, req.host_cursor.as_ref()))
     }
 
     /// Answers a read-only intent (`Intent::is_read_only`) — a `FetchAtPos`
