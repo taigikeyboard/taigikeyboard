@@ -19,7 +19,7 @@ make e2e PLATFORM=linux E2E_RUN=e2e/runs/<name>           # named run dir (defau
 |---|---|---|
 | `linux` | the macOS UTM guest (`TAIGI_E2E_LINUX_HOST`, default the `utm-linux` alias in `~/.ssh/config`): test-mode build into `~/taigi-e2e/prefix`, never the VM's own install. CI twin: `.github/workflows/linux-e2e.yml` | available |
 | `linux-desktop` | the REAL logged-in session of both dogfood VMs — UTM GNOME Wayland + IBus (`linux-gnome-ibus`) and the `win` box's VirtualBox KDE X11 + Fcitx5 (`linux-kde-fcitx5`). The session's own framework is pointed at the test build and restored afterwards (`e2e/drivers/linux/desktop.py --restore` undoes an interrupted run); keys from a uinput keyboard; `shot-<step>.png` per step in each scenario dir — evidence, never asserted. Powered-off VM → started; unreachable / locked → `skipped` | available |
-| macOS / Windows / Android / iOS | no driver — tested by hand (`e2e-testing-roadmap.md` § PR table) | not planned |
+| macOS / Windows / Android / iOS | no `make e2e` driver (`e2e-testing-roadmap.md` § PR table); macOS and Windows typing runs are `/soak` | not planned |
 
 The Linux VM is unreachable → every scenario is `skipped` with the reason (not a failure). The first run compiles the release engine inside the VM (slow); later runs are incremental. One scenario only: `make e2e PLATFORM=linux E2E_ONLY=<scenario-id>`.
 
