@@ -32,10 +32,11 @@ struct ComposingPanelState {
     /// The cell the `slot`-th selection key addresses on the page shown.
     let indexForKeySlot: @MainActor (Int) -> Int?
 
-    /// Whether the auto space the last commit left can be swapped now: the
-    /// caret still collapsed where the space left it, and the character
-    /// before it still that space. `nil` while nothing is armed.
-    let canSwapPrecedingSpace: (@MainActor () -> Bool)?
+    /// 1-character host cursor snapshot around the caret (or marked text when
+    /// composing). Provided for composing requests whenever a client is present
+    /// so Han-Lo look-behind and `char_after` suppression run even without a
+    /// prior arm; for idle requests only when an auto space is armed.
+    let hostCursorContext: (@MainActor () -> HostCursorContextSnapshot)?
 }
 
 /// A key's answer: whether it was consumed, and what to replay.

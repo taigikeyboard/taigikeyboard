@@ -338,8 +338,18 @@ final class ComposingBackend {
                 }
             }
         }
-        if let canSwapPrecedingSpace = state.canSwapPrecedingSpace, attaches() {
-            panel.swapAvailable = canSwapPrecedingSpace()
+        if let probe = state.hostCursorContext, attaches() {
+            let snapshot = probe()
+            var host = Taigi_DesktopShell_HostCursorContext()
+            host.availability = switch snapshot.availability {
+            case .available: .hostContextAvailable
+            case .unavailable: .hostContextUnavailable
+            }
+            host.caretMatchesArm = snapshot.caretMatchesArm
+            host.charBefore = snapshot.charBefore
+            host.charAfter = snapshot.charAfter
+            host.canDeleteSurrounding = snapshot.canDeleteSurrounding
+            panel.hostCursor = host
         }
         return panel
     }

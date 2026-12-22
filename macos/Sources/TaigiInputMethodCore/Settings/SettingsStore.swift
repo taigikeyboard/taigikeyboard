@@ -207,6 +207,20 @@ final class SettingsStore: @unchecked Sendable {
             defaultValue: false,
         )
 
+        /// Han-Lo Auto-Space (child of `isAutoSpaceEnabled`, roadmap D1/D4).
+        /// Ships OFF; masked off under TPS or when Romanization Auto-Space is off.
+        static let isHanLoAutoSpaceEnabled = SettingsKey(
+            name: "hanLoAutoSpaceEnabled",
+            defaultValue: false,
+        )
+
+        /// Han-Lo In-Word Hyphen (child of `isHanLoAutoSpaceEnabled`, roadmap D1/D4/D7).
+        /// Ships OFF; masked off under TPS or when either parent is off.
+        static let isHanLoInWordHyphenEnabled = SettingsKey(
+            name: "hanLoInWordHyphenEnabled",
+            defaultValue: false,
+        )
+
         // The dictionary sources. Key spellings are the iOS ones verbatim
         // (`SharedSettings.swift:53-66`) — including `khiin`, which is the one
         // key with no `Enabled` suffix. The name on the left is the engine's
@@ -935,6 +949,8 @@ final class SettingsStore: @unchecked Sendable {
             Keys.isHanjiFirst.name,
             Keys.isOutputBothScripts.name,
             Keys.isAutoSpaceEnabled.name,
+            Keys.isHanLoAutoSpaceEnabled.name,
+            Keys.isHanLoInWordHyphenEnabled.name,
             Keys.isCandidateWindowEnabled.name,
             Keys.isLiteralRomanCandidateEnabled.name,
             Keys.syllableSeparator.name,
@@ -1128,6 +1144,16 @@ final class SettingsStore: @unchecked Sendable {
     var isAutoSpaceEnabled: Bool {
         get { bool(Keys.isAutoSpaceEnabled) }
         set { userDefaults.set(newValue, forKey: Keys.isAutoSpaceEnabled.name) }
+    }
+
+    var isHanLoAutoSpaceEnabled: Bool {
+        get { bool(Keys.isHanLoAutoSpaceEnabled) }
+        set { userDefaults.set(newValue, forKey: Keys.isHanLoAutoSpaceEnabled.name) }
+    }
+
+    var isHanLoInWordHyphenEnabled: Bool {
+        get { bool(Keys.isHanLoInWordHyphenEnabled) }
+        set { userDefaults.set(newValue, forKey: Keys.isHanLoInWordHyphenEnabled.name) }
     }
 
     /// The app UI display language tag. Read as a raw tag rather than a `DisplayLanguage` so a value

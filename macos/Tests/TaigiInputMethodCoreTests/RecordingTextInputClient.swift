@@ -48,6 +48,26 @@ final class RecordingTextInputClient: NSObject, IMKTextInput {
     var selectionLagsWrites = false
     private var laggingSelection: NSRange?
 
+    /// Plays a Chromium macOS host (`render_widget_host_view_cocoa.mm:3308-3316,
+    /// 3534`): `insertText` clears `_hasMarkedText` without resetting
+    /// `_markedRange.location`, and subsequent non-empty `setMarkedText` calls
+    /// update only `_markedRange.length`. Only an empty `setMarkedText("")`
+    /// resets it. `markedRange()` exposes that stale location while the real
+    /// document and `selectedRange()` move normally.
+    var staleMarkedRangeAfterInsert = false
+    private var staleMarkedLocation: Int?
+
+    /// Also simulates `render_widget_host_view_cocoa.mm:3315, 3324-3328`,
+    /// where a non-empty `setMarkedText` overwrites `_textSelectionRange` from
+    /// the stale `_markedRange.location`, pinning both `markedRange()` and
+    /// `selectedRange()` at the earlier word during fast typing.
+    var staleSelectionMatchesMarkedRange = false
+
+    /// When non-nil, `attributedSubstring(from:)` slices this lagging buffer
+    /// instead of `documentTextForReads`, simulating Chromium's `_availableText`
+    /// before Blink catches up after `setMarkedText`.
+    var availableTextLagOverride: String?
+
     /// The renderer caught up: `selectedRange()` answers the live selection.
     func settleSelection() {
         laggingSelection = nil
@@ -129,6 +149,9 @@ final class RecordingTextInputClient: NSObject, IMKTextInput {
         } else {
             return
         }
+        if staleMarkedRangeAfterInsert, let marked = markedRangeInDocument {
+            staleMarkedLocation = marked.location
+        }
         markedRangeInDocument = nil
         documentTextForReads = documentText.replacingCharacters(in: target, with: text)
         selectedRangeToReturn = NSRange(
@@ -155,8 +178,14 @@ final class RecordingTextInputClient: NSObject, IMKTextInput {
         }
         documentTextForReads = documentText.replacingCharacters(in: target, with: text)
         let length = (text as NSString).length
+        if length == 0 {
+            staleMarkedLocation = nil
+        }
         markedRangeInDocument = length > 0 ? NSRange(location: target.location, length: length) : nil
-        selectedRangeToReturn = NSRange(location: target.location + min(selectionRange.location, length), length: 0)
+        let reportedLocation = (staleMarkedRangeAfterInsert && staleSelectionMatchesMarkedRange && length > 0)
+            ? (staleMarkedLocation ?? target.location)
+            : target.location
+        selectedRangeToReturn = NSRange(location: reportedLocation + min(selectionRange.location, length), length: 0)
     }
 
     func setMarkedText(_ string: Any!, selectionRange: NSRange, replacementRange _: NSRange) {
@@ -199,13 +228,19 @@ final class RecordingTextInputClient: NSObject, IMKTextInput {
     /// with nothing marked in it.
     func markedRange() -> NSRange {
         readCalls.append(#function)
+        if staleMarkedRangeAfterInsert,
+           let marked = markedRangeInDocument,
+           let staleLocation = staleMarkedLocation
+        {
+            return NSRange(location: staleLocation, length: marked.length)
+        }
         return markedRangeInDocument ?? NSRange(location: NSNotFound, length: NSNotFound)
     }
 
     func attributedSubstring(from range: NSRange) -> NSAttributedString! {
         readCalls.append(#function)
-        guard let documentTextForReads else { return nil }
-        let text = documentTextForReads as NSString
+        guard let source = availableTextLagOverride ?? documentTextForReads else { return nil }
+        let text = source as NSString
         guard range.location != NSNotFound, NSMaxRange(range) <= text.length else { return nil }
         return NSAttributedString(string: text.substring(with: range))
     }

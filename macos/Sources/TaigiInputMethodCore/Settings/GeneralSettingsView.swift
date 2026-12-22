@@ -60,6 +60,10 @@ struct GeneralSettingsView: View {
 
     @AppStorage(SettingsStore.Keys.isAutoSpaceEnabled.name)
     private var isAutoSpaceEnabled = SettingsStore.Keys.isAutoSpaceEnabled.defaultValue
+    @AppStorage(SettingsStore.Keys.isHanLoAutoSpaceEnabled.name)
+    private var isHanLoAutoSpaceEnabled = SettingsStore.Keys.isHanLoAutoSpaceEnabled.defaultValue
+    @AppStorage(SettingsStore.Keys.isHanLoInWordHyphenEnabled.name)
+    private var isHanLoInWordHyphenEnabled = SettingsStore.Keys.isHanLoInWordHyphenEnabled.defaultValue
 
     @AppStorage(SettingsStore.Keys.isCandidateWindowEnabled.name)
     private var isCandidateWindowEnabled = SettingsStore.Keys.isCandidateWindowEnabled.defaultValue
@@ -257,10 +261,21 @@ struct GeneralSettingsView: View {
                 }
 
                 // The space after a commit: the last thing the output stage
-                // does.
+                // does (3-switch cascade, all disabled under TPS).
                 Toggle(isOn: $isAutoSpaceEnabled) {
                     SettingsRowLabel(titleKey: .settingsAutoSpace)
                 }
+                .disabled(inputMode == .tps)
+
+                Toggle(isOn: $isHanLoAutoSpaceEnabled) {
+                    SettingsRowLabel(titleKey: .settingsHanLoAutoSpace)
+                }
+                .disabled(inputMode == .tps || !isAutoSpaceEnabled)
+
+                Toggle(isOn: $isHanLoInWordHyphenEnabled) {
+                    SettingsRowLabel(titleKey: .settingsHanLoInWordHyphen)
+                }
+                .disabled(inputMode == .tps || !isAutoSpaceEnabled || !isHanLoAutoSpaceEnabled)
 
                 Picker(selection: displayLanguageSelection) {
                     ForEach(DisplayLanguage.selectableLanguages, id: \.self) { option in

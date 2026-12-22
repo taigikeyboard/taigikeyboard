@@ -1002,6 +1002,7 @@ final class AutoSpaceControllerTests: XCTestCase {
         let controller = try TestFixtures.makeInputController()
         let presenter = RecordingCandidatePresenter()
         controller.candidatePresenter = presenter
+        controller.scheduleAfterClearMarkedText = { $0() }
         // One domain for the controller and the engine settings the cases
         // flip with `withHanjiFirst` (`restoreStandardSettingsAtTeardown`).
         let store = SettingsStore()
@@ -1060,5 +1061,345 @@ final class AutoSpaceControllerTests: XCTestCase {
         _ = try session.controller.handle(TestFixtures.keyDownEvent(characters: "\r"), client: session.client)
         session.client.clearWrites()
         return session
+    }
+
+    func testProbeHostCursor_decodesSupplementaryPlaneHanjiAndTreatsEofAsAvailable() {
+        let client = RecordingTextInputClient()
+        // `𣍐` is a UTF-16 surrogate pair (length 2).
+        client.documentTextForReads = "𣍐"
+        client.selectedRangeToReturn = NSRange(location: 2, length: 0)
+        let before = TaigiInputController.probeHostCursor(in: client, armedAt: nil, isComposing: false)
+        XCTAssertEqual(before.availability, .available)
+        XCTAssertEqual(before.charBefore, "𣍐")
+        XCTAssertEqual(before.charAfter, "")
+        XCTAssertTrue(before.canDeleteSurrounding)
+
+        // Caret before `𣍐` (BOF): `charBefore == ""`, `canDeleteSurrounding == false`, `charAfter == "𣍐"`.
+        client.selectedRangeToReturn = NSRange(location: 0, length: 0)
+        let after = TaigiInputController.probeHostCursor(in: client, armedAt: nil, isComposing: false)
+        XCTAssertEqual(after.availability, .available)
+        XCTAssertEqual(after.charBefore, "")
+        XCTAssertEqual(after.charAfter, "𣍐")
+        XCTAssertFalse(after.canDeleteSurrounding)
+    }
+
+    func testHanLoLookBehind_charAfterSuppression_romanSpaceHanjiSwallow_andBracketSpace() throws {
+        // Han-Lo look-behind: `𣍐|` + `gua2` + ⇧Return → `" guá"` + trailing space.
+        let hanLoSession = try makeSession {
+            $0.isAutoSpaceEnabled = true
+            $0.isHanLoAutoSpaceEnabled = true
+        }
+        hanLoSession.client.documentTextForReads = "𣍐"
+        hanLoSession.client.selectedRangeToReturn = NSRange(location: 2, length: 0)
+        for ch in "gua2".map(String.init) {
+            _ = try hanLoSession.controller.handle(TestFixtures.keyDownEvent(characters: ch), client: hanLoSession.client)
+        }
+        hanLoSession.client.clearWrites()
+        _ = try hanLoSession.controller.handle(TestFixtures.keyDownEvent(characters: "\r", modifiers: .shift), client: hanLoSession.client)
+        XCTAssertEqual(hanLoSession.client.insertedTexts, [" guá", " "])
+
+        // `char_after` suppression: `|,` suppresses trailing space.
+        let afterSession = try makeSession {
+            $0.isAutoSpaceEnabled = true
+        }
+        afterSession.client.documentTextForReads = ","
+        afterSession.client.selectedRangeToReturn = NSRange(location: 0, length: 0)
+        for ch in "gua2".map(String.init) {
+            _ = try afterSession.controller.handle(TestFixtures.keyDownEvent(characters: ch), client: afterSession.client)
+        }
+        afterSession.client.clearWrites()
+        _ = try afterSession.controller.handle(TestFixtures.keyDownEvent(characters: "\r", modifiers: .shift), client: afterSession.client)
+        XCTAssertEqual(afterSession.client.insertedTexts, ["guá"])
+
+        // RomanSpace + Hanji swallow: Han-Lo OFF swallows preceding space; Han-Lo ON keeps it.
+        for hanLoOn in [false, true] {
+            let session = try makeSession {
+                $0.isAutoSpaceEnabled = true
+                $0.isHanLoAutoSpaceEnabled = hanLoOn
+            }
+            UserDefaults.standard.set(true, forKey: SettingsStore.Keys.isHanjiFirst.name)
+            session.client.caretRects[2] = CGRect(x: 120, y: 400, width: 1, height: 18)
+            session.client.documentTextForReads = ""
+            session.client.selectedRangeToReturn = NSRange(location: 0, length: 0)
+            for ch in "gua2".map(String.init) {
+                _ = try session.controller.handle(TestFixtures.keyDownEvent(characters: ch), client: session.client)
+            }
+            _ = try session.controller.handle(TestFixtures.keyDownEvent(characters: "\r", modifiers: .shift), client: session.client)
+            session.client.clearWrites()
+            for ch in "gua".map(String.init) {
+                _ = try session.controller.handle(TestFixtures.keyDownEvent(characters: ch), client: session.client)
+            }
+            // Select 我 (`gua` -> first Hanji cell when literal is on is index 1).
+            try session.walk(to: "我")
+            _ = try session.controller.handle(TestFixtures.keyDownEvent(characters: "\r"), client: session.client)
+            let expectedDoc = hanLoOn ? "guá 我" : "guá我"
+            XCTAssertEqual(session.client.documentTextForReads, expectedDoc, "hanLoOn=\(hanLoOn)")
+            UserDefaults.standard.set(false, forKey: SettingsStore.Keys.isHanjiFirst.name)
+        }
+
+        // BracketSpace never swallows before Hanji even with Han-Lo OFF.
+        let bracketsSession = try makeSession {
+            $0.isAutoSpaceEnabled = false
+            $0.userDefaults.set(true, forKey: SettingsStore.Keys.isOutputBothScripts.name)
+        }
+        UserDefaults.standard.set(true, forKey: SettingsStore.Keys.isHanjiFirst.name)
+        bracketsSession.client.caretRects[2] = CGRect(x: 120, y: 400, width: 1, height: 18)
+        bracketsSession.client.documentTextForReads = ""
+        bracketsSession.client.selectedRangeToReturn = NSRange(location: 0, length: 0)
+        for ch in "gua".map(String.init) {
+            _ = try bracketsSession.controller.handle(TestFixtures.keyDownEvent(characters: ch), client: bracketsSession.client)
+        }
+        try bracketsSession.walk(to: "我")
+        _ = try bracketsSession.controller.handle(TestFixtures.keyDownEvent(characters: "\r"), client: bracketsSession.client)
+        for ch in "gua".map(String.init) {
+            _ = try bracketsSession.controller.handle(TestFixtures.keyDownEvent(characters: ch), client: bracketsSession.client)
+        }
+        try bracketsSession.walk(to: "我")
+        _ = try bracketsSession.controller.handle(TestFixtures.keyDownEvent(characters: "\r"), client: bracketsSession.client)
+        XCTAssertEqual(bracketsSession.client.documentTextForReads, "我 (guá) 我 (guá) ")
+        UserDefaults.standard.set(false, forKey: SettingsStore.Keys.isHanjiFirst.name)
+    }
+
+    private func makeChromiumTelexHanLoSession(
+        staleMarkedRange: Bool,
+        hanLoAutoSpaceEnabled: Bool = true,
+        documentText: String = "",
+    ) throws -> Session {
+        UserDefaults.standard.set(true, forKey: SettingsStore.Keys.isHanjiFirst.name)
+        UserDefaults.standard.set(false, forKey: SettingsStore.Keys.isLiteralRomanCandidateEnabled.name)
+        UserDefaults.standard.set("|0020", forKey: "composingShortcut.confirmHighlighted")
+        UserDefaults.standard.set("|000D", forKey: "composingShortcut.commitAlternateScript")
+        UserDefaults.standard.set("s|000D", forKey: "composingShortcut.commitLiteral")
+        let session = try makeDocumentSession {
+            $0.isAutoSpaceEnabled = true
+            $0.isHanLoAutoSpaceEnabled = hanLoAutoSpaceEnabled
+            $0.userDefaults.set(true, forKey: SettingsStore.Keys.isHanLoMixedEnabled.name)
+            $0.userDefaults.set(ToneInputScheme.telex.rawValue, forKey: SettingsStore.Keys.toneInputScheme.name)
+        }
+        session.client.staleMarkedRangeAfterInsert = staleMarkedRange
+        session.client.documentTextForReads = documentText
+        session.client.selectedRangeToReturn = NSRange(location: (documentText as NSString).length, length: 0)
+        return session
+    }
+
+    func testChromiumStaleMarkedRangeOnWord2_commitsEWithTrailingSpaceAndSwapsPunctuation() throws {
+        let session = try makeChromiumTelexHanLoSession(staleMarkedRange: true)
+        // Word 1: commit "我", then pass through an explicit space -> "我 ".
+        try session.type("guav")
+        try session.walk(to: "我")
+        _ = try session.controller.handle(TestFixtures.keyDownEvent(characters: " "), client: session.client)
+        XCTAssertFalse(try session.controller.handle(TestFixtures.keyDownEvent(characters: " "), client: session.client))
+        session.client.documentTextForReads = "我 "
+        session.client.selectedRangeToReturn = NSRange(location: 2, length: 0)
+        XCTAssertEqual(session.client.documentTextForReads, "我 ")
+
+        // Word 2: type "ed" (Telex tone 5 -> "ê"). Chromium leaves markedRange()
+        // pinned at location 0 ({0, 1}), right over "我", with " " at index 1.
+        try session.type("ed")
+        XCTAssertEqual(session.client.markedRange(), NSRange(location: 0, length: 1))
+        XCTAssertEqual(session.client.selectedRange(), NSRange(location: 3, length: 0))
+
+        session.client.clearWrites()
+        try session.walk(to: "ê")
+        _ = try session.controller.handle(TestFixtures.keyDownEvent(characters: " "), client: session.client)
+        XCTAssertEqual(session.client.insertedTexts, ["ê", " "])
+        XCTAssertEqual(session.client.documentTextForReads, "我 ê ")
+
+        // Armed swap must use the reconciled caret (offset 4), not stale offset 1.
+        // Hanji-first side-by-side maps `?` to full-width `？` (no trailing space).
+        let swapped = try session.controller.handle(TestFixtures.keyDownEvent(characters: "?"), client: session.client)
+        XCTAssertTrue(swapped)
+        XCTAssertEqual(session.client.documentTextForReads, "我 ê？")
+    }
+
+    func testChromiumStaleMarkedRangeAndStuckSelection_fallsBackToUnavailableAndAppendsSpace() throws {
+        let session = try makeChromiumTelexHanLoSession(staleMarkedRange: true)
+        try session.type("guav")
+        try session.walk(to: "我")
+        _ = try session.controller.handle(TestFixtures.keyDownEvent(characters: " "), client: session.client)
+        XCTAssertFalse(try session.controller.handle(TestFixtures.keyDownEvent(characters: " "), client: session.client))
+        session.client.documentTextForReads = "我 "
+        session.client.selectedRangeToReturn = NSRange(location: 2, length: 0)
+        try session.type("ed")
+        // Simulate fast-typing race where both markedRange() ({0, 1}) and
+        // selectedRange() ({1, 0}) are still stuck on Word 1 ("我").
+        session.client.selectedRangeToReturn = NSRange(location: 1, length: 0)
+        let probe = TaigiInputController.probeHostCursor(
+            in: session.client,
+            armedAt: nil,
+            isComposing: true,
+            expectedMarkedText: "ê",
+            expectedCaretUTF16: 1,
+        )
+        XCTAssertEqual(probe.availability, .unavailable)
+
+        session.client.clearWrites()
+        try session.walk(to: "ê")
+        _ = try session.controller.handle(TestFixtures.keyDownEvent(characters: " "), client: session.client)
+        XCTAssertEqual(session.client.insertedTexts, ["ê", " "])
+        XCTAssertEqual(session.client.documentTextForReads, "我 ê ")
+    }
+
+    func testTrailingNewlineBeforeCaret_doesNotSuppressAutoSpace() throws {
+        // Blink contenteditable editors expose a trailing '\n' immediately after the caret.
+        do {
+            let session = try makeChromiumTelexHanLoSession(staleMarkedRange: false, documentText: "\n")
+            session.client.selectedRangeToReturn = NSRange(location: 0, length: 0)
+            try session.type("ed")
+            session.client.clearWrites()
+            try session.walk(to: "ê")
+            _ = try session.controller.handle(TestFixtures.keyDownEvent(characters: " "), client: session.client)
+            XCTAssertEqual(session.client.insertedTexts, ["ê", " "])
+            XCTAssertEqual(session.client.documentTextForReads, "ê \n")
+        }
+
+        // Multi-line field: Hanji before caret, '\n' after caret.
+        do {
+            let session = try makeChromiumTelexHanLoSession(staleMarkedRange: false, documentText: "我\nnext")
+            session.client.selectedRangeToReturn = NSRange(location: 1, length: 0)
+            try session.type("ed")
+            session.client.clearWrites()
+            try session.walk(to: "ê")
+            _ = try session.controller.handle(TestFixtures.keyDownEvent(characters: " "), client: session.client)
+            XCTAssertEqual(session.client.insertedTexts, [" ê", " "])
+            XCTAssertEqual(session.client.documentTextForReads, "我 ê \nnext")
+        }
+    }
+
+    func testFastTelexToneCommitWithLaggingAvailableText_armsAutoSpace() throws {
+        let session = try makeChromiumTelexHanLoSession(staleMarkedRange: true, hanLoAutoSpaceEnabled: false)
+        try session.type("ed")
+        // Chromium `setMarkedText:` does not update `_availableText`, so fast
+        // Telex `e` -> `ê` + Space still reads `"e"` from `attributedSubstring`.
+        session.client.availableTextLagOverride = "e"
+        try session.walk(to: "ê")
+        _ = try session.controller.handle(TestFixtures.keyDownEvent(characters: " "), client: session.client)
+        XCTAssertEqual(session.client.documentTextForReads, "ê ")
+        XCTAssertEqual(session.controller.armedAutoSpaceCaret, 2)
+
+        session.client.availableTextLagOverride = nil
+        try session.type("gua")
+        try session.walk(to: "我")
+        _ = try session.controller.handle(TestFixtures.keyDownEvent(characters: " "), client: session.client)
+        XCTAssertEqual(session.client.documentTextForReads, "ê我")
+    }
+
+    func testChromiumStaleMarkedAndSelectionOnWord2_recoversViaArmedCaretAndSwallowsHanji() throws {
+        let session = try makeChromiumTelexHanLoSession(staleMarkedRange: true, hanLoAutoSpaceEnabled: false)
+        session.client.staleSelectionMatchesMarkedRange = true
+        try session.type("ed")
+        try session.walk(to: "ê")
+        _ = try session.controller.handle(TestFixtures.keyDownEvent(characters: " "), client: session.client)
+        XCTAssertEqual(session.client.documentTextForReads, "ê ")
+        XCTAssertEqual(session.controller.armedAutoSpaceCaret, 2)
+
+        // Word 2: both markedRange() ({0, 3}) and selectedRange() ({3, 0}) are
+        // pinned at Word 1's offset by Chromium's `setMarkedText:`.
+        try session.type("gua")
+        XCTAssertEqual(session.client.markedRange(), NSRange(location: 0, length: 3))
+        XCTAssertEqual(session.client.selectedRange(), NSRange(location: 3, length: 0))
+
+        try session.walk(to: "我")
+        _ = try session.controller.handle(TestFixtures.keyDownEvent(characters: " "), client: session.client)
+        XCTAssertEqual(session.client.documentTextForReads, "ê我")
+    }
+
+    func testComposingSwallowAfterClearMarkedText_defersReplacementUntilAfterKeyDown() throws {
+        // Run leading-hyphen under `setUp()`'s standard defaults before
+        // `makeChromiumTelexHanLoSession` switches `.standard` to Telex / Hanji-first.
+        do {
+            var queued: [@MainActor () -> Void] = []
+            let session = try leadingHyphenSession(firstWord: "tsiah8")
+            session.controller.scheduleAfterClearMarkedText = { queued.append($0) }
+            for ch in "--ah".map(String.init) {
+                _ = try session.controller.handle(TestFixtures.keyDownEvent(characters: ch), client: session.client)
+            }
+            session.client.clearWrites()
+            _ = try session.controller.handle(TestFixtures.keyDownEvent(characters: "\r", modifiers: .shift), client: session.client)
+            XCTAssertEqual(session.client.writes, [.setMarkedText("", selectionLocation: 0)])
+            XCTAssertTrue(session.client.insertedTexts.isEmpty)
+            XCTAssertEqual(queued.count, 1)
+
+            queued.removeFirst()()
+            XCTAssertEqual(session.client.insertedTexts, ["--ah "])
+            XCTAssertEqual(session.client.documentTextForReads, "tsia̍h--ah ")
+
+            let swapped = try session.controller.handle(TestFixtures.keyDownEvent(characters: "."), client: session.client)
+            XCTAssertTrue(swapped)
+            XCTAssertEqual(session.client.documentTextForReads, "tsia̍h--ah. ")
+        }
+
+        // `"ê "` + `"我"` (Telex, Hanji-first, Han-Lo OFF).
+        do {
+            var queued: [@MainActor () -> Void] = []
+            let session = try makeChromiumTelexHanLoSession(staleMarkedRange: false, hanLoAutoSpaceEnabled: false)
+            session.controller.scheduleAfterClearMarkedText = { queued.append($0) }
+            try session.type("ed")
+            try session.walk(to: "ê")
+            _ = try session.controller.handle(TestFixtures.keyDownEvent(characters: " "), client: session.client)
+            XCTAssertEqual(session.client.documentTextForReads, "ê ")
+
+            try session.type("gua")
+            session.client.clearWrites()
+            try session.walk(to: "我")
+            _ = try session.controller.handle(TestFixtures.keyDownEvent(characters: " "), client: session.client)
+            XCTAssertEqual(session.client.writes, [.setMarkedText("", selectionLocation: 0)])
+            XCTAssertTrue(session.client.insertedTexts.isEmpty)
+            XCTAssertEqual(queued.count, 1)
+
+            queued.removeFirst()()
+            XCTAssertEqual(session.client.insertedTexts, ["我"])
+            XCTAssertEqual(session.client.insertReplacementRanges.last, NSRange(location: 1, length: 1))
+            XCTAssertEqual(session.client.documentTextForReads, "ê我")
+        }
+    }
+
+    func testPendingSwallowCommit_flushesOnFastNextKeyAndTeardownWithoutDoubleInsert() throws {
+        // Fast next key flushes once in order; late timer closure is a no-op.
+        do {
+            var queued: [@MainActor () -> Void] = []
+            let session = try makeChromiumTelexHanLoSession(staleMarkedRange: false, hanLoAutoSpaceEnabled: false)
+            session.controller.scheduleAfterClearMarkedText = { queued.append($0) }
+            try session.type("ed")
+            try session.walk(to: "ê")
+            _ = try session.controller.handle(TestFixtures.keyDownEvent(characters: " "), client: session.client)
+            try session.type("gua")
+            session.client.clearWrites()
+            try session.walk(to: "我")
+            _ = try session.controller.handle(TestFixtures.keyDownEvent(characters: " "), client: session.client)
+            XCTAssertEqual(queued.count, 1)
+
+            // Next key arrives before the 15ms timer fires.
+            _ = try session.controller.handle(TestFixtures.keyDownEvent(characters: "a"), client: session.client)
+            XCTAssertEqual(session.client.insertedTexts, ["我"])
+            XCTAssertEqual(session.client.documentTextForReads, "ê我a")
+
+            queued.removeFirst()()
+            XCTAssertEqual(session.client.insertedTexts, ["我"])
+            XCTAssertEqual(session.client.documentTextForReads, "ê我a")
+        }
+
+        // Teardown (`deactivateServer`) flushes once before invalidating tenure.
+        do {
+            var queued: [@MainActor () -> Void] = []
+            let session = try makeChromiumTelexHanLoSession(staleMarkedRange: false, hanLoAutoSpaceEnabled: false)
+            session.controller.scheduleAfterClearMarkedText = { queued.append($0) }
+            try session.type("ed")
+            try session.walk(to: "ê")
+            _ = try session.controller.handle(TestFixtures.keyDownEvent(characters: " "), client: session.client)
+            try session.type("gua")
+            session.client.clearWrites()
+            try session.walk(to: "我")
+            _ = try session.controller.handle(TestFixtures.keyDownEvent(characters: " "), client: session.client)
+            XCTAssertEqual(queued.count, 1)
+
+            session.controller.deactivateServer(session.client)
+            XCTAssertEqual(session.client.insertedTexts, ["我"])
+            XCTAssertEqual(session.client.documentTextForReads, "ê我")
+
+            queued.removeFirst()()
+            XCTAssertEqual(session.client.insertedTexts, ["我"])
+            XCTAssertEqual(session.client.documentTextForReads, "ê我")
+        }
     }
 }

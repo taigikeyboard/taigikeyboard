@@ -112,6 +112,45 @@ public nonisolated enum Taigi_DesktopShell_SettingKind: SwiftProtobuf.Enum, Swif
 
 }
 
+/// Availability of surrounding-text probes supplied by the macOS host.
+public nonisolated enum Taigi_DesktopShell_HostContextAvailability: SwiftProtobuf.Enum, Swift.CaseIterable {
+  public typealias RawValue = Int
+  case hostContextUnspecified // = 0
+  case hostContextAvailable // = 1
+  case hostContextUnavailable // = 2
+  case UNRECOGNIZED(Int)
+
+  public init() {
+    self = .hostContextUnspecified
+  }
+
+  public init?(rawValue: Int) {
+    switch rawValue {
+    case 0: self = .hostContextUnspecified
+    case 1: self = .hostContextAvailable
+    case 2: self = .hostContextUnavailable
+    default: self = .UNRECOGNIZED(rawValue)
+    }
+  }
+
+  public var rawValue: Int {
+    switch self {
+    case .hostContextUnspecified: return 0
+    case .hostContextAvailable: return 1
+    case .hostContextUnavailable: return 2
+    case .UNRECOGNIZED(let i): return i
+    }
+  }
+
+  // The compiler won't synthesize support with the UNRECOGNIZED case.
+  public static let allCases: [Taigi_DesktopShell_HostContextAvailability] = [
+    .hostContextUnspecified,
+    .hostContextAvailable,
+    .hostContextUnavailable,
+  ]
+
+}
+
 public nonisolated enum Taigi_DesktopShell_CandidateNavigation: SwiftProtobuf.Enum, Swift.CaseIterable {
   public typealias RawValue = Int
   case unspecified // = 0
@@ -1457,6 +1496,27 @@ public nonisolated struct Taigi_DesktopShell_KeyEvent: Sendable {
   fileprivate var _specialKey: UInt32? = nil
 }
 
+/// 1-character host cursor snapshot around the caret (auto-space FSM).
+public nonisolated struct Taigi_DesktopShell_HostCursorContext: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var availability: Taigi_DesktopShell_HostContextAvailability = .hostContextUnspecified
+
+  public var caretMatchesArm: Bool = false
+
+  public var charBefore: String = String()
+
+  public var charAfter: String = String()
+
+  public var canDeleteSurrounding: Bool = false
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
 /// What only the candidate window and the client know, asked before the
 /// request is sent.
 public nonisolated struct Taigi_DesktopShell_PanelState: Sendable {
@@ -1482,15 +1542,22 @@ public nonisolated struct Taigi_DesktopShell_PanelState: Sendable {
   /// here addresses none.
   public var slotIndices: Dictionary<UInt32,UInt32> = [:]
 
-  /// The auto space the last commit left can be swapped now (armed, caret
-  /// where the space left it, the space still before it).
-  public var swapAvailable: Bool = false
+  /// 1-character host cursor snapshot around the caret (auto-space FSM).
+  public var hostCursor: Taigi_DesktopShell_HostCursorContext {
+    get {_hostCursor ?? Taigi_DesktopShell_HostCursorContext()}
+    set {_hostCursor = newValue}
+  }
+  /// Returns true if `hostCursor` has been explicitly set.
+  public var hasHostCursor: Bool {self._hostCursor != nil}
+  /// Clears the value of `hostCursor`. Subsequent reads from it will return its default value.
+  public mutating func clearHostCursor() {self._hostCursor = nil}
 
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
 
   fileprivate var _selectedIndex: UInt32? = nil
+  fileprivate var _hostCursor: Taigi_DesktopShell_HostCursorContext? = nil
 }
 
 public nonisolated struct Taigi_DesktopShell_SessionReply: Sendable {
@@ -2320,7 +2387,7 @@ public nonisolated struct Taigi_DesktopShell_PassThroughSwapReply: Sendable {
 /// Whether a symbol picked from the symbol picker would take the place of an
 /// armed auto space, read under the settings snapshot this request must carry
 /// (`symbol_may_swap`): what Swift asks before it makes the swap's client
-/// checks for an InsertSymbol request's `PanelState.swap_available`.
+/// checks for an InsertSymbol request's `PanelState.host_cursor`.
 /// Refused without a symbol or a snapshot.
 public nonisolated struct Taigi_DesktopShell_SymbolSwapRequest: Sendable {
   // SwiftProtobuf.Message conformance is added in an extension below. See the
@@ -3308,6 +3375,10 @@ nonisolated extension Taigi_DesktopShell_ErrorCode: SwiftProtobuf._ProtoNameProv
 
 nonisolated extension Taigi_DesktopShell_SettingKind: SwiftProtobuf._ProtoNameProviding {
   public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0SETTING_KIND_UNSPECIFIED\0\u{1}SETTING_KIND_BOOLEAN\0\u{1}SETTING_KIND_TEXT\0")
+}
+
+nonisolated extension Taigi_DesktopShell_HostContextAvailability: SwiftProtobuf._ProtoNameProviding {
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0HOST_CONTEXT_UNSPECIFIED\0\u{1}HOST_CONTEXT_AVAILABLE\0\u{1}HOST_CONTEXT_UNAVAILABLE\0")
 }
 
 nonisolated extension Taigi_DesktopShell_CandidateNavigation: SwiftProtobuf._ProtoNameProviding {
@@ -4962,9 +5033,59 @@ nonisolated extension Taigi_DesktopShell_KeyEvent: SwiftProtobuf.Message, SwiftP
   }
 }
 
+nonisolated extension Taigi_DesktopShell_HostCursorContext: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".HostCursorContext"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}availability\0\u{3}caret_matches_arm\0\u{3}char_before\0\u{3}char_after\0\u{3}can_delete_surrounding\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularEnumField(value: &self.availability) }()
+      case 2: try { try decoder.decodeSingularBoolField(value: &self.caretMatchesArm) }()
+      case 3: try { try decoder.decodeSingularStringField(value: &self.charBefore) }()
+      case 4: try { try decoder.decodeSingularStringField(value: &self.charAfter) }()
+      case 5: try { try decoder.decodeSingularBoolField(value: &self.canDeleteSurrounding) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if self.availability != .hostContextUnspecified {
+      try visitor.visitSingularEnumField(value: self.availability, fieldNumber: 1)
+    }
+    if self.caretMatchesArm != false {
+      try visitor.visitSingularBoolField(value: self.caretMatchesArm, fieldNumber: 2)
+    }
+    if !self.charBefore.isEmpty {
+      try visitor.visitSingularStringField(value: self.charBefore, fieldNumber: 3)
+    }
+    if !self.charAfter.isEmpty {
+      try visitor.visitSingularStringField(value: self.charAfter, fieldNumber: 4)
+    }
+    if self.canDeleteSurrounding != false {
+      try visitor.visitSingularBoolField(value: self.canDeleteSurrounding, fieldNumber: 5)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Taigi_DesktopShell_HostCursorContext, rhs: Taigi_DesktopShell_HostCursorContext) -> Bool {
+    if lhs.availability != rhs.availability {return false}
+    if lhs.caretMatchesArm != rhs.caretMatchesArm {return false}
+    if lhs.charBefore != rhs.charBefore {return false}
+    if lhs.charAfter != rhs.charAfter {return false}
+    if lhs.canDeleteSurrounding != rhs.canDeleteSurrounding {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
 nonisolated extension Taigi_DesktopShell_PanelState: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".PanelState"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}is_list_on_screen\0\u{3}selected_index\0\u{3}slot_indices\0\u{3}swap_available\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}is_list_on_screen\0\u{3}selected_index\0\u{3}slot_indices\0\u{4}\u{2}host_cursor\0\u{b}swap_available\0\u{c}\u{4}\u{1}")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -4975,7 +5096,7 @@ nonisolated extension Taigi_DesktopShell_PanelState: SwiftProtobuf.Message, Swif
       case 1: try { try decoder.decodeSingularBoolField(value: &self.isListOnScreen) }()
       case 2: try { try decoder.decodeSingularUInt32Field(value: &self._selectedIndex) }()
       case 3: try { try decoder.decodeMapField(fieldType: SwiftProtobuf._ProtobufMap<SwiftProtobuf.ProtobufUInt32,SwiftProtobuf.ProtobufUInt32>.self, value: &self.slotIndices) }()
-      case 4: try { try decoder.decodeSingularBoolField(value: &self.swapAvailable) }()
+      case 5: try { try decoder.decodeSingularMessageField(value: &self._hostCursor) }()
       default: break
       }
     }
@@ -4995,9 +5116,9 @@ nonisolated extension Taigi_DesktopShell_PanelState: SwiftProtobuf.Message, Swif
     if !self.slotIndices.isEmpty {
       try visitor.visitMapField(fieldType: SwiftProtobuf._ProtobufMap<SwiftProtobuf.ProtobufUInt32,SwiftProtobuf.ProtobufUInt32>.self, value: self.slotIndices, fieldNumber: 3)
     }
-    if self.swapAvailable != false {
-      try visitor.visitSingularBoolField(value: self.swapAvailable, fieldNumber: 4)
-    }
+    try { if let v = self._hostCursor {
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 5)
+    } }()
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -5005,7 +5126,7 @@ nonisolated extension Taigi_DesktopShell_PanelState: SwiftProtobuf.Message, Swif
     if lhs.isListOnScreen != rhs.isListOnScreen {return false}
     if lhs._selectedIndex != rhs._selectedIndex {return false}
     if lhs.slotIndices != rhs.slotIndices {return false}
-    if lhs.swapAvailable != rhs.swapAvailable {return false}
+    if lhs._hostCursor != rhs._hostCursor {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
