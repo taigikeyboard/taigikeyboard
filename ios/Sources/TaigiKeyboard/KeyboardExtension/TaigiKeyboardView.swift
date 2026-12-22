@@ -35,6 +35,8 @@ struct TaigiKeyboardView: View {
     var isSplit: Bool
     /// The callout's Split tap (`KeyboardViewController.toggleSplitKeyboard()`).
     let onToggleSplitKeyboard: () -> Void
+    /// The GoodTaigi grid's held emoji key (`advanceToNextInputMode()`); nothing in the theme preview.
+    let onNextKeyboard: () -> Void
 
     @StateObject private var expandState = CandidateExpandState()
     @AppStorage("goodTaigi", store: SharedSettings.sharedUserDefaults) private var goodTaigi = false
@@ -68,6 +70,7 @@ struct TaigiKeyboardView: View {
         canOfferSplit: Bool = false,
         isSplit: Bool = false,
         onToggleSplitKeyboard: @escaping () -> Void = {},
+        onNextKeyboard: @escaping () -> Void = {},
     ) {
         self.settings = settings
         self.services = services
@@ -87,6 +90,7 @@ struct TaigiKeyboardView: View {
         self.canOfferSplit = canOfferSplit
         self.isSplit = isSplit
         self.onToggleSplitKeyboard = onToggleSplitKeyboard
+        self.onNextKeyboard = onNextKeyboard
         _currentInputMode = State(initialValue: settings.inputMode)
     }
 

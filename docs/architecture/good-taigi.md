@@ -14,6 +14,7 @@ Home provides a quick guide. The keys follow the selected keyboard theme and the
 - Tap 斷 to insert a hyphen after the shortest complete syllable of the pending tail. Try tithauhongenalai → ti-thauhongenalai → ti-tha-uhongenalai and undo both boundaries with Backspace. Move the caret before deleting to get ordinary editing instead. Check a partial pick, a tone shortcut and rapid repeat of tīng-khok. The split action carries the untouched suffix for the host to step across.
 - A literal suffix (a shortcut flick with a space, a digit flick) commits the word and shows no next-word row, as after Space.
 - Holding Delete deletes again and again, at the pace of the other layouts on each platform. Each step undoes one group while there are any, then one character.
+- On iOS, holding the emoji key for half a second commits the composition and switches to the next keyboard. The globe in the toolbar stays the visible way to switch. Android has no such hold.
 - Punctuation takes the width the other layouts use (`isFullWidthPunctuation`): it follows 漢 / lô, is always full under TPS and always half under Romanization Only.
 - The existing candidate pipeline owns lookup, spelling display, sources and ranking. No extra dictionary, fuzzy ranking, training corpus or network service ships with this keyboard.
 

@@ -19,9 +19,10 @@ struct GoodTaigiGrid: View {
     @State private var caretFromEnd = 0
     @State private var tracking = false
     @State private var holdTimer: Task<Void, Never>?
-    @State private var deleteRepeat: Task<Void, Never>?
-    /// The held Delete has already deleted, so its release deletes nothing more.
-    @State private var hasRepeatedDelete = false
+    /// The hold of Delete or of the emoji key.
+    @State private var keyHold: Task<Void, Never>?
+    /// The held key has already acted, so its release does nothing more.
+    @State private var hasActedOnHold = false
     @AppStorage("gridDigits", store: SharedSettings.sharedUserDefaults) private var digits = false
     @AppStorage("gridWheel", store: SharedSettings.sharedUserDefaults) private var wheel = true
     @AppStorage("gridToneRing", store: SharedSettings.sharedUserDefaults) private var toneRing = false
@@ -223,8 +224,8 @@ struct GoodTaigiGrid: View {
         pageTurn = nil
         holdTimer?.cancel()
         holdTimer = nil
-        deleteRepeat?.cancel()
-        deleteRepeat = nil
+        keyHold?.cancel()
+        keyHold = nil
         tracking = false
         touching = false
         stroke = nil
@@ -264,21 +265,34 @@ struct GoodTaigiGrid: View {
     /// Deletes again and again while Delete is held, at KeyboardKit's own pace
     /// (`GestureButtonDefaults.repeatDelay`, `GestureButtonTimer`), as on the other layouts.
     private func startDeleteRepeat() {
-        hasRepeatedDelete = false
-        deleteRepeat?.cancel()
+        keyHold?.cancel()
         let generation = parent.composingManager.currentGeneration
         var delete = Taigi_Engine_GoodTaigiResult()
         delete.action = "delete"
-        deleteRepeat = Task { @MainActor in
+        keyHold = Task { @MainActor in
             var delay: UInt64 = 500_000_000
             while true {
                 do { try await Task.sleep(nanoseconds: delay) } catch { return }
                 // The generation changes with the input field: a hold never deletes in the next one.
                 guard !Task.isCancelled, parent.composingManager.currentGeneration == generation else { return }
-                hasRepeatedDelete = true
+                hasActedOnHold = true
                 apply(delete)
                 delay = 100_000_000
             }
+        }
+    }
+
+    /// Switches to the next keyboard once the emoji key is held: the grid has no globe key. A finger
+    /// that has moved off the tap is no hold.
+    private func startKeyboardSwitch() {
+        keyHold?.cancel()
+        keyHold = Task { @MainActor in
+            do { try await Task.sleep(nanoseconds: 500_000_000) } catch { return }
+            guard !Task.isCancelled, let path = stroke?.path, path.suffix(3).dropLast().allSatisfy({ abs($0) < 18 }) else { return }
+            hasActedOnHold = true
+            // As before a script switch: leaving the keyboard resets the composition.
+            (parent.services.actionHandler as? ActionHandler)?.commitCompositionForSpaceFlick()
+            parent.onNextKeyboard()
         }
     }
 
@@ -371,8 +385,11 @@ struct GoodTaigiGrid: View {
                 s.previous = endpoint
             }
             stroke = s
+            hasActedOnHold = false
             if k == 4 {
                 startDeleteRepeat()
+            } else if k == 15 {
+                startKeyboardSwitch()
             }
         }
         guard var s = stroke else { return }
@@ -455,7 +472,7 @@ struct GoodTaigiGrid: View {
             resetContact()
             last = value.time
             landing = index(value.location)
-            guard raw == s.raw, !hasRepeatedDelete || s.key != 4 else { return }
+            guard raw == s.raw, !hasActedOnHold else { return }
             let digit = s.key == 5 && s.digits && result.endpoint == "@double"
             let mark = page == .taigi && s.key == 18 && s.previous != "@mark" && s.marks.dropFirst(9).contains(where: { !$0.isEmpty })
             if digit || mark,
