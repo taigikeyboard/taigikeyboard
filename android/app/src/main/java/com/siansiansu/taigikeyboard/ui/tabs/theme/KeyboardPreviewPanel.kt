@@ -39,6 +39,8 @@ import com.siansiansu.taigikeyboard.ime.popup.NoOpPopupHost
 import com.siansiansu.taigikeyboard.ime.settings.PrefHelper
 import com.siansiansu.taigikeyboard.ime.text.key.KeyData
 import com.siansiansu.taigikeyboard.ime.text.key.KeyVariation
+import com.siansiansu.taigikeyboard.ime.text.keyboard.GoodTaigiKeys
+import com.siansiansu.taigikeyboard.ime.text.keyboard.GridSettings
 import com.siansiansu.taigikeyboard.ime.text.keyboard.KeyBounds
 import com.siansiansu.taigikeyboard.ime.text.keyboard.KeyDimensionsInput
 import com.siansiansu.taigikeyboard.ime.text.keyboard.KeyEventDispatcher
@@ -48,7 +50,9 @@ import com.siansiansu.taigikeyboard.ime.text.keyboard.KeyboardLayout
 import com.siansiansu.taigikeyboard.ime.text.keyboard.KeyboardLayoutData
 import com.siansiansu.taigikeyboard.ime.text.keyboard.KeyboardLayoutSolver
 import com.siansiansu.taigikeyboard.ime.text.keyboard.KeyboardMode
+import com.siansiansu.taigikeyboard.ime.text.keyboard.goodTaigiGridHeight
 import com.siansiansu.taigikeyboard.ime.text.keyboard.isLandscape
+import com.siansiansu.taigikeyboard.ime.text.keyboard.showsGoodTaigiGrid
 import com.siansiansu.taigikeyboard.ime.text.layout.LayoutManager
 import com.siansiansu.taigikeyboard.ime.theme.KeyboardColorSettings
 import com.siansiansu.taigikeyboard.ime.theme.ThemeAppearance
@@ -133,6 +137,7 @@ fun KeyboardPreviewPanel(
             isComposing = false,
             // The shipped state: hanji-first, full-width, 文/A unlit.
             isFullWidthPunctuation = true,
+            isScriptToggleAvailable = prefs.candidateDisplayMode.allowsSwapToggle && previewInputMode != "tps",
             imeOptions = EditorInfo.IME_ACTION_NONE,
             confirmKeyLabel = KeyboardAppearance.confirmKeyLabel(previewInputMode, true),
             colorSettings = colorSettings,
@@ -164,16 +169,29 @@ fun KeyboardPreviewPanel(
                 ),
             )
             val coordinator = remember { KeyTouchCoordinator(NoOpPopupHost, NoOpKeyEventDispatcher) }
+            val grid by remember(prefs) { prefs.observeGoodTaigi() }.collectAsState(initial = prefs.goodTaigi)
             CompositionLocalProvider(LocalContext provides themedContext) {
-                KeyboardLayout(
-                    layoutData = layoutData,
-                    keyDimensions = keyDimensions,
-                    appearance = appearance,
-                    keyVariation = KeyVariation.NORMAL,
-                    coordinator = coordinator,
-                    popupHost = NoOpPopupHost,
-                    isPreview = true,
-                )
+                if (showsGoodTaigiGrid(grid, KeyboardMode.CHARACTERS, previewInputMode, isSplit = false)) {
+                    val settings = remember(grid) { GridSettings(grid) }
+                    GoodTaigiKeys(
+                        request = remember(settings, previewInputMode) { settings.request(previewInputMode, raw = "", hanji = true, left = false) },
+                        settings = settings,
+                        appearance = appearance,
+                        dimensions = keyDimensions,
+                        gridHeight = goodTaigiGridHeight(layoutData.rows.size, keyDimensions),
+                        isPreview = true,
+                    )
+                } else {
+                    KeyboardLayout(
+                        layoutData = layoutData,
+                        keyDimensions = keyDimensions,
+                        appearance = appearance,
+                        keyVariation = KeyVariation.NORMAL,
+                        coordinator = coordinator,
+                        popupHost = NoOpPopupHost,
+                        isPreview = true,
+                    )
+                }
             }
         }
     }

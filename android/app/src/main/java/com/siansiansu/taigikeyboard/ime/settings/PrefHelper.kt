@@ -338,8 +338,10 @@ class PrefHelper(
         updateCacheBatchAndPersist(inputModeWrites(script) + Pair(PreferenceKeys.GOOD_TAIGI, ("1" + goodTaigi.drop(1))))
     }
 
-    private fun withoutGrid(writes: Map<Preferences.Key<*>, Any>): Map<Preferences.Key<*>, Any> =
-        if (goodTaigi.startsWith("1")) writes + Pair(PreferenceKeys.GOOD_TAIGI, ("0" + goodTaigi.drop(1))) else writes
+    private fun withoutGrid(writes: Map<Preferences.Key<*>, Any>): Map<Preferences.Key<*>, Any> {
+        if (!goodTaigi.startsWith("1")) return writes
+        return writes + Pair(PreferenceKeys.GOOD_TAIGI, "0" + goodTaigi.drop(1))
+    }
 
     fun observeGoodTaigi(): Flow<String> =
         dataStore.data
@@ -406,6 +408,10 @@ class PrefHelper(
     // (popup, candidate strip) instead of per-site copies of this OR.
     val isTpsLayout: Boolean
         get() = inputMode == "tps" || keyboardLayoutType == "tps"
+
+    /** Whether 文/A could flip anything: not under Romanization Only (always half-width) or TPS (always full-width). */
+    val isScriptToggleAvailable: Boolean
+        get() = candidateDisplayMode.allowsSwapToggle && !isTpsLayout
 
     // Stores the inputMode before switching to TPS, so it can be restored when leaving TPS.
     //

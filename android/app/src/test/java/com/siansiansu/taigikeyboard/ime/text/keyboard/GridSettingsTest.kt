@@ -25,12 +25,12 @@ class GridSettingsTest {
     @Test
     fun independentToneAndWheelBanksKeepLiteralSpaces() {
         val base = GridSettings("11010")
-        assertEquals("0100000", base.extra)
+        assertEquals("0100", base.extra)
         val custom = List(18) { if (it == 9) "@2" else "" }
         val ring = List(9) { if (it == 1) " ê " else "" }
-        val saved = GridSettings(base.encode(extra = "1111212", open = custom, stopped = custom, ring = ring))
+        val saved = GridSettings(base.encode(extra = "1111", open = custom, stopped = custom, ring = ring))
         val edited = GridSettings(saved.save(2, emptyList()))
-        assertEquals("1111212", edited.extra)
+        assertEquals("1111", edited.extra)
         assertTrue(edited.open.isEmpty())
         assertEquals(custom, edited.stopped)
         assertEquals(ring, edited.ring)
@@ -42,5 +42,27 @@ class GridSettingsTest {
         val saved = GridSettings(GridSettings("01010").encode(quick = blank, marks = blank))
         assertEquals(blank, saved.marks)
         assertEquals(blank, saved.quick)
+    }
+
+    // A string saved while the wheel still had a style and two tints (three more digits after the switches).
+    @Test
+    fun removedWheelStyleDigitsLeaveTheOtherSettingsAlone() {
+        val quick = List(18) { if (it == 0) "n" else "" }
+        val open = List(18) { if (it == 9) "@2" else "" }
+        val ring = List(9) { if (it == 1) " ê " else "" }
+
+        fun bank(values: List<String>) = values.joinToString("\u001f")
+        val stored = listOf("11110" + bank(quick), "011", "", "1011234", bank(open), "", bank(ring)).joinToString("\u001e")
+        val read = GridSettings(stored)
+        assertEquals("11110011", read.flags)
+        assertEquals("1011", read.extra)
+        assertEquals(quick, read.quick)
+        assertEquals(open, read.open)
+        assertEquals(ring, read.ring)
+
+        val saved = GridSettings(read.encode())
+        assertEquals(read.flags, saved.flags)
+        assertEquals(read.extra, saved.extra)
+        assertEquals((0..4).map(read::bank), (0..4).map(saved::bank))
     }
 }

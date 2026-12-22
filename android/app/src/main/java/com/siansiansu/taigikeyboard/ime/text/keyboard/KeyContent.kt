@@ -89,7 +89,6 @@ internal fun KeyContent(
     val isFunctionKey = isFunctionKey(data)
     val isSpecial = isFunctionKey || data.code == KeyCode.ENTER
 
-    val shape = remember(cornerRadiusDp) { RoundedCornerShape(cornerRadiusDp.dp) }
     val customFill = if (isSpecial) colors.specialKeyFillColor else colors.normalKeyFillColor
 
     // Background tint resolution mirrors `applyAppearance` +
@@ -104,35 +103,7 @@ internal fun KeyContent(
         customFill = customFill,
     )
 
-    // Drop shadow is drawn BEFORE the background fill so the key face renders on
-    // top of its shadow (per Compose `dropShadow` ordering). Flat/legacy themes
-    // pass intensity 0 -> no shadow node added, keeping the default path identical.
-    val shadowSpec = remember(shadowIntensity) { keyShadowSpec(shadowIntensity) }
-    val backgroundModifier = Modifier
-        .fillMaxSize()
-        .let { base ->
-            if (shadowSpec == null) {
-                base
-            } else {
-                base.dropShadow(shape) {
-                    radius = shadowSpec.radiusDp.dp.toPx()
-                    offset = Offset(0f, shadowSpec.offsetYDp.dp.toPx())
-                    alpha = shadowSpec.alpha
-                    color = Color.Black
-                }
-            }
-        }.background(Color(backgroundArgb), shape)
-    // Border follows the theme keyTextColor role first (falling back to the
-    // adaptive keyFg), so the Outlined outline stays visible on a light-only gradient in
-    // dark mode — same role-first rule the key glyph/label uses (mirrors iOS).
-    val borderColor = colors.keyTextColor?.let { Color(it) } ?: Color(themeColors.keyFg)
-    val borderedModifier = if (borderWidthDp > 0f) {
-        backgroundModifier.border(borderWidthDp.dp, borderColor, shape)
-    } else {
-        backgroundModifier
-    }
-
-    Box(modifier = borderedModifier) {
+    Box(modifier = Modifier.fillMaxSize().keyFace(backgroundArgb, colors, themeColors, cornerRadiusDp, borderWidthDp, shadowIntensity)) {
         val resources = LocalResources.current
         val visual = remember(
             data.code,
@@ -186,6 +157,40 @@ internal fun KeyContent(
             KeyVisual.Empty -> Unit
         }
     }
+}
+
+/** A key's shadow, fill and border, shared by the key rows and the GoodTaigi grid. */
+@Composable
+internal fun Modifier.keyFace(
+    fillArgb: Int,
+    colors: KeyboardColorSettings,
+    themeColors: ThemePalette,
+    cornerRadiusDp: Float,
+    borderWidthDp: Float,
+    shadowIntensity: Float,
+): Modifier {
+    val shape = remember(cornerRadiusDp) { RoundedCornerShape(cornerRadiusDp.dp) }
+    // Drop shadow is drawn BEFORE the background fill so the key face renders on
+    // top of its shadow (per Compose `dropShadow` ordering). Flat/legacy themes
+    // pass intensity 0 -> no shadow node added, keeping the default path identical.
+    val shadowSpec = remember(shadowIntensity) { keyShadowSpec(shadowIntensity) }
+    val shadowed =
+        if (shadowSpec == null) {
+            this
+        } else {
+            dropShadow(shape) {
+                radius = shadowSpec.radiusDp.dp.toPx()
+                offset = Offset(0f, shadowSpec.offsetYDp.dp.toPx())
+                alpha = shadowSpec.alpha
+                color = Color.Black
+            }
+        }
+    val filled = shadowed.background(Color(fillArgb), shape)
+    if (borderWidthDp <= 0f) return filled
+    // Border follows the theme keyTextColor role first (falling back to the
+    // adaptive keyFg), so the Outlined outline stays visible on a light-only gradient in
+    // dark mode — same role-first rule the key glyph/label uses (mirrors iOS).
+    return filled.border(borderWidthDp.dp, Color(colors.keyTextColor ?: themeColors.keyFg), shape)
 }
 
 @Composable
@@ -473,7 +478,7 @@ private fun scaleTextSizeForKey(
     }
 
 /** Sealed visual content — exactly one of icon, label, or empty per key. */
-private sealed interface KeyVisual {
+internal sealed interface KeyVisual {
     data object Empty : KeyVisual
 
     data class Label(
@@ -587,7 +592,7 @@ private fun resolveKeyVisual(
     }
 }
 
-private fun resolveEnterVisual(
+internal fun resolveEnterVisual(
     isPreview: Boolean,
     isComposing: Boolean,
     confirmKeyLabel: String,
@@ -618,7 +623,7 @@ private fun resolveEnterVisual(
     return KeyVisual.Icon(drawableRes, enterFg)
 }
 
-private fun resolveShiftVisual(
+internal fun resolveShiftVisual(
     caps: Boolean,
     capsLock: Boolean,
     themeColors: ThemePalette,
@@ -717,7 +722,7 @@ internal fun keyShadowSpec(intensity: Float): KeyShadowSpec? =
 private const val KEY_SHADOW_ALPHA = 0.30f
 
 /** Direct port of `KeyView.applyAppearance` "is this a function key?" check. */
-private fun isFunctionKey(data: KeyData): Boolean =
+internal fun isFunctionKey(data: KeyData): Boolean =
     data.type == KeyType.MODIFIER ||
         data.type == KeyType.ENTER_EDITING ||
         data.code == KeyCode.DELETE ||
@@ -728,7 +733,7 @@ private fun isFunctionKey(data: KeyData): Boolean =
         data.code == KeyCode.VIEW_SYMBOLS2 ||
         data.code == KeyCode.VIEW_CHARACTERS
 
-private fun resolveBackgroundColor(
+internal fun resolveBackgroundColor(
     themeColors: ThemePalette,
     data: KeyData,
     isFunctionKey: Boolean,

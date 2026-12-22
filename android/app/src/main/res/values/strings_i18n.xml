@@ -183,10 +183,6 @@
     <string name="i18n_keyboard_splitKeyboard">分開</string>
     <string name="i18n_layout_gridDigits">數字齒</string>
     <string name="i18n_layout_gridWheel">提示箍仔</string>
-    <string name="i18n_layout_gridGlass">玻璃</string>
-    <string name="i18n_layout_gridMint">薄荷</string>
-    <string name="i18n_layout_gridPearl">圓粒</string>
-    <string name="i18n_layout_gridTint">揀色</string>
     <string name="i18n_layout_gridOpen">聲調齒・一般</string>
     <string name="i18n_layout_gridStopped">聲調齒・入聲</string>
     <string name="i18n_layout_gridRing">緊箍仔</string>

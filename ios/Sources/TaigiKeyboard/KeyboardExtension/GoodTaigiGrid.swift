@@ -43,7 +43,7 @@ struct GoodTaigiGrid: View {
     @State private var landing = -1
     @State private var endpoint = ""
     @State private var history: [(String, String)] = []
-    @GestureState private var touching = false
+    @State private var touching = false
     @State private var petals: [String] = []
     @State private var picked = 0
     @State private var preview = ""
@@ -53,6 +53,11 @@ struct GoodTaigiGrid: View {
 
     private var raw: String {
         parent.composingManager.rawInput
+    }
+
+    /// Whether 文/A could flip anything: not under Romanization Only or TPS, where the other layouts drop the key.
+    private var isScriptToggleAvailable: Bool {
+        parent.keyboardContext.candidateDisplayMode.allowsSwapToggle && mode != .tps
     }
 
     private func request(_ key: Int) -> Taigi_Engine_GoodTaigiStroke {
@@ -127,16 +132,19 @@ struct GoodTaigiGrid: View {
                     }
                 }
             }
-            .contentShape(Rectangle())
-            .gesture(DragGesture(minimumDistance: 0)
-                .updating($touching) { _, state, _ in state = true }
-                .onChanged { update($0, w, h, false) }
-                .onEnded { update($0, w, h, true) })
-        }
-        .onChange(of: touching) { _, active in
-            // A cancelled drag never receives onEnded.
-            if !active {
-                resetContact()
+            .overlay {
+                GoodTaigiTouchSurface(keepsCurrent: { choosing || tracking }) { event in
+                    switch event {
+                    case let .changed(samples):
+                        touching = true
+                        update(samples, w, h, false)
+                    case let .ended(samples):
+                        update(samples, w, h, true)
+                        resetContact()
+                    case .cancelled:
+                        resetContact()
+                    }
+                }
             }
         }
         .onChange(of: mode) { _, _ in resetContact(); finishMark(false); clear() }
@@ -162,7 +170,7 @@ struct GoodTaigiGrid: View {
         }.frame(width: w * 5, height: h * 4)
     }
 
-    private func aim(_ value: DragGesture.Value, _ w: CGFloat, _ h: CGFloat) {
+    private func aim(_ value: GoodTaigiTouch, _ w: CGFloat, _ h: CGFloat) {
         guard !suggestions.isEmpty else { return }
         if !choosing {
             focused = max(0, min(selection, suggestions.count - 1))
@@ -188,6 +196,16 @@ struct GoodTaigiGrid: View {
         }
     }
 
+    /// The candidates of the preedit as it is now. The list on screen follows a key press later, so
+    /// a quick next key would act on the previous one.
+    private func currentSuggestions() -> [AutocompleteSuggestion] {
+        guard !raw.isEmpty, let service = parent.services.autocompleteService as? TaigiAutocompleteService else {
+            // Without a preedit only next-word rows count, never what is left of the last word.
+            return parent.autocompleteContext.suggestions.filter { $0.additionalInfo["consumedBytes"] == nil }
+        }
+        return service.buildContinuousSuggestions(from: parent.composingManager.fetchContinuousCandidates())
+    }
+
     private func resetContact() {
         choosing = false
         edge = 0
@@ -196,6 +214,7 @@ struct GoodTaigiGrid: View {
         holdTimer?.cancel()
         holdTimer = nil
         tracking = false
+        touching = false
         stroke = nil
         preview = ""
     }
@@ -246,28 +265,46 @@ struct GoodTaigiGrid: View {
         }
     }
 
+    /// The image the other layouts draw on the same key.
+    private func image(_ key: Int) -> Image? {
+        let context = parent.keyboardContext
+        return switch key {
+        case 4, 10: action(key).standardButtonImage(for: context)
+        case 9: Image(latinSystemName: ButtonImageProvider.translateSymbolName(for: context))
+        case 15: KeyboardAction.keyboardType(.emojis).standardButtonImage(for: context)
+        // The action symbol stays while composing.
+        case 19: Image(latinSystemName: ButtonImageProvider.returnKeySymbolName(for: parent.controllerContext.textDocumentProxy.returnKeyType))
+        default: nil
+        }
+    }
+
     private func cell(_ key: Int, _ labels: [String], look: SettingsSnapshot, w: CGFloat, h: CGFloat) -> some View {
         let context = parent.keyboardContext
         let isSpecial = [0, 4, 5, 10, 19].contains(key)
         let themed = isSpecial ? look.colorSettings.specialKeyFillColor : look.colorSettings.normalKeyFillColor
-        var shown = hints ? labels : [labels[0]] + Array(repeating: "", count: 8)
-        if key == 10, context.keyboardCase.isUppercasedOrCapslocked {
-            shown[0] = "⇪"
-        }
+        // 文/A keeps its place in the grid but shows nothing where it could flip nothing.
+        let isBlank = key == 9 && !isScriptToggleAvailable
+        let empty = Array(repeating: "", count: 8)
         return GoodTaigiKey(
-            labels: shown,
+            labels: isBlank ? [""] + empty : (hints ? labels : [labels[0]] + empty),
+            tapImage: isBlank ? nil : image(key),
             size: CGSize(width: max(1, w - 6), height: max(1, h - 9)),
             fontType: look.fontType,
             textColor: look.colorSettings.keyTextColor?.color ?? Color(.label),
             fill: themed?.color ?? action(key).standardButtonStyle(for: context).backgroundColor ?? .keyboardButtonBackground,
             cornerRadius: look.keyCornerRadius,
             borderWidth: look.keyBorderWidth,
-            returnSymbol: ButtonImageProvider.returnKeySymbolName(for: parent.controllerContext.textDocumentProxy.returnKeyType),
+        )
+        // KeyboardKit's emoji asset has a dark variant that must follow the theme, as on the other layouts.
+        .environment(
+            \.colorScheme,
+            (key == 15 ? TaigiKeyboardView.emojiAssetColorScheme(for: .keyboardType(.emojis), colors: look.colorSettings) : nil)
+                ?? context.colorScheme,
         )
     }
 
-    private func update(_ value: DragGesture.Value, _ w: CGFloat, _ h: CGFloat, _ ended: Bool) {
-        guard w > 0, h > 0 else { return }
+    private func update(_ samples: [GoodTaigiTouch], _ w: CGFloat, _ h: CGFloat, _ ended: Bool) {
+        guard w > 0, h > 0, let value = samples.last else { return }
         func index(_ p: CGPoint) -> Int {
             key(min(3, max(0, Int(p.y / h))) * 5 + min(4, max(0, Int(p.x / w))))
         }
@@ -277,6 +314,8 @@ struct GoodTaigiGrid: View {
             let k = index(value.startLocation)
             let secondMark = k == pendingKey && pendingMark != nil
             finishMark(!secondMark)
+            // A blank 文/A key takes no touch.
+            guard k != 9 || isScriptToggleAvailable else { return }
             var s = request(k)
             if secondMark {
                 s.previous = k == 5 ? "@double" : "@mark"
@@ -286,8 +325,10 @@ struct GoodTaigiGrid: View {
             stroke = s
         }
         guard var s = stroke else { return }
-        s.path += [Int32(100 * value.translation.width / w), Int32(100 * value.translation.height / h),
-                   Int32(value.time.timeIntervalSince(start) * 1000)]
+        for sample in samples {
+            s.path += [Int32(100 * sample.translation.width / w), Int32(100 * sample.translation.height / h),
+                       Int32(sample.time.timeIntervalSince(start) * 1000)]
+        }
         stroke = s
         let onset = ((1 ... 3).contains(s.key) || s.key == 6) && s.previous.isEmpty
         if !ended, onset || s.path.count == 3 {
@@ -295,7 +336,8 @@ struct GoodTaigiGrid: View {
             let delay: Int32 = onset ? 125 : (s.key == 14 ? 300 : 350)
             holdTimer = Task { @MainActor in
                 do { try await Task.sleep(nanoseconds: UInt64(delay) * 1_000_000) } catch { return }
-                guard var sample = stroke, sample.path.count >= 3 else { return }
+                // Cancelled after the sleep, while the main thread was busy: that contact is over.
+                guard !Task.isCancelled, var sample = stroke, sample.path.count >= 3 else { return }
                 let coords = Array(sample.path.suffix(3))
                 guard onset || coords.dropLast().allSatisfy({ abs($0) < 18 }) else { return }
                 sample.path += [coords[0], coords[1], coords[2] + delay]
@@ -315,17 +357,23 @@ struct GoodTaigiGrid: View {
             input.raw = prior.0
         }
         guard let result = RustEngineBridge.goodTaigi(input) else { stroke = nil; preview = ""; return }
+        if ended, value.time.timeIntervalSince(start) < 0.3 {
+            // A quick tap whose release waited behind the hold timer is no hold.
+            choosing = false
+        }
         if result.action == "choose" || choosing {
             if raw == s.raw {
                 aim(value, w, h)
             }
             if ended {
                 let pick = focused
-                let valid = choosing && raw == s.raw && suggestions.indices.contains(pick)
+                let current = currentSuggestions()
+                let valid = choosing && raw == s.raw && suggestions.indices.contains(pick) && current.indices.contains(pick)
+                    && current[pick].text == suggestions[pick].text && current[pick].subtitle == suggestions[pick].subtitle
                 resetContact()
                 if valid {
                     clear()
-                    parent.onSuggestionTap(suggestions[pick])
+                    parent.onSuggestionTap(current[pick])
                 }
             }
             return
@@ -463,16 +511,18 @@ struct GoodTaigiGrid: View {
         case "cursor":
             break
         case "next":
-            if !suggestions.isEmpty {
+            let current = currentSuggestions()
+            if !current.isEmpty {
                 history.removeAll()
-                selection = (selection + 1) % suggestions.count
+                selection = (selection + 1) % current.count
             } else {
                 handler.handle(.space)
             }
         case "enter":
             defer { selection = 0 }
-            if !raw.isEmpty, suggestions.indices.contains(selection) {
-                parent.onSuggestionTap(suggestions[selection])
+            let current = raw.isEmpty ? [] : currentSuggestions()
+            if current.indices.contains(selection) {
+                parent.onSuggestionTap(current[selection])
             } else {
                 handler.handle(.primary(.return))
             }

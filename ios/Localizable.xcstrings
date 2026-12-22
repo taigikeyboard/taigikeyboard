@@ -3403,24 +3403,6 @@
         }
       }
     },
-    "i18n_layout_gridGlass": {
-      "comment": "GoodTaigi keyboard preferences in the app.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Glass"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ガラス"
-          }
-        }
-      }
-    },
     "i18n_layout_gridHints": {
       "comment": "GoodTaigi keyboard preferences in the app.",
       "extractionState": "manual",
@@ -3475,24 +3457,6 @@
         }
       }
     },
-    "i18n_layout_gridMint": {
-      "comment": "GoodTaigi keyboard preferences in the app.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mint"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ミント"
-          }
-        }
-      }
-    },
     "i18n_layout_gridNg": {
       "comment": "GoodTaigi keyboard preferences in the app.",
       "extractionState": "manual",
@@ -3525,24 +3489,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "声調・平上去声"
-          }
-        }
-      }
-    },
-    "i18n_layout_gridPearl": {
-      "comment": "GoodTaigi keyboard preferences in the app.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Beads"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ビーズ"
           }
         }
       }
@@ -3633,24 +3579,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "声調・入声"
-          }
-        }
-      }
-    },
-    "i18n_layout_gridTint": {
-      "comment": "GoodTaigi keyboard preferences in the app.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Color"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "色"
           }
         }
       }

@@ -61,7 +61,8 @@ import com.siansiansu.taigikeyboard.ui.theme.AppStyle
 // LayoutEditorActivity; then the user's layouts with an
 // apply / edit / share / duplicate / delete menu; a link pasted into the create dialog adds the layout
 // it carries instead), Universal (one key table for both scripts),
-// Tâi-lô and Pe̍h-ōe-jī (the layouts whose POJ keys differ, once per script), Phonetic Symbols.
+// Tâi-lô and Pe̍h-ōe-jī (the layouts whose POJ keys differ, once per script), Phonetic Symbols; each script shelf ends
+// with its GoodTaigi card.
 // A Tâi-lô / Pe̍h-ōe-jī card applies its layout and switches the input mode to that script.
 // Mirrors iOS LayoutTab.
 
@@ -86,23 +87,17 @@ internal data class LayoutChoice(
 internal data class LayoutShelf(
     val titleKey: StringKey,
     val choices: List<LayoutChoice>,
+    // The input mode of the GoodTaigi card that ends the shelf; null on the Universal shelf.
+    val goodTaigiMode: String? = null,
 )
-
-internal val LayoutShelf.gridScript: String?
-    get() = when (titleKey) {
-        StringKey.LAYOUT_TL_LAYOUTS_SECTION -> "tl"
-        StringKey.LAYOUT_POJ_LAYOUTS_SECTION -> "poj"
-        StringKey.LAYOUT_TPS_LAYOUTS_SECTION -> "tps"
-        else -> null
-    }
 
 internal val layoutShelves: List<LayoutShelf> =
     KeyboardLayoutOptions.romanization.partition { it.sharesTableAcrossScripts }.let { (universal, perScript) ->
         listOf(
             LayoutShelf(StringKey.LAYOUT_COMMON_LAYOUTS_SECTION, universal.map { LayoutChoice(it, null) }),
-            LayoutShelf(StringKey.LAYOUT_TL_LAYOUTS_SECTION, perScript.map { LayoutChoice(it, LayoutScript.TL) }),
-            LayoutShelf(StringKey.LAYOUT_POJ_LAYOUTS_SECTION, perScript.map { LayoutChoice(it, LayoutScript.POJ) }),
-            LayoutShelf(StringKey.LAYOUT_TPS_LAYOUTS_SECTION, KeyboardLayoutOptions.phonetic.map { LayoutChoice(it, null) }),
+            LayoutShelf(StringKey.LAYOUT_TL_LAYOUTS_SECTION, perScript.map { LayoutChoice(it, LayoutScript.TL) }, goodTaigiMode = "tl"),
+            LayoutShelf(StringKey.LAYOUT_POJ_LAYOUTS_SECTION, perScript.map { LayoutChoice(it, LayoutScript.POJ) }, goodTaigiMode = "poj"),
+            LayoutShelf(StringKey.LAYOUT_TPS_LAYOUTS_SECTION, KeyboardLayoutOptions.phonetic.map { LayoutChoice(it, null) }, goodTaigiMode = "tps"),
         )
     }
 
@@ -238,15 +233,6 @@ fun LayoutScreen(
 
             layoutShelves.forEach { shelf ->
                 GalleryShelf(stringRes(shelf.titleKey)) {
-                    val script = shelf.gridScript
-                    if (script != null) {
-                        GalleryCard(
-                            title = L10n.layoutGoodTaigi,
-                            isSelected = gridActive && inputMode == script,
-                            onClick = { prefs.selectGoodTaigi(script) },
-                            preview = { com.siansiansu.taigikeyboard.ime.text.overlays.GoodTaigiPreview(script) },
-                        )
-                    }
                     shelf.choices.forEach { choice ->
                         val title = stringRes(choice.option.labelKey)
                         GalleryCard(
@@ -254,6 +240,15 @@ fun LayoutScreen(
                             isSelected = isChoiceSelected(choice),
                             onClick = { selectChoice(choice) },
                             preview = { GalleryScreenshot(previewRes = choice.previewRes, title = title) },
+                        )
+                    }
+                    shelf.goodTaigiMode?.let { mode ->
+                        val title = L10n.layoutGoodTaigi
+                        GalleryCard(
+                            title = title,
+                            isSelected = gridActive && inputMode == mode,
+                            onClick = { prefs.selectGoodTaigi(mode) },
+                            preview = { GalleryScreenshot(previewRes = KeyboardLayoutOptions.goodTaigiPreviews.getValue(mode), title = title) },
                         )
                     }
                 }

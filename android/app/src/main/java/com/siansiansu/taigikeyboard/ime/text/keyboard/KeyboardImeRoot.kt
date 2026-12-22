@@ -208,8 +208,14 @@ private fun KeyboardSurface(
         }
         val grid by remember(prefs) { prefs.observeGoodTaigi() }.collectAsState(initial = prefs.goodTaigi)
         val ime = coordinator.dispatcher as? ImeKeyEventDispatcher
-        if (grid.startsWith("1") && !isSplit && layout.mode == KeyboardMode.CHARACTERS && appearance.inputMode != "english" && ime != null) {
-            GoodTaigiGrid(ime, grid, appearance, keyDimensions, oneHandedMode == OneHandedMode.LEFT)
+        // Null in a field that takes no composition (a password): the grid's strokes need a composer, so the key rows show.
+        val composer = ime?.let {
+            it.taigikeyboard.textInputManager.composingManagerFlow
+                .collectAsState()
+                .value
+        }
+        if (composer != null && showsGoodTaigiGrid(grid, layout.mode, appearance.inputMode, isSplit)) {
+            GoodTaigiGrid(ime, composer, grid, appearance, keyDimensions, layout.rows.size, oneHandedMode == OneHandedMode.LEFT)
         } else {
             KeyboardLayout(
                 layoutData = layout,

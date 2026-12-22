@@ -183,10 +183,6 @@
     <string name="i18n_keyboard_splitKeyboard">Split</string>
     <string name="i18n_layout_gridDigits">Digit flicks</string>
     <string name="i18n_layout_gridWheel">Hint wheel</string>
-    <string name="i18n_layout_gridGlass">Glass</string>
-    <string name="i18n_layout_gridMint">Mint</string>
-    <string name="i18n_layout_gridPearl">Beads</string>
-    <string name="i18n_layout_gridTint">Color</string>
     <string name="i18n_layout_gridOpen">Tones · open</string>
     <string name="i18n_layout_gridStopped">Tones · checked</string>
     <string name="i18n_layout_gridRing">Shortcut wheel</string>

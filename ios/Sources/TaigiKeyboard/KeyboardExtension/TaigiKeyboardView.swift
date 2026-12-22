@@ -579,7 +579,7 @@ struct TaigiKeyboardView: View {
     /// default/adaptive theme (keyTextColor nil) — both keep the system colorScheme.
     /// Dark keyText ⇒ light-palette theme ⇒ `.light` (light asset variant); light keyText
     /// (e.g. Catppuccin) ⇒ `.dark` (dark variant, correctly tinted light on a dark keycap).
-    private static func emojiAssetColorScheme(
+    static func emojiAssetColorScheme(
         for action: KeyboardAction,
         colors: KeyboardColorSettings,
     ) -> ColorScheme? {

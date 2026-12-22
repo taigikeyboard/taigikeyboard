@@ -11,26 +11,6 @@
       "scope": { "platforms": ["android", "ios"], "surfaces": ["host", "extension"] },
       "values": {"hanji": "提示箍仔", "tailo": "Thê-sī khoo-á", "poj": "Thê-sī kho͘-á", "en": "Hint wheel", "ja": "ヒントリング"}
     },
-    "gridGlass": {
-      "comment": "GoodTaigi keyboard preferences in the app.",
-      "scope": { "platforms": ["android", "ios"], "surfaces": ["host", "extension"] },
-      "values": {"hanji": "玻璃", "tailo": "Po-lê", "poj": "Po-lê", "en": "Glass", "ja": "ガラス"}
-    },
-    "gridMint": {
-      "comment": "GoodTaigi keyboard preferences in the app.",
-      "scope": { "platforms": ["android", "ios"], "surfaces": ["host", "extension"] },
-      "values": {"hanji": "薄荷", "tailo": "Pō-hô", "poj": "Pō-hô", "en": "Mint", "ja": "ミント"}
-    },
-    "gridPearl": {
-      "comment": "GoodTaigi keyboard preferences in the app.",
-      "scope": { "platforms": ["android", "ios"], "surfaces": ["host", "extension"] },
-      "values": {"hanji": "圓粒", "tailo": "Înn-lia̍p", "poj": "Îⁿ-lia̍p", "en": "Beads", "ja": "ビーズ"}
-    },
-    "gridTint": {
-      "comment": "GoodTaigi keyboard preferences in the app.",
-      "scope": { "platforms": ["android", "ios"], "surfaces": ["host", "extension"] },
-      "values": {"hanji": "揀色", "tailo": "Kíng sik", "poj": "Kéng sek", "en": "Color", "ja": "色"}
-    },
     "gridOpen": {
       "comment": "GoodTaigi keyboard preferences in the app.",
       "scope": { "platforms": ["android", "ios"], "surfaces": ["host", "extension"] },

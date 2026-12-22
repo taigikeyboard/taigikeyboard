@@ -141,7 +141,6 @@ fun ThemePickerScreen(
                 onDelete = deleteTheme,
             )
 
-            com.siansiansu.taigikeyboard.ui.tabs.GoodTaigiOptions(prefs, theme = true)
             BuiltInThemes.families.forEach { family ->
                 BuiltInThemeShelf(
                     title = stringRes(family.titleKey),

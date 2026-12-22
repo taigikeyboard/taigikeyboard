@@ -83,13 +83,14 @@ enum GoodTaigiKeyLabels {
 /// One grid key, filled and lettered like the keys of the other layouts.
 struct GoodTaigiKey: View {
     let labels: [String]
+    /// Drawn in place of the tap label.
+    let tapImage: Image?
     let size: CGSize
     let fontType: FontType
     let textColor: Color
     let fill: Color
     let cornerRadius: CGFloat
     let borderWidth: CGFloat
-    let returnSymbol: String
 
     var body: some View {
         let labels = GoodTaigiKeyLabels.stackingSides(labels)
@@ -99,11 +100,11 @@ struct GoodTaigiKey: View {
             if borderWidth > 0 {
                 shape.strokeBorder(textColor, lineWidth: borderWidth)
             }
-            ForEach(GoodTaigiKeyLabels.place(labels, in: size, width: { labelWidth(labels[$0], $1) }), id: \.slot) { item in
+            ForEach(GoodTaigiKeyLabels.place(labels, in: size, width: { labelWidth(labels[$0], isImage: image(at: $0, in: labels) != nil, $1) }), id: \.slot) { item in
                 Group {
-                    if let symbol = symbol(labels[item.slot]) {
+                    if let image = image(at: item.slot, in: labels) {
                         // Fitted to its frame: `latinSystemName` symbols ignore the font size.
-                        Image(latinSystemName: symbol)
+                        image
                             .resizable()
                             .scaledToFit()
                             .frame(width: item.frame.width * 0.85, height: item.frame.height * 0.85)
@@ -119,27 +120,26 @@ struct GoodTaigiKey: View {
         .frame(width: size.width, height: size.height)
     }
 
-    private func labelWidth(_ label: String, _ fontSize: CGFloat) -> CGFloat {
-        if symbol(label) != nil {
+    private func labelWidth(_ label: String, isImage: Bool, _ fontSize: CGFloat) -> CGFloat {
+        if isImage {
             return fontSize * 1.3
         }
         let font = KeyboardFonts.uiFont(for: fontType, size: fontSize)
         return (label as NSString).size(withAttributes: [.font: font]).width
     }
 
-    /// The engine names its function keys by glyph; the other layouts draw them as SF Symbols.
-    private func symbol(_ label: String) -> String? {
-        switch label {
-        case "⌫": "delete.left"
-        case "⇧": "shift"
-        case "⇪": "shift.fill"
-        case "☺": "face.smiling"
-        case "↵": returnSymbol
+    /// The engine names the remaining functions by glyph.
+    private func image(at slot: Int, in labels: [String]) -> Image? {
+        if slot == 0, let tapImage {
+            return tapImage
+        }
+        let symbol: String? = switch labels[slot] {
         case "⤴": "arrow.up"
         case "␣": "space"
         case "⇥": "arrow.right.to.line"
         case "↻": "arrow.clockwise"
         default: nil
         }
+        return symbol.map(Image.init(latinSystemName:))
     }
 }
