@@ -11,6 +11,9 @@ internal data class StubEngineSettings(
     override var syllableSeparator: SyllableSeparator = SyllableSeparator.HYPHEN,
     override var isKhinsiannInHanjiEnabled: Boolean = false,
     override var isHanLoMixedEnabled: Boolean = false,
+    override var isAutoSpaceEnabled: Boolean = false,
+    override var isHanLoAutoSpaceEnabled: Boolean = false,
+    override var isHanLoInWordHyphenEnabled: Boolean = false,
     override var pojMarkerOptions: PojMarkerOptions =
         PojMarkerOptions(
             isDoubleTapOOEnabled = false,

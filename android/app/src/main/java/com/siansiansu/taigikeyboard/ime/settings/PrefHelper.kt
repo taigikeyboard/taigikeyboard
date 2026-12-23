@@ -491,7 +491,11 @@ class PrefHelper(
 
     var autoCapitalizationEnabled: Boolean by preference(PreferenceKeys.AUTO_CAPITALIZATION_ENABLED, true)
 
-    var isAutoSpaceEnabled: Boolean by preference(PreferenceKeys.AUTO_SPACE_ENABLED, false)
+    override var isAutoSpaceEnabled: Boolean by preference(PreferenceKeys.AUTO_SPACE_ENABLED, false)
+
+    override var isHanLoAutoSpaceEnabled: Boolean by preference(PreferenceKeys.HAN_LO_AUTO_SPACE_ENABLED, false)
+
+    override var isHanLoInWordHyphenEnabled: Boolean by preference(PreferenceKeys.HAN_LO_IN_WORD_HYPHEN_ENABLED, false)
 
     var isToolbarAutoCollapse: Boolean by preference(PreferenceKeys.TOOLBAR_AUTO_COLLAPSE, true)
 
@@ -1175,6 +1179,8 @@ class PrefHelper(
             prefs[PreferenceKeys.ENABLE_DOUBLE_TAP_NN] = true
             prefs[PreferenceKeys.AUTO_CAPITALIZATION_ENABLED] = true
             prefs[PreferenceKeys.AUTO_SPACE_ENABLED] = false
+            prefs[PreferenceKeys.HAN_LO_AUTO_SPACE_ENABLED] = false
+            prefs[PreferenceKeys.HAN_LO_IN_WORD_HYPHEN_ENABLED] = false
             prefs[PreferenceKeys.FONT_TYPE] = DEFAULT_FONT_TYPE
             prefs[PreferenceKeys.KEYBOARD_LAYOUT_TYPE] = "phahTaigi"
             prefs[PreferenceKeys.TPS_OR_MAPS_TO_ER] = true

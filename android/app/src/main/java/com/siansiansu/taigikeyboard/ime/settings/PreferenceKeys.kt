@@ -116,6 +116,8 @@ object PreferenceKeys {
     val NASAL_MARKER_UPPERCASE = booleanPreferencesKey("taigi__nasal_marker_uppercase")
     val AUTO_CAPITALIZATION_ENABLED = booleanPreferencesKey("taigi__auto_capitalization_enabled")
     val AUTO_SPACE_ENABLED = booleanPreferencesKey("taigi__auto_space_enabled")
+    val HAN_LO_AUTO_SPACE_ENABLED = booleanPreferencesKey("taigi__han_lo_auto_space_enabled")
+    val HAN_LO_IN_WORD_HYPHEN_ENABLED = booleanPreferencesKey("taigi__han_lo_in_word_hyphen_enabled")
     val FONT_TYPE = stringPreferencesKey("taigi__font_type")
 
     // Dictionary toggles. VARIANT = Variant Characters, KHIIN = Conventional Characters,

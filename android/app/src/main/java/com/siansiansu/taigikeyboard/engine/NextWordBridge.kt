@@ -243,6 +243,9 @@ fun RustEngineBridge.nextwordPredictNext(
     syllableSeparator: SyllableSeparator = SyllableSeparator.HYPHEN,
     isKhinsiannInHanjiEnabled: Boolean = false,
     isHanLoMixedEnabled: Boolean = false,
+    isAutoSpaceEnabled: Boolean = false,
+    isHanLoAutoSpaceEnabled: Boolean = false,
+    isHanLoInWordHyphenEnabled: Boolean = false,
 ): NextWordFilterResult {
     val builder = com.siansiansu.taigikeyboard.engine.proto.PredictNext
         .newBuilder()
@@ -256,9 +259,9 @@ fun RustEngineBridge.nextwordPredictNext(
         methodSetter = { it.predictNext = builder.build() },
         op = "nextwordPredictNext",
         generation = generation,
-        // Fields 9 / 14 ride only the predict request — the sole nextword reader
-        // (`nextword/src/filter.rs` collapses same-roman predictions under ROMAN_ONLY
-        // and separates `text`'s syllables under the Syllable Separator).
+        // Fields 9 / 14 / 23–25 ride only the predict request — the sole nextword
+        // reader (`nextword/src/filter.rs` collapses same-roman predictions under
+        // ROMAN_ONLY, separates syllables, and applies Han-Lo WYSIWYG formatting).
         config =
             appConfig(
                 inputMode,
@@ -267,6 +270,9 @@ fun RustEngineBridge.nextwordPredictNext(
                 syllableSeparator = syllableSeparator,
                 isKhinsiannInHanjiEnabled = isKhinsiannInHanjiEnabled,
                 isHanLoMixedEnabled = isHanLoMixedEnabled,
+                isAutoSpaceEnabled = isAutoSpaceEnabled,
+                isHanLoAutoSpaceEnabled = isHanLoAutoSpaceEnabled,
+                isHanLoInWordHyphenEnabled = isHanLoInWordHyphenEnabled,
             ),
     ) ?: return NextWordFilterResult(emptyList(), wasStale = false)
     if (!resp.hasFilter()) {

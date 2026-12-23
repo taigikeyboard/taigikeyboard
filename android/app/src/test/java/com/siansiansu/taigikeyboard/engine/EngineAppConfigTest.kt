@@ -102,6 +102,9 @@ class EngineAppConfigTest {
         assertFalse(config.tpsOrMapsToEr)
         assertFalse(config.khinsiannInHanji)
         assertFalse(config.hanLoMixed)
+        assertFalse(config.autoSpaceEnabled)
+        assertFalse(config.hanLoAutoSpaceEnabled)
+        assertFalse(config.hanLoInWordHyphenEnabled)
     }
 
     @Test
@@ -118,6 +121,26 @@ class EngineAppConfigTest {
         assertFalse(continuousAppConfig(backing).hanLoMixed)
         backing.isHanLoMixedEnabled = true
         assertTrue(continuousAppConfig(backing).hanLoMixed)
+    }
+
+    @Test
+    fun continuousAppConfig_forwardsAutoSpaceCascadeIncludingUnderTps() {
+        val backing = StubEngineSettings()
+        val initial = continuousAppConfig(backing)
+        assertFalse(initial.autoSpaceEnabled)
+        assertFalse(initial.hanLoAutoSpaceEnabled)
+        assertFalse(initial.hanLoInWordHyphenEnabled)
+
+        backing.isAutoSpaceEnabled = true
+        backing.isHanLoAutoSpaceEnabled = true
+        backing.isHanLoInWordHyphenEnabled = true
+        for (mode in listOf("tl", "poj", "tps", "english")) {
+            backing.inputMode = mode
+            val cfg = continuousAppConfig(backing)
+            assertTrue(mode, cfg.autoSpaceEnabled)
+            assertTrue(mode, cfg.hanLoAutoSpaceEnabled)
+            assertTrue(mode, cfg.hanLoInWordHyphenEnabled)
+        }
     }
 
     // An unknown stored mode keeps each path's historical reading: composing TL, nextword POJ.
