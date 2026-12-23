@@ -1,8 +1,16 @@
 // The page as ZenPen's writing surface: the intro text an empty box opens on,
-// the text that survives a reload, the editable title, and Save's three formats.
+// the text that survives a reload, the editable title the engine types into,
+// and Save's three formats.
 
 import { expect, test } from "@playwright/test";
-import { expectText, open, saveAs, textAfterCaret } from "./helpers.mjs";
+import {
+  candidates,
+  expectText,
+  open,
+  preedit,
+  saveAs,
+  textAfterCaret,
+} from "./helpers.mjs";
 
 const TITLE = "台語齒盤簿仔紙";
 
@@ -56,6 +64,8 @@ test("the title is edited in place and kept", async ({ page }) => {
   await expect(title).toHaveText(TITLE);
   await title.click();
   await page.keyboard.press("ControlOrMeta+a");
+  // English mode: the keys reach the title as typed.
+  await page.keyboard.press("Shift");
   await page.keyboard.type("Lâu-bî");
   // One line: Enter moves on to the text.
   await page.keyboard.press("Enter");
@@ -63,6 +73,56 @@ test("the title is edited in place and kept", async ({ page }) => {
   await expect(title).toHaveText("Lâu-bî");
   await page.reload();
   await expect(title).toHaveText("Lâu-bî");
+});
+
+test("the engine composes in the title, and Enter commits there", async ({
+  page,
+}) => {
+  const editor = await open(page);
+  const title = page.locator("#title");
+  await title.click();
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.keyboard.type("taiuan");
+  await expect(preedit(page)).toContainText("taiuan");
+  await expect(candidates(page).first()).toBeVisible();
+  // The composition sits on the title's line, not under it in the text.
+  const line = await title.boundingBox();
+  const drawn = await preedit(page).boundingBox();
+  expect(line).not.toBeNull();
+  expect(drawn).not.toBeNull();
+  const t = /** @type {NonNullable<typeof line>} */ (line);
+  const d = /** @type {NonNullable<typeof drawn>} */ (drawn);
+  expect(d.y).toBeGreaterThanOrEqual(t.y - 1);
+  expect(d.y).toBeLessThan(t.y + t.height);
+  // trace: helpers.mjs commitWord, "taiuan" + Enter → 台灣.
+  await page.keyboard.press("Enter");
+  await expect(title).toHaveText("台灣");
+  await expect(title).toBeFocused();
+  await expect(preedit(page)).toBeEmpty();
+  await expectText(editor, "");
+  // With no composition, Enter moves on to the text.
+  await page.keyboard.press("Enter");
+  await expect(editor).toBeFocused();
+  await page.reload();
+  await expect(title).toHaveText("台灣");
+});
+
+test("Backspace in the title goes through its composition", async ({
+  page,
+}) => {
+  await open(page);
+  const title = page.locator("#title");
+  await title.click();
+  await page.keyboard.press("End");
+  await page.keyboard.type("ta");
+  await expect(preedit(page)).toContainText("ta");
+  await page.keyboard.press("Backspace");
+  await page.keyboard.press("Backspace");
+  await expect(preedit(page)).toBeEmpty();
+  await expect(title).toHaveText(TITLE);
+  // No composition: Backspace is the title's own.
+  await page.keyboard.press("Backspace");
+  await expect(title).toHaveText(TITLE.slice(0, -1));
 });
 
 test("an emptied title opens on the default one", async ({ page }) => {

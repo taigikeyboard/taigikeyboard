@@ -666,7 +666,8 @@ export class Panel {
    * The composition on the caret's own line, over the text there, and the list
    * under that line, or above it, or beside it where neither has the room: it
    * never covers the composition, Copy or Clear. A caret scrolled out of view
-   * leaves both at the editor's edge. While a fold or unfold plays, the
+   * leaves both at the editor's edge; a caret in the title, above the editor,
+   * brings them up to `minTop`. While a fold or unfold plays, the
    * window's size is the animation's, so the last point asked for waits for
    * its end (`#startUnfold`).
    * @param {CaretPoint} point
@@ -677,17 +678,20 @@ export class Panel {
       this.#placeAfterUnfold = point;
       return;
     }
-    const { left, top, lineHeight } = point;
+    const { left, top, lineHeight, minTop = 0 } = point;
     const editor = this.#editor;
     const preedit = this.#preedit;
-    const lineTop = Math.max(0, Math.min(top, editor.clientHeight));
+    const lineTop = Math.max(minTop, Math.min(top, editor.clientHeight));
     const start = Math.max(
       0,
       Math.min(left, editor.clientWidth - preedit.offsetWidth),
     );
     preedit.style.left = `${start}px`;
     const height = preedit.offsetHeight || lineHeight;
-    const line = Math.max(0, Math.min(lineTop, editor.clientHeight - height));
+    const line = Math.max(
+      minTop,
+      Math.min(lineTop, editor.clientHeight - height),
+    );
     preedit.style.top = `${line}px`;
 
     const room = Math.min(
