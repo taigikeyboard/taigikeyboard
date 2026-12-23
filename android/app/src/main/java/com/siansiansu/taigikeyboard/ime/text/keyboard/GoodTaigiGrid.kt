@@ -27,9 +27,11 @@ import androidx.compose.ui.input.pointer.pointerInteropFilter
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.dimensionResource
 import com.siansiansu.taigikeyboard.R
+import com.siansiansu.taigikeyboard.engine.ContinuousCommitOutcome
 import com.siansiansu.taigikeyboard.engine.LetterCase
 import com.siansiansu.taigikeyboard.engine.RustEngineBridge
 import com.siansiansu.taigikeyboard.engine.goodTaigi
+import com.siansiansu.taigikeyboard.engine.proto.AutoSpaceArmKind
 import com.siansiansu.taigikeyboard.engine.proto.GoodTaigiPage
 import com.siansiansu.taigikeyboard.engine.proto.GoodTaigiResult
 import com.siansiansu.taigikeyboard.engine.proto.GoodTaigiStroke
@@ -835,7 +837,20 @@ private class GridSession(
             }
             "space" -> press(KeyCode.SPACE)
             "translate" -> bar.toggleTranslateSwapped()
-            "direct" -> service.currentInputConnection?.let { manager.getComposingManager()?.commitComposition(it) }
+            "direct" -> service.currentInputConnection?.let {
+                val cm = manager.getComposingManager() ?: return@let
+                val preBase = service.autoSpaceTracker.computeMarkedCommitBase(it, cm.getComposingText()?.length ?: 0)
+                val outcome = cm.commitComposition(it)
+                if (outcome is ContinuousCommitOutcome.Finalized) {
+                    if (outcome.appendsTrailingSpace) {
+                        cm.disarmAutoSpace()
+                        service.applyEngineArm(AutoSpaceArmKind.AUTO_SPACE_ARM_NONE)
+                    } else {
+                        val expectedCaret = preBase?.let { base -> (base - (if (cm.lastCommitSwallowedSpace) 1 else 0) + cm.lastCommitWrittenLength).coerceAtLeast(0) }
+                        service.applyEngineArm(outcome.nextArm, expectedCaret)
+                    }
+                }
+            }
             "cursor" -> Unit
             "next" -> if (words.isNotEmpty()) {
                 history.clear()
@@ -855,8 +870,11 @@ private class GridSession(
                 }
                 if (result.literal.isNotEmpty()) {
                     service.currentInputConnection?.let {
-                        manager.getComposingManager()?.commitComposition(it)
+                        val cm = manager.getComposingManager()
+                        cm?.commitComposition(it)
                         it.commitText(result.literal, 1)
+                        cm?.recordExternalCommit(result.literal)
+                        service.applyEngineArm(AutoSpaceArmKind.AUTO_SPACE_ARM_NONE)
                     }
                     // As after Space: the word is learned, but no next-word row follows.
                     bar.clearCandidates()

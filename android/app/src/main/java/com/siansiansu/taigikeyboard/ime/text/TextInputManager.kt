@@ -136,6 +136,7 @@ class TextInputManager(
                 // The cursor leaves the text these marks and predictions were made for.
                 onCursorSwipeStart = {
                     taigikeyboard.clearSpaceMarks()
+                    getComposingManager()?.disarmAutoSpace()
                     smartbarManager.clearCandidates()
                 },
                 onDispatchKeyPress = { data -> sendKeyPress(data) },
@@ -363,6 +364,10 @@ class TextInputManager(
         pushAppearance()
         smartbarManager.onStartInputView(keyboardMode, isComposingEnabled)
 
+        taigikeyboard.autoSpaceTracker.seedSelection(
+            selStart = info?.initialSelStart ?: -1,
+            selEnd = info?.initialSelEnd ?: -1,
+        )
         val manager = getComposingManager()
         if (!isManagerKept) {
             // v3.5.4 lifecycle (plan §4.2): the block above reassigned
@@ -375,6 +380,7 @@ class TextInputManager(
             // (Codex post-impl PR #197 r3163335192).
             manager?.bumpGeneration()
         } else if (manager != null) {
+            manager.disarmAutoSpace()
             manager.reconcileWithHost(taigikeyboard.currentInputConnection)
             // The in-flight fetch may have been cancelled and the strip
             // cleared meanwhile (`onFinishInputView`); a surviving composition
@@ -391,12 +397,14 @@ class TextInputManager(
             // NextWordController, under its envelope.
             nextWordRouter = { decision -> smartbarManager.dispatchComposingNextWordDecision(decision) },
             nextWordContext = { smartbarManager.nextWordRequestContext() },
-            shouldSwallowPrecedingSpace = { taigikeyboard.isCompositionAutoSpaceSwallowArmed },
+            isCompositionCaretArmed = { taigikeyboard.autoSpaceTracker.isCompositionCaretArmed },
             onCompositionEnded = { taigikeyboard.clearCompositionAutoSpaceArm() },
             logger = taigikeyboard.compositionRoot.logger,
         )
 
     override fun onFinishInputView(finishingInput: Boolean) {
+        taigikeyboard.clearSpaceMarks()
+        getComposingManager()?.disarmAutoSpace()
         getComposingManager()?.onInputViewFinished()
         candidateCoordinator.cancelAll()
         smartbarManager.onFinishInputView()
@@ -451,6 +459,8 @@ class TextInputManager(
         if (ic != null) {
             getComposingManager()?.reset(ic)
         }
+        taigikeyboard.clearSpaceMarks()
+        getComposingManager()?.disarmAutoSpace()
         getComposingManager()?.bumpGeneration()
         // The strip was made for the mode just left; the reset above leaves its candidates up
         // (`DefaultComposingDelegate` ignores the engine's `ClearCandidates`). Unconditional: a
@@ -504,12 +514,31 @@ class TextInputManager(
         candidatesStart: Int,
         candidatesEnd: Int,
     ) {
+        val ic = taigikeyboard.currentInputConnection
+        val tracker = taigikeyboard.autoSpaceTracker
+        val manager = composingManagerState.value
+        val shouldDisarm =
+            manager?.isComposing() != true &&
+                manager?.selfCommitInProgress != true &&
+                tracker.shouldDisarmOnSelectionUpdate(
+                    oldSelStart = oldSelStart,
+                    newSelStart = newSelStart,
+                    newSelEnd = newSelEnd,
+                    candidatesStart = candidatesStart,
+                    candidatesEnd = candidatesEnd,
+                    ic = ic,
+                )
+        tracker.recordHostSelection(newSelStart, newSelEnd, candidatesStart)
+        if (shouldDisarm) {
+            taigikeyboard.clearSpaceMarks()
+            manager?.disarmAutoSpace()
+        }
         // A host "no composing region" report (`-1/-1`) must not re-insert
         // stale preedit at the new cursor (`composing-state-boundary.md`
         // §11.10; `INVARIANT_composing_external_region_clear_
         // discards_state`), but it may also be older than our own last write
         // — the manager reconciles against the host before discarding.
-        composingManagerState.value?.onHostSelectionUpdate(candidatesStart, candidatesEnd, taigikeyboard.currentInputConnection)
+        manager?.onHostSelectionUpdate(candidatesStart, candidatesEnd, ic)
     }
 
     /** Forwarder kept for external callers — [SmartbarManager],

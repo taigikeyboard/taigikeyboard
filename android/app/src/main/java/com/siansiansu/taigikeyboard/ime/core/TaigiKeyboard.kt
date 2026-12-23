@@ -24,6 +24,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import com.siansiansu.taigikeyboard.BuildConfig
 import com.siansiansu.taigikeyboard.R
 import com.siansiansu.taigikeyboard.TaigiKeyboardApplication
+import com.siansiansu.taigikeyboard.engine.proto.AutoSpaceArmKind
 import com.siansiansu.taigikeyboard.i18n.DisplayLanguage
 import com.siansiansu.taigikeyboard.i18n.StringResolver
 import com.siansiansu.taigikeyboard.i18n.buildStringResolver
@@ -32,6 +33,7 @@ import com.siansiansu.taigikeyboard.ime.media.MediaInputManager
 import com.siansiansu.taigikeyboard.ime.settings.PrefHelper
 import com.siansiansu.taigikeyboard.ime.text.TextInputManager
 import com.siansiansu.taigikeyboard.ime.text.candidates.spacesCandidateCommits
+import com.siansiansu.taigikeyboard.ime.text.composing.AutoSpaceHostTracker
 import com.siansiansu.taigikeyboard.ime.text.key.KeyCode
 import com.siansiansu.taigikeyboard.ime.text.key.KeyData
 import com.siansiansu.taigikeyboard.ime.text.keyboard.VerticalFoldBounds
@@ -96,34 +98,11 @@ class TaigiKeyboard : LifecycleInputMethodService() {
     private var popupRecomposerJob: Job? = null
 
     /**
-     * Set when this IME has just written an auto space, so the space now in
-     * front of the caret is known to be OURS — the question the punctuation
-     * swap and first-idle-Space swallow have to answer before deleting or
-     * absorbing anything ([com.siansiansu.taigikeyboard.ime.text.keyboard.TextInputKeyHandler]).
-     *
-     * Provenance, not a mode: neither a display mode changed since the commit
-     * nor "the output mode would space a word like that" may authorize eating
-     * a space the USER typed. Service-scoped because the two collaborators
-     * that arm and read it — `CandidateClickHandler` and `TextInputKeyHandler`
-     * — are built separately. Mirrors the desktop's `armedAutoSpaceCaret`,
-     * minus the caret verification Android has no equivalent query for.
+     * Tracks the engine's idle auto-space arm mirror, English-mode auto-space
+     * arm (D13), and the expected post-write UTF-16 caret offset for
+     * `onUpdateSelection` disarming (auto-space revamp D9–D10).
      */
-    private var isAutoSpaceArmed = false
-
-    /**
-     * Set when an idle armed auto-space opened a composition, preserving
-     * provenance across the composition's edits and partial nails until it
-     * ends (§23 leading-hyphen swallow).
-     */
-    private var isCompositionAutoSpaceArmed = false
-
-    /**
-     * The arm as it stood when the current event began. Every event consumes
-     * the arm before dispatching ([beginInputEvent]), so a keystroke that
-     * writes anything else to the document leaves nothing for the next
-     * punctuation key to swap with.
-     */
-    private var wasAutoSpaceArmedAtEventStart = false
+    internal val autoSpaceTracker = AutoSpaceHostTracker()
 
     /**
      * Uptime of the plain space the previous event wrote, or null. Event-scoped
@@ -135,8 +114,7 @@ class TaigiKeyboard : LifecycleInputMethodService() {
 
     /** Consumes the auto-space arm and the plain-space mark for one user event — a key, or a candidate tap. */
     internal fun beginInputEvent() {
-        wasAutoSpaceArmedAtEventStart = isAutoSpaceArmed
-        isAutoSpaceArmed = false
+        autoSpaceTracker.beginInputEvent()
         plainSpaceUptimeAtEventStart = plainSpaceUptimeMs
         plainSpaceUptimeMs = null
     }
@@ -159,13 +137,15 @@ class TaigiKeyboard : LifecycleInputMethodService() {
     internal val millisSincePlainSpace: Long?
         get() = plainSpaceUptimeAtEventStart?.let { SystemClock.uptimeMillis() - it }
 
-    /**
-     * Re-arms after this IME has written a space the next attaching
-     * punctuation may swap with — the auto space itself, and the swap's own
-     * re-inserted space so `?!` chains keep swapping.
-     */
-    internal fun armAutoSpaceSwap() {
-        isAutoSpaceArmed = true
+    internal fun applyEngineArm(
+        nextArm: AutoSpaceArmKind,
+        armedCaretOffset: Int? = null,
+    ) {
+        autoSpaceTracker.applyEngineArm(nextArm, armedCaretOffset)
+    }
+
+    internal fun armEnglishAutoSpace(armedCaretOffset: Int? = null) {
+        autoSpaceTracker.armEnglishAutoSpace(armedCaretOffset)
     }
 
     /**
@@ -174,7 +154,7 @@ class TaigiKeyboard : LifecycleInputMethodService() {
      * CROSS-PLATFORM INVARIANT — mirrors iOS `ActionHandler.retainAutoSpaceArm`.
      */
     internal fun retainAutoSpaceArm() {
-        isAutoSpaceArmed = wasAutoSpaceArmedAtEventStart
+        autoSpaceTracker.retainAutoSpaceArm()
     }
 
     /**
@@ -187,40 +167,25 @@ class TaigiKeyboard : LifecycleInputMethodService() {
 
     /**
      * Whether the space in front of the caret is one this IME wrote and a
-     * setting that spaces candidate commits is still on ([isCandidateSpacingOn]),
-     * enabling attaching-punctuation swaps and first-idle-Space swallowing. The
-     * settings are read live so switching them off stops both; the provenance is
-     * the consumed arm.
+     * setting that spaces candidate commits is still on ([isCandidateSpacingOn]).
      */
     internal val isAutoSpaceSwapArmed: Boolean
-        get() = wasAutoSpaceArmedAtEventStart && isCandidateSpacingOn
+        get() = (autoSpaceTracker.wasEngineSpaceArmedAtEventStart || autoSpaceTracker.wasEnglishAutoSpaceArmedAtEventStart) && isCandidateSpacingOn
 
-    /**
-     * Whether the active composition inherited an armed auto-space from the
-     * preceding idle state and a candidate-spacing setting is still active
-     * ([isCandidateSpacingOn]), gating leading-hyphen preceding-space swallow (§23).
-     */
     internal val isCompositionAutoSpaceSwallowArmed: Boolean
-        get() = isCompositionAutoSpaceArmed && isCandidateSpacingOn
+        get() = autoSpaceTracker.isCompositionCaretArmed && isCandidateSpacingOn
 
-    /**
-     * Promotes the preceding event's armed auto-space into the composition just
-     * started (`startComposing` / `tpsKey`), preserving provenance across edits
-     * and partial nails until the composition ends (§23).
-     */
     internal fun promoteAutoSpaceArmToComposition() {
-        isCompositionAutoSpaceArmed = wasAutoSpaceArmedAtEventStart
+        autoSpaceTracker.promoteToComposition()
     }
 
-    /** Clears the composition-scoped auto-space arm when a composition ends or resets. */
     internal fun clearCompositionAutoSpaceArm() {
-        isCompositionAutoSpaceArmed = false
+        autoSpaceTracker.clearCompositionArm()
     }
 
     /** Forgets any armed space and plain-space mark — a new editor's document is not ours to rewrite. */
     internal fun clearSpaceMarks() {
-        isAutoSpaceArmed = false
-        isCompositionAutoSpaceArmed = false
+        autoSpaceTracker.clearAll()
         plainSpaceUptimeMs = null
     }
 

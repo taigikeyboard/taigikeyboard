@@ -255,7 +255,6 @@ class ComposingDelegateSwallowTest {
     // INVARIANT_AUTO_SPACE_SWALLOW_LEADING_HYPHEN (behavioral-invariants.md §23)
     @Test
     fun composingManager_routesSwallowUsingPreviousDisplayAndClearsArmWhenCompositionEnds() {
-        var swallowArmed = true
         var endedCount = 0
         val delegateCalls = mutableListOf<String>()
         val recordingDelegate =
@@ -279,7 +278,6 @@ class ComposingDelegateSwallowTest {
             ComposingManager(
                 settingsProvider = UnusedSettingsProvider,
                 delegate = recordingDelegate,
-                shouldSwallowPrecedingSpace = { swallowArmed },
                 onCompositionEnded = { endedCount++ },
             )
         val dummyIc = FakeEditableIc("", -1, -1).ic
@@ -296,7 +294,7 @@ class ComposingDelegateSwallowTest {
         )
         assertEquals(0, endedCount)
 
-        // Finalizing with swallow=true and armed=true routes to commitSwallowingPrecedingSpace
+        // Finalizing with swallow=true routes to commitSwallowingPrecedingSpace
         // with the previous displayText ("--ah") and notifies onCompositionEnded().
         manager.applyTransition(
             ComposingTransition(
@@ -309,16 +307,17 @@ class ComposingDelegateSwallowTest {
             swallowPrecedingAutoSpace = true,
         )
         assertEquals(listOf("exec:${Effect.UpdatePreedit("--ah")}", "swallow:·ah:--ah"), delegateCalls)
+        assertEquals("·ah".length, manager.lastCommitWrittenLength)
+        assertTrue(manager.lastCommitSwallowedSpace)
         assertEquals(1, endedCount)
 
-        // When swallowArmed is false, falls back to normal execute even if swallowPrecedingAutoSpace=true.
+        // Finalizing with prependLeadingSpace=true prepends a single ASCII space.
         delegateCalls.clear()
-        swallowArmed = false
         manager.applyTransition(
             ComposingTransition(
-                rawInput = "--ah",
-                displayText = "--ah",
-                effects = listOf(Effect.UpdatePreedit("--ah")),
+                rawInput = "gua",
+                displayText = "gua",
+                effects = listOf(Effect.UpdatePreedit("gua")),
                 isComposing = true,
             ),
             dummyIc,
@@ -327,16 +326,18 @@ class ComposingDelegateSwallowTest {
             ComposingTransition(
                 rawInput = "",
                 displayText = "",
-                effects = listOf(Effect.CommitTextReplacingPreedit("--ah")),
+                effects = listOf(Effect.CommitTextReplacingPreedit("guá")),
                 isComposing = false,
             ),
             dummyIc,
-            swallowPrecedingAutoSpace = true,
+            prependLeadingSpace = true,
         )
         assertEquals(
-            listOf("exec:${Effect.UpdatePreedit("--ah")}", "exec:${Effect.CommitTextReplacingPreedit("--ah")}"),
+            listOf("exec:${Effect.UpdatePreedit("gua")}", "exec:${Effect.CommitTextReplacingPreedit(" guá")}"),
             delegateCalls,
         )
+        assertEquals(" guá".length, manager.lastCommitWrittenLength)
+        assertFalse(manager.lastCommitSwallowedSpace)
         assertEquals(2, endedCount)
 
         // Cancel / ClearPreeditWithoutCommit clears the composition arm via onCompositionEnded().

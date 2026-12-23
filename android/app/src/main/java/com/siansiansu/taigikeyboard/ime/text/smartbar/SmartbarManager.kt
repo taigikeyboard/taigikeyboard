@@ -324,6 +324,12 @@ class SmartbarManager(
         overlayView.onSymbolSelected = { symbol ->
             taigikeyboard.beginInputEvent()
             taigikeyboard.currentInputConnection?.commitText(symbol, 1)
+            if (taigikeyboard.autoSpaceTracker.wasEngineSpaceArmedAtEventStart ||
+                taigikeyboard.autoSpaceTracker.engineBareHanjiArmed
+            ) {
+                textInputManager.getComposingManager()?.recordExternalCommit(symbol)
+                taigikeyboard.clearSpaceMarks()
+            }
         }
     }
 
