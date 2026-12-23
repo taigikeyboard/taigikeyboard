@@ -98,9 +98,12 @@ export function utf16Caret(text, caret) {
 export function imeCalls(reply, { engineID, contextID }) {
   /** @type {ImeCall[]} */
   const calls = [];
+  /** @type {Extract<ImeCall, ["commitText", { contextID: number, text: string }]> | null} */
+  let lastCommit = null;
   for (const emit of reply.emits) {
     switch (emit.type) {
       case "preedit":
+        lastCommit = null;
         calls.push([
           "setComposition",
           {
@@ -111,21 +114,30 @@ export function imeCalls(reply, { engineID, contextID }) {
         ]);
         break;
       case "clearPreedit":
+        lastCommit = null;
         calls.push(["clearComposition", { contextID }]);
         break;
       case "commit":
-        calls.push(["commitText", { contextID, text: emit.text }]);
+        if (lastCommit) {
+          lastCommit[1].text += emit.text;
+        } else {
+          lastCommit = ["commitText", { contextID, text: emit.text }];
+          calls.push(lastCommit);
+        }
         break;
       case "deleteSurrounding":
+        lastCommit = null;
         calls.push([
           "deleteSurroundingText",
           { engineID, contextID, offset: emit.offset, length: emit.count },
         ]);
         break;
       case "lookupTable":
+        lastCommit = null;
         calls.push(...candidateCalls(emit, { engineID, contextID }));
         break;
       case "hideLookupTable":
+        lastCommit = null;
         calls.push([
           "setCandidateWindowProperties",
           { engineID, properties: { visible: false } },
@@ -224,4 +236,279 @@ export function isResetStorm(context) {
     context.shouldDoLearning === true &&
     context.spellCheck === true;
   return isGoogleDocs || isX;
+}
+
+const COMBINING_MARK = /\p{M}/u;
+
+/**
+ * The base Unicode scalar plus any trailing combining marks immediately before
+ * UTF-16 offset `end` in `text`, or `""` at offset 0. Preserves NBSP
+ * (`\u00A0`) verbatim and validates UTF-16 surrogate pairs.
+ * @param {string} text
+ * @param {number} end
+ * @returns {string}
+ */
+export function clusterBefore(text, end) {
+  let pos = Math.min(end, text.length);
+  let acc = "";
+  while (pos > 0) {
+    const unit = text.charCodeAt(pos - 1);
+    const isSurrogate =
+      unit >= 0xdc00 &&
+      unit <= 0xdfff &&
+      pos >= 2 &&
+      text.charCodeAt(pos - 2) >= 0xd800 &&
+      text.charCodeAt(pos - 2) <= 0xdbff;
+    const step = isSurrogate ? 2 : 1;
+    pos -= step;
+    const scalar = text.slice(pos, pos + step);
+    acc = scalar + acc;
+    if (!COMBINING_MARK.test(scalar)) {
+      break;
+    }
+  }
+  return acc;
+}
+
+/**
+ * The single Unicode scalar starting at UTF-16 offset `start` in `text`, or
+ * `""` at or past the end. Preserves NBSP (`\u00A0`) verbatim.
+ * @param {string} text
+ * @param {number} start
+ * @returns {string}
+ */
+export function scalarAfter(text, start) {
+  if (start < 0 || start >= text.length) {
+    return "";
+  }
+  const point = text.codePointAt(start);
+  return point === undefined ? "" : String.fromCodePoint(point);
+}
+
+/**
+ * Tracks ChromeOS `onSurroundingTextChanged` snapshots, distinguishing
+ * confirmations of this worker's own writes and composition echoes from
+ * unexpected caret jumps, foreign edits, and selections (roadmap D12).
+ */
+export class SurroundingTracker {
+  hasSurrounding = false;
+  available = false;
+  charBefore = "";
+  charAfter = "";
+  /** @type {number | null} */
+  absCaret = null;
+  isComposing = false;
+  /** @type {number | null} */
+  preCompAbsCaret = null;
+  preeditUtf16Len = 0;
+  preeditUtf16Caret = 0;
+  /** @type {number[]} */
+  pendingExpectedCarets = [];
+
+  /** Full reset for focus/blur/deactivated/non-storm reset transitions. */
+  reset() {
+    this.hasSurrounding = false;
+    this.available = false;
+    this.charBefore = "";
+    this.charAfter = "";
+    this.absCaret = null;
+    this.isComposing = false;
+    this.preCompAbsCaret = null;
+    this.preeditUtf16Len = 0;
+    this.preeditUtf16Caret = 0;
+    this.pendingExpectedCarets = [];
+  }
+
+  /**
+   * Soft invalidation for reset storms (Google Docs / X): drops cached cursor
+   * context and pending expectations while retaining `hasSurrounding`.
+   */
+  clear() {
+    this.available = false;
+    this.charBefore = "";
+    this.charAfter = "";
+    this.absCaret = null;
+    this.pendingExpectedCarets = [];
+  }
+
+  /**
+   * Records writes and composition changes emitted by a session reply so the
+   * resulting asynchronous `onSurroundingTextChanged` events do not falsely
+   * disarm auto-space.
+   * @param {Reply} reply
+   */
+  noteReply(reply) {
+    let cursor =
+      this.pendingExpectedCarets.length > 0
+        ? this.pendingExpectedCarets[this.pendingExpectedCarets.length - 1]
+        : this.isComposing
+          ? this.preCompAbsCaret
+          : this.absCaret;
+    let wrote = false;
+    /** @type {number[]} */
+    const expected = [];
+    /** @type {string | null} */
+    let pendingCommit = null;
+
+    const flushCommit = () => {
+      if (pendingCommit === null) {
+        return;
+      }
+      wrote = true;
+      if (cursor !== null) {
+        cursor += pendingCommit.length;
+        expected.push(cursor);
+      }
+      pendingCommit = null;
+    };
+
+    for (const emit of reply.emits) {
+      switch (emit.type) {
+        case "commit":
+          pendingCommit = (pendingCommit ?? "") + emit.text;
+          break;
+        case "deleteSurrounding":
+          flushCommit();
+          wrote = true;
+          if (cursor !== null) {
+            cursor = Math.max(0, cursor - emit.count);
+            expected.push(cursor);
+          }
+          break;
+        case "preedit":
+          flushCommit();
+          if (!this.isComposing) {
+            this.preCompAbsCaret = cursor;
+          }
+          this.isComposing = true;
+          this.preeditUtf16Len = emit.text.length;
+          this.preeditUtf16Caret = utf16Caret(emit.text, emit.caret);
+          break;
+        case "clearPreedit":
+          flushCommit();
+          this.isComposing = false;
+          this.preeditUtf16Len = 0;
+          this.preeditUtf16Caret = 0;
+          break;
+        default:
+          break;
+      }
+    }
+    flushCommit();
+
+    if (!this.isComposing) {
+      this.preCompAbsCaret = null;
+    }
+    if (wrote) {
+      this.available = false;
+      if (expected.length > 0) {
+        this.pendingExpectedCarets.push(...expected);
+      }
+    }
+  }
+
+  /**
+   * Processes one `chrome.input.ime.onSurroundingTextChanged` snapshot.
+   * @param {chrome.input.ime.SurroundingTextInfo} info
+   * @returns {{ disarm: boolean }}
+   */
+  update(info) {
+    this.hasSurrounding = true;
+    const isValid =
+      typeof info?.text === "string" &&
+      Number.isInteger(info.focus) &&
+      Number.isInteger(info.anchor) &&
+      Number.isInteger(info.offset) &&
+      info.offset >= 0 &&
+      info.focus >= 0 &&
+      info.focus <= info.text.length &&
+      info.anchor >= 0 &&
+      info.anchor <= info.text.length;
+    if (!isValid || info.focus !== info.anchor) {
+      this.available = false;
+      this.absCaret = null;
+      this.pendingExpectedCarets = [];
+      return { disarm: true };
+    }
+
+    const absCaret = info.offset + info.focus;
+    const charBefore = clusterBefore(info.text, info.focus);
+    const charAfter = scalarAfter(info.text, info.focus);
+
+    if (this.pendingExpectedCarets.length > 0) {
+      const match = this.pendingExpectedCarets.indexOf(absCaret);
+      if (match >= 0) {
+        this.pendingExpectedCarets = this.pendingExpectedCarets.slice(
+          match + 1,
+        );
+        if (this.pendingExpectedCarets.length === 0) {
+          this.available = true;
+          this.absCaret = absCaret;
+          this.charBefore = charBefore;
+          this.charAfter = charAfter;
+        } else {
+          this.available = false;
+          this.absCaret = absCaret;
+        }
+        return { disarm: false };
+      }
+      this.pendingExpectedCarets = [];
+      this.available = true;
+      this.absCaret = absCaret;
+      this.charBefore = charBefore;
+      this.charAfter = charAfter;
+      return { disarm: true };
+    }
+
+    if (this.isComposing) {
+      const matchesComposition =
+        this.preCompAbsCaret !== null &&
+        (absCaret === this.preCompAbsCaret ||
+          absCaret === this.preCompAbsCaret + this.preeditUtf16Caret ||
+          absCaret === this.preCompAbsCaret + this.preeditUtf16Len);
+      if (matchesComposition) {
+        return { disarm: false };
+      }
+      this.available = true;
+      this.absCaret = absCaret;
+      this.charBefore = charBefore;
+      this.charAfter = charAfter;
+      return { disarm: true };
+    }
+
+    if (this.absCaret === null) {
+      this.available = true;
+      this.absCaret = absCaret;
+      this.charBefore = charBefore;
+      this.charAfter = charAfter;
+      return { disarm: false };
+    }
+
+    if (
+      absCaret === this.absCaret &&
+      charBefore === this.charBefore &&
+      charAfter === this.charAfter
+    ) {
+      return { disarm: false };
+    }
+
+    this.available = true;
+    this.absCaret = absCaret;
+    this.charBefore = charBefore;
+    this.charAfter = charAfter;
+    return { disarm: true };
+  }
+
+  /**
+   * Returns the cursor snapshot to pass into `Session.setHostCursor`.
+   * @returns {{ available: boolean, charBefore: string, charAfter: string, canDeleteSurrounding: boolean }}
+   */
+  hostCursor() {
+    return {
+      available: this.available,
+      charBefore: this.charBefore,
+      charAfter: this.charAfter,
+      canDeleteSurrounding: this.hasSurrounding,
+    };
+  }
 }

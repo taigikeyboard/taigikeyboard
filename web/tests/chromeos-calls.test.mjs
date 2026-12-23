@@ -4,10 +4,13 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import {
+  clusterBefore,
   imeCalls,
   isResetStorm,
   keyJson,
   modeMenuItem,
+  SurroundingTracker,
+  scalarAfter,
   utf16Caret,
 } from "../chromeos/calls.js";
 
@@ -234,4 +237,187 @@ test("Google Docs and X fields are told apart from a plain field", () => {
     false,
   );
   assert.equal(isResetStorm(null), false);
+});
+
+test("adjacent commit emits coalesce into a single commitText call", () => {
+  /** @type {Reply} */
+  const reply = {
+    handled: true,
+    emits: [
+      { type: "clearPreedit" },
+      { type: "commit", text: "guá" },
+      { type: "commit", text: " " },
+    ],
+  };
+  assert.deepEqual(imeCalls(reply, ids), [
+    ["clearComposition", { contextID: 7 }],
+    ["commitText", { contextID: 7, text: "guá " }],
+  ]);
+});
+
+test("clusterBefore and scalarAfter preserve combining marks, surrogates, and NBSP", () => {
+  assert.equal(clusterBefore("bô\u0358x", 3), "ô\u0358");
+  assert.equal(clusterBefore("m\u0304人", 2), "m\u0304");
+  assert.equal(clusterBefore("a\u030d", 2), "a\u030d");
+  assert.equal(clusterBefore("𣍐x", 2), "𣍐");
+  assert.equal(clusterBefore("a\u00a0b", 2), "\u00a0");
+  assert.equal(clusterBefore("abc", 0), "");
+
+  assert.equal(scalarAfter("a\u00a0b", 1), "\u00a0");
+  assert.equal(scalarAfter("𣍐x", 0), "𣍐");
+  assert.equal(scalarAfter("abc", 3), "");
+});
+
+test("SurroundingTracker starts unreported, reconciles writes, and disarms on jumps or invalid reports", () => {
+  const tracker = new SurroundingTracker();
+  assert.deepEqual(tracker.hostCursor(), {
+    available: false,
+    charBefore: "",
+    charAfter: "",
+    canDeleteSurrounding: false,
+  });
+
+  // First snapshot after focus initializes without disarming.
+  assert.deepEqual(
+    tracker.update({ text: "我", focus: 1, anchor: 1, offset: 0 }),
+    { disarm: false },
+  );
+  assert.deepEqual(tracker.hostCursor(), {
+    available: true,
+    charBefore: "我",
+    charAfter: "",
+    canDeleteSurrounding: true,
+  });
+
+  // Duplicate identical snapshot does not disarm.
+  assert.deepEqual(
+    tracker.update({ text: "我", focus: 1, anchor: 1, offset: 0 }),
+    { disarm: false },
+  );
+
+  // Coalesced commit confirmation updates cursor without disarming.
+  tracker.noteReply({
+    handled: true,
+    emits: [
+      { type: "commit", text: " guá" },
+      { type: "commit", text: " " },
+    ],
+  });
+  assert.equal(tracker.hostCursor().available, false);
+  assert.deepEqual(
+    tracker.update({ text: "我 guá ", focus: 6, anchor: 6, offset: 0 }),
+    { disarm: false },
+  );
+  assert.deepEqual(tracker.hostCursor(), {
+    available: true,
+    charBefore: " ",
+    charAfter: "",
+    canDeleteSurrounding: true,
+  });
+
+  // Two-step deleteSurrounding + commit confirmation keeps available=false on intermediate offset.
+  tracker.noteReply({
+    handled: true,
+    emits: [
+      { type: "deleteSurrounding", offset: -1, count: 1 },
+      { type: "commit", text: ". " },
+    ],
+  });
+  assert.deepEqual(
+    tracker.update({ text: "我 guá", focus: 5, anchor: 5, offset: 0 }),
+    { disarm: false },
+  );
+  assert.equal(tracker.hostCursor().available, false);
+  assert.deepEqual(
+    tracker.update({ text: "我 guá. ", focus: 7, anchor: 7, offset: 0 }),
+    { disarm: false },
+  );
+  assert.deepEqual(tracker.hostCursor(), {
+    available: true,
+    charBefore: " ",
+    charAfter: "",
+    canDeleteSurrounding: true,
+  });
+
+  // Unexpected caret jump disarms.
+  assert.deepEqual(
+    tracker.update({ text: "我 guá. ", focus: 3, anchor: 3, offset: 0 }),
+    { disarm: true },
+  );
+
+  // Foreign edit under the same caret offset disarms.
+  assert.deepEqual(
+    tracker.update({ text: "我 xá. ", focus: 3, anchor: 3, offset: 0 }),
+    { disarm: true },
+  );
+
+  // Non-collapsed selection and out-of-bounds snapshot disarm and clear availability.
+  assert.deepEqual(
+    tracker.update({ text: "我 xá. ", focus: 3, anchor: 1, offset: 0 }),
+    { disarm: true },
+  );
+  assert.equal(tracker.hostCursor().available, false);
+
+  assert.deepEqual(
+    tracker.update({ text: "abc", focus: 9, anchor: 9, offset: 0 }),
+    { disarm: true },
+  );
+  assert.equal(tracker.hostCursor().available, false);
+
+  // Mismatch during pending write clears pending list and disarms.
+  assert.deepEqual(
+    tracker.update({ text: "guá ", focus: 4, anchor: 4, offset: 0 }),
+    { disarm: false },
+  );
+  tracker.noteReply({
+    handled: true,
+    emits: [{ type: "commit", text: "a " }],
+  });
+  assert.deepEqual(
+    tracker.update({ text: "guá ", focus: 1, anchor: 1, offset: 0 }),
+    { disarm: true },
+  );
+  assert.equal(tracker.pendingExpectedCarets.length, 0);
+});
+
+test("SurroundingTracker ignores composition echoes, disarms on jumps, and clears on reset storms", () => {
+  const tracker = new SurroundingTracker();
+  assert.deepEqual(
+    tracker.update({ text: "tsia̍h ", focus: 7, anchor: 7, offset: 0 }),
+    { disarm: false },
+  );
+  tracker.noteReply({
+    handled: true,
+    emits: [{ type: "preedit", text: "--ah", caret: 4 }],
+  });
+  // Composition echoes keep pre-composition charBefore (" ") intact.
+  assert.deepEqual(
+    tracker.update({ text: "tsia̍h --ah", focus: 11, anchor: 11, offset: 0 }),
+    { disarm: false },
+  );
+  assert.equal(tracker.hostCursor().charBefore, " ");
+
+  // Unrelated caret jump during composition disarms.
+  assert.deepEqual(
+    tracker.update({ text: "tsia̍h --ah", focus: 2, anchor: 2, offset: 0 }),
+    { disarm: true },
+  );
+
+  // Reset storm invalidates cursor context while keeping hasSurrounding.
+  tracker.clear();
+  assert.deepEqual(tracker.hostCursor(), {
+    available: false,
+    charBefore: "",
+    charAfter: "",
+    canDeleteSurrounding: true,
+  });
+
+  // Full reset clears hasSurrounding back to false.
+  tracker.reset();
+  assert.deepEqual(tracker.hostCursor(), {
+    available: false,
+    charBefore: "",
+    charAfter: "",
+    canDeleteSurrounding: false,
+  });
 });

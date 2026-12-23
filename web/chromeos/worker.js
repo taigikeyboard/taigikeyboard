@@ -1,7 +1,13 @@
 // The ChromeOS input method's service worker: chrome.input.ime events in, the
 // taigi-web session's replies out (docs/architecture/chromeos-roadmap.md).
 
-import { imeCalls, isResetStorm, keyJson, modeMenuItem } from "./calls.js";
+import {
+  imeCalls,
+  isResetStorm,
+  keyJson,
+  modeMenuItem,
+  SurroundingTracker,
+} from "./calls.js";
 import { Learning } from "./learning.js";
 import init, { Session } from "./pkg/taigi_web.js";
 import { emptyDocument, STORAGE_KEY as SETTINGS_KEY } from "./settings.js";
@@ -40,6 +46,7 @@ let settingsJson = DEFAULT_SETTINGS;
 let active = false;
 /** @type {ReturnType<typeof setTimeout> | undefined} */
 let modeNoticeTimer;
+const surrounding = new SurroundingTracker();
 
 /**
  * Formats an unknown caught value for warning logs.
@@ -258,6 +265,7 @@ function call(action) {
  */
 function apply(replyJson) {
   const reply = /** @type {Reply} */ (JSON.parse(replyJson));
+  surrounding.noteReply(reply);
   for (const imeCall of imeCalls(reply, {
     engineID: ENGINE_ID,
     contextID: context?.contextID ?? 0,
@@ -300,6 +308,7 @@ function apply(replyJson) {
  * @returns {void}
  */
 function leaveField() {
+  surrounding.reset();
   call((current) => current.endSession());
   run((current) => current.focusLost());
   context = null;
@@ -332,6 +341,7 @@ chrome.input.ime.onDeactivated.addListener(() => {
 });
 
 chrome.input.ime.onFocus.addListener((focused) => {
+  surrounding.reset();
   context = focused;
   activate();
   started.then(() => call((current) => current.beginSession()));
@@ -344,10 +354,19 @@ chrome.input.ime.onBlur.addListener((contextID) => {
   }
 });
 
+chrome.input.ime.onSurroundingTextChanged.addListener((_engineID, info) => {
+  if (surrounding.update(info).disarm) {
+    run((current) => current.disarmAutoSpace());
+  }
+});
+
 chrome.input.ime.onReset.addListener(() => {
   if (isResetStorm(context)) {
+    surrounding.clear();
+    run((current) => current.disarmAutoSpace());
     return;
   }
+  surrounding.reset();
   call((current) => current.endSession());
   call((current) => current.beginSession());
 });
@@ -360,6 +379,15 @@ chrome.input.ime.onKeyEvent.addListener((_id, keyData, requestId) => {
     let handled = false;
     try {
       if (context) {
+        const cursor = surrounding.hostCursor();
+        run((current) =>
+          current.setHostCursor(
+            cursor.available,
+            cursor.charBefore,
+            cursor.charAfter,
+            cursor.canDeleteSurrounding,
+          ),
+        );
         const json = keyJson(keyData);
         handled = call((current) =>
           keyData.type === "keydown"
