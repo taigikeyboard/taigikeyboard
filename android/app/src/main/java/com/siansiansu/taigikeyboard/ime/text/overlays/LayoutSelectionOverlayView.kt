@@ -94,7 +94,7 @@ class LayoutSelectionOverlayView : FrameLayout {
                         customLayouts = remember(trigger) { prefs.loadCustomLayouts() },
                         tables = CompositionRoot.shared(context).customLayoutTables,
                         isDark = isKeyboardNightMode(context),
-                        previewInputMode = remember(trigger) { prefs.romanizationInputMode },
+                        previewInputMode = remember(trigger) { prefs.romanizationScript.inputMode },
                         resetKey = trigger,
                         onLayoutSelected = { key ->
                             // Persist BEFORE notifying so onKeyboardLayoutTypeChanged sees the new pref.

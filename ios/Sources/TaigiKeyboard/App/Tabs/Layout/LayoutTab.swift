@@ -5,10 +5,10 @@ import SwiftUI
 /// A gallery of horizontal shelves (`GalleryShelf`, shared with the Theme tab): Custom Layouts
 /// (the user's layouts, GoodTaigi ones last, after a create card whose menu picks a regular or a
 /// GoodTaigi layout; a sheet then names it and picks where it shows, and opens `LayoutEditorView` or
-/// `GoodTaigiEditorView`), Universal (layouts
-/// with one key table for both scripts), Tâi-lô and Pe̍h-ōe-jī (the layouts whose POJ keys
-/// differ, once per script), and Phonetic Symbols; each script shelf ends with its GoodTaigi card. A Tâi-lô / Pe̍h-ōe-jī card applies its layout
-/// and switches the input mode to that script. A custom card's menu shares its link
+/// `GoodTaigiEditorView`), then one shelf per script — Tâi-lô, Pe̍h-ōe-jī, Phonetic Symbols — with
+/// every built-in layout it can show, the GoodTaigi card last. Each script has its own layout, so
+/// each shelf checks its own card, or a custom card is checked while any script shows it. A card
+/// enters its shelf's script and changes that script's layout only. A custom card's menu shares its link
 /// (`CustomLayoutLink`); a link pasted into the create sheet adds the layout it carries.
 struct LayoutTab: View {
     private enum CreateKind: Identifiable {
@@ -37,8 +37,13 @@ struct LayoutTab: View {
     @AppStorage("goodTaigi", store: SharedSettings.sharedUserDefaults) private var gridEnabled = false
     @AppStorage(SharedSettings.goodTaigiLayoutIdKey.key, store: SharedSettings.sharedUserDefaults)
     private var goodTaigiLayoutId = SharedSettings.goodTaigiLayoutIdKey.defaultValue
+    @AppStorage(SharedSettings.pojGoodTaigiLayoutIdKey.key, store: SharedSettings.sharedUserDefaults)
+    private var pojGoodTaigiLayoutId = SharedSettings.pojGoodTaigiLayoutIdKey.defaultValue
     @AppStorage(SharedSettings.tpsGoodTaigiLayoutIdKey.key, store: SharedSettings.sharedUserDefaults)
     private var tpsGoodTaigiLayoutId = SharedSettings.tpsGoodTaigiLayoutIdKey.defaultValue
+    @AppStorage(SharedSettings.goodTaigiScriptsKey, store: SharedSettings.sharedUserDefaults) private var goodTaigiScripts = ""
+    /// Each script's layout, read again when one of the observed values above changes.
+    @State private var shownLayouts: [InputMode: ShownLayout] = [:]
     @State private var customLayouts: [CustomLayout] = []
     /// Each saved layout's share link, built once per store change rather than per render.
     @State private var shareLinks: [UUID: String] = [:]
@@ -55,20 +60,6 @@ struct LayoutTab: View {
     @State private var importFailed = false
 
     var body: some View {
-        let activeCustomLayoutId = CustomLayout.active(
-            in: customLayouts,
-            romanizationId: UUID(uuidString: selectedCustomLayoutId),
-            tpsId: UUID(uuidString: tpsCustomLayoutId),
-            layoutType: keyboardLayoutType,
-        )?.id
-        let activeGoodTaigiLayoutId = gridEnabled
-            ? GoodTaigiCustomLayout.active(
-                in: goodTaigiLayouts,
-                romanizationId: UUID(uuidString: goodTaigiLayoutId),
-                tpsId: UUID(uuidString: tpsGoodTaigiLayoutId),
-                inputMode: inputMode,
-            )?.id
-            : nil
         NavigationStack {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: GalleryCardMetrics.shelfSpacing) {
@@ -86,35 +77,32 @@ struct LayoutTab: View {
                             }
                         }
                         ForEach(customLayouts) { layout in
-                            customLayoutCard(layout, isSelected: !gridEnabled && activeCustomLayoutId == layout.id)
+                            customLayoutCard(layout, isSelected: shownLayouts.values.contains(.custom(layout.id)))
                         }
                         ForEach(goodTaigiLayouts) { layout in
-                            goodTaigiLayoutCard(layout, isSelected: activeGoodTaigiLayoutId == layout.id)
+                            goodTaigiLayoutCard(layout, isSelected: shownLayouts.values.contains(.goodTaigi(layout.id)))
                         }
                     }
 
-                    ForEach(LayoutChoice.shelves, id: \.titleKey) { shelf in
-                        GalleryShelf(title: lang.string(shelf.titleKey)) {
+                    ForEach(LayoutChoice.shelves, id: \.mode) { shelf in
+                        GalleryShelf(title: lang.string(shelf.mode.displayNameKey)) {
                             ForEach(shelf.choices, id: \.self) { choice in
                                 let title = lang.string(choice.layout.displayNameKey)
                                 GalleryCard(
                                     title: title,
-                                    isSelected: !gridEnabled && activeCustomLayoutId == nil
-                                        && choice.isSelected(layout: keyboardLayoutType, inputMode: inputMode),
+                                    isSelected: shownLayouts[choice.mode] == .builtIn(choice.layout),
                                     onTap: { select(choice) },
                                 ) {
                                     GalleryScreenshot(imageName: choice.previewImageName, title: title)
                                 }
                             }
-                            if let mode = shelf.goodTaigiMode {
-                                let title = lang.string(.layoutGoodTaigi)
-                                GalleryCard(
-                                    title: title,
-                                    isSelected: gridEnabled && activeGoodTaigiLayoutId == nil && inputMode == mode,
-                                    onTap: { selectGoodTaigi(mode) },
-                                ) {
-                                    GalleryScreenshot(imageName: GoodTaigiCard.previewImageName(for: mode), title: title)
-                                }
+                            let title = lang.string(.layoutGoodTaigi)
+                            GalleryCard(
+                                title: title,
+                                isSelected: shownLayouts[shelf.mode] == .goodTaigi(nil),
+                                onTap: { selectGoodTaigi(shelf.mode) },
+                            ) {
+                                GalleryScreenshot(imageName: GoodTaigiCard.previewImageName(for: shelf.mode), title: title)
                             }
                         }
                     }
@@ -159,6 +147,7 @@ struct LayoutTab: View {
             // Every store write bumps layoutRevision; onAppear covers popping back from the editor.
             .onAppear(perform: reloadCustomLayouts)
             .onChange(of: layoutRevision) { _, _ in reloadCustomLayouts() }
+            .onChange(of: selectionValues) { _, _ in reloadShownLayouts() }
         }
     }
 
@@ -272,7 +261,20 @@ struct LayoutTab: View {
         }
     }
 
+    /// The stored values the scripts' layouts are read from, compared as one.
+    private var selectionValues: [String] {
+        [
+            keyboardLayoutType.rawValue, inputMode.rawValue, selectedCustomLayoutId, tpsCustomLayoutId,
+            String(gridEnabled), goodTaigiScripts, goodTaigiLayoutId, pojGoodTaigiLayoutId, tpsGoodTaigiLayoutId,
+        ]
+    }
+
+    private func reloadShownLayouts() {
+        shownLayouts = Dictionary(uniqueKeysWithValues: LayoutChoice.shelves.map { ($0.mode, SharedSettings.shared.shownLayout(in: $0.mode)) })
+    }
+
     private func reloadCustomLayouts() {
+        reloadShownLayouts()
         goodTaigiLayouts = SharedSettings.shared.loadGoodTaigiLayouts()
         customLayouts = SharedSettings.shared.loadCustomLayouts()
         let links = customLayouts.map { ($0.id, CustomLayoutLink.text(for: $0)) }
@@ -294,49 +296,28 @@ enum LayoutEditorRoute: Hashable {
 
 // MARK: - Layout choice
 
-/// One Layout-tab card: a layout plus, on the Tâi-lô / Pe̍h-ōe-jī shelves, the script it applies.
+/// One Layout-tab card: a built-in layout and the script whose shelf it is on.
 struct LayoutChoice: Hashable {
     struct Shelf {
-        let titleKey: StringKey
+        let mode: InputMode
         let choices: [LayoutChoice]
-        /// The script of the GoodTaigi card that ends the shelf; nil on the Universal shelf.
-        var goodTaigiMode: InputMode?
     }
 
     let layout: KeyboardLayoutType
-    /// nil on the Universal / Phonetic Symbols shelves: the card writes the layout only.
-    let script: LayoutScript?
+    let mode: InputMode
 
-    static let shelves: [Shelf] = {
-        let universal = KeyboardLayoutType.romanizationLayouts.filter(\.sharesTableAcrossScripts)
-        let perScript = KeyboardLayoutType.romanizationLayouts.filter { !$0.sharesTableAcrossScripts }
-        return [
-            Shelf(titleKey: .layoutCommonLayoutsSection, choices: universal.map { LayoutChoice(layout: $0, script: nil) }),
-            Shelf(titleKey: .layoutTlLayoutsSection, choices: perScript.map { LayoutChoice(layout: $0, script: .tl) }, goodTaigiMode: .tl),
-            Shelf(titleKey: .layoutPojLayoutsSection, choices: perScript.map { LayoutChoice(layout: $0, script: .poj) }, goodTaigiMode: .poj),
-            Shelf(titleKey: .layoutTpsLayoutsSection, choices: [LayoutChoice(layout: .tps, script: nil)], goodTaigiMode: .tps),
-        ]
-    }()
+    static let shelves: [Shelf] = [InputMode.tl, .poj, .tps].map { mode in
+        let layouts = mode == .tps ? [.tps] : KeyboardLayoutType.romanizationLayouts
+        return Shelf(mode: mode, choices: layouts.map { LayoutChoice(layout: $0, mode: mode) })
+    }
 
     var previewImageName: String {
-        layout.previewImageName(for: script?.inputMode ?? .tl)
+        layout.previewImageName(for: mode)
     }
 
-    /// A script card is selected only in its own input mode (English or TPS selects neither);
-    /// a layout-only card follows the stored layout.
-    func isSelected(layout selectedLayout: KeyboardLayoutType, inputMode: InputMode) -> Bool {
-        guard selectedLayout == layout else { return false }
-        guard let script else { return true }
-        return inputMode == script.inputMode
-    }
-
-    /// Writes the script's input mode, then the layout: entering the script first brings back its
-    /// remembered layout (`LayoutScriptMemory`), which the card then replaces in that script only.
-    /// Leaving TPS this way restores the pre-TPS layout before the card's.
+    /// Enters the script first, which brings back its own layout; the card then replaces that one only.
     func apply(to settings: SharedSettings) {
-        if let script {
-            settings.inputMode = script.inputMode
-        }
+        settings.inputMode = mode
         settings.keyboardLayoutType = layout
     }
 }

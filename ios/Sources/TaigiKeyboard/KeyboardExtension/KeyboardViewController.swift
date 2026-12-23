@@ -451,17 +451,28 @@ class KeyboardViewController: KeyboardInputViewController, ComposingDelegate {
 
     // MARK: - Settings Observer
 
-    /// Observe main app settings via App Group UserDefaults → syncSettings()
+    /// Settings changes in the App Group UserDefaults → syncSettings()
     private func setupSettingsObserver() {
+        let defaults = keyboardSettings.settingsUserDefaults
         NotificationCenter.default.publisher(
             for: UserDefaults.didChangeNotification,
-            object: keyboardSettings.settingsUserDefaults,
+            object: defaults,
         )
         .receive(on: DispatchQueue.main)
         .sink { [weak self] _ in
             self?.syncSettings()
         }
         .store(in: &cancellables)
+
+        // That notification covers this process's writes only. A layout picked in the main app while the
+        // keyboard is up is relayed as one, for the sink above and `TaigiKeyboardView`. A pick writes several
+        // keys: the debounce syncs once, after the last.
+        let layoutObserver = UserDefaultsKeyObserver(defaults: defaults, keys: SharedSettings.layoutKeys)
+        layoutObserver.changes
+            .debounce(for: .milliseconds(50), scheduler: DispatchQueue.main)
+            .sink { NotificationCenter.default.post(name: UserDefaults.didChangeNotification, object: defaults) }
+            .store(in: &cancellables)
+        AnyCancellable(layoutObserver).store(in: &cancellables)
     }
 
     /// Settings observer + keyboard-case guards stop with the keyboard (`performCleanup()`).

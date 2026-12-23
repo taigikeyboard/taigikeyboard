@@ -17,7 +17,7 @@ struct LayoutSelectionOverlay: View {
     @State private var goodTaigiLayouts: [GoodTaigiCustomLayout]
     /// The active GoodTaigi custom layout's id; nil while the built-in grid or another layout shows.
     @State private var selectedGoodTaigiLayoutId: UUID?
-    /// The mode the romanization cards render in once picked, so a POJ user sees the POJ keys.
+    /// The script the romanization cards are for, so a POJ user sees the POJ keys, in English too.
     /// A snapshot is enough: the toolbar's mode switch closes this panel.
     @State private var previewInputMode: InputMode
     @Environment(\.colorScheme) private var colorScheme
@@ -32,8 +32,8 @@ struct LayoutSelectionOverlay: View {
         _selectedCustomLayoutId = State(initialValue: settings.activeCustomLayout?.id)
         _customLayouts = State(initialValue: settings.loadCustomLayouts())
         _goodTaigiLayouts = State(initialValue: settings.loadGoodTaigiLayouts())
-        _selectedGoodTaigiLayoutId = State(initialValue: settings.goodTaigiLayout(for: settings.inputMode)?.id)
-        _previewInputMode = State(initialValue: settings.romanizationInputMode)
+        _selectedGoodTaigiLayoutId = State(initialValue: settings.goodTaigiLayout(for: settings.gridMode)?.id)
+        _previewInputMode = State(initialValue: settings.romanizationScript.inputMode)
     }
 
     var body: some View {
@@ -82,8 +82,8 @@ struct LayoutSelectionOverlay: View {
             selectedCustomLayoutId = settings.activeCustomLayout?.id
             customLayouts = settings.loadCustomLayouts()
             goodTaigiLayouts = settings.loadGoodTaigiLayouts()
-            selectedGoodTaigiLayoutId = settings.goodTaigiLayout(for: settings.inputMode)?.id
-            previewInputMode = settings.romanizationInputMode
+            selectedGoodTaigiLayoutId = settings.goodTaigiLayout(for: settings.gridMode)?.id
+            previewInputMode = settings.romanizationScript.inputMode
         }
     }
 
@@ -144,7 +144,7 @@ struct LayoutSelectionOverlay: View {
                     let name = lang.string(.layoutGoodTaigi)
                     LayoutCard(
                         name: name,
-                        isSelected: gridEnabled && selectedGoodTaigiLayoutId == nil && SharedSettings.shared.inputMode == goodTaigiMode,
+                        isSelected: gridEnabled && selectedGoodTaigiLayoutId == nil && SharedSettings.shared.gridMode == goodTaigiMode,
                         action: { selectGoodTaigi(goodTaigiMode) },
                     ) {
                         LayoutScreenshot(imageName: GoodTaigiCard.previewImageName(for: goodTaigiMode), name: name)

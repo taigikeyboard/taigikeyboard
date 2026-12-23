@@ -5,8 +5,7 @@ import SwiftUI
 ///
 /// Non-engine counterpart to `EngineSettingsProvider`: covers appearance,
 /// input-mode writes, full-access writes, and exposes the App Group
-/// `UserDefaults` the controller binds to `UserDefaults.didChangeNotification`
-/// for cross-process settings sync.
+/// `UserDefaults` the controller observes for settings changes.
 ///
 /// ### Live-read semantics
 /// Each property access reads the backing store fresh, so a setting change
@@ -44,8 +43,8 @@ protocol KeyboardEnvironment: AnyObject {
     var isSplitKeyboardEnabled: Bool { get }
 
     /// App Group `UserDefaults` used as the notification filter for
-    /// `UserDefaults.didChangeNotification`. The controller observes changes
-    /// on this object to pick up writes made by the host app.
+    /// `UserDefaults.didChangeNotification` (this process's writes) and observed by key for
+    /// the layout picks the host app writes (`UserDefaultsKeyObserver`).
     var settingsUserDefaults: UserDefaults { get }
 
     // The snapshot's colorSettings is already resolved for colorScheme (built-in light/dark decided here).

@@ -171,18 +171,11 @@ data class GoodTaigiCustomLayout(
             return layouts.toMutableList().also { it.add(if (anchor >= 0) anchor + 1 else it.size, layout) }
         }
 
-        /**
-         * The layout in [layouts] selected for [inputMode] (TPS has its own selection), while that is a mode it
-         * shows in; elsewhere the built-in grid shows and the selection waits.
-         */
+        /** The layout in [layouts] with [selectedId], while [inputMode] is a mode it shows in; elsewhere the built-in grid shows. */
         fun active(
             layouts: List<GoodTaigiCustomLayout>,
-            romanizationId: String,
-            tpsId: String,
+            selectedId: String,
             inputMode: String,
-        ): GoodTaigiCustomLayout? {
-            val selectedId = if (inputMode == LayoutUse.TPS.storageValue) tpsId else romanizationId
-            return layouts.firstOrNull { it.id == selectedId && it.use.showsIn(inputMode) }
-        }
+        ): GoodTaigiCustomLayout? = layouts.firstOrNull { it.id == selectedId && it.use.showsIn(inputMode) }
     }
 }

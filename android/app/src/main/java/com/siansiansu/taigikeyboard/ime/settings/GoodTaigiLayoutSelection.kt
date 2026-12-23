@@ -18,14 +18,17 @@ internal object GoodTaigiLayoutSelection {
     const val DEFAULT_CONFIG = "01010"
     const val DEFAULT_LAYOUTS = "[]"
 
+    /** The input modes with a layout of their own. */
+    val SCRIPT_MODES = setOf("tl", "poj", "tps")
+
     fun isGridOn(config: String): Boolean = config.startsWith("1")
 
     /** The stored values that decide which layout the grid shows, compared as one before any is decoded. */
     data class Source(
         val config: String,
         val layoutsJson: String,
-        val romanizationId: String,
-        val tpsId: String,
+        /** The selected layout's id in each script ([layoutIds]). */
+        val layoutIds: Map<String, String>,
         val inputMode: String,
         /** The mode English was entered from. */
         val lastTaigiInputMode: String,
@@ -33,7 +36,7 @@ internal object GoodTaigiLayoutSelection {
         /** The custom layout the grid shows; null while it is the built-in one or the grid is off. */
         fun active(): GoodTaigiCustomLayout? =
             if (isGridOn(config)) {
-                GoodTaigiCustomLayout.active(GoodTaigiCustomLayout.decodeList(layoutsJson), romanizationId, tpsId, inputMode)
+                GoodTaigiCustomLayout.active(GoodTaigiCustomLayout.decodeList(layoutsJson), layoutIds[inputMode].orEmpty(), inputMode)
             } else {
                 null
             }
@@ -48,23 +51,45 @@ internal object GoodTaigiLayoutSelection {
         }
     }
 
+    /** The scripts, as input modes, whose layout is the grid ([PreferenceKeys.GOOD_TAIGI_SCRIPTS]). */
+    fun gridModes(prefs: Preferences): Set<String> {
+        val stored = prefs[PreferenceKeys.GOOD_TAIGI_SCRIPTS] ?: return if (isGridOn(prefs[PreferenceKeys.GOOD_TAIGI] ?: DEFAULT_CONFIG)) SCRIPT_MODES else emptySet()
+        return stored.split(",").filterTo(mutableSetOf()) { it in SCRIPT_MODES }
+    }
+
     /** Where the selection of a layout for [inputMode] is stored. */
-    fun idKey(inputMode: String): Preferences.Key<String> = if (inputMode == LayoutUse.TPS.storageValue) PreferenceKeys.TPS_GOOD_TAIGI_LAYOUT_ID else PreferenceKeys.GOOD_TAIGI_LAYOUT_ID
+    fun idKey(
+        prefs: Preferences,
+        inputMode: String,
+    ): Preferences.Key<String> =
+        when {
+            inputMode == LayoutUse.TPS.storageValue -> PreferenceKeys.TPS_GOOD_TAIGI_LAYOUT_ID
+            inputMode == LayoutUse.POJ.storageValue && PreferenceKeys.GOOD_TAIGI_SCRIPTS in prefs -> PreferenceKeys.POJ_GOOD_TAIGI_LAYOUT_ID
+            else -> PreferenceKeys.GOOD_TAIGI_LAYOUT_ID
+        }
+
+    fun source(prefs: Preferences): Source =
+        Source(
+            config = prefs[PreferenceKeys.GOOD_TAIGI] ?: DEFAULT_CONFIG,
+            layoutsJson = prefs[PreferenceKeys.USER_GOOD_TAIGI_LAYOUTS] ?: DEFAULT_LAYOUTS,
+            layoutIds = SCRIPT_MODES.associateWith { prefs[idKey(prefs, it)] ?: "" },
+            inputMode = prefs[PreferenceKeys.INPUT_MODE] ?: "tl",
+            lastTaigiInputMode = prefs[PreferenceKeys.LAST_TAIGI_INPUT_MODE] ?: "tl",
+        )
 
     /**
      * The mode applying [layout] enters: [current] when it shows there, else its script — for a universal
-     * layout the romanization script used last ([scriptOwner], or [romanizationMode]'s before one is stored).
+     * layout the romanization script used last ([scriptOwner]).
      */
     fun modeToApply(
         layout: GoodTaigiCustomLayout,
         current: String,
-        scriptOwner: String,
-        romanizationMode: String,
+        scriptOwner: LayoutScript,
     ): String =
         when {
             layout.use.showsIn(current) -> current
             layout.use != LayoutUse.UNIVERSAL -> layout.use.storageValue
-            else -> (LayoutScript.fromStorage(scriptOwner) ?: LayoutScript.fromStorage(romanizationMode) ?: LayoutScript.TL).inputMode
+            else -> scriptOwner.inputMode
         }
 
     /**
@@ -89,8 +114,9 @@ internal object GoodTaigiLayoutSelection {
             val stored = GoodTaigiCustomLayout.decodeList(prefs[PreferenceKeys.USER_GOOD_TAIGI_LAYOUTS] ?: DEFAULT_LAYOUTS)
             val saved = GoodTaigiCustomLayout.upserted(stored, romanization)?.let { GoodTaigiCustomLayout.upserted(it, tps) } ?: return
             prefs[PreferenceKeys.USER_GOOD_TAIGI_LAYOUTS] = GoodTaigiCustomLayout.encodeList(saved)
-            if (isGridOn(config)) {
+            if (gridModes(prefs).isNotEmpty()) {
                 prefs[PreferenceKeys.GOOD_TAIGI_LAYOUT_ID] = romanization.id
+                prefs[PreferenceKeys.POJ_GOOD_TAIGI_LAYOUT_ID] = romanization.id
                 prefs[PreferenceKeys.TPS_GOOD_TAIGI_LAYOUT_ID] = tps.id
             }
         }

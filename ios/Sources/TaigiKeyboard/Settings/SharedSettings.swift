@@ -129,11 +129,23 @@ final class SharedSettings {
     // both), and a revision bumped on every store write. Internal: the Layout tab observes them.
     static let selectedCustomLayoutIdKey: SettingsKey<String> = .string("selectedCustomLayoutId", default: "")
     static let tpsCustomLayoutIdKey: SettingsKey<String> = .string("tpsCustomLayoutId", default: "")
-    // The selected GoodTaigi custom layouts' UUIDs, "" while the built-in grid is selected: one for the
-    // romanizations and one for TPS, as above.
+    // The selected GoodTaigi custom layouts' UUIDs, "" while the built-in grid is selected: one for
+    // Tâi-lô, one for TPS and one for Pe̍h-ōe-jī.
     static let goodTaigiLayoutIdKey: SettingsKey<String> = .string("goodTaigiLayoutId", default: "")
     static let tpsGoodTaigiLayoutIdKey: SettingsKey<String> = .string("tpsGoodTaigiLayoutId", default: "")
+    // The Pe̍h-ōe-jī one's, once `goodTaigiScriptsKey` is stored; until then both romanizations read `goodTaigiLayoutId`.
+    static let pojGoodTaigiLayoutIdKey: SettingsKey<String> = .string("pojGoodTaigiLayoutId", default: "")
+    /// The scripts whose layout is the GoodTaigi grid, comma-separated input modes. Absent until the first
+    /// layout pick after the update that split the selection (2026-12): `goodTaigi` then stands for all three.
+    static let goodTaigiScriptsKey = "goodTaigiScripts"
     static let layoutRevisionKey: SettingsKey<Int> = .int("layoutRevision", default: 0)
+    /// What a layout pick or edit writes that the keyboard draws from. The keyboard observes these for the
+    /// app's writes (`UserDefaultsKeyObserver`), so a pick in the Layout tab reaches one that is already up.
+    static let layoutKeys = [
+        inputModeKey.key, keyboardLayoutTypeKey.key, selectedCustomLayoutIdKey.key, tpsCustomLayoutIdKey.key,
+        "goodTaigi", goodTaigiScriptsKey, goodTaigiLayoutIdKey.key, pojGoodTaigiLayoutIdKey.key, tpsGoodTaigiLayoutIdKey.key,
+        layoutRevisionKey.key,
+    ]
     // Per-script layout memory (`LayoutScriptMemory`): the script the live selection belongs to
     // ("" = the input mode's), and each script's selection while the other one is live ("" = none).
     private static let layoutScriptOwnerKey: SettingsKey<String> = .string("layoutScriptOwner", default: "")
@@ -264,24 +276,33 @@ final class SharedSettings {
 
     /// Writes `newMode` to `inputMode` and applies the TPS ↔ layout 1:1 sync.
     ///
-    /// - Entering `.tps`: saves the current `keyboardLayoutType` into
-    ///   `layoutBeforeTps` (skipped if the layout is already `.tps`) and
-    ///   flips the layout to `.tps`.
+    /// - Entering `.tps`: saves the mode it is entered from into `inputModeBeforeTps` (coming back
+    ///   from an English entered from TPS keeps the saved one) and the current `keyboardLayoutType` into `layoutBeforeTps` (skipped if the layout is already
+    ///   `.tps`), and flips the layout to `.tps`.
     /// - Leaving `.tps`: restores the layout from `layoutBeforeTps`, but only
     ///   when the live layout is still `.tps` — a manual layout change
     ///   earlier in the same flow is preserved.
     /// - Entering Tâi-lô or Pe̍h-ōe-jī from the other script swaps in that script's remembered
     ///   layout (`enterLayoutScript`), after the TPS restore.
+    /// - Entering a Taigi mode shows the GoodTaigi grid exactly when that script's layout is the grid;
+    ///   English keeps what it was entered from.
     /// - All cascading writes go through `userDefaults.set(_, for:)`, which
     ///   bypasses the property setter (no re-entry into the state machine).
     private func setInputMode(_ newMode: InputMode) {
         let oldMode = inputMode
+        // The live romanization mode owns the live layout, whatever an older version stored.
+        if let script = LayoutScript(rawValue: oldMode.rawValue) {
+            storeLayoutScriptOwner(script)
+        }
         userDefaults.set(newMode, for: Self.inputModeKey)
         if newMode == .english {
             rememberTaigiInputMode(oldMode)
         }
 
         if newMode == .tps, oldMode != .tps {
+            if oldMode != .english || lastTaigiInputMode != .tps {
+                inputModeBeforeTps = oldMode
+            }
             let currentLayout = keyboardLayoutType
             if currentLayout != .tps {
                 layoutBeforeTps = currentLayout
@@ -295,20 +316,19 @@ final class SharedSettings {
 
         // Raw values match: "tl" / "poj"; English and TPS have no script.
         if let script = LayoutScript(rawValue: newMode.rawValue) {
-            enterLayoutScript(script, from: oldMode)
+            enterLayoutScript(script)
+        }
+        if newMode != .english {
+            showGoodTaigiGrid(goodTaigiModes.contains(newMode))
         }
     }
 
     /// Entering `script` from the other one swaps the live selection with `script`'s remembered
     /// one (`LayoutScriptMemory.selection`); English and TPS keep none, so TL → English → POJ
-    /// swaps too. No owner stored yet (first switch after an upgrade) → `oldMode`'s script.
-    private func enterLayoutScript(_ script: LayoutScript, from oldMode: InputMode) {
-        let stored = LayoutScript(rawValue: userDefaults.value(for: Self.layoutScriptOwnerKey))
-        let owner = stored ?? LayoutScript(inputMode: oldMode)
-        // Every App Group write wakes the extension's `syncSettings()`; skip an unchanged one.
-        if stored != script {
-            userDefaults.set(script.rawValue, for: Self.layoutScriptOwnerKey)
-        }
+    /// swaps too.
+    private func enterLayoutScript(_ script: LayoutScript) {
+        let owner = LayoutScript(rawValue: userDefaults.value(for: Self.layoutScriptOwnerKey)) ?? .tl
+        storeLayoutScriptOwner(script)
         guard script != owner else { return }
         let live = LayoutSelection(base: keyboardLayoutType, customId: selectedCustomLayoutId)
         let next = LayoutScriptMemory.selection(
@@ -320,6 +340,54 @@ final class SharedSettings {
         userDefaults.set(live.storage, for: Self.layoutSelectionKey(owner))
         userDefaults.set(next.base, for: Self.keyboardLayoutTypeKey)
         userDefaults.set(next.customId?.uuidString ?? "", for: Self.selectedCustomLayoutIdKey)
+    }
+
+    /// The script the live romanization selection belongs to: the live mode's; in English and TPS the
+    /// one used last (`enterLayoutScript`).
+    private var layoutScriptOwner: LayoutScript {
+        LayoutScript(rawValue: inputMode.rawValue)
+            ?? LayoutScript(rawValue: userDefaults.value(for: Self.layoutScriptOwnerKey))
+            ?? LayoutScript(inputMode: romanizationInputMode)
+    }
+
+    private func storeLayoutScriptOwner(_ script: LayoutScript) {
+        // Every App Group write wakes the extension's `syncSettings()`; skip an unchanged one.
+        guard userDefaults.value(for: Self.layoutScriptOwnerKey) != script.rawValue else { return }
+        userDefaults.set(script.rawValue, for: Self.layoutScriptOwnerKey)
+    }
+
+    /// The romanization layout `script` shows, or will show once entered.
+    private func layoutSelection(for script: LayoutScript) -> LayoutSelection {
+        let base = keyboardLayoutType == .tps ? layoutBeforeTps : keyboardLayoutType
+        return LayoutScriptMemory.selection(
+            entering: script,
+            remembered: script == layoutScriptOwner ? nil : LayoutSelection(storage: userDefaults.value(for: Self.layoutSelectionKey(script))),
+            live: LayoutSelection(base: base, customId: selectedCustomLayoutId),
+            layouts: loadCustomLayouts(),
+        )
+    }
+
+    /// Before a pick for the owner script: a script without a memory of its own shows the live
+    /// selection, so what it shows now is stored, or the pick would change it too.
+    private func keepOtherScriptLayout() {
+        let owner = layoutScriptOwner
+        let other: LayoutScript = owner == .tl ? .poj : .tl
+        guard LayoutSelection(storage: userDefaults.value(for: Self.layoutSelectionKey(other))) == nil else { return }
+        userDefaults.set(layoutSelection(for: other).storage, for: Self.layoutSelectionKey(other))
+        storeLayoutScriptOwner(owner)
+    }
+
+    /// The layout chosen for `mode` (a Taigi mode), whichever mode is live.
+    func shownLayout(in mode: InputMode) -> ShownLayout {
+        if goodTaigiModes.contains(mode) {
+            return .goodTaigi(goodTaigiLayout(for: mode)?.id)
+        }
+        guard let script = LayoutScript(rawValue: mode.rawValue) else {
+            let custom = CustomLayout.active(in: loadCustomLayouts(), selectedId: tpsCustomLayoutId, layoutType: .tps)
+            return custom.map { .custom($0.id) } ?? .builtIn(.tps)
+        }
+        let selection = layoutSelection(for: script)
+        return selection.customId.map { .custom($0) } ?? .builtIn(selection.base)
     }
 
     private static func layoutSelectionKey(_ script: LayoutScript) -> SettingsKey<String> {
@@ -368,8 +436,10 @@ final class SharedSettings {
                   !goodTaigiLayoutStore.load().contains(where: { $0.id == layout.id })
             else { continue }
             guard goodTaigiLayoutStore.save(layout) else { return }
-            if userDefaults.bool(forKey: "goodTaigi") {
-                userDefaults.set(id, for: Self.goodTaigiLayoutIdKey(for: use))
+            if !goodTaigiModes.isEmpty {
+                for key in use == .tps ? [Self.tpsGoodTaigiLayoutIdKey] : [Self.goodTaigiLayoutIdKey, Self.pojGoodTaigiLayoutIdKey] {
+                    userDefaults.set(id, for: key)
+                }
             }
         }
         for (_, key) in stored {
@@ -394,54 +464,65 @@ final class SharedSettings {
     // linear layout for split keyboards and switching back.
     func selectGoodTaigi(_ mode: InputMode) {
         guard mode != .english else { return }
-        userDefaults.remove(mode == .tps ? Self.tpsGoodTaigiLayoutIdKey : Self.goodTaigiLayoutIdKey)
-        showGoodTaigi(mode)
+        selectGoodTaigi(layoutId: "", in: mode)
     }
 
-    private func showGoodTaigi(_ mode: InputMode) {
+    private func selectGoodTaigi(layoutId: String, in mode: InputMode) {
         setInputMode(mode)
-        userDefaults.set(true, forKey: "goodTaigi")
+        chooseGoodTaigi(true, for: mode)
+        userDefaults.set(layoutId, for: goodTaigiLayoutIdKey(for: mode))
     }
 
-    /// Writes `newLayout` to `keyboardLayoutType` and applies the TPS ↔
-    /// input-mode 1:1 sync. Mirrors `setInputMode(_:)` with one deliberate
-    /// asymmetry preserved from the pre-refactor cascade: leaving `.tps` on
-    /// the layout side **unconditionally** restores `inputMode` from
-    /// `inputModeBeforeTps`, whereas the input-side exit guards on
-    /// `keyboardLayoutType == .tps` before restoring layout. This mirrors
-    /// HEAD~1 byte-for-byte; any future symmetrization belongs in a
-    /// separate slice.
-    private func setKeyboardLayoutType(_ newLayout: KeyboardLayoutType) {
-        userDefaults.set(false, forKey: "goodTaigi")
-        // Choosing a layout (a built-in card, the keyboard picker, reset) ends a custom selection;
-        // `applyCustomLayout(_:)` re-selects one afterwards. `setInputMode(_:)` changes it only
-        // when entering the other romanization script (`enterLayoutScript`).
-        // Inside TPS the TPS card or picker ends only a TPS custom selection; the romanization one,
-        // suspended, resumes on leaving TPS. Entering TPS this way picks the built-in TPS layout.
-        let oldLayout = keyboardLayoutType
-        if newLayout == .tps, tpsCustomLayoutId != nil {
-            userDefaults.remove(Self.tpsCustomLayoutIdKey)
+    /// The Taigi modes whose layout is the GoodTaigi grid.
+    private var goodTaigiModes: Set<InputMode> {
+        guard let stored = userDefaults.string(forKey: Self.goodTaigiScriptsKey) else {
+            return userDefaults.bool(forKey: "goodTaigi") ? [.tl, .poj, .tps] : []
         }
-        let staysInTps = oldLayout == .tps && newLayout == .tps
-        if selectedCustomLayoutId != nil, !staysInTps {
-            userDefaults.remove(Self.selectedCustomLayoutIdKey)
-        }
-        // Read before the layout write: while the layout is still TPS this is the backup.
-        let modeAfterLeavingTps = romanizationInputMode
-        userDefaults.set(newLayout, for: Self.keyboardLayoutTypeKey)
+        return Set(stored.split(separator: ",").compactMap { InputMode(rawValue: String($0)) })
+    }
 
-        if newLayout == .tps, oldLayout != .tps {
-            let currentMode = inputMode
-            if currentMode != .tps {
-                inputModeBeforeTps = currentMode
-                userDefaults.set(.tps, for: Self.inputModeKey)
-            }
-        } else if newLayout != .tps, oldLayout == .tps {
-            userDefaults.set(modeAfterLeavingTps, for: Self.inputModeKey)
-            if modeAfterLeavingTps == .english {
-                rememberTaigiInputMode(.tps)
-            }
+    /// Makes the grid `mode`'s layout, or not, and shows the choice; the other scripts keep theirs.
+    private func chooseGoodTaigi(_ isChosen: Bool, for mode: InputMode) {
+        var modes = goodTaigiModes
+        if userDefaults.string(forKey: Self.goodTaigiScriptsKey) == nil {
+            // From here on Pe̍h-ōe-jī reads its own id; until now it showed the shared one.
+            userDefaults.set(userDefaults.value(for: Self.goodTaigiLayoutIdKey), for: Self.pojGoodTaigiLayoutIdKey)
         }
+        if isChosen {
+            modes.insert(mode)
+        } else {
+            modes.remove(mode)
+        }
+        userDefaults.set(modes.map(\.rawValue).sorted().joined(separator: ","), forKey: Self.goodTaigiScriptsKey)
+        showGoodTaigiGrid(isChosen)
+    }
+
+    /// `goodTaigi` is what the keyboard shows now, English included.
+    private func showGoodTaigiGrid(_ isShown: Bool) {
+        // Every App Group write wakes the extension's `syncSettings()`; skip an unchanged one.
+        guard userDefaults.bool(forKey: "goodTaigi") != isShown else { return }
+        userDefaults.set(isShown, forKey: "goodTaigi")
+    }
+
+    /// Chooses the built-in `newLayout` for the script it belongs to: TPS for `.tps`, else the
+    /// romanization script in use. The mode moves with it (`setInputMode(_:)`): into TPS, or out of it
+    /// to the mode TPS was entered from. The choice ends that script's custom layout and grid only;
+    /// `applyCustomLayout(_:)` selects a custom one afterwards.
+    private func setKeyboardLayoutType(_ newLayout: KeyboardLayoutType) {
+        if newLayout == .tps {
+            setInputMode(.tps)
+            userDefaults.set(.tps, for: Self.keyboardLayoutTypeKey)
+            userDefaults.remove(Self.tpsCustomLayoutIdKey)
+            chooseGoodTaigi(false, for: .tps)
+            return
+        }
+        if keyboardLayoutType == .tps {
+            setInputMode(inputModeBeforeTps)
+        }
+        keepOtherScriptLayout()
+        userDefaults.set(newLayout, for: Self.keyboardLayoutTypeKey)
+        userDefaults.remove(Self.selectedCustomLayoutIdKey)
+        chooseGoodTaigi(false, for: layoutScriptOwner.inputMode)
     }
 
     /// The Taigi mode (Tâi-lô, Pe̍h-ōe-jī or TPS) in use before English was entered; Tâi-lô when
@@ -452,8 +533,12 @@ final class SharedSettings {
         return mode == .english ? .tl : mode
     }
 
-    /// Called with the mode English is entered from, on both ways in: the input mode itself
-    /// (`setInputMode(_:)`) and leaving the TPS layout for one whose mode was English.
+    /// The mode whose GoodTaigi layout the grid shows: English keeps the one it was entered from.
+    var gridMode: InputMode {
+        inputMode == .english ? lastTaigiInputMode : inputMode
+    }
+
+    /// Called with the mode English is entered from.
     private func rememberTaigiInputMode(_ mode: InputMode) {
         // Every App Group write wakes the extension's `syncSettings()`; skip an unchanged one.
         guard mode != .english, mode != lastTaigiInputMode else { return }
@@ -465,6 +550,12 @@ final class SharedSettings {
     /// English included.
     var romanizationInputMode: InputMode {
         keyboardLayoutType == .tps ? inputModeBeforeTps : inputMode
+    }
+
+    /// The script a romanization layout picked now is for: `romanizationInputMode`'s, or in English the
+    /// one used last.
+    var romanizationScript: LayoutScript {
+        LayoutScript(rawValue: romanizationInputMode.rawValue) ?? layoutScriptOwner
     }
 
     /// Stores the inputMode before switching to TPS, so it can be restored when leaving TPS
@@ -915,26 +1006,14 @@ final class SharedSettings {
         )
     }
 
-    /// Selects `layout`. A TPS one enters TPS as the input mode does, so the romanization selection
-    /// stays and resumes on leaving; the mode to leave to is saved first (`setInputMode(_:)` keeps
-    /// only the layout's backup). Otherwise its script's input mode first, like a Tâi-lô /
-    /// Pe̍h-ōe-jī card (a universal layout keeps the mode), then its base through the TPS-aware
-    /// setter, then its id.
+    /// Selects `layout` for the script it shows in: a TPS one enters TPS, a one-script one its script,
+    /// a universal one keeps the romanization script in use. The other scripts keep their layouts.
     func applyCustomLayout(_ layout: CustomLayout) {
-        userDefaults.set(false, forKey: "goodTaigi")
-        if layout.base == .tps {
-            if inputMode != .tps {
-                inputModeBeforeTps = inputMode
-            }
-            setInputMode(.tps)
-            userDefaults.set(layout.id.uuidString, for: Self.tpsCustomLayoutIdKey)
-            return
-        }
-        if !layout.isUniversal {
+        if layout.base != .tps, !layout.isUniversal {
             setInputMode(layout.script.inputMode)
         }
         setKeyboardLayoutType(layout.base)
-        userDefaults.set(layout.id.uuidString, for: Self.selectedCustomLayoutIdKey)
+        userDefaults.set(layout.id.uuidString, for: layout.base == .tps ? Self.tpsCustomLayoutIdKey : Self.selectedCustomLayoutIdKey)
     }
 
     /// Saves `layout` and applies it. Returns false, applying nothing, when the write fails or a
@@ -994,20 +1073,23 @@ final class SharedSettings {
     }
 
     /// The custom layout the GoodTaigi grid shows in `mode`; nil while it is the built-in one or
-    /// another layout is selected.
+    /// `mode` has another layout.
     func goodTaigiLayout(for mode: InputMode) -> GoodTaigiCustomLayout? {
-        guard userDefaults.bool(forKey: "goodTaigi") else { return nil }
+        guard goodTaigiModes.contains(mode) else { return nil }
         return .active(
             in: loadGoodTaigiLayouts(),
-            romanizationId: UUID(uuidString: userDefaults.value(for: Self.goodTaigiLayoutIdKey)),
-            tpsId: UUID(uuidString: userDefaults.value(for: Self.tpsGoodTaigiLayoutIdKey)),
+            selectedId: UUID(uuidString: userDefaults.value(for: goodTaigiLayoutIdKey(for: mode))),
             inputMode: mode,
         )
     }
 
-    /// Where the selection of a GoodTaigi layout with `use` is stored.
-    private static func goodTaigiLayoutIdKey(for use: LayoutUse) -> SettingsKey<String> {
-        use == .tps ? tpsGoodTaigiLayoutIdKey : goodTaigiLayoutIdKey
+    /// Where the GoodTaigi layout selected for `mode` is stored.
+    private func goodTaigiLayoutIdKey(for mode: InputMode) -> SettingsKey<String> {
+        switch mode {
+        case .tps: Self.tpsGoodTaigiLayoutIdKey
+        case .poj where userDefaults.string(forKey: Self.goodTaigiScriptsKey) != nil: Self.pojGoodTaigiLayoutIdKey
+        default: Self.goodTaigiLayoutIdKey
+        }
     }
 
     /// Selects `layout`, entering a mode it shows in: the current one when it does, else its script —
@@ -1020,10 +1102,9 @@ final class SharedSettings {
         case .universal:
             layout.use.shows(in: inputMode)
                 ? inputMode
-                : (LayoutScript(rawValue: userDefaults.value(for: Self.layoutScriptOwnerKey)) ?? LayoutScript(inputMode: romanizationInputMode)).inputMode
+                : layoutScriptOwner.inputMode
         }
-        userDefaults.set(layout.id.uuidString, for: Self.goodTaigiLayoutIdKey(for: layout.use))
-        showGoodTaigi(mode)
+        selectGoodTaigi(layoutId: layout.id.uuidString, in: mode)
     }
 
     /// Saves `layout` and applies it. Returns false, applying nothing, when the write fails or a
@@ -1051,7 +1132,7 @@ final class SharedSettings {
     @discardableResult
     func deleteGoodTaigiLayout(id: UUID) -> Bool {
         guard goodTaigiLayoutStore.delete(id: id) else { return false }
-        for key in [Self.goodTaigiLayoutIdKey, Self.tpsGoodTaigiLayoutIdKey] where userDefaults.value(for: key) == id.uuidString {
+        for key in [Self.goodTaigiLayoutIdKey, Self.pojGoodTaigiLayoutIdKey, Self.tpsGoodTaigiLayoutIdKey] where userDefaults.value(for: key) == id.uuidString {
             userDefaults.remove(key)
         }
         return true
@@ -1104,7 +1185,9 @@ final class SharedSettings {
         userDefaults.remove(Self.layoutBeforeTpsKey)
         userDefaults.remove(Self.tpsCustomLayoutIdKey)
         userDefaults.remove(Self.goodTaigiLayoutIdKey)
+        userDefaults.remove(Self.pojGoodTaigiLayoutIdKey)
         userDefaults.remove(Self.tpsGoodTaigiLayoutIdKey)
+        userDefaults.removeObject(forKey: Self.goodTaigiScriptsKey)
         userDefaults.remove(Self.layoutScriptOwnerKey)
         userDefaults.remove(Self.tlLayoutSelectionKey)
         userDefaults.remove(Self.pojLayoutSelectionKey)

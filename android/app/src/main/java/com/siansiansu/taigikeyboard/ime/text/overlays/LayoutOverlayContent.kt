@@ -80,8 +80,8 @@ private const val SelectedScrimAlpha = 0.25f
  * @param selectedCustomLayoutId the active custom layout's id, null while a built-in layout shows;
  *   no built-in card is checked while one is (iOS LayoutSelectionOverlay).
  * @param customLayouts the saved custom layouts, drawn from [tables] in the keyboard's [isDark] tones.
- * @param previewInputMode the mode the romanization cards render in once picked (a snapshot per
- *   show() — the toolbar's mode switch closes this overlay), so a POJ user sees the POJ keys.
+ * @param previewInputMode the script the romanization cards are for (a snapshot per show() — the
+ *   toolbar's mode switch closes this overlay), so a POJ user sees the POJ keys, in English too.
  * @param resetKey bumped on each overlay show() — re-seeds the local selection.
  * @param onLayoutSelected invoked with the tapped built-in layout key.
  * @param onCustomLayoutSelected invoked with the tapped custom layout.
@@ -196,7 +196,7 @@ fun LayoutOverlayContent(
         val builtInKey = activeKey.takeIf { activeCustomLayoutId == null && activeGoodTaigiMode == null }
         SectionHeader(L10n.layoutRomanizationKeyboard, appearance.foreground, topPadding = if (hasCustomLayouts) 12.dp else 0.dp)
         LayoutCardRow(KeyboardLayoutOptions.romanization, builtInKey, previewInputMode, appearance, onSelect) {
-            GoodTaigiCard(KeyboardLayoutOptions.goodTaigiRomanization(previewInputMode), builtInGoodTaigiMode, appearance, onSelectGoodTaigi)
+            GoodTaigiCard(previewInputMode, builtInGoodTaigiMode, appearance, onSelectGoodTaigi)
         }
 
         SectionHeader(L10n.settingsTpsMode, appearance.foreground, topPadding = 12.dp)

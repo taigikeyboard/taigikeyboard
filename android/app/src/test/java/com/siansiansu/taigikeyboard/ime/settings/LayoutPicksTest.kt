@@ -1,0 +1,237 @@
+// Unit tests for LayoutPicks: each script keeps its own layout, and the mode, layout and grid the keyboard
+// reads follow it. Mirrors iOS LayoutChoiceTests, SharedSettingsTests and CustomLayoutTests § Per-script memory.
+
+package com.siansiansu.taigikeyboard.ime.settings
+
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.mutablePreferencesOf
+import com.siansiansu.taigikeyboard.ime.settings.ShownLayout.BuiltIn
+import com.siansiansu.taigikeyboard.ime.settings.ShownLayout.Custom
+import com.siansiansu.taigikeyboard.ime.settings.ShownLayout.GoodTaigi
+import com.siansiansu.taigikeyboard.ime.text.layout.GoodTaigiCustomLayout
+import com.siansiansu.taigikeyboard.ime.text.layout.LayoutScript
+import com.siansiansu.taigikeyboard.ime.text.layout.LayoutTestAssets
+import com.siansiansu.taigikeyboard.ime.text.layout.LayoutUse
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class LayoutPicksTest {
+    private val tlLayout = LayoutTestAssets.unchanged("moe1", LayoutScript.TL, id = "tl")
+    private val pojLayout = LayoutTestAssets.unchanged("moe2", LayoutScript.POJ, id = "poj")
+    private val universalLayout = LayoutTestAssets.unchanged("phahTaigi", LayoutScript.TL, id = "universal")
+    private val tpsLayout = LayoutTestAssets.unchanged("tps", LayoutScript.TL, id = "tps")
+    private val layouts = listOf(tlLayout, pojLayout, universalLayout, tpsLayout)
+
+    private var prefs = mutablePreferencesOf()
+
+    private val picks: LayoutPicks
+        get() = LayoutPicks(prefs) { layouts }
+
+    /** One call as PrefHelper commits it: only the changed keys, over the stored ones. */
+    private fun change(body: LayoutPicks.() -> Unit) {
+        for ((key, value) in picks.apply(body).writes) {
+            @Suppress("UNCHECKED_CAST")
+            prefs[key as Preferences.Key<Any>] = value
+        }
+    }
+
+    private fun card(
+        mode: String,
+        layout: String,
+    ) = change {
+        enterMode(mode)
+        pickBuiltIn(layout)
+    }
+
+    private fun assertShown(
+        tl: ShownLayout,
+        poj: ShownLayout,
+        tps: ShownLayout,
+    ) = assertEquals(listOf(tl, poj, tps), listOf("tl", "poj", "tps").map(picks::shownLayout))
+
+    /** What the keyboard reads: the live mode, layout and grid switch. */
+    private fun assertKeyboard(
+        mode: String,
+        layout: String,
+        showsGrid: Boolean,
+        customId: String = "",
+    ) {
+        assertEquals(mode, prefs[PreferenceKeys.INPUT_MODE])
+        assertEquals(layout, prefs[PreferenceKeys.KEYBOARD_LAYOUT_TYPE] ?: "phahTaigi")
+        assertEquals(showsGrid, GoodTaigiLayoutSelection.isGridOn(prefs[PreferenceKeys.GOOD_TAIGI] ?: GoodTaigiLayoutSelection.DEFAULT_CONFIG))
+        val idKey = if (layout == "tps") PreferenceKeys.TPS_CUSTOM_LAYOUT_ID else PreferenceKeys.SELECTED_CUSTOM_LAYOUT_ID
+        assertEquals(customId, prefs[idKey] ?: "")
+    }
+
+    @Test
+    fun `each script keeps its own layout`() {
+        change { pickGoodTaigi("tl", "") }
+        card("poj", "moe1")
+        card("tps", "tps")
+        assertShown(GoodTaigi(""), BuiltIn("moe1"), BuiltIn("tps"))
+        assertKeyboard("tps", "tps", showsGrid = false)
+
+        change { enterMode("tl") }
+        assertKeyboard("tl", "phahTaigi", showsGrid = true)
+        change { enterMode("poj") }
+        assertKeyboard("poj", "moe1", showsGrid = false)
+
+        change { pickGoodTaigi("tps", "") }
+        card("tl", "qwerty")
+        assertShown(BuiltIn("qwerty"), BuiltIn("moe1"), GoodTaigi(""))
+        change { enterMode("tps") }
+        assertKeyboard("tps", "tps", showsGrid = true)
+    }
+
+    @Test
+    fun `the first pick leaves a script never picked for alone`() {
+        card("tl", "moe2")
+        assertShown(BuiltIn("moe2"), BuiltIn("phahTaigi"), BuiltIn("tps"))
+        change { enterMode("poj") }
+        assertKeyboard("poj", "phahTaigi", showsGrid = false)
+    }
+
+    @Test
+    fun `custom layouts are chosen per script`() {
+        change { pickCustom(tlLayout) }
+        change { pickCustom(pojLayout) }
+        change { pickCustom(tpsLayout) }
+        assertShown(Custom("tl"), Custom("poj"), Custom("tps"))
+        change { enterMode("tl") }
+        assertKeyboard("tl", "moe1", showsGrid = false, customId = "tl")
+        change { enterMode("poj") }
+        assertKeyboard("poj", "moe2", showsGrid = false, customId = "poj")
+
+        change { pickBuiltIn("tps") }
+        assertShown(Custom("tl"), Custom("poj"), BuiltIn("tps"))
+        change { enterMode("poj") }
+        assertKeyboard("poj", "moe2", showsGrid = false, customId = "poj")
+    }
+
+    @Test
+    fun `a universal layout goes to the romanization script in use only`() {
+        change { enterMode("poj") }
+        change { pickCustom(universalLayout) }
+        assertShown(BuiltIn("phahTaigi"), Custom("universal"), BuiltIn("tps"))
+        change { enterMode("tps") }
+        change { pickCustom(universalLayout) }
+        assertKeyboard("poj", "phahTaigi", showsGrid = false, customId = "universal")
+    }
+
+    @Test
+    fun `a romanization layout picked in TPS goes to the script TPS was entered from`() {
+        card("poj", "moe1")
+        change { enterMode("tps") }
+        assertEquals("poj", picks.romanizationInputMode)
+        change { pickBuiltIn("qwerty") }
+        assertKeyboard("poj", "qwerty", showsGrid = false)
+        assertShown(BuiltIn("phahTaigi"), BuiltIn("qwerty"), BuiltIn("tps"))
+    }
+
+    @Test
+    fun `TPS entered again from its English still leaves to the script it was entered from`() {
+        change { enterMode("poj") }
+        for (mode in listOf("tps", "english", "tps")) change { enterMode(mode) }
+        assertEquals(LayoutScript.POJ, picks.romanizationScript)
+        change { pickBuiltIn("qwerty") }
+        assertKeyboard("poj", "qwerty", showsGrid = false)
+    }
+
+    @Test
+    fun `the panel offers the script English was entered from`() {
+        change { enterMode("poj") }
+        change { enterMode("english") }
+        assertEquals(LayoutScript.POJ, picks.romanizationScript)
+        change { enterMode("tps") }
+        assertEquals(LayoutScript.POJ, picks.romanizationScript)
+    }
+
+    // Versions before 2026-12 could leave TPS for Tâi-lô with Pe̍h-ōe-jī still stored as the owner.
+    @Test
+    fun `a pick goes to the live script whatever owner is stored`() {
+        prefs = mutablePreferencesOf(PreferenceKeys.INPUT_MODE to "tl", PreferenceKeys.LAYOUT_SCRIPT_OWNER to "poj", LayoutScriptMemory.selectionKey(LayoutScript.POJ) to "moe2")
+        change { pickBuiltIn("moe1") }
+        assertShown(BuiltIn("moe1"), BuiltIn("moe2"), BuiltIn("tps"))
+        change { enterMode("english") }
+        assertShown(BuiltIn("moe1"), BuiltIn("moe2"), BuiltIn("tps"))
+        change { enterMode("poj") }
+        assertKeyboard("poj", "moe2", showsGrid = false)
+        assertShown(BuiltIn("moe1"), BuiltIn("moe2"), BuiltIn("tps"))
+    }
+
+    @Test
+    fun `a deleted remembered layout leaves its base`() {
+        change { pickCustom(tlLayout) }
+        change { pickCustom(pojLayout) }
+        change { enterMode("tl") }
+        val withoutPoj = LayoutPicks(prefs) { layouts - pojLayout }
+        assertEquals(BuiltIn("moe2"), withoutPoj.shownLayout("poj"))
+        withoutPoj.enterMode("poj")
+        assertEquals("moe2", withoutPoj.writes[PreferenceKeys.KEYBOARD_LAYOUT_TYPE])
+        assertEquals("", withoutPoj.writes[PreferenceKeys.SELECTED_CUSTOM_LAYOUT_ID])
+    }
+
+    @Test
+    fun `English keeps the layout it was entered from`() {
+        change { pickGoodTaigi("poj", "") }
+        change { enterMode("english") }
+        assertKeyboard("english", "phahTaigi", showsGrid = true)
+        change { enterMode("tl") }
+        change { enterMode("english") }
+        assertKeyboard("english", "phahTaigi", showsGrid = false)
+
+        // A layout picked in English, entered from the TPS grid, is the romanization script's.
+        change { pickGoodTaigi("tps", "") }
+        change { enterMode("english") }
+        change { pickBuiltIn("qwerty") }
+        assertKeyboard("english", "qwerty", showsGrid = false)
+        assertShown(BuiltIn("qwerty"), GoodTaigi(""), GoodTaigi(""))
+    }
+
+    @Test
+    fun `English remembers the Taigi mode it was entered from`() {
+        for (mode in listOf("tl", "poj", "tps")) {
+            change { enterMode(mode) }
+            change { enterMode("english") }
+            change { enterMode("english") }
+            assertEquals(mode, prefs[PreferenceKeys.LAST_TAIGI_INPUT_MODE] ?: "tl")
+        }
+        // TPS entered from English through its card leaves to English and is what English returns to.
+        change { pickBuiltIn("tps") }
+        change { pickBuiltIn("qwerty") }
+        assertKeyboard("english", "qwerty", showsGrid = false)
+        assertEquals("tps", prefs[PreferenceKeys.LAST_TAIGI_INPUT_MODE])
+    }
+
+    // Before 2026-12 one switch turned the grid on for every script, and the romanizations shared one selection.
+    @Test
+    fun `a grid on before the update stays on in every script until picked`() {
+        val shared = GoodTaigiCustomLayout("g", "Mine", LayoutUse.UNIVERSAL, emptyMap())
+        prefs[PreferenceKeys.GOOD_TAIGI] = "11011"
+        prefs[PreferenceKeys.USER_GOOD_TAIGI_LAYOUTS] = GoodTaigiCustomLayout.encodeList(listOf(shared))
+        prefs[PreferenceKeys.GOOD_TAIGI_LAYOUT_ID] = "g"
+        assertShown(GoodTaigi("g"), GoodTaigi("g"), GoodTaigi(""))
+        card("tl", "moe1")
+        assertShown(BuiltIn("moe1"), GoodTaigi("g"), GoodTaigi(""))
+        assertEquals("the other switches stay", "01011", prefs[PreferenceKeys.GOOD_TAIGI])
+
+        change { enterMode("poj") }
+        assertEquals("g", GoodTaigiLayoutSelection.source(prefs).active()?.id)
+        change { pickGoodTaigi("tl", "") }
+        assertShown(GoodTaigi(""), GoodTaigi("g"), GoodTaigi(""))
+    }
+
+    @Test
+    fun `a stale TPS layout leaves to the mode saved for it`() {
+        prefs = mutablePreferencesOf(PreferenceKeys.KEYBOARD_LAYOUT_TYPE to "tps", PreferenceKeys.INPUT_MODE_BEFORE_TPS to "poj")
+        change { pickBuiltIn("moe1") }
+        assertKeyboard("poj", "moe1", showsGrid = false)
+    }
+
+    @Test
+    fun `entering the mode again writes nothing`() {
+        card("poj", "moe1")
+        assertTrue(picks.apply { enterMode("poj") }.writes.isEmpty())
+    }
+}
