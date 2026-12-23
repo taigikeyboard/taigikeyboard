@@ -338,6 +338,7 @@ fn the_auto_space_swap_needs_the_surrounding_text_capability() {
     let mut session = Session::new(true, true);
     session.type_word("ho");
     session.press(RETURN);
+    set_surrounding_text(&mut session.state, Some(("hó ", 3, 3)));
     assert_eq!(
         session.press(COMMA),
         [

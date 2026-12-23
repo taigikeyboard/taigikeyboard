@@ -60,38 +60,68 @@ impl TextBeforeCaret {
     }
 }
 
-/// Surrounding 1-character cursor snapshot reported by a shell (IBus / Fcitx5).
-/// Distinguishes BOF/EOF (`Available` with `None` on that side) from an
-/// invalid cursor, selection, or outdated report (`Unavailable`).
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+/// Combining diacritical mark ranges matching `engine/phonetics`'s
+/// `unicode_normalization::char::is_combining_mark` for Taiwanese POJ/TL
+/// clusters (e.g. `o͘` U+0358, `m̄` U+0304, `a̍` U+030D, `a̋` U+030B) without
+/// pulling `unicode-normalization` into `taigi-desktop-core`.
+fn is_combining_mark(c: char) -> bool {
+    matches!(
+        c,
+        '\u{0300}'..='\u{036F}'
+            | '\u{1AB0}'..='\u{1AFF}'
+            | '\u{1DC0}'..='\u{1DFF}'
+            | '\u{20D0}'..='\u{20FF}'
+            | '\u{FE20}'..='\u{FE2F}'
+    )
+}
+
+/// Surrounding 1-character cursor snapshot reported by a shell (IBus / Fcitx5 /
+/// Web / ChromeOS). Distinguishes BOF/EOF (`Available` with `""` on that side)
+/// from an invalid cursor, selection, or outdated report (`Unavailable`).
+///
+/// `before` retains trailing combining marks attached to its base scalar so
+/// `engine/phonetics` `trailing_script(&char_before)` classifies decomposed
+/// POJ/TL syllables (e.g. `bô͘`, `m̄`, `a̍`) as Latin, while strict `before == " "`
+/// still guards destructive space swallows.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub enum SurroundingCursor {
-    /// The shell does not report surrounding text yet (temporary Phase 2 Web shim).
-    #[default]
-    Unreported,
     /// Surrounding text is unavailable, outdated, out of bounds, or a selection.
+    #[default]
     Unavailable,
-    /// A collapsed caret with the exact adjacent scalars (BOF/EOF is `None`).
-    Available {
-        before: Option<char>,
-        after: Option<char>,
-    },
+    /// A collapsed caret with the trailing base+combining cluster before it and
+    /// the single scalar after it (BOF/EOF is `""`).
+    Available { before: String, after: String },
 }
 
 impl SurroundingCursor {
+    /// Constructs an `Available` snapshot directly from pre-extracted host
+    /// strings (e.g. Web / Extension / ChromeOS).
+    pub fn from_cursor(before: impl Into<String>, after: impl Into<String>) -> Self {
+        Self::Available {
+            before: before.into(),
+            after: after.into(),
+        }
+    }
+
     /// From a client's surrounding text; `cursor` and `anchor` count
     /// characters, as IBus and Fcitx5 both do.
     pub fn from_surrounding(text: &str, cursor: usize, anchor: usize) -> Self {
         if cursor != anchor {
             return Self::Unavailable;
         }
-        let len = text.chars().count();
-        if cursor > len {
+        let chars: Vec<char> = text.chars().collect();
+        if cursor > chars.len() {
             return Self::Unavailable;
         }
-        let before = cursor
-            .checked_sub(1)
-            .and_then(|index| text.chars().nth(index));
-        let after = text.chars().nth(cursor);
+        let mut start = cursor;
+        while start > 0 {
+            start -= 1;
+            if !is_combining_mark(chars[start]) {
+                break;
+            }
+        }
+        let before: String = chars[start..cursor].iter().collect();
+        let after = chars.get(cursor).map(|c| c.to_string()).unwrap_or_default();
         Self::Available { before, after }
     }
 
@@ -103,11 +133,15 @@ impl SurroundingCursor {
     }
 
     /// Projects onto the legacy `TextBeforeCaret` mirror.
-    pub fn to_text_before_caret(self) -> TextBeforeCaret {
+    pub fn to_text_before_caret(&self) -> TextBeforeCaret {
         match self {
-            Self::Unreported => TextBeforeCaret::Unreported,
             Self::Unavailable => TextBeforeCaret::Reported(None),
-            Self::Available { before, .. } => TextBeforeCaret::Reported(before),
+            Self::Available { before, .. } if before == " " => TextBeforeCaret::Reported(Some(' ')),
+            Self::Available { before, .. } => {
+                // Only an exact single ASCII space may authorize a swap; a
+                // combining mark after a space or a multi-char cluster must not.
+                TextBeforeCaret::Reported(before.chars().last().filter(|&c| c != ' '))
+            }
         }
     }
 }

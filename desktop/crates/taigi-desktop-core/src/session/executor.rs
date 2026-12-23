@@ -267,35 +267,14 @@ impl ComposingEffectExecutor for KeySurface<'_> {
             self.is_swap_armed
         };
         let can_delete_surrounding = self.recorder.can_delete_surrounding;
-        let ctx = match self.recorder.surrounding {
+        let ctx = match &self.recorder.surrounding {
             SurroundingCursor::Available { before, after } => HostCursorContext {
                 availability: HostContextAvailability::HostContextAvailable as i32,
                 caret_matches_arm,
-                char_before: before.map(|c| c.to_string()).unwrap_or_default(),
-                char_after: after.map(|c| c.to_string()).unwrap_or_default(),
+                char_before: before.clone(),
+                char_after: after.clone(),
                 can_delete_surrounding,
             },
-            // temporary, remove after Phase 3 (#1429): Web does not yet report
-            // surrounding text, and `ime.js` disarms on every foreign change.
-            SurroundingCursor::Unreported => {
-                if can_delete_surrounding && caret_matches_arm {
-                    HostCursorContext {
-                        availability: HostContextAvailability::HostContextAvailable as i32,
-                        caret_matches_arm: true,
-                        char_before: " ".to_owned(),
-                        char_after: String::new(),
-                        can_delete_surrounding: true,
-                    }
-                } else {
-                    HostCursorContext {
-                        availability: HostContextAvailability::HostContextUnavailable as i32,
-                        caret_matches_arm,
-                        char_before: String::new(),
-                        char_after: String::new(),
-                        can_delete_surrounding,
-                    }
-                }
-            }
             SurroundingCursor::Unavailable => HostCursorContext {
                 availability: HostContextAvailability::HostContextUnavailable as i32,
                 caret_matches_arm,
@@ -516,5 +495,66 @@ mod tests {
             );
             assert!(with.emits.is_empty());
         }
+    }
+
+    #[test]
+    fn surrounding_cursor_preserves_combining_clusters_surrogates_and_nbsp() {
+        let bo_dot = "bô\u{0358}";
+        let bo_len = bo_dot.chars().count();
+        assert_eq!(
+            SurroundingCursor::from_surrounding(bo_dot, bo_len, bo_len),
+            SurroundingCursor::from_cursor("ô\u{0358}", "")
+        );
+
+        let m_bar = "m\u{0304}人";
+        assert_eq!(
+            SurroundingCursor::from_surrounding(m_bar, 2, 2),
+            SurroundingCursor::from_cursor("m\u{0304}", "人")
+        );
+
+        // A combining mark attached to a space must never project as an ASCII space.
+        let space_mark = " \u{0304}";
+        let cursor = SurroundingCursor::from_surrounding(space_mark, 2, 2);
+        assert_eq!(cursor, SurroundingCursor::from_cursor(" \u{0304}", ""));
+        assert_eq!(
+            cursor.to_text_before_caret(),
+            TextBeforeCaret::Reported(Some('\u{0304}'))
+        );
+
+        // Exact ASCII space projects as Some(' '), NBSP stays '\u{00A0}'.
+        assert_eq!(
+            SurroundingCursor::from_surrounding("a ", 2, 2).to_text_before_caret(),
+            TextBeforeCaret::Reported(Some(' '))
+        );
+        assert_eq!(
+            SurroundingCursor::from_surrounding("a\u{00A0}b", 2, 2),
+            SurroundingCursor::from_cursor("\u{00A0}", "b")
+        );
+        assert_eq!(
+            SurroundingCursor::from_surrounding("a\u{00A0}b", 2, 2).to_text_before_caret(),
+            TextBeforeCaret::Reported(Some('\u{00A0}'))
+        );
+
+        // Supplementary-plane Hanji, BOF/EOF, selection, and out-of-bounds.
+        assert_eq!(
+            SurroundingCursor::from_surrounding("𣍐x", 1, 1),
+            SurroundingCursor::from_cursor("𣍐", "x")
+        );
+        assert_eq!(
+            SurroundingCursor::from_surrounding("a", 0, 0),
+            SurroundingCursor::from_cursor("", "a")
+        );
+        assert_eq!(
+            SurroundingCursor::from_surrounding("a", 1, 1),
+            SurroundingCursor::from_cursor("a", "")
+        );
+        assert_eq!(
+            SurroundingCursor::from_surrounding("ab", 2, 1),
+            SurroundingCursor::Unavailable
+        );
+        assert_eq!(
+            SurroundingCursor::from_surrounding("ab", 3, 3),
+            SurroundingCursor::Unavailable
+        );
     }
 }

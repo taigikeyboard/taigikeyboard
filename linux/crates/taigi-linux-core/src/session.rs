@@ -26,9 +26,6 @@ const CAP_SURROUNDING_TEXT: u32 = 1 << 5;
 /// the swap waits for that report rather than delete blind (#866).
 pub fn set_capabilities(state: &mut EngineState, capabilities: u32) {
     state.can_delete_surrounding = capabilities & CAP_SURROUNDING_TEXT != 0;
-    if state.surrounding == SurroundingCursor::Unreported {
-        state.surrounding = SurroundingCursor::Unavailable;
-    }
     state.text_before_caret = state.surrounding.to_text_before_caret();
 }
 

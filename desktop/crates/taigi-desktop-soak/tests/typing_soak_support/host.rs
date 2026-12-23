@@ -18,7 +18,7 @@ use taigi_desktop_core::runtime::{DesktopRuntime, RuntimeParts};
 use taigi_desktop_core::session::{
     begin_session, click_from_panel, commit_composition, end_session, is_composing,
     navigate_from_panel, perform_global, process_key, toggle_language_mode, tps_keyboard_press,
-    Emit, EngineState, KeyReply, LookupTableContent,
+    Emit, EngineState, KeyReply, LookupTableContent, SurroundingCursor,
 };
 use taigi_desktop_core::settings::{SettingsDocument, SettingsStore};
 use taigi_desktop_storage::{LiveSettings, SettingsFileStore};
@@ -278,6 +278,17 @@ impl HostSimulator {
             .expect("update settings");
     }
 
+    fn sync_surrounding(&mut self) {
+        if self.state.can_delete_surrounding {
+            let len = self.buffer.committed.chars().count();
+            self.state.surrounding =
+                SurroundingCursor::from_surrounding(&self.buffer.committed, len, len);
+        } else {
+            self.state.surrounding = SurroundingCursor::Unavailable;
+        }
+        self.state.text_before_caret = self.state.surrounding.to_text_before_caret();
+    }
+
     pub fn clear_committed_buffer(&mut self) {
         self.buffer.committed.clear();
     }
@@ -297,6 +308,7 @@ impl HostSimulator {
             }
             SimStep::SetSurroundingCap(enabled) => {
                 self.state.can_delete_surrounding = *enabled;
+                self.sync_surrounding();
                 return Ok(());
             }
             SimStep::SaveCustomWord { roman, hanji } => {
@@ -335,6 +347,7 @@ impl HostSimulator {
                 return self.check_post_invariants(step_idx, action);
             }
             SimStep::ShiftTapLanguageToggle => {
+                self.sync_surrounding();
                 let t0 = Instant::now();
                 let emits = toggle_language_mode(&self.runtime, self.token, &mut self.state);
                 self.key_latencies_us.push(t0.elapsed().as_micros() as u64);
@@ -342,6 +355,7 @@ impl HostSimulator {
                 return self.check_post_invariants(step_idx, action);
             }
             SimStep::GlobalShortcut(sc) => {
+                self.sync_surrounding();
                 let t0 = Instant::now();
                 let emits =
                     perform_global(&self.runtime, self.token, &mut self.state, sc.to_action());
@@ -382,6 +396,7 @@ impl HostSimulator {
         // Any non-latched key clears a held toggle latch in real hardware key-release flow.
         self.state.latched_chord = None;
 
+        self.sync_surrounding();
         let t0 = Instant::now();
         let reply = process_key(&self.runtime, self.token, &mut self.state, &snapshot);
         self.key_latencies_us.push(t0.elapsed().as_micros() as u64);

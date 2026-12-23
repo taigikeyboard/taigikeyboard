@@ -34,6 +34,10 @@ export class Session {
    */
   dictionaryFiles(): string[];
   /**
+   * Disarms pending auto-space state and invalidates cached cursor context.
+   */
+  disarmAutoSpace(): void;
+  /**
    * ChromeOS: the field confirmed the preedit itself (blur, reset).
    */
   endSession(): string;
@@ -86,6 +90,16 @@ export class Session {
    * is an error whose message is the engine's.
    */
   saveCustomEntry(roman: string, hanji: string): string;
+  /**
+   * Updates the host cursor snapshot for auto-space look-behind, look-ahead,
+   * and strict space-swallow verification immediately before a key event.
+   */
+  setHostCursor(
+    available: boolean,
+    char_before: string,
+    char_after: string,
+    can_delete_surrounding: boolean,
+  ): void;
   /**
    * A malformed document is refused and the previous one stays.
    */
@@ -163,6 +177,7 @@ export interface InitOutput {
     c: number,
   ) => [number, number, number, number];
   readonly session_dictionaryFiles: (a: number) => [number, number];
+  readonly session_disarmAutoSpace: (a: number) => void;
   readonly session_endSession: (a: number) => [number, number];
   readonly session_explain: (a: number) => [number, number];
   readonly session_exportUserData: (
@@ -209,6 +224,15 @@ export interface InitOutput {
     d: number,
     e: number,
   ) => [number, number, number, number];
+  readonly session_setHostCursor: (
+    a: number,
+    b: number,
+    c: number,
+    d: number,
+    e: number,
+    f: number,
+    g: number,
+  ) => void;
   readonly session_setSettings: (
     a: number,
     b: number,
