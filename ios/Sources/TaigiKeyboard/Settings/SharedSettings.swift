@@ -102,8 +102,9 @@ final class SharedSettings {
     /// The Taigi mode English was last entered from: where a space-bar flick returns to (`SpaceFlick`).
     private static let lastTaigiInputModeKey: SettingsKey<InputMode> = .rawRep("lastTaigiInputMode", default: .tl)
     // CROSS-PLATFORM INVARIANT — mirrors Android PreferenceKeys.SPLIT_KEYBOARD_ENABLED (#1272): same
-    // key string and default (on). Drift causes silent divergence.
-    private static let isSplitKeyboardEnabledKey: SettingsKey<Bool> = .bool("keyboard__split_keyboard_enabled", default: true)
+    // key string. The default differs on purpose: off here, on in Android
+    // (`docs/contributing/cross-platform-alignment.md` §3).
+    private static let isSplitKeyboardEnabledKey: SettingsKey<Bool> = .bool("keyboard__split_keyboard_enabled", default: false)
 
     /// Globe key has a device-dependent default (`DeviceCapabilities.prefersGlobeKeyByDefault`)
     /// so the getter is hand-written; the descriptor is reused for writes
@@ -695,7 +696,7 @@ final class SharedSettings {
 
     // MARK: - Split keyboard
 
-    /// Split Keyboard toggle (on by default): the key rows break into two halves around a gap
+    /// Split Keyboard toggle (off by default): the key rows break into two halves around a gap
     /// where the keyboard is wide on a large screen (`SplitKeyboardTrigger`). One-handed mode,
     /// while on, keeps the rows whole without clearing this. Mirrors Android `isSplitKeyboardEnabled`.
     var isSplitKeyboardEnabled: Bool {
@@ -1140,7 +1141,7 @@ final class SharedSettings {
         oneHandedMode = .off
         keyboardToolbarAction = .dismiss
         isSpaceFlickEnabled = false
-        isSplitKeyboardEnabled = true
+        isSplitKeyboardEnabled = false
         // Globe key: remove stored value so device-based default takes effect
         userDefaults.remove(Self.isGlobeKeyEnabledKey)
         // TPS
