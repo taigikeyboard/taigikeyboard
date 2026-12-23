@@ -59,6 +59,14 @@ struct GoodTaigiGrid: View {
         return settings.goodTaigiLayout(for: mode == .english ? settings.lastTaigiInputMode : mode)?.keyArrangement ?? .standard
     }
 
+    private var letterCase: Taigi_Engine_LetterCase {
+        switch parent.keyboardContext.keyboardCase {
+        case .capsLocked: .capsLocked
+        case .uppercased: .uppercased
+        default: .lowercased
+        }
+    }
+
     private func request(_ key: Int) -> Taigi_Engine_GoodTaigiStroke {
         switches.request(
             key: key,
@@ -67,6 +75,7 @@ struct GoodTaigiGrid: View {
             mode: mode,
             isFullWidth: isFullWidth,
             left: left,
+            letterCase: letterCase,
             layout: SharedSettings.shared.goodTaigiLayout(for: mode),
         )
     }
@@ -622,7 +631,8 @@ struct GoodTaigiGrid: View {
                 selection = 0
             }
         }
-        if raw.isEmpty {
+        // 斷 with nothing to split keeps its endpoint: a second tap opens the second shortcuts.
+        if raw.isEmpty, r.action != "split" {
             clear()
         }
     }

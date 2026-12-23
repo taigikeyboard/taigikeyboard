@@ -51,6 +51,7 @@ struct GoodTaigiSwitches: DynamicProperty {
         mode: InputMode,
         isFullWidth: Bool,
         left: Bool = false,
+        letterCase: Taigi_Engine_LetterCase = .lowercased,
         layout: GoodTaigiCustomLayout?,
     ) -> Taigi_Engine_GoodTaigiStroke {
         var s = Taigi_Engine_GoodTaigiStroke()
@@ -60,6 +61,8 @@ struct GoodTaigiSwitches: DynamicProperty {
         s.mode = mode.rawValue
         s.hanji = isFullWidth
         s.left = left
+        s.letterCase = letterCase
+        s.forceLowercaseNasalMarker = !SharedSettings.shared.isNasalMarkerUppercaseEnabled
         s.dialect = dialect
         s.keepEn = !convert
         s.letters = letters

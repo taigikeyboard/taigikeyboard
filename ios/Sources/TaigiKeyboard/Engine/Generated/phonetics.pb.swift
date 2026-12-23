@@ -476,6 +476,18 @@ public nonisolated struct Taigi_Engine_GoodTaigiStroke: @unchecked Sendable {
     set {_uniqueStorage()._page = newValue}
   }
 
+  /// The Shift state. It cases the labels and the preview; the host cases the typed tokens.
+  public var letterCase: Taigi_Engine_LetterCase {
+    get {_storage._letterCase}
+    set {_uniqueStorage()._letterCase = newValue}
+  }
+
+  /// as `AppConfig`'s: ⁿ stays ⁿ in capitals
+  public var forceLowercaseNasalMarker: Bool {
+    get {_storage._forceLowercaseNasalMarker}
+    set {_uniqueStorage()._forceLowercaseNasalMarker = newValue}
+  }
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -1087,7 +1099,7 @@ nonisolated extension Taigi_Engine_ToneVariationList: SwiftProtobuf.Message, Swi
 
 nonisolated extension Taigi_Engine_GoodTaigiStroke: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".GoodTaigiStroke"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}mode\0\u{1}key\0\u{1}path\0\u{1}raw\0\u{1}previous\0\u{1}dialect\0\u{3}keep_en\0\u{1}letters\0\u{1}left\0\u{1}shortcuts\0\u{1}hanji\0\u{3}hide_triples\0\u{1}triangle\0\u{3}direct_ng\0\u{1}marks\0\u{1}digits\0\u{3}poj_dot\0\u{3}tone_ring\0\u{1}tones\0\u{1}ring\0\u{1}page\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}mode\0\u{1}key\0\u{1}path\0\u{1}raw\0\u{1}previous\0\u{1}dialect\0\u{3}keep_en\0\u{1}letters\0\u{1}left\0\u{1}shortcuts\0\u{1}hanji\0\u{3}hide_triples\0\u{1}triangle\0\u{3}direct_ng\0\u{1}marks\0\u{1}digits\0\u{3}poj_dot\0\u{3}tone_ring\0\u{1}tones\0\u{1}ring\0\u{1}page\0\u{3}letter_case\0\u{3}force_lowercase_nasal_marker\0")
 
   fileprivate class _StorageClass {
     var _mode: String = String()
@@ -1111,6 +1123,8 @@ nonisolated extension Taigi_Engine_GoodTaigiStroke: SwiftProtobuf.Message, Swift
     var _tones: [String] = []
     var _ring: [String] = []
     var _page: Taigi_Engine_GoodTaigiPage = .taigi
+    var _letterCase: Taigi_Engine_LetterCase = .unspecified
+    var _forceLowercaseNasalMarker: Bool = false
 
       // This property is used as the initial default value for new instances of the type.
       // The type itself is protecting the reference to its storage via CoW semantics.
@@ -1142,6 +1156,8 @@ nonisolated extension Taigi_Engine_GoodTaigiStroke: SwiftProtobuf.Message, Swift
       _tones = source._tones
       _ring = source._ring
       _page = source._page
+      _letterCase = source._letterCase
+      _forceLowercaseNasalMarker = source._forceLowercaseNasalMarker
     }
   }
 
@@ -1181,6 +1197,8 @@ nonisolated extension Taigi_Engine_GoodTaigiStroke: SwiftProtobuf.Message, Swift
         case 19: try { try decoder.decodeRepeatedStringField(value: &_storage._tones) }()
         case 20: try { try decoder.decodeRepeatedStringField(value: &_storage._ring) }()
         case 21: try { try decoder.decodeSingularEnumField(value: &_storage._page) }()
+        case 22: try { try decoder.decodeSingularEnumField(value: &_storage._letterCase) }()
+        case 23: try { try decoder.decodeSingularBoolField(value: &_storage._forceLowercaseNasalMarker) }()
         default: break
         }
       }
@@ -1252,6 +1270,12 @@ nonisolated extension Taigi_Engine_GoodTaigiStroke: SwiftProtobuf.Message, Swift
       if _storage._page != .taigi {
         try visitor.visitSingularEnumField(value: _storage._page, fieldNumber: 21)
       }
+      if _storage._letterCase != .unspecified {
+        try visitor.visitSingularEnumField(value: _storage._letterCase, fieldNumber: 22)
+      }
+      if _storage._forceLowercaseNasalMarker != false {
+        try visitor.visitSingularBoolField(value: _storage._forceLowercaseNasalMarker, fieldNumber: 23)
+      }
     }
     try unknownFields.traverse(visitor: &visitor)
   }
@@ -1282,6 +1306,8 @@ nonisolated extension Taigi_Engine_GoodTaigiStroke: SwiftProtobuf.Message, Swift
         if _storage._tones != rhs_storage._tones {return false}
         if _storage._ring != rhs_storage._ring {return false}
         if _storage._page != rhs_storage._page {return false}
+        if _storage._letterCase != rhs_storage._letterCase {return false}
+        if _storage._forceLowercaseNasalMarker != rhs_storage._forceLowercaseNasalMarker {return false}
         return true
       }
       if !storagesAreEqual {return false}
