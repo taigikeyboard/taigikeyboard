@@ -270,9 +270,27 @@ message KeyEvent {
   optional uint32 special_key = 5;
 }
 
+// Availability of surrounding-text probes supplied by the macOS host.
+enum HostContextAvailability {
+  HOST_CONTEXT_UNSPECIFIED = 0;
+  HOST_CONTEXT_AVAILABLE   = 1;
+  HOST_CONTEXT_UNAVAILABLE = 2;
+}
+
+// 1-character host cursor snapshot around the caret (auto-space FSM).
+message HostCursorContext {
+  HostContextAvailability availability = 1;
+  bool caret_matches_arm = 2;
+  string char_before = 3;
+  string char_after = 4;
+  bool can_delete_surrounding = 5;
+}
+
 // What only the candidate window and the client know, asked before the
 // request is sent.
 message PanelState {
+  reserved 4;
+  reserved "swap_available";
   // The window shows a list. When it does not, the session drops any list
   // it still holds before the request reads it.
   bool is_list_on_screen = 1;
@@ -281,9 +299,8 @@ message PanelState {
   // Slot → the cell the slot's key addresses on the page shown; a slot not
   // here addresses none.
   map<uint32, uint32> slot_indices = 3;
-  // The auto space the last commit left can be swapped now (armed, caret
-  // where the space left it, the space still before it).
-  bool swap_available = 4;
+  // 1-character host cursor snapshot around the caret (auto-space FSM).
+  optional HostCursorContext host_cursor = 5;
 }
 
 message SessionReply {
@@ -628,7 +645,7 @@ message PassThroughSwapReply {
 // Whether a symbol picked from the symbol picker would take the place of an
 // armed auto space, read under the settings snapshot this request must carry
 // (`symbol_may_swap`): what Swift asks before it makes the swap's client
-// checks for an InsertSymbol request's `PanelState.swap_available`.
+// checks for an InsertSymbol request's `PanelState.host_cursor`.
 // Refused without a symbol or a snapshot.
 message SymbolSwapRequest {
   string symbol = 1;

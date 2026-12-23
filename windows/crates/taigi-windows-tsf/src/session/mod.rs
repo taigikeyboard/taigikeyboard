@@ -359,7 +359,8 @@ impl TextService_Impl {
     }
 
     /// Drops the auto-space arms of this context: a key it did not take
-    /// reached the document. Moved out under the borrow, released after it.
+    /// reached the document. Moved out under the borrow, released after it,
+    /// then the engine's auto-space slots are disarmed too.
     fn spend_auto_space_arm(&self, identity: usize) {
         let arms = self
             .state
@@ -368,11 +369,20 @@ impl TextService_Impl {
             .entry_mut(identity)
             .map(|entry| {
                 (
+                    entry.token,
                     entry.state.armed_auto_space.take(),
                     entry.state.composing_auto_space.take(),
                 )
             });
+        let token = arms.as_ref().map(|(token, _, _)| *token);
         drop(arms);
+        if let Some(token) = token {
+            if let Some(mut coordinator) = Runtime::shared().try_coordinator() {
+                if let Some(manager) = coordinator.manager(token) {
+                    manager.disarm_auto_space();
+                }
+            }
+        }
     }
 
     /// The pass-through keys this input method consumes: attaching
@@ -590,7 +600,7 @@ impl TextService_Impl {
                 composition.clone(),
             );
             if let Some(manager) = coordinator.manager(token) {
-                manager.commit_composition(&mut editor);
+                manager.commit_composition_lifecycle(&mut editor);
             }
             Ok(editor.failure.is_none() && editor.composition.is_none())
         });

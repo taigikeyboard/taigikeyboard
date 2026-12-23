@@ -29,6 +29,50 @@ public final class TaigiInputController: IMKInputController {
     @MainActor
     private var isMarkedTextVisible = false
 
+    /// The last marked text and caret offset written by this controller's replay
+    /// loop, cleared whenever marked text is removed or committed. Used by
+    /// `resolveMarkedRange` to reconcile Chromium's stale `_markedRange.location`.
+    @MainActor
+    private var lastMarkedText = ""
+
+    @MainActor
+    private var lastMarkedCaretUTF16 = 0
+
+    /// Every non-empty marked text rendered during the current composition, so
+    /// `resolveMarkedRange` accepts Chromium's lagging `_availableText` (e.g.
+    /// `"e"` before Blink reflects `"ê"`).
+    @MainActor
+    private var recentMarkedTexts: [String] = []
+
+    /// Deferred post-clear replacement (`setMarkedText("")` followed by
+    /// `insertText(..., replacementRange:)`), flushed either on a short delay
+    /// after `keyEvent:` returns or immediately before the next key / commit /
+    /// teardown so Chromium delivers `ImeCancelCompositionFromCocoa()` before
+    /// `ImeCommitText`.
+    @MainActor
+    private var pendingSwallowCommit: (@MainActor () -> Void)?
+
+    @MainActor
+    var scheduleAfterClearMarkedText: (@MainActor @Sendable @escaping () -> Void) -> Void = { work in
+        DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(15)) {
+            MainActor.assumeIsolated { work() }
+        }
+    }
+
+    @MainActor
+    private func clearMarkedTracking() {
+        lastMarkedText = ""
+        lastMarkedCaretUTF16 = 0
+        recentMarkedTexts = []
+    }
+
+    @MainActor
+    private func flushPendingSwallowCommit() {
+        guard let work = pendingSwallowCommit else { return }
+        pendingSwallowCommit = nil
+        work()
+    }
+
     /// What runs the key path: the composition, the candidate list, the
     /// commits. This controller replays what it answers (`replay`).
     @MainActor
@@ -367,6 +411,8 @@ public final class TaigiInputController: IMKInputController {
             // a document this activation may no longer be looking at.
             controller.armedAutoSpaceCaret = nil
             controller.composingAutoSpaceCaret = nil
+            controller.clearMarkedTracking()
+            controller.pendingSwallowCommit = nil
             // Extra activations must not reset another live session's engine
             // or hide its candidates. A delivered key selects a different
             // active controller; a sole waiting one resumes after teardown.
@@ -402,6 +448,8 @@ public final class TaigiInputController: IMKInputController {
         isSymbolPickerPlaceholderMarked = false
         armedAutoSpaceCaret = nil
         composingAutoSpaceCaret = nil
+        clearMarkedTracking()
+        pendingSwallowCommit = nil
         syncTpsKeyboard()
         syncTelexGuide()
     }
@@ -425,6 +473,7 @@ public final class TaigiInputController: IMKInputController {
     override public func commitComposition(_ sender: Any!) {
         onMainActor(sender) { controller, client in
             Self.logger.notice("commitComposition session=\(controller.sessionToken.value) tenure=\(controller.tenure)")
+            controller.flushPendingSwallowCommit()
             controller.finishComposition(into: client)
         }
     }
@@ -700,6 +749,7 @@ public final class TaigiInputController: IMKInputController {
 
     @MainActor
     private func handle(_ key: KeyEventSnapshot, client: IMKTextInput?) -> Bool {
+        flushPendingSwallowCommit()
         // Every key gets exactly one chance at the swap: the idle arm is consumed
         // here — before ANY early return, so an event this session cannot
         // handle still invalidates it — and only the auto-space paths of the
@@ -831,12 +881,24 @@ public final class TaigiInputController: IMKInputController {
     /// the swap's client check.
     @MainActor
     private func request(client: IMKTextInput?, armedSwap: Int?, isComposing: Bool = false) -> ComposingRequest {
-        var canSwap: (@MainActor () -> Bool)?
-        if let armedSwap, let client {
-            canSwap = if isComposing {
-                { Self.canSwallowAutoSpaceBeforeMarkedText(armedAt: armedSwap, in: client) }
-            } else {
-                { Self.canSwapAutoSpace(armedAt: armedSwap, in: client) }
+        var hostCursor: (@MainActor () -> HostCursorContextSnapshot)?
+        if let client {
+            if isComposing {
+                let expectedMarked = lastMarkedText
+                let expectedCaret = lastMarkedCaretUTF16
+                let recentMarked = recentMarkedTexts
+                hostCursor = {
+                    Self.probeHostCursor(
+                        in: client,
+                        armedAt: armedSwap,
+                        isComposing: true,
+                        expectedMarkedText: expectedMarked,
+                        expectedCaretUTF16: expectedCaret,
+                        recentMarkedTexts: recentMarked,
+                    )
+                }
+            } else if armedSwap != nil {
+                hostCursor = { Self.probeHostCursor(in: client, armedAt: armedSwap, isComposing: false) }
             }
         }
         return ComposingRequest(
@@ -850,7 +912,7 @@ public final class TaigiInputController: IMKInputController {
                 indexForKeySlot: { [unowned self] slot in
                     candidatePresenter.candidateIndex(forKeySlot: slot, ownedBy: sessionToken)
                 },
-                canSwapPrecedingSpace: canSwap,
+                hostCursorContext: hostCursor,
             ),
         )
     }
@@ -870,9 +932,23 @@ public final class TaigiInputController: IMKInputController {
         // Where this reply's writes begin, asked before the first of them,
         // and how far they have carried the caret: an arm after a commit is
         // arithmetic too (`writeStart(in:)`).
-        let writeStart = effects.contains(.armSwap) ? Self.writeStart(in: client) : nil
+        let expectedMarked = lastMarkedText
+        let expectedCaret = lastMarkedCaretUTF16
+        let recentMarked = recentMarkedTexts
+        let writeStart = effects.contains(.armSwap)
+            ? Self.writeStart(
+                in: client,
+                armedAt: armedSwap,
+                expectedMarkedText: expectedMarked,
+                expectedCaretUTF16: expectedCaret,
+                recentMarkedTexts: recentMarked,
+            )
+            : nil
         var writtenUTF16 = 0
         var wroteText = false
+        var clearedMarkedTextInReplay = false
+        var deferredSwapReplacement: String?
+        var deferredSwapArm: Int?
         let writer = ClientWriter(client: client)
         let replayTenure = tenure
         for effect in effects {
@@ -889,12 +965,26 @@ public final class TaigiInputController: IMKInputController {
             switch effect {
             case let .setMarkedText(text, caretUTF16):
                 writer.setMarkedText(text, caretUTF16: caretUTF16)
+                lastMarkedText = text
+                lastMarkedCaretUTF16 = text.isEmpty ? 0 : caretUTF16
+                if text.isEmpty {
+                    recentMarkedTexts = []
+                } else if recentMarkedTexts.last != text {
+                    recentMarkedTexts.append(text)
+                }
             case .clearMarkedText:
                 writer.clearMarkedText()
+                clearMarkedTracking()
+                clearedMarkedTextInReplay = true
             case let .insertText(text):
                 // One `insertText` at the insertion point — a commit, the
                 // auto space, a mapped punctuation or a symbol alike.
-                writer.insertText(text)
+                if let existing = deferredSwapReplacement {
+                    deferredSwapReplacement = existing + text
+                } else {
+                    writer.insertText(text)
+                }
+                clearMarkedTracking()
                 let length = (text as NSString).length
                 writtenUTF16 += length
                 if let caret = caretAfterSwap {
@@ -902,10 +992,16 @@ public final class TaigiInputController: IMKInputController {
                 }
                 wroteText = true
             case let .swapPrecedingSpace(replacement):
-                // Only ever answered after `canSwapPrecedingSpace` found the
+                // Only ever answered after `hostCursorContext` verified the
                 // arm and the space still in front of the caret.
                 guard let armedSwap else { preconditionFailure("a swap answered with no arm") }
-                client.insertText(replacement, replacementRange: Self.autoSpaceRange(armedAt: armedSwap))
+                if clearedMarkedTextInReplay {
+                    deferredSwapReplacement = replacement
+                    deferredSwapArm = armedSwap
+                } else {
+                    client.insertText(replacement, replacementRange: Self.autoSpaceRange(armedAt: armedSwap))
+                }
+                clearMarkedTracking()
                 caretAfterSwap = armedSwap - 1 + (replacement as NSString).length
                 wroteText = true
             case .armSwap:
@@ -924,6 +1020,17 @@ public final class TaigiInputController: IMKInputController {
                 candidatePresenter.navigate(direction, ownedBy: sessionToken)
             case let .tpsKeyboardKeyTyped(row, cap):
                 TpsKeyboardPanel.shared.flash(row: row, cap: cap, ownedBy: sessionToken)
+            }
+        }
+        if let replacement = deferredSwapReplacement, let swapArm = deferredSwapArm {
+            pendingSwallowCommit = { [weak self, weak client] in
+                guard let self, let client, tenure == replayTenure, backend.owns(self.sessionToken) else {
+                    return
+                }
+                client.insertText(replacement, replacementRange: Self.autoSpaceRange(armedAt: swapArm))
+            }
+            scheduleAfterClearMarkedText { [weak self] in
+                self?.flushPendingSwallowCommit()
             }
         }
         return wroteText
@@ -1026,6 +1133,7 @@ public final class TaigiInputController: IMKInputController {
     /// the caret.
     @MainActor
     func typeTpsKeyboardGlyph(_ glyph: String, generation: Int) {
+        flushPendingSwallowCommit()
         let liveClient = { [self] () -> IMKTextInput? in
             guard generation == tenure, backend.owns(sessionToken) else { return nil }
             return lastClient
@@ -1092,6 +1200,7 @@ public final class TaigiInputController: IMKInputController {
     /// session that is going away.
     @MainActor
     private func endSession(_ client: IMKTextInput?, reason: String) {
+        flushPendingSwallowCommit()
         tenure += 1
         let endingTenure = tenure
         isSessionActive = false
@@ -1137,6 +1246,7 @@ public final class TaigiInputController: IMKInputController {
     @MainActor
     func suspendForExternalInputSource() {
         guard isSessionActive, backend.owns(sessionToken) else { return }
+        flushPendingSwallowCommit()
         tenure += 1
         let suspendingTenure = tenure
         lastKeyDelivery = nil
@@ -1188,6 +1298,7 @@ public final class TaigiInputController: IMKInputController {
         // a defer would erase that new tenure's marked-text bookkeeping.
         let wasMarkedTextVisible = isMarkedTextVisible
         isMarkedTextVisible = false
+        clearMarkedTracking()
 
         guard !send(client: client, armedSwap: nil, { backend.commitComposition(in: $0) }),
               wasMarkedTextVisible

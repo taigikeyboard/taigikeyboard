@@ -6,7 +6,7 @@ disable-model-invocation: false
 
 # Layout test
 
-Born from the 2026-11-24 cross-platform layout audit. Every platform is covered:
+Every platform is covered:
 
 | Platform | How | Section |
 |---|---|---|
@@ -198,7 +198,7 @@ As §5.4: the sentences on `phahTaigi` with a candidate-bar screenshot after eac
 Once per run (they render with fixed sizes, not per device):
 
 ```sh
-xcodebuild -project ios/TaigiKeyboard.xcodeproj -scheme TaigiKeyboardTests -destination 'platform=iOS Simulator,id=<udid>' test \
+bash tools/ios-test.sh -destination 'platform=iOS Simulator,id=<udid>' \
   -only-testing:TaigiKeyboardTests/ExpandedCandidateRowLayoutTests -only-testing:TaigiKeyboardTests/CandidateButtonViewLayoutTests \
   -only-testing:TaigiKeyboardTests/KeyboardFontsTests -only-testing:TaigiKeyboardTests/ButtonFontProviderTests \
   -only-testing:TaigiKeyboardTests/KeyLabelLayoutTests -only-testing:TaigiKeyboardTests/KeyHintStackRenderTests \

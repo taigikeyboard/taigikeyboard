@@ -5,18 +5,15 @@ import android.view.ContextThemeWrapper
 import android.view.inputmethod.EditorInfo
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
@@ -25,20 +22,26 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.siansiansu.taigikeyboard.R
+import com.siansiansu.taigikeyboard.ime.dictionary.TaigiWord
 import com.siansiansu.taigikeyboard.ime.popup.KeyAnchor
 import com.siansiansu.taigikeyboard.ime.popup.NoOpPopupHost
 import com.siansiansu.taigikeyboard.ime.settings.PrefHelper
+import com.siansiansu.taigikeyboard.ime.text.candidates.CandidateDisplayParams
+import com.siansiansu.taigikeyboard.ime.text.candidates.CandidateMode
+import com.siansiansu.taigikeyboard.ime.text.candidates.CandidateStripState
+import com.siansiansu.taigikeyboard.ime.text.candidates.TaigiCandidateStrip
 import com.siansiansu.taigikeyboard.ime.text.key.KeyData
 import com.siansiansu.taigikeyboard.ime.text.key.KeyVariation
+import com.siansiansu.taigikeyboard.ime.text.keyboard.GoodTaigiPreviewGrid
 import com.siansiansu.taigikeyboard.ime.text.keyboard.KeyBounds
 import com.siansiansu.taigikeyboard.ime.text.keyboard.KeyDimensionsInput
 import com.siansiansu.taigikeyboard.ime.text.keyboard.KeyEventDispatcher
@@ -48,6 +51,7 @@ import com.siansiansu.taigikeyboard.ime.text.keyboard.KeyboardLayout
 import com.siansiansu.taigikeyboard.ime.text.keyboard.KeyboardLayoutData
 import com.siansiansu.taigikeyboard.ime.text.keyboard.KeyboardLayoutSolver
 import com.siansiansu.taigikeyboard.ime.text.keyboard.KeyboardMode
+import com.siansiansu.taigikeyboard.ime.text.keyboard.goodTaigiPage
 import com.siansiansu.taigikeyboard.ime.text.keyboard.isLandscape
 import com.siansiansu.taigikeyboard.ime.text.layout.LayoutManager
 import com.siansiansu.taigikeyboard.ime.theme.KeyboardColorSettings
@@ -56,6 +60,7 @@ import com.siansiansu.taigikeyboard.ime.theme.getColorFromAttr
 import com.siansiansu.taigikeyboard.ime.theme.themeBackground
 import com.siansiansu.taigikeyboard.ime.theme.withNightMode
 import com.siansiansu.taigikeyboard.typeface.TypefaceLoader
+import kotlin.math.roundToInt
 
 // Live keyboard preview panel with candidate bar. The user-theme editor renders it light (the default):
 // a user theme ignores system night mode, as on the keyboard (TaigiKeyboard.syncForcedLight). The
@@ -78,20 +83,17 @@ fun KeyboardPreviewPanel(
     // control) and stays flat.
     keyShadowIntensity: Float = ThemeAppearance.DEFAULT_KEY_SHADOW_INTENSITY,
     isNightMode: Boolean = false,
-) = FixedNightModeConfiguration(isNightMode) {
+    // The theme editor's preview switch: the GoodTaigi grid or the key rows; null shows the keyboard in use.
+    showsGoodTaigi: Boolean? = null,
+    // Below 1 the keyboard is laid out as at full size and drawn smaller; the caller gives it that share of the width.
+    scale: Float = 1f,
+) = PreviewConfiguration(isNightMode, scale) {
     // The theme surface (solid / gradient / photo) is painted once behind candidate row + keys, as
     // the IME paints it on `text_input_content`; both children stay transparent over it.
     val isDarkTheme = isSystemInDarkTheme()
     val context = LocalContext.current
     val adaptiveBackground = remember(isDarkTheme) { resolveKeyboardThemeColor(context, R.attr.keyboard_bgColor) }
     Column(modifier = Modifier.fillMaxWidth().themeBackground(colorSettings.surface, fallback = adaptiveBackground)) {
-        CandidatePreviewRow(
-            colorSettings = colorSettings,
-            candidateTextSizeScale = candidateTextSizeScale,
-            fontType = fontType,
-            isHanjiFirst = prefs.isHanjiFirst,
-        )
-
         val resources = LocalResources.current
         // Force Taigi mode preview when user is in English mode — mirrors
         // `LayoutManager.fetchComputedLayoutForPreview`.
@@ -129,12 +131,12 @@ fun KeyboardPreviewPanel(
             inputMode = previewInputMode,
             caps = false,
             capsLock = false,
-            isNasalMarkerUppercaseEnabled = true,
+            isNasalMarkerUppercaseEnabled = prefs.isNasalMarkerUppercaseEnabled,
             isComposing = false,
-            // The shipped state: hanji-first, full-width, 文/A unlit.
-            isFullWidthPunctuation = true,
+            isFullWidthPunctuation = prefs.isFullWidthPunctuation,
+            isScriptToggleAvailable = prefs.candidateDisplayMode.allowsSwapToggle && previewInputMode != "tps",
             imeOptions = EditorInfo.IME_ACTION_NONE,
-            confirmKeyLabel = KeyboardAppearance.confirmKeyLabel(previewInputMode, true),
+            confirmKeyLabel = KeyboardAppearance.confirmKeyLabel(previewInputMode, prefs.isHanjiFirst),
             colorSettings = colorSettings,
             typeface = typeface,
             keyFontSizeScale = keyFontSizeScale,
@@ -164,16 +166,35 @@ fun KeyboardPreviewPanel(
                 ),
             )
             val coordinator = remember { KeyTouchCoordinator(NoOpPopupHost, NoOpKeyEventDispatcher) }
-            CompositionLocalProvider(LocalContext provides themedContext) {
-                KeyboardLayout(
-                    layoutData = layoutData,
-                    keyDimensions = keyDimensions,
-                    appearance = appearance,
-                    keyVariation = KeyVariation.NORMAL,
-                    coordinator = coordinator,
-                    popupHost = NoOpPopupHost,
-                    isPreview = true,
+            val storedGrid by remember(prefs) { prefs.observeGoodTaigiGridConfig() }.collectAsState(initial = remember(prefs) { prefs.goodTaigiGridConfig })
+            // The config's first flag is the switch (goodTaigiPage).
+            val grid = if (showsGoodTaigi == null) storedGrid else (if (showsGoodTaigi) "1" else "0") + storedGrid.drop(1)
+            Column {
+                CandidatePreviewRow(
+                    prefs = prefs,
+                    layoutType = layoutType,
+                    colorSettings = colorSettings,
+                    candidateTextSizeScale = candidateTextSizeScale,
+                    fontType = fontType,
+                    // The bar grows with the keys (SmartbarView.setHeightFactor).
+                    heightPx = (resources.getDimension(R.dimen.smartbar_height) * keyDimensions.keyHeightFactor).toInt(),
                 )
+                CompositionLocalProvider(LocalContext provides themedContext) {
+                    val page = goodTaigiPage(grid, KeyboardMode.CHARACTERS, previewInputMode, isSplit = false)
+                    if (page != null) {
+                        GoodTaigiPreviewGrid(grid, page, appearance, keyDimensions, rowCount = layoutData.rows.size)
+                    } else {
+                        KeyboardLayout(
+                            layoutData = layoutData,
+                            keyDimensions = keyDimensions,
+                            appearance = appearance,
+                            keyVariation = KeyVariation.NORMAL,
+                            coordinator = coordinator,
+                            popupHost = NoOpPopupHost,
+                            isPreview = true,
+                        )
+                    }
+                }
             }
         }
     }
@@ -222,32 +243,34 @@ private object NoOpKeyEventDispatcher : KeyEventDispatcher {
         )
 }
 
-private data class SampleCandidate(
-    val roman: String,
-    val hanji: String,
-)
-
 private val sampleCandidates =
     listOf(
-        SampleCandidate("mī-tê", "麵茶"),
-        SampleCandidate("kú-nî", "久年"),
-        SampleCandidate("gîm-á", "砛仔"),
+        TaigiWord(id = 1, roman = "mī-tê", hanji = "麵茶"),
+        TaigiWord(id = 2, roman = "kú-nî", hanji = "久年"),
+        TaigiWord(id = 3, roman = "gîm-á", hanji = "砛仔"),
     )
 
 // Renders [content] under a configuration pinned to [isNightMode] so theme attrs and
-// isSystemInDarkTheme() resolve that way (LocalResources derives from LocalContext).
+// isSystemInDarkTheme() resolve that way (LocalResources derives from LocalContext), and to a
+// display [scale] times as dense: every dp, sp and dimen shrinks alike and touches stay in place,
+// which a drawing scale would break for `pointerInteropFilter`.
 @Composable
-private fun FixedNightModeConfiguration(
+private fun PreviewConfiguration(
     isNightMode: Boolean,
+    scale: Float,
     content: @Composable () -> Unit,
 ) {
     val context = LocalContext.current
     val configuration = LocalConfiguration.current
-    val pinnedConfiguration = remember(configuration, isNightMode) { configuration.withNightMode(isNightMode) }
+    val pinnedConfiguration =
+        remember(configuration, isNightMode, scale) {
+            configuration.withNightMode(isNightMode).apply { densityDpi = (densityDpi * scale).roundToInt() }
+        }
     val pinnedContext = remember(context, pinnedConfiguration) { context.createConfigurationContext(pinnedConfiguration) }
     CompositionLocalProvider(
         LocalContext provides pinnedContext,
         LocalConfiguration provides pinnedConfiguration,
+        LocalDensity provides Density(pinnedContext),
         content = content,
     )
 }
@@ -260,104 +283,64 @@ private fun resolveKeyboardThemeColor(
     return Color(getColorFromAttr(themed, attrId))
 }
 
+// The candidate bar: the keyboard's own strip between the buttons of `smartbar.xml`, which are Views there.
 @Composable
 private fun CandidatePreviewRow(
+    prefs: PrefHelper,
+    layoutType: String,
     colorSettings: KeyboardColorSettings,
     candidateTextSizeScale: Float,
     fontType: String,
-    // The keyboard's stored script order (文/A swap), as the live strip leads with it; iOS's preview
-    // runs the real toolbar, so it follows the same setting.
-    isHanjiFirst: Boolean,
+    heightPx: Int,
 ) {
     val context = LocalContext.current
-    val typeface =
-        remember(fontType) {
-            TypefaceLoader.getTypefaceByType(fontType, context)
-        }
-    val fontFamily = remember(typeface) { FontFamily(typeface) }
-
-    // Key on isDarkTheme so colors refresh on light/dark mode changes
     val isDarkTheme = isSystemInDarkTheme()
-    val defaultBgColor = remember(isDarkTheme) { resolveKeyboardThemeColor(context, R.attr.smartbar_bgColor) }
-    val defaultTextColor =
-        remember(isDarkTheme) { resolveKeyboardThemeColor(context, R.attr.smartbar_candidate_fgColor) }
-    val subtitleColor =
-        remember(isDarkTheme) { resolveKeyboardThemeColor(context, R.attr.smartbar_candidate_subtitle_fgColor) }
-    val firstCandidateBgColor = remember(isDarkTheme) { resolveKeyboardThemeColor(context, R.attr.key_bgColor) }
-    val iconTint = remember(isDarkTheme) { resolveKeyboardThemeColor(context, R.attr.smartbar_fgColor) }
 
-    // A custom background is painted by the panel behind this row; the adaptive default keeps the attr.
-    val bgColor = if (colorSettings.background != null) Color.Transparent else defaultBgColor
-    val textColor = colorSettings.candidateTextColor?.let { Color(it) } ?: defaultTextColor
-    val effectiveSubtitleColor = colorSettings.candidateTextColor?.let { Color(it) } ?: subtitleColor
-    // Same chrome tint the live strip paints (SmartbarView.applyChromeForeground): the "+" toggle,
-    // expand chevron and full-opacity divider follow candidateTextColor, else the night-aware attr.
-    val chromeTint = colorSettings.candidateTextColor?.let { Color(it) } ?: iconTint
-    val dividerColor = colorSettings.candidateTextColor?.let { Color(it) } ?: iconTint.copy(alpha = 0.3f)
-    // Same tint the strip paints (SmartbarManager → candidateTints).
-    val themedFirstCandidateBgColor = colorSettings.candidateTints?.first?.let { Color(it) } ?: firstCandidateBgColor
+    @Composable
+    fun attr(id: Int): Color = remember(context, isDarkTheme, id) { resolveKeyboardThemeColor(context, id) }
 
-    val titleSizeSp = 19.sp * candidateTextSizeScale
-    val subtitleSizeSp = titleSizeSp * 0.70f
+    val iconTint = attr(R.attr.smartbar_fgColor)
+    // Same chrome tint the live strip paints (SmartbarView.applyChromeForeground).
+    val candidateText = colorSettings.candidateTextColor?.let { Color(it) }
+    val chromeTint = candidateText ?: iconTint
+    val dividerColor = candidateText ?: iconTint.copy(alpha = 0.3f)
+    val tints = colorSettings.candidateTints
+    // Same params the live strip gets (SmartbarManager.currentDisplay).
+    val display =
+        CandidateDisplayParams(
+            isHanjiFirst = prefs.isHanjiFirst,
+            candidateDisplayMode = prefs.candidateDisplayMode,
+            fontType = fontType,
+            layoutType = layoutType,
+            textSizeScale = candidateTextSizeScale,
+            candidateTextColor = colorSettings.candidateTextColor,
+            themeTitleColor = attr(R.attr.smartbar_candidate_fgColor).toArgb(),
+            themeSubtitleColor = attr(R.attr.smartbar_candidate_subtitle_fgColor).toArgb(),
+            themeKeyBgColor = tints?.first ?: attr(R.attr.key_bgColor).toArgb(),
+            themePressedHighlightColor = tints?.second ?: attr(R.attr.semiTransparentColor).toArgb(),
+            smartbarHeightPx = heightPx,
+        )
 
     Row(
         modifier =
             Modifier
                 .fillMaxWidth()
-                .height(50.dp)
-                .background(bgColor),
+                .height(with(LocalDensity.current) { heightPx.toDp() })
+                // A custom background is painted by the panel behind this row; the adaptive default keeps the attr.
+                .background(if (colorSettings.background != null) Color.Transparent else attr(R.attr.smartbar_bgColor)),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
             painter = painterResource(R.drawable.ic_add),
             contentDescription = null,
-            modifier =
-                Modifier
-                    .width(36.dp)
-                    .padding(start = 2.dp)
-                    .padding(6.dp),
+            modifier = Modifier.padding(start = 2.dp).size(36.dp).padding(6.dp),
             tint = chromeTint,
         )
-
-        Row(
+        TaigiCandidateStrip(
+            state = CandidateStripState(CandidateMode.Taigi(sampleCandidates), display, updateSeq = 0L),
+            onCandidateClick = { _, _ -> },
             modifier = Modifier.weight(1f),
-            horizontalArrangement = Arrangement.Center,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            sampleCandidates.forEachIndexed { index, candidate ->
-                // First candidate has keycap-color background — matches the production candidate
-                // strip's first-candidate hint (theme tint, else key_bgColor); see behavioral-invariants.md §19.
-                val itemBg = if (index == 0) themedFirstCandidateBgColor else Color.Transparent
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier =
-                        Modifier
-                            .background(itemBg, RoundedCornerShape(8.dp))
-                            .padding(horizontal = 6.dp, vertical = 3.dp),
-                ) {
-                    Text(
-                        text = if (isHanjiFirst) candidate.hanji else candidate.roman,
-                        fontSize = titleSizeSp,
-                        color = textColor,
-                        fontFamily = fontFamily,
-                        maxLines = 1,
-                        textAlign = TextAlign.Center,
-                    )
-                    Text(
-                        text = if (isHanjiFirst) candidate.roman else candidate.hanji,
-                        fontSize = subtitleSizeSp,
-                        color = effectiveSubtitleColor,
-                        fontFamily = fontFamily,
-                        maxLines = 1,
-                        textAlign = TextAlign.Center,
-                    )
-                }
-                if (index < sampleCandidates.size - 1) {
-                    Spacer(Modifier.width(10.dp))
-                }
-            }
-        }
-
+        )
         Box(
             modifier =
                 Modifier
@@ -365,15 +348,10 @@ private fun CandidatePreviewRow(
                     .height(32.dp)
                     .background(dividerColor),
         )
-
         Icon(
             painter = painterResource(R.drawable.ic_keyboard_arrow_down),
             contentDescription = null,
-            modifier =
-                Modifier
-                    .width(48.dp)
-                    .padding(end = 4.dp)
-                    .padding(2.dp),
+            modifier = Modifier.padding(end = 4.dp).size(48.dp).padding(2.dp),
             tint = chromeTint,
         )
     }

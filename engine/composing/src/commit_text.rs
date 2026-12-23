@@ -25,6 +25,7 @@ use crate::api::CommitScript;
 pub(crate) struct ResolvedCommit {
     pub(crate) text: String,
     pub(crate) wrote_romanization: bool,
+    pub(crate) is_bracketed: bool,
 }
 
 impl ResolvedCommit {
@@ -32,6 +33,15 @@ impl ResolvedCommit {
         Self {
             text: text.into(),
             wrote_romanization: true,
+            is_bracketed: false,
+        }
+    }
+
+    fn bracketed(text: impl Into<String>) -> Self {
+        Self {
+            text: text.into(),
+            wrote_romanization: true,
+            is_bracketed: true,
         }
     }
 
@@ -41,6 +51,7 @@ impl ResolvedCommit {
         Self {
             text,
             wrote_romanization,
+            is_bracketed: false,
         }
     }
 
@@ -49,6 +60,7 @@ impl ResolvedCommit {
         Self {
             text: text.into(),
             wrote_romanization: false,
+            is_bracketed: false,
         }
     }
 }
@@ -181,11 +193,17 @@ pub(crate) fn resolve_commit_text(
     config: &AppConfig,
 ) -> Option<ResolvedCommit> {
     let scripts = OutputScripts::of(config);
-    let hanji = hanji.filter(|hanji| !hanji.is_empty());
+    let formatted_hanji = hanji.filter(|hanji| !hanji.is_empty()).map(|h| {
+        match config.effective_han_lo_in_word_joiner() {
+            Some(joiner) => phonetics::api::format_han_lo_boundaries(h, None, joiner),
+            None => std::borrow::Cow::Borrowed(h),
+        }
+    });
+    let hanji = formatted_hanji.as_deref();
     match (script, hanji) {
         (CommitScript::Hanji, Some(hanji)) => {
             Some(if scripts.annotate_in_brackets && !roman.is_empty() {
-                ResolvedCommit::romanization(format!("{hanji} ({roman})"))
+                ResolvedCommit::bracketed(format!("{hanji} ({roman})"))
             } else {
                 ResolvedCommit::hanji(hanji)
             })
@@ -228,7 +246,7 @@ fn lead(roman: &str, hanji: Option<&str>, scripts: &OutputScripts) -> ResolvedCo
         } else {
             format!("{bracket_roman} ({hanji})")
         };
-        return ResolvedCommit::romanization(text);
+        return ResolvedCommit::bracketed(text);
     }
     if scripts.hanji_leads {
         ResolvedCommit::hanji(hanji)
@@ -267,6 +285,7 @@ pub(crate) fn finalized_composition_resolution(
         Some(ResolvedCommit {
             text,
             wrote_romanization: !config.is_tps_layout(),
+            is_bracketed: false,
         }),
     )
 }
@@ -299,6 +318,9 @@ pub(crate) fn commit_resolution(
         // Set from the effects once the transition is built (`Engine::apply_ranked`).
         taught_next_word: false,
         swallows_preceding_auto_space,
+        prepends_leading_space: false,
+        appends_trailing_space: false,
+        next_arm: protos::engine::AutoSpaceArmKind::AutoSpaceArmNone as i32,
     }
 }
 
@@ -489,6 +511,7 @@ mod tests {
             Some(ResolvedCommit {
                 text: text.to_owned(),
                 wrote_romanization,
+                is_bracketed: false,
             })
         };
         let finalized = commit_resolution(CommitOutcome::Finalized, pick("tâi-gí", true));

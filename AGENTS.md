@@ -19,7 +19,7 @@ taigi-converter/   # Reference TL↔POJ↔TPS converter (git submodule); engine/
 tools/             # Dev tooling — test selection, i18n codegen, release/, secret-scan/
 e2e/               # End-to-end typing tests — scenarios/, analyzer/, drivers/
 corpus/            # Real Taiwanese text — taigi-typing (manual-test sentences) + taigi-corpus (opt-in, future LM data); never a build input
-changelog/         # Per-release changelogs — edit only at release time
+changelog/         # Frozen release notes (mobile up to v3.10.0) — GitHub generates the notes now
 references/        # Cloned external IME repos (gitignored)
 emoji/             # Emoji data generator (own instructions file)
 ```
@@ -60,7 +60,7 @@ Full setup: [`docs/BUILDING.md`](docs/BUILDING.md). **Bootstrap**: clone with `-
 | Platform | Build | Test |
 |---|---|---|
 | engine | `cargo build --manifest-path engine/Cargo.toml --workspace` | `make test` |
-| iOS | Xcode → keyboard extension | `xcodebuild -project ios/TaigiKeyboard.xcodeproj -scheme TaigiKeyboardTests -destination 'platform=iOS Simulator,name=<device>' test` |
+| iOS | Xcode → keyboard extension | `make ios-test` (`IOS_SIMULATOR="<device>" bash tools/ios-test.sh`) |
 | Android | `android/gradlew -p android :app:assembleDebug` | `android/gradlew -p android :app:testDebugUnitTest` |
 | macOS | `make -C macos build` (`install` before dogfood) | `make -C macos test` |
 | Windows | `make windows-check` (host gate; its `check-box` step needs the maintainer's Windows box over ssh — others run the sub-targets in `windows/README.md`; the DLL builds only on Windows — `docs/architecture/windows-release.md`) | included |

@@ -93,7 +93,7 @@ fun LayoutKeyGrid(
 ) {
     BoxWithConstraints(
         modifier
-            .background(boardColor(isDark))
+            .background(layoutBoardColor(isDark))
             .padding(2.dp),
     ) {
         val unit = maxWidth / ROW_UNITS
@@ -214,10 +214,10 @@ fun accessibilityName(face: GridKey.Face): String =
 @Composable
 fun layoutKeyColor(isDark: Boolean): Color = colorResource(if (isDark) R.color.keyboard_default_key_dark else R.color.keyboard_default_key_light)
 
-private fun layoutKeyTextColor(isDark: Boolean): Color = if (isDark) Color.White else Color.Black
+fun layoutKeyTextColor(isDark: Boolean): Color = if (isDark) Color.White else Color.Black
 
 @Composable
-private fun boardColor(isDark: Boolean): Color = colorResource(if (isDark) R.color.keyboard_default_background_dark else R.color.keyboard_default_background_light)
+fun layoutBoardColor(isDark: Boolean): Color = colorResource(if (isDark) R.color.keyboard_default_background_dark else R.color.keyboard_default_background_light)
 
 /** Key widths in letter-key units; a row of ten letter keys fills the board. */
 private const val ROW_UNITS = 10f

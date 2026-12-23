@@ -9,12 +9,12 @@ use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
 
 use taigi_desktop_core::composing::{
     composing_key_may_swallow, insert_symbol, pass_through_may_consume, pass_through_may_swap,
-    perform_intent, represent_list, represent_list_following, symbol_may_swap, ArmedAutoSpace,
-    CandidateSource, ComposingEffectExecutor, ComposingManager, EngineNextWord, IntentSurface,
-    SystemClock,
+    perform_intent, represent_list, represent_list_following, spaces_candidate_commits,
+    symbol_may_swap, ArmedAutoSpace, CandidateSource, ComposingEffectExecutor, ComposingManager,
+    EngineNextWord, IntentSurface, SystemClock,
 };
 use taigi_desktop_core::dictionary_artifacts::DictionaryArtifacts;
-use taigi_desktop_core::engine::{self, Effect};
+use taigi_desktop_core::engine::{self, Effect, HostContextAvailability, HostCursorContext};
 use taigi_desktop_core::keys::{
     CandidateNavigation, CaretDirection, ComposingKeyBindings, ComposingKeyIntent, ComposingState,
     KeyEventSnapshot, KeyModifiers, NavigationKey, TpsKeyCapIndex,
@@ -57,6 +57,8 @@ struct Surface {
     /// preceding auto-inserted space (default `false` — armed only after a prior
     /// auto-space commit).
     can_swallow_composing: bool,
+    /// Optional explicit host cursor override for Han-Lo / char_after tests.
+    host_cursor: Option<HostCursorContext>,
     has_failed: bool,
     selected: Option<usize>,
     /// The caps of the TPS keys the engine took, in order
@@ -78,16 +80,34 @@ impl ComposingEffectExecutor for Surface {
             self.calls.push(format!("commit {text}"));
         }
     }
+
+    fn host_cursor(&self, is_composing: bool) -> Option<HostCursorContext> {
+        if let Some(override_ctx) = &self.host_cursor {
+            return Some(override_ctx.clone());
+        }
+        let (caret_matches_arm, char_before, can_delete_surrounding) = if is_composing {
+            (
+                self.can_swallow_composing,
+                if self.can_swallow_composing { " " } else { "" },
+                self.can_swallow_composing,
+            )
+        } else {
+            let armed = self.can_swap || self.can_swallow;
+            (armed, if armed { " " } else { "" }, self.can_swap)
+        };
+        Some(HostCursorContext {
+            availability: HostContextAvailability::HostContextAvailable as i32,
+            caret_matches_arm,
+            char_before: char_before.to_owned(),
+            char_after: String::new(),
+            can_delete_surrounding,
+        })
+    }
 }
 
 impl IntentSurface for Surface {
     fn insert_external(&mut self, text: &str) {
         self.calls.push(format!("insert {text:?}"));
-    }
-
-    fn swallow_preceding_space(&mut self) -> bool {
-        self.calls.push("swallow".to_owned());
-        self.can_swallow
     }
 
     fn swap_preceding_space(&mut self, replacement: &str) -> bool {
@@ -190,6 +210,23 @@ impl Rig {
             assert!(self.run(ComposingKeyIntent::Input(text), &key));
         }
         self.surface.calls.clear();
+    }
+
+    fn arm_roman_space(&mut self) {
+        let prev = self.surface.host_cursor.take();
+        self.type_word("gua2");
+        assert!(self.run(ComposingKeyIntent::Commit, &no_key()));
+        self.surface.calls.clear();
+        self.surface.host_cursor = prev;
+    }
+
+    fn arm_bracket_space(&mut self) {
+        let prev = self.surface.host_cursor.take();
+        self.type_word("gua");
+        self.select_cell("我");
+        assert!(self.run(ComposingKeyIntent::CommitHighlightedCandidate, &no_key()));
+        self.surface.calls.clear();
+        self.surface.host_cursor = prev;
     }
 
     fn calls(&self) -> Vec<&str> {
@@ -422,6 +459,7 @@ fn navigate_moves_the_surfaces_highlight_only() {
 #[test]
 fn a_typed_comma_swaps_an_armed_space_or_is_written_full_width() {
     let mut rig = new_rig(true);
+    rig.arm_roman_space();
     rig.surface.can_swap = true;
     assert!(rig.run(ComposingKeyIntent::PassThrough, &comma()));
     // trace: Hanji-first maps `,` to `，`, and the swap attaches that mark
@@ -432,9 +470,10 @@ fn a_typed_comma_swaps_an_armed_space_or_is_written_full_width() {
 
     drop(rig);
     let mut rig = new_rig(true);
+    rig.arm_roman_space();
     rig.surface.can_swap = false;
     assert!(rig.run(ComposingKeyIntent::PassThrough, &comma()));
-    assert_eq!(rig.calls(), ["swap \"，\"", "insert \"，\""]);
+    assert_eq!(rig.calls(), ["insert \"，\""]);
 }
 
 /// #852: in the full width `^` and `_` write the two-cell ellipsis and dash,
@@ -444,6 +483,7 @@ fn a_typed_comma_swaps_an_armed_space_or_is_written_full_width() {
 fn caret_and_underscore_write_the_two_cell_ellipsis_and_dash() {
     for (typed, mark) in [("^", "……"), ("_", "——")] {
         let mut rig = new_rig(true);
+        rig.arm_roman_space();
         rig.surface.can_swap = true;
         let key = KeyEventSnapshot::text(typed, KeyModifiers::SHIFT);
         assert!(pass_through_may_swap(&key, &rig.settings), "{typed}");
@@ -463,9 +503,10 @@ fn caret_and_underscore_write_the_two_cell_ellipsis_and_dash() {
 fn half_width_punctuation_outside_a_composition_is_the_clients() {
     let mut rig = new_rig(true);
     rig.settings.set_bool(&keys::IS_HANJI_FIRST, false);
+    rig.arm_roman_space();
     rig.surface.can_swap = false;
     assert!(!rig.run(ComposingKeyIntent::PassThrough, &comma()));
-    assert_eq!(rig.calls(), ["swap \", \""]);
+    assert!(rig.calls().is_empty(), "{:?}", rig.calls());
 }
 
 #[test]
@@ -520,6 +561,7 @@ fn ideographic_comma_keys_follow_the_output_mode_idle_and_composing() {
 #[test]
 fn a_picked_symbol_swaps_only_when_it_attaches() {
     let mut rig = new_rig(true);
+    rig.arm_roman_space();
     rig.surface.can_swap = true;
     insert_symbol("·", &rig.settings, &mut rig.manager, &mut rig.surface);
     assert_eq!(
@@ -527,14 +569,14 @@ fn a_picked_symbol_swaps_only_when_it_attaches() {
         ["insert \"·\""],
         "not attaching: no swap asked"
     );
-    rig.surface.calls.clear();
+    rig.arm_roman_space();
     insert_symbol("，", &rig.settings, &mut rig.manager, &mut rig.surface);
     assert_eq!(
         rig.calls(),
         ["swap \"，\""],
         "full width: no space after it"
     );
-    rig.surface.calls.clear();
+    rig.arm_roman_space();
     insert_symbol(",", &rig.settings, &mut rig.manager, &mut rig.surface);
     assert_eq!(rig.calls(), ["swap \", \"", "arm"], "half width keeps it");
 }
@@ -652,10 +694,10 @@ fn a_pass_through_key_may_swap_when_what_the_swap_writes_attaches() {
     ] {
         assert!(!pass_through_may_swap(&key, &settings), "{key:?}");
     }
-    // TPS swaps the glyph written: the chord's `'` writes `、`, which attaches.
+    // TPS is completely exempt from auto-space and swaps (D5).
     settings.set_choice(&keys::INPUT_MODE, InputMode::Tps);
     let ctrl_apostrophe = KeyEventSnapshot::chord(None, "'", KeyModifiers::CONTROL);
-    assert!(pass_through_may_swap(&ctrl_apostrophe, &settings));
+    assert!(!pass_through_may_swap(&ctrl_apostrophe, &settings));
     settings.set_bool(&keys::IS_AUTO_SPACE_ENABLED, false);
     assert!(!pass_through_may_swap(&ctrl_apostrophe, &settings));
 }
@@ -682,16 +724,16 @@ fn remapped_half_width_text_outside_a_composition_is_written_not_passed() {
         ArmedAutoSpace::None
     ));
     assert!(rig.run(ComposingKeyIntent::PassThrough, &dvorak_comma));
-    // trace: Roman-first → no full-width map; the swap is asked first (as
-    // for the unremapped comma, `half_width_punctuation_outside_…`), then
-    // the remapped text is written.
-    assert_eq!(rig.calls(), ["swap \", \"", "insert \",\""]);
+    // trace: Roman-first → no full-width map; swap declined, so the remapped
+    // text is written.
+    assert_eq!(rig.calls(), ["insert \",\""]);
 }
 
 #[test]
 fn a_remapped_mark_takes_an_armed_swap_and_writes_nothing_more() {
     let mut rig = new_rig(true);
     rig.settings.set_bool(&keys::IS_HANJI_FIRST, false);
+    rig.arm_roman_space();
     rig.surface.can_swap = true;
     // trace: the swap is tried before the write (PassThrough arm), and a
     // swap that lands answers true there — the remapped text never writes.
@@ -1240,18 +1282,15 @@ fn tps_a_flipped_slot_commits_the_cells_own_hanji_never_the_tl() {
 #[test]
 fn tps_ctrl_punctuation_writes_the_full_width_mark() {
     // trace: under TPS the derived width is full, so the chord's key maps:
-    // `policies::full_width_mapped(",")` → `，`; the swap is tried first and
-    // the surface refuses it.
+    // `policies::full_width_mapped(",")` → `，`; TPS is exempt from auto-space
+    // swaps (D5), so the mark is inserted directly.
     for (characters, unmodified, mark) in
         [("\u{1C}", "\\", "、"), ("'", "'", "、"), (",", ",", "，")]
     {
         let mut rig = new_tps_rig();
         let key = KeyEventSnapshot::chord(Some(characters), unmodified, KeyModifiers::CONTROL);
         assert!(rig.run(ComposingKeyIntent::PassThrough, &key));
-        assert_eq!(
-            rig.calls(),
-            [format!("swap \"{mark}\""), format!("insert \"{mark}\"")]
-        );
+        assert_eq!(rig.calls(), [format!("insert \"{mark}\"")]);
     }
 }
 
@@ -1456,18 +1495,15 @@ fn tps_ctrl_on_a_non_layout_mark_stays_full_width() {
     assert_eq!(rig.calls(), ["commit 好「", "list closed"]);
 }
 
-/// An auto space armed before a switch into TPS: a bare attaching mark
-/// takes its place in full width, the only width TPS writes.
+/// Under D5, TPS is completely exempt from auto-space: a bare attaching mark
+/// writes full width without swapping even when Auto-Space is stored ON.
 #[test]
-fn tps_a_bare_mark_swaps_the_armed_space_in_full_width() {
-    // trace: `?` is no TPS layout key → PassThrough; the width is full and
-    // the swap attaches what is written: `full_width_mapped("?")` = `？`,
-    // attaching (`punctuation.rs` ATTACHING) and not spaced → swap `？`.
+fn tps_a_bare_mark_inserts_full_width_without_swapping() {
     let mut rig = new_tps_rig();
     rig.surface.can_swap = true;
     let question = KeyEventSnapshot::text("?", KeyModifiers::SHIFT);
     assert!(rig.run(ComposingKeyIntent::PassThrough, &question));
-    assert_eq!(rig.calls(), ["swap \"？\""]);
+    assert_eq!(rig.calls(), ["insert \"？\""]);
 }
 
 /// A composition a switch across TPS left behind, reached by a commit that
@@ -1575,6 +1611,7 @@ fn brackets_keep_the_swap_with_auto_space_off() {
     assert!(pass_through_may_swap(&comma(), &settings));
 
     let mut rig = brackets_rig(|_| {});
+    rig.arm_bracket_space();
     rig.surface.can_swap = true;
     assert!(rig.run(ComposingKeyIntent::PassThrough, &comma()));
     assert_eq!(rig.calls(), ["swap \"，\""]);
@@ -1612,11 +1649,10 @@ fn symbol_may_swap_follows_attaching_punctuation_and_commit_spacing_switches() {
     assert!(!symbol_may_swap("}", &settings));
     assert!(!symbol_may_swap("", &settings));
 
-    // Under TPS, picked symbols bypass the full-width map: `}` stays `}`
-    // (non-attaching), while `』` itself attaches.
+    // Under TPS, auto-space and swaps are exempt (D5).
     settings.set_choice(&keys::INPUT_MODE, InputMode::Tps);
     assert!(!symbol_may_swap("}", &settings));
-    assert!(symbol_may_swap("』", &settings));
+    assert!(!symbol_may_swap("』", &settings));
 
     // Auto-Space off, Annotate in Brackets on: swaps outside Romanization Only.
     settings.set_choice(&keys::INPUT_MODE, InputMode::Tl);
@@ -1827,24 +1863,28 @@ fn idle_bare_space_swallows_armed_auto_space_without_rearming() {
     let ctrl_space = KeyEventSnapshot::chord(Some(" "), " ", KeyModifiers::CONTROL);
 
     let mut rig = new_rig(true);
+    rig.arm_roman_space();
     rig.surface.can_swallow = true;
     assert!(pass_through_may_swap(&space, &rig.settings));
     assert!(!pass_through_may_swap(&shift_space, &rig.settings));
     assert!(!pass_through_may_swap(&ctrl_space, &rig.settings));
 
     assert!(rig.run(ComposingKeyIntent::PassThrough, &space));
-    assert_eq!(rig.calls(), ["swallow"]);
+    assert!(
+        rig.calls().is_empty(),
+        "swallow handled without surface delete"
+    );
 
     // Surface refuses (unarmed / caret moved / non-space before caret): passes through.
     rig.surface.calls.clear();
     rig.surface.can_swallow = false;
     assert!(!rig.run(ComposingKeyIntent::PassThrough, &space));
-    assert_eq!(rig.calls(), ["swallow"]);
+    assert!(rig.calls().is_empty());
 
     // Remapped space refused by swallow falls through to external insert.
     rig.surface.calls.clear();
     assert!(rig.run(ComposingKeyIntent::PassThrough, &remapped(space.clone())));
-    assert_eq!(rig.calls(), ["swallow", "insert \" \""]);
+    assert_eq!(rig.calls(), ["insert \" \""]);
 
     // Shift+Space and Ctrl+Space never trigger swallow, even when armed.
     rig.surface.calls.clear();
@@ -1870,6 +1910,7 @@ fn brackets_swallow_idle_space_with_auto_space_off_except_under_roman_only() {
     let space = KeyEventSnapshot::text(" ", KeyModifiers::NONE);
 
     let mut rig = brackets_rig(|_| {});
+    rig.arm_bracket_space();
     rig.surface.can_swallow = true;
     assert!(pass_through_may_consume(
         &space,
@@ -1878,7 +1919,7 @@ fn brackets_swallow_idle_space_with_auto_space_off_except_under_roman_only() {
     ));
     assert!(pass_through_may_swap(&space, &rig.settings));
     assert!(rig.run(ComposingKeyIntent::PassThrough, &space));
-    assert_eq!(rig.calls(), ["swallow"]);
+    assert!(rig.calls().is_empty());
     drop(rig);
 
     // Romanization Only masks Annotate in Brackets, so spacing and swallow are off.
@@ -1904,6 +1945,7 @@ fn brackets_swallow_idle_space_with_auto_space_off_except_under_roman_only() {
 fn leading_hyphen_commits_swallow_preceding_space_across_commit_paths() {
     // 1. Candidate pick (`--ah` → `--ah` + trailing auto space + re-arm).
     let mut rig = new_rig(true);
+    rig.arm_roman_space();
     rig.surface.can_swallow_composing = true;
     rig.type_word("--ah");
     rig.select_cell("--ah");
@@ -1916,6 +1958,7 @@ fn leading_hyphen_commits_swallow_preceding_space_across_commit_paths() {
 
     // 2. `-siann` roman + `--tngkhi` Hanji under Hanji-first + khinsiann-in-Hanji.
     let mut rig = new_rig(true);
+    rig.arm_roman_space();
     rig.surface.can_swallow_composing = true;
     rig.type_word("-siann");
     rig.select_cell("-siann");
@@ -1933,6 +1976,7 @@ fn leading_hyphen_commits_swallow_preceding_space_across_commit_paths() {
 
     // 2b. Untyped leading hyphens: candidate pick `--ah` from `ah` and `--tńg-去` from `tngkhi`.
     let mut untyped_rig = new_rig(true);
+    untyped_rig.arm_roman_space();
     untyped_rig.surface.can_swallow_composing = true;
     untyped_rig.type_word("ah");
     untyped_rig.select_cell("--ah");
@@ -1948,6 +1992,7 @@ fn leading_hyphen_commits_swallow_preceding_space_across_commit_paths() {
         settings.set_bool(&keys::IS_KAUTIAN_ENABLED, true);
         settings.set_bool(&keys::IS_KHINSIANN_IN_HANJI_ENABLED, true);
     });
+    untyped_hanji_rig.arm_roman_space();
     untyped_hanji_rig.surface.can_swallow_composing = true;
     untyped_hanji_rig.type_word("tngkhi");
     untyped_hanji_rig.select_cell("--tńg-去");
@@ -1963,6 +2008,7 @@ fn leading_hyphen_commits_swallow_preceding_space_across_commit_paths() {
         settings.set_bool(&keys::IS_KAUTIAN_ENABLED, true);
         settings.set_bool(&keys::IS_KHINSIANN_IN_HANJI_ENABLED, true);
     });
+    hanji_rig.arm_roman_space();
     hanji_rig.surface.can_swallow_composing = true;
     hanji_rig.type_word("--tngkhi");
     hanji_rig.select_cell("--轉-去");
@@ -1972,6 +2018,7 @@ fn leading_hyphen_commits_swallow_preceding_space_across_commit_paths() {
 
     // 3. Raw Enter (`--ah`, `-`, `--`).
     let mut rig = new_rig(true);
+    rig.arm_roman_space();
     rig.surface.can_swallow_composing = true;
     rig.type_word("--ah");
     assert!(rig.run(ComposingKeyIntent::Commit, &no_key()));
@@ -1983,6 +2030,7 @@ fn leading_hyphen_commits_swallow_preceding_space_across_commit_paths() {
 
     for bare in ["-", "--"] {
         let mut rig = new_rig(true);
+        rig.arm_roman_space();
         rig.surface.can_swallow_composing = true;
         rig.type_word(bare);
         assert!(rig.run(ComposingKeyIntent::Commit, &no_key()));
@@ -1996,6 +2044,7 @@ fn leading_hyphen_commits_swallow_preceding_space_across_commit_paths() {
     let mut rig = configured_rig(true, |settings| {
         settings.set_bool(&keys::IS_HANJI_FIRST, false);
     });
+    rig.arm_roman_space();
     rig.surface.can_swallow_composing = true;
     rig.type_word("--ah");
     assert!(rig.run(
@@ -2006,6 +2055,7 @@ fn leading_hyphen_commits_swallow_preceding_space_across_commit_paths() {
     drop(rig);
 
     let mut rig = new_rig(true);
+    rig.arm_roman_space();
     rig.surface.can_swallow_composing = true;
     rig.type_word("--ah");
     assert!(rig.run(
@@ -2015,7 +2065,7 @@ fn leading_hyphen_commits_swallow_preceding_space_across_commit_paths() {
     assert_eq!(rig.calls(), ["swallow_commit --ah。", "list closed"]);
     drop(rig);
 
-    // 5. Desktop TPS hyphen-only Space (`-` + Space).
+    // 5. Desktop TPS hyphen-only Space (`-` + Space): TPS is exempt from auto-space (D5).
     let mut tps = configured_tps_rig(|_| {});
     tps.surface.can_swallow_composing = true;
     tps.type_tps("-");
@@ -2029,11 +2079,12 @@ fn leading_hyphen_commits_swallow_preceding_space_across_commit_paths() {
         DesktopPlatform::MacOS,
     );
     assert!(tps.run(space_intent, &space));
-    assert_eq!(tps.calls(), ["swallow_commit - ", "list closed"]);
+    assert_eq!(tps.calls(), ["commit - ", "list closed"]);
     drop(tps);
 
     // 6. Brackets ON with Auto-Space OFF still swallows candidate/raw leading-hyphen commits.
     let mut brackets = brackets_rig(|_| {});
+    brackets.arm_bracket_space();
     brackets.surface.can_swallow_composing = true;
     brackets.type_word("--ah");
     brackets.select_cell("--ah");
@@ -2051,6 +2102,7 @@ fn leading_hyphen_partial_nail_swallows_once_on_finalize_and_edits_preserve_spac
     let mut rig = configured_rig(true, |settings| {
         settings.set_bool(&keys::IS_HANJI_FIRST, false);
     });
+    rig.arm_roman_space();
     rig.surface.can_swallow_composing = true;
     rig.type_word("--tngkhi");
     rig.select_cell("--tńg");
@@ -2077,6 +2129,7 @@ fn leading_hyphen_partial_nail_swallows_once_on_finalize_and_edits_preserve_spac
 
     // Deleting leading `-` inside buffer keeps preceding space on commit.
     let mut rig = new_rig(true);
+    rig.arm_roman_space();
     rig.surface.can_swallow_composing = true;
     rig.type_word("-tai");
     // Move to start, insert? Wait: move left 3 chars (past `i`, `a`, `t`, after `-`), delete `-`.
@@ -2098,6 +2151,7 @@ fn leading_hyphen_partial_nail_swallows_once_on_finalize_and_edits_preserve_spac
 
     // Cross-TPS mode change commit never swallows preceding space.
     let mut rig = new_rig(true);
+    rig.arm_roman_space();
     rig.surface.can_swallow_composing = true;
     rig.type_word("--ah");
     rig.settings.set_choice(&keys::INPUT_MODE, InputMode::Tps);
@@ -2123,6 +2177,7 @@ fn leading_hyphen_swallow_respects_syllable_separator_and_key_gate() {
     let mut none_sep = configured_rig(true, |settings| {
         settings.set_choice(&keys::SYLLABLE_SEPARATOR, SyllableSeparator::None);
     });
+    none_sep.arm_roman_space();
     none_sep.surface.can_swallow_composing = true;
     none_sep.type_word("--ah");
     none_sep.select_cell("·ah");
@@ -2136,6 +2191,7 @@ fn leading_hyphen_swallow_respects_syllable_separator_and_key_gate() {
     let mut none_raw = configured_rig(true, |settings| {
         settings.set_choice(&keys::SYLLABLE_SEPARATOR, SyllableSeparator::None);
     });
+    none_raw.arm_roman_space();
     none_raw.surface.can_swallow_composing = true;
     none_raw.type_word("--ah");
     assert!(none_raw.run(ComposingKeyIntent::Commit, &no_key()));
@@ -2149,6 +2205,7 @@ fn leading_hyphen_swallow_respects_syllable_separator_and_key_gate() {
     let mut space_sep = configured_rig(true, |settings| {
         settings.set_choice(&keys::SYLLABLE_SEPARATOR, SyllableSeparator::Space);
     });
+    space_sep.arm_roman_space();
     space_sep.surface.can_swallow_composing = true;
     space_sep.type_word("--ah");
     space_sep.select_cell("·ah");
@@ -2162,6 +2219,7 @@ fn leading_hyphen_swallow_respects_syllable_separator_and_key_gate() {
     let mut space_raw = configured_rig(true, |settings| {
         settings.set_choice(&keys::SYLLABLE_SEPARATOR, SyllableSeparator::Space);
     });
+    space_raw.arm_roman_space();
     space_raw.surface.can_swallow_composing = true;
     space_raw.type_word("--ah");
     assert!(space_raw.run(ComposingKeyIntent::Commit, &no_key()));
@@ -2249,14 +2307,14 @@ fn leading_hyphen_swallow_respects_syllable_separator_and_key_gate() {
         DesktopPlatform::MacOS
     ));
     settings.set_choice(&keys::INPUT_MODE, InputMode::Tps);
-    assert!(composing_key_may_swallow(
+    assert!(!composing_key_may_swallow(
         &space,
         false,
         &settings,
         DesktopPlatform::MacOS
     ));
     let right = KeyEventSnapshot::navigation(NavigationKey::RightArrow, KeyModifiers::NONE);
-    assert!(composing_key_may_swallow(
+    assert!(!composing_key_may_swallow(
         &right,
         false,
         &settings,
@@ -2268,4 +2326,93 @@ fn leading_hyphen_swallow_respects_syllable_separator_and_key_gate() {
         &settings,
         DesktopPlatform::MacOS
     ));
+}
+
+#[test]
+fn han_lo_prepend_swallow_bracket_preservation_char_after_and_tps_exemption() {
+    let cursor = |before: &str, after: &str, caret_matches: bool, can_delete: bool| {
+        Some(HostCursorContext {
+            availability: HostContextAvailability::HostContextAvailable as i32,
+            caret_matches_arm: caret_matches,
+            char_before: before.to_owned(),
+            char_after: after.to_owned(),
+            can_delete_surrounding: can_delete,
+        })
+    };
+
+    // Han-Lo prepend: 我| + guá -> " guá", á| + 我 -> " 我".
+    let mut rig = configured_rig(true, |settings| {
+        settings.set_bool(&keys::IS_HAN_LO_AUTO_SPACE_ENABLED, true);
+    });
+    rig.surface.host_cursor = cursor("我", "", false, false);
+    rig.type_word("gua2");
+    assert!(rig.run(ComposingKeyIntent::Commit, &no_key()));
+    assert_eq!(
+        rig.calls(),
+        ["commit  guá", "list closed", "insert \" \"", "arm"]
+    );
+    rig.surface.host_cursor = cursor("á", "", false, false);
+    rig.type_word("gua");
+    rig.select_cell("我");
+    assert!(rig.run(ComposingKeyIntent::CommitHighlightedCandidate, &no_key()));
+    assert_eq!(rig.calls(), ["commit  我", "list closed"]);
+    drop(rig);
+
+    // RomanSpace + Hanji swallow: OFF swallows; ON keeps the space.
+    let mut off = new_rig(true);
+    off.arm_roman_space();
+    off.surface.can_swallow_composing = true;
+    off.type_word("gua");
+    off.select_cell("我");
+    assert!(off.run(ComposingKeyIntent::CommitHighlightedCandidate, &no_key()));
+    assert_eq!(off.calls(), ["swallow_commit 我", "list closed"]);
+    drop(off);
+
+    let mut on = configured_rig(true, |settings| {
+        settings.set_bool(&keys::IS_HAN_LO_AUTO_SPACE_ENABLED, true);
+    });
+    on.arm_roman_space();
+    on.surface.can_swallow_composing = true;
+    on.type_word("gua");
+    on.select_cell("我");
+    assert!(on.run(ComposingKeyIntent::CommitHighlightedCandidate, &no_key()));
+    assert_eq!(on.calls(), ["commit 我", "list closed"]);
+    drop(on);
+
+    // BracketSpace never swallows before Hanji even with Han-Lo OFF.
+    let mut brackets = brackets_rig(|_| {});
+    brackets.arm_bracket_space();
+    brackets.surface.can_swallow_composing = true;
+    brackets.type_word("gua");
+    brackets.select_cell("我");
+    assert!(brackets.run(ComposingKeyIntent::CommitHighlightedCandidate, &no_key()));
+    assert_eq!(
+        brackets.calls(),
+        ["commit 我 (guá)", "list closed", "insert \" \"", "arm"]
+    );
+    drop(brackets);
+
+    // char_after suppresses trailing space before space, NBSP, or attaching punct.
+    for after in [" ", "\u{00A0}", ","] {
+        let mut rig = new_rig(true);
+        rig.surface.host_cursor = cursor("", after, false, true);
+        rig.type_word("gua2");
+        assert!(rig.run(ComposingKeyIntent::Commit, &no_key()));
+        assert_eq!(
+            rig.calls(),
+            ["commit guá", "list closed"],
+            "after={after:?}"
+        );
+    }
+
+    // TPS masks all three auto-space switches off.
+    let tps = configured_tps_rig(|settings| {
+        settings.set_bool(&keys::IS_AUTO_SPACE_ENABLED, true);
+        settings.set_bool(&keys::IS_HAN_LO_AUTO_SPACE_ENABLED, true);
+        settings.set_bool(&keys::IS_HAN_LO_IN_WORD_HYPHEN_ENABLED, true);
+    });
+    assert!(!tps.settings.effective_auto_space());
+    assert!(!tps.settings.effective_han_lo_auto_space());
+    assert!(!tps.settings.effective_han_lo_in_word_hyphen());
+    assert!(!spaces_candidate_commits(&tps.settings));
 }

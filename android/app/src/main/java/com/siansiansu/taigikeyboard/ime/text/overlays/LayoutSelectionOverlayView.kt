@@ -106,6 +106,17 @@ class LayoutSelectionOverlayView : FrameLayout {
                             prefs.applyCustomLayout(layout)
                             notifySelected(layout.base)
                         },
+                        goodTaigiMode = remember(trigger) { prefs.inputMode.takeIf { prefs.goodTaigi.startsWith("1") } },
+                        goodTaigiLayouts = remember(trigger) { prefs.loadGoodTaigiLayouts() },
+                        selectedGoodTaigiLayoutId = remember(trigger) { prefs.activeGoodTaigiLayout?.id },
+                        onGoodTaigiLayoutSelected = { layout ->
+                            prefs.applyGoodTaigiLayout(layout)
+                            notifySelected(prefs.keyboardLayoutType)
+                        },
+                        onGoodTaigiSelected = { mode ->
+                            prefs.selectGoodTaigi(mode)
+                            notifySelected(prefs.keyboardLayoutType)
+                        },
                     )
                 }
             }

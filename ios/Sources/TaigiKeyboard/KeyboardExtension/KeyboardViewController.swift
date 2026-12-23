@@ -199,8 +199,8 @@ class KeyboardViewController: KeyboardInputViewController, ComposingDelegate {
     }
 
     override func viewWillSetupKeyboardView() {
-        setupKeyboardView { [unowned self] _ in
-            guard let handler = actionHandler else {
+        setupKeyboardView { [weak self] _ in
+            guard let self, let handler = actionHandler else {
                 return AnyView(EmptyView())
             }
 
@@ -227,21 +227,22 @@ class KeyboardViewController: KeyboardInputViewController, ComposingDelegate {
             settings: keyboardSettings,
             services: services,
             layout: layout,
-            emojiKeyboardView: { [unowned self] in
-                emojiService.emojiKeyboardView
+            emojiKeyboardView: { [weak self] in
+                self?.emojiService.emojiKeyboardView ?? AnyView(EmptyView())
             },
             calloutStyle: .taigi(for: keyboardSettings.fontType),
             autocompleteContext: state.autocompleteContext,
             keyboardContext: state.keyboardContext,
             controllerContext: state.controllerContext,
             composingManager: composingManager,
-            onSuggestionTap: { [unowned self] suggestion in
-                services.actionHandler.handle(suggestion)
+            onSuggestionTap: { [weak self] suggestion in
+                self?.services.actionHandler.handle(suggestion)
             },
-            onTranslateToggle: { [unowned self] in
-                state.keyboardContext.toggleTranslateSwapped()
+            onTranslateToggle: { [weak self] in
+                self?.state.keyboardContext.toggleTranslateSwapped()
             },
-            onCandidateDisplayModeChange: { [unowned self] mode in
+            onCandidateDisplayModeChange: { [weak self] mode in
+                guard let self else { return }
                 state.keyboardContext.candidateDisplayMode = mode
                 // Not display-only: under Romanization Only the ENGINE collapses same-roman
                 // rows (§44), so the open list is fetched again, not repainted.
@@ -251,8 +252,11 @@ class KeyboardViewController: KeyboardInputViewController, ComposingDelegate {
             isSplitEligible: split.isEligible,
             canOfferSplit: split.canOfferSplit,
             isSplit: split.geometry != nil,
-            onToggleSplitKeyboard: { [unowned self] in
-                toggleSplitKeyboard()
+            onToggleSplitKeyboard: { [weak self] in
+                self?.toggleSplitKeyboard()
+            },
+            onNextKeyboard: { [weak self] in
+                self?.advanceToNextInputMode()
             },
         )
     }

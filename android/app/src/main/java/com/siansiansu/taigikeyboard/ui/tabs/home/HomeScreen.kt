@@ -107,8 +107,8 @@ fun HomeScreen(
 
             val context = LocalContext.current
             val features = remember { FeatureContentLoader.loadFeatures(context) }
-            val typingGuideFeatures = features.take(6)
-            val settingsFeatures = features.drop(6)
+            val typingGuideFeatures = features.take(7)
+            val settingsFeatures = features.drop(7)
 
             SectionHeader(L10n.homeTypingGuide)
             Spacer(Modifier.height(8.dp))

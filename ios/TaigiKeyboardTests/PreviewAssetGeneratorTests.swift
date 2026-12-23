@@ -17,6 +17,8 @@ final class PreviewAssetGeneratorTests: XCTestCase {
     /// The width at which the card aspect holds the key area with even top / bottom margins
     /// (the keyboard's own bottom inset) and no candidate bar.
     private static let renderWidth: CGFloat = 372
+    /// The grid's four rows are a little shorter than the other layouts' five.
+    private static let goodTaigiRenderWidth: CGFloat = 365
     private static let renderScale: CGFloat = 3
     /// Taller than any keyboard, so the first layout pass is never height-bound.
     private static let initialWindowHeight: CGFloat = 600
@@ -48,6 +50,8 @@ final class PreviewAssetGeneratorTests: XCTestCase {
         let inputMode: InputMode
         /// A dark-only palette (Catppuccin) renders its single universal image dark.
         let isDarkOnly: Bool
+        /// The GoodTaigi grid over the script's keys.
+        var isGoodTaigi = false
     }
 
     private struct RenderJob {
@@ -85,6 +89,9 @@ final class PreviewAssetGeneratorTests: XCTestCase {
             try autoreleasepool {
                 SharedSettings.shared.keyboardLayoutType = job.target.layout
                 SharedSettings.shared.inputMode = job.target.inputMode
+                if job.target.isGoodTaigi {
+                    SharedSettings.shared.selectGoodTaigi(job.target.inputMode)
+                }
                 let image = try Self.render(job)
                 try XCTUnwrap(image.pngData()).write(to: job.outputURL)
             }
@@ -139,6 +146,15 @@ final class PreviewAssetGeneratorTests: XCTestCase {
         if let layout = KeyboardLayoutType.allCases.first(where: { $0.pojPreviewImageName == name }) {
             return RenderTarget(themeId: ThemeId.default, layout: layout, inputMode: .poj, isDarkOnly: false)
         }
+        if let mode = GoodTaigiCard.modes.first(where: { GoodTaigiCard.previewImageName(for: $0) == name }) {
+            return RenderTarget(
+                themeId: ThemeId.default,
+                layout: mode == .tps ? .tps : themeCardLayout,
+                inputMode: mode,
+                isDarkOnly: false,
+                isGoodTaigi: true,
+            )
+        }
         guard let theme = BuiltInThemes.all.first(where: { $0.previewImageName == name }) else {
             throw GeneratorError(description: "imageset \(name) is no layout's or built-in theme's previewImageName")
         }
@@ -162,10 +178,10 @@ final class PreviewAssetGeneratorTests: XCTestCase {
             appearance: appearance,
             appliesThemeShadow: false,
             colorScheme: colorScheme,
-            isLiquidGlassEnabled: true,
         )
         .environment(\.colorScheme, colorScheme)
 
+        let renderWidth = job.target.isGoodTaigi ? goodTaigiRenderWidth : renderWidth
         let isDark = colorScheme == .dark
         let host = UIHostingController(rootView: panel)
         host.view.backgroundColor = isDark ? darkBackdrop : lightBackdrop
@@ -177,8 +193,8 @@ final class PreviewAssetGeneratorTests: XCTestCase {
         window.rootViewController = host
         window.isHidden = false
         defer { window.isHidden = true }
-        // Measure only after `onAppear` has configured the preview context and SwiftUI settled:
-        // measured earlier, the height comes out short and drops the inset below the bottom row.
+        // Measure only after SwiftUI settled: measured earlier, the height comes out short and
+        // drops the inset below the bottom row.
         RunLoop.main.run(until: Date().addingTimeInterval(1.0))
         let fittingSize = host.sizeThatFits(in: CGSize(width: renderWidth, height: .greatestFiniteMagnitude))
         window.frame = CGRect(x: 0, y: 0, width: renderWidth, height: fittingSize.height + bottomInset)

@@ -271,15 +271,15 @@ internal class TextInputKeyHandler(
 
         deleteCommittedTextBackward(ic)
 
-        // English mode: update candidates after backspace
-        if (prefs.inputMode == "english") {
-            candidateCoordinator.updateEnglishCandidates()
-            return
+        when (textInputRoute(hasComposer = composingManager != null, prefs.inputMode)) {
+            TextInputRoute.DIRECT -> Unit
+            TextInputRoute.ENGLISH -> candidateCoordinator.updateEnglishCandidates()
+            TextInputRoute.COMPOSING -> {
+                // NextWord: re-predict from remaining text
+                val textBeforeCursor = ic.getTextBeforeCursor(100, 0)?.toString() ?: ""
+                smartbarManager.handleBackspaceForNextWord(textBeforeCursor)
+            }
         }
-
-        // NextWord: re-predict from remaining text
-        val textBeforeCursor = ic.getTextBeforeCursor(100, 0)?.toString() ?: ""
-        smartbarManager.handleBackspaceForNextWord(textBeforeCursor)
     }
 
     // Deletes one unit of committed text backward, dispatching by editor
@@ -390,8 +390,15 @@ internal class TextInputKeyHandler(
     private fun handleSpace() {
         val ic = taigikeyboard.currentInputConnection ?: return
 
+        val route = textInputRoute(hasComposer = composingManager != null, prefs.inputMode)
+        // A space in a password is a space: no double-space period.
+        if (route == TextInputRoute.DIRECT) {
+            ic.commitText(" ", 1)
+            return
+        }
+
         // English mode: commit space, clear candidates
-        if (prefs.inputMode == "english") {
+        if (route == TextInputRoute.ENGLISH) {
             commitSpaceOrDoubleSpacePeriod(ic, isFullWidthPunctuation = false)
             smartbarManager.clearCandidates()
             return
@@ -492,9 +499,8 @@ internal class TextInputKeyHandler(
      */
     private fun handleTaigiInput(keyData: KeyData) {
         val inputStart = System.currentTimeMillis()
-        // Unbound window (app-switch gap) or non-composing editor: the key is
-        // dropped; the reason is logged so a "first key did nothing" report is
-        // attributable.
+        // Unbound window (app-switch gap): the key is dropped; the reason is
+        // logged so a "first key did nothing" report is attributable.
         val ic =
             taigikeyboard.currentInputConnection
                 ?: return logger.debug(TAG) { "[TAIGI] fn=handleTaigiInput dropped reason=no-input-connection" }
@@ -540,6 +546,14 @@ internal class TextInputKeyHandler(
         // TL / POJ config.
         val isTps = prefs.inputMode == "tps"
 
+        // `TextInputRoute.DIRECT`, spelled as the null check so `manager` is smart-cast below.
+        val manager = composingManager
+        if (manager == null) {
+            ic.commitText(char, 1)
+            if (consumesSingleShift(char)) releaseSingleShift()
+            return
+        }
+
         // English mode: commit directly; punctuation still swaps with an auto space
         // a suggestion pick wrote (`hello ` + `,` → `hello, `).
         if (prefs.inputMode == "english") {
@@ -548,10 +562,6 @@ internal class TextInputKeyHandler(
             candidateCoordinator.updateEnglishCandidates()
             return
         }
-
-        val manager =
-            composingManager
-                ?: return logger.debug(TAG) { "[TAIGI] fn=handleTaigiInput dropped reason=no-composing-manager" }
 
         // Standalone digit: commit directly without entering composing mode.
         // Digits only enter composing as tone markers appended to existing romanization.
@@ -657,6 +667,33 @@ internal class TextInputKeyHandler(
         ic.commitText(char, 1)
     }
 }
+
+/** How a key's text reaches the document; resolved by [textInputRoute]. */
+internal enum class TextInputRoute {
+    // The key's own text and nothing else: no candidates, no next-word context, no rewriting.
+    DIRECT,
+
+    // The key's own text, plus English suggestions.
+    ENGLISH,
+
+    // Through the composer.
+    COMPOSING,
+}
+
+/**
+ * An editor without a composer (`TextInputManager.onStartInputView`: password,
+ * number and phone fields) takes every key as typed, in every input mode, so its
+ * text never reaches the suggestion or next-word paths.
+ */
+internal fun textInputRoute(
+    hasComposer: Boolean,
+    inputMode: String,
+): TextInputRoute =
+    when {
+        !hasComposer -> TextInputRoute.DIRECT
+        inputMode == "english" -> TextInputRoute.ENGLISH
+        else -> TextInputRoute.COMPOSING
+    }
 
 /**
  * Whether a character committed outside a composition is reported to the

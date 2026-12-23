@@ -22,7 +22,7 @@ CARGO_TEST_FLAGS := $(if $(filter-out 0 false no,$(VERBOSE)),,-q)
 # with every toolchain installed (docs/BUILDING.md).
 .DEFAULT_GOAL := help
 
-.PHONY: build protos ios-libs android-libs macos-libs test test-crate test-changed doc dict dogfood e2e help \
+.PHONY: build protos ios-libs android-libs macos-libs ios-test test test-crate test-changed doc dict dogfood e2e help \
         fmt lint lint-ps1 lint-rust-toolchain lint-swiftui-literals lint-agent-rule-paths lint-doc-paths lint-i18n lint-ci-tool-versions hooks scan-secrets scan-secrets-full scan-private scan-branch \
         i18n i18n-test contributors \
         desktop-release desktop-patch desktop-announce release-mobile version-mobile version-desktop \
@@ -72,6 +72,16 @@ android-libs:
 macos-libs:
 	@echo "==> Building macOS xcframework"
 	cd $(ENGINE) && bash scripts/build-macos-xcframework.sh
+
+# Run the iOS simulator test suite through the crash-aware wrapper
+# (tools/ios-test.sh): disables scheme parallelism, rejects silent test-host
+# respawns in the xcresult action log, and fails on new TaigiKeyboard*.ips
+# crash reports.
+# Usage: make ios-test [IOS_SIMULATOR="iPhone 17"] [IOS_TEST_ARGS="-only-testing:..."]
+IOS_SIMULATOR ?=
+IOS_TEST_ARGS ?=
+ios-test:
+	$(if $(IOS_SIMULATOR),IOS_SIMULATOR="$(IOS_SIMULATOR)" )bash tools/ios-test.sh $(IOS_TEST_ARGS)
 
 test:
 	cd $(ENGINE) && cargo test $(CARGO_TEST_FLAGS) --workspace
@@ -363,14 +373,14 @@ hooks:
 # what CI runs — the coverage rules, the baseline checks and the exit-code
 # handling live there so the local gate and the CI gate cannot drift apart.
 #
-# scan-secrets covers everything .gitleaks-scanned's watermark does not already
-# vouch for (including the snapshotted jj `@` working copy when `.jj/` exists,
-# while keeping abandoned `refs/jj/*` snapshot refs excluded); on an 845 MB history
-# that is ~2 s against ~72 s, and rescanning immutable commits under the same rules
-# can only find what the recorded run already did. scan-secrets-full rescans
-# everything and prints the new baseline to write into .gitleaks-scanned — needed
-# after a gitleaks upgrade, a .gitleaks.toml or .gitleaksignore change, or a
-# history rewrite.
+# Routine local pre-PR and branch checks should use `make scan-branch` below, not
+# `make scan-secrets`. scan-secrets is the repo-wide watermark audit (and CI's
+# weekly/fallback sweep) covering every non-snapshot ref that .gitleaks-scanned's
+# watermark does not already vouch for (including the snapshotted jj `@` working
+# copy when `.jj/` exists, while keeping abandoned `refs/jj/*` snapshot refs
+# excluded). scan-secrets-full rescans everything and prints the new baseline to
+# write into .gitleaks-scanned — needed after a gitleaks upgrade, a
+# .gitleaks.toml or .gitleaksignore change, or a history rewrite.
 scan-secrets:
 	./tools/secret-scan/gitleaks-scan.sh
 
@@ -385,10 +395,10 @@ scan-secrets-full:
 scan-private:
 	./tools/secret-scan/private-denylist-scan.sh --tree
 
-# Unified local branch scan: gitleaks over the live branch (`jj trunk()..@` or
-# plain-Git `base..HEAD` + staged), tree denylist scan, and commit descriptions
-# against the private denylist. Run before opening a PR in jj workspaces (also
-# invoked automatically by .claude/hooks/lint-before-pr.sh).
+# Default local pre-PR and branch gate: gitleaks over the live branch
+# (`jj mutable() & ::@` or plain-Git `base..HEAD` + staged), tree denylist scan,
+# and commit descriptions against the private denylist. Run before opening a PR
+# (also invoked automatically by .claude/hooks/lint-before-pr.sh).
 scan-branch:
 	./tools/secret-scan/scan-branch.sh
 
@@ -412,6 +422,7 @@ help:
 	@echo "  make android-libs       Engine jniLibs for Android (cargo-ndk + NDK)"
 	@echo "  make macos-libs         Engine xcframework for the macOS input method (macOS host)"
 	@echo "  make build              All four above, in order (macOS host, every toolchain; no tests)"
+	@echo "  make ios-test           Run iOS simulator tests via tools/ios-test.sh (IOS_SIMULATOR, IOS_TEST_ARGS)"
 	@echo "  make desktop-check      Native gate for the desktop-shared crates (desktop/)"
 	@echo "  make typing-soak        Stateful desktop typing soak (SECS=1800 default; e.g. SECS=600)"
 	@echo "  make macos-rust-check   Native gate for the macOS Cargo workspace (macos/)"
@@ -433,10 +444,10 @@ help:
 	@echo "  make fmt                Apply formatting: rustfmt (5 workspaces) + SwiftFormat + Spotless"
 	@echo "  make lint               Check it: rustfmt + clippy (engine, desktop, macos, web) + cargo doc (engine) + web typecheck/biome + SwiftFormat + SwiftUI literals + Spotless + i18n"
 	@echo "  make hooks              Activate the repo's git hooks in this clone (secret scan on commit)"
-	@echo "  make scan-secrets       Scan for credentials since the last clean full scan"
+	@echo "  make scan-branch        Default local pre-PR gate (live branch credentials, tree denylist, commit descriptions)"
+	@echo "  make scan-secrets       Repo-wide credential audit since .gitleaks-scanned"
 	@echo "  make scan-secrets-full  Rescan the whole history and re-baseline .gitleaks-scanned"
 	@echo "  make scan-private       Scan tracked files against the maintainer's private denylist"
-	@echo "  make scan-branch        Scan live branch (credentials, tree denylist, commit descriptions)"
 	@echo ""
 	@echo "Maintainer releases"
 	@echo "  make version-mobile 3.6.7   Set the mobile train's version (iOS + Android)"

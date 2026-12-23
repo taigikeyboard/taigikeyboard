@@ -562,6 +562,9 @@ pub fn resolution(
         leaves_trailing_auto_space: false,
         taught_next_word: outcome == CommitOutcome::Finalized,
         swallows_preceding_auto_space: false,
+        prepends_leading_space: false,
+        appends_trailing_space: false,
+        next_arm: protos::engine::AutoSpaceArmKind::AutoSpaceArmNone as i32,
     }
 }
 
@@ -602,6 +605,7 @@ pub fn effect_kinds(effects: &[Effect]) -> Vec<&'static str> {
 pub fn req(method: Method) -> ComposingRequest {
     ComposingRequest {
         next_word_context: None,
+        host_cursor: None,
         method: Some(method),
     }
 }

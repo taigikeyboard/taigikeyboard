@@ -234,6 +234,7 @@ mod tests {
             is_composing: true,
             continuous: None,
             commit: None,
+            idle_auto_space: None,
         };
         let transition = ComposingTransition::decode(&response);
         assert_eq!(transition.raw_input, "tai5");

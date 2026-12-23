@@ -1023,7 +1023,7 @@ class PluralEmitTest(unittest.TestCase):
 # The constants below mirror the iOS/Android LocalizedContentText model.
 CONTENT_FILES = ["i18n/content/features.json", "i18n/content/faq.json"]
 EXPECTED_CONTENT_LANGS = {"hanji", "tailo", "poj", "en", "ja"}
-EXPECTED_CONTENT_STRING_COUNT = 82
+EXPECTED_CONTENT_STRING_COUNT = 88
 
 
 def _content_canonical(doc: dict) -> str:

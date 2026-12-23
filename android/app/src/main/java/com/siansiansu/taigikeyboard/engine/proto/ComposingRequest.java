@@ -38,6 +38,9 @@ public  final class ComposingRequest extends
     COMMIT_AS_TYPED(44),
     CONFIRM_COMPOSITION_THEN_INSERT(45),
     TPS_CYCLE(46),
+    RESOLVE_IDLE_KEY(47),
+    DISARM_AUTO_SPACE(48),
+    RECORD_EXTERNAL_COMMIT(49),
     METHOD_NOT_SET(0);
     private final int value;
     private MethodCase(int value) {
@@ -70,6 +73,9 @@ public  final class ComposingRequest extends
         case 44: return COMMIT_AS_TYPED;
         case 45: return CONFIRM_COMPOSITION_THEN_INSERT;
         case 46: return TPS_CYCLE;
+        case 47: return RESOLVE_IDLE_KEY;
+        case 48: return DISARM_AUTO_SPACE;
+        case 49: return RECORD_EXTERNAL_COMMIT;
         case 0: return METHOD_NOT_SET;
         default: return null;
       }
@@ -1011,6 +1017,176 @@ public  final class ComposingRequest extends
     }
   }
 
+  public static final int RESOLVE_IDLE_KEY_FIELD_NUMBER = 47;
+  /**
+   * <pre>
+   * Auto-space provenance FSM &amp; idle key verdicts (auto-space-revamp-roadmap.md D9–D11).
+   * </pre>
+   *
+   * <code>.taigi.engine.ResolveIdleKey resolve_idle_key = 47;</code>
+   */
+  @java.lang.Override
+  public boolean hasResolveIdleKey() {
+    return methodCase_ == 47;
+  }
+  /**
+   * <pre>
+   * Auto-space provenance FSM &amp; idle key verdicts (auto-space-revamp-roadmap.md D9–D11).
+   * </pre>
+   *
+   * <code>.taigi.engine.ResolveIdleKey resolve_idle_key = 47;</code>
+   */
+  @java.lang.Override
+  public com.siansiansu.taigikeyboard.engine.proto.ResolveIdleKey getResolveIdleKey() {
+    if (methodCase_ == 47) {
+       return (com.siansiansu.taigikeyboard.engine.proto.ResolveIdleKey) method_;
+    }
+    return com.siansiansu.taigikeyboard.engine.proto.ResolveIdleKey.getDefaultInstance();
+  }
+  /**
+   * <pre>
+   * Auto-space provenance FSM &amp; idle key verdicts (auto-space-revamp-roadmap.md D9–D11).
+   * </pre>
+   *
+   * <code>.taigi.engine.ResolveIdleKey resolve_idle_key = 47;</code>
+   */
+  private void setResolveIdleKey(com.siansiansu.taigikeyboard.engine.proto.ResolveIdleKey value) {
+    java.util.Objects.requireNonNull(value);
+    method_ = value;
+    methodCase_ = 47;
+  }
+  /**
+   * <pre>
+   * Auto-space provenance FSM &amp; idle key verdicts (auto-space-revamp-roadmap.md D9–D11).
+   * </pre>
+   *
+   * <code>.taigi.engine.ResolveIdleKey resolve_idle_key = 47;</code>
+   */
+  private void mergeResolveIdleKey(com.siansiansu.taigikeyboard.engine.proto.ResolveIdleKey value) {
+    java.util.Objects.requireNonNull(value);
+    if (methodCase_ == 47 &&
+        method_ != com.siansiansu.taigikeyboard.engine.proto.ResolveIdleKey.getDefaultInstance()) {
+      method_ = com.siansiansu.taigikeyboard.engine.proto.ResolveIdleKey.newBuilder((com.siansiansu.taigikeyboard.engine.proto.ResolveIdleKey) method_)
+          .mergeFrom(value).buildPartial();
+    } else {
+      method_ = value;
+    }
+    methodCase_ = 47;
+  }
+  /**
+   * <pre>
+   * Auto-space provenance FSM &amp; idle key verdicts (auto-space-revamp-roadmap.md D9–D11).
+   * </pre>
+   *
+   * <code>.taigi.engine.ResolveIdleKey resolve_idle_key = 47;</code>
+   */
+  private void clearResolveIdleKey() {
+    if (methodCase_ == 47) {
+      methodCase_ = 0;
+      method_ = null;
+    }
+  }
+
+  public static final int DISARM_AUTO_SPACE_FIELD_NUMBER = 48;
+  /**
+   * <code>.taigi.engine.DisarmAutoSpace disarm_auto_space = 48;</code>
+   */
+  @java.lang.Override
+  public boolean hasDisarmAutoSpace() {
+    return methodCase_ == 48;
+  }
+  /**
+   * <code>.taigi.engine.DisarmAutoSpace disarm_auto_space = 48;</code>
+   */
+  @java.lang.Override
+  public com.siansiansu.taigikeyboard.engine.proto.DisarmAutoSpace getDisarmAutoSpace() {
+    if (methodCase_ == 48) {
+       return (com.siansiansu.taigikeyboard.engine.proto.DisarmAutoSpace) method_;
+    }
+    return com.siansiansu.taigikeyboard.engine.proto.DisarmAutoSpace.getDefaultInstance();
+  }
+  /**
+   * <code>.taigi.engine.DisarmAutoSpace disarm_auto_space = 48;</code>
+   */
+  private void setDisarmAutoSpace(com.siansiansu.taigikeyboard.engine.proto.DisarmAutoSpace value) {
+    java.util.Objects.requireNonNull(value);
+    method_ = value;
+    methodCase_ = 48;
+  }
+  /**
+   * <code>.taigi.engine.DisarmAutoSpace disarm_auto_space = 48;</code>
+   */
+  private void mergeDisarmAutoSpace(com.siansiansu.taigikeyboard.engine.proto.DisarmAutoSpace value) {
+    java.util.Objects.requireNonNull(value);
+    if (methodCase_ == 48 &&
+        method_ != com.siansiansu.taigikeyboard.engine.proto.DisarmAutoSpace.getDefaultInstance()) {
+      method_ = com.siansiansu.taigikeyboard.engine.proto.DisarmAutoSpace.newBuilder((com.siansiansu.taigikeyboard.engine.proto.DisarmAutoSpace) method_)
+          .mergeFrom(value).buildPartial();
+    } else {
+      method_ = value;
+    }
+    methodCase_ = 48;
+  }
+  /**
+   * <code>.taigi.engine.DisarmAutoSpace disarm_auto_space = 48;</code>
+   */
+  private void clearDisarmAutoSpace() {
+    if (methodCase_ == 48) {
+      methodCase_ = 0;
+      method_ = null;
+    }
+  }
+
+  public static final int RECORD_EXTERNAL_COMMIT_FIELD_NUMBER = 49;
+  /**
+   * <code>.taigi.engine.RecordExternalCommit record_external_commit = 49;</code>
+   */
+  @java.lang.Override
+  public boolean hasRecordExternalCommit() {
+    return methodCase_ == 49;
+  }
+  /**
+   * <code>.taigi.engine.RecordExternalCommit record_external_commit = 49;</code>
+   */
+  @java.lang.Override
+  public com.siansiansu.taigikeyboard.engine.proto.RecordExternalCommit getRecordExternalCommit() {
+    if (methodCase_ == 49) {
+       return (com.siansiansu.taigikeyboard.engine.proto.RecordExternalCommit) method_;
+    }
+    return com.siansiansu.taigikeyboard.engine.proto.RecordExternalCommit.getDefaultInstance();
+  }
+  /**
+   * <code>.taigi.engine.RecordExternalCommit record_external_commit = 49;</code>
+   */
+  private void setRecordExternalCommit(com.siansiansu.taigikeyboard.engine.proto.RecordExternalCommit value) {
+    java.util.Objects.requireNonNull(value);
+    method_ = value;
+    methodCase_ = 49;
+  }
+  /**
+   * <code>.taigi.engine.RecordExternalCommit record_external_commit = 49;</code>
+   */
+  private void mergeRecordExternalCommit(com.siansiansu.taigikeyboard.engine.proto.RecordExternalCommit value) {
+    java.util.Objects.requireNonNull(value);
+    if (methodCase_ == 49 &&
+        method_ != com.siansiansu.taigikeyboard.engine.proto.RecordExternalCommit.getDefaultInstance()) {
+      method_ = com.siansiansu.taigikeyboard.engine.proto.RecordExternalCommit.newBuilder((com.siansiansu.taigikeyboard.engine.proto.RecordExternalCommit) method_)
+          .mergeFrom(value).buildPartial();
+    } else {
+      method_ = value;
+    }
+    methodCase_ = 49;
+  }
+  /**
+   * <code>.taigi.engine.RecordExternalCommit record_external_commit = 49;</code>
+   */
+  private void clearRecordExternalCommit() {
+    if (methodCase_ == 49) {
+      methodCase_ = 0;
+      method_ = null;
+    }
+  }
+
   public static final int NEXT_WORD_CONTEXT_FIELD_NUMBER = 50;
   private com.siansiansu.taigikeyboard.engine.proto.NextWordContext nextWordContext_;
   /**
@@ -1096,6 +1272,78 @@ public  final class ComposingRequest extends
   private void clearNextWordContext() {
     nextWordContext_ = null;
     bitField0_ = (bitField0_ & ~0x00000001);
+  }
+
+  public static final int HOST_CURSOR_FIELD_NUMBER = 51;
+  private com.siansiansu.taigikeyboard.engine.proto.HostCursorContext hostCursor_;
+  /**
+   * <pre>
+   * Platform-supplied 1-character host cursor context for auto-space swallow,
+   * swap, leading-space prepend, and trailing-space suppression (D9–D10).
+   * </pre>
+   *
+   * <code>optional .taigi.engine.HostCursorContext host_cursor = 51;</code>
+   */
+  @java.lang.Override
+  public boolean hasHostCursor() {
+    return ((bitField0_ & 0x00000002) != 0);
+  }
+  /**
+   * <pre>
+   * Platform-supplied 1-character host cursor context for auto-space swallow,
+   * swap, leading-space prepend, and trailing-space suppression (D9–D10).
+   * </pre>
+   *
+   * <code>optional .taigi.engine.HostCursorContext host_cursor = 51;</code>
+   */
+  @java.lang.Override
+  public com.siansiansu.taigikeyboard.engine.proto.HostCursorContext getHostCursor() {
+    return hostCursor_ == null ? com.siansiansu.taigikeyboard.engine.proto.HostCursorContext.getDefaultInstance() : hostCursor_;
+  }
+  /**
+   * <pre>
+   * Platform-supplied 1-character host cursor context for auto-space swallow,
+   * swap, leading-space prepend, and trailing-space suppression (D9–D10).
+   * </pre>
+   *
+   * <code>optional .taigi.engine.HostCursorContext host_cursor = 51;</code>
+   */
+  private void setHostCursor(com.siansiansu.taigikeyboard.engine.proto.HostCursorContext value) {
+    java.util.Objects.requireNonNull(value);
+    hostCursor_ = value;
+    bitField0_ |= 0x00000002;
+  }
+  /**
+   * <pre>
+   * Platform-supplied 1-character host cursor context for auto-space swallow,
+   * swap, leading-space prepend, and trailing-space suppression (D9–D10).
+   * </pre>
+   *
+   * <code>optional .taigi.engine.HostCursorContext host_cursor = 51;</code>
+   */
+  @java.lang.SuppressWarnings("ReferenceEquality")
+  private void mergeHostCursor(com.siansiansu.taigikeyboard.engine.proto.HostCursorContext value) {
+    java.util.Objects.requireNonNull(value);
+    if (hostCursor_ != null &&
+        hostCursor_ != com.siansiansu.taigikeyboard.engine.proto.HostCursorContext.getDefaultInstance()) {
+      hostCursor_ =
+        com.siansiansu.taigikeyboard.engine.proto.HostCursorContext.newBuilder(hostCursor_).mergeFrom(value).buildPartial();
+    } else {
+      hostCursor_ = value;
+    }
+    bitField0_ |= 0x00000002;
+  }
+  /**
+   * <pre>
+   * Platform-supplied 1-character host cursor context for auto-space swallow,
+   * swap, leading-space prepend, and trailing-space suppression (D9–D10).
+   * </pre>
+   *
+   * <code>optional .taigi.engine.HostCursorContext host_cursor = 51;</code>
+   */
+  private void clearHostCursor() {
+    hostCursor_ = null;
+    bitField0_ = (bitField0_ & ~0x00000002);
   }
 
   public static com.siansiansu.taigikeyboard.engine.proto.ComposingRequest parseFrom(
@@ -2109,6 +2357,174 @@ public  final class ComposingRequest extends
 
     /**
      * <pre>
+     * Auto-space provenance FSM &amp; idle key verdicts (auto-space-revamp-roadmap.md D9–D11).
+     * </pre>
+     *
+     * <code>.taigi.engine.ResolveIdleKey resolve_idle_key = 47;</code>
+     */
+    @java.lang.Override
+    public boolean hasResolveIdleKey() {
+      return instance.hasResolveIdleKey();
+    }
+    /**
+     * <pre>
+     * Auto-space provenance FSM &amp; idle key verdicts (auto-space-revamp-roadmap.md D9–D11).
+     * </pre>
+     *
+     * <code>.taigi.engine.ResolveIdleKey resolve_idle_key = 47;</code>
+     */
+    @java.lang.Override
+    public com.siansiansu.taigikeyboard.engine.proto.ResolveIdleKey getResolveIdleKey() {
+      return instance.getResolveIdleKey();
+    }
+    /**
+     * <pre>
+     * Auto-space provenance FSM &amp; idle key verdicts (auto-space-revamp-roadmap.md D9–D11).
+     * </pre>
+     *
+     * <code>.taigi.engine.ResolveIdleKey resolve_idle_key = 47;</code>
+     */
+    public Builder setResolveIdleKey(com.siansiansu.taigikeyboard.engine.proto.ResolveIdleKey value) {
+      copyOnWrite();
+      instance.setResolveIdleKey(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Auto-space provenance FSM &amp; idle key verdicts (auto-space-revamp-roadmap.md D9–D11).
+     * </pre>
+     *
+     * <code>.taigi.engine.ResolveIdleKey resolve_idle_key = 47;</code>
+     */
+    public Builder setResolveIdleKey(
+        com.siansiansu.taigikeyboard.engine.proto.ResolveIdleKey.Builder builderForValue) {
+      copyOnWrite();
+      instance.setResolveIdleKey(builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * Auto-space provenance FSM &amp; idle key verdicts (auto-space-revamp-roadmap.md D9–D11).
+     * </pre>
+     *
+     * <code>.taigi.engine.ResolveIdleKey resolve_idle_key = 47;</code>
+     */
+    public Builder mergeResolveIdleKey(com.siansiansu.taigikeyboard.engine.proto.ResolveIdleKey value) {
+      copyOnWrite();
+      instance.mergeResolveIdleKey(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Auto-space provenance FSM &amp; idle key verdicts (auto-space-revamp-roadmap.md D9–D11).
+     * </pre>
+     *
+     * <code>.taigi.engine.ResolveIdleKey resolve_idle_key = 47;</code>
+     */
+    public Builder clearResolveIdleKey() {
+      copyOnWrite();
+      instance.clearResolveIdleKey();
+      return this;
+    }
+
+    /**
+     * <code>.taigi.engine.DisarmAutoSpace disarm_auto_space = 48;</code>
+     */
+    @java.lang.Override
+    public boolean hasDisarmAutoSpace() {
+      return instance.hasDisarmAutoSpace();
+    }
+    /**
+     * <code>.taigi.engine.DisarmAutoSpace disarm_auto_space = 48;</code>
+     */
+    @java.lang.Override
+    public com.siansiansu.taigikeyboard.engine.proto.DisarmAutoSpace getDisarmAutoSpace() {
+      return instance.getDisarmAutoSpace();
+    }
+    /**
+     * <code>.taigi.engine.DisarmAutoSpace disarm_auto_space = 48;</code>
+     */
+    public Builder setDisarmAutoSpace(com.siansiansu.taigikeyboard.engine.proto.DisarmAutoSpace value) {
+      copyOnWrite();
+      instance.setDisarmAutoSpace(value);
+      return this;
+    }
+    /**
+     * <code>.taigi.engine.DisarmAutoSpace disarm_auto_space = 48;</code>
+     */
+    public Builder setDisarmAutoSpace(
+        com.siansiansu.taigikeyboard.engine.proto.DisarmAutoSpace.Builder builderForValue) {
+      copyOnWrite();
+      instance.setDisarmAutoSpace(builderForValue.build());
+      return this;
+    }
+    /**
+     * <code>.taigi.engine.DisarmAutoSpace disarm_auto_space = 48;</code>
+     */
+    public Builder mergeDisarmAutoSpace(com.siansiansu.taigikeyboard.engine.proto.DisarmAutoSpace value) {
+      copyOnWrite();
+      instance.mergeDisarmAutoSpace(value);
+      return this;
+    }
+    /**
+     * <code>.taigi.engine.DisarmAutoSpace disarm_auto_space = 48;</code>
+     */
+    public Builder clearDisarmAutoSpace() {
+      copyOnWrite();
+      instance.clearDisarmAutoSpace();
+      return this;
+    }
+
+    /**
+     * <code>.taigi.engine.RecordExternalCommit record_external_commit = 49;</code>
+     */
+    @java.lang.Override
+    public boolean hasRecordExternalCommit() {
+      return instance.hasRecordExternalCommit();
+    }
+    /**
+     * <code>.taigi.engine.RecordExternalCommit record_external_commit = 49;</code>
+     */
+    @java.lang.Override
+    public com.siansiansu.taigikeyboard.engine.proto.RecordExternalCommit getRecordExternalCommit() {
+      return instance.getRecordExternalCommit();
+    }
+    /**
+     * <code>.taigi.engine.RecordExternalCommit record_external_commit = 49;</code>
+     */
+    public Builder setRecordExternalCommit(com.siansiansu.taigikeyboard.engine.proto.RecordExternalCommit value) {
+      copyOnWrite();
+      instance.setRecordExternalCommit(value);
+      return this;
+    }
+    /**
+     * <code>.taigi.engine.RecordExternalCommit record_external_commit = 49;</code>
+     */
+    public Builder setRecordExternalCommit(
+        com.siansiansu.taigikeyboard.engine.proto.RecordExternalCommit.Builder builderForValue) {
+      copyOnWrite();
+      instance.setRecordExternalCommit(builderForValue.build());
+      return this;
+    }
+    /**
+     * <code>.taigi.engine.RecordExternalCommit record_external_commit = 49;</code>
+     */
+    public Builder mergeRecordExternalCommit(com.siansiansu.taigikeyboard.engine.proto.RecordExternalCommit value) {
+      copyOnWrite();
+      instance.mergeRecordExternalCommit(value);
+      return this;
+    }
+    /**
+     * <code>.taigi.engine.RecordExternalCommit record_external_commit = 49;</code>
+     */
+    public Builder clearRecordExternalCommit() {
+      copyOnWrite();
+      instance.clearRecordExternalCommit();
+      return this;
+    }
+
+    /**
+     * <pre>
      * The shell's next-word envelope, so the engine applies the composition's
      * next-word handshakes in this same call (one FFI hop per commit, see
      * `Effect`). Every request that can commit, nail or reset carries it; a
@@ -2202,6 +2618,83 @@ public  final class ComposingRequest extends
       return this;
     }
 
+    /**
+     * <pre>
+     * Platform-supplied 1-character host cursor context for auto-space swallow,
+     * swap, leading-space prepend, and trailing-space suppression (D9–D10).
+     * </pre>
+     *
+     * <code>optional .taigi.engine.HostCursorContext host_cursor = 51;</code>
+     */
+    @java.lang.Override
+    public boolean hasHostCursor() {
+      return instance.hasHostCursor();
+    }
+    /**
+     * <pre>
+     * Platform-supplied 1-character host cursor context for auto-space swallow,
+     * swap, leading-space prepend, and trailing-space suppression (D9–D10).
+     * </pre>
+     *
+     * <code>optional .taigi.engine.HostCursorContext host_cursor = 51;</code>
+     */
+    @java.lang.Override
+    public com.siansiansu.taigikeyboard.engine.proto.HostCursorContext getHostCursor() {
+      return instance.getHostCursor();
+    }
+    /**
+     * <pre>
+     * Platform-supplied 1-character host cursor context for auto-space swallow,
+     * swap, leading-space prepend, and trailing-space suppression (D9–D10).
+     * </pre>
+     *
+     * <code>optional .taigi.engine.HostCursorContext host_cursor = 51;</code>
+     */
+    public Builder setHostCursor(com.siansiansu.taigikeyboard.engine.proto.HostCursorContext value) {
+      copyOnWrite();
+      instance.setHostCursor(value);
+      return this;
+      }
+    /**
+     * <pre>
+     * Platform-supplied 1-character host cursor context for auto-space swallow,
+     * swap, leading-space prepend, and trailing-space suppression (D9–D10).
+     * </pre>
+     *
+     * <code>optional .taigi.engine.HostCursorContext host_cursor = 51;</code>
+     */
+    public Builder setHostCursor(
+        com.siansiansu.taigikeyboard.engine.proto.HostCursorContext.Builder builderForValue) {
+      copyOnWrite();
+      instance.setHostCursor(builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * Platform-supplied 1-character host cursor context for auto-space swallow,
+     * swap, leading-space prepend, and trailing-space suppression (D9–D10).
+     * </pre>
+     *
+     * <code>optional .taigi.engine.HostCursorContext host_cursor = 51;</code>
+     */
+    public Builder mergeHostCursor(com.siansiansu.taigikeyboard.engine.proto.HostCursorContext value) {
+      copyOnWrite();
+      instance.mergeHostCursor(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Platform-supplied 1-character host cursor context for auto-space swallow,
+     * swap, leading-space prepend, and trailing-space suppression (D9–D10).
+     * </pre>
+     *
+     * <code>optional .taigi.engine.HostCursorContext host_cursor = 51;</code>
+     */
+    public Builder clearHostCursor() {  copyOnWrite();
+      instance.clearHostCursor();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:taigi.engine.ComposingRequest)
   }
   @java.lang.Override
@@ -2238,12 +2731,17 @@ public  final class ComposingRequest extends
             com.siansiansu.taigikeyboard.engine.proto.CommitAsTyped.class,
             com.siansiansu.taigikeyboard.engine.proto.ConfirmCompositionThenInsert.class,
             com.siansiansu.taigikeyboard.engine.proto.TpsCycle.class,
+            com.siansiansu.taigikeyboard.engine.proto.ResolveIdleKey.class,
+            com.siansiansu.taigikeyboard.engine.proto.DisarmAutoSpace.class,
+            com.siansiansu.taigikeyboard.engine.proto.RecordExternalCommit.class,
             "nextWordContext_",
+            "hostCursor_",
           };
           java.lang.String info =
-              "\u0000\u0012\u0001\u0001\n2\u0012\u0000\u0000\u0000\n<\u0000\u000b<\u0000\f<\u0000" +
+              "\u0000\u0016\u0001\u0001\n3\u0016\u0000\u0000\u0000\n<\u0000\u000b<\u0000\f<\u0000" +
               "\u000e<\u0000\u0010<\u0000\u0012<\u0000\u0013<\u0000\u001f<\u0000 <\u0000\"<\u0000" +
-              "(<\u0000)<\u0000*<\u0000+<\u0000,<\u0000-<\u0000.<\u00002\u1009\u0000";
+              "(<\u0000)<\u0000*<\u0000+<\u0000,<\u0000-<\u0000.<\u0000/<\u00000<\u00001<\u0000" +
+              "2\u1009\u00003\u1009\u0001";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

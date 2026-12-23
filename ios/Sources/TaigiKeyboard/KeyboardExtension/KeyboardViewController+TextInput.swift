@@ -11,7 +11,7 @@ extension KeyboardViewController {
     func execute(_ effect: RustEngineBridge.ComposingTransition.Effect) {
         logger.debug({
             let kind = switch effect {
-            case let .updatePreedit(text):
+            case let .updatePreedit(text, _):
                 "updatePreedit len=\(text.count)"
             case .clearPreeditWithoutCommit:
                 "clearPreeditWithoutCommit"
@@ -31,8 +31,8 @@ extension KeyboardViewController {
         // Effects come from the composing manager the action handler owns, so
         // its host writer is always there when one arrives.
         switch effect {
-        case let .updatePreedit(text):
-            actionHandler?.hostText.update(text)
+        case let .updatePreedit(text, caret):
+            actionHandler?.hostText.update(text, caret: caret)
         case .clearPreeditWithoutCommit:
             actionHandler?.hostText.clear()
         case let .commitTextReplacingPreedit(text):

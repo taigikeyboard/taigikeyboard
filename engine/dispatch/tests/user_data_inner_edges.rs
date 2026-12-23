@@ -25,6 +25,7 @@ fn composing(config: &AppConfig, method: composing_request::Method) -> response:
         GENERATION,
         request::Payload::Composing(ComposingRequest {
             next_word_context: None,
+            host_cursor: None,
             method: Some(method),
         }),
     )

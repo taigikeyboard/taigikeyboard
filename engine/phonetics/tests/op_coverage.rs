@@ -74,6 +74,9 @@ fn tl_config() -> AppConfig {
         han_lo_mixed: false,
         tps_auto_correct_disabled: false,
         tps_auto_correct_rules: None,
+        auto_space_enabled: false,
+        han_lo_auto_space_enabled: false,
+        han_lo_in_word_hyphen_enabled: false,
     }
 }
 
@@ -97,6 +100,9 @@ fn poj_config(oo: bool, nn: bool) -> AppConfig {
         han_lo_mixed: false,
         tps_auto_correct_disabled: false,
         tps_auto_correct_rules: None,
+        auto_space_enabled: false,
+        han_lo_auto_space_enabled: false,
+        han_lo_in_word_hyphen_enabled: false,
     }
 }
 
@@ -523,4 +529,14 @@ fn tl_numeric_to_tps_marks_neutral_tone_syllables_to_word_end() {
     // Control: a TPS-only reading (TPS OOV synth carries Bopomofo as its
     // roman) passes through unchanged.
     assert_eq!(tl_numeric_to_tps("ㄉㄞˊ ㄏㄛˋ", false), "ㄉㄞˊ ㄏㄛˋ");
+}
+
+#[test]
+fn good_taigi_dispatches_a_flick() {
+    let resp = run(Method::GoodTaigi(protos::engine::GoodTaigiStroke {
+        key: 6,
+        path: vec![0, 0, 0, 0, -90, 50],
+        ..Default::default()
+    }));
+    assert!(matches!(ok_phon(&resp), PhonResult::GoodTaigi(r) if r.tokens == ["tsh"]));
 }

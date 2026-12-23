@@ -60,6 +60,37 @@ final class ComposingManagerTests: XCTestCase {
 
     // MARK: - Initial State
 
+    func testFlickCaretEditsInsidePreedit() {
+        manager.startComposing(with: "ka")
+        spy.effects.removeAll()
+        XCTAssertTrue(manager.moveCaret(.left))
+        XCTAssertEqual(spy.effects, [.updatePreedit("ka", caret: 1)])
+        manager.appendCharacter("h")
+        XCTAssertEqual(manager.rawInput, "kha")
+        manager.deleteBackward()
+        XCTAssertEqual(manager.rawInput, "ka")
+    }
+
+    func testEditBeforeSuffix_splitsATonedPreeditAndUndoesIt() {
+        manager.startComposing(with: "tho2ang5")
+        manager.editBeforeSuffix("ang5") { manager.appendHyphen() }
+        XCTAssertEqual(manager.rawInput, "tho2-ang5")
+        manager.appendCharacter("a")
+        XCTAssertEqual(manager.rawInput, "tho2-ang5a", "the caret is back at the end")
+        manager.deleteBackward()
+        manager.editBeforeSuffix("ang5") { manager.deleteBackward() }
+        XCTAssertEqual(manager.rawInput, "tho2ang5")
+    }
+
+    func testMoveCaret_atTheEdges_reportsNoMove() {
+        XCTAssertFalse(manager.moveCaret(.left), "idle")
+        manager.startComposing(with: "ka")
+        XCTAssertFalse(manager.moveCaret(.right))
+        XCTAssertTrue(manager.moveCaret(.start))
+        XCTAssertFalse(manager.moveCaret(.left))
+        XCTAssertTrue(manager.moveCaret(.end))
+    }
+
     func testInitialState_isIdle() {
         XCTAssertFalse(manager.isComposing)
         XCTAssertEqual(manager.rawInput, "")

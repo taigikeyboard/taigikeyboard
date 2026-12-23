@@ -420,8 +420,32 @@ fn shape_prediction(
     let hanji = if romanization_word {
         String::new()
     } else {
-        phonetics::api::render_hanji_display(&m.hanji, &m.tl, config.khinsiann_in_hanji, !use_tl)
-            .into_owned()
+        let mut h = phonetics::api::render_hanji_display(
+            &m.hanji,
+            &m.tl,
+            config.khinsiann_in_hanji,
+            !use_tl,
+        )
+        .into_owned();
+        if let Some(joiner) = config.effective_han_lo_in_word_joiner() {
+            if let std::borrow::Cow::Owned(spaced) =
+                phonetics::api::format_han_lo_boundaries(&h, Some(&m.tl), joiner)
+            {
+                h = spaced;
+            }
+        }
+        if let Some(sep) = config.rendered_syllable_joiner() {
+            if let std::borrow::Cow::Owned(joined) =
+                phonetics::api::syllable_joiner_in_hanji_with_han_lo_space(
+                    &h,
+                    sep,
+                    config.effective_han_lo_auto_space(),
+                )
+            {
+                h = joined;
+            }
+        }
+        h
     };
     let text = if roman.is_empty() {
         hanji.clone()
@@ -469,6 +493,9 @@ mod tests {
             han_lo_mixed: false,
             tps_auto_correct_disabled: false,
             tps_auto_correct_rules: None,
+            auto_space_enabled: false,
+            han_lo_auto_space_enabled: false,
+            han_lo_in_word_hyphen_enabled: false,
         }
     }
 
@@ -492,6 +519,9 @@ mod tests {
             han_lo_mixed: false,
             tps_auto_correct_disabled: false,
             tps_auto_correct_rules: None,
+            auto_space_enabled: false,
+            han_lo_auto_space_enabled: false,
+            han_lo_in_word_hyphen_enabled: false,
         }
     }
 
@@ -1710,5 +1740,95 @@ mod tests {
                 ("tsia̍h".to_owned(), CellScript::Roman),
             ]
         );
+    }
+
+    // D8: Han-Lo prediction display formatting applies in-word spacing/hyphens
+    // and D11 space-before-dot to `hanji`, `subtitle`, and Hanji-only `text`,
+    // while leaving `display_text` and `tl` canonical for identity/learning.
+    #[test]
+    fn han_lo_formats_prediction_display_while_preserving_canonical_identity() {
+        let base = config_tl_mode_hanji_first(false);
+        let spaced = AppConfig {
+            auto_space_enabled: true,
+            han_lo_auto_space_enabled: true,
+            ..base.clone()
+        };
+        let hyphenated = AppConfig {
+            han_lo_in_word_hyphen_enabled: true,
+            ..spaced.clone()
+        };
+        let sep_space = AppConfig {
+            syllable_separator: SyllableSeparator::Space as i32,
+            ..spaced.clone()
+        };
+        let state = PersistedState::default();
+
+        let p_spaced = filter(
+            &state,
+            vec![dict_row("啥mih", "siánn-mih", 50)],
+            0,
+            0,
+            10,
+            &spaced,
+        )
+        .unwrap()
+        .predictions;
+        assert_eq!(p_spaced[0].hanji, "啥 mih");
+        assert_eq!(p_spaced[0].subtitle, "啥 mih");
+        assert_eq!(p_spaced[0].display_text, "啥mih");
+        assert_eq!(p_spaced[0].tl, "siánn-mih");
+
+        let p_hyphen = filter(
+            &state,
+            vec![dict_row("啥mih", "siánn-mih", 50)],
+            0,
+            0,
+            10,
+            &hyphenated,
+        )
+        .unwrap()
+        .predictions;
+        assert_eq!(p_hyphen[0].hanji, "啥-mih");
+        assert_eq!(p_hyphen[0].subtitle, "啥-mih");
+        assert_eq!(p_hyphen[0].display_text, "啥mih");
+        assert_eq!(p_hyphen[0].tl, "siánn-mih");
+
+        // Hanji-only `text` uses the formatted `hanji` (when Hanji-first
+        // carries no reading, `roman` is empty so `text` falls back to `hanji`).
+        let hanji_first = AppConfig {
+            auto_space_enabled: true,
+            han_lo_auto_space_enabled: true,
+            ..config_tl_mode_hanji_first(true)
+        };
+        let p_hanji_only = filter(
+            &state,
+            vec![dict_row("啥mih", "", 50)],
+            0,
+            0,
+            10,
+            &hanji_first,
+        )
+        .unwrap()
+        .predictions;
+        assert_eq!(p_hanji_only[0].text, "啥 mih");
+        assert_eq!(p_hanji_only[0].hanji, "啥 mih");
+        assert_eq!(p_hanji_only[0].subtitle, "");
+        assert_eq!(p_hanji_only[0].display_text, "啥mih");
+
+        // D11: neutral-tone dot after Hanji takes a space under Space separator
+        // when Han-Lo auto-space is enabled.
+        let p_dot = filter(
+            &state,
+            vec![dict_row("記--khí-lâi", "kì--khí-lâi", 50)],
+            0,
+            0,
+            10,
+            &sep_space,
+        )
+        .unwrap()
+        .predictions;
+        assert_eq!(p_dot[0].hanji, "記 ·khí lâi");
+        assert_eq!(p_dot[0].display_text, "記--khí-lâi");
+        assert_eq!(p_dot[0].tl, "kì--khí-lâi");
     }
 }

@@ -18,8 +18,10 @@ pub mod user_data;
 
 pub use composing::{
     append, commit_as_shown, commit_as_typed, commit_continuous, commit_raw,
-    confirm_composition_then_insert, delete_backward, fetch_at_pos, move_caret, reset, telex_key,
-    tps_key, CommitContinuousArgs, CommitScript, RequestStamp,
+    confirm_composition_then_insert, delete_backward, disarm_auto_space, fetch_at_pos, move_caret,
+    record_external_commit, reset, resolve_idle_key, telex_key, tps_key, AutoSpaceArmKind,
+    CommitContinuousArgs, CommitScript, HostContextAvailability, HostCursorContext,
+    IdleAutoSpaceAction, IdleAutoSpaceResolution, RequestStamp,
 };
 
 /// The config every engine request carries, from the settings in force.

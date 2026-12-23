@@ -24,7 +24,9 @@ import com.siansiansu.taigikeyboard.ime.text.smartbar.SmartbarManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
 /**
  * Manages all keyboard mode / layout / popup /
@@ -51,7 +53,10 @@ class TextInputManager(
 
     // Composing manager (synchronized access via composingLock)
     private val composingLock = Any()
-    private var composingManager: ComposingManager? = null
+    private val composingManagerState = MutableStateFlow<ComposingManager?>(null)
+
+    /** The live composer. Each new editor gets its own, so a view that outlives one editor collects this. */
+    val composingManagerFlow: StateFlow<ComposingManager?> = composingManagerState.asStateFlow()
 
     // Composing related properties
     private var isComposingEnabled: Boolean = false
@@ -90,7 +95,7 @@ class TextInputManager(
     }
 
     private val isComposingProvider: () -> Boolean =
-        { synchronized(composingLock) { composingManager?.isComposing() == true } }
+        { synchronized(composingLock) { composingManagerState.value?.isComposing() == true } }
 
     private val appearanceResolver = KeyboardAppearanceResolver(
         prefs = prefs,
@@ -148,7 +153,7 @@ class TextInputManager(
         prefs = prefs,
         capsStateManager = capsStateManager,
         uiCoordinator = uiCoordinator,
-        composingManagerProvider = { composingManager },
+        composingManagerProvider = { composingManagerState.value },
         candidateCoordinatorProvider = { candidateCoordinator },
         smartbarManagerProvider = { smartbarManager },
     )
@@ -158,7 +163,7 @@ class TextInputManager(
     val caps: Boolean get() = capsStateManager.caps
     val capsLock: Boolean get() = capsStateManager.capsLock
 
-    fun getComposingManager(): ComposingManager? = synchronized(composingLock) { composingManager }
+    fun getComposingManager(): ComposingManager? = synchronized(composingLock) { composingManagerState.value }
 
     /**
      * Trigger the standard Taigi candidate recompute pipeline.
@@ -334,10 +339,10 @@ class TextInputManager(
         // re-reads it and discards state when the preedit is gone.
         val isManagerKept =
             synchronized(composingLock) {
-                if (restarting && isComposingEligible && composingManager != null) {
+                if (restarting && isComposingEligible && composingManagerState.value != null) {
                     true
                 } else {
-                    composingManager = if (isComposingEligible) newComposingManager() else null
+                    composingManagerState.value = if (isComposingEligible) newComposingManager() else null
                     false
                 }
             }
@@ -447,6 +452,11 @@ class TextInputManager(
             getComposingManager()?.reset(ic)
         }
         getComposingManager()?.bumpGeneration()
+        // The strip was made for the mode just left; the reset above leaves its candidates up
+        // (`DefaultComposingDelegate` ignores the engine's `ClearCandidates`). Unconditional: a
+        // next-word strip outlives its composition, and a tap on it would still write its word.
+        // CROSS-PLATFORM INVARIANT — mirrors iOS `KeyboardViewController.syncSettings()`.
+        smartbarManager.clearCandidates()
 
         uiCoordinator.reloadCharacters(overrideInputMode = newInputMode)
     }
@@ -460,7 +470,7 @@ class TextInputManager(
      * the coordinator would otherwise clear a prediction strip.
      */
     fun refetchCandidatesForDisplayModeChange() {
-        if (composingManager?.isComposing() == true) {
+        if (composingManagerState.value?.isComposing() == true) {
             candidateCoordinator.updateTaigiCandidates()
         }
     }
@@ -499,7 +509,7 @@ class TextInputManager(
         // §11.10; `INVARIANT_composing_external_region_clear_
         // discards_state`), but it may also be older than our own last write
         // — the manager reconciles against the host before discarding.
-        composingManager?.onHostSelectionUpdate(candidatesStart, candidatesEnd, taigikeyboard.currentInputConnection)
+        composingManagerState.value?.onHostSelectionUpdate(candidatesStart, candidatesEnd, taigikeyboard.currentInputConnection)
     }
 
     /** Forwarder kept for external callers — [SmartbarManager],

@@ -15,6 +15,17 @@ final class LayoutChoiceTests: XCTestCase {
         settings = SharedSettings(userDefaults: defaults)
     }
 
+    func testGoodTaigiScriptCardsAndReturnToLinearLayout() {
+        XCTAssertEqual(LayoutChoice.shelves.map(\.goodTaigiMode), [nil, .tl, .poj, .tps])
+        for mode in [InputMode.tl, .poj, .tps, .tl] {
+            settings.selectGoodTaigi(mode)
+            XCTAssertEqual(settings.inputMode, mode)
+            XCTAssertTrue(defaults.bool(forKey: "goodTaigi"))
+        }
+        settings.keyboardLayoutType = .qwerty
+        XCTAssertFalse(defaults.bool(forKey: "goodTaigi"))
+    }
+
     override func tearDown() {
         defaults.removePersistentDomain(forName: suiteName)
         defaults = nil

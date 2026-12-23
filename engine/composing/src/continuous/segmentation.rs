@@ -70,6 +70,8 @@ pub(crate) fn explain_segmentation(
     khinsiann_in_hanji: bool,
     prev_in_neutral: bool,
     at_buffer_start: bool,
+    han_lo_auto_space: bool,
+    han_lo_in_word_joiner: Option<&str>,
 ) -> Segmentation {
     let Some(keys) = keys else {
         return Segmentation::default();
@@ -95,6 +97,8 @@ pub(crate) fn explain_segmentation(
                 edges,
                 prev_in_neutral,
                 at_buffer_start,
+                han_lo_auto_space,
+                han_lo_in_word_joiner,
             )
         })
         .flatten();
@@ -171,7 +175,16 @@ pub(crate) fn explain_segmentation(
                             } else {
                                 rendered
                             };
-                        recase_hanji(&rendered, &text, choice.is_custom).into_owned()
+                        let rendered = recase_hanji(&rendered, &text, choice.is_custom);
+                        match han_lo_in_word_joiner {
+                            Some(joiner) => phonetics::api::format_han_lo_boundaries(
+                                &rendered,
+                                Some(&choice.canonical_tl),
+                                joiner,
+                            )
+                            .into_owned(),
+                            None => rendered.into_owned(),
+                        }
                     });
                     let khinsiann_before = typed_run >= 2;
                     Some(WordCut {

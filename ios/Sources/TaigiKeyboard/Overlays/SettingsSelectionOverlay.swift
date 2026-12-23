@@ -1,4 +1,4 @@
-// Covers Typing / Keyboard / POJ / TPS / Feedback (the Settings tab's sections and order) / Open main app.
+// Covers Typing / Keyboard / POJ / TPS / GoodTaigi / Feedback (the Settings tab's sections and order) / Open main app.
 
 import KeyboardKit
 import SwiftUI
@@ -32,7 +32,9 @@ struct SettingsSelectionOverlay: View {
     @State private var syllableSeparator: SyllableSeparator
     @State private var isTpsOrMappedToER: Bool
     @State private var isGlobeKeyEnabled: Bool
+    @State private var isSpaceFlickEnabled: Bool
     @State private var isSplitKeyboardEnabled: Bool
+    private let goodTaigiSwitches = GoodTaigiSwitches()
     /// The window splits by itself (`SplitKeyboardTrigger.State.isEligible`); elsewhere the Split
     /// Keyboard toggle (the automatic split) would do nothing visible, so it is hidden (Android
     /// `showSplitKeyboard`). The one-handed callout's Split still forces a split there.
@@ -87,6 +89,7 @@ struct SettingsSelectionOverlay: View {
         _syllableSeparator = State(initialValue: s.syllableSeparator)
         _isTpsOrMappedToER = State(initialValue: s.isTpsOrMappedToER)
         _isGlobeKeyEnabled = State(initialValue: s.isGlobeKeyEnabled)
+        _isSpaceFlickEnabled = State(initialValue: s.isSpaceFlickEnabled)
         _isSplitKeyboardEnabled = State(initialValue: s.isSplitKeyboardEnabled)
     }
 
@@ -156,6 +159,9 @@ struct SettingsSelectionOverlay: View {
                     settingsToggle(lang.string(.settingsGlobeKey), isOn: $isGlobeKeyEnabled) {
                         SharedSettings.shared.isGlobeKeyEnabled = $0
                     }
+                    settingsToggle(lang.string(.settingsSpaceFlick), isOn: $isSpaceFlickEnabled) {
+                        SharedSettings.shared.isSpaceFlickEnabled = $0
+                    }
 
                     sectionHeader(lang.string(.settingsPojMode))
                     settingsToggle(lang.string(.settingsDoubleTapOO), isOn: $isDoubleTapOOEnabled) {
@@ -176,6 +182,12 @@ struct SettingsSelectionOverlay: View {
                     sectionHeader(lang.string(.settingsTpsMode))
                     settingsToggle(lang.string(.settingsTpsOrMapsToER), isOn: $isTpsOrMappedToER) {
                         SharedSettings.shared.isTpsOrMappedToER = $0
+                    }
+
+                    sectionHeader(lang.string(.layoutGoodTaigi))
+                    // The binding writes the App Group value itself; the grid observes the same key.
+                    ForEach(goodTaigiSwitches.rows(lang)) { row in
+                        settingsToggle(row.label, isOn: row.isOn) { _ in }
                     }
 
                     sectionHeader(lang.string(.settingsFeedbackSectionTitle))
@@ -214,6 +226,7 @@ struct SettingsSelectionOverlay: View {
             syllableSeparator = s.syllableSeparator
             isTpsOrMappedToER = s.isTpsOrMappedToER
             isGlobeKeyEnabled = s.isGlobeKeyEnabled
+            isSpaceFlickEnabled = s.isSpaceFlickEnabled
             isSplitKeyboardEnabled = s.isSplitKeyboardEnabled
             isReady = true
         }

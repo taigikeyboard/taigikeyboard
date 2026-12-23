@@ -10,14 +10,17 @@
 //! Every op answers `None` when the round-trip itself failed, which is a
 //! different thing from the engine answering that it is idle.
 
-/// Which of a pick's scripts a candidate commit writes — the wire enum, so a
-/// caller maps its own cell script onto it once.
-pub use protos::engine::CommitScript;
 use protos::engine::{
     composing_request, request, response, Append, CaretDirection as WireCaretDirection,
     CommitAsShown, CommitAsTyped, CommitContinuous, CommitRaw, ComposingRequest, ComposingResponse,
-    ConfirmCompositionThenInsert, DeleteBackward, FetchAtPos, MoveCaret, NextWordContext, Reset,
-    TelexKey, TpsKey,
+    ConfirmCompositionThenInsert, DeleteBackward, DisarmAutoSpace, FetchAtPos, MoveCaret,
+    NextWordContext, RecordExternalCommit, Reset, ResolveIdleKey, TelexKey, TpsKey,
+};
+/// Which of a pick's scripts a candidate commit writes — the wire enum, so a
+/// caller maps its own cell script onto it once.
+pub use protos::engine::{
+    AutoSpaceArmKind, CommitScript, HostContextAvailability, HostCursorContext,
+    IdleAutoSpaceAction, IdleAutoSpaceResolution,
 };
 
 use crate::keys::CaretDirection;
@@ -158,12 +161,17 @@ pub fn move_caret(
 /// under TL and POJ. This is their literal-commit key; a TPS composition is
 /// committed with `commit_as_shown` / `commit_as_typed` instead. The
 /// engine answers the auto-space verdict of what it wrote.
-pub fn commit_raw(settings: &EngineSettings, stamp: RequestStamp) -> Option<CommitResult> {
+pub fn commit_raw(
+    settings: &EngineSettings,
+    stamp: RequestStamp,
+    host_cursor: Option<HostCursorContext>,
+) -> Option<CommitResult> {
     commit_result(
         composing_request::Method::CommitRaw(CommitRaw {}),
         "composingCommitRaw",
         stamp,
         settings,
+        host_cursor,
     )
 }
 
@@ -173,12 +181,17 @@ pub fn commit_raw(settings: &EngineSettings, stamp: RequestStamp) -> Option<Comm
 /// next word only when the user picked every segment (`taught_next_word`);
 /// otherwise the engine applies only the clear handshake. The engine answers the
 /// auto-space verdict of what it wrote.
-pub fn commit_as_shown(settings: &EngineSettings, stamp: RequestStamp) -> Option<CommitResult> {
+pub fn commit_as_shown(
+    settings: &EngineSettings,
+    stamp: RequestStamp,
+    host_cursor: Option<HostCursorContext>,
+) -> Option<CommitResult> {
     commit_result(
         composing_request::Method::CommitAsShown(CommitAsShown {}),
         "composingCommitAsShown",
         stamp,
         settings,
+        host_cursor,
     )
 }
 
@@ -234,6 +247,7 @@ pub fn fetch_at_pos(
         "composingFetchAtPos",
         stamp,
         Some(app_config(settings)),
+        None,
     )?;
     let candidates = response.continuous.as_ref().map(|continuous| {
         continuous
@@ -280,12 +294,14 @@ pub fn commit_continuous(
     args: &CommitContinuousArgs<'_>,
     settings: &EngineSettings,
     stamp: RequestStamp,
+    host_cursor: Option<HostCursorContext>,
 ) -> Option<CommitResult> {
     commit_result(
         composing_request::Method::CommitContinuous(args.to_wire()),
         "composingCommitContinuous",
         stamp,
         settings,
+        host_cursor,
     )
 }
 
@@ -314,6 +330,7 @@ pub fn confirm_composition_then_insert(
     candidate_spacing_enabled: bool,
     settings: &EngineSettings,
     stamp: RequestStamp,
+    host_cursor: Option<HostCursorContext>,
 ) -> Option<CommitResult> {
     commit_result(
         composing_request::Method::ConfirmCompositionThenInsert(ConfirmCompositionThenInsert {
@@ -325,7 +342,57 @@ pub fn confirm_composition_then_insert(
         "composingConfirmCompositionThenInsert",
         stamp,
         settings,
+        host_cursor,
     )
+}
+
+/// Asks the engine how an idle key interacts with `idle_arm` and `host_cursor`.
+pub fn resolve_idle_key(
+    text: &str,
+    is_bare_space: bool,
+    is_external_text: bool,
+    settings: &EngineSettings,
+    stamp: RequestStamp,
+    host_cursor: Option<HostCursorContext>,
+) -> Option<IdleAutoSpaceResolution> {
+    let response = composing_response(
+        composing_request::Method::ResolveIdleKey(ResolveIdleKey {
+            text: text.to_owned(),
+            is_bare_space,
+            is_external_text,
+        }),
+        "composingResolveIdleKey",
+        stamp,
+        Some(app_config(settings)),
+        host_cursor,
+    )?;
+    response.idle_auto_space
+}
+
+/// Clears both `idle_arm` and `composing_arm` in the engine.
+pub fn disarm_auto_space(stamp: RequestStamp) -> bool {
+    composing_response(
+        composing_request::Method::DisarmAutoSpace(DisarmAutoSpace {}),
+        "composingDisarmAutoSpace",
+        stamp,
+        None,
+        None,
+    )
+    .is_some()
+}
+
+/// Updates `idle_arm` after text is written outside a composition.
+pub fn record_external_commit(text: &str, settings: &EngineSettings, stamp: RequestStamp) -> bool {
+    composing_response(
+        composing_request::Method::RecordExternalCommit(RecordExternalCommit {
+            text: text.to_owned(),
+        }),
+        "composingRecordExternalCommit",
+        stamp,
+        Some(app_config(settings)),
+        None,
+    )
+    .is_some()
 }
 
 /// A commit op's transition and its `ComposingResponse.commit`; an absent
@@ -335,8 +402,9 @@ fn commit_result(
     op: &str,
     stamp: RequestStamp,
     settings: &EngineSettings,
+    host_cursor: Option<HostCursorContext>,
 ) -> Option<CommitResult> {
-    let response = composing_response(method, op, stamp, Some(app_config(settings)))?;
+    let response = composing_response(method, op, stamp, Some(app_config(settings)), host_cursor)?;
     Some(CommitResult {
         transition: ComposingTransition::decode(&response),
         commit: response.commit.unwrap_or_default(),
@@ -349,7 +417,7 @@ fn dispatch(
     stamp: RequestStamp,
     config: Option<protos::engine::AppConfig>,
 ) -> Option<ComposingTransition> {
-    composing_response(method, op, stamp, config)
+    composing_response(method, op, stamp, config, None)
         .map(|response| ComposingTransition::decode(&response))
 }
 
@@ -358,10 +426,12 @@ fn composing_response(
     op: &str,
     stamp: RequestStamp,
     config: Option<protos::engine::AppConfig>,
+    host_cursor: Option<HostCursorContext>,
 ) -> Option<ComposingResponse> {
     let payload = request::Payload::Composing(ComposingRequest {
         method: Some(method),
         next_word_context: Some(stamp.into()),
+        host_cursor,
     });
     match roundtrip(payload, op, stamp.generation, config)? {
         response::Payload::Composing(response) => Some(response),

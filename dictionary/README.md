@@ -127,7 +127,7 @@ or build change keeps it green.
 | khpoo      | 齒盤補充辭典                   | supplementary  | ~4.2k | 8   |
 | khiin      | Khiin 頻率/轉換                | shared ref     | —     | 9   |
 | dev        | 開發者補充辭典                 | supplementary  | —     | 10  |
-| lkk        | LKK 漢羅合用建議用字           | supplementary  | 499   | 11  |
+| lkk        | LKK 漢羅合用建議用字           | supplementary  | 500   | 11  |
 | (variants) | 異用字                         | supplementary  | ~3k   | —   |
 
 `(variants)` is applied as the `is_variant` bit (12) on matching rows rather

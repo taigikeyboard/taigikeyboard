@@ -102,8 +102,9 @@ final class SharedSettings {
     /// The Taigi mode English was last entered from: where a space-bar flick returns to (`SpaceFlick`).
     private static let lastTaigiInputModeKey: SettingsKey<InputMode> = .rawRep("lastTaigiInputMode", default: .tl)
     // CROSS-PLATFORM INVARIANT — mirrors Android PreferenceKeys.SPLIT_KEYBOARD_ENABLED (#1272): same
-    // key string and default (on). Drift causes silent divergence.
-    private static let isSplitKeyboardEnabledKey: SettingsKey<Bool> = .bool("keyboard__split_keyboard_enabled", default: true)
+    // key string. The default differs on purpose: off here, on in Android
+    // (`docs/contributing/cross-platform-alignment.md` §3).
+    private static let isSplitKeyboardEnabledKey: SettingsKey<Bool> = .bool("keyboard__split_keyboard_enabled", default: false)
 
     /// Globe key has a device-dependent default (`DeviceCapabilities.prefersGlobeKeyByDefault`)
     /// so the getter is hand-written; the descriptor is reused for writes
@@ -128,6 +129,10 @@ final class SharedSettings {
     // both), and a revision bumped on every store write. Internal: the Layout tab observes them.
     static let selectedCustomLayoutIdKey: SettingsKey<String> = .string("selectedCustomLayoutId", default: "")
     static let tpsCustomLayoutIdKey: SettingsKey<String> = .string("tpsCustomLayoutId", default: "")
+    // The selected GoodTaigi custom layouts' UUIDs, "" while the built-in grid is selected: one for the
+    // romanizations and one for TPS, as above.
+    static let goodTaigiLayoutIdKey: SettingsKey<String> = .string("goodTaigiLayoutId", default: "")
+    static let tpsGoodTaigiLayoutIdKey: SettingsKey<String> = .string("tpsGoodTaigiLayoutId", default: "")
     static let layoutRevisionKey: SettingsKey<Int> = .int("layoutRevision", default: 0)
     // Per-script layout memory (`LayoutScriptMemory`): the script the live selection belongs to
     // ("" = the input mode's), and each script's selection while the other one is live ("" = none).
@@ -142,7 +147,7 @@ final class SharedSettings {
 
     static let shared = SharedSettings()
 
-    /// Where `user_themes.json` and `user_layouts.json` live: the App Group container, or a test's
+    /// Where `user_themes.json` and the custom layouts' files live: the App Group container, or a test's
     /// own directory.
     private let themesContainerURL: URL?
 
@@ -324,6 +329,80 @@ final class SharedSettings {
         }
     }
 
+    /// Move the previous extension-local preferences once, preserving edits made in the app.
+    func migrateGoodTaigi(from source: UserDefaults) {
+        guard source !== userDefaults, !userDefaults.bool(forKey: "gridSharedMigration") else { return }
+        let keys = ["goodTaigi", "gridConvert", "gridDialect", "gridDigits", "gridHints", "gridLetters", "gridMarks", "gridNg", "gridPojDot", "gridRing", "gridShortcuts", "gridToneOpen", "gridToneRing", "gridToneStop", "gridTriangle", "gridTriples", "gridWheel"]
+        for key in keys where userDefaults.object(forKey: key) == nil {
+            if let value = source.object(forKey: key) {
+                userDefaults.set(value, forKey: key)
+            }
+        }
+        userDefaults.set(true, forKey: "gridSharedMigration")
+    }
+
+    /// The flick slots every GoodTaigi card shared before they became custom layouts (2026-12):
+    /// customized ones become two layouts named `name`, one for the romanizations and one for TPS
+    /// because the slots typed in both, selected when the grid is on; then the old values go. Kept for
+    /// the next launch when a layout cannot be written. The app and the keyboard can both run this:
+    /// the ids are fixed and a layout already saved is left alone, so neither saves one twice nor
+    /// replaces it with what is left of the old values.
+    func carryOverGoodTaigiSlots(named name: String) {
+        let stored: [(GoodTaigiSlotBank, key: String)] = [
+            (.quick, "gridShortcuts"), (.marks, "gridMarks"), (.openTones, "gridToneOpen"),
+            (.stoppedTones, "gridToneStop"), (.ring, "gridRing"),
+        ]
+        guard stored.contains(where: { userDefaults.object(forKey: $0.key) != nil }), GoodTaigiSlotBank.hasDefaults else { return }
+        let targets: [(LayoutUse, id: String)] = [
+            (.universal, "6F0D7A16-0C5B-4B0E-9C55-2B8A3B1F2D10"), (.tps, "6F0D7A16-0C5B-4B0E-9C55-2B8A3B1F2D11"),
+        ]
+        for (use, id) in targets {
+            var layout = GoodTaigiCustomLayout(id: UUID(uuidString: id)!, name: name, use: use)
+            for (bank, key) in stored {
+                let values = (userDefaults.string(forKey: key) ?? "").components(separatedBy: "\u{1f}")
+                if values.count == bank.slotCount {
+                    layout[bank] = bank.withoutTypedText(values)
+                }
+            }
+            guard GoodTaigiSlotBank.allCases.contains(where: { layout.customized($0) != nil }),
+                  !goodTaigiLayoutStore.load().contains(where: { $0.id == layout.id })
+            else { continue }
+            guard goodTaigiLayoutStore.save(layout) else { return }
+            if userDefaults.bool(forKey: "goodTaigi") {
+                userDefaults.set(id, for: Self.goodTaigiLayoutIdKey(for: use))
+            }
+        }
+        for (_, key) in stored {
+            userDefaults.removeObject(forKey: key)
+        }
+    }
+
+    /// Clears the text typed into the slots of saved layouts, which the editor no longer offers (2026-12).
+    /// Done once: a later change of the built-in contents must not make a moved one look typed. A layout that
+    /// cannot be written, from a keyboard without Full Access, leaves it for the next start.
+    func clearTypedGoodTaigiText() {
+        let doneKey = "goodTaigiTypedTextCleared"
+        guard !userDefaults.bool(forKey: doneKey), GoodTaigiSlotBank.hasDefaults else { return }
+        for layout in loadGoodTaigiLayouts() {
+            let cleared = layout.withoutTypedText()
+            guard cleared == layout || goodTaigiLayoutStore.save(cleared) else { return }
+        }
+        userDefaults.set(true, forKey: doneKey)
+    }
+
+    // Grid cards select a renderer over the current script. Keep the remembered
+    // linear layout for split keyboards and switching back.
+    func selectGoodTaigi(_ mode: InputMode) {
+        guard mode != .english else { return }
+        userDefaults.remove(mode == .tps ? Self.tpsGoodTaigiLayoutIdKey : Self.goodTaigiLayoutIdKey)
+        showGoodTaigi(mode)
+    }
+
+    private func showGoodTaigi(_ mode: InputMode) {
+        setInputMode(mode)
+        userDefaults.set(true, forKey: "goodTaigi")
+    }
+
     /// Writes `newLayout` to `keyboardLayoutType` and applies the TPS ↔
     /// input-mode 1:1 sync. Mirrors `setInputMode(_:)` with one deliberate
     /// asymmetry preserved from the pre-refactor cascade: leaving `.tps` on
@@ -333,6 +412,7 @@ final class SharedSettings {
     /// HEAD~1 byte-for-byte; any future symmetrization belongs in a
     /// separate slice.
     private func setKeyboardLayoutType(_ newLayout: KeyboardLayoutType) {
+        userDefaults.set(false, forKey: "goodTaigi")
         // Choosing a layout (a built-in card, the keyboard picker, reset) ends a custom selection;
         // `applyCustomLayout(_:)` re-selects one afterwards. `setInputMode(_:)` changes it only
         // when entering the other romanization script (`enterLayoutScript`).
@@ -365,7 +445,8 @@ final class SharedSettings {
     }
 
     /// The Taigi mode (Tâi-lô, Pe̍h-ōe-jī or TPS) in use before English was entered; Tâi-lô when
-    /// English has never been entered. A space-bar flick in English returns to it (`SpaceFlick`).
+    /// English has never been entered. A space-bar flick in English (`SpaceFlick`) and the
+    /// GoodTaigi grid's 台 key return to it.
     var lastTaigiInputMode: InputMode {
         let mode = userDefaults.value(for: Self.lastTaigiInputModeKey)
         return mode == .english ? .tl : mode
@@ -615,7 +696,7 @@ final class SharedSettings {
 
     // MARK: - Split keyboard
 
-    /// Split Keyboard toggle (on by default): the key rows break into two halves around a gap
+    /// Split Keyboard toggle (off by default): the key rows break into two halves around a gap
     /// where the keyboard is wide on a large screen (`SplitKeyboardTrigger`). One-handed mode,
     /// while on, keeps the rows whole without clearing this. Mirrors Android `isSplitKeyboardEnabled`.
     var isSplitKeyboardEnabled: Bool {
@@ -790,7 +871,7 @@ final class SharedSettings {
 
     // MARK: - Custom layouts
 
-    private lazy var userLayoutStore = UserLayoutStore(
+    private lazy var userLayoutStore = UserLayoutStore<CustomLayout>(
         containerURL: themesContainerURL,
         onMutated: { [weak self] in self?.bumpLayoutRevision() },
     )
@@ -840,6 +921,7 @@ final class SharedSettings {
     /// Pe̍h-ōe-jī card (a universal layout keeps the mode), then its base through the TPS-aware
     /// setter, then its id.
     func applyCustomLayout(_ layout: CustomLayout) {
+        userDefaults.set(false, forKey: "goodTaigi")
         if layout.base == .tps {
             if inputMode != .tps {
                 inputModeBeforeTps = inputMode
@@ -891,6 +973,90 @@ final class SharedSettings {
         return true
     }
 
+    // MARK: - GoodTaigi custom layouts
+
+    private lazy var goodTaigiLayoutStore = UserLayoutStore<GoodTaigiCustomLayout>(
+        containerURL: themesContainerURL,
+        onMutated: { [weak self] in self?.bumpLayoutRevision() },
+    )
+
+    private var goodTaigiLayoutsCache: (revision: Int, layouts: [GoodTaigiCustomLayout])?
+
+    /// Saved GoodTaigi layouts, cached by `layoutRevision` so a stroke never re-reads the file.
+    func loadGoodTaigiLayouts() -> [GoodTaigiCustomLayout] {
+        let revision = userDefaults.value(for: Self.layoutRevisionKey)
+        if let cache = goodTaigiLayoutsCache, cache.revision == revision {
+            return cache.layouts
+        }
+        let layouts = goodTaigiLayoutStore.load()
+        goodTaigiLayoutsCache = (revision, layouts)
+        return layouts
+    }
+
+    /// The custom layout the GoodTaigi grid shows in `mode`; nil while it is the built-in one or
+    /// another layout is selected.
+    func goodTaigiLayout(for mode: InputMode) -> GoodTaigiCustomLayout? {
+        guard userDefaults.bool(forKey: "goodTaigi") else { return nil }
+        return .active(
+            in: loadGoodTaigiLayouts(),
+            romanizationId: UUID(uuidString: userDefaults.value(for: Self.goodTaigiLayoutIdKey)),
+            tpsId: UUID(uuidString: userDefaults.value(for: Self.tpsGoodTaigiLayoutIdKey)),
+            inputMode: mode,
+        )
+    }
+
+    /// Where the selection of a GoodTaigi layout with `use` is stored.
+    private static func goodTaigiLayoutIdKey(for use: LayoutUse) -> SettingsKey<String> {
+        use == .tps ? tpsGoodTaigiLayoutIdKey : goodTaigiLayoutIdKey
+    }
+
+    /// Selects `layout`, entering a mode it shows in: the current one when it does, else its script —
+    /// for a universal layout the romanization script used last.
+    func applyGoodTaigiLayout(_ layout: GoodTaigiCustomLayout) {
+        let mode: InputMode = switch layout.use {
+        case .tl: .tl
+        case .poj: .poj
+        case .tps: .tps
+        case .universal:
+            layout.use.shows(in: inputMode)
+                ? inputMode
+                : (LayoutScript(rawValue: userDefaults.value(for: Self.layoutScriptOwnerKey)) ?? LayoutScript(inputMode: romanizationInputMode)).inputMode
+        }
+        userDefaults.set(layout.id.uuidString, for: Self.goodTaigiLayoutIdKey(for: layout.use))
+        showGoodTaigi(mode)
+    }
+
+    /// Saves `layout` and applies it. Returns false, applying nothing, when the write fails or a
+    /// new layout would pass the cap.
+    func saveGoodTaigiLayout(_ layout: GoodTaigiCustomLayout) -> Bool {
+        guard goodTaigiLayoutStore.save(layout) else { return false }
+        applyGoodTaigiLayout(layout)
+        return true
+    }
+
+    /// Adds a layout read from a shared link at the end, leaving the selection alone. Returns false
+    /// at the cap or on write failure.
+    func importGoodTaigiLayout(_ layout: GoodTaigiCustomLayout) -> Bool {
+        goodTaigiLayoutStore.save(layout)
+    }
+
+    /// Saves a copy of `layout` named `name` right after it, leaving the selection alone. Returns
+    /// false at the cap or on write failure.
+    @discardableResult
+    func duplicateGoodTaigiLayout(_ layout: GoodTaigiCustomLayout, named name: String) -> Bool {
+        goodTaigiLayoutStore.save(layout.duplicated(named: name), after: layout.id)
+    }
+
+    /// Deletes the layout with `id`; deleting the selected one leaves the built-in grid selected.
+    @discardableResult
+    func deleteGoodTaigiLayout(id: UUID) -> Bool {
+        guard goodTaigiLayoutStore.delete(id: id) else { return false }
+        for key in [Self.goodTaigiLayoutIdKey, Self.tpsGoodTaigiLayoutIdKey] where userDefaults.value(for: key) == id.uuidString {
+            userDefaults.remove(key)
+        }
+        return true
+    }
+
     /// Creates an immutable snapshot of render-relevant settings.
     /// Call once per render cycle to avoid repeated UserDefaults reads.
     func snapshot(for colorScheme: ColorScheme) -> SettingsSnapshot {
@@ -937,6 +1103,8 @@ final class SharedSettings {
         userDefaults.remove(Self.lastTaigiInputModeKey)
         userDefaults.remove(Self.layoutBeforeTpsKey)
         userDefaults.remove(Self.tpsCustomLayoutIdKey)
+        userDefaults.remove(Self.goodTaigiLayoutIdKey)
+        userDefaults.remove(Self.tpsGoodTaigiLayoutIdKey)
         userDefaults.remove(Self.layoutScriptOwnerKey)
         userDefaults.remove(Self.tlLayoutSelectionKey)
         userDefaults.remove(Self.pojLayoutSelectionKey)
@@ -973,7 +1141,7 @@ final class SharedSettings {
         oneHandedMode = .off
         keyboardToolbarAction = .dismiss
         isSpaceFlickEnabled = false
-        isSplitKeyboardEnabled = true
+        isSplitKeyboardEnabled = false
         // Globe key: remove stored value so device-based default takes effect
         userDefaults.remove(Self.isGlobeKeyEnabledKey)
         // TPS

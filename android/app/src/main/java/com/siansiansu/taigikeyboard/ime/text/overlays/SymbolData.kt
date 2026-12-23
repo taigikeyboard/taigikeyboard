@@ -24,7 +24,7 @@ enum class SymbolCategory(
  * Provides symbol rows for each category in the symbol panel.
  */
 object SymbolData {
-    /** Full-width symbols (14 rows x 6 cols) */
+    /** Full-width symbols (17 rows x 6 cols, the last one short) */
     val fullWidthRows: List<List<String>> = listOf(
         listOf("，", "。", "！", "？", "；", "："),
         listOf("·", "、", "．", "‧", "…", "～"),
@@ -40,6 +40,9 @@ object SymbolData {
         listOf("⟪", "⟫", "⌈", "⌉", "⌊", "⌋"),
         listOf("←", "↑", "→", "↓", "⇐", "⇒"),
         listOf("⇑", "⇓", "⇔", "⇕", "⏎", "↵"),
+        listOf("※", "§", "†", "¶", "‰", "•"),
+        listOf("℃", "℉", "©", "®", "™", "±"),
+        listOf("≠", "≈", "∞", "√"),
     )
 
     /** Half-width symbols (8 rows x 6 cols) */

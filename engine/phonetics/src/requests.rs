@@ -28,6 +28,7 @@ pub fn handle(req: &PhoneticsRequest) -> Result<PhoneticsResponse, PhoneticsErro
     };
 
     let result = match method {
+        Method::GoodTaigi(stroke) => PhonResult::GoodTaigi(crate::good_taigi::resolve(stroke)),
         Method::GetToneVariations(_) => PhonResult::ToneVariationsResult(tone_variations::build()),
 
         Method::IsAttachingPunctuation(payload) => PhonResult::BoolResult(BoolResult {

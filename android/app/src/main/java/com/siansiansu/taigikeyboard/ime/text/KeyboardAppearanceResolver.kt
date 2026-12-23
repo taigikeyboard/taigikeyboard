@@ -44,6 +44,7 @@ internal class KeyboardAppearanceResolver(
             isNasalMarkerUppercaseEnabled = prefs.isNasalMarkerUppercaseEnabled,
             isComposing = isComposingProvider(),
             isFullWidthPunctuation = fullWidthPunctuationProvider(),
+            isScriptToggleAvailable = prefs.isScriptToggleAvailable,
             imeOptions = taigikeyboard.currentInputEditorInfo?.imeOptions ?: 0,
             confirmKeyLabel = KeyboardAppearance.confirmKeyLabel(prefs.inputMode, prefs.isHanjiFirst),
             colorSettings = theme.colors,

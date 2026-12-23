@@ -20,6 +20,22 @@ import org.junit.Test
  */
 class TextInputKeyHandlerTest {
     @Test
+    fun `textInputRoute commits directly in every input mode without a composer`() {
+        // A password field has no ComposingManager; its keys used to be dropped in TL / POJ / TPS.
+        for (inputMode in listOf("tl", "poj", "tps", "english")) {
+            assertEquals(inputMode, TextInputRoute.DIRECT, textInputRoute(hasComposer = false, inputMode))
+        }
+    }
+
+    @Test
+    fun `textInputRoute composes in the Taigi modes and suggests in English with a composer`() {
+        for (inputMode in listOf("tl", "poj", "tps")) {
+            assertEquals(inputMode, TextInputRoute.COMPOSING, textInputRoute(hasComposer = true, inputMode))
+        }
+        assertEquals(TextInputRoute.ENGLISH, textInputRoute(hasComposer = true, "english"))
+    }
+
+    @Test
     fun `isComposingCharacter accepts a-z lowercase`() {
         for (ch in 'a'..'z') {
             assertTrue("lowercase '$ch' must enter composing", isComposingCharacter(ch.toString()))

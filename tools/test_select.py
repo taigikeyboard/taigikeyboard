@@ -82,12 +82,9 @@ WIRE_SURFACE_PLATFORMS: dict[str, set[str]] = {
 DESKTOP_LINKED_CRATE = "dispatch"
 LEAF_ONLY_SUBDIRS = ("tests/", "benches/")
 
-# Destination by device name, not a simulator UUID: a UUID is per-machine and changes whenever the
-# simulator is recreated (OS update), which turned the gate red with "Unable to find a device".
-IOS_TEST = (
-    "xcodebuild -project ios/TaigiKeyboard.xcodeproj -scheme TaigiKeyboardTests "
-    "-destination 'platform=iOS Simulator,name=iPhone 17' test"
-)
+# Crash-aware wrapper: defaults to iPhone 17 by device name (avoiding per-machine UUIDs),
+# disables scheme parallelism, and fails on test-host respawns or new .ips crash reports.
+IOS_TEST = "bash tools/ios-test.sh"
 MAKE_BUILD_PREREQUISITE = "run `make build` first (stale-artifact gate) — ios / android / macos link the engine binary"
 # The macOS Cargo workspace: the `taigi-macos-ffi` archive the Swift app links.
 MACOS_RUST_PATHS = (
@@ -290,6 +287,9 @@ def add_tools_path(path: str, effects: Effects) -> None:
         effects.python.add("tools-layouts")
     elif path.startswith("tools/desktop/"):
         effects.notes.append(f"{path}: icon tool — no test gate")
+    elif path == "tools/ios-test.sh":
+        effects.python.add("tools")
+        effects.platforms.add("ios")
     elif path.endswith(".sh"):
         # Release and reference-sync scripts have no test suite.
         pass

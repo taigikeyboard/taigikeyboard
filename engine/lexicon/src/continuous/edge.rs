@@ -84,25 +84,31 @@ pub fn best_candidate_for_key_with_barriers(
     // on the user's `user_frequency` or the previous word's context, and
     // either is the edge when the dictionary has nothing under the key.
     for entry in custom {
-        homophones.push(custom_entry_to_candidate(
-            entry,
-            consumed_span,
-            ctx.freq_map,
-            ctx.now_ms,
-            ctx.context,
-            COVERAGE_KIND_FULL,
-            ctx.mode,
-        ));
+        homophones.push(RawCandidate {
+            space_tone_rank: tone_pin.space_tone_rank_user_row(&entry.roman),
+            ..custom_entry_to_candidate(
+                entry,
+                consumed_span,
+                ctx.freq_map,
+                ctx.now_ms,
+                ctx.context,
+                COVERAGE_KIND_FULL,
+                ctx.mode,
+            )
+        });
     }
     for entry in learned {
-        homophones.push(learned_entry_to_candidate(
-            entry,
-            consumed_span,
-            ctx.freq_map,
-            ctx.now_ms,
-            ctx.context,
-            COVERAGE_KIND_FULL,
-        ));
+        homophones.push(RawCandidate {
+            space_tone_rank: tone_pin.space_tone_rank_user_row(&entry.canonical_tl),
+            ..learned_entry_to_candidate(
+                entry,
+                consumed_span,
+                ctx.freq_map,
+                ctx.now_ms,
+                ctx.context,
+                COVERAGE_KIND_FULL,
+            )
+        });
     }
     // A custom row repeating a dictionary word replaces it, as in the list,
     // so slot 0 and the list show the same copy. A learned twin needs no
@@ -156,8 +162,8 @@ pub fn best_candidate_for_key_with_barriers(
 }
 
 /// The edge's word among its homophones: the [`CandidateSortKey`] the
-/// candidate list sorts by (E1 P5a / P5b) — a selected word first, then a
-/// context hit, then the word the corpus writes most (`walker_cost`), with the
+/// candidate list sorts by (E1 P5a / P5b) — a selected word first, then the
+/// tone a TPS space writes (§17 case 4), then a context hit, then the word the corpus writes most (`walker_cost`), with the
 /// dictionary score / freq / source dims only breaking an equal cost. Every homophone
 /// shares `coverage_kind` / `consumed_span`, so `raw_len = consumed_span.1`
 /// pins `tier` equal; the insertion index breaks a full tie.
@@ -254,7 +260,8 @@ pub fn homophone_words_for_key(
 #[derive(Debug)]
 pub struct EdgeBest {
     /// The homophone the user sees for this edge — user-selected word
-    /// first, then the previous word's context, then the corpus
+    /// first, then the tone a TPS space writes, then the previous word's
+    /// context, then the corpus
     /// `walker_cost` (`pick_edge_word`).
     pub candidate: RawCandidate,
     /// Lowest `dict.bin` `walker_cost` among the key's homophones that
@@ -306,6 +313,7 @@ mod edge_word_pick_tests {
             bitmask: 0,
             user_weight,
             context_rank,
+            space_tone_rank: 0,
             coverage_kind: COVERAGE_KIND_FULL,
             is_custom: false,
         }

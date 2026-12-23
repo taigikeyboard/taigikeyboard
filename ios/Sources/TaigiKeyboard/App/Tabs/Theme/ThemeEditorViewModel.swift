@@ -35,40 +35,36 @@ final class ThemeEditorViewModel: ObservableObject {
     /// `baseline` with Filled keys (`BuiltInThemes.userThemeFilledBaseline`): the role-color
     /// reset target and the first `filledKeys`.
     private let filledBaseline: ThemeAppearance
+    private var isSaved = false
     private let settings = SharedSettings.shared
 
-    /// Creates a draft: editing `existing`, or a new theme customized from the built-in `base`
-    /// (named `name`), or a blank new theme when both are nil.
-    init(editing existing: UserTheme? = nil, base: BuiltInTheme? = nil, name baseName: String = "") {
+    /// Creates a draft: editing `existing`, or a new theme named `newName`, customized from the
+    /// built-in `base` or blank when that is nil.
+    init(editing existing: UserTheme? = nil, newNamed newName: String = "", base: BuiltInTheme? = nil) {
         baseThemeId = existing?.baseThemeId ?? base?.id
         let baseline = BuiltInThemes.userThemeBaseline(baseThemeId: baseThemeId)
         let initial = existing?.appearance ?? baseline
         self.baseline = baseline
         filledBaseline = BuiltInThemes.userThemeFilledBaseline(baseThemeId: baseThemeId)
         editingId = existing?.id
-        name = existing?.name ?? baseName
+        name = existing?.name ?? newName
         appearance = initial
         createdAt = existing?.createdAt ?? Date()
         backgroundKind = (initial.colors.background ?? UserThemeSeed.background).kind
         filledKeys = filledBaseline
     }
 
-    /// Whether the title is for an edit (vs. a new theme).
+    /// Whether the draft is an edit (vs. a new theme).
     var isEditing: Bool {
         editingId != nil
-    }
-
-    /// For a NEW theme, whether the store is below the cap; always `true` when
-    /// editing (updates never hit the cap). The Save flow checks this before
-    /// prompting for a name so the cap alert and the name alert never chain.
-    var canSaveNewTheme: Bool {
-        editingId != nil || settings.loadUserThemes().count < UserThemeStore.maxUserThemes
     }
 
     /// Persists the draft and auto-applies it. Returns `false` only when adding a
     /// NEW theme fails the cap (`UserThemeStore.maxUserThemes`) — the caller then
     /// surfaces the cap alert. Editing never hits the cap.
     func save() -> Bool {
+        // A second tap on Save while the editor closes: a new theme would be stored twice.
+        guard !isSaved else { return true }
         let id = editingId ?? UUID()
         let now = Date()
         let theme = UserTheme(
@@ -85,6 +81,7 @@ final class ThemeEditorViewModel: ObservableObject {
             settings.updateUserTheme(theme)
         }
         settings.selectedThemeId = id.uuidString
+        isSaved = true
         return true
     }
 
@@ -256,6 +253,29 @@ final class ThemeEditorViewModel: ObservableObject {
     func resetCandidateHighlight() {
         var next = appearance
         next.colors.candidateHighlightColor = nil
+        appearance = next
+    }
+
+    // MARK: - GoodTaigi highlight (nil = blue)
+
+    var goodTaigiHighlightBinding: Binding<Color> {
+        Binding(
+            get: { self.appearance.colors.goodTaigiHighlight.fill },
+            set: { newColor in
+                var next = self.appearance
+                next.colors.goodTaigiHighlightColor = CodableColor(newColor)
+                self.appearance = next
+            },
+        )
+    }
+
+    var isGoodTaigiHighlightCustomized: Bool {
+        appearance.colors.goodTaigiHighlightColor != nil
+    }
+
+    func resetGoodTaigiHighlight() {
+        var next = appearance
+        next.colors.goodTaigiHighlightColor = nil
         appearance = next
     }
 

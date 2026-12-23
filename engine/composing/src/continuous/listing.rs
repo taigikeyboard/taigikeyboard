@@ -382,6 +382,7 @@ fn literal_roman_candidate(
         bitmask: 0,
         user_weight: 0.0,
         context_rank: ranking::CONTEXT_RANK_NONE,
+        space_tone_rank: 0,
         coverage_kind: COVERAGE_KIND_FULL,
         is_custom: false,
     })
@@ -500,6 +501,7 @@ pub(crate) mod tests {
             bitmask: 0,
             user_weight: 0.0,
             context_rank: ranking::CONTEXT_RANK_NONE,
+            space_tone_rank: 0,
             coverage_kind: lexicon::COVERAGE_KIND_FULL,
             is_custom: false,
         }
@@ -555,6 +557,9 @@ pub(crate) mod tests {
             han_lo_mixed: false,
             tps_auto_correct_disabled: false,
             tps_auto_correct_rules: None,
+            auto_space_enabled: false,
+            han_lo_auto_space_enabled: false,
+            han_lo_in_word_hyphen_enabled: false,
         }
     }
 

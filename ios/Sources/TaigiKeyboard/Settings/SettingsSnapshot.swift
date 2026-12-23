@@ -1,5 +1,6 @@
 import CoreGraphics
 import Foundation
+import KeyboardKit
 
 /// Immutable snapshot of settings needed during a single render cycle.
 /// Avoids repeated UserDefaults reads when rendering ~50 keys.
@@ -21,4 +22,13 @@ struct SettingsSnapshot {
     // Per-theme key shadow, tri-state: nil = keep KeyboardKit's standard shadow (default / built-in themes),
     // 0 = explicitly no shadow (custom theme slider at 0), >0 = explicit shadow point size.
     let keyShadowIntensity: CGFloat?
+}
+
+extension SettingsSnapshot {
+    /// The theme's own key shadow, three-state by `keyShadowIntensity`: nil (default and built-in
+    /// themes) leaves KeyboardKit's standard button shadow, 0 draws none, above 0 is its point size.
+    // KK API: Keyboard.ButtonStyle.shadow / Keyboard.ButtonShadowStyle.noShadow.
+    var themeKeyShadow: Keyboard.ButtonShadowStyle? {
+        keyShadowIntensity.map { $0 > 0 ? Keyboard.ButtonShadowStyle(color: .keyboardButtonShadow, size: $0) : .noShadow }
+    }
 }

@@ -267,4 +267,26 @@ class TpsCascadeTest {
     fun inputModeAfterRomanizationLayout_nonTpsLayout_keepsLiveMode() {
         assertEquals("english", TpsCascade.inputModeAfterRomanizationLayout("qwerty", "english", "poj"))
     }
+
+    // The Taigi mode the GoodTaigi grid's 台 key returns to (iOS `lastTaigiInputMode`).
+
+    @Test
+    fun enteringEnglish_remembersTheTaigiModeItIsEnteredFrom() {
+        for (mode in listOf("tl", "poj", "tps")) {
+            val writes = TpsCascade.forInputMode("english", oldValue = mode, currentLayout = "phahTaigi", layoutBeforeTps = "phahTaigi")
+            assertEquals(mode, writes[PreferenceKeys.LAST_TAIGI_INPUT_MODE])
+        }
+        val again = TpsCascade.forInputMode("english", oldValue = "english", currentLayout = "phahTaigi", layoutBeforeTps = "phahTaigi")
+        assertNull("English twice keeps the remembered mode", again[PreferenceKeys.LAST_TAIGI_INPUT_MODE])
+        val back = TpsCascade.forInputMode("poj", oldValue = "english", currentLayout = "phahTaigi", layoutBeforeTps = "phahTaigi")
+        assertNull(back[PreferenceKeys.LAST_TAIGI_INPUT_MODE])
+    }
+
+    @Test
+    fun leavingTheTpsLayoutForEnglish_remembersTps() {
+        val english = TpsCascade.forKeyboardLayoutType("qwerty", oldValue = "tps", currentInputMode = "tps", inputModeBeforeTps = "english")
+        assertEquals("tps", english[PreferenceKeys.LAST_TAIGI_INPUT_MODE])
+        val poj = TpsCascade.forKeyboardLayoutType("qwerty", oldValue = "tps", currentInputMode = "tps", inputModeBeforeTps = "poj")
+        assertNull(poj[PreferenceKeys.LAST_TAIGI_INPUT_MODE])
+    }
 }

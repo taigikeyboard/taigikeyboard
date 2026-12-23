@@ -493,7 +493,7 @@ class GitleaksScanTests(SecretScanTestBase):
             self.run_script(GITLEAKS_SCAN, ["--incremental"], cwd=repo, env=env).returncode, 1
         )
 
-        # Stack another clean commit on top -> --branch still catches leak in earlier commit of trunk()..@.
+        # Stack another clean commit on top -> --branch still catches leak in earlier commit of mutable() & ::@.
         self.jj(repo, env, "commit", "-m", "leak commit")
         (repo / "clean_top.txt").write_text("clean\n", encoding="utf-8")
         self.assertEqual(
@@ -541,6 +541,305 @@ class GitleaksScanTests(SecretScanTestBase):
             self.run_script(GITLEAKS_SCAN, ["--branch"], cwd=repo, env=env).returncode, 0
         )
 
+    @unittest.skipUnless(JJ_BIN, "jj not installed")
+    def test_colocated_jj_mutable_only_skips_tag_and_custom_immutable_ancestors(
+        self,
+    ) -> None:
+        # 1. Non-trunk immutable ancestor via Git tag.
+        repo = self.temp_dir() / "jj_immut_tag"
+        cfg = self.write_jj_config()
+        denylist = self.write_denylist()
+        env = self.base_env(denylist=denylist, jj_config=cfg)
+        _, base_sha = self.init_jj_repo(repo, env, with_remote=True)
+        self.write_gitleaks_files(repo, base_sha)
+        self.jj(repo, env, "commit", "-m", "baseline")
+        self.jj(repo, env, "bookmark", "move", "main", "--to", "@-")
+        self.jj(repo, env, "git", "push", "--bookmark", "main")
+
+        (repo / "immut_leak.txt").write_text(f"{SYNTHETIC_EMAIL}\n", encoding="utf-8")
+        self.jj(repo, env, "commit", "-m", f"immutable base {SYNTHETIC_MARKER}")
+        immut_sha = self.jj(
+            repo, env, "log", "-r", "@-", "--no-graph", "-T", 'commit_id ++ "\\n"'
+        )
+        self.git(repo, "tag", "v-immut-base", immut_sha)
+
+        (repo / "mutable_work.txt").write_text("clean\n", encoding="utf-8")
+        self.jj(repo, env, "describe", "-m", "feat: clean mutable child")
+
+        res_gitleaks = self.run_script(
+            GITLEAKS_SCAN, ["--branch"], cwd=repo, env=env, shell_bin="/bin/bash"
+        )
+        self.assertEqual(res_gitleaks.returncode, 0, res_gitleaks.stderr + res_gitleaks.stdout)
+        self.assertIn(f"Scanning jj mutable() & ::@ ({immut_sha[:7]}..", res_gitleaks.stdout)
+
+        res_scan = self.run_script(
+            SCAN_BRANCH, [], cwd=repo, env=env, shell_bin="/bin/bash"
+        )
+        self.assertEqual(res_scan.returncode, 0, res_scan.stderr + res_scan.stdout)
+
+        # Leak in @ still fails gitleaks-scan.sh --branch.
+        (repo / "new_leak.txt").write_text(f"{SYNTHETIC_EMAIL_2}\n", encoding="utf-8")
+        self.assertEqual(
+            self.run_script(
+                GITLEAKS_SCAN, ["--branch"], cwd=repo, env=env, shell_bin="/bin/bash"
+            ).returncode,
+            1,
+        )
+        (repo / "new_leak.txt").unlink()
+
+        # Denylist marker in @'s commit description still fails scan-branch.sh.
+        self.jj(repo, env, "describe", "-m", f"feat: {SYNTHETIC_MARKER}")
+        res_desc = self.run_script(
+            SCAN_BRANCH, [], cwd=repo, env=env, shell_bin="/bin/bash"
+        )
+        self.assertEqual(res_desc.returncode, 1)
+        self.assertIn("branch commit descriptions (mutable() & ::@)", res_desc.stderr)
+
+        # 2. Non-trunk immutable ancestor via custom revset-aliases."immutable_heads()".
+        repo2 = self.temp_dir() / "jj_immut_custom"
+        cfg2 = self.write_jj_config(
+            '[revset-aliases]\n'
+            '"immutable_heads()" = \'builtin_immutable_heads() | bookmarks(exact:"frozen-base")\'\n'
+        )
+        env2 = self.base_env(denylist=denylist, jj_config=cfg2)
+        _, base_sha2 = self.init_jj_repo(repo2, env2, with_remote=True)
+        self.write_gitleaks_files(repo2, base_sha2)
+        self.jj(repo2, env2, "commit", "-m", "baseline")
+        self.jj(repo2, env2, "bookmark", "move", "main", "--to", "@-")
+        self.jj(repo2, env2, "git", "push", "--bookmark", "main")
+
+        (repo2 / "custom_leak.txt").write_text(f"{SYNTHETIC_EMAIL}\n", encoding="utf-8")
+        self.jj(repo2, env2, "commit", "-m", f"custom base {SYNTHETIC_MARKER}")
+        self.jj(repo2, env2, "bookmark", "create", "frozen-base", "-r", "@-")
+        custom_sha = self.jj(
+            repo2, env2, "log", "-r", "@-", "--no-graph", "-T", 'commit_id ++ "\\n"'
+        )
+
+        (repo2 / "child.txt").write_text("clean\n", encoding="utf-8")
+        self.jj(repo2, env2, "describe", "-m", "feat: clean child")
+
+        res_custom = self.run_script(
+            GITLEAKS_SCAN, ["--branch"], cwd=repo2, env=env2, shell_bin="/bin/bash"
+        )
+        self.assertEqual(res_custom.returncode, 0, res_custom.stderr + res_custom.stdout)
+        self.assertIn(f"Scanning jj mutable() & ::@ ({custom_sha[:7]}..", res_custom.stdout)
+
+        res_custom_branch = self.run_script(
+            SCAN_BRANCH, [], cwd=repo2, env=env2, shell_bin="/bin/bash"
+        )
+        self.assertEqual(
+            res_custom_branch.returncode, 0, res_custom_branch.stderr + res_custom_branch.stdout
+        )
+
+    @unittest.skipUnless(JJ_BIN, "jj not installed")
+    def test_colocated_jj_empty_mutable_set_skips_history_and_descriptions(self) -> None:
+        repo = self.temp_dir() / "jj_immut_at"
+        cfg = self.write_jj_config()
+        denylist = self.write_denylist()
+        env = self.base_env(denylist=denylist, jj_config=cfg)
+        _, base_sha = self.init_jj_repo(repo, env, with_remote=True)
+        self.write_gitleaks_files(repo, base_sha)
+        self.jj(repo, env, "commit", "-m", "baseline")
+        self.jj(repo, env, "bookmark", "move", "main", "--to", "@-")
+        self.jj(repo, env, "git", "push", "--bookmark", "main")
+
+        (repo / "immut_at_leak.txt").write_text(f"{SYNTHETIC_EMAIL}\n", encoding="utf-8")
+        self.jj(repo, env, "commit", "-m", f"immutable @ {SYNTHETIC_MARKER}")
+        immut_sha = self.jj(
+            repo, env, "log", "-r", "@-", "--no-graph", "-T", 'commit_id ++ "\\n"'
+        )
+        self.git(repo, "tag", "v-immut-at", immut_sha)
+        self.jj(repo, env, "edit", "--ignore-immutable", immut_sha)
+
+        res_gl = self.run_script(
+            GITLEAKS_SCAN, ["--branch"], cwd=repo, env=env, shell_bin="/bin/bash"
+        )
+        self.assertEqual(res_gl.returncode, 0, res_gl.stderr + res_gl.stdout)
+        self.assertIn("No mutable jj commits on @", res_gl.stdout)
+
+        res_sb = self.run_script(
+            SCAN_BRANCH, [], cwd=repo, env=env, shell_bin="/bin/bash"
+        )
+        self.assertEqual(res_sb.returncode, 0, res_sb.stderr + res_sb.stdout)
+
+        # Dirtying an immutable @ auto-creates a mutable child on snapshot and catches leaks there.
+        (repo / "dirty_on_immut.txt").write_text(f"{SYNTHETIC_EMAIL_2}\n", encoding="utf-8")
+        res_dirty = self.run_script(
+            GITLEAKS_SCAN, ["--branch"], cwd=repo, env=env, shell_bin="/bin/bash"
+        )
+        self.assertEqual(res_dirty.returncode, 1, res_dirty.stderr + res_dirty.stdout)
+
+    @unittest.skipUnless(JJ_BIN, "jj not installed")
+    def test_colocated_jj_multi_parent_mutable_roots_and_direct_immutable_merge(
+        self,
+    ) -> None:
+        # 1. Multi-parent mutable roots: two incomparable immutable commits whose
+        # historical leaks were deleted before their immutable tips (so first-parent
+        # merge diffing does not re-introduce the other side's deleted file).
+        repo = self.temp_dir() / "jj_multi_root"
+        cfg = self.write_jj_config()
+        env = self.base_env(jj_config=cfg)
+        _, base_sha = self.init_jj_repo(repo, env, with_remote=True)
+        self.write_gitleaks_files(repo, base_sha)
+        self.jj(repo, env, "commit", "-m", "baseline")
+        self.jj(repo, env, "bookmark", "move", "main", "--to", "@-")
+        self.jj(repo, env, "git", "push", "--bookmark", "main")
+        root_base = self.jj(
+            repo, env, "log", "-r", "trunk()", "--no-graph", "-T", 'commit_id ++ "\\n"'
+        )
+
+        # Side 1: leak -> delete -> push main@origin (immutable I1).
+        (repo / "i1_leak.txt").write_text(f"{SYNTHETIC_EMAIL}\n", encoding="utf-8")
+        self.jj(repo, env, "commit", "-m", "i1 leak")
+        (repo / "i1_leak.txt").unlink()
+        self.jj(repo, env, "commit", "-m", "i1 clean tip")
+        i1_sha = self.jj(repo, env, "log", "-r", "@-", "--no-graph", "-T", 'commit_id ++ "\\n"')
+        self.jj(repo, env, "bookmark", "move", "main", "--to", i1_sha)
+        self.jj(repo, env, "git", "push", "--bookmark", "main")
+
+        # Side 2 from root_base: leak -> delete -> tag (immutable I2).
+        self.jj(repo, env, "new", root_base)
+        (repo / "i2_leak.txt").write_text(f"{SYNTHETIC_EMAIL_2}\n", encoding="utf-8")
+        self.jj(repo, env, "commit", "-m", "i2 leak")
+        (repo / "i2_leak.txt").unlink()
+        self.jj(repo, env, "commit", "-m", "i2 clean tip")
+        i2_sha = self.jj(repo, env, "log", "-r", "@-", "--no-graph", "-T", 'commit_id ++ "\\n"')
+        self.git(repo, "tag", "v-immut-side2", i2_sha)
+
+        # Mutable M1 on I1, mutable M2 on I2, merge @ = (M1, M2).
+        self.jj(repo, env, "new", i1_sha)
+        (repo / "m1.txt").write_text("m1\n", encoding="utf-8")
+        self.jj(repo, env, "commit", "-m", "m1")
+        m1_sha = self.jj(repo, env, "log", "-r", "@-", "--no-graph", "-T", 'commit_id ++ "\\n"')
+
+        self.jj(repo, env, "new", i2_sha)
+        (repo / "m2.txt").write_text("m2\n", encoding="utf-8")
+        self.jj(repo, env, "commit", "-m", "m2")
+        m2_sha = self.jj(repo, env, "log", "-r", "@-", "--no-graph", "-T", 'commit_id ++ "\\n"')
+
+        self.jj(repo, env, "new", m1_sha, m2_sha, "-m", "merge m1 m2")
+        res_clean = self.run_script(
+            GITLEAKS_SCAN, ["--branch"], cwd=repo, env=env, shell_bin="/bin/bash"
+        )
+        self.assertEqual(res_clean.returncode, 0, res_clean.stderr + res_clean.stdout)
+        self.assertIn("Scanning jj mutable() & ::@ (to ", res_clean.stdout)
+
+        (repo / "merge_secret.txt").write_text(f"{SYNTHETIC_EMAIL}\n", encoding="utf-8")
+        self.assertEqual(
+            self.run_script(
+                GITLEAKS_SCAN, ["--branch"], cwd=repo, env=env, shell_bin="/bin/bash"
+            ).returncode,
+            1,
+        )
+
+        # 2. Non-root mutable commit merging an immutable commit directly:
+        # base -> I2_leak -> I2 (tagged), base -> M1 (sole mutable root), @ = (M1, I2).
+        repo2 = self.temp_dir() / "jj_direct_immut_merge"
+        env2 = self.base_env(jj_config=cfg)
+        _, base_sha2 = self.init_jj_repo(repo2, env2, with_remote=True)
+        self.write_gitleaks_files(repo2, base_sha2)
+        self.jj(repo2, env2, "commit", "-m", "baseline")
+        self.jj(repo2, env2, "bookmark", "move", "main", "--to", "@-")
+        self.jj(repo2, env2, "git", "push", "--bookmark", "main")
+        root_base2 = self.jj(
+            repo2, env2, "log", "-r", "trunk()", "--no-graph", "-T", 'commit_id ++ "\\n"'
+        )
+
+        (repo2 / "old_leak.txt").write_text(f"{SYNTHETIC_EMAIL_2}\n", encoding="utf-8")
+        self.jj(repo2, env2, "commit", "-m", "old leak")
+        (repo2 / "old_leak.txt").unlink()
+        self.jj(repo2, env2, "commit", "-m", "clean immutable merge parent")
+        immut_merge_sha = self.jj(
+            repo2, env2, "log", "-r", "@-", "--no-graph", "-T", 'commit_id ++ "\\n"'
+        )
+        self.git(repo2, "tag", "v-immut-merge", immut_merge_sha)
+
+        self.jj(repo2, env2, "new", root_base2)
+        (repo2 / "m1.txt").write_text("m1\n", encoding="utf-8")
+        self.jj(repo2, env2, "commit", "-m", "m1")
+        m1_only = self.jj(
+            repo2, env2, "log", "-r", "@-", "--no-graph", "-T", 'commit_id ++ "\\n"'
+        )
+
+        self.jj(repo2, env2, "new", m1_only, immut_merge_sha, "-m", "merge m1 and immutable")
+        res_direct = self.run_script(
+            GITLEAKS_SCAN, ["--branch"], cwd=repo2, env=env2, shell_bin="/bin/bash"
+        )
+        self.assertEqual(res_direct.returncode, 0, res_direct.stderr + res_direct.stdout)
+        self.assertIn(
+            f"Scanning jj mutable() & ::@ ({immut_merge_sha[:7]}..", res_direct.stdout
+        )
+
+        (repo2 / "new_merge_leak.txt").write_text(f"{SYNTHETIC_EMAIL}\n", encoding="utf-8")
+        self.assertEqual(
+            self.run_script(
+                GITLEAKS_SCAN, ["--branch"], cwd=repo2, env=env2, shell_bin="/bin/bash"
+            ).returncode,
+            1,
+        )
+
+    def test_jj_stub_failure_and_invalid_sha_in_mutable_helpers_fail_closed(self) -> None:
+        repo = self.temp_dir() / "repo"
+        head = self.init_git_repo(repo)
+        self.write_gitleaks_files(repo, head)
+        (repo / ".jj").mkdir()
+
+        def make_stateful_jj_stub(responses: list[tuple[int, str]]) -> Path:
+            bin_dir = self.temp_dir() / f"stub-jj-{len(list(self.temp_dir().iterdir()))}"
+            bin_dir.mkdir(parents=True, exist_ok=True)
+            counter = bin_dir / "count"
+            counter.write_text("0\n", encoding="utf-8")
+            script = bin_dir / "jj"
+            arms = "\n".join(
+                f'  {idx}) printf \'%s\\n\' {out!r}; exit {code} ;;'
+                for idx, (code, out) in enumerate(responses, start=1)
+            )
+            script.write_text(
+                "#!/usr/bin/env bash\n"
+                f"COUNTER={str(counter)!r}\n"
+                'n=$(cat "$COUNTER")\n'
+                'n=$((n + 1))\n'
+                'printf \'%s\\n\' "$n" >"$COUNTER"\n'
+                'case "$n" in\n'
+                f"{arms}\n"
+                "  *) exit 99 ;;\n"
+                "esac\n",
+                encoding="utf-8",
+            )
+            script.chmod(script.stat().st_mode | stat.S_IEXEC)
+            return bin_dir
+
+        cases = [
+            (
+                [(0, head), (42, "boom heads")],
+                "cannot resolve jj mutable() & ::@",
+            ),
+            (
+                [(0, head), (0, head), (42, "boom bases")],
+                "cannot resolve jj mutable base commits",
+            ),
+            (
+                [(0, head), (0, "not-a-sha")],
+                "invalid jj commit ID",
+            ),
+            (
+                [(0, head), (0, f"{head}\n{head}")],
+                "invalid jj commit ID",
+            ),
+            (
+                [(0, head), (0, head), (0, "not-a-sha")],
+                "invalid jj commit ID",
+            ),
+        ]
+        for responses, expected_err in cases:
+            stub_bin = make_stateful_jj_stub(responses)
+            fail_env = self.base_env(extra={"PATH": f"{stub_bin}:{TEST_PATH}"})
+            res = self.run_script(
+                GITLEAKS_SCAN, ["--branch"], cwd=repo, env=fail_env, shell_bin="/bin/bash"
+            )
+            self.assertEqual(res.returncode, 1, res.stderr + res.stdout)
+            self.assertIn(expected_err, res.stderr)
+
     def test_jj_stub_failure_fails_closed(self) -> None:
         repo = self.temp_dir() / "repo"
         head = self.init_git_repo(repo)
@@ -587,7 +886,7 @@ class ScanBranchAndHookTests(SecretScanTestBase):
         self.assertIn("note.txt", res_tree.stderr)
         (repo / "note.txt").unlink()
 
-        # Denylist string in commit description in trunk()..@ fails, then passes once described away.
+        # Denylist string in commit description in mutable() & ::@ fails, then passes once described away.
         (repo / "work.txt").write_text("ok\n", encoding="utf-8")
         self.jj(repo, env, "describe", "-m", f"feat: {SYNTHETIC_MARKER}")
         res_desc = self.run_script(SCAN_BRANCH, [], cwd=repo, env=env, shell_bin="/bin/bash")
@@ -708,7 +1007,7 @@ class ScanBranchAndHookTests(SecretScanTestBase):
         self.assertIn("BLOCK:", res_cmd_hit.stderr)
         self.assertEqual(res_cmd_hit.stdout, "")
 
-        # 3. Clean `gh pr create` with denylisted commit description in trunk()..@ exits 2, empty stdout.
+        # 3. Clean `gh pr create` with denylisted commit description in mutable() & ::@ exits 2, empty stdout.
         clean_pr_payload = json.dumps(
             {"tool_input": {"command": 'gh pr create --title "chore: test" --body "ok"'}}
         )

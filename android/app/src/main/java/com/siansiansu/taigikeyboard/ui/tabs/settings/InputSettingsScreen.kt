@@ -1,6 +1,6 @@
 package com.siansiansu.taigikeyboard.ui.tabs.settings
 
-// Main Settings tab screen — input mode, typing, keyboard, POJ / TPS, feedback, diagnostics, reset.
+// Main Settings tab screen — input mode, typing, keyboard, POJ / TPS, GoodTaigi, feedback, diagnostics, reset.
 
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -381,6 +381,11 @@ fun InputSettingsScreen(
                         },
                     )
                 }
+
+                Spacer(Modifier.height(24.dp))
+
+                // GoodTaigi, after the other mode-specific settings.
+                GoodTaigiSettingsSection(prefs)
 
                 Spacer(Modifier.height(24.dp))
 

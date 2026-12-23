@@ -180,3 +180,110 @@ fn a_split_of_two_frequent_syllables_converts_as_the_one_word() {
     );
     assert_eq!(converted_words(&engine)[0].1, "鞋");
 }
+
+// trace (production lexicon, default desktop sources): typing a multi-syllable
+// TPS word with tone omitted on every syllable except the final one must key
+// toneless + `TonePin::TpsTyped` so the dictionary word wins slot 0 and
+// converts as a single word in preedit, matching TL. Covers both literal
+// buffers (`Intent::Start`) and desktop key-by-key `TpsKey` input (including
+// Rule 2-2 `ㄉ → ㆵ` auto-correct in `ㄌㄠㄉㄧㆲㄒㄧㄨ˫` and
+// `ㄌㄧㄥㄌㄛㄉㄧㄨㄉㄨㄢ˫`).
+#[test]
+fn partial_tone_phrases_with_only_final_tone_mark_convert_to_dictionary_words() {
+    if !production_lexicon_ready() {
+        eprintln!("production artifacts absent — run `make dict`; skipping.");
+        return;
+    }
+    let config = config_converting("tps");
+    let cases = [
+        ("ㄐㄧㆵㆤ˫", "ㄐㄧㄉㆤ˫", "一下"),
+        ("ㄊㆦㄎㄨㄧ˪", "ㄊㆦㄎㄨㄧ˪", "吐氣"),
+        ("ㄎㄧㆣㆲ˫", "ㄎㄧㆣㆲ˫", "起戇"),
+        ("ㄅㄧㄢㄎㄧㄠ˪", "ㄅㄧㄢㄎㄧㄠ˪", "變竅"),
+        ("ㄌㆲㄉㆲ˫", "ㄌㆲㄉㆲ˫", "浪蕩"),
+        ("ㄒㄧㄠㄌㄧㄢˊ", "ㄒㄧㄠㄌㄧㄢˊ", "少年"),
+        ("ㄌㄨㄚㆷㄌㄤˊ", "ㄌㄨㄚㄏㄌㄤˊ", "熱人"),
+        ("ㄌㄠㄉㄧㆲㄒㄧㄨ˫", "ㄌㄠㄉㄧㆲㄒㄧㄨ˫", "老長壽"),
+        (
+            "ㄌㄧㄥㄌㄛㄉㄧㄨㄉㄨㄢ˫",
+            "ㄌㄧㄥㄌㄛㄉㄧㄨㄉㄨㄢ˫",
+            "綾羅綢緞",
+        ),
+    ];
+
+    for (literal, keystrokes, expected) in cases {
+        let mut engine = Engine::new();
+        let response = engine.apply(
+            Intent::Start {
+                text: literal.into(),
+            },
+            &config,
+        );
+        let preedit = response.preedit.expect("preedit for literal Start");
+        assert_eq!(
+            preedit.display_text, expected,
+            "literal {literal}: got display_text={:?}",
+            preedit.display_text
+        );
+        let rows = listed_rows(&mut engine, &config);
+        assert_eq!(
+            rows.first().map(|(_, h, _)| h.as_str()),
+            Some(expected),
+            "literal {literal}: slot 0 mismatch, got {rows:?}"
+        );
+
+        let mut engine = Engine::new();
+        let preedit = type_keys(&mut engine, keystrokes, &config);
+        assert_eq!(
+            preedit.display_text, expected,
+            "keystrokes {keystrokes} (raw={:?}): got display_text={:?}",
+            preedit.raw_input, preedit.display_text
+        );
+        let rows = listed_rows(&mut engine, &config);
+        assert_eq!(
+            rows.first().map(|(_, h, _)| h.as_str()),
+            Some(expected),
+            "keystrokes {keystrokes} (raw={:?}): slot 0 mismatch, got {rows:?}",
+            preedit.raw_input
+        );
+    }
+}
+
+// §17 case 4: the word list orders the tone an interior space writes first
+// among the words of one length, with text typed past them too, and keeps
+// longer words ahead of shorter ones.
+#[test]
+fn a_front_word_list_puts_the_tone_the_space_writes_first() {
+    if !production_lexicon_ready() {
+        eprintln!("production artifacts absent — run `make dict`; skipping.");
+        return;
+    }
+    let config = config_converting("tps");
+    let front_rows = |keys: &str| {
+        let mut engine = Engine::new();
+        type_keys(&mut engine, keys, &config);
+        requests::apply(
+            Intent::MoveCaret {
+                direction: Some(composing::api::CaretDirection::Start),
+            },
+            &mut engine,
+            &config,
+        );
+        listed_rows(&mut engine, &config)
+    };
+    let rows = front_rows("ㄍㆲ ㄍㄛ˪ㄒㄧ˫");
+    let at = |tl: &str| rows.iter().position(|(_, _, row_tl)| row_tl == tl);
+    let (kongko, kongko2, kong) = (at("kong-kò"), at("kóng-kò"), at("kong"));
+    assert!(
+        kongko.is_some() && kongko < kongko2 && kongko2 < kong,
+        "{rows:?}"
+    );
+    // One Hanji with both readings: the row kept is the reading typed.
+    let rows = front_rows("ㄧㄢ ㄉㄠˊㄒㄧ˫");
+    let ian_tau: Vec<_> = rows
+        .iter()
+        .filter(|(_, hanji, _)| hanji == "嫣投")
+        .map(|(_, _, tl)| tl.as_str())
+        .collect();
+    assert_eq!(ian_tau, ["ian-tâu"], "{rows:?}");
+}

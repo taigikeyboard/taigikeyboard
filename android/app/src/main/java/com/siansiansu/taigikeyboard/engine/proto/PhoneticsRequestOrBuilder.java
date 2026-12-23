@@ -84,5 +84,16 @@ public interface PhoneticsRequestOrBuilder extends
    */
   com.siansiansu.taigikeyboard.engine.proto.DoubleSpacePeriod getDoubleSpacePeriod();
 
+  /**
+   * <code>.taigi.engine.GoodTaigiStroke good_taigi = 45;</code>
+   * @return Whether the goodTaigi field is set.
+   */
+  boolean hasGoodTaigi();
+  /**
+   * <code>.taigi.engine.GoodTaigiStroke good_taigi = 45;</code>
+   * @return The goodTaigi.
+   */
+  com.siansiansu.taigikeyboard.engine.proto.GoodTaigiStroke getGoodTaigi();
+
   public com.siansiansu.taigikeyboard.engine.proto.PhoneticsRequest.MethodCase getMethodCase();
 }

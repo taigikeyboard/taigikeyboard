@@ -40,6 +40,7 @@ const CANONICAL = [
     "web.inspectorStageAbbreviation",
     "web.inspectorDetailAbbreviation",
   ],
+  ["space_tone", "web.inspectorStageSpaceTone", "web.inspectorDetailSpaceTone"],
   ["context_rank", "web.inspectorStageContext", "web.inspectorDetailContext"],
   [
     "walker_cost",
@@ -210,6 +211,8 @@ function stageText(row, id) {
       return translate(COVERAGE[row.coverage] ?? "web.inspectorCovFull");
     case "user_weight":
       return formatNumber(row.weight, 4);
+    case "space_tone":
+      return String(row.spaceTone);
     case "context_rank":
       return translate(CONTEXT[row.context] ?? "web.inspectorContextNone");
     case "walker_cost":
@@ -274,6 +277,8 @@ function sortRank(row, id) {
       return row.coverage === "prefix" ? 1 : 0;
     case "user_weight":
       return -row.weight;
+    case "space_tone":
+      return row.spaceTone;
     case "context_rank":
       return { learned: 0, bundled: 1, none: 2 }[row.context] ?? 2;
     case "walker_cost":
@@ -625,7 +630,7 @@ function sentenceWordCount(view) {
  */
 
 /**
- * Checks that fill slot 0 before the twelve stages. The first check the
+ * Checks that fill slot 0 before the thirteen stages. The first check the
  * next row fails keeps the sentence; the rest are not compared. Every
  * check passing is the one case that replaces the sentence.
  *

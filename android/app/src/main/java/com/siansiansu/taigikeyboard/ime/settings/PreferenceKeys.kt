@@ -54,6 +54,7 @@ object PreferenceKeys {
 
     // Keyboard settings
     val INPUT_MODE = stringPreferencesKey("keyboard__input_mode")
+    val LAST_TAIGI_INPUT_MODE = stringPreferencesKey("keyboard__last_taigi_input_mode")
     val IS_HANJI_FIRST = booleanPreferencesKey("keyboard__is_translate_swapped")
     val OUTPUT_BOTH_SCRIPTS = booleanPreferencesKey("keyboard__output_both_scripts")
 
@@ -91,8 +92,20 @@ object PreferenceKeys {
     val KEYBOARD_TOOLBAR_ACTION = stringPreferencesKey("keyboard__toolbar_keyboard_action")
 
     // CROSS-PLATFORM INVARIANT — mirrors iOS SharedSettings.isSplitKeyboardEnabledKey (same key
-    // string and default true). Drift causes silent divergence.
+    // string). The default differs on purpose: on here, off in iOS
+    // (docs/contributing/cross-platform-alignment.md §3).
     val SPLIT_KEYBOARD_ENABLED = booleanPreferencesKey("keyboard__split_keyboard_enabled")
+    val GOOD_TAIGI = stringPreferencesKey("keyboard__good_taigi")
+
+    // GoodTaigi custom layouts: the JSON list ([com.siansiansu.taigikeyboard.ime.text.layout.GoodTaigiCustomLayout])
+    // and the selected ones' ids, "" while the built-in grid is selected: one for the romanizations and one
+    // for TPS (iOS `goodTaigiLayoutId`, `tpsGoodTaigiLayoutId`).
+    val USER_GOOD_TAIGI_LAYOUTS = stringPreferencesKey("keyboard__user_good_taigi_layouts")
+    val GOOD_TAIGI_LAYOUT_ID = stringPreferencesKey("keyboard__good_taigi_layout_id")
+    val TPS_GOOD_TAIGI_LAYOUT_ID = stringPreferencesKey("keyboard__tps_good_taigi_layout_id")
+
+    // Set once the text typed into GoodTaigi slots has been cleared (GoodTaigiLayoutSelection.clearTypedText).
+    val GOOD_TAIGI_TYPED_TEXT_CLEARED = booleanPreferencesKey("keyboard__good_taigi_typed_text_cleared")
     val GLOBE_KEY_ENABLED = booleanPreferencesKey("keyboard__globe_key_enabled")
     val SOUND_FEEDBACK_ENABLED = booleanPreferencesKey("keyboard__sound_feedback_enabled")
     val VIBRATION_FEEDBACK_ENABLED = booleanPreferencesKey("keyboard__vibration_feedback_enabled")

@@ -462,14 +462,14 @@
       }
     },
     "inspectorFrontLead": {
-      "comment": "The checks that fill slot 0 before the twelve sort stages run.",
+      "comment": "The checks that fill slot 0 before the thirteen sort stages run.",
       "scope": { "platforms": ["web"], "surfaces": ["host"] },
       "values": {
-        "hanji": "第 0 格佇這幾關就定矣，無參加下面十二關。拖順序無影響。頭一關無過，後壁的關就無比。",
-        "tailo": "Tē 0 keh tī tsit kuí kuan tō tiānn--ah, bô tsham-ka ē-bīn tsa̍p-jī kuan. Thua sūn-sī bô íng-hióng. Thâu tsi̍t kuan bô kuè, āu-piah ê kuan tō bô pí.",
-        "poj": "Tē 0 keh tī chit kúi koan tō tiāⁿ--ah, bô chham-ka ē-bīn cha̍p-jī koan. Thoa sūn-sī bô éng-hióng. Thâu chi̍t koan bô kè, āu-piah ê koan tō bô pí.",
-        "en": "Slot 0 is decided in these checks, before the twelve stages. Reordering those stages does not move it. Once a check fails, the later checks are not compared.",
-        "ja": "0 枠はこの段階で決まり、下の十二段階には入りません。順番を入れ替えても動きません。一つの段階で落ちると、それより後は比べません。"
+        "hanji": "第 0 格佇這幾關就定矣，無參加下面十三關。拖順序無影響。頭一關無過，後壁的關就無比。",
+        "tailo": "Tē 0 keh tī tsit kuí kuan tō tiānn--ah, bô tsham-ka ē-bīn tsa̍p-sann kuan. Thua sūn-sī bô íng-hióng. Thâu tsi̍t kuan bô kuè, āu-piah ê kuan tō bô pí.",
+        "poj": "Tē 0 keh tī chit kúi koan tō tiāⁿ--ah, bô chham-ka ē-bīn cha̍p-saⁿ koan. Thoa sūn-sī bô éng-hióng. Thâu chi̍t koan bô kè, āu-piah ê koan tō bô pí.",
+        "en": "Slot 0 is decided in these checks, before the thirteen stages. Reordering those stages does not move it. Once a check fails, the later checks are not compared.",
+        "ja": "0 枠はこの段階で決まり、下の十三段階には入りません。順番を入れ替えても動きません。一つの段階で落ちると、それより後は比べません。"
       }
     },
     "inspectorFrontWords": {
@@ -877,7 +877,7 @@
       }
     },
     "inspectorSortNote": {
-      "comment": "The twelve stages on the developer page can be reordered. The official input method keeps its own order.",
+      "comment": "The thirteen stages on the developer page can be reordered. The official input method keeps its own order.",
       "scope": { "platforms": ["web"], "surfaces": ["host"] },
       "values": {
         "hanji": "拖曳一關，或者用上下鍵，候選會馬上照新的順序重排。只影響這個開發頁面，正式輸入法照舊。",
@@ -888,7 +888,7 @@
       }
     },
     "inspectorSortReset": {
-      "comment": "Restores the engine's built-in twelve-stage order on the developer page.",
+      "comment": "Restores the engine's built-in thirteen-stage order on the developer page.",
       "scope": { "platforms": ["web"], "surfaces": ["host"] },
       "values": {
         "hanji": "還原預設順序",
@@ -899,14 +899,14 @@
       }
     },
     "inspectorMechanismLead": {
-      "comment": "How the twelve sort stages decide a pair. Smaller wins except the four descending fields named in the sentence.",
+      "comment": "How the thirteen sort stages decide a pair. Smaller wins except the four descending fields named in the sentence.",
       "scope": { "platforms": ["web"], "surfaces": ["host"] },
       "values": {
-        "hanji": "由第 1 關比到第 12 關。兩筆頭一个無仝的關就是決勝，後壁的關無閣比。數字愈細的贏；選詞權重、辭典分數、辭典詞頻、食的長度是愈大愈贏。第 0 格佇頂面「十二關頭前」就定矣，無參加這十二關。",
-        "tailo": "Uì tē 1 kuan pí kàu tē 12 kuan. Nn̄g pit thâu tsi̍t ê bô kâng ê kuan tō sī kuat-sèng, āu-piah ê kuan bô koh pí. Sòo-jī jú sè jú iâⁿ; suán-sû kuân-tāng, sû-tián hun-sòo, sû-tián sû-pîn, tsia̍h ê tn̂g-tōo sī jú tuā jú iâⁿ. Tē 0 keh tī tíng-bīn \"tsa̍p-jī kuan thâu-tsîng\" tō tiānn--ah, bô tsham-ka tsit tsa̍p-jī kuan.",
-        "poj": "Ùi tē 1 koan pí kàu tē 12 koan. Nn̄g pit thâu chi̍t ê bô kâng ê koan tō sī koat-sèng, āu-piah ê koan bô koh pí. Sò͘-jī jú sè jú iâⁿ; soán-sû koân-tāng, sû-tián hun-sò͘, sû-tián sû-pîn, chia̍h ê tn̂g-tō͘ sī jú tōa jú iâⁿ. Tē 0 keh tī téng-bīn \"cha̍p-jī koan thâu-chêng\" tō tiāⁿ--ah, bô chham-ka chit cha̍p-jī koan.",
-        "en": "The stages run from 1 to 12. The first stage where two rows differ is the decision, and the later stages are not compared. A smaller number wins, except selection weight, dictionary score, dictionary frequency, and bytes covered, where a larger number wins. Slot 0 is already decided in the section above these twelve stages.",
-        "ja": "第 1 段階から第 12 段階まで比べます。二つが最初に違う段階が決着で、それより後は比べません。数字が小さい方が勝ちます。選択の重み、辞書スコア、辞書の頻度、覆った長さは大きい方が勝ちます。0 枠は上の「十二の段階の前」で決まっていて、この十二段階には入りません。"
+        "hanji": "由第 1 關比到第 13 關。兩筆頭一个無仝的關就是決勝，後壁的關無閣比。數字愈細的贏；選詞權重、辭典分數、辭典詞頻、食的長度是愈大愈贏。第 0 格佇頂面「十三關頭前」就定矣，無參加這十三關。",
+        "tailo": "Uì tē 1 kuan pí kàu tē 13 kuan. Nn̄g pit thâu tsi̍t ê bô kâng ê kuan tō sī kuat-sèng, āu-piah ê kuan bô koh pí. Sòo-jī jú sè jú iâⁿ; suán-sû kuân-tāng, sû-tián hun-sòo, sû-tián sû-pîn, tsia̍h ê tn̂g-tōo sī jú tuā jú iâⁿ. Tē 0 keh tī tíng-bīn \"tsa̍p-sann kuan thâu-tsîng\" tō tiānn--ah, bô tsham-ka tsit tsa̍p-sann kuan.",
+        "poj": "Ùi tē 1 koan pí kàu tē 13 koan. Nn̄g pit thâu chi̍t ê bô kâng ê koan tō sī koat-sèng, āu-piah ê koan bô koh pí. Sò͘-jī jú sè jú iâⁿ; soán-sû koân-tāng, sû-tián hun-sò͘, sû-tián sû-pîn, chia̍h ê tn̂g-tō͘ sī jú tōa jú iâⁿ. Tē 0 keh tī téng-bīn \"cha̍p-saⁿ koan thâu-chêng\" tō tiāⁿ--ah, bô chham-ka chit cha̍p-saⁿ koan.",
+        "en": "The stages run from 1 to 13. The first stage where two rows differ is the decision, and the later stages are not compared. A smaller number wins, except selection weight, dictionary score, dictionary frequency, and bytes covered, where a larger number wins. Slot 0 is already decided in the section above these thirteen stages.",
+        "ja": "第 1 段階から第 13 段階まで比べます。二つが最初に違う段階が決着で、それより後は比べません。数字が小さい方が勝ちます。選択の重み、辞書スコア、辞書の頻度、覆った長さは大きい方が勝ちます。0 枠は上の「十三の段階の前」で決まっていて、この十三段階には入りません。"
       }
     },
     "inspectorDetailTier": {
@@ -964,8 +964,19 @@
         "ja": "大きい方が先です。選んだ語どうしの順番はここで分かれます。一度も選んでいない語の重みは 0 です。"
       }
     },
+    "inspectorDetailSpaceTone": {
+      "comment": "Stage 6: TPS only. A syllable closed with a space reads as tone 1 or 4 first, once a tone mark is typed.",
+      "scope": { "platforms": ["web"], "surfaces": ["host"] },
+      "values": {
+        "hanji": "方音符號有拍調號的時，用空白隔開的音節，第 1 聲、第 4 聲的排頭前。0 是有合，1 是無合。干焦食頭前一段的攏算 0。",
+        "tailo": "Hong-im hû-hō ū phah tiāu-hō ê sî, iōng khang-pe̍h keh-khui ê im-tsiat, tē 1 siann, tē 4 siann ê pâi thâu-tsîng. 0 sī ū ha̍h, 1 sī bô ha̍h. Kan-na tsia̍h thâu-tsîng tsi̍t tuānn ê lóng sǹg 0.",
+        "poj": "Hong-im hû-hō ū phah tiāu-hō ê sî, iōng khang-pe̍h keh-khui ê im-chiat, tē 1 siaⁿ, tē 4 siaⁿ ê pâi thâu-chêng. 0 sī ū ha̍h, 1 sī bô ha̍h. Kan-na chia̍h thâu-chêng chi̍t toāⁿ ê lóng sǹg 0.",
+        "en": "In TPS typed with tone marks, a syllable closed with a space puts tones 1 and 4 first. 0 matches, 1 does not. A word covering only the front of the input always shows 0.",
+        "ja": "方音符号で声調記号を打ったとき、スペースで区切った音節は第 1 声と第 4 声が先です。0 は一致、1 は不一致です。入力の前の部分だけを覆う候補は常に 0 です。"
+      }
+    },
     "inspectorDetailContext": {
-      "comment": "Stage 6: a continuation of the previous word, learned before bundled.",
+      "comment": "Stage 7: a continuation of the previous word, learned before bundled.",
       "scope": { "platforms": ["web"], "surfaces": ["host"] },
       "values": {
         "hanji": "接前一詞的排頭前：你學過的、閣來是內建語料、閣來是無接。",
@@ -976,7 +987,7 @@
       }
     },
     "inspectorDetailWalkerCost": {
-      "comment": "Stage 7: lower corpus cost wins. Unpriced sorts after every priced row.",
+      "comment": "Stage 8: lower corpus cost wins. Unpriced sorts after every priced row.",
       "scope": { "platforms": ["web"], "surfaces": ["host"] },
       "values": {
         "hanji": "愈細愈頭前，語料愈常寫的愈頭前。無標價的排佇有標價的後壁。",
@@ -987,7 +998,7 @@
       }
     },
     "inspectorDetailScore": {
-      "comment": "Stage 8: higher frequency times syllable bias times boost wins.",
+      "comment": "Stage 9: higher frequency times syllable bias times boost wins.",
       "scope": { "platforms": ["web"], "surfaces": ["host"] },
       "values": {
         "hanji": "詞頻乘音節偏向乘加成，愈大愈頭前。",
@@ -998,7 +1009,7 @@
       }
     },
     "inspectorDetailFrequency": {
-      "comment": "Stage 9: higher raw dictionary frequency wins.",
+      "comment": "Stage 10: higher raw dictionary frequency wins.",
       "scope": { "platforms": ["web"], "surfaces": ["host"] },
       "values": {
         "hanji": "辭典裡的原始詞頻，愈大愈頭前。分數平手才用著。",
@@ -1009,7 +1020,7 @@
       }
     },
     "inspectorDetailCoverageBytes": {
-      "comment": "Stage 10: more covered bytes win, only after score and frequency tie.",
+      "comment": "Stage 11: more covered bytes win, only after score and frequency tie.",
       "scope": { "platforms": ["web"], "surfaces": ["host"] },
       "values": {
         "hanji": "這筆食的位元組愈長愈頭前。分數佮詞頻攏平手才用著。",
@@ -1020,7 +1031,7 @@
       }
     },
     "inspectorDetailSource": {
-      "comment": "Stage 11: source rank, smaller first. Order matches source_tier_rank.",
+      "comment": "Stage 12: source rank, smaller first. Order matches source_tier_rank.",
       "scope": { "platforms": ["web"], "surfaces": ["host"] },
       "values": {
         "hanji": "順位愈細愈頭前：自訂、教育部臺灣台語常用詞辭典、公視台語台台語新詞辭庫、教育部學科術語臺灣台語對譯、工藝中心臺灣台語工藝詞庫。其他辭典共一个順位。",
@@ -1031,7 +1042,7 @@
       }
     },
     "inspectorDetailStable": {
-      "comment": "Stage 12: the earlier insertion wins when every other field ties.",
+      "comment": "Stage 13: the earlier insertion wins when every other field ties.",
       "scope": { "platforms": ["web"], "surfaces": ["host"] },
       "values": {
         "hanji": "頭前攏平手，就照查出來的順序，較早查著的贏。",
@@ -1140,6 +1151,17 @@
         "poj": "Soán-sû koân-tāng",
         "en": "Selection weight",
         "ja": "選択の重み"
+      }
+    },
+    "inspectorStageSpaceTone": {
+      "comment": "Sort stage: the tone a TPS space writes.",
+      "scope": { "platforms": ["web"], "surfaces": ["host"] },
+      "values": {
+        "hanji": "空白的聲調",
+        "tailo": "Khang-pe̍h ê siann-tiāu",
+        "poj": "Khang-pe̍h ê siaⁿ-tiāu",
+        "en": "Space tone",
+        "ja": "スペースの声調"
       }
     },
     "inspectorStageContext": {

@@ -8,11 +8,11 @@
 //! the document: the preedit is the shell's, a commit is the one write, and
 //! a preedit character never lives in the document.
 
-use super::{ListSelection, TextBeforeCaret};
+use super::{ListSelection, SurroundingCursor, TextBeforeCaret};
 use crate::composing::{
     CandidateCellContent, CandidateSource, ComposingEffectExecutor, IntentSurface,
 };
-use crate::engine::Effect;
+use crate::engine::{Effect, HostContextAvailability, HostCursorContext};
 use crate::keys::{CandidateNavigation, TpsKeyCapIndex};
 
 /// One thing for the shell to do, in order. The IBus signal each maps to
@@ -103,6 +103,8 @@ pub struct Recorder {
     pub can_delete_surrounding: bool,
     /// What the client last said precedes the caret, which the swap checks.
     pub text_before_caret: TextBeforeCaret,
+    /// Full 1-character before/after cursor snapshot for `host_cursor`.
+    pub surrounding: SurroundingCursor,
 }
 
 impl Recorder {
@@ -112,6 +114,11 @@ impl Recorder {
             text_before_caret,
             ..Self::default()
         }
+    }
+
+    pub fn with_surrounding(mut self, surrounding: SurroundingCursor) -> Self {
+        self.surrounding = surrounding;
+        self
     }
 
     /// Whether this key wrote to the document, which makes the client's
@@ -139,6 +146,7 @@ impl Recorder {
     /// surrounding text (`can_delete_surrounding`), verify that a collapsed
     /// caret still sits right after a space (on Web, `TextBeforeCaret::Unreported`
     /// passes because `ime.js` disarms on every foreign change).
+    #[cfg(test)]
     pub fn swallow_preceding_space(&self) -> bool {
         if self.can_delete_surrounding && !self.text_before_caret.may_be_the_auto_space() {
             log::debug!(
@@ -252,15 +260,58 @@ impl ComposingEffectExecutor for KeySurface<'_> {
                 .execute(&Effect::CommitTextReplacingPreedit(text.to_owned()));
         }
     }
+
+    fn host_cursor(&self, is_composing: bool) -> Option<HostCursorContext> {
+        let caret_matches_arm = if is_composing {
+            self.is_composing_swallow_armed
+        } else {
+            self.is_swap_armed
+        };
+        let can_delete_surrounding = self.recorder.can_delete_surrounding;
+        let ctx = match self.recorder.surrounding {
+            SurroundingCursor::Available { before, after } => HostCursorContext {
+                availability: HostContextAvailability::HostContextAvailable as i32,
+                caret_matches_arm,
+                char_before: before.map(|c| c.to_string()).unwrap_or_default(),
+                char_after: after.map(|c| c.to_string()).unwrap_or_default(),
+                can_delete_surrounding,
+            },
+            // temporary, remove after Phase 3 (#1429): Web does not yet report
+            // surrounding text, and `ime.js` disarms on every foreign change.
+            SurroundingCursor::Unreported => {
+                if can_delete_surrounding && caret_matches_arm {
+                    HostCursorContext {
+                        availability: HostContextAvailability::HostContextAvailable as i32,
+                        caret_matches_arm: true,
+                        char_before: " ".to_owned(),
+                        char_after: String::new(),
+                        can_delete_surrounding: true,
+                    }
+                } else {
+                    HostCursorContext {
+                        availability: HostContextAvailability::HostContextUnavailable as i32,
+                        caret_matches_arm,
+                        char_before: String::new(),
+                        char_after: String::new(),
+                        can_delete_surrounding,
+                    }
+                }
+            }
+            SurroundingCursor::Unavailable => HostCursorContext {
+                availability: HostContextAvailability::HostContextUnavailable as i32,
+                caret_matches_arm,
+                char_before: String::new(),
+                char_after: String::new(),
+                can_delete_surrounding,
+            },
+        };
+        Some(ctx)
+    }
 }
 
 impl IntentSurface for KeySurface<'_> {
     fn insert_external(&mut self, text: &str) {
         self.recorder.insert_external(text);
-    }
-
-    fn swallow_preceding_space(&mut self) -> bool {
-        self.is_swap_armed && self.recorder.swallow_preceding_space()
     }
 
     fn swap_preceding_space(&mut self, replacement: &str) -> bool {

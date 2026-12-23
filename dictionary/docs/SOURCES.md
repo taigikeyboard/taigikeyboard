@@ -10,10 +10,10 @@ current-at-release values when cutting a dictionary refresh.
 - **Publisher**: 中華民國教育部 (MoE Taiwan)
 - **Origin URL**: <https://sutian.moe.edu.tw/>
 - **Format**: ODS (OpenDocument Spreadsheet, 19 sheets in the committed capture)
-- **Captured**: `data/raw/kautian.ods` on 2026-12-21 from
+- **Captured**: `data/raw/kautian.ods` on 2026-12-23 from
   <https://sutian.moe.edu.tw/media/senn/ods/kautian.ods>.
-  Upstream Last-Modified: 2026-12-20 18:04:11 UTC; SHA-256:
-  `f973245829ce1ff21927f3dfaffe2ab3629e24f0f0eaa58760c5dd938c20c4ec`.
+  Upstream Last-Modified: 2026-12-22 18:04:12 UTC; SHA-256:
+  `a444728b8ae303fb59cbb28c63e0dd2aa31b9229f521973977dfe2466cb0107b`.
 - **Licence**: **CC BY-ND 3.0 TW** (創用CC 姓名標示-禁止改作 3.0 臺灣) — verified 2026-09-05 against the publisher's copyright notice, <https://sutian.moe.edu.tw/zh-hant/piantsip/pankhuan-singbing/>. Covers text and audio content (文字、音檔內容). **Commercial use permitted; no NonCommercial term.** This file previously recorded CC BY-NC 4.0, which was wrong. Only Hanji + romanization are taken — see `dictionary/LICENSE` for why CC BY-ND permits that.
 - **Notes**: Multi-sheet; pipeline `select`/`expand`/`merge` stages
   handle the pivoting. Largest single source (~49k rows).
@@ -177,7 +177,7 @@ current-at-release values when cutting a dictionary refresh.
   not a complete or official LKK dataset. `data/lkk.csv` holds LKK
   mixed-script recommendations, fully romanized recommendations, and
   neutral-tone (`--`) pieces (`--ah`, `--起-來`, `--tńg-來`, ...). Plain
-  all-Hanji spellings are excluded. Current total: 499 unique pairs. Tests
+  all-Hanji spellings are excluded. Current total: 500 unique pairs. Tests
   enforce spelling shape, pair uniqueness, exact MoE-pair exclusion, paired
   leading `--`, and sorted order. The source pipeline does not regenerate
   this CSV. The aggregate build adds source bit 11 to matching entries in

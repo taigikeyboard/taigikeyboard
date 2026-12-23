@@ -322,6 +322,11 @@ data class KeyboardColorSettings(
      * user theme keeps it null until customized — null is palette-derived, not scheme-following.
      */
     val candidateHighlightColor: Int? = null,
+    /**
+     * User-picked color of what is chosen on the GoodTaigi grid while a key is held. null = the
+     * fixed blue; a user theme keeps it null until customized. Painted via [goodTaigiHighlight].
+     */
+    val goodTaigiHighlightColor: Int? = null,
 ) {
     /**
      * The background gradient, or null for a solid / photo / adaptive background. Single
@@ -375,6 +380,10 @@ data class KeyboardColorSettings(
             }
         }
 
+    /** [calloutFill] and the key text drawn on it, together or neither. */
+    val calloutPalette: Pair<Int, Int>?
+        get() = calloutFill?.let { fill -> keyTextColor?.let { fill to it } }
+
     /**
      * Candidate first-candidate highlight + pressed tints (`first` = highlight, `second` =
      * pressed). A user-picked [candidateHighlightColor] wins (pressed = it deepened). Otherwise
@@ -396,6 +405,18 @@ data class KeyboardColorSettings(
         }
 
     /**
+     * The fill of the picked state on the GoodTaigi grid (`first`) and the text drawn on it
+     * (`second`): the user's color with white or black text, whichever reads on it, else white on
+     * [GOOD_TAIGI_HIGHLIGHT].
+     * CROSS-PLATFORM INVARIANT — mirrors iOS `goodTaigiHighlight`.
+     */
+    val goodTaigiHighlight: Pair<Int, Int>
+        get() {
+            val custom = goodTaigiHighlightColor ?: return GOOD_TAIGI_HIGHLIGHT to 0xFFFFFFFF.toInt()
+            return custom to if (isDarkArgb(custom)) 0xFFFFFFFF.toInt() else 0xFF000000.toInt()
+        }
+
+    /**
      * The user-theme key fill: one colour for letter and special keys alike
      * (USER 2026-09-26). Mirrors iOS `keyFillColor`.
      */
@@ -405,8 +426,8 @@ data class KeyboardColorSettings(
      * Fills every null role from [UserThemeSeed] and folds the special key fill into
      * the letter fill ([withKeyFill]). Applied when a user theme is decoded
      * ([UserTheme.fromJson]), so themes saved before the seed or the single key fill
-     * existed match the editor without a migration write. [candidateHighlightColor] passes
-     * through as-is: its null means auto.
+     * existed match the editor without a migration write. The two highlight colors pass
+     * through as-is: their null means auto.
      */
     fun seededForUserTheme(): KeyboardColorSettings =
         KeyboardColorSettings(
@@ -414,6 +435,7 @@ data class KeyboardColorSettings(
             keyTextColor = keyTextColor ?: UserThemeSeed.KEY_TEXT,
             candidateTextColor = candidateTextColor ?: UserThemeSeed.CANDIDATE_TEXT,
             candidateHighlightColor = candidateHighlightColor,
+            goodTaigiHighlightColor = goodTaigiHighlightColor,
         ).withKeyFill(normalKeyFillColor ?: UserThemeSeed.KEY_FILL)
 
     /** The JSON object form. [toJson] is the string serialization; nested users (e.g. [ThemeAppearance]) embed this directly. */
@@ -425,6 +447,7 @@ data class KeyboardColorSettings(
         specialKeyFillColor?.let { json.put("specialKeyFillColor", it) }
         candidateTextColor?.let { json.put("candidateTextColor", it) }
         candidateHighlightColor?.let { json.put("candidateHighlightColor", it) }
+        goodTaigiHighlightColor?.let { json.put("goodTaigiHighlightColor", it) }
         return json
     }
 
@@ -458,11 +481,15 @@ data class KeyboardColorSettings(
                 specialKeyFillColor = obj.optIntOrNull("specialKeyFillColor"),
                 candidateTextColor = obj.optIntOrNull("candidateTextColor"),
                 candidateHighlightColor = obj.optIntOrNull("candidateHighlightColor"),
+                goodTaigiHighlightColor = obj.optIntOrNull("goodTaigiHighlightColor"),
             )
     }
 }
 
 private fun JSONObject.optIntOrNull(key: String): Int? = if (has(key) && !isNull(key)) getInt(key) else null
+
+// iOS draws the picked state in system blue; this is the app's light-mode accent (`ui-style-guide.md` § Colours).
+private const val GOOD_TAIGI_HIGHLIGHT = 0xFF007AFF.toInt()
 
 /**
  * Perceived luminance below mid-grey (Rec. 601 weighting). Mirrors iOS `CodableColor.isDark`;
@@ -483,7 +510,8 @@ fun isDarkArgb(argb: Int): Boolean {
  * carries a null (scheme-following) role and renders identically in light and dark
  * mode (USER 2026-09-19). Background is the light keyboard grey; the key fill is
  * white (USER 2026-09-25) and shared by letter and special keys.
- * `candidateHighlightColor` stays null (auto, derived from the palette) — see `candidateTints`.
+ * `candidateHighlightColor` stays null (auto, derived from the palette) — see `candidateTints` —
+ * and so does `goodTaigiHighlightColor` (blue).
  */
 object UserThemeSeed {
     const val SOLID_COLOR = 0xFFD4D5DD.toInt()
