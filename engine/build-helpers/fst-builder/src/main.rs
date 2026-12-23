@@ -53,7 +53,9 @@ fn main() -> ExitCode {
         },
         "build-syllables" => match parse_build_syllables(&args[1..]) {
             Ok((output, tl_input, poj_input, tps_input)) => {
-                match syllables::run_build(output, tl_input, poj_input, tps_input) {
+                match syllables::run_build_with_options(
+                    output, tl_input, poj_input, tps_input, true,
+                ) {
                     Ok(stats) => {
                         eprintln!(
                             "[fst-builder] built {} (tl_lines_in={}, poj_lines_in={}, \

@@ -78,6 +78,9 @@ pub fn search(
     }
 
     let key = params.family.search_key(&params.input);
+    // The page matches TPS glyphs literally (§35), but for `ㆤ` before the `ㄫ`
+    // key, which also spells TL `eng` (`ㄝㄥ`).
+    let eng_key = phonetics::respell_tps_eng(&key);
 
     // Exact-then-prefix concatenation matches Android's
     // `(exactRowIds + prefixRowIds).distinct()` semantics. IndexSet
@@ -91,16 +94,16 @@ pub fn search(
     // ties changed against the pre-§46 single-range byte order.
     let abbrev_key = abbrev_family_key(&key);
     let mut rowids: IndexSet<u32> = IndexSet::new();
-    for id in prefix_index.lookup_exact(&key) {
-        rowids.insert(id);
+    for key in std::iter::once(&key).chain(&eng_key) {
+        rowids.extend(prefix_index.lookup_exact(key));
     }
     if let Some(abbrev_key) = &abbrev_key {
         for id in prefix_index.lookup_exact(abbrev_key) {
             rowids.insert(id);
         }
     }
-    for id in prefix_index.lookup_prefix(&key) {
-        rowids.insert(id);
+    for key in std::iter::once(&key).chain(&eng_key) {
+        rowids.extend(prefix_index.lookup_prefix(key));
     }
     if let Some(abbrev_key) = &abbrev_key {
         for id in prefix_index.lookup_prefix(abbrev_key) {

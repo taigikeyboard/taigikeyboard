@@ -18,15 +18,14 @@ use std::sync::Arc;
 
 const TABLE_NAME: &str = "custom_dictionary";
 const SEARCH_KEY_TABLE_NAME: &str = "custom_search_key";
-/// v4 (2026-09-18): search-key abbreviation face = leading spelling unit per
-/// syllable (`behavioral-invariants.md` §46) — `rederive_search_keys_if_needed`
-/// rebuilds every entry's keys once.
-const SCHEMA_VERSION: i64 = 4;
-/// The highest stamp any writer of this file ever used — the three platforms
-/// number one schema differently (Android `DATABASE_VERSION` 10, iOS 6,
-/// macOS / desktop 4; portability D5). Above it the file is from a later
-/// build and stays closed.
-const HIGHEST_KNOWN_VERSION: i64 = 10;
+/// Raise it when `derive_custom_search_keys` changes:
+/// `rederive_search_keys_if_needed` then rebuilds every entry's keys once.
+/// v11 (2026-12-23): TL `eng` is filed under its own keys (`ㄝㄥ`, `teng`)
+/// beside POJ's `ing`. The number is above every stamp in use (Android's
+/// former `DATABASE_VERSION` 10, iOS 6, macOS / desktop 4; portability D5), so
+/// files the engine had already taken over are rebuilt too. A file above it is
+/// from a later build and stays closed.
+const SCHEMA_VERSION: i64 = 11;
 /// One transaction per this many accepted rows, so a large import never
 /// holds the write lock for its whole run.
 const IMPORT_CHUNK_SIZE: usize = 500;
@@ -230,7 +229,7 @@ impl CustomDictionaryStore {
                 journal,
                 StoreSchema {
                     apply: apply_schema,
-                    max_known_version: HIGHEST_KNOWN_VERSION,
+                    max_known_version: SCHEMA_VERSION,
                     // Taken over once the keys are re-derived.
                     marks_takeover_on_open: false,
                 },
@@ -401,20 +400,29 @@ impl CustomDictionaryStore {
 
     /// The entries matching `query_key` for the dictionary search page,
     /// prefix-matched on both the query's form and the abbreviation — the
-    /// system dictionary search's own union (`lexicon::search`). `DISTINCT`
-    /// because one entry owns several side rows.
+    /// system dictionary search's own union (`lexicon::search`), the TL `eng`
+    /// spelling of a TPS query included (`phonetics::respell_tps_eng`).
+    /// `DISTINCT` because one entry owns several side rows.
     pub fn rows_matching(
         &self,
         query_key: &CustomSearchKey,
         limit: usize,
     ) -> Vec<CustomDictionaryRow> {
+        let eng_key = phonetics::respell_tps_eng(&query_key.key);
+        let eng_key = eng_key.as_ref().unwrap_or(&query_key.key);
         self.database
             .read(|connection| {
                 let mut statement = connection.prepare_cached(&format!(
-                    "SELECT DISTINCT entry.id, entry.roman, entry.hanzi, entry.created_at, entry.updated_at\nFROM {TABLE_NAME} AS entry\nJOIN {SEARCH_KEY_TABLE_NAME} AS search_key ON search_key.entry_id = entry.id\nWHERE search_key.family = ?\n  AND search_key.form IN (?, 'abbrev')\n  AND search_key.key LIKE ? || '%'\nORDER BY entry.roman\nLIMIT ?;"
+                    "SELECT DISTINCT entry.id, entry.roman, entry.hanzi, entry.created_at, entry.updated_at\nFROM {TABLE_NAME} AS entry\nJOIN {SEARCH_KEY_TABLE_NAME} AS search_key ON search_key.entry_id = entry.id\nWHERE search_key.family = ?\n  AND search_key.form IN (?, 'abbrev')\n  AND (search_key.key LIKE ? || '%' OR search_key.key LIKE ? || '%')\nORDER BY entry.roman\nLIMIT ?;"
                 ))?;
                 let rows = statement.query_map(
-                    params![query_key.family, query_key.form, query_key.key, limit as i64],
+                    params![
+                        query_key.family,
+                        query_key.form,
+                        query_key.key,
+                        eng_key,
+                        limit as i64
+                    ],
                     decode_row,
                 )?;
                 rows.collect()
@@ -581,15 +589,11 @@ impl CustomDictionaryStore {
     }
 
     /// Rebuilds every entry's search keys when the stored database predates
-    /// the current derivation (v2 → v3: the POJ `o͘` / ⁿ fix; v3 → v4: the
-    /// leading-unit abbreviation face) or the engine has not taken the file
-    /// over yet, then records the shape and the takeover. A file another
-    /// platform wrote is always re-derived once: its stamp cannot say which
-    /// derivation its keys came from (Android v7 is iOS v3 — portability D5).
-    /// The stamp only ever rises to 4, never falls: Android's 10 and iOS's 6
-    /// stay, so an older app of that platform opening the file sees no
-    /// downgrade (user-data-engine-roadmap U8). An entry whose roman will not
-    /// derive keeps its keys.
+    /// the current derivation (`user_version` below `SCHEMA_VERSION`) or the
+    /// engine has not taken the file over yet, then records the shape and the
+    /// takeover. An older build refuses the raised stamp and leaves the file
+    /// closed and intact (user-data-engine-roadmap U8). An entry whose roman
+    /// will not derive keeps its keys.
     pub fn rederive_search_keys_if_needed(&self) -> Result<(), CustomDictionaryError> {
         let stored: Option<Vec<(String, String)>> = self
             .database
@@ -603,30 +607,34 @@ impl CustomDictionaryStore {
         let Some(stored) = stored else {
             return Ok(());
         };
-        let mut derived_by_roman: HashMap<String, Vec<CustomSearchKey>> = HashMap::new();
-        for (_, roman) in &stored {
-            if derived_by_roman.contains_key(roman) {
-                continue;
-            }
-            if let Some(keys) = (self.derive_search_keys)(roman).filter(|keys| !keys.is_empty()) {
-                derived_by_roman.insert(roman.clone(), keys);
-            }
+        // Derived and written per chunk, so a full dictionary's keys are never
+        // all in memory (the iOS keyboard extension's cap) nor under one write
+        // lock. The stamp goes last: a process killed partway starts over.
+        for chunk in stored.chunks(IMPORT_CHUNK_SIZE) {
+            let rebuilt: Vec<(String, String, Vec<CustomSearchKey>)> = chunk
+                .iter()
+                .filter_map(|(id, roman)| {
+                    let keys = (self.derive_search_keys)(roman).filter(|keys| !keys.is_empty())?;
+                    Some((id.clone(), roman.clone(), keys))
+                })
+                .collect();
+            self.database
+                .perform::<_, CustomDictionaryError>(move |connection| {
+                    immediate_transaction(connection, |connection| {
+                        for (id, roman, keys) in &rebuilt {
+                            // An edit since the snapshot already left current
+                            // keys behind.
+                            if entry_has_roman(connection, id, roman)? {
+                                replace_search_keys(connection, id, keys)?;
+                            }
+                        }
+                        Ok(())
+                    })
+                })?;
         }
         self.database
             .perform::<_, CustomDictionaryError>(move |connection| {
                 immediate_transaction(connection, |connection| {
-                    // Re-read inside the transaction: an edit between the snapshot
-                    // and this write already left current keys behind.
-                    let current: HashMap<String, String> =
-                        entry_romans(connection)?.into_iter().collect();
-                    for (id, roman) in &stored {
-                        if current.get(id) != Some(roman) {
-                            continue;
-                        }
-                        if let Some(keys) = derived_by_roman.get(roman) {
-                            replace_search_keys(connection, id, keys)?;
-                        }
-                    }
                     let version = user_version(connection)?;
                     connection.pragma_update(None, "user_version", version.max(SCHEMA_VERSION))?;
                     mark_taken_over(connection)?;
@@ -656,12 +664,10 @@ impl CustomDictionaryStore {
     /// (`stored_row`) into it — the rows written before the write boundary
     /// normalised: a decomposed CSV import (NFD), a roman saved with tone
     /// digits (`tsui2-ong5-tshut`), a roman-only word saved with its roman
-    /// repeated in the Hanji column (`lán,lán`). No marker: the stamps cannot
-    /// carry one (Android files keep 10 and iOS files 6 whatever this build
-    /// writes, and `application_id` is the takeover), so the scan is the
-    /// gate — a file an older build writes into again heals on the next
-    /// launch, and a file with nothing to fix costs one read that keeps no
-    /// rows. The search keys are derived again from the rewritten roman and
+    /// repeated in the Hanji column (`lán,lán`). No marker: the
+    /// stamp says which derivation the keys came from and `application_id` is
+    /// the takeover, so the scan is the gate — a file with nothing to fix
+    /// costs one read that keeps no rows. The search keys are derived again from the rewritten roman and
     /// replaced with it. Ids and timestamps are kept; two rows that become
     /// identical both stay (a repair never deletes a word). Each rewrite is
     /// conditional on the row still being the one read, so an edit made in
@@ -974,6 +980,18 @@ fn entry_exists(connection: &Connection, id: &str) -> rusqlite::Result<bool> {
         .query_row(
             &format!("SELECT 1 FROM {TABLE_NAME} WHERE id = ? LIMIT 1;"),
             params![id],
+            |_| Ok(()),
+        )
+        .optional()
+        .map(|found| found.is_some())
+}
+
+/// Whether entry `id` is still there with the `roman` a caller read earlier.
+fn entry_has_roman(connection: &Connection, id: &str, roman: &str) -> rusqlite::Result<bool> {
+    connection
+        .query_row(
+            &format!("SELECT 1 FROM {TABLE_NAME} WHERE id = ? AND roman = ? LIMIT 1;"),
+            params![id, roman],
             |_| Ok(()),
         )
         .optional()

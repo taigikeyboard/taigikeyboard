@@ -24,7 +24,11 @@
 //!   those are DIFFERENT phonemes (e/ee, ainn/aunn, am/om)
 //!   that merely share a keycap for space reasons; treating them as
 //!   interchangeable would be cross-phoneme fuzzy matching, a separate
-//!   product decision (Codex pre-impl 2026-08-19 BLOCK).
+//!   product decision (Codex pre-impl 2026-08-19 BLOCK). One narrow
+//!   exception, decided by the maintainer on 2026-12-23: `ㆤ` directly before
+//!   a `ㄫ`-key glyph also reads as TL `eng` `ㄝㄥ` ([`reads_as_tps_eng`]).
+//!   `ㆤ` + a nasal coda spells no other syllable, and `eng` was written
+//!   `ㆤㆭ` before it moved to `ㄝㄥ`.
 //! - NOT `ㆪㆳ` either: that pair is one symbol encoded twice, folded
 //!   before any lookup (`crate::tps::fold_tps_glyph_alias`), not an
 //!   ambiguity to expand.
@@ -97,13 +101,63 @@ pub fn tps_ambiguity_family(glyph: char) -> Option<&'static [TpsFamilyMember]> {
         .find(|family| family.iter().any(|m| m.glyph == glyph))
 }
 
-/// `text` with every family glyph replaced by its family's first member, so
-/// two TPS texts are readings of the same pressed keys exactly when their
-/// folds are equal. Byte offsets carry over (every member is 3 bytes); text
-/// without a family glyph comes back unchanged, romanization included.
+/// TL `eng` as TPS writes it.
+pub const TPS_ENG: &str = "ㄝㄥ";
+
+/// Whether `glyph` followed by `next` can also be read as [`TPS_ENG`]: `ㆤ`
+/// directly before a glyph of the `ㄫ` key (`ㆤㄥ`, `ㆤㆭ`, `ㆤㄫ`). Both
+/// spellings are 6 bytes. The literal `ㆤ` + `ㆭ` of two syllables
+/// (`ê` + `n̂g`) stays a reading beside it.
+pub fn reads_as_tps_eng(glyph: char, next: Option<char>) -> bool {
+    glyph == 'ㆤ' && next.is_some_and(|next| matches!(next, 'ㄫ' | 'ㆭ' | 'ㄥ'))
+}
+
+/// `text` with every pair [`reads_as_tps_eng`] accepts written [`TPS_ENG`], or
+/// `None` when it holds none — the second key of a lookup that matches glyphs
+/// literally (the Dictionary Search page).
+pub fn respell_tps_eng(text: &str) -> Option<String> {
+    if !contains_tps_eng_alias(text) {
+        return None;
+    }
+    let mut chars = text.chars().peekable();
+    let mut respelled = String::with_capacity(text.len());
+    while let Some(c) = chars.next() {
+        if reads_as_tps_eng(c, chars.peek().copied()) {
+            respelled.push_str(TPS_ENG);
+            chars.next();
+        } else {
+            respelled.push(c);
+        }
+    }
+    Some(respelled)
+}
+
+/// Whether `text` holds a glyph pair [`reads_as_tps_eng`] accepts.
+pub fn contains_tps_eng_alias(text: &str) -> bool {
+    glyphs_with_next(text).any(|(glyph, next)| reads_as_tps_eng(glyph, next))
+}
+
+/// Each glyph of `text` with the one after it, which is what
+/// [`reads_as_tps_eng`] judges.
+pub fn glyphs_with_next(text: &str) -> impl Iterator<Item = (char, Option<char>)> + '_ {
+    let nexts = text.chars().skip(1).map(Some).chain(std::iter::once(None));
+    text.chars().zip(nexts)
+}
+
+/// `text` with every family glyph replaced by its family's first member, and
+/// `ㆤ` by `ㄝ` where the pair reads as `eng` ([`reads_as_tps_eng`]), so two
+/// readings of the same pressed keys have equal folds. Byte offsets carry over
+/// (every glyph involved is 3 bytes); text without such a glyph comes back
+/// unchanged, romanization included.
 pub fn fold_tps_ambiguity(text: &str) -> String {
-    text.chars()
-        .map(|c| tps_ambiguity_family(c).map_or(c, |family| family[0].glyph))
+    glyphs_with_next(text)
+        .map(|(glyph, next)| {
+            if reads_as_tps_eng(glyph, next) {
+                'ㄝ'
+            } else {
+                tps_ambiguity_family(glyph).map_or(glyph, |family| family[0].glyph)
+            }
+        })
         .collect()
 }
 
@@ -160,6 +214,31 @@ mod tests {
         assert_ne!(fold_tps_ambiguity("ㄍㄚ"), fold_tps_ambiguity("ㄉㄚ"));
         assert_ne!(fold_tps_ambiguity("ㄒㄧ"), fold_tps_ambiguity("ㄙㄧ"));
         assert_eq!(fold_tps_ambiguity("tl:kau-tài"), "tl:kau-tài");
+    }
+
+    #[test]
+    fn e_before_the_ng_key_folds_onto_eng_and_nowhere_else() {
+        for typed in ["ㄅㆤㄥ", "ㄅㆤㆭ", "ㄅㆤㄫ"] {
+            assert_eq!(
+                fold_tps_ambiguity(typed),
+                fold_tps_ambiguity("ㄅㄝㄥ"),
+                "{typed}"
+            );
+        }
+        assert_ne!(fold_tps_ambiguity("ㄅㆤ"), fold_tps_ambiguity("ㄅㄝ"));
+        assert_ne!(fold_tps_ambiguity("ㄅㆤㆻ"), fold_tps_ambiguity("ㄅㄝㆻ"));
+        // A tone mark between them closes `ㆤ`: two syllables.
+        assert_ne!(fold_tps_ambiguity("ㆤˊㆭˊ"), fold_tps_ambiguity("ㄝˊㆭˊ"));
+    }
+
+    #[test]
+    fn respelling_writes_every_eng_pair_as_eng() {
+        assert_eq!(
+            respell_tps_eng("tps:ㆤㆭˋㄗㆤㄥ˫").as_deref(),
+            Some("tps:ㄝㄥˋㄗㄝㄥ˫")
+        );
+        assert_eq!(respell_tps_eng("tps:ㄍㆤㄍㆭ"), None);
+        assert_eq!(respell_tps_eng("tl:engtseng"), None);
     }
 
     #[test]

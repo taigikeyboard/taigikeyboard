@@ -363,8 +363,18 @@ pub(crate) fn left_anchored_keys_and_restrictions(
     // "single syllable" that fuses across the user's separator (`ㄍㄚ`␣`ㄉ`
     // mid-typing: a barrier-blind recompute reads ㄍㄚㆵ as the longest
     // single and wrongly suppresses the legitimate ㄍㄚ).
-    let single_ends = valid_span_endings_lowered_with_barriers(&lowered, 0, inv, mode, 1, barriers);
+    let mut single_ends =
+        valid_span_endings_lowered_with_barriers(&lowered, 0, inv, mode, 1, barriers);
     let has_phrase_reading = |end: usize| lattice.edges().iter().any(|&(s, e)| e == end && s > 0);
+    // `ㆤ` + the `ㄫ` key is a single syllable only as TL `eng` (§35); typed as
+    // is it is two (`ㆤ|ㆭˊ`). Where the two-syllable reading holds, the span
+    // neither anchors, so `ㆤㆭˊ` still lists 的 and `ㄏㆤㄥ` still lists 火, nor
+    // rescues a shorter prefix (`ㄍㄨㆤㄥ` lists 過, not ku 久 for `ku|eng`).
+    let is_two_syllables_as_typed = |start: usize, end: usize| {
+        phonetics::contains_tps_eng_alias(&lowered[start..end])
+            && lattice.edges().iter().any(|&(s, e)| e == end && s > start)
+    };
+    single_ends.retain(|&end| !is_two_syllables_as_typed(0, end));
     // "Dead" = no lattice path from `end` to the farthest edge end, so a chain
     // that leaves `end` and dies (`sisiunn7`) counts, while a span before a
     // mistyped tail (`tai5gi2` + `boh7`) does not.
@@ -391,7 +401,11 @@ pub(crate) fn left_anchored_keys_and_restrictions(
         matches!(mode, InputMode::Tps)
             && valid_span_endings_lowered_with_barriers(&lowered, end, inv, mode, 1, barriers)
                 .into_iter()
-                .any(|next_end| Some(next_end) > anchor_single_end && !is_closed_dead_end(next_end))
+                .any(|next_end| {
+                    Some(next_end) > anchor_single_end
+                        && !is_closed_dead_end(next_end)
+                        && !is_two_syllables_as_typed(end, next_end)
+                })
     };
 
     let mut out = Vec::with_capacity(lattice.edges().len());
@@ -957,7 +971,27 @@ pub(crate) fn custom_toneless_key(roman: &str, mode: InputMode) -> Option<String
         InputMode::Tps => roman.to_owned(),
         InputMode::Tl | InputMode::Poj | InputMode::English => roman.replace(' ', "-"),
     };
-    let toneless = strip_tones_for_mode(&fused_shadow(&reading, mode), mode);
+    toneless_edge_key_of(&reading, mode)
+}
+
+/// The second TPS edge key of a stored Latin roman that can be read as TL
+/// `eng` / `ek` as well as POJ's (`éng-tsēng`: `ㄝㄥㄗㄝㄥ` beside
+/// [`custom_toneless_key`]'s `ㄧㄥㄐㄧㄥ`), as its search keys are filed
+/// (`phonetics::api::derive_custom_search_keys`). `None` in every other mode
+/// and for a roman with one reading.
+pub(crate) fn tl_literal_toneless_key(roman: &str, mode: InputMode) -> Option<String> {
+    if mode != InputMode::Tps {
+        return None;
+    }
+    let literal = phonetics::api::custom_tl_literal_tps_reading(roman)?;
+    if literal == phonetics::api::custom_tps_reading(roman) {
+        return None;
+    }
+    toneless_edge_key_of(&phonetics::tps_notone_from_tl(&literal), mode)
+}
+
+fn toneless_edge_key_of(reading: &str, mode: InputMode) -> Option<String> {
+    let toneless = strip_tones_for_mode(&fused_shadow(reading, mode), mode);
     if toneless.is_empty() {
         return None;
     }
