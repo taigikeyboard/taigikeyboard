@@ -139,6 +139,13 @@ final class SharedSettings {
     /// layout pick after the update that split the selection (2026-12): `goodTaigi` then stands for all three.
     static let goodTaigiScriptsKey = "goodTaigiScripts"
     static let layoutRevisionKey: SettingsKey<Int> = .int("layoutRevision", default: 0)
+    /// What a layout pick or edit writes that the keyboard draws from. The keyboard observes these for the
+    /// app's writes (`UserDefaultsKeyObserver`), so a pick in the Layout tab reaches one that is already up.
+    static let layoutKeys = [
+        inputModeKey.key, keyboardLayoutTypeKey.key, selectedCustomLayoutIdKey.key, tpsCustomLayoutIdKey.key,
+        "goodTaigi", goodTaigiScriptsKey, goodTaigiLayoutIdKey.key, pojGoodTaigiLayoutIdKey.key, tpsGoodTaigiLayoutIdKey.key,
+        layoutRevisionKey.key,
+    ]
     // Per-script layout memory (`LayoutScriptMemory`): the script the live selection belongs to
     // ("" = the input mode's), and each script's selection while the other one is live ("" = none).
     private static let layoutScriptOwnerKey: SettingsKey<String> = .string("layoutScriptOwner", default: "")

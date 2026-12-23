@@ -157,8 +157,8 @@ extension KeyboardViewController {
     }
 
     /// Re-read settings from App Group UserDefaults.
-    /// @AppStorage didSet doesn't fire for changes from an external process,
-    /// so this is triggered via UserDefaults.didChangeNotification.
+    /// Runs when the keyboard appears and on every settings change `setupSettingsObserver()` sees:
+    /// this process's writes, and the main app's layout picks.
     func syncSettings() {
         // A theme switch can flip the forced appearance; apply it before anything re-renders.
         applyForcedInterfaceStyle()
