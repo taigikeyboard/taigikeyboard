@@ -298,6 +298,38 @@ impl SettingsDocument {
         self.allows_output_both_scripts() && self.bool(&keys::OUTPUT_BOTH_SCRIPTS)
     }
 
+    /// Whether Romanization Auto-Space takes effect: romanization modes only (D5).
+    pub fn allows_auto_space(&self) -> bool {
+        !self.is_typing_tps()
+    }
+
+    /// Effective Romanization Auto-Space as the engine gets it.
+    pub fn effective_auto_space(&self) -> bool {
+        self.allows_auto_space() && self.bool(&keys::IS_AUTO_SPACE_ENABLED)
+    }
+
+    /// Whether Han-Lo Auto-Space may be turned on and take effect: requires
+    /// effective Romanization Auto-Space (D1/D4/D5).
+    pub fn allows_han_lo_auto_space(&self) -> bool {
+        self.effective_auto_space()
+    }
+
+    /// Effective Han-Lo Auto-Space as the engine gets it.
+    pub fn effective_han_lo_auto_space(&self) -> bool {
+        self.allows_han_lo_auto_space() && self.bool(&keys::IS_HAN_LO_AUTO_SPACE_ENABLED)
+    }
+
+    /// Whether Han-Lo In-Word Hyphen may be turned on and take effect:
+    /// requires effective Han-Lo Auto-Space (D1/D4/D5).
+    pub fn allows_han_lo_in_word_hyphen(&self) -> bool {
+        self.effective_han_lo_auto_space()
+    }
+
+    /// Effective Han-Lo In-Word Hyphen as the engine gets it.
+    pub fn effective_han_lo_in_word_hyphen(&self) -> bool {
+        self.allows_han_lo_in_word_hyphen() && self.bool(&keys::IS_HAN_LO_IN_WORD_HYPHEN_ENABLED)
+    }
+
     /// The layout keys are read in: the chosen one, except under TPS, whose
     /// glyphs keep their QWERTY positions. macOS twin: the picker binding
     /// and `TaigiInputController` keyboard override (QWERTY under TPS).
@@ -431,6 +463,9 @@ impl SettingsDocument {
             is_khinsiann_in_hanji_enabled: self.bool(&keys::IS_KHINSIANN_IN_HANJI_ENABLED),
             is_han_lo_mixed_enabled: self.bool(&keys::IS_HAN_LO_MIXED_ENABLED),
             is_output_both_scripts: self.effective_output_both_scripts(),
+            is_auto_space_enabled: self.effective_auto_space(),
+            is_han_lo_auto_space_enabled: self.effective_han_lo_auto_space(),
+            is_han_lo_in_word_hyphen_enabled: self.effective_han_lo_in_word_hyphen(),
         }
     }
 
@@ -1097,6 +1132,9 @@ mod tests {
             is_khinsiann_in_hanji_enabled: true,
             is_han_lo_mixed_enabled: true,
             is_output_both_scripts: true,
+            is_auto_space_enabled: false,
+            is_han_lo_auto_space_enabled: false,
+            is_han_lo_in_word_hyphen_enabled: false,
         };
         assert_eq!(doc.engine_settings(), expected);
         doc.reset_general();

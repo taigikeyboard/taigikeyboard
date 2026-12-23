@@ -12,7 +12,7 @@ use taigi_linux_platform::{open_settings, snapshot, toggle_tps_keyboard, RawKeyE
 
 pub use taigi_desktop_core::session::{
     begin_session, click_from_panel, navigate_from_panel, Emit, EngineState, KeyReply,
-    TextBeforeCaret,
+    SurroundingCursor, TextBeforeCaret,
 };
 
 /// `IBUS_CAP_SURROUNDING_TEXT` (ibus `src/ibustypes.h:124`).
@@ -23,9 +23,10 @@ const CAP_SURROUNDING_TEXT: u32 = 1 << 5;
 /// the swap waits for that report rather than delete blind (#866).
 pub fn set_capabilities(state: &mut EngineState, capabilities: u32) {
     state.can_delete_surrounding = capabilities & CAP_SURROUNDING_TEXT != 0;
-    if state.can_delete_surrounding && state.text_before_caret == TextBeforeCaret::Unreported {
-        state.text_before_caret = TextBeforeCaret::Reported(None);
+    if state.surrounding == SurroundingCursor::Unreported {
+        state.surrounding = SurroundingCursor::Unavailable;
     }
+    state.text_before_caret = state.surrounding.to_text_before_caret();
 }
 
 /// The client's surrounding text — IBus `SetSurroundingText`, Fcitx5
@@ -35,10 +36,11 @@ pub fn set_capabilities(state: &mut EngineState, capabilities: u32) {
 /// (`ibusimcontext.c` `_request_surrounding_text`, `fcitximcontext.cpp`
 /// `fcitx_im_context_filter_keypress`).
 pub fn set_surrounding_text(state: &mut EngineState, text: Option<(&str, usize, usize)>) {
-    state.text_before_caret = match text {
-        Some((text, cursor, anchor)) => TextBeforeCaret::from_surrounding(text, cursor, anchor),
-        None => TextBeforeCaret::Reported(None),
+    state.surrounding = match text {
+        Some((text, cursor, anchor)) => SurroundingCursor::from_surrounding(text, cursor, anchor),
+        None => SurroundingCursor::Unavailable,
     };
+    state.text_before_caret = state.surrounding.to_text_before_caret();
 }
 
 /// A key as the framework hands it — keysym, keycode, modifier mask with

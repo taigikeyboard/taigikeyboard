@@ -650,8 +650,8 @@ mod tests {
 
     /// The swap gate through the Mac's translation: an attaching mark with
     /// Auto-Space on, read as the key writes it — Hanji-first (the default)
-    /// maps `'` to the attaching `、`, Roman-first leaves it; under TPS the
-    /// ⌃ chord's mark (`'` → `、`). Refused without an event or a snapshot.
+    /// maps `'` to the attaching `、`, Roman-first leaves it; under TPS auto-space
+    /// and swaps are exempt (D5). Refused without an event or a snapshot.
     #[test]
     fn the_swap_gate_reads_a_key_under_the_snapshot_it_carries() {
         let auto_space = || boolean(keys::IS_AUTO_SPACE_ENABLED.name, true);
@@ -667,7 +667,7 @@ mod tests {
             key_event("'", 0, None),
             vec![auto_space(), boolean(keys::IS_HANJI_FIRST.name, false)]
         ));
-        assert!(may_swap(
+        assert!(!may_swap(
             key_event("'", CONTROL, None),
             vec![auto_space(), tps()]
         ));
@@ -742,7 +742,7 @@ mod tests {
             false,
             vec![auto_space()]
         ));
-        assert!(may_composing_swallow(
+        assert!(!may_composing_swallow(
             key_event(" ", 0, None),
             false,
             vec![auto_space(), tps()]
@@ -762,7 +762,7 @@ mod tests {
             false,
             vec![auto_space()]
         ));
-        assert!(may_composing_swallow(
+        assert!(!may_composing_swallow(
             key_event("\u{F703}", FUNCTION | NUMERIC_PAD, Some(0xF703)),
             false,
             vec![auto_space(), tps()]
@@ -1018,11 +1018,10 @@ mod tests {
             vec![boolean(keys::IS_AUTO_SPACE_ENABLED.name, false)]
         ));
 
-        // Under TPS, picked symbols bypass the full-width map: `}` attaches
-        // to nothing while `』` itself attaches.
+        // Under TPS, auto-space and swaps are exempt (D5).
         let tps = || text(keys::INPUT_MODE.name, "tps");
         assert!(!symbol_may_swap_under("}", vec![auto_space(), tps()]));
-        assert!(symbol_may_swap_under("』", vec![auto_space(), tps()]));
+        assert!(!symbol_may_swap_under("』", vec![auto_space(), tps()]));
 
         // Annotate in Brackets keeps the swap with Auto-Space off, except
         // under Romanization Only.

@@ -60,6 +60,58 @@ impl TextBeforeCaret {
     }
 }
 
+/// Surrounding 1-character cursor snapshot reported by a shell (IBus / Fcitx5).
+/// Distinguishes BOF/EOF (`Available` with `None` on that side) from an
+/// invalid cursor, selection, or outdated report (`Unavailable`).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum SurroundingCursor {
+    /// The shell does not report surrounding text yet (temporary Phase 2 Web shim).
+    #[default]
+    Unreported,
+    /// Surrounding text is unavailable, outdated, out of bounds, or a selection.
+    Unavailable,
+    /// A collapsed caret with the exact adjacent scalars (BOF/EOF is `None`).
+    Available {
+        before: Option<char>,
+        after: Option<char>,
+    },
+}
+
+impl SurroundingCursor {
+    /// From a client's surrounding text; `cursor` and `anchor` count
+    /// characters, as IBus and Fcitx5 both do.
+    pub fn from_surrounding(text: &str, cursor: usize, anchor: usize) -> Self {
+        if cursor != anchor {
+            return Self::Unavailable;
+        }
+        let len = text.chars().count();
+        if cursor > len {
+            return Self::Unavailable;
+        }
+        let before = cursor
+            .checked_sub(1)
+            .and_then(|index| text.chars().nth(index));
+        let after = text.chars().nth(cursor);
+        Self::Available { before, after }
+    }
+
+    /// A write of ours moved the text: the report waits for the client's next.
+    pub(crate) fn outdate(&mut self) {
+        if matches!(self, Self::Available { .. }) {
+            *self = Self::Unavailable;
+        }
+    }
+
+    /// Projects onto the legacy `TextBeforeCaret` mirror.
+    pub fn to_text_before_caret(self) -> TextBeforeCaret {
+        match self {
+            Self::Unreported => TextBeforeCaret::Unreported,
+            Self::Unavailable => TextBeforeCaret::Reported(None),
+            Self::Available { before, .. } => TextBeforeCaret::Reported(before),
+        }
+    }
+}
+
 /// What one engine object remembers between keys.
 #[derive(Debug)]
 pub struct EngineState {
@@ -86,6 +138,8 @@ pub struct EngineState {
     /// What the client last said precedes the caret, which the swap checks
     /// before it deletes.
     pub text_before_caret: TextBeforeCaret,
+    /// Full 1-character before/after cursor snapshot for the engine auto-space FSM.
+    pub surrounding: SurroundingCursor,
     /// The focused field hides what is typed (IBus content purpose
     /// `PASSWORD` / `PIN`, Fcitx5 `CapabilityFlag::Password`): nothing
     /// composes and nothing is learned there — the Windows
@@ -116,6 +170,7 @@ impl Default for EngineState {
             composing_auto_space: false,
             can_delete_surrounding: false,
             text_before_caret: TextBeforeCaret::default(),
+            surrounding: SurroundingCursor::default(),
             is_password_field: false,
             is_table_shown: false,
             latched_chord: None,

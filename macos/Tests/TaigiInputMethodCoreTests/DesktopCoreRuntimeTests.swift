@@ -133,7 +133,8 @@ final class DesktopCoreRuntimeTests: XCTestCase {
     /// stores, each with the default `SettingsStore` reads when it is absent.
     func testWhitelist_matchesSettingsStoreDefaults() throws {
         let booleans = [
-            Keys.isHanjiFirst, Keys.isAutoSpaceEnabled, Keys.isCandidateWindowEnabled,
+            Keys.isHanjiFirst, Keys.isAutoSpaceEnabled, Keys.isHanLoAutoSpaceEnabled,
+            Keys.isHanLoInWordHyphenEnabled, Keys.isCandidateWindowEnabled,
             Keys.isLiteralRomanCandidateEnabled, Keys.isNasalMarkerUppercaseEnabled,
             Keys.isKhinsiannInHanjiEnabled, Keys.isHanLoMixedEnabled, Keys.isOutputBothScripts,
             Keys.isCustomDictEnabled,

@@ -49,6 +49,8 @@ final class SettingsStoreTests: XCTestCase {
         userDefaults.set(false, forKey: SettingsStore.Keys.isHanjiFirst.name)
         userDefaults.set("en", forKey: SettingsStore.Keys.displayLanguage.name)
         userDefaults.set(true, forKey: SettingsStore.Keys.isAutoSpaceEnabled.name)
+        userDefaults.set(true, forKey: SettingsStore.Keys.isHanLoAutoSpaceEnabled.name)
+        userDefaults.set(true, forKey: SettingsStore.Keys.isHanLoInWordHyphenEnabled.name)
         userDefaults.set(false, forKey: SettingsStore.Keys.isCandidateWindowEnabled.name)
         userDefaults.set(true, forKey: SettingsStore.Keys.isLiteralRomanCandidateEnabled.name)
         userDefaults.set(SyllableSeparator.space.rawValue, forKey: SettingsStore.Keys.syllableSeparator.name)
@@ -69,6 +71,8 @@ final class SettingsStoreTests: XCTestCase {
         XCTAssertNil(userDefaults.object(forKey: SettingsStore.Keys.isHanjiFirst.name), "removed, not written")
         XCTAssertEqual(userDefaults.string(forKey: SettingsStore.Keys.displayLanguage.name), "en", "display language kept")
         XCTAssertEqual(store.isAutoSpaceEnabled, SettingsStore.Keys.isAutoSpaceEnabled.defaultValue)
+        XCTAssertEqual(store.isHanLoAutoSpaceEnabled, SettingsStore.Keys.isHanLoAutoSpaceEnabled.defaultValue)
+        XCTAssertEqual(store.isHanLoInWordHyphenEnabled, SettingsStore.Keys.isHanLoInWordHyphenEnabled.defaultValue)
         XCTAssertEqual(store.isCandidateWindowEnabled, SettingsStore.Keys.isCandidateWindowEnabled.defaultValue)
         for key in [
             SettingsStore.Keys.isLiteralRomanCandidateEnabled,
@@ -76,6 +80,8 @@ final class SettingsStoreTests: XCTestCase {
             SettingsStore.Keys.isKhinsiannInHanjiEnabled,
             SettingsStore.Keys.isOutputBothScripts,
             SettingsStore.Keys.isTpsAutoCorrectEnabled,
+            SettingsStore.Keys.isHanLoAutoSpaceEnabled,
+            SettingsStore.Keys.isHanLoInWordHyphenEnabled,
         ] {
             XCTAssertNil(userDefaults.object(forKey: key.name), "\(key.name) removed, not written")
         }
@@ -175,6 +181,8 @@ final class SettingsStoreTests: XCTestCase {
         XCTAssertFalse(store.isAutoSpaceEnabled)
 
         userDefaults.set(true, forKey: SettingsStore.Keys.isAutoSpaceEnabled.name)
+        userDefaults.set(true, forKey: SettingsStore.Keys.isHanLoAutoSpaceEnabled.name)
+        userDefaults.set(true, forKey: SettingsStore.Keys.isHanLoInWordHyphenEnabled.name)
 
         XCTAssertTrue(store.isAutoSpaceEnabled)
     }

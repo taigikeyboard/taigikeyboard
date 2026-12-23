@@ -76,8 +76,12 @@ pub enum CandidateCommitOutcome {
     /// The whole composition was consumed, written to the document in one
     /// mutation, and the engine returned to Idle. `earns_auto_space` is the
     /// engine's §23 verdict on what the pick wrote (romanization, no
-    /// trailing `-`); the live Auto-Space setting is still the caller's.
-    Finalized { earns_auto_space: bool },
+    /// trailing `-`); `appends_trailing_space` is the engine's full verdict
+    /// after applying switches and `char_after` suppression.
+    Finalized {
+        earns_auto_space: bool,
+        appends_trailing_space: bool,
+    },
 }
 
 impl CandidateCommitOutcome {
@@ -88,6 +92,7 @@ impl CandidateCommitOutcome {
             },
             CommitOutcome::Finalized => Self::Finalized {
                 earns_auto_space: resolution.earns_auto_space,
+                appends_trailing_space: resolution.appends_trailing_space,
             },
             // UNSPECIFIED: an answer without a resolution changed nothing
             // this side can tell.
@@ -123,10 +128,15 @@ mod tests {
         );
     }
 
-    fn resolution(outcome: CommitOutcome, earns_auto_space: bool) -> CommitResolution {
+    fn resolution(
+        outcome: CommitOutcome,
+        earns_auto_space: bool,
+        appends_trailing_space: bool,
+    ) -> CommitResolution {
         CommitResolution {
             outcome: outcome as i32,
             earns_auto_space,
+            appends_trailing_space,
             ..CommitResolution::default()
         }
     }
@@ -135,23 +145,24 @@ mod tests {
     fn outcome_reads_the_engine_resolution() {
         assert_eq!(
             CandidateCommitOutcome::from_resolution(
-                &resolution(CommitOutcome::Finalized, true),
+                &resolution(CommitOutcome::Finalized, true, true),
                 false
             ),
             CandidateCommitOutcome::Finalized {
-                earns_auto_space: true
+                earns_auto_space: true,
+                appends_trailing_space: true,
             }
         );
         assert_eq!(
             CandidateCommitOutcome::from_resolution(
-                &resolution(CommitOutcome::Nailed, false),
+                &resolution(CommitOutcome::Nailed, false, false),
                 true
             ),
             CandidateCommitOutcome::Nailed { refetch: true }
         );
         assert_eq!(
             CandidateCommitOutcome::from_resolution(
-                &resolution(CommitOutcome::Ignored, false),
+                &resolution(CommitOutcome::Ignored, false, false),
                 false
             ),
             CandidateCommitOutcome::Ignored

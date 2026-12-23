@@ -244,7 +244,9 @@ impl Rig {
     /// The engine's auto-space verdict on a commit that must finalize.
     fn commit_verdict(&mut self, candidate: &ContinuousCandidate, script: CandidateScript) -> bool {
         match self.commit(candidate, script).0 {
-            CandidateCommitOutcome::Finalized { earns_auto_space } => earns_auto_space,
+            CandidateCommitOutcome::Finalized {
+                earns_auto_space, ..
+            } => earns_auto_space,
             other => panic!("expected a final commit, got {other:?}"),
         }
     }
@@ -676,7 +678,8 @@ fn commit_candidate_consuming_the_whole_buffer_writes_the_document_and_ends() {
     assert_eq!(
         outcome,
         CandidateCommitOutcome::Finalized {
-            earns_auto_space: false
+            earns_auto_space: false,
+            appends_trailing_space: false,
         }
     );
     assert_eq!(
@@ -700,7 +703,8 @@ fn commit_candidate_roman_output_writes_the_romanization_and_alternate_writes_th
     assert_eq!(
         outcome,
         CandidateCommitOutcome::Finalized {
-            earns_auto_space: true
+            earns_auto_space: true,
+            appends_trailing_space: false,
         }
     );
     assert_eq!(committed.as_deref(), Some("tâi-gí"));
@@ -711,7 +715,8 @@ fn commit_candidate_roman_output_writes_the_romanization_and_alternate_writes_th
     assert_eq!(
         outcome,
         CandidateCommitOutcome::Finalized {
-            earns_auto_space: false
+            earns_auto_space: false,
+            appends_trailing_space: false,
         }
     );
     assert_eq!(
@@ -837,7 +842,8 @@ fn enter_on_a_fresh_bar_commits_the_typed_literal_in_either_mode() {
         assert_eq!(
             outcome,
             CandidateCommitOutcome::Finalized {
-                earns_auto_space: true
+                earns_auto_space: true,
+                appends_trailing_space: false,
             },
             "swapped={swapped}"
         );
@@ -869,7 +875,8 @@ fn enter_on_a_fresh_bar_commits_the_dictionary_word_when_the_literal_row_is_off(
     assert_eq!(
         outcome,
         CandidateCommitOutcome::Finalized {
-            earns_auto_space: false
+            earns_auto_space: false,
+            appends_trailing_space: false,
         }
     );
     assert_eq!(committed.as_deref(), candidates[0].hanji.as_deref());
@@ -894,7 +901,8 @@ fn alternate_on_a_single_script_candidate_commits_its_one_script() {
     assert_eq!(
         outcome,
         CandidateCommitOutcome::Finalized {
-            earns_auto_space: true
+            earns_auto_space: true,
+            appends_trailing_space: false,
         }
     );
     assert_eq!(committed.as_deref(), Some(literal.roman.as_str()));

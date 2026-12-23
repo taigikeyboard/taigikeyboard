@@ -38,11 +38,6 @@ pub trait IntentSurface: ComposingEffectExecutor {
     /// picked symbol, the auto space).
     fn insert_external(&mut self, text: &str);
 
-    /// Absorbs an idle bare Space when an auto-inserted space is armed right
-    /// before the caret (`guá ` + `Space` → `guá `, emitting nothing). `false`
-    /// when no auto space is armed for this key, or the document check refuses.
-    fn swallow_preceding_space(&mut self) -> bool;
-
     /// Replaces the space the last commit left with `replacement` (the
     /// swap, `guá ` + `，` → `guá，`). `false` when no swap is armed for
     /// this key, or the document cannot take it.
@@ -152,13 +147,11 @@ pub fn perform_intent(
             // The preedit as rendered, whichever script the candidate list
             // led with: the romanization as typed under TL and POJ, the
             // Hanji conversion as shown under TPS.
-            let earns_auto_space = manager
+            let appends_trailing_space = manager
                 .commit_composition(surface)
-                .is_some_and(|commit| commit.earns_auto_space);
+                .is_some_and(|commit| commit.appends_trailing_space);
             close_list(list, surface);
-            // The preedit is not a bracket unit: plain Auto-Space.
-            let is_auto_space_enabled = settings.bool(&keys::IS_AUTO_SPACE_ENABLED);
-            append_auto_space(is_auto_space_enabled, earns_auto_space, surface);
+            append_auto_space(appends_trailing_space, surface);
             true
         }
         ComposingKeyIntent::CommitAsTyped => {
@@ -181,7 +174,7 @@ pub fn perform_intent(
             match manager.confirm_composition_then_insert(
                 candidate,
                 &document_text,
-                settings.bool(&keys::IS_AUTO_SPACE_ENABLED),
+                settings.effective_auto_space(),
                 spaces_candidate_commits(settings),
                 surface,
             ) {
@@ -201,7 +194,8 @@ pub fn perform_intent(
             true
         }
         ComposingKeyIntent::CommitThenPassThrough => {
-            manager.commit_composition(surface);
+            surface.disarm_composing_swallow();
+            manager.commit_composition_lifecycle(surface);
             close_list(list, surface);
             false
         }
@@ -211,14 +205,26 @@ pub fn perform_intent(
             else {
                 return false;
             };
-            if is_bare_space(snapshot, &typed) && swallow_auto_space(settings, surface) {
-                return true;
+            if is_bare_space(snapshot, &typed) {
+                if manager
+                    .resolve_idle_key(" ", true, false, surface)
+                    .is_some_and(|res| {
+                        res.action()
+                            == engine::IdleAutoSpaceAction::IdleAutoSpaceSwallowPrecedingSpaceOnly
+                    })
+                {
+                    return true;
+                }
+                if !snapshot.is_remapped {
+                    manager.note_character_typed_outside_composition(&typed);
+                    return false;
+                }
             }
             let punctuation = document_punctuation(settings, &typed);
             // The swap attaches what the key writes: the mark follows the
             // output's width, not the script of the word before the caret.
             let swapping = punctuation.as_deref().unwrap_or(&typed);
-            if swap_auto_space(swapping, settings, manager, surface) {
+            if resolve_and_swap_idle(swapping, manager, surface) {
                 return true;
             }
             // Text this input method writes itself: punctuation the client
@@ -228,9 +234,11 @@ pub fn perform_intent(
             let written = punctuation.or_else(|| snapshot.is_remapped.then(|| typed.clone()));
             if let Some(text) = written {
                 surface.insert_external(&text);
+                manager.record_external_commit(&text);
                 manager.note_character_typed_outside_composition(&text);
                 return true;
             }
+            manager.record_external_commit(&typed);
             manager.note_character_typed_outside_composition(&typed);
             false
         }
@@ -300,7 +308,7 @@ fn commit_composition_left_by_mode_change(
         return false;
     }
     surface.disarm_composing_swallow();
-    manager.commit_composition(surface);
+    manager.commit_composition_lifecycle(surface);
     close_list(list, surface);
     true
 }
@@ -311,12 +319,13 @@ fn commit_composition_left_by_mode_change(
 /// auto space a commit left, as a typed one would.
 pub fn insert_symbol(
     symbol: &str,
-    settings: &SettingsDocument,
+    _settings: &SettingsDocument,
     manager: &mut ComposingManager,
     surface: &mut impl IntentSurface,
 ) {
-    if !swap_auto_space(symbol, settings, manager, surface) {
+    if !resolve_and_swap_idle(symbol, manager, surface) {
         surface.insert_external(symbol);
+        manager.record_external_commit(symbol);
         manager.note_character_typed_outside_composition(symbol);
     }
 }
@@ -528,13 +537,12 @@ fn commit_candidate(
     let outcome = manager.commit_candidate(candidate, script, surface);
     log::debug!("candidate.commit {outcome:?}");
     match outcome {
-        CandidateCommitOutcome::Finalized { earns_auto_space } => {
+        CandidateCommitOutcome::Finalized {
+            appends_trailing_space,
+            ..
+        } => {
             close_list(list, surface);
-            append_auto_space(
-                spaces_candidate_commits(settings),
-                earns_auto_space,
-                surface,
-            );
+            append_auto_space(appends_trailing_space, surface);
         }
         CandidateCommitOutcome::Nailed { refetch: false } => close_list(list, surface),
         CandidateCommitOutcome::Nailed { refetch: true }
@@ -547,53 +555,38 @@ fn is_bare_space(snapshot: &KeyEventSnapshot, typed: &str) -> bool {
     typed == " " && snapshot.modifiers.is_empty()
 }
 
-fn swallow_auto_space(settings: &SettingsDocument, surface: &mut impl IntentSurface) -> bool {
-    spaces_candidate_commits(settings) && surface.swallow_preceding_space()
-}
-
-/// The swap for `text` about to be written outside a composition. The arm's
-/// EXISTENCE is the verdict — it is only ever set after a commit that wrote
-/// romanization earned its space — so only the switch
-/// (`spaces_candidate_commits`) is re-read live here. A half-width mark moves
-/// the space after itself and re-arms the swap (`?!` chains); a full-width
-/// mark takes the space's place and arms nothing. Either way the engine
-/// hears about the character as the end of a context.
-fn swap_auto_space(
+/// Asks the engine whether `text` written outside a composition swaps with an
+/// armed auto space and executes the verdict against `surface`.
+fn resolve_and_swap_idle(
     text: &str,
-    settings: &SettingsDocument,
     manager: &mut ComposingManager,
     surface: &mut impl IntentSurface,
 ) -> bool {
-    if !spaces_candidate_commits(settings) || !engine::is_attaching_punctuation(text) {
+    let Some(res) = manager.resolve_idle_key(text, false, false, surface) else {
+        return false;
+    };
+    if res.action() != engine::IdleAutoSpaceAction::IdleAutoSpaceSwapPrecedingSpaceWithText {
         return false;
     }
-    let is_spaced = engine::is_spaced_punctuation(text);
-    let replacement = if is_spaced {
-        format!("{text} ")
-    } else {
-        text.to_owned()
-    };
-    if !surface.swap_preceding_space(&replacement) {
+    if !surface.swap_preceding_space(&res.replacement_text) {
         return false;
     }
     manager.note_character_typed_outside_composition(text);
-    if is_spaced {
+    if matches!(
+        res.next_arm(),
+        engine::AutoSpaceArmKind::AutoSpaceArmRomanSpace
+            | engine::AutoSpaceArmKind::AutoSpaceArmBracketSpace
+    ) {
         surface.arm_swap();
     }
     true
 }
 
-/// The trailing auto space after an explicit commit that earned one (it
-/// wrote romanization with no trailing `-`), and the swap armed on it — with
-/// the commit's switch on (Auto-Space for the preedit,
-/// `spaces_candidate_commits` for a candidate), and not once a write of this
-/// key has failed. Lifecycle commits never come here.
-fn append_auto_space(
-    is_spacing_enabled: bool,
-    earns_auto_space: bool,
-    surface: &mut impl IntentSurface,
-) {
-    if !policies::is_gate_active(is_spacing_enabled, earns_auto_space) {
+/// The trailing auto space after an explicit commit that the engine marked
+/// `appends_trailing_space`, and the swap armed on it when no write of this
+/// key failed. Lifecycle commits never come here.
+fn append_auto_space(appends_trailing_space: bool, surface: &mut impl IntentSurface) {
+    if !appends_trailing_space {
         return;
     }
     surface.insert_external(" ");
@@ -603,10 +596,10 @@ fn append_auto_space(
 }
 
 /// The switch a candidate commit and the swap read (`policies::spaces_candidate_commits`):
-/// Auto-Space, or effective Annotate in Brackets.
+/// effective Romanization Auto-Space, or effective Annotate in Brackets (both TPS-exempt).
 pub fn spaces_candidate_commits(settings: &SettingsDocument) -> bool {
     policies::spaces_candidate_commits(
-        settings.bool(&keys::IS_AUTO_SPACE_ENABLED),
+        settings.effective_auto_space(),
         settings.effective_output_both_scripts(),
     )
 }

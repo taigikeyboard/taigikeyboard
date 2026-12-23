@@ -86,6 +86,12 @@ def settings_document(settings: dict) -> dict:
     auto_space = settings.get("auto_space")
     if auto_space is not None:
         values["autoSpaceEnabled"] = auto_space
+    han_lo_auto_space = settings.get("han_lo_auto_space")
+    if han_lo_auto_space is not None:
+        values["hanLoAutoSpaceEnabled"] = han_lo_auto_space
+    han_lo_in_word_hyphen = settings.get("han_lo_in_word_hyphen")
+    if han_lo_in_word_hyphen is not None:
+        values["hanLoInWordHyphenEnabled"] = han_lo_in_word_hyphen
     return {"revision": 1, "values": values}
 
 
