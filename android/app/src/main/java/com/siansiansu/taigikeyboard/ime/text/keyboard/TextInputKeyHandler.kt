@@ -949,8 +949,8 @@ internal fun lastGrapheme(text: String): String = text.takeLast(lastGraphemeLeng
 
 /**
  * Whether the key [code] / [label] writes nothing and moves no caret — shift, the
- * layout-page and emoji-page keys, and the TPS ↻ key (it edits only the
- * composition) — so the auto-space arm outlives it.
+ * layout-page and emoji-page keys, the `文/A` script-swap key, and the TPS ↻ key
+ * (it edits only the composition) — so the auto-space arm outlives it.
  * `VIEW_NUMERIC_ADVANCED` is left out: under full width it writes `、`.
  * CROSS-PLATFORM INVARIANT — mirrors iOS `ActionHandler.keepsAutoSpaceArm`.
  */
@@ -961,6 +961,7 @@ internal fun keepsAutoSpaceArm(
     label == CustomLayout.CYCLE_KEY ||
         when (code) {
             KeyCode.SHIFT,
+            KeyCode.TRANSLATE,
             KeyCode.VIEW_CHARACTERS,
             KeyCode.VIEW_NUMERIC,
             KeyCode.VIEW_PHONE,

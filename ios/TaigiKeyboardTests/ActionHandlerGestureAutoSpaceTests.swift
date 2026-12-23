@@ -18,6 +18,8 @@ final class ActionHandlerGestureAutoSpaceTests: XCTestCase {
     private var savedHanLoAutoSpace: Bool!
     private var savedHanLoInWordHyphen: Bool!
     private var savedStoredOutputBothScripts: Bool!
+    private var savedStoredIsHanjiFirst: Bool!
+    private var savedKeyboardLayoutType: KeyboardLayoutType!
     private var savedSyllableSeparator: SyllableSeparator!
     private var savedCandidateDisplayMode: CandidateDisplayMode!
     private var savedAutoCap: Bool!
@@ -30,6 +32,8 @@ final class ActionHandlerGestureAutoSpaceTests: XCTestCase {
         savedHanLoAutoSpace = settings.isHanLoAutoSpaceEnabled
         savedHanLoInWordHyphen = settings.isHanLoInWordHyphenEnabled
         savedStoredOutputBothScripts = settings.storedIsOutputBothScripts
+        savedStoredIsHanjiFirst = settings.storedIsHanjiFirst
+        savedKeyboardLayoutType = settings.keyboardLayoutType
         savedSyllableSeparator = settings.syllableSeparator
         savedCandidateDisplayMode = settings.candidateDisplayMode
 
@@ -74,8 +78,10 @@ final class ActionHandlerGestureAutoSpaceTests: XCTestCase {
         settings.isHanLoAutoSpaceEnabled = savedHanLoAutoSpace
         settings.isHanLoInWordHyphenEnabled = savedHanLoInWordHyphen
         settings.storedIsOutputBothScripts = savedStoredOutputBothScripts
+        settings.storedIsHanjiFirst = savedStoredIsHanjiFirst
         settings.syllableSeparator = savedSyllableSeparator
         settings.candidateDisplayMode = savedCandidateDisplayMode
+        settings.keyboardLayoutType = savedKeyboardLayoutType
         handler = nil
         proxy = nil
         controller = nil
@@ -134,6 +140,36 @@ final class ActionHandlerGestureAutoSpaceTests: XCTestCase {
         typeWordAndReturn("--ah")
         handler.hostText.flushDeferredWrite()
         XCTAssertEqual(proxy.fullDocument, "hoo--ah ", "leading-hyphen swallow must survive .press/.end during composition")
+    }
+
+    func testGestureSequence_translateToggle_preservesAutoSpaceArmAcrossPressReleaseEnd() {
+        let settings = SharedSettings.shared
+        settings.candidateDisplayMode = .sideBySide
+        settings.storedIsHanjiFirst = false
+
+        typeWordAndReturn("gua")
+        XCTAssertEqual(proxy.fullDocument, "gua ")
+        XCTAssertTrue(handler.engineSpaceArmed)
+
+        tap(.custom(named: "translate"))
+        XCTAssertTrue(settings.storedIsHanjiFirst)
+        XCTAssertTrue(handler.engineSpaceArmed, "文/A script-swap key must retain the auto-space arm")
+
+        tap(.character("，"))
+        XCTAssertEqual(proxy.fullDocument, "gua，", "attaching punctuation must swap after 文/A")
+
+        proxy.reset()
+        handler.clearSpaceMarks()
+        typeWordAndReturn("gua")
+        XCTAssertEqual(proxy.fullDocument, "gua ")
+
+        tap(.custom(named: "translate"))
+        XCTAssertFalse(settings.storedIsHanjiFirst)
+        XCTAssertTrue(handler.engineSpaceArmed, "文/A script-swap key must retain the auto-space arm")
+
+        tap(.space)
+        XCTAssertEqual(proxy.fullDocument, "gua ", "first idle Space must be swallowed after 文/A")
+        XCTAssertFalse(handler.engineSpaceArmed)
     }
 }
 

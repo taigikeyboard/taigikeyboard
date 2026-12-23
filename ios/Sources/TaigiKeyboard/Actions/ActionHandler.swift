@@ -402,11 +402,12 @@ public class ActionHandler: StandardKeyboardActionHandler {
     }
 
     /// Whether `action` writes nothing and moves no caret — shift, the layout-page keys (emoji page
-    /// included) and the TPS ↻ key (it edits only the composition) — so the auto-space arm outlives it.
+    /// included), the `文/A` script-swap key and the TPS ↻ key (it edits only the composition) — so
+    /// the auto-space arm outlives it.
     /// CROSS-PLATFORM INVARIANT — mirrors Android `keepsAutoSpaceArm`.
     static func keepsAutoSpaceArm(_ action: KeyboardAction) -> Bool {
         switch action {
-        case .shift, .keyboardType: true
+        case .shift, .keyboardType, .custom("translate"): true
         case let .character(char): char == CustomLayout.cycleKey
         default: false
         }
