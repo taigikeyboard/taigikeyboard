@@ -328,22 +328,22 @@
     },
     "hanLoAutoSpace": {
       "comment": "Toggle label: automatically insert a space at Hanji–romanization boundaries.",
-      "scope": { "platforms": ["macos", "windows", "linux"], "surfaces": ["host"] },
+      "scope": { "platforms": ["macos", "windows", "linux", "web"], "surfaces": ["host"] },
       "values": { "hanji": "漢羅自動空白", "tailo": "Hàn-Lô tsū-tōng khàng-pe̍h", "poj": "Hàn-Lô chū-tōng khàng-pe̍h", "en": "Han-Lo Auto-Space", "ja": "漢羅自動スペース" }
     },
     "hanLoAutoSpaceInfo": {
       "comment": "Secondary caption for the Han-Lo Auto-Space toggle.",
-      "scope": { "platforms": ["macos", "windows", "linux"], "surfaces": ["host"] },
+      "scope": { "platforms": ["macos", "windows", "linux", "web"], "surfaces": ["host"] },
       "values": { "hanji": "漢字佮羅馬字之間自動加空格，像我 guá、啥 mih。", "tailo": "Hàn-jī kah lô-má-jī tsi-kan tsū-tōng ka khang-keh, tshiūnn 我 guá、啥 mih.", "poj": "Hàn-jī kah lô-má-jī chi-kan chū-tōng ka khang-keh, chhiūⁿ 我 guá、啥 mih.", "en": "Automatically adds a space between Hanji and romanization, e.g. 我 guá, 啥 mih.", "ja": "漢字とローマ字の間に自動でスペースを入れます（例：我 guá、啥 mih）。" }
     },
     "hanLoInWordHyphen": {
       "comment": "Toggle label: join in-word Hanji–romanization boundaries using Syllable Separator.",
-      "scope": { "platforms": ["macos", "windows", "linux"], "surfaces": ["host"] },
+      "scope": { "platforms": ["macos", "windows", "linux", "web"], "surfaces": ["host"] },
       "values": { "hanji": "漢羅詞中連字符", "tailo": "Hàn-Lô sû-tiong liân-jī-hû", "poj": "Hàn-Lô sû-tiong liân-jī-hû", "en": "Han-Lo In-Word Hyphen", "ja": "漢羅語中ハイフン" }
     },
     "hanLoInWordHyphenInfo": {
       "comment": "Secondary caption for the Han-Lo In-Word Hyphen toggle.",
-      "scope": { "platforms": ["macos", "windows", "linux"], "surfaces": ["host"] },
+      "scope": { "platforms": ["macos", "windows", "linux", "web"], "surfaces": ["host"] },
       "values": { "hanji": "詞內的漢羅交界照音節分隔連接，像啥-mih。", "tailo": "Sû-lāi ê Hàn-Lô kau-kài tsiàu im-tsiat hun-keh liân-tsiap, tshiūnn 啥-mih.", "poj": "Sû-lāi ê Hàn-Lô kau-kài chiàu im-chiat hun-keh liân-chiap, chhiūⁿ 啥-mih.", "en": "Joins in-word Hanji–romanization boundaries using Syllable Separator, e.g. 啥-mih.", "ja": "語中の漢字とローマ字の境界を音節の区切りでつなぎます（例：啥-mih）。" }
     },
     "keyboardSectionTitle": {

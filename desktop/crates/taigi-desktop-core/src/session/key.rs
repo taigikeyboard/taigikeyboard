@@ -319,7 +319,7 @@ pub fn commit_composition(
     state: &mut EngineState,
 ) -> Vec<Emit> {
     let mut recorder = Recorder::new(state.can_delete_surrounding, state.text_before_caret)
-        .with_surrounding(state.surrounding);
+        .with_surrounding(state.surrounding.clone());
     if is_composing(runtime, token) {
         let mut coordinator = runtime.lock_coordinator();
         if let Some(manager) = coordinator.manager(token) {
@@ -666,7 +666,7 @@ fn run_key(
     let was_composing = manager.is_composing();
     let mut surface = KeySurface {
         recorder: Recorder::new(state.can_delete_surrounding, state.text_before_caret)
-            .with_surrounding(state.surrounding),
+            .with_surrounding(state.surrounding.clone()),
         is_swap_armed,
         is_composing_swallow_armed: was_composing
             && was_composing_armed

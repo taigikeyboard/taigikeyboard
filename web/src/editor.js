@@ -10,6 +10,11 @@ import {
   serialize,
 } from "./markdown.js";
 import {
+  scalarAfter,
+  takeClusterBefore,
+  UNAVAILABLE_CURSOR,
+} from "./surface.js";
+import {
   $createHeadingNode,
   $createLineBreakNode,
   $createLinkNode,
@@ -56,6 +61,7 @@ import {
   registerRichText,
 } from "./vendor/lexical.js";
 
+/** @typedef {import("../types/shared.d.ts").HostCursor} HostCursor */
 /** @typedef {import("../types/shared.d.ts").RunSpan} RunSpan */
 /** @typedef {import("../types/shared.d.ts").MarkdownBlock} MarkdownBlock */
 /** @typedef {import("lexical").BaseSelection} BaseSelection */
@@ -279,6 +285,110 @@ function $textBefore(node, parent) {
     current = current.getLastChild();
   }
   return current;
+}
+
+/**
+ * The first text node at or after `node`, inside an inline element (a link)
+ * or out of one, without crossing block boundaries.
+ *
+ * @param {LexicalNode | null} node
+ * @param {ElementNode | null} parent
+ * @returns {LexicalNode | null}
+ */
+function $textAfter(node, parent) {
+  let current = node;
+  let holder = parent;
+  while (current === null && holder !== null && holder.isInline()) {
+    current = holder.getNextSibling();
+    holder = holder.getParent();
+  }
+  while ($isElementNode(current) && current.isInline()) {
+    current = current.getFirstChild();
+  }
+  return current;
+}
+
+/**
+ * The base+combining cluster immediately before and the single scalar
+ * immediately after a collapsed caret within the same block.
+ *
+ * @returns {HostCursor}
+ */
+function $cursorContext() {
+  const selection = $getSelection();
+  if (!$isRangeSelection(selection) || !selection.isCollapsed()) {
+    return UNAVAILABLE_CURSOR;
+  }
+  const anchorNode = selection.anchor.getNode();
+  const anchorOffset = selection.anchor.offset;
+
+  let charBefore = "";
+  /** @type {LexicalNode | null} */
+  let beforeNode = anchorNode;
+  let beforeOffset = anchorOffset;
+  if ($isElementNode(beforeNode)) {
+    beforeNode = $textBefore(
+      beforeNode.getChildAtIndex(beforeOffset - 1),
+      beforeNode,
+    );
+    beforeOffset = $isTextNode(beforeNode)
+      ? beforeNode.getTextContentSize()
+      : 0;
+  }
+  while (beforeNode !== null) {
+    if ($isTextNode(beforeNode)) {
+      const step = takeClusterBefore(
+        beforeNode.getTextContent(),
+        beforeOffset,
+        charBefore,
+      );
+      charBefore = step.text;
+      if (step.done) {
+        break;
+      }
+    } else if ($isLineBreakNode(beforeNode)) {
+      if (charBefore === "") {
+        charBefore = "\n";
+      }
+      break;
+    } else {
+      break;
+    }
+    beforeNode = $textBefore(
+      beforeNode.getPreviousSibling(),
+      beforeNode.getParent(),
+    );
+    beforeOffset = $isTextNode(beforeNode)
+      ? beforeNode.getTextContentSize()
+      : 0;
+  }
+
+  let charAfter = "";
+  /** @type {LexicalNode | null} */
+  let afterNode = anchorNode;
+  let afterOffset = anchorOffset;
+  if ($isElementNode(afterNode)) {
+    afterNode = $textAfter(afterNode.getChildAtIndex(afterOffset), afterNode);
+    afterOffset = 0;
+  }
+  while (afterNode !== null) {
+    if ($isTextNode(afterNode)) {
+      const next = scalarAfter(afterNode.getTextContent(), afterOffset);
+      if (next !== "") {
+        charAfter = next;
+        break;
+      }
+    } else if ($isLineBreakNode(afterNode)) {
+      charAfter = "\n";
+      break;
+    } else {
+      break;
+    }
+    afterNode = $textAfter(afterNode.getNextSibling(), afterNode.getParent());
+    afterOffset = 0;
+  }
+
+  return { available: true, charBefore, charAfter };
 }
 
 /**
@@ -721,6 +831,16 @@ export class Editor {
    */
   deleteBefore(count) {
     this.#write(() => $deleteBefore(count));
+  }
+
+  /**
+   * The base+combining cluster before and single scalar after a collapsed
+   * caret, or `UNAVAILABLE_CURSOR` when no collapsed range selection exists.
+   *
+   * @returns {HostCursor}
+   */
+  cursorContext() {
+    return this.#lexical.getEditorState().read($cursorContext);
   }
 
   /**

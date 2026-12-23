@@ -203,8 +203,12 @@ pub fn perform_intent(
             true
         }
         ComposingKeyIntent::CommitThenPassThrough => {
-            surface.disarm_composing_swallow();
-            manager.commit_composition_lifecycle(surface);
+            manager.commit_composition(surface);
+            // The key itself passes through to the host (Enter, Tab, Arrow,
+            // host shortcut), so no trailing auto space is appended and any
+            // engine arm left by the commit (`RomanSpace` / `BareHanji`)
+            // cannot outlive the host action.
+            manager.disarm_auto_space();
             close_list(list, surface);
             false
         }

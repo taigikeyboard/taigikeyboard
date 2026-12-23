@@ -137,7 +137,7 @@ The text is a Lexical editor (maintainer 2026-11-10: formatting that shows, as i
 | Any `pointerdown` on the page | Also `session.caretMoved()`, so a Shift-click on a control with no caret is not a tap |
 | Editor `scroll` or resize | Re-anchor the panel at the caret |
 
-The `caretMoved` row prevents real text loss. The auto-space swap deletes the character before the caret without looking at it (`Emit::DeleteSurrounding { offset: -1, count: 1 }`, `session/executor.rs`). Its armed state clears only on the next key or at session end, so click elsewhere, type `.`, and a real character goes.
+The `caretMoved` row prevents real text loss. The auto-space swap emits `Emit::DeleteSurrounding { offset: -1, count: 1 }` (`session/executor.rs`), gated by `HostCursorContext` verification (`char_before == " "`) as well as disarming on foreign caret/text changes (`caretMoved`).
 
 `EditContext` is left out: MDN lists it as limited availability and experimental.
 

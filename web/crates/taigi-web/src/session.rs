@@ -14,7 +14,7 @@ use taigi_desktop_core::runtime::{DesktopRuntime, RuntimeParts};
 use taigi_desktop_core::session::{
     begin_session, click_from_panel, commit_composition, end_session, navigate_from_panel,
     process_key, refresh_composition, toggle_language_mode, tps_keyboard_press, tps_shift_tap,
-    Emit, EngineState, ListSelection,
+    Emit, EngineState, ListSelection, SurroundingCursor, TextBeforeCaret,
 };
 use taigi_desktop_core::settings::{InputMode, SettingsProvider};
 
@@ -72,6 +72,8 @@ impl WebSession {
             state: EngineState {
                 // The page can reach the character before the caret.
                 can_delete_surrounding: true,
+                text_before_caret: TextBeforeCaret::Reported(None),
+                surrounding: SurroundingCursor::Unavailable,
                 list_layout: Some(Arc::new(PageListLayout::new(ruler))),
                 // The page's card, apart from the list (`telex_guide.js`).
                 draws_telex_guide: true,
@@ -324,11 +326,13 @@ impl WebSession {
     /// engine drops its copy without a commit.
     pub(crate) fn end_session(&mut self) -> String {
         let emits = end_session(&self.runtime, CONTEXT, &mut self.state);
+        self.clear_host_cursor();
         self.reply(true, &emits, None)
     }
 
     /// A text field gained focus: the guide a mode keeps on screen comes back.
     pub(crate) fn begin_session(&mut self) -> String {
+        self.clear_host_cursor();
         let emits = begin_session(&self.runtime, &mut self.state);
         self.reply(true, &emits, None)
     }
@@ -347,13 +351,40 @@ impl WebSession {
         self.reply(true, &emits, None)
     }
 
+    fn clear_host_cursor(&mut self) {
+        self.state.surrounding = SurroundingCursor::Unavailable;
+        self.state.text_before_caret = TextBeforeCaret::Reported(None);
+    }
+
+    /// Updates the host cursor snapshot immediately before dispatching a key event.
+    pub(crate) fn set_host_cursor(
+        &mut self,
+        available: bool,
+        char_before: &str,
+        char_after: &str,
+        can_delete_surrounding: bool,
+    ) {
+        self.state.can_delete_surrounding = can_delete_surrounding;
+        self.state.surrounding = if available {
+            SurroundingCursor::from_cursor(char_before, char_after)
+        } else {
+            SurroundingCursor::Unavailable
+        };
+        self.state.text_before_caret = self.state.surrounding.to_text_before_caret();
+    }
+
+    /// Clears armed auto-space state and cached cursor context without clearing
+    /// Shift-tap tracking (for caret jumps, field resets, or focus switches).
+    pub(crate) fn disarm_auto_space(&mut self) {
+        taigi_desktop_core::session::disarm_auto_space(&self.runtime, CONTEXT, &mut self.state);
+        self.clear_host_cursor();
+    }
     /// The caret or the text moved by anything but this page's own write, or
     /// a pointer went down. The auto-space swap deletes the character before
     /// the caret unseen, so the arm cannot outlive the caret it was set at. A
     /// Shift-click is a click, not a tap.
     pub(crate) fn caret_moved(&mut self) {
-        // temporary, remove after Phase 3 (#1429): Web moves to full host_cursor reporting.
-        taigi_desktop_core::session::disarm_auto_space(&self.runtime, CONTEXT, &mut self.state);
+        self.disarm_auto_space();
         self.shift_tap.clear();
     }
 
@@ -1019,6 +1050,7 @@ mod tests {
         let committed_first = parsed(session.key_down(&shift_enter));
         assert!(emit_types(&committed_first).contains(&"commit"));
         assert!(session.state.armed_auto_space);
+        session.set_host_cursor(true, " ", "", true);
 
         for (k, code) in [("-", "Minus"), ("-", "Minus"), ("a", "KeyA"), ("h", "KeyH")] {
             session.key_down(&press(k, code));
@@ -1034,6 +1066,7 @@ mod tests {
         assert_eq!(raw_commit["emits"][1]["count"], 1);
         assert!(session.state.armed_auto_space);
         assert!(!session.state.composing_auto_space);
+        session.set_host_cursor(true, " ", "", true);
 
         // Mid-composition punctuation under Hanji-first (`--ah` + `.` → `--ah。`) swallows
         // preceding auto space without leaving a trailing space. Under Roman-first, `.` leaves `. `
@@ -1057,6 +1090,7 @@ mod tests {
         session.key_down(&press("a", "KeyA"));
         session.key_down(&shift_enter);
         assert!(session.state.armed_auto_space);
+        session.set_host_cursor(true, " ", "", true);
         for (k, code) in [("-", "Minus"), ("-", "Minus"), ("a", "KeyA"), ("h", "KeyH")] {
             session.key_down(&press(k, code));
         }
@@ -1119,6 +1153,7 @@ mod tests {
             session.key_down(&press("i", "KeyI"));
             let _ = session.key_down(&shift_enter);
             assert!(session.state.armed_auto_space);
+            session.set_host_cursor(true, " ", "", true);
         };
 
         arm_roman_space(&mut session);
@@ -1450,7 +1485,6 @@ mod tests {
             assert_eq!(reply["handled"], true);
         }
     }
-
     fn shift_tap_side(session: &mut WebSession, code: &str) -> Value {
         let shift = BrowserKey {
             shift: true,
@@ -1573,5 +1607,240 @@ mod tests {
             assert!(emit_types(&reply).contains(&"commit"));
             assert!(off.state.language_mode.is_english());
         }
+    }
+
+    #[test]
+    fn host_cursor_guards_destructive_swallows_and_disarm() {
+        let mut session = session();
+        session
+            .set_settings(r#"{"values":{"autoSpaceEnabled":true}}"#)
+            .unwrap();
+        let shift_enter = BrowserKey {
+            shift: true,
+            ..press("Enter", "Enter")
+        };
+        let arm = |session: &mut WebSession| {
+            session.key_down(&press("t", "KeyT"));
+            session.key_down(&press("a", "KeyA"));
+            session.key_down(&press("i", "KeyI"));
+            let _ = session.key_down(&shift_enter);
+            assert!(session.state.armed_auto_space);
+        };
+
+        // Unavailable cursor refuses idle `.` swap and idle Space swallow.
+        arm(&mut session);
+        let punct_unavail = parsed(session.key_down(&press(".", "Period")));
+        assert!(!emit_types(&punct_unavail).contains(&"deleteSurrounding"));
+
+        arm(&mut session);
+        session.set_host_cursor(false, "", "", true);
+        let space_unavail = parsed(session.key_down(&press(" ", "Space")));
+        assert_eq!(space_unavail["handled"], false);
+
+        // NBSP and non-space characters refuse destructive swaps and swallows.
+        for before in ["\u{00A0}", "a", " \u{0304}"] {
+            arm(&mut session);
+            session.set_host_cursor(true, before, "", true);
+            let punct = parsed(session.key_down(&press(".", "Period")));
+            assert!(
+                !emit_types(&punct).contains(&"deleteSurrounding"),
+                "period must not swallow {before:?}"
+            );
+
+            arm(&mut session);
+            session.set_host_cursor(true, before, "", true);
+            let space = parsed(session.key_down(&press(" ", "Space")));
+            assert_eq!(space["handled"], false, "space must not swallow {before:?}");
+
+            arm(&mut session);
+            session.set_host_cursor(true, before, "", true);
+            session.key_down(&press("-", "Minus"));
+            session.key_down(&press("a", "KeyA"));
+            let hyphen = parsed(session.key_down(&shift_enter));
+            assert!(
+                !emit_types(&hyphen).contains(&"deleteSurrounding"),
+                "leading hyphen must not swallow {before:?}"
+            );
+        }
+
+        // Strict ASCII space with available cursor allows the swap.
+        arm(&mut session);
+        session.set_host_cursor(true, " ", "", true);
+        let punct_ok = parsed(session.key_down(&press(".", "Period")));
+        assert!(emit_types(&punct_ok).contains(&"deleteSurrounding"));
+
+        // `disarm_auto_space` clears armed state and invalidates cached cursor.
+        arm(&mut session);
+        session.set_host_cursor(true, " ", "", true);
+        session.disarm_auto_space();
+        assert!(!session.state.armed_auto_space);
+        assert_eq!(session.state.surrounding, SurroundingCursor::Unavailable);
+        let after_disarm = parsed(session.key_down(&press(".", "Period")));
+        assert!(!emit_types(&after_disarm).contains(&"deleteSurrounding"));
+
+        // `begin_session` / `end_session` never leak prior field's cursor context.
+        session.set_host_cursor(true, " ", "", true);
+        session.begin_session();
+        assert_eq!(session.state.surrounding, SurroundingCursor::Unavailable);
+        session.set_host_cursor(true, " ", "", true);
+        session.end_session();
+        assert_eq!(session.state.surrounding, SurroundingCursor::Unavailable);
+    }
+
+    #[test]
+    fn han_lo_look_behind_and_look_ahead_respect_combining_marks_nbsp_and_newlines() {
+        let mut session = session();
+        session
+            .set_settings(r#"{"values":{"autoSpaceEnabled":true,"hanLoAutoSpaceEnabled":true}}"#)
+            .unwrap();
+        let shift_enter = BrowserKey {
+            shift: true,
+            ..press("Enter", "Enter")
+        };
+        let committed = |reply: &Value| -> String {
+            reply["emits"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .filter(|emit| emit["type"] == "commit")
+                .map(|emit| emit["text"].as_str().unwrap())
+                .collect()
+        };
+
+        // Hanji (including supplementary plane) before raw Latin prepends a leading space.
+        for before in ["我", "𣍐"] {
+            session.set_host_cursor(true, before, "", true);
+            session.key_down(&press("a", "KeyA"));
+            let reply = parsed(session.key_down(&shift_enter));
+            assert_eq!(committed(&reply), " a ", "before={before:?}");
+        }
+
+        // Latin (including decomposed combining marks) before raw Latin never prepends.
+        for before in ["a", "guá", "m\u{0304}", "bô\u{0358}"] {
+            session.set_host_cursor(true, before, "", true);
+            session.key_down(&press("a", "KeyA"));
+            let reply = parsed(session.key_down(&shift_enter));
+            assert_eq!(committed(&reply), "a ", "before={before:?}");
+        }
+
+        // Horizontal whitespace (including NBSP) and attaching punctuation suppress trailing space.
+        for after in [" ", "\u{00A0}", ",", "，", "。"] {
+            session.set_host_cursor(true, "", after, true);
+            session.key_down(&press("a", "KeyA"));
+            let reply = parsed(session.key_down(&shift_enter));
+            assert_eq!(committed(&reply), "a", "after={after:?}");
+        }
+
+        // Line breaks and opening brackets keep trailing space.
+        for after in ["\n", "\r", "("] {
+            session.set_host_cursor(true, "", after, true);
+            session.key_down(&press("a", "KeyA"));
+            let reply = parsed(session.key_down(&shift_enter));
+            assert_eq!(committed(&reply), "a ", "after={after:?}");
+        }
+    }
+
+    #[test]
+    fn commit_then_pass_through_swallows_leading_hyphen_and_disarms() {
+        let mut session = session();
+        session
+            .set_settings(r#"{"values":{"autoSpaceEnabled":true}}"#)
+            .unwrap();
+        let shift_enter = BrowserKey {
+            shift: true,
+            ..press("Enter", "Enter")
+        };
+        let arm = |session: &mut WebSession| {
+            session.key_down(&press("t", "KeyT"));
+            session.key_down(&press("a", "KeyA"));
+            session.key_down(&press("i", "KeyI"));
+            let _ = session.key_down(&shift_enter);
+            assert!(session.state.armed_auto_space);
+        };
+        let committed = |reply: &Value| -> String {
+            reply["emits"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .filter(|emit| emit["type"] == "commit")
+                .map(|emit| emit["text"].as_str().unwrap())
+                .collect()
+        };
+
+        for buffer in ["-", "--", "-xyz"] {
+            arm(&mut session);
+            session.set_host_cursor(true, " ", "", true);
+            for ch in buffer.chars() {
+                let code = match ch {
+                    '-' => "Minus".to_owned(),
+                    c => format!("Key{}", c.to_ascii_uppercase()),
+                };
+                session.key_down(&press(&ch.to_string(), &code));
+            }
+            let reply = parsed(session.key_down(&press("Enter", "Enter")));
+            assert_eq!(reply["handled"], false, "buffer={buffer:?}");
+            assert!(
+                emit_types(&reply).contains(&"deleteSurrounding"),
+                "buffer={buffer:?} must swallow preceding space"
+            );
+            assert_eq!(committed(&reply), buffer, "buffer={buffer:?}");
+            assert!(
+                !session.state.armed_auto_space,
+                "buffer={buffer:?} must disarm"
+            );
+
+            // Follow-up `.` and `Space` must neither swap nor swallow.
+            session.set_host_cursor(true, " ", "", true);
+            let dot = parsed(session.key_down(&press(".", "Period")));
+            assert!(
+                !emit_types(&dot).contains(&"deleteSurrounding"),
+                "buffer={buffer:?} dot must not swap"
+            );
+            session.set_host_cursor(true, " ", "", true);
+            let space = parsed(session.key_down(&press(" ", "Space")));
+            assert_eq!(
+                space["handled"], false,
+                "buffer={buffer:?} space must not swallow"
+            );
+        }
+
+        // Strict ASCII space guard: NBSP before the caret must not be swallowed.
+        arm(&mut session);
+        session.set_host_cursor(true, "\u{00A0}", "", true);
+        session.key_down(&press("-", "Minus"));
+        let nbsp_reply = parsed(session.key_down(&press("Enter", "Enter")));
+        assert_eq!(nbsp_reply["handled"], false);
+        assert!(!emit_types(&nbsp_reply).contains(&"deleteSurrounding"));
+        assert_eq!(committed(&nbsp_reply), "-");
+    }
+
+    #[test]
+    fn tps_mode_ignores_all_three_auto_space_switches() {
+        let mut session = session();
+        session
+            .set_settings(
+                r#"{"values":{"inputMode":"tps","autoSpaceEnabled":true,"hanLoAutoSpaceEnabled":true,"hanLoInWordHyphenEnabled":true}}"#,
+            )
+            .unwrap();
+        let shift_enter = BrowserKey {
+            shift: true,
+            ..press("Enter", "Enter")
+        };
+        session.set_host_cursor(true, "我", "", true);
+        session.key_down(&press("8", "Digit8"));
+        let reply = parsed(session.key_down(&shift_enter));
+        let text: String = reply["emits"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|emit| emit["type"] == "commit")
+            .map(|emit| emit["text"].as_str().unwrap())
+            .collect();
+        assert!(
+            !text.starts_with(' '),
+            "TPS must not prepend space: {text:?}"
+        );
+        assert!(!text.ends_with(' '), "TPS must not append space: {text:?}");
+        assert!(!session.state.armed_auto_space);
     }
 }

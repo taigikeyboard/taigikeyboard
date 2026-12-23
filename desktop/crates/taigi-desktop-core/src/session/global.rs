@@ -218,7 +218,7 @@ pub(super) fn pick_symbol(
     state.composing_auto_space = false;
     let mut surface = KeySurface {
         recorder: Recorder::new(state.can_delete_surrounding, state.text_before_caret)
-            .with_surrounding(state.surrounding),
+            .with_surrounding(state.surrounding.clone()),
         is_swap_armed,
         is_composing_swallow_armed: false,
         selection: &mut state.selection,

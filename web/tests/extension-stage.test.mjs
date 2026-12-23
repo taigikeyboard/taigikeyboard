@@ -110,6 +110,8 @@ test("the extension options form keeps all captioned General rows visible", () =
     "khinsiannInHanjiEnabled",
     "syllableSeparator",
     "autoSpaceEnabled",
+    "hanLoAutoSpaceEnabled",
+    "hanLoInWordHyphenEnabled",
   ]) {
     assert.match(rowOf(form, name), /<label class="setting">/, name);
   }

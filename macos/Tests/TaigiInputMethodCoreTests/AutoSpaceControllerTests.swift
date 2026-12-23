@@ -1402,4 +1402,103 @@ final class AutoSpaceControllerTests: XCTestCase {
             XCTAssertEqual(session.client.documentTextForReads, "ê我")
         }
     }
+
+    func testCommitThenPassThroughLeadingHyphen_swallowsSynchronouslyWithoutDeferringPastHostKey() throws {
+        // Use the shipped default (`isLiteralRomanCandidateEnabled = false`) so
+        // non-dictionary `"-xyz"` has zero candidates and hits
+        // `CommitThenPassThrough` rather than `CommitHighlightedCandidate`.
+        UserDefaults.standard.set(false, forKey: SettingsStore.Keys.isLiteralRomanCandidateEnabled.name)
+        defer { UserDefaults.standard.set(true, forKey: SettingsStore.Keys.isLiteralRomanCandidateEnabled.name) }
+        for buffer in ["-", "--", "-xyz"] {
+            var queued: [@MainActor () -> Void] = []
+            let session = try leadingHyphenSession(firstWord: "tsiah8")
+            session.controller.scheduleAfterClearMarkedText = { queued.append($0) }
+            for ch in buffer.map(String.init) {
+                _ = try session.controller.handle(TestFixtures.keyDownEvent(characters: ch), client: session.client)
+            }
+            session.client.clearWrites()
+
+            let handled = try session.controller.handle(
+                TestFixtures.keyDownEvent(characters: "\r"), client: session.client,
+            )
+
+            XCTAssertFalse(handled, "buffer=\(buffer)")
+            XCTAssertTrue(queued.isEmpty, "buffer=\(buffer): must swallow synchronously before returning false")
+            XCTAssertEqual(session.client.documentTextForReads, "tsia̍h\(buffer)", "buffer=\(buffer)")
+            XCTAssertNil(session.controller.armedAutoSpaceCaret, "buffer=\(buffer)")
+
+            let dotHandled = try session.controller.handle(
+                TestFixtures.keyDownEvent(characters: "."), client: session.client,
+            )
+            XCTAssertFalse(dotHandled, "buffer=\(buffer): arm must not leak past pass-through key")
+        }
+    }
+
+    func testOpenSymbolPicker_swallowsSynchronouslyBeforeMarkingPlaceholder() throws {
+        var queued: [@MainActor () -> Void] = []
+        let pickerPresenter = RecordingCandidatePresenter()
+        let session = try leadingHyphenSession(firstWord: "tsiah8")
+        session.controller.symbolPickerPresenter = pickerPresenter
+        session.controller.scheduleAfterClearMarkedText = { queued.append($0) }
+        for ch in "--ah".map(String.init) {
+            _ = try session.controller.handle(TestFixtures.keyDownEvent(characters: ch), client: session.client)
+        }
+        session.client.clearWrites()
+
+        session.controller.openSymbolPicker(client: session.client)
+
+        XCTAssertTrue(queued.isEmpty, "symbol picker commit must swallow synchronously before placeholder")
+        XCTAssertTrue(session.controller.isSymbolPickerOpen)
+        // Committed `"tsia̍h--ah "` plus the open picker's `" "` placeholder.
+        XCTAssertEqual(session.client.documentTextForReads, "tsia̍h--ah  ")
+        session.controller.dismissSymbolPicker()
+        XCTAssertEqual(session.client.documentTextForReads, "tsia̍h--ah ")
+    }
+
+    func testProbeHostCursor_walksCombiningMarksAndVariationSelectors_andRefusesSpacePlusMark() throws {
+        let client = RecordingTextInputClient()
+        let samples: [(text: String, expected: String)] = [
+            ("h\u{014D}\u{0358}", "\u{014D}\u{0358}"),
+            ("m\u{0304}", "m\u{0304}"),
+            ("漢\u{FE00}", "漢\u{FE00}"),
+            (" \u{0301}", " \u{0301}"),
+        ]
+        for (text, expected) in samples {
+            client.documentTextForReads = text
+            client.selectedRangeToReturn = NSRange(location: (text as NSString).length, length: 0)
+            let snap = TaigiInputController.probeHostCursor(
+                in: client,
+                armedAt: (text as NSString).length,
+                isComposing: false,
+            )
+            XCTAssertEqual(snap.availability, .available)
+            XCTAssertEqual(snap.charBefore, expected, "text=\(text)")
+            XCTAssertTrue(snap.canDeleteSurrounding)
+        }
+
+        // Han-Lo ON: decomposed POJ/TL and IVS Hanji prepend a space; `" \u{0301}"` never swallows.
+        try withHanjiFirst(true) {
+            for latin in ["h\u{014D}\u{0358}", "m\u{0304}"] {
+                let session = try makeDocumentSession {
+                    $0.isAutoSpaceEnabled = true
+                    $0.isHanLoAutoSpaceEnabled = true
+                }
+                session.client.documentTextForReads = latin
+                session.client.selectedRangeToReturn = NSRange(location: (latin as NSString).length, length: 0)
+                try session.type("gua")
+                try session.walk(to: "我")
+                _ = try session.controller.handle(TestFixtures.keyDownEvent(characters: "\r"), client: session.client)
+                XCTAssertEqual(session.client.documentTextForReads, "\(latin) 我", "latin=\(latin)")
+            }
+        }
+        let session = try makeDocumentSession {
+            $0.isAutoSpaceEnabled = true
+            $0.isHanLoAutoSpaceEnabled = true
+        }
+        session.client.documentTextForReads = "漢\u{FE00}"
+        session.client.selectedRangeToReturn = NSRange(location: ("漢\u{FE00}" as NSString).length, length: 0)
+        try session.type("gua2")
+        _ = try session.controller.handle(TestFixtures.keyDownEvent(characters: "\r", modifiers: .shift), client: session.client)
+        XCTAssertEqual(session.client.documentTextForReads, "漢\u{FE00} guá ")
+    }
 }

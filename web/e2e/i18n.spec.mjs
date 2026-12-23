@@ -211,6 +211,8 @@ const CAPTIONED_GENERAL_ROWS = [
   ["khinsiannInHanjiEnabled", "settings.khinsiannInHanjiInfo"],
   ["syllableSeparator", "settings.syllableSeparatorInfo"],
   ["autoSpaceEnabled", "settings.autoSpaceInfo"],
+  ["hanLoAutoSpaceEnabled", "settings.hanLoAutoSpaceInfo"],
+  ["hanLoInWordHyphenEnabled", "settings.hanLoInWordHyphenInfo"],
 ];
 
 /**
@@ -234,7 +236,7 @@ function stringFor(lang, key) {
 test("General settings show inline captions and swap Tone Keys live", async ({
   page,
 }) => {
-  expect(Object.keys(CAPTIONS)).toHaveLength(9);
+  expect(Object.keys(CAPTIONS)).toHaveLength(11);
   await open(page, { settings: { displayLanguage: "en" } });
 
   for (const [name, captionKey] of CAPTIONED_GENERAL_ROWS) {
@@ -314,6 +316,8 @@ test("disabled captioned rows dim both label and caption", async ({ page }) => {
     "hanLoMixedEnabled",
     "outputBothScripts",
     "khinsiannInHanjiEnabled",
+    "hanLoAutoSpaceEnabled",
+    "hanLoInWordHyphenEnabled",
   ]) {
     const row = settingRow(page, name);
     await expect(row.locator("input")).toBeDisabled();

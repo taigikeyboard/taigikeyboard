@@ -11,7 +11,7 @@ use taigi_desktop_core::platform::DesktopPlatform;
 use taigi_desktop_core::runtime::{DesktopRuntime, RuntimeParts};
 use taigi_desktop_core::session::{
     commit_composition, end_session, is_composing, process_key, toggle_language_mode,
-    tps_keyboard_press, Emit, EngineState,
+    tps_keyboard_press, Emit, EngineState, SurroundingCursor,
 };
 use taigi_desktop_core::settings::{keys, InputMode, SettingsDocument, StaticSettingsProvider};
 
@@ -154,6 +154,8 @@ fn composing_auto_space_promotes_survives_edits_and_swallows_on_leading_hyphen_c
     assert!(fixture.press(&shift_enter));
     assert!(fixture.state.armed_auto_space);
     assert!(!fixture.state.composing_auto_space);
+    fixture.state.surrounding = SurroundingCursor::from_surrounding("ho ", 3, 3);
+    fixture.state.text_before_caret = fixture.state.surrounding.to_text_before_caret();
 
     // Typing `-` moves the idle arm into `composing_auto_space`.
     assert!(fixture.letter("-"));

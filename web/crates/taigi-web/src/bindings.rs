@@ -258,6 +258,26 @@ impl Session {
         self.inner.caret_moved();
     }
 
+    /// Updates the host cursor snapshot for auto-space look-behind, look-ahead,
+    /// and strict space-swallow verification immediately before a key event.
+    #[wasm_bindgen(js_name = setHostCursor)]
+    pub fn set_host_cursor(
+        &mut self,
+        available: bool,
+        char_before: &str,
+        char_after: &str,
+        can_delete_surrounding: bool,
+    ) {
+        self.inner
+            .set_host_cursor(available, char_before, char_after, can_delete_surrounding);
+    }
+
+    /// Disarms pending auto-space state and invalidates cached cursor context.
+    #[wasm_bindgen(js_name = disarmAutoSpace)]
+    pub fn disarm_auto_space(&mut self) {
+        self.inner.disarm_auto_space();
+    }
+
     #[wasm_bindgen(js_name = cancelShiftTap)]
     pub fn cancel_shift_tap(&mut self) {
         self.inner.cancel_shift_tap();
