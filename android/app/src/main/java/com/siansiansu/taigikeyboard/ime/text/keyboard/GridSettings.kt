@@ -2,6 +2,7 @@
 
 package com.siansiansu.taigikeyboard.ime.text.keyboard
 
+import com.siansiansu.taigikeyboard.engine.LetterCase
 import com.siansiansu.taigikeyboard.engine.RustEngineBridge
 import com.siansiansu.taigikeyboard.engine.goodTaigi
 import com.siansiansu.taigikeyboard.engine.proto.GoodTaigiPage
@@ -90,6 +91,8 @@ internal class GridSettings(
         raw: String,
         isFullWidth: Boolean,
         left: Boolean,
+        letterCase: LetterCase = LetterCase.LOWERCASED,
+        isNasalMarkerUppercaseEnabled: Boolean = true,
     ): GoodTaigiStroke =
         GoodTaigiStroke
             .newBuilder()
@@ -101,6 +104,8 @@ internal class GridSettings(
             .setKeepEn(flags[3] == '0')
             .setLetters(hasLetters)
             .setLeft(left)
+            .setLetterCase(letterCase.toProto())
+            .setForceLowercaseNasalMarker(!isNasalMarkerUppercaseEnabled)
             .setHanji(isFullWidth)
             .setHideTriples(flags[5] == '0')
             .setTriangle(flags[6] == '1')

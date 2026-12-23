@@ -305,4 +305,33 @@ public interface GoodTaigiStrokeOrBuilder extends
    * @return The page.
    */
   com.siansiansu.taigikeyboard.engine.proto.GoodTaigiPage getPage();
+
+  /**
+   * <pre>
+   * The Shift state. It cases the labels and the preview; the host cases the typed tokens.
+   * </pre>
+   *
+   * <code>.taigi.engine.LetterCase letter_case = 22;</code>
+   * @return The enum numeric value on the wire for letterCase.
+   */
+  int getLetterCaseValue();
+  /**
+   * <pre>
+   * The Shift state. It cases the labels and the preview; the host cases the typed tokens.
+   * </pre>
+   *
+   * <code>.taigi.engine.LetterCase letter_case = 22;</code>
+   * @return The letterCase.
+   */
+  com.siansiansu.taigikeyboard.engine.proto.LetterCase getLetterCase();
+
+  /**
+   * <pre>
+   * as `AppConfig`'s: ⁿ stays ⁿ in capitals
+   * </pre>
+   *
+   * <code>bool force_lowercase_nasal_marker = 23;</code>
+   * @return The forceLowercaseNasalMarker.
+   */
+  boolean getForceLowercaseNasalMarker();
 }

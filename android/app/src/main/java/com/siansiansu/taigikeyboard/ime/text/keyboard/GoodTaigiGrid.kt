@@ -21,6 +21,7 @@ import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.input.pointer.pointerInteropFilter
 import androidx.compose.ui.platform.LocalContext
 import com.siansiansu.taigikeyboard.R
+import com.siansiansu.taigikeyboard.engine.LetterCase
 import com.siansiansu.taigikeyboard.engine.RustEngineBridge
 import com.siansiansu.taigikeyboard.engine.goodTaigi
 import com.siansiansu.taigikeyboard.engine.proto.GoodTaigiPage
@@ -78,7 +79,11 @@ internal fun GoodTaigiGrid(
     // where each candidate carries both scripts, and TPS is always full-width.
     val isFullWidth = service.prefs.isFullWidthPunctuation
     val settings = remember(config) { GridSettings(config) }
-    val request = remember(settings, raw, page, mode, left, isFullWidth) { settings.request(page, mode, raw, isFullWidth, left) }
+    val letterCase = LetterCase.from(appearance.caps, appearance.capsLock)
+    val isNasalMarkerUppercase = appearance.isNasalMarkerUppercaseEnabled
+    val request = remember(settings, raw, page, mode, left, isFullWidth, letterCase, isNasalMarkerUppercase) {
+        settings.request(page, mode, raw, isFullWidth, left, letterCase, isNasalMarkerUppercase)
+    }
     val gridHeight = goodTaigiGridHeight(rowCount, dimensions)
 
     fun key(i: Int) = settings.arrangement.keyAt(i, left, page) ?: -1
