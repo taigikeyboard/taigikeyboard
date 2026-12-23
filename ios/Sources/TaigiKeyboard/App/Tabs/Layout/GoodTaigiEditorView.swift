@@ -56,9 +56,9 @@ struct GoodTaigiEditorView: View {
         banks = GoodTaigiSlotBank.allCases.filter { $0 != .ring || !hasToneRing }
     }
 
-    /// What the bubble, buttons and gaps (325) and a usable tray (120) need below the board. With less, the
+    /// What the base chip, bubble, buttons and gaps (375) and a usable tray (120) need below the board. With less, the
     /// board scrolls with the tray: a small or landscape screen.
-    private static let fixedHeaderMinHeight: CGFloat = 445
+    private static let fixedHeaderMinHeight: CGFloat = 495
 
     var body: some View {
         GeometryReader { proxy in
@@ -119,10 +119,13 @@ struct GoodTaigiEditorView: View {
 
     // MARK: - Sections
 
-    /// The keyboard, the open key's bubble and the buttons.
+    /// The base chip, the keyboard, the open key's bubble and the buttons.
     private func editorHeader(boardWidth: CGFloat) -> some View {
         let labels = labels
         return VStack(spacing: 16) {
+            // The one base; tapping it starts the board over, as in `LayoutEditorView`.
+            LayoutEditorChips(items: [StringKey.layoutGoodTaigi], selected: .layoutGoodTaigi, titleKey: \.self) { _ in restart() }
+
             GoodTaigiEditorBoard(arrangement: draft.keyArrangement, labels: labels, mode: mode, bank: bank, selected: key, partner: partnerKey, onTap: tapKey)
                 .frame(width: boardWidth, height: boardWidth / GalleryCardMetrics.previewAspectRatio)
                 .clipShape(RoundedRectangle(cornerRadius: AppStyle.previewCornerRadius))
@@ -212,12 +215,6 @@ struct GoodTaigiEditorView: View {
             }
             if let bank {
                 bankTray(bank)
-            } else {
-                LayoutTraySection(title: lang.string(.layoutGridReset)) {
-                    LayoutTrayGrid(minimumWidth: 150) {
-                        LayoutTrayButton(action: { edit { $0.keyArrangement = .standard } }) { Text(verbatim: "↺") }
-                    }
-                }
             }
         }
     }
@@ -246,16 +243,6 @@ struct GoodTaigiEditorView: View {
                             spareButton(bank.isTone ? GoodTaigiSlotBank.shortcutPrefix + command : command, command)
                         }
                     }
-                }
-            }
-            LayoutTraySection(title: lang.string(.layoutGridReset)) {
-                LayoutTrayGrid(minimumWidth: 150) {
-                    if bank.layers > 1 {
-                        ForEach(0 ..< bank.layers, id: \.self) { layer in
-                            LayoutTrayButton(action: { reset(bank, layer: layer) }) { Text(verbatim: "↺ \(lang.string(Self.layerTitles[layer]))").lineLimit(1).minimumScaleFactor(0.6) }
-                        }
-                    }
-                    LayoutTrayButton(action: { edit { $0[bank] = bank.defaults } }) { Text(verbatim: "↺") }
                 }
             }
         }
@@ -349,10 +336,14 @@ struct GoodTaigiEditorView: View {
         edit { $0[bank][selected] = "" }
     }
 
-    private func reset(_ bank: GoodTaigiSlotBank, layer: Int) {
-        let slots = layer * GoodTaigiSlotBank.layerSlots ..< (layer + 1) * GoodTaigiSlotBank.layerSlots
-        self.layer = layer
-        edit { $0[bank].replaceSubrange(slots, with: bank.defaults[slots]) }
+    /// Every key and slot back as built in; the name and use stay (`CustomLayout.reset(to:)`).
+    private func restart() {
+        edit { draft in
+            for bank in GoodTaigiSlotBank.allCases {
+                draft[bank] = bank.defaults
+            }
+            draft.keyArrangement = .standard
+        }
     }
 
     private func edit(_ change: (inout GoodTaigiCustomLayout) -> Void) {

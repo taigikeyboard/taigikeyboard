@@ -195,7 +195,6 @@ enum class StringKey(
     LAYOUT_GRID_RING(R.string.i18n_layout_gridRing),
     LAYOUT_GRID_TONE_RING(R.string.i18n_layout_gridToneRing),
     LAYOUT_GRID_DOT(R.string.i18n_layout_gridDot),
-    LAYOUT_GRID_RESET(R.string.i18n_layout_gridReset),
     LAYOUT_GOOD_TAIGI(R.string.i18n_layout_goodTaigi),
     LAYOUT_GRID_HINTS(R.string.i18n_layout_gridHints),
     LAYOUT_GRID_DIALECT(R.string.i18n_layout_gridDialect),

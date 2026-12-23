@@ -374,8 +374,6 @@ object L10n {
         @Composable get() = stringRes(StringKey.LAYOUT_GRID_TONE_RING)
     val layoutGridDot: String
         @Composable get() = stringRes(StringKey.LAYOUT_GRID_DOT)
-    val layoutGridReset: String
-        @Composable get() = stringRes(StringKey.LAYOUT_GRID_RESET)
     val layoutGoodTaigi: String
         @Composable get() = stringRes(StringKey.LAYOUT_GOOD_TAIGI)
     val layoutGridHints: String

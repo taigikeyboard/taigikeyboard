@@ -35,7 +35,7 @@ A GoodTaigi custom layout is the grid with its keys rearranged and its own flick
 
 1. Check the default layout on a fresh install. Select each of the three GoodTaigi cards in the app and in the keyboard panel.
 2. Check TL, POJ and TPS, both docks, split, landscape, light and dark themes. Try a hardware-keyboard disconnect and a change of text field.
-3. Try consonant flicks, a compound vowel, a turn for a final, and a fast tap at the landing. Delete each group. Try a shortcut, disable a direction, and reset the shortcuts.
+3. Try consonant flicks, a compound vowel, a turn for a final, and a fast tap at the landing. Delete each group. Try a shortcut, disable a direction, and start over with the chip above the board.
 4. Tap for the next candidate, then hold and steer to pick. Check the reading commit with an upward Return flick. Try a mid-preedit drag, insertion and backspace with a combining mark. Drag over emoji after committing.
 5. Open another layout. Verify the grid is gone and the editor and existing candidate strip still work. Verify input method switching and accessibility with VoiceOver.
 
@@ -52,7 +52,7 @@ Defaults contain four banks of 18 (shortcuts, punctuation, ordinary tones and ch
 - Slide down from p and pause both halfway and at the next key. Check m in the center, -á west, h south and ng southeast. Release for m or continue for m-á, mh or mng. Repeat with the wheel off and with left-handed controls.
 - Try ts ↑ ↘, k ↑ ↘ and t ↑ ↘ without waiting. Check tshng, khng and thng. A straight return must not add ng. In triangle mode, pause at iang for at least 125 ms and turn left. Only a continuous triangle should close to iau.
 - In the shortcut wheel, turn down for --á, west for --ê, east for a space and ê, north for a space and teh, northeast for a space and sī, southeast for --ah, southwest for a space and kā, northwest for a space and m̄ sī. A literal suffix commits the current spelling first. In tone-wheel mode the center is 1 or 4.
-- Check ordinary and checked banks independently. Down is 6 or 8. Right is the neutral marker, upward is a space. Move right into the shortcut key and then southwest for --bē. Test a literal digit alongside the corresponding tone. Clear one direction and reset a single layer without changing the other.
+- Check ordinary and checked banks independently. Down is 6 or 8. Right is the neutral marker, upward is a space. Move right into the shortcut key and then southwest for --bē. Test a literal digit alongside the corresponding tone. Clear one direction without changing the others, then tap the GoodTaigi chip above the board: every key and slot is as built in, and undo brings the edits back.
 - In POJ, toggle the optional neutral dot. Test digit flicks clockwise from north (2 through 9), center 1 and double tap 0. Hold the letter or number key to open the English or number page, and return with 台. Keep the GoodTaigi preference enabled.
 - Try all four combinations of key hints and the wheel. On iOS the wheel uses SwiftUI material; on Android it uses the key-popup colors, light and dark. Interrupt a drag by switching layouts or backgrounding the keyboard. A cancelled contact must leave no preview.
 - Automatic spacing uses the app-wide setting and the normal candidate commit pipeline. The explicit upward reading commit bypasses suggestion spacing. Verify punctuation after a Roman candidate in each host. These controls do not change global candidate presentation, ranking or filtering.

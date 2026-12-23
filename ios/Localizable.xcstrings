@@ -3493,24 +3493,6 @@
         }
       }
     },
-    "i18n_layout_gridReset": {
-      "comment": "GoodTaigi keyboard preferences in the app.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Restore defaults"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "初期設定に戻す"
-          }
-        }
-      }
-    },
     "i18n_layout_gridRing": {
       "comment": "GoodTaigi keyboard preferences in the app.",
       "extractionState": "manual",

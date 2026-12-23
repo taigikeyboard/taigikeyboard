@@ -209,11 +209,8 @@ internal fun GoodTaigiEditorScreen(
         }
     }
 
-    fun reset(only: Int?) {
-        if (only != null) layer = only
-        val defaults = GridSettings.defaultSlots(bank ?: return)
-        edit { values -> values.indices.forEach { if (only == null || it / GoodTaigiSlotBank.LAYER_SLOTS == only) values[it] = defaults[it] } }
-    }
+    // Every key and slot back as built in; the name and use stay, as in LayoutEditorScreen.
+    fun restart() = changeDraft(draft.copy(slots = emptyMap(), arrangement = GoodTaigiArrangement.STANDARD))
 
     val nothingDimmed = { _: String -> false }
 
@@ -250,9 +247,9 @@ internal fun GoodTaigiEditorScreen(
         ) {
             // As in LayoutEditorScreen.
             val boardWidth = min(maxWidth - LAYOUT_EDITOR_PADDING * 2, maxHeight * 0.5f * GALLERY_PREVIEW_ASPECT)
-            // Below the board the bubble, buttons and gaps (350) and some tray (95) need this much. With less,
+            // Besides the board the base chip, bubble, buttons and gaps (400) and some tray (95) need this much. With less,
             // the board scrolls with the tray: a small or landscape screen.
-            val scrollsWhole = maxHeight - boardWidth / GALLERY_PREVIEW_ASPECT < 445.dp
+            val scrollsWhole = maxHeight - boardWidth / GALLERY_PREVIEW_ASPECT < 495.dp
             val mode = draft.use.cardMode(inputMode)
             // Each engine key's labels as the draft makes them.
             val labels =
@@ -273,6 +270,11 @@ internal fun GoodTaigiEditorScreen(
             val layerTitles = listOf(L10n.layoutGridFlick, L10n.layoutGridHoldFlick)
             val header: @Composable () -> Unit = {
                 Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(16.dp), Alignment.CenterHorizontally) {
+                    // The one base; tapping it starts the board over, as in LayoutEditorScreen.
+                    Box(Modifier.fillMaxWidth()) {
+                        LayoutEditorChips(items = listOf(Unit to StringKey.LAYOUT_GOOD_TAIGI), selected = Unit, onSelect = { restart() })
+                    }
+
                     GoodTaigiEditorBoard(
                         arrangement = draft.arrangement,
                         labels = labels,
@@ -390,20 +392,6 @@ internal fun GoodTaigiEditorScreen(
                                     minChipWidth = WIDE_CHIP_WIDTH,
                                 )
                             }
-                        }
-                        LayoutTraySection(L10n.layoutGridReset) {
-                            // One per layer, then the whole bank; for a key that only moves, where all keys sit.
-                            val layers = if (shownBank != null && shownBank.layers > 1) layerTitles.map { "↺ $it" } else emptyList()
-                            LayoutSpareGrid(
-                                layers + "↺",
-                                onTap = { label ->
-                                    if (bank == null) rearrange(GoodTaigiArrangement.STANDARD) else reset(layers.indexOf(label).takeIf { it >= 0 })
-                                },
-                                isDimmed = nothingDimmed,
-                                marked = null,
-                                // One column on a phone: the gesture names are long in the romanizations and Japanese.
-                                minChipWidth = 200.dp,
-                            )
                         }
                     }
                 }
