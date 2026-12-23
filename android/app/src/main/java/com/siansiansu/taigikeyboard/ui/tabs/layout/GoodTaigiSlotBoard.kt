@@ -40,7 +40,7 @@ import com.siansiansu.taigikeyboard.ui.theme.AppStyle
 // with a plus. The editor decides what a tap does. Mirrors iOS GoodTaigiSlotBoard.
 @Composable
 internal fun GoodTaigiSlotBoard(
-    /** Null for a key that only moves: [values] are its labels, there to read. */
+    /** Null for a key that only moves ([values] are its labels, there to read) or no key ([values] is empty). */
     bank: GoodTaigiSlotBank?,
     layer: Int,
     values: List<String>,
@@ -59,6 +59,7 @@ internal fun GoodTaigiSlotBoard(
                         bank = bank,
                         index = index,
                         value = values.getOrElse(index) { "" },
+                        isKeyOpen = values.isNotEmpty(),
                         isSelected = index == selected || index == partner,
                         onTap = onTap,
                         modifier = Modifier.weight(1f),
@@ -74,6 +75,7 @@ private fun Slot(
     bank: GoodTaigiSlotBank?,
     index: Int,
     value: String,
+    isKeyOpen: Boolean,
     isSelected: Boolean,
     onTap: (Int) -> Unit,
     modifier: Modifier,
@@ -81,7 +83,7 @@ private fun Slot(
     val isDark = isSystemInDarkTheme()
     val shape = RoundedCornerShape(SLOT_CORNER)
     val isEditable = bank?.isEditable(index) ?: false
-    val isEmpty = value.isEmpty() && isEditable
+    val isEmpty = value.isEmpty() && (isEditable || !isKeyOpen)
     val label = bank?.label(value) ?: value
     val spokenValue = label.ifEmpty { L10n.settingsSyllableSeparatorNone }
     // Direction, then what the slot types.
@@ -90,9 +92,9 @@ private fun Slot(
         modifier
             .height(44.dp)
             .clip(shape)
+            .alpha(if (isEditable) 1f else 0.5f)
             .background(if (isSelected) MaterialTheme.colorScheme.primary else Color.Transparent)
             .dashedOutline(AppStyle.secondaryLabel(isDark), SLOT_CORNER, isVisible = isEmpty && !isSelected)
-            .alpha(if (isEditable) 1f else 0.5f)
             .clickable(enabled = isEditable) { onTap(index) }
             .clearAndSetSemantics {
                 if (isEditable) {
@@ -109,7 +111,7 @@ private fun Slot(
     ) {
         BasicText(
             text = if (isEmpty) {
-                "＋"
+                if (isEditable) "＋" else ""
             } else if (isEditable || bank == null) {
                 label
             } else {

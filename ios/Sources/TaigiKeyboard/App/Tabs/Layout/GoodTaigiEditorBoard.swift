@@ -10,8 +10,8 @@ struct GoodTaigiEditorBoard: View {
     let mode: InputMode
     /// The open key's bank, which names it.
     let bank: GoodTaigiSlotBank?
-    /// The open key.
-    let selected: Int
+    /// The open key, or nil while none is or one of its slots is selected.
+    let selected: Int?
     let partner: Int?
     let onTap: (Int) -> Void
 

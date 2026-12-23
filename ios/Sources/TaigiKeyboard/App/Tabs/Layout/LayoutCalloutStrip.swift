@@ -2,12 +2,14 @@ import SwiftUI
 
 /// The selected key's long-press list, drawn as the keyboard's callout bubble in a fixed slot below
 /// the board, its tail under the key. It always holds `CustomLayout.maxCallouts` slots: the list's
-/// entries, then empty dashed slots (all dashed while no character key is selected). Slots are
+/// entries, then empty dashed slots with a plus (all dashed and dim while no character key is selected). Slots are
 /// edited like board keys, by tapping: the editor decides what a tap does.
 struct LayoutCalloutStrip: View {
     @Environment(DisplayLanguageStore.self) private var lang
     /// The selected key's list; nil while no character key is selected.
     let entries: [String]?
+    /// The selected key takes no list: a lock says so.
+    let isLocked: Bool
     let selectedSlot: Int?
     /// A second slot drawn selected, marked to swap with `selectedSlot`.
     let partnerSlot: Int?
@@ -22,8 +24,15 @@ struct LayoutCalloutStrip: View {
         HStack(spacing: 2) {
             ForEach(0 ..< CustomLayout.maxCallouts, id: \.self, content: slot)
         }
+        .overlay {
+            if isLocked {
+                Image(systemName: "lock.fill")
+                    .foregroundStyle(.secondary)
+                    .accessibilityHidden(true)
+            }
+        }
         .calloutBubble { proxy in
-            guard let tailX, entries != nil else { return nil }
+            guard let tailX, entries != nil || isLocked else { return nil }
             return tailX - proxy.frame(in: .named(LayoutKeyGrid.editorSpace)).minX
         }
         .accessibilityElement(children: .contain)
@@ -35,12 +44,13 @@ struct LayoutCalloutStrip: View {
         let entry = entries.flatMap { $0.indices.contains(index) ? $0[index] : nil }
         let isSelected = index == selectedSlot || index == partnerSlot
         let shape = RoundedRectangle(cornerRadius: 8)
-        return Text(verbatim: entry ?? "")
-            .font(.system(size: 22))
-            .foregroundStyle(isSelected ? Color.white : Color.primary)
+        return Text(verbatim: entry ?? (entries == nil ? "" : "＋"))
+            .font(.system(size: entry == nil ? 18 : 22))
+            .foregroundStyle(isSelected ? Color.white : entry == nil ? Color.secondary : Color.primary)
             .frame(maxWidth: .infinity, minHeight: Self.cellHeight, maxHeight: Self.cellHeight)
             .background(isSelected ? Color.accentColor : Color.clear, in: shape)
             .overlay(shape.strokeBorder(Color.secondary, style: StrokeStyle(lineWidth: 1, dash: [3])).opacity(entry == nil && !isSelected ? 1 : 0))
+            .opacity(entries == nil ? 0.5 : 1)
             .animation(nil, value: isSelected)
             .contentShape(shape)
             .onTapGesture { onTapSlot(index) }

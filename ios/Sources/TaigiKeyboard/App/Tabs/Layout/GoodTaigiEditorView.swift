@@ -1,9 +1,8 @@
 import SwiftUI
 
 /// Custom GoodTaigi layout editor, worked like `LayoutEditorView`: the keyboard, the open key's flick
-/// slots in the bubble below it, then the tray, all by taps. The shortcut key is open from the start, so
-/// the bubble is never empty; a key with two sets of slots has a chip for each, and one layer of a set
-/// shows at a time. Tap a key and a second one, then the swap button to swap them
+/// slots in the bubble below it, then the tray, all by taps. No key is open at first; a key
+/// with two sets of slots has a chip for each, and one layer of a set shows at a time. Tap a key and a second one, then the swap button to swap them
 /// (`GoodTaigiArrangement.canSwap`); the same for two slots; a slot and a tray key, then the swap button
 /// to assign it; a slot or the emoji key, then the trash to empty or remove it. The keys that build
 /// syllables and the function keys only move, so their slots are there to read. The undo button steps
@@ -16,7 +15,7 @@ struct GoodTaigiEditorView: View {
     /// An edited draft and the key, bank and layer it was edited in, so undo shows what it changed.
     private struct Edit {
         let draft: GoodTaigiCustomLayout
-        let key: Int
+        let key: Int?
         let bank: GoodTaigiSlotBank?
         let layer: Int
     }
@@ -24,12 +23,12 @@ struct GoodTaigiEditorView: View {
     private static let layerTitles: [StringKey] = [.layoutGridFlick, .layoutGridHoldFlick]
 
     @State private var draft: GoodTaigiCustomLayout
-    /// The open key, by its engine number: it stays open where a swap moves it.
-    @State private var key = GoodTaigiSlotBank.quick.key
+    /// The open key, by its engine number; nil until one is tapped.
+    @State private var key: Int?
     /// The key tapped before `key`, marked with it for the swap button.
     @State private var partnerKey: Int?
-    /// The open key's bank; nil for a key that only moves.
-    @State private var bank: GoodTaigiSlotBank? = .quick
+    /// The open key's bank; nil for a key that only moves, or none.
+    @State private var bank: GoodTaigiSlotBank?
     @State private var layer = 0
     /// A slot of the bank, counted over its layers.
     @State private var selected: Int?
@@ -126,7 +125,8 @@ struct GoodTaigiEditorView: View {
             // The one base; tapping it starts the board over, as in `LayoutEditorView`.
             LayoutEditorChips(items: [StringKey.layoutGoodTaigi], selected: .layoutGoodTaigi, titleKey: \.self) { _ in restart() }
 
-            GoodTaigiEditorBoard(arrangement: draft.keyArrangement, labels: labels, mode: mode, bank: bank, selected: key, partner: partnerKey, onTap: tapKey)
+            // Only what the next action works on is lit: the bubble's tail still names the key.
+            GoodTaigiEditorBoard(arrangement: draft.keyArrangement, labels: labels, mode: mode, bank: bank, selected: selected == nil ? key : nil, partner: partnerKey, onTap: tapKey)
                 .frame(width: boardWidth, height: boardWidth / GalleryCardMetrics.previewAspectRatio)
                 .clipShape(RoundedRectangle(cornerRadius: AppStyle.previewCornerRadius))
 
@@ -150,17 +150,18 @@ struct GoodTaigiEditorView: View {
                 .accessibilityHidden(bank == nil)
                 // Its slots are fixed: a lock says so in the chips' place.
                 .overlay(alignment: .leading) {
-                    if bank == nil {
+                    if shownKey != nil, bank == nil {
                         Image(systemName: "lock.fill")
                             .foregroundStyle(.secondary)
                             .accessibilityHidden(true)
                     }
                 }
                 layerPicker
-                GoodTaigiSlotBoard(bank: bank, layer: layer, values: bank.map { draft[$0] } ?? faceLabels(of: key, in: labels), selected: selected, partner: partner, onTap: tap)
+                GoodTaigiSlotBoard(bank: bank, layer: layer, values: bank.map { draft[$0] } ?? shownKey.map { faceLabels(of: $0, in: labels) } ?? [], selected: selected, partner: partner, onTap: tap)
             }
             .calloutBubble { proxy in
-                let column = CGFloat(draft.keyArrangement.place(of: key) % GoodTaigiKeys.columns) + 0.5
+                guard let shownKey else { return nil }
+                let column = CGFloat(draft.keyArrangement.place(of: shownKey) % GoodTaigiKeys.columns) + 0.5
                 return proxy.size.width / 2 + boardWidth * (column / CGFloat(GoodTaigiKeys.columns) - 0.5)
             }
             .padding(.horizontal, AppStyle.horizontalPadding)
@@ -172,6 +173,11 @@ struct GoodTaigiEditorView: View {
             )
             .frame(width: boardWidth)
         }
+    }
+
+    /// The key the bubble is about: the open one, unless it is the place of the removed emoji key.
+    private var shownKey: Int? {
+        key == GoodTaigiKeys.emoji && !draft.keyArrangement.hasEmojiKey ? nil : key
     }
 
     /// The script the board pictures.
@@ -207,7 +213,7 @@ struct GoodTaigiEditorView: View {
         VStack(spacing: 28) {
             if !draft.keyArrangement.hasEmojiKey {
                 LayoutTrayGrid {
-                    LayoutTrayButton(action: { edit { $0.keyArrangement.hasEmojiKey = true } }) {
+                    LayoutTrayButton(action: restoreEmojiKey) {
                         Image(latinSystemName: "face.smiling")
                     }
                     .accessibilityLabel(LayoutKeyGrid.accessibilityName(of: .emoji))
@@ -259,19 +265,23 @@ struct GoodTaigiEditorView: View {
     // MARK: - Editing
 
     /// Opens `key` on its first bank. A tap never edits: a key that can swap with the open one marks the
-    /// pair for the swap button, and a tap after a pair starts over. The open key stays as it is.
+    /// pair for the swap button, and a tap after a pair starts over. Tapping the open key closes it.
     private func tapKey(_ key: Int) {
-        guard key != self.key else {
-            partnerKey = nil
-            return
-        }
-        let isPairing = partnerKey == nil && GoodTaigiArrangement.canSwap(self.key, key)
         let previous = self.key
-        show(key, banks.first { $0.key == key })
+        let isPairing = partnerKey == nil && previous.map { GoodTaigiArrangement.canSwap($0, key) } == true
+        if partnerKey == nil, previous == key {
+            closeKey()
+        } else {
+            show(key, banks.first { $0.key == key })
+        }
         partnerKey = isPairing ? previous : nil
     }
 
-    private func show(_ key: Int, _ bank: GoodTaigiSlotBank?, layer: Int = 0) {
+    private func closeKey() {
+        show(nil, nil)
+    }
+
+    private func show(_ key: Int?, _ bank: GoodTaigiSlotBank?, layer: Int = 0) {
         self.key = key
         self.bank = bank
         self.layer = layer
@@ -285,11 +295,11 @@ struct GoodTaigiEditorView: View {
         marked = nil
     }
 
-    /// A tap never edits. A second slot marks the pair for the swap button, and a tap after a pair
+    /// A tap never edits. A second slot with other contents marks the pair for the swap button, and a tap after a pair
     /// starts over; with a tray key marked it only moves the selection.
     private func tap(_ slot: Int) {
         partnerKey = nil
-        let isPairing = partner == nil && marked == nil && selected != nil && selected != slot
+        let isPairing = partner == nil && marked == nil && value(at: selected) != nil && value(at: selected) != value(at: slot)
         let isDeselecting = partner == nil && selected == slot
         partner = isPairing ? selected : nil
         selected = isDeselecting ? nil : slot
@@ -303,7 +313,13 @@ struct GoodTaigiEditorView: View {
     }
 
     private var canSwap: Bool {
-        partnerKey != nil || selected != nil && (partner != nil || marked != nil)
+        partnerKey != nil || selected != nil && (partner != nil || marked != nil && marked != value(at: selected))
+    }
+
+    /// What slot `slot` of the open bank holds.
+    private func value(at slot: Int?) -> String? {
+        guard let bank, let slot else { return nil }
+        return draft[bank][slot]
     }
 
     private var canRemove: Bool {
@@ -316,13 +332,14 @@ struct GoodTaigiEditorView: View {
 
     /// Swaps the marked keys, else assigns the marked spare to the selected slot, else swaps the marked slots.
     private func swapMarked() {
-        if let partnerKey {
+        if let partnerKey, let key {
             edit { $0.keyArrangement.swap(partnerKey, key) }
+            closeKey()
             return
         }
         guard let bank, let selected else { return }
         if let marked {
-            edit { $0[bank][selected] = marked }
+            fill(selected, of: bank, with: marked)
         } else if let partner {
             edit { $0[bank].swapAt(partner, selected) }
         }
@@ -331,9 +348,21 @@ struct GoodTaigiEditorView: View {
     private func removeSelected() {
         guard let bank, let selected else {
             edit { $0.keyArrangement.hasEmojiKey = false }
+            closeKey()
             return
         }
-        edit { $0[bank][selected] = "" }
+        fill(selected, of: bank, with: "")
+    }
+
+    /// The slot stays selected, for another try.
+    private func fill(_ slot: Int, of bank: GoodTaigiSlotBank, with value: String) {
+        edit { $0[bank][slot] = value }
+        selected = slot
+    }
+
+    private func restoreEmojiKey() {
+        edit { $0.keyArrangement.hasEmojiKey = true }
+        closeKey()
     }
 
     /// Every key and slot back as built in; the name and use stay (`CustomLayout.reset(to:)`).
@@ -344,6 +373,7 @@ struct GoodTaigiEditorView: View {
             }
             draft.keyArrangement = .standard
         }
+        closeKey()
     }
 
     private func edit(_ change: (inout GoodTaigiCustomLayout) -> Void) {

@@ -73,8 +73,8 @@ import com.siansiansu.taigikeyboard.ui.theme.AppStyle
 import java.util.Collections
 
 // Custom GoodTaigi layout editor, worked like LayoutEditorScreen: the keyboard, the open key's flick slots in the
-// bubble below it, then the tray, all by taps. The shortcut key is open from the start, so the bubble is never
-// empty; a key with two sets of slots has a chip for each, and one layer of a set shows at a time. Tap a key and a
+// bubble below it, then the tray, all by taps. No key is open at first;
+// a key with two sets of slots has a chip for each, and one layer of a set shows at a time. Tap a key and a
 // second one, then the swap button to swap them (GoodTaigiArrangement.canSwap); the same for two slots; a slot and
 // a tray key, then the swap button to assign it; a slot or the emoji key, then the trash to empty or remove it. The
 // keys that build syllables and the function keys only move, so their slots are there to read. The undo button
@@ -95,12 +95,12 @@ internal fun GoodTaigiEditorScreen(
     onNavigateBack: () -> Unit,
 ) {
     var draft by rememberSaveable(saver = DRAFT_SAVER) { mutableStateOf(initial) }
-    // The open key, by its engine number: it stays open where a swap moves it.
-    var openKey by rememberSaveable { mutableIntStateOf(GoodTaigiSlotBank.QUICK.key) }
+    // The open key, by its engine number; null until one is tapped.
+    var openKey by rememberSaveable { mutableStateOf<Int?>(null) }
     // The key tapped before [openKey], marked with it for the swap button.
     var partnerKey by remember { mutableStateOf<Int?>(null) }
-    // The open key's bank; null for a key that only moves.
-    var bank by rememberSaveable { mutableStateOf<GoodTaigiSlotBank?>(GoodTaigiSlotBank.QUICK) }
+    // The open key's bank; null for a key that only moves, or none.
+    var bank by rememberSaveable { mutableStateOf<GoodTaigiSlotBank?>(null) }
     var layer by rememberSaveable { mutableIntStateOf(0) }
     // A slot of the bank, counted over its layers.
     var selected by remember { mutableStateOf<Int?>(null) }
@@ -126,7 +126,7 @@ internal fun GoodTaigiEditorScreen(
     }
 
     fun show(
-        key: Int,
+        key: Int?,
         next: GoodTaigiSlotBank?,
         nextLayer: Int = 0,
     ) {
@@ -140,15 +140,11 @@ internal fun GoodTaigiEditorScreen(
     val banks = remember(grid) { GoodTaigiSlotBank.entries.filter { it != GoodTaigiSlotBank.RING || !grid.hasToneRing } }
 
     // Opens [key] on its first bank. A tap never edits: a key that can swap with the open one marks the pair for
-    // the swap button, and a tap after a pair starts over. The open key stays as it is.
+    // the swap button, and a tap after a pair starts over. Tapping the open key closes it.
     fun tapKey(key: Int) {
         val previous = openKey
-        if (key == previous) {
-            partnerKey = null
-            return
-        }
-        val isPairing = partnerKey == null && GoodTaigiArrangement.canSwap(previous, key)
-        show(key, banks.firstOrNull { it.key == key })
+        val isPairing = partnerKey == null && previous != null && GoodTaigiArrangement.canSwap(previous, key)
+        if (partnerKey == null && key == previous) show(null, null) else show(key, banks.firstOrNull { it.key == key })
         partnerKey = previous.takeIf { isPairing }
     }
 
@@ -166,7 +162,19 @@ internal fun GoodTaigiEditorScreen(
         changeDraft(draft.with(edited, values(edited).toMutableList().also(change), GridSettings.defaultSlots(edited)))
     }
 
-    fun rearrange(next: GoodTaigiArrangement) = changeDraft(draft.copy(arrangement = next))
+    // The slot stays selected, for another try.
+    fun fill(
+        slot: Int,
+        value: String,
+    ) {
+        edit { it[slot] = value }
+        selected = slot
+    }
+
+    fun rearrange(next: GoodTaigiArrangement) {
+        changeDraft(draft.copy(arrangement = next))
+        show(null, null)
+    }
 
     fun undo() {
         val previous = history.removeLastOrNull() ?: return
@@ -174,12 +182,13 @@ internal fun GoodTaigiEditorScreen(
         show(previous.key, previous.bank, previous.layer)
     }
 
-    // A tap never edits. A second slot marks the pair for the swap button, and a tap after a pair starts over;
+    // A tap never edits. A second slot with other contents marks the pair for the swap button, and a tap after a pair starts over;
     // with a tray key marked it only moves the selection.
     fun tap(slot: Int) {
         partnerKey = null
         val current = selected
-        val isPairing = partner == null && marked == null && current != null && current != slot
+        val held = bank?.let(::values).orEmpty()
+        val isPairing = partner == null && marked == null && current != null && held[current] != held[slot]
         val isDeselecting = partner == null && current == slot
         partner = current.takeIf { isPairing }
         selected = slot.takeUnless { isDeselecting }
@@ -194,23 +203,26 @@ internal fun GoodTaigiEditorScreen(
 
     // Swaps the marked keys, else assigns the marked spare to the selected slot, else swaps the marked slots.
     fun swapMarked() {
-        partnerKey?.let {
-            rearrange(draft.arrangement.swapped(it, openKey))
+        val first = partnerKey
+        val second = openKey
+        if (first != null && second != null) {
+            rearrange(draft.arrangement.swapped(first, second))
             return
         }
         val slot = selected ?: return
         val spare = marked
         val other = partner
         when {
-            spare != null -> {
-                edit { it[slot] = spare }
-            }
+            spare != null -> fill(slot, spare)
             other != null -> edit { Collections.swap(it, other, slot) }
         }
     }
 
     // Every key and slot back as built in; the name and use stay, as in LayoutEditorScreen.
-    fun restart() = changeDraft(draft.copy(slots = emptyMap(), arrangement = GoodTaigiArrangement.STANDARD))
+    fun restart() {
+        changeDraft(draft.copy(slots = emptyMap(), arrangement = GoodTaigiArrangement.STANDARD))
+        show(null, null)
+    }
 
     val nothingDimmed = { _: String -> false }
 
@@ -266,7 +278,9 @@ internal fun GoodTaigiEditorScreen(
                         .chunked(GoodTaigiSlotBank.LAYER_SLOTS)
                 }
             val shownBank = bank
-            val slots = if (shownBank != null) values(shownBank) else labels.getOrNull(openKey).orEmpty()
+            // The key the bubble is about: the open one, unless it is the place of the removed emoji key.
+            val shownKey = openKey.takeUnless { it == EMOJI_KEY && !draft.arrangement.hasEmojiKey }
+            val slots = if (shownBank != null) values(shownBank) else shownKey?.let(labels::getOrNull).orEmpty()
             val layerTitles = listOf(L10n.layoutGridFlick, L10n.layoutGridHoldFlick)
             val header: @Composable () -> Unit = {
                 Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(16.dp), Alignment.CenterHorizontally) {
@@ -279,7 +293,8 @@ internal fun GoodTaigiEditorScreen(
                         arrangement = draft.arrangement,
                         labels = labels,
                         bank = shownBank,
-                        selected = openKey,
+                        // Only what the next action works on is lit: the bubble's tail still names the key.
+                        selected = openKey.takeIf { selected == null },
                         partner = partnerKey,
                         isScriptToggleAvailable = allowsScriptToggle && mode != LayoutUse.TPS.storageValue,
                         onTap = ::tapKey,
@@ -291,8 +306,10 @@ internal fun GoodTaigiEditorScreen(
                             .padding(horizontal = LAYOUT_EDITOR_PADDING)
                             .fillMaxWidth()
                             .calloutBubble(layoutKeyColor(isSystemInDarkTheme())) {
-                                val column = draft.arrangement.placeOf(openKey) % GOOD_TAIGI_COLUMNS + 0.5f
-                                size.width / 2 + boardWidth.toPx() * (column / GOOD_TAIGI_COLUMNS - 0.5f)
+                                shownKey?.let {
+                                    val column = draft.arrangement.placeOf(it) % GOOD_TAIGI_COLUMNS + 0.5f
+                                    size.width / 2 + boardWidth.toPx() * (column / GOOD_TAIGI_COLUMNS - 0.5f)
+                                }
                             },
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
@@ -310,7 +327,7 @@ internal fun GoodTaigiEditorScreen(
                                     edgePadding = 0.dp,
                                 )
                             }
-                            if (shownBank == null) {
+                            if (shownKey != null && shownBank == null) {
                                 Icon(Icons.Filled.Lock, contentDescription = null, tint = AppStyle.secondaryLabel(isSystemInDarkTheme()))
                             }
                         }
@@ -327,12 +344,12 @@ internal fun GoodTaigiEditorScreen(
 
                     LayoutEditorActions(
                         onSwap = ::swapMarked,
-                        canSwap = partnerKey != null || selected != null && (partner != null || marked != null),
+                        canSwap = partnerKey != null || selected?.let { partner != null || marked != null && marked != slots[it] } == true,
                         onUndo = ::undo,
                         canUndo = history.isNotEmpty(),
                         onRemove = {
                             val slot = selected
-                            if (slot != null) edit { it[slot] = "" } else rearrange(draft.arrangement.copy(hasEmojiKey = false))
+                            if (slot != null) fill(slot, "") else rearrange(draft.arrangement.copy(hasEmojiKey = false))
                         },
                         canRemove =
                             partnerKey == null &&
@@ -419,7 +436,7 @@ internal fun GoodTaigiEditorScreen(
 /** An edited draft and the key, bank and layer it was edited in, so undo shows what it changed. */
 private class GoodTaigiEdit(
     val draft: GoodTaigiCustomLayout,
-    val key: Int,
+    val key: Int?,
     val bank: GoodTaigiSlotBank?,
     val layer: Int,
 )

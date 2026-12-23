@@ -354,8 +354,10 @@ fun LayoutEditorScreen(
                 )
 
                 // Always in place, so the tray never moves: empty slots until a character key is selected.
+                val entries = label?.takeIf(CustomLayout::takesCallouts)?.let { callouts }
                 LayoutCalloutStrip(
-                    entries = label?.takeIf(CustomLayout::takesCallouts)?.let { callouts },
+                    entries = entries,
+                    isLocked = entries == null && selected?.let { it !in draft.removedPlaces } == true,
                     selectedSlot = selectedCallout,
                     partnerSlot = calloutPartner,
                     tailX = selectedKeyCenterX.takeIf { selected != null },

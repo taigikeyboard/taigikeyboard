@@ -49,7 +49,7 @@ import com.siansiansu.taigikeyboard.ui.theme.AppStyle
 
 /**
  * The GoodTaigi grid as the draft makes it, on the board of LayoutKeyGrid. Every key takes taps; the open one
- * ([selected]) and the one marked to swap with it ([partner]) are drawn selected. [labels] holds each engine
+ * ([selected], null while none is or one of its slots is selected) and the one marked to swap with it ([partner]) are drawn selected. [labels] holds each engine
  * key's labels; [bank] is the open key's, which names it. Mirrors iOS GoodTaigiEditorBoard.
  */
 @Composable
@@ -57,7 +57,7 @@ internal fun GoodTaigiEditorBoard(
     arrangement: GoodTaigiArrangement,
     labels: List<List<String>>,
     bank: GoodTaigiSlotBank?,
-    selected: Int,
+    selected: Int?,
     partner: Int?,
     isScriptToggleAvailable: Boolean,
     onTap: (Int) -> Unit,
