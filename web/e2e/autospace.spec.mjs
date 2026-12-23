@@ -265,9 +265,13 @@ test("look-ahead suppresses trailing space before whitespace, NBSP, and attachin
   await expectText(editor, "tâi-uân (x)");
 });
 
-test("strict ASCII space guard never deletes NBSP before the caret", async ({
+test("pre-existing NBSP before the caret is preserved across punctuation, Space, hyphen, and Hanji", async ({
   page,
 }) => {
+  // Note: seeding text directly triggers foreign-change disarming, so this
+  // verifies end-to-end NBSP preservation in Lexical; armed-state strict
+  // `\u00A0` refusal without disarming is covered in `taigi-web`'s
+  // `host_cursor_guards_destructive_swallows_and_disarm` and `smoke.test.mjs`.
   const editor = await open(page, { settings: AUTO_ON });
   await editor.press("`");
 

@@ -89,7 +89,9 @@ for (const selector of ["#text", "#area"]) {
       await expect(field).toHaveValue(`tâi-uân${after}`);
     }
 
-    // Strict ASCII space guard never deletes pre-existing NBSP.
+    // Pre-existing NBSP after foreign document seed is never deleted.
+    // (Armed-state strict `\u00A0` refusal is verified in `taigi-web` unit tests
+    // and `smoke.test.mjs`.)
     await field.fill("tâi-uân\u00a0");
     await field.evaluate((el) =>
       /** @type {HTMLInputElement | HTMLTextAreaElement} */ (
@@ -269,9 +271,119 @@ for (const host of EDITABLE_HOSTS) {
       await expect.poll(read).toBe(`tâi-uân${after}`);
     }
 
-    // Strict ASCII space guard never deletes pre-existing NBSP.
+    // Pre-existing NBSP after foreign seed is never deleted.
     await host.seedAt(page, "tâi-uân\u00a0", 8);
     await page.keyboard.press(".");
     await expect.poll(read).toBe("tâi-uân\u00a0.");
   });
 }
+
+test("plain contenteditable (white-space: normal): swaps, swallows, and protects foreign NBSP and replaced elements", async ({
+  context,
+  worker,
+  page,
+}) => {
+  const editable = page.locator("#editable");
+  const read = () => editable.evaluate((el) => el.textContent ?? "");
+  const readNormalized = async () => (await read()).replaceAll("\u00a0", " ");
+
+  await storeSettings(worker, AUTO_ON);
+  await openTyping(context, worker, page, FIELDS, "#editable");
+
+  // Chromium stores a trailing ASCII space in default `white-space: normal`
+  // contenteditable as U+00A0; verify that path is actually exercised, then
+  // confirm `.` swaps it cleanly.
+  await page.keyboard.press("`");
+  await commitWord(page);
+  await expect.poll(read).toBe("tâi-uân\u00a0");
+  await page.keyboard.press(".");
+  await expect.poll(readNormalized).toBe("tâi-uân. ");
+
+  // First idle Space swallows our own rendered NBSP; second Space inserts one.
+  await commitWord(page);
+  await expect.poll(read).toBe("tâi-uân. tâi-uân\u00a0");
+  await page.keyboard.press(" ");
+  await expect.poll(readNormalized).toBe("tâi-uân. tâi-uân ");
+  await page.keyboard.press(" ");
+  await expect.poll(readNormalized).toBe("tâi-uân. tâi-uân  ");
+
+  // Han-Lo OFF RomanSpace + Hanji swallows our own rendered NBSP.
+  await editable.evaluate((el) => {
+    el.textContent = "";
+    const range = document.createRange();
+    range.setStart(el, 0);
+    range.collapse(true);
+    const sel = getSelection();
+    sel?.removeAllRanges();
+    sel?.addRange(range);
+  });
+  await page.keyboard.press("`");
+  await page.keyboard.press("`");
+  await commitWord(page);
+  await expect.poll(read).toBe("tâi-uân\u00a0");
+  await page.keyboard.press("`");
+  await commitWord(page);
+  await expect.poll(read).toBe("tâi-uân台灣");
+
+  // Foreign/pre-existing NBSP is never promoted or deleted (switch back to
+  // Roman-first for ASCII `.`; Chromium turns a no-longer-trailing NBSP into
+  // ASCII space when `.` is inserted after it, keeping the gap before `.`).
+  await editable.evaluate((el) => {
+    el.textContent = "tâi-uân\u00a0";
+    const text = /** @type {Text} */ (el.firstChild);
+    const sel = getSelection();
+    sel?.collapse(text, text.length);
+  });
+  await page.keyboard.press("`");
+  await page.keyboard.press(".");
+  await expect.poll(readNormalized).toBe("tâi-uân .");
+});
+
+test("plain contenteditable: Han-Lo ON spaces Hanji+Roman and stops at replaced elements", async ({
+  context,
+  worker,
+  page,
+}) => {
+  const editable = page.locator("#editable");
+  const readNormalized = () =>
+    editable.evaluate((el) => (el.textContent ?? "").replaceAll("\u00a0", " "));
+
+  await storeSettings(worker, HAN_LO_ON);
+  await openTyping(context, worker, page, FIELDS, "#editable");
+
+  // Hanji| + Roman prepends a space.
+  await editable.evaluate((el) => {
+    el.textContent = "我";
+    const text = /** @type {Text} */ (el.firstChild);
+    getSelection()?.collapse(text, text.length);
+  });
+  await page.keyboard.press("`");
+  await commitWord(page);
+  await expect.poll(readNormalized).toBe("我 tâi-uân ");
+
+  // Replaced element `<img>` blocks look-behind (`我<img>|`) so no space is prepended.
+  await editable.evaluate((el) => {
+    el.innerHTML = '我<img alt="x">';
+    const range = document.createRange();
+    range.setStart(el, el.childNodes.length);
+    range.collapse(true);
+    const sel = getSelection();
+    sel?.removeAllRanges();
+    sel?.addRange(range);
+  });
+  await commitWord(page);
+  await expect.poll(readNormalized).toBe("我tâi-uân ");
+
+  // Replaced element `<img>` blocks look-ahead (`|<img>,`) so trailing space is kept.
+  await editable.evaluate((el) => {
+    el.innerHTML = '<img alt="x">,';
+    const range = document.createRange();
+    range.setStart(el, 0);
+    range.collapse(true);
+    const sel = getSelection();
+    sel?.removeAllRanges();
+    sel?.addRange(range);
+  });
+  await commitWord(page);
+  await expect.poll(readNormalized).toBe("tâi-uân ,");
+});

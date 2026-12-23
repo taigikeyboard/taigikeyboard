@@ -195,8 +195,9 @@ test("Han-Lo ON spaces consecutive commits and does not delete pre-existing spac
   await commitWord(page);
   await expect.poll(() => text(page)).toBe("台灣 tâi-uân ");
 
-  // After setDocument, CM5's hidden textarea is empty, so cursor probing reports
-  // unavailable and punctuation must never delete the pre-existing space.
+  // After setDocument (a foreign change that also clears any arm), CM5's
+  // hidden textarea is empty, so cursor probing reports unavailable and
+  // punctuation preserves the pre-existing space.
   await page.evaluate(() => window.cm5Fixture.setDocument("foo ", 0, 4));
   await page.keyboard.press(".");
   await expect.poll(() => text(page)).toBe("foo .");

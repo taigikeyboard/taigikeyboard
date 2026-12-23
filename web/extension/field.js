@@ -537,10 +537,28 @@ function isSlateZeroWidth(node) {
   return node instanceof Element && node.hasAttribute("data-slate-zero-width");
 }
 
+const REPLACED_TAGS = new Set([
+  "IMG",
+  "SVG",
+  "INPUT",
+  "TEXTAREA",
+  "SELECT",
+  "BUTTON",
+  "VIDEO",
+  "AUDIO",
+  "CANVAS",
+  "IFRAME",
+  "OBJECT",
+  "EMBED",
+  "HR",
+  "MATH",
+]);
+
 /**
  * Next text node or `<br>` strictly inside `block`, moving `"prev"` or
  * `"next"` through inline siblings without crossing block boundaries or
- * entering Slate zero-width sentinels or non-editable inline islands.
+ * entering Slate zero-width sentinels, non-editable inline islands, or
+ * replaced elements (`<img>`, `<svg>`, `<input>`, etc.).
  * @param {HTMLElement} block
  * @param {Node | null} start
  * @param {Node | null} parent
@@ -573,6 +591,13 @@ function adjacentLeafInBlock(block, start, parent, dir) {
     }
     if (current instanceof Text) {
       return current;
+    }
+    if (
+      current instanceof SVGElement ||
+      (current instanceof Element &&
+        REPLACED_TAGS.has(current.tagName.toUpperCase()))
+    ) {
+      return null;
     }
     if (current instanceof HTMLElement && current.contentEditable === "false") {
       return null;
@@ -704,11 +729,21 @@ class EditableWrites {
   #host;
   #isDeletePending = false;
   #didWrite = false;
+  #isBatching = false;
+  #wroteTrailingSpace = false;
   /**
    * The caret and its text as last seen, and the token that stands for them.
    * @type {[Node | null, number, Node | null, number, string | null | undefined]}
    */
   #seen = [null, 0, null, 0, undefined];
+  /**
+   * Set when our last write ended with ASCII `" "`. Under default
+   * `white-space: normal`, browsers store that trailing space as U+00A0;
+   * while the caret and text still match this tuple, `cursorContext` reports
+   * that own NBSP back as `" "` while leaving every user/page NBSP strict.
+   * @type {[Node | null, number, Node | null, number, string | null | undefined] | null}
+   */
+  #ownSpaceSeen = null;
   #token = 0;
   /** A listener cancelled a write of this batch: the DOM is the editor's. */
   #isEditorWrite = false;
@@ -729,22 +764,36 @@ class EditableWrites {
    * @returns {void}
    */
   batch(writes) {
+    this.#isBatching = true;
     this.#didWrite = false;
     this.#isEditorWrite = false;
+    this.#wroteTrailingSpace = false;
     this.#stopAwaitingRender();
-    writes();
-    if (this.#isDeletePending) {
-      this.#isDeletePending = false;
-      this.#didWrite =
-        this.#edit("deleteContentBackward", "delete", null) || this.#didWrite;
+    try {
+      writes();
+      if (this.#isDeletePending) {
+        this.#isDeletePending = false;
+        this.#wroteTrailingSpace = false;
+        this.#didWrite =
+          this.#edit("deleteContentBackward", "delete", null) || this.#didWrite;
+      }
+    } finally {
+      this.#isBatching = false;
     }
     if (!this.#didWrite) {
       return;
     }
+    const after = this.#currentSeen();
+    this.#seen = after;
+    this.#ownSpaceSeen = this.#wroteTrailingSpace ? after : null;
     // The browser's own edit has landed by the next microtask, and so has
     // Lexical's reconciliation of one it cancelled.
     queueMicrotask(() => {
-      this.#seen = this.#currentSeen();
+      const settled = this.#currentSeen();
+      this.#seen = settled;
+      if (this.#ownSpaceSeen !== null) {
+        this.#ownSpaceSeen = settled;
+      }
     });
     if (this.#isEditorWrite) {
       this.#awaitRender();
@@ -762,7 +811,11 @@ class EditableWrites {
    */
   #awaitRender() {
     const observer = new MutationObserver(() => {
-      this.#seen = this.#currentSeen();
+      const settled = this.#currentSeen();
+      this.#seen = settled;
+      if (this.#ownSpaceSeen !== null) {
+        this.#ownSpaceSeen = settled;
+      }
       this.#stopAwaitingRender();
     });
     observer.observe(this.#host, {
@@ -839,6 +892,9 @@ class EditableWrites {
   insertText(text) {
     this.#isDeletePending = false;
     const isDone = this.#edit("insertText", "insertText", text);
+    if (isDone) {
+      this.#wroteTrailingSpace = text.endsWith(" ");
+    }
     this.#didWrite ||= isDone;
     return isDone;
   }
@@ -849,6 +905,7 @@ class EditableWrites {
    * @returns {void}
    */
   deleteBefore(count) {
+    this.#wroteTrailingSpace = false;
     const range = this.#range();
     if (range === null) {
       return;
@@ -885,7 +942,25 @@ class EditableWrites {
     if (range === null || !range.collapsed) {
       return UNAVAILABLE_CURSOR;
     }
-    return editableCursorContext(this.#host, range);
+    const ctx = editableCursorContext(this.#host, range);
+    if (
+      ctx.available &&
+      ctx.charBefore === "\u00a0" &&
+      this.#ownSpaceSeen !== null &&
+      this.#sameSeen(this.#ownSpaceSeen, this.#currentSeen())
+    ) {
+      return { available: true, charBefore: " ", charAfter: ctx.charAfter };
+    }
+    return ctx;
+  }
+
+  /**
+   * @param {[Node | null, number, Node | null, number, string | null | undefined]} left
+   * @param {[Node | null, number, Node | null, number, string | null | undefined]} right
+   * @returns {boolean}
+   */
+  #sameSeen(left, right) {
+    return left.every((part, index) => part === right[index]);
   }
 
   /** @returns {object} */
@@ -917,8 +992,11 @@ class EditableWrites {
    */
   snapshot() {
     const seen = this.#currentSeen();
-    if (seen.some((part, index) => part !== this.#seen[index])) {
+    if (!this.#sameSeen(seen, this.#seen)) {
       this.#seen = seen;
+      if (!this.#isBatching) {
+        this.#ownSpaceSeen = null;
+      }
       this.#token += 1;
     }
     return this.#token;
