@@ -954,6 +954,89 @@ fn a_key_that_finishes_the_composition_then_belongs_to_the_client() {
 }
 
 #[test]
+fn commit_then_pass_through_preserves_composing_swallow_and_han_lo_prepend_then_disarms() {
+    for buffer in ["-", "--", "-xyz"] {
+        let mut rig = new_rig(true);
+        rig.type_word("gua2");
+        assert!(rig.run(ComposingKeyIntent::Commit, &no_key()));
+        rig.surface.calls.clear();
+        rig.surface.can_swallow_composing = true;
+
+        rig.type_word(buffer);
+        assert!(
+            !rig.run(ComposingKeyIntent::CommitThenPassThrough, &no_key()),
+            "buffer={buffer:?}"
+        );
+        assert_eq!(
+            rig.calls(),
+            [format!("swallow_commit {buffer}"), "list closed".to_owned()],
+            "buffer={buffer:?}"
+        );
+
+        // Any engine arm left by the commit (`RomanSpace` / `BareHanji`) must be
+        // disarmed so the passed-through host key never leaves a stale arm.
+        rig.surface.can_swap = true;
+        rig.surface.can_swallow = true;
+        assert_eq!(
+            rig.manager
+                .resolve_idle_key(".", false, false, &rig.surface)
+                .map(|r| r.action()),
+            Some(engine::IdleAutoSpaceAction::IdleAutoSpaceNone),
+            "buffer={buffer:?} dot"
+        );
+        assert_eq!(
+            rig.manager
+                .resolve_idle_key(" ", true, false, &rig.surface)
+                .map(|r| r.action()),
+            Some(engine::IdleAutoSpaceAction::IdleAutoSpaceNone),
+            "buffer={buffer:?} space"
+        );
+    }
+
+    // Strict ASCII space guard: NBSP before the caret must not be swallowed.
+    let mut rig = new_rig(true);
+    rig.type_word("gua2");
+    assert!(rig.run(ComposingKeyIntent::Commit, &no_key()));
+    rig.surface.calls.clear();
+    rig.surface.can_swallow_composing = true;
+    rig.surface.host_cursor = Some(HostCursorContext {
+        availability: HostContextAvailability::HostContextAvailable as i32,
+        caret_matches_arm: true,
+        char_before: "\u{00A0}".to_owned(),
+        char_after: String::new(),
+        can_delete_surrounding: true,
+    });
+    rig.type_word("-");
+    assert!(!rig.run(ComposingKeyIntent::CommitThenPassThrough, &no_key()));
+    assert_eq!(rig.calls(), ["commit -", "list closed"]);
+    drop(rig);
+
+    // Han-Lo ON look-behind still prepends on CommitThenPassThrough and disarms afterward.
+    let mut rig = configured_rig(true, |settings| {
+        settings.set_bool(&keys::IS_HAN_LO_AUTO_SPACE_ENABLED, true);
+    });
+    rig.surface.host_cursor = Some(HostCursorContext {
+        availability: HostContextAvailability::HostContextAvailable as i32,
+        caret_matches_arm: false,
+        char_before: "我".to_owned(),
+        char_after: String::new(),
+        can_delete_surrounding: true,
+    });
+    rig.type_word("xyz");
+    assert!(!rig.run(ComposingKeyIntent::CommitThenPassThrough, &no_key()));
+    assert_eq!(rig.calls(), ["commit  xyz", "list closed"]);
+    rig.surface.host_cursor = None;
+    rig.surface.can_swap = true;
+    rig.surface.can_swallow = true;
+    assert_eq!(
+        rig.manager
+            .resolve_idle_key(".", false, false, &rig.surface)
+            .map(|r| r.action()),
+        Some(engine::IdleAutoSpaceAction::IdleAutoSpaceNone)
+    );
+}
+
+#[test]
 fn a_switch_re_presents_an_open_list_and_never_opens_one() {
     let mut rig = new_rig(false);
     // No list open: neither kind of switch opens one.

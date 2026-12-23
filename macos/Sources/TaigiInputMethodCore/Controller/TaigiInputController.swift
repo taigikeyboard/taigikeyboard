@@ -833,6 +833,7 @@ public final class TaigiInputController: IMKInputController {
             client: client,
             armedSwap: wasComposing ? composingArm : armedSwap,
             isComposing: wasComposing,
+            deferPostClearSwap: { handled },
         ) { request in
             backend.key(key, in: request).map { reply in
                 handled = reply.handled
@@ -874,12 +875,18 @@ public final class TaigiInputController: IMKInputController {
         client: IMKTextInput,
         armedSwap: Int?,
         isComposing: Bool = false,
+        deferPostClearSwap: () -> Bool = { true },
         _ call: (ComposingRequest) -> [ComposingEffect]?,
     ) -> (answered: Bool, wroteText: Bool) {
         guard let effects = call(request(client: client, armedSwap: armedSwap, isComposing: isComposing)) else {
             return (false, false)
         }
-        let wroteText = replay(effects, into: client, armedSwap: armedSwap)
+        let wroteText = replay(
+            effects,
+            into: client,
+            armedSwap: armedSwap,
+            deferPostClearSwap: deferPostClearSwap(),
+        )
         return (true, wroteText)
     }
 
@@ -929,7 +936,12 @@ public final class TaigiInputController: IMKInputController {
     /// `representCandidates`). Answers whether a text write reached `client`.
     @MainActor
     @discardableResult
-    private func replay(_ effects: [ComposingEffect], into client: IMKTextInput, armedSwap: Int?) -> Bool {
+    private func replay(
+        _ effects: [ComposingEffect],
+        into client: IMKTextInput,
+        armedSwap: Int?,
+        deferPostClearSwap: Bool = true,
+    ) -> Bool {
         // Where a swap in this reply left the caret: the re-arm that follows
         // it is arithmetic, not another `selectedRange()` query — the
         // rewrite's end is fully determined by the range just replaced, and
@@ -1002,7 +1014,7 @@ public final class TaigiInputController: IMKInputController {
                 // Only ever answered after `hostCursorContext` verified the
                 // arm and the space still in front of the caret.
                 guard let armedSwap else { preconditionFailure("a swap answered with no arm") }
-                if clearedMarkedTextInReplay {
+                if clearedMarkedTextInReplay, deferPostClearSwap {
                     deferredSwapReplacement = replacement
                     deferredSwapArm = armedSwap
                 } else {

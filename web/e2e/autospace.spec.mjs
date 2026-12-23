@@ -305,3 +305,39 @@ test("TPS ignores all three auto-space switches", async ({ page }) => {
   await editor.press("Shift+Enter");
   await expectText(editor, "tâi-uân ㄚ");
 });
+
+test("CommitThenPassThrough swallows preceding auto-space for leading-hyphen buffers without re-arming", async ({
+  page,
+}) => {
+  const editor = await open(page, { settings: AUTO_ON });
+  await editor.press("`");
+
+  await commitRaw(editor, "gua2");
+  await expectText(editor, "guá ");
+  await editor.pressSequentially("-");
+  await editor.press("Enter");
+  await expectText(editor, "guá-\n\n");
+  await editor.press(".");
+  await expectText(editor, "guá-\n\n.");
+
+  await seedRaw(editor, "");
+  await commitRaw(editor, "gua2");
+  await expectText(editor, "guá ");
+  await editor.pressSequentially("--");
+  await editor.press("Enter");
+  await expectText(editor, "guá--\n\n");
+
+  await seedRaw(editor, "");
+  await commitRaw(editor, "gua2");
+  await expectText(editor, "guá ");
+  await editor.pressSequentially("-xyz");
+  await editor.press("Enter");
+  await expectText(editor, "guá-xyz\n\n");
+
+  await seedRaw(editor, "");
+  await commitRaw(editor, "gua2");
+  await expectText(editor, "guá ");
+  await editor.pressSequentially("-");
+  await editor.press("ArrowLeft");
+  await expectText(editor, "guá-");
+});

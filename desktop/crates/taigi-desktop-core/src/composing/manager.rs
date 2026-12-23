@@ -327,9 +327,9 @@ impl ComposingManager {
     }
 
     /// Commits a composition for lifecycle reasons (focus loss, handover,
-    /// `CommitThenPassThrough`, or mode-change leftover): disarms engine
-    /// auto-space first, sends `host_cursor: None`, and ignores any swallow,
-    /// prepend, or trailing-space verdict.
+    /// or mode-change leftover): disarms engine auto-space first, sends
+    /// `host_cursor: None`, and ignores any swallow, prepend, or
+    /// trailing-space verdict.
     pub fn commit_composition_lifecycle(
         &mut self,
         executor: &mut dyn ComposingEffectExecutor,

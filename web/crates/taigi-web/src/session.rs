@@ -1741,6 +1741,80 @@ mod tests {
     }
 
     #[test]
+    fn commit_then_pass_through_swallows_leading_hyphen_and_disarms() {
+        let mut session = session();
+        session
+            .set_settings(r#"{"values":{"autoSpaceEnabled":true}}"#)
+            .unwrap();
+        let shift_enter = BrowserKey {
+            shift: true,
+            ..press("Enter", "Enter")
+        };
+        let arm = |session: &mut WebSession| {
+            session.key_down(&press("t", "KeyT"));
+            session.key_down(&press("a", "KeyA"));
+            session.key_down(&press("i", "KeyI"));
+            let _ = session.key_down(&shift_enter);
+            assert!(session.state.armed_auto_space);
+        };
+        let committed = |reply: &Value| -> String {
+            reply["emits"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .filter(|emit| emit["type"] == "commit")
+                .map(|emit| emit["text"].as_str().unwrap())
+                .collect()
+        };
+
+        for buffer in ["-", "--", "-xyz"] {
+            arm(&mut session);
+            session.set_host_cursor(true, " ", "", true);
+            for ch in buffer.chars() {
+                let code = match ch {
+                    '-' => "Minus".to_owned(),
+                    c => format!("Key{}", c.to_ascii_uppercase()),
+                };
+                session.key_down(&press(&ch.to_string(), &code));
+            }
+            let reply = parsed(session.key_down(&press("Enter", "Enter")));
+            assert_eq!(reply["handled"], false, "buffer={buffer:?}");
+            assert!(
+                emit_types(&reply).contains(&"deleteSurrounding"),
+                "buffer={buffer:?} must swallow preceding space"
+            );
+            assert_eq!(committed(&reply), buffer, "buffer={buffer:?}");
+            assert!(
+                !session.state.armed_auto_space,
+                "buffer={buffer:?} must disarm"
+            );
+
+            // Follow-up `.` and `Space` must neither swap nor swallow.
+            session.set_host_cursor(true, " ", "", true);
+            let dot = parsed(session.key_down(&press(".", "Period")));
+            assert!(
+                !emit_types(&dot).contains(&"deleteSurrounding"),
+                "buffer={buffer:?} dot must not swap"
+            );
+            session.set_host_cursor(true, " ", "", true);
+            let space = parsed(session.key_down(&press(" ", "Space")));
+            assert_eq!(
+                space["handled"], false,
+                "buffer={buffer:?} space must not swallow"
+            );
+        }
+
+        // Strict ASCII space guard: NBSP before the caret must not be swallowed.
+        arm(&mut session);
+        session.set_host_cursor(true, "\u{00A0}", "", true);
+        session.key_down(&press("-", "Minus"));
+        let nbsp_reply = parsed(session.key_down(&press("Enter", "Enter")));
+        assert_eq!(nbsp_reply["handled"], false);
+        assert!(!emit_types(&nbsp_reply).contains(&"deleteSurrounding"));
+        assert_eq!(committed(&nbsp_reply), "-");
+    }
+
+    #[test]
     fn tps_mode_ignores_all_three_auto_space_switches() {
         let mut session = session();
         session

@@ -1402,4 +1402,35 @@ final class AutoSpaceControllerTests: XCTestCase {
             XCTAssertEqual(session.client.documentTextForReads, "ê我")
         }
     }
+
+    func testCommitThenPassThroughLeadingHyphen_swallowsSynchronouslyWithoutDeferringPastHostKey() throws {
+        // Use the shipped default (`isLiteralRomanCandidateEnabled = false`) so
+        // non-dictionary `"-xyz"` has zero candidates and hits
+        // `CommitThenPassThrough` rather than `CommitHighlightedCandidate`.
+        UserDefaults.standard.set(false, forKey: SettingsStore.Keys.isLiteralRomanCandidateEnabled.name)
+        defer { UserDefaults.standard.set(true, forKey: SettingsStore.Keys.isLiteralRomanCandidateEnabled.name) }
+        for buffer in ["-", "--", "-xyz"] {
+            var queued: [@MainActor () -> Void] = []
+            let session = try leadingHyphenSession(firstWord: "tsiah8")
+            session.controller.scheduleAfterClearMarkedText = { queued.append($0) }
+            for ch in buffer.map(String.init) {
+                _ = try session.controller.handle(TestFixtures.keyDownEvent(characters: ch), client: session.client)
+            }
+            session.client.clearWrites()
+
+            let handled = try session.controller.handle(
+                TestFixtures.keyDownEvent(characters: "\r"), client: session.client,
+            )
+
+            XCTAssertFalse(handled, "buffer=\(buffer)")
+            XCTAssertTrue(queued.isEmpty, "buffer=\(buffer): must swallow synchronously before returning false")
+            XCTAssertEqual(session.client.documentTextForReads, "tsia̍h\(buffer)", "buffer=\(buffer)")
+            XCTAssertNil(session.controller.armedAutoSpaceCaret, "buffer=\(buffer)")
+
+            let dotHandled = try session.controller.handle(
+                TestFixtures.keyDownEvent(characters: "."), client: session.client,
+            )
+            XCTAssertFalse(dotHandled, "buffer=\(buffer): arm must not leak past pass-through key")
+        }
+    }
 }

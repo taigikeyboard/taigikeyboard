@@ -387,3 +387,34 @@ test("plain contenteditable: Han-Lo ON spaces Hanji+Roman and stops at replaced 
   await commitWord(page);
   await expect.poll(readNormalized).toBe("tâi-uân ,");
 });
+
+test("CommitThenPassThrough swallows preceding auto-space for leading-hyphen buffers in textarea and plain contenteditable", async ({
+  context,
+  worker,
+  page,
+}) => {
+  await storeSettings(worker, AUTO_ON);
+  const area = await openTyping(context, worker, page, FIELDS, "#area");
+  await page.keyboard.press("`");
+  await commitWord(page);
+  await expect(area).toHaveValue("tâi-uân ");
+  await page.keyboard.type("-");
+  await page.keyboard.press("Enter");
+  await expect(area).toHaveValue("tâi-uân-\n");
+
+  await area.fill("");
+  await commitWord(page);
+  await expect(area).toHaveValue("tâi-uân ");
+  await page.keyboard.type("-xyz");
+  await page.keyboard.press("Enter");
+  await expect(area).toHaveValue("tâi-uân-xyz\n");
+
+  const editable = page.locator("#editable");
+  const read = () => editable.evaluate((el) => el.textContent ?? "");
+  await editable.click();
+  await commitWord(page);
+  await expect.poll(read).toBe("tâi-uân\u00a0");
+  await page.keyboard.type("-");
+  await page.keyboard.press("ArrowLeft");
+  await expect.poll(read).toBe("tâi-uân-");
+});
