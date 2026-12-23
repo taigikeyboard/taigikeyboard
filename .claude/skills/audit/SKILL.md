@@ -23,9 +23,9 @@ Earlier `docs/reports/*-audit-*.md` reports illustrate the § 4 shape; their fin
 
 Exclude generated code from every count and every "caller" match: `*.pb.swift`, `android/.../engine/proto/*.java`, `Strings/Generated/`, `android/.../i18n/generated/`, `desktop/crates/taigi-desktop-core/src/strings/generated.rs`, `target/`, `build/`.
 
-## 2. Recipes — one read-only agent per recipe, launched in one message
+## 2. Recipes
 
-Give each agent the scope, its recipe and the § 3 verification rules; ask for `file:line` rows, not prose. Recipes that do not apply to the scope are skipped.
+Run each recipe that applies to the scope under the § 3 verification rules and record `file:line` rows, not prose. Work through them in the main session; hand a recipe to a read-only agent only when it covers enough independent ground to repay the agent's start-up reading (for example R-twin on scope `all`). Use as few agents as the scope needs, and brief each one once with the scope, its recipe and the § 3 rules.
 
 **R-dead · dead surface.** For every `oneof method` entry in `engine/protos/proto/*.proto`: engine dispatch arm → platform bridge function → **production** callers (outside tests, outside the bridge file, outside generated code). No production caller on any platform = dead. Same walk for proto fields (set by nobody or read by nobody), bridge functions, public Swift/Kotlin types, settings keys still plumbed after their UI was removed, unused parameters.
 

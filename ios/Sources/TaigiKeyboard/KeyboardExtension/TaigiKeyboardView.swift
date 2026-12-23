@@ -35,8 +35,12 @@ struct TaigiKeyboardView: View {
     var isSplit: Bool
     /// The callout's Split tap (`KeyboardViewController.toggleSplitKeyboard()`).
     let onToggleSplitKeyboard: () -> Void
+    /// The GoodTaigi grid's held emoji key (`advanceToNextInputMode()`); nothing in the theme preview.
+    let onNextKeyboard: () -> Void
 
     @StateObject private var expandState = CandidateExpandState()
+    @AppStorage("goodTaigi", store: SharedSettings.sharedUserDefaults) private var goodTaigi = false
+    @State private var gridChoice = 0
     @State private var currentInputMode: InputMode
     @State private var panels = OverlayPanelState()
     // Re-render trigger for the settings-edit axis. A colorScheme change already comes through
@@ -66,6 +70,7 @@ struct TaigiKeyboardView: View {
         canOfferSplit: Bool = false,
         isSplit: Bool = false,
         onToggleSplitKeyboard: @escaping () -> Void = {},
+        onNextKeyboard: @escaping () -> Void = {},
     ) {
         self.settings = settings
         self.services = services
@@ -85,6 +90,7 @@ struct TaigiKeyboardView: View {
         self.canOfferSplit = canOfferSplit
         self.isSplit = isSplit
         self.onToggleSplitKeyboard = onToggleSplitKeyboard
+        self.onNextKeyboard = onNextKeyboard
         _currentInputMode = State(initialValue: settings.inputMode)
     }
 
@@ -139,8 +145,8 @@ struct TaigiKeyboardView: View {
         // Read beside the swap on the same live path: both come from SharedSettings via the
         // KeyboardContext extension, so a mode change re-renders exactly like a swap does.
         let candidateDisplayMode = keyboardContext.candidateDisplayMode
-        // While typing the first candidate is always selected; idle has no selection.
-        let selectedCandidateIndex = composingManager.isComposing ? 0 : -1
+        // A flick can move the selection while composing.
+        let selectedCandidateIndex = composingManager.isComposing ? (goodTaigi && suggestions.indices.contains(gridChoice) ? gridChoice : 0) : -1
         let theme = CandidateTheme.resolved(
             candidateTextSizeScale: p.settings.candidateTextSizeScale,
             colorSettings: colors,
@@ -206,6 +212,9 @@ struct TaigiKeyboardView: View {
         .environment(displayLanguageStore)
         .hidingScrollEdgeEffects()
         .onAppear {
+            if initialInputMode == nil {
+                SharedSettings.shared.migrateGoodTaigi(from: .standard)
+            }
             if let mode = initialInputMode {
                 currentInputMode = mode
             }
@@ -240,6 +249,23 @@ struct TaigiKeyboardView: View {
         canOfferSplit && CustomLayoutService.isSplittable(keyboardContext.keyboardType)
     }
 
+    /// The GoodTaigi grid takes the place of the key rows, which stay laid out but hidden.
+    private var isGoodTaigiGridUp: Bool {
+        goodTaigiPage != nil
+    }
+
+    /// The grid's flick page now, nil while the key rows show.
+    private var goodTaigiPage: Taigi_Engine_GoodTaigiPage? {
+        guard goodTaigi, initialInputMode == nil, !isSplit else { return nil }
+        return GoodTaigiKeys.page(for: keyboardContext.keyboardType, mode: currentInputMode)
+    }
+
+    /// Writes the input mode and moves the view with it, so no frame shows the old one.
+    func switchInputMode(to mode: InputMode) {
+        currentInputMode = mode
+        settings.inputMode = mode
+    }
+
     // MARK: - Keyboard with Overlays
 
     /// Core keyboard + overlay panels + state change handlers.
@@ -263,6 +289,15 @@ struct TaigiKeyboardView: View {
             candidateStyle: candidateStyle,
             isTPSLayout: isTPSLayout,
         )
+        .overlay(alignment: .bottom) {
+            if let page = goodTaigiPage {
+                OneHandedDockLayout(mode: effectiveOneHandedMode) {
+                    GoodTaigiGrid(parent: self, mode: currentInputMode, page: page, isFullWidth: SharedSettings.shared.isFullWidthPunctuation,
+                                  left: effectiveOneHandedMode == .left, suggestions: suggestions, selection: $gridChoice)
+                        .frame(height: layout.totalHeight)
+                }
+            }
+        }
         .withKeyboardOverlays(
             panels: $panels,
             expandState: expandState,
@@ -312,6 +347,10 @@ struct TaigiKeyboardView: View {
                 services.actionHandler.handle(.dismissKeyboard)
             },
         )
+        // The highlight and what Return commits both read `gridChoice`; a new list starts over.
+        .onChange(of: goodTaigi ? suggestions.map(\.text) : []) { _, _ in
+            gridChoice = 0
+        }
         .onChange(of: expandState.isExpanded) { _, isExpanded in
             if isExpanded {
                 panels.closeAll()
@@ -395,9 +434,11 @@ struct TaigiKeyboardView: View {
                             .padding(params.item.edgeInsets),
                     )
                     .modifier(spaceBarFrame)
+                    .opacity(isGoodTaigiGridUp ? 0 : 1)
                 } else {
                     params.view
                         .modifier(spaceBarFrame)
+                        .opacity(isGoodTaigiGridUp ? 0 : 1)
                 }
             },
             collapsedView: { $0.view },
@@ -454,8 +495,7 @@ struct TaigiKeyboardView: View {
                         },
                         currentInputMode: currentInputMode,
                         onInputModeChange: { newMode in
-                            currentInputMode = newMode
-                            settings.inputMode = newMode
+                            switchInputMode(to: newMode)
                             panels.closeAll()
                         },
                         englishAutocompleteView: currentInputMode == .english ? AnyView(params.view) : nil,
@@ -525,7 +565,8 @@ struct TaigiKeyboardView: View {
         // Around the docked rows, so the frame is where the space bar really is.
         .modifier(SpaceFlickSurfaceHost(
             surface: activeFlickSurface,
-            isPanelOpen: panels.isAnyOpen || expandState.isExpanded,
+            // The grid covers the space bar too, and its bottom row takes sideways drags itself.
+            isPanelOpen: panels.isAnyOpen || expandState.isExpanded || isGoodTaigiGridUp,
         ))
         .overlay {
             if effectiveOneHandedMode != .off {
@@ -554,7 +595,7 @@ struct TaigiKeyboardView: View {
     /// default/adaptive theme (keyTextColor nil) — both keep the system colorScheme.
     /// Dark keyText ⇒ light-palette theme ⇒ `.light` (light asset variant); light keyText
     /// (e.g. Catppuccin) ⇒ `.dark` (dark variant, correctly tinted light on a dark keycap).
-    private static func emojiAssetColorScheme(
+    static func emojiAssetColorScheme(
         for action: KeyboardAction,
         colors: KeyboardColorSettings,
     ) -> ColorScheme? {

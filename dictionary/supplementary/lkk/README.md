@@ -29,7 +29,7 @@ separate pairs rather than storing shorthand or usage notes in the CSV.
   entries. Sharing only the Hanji is not grounds for exclusion; generated
   variant spellings do not count as MoE recommendations for this rule.
 
-The curated list currently contains **499 unique pairs**. Tests check
+The curated list currently contains **500 unique pairs**. Tests check
 spelling shape, canonical readings, pair uniqueness, exact MoE-pair exclusion,
 paired leading `--`, and sorted order. Run them from `dictionary/`:
 

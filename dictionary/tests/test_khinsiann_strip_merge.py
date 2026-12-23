@@ -71,6 +71,24 @@ def test_merged_dictionary_csv_has_zero_hyphens_in_pure_hanji():
     assert not offending, f"Pure-Hanji entries with hyphens in output/dictionary.csv: {offending[:10]}"
 
 
+def test_pure_hanji_neutral_tone_piece_never_ties_for_the_top_reading():
+    """`--khí-khì` is offered below a plain reading of 起去, not level with it."""
+    words = {}
+    with (DICTIONARY_DIR / "output" / "dictionary.csv").open(encoding="utf-8", newline="") as f:
+        for row in csv.DictReader(f):
+            if row["hanzi"]:
+                words.setdefault((row["hanzi"], row["tl_num"].lower()), []).append(row)
+
+    checked = set()
+    for (hanzi, _), rows in words.items():
+        plain = [int(r["frequency"]) for r in rows if not r["tl"].startswith("--")]
+        for row in rows:
+            if row["tl"].startswith("--") and row["lkk"] == "True" and plain:
+                assert int(row["frequency"]) < max(plain), (hanzi, row["tl"])
+                checked.add(hanzi)
+    assert {"起來", "起去", "落來", "一下"} <= checked
+
+
 def test_alignment_report_writes_unalignable_entries_deterministically(tmp_path):
     csv_path = tmp_path / "dictionary.csv"
     report_path = tmp_path / "alignment_report.txt"

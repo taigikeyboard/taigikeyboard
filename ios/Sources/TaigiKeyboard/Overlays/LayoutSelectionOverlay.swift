@@ -6,6 +6,7 @@ import SwiftUI
 /// the user to switch layouts directly from the keyboard toolbar.
 /// Follows the same overlay pattern as `ExpandedCandidateOverlay`.
 struct LayoutSelectionOverlay: View {
+    @AppStorage("goodTaigi", store: SharedSettings.sharedUserDefaults) private var gridEnabled = false
     let isExpanded: Bool
     let onDismiss: () -> Void
 
@@ -52,6 +53,7 @@ struct LayoutSelectionOverlay: View {
                         (.moe1, lang.string(.layoutMoe1Layout)),
                         (.moe2, lang.string(.layoutMoe2Layout)),
                     ],
+                    goodTaigiMode: previewInputMode,
                 )
 
                 // Taigi phonetic
@@ -60,6 +62,7 @@ struct LayoutSelectionOverlay: View {
                     layouts: [
                         (.tps, lang.string(.layoutTpsLayout)),
                     ],
+                    goodTaigiMode: .tps,
                 )
             }
             .padding(.top, 10)
@@ -89,7 +92,7 @@ struct LayoutSelectionOverlay: View {
                     ForEach(customLayouts) { layout in
                         LayoutCard(
                             name: layout.name,
-                            isSelected: selectedCustomLayoutId == layout.id,
+                            isSelected: !gridEnabled && selectedCustomLayoutId == layout.id,
                             action: { selectCustomLayout(layout) },
                         ) {
                             LayoutKeyGrid(rows: layout.rows(withGlobe: false))
@@ -105,6 +108,7 @@ struct LayoutSelectionOverlay: View {
     private func layoutSection(
         header: String,
         layouts: [(KeyboardLayoutType, String)],
+        goodTaigiMode: InputMode,
     ) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             KeyboardOverlaySectionHeader(title: header)
@@ -115,11 +119,19 @@ struct LayoutSelectionOverlay: View {
                     ForEach(layouts, id: \.0) { layoutType, name in
                         LayoutCard(
                             name: name,
-                            isSelected: selectedCustomLayoutId == nil && selectedLayout == layoutType,
+                            isSelected: !gridEnabled && selectedCustomLayoutId == nil && selectedLayout == layoutType,
                             action: { selectLayout(layoutType) },
                         ) {
                             LayoutScreenshot(imageName: layoutType.previewImageName(for: previewInputMode), name: name)
                         }
+                    }
+                    let name = lang.string(.layoutGoodTaigi)
+                    LayoutCard(
+                        name: name,
+                        isSelected: gridEnabled && SharedSettings.shared.inputMode == goodTaigiMode,
+                        action: { selectGoodTaigi(goodTaigiMode) },
+                    ) {
+                        LayoutScreenshot(imageName: GoodTaigiCard.previewImageName(for: goodTaigiMode), name: name)
                     }
                 }
                 .padding(.horizontal, 12)
@@ -135,6 +147,13 @@ struct LayoutSelectionOverlay: View {
             selectedCustomLayoutId = nil
         }
         SharedSettings.shared.keyboardLayoutType = layout
+        collapseSoon()
+    }
+
+    private func selectGoodTaigi(_ mode: InputMode) {
+        withAnimation(.easeInOut(duration: 0.15)) {
+            SharedSettings.shared.selectGoodTaigi(mode)
+        }
         collapseSoon()
     }
 

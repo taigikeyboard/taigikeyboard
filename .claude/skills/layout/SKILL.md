@@ -6,7 +6,7 @@ disable-model-invocation: false
 
 # Layout test
 
-Born from the 2026-11-24 cross-platform layout audit. Every platform is covered:
+Every platform is covered:
 
 | Platform | How | Section |
 |---|---|---|

@@ -48,6 +48,7 @@ message PhoneticsRequest {
     IsJoinerPunctuation is_joiner_punctuation = 42;
     IsSpacedPunctuation is_spaced_punctuation = 43;
     DoubleSpacePeriod double_space_period = 44;
+    GoodTaigiStroke good_taigi = 45;
   }
 }
 
@@ -127,6 +128,7 @@ message PhoneticsResponse {
     StringResult string_result = 10;
     BoolResult bool_result = 13;
     ToneVariationsResult tone_variations_result = 14;
+    GoodTaigiResult good_taigi = 17;
   }
 }
 
@@ -147,3 +149,49 @@ message ToneVariationsResult {
 
 message ToneVariationList { repeated string variations = 1; }
 
+
+// Stateless mobile UI protocol. Coordinates are hundredths of a key pitch,
+// relative to the first touch. Never send host text or screen coordinates.
+message GoodTaigiStroke {
+  string mode = 1;
+  int32 key = 2; // row-major, 0..19. -1 returns the whole legend.
+  repeated sint32 path = 3; // x, y, elapsed milliseconds per sample
+  string raw = 4;
+  string previous = 5; // endpoint token, only for an immediate second touch
+  bool dialect = 6;
+  bool keep_en = 7;
+  bool letters = 8;
+  bool left = 9;
+  repeated string shortcuts = 10;
+  bool hanji = 11; // full-width punctuation
+  bool hide_triples = 12;
+  bool triangle = 13;
+  bool direct_ng = 14;
+  repeated string marks = 15;
+  bool digits = 16;
+  bool poj_dot = 17;
+  bool tone_ring = 18;
+  repeated string tones = 19; // two banks of 18 (open, checked)
+  repeated string ring = 20; // center then clockwise from east
+  GoodTaigiPage page = 21;
+}
+
+// The flick page a stroke lands on. Unlike the enums whose zero is unspecified, zero is the
+// Taigi page: it is the grid's own page, and a request without the field means it.
+enum GoodTaigiPage {
+  GOOD_TAIGI_PAGE_TAIGI = 0;
+  GOOD_TAIGI_PAGE_ENGLISH = 1;
+  GOOD_TAIGI_PAGE_NUMBER = 2;
+}
+
+message GoodTaigiResult {
+  repeated string labels = 1; // center then clockwise from right, nine per key
+  repeated string tokens = 2; // one preedit deletion group per token
+  string preview = 3;
+  string endpoint = 4;
+  bool replace = 5;
+  string action = 6;
+  repeated string defaults = 7;
+  int32 picked = 8; // highlighted slot in the current nine labels
+  string literal = 9; // literal suffix, following any preedit tokens
+}

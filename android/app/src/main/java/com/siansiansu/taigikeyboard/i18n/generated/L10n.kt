@@ -360,6 +360,48 @@ object L10n {
         @Composable get() = stringRes(StringKey.KEYBOARD_ONE_HANDED_SWAP_SIDE)
     val keyboardSplitKeyboard: String
         @Composable get() = stringRes(StringKey.KEYBOARD_SPLIT_KEYBOARD)
+    val layoutGridDigits: String
+        @Composable get() = stringRes(StringKey.LAYOUT_GRID_DIGITS)
+    val layoutGridWheel: String
+        @Composable get() = stringRes(StringKey.LAYOUT_GRID_WHEEL)
+    val layoutGridOpen: String
+        @Composable get() = stringRes(StringKey.LAYOUT_GRID_OPEN)
+    val layoutGridStopped: String
+        @Composable get() = stringRes(StringKey.LAYOUT_GRID_STOPPED)
+    val layoutGridRing: String
+        @Composable get() = stringRes(StringKey.LAYOUT_GRID_RING)
+    val layoutGridToneRing: String
+        @Composable get() = stringRes(StringKey.LAYOUT_GRID_TONE_RING)
+    val layoutGridDot: String
+        @Composable get() = stringRes(StringKey.LAYOUT_GRID_DOT)
+    val layoutGridReset: String
+        @Composable get() = stringRes(StringKey.LAYOUT_GRID_RESET)
+    val layoutGridCustom: String
+        @Composable get() = stringRes(StringKey.LAYOUT_GRID_CUSTOM)
+    val layoutGridAssign: String
+        @Composable get() = stringRes(StringKey.LAYOUT_GRID_ASSIGN)
+    val layoutGoodTaigi: String
+        @Composable get() = stringRes(StringKey.LAYOUT_GOOD_TAIGI)
+    val layoutGridHints: String
+        @Composable get() = stringRes(StringKey.LAYOUT_GRID_HINTS)
+    val layoutGridDialect: String
+        @Composable get() = stringRes(StringKey.LAYOUT_GRID_DIALECT)
+    val layoutGridLetters: String
+        @Composable get() = stringRes(StringKey.LAYOUT_GRID_LETTERS)
+    val layoutGridMarks: String
+        @Composable get() = stringRes(StringKey.LAYOUT_GRID_MARKS)
+    val layoutGridTriangle: String
+        @Composable get() = stringRes(StringKey.LAYOUT_GRID_TRIANGLE)
+    val layoutGridTriples: String
+        @Composable get() = stringRes(StringKey.LAYOUT_GRID_TRIPLES)
+    val layoutGridNg: String
+        @Composable get() = stringRes(StringKey.LAYOUT_GRID_NG)
+    val layoutGridBank: String
+        @Composable get() = stringRes(StringKey.LAYOUT_GRID_BANK)
+    val layoutGridPickMark: String
+        @Composable get() = stringRes(StringKey.LAYOUT_GRID_PICK_MARK)
+    val layoutGridQuick: String
+        @Composable get() = stringRes(StringKey.LAYOUT_GRID_QUICK)
     val layoutRomanizationKeyboard: String
         @Composable get() = stringRes(StringKey.LAYOUT_ROMANIZATION_KEYBOARD)
     val layoutCustomLayoutsSection: String

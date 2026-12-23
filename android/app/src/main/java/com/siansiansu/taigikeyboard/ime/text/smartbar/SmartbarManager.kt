@@ -287,6 +287,12 @@ class SmartbarManager(
         pushCandidateState(_candidateStripState.value.mode)
     }
 
+    internal fun gridSuggestions() = currentSuggestions
+
+    internal fun highlightGridChoice(index: Int) {
+        if (index in currentSuggestions.indices) pushCandidateState(CandidateMode.Taigi(currentSuggestions, index))
+    }
+
     fun onTaigiCandidateClicked(
         word: TaigiWord,
         index: Int,
@@ -396,6 +402,10 @@ class SmartbarManager(
         // Reset NextWord context (switching input fields)
         nextWordController.resetContext()
 
+        // A host can turn a text editor into a password one by a restart alone, with no
+        // `onFinishInputView`: the previous field's candidates, and a fetch still in flight, end here.
+        if (!isComposingEnabled) clearCandidates()
+
         // Initialize cache
         refreshScriptFlagCache()
 
@@ -471,7 +481,7 @@ class SmartbarManager(
      * Both caches re-derive from the stored flag.
      */
     fun toggleTranslateSwapped() {
-        if (!prefs.candidateDisplayMode.allowsSwapToggle || prefs.isTpsLayout) return
+        if (!prefs.isScriptToggleAvailable) return
         prefs.storedIsHanjiFirst = !prefs.storedIsHanjiFirst
         refreshScriptFlagCache()
         refreshSurfacesForScriptFlags()

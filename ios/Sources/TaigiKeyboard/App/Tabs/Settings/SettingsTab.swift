@@ -321,6 +321,15 @@ struct SettingsTab: View {
                         .font(AppStyle.sectionHeaderFont)
                 }
 
+                // GoodTaigi, after the other mode-specific settings.
+                Section {
+                    NavigationLink {
+                        GoodTaigiOptions()
+                    } label: {
+                        Text(lang.string(.layoutGoodTaigi))
+                    }
+                }
+
                 // Feedback
                 Section {
                     Toggle(lang.string(.settingsSoundFeedback), isOn: $isAudioFeedbackEnabled)

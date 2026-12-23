@@ -26,6 +26,7 @@ public  final class PhoneticsRequest extends
     IS_JOINER_PUNCTUATION(42),
     IS_SPACED_PUNCTUATION(43),
     DOUBLE_SPACE_PERIOD(44),
+    GOOD_TAIGI(45),
     METHOD_NOT_SET(0);
     private final int value;
     private MethodCase(int value) {
@@ -47,6 +48,7 @@ public  final class PhoneticsRequest extends
         case 42: return IS_JOINER_PUNCTUATION;
         case 43: return IS_SPACED_PUNCTUATION;
         case 44: return DOUBLE_SPACE_PERIOD;
+        case 45: return GOOD_TAIGI;
         case 0: return METHOD_NOT_SET;
         default: return null;
       }
@@ -383,6 +385,56 @@ public  final class PhoneticsRequest extends
    */
   private void clearDoubleSpacePeriod() {
     if (methodCase_ == 44) {
+      methodCase_ = 0;
+      method_ = null;
+    }
+  }
+
+  public static final int GOOD_TAIGI_FIELD_NUMBER = 45;
+  /**
+   * <code>.taigi.engine.GoodTaigiStroke good_taigi = 45;</code>
+   */
+  @java.lang.Override
+  public boolean hasGoodTaigi() {
+    return methodCase_ == 45;
+  }
+  /**
+   * <code>.taigi.engine.GoodTaigiStroke good_taigi = 45;</code>
+   */
+  @java.lang.Override
+  public com.siansiansu.taigikeyboard.engine.proto.GoodTaigiStroke getGoodTaigi() {
+    if (methodCase_ == 45) {
+       return (com.siansiansu.taigikeyboard.engine.proto.GoodTaigiStroke) method_;
+    }
+    return com.siansiansu.taigikeyboard.engine.proto.GoodTaigiStroke.getDefaultInstance();
+  }
+  /**
+   * <code>.taigi.engine.GoodTaigiStroke good_taigi = 45;</code>
+   */
+  private void setGoodTaigi(com.siansiansu.taigikeyboard.engine.proto.GoodTaigiStroke value) {
+    java.util.Objects.requireNonNull(value);
+    method_ = value;
+    methodCase_ = 45;
+  }
+  /**
+   * <code>.taigi.engine.GoodTaigiStroke good_taigi = 45;</code>
+   */
+  private void mergeGoodTaigi(com.siansiansu.taigikeyboard.engine.proto.GoodTaigiStroke value) {
+    java.util.Objects.requireNonNull(value);
+    if (methodCase_ == 45 &&
+        method_ != com.siansiansu.taigikeyboard.engine.proto.GoodTaigiStroke.getDefaultInstance()) {
+      method_ = com.siansiansu.taigikeyboard.engine.proto.GoodTaigiStroke.newBuilder((com.siansiansu.taigikeyboard.engine.proto.GoodTaigiStroke) method_)
+          .mergeFrom(value).buildPartial();
+    } else {
+      method_ = value;
+    }
+    methodCase_ = 45;
+  }
+  /**
+   * <code>.taigi.engine.GoodTaigiStroke good_taigi = 45;</code>
+   */
+  private void clearGoodTaigi() {
+    if (methodCase_ == 45) {
       methodCase_ = 0;
       method_ = null;
     }
@@ -809,6 +861,54 @@ public  final class PhoneticsRequest extends
       return this;
     }
 
+    /**
+     * <code>.taigi.engine.GoodTaigiStroke good_taigi = 45;</code>
+     */
+    @java.lang.Override
+    public boolean hasGoodTaigi() {
+      return instance.hasGoodTaigi();
+    }
+    /**
+     * <code>.taigi.engine.GoodTaigiStroke good_taigi = 45;</code>
+     */
+    @java.lang.Override
+    public com.siansiansu.taigikeyboard.engine.proto.GoodTaigiStroke getGoodTaigi() {
+      return instance.getGoodTaigi();
+    }
+    /**
+     * <code>.taigi.engine.GoodTaigiStroke good_taigi = 45;</code>
+     */
+    public Builder setGoodTaigi(com.siansiansu.taigikeyboard.engine.proto.GoodTaigiStroke value) {
+      copyOnWrite();
+      instance.setGoodTaigi(value);
+      return this;
+    }
+    /**
+     * <code>.taigi.engine.GoodTaigiStroke good_taigi = 45;</code>
+     */
+    public Builder setGoodTaigi(
+        com.siansiansu.taigikeyboard.engine.proto.GoodTaigiStroke.Builder builderForValue) {
+      copyOnWrite();
+      instance.setGoodTaigi(builderForValue.build());
+      return this;
+    }
+    /**
+     * <code>.taigi.engine.GoodTaigiStroke good_taigi = 45;</code>
+     */
+    public Builder mergeGoodTaigi(com.siansiansu.taigikeyboard.engine.proto.GoodTaigiStroke value) {
+      copyOnWrite();
+      instance.mergeGoodTaigi(value);
+      return this;
+    }
+    /**
+     * <code>.taigi.engine.GoodTaigiStroke good_taigi = 45;</code>
+     */
+    public Builder clearGoodTaigi() {
+      copyOnWrite();
+      instance.clearGoodTaigi();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:taigi.engine.PhoneticsRequest)
   }
   @java.lang.Override
@@ -833,10 +933,11 @@ public  final class PhoneticsRequest extends
             com.siansiansu.taigikeyboard.engine.proto.IsJoinerPunctuation.class,
             com.siansiansu.taigikeyboard.engine.proto.IsSpacedPunctuation.class,
             com.siansiansu.taigikeyboard.engine.proto.DoubleSpacePeriod.class,
+            com.siansiansu.taigikeyboard.engine.proto.GoodTaigiStroke.class,
           };
           java.lang.String info =
-              "\u0000\u0006\u0001\u0000\u0012,\u0006\u0000\u0000\u0000\u0012<\u0000(<\u0000)<\u0000" +
-              "*<\u0000+<\u0000,<\u0000";
+              "\u0000\u0007\u0001\u0000\u0012-\u0007\u0000\u0000\u0000\u0012<\u0000(<\u0000)<\u0000" +
+              "*<\u0000+<\u0000,<\u0000-<\u0000";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

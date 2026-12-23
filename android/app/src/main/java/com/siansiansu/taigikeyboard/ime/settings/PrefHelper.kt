@@ -329,6 +329,25 @@ class PrefHelper(
     // Split keyboard on unfolded foldables, tablets, and wide screens (>= 600dp); default on.
     var isSplitKeyboardEnabled: Boolean by preference(PreferenceKeys.SPLIT_KEYBOARD_ENABLED, true)
 
+    // Enabled, hints, regional vowels, convert en, letter flicks, then optional shortcut slots.
+    var goodTaigi: String by preference(PreferenceKeys.GOOD_TAIGI, "01010")
+
+    // Preserve all custom banks when switching between grid and linear layouts.
+    fun selectGoodTaigi(script: String) {
+        require(script in setOf("tl", "poj", "tps"))
+        updateCacheBatchAndPersist(inputModeWrites(script) + Pair(PreferenceKeys.GOOD_TAIGI, ("1" + goodTaigi.drop(1))))
+    }
+
+    private fun withoutGrid(writes: Map<Preferences.Key<*>, Any>): Map<Preferences.Key<*>, Any> {
+        if (!goodTaigi.startsWith("1")) return writes
+        return writes + Pair(PreferenceKeys.GOOD_TAIGI, "0" + goodTaigi.drop(1))
+    }
+
+    fun observeGoodTaigi(): Flow<String> =
+        dataStore.data
+            .map { it[PreferenceKeys.GOOD_TAIGI] ?: "01010" }
+            .distinctUntilChanged()
+
     // App UI display language tag (i18n). Default = system (Automatic) — fresh install follows device OS locale.
     var displayLanguageTag: String by preference(PreferenceKeys.DISPLAY_LANGUAGE, DisplayLanguage.DEFAULT_TAG)
 
@@ -390,6 +409,10 @@ class PrefHelper(
     val isTpsLayout: Boolean
         get() = inputMode == "tps" || keyboardLayoutType == "tps"
 
+    /** Whether 文/A could flip anything: not under Romanization Only (always half-width) or TPS (always full-width). */
+    val isScriptToggleAvailable: Boolean
+        get() = candidateDisplayMode.allowsSwapToggle && !isTpsLayout
+
     // Stores the inputMode before switching to TPS, so it can be restored when leaving TPS.
     //
     // Intentionally NOT a `var by preference(...)` delegate: writes route through the unified
@@ -398,6 +421,12 @@ class PrefHelper(
     // writes that desync the in-memory cache from the persisted store.
     private val inputModeBeforeTps: String
         get() = cached(PreferenceKeys.INPUT_MODE_BEFORE_TPS, "tl")
+
+    // The Taigi mode ("tl", "poj" or "tps") in use before English was entered, "tl" when it never was:
+    // what the GoodTaigi grid's 台 key returns to. Written with the mode itself ([TpsCascade]).
+    // CROSS-PLATFORM INVARIANT — mirrors iOS SharedSettings.lastTaigiInputMode.
+    val lastTaigiInputMode: String
+        get() = cached(PreferenceKeys.LAST_TAIGI_INPUT_MODE, "tl")
 
     // The input mode after selecting a non-TPS layout: the live mode, or — while the layout is
     // TPS — the mode [applyKeyboardLayoutType] restores on leaving it. Any mode, English included.
@@ -482,7 +511,7 @@ class PrefHelper(
         // HEAD~1 fired the same log inside the `dataStore.edit { }` transform
         // (during persist); the new placement fires immediately after the
         // edit completes — observationally indistinguishable for a debug log.
-        updateCacheBatchAndPersist(writes) {
+        updateCacheBatchAndPersist(withoutGrid(writes)) {
             CompositionRoot.shared(context).logger.debug(TAG) { "[PREF] KeyboardLayoutType set to: $value" }
         }
     }
@@ -504,7 +533,7 @@ class PrefHelper(
                 this.inputMode,
                 inputModeBeforeTps,
             )
-        updateCacheBatchAndPersist(CustomLayoutSelection.forBuiltIn(writes, oldLayout = keyboardLayoutType))
+        updateCacheBatchAndPersist(withoutGrid(CustomLayoutSelection.forBuiltIn(writes, oldLayout = keyboardLayoutType)))
     }
 
     // Custom layouts: a JSON list (iOS `user_layouts.json`), the selected romanization one's id (""
@@ -552,7 +581,7 @@ class PrefHelper(
     /** Selects [layout] ([CustomLayoutSelection.forApply]). */
     fun applyCustomLayout(layout: CustomLayout) {
         updateCacheBatchAndPersist(
-            CustomLayoutSelection.forApply(layout, modeWrites(layout), keyboardLayoutType, inputMode, inputModeBeforeTps),
+            withoutGrid(CustomLayoutSelection.forApply(layout, modeWrites(layout), keyboardLayoutType, inputMode, inputModeBeforeTps)),
         )
     }
 

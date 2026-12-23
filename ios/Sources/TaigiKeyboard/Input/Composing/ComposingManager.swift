@@ -41,7 +41,7 @@ public class ComposingManager: ComposingStateProvider, ContinuousCandidateFetche
     /// a real input-context change is detected. Engine-side generation
     /// mismatch then drops state silently before applying the next request.
     @ObservationIgnored
-    private var currentGeneration: UInt64 = 1
+    private(set) var currentGeneration: UInt64 = 1
 
     /// `true` while the platform is dispatching effects from a self-driven
     /// commit. Suppresses redundant generation bumps from `textWillChange`
@@ -228,6 +228,30 @@ public class ComposingManager: ComposingStateProvider, ContinuousCandidateFetche
             settings: settingsProvider.current,
             generation: currentGeneration,
         )
+    }
+
+    /// Steps the caret inside `rawInput`; false when it could not move.
+    @discardableResult
+    func moveCaret(_ direction: Taigi_Engine_CaretDirection) -> Bool {
+        guard isComposing else { return false }
+        let transition = RustEngineBridge.composingMoveCaret(
+            direction,
+            settings: settingsProvider.current,
+            generation: currentGeneration,
+        )
+        apply(transition)
+        return !transition.effects.isEmpty
+    }
+
+    /// Runs `edit` with the caret right before `suffix`, the end of `rawInput`,
+    /// then puts the caret back at the end. A step is one scalar of `rawInput`.
+    func editBeforeSuffix(_ suffix: String, _ edit: () -> Void) {
+        moveCaret(.end)
+        for _ in suffix.unicodeScalars {
+            moveCaret(.left)
+        }
+        edit()
+        moveCaret(.end)
     }
 
     public func deleteBackward() {

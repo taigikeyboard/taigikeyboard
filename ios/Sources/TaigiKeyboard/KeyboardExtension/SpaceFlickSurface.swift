@@ -15,7 +15,7 @@ final class SpaceFlickSurface {
     /// on a page without one.
     var spaceBarFrames: [CGRect] = []
 
-    /// A toolbar panel or the expanded candidate grid is open: no flick starts.
+    /// A toolbar panel, the expanded candidate grid or the GoodTaigi grid covers the keys: no flick starts.
     var isPanelOpen = false
 
     /// A view that fills the area the frames are measured in, so a touch converts into the same

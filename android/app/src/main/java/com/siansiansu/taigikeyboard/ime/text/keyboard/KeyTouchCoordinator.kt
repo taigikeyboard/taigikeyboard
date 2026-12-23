@@ -111,7 +111,7 @@ data class Bounds(
  */
 class KeyTouchCoordinator(
     private val popupHost: PopupHost,
-    private val dispatcher: KeyEventDispatcher,
+    internal val dispatcher: KeyEventDispatcher,
 ) {
     private val osHandler = Handler(Looper.getMainLooper())
     private var bounds: List<KeyBounds> = emptyList()
@@ -425,7 +425,7 @@ class KeyTouchCoordinator(
     ): KeyBounds? = bounds.firstOrNull { it.hit.contains(x, y) }
 
     companion object {
-        private const val DELETE_REPEAT_INITIAL_DELAY_MS = 500L
-        private const val DELETE_REPEAT_INTERVAL_MS = 50L
+        internal const val DELETE_REPEAT_INITIAL_DELAY_MS = 500L
+        internal const val DELETE_REPEAT_INTERVAL_MS = 50L
     }
 }

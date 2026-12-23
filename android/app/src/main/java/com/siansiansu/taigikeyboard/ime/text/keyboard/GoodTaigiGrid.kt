@@ -1,0 +1,601 @@
+// The GoodTaigi flick grid on the keyboard: its keys, the touch in progress and what a stroke does.
+
+package com.siansiansu.taigikeyboard.ime.text.keyboard
+
+import android.graphics.Paint
+import android.os.Handler
+import android.os.Looper
+import android.view.MotionEvent
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Box
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.input.pointer.pointerInteropFilter
+import androidx.compose.ui.platform.LocalContext
+import com.siansiansu.taigikeyboard.R
+import com.siansiansu.taigikeyboard.engine.RustEngineBridge
+import com.siansiansu.taigikeyboard.engine.goodTaigi
+import com.siansiansu.taigikeyboard.engine.proto.GoodTaigiPage
+import com.siansiansu.taigikeyboard.engine.proto.GoodTaigiResult
+import com.siansiansu.taigikeyboard.engine.proto.GoodTaigiStroke
+import com.siansiansu.taigikeyboard.ime.text.composing.ComposingManager
+import com.siansiansu.taigikeyboard.ime.text.key.KeyCode
+import com.siansiansu.taigikeyboard.ime.text.key.KeyData
+import com.siansiansu.taigikeyboard.ime.text.keyboard.GoodTaigiTouchTracker.Phase
+import com.siansiansu.taigikeyboard.ime.theme.getColorFromAttr
+
+/** The GoodTaigi page that takes the place of the key rows, null while they stay; [config] is the stored preference. */
+internal fun goodTaigiPage(
+    config: String,
+    mode: KeyboardMode,
+    inputMode: String,
+    isSplit: Boolean,
+): GoodTaigiPage? =
+    when {
+        !config.startsWith("1") || isSplit -> null
+        mode == KeyboardMode.SYMBOLS -> GoodTaigiPage.GOOD_TAIGI_PAGE_NUMBER
+        mode != KeyboardMode.CHARACTERS -> null
+        inputMode == "english" -> GoodTaigiPage.GOOD_TAIGI_PAGE_ENGLISH
+        else -> GoodTaigiPage.GOOD_TAIGI_PAGE_TAIGI
+    }
+
+/** The grid's height: that of the key rows it replaces, so switching layouts keeps the keyboard's size. */
+internal fun goodTaigiGridHeight(
+    rowCount: Int,
+    dimensions: KeyDimensions,
+): Int = rowCount * (dimensions.desiredKeyHeight + 2 * dimensions.keyMarginV)
+
+// Unit steps of the eight directions (tap, then clockwise from east).
+private val dx = listOf(0, 1, 1, 0, -1, -1, -1, 0, 1)
+private val dy = listOf(0, 0, 1, 1, 1, 0, -1, -1, -1)
+
+@OptIn(ExperimentalComposeUiApi::class)
+@Composable
+internal fun GoodTaigiGrid(
+    ime: ImeKeyEventDispatcher,
+    composer: ComposingManager,
+    config: String,
+    page: GoodTaigiPage,
+    appearance: KeyboardAppearance,
+    dimensions: KeyDimensions,
+    rowCount: Int,
+    left: Boolean,
+) {
+    val service = ime.taigikeyboard
+    val raw by composer.rawInput.collectAsState()
+    val mode = appearance.inputMode
+    val session = remember(ime, config, page, mode, left, composer) { GridSession(ime) }
+    DisposableEffect(session) { onDispose { session.dispose() } }
+    // The width of the other layouts' punctuation, not the lead script: 文/A flips only the width
+    // where each candidate carries both scripts, and TPS is always full-width.
+    val isFullWidth = service.prefs.isFullWidthPunctuation
+    val settings = remember(config) { GridSettings(config) }
+    val request = remember(settings, raw, page, mode, left, isFullWidth) { settings.request(page, mode, raw, isFullWidth, left) }
+    val gridHeight = goodTaigiGridHeight(rowCount, dimensions)
+
+    fun key(i: Int) = goodTaigiKeyOn(page, goodTaigiKeyAt(i, left))
+    Box(
+        Modifier.pointerInteropFilter {
+            session.touch(it, dimensions.containerWidth / 5f, gridHeight / 4f, request, ::key)
+        },
+    ) {
+        GoodTaigiKeys(request, settings, appearance, dimensions, gridHeight)
+        GestureOverlay(session, settings.showsWheel, appearance, Modifier.matchParentSize())
+    }
+}
+
+/** The candidate panel, caret ruler, flick wheel or bubble of the touch in progress. */
+@Composable
+private fun GestureOverlay(
+    session: GridSession,
+    showsWheel: Boolean,
+    appearance: KeyboardAppearance,
+    modifier: Modifier,
+) {
+    val context = LocalContext.current
+    val paint = remember(appearance.typeface) {
+        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            textAlign = Paint.Align.CENTER
+            typeface = appearance.typeface
+        }
+    }
+    // One look for every theme: the key popup's colors, which follow light and dark mode.
+    val panelColor = remember(context) { getColorFromAttr(context, R.attr.key_popup_bgColor) }
+    val textColor = remember(context) { getColorFromAttr(context, R.attr.key_popup_fgColor) }
+    Canvas(modifier) {
+        val canvas = drawContext.canvas.nativeCanvas
+        val w = size.width / 5
+        val h = size.height / 4
+
+        fun text(
+            label: String,
+            x: Float,
+            y: Float,
+            fontSize: Float,
+            maxWidth: Float,
+            color: Int,
+        ) {
+            paint.color = color
+            paint.textSize = fontSize
+            paint.textSize *= minOf(1f, maxWidth / paint.measureText(label).coerceAtLeast(1f))
+            canvas.drawText(label, x, y - (paint.ascent() + paint.descent()) / 2, paint)
+        }
+
+        if (session.choosing) {
+            val column = size.width / 4
+            paint.color = panelColor
+            canvas.drawRect(0f, 0f, size.width, size.height, paint)
+            session.options.forEachIndexed { i, label ->
+                val x = (i % 4 + .5f) * column
+                val y = (i / 4 + .5f) * h
+                text(label, x, y, h * .34f, column * .86f, textColor)
+                if (i == session.focused % 16) {
+                    paint.color = GESTURE_ACCENT
+                    canvas.drawCircle(x, y + h * .36f, h * .06f, paint)
+                }
+            }
+        } else if (session.tracking) {
+            val y = (session.y - h).coerceIn(h / 2, size.height - h / 2)
+            paint.color = panelColor
+            canvas.drawRoundRect(w * .16f, y - h * .32f, size.width - w * .16f, y + h * .32f, 12 * density, 12 * density, paint)
+            for (j in 1..29) {
+                val half = if (j % 5 == 0) h * .19f else h * .10f
+                val x = w * .2f + (size.width - w * .4f) * j / 30
+                paint.color = textColor
+                paint.alpha = 150
+                canvas.drawRect(x - density * .5f, y - half, x + density * .5f, y + half, paint)
+            }
+            paint.color = GESTURE_ACCENT
+            val px = session.x.coerceIn(w * .2f, size.width - w * .2f)
+            canvas.drawRect(px - 2 * density, y - h * .26f, px + 2 * density, y + h * .26f, paint)
+        } else if (session.preview.isNotEmpty()) {
+            val isWheel = showsWheel && session.labels.size == 9 && session.labels.drop(1).any(String::isNotBlank)
+            val radius = if (isWheel) minOf(1.3f * h, w * 1.18f) else h * .48f
+            val x = session.x.coerceIn(radius, size.width - radius)
+            val y = (session.y - radius - h * .24f).coerceIn(radius, size.height - radius)
+            if (isWheel) {
+                paint.color = panelColor
+                canvas.drawCircle(x, y, radius, paint)
+                for (j in 1..8) {
+                    val label = session.labels[j].trim()
+                    val distance = if (j % 2 == 0) .52f else .74f
+                    val cx = x + radius * dx[j] * distance
+                    val cy = y + radius * dy[j] * distance
+                    val isPicked = j == session.picked
+                    if (isPicked) {
+                        paint.color = GESTURE_ACCENT
+                        canvas.drawCircle(cx, cy, radius * .23f, paint)
+                    }
+                    if (label.isNotEmpty()) text(label, cx, cy, radius * .2f, radius * .42f, if (isPicked) WHITE else textColor)
+                }
+            }
+            val core = if (isWheel) radius * .42f else radius
+            paint.color = GESTURE_ACCENT
+            canvas.drawCircle(x, y, core, paint)
+            text(session.preview, x, y, if (isWheel) radius * .32f else h * .34f, core * 1.7f, WHITE)
+        }
+    }
+}
+
+// iOS draws the wheel in system blue; this is the app's light-mode accent (`ui-style-guide.md` § Colours).
+internal const val GESTURE_ACCENT = 0xff007aff.toInt()
+private const val WHITE = 0xffffffff.toInt()
+
+private class GridSession(
+    val ime: ImeKeyEventDispatcher,
+) {
+    private val service = ime.taigikeyboard
+    private val manager get() = service.textInputManager
+    private val raw get() = manager.getComposingManager()?.getRawInput().orEmpty()
+    private val history = mutableListOf<Pair<String, String>>()
+    private val tracker = GoodTaigiTouchTracker()
+    private var stroke: GoodTaigiStroke.Builder? = null
+    private val handler = Handler(Looper.getMainLooper())
+    private var pendingKey = -1
+    private var pending: Runnable? = null
+
+    var tracking by mutableStateOf(false)
+    private var hold: Runnable? = null
+    private var deleteRepeat: Runnable? = null
+
+    // The held Delete has already deleted, so its release deletes nothing more.
+    private var hasRepeatedDelete = false
+    private var pageTurn: Runnable? = null
+    private var edge = 0
+    private var caretMoved = false
+    var choosing by mutableStateOf(false)
+    var focused by mutableStateOf(0)
+    val options get() = service.smartbarManager
+        .gridSuggestions()
+        .drop(focused / 16 * 16)
+        .take(16)
+        .map { it.displayText }
+
+    private fun aim(
+        w: Float,
+        h: Float,
+    ) {
+        val words = service.smartbarManager.gridSuggestions()
+        if (words.isEmpty()) return
+        if (!choosing) focused = choice.coerceIn(words.indices)
+        choosing = true
+        if (kotlin.math.abs(x - startX) + kotlin.math.abs(y - startY) < h * .15f) return
+        val col = (x / (w * 1.25f)).toInt().coerceIn(0, 3)
+        val row = (y / h).toInt().coerceIn(0, 3)
+        val page = focused / 16 * 16
+        focused = (page + row * 4 + col).coerceIn(words.indices)
+        val direction = when {
+            y < h * .16f -> -1
+            y > h * 3.84f -> 1
+            else -> 0
+        }
+        if (edge == direction) return
+        pageTurn?.let { handler.removeCallbacks(it) }
+        edge = direction
+        if (edge != 0) {
+            pageTurn = Runnable {
+                val next = page + 16 * direction
+                if (choosing && next in words.indices) focused = (next + col).coerceIn(words.indices)
+            }.also { handler.postDelayed(it, 380L) }
+        }
+    }
+
+    fun dispose() {
+        cancelMark()
+        resetContact()
+    }
+
+    private fun resetContact() {
+        hold?.let { handler.removeCallbacks(it) }
+        hold = null
+        deleteRepeat?.let { handler.removeCallbacks(it) }
+        deleteRepeat = null
+        choosing = false
+        pageTurn?.let { handler.removeCallbacks(it) }
+        pageTurn = null
+        edge = 0
+        stroke = null
+        preview = ""
+        tracking = false
+    }
+
+    /** Deletes again and again while Delete is held, at the pace of the other layouts ([KeyTouchCoordinator]). */
+    private fun startDeleteRepeat() {
+        val connection = service.currentInputConnection
+        val delete = GoodTaigiResult.newBuilder().setAction("delete").build()
+        val tick =
+            object : Runnable {
+                override fun run() {
+                    // A hold never deletes in the next field.
+                    if (connection !== service.currentInputConnection) return
+                    hasRepeatedDelete = true
+                    handler.postDelayed(this, KeyTouchCoordinator.DELETE_REPEAT_INTERVAL_MS)
+                    apply(delete)
+                }
+            }
+        deleteRepeat = tick
+        handler.postDelayed(tick, KeyTouchCoordinator.DELETE_REPEAT_INITIAL_DELAY_MS)
+    }
+
+    private fun cancelMark() {
+        pending?.let { handler.removeCallbacks(it) }
+        pending = null
+    }
+
+    private var endpoint = ""
+    private var repeatRaw = ""
+    private var landing = -1
+    private var last = 0L
+    private var startX = 0f
+    private var startY = 0f
+    private var moved = 0
+    private var previousChoices = emptyList<String>()
+    private var choice = 0
+    var labels by mutableStateOf<List<String>>(emptyList())
+    var picked by mutableStateOf(0)
+    var preview by mutableStateOf("")
+    var x by mutableStateOf(0f)
+    var y by mutableStateOf(0f)
+
+    fun touch(
+        event: MotionEvent,
+        w: Float,
+        h: Float,
+        request: GoodTaigiStroke,
+        key: (Int) -> Int,
+    ): Boolean {
+        val events = tracker.track(event.goodTaigiFrame(), keepsCurrent = choosing || tracking) { finger ->
+            finger.x in 0f..5 * w && finger.y in 0f..4 * h
+        }
+        events.forEach { contact(it.phase, it.touch, w, h, request, key) }
+        return true
+    }
+
+    private fun contact(
+        phase: Phase,
+        touch: GoodTaigiTouch,
+        w: Float,
+        h: Float,
+        request: GoodTaigiStroke,
+        key: (Int) -> Int,
+    ) {
+        x = touch.x
+        y = touch.y
+        val i = key((y / h).toInt().coerceIn(0, 3) * 5 + (x / w).toInt().coerceIn(0, 4))
+        when (phase) {
+            Phase.BEGAN -> {
+                val secondMark = pending != null && i == pendingKey
+                if (!secondMark) pending?.run()
+                cancelMark()
+                // A blank 文/A key takes no touch.
+                if (i == SCRIPT_KEY && (!service.prefs.isScriptToggleAvailable || request.mode == "english")) return
+                moved = 0
+                startX = touch.startX
+                startY = touch.startY
+                stroke = request.toBuilder().setKey(i).setRaw(raw)
+                if (secondMark) {
+                    stroke?.setPrevious(if (i == 5)"@double" else "@mark")
+                } else if (i == landing && touch.time - last < 380 && (history.lastOrNull()?.second == raw || endpoint == "@again" && repeatRaw == raw)) {
+                    stroke?.setPrevious(endpoint)
+                }
+                hasRepeatedDelete = false
+                if (i == DELETE_KEY) startDeleteRepeat()
+                ime.keyPressVibrate()
+                ime.keyPressSound(
+                    KeyData(
+                        when (i) {
+                            4 -> KeyCode.DELETE
+                            14 -> KeyCode.SPACE
+                            19 -> KeyCode.ENTER
+                            else -> 0
+                        },
+                    ),
+                )
+            }
+            Phase.CANCELLED -> {
+                resetContact()
+                return
+            }
+            Phase.MOVED, Phase.ENDED -> Unit
+        }
+        val s = stroke ?: return
+        s.addPath(((x - startX) * 100 / w).toInt()).addPath(((y - startY) * 100 / h).toInt()).addPath(touch.elapsed.toInt())
+        val input = if (s.previous == "@quick") s.clone().setRaw(history.lastOrNull()?.first.orEmpty()) else s
+        val result = RustEngineBridge.goodTaigi(input.build())
+        if (result == null) {
+            resetContact()
+            return
+        }
+        val isTaigiPage = s.page == GoodTaigiPage.GOOD_TAIGI_PAGE_TAIGI
+        val onset = isTaigiPage && (s.key in 1..3 || s.key == 6) && s.previous.isEmpty()
+        if (phase == Phase.BEGAN || onset && phase == Phase.MOVED) {
+            hold?.let { handler.removeCallbacks(it) }
+            val delay = if (onset) {
+                125L
+            } else if (s.key == 14) {
+                300L
+            } else {
+                350L
+            }
+            hold = Runnable {
+                if (stroke === s) {
+                    val len = s.pathCount
+                    val px = s.getPath(len - 3)
+                    val py = s.getPath(len - 2)
+                    if (!onset && maxOf(kotlin.math.abs(px), kotlin.math.abs(py)) >= 18) return@Runnable
+                    val sample = s
+                        .clone()
+                        .addPath(px)
+                        .addPath(py)
+                        .addPath(s.getPath(len - 1) + delay.toInt())
+                    RustEngineBridge.goodTaigi(sample.build())?.let { held ->
+                        labels = held.labelsList
+                        picked = held.picked
+                        preview = held.preview
+                        tracking = held.action == "cursor"
+                        if (held.action == "choose" && raw == s.raw) aim(w, h)
+                    }
+                }
+            }.also { handler.postDelayed(it, delay) }
+        }
+        if (result.action == "choose" || choosing) {
+            if (s.raw == raw) aim(w, h)
+            if (phase == Phase.ENDED) {
+                val bar = service.smartbarManager
+                val words = bar.gridSuggestions()
+                val commit = choosing && focused in words.indices && raw == s.raw
+                resetContact()
+                if (commit) {
+                    history.clear()
+                    endpoint = ""
+                    choice = 0
+                    bar.onTaigiCandidateClicked(words[focused], focused)
+                }
+            }
+            return
+        }
+        tracking = result.action == "cursor"
+        labels = result.labelsList
+        picked = result.picked
+        preview = result.preview
+        if (result.action == "cursor") {
+            val steps = ((x - startX) / ime.cursorSwipeUnitPx).toInt()
+            val delta = steps - moved
+            if (delta != 0) {
+                history.clear()
+                caretMoved = true
+                endpoint = ""
+                val ic = service.currentInputConnection
+                if (manager.getComposingManager()?.isComposing() == true && ic != null) {
+                    repeat(kotlin.math.abs(delta)) { manager.getComposingManager()?.moveCaret(ic, delta > 0) }
+                } else if (ime.tryBeginCursorSwipe()) {
+                    ime.moveCursor(delta)
+                }
+                moved = steps
+            }
+        }
+        if (phase == Phase.ENDED) {
+            resetContact()
+            landing = i
+            last = touch.time
+            if (s.raw != raw || s.key == DELETE_KEY && hasRepeatedDelete) return
+            // Delay only a center tap whose next tap can replace it.
+            val pendingDigit = s.key == 5 && s.digits && result.endpoint == "@double"
+            val pendingMark = isTaigiPage && s.key == 18 && s.previous != "@mark" && s.marksList.drop(9).any { it.isNotEmpty() }
+            if ((pendingMark || pendingDigit) &&
+                touch.elapsed < 300 &&
+                kotlin.math.abs(x - startX) < w * 0.18f &&
+                kotlin.math.abs(y - startY) < h * 0.18f
+            ) {
+                val connection = service.currentInputConnection
+                pendingKey = s.key
+                pending = Runnable {
+                    cancelMark()
+                    if (connection === service.currentInputConnection && s.raw == raw) apply(result)
+                }.also { handler.postDelayed(it, 300) }
+            } else {
+                apply(result)
+            }
+        }
+    }
+
+    // Edit only the pending tail. Restarting composition would discard prior picks.
+    private fun editBoundary(
+        suffix: String,
+        remove: Boolean,
+    ) {
+        val ic = service.currentInputConnection ?: return
+        val composer = manager.getComposingManager() ?: return
+        if (caretMoved) repeat(raw.codePointCount(0, raw.length)) { composer.moveCaret(ic, true) }
+        caretMoved = false
+        val steps = suffix.codePointCount(0, suffix.length)
+        repeat(steps) { composer.moveCaret(ic, false) }
+        if (remove) composer.deleteBackward(ic) else composer.appendHyphen(ic)
+        repeat(steps) { composer.moveCaret(ic, true) }
+        manager.requestTaigiCandidateRefresh()
+    }
+
+    private fun undo() {
+        val (before, after) = history.removeLastOrNull() ?: return
+        if (after != raw) return
+        if (!after.startsWith(before)) {
+            val index = before.commonPrefixWith(after).length
+            if (after.getOrNull(index) == '-' && after.removeRange(index, index + 1) == before) {
+                editBoundary(after.substring(index + 1), true)
+            }
+            return
+        }
+        val ic = service.currentInputConnection ?: return
+        while (raw.length > before.length && raw.startsWith(before)) {
+            val old = raw
+            manager.getComposingManager()?.deleteBackward(ic)
+            if (old == raw) break
+        }
+        manager.requestTaigiCandidateRefresh()
+    }
+
+    /**
+     * Switches the script and shows its letters. The composition is the old script's: it is
+     * committed first, or the mode change would drop it.
+     */
+    private fun showLetters(inputMode: String) {
+        if (inputMode != service.prefs.inputMode) {
+            service.currentInputConnection?.let { manager.getComposingManager()?.commitComposition(it) }
+            service.prefs.inputMode = inputMode
+            // The keys learn the mode with this push; without it the page turns to the old script first.
+            manager.invalidateAllKeys()
+        }
+        ime.dispatchKeyPress(KeyData(KeyCode.VIEW_CHARACTERS))
+    }
+
+    private fun apply(result: GoodTaigiResult) {
+        endpoint = ""
+        if (history.lastOrNull()?.let { it.second != raw } == true) {
+            history.clear()
+            choice = 0
+        }
+        if (result.replace) undo()
+        if (result.action != "split" &&
+            result.action != "delete" &&
+            history.lastOrNull()?.let { !it.second.startsWith(it.first) } == true
+        ) {
+            history.clear()
+        }
+        val before = raw
+
+        fun press(code: Int) = ime.dispatchKeyPress(KeyData(code))
+        val bar = service.smartbarManager
+        val words = bar.gridSuggestions()
+        val labels = words.map { it.displayText }
+        if (previousChoices != labels) {
+            previousChoices = labels
+            choice = 0
+        }
+        if (before.isEmpty()) caretMoved = false
+        when (result.action) {
+            "abc" -> showLetters("english")
+            "taigi" -> showLetters(if (service.prefs.inputMode == "english") service.prefs.lastTaigiInputMode else service.prefs.inputMode)
+            "numbers" -> press(KeyCode.VIEW_SYMBOLS)
+            "shift" -> press(KeyCode.SHIFT)
+            "emoji" -> press(KeyCode.SWITCH_TO_MEDIA_CONTEXT)
+            "split" -> {
+                val suffix = result.tokensList.firstOrNull()
+                if (!suffix.isNullOrEmpty() && before.endsWith(suffix)) {
+                    editBoundary(suffix, false)
+                    if (raw != before) history.add(before to raw)
+                }
+                endpoint = result.endpoint
+                repeatRaw = if (endpoint == "@again") raw else ""
+                choice = 0
+            }
+            "delete" -> {
+                choice = 0
+                if (history.isEmpty()) press(KeyCode.DELETE) else undo()
+            }
+            "space" -> press(KeyCode.SPACE)
+            "translate" -> bar.toggleTranslateSwapped()
+            "direct" -> service.currentInputConnection?.let { manager.getComposingManager()?.commitComposition(it) }
+            "cursor" -> Unit
+            "next" -> if (words.isNotEmpty()) {
+                history.clear()
+                choice = (choice + 1) % words.size
+                bar.highlightGridChoice(choice)
+            } else {
+                press(KeyCode.SPACE)
+            }
+            "enter" -> {
+                if (raw.isNotEmpty() && choice in words.indices) bar.onTaigiCandidateClicked(words[choice], choice) else press(KeyCode.ENTER)
+                choice = 0
+            }
+            "punctuation", "character" -> ime.dispatchKeyPress(KeyData.ofEntry(result.preview))
+            else -> {
+                result.tokensList.forEach { token ->
+                    token.forEach { ime.dispatchKeyPress(KeyData.ofEntry(it.toString())) }
+                }
+                if (result.literal.isNotEmpty()) {
+                    service.currentInputConnection?.let {
+                        manager.getComposingManager()?.commitComposition(it)
+                        it.commitText(result.literal, 1)
+                    }
+                    // As after Space: the word is learned, but no next-word row follows.
+                    bar.clearCandidates()
+                    history.clear()
+                    choice = 0
+                } else if (!caretMoved && raw != before && raw.startsWith(before)) {
+                    if (history.size >= 64) history.removeAt(0)
+                    history.add(before to raw)
+                    endpoint = result.endpoint
+                    choice = 0
+                }
+            }
+        }
+    }
+}

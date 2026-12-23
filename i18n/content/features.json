@@ -380,6 +380,67 @@
       ]
     },
     {
+      "id": "goodTaigi",
+      "title": {
+        "hanji": "滑台語 · 欲按怎拍？",
+        "tailo": "Kut Tâi-gí · Beh án-tsuánn phah?",
+        "poj": "Kut Tâi-gí · Beh án-chóaⁿ phah?",
+        "en": "GoodTaigi · How to type",
+        "ja": "GoodTaigi · 入力方法"
+      },
+      "icon": {
+        "ios": "square.grid.3x3",
+        "android": "ic_open_with"
+      },
+      "paragraphs": [
+        {
+          "text": {
+            "hanji": "揤中央，掰對細字。緊揤 a 兩改，第二改揤咧，ah 就留咧。歇一下仔才倒掰就是 ah-á。",
+            "tailo": "Jih tiong-ng, pue tuì sè-jī. Kín jih a nn̄g kái, tē-jī kái jih leh, ah tō lâu leh. Hioh tsi̍t-ē-á tsiah tò pue tō sī ah-á.",
+            "poj": "Jih tiong-ng, poe tùi sè-jī. Kín jih a nn̄g kái, tē-jī kái jih leh, ah tō lâu leh. Hioh chi̍t-ē-á chiah tò poe tō sī ah-á.",
+            "en": "Tap the center or flick toward a hint. Tap a twice and hold the second touch to keep ah. Pause briefly, then flick left for ah-á.",
+            "ja": "中央をタップするか、小さい文字へフリックします。a を二度押して二度目を押さえたままにすると ah が残ります。少し待って左へ動かすと ah-á になります。"
+          }
+        },
+        {
+          "text": {
+            "hanji": "TL   p↑ ph · t→ n · i↑↓ iann\nPOJ   p↑ ph · t→ n · i←↓ iaⁿ\nㄅ↑ ㄆ · ㄉ→ ㄋ · ㄚ↓ ㄞ\na · a↑ at   a · a↗ ak   a · a↖ ap\na · a→ an   a · a↘ ang   a · a↙ am",
+            "tailo": "TL   p↑ ph · t→ n · i↑↓ iann\nPOJ   p↑ ph · t→ n · i←↓ iaⁿ\nㄅ↑ ㄆ · ㄉ→ ㄋ · ㄚ↓ ㄞ\na · a↑ at   a · a↗ ak   a · a↖ ap\na · a→ an   a · a↘ ang   a · a↙ am",
+            "poj": "TL   p↑ ph · t→ n · i↑↓ iann\nPOJ   p↑ ph · t→ n · i←↓ iaⁿ\nㄅ↑ ㄆ · ㄉ→ ㄋ · ㄚ↓ ㄞ\na · a↑ at   a · a↗ ak   a · a↖ ap\na · a→ an   a · a↘ ang   a · a↙ am",
+            "en": "TL   p↑ ph · t→ n · i↑↓ iann\nPOJ   p↑ ph · t→ n · i←↓ iaⁿ\nㄅ↑ ㄆ · ㄉ→ ㄋ · ㄚ↓ ㄞ\na · a↑ at   a · a↗ ak   a · a↖ ap\na · a→ an   a · a↘ ang   a · a↙ am",
+            "ja": "TL   p↑ ph · t→ n · i↑↓ iann\nPOJ   p↑ ph · t→ n · i←↓ iaⁿ\nㄅ↑ ㄆ · ㄉ→ ㄋ · ㄚ↓ ㄞ\na · a↑ at   a · a↗ ak   a · a↖ ap\na · a→ an   a · a↘ ang   a · a↙ am"
+          }
+        },
+        {
+          "text": {
+            "hanji": "TL   i↑↘← iau · u↖↓→ uai\nPOJ   i←↘↑ iau · o↑→↙ oai\nTL   a↙ ang · i↙ ing · o↙ ong\nPOJ   a↙ ang · e↙ eng · o↙ ong\n← -á · ←→ ê · ←↓ --á · ←← --ê · → n\n↑↘ tshng · 1→↙ --bē",
+            "tailo": "TL   i↑↘← iau · u↖↓→ uai\nPOJ   i←↘↑ iau · o↑→↙ oai\nTL   a↙ ang · i↙ ing · o↙ ong\nPOJ   a↙ ang · e↙ eng · o↙ ong\n← -á · ←→ ê · ←↓ --á · ←← --ê · → n\n↑↘ tshng · 1→↙ --bē",
+            "poj": "TL   i↑↘← iau · u↖↓→ uai\nPOJ   i←↘↑ iau · o↑→↙ oai\nTL   a↙ ang · i↙ ing · o↙ ong\nPOJ   a↙ ang · e↙ eng · o↙ ong\n← -á · ←→ ê · ←↓ --á · ←← --ê · → n\n↑↘ tshng · 1→↙ --bē",
+            "en": "TL   i↑↘← iau · u↖↓→ uai\nPOJ   i←↘↑ iau · o↑→↙ oai\nTL   a↙ ang · i↙ ing · o↙ ong\nPOJ   a↙ ang · e↙ eng · o↙ ong\n← -á · ←→ ê · ←↓ --á · ←← --ê · → n\n↑↘ tshng · 1→↙ --bē",
+            "ja": "TL   i↑↘← iau · u↖↓→ uai\nPOJ   i←↘↑ iau · o↑→↙ oai\nTL   a↙ ang · i↙ ing · o↙ ong\nPOJ   a↙ ang · e↙ eng · o↙ ong\n← -á · ←→ ê · ←↓ --á · ←← --ê · → n\n↑↘ tshng · 1→↙ --bē"
+          }
+        },
+        {
+          "text": {
+            "hanji": "TL   a↗↓ ann · a↗↙ am · a↗↘ ang\nPOJ   a↖↓ aⁿ · a↖↙ am · a↖↘ ang",
+            "tailo": "TL   a↗↓ ann · a↗↙ am · a↗↘ ang\nPOJ   a↖↓ aⁿ · a↖↙ am · a↖↘ ang",
+            "poj": "TL   a↗↓ ann · a↗↙ am · a↗↘ ang\nPOJ   a↖↓ aⁿ · a↖↙ am · a↖↘ ang",
+            "en": "TL   a↗↓ ann · a↗↙ am · a↗↘ ang\nPOJ   a↖↓ aⁿ · a↖↙ am · a↖↘ ang",
+            "ja": "TL   a↗↓ ann · a↗↙ am · a↗↘ ang\nPOJ   a↖↓ aⁿ · a↖↙ am · a↖↘ ang"
+          }
+        },
+        {
+          "text": {
+            "hanji": "對 ␣ 抑是 ⇥ 正倒掰徙游標。揤 ⇥ 換後一个，揤牢徙光點，放手揀詞。揤「斷」斷音節，隨揤 ⌫ 退掉連字符。緊齒佮聲調齒攏會使設「斷候選」。↵ 掰起去直送。",
+            "tailo": "␣ / ⇥ tuì tsiànn tò pue, suá iû-piau. Jih ⇥ uānn āu tsi̍t ê, jih tiâu suá kng-tiám, pàng tshiú kíng sû. Jih 斷 tn̄g im-tsiat, suî jih ⌫ thè tiau -. Kín-khí kap siann-tiāu-khí lóng ē-sái siat 斷候選. ↵ ↑ ti̍t sàng.",
+            "poj": "␣ / ⇥ tùi chiàⁿ tò pue, sóa iû-piau. Ji̍h ⇥ ōaⁿ āu chi̍t ê, ji̍h tiâu sóa kng-tiám, pàng chhiú kéng sû. Ji̍h 斷 tn̄g im-chiat, sûi ji̍h ⌫ thè tiau -. Kín-khí kap siaⁿ-tiāu-khí lóng ē-sái siat 斷候選. ↵ ↑ ti̍t sàng.",
+            "en": "Drag ␣ or ⇥ to move the caret. Tap ⇥ for the next word or hold, aim the dot and release to pick. Tap 斷 to split a syllable, then ⌫ to undo. Assign 斷候選 to shortcuts or tones. Flick ↵ up to commit the reading.",
+            "ja": "␣ または ⇥ を左右に動かすとカーソルが移動します。⇥ で次の候補、長押しで点を動かし、離して選択します。斷 で音節を区切り、直後の ⌫ で戻します。斷候選 はショートカットと声調キーに設定できます。↵ を上にフリックすると読みを確定します。"
+          }
+        }
+      ]
+    },
+    {
       "id": "displayModes",
       "title": {
         "hanji": "3 種候選詞顯示",

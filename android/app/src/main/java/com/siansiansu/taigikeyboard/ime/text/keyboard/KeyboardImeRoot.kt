@@ -102,6 +102,7 @@ fun KeyboardImeRoot(
                     onModeSelected = onOneHandedModeSelected,
                 ) { keyAreaModifier ->
                     KeyboardSurface(
+                        prefs = prefs,
                         layout = activeLayout,
                         appearance = appearance,
                         keyVariation = uiState.keyVariation,
@@ -121,6 +122,7 @@ fun KeyboardImeRoot(
 
 @Composable
 private fun KeyboardSurface(
+    prefs: PrefHelper,
     layout: KeyboardLayoutData,
     appearance: KeyboardAppearance,
     keyVariation: KeyVariation,
@@ -204,15 +206,28 @@ private fun KeyboardSurface(
         LaunchedEffect(keyDimensions.keyHeightFactor) {
             onHeightFactorChanged(keyDimensions.keyHeightFactor)
         }
-        KeyboardLayout(
-            layoutData = layout,
-            keyDimensions = keyDimensions,
-            appearance = appearance,
-            keyVariation = keyVariation,
-            coordinator = coordinator,
-            popupHost = popupHost,
-            splitSpec = splitSpec,
-        )
+        val grid by remember(prefs) { prefs.observeGoodTaigi() }.collectAsState(initial = prefs.goodTaigi)
+        val ime = coordinator.dispatcher as? ImeKeyEventDispatcher
+        // Null in a field that takes no composition (a password): the grid's strokes need a composer, so the key rows show.
+        val composer = ime?.let {
+            it.taigikeyboard.textInputManager.composingManagerFlow
+                .collectAsState()
+                .value
+        }
+        val page = goodTaigiPage(grid, layout.mode, appearance.inputMode, isSplit)
+        if (composer != null && page != null) {
+            GoodTaigiGrid(ime, composer, grid, page, appearance, keyDimensions, layout.rows.size, oneHandedMode == OneHandedMode.LEFT)
+        } else {
+            KeyboardLayout(
+                layoutData = layout,
+                keyDimensions = keyDimensions,
+                appearance = appearance,
+                keyVariation = keyVariation,
+                coordinator = coordinator,
+                popupHost = popupHost,
+                splitSpec = splitSpec,
+            )
+        }
     }
 }
 

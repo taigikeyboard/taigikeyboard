@@ -26,7 +26,7 @@ private const val LONG_PRESS_DELAY_MS = 300L
 private const val CURSOR_SWIPE_UNIT_DP = 8f
 
 internal class ImeKeyEventDispatcher(
-    private val taigikeyboard: TaigiKeyboard,
+    internal val taigikeyboard: TaigiKeyboard,
     private val prefs: PrefHelper,
     private val capsStateManager: CapsStateManager,
     private val composeHostProvider: () -> View?,

@@ -6,7 +6,7 @@ import SwiftUI
 /// (the user's layouts after a create card that names the layout and picks where it shows, then
 /// opens `LayoutEditorView`), Universal (layouts
 /// with one key table for both scripts), Tâi-lô and Pe̍h-ōe-jī (the layouts whose POJ keys
-/// differ, once per script), and Phonetic Symbols. A Tâi-lô / Pe̍h-ōe-jī card applies its layout
+/// differ, once per script), and Phonetic Symbols; each script shelf ends with its GoodTaigi card. A Tâi-lô / Pe̍h-ōe-jī card applies its layout
 /// and switches the input mode to that script. A custom card's menu shares its link
 /// (`CustomLayoutLink`); a link pasted into the create sheet adds the layout it carries.
 struct LayoutTab: View {
@@ -25,6 +25,7 @@ struct LayoutTab: View {
     @AppStorage(SharedSettings.layoutRevisionKey.key, store: SharedSettings.sharedUserDefaults)
     private var layoutRevision = SharedSettings.layoutRevisionKey.defaultValue
 
+    @AppStorage("goodTaigi", store: SharedSettings.sharedUserDefaults) private var gridEnabled = false
     @State private var customLayouts: [CustomLayout] = []
     /// Each saved layout's share link, built once per store change rather than per render.
     @State private var shareLinks: [UUID: String] = [:]
@@ -58,7 +59,7 @@ struct LayoutTab: View {
                             }
                         }
                         ForEach(customLayouts) { layout in
-                            customLayoutCard(layout, isSelected: activeCustomLayoutId == layout.id)
+                            customLayoutCard(layout, isSelected: !gridEnabled && activeCustomLayoutId == layout.id)
                         }
                     }
 
@@ -68,11 +69,21 @@ struct LayoutTab: View {
                                 let title = lang.string(choice.layout.displayNameKey)
                                 GalleryCard(
                                     title: title,
-                                    isSelected: activeCustomLayoutId == nil
+                                    isSelected: !gridEnabled && activeCustomLayoutId == nil
                                         && choice.isSelected(layout: keyboardLayoutType, inputMode: inputMode),
                                     onTap: { select(choice) },
                                 ) {
                                     GalleryScreenshot(imageName: choice.previewImageName, title: title)
+                                }
+                            }
+                            if let mode = shelf.goodTaigiMode {
+                                let title = lang.string(.layoutGoodTaigi)
+                                GalleryCard(
+                                    title: title,
+                                    isSelected: gridEnabled && inputMode == mode,
+                                    onTap: { selectGoodTaigi(mode) },
+                                ) {
+                                    GalleryScreenshot(imageName: GoodTaigiCard.previewImageName(for: mode), title: title)
                                 }
                             }
                         }
@@ -162,6 +173,12 @@ struct LayoutTab: View {
         }
     }
 
+    private func selectGoodTaigi(_ mode: InputMode) {
+        withAnimation(.easeInOut(duration: 0.15)) {
+            SharedSettings.shared.selectGoodTaigi(mode)
+        }
+    }
+
     private func apply(_ layout: CustomLayout) {
         withAnimation(.easeInOut(duration: 0.15)) {
             SharedSettings.shared.applyCustomLayout(layout)
@@ -192,6 +209,8 @@ struct LayoutChoice: Hashable {
     struct Shelf {
         let titleKey: StringKey
         let choices: [LayoutChoice]
+        /// The script of the GoodTaigi card that ends the shelf; nil on the Universal shelf.
+        var goodTaigiMode: InputMode?
     }
 
     let layout: KeyboardLayoutType
@@ -203,9 +222,9 @@ struct LayoutChoice: Hashable {
         let perScript = KeyboardLayoutType.romanizationLayouts.filter { !$0.sharesTableAcrossScripts }
         return [
             Shelf(titleKey: .layoutCommonLayoutsSection, choices: universal.map { LayoutChoice(layout: $0, script: nil) }),
-            Shelf(titleKey: .layoutTlLayoutsSection, choices: perScript.map { LayoutChoice(layout: $0, script: .tl) }),
-            Shelf(titleKey: .layoutPojLayoutsSection, choices: perScript.map { LayoutChoice(layout: $0, script: .poj) }),
-            Shelf(titleKey: .layoutTpsLayoutsSection, choices: [LayoutChoice(layout: .tps, script: nil)]),
+            Shelf(titleKey: .layoutTlLayoutsSection, choices: perScript.map { LayoutChoice(layout: $0, script: .tl) }, goodTaigiMode: .tl),
+            Shelf(titleKey: .layoutPojLayoutsSection, choices: perScript.map { LayoutChoice(layout: $0, script: .poj) }, goodTaigiMode: .poj),
+            Shelf(titleKey: .layoutTpsLayoutsSection, choices: [LayoutChoice(layout: .tps, script: nil)], goodTaigiMode: .tps),
         ]
     }()
 

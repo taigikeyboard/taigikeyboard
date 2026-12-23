@@ -52,6 +52,17 @@ object KeyboardLayoutOptions {
             KeyboardLayoutOption("tps", StringKey.LAYOUT_TPS_LAYOUT, R.drawable.layout_tps_preview),
         )
 
+    /** The GoodTaigi cards, one per script (input mode), with the grid's screenshot. Mirrors iOS GoodTaigiCard. */
+    val goodTaigiPreviews: Map<String, Int> =
+        mapOf(
+            "tl" to R.drawable.layout_goodtaigi_tl_preview,
+            "poj" to R.drawable.layout_goodtaigi_poj_preview,
+            "tps" to R.drawable.layout_goodtaigi_tps_preview,
+        )
+
+    /** The script the romanization row's GoodTaigi card offers in [inputMode]: English has no grid, so Tâi-lô. */
+    fun goodTaigiRomanization(inputMode: String): String = (LayoutScript.fromStorage(inputMode) ?: LayoutScript.TL).inputMode
+
     /** [KeyboardLayoutOption.sharesTableAcrossScripts] of the romanization layout [key]. */
     fun sharesTableAcrossScripts(key: String): Boolean = romanization.any { it.key == key && it.sharesTableAcrossScripts }
 }

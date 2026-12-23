@@ -28,6 +28,9 @@ import com.siansiansu.taigikeyboard.ui.components.GALLERY_CARD_WIDTH_DP
 import com.siansiansu.taigikeyboard.ui.components.GALLERY_PREVIEW_ASPECT
 import com.siansiansu.taigikeyboard.ui.tabs.theme.KeyboardPreviewPanel
 import com.siansiansu.taigikeyboard.ui.tabs.theme.builtInThemePreviewRes
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
@@ -58,6 +61,8 @@ class PreviewAssetGeneratorTest {
         val isNightMode: Boolean,
         // The resource bucket: a night copy only for an adaptive theme.
         val bucket: String,
+        // The GoodTaigi grid over the script's keys.
+        val isGoodTaigi: Boolean = false,
     )
 
     @Test
@@ -74,13 +79,13 @@ class PreviewAssetGeneratorTest {
         // A Compose test rule takes one setContent per test: each job swaps the state, and key()
         // rebuilds the panel so nothing remembered carries over between jobs.
         var currentJob by mutableStateOf(jobs.first())
-        prefs.setKeyboardLayoutAndInputMode(currentJob.layoutKey, currentJob.inputMode)
+        select(prefs, currentJob)
         composeRule.setContent {
             key(currentJob) { PreviewCapture(prefs, currentJob) }
         }
         for (job in jobs) {
             // LayoutManager reads the layout and input mode from prefs, not from the job.
-            prefs.setKeyboardLayoutAndInputMode(job.layoutKey, job.inputMode)
+            select(prefs, job)
             composeRule.runOnUiThread { currentJob = job }
             composeRule.waitForIdle()
             val capture = composeRule.onNodeWithTag(CAPTURE_TAG).captureToImage().asAndroidBitmap()
@@ -88,6 +93,21 @@ class PreviewAssetGeneratorTest {
             writePng(cropKeyArea(capture), File(outputDir, "${job.bucket}/$name.png"))
         }
         reportStatus("preview.generate.complete count=${jobs.size}")
+    }
+
+    private fun select(
+        prefs: PrefHelper,
+        job: RenderJob,
+    ) {
+        // One write per job: two would reach the store in no fixed order.
+        if (job.isGoodTaigi) {
+            prefs.selectGoodTaigi(job.inputMode)
+        } else {
+            // Selecting a layout also turns the grid off.
+            prefs.setKeyboardLayoutAndInputMode(job.layoutKey, job.inputMode)
+        }
+        // The panel follows the stored value, so render only once it is the one just written.
+        runBlocking { withTimeout(STORE_TIMEOUT_MS) { prefs.observeGoodTaigi().first { it == prefs.goodTaigi } } }
     }
 
     @Composable
@@ -122,6 +142,11 @@ class PreviewAssetGeneratorTest {
                 adaptiveJobs(option.previewRes, ThemeId.DEFAULT, option.key, inputMode) +
                     option.pojPreviewRes?.let { adaptiveJobs(it, ThemeId.DEFAULT, option.key, POJ_MODE) }.orEmpty()
             }
+        val goodTaigiJobs =
+            KeyboardLayoutOptions.goodTaigiPreviews.flatMap { (inputMode, previewRes) ->
+                val layoutKey = if (inputMode == TPS_LAYOUT) TPS_LAYOUT else THEME_CARD_LAYOUT
+                adaptiveJobs(previewRes, ThemeId.DEFAULT, layoutKey, inputMode).map { it.copy(isGoodTaigi = true) }
+            }
         val themeJobs =
             BuiltInThemes.all.flatMap { theme ->
                 val previewRes =
@@ -136,7 +161,7 @@ class PreviewAssetGeneratorTest {
                     listOf(RenderJob(previewRes, theme.id, THEME_CARD_LAYOUT, TL_MODE, theme.light == null, DAY_BUCKET))
                 }
             }
-        return (layoutJobs + themeJobs).distinctBy { it.previewRes to it.bucket }
+        return (layoutJobs + goodTaigiJobs + themeJobs).distinctBy { it.previewRes to it.bucket }
     }
 
     private fun adaptiveJobs(
@@ -173,6 +198,7 @@ class PreviewAssetGeneratorTest {
     private companion object {
         const val ENABLE_ARGUMENT = "previews"
         const val OUTPUT_DIRECTORY = "previews"
+        const val STORE_TIMEOUT_MS = 5_000L
         const val CAPTURE_TAG = "previewCapture"
         const val THEME_CARD_LAYOUT = "phahTaigi"
         const val TPS_LAYOUT = "tps"
