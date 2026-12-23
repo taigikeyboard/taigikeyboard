@@ -365,6 +365,18 @@ struct GoodTaigiGrid: View {
         }
     }
 
+    /// Whether a path sample (x, y, time) lies on the center of its key, where a finger holds.
+    private static func isAtCenter(_ sample: some Sequence<Int32>) -> Bool {
+        sample.prefix(2).allSatisfy { abs($0) < 18 }
+    }
+
+    /// Whether the last `newSamples` brought the finger back to the center, where its hold starts over.
+    private static func isBackAtCenter(_ path: [Int32], newSamples: Int) -> Bool {
+        let recent = path.suffix(3 * (newSamples + 1))
+        return isAtCenter(recent.suffix(3))
+            && stride(from: recent.startIndex, to: recent.endIndex, by: 3).contains { !isAtCenter(recent[$0 ..< $0 + 3]) }
+    }
+
     private func update(_ samples: [GoodTaigiTouch], _ w: CGFloat, _ h: CGFloat, _ ended: Bool) {
         guard w > 0, h > 0, let value = samples.last else { return }
         func index(_ p: CGPoint) -> Int {
@@ -400,15 +412,17 @@ struct GoodTaigiGrid: View {
         }
         stroke = s
         let onset = page == .taigi && ((1 ... 3).contains(s.key) || s.key == 6) && s.previous.isEmpty
-        if !ended, onset || s.path.count == 3 {
+        if !ended, onset || s.path.count == 3 || !choosing && Self.isBackAtCenter(s.path, newSamples: samples.count) {
             holdTimer?.cancel()
-            let delay: Int32 = onset ? 125 : (s.key == 14 ? 300 : 350)
+            // The engine opens every other hold at 300 ms (`HOLD_MS`). The rest is a frame's margin:
+            // a sample from before that moment, delivered after it, would close the layer again.
+            let delay: Int32 = onset ? 125 : 320
             holdTimer = Task { @MainActor in
                 do { try await Task.sleep(nanoseconds: UInt64(delay) * 1_000_000) } catch { return }
                 // Cancelled after the sleep, while the main thread was busy: that contact is over.
                 guard !Task.isCancelled, var sample = stroke, sample.path.count >= 3 else { return }
                 let coords = Array(sample.path.suffix(3))
-                guard onset || coords.dropLast().allSatisfy({ abs($0) < 18 }) else { return }
+                guard onset || Self.isAtCenter(coords) else { return }
                 sample.path += [coords[0], coords[1], coords[2] + delay]
                 if let held = RustEngineBridge.goodTaigi(sample) {
                     petals = held.labels
