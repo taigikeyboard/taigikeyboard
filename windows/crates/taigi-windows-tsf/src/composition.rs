@@ -108,6 +108,21 @@ unsafe fn caret_range(context: &ITfContext, ec: EditCookie) -> Option<ITfRange> 
     Some(caret)
 }
 
+/// Combining diacritical marks and variation selectors that stay attached to
+/// the preceding base scalar (mirroring `taigi-desktop-core::session::state`).
+fn is_combining_mark(c: char) -> bool {
+    matches!(
+        c,
+        '\u{0300}'..='\u{036F}'
+            | '\u{1AB0}'..='\u{1AFF}'
+            | '\u{1DC0}'..='\u{1DFF}'
+            | '\u{20D0}'..='\u{20FF}'
+            | '\u{FE00}'..='\u{FE0F}'
+            | '\u{FE20}'..='\u{FE2F}'
+            | '\u{E0100}'..='\u{E01EF}'
+    )
+}
+
 /// Whether the context refuses writes right now (`TS_SD_READONLY`): no
 /// session is even requested for one.
 pub fn is_read_only(context: &ITfContext) -> bool {
@@ -375,7 +390,14 @@ impl<'a> CompositionEditor<'a> {
     /// still a collapsed selection right where `armed_caret` left it and that
     /// preceding character is `' '`.
     unsafe fn preceding_auto_space_range(&self, armed_caret: &ITfRange) -> Option<ITfRange> {
-        let caret = caret_range(self.context, self.ec)?;
+        let caret = com_out_buffer::default_selection_range(self.context, self.ec)?;
+        if !caret
+            .IsEmpty(self.ec)
+            .ok()
+            .is_some_and(|empty| empty.as_bool())
+        {
+            return None;
+        }
         if armed_caret
             .IsEqualEnd(self.ec, &caret, TF_ANCHOR_END)
             .map(|equal| !equal.as_bool())
@@ -458,7 +480,8 @@ impl<'a> CompositionEditor<'a> {
                 });
                 (comp_range, matched)
             } else {
-                let Some(caret) = caret_range(self.context, self.ec) else {
+                let Some(caret) = com_out_buffer::default_selection_range(self.context, self.ec)
+                else {
                     return unavailable;
                 };
                 if !caret
@@ -497,43 +520,81 @@ impl<'a> CompositionEditor<'a> {
     }
 
     unsafe fn read_char_before(&self, anchor: &ITfRange) -> Option<(String, bool)> {
-        let probe = anchor.Clone().ok()?;
-        probe.Collapse(self.ec, TF_ANCHOR_START).ok()?;
-        let mut shifted = 0i32;
-        probe
-            .ShiftStart(self.ec, -1, &mut shifted, std::ptr::null())
-            .ok()?;
-        if shifted == 0 {
-            return Some((String::new(), false));
-        }
-        if shifted != -1 {
-            return None;
-        }
-        let mut text = [0u16; 2];
-        let mut length = 0u32;
-        com_out_buffer::range_text(&probe, self.ec, 0, &mut text, &mut length).ok()?;
-        if length == 0 {
-            return None;
-        }
-        let decoded = if length == 1 && (0xDC00..=0xDFFF).contains(&text[0]) {
-            let mut shifted_pair = 0i32;
-            probe
-                .ShiftStart(self.ec, -1, &mut shifted_pair, std::ptr::null())
-                .ok()?;
-            if shifted_pair != -1 {
-                return None;
+        let mut cursor = anchor.Clone().ok()?;
+        cursor.Collapse(self.ec, TF_ANCHOR_START).ok()?;
+        let mut scalars: Vec<String> = Vec::new();
+        for _ in 0..8 {
+            let probe = cursor.Clone().ok()?;
+            let mut shifted = 0i32;
+            if probe
+                .ShiftStart(self.ec, -1, &mut shifted, std::ptr::null())
+                .is_err()
+            {
+                if scalars.is_empty() {
+                    return None;
+                }
+                break;
             }
-            let mut pair = [0u16; 2];
-            let mut pair_len = 0u32;
-            com_out_buffer::range_text(&probe, self.ec, 0, &mut pair, &mut pair_len).ok()?;
-            if pair_len == 0 {
-                return None;
+            if shifted == 0 {
+                if scalars.is_empty() {
+                    return Some((String::new(), false));
+                }
+                break;
             }
-            String::from_utf16_lossy(&pair[..pair_len as usize])
-        } else {
-            String::from_utf16_lossy(&text[..length as usize])
-        };
-        Some((decoded, true))
+            if shifted != -1 {
+                if scalars.is_empty() {
+                    return None;
+                }
+                break;
+            }
+            let mut text = [0u16; 2];
+            let mut length = 0u32;
+            if com_out_buffer::range_text(&probe, self.ec, 0, &mut text, &mut length).is_err()
+                || length == 0
+            {
+                if scalars.is_empty() {
+                    return None;
+                }
+                break;
+            }
+            let decoded = if length == 1 && (0xDC00..=0xDFFF).contains(&text[0]) {
+                let mut shifted_pair = 0i32;
+                if probe
+                    .ShiftStart(self.ec, -1, &mut shifted_pair, std::ptr::null())
+                    .is_err()
+                    || shifted_pair != -1
+                {
+                    if scalars.is_empty() {
+                        return None;
+                    }
+                    break;
+                }
+                let mut pair = [0u16; 2];
+                let mut pair_len = 0u32;
+                if com_out_buffer::range_text(&probe, self.ec, 0, &mut pair, &mut pair_len).is_err()
+                    || pair_len == 0
+                {
+                    if scalars.is_empty() {
+                        return None;
+                    }
+                    break;
+                }
+                String::from_utf16_lossy(&pair[..pair_len as usize])
+            } else {
+                String::from_utf16_lossy(&text[..length as usize])
+            };
+            let is_mark = decoded.chars().next().is_some_and(is_combining_mark);
+            scalars.push(decoded);
+            if !is_mark {
+                break;
+            }
+            cursor = probe;
+            if cursor.Collapse(self.ec, TF_ANCHOR_START).is_err() {
+                break;
+            }
+        }
+        scalars.reverse();
+        Some((scalars.concat(), true))
     }
 
     unsafe fn read_char_after(&self, anchor: &ITfRange) -> Option<String> {

@@ -498,6 +498,9 @@ impl TextService_Impl {
 
         let session = edit_session::read_write(context, client_id, |ec| {
             if is_password_field(context, ec) {
+                if let Some(manager) = coordinator.manager(token) {
+                    manager.disarm_auto_space();
+                }
                 return Ok((KeyOutcome::ToHost, composition.clone()));
             }
             let manager = coordinator.claim(token);
@@ -515,6 +518,7 @@ impl TextService_Impl {
             );
             if let Some(error) = editor.failure.take() {
                 log::error!("key.document_write_failed error={error} — composition abandoned");
+                manager.disarm_auto_space();
                 manager.cancel_composition(&mut NullExecutor);
                 editor.abandon();
                 list.clear();
@@ -713,6 +717,7 @@ impl TextService_Impl {
         };
         for token in resets {
             if let Some(manager) = coordinator.manager(token) {
+                manager.disarm_auto_space();
                 manager.cancel_composition(&mut NullExecutor);
             }
         }
@@ -769,6 +774,7 @@ impl TextService_Impl {
             // The previous document could not take its composition: the
             // engine forgets it rather than carrying it into another window.
             if let Some(manager) = coordinator.manager(owner) {
+                manager.disarm_auto_space();
                 manager.cancel_composition(&mut NullExecutor);
             }
         }
@@ -839,6 +845,7 @@ impl TextService_Impl {
         let reset_now = match Runtime::shared().try_coordinator() {
             Some(mut coordinator) => {
                 if let Some(manager) = coordinator.manager(token) {
+                    manager.disarm_auto_space();
                     manager.cancel_composition(&mut NullExecutor);
                 }
                 true
@@ -977,6 +984,7 @@ impl TextService_Impl {
         // the engine is what would otherwise keep believing it is.
         if let Some(mut coordinator) = runtime.try_coordinator() {
             if let Some(manager) = coordinator.manager(token) {
+                manager.disarm_auto_space();
                 manager.start_new_session();
             }
         }

@@ -37,6 +37,7 @@ extension TaigiInputController {
                 client: client,
                 armedSwap: composingArm,
                 isComposing: true,
+                deferPostClearSwap: { false },
             ) { backend.commitForSymbolPicker(in: $0) }
             updateComposingAutoSpaceCaret(wasComposing: true, idleArm: nil, wroteText: result.wroteText)
             guard !backend.isComposing(sessionToken) else { return }
