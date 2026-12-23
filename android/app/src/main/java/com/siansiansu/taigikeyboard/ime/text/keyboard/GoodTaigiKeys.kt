@@ -3,6 +3,7 @@
 package com.siansiansu.taigikeyboard.ime.text.keyboard
 
 import android.graphics.Paint
+import android.graphics.Typeface
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -44,9 +45,9 @@ private const val LETTERS_KEY = 0
 internal const val DELETE_KEY = 4
 private const val NUMBERS_KEY = 5
 internal const val SCRIPT_KEY = 9
-private const val SHIFT_KEY = 10
+internal const val SHIFT_KEY = 10
 internal const val SPACE_KEY = 14
-private const val RETURN_KEY = 19
+internal const val RETURN_KEY = 19
 
 /** The engine key at grid position [i]: the outer columns trade places when docked [left]. */
 internal fun goodTaigiKeyAt(
@@ -159,6 +160,28 @@ private fun GoodTaigiKey(
             else -> null
         }
     val textColor = colors.keyTextColor ?: if (key == RETURN_KEY) palette.keyEnterFg else palette.keyFg
+    Box(
+        modifier
+            .size(size.width.dp, size.height.dp)
+            .keyFace(fill, colors, palette, appearance.keyCornerRadius, appearance.keyBorderWidth, appearance.keyShadowIntensity),
+    ) {
+        if (isSwitchedOn) {
+            Box(Modifier.fillMaxSize().background(Color(GESTURE_ACCENT).copy(alpha = 0.09f), RoundedCornerShape(appearance.keyCornerRadius.dp)))
+        }
+        GoodTaigiKeyLegend(labels, size, tapVisual, textColor, appearance.typeface, appearance.keyFontSizeScale)
+    }
+}
+
+/** A key's tap label (or [tapVisual] in its place) and its eight flick hints, on a face of [size] dp. */
+@Composable
+internal fun GoodTaigiKeyLegend(
+    labels: List<String>,
+    size: Size,
+    tapVisual: KeyVisual?,
+    textColor: Int,
+    typeface: Typeface?,
+    fontScale: Float = 1f,
+) {
     val numbersLabel = stringResource(R.string.key__view_symbols)
     val shown =
         remember(labels, numbersLabel) {
@@ -168,15 +191,15 @@ private fun GoodTaigiKey(
 
     fun icon(slot: Int): KeyVisual.Icon? = if (slot == 0 && tapVisual != null) tapVisual as? KeyVisual.Icon else glyphDrawable(shown[slot])?.let { KeyVisual.Icon(it, textColor) }
 
-    val paint = remember(appearance.typeface) {
+    val paint = remember(typeface) {
         Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            typeface = appearance.typeface
+            this.typeface = typeface
             textAlign = Paint.Align.CENTER
         }
     }
     val placed =
-        remember(shown, size, tapVisual, appearance.keyFontSizeScale, paint) {
-            GoodTaigiKeyLabels.place(shown, size, appearance.keyFontSizeScale) { slot, fontSize ->
+        remember(shown, size, tapVisual, fontScale, paint) {
+            GoodTaigiKeyLabels.place(shown, size, fontScale) { slot, fontSize ->
                 if (icon(slot) != null) {
                     fontSize * ICON_SIZE
                 } else {
@@ -186,14 +209,7 @@ private fun GoodTaigiKey(
             }
         }
 
-    Box(
-        modifier
-            .size(size.width.dp, size.height.dp)
-            .keyFace(fill, colors, palette, appearance.keyCornerRadius, appearance.keyBorderWidth, appearance.keyShadowIntensity),
-    ) {
-        if (isSwitchedOn) {
-            Box(Modifier.fillMaxSize().background(Color(GESTURE_ACCENT).copy(alpha = 0.09f), RoundedCornerShape(appearance.keyCornerRadius.dp)))
-        }
+    Box(Modifier.fillMaxSize()) {
         Canvas(Modifier.fillMaxSize()) {
             val canvas = drawContext.canvas.nativeCanvas
             for (item in placed) {
@@ -219,7 +235,7 @@ private fun GoodTaigiKey(
             val visual = icon(item.slot) ?: continue
             // A Material icon keeps an empty margin, so its strokes stay inside the label's frame.
             val side = item.frame.width
-            val tint = if (visual.isStateAccent) visual.tintArgb else colors.keyTextColor ?: visual.tintArgb
+            val tint = if (visual.isStateAccent) visual.tintArgb else textColor
             Image(
                 painter = painterResource(visual.drawableRes),
                 contentDescription = null,

@@ -1,7 +1,7 @@
 import SwiftUI
 
-// The controls both layout editors share (`LayoutEditorView`, `GoodTaigiEditorView`): the chips on
-// top, the button row below the board, and the tray.
+// The controls both layout editors share (`LayoutEditorView`, `GoodTaigiEditorView`): the chips,
+// the button row below the board, and the tray.
 
 /// A row of capsule chips, one of them lit.
 struct LayoutEditorChips<Item: Hashable>: View {
@@ -9,6 +9,7 @@ struct LayoutEditorChips<Item: Hashable>: View {
     let items: [Item]
     let selected: Item
     let titleKey: (Item) -> StringKey
+    var unselectedFill = Color(.secondarySystemGroupedBackground)
     let onSelect: (Item) -> Void
 
     var body: some View {
@@ -24,7 +25,7 @@ struct LayoutEditorChips<Item: Hashable>: View {
                             .foregroundStyle(isSelected ? Color.white : Color.primary)
                             .padding(.horizontal, 14)
                             .padding(.vertical, 8)
-                            .background(isSelected ? AppStyle.accentBlue : Color(.secondarySystemGroupedBackground), in: Capsule())
+                            .background(isSelected ? AppStyle.accentBlue : unselectedFill, in: Capsule())
                     }
                     .buttonStyle(.plain)
                     .accessibilityAddTraits(isSelected ? .isSelected : [])

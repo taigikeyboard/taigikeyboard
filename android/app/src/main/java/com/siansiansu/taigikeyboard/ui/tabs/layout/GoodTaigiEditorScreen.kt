@@ -1,14 +1,22 @@
 package com.siansiansu.taigikeyboard.ui.tabs.layout
 
 import android.view.HapticFeedbackConstants
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -33,11 +41,14 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.min
 import com.siansiansu.taigikeyboard.i18n.LocalStringResolver
 import com.siansiansu.taigikeyboard.i18n.generated.L10n
 import com.siansiansu.taigikeyboard.i18n.generated.StringKey
@@ -45,14 +56,18 @@ import com.siansiansu.taigikeyboard.ime.text.keyboard.GridSettings
 import com.siansiansu.taigikeyboard.ime.text.layout.GoodTaigiCustomLayout
 import com.siansiansu.taigikeyboard.ime.text.layout.GoodTaigiSlotBank
 import com.siansiansu.taigikeyboard.ime.text.layout.LayoutUse
+import com.siansiansu.taigikeyboard.ime.text.layout.layoutBoardColor
+import com.siansiansu.taigikeyboard.ime.text.layout.layoutKeyColor
+import com.siansiansu.taigikeyboard.ui.components.GALLERY_PREVIEW_ASPECT
 import com.siansiansu.taigikeyboard.ui.components.NameDialog
 import java.util.Collections
 
-// Custom GoodTaigi layout editor, worked like LayoutEditorScreen: a chip per flick-slot bank, the bank's
-// slots, then the tray, all by taps. Tap a slot and a second one, then the swap button to swap them; a slot
-// and a tray key, then the swap button to assign it; a slot, then the trash to empty it. The undo button
-// steps back one edit at a time. Nothing is stored until Save; Back discards the draft. An edit's Save opens
-// the name dialog first. Mirrors iOS GoodTaigiEditorView.
+// Custom GoodTaigi layout editor, worked like LayoutEditorScreen: the keyboard, the tapped key's flick slots in
+// the bubble below it, then the tray, all by taps. The shortcut key is open from the start, so the bubble is
+// never empty; a key with two sets of slots has a chip for each. Tap a slot and a second one, then the swap
+// button to swap them; a slot and a tray key, then the swap button to assign it; a slot, then the trash to
+// empty it. The undo button steps back one edit at a time. Nothing is stored until Save; Back discards the
+// draft. An edit's Save opens the name dialog first. Mirrors iOS GoodTaigiEditorView.
 
 /** A tray key. The typed-text ones follow the text field, so they mark a place, not a value. */
 private sealed interface GoodTaigiSpare {
@@ -66,13 +81,16 @@ private sealed interface GoodTaigiSpare {
     data object Shortcut : GoodTaigiSpare
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 internal fun GoodTaigiEditorScreen(
     initial: GoodTaigiCustomLayout,
     isEditing: Boolean,
-    /** The tone wheel takes the place of the shortcut wheel, whose slots then type nothing. */
-    hasToneRing: Boolean,
+    /** The grid's switches; the banks they carry are not used. */
+    grid: GridSettings,
+    /** The script in use, which a universal layout's board pictures. */
+    inputMode: String,
+    allowsScriptToggle: Boolean,
     onSave: (GoodTaigiCustomLayout) -> Unit,
     onNavigateBack: () -> Unit,
 ) {
@@ -103,6 +121,14 @@ internal fun GoodTaigiEditorScreen(
     fun show(next: GoodTaigiSlotBank) {
         bank = next
         clearMarks()
+    }
+
+    // The tone wheel takes the place of the shortcut wheel, whose slots then type nothing.
+    val banks = remember(grid) { GoodTaigiSlotBank.entries.filter { it != GoodTaigiSlotBank.RING || !grid.hasToneRing } }
+
+    // Opens the first bank of [key]; the open key stays as it is.
+    fun open(key: Int) {
+        if (key != bank.key) banks.firstOrNull { it.key == key }?.let(::show)
     }
 
     fun edit(change: (MutableList<String>) -> Unit) {
@@ -202,101 +228,136 @@ internal fun GoodTaigiEditorScreen(
             )
         },
     ) { innerPadding ->
-        // One scroll, so the field stays in view above the keyboard.
-        Column(
+        BoxWithConstraints(
             Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
                 .consumeWindowInsets(innerPadding)
-                .imePadding()
-                .verticalScroll(rememberScrollState())
                 .padding(top = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            LayoutEditorChips(
-                items = GoodTaigiSlotBank.entries.filter { it != GoodTaigiSlotBank.RING || !hasToneRing }.map { it to it.titleKey },
-                selected = bank,
-                onSelect = ::show,
-            )
-
+            // As in LayoutEditorScreen. Measured without the system keyboard, so the board keeps its size.
+            val boardWidth = min(maxWidth - LAYOUT_EDITOR_PADDING * 2, maxHeight * 0.5f * GALLERY_PREVIEW_ASPECT)
+            // Below the board the bubble, buttons and gaps (290) and a usable tray (160) need this much. With less,
+            // the board scrolls with the tray: a small or landscape screen, or the system keyboard up.
+            val scrollsWhole = maxHeight - boardWidth / GALLERY_PREVIEW_ASPECT < 450.dp || WindowInsets.isImeVisible
             val slots = values()
-            Column(Modifier.padding(horizontal = LAYOUT_EDITOR_PADDING), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                GoodTaigiSlotBoard(bank = bank, values = slots, selected = selected, partner = partner, onTap = ::tap)
-                if (bank.layers > 1) {
-                    Text(L10n.layoutGridBank, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            val header: @Composable () -> Unit = {
+                Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(16.dp), Alignment.CenterHorizontally) {
+                    val mode = draft.use.cardMode(inputMode)
+                    GoodTaigiEditorBoard(
+                        draft = draft,
+                        bank = bank,
+                        grid = grid,
+                        mode = mode,
+                        isScriptToggleAvailable = allowsScriptToggle && mode != LayoutUse.TPS.storageValue,
+                        onTap = ::open,
+                        modifier = Modifier.width(boardWidth).aspectRatio(GALLERY_PREVIEW_ASPECT).clip(RoundedCornerShape(10.dp)),
+                    )
+
+                    Column(
+                        Modifier
+                            .padding(horizontal = LAYOUT_EDITOR_PADDING)
+                            .fillMaxWidth()
+                            .calloutBubble(layoutKeyColor(isSystemInDarkTheme())) {
+                                val column = bank.key % GOOD_TAIGI_COLUMNS + 0.5f
+                                size.width / 2 + boardWidth.toPx() * (column / GOOD_TAIGI_COLUMNS - 0.5f)
+                            },
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        LayoutEditorChips(
+                            items = banks.filter { it.key == bank.key }.map { it to it.titleKey },
+                            selected = bank,
+                            onSelect = ::show,
+                            // Seen on the bubble, which is white in light mode.
+                            unselectedColor = layoutBoardColor(isSystemInDarkTheme()),
+                        )
+                        GoodTaigiSlotBoard(bank = bank, values = slots, selected = selected, partner = partner, onTap = ::tap)
+                    }
+
+                    LayoutEditorActions(
+                        onSwap = ::swapMarked,
+                        canSwap = selected != null && (partner != null || marked != null),
+                        onUndo = ::undo,
+                        canUndo = history.isNotEmpty(),
+                        onRemove = { selected?.let { slot -> edit { it[slot] = "" } } },
+                        canRemove = partner == null && selected?.let { slots[it].isNotEmpty() } == true,
+                        modifier = Modifier.width(boardWidth),
+                    )
                 }
             }
+            Column(Modifier.fillMaxSize().imePadding(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                if (!scrollsWhole) header()
+                // The tray stays the same node either way, so its text field keeps the focus that raised the keyboard.
+                Column(
+                    Modifier.weight(1f).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                ) {
+                    if (scrollsWhole) header()
+                    Column(
+                        Modifier.padding(horizontal = LAYOUT_EDITOR_PADDING, vertical = 8.dp),
+                        verticalArrangement = Arrangement.spacedBy(28.dp),
+                    ) {
+                        if (bank.layers > 1) {
+                            Text(L10n.layoutGridBank, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        val markedValue = (marked as? GoodTaigiSpare.Value)?.value
 
-            LayoutEditorActions(
-                onSwap = ::swapMarked,
-                canSwap = selected != null && (partner != null || marked != null),
-                onUndo = ::undo,
-                canUndo = history.isNotEmpty(),
-                onRemove = { selected?.let { slot -> edit { it[slot] = "" } } },
-                canRemove = partner == null && selected?.let { slots[it].isNotEmpty() } == true,
-                modifier = Modifier.padding(horizontal = LAYOUT_EDITOR_PADDING).fillMaxWidth(),
-            )
-
-            Column(
-                Modifier.padding(horizontal = LAYOUT_EDITOR_PADDING, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(28.dp),
-            ) {
-                val markedValue = (marked as? GoodTaigiSpare.Value)?.value
-
-                if (bank.isTone) {
-                    LayoutTraySection(L10n.layoutTrayTones) {
-                        LayoutSpareGrid(TONE_CODES, onTap = { mark(GoodTaigiSpare.Value(it)) }, isDimmed = nothingDimmed, marked = markedValue)
-                    }
-                }
-                if (bank == GoodTaigiSlotBank.MARKS) {
-                    LayoutTraySection(L10n.layoutGridMarks) {
-                        LayoutSpareGrid(PUNCTUATION, onTap = { mark(GoodTaigiSpare.Value(it)) }, isDimmed = nothingDimmed, marked = markedValue)
-                    }
-                } else {
-                    // The text field, then the tray key that carries what it holds.
-                    LayoutTraySection(L10n.layoutGridCustom) {
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedTextField(
-                                value = input,
-                                onValueChange = ::type,
-                                singleLine = true,
-                                placeholder = { Text(L10n.layoutGridCustom) },
-                                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false),
-                                modifier = Modifier.fillMaxWidth(),
+                        if (bank.isTone) {
+                            LayoutTraySection(L10n.layoutTrayTones) {
+                                LayoutSpareGrid(TONE_CODES, onTap = { mark(GoodTaigiSpare.Value(it)) }, isDimmed = nothingDimmed, marked = markedValue)
+                            }
+                        }
+                        if (bank == GoodTaigiSlotBank.MARKS) {
+                            LayoutTraySection(L10n.layoutGridMarks) {
+                                LayoutSpareGrid(PUNCTUATION, onTap = { mark(GoodTaigiSpare.Value(it)) }, isDimmed = nothingDimmed, marked = markedValue)
+                            }
+                        } else {
+                            // The text field, then the tray key that carries what it holds.
+                            LayoutTraySection(L10n.layoutGridCustom) {
+                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    OutlinedTextField(
+                                        value = input,
+                                        onValueChange = ::type,
+                                        singleLine = true,
+                                        placeholder = { Text(L10n.layoutGridCustom) },
+                                        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false),
+                                        modifier = Modifier.fillMaxWidth(),
+                                    )
+                                    TextChip(input, marked == GoodTaigiSpare.Text, { mark(GoodTaigiSpare.Text) }, Modifier.fillMaxWidth())
+                                }
+                            }
+                        }
+                        if (bank == GoodTaigiSlotBank.QUICK || bank.isTone) {
+                            LayoutTraySection(L10n.layoutGridQuick) {
+                                val prefix = if (bank.isTone) GoodTaigiSlotBank.SHORTCUT_PREFIX else ""
+                                val shortcutChip: (@Composable (Modifier) -> Unit)? =
+                                    if (bank.isTone) {
+                                        { modifier -> TextChip(input, marked == GoodTaigiSpare.Shortcut, { mark(GoodTaigiSpare.Shortcut) }, modifier) }
+                                    } else {
+                                        null
+                                    }
+                                LayoutSpareGrid(
+                                    COMMANDS,
+                                    onTap = { mark(GoodTaigiSpare.Value(prefix + it)) },
+                                    isDimmed = nothingDimmed,
+                                    marked = markedValue?.removePrefix(prefix),
+                                    minChipWidth = WIDE_CHIP_WIDTH,
+                                    leading = shortcutChip,
+                                )
+                            }
+                        }
+                        LayoutTraySection(L10n.layoutGridReset) {
+                            // One per layer, then the whole bank.
+                            val layers = if (bank.layers > 1) List(bank.layers) { "↺ ${it + 1}" } else emptyList()
+                            LayoutSpareGrid(
+                                layers + "↺",
+                                onTap = { label -> reset(layers.indexOf(label).takeIf { it >= 0 }) },
+                                isDimmed = nothingDimmed,
+                                marked = null,
+                                minChipWidth = WIDE_CHIP_WIDTH,
                             )
-                            TextChip(input, marked == GoodTaigiSpare.Text, { mark(GoodTaigiSpare.Text) }, Modifier.fillMaxWidth())
                         }
                     }
-                }
-                if (bank == GoodTaigiSlotBank.QUICK || bank.isTone) {
-                    LayoutTraySection(L10n.layoutGridQuick) {
-                        val prefix = if (bank.isTone) GoodTaigiSlotBank.SHORTCUT_PREFIX else ""
-                        val shortcutChip: (@Composable (Modifier) -> Unit)? =
-                            if (bank.isTone) {
-                                { modifier -> TextChip(input, marked == GoodTaigiSpare.Shortcut, { mark(GoodTaigiSpare.Shortcut) }, modifier) }
-                            } else {
-                                null
-                            }
-                        LayoutSpareGrid(
-                            COMMANDS,
-                            onTap = { mark(GoodTaigiSpare.Value(prefix + it)) },
-                            isDimmed = nothingDimmed,
-                            marked = markedValue?.removePrefix(prefix),
-                            minChipWidth = WIDE_CHIP_WIDTH,
-                            leading = shortcutChip,
-                        )
-                    }
-                }
-                LayoutTraySection(L10n.layoutGridReset) {
-                    // One per layer, then the whole bank.
-                    val layers = if (bank.layers > 1) List(bank.layers) { "↺ ${it + 1}" } else emptyList()
-                    LayoutSpareGrid(
-                        layers + "↺",
-                        onTap = { label -> reset(layers.indexOf(label).takeIf { it >= 0 }) },
-                        isDimmed = nothingDimmed,
-                        marked = null,
-                        minChipWidth = WIDE_CHIP_WIDTH,
-                    )
                 }
             }
         }

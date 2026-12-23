@@ -33,14 +33,12 @@ import androidx.compose.ui.unit.sp
 import com.siansiansu.taigikeyboard.i18n.generated.L10n
 import com.siansiansu.taigikeyboard.ime.text.layout.GoodTaigiSlotBank
 import com.siansiansu.taigikeyboard.ime.text.layout.dashedOutline
-import com.siansiansu.taigikeyboard.ime.text.layout.layoutBoardColor
-import com.siansiansu.taigikeyboard.ime.text.layout.layoutKeyColor
 import com.siansiansu.taigikeyboard.ime.text.layout.layoutKeyTextColor
 import com.siansiansu.taigikeyboard.ui.theme.AppStyle
 
-// The slots of one flick-slot bank, drawn on the key board's tones: each layer is a 3 x 3 block with the
-// tap in the middle and each flick where the finger goes, first layer left, second right. An empty slot is
-// a dashed outline. The editor decides what a tap does. Mirrors iOS GoodTaigiSlotBoard.
+// The slots of one flick-slot bank, drawn like those of LayoutCalloutStrip for the selected key's bubble: each
+// layer is a 3 x 3 block with the tap in the middle and each flick where the finger goes, first layer left,
+// second right. An empty slot is a dashed outline. The editor decides what a tap does. Mirrors iOS GoodTaigiSlotBoard.
 @Composable
 internal fun GoodTaigiSlotBoard(
     bank: GoodTaigiSlotBank,
@@ -53,10 +51,7 @@ internal fun GoodTaigiSlotBoard(
 ) {
     Row(
         modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(10.dp))
-            .background(layoutBoardColor(isSystemInDarkTheme()))
-            .padding(8.dp),
+            .fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
     ) {
         repeat(bank.layers) { layer ->
@@ -106,13 +101,8 @@ private fun Slot(
         modifier
             .height(44.dp)
             .clip(shape)
-            .background(
-                when {
-                    isSelected -> MaterialTheme.colorScheme.primary
-                    isEmpty -> Color.Transparent
-                    else -> layoutKeyColor(isDark)
-                },
-            ).dashedOutline(AppStyle.secondaryLabel(isDark), SLOT_CORNER, isVisible = isEmpty && !isSelected)
+            .background(if (isSelected) MaterialTheme.colorScheme.primary else Color.Transparent)
+            .dashedOutline(AppStyle.secondaryLabel(isDark), SLOT_CORNER, isVisible = isEmpty && !isSelected)
             .alpha(if (isEditable) 1f else 0.5f)
             .clickable(enabled = isEditable) { onTap(index) }
             .clearAndSetSemantics {

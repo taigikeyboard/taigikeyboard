@@ -21,6 +21,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.semantics.Role
@@ -62,23 +63,7 @@ fun LayoutCalloutStrip(
     Row(
         modifier
             .onGloballyPositioned { bubbleX = it.positionInWindow().x }
-            // A triangle on the top edge, pointing up at the selected key.
-            .drawBehind {
-                if (tailX != null && entries != null) {
-                    val half = 8.dp.toPx()
-                    val x = (tailX - bubbleX).coerceIn(2 * half, size.width - 2 * half)
-                    val tail =
-                        Path().apply {
-                            moveTo(x - half, 0f)
-                            lineTo(x, -half)
-                            lineTo(x + half, 0f)
-                            close()
-                        }
-                    drawPath(tail, color)
-                }
-            }.shadow(4.dp, RoundedCornerShape(12.dp), clip = false)
-            .background(color, RoundedCornerShape(12.dp))
-            .padding(6.dp)
+            .calloutBubble(color) { tailX?.takeIf { entries != null }?.minus(bubbleX) }
             .semantics { contentDescription = title },
         horizontalArrangement = Arrangement.spacedBy(2.dp),
     ) {
@@ -94,6 +79,31 @@ fun LayoutCalloutStrip(
         }
     }
 }
+
+/**
+ * The bubble of a layout editor's selected key. [tailX] is where its tail points, in the bubble's own width;
+ * null draws no tail.
+ */
+internal fun Modifier.calloutBubble(
+    color: Color,
+    tailX: DrawScope.() -> Float?,
+): Modifier =
+    // A triangle on the top edge, pointing up at the selected key.
+    drawBehind {
+        val target = tailX() ?: return@drawBehind
+        val half = 8.dp.toPx()
+        val x = target.coerceIn(2 * half, size.width - 2 * half)
+        val tail =
+            Path().apply {
+                moveTo(x - half, 0f)
+                lineTo(x, -half)
+                lineTo(x + half, 0f)
+                close()
+            }
+        drawPath(tail, color)
+    }.shadow(4.dp, RoundedCornerShape(12.dp), clip = false)
+        .background(color, RoundedCornerShape(12.dp))
+        .padding(6.dp)
 
 /** An entry, or an empty dashed slot past the list's end; drawn selected in the board's colour. */
 @Composable

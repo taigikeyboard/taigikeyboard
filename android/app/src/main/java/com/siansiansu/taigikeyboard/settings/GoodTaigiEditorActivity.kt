@@ -57,12 +57,14 @@ class GoodTaigiEditorActivity : ComponentActivity() {
                 name = intent.getStringExtra(EXTRA_NAME).orEmpty(),
                 use = LayoutUse.valueOf(checkNotNull(intent.getStringExtra(EXTRA_USE)) { "a new layout needs its use" }),
             )
-        val hasToneRing = GridSettings(prefs.goodTaigi).hasToneRing
+        val grid = GridSettings(prefs.goodTaigi)
         setTaigiContent(prefs) {
             GoodTaigiEditorScreen(
                 initial = initial,
                 isEditing = editing != null,
-                hasToneRing = hasToneRing,
+                grid = grid,
+                inputMode = prefs.inputMode,
+                allowsScriptToggle = prefs.candidateDisplayMode.allowsSwapToggle,
                 // A failed save (a new layout past the cap) keeps the editor open with the draft.
                 onSave = { layout -> if (prefs.saveGoodTaigiLayout(layout)) finish() },
                 onNavigateBack = { onBackPressedDispatcher.onBackPressed() },

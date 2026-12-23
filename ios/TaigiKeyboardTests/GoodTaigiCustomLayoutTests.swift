@@ -36,6 +36,17 @@ final class GoodTaigiCustomLayoutTests: XCTestCase {
         }
     }
 
+    func testBank_keyIsTheOneThatShowsItsSlots() throws {
+        // The shortcut wheel is on no key's face: it opens from the shortcut key.
+        for bank in GoodTaigiSlotBank.allCases where bank != .ring && bank != .stoppedTones {
+            var layout = GoodTaigiCustomLayout()
+            layout[bank][3] = bank.isTone ? "@x" : "x"
+            let request = GoodTaigiSwitches().request(mode: .tl, isFullWidth: false, layout: layout)
+            let labels = try XCTUnwrap(RustEngineBridge.goodTaigi(request)).labels
+            XCTAssertEqual(labels[bank.key * GoodTaigiSlotBank.layerSlots + 3], "x", bank.rawValue)
+        }
+    }
+
     func testBank_backToTheDefaultsIsNoLongerCustomized() {
         var layout = layout()
         XCTAssertEqual(layout.customized(.quick)?[3], "lí hó")

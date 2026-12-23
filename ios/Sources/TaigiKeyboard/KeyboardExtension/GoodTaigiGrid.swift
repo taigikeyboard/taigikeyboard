@@ -23,17 +23,7 @@ struct GoodTaigiGrid: View {
     @State private var keyHold: Task<Void, Never>?
     /// The held key has already acted, so its release does nothing more.
     @State private var hasActedOnHold = false
-    @AppStorage("gridDigits", store: SharedSettings.sharedUserDefaults) private var digits = false
-    @AppStorage("gridWheel", store: SharedSettings.sharedUserDefaults) private var wheel = true
-    @AppStorage("gridToneRing", store: SharedSettings.sharedUserDefaults) private var toneRing = false
-    @AppStorage("gridPojDot", store: SharedSettings.sharedUserDefaults) private var dot = false
-    @AppStorage("gridHints", store: SharedSettings.sharedUserDefaults) private var hints = true
-    @AppStorage("gridDialect", store: SharedSettings.sharedUserDefaults) private var dialect = false
-    @AppStorage("gridLetters", store: SharedSettings.sharedUserDefaults) private var letters = false
-    @AppStorage("gridConvert", store: SharedSettings.sharedUserDefaults) private var convert = true
-    @AppStorage("gridTriples", store: SharedSettings.sharedUserDefaults) private var triples = true
-    @AppStorage("gridTriangle", store: SharedSettings.sharedUserDefaults) private var triangle = false
-    @AppStorage("gridNg", store: SharedSettings.sharedUserDefaults) private var directNg = false
+    private let switches = GoodTaigiSwitches()
     @State private var pendingMark: Taigi_Engine_GoodTaigiResult?
     @State private var pendingKey = -1
     @State private var pendingRaw = ""
@@ -63,33 +53,15 @@ struct GoodTaigiGrid: View {
     }
 
     private func request(_ key: Int) -> Taigi_Engine_GoodTaigiStroke {
-        var s = Taigi_Engine_GoodTaigiStroke()
-        s.key = Int32(key)
-        s.page = page
-        s.raw = raw
-        s.mode = mode.rawValue
-        s.hanji = isFullWidth
-        s.left = left
-        s.dialect = dialect
-        s.keepEn = !convert
-        s.letters = letters
-        s.digits = digits
-        s.pojDot = mode == .poj && dot
-        s.toneRing = toneRing
-        s.hideTriples = !triples
-        s.triangle = triangle
-        s.directNg = directNg
-        // A bank left out is the engine's.
-        if let layout = SharedSettings.shared.goodTaigiLayout(for: mode) {
-            s.shortcuts = layout.customized(.quick) ?? []
-            s.marks = layout.customized(.marks) ?? []
-            s.ring = layout.customized(.ring) ?? []
-            // Both tone banks travel together.
-            if layout.customized(.openTones) != nil || layout.customized(.stoppedTones) != nil {
-                s.tones = layout[.openTones] + layout[.stoppedTones]
-            }
-        }
-        return s
+        switches.request(
+            key: key,
+            page: page,
+            raw: raw,
+            mode: mode,
+            isFullWidth: isFullWidth,
+            left: left,
+            layout: SharedSettings.shared.goodTaigiLayout(for: mode),
+        )
     }
 
     var body: some View {
@@ -106,7 +78,7 @@ struct GoodTaigiGrid: View {
                     if labels.count == 180, GoodTaigiKeys.key(k, on: page) == k {
                         cell(k, Array(labels[k * 9 ..< k * 9 + 9]), look: look, w: w, h: isJoinedSpace ? 2 * h : h)
                             .overlay {
-                                if page == .taigi, k == 0 && letters || k == 5 && digits {
+                                if page == .taigi, k == 0 && switches.letters || k == 5 && switches.digits {
                                     RoundedRectangle(cornerRadius: look.keyCornerRadius).fill(Color.blue.opacity(0.09))
                                 }
                             }
@@ -125,7 +97,7 @@ struct GoodTaigiGrid: View {
                         Capsule().fill(.tint).frame(width: 4, height: h * 0.52).offset(x: position.x - w * 2.5)
                     }.frame(width: w * 4.7, height: h * 0.64).position(x: w * 2.5, y: max(h / 2, position.y))
                 } else if touching, !preview.isEmpty {
-                    if wheel, petals.count == 9, petals.dropFirst().contains(where: { !$0.isEmpty }) {
+                    if switches.wheel, petals.count == 9, petals.dropFirst().contains(where: { !$0.isEmpty }) {
                         let radius = min(w * 1.18, h * 1.3)
                         wheelView(radius)
                             .position(x: min(w * 5 - radius, max(radius, position.x)), y: max(radius, position.y + h * 0.76 - radius))
@@ -340,7 +312,7 @@ struct GoodTaigiGrid: View {
         let isBlank = key == 9 && !isScriptToggleAvailable
         let empty = Array(repeating: "", count: 8)
         return GoodTaigiKey(
-            labels: isBlank ? [""] + empty : (hints ? labels : [labels[0]] + empty),
+            labels: isBlank ? [""] + empty : (switches.hints ? labels : [labels[0]] + empty),
             tapImage: isBlank ? nil : image(key),
             size: CGSize(width: max(1, w - 6), height: max(1, h - 9)),
             fontType: look.fontType,

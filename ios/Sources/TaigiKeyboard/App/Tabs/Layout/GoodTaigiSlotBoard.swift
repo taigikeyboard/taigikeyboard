@@ -1,8 +1,8 @@
 import SwiftUI
 
-/// The slots of one flick-slot bank, drawn on the key board's tones: each layer is a 3 × 3 block with
-/// the tap in the middle and each flick where the finger goes, first layer left, second right. An
-/// empty slot is a dashed outline. Slots are edited like board keys, by tapping: the editor decides
+/// The slots of one flick-slot bank, drawn like those of `LayoutCalloutStrip` for the selected key's
+/// bubble: each layer is a 3 × 3 block with the tap in the middle and each flick where the finger goes,
+/// first layer left, second right. An empty slot is a dashed outline. Slots are edited like board keys, by tapping: the editor decides
 /// what a tap does.
 struct GoodTaigiSlotBoard: View {
     @Environment(DisplayLanguageStore.self) private var lang
@@ -31,9 +31,7 @@ struct GoodTaigiSlotBoard: View {
                 .frame(maxWidth: 260)
             }
         }
-        .padding(8)
         .frame(maxWidth: .infinity)
-        .background(LayoutKeyGrid.boardColor, in: RoundedRectangle(cornerRadius: AppStyle.previewCornerRadius))
     }
 
     private func slot(_ index: Int) -> some View {
@@ -50,7 +48,7 @@ struct GoodTaigiSlotBoard: View {
             .foregroundStyle(isSelected ? Color.white : Color.primary)
             .padding(.horizontal, 2)
             .frame(maxWidth: .infinity, minHeight: 44, maxHeight: 44)
-            .background(isSelected ? Color.accentColor : isEmpty ? Color.clear : LayoutKeyGrid.keyColor, in: shape)
+            .background(isSelected ? Color.accentColor : Color.clear, in: shape)
             .overlay(shape.strokeBorder(Color.secondary, style: StrokeStyle(lineWidth: 1, dash: [3])).opacity(isEmpty && !isSelected ? 1 : 0))
             .opacity(isEditable ? 1 : 0.5)
             .animation(nil, value: isSelected)

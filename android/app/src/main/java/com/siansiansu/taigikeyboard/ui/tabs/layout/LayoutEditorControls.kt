@@ -40,7 +40,7 @@ import com.siansiansu.taigikeyboard.i18n.generated.StringKey
 import com.siansiansu.taigikeyboard.i18n.stringRes
 import com.siansiansu.taigikeyboard.ui.theme.AppStyle
 
-// The controls both layout editors share (LayoutEditorScreen, GoodTaigiEditorScreen): the chips on top, the
+// The controls both layout editors share (LayoutEditorScreen, GoodTaigiEditorScreen): the chips, the
 // button row below the board, and the tray. Mirrors iOS LayoutEditorControls.swift.
 
 /** A row of capsule chips (item to label), one of them lit. Same capsule as the iOS editors' chips. */
@@ -49,6 +49,7 @@ internal fun <T> LayoutEditorChips(
     items: List<Pair<T, StringKey>>,
     selected: T,
     onSelect: (T) -> Unit,
+    unselectedColor: Color = MaterialTheme.colorScheme.surface,
 ) {
     Row(
         modifier =
@@ -61,7 +62,7 @@ internal fun <T> LayoutEditorChips(
             val isSelected = item == selected
             Surface(
                 shape = CircleShape,
-                color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
+                color = if (isSelected) MaterialTheme.colorScheme.primary else unselectedColor,
                 contentColor = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.clip(CircleShape).selectable(selected = isSelected, onClick = { onSelect(item) }),
             ) {

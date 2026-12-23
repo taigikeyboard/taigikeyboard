@@ -1,8 +1,8 @@
 import SwiftUI
 
-/// Custom GoodTaigi layout editor, worked like `LayoutEditorView`: a chip per flick-slot bank, the
-/// bank's slots, then the tray, all by taps. Tap a slot and a second one, then the swap button to swap
-/// them; a slot and a tray key, then the swap button to assign it; a slot, then the trash to empty
+/// Custom GoodTaigi layout editor, worked like `LayoutEditorView`: the keyboard, the tapped key's flick
+/// slots in the bubble below it, then the tray, all by taps. The shortcut key is open from the start,
+/// so the bubble is never empty; a key with two sets of slots has a chip for each. Tap a slot and a second one, then the swap button to swap them; a slot and a tray key, then the swap button to assign it; a slot, then the trash to empty
 /// it. The undo button steps back one edit at a time. Nothing is stored until Save; Back discards
 /// the draft. An edit's Save opens `LayoutDetailsSheet` first.
 struct GoodTaigiEditorView: View {
@@ -53,32 +53,33 @@ struct GoodTaigiEditorView: View {
         banks = GoodTaigiSlotBank.allCases.filter { $0 != .ring || !hasToneRing }
     }
 
+    /// What the bubble, buttons and gaps (290) and a usable tray (160) need below the board. With less, the
+    /// board scrolls with the tray: a small or landscape screen, or the system keyboard up for the text field.
+    private static let fixedHeaderMinHeight: CGFloat = 450
+
     var body: some View {
-        // One scroll, so the field stays in view above the keyboard.
-        ScrollView {
+        GeometryReader { proxy in
+            // As in `LayoutEditorView`, but the board keeps its size while the system keyboard is up.
+            let boardWidth = max(0, min(
+                proxy.size.width - 2 * AppStyle.horizontalPadding,
+                (proxy.size.height + proxy.safeAreaInsets.bottom) * 0.5 * GalleryCardMetrics.previewAspectRatio,
+            ))
+            let scrollsWhole = proxy.size.height - boardWidth / GalleryCardMetrics.previewAspectRatio < Self.fixedHeaderMinHeight
+            // The tray stays the same view either way, so its text field keeps the focus that raised the keyboard.
             VStack(spacing: 16) {
-                LayoutEditorChips(items: banks, selected: bank, titleKey: \.titleKey, onSelect: show)
-
-                VStack(spacing: 16) {
-                    VStack(alignment: .leading, spacing: 6) {
-                        GoodTaigiSlotBoard(bank: bank, values: draft[bank], selected: selected, partner: partner, onTap: tap)
-                        if bank.layers > 1 {
-                            Text(lang.string(.layoutGridBank))
-                                .font(.footnote)
-                                .foregroundStyle(.secondary)
-                        }
-                    }
-
-                    LayoutEditorActions(
-                        onSwap: canSwap ? swapMarked : nil,
-                        onUndo: history.isEmpty ? nil : undo,
-                        onRemove: canRemove ? removeSelected : nil,
-                    )
-
-                    tray
-                        .padding(.vertical, 8)
+                if !scrollsWhole {
+                    editorHeader(boardWidth: boardWidth)
                 }
-                .padding(.horizontal, AppStyle.horizontalPadding)
+                ScrollView {
+                    VStack(spacing: 16) {
+                        if scrollsWhole {
+                            editorHeader(boardWidth: boardWidth)
+                        }
+                        tray
+                            .padding(.horizontal, AppStyle.horizontalPadding)
+                            .padding(.vertical, 8)
+                    }
+                }
             }
         }
         .padding(.top, 8)
@@ -114,10 +115,49 @@ struct GoodTaigiEditorView: View {
         }
     }
 
-    // MARK: - Tray
+    // MARK: - Sections
+
+    /// The keyboard, the open key's bubble and the buttons.
+    private func editorHeader(boardWidth: CGFloat) -> some View {
+        VStack(spacing: 16) {
+            GoodTaigiEditorBoard(draft: draft, bank: bank, onTap: open)
+                .frame(width: boardWidth, height: boardWidth / GalleryCardMetrics.previewAspectRatio)
+                .clipShape(RoundedRectangle(cornerRadius: AppStyle.previewCornerRadius))
+
+            VStack(spacing: 6) {
+                LayoutEditorChips(
+                    items: banks.filter { $0.key == bank.key },
+                    selected: bank,
+                    titleKey: \.titleKey,
+                    // Seen on the bubble, which is white in light mode.
+                    unselectedFill: LayoutKeyGrid.boardColor,
+                    onSelect: show,
+                )
+                GoodTaigiSlotBoard(bank: bank, values: draft[bank], selected: selected, partner: partner, onTap: tap)
+            }
+            .calloutBubble { proxy in
+                let column = CGFloat(bank.key % GoodTaigiEditorBoard.columns) + 0.5
+                return proxy.size.width / 2 + boardWidth * (column / CGFloat(GoodTaigiEditorBoard.columns) - 0.5)
+            }
+            .padding(.horizontal, AppStyle.horizontalPadding)
+
+            LayoutEditorActions(
+                onSwap: canSwap ? swapMarked : nil,
+                onUndo: history.isEmpty ? nil : undo,
+                onRemove: canRemove ? removeSelected : nil,
+            )
+            .frame(width: boardWidth)
+        }
+    }
 
     private var tray: some View {
         VStack(spacing: 28) {
+            if bank.layers > 1 {
+                Text(lang.string(.layoutGridBank))
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
             if bank.isTone {
                 LayoutTraySection(title: lang.string(.layoutTrayTones)) {
                     LayoutTrayGrid {
@@ -201,6 +241,12 @@ struct GoodTaigiEditorView: View {
     }
 
     // MARK: - Editing
+
+    /// Opens the first bank of `key`; the open key stays as it is.
+    private func open(_ key: Int) {
+        guard key != bank.key, let first = banks.first(where: { $0.key == key }) else { return }
+        show(first)
+    }
 
     private func show(_ bank: GoodTaigiSlotBank) {
         self.bank = bank

@@ -17,40 +17,17 @@ struct LayoutCalloutStrip: View {
 
     // `CustomLayout.maxCallouts` equal slots fill the bubble, so it reads centred under the board.
     private static let cellHeight: CGFloat = 44
-    private static let tailSize = CGSize(width: 16, height: 8)
 
     var body: some View {
         HStack(spacing: 2) {
             ForEach(0 ..< CustomLayout.maxCallouts, id: \.self, content: slot)
         }
-        .padding(6)
-        .background {
-            // The shadow on the shape alone, so the entries stay crisp.
-            RoundedRectangle(cornerRadius: 12)
-                .fill(LayoutKeyGrid.keyColor)
-                .shadow(color: .black.opacity(0.15), radius: 4, y: 1)
+        .calloutBubble { proxy in
+            guard let tailX, entries != nil else { return nil }
+            return tailX - proxy.frame(in: .named(LayoutKeyGrid.editorSpace)).minX
         }
-        .overlay(alignment: .topLeading) { tail }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(lang.string(.layoutCalloutsTitle))
-    }
-
-    /// A triangle on the bubble's top edge, pointing up at the selected key.
-    private var tail: some View {
-        GeometryReader { proxy in
-            if let tailX, entries != nil {
-                let bubbleX = proxy.frame(in: .named(LayoutKeyGrid.editorSpace)).minX
-                let x = min(max(tailX - bubbleX, 16), proxy.size.width - 16)
-                Path { path in
-                    path.move(to: CGPoint(x: x - Self.tailSize.width / 2, y: 0))
-                    path.addLine(to: CGPoint(x: x, y: -Self.tailSize.height))
-                    path.addLine(to: CGPoint(x: x + Self.tailSize.width / 2, y: 0))
-                    path.closeSubpath()
-                }
-                .fill(LayoutKeyGrid.keyColor)
-            }
-        }
-        .allowsHitTesting(false)
     }
 
     /// An entry, or an empty dashed slot past the list's end; drawn selected in the board's colour.
@@ -70,5 +47,35 @@ struct LayoutCalloutStrip: View {
             .disabled(entries == nil)
             .accessibilityLabel(entry.map { Text(verbatim: $0) } ?? Text(lang.string(.settingsSyllableSeparatorNone)))
             .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
+    }
+}
+
+extension View {
+    /// The bubble of a layout editor's selected key. `tailX` is where its tail points, in the bubble's
+    /// own width; nil draws no tail.
+    func calloutBubble(tailX: @escaping (GeometryProxy) -> CGFloat?) -> some View {
+        padding(6)
+            .background {
+                // The shadow on the shape alone, so the entries stay crisp.
+                RoundedRectangle(cornerRadius: 12)
+                    .fill(LayoutKeyGrid.keyColor)
+                    .shadow(color: .black.opacity(0.15), radius: 4, y: 1)
+            }
+            .overlay(alignment: .topLeading) {
+                // A triangle on the top edge, pointing up at the selected key.
+                GeometryReader { proxy in
+                    if let tailX = tailX(proxy) {
+                        let x = min(max(tailX, 16), proxy.size.width - 16)
+                        Path { path in
+                            path.move(to: CGPoint(x: x - 8, y: 0))
+                            path.addLine(to: CGPoint(x: x, y: -8))
+                            path.addLine(to: CGPoint(x: x + 8, y: 0))
+                            path.closeSubpath()
+                        }
+                        .fill(LayoutKeyGrid.keyColor)
+                    }
+                }
+                .allowsHitTesting(false)
+            }
     }
 }

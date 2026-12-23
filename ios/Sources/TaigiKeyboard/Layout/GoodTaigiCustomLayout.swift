@@ -24,6 +24,15 @@ enum GoodTaigiSlotBank: String, CaseIterable, Codable {
         self == .openTones || self == .stoppedTones
     }
 
+    /// The grid key the slots belong to. The shortcut wheel opens from the shortcut key.
+    var key: Int {
+        switch self {
+        case .openTones, .stoppedTones: 16
+        case .quick, .ring: 17
+        case .marks: 18
+        }
+    }
+
     /// The shortcut wheel has one layer; every other bank a second one, for a held key.
     var layers: Int {
         self == .ring ? 1 : 2
