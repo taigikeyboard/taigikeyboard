@@ -81,8 +81,10 @@ fn span_is_fully_toned_ascii(span: &str, barriers: &[usize]) -> bool {
 /// `tps:<tps_num>` FST family, so an exact lookup filters candidates to the
 /// typed tone(s).
 ///
-/// **Tones 1 and 4 produce no mark, so any span containing an unmarked
-/// syllable returns false → toneless key + [`TonePin::TpsTyped`].** Tone-1
+/// **Tones 1 and 4 produce no mark, so a span whose unmarked syllable does not
+/// fuse with the next into one valid syllable returns false → toneless key +
+/// [`TonePin::TpsTyped`].** (`ㄧㄚˋ` typed without a space is also the one
+/// syllable `iá`, so it returns true and reads as that.) Tone-1
 /// carries no mark (its keyboard space separator is stripped upstream by
 /// [`build_separator_shadow`]) and tone-4 is a bare stop-coda glyph
 /// (ㆴㆵㆻㆷ, part of the body, NOT in `is_tps_tone_mark`); neither has a
@@ -649,8 +651,8 @@ pub(crate) fn span_tone_pin(
 /// toneless-body offsets and in order: each tone mark
 /// ([`TpsCloseKind::Marked`] with its tone), each space strictly inside the
 /// span ([`TpsCloseKind::Boundary`], any tone — S18 `ㄉㄞ`␣`ㄍㄧ` opens on
-/// tai5, S23 `ㄇ`␣`ㄒㄧ` 毋是 on m7, so an interior space is never a tone-1
-/// instruction), and the space ending the span after an unmarked syllable
+/// tai5, S23 `ㄇ`␣`ㄒㄧ` 毋是 on m7, so an interior space never drops a tone;
+/// `TonePin::space_tone_rank` orders tones 1 / 4 first), and the space ending the span after an unmarked syllable
 /// ([`TpsCloseKind::SpaceClosed`], §41: tone 1 / 4). A close needs a glyph
 /// since the previous one, so an orphan mark, or a space right after a
 /// mark, adds nothing. `boundaries` are the span-local barriers

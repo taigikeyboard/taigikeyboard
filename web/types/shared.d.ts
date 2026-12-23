@@ -201,6 +201,8 @@ export interface ExplainCandidatePiece {
   placedBy: string;
   preference: "picked" | "custom" | "rest";
   coverage: "full" | "prefix" | "abbreviation";
+  /** `0` or `1`, `CandidateSortKey`'s `space_tone`. */
+  spaceTone: number;
   context: "learned" | "bundled" | "none";
   picks: number;
   syllables: number;

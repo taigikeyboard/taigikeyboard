@@ -578,6 +578,7 @@ pub(crate) fn assemble_candidates(
                             bitmask: 0,
                             user_weight: slot0.user_weight,
                             context_rank: ranking::CONTEXT_RANK_NONE,
+                            space_tone_rank: 0,
                             coverage_kind: slot0.coverage_kind,
                             is_custom: slot0.is_custom,
                         };
@@ -638,6 +639,9 @@ pub(crate) fn assemble_candidates(
                         });
                         walker_slot0_is_sentence =
                             composed_from_edges && same_reading_idx.is_none();
+                        if let Some(i) = exact_idx {
+                            slot0_cand.space_tone_rank = c[i].space_tone_rank;
+                        }
                         if let Some(i) = exact_idx.filter(|_| !slot0_cand.is_custom) {
                             let twin = &c[i];
                             slot0_cand.rowid = twin.rowid;
@@ -685,7 +689,7 @@ pub(crate) fn assemble_candidates(
                                 });
                         }
                         // A one-word path is one word like any other row, so it
-                        // joins the twelve stages (ranking-lab proposal, 2026-11):
+                        // joins the thirteen stages (ranking-lab proposal, 2026-11):
                         // a word picked through the abbreviation `kip` can pass
                         // 級, then the Step 4d post-pass places it. A path of
                         // several words stays pinned at slot 0.
@@ -1113,14 +1117,6 @@ pub(crate) fn assemble_candidates(
         {
             dedupe_rendered_continuous(&mut candidates);
         }
-        // Same-commit-Hanji visual dedupe — when every cell displays and
-        // commits plain Hanji alone (TPS layout/buffer or Hanji-first paired
-        // display with Annotate in Brackets off),
-        // collapse duplicate `(hanji, consumed_span)` rows keeping the
-        // highest-ranked first-seen row.
-        if dedupe_commit_hanji {
-            dedupe_same_commit_hanji(&mut candidates);
-        }
         // A word's list: the Step 4d order within a tier, so the whole-input
         // rows (end == raw_len, which no row passes) read as in the sentence
         // list, and longer words first among the front-segment rows whatever
@@ -1129,8 +1125,30 @@ pub(crate) fn assemble_candidates(
         // slot is pinned ahead of this sort; a dictionary word the walker
         // reaches over several edges (`hoogua` → 予我) is a whole-input row
         // and leads with its tier.
+        // Within one length the front words can also honour the tone a TPS space
+        // writes (§17 case 4), which the sort key leaves out of their tier;
+        // the user's picks already lead and stay (a listed custom word always covers
+        // the whole input).
+        // Before the same-Hanji dedupe below, which keeps the first row: 二十
+        // typed `ㆢㄧ`␣`ㄗㄚㆴ˙` keeps `ji-tsa̍p`, not the likelier `jī-tsa̍p`.
         if shape == ListShape::Word {
-            candidates.sort_by_key(|candidate| std::cmp::Reverse(candidate.consumed_span.1));
+            candidates.sort_by_key(|candidate| {
+                let end = candidate.consumed_span.1;
+                let space_tone = if end == raw_len || candidate.user_weight > 0.0 {
+                    0
+                } else {
+                    candidate.space_tone_rank
+                };
+                (std::cmp::Reverse(end), space_tone)
+            });
+        }
+        // Same-commit-Hanji visual dedupe — when every cell displays and
+        // commits plain Hanji alone (TPS layout/buffer or Hanji-first paired
+        // display with Annotate in Brackets off),
+        // collapse duplicate `(hanji, consumed_span)` rows keeping the
+        // highest-ranked first-seen row.
+        if dedupe_commit_hanji {
+            dedupe_same_commit_hanji(&mut candidates);
         }
         Ok(Assembled {
             candidates,
