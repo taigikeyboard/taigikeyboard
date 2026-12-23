@@ -126,7 +126,7 @@ private val PHOTO_THUMBNAIL_SIZE = 44.dp
 
 // How large the pinned preview draws the keyboard, so the settings above keep most of the screen.
 // CROSS-PLATFORM INVARIANT — mirrors iOS ThemeEditorView.previewScale.
-private const val PREVIEW_SCALE = 0.7f
+private const val PREVIEW_SCALE = 0.8f
 private val PREVIEW_SHAPE = RoundedCornerShape(12.dp)
 
 // Mirrors iOS ThemeEditorView.previewBar `.easeInOut(duration: 0.2)`.

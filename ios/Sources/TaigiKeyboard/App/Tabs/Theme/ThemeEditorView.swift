@@ -225,7 +225,7 @@ struct ThemeEditorView: View {
 
     /// How large the pinned preview draws the keyboard, so the settings above keep most of the screen.
     // CROSS-PLATFORM INVARIANT — mirrors android .../ui/tabs/theme/ThemeEditorScreen.kt PREVIEW_SCALE.
-    private static let previewScale: CGFloat = 0.7
+    private static let previewScale: CGFloat = 0.8
 
     /// The preview panel's one row: which keyboard it shows, and the button that folds the keyboard
     /// away (or back), freeing the screen for the settings list.
