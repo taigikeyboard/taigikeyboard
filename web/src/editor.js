@@ -48,6 +48,7 @@ import {
   LinkNode,
   ListItemNode,
   ListNode,
+  PASTE_TAG,
   QuoteNode,
   REMOVE_LIST_COMMAND,
   registerHistory,
@@ -540,8 +541,8 @@ export class Editor {
   /**
    * After an update that typed text at a collapsed caret, the Markdown it
    * closed (`$markdownShortcut`), as an undo step of its own: undo brings the
-   * markers back. Not for a load, an undo or redo, or another input method's
-   * open composition.
+   * markers back. Not for a load, a paste, an undo or redo, or another input
+   * method's open composition.
    *
    * @param {import("lexical").UpdateListenerPayload} update
    * @returns {void}
@@ -549,6 +550,7 @@ export class Editor {
   #markdownShortcuts({ editorState, prevEditorState, dirtyLeaves, tags }) {
     if (
       tags.has(LOAD_TAG) ||
+      tags.has(PASTE_TAG) ||
       tags.has(HISTORIC_TAG) ||
       dirtyLeaves.size === 0 ||
       this.#lexical.isComposing()
@@ -565,15 +567,14 @@ export class Editor {
       if (!$isTextNode(node) || !dirtyLeaves.has(key)) {
         return null;
       }
-      return { key, offset, size: node.getTextContentSize() };
+      return { key, offset, size: $getRoot().getTextContentSize() };
     });
     if (caret === null) {
       return;
     }
-    // Typed, not deleted: the node grew.
-    const before = prevEditorState.read(
-      () => $getNodeByKey(caret.key)?.getTextContentSize() ?? 0,
-    );
+    // Typed, not deleted: the whole text grew. The caret's node alone also
+    // grows when Backspace joins two paragraphs.
+    const before = prevEditorState.read(() => $getRoot().getTextContentSize());
     if (before >= caret.size) {
       return;
     }

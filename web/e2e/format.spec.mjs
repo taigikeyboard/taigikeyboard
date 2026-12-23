@@ -257,6 +257,41 @@ test("one undo brings the Markdown markers back as text", async ({ page }) => {
   await expectText(editor, "\\*\\*b\\*\\*");
 });
 
+test("Backspace joining a line to literal markers formats nothing", async ({
+  page,
+}) => {
+  const editor = await openInEnglish(page);
+  await editor.pressSequentially("**b**");
+  await expectText(editor, "**b**");
+  await editor.press("ControlOrMeta+z");
+  await expectText(editor, "\\*\\*b\\*\\*");
+  await editor.press("Enter");
+  await editor.pressSequentially("x");
+  await expectText(editor, "\\*\\*b\\*\\*\n\nx");
+  await select(editor, "x", { collapse: true });
+  await editor.press("Backspace");
+  await expectText(editor, "\\*\\*b\\*\\*x");
+});
+
+test("pasted Markdown stays text", async ({ page }) => {
+  const editor = await openInEnglish(page);
+  // A made event: the system clipboard is shared by tests run in parallel.
+  await editor.evaluate((element) => {
+    const data = new DataTransfer();
+    data.setData("text/plain", "a **b**");
+    const event = new ClipboardEvent("paste", {
+      bubbles: true,
+      cancelable: true,
+    });
+    Object.defineProperty(event, "clipboardData", { value: data });
+    element.dispatchEvent(event);
+  });
+  await expectText(editor, "a \\*\\*b\\*\\*");
+  // Typing goes on converting.
+  await editor.pressSequentially(" *c*");
+  await expectText(editor, "a \\*\\*b\\*\\* *c*");
+});
+
 test("Taigi mode's full-width ＃ and ＊ format as their Markdown twins", async ({
   page,
 }) => {
