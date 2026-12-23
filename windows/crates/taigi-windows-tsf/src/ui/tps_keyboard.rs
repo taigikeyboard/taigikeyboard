@@ -24,7 +24,7 @@
 use super::render::{DWriteMeasurer, RenderFactory, Surface};
 use super::theme::{SystemTheme, Theme};
 use super::window::{
-    cursor_position, frame_in_work_area, monitor_of_window, MonitorArea, PopupWindow,
+    frame_in_work_area, message_position, monitor_of_window, MonitorArea, PopupWindow,
     WindowHandler, WindowRef, BASE_DPI,
 };
 use std::cell::RefCell;
@@ -42,9 +42,7 @@ use taigi_desktop_core::keys::{
 use taigi_desktop_core::settings::{
     AppearanceMode, CandidateFontChoice, CandidateFontSelection, InputMode,
 };
-use taigi_windows_platform::tps_keyboard_click::{
-    scan_code_for_click, TPS_KEYBOARD_CLICK_VIRTUAL_KEY,
-};
+use taigi_windows_platform::tps_keyboard_click::{click_number, TPS_KEYBOARD_CLICK_VIRTUAL_KEY};
 use windows::Win32::Foundation::{POINT, RECT};
 use windows::Win32::Graphics::Direct2D::Common::{D2D1_COLOR_F, D2D_RECT_F, D2D_SIZE_U};
 use windows::Win32::Graphics::Direct2D::{
@@ -461,7 +459,7 @@ fn font(choice: CandidateFontChoice, size: f32) -> FontSpec {
 /// Injects the key that types `text`, clicked on `mode`'s panel
 /// (`tps_keyboard_click`), down then up.
 fn send_click(text: &str, mode: InputMode) {
-    let Some(scan_code) = scan_code_for_click(text, mode) else {
+    let Some(number) = click_number(text, mode) else {
         return;
     };
     let key = |flags: KEYBD_EVENT_FLAGS| INPUT {
@@ -469,10 +467,10 @@ fn send_click(text: &str, mode: InputMode) {
         Anonymous: INPUT_0 {
             ki: KEYBDINPUT {
                 wVk: VIRTUAL_KEY(TPS_KEYBOARD_CLICK_VIRTUAL_KEY),
-                wScan: scan_code,
+                wScan: 0,
                 dwFlags: flags,
                 time: 0,
-                dwExtraInfo: 0,
+                dwExtraInfo: number,
             },
         },
     };
@@ -569,14 +567,12 @@ impl WindowHandler for PanelContent {
             self.pressed = Some(index);
             window.invalidate();
         } else {
-            let (Some(pointer), Some(monitor)) =
-                (cursor_position(), monitor_of_window(window.hwnd()))
-            else {
+            let Some(monitor) = monitor_of_window(window.hwnd()) else {
                 return;
             };
             self.drag = Some(Drag {
                 kind: MiniKeyboardDrag::at(point),
-                pointer,
+                pointer: message_position(),
                 frame: self.frame,
                 monitor,
             });
@@ -585,9 +581,10 @@ impl WindowHandler for PanelContent {
     }
 
     fn dragged(&mut self, window: &WindowRef) {
-        let (Some(drag), Some(pointer)) = (&self.drag, cursor_position()) else {
+        let Some(drag) = &self.drag else {
             return;
         };
+        let pointer = message_position();
         let delta = (
             f64::from(pointer.x - drag.pointer.x),
             f64::from(pointer.y - drag.pointer.y),
