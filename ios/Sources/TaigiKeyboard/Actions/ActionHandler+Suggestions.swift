@@ -144,27 +144,6 @@ extension ActionHandler {
         )
     }
 
-    /// Whether a NextWord prediction tap should swallow the auto-inserted space
-    /// immediately before the caret (`INVARIANT_AUTO_SPACE_SWALLOW_LEADING_HYPHEN`):
-    /// requires the engine verdict (`swallowsPrecedingAutoSpace`), the armed
-    /// provenance + live spacing switch, no marked text, a collapsed caret, and
-    /// a space immediately before it.
-    // CROSS-PLATFORM INVARIANT — mirrors android/.../candidates/CandidateClickHandler.kt
-    // `shouldSwallowPredictionSpace`. Drift causes silent divergence.
-    static func shouldSwallowPredictionSpace(
-        swallowsPrecedingAutoSpace: Bool,
-        isAutoSpaceSwapArmed: Bool,
-        hasMarkedText: Bool,
-        hasSelection: Bool,
-        textBeforeCaret: String?,
-    ) -> Bool {
-        swallowsPrecedingAutoSpace
-            && isAutoSpaceSwapArmed
-            && !hasMarkedText
-            && !hasSelection
-            && textBeforeCaret?.last == " "
-    }
-
     /// Whether an English-word pick takes the trailing auto-space: the setting
     /// is on and the word does not end in a hyphen continuation. The one
     /// commit that never reaches the engine; every other commit reads the

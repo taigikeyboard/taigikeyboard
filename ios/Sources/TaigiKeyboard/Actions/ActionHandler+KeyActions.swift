@@ -220,6 +220,7 @@ extension ActionHandler {
         // Mobile joiner `·` is not in engine `is_attaching_punctuation`; keep the swap here
         // and sync the engine with `recordExternalCommit`.
         if wasEngineSpaceArmedAtEventStart,
+           isCandidateSpacingOn,
            Self.joinerReplacesAutoSpace(
                isEnglishMode: false,
                syllableSeparator: settings.syllableSeparator,

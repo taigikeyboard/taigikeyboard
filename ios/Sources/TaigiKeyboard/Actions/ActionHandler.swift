@@ -195,22 +195,6 @@ public class ActionHandler: StandardKeyboardActionHandler {
         didUpdateEngineAutoSpaceInEvent = true
     }
 
-    /// True when the space in front of the caret is one this handler wrote and
-    /// a setting that spaces candidate commits is still on (`isCandidateSpacingOn`).
-    var isAutoSpaceSwapArmed: Bool {
-        (wasEngineSpaceArmedAtEventStart || wasEnglishAutoSpaceArmedAtEventStart) && isCandidateSpacingOn
-    }
-
-    /// True when an active composition inherited an armed auto space whose host caret matched.
-    var isCompositionAutoSpaceSwallowArmed: Bool {
-        compositionCaretMatchesArm && isCandidateSpacingOn
-    }
-
-    /// Clears the composition-scoped auto-space arm.
-    func clearCompositionAutoSpaceArm() {
-        compositionCaretMatchesArm = false
-    }
-
     /// Requests a pre-commit space swallow on `hostText` when the engine verdict approved it.
     func requestSwallowPrecedingSpaceIfNeeded(for outcome: RustEngineBridge.ContinuousCommitOutcome) {
         if case let .finalized(_, swallowsPrecedingAutoSpace, _, _, _) = outcome,
@@ -334,7 +318,6 @@ public class ActionHandler: StandardKeyboardActionHandler {
                 return
             }
 
-            disarmAutoSpace()
             super.handle(gesture, on: action)
             return
         }

@@ -331,7 +331,7 @@ final class HostTextWriter {
     private func replaceMarkedText(with text: String, armCaretAnchor: Bool = false) {
         let proxy = proxy()
         let baseBefore = textBeforeMarkedText ?? proxy.documentContextBeforeInput ?? ""
-        let docAfter = proxy.documentContextAfterInput
+        let docAfter = effectiveAfterText()
         proxy.setMarkedText(text, selectedRange: NSRange(location: text.utf16.count, length: 0))
         proxy.unmarkText()
         hasMarkedText = false

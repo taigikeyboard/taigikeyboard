@@ -1,0 +1,226 @@
+import KeyboardKit
+@testable import TaigiKeyboard
+import UIKit
+import XCTest
+
+/// Drives `ActionHandler.handle(_:on:)` through KeyboardKit's full
+/// `.press` → `.release` → `.end` gesture sequence against the real Rust engine
+/// so regressions that disarm during `.press` / `.end` (PR #1493 review) fail
+/// in unit tests.
+@MainActor
+final class ActionHandlerGestureAutoSpaceTests: XCTestCase {
+    private var controller: KeyboardViewController!
+    private var handler: ActionHandler!
+    private var proxy: StatefulTextDocumentProxy!
+
+    private var savedInputMode: InputMode!
+    private var savedAutoSpace: Bool!
+    private var savedHanLoAutoSpace: Bool!
+    private var savedHanLoInWordHyphen: Bool!
+    private var savedStoredOutputBothScripts: Bool!
+    private var savedSyllableSeparator: SyllableSeparator!
+    private var savedCandidateDisplayMode: CandidateDisplayMode!
+    private var savedAutoCap: Bool!
+
+    override func setUp() {
+        super.setUp()
+        let settings = SharedSettings.shared
+        savedInputMode = settings.inputMode
+        savedAutoSpace = settings.isAutoSpaceEnabled
+        savedHanLoAutoSpace = settings.isHanLoAutoSpaceEnabled
+        savedHanLoInWordHyphen = settings.isHanLoInWordHyphenEnabled
+        savedStoredOutputBothScripts = settings.storedIsOutputBothScripts
+        savedSyllableSeparator = settings.syllableSeparator
+        savedCandidateDisplayMode = settings.candidateDisplayMode
+
+        settings.inputMode = .tl
+        settings.isAutoSpaceEnabled = true
+        settings.isHanLoAutoSpaceEnabled = false
+        settings.isHanLoInWordHyphenEnabled = false
+        settings.storedIsOutputBothScripts = false
+        settings.syllableSeparator = .hyphen
+
+        let controller = KeyboardViewController()
+        controller.loadViewIfNeeded()
+        controller.viewWillAppear(false)
+        savedAutoCap = controller.state.keyboardContext.settings.isAutocapitalizationEnabled
+        controller.state.keyboardContext.settings.isAutocapitalizationEnabled = false
+        controller.state.keyboardContext.keyboardCase = .lowercased
+        let proxy = StatefulTextDocumentProxy()
+        controller.state.controllerContext.originalTextDocumentProxy = proxy
+        controller.state.controllerContext.textInputProxy = proxy
+
+        self.controller = controller
+        self.proxy = proxy
+        guard let actionHandler = controller.actionHandler else {
+            XCTFail("expected KeyboardViewController.viewWillAppear to construct ActionHandler")
+            return
+        }
+        handler = actionHandler
+        handler.clearSpaceMarks()
+        handler.composingManager.bumpGeneration()
+    }
+
+    override func tearDown() {
+        handler?.clearSpaceMarks()
+        handler?.composingManager.bumpGeneration()
+        if let savedAutoCap {
+            controller?.state.keyboardContext.settings.isAutocapitalizationEnabled = savedAutoCap
+        }
+        controller?.viewWillDisappear(false)
+        let settings = SharedSettings.shared
+        settings.inputMode = savedInputMode
+        settings.isAutoSpaceEnabled = savedAutoSpace
+        settings.isHanLoAutoSpaceEnabled = savedHanLoAutoSpace
+        settings.isHanLoInWordHyphenEnabled = savedHanLoInWordHyphen
+        settings.storedIsOutputBothScripts = savedStoredOutputBothScripts
+        settings.syllableSeparator = savedSyllableSeparator
+        settings.candidateDisplayMode = savedCandidateDisplayMode
+        handler = nil
+        proxy = nil
+        controller = nil
+        super.tearDown()
+    }
+
+    private func tap(_ action: KeyboardAction) {
+        handler.handle(.press, on: action)
+        handler.handle(.release, on: action)
+        handler.handle(.end, on: action)
+    }
+
+    private func typeWordAndReturn(_ letters: String) {
+        for ch in letters {
+            tap(.character(String(ch)))
+        }
+        tap(.primary(.return))
+    }
+
+    func testGestureSequence_pressReleaseEnd_preservesPunctuationSwapAndFirstIdleSpaceSwallow() {
+        typeWordAndReturn("gua")
+        XCTAssertEqual(proxy.fullDocument, "gua ")
+        XCTAssertTrue(handler.engineSpaceArmed)
+
+        tap(.character(","))
+        XCTAssertEqual(proxy.fullDocument, "gua, ", "attaching punctuation must swap across .press/.release/.end")
+        XCTAssertTrue(handler.engineSpaceArmed)
+
+        tap(.space)
+        XCTAssertEqual(proxy.fullDocument, "gua, ", "first idle Space must be swallowed across .press/.release/.end")
+        XCTAssertFalse(handler.engineSpaceArmed)
+    }
+
+    func testGestureSequence_joinerRespectsLiveSpacingSetting() {
+        typeWordAndReturn("hoo")
+        XCTAssertEqual(proxy.fullDocument, "hoo ")
+
+        tap(.character("·"))
+        XCTAssertEqual(proxy.fullDocument, "hoo·")
+
+        proxy.reset()
+        SharedSettings.shared.isAutoSpaceEnabled = true
+        typeWordAndReturn("hoo")
+        XCTAssertEqual(proxy.fullDocument, "hoo ")
+
+        SharedSettings.shared.isAutoSpaceEnabled = false
+        SharedSettings.shared.storedIsOutputBothScripts = false
+        tap(.character("·"))
+        XCTAssertEqual(proxy.fullDocument, "hoo ·", "joiner swap must respect live candidate-spacing setting")
+    }
+
+    func testGestureSequence_midCompositionPress_preservesLeadingHyphenSwallow() {
+        typeWordAndReturn("hoo")
+        XCTAssertEqual(proxy.fullDocument, "hoo ")
+
+        typeWordAndReturn("--ah")
+        handler.hostText.flushDeferredWrite()
+        XCTAssertEqual(proxy.fullDocument, "hoo--ah ", "leading-hyphen swallow must survive .press/.end during composition")
+    }
+}
+
+private final class StatefulTextDocumentProxy: NSObject, UITextDocumentProxy {
+    private var beforeMarked = ""
+    private var markedText = ""
+    private var markedCaretUTF16 = 0
+    private var afterMarked = ""
+
+    var fullDocument: String {
+        beforeMarked + markedText + afterMarked
+    }
+
+    func reset() {
+        beforeMarked = ""
+        markedText = ""
+        markedCaretUTF16 = 0
+        afterMarked = ""
+    }
+
+    private func splitMarked() -> (prefix: String, suffix: String) {
+        let utf16 = markedText.utf16
+        let clamped = min(max(markedCaretUTF16, 0), utf16.count)
+        let idx = utf16.index(utf16.startIndex, offsetBy: clamped)
+        return (String(markedText[..<idx]), String(markedText[idx...]))
+    }
+
+    var documentContextBeforeInput: String? {
+        markedText.isEmpty ? beforeMarked : beforeMarked + splitMarked().prefix
+    }
+
+    var documentContextAfterInput: String? {
+        let after = markedText.isEmpty ? afterMarked : splitMarked().suffix + afterMarked
+        return after.isEmpty ? nil : after
+    }
+
+    var selectedText: String? {
+        nil
+    }
+
+    var documentInputMode: UITextInputMode? {
+        nil
+    }
+
+    var documentIdentifier: UUID {
+        UUID()
+    }
+
+    var hasText: Bool {
+        !fullDocument.isEmpty
+    }
+
+    func adjustTextPosition(byCharacterOffset _: Int) {}
+
+    func setMarkedText(_ markedText: String, selectedRange: NSRange) {
+        self.markedText = markedText
+        markedCaretUTF16 = min(max(selectedRange.location, 0), markedText.utf16.count)
+    }
+
+    func unmarkText() {
+        let parts = splitMarked()
+        beforeMarked += parts.prefix
+        afterMarked = parts.suffix + afterMarked
+        markedText = ""
+        markedCaretUTF16 = 0
+    }
+
+    func insertText(_ text: String) {
+        if !markedText.isEmpty {
+            beforeMarked += text
+            markedText = ""
+            markedCaretUTF16 = 0
+        } else {
+            beforeMarked += text
+        }
+    }
+
+    func deleteBackward() {
+        if !markedText.isEmpty {
+            var prefix = splitMarked().prefix
+            if !prefix.isEmpty {
+                prefix.removeLast()
+            }
+            markedText = prefix + splitMarked().suffix
+            markedCaretUTF16 = prefix.utf16.count
+        } else if !beforeMarked.isEmpty {
+            beforeMarked.removeLast()
+        }
+    }
+}

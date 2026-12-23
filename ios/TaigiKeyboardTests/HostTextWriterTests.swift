@@ -409,6 +409,28 @@ final class HostTextWriterTests: XCTestCase {
         proxy.selectedTextOverride = " "
         XCTAssertFalse(writer.matchesArmedCaretAnchor())
     }
+
+    func testReplaceMarkedText_withMidPreeditCaret_stripsMarkedSuffixFromAnchorAndEcho() {
+        proxy.textBeforeCaret = "我 "
+        proxy.textAfterCaret = " next"
+        writer.update("gua", caret: 1)
+        // UIKit reports text around the mid-preedit caret, including the marked suffix after it.
+        proxy.textBeforeCaret = "我 g"
+        proxy.textAfterCaret = "ua next"
+
+        writer.beginEvent()
+        writer.commit("guá ")
+        writer.armCaretAnchorOnEndEvent()
+        writer.endEvent()
+
+        // After commit, the marked suffix is gone.
+        proxy.textBeforeCaret = "我 guá "
+        proxy.textAfterCaret = " next"
+        clock = 0.05
+
+        XCTAssertTrue(writer.matchesArmedCaretAnchor())
+        XCTAssertTrue(writer.isEchoOfOwnCommit())
+    }
 }
 
 final class RecordingTextDocumentProxy: NSObject, UITextDocumentProxy {
