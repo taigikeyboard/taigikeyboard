@@ -533,7 +533,7 @@ test("General rows reach the session", async ({ page }) => {
   const editor = await open(page, {
     settings: { candidateDisplayMode: "romanOnly" },
   });
-  await page.getByLabel("Syllable Separator").selectOption("space");
+  await page.locator('select[name="syllableSeparator"]').selectOption("space");
   await editor.focus();
   await commitWord(editor);
   await expectText(editor, "tâi uân");
@@ -1202,7 +1202,6 @@ test("a candidate wider than the window stops at the row's padding", async ({
     }
   }
 });
-
 test("TPS Manual Conversion toggle follows Input Mode, persists, and converts on Shift tap", async ({
   page,
 }) => {
@@ -1251,4 +1250,82 @@ test("TPS Manual Conversion toggle follows Input Mode, persists, and converts on
     .locator(".setting-reset")
     .click();
   await expect(manualToggle).toBeChecked();
+});
+
+test("auto-space settings follow the 3-row cascade, dim under TPS, and reset", async ({
+  page,
+}) => {
+  await open(page, { settings: { displayLanguage: "en" } });
+
+  const autoSpace = page.locator('input[name="autoSpaceEnabled"]');
+  const hanLoAutoSpace = page.locator('input[name="hanLoAutoSpaceEnabled"]');
+  const hanLoInWord = page.locator('input[name="hanLoInWordHyphenEnabled"]');
+  const rowOf = (/** @type {string} */ name) =>
+    page.locator("#settings .setting", {
+      has: page.locator(`[name="${name}"]`),
+    });
+  const labelOpacity = (/** @type {string} */ name) =>
+    rowOf(name)
+      .locator("span[data-i18n]")
+      .evaluate((el) => Number.parseFloat(getComputedStyle(el).opacity));
+
+  // State (OFF, *, *): both children visible and disabled/dimmed.
+  await expect(autoSpace).toBeVisible();
+  await expect(hanLoAutoSpace).toBeVisible();
+  await expect(hanLoInWord).toBeVisible();
+  await expect(autoSpace).toBeEnabled();
+  await expect(hanLoAutoSpace).toBeDisabled();
+  await expect(hanLoInWord).toBeDisabled();
+  expect(await labelOpacity("autoSpaceEnabled")).toBe(1);
+  expect(await labelOpacity("hanLoAutoSpaceEnabled")).toBeLessThan(1);
+  expect(await labelOpacity("hanLoInWordHyphenEnabled")).toBeLessThan(1);
+
+  // State (ON, OFF, *): middle enabled, leaf still disabled.
+  await autoSpace.check();
+  await expect(hanLoAutoSpace).toBeEnabled();
+  await expect(hanLoInWord).toBeDisabled();
+  expect(await labelOpacity("hanLoAutoSpaceEnabled")).toBe(1);
+  expect(await labelOpacity("hanLoInWordHyphenEnabled")).toBeLessThan(1);
+
+  // State (ON, ON, OFF) -> (ON, ON, ON).
+  await hanLoAutoSpace.check();
+  await expect(hanLoInWord).toBeEnabled();
+  expect(await labelOpacity("hanLoInWordHyphenEnabled")).toBe(1);
+  await hanLoInWord.check();
+  await expect(hanLoInWord).toBeChecked();
+
+  // Turning the parent off preserves stored child values; turning back on restores them.
+  await autoSpace.uncheck();
+  await expect(hanLoAutoSpace).toBeDisabled();
+  await expect(hanLoInWord).toBeDisabled();
+  await expect(hanLoAutoSpace).toBeChecked();
+  await expect(hanLoInWord).toBeChecked();
+  await autoSpace.check();
+  await expect(hanLoAutoSpace).toBeEnabled();
+  await expect(hanLoInWord).toBeEnabled();
+
+  // TPS keeps all three visible and dimmed while preserving stored checked states.
+  await inputMode(page).selectOption("tps");
+  await expect(autoSpace).toBeVisible();
+  await expect(hanLoAutoSpace).toBeVisible();
+  await expect(hanLoInWord).toBeVisible();
+  await expect(autoSpace).toBeDisabled();
+  await expect(hanLoAutoSpace).toBeDisabled();
+  await expect(hanLoInWord).toBeDisabled();
+  await expect(autoSpace).toBeChecked();
+  await expect(hanLoAutoSpace).toBeChecked();
+  await expect(hanLoInWord).toBeChecked();
+  expect(await labelOpacity("autoSpaceEnabled")).toBeLessThan(1);
+  expect(await labelOpacity("hanLoAutoSpaceEnabled")).toBeLessThan(1);
+  expect(await labelOpacity("hanLoInWordHyphenEnabled")).toBeLessThan(1);
+
+  // Resetting General clears all three back to unchecked defaults.
+  await resetSectionOf(page, '[name="autoSpaceEnabled"]').click();
+  await expect(inputMode(page)).toHaveValue("tl");
+  await expect(autoSpace).not.toBeChecked();
+  await expect(hanLoAutoSpace).not.toBeChecked();
+  await expect(hanLoInWord).not.toBeChecked();
+  await expect(autoSpace).toBeEnabled();
+  await expect(hanLoAutoSpace).toBeDisabled();
+  await expect(hanLoInWord).toBeDisabled();
 });

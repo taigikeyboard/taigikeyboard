@@ -191,12 +191,15 @@ export class Settings {
         /** @type {unknown} */ (this.#form.elements)
       );
     const {
+      autoSpaceEnabled,
       cAffricateEnabled,
       candidateAppearanceMode,
       candidateDisplayMode,
       candidateTextSize,
       fHyphenEnabled,
       fontType,
+      hanLoAutoSpaceEnabled,
+      hanLoInWordHyphenEnabled,
       inputMode,
       hanLoMixedEnabled,
       isTranslateSwapped,
@@ -254,6 +257,18 @@ export class Settings {
     // TPS commits its Hanji as shown: brackets would land on picks only
     // (`allows_output_both_scripts`).
     outputBothScripts.disabled = isRomanOnly || isTyping;
+    // Three-row auto-space cascade (all disabled under TPS while keeping stored values).
+    const autoSpace = /** @type {HTMLInputElement} */ (autoSpaceEnabled);
+    const hanLoAutoSpace = /** @type {HTMLInputElement} */ (
+      hanLoAutoSpaceEnabled
+    );
+    const hanLoInWordHyphen = /** @type {HTMLInputElement} */ (
+      hanLoInWordHyphenEnabled
+    );
+    autoSpace.disabled = isTyping;
+    hanLoAutoSpace.disabled = isTyping || !autoSpace.checked;
+    hanLoInWordHyphen.disabled =
+      isTyping || !autoSpace.checked || !hanLoAutoSpace.checked;
     const root = document.documentElement;
     root.dataset.theme = candidateAppearanceMode.value;
     root.dataset.font = fontType.value;
