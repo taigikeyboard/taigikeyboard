@@ -4285,6 +4285,78 @@
         }
       }
     },
+    "i18n_settings_hanLoAutoSpace": {
+      "comment": "Toggle label: automatically insert a space at Hanji–romanization boundaries.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Han-Lo Auto-Space"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "漢羅自動スペース"
+          }
+        }
+      }
+    },
+    "i18n_settings_hanLoAutoSpaceInfo": {
+      "comment": "Secondary caption for the Han-Lo Auto-Space toggle.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automatically adds a space between Hanji and romanization, e.g. 我 guá, 啥 mih."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "漢字とローマ字の間に自動でスペースを入れます（例：我 guá、啥 mih）。"
+          }
+        }
+      }
+    },
+    "i18n_settings_hanLoInWordHyphen": {
+      "comment": "Toggle label: join in-word Hanji–romanization boundaries using Syllable Separator.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Han-Lo In-Word Hyphen"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "漢羅語中ハイフン"
+          }
+        }
+      }
+    },
+    "i18n_settings_hanLoInWordHyphenInfo": {
+      "comment": "Secondary caption for the Han-Lo In-Word Hyphen toggle.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Joins in-word Hanji–romanization boundaries using Syllable Separator, e.g. 啥-mih."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "語中の漢字とローマ字の境界を音節の区切りでつなぎます（例：啥-mih）。"
+          }
+        }
+      }
+    },
     "i18n_settings_hanLoMixed": {
       "comment": "Toggle label (romanization candidates, engine `han_lo_mixed`): every dictionary word also offers its romanization as a candidate and a next-word prediction of its own, ranked and learned on its own and usable in the whole-sentence candidate. Named apart from the Candidate Display mode 漢羅濫 (Hanji with Romanization). Desktop General pane under Tone Keys; mobile Typing section. Disabled under Romanization Only and TPS on every platform. Also in the keyboard's settings overlay on the phones.",
       "extractionState": "manual",

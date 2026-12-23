@@ -246,6 +246,10 @@
     <string name="i18n_settings_autoCapitalization">自動大本字</string>
     <string name="i18n_settings_autoSpace">羅馬字自動空白</string>
     <string name="i18n_settings_autoSpaceHelp">拍開「羅馬字自動空白」，送出羅馬字了後會自動加空格。</string>
+    <string name="i18n_settings_hanLoAutoSpace">漢羅自動空白</string>
+    <string name="i18n_settings_hanLoAutoSpaceInfo">漢字佮羅馬字之間自動加空格，像我 guá、啥 mih。</string>
+    <string name="i18n_settings_hanLoInWordHyphen">漢羅詞中連字符</string>
+    <string name="i18n_settings_hanLoInWordHyphenInfo">詞內的漢羅交界照音節分隔連接，像啥-mih。</string>
     <string name="i18n_settings_keyboardSectionTitle">齒盤設定</string>
     <string name="i18n_settings_toolbarAutoCollapse">選字後自動收合工具列</string>
     <string name="i18n_settings_toolbarAutoCollapseInfo">予齒盤面頂空間較大。</string>
