@@ -96,7 +96,7 @@ class GoodTaigiArrangementTest {
     fun `the grid gets the arrangement, on the English page that of the layout it was entered from`() {
         val moved = GoodTaigiArrangement.STANDARD.swapped(0, 4)
         val layout = GoodTaigiCustomLayout("a", "Mine", LayoutUse.TL, arrangement = moved)
-        val source = GoodTaigiLayoutSelection.Source("11010", GoodTaigiCustomLayout.encodeList(listOf(layout)), "a", tpsId = "", "tl", lastTaigiInputMode = "tl")
+        val source = GoodTaigiLayoutSelection.Source("11010", GoodTaigiCustomLayout.encodeList(listOf(layout)), mapOf("tl" to "a", "poj" to "a", "tps" to ""), "tl", lastTaigiInputMode = "tl")
 
         fun shown(source: GoodTaigiLayoutSelection.Source) = GridSettings(source.gridConfig()).arrangement
         assertEquals(moved, shown(source))

@@ -147,12 +147,37 @@ final class GoodTaigiCustomLayoutTests: XCTestCase {
         XCTAssertEqual(settings.goodTaigiLayout(for: .tl), romanization)
     }
 
+    func testTheRomanizationsKeepTheirOwnSelection() {
+        let tl = layout()
+        let poj = layout()
+        XCTAssertTrue(settings.saveGoodTaigiLayout(tl))
+        settings.inputMode = .poj
+        XCTAssertFalse(defaults.bool(forKey: "goodTaigi"))
+        XCTAssertTrue(settings.saveGoodTaigiLayout(poj))
+        XCTAssertEqual(settings.shownLayout(in: .tl), .goodTaigi(tl.id))
+        XCTAssertEqual(settings.shownLayout(in: .poj), .goodTaigi(poj.id))
+        XCTAssertTrue(settings.deleteGoodTaigiLayout(id: poj.id))
+        XCTAssertEqual(settings.shownLayout(in: .poj), .goodTaigi(nil))
+    }
+
+    /// Until 2026-12 both romanizations shared one selection.
+    func testASharedSelectionStaysInBothRomanizationsUntilPicked() {
+        let shared = layout()
+        XCTAssertTrue(settings.importGoodTaigiLayout(shared))
+        defaults.set(true, forKey: "goodTaigi")
+        defaults.set(shared.id.uuidString, forKey: "goodTaigiLayoutId")
+        XCTAssertEqual(settings.shownLayout(in: .poj), .goodTaigi(shared.id))
+        settings.selectGoodTaigi(.tl)
+        XCTAssertEqual(settings.shownLayout(in: .tl), .goodTaigi(nil))
+        XCTAssertEqual(settings.shownLayout(in: .poj), .goodTaigi(shared.id))
+    }
+
     func testCarryOver_sharedSlotsBecomeOneSelectedLayoutPerScriptKind() {
         var quick = GoodTaigiSlotBank.quick.defaults
         quick.swapAt(1, 2)
         defaults.set(quick.joined(separator: "\u{1f}"), forKey: "gridShortcuts")
         defaults.set("", forKey: "gridMarks")
-        settings.selectGoodTaigi(.poj)
+        defaults.set(true, forKey: "goodTaigi")
 
         settings.carryOverGoodTaigiSlots(named: "Kut Tâi-gí")
         settings.carryOverGoodTaigiSlots(named: "Kut Tâi-gí")

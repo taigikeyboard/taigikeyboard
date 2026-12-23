@@ -1,8 +1,8 @@
 @testable import TaigiKeyboard
 import XCTest
 
-/// Tests for the Layout tab's `LayoutChoice`: shelf grouping, which card shows the checkmark, and
-/// the layout + input-mode writes a card applies through the TPS state machine.
+/// Tests for the Layout tab's `LayoutChoice`: shelf grouping, the layout + input-mode writes a
+/// card applies, and that each script keeps its own layout.
 final class LayoutChoiceTests: XCTestCase {
     private var suiteName: String!
     private var defaults: UserDefaults!
@@ -15,15 +15,120 @@ final class LayoutChoiceTests: XCTestCase {
         settings = SharedSettings(userDefaults: defaults)
     }
 
-    func testGoodTaigiScriptCardsAndReturnToLinearLayout() {
-        XCTAssertEqual(LayoutChoice.shelves.map(\.goodTaigiMode), [nil, .tl, .poj, .tps])
-        for mode in [InputMode.tl, .poj, .tps, .tl] {
-            settings.selectGoodTaigi(mode)
-            XCTAssertEqual(settings.inputMode, mode)
-            XCTAssertTrue(defaults.bool(forKey: "goodTaigi"))
-        }
+    /// Every card of one script, applied; the other two scripts keep the layout they had.
+    func testEachScriptKeepsItsOwnLayout() {
+        settings.selectGoodTaigi(.tl)
+        LayoutChoice(layout: .moe1, mode: .poj).apply(to: settings)
+        LayoutChoice(layout: .tps, mode: .tps).apply(to: settings)
+        assertShown(tl: .goodTaigi(nil), poj: .builtIn(.moe1), tps: .builtIn(.tps))
+        assertKeyboard(.tps, layout: .tps, showsGrid: false)
+
+        settings.inputMode = .tl
+        assertKeyboard(.tl, layout: .phahTaigi, showsGrid: true)
+        settings.inputMode = .poj
+        assertKeyboard(.poj, layout: .moe1, showsGrid: false)
+
+        settings.selectGoodTaigi(.tps)
+        LayoutChoice(layout: .qwerty, mode: .tl).apply(to: settings)
+        assertShown(tl: .builtIn(.qwerty), poj: .builtIn(.moe1), tps: .goodTaigi(nil))
+        settings.inputMode = .tps
+        assertKeyboard(.tps, layout: .tps, showsGrid: true)
+    }
+
+    func testFirstPickLeavesAScriptNeverPickedForAlone() {
+        LayoutChoice(layout: .moe2, mode: .tl).apply(to: settings)
+        assertShown(tl: .builtIn(.moe2), poj: .builtIn(.phahTaigi), tps: .builtIn(.tps))
+        settings.inputMode = .poj
+        XCTAssertEqual(settings.keyboardLayoutType, .phahTaigi)
+    }
+
+    func testTpsCardFromPojReturnsToPojAndItsLayout() {
+        LayoutChoice(layout: .moe1, mode: .poj).apply(to: settings)
+        settings.inputMode = .tps
+        XCTAssertEqual(settings.romanizationInputMode, .poj)
+        // The keyboard's panel picks a romanization layout while TPS shows.
         settings.keyboardLayoutType = .qwerty
-        XCTAssertFalse(defaults.bool(forKey: "goodTaigi"))
+        XCTAssertEqual(settings.inputMode, .poj)
+        assertShown(tl: .builtIn(.phahTaigi), poj: .builtIn(.qwerty), tps: .builtIn(.tps))
+    }
+
+    func testTpsEnteredAgainFromItsEnglishStillLeavesToPoj() {
+        for mode in [InputMode.poj, .tps, .english, .tps] {
+            settings.inputMode = mode
+        }
+        XCTAssertEqual(settings.romanizationScript, .poj)
+        settings.keyboardLayoutType = .qwerty
+        assertKeyboard(.poj, layout: .qwerty, showsGrid: false)
+    }
+
+    func testPanelOffersTheScriptEnglishWasEnteredFrom() {
+        settings.inputMode = .poj
+        settings.inputMode = .english
+        XCTAssertEqual(settings.romanizationScript, .poj)
+        settings.inputMode = .tps
+        XCTAssertEqual(settings.romanizationScript, .poj)
+    }
+
+    /// Versions before 2026-12 could leave TPS for Tâi-lô with Pe̍h-ōe-jī still stored as the owner.
+    func testPickGoesToTheLiveScriptWhateverOwnerIsStored() {
+        defaults.set("tl", forKey: "inputMode")
+        defaults.set("poj", forKey: "layoutScriptOwner")
+        defaults.set("moe2", forKey: "pojLayoutSelection")
+        settings.keyboardLayoutType = .moe1
+        assertShown(tl: .builtIn(.moe1), poj: .builtIn(.moe2), tps: .builtIn(.tps))
+        settings.inputMode = .english
+        assertShown(tl: .builtIn(.moe1), poj: .builtIn(.moe2), tps: .builtIn(.tps))
+        settings.inputMode = .poj
+        assertKeyboard(.poj, layout: .moe2, showsGrid: false)
+        assertShown(tl: .builtIn(.moe1), poj: .builtIn(.moe2), tps: .builtIn(.tps))
+    }
+
+    func testEnglishKeepsTheLayoutItWasEnteredFrom() {
+        settings.selectGoodTaigi(.poj)
+        settings.inputMode = .english
+        assertKeyboard(.english, layout: .phahTaigi, showsGrid: true)
+        settings.inputMode = .tl
+        settings.inputMode = .english
+        assertKeyboard(.english, layout: .phahTaigi, showsGrid: false)
+
+        // A layout picked in English, entered from the TPS grid, is the romanization script's.
+        settings.selectGoodTaigi(.tps)
+        settings.inputMode = .english
+        settings.keyboardLayoutType = .qwerty
+        assertKeyboard(.english, layout: .qwerty, showsGrid: false)
+        assertShown(tl: .builtIn(.qwerty), poj: .goodTaigi(nil), tps: .goodTaigi(nil))
+    }
+
+    /// Before 2026-12 one switch turned the grid on for every script.
+    func testGridOnBeforeTheUpdateStaysOnInEveryScriptUntilPicked() {
+        defaults.set(true, forKey: "goodTaigi")
+        assertShown(tl: .goodTaigi(nil), poj: .goodTaigi(nil), tps: .goodTaigi(nil))
+        settings.inputMode = .poj
+        assertKeyboard(.poj, layout: .phahTaigi, showsGrid: true)
+        settings.keyboardLayoutType = .moe1
+        assertShown(tl: .goodTaigi(nil), poj: .builtIn(.moe1), tps: .goodTaigi(nil))
+    }
+
+    func testReset_everyScriptIsBackOnItsDefault() {
+        settings.selectGoodTaigi(.tl)
+        LayoutChoice(layout: .moe1, mode: .poj).apply(to: settings)
+        settings.selectGoodTaigi(.tps)
+        settings.resetToDefaults()
+        assertShown(tl: .builtIn(.phahTaigi), poj: .builtIn(.phahTaigi), tps: .builtIn(.tps))
+        assertKeyboard(.tl, layout: .phahTaigi, showsGrid: false)
+    }
+
+    private func assertShown(tl: ShownLayout, poj: ShownLayout, tps: ShownLayout, line: UInt = #line) {
+        XCTAssertEqual(settings.shownLayout(in: .tl), tl, line: line)
+        XCTAssertEqual(settings.shownLayout(in: .poj), poj, line: line)
+        XCTAssertEqual(settings.shownLayout(in: .tps), tps, line: line)
+    }
+
+    /// What the keyboard reads: the live mode, layout and grid switch.
+    private func assertKeyboard(_ mode: InputMode, layout: KeyboardLayoutType, showsGrid: Bool, line: UInt = #line) {
+        XCTAssertEqual(settings.inputMode, mode, line: line)
+        XCTAssertEqual(settings.keyboardLayoutType, layout, line: line)
+        XCTAssertEqual(defaults.bool(forKey: "goodTaigi"), showsGrid, line: line)
     }
 
     override func tearDown() {
@@ -34,23 +139,19 @@ final class LayoutChoiceTests: XCTestCase {
         super.tearDown()
     }
 
-    func testLayoutChoice_shelves_splitLayoutsBySharedKeyTable() {
-        let shelves = LayoutChoice.shelves.map { shelf in
-            (shelf.titleKey, shelf.choices.map { "\($0.layout.rawValue)/\($0.script.map { "\($0)" } ?? "-")" })
-        }
-        XCTAssertEqual(shelves.map(\.0), [.layoutCommonLayoutsSection, .layoutTlLayoutsSection, .layoutPojLayoutsSection, .layoutTpsLayoutsSection])
-        XCTAssertEqual(shelves.map(\.1), [
-            ["phahTaigi/-"],
-            ["qwerty/tl", "moe1/tl", "moe2/tl"],
-            ["qwerty/poj", "moe1/poj", "moe2/poj"],
-            ["tps/-"],
+    func testLayoutChoice_shelves_offerEveryLayoutOfTheirScript() {
+        XCTAssertEqual(LayoutChoice.shelves.map(\.mode), [.tl, .poj, .tps])
+        XCTAssertEqual(LayoutChoice.shelves.map { $0.choices.map(\.layout) }, [
+            [.phahTaigi, .qwerty, .moe1, .moe2],
+            [.phahTaigi, .qwerty, .moe1, .moe2],
+            [.tps],
         ])
     }
 
     func testLayoutChoice_previewImageName_pojCardShowsPojTable() {
-        XCTAssertEqual(LayoutChoice(layout: .moe2, script: .poj).previewImageName, "layout_moe2_poj_preview")
-        XCTAssertEqual(LayoutChoice(layout: .moe2, script: .tl).previewImageName, "layout_moe2_preview")
-        XCTAssertEqual(LayoutChoice(layout: .phahTaigi, script: nil).previewImageName, "layout_phahtaigi_preview")
+        XCTAssertEqual(LayoutChoice(layout: .moe2, mode: .poj).previewImageName, "layout_moe2_poj_preview")
+        XCTAssertEqual(LayoutChoice(layout: .moe2, mode: .tl).previewImageName, "layout_moe2_preview")
+        XCTAssertEqual(LayoutChoice(layout: .phahTaigi, mode: .poj).previewImageName, "layout_phahtaigi_preview")
     }
 
     func testKeyboardLayoutType_previewImageNameForMode_pojOnlyWhereTableDiffers() {
@@ -62,60 +163,9 @@ final class LayoutChoiceTests: XCTestCase {
         XCTAssertEqual(KeyboardLayoutType.moe1.previewImageName(for: .english), "layout_moe1_preview")
     }
 
-    func testLayoutChoice_isSelected_scriptCardsNeedTheirOwnMode() {
-        let cases: [(LayoutChoice, KeyboardLayoutType, InputMode, Bool)] = [
-            (LayoutChoice(layout: .qwerty, script: .tl), .qwerty, .tl, true),
-            (LayoutChoice(layout: .qwerty, script: .tl), .qwerty, .poj, false),
-            (LayoutChoice(layout: .qwerty, script: .tl), .qwerty, .english, false),
-            (LayoutChoice(layout: .qwerty, script: .poj), .qwerty, .poj, true),
-            (LayoutChoice(layout: .qwerty, script: .poj), .moe1, .poj, false),
-            (LayoutChoice(layout: .phahTaigi, script: nil), .phahTaigi, .poj, true),
-            (LayoutChoice(layout: .phahTaigi, script: nil), .phahTaigi, .english, true),
-            (LayoutChoice(layout: .tps, script: nil), .tps, .tps, true),
-        ]
-        for (choice, layout, mode, expected) in cases {
-            XCTAssertEqual(
-                choice.isSelected(layout: layout, inputMode: mode),
-                expected,
-                "\(choice) with layout=\(layout) mode=\(mode)",
-            )
-        }
-    }
-
-    func testLayoutChoice_apply_pojCardSetsLayoutAndPojMode() {
-        LayoutChoice(layout: .moe1, script: .poj).apply(to: settings)
-        XCTAssertEqual(settings.keyboardLayoutType, .moe1)
-        XCTAssertEqual(settings.inputMode, .poj)
-
-        LayoutChoice(layout: .moe1, script: .tl).apply(to: settings)
-        XCTAssertEqual(settings.keyboardLayoutType, .moe1)
-        XCTAssertEqual(settings.inputMode, .tl)
-    }
-
     func testLayoutChoice_apply_englishModeSwitchesToCardScript() {
         settings.inputMode = .english
-        LayoutChoice(layout: .qwerty, script: .tl).apply(to: settings)
+        LayoutChoice(layout: .qwerty, mode: .tl).apply(to: settings)
         XCTAssertEqual(settings.inputMode, .tl)
-    }
-
-    func testLayoutChoice_apply_leavingTpsViaPojCardEndsInPoj() {
-        // trace: tl → TPS card saves inputModeBeforeTps=tl; POJ card: layout write restores tl, then poj.
-        LayoutChoice(layout: .tps, script: nil).apply(to: settings)
-        XCTAssertEqual(settings.inputMode, .tps)
-
-        LayoutChoice(layout: .qwerty, script: .poj).apply(to: settings)
-        XCTAssertEqual(settings.keyboardLayoutType, .qwerty)
-        XCTAssertEqual(settings.inputMode, .poj)
-    }
-
-    func testLayoutChoice_apply_universalCardKeepsModeAndRestoresAfterTps() {
-        settings.inputMode = .poj
-        LayoutChoice(layout: .phahTaigi, script: nil).apply(to: settings)
-        XCTAssertEqual(settings.inputMode, .poj)
-
-        LayoutChoice(layout: .tps, script: nil).apply(to: settings)
-        LayoutChoice(layout: .phahTaigi, script: nil).apply(to: settings)
-        XCTAssertEqual(settings.keyboardLayoutType, .phahTaigi)
-        XCTAssertEqual(settings.inputMode, .poj)
     }
 }

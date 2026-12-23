@@ -5,6 +5,7 @@ import androidx.datastore.preferences.core.mutablePreferencesOf
 import com.siansiansu.taigikeyboard.ime.text.keyboard.GridSettings
 import com.siansiansu.taigikeyboard.ime.text.layout.GoodTaigiCustomLayout
 import com.siansiansu.taigikeyboard.ime.text.layout.GoodTaigiSlotBank
+import com.siansiansu.taigikeyboard.ime.text.layout.LayoutScript
 import com.siansiansu.taigikeyboard.ime.text.layout.LayoutUse
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -30,22 +31,23 @@ class GoodTaigiLayoutSelectionTest {
     @Test
     fun `a layout shows only while the grid is on and in a mode it shows in`() {
         val tl = layout(LayoutUse.TL)
-        val source = GoodTaigiLayoutSelection.Source("11010", GoodTaigiCustomLayout.encodeList(listOf(tl)), "a", tpsId = "", "tl", lastTaigiInputMode = "tl")
+        val source = GoodTaigiLayoutSelection.Source("11010", GoodTaigiCustomLayout.encodeList(listOf(tl)), mapOf("tl" to "a", "poj" to "a"), "tl", lastTaigiInputMode = "tl")
         assertEquals(tl, source.active())
         assertNull(source.copy(config = "01010").active())
         assertNull(source.copy(inputMode = "poj").active())
-        assertNull(source.copy(romanizationId = "").active())
+        assertNull(source.copy(layoutIds = emptyMap()).active())
     }
 
     @Test
-    fun `the romanizations and TPS keep their own selection`() {
+    fun `each script has its own selection`() {
         val romanization = layout(LayoutUse.UNIVERSAL)
         val tps = layout(LayoutUse.TPS).copy(id = "b")
-        val source = GoodTaigiLayoutSelection.Source("11010", GoodTaigiCustomLayout.encodeList(listOf(romanization, tps)), "a", "b", "poj", lastTaigiInputMode = "poj")
+        val source = GoodTaigiLayoutSelection.Source("11010", GoodTaigiCustomLayout.encodeList(listOf(romanization, tps)), mapOf("poj" to "a", "tps" to "b"), "poj", lastTaigiInputMode = "poj")
         assertEquals(romanization, source.active())
         assertEquals(tps, source.copy(inputMode = "tps").active())
-        assertNull(source.copy(inputMode = "tps", tpsId = "").active())
+        assertNull(source.copy(inputMode = "tl").active())
         assertNull(source.copy(inputMode = "english").active())
+        assertEquals("English draws the layout it was entered from", source.gridConfig(), source.copy(inputMode = "english").gridConfig())
     }
 
     @Test
@@ -53,12 +55,12 @@ class GoodTaigiLayoutSelectionTest {
         fun mode(
             use: LayoutUse,
             current: String,
-            owner: String = "",
-        ) = GoodTaigiLayoutSelection.modeToApply(layout(use), current, owner, romanizationMode = "poj")
+            owner: LayoutScript = LayoutScript.POJ,
+        ) = GoodTaigiLayoutSelection.modeToApply(layout(use), current, owner)
         assertEquals("poj", mode(LayoutUse.UNIVERSAL, "poj"))
         assertEquals("tl", mode(LayoutUse.TL, "poj"))
         assertEquals("tps", mode(LayoutUse.TPS, "tl"))
-        assertEquals("tl", mode(LayoutUse.UNIVERSAL, "english", owner = "tl"))
+        assertEquals("tl", mode(LayoutUse.UNIVERSAL, "english", owner = LayoutScript.TL))
         assertEquals("poj", mode(LayoutUse.UNIVERSAL, "tps"))
     }
 
@@ -86,6 +88,17 @@ class GoodTaigiLayoutSelectionTest {
         assertEquals("11110100", switches.flags)
         assertEquals("1011", switches.extra)
         assertEquals(emptyMap<GoodTaigiSlotBank, List<String>>(), switches.slots)
+    }
+
+    @Test
+    fun `slots carried over after a pick are selected in every script`() {
+        val prefs =
+            mutablePreferencesOf(
+                PreferenceKeys.GOOD_TAIGI to GridSettings("01010").encode(quick = quick),
+                PreferenceKeys.GOOD_TAIGI_SCRIPTS to "poj,tps",
+            )
+        carryOver(prefs, "x")
+        assertEquals(mapOf("tl" to "new1", "poj" to "new1", "tps" to "new2"), GoodTaigiLayoutSelection.source(prefs).layoutIds)
     }
 
     @Test

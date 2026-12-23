@@ -87,8 +87,9 @@ final class PreviewAssetGeneratorTests: XCTestCase {
 
         for job in jobs {
             try autoreleasepool {
-                SharedSettings.shared.keyboardLayoutType = job.target.layout
+                // The mode first: each script has its own layout.
                 SharedSettings.shared.inputMode = job.target.inputMode
+                SharedSettings.shared.keyboardLayoutType = job.target.layout
                 if job.target.isGoodTaigi {
                     SharedSettings.shared.selectGoodTaigi(job.target.inputMode)
                 }

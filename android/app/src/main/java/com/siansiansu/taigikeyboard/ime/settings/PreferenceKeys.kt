@@ -98,11 +98,18 @@ object PreferenceKeys {
     val GOOD_TAIGI = stringPreferencesKey("keyboard__good_taigi")
 
     // GoodTaigi custom layouts: the JSON list ([com.siansiansu.taigikeyboard.ime.text.layout.GoodTaigiCustomLayout])
-    // and the selected ones' ids, "" while the built-in grid is selected: one for the romanizations and one
-    // for TPS (iOS `goodTaigiLayoutId`, `tpsGoodTaigiLayoutId`).
+    // and the selected ones' ids, "" while the built-in grid is selected: one for Tâi-lô, one for Pe̍h-ōe-jī
+    // (once GOOD_TAIGI_SCRIPTS is stored; until then both read the first) and one for TPS (iOS
+    // `goodTaigiLayoutId`, `pojGoodTaigiLayoutId`, `tpsGoodTaigiLayoutId`).
     val USER_GOOD_TAIGI_LAYOUTS = stringPreferencesKey("keyboard__user_good_taigi_layouts")
     val GOOD_TAIGI_LAYOUT_ID = stringPreferencesKey("keyboard__good_taigi_layout_id")
+    val POJ_GOOD_TAIGI_LAYOUT_ID = stringPreferencesKey("keyboard__poj_good_taigi_layout_id")
     val TPS_GOOD_TAIGI_LAYOUT_ID = stringPreferencesKey("keyboard__tps_good_taigi_layout_id")
+
+    // The scripts whose layout is the GoodTaigi grid, comma-separated input modes. Absent until the first layout
+    // pick after the update that split the selection (2026-12): the flag in GOOD_TAIGI then stands for all three
+    // (iOS `goodTaigiScripts`).
+    val GOOD_TAIGI_SCRIPTS = stringPreferencesKey("keyboard__good_taigi_scripts")
 
     // Set once the text typed into GoodTaigi slots has been cleared (GoodTaigiLayoutSelection.clearTypedText).
     val GOOD_TAIGI_TYPED_TEXT_CLEARED = booleanPreferencesKey("keyboard__good_taigi_typed_text_cleared")

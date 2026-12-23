@@ -181,15 +181,10 @@ struct GoodTaigiCustomLayout: StoredLayout, Hashable {
         return copy
     }
 
-    /// The layout in `layouts` selected for `inputMode` (TPS has its own selection), while that is a
-    /// mode it shows in; elsewhere the built-in grid shows and the selection waits.
-    static func active(
-        in layouts: [GoodTaigiCustomLayout],
-        romanizationId: UUID?,
-        tpsId: UUID?,
-        inputMode: InputMode,
-    ) -> GoodTaigiCustomLayout? {
-        guard let selectedId = inputMode == .tps ? tpsId : romanizationId else { return nil }
+    /// The layout in `layouts` with `selectedId`, while `inputMode` is a mode it shows in; elsewhere the
+    /// built-in grid shows.
+    static func active(in layouts: [GoodTaigiCustomLayout], selectedId: UUID?, inputMode: InputMode) -> GoodTaigiCustomLayout? {
+        guard let selectedId else { return nil }
         return layouts.first { $0.id == selectedId && $0.use.shows(in: inputMode) }
     }
 
