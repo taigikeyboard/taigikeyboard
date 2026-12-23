@@ -1,0 +1,16 @@
+{
+  "id": "s1427-han-lo-in-word-hyphen",
+  "source": "Issue #1427 / #1416: with all three auto-space switches ON under Hyphen separator, in-word Han-Lo boundaries receive a hyphen (啥mih -> 啥-mih).",
+  "settings": {
+    "romanization": "tl",
+    "output": "hanji",
+    "auto_space": true,
+    "han_lo_auto_space": true,
+    "han_lo_in_word_hyphen": true
+  },
+  "steps": [
+    { "type": "text", "value": "siannmih" },
+    { "type": "pick", "hanji": "啥-mih", "tl": "siánn-mih" }
+  ],
+  "expect": { "committed": "啥-mih " }
+}

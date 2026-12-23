@@ -216,11 +216,13 @@ fun GalleryScreenshot(
     }
 }
 
-// The leading card of a custom shelf: a neutral panel with a centered "+" glyph.
+// The leading card of a custom shelf: a neutral panel with a centered "+" glyph. [menu] is the dropdown
+// [onClick] opens when there is more than one kind to create.
 @Composable
 fun GalleryCreateCard(
     title: String,
     onClick: () -> Unit,
+    menu: @Composable () -> Unit = {},
 ) {
     Column(
         modifier = Modifier.width(GALLERY_CARD_WIDTH_DP.dp),
@@ -243,6 +245,7 @@ fun GalleryCreateCard(
                     modifier = Modifier.size(28.dp),
                     tint = MaterialTheme.colorScheme.onSurface,
                 )
+                menu()
             }
         }
 
@@ -256,6 +259,7 @@ fun GalleryCreateCard(
 data class GalleryCardAction(
     val title: String,
     val isDestructive: Boolean = false,
+    val isEnabled: Boolean = true,
     val onClick: () -> Unit,
 )
 
@@ -277,26 +281,37 @@ fun GalleryCardMenu(
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            actions.forEach { action ->
-                DropdownMenuItem(
-                    text = {
-                        Text(
-                            text = action.title,
-                            color =
-                                if (action.isDestructive) {
-                                    MaterialTheme.colorScheme.error
-                                } else {
-                                    MaterialTheme.colorScheme.onSurface
-                                },
-                        )
-                    },
-                    onClick = {
-                        expanded = false
-                        action.onClick()
-                    },
-                )
-            }
+        GalleryActionMenu(expanded, onDismiss = { expanded = false }, actions)
+    }
+}
+
+/** A dropdown of [actions]. */
+@Composable
+fun GalleryActionMenu(
+    expanded: Boolean,
+    onDismiss: () -> Unit,
+    actions: List<GalleryCardAction>,
+) {
+    DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
+        actions.forEach { action ->
+            DropdownMenuItem(
+                text = {
+                    Text(
+                        text = action.title,
+                        color =
+                            when {
+                                !action.isEnabled -> AppStyle.disabledContent()
+                                action.isDestructive -> MaterialTheme.colorScheme.error
+                                else -> MaterialTheme.colorScheme.onSurface
+                            },
+                    )
+                },
+                enabled = action.isEnabled,
+                onClick = {
+                    onDismiss()
+                    action.onClick()
+                },
+            )
         }
     }
 }

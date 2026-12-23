@@ -254,11 +254,11 @@ impl Phase {
     /// when both meeting edges are romanization (or `output_both_scripts`
     /// annotates every pick in brackets); Hanji, Bopomofo, and Hanji↔roman
     /// script transitions join with no separator. See
-    /// [`has_word_space_boundary`] / [`nailed_prefix`]. This is the exact
+    /// [`has_word_space_boundary_with_han_lo`] / [`nailed_prefix`]. This is the exact
     /// string a hard finalize (Enter / final-commit) writes to the
     /// document, so the separator policy applies identically there.
     ///
-    /// [`has_word_space_boundary`]: crate::nailed::has_word_space_boundary
+    /// [`has_word_space_boundary_with_han_lo`]: crate::nailed::has_word_space_boundary_with_han_lo
     /// [`nailed_prefix`]: crate::nailed::nailed_prefix
     ///
     /// Public only for `tests/raw_input_pending_tail.rs`.
@@ -276,11 +276,16 @@ impl Phase {
 pub struct EngineState {
     /// Current composition phase (`Idle` or `Continuous`).
     pub phase: Phase,
+    /// Two-slot auto-space provenance FSM state (D9).
+    pub(crate) auto_space: crate::auto_space::AutoSpaceState,
 }
 
 impl Default for EngineState {
     fn default() -> Self {
-        Self { phase: Phase::Idle }
+        Self {
+            phase: Phase::Idle,
+            auto_space: crate::auto_space::AutoSpaceState::default(),
+        }
     }
 }
 
@@ -546,6 +551,15 @@ pub enum Intent {
     /// Desktop, under a Hanji conversion — commit the glyphs of the whole
     /// composition as typed; see the `CommitAsTyped` proto comment.
     CommitAsTyped,
+    /// Ask the engine how an idle key interacts with `idle_arm` and `host_cursor`.
+    ResolveIdleKey(protos::engine::ResolveIdleKey),
+    /// Clear both `idle_arm` and `composing_arm` on caret jump, reset, focus loss, or mode switch.
+    DisarmAutoSpace,
+    /// Notify the engine after an external commit so `idle_arm` updates cleanly.
+    RecordExternalCommit {
+        /// Text written externally to the host document.
+        text: String,
+    },
 }
 
 impl Intent {
@@ -697,12 +711,25 @@ impl Engine {
         config: &AppConfig,
         frequency: Option<&dyn ConversionFrequency>,
     ) -> Applied {
+        self.apply_ranked_with_cursor(intent, config, frequency, None)
+    }
+
+    /// [`apply_ranked`](Self::apply_ranked), forwarding platform-supplied
+    /// [`protos::engine::HostCursorContext`] to the auto-space provenance FSM.
+    pub fn apply_ranked_with_cursor(
+        &mut self,
+        intent: Intent,
+        config: &AppConfig,
+        frequency: Option<&dyn ConversionFrequency>,
+        host_cursor: Option<&protos::engine::HostCursorContext>,
+    ) -> Applied {
         let mut applied = crate::transition::apply(
             &mut self.state,
             intent,
             config,
             frequency,
             self.listed.as_ref(),
+            host_cursor,
         );
         crate::transition::mark_taught_next_word(&mut applied.response);
         applied

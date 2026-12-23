@@ -21,6 +21,8 @@ struct TaigiKeyboardView: View {
     let onTranslateToggle: () -> Void
     let onCandidateDisplayModeChange: (CandidateDisplayMode) -> Void
     var initialInputMode: InputMode?
+    /// Which keyboard the theme preview shows, the GoodTaigi grid or the key rows; nil follows the setting.
+    var showsGoodTaigi: Bool?
     /// Where the space bar reports its frame for the space-bar flick; nil where no flick is taken
     /// (the theme preview). Used only while the setting is on.
     var spaceFlickSurface: SpaceFlickSurface?
@@ -39,7 +41,7 @@ struct TaigiKeyboardView: View {
     let onNextKeyboard: () -> Void
 
     @StateObject private var expandState = CandidateExpandState()
-    @AppStorage("goodTaigi", store: SharedSettings.sharedUserDefaults) private var goodTaigi = false
+    @AppStorage("goodTaigi", store: SharedSettings.sharedUserDefaults) private var isGoodTaigiOn = false
     @State private var gridChoice = 0
     @State private var currentInputMode: InputMode
     @State private var panels = OverlayPanelState()
@@ -65,6 +67,7 @@ struct TaigiKeyboardView: View {
         onTranslateToggle: @escaping () -> Void,
         onCandidateDisplayModeChange: @escaping (CandidateDisplayMode) -> Void,
         initialInputMode: InputMode? = nil,
+        showsGoodTaigi: Bool? = nil,
         spaceFlickSurface: SpaceFlickSurface? = nil,
         isSplitEligible: Bool = false,
         canOfferSplit: Bool = false,
@@ -85,6 +88,7 @@ struct TaigiKeyboardView: View {
         self.onTranslateToggle = onTranslateToggle
         self.onCandidateDisplayModeChange = onCandidateDisplayModeChange
         self.initialInputMode = initialInputMode
+        self.showsGoodTaigi = showsGoodTaigi
         self.spaceFlickSurface = spaceFlickSurface
         self.isSplitEligible = isSplitEligible
         self.canOfferSplit = canOfferSplit
@@ -214,6 +218,8 @@ struct TaigiKeyboardView: View {
         .onAppear {
             if initialInputMode == nil {
                 SharedSettings.shared.migrateGoodTaigi(from: .standard)
+                SharedSettings.shared.carryOverGoodTaigiSlots(named: displayLanguageStore.string(.layoutGoodTaigi))
+                SharedSettings.shared.clearTypedGoodTaigiText()
             }
             if let mode = initialInputMode {
                 currentInputMode = mode
@@ -249,6 +255,10 @@ struct TaigiKeyboardView: View {
         canOfferSplit && CustomLayoutService.isSplittable(keyboardContext.keyboardType)
     }
 
+    private var goodTaigi: Bool {
+        showsGoodTaigi ?? isGoodTaigiOn
+    }
+
     /// The GoodTaigi grid takes the place of the key rows, which stay laid out but hidden.
     private var isGoodTaigiGridUp: Bool {
         goodTaigiPage != nil
@@ -256,7 +266,7 @@ struct TaigiKeyboardView: View {
 
     /// The grid's flick page now, nil while the key rows show.
     private var goodTaigiPage: Taigi_Engine_GoodTaigiPage? {
-        guard goodTaigi, initialInputMode == nil, !isSplit else { return nil }
+        guard goodTaigi, !isSplit else { return nil }
         return GoodTaigiKeys.page(for: keyboardContext.keyboardType, mode: currentInputMode)
     }
 
@@ -515,17 +525,8 @@ struct TaigiKeyboardView: View {
             style.keyboardFont = p.font.buttonKeyboardFont(for: params.action)
             style.cornerRadius = p.settings.keyCornerRadius
 
-            // Per-theme key shadow, three-state (snapshot `keyShadowIntensity` is optional):
-            //   nil → leave KK's standard button shadow (= HEAD; default + built-in themes).
-            //   0   → explicit no shadow (a user theme whose shadow slider is at 0 → flat).
-            //   >0  → explicit per-theme shadow of that point size.
-            // The user-theme slider owns 0 = flat; the default theme must keep KK's standard
-            // shadow, so its snapshot reports nil and we never touch `style.shadow`.
-            // KK API: Keyboard.ButtonStyle.shadow / Keyboard.ButtonShadowStyle.noShadow.
-            if let intensity = p.settings.keyShadowIntensity {
-                style.shadow = intensity > 0
-                    ? Keyboard.ButtonShadowStyle(color: .keyboardButtonShadow, size: intensity)
-                    : .noShadow
+            if let shadow = p.settings.themeKeyShadow {
+                style.shadow = shadow
             }
 
             // Apply resolved theme colors (single source: the per-render snapshot).

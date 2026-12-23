@@ -163,6 +163,17 @@ fn tps_typed_marks_and_spaces_pin_the_reading() {
         ("ㄌㄧㄫㆤ", "靈的"),
         ("ㄍㄠ ㄉㄞ˪", "交代"),
         ("ㄇ ㄒㄧ", "毋是"),
+        // The interior space writes tone 1 / 4, so those readings lead once
+        // the span carries a mark; kong2-ko3 / kau3-hue7 / pun2-tsinn5 are
+        // the likelier words in the corpus. With no reading of that tone the
+        // other tones still lead (tai5-gi2).
+        ("ㄍㆲ ㄍㄛ˪", "公告"),
+        ("ㄍㄠ ㄏㄨㆤ˫", "交會"),
+        ("ㄅㄨㄣ ㄐㆪˊ", "分錢"),
+        ("ㄉㄞ ㆣㄧˋ", "台語"),
+        // No space, no preference.
+        ("ㄍㆲㄍㄛ˪", "廣告"),
+        ("ㄐㄧㆵㆤ˫", "一下"),
     ] {
         let cells = fetch_cells(&fresh_install_config("tps"), raw, fresh_install_fetch());
         assert_eq!(

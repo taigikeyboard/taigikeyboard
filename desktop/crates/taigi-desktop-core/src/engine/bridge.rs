@@ -150,6 +150,9 @@ pub(super) fn app_config(settings: &EngineSettings) -> AppConfig {
         khinsiann_in_hanji: settings.is_khinsiann_in_hanji_enabled,
         han_lo_mixed: settings.is_han_lo_mixed_enabled,
         output_both_scripts: settings.is_output_both_scripts,
+        auto_space_enabled: settings.is_auto_space_enabled,
+        han_lo_auto_space_enabled: settings.is_han_lo_auto_space_enabled,
+        han_lo_in_word_hyphen_enabled: settings.is_han_lo_in_word_hyphen_enabled,
     }
 }
 
@@ -294,6 +297,25 @@ mod tests {
             ..EngineSettings::default()
         };
         assert!(!app_config(&roman_first).is_hanji_first);
+    }
+
+    #[test]
+    fn auto_space_flags_reach_the_config() {
+        let default = app_config(&EngineSettings::default());
+        assert!(!default.auto_space_enabled);
+        assert!(!default.han_lo_auto_space_enabled);
+        assert!(!default.han_lo_in_word_hyphen_enabled);
+
+        let settings = EngineSettings {
+            is_auto_space_enabled: true,
+            is_han_lo_auto_space_enabled: true,
+            is_han_lo_in_word_hyphen_enabled: true,
+            ..EngineSettings::default()
+        };
+        let cfg = app_config(&settings);
+        assert!(cfg.auto_space_enabled);
+        assert!(cfg.han_lo_auto_space_enabled);
+        assert!(cfg.han_lo_in_word_hyphen_enabled);
     }
 
     #[test]

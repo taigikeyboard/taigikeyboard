@@ -183,14 +183,11 @@
     <string name="i18n_keyboard_splitKeyboard">分開</string>
     <string name="i18n_layout_gridDigits">數字齒</string>
     <string name="i18n_layout_gridWheel">提示箍仔</string>
-    <string name="i18n_layout_gridOpen">聲調齒・一般</string>
-    <string name="i18n_layout_gridStopped">聲調齒・入聲</string>
+    <string name="i18n_layout_gridOpen">1 2 3 5 7 調</string>
+    <string name="i18n_layout_gridStopped">4 8 調 (-p -t -k -h)</string>
     <string name="i18n_layout_gridRing">緊箍仔</string>
     <string name="i18n_layout_gridToneRing">聲調緊箍仔</string>
     <string name="i18n_layout_gridDot">白話字輕聲圓點</string>
-    <string name="i18n_layout_gridReset">改轉去原本設定</string>
-    <string name="i18n_layout_gridCustom">家己填</string>
-    <string name="i18n_layout_gridAssign">佇遮拍欲留的字詞，閣揤方向。留空就取消。</string>
     <string name="i18n_layout_goodTaigi">滑台語</string>
     <string name="i18n_layout_gridHints">齒提示</string>
     <string name="i18n_layout_gridDialect">特殊韻母</string>
@@ -199,11 +196,12 @@
     <string name="i18n_layout_gridTriangle">三角掰</string>
     <string name="i18n_layout_gridTriples">用 e 掰</string>
     <string name="i18n_layout_gridNg">ng 韻尾直掰</string>
-    <string name="i18n_layout_gridBank">倒爿是頭一層，正爿是第二層。欲用第二層，揤牢才掰，抑是緊揤兩改。</string>
-    <string name="i18n_layout_gridPickMark">先揀標符仔，閣揤欲囥的位。</string>
+    <string name="i18n_layout_gridFlick">直接掰</string>
+    <string name="i18n_layout_gridHoldFlick">揤牢才掰</string>
     <string name="i18n_layout_gridQuick">緊齒</string>
     <string name="i18n_layout_romanizationKeyboard">羅馬字齒盤</string>
     <string name="i18n_layout_customLayoutsSection">自訂佈局</string>
+    <string name="i18n_layout_regularKeyboard">一般齒盤</string>
     <string name="i18n_layout_createNewLayout">新佈局…</string>
     <string name="i18n_layout_editorTitleNew">新佈局</string>
     <string name="i18n_layout_nameHeader">佈局名稱</string>
@@ -211,7 +209,7 @@
     <string name="i18n_layout_importLayout">匯入佈局</string>
     <string name="i18n_layout_calloutsTitle">長揤字</string>
     <string name="i18n_layout_trayTones">聲調</string>
-    <string name="i18n_layout_commonLayoutsSection">台羅、白話字攏會使拍</string>
+    <string name="i18n_layout_commonLayoutsSection">羅馬字通用</string>
     <string name="i18n_layout_tlLayoutsSection">台羅專用</string>
     <string name="i18n_layout_pojLayoutsSection">白話字專用</string>
     <string name="i18n_layout_tpsLayoutsSection">方音符號專用</string>
@@ -246,8 +244,8 @@
     <string name="i18n_settings_literalRomanCandidate">選字窗顯示原本拍的字</string>
     <string name="i18n_settings_literalRomanCandidateInfo">候選詞列第一格顯示你拍的羅馬字，點揤抑是揤 Enter 送出。關閉了後干焦會當用 Enter 送出。</string>
     <string name="i18n_settings_autoCapitalization">自動大本字</string>
-    <string name="i18n_settings_autoSpace">自動插入空白</string>
-    <string name="i18n_settings_autoSpaceHelp">拍開「自動插入空白」，送出羅馬字了後會自動加空格。</string>
+    <string name="i18n_settings_autoSpace">羅馬字自動空白</string>
+    <string name="i18n_settings_autoSpaceHelp">拍開「羅馬字自動空白」，送出羅馬字了後會自動加空格。</string>
     <string name="i18n_settings_keyboardSectionTitle">齒盤設定</string>
     <string name="i18n_settings_toolbarAutoCollapse">選字後自動收合工具列</string>
     <string name="i18n_settings_toolbarAutoCollapseInfo">予齒盤面頂空間較大。</string>
@@ -318,6 +316,7 @@
     <string name="i18n_theme_colorKeyFill">揤鈕色水</string>
     <string name="i18n_theme_colorCandidateText">候選詞文字</string>
     <string name="i18n_theme_colorCandidateHighlight">候選詞框色水</string>
+    <string name="i18n_theme_colorGoodTaigiHighlight">滑台語選字色水</string>
     <string name="i18n_theme_keyHeight">齒盤懸度</string>
     <string name="i18n_theme_keyFontSize">揤鈕字大細</string>
     <string name="i18n_theme_candidateTextSize">候選詞大細</string>
@@ -325,7 +324,6 @@
     <string name="i18n_theme_keyBorderWidth">揤鈕邊粗幼</string>
     <string name="i18n_theme_keyShadow">揤鈕陰影</string>
     <string name="i18n_theme_editorTitleNew">新主題</string>
-    <string name="i18n_theme_editorTitleEdit">編輯主題</string>
     <string name="i18n_theme_nameHeader">主題名稱</string>
     <string name="i18n_theme_namePlaceholder">輸入主題名稱</string>
     <string name="i18n_theme_editorResetAll">恢復預設設定</string>

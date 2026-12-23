@@ -499,7 +499,7 @@ fn the_lab_reports_a_moved_path_as_placed_by_the_post_pass() {
     install_one_word_path_fixture();
     let config = config("tl");
     let engine = composing_engine(&config, "ko");
-    // The moved path sits outside the twelve stages like the walker's
+    // The moved path sits outside the thirteen stages like the walker's
     // sentence; 講 reads as moved behind it, not as a row 哥 beats.
     assert_eq!(
         lab_rows(

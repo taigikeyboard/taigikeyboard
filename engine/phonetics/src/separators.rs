@@ -208,6 +208,18 @@ pub fn push_syllable_joiner_run(out: &mut String, run_len: usize, joiner: &str) 
 /// nailed commit renders the same picks. A run before Hanji (the khinsiann
 /// marker `好--矣`) stays as written. Borrows when there is no `-`.
 pub fn syllable_joiner_in_hanji<'a>(hanji: &'a str, joiner: &str) -> std::borrow::Cow<'a, str> {
+    syllable_joiner_in_hanji_with_han_lo_space(hanji, joiner, false)
+}
+
+/// [`syllable_joiner_in_hanji`], optionally inserting a space before a
+/// neutral-tone dot `·` that follows Hanji when `SyllableSeparator = Space`
+/// (`我--ah` → `我 ·ah`, `記--khí-lâi` → `記 ·khí lâi`; D11).
+pub fn syllable_joiner_in_hanji_with_han_lo_space<'a>(
+    hanji: &'a str,
+    joiner: &str,
+    space_before_hanji_dot: bool,
+) -> std::borrow::Cow<'a, str> {
+    use crate::han_lo_spacing::is_hanji_char;
     use crate::khinsiann::is_roman_syllable_char;
     if !hanji.contains('-') {
         return std::borrow::Cow::Borrowed(hanji);
@@ -230,8 +242,18 @@ pub fn syllable_joiner_in_hanji<'a>(hanji: &'a str, joiner: &str) -> std::borrow
             out.extend(std::iter::repeat_n('-', run_len));
             continue;
         }
-        let after_roman = out.chars().last().is_some_and(is_roman_syllable_char);
-        push_syllable_joiner_run(&mut out, run_len, if after_roman { joiner } else { "" });
+        let prev = out.chars().last();
+        let after_roman = prev.is_some_and(is_roman_syllable_char);
+        let space_dot_after_hanji = space_before_hanji_dot
+            && joiner == " "
+            && run_len >= 2
+            && prev.is_some_and(is_hanji_char);
+        let effective_joiner = if after_roman || space_dot_after_hanji {
+            joiner
+        } else {
+            ""
+        };
+        push_syllable_joiner_run(&mut out, run_len, effective_joiner);
     }
     std::borrow::Cow::Owned(out)
 }
@@ -248,8 +270,25 @@ mod tests {
         assert_eq!(space("我tâi-gí"), "我tâi gí");
         assert_eq!(none("我tsia̍h--ah"), "我tsia̍h\u{00b7}ah");
         assert_eq!(space("我tsia̍h--ah"), "我tsia̍h \u{00b7}ah");
-        // After Hanji, only the neutral-tone dot.
+        // After Hanji, only the neutral-tone dot without Han-Lo space.
         assert_eq!(space("記--khí-lâi"), "記\u{00b7}khí lâi");
+        // With Han-Lo auto-space under Space separator, neutral-tone dot takes ' ' (D11).
+        assert_eq!(
+            syllable_joiner_in_hanji_with_han_lo_space("我--ah", " ", true),
+            "我 \u{00b7}ah"
+        );
+        assert_eq!(
+            syllable_joiner_in_hanji_with_han_lo_space("記--khí-lâi", " ", true),
+            "記 \u{00b7}khí lâi"
+        );
+        assert_eq!(
+            syllable_joiner_in_hanji_with_han_lo_space("我--ah", "", true),
+            "我\u{00b7}ah"
+        );
+        assert_eq!(
+            syllable_joiner_in_hanji_with_han_lo_space("tso̍h--日", " ", true),
+            "tso̍h--日"
+        );
         // Hanji khinsiann markers stay; no hyphen borrows.
         assert_eq!(none("好--矣"), "好--矣");
         assert!(matches!(

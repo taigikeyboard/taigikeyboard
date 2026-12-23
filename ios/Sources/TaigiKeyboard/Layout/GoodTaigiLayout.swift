@@ -1,17 +1,6 @@
 import KeyboardKit
 import SwiftUI
 
-func gridShortcuts(_ stored: String, bank: Int = 0) -> [String] {
-    let values = stored.components(separatedBy: "\u{1f}")
-    let count = bank == 4 ? 9 : 18
-    if values.count == count {
-        return values
-    }
-    var request = Taigi_Engine_GoodTaigiStroke()
-    request.key = -1
-    return Array((RustEngineBridge.goodTaigi(request)?.defaults ?? []).dropFirst(bank * 18).prefix(count))
-}
-
 /// The GoodTaigi cards: one per script.
 enum GoodTaigiCard {
     static let modes: [InputMode] = [.tl, .poj, .tps]
@@ -25,17 +14,37 @@ enum GoodTaigiCard {
 /// The grid's engine keys: row-major, 0–19.
 enum GoodTaigiKeys {
     static let script = 9
+    static let shortcut = 17
     static let space = 14
+    static let emoji = 15
+    static let columns = 5
+    static let count = 20
 
-    /// The key at grid position `i`: the outer columns trade places when docked left.
-    static func key(at i: Int, left: Bool) -> Int {
-        left && (i % 5 == 0 || i % 5 == 4) ? i / 5 * 5 + 4 - i % 5 : i
+    /// The keys that type: those between the outer columns, which hold the function keys.
+    static func isCharacter(_ key: Int) -> Bool {
+        (1 ..< columns - 1).contains(key % columns)
     }
 
-    /// The key that answers at `key`'s place: 文/A means nothing in English, so on that page the
-    /// space key below it takes its place too.
-    static func key(_ key: Int, on page: Taigi_Engine_GoodTaigiPage) -> Int {
-        page == .english && key == script ? space : key
+    /// Whether a quick touch of `key`, where the last stroke landed, goes on with that stroke (`endpoint`,
+    /// the engine's). A function key does what it always does; it repeats only its own tap.
+    static func continuesStroke(_ key: Int, endpoint: String) -> Bool {
+        isCharacter(key) || endpoint == "@double"
+    }
+
+    /// Whether a stroke of `key` lands on the grid key nearest its release. One released above or below the
+    /// grid lands nowhere, or a key of the edge rows would take its own flick for a landing; the shortcut
+    /// key's downward flicks do land on it.
+    static func hasLanding(_ key: Int, isInsideRows: Bool) -> Bool {
+        isInsideRows || key == shortcut
+    }
+
+    static func row(_ key: Int) -> Int {
+        key / columns
+    }
+
+    /// The place across the grid in the same row.
+    static func mirrored(_ i: Int) -> Int {
+        row(i) * columns + columns - 1 - i % columns
     }
 
     /// The flick page for a keyboard page and script, nil for one that keeps its own keys (emoji).
@@ -72,7 +81,8 @@ enum GoodTaigiKeyLabels {
         return labels.enumerated().map { [1, 5].contains($0) && $1.count > 1 ? $1.replacingOccurrences(of: "/", with: "\n") : $1 }
     }
 
-    static func place(_ labels: [String], in size: CGSize, width: (Int, CGFloat) -> CGFloat) -> [Placement] {
+    /// `fontScale` is the theme's key font size; a label still never outgrows its key.
+    static func place(_ labels: [String], in size: CGSize, fontScale: CGFloat = 1, width: (Int, CGFloat) -> CGFloat) -> [Placement] {
         guard labels.count == 9 else { return [] }
         let inner = CGSize(width: max(1, size.width - 2 * padding), height: max(1, size.height - 2 * padding))
         let hasHints = labels.dropFirst().contains { !$0.isEmpty }
@@ -80,12 +90,12 @@ enum GoodTaigiKeyLabels {
         let isCaptioned = !labels[3].isEmpty && labels.indices.allSatisfy { $0 == 0 || $0 == 3 || labels[$0].isEmpty }
         let isLarge = !hasHints || isCaptioned
         // A key without hints reads like the other layouts' keys.
-        let tap = min(isLarge ? 34 : 30, size.height * (isLarge ? 0.46 : 0.38))
+        let tap = fontScale * min(isLarge ? 34 : 30, size.height * (isLarge ? 0.46 : 0.38))
         let hint = tap * 0.58
-        let fit = min(1, inner.height / (tap + (isCaptioned ? 1 : 2) * hint + captionGap))
+        let fit = min(1, inner.height / (hasHints ? tap + (isCaptioned ? 1 : 2) * hint + captionGap : tap))
         let pairTop = (size.height - (tap + hint) * fit - captionGap) / 2
         return rows.enumerated().flatMap { index, slots -> [Placement] in
-            let sizes = slots.map { ($0 == 0 ? tap : hint) * (hasHints ? fit : 1) }
+            let sizes = slots.map { ($0 == 0 ? tap : hint) * fit }
             let widths = zip(slots, sizes).map { labels[$0].isEmpty ? 0 : width($0, $1) }
             // The middle label stays centred, so both sides reserve the wider one.
             let side = max(widths[0], widths[2])
@@ -120,6 +130,8 @@ struct GoodTaigiKey: View {
     let tapImage: Image?
     let size: CGSize
     let fontType: FontType
+    /// The theme's key font size.
+    var fontScale: CGFloat = 1
     let textColor: Color
     let fill: Color
     let cornerRadius: CGFloat
@@ -133,7 +145,7 @@ struct GoodTaigiKey: View {
             if borderWidth > 0 {
                 shape.strokeBorder(textColor, lineWidth: borderWidth)
             }
-            ForEach(GoodTaigiKeyLabels.place(labels, in: size, width: { labelWidth(labels[$0], isImage: image(at: $0, in: labels) != nil, $1) }), id: \.slot) { item in
+            ForEach(GoodTaigiKeyLabels.place(labels, in: size, fontScale: fontScale, width: { labelWidth(labels[$0], isImage: image(at: $0, in: labels) != nil, $1) }), id: \.slot) { item in
                 Group {
                     if let image = image(at: item.slot, in: labels) {
                         // Fitted to its frame: `latinSystemName` symbols ignore the font size.

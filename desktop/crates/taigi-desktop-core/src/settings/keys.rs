@@ -186,6 +186,20 @@ pub const IS_AUTO_SPACE_ENABLED: SettingsKey<bool> = SettingsKey::new("autoSpace
 // Pinned at compile time so a silent flip back to ON is loud.
 const _: () = assert!(!IS_AUTO_SPACE_ENABLED.default);
 
+/// Han-Lo Auto-Space (child of `IS_AUTO_SPACE_ENABLED`, roadmap D1/D4):
+/// automatically inserts a space at Hanji–romanization boundaries. Ships OFF;
+/// masked off under TPS or when Romanization Auto-Space is off.
+pub const IS_HAN_LO_AUTO_SPACE_ENABLED: SettingsKey<bool> =
+    SettingsKey::new("hanLoAutoSpaceEnabled", false);
+const _: () = assert!(!IS_HAN_LO_AUTO_SPACE_ENABLED.default);
+
+/// Han-Lo In-Word Hyphen (child of `IS_HAN_LO_AUTO_SPACE_ENABLED`, roadmap
+/// D1/D4/D7): joins in-word Hanji–romanization boundaries using Syllable
+/// Separator. Ships OFF; masked off under TPS or when either parent is off.
+pub const IS_HAN_LO_IN_WORD_HYPHEN_ENABLED: SettingsKey<bool> =
+    SettingsKey::new("hanLoInWordHyphenEnabled", false);
+const _: () = assert!(!IS_HAN_LO_IN_WORD_HYPHEN_ENABLED.default);
+
 // RETIRED 2026-09-05 (USER): `shiftTogglesEnglishEnabled`. The Shift tap now
 // switches Chinese/English unconditionally — the General pane is a 1:1 mirror of the Mac's,
 // which has no such row, and the tray icon plus the mode flash already say
@@ -541,7 +555,7 @@ pub(crate) const CLEARED_COMPOSING_CHORD: &str = "";
 /// Swift twin: `SettingsStore.swift` `resetGeneralSettings`. The input mode
 /// takes the romanization TPS returns to and the TPS key panel with it; the
 /// Telex guide's wish resets beside them.
-pub(crate) const GENERAL_KEYS: [&str; 35] = [
+pub(crate) const GENERAL_KEYS: [&str; 36] = [
     INPUT_MODE.name,
     KEYBOARD_LAYOUT.name,
     LAST_ROMANIZATION_MODE.name,
@@ -572,6 +586,8 @@ pub(crate) const GENERAL_KEYS: [&str; 35] = [
     IS_HANJI_FIRST.name,
     OUTPUT_BOTH_SCRIPTS.name,
     IS_AUTO_SPACE_ENABLED.name,
+    IS_HAN_LO_AUTO_SPACE_ENABLED.name,
+    IS_HAN_LO_IN_WORD_HYPHEN_ENABLED.name,
     IS_CANDIDATE_WINDOW_ENABLED.name,
     IS_LITERAL_ROMAN_CANDIDATE_ENABLED.name,
     SYLLABLE_SEPARATOR.name,

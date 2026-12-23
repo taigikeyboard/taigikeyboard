@@ -244,6 +244,7 @@ fn fetch_at_pos_returns_dictionary_candidates_and_commit_finalizes() {
         },
         &settings,
         stamp,
+        None,
     )
     .expect("commit round trip");
     // trace: hanji-first default → LEAD resolves the Hanji; no romanization
@@ -292,6 +293,7 @@ fn partial_commit_nails_a_segment_and_stays_composing() {
         },
         &settings,
         stamp,
+        None,
     )
     .expect("commit");
     assert_eq!(commit.commit.outcome(), CommitOutcome::Nailed);
@@ -405,7 +407,7 @@ fn confirm_composition_then_insert_is_one_effect() {
     let stamp = fresh_stamp();
     compose("gua2", &settings, stamp);
     let committed =
-        engine::confirm_composition_then_insert(None, " ", false, false, &settings, stamp)
+        engine::confirm_composition_then_insert(None, " ", false, false, &settings, stamp, None)
             .expect("commit");
     let taught = committed.commit.taught_next_word;
     let commit = committed.transition;

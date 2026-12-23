@@ -19,6 +19,7 @@ mod display_rewrite;
 mod double_space;
 mod external_lookup;
 mod good_taigi;
+mod han_lo_spacing;
 mod hanji;
 mod key_family;
 mod khinsiann;
@@ -64,10 +65,10 @@ pub use syllable::{
 pub use tl::to_tl;
 pub use tps::{
     canonicalize_tps_syllable, fold_tps_glyph_alias, from_zhuyin as tps_to_tl, is_tps_char,
-    is_tps_tone_mark, normalize_tps_lookup_scalar, to_zhuyin as tl_numeric_token_to_tps,
-    tps_abbrev_from_tl, tps_notone_boundary_tones, tps_notone_from_tl, tps_notone_or_variant,
-    tps_notone_syllable_ends_from_tl, tps_num_from_tl, tps_num_syllable_ends_from_tl,
-    tps_tone_mark_number,
+    is_tps_tone_mark, is_valid_tps_syllable, normalize_tps_lookup_scalar,
+    to_zhuyin as tl_numeric_token_to_tps, tps_abbrev_from_tl, tps_notone_boundary_tones,
+    tps_notone_from_tl, tps_notone_or_variant, tps_notone_syllable_ends_from_tl, tps_num_from_tl,
+    tps_num_syllable_ends_from_tl, tps_tone_mark_number,
 };
 pub use tps_adjust::{
     adjust as tps_input_adjust, adjust_with_auto_correct as tps_input_adjust_with_auto_correct,

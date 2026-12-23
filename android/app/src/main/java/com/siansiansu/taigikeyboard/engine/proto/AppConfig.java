@@ -963,6 +963,99 @@ public  final class AppConfig extends
     bitField0_ = (bitField0_ & ~0x00000004);
   }
 
+  public static final int AUTO_SPACE_ENABLED_FIELD_NUMBER = 23;
+  private boolean autoSpaceEnabled_;
+  /**
+   * <pre>
+   * Auto-space and Han-Lo spacing cascade (auto-space-revamp-roadmap.md D1–D5).
+   * All three default to false; TPS mode ignores all three.
+   * </pre>
+   *
+   * <code>bool auto_space_enabled = 23;</code>
+   * @return The autoSpaceEnabled.
+   */
+  @java.lang.Override
+  public boolean getAutoSpaceEnabled() {
+    return autoSpaceEnabled_;
+  }
+  /**
+   * <pre>
+   * Auto-space and Han-Lo spacing cascade (auto-space-revamp-roadmap.md D1–D5).
+   * All three default to false; TPS mode ignores all three.
+   * </pre>
+   *
+   * <code>bool auto_space_enabled = 23;</code>
+   * @param value The autoSpaceEnabled to set.
+   */
+  private void setAutoSpaceEnabled(boolean value) {
+
+    autoSpaceEnabled_ = value;
+  }
+  /**
+   * <pre>
+   * Auto-space and Han-Lo spacing cascade (auto-space-revamp-roadmap.md D1–D5).
+   * All three default to false; TPS mode ignores all three.
+   * </pre>
+   *
+   * <code>bool auto_space_enabled = 23;</code>
+   */
+  private void clearAutoSpaceEnabled() {
+
+    autoSpaceEnabled_ = false;
+  }
+
+  public static final int HAN_LO_AUTO_SPACE_ENABLED_FIELD_NUMBER = 24;
+  private boolean hanLoAutoSpaceEnabled_;
+  /**
+   * <code>bool han_lo_auto_space_enabled = 24;</code>
+   * @return The hanLoAutoSpaceEnabled.
+   */
+  @java.lang.Override
+  public boolean getHanLoAutoSpaceEnabled() {
+    return hanLoAutoSpaceEnabled_;
+  }
+  /**
+   * <code>bool han_lo_auto_space_enabled = 24;</code>
+   * @param value The hanLoAutoSpaceEnabled to set.
+   */
+  private void setHanLoAutoSpaceEnabled(boolean value) {
+
+    hanLoAutoSpaceEnabled_ = value;
+  }
+  /**
+   * <code>bool han_lo_auto_space_enabled = 24;</code>
+   */
+  private void clearHanLoAutoSpaceEnabled() {
+
+    hanLoAutoSpaceEnabled_ = false;
+  }
+
+  public static final int HAN_LO_IN_WORD_HYPHEN_ENABLED_FIELD_NUMBER = 25;
+  private boolean hanLoInWordHyphenEnabled_;
+  /**
+   * <code>bool han_lo_in_word_hyphen_enabled = 25;</code>
+   * @return The hanLoInWordHyphenEnabled.
+   */
+  @java.lang.Override
+  public boolean getHanLoInWordHyphenEnabled() {
+    return hanLoInWordHyphenEnabled_;
+  }
+  /**
+   * <code>bool han_lo_in_word_hyphen_enabled = 25;</code>
+   * @param value The hanLoInWordHyphenEnabled to set.
+   */
+  private void setHanLoInWordHyphenEnabled(boolean value) {
+
+    hanLoInWordHyphenEnabled_ = value;
+  }
+  /**
+   * <code>bool han_lo_in_word_hyphen_enabled = 25;</code>
+   */
+  private void clearHanLoInWordHyphenEnabled() {
+
+    hanLoInWordHyphenEnabled_ = false;
+  }
+
   public static com.siansiansu.taigikeyboard.engine.proto.AppConfig parseFrom(
       java.nio.ByteBuffer data)
       throws com.google.protobuf.InvalidProtocolBufferException {
@@ -2059,6 +2152,105 @@ public  final class AppConfig extends
       return this;
     }
 
+    /**
+     * <pre>
+     * Auto-space and Han-Lo spacing cascade (auto-space-revamp-roadmap.md D1–D5).
+     * All three default to false; TPS mode ignores all three.
+     * </pre>
+     *
+     * <code>bool auto_space_enabled = 23;</code>
+     * @return The autoSpaceEnabled.
+     */
+    @java.lang.Override
+    public boolean getAutoSpaceEnabled() {
+      return instance.getAutoSpaceEnabled();
+    }
+    /**
+     * <pre>
+     * Auto-space and Han-Lo spacing cascade (auto-space-revamp-roadmap.md D1–D5).
+     * All three default to false; TPS mode ignores all three.
+     * </pre>
+     *
+     * <code>bool auto_space_enabled = 23;</code>
+     * @param value The autoSpaceEnabled to set.
+     * @return This builder for chaining.
+     */
+    public Builder setAutoSpaceEnabled(boolean value) {
+      copyOnWrite();
+      instance.setAutoSpaceEnabled(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Auto-space and Han-Lo spacing cascade (auto-space-revamp-roadmap.md D1–D5).
+     * All three default to false; TPS mode ignores all three.
+     * </pre>
+     *
+     * <code>bool auto_space_enabled = 23;</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearAutoSpaceEnabled() {
+      copyOnWrite();
+      instance.clearAutoSpaceEnabled();
+      return this;
+    }
+
+    /**
+     * <code>bool han_lo_auto_space_enabled = 24;</code>
+     * @return The hanLoAutoSpaceEnabled.
+     */
+    @java.lang.Override
+    public boolean getHanLoAutoSpaceEnabled() {
+      return instance.getHanLoAutoSpaceEnabled();
+    }
+    /**
+     * <code>bool han_lo_auto_space_enabled = 24;</code>
+     * @param value The hanLoAutoSpaceEnabled to set.
+     * @return This builder for chaining.
+     */
+    public Builder setHanLoAutoSpaceEnabled(boolean value) {
+      copyOnWrite();
+      instance.setHanLoAutoSpaceEnabled(value);
+      return this;
+    }
+    /**
+     * <code>bool han_lo_auto_space_enabled = 24;</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearHanLoAutoSpaceEnabled() {
+      copyOnWrite();
+      instance.clearHanLoAutoSpaceEnabled();
+      return this;
+    }
+
+    /**
+     * <code>bool han_lo_in_word_hyphen_enabled = 25;</code>
+     * @return The hanLoInWordHyphenEnabled.
+     */
+    @java.lang.Override
+    public boolean getHanLoInWordHyphenEnabled() {
+      return instance.getHanLoInWordHyphenEnabled();
+    }
+    /**
+     * <code>bool han_lo_in_word_hyphen_enabled = 25;</code>
+     * @param value The hanLoInWordHyphenEnabled to set.
+     * @return This builder for chaining.
+     */
+    public Builder setHanLoInWordHyphenEnabled(boolean value) {
+      copyOnWrite();
+      instance.setHanLoInWordHyphenEnabled(value);
+      return this;
+    }
+    /**
+     * <code>bool han_lo_in_word_hyphen_enabled = 25;</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearHanLoInWordHyphenEnabled() {
+      copyOnWrite();
+      instance.clearHanLoInWordHyphenEnabled();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:taigi.engine.AppConfig)
   }
   @java.lang.Override
@@ -2094,12 +2286,15 @@ public  final class AppConfig extends
             "hanLoMixed_",
             "tpsAutoCorrectDisabled_",
             "tpsAutoCorrectRules_",
+            "autoSpaceEnabled_",
+            "hanLoAutoSpaceEnabled_",
+            "hanLoInWordHyphenEnabled_",
           };
           java.lang.String info =
-              "\u0000\u0012\u0000\u0001\u0002\u0016\u0012\u0000\u0000\u0000\u0002\u0208\u0003\u0007" +
+              "\u0000\u0015\u0000\u0001\u0002\u0019\u0015\u0000\u0000\u0000\u0002\u0208\u0003\u0007" +
               "\u0004\u0007\u0005\u0007\b\u0007\t\f\u000b\u0007\f\u0007\r\u1009\u0000\u000e\f\u000f" +
               "\u1009\u0001\u0010\u0007\u0011\u0007\u0012\u0007\u0013\u0007\u0014\u0007\u0015\u0007" +
-              "\u0016\u1009\u0002";
+              "\u0016\u1009\u0002\u0017\u0007\u0018\u0007\u0019\u0007";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

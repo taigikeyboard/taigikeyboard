@@ -21,21 +21,24 @@ import java.util.UUID
 class ThemeEditorActivity : ComponentActivity() {
     companion object {
         private const val EXTRA_THEME_ID = "theme_id"
+        private const val EXTRA_NAME = "name"
         private const val EXTRA_BASE_THEME_ID = "base_theme_id"
 
-        /**
-         * [themeId] null = create a new theme; a UUID string = edit that theme. [baseThemeId] (create
-         * only) = customize a new theme from that built-in.
-         */
+        /** Edits the theme [themeId]. */
+        fun editIntent(
+            context: Context,
+            themeId: String,
+        ): Intent = Intent(context, ThemeEditorActivity::class.java).putExtra(EXTRA_THEME_ID, themeId)
+
+        /** A new theme named [name] in the Theme tab's dialog, customized from the built-in [baseThemeId] when set. */
         fun createIntent(
             context: Context,
-            themeId: String?,
-            baseThemeId: String? = null,
+            name: String,
+            baseThemeId: String?,
         ): Intent =
-            Intent(context, ThemeEditorActivity::class.java).apply {
-                themeId?.let { putExtra(EXTRA_THEME_ID, it) }
-                baseThemeId?.let { putExtra(EXTRA_BASE_THEME_ID, it) }
-            }
+            Intent(context, ThemeEditorActivity::class.java)
+                .putExtra(EXTRA_NAME, name)
+                .putExtra(EXTRA_BASE_THEME_ID, baseThemeId)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -65,7 +68,7 @@ class ThemeEditorActivity : ComponentActivity() {
                 themeImageCache = root.themeImages,
                 editing = editing,
                 base = intent.getStringExtra(EXTRA_BASE_THEME_ID)?.let { BuiltInThemes.theme(it) },
-                canSaveNew = { store.load().size < UserThemeStore.MAX_USER_THEMES },
+                newName = intent.getStringExtra(EXTRA_NAME).orEmpty(),
                 onSave = { name, appearance, baseThemeId -> saveTheme(prefs, store, editing, name, appearance, baseThemeId) },
                 onNavigateBack = { onBackPressedDispatcher.onBackPressed() },
             )
@@ -83,8 +86,7 @@ class ThemeEditorActivity : ComponentActivity() {
         }
     }
 
-    // Returns false only when adding a NEW theme loses a cap race (caller re-shows
-    // the cap dialog).
+    // Returns false only when a NEW theme would pass the cap (the caller shows the cap dialog).
     private fun saveTheme(
         prefs: PrefHelper,
         store: UserThemeStore,
@@ -93,6 +95,8 @@ class ThemeEditorActivity : ComponentActivity() {
         appearance: ThemeAppearance,
         baseThemeId: String?,
     ): Boolean {
+        // A second tap on Save while the editor closes: a new theme would be stored twice.
+        if (isFinishing) return true
         val now = System.currentTimeMillis()
         if (editing == null) {
             val theme = UserTheme(UUID.randomUUID().toString(), name, appearance, createdAt = now, updatedAt = now, baseThemeId = baseThemeId)

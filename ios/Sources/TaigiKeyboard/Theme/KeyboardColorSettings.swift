@@ -402,6 +402,9 @@ struct KeyboardColorSettings: Equatable {
     /// derived from the gradient / key fill in `candidateTints`. Unlike the other roles a
     /// user theme keeps it nil until customized — nil is palette-derived, not scheme-following.
     var candidateHighlightColor: CodableColor?
+    /// User-picked color of what is chosen on the GoodTaigi grid while a key is held. nil = the
+    /// fixed blue; a user theme keeps it nil until customized. Painted via `goodTaigiHighlight`.
+    var goodTaigiHighlightColor: CodableColor?
 
     static let `default` = KeyboardColorSettings()
 
@@ -476,6 +479,14 @@ struct KeyboardColorSettings: Equatable {
         return (fill, fill.deepened(by: Self.candidatePressedDeepenFactor))
     }
 
+    /// The fill of the picked state on the GoodTaigi grid and the text drawn on it: the user's
+    /// color with white or black text, whichever reads on it, else white on blue.
+    // CROSS-PLATFORM INVARIANT — mirrors android .../ime/theme/KeyboardColorSettings.kt goodTaigiHighlight.
+    var goodTaigiHighlight: (fill: Color, text: Color) {
+        guard let custom = goodTaigiHighlightColor else { return (.blue, .white) }
+        return (custom.color, custom.isDark ? .white : .black)
+    }
+
     /// The background gradient, or nil for a solid / photo / adaptive background. Single
     /// source for the candidate-tint derivation and the built-in theme tests.
     var backgroundGradient: ThemeGradient? {
@@ -525,6 +536,7 @@ extension KeyboardColorSettings: Codable {
     /// surface now (USER 2026-09-19). Encoding writes only the current keys.
     private enum CodingKeys: String, CodingKey {
         case background, keyTextColor, normalKeyFillColor, specialKeyFillColor, candidateTextColor, candidateHighlightColor
+        case goodTaigiHighlightColor
         case legacyBackgroundColor = "backgroundColor"
         case legacyBackgroundGradient = "backgroundGradient"
     }
@@ -536,6 +548,7 @@ extension KeyboardColorSettings: Codable {
         specialKeyFillColor = try container.decodeIfPresent(CodableColor.self, forKey: .specialKeyFillColor)
         candidateTextColor = try container.decodeIfPresent(CodableColor.self, forKey: .candidateTextColor)
         candidateHighlightColor = try container.decodeIfPresent(CodableColor.self, forKey: .candidateHighlightColor)
+        goodTaigiHighlightColor = try container.decodeIfPresent(CodableColor.self, forKey: .goodTaigiHighlightColor)
         // `try?`: a background `type` this build does not know (written by a newer build),
         // or a legacy gradient with too few stops, degrades to the next fallback instead
         // of failing the whole theme list.
@@ -558,6 +571,7 @@ extension KeyboardColorSettings: Codable {
         try container.encodeIfPresent(specialKeyFillColor, forKey: .specialKeyFillColor)
         try container.encodeIfPresent(candidateTextColor, forKey: .candidateTextColor)
         try container.encodeIfPresent(candidateHighlightColor, forKey: .candidateHighlightColor)
+        try container.encodeIfPresent(goodTaigiHighlightColor, forKey: .goodTaigiHighlightColor)
     }
 }
 
@@ -567,7 +581,8 @@ extension KeyboardColorSettings: Codable {
 /// carries a `nil` (scheme-following) role and renders identically in light and
 /// dark mode (USER 2026-09-19). Background is the light keyboard grey; the key
 /// fill is white (USER 2026-09-25) and shared by letter and special keys.
-/// `candidateHighlightColor` stays nil (auto, derived from the palette) — see `candidateTints`.
+/// `candidateHighlightColor` stays nil (auto, derived from the palette) — see `candidateTints` —
+/// and so does `goodTaigiHighlightColor` (blue).
 // CROSS-PLATFORM INVARIANT — mirrors android .../ime/theme/KeyboardColorSettings.kt UserThemeSeed
 // Drift = a new custom theme starts from different colors per platform.
 enum UserThemeSeed {
@@ -585,7 +600,7 @@ enum UserThemeSeed {
         candidateTextColor: candidateText,
     )
 
-    /// The seed value of one role (every role but the auto `candidateHighlightColor` is set in `colors`).
+    /// The seed value of one role (every role but the two highlights is set in `colors`).
     static func color(_ role: KeyPath<KeyboardColorSettings, CodableColor?>) -> CodableColor {
         colors[keyPath: role]!
     }
@@ -595,13 +610,14 @@ extension KeyboardColorSettings {
     /// Fills every `nil` role from `UserThemeSeed` and folds the special key fill into
     /// the letter fill (`keyFillColor`). Applied when user themes are loaded, so themes
     /// saved before the seed or the single key fill existed match the editor without a
-    /// migration write. `candidateHighlightColor` passes through as-is: its nil means auto.
+    /// migration write. The two highlight colors pass through as-is: their nil means auto.
     func seededForUserTheme() -> KeyboardColorSettings {
         var seeded = KeyboardColorSettings(
             background: background ?? UserThemeSeed.background,
             keyTextColor: keyTextColor ?? UserThemeSeed.keyText,
             candidateTextColor: candidateTextColor ?? UserThemeSeed.candidateText,
             candidateHighlightColor: candidateHighlightColor,
+            goodTaigiHighlightColor: goodTaigiHighlightColor,
         )
         seeded.keyFillColor = normalKeyFillColor ?? UserThemeSeed.keyFill
         return seeded

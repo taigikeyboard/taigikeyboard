@@ -16,6 +16,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -23,7 +26,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.siansiansu.taigikeyboard.R
 import com.siansiansu.taigikeyboard.i18n.LocalStringResolver
+import com.siansiansu.taigikeyboard.i18n.StringResolver
 import com.siansiansu.taigikeyboard.i18n.generated.L10n
+import com.siansiansu.taigikeyboard.i18n.generated.StringKey
 import com.siansiansu.taigikeyboard.i18n.generated.commonDuplicateName
 import com.siansiansu.taigikeyboard.i18n.stringRes
 import com.siansiansu.taigikeyboard.ime.settings.PrefHelper
@@ -43,10 +48,11 @@ import com.siansiansu.taigikeyboard.ui.components.GalleryCardMenu
 import com.siansiansu.taigikeyboard.ui.components.GalleryCreateCard
 import com.siansiansu.taigikeyboard.ui.components.GalleryScreenshot
 import com.siansiansu.taigikeyboard.ui.components.GalleryShelf
+import com.siansiansu.taigikeyboard.ui.components.NameDialog
 import com.siansiansu.taigikeyboard.ui.theme.AppStyle
 
 // Theme tab main screen: a custom-theme shelf (Create New + saved themes with an
-// apply/edit/duplicate/delete menu) above one built-in shelf per key-style family (Filled /
+// apply/edit/duplicate/delete menu; Create New and a built-in's Customize ask the name first) above one built-in shelf per key-style family (Filled /
 // Outlined / Borderless — same 7 colors, different key style). Selecting any card writes
 // selectedThemeId, which wakes the P2 render seam (gradient background + key shadow
 // + key border). The editor lives in ThemeEditorActivity; add/edit/delete refresh
@@ -61,6 +67,13 @@ internal fun selectionAfterDelete(
     deletedId: String,
     currentSelection: String,
 ): String = if (currentSelection == deletedId) ThemeId.DEFAULT else currentSelection
+
+/**
+ * A theme name as saved: a blank one becomes "New Theme" in the display language of that moment, an
+ * ordinary name the user can change later.
+ * CROSS-PLATFORM INVARIANT — mirrors iOS App/Tabs/Theme/ThemePickerView.swift `themeNameOrDefault`.
+ */
+internal fun StringResolver.themeNameOrDefault(name: String): String = name.trim().ifEmpty { resolve(StringKey.THEME_EDITOR_TITLE_NEW) }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -88,6 +101,15 @@ fun ThemePickerScreen(
         userThemeStore.delete(theme.id)
         val next = selectionAfterDelete(theme.id, prefs.selectedThemeId)
         if (next != prefs.selectedThemeId) prefs.selectedThemeId = next
+    }
+
+    // The name dialog, open before the editor as on the Layout tab, and the built-in its theme starts
+    // from (null = blank).
+    var showNameDialog by rememberSaveable { mutableStateOf(false) }
+    var newThemeBaseId by rememberSaveable { mutableStateOf<String?>(null) }
+    val startCreating: (String?) -> Unit = { baseThemeId ->
+        newThemeBaseId = baseThemeId
+        showNameDialog = true
     }
 
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
@@ -128,12 +150,10 @@ fun ThemePickerScreen(
                 userThemes = userThemes,
                 canCreateTheme = canCreateTheme,
                 selectedThemeId = selectedThemeId,
-                onCreateNew = {
-                    context.startActivity(ThemeEditorActivity.createIntent(context, null))
-                },
+                onCreateNew = { startCreating(null) },
                 onApply = applyTheme,
                 onEdit = { theme ->
-                    context.startActivity(ThemeEditorActivity.createIntent(context, theme.id))
+                    context.startActivity(ThemeEditorActivity.editIntent(context, theme.id))
                 },
                 onDuplicate = { theme ->
                     userThemeStore.add(theme.duplicated(stringResolver.commonDuplicateName(theme.name)), anchorId = theme.id)
@@ -147,15 +167,25 @@ fun ThemePickerScreen(
                     themes = family.themes,
                     selectedThemeId = selectedThemeId,
                     onThemeSelected = applyTheme,
-                    onCustomize =
-                        if (canCreateTheme) {
-                            { theme -> context.startActivity(ThemeEditorActivity.createIntent(context, null, baseThemeId = theme.id)) }
-                        } else {
-                            null
-                        },
+                    onCustomize = if (canCreateTheme) ({ theme -> startCreating(theme.id) }) else null,
                 )
             }
         }
+    }
+
+    if (showNameDialog) {
+        val baseThemeId = newThemeBaseId
+        NameDialog(
+            title = L10n.themeNameHeader,
+            placeholder = L10n.themeNamePlaceholder,
+            initialName = baseThemeId?.let { BuiltInThemes.theme(it) }?.let { stringRes(it.displayNameKey) }.orEmpty(),
+            confirmLabel = L10n.commonOk,
+            onConfirm = { entered ->
+                showNameDialog = false
+                context.startActivity(ThemeEditorActivity.createIntent(context, stringResolver.themeNameOrDefault(entered), baseThemeId))
+            },
+            onDismiss = { showNameDialog = false },
+        )
     }
 }
 

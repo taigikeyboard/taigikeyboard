@@ -266,18 +266,28 @@ with open(snapshot_path, "r", encoding="utf-8") as fh:
 failures = []
 details = []
 pid_launches = []
+worker_pids = []
+all_pids = []
 launch_sections = 0
 crash_messages = []
 
 pid_re = re.compile(r"^Process with pid (\d+) launched$")
+worker_pid_re = re.compile(r"\((\d+)\)$")
 
 def walk_action_log(node):
     global launch_sections
     if isinstance(node, dict):
-        if node.get("domainType") == "Xcode.IDEActivityLogDomainType.LaunchLog":
+        domain_type = node.get("domainType")
+        if domain_type == "Xcode.IDEActivityLogDomainType.LaunchLog":
             subs = node.get("subsections")
             if isinstance(subs, list):
                 launch_sections += len(subs)
+        elif domain_type == "com.apple.dt.IDE.UnitTestLogSection.Worker":
+            title = node.get("title")
+            if isinstance(title, str):
+                match = worker_pid_re.search(title)
+                if match and match.group(1) not in worker_pids:
+                    worker_pids.append(match.group(1))
         msgs = node.get("messages")
         if isinstance(msgs, list):
             for msg in msgs:
@@ -333,9 +343,14 @@ else:
             )
         else:
             walk_action_log(action_log)
+            all_pids = list(dict.fromkeys(pid_launches + worker_pids))
             if len(pid_launches) > 1:
                 failures.append(
                     f"test host respawned: recorded {len(pid_launches)} 'Process with pid ... launched' events (pids: {', '.join(pid_launches)})"
+                )
+            elif len(all_pids) > 1:
+                failures.append(
+                    f"test host respawned: observed {len(all_pids)} distinct test-host pids ({', '.join(all_pids)})"
                 )
             if launch_sections > 1:
                 failures.append(
@@ -347,9 +362,13 @@ else:
                 )
                 for msg in crash_messages:
                     details.append(f"  {msg}")
-            if xcodebuild_rc == 0 and len(pid_launches) == 0:
+            # Xcode 27.2+ logs both a LaunchLog subsection and a "Process with pid
+            # <pid> launched" notice; Xcode 26.6 (macos-26 CI) records the
+            # LaunchLog subsection and puts the host PID on the Worker section
+            # title ("TaigiKeyboard (<pid>)") without emitting the pid notice.
+            if xcodebuild_rc == 0 and launch_sections == 0 and len(pid_launches) == 0:
                 failures.append(
-                    "no 'Process with pid ... launched' event recorded in xcresult action log"
+                    "no test-host launch recorded in xcresult action log (0 LaunchLog subsections and 0 'Process with pid ... launched' events)"
                 )
 
 def list_ips(directory):
@@ -531,7 +550,9 @@ if new_ips:
         )
 
 if xcodebuild_rc == 0 and not failures:
-    print(f"ios-test: OK — 1 test-host launch (pid {pid_launches[0]}), 0 new crash reports")
+    host_pid = all_pids[0] if all_pids else None
+    pid_suffix = f" (pid {host_pid})" if host_pid else ""
+    print(f"ios-test: OK — 1 test-host launch{pid_suffix}, 0 new crash reports")
     sys.exit(0)
 
 if details:

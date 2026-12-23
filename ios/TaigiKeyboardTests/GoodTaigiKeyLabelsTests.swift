@@ -46,15 +46,19 @@ final class GoodTaigiKeyLabelsTests: XCTestCase {
         XCTAssertNil(GoodTaigiKeys.page(for: .emojis, mode: .tl))
     }
 
-    func testGoodTaigiKeys_spaceCoversTheScriptKeyOnTheEnglishPageOnly() {
-        XCTAssertEqual(GoodTaigiKeys.key(GoodTaigiKeys.script, on: .english), GoodTaigiKeys.space)
-        XCTAssertEqual(GoodTaigiKeys.key(GoodTaigiKeys.script, on: .number), GoodTaigiKeys.script)
-        XCTAssertEqual(GoodTaigiKeys.key(2, on: .english), 2)
-        XCTAssertEqual(GoodTaigiKeys.key(at: 5, left: true), GoodTaigiKeys.script)
-    }
-
     func testStackingSides_splitsTwoLettersButKeepsALoneSlash() {
         XCTAssertEqual(GoodTaigiKeyLabels.stackingSides(["1", "ㆡ/ㆢ", "", "", "", "/", "", "", ""]), ["1", "ㆡ\nㆢ", "", "", "", "/", "", "", ""])
+    }
+
+    func testPlace_fontScale_resizesALabelWithRoomToSpare() {
+        let labels = ["a"] + Array(repeating: "", count: 8)
+        let sizes = [0.85, 1, 1.15].map { scale in
+            GoodTaigiKeyLabels.place(labels, in: CGSize(width: 68, height: 48), fontScale: scale) { _, fontSize in fontSize / 2 }[0].fontSize
+        }
+        // trace: no hints → tap = 48 × 0.46 = 22.08, times the scale; the 40 pt inner height leaves it whole.
+        XCTAssertEqual(sizes[0], 18.768, accuracy: 0.001)
+        XCTAssertEqual(sizes[1], 22.08, accuracy: 0.001)
+        XCTAssertEqual(sizes[2], 25.392, accuracy: 0.001)
     }
 
     private func assertApart(_ request: Taigi_Engine_GoodTaigiStroke, _ context: String) throws {
@@ -68,7 +72,14 @@ final class GoodTaigiKeyLabelsTests: XCTestCase {
     }
 
     private func assertApart(_ labels: [String], _ size: CGSize, _ context: String) {
-        let placed = GoodTaigiKeyLabels.place(labels, in: size) { slot, fontSize in
+        // The theme's key font size runs from 0.85 to 1.15.
+        for fontScale in [0.85, 1, 1.15] {
+            assertApart(labels, size, fontScale: fontScale, "\(context) x\(fontScale)")
+        }
+    }
+
+    private func assertApart(_ labels: [String], _ size: CGSize, fontScale: CGFloat, _ context: String) {
+        let placed = GoodTaigiKeyLabels.place(labels, in: size, fontScale: fontScale) { slot, fontSize in
             (labels[slot] as NSString).size(withAttributes: [.font: UIFont.systemFont(ofSize: fontSize)]).width
         }
         XCTAssertEqual(placed.count, labels.count(where: { !$0.isEmpty }), context)

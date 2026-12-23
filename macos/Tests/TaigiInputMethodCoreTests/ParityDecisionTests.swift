@@ -183,7 +183,7 @@ final class ParityDecisionTests: XCTestCase {
                 isListOnScreen: isListOnScreen,
                 selectedIndex: { isListOnScreen ? 0 : nil },
                 indexForKeySlot: { _ in nil },
-                canSwapPrecedingSpace: nil,
+                hostCursorContext: nil,
             ),
         )
     }

@@ -100,14 +100,17 @@ pub(super) fn merge_custom_dedupe_sort(
         if !ctx.tone_pin.admits_learned(&entry.canonical_tl, ctx.mode) {
             continue;
         }
-        out.push(learned_entry_to_candidate(
-            entry,
-            (0, raw_len),
-            ctx.freq_map,
-            ctx.now_ms,
-            ctx.context,
-            coverage_kind,
-        ));
+        out.push(RawCandidate {
+            space_tone_rank: ctx.tone_pin.space_tone_rank_user_row(&entry.canonical_tl),
+            ..learned_entry_to_candidate(
+                entry,
+                (0, raw_len),
+                ctx.freq_map,
+                ctx.now_ms,
+                ctx.context,
+                coverage_kind,
+            )
+        });
     }
     dedupe_by_roman_hanji_span(&mut out, ctx.khinsiann_in_hanji);
     // Hàn-Lô lām: every word's romanization, the user's words included; a
@@ -195,15 +198,18 @@ fn push_custom_entries(
         if !admits(&entry.roman) || !ctx.tone_pin.admits_custom(&entry.roman, ctx.mode) {
             continue;
         }
-        out.push(custom_entry_to_candidate(
-            entry,
-            (0, raw_len),
-            ctx.freq_map,
-            ctx.now_ms,
-            ctx.context,
-            coverage_kind,
-            ctx.mode,
-        ));
+        out.push(RawCandidate {
+            space_tone_rank: ctx.tone_pin.space_tone_rank_user_row(&entry.roman),
+            ..custom_entry_to_candidate(
+                entry,
+                (0, raw_len),
+                ctx.freq_map,
+                ctx.now_ms,
+                ctx.context,
+                coverage_kind,
+                ctx.mode,
+            )
+        });
     }
 }
 
@@ -270,6 +276,8 @@ pub(super) fn record_to_candidate(
         bitmask,
         user_weight,
         context_rank,
+        // Stamped by the callers that hold the span's tone pin.
+        space_tone_rank: 0,
         coverage_kind,
         // dict.bin FST hit — `source_tier_rank` derives the rank from
         // `bitmask`; `is_custom = false` keeps the kautian/taigitv/…
@@ -381,6 +389,8 @@ pub(super) fn custom_entry_to_candidate(
         bitmask: 0,
         user_weight,
         context_rank,
+        // Stamped by the callers that hold the span's tone pin.
+        space_tone_rank: 0,
         coverage_kind,
         is_custom: true,
     }
@@ -656,6 +666,7 @@ mod item12_custom_dedupe_tests {
             bitmask,
             user_weight: 0.0,
             context_rank: CONTEXT_RANK_NONE,
+            space_tone_rank: 0,
             coverage_kind: COVERAGE_KIND_FULL,
             is_custom: false,
         }

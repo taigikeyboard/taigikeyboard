@@ -141,7 +141,16 @@ impl ComposingTracker {
             is_list_on_screen: self.is_list_on_screen,
             selected_index: self.selected_index,
             slot_indices: self.slot_indices.clone(),
-            swap_available: self.swap_available,
+            host_cursor: self
+                .swap_available
+                .then(|| crate::proto::HostCursorContext {
+                    availability: crate::proto::HostContextAvailability::HostContextAvailable
+                        as i32,
+                    caret_matches_arm: true,
+                    char_before: " ".to_owned(),
+                    char_after: String::new(),
+                    can_delete_surrounding: true,
+                }),
         }
     }
 

@@ -344,8 +344,8 @@ impl WebSession {
     /// the caret unseen, so the arm cannot outlive the caret it was set at. A
     /// Shift-click is a click, not a tap.
     pub(crate) fn caret_moved(&mut self) {
-        self.state.armed_auto_space = false;
-        self.state.composing_auto_space = false;
+        // temporary, remove after Phase 3 (#1429): Web moves to full host_cursor reporting.
+        taigi_desktop_core::session::disarm_auto_space(&self.runtime, CONTEXT, &mut self.state);
         self.shift_tap.clear();
     }
 
@@ -1101,8 +1101,19 @@ mod tests {
         session
             .set_settings(r#"{"values":{"autoSpaceEnabled":true}}"#)
             .unwrap();
-        session.state.armed_auto_space = true;
+        let shift_enter = BrowserKey {
+            shift: true,
+            ..press("Enter", "Enter")
+        };
+        let arm_roman_space = |session: &mut WebSession| {
+            session.key_down(&press("t", "KeyT"));
+            session.key_down(&press("a", "KeyA"));
+            session.key_down(&press("i", "KeyI"));
+            let _ = session.key_down(&shift_enter);
+            assert!(session.state.armed_auto_space);
+        };
 
+        arm_roman_space(&mut session);
         let first = parsed(session.key_down(&press(" ", "Space")));
         assert_eq!(first["handled"], true);
         assert_eq!(emit_types(&first), Vec::<&str>::new());
@@ -1113,13 +1124,13 @@ mod tests {
         assert_eq!(emit_types(&second), Vec::<&str>::new());
 
         // Caret moving disarms before idle Space arrives.
-        session.state.armed_auto_space = true;
+        arm_roman_space(&mut session);
         session.caret_moved();
         let after_move = parsed(session.key_down(&press(" ", "Space")));
         assert_eq!(after_move["handled"], false);
 
         // Shift+Space is never swallowed and spends the arm.
-        session.state.armed_auto_space = true;
+        arm_roman_space(&mut session);
         let shift_space = parsed(session.key_down(&BrowserKey {
             shift: true,
             ..press(" ", "Space")

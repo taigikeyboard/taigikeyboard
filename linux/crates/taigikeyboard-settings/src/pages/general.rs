@@ -175,11 +175,33 @@ pub fn build<'a>(mut context: PageContext<'a>, page: &adw::PreferencesPage) -> P
         },
         |document| document.bool(&keys::IS_NASAL_MARKER_UPPERCASE_ENABLED),
     );
-    context.switch_row(
-        &group,
+    let auto_space_row = context.switch_row_in(
+        |row| group.add(row),
         StringKey::SettingsAutoSpace,
         keys::IS_AUTO_SPACE_ENABLED,
     );
+    auto_space_row.set_sensitive(context.document.allows_auto_space());
+    context.on_refresh(move |document| {
+        auto_space_row.set_sensitive(document.allows_auto_space());
+    });
+    let han_lo_auto_space_row = context.switch_row_in(
+        |row| group.add(row),
+        StringKey::SettingsHanLoAutoSpace,
+        keys::IS_HAN_LO_AUTO_SPACE_ENABLED,
+    );
+    han_lo_auto_space_row.set_sensitive(context.document.allows_han_lo_auto_space());
+    context.on_refresh(move |document| {
+        han_lo_auto_space_row.set_sensitive(document.allows_han_lo_auto_space());
+    });
+    let han_lo_in_word_hyphen_row = context.switch_row_in(
+        |row| group.add(row),
+        StringKey::SettingsHanLoInWordHyphen,
+        keys::IS_HAN_LO_IN_WORD_HYPHEN_ENABLED,
+    );
+    han_lo_in_word_hyphen_row.set_sensitive(context.document.allows_han_lo_in_word_hyphen());
+    context.on_refresh(move |document| {
+        han_lo_in_word_hyphen_row.set_sensitive(document.allows_han_lo_in_word_hyphen());
+    });
     let language_labels = DisplayLanguage::PICKER
         .iter()
         .map(|language| display_language_label(*language, context.strings))

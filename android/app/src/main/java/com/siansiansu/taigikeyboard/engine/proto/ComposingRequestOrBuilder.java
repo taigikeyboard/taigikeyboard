@@ -227,10 +227,51 @@ public interface ComposingRequestOrBuilder extends
 
   /**
    * <pre>
+   * Auto-space provenance FSM &amp; idle key verdicts (auto-space-revamp-roadmap.md D9–D11).
+   * </pre>
+   *
+   * <code>.taigi.engine.ResolveIdleKey resolve_idle_key = 47;</code>
+   * @return Whether the resolveIdleKey field is set.
+   */
+  boolean hasResolveIdleKey();
+  /**
+   * <pre>
+   * Auto-space provenance FSM &amp; idle key verdicts (auto-space-revamp-roadmap.md D9–D11).
+   * </pre>
+   *
+   * <code>.taigi.engine.ResolveIdleKey resolve_idle_key = 47;</code>
+   * @return The resolveIdleKey.
+   */
+  com.siansiansu.taigikeyboard.engine.proto.ResolveIdleKey getResolveIdleKey();
+
+  /**
+   * <code>.taigi.engine.DisarmAutoSpace disarm_auto_space = 48;</code>
+   * @return Whether the disarmAutoSpace field is set.
+   */
+  boolean hasDisarmAutoSpace();
+  /**
+   * <code>.taigi.engine.DisarmAutoSpace disarm_auto_space = 48;</code>
+   * @return The disarmAutoSpace.
+   */
+  com.siansiansu.taigikeyboard.engine.proto.DisarmAutoSpace getDisarmAutoSpace();
+
+  /**
+   * <code>.taigi.engine.RecordExternalCommit record_external_commit = 49;</code>
+   * @return Whether the recordExternalCommit field is set.
+   */
+  boolean hasRecordExternalCommit();
+  /**
+   * <code>.taigi.engine.RecordExternalCommit record_external_commit = 49;</code>
+   * @return The recordExternalCommit.
+   */
+  com.siansiansu.taigikeyboard.engine.proto.RecordExternalCommit getRecordExternalCommit();
+
+  /**
+   * <pre>
    * Desktop / Web: manual conversion of the TPS glyph before the caret.
    * </pre>
    *
-   * <code>.taigi.engine.TpsManualConvert tps_manual_convert = 51;</code>
+   * <code>.taigi.engine.TpsManualConvert tps_manual_convert = 52;</code>
    * @return Whether the tpsManualConvert field is set.
    */
   boolean hasTpsManualConvert();
@@ -239,7 +280,7 @@ public interface ComposingRequestOrBuilder extends
    * Desktop / Web: manual conversion of the TPS glyph before the caret.
    * </pre>
    *
-   * <code>.taigi.engine.TpsManualConvert tps_manual_convert = 51;</code>
+   * <code>.taigi.engine.TpsManualConvert tps_manual_convert = 52;</code>
    * @return The tpsManualConvert.
    */
   com.siansiansu.taigikeyboard.engine.proto.TpsManualConvert getTpsManualConvert();
@@ -270,6 +311,27 @@ public interface ComposingRequestOrBuilder extends
    * @return The nextWordContext.
    */
   com.siansiansu.taigikeyboard.engine.proto.NextWordContext getNextWordContext();
+
+  /**
+   * <pre>
+   * Platform-supplied 1-character host cursor context for auto-space swallow,
+   * swap, leading-space prepend, and trailing-space suppression (D9–D10).
+   * </pre>
+   *
+   * <code>optional .taigi.engine.HostCursorContext host_cursor = 51;</code>
+   * @return Whether the hostCursor field is set.
+   */
+  boolean hasHostCursor();
+  /**
+   * <pre>
+   * Platform-supplied 1-character host cursor context for auto-space swallow,
+   * swap, leading-space prepend, and trailing-space suppression (D9–D10).
+   * </pre>
+   *
+   * <code>optional .taigi.engine.HostCursorContext host_cursor = 51;</code>
+   * @return The hostCursor.
+   */
+  com.siansiansu.taigikeyboard.engine.proto.HostCursorContext getHostCursor();
 
   public com.siansiansu.taigikeyboard.engine.proto.ComposingRequest.MethodCase getMethodCase();
 }

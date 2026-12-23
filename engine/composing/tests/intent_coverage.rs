@@ -142,6 +142,7 @@ fn intent_missing_method_returns_error() {
         &ComposingRequest {
             method: None,
             next_word_context: None,
+            host_cursor: None,
         },
         &mut engine,
         &config_tl(),

@@ -362,6 +362,20 @@ pub struct EngineSettings {
     /// default on every platform. macOS keeps a Swift twin of the default:
     /// `EngineSettings.swift` `isOutputBothScripts`.
     pub is_output_both_scripts: bool,
+    /// Romanization Auto-Space — `AppConfig.auto_space_enabled`. Effective value
+    /// (masked off under TPS). Off by default. macOS keeps a Swift twin:
+    /// `EngineSettings.swift` `isAutoSpaceEnabled`.
+    pub is_auto_space_enabled: bool,
+    /// Han-Lo Auto-Space — `AppConfig.han_lo_auto_space_enabled`. Effective
+    /// value (masked off under TPS or when Romanization Auto-Space is off).
+    /// Off by default. macOS keeps a Swift twin: `EngineSettings.swift`
+    /// `isHanLoAutoSpaceEnabled`.
+    pub is_han_lo_auto_space_enabled: bool,
+    /// Han-Lo In-Word Hyphen — `AppConfig.han_lo_in_word_hyphen_enabled`.
+    /// Effective value (masked off under TPS or when either parent is off).
+    /// Off by default. macOS keeps a Swift twin: `EngineSettings.swift`
+    /// `isHanLoInWordHyphenEnabled`.
+    pub is_han_lo_in_word_hyphen_enabled: bool,
 }
 
 impl EngineSettings {
@@ -396,6 +410,9 @@ impl EngineSettings {
             is_khinsiann_in_hanji_enabled: false,
             is_han_lo_mixed_enabled: false,
             is_output_both_scripts: false,
+            is_auto_space_enabled: false,
+            is_han_lo_auto_space_enabled: false,
+            is_han_lo_in_word_hyphen_enabled: false,
         }
     };
 }

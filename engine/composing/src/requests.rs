@@ -98,6 +98,9 @@ pub fn decode_intent(req: &ComposingRequest) -> Result<Intent, ComposingError> {
         Method::TpsManualConvert(_) => Intent::TpsManualConvert,
         Method::CommitAsShown(_) => Intent::CommitAsShown,
         Method::CommitAsTyped(_) => Intent::CommitAsTyped,
+        Method::ResolveIdleKey(m) => Intent::ResolveIdleKey(m),
+        Method::DisarmAutoSpace(_) => Intent::DisarmAutoSpace,
+        Method::RecordExternalCommit(m) => Intent::RecordExternalCommit { text: m.text },
         Method::MoveCaret(m) => Intent::MoveCaret {
             direction: match m.direction() {
                 protos::engine::CaretDirection::Left => Some(CaretDirection::Left),
@@ -148,7 +151,15 @@ pub fn handle(
     config: &AppConfig,
 ) -> Result<ComposingResponse, ComposingError> {
     let intent = decode_intent(req)?;
-    Ok(apply(intent, engine, config))
+    if intent.is_read_only() {
+        let (response, listing) = query_listing(&intent, engine, config);
+        engine.remember_listing(listing, config);
+        Ok(response)
+    } else {
+        Ok(engine
+            .apply_ranked_with_cursor(intent, config, None, req.host_cursor.as_ref())
+            .response)
+    }
 }
 
 /// Apply an already-decoded intent. Read-only intents are answered by
@@ -520,6 +531,7 @@ mod tests {
             bitmask: 0,
             user_weight: 0.0,
             context_rank: ranking::CONTEXT_RANK_NONE,
+            space_tone_rank: 0,
             coverage_kind: lexicon::COVERAGE_KIND_FULL,
             is_custom: false,
         };
@@ -547,6 +559,7 @@ mod tests {
             bitmask: 0,
             user_weight: 0.0,
             context_rank: ranking::CONTEXT_RANK_NONE,
+            space_tone_rank: 0,
             coverage_kind: lexicon::COVERAGE_KIND_FULL,
             is_custom: false,
         };

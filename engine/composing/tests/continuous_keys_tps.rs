@@ -459,7 +459,7 @@ fn a_dead_longest_single_gives_way_under_tps_too() {
         mapped(&keys),
         vec![
             ((0, 6), "tps:ㄍㄚ".to_string()),
-            ((0, 17), "tps:ㄍㄚㄉㄧㄣˊ".to_string())
+            ((0, 17), "tps:ㄍㄚㄉㄧㄣ".to_string())
         ],
     );
     // Control: toneless, nothing is closed — kat stays and ka survives beside

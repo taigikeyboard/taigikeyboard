@@ -243,14 +243,36 @@ pub fn view(
             },
             context,
         ),
-        // The space after a commit: the last thing the output stage does.
-        switch_row(
-            strings,
-            StringKey::SettingsAutoSpace,
-            document.bool(&keys::IS_AUTO_SPACE_ENABLED),
-            true,
-            context.callback(|is_on| Message::SetSwitch(keys::IS_AUTO_SPACE_ENABLED, is_on)),
-        ),
+        // The space after a commit: the last thing the output stage does
+        // (3-switch cascade, all disabled under TPS). Wrapped in a fragment to
+        // stay under `windows_reactor`'s 16-element tuple limit.
+        View::fragment((
+            switch_row(
+                strings,
+                StringKey::SettingsAutoSpace,
+                document.bool(&keys::IS_AUTO_SPACE_ENABLED),
+                document.allows_auto_space(),
+                context.callback(|is_on| Message::SetSwitch(keys::IS_AUTO_SPACE_ENABLED, is_on)),
+            ),
+            switch_row(
+                strings,
+                StringKey::SettingsHanLoAutoSpace,
+                document.bool(&keys::IS_HAN_LO_AUTO_SPACE_ENABLED),
+                document.allows_han_lo_auto_space(),
+                context.callback(|is_on| {
+                    Message::SetSwitch(keys::IS_HAN_LO_AUTO_SPACE_ENABLED, is_on)
+                }),
+            ),
+            switch_row(
+                strings,
+                StringKey::SettingsHanLoInWordHyphen,
+                document.bool(&keys::IS_HAN_LO_IN_WORD_HYPHEN_ENABLED),
+                document.allows_han_lo_in_word_hyphen(),
+                context.callback(|is_on| {
+                    Message::SetSwitch(keys::IS_HAN_LO_IN_WORD_HYPHEN_ENABLED, is_on)
+                }),
+            ),
+        )),
         choice_row(
             RowLabel::with_option(
                 strings,

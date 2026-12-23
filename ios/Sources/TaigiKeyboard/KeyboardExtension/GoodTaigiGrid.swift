@@ -23,22 +23,7 @@ struct GoodTaigiGrid: View {
     @State private var keyHold: Task<Void, Never>?
     /// The held key has already acted, so its release does nothing more.
     @State private var hasActedOnHold = false
-    @AppStorage("gridDigits", store: SharedSettings.sharedUserDefaults) private var digits = false
-    @AppStorage("gridWheel", store: SharedSettings.sharedUserDefaults) private var wheel = true
-    @AppStorage("gridToneRing", store: SharedSettings.sharedUserDefaults) private var toneRing = false
-    @AppStorage("gridPojDot", store: SharedSettings.sharedUserDefaults) private var dot = false
-    @AppStorage("gridToneOpen", store: SharedSettings.sharedUserDefaults) private var openBank = ""
-    @AppStorage("gridToneStop", store: SharedSettings.sharedUserDefaults) private var stopBank = ""
-    @AppStorage("gridRing", store: SharedSettings.sharedUserDefaults) private var ring = ""
-    @AppStorage("gridHints", store: SharedSettings.sharedUserDefaults) private var hints = true
-    @AppStorage("gridDialect", store: SharedSettings.sharedUserDefaults) private var dialect = false
-    @AppStorage("gridLetters", store: SharedSettings.sharedUserDefaults) private var letters = false
-    @AppStorage("gridConvert", store: SharedSettings.sharedUserDefaults) private var convert = true
-    @AppStorage("gridTriples", store: SharedSettings.sharedUserDefaults) private var triples = true
-    @AppStorage("gridTriangle", store: SharedSettings.sharedUserDefaults) private var triangle = false
-    @AppStorage("gridNg", store: SharedSettings.sharedUserDefaults) private var directNg = false
-    @AppStorage("gridMarks", store: SharedSettings.sharedUserDefaults) private var marks = ""
-    @AppStorage("gridShortcuts", store: SharedSettings.sharedUserDefaults) private var stored = ""
+    private let switches = GoodTaigiSwitches()
     @State private var pendingMark: Taigi_Engine_GoodTaigiResult?
     @State private var pendingKey = -1
     @State private var pendingRaw = ""
@@ -67,78 +52,70 @@ struct GoodTaigiGrid: View {
         parent.keyboardContext.candidateDisplayMode.allowsSwapToggle && mode != .tps && mode != .english
     }
 
+    /// The keys as the custom layout shown places them. The English page keeps those of the layout it was
+    /// entered from, so its function keys do not move.
+    private var arrangement: GoodTaigiArrangement {
+        let settings = SharedSettings.shared
+        return settings.goodTaigiLayout(for: mode == .english ? settings.lastTaigiInputMode : mode)?.keyArrangement ?? .standard
+    }
+
     private func request(_ key: Int) -> Taigi_Engine_GoodTaigiStroke {
-        var s = Taigi_Engine_GoodTaigiStroke()
-        s.key = Int32(key)
-        s.page = page
-        s.raw = raw
-        s.mode = mode.rawValue
-        s.hanji = isFullWidth
-        s.left = left
-        s.dialect = dialect
-        s.keepEn = !convert
-        s.letters = letters
-        s.digits = digits
-        s.pojDot = mode == .poj && dot
-        s.toneRing = toneRing
-        if !ring.isEmpty {
-            s.ring = gridShortcuts(ring, bank: 4)
-        }
-        if !openBank.isEmpty || !stopBank.isEmpty {
-            s.tones = gridShortcuts(openBank, bank: 2) + gridShortcuts(stopBank, bank: 3)
-        }
-        s.hideTriples = !triples
-        s.triangle = triangle
-        s.directNg = directNg
-        if !marks.isEmpty {
-            s.marks = gridShortcuts(marks, bank: 1)
-        }
-        if !stored.isEmpty {
-            s.shortcuts = gridShortcuts(stored)
-        }
-        return s
+        switches.request(
+            key: key,
+            page: page,
+            raw: raw,
+            mode: mode,
+            isFullWidth: isFullWidth,
+            left: left,
+            layout: SharedSettings.shared.goodTaigiLayout(for: mode),
+        )
     }
 
     var body: some View {
         let labels = RustEngineBridge.goodTaigi(request(-1))?.labels ?? []
         let look = parent.settings.snapshot(for: parent.keyboardContext.colorScheme)
+        // Fill and text together or neither: a theme without a callout color keeps the adaptive look.
+        let callout = look.colorSettings.calloutFill == nil ? nil : parent.calloutStyle.themed(by: look.colorSettings)
+        let highlight = look.colorSettings.goodTaigiHighlight
+        let arrangement = arrangement
+        let joinsSpace = page == .english && arrangement.joinsEnglishSpace
         GeometryReader { proxy in
             let w = proxy.size.width / 5
             let h = proxy.size.height / 4
             ZStack(alignment: .topLeading) {
-                ForEach(0 ..< 20, id: \.self) { i in
-                    let k = GoodTaigiKeys.key(at: i, left: left)
-                    // The space key covers the place of 文/A too on the English page.
-                    let isJoinedSpace = page == .english && k == GoodTaigiKeys.space
-                    if labels.count == 180, GoodTaigiKeys.key(k, on: page) == k {
+                ForEach(0 ..< GoodTaigiKeys.count, id: \.self) { i in
+                    let key = arrangement.key(at: i, left: left, page: page)
+                    let isJoinedSpace = joinsSpace && key == GoodTaigiKeys.space
+                    // The upper place of a joined space key is covered by the lower one.
+                    if labels.count == 180, let k = key, !isJoinedSpace || GoodTaigiKeys.row(i) == GoodTaigiKeys.row(arrangement.place(of: GoodTaigiKeys.space)) {
                         cell(k, Array(labels[k * 9 ..< k * 9 + 9]), look: look, w: w, h: isJoinedSpace ? 2 * h : h)
                             .overlay {
-                                if page == .taigi, k == 0 && letters || k == 5 && digits {
-                                    RoundedRectangle(cornerRadius: look.keyCornerRadius).fill(Color.blue.opacity(0.09))
+                                if page == .taigi, k == 0 && switches.letters || k == 5 && switches.digits {
+                                    RoundedRectangle(cornerRadius: look.keyCornerRadius).fill(highlight.fill.opacity(0.09))
                                 }
                             }
                             .position(x: (CGFloat(i % 5) + 0.5) * w, y: (CGFloat(i / 5) + (isJoinedSpace ? 0 : 0.5)) * h)
                     }
                 }
                 if touching, choosing {
-                    candidatePanel(w, h)
+                    candidatePanel(w, h, callout: callout, mark: highlight.fill)
                 } else if touching, tracking {
                     ZStack {
-                        RoundedRectangle(cornerRadius: 10).fill(.regularMaterial)
+                        floating(RoundedRectangle(cornerRadius: 10), callout: callout)
                         ForEach(1 ..< 30, id: \.self) { i in
-                            Rectangle().fill(Color.secondary).frame(width: 1, height: h * (i % 5 == 0 ? 0.38 : 0.20))
+                            Rectangle().fill(callout?.foregroundColor.opacity(0.6) ?? Color.secondary).frame(width: 1, height: h * (i % 5 == 0 ? 0.38 : 0.20))
                                 .offset(x: (CGFloat(i) - 15) * w * 4.6 / 30)
                         }
-                        Capsule().fill(.tint).frame(width: 4, height: h * 0.52).offset(x: position.x - w * 2.5)
+                        Capsule().fill(highlight.fill).frame(width: 4, height: h * 0.52).offset(x: position.x - w * 2.5)
                     }.frame(width: w * 4.7, height: h * 0.64).position(x: w * 2.5, y: max(h / 2, position.y))
                 } else if touching, !preview.isEmpty {
-                    if wheel, petals.count == 9, petals.dropFirst().contains(where: { !$0.isEmpty }) {
+                    if switches.wheel, petals.count == 9, petals.dropFirst().contains(where: { !$0.isEmpty }) {
                         let radius = min(w * 1.18, h * 1.3)
-                        wheelView(radius)
+                        wheelView(radius, callout: callout, highlight: highlight)
                             .position(x: min(w * 5 - radius, max(radius, position.x)), y: max(radius, position.y + h * 0.76 - radius))
                     } else {
-                        Text(preview).font(.title3).padding(10).background(.tint, in: Capsule())
-                            .foregroundStyle(.white).position(position)
+                        Text(preview).font(.title3).padding(10).background(highlight.fill, in: Capsule())
+                            .foregroundStyle(highlight.text).position(position)
                     }
                 }
             }
@@ -162,17 +139,31 @@ struct GoodTaigiGrid: View {
         .onDisappear { resetContact(); finishMark(false) }
     }
 
-    private func candidatePanel(_ w: CGFloat, _ h: CGFloat) -> some View {
+    /// The face of the wheel or the ruler: the key popup's colors and edge, so it stands out from keys
+    /// of the same fill.
+    @ViewBuilder
+    private func floating(_ shape: some Shape, callout: KeyboardCalloutStyle?) -> some View {
+        if let callout {
+            shape.fill(callout.backgroundColor)
+                .shadow(color: callout.borderColor, radius: 0.4)
+                .shadow(color: callout.shadowColor, radius: callout.shadowRadius)
+        } else {
+            shape.fill(.regularMaterial)
+        }
+    }
+
+    private func candidatePanel(_ w: CGFloat, _ h: CGFloat, callout: KeyboardCalloutStyle?, mark: Color) -> some View {
         let first = focused / 16 * 16
         return ZStack(alignment: .topLeading) {
-            Color(uiColor: .systemGray6)
+            callout?.backgroundColor ?? Color(uiColor: .systemGray6)
             ForEach(0 ..< 16, id: \.self) { j in
                 if suggestions.indices.contains(first + j) {
                     Text(suggestions[first + j].text).font(.callout).lineLimit(1).minimumScaleFactor(0.5)
+                        .foregroundStyle(callout?.foregroundColor ?? Color.primary)
                         .frame(width: w * 1.25, height: h)
                         .overlay(alignment: .bottom) {
                             if focused == first + j {
-                                Circle().fill(Color.teal).frame(width: 7, height: 7).padding(.bottom, 4)
+                                Circle().fill(mark).frame(width: 7, height: 7).padding(.bottom, 4)
                             }
                         }
                         .position(x: (CGFloat(j % 4) + 0.5) * w * 1.25, y: (CGFloat(j / 4) + 0.5) * h)
@@ -243,21 +234,21 @@ struct GoodTaigiGrid: View {
         }
     }
 
-    private func wheelView(_ r: CGFloat) -> some View {
+    private func wheelView(_ r: CGFloat, callout: KeyboardCalloutStyle?, highlight: (fill: Color, text: Color)) -> some View {
         ZStack {
-            Circle().fill(.regularMaterial)
+            floating(Circle(), callout: callout)
             ForEach(1 ..< 9, id: \.self) { i in
                 let angle = Double(i - 1) * Double.pi / 4
                 Text(petals[i]).lineLimit(1).minimumScaleFactor(0.4)
                     .font(.system(size: r * 0.2, weight: .medium))
-                    .foregroundStyle(i == picked ? Color.white : Color.primary)
+                    .foregroundStyle(i == picked ? highlight.text : callout?.foregroundColor ?? Color.primary)
                     .frame(width: r * 0.46, height: r * 0.46)
-                    .background(i == picked ? Color.blue : Color.clear, in: Circle())
+                    .background(i == picked ? highlight.fill : Color.clear, in: Circle())
                     .offset(x: CGFloat(cos(angle)) * r * 0.74, y: CGFloat(sin(angle)) * r * 0.74)
             }
             Text(preview).lineLimit(1).minimumScaleFactor(0.36)
-                .font(.system(size: r * 0.32, weight: .semibold)).foregroundStyle(.white)
-                .frame(width: r * 0.84, height: r * 0.84).background(Color.blue, in: Circle())
+                .font(.system(size: r * 0.32, weight: .semibold)).foregroundStyle(highlight.text)
+                .frame(width: r * 0.84, height: r * 0.84).background(highlight.fill, in: Circle())
         }.frame(width: 2 * r, height: 2 * r).allowsHitTesting(false)
             .animation(.easeOut(duration: 0.1), value: picked)
     }
@@ -346,13 +337,17 @@ struct GoodTaigiGrid: View {
         // 文/A keeps its place in the grid but shows nothing where it could flip nothing.
         let isBlank = key == 9 && !isScriptToggleAvailable
         let empty = Array(repeating: "", count: 8)
+        let standard = action(key).standardButtonStyle(for: context)
+        // KeyboardKit's own fill brings its text color: an active Shift is white in dark mode too. A theme's fill does not.
+        let adaptiveText = (themed == nil ? standard.foregroundColor : nil) ?? Color(.label)
         return GoodTaigiKey(
-            labels: isBlank ? [""] + empty : (hints ? labels : [labels[0]] + empty),
+            labels: isBlank ? [""] + empty : (switches.hints ? labels : [labels[0]] + empty),
             tapImage: isBlank ? nil : image(key),
             size: CGSize(width: max(1, w - 6), height: max(1, h - 9)),
             fontType: look.fontType,
-            textColor: look.colorSettings.keyTextColor?.color ?? Color(.label),
-            fill: themed?.color ?? action(key).standardButtonStyle(for: context).backgroundColor ?? .keyboardButtonBackground,
+            fontScale: look.keyFontSizeScale,
+            textColor: look.colorSettings.keyTextColor?.color ?? adaptiveText,
+            fill: themed?.color ?? standard.backgroundColor ?? .keyboardButtonBackground,
             cornerRadius: look.keyCornerRadius,
             borderWidth: look.keyBorderWidth,
         )
@@ -362,13 +357,19 @@ struct GoodTaigiGrid: View {
             (key == 15 ? TaigiKeyboardView.emojiAssetColorScheme(for: .keyboardType(.emojis), colors: look.colorSettings) : nil)
                 ?? context.colorScheme,
         )
+        // Outside the emoji key's color scheme, so every key casts the same shadow. KeyboardKit cuts
+        // the key's shape out of it: nothing shows through a see-through key.
+        .background {
+            Keyboard.ButtonShadow()
+                .keyboardButtonStyle(.init(cornerRadius: look.keyCornerRadius, shadow: look.themeKeyShadow ?? standard.shadow))
+        }
     }
 
     private func update(_ samples: [GoodTaigiTouch], _ w: CGFloat, _ h: CGFloat, _ ended: Bool) {
         guard w > 0, h > 0, let value = samples.last else { return }
         func index(_ p: CGPoint) -> Int {
             let i = min(3, max(0, Int(p.y / h))) * 5 + min(4, max(0, Int(p.x / w)))
-            return GoodTaigiKeys.key(GoodTaigiKeys.key(at: i, left: left), on: page)
+            return arrangement.key(at: i, left: left, page: page) ?? -1
         }
         if stroke == nil {
             start = value.time
@@ -376,12 +377,12 @@ struct GoodTaigiGrid: View {
             let k = index(value.startLocation)
             let secondMark = k == pendingKey && pendingMark != nil
             finishMark(!secondMark)
-            // A blank 文/A key takes no touch.
-            guard k != 9 || isScriptToggleAvailable else { return }
+            // A blank 文/A key and the place of a removed emoji key take no touch.
+            guard k >= 0, k != 9 || isScriptToggleAvailable else { return }
             var s = request(k)
             if secondMark {
                 s.previous = k == 5 ? "@double" : "@mark"
-            } else if k == landing, value.time.timeIntervalSince(last) < 0.38, history.last?.1 == raw || (endpoint == "@again" && repeatRaw == raw) {
+            } else if k == landing, GoodTaigiKeys.continuesStroke(k, endpoint: endpoint), value.time.timeIntervalSince(last) < 0.38, history.last?.1 == raw || (endpoint == "@again" && repeatRaw == raw) {
                 s.previous = endpoint
             }
             stroke = s
@@ -471,7 +472,8 @@ struct GoodTaigiGrid: View {
         if ended {
             resetContact()
             last = value.time
-            landing = index(value.location)
+            let isInsideRows = (0 ..< 4 * h).contains(value.location.y)
+            landing = GoodTaigiKeys.hasLanding(Int(s.key), isInsideRows: isInsideRows) ? index(value.location) : -1
             guard raw == s.raw, !hasActedOnHold else { return }
             let digit = s.key == 5 && s.digits && result.endpoint == "@double"
             let mark = page == .taigi && s.key == 18 && s.previous != "@mark" && s.marks.dropFirst(9).contains(where: { !$0.isEmpty })

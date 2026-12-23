@@ -199,7 +199,16 @@ fn classify(bytes: &[u8]) -> (&'static str, u64, u64) {
             _ => continue,
         };
         if let FieldValue::Bytes(mut inner) = value {
-            method_tag = next_field(&mut inner).map_or(0, |(tag, _)| tag);
+            method_tag = 0;
+            while let Some((tag, _)) = next_field(&mut inner) {
+                // Skip non-method envelope fields on `ComposingRequest`
+                // (`next_word_context = 50`, `host_cursor = 51`).
+                if domain == "composing" && matches!(tag, 50 | 51) {
+                    continue;
+                }
+                method_tag = tag;
+                break;
+            }
         }
     }
     (domain, method_tag, generation)
@@ -264,6 +273,7 @@ mod tests {
             generation: 3,
             payload: Some(request::Payload::Composing(ComposingRequest {
                 next_word_context: None,
+                host_cursor: None,
                 method: Some(composing_request::Method::Append(Append {
                     char: "a".into(),
                 })),
@@ -272,6 +282,38 @@ mod tests {
         }
         .encode_to_vec();
         assert_eq!(classify(&bytes), ("composing", 11, 3));
+    }
+
+    #[test]
+    fn classify_skips_composing_envelope_tags_50_and_51() {
+        let bytes = Request {
+            id: 8,
+            generation: 4,
+            payload: Some(request::Payload::Composing(ComposingRequest {
+                next_word_context: Some(protos::engine::NextWordContext {
+                    generation: 2,
+                    now_ms: 100,
+                }),
+                host_cursor: Some(protos::engine::HostCursorContext {
+                    availability: protos::engine::HostContextAvailability::HostContextAvailable
+                        as i32,
+                    char_before: " ".into(),
+                    char_after: String::new(),
+                    caret_matches_arm: true,
+                    can_delete_surrounding: true,
+                }),
+                method: Some(composing_request::Method::ResolveIdleKey(
+                    protos::engine::ResolveIdleKey {
+                        text: "?".into(),
+                        is_bare_space: false,
+                        is_external_text: false,
+                    },
+                )),
+            })),
+            ..Default::default()
+        }
+        .encode_to_vec();
+        assert_eq!(classify(&bytes), ("composing", 47, 4));
     }
 
     #[test]

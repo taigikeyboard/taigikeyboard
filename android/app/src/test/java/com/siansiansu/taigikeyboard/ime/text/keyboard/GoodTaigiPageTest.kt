@@ -37,12 +37,16 @@ class GoodTaigiPageTest {
     }
 
     @Test
-    fun theSpaceKeyCoversTheScriptKeyOnTheEnglishPageOnly() {
-        for (left in listOf(false, true)) {
-            val script = (0 until 20).single { goodTaigiKeyAt(it, left) == SCRIPT_KEY }
-            assertEquals(SPACE_KEY, goodTaigiKeyOn(GoodTaigiPage.GOOD_TAIGI_PAGE_ENGLISH, goodTaigiKeyAt(script, left)))
-            assertEquals(SCRIPT_KEY, goodTaigiKeyOn(GoodTaigiPage.GOOD_TAIGI_PAGE_NUMBER, goodTaigiKeyAt(script, left)))
-        }
-        assertEquals(2, goodTaigiKeyOn(GoodTaigiPage.GOOD_TAIGI_PAGE_ENGLISH, 2))
+    fun continuesStroke_aFunctionKeyRepeatsOnlyItsOwnTap() {
+        for (key in listOf(0, 4, 9, 10, 14, 19)) assertEquals("$key", false, continuesStroke(key, "@swipe:iu"))
+        assertEquals(true, continuesStroke(13, "@swipe:iu"))
+        assertEquals(true, continuesStroke(0, "@double"))
+    }
+
+    @Test
+    fun hasLanding_aReleaseOutsideTheRowsLandsOnlyForTheShortcutKey() {
+        assertEquals(false, hasLanding(12, isInsideRows = false))
+        assertEquals(true, hasLanding(12, isInsideRows = true))
+        assertEquals(true, hasLanding(SHORTCUT_KEY, isInsideRows = false))
     }
 }

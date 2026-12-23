@@ -181,11 +181,19 @@ fn a_reset_keeps_the_display_language(window: &Rc<SettingsWindow>) {
     window.update(|document| {
         document.set_string(&keys::DISPLAY_LANGUAGE, DisplayLanguage::English.tag());
         document.set_bool(&keys::IS_AUTO_SPACE_ENABLED, true);
+        document.set_bool(&keys::IS_HAN_LO_AUTO_SPACE_ENABLED, true);
+        document.set_bool(&keys::IS_HAN_LO_IN_WORD_HYPHEN_ENABLED, true);
     });
     window.update(taigi_desktop_core::settings::SettingsDocument::reset_general);
     let writer = window.writer();
     let document = writer.borrow();
     assert!(!document.document().bool(&keys::IS_AUTO_SPACE_ENABLED));
+    assert!(!document
+        .document()
+        .bool(&keys::IS_HAN_LO_AUTO_SPACE_ENABLED));
+    assert!(!document
+        .document()
+        .bool(&keys::IS_HAN_LO_IN_WORD_HYPHEN_ENABLED));
     assert_eq!(
         document.document().string(&keys::DISPLAY_LANGUAGE),
         DisplayLanguage::English.tag()

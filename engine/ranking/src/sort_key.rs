@@ -1,4 +1,4 @@
-//! Continuous candidate ordering: the twelve-field [`CandidateSortKey`] the
+//! Continuous candidate ordering: the thirteen-field [`CandidateSortKey`] the
 //! candidate list and the walker's edge pick share, the [`CandidateRankFacts`]
 //! it reads, and its NaN-safe score wrapper.
 
@@ -7,15 +7,16 @@ use std::cmp::{Ordering, Reverse};
 
 use crate::{source_tier_rank, CONTEXT_RANK_NONE};
 
-/// The twelve comparison fields, in the order [`CandidateSortKey`] uses when
+/// The thirteen comparison fields, in the order [`CandidateSortKey`] uses when
 /// [`set_dev_sort_order`] has not been called. Names are what
 /// [`CandidateSortKey::deciding_field`] returns.
-const SORT_FIELDS: [&str; 12] = [
+const SORT_FIELDS: [&str; 13] = [
     "tier",
     "preference_class",
     "coverage_kind",
     "user_weight",
     "abbreviation",
+    "space_tone",
     "context_rank",
     "walker_cost",
     "score",
@@ -26,10 +27,10 @@ const SORT_FIELDS: [&str; 12] = [
 ];
 
 thread_local! {
-    /// Field indices in comparison order. The default is `0..12`, which is
+    /// Field indices in comparison order. The default is `0..13`, which is
     /// [`SORT_FIELDS`]. Each thread keeps its own copy, so a web test does
     /// not change a desktop engine running in another thread.
-    static DEV_SORT_ORDER: Cell<[u8; 12]> = const { Cell::new([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]) };
+    static DEV_SORT_ORDER: Cell<[u8; 13]> = const { Cell::new([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]) };
 }
 
 /// Install a comparison order for this thread. `fields` is a permutation of
@@ -45,15 +46,15 @@ pub fn set_dev_sort_order(fields: &[&str]) -> bool {
 
 /// Restore this thread to `SORT_FIELDS`.
 pub fn reset_dev_sort_order() {
-    DEV_SORT_ORDER.with(|cell| cell.set([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]));
+    DEV_SORT_ORDER.with(|cell| cell.set([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]));
 }
 
-fn order_from_names(fields: &[&str]) -> Option<[u8; 12]> {
+fn order_from_names(fields: &[&str]) -> Option<[u8; 13]> {
     if fields.len() != SORT_FIELDS.len() {
         return None;
     }
-    let mut order = [0u8; 12];
-    let mut seen = [false; 12];
+    let mut order = [0u8; 13];
+    let mut seen = [false; 13];
     for (place, name) in fields.iter().enumerate() {
         let dim = SORT_FIELDS.iter().position(|field| field == name)?;
         if seen[dim] {
@@ -65,7 +66,7 @@ fn order_from_names(fields: &[&str]) -> Option<[u8; 12]> {
     Some(order)
 }
 
-fn active_order() -> [u8; 12] {
+fn active_order() -> [u8; 13] {
     DEV_SORT_ORDER.with(|cell| cell.get())
 }
 
@@ -109,6 +110,9 @@ pub struct CandidateRankFacts {
     pub consumed_span: (u32, u32),
     /// Time-decayed user-selection weight; `0.0` = never selected.
     pub user_weight: f64,
+    /// `1` when the reading disagrees with a syllable typed as an unmarked
+    /// tone (`lexicon::RawCandidate::space_tone_rank`), else `0`.
+    pub space_tone_rank: u8,
     /// `CONTEXT_RANK_*` — previous-word continuation layer.
     pub context_rank: u8,
     /// `dict.bin` corpus cost (`−ln p`, milli-nats); [`WALKER_COST_UNPRICED`]
@@ -186,8 +190,8 @@ fn preference_class(facts: &CandidateRankFacts) -> u8 {
 /// which coerces NaN to `f64::MIN` at construction.
 ///
 /// Order: tier, preference_class, coverage_kind, -user_weight, abbreviation,
-/// context_rank, walker_cost, -score, -freq, -coverage, source_rank,
-/// stable_idx. The ranking-lab proposal (2026-11) moved `abbreviation` from
+/// space_tone, context_rank, walker_cost, -score, -freq, -coverage,
+/// source_rank, stable_idx. The ranking-lab proposal (2026-11) moved `abbreviation` from
 /// second to after `-user_weight`, so a word picked through its abbreviation
 /// can lead the never-picked readings of its letters. Bigram P5 (§56) added
 /// `context_rank` between `-user_weight` and `-score`; E1 P5a added
@@ -226,6 +230,15 @@ pub struct CandidateSortKey {
     /// `0` for a reading: among words of one preference class and selection
     /// weight, every reading leads, custom or not.
     abbreviation: u8,
+    /// Ascending: [`CandidateRankFacts::space_tone_rank`] — the readings whose
+    /// space-closed syllables carry the unmarked tone the space writes precede
+    /// the rest (`ㄍㆲ`␣`ㄍㄛ˪` → 公告 before 廣告, §17 case 4). Below
+    /// `user_weight` so a word the user picked still leads; above
+    /// `context_rank` because it is what the user typed, not a guess. `0`
+    /// everywhere outside such a span, and for a word covering only the front
+    /// of the input: tier 1 sorts words of every length together, where the
+    /// rank would sink 台語 (`ㄉㄞ`␣`ㆣㄧˋ`…) below every rare single `tai1`.
+    space_tone: u8,
     /// Ascending: [`CandidateRankFacts::context_rank`] — a continuation of the
     /// previous word (user-learned first, then bundled) precedes the rest
     /// (§56). Below `user_weight` so a selected word still beats every
@@ -276,12 +289,18 @@ impl CandidateSortKey {
         // candidate (`record_to_candidate` → false, dict.bin source
         // bits; `custom_entry_to_candidate` → true, forces rank 0).
         let source_rank = source_tier_rank(facts.bitmask, facts.is_custom);
+        let covers_input = end == raw_len;
         Self {
-            tier: u8::from(end != raw_len),
+            tier: u8::from(!covers_input),
             preference_class: preference_class(facts),
             coverage_kind: facts.coverage_kind,
             neg_user_weight: Reverse(NonNanF64::new(facts.user_weight)),
             abbreviation: u8::from(facts.coverage_kind == COVERAGE_KIND_ABBREV),
+            space_tone: if covers_input {
+                facts.space_tone_rank
+            } else {
+                0
+            },
             context_rank: facts.context_rank,
             walker_cost: facts.walker_cost,
             neg_score: Reverse(NonNanF64::new(f64::from(facts.score))),
@@ -322,12 +341,13 @@ impl CandidateSortKey {
             }
             3 => self.neg_user_weight.cmp(&other.neg_user_weight),
             4 => self.abbreviation.cmp(&other.abbreviation),
-            5 => self.context_rank.cmp(&other.context_rank),
-            6 => self.walker_cost.cmp(&other.walker_cost),
-            7 => self.neg_score.cmp(&other.neg_score),
-            8 => self.neg_freq.cmp(&other.neg_freq),
-            9 => self.neg_coverage.cmp(&other.neg_coverage),
-            10 => self.source_rank.cmp(&other.source_rank),
+            5 => self.space_tone.cmp(&other.space_tone),
+            6 => self.context_rank.cmp(&other.context_rank),
+            7 => self.walker_cost.cmp(&other.walker_cost),
+            8 => self.neg_score.cmp(&other.neg_score),
+            9 => self.neg_freq.cmp(&other.neg_freq),
+            10 => self.neg_coverage.cmp(&other.neg_coverage),
+            11 => self.source_rank.cmp(&other.source_rank),
             _ => self.stable_idx.cmp(&other.stable_idx),
         }
     }
@@ -428,6 +448,7 @@ mod tests {
             coverage_kind: COVERAGE_KIND_FULL,
             consumed_span: (span_start, span_end),
             user_weight,
+            space_tone_rank: 0,
             context_rank: CONTEXT_RANK_NONE,
             walker_cost: UNSEEN_WALKER_COST,
             score,
@@ -476,6 +497,35 @@ mod tests {
 
     fn key(facts: &CandidateRankFacts, raw_len: u32, stable_idx: u32) -> CandidateSortKey {
         CandidateSortKey::new(facts, raw_len, stable_idx)
+    }
+
+    /// §17 case 4: the typed unmarked tone beats the previous word's context
+    /// and the corpus, never a word the user picked or filed.
+    #[test]
+    fn space_tone_sits_between_user_preference_and_context() {
+        let disagreeing = CandidateRankFacts {
+            space_tone_rank: 1,
+            walker_cost: 1,
+            ..cand_with_context(900.0, CONTEXT_RANK_USER)
+        };
+        let agreeing = cand(0, 3, 1.0, 1, 0);
+        assert!(key(&agreeing, 3, 1) < key(&disagreeing, 3, 0));
+        assert_eq!(
+            key(&agreeing, 3, 1).deciding_field(&key(&disagreeing, 3, 0)),
+            "space_tone"
+        );
+        let picked = CandidateRankFacts {
+            user_weight: 0.1,
+            ..disagreeing
+        };
+        let custom = CandidateRankFacts {
+            is_custom: true,
+            ..disagreeing
+        };
+        assert!(key(&picked, 3, 1) < key(&agreeing, 3, 0));
+        assert!(key(&custom, 3, 1) < key(&agreeing, 3, 0));
+        // Text typed past the word: words of every length share the tier.
+        assert!(key(&disagreeing, 6, 0) < key(&agreeing, 6, 1));
     }
 
     #[test]

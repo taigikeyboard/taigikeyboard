@@ -220,15 +220,19 @@ pub fn fetch_partial_prefix_candidates_unbounded(
                 record.kautian_subtag,
                 &filter,
             );
-            out.push(record_to_candidate(
-                record,
-                effective,
-                *span,
-                ctx.freq_map,
-                ctx.now_ms,
-                ctx.context,
-                COVERAGE_KIND_PARTIAL_PREFIX,
-            ));
+            let space_tone_rank = ctx.tone_pin.space_tone_rank(Some(&matched_key), &record.tl);
+            out.push(RawCandidate {
+                space_tone_rank,
+                ..record_to_candidate(
+                    record,
+                    effective,
+                    *span,
+                    ctx.freq_map,
+                    ctx.now_ms,
+                    ctx.context,
+                    COVERAGE_KIND_PARTIAL_PREFIX,
+                )
+            });
         }
     }
     let typed_key = (!fst_key.is_empty()).then_some(fst_key.as_str());

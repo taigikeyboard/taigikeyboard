@@ -1,12 +1,8 @@
 package com.siansiansu.taigikeyboard.ui.tabs.layout
 
 import android.view.HapticFeedbackConstants
-import androidx.annotation.DrawableRes
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -14,18 +10,13 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuAnchorType
@@ -36,7 +27,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -53,14 +43,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import com.siansiansu.taigikeyboard.R
@@ -72,7 +59,6 @@ import com.siansiansu.taigikeyboard.ime.text.layout.CustomLayout
 import com.siansiansu.taigikeyboard.ime.text.layout.CustomLayoutTables
 import com.siansiansu.taigikeyboard.ime.text.layout.FunctionKey
 import com.siansiansu.taigikeyboard.ime.text.layout.GridKey
-import com.siansiansu.taigikeyboard.ime.text.layout.KeyboardLayoutOption
 import com.siansiansu.taigikeyboard.ime.text.layout.LayoutKeyGrid
 import com.siansiansu.taigikeyboard.ime.text.layout.LayoutKeyGridInteraction
 import com.siansiansu.taigikeyboard.ime.text.layout.LayoutPlace
@@ -81,7 +67,6 @@ import com.siansiansu.taigikeyboard.ime.text.layout.accessibilityName
 import com.siansiansu.taigikeyboard.ime.text.layout.isFullWidthSymbol
 import com.siansiansu.taigikeyboard.ui.components.GALLERY_PREVIEW_ASPECT
 import com.siansiansu.taigikeyboard.ui.components.NameDialog
-import com.siansiansu.taigikeyboard.ui.theme.AppStyle
 import java.util.Collections
 
 // Custom-layout editor: base chips, the board (fixed) and the spare tray (scrolling), all by taps.
@@ -331,7 +316,7 @@ fun LayoutEditorScreen(
                 .padding(top = 8.dp),
         ) {
             // At most half the height, so a short (landscape) screen still shows a usable board.
-            val boardWidth = min(maxWidth - EDITOR_PADDING * 2, maxHeight * 0.5f * GALLERY_PREVIEW_ASPECT)
+            val boardWidth = min(maxWidth - LAYOUT_EDITOR_PADDING * 2, maxHeight * 0.5f * GALLERY_PREVIEW_ASPECT)
             // Below Material 3's compact-height breakpoint (480dp, a phone in landscape) the board and
             // bubble leave the tray no height, so the whole editor scrolls instead of the tray alone.
             val scrollsWhole = maxHeight < 480.dp
@@ -344,7 +329,7 @@ fun LayoutEditorScreen(
                     .then(if (scrollsWhole) Modifier.verticalScroll(scrollState) else Modifier),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                BaseChips(bases = draft.editorBases, selectedBase = draft.base, onSelect = ::restart)
+                LayoutEditorChips(items = draft.editorBases.map { it.key to it.labelKey }, selected = draft.base, onSelect = ::restart)
 
                 LayoutKeyGrid(
                     rows = remember(draft) { tables.editorRows(draft) },
@@ -369,57 +354,34 @@ fun LayoutEditorScreen(
                 )
 
                 // Always in place, so the tray never moves: empty slots until a character key is selected.
+                val entries = label?.takeIf(CustomLayout::takesCallouts)?.let { callouts }
                 LayoutCalloutStrip(
-                    entries = label?.takeIf(CustomLayout::takesCallouts)?.let { callouts },
+                    entries = entries,
+                    isLocked = entries == null && selected?.let { it !in draft.removedPlaces } == true,
                     selectedSlot = selectedCallout,
                     partnerSlot = calloutPartner,
                     tailX = selectedKeyCenterX.takeIf { selected != null },
                     isDark = isDark,
                     onTapSlot = ::tapCallout,
-                    modifier = Modifier.padding(horizontal = EDITOR_PADDING).fillMaxWidth(),
+                    modifier = Modifier.padding(horizontal = LAYOUT_EDITOR_PADDING).fillMaxWidth(),
                 )
 
                 // Fixed between the bubble and the tray, in thumb reach and always in view.
-                Row(
-                    Modifier
-                        .align(Alignment.CenterHorizontally)
-                        .width(boardWidth),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    ActionPill(
-                        icon = R.drawable.ic_swap,
-                        description = L10n.themePhotoHintMove,
-                        onClick = ::swapMarked,
-                        enabled = swapPartner != null || calloutPartner != null || markedSpare != null,
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        contentColor = Color.White,
-                        modifier = Modifier.weight(1f),
-                    )
-                    ActionPill(
-                        icon = R.drawable.ic_undo,
-                        description = L10n.desktopMenuUndo,
-                        onClick = ::undo,
-                        enabled = history.isNotEmpty(),
-                        containerColor = AppStyle.neutralFill(),
-                        contentColor = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.weight(1f),
-                    )
-                    ActionPill(
-                        icon = R.drawable.ic_trash,
-                        description = L10n.commonDelete,
-                        onClick = ::removeSelected,
-                        enabled = selectedCallout?.let { it in callouts.indices } ?: (selected?.let(draft::canRemove) == true),
-                        containerColor = AppStyle.destructiveFill(),
-                        contentColor = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.weight(1f),
-                    )
-                }
+                LayoutEditorActions(
+                    onSwap = ::swapMarked,
+                    canSwap = swapPartner != null || calloutPartner != null || markedSpare != null,
+                    onUndo = ::undo,
+                    canUndo = history.isNotEmpty(),
+                    onRemove = ::removeSelected,
+                    canRemove = selectedCallout?.let { it in callouts.indices } ?: (selected?.let(draft::canRemove) == true),
+                    modifier = Modifier.align(Alignment.CenterHorizontally).width(boardWidth),
+                )
 
                 Column(
                     (if (scrollsWhole) Modifier else Modifier.weight(1f))
                         .fillMaxWidth()
                         .then(if (scrollsWhole) Modifier else Modifier.verticalScroll(scrollState))
-                        .padding(horizontal = EDITOR_PADDING, vertical = 8.dp),
+                        .padding(horizontal = LAYOUT_EDITOR_PADDING, vertical = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(28.dp),
                 ) {
                     val letters = remember(draft) { tables.trayLetters(draft) }
@@ -431,7 +393,7 @@ fun LayoutEditorScreen(
                                 null
                             } else {
                                 { modifier ->
-                                    TrayChip(
+                                    LayoutTrayChip(
                                         onClick = { edit(draft.restoreEmojiKey()) },
                                         description = accessibilityName(GridKey.Face.Function(FunctionKey.EMOJI)),
                                         modifier = modifier,
@@ -440,17 +402,17 @@ fun LayoutEditorScreen(
                                     }
                                 }
                             }
-                        SpareGrid(letters, onTap = ::markSpare, isDimmed = ::isDimmed, marked = markedSpare, leading = emojiChip)
+                        LayoutSpareGrid(letters, onTap = ::markSpare, isDimmed = ::isDimmed, marked = markedSpare, leading = emojiChip)
                     }
                     if (draft.isTps) {
                         // The board's glyphs and the digits, for long-press lists (the spare glyphs show with the letters).
                         val tpsCallouts = remember(draft) { tables.trayTpsCallouts(draft) }
-                        TraySection(L10n.settingsTpsMode) { SpareGrid(tpsCallouts, onTap = ::markSpare, isDimmed = ::isDimmed, marked = markedSpare) }
+                        LayoutTraySection(L10n.settingsTpsMode) { LayoutSpareGrid(tpsCallouts, onTap = ::markSpare, isDimmed = ::isDimmed, marked = markedSpare) }
                     } else {
-                        TraySection(L10n.layoutTrayTones) { ToneGrid(tables.toneRows, isDimmed = ::isDimmed, marked = markedSpare, onTap = ::markSpare) }
+                        LayoutTraySection(L10n.layoutTrayTones) { ToneGrid(tables.toneRows, isDimmed = ::isDimmed, marked = markedSpare, onTap = ::markSpare) }
                     }
-                    TraySection(L10n.symbolHalfWidth) { SpareGrid(halfWidth, onTap = ::markSpare, isDimmed = ::isDimmed, marked = markedSpare) }
-                    TraySection(L10n.symbolFullWidth) { SpareGrid(fullWidth, onTap = ::markSpare, isDimmed = ::isDimmed, marked = markedSpare) }
+                    LayoutTraySection(L10n.symbolHalfWidth) { LayoutSpareGrid(halfWidth, onTap = ::markSpare, isDimmed = ::isDimmed, marked = markedSpare) }
+                    LayoutTraySection(L10n.symbolFullWidth) { LayoutSpareGrid(fullWidth, onTap = ::markSpare, isDimmed = ::isDimmed, marked = markedSpare) }
                 }
             }
         }
@@ -472,67 +434,6 @@ fun LayoutEditorScreen(
                 if (draft.editorUses.size > 1) {
                     UseMenu(uses = draft.editorUses, selected = pendingUse, onSelect = { pendingUse = it })
                 }
-            }
-        }
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-// Icon-only pill matching the iOS `.bordered` / `.borderedProminent` capsule, gray when disabled.
-@Composable
-private fun ActionPill(
-    @DrawableRes icon: Int,
-    description: String,
-    onClick: () -> Unit,
-    enabled: Boolean,
-    containerColor: Color,
-    contentColor: Color,
-    modifier: Modifier = Modifier,
-) {
-    Button(
-        onClick = onClick,
-        enabled = enabled,
-        colors =
-            ButtonDefaults.buttonColors(
-                containerColor = containerColor,
-                contentColor = contentColor,
-                disabledContainerColor = AppStyle.neutralFill(),
-                disabledContentColor = AppStyle.disabledContent(),
-            ),
-        modifier = modifier.height(50.dp),
-    ) {
-        Icon(painterResource(icon), contentDescription = description)
-    }
-}
-
-/** The romanization bases, or a TPS layout's one base ([CustomLayout.editorBases]); picking one restarts the draft from it. */
-@Composable
-private fun BaseChips(
-    bases: List<KeyboardLayoutOption>,
-    selectedBase: String,
-    onSelect: (String) -> Unit,
-) {
-    Row(
-        modifier =
-            Modifier
-                .horizontalScroll(rememberScrollState())
-                .padding(horizontal = EDITOR_PADDING),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        bases.forEach { option ->
-            val isSelected = option.key == selectedBase
-            // Same capsule as the iOS base chips.
-            Surface(
-                shape = CircleShape,
-                color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
-                contentColor = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.clip(CircleShape).selectable(selected = isSelected, onClick = { onSelect(option.key) }),
-            ) {
-                Text(
-                    stringRes(option.labelKey),
-                    style = MaterialTheme.typography.labelLarge,
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
-                )
             }
         }
     }
@@ -575,51 +476,6 @@ internal fun UseMenu(
     }
 }
 
-@Composable
-private fun TraySection(
-    title: String,
-    content: @Composable () -> Unit,
-) {
-    Column {
-        Text(
-            title,
-            modifier = Modifier.padding(bottom = AppStyle.sectionHeaderBottomPadding),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            style = MaterialTheme.typography.titleMedium,
-        )
-        content()
-    }
-}
-
-/**
- * Equal-width tray chips, [leading] first, then one chip per spare (tap = mark it for the selected key
- * or long-press slot), as many columns as fit (the iOS adaptive grid); [isDimmed] chips are inert,
- * the [marked] one lit.
- */
-@Composable
-private fun SpareGrid(
-    spares: List<String>,
-    onTap: (String) -> Unit,
-    isDimmed: (String) -> Boolean,
-    marked: String?,
-    leading: (@Composable (Modifier) -> Unit)? = null,
-) {
-    val cells: List<@Composable (Modifier) -> Unit> =
-        listOfNotNull(leading) +
-            spares.map { spare -> { modifier -> SpareChip(spare, onTap, isDimmed(spare), spare == marked, modifier) } }
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val columns = ((maxWidth + TRAY_SPACING) / (TRAY_CHIP_MIN_WIDTH + TRAY_SPACING)).toInt().coerceAtLeast(1)
-        Column(verticalArrangement = Arrangement.spacedBy(TRAY_SPACING)) {
-            cells.chunked(columns).forEach { row ->
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(TRAY_SPACING)) {
-                    row.forEach { cell -> cell(Modifier.weight(1f)) }
-                    repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
-                }
-            }
-        }
-    }
-}
-
 /** Tone-marked letters, one row per base, columns aligned. */
 @Composable
 private fun ToneGrid(
@@ -637,60 +493,10 @@ private fun ToneGrid(
                     if (char == null) {
                         Spacer(Modifier.weight(1f))
                     } else {
-                        SpareChip(char, onTap, isDimmed(char), char == marked, Modifier.weight(1f))
+                        LayoutSpareChip(char, onTap, isDimmed(char), char == marked, Modifier.weight(1f))
                     }
                 }
             }
         }
     }
 }
-
-@Composable
-private fun SpareChip(
-    spare: String,
-    onTap: (String) -> Unit,
-    isDimmed: Boolean,
-    isMarked: Boolean,
-    modifier: Modifier,
-) {
-    TrayChip(
-        onClick = { onTap(spare) },
-        description = spare,
-        enabled = !isDimmed,
-        isSelected = isMarked,
-        modifier = modifier,
-    ) {
-        Text(spare, style = MaterialTheme.typography.bodyLarge, maxLines = 1)
-    }
-}
-
-@Composable
-private fun TrayChip(
-    onClick: () -> Unit,
-    description: String,
-    enabled: Boolean = true,
-    isSelected: Boolean = false,
-    modifier: Modifier,
-    content: @Composable () -> Unit,
-) {
-    Surface(
-        shape = RoundedCornerShape(8.dp),
-        color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
-        contentColor = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurface,
-        modifier =
-            modifier
-                .height(44.dp)
-                .alpha(if (enabled) 1f else 0.3f)
-                .clickable(enabled = enabled, onClick = onClick)
-                .semantics {
-                    contentDescription = description
-                    selected = isSelected
-                },
-    ) {
-        Box(contentAlignment = Alignment.Center) { content() }
-    }
-}
-
-private val EDITOR_PADDING = 16.dp
-private val TRAY_SPACING = 8.dp
-private val TRAY_CHIP_MIN_WIDTH = 44.dp

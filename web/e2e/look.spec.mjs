@@ -332,7 +332,7 @@ test("/ moves into the editor from anywhere but a text field", async ({
   await page.keyboard.press("/");
   await expect(editor).toBeFocused();
   await expectText(editor, "");
-  await page.getByLabel("Auto-Space").focus();
+  await page.getByLabel("Romanization Auto-Space").focus();
   await page.keyboard.press("/");
   await expect(editor).toBeFocused();
   await inputMode(page).focus();

@@ -178,6 +178,10 @@ pub use crate::display_rewrite::{
     render_hanji_display, render_hanji_display_with_leading, tl_display_to_poj_display,
     tl_roman_in_hanji_to_poj,
 };
+pub use crate::han_lo_spacing::{
+    format_han_lo_boundaries, is_han_lo_boundary, is_hanji_char, is_latin_letter, leading_script,
+    trailing_script, BoundaryScript,
+};
 pub use crate::hanji::{is_hanji, is_roman_only_spelling, CJK_RANGES};
 pub use crate::khinsiann::{
     align_hanji_syllables, apply_leading_literal_hyphens, ends_in_khinsiann, learning_hanji_key,
@@ -189,7 +193,7 @@ pub use crate::reading_key::{roman_reading_eq, stored_roman_mode, toneless_readi
 pub use crate::separators::{
     apply_leading_typed_separator, hyphenate_roman_spaces, opens_with_neutral_mark,
     push_syllable_joiner_run, render_typed_separators, syllable_joiner_display,
-    syllable_joiner_in_hanji,
+    syllable_joiner_in_hanji, syllable_joiner_in_hanji_with_han_lo_space,
 };
 pub use crate::tone_render::{
     consumed_tone_digit_offsets, literal_learning_text, normalize_tone, to_tone_marks,
