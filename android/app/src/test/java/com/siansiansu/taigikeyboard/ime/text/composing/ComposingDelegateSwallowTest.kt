@@ -374,4 +374,80 @@ class ComposingDelegateSwallowTest {
         assertEquals(3, endedCount)
         assertTrue(!manager.isComposing())
     }
+
+    // INVARIANT_AUTO_SPACE_SWALLOW_LEADING_HYPHEN (behavioral-invariants.md §23)
+    @Test
+    fun composingManager_snapshotsMidPreeditCaret_andTracksHostAppliedCaretWhenSetSelectionSkipped() {
+        var capturedCaret: Int? = null
+        val recordingDelegate =
+            object : ComposingDelegate {
+                override fun execute(
+                    effect: Effect,
+                    ic: InputConnection,
+                ) = Unit
+
+                override fun commitSwallowingPrecedingSpace(
+                    text: String,
+                    composingDisplay: String,
+                    ic: InputConnection,
+                    composingCaretUtf16: Int,
+                ) {
+                    capturedCaret = composingCaretUtf16
+                }
+            }
+        val manager = ComposingManager(settingsProvider = UnusedSettingsProvider, delegate = recordingDelegate)
+        val dummyIc = FakeEditableIc("", -1, -1).ic
+
+        manager.applyTransition(
+            ComposingTransition(
+                rawInput = "--ah",
+                displayText = "--ah",
+                effects = listOf(Effect.UpdatePreedit("--ah", caret = 2)),
+                isComposing = true,
+            ),
+            dummyIc,
+        )
+        assertEquals(2, manager.composingCaretUtf16)
+
+        manager.applyTransition(
+            ComposingTransition(
+                rawInput = "",
+                displayText = "",
+                effects = listOf(Effect.CommitTextReplacingPreedit("--ah")),
+                isComposing = false,
+            ),
+            dummyIc,
+            swallowPrecedingAutoSpace = true,
+        )
+        assertEquals(2, capturedCaret)
+        assertEquals(0, manager.composingCaretUtf16)
+
+        // DefaultComposingDelegate with a host returning null getExtractedText skips setSelection:
+        // composingCaretUtf16 must stay at display.length so the swallow still matches the full preedit.
+        val hostIc = FakeEditableIc(initialText = "hó ", initialCompStart = -1, initialCompEnd = -1)
+        val defaultManager = ComposingManager(settingsProvider = UnusedSettingsProvider, delegate = DefaultComposingDelegate)
+        defaultManager.applyTransition(
+            ComposingTransition(
+                rawInput = "--ah",
+                displayText = "--ah",
+                effects = listOf(Effect.UpdatePreedit("--ah", caret = 2)),
+                isComposing = true,
+            ),
+            hostIc.ic,
+        )
+        assertEquals("--ah".length, defaultManager.composingCaretUtf16)
+
+        defaultManager.applyTransition(
+            ComposingTransition(
+                rawInput = "",
+                displayText = "",
+                effects = listOf(Effect.CommitTextReplacingPreedit("--ah")),
+                isComposing = false,
+            ),
+            hostIc.ic,
+            swallowPrecedingAutoSpace = true,
+        )
+        assertEquals("hó--ah", hostIc.documentText)
+        assertEquals(0, defaultManager.composingCaretUtf16)
+    }
 }

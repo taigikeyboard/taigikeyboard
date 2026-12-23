@@ -662,8 +662,7 @@ class ComposingManager(
                 }
 
                 is ComposingTransition.Effect.UpdatePreedit -> {
-                    composingCaretUtf16 = effect.caret.coerceIn(0, effect.display.length)
-                    delegate.execute(effect, ic)
+                    composingCaretUtf16 = delegate.updatePreedit(effect, ic).coerceIn(0, effect.display.length)
                 }
 
                 else -> {

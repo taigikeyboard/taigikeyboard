@@ -430,6 +430,25 @@ final class HostTextWriterTests: XCTestCase {
 
         XCTAssertTrue(writer.matchesArmedCaretAnchor())
         XCTAssertTrue(writer.isEchoOfOwnCommit())
+
+        // End of document: `effectiveAfterText()` strips the marked suffix to `""`, while a host may report `nil`.
+        proxy.textBeforeCaret = "我 "
+        proxy.textAfterCaret = nil
+        writer.update("gua", caret: 1)
+        proxy.textBeforeCaret = "我 g"
+        proxy.textAfterCaret = "ua"
+
+        writer.beginEvent()
+        writer.commit("guá ")
+        writer.armCaretAnchorOnEndEvent()
+        writer.endEvent()
+
+        proxy.textBeforeCaret = "我 guá "
+        proxy.textAfterCaret = nil
+        clock = 0.05
+
+        XCTAssertTrue(writer.matchesArmedCaretAnchor())
+        XCTAssertTrue(writer.isEchoOfOwnCommit())
     }
 }
 

@@ -244,7 +244,7 @@ final class HostTextWriter {
         guard now() - expected.writtenAt <= Self.commitEchoWindow else { return false }
         let proxy = proxy()
         return (proxy.documentContextBeforeInput ?? "") == expected.textBeforeCaret
-            && proxy.documentContextAfterInput == expected.textAfterCaret
+            && (proxy.documentContextAfterInput ?? "") == (expected.textAfterCaret ?? "")
     }
 
     // MARK: - Composition

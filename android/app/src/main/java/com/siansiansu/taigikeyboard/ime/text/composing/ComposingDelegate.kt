@@ -25,6 +25,19 @@ fun interface ComposingDelegate {
     )
 
     /**
+     * Executes [ComposingTransition.Effect.UpdatePreedit] and returns the
+     * UTF-16 caret offset actually applied on the host (equal to
+     * `effect.display.length` when the host skipped `setSelection`).
+     */
+    fun updatePreedit(
+        effect: ComposingTransition.Effect.UpdatePreedit,
+        ic: InputConnection,
+    ): Int {
+        execute(effect, ic)
+        return effect.caret.coerceIn(0, effect.display.length)
+    }
+
+    /**
      * Executes [ComposingTransition.Effect.CommitTextReplacingPreedit] while
      * deleting an armed single `' '` immediately before the composing region
      * when one is still present (§23 leading-hyphen commit).
@@ -72,28 +85,37 @@ object DefaultComposingDelegate : ComposingDelegate {
         }
     }
 
+    override fun updatePreedit(
+        effect: ComposingTransition.Effect.UpdatePreedit,
+        ic: InputConnection,
+    ): Int {
+        ic.setComposingText(effect.display, 1)
+        if (effect.caret in 0 until effect.display.length) {
+            // Do not move a different selection on a host returning a stale snapshot.
+            val snapshot = ic.getExtractedText(android.view.inputmethod.ExtractedTextRequest(), 0) ?: return effect.display.length
+            val end = snapshot.selectionEnd
+            val start = end - effect.display.length
+            val text = snapshot.text ?: return effect.display.length
+            if (snapshot.selectionStart == end &&
+                start >= 0 &&
+                end <= text.length &&
+                text.subSequence(start, end).toString() == effect.display
+            ) {
+                val position = snapshot.startOffset + start + effect.caret
+                ic.setSelection(position, position)
+                return effect.caret
+            }
+        }
+        return effect.display.length
+    }
+
     override fun execute(
         effect: ComposingTransition.Effect,
         ic: InputConnection,
     ) {
         when (effect) {
             is ComposingTransition.Effect.UpdatePreedit -> {
-                ic.setComposingText(effect.display, 1)
-                if (effect.caret in 0 until effect.display.length) {
-                    // Do not move a different selection on a host returning a stale snapshot.
-                    val snapshot = ic.getExtractedText(android.view.inputmethod.ExtractedTextRequest(), 0) ?: return
-                    val end = snapshot.selectionEnd
-                    val start = end - effect.display.length
-                    val text = snapshot.text ?: return
-                    if (snapshot.selectionStart == end &&
-                        start >= 0 &&
-                        end <= text.length &&
-                        text.subSequence(start, end).toString() == effect.display
-                    ) {
-                        val position = snapshot.startOffset + start + effect.caret
-                        ic.setSelection(position, position)
-                    }
-                }
+                updatePreedit(effect, ic)
             }
 
             ComposingTransition.Effect.ClearPreeditWithoutCommit -> {
