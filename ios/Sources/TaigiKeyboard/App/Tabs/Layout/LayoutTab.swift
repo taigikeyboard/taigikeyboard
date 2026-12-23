@@ -74,7 +74,7 @@ struct LayoutTab: View {
                 LazyVStack(alignment: .leading, spacing: GalleryCardMetrics.shelfSpacing) {
                     GalleryShelf(title: lang.string(.layoutCustomLayoutsSection)) {
                         if canAddLayout || canAddGoodTaigiLayout {
-                            GalleryCreateCard(title: lang.string(.layoutCreateNewLayout), menu: {
+                            GalleryCreateCard.menu(title: lang.string(.layoutCreateNewLayout)) {
                                 Button(lang.string(.layoutRegularKeyboard)) {
                                     startCreating(.regular, use: LayoutEditorView.newDraft().use)
                                 }
@@ -83,7 +83,7 @@ struct LayoutTab: View {
                                     startCreating(.goodTaigi, use: inputMode == .tps ? .tps : .universal)
                                 }
                                 .disabled(!canAddGoodTaigiLayout)
-                            })
+                            }
                         }
                         ForEach(customLayouts) { layout in
                             customLayoutCard(layout, isSelected: !gridEnabled && activeCustomLayoutId == layout.id)

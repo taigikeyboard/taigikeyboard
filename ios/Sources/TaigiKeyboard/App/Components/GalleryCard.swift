@@ -168,17 +168,20 @@ struct GalleryCreateCard: View {
     private let title: String
     private let action: Action
 
-    init(title: String, onTap: @escaping () -> Void) {
+    private init(title: String, action: Action) {
         self.title = title
-        action = .tap(onTap)
+        self.action = action
+    }
+
+    init(title: String, onTap: @escaping () -> Void) {
+        self.init(title: title, action: .tap(onTap))
     }
 
     /// A card that asks which kind to create. HIG › Pull-down buttons: "An Add button could present
     /// a menu that lets people specify the item they want to add."
-    /// Pass `menu:` by name: an unlabeled trailing closure picks the `onTap` initializer.
-    init(title: String, @ViewBuilder menu: () -> some View) {
-        self.title = title
-        action = .menu(AnyView(menu()))
+    /// Not an initializer: a trailing closure of buttons would also fit `init(title:onTap:)`.
+    static func menu(title: String, @ViewBuilder items: () -> some View) -> Self {
+        Self(title: title, action: .menu(AnyView(items())))
     }
 
     private let plusGlyphSize: CGFloat = 28

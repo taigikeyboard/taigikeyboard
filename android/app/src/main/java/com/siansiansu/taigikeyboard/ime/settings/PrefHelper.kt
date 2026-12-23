@@ -348,7 +348,7 @@ class PrefHelper(
             mapOf(Pair(PreferenceKeys.GOOD_TAIGI, "1" + goodTaigi.drop(1)), Pair(GoodTaigiLayoutSelection.idKey(inputMode), layoutId))
 
     private fun withoutGrid(writes: Map<Preferences.Key<*>, Any>): Map<Preferences.Key<*>, Any> {
-        if (!goodTaigi.startsWith("1")) return writes
+        if (!GoodTaigiLayoutSelection.isGridOn(goodTaigi)) return writes
         return writes + Pair(PreferenceKeys.GOOD_TAIGI, "0" + goodTaigi.drop(1))
     }
 
