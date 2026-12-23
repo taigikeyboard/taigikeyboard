@@ -51,4 +51,5 @@ export {
   HISTORIC_TAG,
   HISTORY_PUSH_TAG,
   KEY_DOWN_COMMAND,
+  PASTE_TAG,
 } from "lexical";
