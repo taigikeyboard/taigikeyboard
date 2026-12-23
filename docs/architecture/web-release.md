@@ -22,7 +22,7 @@ Secret:
 
 | Where | Name | What |
 |---|---|---|
-| this repository, environment `web-deploy` (deploys from `main` only, no reviewer) | `WEB_DEPLOY_TOKEN` | Fine-grained token, `taigikeyboard/web` only, Actions: write. It expires: a deploy job that fails on `gh workflow run` usually means this |
+| this repository, environment `web-deploy` (deploys from `main` only, no reviewer) | `WEB_DEPLOY_TOKEN` | Fine-grained token, `taigikeyboard/web` and `taigikeyboard/taigikeyboard.github.io` only, Actions: write. `layout-store-deploy.yml` uses it for the second. It expires: a deploy job that fails on `gh workflow run` usually means this |
 
 Without `taigikeyboard/web` or a valid token, every deploy job fails.
 
