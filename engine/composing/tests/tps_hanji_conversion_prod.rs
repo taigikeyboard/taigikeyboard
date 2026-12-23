@@ -180,3 +180,71 @@ fn a_split_of_two_frequent_syllables_converts_as_the_one_word() {
     );
     assert_eq!(converted_words(&engine)[0].1, "鞋");
 }
+
+// trace (production lexicon, default desktop sources): typing a multi-syllable
+// TPS word with tone omitted on every syllable except the final one must key
+// toneless + `TonePin::TpsTyped` so the dictionary word wins slot 0 and
+// converts as a single word in preedit, matching TL. Covers both literal
+// buffers (`Intent::Start`) and desktop key-by-key `TpsKey` input (including
+// Rule 2-2 `ㄉ → ㆵ` auto-correct in `ㄌㄠㄉㄧㆲㄒㄧㄨ˫` and
+// `ㄌㄧㄥㄌㄛㄉㄧㄨㄉㄨㄢ˫`).
+#[test]
+fn partial_tone_phrases_with_only_final_tone_mark_convert_to_dictionary_words() {
+    if !production_lexicon_ready() {
+        eprintln!("production artifacts absent — run `make dict`; skipping.");
+        return;
+    }
+    let config = config_converting("tps");
+    let cases = [
+        ("ㄐㄧㆵㆤ˫", "ㄐㄧㄉㆤ˫", "一下"),
+        ("ㄊㆦㄎㄨㄧ˪", "ㄊㆦㄎㄨㄧ˪", "吐氣"),
+        ("ㄎㄧㆣㆲ˫", "ㄎㄧㆣㆲ˫", "起戇"),
+        ("ㄅㄧㄢㄎㄧㄠ˪", "ㄅㄧㄢㄎㄧㄠ˪", "變竅"),
+        ("ㄌㆲㄉㆲ˫", "ㄌㆲㄉㆲ˫", "浪蕩"),
+        ("ㄒㄧㄠㄌㄧㄢˊ", "ㄒㄧㄠㄌㄧㄢˊ", "少年"),
+        ("ㄌㄨㄚㆷㄌㄤˊ", "ㄌㄨㄚㄏㄌㄤˊ", "熱人"),
+        ("ㄌㄠㄉㄧㆲㄒㄧㄨ˫", "ㄌㄠㄉㄧㆲㄒㄧㄨ˫", "老長壽"),
+        (
+            "ㄌㄧㄥㄌㄛㄉㄧㄨㄉㄨㄢ˫",
+            "ㄌㄧㄥㄌㄛㄉㄧㄨㄉㄨㄢ˫",
+            "綾羅綢緞",
+        ),
+    ];
+
+    for (literal, keystrokes, expected) in cases {
+        let mut engine = Engine::new();
+        let response = engine.apply(
+            Intent::Start {
+                text: literal.into(),
+            },
+            &config,
+        );
+        let preedit = response.preedit.expect("preedit for literal Start");
+        assert_eq!(
+            preedit.display_text, expected,
+            "literal {literal}: got display_text={:?}",
+            preedit.display_text
+        );
+        let rows = listed_rows(&mut engine, &config);
+        assert_eq!(
+            rows.first().map(|(_, h, _)| h.as_str()),
+            Some(expected),
+            "literal {literal}: slot 0 mismatch, got {rows:?}"
+        );
+
+        let mut engine = Engine::new();
+        let preedit = type_keys(&mut engine, keystrokes, &config);
+        assert_eq!(
+            preedit.display_text, expected,
+            "keystrokes {keystrokes} (raw={:?}): got display_text={:?}",
+            preedit.raw_input, preedit.display_text
+        );
+        let rows = listed_rows(&mut engine, &config);
+        assert_eq!(
+            rows.first().map(|(_, h, _)| h.as_str()),
+            Some(expected),
+            "keystrokes {keystrokes} (raw={:?}): slot 0 mismatch, got {rows:?}",
+            preedit.raw_input
+        );
+    }
+}

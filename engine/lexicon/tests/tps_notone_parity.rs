@@ -235,3 +235,90 @@ fn runtime_tps_notone_var_matches_build_pipeline_for_every_row() {
          {nonempty_vars} non-empty variants ({anomalies} anomaly rows skipped)."
     );
 }
+
+#[test]
+fn valid_tps_syllable_covers_every_csv_syllable_and_or_variant() {
+    let Some(rows) = read_rows("TPS-valid-syllable") else {
+        return;
+    };
+
+    let mut checked = 0usize;
+    let mut poj_shaped = 0usize;
+    let mut skipped = 0usize;
+    let mut missing: Vec<(String, String)> = Vec::new();
+
+    for &[tl, tps_notone, _var] in &rows {
+        if tl.is_empty() || tps_notone.is_empty() || !is_pure_bopomofo(tps_notone) {
+            skipped += 1;
+            continue;
+        }
+        let tokens: Vec<&str> = tl
+            .split(['-', ' ', '\t'])
+            .filter(|t| !t.is_empty())
+            .collect();
+        let (notone, ends) = phonetics::tps_notone_syllable_ends_from_tl(tl);
+        assert_eq!(
+            tokens.len(),
+            ends.len(),
+            "token/end count mismatch for tl={tl:?}"
+        );
+        let mut start = 0usize;
+        for (tok, end) in tokens.into_iter().zip(ends) {
+            let end = end as usize;
+            let slice = &notone[start..end];
+            start = end;
+            let Some((canonical, _)) = phonetics::canonicalize_syllable(tok) else {
+                skipped += 1;
+                continue;
+            };
+            let bare_lower = phonetics::strip_tone_mark(tok).0.to_lowercase();
+            let target_tps;
+            let body = if bare_lower == canonical {
+                checked += 1;
+                slice
+            } else {
+                // Upstream `tl` contains unnormalized POJ-shaped fragments
+                // (e.g. `pek`, `koân`, `tōa`), whose encoding-only TPS maps
+                // `o → ㄛ` (`ㄍㄛㄢ`, `ㄉㄛㄚ`) — valid 2-syllable sequences
+                // (`ko+an`, `to+a`), NOT 1 TPS syllable. Verify the canonical
+                // TL spelling's TPS body instead.
+                poj_shaped += 1;
+                target_tps = phonetics::tps_notone_from_tl(&canonical);
+                target_tps.as_str()
+            };
+            if !phonetics::is_valid_tps_syllable(body) {
+                missing.push((tl.to_string(), body.to_string()));
+                if missing.len() >= 10 {
+                    break;
+                }
+            }
+            let variant = phonetics::tps_notone_or_variant(body);
+            if !variant.is_empty() && !phonetics::is_valid_tps_syllable(&variant) {
+                missing.push((tl.to_string(), variant));
+                if missing.len() >= 10 {
+                    break;
+                }
+            }
+        }
+        if missing.len() >= 10 {
+            break;
+        }
+    }
+
+    assert!(
+        missing.is_empty(),
+        "is_valid_tps_syllable rejected {} dictionary.csv syllable(s) (first {} shown):\n{}",
+        missing.len(),
+        missing.len(),
+        missing
+            .iter()
+            .map(|(tl, slice)| format!("  tl={tl:?} slice={slice:?}"))
+            .collect::<Vec<_>>()
+            .join("\n"),
+    );
+
+    eprintln!(
+        "TPS valid-syllable parity OK: {checked} canonical + {poj_shaped} POJ-normalized \
+         syllable slices checked ({skipped} empty/anomaly rows/tokens skipped)."
+    );
+}
