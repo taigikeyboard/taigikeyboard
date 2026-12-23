@@ -22,8 +22,7 @@ pub struct SymbolPicker {
 /// for the document (#866).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum TextBeforeCaret {
-    /// The shell reports nothing; it keeps the arm from going stale itself
-    /// (web: `ime.js` disarms on any change the page did not make).
+    /// The shell reports nothing; it keeps the arm from going stale itself.
     #[default]
     Unreported,
     /// The character before a collapsed caret as the client last reported
@@ -60,10 +59,10 @@ impl TextBeforeCaret {
     }
 }
 
-/// Combining diacritical mark ranges matching `engine/phonetics`'s
-/// `unicode_normalization::char::is_combining_mark` for Taiwanese POJ/TL
-/// clusters (e.g. `o͘` U+0358, `m̄` U+0304, `a̍` U+030D, `a̋` U+030B) without
-/// pulling `unicode-normalization` into `taigi-desktop-core`.
+/// Combining diacritical mark and variation selector ranges used by
+/// Taiwanese POJ/TL clusters (e.g. `o͘` U+0358, `m̄` U+0304, `a̍` U+030D, `a̋`
+/// U+030B) and CJK IVS/VS sequences without pulling `unicode-normalization`
+/// into `taigi-desktop-core`. (Not exhaustive across every Unicode Mn/Mc mark.)
 fn is_combining_mark(c: char) -> bool {
     matches!(
         c,
@@ -71,7 +70,9 @@ fn is_combining_mark(c: char) -> bool {
             | '\u{1AB0}'..='\u{1AFF}'
             | '\u{1DC0}'..='\u{1DFF}'
             | '\u{20D0}'..='\u{20FF}'
+            | '\u{FE00}'..='\u{FE0F}'
             | '\u{FE20}'..='\u{FE2F}'
+            | '\u{E0100}'..='\u{E01EF}'
     )
 }
 

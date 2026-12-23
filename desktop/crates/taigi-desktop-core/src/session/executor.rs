@@ -143,8 +143,7 @@ impl Recorder {
     /// clients without surrounding-text support (such as terminals) still
     /// swallow based on the provenance arm alone. When the client DOES support
     /// surrounding text (`can_delete_surrounding`), verify that a collapsed
-    /// caret still sits right after a space (on Web, `TextBeforeCaret::Unreported`
-    /// passes because `ime.js` disarms on every foreign change).
+    /// caret still sits right after a space.
     #[cfg(test)]
     pub fn swallow_preceding_space(&self) -> bool {
         if self.can_delete_surrounding && !self.text_before_caret.may_be_the_auto_space() {
@@ -510,6 +509,12 @@ mod tests {
         assert_eq!(
             SurroundingCursor::from_surrounding(m_bar, 2, 2),
             SurroundingCursor::from_cursor("m\u{0304}", "人")
+        );
+
+        let ivs = "邊\u{E0100}";
+        assert_eq!(
+            SurroundingCursor::from_surrounding(ivs, 2, 2),
+            SurroundingCursor::from_cursor("邊\u{E0100}", "")
         );
 
         // A combining mark attached to a space must never project as an ASCII space.

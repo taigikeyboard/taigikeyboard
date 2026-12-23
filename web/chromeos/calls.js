@@ -286,6 +286,91 @@ export function scalarAfter(text, start) {
 }
 
 /**
+ * @typedef {{
+ *   kind: "delete" | "commit",
+ *   expectedCaret: number | null,
+ *   committedText: string | null,
+ * }} PendingWrite
+ */
+/**
+ * @typedef {{
+ *   caret: number,
+ *   text: string,
+ * }} StalePreeditEcho
+ */
+
+/**
+ * Checks whether `textBeforeFocus` ends with `committedText`, handling
+ * ChromeOS's sliding surrounding-text window when `offset > 0`.
+ * @param {string} textBeforeFocus
+ * @param {number} offset
+ * @param {string} committedText
+ * @returns {boolean}
+ */
+function matchesCommittedSuffix(textBeforeFocus, offset, committedText) {
+  if (committedText.length === 0) {
+    return false;
+  }
+  if (textBeforeFocus.length >= committedText.length) {
+    return textBeforeFocus.endsWith(committedText);
+  }
+  return (
+    offset > 0 &&
+    textBeforeFocus.length > 0 &&
+    committedText.endsWith(textBeforeFocus)
+  );
+}
+
+/**
+ * Strips the active composition string from `info` so document look-behind
+ * and look-ahead never expose the preedit itself as committed text.
+ * @param {chrome.input.ime.SurroundingTextInfo} info
+ * @param {string} preeditText
+ * @param {number} preeditUtf16Caret
+ * @param {number | null} expectedBaseCaret
+ * @returns {{ found: true, cleanAbsCaret: number, textBefore: string, charBefore: string, charAfter: string } | { found: false }}
+ */
+function extractAroundPreedit(
+  info,
+  preeditText,
+  preeditUtf16Caret,
+  expectedBaseCaret,
+) {
+  const candidates = [
+    info.focus - preeditUtf16Caret,
+    info.focus - preeditText.length,
+  ];
+  for (const start of candidates) {
+    if (
+      preeditText.length > 0 &&
+      start >= 0 &&
+      info.text.startsWith(preeditText, start)
+    ) {
+      return {
+        found: true,
+        cleanAbsCaret: info.offset + start,
+        textBefore: info.text.slice(0, start),
+        charBefore: clusterBefore(info.text, start),
+        charAfter: scalarAfter(info.text, start + preeditText.length),
+      };
+    }
+  }
+  if (
+    expectedBaseCaret !== null &&
+    info.offset + info.focus === expectedBaseCaret
+  ) {
+    return {
+      found: true,
+      cleanAbsCaret: expectedBaseCaret,
+      textBefore: info.text.slice(0, info.focus),
+      charBefore: clusterBefore(info.text, info.focus),
+      charAfter: scalarAfter(info.text, info.focus),
+    };
+  }
+  return { found: false };
+}
+
+/**
  * Tracks ChromeOS `onSurroundingTextChanged` snapshots, distinguishing
  * confirmations of this worker's own writes and composition echoes from
  * unexpected caret jumps, foreign edits, and selections (roadmap D12).
@@ -298,12 +383,16 @@ export class SurroundingTracker {
   /** @type {number | null} */
   absCaret = null;
   isComposing = false;
+  preeditText = "";
+  preeditUtf16Caret = 0;
   /** @type {number | null} */
   preCompAbsCaret = null;
-  preeditUtf16Len = 0;
-  preeditUtf16Caret = 0;
-  /** @type {number[]} */
-  pendingExpectedCarets = [];
+  /** @type {PendingWrite[]} */
+  pendingWrites = [];
+  /** @type {number | null} */
+  pendingClearCaret = null;
+  /** @type {StalePreeditEcho[]} */
+  stalePreeditEchoes = [];
 
   /** Full reset for focus/blur/deactivated/non-storm reset transitions. */
   reset() {
@@ -313,22 +402,28 @@ export class SurroundingTracker {
     this.charAfter = "";
     this.absCaret = null;
     this.isComposing = false;
-    this.preCompAbsCaret = null;
-    this.preeditUtf16Len = 0;
+    this.preeditText = "";
     this.preeditUtf16Caret = 0;
-    this.pendingExpectedCarets = [];
+    this.preCompAbsCaret = null;
+    this.pendingWrites = [];
+    this.pendingClearCaret = null;
+    this.stalePreeditEchoes = [];
   }
 
   /**
    * Soft invalidation for reset storms (Google Docs / X): drops cached cursor
-   * context and pending expectations while retaining `hasSurrounding`.
+   * context and pending expectations while retaining `hasSurrounding` and any
+   * live composition text so preedit echoes are never exposed as document text.
    */
   clear() {
     this.available = false;
     this.charBefore = "";
     this.charAfter = "";
     this.absCaret = null;
-    this.pendingExpectedCarets = [];
+    this.preCompAbsCaret = null;
+    this.pendingWrites = [];
+    this.pendingClearCaret = null;
+    this.stalePreeditEchoes = [];
   }
 
   /**
@@ -339,14 +434,14 @@ export class SurroundingTracker {
    */
   noteReply(reply) {
     let cursor =
-      this.pendingExpectedCarets.length > 0
-        ? this.pendingExpectedCarets[this.pendingExpectedCarets.length - 1]
+      this.pendingWrites.length > 0
+        ? this.pendingWrites[this.pendingWrites.length - 1].expectedCaret
         : this.isComposing
           ? this.preCompAbsCaret
           : this.absCaret;
     let wrote = false;
-    /** @type {number[]} */
-    const expected = [];
+    /** @type {PendingWrite[]} */
+    const addedWrites = [];
     /** @type {string | null} */
     let pendingCommit = null;
 
@@ -355,11 +450,25 @@ export class SurroundingTracker {
         return;
       }
       wrote = true;
-      if (cursor !== null) {
-        cursor += pendingCommit.length;
-        expected.push(cursor);
-      }
+      const committedText = pendingCommit;
+      cursor = cursor !== null ? cursor + committedText.length : null;
+      addedWrites.push({
+        kind: "commit",
+        expectedCaret: cursor,
+        committedText,
+      });
       pendingCommit = null;
+    };
+
+    /** @param {number} caret @param {string} text */
+    const recordStaleEcho = (caret, text) => {
+      if (text.length === 0) {
+        return;
+      }
+      this.stalePreeditEchoes.push({ caret, text });
+      if (this.stalePreeditEchoes.length > 8) {
+        this.stalePreeditEchoes = this.stalePreeditEchoes.slice(-8);
+      }
     };
 
     for (const emit of reply.emits) {
@@ -370,10 +479,12 @@ export class SurroundingTracker {
         case "deleteSurrounding":
           flushCommit();
           wrote = true;
-          if (cursor !== null) {
-            cursor = Math.max(0, cursor - emit.count);
-            expected.push(cursor);
-          }
+          cursor = cursor !== null ? Math.max(0, cursor - emit.count) : null;
+          addedWrites.push({
+            kind: "delete",
+            expectedCaret: cursor,
+            committedText: null,
+          });
           break;
         case "preedit":
           flushCommit();
@@ -381,13 +492,32 @@ export class SurroundingTracker {
             this.preCompAbsCaret = cursor;
           }
           this.isComposing = true;
-          this.preeditUtf16Len = emit.text.length;
+          this.preeditText = emit.text;
           this.preeditUtf16Caret = utf16Caret(emit.text, emit.caret);
+          if (this.preCompAbsCaret !== null) {
+            recordStaleEcho(
+              this.preCompAbsCaret + this.preeditUtf16Caret,
+              this.preeditText,
+            );
+          }
           break;
         case "clearPreedit":
           flushCommit();
+          if (this.isComposing) {
+            if (this.preCompAbsCaret !== null) {
+              recordStaleEcho(
+                this.preCompAbsCaret + this.preeditUtf16Caret,
+                this.preeditText,
+              );
+              recordStaleEcho(
+                this.preCompAbsCaret + this.preeditText.length,
+                this.preeditText,
+              );
+            }
+            this.pendingClearCaret = cursor;
+          }
           this.isComposing = false;
-          this.preeditUtf16Len = 0;
+          this.preeditText = "";
           this.preeditUtf16Caret = 0;
           break;
         default:
@@ -401,9 +531,12 @@ export class SurroundingTracker {
     }
     if (wrote) {
       this.available = false;
-      if (expected.length > 0) {
-        this.pendingExpectedCarets.push(...expected);
-      }
+      this.pendingWrites.push(...addedWrites);
+    } else if (
+      this.pendingClearCaret !== null &&
+      this.pendingWrites.length === 0
+    ) {
+      this.pendingClearCaret = null;
     }
   }
 
@@ -427,54 +560,185 @@ export class SurroundingTracker {
     if (!isValid || info.focus !== info.anchor) {
       this.available = false;
       this.absCaret = null;
-      this.pendingExpectedCarets = [];
+      this.pendingWrites = [];
+      this.pendingClearCaret = null;
+      this.stalePreeditEchoes = [];
+      if (this.isComposing) {
+        this.preCompAbsCaret = null;
+      }
       return { disarm: true };
     }
 
     const absCaret = info.offset + info.focus;
-    const charBefore = clusterBefore(info.text, info.focus);
-    const charAfter = scalarAfter(info.text, info.focus);
+    const textBeforeFocus = info.text.slice(0, info.focus);
 
-    if (this.pendingExpectedCarets.length > 0) {
-      const match = this.pendingExpectedCarets.indexOf(absCaret);
-      if (match >= 0) {
-        this.pendingExpectedCarets = this.pendingExpectedCarets.slice(
-          match + 1,
+    if (this.pendingWrites.length > 0) {
+      // Case A: a pending commit and the next composition arrived in one snapshot.
+      if (this.isComposing) {
+        const stripped = extractAroundPreedit(
+          info,
+          this.preeditText,
+          this.preeditUtf16Caret,
+          this.preCompAbsCaret,
         );
-        if (this.pendingExpectedCarets.length === 0) {
+        const last = this.pendingWrites[this.pendingWrites.length - 1];
+        const matchesLast =
+          stripped.found &&
+          (last.expectedCaret !== null
+            ? stripped.cleanAbsCaret === last.expectedCaret &&
+              (last.committedText === null ||
+                matchesCommittedSuffix(
+                  stripped.textBefore,
+                  info.offset,
+                  last.committedText,
+                ))
+            : last.committedText !== null &&
+              matchesCommittedSuffix(
+                stripped.textBefore,
+                info.offset,
+                last.committedText,
+              ));
+        if (matchesLast && stripped.found) {
+          this.pendingWrites = [];
+          this.pendingClearCaret = null;
+          this.stalePreeditEchoes = [];
+          this.available = true;
+          this.absCaret = stripped.cleanAbsCaret;
+          this.preCompAbsCaret = stripped.cleanAbsCaret;
+          this.charBefore = stripped.charBefore;
+          this.charAfter = stripped.charAfter;
+          return { disarm: false };
+        }
+      }
+
+      // Case B: normal intermediate or final confirmation of pending writes.
+      const match = this.pendingWrites.findIndex((entry) =>
+        entry.expectedCaret !== null
+          ? absCaret === entry.expectedCaret &&
+            (entry.committedText === null ||
+              matchesCommittedSuffix(
+                textBeforeFocus,
+                info.offset,
+                entry.committedText,
+              ))
+          : entry.committedText !== null &&
+            matchesCommittedSuffix(
+              textBeforeFocus,
+              info.offset,
+              entry.committedText,
+            ),
+      );
+      if (match >= 0) {
+        this.pendingWrites = this.pendingWrites.slice(match + 1);
+        if (this.pendingWrites.length === 0) {
+          this.pendingClearCaret = null;
+          this.stalePreeditEchoes = [];
           this.available = true;
           this.absCaret = absCaret;
-          this.charBefore = charBefore;
-          this.charAfter = charAfter;
+          this.charBefore = clusterBefore(info.text, info.focus);
+          this.charAfter = scalarAfter(info.text, info.focus);
+          if (this.isComposing) {
+            this.preCompAbsCaret = absCaret;
+          }
         } else {
           this.available = false;
           this.absCaret = absCaret;
         }
         return { disarm: false };
       }
-      this.pendingExpectedCarets = [];
-      this.available = true;
-      this.absCaret = absCaret;
-      this.charBefore = charBefore;
-      this.charAfter = charAfter;
+
+      // Case C: intermediate snapshot emitted by `clearComposition` before `commitText`.
+      if (
+        this.pendingClearCaret !== null &&
+        absCaret === this.pendingClearCaret
+      ) {
+        this.pendingClearCaret = null;
+        this.available = false;
+        return { disarm: false };
+      }
+
+      // Case D: late stale `setComposition` echo arriving after commit was noted.
+      if (
+        this.stalePreeditEchoes.some(
+          (echo) =>
+            echo.caret === absCaret &&
+            matchesCommittedSuffix(textBeforeFocus, info.offset, echo.text),
+        )
+      ) {
+        this.available = false;
+        return { disarm: false };
+      }
+
+      // Case E: foreign caret jump or mismatch after an unknown-baseline write.
+      this.pendingWrites = [];
+      this.pendingClearCaret = null;
+      this.stalePreeditEchoes = [];
+      if (this.isComposing) {
+        const stripped = extractAroundPreedit(
+          info,
+          this.preeditText,
+          this.preeditUtf16Caret,
+          null,
+        );
+        if (stripped.found) {
+          this.available = true;
+          this.absCaret = stripped.cleanAbsCaret;
+          this.preCompAbsCaret = stripped.cleanAbsCaret;
+          this.charBefore = stripped.charBefore;
+          this.charAfter = stripped.charAfter;
+        } else {
+          this.available = false;
+          this.absCaret = null;
+          this.preCompAbsCaret = null;
+          this.charBefore = "";
+          this.charAfter = "";
+        }
+      } else {
+        this.available = true;
+        this.absCaret = absCaret;
+        this.charBefore = clusterBefore(info.text, info.focus);
+        this.charAfter = scalarAfter(info.text, info.focus);
+      }
       return { disarm: true };
     }
 
     if (this.isComposing) {
-      const matchesComposition =
+      const stripped = extractAroundPreedit(
+        info,
+        this.preeditText,
+        this.preeditUtf16Caret,
+        this.preCompAbsCaret,
+      );
+      if (!stripped.found) {
+        this.available = false;
+        this.absCaret = null;
+        this.preCompAbsCaret = null;
+        this.charBefore = "";
+        this.charAfter = "";
+        return { disarm: true };
+      }
+      if (
         this.preCompAbsCaret !== null &&
-        (absCaret === this.preCompAbsCaret ||
-          absCaret === this.preCompAbsCaret + this.preeditUtf16Caret ||
-          absCaret === this.preCompAbsCaret + this.preeditUtf16Len);
-      if (matchesComposition) {
+        stripped.cleanAbsCaret === this.preCompAbsCaret
+      ) {
+        if (!this.available) {
+          this.available = true;
+          this.absCaret = stripped.cleanAbsCaret;
+          this.charBefore = stripped.charBefore;
+          this.charAfter = stripped.charAfter;
+        }
         return { disarm: false };
       }
       this.available = true;
-      this.absCaret = absCaret;
-      this.charBefore = charBefore;
-      this.charAfter = charAfter;
+      this.absCaret = stripped.cleanAbsCaret;
+      this.preCompAbsCaret = stripped.cleanAbsCaret;
+      this.charBefore = stripped.charBefore;
+      this.charAfter = stripped.charAfter;
       return { disarm: true };
     }
+
+    const charBefore = clusterBefore(info.text, info.focus);
+    const charAfter = scalarAfter(info.text, info.focus);
 
     if (this.absCaret === null) {
       this.available = true;
