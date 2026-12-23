@@ -27,13 +27,14 @@ class GoodTaigiArrangementTest {
     }
 
     @Test
-    fun `character keys swap anywhere, function keys within their row`() {
+    fun `character keys swap among themselves, function keys among themselves`() {
         assertTrue(GoodTaigiArrangement.canSwap(1, 18))
         assertTrue(GoodTaigiArrangement.canSwap(10, 14))
-        assertFalse("another row", GoodTaigiArrangement.canSwap(0, 9))
+        assertTrue("another row", GoodTaigiArrangement.canSwap(4, 19))
+        assertTrue(GoodTaigiArrangement.STANDARD.swapped(4, 19).isValid)
         assertFalse("a character and a function key", GoodTaigiArrangement.canSwap(0, 1))
         assertFalse(GoodTaigiArrangement.canSwap(1, 1))
-        assertEquals(GoodTaigiArrangement.STANDARD, GoodTaigiArrangement.STANDARD.swapped(0, 9))
+        assertEquals(GoodTaigiArrangement.STANDARD, GoodTaigiArrangement.STANDARD.swapped(0, 1))
     }
 
     @Test
@@ -60,6 +61,11 @@ class GoodTaigiArrangementTest {
         assertFalse(apart.joinsEnglishSpace)
         assertEquals(listOf(9, 10), (0 until 20).filter { apart.keyAt(it, left = false, english) == 14 })
         assertTrue(apart.swapped(5, 9).joinsEnglishSpace)
+        // 文/A at the top right with Space right below it, in rows 0 and 1.
+        val top = standard.swapped(9, 4).swapped(14, 4)
+        assertEquals(listOf(4, 9), listOf(top.placeOf(9), top.placeOf(14)))
+        assertTrue(top.joinsEnglishSpace)
+        assertFalse("Space above 文/A", standard.swapped(9, 14).joinsEnglishSpace)
     }
 
     @Test

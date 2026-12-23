@@ -1,8 +1,8 @@
 import Foundation
 
-/// Where each key of the GoodTaigi grid sits, and whether it has the emoji key. Keys move as in a regular
-/// custom layout (`CustomLayout.canSwap`): character keys anywhere, function keys within their row, which
-/// holds one in each outer column. Android `GoodTaigiArrangement` stores the same record.
+/// Where each key of the GoodTaigi grid sits, and whether it has the emoji key. The character keys swap
+/// among the middle columns and the function keys among the outer two, in any row: the keys are all one size,
+/// so unlike `CustomLayout.canSwap` a function key is not held to its row. Android `GoodTaigiArrangement` stores the same record.
 struct GoodTaigiArrangement: Codable, Hashable {
     static let standard = GoodTaigiArrangement()
 
@@ -14,13 +14,11 @@ struct GoodTaigiArrangement: Codable, Hashable {
     var isValid: Bool {
         keys.sorted() == Self.standard.keys && keys.enumerated().allSatisfy { place, key in
             GoodTaigiKeys.isCharacter(place) == GoodTaigiKeys.isCharacter(key)
-                && (GoodTaigiKeys.isCharacter(key) || GoodTaigiKeys.row(place) == GoodTaigiKeys.row(key))
         }
     }
 
     static func canSwap(_ first: Int, _ second: Int) -> Bool {
-        guard first != second, GoodTaigiKeys.isCharacter(first) == GoodTaigiKeys.isCharacter(second) else { return false }
-        return GoodTaigiKeys.isCharacter(first) || GoodTaigiKeys.row(first) == GoodTaigiKeys.row(second)
+        first != second && GoodTaigiKeys.isCharacter(first) == GoodTaigiKeys.isCharacter(second)
     }
 
     mutating func swap(_ first: Int, _ second: Int) {
@@ -45,7 +43,8 @@ struct GoodTaigiArrangement: Codable, Hashable {
         return page == .english && key == GoodTaigiKeys.script ? GoodTaigiKeys.space : key
     }
 
-    /// Whether the two places of the space key on the English page touch, and so show one tall key.
+    /// Whether the English page shows one tall space key: 文/A, whose place is a space key there, sits right
+    /// above it.
     var joinsEnglishSpace: Bool {
         place(of: GoodTaigiKeys.script) + GoodTaigiKeys.columns == place(of: GoodTaigiKeys.space)
     }

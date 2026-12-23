@@ -11,9 +11,10 @@ import org.json.JSONObject
 import java.util.Collections
 
 /**
- * Where each key of the GoodTaigi grid sits, and whether it has the emoji key. Keys move as in a regular
- * custom layout ([CustomLayout.canSwap]): character keys anywhere, function keys within their row, which
- * holds one in each outer column. iOS `GoodTaigiArrangement` stores the same record.
+ * Where each key of the GoodTaigi grid sits, and whether it has the emoji key. The character keys swap
+ * among the middle columns and the function keys among the outer two, in any row: the keys are all one size, so
+ * unlike [CustomLayout.canSwap] a function key is not held to its row. iOS `GoodTaigiArrangement` stores the same
+ * record.
  */
 data class GoodTaigiArrangement(
     /** The engine key at each place, both numbered row by row. */
@@ -24,7 +25,7 @@ data class GoodTaigiArrangement(
     val isValid: Boolean
         get() =
             keys.sorted() == STANDARD_KEYS &&
-                keys.withIndex().all { (place, key) -> isCharacter(place) == isCharacter(key) && (isCharacter(key) || row(place) == row(key)) }
+                keys.withIndex().all { (place, key) -> isCharacter(place) == isCharacter(key) }
 
     fun swapped(
         first: Int,
@@ -55,7 +56,7 @@ data class GoodTaigiArrangement(
         }
     }
 
-    /** Whether the two places of the space key on the English page touch, and so show one tall key. */
+    /** Whether the English page shows one tall space key: 文/A, whose place is a space key there, sits right above it. */
     val joinsEnglishSpace: Boolean
         get() = placeOf(SCRIPT_KEY) + GOOD_TAIGI_COLUMNS == placeOf(SPACE_KEY)
 
@@ -68,7 +69,7 @@ data class GoodTaigiArrangement(
         fun canSwap(
             first: Int,
             second: Int,
-        ): Boolean = first != second && isCharacter(first) == isCharacter(second) && (isCharacter(first) || row(first) == row(second))
+        ): Boolean = first != second && isCharacter(first) == isCharacter(second)
 
         /** Throws when the record is incomplete or places a key where it cannot go. */
         fun fromJson(json: JSONObject): GoodTaigiArrangement {

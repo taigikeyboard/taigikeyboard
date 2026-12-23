@@ -17,13 +17,14 @@ final class GoodTaigiArrangementTests: XCTestCase {
         XCTAssertEqual((0 ..< 10).map { standard.key(at: $0, left: true, page: .taigi) }, [4, 1, 2, 3, 0, 9, 6, 7, 8, 5])
     }
 
-    func testCanSwap_characterKeysAnywhereFunctionKeysWithinTheirRow() {
+    func testCanSwap_characterKeysAmongThemselvesFunctionKeysAmongThemselves() {
         XCTAssertTrue(GoodTaigiArrangement.canSwap(1, 18))
         XCTAssertTrue(GoodTaigiArrangement.canSwap(10, 14))
-        XCTAssertFalse(GoodTaigiArrangement.canSwap(0, 9), "another row")
+        XCTAssertTrue(GoodTaigiArrangement.canSwap(4, 19), "another row")
+        XCTAssertTrue(moved((4, 19)).isValid)
         XCTAssertFalse(GoodTaigiArrangement.canSwap(0, 1), "a character and a function key")
         XCTAssertFalse(GoodTaigiArrangement.canSwap(1, 1))
-        XCTAssertEqual(moved((0, 9)), .standard)
+        XCTAssertEqual(moved((0, 1)), .standard)
     }
 
     func testCharactersMoveOnTheTaigiPageOnlyFunctionKeysOnEveryPage() {
@@ -50,6 +51,11 @@ final class GoodTaigiArrangementTests: XCTestCase {
         XCTAssertFalse(apart.joinsEnglishSpace)
         XCTAssertEqual((0 ..< 20).filter { apart.key(at: $0, left: false, page: .english) == 14 }, [9, 10])
         XCTAssertTrue(moved((10, 14), (5, 9)).joinsEnglishSpace)
+        // 文/A at the top right with Space right below it, in rows 0 and 1.
+        let top = moved((9, 4), (14, 4))
+        XCTAssertEqual([top.place(of: 9), top.place(of: 14)], [4, 9])
+        XCTAssertTrue(top.joinsEnglishSpace)
+        XCTAssertFalse(moved((9, 14)).joinsEnglishSpace, "Space above 文/A")
     }
 
     func testRemovedEmojiKey_leavesNoKeyOnAnyPage() {

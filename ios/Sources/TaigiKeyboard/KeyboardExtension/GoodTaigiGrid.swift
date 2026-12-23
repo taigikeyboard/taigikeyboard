@@ -84,7 +84,7 @@ struct GoodTaigiGrid: View {
                     let key = arrangement.key(at: i, left: left, page: page)
                     let isJoinedSpace = joinsSpace && key == GoodTaigiKeys.space
                     // The upper place of a joined space key is covered by the lower one.
-                    if labels.count == 180, let k = key, !isJoinedSpace || GoodTaigiKeys.row(i) == GoodTaigiKeys.row(GoodTaigiKeys.space) {
+                    if labels.count == 180, let k = key, !isJoinedSpace || GoodTaigiKeys.row(i) == GoodTaigiKeys.row(arrangement.place(of: GoodTaigiKeys.space)) {
                         cell(k, Array(labels[k * 9 ..< k * 9 + 9]), look: look, w: w, h: isJoinedSpace ? 2 * h : h)
                             .overlay {
                                 if page == .taigi, k == 0 && switches.letters || k == 5 && switches.digits {

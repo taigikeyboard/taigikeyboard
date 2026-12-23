@@ -112,7 +112,7 @@ internal fun GoodTaigiKeys(
             val key = settings.arrangement.keyAt(i, request.left, request.page) ?: continue
             val isJoinedSpace = joinsSpace && key == SPACE_KEY
             // The upper place of a joined space key is covered by the lower one.
-            if (isJoinedSpace && GoodTaigiArrangement.row(i) != GoodTaigiArrangement.row(SPACE_KEY)) continue
+            if (isJoinedSpace && GoodTaigiArrangement.row(i) != GoodTaigiArrangement.row(settings.arrangement.placeOf(SPACE_KEY))) continue
             // 文/A keeps its place in the grid but shows nothing where it could flip nothing.
             val isBlank = key == SCRIPT_KEY && (!appearance.isScriptToggleAvailable || request.mode == "english")
             val all = if (isBlank) List(GoodTaigiKeyLabels.SLOTS) { "" } else labels.subList(key * GoodTaigiKeyLabels.SLOTS, (key + 1) * GoodTaigiKeyLabels.SLOTS)
