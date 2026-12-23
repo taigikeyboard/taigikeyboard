@@ -32,7 +32,6 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.siansiansu.taigikeyboard.R
@@ -206,7 +205,7 @@ internal fun LayoutSpareChip(
         isSelected = isMarked,
         modifier = modifier,
     ) {
-        Text(spare, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 4.dp))
+        Text(spare, style = MaterialTheme.typography.bodyLarge, maxLines = 1)
     }
 }
 

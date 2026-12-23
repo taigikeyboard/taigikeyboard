@@ -4,10 +4,13 @@
 package com.siansiansu.taigikeyboard.ime.settings
 
 import androidx.datastore.preferences.core.MutablePreferences
+import androidx.datastore.preferences.core.Preferences
 import com.siansiansu.taigikeyboard.ime.text.keyboard.GridSettings
 import com.siansiansu.taigikeyboard.ime.text.layout.GoodTaigiCustomLayout
+import com.siansiansu.taigikeyboard.ime.text.layout.GoodTaigiSlotBank
 import com.siansiansu.taigikeyboard.ime.text.layout.LayoutScript
 import com.siansiansu.taigikeyboard.ime.text.layout.LayoutUse
+import java.util.UUID
 
 /** Mirrors iOS `SharedSettings` § GoodTaigi custom layouts. */
 internal object GoodTaigiLayoutSelection {
@@ -16,13 +19,28 @@ internal object GoodTaigiLayoutSelection {
 
     fun isGridOn(config: String): Boolean = config.startsWith("1")
 
-    /** The custom layout the grid shows in [inputMode]; null while it is the built-in one or the grid is off. */
-    fun active(
-        config: String,
-        layouts: List<GoodTaigiCustomLayout>,
-        selectedId: String,
-        inputMode: String,
-    ): GoodTaigiCustomLayout? = if (isGridOn(config)) GoodTaigiCustomLayout.active(layouts, selectedId, inputMode) else null
+    /** The stored values that decide which layout the grid shows, compared as one before any is decoded. */
+    data class Source(
+        val config: String,
+        val layoutsJson: String,
+        val romanizationId: String,
+        val tpsId: String,
+        val inputMode: String,
+    ) {
+        /** The custom layout the grid shows; null while it is the built-in one or the grid is off. */
+        fun active(): GoodTaigiCustomLayout? =
+            if (isGridOn(config)) {
+                GoodTaigiCustomLayout.active(GoodTaigiCustomLayout.decodeList(layoutsJson), romanizationId, tpsId, inputMode)
+            } else {
+                null
+            }
+
+        /** What the grid is drawn and typed with ([GridSettings]): the switches and the active layout's slots. */
+        fun gridConfig(): String = GridSettings(config).encodeWith(active()?.slots.orEmpty())
+    }
+
+    /** Where the selection of a layout for [inputMode] is stored. */
+    fun idKey(inputMode: String): Preferences.Key<String> = if (inputMode == LayoutUse.TPS.storageValue) PreferenceKeys.TPS_GOOD_TAIGI_LAYOUT_ID else PreferenceKeys.GOOD_TAIGI_LAYOUT_ID
 
     /**
      * The mode applying [layout] enters: [current] when it shows there, else its script — for a universal
@@ -41,28 +59,32 @@ internal object GoodTaigiLayoutSelection {
         }
 
     /**
-     * The flick slots stored in the settings string, which every GoodTaigi card shared, become one custom
-     * layout named [name] (2026-12), selected when the grid is on. Runs inside
-     * [PrefHelper.migrateFromSharedPreferences]'s transaction every start; once the string holds no slots it
-     * does nothing.
+     * The flick slots stored in the settings string, which every GoodTaigi card shared, become two custom
+     * layouts named [name] (2026-12), one for the romanizations and one for TPS because the slots typed in
+     * both, selected when the grid is on. Runs inside [PrefHelper.migrateFromSharedPreferences]'s transaction
+     * every start; once the string holds no slots it does nothing.
      */
     fun carryOverSlots(
         prefs: MutablePreferences,
         name: String,
-        newId: String,
+        newId: () -> String = { UUID.randomUUID().toString() },
+        defaults: (GoodTaigiSlotBank) -> List<String> = GridSettings::defaultSlots,
     ) {
         val config = prefs[PreferenceKeys.GOOD_TAIGI] ?: return
         val settings = GridSettings(config)
-        val slots = settings.slots
-        if (slots.isEmpty()) return
-        val use = if (prefs[PreferenceKeys.INPUT_MODE] == LayoutUse.TPS.storageValue) LayoutUse.TPS else LayoutUse.UNIVERSAL
-        val saved =
-            GoodTaigiCustomLayout.upserted(
-                GoodTaigiCustomLayout.decodeList(prefs[PreferenceKeys.USER_GOOD_TAIGI_LAYOUTS] ?: DEFAULT_LAYOUTS),
-                GoodTaigiCustomLayout(newId, name, use, slots),
-            ) ?: return
-        prefs[PreferenceKeys.USER_GOOD_TAIGI_LAYOUTS] = GoodTaigiCustomLayout.encodeList(saved)
-        if (isGridOn(config)) prefs[PreferenceKeys.GOOD_TAIGI_LAYOUT_ID] = newId
+        if (settings.slots.isEmpty()) return
+        val slots = settings.slots.filter { (bank, values) -> values != defaults(bank) }
+        if (slots.isNotEmpty()) {
+            val romanization = GoodTaigiCustomLayout(newId(), name, LayoutUse.UNIVERSAL, slots)
+            val tps = GoodTaigiCustomLayout(newId(), name, LayoutUse.TPS, slots)
+            val stored = GoodTaigiCustomLayout.decodeList(prefs[PreferenceKeys.USER_GOOD_TAIGI_LAYOUTS] ?: DEFAULT_LAYOUTS)
+            val saved = GoodTaigiCustomLayout.upserted(stored, romanization)?.let { GoodTaigiCustomLayout.upserted(it, tps) } ?: return
+            prefs[PreferenceKeys.USER_GOOD_TAIGI_LAYOUTS] = GoodTaigiCustomLayout.encodeList(saved)
+            if (isGridOn(config)) {
+                prefs[PreferenceKeys.GOOD_TAIGI_LAYOUT_ID] = romanization.id
+                prefs[PreferenceKeys.TPS_GOOD_TAIGI_LAYOUT_ID] = tps.id
+            }
+        }
         prefs[PreferenceKeys.GOOD_TAIGI] = settings.encodeWith(emptyMap())
     }
 }

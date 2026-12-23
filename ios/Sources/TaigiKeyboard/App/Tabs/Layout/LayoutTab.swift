@@ -37,6 +37,8 @@ struct LayoutTab: View {
     @AppStorage("goodTaigi", store: SharedSettings.sharedUserDefaults) private var gridEnabled = false
     @AppStorage(SharedSettings.goodTaigiLayoutIdKey.key, store: SharedSettings.sharedUserDefaults)
     private var goodTaigiLayoutId = SharedSettings.goodTaigiLayoutIdKey.defaultValue
+    @AppStorage(SharedSettings.tpsGoodTaigiLayoutIdKey.key, store: SharedSettings.sharedUserDefaults)
+    private var tpsGoodTaigiLayoutId = SharedSettings.tpsGoodTaigiLayoutIdKey.defaultValue
     @State private var customLayouts: [CustomLayout] = []
     /// Each saved layout's share link, built once per store change rather than per render.
     @State private var shareLinks: [UUID: String] = [:]
@@ -60,7 +62,12 @@ struct LayoutTab: View {
             layoutType: keyboardLayoutType,
         )?.id
         let activeGoodTaigiLayoutId = gridEnabled
-            ? GoodTaigiCustomLayout.active(in: goodTaigiLayouts, selectedId: UUID(uuidString: goodTaigiLayoutId), inputMode: inputMode)?.id
+            ? GoodTaigiCustomLayout.active(
+                in: goodTaigiLayouts,
+                romanizationId: UUID(uuidString: goodTaigiLayoutId),
+                tpsId: UUID(uuidString: tpsGoodTaigiLayoutId),
+                inputMode: inputMode,
+            )?.id
             : nil
         NavigationStack {
             ScrollView {

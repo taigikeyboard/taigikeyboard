@@ -97,9 +97,11 @@ object PreferenceKeys {
     val GOOD_TAIGI = stringPreferencesKey("keyboard__good_taigi")
 
     // GoodTaigi custom layouts: the JSON list ([com.siansiansu.taigikeyboard.ime.text.layout.GoodTaigiCustomLayout])
-    // and the selected one's id, "" while the built-in grid is selected (iOS `goodTaigiLayoutId`).
+    // and the selected ones' ids, "" while the built-in grid is selected: one for the romanizations and one
+    // for TPS (iOS `goodTaigiLayoutId`, `tpsGoodTaigiLayoutId`).
     val USER_GOOD_TAIGI_LAYOUTS = stringPreferencesKey("keyboard__user_good_taigi_layouts")
     val GOOD_TAIGI_LAYOUT_ID = stringPreferencesKey("keyboard__good_taigi_layout_id")
+    val TPS_GOOD_TAIGI_LAYOUT_ID = stringPreferencesKey("keyboard__tps_good_taigi_layout_id")
     val GLOBE_KEY_ENABLED = booleanPreferencesKey("keyboard__globe_key_enabled")
     val SOUND_FEEDBACK_ENABLED = booleanPreferencesKey("keyboard__sound_feedback_enabled")
     val VIBRATION_FEEDBACK_ENABLED = booleanPreferencesKey("keyboard__vibration_feedback_enabled")

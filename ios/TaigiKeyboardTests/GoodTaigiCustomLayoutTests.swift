@@ -107,7 +107,22 @@ final class GoodTaigiCustomLayoutTests: XCTestCase {
         XCTAssertTrue(defaults.bool(forKey: "goodTaigi"))
     }
 
-    func testCarryOver_sharedSlotsBecomeOneSelectedLayout() {
+    func testRomanizationAndTpsKeepTheirOwnSelection() {
+        let romanization = layout()
+        let tps = layout(.tps)
+        XCTAssertTrue(settings.saveGoodTaigiLayout(romanization))
+        XCTAssertTrue(settings.saveGoodTaigiLayout(tps))
+        settings.inputMode = .tl
+        XCTAssertEqual(settings.goodTaigiLayout(for: .tl), romanization)
+        settings.inputMode = .tps
+        XCTAssertEqual(settings.goodTaigiLayout(for: .tps), tps)
+
+        settings.selectGoodTaigi(.tps)
+        XCTAssertNil(settings.goodTaigiLayout(for: .tps))
+        XCTAssertEqual(settings.goodTaigiLayout(for: .tl), romanization)
+    }
+
+    func testCarryOver_sharedSlotsBecomeOneSelectedLayoutPerScriptKind() {
         var quick = GoodTaigiSlotBank.quick.defaults
         quick[1] = "to-siā"
         defaults.set(quick.joined(separator: "\u{1f}"), forKey: "gridShortcuts")
@@ -117,11 +132,32 @@ final class GoodTaigiCustomLayoutTests: XCTestCase {
         settings.carryOverGoodTaigiSlots(named: "Kut Tâi-gí")
         settings.carryOverGoodTaigiSlots(named: "Kut Tâi-gí")
 
-        XCTAssertEqual(settings.loadGoodTaigiLayouts().count, 1)
-        let carried = settings.goodTaigiLayout(for: .poj)
-        XCTAssertEqual(carried?.name, "Kut Tâi-gí")
-        XCTAssertEqual(carried?[.quick], quick)
+        XCTAssertEqual(settings.loadGoodTaigiLayouts().map(\.use), [.universal, .tps])
+        for mode in [InputMode.tl, .poj, .tps] {
+            let carried = settings.goodTaigiLayout(for: mode)
+            XCTAssertEqual(carried?.name, "Kut Tâi-gí", "\(mode)")
+            XCTAssertEqual(carried?[.quick], quick, "\(mode)")
+        }
         XCTAssertNil(defaults.object(forKey: "gridShortcuts"))
+    }
+
+    func testCarryOver_leavesALayoutAlreadyCarriedOverAlone() throws {
+        var quick = GoodTaigiSlotBank.quick.defaults
+        quick[1] = "to-siā"
+        defaults.set(quick.joined(separator: "\u{1f}"), forKey: "gridShortcuts")
+        settings.selectGoodTaigi(.tl)
+        settings.carryOverGoodTaigiSlots(named: "x")
+        var edited = try XCTUnwrap(settings.goodTaigiLayout(for: .tl))
+        edited[.quick][2] = "lí hó"
+        XCTAssertTrue(settings.saveGoodTaigiLayout(edited))
+
+        // The other process still held old values and writes them back.
+        defaults.set(Array(repeating: "", count: 18).joined(separator: "\u{1f}"), forKey: "gridMarks")
+        settings.carryOverGoodTaigiSlots(named: "x")
+
+        XCTAssertEqual(settings.goodTaigiLayout(for: .tl), edited)
+        XCTAssertEqual(settings.loadGoodTaigiLayouts().count, 2)
+        XCTAssertNil(defaults.object(forKey: "gridMarks"))
     }
 
     func testCarryOver_keepsTheSlotsWhenTheLayoutCannotBeSaved() {

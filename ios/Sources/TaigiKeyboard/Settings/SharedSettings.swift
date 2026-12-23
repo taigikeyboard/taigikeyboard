@@ -128,8 +128,10 @@ final class SharedSettings {
     // both), and a revision bumped on every store write. Internal: the Layout tab observes them.
     static let selectedCustomLayoutIdKey: SettingsKey<String> = .string("selectedCustomLayoutId", default: "")
     static let tpsCustomLayoutIdKey: SettingsKey<String> = .string("tpsCustomLayoutId", default: "")
-    /// The selected GoodTaigi custom layout's UUID; "" while the built-in grid is selected.
+    // The selected GoodTaigi custom layouts' UUIDs, "" while the built-in grid is selected: one for the
+    // romanizations and one for TPS, as above.
     static let goodTaigiLayoutIdKey: SettingsKey<String> = .string("goodTaigiLayoutId", default: "")
+    static let tpsGoodTaigiLayoutIdKey: SettingsKey<String> = .string("tpsGoodTaigiLayoutId", default: "")
     static let layoutRevisionKey: SettingsKey<Int> = .int("layoutRevision", default: 0)
     // Per-script layout memory (`LayoutScriptMemory`): the script the live selection belongs to
     // ("" = the input mode's), and each script's selection while the other one is live ("" = none).
@@ -339,30 +341,34 @@ final class SharedSettings {
     }
 
     /// The flick slots every GoodTaigi card shared before they became custom layouts (2026-12):
-    /// customized ones become one layout named `name`, selected when the grid is, then the old
-    /// values go. Kept for the next launch when the layout cannot be written. The fixed id keeps
-    /// the app and the keyboard, which can both run this, from saving it twice.
+    /// customized ones become two layouts named `name`, one for the romanizations and one for TPS
+    /// because the slots typed in both, selected when the grid is on; then the old values go. Kept for
+    /// the next launch when a layout cannot be written. The app and the keyboard can both run this:
+    /// the ids are fixed and a layout already saved is left alone, so neither saves one twice nor
+    /// replaces it with what is left of the old values.
     func carryOverGoodTaigiSlots(named name: String) {
         let stored: [(GoodTaigiSlotBank, key: String)] = [
             (.quick, "gridShortcuts"), (.marks, "gridMarks"), (.openTones, "gridToneOpen"),
             (.stoppedTones, "gridToneStop"), (.ring, "gridRing"),
         ]
         guard stored.contains(where: { userDefaults.object(forKey: $0.key) != nil }) else { return }
-        var layout = GoodTaigiCustomLayout(
-            id: UUID(uuidString: "6F0D7A16-0C5B-4B0E-9C55-2B8A3B1F2D10")!,
-            name: name,
-            use: inputMode == .tps ? .tps : .universal,
-        )
-        for (bank, key) in stored {
-            let values = (userDefaults.string(forKey: key) ?? "").components(separatedBy: "\u{1f}")
-            if values.count == bank.slotCount {
-                layout[bank] = values
+        let targets: [(LayoutUse, id: String)] = [
+            (.universal, "6F0D7A16-0C5B-4B0E-9C55-2B8A3B1F2D10"), (.tps, "6F0D7A16-0C5B-4B0E-9C55-2B8A3B1F2D11"),
+        ]
+        for (use, id) in targets {
+            var layout = GoodTaigiCustomLayout(id: UUID(uuidString: id)!, name: name, use: use)
+            for (bank, key) in stored {
+                let values = (userDefaults.string(forKey: key) ?? "").components(separatedBy: "\u{1f}")
+                if values.count == bank.slotCount {
+                    layout[bank] = values
+                }
             }
-        }
-        if GoodTaigiSlotBank.allCases.contains(where: { layout.customized($0) != nil }) {
+            guard GoodTaigiSlotBank.allCases.contains(where: { layout.customized($0) != nil }),
+                  !goodTaigiLayoutStore.load().contains(where: { $0.id == layout.id })
+            else { continue }
             guard goodTaigiLayoutStore.save(layout) else { return }
             if userDefaults.bool(forKey: "goodTaigi") {
-                userDefaults.set(layout.id.uuidString, for: Self.goodTaigiLayoutIdKey)
+                userDefaults.set(id, for: Self.goodTaigiLayoutIdKey(for: use))
             }
         }
         for (_, key) in stored {
@@ -374,7 +380,7 @@ final class SharedSettings {
     // linear layout for split keyboards and switching back.
     func selectGoodTaigi(_ mode: InputMode) {
         guard mode != .english else { return }
-        userDefaults.remove(Self.goodTaigiLayoutIdKey)
+        userDefaults.remove(mode == .tps ? Self.tpsGoodTaigiLayoutIdKey : Self.goodTaigiLayoutIdKey)
         showGoodTaigi(mode)
     }
 
@@ -979,9 +985,15 @@ final class SharedSettings {
         guard userDefaults.bool(forKey: "goodTaigi") else { return nil }
         return .active(
             in: loadGoodTaigiLayouts(),
-            selectedId: UUID(uuidString: userDefaults.value(for: Self.goodTaigiLayoutIdKey)),
+            romanizationId: UUID(uuidString: userDefaults.value(for: Self.goodTaigiLayoutIdKey)),
+            tpsId: UUID(uuidString: userDefaults.value(for: Self.tpsGoodTaigiLayoutIdKey)),
             inputMode: mode,
         )
+    }
+
+    /// Where the selection of a GoodTaigi layout with `use` is stored.
+    private static func goodTaigiLayoutIdKey(for use: LayoutUse) -> SettingsKey<String> {
+        use == .tps ? tpsGoodTaigiLayoutIdKey : goodTaigiLayoutIdKey
     }
 
     /// Selects `layout`, entering a mode it shows in: the current one when it does, else its script —
@@ -996,7 +1008,7 @@ final class SharedSettings {
                 ? inputMode
                 : (LayoutScript(rawValue: userDefaults.value(for: Self.layoutScriptOwnerKey)) ?? LayoutScript(inputMode: romanizationInputMode)).inputMode
         }
-        userDefaults.set(layout.id.uuidString, for: Self.goodTaigiLayoutIdKey)
+        userDefaults.set(layout.id.uuidString, for: Self.goodTaigiLayoutIdKey(for: layout.use))
         showGoodTaigi(mode)
     }
 
@@ -1019,8 +1031,8 @@ final class SharedSettings {
     @discardableResult
     func deleteGoodTaigiLayout(id: UUID) -> Bool {
         guard goodTaigiLayoutStore.delete(id: id) else { return false }
-        if userDefaults.value(for: Self.goodTaigiLayoutIdKey) == id.uuidString {
-            userDefaults.remove(Self.goodTaigiLayoutIdKey)
+        for key in [Self.goodTaigiLayoutIdKey, Self.tpsGoodTaigiLayoutIdKey] where userDefaults.value(for: key) == id.uuidString {
+            userDefaults.remove(key)
         }
         return true
     }
@@ -1072,6 +1084,7 @@ final class SharedSettings {
         userDefaults.remove(Self.layoutBeforeTpsKey)
         userDefaults.remove(Self.tpsCustomLayoutIdKey)
         userDefaults.remove(Self.goodTaigiLayoutIdKey)
+        userDefaults.remove(Self.tpsGoodTaigiLayoutIdKey)
         userDefaults.remove(Self.layoutScriptOwnerKey)
         userDefaults.remove(Self.tlLayoutSelectionKey)
         userDefaults.remove(Self.pojLayoutSelectionKey)
