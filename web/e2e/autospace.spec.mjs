@@ -1,0 +1,303 @@
+// Auto-space revamp Phase 3 (#1429) boundary coverage on the web page:
+// 4 cascade states, in-word Han-Lo formatting across Syllable Separator values,
+// look-behind prepend (combining marks, supplementary-plane Hanji, blocks,
+// inline formatting, selections), look-ahead suppression (ASCII space, NBSP,
+// attaching punctuation, vs line breaks and opening brackets), strict NBSP
+// swallow guards, and TPS exemption (D5).
+
+import { expect, test } from "@playwright/test";
+
+import {
+  candidates,
+  caretTo,
+  commitWord,
+  expectText,
+  open,
+  select,
+  textOf,
+} from "./helpers.mjs";
+
+/** @typedef {import("@playwright/test").Locator} Locator */
+/** @typedef {import("@playwright/test").Page} Page */
+
+const AUTO_ON = { autoSpaceEnabled: true };
+const HAN_LO_ON = { autoSpaceEnabled: true, hanLoAutoSpaceEnabled: true };
+const IN_WORD_ON = {
+  autoSpaceEnabled: true,
+  hanLoAutoSpaceEnabled: true,
+  hanLoInWordHyphenEnabled: true,
+  hanLoMixedEnabled: true,
+};
+
+/**
+ * Inserts raw text straight into the editor state without Markdown parsing, so
+ * NBSP, decomposed combining marks, and supplementary-plane Hanji stay exact.
+ * @param {Locator} editor
+ * @param {string} value
+ */
+async function seedRaw(editor, value) {
+  await editor.evaluate((element, text) => {
+    const host =
+      /** @type {HTMLElement & { taigiEditor: { setMarkdown(md: string): void, insertText(s: string): boolean, focus(): void } }} */ (
+        element
+      );
+    host.taigiEditor.setMarkdown("");
+    host.taigiEditor.focus();
+    host.taigiEditor.insertText(text);
+  }, value);
+  await editor.evaluate(
+    () =>
+      new Promise((resolve) =>
+        requestAnimationFrame(() => setTimeout(resolve)),
+      ),
+  );
+}
+
+/**
+ * Commits the top candidate for `raw`.
+ * @param {Locator} editor
+ * @param {string} raw
+ */
+async function commitRaw(editor, raw) {
+  await editor.pressSequentially(raw);
+  await editor.press("Enter");
+}
+
+/**
+ * Picks the candidate cell whose text matches `text` and commits it.
+ * @param {Page} page
+ * @param {Locator} editor
+ * @param {string} raw
+ * @param {string} text
+ */
+async function commitCandidate(page, editor, raw, text) {
+  await editor.pressSequentially(raw);
+  const cell = candidates(page)
+    .filter({
+      has: page.locator(".text", { hasText: new RegExp(`^${text}$`) }),
+    })
+    .first();
+  await expect(cell).toBeVisible();
+  await cell.click();
+  await expect(cell).toHaveAttribute("aria-current", "true");
+  await editor.press("Enter");
+}
+
+test("cascade (OFF, *, *) inserts no romanization or Han-Lo spaces", async ({
+  page,
+}) => {
+  const editor = await open(page, {
+    settings: {
+      autoSpaceEnabled: false,
+      hanLoAutoSpaceEnabled: true,
+      hanLoInWordHyphenEnabled: true,
+    },
+  });
+  await editor.press("`");
+  await commitWord(editor);
+  await editor.press("`");
+  await commitWord(editor);
+  await expectText(editor, "tâi-uân台灣");
+});
+
+test("cascade (ON, OFF, *) swallows RomanSpace before Hanji, keeps it before Roman and for brackets", async ({
+  page,
+}) => {
+  const editor = await open(page, { settings: AUTO_ON });
+  await editor.press("`");
+  await commitWord(editor);
+  await expectText(editor, "tâi-uân ");
+
+  // RomanSpace + Roman keeps the separating space.
+  await commitRaw(editor, "gua2");
+  await expectText(editor, "tâi-uân guá ");
+
+  // RomanSpace + Hanji swallows the trailing space when Han-Lo is OFF.
+  await editor.press("`");
+  await commitWord(editor);
+  await expectText(editor, "tâi-uân guá台灣");
+
+  // Annotate in Brackets (`BracketSpace`) keeps its trailing space before plain Hanji.
+  await page.locator('input[name="outputBothScripts"]').check();
+  await editor.focus();
+  await commitWord(editor);
+  await page.locator('input[name="outputBothScripts"]').uncheck();
+  await editor.focus();
+  await commitWord(editor);
+  await expectText(editor, "tâi-uân guá台灣台灣 (tâi-uân) 台灣");
+});
+
+test("cascade (ON, ON, OFF) keeps inter-word Han-Lo spaces in both directions", async ({
+  page,
+}) => {
+  const editor = await open(page, { settings: HAN_LO_ON });
+  await editor.press("`");
+  await commitWord(editor);
+  await expectText(editor, "tâi-uân ");
+
+  await editor.press("`");
+  await commitWord(editor);
+  await expectText(editor, "tâi-uân 台灣");
+
+  await editor.press("`");
+  await commitWord(editor);
+  await expectText(editor, "tâi-uân 台灣 tâi-uân ");
+});
+
+test("in-word Han-Lo follows cascade and Syllable Separator while inter-commit stays spaced", async ({
+  page,
+}) => {
+  // (ON, ON, OFF) + hyphen: in-word uses space.
+  const editor = await open(page, {
+    settings: { ...IN_WORD_ON, hanLoInWordHyphenEnabled: false },
+  });
+  await commitCandidate(page, editor, "siann2mih", "啥 mih");
+  await expectText(editor, "啥 mih ");
+
+  // (ON, ON, ON) + hyphen: in-word uses hyphen; inter-commit stays spaced.
+  await page.locator('input[name="hanLoInWordHyphenEnabled"]').check();
+  await editor.focus();
+  await commitCandidate(page, editor, "siann2mih", "啥-mih");
+  await expectText(editor, "啥 mih 啥-mih ");
+
+  await commitWord(editor);
+  await editor.press("`");
+  await commitWord(editor);
+  await expectText(editor, "啥 mih 啥-mih 台灣 tâi-uân ");
+
+  // (ON, ON, ON) + space (return to Hanji-first so Han-Lo mixed rows appear).
+  await editor.press("`");
+  await page.locator('select[name="syllableSeparator"]').selectOption("space");
+  await editor.focus();
+  await commitCandidate(page, editor, "siann2mih", "啥 mih");
+  await expectText(editor, "啥 mih 啥-mih 台灣 tâi-uân 啥 mih ");
+
+  // (ON, ON, ON) + none.
+  await page.locator('select[name="syllableSeparator"]').selectOption("none");
+  await editor.focus();
+  await commitCandidate(page, editor, "siann2mih", "啥mih");
+  await expectText(editor, "啥 mih 啥-mih 台灣 tâi-uân 啥 mih 啥mih ");
+});
+
+test("look-behind prepends on Hanji, combining-mark Latin, and supplementary-plane Hanji only across scripts", async ({
+  page,
+}) => {
+  const editor = await open(page, { settings: HAN_LO_ON });
+
+  // Hanji| + Roman.
+  await seedRaw(editor, "我");
+  await editor.press("`");
+  await commitRaw(editor, "gua2");
+  await expectText(editor, "我 guá ");
+
+  // Supplementary-plane Hanji| + Roman.
+  await seedRaw(editor, "𣍐");
+  await commitRaw(editor, "bai2");
+  await expectText(editor, "𣍐 bái ");
+
+  // Latin| + Roman never prepends.
+  await seedRaw(editor, "guá");
+  await commitWord(editor);
+  await expectText(editor, "guátâi-uân ");
+
+  // Latin (including decomposed combining marks)| + Hanji prepends.
+  await editor.press("`");
+  for (const prefix of ["guá", "m\u0304", "bô\u0358", "a\u030d"]) {
+    await seedRaw(editor, prefix);
+    await commitWord(editor);
+    await expectText(editor, `${prefix} 台灣`);
+  }
+});
+
+test("look-behind respects block boundaries, inline formatting, and non-collapsed selections", async ({
+  page,
+}) => {
+  const editor = await open(page, { settings: HAN_LO_ON });
+
+  // Paragraph 1 ends in Hanji; start of paragraph 2 gets no leading space.
+  await commitWord(editor);
+  await expectText(editor, "台灣");
+  await editor.press("Enter");
+  await editor.press("`");
+  await commitWord(editor);
+  await expectText(editor, "台灣\n\ntâi-uân ");
+
+  // Inline bold Hanji followed immediately by Roman prepends a space.
+  await editor.evaluate((element) => {
+    /** @type {HTMLElement & { taigiEditor: { setMarkdown(md: string): void, focus(): void } }} */ (
+      element
+    ).taigiEditor.setMarkdown("**我**");
+  });
+  await caretTo(editor, 1);
+  await commitRaw(editor, "gua2");
+  await expectText(editor, "**我** guá ");
+
+  // Replacing a non-collapsed selection inserts cleanly without bogus prepend or swallow.
+  await seedRaw(editor, "我target");
+  await select(editor, "target");
+  await commitRaw(editor, "gua2");
+  await expectText(editor, "我guá ");
+});
+
+test("look-ahead suppresses trailing space before whitespace, NBSP, and attaching punctuation, not newline or (", async ({
+  page,
+}) => {
+  const editor = await open(page, { settings: HAN_LO_ON });
+  await editor.press("`");
+
+  for (const after of [" 台灣", "\u00a0台灣", ",x", "，x", "。x"]) {
+    await seedRaw(editor, after);
+    await caretTo(editor, 0);
+    await commitWord(editor);
+    await expectText(editor, `tâi-uân${after}`);
+  }
+
+  // Soft line break keeps trailing space.
+  await seedRaw(editor, "\n台灣");
+  await caretTo(editor, 0);
+  await commitWord(editor);
+  await expectText(editor, "tâi-uân \n台灣");
+
+  // Opening parenthesis keeps trailing space.
+  await seedRaw(editor, "(x)");
+  await caretTo(editor, 0);
+  await commitWord(editor);
+  await expectText(editor, "tâi-uân (x)");
+});
+
+test("strict ASCII space guard never deletes NBSP before the caret", async ({
+  page,
+}) => {
+  const editor = await open(page, { settings: AUTO_ON });
+  await editor.press("`");
+
+  await seedRaw(editor, "tâi-uân\u00a0");
+  await editor.press(".");
+  await expectText(editor, "tâi-uân\u00a0.");
+
+  await seedRaw(editor, "tâi-uân\u00a0");
+  await editor.press(" ");
+  await expectText(editor, "tâi-uân\u00a0 ");
+
+  await seedRaw(editor, "tâi-uân\u00a0");
+  await editor.pressSequentially("--ah");
+  await editor.press("Shift+Enter");
+  await expectText(editor, "tâi-uân\u00a0--ah ");
+
+  // Hanji commit with Han-Lo OFF never deletes pre-existing NBSP.
+  await editor.press("`");
+  await seedRaw(editor, "tâi-uân\u00a0");
+  await commitWord(editor);
+  await expectText(editor, "tâi-uân\u00a0台灣");
+  expect(await textOf(editor)).toContain("\u00a0");
+});
+
+test("TPS ignores all three auto-space switches", async ({ page }) => {
+  const editor = await open(page, {
+    settings: { ...IN_WORD_ON, inputMode: "tps" },
+  });
+  await seedRaw(editor, "tâi-uân ");
+  await editor.pressSequentially("8");
+  await editor.press("Shift+Enter");
+  await expectText(editor, "tâi-uân ㄚ");
+});

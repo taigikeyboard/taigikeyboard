@@ -174,3 +174,30 @@ test("read-only CodeMirror 5 is left alone and a dialog input inside it still co
   await page.evaluate(() => window.cm5Fixture.setReadOnly(true));
   await expect(chip(page)).toBeHidden();
 });
+
+test("Han-Lo ON spaces consecutive commits and does not delete pre-existing space on unknown hidden textarea", async ({
+  context,
+  worker,
+  page,
+}) => {
+  await worker.evaluate(() =>
+    chrome.storage.sync.set({
+      "taigi.settings": JSON.stringify({
+        revision: 1,
+        values: { autoSpaceEnabled: true, hanLoAutoSpaceEnabled: true },
+      }),
+    }),
+  );
+  await openTyping(context, worker, page, CM5, EDITOR);
+  await commitWord(page);
+  await expect.poll(() => text(page)).toBe("台灣");
+  await page.keyboard.press("`");
+  await commitWord(page);
+  await expect.poll(() => text(page)).toBe("台灣 tâi-uân ");
+
+  // After setDocument, CM5's hidden textarea is empty, so cursor probing reports
+  // unavailable and punctuation must never delete the pre-existing space.
+  await page.evaluate(() => window.cm5Fixture.setDocument("foo ", 0, 4));
+  await page.keyboard.press(".");
+  await expect.poll(() => text(page)).toBe("foo .");
+});
