@@ -527,7 +527,7 @@ pub enum Intent {
         rings: Vec<Vec<String>>,
     },
 
-      /// Desktop / Web manual conversion of the TPS glyph before the caret.
+    /// Desktop / Web manual conversion of the TPS glyph before the caret.
     TpsManualConvert,
     /// Composing caret — step one char inside the pending tail, one word over
     /// a converted word, or jump to the tail's start / end; see the
