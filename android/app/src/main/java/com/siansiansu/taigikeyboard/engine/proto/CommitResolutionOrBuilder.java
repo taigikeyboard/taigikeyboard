@@ -109,4 +109,45 @@ public interface CommitResolutionOrBuilder extends
    * @return The swallowsPrecedingAutoSpace.
    */
   boolean getSwallowsPrecedingAutoSpace();
+
+  /**
+   * <pre>
+   * True when the host should prepend a leading ASCII space before the
+   * committed text (non-destructive Han-Lo boundary prepend, D10).
+   * </pre>
+   *
+   * <code>bool prepends_leading_space = 8;</code>
+   * @return The prependsLeadingSpace.
+   */
+  boolean getPrependsLeadingSpace();
+
+  /**
+   * <pre>
+   * True when the host should append a trailing ASCII space after the
+   * committed text (Roman-ending commit or Annotate in Brackets, D1/D10/D11).
+   * </pre>
+   *
+   * <code>bool appends_trailing_space = 9;</code>
+   * @return The appendsTrailingSpace.
+   */
+  boolean getAppendsTrailingSpace();
+
+  /**
+   * <pre>
+   * Provenance arm left behind after this commit.
+   * </pre>
+   *
+   * <code>.taigi.engine.AutoSpaceArmKind next_arm = 10;</code>
+   * @return The enum numeric value on the wire for nextArm.
+   */
+  int getNextArmValue();
+  /**
+   * <pre>
+   * Provenance arm left behind after this commit.
+   * </pre>
+   *
+   * <code>.taigi.engine.AutoSpaceArmKind next_arm = 10;</code>
+   * @return The nextArm.
+   */
+  com.siansiansu.taigikeyboard.engine.proto.AutoSpaceArmKind getNextArm();
 }

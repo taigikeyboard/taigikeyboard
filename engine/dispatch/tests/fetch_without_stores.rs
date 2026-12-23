@@ -20,6 +20,7 @@ fn composing(generation: u64, method: composing_request::Method) -> response::Pa
         generation,
         request::Payload::Composing(ComposingRequest {
             next_word_context: None,
+            host_cursor: None,
             method: Some(method),
         }),
     )

@@ -90,6 +90,7 @@ pub fn composing(
         request::Payload::Composing(protos::engine::ComposingRequest {
             method: Some(method),
             next_word_context,
+            host_cursor: None,
         }),
     );
     match response.payload {

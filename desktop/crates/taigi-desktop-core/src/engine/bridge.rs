@@ -150,6 +150,9 @@ pub(super) fn app_config(settings: &EngineSettings) -> AppConfig {
         khinsiann_in_hanji: settings.is_khinsiann_in_hanji_enabled,
         han_lo_mixed: settings.is_han_lo_mixed_enabled,
         output_both_scripts: settings.is_output_both_scripts,
+        auto_space_enabled: false,
+        han_lo_auto_space_enabled: false,
+        han_lo_in_word_hyphen_enabled: false,
     }
 }
 

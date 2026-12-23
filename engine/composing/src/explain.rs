@@ -185,6 +185,8 @@ pub fn mechanism(
             config.khinsiann_in_hanji,
             listed.prev_in_neutral,
             listed.at_buffer_start,
+            config.effective_han_lo_auto_space(),
+            config.effective_han_lo_in_word_joiner(),
         )
     };
     if listed.shift > 0 {
@@ -231,7 +233,11 @@ fn explain_mechanism(
         // The row as listed: Step 5 renders the Syllable Separator (§49) on
         // its romanized words and recases its nasal markers (§53).
         let joined = match config.rendered_syllable_joiner() {
-            Some(joiner) => phonetics::api::syllable_joiner_in_hanji(hanji, joiner),
+            Some(joiner) => phonetics::api::syllable_joiner_in_hanji_with_han_lo_space(
+                hanji,
+                joiner,
+                config.effective_han_lo_auto_space(),
+            ),
             None => std::borrow::Cow::Borrowed(hanji),
         };
         phonetics::case_transform::apply_nasal_marker_case(

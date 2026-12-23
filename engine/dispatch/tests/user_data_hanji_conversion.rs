@@ -30,6 +30,7 @@ fn composing(method: composing_request::Method) -> ComposingResponse {
         7,
         request::Payload::Composing(ComposingRequest {
             next_word_context: None,
+            host_cursor: None,
             method: Some(method),
         }),
     );

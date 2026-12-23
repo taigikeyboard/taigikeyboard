@@ -261,4 +261,27 @@ public interface AppConfigOrBuilder extends
    * @return The tpsAutoCorrectRules.
    */
   com.siansiansu.taigikeyboard.engine.proto.TpsAutoCorrectRules getTpsAutoCorrectRules();
+
+  /**
+   * <pre>
+   * Auto-space and Han-Lo spacing cascade (auto-space-revamp-roadmap.md D1–D5).
+   * All three default to false; TPS mode ignores all three.
+   * </pre>
+   *
+   * <code>bool auto_space_enabled = 23;</code>
+   * @return The autoSpaceEnabled.
+   */
+  boolean getAutoSpaceEnabled();
+
+  /**
+   * <code>bool han_lo_auto_space_enabled = 24;</code>
+   * @return The hanLoAutoSpaceEnabled.
+   */
+  boolean getHanLoAutoSpaceEnabled();
+
+  /**
+   * <code>bool han_lo_in_word_hyphen_enabled = 25;</code>
+   * @return The hanLoInWordHyphenEnabled.
+   */
+  boolean getHanLoInWordHyphenEnabled();
 }

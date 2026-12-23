@@ -112,6 +112,44 @@ impl engine::AppConfig {
             engine::SyllableSeparator::Unspecified | engine::SyllableSeparator::Hyphen => None,
         }
     }
+
+    /// Whether Romanization Auto-Space (Switch 1) is effectively enabled.
+    ///
+    /// TPS mode (`input_mode == "tps"`) is fully exempt (D5).
+    pub fn effective_auto_space(&self) -> bool {
+        !self.is_tps_layout() && self.auto_space_enabled
+    }
+
+    /// Whether Han-Lo Auto-Space (Switch 2) is effectively enabled.
+    ///
+    /// Cascades from Switch 1 (`effective_auto_space`) and is inert under TPS (D1, D5).
+    pub fn effective_han_lo_auto_space(&self) -> bool {
+        self.effective_auto_space() && self.han_lo_auto_space_enabled
+    }
+
+    /// Joiner string for in-word Hanji↔Latin boundaries (D1, D2, D5).
+    ///
+    /// Returns `None` when Han-Lo Auto-Space is effectively off (including TPS).
+    /// When on, returns `Some(" ")` if Switch 3 is off, or follows
+    /// `SyllableSeparator` (`"-"` under Hyphen/Unspecified, `" "` under Space,
+    /// `""` under None) when Switch 3 is on.
+    pub fn effective_han_lo_in_word_joiner(&self) -> Option<&'static str> {
+        if !self.effective_han_lo_auto_space() {
+            return None;
+        }
+        if self.han_lo_in_word_hyphen_enabled {
+            Some(self.rendered_syllable_joiner().unwrap_or("-"))
+        } else {
+            Some(" ")
+        }
+    }
+
+    /// Whether Annotate in Brackets spacing is effectively enabled (D5, D11).
+    ///
+    /// Off under TPS and Romanization Only.
+    pub fn effective_bracket_spacing(&self) -> bool {
+        !self.is_tps_layout() && !self.is_roman_only_display() && self.output_both_scripts
+    }
 }
 
 /// The §42 split (Candidate Display = Hanji with Romanization): each row
@@ -251,6 +289,80 @@ mod tests {
         let mut unknown = config("tl", false);
         unknown.syllable_separator = 99;
         assert_eq!(unknown.rendered_syllable_joiner(), None, "unknown value");
+    }
+
+    #[test]
+    fn auto_space_cascade_and_in_word_joiner_respect_tps_and_separator() {
+        let mk = |mode: &str, s1: bool, s2: bool, s3: bool, sep: SyllableSeparator| AppConfig {
+            input_mode: mode.to_owned(),
+            auto_space_enabled: s1,
+            han_lo_auto_space_enabled: s2,
+            han_lo_in_word_hyphen_enabled: s3,
+            syllable_separator: sep as i32,
+            ..AppConfig::default()
+        };
+
+        // (OFF, *, *)
+        let off = mk("tl", false, true, true, SyllableSeparator::Hyphen);
+        assert!(!off.effective_auto_space());
+        assert!(!off.effective_han_lo_auto_space());
+        assert_eq!(off.effective_han_lo_in_word_joiner(), None);
+
+        // (ON, OFF, *)
+        let s1_only = mk("tl", true, false, true, SyllableSeparator::Hyphen);
+        assert!(s1_only.effective_auto_space());
+        assert!(!s1_only.effective_han_lo_auto_space());
+        assert_eq!(s1_only.effective_han_lo_in_word_joiner(), None);
+
+        // (ON, ON, OFF)
+        let s12 = mk("tl", true, true, false, SyllableSeparator::Hyphen);
+        assert!(s12.effective_han_lo_auto_space());
+        assert_eq!(s12.effective_han_lo_in_word_joiner(), Some(" "));
+
+        // (ON, ON, ON) follows SyllableSeparator (D2)
+        assert_eq!(
+            mk("tl", true, true, true, SyllableSeparator::Hyphen).effective_han_lo_in_word_joiner(),
+            Some("-")
+        );
+        assert_eq!(
+            mk("poj", true, true, true, SyllableSeparator::Unspecified)
+                .effective_han_lo_in_word_joiner(),
+            Some("-")
+        );
+        assert_eq!(
+            mk("tl", true, true, true, SyllableSeparator::Space).effective_han_lo_in_word_joiner(),
+            Some(" ")
+        );
+        assert_eq!(
+            mk("tl", true, true, true, SyllableSeparator::None).effective_han_lo_in_word_joiner(),
+            Some("")
+        );
+
+        // TPS exemption (D5)
+        let tps = AppConfig {
+            output_both_scripts: true,
+            ..mk("tps", true, true, true, SyllableSeparator::Hyphen)
+        };
+        assert!(!tps.effective_auto_space());
+        assert!(!tps.effective_han_lo_auto_space());
+        assert_eq!(tps.effective_han_lo_in_word_joiner(), None);
+        assert!(!tps.effective_bracket_spacing());
+
+        // Bracket spacing off under RomanOnly, on under SideBySide/Combined
+        assert!(AppConfig {
+            input_mode: "tl".to_owned(),
+            output_both_scripts: true,
+            candidate_display_mode: CandidateDisplayMode::SideBySide as i32,
+            ..AppConfig::default()
+        }
+        .effective_bracket_spacing());
+        assert!(!AppConfig {
+            input_mode: "tl".to_owned(),
+            output_both_scripts: true,
+            candidate_display_mode: CandidateDisplayMode::RomanOnly as i32,
+            ..AppConfig::default()
+        }
+        .effective_bracket_spacing());
     }
 
     #[test]

@@ -1026,6 +1026,73 @@ public  final class ComposingResponse extends
     bitField0_ = (bitField0_ & ~0x00000004);
   }
 
+  public static final int IDLE_AUTO_SPACE_FIELD_NUMBER = 7;
+  private com.siansiansu.taigikeyboard.engine.proto.IdleAutoSpaceResolution idleAutoSpace_;
+  /**
+   * <pre>
+   * Set by `ResolveIdleKey`; absent for every other request.
+   * </pre>
+   *
+   * <code>optional .taigi.engine.IdleAutoSpaceResolution idle_auto_space = 7;</code>
+   */
+  @java.lang.Override
+  public boolean hasIdleAutoSpace() {
+    return ((bitField0_ & 0x00000008) != 0);
+  }
+  /**
+   * <pre>
+   * Set by `ResolveIdleKey`; absent for every other request.
+   * </pre>
+   *
+   * <code>optional .taigi.engine.IdleAutoSpaceResolution idle_auto_space = 7;</code>
+   */
+  @java.lang.Override
+  public com.siansiansu.taigikeyboard.engine.proto.IdleAutoSpaceResolution getIdleAutoSpace() {
+    return idleAutoSpace_ == null ? com.siansiansu.taigikeyboard.engine.proto.IdleAutoSpaceResolution.getDefaultInstance() : idleAutoSpace_;
+  }
+  /**
+   * <pre>
+   * Set by `ResolveIdleKey`; absent for every other request.
+   * </pre>
+   *
+   * <code>optional .taigi.engine.IdleAutoSpaceResolution idle_auto_space = 7;</code>
+   */
+  private void setIdleAutoSpace(com.siansiansu.taigikeyboard.engine.proto.IdleAutoSpaceResolution value) {
+    java.util.Objects.requireNonNull(value);
+    idleAutoSpace_ = value;
+    bitField0_ |= 0x00000008;
+  }
+  /**
+   * <pre>
+   * Set by `ResolveIdleKey`; absent for every other request.
+   * </pre>
+   *
+   * <code>optional .taigi.engine.IdleAutoSpaceResolution idle_auto_space = 7;</code>
+   */
+  @java.lang.SuppressWarnings("ReferenceEquality")
+  private void mergeIdleAutoSpace(com.siansiansu.taigikeyboard.engine.proto.IdleAutoSpaceResolution value) {
+    java.util.Objects.requireNonNull(value);
+    if (idleAutoSpace_ != null &&
+        idleAutoSpace_ != com.siansiansu.taigikeyboard.engine.proto.IdleAutoSpaceResolution.getDefaultInstance()) {
+      idleAutoSpace_ =
+        com.siansiansu.taigikeyboard.engine.proto.IdleAutoSpaceResolution.newBuilder(idleAutoSpace_).mergeFrom(value).buildPartial();
+    } else {
+      idleAutoSpace_ = value;
+    }
+    bitField0_ |= 0x00000008;
+  }
+  /**
+   * <pre>
+   * Set by `ResolveIdleKey`; absent for every other request.
+   * </pre>
+   *
+   * <code>optional .taigi.engine.IdleAutoSpaceResolution idle_auto_space = 7;</code>
+   */
+  private void clearIdleAutoSpace() {
+    idleAutoSpace_ = null;
+    bitField0_ = (bitField0_ & ~0x00000008);
+  }
+
   public static com.siansiansu.taigikeyboard.engine.proto.ComposingResponse parseFrom(
       java.nio.ByteBuffer data)
       throws com.google.protobuf.InvalidProtocolBufferException {
@@ -1550,6 +1617,77 @@ public  final class ComposingResponse extends
       return this;
     }
 
+    /**
+     * <pre>
+     * Set by `ResolveIdleKey`; absent for every other request.
+     * </pre>
+     *
+     * <code>optional .taigi.engine.IdleAutoSpaceResolution idle_auto_space = 7;</code>
+     */
+    @java.lang.Override
+    public boolean hasIdleAutoSpace() {
+      return instance.hasIdleAutoSpace();
+    }
+    /**
+     * <pre>
+     * Set by `ResolveIdleKey`; absent for every other request.
+     * </pre>
+     *
+     * <code>optional .taigi.engine.IdleAutoSpaceResolution idle_auto_space = 7;</code>
+     */
+    @java.lang.Override
+    public com.siansiansu.taigikeyboard.engine.proto.IdleAutoSpaceResolution getIdleAutoSpace() {
+      return instance.getIdleAutoSpace();
+    }
+    /**
+     * <pre>
+     * Set by `ResolveIdleKey`; absent for every other request.
+     * </pre>
+     *
+     * <code>optional .taigi.engine.IdleAutoSpaceResolution idle_auto_space = 7;</code>
+     */
+    public Builder setIdleAutoSpace(com.siansiansu.taigikeyboard.engine.proto.IdleAutoSpaceResolution value) {
+      copyOnWrite();
+      instance.setIdleAutoSpace(value);
+      return this;
+      }
+    /**
+     * <pre>
+     * Set by `ResolveIdleKey`; absent for every other request.
+     * </pre>
+     *
+     * <code>optional .taigi.engine.IdleAutoSpaceResolution idle_auto_space = 7;</code>
+     */
+    public Builder setIdleAutoSpace(
+        com.siansiansu.taigikeyboard.engine.proto.IdleAutoSpaceResolution.Builder builderForValue) {
+      copyOnWrite();
+      instance.setIdleAutoSpace(builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * Set by `ResolveIdleKey`; absent for every other request.
+     * </pre>
+     *
+     * <code>optional .taigi.engine.IdleAutoSpaceResolution idle_auto_space = 7;</code>
+     */
+    public Builder mergeIdleAutoSpace(com.siansiansu.taigikeyboard.engine.proto.IdleAutoSpaceResolution value) {
+      copyOnWrite();
+      instance.mergeIdleAutoSpace(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Set by `ResolveIdleKey`; absent for every other request.
+     * </pre>
+     *
+     * <code>optional .taigi.engine.IdleAutoSpaceResolution idle_auto_space = 7;</code>
+     */
+    public Builder clearIdleAutoSpace() {  copyOnWrite();
+      instance.clearIdleAutoSpace();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:taigi.engine.ComposingResponse)
   }
   @java.lang.Override
@@ -1573,10 +1711,11 @@ public  final class ComposingResponse extends
             "isComposing_",
             "continuous_",
             "commit_",
+            "idleAutoSpace_",
           };
           java.lang.String info =
-              "\u0000\u0005\u0000\u0001\u0001\u0006\u0005\u0000\u0001\u0000\u0001\u1009\u0000\u0002" +
-              "\u001b\u0004\u0007\u0005\u1009\u0001\u0006\u1009\u0002";
+              "\u0000\u0006\u0000\u0001\u0001\u0007\u0006\u0000\u0001\u0000\u0001\u1009\u0000\u0002" +
+              "\u001b\u0004\u0007\u0005\u1009\u0001\u0006\u1009\u0002\u0007\u1009\u0003";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

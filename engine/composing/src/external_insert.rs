@@ -21,10 +21,23 @@ pub(crate) struct AugmentedInsert {
 /// (so a trailing-`-` display arms nothing). `composing_display_text` is the
 /// preedit about to be committed — its trailing hyphen is the committed
 /// text's trailing hyphen.
+#[cfg(test)]
 pub(crate) fn augment_insert(
     text: &str,
     composing_display_text: &str,
     gate_active: bool,
+) -> AugmentedInsert {
+    augment_insert_with_after(text, composing_display_text, gate_active, false)
+}
+
+/// [`augment_insert`], suppressing a trailing auto space when the host's
+/// `char_after` probe reports whitespace (including `\u{00A0}`) or attaching
+/// punctuation (D10).
+pub(crate) fn augment_insert_with_after(
+    text: &str,
+    composing_display_text: &str,
+    gate_active: bool,
+    suppress_trailing: bool,
 ) -> AugmentedInsert {
     if !gate_active || text.is_empty() {
         return AugmentedInsert {
@@ -35,7 +48,9 @@ pub(crate) fn augment_insert(
     if text.chars().any(char::is_whitespace) {
         return AugmentedInsert {
             text: text.to_owned(),
-            leaves_trailing_auto_space: text == " " && should_append_space(composing_display_text),
+            leaves_trailing_auto_space: text == " "
+                && !suppress_trailing
+                && should_append_space(composing_display_text),
         };
     }
     if !should_append_space(composing_display_text) {
@@ -50,9 +65,16 @@ pub(crate) fn augment_insert(
             leaves_trailing_auto_space: false,
         }
     } else if is_attaching_punctuation(text) {
-        AugmentedInsert {
-            text: format!("{text} "),
-            leaves_trailing_auto_space: true,
+        if suppress_trailing {
+            AugmentedInsert {
+                text: text.to_owned(),
+                leaves_trailing_auto_space: false,
+            }
+        } else {
+            AugmentedInsert {
+                text: format!("{text} "),
+                leaves_trailing_auto_space: true,
+            }
         }
     } else {
         AugmentedInsert {

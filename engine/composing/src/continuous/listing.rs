@@ -555,6 +555,9 @@ pub(crate) mod tests {
             han_lo_mixed: false,
             tps_auto_correct_disabled: false,
             tps_auto_correct_rules: None,
+            auto_space_enabled: false,
+            han_lo_auto_space_enabled: false,
+            han_lo_in_word_hyphen_enabled: false,
         }
     }
 

@@ -383,6 +383,151 @@ public  final class CommitResolution extends
     swallowsPrecedingAutoSpace_ = false;
   }
 
+  public static final int PREPENDS_LEADING_SPACE_FIELD_NUMBER = 8;
+  private boolean prependsLeadingSpace_;
+  /**
+   * <pre>
+   * True when the host should prepend a leading ASCII space before the
+   * committed text (non-destructive Han-Lo boundary prepend, D10).
+   * </pre>
+   *
+   * <code>bool prepends_leading_space = 8;</code>
+   * @return The prependsLeadingSpace.
+   */
+  @java.lang.Override
+  public boolean getPrependsLeadingSpace() {
+    return prependsLeadingSpace_;
+  }
+  /**
+   * <pre>
+   * True when the host should prepend a leading ASCII space before the
+   * committed text (non-destructive Han-Lo boundary prepend, D10).
+   * </pre>
+   *
+   * <code>bool prepends_leading_space = 8;</code>
+   * @param value The prependsLeadingSpace to set.
+   */
+  private void setPrependsLeadingSpace(boolean value) {
+
+    prependsLeadingSpace_ = value;
+  }
+  /**
+   * <pre>
+   * True when the host should prepend a leading ASCII space before the
+   * committed text (non-destructive Han-Lo boundary prepend, D10).
+   * </pre>
+   *
+   * <code>bool prepends_leading_space = 8;</code>
+   */
+  private void clearPrependsLeadingSpace() {
+
+    prependsLeadingSpace_ = false;
+  }
+
+  public static final int APPENDS_TRAILING_SPACE_FIELD_NUMBER = 9;
+  private boolean appendsTrailingSpace_;
+  /**
+   * <pre>
+   * True when the host should append a trailing ASCII space after the
+   * committed text (Roman-ending commit or Annotate in Brackets, D1/D10/D11).
+   * </pre>
+   *
+   * <code>bool appends_trailing_space = 9;</code>
+   * @return The appendsTrailingSpace.
+   */
+  @java.lang.Override
+  public boolean getAppendsTrailingSpace() {
+    return appendsTrailingSpace_;
+  }
+  /**
+   * <pre>
+   * True when the host should append a trailing ASCII space after the
+   * committed text (Roman-ending commit or Annotate in Brackets, D1/D10/D11).
+   * </pre>
+   *
+   * <code>bool appends_trailing_space = 9;</code>
+   * @param value The appendsTrailingSpace to set.
+   */
+  private void setAppendsTrailingSpace(boolean value) {
+
+    appendsTrailingSpace_ = value;
+  }
+  /**
+   * <pre>
+   * True when the host should append a trailing ASCII space after the
+   * committed text (Roman-ending commit or Annotate in Brackets, D1/D10/D11).
+   * </pre>
+   *
+   * <code>bool appends_trailing_space = 9;</code>
+   */
+  private void clearAppendsTrailingSpace() {
+
+    appendsTrailingSpace_ = false;
+  }
+
+  public static final int NEXT_ARM_FIELD_NUMBER = 10;
+  private int nextArm_;
+  /**
+   * <pre>
+   * Provenance arm left behind after this commit.
+   * </pre>
+   *
+   * <code>.taigi.engine.AutoSpaceArmKind next_arm = 10;</code>
+   * @return The enum numeric value on the wire for nextArm.
+   */
+  @java.lang.Override
+  public int getNextArmValue() {
+    return nextArm_;
+  }
+  /**
+   * <pre>
+   * Provenance arm left behind after this commit.
+   * </pre>
+   *
+   * <code>.taigi.engine.AutoSpaceArmKind next_arm = 10;</code>
+   * @return The nextArm.
+   */
+  @java.lang.Override
+  public com.siansiansu.taigikeyboard.engine.proto.AutoSpaceArmKind getNextArm() {
+    com.siansiansu.taigikeyboard.engine.proto.AutoSpaceArmKind result = com.siansiansu.taigikeyboard.engine.proto.AutoSpaceArmKind.forNumber(nextArm_);
+    return result == null ? com.siansiansu.taigikeyboard.engine.proto.AutoSpaceArmKind.UNRECOGNIZED : result;
+  }
+  /**
+   * <pre>
+   * Provenance arm left behind after this commit.
+   * </pre>
+   *
+   * <code>.taigi.engine.AutoSpaceArmKind next_arm = 10;</code>
+   * @param value The enum numeric value on the wire for nextArm to set.
+   */
+  private void setNextArmValue(int value) {
+      nextArm_ = value;
+  }
+  /**
+   * <pre>
+   * Provenance arm left behind after this commit.
+   * </pre>
+   *
+   * <code>.taigi.engine.AutoSpaceArmKind next_arm = 10;</code>
+   * @param value The nextArm to set.
+   * @throws IllegalArgumentException if UNRECOGNIZED is provided.
+   */
+  private void setNextArm(com.siansiansu.taigikeyboard.engine.proto.AutoSpaceArmKind value) {
+    nextArm_ = value.getNumber();
+
+  }
+  /**
+   * <pre>
+   * Provenance arm left behind after this commit.
+   * </pre>
+   *
+   * <code>.taigi.engine.AutoSpaceArmKind next_arm = 10;</code>
+   */
+  private void clearNextArm() {
+
+    nextArm_ = 0;
+  }
+
   public static com.siansiansu.taigikeyboard.engine.proto.CommitResolution parseFrom(
       java.nio.ByteBuffer data)
       throws com.google.protobuf.InvalidProtocolBufferException {
@@ -862,6 +1007,159 @@ public  final class CommitResolution extends
       return this;
     }
 
+    /**
+     * <pre>
+     * True when the host should prepend a leading ASCII space before the
+     * committed text (non-destructive Han-Lo boundary prepend, D10).
+     * </pre>
+     *
+     * <code>bool prepends_leading_space = 8;</code>
+     * @return The prependsLeadingSpace.
+     */
+    @java.lang.Override
+    public boolean getPrependsLeadingSpace() {
+      return instance.getPrependsLeadingSpace();
+    }
+    /**
+     * <pre>
+     * True when the host should prepend a leading ASCII space before the
+     * committed text (non-destructive Han-Lo boundary prepend, D10).
+     * </pre>
+     *
+     * <code>bool prepends_leading_space = 8;</code>
+     * @param value The prependsLeadingSpace to set.
+     * @return This builder for chaining.
+     */
+    public Builder setPrependsLeadingSpace(boolean value) {
+      copyOnWrite();
+      instance.setPrependsLeadingSpace(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * True when the host should prepend a leading ASCII space before the
+     * committed text (non-destructive Han-Lo boundary prepend, D10).
+     * </pre>
+     *
+     * <code>bool prepends_leading_space = 8;</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearPrependsLeadingSpace() {
+      copyOnWrite();
+      instance.clearPrependsLeadingSpace();
+      return this;
+    }
+
+    /**
+     * <pre>
+     * True when the host should append a trailing ASCII space after the
+     * committed text (Roman-ending commit or Annotate in Brackets, D1/D10/D11).
+     * </pre>
+     *
+     * <code>bool appends_trailing_space = 9;</code>
+     * @return The appendsTrailingSpace.
+     */
+    @java.lang.Override
+    public boolean getAppendsTrailingSpace() {
+      return instance.getAppendsTrailingSpace();
+    }
+    /**
+     * <pre>
+     * True when the host should append a trailing ASCII space after the
+     * committed text (Roman-ending commit or Annotate in Brackets, D1/D10/D11).
+     * </pre>
+     *
+     * <code>bool appends_trailing_space = 9;</code>
+     * @param value The appendsTrailingSpace to set.
+     * @return This builder for chaining.
+     */
+    public Builder setAppendsTrailingSpace(boolean value) {
+      copyOnWrite();
+      instance.setAppendsTrailingSpace(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * True when the host should append a trailing ASCII space after the
+     * committed text (Roman-ending commit or Annotate in Brackets, D1/D10/D11).
+     * </pre>
+     *
+     * <code>bool appends_trailing_space = 9;</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearAppendsTrailingSpace() {
+      copyOnWrite();
+      instance.clearAppendsTrailingSpace();
+      return this;
+    }
+
+    /**
+     * <pre>
+     * Provenance arm left behind after this commit.
+     * </pre>
+     *
+     * <code>.taigi.engine.AutoSpaceArmKind next_arm = 10;</code>
+     * @return The enum numeric value on the wire for nextArm.
+     */
+    @java.lang.Override
+    public int getNextArmValue() {
+      return instance.getNextArmValue();
+    }
+    /**
+     * <pre>
+     * Provenance arm left behind after this commit.
+     * </pre>
+     *
+     * <code>.taigi.engine.AutoSpaceArmKind next_arm = 10;</code>
+     * @param value The nextArm to set.
+     * @throws IllegalArgumentException if UNRECOGNIZED is provided.
+     * @return This builder for chaining.
+     */
+    public Builder setNextArmValue(int value) {
+      copyOnWrite();
+      instance.setNextArmValue(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Provenance arm left behind after this commit.
+     * </pre>
+     *
+     * <code>.taigi.engine.AutoSpaceArmKind next_arm = 10;</code>
+     * @return The nextArm.
+     */
+    @java.lang.Override
+    public com.siansiansu.taigikeyboard.engine.proto.AutoSpaceArmKind getNextArm() {
+      return instance.getNextArm();
+    }
+    /**
+     * <pre>
+     * Provenance arm left behind after this commit.
+     * </pre>
+     *
+     * <code>.taigi.engine.AutoSpaceArmKind next_arm = 10;</code>
+     * @param value The enum numeric value on the wire for nextArm to set.
+     * @return This builder for chaining.
+     */
+    public Builder setNextArm(com.siansiansu.taigikeyboard.engine.proto.AutoSpaceArmKind value) {
+      copyOnWrite();
+      instance.setNextArm(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Provenance arm left behind after this commit.
+     * </pre>
+     *
+     * <code>.taigi.engine.AutoSpaceArmKind next_arm = 10;</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearNextArm() {
+      copyOnWrite();
+      instance.clearNextArm();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:taigi.engine.CommitResolution)
   }
   @java.lang.Override
@@ -885,10 +1183,13 @@ public  final class CommitResolution extends
             "leavesTrailingAutoSpace_",
             "taughtNextWord_",
             "swallowsPrecedingAutoSpace_",
+            "prependsLeadingSpace_",
+            "appendsTrailingSpace_",
+            "nextArm_",
           };
           java.lang.String info =
-              "\u0000\u0007\u0000\u0000\u0001\u0007\u0007\u0000\u0000\u0000\u0001\f\u0002\u0208" +
-              "\u0003\u0007\u0004\u0007\u0005\u0007\u0006\u0007\u0007\u0007";
+              "\u0000\n\u0000\u0000\u0001\n\n\u0000\u0000\u0000\u0001\f\u0002\u0208\u0003\u0007" +
+              "\u0004\u0007\u0005\u0007\u0006\u0007\u0007\u0007\b\u0007\t\u0007\n\f";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {
