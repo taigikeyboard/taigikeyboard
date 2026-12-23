@@ -309,6 +309,26 @@ class ThemeBackgroundTest {
         assertNull(decode("{}").candidateHighlightColor)
     }
 
+    // trace: luminance 0xFFEB3B = .299×1 + .587×.92 + .114×.23 = .87 → light → black text;
+    //   0x336699 = .06 + .235 + .068 = .36 → dark → white text; null → white on blue.
+    @Test
+    fun goodTaigiHighlight_picksReadableText() {
+        assertEquals(0xFF007AFF.toInt() to WHITE, UserThemeSeed.colors.goodTaigiHighlight)
+        val yellow = 0xFFFFEB3B.toInt()
+        assertEquals(yellow to BLACK, UserThemeSeed.colors.copy(goodTaigiHighlightColor = yellow).goodTaigiHighlight)
+        val blue = 0xFF336699.toInt()
+        assertEquals(blue to WHITE, UserThemeSeed.colors.copy(goodTaigiHighlightColor = blue).goodTaigiHighlight)
+    }
+
+    // A set pick survives storage and seeding; JSON without the key (older build) decodes to null (blue).
+    @Test
+    fun goodTaigiHighlight_roundTripsAndKeepsNull() {
+        assertNull(decode("{}").seededForUserTheme().goodTaigiHighlightColor)
+        assertFalse(UserThemeSeed.colors.toJson().contains("goodTaigiHighlightColor"))
+        val colors = UserThemeSeed.colors.copy(goodTaigiHighlightColor = 0xFF336699.toInt())
+        assertEquals(colors, KeyboardColorSettings.fromJson(colors.toJson()).seededForUserTheme())
+    }
+
     // trace: white → light → deepen ×0.8: 255×0.8 = 204 = CC → FFCCCCCC;
     //   black → dark → lighten 0.25: 0 + ⌊255×0.25⌋ = 63 = 3F → FF3F3F3F; translucent → null.
     @Test

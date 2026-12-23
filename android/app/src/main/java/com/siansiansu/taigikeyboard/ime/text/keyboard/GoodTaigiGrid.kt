@@ -156,6 +156,7 @@ private fun GestureOverlay(
     val palette = appearance.colorSettings.calloutPalette
     val panelColor = palette?.first ?: remember(context) { getColorFromAttr(context, R.attr.key_popup_bgColor) }
     val textColor = palette?.second ?: remember(context) { getColorFromAttr(context, R.attr.key_popup_fgColor) }
+    val (highlightColor, highlightTextColor) = appearance.colorSettings.goodTaigiHighlight
     // The key popup's 1dp ring, so the wheel and the ruler stand out from keys of the same fill.
     val ringColor = remember(context) { getColorFromAttr(context, R.attr.key_popup_extended_shadowColor) }
     Canvas(modifier) {
@@ -186,7 +187,7 @@ private fun GestureOverlay(
                 val y = (i / 4 + .5f) * h
                 text(label, x, y, h * .34f, column * .86f, textColor)
                 if (i == session.focused % 16) {
-                    paint.color = GESTURE_ACCENT
+                    paint.color = highlightColor
                     canvas.drawCircle(x, y + h * .36f, h * .06f, paint)
                 }
             }
@@ -205,7 +206,7 @@ private fun GestureOverlay(
                 paint.alpha = 150
                 canvas.drawRect(x - density * .5f, y - half, x + density * .5f, y + half, paint)
             }
-            paint.color = GESTURE_ACCENT
+            paint.color = highlightColor
             val px = session.x.coerceIn(w * .2f, size.width - w * .2f)
             canvas.drawRect(px - 2 * density, y - h * .26f, px + 2 * density, y + h * .26f, paint)
         } else if (session.preview.isNotEmpty()) {
@@ -227,23 +228,19 @@ private fun GestureOverlay(
                     val cy = y + radius * dy[j] * distance
                     val isPicked = j == session.picked
                     if (isPicked) {
-                        paint.color = GESTURE_ACCENT
+                        paint.color = highlightColor
                         canvas.drawCircle(cx, cy, radius * .23f, paint)
                     }
-                    if (label.isNotEmpty()) text(label, cx, cy, radius * .2f, radius * .42f, if (isPicked) WHITE else textColor)
+                    if (label.isNotEmpty()) text(label, cx, cy, radius * .2f, radius * .42f, if (isPicked) highlightTextColor else textColor)
                 }
             }
             val core = if (isWheel) radius * .42f else radius
-            paint.color = GESTURE_ACCENT
+            paint.color = highlightColor
             canvas.drawCircle(x, y, core, paint)
-            text(session.preview, x, y, if (isWheel) radius * .32f else h * .34f, core * 1.7f, WHITE)
+            text(session.preview, x, y, if (isWheel) radius * .32f else h * .34f, core * 1.7f, highlightTextColor)
         }
     }
 }
-
-// iOS draws the wheel in system blue; this is the app's light-mode accent (`ui-style-guide.md` § Colours).
-internal const val GESTURE_ACCENT = 0xff007aff.toInt()
-private const val WHITE = 0xffffffff.toInt()
 
 /** A stroke that starts a syllable: its wheel opens sooner than other holds. */
 private fun GoodTaigiStroke.Builder.isOnset(): Boolean = page == GoodTaigiPage.GOOD_TAIGI_PAGE_TAIGI && (key in 1..3 || key == 6) && previous.isEmpty()

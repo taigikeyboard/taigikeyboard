@@ -175,7 +175,7 @@ private fun GoodTaigiKey(
             .keyFace(fill, colors, palette, appearance.keyCornerRadius, appearance.keyBorderWidth, appearance.keyShadowIntensity),
     ) {
         if (isSwitchedOn) {
-            Box(Modifier.fillMaxSize().background(Color(GESTURE_ACCENT).copy(alpha = 0.09f), RoundedCornerShape(appearance.keyCornerRadius.dp)))
+            Box(Modifier.fillMaxSize().background(Color(colors.goodTaigiHighlight.first).copy(alpha = 0.09f), RoundedCornerShape(appearance.keyCornerRadius.dp)))
         }
         GoodTaigiKeyLegend(labels, size, tapVisual, textColor, appearance.typeface, appearance.keyFontSizeScale)
     }

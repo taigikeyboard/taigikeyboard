@@ -349,7 +349,7 @@ fun ThemeEditorScreen(
 
                 Spacer(Modifier.height(24.dp))
 
-                // Keys: style, fill + text, then shape, then size. Outlined / Borderless keys are
+                // Keys: style, fill + text + GoodTaigi highlight, then shape, then size. Outlined / Borderless keys are
                 // see-through, so they hide the fill and shadow rows; Borderless also the border.
                 SectionHeader(L10n.themeColorKeySection)
                 SettingsCard {
@@ -378,6 +378,16 @@ fun ThemeEditorScreen(
                             currentColor = draft.colors.keyTextColor,
                             seedColor = filledBaseline.colors.keyTextColor ?: UserThemeSeed.KEY_TEXT,
                             onColorChange = { v -> updateColors { it.copy(keyTextColor = v) } },
+                            onPickerOpen = { colorPickerTarget = it },
+                        )
+                        SettingsDivider(Modifier.padding(vertical = 8.dp))
+                        // Reset returns to the fixed blue (null), not to a seed color.
+                        ColorSettingRow(
+                            labelKey = StringKey.THEME_COLOR_GOOD_TAIGI_HIGHLIGHT,
+                            currentColor = draft.colors.goodTaigiHighlight.first,
+                            onColorSelected = { v -> updateColors { it.copy(goodTaigiHighlightColor = v) } },
+                            onReset =
+                                if (draft.colors.goodTaigiHighlightColor != null) ({ updateColors { it.copy(goodTaigiHighlightColor = null) } }) else null,
                             onPickerOpen = { colorPickerTarget = it },
                         )
                         SettingsDivider(Modifier.padding(vertical = 8.dp))

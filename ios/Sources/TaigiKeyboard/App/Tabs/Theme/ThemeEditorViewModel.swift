@@ -256,6 +256,29 @@ final class ThemeEditorViewModel: ObservableObject {
         appearance = next
     }
 
+    // MARK: - GoodTaigi highlight (nil = blue)
+
+    var goodTaigiHighlightBinding: Binding<Color> {
+        Binding(
+            get: { self.appearance.colors.goodTaigiHighlight.fill },
+            set: { newColor in
+                var next = self.appearance
+                next.colors.goodTaigiHighlightColor = CodableColor(newColor)
+                self.appearance = next
+            },
+        )
+    }
+
+    var isGoodTaigiHighlightCustomized: Bool {
+        appearance.colors.goodTaigiHighlightColor != nil
+    }
+
+    func resetGoodTaigiHighlight() {
+        var next = appearance
+        next.colors.goodTaigiHighlightColor = nil
+        appearance = next
+    }
+
     // MARK: - Key style
 
     /// The last Filled draft, so leaving Filled for Outlined / Borderless and coming back restores

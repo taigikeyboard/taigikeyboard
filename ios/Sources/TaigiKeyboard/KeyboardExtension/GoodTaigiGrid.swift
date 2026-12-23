@@ -76,6 +76,7 @@ struct GoodTaigiGrid: View {
         let look = parent.settings.snapshot(for: parent.keyboardContext.colorScheme)
         // Fill and text together or neither: a theme without a callout color keeps the adaptive look.
         let callout = look.colorSettings.calloutFill == nil ? nil : parent.calloutStyle.themed(by: look.colorSettings)
+        let highlight = look.colorSettings.goodTaigiHighlight
         let arrangement = arrangement
         let joinsSpace = page == .english && arrangement.joinsEnglishSpace
         GeometryReader { proxy in
@@ -90,14 +91,14 @@ struct GoodTaigiGrid: View {
                         cell(k, Array(labels[k * 9 ..< k * 9 + 9]), look: look, w: w, h: isJoinedSpace ? 2 * h : h)
                             .overlay {
                                 if page == .taigi, k == 0 && switches.letters || k == 5 && switches.digits {
-                                    RoundedRectangle(cornerRadius: look.keyCornerRadius).fill(Self.accent.opacity(0.09))
+                                    RoundedRectangle(cornerRadius: look.keyCornerRadius).fill(highlight.fill.opacity(0.09))
                                 }
                             }
                             .position(x: (CGFloat(i % 5) + 0.5) * w, y: (CGFloat(i / 5) + (isJoinedSpace ? 0 : 0.5)) * h)
                     }
                 }
                 if touching, choosing {
-                    candidatePanel(w, h, callout: callout)
+                    candidatePanel(w, h, callout: callout, mark: highlight.fill)
                 } else if touching, tracking {
                     ZStack {
                         floating(RoundedRectangle(cornerRadius: 10), callout: callout)
@@ -105,16 +106,16 @@ struct GoodTaigiGrid: View {
                             Rectangle().fill(callout?.foregroundColor.opacity(0.6) ?? Color.secondary).frame(width: 1, height: h * (i % 5 == 0 ? 0.38 : 0.20))
                                 .offset(x: (CGFloat(i) - 15) * w * 4.6 / 30)
                         }
-                        Capsule().fill(Self.accent).frame(width: 4, height: h * 0.52).offset(x: position.x - w * 2.5)
+                        Capsule().fill(highlight.fill).frame(width: 4, height: h * 0.52).offset(x: position.x - w * 2.5)
                     }.frame(width: w * 4.7, height: h * 0.64).position(x: w * 2.5, y: max(h / 2, position.y))
                 } else if touching, !preview.isEmpty {
                     if switches.wheel, petals.count == 9, petals.dropFirst().contains(where: { !$0.isEmpty }) {
                         let radius = min(w * 1.18, h * 1.3)
-                        wheelView(radius, callout: callout)
+                        wheelView(radius, callout: callout, highlight: highlight)
                             .position(x: min(w * 5 - radius, max(radius, position.x)), y: max(radius, position.y + h * 0.76 - radius))
                     } else {
-                        Text(preview).font(.title3).padding(10).background(Self.accent, in: Capsule())
-                            .foregroundStyle(.white).position(position)
+                        Text(preview).font(.title3).padding(10).background(highlight.fill, in: Capsule())
+                            .foregroundStyle(highlight.text).position(position)
                     }
                 }
             }
@@ -138,9 +139,6 @@ struct GoodTaigiGrid: View {
         .onDisappear { resetContact(); finishMark(false) }
     }
 
-    /// The fixed color of a picked state, the same in every theme.
-    private static let accent = Color.blue
-
     /// The face of the wheel or the ruler: the key popup's colors and edge, so it stands out from keys
     /// of the same fill.
     @ViewBuilder
@@ -154,7 +152,7 @@ struct GoodTaigiGrid: View {
         }
     }
 
-    private func candidatePanel(_ w: CGFloat, _ h: CGFloat, callout: KeyboardCalloutStyle?) -> some View {
+    private func candidatePanel(_ w: CGFloat, _ h: CGFloat, callout: KeyboardCalloutStyle?, mark: Color) -> some View {
         let first = focused / 16 * 16
         return ZStack(alignment: .topLeading) {
             callout?.backgroundColor ?? Color(uiColor: .systemGray6)
@@ -165,7 +163,7 @@ struct GoodTaigiGrid: View {
                         .frame(width: w * 1.25, height: h)
                         .overlay(alignment: .bottom) {
                             if focused == first + j {
-                                Circle().fill(Self.accent).frame(width: 7, height: 7).padding(.bottom, 4)
+                                Circle().fill(mark).frame(width: 7, height: 7).padding(.bottom, 4)
                             }
                         }
                         .position(x: (CGFloat(j % 4) + 0.5) * w * 1.25, y: (CGFloat(j / 4) + 0.5) * h)
@@ -236,21 +234,21 @@ struct GoodTaigiGrid: View {
         }
     }
 
-    private func wheelView(_ r: CGFloat, callout: KeyboardCalloutStyle?) -> some View {
+    private func wheelView(_ r: CGFloat, callout: KeyboardCalloutStyle?, highlight: (fill: Color, text: Color)) -> some View {
         ZStack {
             floating(Circle(), callout: callout)
             ForEach(1 ..< 9, id: \.self) { i in
                 let angle = Double(i - 1) * Double.pi / 4
                 Text(petals[i]).lineLimit(1).minimumScaleFactor(0.4)
                     .font(.system(size: r * 0.2, weight: .medium))
-                    .foregroundStyle(i == picked ? Color.white : callout?.foregroundColor ?? Color.primary)
+                    .foregroundStyle(i == picked ? highlight.text : callout?.foregroundColor ?? Color.primary)
                     .frame(width: r * 0.46, height: r * 0.46)
-                    .background(i == picked ? Self.accent : Color.clear, in: Circle())
+                    .background(i == picked ? highlight.fill : Color.clear, in: Circle())
                     .offset(x: CGFloat(cos(angle)) * r * 0.74, y: CGFloat(sin(angle)) * r * 0.74)
             }
             Text(preview).lineLimit(1).minimumScaleFactor(0.36)
-                .font(.system(size: r * 0.32, weight: .semibold)).foregroundStyle(.white)
-                .frame(width: r * 0.84, height: r * 0.84).background(Self.accent, in: Circle())
+                .font(.system(size: r * 0.32, weight: .semibold)).foregroundStyle(highlight.text)
+                .frame(width: r * 0.84, height: r * 0.84).background(highlight.fill, in: Circle())
         }.frame(width: 2 * r, height: 2 * r).allowsHitTesting(false)
             .animation(.easeOut(duration: 0.1), value: picked)
     }
