@@ -104,11 +104,13 @@ export class Surface {
       return fallback;
     }
     const style = getComputedStyle(element);
-    const lineHeight = Number.parseFloat(style.lineHeight) || rect.height || 0;
+    let lineHeight = Number.parseFloat(style.lineHeight) || rect.height || 0;
     // An empty line or a block's start: Chromium and WebKit answer no box. The
     // node beside the caret (a `<br>` on an empty line) has one.
     if (rect.width === 0 && rect.height === 0 && rect.top === 0) {
       rect = this.#besideCaret(range, element, lineHeight);
+      // `line-height: normal` names no number: the box found is the line.
+      lineHeight ||= rect.height;
     }
     // The glyph box sits inside the line, as the panel's `top` expects a line.
     const leading = (lineHeight - rect.height) / 2;

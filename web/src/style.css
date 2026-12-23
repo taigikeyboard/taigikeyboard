@@ -135,6 +135,9 @@ h1 {
 /* The document's title is written text, as the editor is. */
 #title {
   font-family: var(--text-font);
+  /* A space typed at the end stays a plain one: collapsing white space makes
+     Firefox and WebKit write U+00A0 there. */
+  white-space: pre-wrap;
 }
 
 button {
