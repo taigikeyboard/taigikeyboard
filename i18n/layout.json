@@ -102,7 +102,7 @@
       "values": { "hanji": "自訂佈局", "tailo": "Tsū-tīng pòo-kio̍k", "poj": "Chū-tēng pò͘-kio̍k", "en": "Custom Layouts", "ja": "カスタム配列" }
     },
     "regularKeyboard": {
-      "comment": "Create-new-layout card menu item: a layout over the ordinary key rows (the other item is GoodTaigi). TL/POJ DRAFT — pending USER proofread.",
+      "comment": "Create-new-layout card menu item: a layout over the ordinary key rows (the other item is GoodTaigi). Also the theme editor's preview switch, beside GoodTaigi. TL/POJ DRAFT — pending USER proofread.",
       "scope": { "platforms": ["android", "ios"], "surfaces": ["host"] },
       "values": { "hanji": "一般齒盤", "tailo": "It-puann khí-puânn", "poj": "It-poaⁿ khí-pôaⁿ", "en": "Regular Keyboard", "ja": "通常のキーボード" }
     },

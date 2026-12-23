@@ -2,7 +2,10 @@ package com.siansiansu.taigikeyboard.ui.components
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -21,9 +24,10 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogProperties
 import com.siansiansu.taigikeyboard.i18n.generated.L10n
 
-// The name dialog a user-made item (theme, layout) asks for on Save, or on create (a layout): one text
+// The name dialog a user-made item (theme, layout) asks for on create, and on an edit's Save: one text
 // field, then any [options] the item adds (a layout's use and link field), [confirmLabel] / Cancel. The caller handles
 // a blank name.
 @Composable
@@ -42,12 +46,20 @@ fun NameDialog(
     val focusRequester = remember { FocusRequester() }
     AlertDialog(
         onDismissRequest = onDismiss,
+        // The dialog makes room for the soft keyboard itself: left to the system, the keyboard
+        // covered the buttons.
+        modifier = Modifier.imePadding(),
+        properties = DialogProperties(decorFitsSystemWindows = false),
         title = { Text(title) },
         text = {
-            // Focused with the soft keyboard up and the caret at the end, like the iOS alert's field.
+            // Focused with the soft keyboard up and the caret at the end.
             // Inside the dialog's composition, so the requester is attached before it runs.
             LaunchedEffect(Unit) { focusRequester.requestFocus() }
-            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            // Scrolls when a short screen leaves the options no room above the keyboard.
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },

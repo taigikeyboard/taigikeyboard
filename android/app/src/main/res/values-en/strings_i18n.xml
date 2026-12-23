@@ -323,7 +323,6 @@
     <string name="i18n_theme_keyBorderWidth">Key Border Width</string>
     <string name="i18n_theme_keyShadow">Key Shadow</string>
     <string name="i18n_theme_editorTitleNew">New Theme</string>
-    <string name="i18n_theme_editorTitleEdit">Edit Theme</string>
     <string name="i18n_theme_nameHeader">Theme Name</string>
     <string name="i18n_theme_namePlaceholder">Enter a theme name</string>
     <string name="i18n_theme_editorResetAll">Reset to Defaults</string>

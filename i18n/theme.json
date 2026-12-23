@@ -207,14 +207,9 @@
       "values": { "hanji": "揤鈕陰影", "tailo": "Tshi̍h-liú im-iánn", "poj": "Chhi̍h-liú im-iáⁿ", "en": "Key Shadow", "ja": "キーの影" }
     },
     "editorTitleNew": {
-      "comment": "Theme editor top-bar title in create mode; also the fallback name when a theme is saved with a blank name (identity is the UUID; names may repeat and stay editable), and the name a look customized before themes existed is carried over under. theme.defaultName merged 2026-09-20.",
+      "comment": "The name a theme gets when its name is left blank (identity is the UUID; names may repeat and stay editable), and the name a look customized before themes existed is carried over under. theme.defaultName merged 2026-09-20.",
       "scope": { "platforms": ["android", "ios"], "surfaces": ["host", "extension"] },
       "values": { "hanji": "新主題", "tailo": "Sin tsú-tê", "poj": "Sin chú-tê", "en": "New Theme", "ja": "新しいテーマ" }
-    },
-    "editorTitleEdit": {
-      "comment": "Theme editor top-bar title in edit mode.",
-      "scope": { "platforms": ["android", "ios"], "surfaces": ["host"] },
-      "values": { "hanji": "編輯主題", "tailo": "Pian-tsi̍p tsú-tê", "poj": "Pian-chi̍p chú-tê", "en": "Edit Theme", "ja": "テーマを編集" }
     },
     "nameHeader": {
       "comment": "Theme name dialog header.",
@@ -237,7 +232,7 @@
       "values": { "hanji": "套用", "tailo": "Thò-iōng", "poj": "Thò-iōng", "en": "Apply", "ja": "適用" }
     },
     "cardMenuCustomize": {
-      "comment": "Built-in theme card action-menu item: open the theme editor on a new custom theme prefilled from this built-in theme. Linux Appearance uses the same word for the custom color theme. DRAFT TL/POJ (same reading as customThemesSection's 自訂) + en/ja pending USER proofread.",
+      "comment": "Built-in theme card action-menu item: ask the name of a new custom theme started from this built-in theme, then open the theme editor on it. Linux Appearance uses the same word for the custom color theme. DRAFT TL/POJ (same reading as customThemesSection's 自訂) + en/ja pending USER proofread.",
       "scope": { "platforms": ["android", "ios", "linux"], "surfaces": ["host"] },
       "values": { "hanji": "自訂", "tailo": "Tsū-tīng", "poj": "Chū-tēng", "en": "Customize", "ja": "カスタマイズ" }
     },

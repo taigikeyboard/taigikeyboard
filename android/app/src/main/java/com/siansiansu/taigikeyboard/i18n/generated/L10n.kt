@@ -644,8 +644,6 @@ object L10n {
         @Composable get() = stringRes(StringKey.THEME_KEY_SHADOW)
     val themeEditorTitleNew: String
         @Composable get() = stringRes(StringKey.THEME_EDITOR_TITLE_NEW)
-    val themeEditorTitleEdit: String
-        @Composable get() = stringRes(StringKey.THEME_EDITOR_TITLE_EDIT)
     val themeNameHeader: String
         @Composable get() = stringRes(StringKey.THEME_NAME_HEADER)
     val themeNamePlaceholder: String

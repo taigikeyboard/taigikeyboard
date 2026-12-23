@@ -194,8 +194,8 @@ final class PreviewAssetGeneratorTests: XCTestCase {
         window.rootViewController = host
         window.isHidden = false
         defer { window.isHidden = true }
-        // Measure only after `onAppear` has configured the preview context and SwiftUI settled:
-        // measured earlier, the height comes out short and drops the inset below the bottom row.
+        // Measure only after SwiftUI settled: measured earlier, the height comes out short and
+        // drops the inset below the bottom row.
         RunLoop.main.run(until: Date().addingTimeInterval(1.0))
         let fittingSize = host.sizeThatFits(in: CGSize(width: renderWidth, height: .greatestFiniteMagnitude))
         window.frame = CGRect(x: 0, y: 0, width: renderWidth, height: fittingSize.height + bottomInset)

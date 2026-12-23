@@ -3710,7 +3710,7 @@
       }
     },
     "i18n_layout_regularKeyboard": {
-      "comment": "Create-new-layout card menu item: a layout over the ordinary key rows (the other item is GoodTaigi). TL/POJ DRAFT — pending USER proofread.",
+      "comment": "Create-new-layout card menu item: a layout over the ordinary key rows (the other item is GoodTaigi). Also the theme editor's preview switch, beside GoodTaigi. TL/POJ DRAFT — pending USER proofread.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -5150,7 +5150,7 @@
       }
     },
     "i18n_theme_cardMenuCustomize": {
-      "comment": "Built-in theme card action-menu item: open the theme editor on a new custom theme prefilled from this built-in theme. Linux Appearance uses the same word for the custom color theme. DRAFT TL/POJ (same reading as customThemesSection's 自訂) + en/ja pending USER proofread.",
+      "comment": "Built-in theme card action-menu item: ask the name of a new custom theme started from this built-in theme, then open the theme editor on it. Linux Appearance uses the same word for the custom color theme. DRAFT TL/POJ (same reading as customThemesSection's 自訂) + en/ja pending USER proofread.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -5347,26 +5347,8 @@
         }
       }
     },
-    "i18n_theme_editorTitleEdit": {
-      "comment": "Theme editor top-bar title in edit mode.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Edit Theme"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "テーマを編集"
-          }
-        }
-      }
-    },
     "i18n_theme_editorTitleNew": {
-      "comment": "Theme editor top-bar title in create mode; also the fallback name when a theme is saved with a blank name (identity is the UUID; names may repeat and stay editable), and the name a look customized before themes existed is carried over under. theme.defaultName merged 2026-09-20.",
+      "comment": "The name a theme gets when its name is left blank (identity is the UUID; names may repeat and stay editable), and the name a look customized before themes existed is carried over under. theme.defaultName merged 2026-09-20.",
       "extractionState": "manual",
       "localizations": {
         "en": {

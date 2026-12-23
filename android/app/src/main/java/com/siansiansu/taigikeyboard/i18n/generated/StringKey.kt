@@ -330,7 +330,6 @@ enum class StringKey(
     THEME_KEY_BORDER_WIDTH(R.string.i18n_theme_keyBorderWidth),
     THEME_KEY_SHADOW(R.string.i18n_theme_keyShadow),
     THEME_EDITOR_TITLE_NEW(R.string.i18n_theme_editorTitleNew),
-    THEME_EDITOR_TITLE_EDIT(R.string.i18n_theme_editorTitleEdit),
     THEME_NAME_HEADER(R.string.i18n_theme_nameHeader),
     THEME_NAME_PLACEHOLDER(R.string.i18n_theme_namePlaceholder),
     THEME_EDITOR_RESET_ALL(R.string.i18n_theme_editorResetAll),

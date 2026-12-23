@@ -98,8 +98,9 @@ import org.json.JSONObject
 // baseline — a built-in's userThemeBase when customized from one, else USER_THEME_SEED — and
 // an edited one was seeded at decode), so a user theme never follows light / dark and every
 // color row has a value to reset to (the baseline's). The draft is local —
-// nothing persists until Save, and Back discards. The name is entered in a Save-time
-// dialog (no inline field), so the soft keyboard never squeezes the preview. A gradient's
+// nothing persists until Save, and Back discards. A new theme arrives named (the Theme tab
+// asks first) and Save stores it; an edit's Save asks the name in a dialog. Neither is an
+// inline field, so the soft keyboard never squeezes the preview. A gradient's
 // direction and a photo's position are set by dragging on the preview
 // (GradientDirectionOverlay / PhotoPositionOverlay), not by form rows.
 // Mirrors iOS ThemeEditorView.
@@ -140,9 +141,10 @@ fun ThemeEditorScreen(
     editing: UserTheme?,
     // Create only: the built-in a new theme is customized from (null = blank).
     base: BuiltInTheme?,
-    canSaveNew: () -> Boolean,
-    // Persists + auto-applies; returns false only when adding a NEW theme loses a
-    // cap race (caller then surfaces the cap dialog). Editing always returns true.
+    // Create only: the name the Theme tab asked for.
+    newName: String,
+    // Persists + auto-applies; returns false only when a NEW theme would pass the cap
+    // (this screen then shows the cap dialog). Editing always returns true.
     onSave: (name: String, appearance: ThemeAppearance, baseThemeId: String?) -> Boolean,
     onNavigateBack: () -> Unit,
 ) {
@@ -159,14 +161,16 @@ fun ThemeEditorScreen(
     var draft by rememberSaveable(stateSaver = appearanceSaver) {
         mutableStateOf(editing?.appearance ?: baseline)
     }
-    val baseName = base?.let { stringRes(it.displayNameKey) }.orEmpty()
-    var draftName by rememberSaveable { mutableStateOf(editing?.name ?: baseName) }
+    val name = editing?.name ?: newName
     var showNameDialog by rememberSaveable { mutableStateOf(false) }
     var showCapDialog by rememberSaveable { mutableStateOf(false) }
+    val save: (String) -> Unit = { finalName -> if (!onSave(finalName, draft, baseThemeId)) showCapDialog = true }
     var colorPickerTarget by remember { mutableStateOf<ColorPickerTarget?>(null) }
     // The pinned preview folds away so the settings get the whole screen to scroll in
     // (USER 2026-09-28). Mirrors iOS ThemeEditorView.isPreviewCollapsed.
     var isPreviewCollapsed by rememberSaveable { mutableStateOf(false) }
+    // Which keyboard the preview shows; starts on the one in use and changes only the preview.
+    var previewsGoodTaigi by rememberSaveable { mutableStateOf(prefs.goodTaigi.startsWith("1")) }
 
     val currentLayoutType by prefs
         .observeKeyboardLayoutType()
@@ -211,7 +215,7 @@ fun ThemeEditorScreen(
             TopAppBar(
                 title = {
                     Text(
-                        text = if (editing != null) L10n.themeEditorTitleEdit else L10n.themeEditorTitleNew,
+                        text = name,
                         color = MaterialTheme.colorScheme.onSurface,
                     )
                 },
@@ -226,15 +230,7 @@ fun ThemeEditorScreen(
                 },
                 actions = {
                     TextButton(
-                        onClick = {
-                            // Cap-check NEW themes up front so the cap dialog and the name
-                            // dialog never present back-to-back.
-                            if (editing == null && !canSaveNew()) {
-                                showCapDialog = true
-                            } else {
-                                showNameDialog = true
-                            }
-                        },
+                        onClick = { if (editing != null) showNameDialog = true else save(name) },
                     ) {
                         Text(L10n.commonSave)
                     }
@@ -495,42 +491,51 @@ fun ThemeEditorScreen(
                 enter = expandVertically(tween(PREVIEW_TOGGLE_ANIMATION_MS)),
                 exit = shrinkVertically(tween(PREVIEW_TOGGLE_ANIMATION_MS)),
             ) {
-                Box {
-                    KeyboardPreviewPanel(
-                        prefs = prefs,
-                        layoutType = currentLayoutType,
-                        colorSettings = draft.colors,
-                        candidateTextSizeScale = draft.candidateTextSizeScale,
-                        keyHeightScale = draft.keyHeightScale,
-                        keyFontSizeScale = draft.keyFontSizeScale,
-                        keyCornerRadius = draft.keyCornerRadius,
-                        keyBorderWidth = draft.keyBorderWidth,
-                        fontType = prefs.fontType,
-                        keyShadowIntensity = draft.keyShadowIntensity,
+                Column {
+                    SegmentedChoiceRow(
+                        labels = listOf(L10n.layoutRegularKeyboard, L10n.layoutGoodTaigi),
+                        selectedIndex = if (previewsGoodTaigi) 1 else 0,
+                        onSelect = { previewsGoodTaigi = it == 1 },
+                        modifier = Modifier.padding(horizontal = 20.dp).padding(bottom = 8.dp),
                     )
-                    (background as? ThemeBackground.Gradient)?.let { gradientBackground ->
-                        val gradient = gradientBackground.gradient
-                        GradientDirectionOverlay(
-                            label = L10n.themeGradientDirection,
-                            angle = gradient.angle,
-                            // Remembered per gradient so the overlay skips recomposition (and its
-                            // redraw) when unrelated controls change.
-                            onAngleChange = remember(gradient) { { angle: Float -> setBackground(ThemeBackground.Gradient(gradient.copy(angle = angle))) } },
-                            modifier = Modifier.matchParentSize(),
+                    Box {
+                        KeyboardPreviewPanel(
+                            prefs = prefs,
+                            layoutType = currentLayoutType,
+                            colorSettings = draft.colors,
+                            candidateTextSizeScale = draft.candidateTextSizeScale,
+                            keyHeightScale = draft.keyHeightScale,
+                            keyFontSizeScale = draft.keyFontSizeScale,
+                            keyCornerRadius = draft.keyCornerRadius,
+                            keyBorderWidth = draft.keyBorderWidth,
+                            fontType = prefs.fontType,
+                            keyShadowIntensity = draft.keyShadowIntensity,
+                            showsGoodTaigi = previewsGoodTaigi,
                         )
-                    }
-                    (background as? ThemeBackground.Image)?.image?.let { photo ->
-                        rememberThemePhoto(photo.file, ThemeImageVariant.FULL)?.let { bitmap ->
-                            PhotoPositionOverlay(
-                                label = L10n.themePhotoPosition,
-                                moveHint = L10n.themePhotoHintMove,
-                                zoomHint = L10n.themePhotoHintZoom,
-                                imageWidth = bitmap.width,
-                                imageHeight = bitmap.height,
-                                photo = photo,
-                                onPhotoChange = { setBackground(ThemeBackground.Image(it)) },
+                        (background as? ThemeBackground.Gradient)?.let { gradientBackground ->
+                            val gradient = gradientBackground.gradient
+                            GradientDirectionOverlay(
+                                label = L10n.themeGradientDirection,
+                                angle = gradient.angle,
+                                // Remembered per gradient so the overlay skips recomposition (and its
+                                // redraw) when unrelated controls change.
+                                onAngleChange = remember(gradient) { { angle: Float -> setBackground(ThemeBackground.Gradient(gradient.copy(angle = angle))) } },
                                 modifier = Modifier.matchParentSize(),
                             )
+                        }
+                        (background as? ThemeBackground.Image)?.image?.let { photo ->
+                            rememberThemePhoto(photo.file, ThemeImageVariant.FULL)?.let { bitmap ->
+                                PhotoPositionOverlay(
+                                    label = L10n.themePhotoPosition,
+                                    moveHint = L10n.themePhotoHintMove,
+                                    zoomHint = L10n.themePhotoHintZoom,
+                                    imageWidth = bitmap.width,
+                                    imageHeight = bitmap.height,
+                                    photo = photo,
+                                    onPhotoChange = { setBackground(ThemeBackground.Image(it)) },
+                                    modifier = Modifier.matchParentSize(),
+                                )
+                            }
                         }
                     }
                 }
@@ -550,12 +555,10 @@ fun ThemeEditorScreen(
             NameDialog(
                 title = L10n.themeNameHeader,
                 placeholder = L10n.themeNamePlaceholder,
-                initialName = draftName,
+                initialName = name,
                 onConfirm = { entered ->
                     showNameDialog = false
-                    draftName = entered
-                    val finalName = entered.trim().ifEmpty { stringResolver.resolve(StringKey.THEME_EDITOR_TITLE_NEW) }
-                    if (!onSave(finalName, draft, baseThemeId)) showCapDialog = true
+                    save(stringResolver.themeNameOrDefault(entered))
                 },
                 onDismiss = { showNameDialog = false },
             )

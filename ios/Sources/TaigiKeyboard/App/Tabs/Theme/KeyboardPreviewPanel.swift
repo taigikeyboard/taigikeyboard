@@ -18,11 +18,32 @@ struct KeyboardPreviewPanel: View {
     /// `false` in the theme editor (it has no system backdrop to show through); the
     /// preview-asset generator passes `true` and paints the backdrop itself, so an
     /// adaptive theme draws as on the real keyboard.
-    var isLiquidGlassEnabled = false
+    let isLiquidGlassEnabled: Bool
+    /// The theme editor's preview switch: the GoodTaigi grid or the key rows; nil shows the keyboard in use.
+    let showsGoodTaigi: Bool?
 
-    @State private var previewState = KeyboardState()
+    @State private var previewState: KeyboardState
     // No next-word envelope: a preview commit teaches next word nothing.
     @State private var composingManager = ComposingManager()
+
+    init(
+        appearance: ThemeAppearance,
+        appliesThemeShadow: Bool,
+        colorScheme: ColorScheme,
+        isLiquidGlassEnabled: Bool = false,
+        showsGoodTaigi: Bool? = nil,
+    ) {
+        self.appearance = appearance
+        self.appliesThemeShadow = appliesThemeShadow
+        self.colorScheme = colorScheme
+        self.isLiquidGlassEnabled = isLiquidGlassEnabled
+        self.showsGoodTaigi = showsGoodTaigi
+        // Before the first body: the row heights are read from this context, so setting it in
+        // `onAppear` made the preview change height at its first redraw.
+        let state = KeyboardState()
+        Self.configure(state, colorScheme: colorScheme, isLiquidGlassEnabled: isLiquidGlassEnabled)
+        _previewState = State(initialValue: state)
+    }
 
     var body: some View {
         let services = KeyboardServices(state: previewState)
@@ -47,20 +68,20 @@ struct KeyboardPreviewPanel: View {
             onTranslateToggle: {},
             onCandidateDisplayModeChange: { _ in },
             initialInputMode: settings.inputMode == .english ? .tl : nil,
+            showsGoodTaigi: showsGoodTaigi,
         )
         .keyboardState(previewState)
-        .onAppear { configurePreviewContext() }
         .onChange(of: colorScheme) { _, newValue in
             previewState.keyboardContext.colorScheme = newValue
         }
     }
 
-    private func configurePreviewContext() {
-        let ctx = previewState.keyboardContext
+    private static func configure(_ state: KeyboardState, colorScheme: ColorScheme, isLiquidGlassEnabled: Bool) {
+        let ctx = state.keyboardContext
         ctx.isLiquidGlassEnabled = isLiquidGlassEnabled
         ctx.screenSize = UIScreen.main.bounds.size
         ctx.colorScheme = colorScheme
-        previewState.autocompleteContext.suggestionsFromService = [
+        state.autocompleteContext.suggestionsFromService = [
             .init(text: "mī-tê", title: "mī-tê", subtitle: "麵茶"),
             .init(text: "kú-nî", title: "kú-nî", subtitle: "久年"),
             .init(text: "gîm-á", title: "gîm-á", subtitle: "砛仔"),

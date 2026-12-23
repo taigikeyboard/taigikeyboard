@@ -82,6 +82,8 @@ fun KeyboardPreviewPanel(
     // control) and stays flat.
     keyShadowIntensity: Float = ThemeAppearance.DEFAULT_KEY_SHADOW_INTENSITY,
     isNightMode: Boolean = false,
+    // The theme editor's preview switch: the GoodTaigi grid or the key rows; null shows the keyboard in use.
+    showsGoodTaigi: Boolean? = null,
 ) = FixedNightModeConfiguration(isNightMode) {
     // The theme surface (solid / gradient / photo) is painted once behind candidate row + keys, as
     // the IME paints it on `text_input_content`; both children stay transparent over it.
@@ -169,7 +171,9 @@ fun KeyboardPreviewPanel(
                 ),
             )
             val coordinator = remember { KeyTouchCoordinator(NoOpPopupHost, NoOpKeyEventDispatcher) }
-            val grid by remember(prefs) { prefs.observeGoodTaigiGridConfig() }.collectAsState(initial = remember(prefs) { prefs.goodTaigiGridConfig })
+            val storedGrid by remember(prefs) { prefs.observeGoodTaigiGridConfig() }.collectAsState(initial = remember(prefs) { prefs.goodTaigiGridConfig })
+            // The config's first flag is the switch (goodTaigiPage).
+            val grid = if (showsGoodTaigi == null) storedGrid else (if (showsGoodTaigi) "1" else "0") + storedGrid.drop(1)
             CompositionLocalProvider(LocalContext provides themedContext) {
                 val page = goodTaigiPage(grid, KeyboardMode.CHARACTERS, previewInputMode, isSplit = false)
                 if (page != null) {

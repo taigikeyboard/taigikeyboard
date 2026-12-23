@@ -484,7 +484,6 @@ struct LayoutEditorView: View {
 /// saving an edit. Creating also offers `link`, a shared layout link to import instead.
 struct LayoutDetailsSheet: View {
     @Environment(DisplayLanguageStore.self) private var lang
-    @Environment(\.dismiss) private var dismiss
     @Binding var name: String
     @Binding var use: LayoutUse
     /// The uses offered; one alone hides the picker.
@@ -495,34 +494,26 @@ struct LayoutDetailsSheet: View {
     let onConfirm: () -> Void
 
     var body: some View {
-        NavigationStack {
-            Form {
-                TextField(lang.string(.layoutEditorTitleNew), text: $name)
-                if uses.count > 1 {
-                    Picker(lang.string(.settingsInputMode), selection: $use) {
-                        ForEach(uses, id: \.self) { use in
-                            Text(lang.string(use.nameKey)).tag(use)
-                        }
+        NameSheet(
+            title: lang.string(.layoutNameHeader),
+            placeholder: lang.string(.layoutEditorTitleNew),
+            name: $name,
+            confirmTitle: confirmTitle,
+            onConfirm: onConfirm,
+        ) {
+            if uses.count > 1 {
+                Picker(lang.string(.settingsInputMode), selection: $use) {
+                    ForEach(uses, id: \.self) { use in
+                        Text(lang.string(use.nameKey)).tag(use)
                     }
-                    .pickerStyle(.menu)
                 }
-                if let link {
-                    TextField(lang.string(.layoutImportLayout), text: link)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                }
+                .pickerStyle(.menu)
             }
-            .navigationTitle(lang.string(.layoutNameHeader))
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button(lang.string(.commonCancel)) { dismiss() }
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button(confirmTitle, action: onConfirm)
-                }
+            if let link {
+                TextField(lang.string(.layoutImportLayout), text: link)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
             }
         }
-        .presentationDetents([.medium])
     }
 }
