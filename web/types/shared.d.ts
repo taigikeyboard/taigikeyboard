@@ -301,6 +301,8 @@ export interface CaretPoint {
   left: number;
   top: number;
   lineHeight: number;
+  /** The highest the composition may sit: the title's top, above `#editor`; 0 when omitted. */
+  minTop?: number;
 }
 
 export interface SurfaceEditor {

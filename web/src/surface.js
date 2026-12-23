@@ -1,6 +1,7 @@
-// The engine's view of the editor (`editor.js`): its writes, and where its caret
-// is on screen. Every engine write goes through `Editor`, so Lexical's history
-// and the page's storage see it.
+// The engine's view of a field it types into: the editor (`editor.js`) or the
+// title (`header.js` `TitleField`); its writes, and where its caret is on
+// screen. Every engine write goes through the field's editor, so its history and
+// the page's storage see it.
 
 /** @typedef {import("../types/shared.d.ts").CaretPoint} CaretPoint */
 /** @typedef {import("../types/shared.d.ts").SurfaceEditor} SurfaceEditor */
@@ -10,6 +11,8 @@ export class Surface {
   #editor;
   /** @type {HTMLElement} */
   #editorBox;
+  /** @type {HTMLElement | null} */
+  #fieldAbove;
   /**
    * The editor state of the page's last write, and its snapshot.
    * @type {unknown}
@@ -20,12 +23,16 @@ export class Surface {
 
   /**
    * `editorBox` is `#editor`, the coordinates the panel is placed in.
+   * `fieldAbove` is a field outside it and above it (the title), where the
+   * composition may sit too.
    * @param {SurfaceEditor} editor
    * @param {HTMLElement} editorBox
+   * @param {HTMLElement | null} [fieldAbove]
    */
-  constructor(editor, editorBox) {
+  constructor(editor, editorBox, fieldAbove = null) {
     this.#editor = editor;
     this.#editorBox = editorBox;
+    this.#fieldAbove = fieldAbove;
     this.#remember();
   }
 
@@ -105,11 +112,16 @@ export class Surface {
     }
     // The glyph box sits inside the line, as the panel's `top` expects a line.
     const leading = (lineHeight - rect.height) / 2;
-    return {
+    const point = {
       left: rect.left - box.left,
       top: rect.top - box.top - leading,
       lineHeight,
     };
+    if (this.#fieldAbove === null) {
+      return point;
+    }
+    const fieldTop = this.#fieldAbove.getBoundingClientRect().top - box.top;
+    return { ...point, minTop: Math.min(0, fieldTop) };
   }
 
   /**
