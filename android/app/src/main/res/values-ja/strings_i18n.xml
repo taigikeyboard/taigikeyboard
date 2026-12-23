@@ -316,6 +316,7 @@
     <string name="i18n_theme_colorKeyFill">キーの色</string>
     <string name="i18n_theme_colorCandidateText">候補の文字</string>
     <string name="i18n_theme_colorCandidateHighlight">候補の選択枠</string>
+    <string name="i18n_theme_colorGoodTaigiHighlight">GoodTaigi の選択色</string>
     <string name="i18n_theme_keyHeight">キーボードの高さ</string>
     <string name="i18n_theme_keyFontSize">キー文字の大きさ</string>
     <string name="i18n_theme_candidateTextSize">候補の文字の大きさ</string>

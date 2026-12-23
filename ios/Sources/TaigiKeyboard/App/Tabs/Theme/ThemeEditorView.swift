@@ -82,7 +82,7 @@ struct ThemeEditorView: View {
                     }
                 }
 
-                // Keys: style, fill + text, then shape, then size. Outlined / Borderless keys are
+                // Keys: style, fill + text + GoodTaigi highlight, then shape, then size. Outlined / Borderless keys are
                 // see-through, so they hide the fill and shadow rows; Borderless also the border.
                 Section(header: Text(lang.string(.themeColorKeySection))) {
                     Picker("", selection: viewModel.keyStyleBinding) {
@@ -98,6 +98,11 @@ struct ThemeEditorView: View {
                         colorRow(lang.string(.themeColorKeyFill), \.keyFillColor)
                     }
                     colorRow(lang.string(.themeColorKeyText), \.keyTextColor)
+                    ThemeColorRow(
+                        label: lang.string(.themeColorGoodTaigiHighlight),
+                        color: viewModel.goodTaigiHighlightBinding,
+                        onReset: viewModel.isGoodTaigiHighlightCustomized ? { viewModel.resetGoodTaigiHighlight() } : nil,
+                    )
                     sliderRow(lang.string(.themeKeyCornerRadius), \.keyCornerRadius,
                               ThemeSliderRanges.radius, ThemeSliderRanges.radiusStep)
                     if keyStyle != .clean {

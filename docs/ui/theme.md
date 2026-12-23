@@ -31,12 +31,12 @@ Colours per family: Default (adaptive, follows light/dark), five light-only soft
 
 ### Custom themes
 
-A theme is one look for both keyboards: the key rows and the GoodTaigi grid. It is created as a layout is: `New Theme…` on the custom shelf, or Customize on a built-in card (its name prefilled), asks the name and then opens the editor titled with it; Save stores and applies a new theme without asking again, while an edit's Save asks the name so it can be renamed. A blank name becomes New Theme. Files: the shelf and the name prompt in `App/Tabs/Theme/ThemePickerView.swift` (Android `ui/tabs/theme/ThemePickerScreen.kt`), the editor (`App/Tabs/Theme/ThemeEditorView.swift` + `ThemeEditorViewModel.swift`; Android `ui/tabs/theme/ThemeEditorScreen.kt` hosted by `settings/ThemeEditorActivity.kt`). A custom theme captures one `ThemeAppearance` bundle (`Theme/KeyboardThemeModels.swift`, Android `ime/theme/ThemeAppearance.kt`): the background surface + five role colours (`KeyboardColorSettings`), the five size scalars, and `keyShadowIntensity`. Up to `UserThemeStore.maxUserThemes = 10` (`Theme/UserThemeStore.swift`; Android `ime/theme/UserThemeStore.kt` `MAX_USER_THEMES`). A live keyboard preview (`KeyboardPreviewPanel.swift` / `ThemePreviewEnvironment.swift`; Android `ui/tabs/theme/KeyboardPreviewPanel.kt`) is pinned in the editor, always rendered light like the user theme on the keyboard. A Regular Keyboard / GoodTaigi switch above it picks the keyboard it shows, starting on the one in use and changing only the preview. A chevron bar above both folds them away so the settings list gets the whole screen (accessibility labels Expand Preview / Collapse Preview).
+A theme is one look for both keyboards: the key rows and the GoodTaigi grid. It is created as a layout is: `New Theme…` on the custom shelf, or Customize on a built-in card (its name prefilled), asks the name and then opens the editor titled with it; Save stores and applies a new theme without asking again, while an edit's Save asks the name so it can be renamed. A blank name becomes New Theme. Files: the shelf and the name prompt in `App/Tabs/Theme/ThemePickerView.swift` (Android `ui/tabs/theme/ThemePickerScreen.kt`), the editor (`App/Tabs/Theme/ThemeEditorView.swift` + `ThemeEditorViewModel.swift`; Android `ui/tabs/theme/ThemeEditorScreen.kt` hosted by `settings/ThemeEditorActivity.kt`). A custom theme captures one `ThemeAppearance` bundle (`Theme/KeyboardThemeModels.swift`, Android `ime/theme/ThemeAppearance.kt`): the background surface + six role colours (`KeyboardColorSettings`), the five size scalars, and `keyShadowIntensity`. Up to `UserThemeStore.maxUserThemes = 10` (`Theme/UserThemeStore.swift`; Android `ime/theme/UserThemeStore.kt` `MAX_USER_THEMES`). A live keyboard preview (`KeyboardPreviewPanel.swift` / `ThemePreviewEnvironment.swift`; Android `ui/tabs/theme/KeyboardPreviewPanel.kt`) is pinned in the editor, always rendered light like the user theme on the keyboard. A Regular Keyboard / GoodTaigi switch above it picks the keyboard it shows, starting on the one in use and changing only the preview. A chevron bar above both folds them away so the settings list gets the whole screen (accessibility labels Expand Preview / Collapse Preview).
 
 **Editor order** (three sections = three surfaces; both platforms):
 
 - **Background** — segmented Solid / Gradient / Photo, then the Keyboard Background colour row, or the Start / End rows, or the Choose Photo / Change Photo row + a Transparency slider.
-- **Keys** — segmented Filled / Outlined / Borderless · Key Fill (Filled only) · Key Text · Key Corner Radius · Key Border Width (not Borderless) · Key Shadow (Filled only) · Keyboard Height · Key Font Size.
+- **Keys** — segmented Filled / Outlined / Borderless · Key Fill (Filled only) · Key Text · GoodTaigi Highlight · Key Corner Radius · Key Border Width (not Borderless) · Key Shadow (Filled only) · Keyboard Height · Key Font Size.
 - **Candidate Bar** — Candidate Text · Candidate Highlight · Candidate Text Size. The candidate bar has no colour of its own: it is the same surface as the keyboard.
 - Reset to Defaults; the pinned preview below.
 
@@ -118,6 +118,7 @@ Slider range 0…4 in 0.5 steps (`App/Tabs/Theme/ThemeControlRows.swift` `ThemeS
 | Special key fill color | RGBA | = normal key fill (user theme); adaptive (`default` buffer) |
 | Candidate text color | RGBA | seed `0x000000` (user theme); adaptive (`default` buffer) |
 | Candidate highlight color | RGBA | `nil` = auto (gradient first stop lightened, else key fill; `candidateTints`) |
+| GoodTaigi highlight color | RGBA | `nil` = blue (iOS system blue, Android `0x007AFF`) with white text; a picked color takes white or black text by its luminance (`goodTaigiHighlight`) |
 
 ### Custom Theme Color Roles
 
@@ -129,7 +130,7 @@ A user theme renders **light-only**: iOS `ThemeId.forcedColorScheme` / Android `
 
 The English autocorrect highlight is deliberately absent: neither platform emits an autocorrect suggestion (iOS `EnglishAutocompleteService` builds `AutocompleteSuggestion(text:)` only), so there is nothing to theme.
 
-**Tier 1 — USER-adjustable (the five roles above; no new roles):** background, key fill, key text, candidate text, candidate highlight.
+**Tier 1 — USER-adjustable (the six roles above):** background, key fill, key text, candidate text, candidate highlight, GoodTaigi highlight (the wheel's center and picked letter, the bubble, the caret and candidate marks, and at 9 % opacity the switched-on ABC / 123 keys).
 
 **Tier 2 — derived (follows a role, never set on its own):**
 
@@ -143,7 +144,7 @@ The English autocorrect highlight is deliberately absent: neither platform emits
 | Candidate highlight (pressed = highlight deepened, `candidateTints` pressed) | first-candidate box; pressed: candidate cells, expanded-overlay control buttons, Android toolbar buttons |
 | Surface tone (`ThemeSurface.dimsTowardWhite`: dark key text ⇒ light palette) | Android navigation-bar icon light / dark (any themed surface, built-in included) |
 
-**Tier 3 — fixed (not themed):** shadows, scrims, photo dim tone; selected-state accent blue + white (mode chip, symbol tab, one-handed selected cell, GoodTaigi bubble and picked state, switch on-track, Open App link); Android caps-lock orange (must not be overridden by key text); layout preview images; system popup menus.
+**Tier 3 — fixed (not themed):** shadows, scrims, photo dim tone; selected-state accent blue + white (mode chip, symbol tab, one-handed selected cell, switch on-track, Open App link); Android caps-lock orange (must not be overridden by key text); layout preview images; system popup menus.
 
 ### Font Options (global setting — Settings tab, not per theme)
 

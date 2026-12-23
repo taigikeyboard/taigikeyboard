@@ -5203,6 +5203,24 @@
         }
       }
     },
+    "i18n_theme_colorGoodTaigiHighlight": {
+      "comment": "Theme editor color-row label: what is picked on the GoodTaigi keyboard while a key is held (the wheel's center and chosen letter, the bubble, the caret and candidate marks). Untouched = blue.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "GoodTaigi Highlight"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "GoodTaigi の選択色"
+          }
+        }
+      }
+    },
     "i18n_theme_colorKeyFill": {
       "comment": "Theme editor color-row label: the fill color of every key (letter and special keys share it).",
       "extractionState": "manual",
