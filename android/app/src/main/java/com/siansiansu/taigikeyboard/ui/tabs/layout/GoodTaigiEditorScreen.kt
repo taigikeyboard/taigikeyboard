@@ -3,6 +3,7 @@ package com.siansiansu.taigikeyboard.ui.tabs.layout
 import android.view.HapticFeedbackConstants
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -44,20 +45,33 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
+import com.siansiansu.taigikeyboard.R
+import com.siansiansu.taigikeyboard.engine.RustEngineBridge
+import com.siansiansu.taigikeyboard.engine.goodTaigi
+import com.siansiansu.taigikeyboard.engine.proto.GoodTaigiPage
 import com.siansiansu.taigikeyboard.i18n.LocalStringResolver
 import com.siansiansu.taigikeyboard.i18n.generated.L10n
 import com.siansiansu.taigikeyboard.i18n.generated.StringKey
 import com.siansiansu.taigikeyboard.i18n.stringRes
+import com.siansiansu.taigikeyboard.ime.text.keyboard.EMOJI_KEY
+import com.siansiansu.taigikeyboard.ime.text.keyboard.GOOD_TAIGI_COLUMNS
 import com.siansiansu.taigikeyboard.ime.text.keyboard.GridSettings
+import com.siansiansu.taigikeyboard.ime.text.layout.FunctionKey
+import com.siansiansu.taigikeyboard.ime.text.layout.GoodTaigiArrangement
 import com.siansiansu.taigikeyboard.ime.text.layout.GoodTaigiCustomLayout
 import com.siansiansu.taigikeyboard.ime.text.layout.GoodTaigiSlotBank
+import com.siansiansu.taigikeyboard.ime.text.layout.GridKey
 import com.siansiansu.taigikeyboard.ime.text.layout.LayoutUse
+import com.siansiansu.taigikeyboard.ime.text.layout.accessibilityName
 import com.siansiansu.taigikeyboard.ime.text.layout.layoutBoardColor
 import com.siansiansu.taigikeyboard.ime.text.layout.layoutKeyColor
 import com.siansiansu.taigikeyboard.ime.text.layout.layoutKeyTextColor
@@ -66,13 +80,14 @@ import com.siansiansu.taigikeyboard.ui.components.NameDialog
 import com.siansiansu.taigikeyboard.ui.components.SegmentedChoiceRow
 import java.util.Collections
 
-// Custom GoodTaigi layout editor, worked like LayoutEditorScreen: the keyboard, the tapped key's flick slots in
-// the bubble below it, then the tray, all by taps. The shortcut key is open from the start, so the bubble is
-// never empty; a key with two sets of slots has a chip for each, and one layer
-// of a set shows at a time. Tap a slot and a second one, then the swap
-// button to swap them; a slot and a tray key, then the swap button to assign it; a slot, then the trash to
-// empty it. The undo button steps back one edit at a time. Nothing is stored until Save; Back discards the
-// draft. An edit's Save opens the name dialog first. Mirrors iOS GoodTaigiEditorView.
+// Custom GoodTaigi layout editor, worked like LayoutEditorScreen: the keyboard, the open key's flick slots in the
+// bubble below it, then the tray, all by taps. The shortcut key is open from the start, so the bubble is never
+// empty; a key with two sets of slots has a chip for each, and one layer of a set shows at a time. Tap a key and a
+// second one, then the swap button to swap them (GoodTaigiArrangement.canSwap); the same for two slots; a slot and
+// a tray key, then the swap button to assign it; a slot or the emoji key, then the trash to empty or remove it. The
+// keys that build syllables and the function keys only move, so their slots are there to read. The undo button
+// steps back one edit at a time. Nothing is stored until Save; Back discards the draft. An edit's Save opens the
+// name dialog first. Mirrors iOS GoodTaigiEditorView.
 
 /** A tray key. The typed-text ones follow the text field, so they mark a place, not a value. */
 private sealed interface GoodTaigiSpare {
@@ -100,7 +115,12 @@ internal fun GoodTaigiEditorScreen(
     onNavigateBack: () -> Unit,
 ) {
     var draft by rememberSaveable(saver = DRAFT_SAVER) { mutableStateOf(initial) }
-    var bank by rememberSaveable { mutableStateOf(GoodTaigiSlotBank.QUICK) }
+    // The open key, by its engine number: it stays open where a swap moves it.
+    var openKey by rememberSaveable { mutableIntStateOf(GoodTaigiSlotBank.QUICK.key) }
+    // The key tapped before [openKey], marked with it for the swap button.
+    var partnerKey by remember { mutableStateOf<Int?>(null) }
+    // The open key's bank; null for a key that only moves.
+    var bank by rememberSaveable { mutableStateOf<GoodTaigiSlotBank?>(GoodTaigiSlotBank.QUICK) }
     var layer by rememberSaveable { mutableIntStateOf(0) }
     // A slot of the bank, counted over its layers.
     var selected by remember { mutableStateOf<Int?>(null) }
@@ -115,20 +135,22 @@ internal fun GoodTaigiEditorScreen(
     val view = LocalView.current
     val stringResolver by rememberUpdatedState(LocalStringResolver.current)
 
-    // The slots of the shown bank. The handlers below call this, so two taps before a redraw both see the
-    // current draft.
-    fun values(): List<String> = draft.slots[bank] ?: GridSettings.defaultSlots(bank)
+    // The handlers below call this, so two taps before a redraw both see the current draft.
+    fun values(of: GoodTaigiSlotBank): List<String> = draft.slots[of] ?: GridSettings.defaultSlots(of)
 
     fun clearMarks() {
+        partnerKey = null
         selected = null
         partner = null
         marked = null
     }
 
     fun show(
-        next: GoodTaigiSlotBank,
+        key: Int,
+        next: GoodTaigiSlotBank?,
         nextLayer: Int = 0,
     ) {
+        openKey = key
         bank = next
         layer = nextLayer
         clearMarks()
@@ -137,30 +159,45 @@ internal fun GoodTaigiEditorScreen(
     // The tone wheel takes the place of the shortcut wheel, whose slots then type nothing.
     val banks = remember(grid) { GoodTaigiSlotBank.entries.filter { it != GoodTaigiSlotBank.RING || !grid.hasToneRing } }
 
-    // Opens the first bank of [key]; the open key stays as it is.
-    fun open(key: Int) {
-        if (key != bank.key) banks.firstOrNull { it.key == key }?.let { show(it) }
+    // Opens [key] on its first bank. A tap never edits: a key that can swap with the open one marks the pair for
+    // the swap button, and a tap after a pair starts over. The open key stays as it is.
+    fun tapKey(key: Int) {
+        val previous = openKey
+        if (key == previous) {
+            partnerKey = null
+            return
+        }
+        val isPairing = partnerKey == null && GoodTaigiArrangement.canSwap(previous, key)
+        show(key, banks.firstOrNull { it.key == key })
+        partnerKey = previous.takeIf { isPairing }
     }
 
-    fun edit(change: (MutableList<String>) -> Unit) {
-        val next = draft.with(bank, values().toMutableList().also(change), GridSettings.defaultSlots(bank))
+    fun changeDraft(next: GoodTaigiCustomLayout) {
         if (next != draft) {
-            history.add(GoodTaigiEdit(draft, bank, layer))
+            history.add(GoodTaigiEdit(draft, openKey, bank, layer))
             draft = next
             view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
         }
         clearMarks()
     }
 
+    fun edit(change: (MutableList<String>) -> Unit) {
+        val edited = bank ?: return
+        changeDraft(draft.with(edited, values(edited).toMutableList().also(change), GridSettings.defaultSlots(edited)))
+    }
+
+    fun rearrange(next: GoodTaigiArrangement) = changeDraft(draft.copy(arrangement = next))
+
     fun undo() {
         val previous = history.removeLastOrNull() ?: return
         draft = previous.draft
-        show(previous.bank, previous.layer)
+        show(previous.key, previous.bank, previous.layer)
     }
 
     // A tap never edits. A second slot marks the pair for the swap button, and a tap after a pair starts over;
     // with a tray key marked it only moves the selection.
     fun tap(slot: Int) {
+        partnerKey = null
         val current = selected
         val isPairing = partner == null && marked == null && current != null && current != slot
         val isDeselecting = partner == null && current == slot
@@ -170,6 +207,7 @@ internal fun GoodTaigiEditorScreen(
 
     // Marks [spare] for the swap button, clearing any pair; tapping the marked spare clears it.
     fun mark(spare: GoodTaigiSpare) {
+        partnerKey = null
         partner = null
         marked = spare.takeIf { it != marked }
     }
@@ -180,6 +218,7 @@ internal fun GoodTaigiEditorScreen(
         // A longer paste is refused whole, so no character is cut in half.
         if (text.length > MAX_TEXT_LENGTH) return
         input = text
+        partnerKey = null
         partner = null
         marked =
             when {
@@ -189,8 +228,12 @@ internal fun GoodTaigiEditorScreen(
             }
     }
 
-    // Assigns the marked spare to the selected slot, else swaps the marked pair.
+    // Swaps the marked keys, else assigns the marked spare to the selected slot, else swaps the marked slots.
     fun swapMarked() {
+        partnerKey?.let {
+            rearrange(draft.arrangement.swapped(it, openKey))
+            return
+        }
         val slot = selected ?: return
         val spare = marked
         val other = partner
@@ -199,7 +242,7 @@ internal fun GoodTaigiEditorScreen(
                 val value =
                     when (spare) {
                         is GoodTaigiSpare.Value -> spare.value
-                        GoodTaigiSpare.Text -> if (bank.isTone) GoodTaigiSlotBank.TEXT_PREFIX + input else input
+                        GoodTaigiSpare.Text -> if (bank?.isTone == true) GoodTaigiSlotBank.TEXT_PREFIX + input else input
                         GoodTaigiSpare.Shortcut -> GoodTaigiSlotBank.SHORTCUT_PREFIX + input
                     }
                 edit { it[slot] = value }
@@ -210,7 +253,7 @@ internal fun GoodTaigiEditorScreen(
 
     fun reset(only: Int?) {
         if (only != null) layer = only
-        val defaults = GridSettings.defaultSlots(bank)
+        val defaults = GridSettings.defaultSlots(bank ?: return)
         edit { values -> values.indices.forEach { if (only == null || it / GoodTaigiSlotBank.LAYER_SLOTS == only) values[it] = defaults[it] } }
     }
 
@@ -252,18 +295,34 @@ internal fun GoodTaigiEditorScreen(
             // Below the board the bubble, buttons and gaps (375) and some tray (95) need this much. With less,
             // the board scrolls with the tray: a small or landscape screen, or the system keyboard up.
             val scrollsWhole = maxHeight - boardWidth / GALLERY_PREVIEW_ASPECT < 470.dp || WindowInsets.isImeVisible
-            val slots = values()
+            val mode = draft.use.cardMode(inputMode)
+            // Each engine key's labels as the draft makes them.
+            val labels =
+                remember(draft, bank, grid, mode) {
+                    // The tone key shows the bank being edited.
+                    val tones = if (bank == GoodTaigiSlotBank.STOPPED_TONES) GoodTaigiSlotBank.STOPPED_TONES else GoodTaigiSlotBank.OPEN_TONES
+                    val request =
+                        GridSettings(grid.encodeWith(draft.slots + (GoodTaigiSlotBank.OPEN_TONES to values(tones))))
+                            .request(GoodTaigiPage.GOOD_TAIGI_PAGE_TAIGI, mode, raw = "", isFullWidth = true, left = false)
+                    RustEngineBridge
+                        .goodTaigi(request)
+                        ?.labelsList
+                        .orEmpty()
+                        .chunked(GoodTaigiSlotBank.LAYER_SLOTS)
+                }
+            val shownBank = bank
+            val slots = if (shownBank != null) values(shownBank) else labels.getOrNull(openKey).orEmpty()
             val layerTitles = listOf(L10n.layoutGridFlick, L10n.layoutGridHoldFlick)
             val header: @Composable () -> Unit = {
                 Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(16.dp), Alignment.CenterHorizontally) {
-                    val mode = draft.use.cardMode(inputMode)
                     GoodTaigiEditorBoard(
-                        draft = draft,
-                        bank = bank,
-                        grid = grid,
-                        mode = mode,
+                        arrangement = draft.arrangement,
+                        labels = labels,
+                        bank = shownBank,
+                        selected = openKey,
+                        partner = partnerKey,
                         isScriptToggleAvailable = allowsScriptToggle && mode != LayoutUse.TPS.storageValue,
-                        onTap = ::open,
+                        onTap = ::tapKey,
                         modifier = Modifier.width(boardWidth).aspectRatio(GALLERY_PREVIEW_ASPECT).clip(RoundedCornerShape(10.dp)),
                     )
 
@@ -272,44 +331,53 @@ internal fun GoodTaigiEditorScreen(
                             .padding(horizontal = LAYOUT_EDITOR_PADDING)
                             .fillMaxWidth()
                             .calloutBubble(layoutKeyColor(isSystemInDarkTheme())) {
-                                val column = bank.key % GOOD_TAIGI_COLUMNS + 0.5f
+                                val column = draft.arrangement.placeOf(openKey) % GOOD_TAIGI_COLUMNS + 0.5f
                                 size.width / 2 + boardWidth.toPx() * (column / GOOD_TAIGI_COLUMNS - 0.5f)
                             },
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        LayoutEditorChips(
-                            items = banks.filter { it.key == bank.key }.map { it to it.titleKey },
-                            selected = bank,
-                            onSelect = { if (it != bank) show(it) },
-                            // Seen on the bubble, which is white in light mode.
-                            unselectedColor = layoutBoardColor(isSystemInDarkTheme()),
-                            edgePadding = 0.dp,
-                        )
+                        // A key without a bank keeps the chips' place, so the bubble has one height.
+                        Box(if (shownBank == null) Modifier.alpha(0f).clearAndSetSemantics {} else Modifier) {
+                            val chipBank = shownBank ?: GoodTaigiSlotBank.QUICK
+                            LayoutEditorChips(
+                                items = banks.filter { it.key == chipBank.key }.map { it to it.titleKey },
+                                selected = chipBank,
+                                onSelect = { if (bank != null && it != bank) show(openKey, it) },
+                                // Seen on the bubble, which is white in light mode.
+                                unselectedColor = layoutBoardColor(isSystemInDarkTheme()),
+                                edgePadding = 0.dp,
+                            )
+                        }
                         Text(
-                            stringRes(bank.noteKey),
+                            stringRes(shownBank?.noteKey ?: StringKey.LAYOUT_GRID_MOVE_NOTE),
                             style = MaterialTheme.typography.bodySmall,
                             color = layoutKeyTextColor(isSystemInDarkTheme()),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
-                        // The layers by the gesture that reaches them. The shortcut wheel has the first alone, so the
-                        // control stays in place, disabled.
+                        // The layers by the gesture that reaches them. The shortcut wheel has the first alone, and a
+                        // key that only moves none to pick, so the control stays in place, disabled.
                         SegmentedChoiceRow(
                             labels = layerTitles,
                             selectedIndex = layer,
-                            onSelect = { if (it != layer) show(bank, it) },
-                            enabled = bank.layers > 1,
+                            onSelect = { if (it != layer) show(openKey, bank, it) },
+                            enabled = shownBank != null && shownBank.layers > 1,
                         )
-                        GoodTaigiSlotBoard(bank = bank, layer = layer, values = slots, selected = selected, partner = partner, onTap = ::tap)
+                        GoodTaigiSlotBoard(bank = shownBank, layer = layer, values = slots, selected = selected, partner = partner, onTap = ::tap)
                     }
 
                     LayoutEditorActions(
                         onSwap = ::swapMarked,
-                        canSwap = selected != null && (partner != null || marked != null),
+                        canSwap = partnerKey != null || selected != null && (partner != null || marked != null),
                         onUndo = ::undo,
                         canUndo = history.isNotEmpty(),
-                        onRemove = { selected?.let { slot -> edit { it[slot] = "" } } },
-                        canRemove = partner == null && selected?.let { slots[it].isNotEmpty() } == true,
+                        onRemove = {
+                            val slot = selected
+                            if (slot != null) edit { it[slot] = "" } else rearrange(draft.arrangement.copy(hasEmojiKey = false))
+                        },
+                        canRemove =
+                            partnerKey == null &&
+                                (selected?.let { partner == null && slots[it].isNotEmpty() } ?: (openKey == EMOJI_KEY && draft.arrangement.hasEmojiKey)),
                         modifier = Modifier.width(boardWidth),
                     )
                 }
@@ -328,16 +396,35 @@ internal fun GoodTaigiEditorScreen(
                     ) {
                         val markedValue = (marked as? GoodTaigiSpare.Value)?.value
 
-                        if (bank.isTone) {
+                        if (!draft.arrangement.hasEmojiKey) {
+                            // Tap restores the emoji key at once.
+                            LayoutSpareGrid(
+                                emptyList(),
+                                onTap = {},
+                                isDimmed = nothingDimmed,
+                                marked = null,
+                                leading = { modifier ->
+                                    LayoutTrayChip(
+                                        onClick = { rearrange(draft.arrangement.copy(hasEmojiKey = true)) },
+                                        description = accessibilityName(GridKey.Face.Function(FunctionKey.EMOJI)),
+                                        modifier = modifier,
+                                    ) {
+                                        Icon(painterResource(R.drawable.ic_sentiment_satisfied), contentDescription = null)
+                                    }
+                                },
+                            )
+                        }
+                        val isTone = shownBank?.isTone == true
+                        if (isTone) {
                             LayoutTraySection(L10n.layoutTrayTones) {
                                 LayoutSpareGrid(TONE_CODES, onTap = { mark(GoodTaigiSpare.Value(it)) }, isDimmed = nothingDimmed, marked = markedValue)
                             }
                         }
-                        if (bank == GoodTaigiSlotBank.MARKS) {
+                        if (shownBank == GoodTaigiSlotBank.MARKS) {
                             LayoutTraySection(L10n.layoutGridMarks) {
                                 LayoutSpareGrid(PUNCTUATION, onTap = { mark(GoodTaigiSpare.Value(it)) }, isDimmed = nothingDimmed, marked = markedValue)
                             }
-                        } else {
+                        } else if (shownBank != null) {
                             // The text field, then the tray key that carries what it holds.
                             LayoutTraySection(L10n.layoutGridCustom) {
                                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -353,11 +440,11 @@ internal fun GoodTaigiEditorScreen(
                                 }
                             }
                         }
-                        if (bank == GoodTaigiSlotBank.QUICK || bank.isTone) {
+                        if (shownBank == GoodTaigiSlotBank.QUICK || isTone) {
                             LayoutTraySection(L10n.layoutGridQuick) {
-                                val prefix = if (bank.isTone) GoodTaigiSlotBank.SHORTCUT_PREFIX else ""
+                                val prefix = if (isTone) GoodTaigiSlotBank.SHORTCUT_PREFIX else ""
                                 val shortcutChip: (@Composable (Modifier) -> Unit)? =
-                                    if (bank.isTone) {
+                                    if (isTone) {
                                         { modifier -> TextChip(input, marked == GoodTaigiSpare.Shortcut, { mark(GoodTaigiSpare.Shortcut) }, modifier) }
                                     } else {
                                         null
@@ -373,11 +460,13 @@ internal fun GoodTaigiEditorScreen(
                             }
                         }
                         LayoutTraySection(L10n.layoutGridReset) {
-                            // One per layer, then the whole bank.
-                            val layers = if (bank.layers > 1) layerTitles.map { "↺ $it" } else emptyList()
+                            // One per layer, then the whole bank; for a key that only moves, where all keys sit.
+                            val layers = if (shownBank != null && shownBank.layers > 1) layerTitles.map { "↺ $it" } else emptyList()
                             LayoutSpareGrid(
                                 layers + "↺",
-                                onTap = { label -> reset(layers.indexOf(label).takeIf { it >= 0 }) },
+                                onTap = { label ->
+                                    if (bank == null) rearrange(GoodTaigiArrangement.STANDARD) else reset(layers.indexOf(label).takeIf { it >= 0 })
+                                },
                                 isDimmed = nothingDimmed,
                                 marked = null,
                                 // One column on a phone: the gesture names are long in the romanizations and Japanese.
@@ -407,10 +496,11 @@ internal fun GoodTaigiEditorScreen(
     }
 }
 
-/** An edited draft and the bank and layer it was edited in, so undo shows what it changed. */
+/** An edited draft and the key, bank and layer it was edited in, so undo shows what it changed. */
 private class GoodTaigiEdit(
     val draft: GoodTaigiCustomLayout,
-    val bank: GoodTaigiSlotBank,
+    val key: Int,
+    val bank: GoodTaigiSlotBank?,
     val layer: Int,
 )
 

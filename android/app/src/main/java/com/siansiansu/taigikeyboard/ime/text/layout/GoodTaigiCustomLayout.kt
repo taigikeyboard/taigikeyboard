@@ -1,4 +1,4 @@
-// A user-made GoodTaigi layout: what each flick direction of the grid's editable keys types.
+// A user-made GoodTaigi layout: where the grid's keys sit and what each flick direction of its editable keys types.
 
 package com.siansiansu.taigikeyboard.ime.text.layout
 
@@ -49,7 +49,7 @@ enum class GoodTaigiSlotBank(
 }
 
 /**
- * The GoodTaigi grid with its editable slots assigned by the user. [slots] holds the customized banks; one
+ * The GoodTaigi grid with its keys moved and its editable slots assigned by the user. [slots] holds the customized banks; one
  * that types what the engine does by default is absent, so it follows the engine. iOS
  * `GoodTaigiCustomLayout` stores the same record.
  */
@@ -59,6 +59,7 @@ data class GoodTaigiCustomLayout(
     /** The input modes it shows in. */
     val use: LayoutUse,
     val slots: Map<GoodTaigiSlotBank, List<String>> = emptyMap(),
+    val arrangement: GoodTaigiArrangement = GoodTaigiArrangement.STANDARD,
 ) {
     /** This layout with [bank] typing [values], left to the engine when they are its [defaults]. */
     fun with(
@@ -75,6 +76,8 @@ data class GoodTaigiCustomLayout(
             .put("name", name)
             .put("use", use.storageValue)
             .put("slots", JSONObject().also { json -> slots.forEach { (bank, values) -> json.put(bank.storageValue, JSONArray(values)) } })
+            // Absent while the keys are where the built-in grid has them.
+            .also { if (arrangement != GoodTaigiArrangement.STANDARD) it.put("arrangement", arrangement.toJson()) }
 
     companion object {
         /** The most layouts of this kind a user can save (iOS `UserLayoutStore.maxLayouts`). */
@@ -82,7 +85,7 @@ data class GoodTaigiCustomLayout(
 
         fun encodeList(layouts: List<GoodTaigiCustomLayout>): String = JSONArray().apply { layouts.forEach { put(it.toJson()) } }.toString()
 
-        /** Decodes the stored list, dropping each record that fails to decode or holds an incomplete bank. */
+        /** Decodes the stored list, dropping each record that fails to decode, holds an incomplete bank or misplaces a key. */
         fun decodeList(json: String): List<GoodTaigiCustomLayout> {
             val array = runCatching { JSONArray(json) }.getOrNull() ?: return emptyList()
             return (0 until array.length()).mapNotNull { index -> runCatching { fromJson(array.getJSONObject(index)) }.getOrNull() }
@@ -101,6 +104,7 @@ data class GoodTaigiCustomLayout(
                 name = json.get("name") as String,
                 use = LayoutUse.entries.first { it.storageValue == json.get("use") },
                 slots = slots,
+                arrangement = if (json.has("arrangement")) GoodTaigiArrangement.fromJson(json.getJSONObject("arrangement")) else GoodTaigiArrangement.STANDARD,
             )
         }
 

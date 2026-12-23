@@ -408,6 +408,8 @@ object L10n {
         @Composable get() = stringRes(StringKey.LAYOUT_GRID_RING_NOTE)
     val layoutGridMarksNote: String
         @Composable get() = stringRes(StringKey.LAYOUT_GRID_MARKS_NOTE)
+    val layoutGridMoveNote: String
+        @Composable get() = stringRes(StringKey.LAYOUT_GRID_MOVE_NOTE)
     val layoutGridQuick: String
         @Composable get() = stringRes(StringKey.LAYOUT_GRID_QUICK)
     val layoutRomanizationKeyboard: String

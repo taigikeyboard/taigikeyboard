@@ -1,6 +1,6 @@
 import Foundation
 
-// A user-made GoodTaigi layout: what each flick direction of the grid's editable keys types.
+// A user-made GoodTaigi layout: where the grid's keys sit and what each flick direction of its editable keys types.
 
 /// The editable flick slots of the GoodTaigi grid. The raw value names the bank in a stored record;
 /// Android `GoodTaigiSlotBank` uses the same names.
@@ -82,7 +82,7 @@ enum GoodTaigiSlotBank: String, CaseIterable, Codable {
     }()
 }
 
-/// The GoodTaigi grid with its editable slots assigned by the user. Android `GoodTaigiCustomLayout.kt`
+/// The GoodTaigi grid with its keys moved and its editable slots assigned by the user. Android `GoodTaigiCustomLayout.kt`
 /// stores the same record.
 struct GoodTaigiCustomLayout: StoredLayout, Hashable {
     static let fileName = "user_goodtaigi_layouts.json"
@@ -94,6 +94,8 @@ struct GoodTaigiCustomLayout: StoredLayout, Hashable {
     /// The customized banks by name; one that types what the engine does by default is absent, so
     /// it follows the engine.
     private var slots: [String: [String]]
+    /// Absent while the keys are where the built-in grid has them.
+    private var arrangement: GoodTaigiArrangement?
 
     init(id: UUID = UUID(), name: String = "", use: LayoutUse = .universal) {
         self.id = id
@@ -102,9 +104,14 @@ struct GoodTaigiCustomLayout: StoredLayout, Hashable {
         slots = [:]
     }
 
-    /// Whether a decoded record can be shown: each bank it holds is complete.
+    var keyArrangement: GoodTaigiArrangement {
+        get { arrangement ?? .standard }
+        set { arrangement = newValue == .standard ? nil : newValue }
+    }
+
+    /// Whether a decoded record can be shown: each bank it holds is complete and its keys are well placed.
     var isValid: Bool {
-        GoodTaigiSlotBank.allCases.allSatisfy { bank in
+        keyArrangement.isValid && GoodTaigiSlotBank.allCases.allSatisfy { bank in
             slots[bank.rawValue].map { $0.count == bank.slotCount } ?? true
         }
     }

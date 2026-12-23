@@ -40,7 +40,8 @@ import com.siansiansu.taigikeyboard.ui.theme.AppStyle
 // with a plus. The editor decides what a tap does. Mirrors iOS GoodTaigiSlotBoard.
 @Composable
 internal fun GoodTaigiSlotBoard(
-    bank: GoodTaigiSlotBank,
+    /** Null for a key that only moves: [values] are its labels, there to read. */
+    bank: GoodTaigiSlotBank?,
     layer: Int,
     values: List<String>,
     selected: Int?,
@@ -70,7 +71,7 @@ internal fun GoodTaigiSlotBoard(
 
 @Composable
 private fun Slot(
-    bank: GoodTaigiSlotBank,
+    bank: GoodTaigiSlotBank?,
     index: Int,
     value: String,
     isSelected: Boolean,
@@ -79,9 +80,9 @@ private fun Slot(
 ) {
     val isDark = isSystemInDarkTheme()
     val shape = RoundedCornerShape(SLOT_CORNER)
-    val isEditable = bank.isEditable(index)
+    val isEditable = bank?.isEditable(index) ?: false
     val isEmpty = value.isEmpty() && isEditable
-    val label = bank.label(value)
+    val label = bank?.label(value) ?: value
     val spokenValue = label.ifEmpty { L10n.settingsSyllableSeparatorNone }
     // Direction, then what the slot types.
     val description = "${SLOT_ARROWS[index % GoodTaigiSlotBank.LAYER_SLOTS]} $spokenValue"
@@ -109,7 +110,7 @@ private fun Slot(
         BasicText(
             text = if (isEmpty) {
                 "＋"
-            } else if (isEditable) {
+            } else if (isEditable || bank == null) {
                 label
             } else {
                 SLOT_ARROWS[0]

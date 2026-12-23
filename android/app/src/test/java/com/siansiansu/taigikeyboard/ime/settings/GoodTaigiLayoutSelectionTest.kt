@@ -30,7 +30,7 @@ class GoodTaigiLayoutSelectionTest {
     @Test
     fun `a layout shows only while the grid is on and in a mode it shows in`() {
         val tl = layout(LayoutUse.TL)
-        val source = GoodTaigiLayoutSelection.Source("11010", GoodTaigiCustomLayout.encodeList(listOf(tl)), "a", tpsId = "", "tl")
+        val source = GoodTaigiLayoutSelection.Source("11010", GoodTaigiCustomLayout.encodeList(listOf(tl)), "a", tpsId = "", "tl", lastTaigiInputMode = "tl")
         assertEquals(tl, source.active())
         assertNull(source.copy(config = "01010").active())
         assertNull(source.copy(inputMode = "poj").active())
@@ -41,7 +41,7 @@ class GoodTaigiLayoutSelectionTest {
     fun `the romanizations and TPS keep their own selection`() {
         val romanization = layout(LayoutUse.UNIVERSAL)
         val tps = layout(LayoutUse.TPS).copy(id = "b")
-        val source = GoodTaigiLayoutSelection.Source("11010", GoodTaigiCustomLayout.encodeList(listOf(romanization, tps)), "a", "b", "poj")
+        val source = GoodTaigiLayoutSelection.Source("11010", GoodTaigiCustomLayout.encodeList(listOf(romanization, tps)), "a", "b", "poj", lastTaigiInputMode = "poj")
         assertEquals(romanization, source.active())
         assertEquals(tps, source.copy(inputMode = "tps").active())
         assertNull(source.copy(inputMode = "tps", tpsId = "").active())

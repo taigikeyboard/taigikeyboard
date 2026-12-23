@@ -3475,6 +3475,24 @@
         }
       }
     },
+    "i18n_layout_gridMoveNote": {
+      "comment": "GoodTaigi layout editor: the open key can be swapped with another, but its flicks are fixed.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This key can move, but its flicks are fixed"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "移動できますが、内容は変更できません"
+          }
+        }
+      }
+    },
     "i18n_layout_gridNg": {
       "comment": "GoodTaigi keyboard preferences in the app.",
       "extractionState": "manual",

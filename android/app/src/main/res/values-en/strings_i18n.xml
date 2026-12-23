@@ -205,6 +205,7 @@
     <string name="i18n_layout_gridQuickNote">Common words</string>
     <string name="i18n_layout_gridRingNote">Flick a shortcut, then turn left</string>
     <string name="i18n_layout_gridMarksNote">Punctuation marks</string>
+    <string name="i18n_layout_gridMoveNote">This key can move, but its flicks are fixed</string>
     <string name="i18n_layout_gridQuick">Shortcuts</string>
     <string name="i18n_layout_romanizationKeyboard">Romanization Keyboards</string>
     <string name="i18n_layout_customLayoutsSection">Custom Layouts</string>

@@ -6,7 +6,8 @@ import SwiftUI
 /// tap does.
 struct GoodTaigiSlotBoard: View {
     @Environment(DisplayLanguageStore.self) private var lang
-    let bank: GoodTaigiSlotBank
+    /// Nil for a key that only moves: `values` are its labels, there to read.
+    let bank: GoodTaigiSlotBank?
     let layer: Int
     let values: [String]
     let selected: Int?
@@ -30,12 +31,12 @@ struct GoodTaigiSlotBoard: View {
 
     private func slot(_ index: Int) -> some View {
         let value = values.indices.contains(index) ? values[index] : ""
-        let label = bank.label(of: value)
-        let isEditable = bank.isEditable(index)
+        let label = bank?.label(of: value) ?? value
+        let isEditable = bank?.isEditable(index) ?? false
         let isSelected = index == selected || index == partner
         let isEmpty = value.isEmpty && isEditable
         let shape = RoundedRectangle(cornerRadius: 6)
-        return Text(verbatim: isEmpty ? "＋" : isEditable ? label : Self.arrows[0])
+        return Text(verbatim: isEmpty ? "＋" : isEditable || bank == nil ? label : Self.arrows[0])
             .font(.system(size: 18))
             .lineLimit(1)
             .minimumScaleFactor(0.5)

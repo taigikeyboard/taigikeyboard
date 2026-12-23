@@ -381,6 +381,7 @@ class PrefHelper(
                 romanizationId = cached(PreferenceKeys.GOOD_TAIGI_LAYOUT_ID, ""),
                 tpsId = cached(PreferenceKeys.TPS_GOOD_TAIGI_LAYOUT_ID, ""),
                 inputMode = inputMode,
+                lastTaigiInputMode = lastTaigiInputMode,
             )
 
     private fun observeGoodTaigiSource(): Flow<GoodTaigiLayoutSelection.Source> =
@@ -392,6 +393,7 @@ class PrefHelper(
                     romanizationId = prefs[PreferenceKeys.GOOD_TAIGI_LAYOUT_ID] ?: "",
                     tpsId = prefs[PreferenceKeys.TPS_GOOD_TAIGI_LAYOUT_ID] ?: "",
                     inputMode = prefs[PreferenceKeys.INPUT_MODE] ?: "tl",
+                    lastTaigiInputMode = prefs[PreferenceKeys.LAST_TAIGI_INPUT_MODE] ?: "tl",
                 )
             }.distinctUntilChanged()
 

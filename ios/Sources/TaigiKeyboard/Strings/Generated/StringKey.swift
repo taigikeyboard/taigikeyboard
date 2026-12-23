@@ -203,6 +203,7 @@ enum StringKey: String {
     case layoutGridQuickNote = "i18n_layout_gridQuickNote"
     case layoutGridRingNote = "i18n_layout_gridRingNote"
     case layoutGridMarksNote = "i18n_layout_gridMarksNote"
+    case layoutGridMoveNote = "i18n_layout_gridMoveNote"
     case layoutGridQuick = "i18n_layout_gridQuick"
     case layoutRomanizationKeyboard = "i18n_layout_romanizationKeyboard"
     case layoutCustomLayoutsSection = "i18n_layout_customLayoutsSection"

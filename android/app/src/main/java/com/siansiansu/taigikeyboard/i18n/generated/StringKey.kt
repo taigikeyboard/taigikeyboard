@@ -212,6 +212,7 @@ enum class StringKey(
     LAYOUT_GRID_QUICK_NOTE(R.string.i18n_layout_gridQuickNote),
     LAYOUT_GRID_RING_NOTE(R.string.i18n_layout_gridRingNote),
     LAYOUT_GRID_MARKS_NOTE(R.string.i18n_layout_gridMarksNote),
+    LAYOUT_GRID_MOVE_NOTE(R.string.i18n_layout_gridMoveNote),
     LAYOUT_GRID_QUICK(R.string.i18n_layout_gridQuick),
     LAYOUT_ROMANIZATION_KEYBOARD(R.string.i18n_layout_romanizationKeyboard),
     LAYOUT_CUSTOM_LAYOUTS_SECTION(R.string.i18n_layout_customLayoutsSection),

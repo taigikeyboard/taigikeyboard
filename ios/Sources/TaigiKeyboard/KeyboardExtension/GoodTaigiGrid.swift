@@ -52,6 +52,13 @@ struct GoodTaigiGrid: View {
         parent.keyboardContext.candidateDisplayMode.allowsSwapToggle && mode != .tps && mode != .english
     }
 
+    /// The keys as the custom layout shown places them. The English page keeps those of the layout it was
+    /// entered from, so its function keys do not move.
+    private var arrangement: GoodTaigiArrangement {
+        let settings = SharedSettings.shared
+        return settings.goodTaigiLayout(for: mode == .english ? settings.lastTaigiInputMode : mode)?.keyArrangement ?? .standard
+    }
+
     private func request(_ key: Int) -> Taigi_Engine_GoodTaigiStroke {
         switches.request(
             key: key,
@@ -67,15 +74,17 @@ struct GoodTaigiGrid: View {
     var body: some View {
         let labels = RustEngineBridge.goodTaigi(request(-1))?.labels ?? []
         let look = parent.settings.snapshot(for: parent.keyboardContext.colorScheme)
+        let arrangement = arrangement
+        let joinsSpace = page == .english && arrangement.joinsEnglishSpace
         GeometryReader { proxy in
             let w = proxy.size.width / 5
             let h = proxy.size.height / 4
             ZStack(alignment: .topLeading) {
-                ForEach(0 ..< 20, id: \.self) { i in
-                    let k = GoodTaigiKeys.key(at: i, left: left)
-                    // The space key covers the place of 文/A too on the English page.
-                    let isJoinedSpace = page == .english && k == GoodTaigiKeys.space
-                    if labels.count == 180, GoodTaigiKeys.key(k, on: page) == k {
+                ForEach(0 ..< GoodTaigiKeys.count, id: \.self) { i in
+                    let key = arrangement.key(at: i, left: left, page: page)
+                    let isJoinedSpace = joinsSpace && key == GoodTaigiKeys.space
+                    // The upper place of a joined space key is covered by the lower one.
+                    if labels.count == 180, let k = key, !isJoinedSpace || GoodTaigiKeys.row(i) == GoodTaigiKeys.row(GoodTaigiKeys.space) {
                         cell(k, Array(labels[k * 9 ..< k * 9 + 9]), look: look, w: w, h: isJoinedSpace ? 2 * h : h)
                             .overlay {
                                 if page == .taigi, k == 0 && switches.letters || k == 5 && switches.digits {
@@ -333,7 +342,7 @@ struct GoodTaigiGrid: View {
         guard w > 0, h > 0, let value = samples.last else { return }
         func index(_ p: CGPoint) -> Int {
             let i = min(3, max(0, Int(p.y / h))) * 5 + min(4, max(0, Int(p.x / w)))
-            return GoodTaigiKeys.key(GoodTaigiKeys.key(at: i, left: left), on: page)
+            return arrangement.key(at: i, left: left, page: page) ?? -1
         }
         if stroke == nil {
             start = value.time
@@ -341,12 +350,12 @@ struct GoodTaigiGrid: View {
             let k = index(value.startLocation)
             let secondMark = k == pendingKey && pendingMark != nil
             finishMark(!secondMark)
-            // A blank 文/A key takes no touch.
-            guard k != 9 || isScriptToggleAvailable else { return }
+            // A blank 文/A key and the place of a removed emoji key take no touch.
+            guard k >= 0, k != 9 || isScriptToggleAvailable else { return }
             var s = request(k)
             if secondMark {
                 s.previous = k == 5 ? "@double" : "@mark"
-            } else if k == landing, value.time.timeIntervalSince(last) < 0.38, history.last?.1 == raw || (endpoint == "@again" && repeatRaw == raw) {
+            } else if k == landing, GoodTaigiKeys.continuesStroke(k, endpoint: endpoint), value.time.timeIntervalSince(last) < 0.38, history.last?.1 == raw || (endpoint == "@again" && repeatRaw == raw) {
                 s.previous = endpoint
             }
             stroke = s
@@ -436,7 +445,8 @@ struct GoodTaigiGrid: View {
         if ended {
             resetContact()
             last = value.time
-            landing = index(value.location)
+            let isInsideRows = (0 ..< 4 * h).contains(value.location.y)
+            landing = GoodTaigiKeys.hasLanding(Int(s.key), isInsideRows: isInsideRows) ? index(value.location) : -1
             guard raw == s.raw, !hasActedOnHold else { return }
             let digit = s.key == 5 && s.digits && result.endpoint == "@double"
             let mark = page == .taigi && s.key == 18 && s.previous != "@mark" && s.marks.dropFirst(9).contains(where: { !$0.isEmpty })

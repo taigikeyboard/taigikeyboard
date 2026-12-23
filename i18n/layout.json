@@ -121,6 +121,11 @@
       "scope": { "platforms": ["android", "ios"], "surfaces": ["host", "extension"] },
       "values": {"hanji": "標點符號", "tailo": "Phiau-tiám hû-hō", "poj": "Phiau-tiám hû-hō", "en": "Punctuation marks", "ja": "句読点と記号"}
     },
+    "gridMoveNote": {
+      "comment": "GoodTaigi layout editor: the open key can be swapped with another, but its flicks are fixed.",
+      "scope": { "platforms": ["android", "ios"], "surfaces": ["host", "extension"] },
+      "values": {"hanji": "這粒會當徙位，袂當改內容", "tailo": "Tsit lia̍p ē-tàng suá-uī, bē-tàng kái luē-iông", "poj": "Chit lia̍p ē-tàng sóa-ūi, bē-tàng kái lōe-iông", "en": "This key can move, but its flicks are fixed", "ja": "移動できますが、内容は変更できません"}
+    },
     "gridQuick": {
       "comment": "GoodTaigi keyboard preferences in the app.",
       "scope": { "platforms": ["android", "ios"], "surfaces": ["host", "extension"] },

@@ -1,4 +1,4 @@
-// The GoodTaigi settings string: switches, then the flick slots of the custom layout the grid shows.
+// The GoodTaigi settings string: switches, then the flick slots and key arrangement of the custom layout the grid shows.
 
 package com.siansiansu.taigikeyboard.ime.text.keyboard
 
@@ -7,7 +7,9 @@ import com.siansiansu.taigikeyboard.engine.goodTaigi
 import com.siansiansu.taigikeyboard.engine.proto.GoodTaigiPage
 import com.siansiansu.taigikeyboard.engine.proto.GoodTaigiStroke
 import com.siansiansu.taigikeyboard.ime.settings.GoodTaigiLayoutSelection
+import com.siansiansu.taigikeyboard.ime.text.layout.GoodTaigiArrangement
 import com.siansiansu.taigikeyboard.ime.text.layout.GoodTaigiSlotBank
+import org.json.JSONObject
 
 // Preserve the legacy five flags and first shortcut bank verbatim.
 internal class GridSettings(
@@ -24,6 +26,10 @@ internal class GridSettings(
     val open = entries(parts.getOrNull(4).orEmpty())
     val stopped = entries(parts.getOrNull(5).orEmpty())
     val ring = entries(parts.getOrNull(6).orEmpty(), RING_SLOTS)
+
+    /** Only in a string made for the grid ([encodeWith]); the stored one never holds it. */
+    val arrangement: GoodTaigiArrangement =
+        parts.getOrNull(7)?.let { runCatching { GoodTaigiArrangement.fromJson(JSONObject(it)) }.getOrNull() } ?: GoodTaigiArrangement.STANDARD
 
     val showsHints get() = flags[1] == '1'
     val hasLetters get() = flags[4] == '1'
@@ -64,15 +70,18 @@ internal class GridSettings(
             .filter { it.second.isNotEmpty() }
             .toMap()
 
-    /** These settings with [slots] in place of their own. */
-    fun encodeWith(slots: Map<GoodTaigiSlotBank, List<String>>): String =
+    /** These settings with [slots] and [arrangement] in place of their own. */
+    fun encodeWith(
+        slots: Map<GoodTaigiSlotBank, List<String>>,
+        arrangement: GoodTaigiArrangement = GoodTaigiArrangement.STANDARD,
+    ): String =
         encode(
             quick = slots[GoodTaigiSlotBank.QUICK].orEmpty(),
             marks = slots[GoodTaigiSlotBank.MARKS].orEmpty(),
             open = slots[GoodTaigiSlotBank.OPEN_TONES].orEmpty(),
             stopped = slots[GoodTaigiSlotBank.STOPPED_TONES].orEmpty(),
             ring = slots[GoodTaigiSlotBank.RING].orEmpty(),
-        )
+        ) + if (arrangement == GoodTaigiArrangement.STANDARD) "" else "\u001e${arrangement.toJson()}"
 
     /** The engine request these settings make, asking for the grid's legends until a key is set. */
     fun request(

@@ -6,6 +6,7 @@ package com.siansiansu.taigikeyboard.ime.settings
 import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
 import com.siansiansu.taigikeyboard.ime.text.keyboard.GridSettings
+import com.siansiansu.taigikeyboard.ime.text.layout.GoodTaigiArrangement
 import com.siansiansu.taigikeyboard.ime.text.layout.GoodTaigiCustomLayout
 import com.siansiansu.taigikeyboard.ime.text.layout.GoodTaigiSlotBank
 import com.siansiansu.taigikeyboard.ime.text.layout.LayoutScript
@@ -26,6 +27,8 @@ internal object GoodTaigiLayoutSelection {
         val romanizationId: String,
         val tpsId: String,
         val inputMode: String,
+        /** The mode English was entered from. */
+        val lastTaigiInputMode: String,
     ) {
         /** The custom layout the grid shows; null while it is the built-in one or the grid is off. */
         fun active(): GoodTaigiCustomLayout? =
@@ -35,8 +38,14 @@ internal object GoodTaigiLayoutSelection {
                 null
             }
 
-        /** What the grid is drawn and typed with ([GridSettings]): the switches and the active layout's slots. */
-        fun gridConfig(): String = GridSettings(config).encodeWith(active()?.slots.orEmpty())
+        /**
+         * What the grid is drawn and typed with ([GridSettings]): the switches and the active layout. The
+         * English page keeps the layout it was entered from, so its function keys do not move.
+         */
+        fun gridConfig(): String {
+            val layout = (if (inputMode == "english") copy(inputMode = lastTaigiInputMode) else this).active()
+            return GridSettings(config).encodeWith(layout?.slots.orEmpty(), layout?.arrangement ?: GoodTaigiArrangement.STANDARD)
+        }
     }
 
     /** Where the selection of a layout for [inputMode] is stored. */

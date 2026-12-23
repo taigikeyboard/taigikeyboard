@@ -14,17 +14,37 @@ enum GoodTaigiCard {
 /// The grid's engine keys: row-major, 0–19.
 enum GoodTaigiKeys {
     static let script = 9
+    static let shortcut = 17
     static let space = 14
+    static let emoji = 15
+    static let columns = 5
+    static let count = 20
 
-    /// The key at grid position `i`: the outer columns trade places when docked left.
-    static func key(at i: Int, left: Bool) -> Int {
-        left && (i % 5 == 0 || i % 5 == 4) ? i / 5 * 5 + 4 - i % 5 : i
+    /// The keys that type: those between the outer columns, which hold the function keys.
+    static func isCharacter(_ key: Int) -> Bool {
+        (1 ..< columns - 1).contains(key % columns)
     }
 
-    /// The key that answers at `key`'s place: 文/A means nothing in English, so on that page the
-    /// space key below it takes its place too.
-    static func key(_ key: Int, on page: Taigi_Engine_GoodTaigiPage) -> Int {
-        page == .english && key == script ? space : key
+    /// Whether a quick touch of `key`, where the last stroke landed, goes on with that stroke (`endpoint`,
+    /// the engine's). A function key does what it always does; it repeats only its own tap.
+    static func continuesStroke(_ key: Int, endpoint: String) -> Bool {
+        isCharacter(key) || endpoint == "@double"
+    }
+
+    /// Whether a stroke of `key` lands on the grid key nearest its release. One released above or below the
+    /// grid lands nowhere, or a key of the edge rows would take its own flick for a landing; the shortcut
+    /// key's downward flicks do land on it.
+    static func hasLanding(_ key: Int, isInsideRows: Bool) -> Bool {
+        isInsideRows || key == shortcut
+    }
+
+    static func row(_ key: Int) -> Int {
+        key / columns
+    }
+
+    /// The place across the grid in the same row.
+    static func mirrored(_ i: Int) -> Int {
+        row(i) * columns + columns - 1 - i % columns
     }
 
     /// The flick page for a keyboard page and script, nil for one that keeps its own keys (emoji).
