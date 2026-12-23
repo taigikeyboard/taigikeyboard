@@ -1,7 +1,8 @@
 import SwiftUI
 
 /// The grid's switches (Settings › GoodTaigi) and the engine request they make. Held by the keyboard's
-/// grid and by the layout editor's board, so both show the same keys.
+/// grid and by the layout editor's board, so both show the same keys, and by the Settings section and the
+/// keyboard's settings panel, so both list the same rows.
 struct GoodTaigiSwitches: DynamicProperty {
     @AppStorage("gridDigits", store: SharedSettings.sharedUserDefaults) var digits = false
     @AppStorage("gridWheel", store: SharedSettings.sharedUserDefaults) var wheel = true
@@ -14,6 +15,33 @@ struct GoodTaigiSwitches: DynamicProperty {
     @AppStorage("gridTriples", store: SharedSettings.sharedUserDefaults) private var triples = true
     @AppStorage("gridTriangle", store: SharedSettings.sharedUserDefaults) private var triangle = false
     @AppStorage("gridNg", store: SharedSettings.sharedUserDefaults) private var directNg = false
+
+    /// One switch as a settings row.
+    struct Row: Identifiable {
+        let id: String
+        let label: String
+        let isOn: Binding<Bool>
+    }
+
+    /// The rows of the Settings tab's section and the keyboard's settings panel, in order: hints, extra
+    /// flicks on the page keys, how finals are flicked, which finals come out, then tones.
+    @MainActor
+    func rows(_ lang: DisplayLanguageStore) -> [Row] {
+        [
+            Row(id: "gridHints", label: lang.string(.layoutGridHints), isOn: $hints),
+            Row(id: "gridWheel", label: lang.string(.layoutGridWheel), isOn: $wheel),
+            Row(id: "gridLetters", label: lang.string(.layoutGridLetters), isOn: $letters),
+            Row(id: "gridDigits", label: lang.string(.layoutGridDigits), isOn: $digits),
+            Row(id: "gridTriples", label: "iau · uai / oai  \(lang.string(.layoutGridTriples))", isOn: $triples),
+            Row(id: "gridTriangle", label: lang.string(.layoutGridTriangle), isOn: $triangle),
+            Row(id: "gridNg", label: lang.string(.layoutGridNg), isOn: $directNg),
+            Row(id: "gridConvert", label: "en → ian", isOn: $convert),
+            Row(id: "gridDialect", label: lang.string(.layoutGridDialect), isOn: $dialect),
+            Row(id: "gridToneRing", label: lang.string(.layoutGridToneRing), isOn: $toneRing),
+            // Shown in every mode, like the POJ section's rows.
+            Row(id: "gridPojDot", label: lang.string(.layoutGridDot), isOn: $dot),
+        ]
+    }
 
     /// Key -1 asks for every key's labels. A bank `layout` leaves out is the engine's.
     func request(

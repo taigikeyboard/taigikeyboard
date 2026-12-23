@@ -2,7 +2,7 @@
 
 On Android and iOS, choose a GoodTaigi card (TL, POJ or TPS) in Layout. It is the last card of each script's section; in the keyboard layout panel it ends the romanization section (in the current script) and the TPS section. Each selects the script and grid together. The grid takes over the unsplit character and number pages, in Taigi and in English; the English and number pages have their own keys ([`good-taigi-flick-pages.md`](good-taigi-flick-pages.md)). On Android a field that takes no composition (a password) keeps the ordinary key rows. Selecting a regular or custom layout exits the grid and preserves its preferences. The default layout is unchanged.
 
-Home provides a quick guide. The keys follow the selected keyboard theme and so do the wheel, the caret ruler and the candidate panel, which take the key popup's theme colors where it has them ([`theme.md`](../ui/theme.md) § Custom Theme Color Roles); the picked state is blue unless a custom theme sets its GoodTaigi Highlight. The GoodTaigi section of Settings contains the gesture preferences; the flick slots are edited in a custom layout (below). Automatic spacing uses the existing global preference.
+Home provides a quick guide. The keys follow the selected keyboard theme and so do the wheel, the caret ruler and the candidate panel, which take the key popup's theme colors where it has them ([`theme.md`](../ui/theme.md) § Custom Theme Color Roles); the picked state is blue unless a custom theme sets its GoodTaigi Highlight. The GoodTaigi section of Settings and of the keyboard's settings panel contains the gesture preferences; the flick slots are edited in a custom layout (below). Automatic spacing uses the existing global preference.
 
 ## Custom layouts
 
