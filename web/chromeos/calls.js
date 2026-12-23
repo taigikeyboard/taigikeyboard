@@ -154,6 +154,38 @@ export function imeCalls(reply, { engineID, contextID }) {
 }
 
 /**
+ * Splits translated IME calls around `chrome.input.ime.keyEventHandled` when
+ * a handled key clears an active composition and then deletes surrounding text.
+ * In Chromium's `InputMethodAsh`, `clearComposition` is buffered until
+ * `ProcessKeyEventDone()` (`keyEventHandled`), whereas `deleteSurroundingText`
+ * executes immediately against the still-active composition; deferring the
+ * delete and subsequent calls until after `keyEventHandled` lets Ash clear the
+ * composition first.
+ * @param {ImeCall[]} calls
+ * @param {boolean} handled
+ * @returns {{ before: ImeCall[], after: ImeCall[] }}
+ */
+export function splitPostKeyCalls(calls, handled) {
+  if (!handled) {
+    return { before: calls, after: [] };
+  }
+  const clearIdx = calls.findIndex(([method]) => method === "clearComposition");
+  if (clearIdx < 0) {
+    return { before: calls, after: [] };
+  }
+  const deleteIdx = calls.findIndex(
+    ([method], idx) => idx > clearIdx && method === "deleteSurroundingText",
+  );
+  if (deleteIdx < 0) {
+    return { before: calls, after: [] };
+  }
+  return {
+    before: calls.slice(0, deleteIdx),
+    after: calls.slice(deleteIdx),
+  };
+}
+
+/**
  * Converts a `lookupTable` emit into paged candidate window calls.
  * @param {LookupTableEmit} table
  * @param {ImeTarget} target
@@ -294,7 +326,7 @@ export function scalarAfter(text, start) {
  */
 /**
  * @typedef {{
- *   caret: number,
+ *   caret: number | null,
  *   text: string,
  * }} StalePreeditEcho
  */
@@ -460,7 +492,7 @@ export class SurroundingTracker {
       pendingCommit = null;
     };
 
-    /** @param {number} caret @param {string} text */
+    /** @param {number | null} caret @param {string} text */
     const recordStaleEcho = (caret, text) => {
       if (text.length === 0) {
         return;
@@ -490,7 +522,7 @@ export class SurroundingTracker {
             committedText: null,
           });
           break;
-        case "preedit":
+        case "preedit": {
           flushCommit();
           if (!this.isComposing) {
             if (this.pendingWrites.length === 0 && addedWrites.length === 0) {
@@ -501,33 +533,32 @@ export class SurroundingTracker {
           this.isComposing = true;
           this.preeditText = emit.text;
           this.preeditUtf16Caret = utf16Caret(emit.text, emit.caret);
-          if (this.preCompAbsCaret !== null) {
+          const base = this.preCompAbsCaret;
+          recordStaleEcho(
+            base !== null ? base + this.preeditUtf16Caret : null,
+            this.preeditText.slice(0, this.preeditUtf16Caret),
+          );
+          if (this.preeditUtf16Caret !== this.preeditText.length) {
             recordStaleEcho(
-              this.preCompAbsCaret + this.preeditUtf16Caret,
+              base !== null ? base + this.preeditText.length : null,
+              this.preeditText,
+            );
+          }
+          break;
+        }
+        case "clearPreedit":
+          flushCommit();
+          if (this.isComposing) {
+            const base = this.preCompAbsCaret;
+            recordStaleEcho(
+              base !== null ? base + this.preeditUtf16Caret : null,
               this.preeditText.slice(0, this.preeditUtf16Caret),
             );
             if (this.preeditUtf16Caret !== this.preeditText.length) {
               recordStaleEcho(
-                this.preCompAbsCaret + this.preeditText.length,
+                base !== null ? base + this.preeditText.length : null,
                 this.preeditText,
               );
-            }
-          }
-          break;
-        case "clearPreedit":
-          flushCommit();
-          if (this.isComposing) {
-            if (this.preCompAbsCaret !== null) {
-              recordStaleEcho(
-                this.preCompAbsCaret + this.preeditUtf16Caret,
-                this.preeditText.slice(0, this.preeditUtf16Caret),
-              );
-              if (this.preeditUtf16Caret !== this.preeditText.length) {
-                recordStaleEcho(
-                  this.preCompAbsCaret + this.preeditText.length,
-                  this.preeditText,
-                );
-              }
             }
             this.pendingClearCaret = cursor;
           }
@@ -677,7 +708,7 @@ export class SurroundingTracker {
       if (
         this.stalePreeditEchoes.some(
           (echo) =>
-            echo.caret === absCaret &&
+            (echo.caret === null || echo.caret === absCaret) &&
             matchesCommittedSuffix(textBeforeFocus, info.offset, echo.text),
         )
       ) {
@@ -727,13 +758,15 @@ export class SurroundingTracker {
       );
       const isCurrent =
         stripped.found &&
-        this.preCompAbsCaret !== null &&
-        stripped.cleanAbsCaret === this.preCompAbsCaret;
+        (this.preCompAbsCaret === null ||
+          stripped.cleanAbsCaret === this.preCompAbsCaret);
       if (
         !isCurrent &&
         this.stalePreeditEchoes.some(
           (echo) =>
-            echo.caret === absCaret &&
+            (echo.caret === null
+              ? this.preCompAbsCaret === null
+              : echo.caret === absCaret) &&
             matchesCommittedSuffix(textBeforeFocus, info.offset, echo.text),
         )
       ) {

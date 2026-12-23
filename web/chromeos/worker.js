@@ -7,6 +7,7 @@ import {
   keyJson,
   modeMenuItem,
   SurroundingTracker,
+  splitPostKeyCalls,
 } from "./calls.js";
 import { Learning } from "./learning.js";
 import init, { Session } from "./pkg/taigi_web.js";
@@ -223,6 +224,10 @@ const learning = new Learning(() => session, run);
 const started = start().catch((error) =>
   console.error("session.start.failed", error),
 );
+// Serializes key events and candidate clicks so post-`keyEventHandled`
+// `deleteSurroundingText` + `commitText` calls complete before the next key.
+/** @type {Promise<void>} */
+let imeQueue = started;
 
 /**
  * Dispatches one translated call against `chrome.input.ime`.
@@ -261,15 +266,20 @@ function call(action) {
 /**
  * Applies a serialized session reply to ChromeOS IME APIs and storage.
  * @param {string} replyJson
- * @returns {boolean}
+ * @param {boolean} [splitForKey]
+ * @returns {{ handled: boolean, afterCalls: ImeCall[] }}
  */
-function apply(replyJson) {
+function applyReply(replyJson, splitForKey = false) {
   const reply = /** @type {Reply} */ (JSON.parse(replyJson));
   surrounding.noteReply(reply);
-  for (const imeCall of imeCalls(reply, {
+  const allCalls = imeCalls(reply, {
     engineID: ENGINE_ID,
     contextID: context?.contextID ?? 0,
-  })) {
+  });
+  const { before, after } = splitForKey
+    ? splitPostKeyCalls(allCalls, reply.handled)
+    : { before: allCalls, after: [] };
+  for (const imeCall of before) {
     invokeImeCall(imeCall).catch((/** @type {unknown} */ error) =>
       console.warn("ime.call.failed", imeCall[0], errorMessage(error)),
     );
@@ -300,7 +310,16 @@ function apply(replyJson) {
   if (reply.emits.some((emit) => emit.type === "commit")) {
     learning.scheduleSave();
   }
-  return reply.handled;
+  return { handled: reply.handled, afterCalls: after };
+}
+
+/**
+ * Applies a serialized session reply synchronously without splitting calls.
+ * @param {string} replyJson
+ * @returns {boolean}
+ */
+function apply(replyJson) {
+  return applyReply(replyJson, false).handled;
 }
 
 /**
@@ -375,39 +394,71 @@ chrome.input.ime.onReset.addListener(() => {
 // before the session starts stays the field's. Every request is answered
 // exactly once, a failing engine call included, or ChromeOS holds the key.
 chrome.input.ime.onKeyEvent.addListener((_id, keyData, requestId) => {
-  started.then(() => {
-    let handled = false;
-    try {
-      if (context) {
-        const cursor = surrounding.hostCursor();
-        run((current) =>
-          current.setHostCursor(
-            cursor.available,
-            cursor.charBefore,
-            cursor.charAfter,
-            cursor.canDeleteSurrounding,
+  const arrivedContextID = context?.contextID ?? null;
+  imeQueue = imeQueue
+    .then(async () => {
+      let handled = false;
+      /** @type {ImeCall[]} */
+      let afterCalls = [];
+      try {
+        if (context && context.contextID === arrivedContextID) {
+          const cursor = surrounding.hostCursor();
+          run((current) =>
+            current.setHostCursor(
+              cursor.available,
+              cursor.charBefore,
+              cursor.charAfter,
+              cursor.canDeleteSurrounding,
+            ),
+          );
+          const json = keyJson(keyData);
+          const reply = run((current) =>
+            keyData.type === "keydown"
+              ? current.keyDown(json)
+              : current.keyUp(json),
+          );
+          if (reply !== undefined) {
+            const result = applyReply(reply, true);
+            handled = result.handled;
+            afterCalls = result.afterCalls;
+          }
+        }
+      } catch (error) {
+        console.error("key.failed", error);
+      } finally {
+        chrome.input.ime.keyEventHandled(requestId, handled);
+      }
+      if (afterCalls.length > 0 && context?.contextID === arrivedContextID) {
+        await Promise.allSettled(
+          afterCalls.map((imeCall) =>
+            invokeImeCall(imeCall).catch((/** @type {unknown} */ error) =>
+              console.warn("ime.call.failed", imeCall[0], errorMessage(error)),
+            ),
           ),
         );
-        const json = keyJson(keyData);
-        handled = call((current) =>
-          keyData.type === "keydown"
-            ? current.keyDown(json)
-            : current.keyUp(json),
-        );
       }
-    } catch (error) {
-      console.error("key.failed", error);
-    } finally {
-      chrome.input.ime.keyEventHandled(requestId, handled);
-    }
-  });
+    })
+    .catch((/** @type {unknown} */ error) =>
+      console.error("ime.queue.failed", error),
+    );
   return undefined;
 });
 
 chrome.input.ime.onCandidateClicked.addListener((_id, candidateID) => {
-  if (context) {
-    call((current) => current.clickCandidate(candidateID));
-  }
+  const clickedContextID = context?.contextID ?? null;
+  imeQueue = imeQueue
+    .then(() => {
+      try {
+        if (context && context.contextID === clickedContextID) {
+          call((current) => current.clickCandidate(candidateID));
+        }
+      } catch (error) {
+        console.error("candidate.failed", error);
+      }
+    })
+    .catch((/** @type {unknown} */ error) =>
+      console.error("ime.queue.failed", error),
+    );
 });
 
 // The options page changed the document. The composition is written first, as

@@ -11,6 +11,7 @@ import {
   modeMenuItem,
   SurroundingTracker,
   scalarAfter,
+  splitPostKeyCalls,
   utf16Caret,
 } from "../chromeos/calls.js";
 
@@ -692,6 +693,110 @@ test("SurroundingTracker ignores late preedit echoes while composing and expires
   });
   assert.deepEqual(
     t3.update({ text: "guá ab", focus: 6, anchor: 6, offset: 0 }),
+    { disarm: true },
+  );
+});
+
+test("splitPostKeyCalls defers deleteSurroundingText and later calls after clearComposition for handled keys", () => {
+  /** @type {import("../chromeos/calls.js").ImeCall[]} */
+  const composingSwap = [
+    ["clearComposition", { contextID: 7 }],
+    [
+      "deleteSurroundingText",
+      { engineID: "taigi", contextID: 7, offset: -1, length: 1 },
+    ],
+    ["commitText", { contextID: 7, text: "好" }],
+    [
+      "setCandidateWindowProperties",
+      { engineID: "taigi", properties: { visible: false } },
+    ],
+  ];
+
+  // Unhandled key never splits.
+  assert.deepEqual(splitPostKeyCalls(composingSwap, false), {
+    before: composingSwap,
+    after: [],
+  });
+
+  // Idle swap without clearComposition stays in `before`.
+  /** @type {import("../chromeos/calls.js").ImeCall[]} */
+  const idleSwap = composingSwap.slice(1, 3);
+  assert.deepEqual(splitPostKeyCalls(idleSwap, true), {
+    before: idleSwap,
+    after: [],
+  });
+
+  // Handled composing swap splits right at deleteSurroundingText.
+  assert.deepEqual(splitPostKeyCalls(composingSwap, true), {
+    before: [composingSwap[0]],
+    after: composingSwap.slice(1),
+  });
+});
+
+test("SurroundingTracker buffers unknown-baseline preedit echoes until the first commit confirms", () => {
+  const tracker = new SurroundingTracker();
+  for (const [text, caret] of [
+    ["g", 1],
+    ["gu", 2],
+    ["gua", 3],
+    ["guá", 3],
+  ]) {
+    tracker.noteReply({
+      handled: true,
+      emits: [{ type: "preedit", text: String(text), caret: Number(caret) }],
+    });
+  }
+
+  // Lagged "g" arrives while still composing with no baseline yet.
+  assert.deepEqual(
+    tracker.update({ text: "g", focus: 1, anchor: 1, offset: 0 }),
+    { disarm: false },
+  );
+  assert.equal(tracker.hostCursor().available, false);
+
+  tracker.noteReply({
+    handled: true,
+    emits: [{ type: "clearPreedit" }, { type: "commit", text: "guá " }],
+  });
+
+  // Lagged preedit echoes arriving after commit do not disarm.
+  for (const text of ["gu", "gua", "guá"]) {
+    assert.deepEqual(
+      tracker.update({
+        text,
+        focus: text.length,
+        anchor: text.length,
+        offset: 0,
+      }),
+      { disarm: false },
+    );
+    assert.equal(tracker.hostCursor().available, false);
+  }
+
+  // Real commit confirmation establishes the cursor cleanly.
+  assert.deepEqual(
+    tracker.update({ text: "guá ", focus: 4, anchor: 4, offset: 0 }),
+    { disarm: false },
+  );
+  assert.deepEqual(tracker.hostCursor(), {
+    available: true,
+    charBefore: " ",
+    charAfter: "",
+    canDeleteSurrounding: true,
+  });
+
+  // Negative guard: unrelated snapshot after unknown-baseline commit still disarms.
+  const tNeg = new SurroundingTracker();
+  tNeg.noteReply({
+    handled: true,
+    emits: [{ type: "preedit", text: "guá", caret: 3 }],
+  });
+  tNeg.noteReply({
+    handled: true,
+    emits: [{ type: "clearPreedit" }, { type: "commit", text: "guá " }],
+  });
+  assert.deepEqual(
+    tNeg.update({ text: "other ", focus: 6, anchor: 6, offset: 0 }),
     { disarm: true },
   );
 });
