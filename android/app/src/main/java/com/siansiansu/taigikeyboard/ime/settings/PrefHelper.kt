@@ -429,6 +429,13 @@ class PrefHelper(
         return true
     }
 
+    /** Adds [layout] read from a shared link at the end, leaving the selection alone; false, writing nothing, at the cap. */
+    fun importGoodTaigiLayout(layout: GoodTaigiCustomLayout): Boolean {
+        val saved = GoodTaigiCustomLayout.upserted(loadGoodTaigiLayouts(), layout) ?: return false
+        updateCacheAndPersist(PreferenceKeys.USER_GOOD_TAIGI_LAYOUTS, GoodTaigiCustomLayout.encodeList(saved))
+        return true
+    }
+
     /** Saves a copy of [layout] named [name] right after it, leaving the selection alone; no-op at the cap. */
     fun duplicateGoodTaigiLayout(
         layout: GoodTaigiCustomLayout,

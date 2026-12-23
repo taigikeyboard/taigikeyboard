@@ -66,6 +66,12 @@ enum class GoodTaigiSlotBank(
         val PUNCTUATION = "-!?,.、：；…—「」『』（）《》〈〉～".map(Char::toString)
         val TONE_CODES = listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "--", "␣")
         val COMMANDS = listOf("斷候選", "↻")
+
+        /**
+         * Whether the engine named its [defaults]. Without them nothing tells a customized slot from a built-in
+         * one, so stored slots must be left as they are.
+         */
+        fun hasDefaults(defaults: (GoodTaigiSlotBank) -> List<String>) = entries.all { defaults(it).size == it.slotCount }
     }
 }
 
@@ -95,9 +101,22 @@ data class GoodTaigiCustomLayout(
             defaults(bank).let { layout.with(bank, bank.withoutTypedText(values, it), it) }
         }
 
+    /**
+     * This layout, read from a shared link ([CustomLayoutLink]), cleaned the way the editor would have stored
+     * it: the name as a regular layout's ([CustomLayout.importedName]), and in each bank only contents the
+     * editor offers ([withoutTypedText]), the wheel's centre being the engine's. iOS `GoodTaigiCustomLayout.imported()`.
+     */
+    fun imported(defaults: (GoodTaigiSlotBank) -> List<String>): GoodTaigiCustomLayout =
+        withoutTypedText(defaults).let { cleaned ->
+            cleaned.slots.entries.fold(cleaned.copy(name = CustomLayout.importedName(name))) { layout, (bank, values) ->
+                val builtIn = defaults(bank)
+                layout.with(bank, values.mapIndexed { slot, value -> if (bank.isEditable(slot)) value else builtIn[slot] }, builtIn)
+            }
+        }
+
     fun duplicated(name: String) = copy(id = UUID.randomUUID().toString(), name = name)
 
-    private fun toJson() =
+    fun toJson(): JSONObject =
         JSONObject()
             .put("id", id)
             .put("name", name)
@@ -118,7 +137,8 @@ data class GoodTaigiCustomLayout(
             return (0 until array.length()).mapNotNull { index -> runCatching { fromJson(array.getJSONObject(index)) }.getOrNull() }
         }
 
-        private fun fromJson(json: JSONObject): GoodTaigiCustomLayout {
+        /** Throws when the record does not decode, holds an incomplete bank or misplaces a key. */
+        fun fromJson(json: JSONObject): GoodTaigiCustomLayout {
             val stored = json.getJSONObject("slots")
             val slots =
                 GoodTaigiSlotBank.entries.filter { stored.has(it.storageValue) }.associateWith { bank ->
