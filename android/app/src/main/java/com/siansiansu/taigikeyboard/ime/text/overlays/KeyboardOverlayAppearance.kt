@@ -69,16 +69,15 @@ fun rememberKeyboardOverlayAppearance(
         val foreground = colors.candidateTextColor?.let { Color(it) } ?: chrome.foreground
         // CROSS-PLATFORM INVARIANT — mirrors iOS Callouts/KeyboardCalloutStyle+Taigi.swift themed(by:):
         // callout fill + key text together, or neither.
-        val keyText = colors.keyTextColor
-        val calloutPalette = colors.calloutFill?.let { fill -> keyText?.let { Color(fill) to Color(it) } }
+        val calloutPalette = colors.calloutPalette
         val keyFill = colors.fixedKeyFill?.let { Color(it) }
         KeyboardOverlayAppearance(
             solidBackground = chrome.background,
             surface = colors.surface,
             foreground = foreground,
             accent = chrome.accent,
-            calloutFill = calloutPalette?.first ?: chrome.background,
-            calloutForeground = calloutPalette?.second ?: foreground,
+            calloutFill = calloutPalette?.let { Color(it.first) } ?: chrome.background,
+            calloutForeground = calloutPalette?.let { Color(it.second) } ?: foreground,
             keyFill = keyFill,
             lineColor = colors.candidateTextColor?.let { Color(it) },
         )

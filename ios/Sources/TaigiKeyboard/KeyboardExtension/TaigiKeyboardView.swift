@@ -517,17 +517,8 @@ struct TaigiKeyboardView: View {
             style.keyboardFont = p.font.buttonKeyboardFont(for: params.action)
             style.cornerRadius = p.settings.keyCornerRadius
 
-            // Per-theme key shadow, three-state (snapshot `keyShadowIntensity` is optional):
-            //   nil → leave KK's standard button shadow (= HEAD; default + built-in themes).
-            //   0   → explicit no shadow (a user theme whose shadow slider is at 0 → flat).
-            //   >0  → explicit per-theme shadow of that point size.
-            // The user-theme slider owns 0 = flat; the default theme must keep KK's standard
-            // shadow, so its snapshot reports nil and we never touch `style.shadow`.
-            // KK API: Keyboard.ButtonStyle.shadow / Keyboard.ButtonShadowStyle.noShadow.
-            if let intensity = p.settings.keyShadowIntensity {
-                style.shadow = intensity > 0
-                    ? Keyboard.ButtonShadowStyle(color: .keyboardButtonShadow, size: intensity)
-                    : .noShadow
+            if let shadow = p.settings.themeKeyShadow {
+                style.shadow = shadow
             }
 
             // Apply resolved theme colors (single source: the per-render snapshot).

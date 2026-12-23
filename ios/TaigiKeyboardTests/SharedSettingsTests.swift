@@ -1,3 +1,4 @@
+import KeyboardKit
 import SwiftUI
 @testable import TaigiKeyboard
 import XCTest
@@ -469,6 +470,18 @@ final class SharedSettingsTests: XCTestCase {
     func test_snapshot_defaultTheme_shadowIsNil() {
         XCTAssertEqual(settings.selectedThemeId, ThemeId.default)
         XCTAssertNil(settings.snapshot(for: .light).keyShadowIntensity)
+    }
+
+    func test_themeKeyShadow_nilKeepsStandard_zeroIsFlat_aboveZeroIsItsSize() {
+        func shadow(_ intensity: Double, isUserTheme: Bool) -> Keyboard.ButtonShadowStyle? {
+            var appearance = ThemeAppearance.userThemeSeed
+            appearance.keyShadowIntensity = intensity
+            return ThemePreviewEnvironment(appearance: appearance, appliesThemeShadow: isUserTheme, base: settings)
+                .snapshot(for: .light).themeKeyShadow
+        }
+        XCTAssertNil(shadow(2, isUserTheme: false))
+        XCTAssertEqual(shadow(0, isUserTheme: true), .noShadow)
+        XCTAssertEqual(shadow(2, isUserTheme: true)?.size, 2)
     }
 
     // trace: built-in id is not a UUID → not a user theme → shadow nil → keeps KK standard shadow.

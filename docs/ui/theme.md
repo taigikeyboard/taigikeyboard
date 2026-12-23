@@ -60,7 +60,7 @@ A gradient's direction and a photo's position are set by dragging on the preview
 
 ### Key shadow
 
-Slider range 0…4 in 0.5 steps (`App/Tabs/Theme/ThemeControlRows.swift` `ThemeSliderRanges.shadow`). Three-state at render time (`KeyboardExtension/TaigiKeyboardView.swift` § "Per-theme key shadow"): `nil` (default and built-in themes) leaves KeyboardKit's standard button shadow; `0` renders flat (`.noShadow`); `> 0` renders a `Keyboard.ButtonShadowStyle` of that point size. Android mirrors this in `ime/text/keyboard/KeyContent.kt` (`keyShadowSpec(intensity)` → `null` for 0, a Compose drop shadow otherwise).
+Slider range 0…4 in 0.5 steps (`App/Tabs/Theme/ThemeControlRows.swift` `ThemeSliderRanges.shadow`). Three-state at render time (`SettingsSnapshot.themeKeyShadow`; the GoodTaigi grid keys follow it too): `nil` (default and built-in themes) leaves KeyboardKit's standard button shadow; `0` renders flat (`.noShadow`); `> 0` renders a `Keyboard.ButtonShadowStyle` of that point size. Android mirrors this in `ime/text/keyboard/KeyContent.kt` (`keyShadowSpec(intensity)` → `null` for 0, a Compose drop shadow otherwise).
 
 ### Resolution and storage
 
@@ -135,7 +135,7 @@ The English autocorrect highlight is deliberately absent: neither platform emits
 
 | Source role | Elements |
 |---|---|
-| Callout fill (`calloutFill`: key fill; see-through keys over a solid / gradient → the background, gradient = per-byte midpoint; see-through keys over the adaptive background → adaptive keyboard background, light and dark mode) | key long-press popup + input callout, one-handed menu background |
+| Callout fill (`calloutFill`: key fill; see-through keys over a solid / gradient → the background, gradient = per-byte midpoint; see-through keys over the adaptive background → adaptive keyboard background, light and dark mode) | key long-press popup + input callout, one-handed menu background, GoodTaigi flick wheel / caret ruler / candidate panel (with the key text; without a callout fill they keep their adaptive look) |
 | Key fill | emoji long-press popup, Android settings-panel switch off-track (iOS keeps the native Toggle: SwiftUI exposes no off-track color, `docs/contributing/ui-style-guide.md` § Switch) |
 | Key pressed fill (`pressedKeyFill`: dark → lightened 0.25, light → deepened 0.8, translucent → unchanged) | key pressed state, key long-press popup selected cell, Android translate-key active fill, Android emoji ABC / delete pressed |
 | Key text | popup / one-handed menu text, emoji category icons + ABC label + delete glyph, Android emoji tab-row divider |
@@ -143,7 +143,7 @@ The English autocorrect highlight is deliberately absent: neither platform emits
 | Candidate highlight (pressed = highlight deepened, `candidateTints` pressed) | first-candidate box; pressed: candidate cells, expanded-overlay control buttons, Android toolbar buttons |
 | Surface tone (`ThemeSurface.dimsTowardWhite`: dark key text ⇒ light palette) | Android navigation-bar icon light / dark (any themed surface, built-in included) |
 
-**Tier 3 — fixed (not themed):** shadows, scrims, photo dim tone; selected-state accent blue + white (mode chip, symbol tab, one-handed selected cell, switch on-track, Open App link); Android caps-lock orange (must not be overridden by key text); layout preview images; system popup menus.
+**Tier 3 — fixed (not themed):** shadows, scrims, photo dim tone; selected-state accent blue + white (mode chip, symbol tab, one-handed selected cell, GoodTaigi bubble and picked state, switch on-track, Open App link); Android caps-lock orange (must not be overridden by key text); layout preview images; system popup menus.
 
 ### Font Options (global setting — Settings tab, not per theme)
 
