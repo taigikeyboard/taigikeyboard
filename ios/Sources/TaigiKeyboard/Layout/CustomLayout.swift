@@ -334,6 +334,12 @@ struct CustomLayout: StoredLayout, Hashable {
         entry.unicodeScalars.count <= maxImportedCalloutScalars && !entry.unicodeScalars.contains(where: isHiddenOrUnassigned)
     }
 
+    /// A shared link's layout name without hidden characters (plain spaces stay), cut to `maxImportedNameLength`.
+    static func importedName(_ name: String) -> String {
+        let visible = name.unicodeScalars.filter { $0 == " " || !isHiddenOrUnassigned($0) }
+        return String(String(String.UnicodeScalarView(visible)).prefix(maxImportedNameLength))
+    }
+
     private static func isHiddenOrUnassigned(_ scalar: Unicode.Scalar) -> Bool {
         switch scalar.properties.generalCategory {
         case .control, .format, .privateUse, .unassigned: true
@@ -348,8 +354,7 @@ struct CustomLayout: StoredLayout, Hashable {
     /// `setCallouts`. `isValid` still decides whether it can be shown.
     func imported() -> CustomLayout {
         var copy = self
-        let visible = name.unicodeScalars.filter { $0 == " " || !Self.isHiddenOrUnassigned($0) }
-        copy.name = String(String(String.UnicodeScalarView(visible)).prefix(Self.maxImportedNameLength))
+        copy.name = Self.importedName(name)
         if base == .tps {
             copy.script = .tl
         }

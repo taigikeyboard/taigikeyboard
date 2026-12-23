@@ -117,6 +117,20 @@ struct GoodTaigiCustomLayout: StoredLayout, Hashable {
         slots = [:]
     }
 
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        // A shared link's record has no id: the decoder supplies a new one (`CustomLayoutLink`).
+        if let newId = decoder.userInfo[CustomLayout.newIdUserInfoKey] as? UUID {
+            id = newId
+        } else {
+            id = try container.decode(UUID.self, forKey: .id)
+        }
+        name = try container.decode(String.self, forKey: .name)
+        use = try container.decode(LayoutUse.self, forKey: .use)
+        slots = try container.decode([String: [String]].self, forKey: .slots)
+        arrangement = try container.decodeIfPresent(GoodTaigiArrangement.self, forKey: .arrangement)
+    }
+
     var keyArrangement: GoodTaigiArrangement {
         get { arrangement ?? .standard }
         set { arrangement = newValue == .standard ? nil : newValue }
@@ -146,6 +160,23 @@ struct GoodTaigiCustomLayout: StoredLayout, Hashable {
             if let values = customized(bank) {
                 copy[bank] = bank.withoutTypedText(values)
             }
+        }
+        return copy
+    }
+
+    /// A valid layout read from a shared link (`CustomLayoutLink`), cleaned the way the editor would have
+    /// stored it: the name as a regular layout's (`CustomLayout.importedName`), only the known banks, and in
+    /// each only contents the editor offers (`withoutTypedText`), the wheel's centre being the engine's.
+    func imported() -> GoodTaigiCustomLayout {
+        var copy = GoodTaigiCustomLayout(id: id, name: CustomLayout.importedName(name), use: use)
+        copy.keyArrangement = keyArrangement
+        for bank in GoodTaigiSlotBank.allCases {
+            guard let values = customized(bank) else { continue }
+            var cleaned = bank.withoutTypedText(values)
+            for slot in cleaned.indices where !bank.isEditable(slot) {
+                cleaned[slot] = bank.defaults[slot]
+            }
+            copy[bank] = cleaned
         }
         return copy
     }

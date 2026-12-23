@@ -1033,6 +1033,12 @@ final class SharedSettings {
         return true
     }
 
+    /// Adds a layout read from a shared link at the end, leaving the selection alone. Returns false
+    /// at the cap or on write failure.
+    func importGoodTaigiLayout(_ layout: GoodTaigiCustomLayout) -> Bool {
+        goodTaigiLayoutStore.save(layout)
+    }
+
     /// Saves a copy of `layout` named `name` right after it, leaving the selection alone. Returns
     /// false at the cap or on write failure.
     @discardableResult

@@ -137,12 +137,11 @@ struct LayoutTab: View {
                 showsImportError = importFailed
                 importFailed = false
             }) { kind in
-                LayoutDetailsSheet(name: $newName, use: $newUse, link: kind == .regular ? $newLink : nil, confirmTitle: lang.string(.commonOk)) {
+                LayoutDetailsSheet(name: $newName, use: $newUse, link: $newLink, confirmTitle: lang.string(.commonOk)) {
                     createKind = nil
                     let link = newLink.trimmingCharacters(in: .whitespacesAndNewlines)
                     if link.isEmpty {
-                        let trimmed = newName.trimmingCharacters(in: .whitespacesAndNewlines)
-                        let name = trimmed.isEmpty ? lang.string(.layoutEditorTitleNew) : trimmed
+                        let name = nameOrDefault(newName)
                         editorRoute = kind == .goodTaigi
                             ? .createGoodTaigi(GoodTaigiCustomLayout(name: name, use: newUse))
                             : .create(name: name, use: newUse)
@@ -170,12 +169,7 @@ struct LayoutTab: View {
             GalleryCardMenu(title: layout.name) {
                 Button(lang.string(.themeCardMenuApply)) { apply(layout) }
                 Button(lang.string(.commonEdit)) { editorRoute = .edit(layout) }
-                if let link = shareLinks[layout.id] {
-                    // Text only, like the menu's other items (ui-style-guide § External links exception).
-                    ShareLink(item: link) {
-                        Text(lang.string(.layoutShare))
-                    }
-                }
+                shareButton(for: layout.id)
                 if canAddLayout {
                     Button(lang.string(.commonDuplicate)) {
                         SharedSettings.shared.duplicateCustomLayout(layout, named: lang.resolver.commonDuplicateName(name: layout.name))
@@ -195,6 +189,7 @@ struct LayoutTab: View {
             GalleryCardMenu(title: layout.name) {
                 Button(lang.string(.themeCardMenuApply)) { apply(layout) }
                 Button(lang.string(.commonEdit)) { editorRoute = .editGoodTaigi(layout) }
+                shareButton(for: layout.id)
                 if canAddGoodTaigiLayout {
                     Button(lang.string(.commonDuplicate)) {
                         SharedSettings.shared.duplicateGoodTaigiLayout(layout, named: lang.resolver.commonDuplicateName(name: layout.name))
@@ -207,6 +202,16 @@ struct LayoutTab: View {
         }
     }
 
+    /// The card menu's Share item. Text only, like the menu's other items (ui-style-guide § External links exception).
+    @ViewBuilder
+    private func shareButton(for id: UUID) -> some View {
+        if let link = shareLinks[id] {
+            ShareLink(item: link) {
+                Text(lang.string(.layoutShare))
+            }
+        }
+    }
+
     private func startCreating(_ kind: CreateKind, use: LayoutUse) {
         newName = ""
         newUse = use
@@ -215,12 +220,23 @@ struct LayoutTab: View {
     }
 
     /// Saves the layout `link` carries under its own name and use; false when the link holds no
-    /// layout the keyboard can show, or the save fails.
+    /// layout the keyboard can show, or the save fails. The link says which kind it is, whichever
+    /// kind's sheet it was pasted into.
     private func importLayout(from link: String) -> Bool {
-        guard var layout = CustomLayoutLink.layout(from: link) else { return false }
-        let trimmed = layout.name.trimmingCharacters(in: .whitespacesAndNewlines)
-        layout.name = trimmed.isEmpty ? lang.string(.layoutEditorTitleNew) : trimmed
-        return SharedSettings.shared.importCustomLayout(layout)
+        if var layout = CustomLayoutLink.layout(from: link) {
+            layout.name = nameOrDefault(layout.name)
+            return SharedSettings.shared.importCustomLayout(layout)
+        }
+        if var layout = CustomLayoutLink.goodTaigiLayout(from: link) {
+            layout.name = nameOrDefault(layout.name)
+            return SharedSettings.shared.importGoodTaigiLayout(layout)
+        }
+        return false
+    }
+
+    private func nameOrDefault(_ name: String) -> String {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? lang.string(.layoutEditorTitleNew) : trimmed
     }
 
     /// Below the cap, a new layout fits: its create item and Duplicate show. Each kind has its own cap.
@@ -259,9 +275,9 @@ struct LayoutTab: View {
     private func reloadCustomLayouts() {
         goodTaigiLayouts = SharedSettings.shared.loadGoodTaigiLayouts()
         customLayouts = SharedSettings.shared.loadCustomLayouts()
-        shareLinks = Dictionary(uniqueKeysWithValues: customLayouts.compactMap { layout in
-            CustomLayoutLink.text(for: layout).map { (layout.id, $0) }
-        })
+        let links = customLayouts.map { ($0.id, CustomLayoutLink.text(for: $0)) }
+            + goodTaigiLayouts.map { ($0.id, CustomLayoutLink.text(for: $0)) }
+        shareLinks = Dictionary(links) { first, _ in first }.compactMapValues(\.self)
     }
 }
 

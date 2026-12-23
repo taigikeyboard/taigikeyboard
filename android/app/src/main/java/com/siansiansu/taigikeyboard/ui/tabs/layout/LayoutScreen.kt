@@ -38,6 +38,7 @@ import com.siansiansu.taigikeyboard.i18n.generated.StringKey
 import com.siansiansu.taigikeyboard.i18n.generated.commonDuplicateName
 import com.siansiansu.taigikeyboard.i18n.stringRes
 import com.siansiansu.taigikeyboard.ime.settings.PrefHelper
+import com.siansiansu.taigikeyboard.ime.text.keyboard.GridSettings
 import com.siansiansu.taigikeyboard.ime.text.layout.CustomLayout
 import com.siansiansu.taigikeyboard.ime.text.layout.CustomLayoutLink
 import com.siansiansu.taigikeyboard.ime.text.layout.CustomLayoutTables
@@ -62,8 +63,8 @@ import com.siansiansu.taigikeyboard.ui.theme.AppStyle
 // Layout tab main screen: shelves of layout cards (shared gallery chrome with the Theme tab) —
 // Custom Layouts (a create card whose menu picks a regular keyboard or a GoodTaigi one and whose dialog
 // names the layout and picks where it shows, then opens LayoutEditorActivity / GoodTaigiEditorActivity; then the user's layouts with an
-// apply / edit / share (regular only) / duplicate / delete menu; a link pasted into the create dialog adds the layout
-// it carries instead), Universal (one key table for both scripts),
+// apply / edit / share / duplicate / delete menu; a link pasted into the create dialog adds the layout
+// it carries instead, whichever kind the dialog is for), Universal (one key table for both scripts),
 // Tâi-lô and Pe̍h-ōe-jī (the layouts whose POJ keys differ, once per script), Phonetic Symbols; each script shelf ends
 // with its GoodTaigi card.
 // A Tâi-lô / Pe̍h-ōe-jī card applies its layout and switches the input mode to that script.
@@ -280,6 +281,11 @@ fun LayoutScreen(
                                                 context.startActivity(GoodTaigiEditorActivity.editIntent(context, layout.id))
                                             },
                                         )
+                                        add(
+                                            GalleryCardAction(L10n.layoutShare) {
+                                                shareLayoutLink(context, CustomLayoutLink.text(layout))
+                                            },
+                                        )
                                         if (canCreateGoodTaigiLayout) {
                                             add(GalleryCardAction(L10n.commonDuplicate) { prefs.duplicateGoodTaigiLayout(layout, stringResolver.commonDuplicateName(layout.name)) })
                                         }
@@ -336,9 +342,12 @@ fun LayoutScreen(
                         },
                     )
                 } else {
-                    // The link's own name and use; the name field is for a new layout only.
-                    val layout = CustomLayoutLink.layout(link, tables)?.let { it.copy(name = it.name.trim().ifEmpty { defaultName }) }
-                    if (layout == null || !prefs.importCustomLayout(layout)) {
+                    // The link says which kind it is, and carries its own name and use; the name field is for a new layout only.
+                    val isImported =
+                        CustomLayoutLink.layout(link, tables)?.let { prefs.importCustomLayout(it.copy(name = it.name.trim().ifEmpty { defaultName })) }
+                            ?: CustomLayoutLink.goodTaigiLayout(link, GridSettings::defaultSlots)?.let { prefs.importGoodTaigiLayout(it.copy(name = it.name.trim().ifEmpty { defaultName })) }
+                            ?: false
+                    if (!isImported) {
                         Toast.makeText(context, stringResolver.resolve(StringKey.COMMON_IMPORT_FAILED), Toast.LENGTH_SHORT).show()
                     }
                 }
@@ -346,17 +355,14 @@ fun LayoutScreen(
             onDismiss = { showCreateDialog = false },
         ) {
             UseMenu(uses = LayoutUse.entries, selected = createUse, onSelect = { createUse = it })
-            // Only a regular layout has a link.
-            if (!createsGoodTaigi) {
-                OutlinedTextField(
-                    value = createLink,
-                    // Longer text never holds a link the reader accepts; the cap keeps saved state small.
-                    onValueChange = { if (it.length <= CustomLayoutLink.MAX_LENGTH) createLink = it },
-                    singleLine = true,
-                    placeholder = { Text(L10n.layoutImportLayout) },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii, autoCorrectEnabled = false),
-                )
-            }
+            OutlinedTextField(
+                value = createLink,
+                // Longer text never holds a link the reader accepts; the cap keeps saved state small.
+                onValueChange = { if (it.length <= CustomLayoutLink.MAX_LENGTH) createLink = it },
+                singleLine = true,
+                placeholder = { Text(L10n.layoutImportLayout) },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii, autoCorrectEnabled = false),
+            )
         }
     }
 }

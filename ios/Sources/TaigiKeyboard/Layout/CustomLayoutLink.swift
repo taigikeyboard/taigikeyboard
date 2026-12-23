@@ -1,11 +1,13 @@
 import Foundation
 
-/// The share text of a custom layout: `taigi-layout:v1.<payload>`, where the payload is the
-/// base64url (unpadded) record JSON the store keeps, without its `id`. Not a web address: the text
-/// alone carries the layout and is pasted into the app. Android `CustomLayoutLink.kt` reads and
-/// writes the same text (`docs/architecture/custom-layouts-roadmap.md` § Sharing).
+/// The share text of a custom layout: `taigi-layout:v1.<payload>`, or `taigi-goodtaigi:v1.<payload>` for a
+/// GoodTaigi one, where the payload is the base64url (unpadded) record JSON the store keeps, without its
+/// `id`. Not a web address: the text alone carries the layout and is pasted into the app. Android
+/// `CustomLayoutLink.kt` reads and writes the same text (`docs/architecture/custom-layouts-roadmap.md` § Sharing).
 enum CustomLayoutLink {
     static let prefix = "taigi-layout:"
+    /// Never one that contains `prefix`: the submission page and older apps would take the link for a regular layout's.
+    static let goodTaigiPrefix = "taigi-goodtaigi:"
     /// Names the payload format; a text with another version is refused, not guessed at.
     static let versionMarker = "v1."
     /// Longest text read for a link; a real layout's link is far shorter.
@@ -13,6 +15,14 @@ enum CustomLayoutLink {
 
     /// The share text that carries `layout`.
     static func text(for layout: CustomLayout) -> String? {
+        text(for: layout, prefix: prefix)
+    }
+
+    static func text(for layout: GoodTaigiCustomLayout) -> String? {
+        text(for: layout, prefix: goodTaigiPrefix)
+    }
+
+    private static func text(for layout: some StoredLayout, prefix: String) -> String? {
         guard let data = try? JSONEncoder().encode(layout),
               var record = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
         else { return nil }
@@ -22,10 +32,25 @@ enum CustomLayoutLink {
     }
 
     /// The layout a pasted text's link carries, under a new id and cleaned (`CustomLayout.imported()`),
-    /// or nil when the text holds no `prefix` + `v1.` link or the record cannot be shown. The link may
-    /// sit inside other text (a chat message); its payload runs to the first character outside the
-    /// base64url alphabet, so a `-` or `_` right after the link spoils it.
+    /// or nil when the text holds no `prefix` + `v1.` link or the record cannot be shown.
     static func layout(from text: String) -> CustomLayout? {
+        guard let layout = record(CustomLayout.self, from: text, prefix: prefix)?.imported(), layout.isValid else { return nil }
+        return layout
+    }
+
+    /// `layout(from:)` for a `goodTaigiPrefix` link (`GoodTaigiCustomLayout.imported()`). Also nil while the
+    /// engine names no default slots, since nothing can check the link's slots then.
+    static func goodTaigiLayout(from text: String) -> GoodTaigiCustomLayout? {
+        guard let layout = record(GoodTaigiCustomLayout.self, from: text, prefix: goodTaigiPrefix),
+              layout.isValid, GoodTaigiSlotBank.hasDefaults
+        else { return nil }
+        return layout.imported()
+    }
+
+    /// The record behind `prefix` + `v1.` in `text`, unchecked. The link may sit inside other text (a chat
+    /// message); its payload runs to the first character outside the base64url alphabet, so a `-` or `_`
+    /// right after the link spoils it.
+    private static func record<Layout: StoredLayout>(_: Layout.Type, from text: String, prefix: String) -> Layout? {
         guard text.utf8.count <= maxLength, let marker = text.range(of: prefix + versionMarker) else { return nil }
         let payload = text[marker.upperBound...].unicodeScalars.prefix { scalar in
             scalar.isASCII && (CharacterSet.alphanumerics.contains(scalar) || scalar == "-" || scalar == "_")
@@ -35,8 +60,7 @@ enum CustomLayoutLink {
         // uncatchable exception (a `-1e999` field reads as -inf, which JSONSerialization refuses to write).
         let decoder = JSONDecoder()
         decoder.userInfo[CustomLayout.newIdUserInfoKey] = UUID()
-        guard let layout = try? decoder.decode(CustomLayout.self, from: data).imported(), layout.isValid else { return nil }
-        return layout
+        return try? decoder.decode(Layout.self, from: data)
     }
 
     private static func base64URL(_ data: Data) -> String {

@@ -118,6 +118,20 @@ final class GoodTaigiCustomLayoutTests: XCTestCase {
         XCTAssertTrue(defaults.bool(forKey: "goodTaigi"))
     }
 
+    func testImport_addsAtTheEndWithoutSelecting_andStopsAtTheCap() {
+        let selected = layout()
+        XCTAssertTrue(settings.saveGoodTaigiLayout(selected))
+        for count in 2 ... UserLayoutStore<GoodTaigiCustomLayout>.maxLayouts {
+            let imported = layout(.tps)
+            XCTAssertTrue(settings.importGoodTaigiLayout(imported))
+            XCTAssertEqual(settings.loadGoodTaigiLayouts().count, count)
+            XCTAssertEqual(settings.loadGoodTaigiLayouts().last, imported)
+        }
+        XCTAssertFalse(settings.importGoodTaigiLayout(layout()))
+        XCTAssertEqual(settings.inputMode, .tl)
+        XCTAssertEqual(settings.goodTaigiLayout(for: .tl), selected)
+    }
+
     func testRomanizationAndTpsKeepTheirOwnSelection() {
         let romanization = layout()
         let tps = layout(.tps)
