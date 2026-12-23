@@ -26,10 +26,14 @@ extension ActionHandler {
             // Auto-space only on the FINAL commit, as the engine judged what the
             // pick wrote (romanization, no trailing `-`, §23); a nail keeps
             // composing and a stale / rejected pick wrote nothing.
-            let outcome = composingManager.commitContinuous(pick)
-            if case let .finalized(earnsAutoSpace, _) = outcome {
+            let hostCursor = hostText.cursorContext(caretMatchesArm: compositionCaretMatchesArm)
+            let outcome = composingManager.commitContinuous(pick, hostCursor: hostCursor)
+            if case let .finalized(_, _, _, appendsTrailingSpace, nextArm) = outcome {
                 requestSwallowPrecedingSpaceIfNeeded(for: outcome)
-                appendAutoSpace(ifEarned: earnsAutoSpace && isCandidateSpacingOn)
+                if appendsTrailingSpace {
+                    hostText.insert(" ")
+                }
+                applyEngineArm(nextArm, fromMarkedCommit: true)
             }
             return
         }
@@ -46,30 +50,36 @@ extension ActionHandler {
         // the pick — the strip / overlay may have rewritten `text` (the swap,
         // the TPS rendering), so the pick is read off the metadata.
         let pick = Self.predictionPick(for: suggestion)
-        guard let commit = composingManager.commitPrediction(pick) else {
+        let proxy = controllerContext.textDocumentProxy
+        let preBefore = proxy.documentContextBeforeInput ?? ""
+        let preAfter = proxy.documentContextAfterInput
+        let caretMatches = wasEngineSpaceArmedAtEventStart
+            && !hostText.hasMarkedText
+            && hostText.matchesArmedCaretAnchor()
+        let hostCursor = hostText.cursorContext(caretMatchesArm: caretMatches)
+        guard let commit = composingManager.commitPrediction(pick, hostCursor: hostCursor) else {
             logger.debug(
                 "[SELECT] prediction ignored by the engine; dropping tap. "
                     + "additionalInfo=\(suggestion.additionalInfo.description)",
             )
             return
         }
-        if commit.swallowsPrecedingAutoSpace, isAutoSpaceSwapArmed, !hostText.hasMarkedText {
-            let proxy = controllerContext.textDocumentProxy
-            let hasSelection = !(proxy.selectedText ?? "").isEmpty
-            let textBeforeCaret = hasSelection ? nil : proxy.documentContextBeforeInput
-            if Self.shouldSwallowPredictionSpace(
-                swallowsPrecedingAutoSpace: true,
-                isAutoSpaceSwapArmed: true,
-                hasMarkedText: false,
-                hasSelection: hasSelection,
-                textBeforeCaret: textBeforeCaret,
-            ) {
-                hostText.deleteBackward()
-            }
+        if commit.swallowsPrecedingAutoSpace {
+            hostText.deleteBackward()
         }
-        hostText.insert(commit.text)
-        logger.debug("[SELECT] prediction script=\(pick.script) textToCommit='\(commit.text)'")
-        appendAutoSpace(ifEarned: commit.earnsAutoSpace && isCandidateSpacingOn)
+        let written = (commit.prependsLeadingSpace ? " " : "")
+            + commit.text
+            + (commit.appendsTrailingSpace ? " " : "")
+        hostText.insert(written)
+        logger.debug("[SELECT] prediction script=\(pick.script) textToCommit='\(written)'")
+        let baseBefore = commit.swallowsPrecedingAutoSpace ? String(preBefore.dropLast()) : preBefore
+        applyEngineArm(
+            commit.nextArm,
+            fromMarkedCommit: false,
+            preBefore: baseBefore,
+            written: written,
+            after: preAfter,
+        )
 
         // NextWord learns the reading as sent, so it gets the canonical TL,
         // never the rendered `roman` (POJ in POJ mode; a POJ → TL fold would
@@ -176,7 +186,7 @@ extension ActionHandler {
     /// composition already spaces them (`INVARIANT_BRACKETS_SPACE_CANDIDATE_COMMITS`,
     /// roadmap D2). Also gates the swap of that space. Not for the Return
     /// commit (`handleReturnAction`) and the English-word pick
-    /// (`appendAutoSpaceIfEarned`), which are not bracket units.
+    /// (`ActionHandler.handle(_:)` English-mode branch), which are not bracket units.
     // CROSS-PLATFORM INVARIANT — mirrors android/.../candidates/CandidateClickHandler.kt
     // `spacesCandidateCommits`. Drift causes silent divergence (one platform gluing
     // bracket units).
@@ -208,25 +218,19 @@ extension ActionHandler {
         !isEnglishMode && syllableSeparator != .space
     }
 
-    /// The English-word pick's auto space (`shouldAppendAutoSpace`).
-    func appendAutoSpaceIfEarned(documentText: String) {
-        appendAutoSpace(ifEarned: Self.shouldAppendAutoSpace(
-            isAutoSpaceEnabled: settings.isAutoSpaceEnabled,
-            documentText: documentText,
-        ))
-    }
-
-    /// Inserts the trailing auto space when this commit earned it, and arms
-    /// the punctuation swap on it — the ONE insertion site, so the space and
-    /// the knowledge that it is ours can never come apart. `isEarned` is the
-    /// whole verdict, the live setting included.
-    ///
-    /// A commit that earns nothing arms nothing: the event already consumed
-    /// the previous arm (`performInputEvent`), so the next punctuation key sees
-    /// no space of ours to swap.
-    func appendAutoSpace(ifEarned isEarned: Bool) {
-        guard isEarned else { return }
-        hostText.insert(" ")
-        armAutoSpaceSwap()
+    /// True when `charAfter` is horizontal whitespace (including `\u{00A0}` NBSP
+    /// and `\u{3000}` ideographic space) or attaching punctuation (D10 best-effort
+    /// 1-char look-ahead). Mirrors `engine/composing/src/auto_space.rs::char_after_suppresses_trailing`
+    /// for mobile English mode (D13).
+    // CROSS-PLATFORM INVARIANT — mirrors android/.../composing/HostCursorProbe.kt charAfterSuppressesTrailingSpace.
+    static func charAfterSuppressesTrailingSpace(_ charAfter: String) -> Bool {
+        guard let first = charAfter.unicodeScalars.first else { return false }
+        let isLineBreak = first == "\n" || first == "\r"
+            || first == "\u{000B}" || first == "\u{000C}"
+            || first == "\u{0085}" || first == "\u{2028}" || first == "\u{2029}"
+        if first.properties.isWhitespace, !isLineBreak {
+            return true
+        }
+        return RustEngineBridge.isAttachingPunctuation(charAfter)
     }
 }

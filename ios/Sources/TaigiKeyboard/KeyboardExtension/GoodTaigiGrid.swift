@@ -655,7 +655,7 @@ struct GoodTaigiGrid: View {
             } else {
                 undo()
             }
-        case "direct": handler.performInputEvent { handler.commitCompositionWithLeadingHyphenSwallow() }
+        case "direct": handler.performInputEvent { handler.commitCompositionWithoutTrailingSpace() }
         case "translate": parent.onTranslateToggle()
         case "space": handler.handle(.space)
         case "cursor":
@@ -688,6 +688,7 @@ struct GoodTaigiGrid: View {
                 handler.performInputEvent {
                     handler.commitCompositionWithLeadingHyphenSwallow()
                     handler.hostText.insert(r.literal)
+                    handler.recordExternalCommitAfterComposition(r.literal)
                     // As after Space: the word is learned, but no next-word row follows.
                     handler.nextWordController.clearDisplay()
                 }

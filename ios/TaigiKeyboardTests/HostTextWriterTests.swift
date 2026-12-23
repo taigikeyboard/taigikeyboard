@@ -343,6 +343,72 @@ final class HostTextWriterTests: XCTestCase {
             .insert("--ah"),
         ])
     }
+
+    // MARK: - HostCursorContext and armed caret anchor (auto-space revamp D6, D10)
+
+    func testMakeCursorContext_preservesSupplementaryHanjiAndCombiningMarks() {
+        // Supplementary-plane Hanji U+2334D ("𣍐") and decomposed POJ ("o\u{0358}") stay intact.
+        let hanji = HostTextWriter.makeCursorContext(
+            hasSelection: false,
+            before: "我𣍐",
+            after: "。rest",
+            caretMatchesArm: true,
+        )
+        XCTAssertEqual(
+            hanji,
+            .available(caretMatchesArm: true, charBefore: "𣍐", charAfter: "。", canDeleteSurrounding: true),
+        )
+
+        let combining = HostTextWriter.makeCursorContext(
+            hasSelection: false,
+            before: "to\u{0358}",
+            after: "\u{00A0}x",
+            caretMatchesArm: false,
+        )
+        XCTAssertEqual(
+            combining,
+            .available(caretMatchesArm: false, charBefore: "o\u{0358}", charAfter: "\u{00A0}", canDeleteSurrounding: true),
+        )
+
+        let selected = HostTextWriter.makeCursorContext(
+            hasSelection: true,
+            before: "guá ",
+            after: "",
+            caretMatchesArm: true,
+        )
+        XCTAssertEqual(selected, .unavailable)
+    }
+
+    func testCursorContext_whileMarkedTextActive_usesPreMarkedBeforeText() {
+        proxy.textBeforeCaret = "我 "
+        proxy.textAfterCaret = ", rest"
+        writer.update("gua")
+        // UIKit includes marked text in `documentContextBeforeInput` while composing.
+        proxy.textBeforeCaret = "我 gua"
+
+        XCTAssertEqual(
+            writer.cursorContext(caretMatchesArm: true),
+            .available(caretMatchesArm: true, charBefore: " ", charAfter: ",", canDeleteSurrounding: true),
+        )
+    }
+
+    func testMatchesArmedCaretAnchor_detectsTouchCaretMoveAndSelection() {
+        proxy.textBeforeCaret = "guá "
+        proxy.textAfterCaret = ""
+        writer.snapshotArmedCaretAnchor(preWriteBefore: "guá", writtenText: " ", after: "")
+        XCTAssertTrue(writer.matchesArmedCaretAnchor())
+
+        // Touch-caret move to earlier in field.
+        proxy.textBeforeCaret = "gu"
+        proxy.textAfterCaret = "á "
+        XCTAssertFalse(writer.matchesArmedCaretAnchor())
+
+        // Back at armed offset, non-collapsed selection fails.
+        proxy.textBeforeCaret = "guá "
+        proxy.textAfterCaret = ""
+        proxy.selectedTextOverride = " "
+        XCTAssertFalse(writer.matchesArmedCaretAnchor())
+    }
 }
 
 final class RecordingTextDocumentProxy: NSObject, UITextDocumentProxy {

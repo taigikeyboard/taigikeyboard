@@ -305,6 +305,19 @@ class KeyboardViewController: KeyboardInputViewController, ComposingDelegate {
         if actionHandler?.hostText.isEchoOfOwnCommit() == true {
             return
         }
+        // Disarm auto-space on external edits or touch-caret moves (auto-space revamp §iOS).
+        // Skip during our own writes, deferred Turn-2 swallow, active composing, or when the
+        // live caret still matches the last armed anchor.
+        if let handler = actionHandler,
+           handler.hasAnyAutoSpaceArm,
+           !handler.composingManager.selfCommitInProgress,
+           !handler.hostText.isInEvent,
+           !handler.hostText.hasDeferredWrite,
+           !handler.composingManager.isComposing,
+           !handler.hostText.matchesArmedCaretAnchor()
+        {
+            handler.disarmAutoSpace()
+        }
         super.textDidChange(textInput)
         actionHandler?.nextWordController.resetAndClearUI()
     }

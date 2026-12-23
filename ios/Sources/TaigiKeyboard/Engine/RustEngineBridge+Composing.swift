@@ -145,6 +145,82 @@ public extension RustEngineBridge {
         }
     }
 
+    /// Host cursor snapshot sent with commit / idle auto-space ops (auto-space revamp D9–D10).
+    struct HostCursorContext: Equatable {
+        public enum Availability: Equatable {
+            case available
+            case unavailable
+        }
+
+        public let availability: Availability
+        public let caretMatchesArm: Bool
+        public let charBefore: String
+        public let charAfter: String
+        public let canDeleteSurrounding: Bool
+
+        public static let unavailable = HostCursorContext(
+            availability: .unavailable,
+            caretMatchesArm: false,
+            charBefore: "",
+            charAfter: "",
+            canDeleteSurrounding: false,
+        )
+
+        public static func available(
+            caretMatchesArm: Bool,
+            charBefore: String,
+            charAfter: String,
+            canDeleteSurrounding: Bool = true,
+        ) -> HostCursorContext {
+            HostCursorContext(
+                availability: .available,
+                caretMatchesArm: caretMatchesArm,
+                charBefore: charBefore,
+                charAfter: charAfter,
+                canDeleteSurrounding: canDeleteSurrounding,
+            )
+        }
+
+        var proto: Taigi_Engine_HostCursorContext {
+            var p = Taigi_Engine_HostCursorContext()
+            p.availability = (availability == .available) ? .hostContextAvailable : .hostContextUnavailable
+            p.caretMatchesArm = caretMatchesArm
+            p.charBefore = charBefore
+            p.charAfter = charAfter
+            p.canDeleteSurrounding = canDeleteSurrounding
+            return p
+        }
+    }
+
+    /// Verdict returned by `composingResolveIdleKey` (op 47).
+    struct IdleAutoSpaceResolution: Equatable {
+        public let action: Taigi_Engine_IdleAutoSpaceAction
+        public let replacementText: String
+        public let nextArm: Taigi_Engine_AutoSpaceArmKind
+
+        public static let none = IdleAutoSpaceResolution(
+            action: .idleAutoSpaceNone,
+            replacementText: "",
+            nextArm: .autoSpaceArmNone,
+        )
+
+        init(
+            action: Taigi_Engine_IdleAutoSpaceAction,
+            replacementText: String,
+            nextArm: Taigi_Engine_AutoSpaceArmKind,
+        ) {
+            self.action = action
+            self.replacementText = replacementText
+            self.nextArm = nextArm
+        }
+
+        init(_ proto: Taigi_Engine_IdleAutoSpaceResolution) {
+            action = proto.action
+            replacementText = proto.replacementText
+            nextArm = proto.nextArm
+        }
+    }
+
     /// What a continuous pick or an Enter commit (`CommitRaw`, which never
     /// nails) did, as the engine answered it
     /// (`ComposingResponse.commit`) — never read off the composing mirror: a
@@ -160,10 +236,16 @@ public extension RustEngineBridge {
         case nailed
         /// The whole composition was written and the engine is Idle.
         /// `earnsAutoSpace` is the engine's §23 verdict on what the pick wrote;
-        /// `swallowsPrecedingAutoSpace` reports whether committing a
-        /// leading-hyphen composition should swallow an armed preceding auto-space;
-        /// the live spacing gate is the caller's.
-        case finalized(earnsAutoSpace: Bool, swallowsPrecedingAutoSpace: Bool)
+        /// `swallowsPrecedingAutoSpace` / `prependsLeadingSpace` /
+        /// `appendsTrailingSpace` / `nextArm` are the auto-space revamp verdicts
+        /// (`CommitResolution` tags 7–10).
+        case finalized(
+            earnsAutoSpace: Bool,
+            swallowsPrecedingAutoSpace: Bool,
+            prependsLeadingSpace: Bool,
+            appendsTrailingSpace: Bool,
+            nextArm: Taigi_Engine_AutoSpaceArmKind,
+        )
 
         // CROSS-PLATFORM INVARIANT — mirrors desktop-core `CandidateCommitOutcome::from_resolution`
         // and android `RustEngineBridge.ContinuousCommitOutcome.from`.
@@ -174,6 +256,9 @@ public extension RustEngineBridge {
                 self = .finalized(
                     earnsAutoSpace: resolution.earnsAutoSpace,
                     swallowsPrecedingAutoSpace: resolution.swallowsPrecedingAutoSpace,
+                    prependsLeadingSpace: resolution.prependsLeadingSpace,
+                    appendsTrailingSpace: resolution.appendsTrailingSpace,
+                    nextArm: resolution.nextArm,
                 )
             // UNSPECIFIED: an answer without a resolution changed nothing this
             // side can tell.
@@ -228,15 +313,24 @@ public extension RustEngineBridge {
         public let text: String
         public let earnsAutoSpace: Bool
         public let swallowsPrecedingAutoSpace: Bool
+        public let prependsLeadingSpace: Bool
+        public let appendsTrailingSpace: Bool
+        public let nextArm: Taigi_Engine_AutoSpaceArmKind
 
         public init(
             text: String,
             earnsAutoSpace: Bool,
             swallowsPrecedingAutoSpace: Bool = false,
+            prependsLeadingSpace: Bool = false,
+            appendsTrailingSpace: Bool = false,
+            nextArm: Taigi_Engine_AutoSpaceArmKind = .autoSpaceArmNone,
         ) {
             self.text = text
             self.earnsAutoSpace = earnsAutoSpace
             self.swallowsPrecedingAutoSpace = swallowsPrecedingAutoSpace
+            self.prependsLeadingSpace = prependsLeadingSpace
+            self.appendsTrailingSpace = appendsTrailingSpace
+            self.nextArm = nextArm
         }
     }
 
@@ -405,6 +499,7 @@ public extension RustEngineBridge {
         settings: EngineSettings,
         generation: UInt64,
         nextWordContext: Taigi_Engine_NextWordContext? = nil,
+        hostCursor: HostCursorContext? = nil,
     ) -> ContinuousCommitResult {
         guard let payload = composingProtoRoundtrip(
             method: .commitRaw(Taigi_Engine_CommitRaw()),
@@ -412,6 +507,7 @@ public extension RustEngineBridge {
             generation: generation,
             nextWordContext: nextWordContext,
             config: continuousAppConfig(settings),
+            hostCursor: hostCursor,
         ) else {
             return .failed
         }
@@ -503,6 +599,7 @@ public extension RustEngineBridge {
         settings: EngineSettings,
         generation: UInt64,
         nextWordContext: Taigi_Engine_NextWordContext? = nil,
+        hostCursor: HostCursorContext? = nil,
     ) -> ContinuousCommitResult {
         guard let payload = composingProtoRoundtrip(
             method: .commitContinuous(pick.request),
@@ -510,6 +607,7 @@ public extension RustEngineBridge {
             generation: generation,
             nextWordContext: nextWordContext,
             config: continuousAppConfig(settings),
+            hostCursor: hostCursor,
         ) else {
             return .failed
         }
@@ -529,19 +627,84 @@ public extension RustEngineBridge {
         _ pick: PredictionPick,
         settings: EngineSettings,
         generation: UInt64,
+        hostCursor: HostCursorContext? = nil,
     ) -> PredictionCommit? {
         guard let payload = composingProtoRoundtrip(
             method: .commitPrediction(pick.request),
             op: "composingCommitPrediction",
             generation: generation,
             config: continuousAppConfig(settings),
-        ), case let .finalized(earnsAutoSpace, swallowsPrecedingAutoSpace) = ContinuousCommitOutcome(payload.commit) else {
+            hostCursor: hostCursor,
+        ), case let .finalized(
+            earnsAutoSpace,
+            swallowsPrecedingAutoSpace,
+            prependsLeadingSpace,
+            appendsTrailingSpace,
+            nextArm,
+        ) = ContinuousCommitOutcome(payload.commit) else {
             return nil
         }
         return PredictionCommit(
             text: payload.commit.documentText,
             earnsAutoSpace: earnsAutoSpace,
             swallowsPrecedingAutoSpace: swallowsPrecedingAutoSpace,
+            prependsLeadingSpace: prependsLeadingSpace,
+            appendsTrailingSpace: appendsTrailingSpace,
+            nextArm: nextArm,
+        )
+    }
+
+    // MARK: Auto-space idle ops (tags 47–49; auto-space revamp D9–D10, D13)
+
+    /// Resolve an idle key (attaching punctuation, bare Space, or external/English text)
+    /// against the engine's `idle_arm` and `hostCursor`.
+    internal static func composingResolveIdleKey(
+        text: String,
+        isBareSpace: Bool,
+        isExternalText: Bool,
+        settings: EngineSettings,
+        generation: UInt64,
+        hostCursor: HostCursorContext? = nil,
+    ) -> IdleAutoSpaceResolution {
+        var req = Taigi_Engine_ResolveIdleKey()
+        req.text = text
+        req.isBareSpace = isBareSpace
+        req.isExternalText = isExternalText
+        guard let payload = composingProtoRoundtrip(
+            method: .resolveIdleKey(req),
+            op: "composingResolveIdleKey",
+            generation: generation,
+            config: continuousAppConfig(settings),
+            hostCursor: hostCursor,
+        ), payload.hasIdleAutoSpace else {
+            return .none
+        }
+        return IdleAutoSpaceResolution(payload.idleAutoSpace)
+    }
+
+    /// Clear both `idle_arm` and `composing_arm` inside the engine (caret jump, focus loss, reset, TPS).
+    internal static func composingDisarmAutoSpace(generation: UInt64) {
+        _ = composingProtoRoundtrip(
+            method: .disarmAutoSpace(Taigi_Engine_DisarmAutoSpace()),
+            op: "composingDisarmAutoSpace",
+            generation: generation,
+            config: nil,
+        )
+    }
+
+    /// Record an external commit so engine `idle_arm` reflects its trailing script.
+    internal static func composingRecordExternalCommit(
+        _ text: String,
+        settings: EngineSettings,
+        generation: UInt64,
+    ) {
+        var req = Taigi_Engine_RecordExternalCommit()
+        req.text = text
+        _ = composingProtoRoundtrip(
+            method: .recordExternalCommit(req),
+            op: "composingRecordExternalCommit",
+            generation: generation,
+            config: continuousAppConfig(settings),
         )
     }
 
@@ -603,12 +766,16 @@ public extension RustEngineBridge {
         generation: UInt64,
         nextWordContext: Taigi_Engine_NextWordContext? = nil,
         config: Taigi_Engine_AppConfig?,
+        hostCursor: HostCursorContext? = nil,
     ) -> Taigi_Engine_ComposingResponse? {
         let logger = LoggerFactory.make(category: "RustEngineBridge")
         var composing = Taigi_Engine_ComposingRequest()
         composing.method = method
         if let nextWordContext {
             composing.nextWordContext = nextWordContext
+        }
+        if let hostCursor {
+            composing.hostCursor = hostCursor.proto
         }
 
         var request = Taigi_Engine_Request()

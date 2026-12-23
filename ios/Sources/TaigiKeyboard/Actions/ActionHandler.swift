@@ -34,30 +34,31 @@ public class ActionHandler: StandardKeyboardActionHandler {
         },
     )
 
-    /// Set when this handler has just written an auto space, so the space now
-    /// in front of the caret is known to be OURS — the question the
-    /// punctuation swap and first-idle-Space swallow have to answer before
-    /// deleting or absorbing anything (`isAutoSpaceSwapArmed`).
-    ///
-    /// Provenance, not a mode: the space was written for a commit that has
-    /// already happened, so neither a display mode changed since then nor
-    /// "the output mode would space a word like that" may authorize eating a
-    /// space the USER typed. Mirrors the desktop's `armedAutoSpaceCaret`,
-    /// minus the caret verification iOS has no client query for.
-    private var isAutoSpaceArmed = false
+    /// Tracks engine `idle_arm` space state (`RomanSpace` / `BracketSpace`)
+    /// so idle keys only call `ResolveIdleKey` when armed (roadmap D9).
+    var engineSpaceArmed = false
 
-    /// Set when an idle armed auto-space opened a composition, so committing
-    /// that composition with a leading hyphen can swallow the preceding space
-    /// even across multiple composing keystrokes and partial nails (§23).
-    private var isCompositionAutoSpaceArmed = false
+    /// Tracks engine `idle_arm == BareHanji` for `defer` disarming.
+    var engineBareHanjiArmed = false
 
-    /// The arm as it stood when the current event began. Every event consumes
-    /// the arm before dispatching (`performInputEvent`), so a keystroke that
-    /// writes anything else to the document leaves nothing for the next
-    /// punctuation key to swap with — exactly the desktop's rule that the arm
-    /// is taken before any early return and only the auto-space paths put it
-    /// back.
-    private var wasAutoSpaceArmedAtEventStart = false
+    /// Tracks an auto-space written by an English-mode suggestion pick or
+    /// punctuation swap (D13); `engine/composing` has no `RecordExternalCommit`
+    /// arming `RomanSpace`.
+    var englishAutoSpaceArmed = false
+
+    /// True when any idle auto-space or bare-Hanji provenance arm is live.
+    var hasAnyAutoSpaceArm: Bool {
+        engineSpaceArmed || engineBareHanjiArmed || englishAutoSpaceArmed
+    }
+
+    /// Whether the active composition inherited an armed auto-space whose
+    /// caret anchor matched the host document when composing began.
+    var compositionCaretMatchesArm = false
+
+    /// Event-start snapshots consumed in `performInputEvent`.
+    var wasEngineSpaceArmedAtEventStart = false
+    var wasEnglishAutoSpaceArmedAtEventStart = false
+    var didUpdateEngineAutoSpaceInEvent = false
 
     /// Uptime of the plain space the previous event wrote, or nil. Event-scoped
     /// like the arm: any other key or candidate tap in between clears it, so
@@ -82,17 +83,29 @@ public class ActionHandler: StandardKeyboardActionHandler {
             body()
             return
         }
-        wasAutoSpaceArmedAtEventStart = isAutoSpaceArmed
-        isAutoSpaceArmed = false
+        wasEngineSpaceArmedAtEventStart = engineSpaceArmed
+        engineSpaceArmed = false
+        wasEnglishAutoSpaceArmedAtEventStart = englishAutoSpaceArmed
+        englishAutoSpaceArmed = false
+        didUpdateEngineAutoSpaceInEvent = false
         let wasComposingAtEventStart = composingManager.isComposing
         plainSpaceUptimeAtEventStart = plainSpaceUptime
         plainSpaceUptime = nil
         hostText.beginEvent()
         defer {
             if !composingManager.isComposing {
-                isCompositionAutoSpaceArmed = false
+                compositionCaretMatchesArm = false
+                if wasEngineSpaceArmedAtEventStart || engineBareHanjiArmed,
+                   !engineSpaceArmed,
+                   !didUpdateEngineAutoSpaceInEvent
+                {
+                    composingManager.disarmAutoSpace()
+                    engineBareHanjiArmed = false
+                    hostText.clearArmedCaretAnchor()
+                }
             } else if !wasComposingAtEventStart {
-                isCompositionAutoSpaceArmed = wasAutoSpaceArmedAtEventStart
+                compositionCaretMatchesArm =
+                    wasEngineSpaceArmedAtEventStart && hostText.matchesArmedCaretAnchor()
             }
             // The held commit is the IME's own write: keep `textWillChange`
             // from reading it as a field switch, as the engine call did.
@@ -104,73 +117,145 @@ public class ActionHandler: StandardKeyboardActionHandler {
     /// Emoji and symbol-panel picks: commit any live preedit together with
     /// the picked text (`INVARIANT_composing_external_insert_commits_preedit_atomically`).
     func insertExternalText(_ text: String) {
-        performInputEvent { composingManager.commitPreeditThenInsertExternal(text) }
+        performInputEvent {
+            composingManager.commitPreeditThenInsertExternal(text)
+            didUpdateEngineAutoSpaceInEvent = true
+            engineSpaceArmed = false
+            engineBareHanjiArmed = false
+            hostText.clearArmedCaretAnchor()
+        }
     }
 
-    /// Re-arms after this handler has written a space the next attaching
-    /// punctuation may swap with — the auto space itself, and the swap's own
-    /// re-inserted space so `?!` chains keep swapping.
-    func armAutoSpaceSwap() {
-        isAutoSpaceArmed = true
+    /// Applies the engine's returned `AutoSpaceArmKind` and updates the host caret anchor.
+    func applyEngineArm(
+        _ nextArm: Taigi_Engine_AutoSpaceArmKind,
+        fromMarkedCommit: Bool,
+        preBefore: String? = nil,
+        written: String = "",
+        after: String? = nil,
+    ) {
+        didUpdateEngineAutoSpaceInEvent = true
+        switch nextArm {
+        case .autoSpaceArmRomanSpace, .autoSpaceArmBracketSpace:
+            engineSpaceArmed = true
+            engineBareHanjiArmed = false
+            if fromMarkedCommit {
+                hostText.armCaretAnchorOnEndEvent()
+            } else {
+                hostText.snapshotArmedCaretAnchor(
+                    preWriteBefore: preBefore ?? "",
+                    writtenText: written,
+                    after: after,
+                )
+            }
+        case .autoSpaceArmBareHanji:
+            engineSpaceArmed = false
+            engineBareHanjiArmed = true
+            if fromMarkedCommit {
+                hostText.armCaretAnchorOnEndEvent()
+            } else {
+                hostText.snapshotArmedCaretAnchor(
+                    preWriteBefore: preBefore ?? "",
+                    writtenText: written,
+                    after: after,
+                )
+            }
+        case .autoSpaceArmNone, .UNRECOGNIZED:
+            engineSpaceArmed = false
+            engineBareHanjiArmed = false
+            hostText.clearArmedCaretAnchor()
+        }
+    }
+
+    /// Clears all host arms and disarms the engine's 2-slot provenance FSM.
+    func disarmAutoSpace() {
+        engineSpaceArmed = false
+        engineBareHanjiArmed = false
+        englishAutoSpaceArmed = false
+        compositionCaretMatchesArm = false
+        hostText.clearArmedCaretAnchor()
+        composingManager.disarmAutoSpace()
+    }
+
+    /// Syncs the engine after committing a composition followed by a literal (e.g. GoodTaigi shortcut).
+    func recordExternalCommitAfterComposition(_ text: String) {
+        composingManager.recordExternalCommit(text)
+        didUpdateEngineAutoSpaceInEvent = true
+        engineSpaceArmed = false
+        engineBareHanjiArmed = false
+        hostText.clearArmedCaretAnchor()
     }
 
     /// Hands the arm this event consumed on to the next, for a key that writes
     /// nothing (`keepsAutoSpaceArm`): `Tâi-gí ` + 123 + `…` → `Tâi-gí…`.
     /// CROSS-PLATFORM INVARIANT — mirrors Android `TaigiKeyboard.retainAutoSpaceArm`.
     func retainAutoSpaceArm() {
-        isAutoSpaceArmed = wasAutoSpaceArmedAtEventStart
+        engineSpaceArmed = wasEngineSpaceArmedAtEventStart
+        englishAutoSpaceArmed = wasEnglishAutoSpaceArmedAtEventStart
+        didUpdateEngineAutoSpaceInEvent = true
     }
 
     /// True when the space in front of the caret is one this handler wrote and
-    /// a setting that spaces candidate commits is still on (`isCandidateSpacingOn`),
-    /// enabling attaching-punctuation swaps and first-idle-Space swallowing. The
-    /// settings are read live so switching them off stops both; the provenance
-    /// is the consumed arm.
-    /// The stored flag is read first: it is false for almost every keystroke,
-    /// which keeps the App-Group defaults read off the common path.
+    /// a setting that spaces candidate commits is still on (`isCandidateSpacingOn`).
     var isAutoSpaceSwapArmed: Bool {
-        wasAutoSpaceArmedAtEventStart && isCandidateSpacingOn
+        (wasEngineSpaceArmedAtEventStart || wasEnglishAutoSpaceArmedAtEventStart) && isCandidateSpacingOn
     }
 
-    /// True when an active composition inherited an armed auto space from the
-    /// preceding idle state and a candidate-spacing setting is still live.
+    /// True when an active composition inherited an armed auto space whose host caret matched.
     var isCompositionAutoSpaceSwallowArmed: Bool {
-        isCompositionAutoSpaceArmed && isCandidateSpacingOn
+        compositionCaretMatchesArm && isCandidateSpacingOn
     }
 
-    /// Clears the composition-scoped auto-space arm (used when resetting or
-    /// switching modes outside `performInputEvent`).
+    /// Clears the composition-scoped auto-space arm.
     func clearCompositionAutoSpaceArm() {
-        isCompositionAutoSpaceArmed = false
+        compositionCaretMatchesArm = false
     }
 
-    /// Requests a pre-commit space swallow on `hostText` when a finalizing
-    /// commit reported `swallowsPrecedingAutoSpace` and the composition arm is live.
+    /// Requests a pre-commit space swallow on `hostText` when the engine verdict approved it.
     func requestSwallowPrecedingSpaceIfNeeded(for outcome: RustEngineBridge.ContinuousCommitOutcome) {
-        if case let .finalized(_, swallowsPrecedingAutoSpace) = outcome,
-           swallowsPrecedingAutoSpace,
-           isCompositionAutoSpaceSwallowArmed
+        if case let .finalized(_, swallowsPrecedingAutoSpace, _, _, _) = outcome,
+           swallowsPrecedingAutoSpace
         {
             hostText.requestSwallowPrecedingSpace()
         }
     }
 
-    /// Commits the composition via `composingManager` and requests a preceding
-    /// auto-space swallow when the engine verdict and live arm agree.
+    /// Commits the composition via `composingManager` with the current host cursor context
+    /// and requests a preceding auto-space swallow when the engine verdict approves it.
     @discardableResult
     func commitCompositionWithLeadingHyphenSwallow() -> RustEngineBridge.ContinuousCommitOutcome {
-        let outcome = composingManager.commitComposition()
+        let hostCursor = hostText.cursorContext(caretMatchesArm: compositionCaretMatchesArm)
+        let outcome = composingManager.commitComposition(hostCursor: hostCursor)
         requestSwallowPrecedingSpaceIfNeeded(for: outcome)
+        return outcome
+    }
+
+    /// Commits the composition for a caller that writes NO trailing auto-space (e.g. action Return,
+    /// Space-flick mode switch, GoodTaigi "direct"), keeping the engine's `idle_arm` in sync.
+    @discardableResult
+    func commitCompositionWithoutTrailingSpace() -> RustEngineBridge.ContinuousCommitOutcome {
+        let outcome = commitCompositionWithLeadingHyphenSwallow()
+        if case let .finalized(_, _, _, appendsTrailingSpace, nextArm) = outcome {
+            if appendsTrailingSpace {
+                composingManager.disarmAutoSpace()
+                applyEngineArm(.autoSpaceArmNone, fromMarkedCommit: true)
+            } else {
+                applyEngineArm(nextArm, fromMarkedCommit: true)
+            }
+        }
         return outcome
     }
 
     /// Forgets any armed space and plain-space mark — a new field's document is not ours to rewrite.
     // CROSS-PLATFORM INVARIANT — mirrors Android TaigiKeyboard.clearSpaceMarks.
     func clearSpaceMarks() {
-        isAutoSpaceArmed = false
-        isCompositionAutoSpaceArmed = false
+        engineSpaceArmed = false
+        engineBareHanjiArmed = false
+        englishAutoSpaceArmed = false
+        compositionCaretMatchesArm = false
         plainSpaceUptime = nil
         hostText.cancelDeferredWrite()
+        composingManager.disarmAutoSpace()
     }
 
     /// Marks this event as a plain space press — either writing a literal space
@@ -232,6 +317,7 @@ public class ActionHandler: StandardKeyboardActionHandler {
             // the spacebar). Whether KK still keeps equivalent private state is unknowable
             // (binary-only); drag-end behavior must be re-verified on device after any KK
             // upgrade.
+            disarmAutoSpace()
             super.handle(gesture, on: action)
             return
         }
@@ -248,6 +334,7 @@ public class ActionHandler: StandardKeyboardActionHandler {
                 return
             }
 
+            disarmAutoSpace()
             super.handle(gesture, on: action)
             return
         }
@@ -318,7 +405,7 @@ public class ActionHandler: StandardKeyboardActionHandler {
     func commitCompositionForSpaceFlick() {
         guard composingManager.isComposing else { return }
         performInputEvent {
-            commitCompositionWithLeadingHyphenSwallow()
+            commitCompositionWithoutTrailingSpace()
             // As after a Space commit: the switch leaves Taigi, so no next-word row follows.
             nextWordController.clearDisplay()
         }
@@ -378,8 +465,55 @@ public class ActionHandler: StandardKeyboardActionHandler {
         // CandidateClickHandler.handleEnglishCandidateClick.
         if settings.inputMode == .english {
             performInputEvent {
-                Self.writeEnglishPick(suggestion.text, to: controllerContext.textDocumentProxy)
-                appendAutoSpaceIfEarned(documentText: suggestion.text)
+                let proxy = controllerContext.textDocumentProxy
+                let docBefore = proxy.documentContextBeforeInput ?? ""
+                let docAfter = proxy.documentContextAfterInput
+                let hasSelection = !(proxy.selectedText ?? "").isEmpty
+                let currentWord = proxy.currentWordPreCursorPart ?? ""
+                let prefixBeforeCurrentWord = docBefore.hasSuffix(currentWord)
+                    ? String(docBefore.dropLast(currentWord.count))
+                    : docBefore
+                let charAfter = hasSelection ? "" : (docAfter?.first.map(String.init) ?? "")
+                var textToWrite = suggestion.text
+                if settings.isAutoSpaceEnabled, settings.isHanLoAutoSpaceEnabled {
+                    let cursor = HostTextWriter.makeCursorContext(
+                        hasSelection: hasSelection,
+                        before: prefixBeforeCurrentWord,
+                        after: charAfter,
+                        caretMatchesArm: false,
+                    )
+                    let res = composingManager.resolveIdleKey(
+                        text: suggestion.text,
+                        isBareSpace: false,
+                        isExternalText: true,
+                        hostCursor: cursor,
+                    )
+                    didUpdateEngineAutoSpaceInEvent = true
+                    if res.action == .idleAutoSpacePrependLeadingSpaceToText {
+                        textToWrite = res.replacementText
+                    }
+                    engineBareHanjiArmed = res.nextArm == .autoSpaceArmBareHanji
+                } else if wasEngineSpaceArmedAtEventStart || engineBareHanjiArmed {
+                    composingManager.disarmAutoSpace()
+                    engineBareHanjiArmed = false
+                    didUpdateEngineAutoSpaceInEvent = true
+                }
+                Self.writeEnglishPick(textToWrite, to: proxy)
+                let shouldAppend = Self.shouldAppendAutoSpace(
+                    isAutoSpaceEnabled: settings.isAutoSpaceEnabled,
+                    documentText: suggestion.text,
+                ) && !Self.charAfterSuppressesTrailingSpace(charAfter)
+                if shouldAppend {
+                    hostText.insert(" ")
+                    englishAutoSpaceArmed = true
+                    hostText.snapshotArmedCaretAnchor(
+                        preWriteBefore: prefixBeforeCurrentWord,
+                        writtenText: textToWrite + " ",
+                        after: docAfter,
+                    )
+                } else {
+                    hostText.clearArmedCaretAnchor()
+                }
             }
             keyboardController?.performAutocomplete()
             return
