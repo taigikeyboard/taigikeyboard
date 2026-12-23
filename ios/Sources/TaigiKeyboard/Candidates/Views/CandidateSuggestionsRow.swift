@@ -65,6 +65,8 @@ struct CandidateSuggestionsRow: View {
         return style
     }
 
+    private static let rowID = "candidate_row"
+
     private var taigiCandidateList: some View {
         // §42: whether any cell in the strip renders a subtitle — computed ONCE
         // per render here (not per cell) and passed down so single-line cells
@@ -95,6 +97,7 @@ struct CandidateSuggestionsRow: View {
                     }
                 }
                 .padding(.horizontal, CandidateViewModels.Spacing.small)
+                .id(Self.rowID)
                 .onChange(of: selectedCandidateIndex) { _, newIndex in
                     if newIndex >= 0 {
                         let animationDuration = if #available(iOS 16.0, *) {
@@ -103,7 +106,16 @@ struct CandidateSuggestionsRow: View {
                             0.15
                         }
                         withAnimation(.easeInOut(duration: animationDuration)) {
-                            proxy.scrollTo("candidate_\(newIndex)", anchor: .center)
+                            // CROSS-PLATFORM INVARIANT — mirrors android .../candidates/CandidateStrip.kt reveal.
+                            if newIndex == 0 {
+                                // The first candidate is where a new list starts, padding included.
+                                proxy.scrollTo(Self.rowID, anchor: .leading)
+                            } else {
+                                // Without an anchor the row scrolls only as far as it takes to show all of
+                                // the candidate, so those in view stay where they are. One wider than the
+                                // row shows its end, where Android shows its start.
+                                proxy.scrollTo("candidate_\(newIndex)")
+                            }
                         }
                     }
                 }
