@@ -2,7 +2,22 @@
 //! Relative coordinates keep device pixels and host document text out of the decoder.
 mod layers;
 mod pages;
-use protos::engine::{GoodTaigiPage as Page, GoodTaigiResult as Output, GoodTaigiStroke as Stroke};
+use crate::case_transform::{apply_nasal_marker_case, raise_case, LetterCase, NASAL_UPPER};
+use protos::engine::{
+    GoodTaigiPage as Page, GoodTaigiResult as Output, GoodTaigiStroke as Stroke,
+    LetterCase as ProtoCase,
+};
+
+/// How long a finger rests on the center of a key before its hold acts, in milliseconds. The vowels
+/// and the keys with a second bank (tones, 斷, punctuation) keep the pace of the GoodTaigi web
+/// version. The hosts' hold timers (`GoodTaigiGrid`) draw the layer just after.
+fn hold_ms(key: i32) -> i32 {
+    match key {
+        7 | 8 | 11..=13 => 190,
+        16..=18 => 260,
+        _ => 300,
+    }
+}
 
 const QUICK: [&str; 18] = [
     "斷候選",
@@ -506,6 +521,8 @@ fn trace(s: &Stroke, out: &mut Output) -> String {
     let mut anchor = (0, 0);
     let mut last = 0;
     let mut prev = (0i32, 0i32);
+    // When the finger came to the center; `None` while it is away. A roll inside is no departure.
+    let mut centered_since = Some(0);
     let mut held = false;
     let mut paused = None;
     let mut peak = None;
@@ -585,15 +602,18 @@ fn trace(s: &Stroke, out: &mut Output) -> String {
             paused = Some((keys[slot], prev.0, prev.1));
         }
         if !layer
-            && time - last >= 340
-            && prev.0.abs() < 18
-            && prev.1.abs() < 18
+            && centered_since.is_some_and(|since| time - since >= hold_ms(s.key))
             && tails(s, keys[0]).is_some()
         {
             held = true;
             layer = true;
             base = keys[0].into();
         }
+        centered_since = if x.abs().max(y.abs()) < 18 {
+            centered_since.or(Some(time))
+        } else {
+            None
+        };
         if layer && base == "m" && !held && s.previous.is_empty() && time - last >= 95 {
             held = true;
             anchor = prev;
@@ -739,6 +759,7 @@ fn trace(s: &Stroke, out: &mut Output) -> String {
         let mut hints = [""; 9];
         hints[if initial == "h" { 3 } else { 2 }] = "ng";
         layers::display(out, s, s.key, hints, 0);
+        out.labels = hints.map(|t| cased_tail(s, encode(s, t))).to_vec();
     }
     if let Some((word, slot)) = last_coda {
         if let Some(options) = tails(s, &word) {
@@ -766,7 +787,8 @@ fn split_candidate(s: &Stroke, out: &mut Output) {
         "poj" => crate::canonicalize_poj_syllable(word).is_some(),
         _ => crate::is_valid_syllable(word),
     };
-    if s.key == 17 && valid(tail) {
+    let is_shortcut = s.key == 17;
+    if is_shortcut {
         out.endpoint = "@again".into();
     }
     for (at, c) in tail.char_indices().skip(1).take(16) {
@@ -783,8 +805,14 @@ fn split_candidate(s: &Stroke, out: &mut Output) {
             continue;
         }
         out.tokens.push(rest.into());
-        if !out.endpoint.is_empty() {
-            out.endpoint = "@quick".into();
+        if is_shortcut {
+            out.endpoint = match (valid(tail), s.previous.as_str()) {
+                (true, _) => "@quick",
+                // The second of two taps has split again, so a flick after it is a plain one.
+                (false, "@split") => "",
+                (false, _) => "@split",
+            }
+            .into();
         }
         return;
     }
@@ -797,7 +825,7 @@ fn held_center(s: &Stroke) -> bool {
         .iter()
         .find(|p| p[0].unsigned_abs().max(p[1].unsigned_abs()) >= if s.key == 14 { 16 } else { 18 })
         .or_else(|| s.path.as_chunks::<3>().0.last())
-        .is_some_and(|p| p[2] >= 300)
+        .is_some_and(|p| p[2] >= hold_ms(s.key))
 }
 
 /// What the space key does: candidates are chosen from a hold, the caret follows a slide.
@@ -817,10 +845,34 @@ fn space_action(s: &Stroke, elapsed: i32) -> &'static str {
     }
 }
 
+/// Whether the second touch of a double tap replaces what the first one did. After splitting a longer
+/// word (`@split`) a second tap splits again; only a flick is the second bank's, or a turn back from one
+/// of its landings.
+fn replaces_first_tap(s: &Stroke) -> bool {
+    match s.previous.as_str() {
+        "@quick" => true,
+        "@split" => {
+            let path = s.path.as_chunks::<3>().0;
+            path.last().is_some_and(|p| {
+                nearest(["x"; 9], p[0].clamp(-800, 800), p[1].clamp(-800, 800)) != 0
+            }) || path
+                .iter()
+                .any(|p| p[0].unsigned_abs().max(p[1].unsigned_abs()) >= 64)
+        }
+        _ => false,
+    }
+}
+
+/// The shortcut bank a stroke reads: the second one after a hold or a double tap.
+fn shortcut_bank(s: &Stroke) -> Row<'_> {
+    let is_second = replaces_first_tap(s) || s.previous == "@again" || held_center(s);
+    quick(s, usize::from(is_second))
+}
+
 // After reaching a shortcut, measure the suffix from that landing. A
 // separate touch at the landing uses the same path relative to (0, 0).
 fn quick_turn(s: &Stroke, out: &mut Output, previous: Option<&str>) -> bool {
-    let q = quick(s, usize::from(s.previous == "@quick" || held_center(s)));
+    let q = shortcut_bank(s);
     let path = s.path.as_chunks::<3>().0;
     let Some(end) = path.last() else { return false };
     let mut target = previous.map(|v| (v, 0, 0));
@@ -873,14 +925,55 @@ fn quick_turn(s: &Stroke, out: &mut Output, previous: Option<&str>) -> bool {
         return false;
     }
     out.preview = shown + &out.literal;
-    out.replace = previous.is_some() || s.previous == "@quick";
+    out.replace = previous.is_some() || replaces_first_tap(s);
     if !token.is_empty() {
         out.tokens.push(token)
     }
     true
 }
 
+/// `text` as the Shift state types it at the start of a word: one Shift raises its first letter.
+fn cased(s: &Stroke, text: String) -> String {
+    let case = match s.letter_case() {
+        ProtoCase::CapsLocked => LetterCase::CapsLocked,
+        ProtoCase::Uppercased => LetterCase::Uppercased,
+        ProtoCase::Lowercased | ProtoCase::Unspecified => return text,
+    };
+    let raised = raise_case(&text, case);
+    // A marker follows the letter before it, or the Shift state when it is a label of its own (§53).
+    if !s.force_lowercase_nasal_marker && raised.chars().eq([NASAL_UPPER]) {
+        return raised;
+    }
+    apply_nasal_marker_case(&raised, s.force_lowercase_nasal_marker).into_owned()
+}
+
+/// `text` as the Shift state types it after other letters: one Shift is spent by then.
+fn cased_tail(s: &Stroke, text: String) -> String {
+    if s.letter_case() == ProtoCase::CapsLocked {
+        cased(s, text)
+    } else {
+        text
+    }
+}
+
 pub(super) fn resolve(s: &Stroke) -> Output {
+    let mut out = decode(s);
+    // The other pages print capitals whatever the Shift state, a mark is typed as previewed, and a
+    // literal suffix is committed as it is.
+    if s.page() == Page::Taigi && out.action.is_empty() {
+        let end = out.preview.len()
+            - if out.preview.ends_with(&out.literal) {
+                out.literal.len()
+            } else {
+                0
+            };
+        let literal = out.preview.split_off(end);
+        out.preview = cased(s, std::mem::take(&mut out.preview)) + &literal;
+    }
+    out
+}
+
+fn decode(s: &Stroke) -> Output {
     // English and numbers are plain keys: no endpoint of an earlier touch, no syllable tracing.
     if s.page() != Page::Taigi {
         return pages::resolve(s);
@@ -912,7 +1005,8 @@ pub(super) fn resolve(s: &Stroke) -> Output {
             }
         }
         for k in 0..20 {
-            out.labels.extend(row(s, k).map(|t| legend(s, k, t)))
+            out.labels
+                .extend(row(s, k).map(|t| cased(s, legend(s, k, t))))
         }
         return out;
     }
@@ -967,10 +1061,9 @@ pub(super) fn resolve(s: &Stroke) -> Output {
                 return out;
             }
             17 => {
-                let second = matches!(s.previous.as_str(), "@quick" | "@again");
-                let q = quick(s, usize::from(second || held_center(s)));
+                let q = shortcut_bank(s);
                 layers::display(&mut out, s, 17, q, nearest(q, x, y));
-                out.replace = s.previous == "@quick";
+                out.replace = replaces_first_tap(s);
                 if quick_turn(s, &mut out, None) {
                     return out;
                 }
@@ -1045,7 +1138,7 @@ pub(super) fn resolve(s: &Stroke) -> Output {
         } else {
             String::new()
         };
-        let token = if s.key == 17 && (!out.replace || s.previous == "@quick") && s.previous != "@h"
+        let token = if s.key == 17 && (!out.replace || replaces_first_tap(s)) && s.previous != "@h"
         {
             shortcut(s, &t)
         } else {
@@ -1331,7 +1424,7 @@ mod tests {
                 let r = resolve(&s);
                 assert_eq!(r.action, "split");
                 assert_eq!(r.tokens, [rest], "{mode} {word}");
-                assert!(r.endpoint.is_empty());
+                assert_eq!(r.endpoint, "@split");
             }
         }
         s.mode = "tps".into();
@@ -1356,6 +1449,128 @@ mod tests {
         s.path = vec![0, 0, 350];
         assert_eq!(resolve(&s).tokens, ["lai5"]);
     }
+    #[test]
+    fn labels_and_preview_follow_shift() {
+        let shift = |case: ProtoCase, mode: &str, key: i32, path: &[i32]| {
+            let mut s = Stroke {
+                key,
+                mode: mode.into(),
+                path: path.to_vec(),
+                ..Default::default()
+            };
+            s.set_letter_case(case);
+            resolve(&s)
+        };
+        // Each key's tap and its upward flick; key 6 is `ts` with `tsh` above, key 7 is `a`.
+        let faces = |case, mode| {
+            let labels = shift(case, mode, -1, &[]).labels;
+            [6 * 9, 6 * 9 + 7, 7 * 9].map(|i| labels[i].clone())
+        };
+        assert_eq!(faces(ProtoCase::Unspecified, "tl"), ["ts", "tsh", "a"]);
+        assert_eq!(faces(ProtoCase::Lowercased, "tl"), ["ts", "tsh", "a"]);
+        assert_eq!(faces(ProtoCase::Uppercased, "tl"), ["Ts", "Tsh", "A"]);
+        assert_eq!(faces(ProtoCase::CapsLocked, "tl"), ["TS", "TSH", "A"]);
+        assert_eq!(
+            faces(ProtoCase::CapsLocked, "tps"),
+            faces(ProtoCase::Unspecified, "tps")
+        );
+
+        // The host cases the tokens as it types them.
+        let flick = |case| shift(case, "tl", 6, &[0, 0, 0, 0, -60, 40]);
+        assert_eq!(flick(ProtoCase::Uppercased).preview, "Tsh");
+        assert_eq!(flick(ProtoCase::CapsLocked).preview, "TSH");
+        assert_eq!(flick(ProtoCase::CapsLocked).tokens, ["tsh"]);
+
+        // A final follows a letter that has spent the one Shift.
+        let turn = |case| shift(case, "tl", 7, &[0, 0, 0, 0, 0, 350]);
+        let plain = turn(ProtoCase::Unspecified).labels;
+        assert!(plain.contains(&"t".to_owned()));
+        assert_eq!(turn(ProtoCase::Uppercased).labels, plain);
+        assert!(turn(ProtoCase::CapsLocked).labels.contains(&"T".to_owned()));
+
+        // The nasal marker follows its letter, or stays small under the switch (§53).
+        let nasal = |case, force| {
+            let mut s = Stroke {
+                key: 7,
+                mode: "poj".into(),
+                path: vec![0, 0, 0, 0, 0, 350, 0, 100, 420],
+                force_lowercase_nasal_marker: force,
+                ..Default::default()
+            };
+            s.set_letter_case(case);
+            let out = resolve(&s);
+            (out.preview.clone(), out.labels[out.picked as usize].clone())
+        };
+        let pair = |a: &str, b: &str| (a.to_owned(), b.to_owned());
+        assert_eq!(nasal(ProtoCase::Lowercased, false), pair("aⁿ", "ⁿ"));
+        assert_eq!(nasal(ProtoCase::CapsLocked, false), pair("Aᴺ", "ᴺ"));
+        assert_eq!(nasal(ProtoCase::CapsLocked, true), pair("Aⁿ", "ⁿ"));
+
+        // A literal suffix is committed as it is, and the wheel shows it so.
+        let literal = [
+            0, 0, 0, 0, -100, 350, -100, -100, 410, -70, -100, 430, 0, -100, 470,
+        ];
+        let out = shift(ProtoCase::CapsLocked, "tl", 17, &literal);
+        assert_eq!((out.preview.as_str(), out.literal.as_str()), ("LÍ ê", " ê"));
+        assert_eq!(out.labels[out.picked as usize], "ê");
+        assert!(out.labels.contains(&"--AH".to_owned()));
+    }
+
+    /// Touches the shortcut key twice in a row, as the hosts do: the second touch hands back the
+    /// first one's endpoint and, after `@quick`, the spelling from before the first.
+    fn double_tap(mode: &str, raw: &str, split: &str, second: &[i32]) -> Output {
+        let mut s = Stroke {
+            key: 17,
+            mode: mode.into(),
+            raw: raw.into(),
+            path: vec![0, 0, 40],
+            ..Default::default()
+        };
+        s.previous = resolve(&s).endpoint;
+        if s.previous != "@quick" {
+            s.raw = split.into();
+        }
+        s.path = second.to_vec();
+        resolve(&s)
+    }
+
+    #[test]
+    fn a_quick_double_tap_reaches_the_second_shortcuts() {
+        for (mode, raw, split) in [
+            ("tl", "", ""),
+            ("tl", "k", "k"),
+            ("tl", "khut", "khut"),
+            ("tl", "tai", "ta-i"),
+            ("tl", "tai-", "tai-"),
+            ("tl", "tian", "ti-an"),
+            ("poj", "chiah", "chi-ah"),
+            ("tl", "tithauhong", "ti-thauhong"),
+        ] {
+            let out = double_tap(mode, raw, split, &[0, 0, 0, 0, -60, 40]);
+            assert_eq!(out.tokens, ["li2"], "{mode} {raw}");
+            // The first tap's hyphen goes with the replacement.
+            assert_eq!(out.replace, raw != split, "{mode} {raw}");
+        }
+    }
+
+    #[test]
+    fn quick_taps_keep_splitting_a_long_word() {
+        let out = double_tap("tl", "tithauhong", "ti-thauhong", &[0, 0, 40]);
+        assert_eq!((out.action.as_str(), out.replace), ("split", false));
+        assert_eq!(out.tokens, ["uhong"]);
+        // A flick after two splits is a shortcut of the first bank.
+        assert_eq!(out.endpoint, "");
+        // A tap that wobbles is still a tap; a short slanted flick is a flick.
+        let out = double_tap(
+            "tl",
+            "tithauhong",
+            "ti-thauhong",
+            &[0, 0, 0, 20, 0, 20, 0, 0, 40],
+        );
+        assert_eq!((out.action.as_str(), out.replace), ("split", false));
+        assert!(double_tap("tl", "tithauhong", "ti-thauhong", &[0, 0, 0, 15, 15, 40]).replace);
+    }
+
     // A TPS buffer keeps Space as its syllable boundary.
     #[test]
     fn repeat_takes_the_tps_syllable_after_a_space() {
@@ -1549,5 +1764,44 @@ mod tests {
         s.marks[9] = "」".into();
         s.path = vec![0, 0, 0];
         assert_eq!(resolve(&s).preview, "」");
+    }
+
+    #[test]
+    fn a_finger_resting_on_a_vowel_opens_its_layer_on_time() {
+        for key in [7, 8, 11, 12, 13] {
+            let tap = flick(key, &[0, 0, 0, 0, 0, 180], "");
+            let held = flick(key, &[0, 0, 0, 0, 0, 190], "");
+            assert_ne!(held.labels, tap.labels, "key {key}");
+            // The layer alone changes nothing that a release types.
+            assert_eq!(held.tokens, tap.tokens, "key {key}");
+            // A finger that rolls without leaving the center is still the same hold.
+            for (x, y, ms) in [(14, 0, 100), (0, -17, 180), (-15, 15, 60)] {
+                let rolled = flick(key, &[0, 0, 0, x, y, ms, x, y, 190], "");
+                assert_eq!(rolled.labels, held.labels, "key {key} at {x},{y}");
+            }
+        }
+        // The layer stays open: the next stroke is its final, not the vowel key's own flick.
+        for path in [
+            &[0, 0, 0, 0, 0, 190, 0, -90, 250][..],
+            &[0, 0, 0, 14, 0, 170, 14, 0, 190, 0, -90, 250],
+        ] {
+            assert_eq!(flick(7, path, "").preview, "at");
+        }
+        // Resting off the center is a flick, however long.
+        let off = flick(7, &[0, 0, 0, 0, -20, 80, 0, -20, 500], "");
+        assert_eq!(off.preview, flick(7, &[0, 0, 0, 0, -20, 80], "").preview);
+        // A finger that comes back to the center rests from its return.
+        let back = [0, 0, 0, 0, -90, 60, 0, 0, 120];
+        let early = flick(7, &[&back[..], &[0, 0, 300]].concat(), "");
+        let late = flick(7, &[&back[..], &[0, 0, 310]].concat(), "");
+        assert_ne!(early.labels, late.labels);
+        assert_eq!(late.preview, "a");
+    }
+
+    #[test]
+    fn a_held_shortcut_opens_its_second_bank_on_time() {
+        let bank = |ms| flick(17, &[0, 0, 0, 0, 0, ms], "").labels;
+        assert_eq!(bank(250), bank(60));
+        assert_ne!(bank(260), bank(60));
     }
 }

@@ -1,5 +1,7 @@
 //! Shared layout, hint and follow-through rules for the native grid.
-use super::{checked, encode, legend, nearest, quick, shortcut, Output, Row, Stroke};
+use super::{
+    cased, cased_tail, checked, encode, legend, nearest, quick, shortcut, Output, Row, Stroke,
+};
 
 pub(super) const OPEN: Row<'static> = ["1", "--", "3", "6", "2", "7", "9", "␣", "5"];
 pub(super) const STOP: Row<'static> = ["4", "--", "", "8", "", "", "9", "␣", ""];
@@ -38,9 +40,15 @@ pub(super) fn display(out: &mut Output, s: &Stroke, key: i32, row: Row<'_>, slot
             if v.is_empty() {
                 String::new()
             } else if key == 16 {
-                label(s, v)
+                // Text tagged `@` is committed as it is.
+                let text = label(s, v);
+                if v.starts_with('@') {
+                    text
+                } else {
+                    cased(s, text)
+                }
             } else {
-                legend(s, key, v)
+                cased(s, legend(s, key, v))
             }
         })
         .to_vec();
@@ -50,12 +58,12 @@ pub(super) fn coda(out: &mut Output, s: &Stroke, base: &str, row: Row<'_>, slot:
     out.labels = row
         .map(|v| match v {
             "-á" if s.tone_ring => "1/4".to_owned(),
-            "" | "-á" => v.to_owned(),
+            "" | "-á" => cased_tail(s, v.to_owned()),
             _ if s.mode == "tps" => encode(
                 s,
                 &format!("{}{v}", super::nasal_stem(base).unwrap_or(base)),
             ),
-            _ => encode(s, v),
+            _ => cased_tail(s, encode(s, v)),
         })
         .to_vec();
 }
@@ -156,10 +164,21 @@ pub(super) fn ring(s: &Stroke, out: &mut Output, base: &str, x: i32, y: i32) -> 
     };
     out.labels = row
         .map(|v| {
-            if s.tone_ring {
+            let text = if s.tone_ring {
                 label(s, v)
             } else {
                 legend(s, 17, v.trim())
+            };
+            // The other slots are literal text, committed as they are.
+            let is_typed = if s.tone_ring {
+                !v.starts_with('@')
+            } else {
+                v == RING[0] || v.starts_with("--")
+            };
+            if is_typed {
+                cased_tail(s, text)
+            } else {
+                text
             }
         })
         .to_vec();

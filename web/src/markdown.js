@@ -432,6 +432,124 @@ export function serialize(blocks) {
 }
 
 /**
+ * @typedef {{ type: "heading", level: number } | { type: "quote" }
+ *   | { type: "list", ordered: boolean, start: number }} BlockShortcut
+ */
+
+/**
+ * The block a paragraph turns into when the text before the caret is exactly
+ * a block's marker and the space after it: `# `–`### `, `> `, `- `, `1. `.
+ * The format bubble's blocks, no others (maintainer 2026-12-23). Taigi mode
+ * types `＃` for `#`, so `＃ `–`＃＃＃ ` are headings too; its `》` and `1。`
+ * are ordinary punctuation and stay text.
+ *
+ * @param {string} text
+ * @returns {BlockShortcut | null}
+ */
+export function blockShortcut(text) {
+  const heading = text.match(/^(#{1,3}|＃{1,3}) $/);
+  if (heading) {
+    return { type: "heading", level: heading[1].length };
+  }
+  if (text === "> ") {
+    return { type: "quote" };
+  }
+  if (text === "- ") {
+    return { type: "list", ordered: false, start: 1 };
+  }
+  const numbered = text.match(/^(\d+)\. $/);
+  return numbered
+    ? { type: "list", ordered: true, start: Number(numbered[1]) }
+    : null;
+}
+
+/**
+ * Star spans ending at the caret for one star character, the longest marker
+ * first. The text between touches no space on its inner side and holds no
+ * star, as `SPANS` reads it. An opening star with a star or a backslash before
+ * it is no opening: `**x*` waits for its second closing star, and `\*x*` is
+ * text.
+ *
+ * @param {string} star the star, escaped for a pattern
+ * @returns {Array<{ pattern: RegExp, format: Partial<Omit<RunSpan, "text">> }>}
+ */
+function starShortcuts(star) {
+  const inner = String.raw`([^\s*＊](?:[^*＊\n]*[^\s*＊])?)`;
+  /** @param {number} count */
+  const span = (count) => {
+    const marker = star.repeat(count);
+    return new RegExp(String.raw`(?<![\\*＊])${marker}${inner}${marker}$`);
+  };
+  return [
+    { pattern: span(3), format: { bold: true, italic: true } },
+    { pattern: span(2), format: { bold: true } },
+    { pattern: span(1), format: { italic: true } },
+  ];
+}
+
+/**
+ * Inline spans ending at the caret. Taigi mode types `＊` for `*`, so `＊x＊`
+ * and the rest read as their half-width twins; one span never mixes the two.
+ *
+ * @type {Array<{ pattern: RegExp, format: Partial<Omit<RunSpan, "text">> }>}
+ */
+const SHORTCUTS = [
+  ...starShortcuts(String.raw`\*`),
+  ...starShortcuts("＊"),
+  {
+    pattern: /(?<!\\)<u>((?:(?!<\/?u>)[^\n])+)<\/u>$/,
+    format: { underline: true },
+  },
+];
+
+/** `LINK`, ending at the caret. */
+const LINK_SHORTCUT = new RegExp(String.raw`(?<!\\)${LINK.source}$`);
+
+/**
+ * @typedef {object} InlineShortcut
+ * @property {number} index where the span's opening marker starts
+ * @property {number} length the span with its markers
+ * @property {string} text the span without them
+ * @property {Partial<Omit<RunSpan, "text">>} format what the text takes on
+ */
+
+/**
+ * The span the text before the caret ends with, just closed: `***x***`,
+ * `**x**`, `*x*` (or with `＊`), `<u>x</u>` or `[x](url)`, the format
+ * bubble's inline formats. A link's URL is normalized as the URL field's is; one that
+ * normalizes to nothing is no link.
+ *
+ * @param {string} text
+ * @returns {InlineShortcut | null}
+ */
+export function inlineShortcut(text) {
+  const link = text.match(LINK_SHORTCUT);
+  if (link?.index !== undefined) {
+    const url = normalizeUrl(link[2]);
+    return url === null
+      ? null
+      : {
+          index: link.index,
+          length: link[0].length,
+          text: link[1],
+          format: { url },
+        };
+  }
+  for (const { pattern, format } of SHORTCUTS) {
+    const match = text.match(pattern);
+    if (match?.index !== undefined) {
+      return {
+        index: match.index,
+        length: match[0].length,
+        text: match[1],
+        format,
+      };
+    }
+  }
+  return null;
+}
+
+/**
  * What the URL field holds, ready for a link: `https://` when no scheme is
  * named (`localhost:3000` names none), and the characters that would end a
  * Markdown link percent-encoded. `null` when empty.

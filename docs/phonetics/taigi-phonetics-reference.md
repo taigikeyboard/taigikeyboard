@@ -218,7 +218,7 @@ Plosive codas `-p`, `-t`, `-k`:
 | ee | [ɛ] | ε | ㄝ (variant) | Zhangzhou dialect; Taiwanese has no `ee` final |
 | ere | [əe] | — | — | Dialectal diphthong |
 | ioo | — | — | — | e.g. 鍋 (hioo) |
-| eng | [ɛŋ] | — | — | Special nasal final |
+| eng | [ɛŋ] | — | ㄝㄥ | Special nasal final, e.g. 永靖 (éng-tsēng). TPS by rule: `ee` [ɛ] = ㄝ (above) + the ㄥ coda; no reference table lists it |
 | uang | [uaŋ] | — | — | e.g. 確 |
 | irm | — | — | — | e.g. 參 |
 | irn | — | — | — | e.g. 恩 |

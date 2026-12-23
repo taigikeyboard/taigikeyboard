@@ -36,9 +36,8 @@ pub(super) fn fused_custom_typed_key(typed_key: &str) -> String {
 ///
 /// Measured on [`phonetics::api::custom_search_reading`] — the reading the
 /// store's search keys were derived from, so a row the store matched is
-/// judged on the same surface (not the identity fold
-/// `canonical_tl_form`, which keeps a TL-literal `eng` the search keys
-/// fold). A TPS key reads [`phonetics::api::custom_tps_reading`], the
+/// judged on the same surface — and, when that does not reach, on the TL
+/// reading that keeps `eng` / `ek`, which the keys are filed under too. A TPS key reads [`phonetics::api::custom_tps_reading`], the
 /// number-token-free surface the TPS search keys come from, and is measured
 /// on the reading of the typed keys the entry matches ([`tps_matched_body`],
 /// §35).
@@ -55,9 +54,26 @@ pub(super) fn custom_reach(fused_key: &str, roman: &str) -> CustomReach {
         let reading = phonetics::api::custom_tps_reading(roman).to_lowercase();
         tps_matched_body(&reading, body)
             .and_then(|matched_body| reach.syllable_ends(&matched_body, &reading))
+            .or_else(|| {
+                let alt = phonetics::api::custom_tl_literal_tps_reading(roman)?.to_lowercase();
+                (alt != reading)
+                    .then(|| {
+                        tps_matched_body(&alt, body)
+                            .and_then(|matched_body| reach.syllable_ends(&matched_body, &alt))
+                    })
+                    .flatten()
+            })
     } else {
         let reading = phonetics::api::custom_search_reading(roman).to_lowercase();
-        reach.syllable_ends(body, &reading)
+        reach.syllable_ends(body, &reading).or_else(|| {
+            if reach.family != KeyFamily::Tl.prefix() {
+                return None;
+            }
+            let alt = phonetics::api::tl_literal_custom_reading(roman)?.to_lowercase();
+            (alt != reading)
+                .then(|| reach.syllable_ends(body, &alt))
+                .flatten()
+        })
     };
     let Some(ends) = ends else {
         return CustomReach::Unreached;

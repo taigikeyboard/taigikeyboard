@@ -56,11 +56,12 @@ pub use normalization::{
 };
 pub use poj::to_poj;
 pub use syllable::{
-    canonicalize_poj_syllable, canonicalize_syllable, is_stop_coda, is_valid_syllable,
-    nasal_oo_alias_spelling, normalize_to_poj, normalize_to_tl, poj_num_syllable_ends_from_tl,
-    reading_opens_khinsiann, strip_tone_mark, tl_num_syllable_ends_from_tl,
-    tl_syllable_khinsiann_flags, typed_syllable_walk, TypedSyllableWalk, NASAL_OO_ALIAS_SPELLING,
-    NORMALIZE_TO_POJ_GLYPH_RULES, NORMALIZE_TO_POJ_RULES, NORMALIZE_TO_TL_RULES, TL_ENCODING_RULES,
+    canonicalize_poj_syllable, canonicalize_syllable, canonicalize_tl_syllable, is_stop_coda,
+    is_valid_syllable, nasal_oo_alias_spelling, normalize_to_poj, normalize_to_tl,
+    poj_num_syllable_ends_from_tl, reading_opens_khinsiann, strip_tone_mark,
+    tl_num_syllable_ends_from_tl, tl_syllable_khinsiann_flags, typed_syllable_walk,
+    TypedSyllableWalk, NASAL_OO_ALIAS_SPELLING, NORMALIZE_TO_POJ_GLYPH_RULES,
+    NORMALIZE_TO_POJ_RULES, NORMALIZE_TO_TL_RULES, TL_ENCODING_RULES,
 };
 pub use tl::to_tl;
 pub use tps::{
@@ -75,4 +76,7 @@ pub use tps_adjust::{
     adjust_with_rules as tps_input_adjust_with_rules, manual_convert as tps_manual_convert,
     TpsAutoCorrectConfig,
 };
-pub use tps_ambiguity::{fold_tps_ambiguity, tps_ambiguity_family, TpsFamilyMember, TpsGlyphRole};
+pub use tps_ambiguity::{
+    contains_tps_eng_alias, fold_tps_ambiguity, glyphs_with_next, reads_as_tps_eng,
+    respell_tps_eng, tps_ambiguity_family, TpsFamilyMember, TpsGlyphRole, TPS_ENG,
+};

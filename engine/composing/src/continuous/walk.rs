@@ -1,13 +1,14 @@
 //! The whole-sentence walk and the slot-0 candidate it synthesizes.
 
-use super::edge::{edge_key_map, edge_lookup, learned_edge_key, rows_for_edge, EdgeLookup};
+use super::edge::{
+    custom_edge_keys, edge_key_map, edge_lookup, learned_edge_keys, rows_for_edge, EdgeLookup,
+};
 use super::recase::{
     recase_hanji, recase_roman, recase_tl_as_poj_display, shows_poj_roman_in_hanji,
 };
 
 use crate::shadow::{
-    custom_toneless_key, greedy_longest_syllabification, span_min_syllable_count,
-    strip_tones_for_mode,
+    greedy_longest_syllabification, span_min_syllable_count, strip_tones_for_mode,
 };
 use lexicon::dictionary_reader::{DEV_BIT, NO_ROWID};
 use lexicon::{
@@ -133,12 +134,14 @@ pub(crate) fn walk_buffer(
     // `custom_toneless_key` here — a split-brain (POJ-aware edges,
     // mode-blind custom keys) would silently drop custom matches in
     // POJ mode.
-    let custom_map = edge_key_map(custom, |entry| custom_toneless_key(&entry.roman, mode));
-    // Learned phrases (§50) — keyed through [`learned_edge_key`] so the
+    let custom_map = edge_key_map(custom, |entry| custom_edge_keys(&entry.roman, mode));
+    // Learned phrases (§50) — keyed through [`learned_edge_keys`] so the
     // canonical-TL row lands on the mode's own key family. Consumed by the
     // edge pick below as a COMPETITOR of the dictionary rows, as the custom
     // map is (Codex 2026-09-20 F5).
-    let learned_map = edge_key_map(learned, |entry| learned_edge_key(&entry.canonical_tl, mode));
+    let learned_map = edge_key_map(learned, |entry| {
+        learned_edge_keys(&entry.canonical_tl, mode)
+    });
 
     let custom_word_cost = ctx
         .dict

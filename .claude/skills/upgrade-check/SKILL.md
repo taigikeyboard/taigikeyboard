@@ -41,12 +41,12 @@ These four DBs persist on-device and migrate forward via `PRAGMA user_version`. 
 
 | DB | Constant (engine) |
 |---|---|
-| 自訂詞 custom dict | `engine/userdata/src/custom_dictionary.rs` `SCHEMA_VERSION` (+ `HIGHEST_KNOWN_VERSION`) |
+| 自訂詞 custom dict | `engine/userdata/src/custom_dictionary.rs` `SCHEMA_VERSION` |
 | 詞關聯 association | `engine/userdata/src/association.rs` `SCHEMA_VERSION` |
 | 詞頻 frequency | `engine/userdata/src/frequency.rs` `SCHEMA_VERSION` |
 | 自造詞 learned phrases | `engine/userdata/src/learned_phrases.rs` `SCHEMA_VERSION` |
 
-For each: compare the constant at `<base>` vs `<target>`. The engine takes over a file a platform's older build wrote and never lowers that platform's stamp (U7 / U8); `engine/userdata/tests/takeover.rs` holds a fixture for every released shape on every platform.
+For each: compare the constant at `<base>` vs `<target>`. The engine takes over a file a platform's older build wrote and stamps its own number, never a lower one; an older engine build then refuses the file (U7 / U8); `engine/userdata/tests/takeover.rs` holds a fixture for every released shape on every platform.
 
 - **Unchanged** → no migration runs on upgrade. SAFE.
 - **Bumped** → a migration must exist and be:

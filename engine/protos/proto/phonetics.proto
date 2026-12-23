@@ -2,6 +2,8 @@ syntax = "proto3";
 
 package taigi.engine;
 
+import "case.proto";
+
 option java_package = "com.siansiansu.taigikeyboard.engine.proto";
 option java_multiple_files = true;
 
@@ -174,6 +176,9 @@ message GoodTaigiStroke {
   repeated string tones = 19; // two banks of 18 (open, checked)
   repeated string ring = 20; // center then clockwise from east
   GoodTaigiPage page = 21;
+  // The Shift state. It cases the labels and the preview; the host cases the typed tokens.
+  LetterCase letter_case = 22;
+  bool force_lowercase_nasal_marker = 23; // as `AppConfig`'s: ⁿ stays ⁿ in capitals
 }
 
 // The flick page a stroke lands on. Unlike the enums whose zero is unspecified, zero is the

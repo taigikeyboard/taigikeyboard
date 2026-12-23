@@ -145,7 +145,7 @@ A custom entry is offered by the same rules as a system dictionary word (behavio
 
 ## Derived Field Generation
 
-Search keys are derived in the engine (`engine/phonetics/src/custom_search.rs` `derive_custom_search_keys`, over `derivation.rs`) whenever an entry is saved or imported, and re-derived once when a file is taken over (`rederive_search_keys_if_needed`).
+Search keys are derived in the engine (`engine/phonetics/src/custom_search.rs` `derive_custom_search_keys`, over `derivation.rs`) whenever an entry is saved or imported, and re-derived once when a file is taken over or its `user_version` is below the store's `SCHEMA_VERSION` (`rederive_search_keys_if_needed`) — raise that number with every change to the derivation. A Latin roman without a POJ-only spelling is filed under both its readings: `téng` as TL `teng` / `ㄉㄝㄥ` and as POJ `eng`, TL `ting` / `ㄉㄧㄥ`.
 
 ### Toneless key (`derive_notone`)
 1. Lowercase → base form (ⁿ / ᴺ → `nn`, `o͘` → `o`) → NFD → remove combining marks + digits + hyphens + spaces → NFC

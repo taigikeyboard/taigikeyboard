@@ -33,6 +33,8 @@ enum class LetterCase(
     CAPS_LOCKED(3),
     ;
 
+    fun toProto(): ProtoLetterCase = ProtoLetterCase.forNumber(protoValue) ?: ProtoLetterCase.LETTER_CASE_UNSPECIFIED
+
     companion object {
         /** Adapter from Android's existing caps + capsLock boolean pair. */
         @JvmStatic
@@ -90,7 +92,7 @@ fun RustEngineBridge.transformInputCase(
     val payload = TransformInputCase
         .newBuilder()
         .setText(text)
-        .setLetterCase(ProtoLetterCase.forNumber(letterCase.protoValue) ?: ProtoLetterCase.LETTER_CASE_UNSPECIFIED)
+        .setLetterCase(letterCase.toProto())
         .build()
     return caseStringDispatch(
         CaseRequest.newBuilder().setTransformInputCase(payload).build(),

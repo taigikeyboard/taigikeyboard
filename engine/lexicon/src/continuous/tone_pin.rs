@@ -175,9 +175,13 @@ impl TonePin {
         let TonePin::TpsTyped { body, .. } = self else {
             return 0;
         };
-        let reading = phonetics::api::custom_tps_reading(roman);
-        let matched_body = tps_matched_body(&reading, body);
-        self.space_tone_rank(matched_body.as_deref(), &reading)
+        let rank = |reading: &str| {
+            tps_matched_body(reading, body)
+                .map(|matched_body| self.space_tone_rank(Some(&matched_body), reading))
+        };
+        rank(&phonetics::api::custom_tps_reading(roman))
+            .or_else(|| rank(&phonetics::api::custom_tl_literal_tps_reading(roman)?))
+            .unwrap_or(0)
     }
 
     /// [`TonePin::admits`] for a `custom_dictionary.db` entry: custom
@@ -205,12 +209,17 @@ impl TonePin {
     /// reading, so the glyph before it is a final without a separate
     /// Final-only check.
     fn admits_tps_user_row(&self, roman: &str) -> bool {
-        let reading = phonetics::api::custom_tps_reading(roman);
-        let matched_body = match self {
-            TonePin::TpsTyped { body, .. } => tps_matched_body(&reading, body),
-            _ => None,
+        let check = |reading: &str| {
+            let matched_body = match self {
+                TonePin::TpsTyped { body, .. } => tps_matched_body(reading, body),
+                _ => None,
+            };
+            self.admits(matched_body.as_deref(), reading)
         };
-        self.admits(matched_body.as_deref(), &reading)
+        let reading = phonetics::api::custom_tps_reading(roman);
+        check(&reading)
+            || phonetics::api::custom_tl_literal_tps_reading(roman)
+                .is_some_and(|alt| alt != reading && check(&alt))
     }
 
     /// [`TonePin::admits`] for a `learned_phrases.db` row, whose reading is

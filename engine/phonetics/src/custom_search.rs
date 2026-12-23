@@ -26,6 +26,7 @@ use crate::api::{
 use crate::derivation::{derive_abbrev, derive_notone};
 use crate::display_rewrite::tl_display_keeping_tl_finals;
 use crate::key_family::KeyFamily;
+use crate::syllable::strip_tone_mark;
 use crate::tps::{
     from_zhuyin, is_tps_tone_mark, normalize_tps_lookup_scalar, tl_syllable_tokens,
     tps_abbrev_from_tl, tps_notone_from_tl, tps_notone_or_variant, tps_num_from_tl,
@@ -62,7 +63,45 @@ pub fn derive_custom_search_keys(roman: &str) -> Vec<CustomSearchKey> {
     push_latin_family(&mut keys, KeyFamily::Tl, &tl);
     push_latin_family(&mut keys, KeyFamily::Poj, &poj);
     push_tps_family(&mut keys, &without_number_tokens(&tl));
+    // Ambiguous Latin spellings (no POJ-only markers) carrying TL `eng` [ɛŋ]
+    // also index their TL `eng` / TPS `ㄝㄥ` keys alongside the POJ `ing` /
+    // `ㄧㄥ` fold above.
+    if let Some(tl_literal) = tl_literal_custom_reading(roman) {
+        if tl_literal != tl {
+            push_latin_family(&mut keys, KeyFamily::Tl, &tl_literal);
+            push_tps_family(&mut keys, &without_number_tokens(&tl_literal));
+        }
+    }
     dedup_nonempty(keys)
+}
+
+/// Returns the TL reading preserving `eng` / `ek` when `roman` is Latin and
+/// carries no POJ-only spelling (`ch`, `oa`, `oe`, `o͘`, `ⁿ`, `ᴺ`). `eng` and
+/// `ek` themselves are no sign of POJ: TL spells its special finals with them.
+pub fn tl_literal_custom_reading(roman: &str) -> Option<String> {
+    if contains_tps(roman) || has_poj_only_spelling(roman) {
+        None
+    } else {
+        Some(tl_display_keeping_tl_finals(roman))
+    }
+}
+
+/// [`tl_literal_custom_reading`] with number tokens removed (TPS variant).
+pub fn custom_tl_literal_tps_reading(roman: &str) -> Option<String> {
+    tl_literal_custom_reading(roman).map(|reading| without_number_tokens(&reading))
+}
+
+fn has_poj_only_spelling(roman: &str) -> bool {
+    tl_syllable_tokens(roman).any(|token| {
+        // The tone mark sits on the vowels being looked for (`oân`).
+        let lowered = strip_tone_mark(token).0.to_lowercase();
+        lowered.starts_with("ch")
+            || lowered.contains("oa")
+            || lowered.contains("oe")
+            || lowered.contains('\u{0358}')
+            || lowered.contains('\u{207f}')
+            || lowered.contains('\u{1d3a}')
+    })
 }
 
 /// The TL reading the TL / POJ search keys of a stored custom-dictionary
@@ -105,9 +144,9 @@ fn without_number_tokens(reading: &str) -> String {
 /// A stored custom-dictionary roman as the Custom Dictionary list shows it
 /// in `mode`, whichever spelling was saved. English shows the saved
 /// spelling. TL and TPS read a Latin roman as TL (as `stored_roman_mode` does), so
-/// a TL special final stays (`téng`, as [`canonical_tl_form`] keeps it); POJ
-/// reads it as POJ. A token that is not a syllable stays as written in TL /
-/// POJ; TPS, which cannot spell it (`iPhone`, a stop syllable in a non-stop
+/// a TL special final stays (`téng`, as [`canonical_tl_form`] keeps it), unless
+/// it carries a POJ-only spelling (`chêng` → `tsîng`); POJ reads it as POJ. A
+/// token that is not a syllable stays as written in TL / POJ; TPS, which cannot spell it (`iPhone`, a stop syllable in a non-stop
 /// tone), shows the whole saved spelling.
 ///
 /// [`canonical_tl_form`]: crate::api::canonical_tl_form
@@ -116,7 +155,7 @@ pub fn custom_display_roman(roman: &str, mode: InputMode, or_maps_to_er: bool) -
     let reading = || {
         let reading = if is_bopomofo {
             from_zhuyin(roman)
-        } else if mode == InputMode::Poj {
+        } else if mode == InputMode::Poj || has_poj_only_spelling(roman) {
             poj_display_to_tl_display(roman)
         } else {
             tl_display_keeping_tl_finals(roman)
@@ -695,15 +734,56 @@ mod tests {
     }
 
     // trace: TL special final `eng` [ɛŋ] (reference §3.2.6) stays in TL, as
-    // canonical_tl_form keeps it; TPS: t=ㄉ eng=ㆤㆭ 2=ˋ. POJ reads the same
+    // canonical_tl_form keeps it; TPS: t=ㄉ eng=ㄝㄥ 2=ˋ. POJ reads the same
     // letters as POJ `eng` (TL `ing`), which POJ spells `téng` too.
+    // An explicitly POJ-spelled `chêng` converts to TL `tsîng` and TPS `ㄐㄧㄥˊ`.
     #[test]
     fn display_roman_keeps_a_tl_special_final_in_tl() {
         assert_eq!(custom_display_roman("téng", InputMode::Tl, true), "téng");
         assert_eq!(
             custom_display_roman("téng", InputMode::Tps, true),
-            "ㄉㆤㆭˋ"
+            "ㄉㄝㄥˋ"
         );
         assert_eq!(custom_display_roman("téng", InputMode::Poj, true), "téng");
+        assert_eq!(custom_display_roman("chêng", InputMode::Tl, true), "tsîng");
+        assert_eq!(
+            custom_display_roman("chêng", InputMode::Tps, true),
+            "ㄐㄧㄥˊ"
+        );
+    }
+
+    #[test]
+    fn a_tl_special_final_is_filed_under_both_its_tl_and_poj_readings() {
+        let tl_stored = derive_custom_search_keys("téng");
+        assert!(has(&tl_stored, "tl", FORM_NOTONE, "teng"));
+        assert!(has(&tl_stored, "tl", FORM_NOTONE, "ting"));
+        assert!(has(&tl_stored, "poj", FORM_NOTONE, "teng"));
+        assert!(has(&tl_stored, "tps", FORM_NUM, "ㄉㄝㄥˋ"));
+        // The other glyphs of the `ㄫ` key are expanded by the reads (§35).
+        assert!(!has(&tl_stored, "tps", FORM_NUM, "ㄉㄝㆭˋ"));
+        for query in ["ㄉㄝㄥˋ", "ㄉㄧㄥˋ"] {
+            let q = derive_custom_query_key(query, "tps").unwrap();
+            assert!(
+                query_hits_stored(&tl_stored, &q),
+                "TPS query {query:?} must find `téng`"
+            );
+        }
+    }
+
+    // `ek` is a TL special final as `eng` is; only a spelling TL does not have
+    // makes a word POJ, wherever its tone mark sits.
+    #[test]
+    fn display_roman_folds_only_words_with_a_poj_only_spelling() {
+        for (saved, tl) in [
+            ("pek", "pek"),
+            ("pe̍k", "pe̍k"),
+            ("kuán-phek-lêng", "kuán-phek-lêng"),
+            ("chêng-pek", "tsîng-pik"),
+            ("goân-têng", "guân-tîng"),
+            ("goan-teng", "guan-ting"),
+            ("hoē-têng", "huē-tîng"),
+        ] {
+            assert_eq!(custom_display_roman(saved, InputMode::Tl, true), tl);
+        }
     }
 }

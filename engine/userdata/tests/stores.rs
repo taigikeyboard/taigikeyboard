@@ -612,6 +612,59 @@ fn keys_written_by_an_older_derivation_are_rederived_once() {
 }
 
 #[test]
+fn the_search_page_finds_a_tl_eng_entry_typed_with_e_and_the_ng_key() {
+    let directory = scratch();
+    let store = custom_store(
+        &directory,
+        Arc::new(userdata::derive_custom_search_keys),
+        CustomDictionaryStore::MAX_ENTRIES,
+    );
+    store
+        .upsert(&CustomDictionaryRow::new("éng-tsēng", "永靖"))
+        .unwrap();
+    for typed in ["ㄝㄥㄗㄝㄥ", "ㆤㄥㄗㆤㄥ", "ㆤㆭㄗㆤㆭ", "ㆤㄥ"] {
+        assert_eq!(
+            hanji_of(&store.rows_matching(&query_key(typed, "tps"), 20)),
+            ["永靖"],
+            "{typed}"
+        );
+    }
+}
+
+#[test]
+fn every_entry_of_a_dictionary_larger_than_one_chunk_is_rederived() {
+    // trace: IMPORT_CHUNK_SIZE is 500; 1001 entries take three chunks.
+    let directory = scratch();
+    let old_store = custom_store(
+        &directory,
+        stub_deriver("old-"),
+        CustomDictionaryStore::MAX_ENTRIES,
+    );
+    let rows: Vec<CustomDictionaryRow> = (0..1001)
+        .map(|n| CustomDictionaryRow::new(&format!("gua{n}x"), &format!("我{n}")))
+        .collect();
+    assert_eq!(old_store.batch_import(&rows).unwrap().imported, 1001);
+    drop(old_store);
+    set_user_version(&directory, 10);
+
+    let new_store = custom_store(
+        &directory,
+        stub_deriver("new-"),
+        CustomDictionaryStore::MAX_ENTRIES,
+    );
+    new_store.rederive_search_keys_if_needed().unwrap();
+    assert_eq!(
+        new_store
+            .rows_matching(&query_key("new-gua", "tl"), 2000)
+            .len(),
+        1001
+    );
+    assert!(new_store
+        .rows_matching(&query_key("old-gua", "tl"), 20)
+        .is_empty());
+}
+
+#[test]
 fn an_unversioned_store_with_rows_is_rederived_and_an_edit_in_flight_keeps_its_own_keys() {
     let directory = scratch();
     let old_store = custom_store(

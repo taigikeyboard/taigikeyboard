@@ -63,6 +63,8 @@ fn a_user_word_is_found_under_either_reading_of_a_tps_key() {
         ("ku-môo", "自訂龜毛", "學著龜毛", "ㄍㄨㄇㆦ"),
         ("huann-hí", "自訂歡喜", "學著歡喜", "ㄏㄨㆩㄏㄧ"),
         ("khó-kǹg", "自訂考卷", "學著考卷", "ㄎㄛㄍㄫ"),
+        // trace: TL eng is ㄝㄥ; ㆤ + the ㄫ key also reads as it.
+        ("éng-tsēng", "自訂永靖", "學著永靖", "ㆤㄫㄗㆤㄫ"),
     ];
     for (reading, custom, learned, _) in words {
         stores
@@ -109,6 +111,13 @@ fn a_user_word_is_found_under_either_reading_of_a_tps_key() {
         // Another tone is another word.
         expect("ㄍㄠㄉㄞˋ", word, false);
     }
+    for word in ["自訂永靖", "學著永靖"] {
+        expect("ㄝㄫㄗㄝㄫ", word, true);
+        expect("ㆤㄫˋㄗㆤㄫ˫", word, true);
+        // The POJ reading of the same letters (`éng` = TL `íng`).
+        expect("ㄧㄫㄗㄧㄫ", word, true);
+        expect("ㆤㄫˊㄗㆤㄫ˫", word, false);
+    }
     // A custom word still being typed into its last syllable.
     expect("ㄏㄨㆩㄏ", "自訂歡喜", true);
     // trace: `ㄍㄚㄉ` folds to `ㄍㄚㆵ`; unclosed, the key may still open tâi …
@@ -117,8 +126,12 @@ fn a_user_word_is_found_under_either_reading_of_a_tps_key() {
     expect("ㄍㄚㄉ ", "自訂家台", false);
 
     // The sentence walk meets the word on an inner edge.
-    for (keys, word) in [("ㆣㄨㄚˋㄍㄠㄉㄞ", "交代"), ("ㆣㄨㄚˋㄎㄛㄍㄫ", "考卷")]
-    {
+    for (keys, word) in [
+        ("ㆣㄨㄚˋㄍㄠㄉㄞ", "交代"),
+        ("ㆣㄨㄚˋㄎㄛㄍㄫ", "考卷"),
+        ("ㆣㄨㄚˋㄝㄫㄗㄝㄫ", "永靖"),
+        ("ㆣㄨㄚˋㆤㄫㄗㆤㄫ", "永靖"),
+    ] {
         let rows = listed(keys);
         if !rows.iter().any(|candidate| {
             candidate.hanji.as_deref().is_some_and(|hanji| {

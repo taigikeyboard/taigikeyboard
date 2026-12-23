@@ -11,6 +11,10 @@
 //! worst case 82,944 for a 9-syllable entry; the automaton only walks
 //! branches the FST actually has).
 //!
+//! `ㆤ` directly before the `ㄫ` key shares ONE two-glyph slot with it, whose
+//! alternatives are `ㆤ` + each family member and TL `eng` `ㄝㄥ`
+//! (`phonetics::reads_as_tps_eng`) — never `ㄝㆭ`, which is two other syllables.
+//!
 //! Positional restriction: callers pass the byte offsets of slots that sit
 //! immediately before a HARD syllable close (a stripped separator / hyphen
 //! barrier, or a tone mark). Those slots keep only `Final`-role members —
@@ -31,7 +35,7 @@
 //! charwise diff.
 
 use fst::Automaton;
-use phonetics::{tps_ambiguity_family, TpsGlyphRole};
+use phonetics::{reads_as_tps_eng, tps_ambiguity_family, TpsGlyphRole, TPS_ENG};
 
 /// How the pattern terminates against the stored key bytes.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -61,7 +65,7 @@ pub struct TpsKeyPattern {
 
 /// Automaton state. `slot`/`offset` walk the pattern; `viable` is the
 /// bitmask of alternatives still consistent with the bytes seen in the
-/// current slot (families have ≤3 members + the literal, so u8 suffices).
+/// current slot (at most 3 family members, the literal and `eng`, so u8 suffices).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum PatternState {
     Pattern {
@@ -93,32 +97,33 @@ impl TpsKeyPattern {
     /// but callers gate by the `tps:` prefix and never pay for that.
     pub fn new(key: &str, wire: WireMode, final_only_offsets: &[usize]) -> Self {
         let chars: Vec<(usize, char)> = key.char_indices().collect();
-        let mut slots: Vec<Slot> = Vec::with_capacity(chars.len());
-        for (i, &(offset, c)) in chars.iter().enumerate() {
+        let is_final_only = |i: usize| {
             let next_is_tone_mark = chars
                 .get(i + 1)
-                .is_some_and(|&(_, n)| phonetics::is_tps_tone_mark(n));
-            let final_only = next_is_tone_mark || final_only_offsets.contains(&offset);
-            let alternatives = match tps_ambiguity_family(c) {
-                Some(family) => {
-                    let mut alts: Vec<Vec<u8>> = family
-                        .iter()
-                        .filter(|m| !final_only || m.role == TpsGlyphRole::Final)
-                        .map(|m| m.glyph.to_string().into_bytes())
-                        .collect();
-                    // The literal glyph must stay viable even when its role
-                    // is filtered out: the user may have long-pressed the
-                    // Initial form explicitly, and dropping the literal
-                    // would make the pattern reject the buffer's own text.
-                    let literal = c.to_string().into_bytes();
-                    if !alts.contains(&literal) {
-                        alts.push(literal);
-                    }
-                    alts
-                }
-                None => vec![c.to_string().into_bytes()],
-            };
+                .is_some_and(|&(_, next)| phonetics::is_tps_tone_mark(next));
+            next_is_tone_mark || final_only_offsets.contains(&chars[i].0)
+        };
+        let mut slots: Vec<Slot> = Vec::with_capacity(chars.len());
+        let mut i = 0;
+        while let Some(&(_, c)) = chars.get(i) {
+            let next = chars.get(i + 1).map(|&(_, next)| next);
+            // A close between the two glyphs makes them two syllables.
+            if let Some(next) = next.filter(|_| reads_as_tps_eng(c, next) && !is_final_only(i)) {
+                let mut alternatives: Vec<Vec<u8>> = glyph_readings(next, is_final_only(i + 1))
+                    .into_iter()
+                    .map(|reading| format!("{c}{reading}").into_bytes())
+                    .collect();
+                alternatives.push(TPS_ENG.as_bytes().to_vec());
+                slots.push(Slot { alternatives });
+                i += 2;
+                continue;
+            }
+            let alternatives = glyph_readings(c, is_final_only(i))
+                .into_iter()
+                .map(|reading| reading.to_string().into_bytes())
+                .collect();
             slots.push(Slot { alternatives });
+            i += 1;
         }
         TpsKeyPattern { slots, wire }
     }
@@ -200,9 +205,9 @@ impl TpsKeyPattern {
                         }
                     }
                 }
-                // Alternatives within a slot share their byte length (all
-                // family members are 3-byte glyphs; fixed slots have one
-                // alternative), so "one alternative completed" and "others
+                // Alternatives within a slot share their byte length (3-byte
+                // family members, 6-byte `ㆤ` + `ㄫ`-key pairs, or one fixed
+                // glyph), so "one alternative completed" and "others
                 // still mid-way" cannot coexist.
                 debug_assert!(
                     !(advanced_done && next_viable != 0),
@@ -226,6 +231,26 @@ impl TpsKeyPattern {
             }
         }
     }
+}
+
+/// The glyphs a typed `glyph` can be read as: its ambiguity family (the
+/// `Final` members alone when `final_only`), or itself.
+fn glyph_readings(glyph: char, final_only: bool) -> Vec<char> {
+    let Some(family) = tps_ambiguity_family(glyph) else {
+        return vec![glyph];
+    };
+    let mut readings: Vec<char> = family
+        .iter()
+        .filter(|member| !final_only || member.role == TpsGlyphRole::Final)
+        .map(|member| member.glyph)
+        .collect();
+    // The literal glyph must stay viable even when its role is filtered out:
+    // the user may have long-pressed the Initial form explicitly, and dropping
+    // the literal would make the pattern reject the buffer's own text.
+    if !readings.contains(&glyph) {
+        readings.push(glyph);
+    }
+    readings
 }
 
 impl Automaton for &TpsKeyPattern {
@@ -291,6 +316,24 @@ mod tests {
             out.push(String::from_utf8_lossy(key).into_owned());
         }
         out
+    }
+
+    #[test]
+    fn e_before_the_ng_key_also_reads_as_eng() {
+        let set = set_of(&["tps:ㄝㄥㄗㄝㄥ", "tps:ㄝㆭ", "tps:ㆤㆭ", "tps:ㄝㄥ"]);
+        for typed in ["tps:ㆤㄥㄗㆤㄥ", "tps:ㆤㆭㄗㆤㆭ", "tps:ㆤㄫㄗㆤㄫ"] {
+            let pattern = TpsKeyPattern::new(typed, WireMode::Exact, &[]);
+            assert_eq!(matches(&set, &pattern), ["tps:ㄝㄥㄗㄝㄥ"], "{typed}");
+        }
+        // Both readings of the pair, and never `ㄝㆭ` (`ee` + `ng`).
+        let mut found = matches(&set, &TpsKeyPattern::new("tps:ㆤㆭ", WireMode::Exact, &[]));
+        found.sort_unstable();
+        let mut expected = vec!["tps:ㄝㄥ".to_owned(), "tps:ㆤㆭ".to_owned()];
+        expected.sort_unstable();
+        assert_eq!(found, expected);
+        // A close after `ㆤ` leaves only the two-syllable reading.
+        let closed = TpsKeyPattern::new("tps:ㆤㆭ", WireMode::Exact, &["tps:".len()]);
+        assert_eq!(matches(&set, &closed), ["tps:ㆤㆭ"]);
     }
 
     #[test]

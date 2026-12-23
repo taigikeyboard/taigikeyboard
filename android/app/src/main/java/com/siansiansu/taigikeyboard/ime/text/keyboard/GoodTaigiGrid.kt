@@ -21,6 +21,7 @@ import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.input.pointer.pointerInteropFilter
 import androidx.compose.ui.platform.LocalContext
 import com.siansiansu.taigikeyboard.R
+import com.siansiansu.taigikeyboard.engine.LetterCase
 import com.siansiansu.taigikeyboard.engine.RustEngineBridge
 import com.siansiansu.taigikeyboard.engine.goodTaigi
 import com.siansiansu.taigikeyboard.engine.proto.GoodTaigiPage
@@ -78,7 +79,11 @@ internal fun GoodTaigiGrid(
     // where each candidate carries both scripts, and TPS is always full-width.
     val isFullWidth = service.prefs.isFullWidthPunctuation
     val settings = remember(config) { GridSettings(config) }
-    val request = remember(settings, raw, page, mode, left, isFullWidth) { settings.request(page, mode, raw, isFullWidth, left) }
+    val letterCase = LetterCase.from(appearance.caps, appearance.capsLock)
+    val isNasalMarkerUppercase = appearance.isNasalMarkerUppercaseEnabled
+    val request = remember(settings, raw, page, mode, left, isFullWidth, letterCase, isNasalMarkerUppercase) {
+        settings.request(page, mode, raw, isFullWidth, left, letterCase, isNasalMarkerUppercase)
+    }
     val gridHeight = goodTaigiGridHeight(rowCount, dimensions)
 
     fun key(i: Int) = settings.arrangement.keyAt(i, left, page) ?: -1
@@ -245,18 +250,31 @@ private fun GestureOverlay(
 /** A stroke that starts a syllable: its wheel opens sooner than other holds. */
 private fun GoodTaigiStroke.Builder.isOnset(): Boolean = page == GoodTaigiPage.GOOD_TAIGI_PAGE_TAIGI && (key in 1..3 || key == 6) && previous.isEmpty()
 
-private fun GoodTaigiStroke.Builder.holdDelayMs(): Long =
-    when {
-        isOnset() -> 125L
-        key == SPACE_KEY -> 300L
-        else -> 350L
+/** When the engine opens the hold of a key (`good_taigi.rs` `hold_ms`), in milliseconds. */
+private fun holdMs(key: Int): Long =
+    when (key) {
+        7, 8, in 11..13 -> 190L
+        in 16..18 -> 260L
+        else -> 300L
     }
+
+/** A frame's margin: a sample from before the hold, delivered after it, would close the layer again. */
+private fun GoodTaigiStroke.Builder.holdDelayMs(): Long = if (isOnset()) 125L else holdMs(key) + 20L
+
+/** Whether the path sample [back] places from the last lies on the center of its key, where a finger holds. */
+private fun GoodTaigiStroke.Builder.isAtCenter(back: Int = 0): Boolean {
+    val at = pathCount - 3 * (back + 1)
+    return maxOf(kotlin.math.abs(getPath(at)), kotlin.math.abs(getPath(at + 1))) < 18
+}
+
+/** Whether the sample just added starts a hold: the first, one back at the center, or any of an onset. */
+private fun GoodTaigiStroke.Builder.startsHold(): Boolean = pathCount == 3 || isOnset() || isAtCenter() && !isAtCenter(back = 1)
 
 /** What the stroke shows once its finger has rested for [holdDelayMs]; null when it moved too far to be a hold. */
 private fun GoodTaigiStroke.Builder.held(): GoodTaigiResult? {
     val px = getPath(pathCount - 3)
     val py = getPath(pathCount - 2)
-    if (!isOnset() && maxOf(kotlin.math.abs(px), kotlin.math.abs(py)) >= 18) return null
+    if (!isOnset() && !isAtCenter()) return null
     val sample = clone().addPath(px).addPath(py).addPath(getPath(pathCount - 1) + holdDelayMs().toInt())
     return RustEngineBridge.goodTaigi(sample.build())
 }
@@ -312,7 +330,7 @@ private class PreviewGesture : GridGesture {
             val s = stroke ?: continue
             s.addPath(((x - touch.startX) * 100 / w).toInt()).addPath(((y - touch.startY) * 100 / h).toInt()).addPath(touch.elapsed.toInt())
             show(RustEngineBridge.goodTaigi(s.build()))
-            if (phase == Phase.BEGAN || s.isOnset()) {
+            if (s.startsHold()) {
                 cancelHold()
                 hold = Runnable { if (stroke === s) s.held()?.let(::show) }.also { handler.postDelayed(it, s.holdDelayMs()) }
             }
@@ -515,7 +533,7 @@ private class GridSession(
             return
         }
         val isTaigiPage = s.page == GoodTaigiPage.GOOD_TAIGI_PAGE_TAIGI
-        if (phase == Phase.BEGAN || s.isOnset() && phase == Phase.MOVED) {
+        if (phase != Phase.ENDED && !choosing && s.startsHold()) {
             hold?.let { handler.removeCallbacks(it) }
             hold = Runnable {
                 if (stroke === s) {
@@ -574,7 +592,7 @@ private class GridSession(
             val pendingDigit = s.key == 5 && s.digits && result.endpoint == "@double"
             val pendingMark = isTaigiPage && s.key == 18 && s.previous != "@mark" && s.marksList.drop(9).any { it.isNotEmpty() }
             if ((pendingMark || pendingDigit) &&
-                touch.elapsed < 300 &&
+                touch.elapsed < holdMs(s.key) &&
                 kotlin.math.abs(x - startX) < w * 0.18f &&
                 kotlin.math.abs(y - startY) < h * 0.18f
             ) {
