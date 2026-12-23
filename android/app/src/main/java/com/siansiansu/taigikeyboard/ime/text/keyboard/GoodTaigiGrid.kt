@@ -2,7 +2,9 @@
 
 package com.siansiansu.taigikeyboard.ime.text.keyboard
 
+import android.graphics.CornerPathEffect
 import android.graphics.Paint
+import android.graphics.Path
 import android.os.Handler
 import android.os.Looper
 import android.view.MotionEvent
@@ -17,9 +19,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.input.pointer.pointerInteropFilter
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.dimensionResource
 import com.siansiansu.taigikeyboard.R
 import com.siansiansu.taigikeyboard.engine.LetterCase
 import com.siansiansu.taigikeyboard.engine.RustEngineBridge
@@ -31,6 +37,7 @@ import com.siansiansu.taigikeyboard.ime.text.composing.ComposingManager
 import com.siansiansu.taigikeyboard.ime.text.key.KeyCode
 import com.siansiansu.taigikeyboard.ime.text.key.KeyData
 import com.siansiansu.taigikeyboard.ime.text.keyboard.GoodTaigiTouchTracker.Phase
+import com.siansiansu.taigikeyboard.ime.text.layout.GoodTaigiArrangement
 import com.siansiansu.taigikeyboard.ime.theme.getColorFromAttr
 
 /** The GoodTaigi page that takes the place of the key rows, null while they stay; [config] is the stored preference. */
@@ -73,7 +80,7 @@ internal fun GoodTaigiGrid(
     val service = ime.taigikeyboard
     val raw by composer.rawInput.collectAsState()
     val mode = appearance.inputMode
-    val session = remember(ime, config, page, mode, left, composer) { GridSession(ime) }
+    val session = remember(ime, config, page, mode, left, composer) { GridSession(ime, showsCross = GridSettings(config).showsWheel) }
     DisposableEffect(session) { onDispose { session.dispose() } }
     // The width of the other layouts' punctuation, not the lead script: 文/A flips only the width
     // where each candidate carries both scripts, and TPS is always full-width.
@@ -92,8 +99,12 @@ internal fun GoodTaigiGrid(
             session.touch(it, dimensions.containerWidth / 5f, gridHeight / 4f, request, ::key)
         },
     ) {
-        GoodTaigiKeys(request, settings, appearance, dimensions, gridHeight)
+        GoodTaigiKeys(request, settings, appearance, dimensions, gridHeight, pressedKey = session.flick?.key)
         GestureOverlay(session, settings.showsWheel, appearance, Modifier.matchParentSize())
+        session.flick?.let { flick ->
+            val place = (0 until GOOD_TAIGI_KEYS).firstOrNull { key(it) == flick.key } ?: return@let
+            FlickOverlay(flick, place, appearance, dimensions, Modifier.matchParentSize())
+        }
     }
 }
 
@@ -138,6 +149,9 @@ private interface GridGesture {
     val labels: List<String>
     val picked: Int
     val preview: String
+
+    /** Whether the wheel or the bubble shows the touch; the English and number pages have [FlickOverlay]. */
+    val showsPreview: Boolean get() = true
     val x: Float
     val y: Float
 }
@@ -214,7 +228,7 @@ private fun GestureOverlay(
             paint.color = highlightColor
             val px = session.x.coerceIn(w * .2f, size.width - w * .2f)
             canvas.drawRect(px - 2 * density, y - h * .26f, px + 2 * density, y + h * .26f, paint)
-        } else if (session.preview.isNotEmpty()) {
+        } else if (session.showsPreview && session.preview.isNotEmpty()) {
             val isWheel = showsWheel && session.labels.size == 9 && session.labels.drop(1).any(String::isNotBlank)
             val radius = if (isWheel) minOf(1.3f * h, w * 1.18f) else h * .48f
             val x = session.x.coerceIn(radius, size.width - radius)
@@ -247,6 +261,88 @@ private fun GestureOverlay(
     }
 }
 
+/** The pentagon or the cross of [flick], whose key is at the grid position [place]. */
+@Composable
+private fun FlickOverlay(
+    flick: GoodTaigiFlick,
+    place: Int,
+    appearance: KeyboardAppearance,
+    dimensions: KeyDimensions,
+    modifier: Modifier,
+) {
+    val context = LocalContext.current
+    val palette = appearance.colorSettings.calloutPalette
+    val panelColor = palette?.first ?: remember(context) { getColorFromAttr(context, R.attr.key_popup_bgColor) }
+    val textColor = palette?.second ?: remember(context) { getColorFromAttr(context, R.attr.key_popup_fgColor) }
+    val ringColor = remember(context) { getColorFromAttr(context, R.attr.key_popup_extended_shadowColor) }
+    val (highlightColor, highlightTextColor) = appearance.colorSettings.goodTaigiHighlight
+    val barHeight = dimensionResource(R.dimen.smartbar_height) * dimensions.keyHeightFactor
+    val textPaint = remember(appearance.typeface) {
+        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            textAlign = Paint.Align.CENTER
+            typeface = appearance.typeface
+        }
+    }
+    val shapePaint = remember { Paint(Paint.ANTI_ALIAS_FLAG) }
+    Canvas(modifier) {
+        val canvas = drawContext.canvas.nativeCanvas
+        val cellSize = Size(size.width / GOOD_TAIGI_COLUMNS, size.height / 4)
+        val cell = Rect(Offset(place % GOOD_TAIGI_COLUMNS * cellSize.width, place / GOOD_TAIGI_COLUMNS * cellSize.height), cellSize)
+        val marginH = dimensions.keyMarginH.toFloat()
+        val marginV = dimensions.keyMarginV.toFloat()
+        val key = Rect(cell.left + marginH, cell.top + marginV, cell.right - marginH, cell.bottom - marginV)
+        // The top row's upward flick opens over the candidate bar (`text_input_layout.xml` does not clip it).
+        val bounds = Rect(0f, -barHeight.toPx(), size.width, size.height)
+        val radius = 5 * density
+
+        fun label(
+            slot: Int,
+            center: Offset,
+            color: Int,
+        ) {
+            val text = flick.labels[slot]
+            textPaint.color = color
+            textPaint.textSize = minOf(34 * density, key.height * .56f)
+            textPaint.textSize *= minOf(1f, key.width / textPaint.measureText(text).coerceAtLeast(1f))
+            canvas.drawText(text, center.x, center.y - (textPaint.ascent() + textPaint.descent()) / 2, textPaint)
+        }
+
+        // The key popup's 1dp ring, then the face.
+        fun panel(
+            color: Int,
+            draw: () -> Unit,
+        ) {
+            shapePaint.style = Paint.Style.STROKE
+            shapePaint.strokeWidth = 2 * density
+            shapePaint.color = ringColor
+            draw()
+            shapePaint.style = Paint.Style.FILL
+            shapePaint.color = color
+            draw()
+        }
+
+        if (flick.isExpanded) {
+            shapePaint.pathEffect = null
+            for ((slot, rect) in GoodTaigiFlickBubble.cross(flick.labels, cell, bounds)) {
+                panel(if (slot == 0) highlightColor else panelColor) {
+                    canvas.drawRoundRect(rect.left, rect.top, rect.right, rect.bottom, radius, radius, shapePaint)
+                }
+                label(slot, rect.center, if (slot == 0) highlightTextColor else textColor)
+            }
+        } else if (!flick.labels.getOrNull(flick.slot).isNullOrEmpty()) {
+            val rect = GoodTaigiFlickBubble.pentagon(flick.slot, key, Size(2 * marginH, 2 * marginV), bounds) ?: return@Canvas
+            val path = Path()
+            GoodTaigiFlickBubble.corners(flick.slot, rect).forEachIndexed { i, corner ->
+                if (i == 0) path.moveTo(corner.x, corner.y) else path.lineTo(corner.x, corner.y)
+            }
+            path.close()
+            shapePaint.pathEffect = CornerPathEffect(radius)
+            panel(panelColor) { canvas.drawPath(path, shapePaint) }
+            label(flick.slot, GoodTaigiFlickBubble.labelCenter(flick.slot, rect), textColor)
+        }
+    }
+}
+
 /** A stroke that starts a syllable: its wheel opens sooner than other holds. */
 private fun GoodTaigiStroke.Builder.isOnset(): Boolean = page == GoodTaigiPage.GOOD_TAIGI_PAGE_TAIGI && (key in 1..3 || key == 6) && previous.isEmpty()
 
@@ -259,7 +355,15 @@ private fun holdMs(key: Int): Long =
     }
 
 /** A frame's margin: a sample from before the hold, delivered after it, would close the layer again. */
-private fun GoodTaigiStroke.Builder.holdDelayMs(): Long = if (isOnset()) 125L else holdMs(key) + 20L
+private fun GoodTaigiStroke.Builder.holdDelayMs(): Long =
+    when {
+        isOnset() -> 125L
+        expands() -> GoodTaigiFlickBubble.EXPAND_MS
+        else -> holdMs(key) + 20L
+    }
+
+/** Whether holding the key shows all of its characters: a character key of the English or number page. */
+private fun GoodTaigiStroke.Builder.expands(): Boolean = page != GoodTaigiPage.GOOD_TAIGI_PAGE_TAIGI && GoodTaigiArrangement.isCharacter(key)
 
 /** Whether the path sample [back] places from the last lies on the center of its key, where a finger holds. */
 private fun GoodTaigiStroke.Builder.isAtCenter(back: Int = 0): Boolean {
@@ -348,6 +452,8 @@ private class PreviewGesture : GridGesture {
 
 private class GridSession(
     val ime: ImeKeyEventDispatcher,
+    /** Whether a held key of the English or number page opens its cross. */
+    private val showsCross: Boolean,
 ) : GridGesture {
     private val service = ime.taigikeyboard
     private val manager get() = service.textInputManager
@@ -405,9 +511,25 @@ private class GridSession(
         }
     }
 
+    /** The touch as the English and number pages show it; it outlives the release by a moment. */
+    var flick by mutableStateOf<GoodTaigiFlick?>(null)
+        private set
+    private val dismissFlick = Runnable { flick = null }
+
+    /** Shows the touch on an English or number page. A cross stays open while the finger rests on its key. */
+    private fun showFlick(
+        stroke: GoodTaigiStroke.Builder,
+        result: GoodTaigiResult,
+    ) {
+        if (stroke.page == GoodTaigiPage.GOOD_TAIGI_PAGE_TAIGI) return
+        handler.removeCallbacks(dismissFlick)
+        flick = GoodTaigiFlick(stroke.key, result.picked, result.labelsList, isExpanded = result.picked == 0 && flick?.isExpanded == true)
+    }
+
     fun dispose() {
         cancelMark()
         resetContact()
+        handler.removeCallbacks(dismissFlick)
     }
 
     private fun resetContact() {
@@ -422,6 +544,10 @@ private class GridSession(
         stroke = null
         preview = ""
         tracking = false
+        if (flick != null) {
+            handler.removeCallbacks(dismissFlick)
+            handler.postDelayed(dismissFlick, GoodTaigiFlickBubble.LINGER_MS)
+        }
     }
 
     /** Deletes again and again while Delete is held, at the pace of the other layouts ([KeyTouchCoordinator]). */
@@ -459,6 +585,7 @@ private class GridSession(
     override var labels by mutableStateOf<List<String>>(emptyList())
     override var picked by mutableStateOf(0)
     override var preview by mutableStateOf("")
+    override val showsPreview get() = flick == null
     override var x by mutableStateOf(0f)
     override var y by mutableStateOf(0f)
 
@@ -489,6 +616,7 @@ private class GridSession(
         val i = key((y / h).toInt().coerceIn(0, 3) * 5 + (x / w).toInt().coerceIn(0, 4))
         when (phase) {
             Phase.BEGAN -> {
+                flick = null
                 val secondMark = pending != null && i == pendingKey
                 if (!secondMark) pending?.run()
                 cancelMark()
@@ -542,6 +670,9 @@ private class GridSession(
                         picked = held.picked
                         preview = held.preview
                         tracking = held.action == "cursor"
+                        showFlick(s, held)
+                        // The engine's center is a circle inside the hold's square: a finger in a corner has flicked.
+                        if (showsCross && s.expands()) flick = flick?.copy(isExpanded = held.picked == 0)
                         if (held.action == "choose" && raw == s.raw) aim(w, h)
                     }
                 }
@@ -567,6 +698,7 @@ private class GridSession(
         labels = result.labelsList
         picked = result.picked
         preview = result.preview
+        showFlick(s, result)
         if (result.action == "cursor") {
             val steps = ((x - startX) / ime.cursorSwipeUnitPx).toInt()
             val delta = steps - moved

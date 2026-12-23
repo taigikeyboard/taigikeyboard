@@ -26,6 +26,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.core.graphics.ColorUtils
 import com.siansiansu.taigikeyboard.R
 import com.siansiansu.taigikeyboard.engine.RustEngineBridge
 import com.siansiansu.taigikeyboard.engine.goodTaigi
@@ -36,8 +37,13 @@ import com.siansiansu.taigikeyboard.ime.text.key.KeyData
 import com.siansiansu.taigikeyboard.ime.text.key.KeyType
 import com.siansiansu.taigikeyboard.ime.text.layout.GoodTaigiArrangement
 import com.siansiansu.taigikeyboard.ime.theme.getColorFromAttr
+import com.siansiansu.taigikeyboard.ime.theme.pressedKeyFillArgb
 
 internal const val GOOD_TAIGI_COLUMNS = 5
+
+/** Darkens a held key whose see-through theme fill has no pressed fill: black at 35 %. */
+private const val PRESSED_DIM = 0x59000000
+
 private const val ROWS = 4
 internal const val GOOD_TAIGI_KEYS = GOOD_TAIGI_COLUMNS * ROWS
 
@@ -75,6 +81,7 @@ internal fun hasLanding(
  * Draws the grid's keys with the labels the engine gives for [request].
  *
  * @param gridHeight the height in px of all four rows ([goodTaigiGridHeight]).
+ * @param pressedKey the key held on an English or number page, which takes the pressed fill.
  */
 @Composable
 internal fun GoodTaigiKeys(
@@ -84,6 +91,7 @@ internal fun GoodTaigiKeys(
     dimensions: KeyDimensions,
     gridHeight: Int,
     isPreview: Boolean = false,
+    pressedKey: Int? = null,
 ) {
     val labels = remember(request) { RustEngineBridge.goodTaigi(request)?.labelsList.orEmpty() }
     val context = LocalContext.current
@@ -124,6 +132,7 @@ internal fun GoodTaigiKeys(
                 labels = if (settings.showsHints) all else listOf(all[0]) + List(GoodTaigiKeyLabels.SLOTS - 1) { "" },
                 size = if (isJoinedSpace) keySize.copy(height = keySize.height + with(density) { pitchY.toDp().value }) else keySize,
                 isBlank = isBlank,
+                isPressed = key == pressedKey,
                 isSwitchedOn = request.page == GoodTaigiPage.GOOD_TAIGI_PAGE_TAIGI &&
                     (key == LETTERS_KEY && settings.hasLetters || key == NUMBERS_KEY && settings.hasDigits),
                 appearance = appearance,
@@ -141,6 +150,7 @@ private fun GoodTaigiKey(
     labels: List<String>,
     size: Size,
     isBlank: Boolean,
+    isPressed: Boolean,
     isSwitchedOn: Boolean,
     appearance: KeyboardAppearance,
     palette: ThemePalette,
@@ -150,15 +160,18 @@ private fun GoodTaigiKey(
     val colors = appearance.colorSettings
     val data = remember(key, isBlank) { if (isBlank) KeyData(0) else keyData(key) }
     val isFunction = isFunctionKey(data)
-    val fill =
+    val customFill = if (isFunction || key == RETURN_KEY) colors.specialKeyFillColor else colors.normalKeyFillColor
+    val themedFill =
         resolveBackgroundColor(
             themeColors = palette,
             data = data,
             isFunctionKey = isFunction,
-            pressed = false,
+            pressed = isPressed,
             isFullWidthPunctuation = appearance.isFullWidthPunctuation,
-            customFill = if (isFunction || key == RETURN_KEY) colors.specialKeyFillColor else colors.normalKeyFillColor,
+            customFill = customFill,
         )
+    val isDimmed = isPressed && customFill != null && pressedKeyFillArgb(customFill) == null
+    val fill = if (isDimmed) ColorUtils.compositeColors(PRESSED_DIM, themedFill) else themedFill
     val tapVisual =
         when (key) {
             SCRIPT_KEY -> KeyVisual.Icon(R.drawable.ic_translate, palette.keyFg)

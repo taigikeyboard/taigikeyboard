@@ -130,15 +130,15 @@ A user theme renders **light-only**: iOS `ThemeId.forcedColorScheme` / Android `
 
 The English autocorrect highlight is deliberately absent: neither platform emits an autocorrect suggestion (iOS `EnglishAutocompleteService` builds `AutocompleteSuggestion(text:)` only), so there is nothing to theme.
 
-**Tier 1 — USER-adjustable (the six roles above):** background, key fill, key text, candidate text, candidate highlight, GoodTaigi highlight (the wheel's center and picked letter, the bubble, the caret and candidate marks, and at 9 % opacity the switched-on ABC / 123 keys).
+**Tier 1 — USER-adjustable (the six roles above):** background, key fill, key text, candidate text, candidate highlight, GoodTaigi highlight (the wheel's center and picked letter, the bubble, the center of the English and number pages' cross, the caret and candidate marks, and at 9 % opacity the switched-on ABC / 123 keys).
 
 **Tier 2 — derived (follows a role, never set on its own):**
 
 | Source role | Elements |
 |---|---|
-| Callout fill (`calloutFill`: key fill; see-through keys over a solid / gradient → the background, gradient = per-byte midpoint; see-through keys over the adaptive background → adaptive keyboard background, light and dark mode) | key long-press popup + input callout, one-handed menu background, GoodTaigi flick wheel / caret ruler / candidate panel (with the key text; without a callout fill they keep their adaptive look) |
+| Callout fill (`calloutFill`: key fill; see-through keys over a solid / gradient → the background, gradient = per-byte midpoint; see-through keys over the adaptive background → adaptive keyboard background, light and dark mode) | key long-press popup + input callout, one-handed menu background, GoodTaigi flick wheel / pentagon and cross / caret ruler / candidate panel (with the key text; without a callout fill they keep their adaptive look) |
 | Key fill | emoji long-press popup, Android settings-panel switch off-track (iOS keeps the native Toggle: SwiftUI exposes no off-track color, `docs/contributing/ui-style-guide.md` § Switch) |
-| Key pressed fill (`pressedKeyFill`: dark → lightened 0.25, light → deepened 0.8, translucent → unchanged) | key pressed state, key long-press popup selected cell, Android translate-key active fill, Android emoji ABC / delete pressed |
+| Key pressed fill (`pressedKeyFill`: dark → lightened 0.25, light → deepened 0.8, translucent → unchanged, except that the GoodTaigi English / number pages darken the held key by 35 % black) | key pressed state, key long-press popup selected cell, Android translate-key active fill, Android emoji ABC / delete pressed |
 | Key text | popup / one-handed menu text, emoji category icons + ABC label + delete glyph, Android emoji tab-row divider |
 | Candidate text | expanded-grid lines, strip expand-toggle divider, English strip dividers, symbol-panel tab-row divider, toolbar icons |
 | Candidate highlight (pressed = highlight deepened, `candidateTints` pressed) | first-candidate box; pressed: candidate cells, expanded-overlay control buttons, Android toolbar buttons |
