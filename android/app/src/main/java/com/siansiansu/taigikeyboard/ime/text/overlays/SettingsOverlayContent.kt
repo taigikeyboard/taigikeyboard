@@ -46,6 +46,7 @@ import com.siansiansu.taigikeyboard.ime.settings.candidateDisplayModeOptions
 import com.siansiansu.taigikeyboard.ime.settings.nasalMarkerStyleOptions
 import com.siansiansu.taigikeyboard.ime.settings.syllableSeparatorOptions
 import com.siansiansu.taigikeyboard.ime.text.keyboard.computeBottomInsetPadding
+import com.siansiansu.taigikeyboard.ime.text.keyboard.goodTaigiSwitches
 import com.siansiansu.taigikeyboard.ime.theme.themeBackground
 import com.siansiansu.taigikeyboard.ui.components.SwitchRow
 import com.siansiansu.taigikeyboard.ui.theme.AppStyle
@@ -56,7 +57,7 @@ import kotlinx.coroutines.launch
  * Compose content for the keyboard settings overlay.
  *
  * Renders the Settings tab's (InputSettingsScreen) keyboard settings in its section order —
- * Typing / Keyboard / POJ / TPS / Feedback — styled for the keyboard overlay. Uses shared SwitchRow.
+ * Typing / Keyboard / POJ / TPS / GoodTaigi / Feedback — styled for the keyboard overlay. Uses shared SwitchRow.
  */
 @Composable
 fun SettingsOverlayContent(
@@ -332,6 +333,21 @@ fun SettingsOverlayContent(
             fontFamily = fontFamily,
             switchColors = switchColors,
         )
+
+        SectionHeader(L10n.layoutGoodTaigi, labelColor)
+        goodTaigiSwitches(prefs).forEach { item ->
+            SwitchRow(
+                label = item.label,
+                checked = item.checked,
+                onCheckedChange = {
+                    item.onCheckedChange(it)
+                    autoDismissIfNeeded()
+                },
+                labelColor = labelColor,
+                fontFamily = fontFamily,
+                switchColors = switchColors,
+            )
+        }
 
         SectionHeader(L10n.settingsFeedbackSectionTitle, labelColor)
         SwitchRow(
