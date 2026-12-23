@@ -1,8 +1,11 @@
 // The format bubble over a selection: bold, italic, quote and link as Markdown
-// markers, the Command / Control shortcuts, and Save's HTML reading them.
+// markers, the Command / Control shortcuts, Save's HTML reading them, and the
+// same formats typed as Markdown.
 
 import { expect, test } from "@playwright/test";
 import {
+  commitWord,
+  emptyBox,
   expectText,
   open,
   preedit,
@@ -199,4 +202,72 @@ test("typing hides the bubble", async ({ page }) => {
   await expect(bubble(page)).toBeVisible();
   await editor.press("Backspace");
   await expect(bubble(page)).toBeHidden();
+});
+
+/**
+ * The page with an empty text, in English mode: the keys reach the editor as
+ * typed, half-width.
+ * @param {Page} page
+ * @returns {Promise<Locator>}
+ */
+async function openInEnglish(page) {
+  const editor = await open(page);
+  await editor.press("Shift");
+  return editor;
+}
+
+test("a block's Markdown marker and a space turn the line into that block", async ({
+  page,
+}) => {
+  const editor = await openInEnglish(page);
+  for (const [keys, markdown] of [
+    ["# Title", "# Title"],
+    ["### Title", "### Title"],
+    ["> said", "> said"],
+    ["- item", "- item"],
+    ["3. item", "3. item"],
+  ]) {
+    await emptyBox(editor);
+    await editor.pressSequentially(keys);
+    await expectText(editor, markdown);
+  }
+  // No block of the format bubble's: the marker stays text.
+  await emptyBox(editor);
+  await editor.pressSequentially("#### x");
+  await expectText(editor, "#### x");
+});
+
+test("an inline Markdown span turns into its format as it closes", async ({
+  page,
+}) => {
+  const editor = await openInEnglish(page);
+  // What is typed after the span is not formatted.
+  await editor.pressSequentially("a **b** *c* ***d*** <u>e</u> f");
+  await expectText(editor, "a **b** *c* ***d*** <u>e</u> f");
+  await emptyBox(editor);
+  await editor.pressSequentially("see [here](taigikeyboard.tw) now");
+  await expectText(editor, "see [here](https://taigikeyboard.tw) now");
+});
+
+test("one undo brings the Markdown markers back as text", async ({ page }) => {
+  const editor = await openInEnglish(page);
+  await editor.pressSequentially("**b**");
+  await expectText(editor, "**b**");
+  await editor.press("ControlOrMeta+z");
+  await expectText(editor, "\\*\\*b\\*\\*");
+});
+
+test("Taigi mode's full-width ＃ and ＊ format as their Markdown twins", async ({
+  page,
+}) => {
+  const editor = await open(page);
+  // trace: the engine commits `#` as `＃` and `*` as `＊` in Taigi mode.
+  await editor.pressSequentially("# ");
+  await commitWord(editor);
+  await expectText(editor, "# 台灣");
+  await editor.press("Enter");
+  await editor.pressSequentially("**");
+  await commitWord(editor);
+  await editor.pressSequentially("**");
+  await expectText(editor, "# 台灣\n\n**台灣**");
 });

@@ -5,8 +5,10 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import {
+  blockShortcut,
   encodeUrl,
   fromPlainText,
+  inlineShortcut,
   normalizeUrl,
   parse,
   plainText,
@@ -233,4 +235,101 @@ test("a number with a backslash of its own reads back as written", () => {
 test("a pasted URL is encoded so its link holds", () => {
   assert.equal(encodeUrl("https://a.b/x y)"), "https://a.b/x%20y%29");
   roundTrip("[see](https://a.b/x%20y%29)");
+});
+
+test("a block's marker and its space turn a paragraph into the block", () => {
+  assert.deepEqual(blockShortcut("# "), { type: "heading", level: 1 });
+  assert.deepEqual(blockShortcut("### "), { type: "heading", level: 3 });
+  assert.deepEqual(blockShortcut("> "), { type: "quote" });
+  assert.deepEqual(blockShortcut("- "), {
+    type: "list",
+    ordered: false,
+    start: 1,
+  });
+  assert.deepEqual(blockShortcut("3. "), {
+    type: "list",
+    ordered: true,
+    start: 3,
+  });
+  // Taigi mode's full-width `＃`.
+  assert.deepEqual(blockShortcut("＃＃ "), { type: "heading", level: 2 });
+  // Not in the format bubble, not a marker alone, or Taigi punctuation.
+  for (const text of [
+    "#### ",
+    "#",
+    "* ",
+    "+ ",
+    "1) ",
+    "a# ",
+    "- x ",
+    "#＃ ",
+    "》 ",
+    "1。 ",
+  ]) {
+    assert.equal(blockShortcut(text), null, text);
+  }
+});
+
+test("a span closed at the caret is read with its format", () => {
+  assert.deepEqual(inlineShortcut("我欲去**台北**"), {
+    index: 3,
+    length: 6,
+    text: "台北",
+    format: { bold: true },
+  });
+  assert.deepEqual(inlineShortcut("*a*"), {
+    index: 0,
+    length: 3,
+    text: "a",
+    format: { italic: true },
+  });
+  assert.deepEqual(inlineShortcut("x ***a b***"), {
+    index: 2,
+    length: 9,
+    text: "a b",
+    format: { bold: true, italic: true },
+  });
+  assert.deepEqual(inlineShortcut("<u>khó</u>"), {
+    index: 0,
+    length: 10,
+    text: "khó",
+    format: { underline: true },
+  });
+  assert.deepEqual(inlineShortcut("看 [台語](taigikeyboard.tw)"), {
+    index: 2,
+    length: 22,
+    text: "台語",
+    format: { url: "https://taigikeyboard.tw" },
+  });
+  // Taigi mode's full-width `＊`.
+  assert.deepEqual(inlineShortcut("我欲去＊＊台北＊＊"), {
+    index: 3,
+    length: 6,
+    text: "台北",
+    format: { bold: true },
+  });
+  assert.deepEqual(inlineShortcut("＊台北＊")?.format, { italic: true });
+  // The latest span, not one closed before it.
+  assert.equal(inlineShortcut("**a** b **c**")?.index, 8);
+});
+
+test("text that closes no span is left alone", () => {
+  for (const text of [
+    "**a*", // one more star closes bold
+    "＊＊a＊",
+    "**a＊＊", // one span never mixes the two stars
+    "＊a*",
+    "「a」（b）",
+    "***a**",
+    "* a*",
+    "*a *",
+    "**",
+    "\\*a*",
+    "\\[a](b)",
+    "<u></u>",
+    "[a]()",
+    "a*",
+  ]) {
+    assert.equal(inlineShortcut(text), null, text);
+  }
 });
