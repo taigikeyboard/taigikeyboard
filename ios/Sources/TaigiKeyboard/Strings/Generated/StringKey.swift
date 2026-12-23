@@ -321,7 +321,6 @@ enum StringKey: String {
     case themeKeyBorderWidth = "i18n_theme_keyBorderWidth"
     case themeKeyShadow = "i18n_theme_keyShadow"
     case themeEditorTitleNew = "i18n_theme_editorTitleNew"
-    case themeEditorTitleEdit = "i18n_theme_editorTitleEdit"
     case themeNameHeader = "i18n_theme_nameHeader"
     case themeNamePlaceholder = "i18n_theme_namePlaceholder"
     case themeEditorResetAll = "i18n_theme_editorResetAll"

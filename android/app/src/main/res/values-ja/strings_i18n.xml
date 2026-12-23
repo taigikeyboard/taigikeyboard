@@ -323,7 +323,6 @@
     <string name="i18n_theme_keyBorderWidth">キーの枠線の太さ</string>
     <string name="i18n_theme_keyShadow">キーの影</string>
     <string name="i18n_theme_editorTitleNew">新しいテーマ</string>
-    <string name="i18n_theme_editorTitleEdit">テーマを編集</string>
     <string name="i18n_theme_nameHeader">テーマ名</string>
     <string name="i18n_theme_namePlaceholder">テーマ名を入力</string>
     <string name="i18n_theme_editorResetAll">既定値に戻す</string>

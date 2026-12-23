@@ -4,15 +4,16 @@ import SwiftUI
 /// tab — 240pt cards with screenshot previews, horizontal scroll).
 ///
 /// - **Custom Themes** — the user's saved themes (apply / edit / duplicate / delete via a
-///   per-card menu) plus a `Create New…` card (hidden at the cap). These show a
+///   per-card menu) plus a `Create New…` card (hidden at the cap), which asks the theme's name and
+///   then opens the editor, as on the Layout tab. These show a
 ///   live background preview (the theme surface, no sample key).
 /// - **Filled / Outlined / Borderless** — one shelf per built-in key-style family
 ///   (`BuiltInThemes.families`). All three carry the SAME 7 colors (Default + 5 light
 ///   gradients + dark Catppuccin); they differ only in key style (Filled = filled keys, Outlined =
 ///   transparent keys + outline, Borderless = transparent keys). Each card shows its
 ///   screenshot (or a neutral placeholder until one ships) and applies on tap. Every card
-///   but Default also has an apply / customize menu; Customize opens the editor on a new
-///   theme prefilled from that card (no menu at the cap, like Create New).
+///   but Default also has an apply / customize menu; Customize asks the name, prefilled
+///   with the card's, and opens the editor on a new theme started from it (no menu at the cap, like Create New).
 ///
 /// `selectedThemeId` / `themeRevision` are read via `@AppStorage` on the App
 /// Group store so selection + the user-theme list refresh reactively when the
@@ -27,6 +28,10 @@ struct ThemePickerView: View {
 
     @State private var userThemes: [UserTheme] = []
     @State private var editorRoute: ThemeEditorRoute?
+    /// The built-in the theme being named starts from; nil for a blank one.
+    @State private var newThemeBase: BuiltInTheme?
+    @State private var newName = ""
+    @State private var showsNameSheet = false
 
     @Environment(DisplayLanguageStore.self) private var lang
 
@@ -36,7 +41,7 @@ struct ThemePickerView: View {
                 // Custom Themes: user's saved themes + Create New.
                 GalleryShelf(title: lang.string(.themeCustomThemesSection)) {
                     if canCreateTheme {
-                        GalleryCreateCard(title: lang.string(.themeCreateNewTheme)) { editorRoute = .create }
+                        GalleryCreateCard(title: lang.string(.themeCreateNewTheme)) { startCreating() }
                     }
                     ForEach(userThemes) { theme in
                         ThemeGalleryCard(
@@ -75,17 +80,29 @@ struct ThemePickerView: View {
         .onAppear(perform: reloadUserThemes)
         .onChange(of: themeRevision) { _, _ in reloadUserThemes() }
         // The editor is pushed onto ThemeTab's NavigationStack instead of shown as a sheet; route ids
-        // are stable ("create", or the theme id when editing).
+        // are stable (the theme id when editing).
         .navigationDestination(item: $editorRoute) { route in
             switch route {
-            case .create:
-                ThemeEditorView()
-            case let .customize(base):
-                ThemeEditorView(base: base, name: lang.string(base.displayNameKey))
+            case let .create(name, base):
+                ThemeEditorView(newNamed: name, base: base)
             case let .edit(theme):
                 ThemeEditorView(editing: theme)
             }
         }
+        .sheet(isPresented: $showsNameSheet) {
+            NameSheet(themeName: $newName, lang: lang, confirmTitle: lang.string(.commonOk)) {
+                showsNameSheet = false
+                editorRoute = .create(name: lang.themeNameOrDefault(newName), base: newThemeBase)
+            }
+            .environment(lang)
+        }
+    }
+
+    /// Asks the new theme's name before the editor opens; one customized from `base` starts with its name.
+    private func startCreating(from base: BuiltInTheme? = nil) {
+        newThemeBase = base
+        newName = base.map { lang.string($0.displayNameKey) } ?? ""
+        showsNameSheet = true
     }
 
     private var canCreateTheme: Bool {
@@ -114,7 +131,7 @@ struct ThemePickerView: View {
         guard theme.isCustomizeBase, canCreateTheme else { return [] }
         return [
             ThemeCardAction(title: lang.string(.themeCardMenuApply)) { apply(theme.id) },
-            ThemeCardAction(title: lang.string(.themeCardMenuCustomize)) { editorRoute = .customize(theme) },
+            ThemeCardAction(title: lang.string(.themeCardMenuCustomize)) { startCreating(from: theme) },
         ]
     }
 
@@ -139,20 +156,18 @@ struct ThemePickerView: View {
 
 // MARK: - Editor route
 
-/// Navigation route for the theme editor: create a new theme (blank, or customized from a
+/// Navigation route for the theme editor: create a new named theme (blank, or customized from a
 /// built-in), or edit an existing one.
 ///
 /// `Hashable` is required by `navigationDestination(item:)`; both `==` and
 /// `hash(into:)` key on route `id` only, so `UserTheme` need not be `Hashable`.
 enum ThemeEditorRoute: Hashable {
-    case create
-    case customize(BuiltInTheme)
+    case create(name: String, base: BuiltInTheme?)
     case edit(UserTheme)
 
     var id: String {
         switch self {
-        case .create: "create"
-        case let .customize(base): "customize-\(base.id)"
+        case let .create(name, base): "create-\(base?.id ?? "")-\(name)"
         case let .edit(theme): theme.id.uuidString
         }
     }
@@ -163,6 +178,16 @@ enum ThemeEditorRoute: Hashable {
 
     func hash(into hasher: inout Hasher) {
         hasher.combine(id)
+    }
+}
+
+extension DisplayLanguageStore {
+    /// A theme name as saved: a blank one becomes "New Theme" in the display language of that moment,
+    /// an ordinary name the user can change later.
+    /// CROSS-PLATFORM INVARIANT — mirrors android ui/tabs/theme/ThemePickerScreen.kt `themeNameOrDefault`.
+    func themeNameOrDefault(_ name: String) -> String {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? string(.themeEditorTitleNew) : trimmed
     }
 }
 

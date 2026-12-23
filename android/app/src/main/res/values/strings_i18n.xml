@@ -323,7 +323,6 @@
     <string name="i18n_theme_keyBorderWidth">揤鈕邊粗幼</string>
     <string name="i18n_theme_keyShadow">揤鈕陰影</string>
     <string name="i18n_theme_editorTitleNew">新主題</string>
-    <string name="i18n_theme_editorTitleEdit">編輯主題</string>
     <string name="i18n_theme_nameHeader">主題名稱</string>
     <string name="i18n_theme_namePlaceholder">輸入主題名稱</string>
     <string name="i18n_theme_editorResetAll">恢復預設設定</string>

@@ -14,25 +14,33 @@ import SwiftUI
 /// has no font control. The photo comes from `PhotosPicker` (no library permission
 /// needed) and is stored through `ThemeImageStore.save`.
 ///
-/// The name is entered in a `TextField` alert at save time, not inline — so the
-/// editor has no inline text input and the software keyboard never appears to
-/// squeeze the pinned preview. Rename later via the card's Edit action.
+/// A new theme arrives named (the Theme tab asks first) and Save stores it; an edit's Save asks the
+/// name in `NameSheet`, so it can be renamed there. Neither is an inline field, so the
+/// software keyboard never appears to squeeze the pinned preview.
 /// Save persists via the view model and auto-applies; back/pop discards.
 struct ThemeEditorView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(DisplayLanguageStore.self) private var lang
     @StateObject private var viewModel: ThemeEditorViewModel
     @State private var showsCapAlert = false
-    @State private var showsNameAlert = false
+    @State private var showsNameSheet = false
+    /// Set once the name sheet stored the draft, so closing the sheet also closes the editor.
+    @State private var didSave = false
     @State private var pendingName = ""
     @State private var pickedPhoto: PhotosPickerItem?
     /// The pinned preview folds away so the settings get the whole screen to scroll in
     /// (USER 2026-09-28: the short list above the preview was hard to scroll).
     @State private var isPreviewCollapsed = false
+    /// Which keyboard the preview shows; starts on the one in use and changes only the preview.
+    @State private var previewsGoodTaigi = SharedSettings.sharedUserDefaults.bool(forKey: "goodTaigi")
 
-    /// `editing` = edit that theme; else a new theme, customized from `base` (named `name`) when set.
-    init(editing: UserTheme? = nil, base: BuiltInTheme? = nil, name: String = "") {
-        _viewModel = StateObject(wrappedValue: ThemeEditorViewModel(editing: editing, base: base, name: name))
+    init(editing theme: UserTheme) {
+        _viewModel = StateObject(wrappedValue: ThemeEditorViewModel(editing: theme))
+    }
+
+    /// A new theme, customized from `base` when set.
+    init(newNamed name: String, base: BuiltInTheme?) {
+        _viewModel = StateObject(wrappedValue: ThemeEditorViewModel(newNamed: name, base: base))
     }
 
     var body: some View {
@@ -131,8 +139,8 @@ struct ThemeEditorView: View {
             }
 
             // Live draft preview, anchored at the bottom (mirrors where the real
-            // keyboard sits on screen). The editor has no inline text input (name is
-            // entered in an alert at save time), so the software keyboard never
+            // keyboard sits on screen). The editor has no inline text input (the
+            // name is entered in a sheet), so the software keyboard never
             // appears to squeeze it. User themes own shadow (slider 0 = flat) →
             // `appliesThemeShadow: true`. While the background is a gradient the
             // preview doubles as the direction control (drag to set the angle); while
@@ -140,22 +148,24 @@ struct ThemeEditorView: View {
             // gesture hint shows until the first touch).
             previewToggle
             if !isPreviewCollapsed {
+                previewKeyboardPicker
                 preview
             }
         }
-        .navigationTitle(viewModel.isEditing ? lang.string(.themeEditorTitleEdit) : lang.string(.themeEditorTitleNew))
+        .navigationTitle(viewModel.name)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {
                 Button(lang.string(.commonSave)) {
-                    // Cap-check NEW themes up front so the cap alert and the name
-                    // alert never present back-to-back.
-                    guard viewModel.canSaveNewTheme else {
+                    if viewModel.isEditing {
+                        pendingName = viewModel.name
+                        showsNameSheet = true
+                    } else if viewModel.save() {
+                        dismiss()
+                    } else {
+                        // Past the cap: the editor stays open with the draft.
                         showsCapAlert = true
-                        return
                     }
-                    pendingName = viewModel.name
-                    showsNameAlert = true
                 }
             }
         }
@@ -171,30 +181,22 @@ struct ThemeEditorView: View {
         // A photo picked then discarded (Back, or replaced before Save) is an orphan file
         // until a theme mutation sweeps; sweep on the way out so it never lingers.
         .onDisappear { SharedSettings.shared.sweepThemeImages() }
-        .alert(lang.string(.themeNameHeader), isPresented: $showsNameAlert) {
-            TextField(lang.string(.themeNamePlaceholder), text: $pendingName)
-            Button(lang.string(.commonSave)) { commit() }
-            Button(lang.string(.commonCancel), role: .cancel) {}
+        .sheet(isPresented: $showsNameSheet, onDismiss: {
+            if didSave {
+                dismiss()
+            }
+        }) {
+            NameSheet(themeName: $pendingName, lang: lang, confirmTitle: lang.string(.commonSave)) {
+                viewModel.name = lang.themeNameOrDefault(pendingName)
+                didSave = viewModel.save()
+                showsNameSheet = false
+            }
+            .environment(lang)
         }
         .alert(lang.string(.themeCapReachedTitle), isPresented: $showsCapAlert) {
             Button(lang.string(.commonOk), role: .cancel) {}
         } message: {
             Text(lang.string(.themeCapReachedMessage))
-        }
-    }
-
-    /// Commits the draft with the alert-entered name (blank → default), then
-    /// dismisses. The cap was pre-checked when Save was tapped; the `else` here is
-    /// a belt-and-braces guard for a TOCTOU race.
-    private func commit() {
-        let trimmed = pendingName.trimmingCharacters(in: .whitespacesAndNewlines)
-        // CROSS-PLATFORM INVARIANT — mirrors android ThemeEditorScreen.kt:343 `ifEmpty { resolve(THEME_EDITOR_TITLE_NEW) }`.
-        // Persisted name freezes the creation-language label (an editable user value); release falls back to "New Theme".
-        viewModel.name = trimmed.isEmpty ? lang.string(.themeEditorTitleNew) : trimmed
-        if viewModel.save() {
-            dismiss()
-        } else {
-            showsCapAlert = true
         }
     }
 
@@ -227,6 +229,19 @@ struct ThemeEditorView: View {
         .accessibilityLabel(lang.string(isPreviewCollapsed ? .themePreviewExpand : .themePreviewCollapse))
     }
 
+    /// Shows the draft on either keyboard, whichever one is in use.
+    private var previewKeyboardPicker: some View {
+        Picker("", selection: $previewsGoodTaigi) {
+            Text(lang.string(.layoutRegularKeyboard)).tag(false)
+            Text(lang.string(.layoutGoodTaigi)).tag(true)
+        }
+        .pickerStyle(.segmented)
+        .labelsHidden()
+        .padding(.horizontal, AppStyle.horizontalPadding)
+        .padding(.bottom, 12)
+        .background(Color(.systemGroupedBackground))
+    }
+
     /// The live draft preview with its gradient-direction / photo-position gesture overlay.
     private var preview: some View {
         KeyboardPreviewPanel(
@@ -234,6 +249,7 @@ struct ThemeEditorView: View {
             appliesThemeShadow: true,
             // A user theme renders light whatever the system appearance, as on the keyboard.
             colorScheme: .light,
+            showsGoodTaigi: previewsGoodTaigi,
         )
         .overlay {
             if viewModel.backgroundKind == .gradient {
