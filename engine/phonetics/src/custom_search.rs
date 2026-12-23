@@ -26,10 +26,10 @@ use crate::api::{
 use crate::derivation::{derive_abbrev, derive_notone};
 use crate::display_rewrite::tl_display_keeping_tl_finals;
 use crate::key_family::KeyFamily;
+use crate::syllable::strip_tone_mark;
 use crate::tps::{
     from_zhuyin, is_tps_tone_mark, normalize_tps_lookup_scalar, tl_syllable_tokens,
     tps_abbrev_from_tl, tps_notone_from_tl, tps_notone_or_variant, tps_num_from_tl,
-    tps_oral_ng_coda_variant,
 };
 use std::collections::HashSet;
 
@@ -76,7 +76,8 @@ pub fn derive_custom_search_keys(roman: &str) -> Vec<CustomSearchKey> {
 }
 
 /// Returns the TL reading preserving `eng` / `ek` when `roman` is Latin and
-/// carries no POJ-only spelling (`ch`, `oa`, `oe`, `ek`, `o͘`, `ⁿ`, `ᴺ`).
+/// carries no POJ-only spelling (`ch`, `oa`, `oe`, `o͘`, `ⁿ`, `ᴺ`). `eng` and
+/// `ek` themselves are no sign of POJ: TL spells its special finals with them.
 pub fn tl_literal_custom_reading(roman: &str) -> Option<String> {
     if contains_tps(roman) || has_poj_only_spelling(roman) {
         None
@@ -92,11 +93,11 @@ pub fn custom_tl_literal_tps_reading(roman: &str) -> Option<String> {
 
 fn has_poj_only_spelling(roman: &str) -> bool {
     tl_syllable_tokens(roman).any(|token| {
-        let lowered = token.to_lowercase();
+        // The tone mark sits on the vowels being looked for (`oân`).
+        let lowered = strip_tone_mark(token).0.to_lowercase();
         lowered.starts_with("ch")
             || lowered.contains("oa")
             || lowered.contains("oe")
-            || lowered.ends_with("ek")
             || lowered.contains('\u{0358}')
             || lowered.contains('\u{207f}')
             || lowered.contains('\u{1d3a}')
@@ -143,8 +144,8 @@ fn without_number_tokens(reading: &str) -> String {
 /// A stored custom-dictionary roman as the Custom Dictionary list shows it
 /// in `mode`, whichever spelling was saved. English shows the saved
 /// spelling. TL and TPS read a Latin roman as TL (as `stored_roman_mode` does), so
-/// a TL special final stays (`téng`, as [`canonical_tl_form`] keeps it); POJ
-/// reads it as POJ. A token that is not a syllable stays as written in TL /
+/// a TL special final stays (`téng`, as [`canonical_tl_form`] keeps it), unless
+/// it carries a POJ-only spelling (`chêng` → `tsîng`); POJ reads it as POJ. A token that is not a syllable stays as written in TL /
 /// POJ; TPS, which cannot spell it (`iPhone`, a stop syllable in a non-stop
 /// tone), shows the whole saved spelling.
 ///
@@ -278,42 +279,19 @@ fn push_tps_family(keys: &mut Vec<CustomSearchKey>, tl: &str) {
     // er/or dialect variants — additional same-(family, form) rows (ㄜ→ㄛ) so a
     // query producing whichever glyph the user typed still matches. Empty when
     // the form carries no ㄜ.
-    let num_or = tps_notone_or_variant(&num);
-    let notone_or = tps_notone_or_variant(&notone);
-    let abbrev_or = tps_notone_or_variant(&abbrev);
-    push_key(keys, KeyFamily::Tps, FORM_NUM, num_or.clone());
-    push_key(keys, KeyFamily::Tps, FORM_NOTONE, notone_or.clone());
-    push_key(keys, KeyFamily::Tps, FORM_ABBREV, abbrev_or);
-    // Oral-vowel + legacy `ㆭ` variants (oral-vowel + ㄥ → ㆭ) so typing with
-    // auto-correct off / pasted `ㆭ` finds the row too.
-    push_key(
-        keys,
-        KeyFamily::Tps,
-        FORM_NUM,
-        tps_oral_ng_coda_variant(&num),
-    );
+    push_key(keys, KeyFamily::Tps, FORM_NUM, tps_notone_or_variant(&num));
     push_key(
         keys,
         KeyFamily::Tps,
         FORM_NOTONE,
-        tps_oral_ng_coda_variant(&notone),
+        tps_notone_or_variant(&notone),
     );
-    if !num_or.is_empty() {
-        push_key(
-            keys,
-            KeyFamily::Tps,
-            FORM_NUM,
-            tps_oral_ng_coda_variant(&num_or),
-        );
-    }
-    if !notone_or.is_empty() {
-        push_key(
-            keys,
-            KeyFamily::Tps,
-            FORM_NOTONE,
-            tps_oral_ng_coda_variant(&notone_or),
-        );
-    }
+    push_key(
+        keys,
+        KeyFamily::Tps,
+        FORM_ABBREV,
+        tps_notone_or_variant(&abbrev),
+    );
 }
 
 fn push_key(keys: &mut Vec<CustomSearchKey>, family: KeyFamily, form: &'static str, key: String) {
@@ -775,24 +753,37 @@ mod tests {
     }
 
     #[test]
-    fn tps_oral_vowel_legacy_ng_query_finds_stored_entries() {
+    fn a_tl_special_final_is_filed_under_both_its_tl_and_poj_readings() {
         let tl_stored = derive_custom_search_keys("téng");
         assert!(has(&tl_stored, "tl", FORM_NOTONE, "teng"));
         assert!(has(&tl_stored, "tl", FORM_NOTONE, "ting"));
         assert!(has(&tl_stored, "poj", FORM_NOTONE, "teng"));
         assert!(has(&tl_stored, "tps", FORM_NUM, "ㄉㄝㄥˋ"));
-        assert!(has(&tl_stored, "tps", FORM_NUM, "ㄉㄝㆭˋ"));
-
-        for query in ["ㄉㄝㄥˋ", "ㄉㄝㆭˋ", "ㄉㄧㄥˋ", "ㄉㄧㆭˋ"] {
+        // The other glyphs of the `ㄫ` key are expanded by the reads (§35).
+        assert!(!has(&tl_stored, "tps", FORM_NUM, "ㄉㄝㆭˋ"));
+        for query in ["ㄉㄝㄥˋ", "ㄉㄧㄥˋ"] {
             let q = derive_custom_query_key(query, "tps").unwrap();
             assert!(
                 query_hits_stored(&tl_stored, &q),
                 "TPS query {query:?} must find `téng`"
             );
         }
+    }
 
-        let poj_stored = derive_custom_search_keys("chêng");
-        let q_sing = derive_custom_query_key("ㄐㄧㆭˊ", "tps").unwrap();
-        assert!(query_hits_stored(&poj_stored, &q_sing));
+    // `ek` is a TL special final as `eng` is; only a spelling TL does not have
+    // makes a word POJ, wherever its tone mark sits.
+    #[test]
+    fn display_roman_folds_only_words_with_a_poj_only_spelling() {
+        for (saved, tl) in [
+            ("pek", "pek"),
+            ("pe̍k", "pe̍k"),
+            ("kuán-phek-lêng", "kuán-phek-lêng"),
+            ("chêng-pek", "tsîng-pik"),
+            ("goân-têng", "guân-tîng"),
+            ("goan-teng", "guan-ting"),
+            ("hoē-têng", "huē-tîng"),
+        ] {
+            assert_eq!(custom_display_roman(saved, InputMode::Tl, true), tl);
+        }
     }
 }

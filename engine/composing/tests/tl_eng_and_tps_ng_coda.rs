@@ -2,6 +2,7 @@
 //! 1. TL `eng` [ɛŋ] validity in TL mode (without folding to `ing` or affecting POJ).
 //! 2. TPS oral-vowel + legacy `ㆭ` matching `ㄥ` during typing/lookup (even with
 //!    `tps_auto_correct_disabled = true`).
+//! 3. `ㆤ` before the `ㄫ` key also reading as `eng` (§35, maintainer 2026-12-23).
 
 use composing::syllabifier::tl::valid_span_endings;
 use composing::{Engine, Intent};
@@ -126,4 +127,39 @@ fn tps_oral_vowel_legacy_ng_fetches_and_converts_like_eng_coda() {
     };
     assert_eq!(convert("ㄝㆭˋㄗㄝㆭ˫"), vec![((0, 19), "永靖".to_string())]);
     assert_eq!(convert("ㄝㆭˋㄗㄝㆭ˫"), convert("ㄝㄥˋㄗㄝㄥ˫"));
+}
+
+#[test]
+fn e_before_the_ng_key_finds_eng_words_and_keeps_the_two_syllable_reading() {
+    if !production_lexicon_ready() {
+        eprintln!("production artifacts absent — run `make dict`; skipping.");
+        return;
+    }
+    let lists = |raw: &str, hanji: &str| {
+        tps_candidates(raw, true)
+            .iter()
+            .any(|c| c.hanji.as_deref() == Some(hanji))
+    };
+
+    // trace: 永靖 `éng-tsēng` is filed as ㄝㄥˋㄗㄝㄥ˫.
+    for raw in [
+        "ㆤㄥˋㄗㆤㄥ˫",
+        "ㆤㆭˋㄗㆤㆭ˫",
+        "ㄝㄥˋㄗㄝㄥ˫",
+        "ㆤㄥㄗㆤㄥ",
+        "ㆤㆭㄗㆤㆭ",
+    ] {
+        assert!(lists(raw, "永靖"), "{raw}");
+    }
+    // The other tone is another word, and a closed `ㆤ` is its own syllable.
+    assert!(!lists("ㆤㄥˊㄗㆤㄥ˫", "永靖"));
+    assert!(!lists("ㆤ ㆭㄗㆤㆭ", "永靖"));
+
+    // No one-syllable `eng` word exists, so the pair read as `eng` must not
+    // hide the syllable typed first: 的 `ê`, 火 `hé`, and 第五 `tē-gōo` whose
+    // second syllable opens with ㄫ (`ngóo`) while it is being typed.
+    assert!(lists("ㆤˊㆭˊ", "的"));
+    assert!(lists("ㆤㆭˊ", "的"));
+    assert!(lists("ㄏㆤㄥ", "火"));
+    assert!(lists("ㄏㆤㆭ", "火"));
 }

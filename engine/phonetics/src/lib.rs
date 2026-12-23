@@ -69,10 +69,13 @@ pub use tps::{
     is_tps_tone_mark, is_valid_tps_syllable, normalize_tps_lookup_scalar,
     to_zhuyin as tl_numeric_token_to_tps, tps_abbrev_from_tl, tps_notone_boundary_tones,
     tps_notone_from_tl, tps_notone_or_variant, tps_notone_syllable_ends_from_tl, tps_num_from_tl,
-    tps_num_syllable_ends_from_tl, tps_oral_ng_coda_variant, tps_tone_mark_number,
+    tps_num_syllable_ends_from_tl, tps_tone_mark_number,
 };
 pub use tps_adjust::{
     adjust as tps_input_adjust, adjust_with_auto_correct as tps_input_adjust_with_auto_correct,
     adjust_with_rules as tps_input_adjust_with_rules, TpsAutoCorrectConfig,
 };
-pub use tps_ambiguity::{fold_tps_ambiguity, tps_ambiguity_family, TpsFamilyMember, TpsGlyphRole};
+pub use tps_ambiguity::{
+    contains_tps_eng_alias, fold_tps_ambiguity, reads_as_tps_eng, respell_tps_eng,
+    tps_ambiguity_family, TpsFamilyMember, TpsGlyphRole, TPS_ENG,
+};

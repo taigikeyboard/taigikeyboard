@@ -175,9 +175,13 @@ impl TonePin {
         let TonePin::TpsTyped { body, .. } = self else {
             return 0;
         };
-        let reading = phonetics::api::custom_tps_reading(roman);
-        let matched_body = tps_matched_body(&reading, body);
-        self.space_tone_rank(matched_body.as_deref(), &reading)
+        let rank = |reading: &str| {
+            tps_matched_body(reading, body)
+                .map(|matched_body| self.space_tone_rank(Some(&matched_body), reading))
+        };
+        rank(&phonetics::api::custom_tps_reading(roman))
+            .or_else(|| rank(&phonetics::api::custom_tl_literal_tps_reading(roman)?))
+            .unwrap_or(0)
     }
 
     /// [`TonePin::admits`] for a `custom_dictionary.db` entry: custom

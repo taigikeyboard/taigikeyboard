@@ -150,6 +150,8 @@ pub(super) fn merge_user_abbreviations(
                 &phonetics::api::custom_search_reading(&entry.roman),
                 ctx.mode,
             )
+            && !phonetics::api::tl_literal_custom_reading(&entry.roman)
+                .is_some_and(|literal| query.admits_tl_reading(&literal, ctx.mode))
         {
             continue;
         }

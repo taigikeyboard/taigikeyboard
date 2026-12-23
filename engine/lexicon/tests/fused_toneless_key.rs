@@ -135,3 +135,46 @@ fn lookup_exact_returns_all_rowids_under_fused_toneless_key() {
     rowids.sort_unstable();
     assert_eq!(rowids, vec![1u32, 2u32]);
 }
+
+/// The search page matches TPS glyphs literally, but `ㆤ` before the `ㄫ` key
+/// also spells TL `eng` (§35, `phonetics::respell_tps_eng`): `ㆤㆭ` lists both
+/// the word filed as `ㄝㄥ` and the literal `ê` + `n̂g`.
+#[test]
+fn e_before_the_ng_key_also_searches_eng() {
+    let fst_path = write_synthetic_fst(
+        "tps-eng-search.fst",
+        &[("tps:ㄝㄥㄗㄝㄥ", 1), ("tps:ㆤㆭ", 2), ("tps:ㄝㆭ", 3)],
+    );
+    let dict_bytes = build_tkdb_v4(
+        b"TKDB",
+        &[
+            (0u16, 25u32, 1u8, "永靖", "éng-tsēng"),
+            (0u16, 10u32, 2u8, "的黃", "ê-n̂g"),
+            (0u16, 10u32, 3u8, "別个", "ee-ng"),
+        ],
+    );
+    let dict_path = write_temp("tps-eng-search-dict.bin", &dict_bytes);
+    let prefix_index = PrefixIndex::open(&fst_path).expect("open synthetic fst");
+    let dict = DictionaryReader::open(&dict_path).expect("open synthetic dict");
+    let listed = |input: &str| -> Vec<String> {
+        let params = SearchParams {
+            input: input.to_string(),
+            family: KeyFamily::Tps,
+            limit: 10,
+            enabled_sources_bitmask: u32::MAX,
+        };
+        let mut hanji: Vec<String> = search::search(&params, &prefix_index, &dict)
+            .expect("search succeeds")
+            .into_iter()
+            .filter_map(|row| row.hanji)
+            .collect();
+        hanji.sort_unstable();
+        hanji
+    };
+
+    assert_eq!(listed("ㆤㆭㄗㆤㆭ"), ["永靖"]);
+    assert_eq!(listed("ㆤㄥㄗㆤㄥ"), ["永靖"]);
+    let mut both = vec!["永靖".to_owned(), "的黃".to_owned()];
+    both.sort_unstable();
+    assert_eq!(listed("ㆤㆭ"), both);
+}

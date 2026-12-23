@@ -391,7 +391,7 @@ fn literal_roman_candidate(
 /// Learned phrases (§50) — one row per reading. Both strings are canonical
 /// already (hanji as committed, canonical TL as the engine learned it) and
 /// stay as stored; the per-mode lattice key is derived at the walker
-/// (`learned_edge_key`).
+/// (`learned_edge_keys`).
 ///
 /// The same pair learned under two typed separators (`guá-sī` / `guá--sī`)
 /// is two stored rows under `UNIQUE(hanji, roman)`; only the first in store

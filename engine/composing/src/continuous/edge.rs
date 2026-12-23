@@ -1,7 +1,7 @@
 //! Lattice-edge lookups: the key an edge is fetched with, and the words /
 //! toneless bodies every edge offers.
 
-use crate::shadow::{custom_toneless_key, strip_tones_for_mode};
+use crate::shadow::{custom_toneless_key, strip_tones_for_mode, tl_literal_toneless_key};
 use lexicon::{homophone_words_for_key, ConsumedSpan, ContinuousFetchCtx};
 
 /// The rows `map` ([`edge_key_map`]) holds under an edge's `key` that `admits`
@@ -19,9 +19,9 @@ pub(super) fn rows_for_edge<'a, T>(
         .collect()
 }
 
-/// v3.5.8 S6 — per-fetch map from a user row's walker edge key to the rows
-/// under it, in `rows` order (the edge pick's dedupe insertion order,
-/// Codex Q6). `key_of` MUST run the same shadow pipeline the
+/// v3.5.8 S6 — per-fetch map from a user row's walker edge keys (one per
+/// reading, [`custom_edge_keys`]) to the rows under them, in `rows` order (the edge pick's dedupe insertion order,
+/// Codex Q6). `keys_of` MUST run the same shadow pipeline the
 /// lattice edge keys run for this fetch's `mode` so a hit is
 /// byte-identical to a `tl:` / `poj:` edge key. Registers the nasal-`oo`
 /// alias beside the canonical key: the dictionary build indexes the `o͘ⁿ`
@@ -39,12 +39,12 @@ pub(super) fn rows_for_edge<'a, T>(
 /// a row that ends no syllable where the user closed one.
 pub(super) fn edge_key_map<'a, T>(
     rows: &'a [T],
-    key_of: impl Fn(&T) -> Option<String>,
+    keys_of: impl Fn(&T) -> Vec<String>,
 ) -> std::collections::HashMap<String, Vec<&'a T>> {
     let mut map: std::collections::HashMap<String, Vec<&'a T>> =
         std::collections::HashMap::with_capacity(rows.len());
     for row in rows {
-        if let Some(key) = key_of(row) {
+        for key in keys_of(row) {
             let mut register = |key: &str| {
                 map.entry(phonetics::fold_tps_ambiguity(key))
                     .or_default()
@@ -63,22 +63,31 @@ pub(super) fn edge_key_map<'a, T>(
     map
 }
 
-/// Learned phrases (§50) — the walker edge key for a learned row's canonical
+/// The walker edge keys of a stored custom roman: [`custom_toneless_key`], and
+/// under TPS the TL `eng` / `ek` reading beside it.
+pub(super) fn custom_edge_keys(roman: &str, mode: phonetics::InputMode) -> Vec<String> {
+    custom_toneless_key(roman, mode)
+        .into_iter()
+        .chain(tl_literal_toneless_key(roman, mode))
+        .collect()
+}
+
+/// Learned phrases (§50) — the walker edge keys for a learned row's canonical
 /// TL: under POJ input the TL is rendered to POJ first (the same face the
 /// lattice edges of a typed POJ buffer carry), then the same
-/// [`custom_toneless_key`] pipeline a custom roman goes through, which also
+/// [`custom_edge_keys`] pipeline a custom roman goes through, which also
 /// folds a multi-word dictionary TL's space (`iā sī`) into the hyphen it is
 /// between syllables. Under TPS input the same pipeline keys it by its
 /// Bopomofo face, through the derivation `learned_phrases.db` files its
 /// `tps:notone` key with (`custom_tps_reading`), so the row the store
 /// returns for an edge lands on that edge.
-pub(super) fn learned_edge_key(canonical_tl: &str, mode: phonetics::InputMode) -> Option<String> {
+pub(super) fn learned_edge_keys(canonical_tl: &str, mode: phonetics::InputMode) -> Vec<String> {
     match mode {
-        phonetics::InputMode::Poj => custom_toneless_key(
+        phonetics::InputMode::Poj => custom_edge_keys(
             &phonetics::api::tl_display_to_poj_display(canonical_tl),
             mode,
         ),
-        _ => custom_toneless_key(canonical_tl, mode),
+        _ => custom_edge_keys(canonical_tl, mode),
     }
 }
 

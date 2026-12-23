@@ -28,7 +28,8 @@ const SEARCH_KEY_TABLE_NAME: &str = "learned_search_key";
 /// block reads the stored `abbrev` keys, and a row learned before the
 /// 2026-09-18 leading-unit face (§46), or by a platform's native store, holds
 /// the first-letter one.
-const SCHEMA_VERSION: i64 = 3;
+/// v4 (2026-12-23): re-derived again for TL `eng` (`ㄝㄥ`, was `ㄧㄥ` alone).
+const SCHEMA_VERSION: i64 = 4;
 /// v2: pure-Hanji neutral-tone keys normalized
 /// ([`migrate_khinsiann_hanji_if_needed`]).
 const KHINSIANN_HANJI_VERSION: i64 = 2;
@@ -253,9 +254,8 @@ impl LearnedPhraseStore {
 
     /// Rebuilds every phrase's search keys once when the file predates the
     /// current derivation (`user_version` below `SCHEMA_VERSION`), then
-    /// stamps it. Every file this store ever opened is at most v2, so the
-    /// stamp reaches each one — a native store's included, which the open
-    /// marks taken over without re-deriving. The keys are derived outside the
+    /// stamps it. The stamp reaches every file — a native store's included, which
+    /// the open marks taken over without re-deriving. The keys are derived outside the
     /// transaction (an FFI round-trip has no business holding the write lock);
     /// a phrase whose reading will not derive keeps its keys. Idempotent: two
     /// processes doing it together write the same keys.

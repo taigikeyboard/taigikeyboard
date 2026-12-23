@@ -529,7 +529,8 @@ pub fn tps_notone_boundary_tones(
             continue;
         }
         let typed = notone_body.get(..end)?;
-        if !tps_notone_prefix_matches(&accumulated, typed) {
+        let variant = tps_notone_or_variant(&accumulated);
+        if accumulated != typed && (variant.is_empty() || variant != typed) {
             return None;
         }
         tones.push(tone);
@@ -553,59 +554,6 @@ fn is_tps_oral_vowel(ch: char) -> bool {
             | '\u{3120}' // ㄠ
             | '\u{31a6}' // ㆦ
     )
-}
-
-/// Alternate TPS surface replacing every `ㄥ` coda immediately following an
-/// oral vowel with legacy `ㆭ`, returning `String::new()` when nothing changes.
-/// Used by custom-dictionary search/reach and continuous edge lookup so typing
-/// oral-vowel + `ㆭ` matches rows indexed with `ㄥ`.
-pub fn tps_oral_ng_coda_variant(tps: &str) -> String {
-    let mut out = String::with_capacity(tps.len());
-    let mut prev: Option<char> = None;
-    let mut changed = false;
-    for ch in tps.chars() {
-        let emit = if ch == '\u{3125}' && prev.is_some_and(is_tps_oral_vowel) {
-            changed = true;
-            '\u{31ad}'
-        } else {
-            ch
-        };
-        out.push(emit);
-        prev = Some(ch);
-    }
-    if changed {
-        out
-    } else {
-        String::new()
-    }
-}
-
-/// Whether `typed` matches `accumulated`, allowing the C-3a `ㄜ`→`ㄛ` dialect
-/// variant and an oral-vowel + `ㆭ` input against a canonical oral-vowel + `ㄥ`.
-fn tps_notone_prefix_matches(accumulated: &str, typed: &str) -> bool {
-    if accumulated == typed {
-        return true;
-    }
-    let mut prev_acc: Option<char> = None;
-    let mut acc_chars = accumulated.chars();
-    let mut typed_chars = typed.chars();
-    loop {
-        match (acc_chars.next(), typed_chars.next()) {
-            (None, None) => return true,
-            (Some(a), Some(t)) => {
-                let matches = a == t
-                    || (a == '\u{311c}' && t == '\u{311b}')
-                    || (a == '\u{3125}'
-                        && t == '\u{31ad}'
-                        && prev_acc.is_some_and(is_tps_oral_vowel));
-                if !matches {
-                    return false;
-                }
-                prev_acc = Some(a);
-            }
-            _ => return false,
-        }
-    }
 }
 
 /// v3.5.9 D / C-3b — runtime mirror of
@@ -1159,16 +1107,6 @@ mod tests {
         assert_eq!(from_zhuyin("ㄝㆭ "), "eng1");
         assert_eq!(from_zhuyin("ㄉㄝㄥˋ"), "teng2");
         assert_eq!(from_zhuyin("ㄉㄝㆭˋ"), "teng2");
-        assert_eq!(tps_oral_ng_coda_variant("ㄝㄥˋㄗㄝㄥ˫"), "ㄝㆭˋㄗㄝㆭ˫");
-        assert_eq!(tps_oral_ng_coda_variant("ㄍㆭ "), "");
-        assert_eq!(
-            tps_notone_boundary_tones("éng-tsēng", "ㄝㆭㄗㄝㆭ", [6, 15]),
-            Some(vec!['2', '7'])
-        );
-        assert_eq!(
-            tps_notone_boundary_tones("sing", "ㄒㄧㆭ", [9]),
-            Some(vec!['1'])
-        );
     }
 
     /// `canonicalize_tps_syllable` splits a trailing tone mark off a

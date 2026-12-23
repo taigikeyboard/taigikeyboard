@@ -99,7 +99,7 @@ impl Family {
     }
 }
 
-#[allow(dead_code)]
+#[cfg(test)]
 pub(crate) fn run_build(
     output_path: &str,
     tl_input_path: &str,
