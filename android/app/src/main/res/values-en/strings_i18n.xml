@@ -199,12 +199,6 @@
     <string name="i18n_layout_gridNg">Direct ng final</string>
     <string name="i18n_layout_gridFlick">Flick</string>
     <string name="i18n_layout_gridHoldFlick">Hold, then flick</string>
-    <string name="i18n_layout_gridOpenNote">Used after ka, kam, kang</string>
-    <string name="i18n_layout_gridStoppedNote">Used after kah, kap, kat, kak</string>
-    <string name="i18n_layout_gridQuickNote">Common words</string>
-    <string name="i18n_layout_gridRingNote">Flick a shortcut, then turn left</string>
-    <string name="i18n_layout_gridMarksNote">Punctuation marks</string>
-    <string name="i18n_layout_gridMoveNote">This key can move, but its flicks are fixed</string>
     <string name="i18n_layout_gridQuick">Shortcuts</string>
     <string name="i18n_layout_romanizationKeyboard">Romanization Keyboards</string>
     <string name="i18n_layout_customLayoutsSection">Custom Layouts</string>

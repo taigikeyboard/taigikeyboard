@@ -56,9 +56,9 @@ struct GoodTaigiEditorView: View {
         banks = GoodTaigiSlotBank.allCases.filter { $0 != .ring || !hasToneRing }
     }
 
-    /// What the bubble, buttons and gaps (350) and a usable tray (120) need below the board. With less, the
+    /// What the bubble, buttons and gaps (325) and a usable tray (120) need below the board. With less, the
     /// board scrolls with the tray: a small or landscape screen.
-    private static let fixedHeaderMinHeight: CGFloat = 470
+    private static let fixedHeaderMinHeight: CGFloat = 445
 
     var body: some View {
         GeometryReader { proxy in
@@ -145,10 +145,14 @@ struct GoodTaigiEditorView: View {
                 .opacity(bank == nil ? 0 : 1)
                 .disabled(bank == nil)
                 .accessibilityHidden(bank == nil)
-                Text(lang.string(bank?.noteKey ?? .layoutGridMoveNote))
-                    .font(.footnote)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
+                // Its slots are fixed: a lock says so in the chips' place.
+                .overlay(alignment: .leading) {
+                    if bank == nil {
+                        Image(systemName: "lock.fill")
+                            .foregroundStyle(.secondary)
+                            .accessibilityHidden(true)
+                    }
+                }
                 layerPicker
                 GoodTaigiSlotBoard(bank: bank, layer: layer, values: bank.map { draft[$0] } ?? faceLabels(of: key, in: labels), selected: selected, partner: partner, onTap: tap)
             }

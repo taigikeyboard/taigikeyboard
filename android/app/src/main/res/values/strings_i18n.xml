@@ -199,12 +199,6 @@
     <string name="i18n_layout_gridNg">ng 韻尾直掰</string>
     <string name="i18n_layout_gridFlick">直接掰</string>
     <string name="i18n_layout_gridHoldFlick">揤牢才掰</string>
-    <string name="i18n_layout_gridOpenNote">拍 ka、kam、kang 了後用這組</string>
-    <string name="i18n_layout_gridStoppedNote">拍 kah、kap、kat、kak 了後用這組</string>
-    <string name="i18n_layout_gridQuickNote">常用的詞</string>
-    <string name="i18n_layout_gridRingNote">掰緊齒了後，閣掰倒爿</string>
-    <string name="i18n_layout_gridMarksNote">標點符號</string>
-    <string name="i18n_layout_gridMoveNote">這粒會當徙位，袂當改內容</string>
     <string name="i18n_layout_gridQuick">緊齒</string>
     <string name="i18n_layout_romanizationKeyboard">羅馬字齒盤</string>
     <string name="i18n_layout_customLayoutsSection">自訂佈局</string>

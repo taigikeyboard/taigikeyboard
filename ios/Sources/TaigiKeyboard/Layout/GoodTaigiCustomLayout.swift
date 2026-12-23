@@ -20,17 +20,6 @@ enum GoodTaigiSlotBank: String, CaseIterable, Codable {
         }
     }
 
-    /// When the bank applies, or what it is for.
-    var noteKey: StringKey {
-        switch self {
-        case .quick: .layoutGridQuickNote
-        case .marks: .layoutGridMarksNote
-        case .openTones: .layoutGridOpenNote
-        case .stoppedTones: .layoutGridStoppedNote
-        case .ring: .layoutGridRingNote
-        }
-    }
-
     var isTone: Bool {
         self == .openTones || self == .stoppedTones
     }

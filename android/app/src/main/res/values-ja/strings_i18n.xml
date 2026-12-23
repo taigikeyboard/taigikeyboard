@@ -199,12 +199,6 @@
     <string name="i18n_layout_gridNg">韻尾 ng を直接入力</string>
     <string name="i18n_layout_gridFlick">フリック</string>
     <string name="i18n_layout_gridHoldFlick">長押ししてフリック</string>
-    <string name="i18n_layout_gridOpenNote">ka、kam、kang の後に使います</string>
-    <string name="i18n_layout_gridStoppedNote">kah、kap、kat、kak の後に使います</string>
-    <string name="i18n_layout_gridQuickNote">よく使う語</string>
-    <string name="i18n_layout_gridRingNote">ショートカットの後、左へ曲げます</string>
-    <string name="i18n_layout_gridMarksNote">句読点と記号</string>
-    <string name="i18n_layout_gridMoveNote">移動できますが、内容は変更できません</string>
     <string name="i18n_layout_gridQuick">ショートカット</string>
     <string name="i18n_layout_romanizationKeyboard">ローマ字キーボード</string>
     <string name="i18n_layout_customLayoutsSection">カスタム配列</string>

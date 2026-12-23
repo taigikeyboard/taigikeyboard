@@ -14,18 +14,16 @@ import java.util.UUID
 enum class GoodTaigiSlotBank(
     val storageValue: String,
     val titleKey: StringKey,
-    /** When the bank applies, or what it is for. */
-    val noteKey: StringKey,
     /** The grid key the slots belong to. The shortcut wheel opens from the shortcut key. */
     val key: Int,
     /** The shortcut wheel has one layer; every other bank a second one, for a held key. */
     val layers: Int = 2,
 ) {
-    QUICK("quick", StringKey.LAYOUT_GRID_QUICK, StringKey.LAYOUT_GRID_QUICK_NOTE, key = 17),
-    MARKS("marks", StringKey.LAYOUT_GRID_MARKS, StringKey.LAYOUT_GRID_MARKS_NOTE, key = 18),
-    OPEN_TONES("openTones", StringKey.LAYOUT_GRID_OPEN, StringKey.LAYOUT_GRID_OPEN_NOTE, key = 16),
-    STOPPED_TONES("stoppedTones", StringKey.LAYOUT_GRID_STOPPED, StringKey.LAYOUT_GRID_STOPPED_NOTE, key = 16),
-    RING("ring", StringKey.LAYOUT_GRID_RING, StringKey.LAYOUT_GRID_RING_NOTE, key = 17, layers = 1),
+    QUICK("quick", StringKey.LAYOUT_GRID_QUICK, key = 17),
+    MARKS("marks", StringKey.LAYOUT_GRID_MARKS, key = 18),
+    OPEN_TONES("openTones", StringKey.LAYOUT_GRID_OPEN, key = 16),
+    STOPPED_TONES("stoppedTones", StringKey.LAYOUT_GRID_STOPPED, key = 16),
+    RING("ring", StringKey.LAYOUT_GRID_RING, key = 17, layers = 1),
     ;
 
     val isTone get() = this == OPEN_TONES || this == STOPPED_TONES

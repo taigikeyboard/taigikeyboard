@@ -17,6 +17,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -44,7 +45,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import com.siansiansu.taigikeyboard.R
@@ -54,7 +54,6 @@ import com.siansiansu.taigikeyboard.engine.proto.GoodTaigiPage
 import com.siansiansu.taigikeyboard.i18n.LocalStringResolver
 import com.siansiansu.taigikeyboard.i18n.generated.L10n
 import com.siansiansu.taigikeyboard.i18n.generated.StringKey
-import com.siansiansu.taigikeyboard.i18n.stringRes
 import com.siansiansu.taigikeyboard.ime.text.keyboard.EMOJI_KEY
 import com.siansiansu.taigikeyboard.ime.text.keyboard.GOOD_TAIGI_COLUMNS
 import com.siansiansu.taigikeyboard.ime.text.keyboard.GridSettings
@@ -67,10 +66,10 @@ import com.siansiansu.taigikeyboard.ime.text.layout.LayoutUse
 import com.siansiansu.taigikeyboard.ime.text.layout.accessibilityName
 import com.siansiansu.taigikeyboard.ime.text.layout.layoutBoardColor
 import com.siansiansu.taigikeyboard.ime.text.layout.layoutKeyColor
-import com.siansiansu.taigikeyboard.ime.text.layout.layoutKeyTextColor
 import com.siansiansu.taigikeyboard.ui.components.GALLERY_PREVIEW_ASPECT
 import com.siansiansu.taigikeyboard.ui.components.NameDialog
 import com.siansiansu.taigikeyboard.ui.components.SegmentedChoiceRow
+import com.siansiansu.taigikeyboard.ui.theme.AppStyle
 import java.util.Collections
 
 // Custom GoodTaigi layout editor, worked like LayoutEditorScreen: the keyboard, the open key's flick slots in the
@@ -251,9 +250,9 @@ internal fun GoodTaigiEditorScreen(
         ) {
             // As in LayoutEditorScreen.
             val boardWidth = min(maxWidth - LAYOUT_EDITOR_PADDING * 2, maxHeight * 0.5f * GALLERY_PREVIEW_ASPECT)
-            // Below the board the bubble, buttons and gaps (375) and some tray (95) need this much. With less,
+            // Below the board the bubble, buttons and gaps (350) and some tray (95) need this much. With less,
             // the board scrolls with the tray: a small or landscape screen.
-            val scrollsWhole = maxHeight - boardWidth / GALLERY_PREVIEW_ASPECT < 470.dp
+            val scrollsWhole = maxHeight - boardWidth / GALLERY_PREVIEW_ASPECT < 445.dp
             val mode = draft.use.cardMode(inputMode)
             // Each engine key's labels as the draft makes them.
             val labels =
@@ -296,24 +295,23 @@ internal fun GoodTaigiEditorScreen(
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         // A key without a bank keeps the chips' place, so the bubble has one height.
-                        Box(if (shownBank == null) Modifier.alpha(0f).clearAndSetSemantics {} else Modifier) {
-                            val chipBank = shownBank ?: GoodTaigiSlotBank.QUICK
-                            LayoutEditorChips(
-                                items = banks.filter { it.key == chipBank.key }.map { it to it.titleKey },
-                                selected = chipBank,
-                                onSelect = { if (bank != null && it != bank) show(openKey, it) },
-                                // Seen on the bubble, which is white in light mode.
-                                unselectedColor = layoutBoardColor(isSystemInDarkTheme()),
-                                edgePadding = 0.dp,
-                            )
+                        // Its slots are fixed: a lock says so there.
+                        Box(contentAlignment = Alignment.CenterStart) {
+                            Box(if (shownBank == null) Modifier.alpha(0f).clearAndSetSemantics {} else Modifier) {
+                                val chipBank = shownBank ?: GoodTaigiSlotBank.QUICK
+                                LayoutEditorChips(
+                                    items = banks.filter { it.key == chipBank.key }.map { it to it.titleKey },
+                                    selected = chipBank,
+                                    onSelect = { if (bank != null && it != bank) show(openKey, it) },
+                                    // Seen on the bubble, which is white in light mode.
+                                    unselectedColor = layoutBoardColor(isSystemInDarkTheme()),
+                                    edgePadding = 0.dp,
+                                )
+                            }
+                            if (shownBank == null) {
+                                Icon(Icons.Filled.Lock, contentDescription = null, tint = AppStyle.secondaryLabel(isSystemInDarkTheme()))
+                            }
                         }
-                        Text(
-                            stringRes(shownBank?.noteKey ?: StringKey.LAYOUT_GRID_MOVE_NOTE),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = layoutKeyTextColor(isSystemInDarkTheme()),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
                         // The layers by the gesture that reaches them. The shortcut wheel has the first alone, and a
                         // key that only moves none to pick, so the control stays in place, disabled.
                         SegmentedChoiceRow(
