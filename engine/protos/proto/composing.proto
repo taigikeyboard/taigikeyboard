@@ -74,7 +74,7 @@ message ComposingRequest {
     // Mobile only: the ↻ key of a TPS custom layout.
     TpsCycle                        tps_cycle                            = 46;
     // Desktop / Web: manual conversion of the TPS glyph before the caret.
-    TpsManualConvert                tps_manual_convert                   = 47;
+    TpsManualConvert                tps_manual_convert = 51;
   }
 
   // The shell's next-word envelope, so the engine applies the composition's

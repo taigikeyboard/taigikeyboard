@@ -230,7 +230,7 @@ public interface ComposingRequestOrBuilder extends
    * Desktop / Web: manual conversion of the TPS glyph before the caret.
    * </pre>
    *
-   * <code>.taigi.engine.TpsManualConvert tps_manual_convert = 47;</code>
+   * <code>.taigi.engine.TpsManualConvert tps_manual_convert = 51;</code>
    * @return Whether the tpsManualConvert field is set.
    */
   boolean hasTpsManualConvert();
@@ -239,7 +239,7 @@ public interface ComposingRequestOrBuilder extends
    * Desktop / Web: manual conversion of the TPS glyph before the caret.
    * </pre>
    *
-   * <code>.taigi.engine.TpsManualConvert tps_manual_convert = 47;</code>
+   * <code>.taigi.engine.TpsManualConvert tps_manual_convert = 51;</code>
    * @return The tpsManualConvert.
    */
   com.siansiansu.taigikeyboard.engine.proto.TpsManualConvert getTpsManualConvert();
