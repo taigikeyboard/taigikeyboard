@@ -8,6 +8,17 @@ use protos::engine::{
     LetterCase as ProtoCase,
 };
 
+/// How long a finger rests on the center of a key before its hold acts, in milliseconds. The vowels
+/// and the keys with a second bank (tones, 斷, punctuation) keep the pace of the GoodTaigi web
+/// version. The hosts' hold timers (`GoodTaigiGrid`) draw the layer just after.
+fn hold_ms(key: i32) -> i32 {
+    match key {
+        7 | 8 | 11..=13 => 190,
+        16..=18 => 260,
+        _ => 300,
+    }
+}
+
 const QUICK: [&str; 18] = [
     "斷候選",
     "lâi",
@@ -510,6 +521,8 @@ fn trace(s: &Stroke, out: &mut Output) -> String {
     let mut anchor = (0, 0);
     let mut last = 0;
     let mut prev = (0i32, 0i32);
+    // When the finger came to the center; `None` while it is away. A roll inside is no departure.
+    let mut centered_since = Some(0);
     let mut held = false;
     let mut paused = None;
     let mut peak = None;
@@ -589,15 +602,18 @@ fn trace(s: &Stroke, out: &mut Output) -> String {
             paused = Some((keys[slot], prev.0, prev.1));
         }
         if !layer
-            && time - last >= 340
-            && prev.0.abs() < 18
-            && prev.1.abs() < 18
+            && centered_since.is_some_and(|since| time - since >= hold_ms(s.key))
             && tails(s, keys[0]).is_some()
         {
             held = true;
             layer = true;
             base = keys[0].into();
         }
+        centered_since = if x.abs().max(y.abs()) < 18 {
+            centered_since.or(Some(time))
+        } else {
+            None
+        };
         if layer && base == "m" && !held && s.previous.is_empty() && time - last >= 95 {
             held = true;
             anchor = prev;
@@ -809,7 +825,7 @@ fn held_center(s: &Stroke) -> bool {
         .iter()
         .find(|p| p[0].unsigned_abs().max(p[1].unsigned_abs()) >= if s.key == 14 { 16 } else { 18 })
         .or_else(|| s.path.as_chunks::<3>().0.last())
-        .is_some_and(|p| p[2] >= 300)
+        .is_some_and(|p| p[2] >= hold_ms(s.key))
 }
 
 /// What the space key does: candidates are chosen from a hold, the caret follows a slide.
@@ -1748,5 +1764,44 @@ mod tests {
         s.marks[9] = "」".into();
         s.path = vec![0, 0, 0];
         assert_eq!(resolve(&s).preview, "」");
+    }
+
+    #[test]
+    fn a_finger_resting_on_a_vowel_opens_its_layer_on_time() {
+        for key in [7, 8, 11, 12, 13] {
+            let tap = flick(key, &[0, 0, 0, 0, 0, 180], "");
+            let held = flick(key, &[0, 0, 0, 0, 0, 190], "");
+            assert_ne!(held.labels, tap.labels, "key {key}");
+            // The layer alone changes nothing that a release types.
+            assert_eq!(held.tokens, tap.tokens, "key {key}");
+            // A finger that rolls without leaving the center is still the same hold.
+            for (x, y, ms) in [(14, 0, 100), (0, -17, 180), (-15, 15, 60)] {
+                let rolled = flick(key, &[0, 0, 0, x, y, ms, x, y, 190], "");
+                assert_eq!(rolled.labels, held.labels, "key {key} at {x},{y}");
+            }
+        }
+        // The layer stays open: the next stroke is its final, not the vowel key's own flick.
+        for path in [
+            &[0, 0, 0, 0, 0, 190, 0, -90, 250][..],
+            &[0, 0, 0, 14, 0, 170, 14, 0, 190, 0, -90, 250],
+        ] {
+            assert_eq!(flick(7, path, "").preview, "at");
+        }
+        // Resting off the center is a flick, however long.
+        let off = flick(7, &[0, 0, 0, 0, -20, 80, 0, -20, 500], "");
+        assert_eq!(off.preview, flick(7, &[0, 0, 0, 0, -20, 80], "").preview);
+        // A finger that comes back to the center rests from its return.
+        let back = [0, 0, 0, 0, -90, 60, 0, 0, 120];
+        let early = flick(7, &[&back[..], &[0, 0, 300]].concat(), "");
+        let late = flick(7, &[&back[..], &[0, 0, 310]].concat(), "");
+        assert_ne!(early.labels, late.labels);
+        assert_eq!(late.preview, "a");
+    }
+
+    #[test]
+    fn a_held_shortcut_opens_its_second_bank_on_time() {
+        let bank = |ms| flick(17, &[0, 0, 0, 0, 0, ms], "").labels;
+        assert_eq!(bank(250), bank(60));
+        assert_ne!(bank(260), bank(60));
     }
 }

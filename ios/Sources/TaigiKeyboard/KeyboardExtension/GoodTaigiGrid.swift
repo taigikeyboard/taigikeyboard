@@ -374,6 +374,27 @@ struct GoodTaigiGrid: View {
         }
     }
 
+    /// When the engine opens the hold of a key (`good_taigi.rs` `hold_ms`), in milliseconds.
+    private static func holdMs(_ key: Int32) -> Int32 {
+        switch key {
+        case 7, 8, 11 ... 13: 190
+        case 16 ... 18: 260
+        default: 300
+        }
+    }
+
+    /// Whether a path sample (x, y, time) lies on the center of its key, where a finger holds.
+    private static func isAtCenter(_ sample: some Sequence<Int32>) -> Bool {
+        sample.prefix(2).allSatisfy { abs($0) < 18 }
+    }
+
+    /// Whether the last `newSamples` brought the finger back to the center, where its hold starts over.
+    private static func isBackAtCenter(_ path: [Int32], newSamples: Int) -> Bool {
+        let recent = path.suffix(3 * (newSamples + 1))
+        return isAtCenter(recent.suffix(3))
+            && stride(from: recent.startIndex, to: recent.endIndex, by: 3).contains { !isAtCenter(recent[$0 ..< $0 + 3]) }
+    }
+
     private func update(_ samples: [GoodTaigiTouch], _ w: CGFloat, _ h: CGFloat, _ ended: Bool) {
         guard w > 0, h > 0, let value = samples.last else { return }
         func index(_ p: CGPoint) -> Int {
@@ -409,15 +430,16 @@ struct GoodTaigiGrid: View {
         }
         stroke = s
         let onset = page == .taigi && ((1 ... 3).contains(s.key) || s.key == 6) && s.previous.isEmpty
-        if !ended, onset || s.path.count == 3 {
+        if !ended, onset || s.path.count == 3 || !choosing && Self.isBackAtCenter(s.path, newSamples: samples.count) {
             holdTimer?.cancel()
-            let delay: Int32 = onset ? 125 : (s.key == 14 ? 300 : 350)
+            // A frame's margin: a sample from before the hold, delivered after it, would close the layer again.
+            let delay = onset ? 125 : Self.holdMs(s.key) + 20
             holdTimer = Task { @MainActor in
                 do { try await Task.sleep(nanoseconds: UInt64(delay) * 1_000_000) } catch { return }
                 // Cancelled after the sleep, while the main thread was busy: that contact is over.
                 guard !Task.isCancelled, var sample = stroke, sample.path.count >= 3 else { return }
                 let coords = Array(sample.path.suffix(3))
-                guard onset || coords.dropLast().allSatisfy({ abs($0) < 18 }) else { return }
+                guard onset || Self.isAtCenter(coords) else { return }
                 sample.path += [coords[0], coords[1], coords[2] + delay]
                 if let held = RustEngineBridge.goodTaigi(sample) {
                     petals = held.labels
@@ -487,7 +509,7 @@ struct GoodTaigiGrid: View {
             let digit = s.key == 5 && s.digits && result.endpoint == "@double"
             let mark = page == .taigi && s.key == 18 && s.previous != "@mark" && s.marks.dropFirst(9).contains(where: { !$0.isEmpty })
             if digit || mark,
-               value.time.timeIntervalSince(start) < 0.3,
+               value.time.timeIntervalSince(start) * 1000 < Double(Self.holdMs(s.key)),
                abs(value.translation.width) < w * 0.18, abs(value.translation.height) < h * 0.18
             {
                 pendingKey = Int(s.key)
