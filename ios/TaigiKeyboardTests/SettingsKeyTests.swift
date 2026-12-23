@@ -113,7 +113,7 @@ final class SettingsKeyTests: XCTestCase {
         XCTAssertEqual(settings.fontType, .system)
         XCTAssertFalse(settings.isSpaceFlickEnabled, "the space-bar flick is off until the user turns it on")
         XCTAssertEqual(settings.lastTaigiInputMode, .tl)
-        XCTAssertTrue(settings.isSplitKeyboardEnabled)
+        XCTAssertFalse(settings.isSplitKeyboardEnabled, "the keys stay whole until the user turns the split on")
         XCTAssertTrue(settings.isDoubleTapOOEnabled)
         XCTAssertTrue(settings.isDoubleTapNNEnabled)
         // Hanji-first out of the box (USER 2026-09-18), on every platform.
@@ -160,16 +160,16 @@ final class SettingsKeyTests: XCTestCase {
         XCTAssertTrue(settings.isFullAccessEnabled)
     }
 
-    func test_isSplitKeyboardEnabled_defaultsToOnAndRoundTrips() {
+    func test_isSplitKeyboardEnabled_defaultsToOffAndRoundTrips() {
         let settings = SharedSettings(userDefaults: defaults)
 
-        // On by default, like Android; the key string is Android's `PreferenceKeys.SPLIT_KEYBOARD_ENABLED`.
-        XCTAssertTrue(settings.isSplitKeyboardEnabled)
-        settings.isSplitKeyboardEnabled = false
+        // Off by default, unlike Android; the key string is Android's `PreferenceKeys.SPLIT_KEYBOARD_ENABLED`.
         XCTAssertFalse(settings.isSplitKeyboardEnabled)
-        XCTAssertEqual(defaults.object(forKey: "keyboard__split_keyboard_enabled") as? Bool, false)
         settings.isSplitKeyboardEnabled = true
         XCTAssertTrue(settings.isSplitKeyboardEnabled)
+        XCTAssertEqual(defaults.object(forKey: "keyboard__split_keyboard_enabled") as? Bool, true)
+        settings.isSplitKeyboardEnabled = false
+        XCTAssertFalse(settings.isSplitKeyboardEnabled)
     }
 
     func test_oneHandedMode_doesNotClearTheSplitKeyboardSetting() {
@@ -177,6 +177,7 @@ final class SettingsKeyTests: XCTestCase {
 
         // One-handed mode takes precedence while on (`SplitKeyboardTrigger.resolve`) but leaves the
         // split setting alone, so the keys split again once one-handed mode is off.
+        settings.isSplitKeyboardEnabled = true
         settings.oneHandedMode = .left
         XCTAssertTrue(settings.isSplitKeyboardEnabled)
         settings.oneHandedMode = .off
@@ -270,7 +271,7 @@ final class SettingsKeyTests: XCTestCase {
         settings.keyboardLayoutType = .qwerty
         settings.fontType = .system
         settings.isSpaceFlickEnabled = true
-        settings.isSplitKeyboardEnabled = false
+        settings.isSplitKeyboardEnabled = true
 
         // App UI display language (String descriptor).
         settings.displayLanguage = DisplayLanguage.tailo.tag
@@ -281,7 +282,7 @@ final class SettingsKeyTests: XCTestCase {
         XCTAssertEqual(settings.keyboardLayoutType, .phahTaigi)
         XCTAssertEqual(settings.fontType, .system)
         XCTAssertFalse(settings.isSpaceFlickEnabled)
-        XCTAssertTrue(settings.isSplitKeyboardEnabled)
+        XCTAssertFalse(settings.isSplitKeyboardEnabled)
         XCTAssertEqual(settings.displayLanguage, DisplayLanguage.defaultTag)
         XCTAssertTrue(settings.isDoubleTapOOEnabled)
         XCTAssertTrue(settings.isDoubleTapNNEnabled)

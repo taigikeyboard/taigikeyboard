@@ -92,7 +92,8 @@ object PreferenceKeys {
     val KEYBOARD_TOOLBAR_ACTION = stringPreferencesKey("keyboard__toolbar_keyboard_action")
 
     // CROSS-PLATFORM INVARIANT — mirrors iOS SharedSettings.isSplitKeyboardEnabledKey (same key
-    // string and default true). Drift causes silent divergence.
+    // string). The default differs on purpose: on here, off in iOS
+    // (docs/contributing/cross-platform-alignment.md §3).
     val SPLIT_KEYBOARD_ENABLED = booleanPreferencesKey("keyboard__split_keyboard_enabled")
     val GOOD_TAIGI = stringPreferencesKey("keyboard__good_taigi")
 
