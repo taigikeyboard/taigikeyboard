@@ -176,6 +176,11 @@
       "scope": { "platforms": ["android", "ios"], "surfaces": ["host"] },
       "values": { "hanji": "候選詞框色水", "tailo": "Hāu-suán sû khing sik-tsuí", "poj": "Hāu-soán sû kheng sek-chúi", "en": "Candidate Highlight", "ja": "候補の選択枠" }
     },
+    "colorGoodTaigiHighlight": {
+      "comment": "Theme editor color-row label: what is picked on the GoodTaigi keyboard while a key is held (the wheel's center and chosen letter, the bubble, the caret and candidate marks). Untouched = blue.",
+      "scope": { "platforms": ["android", "ios"], "surfaces": ["host"] },
+      "values": { "hanji": "滑台語選字色水", "tailo": "Kut Tâi-gí suán-jī sik-tsuí", "poj": "Kut Tâi-gí soán-jī sek-chúi", "en": "GoodTaigi Highlight", "ja": "GoodTaigi の選択色" }
+    },
     "keyHeight": {
       "comment": "Theme editor slider label: keyboard height scale.",
       "scope": { "platforms": ["android", "ios"], "surfaces": ["host"] },

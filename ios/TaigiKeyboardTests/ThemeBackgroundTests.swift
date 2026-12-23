@@ -464,6 +464,28 @@ final class ThemeBackgroundTests: XCTestCase {
         XCTAssertNil(try decode("{}").candidateHighlightColor)
     }
 
+    // trace: luminance 0xFFEB3B = .299×1 + .587×.92 + .114×.23 = .87 → light → black text;
+    //   0x336699 = .06 + .235 + .068 = .36 → dark → white text; nil → white on blue
+    func testGoodTaigiHighlight_picksReadableText() {
+        var colors = UserThemeSeed.colors
+        XCTAssertEqual(colors.goodTaigiHighlight.fill, .blue)
+        XCTAssertEqual(colors.goodTaigiHighlight.text, .white)
+        colors.goodTaigiHighlightColor = CodableColor(hex: 0xFFEB3B)
+        XCTAssertEqual(colors.goodTaigiHighlight.fill, CodableColor(hex: 0xFFEB3B).color)
+        XCTAssertEqual(colors.goodTaigiHighlight.text, .black)
+        colors.goodTaigiHighlightColor = CodableColor(hex: 0x336699)
+        XCTAssertEqual(colors.goodTaigiHighlight.text, .white)
+    }
+
+    // trace: a set pick survives storage and seeding; JSON without the key (older build) → nil (blue)
+    func testGoodTaigiHighlight_roundTripsAndKeepsNil() throws {
+        XCTAssertNil(try decode("{}").seededForUserTheme().goodTaigiHighlightColor)
+        XCTAssertFalse(try XCTUnwrap(String(data: JSONEncoder().encode(UserThemeSeed.colors), encoding: .utf8)).contains("goodTaigiHighlightColor"))
+        var colors = UserThemeSeed.colors
+        colors.goodTaigiHighlightColor = CodableColor(hex: 0x336699)
+        XCTAssertEqual(try JSONDecoder().decode(KeyboardColorSettings.self, from: JSONEncoder().encode(colors)).seededForUserTheme(), colors)
+    }
+
     // trace: white → light → deepen ×0.8: 255×0.8 = 204 = CC → CCCCCC;
     //   black → dark → lighten 0.25: 0 + ⌊255×0.25⌋ = 63 = 3F → 3F3F3F; translucent → nil.
     func testPressedKeyFill_lightDeepens_darkLightens_translucentNil() {

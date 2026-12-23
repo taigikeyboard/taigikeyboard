@@ -92,10 +92,55 @@ internal fun GoodTaigiGrid(
     }
 }
 
+/**
+ * The grid of the theme editor's preview: a held key shows its wheel or bubble as on the keyboard,
+ * and types nothing.
+ */
+@OptIn(ExperimentalComposeUiApi::class)
+@Composable
+internal fun GoodTaigiPreviewGrid(
+    config: String,
+    page: GoodTaigiPage,
+    appearance: KeyboardAppearance,
+    dimensions: KeyDimensions,
+    rowCount: Int,
+) {
+    val settings = remember(config) { GridSettings(config) }
+    val mode = appearance.inputMode
+    val isFullWidth = appearance.isFullWidthPunctuation
+    val request = remember(settings, page, mode, isFullWidth) { settings.request(page, mode, raw = "", isFullWidth, left = false) }
+    val gridHeight = goodTaigiGridHeight(rowCount, dimensions)
+    val gesture = remember(request) { PreviewGesture() }
+    DisposableEffect(gesture) { onDispose { gesture.reset() } }
+    Box(
+        Modifier.pointerInteropFilter { event ->
+            gesture.touch(event, dimensions.containerWidth / 5f, gridHeight / 4f, request) { i ->
+                settings.arrangement.keyAt(i, false, page)?.takeUnless { it == SCRIPT_KEY && !appearance.isScriptToggleAvailable } ?: -1
+            }
+        },
+    ) {
+        GoodTaigiKeys(request, settings, appearance, dimensions, gridHeight, isPreview = true)
+        GestureOverlay(gesture, settings.showsWheel, appearance, Modifier.matchParentSize())
+    }
+}
+
+/** What [GestureOverlay] draws of the touch in progress. */
+private interface GridGesture {
+    val tracking: Boolean
+    val choosing: Boolean
+    val focused: Int
+    val options: List<String>
+    val labels: List<String>
+    val picked: Int
+    val preview: String
+    val x: Float
+    val y: Float
+}
+
 /** The candidate panel, caret ruler, flick wheel or bubble of the touch in progress. */
 @Composable
 private fun GestureOverlay(
-    session: GridSession,
+    session: GridGesture,
     showsWheel: Boolean,
     appearance: KeyboardAppearance,
     modifier: Modifier,
@@ -111,6 +156,7 @@ private fun GestureOverlay(
     val palette = appearance.colorSettings.calloutPalette
     val panelColor = palette?.first ?: remember(context) { getColorFromAttr(context, R.attr.key_popup_bgColor) }
     val textColor = palette?.second ?: remember(context) { getColorFromAttr(context, R.attr.key_popup_fgColor) }
+    val (highlightColor, highlightTextColor) = appearance.colorSettings.goodTaigiHighlight
     // The key popup's 1dp ring, so the wheel and the ruler stand out from keys of the same fill.
     val ringColor = remember(context) { getColorFromAttr(context, R.attr.key_popup_extended_shadowColor) }
     Canvas(modifier) {
@@ -141,7 +187,7 @@ private fun GestureOverlay(
                 val y = (i / 4 + .5f) * h
                 text(label, x, y, h * .34f, column * .86f, textColor)
                 if (i == session.focused % 16) {
-                    paint.color = GESTURE_ACCENT
+                    paint.color = highlightColor
                     canvas.drawCircle(x, y + h * .36f, h * .06f, paint)
                 }
             }
@@ -160,7 +206,7 @@ private fun GestureOverlay(
                 paint.alpha = 150
                 canvas.drawRect(x - density * .5f, y - half, x + density * .5f, y + half, paint)
             }
-            paint.color = GESTURE_ACCENT
+            paint.color = highlightColor
             val px = session.x.coerceIn(w * .2f, size.width - w * .2f)
             canvas.drawRect(px - 2 * density, y - h * .26f, px + 2 * density, y + h * .26f, paint)
         } else if (session.preview.isNotEmpty()) {
@@ -182,27 +228,109 @@ private fun GestureOverlay(
                     val cy = y + radius * dy[j] * distance
                     val isPicked = j == session.picked
                     if (isPicked) {
-                        paint.color = GESTURE_ACCENT
+                        paint.color = highlightColor
                         canvas.drawCircle(cx, cy, radius * .23f, paint)
                     }
-                    if (label.isNotEmpty()) text(label, cx, cy, radius * .2f, radius * .42f, if (isPicked) WHITE else textColor)
+                    if (label.isNotEmpty()) text(label, cx, cy, radius * .2f, radius * .42f, if (isPicked) highlightTextColor else textColor)
                 }
             }
             val core = if (isWheel) radius * .42f else radius
-            paint.color = GESTURE_ACCENT
+            paint.color = highlightColor
             canvas.drawCircle(x, y, core, paint)
-            text(session.preview, x, y, if (isWheel) radius * .32f else h * .34f, core * 1.7f, WHITE)
+            text(session.preview, x, y, if (isWheel) radius * .32f else h * .34f, core * 1.7f, highlightTextColor)
         }
     }
 }
 
-// iOS draws the wheel in system blue; this is the app's light-mode accent (`ui-style-guide.md` § Colours).
-internal const val GESTURE_ACCENT = 0xff007aff.toInt()
-private const val WHITE = 0xffffffff.toInt()
+/** A stroke that starts a syllable: its wheel opens sooner than other holds. */
+private fun GoodTaigiStroke.Builder.isOnset(): Boolean = page == GoodTaigiPage.GOOD_TAIGI_PAGE_TAIGI && (key in 1..3 || key == 6) && previous.isEmpty()
+
+private fun GoodTaigiStroke.Builder.holdDelayMs(): Long =
+    when {
+        isOnset() -> 125L
+        key == SPACE_KEY -> 300L
+        else -> 350L
+    }
+
+/** What the stroke shows once its finger has rested for [holdDelayMs]; null when it moved too far to be a hold. */
+private fun GoodTaigiStroke.Builder.held(): GoodTaigiResult? {
+    val px = getPath(pathCount - 3)
+    val py = getPath(pathCount - 2)
+    if (!isOnset() && maxOf(kotlin.math.abs(px), kotlin.math.abs(py)) >= 18) return null
+    val sample = clone().addPath(px).addPath(py).addPath(getPath(pathCount - 1) + holdDelayMs().toInt())
+    return RustEngineBridge.goodTaigi(sample.build())
+}
+
+/** The touch on [GoodTaigiPreviewGrid]: one finger, drawn and dropped. */
+private class PreviewGesture : GridGesture {
+    private val tracker = GoodTaigiTouchTracker()
+    private val handler = Handler(Looper.getMainLooper())
+    private var stroke: GoodTaigiStroke.Builder? = null
+    private var hold: Runnable? = null
+
+    override var tracking by mutableStateOf(false)
+    override val choosing = false
+    override val focused = 0
+    override val options = emptyList<String>()
+    override var labels by mutableStateOf<List<String>>(emptyList())
+    override var picked by mutableStateOf(0)
+    override var preview by mutableStateOf("")
+    override var x by mutableStateOf(0f)
+    override var y by mutableStateOf(0f)
+
+    fun reset() {
+        cancelHold()
+        stroke = null
+        preview = ""
+        tracking = false
+    }
+
+    private fun cancelHold() {
+        hold?.let { handler.removeCallbacks(it) }
+        hold = null
+    }
+
+    fun touch(
+        event: MotionEvent,
+        w: Float,
+        h: Float,
+        request: GoodTaigiStroke,
+        key: (Int) -> Int,
+    ): Boolean {
+        val events = tracker.track(event.goodTaigiFrame(), keepsCurrent = tracking) { it.x in 0f..5 * w && it.y in 0f..4 * h }
+        for ((phase, touch) in events) {
+            x = touch.x
+            y = touch.y
+            if (phase == Phase.ENDED || phase == Phase.CANCELLED) {
+                reset()
+                continue
+            }
+            if (phase == Phase.BEGAN) {
+                val i = key((y / h).toInt().coerceIn(0, 3) * 5 + (x / w).toInt().coerceIn(0, 4))
+                stroke = if (i < 0) null else request.toBuilder().setKey(i)
+            }
+            val s = stroke ?: continue
+            s.addPath(((x - touch.startX) * 100 / w).toInt()).addPath(((y - touch.startY) * 100 / h).toInt()).addPath(touch.elapsed.toInt())
+            show(RustEngineBridge.goodTaigi(s.build()))
+            if (phase == Phase.BEGAN || s.isOnset()) {
+                cancelHold()
+                hold = Runnable { if (stroke === s) s.held()?.let(::show) }.also { handler.postDelayed(it, s.holdDelayMs()) }
+            }
+        }
+        return true
+    }
+
+    private fun show(result: GoodTaigiResult?) {
+        labels = result?.labelsList.orEmpty()
+        picked = result?.picked ?: 0
+        preview = result?.preview.orEmpty()
+        tracking = result?.action == "cursor"
+    }
+}
 
 private class GridSession(
     val ime: ImeKeyEventDispatcher,
-) {
+) : GridGesture {
     private val service = ime.taigikeyboard
     private val manager get() = service.textInputManager
     private val raw get() = manager.getComposingManager()?.getRawInput().orEmpty()
@@ -213,7 +341,7 @@ private class GridSession(
     private var pendingKey = -1
     private var pending: Runnable? = null
 
-    var tracking by mutableStateOf(false)
+    override var tracking by mutableStateOf(false)
     private var hold: Runnable? = null
     private var deleteRepeat: Runnable? = null
 
@@ -222,9 +350,9 @@ private class GridSession(
     private var pageTurn: Runnable? = null
     private var edge = 0
     private var caretMoved = false
-    var choosing by mutableStateOf(false)
-    var focused by mutableStateOf(0)
-    val options get() = service.smartbarManager
+    override var choosing by mutableStateOf(false)
+    override var focused by mutableStateOf(0)
+    override val options get() = service.smartbarManager
         .gridSuggestions()
         .drop(focused / 16 * 16)
         .take(16)
@@ -310,11 +438,11 @@ private class GridSession(
     private var moved = 0
     private var previousChoices = emptyList<String>()
     private var choice = 0
-    var labels by mutableStateOf<List<String>>(emptyList())
-    var picked by mutableStateOf(0)
-    var preview by mutableStateOf("")
-    var x by mutableStateOf(0f)
-    var y by mutableStateOf(0f)
+    override var labels by mutableStateOf<List<String>>(emptyList())
+    override var picked by mutableStateOf(0)
+    override var preview by mutableStateOf("")
+    override var x by mutableStateOf(0f)
+    override var y by mutableStateOf(0f)
 
     fun touch(
         event: MotionEvent,
@@ -387,28 +515,11 @@ private class GridSession(
             return
         }
         val isTaigiPage = s.page == GoodTaigiPage.GOOD_TAIGI_PAGE_TAIGI
-        val onset = isTaigiPage && (s.key in 1..3 || s.key == 6) && s.previous.isEmpty()
-        if (phase == Phase.BEGAN || onset && phase == Phase.MOVED) {
+        if (phase == Phase.BEGAN || s.isOnset() && phase == Phase.MOVED) {
             hold?.let { handler.removeCallbacks(it) }
-            val delay = if (onset) {
-                125L
-            } else if (s.key == 14) {
-                300L
-            } else {
-                350L
-            }
             hold = Runnable {
                 if (stroke === s) {
-                    val len = s.pathCount
-                    val px = s.getPath(len - 3)
-                    val py = s.getPath(len - 2)
-                    if (!onset && maxOf(kotlin.math.abs(px), kotlin.math.abs(py)) >= 18) return@Runnable
-                    val sample = s
-                        .clone()
-                        .addPath(px)
-                        .addPath(py)
-                        .addPath(s.getPath(len - 1) + delay.toInt())
-                    RustEngineBridge.goodTaigi(sample.build())?.let { held ->
+                    s.held()?.let { held ->
                         labels = held.labelsList
                         picked = held.picked
                         preview = held.preview
@@ -416,7 +527,7 @@ private class GridSession(
                         if (held.action == "choose" && raw == s.raw) aim(w, h)
                     }
                 }
-            }.also { handler.postDelayed(it, delay) }
+            }.also { handler.postDelayed(it, s.holdDelayMs()) }
         }
         if (result.action == "choose" || choosing) {
             if (s.raw == raw) aim(w, h)
