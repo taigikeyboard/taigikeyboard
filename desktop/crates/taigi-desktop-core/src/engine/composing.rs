@@ -15,6 +15,7 @@ use protos::engine::{
     CommitAsShown, CommitAsTyped, CommitContinuous, CommitRaw, ComposingRequest, ComposingResponse,
     ConfirmCompositionThenInsert, DeleteBackward, DisarmAutoSpace, FetchAtPos, MoveCaret,
     NextWordContext, RecordExternalCommit, Reset, ResolveIdleKey, TelexKey, TpsKey,
+    TpsManualConvert,
 };
 /// Which of a pick's scripts a candidate commit writes — the wire enum, so a
 /// caller maps its own cell script onto it once.
@@ -108,6 +109,21 @@ pub fn tps_key(
             key: key.to_owned(),
         }),
         "composingTpsKey",
+        stamp,
+        Some(app_config(settings)),
+    )
+}
+
+/// Converts the TPS glyph or tone mark immediately before the caret using the
+/// desktop manual conversion table (`composing.proto` `TpsManualConvert`),
+/// without re-running keystroke auto-correct.
+pub fn tps_manual_convert(
+    settings: &EngineSettings,
+    stamp: RequestStamp,
+) -> Option<ComposingTransition> {
+    dispatch(
+        composing_request::Method::TpsManualConvert(TpsManualConvert {}),
+        "composingTpsManualConvert",
         stamp,
         Some(app_config(settings)),
     )

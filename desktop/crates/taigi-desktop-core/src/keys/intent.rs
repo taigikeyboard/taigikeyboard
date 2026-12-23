@@ -140,6 +140,9 @@ pub enum ComposingKeyIntent {
     /// auto-corrects at its caret and inserts, or refuses a Space on a closed
     /// syllable.
     TpsKey(String),
+    /// Convert the TPS glyph immediately before the caret via the manual
+    /// conversion table (`TpsManualConvert`).
+    TpsManualConvert,
     DeleteBackward,
     /// Finish the composition as rendered: the literal commit under TL and
     /// POJ, the Hanji conversion as shown under TPS.

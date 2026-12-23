@@ -258,6 +258,20 @@ impl ComposingManager {
         outcome
     }
 
+    /// Converts the TPS glyph before the caret using the desktop manual
+    /// conversion table, returning `true` when the displayed preedit changed.
+    pub fn tps_manual_convert(&mut self, executor: &mut dyn ComposingEffectExecutor) -> bool {
+        if !self.is_composing || !self.is_tps_composition() {
+            return false;
+        }
+        log::debug!("tpsManualConvert");
+        let settings = self.current_settings();
+        let before = self.display_text.clone();
+        let transition = engine::tps_manual_convert(&settings, self.stamp());
+        self.apply(transition, &settings, executor);
+        self.display_text != before
+    }
+
     /// Drops the last character of the raw buffer. Ends the composition when
     /// that empties it.
     pub fn delete_backward(&mut self, executor: &mut dyn ComposingEffectExecutor) {

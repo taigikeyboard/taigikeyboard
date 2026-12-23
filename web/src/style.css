@@ -1130,12 +1130,14 @@ summary:focus-visible {
   margin: 0;
 }
 
-/* Twelve keys wide, the number row. `--indent` is the row's stagger. */
+/* Twelve-and-a-half keys wide: the number row (12u) and the bottom row with
+   1.25u Left and Right Shift caps flanking its 10u letter keys. `--indent` is
+   each row's stagger. */
 .tps-row {
-  --tps-cap: min(3.25rem, 100cqw / 12);
+  --tps-cap: min(3.25rem, 100cqw / 12.5);
   display: flex;
   flex: none;
-  width: calc(12 * var(--tps-cap));
+  width: calc(12.5 * var(--tps-cap));
   margin-inline: auto;
   padding-left: calc(var(--indent) * var(--tps-cap));
 }
@@ -1143,7 +1145,7 @@ summary:focus-visible {
 /* Shift glyph top right, bare glyph below, as the desktop panels draw a cap; the
    top half is the Shift layer. */
 .tps-cap {
-  /* The cap's width stops at a twelfth of the window while text sizes grow
+  /* The cap's width stops at 1 / 12.5 of the window while text sizes grow
      with the reader's font size: the glyphs take the smaller of the two, so
      two of them sit side by side inside a phone's cap at any text size. */
   --tps-cap-inset: min(0.1875rem, var(--tps-cap) / 10);
@@ -1161,6 +1163,10 @@ summary:focus-visible {
   font-size: min(0.6875rem, var(--tps-cap-room) / 2);
   line-height: 1.2;
   transition: none;
+}
+
+.tps-cap-shift {
+  width: calc(1.25 * var(--tps-cap));
 }
 
 .tps-cap:hover {

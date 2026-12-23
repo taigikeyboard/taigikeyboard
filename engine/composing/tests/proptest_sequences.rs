@@ -81,6 +81,7 @@ fn arb_intent() -> impl Strategy<Value = Intent> {
             .map(|ring| ring.iter().map(|m| m.to_string()).collect())
             .collect(),
         }),
+        Just(Intent::TpsManualConvert),
         Just(Intent::CommitRaw),
         Just(Intent::Reset),
     ]

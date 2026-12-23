@@ -112,10 +112,17 @@ const customSave = /** @type {HTMLButtonElement} */ (
 );
 const customStatus = requireElement("custom-status");
 const customList = requireElement("custom-list");
-const tpsKeyboard = new TpsKeyboard(requireElement("tps-keyboard"), (glyph) => {
-  editor.focus();
-  apply(call((current) => current.tpsKeyPress(glyph)));
-});
+const tpsKeyboard = new TpsKeyboard(
+  requireElement("tps-keyboard"),
+  (glyph) => {
+    editor.focus();
+    apply(call((current) => current.tpsKeyPress(glyph)));
+  },
+  () => {
+    editor.focus();
+    apply(call((current) => current.tpsShiftPress()));
+  },
+);
 
 showControls();
 rememberedPreset();

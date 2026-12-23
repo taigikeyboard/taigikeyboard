@@ -93,17 +93,33 @@ const panel = new Panel(
 );
 // The session measures during a key: it needs the widths for that key's labels.
 globalThis.taigiMeasureCells = (runs) => panel.measure(runs);
-const tpsKeyboard = new TpsKeyboard(requireElement("tps-keyboard"), (glyph) => {
-  // The next physical key belongs here too, not to a sidebar control. A cap
-  // takes no focus, so the title keeps it.
+const tpsKeyboard = new TpsKeyboard(
+  requireElement("tps-keyboard"),
+  (glyph) => {
+    focusForCap();
+    apply(call((session) => session.tpsKeyPress(glyph)));
+  },
+  () => {
+    focusForCap();
+    apply(call((session) => session.tpsShiftPress()));
+  },
+);
+
+/**
+ * The next physical key belongs in the text too, not to a sidebar control. A
+ * cap takes no focus, so the title keeps it.
+ *
+ * @returns {void}
+ */
+function focusForCap() {
   if (document.activeElement === titleElement) {
     typeInto(titleSurface);
   } else {
     editor.focus();
     typeInto(editorSurface);
   }
-  apply(call((session) => session.tpsKeyPress(glyph)));
-});
+}
+
 const telexGuide = new TelexGuide(requireElement("telex-guide"));
 const sidebar = new Sidebar(
   requireElement("sidebar-toggle"),

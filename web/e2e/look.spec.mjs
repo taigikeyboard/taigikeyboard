@@ -1202,3 +1202,53 @@ test("a candidate wider than the window stops at the row's padding", async ({
     }
   }
 });
+
+test("TPS Manual Conversion toggle follows Input Mode, persists, and converts on Shift tap", async ({
+  page,
+}) => {
+  const editor = await open(page);
+  const manualToggle = page.locator('input[name="tpsManualConversionEnabled"]');
+
+  await expect(manualToggle).toBeDisabled();
+  await expect(manualToggle).toBeChecked();
+
+  await inputMode(page).selectOption("tps");
+  await expect(manualToggle).toBeEnabled();
+  await expect(manualToggle).toBeChecked();
+
+  await editor.focus();
+  await editor.press("1");
+  await expect(preedit(page)).toContainText("ㄅ");
+  await editor.press("ShiftLeft");
+  await expect(preedit(page)).toContainText("ㆠ");
+  await editor.press("ShiftRight");
+  await expect(preedit(page)).toContainText("ㆴ");
+  await editor.press("ShiftLeft");
+  await expect(preedit(page)).toContainText("ㄅ");
+
+  // Unchecked: persists across reload, and Shift tap switches to English instead.
+  await manualToggle.uncheck();
+  await page.reload();
+  await expect(inputMode(page)).toHaveValue("tps");
+  await expect(manualToggle).not.toBeChecked();
+  await expect(editor).toHaveAttribute("contenteditable", "true");
+
+  await editor.focus();
+  await editor.press("1");
+  await expect(preedit(page)).toContainText("ㄅ");
+  await editor.press("ShiftLeft");
+  await expect(preedit(page)).toBeHidden();
+  await expect(editor).toContainText("ㄅ");
+
+  // Switching away greys out while preserving unchecked state; reset restores checked.
+  await inputMode(page).selectOption("tl");
+  await expect(manualToggle).toBeDisabled();
+  await inputMode(page).selectOption("tps");
+  await expect(manualToggle).not.toBeChecked();
+  await page
+    .locator("#settings details")
+    .first()
+    .locator(".setting-reset")
+    .click();
+  await expect(manualToggle).toBeChecked();
+});

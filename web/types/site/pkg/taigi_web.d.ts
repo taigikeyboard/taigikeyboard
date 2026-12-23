@@ -115,6 +115,10 @@ export class Session {
    */
   tpsKeyboardRows(): string;
   /**
+   * A click on a `⇧` cap of the TPS key panel.
+   */
+  tpsShiftPress(): string;
+  /**
    * A click on the panel's page arrows.
    */
   turnPage(is_forward: boolean): string;
@@ -224,6 +228,7 @@ export interface InitOutput {
     c: number,
   ) => [number, number];
   readonly session_tpsKeyboardRows: (a: number) => [number, number];
+  readonly session_tpsShiftPress: (a: number) => [number, number];
   readonly session_turnPage: (a: number, b: number) => [number, number];
   readonly session_userDataFiles: (a: number) => [number, number];
   readonly session_viewportScrolled: (a: number, b: number) => void;

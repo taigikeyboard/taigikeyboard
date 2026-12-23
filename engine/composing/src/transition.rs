@@ -190,6 +190,7 @@ pub(crate) fn apply(
         Intent::TelexKey { key } => telex_key(state, &key, config, frequency),
         Intent::TpsKey { key } => tps_key(state, &key, config, frequency),
         Intent::TpsCycle { rings } => tps_cycle(state, &rings, config, frequency),
+        Intent::TpsManualConvert => tps_manual_convert(state, config, frequency),
         Intent::MoveCaret { direction } => move_caret(state, direction, config, frequency),
         Intent::CommitAsShown => return commit_as_shown(state, config, host_cursor),
         Intent::CommitAsTyped => commit_as_typed(state, config),
@@ -622,6 +623,34 @@ fn tps_key(
             }
             None => noop(state, config),
         },
+    }
+}
+
+/// `Intent::TpsManualConvert` — see the `TpsManualConvert` proto comment.
+/// Replaces the character immediately before the caret literally (without
+/// re-running `tps_input_adjust`); nailed segments stay untouched.
+fn tps_manual_convert(
+    state: &mut EngineState,
+    config: &AppConfig,
+    frequency: Frequency<'_>,
+) -> ComposingResponse {
+    match &state.phase {
+        Phase::Idle => noop(state, config),
+        Phase::Continuous {
+            raw, caret, nailed, ..
+        } => {
+            let replaced = raw[..*caret]
+                .chars()
+                .next_back()
+                .and_then(phonetics::tps_manual_convert)
+                .and_then(|next| replace_before_caret(raw, *caret, next.encode_utf8(&mut [0; 4])));
+            match replaced {
+                Some((next, caret)) => {
+                    step_continuous(state, next, caret, nailed.clone(), config, frequency)
+                }
+                None => noop(state, config),
+            }
+        }
     }
 }
 

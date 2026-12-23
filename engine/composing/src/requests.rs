@@ -95,6 +95,7 @@ pub fn decode_intent(req: &ComposingRequest) -> Result<Intent, ComposingError> {
         Method::TpsCycle(m) => Intent::TpsCycle {
             rings: m.rings.into_iter().map(|ring| ring.members).collect(),
         },
+        Method::TpsManualConvert(_) => Intent::TpsManualConvert,
         Method::CommitAsShown(_) => Intent::CommitAsShown,
         Method::CommitAsTyped(_) => Intent::CommitAsTyped,
         Method::ResolveIdleKey(m) => Intent::ResolveIdleKey(m),

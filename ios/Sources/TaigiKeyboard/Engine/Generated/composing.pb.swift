@@ -480,6 +480,15 @@ public nonisolated struct Taigi_Engine_ComposingRequest: @unchecked Sendable {
     set {_uniqueStorage()._method = .recordExternalCommit(newValue)}
   }
 
+  /// Desktop / Web: manual conversion of the TPS glyph before the caret.
+  public var tpsManualConvert: Taigi_Engine_TpsManualConvert {
+    get {
+      if case .tpsManualConvert(let v)? = _storage._method {return v}
+      return Taigi_Engine_TpsManualConvert()
+    }
+    set {_uniqueStorage()._method = .tpsManualConvert(newValue)}
+  }
+
   /// The shell's next-word envelope, so the engine applies the composition's
   /// next-word handshakes in this same call (one FFI hop per commit, see
   /// `Effect`). Every request that can commit, nail or reset carries it; a
@@ -534,6 +543,8 @@ public nonisolated struct Taigi_Engine_ComposingRequest: @unchecked Sendable {
     case resolveIdleKey(Taigi_Engine_ResolveIdleKey)
     case disarmAutoSpace(Taigi_Engine_DisarmAutoSpace)
     case recordExternalCommit(Taigi_Engine_RecordExternalCommit)
+    /// Desktop / Web: manual conversion of the TPS glyph before the caret.
+    case tpsManualConvert(Taigi_Engine_TpsManualConvert)
 
   }
 
@@ -1140,6 +1151,19 @@ public nonisolated struct Taigi_Engine_TpsCycleRing: Sendable {
   public init() {}
 }
 
+/// Desktop / Web — convert the TPS glyph or tone mark immediately before the
+/// caret via the desktop manual conversion table, literally (no TPS auto-correct
+/// re-applied). Idle, caret at start, or an unmapped character is a no-op.
+public nonisolated struct Taigi_Engine_TpsManualConvert: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
 /// Move the caret inside the pending tail: LEFT / RIGHT step
 /// one Unicode scalar value (`⌥←` / `⌥→` on macOS, `Ctrl+←` / `Ctrl+→` on
 /// Windows and Linux), START / END jump to the tail's first / last position
@@ -1668,7 +1692,7 @@ nonisolated extension Taigi_Engine_CaretDirection: SwiftProtobuf._ProtoNameProvi
 
 nonisolated extension Taigi_Engine_ComposingRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".ComposingRequest"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\u{a}start\0\u{1}append\0\u{3}append_hyphen\0\u{4}\u{2}delete_backward\0\u{4}\u{2}commit_raw\0\u{4}\u{2}commit_preedit_then_insert_external\0\u{1}reset\0\u{4}\u{c}fetch_at_pos\0\u{3}commit_continuous\0\u{4}\u{2}commit_prediction\0\u{4}\u{6}telex_key\0\u{3}move_caret\0\u{3}tps_key\0\u{3}commit_as_shown\0\u{3}commit_as_typed\0\u{3}confirm_composition_then_insert\0\u{3}tps_cycle\0\u{3}resolve_idle_key\0\u{3}disarm_auto_space\0\u{3}record_external_commit\0\u{3}next_word_context\0\u{3}host_cursor\0\u{b}set_selected_candidate_index\0\u{b}query_state\0\u{b}commit_derived\0\u{b}enter_continuous\0\u{b}reset_continuous\0\u{b}select_candidate\0\u{b}replace_last\0\u{c}\u{14}\u{1}\u{c}\u{15}\u{1}\u{c}\u{f}\u{1}\u{c}\u{1e}\u{1}\u{c}!\u{1}\u{c}\u{11}\u{1}\u{c}\u{d}\u{1}")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\u{a}start\0\u{1}append\0\u{3}append_hyphen\0\u{4}\u{2}delete_backward\0\u{4}\u{2}commit_raw\0\u{4}\u{2}commit_preedit_then_insert_external\0\u{1}reset\0\u{4}\u{c}fetch_at_pos\0\u{3}commit_continuous\0\u{4}\u{2}commit_prediction\0\u{4}\u{6}telex_key\0\u{3}move_caret\0\u{3}tps_key\0\u{3}commit_as_shown\0\u{3}commit_as_typed\0\u{3}confirm_composition_then_insert\0\u{3}tps_cycle\0\u{3}resolve_idle_key\0\u{3}disarm_auto_space\0\u{3}record_external_commit\0\u{3}next_word_context\0\u{3}host_cursor\0\u{3}tps_manual_convert\0\u{b}set_selected_candidate_index\0\u{b}query_state\0\u{b}commit_derived\0\u{b}enter_continuous\0\u{b}reset_continuous\0\u{b}select_candidate\0\u{b}replace_last\0\u{c}\u{14}\u{1}\u{c}\u{15}\u{1}\u{c}\u{f}\u{1}\u{c}\u{1e}\u{1}\u{c}!\u{1}\u{c}\u{11}\u{1}\u{c}\u{d}\u{1}")
 
   fileprivate class _StorageClass {
     var _method: Taigi_Engine_ComposingRequest.OneOf_Method?
@@ -1967,6 +1991,19 @@ nonisolated extension Taigi_Engine_ComposingRequest: SwiftProtobuf.Message, Swif
         }()
         case 50: try { try decoder.decodeSingularMessageField(value: &_storage._nextWordContext) }()
         case 51: try { try decoder.decodeSingularMessageField(value: &_storage._hostCursor) }()
+        case 52: try {
+          var v: Taigi_Engine_TpsManualConvert?
+          var hadOneofValue = false
+          if let current = _storage._method {
+            hadOneofValue = true
+            if case .tpsManualConvert(let m) = current {v = m}
+          }
+          try decoder.decodeSingularMessageField(value: &v)
+          if let v = v {
+            if hadOneofValue {try decoder.handleConflictingOneOf()}
+            _storage._method = .tpsManualConvert(v)
+          }
+        }()
         default: break
         }
       }
@@ -2060,13 +2097,16 @@ nonisolated extension Taigi_Engine_ComposingRequest: SwiftProtobuf.Message, Swif
         guard case .recordExternalCommit(let v)? = _storage._method else { preconditionFailure() }
         try visitor.visitSingularMessageField(value: v, fieldNumber: 49)
       }()
-      case nil: break
+      default: break
       }
       try { if let v = _storage._nextWordContext {
         try visitor.visitSingularMessageField(value: v, fieldNumber: 50)
       } }()
       try { if let v = _storage._hostCursor {
         try visitor.visitSingularMessageField(value: v, fieldNumber: 51)
+      } }()
+      try { if case .tpsManualConvert(let v)? = _storage._method {
+        try visitor.visitSingularMessageField(value: v, fieldNumber: 52)
       } }()
     }
     try unknownFields.traverse(visitor: &visitor)
@@ -2857,6 +2897,25 @@ nonisolated extension Taigi_Engine_TpsCycleRing: SwiftProtobuf.Message, SwiftPro
 
   public static func ==(lhs: Taigi_Engine_TpsCycleRing, rhs: Taigi_Engine_TpsCycleRing) -> Bool {
     if lhs.members != rhs.members {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Taigi_Engine_TpsManualConvert: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".TpsManualConvert"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap()
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    // Load everything into unknown fields
+    while try decoder.nextFieldNumber() != nil {}
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Taigi_Engine_TpsManualConvert, rhs: Taigi_Engine_TpsManualConvert) -> Bool {
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

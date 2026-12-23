@@ -134,6 +134,12 @@ pub fn perform_intent(
             }
             true
         }
+        ComposingKeyIntent::TpsManualConvert => {
+            if manager.tps_manual_convert(surface) {
+                close_open_list(list, surface);
+            }
+            true
+        }
         ComposingKeyIntent::DeleteBackward => {
             manager.delete_backward(surface);
             if is_tps(settings) {
