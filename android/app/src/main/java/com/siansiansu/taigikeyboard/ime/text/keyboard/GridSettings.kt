@@ -1,4 +1,4 @@
-// The GoodTaigi preference string: switches and the editable flick slots.
+// The GoodTaigi settings string: switches, then the flick slots and key arrangement of the custom layout the grid shows.
 
 package com.siansiansu.taigikeyboard.ime.text.keyboard
 
@@ -6,6 +6,10 @@ import com.siansiansu.taigikeyboard.engine.RustEngineBridge
 import com.siansiansu.taigikeyboard.engine.goodTaigi
 import com.siansiansu.taigikeyboard.engine.proto.GoodTaigiPage
 import com.siansiansu.taigikeyboard.engine.proto.GoodTaigiStroke
+import com.siansiansu.taigikeyboard.ime.settings.GoodTaigiLayoutSelection
+import com.siansiansu.taigikeyboard.ime.text.layout.GoodTaigiArrangement
+import com.siansiansu.taigikeyboard.ime.text.layout.GoodTaigiSlotBank
+import org.json.JSONObject
 
 // Preserve the legacy five flags and first shortcut bank verbatim.
 internal class GridSettings(
@@ -22,6 +26,10 @@ internal class GridSettings(
     val open = entries(parts.getOrNull(4).orEmpty())
     val stopped = entries(parts.getOrNull(5).orEmpty())
     val ring = entries(parts.getOrNull(6).orEmpty(), RING_SLOTS)
+
+    /** Only in a string made for the grid ([encodeWith]); the stored one never holds it. */
+    val arrangement: GoodTaigiArrangement =
+        parts.getOrNull(7)?.let { runCatching { GoodTaigiArrangement.fromJson(JSONObject(it)) }.getOrNull() } ?: GoodTaigiArrangement.STANDARD
 
     val showsHints get() = flags[1] == '1'
     val hasLetters get() = flags[4] == '1'
@@ -52,18 +60,28 @@ internal class GridSettings(
         ring.joinToString("\u001f"),
     ).joinToString("\u001e")
 
-    fun bank(i: Int) = listOf(quick, marks, open, stopped, ring)[i]
+    /**
+     * The customized banks. Only a string from before the slots moved to custom layouts (2026-12) stores
+     * any ([GoodTaigiLayoutSelection.carryOverSlots]).
+     */
+    val slots: Map<GoodTaigiSlotBank, List<String>>
+        get() = GoodTaigiSlotBank.entries
+            .zip(listOf(quick, marks, open, stopped, ring))
+            .filter { it.second.isNotEmpty() }
+            .toMap()
 
-    fun save(
-        i: Int,
-        values: List<String>,
-    ) = when (i) {
-        0 -> encode(quick = values)
-        1 -> encode(marks = values)
-        2 -> encode(open = values)
-        3 -> encode(stopped = values)
-        else -> encode(ring = values)
-    }
+    /** These settings with [slots] and [arrangement] in place of their own. */
+    fun encodeWith(
+        slots: Map<GoodTaigiSlotBank, List<String>>,
+        arrangement: GoodTaigiArrangement = GoodTaigiArrangement.STANDARD,
+    ): String =
+        encode(
+            quick = slots[GoodTaigiSlotBank.QUICK].orEmpty(),
+            marks = slots[GoodTaigiSlotBank.MARKS].orEmpty(),
+            open = slots[GoodTaigiSlotBank.OPEN_TONES].orEmpty(),
+            stopped = slots[GoodTaigiSlotBank.STOPPED_TONES].orEmpty(),
+            ring = slots[GoodTaigiSlotBank.RING].orEmpty(),
+        ) + if (arrangement == GoodTaigiArrangement.STANDARD) "" else "\u001e${arrangement.toJson()}"
 
     /** The engine request these settings make, asking for the grid's legends until a key is set. */
     fun request(
@@ -91,24 +109,21 @@ internal class GridSettings(
             .setPojDot(extra[3] == '1' && mode == "poj")
             .setToneRing(hasToneRing)
             .addAllRing(ring)
-            .addAllTones(open.ifEmpty { defaultBank(2) })
-            .addAllTones(stopped.ifEmpty { defaultBank(3) })
+            .addAllTones(open.ifEmpty { defaultSlots(GoodTaigiSlotBank.OPEN_TONES) })
+            .addAllTones(stopped.ifEmpty { defaultSlots(GoodTaigiSlotBank.STOPPED_TONES) })
             .addAllShortcuts(quick)
             .addAllMarks(marks)
             .build()
 
     companion object {
-        /** A full bank: two layers of nine (tap, then clockwise from east). */
-        const val BANK_SLOTS = 18
-
-        /** The shortcut wheel has one layer. */
-        const val RING_SLOTS = 9
+        private const val BANK_SLOTS = 18
+        private const val RING_SLOTS = 9
 
         private val defaults by lazy {
             RustEngineBridge.goodTaigi(GoodTaigiStroke.newBuilder().setKey(-1).build())?.defaultsList.orEmpty()
         }
 
-        /** The engine's slots for bank [i], as [bank] numbers them. */
-        fun defaultBank(i: Int): List<String> = defaults.drop(i * BANK_SLOTS).take(if (i == 4) RING_SLOTS else BANK_SLOTS)
+        /** What the engine types from [bank] while nothing is customized. */
+        fun defaultSlots(bank: GoodTaigiSlotBank): List<String> = defaults.drop(bank.ordinal * BANK_SLOTS).take(bank.slotCount)
     }
 }

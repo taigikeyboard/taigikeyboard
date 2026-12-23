@@ -17,6 +17,7 @@ import com.siansiansu.taigikeyboard.i18n.generated.StringKey
 import com.siansiansu.taigikeyboard.ime.core.CompositionRoot
 import com.siansiansu.taigikeyboard.ime.core.logging.debug
 import com.siansiansu.taigikeyboard.ime.text.layout.CustomLayout
+import com.siansiansu.taigikeyboard.ime.text.layout.GoodTaigiCustomLayout
 import com.siansiansu.taigikeyboard.ime.theme.LegacyAppearance
 import com.siansiansu.taigikeyboard.ime.theme.ThemeAppearance
 import com.siansiansu.taigikeyboard.ime.theme.ThemeId
@@ -329,24 +330,125 @@ class PrefHelper(
     // Split keyboard on unfolded foldables, tablets, and wide screens (>= 600dp); default on.
     var isSplitKeyboardEnabled: Boolean by preference(PreferenceKeys.SPLIT_KEYBOARD_ENABLED, true)
 
-    // Enabled, hints, regional vowels, convert en, letter flicks, then optional shortcut slots.
-    var goodTaigi: String by preference(PreferenceKeys.GOOD_TAIGI, "01010")
+    // The GoodTaigi switches ([GridSettings]): enabled, hints, regional vowels, convert en, letter flicks, then
+    // the later ones. The flick slots belong to the custom layouts below.
+    var goodTaigi: String by preference(PreferenceKeys.GOOD_TAIGI, GoodTaigiLayoutSelection.DEFAULT_CONFIG)
 
-    // Preserve all custom banks when switching between grid and linear layouts.
+    // Selects the built-in grid; its switches stay when changing between grid and linear layouts.
     fun selectGoodTaigi(script: String) {
         require(script in setOf("tl", "poj", "tps"))
-        updateCacheBatchAndPersist(inputModeWrites(script) + Pair(PreferenceKeys.GOOD_TAIGI, ("1" + goodTaigi.drop(1))))
+        updateCacheBatchAndPersist(goodTaigiWrites(script, layoutId = ""))
     }
 
+    private fun goodTaigiWrites(
+        inputMode: String,
+        layoutId: String,
+    ): Map<Preferences.Key<*>, Any> =
+        inputModeWrites(inputMode) +
+            mapOf(Pair(PreferenceKeys.GOOD_TAIGI, "1" + goodTaigi.drop(1)), Pair(GoodTaigiLayoutSelection.idKey(inputMode), layoutId))
+
     private fun withoutGrid(writes: Map<Preferences.Key<*>, Any>): Map<Preferences.Key<*>, Any> {
-        if (!goodTaigi.startsWith("1")) return writes
+        if (!GoodTaigiLayoutSelection.isGridOn(goodTaigi)) return writes
         return writes + Pair(PreferenceKeys.GOOD_TAIGI, "0" + goodTaigi.drop(1))
     }
 
     fun observeGoodTaigi(): Flow<String> =
         dataStore.data
-            .map { it[PreferenceKeys.GOOD_TAIGI] ?: "01010" }
+            .map { it[PreferenceKeys.GOOD_TAIGI] ?: GoodTaigiLayoutSelection.DEFAULT_CONFIG }
             .distinctUntilChanged()
+
+    // GoodTaigi custom layouts: a JSON list (iOS `user_goodtaigi_layouts.json`) and the selected ones' ids (""
+    // while the built-in grid is selected). Mirrors iOS SharedSettings § GoodTaigi custom layouts.
+
+    fun loadGoodTaigiLayouts(): List<GoodTaigiCustomLayout> = GoodTaigiCustomLayout.decodeList(cached(PreferenceKeys.USER_GOOD_TAIGI_LAYOUTS, GoodTaigiLayoutSelection.DEFAULT_LAYOUTS))
+
+    fun observeGoodTaigiLayouts(): Flow<List<GoodTaigiCustomLayout>> =
+        dataStore.data
+            .map { it[PreferenceKeys.USER_GOOD_TAIGI_LAYOUTS] ?: GoodTaigiLayoutSelection.DEFAULT_LAYOUTS }
+            .distinctUntilChanged()
+            .map(GoodTaigiCustomLayout::decodeList)
+            .flowOn(Dispatchers.Default)
+
+    /** The custom layout the grid shows; null while it is the built-in one or another layout is selected. */
+    val activeGoodTaigiLayout: GoodTaigiCustomLayout?
+        get() = goodTaigiSource.active()
+
+    private val goodTaigiSource: GoodTaigiLayoutSelection.Source
+        get() =
+            GoodTaigiLayoutSelection.Source(
+                config = goodTaigi,
+                layoutsJson = cached(PreferenceKeys.USER_GOOD_TAIGI_LAYOUTS, GoodTaigiLayoutSelection.DEFAULT_LAYOUTS),
+                romanizationId = cached(PreferenceKeys.GOOD_TAIGI_LAYOUT_ID, ""),
+                tpsId = cached(PreferenceKeys.TPS_GOOD_TAIGI_LAYOUT_ID, ""),
+                inputMode = inputMode,
+                lastTaigiInputMode = lastTaigiInputMode,
+            )
+
+    private fun observeGoodTaigiSource(): Flow<GoodTaigiLayoutSelection.Source> =
+        dataStore.data
+            .map { prefs ->
+                GoodTaigiLayoutSelection.Source(
+                    config = prefs[PreferenceKeys.GOOD_TAIGI] ?: GoodTaigiLayoutSelection.DEFAULT_CONFIG,
+                    layoutsJson = prefs[PreferenceKeys.USER_GOOD_TAIGI_LAYOUTS] ?: GoodTaigiLayoutSelection.DEFAULT_LAYOUTS,
+                    romanizationId = prefs[PreferenceKeys.GOOD_TAIGI_LAYOUT_ID] ?: "",
+                    tpsId = prefs[PreferenceKeys.TPS_GOOD_TAIGI_LAYOUT_ID] ?: "",
+                    inputMode = prefs[PreferenceKeys.INPUT_MODE] ?: "tl",
+                    lastTaigiInputMode = prefs[PreferenceKeys.LAST_TAIGI_INPUT_MODE] ?: "tl",
+                )
+            }.distinctUntilChanged()
+
+    fun observeActiveGoodTaigiLayout(): Flow<GoodTaigiCustomLayout?> =
+        observeGoodTaigiSource()
+            .map { it.active() }
+            .distinctUntilChanged()
+            .flowOn(Dispatchers.Default)
+
+    /** [GoodTaigiLayoutSelection.Source.gridConfig] now. */
+    val goodTaigiGridConfig: String
+        get() = goodTaigiSource.gridConfig()
+
+    fun observeGoodTaigiGridConfig(): Flow<String> =
+        observeGoodTaigiSource()
+            .map { it.gridConfig() }
+            .distinctUntilChanged()
+            .flowOn(Dispatchers.Default)
+
+    fun applyGoodTaigiLayout(layout: GoodTaigiCustomLayout) {
+        updateCacheBatchAndPersist(applyWrites(layout))
+    }
+
+    private fun applyWrites(layout: GoodTaigiCustomLayout): Map<Preferences.Key<*>, Any> {
+        val mode = GoodTaigiLayoutSelection.modeToApply(layout, inputMode, cached(PreferenceKeys.LAYOUT_SCRIPT_OWNER, ""), romanizationInputMode)
+        return goodTaigiWrites(mode, layout.id)
+    }
+
+    /** Saves [layout] and applies it. False, writing nothing, when a new layout would pass the cap. */
+    fun saveGoodTaigiLayout(layout: GoodTaigiCustomLayout): Boolean {
+        val saved = GoodTaigiCustomLayout.upserted(loadGoodTaigiLayouts(), layout) ?: return false
+        updateCacheBatchAndPersist(applyWrites(layout) + Pair(PreferenceKeys.USER_GOOD_TAIGI_LAYOUTS, GoodTaigiCustomLayout.encodeList(saved)))
+        return true
+    }
+
+    /** Saves a copy of [layout] named [name] right after it, leaving the selection alone; no-op at the cap. */
+    fun duplicateGoodTaigiLayout(
+        layout: GoodTaigiCustomLayout,
+        name: String,
+    ) {
+        val saved = GoodTaigiCustomLayout.upserted(loadGoodTaigiLayouts(), layout.duplicated(name), anchorId = layout.id) ?: return
+        updateCacheAndPersist(PreferenceKeys.USER_GOOD_TAIGI_LAYOUTS, GoodTaigiCustomLayout.encodeList(saved))
+    }
+
+    /** Deletes the layout with [id]; deleting the selected one leaves the built-in grid selected. */
+    fun deleteGoodTaigiLayout(id: String) {
+        val writes =
+            buildMap<Preferences.Key<*>, Any> {
+                put(PreferenceKeys.USER_GOOD_TAIGI_LAYOUTS, GoodTaigiCustomLayout.encodeList(loadGoodTaigiLayouts().filterNot { it.id == id }))
+                for (key in listOf(PreferenceKeys.GOOD_TAIGI_LAYOUT_ID, PreferenceKeys.TPS_GOOD_TAIGI_LAYOUT_ID)) {
+                    if (cached(key, "") == id) put(key, "")
+                }
+            }
+        updateCacheBatchAndPersist(writes)
+    }
 
     // App UI display language tag (i18n). Default = system (Automatic) — fresh install follows device OS locale.
     var displayLanguageTag: String by preference(PreferenceKeys.DISPLAY_LANGUAGE, DisplayLanguage.DEFAULT_TAG)
@@ -599,7 +701,7 @@ class PrefHelper(
                 inputMode,
                 inputModeBeforeTps,
             ) ?: return false
-        updateCacheBatchAndPersist(writes)
+        updateCacheBatchAndPersist(withoutGrid(writes))
         return true
     }
 
@@ -995,6 +1097,7 @@ class PrefHelper(
         val logger = CompositionRoot.shared(context).logger
         // Resolved before the transaction: a read inside it must not wait on the store.
         val legacyThemeName = legacyThemeName()
+        val goodTaigiName = buildStringResolver(context, DisplayLanguage.fromTag(displayLanguageTag)).resolve(StringKey.LAYOUT_GOOD_TAIGI)
 
         dataStore.edit { prefs ->
             // Only migrate if DataStore is empty
@@ -1024,6 +1127,8 @@ class PrefHelper(
             // be stored; removing an absent key is free, so every start.
             PreferenceKeys.RETIRED.forEach { prefs.remove(it) }
             carryOverHyphenlessRoman(prefs)
+            GoodTaigiLayoutSelection.carryOverSlots(prefs, name = goodTaigiName)
+            GoodTaigiLayoutSelection.clearTypedText(prefs)
             // A look customized before themes existed becomes a user theme (once).
             LegacyAppearance.retire(prefs, themeName = legacyThemeName, now = System.currentTimeMillis())
         }
@@ -1045,11 +1150,13 @@ class PrefHelper(
             val userThemes = prefs[PreferenceKeys.USER_THEMES]
             // So are custom layouts; the selection goes with the rest.
             val userLayouts = prefs[PreferenceKeys.USER_LAYOUTS]
+            val userGoodTaigiLayouts = prefs[PreferenceKeys.USER_GOOD_TAIGI_LAYOUTS]
 
             prefs.clear()
 
             userThemes?.let { prefs[PreferenceKeys.USER_THEMES] = it }
             userLayouts?.let { prefs[PreferenceKeys.USER_LAYOUTS] = it }
+            userGoodTaigiLayouts?.let { prefs[PreferenceKeys.USER_GOOD_TAIGI_LAYOUTS] = it }
 
             prefs[PreferenceKeys.INPUT_MODE] = "tl"
             prefs[PreferenceKeys.IS_HANJI_FIRST] = true

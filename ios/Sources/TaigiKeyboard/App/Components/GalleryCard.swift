@@ -160,14 +160,41 @@ struct GalleryScreenshot: View {
 
 /// The leading card of a custom shelf: a gray panel with a centered "+" glyph.
 struct GalleryCreateCard: View {
-    let title: String
-    let onTap: () -> Void
+    private enum Action {
+        case tap(() -> Void)
+        case menu(AnyView)
+    }
+
+    private let title: String
+    private let action: Action
+
+    private init(title: String, action: Action) {
+        self.title = title
+        self.action = action
+    }
+
+    init(title: String, onTap: @escaping () -> Void) {
+        self.init(title: title, action: .tap(onTap))
+    }
+
+    /// A card that asks which kind to create. HIG › Pull-down buttons: "An Add button could present
+    /// a menu that lets people specify the item they want to add."
+    /// Not an initializer: a trailing closure of buttons would also fit `init(title:onTap:)`.
+    static func menu(title: String, @ViewBuilder items: () -> some View) -> Self {
+        Self(title: title, action: .menu(AnyView(items())))
+    }
 
     private let plusGlyphSize: CGFloat = 28
 
     var body: some View {
-        Button(action: onTap) { content }
-            .buttonStyle(.plain)
+        switch action {
+        case let .tap(onTap):
+            Button(action: onTap) { content }
+                .buttonStyle(.plain)
+        case let .menu(items):
+            Menu { items } label: { content }
+                .buttonStyle(.plain)
+        }
     }
 
     private var content: some View {

@@ -1,6 +1,6 @@
 package com.siansiansu.taigikeyboard.ui.tabs.settings
 
-// Main Settings tab screen — input mode, typing, keyboard, POJ / TPS, feedback, diagnostics, reset.
+// Main Settings tab screen — input mode, typing, keyboard, POJ / TPS, GoodTaigi, feedback, diagnostics, reset.
 
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.MaterialTheme
@@ -71,7 +70,6 @@ fun InputSettingsScreen(
     var showNasalMarkerStylePicker by remember { mutableStateOf(false) }
     var showSyllableSeparatorPicker by remember { mutableStateOf(false) }
     var showFontPicker by remember { mutableStateOf(false) }
-    var showGoodTaigi by remember { mutableStateOf(false) }
     // Authoritative SELECTED display language (may be SYSTEM) — driven by the Activity-root
     // ProvideDisplayLanguage(prefs) Flow, so it stays correct across reset/live-switch without a local
     // snapshot. The picker checkmark + settings-row label must reflect the persisted selection, so this
@@ -155,8 +153,6 @@ fun InputSettingsScreen(
             },
             onNavigateBack = { showFontPicker = false },
         )
-    } else if (showGoodTaigi) {
-        GoodTaigiScreen(prefs = prefs, onBack = { showGoodTaigi = false })
     } else {
         val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
 
@@ -389,13 +385,7 @@ fun InputSettingsScreen(
                 Spacer(Modifier.height(24.dp))
 
                 // GoodTaigi, after the other mode-specific settings.
-                SettingsCard {
-                    ActionRow(
-                        label = L10n.layoutGoodTaigi,
-                        trailingIcon = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                        onClick = { showGoodTaigi = true },
-                    )
-                }
+                GoodTaigiSettingsSection(prefs)
 
                 Spacer(Modifier.height(24.dp))
 

@@ -322,13 +322,7 @@ struct SettingsTab: View {
                 }
 
                 // GoodTaigi, after the other mode-specific settings.
-                Section {
-                    NavigationLink {
-                        GoodTaigiOptions()
-                    } label: {
-                        Text(lang.string(.layoutGoodTaigi))
-                    }
-                }
+                GoodTaigiSettingsSection()
 
                 // Feedback
                 Section {

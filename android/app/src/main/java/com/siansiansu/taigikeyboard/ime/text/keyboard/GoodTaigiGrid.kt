@@ -81,7 +81,7 @@ internal fun GoodTaigiGrid(
     val request = remember(settings, raw, page, mode, left, isFullWidth) { settings.request(page, mode, raw, isFullWidth, left) }
     val gridHeight = goodTaigiGridHeight(rowCount, dimensions)
 
-    fun key(i: Int) = goodTaigiKeyOn(page, goodTaigiKeyAt(i, left))
+    fun key(i: Int) = settings.arrangement.keyAt(i, left, page) ?: -1
     Box(
         Modifier.pointerInteropFilter {
             session.touch(it, dimensions.containerWidth / 5f, gridHeight / 4f, request, ::key)
@@ -335,7 +335,8 @@ private class GridSession(
                 val secondMark = pending != null && i == pendingKey
                 if (!secondMark) pending?.run()
                 cancelMark()
-                // A blank 文/A key takes no touch.
+                // A blank 文/A key and the place of a removed emoji key take no touch.
+                if (i < 0) return
                 if (i == SCRIPT_KEY && (!service.prefs.isScriptToggleAvailable || request.mode == "english")) return
                 moved = 0
                 startX = touch.startX
@@ -343,7 +344,7 @@ private class GridSession(
                 stroke = request.toBuilder().setKey(i).setRaw(raw)
                 if (secondMark) {
                     stroke?.setPrevious(if (i == 5)"@double" else "@mark")
-                } else if (i == landing && touch.time - last < 380 && (history.lastOrNull()?.second == raw || endpoint == "@again" && repeatRaw == raw)) {
+                } else if (i == landing && continuesStroke(i, endpoint) && touch.time - last < 380 && (history.lastOrNull()?.second == raw || endpoint == "@again" && repeatRaw == raw)) {
                     stroke?.setPrevious(endpoint)
                 }
                 hasRepeatedDelete = false
@@ -444,7 +445,7 @@ private class GridSession(
         }
         if (phase == Phase.ENDED) {
             resetContact()
-            landing = i
+            landing = if (hasLanding(s.key, isInsideRows = y >= 0 && y < 4 * h)) i else -1
             last = touch.time
             if (s.raw != raw || s.key == DELETE_KEY && hasRepeatedDelete) return
             // Delay only a center tap whose next tap can replace it.

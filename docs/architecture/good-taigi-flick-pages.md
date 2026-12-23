@@ -4,6 +4,8 @@
 
 With a [GoodTaigi](good-taigi.md) card selected, `ABC` and `123` used to leave the flick grid for the QWERTY English rows and the ordinary symbol rows. Both are flick pages of the same grid. The frame is GoodTaigi's; the twelve middle keys follow azooKey (`references/azooKey/AzooKeyCore/Sources/KeyboardViews/Custard/FlickEnglishCustard.swift`, `FlickNumberSymbolsCustard.swift`, checked at `e5c31f1e`).
 
+The tables show the built-in grid. In a custom layout with moved keys the function keys follow its arrangement on these pages too, and unless 文/A sits right above Space the English page has two space keys ([`good-taigi.md`](good-taigi.md) § Custom layouts).
+
 ## Decisions
 
 - English is always flick while GoodTaigi is selected, also from the toolbar's `EN` chip. No setting turns this off. (azooKey does have a separate English layout setting, `EnglishKeyboardLayout`.)

@@ -20,6 +20,7 @@ fun SegmentedChoiceRow(
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
     fontSize: TextUnit = TextUnit.Unspecified,
+    enabled: Boolean = true,
 ) {
     SingleChoiceSegmentedButtonRow(modifier = modifier.fillMaxWidth()) {
         labels.forEachIndexed { index, label ->
@@ -28,6 +29,7 @@ fun SegmentedChoiceRow(
                 onClick = { onSelect(index) },
                 shape = SegmentedButtonDefaults.itemShape(index, labels.size),
                 icon = {},
+                enabled = enabled,
             ) { Text(label, style = TextStyle(fontSize = fontSize)) }
         }
     }

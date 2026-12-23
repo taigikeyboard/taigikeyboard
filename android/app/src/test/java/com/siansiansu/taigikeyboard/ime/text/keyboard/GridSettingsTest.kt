@@ -1,5 +1,6 @@
 package com.siansiansu.taigikeyboard.ime.text.keyboard
 
+import com.siansiansu.taigikeyboard.ime.text.layout.GoodTaigiSlotBank
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -29,7 +30,7 @@ class GridSettingsTest {
         val custom = List(18) { if (it == 9) "@2" else "" }
         val ring = List(9) { if (it == 1) " ê " else "" }
         val saved = GridSettings(base.encode(extra = "1111", open = custom, stopped = custom, ring = ring))
-        val edited = GridSettings(saved.save(2, emptyList()))
+        val edited = GridSettings(saved.encodeWith(saved.slots - GoodTaigiSlotBank.OPEN_TONES))
         assertEquals("1111", edited.extra)
         assertTrue(edited.open.isEmpty())
         assertEquals(custom, edited.stopped)
@@ -63,6 +64,6 @@ class GridSettingsTest {
         val saved = GridSettings(read.encode())
         assertEquals(read.flags, saved.flags)
         assertEquals(read.extra, saved.extra)
-        assertEquals((0..4).map(read::bank), (0..4).map(saved::bank))
+        assertEquals(read.slots, saved.slots)
     }
 }

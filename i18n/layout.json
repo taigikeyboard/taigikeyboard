@@ -12,14 +12,14 @@
       "values": {"hanji": "提示箍仔", "tailo": "Thê-sī khoo-á", "poj": "Thê-sī kho͘-á", "en": "Hint wheel", "ja": "ヒントリング"}
     },
     "gridOpen": {
-      "comment": "GoodTaigi keyboard preferences in the app.",
+      "comment": "GoodTaigi layout editor: the tone flicks for one kind of syllable ending, named by the tones it can have.",
       "scope": { "platforms": ["android", "ios"], "surfaces": ["host", "extension"] },
-      "values": {"hanji": "聲調齒・一般", "tailo": "Siann-tiāu khí · it-puann", "poj": "Siaⁿ-tiāu khí · it-poaⁿ", "en": "Tones · open", "ja": "声調・平上去声"}
+      "values": {"hanji": "1 2 3 5 7 調", "tailo": "1 2 3 5 7 tiāu", "poj": "1 2 3 5 7 tiāu", "en": "Tones 1 2 3 5 7", "ja": "1 2 3 5 7 声"}
     },
     "gridStopped": {
-      "comment": "GoodTaigi keyboard preferences in the app.",
+      "comment": "GoodTaigi layout editor: the tone flicks for one kind of syllable ending, named by the tones it can have.",
       "scope": { "platforms": ["android", "ios"], "surfaces": ["host", "extension"] },
-      "values": {"hanji": "聲調齒・入聲", "tailo": "Siann-tiāu khí · ji̍p-siann", "poj": "Siaⁿ-tiāu khí · ji̍p-siaⁿ", "en": "Tones · checked", "ja": "声調・入声"}
+      "values": {"hanji": "4 8 調 (-p -t -k -h)", "tailo": "4 8 tiāu (-p -t -k -h)", "poj": "4 8 tiāu (-p -t -k -h)", "en": "Tones 4 8 (p t k h)", "ja": "4 8 声 (-p -t -k -h)"}
     },
     "gridRing": {
       "comment": "GoodTaigi keyboard preferences in the app.",
@@ -35,21 +35,6 @@
       "comment": "GoodTaigi keyboard preferences in the app.",
       "scope": { "platforms": ["android", "ios"], "surfaces": ["host", "extension"] },
       "values": {"hanji": "白話字輕聲圓點", "tailo": "Pe̍h-uē-jī khin-siann înn-tiám", "poj": "Pe̍h-ōe-jī khin-siaⁿ îⁿ-tiám", "en": "POJ neutral dot", "ja": "白話字の軽声を中点にする"}
-    },
-    "gridReset": {
-      "comment": "GoodTaigi keyboard preferences in the app.",
-      "scope": { "platforms": ["android", "ios"], "surfaces": ["host", "extension"] },
-      "values": {"hanji": "改轉去原本設定", "tailo": "Kái tńg-khì guân-pún siat-tīng", "poj": "Kái tńg-khì goân-pún siat-tēng", "en": "Restore defaults", "ja": "初期設定に戻す"}
-    },
-    "gridCustom": {
-      "comment": "GoodTaigi keyboard preferences in the app.",
-      "scope": { "platforms": ["android", "ios"], "surfaces": ["host", "extension"] },
-      "values": {"hanji": "家己填", "tailo": "Ka-kī thiān", "poj": "Ka-kī thiān", "en": "Custom text", "ja": "カスタム入力"}
-    },
-    "gridAssign": {
-      "comment": "GoodTaigi keyboard help in the app.",
-      "scope": { "platforms": ["android", "ios"], "surfaces": ["host", "extension"] },
-      "values": {"hanji": "佇遮拍欲留的字詞，閣揤方向。留空就取消。", "tailo": "Tī tsia phah beh lâu ê jī-sû, koh jih hong-hiòng. Lâu khang tō tshú-siau.", "poj": "Tī chia phah beh lâu ê jī-sû, koh ji̍p hong-hiòng. Lâu khang tō chhú-siau.", "en": "Enter text here, then tap a slot. Leave the field empty to clear it.", "ja": "文字を入力し、登録する位置をタップします。空欄なら解除します。"}
     },
     "goodTaigi": {
       "comment": "GoodTaigi keyboard preferences in the app.",
@@ -91,15 +76,15 @@
       "scope": { "platforms": ["android", "ios"], "surfaces": ["host", "extension"] },
       "values": {"hanji": "ng 韻尾直掰", "tailo": "ng ūn-bué ti̍t pue", "poj": "ng ūn-bé ti̍t poe", "en": "Direct ng final", "ja": "韻尾 ng を直接入力"}
     },
-    "gridBank": {
-      "comment": "GoodTaigi keyboard preferences in the app.",
+    "gridFlick": {
+      "comment": "GoodTaigi layout editor: the slots reached by flicking at once.",
       "scope": { "platforms": ["android", "ios"], "surfaces": ["host", "extension"] },
-      "values": {"hanji": "倒爿是頭一層，正爿是第二層。欲用第二層，揤牢才掰，抑是緊揤兩改。", "tailo": "Tò-pîng sī thâu tsi̍t tsân, tsiànn-pîng sī tē-jī tsân. Jih tiâu tsiah pue, ia̍h-sī kín jih nn̄g kái.", "poj": "Tò-pêng sī thâu chi̍t chân, chiàⁿ-pêng sī tē-jī chân. Ji̍h tiâu chiah poe, ia̍h-sī kín ji̍h nn̄g kái.", "en": "Left column for the first layer, right for the second. Hold before flicking or double-tap for the second layer.", "ja": "左は一段目、右は二段目です。長押ししてからフリックするか、ダブルタップで二段目を選びます。"}
+      "values": {"hanji": "直接掰", "tailo": "Ti̍t-tsiap pue", "poj": "Ti̍t-chiap poe", "en": "Flick", "ja": "フリック"}
     },
-    "gridPickMark": {
-      "comment": "GoodTaigi keyboard preferences in the app.",
+    "gridHoldFlick": {
+      "comment": "GoodTaigi layout editor: the slots reached by holding the key, then flicking.",
       "scope": { "platforms": ["android", "ios"], "surfaces": ["host", "extension"] },
-      "values": {"hanji": "先揀標符仔，閣揤欲囥的位。", "tailo": "Sing kíng piau-hû-á, koh jih beh khǹg ê uī.", "poj": "Seng kéng piau-hû-á, koh ji̍h beh khǹg ê ūi.", "en": "Choose a symbol, then tap a slot.", "ja": "記号を選んでから登録先をタップします。"}
+      "values": {"hanji": "揤牢才掰", "tailo": "Ji̍h tiâu tsiah pue", "poj": "Ji̍h tiâu chiah poe", "en": "Hold, then flick", "ja": "長押ししてフリック"}
     },
     "gridQuick": {
       "comment": "GoodTaigi keyboard preferences in the app.",
@@ -115,6 +100,11 @@
       "comment": "Section header above the custom-layout shelf on the Layout tab and in the in-keyboard layout picker.",
       "scope": { "platforms": ["android", "ios"], "surfaces": ["host", "extension"] },
       "values": { "hanji": "自訂佈局", "tailo": "Tsū-tīng pòo-kio̍k", "poj": "Chū-tēng pò͘-kio̍k", "en": "Custom Layouts", "ja": "カスタム配列" }
+    },
+    "regularKeyboard": {
+      "comment": "Create-new-layout card menu item: a layout over the ordinary key rows (the other item is GoodTaigi). TL/POJ DRAFT — pending USER proofread.",
+      "scope": { "platforms": ["android", "ios"], "surfaces": ["host"] },
+      "values": { "hanji": "一般齒盤", "tailo": "It-puann khí-puânn", "poj": "It-poaⁿ khí-pôaⁿ", "en": "Regular Keyboard", "ja": "通常のキーボード" }
     },
     "createNewLayout": {
       "comment": "Label + content description for the create-new-layout card on the custom-layout shelf.",

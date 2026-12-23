@@ -53,6 +53,7 @@ import com.siansiansu.taigikeyboard.i18n.stringRes
 import com.siansiansu.taigikeyboard.ime.text.keyboard.computeBottomInsetPadding
 import com.siansiansu.taigikeyboard.ime.text.layout.CustomLayout
 import com.siansiansu.taigikeyboard.ime.text.layout.CustomLayoutTables
+import com.siansiansu.taigikeyboard.ime.text.layout.GoodTaigiCustomLayout
 import com.siansiansu.taigikeyboard.ime.text.layout.KeyboardLayoutOption
 import com.siansiansu.taigikeyboard.ime.text.layout.KeyboardLayoutOptions
 import com.siansiansu.taigikeyboard.ime.text.layout.LayoutKeyGrid
@@ -87,6 +88,9 @@ private const val SelectedScrimAlpha = 0.25f
  * @param goodTaigiMode the input mode of the GoodTaigi grid while it shows, else null; no other card is
  *   checked then.
  * @param onGoodTaigiSelected invoked with the tapped GoodTaigi card's input mode.
+ * @param goodTaigiLayouts the saved custom GoodTaigi layouts, after [customLayouts] in their section.
+ * @param selectedGoodTaigiLayoutId the one the grid shows; null while it is the built-in grid or off.
+ * @param onGoodTaigiLayoutSelected invoked with the tapped custom GoodTaigi layout.
  */
 @Composable
 fun LayoutOverlayContent(
@@ -102,6 +106,9 @@ fun LayoutOverlayContent(
     onCustomLayoutSelected: (CustomLayout) -> Unit,
     goodTaigiMode: String?,
     onGoodTaigiSelected: (String) -> Unit,
+    goodTaigiLayouts: List<GoodTaigiCustomLayout>,
+    selectedGoodTaigiLayoutId: String?,
+    onGoodTaigiLayoutSelected: (GoodTaigiCustomLayout) -> Unit,
     modifier: Modifier = Modifier,
     /** Navigation-bar inset the keyboard body pads by; the overlay covers that band too. */
     bottomInset: Dp = computeBottomInsetPadding(),
@@ -114,9 +121,11 @@ fun LayoutOverlayContent(
     var activeCustomLayoutId by remember(resetKey) { mutableStateOf(selectedCustomLayoutId) }
 
     var activeGoodTaigiMode by remember(resetKey) { mutableStateOf(goodTaigiMode) }
+    var activeGoodTaigiLayoutId by remember(resetKey) { mutableStateOf(selectedGoodTaigiLayoutId) }
 
     val onSelect: (String) -> Unit = { key ->
         activeGoodTaigiMode = null
+        activeGoodTaigiLayoutId = null
         activeKey = key
         activeCustomLayoutId = null
         onLayoutSelected(key)
@@ -124,6 +133,7 @@ fun LayoutOverlayContent(
 
     val onSelectGoodTaigi: (String) -> Unit = { mode ->
         activeGoodTaigiMode = mode
+        activeGoodTaigiLayoutId = null
         onGoodTaigiSelected(mode)
     }
 
@@ -140,7 +150,8 @@ fun LayoutOverlayContent(
                 .verticalScroll(rememberScrollState())
                 .padding(top = 10.dp, bottom = 4.dp),
     ) {
-        if (customLayouts.isNotEmpty()) {
+        val hasCustomLayouts = customLayouts.isNotEmpty() || goodTaigiLayouts.isNotEmpty()
+        if (hasCustomLayouts) {
             SectionHeader(L10n.layoutCustomLayoutsSection, appearance.foreground, topPadding = 0.dp)
             CardRow {
                 customLayouts.forEach { layout ->
@@ -150,6 +161,7 @@ fun LayoutOverlayContent(
                         appearance = appearance,
                         onClick = {
                             activeGoodTaigiMode = null
+                            activeGoodTaigiLayoutId = null
                             activeCustomLayoutId = layout.id
                             onCustomLayoutSelected(layout)
                         },
@@ -162,19 +174,34 @@ fun LayoutOverlayContent(
                         )
                     }
                 }
+                goodTaigiLayouts.forEach { layout ->
+                    val cardMode = layout.use.cardMode(previewInputMode)
+                    LayoutCard(
+                        label = layout.name,
+                        isSelected = layout.id == activeGoodTaigiLayoutId,
+                        appearance = appearance,
+                        onClick = {
+                            activeGoodTaigiMode = cardMode
+                            activeGoodTaigiLayoutId = layout.id
+                            onGoodTaigiLayoutSelected(layout)
+                        },
+                    ) { CardScreenshot(KeyboardLayoutOptions.goodTaigiPreviews.getValue(cardMode), layout.name) }
+                }
             }
         }
 
-        // No built-in card is checked while a custom layout or the GoodTaigi grid is.
+        // No built-in card is checked while a custom layout or the GoodTaigi grid is, and no built-in GoodTaigi
+        // card while a custom one is.
+        val builtInGoodTaigiMode = activeGoodTaigiMode.takeIf { activeGoodTaigiLayoutId == null }
         val builtInKey = activeKey.takeIf { activeCustomLayoutId == null && activeGoodTaigiMode == null }
-        SectionHeader(L10n.layoutRomanizationKeyboard, appearance.foreground, topPadding = if (customLayouts.isEmpty()) 0.dp else 12.dp)
+        SectionHeader(L10n.layoutRomanizationKeyboard, appearance.foreground, topPadding = if (hasCustomLayouts) 12.dp else 0.dp)
         LayoutCardRow(KeyboardLayoutOptions.romanization, builtInKey, previewInputMode, appearance, onSelect) {
-            GoodTaigiCard(KeyboardLayoutOptions.goodTaigiRomanization(previewInputMode), activeGoodTaigiMode, appearance, onSelectGoodTaigi)
+            GoodTaigiCard(KeyboardLayoutOptions.goodTaigiRomanization(previewInputMode), builtInGoodTaigiMode, appearance, onSelectGoodTaigi)
         }
 
         SectionHeader(L10n.settingsTpsMode, appearance.foreground, topPadding = 12.dp)
         LayoutCardRow(KeyboardLayoutOptions.phonetic, builtInKey, previewInputMode, appearance, onSelect) {
-            GoodTaigiCard("tps", activeGoodTaigiMode, appearance, onSelectGoodTaigi)
+            GoodTaigiCard("tps", builtInGoodTaigiMode, appearance, onSelectGoodTaigi)
         }
     }
 }

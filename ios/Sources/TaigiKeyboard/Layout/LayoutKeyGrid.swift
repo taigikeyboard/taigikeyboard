@@ -179,6 +179,6 @@ struct LayoutKeyGrid: View {
     // MARK: - Colors
 
     // The default keyboard theme's tones: every key, function keys included, white on a gray board.
-    private static let boardColor = Color(UIColor { $0.userInterfaceStyle == .dark ? .systemGray6 : .systemGray4 })
+    static let boardColor = Color(UIColor { $0.userInterfaceStyle == .dark ? .systemGray6 : .systemGray4 })
     static let keyColor = Color(UIColor { $0.userInterfaceStyle == .dark ? .systemGray2 : .white })
 }

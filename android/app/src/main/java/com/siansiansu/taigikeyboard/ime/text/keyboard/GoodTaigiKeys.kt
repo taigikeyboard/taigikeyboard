@@ -3,6 +3,7 @@
 package com.siansiansu.taigikeyboard.ime.text.keyboard
 
 import android.graphics.Paint
+import android.graphics.Typeface
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -33,35 +34,42 @@ import com.siansiansu.taigikeyboard.engine.proto.GoodTaigiStroke
 import com.siansiansu.taigikeyboard.ime.text.key.KeyCode
 import com.siansiansu.taigikeyboard.ime.text.key.KeyData
 import com.siansiansu.taigikeyboard.ime.text.key.KeyType
+import com.siansiansu.taigikeyboard.ime.text.layout.GoodTaigiArrangement
 import com.siansiansu.taigikeyboard.ime.theme.getColorFromAttr
 
-private const val COLUMNS = 5
+internal const val GOOD_TAIGI_COLUMNS = 5
 private const val ROWS = 4
-private const val KEYS = COLUMNS * ROWS
+internal const val GOOD_TAIGI_KEYS = GOOD_TAIGI_COLUMNS * ROWS
 
 // Engine key numbers with a function of their own.
 private const val LETTERS_KEY = 0
 internal const val DELETE_KEY = 4
 private const val NUMBERS_KEY = 5
 internal const val SCRIPT_KEY = 9
-private const val SHIFT_KEY = 10
+internal const val SHIFT_KEY = 10
 internal const val SPACE_KEY = 14
-private const val RETURN_KEY = 19
-
-/** The engine key at grid position [i]: the outer columns trade places when docked [left]. */
-internal fun goodTaigiKeyAt(
-    i: Int,
-    left: Boolean,
-): Int = if (left && (i % COLUMNS == 0 || i % COLUMNS == COLUMNS - 1)) i / COLUMNS * COLUMNS + COLUMNS - 1 - i % COLUMNS else i
+internal const val EMOJI_KEY = 15
+internal const val SHORTCUT_KEY = 17
+internal const val RETURN_KEY = 19
 
 /**
- * The key that answers at [key]'s place on [page]: 文/A means nothing in English, so on that page
- * the space key below it takes its place too.
+ * Whether a quick touch of [key], where the last stroke landed, goes on with that stroke ([endpoint], the
+ * engine's). A function key does what it always does; it repeats only its own tap.
  */
-internal fun goodTaigiKeyOn(
-    page: GoodTaigiPage,
+internal fun continuesStroke(
     key: Int,
-): Int = if (page == GoodTaigiPage.GOOD_TAIGI_PAGE_ENGLISH && key == SCRIPT_KEY) SPACE_KEY else key
+    endpoint: String,
+): Boolean = GoodTaigiArrangement.isCharacter(key) || endpoint == "@double"
+
+/**
+ * Whether a stroke of [key] lands on the grid key nearest its release. One released above or below the grid
+ * lands nowhere, or a key of the edge rows would take its own flick for a landing; the shortcut key's downward
+ * flicks do land on it.
+ */
+internal fun hasLanding(
+    key: Int,
+    isInsideRows: Boolean,
+): Boolean = isInsideRows || key == SHORTCUT_KEY
 
 /**
  * Draws the grid's keys with the labels the engine gives for [request].
@@ -82,7 +90,7 @@ internal fun GoodTaigiKeys(
     val palette = remember(context) { ThemePalette.from(context) }
     val background = remember(context) { Color(getColorFromAttr(context, R.attr.keyboard_bgColor)) }
     val density = LocalDensity.current
-    val pitchX = dimensions.containerWidth / COLUMNS.toFloat()
+    val pitchX = dimensions.containerWidth / GOOD_TAIGI_COLUMNS.toFloat()
     val pitchY = gridHeight / ROWS.toFloat()
     val keySize =
         with(density) {
@@ -98,16 +106,18 @@ internal fun GoodTaigiKeys(
             // A custom background is painted once on the common parent, as in KeyboardLayout.
             .background(if (appearance.colorSettings.background != null) Color.Transparent else background),
     ) {
-        if (labels.size != KEYS * GoodTaigiKeyLabels.SLOTS) return@Box
-        for (i in 0 until KEYS) {
-            val key = goodTaigiKeyAt(i, request.left)
-            if (goodTaigiKeyOn(request.page, key) != key) continue
-            val isJoinedSpace = key == SPACE_KEY && request.page == GoodTaigiPage.GOOD_TAIGI_PAGE_ENGLISH
+        if (labels.size != GOOD_TAIGI_KEYS * GoodTaigiKeyLabels.SLOTS) return@Box
+        val joinsSpace = request.page == GoodTaigiPage.GOOD_TAIGI_PAGE_ENGLISH && settings.arrangement.joinsEnglishSpace
+        for (i in 0 until GOOD_TAIGI_KEYS) {
+            val key = settings.arrangement.keyAt(i, request.left, request.page) ?: continue
+            val isJoinedSpace = joinsSpace && key == SPACE_KEY
+            // The upper place of a joined space key is covered by the lower one.
+            if (isJoinedSpace && GoodTaigiArrangement.row(i) != GoodTaigiArrangement.row(settings.arrangement.placeOf(SPACE_KEY))) continue
             // 文/A keeps its place in the grid but shows nothing where it could flip nothing.
             val isBlank = key == SCRIPT_KEY && (!appearance.isScriptToggleAvailable || request.mode == "english")
             val all = if (isBlank) List(GoodTaigiKeyLabels.SLOTS) { "" } else labels.subList(key * GoodTaigiKeyLabels.SLOTS, (key + 1) * GoodTaigiKeyLabels.SLOTS)
-            val left = with(density) { (i % COLUMNS * pitchX + dimensions.keyMarginH).toDp() }
-            val row = if (isJoinedSpace) i / COLUMNS - 1 else i / COLUMNS
+            val left = with(density) { (i % GOOD_TAIGI_COLUMNS * pitchX + dimensions.keyMarginH).toDp() }
+            val row = if (isJoinedSpace) i / GOOD_TAIGI_COLUMNS - 1 else i / GOOD_TAIGI_COLUMNS
             val top = with(density) { (row * pitchY + dimensions.keyMarginV).toDp() }
             GoodTaigiKey(
                 key = key,
@@ -159,6 +169,28 @@ private fun GoodTaigiKey(
             else -> null
         }
     val textColor = colors.keyTextColor ?: if (key == RETURN_KEY) palette.keyEnterFg else palette.keyFg
+    Box(
+        modifier
+            .size(size.width.dp, size.height.dp)
+            .keyFace(fill, colors, palette, appearance.keyCornerRadius, appearance.keyBorderWidth, appearance.keyShadowIntensity),
+    ) {
+        if (isSwitchedOn) {
+            Box(Modifier.fillMaxSize().background(Color(GESTURE_ACCENT).copy(alpha = 0.09f), RoundedCornerShape(appearance.keyCornerRadius.dp)))
+        }
+        GoodTaigiKeyLegend(labels, size, tapVisual, textColor, appearance.typeface, appearance.keyFontSizeScale)
+    }
+}
+
+/** A key's tap label (or [tapVisual] in its place) and its eight flick hints, on a face of [size] dp. */
+@Composable
+internal fun GoodTaigiKeyLegend(
+    labels: List<String>,
+    size: Size,
+    tapVisual: KeyVisual?,
+    textColor: Int,
+    typeface: Typeface?,
+    fontScale: Float = 1f,
+) {
     val numbersLabel = stringResource(R.string.key__view_symbols)
     val shown =
         remember(labels, numbersLabel) {
@@ -168,15 +200,15 @@ private fun GoodTaigiKey(
 
     fun icon(slot: Int): KeyVisual.Icon? = if (slot == 0 && tapVisual != null) tapVisual as? KeyVisual.Icon else glyphDrawable(shown[slot])?.let { KeyVisual.Icon(it, textColor) }
 
-    val paint = remember(appearance.typeface) {
+    val paint = remember(typeface) {
         Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            typeface = appearance.typeface
+            this.typeface = typeface
             textAlign = Paint.Align.CENTER
         }
     }
     val placed =
-        remember(shown, size, tapVisual, appearance.keyFontSizeScale, paint) {
-            GoodTaigiKeyLabels.place(shown, size, appearance.keyFontSizeScale) { slot, fontSize ->
+        remember(shown, size, tapVisual, fontScale, paint) {
+            GoodTaigiKeyLabels.place(shown, size, fontScale) { slot, fontSize ->
                 if (icon(slot) != null) {
                     fontSize * ICON_SIZE
                 } else {
@@ -186,14 +218,7 @@ private fun GoodTaigiKey(
             }
         }
 
-    Box(
-        modifier
-            .size(size.width.dp, size.height.dp)
-            .keyFace(fill, colors, palette, appearance.keyCornerRadius, appearance.keyBorderWidth, appearance.keyShadowIntensity),
-    ) {
-        if (isSwitchedOn) {
-            Box(Modifier.fillMaxSize().background(Color(GESTURE_ACCENT).copy(alpha = 0.09f), RoundedCornerShape(appearance.keyCornerRadius.dp)))
-        }
+    Box(Modifier.fillMaxSize()) {
         Canvas(Modifier.fillMaxSize()) {
             val canvas = drawContext.canvas.nativeCanvas
             for (item in placed) {
@@ -219,7 +244,7 @@ private fun GoodTaigiKey(
             val visual = icon(item.slot) ?: continue
             // A Material icon keeps an empty margin, so its strokes stay inside the label's frame.
             val side = item.frame.width
-            val tint = if (visual.isStateAccent) visual.tintArgb else colors.keyTextColor ?: visual.tintArgb
+            val tint = if (visual.isStateAccent) visual.tintArgb else textColor
             Image(
                 painter = painterResource(visual.drawableRes),
                 contentDescription = null,

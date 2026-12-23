@@ -169,7 +169,7 @@ fun KeyboardPreviewPanel(
                 ),
             )
             val coordinator = remember { KeyTouchCoordinator(NoOpPopupHost, NoOpKeyEventDispatcher) }
-            val grid by remember(prefs) { prefs.observeGoodTaigi() }.collectAsState(initial = prefs.goodTaigi)
+            val grid by remember(prefs) { prefs.observeGoodTaigiGridConfig() }.collectAsState(initial = remember(prefs) { prefs.goodTaigiGridConfig })
             CompositionLocalProvider(LocalContext provides themedContext) {
                 val page = goodTaigiPage(grid, KeyboardMode.CHARACTERS, previewInputMode, isSplit = false)
                 if (page != null) {

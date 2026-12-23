@@ -206,7 +206,7 @@ private fun KeyboardSurface(
         LaunchedEffect(keyDimensions.keyHeightFactor) {
             onHeightFactorChanged(keyDimensions.keyHeightFactor)
         }
-        val grid by remember(prefs) { prefs.observeGoodTaigi() }.collectAsState(initial = prefs.goodTaigi)
+        val grid by remember(prefs) { prefs.observeGoodTaigiGridConfig() }.collectAsState(initial = remember(prefs) { prefs.goodTaigiGridConfig })
         val ime = coordinator.dispatcher as? ImeKeyEventDispatcher
         // Null in a field that takes no composition (a password): the grid's strokes need a composer, so the key rows show.
         val composer = ime?.let {

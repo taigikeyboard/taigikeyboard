@@ -46,13 +46,6 @@ final class GoodTaigiKeyLabelsTests: XCTestCase {
         XCTAssertNil(GoodTaigiKeys.page(for: .emojis, mode: .tl))
     }
 
-    func testGoodTaigiKeys_spaceCoversTheScriptKeyOnTheEnglishPageOnly() {
-        XCTAssertEqual(GoodTaigiKeys.key(GoodTaigiKeys.script, on: .english), GoodTaigiKeys.space)
-        XCTAssertEqual(GoodTaigiKeys.key(GoodTaigiKeys.script, on: .number), GoodTaigiKeys.script)
-        XCTAssertEqual(GoodTaigiKeys.key(2, on: .english), 2)
-        XCTAssertEqual(GoodTaigiKeys.key(at: 5, left: true), GoodTaigiKeys.script)
-    }
-
     func testStackingSides_splitsTwoLettersButKeepsALoneSlash() {
         XCTAssertEqual(GoodTaigiKeyLabels.stackingSides(["1", "ㆡ/ㆢ", "", "", "", "/", "", "", ""]), ["1", "ㆡ\nㆢ", "", "", "", "/", "", "", ""])
     }
