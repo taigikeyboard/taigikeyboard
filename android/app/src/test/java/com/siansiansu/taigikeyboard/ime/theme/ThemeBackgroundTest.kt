@@ -336,10 +336,13 @@ class ThemeBackgroundTest {
         assertEquals(0xFFE8CFD9.toInt(), outlined(0xFFE6C2D0.toInt(), 0xFFEADCE2.toInt()).calloutFill)
         assertEquals(0xFF1B1B29.toInt(), outlined(0xFF1E1E2E.toInt(), 0xFF181825.toInt()).calloutFill)
         assertEquals(WHITE, UserThemeSeed.colors.calloutFill)
+        assertEquals(WHITE to BLACK, UserThemeSeed.colors.calloutPalette)
 
         val framedDefault = KeyboardColorSettings(normalKeyFillColor = 0, specialKeyFillColor = 0)
         assertTrue(framedDefault.hasTransparentKeys)
         assertNull(framedDefault.calloutFill)
+        // A key text color without a callout fill gives no palette: theme text never lands on an attr panel.
+        assertNull(framedDefault.copy(keyTextColor = WHITE).calloutPalette)
         assertFalse(KeyboardColorSettings().hasTransparentKeys)
     }
 

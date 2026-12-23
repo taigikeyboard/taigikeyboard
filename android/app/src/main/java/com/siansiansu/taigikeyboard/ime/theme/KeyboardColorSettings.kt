@@ -375,6 +375,10 @@ data class KeyboardColorSettings(
             }
         }
 
+    /** [calloutFill] and the key text drawn on it, together or neither. */
+    val calloutPalette: Pair<Int, Int>?
+        get() = calloutFill?.let { fill -> keyTextColor?.let { fill to it } }
+
     /**
      * Candidate first-candidate highlight + pressed tints (`first` = highlight, `second` =
      * pressed). A user-picked [candidateHighlightColor] wins (pressed = it deepened). Otherwise

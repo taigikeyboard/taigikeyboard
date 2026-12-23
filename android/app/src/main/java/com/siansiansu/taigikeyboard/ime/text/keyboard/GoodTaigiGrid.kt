@@ -107,9 +107,12 @@ private fun GestureOverlay(
             typeface = appearance.typeface
         }
     }
-    // One look for every theme: the key popup's colors, which follow light and dark mode.
-    val panelColor = remember(context) { getColorFromAttr(context, R.attr.key_popup_bgColor) }
-    val textColor = remember(context) { getColorFromAttr(context, R.attr.key_popup_fgColor) }
+    // The key popup's colors: the theme's, else the attrs that follow light and dark mode.
+    val palette = appearance.colorSettings.calloutPalette
+    val panelColor = palette?.first ?: remember(context) { getColorFromAttr(context, R.attr.key_popup_bgColor) }
+    val textColor = palette?.second ?: remember(context) { getColorFromAttr(context, R.attr.key_popup_fgColor) }
+    // The key popup's 1dp ring, so the wheel and the ruler stand out from keys of the same fill.
+    val ringColor = remember(context) { getColorFromAttr(context, R.attr.key_popup_extended_shadowColor) }
     Canvas(modifier) {
         val canvas = drawContext.canvas.nativeCanvas
         val w = size.width / 5
@@ -144,6 +147,10 @@ private fun GestureOverlay(
             }
         } else if (session.tracking) {
             val y = (session.y - h).coerceIn(h / 2, size.height - h / 2)
+            if (palette != null) {
+                paint.color = ringColor
+                canvas.drawRoundRect(w * .16f - density, y - h * .32f - density, size.width - w * .16f + density, y + h * .32f + density, 13 * density, 13 * density, paint)
+            }
             paint.color = panelColor
             canvas.drawRoundRect(w * .16f, y - h * .32f, size.width - w * .16f, y + h * .32f, 12 * density, 12 * density, paint)
             for (j in 1..29) {
@@ -162,6 +169,10 @@ private fun GestureOverlay(
             val x = session.x.coerceIn(radius, size.width - radius)
             val y = (session.y - radius - h * .24f).coerceIn(radius, size.height - radius)
             if (isWheel) {
+                if (palette != null) {
+                    paint.color = ringColor
+                    canvas.drawCircle(x, y, radius + density, paint)
+                }
                 paint.color = panelColor
                 canvas.drawCircle(x, y, radius, paint)
                 for (j in 1..8) {
