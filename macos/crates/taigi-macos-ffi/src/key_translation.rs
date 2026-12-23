@@ -5,7 +5,7 @@
 //! `swift` probe against the macOS 27 SDK.
 
 use taigi_desktop_core::keys::{
-    KeyEventSnapshot, KeyModifiers, LineEdgeKey, NavigationKey, RecordedPress,
+    mini_keyboard_key, KeyEventSnapshot, KeyModifiers, LineEdgeKey, NavigationKey, RecordedPress,
 };
 
 use crate::proto::KeyEvent;
@@ -60,7 +60,13 @@ const KEY_CODES: [(u32, u16); 25] = [
 /// `NSEvent.specialKey?.rawValue`: any value makes a named special key
 /// (Return and Delete included, as AppKit names them), and six of them are
 /// the navigation keys (`NavigationKey.init(NSEvent.SpecialKey)`).
+///
+/// A mini-keyboard click is the core's key for its cap; text no cap types is a
+/// key that types nothing (`is_stale_click` turns it away first).
 pub(crate) fn snapshot(event: &KeyEvent) -> KeyEventSnapshot {
+    if let Some(text) = &event.mini_keyboard_text {
+        return mini_keyboard_key(text).unwrap_or_default();
+    }
     let unmodified = event
         .characters_ignoring_modifiers
         .as_deref()
@@ -77,6 +83,15 @@ pub(crate) fn snapshot(event: &KeyEvent) -> KeyEventSnapshot {
         line_edge_key: event.special_key.and_then(line_edge_key),
         is_remapped: false,
     }
+}
+
+/// Whether `event` is a click on a cap TL and POJ do not have — a TPS glyph
+/// clicked as the mode changed under the panel.
+pub(crate) fn is_stale_click(event: &KeyEvent) -> bool {
+    event
+        .mini_keyboard_text
+        .as_deref()
+        .is_some_and(|text| mini_keyboard_key(text).is_none())
 }
 
 /// `kVK_Escape` — the Escape KEY, which the recorder leaves on whatever the
@@ -366,6 +381,7 @@ mod tests {
             characters_ignoring_modifiers: None,
             modifier_flags: 0,
             special_key: None,
+            mini_keyboard_text: None,
         };
         assert_eq!(snapshot(&empty), KeyEventSnapshot::default());
     }

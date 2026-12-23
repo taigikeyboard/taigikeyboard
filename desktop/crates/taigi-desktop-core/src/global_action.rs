@@ -32,8 +32,8 @@ pub enum ShellRequest {
     /// Runs against the context the chord was pressed in
     /// (`ShortcutAction::needs_key_context`).
     ToggleSymbolPicker,
-    /// Linux and web hand it to the settings app; Windows stores the wish
-    /// itself and shows its own panel.
+    /// The shell flips the wish ([`toggle_mini_keyboard`]) and shows or hides
+    /// its panel; the web page, which has one under TPS only, keeps its own.
     ToggleTpsKeyboard,
     /// `TELEX_GUIDE_SHOWN` was flipped; the shell shows or hides the guide.
     TelexGuideChanged,
@@ -139,6 +139,15 @@ pub fn apply_global_action(
             })
             .then_some(GlobalOutcome::shell(ShellRequest::TelexGuideChanged)),
     }
+}
+
+/// Flips the user's wish for the on-screen mini keyboard, which every process
+/// reads at its next focus. False when it could not be stored.
+pub fn toggle_mini_keyboard(runtime: &DesktopRuntime) -> bool {
+    runtime.update_settings("toggle_tps_keyboard", |document| {
+        let is_shown = document.bool(&keys::TPS_KEYBOARD_SHOWN);
+        document.set_bool(&keys::TPS_KEYBOARD_SHOWN, !is_shown);
+    })
 }
 
 /// Whether the swap changes which candidates exist, not only how they draw:

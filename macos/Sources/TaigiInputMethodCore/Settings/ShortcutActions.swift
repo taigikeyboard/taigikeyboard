@@ -96,7 +96,7 @@ extension KeyboardShortcuts.Name {
         initial: .init(.slash, modifiers: [.control, .command]),
     )
 
-    /// The on-screen TPS key panel (`TpsKeyboardPanel`), shown or hidden.
+    /// The on-screen mini keyboard (`TpsKeyboardPanel`), shown or hidden.
     /// ⌃⌘J — the home-row key beside the TPS switch's hand. Not ⌃⌘K, the
     /// first pick: Apple Notes binds it (maintainer 2026-10-04).
     static let showTpsKeyboard = Self(
@@ -139,7 +139,7 @@ enum ShortcutAction: CaseIterable, Sendable {
     /// Toggles the floating Telex key table: explains the keyboard rather
     /// than changing what it types, but is read while typing.
     case showTelexGuide
-    /// Shows / hides the on-screen TPS key panel; under TPS only.
+    /// Shows / hides the on-screen mini keyboard, under every mode.
     case showTpsKeyboard
     /// Opens the settings window on whichever pane the user left it on. Last:
     /// the one row that leaves the typing session.
@@ -148,13 +148,13 @@ enum ShortcutAction: CaseIterable, Sendable {
     /// The roster split into the blocks the Shortcuts pane draws under the
     /// composing rows (USER 2026-10-16), each with its title: Romanization,
     /// the switches about a romanization's candidates; Phonetic Symbols, the
-    /// TPS switch and its key panel; Other, the symbol picker, the Telex guide
-    /// and the settings window. Each block keeps `allCases`' order. Mirrors
+    /// TPS switch; Other, the symbol picker, the Telex guide, the mini
+    /// keyboard and the settings window. Each block keeps `allCases`' order. Mirrors
     /// desktop-core `ShortcutAction::GROUPS` / `GROUP_TITLES`.
     static let groups: [(title: StringKey, actions: [ShortcutAction])] = [
         (.settingsOutputScriptRoman, [.toggleRomanization, .toggleTranslateSwapped, .cycleCandidateDisplayMode]),
-        (.settingsTpsMode, [.toggleTps, .showTpsKeyboard]),
-        (.commonOther, [.showSymbolPicker, .showTelexGuide, .openLastSettingsPane]),
+        (.settingsTpsMode, [.toggleTps]),
+        (.commonOther, [.showSymbolPicker, .showTelexGuide, .showTpsKeyboard, .openLastSettingsPane]),
     ]
 
     var name: KeyboardShortcuts.Name {
@@ -181,8 +181,7 @@ enum ShortcutAction: CaseIterable, Sendable {
     }
 
     /// Whether this action does nothing under `mode` — the switches and the
-    /// guide that are about a romanization's candidates and keys, and the TPS
-    /// key panel outside TPS. No write, no flash, nothing taken down.
+    /// guide that are about a romanization's candidates and keys. No write, no flash, nothing taken down.
     /// CROSS-PLATFORM INVARIANT — mirrors desktop-core
     /// `ShortcutAction::is_inert_under` (`keys/shortcut_actions.rs`), which
     /// Windows and Linux gate on. Drift makes a chord act on one desktop and
@@ -190,8 +189,7 @@ enum ShortcutAction: CaseIterable, Sendable {
     func isInert(under mode: InputMode) -> Bool {
         switch self {
         case .toggleTranslateSwapped, .cycleCandidateDisplayMode, .showTelexGuide: mode == .tps
-        case .showTpsKeyboard: mode != .tps
-        case .toggleRomanization, .toggleTps, .showSymbolPicker, .openLastSettingsPane: false
+        case .toggleRomanization, .toggleTps, .showSymbolPicker, .showTpsKeyboard, .openLastSettingsPane: false
         }
     }
 

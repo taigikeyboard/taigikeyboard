@@ -69,7 +69,7 @@ enum ComposingEffect: Equatable {
 
     case navigate(CandidateNavigation)
 
-    /// The engine took a TPS key: the key panel flashes the cap at `row`,
+    /// The engine took a key: the mini keyboard flashes the cap at `row`,
     /// `cap` (both counted from 0, as `KeyRules.tpsKeyboardRows` lists them).
     case tpsKeyboardKeyTyped(row: Int, cap: Int)
 }

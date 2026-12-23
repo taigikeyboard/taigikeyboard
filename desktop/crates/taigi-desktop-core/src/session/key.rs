@@ -23,11 +23,11 @@ use crate::composing::{
 };
 use crate::engine::Effect;
 use crate::keys::{
-    CandidateNavigation, ComposingKeyBindings, ComposingKeyIntent, ComposingState,
-    KeyEventSnapshot, ShortcutAction, SymbolPickerIntent,
+    mini_keyboard_key, CandidateNavigation, ComposingKeyBindings, ComposingKeyIntent,
+    ComposingState, KeyEventSnapshot, ShortcutAction, SymbolPickerIntent,
 };
 use crate::runtime::DesktopRuntime;
-use crate::settings::{keys, SettingsDocument};
+use crate::settings::{keys, InputMode, SettingsDocument};
 
 /// The classifier's answer plus everything the key does — the Windows
 /// `key_down` for one context: the global chords and the two overlays
@@ -543,11 +543,12 @@ pub fn click_from_panel(
     emits
 }
 
-/// A click on a cap of the on-screen TPS key panel: its glyph typed through
-/// the engine's `TpsKey`, whatever the list or the slot keys would make of
-/// that key (`ComposingKeyIntent::tps_keyboard_press`). Nothing outside TPS,
-/// off the layout or in English mode, where a panel can still be clicked. A
-/// picker goes down first: the glyph is the document's, and it answers keys
+/// A click on a cap of the on-screen mini keyboard. Under TL and POJ it is
+/// that key pressed ([`mini_keyboard_key`]), so the picker and the slot keys
+/// read it as one. Under TPS its glyph is typed through the engine's `TpsKey`, whatever the list or the slot keys would make of
+/// that key (`ComposingKeyIntent::tps_keyboard_press`). Nothing for text no
+/// cap types, in English mode or in a password field, where a panel can still
+/// be clicked. Under TPS a picker goes down first: the glyph is the document's, and it answers keys
 /// the click did not press (`typeTpsKeyboardGlyph` in macOS). A wanted Telex
 /// guide stays, as it does for a key.
 pub fn tps_keyboard_press(
@@ -556,15 +557,19 @@ pub fn tps_keyboard_press(
     state: &mut EngineState,
     glyph: &str,
 ) -> Vec<Emit> {
-    let settings = runtime.settings.current();
-    let Some(intent) =
-        ComposingKeyIntent::tps_keyboard_press(glyph, settings.choice(&keys::INPUT_MODE))
-    else {
-        return Vec::new();
-    };
-    if state.language_mode.is_english() {
+    if state.language_mode.is_english() || state.is_password_field {
         return Vec::new();
     }
+    let settings = runtime.settings.current();
+    let input_mode = settings.choice(&keys::INPUT_MODE);
+    if input_mode != InputMode::Tps {
+        return mini_keyboard_key(glyph)
+            .map(|key| process_key(runtime, token, state, &key).emits)
+            .unwrap_or_default();
+    }
+    let Some(intent) = ComposingKeyIntent::tps_keyboard_press(glyph, input_mode) else {
+        return Vec::new();
+    };
     let bindings = ComposingKeyBindings::from_document(&settings, runtime.platform());
     let mut emits = Vec::new();
     if state.symbol_picker.take().is_some() {

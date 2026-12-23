@@ -133,6 +133,10 @@ export class Settings {
     const tpsKeyboardShown = /** @type {HTMLInputElement} */ (
       this.#form.elements.namedItem("tpsKeyboardShown")
     );
+    // The page draws the panel under TPS only; elsewhere its row is off.
+    if (tpsKeyboardShown.disabled) {
+      return;
+    }
     this.#write("tpsKeyboardShown", !tpsKeyboardShown.checked);
   }
 

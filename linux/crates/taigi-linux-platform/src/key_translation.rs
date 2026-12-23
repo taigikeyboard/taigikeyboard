@@ -110,6 +110,30 @@ pub fn snapshot(event: RawKeyEvent) -> Option<KeyEventSnapshot> {
     })
 }
 
+/// What a key says about Shift, a release included.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ShiftKey {
+    Pressed,
+    Released,
+    /// Any other key: the mask has Shift as it is.
+    Other {
+        is_shift_held: bool,
+    },
+}
+
+impl ShiftKey {
+    pub fn of(event: RawKeyEvent) -> Self {
+        let state = KeyState::decode(event.state);
+        match event.keyval {
+            key::Shift_L | key::Shift_R if state.is_release => Self::Released,
+            key::Shift_L | key::Shift_R => Self::Pressed,
+            _ => Self::Other {
+                is_shift_held: state.modifiers.shift,
+            },
+        }
+    }
+}
+
 /// Shift, Control, Alt / Meta, Super / Hyper, the locks — a press that types
 /// nothing and classifies nothing (`is_modifier_key` on Windows).
 fn is_modifier_keysym(keysym: Keysym) -> bool {

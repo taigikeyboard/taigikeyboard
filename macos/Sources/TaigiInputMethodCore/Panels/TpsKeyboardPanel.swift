@@ -1,33 +1,42 @@
-// The on-screen TPS key panel: every key of the main block with the glyph it types under TPS.
+// The on-screen mini keyboard: every key of the main block with what it types under the input mode.
 
 import AppKit
 
 /// The panel the `showTpsKeyboard` chord asks for (desktop TPS roadmap D6):
-/// up while TPS is typed and the user wants it (`SettingsStore.isTpsKeyboardWanted`),
-/// following whichever session is typing. A click on a cap types its glyph
-/// through the session that shows the panel (`TpsKeyboardTarget`): the
-/// Shift glyph from the cap's top half or with Shift held, the bare glyph
-/// otherwise. A key the engine took — a click included — flashes its cap
-/// (`flash`). Non-activating, so the click leaves the app being typed in
+/// up while the user wants it (`SettingsStore.isTpsKeyboardShown`), its caps
+/// the input mode's, following whichever session is typing. A click on a cap
+/// types its glyph through the session that shows the panel
+/// (`TpsKeyboardTarget`): the Shift glyph with Shift held, or from the top
+/// half of a TPS cap, the bare glyph otherwise. A drag from anywhere else
+/// moves the panel, and one from the grip in its bottom right corner resizes
+/// it. A key the engine took — a click included — flashes its cap (`flash`).
+/// Non-activating, so the click leaves the app being typed in
 /// active and its text view focused — the way vChewing's candidate window
 /// takes clicks (`CtlCandidateTDK4AppKit.swift:23`, `VwrCandidateTDK4AppKit.swift:169`).
 ///
 /// The rows come from desktop-core (`KeyRules.tpsKeyboardRows`), built from
-/// the TPS layout table, so the panel draws exactly what the keys type. The
-/// same HUD chrome as the Telex guide; owned by the session that raised it,
+/// the TPS layout table under TPS, so the panel draws exactly what the keys
+/// type. The same HUD chrome as the Telex guide; owned by the session that raised it,
 /// the way the guide is, so a session on its way out cannot take down a
 /// panel the incoming one just put up.
 ///
-/// Placed at the bottom centre of the visible frame of the screen the mouse
-/// is on (`HUDPanel.typingScreenFrame`).
+/// Placed on the visible frame of the screen the mouse is on
+/// (`HUDPanel.typingScreenFrame`): at its bottom centre until the user moves
+/// it, then where they left it (`MiniKeyboardPlacement`).
 @MainActor
 final class TpsKeyboardPanel {
     static let shared = TpsKeyboardPanel()
 
     private var panel: NSPanel?
+    private var keys: MiniKeyboardView?
+
+    /// The mode whose caps the panel draws.
+    private var shownMode: InputMode?
 
     /// The caps the panel draws, row by row, as the core lists them.
-    private var capViews: [[TpsKeyCapView]] = []
+    private var capViews: [[TpsKeyCapView]] {
+        keys?.capViews ?? []
+    }
 
     /// Where the cap flashing now sits, row then cap, and the task that
     /// ends its flash.
@@ -55,50 +64,58 @@ final class TpsKeyboardPanel {
         panel?.isVisible == true
     }
 
-    /// A key cap's side and the gap between caps, in points. Mirrors the
-    /// Windows panel's `CAP_SIZE` / `CAP_GAP` (`ui/tps_keyboard.rs`).
-    static let capSize: CGFloat = 48
-    static let capGap: CGFloat = 6
-    private static let padding: CGFloat = 12
+    /// The room under the panel before the user has moved it.
     private static let bottomMargin: CGFloat = 24
-    private static let glyphFontSize: CGFloat = 22
-    private static let shiftGlyphFontSize: CGFloat = 13
-    private static let labelFontSize: CGFloat = 11
 
-    /// Read once: the layout table is fixed for the life of the process. A
-    /// failed read is not kept, so the next `show` asks again.
-    private var cachedRows: [Taigi_DesktopShell_TpsKeyboardRow] = []
-    private var rows: [Taigi_DesktopShell_TpsKeyboardRow] {
-        if cachedRows.isEmpty {
-            cachedRows = KeyRules.tpsKeyboardRows() ?? []
+    /// Where the panel stands while it is up, for the Telex guide to clear.
+    var shownFrame: NSRect? {
+        isShowing ? panel?.frame : nil
+    }
+
+    /// The panel's size at scale 1: the widest row of the core's four.
+    private static let baseSize = MiniKeyboardView.baseSize(of: rows(for: .tps))
+
+    /// Each mode's rows, read once: the layout table is fixed for the life of
+    /// the process. A failed read is not kept, so the next `show` asks again.
+    private static var cachedRows: [InputMode: [Taigi_DesktopShell_TpsKeyboardRow]] = [:]
+    private static func rows(for mode: InputMode) -> [Taigi_DesktopShell_TpsKeyboardRow] {
+        if let rows = cachedRows[mode] {
+            return rows
         }
-        return cachedRows
+        let rows = KeyRules.tpsKeyboardRows(for: mode) ?? []
+        if !rows.isEmpty {
+            cachedRows[mode] = rows
+        }
+        return rows
     }
 
     /// What a click on `cap` types: the Shift glyph when the click asks for
-    /// the Shift layer (top half, or Shift held) and the key has one, the
-    /// bare glyph otherwise — `TpsKeyCap::pressed_glyph` in the core, which
-    /// the Windows panel calls.
-    static func pressedGlyph(of cap: Taigi_DesktopShell_TpsKeyCap, isShiftLayer: Bool) -> String {
-        isShiftLayer && cap.hasShiftGlyph ? cap.shiftGlyph : cap.glyph
+    /// the Shift layer (Shift held, or the top half where the cap takes it)
+    /// and the key has one, the bare glyph otherwise —
+    /// `TpsKeyCap::pressed_glyph` in the core, which the Windows panel calls.
+    static func pressedGlyph(of cap: Taigi_DesktopShell_TpsKeyCap, isTopHalf: Bool, isShiftHeld: Bool) -> String {
+        let isShiftLayer = isShiftHeld || (isTopHalf && cap.isTopHalfShift)
+        return isShiftLayer && cap.hasShiftGlyph ? cap.shiftGlyph : cap.glyph
     }
 
-    /// The core's caps, row by row (for the tests).
+    /// The caps on the panel, row by row (for the tests).
     var caps: [Taigi_DesktopShell_TpsKeyCap] {
-        rows.flatMap(\.caps)
+        capViews.flatMap { $0.map(\.cap) }
     }
 
-    /// How many key caps the panel draws (for the tests).
-    var capCount: Int {
-        rows.reduce(0) { $0 + $1.caps.count }
+    /// The panel's window (for the tests, which click it through `sendEvent`).
+    var window: NSWindow? {
+        panel
     }
 
     /// Up for `owner`, or kept up and handed to it — placed again each time,
     /// so a session in an app on another screen takes it there (IMK activates
     /// the incoming session before the outgoing one goes, so the panel is
-    /// still up at every handover). Built once and reused — its content never
-    /// changes, and AppKit re-colours it for the appearance.
+    /// still up at every handover). Built once and reused: only a change of
+    /// mode changes its caps, and AppKit re-colours it for the appearance.
     func show(
+        mode: InputMode,
+        placement: MiniKeyboardPlacement,
         ownedBy owner: ComposingSessionToken,
         target: any TpsKeyboardTarget,
         generation: Int,
@@ -111,14 +128,20 @@ final class TpsKeyboardPanel {
         self.owner = owner
         self.target = target
         self.generation = generation
+        let rows = Self.rows(for: mode)
         guard !rows.isEmpty else { return }
         let panel = panel ?? makePanel()
-        if let frame = HUDPanel.typingScreenFrame {
-            let size = panel.frame.size
-            panel.setFrameOrigin(NSPoint(
-                x: frame.midX - size.width / 2,
-                y: frame.minY + Self.bottomMargin,
-            ))
+        if shownMode != mode {
+            endFlash()
+            keys?.setRows(rows)
+            shownMode = mode
+        }
+        // A drag under way keeps the frame the mouse gave it.
+        if keys?.isDragging != true, let area = HUDPanel.typingScreenFrame {
+            panel.setFrame(
+                placement.frame(in: area, base: Self.baseSize, bottomMargin: Self.bottomMargin),
+                display: true,
+            )
         }
         if !isShowing {
             panel.orderFrontRegardless()
@@ -136,6 +159,7 @@ final class TpsKeyboardPanel {
     /// Takes the panel down whatever session raised it.
     func hideNow() {
         putOutLights()
+        keys?.cancelDrag()
         owner = nil
         target = nil
         panel?.orderOut(nil)
@@ -184,80 +208,19 @@ final class TpsKeyboardPanel {
         target?.typeTpsKeyboardGlyph(glyph, generation: generation)
     }
 
-    /// Builds the panel once, keeping its caps for `flash`.
+    /// Builds the panel once.
     private func makePanel() -> NSPanel {
-        let (panel, capViews) = Self.makePanel(rows: rows) { [weak self] glyph in self?.press(glyph) }
+        let background = HUDPanel.makeBackground(size: Self.baseSize)
+        let keys = MiniKeyboardView(base: Self.baseSize)
+        keys.frame = background.bounds
+        keys.autoresizingMask = [.width, .height]
+        keys.onPress = { [weak self] in self?.press($0) }
+        keys.onPlaced = { [weak self] in self?.target?.miniKeyboardPlaced($0) }
+        background.addSubview(keys)
+        let panel = HUDPanel.makePanel(background: background, acceptsClicks: true)
         self.panel = panel
-        self.capViews = capViews
+        self.keys = keys
         return panel
-    }
-
-    private static func makePanel(
-        rows: [Taigi_DesktopShell_TpsKeyboardRow],
-        onPress: @escaping @MainActor (String) -> Void,
-    ) -> (NSPanel, [[TpsKeyCapView]]) {
-        let pitch = capSize + capGap
-        let width = rows
-            .map { (CGFloat($0.indent) + CGFloat($0.caps.count)) * pitch - capGap }
-            .max() ?? 0
-        let height = CGFloat(rows.count) * pitch - capGap
-        let size = NSSize(width: width + 2 * padding, height: height + 2 * padding)
-        let background = HUDPanel.makeBackground(size: size)
-        let capViews = rows.enumerated().map { rowIndex, row in
-            // AppKit's y runs up: the first row is the top one.
-            let y = size.height - padding - CGFloat(rowIndex + 1) * pitch + capGap
-            return row.caps.enumerated().map { capIndex, cap in
-                let x = padding + (CGFloat(row.indent) + CGFloat(capIndex)) * pitch
-                let capView = makeCap(cap, origin: NSPoint(x: x, y: y), onPress: onPress)
-                background.addSubview(capView)
-                return capView
-            }
-        }
-        return (HUDPanel.makePanel(background: background, acceptsClicks: true), capViews)
-    }
-
-    /// One cap: its outline, the key's label top left, the Shift glyph top
-    /// right, the glyph large in the middle — as the Windows and Linux panels
-    /// draw it.
-    private static func makeCap(
-        _ cap: Taigi_DesktopShell_TpsKeyCap,
-        origin: NSPoint,
-        onPress: @escaping @MainActor (String) -> Void,
-    ) -> TpsKeyCapView {
-        let frame = NSRect(origin: origin, size: NSSize(width: capSize, height: capSize))
-        let view = TpsKeyCapView(frame: frame, cap: cap, onPress: onPress)
-        view.wantsLayer = true
-        view.layer?.cornerRadius = 6
-        view.layer?.borderWidth = 1
-        view.layer?.masksToBounds = true
-        view.applyBorderColor()
-
-        let label = NSTextField(labelWithString: cap.label)
-        label.font = .systemFont(ofSize: labelFontSize)
-        label.textColor = .tertiaryLabelColor
-        label.sizeToFit()
-        label.setFrameOrigin(NSPoint(x: 4, y: capSize - 4 - label.frame.height))
-        view.addLabel(label)
-
-        if cap.hasShiftGlyph {
-            let shift = NSTextField(labelWithString: cap.shiftGlyph)
-            shift.font = .systemFont(ofSize: shiftGlyphFontSize)
-            shift.textColor = .secondaryLabelColor
-            shift.sizeToFit()
-            shift.setFrameOrigin(NSPoint(
-                x: capSize - 4 - shift.frame.width,
-                y: capSize - 4 - shift.frame.height,
-            ))
-            view.addLabel(shift)
-        }
-
-        let glyph = NSTextField(labelWithString: cap.glyph)
-        glyph.font = .systemFont(ofSize: glyphFontSize)
-        glyph.alignment = .center
-        glyph.sizeToFit()
-        glyph.frame = NSRect(x: 0, y: 4, width: capSize, height: glyph.frame.height)
-        view.addLabel(glyph)
-        return view
     }
 }
 
@@ -268,16 +231,197 @@ protocol TpsKeyboardTarget: AnyObject {
     /// Types `glyph` if the session is still the one that showed the panel
     /// in tenure `generation`, still owns the engine and still has its client.
     func typeTpsKeyboardGlyph(_ glyph: String, generation: Int)
+
+    /// The user moved or resized the panel: kept for every later session.
+    func miniKeyboardPlaced(_ placement: MiniKeyboardPlacement)
+}
+
+/// The panel's content: the caps, and around them the ground a drag moves the
+/// panel by.
+@MainActor
+private final class MiniKeyboardView: NSView {
+    /// A key cap's side and the gap between caps, in points at scale 1.
+    /// Mirrors the Windows panel's `CAP_SIZE` / `CAP_GAP`
+    /// (`ui/tps_keyboard.rs`).
+    private static let capSize: CGFloat = 48
+    private static let capGap: CGFloat = 6
+    private static let padding: CGFloat = 12
+    private static let gripSize: CGFloat = 24
+
+    static func baseSize(of rows: [Taigi_DesktopShell_TpsKeyboardRow]) -> NSSize {
+        let pitch = capSize + capGap
+        let width = rows
+            .map { (CGFloat($0.indent) + CGFloat($0.caps.count)) * pitch - capGap }
+            .max() ?? 0
+        return NSSize(
+            width: width + 2 * padding,
+            height: CGFloat(rows.count) * pitch - capGap + 2 * padding,
+        )
+    }
+
+    var onPress: @MainActor (String) -> Void = { _ in }
+    var onPlaced: @MainActor (MiniKeyboardPlacement) -> Void = { _ in }
+
+    private(set) var capViews: [[TpsKeyCapView]] = []
+    private let base: NSSize
+    private let grip = MiniKeyboardGrip()
+    private var indents: [CGFloat] = []
+
+    private enum Drag {
+        case move, resize
+    }
+
+    /// The drag under way: what it does, and the pointer and the frame it
+    /// began from, on screen.
+    private var drag: (kind: Drag, pointer: NSPoint, frame: NSRect)?
+
+    var isDragging: Bool {
+        drag != nil
+    }
+
+    /// The panel went down under the mouse: its release may never come.
+    func cancelDrag() {
+        drag = nil
+    }
+
+    init(base: NSSize) {
+        self.base = base
+        super.init(frame: NSRect(origin: .zero, size: base))
+        addSubview(grip)
+    }
+
+    @available(*, unavailable)
+    required init?(coder _: NSCoder) {
+        fatalError("not built from a nib")
+    }
+
+    func setRows(_ rows: [Taigi_DesktopShell_TpsKeyboardRow]) {
+        capViews.joined().forEach { $0.removeFromSuperview() }
+        indents = rows.map { CGFloat($0.indent) }
+        capViews = rows.map { row in
+            row.caps.map { cap in
+                let view = TpsKeyCapView(cap: cap) { [weak self] in self?.onPress($0) }
+                addSubview(view)
+                return view
+            }
+        }
+        layoutKeys()
+    }
+
+    override func setFrameSize(_ newSize: NSSize) {
+        super.setFrameSize(newSize)
+        layoutKeys()
+    }
+
+    /// Every cap at the scale the panel's width gives.
+    private func layoutKeys() {
+        let scale = bounds.width / base.width
+        let pitch = (Self.capSize + Self.capGap) * scale
+        let side = Self.capSize * scale
+        let padding = Self.padding * scale
+        for (rowIndex, row) in capViews.enumerated() {
+            for (capIndex, cap) in row.enumerated() {
+                cap.frame = NSRect(
+                    x: padding + (indents[rowIndex] + CGFloat(capIndex)) * pitch,
+                    // AppKit's y runs up: the first row is the top one.
+                    y: bounds.height - padding - CGFloat(rowIndex) * pitch - side,
+                    width: side,
+                    height: side,
+                )
+                cap.layoutLabels(scale: scale)
+            }
+        }
+        let gripSide = Self.gripSize * scale
+        grip.frame = NSRect(x: bounds.width - gripSide, y: 0, width: gripSide, height: gripSide)
+        grip.needsDisplay = true
+    }
+
+    // MARK: - Dragging
+
+    /// The first click drags: the panel is never key.
+    override func acceptsFirstMouse(for _: NSEvent?) -> Bool {
+        true
+    }
+
+    override func mouseDown(with event: NSEvent) {
+        guard let window else { return }
+        let kind: Drag = grip.frame.contains(convert(event.locationInWindow, from: nil)) ? .resize : .move
+        drag = (kind, window.convertPoint(toScreen: event.locationInWindow), window.frame)
+    }
+
+    override func mouseDragged(with event: NSEvent) {
+        // Kept to the panel's own screen: the panel follows the screen being
+        // typed on, so a place on another one would not hold.
+        guard let drag, let window, let area = window.screen?.visibleFrame else { return }
+        // Read off the event: the window moves under the pointer, and its
+        // frame now is what the location is relative to.
+        let pointer = window.convertPoint(toScreen: event.locationInWindow)
+        let delta = CGVector(dx: pointer.x - drag.pointer.x, dy: pointer.y - drag.pointer.y)
+        switch drag.kind {
+        case .move:
+            window.setFrame(MiniKeyboardPlacement.moved(drag.frame, by: delta, in: area), display: true)
+        case .resize:
+            window.setFrame(
+                MiniKeyboardPlacement.resized(drag.frame, by: delta, in: area, base: base),
+                display: true,
+            )
+        }
+    }
+
+    override func mouseUp(with _: NSEvent) {
+        guard let drag, let window else { return }
+        self.drag = nil
+        // A click on the ground moved nothing, and leaves nothing stored.
+        guard window.frame != drag.frame, let area = window.screen?.visibleFrame else { return }
+        onPlaced(MiniKeyboardPlacement(frame: window.frame, in: area, base: base))
+    }
+}
+
+/// The corner a drag resizes the panel by: three short diagonals, as a
+/// window's size grip is drawn. The mouse is `MiniKeyboardView`'s.
+private final class MiniKeyboardGrip: NSView {
+    override func draw(_: NSRect) {
+        let path = NSBezierPath()
+        let inset = bounds.width / 4
+        for step in 1 ... 3 {
+            let length = (bounds.width - inset) * CGFloat(step) / 4
+            path.move(to: NSPoint(x: bounds.maxX - inset - length, y: inset))
+            path.line(to: NSPoint(x: bounds.maxX - inset, y: inset + length))
+        }
+        path.lineWidth = 1.5
+        path.lineCapStyle = .round
+        NSColor.secondaryLabelColor.setStroke()
+        path.stroke()
+    }
+
+    override func hitTest(_: NSPoint) -> NSView? {
+        nil
+    }
 }
 
 /// One cap, clickable: the whole cap is one target, its labels included.
 private final class TpsKeyCapView: NSView {
-    private let cap: Taigi_DesktopShell_TpsKeyCap
+    private static let glyphFontSize: CGFloat = 22
+    private static let shiftGlyphFontSize: CGFloat = 13
+    private static let labelFontSize: CGFloat = 11
+    private static let labelInset: CGFloat = 4
+    private static let cornerRadius: CGFloat = 6
+
+    let cap: Taigi_DesktopShell_TpsKeyCap
     private let onPress: @MainActor (String) -> Void
+
+    /// The key's label top left, the Shift glyph top right, the glyph large in
+    /// the middle — as the Windows and Linux panels draw them. Empty where
+    /// the cap has none.
+    private let label: NSTextField
+    private let shiftGlyph: NSTextField
+    private let glyph: NSTextField
 
     /// The cap's texts and the colour each rests in, restored when a flash
     /// ends.
-    private var labels: [(field: NSTextField, restingColor: NSColor)] = []
+    private var labels: [(field: NSTextField, restingColor: NSColor)] {
+        [(label, .tertiaryLabelColor), (shiftGlyph, .secondaryLabelColor), (glyph, .labelColor)]
+    }
 
     /// The key it types was just taken (`TpsKeyboardPanel.flash`).
     var isFlashed = false {
@@ -331,16 +475,41 @@ private final class TpsKeyCapView: NSView {
         }
     }
 
-    /// Adds `field` with the colour it rests in now.
-    func addLabel(_ field: NSTextField) {
-        addSubview(field)
-        labels.append((field, field.textColor ?? .labelColor))
-    }
-
-    init(frame: NSRect, cap: Taigi_DesktopShell_TpsKeyCap, onPress: @escaping @MainActor (String) -> Void) {
+    init(cap: Taigi_DesktopShell_TpsKeyCap, onPress: @escaping @MainActor (String) -> Void) {
         self.cap = cap
         self.onPress = onPress
-        super.init(frame: frame)
+        label = NSTextField(labelWithString: cap.label)
+        shiftGlyph = NSTextField(labelWithString: cap.shiftGlyph)
+        glyph = NSTextField(labelWithString: cap.glyph)
+        super.init(frame: .zero)
+        wantsLayer = true
+        layer?.borderWidth = 1
+        layer?.masksToBounds = true
+        applyBorderColor()
+        glyph.alignment = .center
+        for (field, restingColor) in labels {
+            field.textColor = restingColor
+            addSubview(field)
+        }
+    }
+
+    /// The texts sized and placed for the cap's own frame, `scale` times the
+    /// shipped size.
+    func layoutLabels(scale: CGFloat) {
+        let inset = Self.labelInset * scale
+        layer?.cornerRadius = Self.cornerRadius * scale
+        for (field, size) in [
+            (label, Self.labelFontSize), (shiftGlyph, Self.shiftGlyphFontSize), (glyph, Self.glyphFontSize),
+        ] {
+            field.font = .systemFont(ofSize: size * scale)
+            field.sizeToFit()
+        }
+        label.setFrameOrigin(NSPoint(x: inset, y: bounds.height - inset - label.frame.height))
+        shiftGlyph.setFrameOrigin(NSPoint(
+            x: bounds.width - inset - shiftGlyph.frame.width,
+            y: bounds.height - inset - shiftGlyph.frame.height,
+        ))
+        glyph.frame = NSRect(x: 0, y: inset, width: bounds.width, height: glyph.frame.height)
     }
 
     @available(*, unavailable)
@@ -375,8 +544,11 @@ private final class TpsKeyCapView: NSView {
         isPressed = false
         guard isOver(event) else { return }
         let point = convert(event.locationInWindow, from: nil)
-        let isShiftLayer = point.y >= bounds.midY || event.modifierFlags.contains(.shift)
-        onPress(TpsKeyboardPanel.pressedGlyph(of: cap, isShiftLayer: isShiftLayer))
+        onPress(TpsKeyboardPanel.pressedGlyph(
+            of: cap,
+            isTopHalf: point.y >= bounds.midY,
+            isShiftHeld: event.modifierFlags.contains(.shift),
+        ))
     }
 
     /// Unlights the cap; a release still to come types as before.

@@ -68,8 +68,8 @@ pub trait IntentSurface: ComposingEffectExecutor {
 
     fn navigate(&mut self, direction: CandidateNavigation);
 
-    /// The engine took a TPS glyph typed by the key at `cap`: the on-screen
-    /// key panel flashes that cap. A click on the panel arrives here too, as
+    /// The engine took what the key at `cap` types: the on-screen mini
+    /// keyboard flashes that cap. A click on the panel arrives here too, as
     /// the same key; the separator Space, which has no cap, does not.
     /// Desktop TPS roadmap D6.
     fn tps_keyboard_cap_typed(&mut self, cap: TpsKeyCapIndex);
@@ -93,11 +93,13 @@ pub fn perform_intent(
     match intent {
         ComposingKeyIntent::Input(text) => {
             manager.append(text, surface);
+            flash_romanization_cap(text, settings, surface);
             refresh(settings, manager, list, surface);
             true
         }
         ComposingKeyIntent::TelexKey(key) => {
             manager.telex_key(key, surface);
+            flash_romanization_cap(key, settings, surface);
             refresh(settings, manager, list, surface);
             true
         }
@@ -107,7 +109,7 @@ pub fn perform_intent(
                 // (roadmap § D7), and a key typed over it takes it down. The
                 // engine's answer already carries the converted preedit.
                 TpsKeyOutcome::Taken => {
-                    if let Some(cap) = tps_keyboard_cap_of(key) {
+                    if let Some(cap) = tps_keyboard_cap_of(key, InputMode::Tps) {
                         surface.tps_keyboard_cap_typed(cap);
                     }
                     close_open_list(list, surface);
@@ -172,6 +174,7 @@ pub fn perform_intent(
             true
         }
         ComposingKeyIntent::CommitThenInsert(text) => {
+            flash_romanization_cap(text, settings, surface);
             let document_text =
                 document_punctuation(settings, text).unwrap_or_else(|| text.to_owned());
             let candidate = surface
@@ -290,6 +293,22 @@ pub fn perform_intent(
             }
             true
         }
+    }
+}
+
+/// Flashes the mini keyboard's cap for a key the composition took under TL or
+/// POJ. Only while the panel is wanted: these keys are typed far more often
+/// than the panel is up, and each flash is an effect the shell replays.
+fn flash_romanization_cap(
+    text: &str,
+    settings: &SettingsDocument,
+    surface: &mut impl IntentSurface,
+) {
+    if is_tps(settings) || !settings.bool(&keys::TPS_KEYBOARD_SHOWN) {
+        return;
+    }
+    if let Some(cap) = tps_keyboard_cap_of(text, settings.choice(&keys::INPUT_MODE)) {
+        surface.tps_keyboard_cap_typed(cap);
     }
 }
 

@@ -280,7 +280,7 @@ public final class TaigiInputController: IMKInputController {
     @MainActor
     private var appliedKeyboardLayout: KeyboardLayout?
 
-    /// KVO on the TPS key panel's stored wish, armed and released with
+    /// KVO on the mini keyboard's stored wish, armed and released with
     /// `displayModeObservation`: the chord in another session, or a reset of
     /// General, takes this session's panel up or down at once.
     @MainActor
@@ -371,8 +371,7 @@ public final class TaigiInputController: IMKInputController {
                 onMainActor: { [weak controller] in
                     controller?.dismissPalettes()
                     controller?.applyKeyboardLayout()
-                    controller?.syncTpsKeyboard()
-                    controller?.syncTelexGuide()
+                    controller?.syncPanels()
                 },
             )
             controller.keyboardLayoutObservation = controller.settings.observeChanges(
@@ -384,7 +383,7 @@ public final class TaigiInputController: IMKInputController {
             controller.tpsKeyboardObservation = controller.settings.observeChanges(
                 of: SettingsStore.Keys.isTpsKeyboardShown,
                 onMainActor: { [weak controller] in
-                    controller?.syncTpsKeyboard()
+                    controller?.syncPanels()
                 },
             )
             controller.telexGuideObservation = controller.settings.observeChanges(
@@ -450,8 +449,7 @@ public final class TaigiInputController: IMKInputController {
         composingAutoSpaceCaret = nil
         clearMarkedTracking()
         pendingSwallowCommit = nil
-        syncTpsKeyboard()
-        syncTelexGuide()
+        syncPanels()
     }
 
     /// The session is losing focus. The composition is finished into the
@@ -542,10 +540,9 @@ public final class TaigiInputController: IMKInputController {
         // or picker opened immediately afterward cannot be torn down later.
         dismissPalettes()
         applyKeyboardLayout()
-        // The TPS key panel comes and goes with TPS; its stored wish stays.
-        syncTpsKeyboard()
-        // The guide goes under TPS, and stays up for romanizations.
-        syncTelexGuide()
+        // The mini keyboard shows the new mode's caps; the guide goes under
+        // TPS, and stays up for romanizations.
+        syncPanels()
         // Then the HUD, because the chord fires from anywhere and a
         // mode that changed with
         // no notice reads as the keyboard breaking — the next syllable
@@ -557,7 +554,7 @@ public final class TaigiInputController: IMKInputController {
     /// The list and the picker taken down without touching the composition:
     /// what `hidePalettes` is asked for, and what `inputModeObservation` does
     /// for a mode written outside this session, each window having been raised
-    /// under the old one. The TPS key panel and the Telex guide follow the mode
+    /// under the old one. The mini keyboard and the Telex guide follow the mode
     /// on their own (`syncTpsKeyboard`, `syncTelexGuide`).
     @MainActor
     private func dismissPalettes() {
@@ -565,14 +562,24 @@ public final class TaigiInputController: IMKInputController {
         dismissSymbolPicker()
     }
 
-    /// The TPS key panel as the settings now say, for this session — only
+    /// Both panels, the mini keyboard first: the guide stands clear of where
+    /// it is.
+    @MainActor
+    private func syncPanels() {
+        syncTpsKeyboard()
+        syncTelexGuide()
+    }
+
+    /// The mini keyboard as the settings now say, for this session — only
     /// while it holds the engine, so a late observation in a session already
     /// handed over cannot take the panel back (`ComposingSessionCoordinator`).
     @MainActor
     private func syncTpsKeyboard() {
         guard backend.owns(sessionToken) else { return }
-        if settings.isTpsKeyboardWanted {
+        if settings.isTpsKeyboardShown {
             TpsKeyboardPanel.shared.show(
+                mode: settings.inputMode,
+                placement: settings.miniKeyboardPlacement,
                 ownedBy: sessionToken,
                 target: self,
                 generation: tenure,
@@ -702,7 +709,7 @@ public final class TaigiInputController: IMKInputController {
             // follows now rather than on the observation's later hop. The
             // composition and its list are not touched.
             settings.isTpsKeyboardShown.toggle()
-            syncTpsKeyboard()
+            syncPanels()
         }
     }
 
@@ -1119,18 +1126,22 @@ public final class TaigiInputController: IMKInputController {
         candidatePresenter.hide(ownedBy: sessionToken)
     }
 
-    /// A click on a cap of the TPS key panel (desktop TPS roadmap D6): its
-    /// glyph typed as the layout key would type it, through the core's own
-    /// check of the mode and the glyph (`ComposingBackend.tpsKeyboardPress`).
-    /// A mouse path into the composition, so it is checked the way
+    /// A click on a cap of the mini keyboard (desktop TPS roadmap D6). A
+    /// mouse path into the composition, so it is checked the way
     /// `macos-roadmap.md` asks of one: the tenure the panel was shown in is
     /// still this one, this session still owns the engine, and its client
-    /// is still alive — and the mode is still TPS, so a click that raced a
-    /// switch touches nothing (the core refuses it too). The guide and the
-    /// picker go down first, as for any key — and the check runs again after
-    /// them: clearing the picker's placeholder is a client call, which can
-    /// end this tenure. The auto-space arm is spent, since a glyph lands at
-    /// the caret.
+    /// is still alive.
+    ///
+    /// Under TL and POJ the click is that key pressed, and takes the key path
+    /// (`handle`): the picker, the slot keys and the composition read it as
+    /// they read the keyboard's.
+    ///
+    /// Under TPS its glyph is typed whatever the window would make of the key,
+    /// through the core's own check of the mode and the glyph
+    /// (`ComposingBackend.tpsKeyboardPress`). The picker goes down first, and
+    /// the check runs again after it: clearing the picker's placeholder is a
+    /// client call, which can end this tenure. The auto-space arm is spent,
+    /// since a glyph lands at the caret.
     @MainActor
     func typeTpsKeyboardGlyph(_ glyph: String, generation: Int) {
         flushPendingSwallowCommit()
@@ -1138,7 +1149,11 @@ public final class TaigiInputController: IMKInputController {
             guard generation == tenure, backend.owns(sessionToken) else { return nil }
             return lastClient
         }
-        guard settings.inputMode == .tps, liveClient() != nil else { return }
+        guard let clicked = liveClient() else { return }
+        guard settings.inputMode == .tps else {
+            _ = handle(KeyEventSnapshot(miniKeyboardText: glyph), client: clicked)
+            return
+        }
         let wasComposing = backend.isComposing(sessionToken)
         let armedSwap = armedAutoSpaceCaret
         armedAutoSpaceCaret = nil
@@ -1158,6 +1173,14 @@ public final class TaigiInputController: IMKInputController {
             isComposing: wasComposing,
         ) { backend.tpsKeyboardPress(glyph, in: $0) }
         updateComposingAutoSpaceCaret(wasComposing: wasComposing, idleArm: armedSwap, wroteText: result.wroteText)
+    }
+
+    /// The mini keyboard dragged or resized: kept for every session, and the
+    /// Telex guide moved clear of where it now stands.
+    @MainActor
+    func miniKeyboardPlaced(_ placement: MiniKeyboardPlacement) {
+        settings.miniKeyboardPlacement = placement
+        syncTelexGuide()
     }
 
     /// Where the character of the marked text that ends at `anchorEnd` is

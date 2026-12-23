@@ -157,6 +157,7 @@ final class DesktopCoreRuntimeTests: XCTestCase {
             Keys.isKautianAccentKinmenEnabled, Keys.isKautianAccentMakungEnabled,
             Keys.isKautianAccentSintikEnabled, Keys.isKautianAccentTaichungEnabled,
             Keys.isKautianNameAppendixEnabled, Keys.isKautianAltReadingEnabled,
+            Keys.isTpsKeyboardShown,
         ]
         var expected: [String: Taigi_DesktopShell_SettingValue.OneOf_Value?] = [
             Keys.inputMode.name: .text(Keys.inputMode.defaultValue.rawValue),

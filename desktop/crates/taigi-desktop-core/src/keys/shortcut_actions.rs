@@ -41,8 +41,8 @@ pub enum ShortcutAction {
     /// the keyboard rather than changing what it types, but is read while
     /// typing.
     ShowTelexGuide,
-    /// Shows / hides the on-screen TPS key panel (desktop TPS roadmap D6):
-    /// under TPS only, where the keys type the glyphs it draws.
+    /// Shows / hides the on-screen mini keyboard (desktop TPS roadmap D6),
+    /// whose caps follow the input mode.
     ShowTpsKeyboard,
     /// Opens the settings window on whichever pane the user left it on. Last
     /// on the pane (USER 2026-09-21): the one row that leaves the typing
@@ -65,8 +65,8 @@ impl ShortcutAction {
 
     /// The roster split into the blocks the settings pane draws under the
     /// composing rows (USER 2026-10-16): Romanization, the switches about a
-    /// romanization's candidates; Phonetic Symbols, the TPS switch and its
-    /// key panel; Other, the symbol picker, the Telex guide and the settings
+    /// romanization's candidates; Phonetic Symbols, the TPS switch; Other,
+    /// the symbol picker, the Telex guide, the mini keyboard and the settings
     /// window.
     /// Each block keeps `ALL`'s order. Written out so adding a case has to
     /// say where it goes. The Mac's Swift twin: `ShortcutAction.groups`.
@@ -76,10 +76,11 @@ impl ShortcutAction {
             Self::ToggleTranslateSwapped,
             Self::CycleCandidateDisplayMode,
         ],
-        &[Self::ToggleTps, Self::ShowTpsKeyboard],
+        &[Self::ToggleTps],
         &[
             Self::ShowSymbolPicker,
             Self::ShowTelexGuide,
+            Self::ShowTpsKeyboard,
             Self::OpenLastSettingsPane,
         ],
     ];
@@ -94,16 +95,15 @@ impl ShortcutAction {
     /// Whether the action does nothing under `mode`, writing no setting:
     /// under TPS a cell is the Hanji alone, so the Hanji / romanization swap
     /// and the display modes have nothing to switch, and there are no Telex
-    /// keys for the guide to show (roadmap § D3). The TPS key panel is the
-    /// mirror case: nothing to show outside TPS, whose glyphs it draws (D6).
+    /// keys for the guide to show (roadmap § D3).
     pub fn is_inert_under(self, mode: InputMode) -> bool {
         match self {
             Self::ToggleTranslateSwapped
             | Self::CycleCandidateDisplayMode
             | Self::ShowTelexGuide => mode == InputMode::Tps,
-            Self::ShowTpsKeyboard => mode != InputMode::Tps,
             Self::ToggleRomanization
             | Self::ToggleTps
+            | Self::ShowTpsKeyboard
             | Self::ShowSymbolPicker
             | Self::OpenLastSettingsPane => false,
         }
@@ -243,7 +243,7 @@ impl ShortcutAction {
     /// `P` for the TPS switch — Phonetic Symbols — is the Mac's ⌃⌘P
     /// (desktop TPS roadmap D5). Not Ctrl+Alt+T, GNOME's terminal chord.
     ///
-    /// `J` for the TPS key panel is the Mac's ⌃⌘J, the home-row key beside
+    /// `J` for the mini keyboard is the Mac's ⌃⌘J, the home-row key beside
     /// the TPS switch's hand. Not ⌃⌘K, the roadmap's first pick: Apple Notes
     /// binds it (maintainer 2026-10-04).
     ///
@@ -666,7 +666,7 @@ mod tests {
         // switch — the input script twice, romanization then TPS — then the
         // windows used while typing, the settings window last (USER
         // 2026-09-21). The Mac's roster gains Switch TPS in desktop TPS P4
-        // and the TPS key panel in P5.
+        // and the mini keyboard in P5.
         assert_eq!(
             ShortcutAction::ALL,
             [
@@ -1115,7 +1115,7 @@ mod tests {
     #[test]
     fn the_inert_actions_under_each_mode() {
         // Under TPS the display switches and the Telex guide (no romanization
-        // to switch, no Telex keys); under a romanization the TPS key panel.
+        // to switch, no Telex keys); under a romanization none.
         // The Swift twin asserts the same lists
         // (`testTheInertActions_underEachMode_matchTheCore`).
         let inert = |mode| -> Vec<ShortcutAction> {
@@ -1133,7 +1133,7 @@ mod tests {
             ]
         );
         for mode in [InputMode::Tl, InputMode::Poj] {
-            assert_eq!(inert(mode), [ShortcutAction::ShowTpsKeyboard], "{mode:?}");
+            assert_eq!(inert(mode), [], "{mode:?}");
         }
     }
 

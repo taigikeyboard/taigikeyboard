@@ -45,6 +45,8 @@ public:
     void endSession();
     void navigate(uint32_t direction);
     void click(uint32_t position);
+    void pressCap(uint32_t press);
+    void setFocused(bool isFocused);
     void menuActivate(const std::string &id);
 
 private:
@@ -105,11 +107,15 @@ private:
     void buildMenu();
     void refreshMenu(InputContext &ic);
     /* Clicks and page turns from the candidate window, which is not the
-     * framework's list. The watch lives as long as the engine. */
+     * framework's list, and clicks on the mini keyboard. The watch lives as
+     * long as the engine. */
     void watchPopup();
+    /* The caret moved: the mini keyboard goes to its screen. */
+    void watchCaret();
 
     Instance *instance_;
     std::unique_ptr<EventSourceIO> popup_watch_;
+    std::unique_ptr<HandlerTableEntry<EventHandler>> caret_watch_;
     ::TaigiRuntime *runtime_ = nullptr;
     FactoryFor<State> factory_;
     struct MenuRow {

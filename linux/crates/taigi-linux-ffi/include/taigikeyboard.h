@@ -127,6 +127,13 @@ TaigiReply *taigi_engine_navigate(TaigiEngine *engine, uint32_t direction);
 /* A click on the `position`-th cell of the current page: highlights, never
  * commits. */
 TaigiReply *taigi_engine_click(TaigiEngine *engine, uint32_t position);
+/* The keyboard focus came to this context, or this input method was switched to
+ * in it (true); it left, or another was switched to (false). The mini keyboard
+ * is up only between the two, and a client's reset is neither. */
+void taigi_engine_set_focused(TaigiEngine *engine, bool is_focused);
+/* A click on a cap of the mini keyboard (TAIGI_POPUP_PRESS's position). Set the
+ * field's flags first, as for a key. Types nothing into an unfocused engine. */
+TaigiReply *taigi_engine_press_cap(TaigiEngine *engine, uint32_t press);
 /* A menu row (taigi_menu_id) was activated for this context. */
 TaigiReply *taigi_engine_menu_activate(TaigiEngine *engine, const char *id);
 
@@ -139,10 +146,12 @@ int32_t taigi_reply_delete_offset(const TaigiReply *reply, size_t index);
 uint32_t taigi_reply_delete_count(const TaigiReply *reply, size_t index);
 
 /* What `taigi_popup_poll` reports. A click selects and never commits; a
- * page turn is the previous (position 0) or next (position 1) page. */
+ * page turn is the previous (position 0) or next (position 1) page. A press is
+ * a click on the mini keyboard; its position goes to taigi_engine_press_cap. */
 enum {
     TAIGI_POPUP_CLICK = 1,
-    TAIGI_POPUP_PAGE = 2
+    TAIGI_POPUP_PAGE = 2,
+    TAIGI_POPUP_PRESS = 3
 };
 
 /* Shows the candidate window for this lookup-table entry. `(x, y, w, h)` is
@@ -151,6 +160,10 @@ enum {
 void taigi_popup_show(TaigiEngine *engine, const TaigiReply *reply, size_t index, int32_t x,
                       int32_t y, int32_t w, int32_t h);
 void taigi_popup_hide(void);
+/* The focused field's caret, in screen pixels: a candidate window or mini
+ * keyboard that is up goes to it (the keyboard, to its screen). An all-zero
+ * rect is a field that has not reported one, and does nothing. */
+void taigi_popup_caret(int32_t x, int32_t y, int32_t w, int32_t h);
 /* The fd that becomes readable when the window reports a click or a page
  * turn. Valid for the process lifetime; do not close it. -1 if the pipe
  * could not be created. */

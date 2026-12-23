@@ -167,6 +167,10 @@ extension Taigi_DesktopShell_KeyEvent {
             "a named key with no raw value would reach the core as text",
         )
         self.init()
+        if key.isMiniKeyboardClick {
+            miniKeyboardText = key.characters ?? ""
+            return
+        }
         if let keyCode = key.keyCode {
             self.keyCode = UInt32(keyCode)
         }

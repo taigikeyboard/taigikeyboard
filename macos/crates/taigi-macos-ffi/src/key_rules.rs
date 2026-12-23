@@ -29,7 +29,7 @@ use crate::proto::{
     PressReply, PressRequest, RecorderAction, SettingsSnapshot, SwitchInputModeReply,
     SwitchInputModeRequest, SymbolPickerAction, SymbolPickerKeyRequest, SymbolPickerReply,
     SymbolPickerSymbolsReply, SymbolPickerSymbolsRequest, SymbolSwapReply, SymbolSwapRequest,
-    TpsKeyCap, TpsKeyboardRow, TpsKeyboardRowsReply,
+    TpsKeyCap, TpsKeyboardRow, TpsKeyboardRowsReply, TpsKeyboardRowsRequest,
 };
 use crate::runtime::{Refusal, DESKTOP_PLATFORM};
 use crate::session::navigation;
@@ -52,7 +52,7 @@ pub(crate) fn answer(
         }
         Request::SymbolPickerKey(key) => symbol_picker_key(key, snapshot).map(Reply::SymbolPicker),
         Request::SwitchInputMode(switch) => switch_input_mode(switch).map(Reply::SwitchInputMode),
-        Request::TpsKeyboardRows(_) => Ok(Reply::TpsKeyboardRows(tps_keyboard_rows_reply())),
+        Request::TpsKeyboardRows(rows) => tps_keyboard_rows_reply(rows).map(Reply::TpsKeyboardRows),
         Request::PassThroughSwap(swap) => {
             pass_through_swap(swap, snapshot).map(Reply::PassThroughSwap)
         }
@@ -269,25 +269,30 @@ fn recents_document(recent_symbols: &[String]) -> SettingsDocument {
     document
 }
 
-/// The core's TPS key panel rows as the proto carries them.
-fn tps_keyboard_rows_reply() -> TpsKeyboardRowsReply {
-    TpsKeyboardRowsReply {
-        rows: tps_keyboard_rows()
-            .into_iter()
+/// The core's mini keyboard rows as the proto carries them.
+fn tps_keyboard_rows_reply(
+    request: &TpsKeyboardRowsRequest,
+) -> Result<TpsKeyboardRowsReply, Refusal> {
+    let mode = InputMode::from_raw(&request.input_mode)
+        .ok_or(Refusal::Invalid("tps_keyboard_rows.input_mode"))?;
+    Ok(TpsKeyboardRowsReply {
+        rows: tps_keyboard_rows(mode)
+            .iter()
             .map(|row| TpsKeyboardRow {
                 indent: row.indent,
                 caps: row
                     .caps
-                    .into_iter()
+                    .iter()
                     .map(|cap| TpsKeyCap {
-                        label: cap.label.to_string(),
+                        label: cap.label.map(String::from).unwrap_or_default(),
                         glyph: cap.glyph.to_owned(),
                         shift_glyph: cap.shift_glyph.map(str::to_owned),
+                        is_top_half_shift: cap.is_top_half_shift,
                     })
                     .collect(),
             })
             .collect(),
-    }
+    })
 }
 
 /// The bindings the snapshot describes. A snapshot is required: the last
@@ -914,10 +919,29 @@ mod tests {
     #[test]
     fn the_tps_key_panel_rows_are_the_cores() {
         use crate::proto::{desktop_request, desktop_response};
-        let Some(Ok(desktop_response::Reply::TpsKeyboardRows(reply))) = answer(
-            &desktop_request::Request::TpsKeyboardRows(Default::default()),
-            None,
-        ) else {
+        let rows = |input_mode: &str| {
+            let request = TpsKeyboardRowsRequest {
+                input_mode: input_mode.to_owned(),
+            };
+            answer(&desktop_request::Request::TpsKeyboardRows(request), None)
+        };
+        assert_eq!(
+            rows(""),
+            Some(Err(Refusal::Invalid("tps_keyboard_rows.input_mode")))
+        );
+        let Some(Ok(desktop_response::Reply::TpsKeyboardRows(roman))) = rows("tl") else {
+            panic!("the rows are answered with no snapshot");
+        };
+        assert_eq!(
+            roman.rows[1].caps[0],
+            TpsKeyCap {
+                label: String::new(),
+                glyph: "q".to_owned(),
+                shift_glyph: Some("Q".to_owned()),
+                is_top_half_shift: false,
+            }
+        );
+        let Some(Ok(desktop_response::Reply::TpsKeyboardRows(reply))) = rows("tps") else {
             panic!("the rows are answered with no snapshot");
         };
         assert_eq!(reply.rows.len(), 4);
@@ -928,6 +952,7 @@ mod tests {
                 label: "1".to_owned(),
                 glyph: "ㄅ".to_owned(),
                 shift_glyph: Some("ㆠ".to_owned()),
+                is_top_half_shift: true,
             }
         );
         assert_eq!(reply.rows[1].caps[0].shift_glyph, None);

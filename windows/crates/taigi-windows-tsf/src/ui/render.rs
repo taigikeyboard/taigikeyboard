@@ -788,6 +788,17 @@ impl Surface {
         Ok(Self { target, brush })
     }
 
+    /// The same surface at another size and scale — cheaper than a new one for
+    /// a window being dragged to a size.
+    pub fn resize(&self, pixel_size: D2D_SIZE_U, dpi: f32) -> Result<()> {
+        // SAFETY: this surface's own target, outside a frame.
+        unsafe {
+            self.target.Resize(&pixel_size)?;
+            self.target.SetDpi(dpi, dpi);
+        }
+        Ok(())
+    }
+
     /// Runs `draw` between `BeginDraw` / `EndDraw`. `Err(true)` = the
     /// device was lost and the surface must be recreated.
     pub fn frame(

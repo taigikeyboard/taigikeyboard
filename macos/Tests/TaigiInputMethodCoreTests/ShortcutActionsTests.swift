@@ -62,7 +62,7 @@ final class ShortcutActionsTests: XCTestCase {
             labels(),
             [
                 "切換台羅/白話字", "切換方音符號", "切換漢字/羅馬字", "切換羅馬字顯示", "拍開符號選單", "拍開 Telex 說明",
-                "顯示方音符號小齒盤", "拍開設定選單",
+                "顯示小齒盤", "拍開設定選單",
             ],
         )
         XCTAssertEqual(
@@ -74,7 +74,7 @@ final class ShortcutActionsTests: XCTestCase {
                 "候補の表示を切り替え",
                 "記号メニューを開く",
                 "Telex の説明を開く",
-                "方音符号ミニキーボードを表示",
+                "ミニキーボードを表示",
                 "設定メニューを開く",
             ],
         )
@@ -195,7 +195,7 @@ final class ShortcutActionsTests: XCTestCase {
             [.toggleTranslateSwapped, .cycleCandidateDisplayMode, .showTelexGuide],
         )
         for mode in [InputMode.tl, .poj] {
-            XCTAssertEqual(ShortcutAction.allCases.filter { $0.isInert(under: mode) }, [.showTpsKeyboard], "\(mode)")
+            XCTAssertEqual(ShortcutAction.allCases.filter { $0.isInert(under: mode) }, [], "\(mode)")
         }
     }
 

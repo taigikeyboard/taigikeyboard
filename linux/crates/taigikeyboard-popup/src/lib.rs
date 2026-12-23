@@ -5,6 +5,8 @@
 
 #[cfg(feature = "text")]
 mod face;
+#[cfg(feature = "window")]
+pub mod keyboard;
 mod layout;
 pub mod paint;
 #[cfg(feature = "window")]
@@ -24,6 +26,7 @@ pub use paint::{
 #[cfg(feature = "window")]
 pub use portal::watch_appearance;
 pub use protocol::{
-    Caret, Cell, Chrome, Command, Event, ExpandableView, Notice, Show, SCREEN_MARGIN_PX,
+    Caret, Cell, Chrome, Command, Event, ExpandableView, KeyboardPanel, Notice, Show,
+    SCREEN_MARGIN_PX,
 };
 pub use system_color::{paint_chrome, SystemAppearance};
