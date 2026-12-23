@@ -2,7 +2,8 @@ import SwiftUI
 
 /// Custom GoodTaigi layout editor, worked like `LayoutEditorView`: the keyboard, the tapped key's flick
 /// slots in the bubble below it, then the tray, all by taps. The shortcut key is open from the start,
-/// so the bubble is never empty; a key with two sets of slots has a chip for each. Tap a slot and a second one, then the swap button to swap them; a slot and a tray key, then the swap button to assign it; a slot, then the trash to empty
+/// so the bubble is never empty; a key with two sets of slots has a chip for
+/// each, and one layer of a set shows at a time. Tap a slot and a second one, then the swap button to swap them; a slot and a tray key, then the swap button to assign it; a slot, then the trash to empty
 /// it. The undo button steps back one edit at a time. Nothing is stored until Save; Back discards
 /// the draft. An edit's Save opens `LayoutDetailsSheet` first.
 struct GoodTaigiEditorView: View {
@@ -17,19 +18,23 @@ struct GoodTaigiEditorView: View {
         case shortcut
     }
 
-    /// An edited draft and the bank it was edited in, so undo shows what it changed.
+    /// An edited draft and the bank and layer it was edited in, so undo shows what it changed.
     private struct Edit {
         let draft: GoodTaigiCustomLayout
         let bank: GoodTaigiSlotBank
+        let layer: Int
     }
 
     private static let marks = "-!?,.、：；…—「」『』（）《》〈〉～".map(String.init)
     private static let toneCodes = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "--", "␣"]
+    private static let layerTitles: [StringKey] = [.layoutGridFlick, .layoutGridHoldFlick]
     private static let commands = ["斷候選", "↻"]
     private static let maxTextLength = 32
 
     @State private var draft: GoodTaigiCustomLayout
     @State private var bank = GoodTaigiSlotBank.quick
+    @State private var layer = 0
+    /// A slot of the bank, counted over its layers.
     @State private var selected: Int?
     /// The slot tapped before `selected`, marked with it for the swap button.
     @State private var partner: Int?
@@ -53,9 +58,9 @@ struct GoodTaigiEditorView: View {
         banks = GoodTaigiSlotBank.allCases.filter { $0 != .ring || !hasToneRing }
     }
 
-    /// What the bubble, buttons and gaps (290) and a usable tray (160) need below the board. With less, the
+    /// What the bubble, buttons and gaps (350) and a usable tray (120) need below the board. With less, the
     /// board scrolls with the tray: a small or landscape screen, or the system keyboard up for the text field.
-    private static let fixedHeaderMinHeight: CGFloat = 450
+    private static let fixedHeaderMinHeight: CGFloat = 470
 
     var body: some View {
         GeometryReader { proxy in
@@ -124,16 +129,26 @@ struct GoodTaigiEditorView: View {
                 .frame(width: boardWidth, height: boardWidth / GalleryCardMetrics.previewAspectRatio)
                 .clipShape(RoundedRectangle(cornerRadius: AppStyle.previewCornerRadius))
 
-            VStack(spacing: 6) {
+            VStack(alignment: .leading, spacing: 8) {
                 LayoutEditorChips(
                     items: banks.filter { $0.key == bank.key },
                     selected: bank,
                     titleKey: \.titleKey,
                     // Seen on the bubble, which is white in light mode.
                     unselectedFill: LayoutKeyGrid.boardColor,
-                    onSelect: show,
+                    edgePadding: 0,
+                    onSelect: {
+                        if $0 != bank {
+                            show($0)
+                        }
+                    },
                 )
-                GoodTaigiSlotBoard(bank: bank, values: draft[bank], selected: selected, partner: partner, onTap: tap)
+                Text(lang.string(bank.noteKey))
+                    .font(.footnote)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                layerPicker
+                GoodTaigiSlotBoard(bank: bank, layer: layer, values: draft[bank], selected: selected, partner: partner, onTap: tap)
             }
             .calloutBubble { proxy in
                 let column = CGFloat(bank.key % GoodTaigiEditorBoard.columns) + 0.5
@@ -150,14 +165,20 @@ struct GoodTaigiEditorView: View {
         }
     }
 
+    /// The layers by the gesture that reaches them. The shortcut wheel has the first alone, so the control
+    /// stays in place, disabled.
+    private var layerPicker: some View {
+        Picker(selection: Binding(get: { layer }, set: { show(bank, layer: $0) })) {
+            ForEach(Self.layerTitles.indices, id: \.self) { Text(lang.string(Self.layerTitles[$0])).tag($0) }
+        } label: {
+            EmptyView()
+        }
+        .pickerStyle(.segmented)
+        .disabled(bank.layers == 1)
+    }
+
     private var tray: some View {
         VStack(spacing: 28) {
-            if bank.layers > 1 {
-                Text(lang.string(.layoutGridBank))
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            }
             if bank.isTone {
                 LayoutTraySection(title: lang.string(.layoutTrayTones)) {
                     LayoutTrayGrid {
@@ -187,10 +208,10 @@ struct GoodTaigiEditorView: View {
                 }
             }
             LayoutTraySection(title: lang.string(.layoutGridReset)) {
-                LayoutTrayGrid(minimumWidth: 88) {
+                LayoutTrayGrid(minimumWidth: 150) {
                     if bank.layers > 1 {
                         ForEach(0 ..< bank.layers, id: \.self) { layer in
-                            LayoutTrayButton(action: { reset(layer: layer) }) { Text(verbatim: "↺ \(layer + 1)") }
+                            LayoutTrayButton(action: { reset(layer: layer) }) { Text(verbatim: "↺ \(lang.string(Self.layerTitles[layer]))").lineLimit(1).minimumScaleFactor(0.6) }
                         }
                     }
                     LayoutTrayButton(action: { edit { $0[bank] = bank.defaults } }) { Text(verbatim: "↺") }
@@ -248,8 +269,9 @@ struct GoodTaigiEditorView: View {
         show(first)
     }
 
-    private func show(_ bank: GoodTaigiSlotBank) {
+    private func show(_ bank: GoodTaigiSlotBank, layer: Int = 0) {
         self.bank = bank
+        self.layer = layer
         clearMarks()
     }
 
@@ -304,6 +326,7 @@ struct GoodTaigiEditorView: View {
 
     private func reset(layer: Int) {
         let slots = layer * GoodTaigiSlotBank.layerSlots ..< (layer + 1) * GoodTaigiSlotBank.layerSlots
+        self.layer = layer
         edit { $0[bank].replaceSubrange(slots, with: bank.defaults[slots]) }
     }
 
@@ -311,7 +334,7 @@ struct GoodTaigiEditorView: View {
         var next = draft
         change(&next)
         if next != draft {
-            history.append(Edit(draft: draft, bank: bank))
+            history.append(Edit(draft: draft, bank: bank, layer: layer))
             draft = next
         }
         clearMarks()
@@ -320,7 +343,7 @@ struct GoodTaigiEditorView: View {
     private func undo() {
         guard let previous = history.popLast() else { return }
         draft = previous.draft
-        show(previous.bank)
+        show(previous.bank, layer: previous.layer)
     }
 
     /// Names the draft from the sheet (blank → "New Layout") and sets its use, saves and applies it,

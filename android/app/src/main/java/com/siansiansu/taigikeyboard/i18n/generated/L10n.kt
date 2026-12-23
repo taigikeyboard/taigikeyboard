@@ -394,8 +394,20 @@ object L10n {
         @Composable get() = stringRes(StringKey.LAYOUT_GRID_TRIPLES)
     val layoutGridNg: String
         @Composable get() = stringRes(StringKey.LAYOUT_GRID_NG)
-    val layoutGridBank: String
-        @Composable get() = stringRes(StringKey.LAYOUT_GRID_BANK)
+    val layoutGridFlick: String
+        @Composable get() = stringRes(StringKey.LAYOUT_GRID_FLICK)
+    val layoutGridHoldFlick: String
+        @Composable get() = stringRes(StringKey.LAYOUT_GRID_HOLD_FLICK)
+    val layoutGridOpenNote: String
+        @Composable get() = stringRes(StringKey.LAYOUT_GRID_OPEN_NOTE)
+    val layoutGridStoppedNote: String
+        @Composable get() = stringRes(StringKey.LAYOUT_GRID_STOPPED_NOTE)
+    val layoutGridQuickNote: String
+        @Composable get() = stringRes(StringKey.LAYOUT_GRID_QUICK_NOTE)
+    val layoutGridRingNote: String
+        @Composable get() = stringRes(StringKey.LAYOUT_GRID_RING_NOTE)
+    val layoutGridMarksNote: String
+        @Composable get() = stringRes(StringKey.LAYOUT_GRID_MARKS_NOTE)
     val layoutGridQuick: String
         @Composable get() = stringRes(StringKey.LAYOUT_GRID_QUICK)
     val layoutRomanizationKeyboard: String

@@ -34,6 +34,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -52,19 +53,23 @@ import androidx.compose.ui.unit.min
 import com.siansiansu.taigikeyboard.i18n.LocalStringResolver
 import com.siansiansu.taigikeyboard.i18n.generated.L10n
 import com.siansiansu.taigikeyboard.i18n.generated.StringKey
+import com.siansiansu.taigikeyboard.i18n.stringRes
 import com.siansiansu.taigikeyboard.ime.text.keyboard.GridSettings
 import com.siansiansu.taigikeyboard.ime.text.layout.GoodTaigiCustomLayout
 import com.siansiansu.taigikeyboard.ime.text.layout.GoodTaigiSlotBank
 import com.siansiansu.taigikeyboard.ime.text.layout.LayoutUse
 import com.siansiansu.taigikeyboard.ime.text.layout.layoutBoardColor
 import com.siansiansu.taigikeyboard.ime.text.layout.layoutKeyColor
+import com.siansiansu.taigikeyboard.ime.text.layout.layoutKeyTextColor
 import com.siansiansu.taigikeyboard.ui.components.GALLERY_PREVIEW_ASPECT
 import com.siansiansu.taigikeyboard.ui.components.NameDialog
+import com.siansiansu.taigikeyboard.ui.components.SegmentedChoiceRow
 import java.util.Collections
 
 // Custom GoodTaigi layout editor, worked like LayoutEditorScreen: the keyboard, the tapped key's flick slots in
 // the bubble below it, then the tray, all by taps. The shortcut key is open from the start, so the bubble is
-// never empty; a key with two sets of slots has a chip for each. Tap a slot and a second one, then the swap
+// never empty; a key with two sets of slots has a chip for each, and one layer
+// of a set shows at a time. Tap a slot and a second one, then the swap
 // button to swap them; a slot and a tray key, then the swap button to assign it; a slot, then the trash to
 // empty it. The undo button steps back one edit at a time. Nothing is stored until Save; Back discards the
 // draft. An edit's Save opens the name dialog first. Mirrors iOS GoodTaigiEditorView.
@@ -96,13 +101,15 @@ internal fun GoodTaigiEditorScreen(
 ) {
     var draft by rememberSaveable(saver = DRAFT_SAVER) { mutableStateOf(initial) }
     var bank by rememberSaveable { mutableStateOf(GoodTaigiSlotBank.QUICK) }
+    var layer by rememberSaveable { mutableIntStateOf(0) }
+    // A slot of the bank, counted over its layers.
     var selected by remember { mutableStateOf<Int?>(null) }
     // The slot tapped before [selected], marked with it for the swap button.
     var partner by remember { mutableStateOf<Int?>(null) }
     var marked by remember { mutableStateOf<GoodTaigiSpare?>(null) }
     var input by rememberSaveable { mutableStateOf("") }
-    // The draft before each edit and the bank it was edited in, oldest first, so undo shows what it changed.
-    val history = remember { mutableStateListOf<Pair<GoodTaigiCustomLayout, GoodTaigiSlotBank>>() }
+    // The state before each edit, oldest first.
+    val history = remember { mutableStateListOf<GoodTaigiEdit>() }
     var showNameDialog by rememberSaveable { mutableStateOf(false) }
     var pendingUse by rememberSaveable { mutableStateOf(LayoutUse.UNIVERSAL) }
     val view = LocalView.current
@@ -118,8 +125,12 @@ internal fun GoodTaigiEditorScreen(
         marked = null
     }
 
-    fun show(next: GoodTaigiSlotBank) {
+    fun show(
+        next: GoodTaigiSlotBank,
+        nextLayer: Int = 0,
+    ) {
         bank = next
+        layer = nextLayer
         clearMarks()
     }
 
@@ -128,13 +139,13 @@ internal fun GoodTaigiEditorScreen(
 
     // Opens the first bank of [key]; the open key stays as it is.
     fun open(key: Int) {
-        if (key != bank.key) banks.firstOrNull { it.key == key }?.let(::show)
+        if (key != bank.key) banks.firstOrNull { it.key == key }?.let { show(it) }
     }
 
     fun edit(change: (MutableList<String>) -> Unit) {
         val next = draft.with(bank, values().toMutableList().also(change), GridSettings.defaultSlots(bank))
         if (next != draft) {
-            history.add(draft to bank)
+            history.add(GoodTaigiEdit(draft, bank, layer))
             draft = next
             view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
         }
@@ -142,9 +153,9 @@ internal fun GoodTaigiEditorScreen(
     }
 
     fun undo() {
-        val (previous, previousBank) = history.removeLastOrNull() ?: return
-        draft = previous
-        show(previousBank)
+        val previous = history.removeLastOrNull() ?: return
+        draft = previous.draft
+        show(previous.bank, previous.layer)
     }
 
     // A tap never edits. A second slot marks the pair for the swap button, and a tap after a pair starts over;
@@ -197,9 +208,10 @@ internal fun GoodTaigiEditorScreen(
         }
     }
 
-    fun reset(layer: Int?) {
+    fun reset(only: Int?) {
+        if (only != null) layer = only
         val defaults = GridSettings.defaultSlots(bank)
-        edit { values -> values.indices.forEach { if (layer == null || it / GoodTaigiSlotBank.LAYER_SLOTS == layer) values[it] = defaults[it] } }
+        edit { values -> values.indices.forEach { if (only == null || it / GoodTaigiSlotBank.LAYER_SLOTS == only) values[it] = defaults[it] } }
     }
 
     val nothingDimmed = { _: String -> false }
@@ -237,10 +249,11 @@ internal fun GoodTaigiEditorScreen(
         ) {
             // As in LayoutEditorScreen. Measured without the system keyboard, so the board keeps its size.
             val boardWidth = min(maxWidth - LAYOUT_EDITOR_PADDING * 2, maxHeight * 0.5f * GALLERY_PREVIEW_ASPECT)
-            // Below the board the bubble, buttons and gaps (290) and a usable tray (160) need this much. With less,
+            // Below the board the bubble, buttons and gaps (375) and some tray (95) need this much. With less,
             // the board scrolls with the tray: a small or landscape screen, or the system keyboard up.
-            val scrollsWhole = maxHeight - boardWidth / GALLERY_PREVIEW_ASPECT < 450.dp || WindowInsets.isImeVisible
+            val scrollsWhole = maxHeight - boardWidth / GALLERY_PREVIEW_ASPECT < 470.dp || WindowInsets.isImeVisible
             val slots = values()
+            val layerTitles = listOf(L10n.layoutGridFlick, L10n.layoutGridHoldFlick)
             val header: @Composable () -> Unit = {
                 Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(16.dp), Alignment.CenterHorizontally) {
                     val mode = draft.use.cardMode(inputMode)
@@ -262,16 +275,32 @@ internal fun GoodTaigiEditorScreen(
                                 val column = bank.key % GOOD_TAIGI_COLUMNS + 0.5f
                                 size.width / 2 + boardWidth.toPx() * (column / GOOD_TAIGI_COLUMNS - 0.5f)
                             },
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         LayoutEditorChips(
                             items = banks.filter { it.key == bank.key }.map { it to it.titleKey },
                             selected = bank,
-                            onSelect = ::show,
+                            onSelect = { if (it != bank) show(it) },
                             // Seen on the bubble, which is white in light mode.
                             unselectedColor = layoutBoardColor(isSystemInDarkTheme()),
+                            edgePadding = 0.dp,
                         )
-                        GoodTaigiSlotBoard(bank = bank, values = slots, selected = selected, partner = partner, onTap = ::tap)
+                        Text(
+                            stringRes(bank.noteKey),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = layoutKeyTextColor(isSystemInDarkTheme()),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        // The layers by the gesture that reaches them. The shortcut wheel has the first alone, so the
+                        // control stays in place, disabled.
+                        SegmentedChoiceRow(
+                            labels = layerTitles,
+                            selectedIndex = layer,
+                            onSelect = { if (it != layer) show(bank, it) },
+                            enabled = bank.layers > 1,
+                        )
+                        GoodTaigiSlotBoard(bank = bank, layer = layer, values = slots, selected = selected, partner = partner, onTap = ::tap)
                     }
 
                     LayoutEditorActions(
@@ -297,9 +326,6 @@ internal fun GoodTaigiEditorScreen(
                         Modifier.padding(horizontal = LAYOUT_EDITOR_PADDING, vertical = 8.dp),
                         verticalArrangement = Arrangement.spacedBy(28.dp),
                     ) {
-                        if (bank.layers > 1) {
-                            Text(L10n.layoutGridBank, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
                         val markedValue = (marked as? GoodTaigiSpare.Value)?.value
 
                         if (bank.isTone) {
@@ -348,13 +374,14 @@ internal fun GoodTaigiEditorScreen(
                         }
                         LayoutTraySection(L10n.layoutGridReset) {
                             // One per layer, then the whole bank.
-                            val layers = if (bank.layers > 1) List(bank.layers) { "↺ ${it + 1}" } else emptyList()
+                            val layers = if (bank.layers > 1) layerTitles.map { "↺ $it" } else emptyList()
                             LayoutSpareGrid(
                                 layers + "↺",
                                 onTap = { label -> reset(layers.indexOf(label).takeIf { it >= 0 }) },
                                 isDimmed = nothingDimmed,
                                 marked = null,
-                                minChipWidth = WIDE_CHIP_WIDTH,
+                                // One column on a phone: the gesture names are long in the romanizations and Japanese.
+                                minChipWidth = 200.dp,
                             )
                         }
                     }
@@ -379,6 +406,13 @@ internal fun GoodTaigiEditorScreen(
         }
     }
 }
+
+/** An edited draft and the bank and layer it was edited in, so undo shows what it changed. */
+private class GoodTaigiEdit(
+    val draft: GoodTaigiCustomLayout,
+    val bank: GoodTaigiSlotBank,
+    val layer: Int,
+)
 
 /** The tray key that carries the typed [text]; inert while there is none. */
 @Composable

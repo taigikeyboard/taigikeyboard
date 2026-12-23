@@ -183,8 +183,8 @@
     <string name="i18n_keyboard_splitKeyboard">Split</string>
     <string name="i18n_layout_gridDigits">Digit flicks</string>
     <string name="i18n_layout_gridWheel">Hint wheel</string>
-    <string name="i18n_layout_gridOpen">Tones · open</string>
-    <string name="i18n_layout_gridStopped">Tones · checked</string>
+    <string name="i18n_layout_gridOpen">Tones 1 2 3 5 7</string>
+    <string name="i18n_layout_gridStopped">Tones 4 8 (p t k h)</string>
     <string name="i18n_layout_gridRing">Shortcut wheel</string>
     <string name="i18n_layout_gridToneRing">Tone wheel</string>
     <string name="i18n_layout_gridDot">POJ neutral dot</string>
@@ -198,7 +198,13 @@
     <string name="i18n_layout_gridTriangle">Triangle flick</string>
     <string name="i18n_layout_gridTriples">Flick from e</string>
     <string name="i18n_layout_gridNg">Direct ng final</string>
-    <string name="i18n_layout_gridBank">Left column for the first layer, right for the second. Hold before flicking or double-tap for the second layer.</string>
+    <string name="i18n_layout_gridFlick">Flick</string>
+    <string name="i18n_layout_gridHoldFlick">Hold, then flick</string>
+    <string name="i18n_layout_gridOpenNote">Used after ka, kam, kang</string>
+    <string name="i18n_layout_gridStoppedNote">Used after kah, kap, kat, kak</string>
+    <string name="i18n_layout_gridQuickNote">Common words</string>
+    <string name="i18n_layout_gridRingNote">Flick a shortcut, then turn left</string>
+    <string name="i18n_layout_gridMarksNote">Punctuation marks</string>
     <string name="i18n_layout_gridQuick">Shortcuts</string>
     <string name="i18n_layout_romanizationKeyboard">Romanization Keyboards</string>
     <string name="i18n_layout_customLayoutsSection">Custom Layouts</string>

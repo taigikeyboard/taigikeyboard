@@ -50,12 +50,13 @@ internal fun <T> LayoutEditorChips(
     selected: T,
     onSelect: (T) -> Unit,
     unselectedColor: Color = MaterialTheme.colorScheme.surface,
+    edgePadding: Dp = LAYOUT_EDITOR_PADDING,
 ) {
     Row(
         modifier =
             Modifier
                 .horizontalScroll(rememberScrollState())
-                .padding(horizontal = LAYOUT_EDITOR_PADDING),
+                .padding(horizontal = edgePadding),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         items.forEach { (item, labelKey) ->

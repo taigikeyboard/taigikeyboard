@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.TextAutoSize
@@ -36,12 +35,13 @@ import com.siansiansu.taigikeyboard.ime.text.layout.dashedOutline
 import com.siansiansu.taigikeyboard.ime.text.layout.layoutKeyTextColor
 import com.siansiansu.taigikeyboard.ui.theme.AppStyle
 
-// The slots of one flick-slot bank, drawn like those of LayoutCalloutStrip for the selected key's bubble: each
-// layer is a 3 x 3 block with the tap in the middle and each flick where the finger goes, first layer left,
-// second right. An empty slot is a dashed outline. The editor decides what a tap does. Mirrors iOS GoodTaigiSlotBoard.
+// One layer of a flick-slot bank, drawn like the slots of LayoutCalloutStrip for the selected key's bubble: a
+// 3 x 3 block with the tap in the middle and each flick where the finger goes. An empty slot is a dashed outline
+// with a plus. The editor decides what a tap does. Mirrors iOS GoodTaigiSlotBoard.
 @Composable
 internal fun GoodTaigiSlotBoard(
     bank: GoodTaigiSlotBank,
+    layer: Int,
     values: List<String>,
     selected: Int?,
     /** A second slot drawn selected, marked to swap with [selected]. */
@@ -49,31 +49,19 @@ internal fun GoodTaigiSlotBoard(
     onTap: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Row(
-        modifier
-            .fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
-    ) {
-        repeat(bank.layers) { layer ->
-            Column(
-                // One layer keeps the block size two have.
-                Modifier.weight(1f, fill = false).widthIn(max = 260.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                SLOT_ROWS.forEach { row ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        row.forEach { direction ->
-                            val index = layer * GoodTaigiSlotBank.LAYER_SLOTS + direction
-                            Slot(
-                                bank = bank,
-                                index = index,
-                                value = values.getOrElse(index) { "" },
-                                isSelected = index == selected || index == partner,
-                                onTap = onTap,
-                                modifier = Modifier.weight(1f),
-                            )
-                        }
-                    }
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        SLOT_ROWS.forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                row.forEach { direction ->
+                    val index = layer * GoodTaigiSlotBank.LAYER_SLOTS + direction
+                    Slot(
+                        bank = bank,
+                        index = index,
+                        value = values.getOrElse(index) { "" },
+                        isSelected = index == selected || index == partner,
+                        onTap = onTap,
+                        modifier = Modifier.weight(1f),
+                    )
                 }
             }
         }
@@ -95,8 +83,8 @@ private fun Slot(
     val isEmpty = value.isEmpty() && isEditable
     val label = bank.label(value)
     val spokenValue = label.ifEmpty { L10n.settingsSyllableSeparatorNone }
-    // Layer, direction, then what the slot types.
-    val description = "${index / GoodTaigiSlotBank.LAYER_SLOTS + 1} ${SLOT_ARROWS[index % GoodTaigiSlotBank.LAYER_SLOTS]} $spokenValue"
+    // Direction, then what the slot types.
+    val description = "${SLOT_ARROWS[index % GoodTaigiSlotBank.LAYER_SLOTS]} $spokenValue"
     Box(
         modifier
             .height(44.dp)
@@ -119,8 +107,22 @@ private fun Slot(
         contentAlignment = Alignment.Center,
     ) {
         BasicText(
-            text = if (isEditable) label else SLOT_ARROWS[0],
-            style = TextStyle(color = if (isSelected) Color.White else layoutKeyTextColor(isDark)),
+            text = if (isEmpty) {
+                "＋"
+            } else if (isEditable) {
+                label
+            } else {
+                SLOT_ARROWS[0]
+            },
+            style = TextStyle(
+                color = if (isSelected) {
+                    Color.White
+                } else if (isEmpty) {
+                    AppStyle.secondaryLabel(isDark)
+                } else {
+                    layoutKeyTextColor(isDark)
+                },
+            ),
             maxLines = 1,
             autoSize = TextAutoSize.StepBased(minFontSize = 9.sp, maxFontSize = 18.sp),
         )

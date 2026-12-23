@@ -10,6 +10,7 @@ struct LayoutEditorChips<Item: Hashable>: View {
     let selected: Item
     let titleKey: (Item) -> StringKey
     var unselectedFill = Color(.secondarySystemGroupedBackground)
+    var edgePadding = AppStyle.horizontalPadding
     let onSelect: (Item) -> Void
 
     var body: some View {
@@ -31,7 +32,7 @@ struct LayoutEditorChips<Item: Hashable>: View {
                     .accessibilityAddTraits(isSelected ? .isSelected : [])
                 }
             }
-            .padding(.horizontal, AppStyle.horizontalPadding)
+            .padding(.horizontal, edgePadding)
         }
     }
 }

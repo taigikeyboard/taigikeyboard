@@ -3295,24 +3295,6 @@
         }
       }
     },
-    "i18n_layout_gridBank": {
-      "comment": "GoodTaigi keyboard preferences in the app.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Left column for the first layer, right for the second. Hold before flicking or double-tap for the second layer."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "左は一段目、右は二段目です。長押ししてからフリックするか、ダブルタップで二段目を選びます。"
-          }
-        }
-      }
-    },
     "i18n_layout_gridCustom": {
       "comment": "GoodTaigi keyboard preferences in the app.",
       "extractionState": "manual",
@@ -3385,6 +3367,24 @@
         }
       }
     },
+    "i18n_layout_gridFlick": {
+      "comment": "GoodTaigi layout editor: the slots reached by flicking at once.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Flick"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "フリック"
+          }
+        }
+      }
+    },
     "i18n_layout_gridHints": {
       "comment": "GoodTaigi keyboard preferences in the app.",
       "extractionState": "manual",
@@ -3399,6 +3399,24 @@
           "stringUnit": {
             "state": "translated",
             "value": "ヒント"
+          }
+        }
+      }
+    },
+    "i18n_layout_gridHoldFlick": {
+      "comment": "GoodTaigi layout editor: the slots reached by holding the key, then flicking.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hold, then flick"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "長押ししてフリック"
           }
         }
       }
@@ -3439,6 +3457,24 @@
         }
       }
     },
+    "i18n_layout_gridMarksNote": {
+      "comment": "GoodTaigi layout editor: what the punctuation slots are for.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Punctuation marks"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "句読点と記号"
+          }
+        }
+      }
+    },
     "i18n_layout_gridNg": {
       "comment": "GoodTaigi keyboard preferences in the app.",
       "extractionState": "manual",
@@ -3458,19 +3494,37 @@
       }
     },
     "i18n_layout_gridOpen": {
-      "comment": "GoodTaigi keyboard preferences in the app.",
+      "comment": "GoodTaigi layout editor: the tone flicks for one kind of syllable ending, named by the tones it can have.",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tones · open"
+            "value": "Tones 1 2 3 5 7"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "声調・平上去声"
+            "value": "1 2 3 5 7 声"
+          }
+        }
+      }
+    },
+    "i18n_layout_gridOpenNote": {
+      "comment": "GoodTaigi layout editor: when the tones 1 2 3 5 7 slots apply.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Used after ka, kam, kang"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ka、kam、kang の後に使います"
           }
         }
       }
@@ -3489,6 +3543,24 @@
           "stringUnit": {
             "state": "translated",
             "value": "ショートカット"
+          }
+        }
+      }
+    },
+    "i18n_layout_gridQuickNote": {
+      "comment": "GoodTaigi layout editor: what the shortcut slots are for.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Common words"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "よく使う語"
           }
         }
       }
@@ -3529,20 +3601,56 @@
         }
       }
     },
-    "i18n_layout_gridStopped": {
-      "comment": "GoodTaigi keyboard preferences in the app.",
+    "i18n_layout_gridRingNote": {
+      "comment": "GoodTaigi layout editor: how to reach the shortcut wheel.",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tones · checked"
+            "value": "Flick a shortcut, then turn left"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "声調・入声"
+            "value": "ショートカットの後、左へ曲げます"
+          }
+        }
+      }
+    },
+    "i18n_layout_gridStopped": {
+      "comment": "GoodTaigi layout editor: the tone flicks for one kind of syllable ending, named by the tones it can have.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tones 4 8 (p t k h)"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "4 8 声 (-p -t -k -h)"
+          }
+        }
+      }
+    },
+    "i18n_layout_gridStoppedNote": {
+      "comment": "GoodTaigi layout editor: when the tones 4 8 slots apply.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Used after kah, kap, kat, kak"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "kah、kap、kat、kak の後に使います"
           }
         }
       }

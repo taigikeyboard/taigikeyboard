@@ -12,14 +12,14 @@
       "values": {"hanji": "提示箍仔", "tailo": "Thê-sī khoo-á", "poj": "Thê-sī kho͘-á", "en": "Hint wheel", "ja": "ヒントリング"}
     },
     "gridOpen": {
-      "comment": "GoodTaigi keyboard preferences in the app.",
+      "comment": "GoodTaigi layout editor: the tone flicks for one kind of syllable ending, named by the tones it can have.",
       "scope": { "platforms": ["android", "ios"], "surfaces": ["host", "extension"] },
-      "values": {"hanji": "聲調齒・一般", "tailo": "Siann-tiāu khí · it-puann", "poj": "Siaⁿ-tiāu khí · it-poaⁿ", "en": "Tones · open", "ja": "声調・平上去声"}
+      "values": {"hanji": "1 2 3 5 7 調", "tailo": "1 2 3 5 7 tiāu", "poj": "1 2 3 5 7 tiāu", "en": "Tones 1 2 3 5 7", "ja": "1 2 3 5 7 声"}
     },
     "gridStopped": {
-      "comment": "GoodTaigi keyboard preferences in the app.",
+      "comment": "GoodTaigi layout editor: the tone flicks for one kind of syllable ending, named by the tones it can have.",
       "scope": { "platforms": ["android", "ios"], "surfaces": ["host", "extension"] },
-      "values": {"hanji": "聲調齒・入聲", "tailo": "Siann-tiāu khí · ji̍p-siann", "poj": "Siaⁿ-tiāu khí · ji̍p-siaⁿ", "en": "Tones · checked", "ja": "声調・入声"}
+      "values": {"hanji": "4 8 調 (-p -t -k -h)", "tailo": "4 8 tiāu (-p -t -k -h)", "poj": "4 8 tiāu (-p -t -k -h)", "en": "Tones 4 8 (p t k h)", "ja": "4 8 声 (-p -t -k -h)"}
     },
     "gridRing": {
       "comment": "GoodTaigi keyboard preferences in the app.",
@@ -86,10 +86,40 @@
       "scope": { "platforms": ["android", "ios"], "surfaces": ["host", "extension"] },
       "values": {"hanji": "ng 韻尾直掰", "tailo": "ng ūn-bué ti̍t pue", "poj": "ng ūn-bé ti̍t poe", "en": "Direct ng final", "ja": "韻尾 ng を直接入力"}
     },
-    "gridBank": {
-      "comment": "GoodTaigi keyboard preferences in the app.",
+    "gridFlick": {
+      "comment": "GoodTaigi layout editor: the slots reached by flicking at once.",
       "scope": { "platforms": ["android", "ios"], "surfaces": ["host", "extension"] },
-      "values": {"hanji": "倒爿是頭一層，正爿是第二層。欲用第二層，揤牢才掰，抑是緊揤兩改。", "tailo": "Tò-pîng sī thâu tsi̍t tsân, tsiànn-pîng sī tē-jī tsân. Jih tiâu tsiah pue, ia̍h-sī kín jih nn̄g kái.", "poj": "Tò-pêng sī thâu chi̍t chân, chiàⁿ-pêng sī tē-jī chân. Ji̍h tiâu chiah poe, ia̍h-sī kín ji̍h nn̄g kái.", "en": "Left column for the first layer, right for the second. Hold before flicking or double-tap for the second layer.", "ja": "左は一段目、右は二段目です。長押ししてからフリックするか、ダブルタップで二段目を選びます。"}
+      "values": {"hanji": "直接掰", "tailo": "Ti̍t-tsiap pue", "poj": "Ti̍t-chiap poe", "en": "Flick", "ja": "フリック"}
+    },
+    "gridHoldFlick": {
+      "comment": "GoodTaigi layout editor: the slots reached by holding the key, then flicking.",
+      "scope": { "platforms": ["android", "ios"], "surfaces": ["host", "extension"] },
+      "values": {"hanji": "揤牢才掰", "tailo": "Ji̍h tiâu tsiah pue", "poj": "Ji̍h tiâu chiah poe", "en": "Hold, then flick", "ja": "長押ししてフリック"}
+    },
+    "gridOpenNote": {
+      "comment": "GoodTaigi layout editor: when the tones 1 2 3 5 7 slots apply.",
+      "scope": { "platforms": ["android", "ios"], "surfaces": ["host", "extension"] },
+      "values": {"hanji": "拍 ka、kam、kang 了後用這組", "tailo": "Phah ka, kam, kang liáu-āu iōng tsit tsoo", "poj": "Phah ka, kam, kang liáu-āu iōng chit cho͘", "en": "Used after ka, kam, kang", "ja": "ka、kam、kang の後に使います"}
+    },
+    "gridStoppedNote": {
+      "comment": "GoodTaigi layout editor: when the tones 4 8 slots apply.",
+      "scope": { "platforms": ["android", "ios"], "surfaces": ["host", "extension"] },
+      "values": {"hanji": "拍 kah、kap、kat、kak 了後用這組", "tailo": "Phah kah, kap, kat, kak liáu-āu iōng tsit tsoo", "poj": "Phah kah, kap, kat, kak liáu-āu iōng chit cho͘", "en": "Used after kah, kap, kat, kak", "ja": "kah、kap、kat、kak の後に使います"}
+    },
+    "gridQuickNote": {
+      "comment": "GoodTaigi layout editor: what the shortcut slots are for.",
+      "scope": { "platforms": ["android", "ios"], "surfaces": ["host", "extension"] },
+      "values": {"hanji": "常用的詞", "tailo": "Siông-iōng ê sû", "poj": "Siông-iōng ê sû", "en": "Common words", "ja": "よく使う語"}
+    },
+    "gridRingNote": {
+      "comment": "GoodTaigi layout editor: how to reach the shortcut wheel.",
+      "scope": { "platforms": ["android", "ios"], "surfaces": ["host", "extension"] },
+      "values": {"hanji": "掰緊齒了後，閣掰倒爿", "tailo": "Pue kín-khí liáu-āu, koh pue tò-pîng", "poj": "Poe kín-khí liáu-āu, koh poe tò-pêng", "en": "Flick a shortcut, then turn left", "ja": "ショートカットの後、左へ曲げます"}
+    },
+    "gridMarksNote": {
+      "comment": "GoodTaigi layout editor: what the punctuation slots are for.",
+      "scope": { "platforms": ["android", "ios"], "surfaces": ["host", "extension"] },
+      "values": {"hanji": "標點符號", "tailo": "Phiau-tiám hû-hō", "poj": "Phiau-tiám hû-hō", "en": "Punctuation marks", "ja": "句読点と記号"}
     },
     "gridQuick": {
       "comment": "GoodTaigi keyboard preferences in the app.",
