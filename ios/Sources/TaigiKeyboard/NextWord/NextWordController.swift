@@ -241,6 +241,9 @@ final class NextWordController {
                     syllableSeparator: settings.syllableSeparator,
                     isKhinsiannInHanjiEnabled: settings.isKhinsiannInHanjiEnabled,
                     isHanLoMixedEnabled: settings.isHanLoMixedEnabled,
+                    isAutoSpaceEnabled: settings.isAutoSpaceEnabled,
+                    isHanLoAutoSpaceEnabled: settings.isHanLoAutoSpaceEnabled,
+                    isHanLoInWordHyphenEnabled: settings.isHanLoInWordHyphenEnabled,
                     generation: envelope,
                 )
             }.value

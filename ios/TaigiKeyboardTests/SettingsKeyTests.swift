@@ -126,6 +126,9 @@ final class SettingsKeyTests: XCTestCase {
         XCTAssertTrue(settings.isNasalMarkerUppercaseEnabled, "ⁿ大本字 ships ON")
         XCTAssertFalse(settings.isKhinsiannInHanjiEnabled)
         XCTAssertFalse(settings.isHanLoMixedEnabled, "Hàn-Lô lām ships OFF")
+        XCTAssertFalse(settings.isAutoSpaceEnabled)
+        XCTAssertFalse(settings.isHanLoAutoSpaceEnabled)
+        XCTAssertFalse(settings.isHanLoInWordHyphenEnabled)
     }
 
     /// The retired No Hyphens switch: a stored `true` becomes `.noSeparator`, a stored separator
@@ -245,6 +248,8 @@ final class SettingsKeyTests: XCTestCase {
         settings.storedIsHanjiFirst = true
         settings.storedIsOutputBothScripts = true
         settings.isAutoSpaceEnabled = true
+        settings.isHanLoAutoSpaceEnabled = true
+        settings.isHanLoInWordHyphenEnabled = true
         settings.isMoeDictEnabled = false
         settings.isNewwordDictEnabled = false
         settings.isKunggeDictEnabled = false
@@ -290,6 +295,8 @@ final class SettingsKeyTests: XCTestCase {
         XCTAssertTrue(settings.isHanjiFirst, "reset lands on the hanji-first default")
         XCTAssertFalse(settings.isOutputBothScripts)
         XCTAssertFalse(settings.isAutoSpaceEnabled)
+        XCTAssertFalse(settings.isHanLoAutoSpaceEnabled)
+        XCTAssertFalse(settings.isHanLoInWordHyphenEnabled)
         XCTAssertFalse(settings.isLiteralRomanCandidateEnabled)
         XCTAssertFalse(settings.isKhinsiannInHanjiEnabled)
         XCTAssertFalse(settings.isHanLoMixedEnabled)
@@ -310,6 +317,21 @@ final class SettingsKeyTests: XCTestCase {
         XCTAssertTrue(settings.isToolbarAutoCollapse)
         XCTAssertTrue(settings.isTpsOrMappedToER)
         XCTAssertEqual(settings.isGlobeKeyEnabled, DeviceCapabilities.prefersGlobeKeyByDefault)
+    }
+
+    func test_autoSpaceCascade_preservesStoredChildValuesWhenParentTogglesOff() {
+        let settings = SharedSettings(userDefaults: defaults)
+        settings.isAutoSpaceEnabled = true
+        settings.isHanLoAutoSpaceEnabled = true
+        settings.isHanLoInWordHyphenEnabled = true
+
+        settings.isAutoSpaceEnabled = false
+        XCTAssertTrue(settings.isHanLoAutoSpaceEnabled)
+        XCTAssertTrue(settings.isHanLoInWordHyphenEnabled)
+
+        settings.isAutoSpaceEnabled = true
+        settings.isHanLoAutoSpaceEnabled = false
+        XCTAssertTrue(settings.isHanLoInWordHyphenEnabled)
     }
 
     // MARK: - DisplayLanguage roster + clamp

@@ -583,6 +583,9 @@ public extension RustEngineBridge {
             isTpsOrMappedToER: settings.isTpsOrMappedToER,
             isKhinsiannInHanjiEnabled: settings.isKhinsiannInHanjiEnabled,
             isHanLoMixedEnabled: settings.isHanLoMixedEnabled,
+            isAutoSpaceEnabled: settings.isAutoSpaceEnabled,
+            isHanLoAutoSpaceEnabled: settings.isHanLoAutoSpaceEnabled,
+            isHanLoInWordHyphenEnabled: settings.isHanLoInWordHyphenEnabled,
             dictionarySources: dictionaryTogglesProto(DictionaryToggles(from: settings)),
             isCustomDictionaryDisabled: !settings.isCustomDictEnabled,
         )

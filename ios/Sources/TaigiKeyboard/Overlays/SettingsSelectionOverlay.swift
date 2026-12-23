@@ -23,6 +23,7 @@ struct SettingsSelectionOverlay: View {
     @State private var literalRomanCandidateEnabled: Bool
     @State private var autoCapitalizationEnabled: Bool
     @State private var autoSpaceEnabled: Bool
+    @State private var hanLoAutoSpaceEnabled: Bool
     @State private var toolbarAutoCollapse: Bool
     @State private var isAudioFeedbackEnabled: Bool
     @State private var isHapticFeedbackEnabled: Bool
@@ -76,6 +77,7 @@ struct SettingsSelectionOverlay: View {
             initialValue: UserDefaults.keyboardSettings.bool(forKey: Self.autoCapKey),
         )
         _autoSpaceEnabled = State(initialValue: s.isAutoSpaceEnabled)
+        _hanLoAutoSpaceEnabled = State(initialValue: s.isHanLoAutoSpaceEnabled)
         _toolbarAutoCollapse = State(initialValue: s.isToolbarAutoCollapse)
         _isAudioFeedbackEnabled = State(
             initialValue: UserDefaults.keyboardSettings.object(forKey: Self.audioFeedbackKey) as? Bool ?? true,
@@ -141,9 +143,16 @@ struct SettingsSelectionOverlay: View {
                     settingsToggle(lang.string(.settingsAutoCapitalization), isOn: $autoCapitalizationEnabled) {
                         UserDefaults.keyboardSettings.set($0, forKey: Self.autoCapKey)
                     }
+                    // Auto-space cascade (auto-space-revamp-roadmap.md D4, D5): quick overlay
+                    // shows Switches 1 & 2 only (Switch 3 stays in host Settings).
                     settingsToggle(lang.string(.settingsAutoSpace), isOn: $autoSpaceEnabled) {
                         SharedSettings.shared.isAutoSpaceEnabled = $0
                     }
+                    .disabled(SharedSettings.shared.inputMode == .tps)
+                    settingsToggle(lang.string(.settingsHanLoAutoSpace), isOn: $hanLoAutoSpaceEnabled) {
+                        SharedSettings.shared.isHanLoAutoSpaceEnabled = $0
+                    }
+                    .disabled(SharedSettings.shared.inputMode == .tps || !autoSpaceEnabled)
 
                     sectionHeader(lang.string(.settingsKeyboardSectionTitle))
                     if showsSplitKeyboard {
@@ -217,6 +226,7 @@ struct SettingsSelectionOverlay: View {
             literalRomanCandidateEnabled = s.isLiteralRomanCandidateEnabled
             autoCapitalizationEnabled = UserDefaults.keyboardSettings.bool(forKey: Self.autoCapKey)
             autoSpaceEnabled = s.isAutoSpaceEnabled
+            hanLoAutoSpaceEnabled = s.isHanLoAutoSpaceEnabled
             toolbarAutoCollapse = s.isToolbarAutoCollapse
             isAudioFeedbackEnabled = UserDefaults.keyboardSettings.object(forKey: Self.audioFeedbackKey) as? Bool ?? true
             isHapticFeedbackEnabled = UserDefaults.keyboardSettings.object(forKey: Self.hapticFeedbackKey) as? Bool ?? true
