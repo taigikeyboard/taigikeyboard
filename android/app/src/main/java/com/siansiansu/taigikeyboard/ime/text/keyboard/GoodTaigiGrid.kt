@@ -245,11 +245,16 @@ private fun GestureOverlay(
 /** A stroke that starts a syllable: its wheel opens sooner than other holds. */
 private fun GoodTaigiStroke.Builder.isOnset(): Boolean = page == GoodTaigiPage.GOOD_TAIGI_PAGE_TAIGI && (key in 1..3 || key == 6) && previous.isEmpty()
 
-/**
- * The engine opens every hold but an onset's at 300 ms (`HOLD_MS`). The rest is a frame's margin: a
- * sample from before that moment, delivered after it, would close the layer again.
- */
-private fun GoodTaigiStroke.Builder.holdDelayMs(): Long = if (isOnset()) 125L else 320L
+/** When the engine opens the hold of a key (`good_taigi.rs` `hold_ms`), in milliseconds. */
+private fun holdMs(key: Int): Long =
+    when (key) {
+        7, 8, in 11..13 -> 190L
+        in 16..18 -> 260L
+        else -> 300L
+    }
+
+/** A frame's margin: a sample from before the hold, delivered after it, would close the layer again. */
+private fun GoodTaigiStroke.Builder.holdDelayMs(): Long = if (isOnset()) 125L else holdMs(key) + 20L
 
 /** Whether the path sample [back] places from the last lies on the center of its key, where a finger holds. */
 private fun GoodTaigiStroke.Builder.isAtCenter(back: Int = 0): Boolean {
@@ -582,7 +587,7 @@ private class GridSession(
             val pendingDigit = s.key == 5 && s.digits && result.endpoint == "@double"
             val pendingMark = isTaigiPage && s.key == 18 && s.previous != "@mark" && s.marksList.drop(9).any { it.isNotEmpty() }
             if ((pendingMark || pendingDigit) &&
-                touch.elapsed < 300 &&
+                touch.elapsed < holdMs(s.key) &&
                 kotlin.math.abs(x - startX) < w * 0.18f &&
                 kotlin.math.abs(y - startY) < h * 0.18f
             ) {
