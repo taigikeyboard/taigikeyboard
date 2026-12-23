@@ -33,6 +33,7 @@ fun interface ComposingDelegate {
         text: String,
         composingDisplay: String,
         ic: InputConnection,
+        composingCaretUtf16: Int = composingDisplay.length,
     ) {
         execute(ComposingTransition.Effect.CommitTextReplacingPreedit(text), ic)
     }
@@ -43,6 +44,7 @@ object DefaultComposingDelegate : ComposingDelegate {
         text: String,
         composingDisplay: String,
         ic: InputConnection,
+        composingCaretUtf16: Int,
     ) {
         ic.beginBatchEdit()
         try {
@@ -51,13 +53,15 @@ object DefaultComposingDelegate : ComposingDelegate {
             // `endBatchEdit()` and would otherwise report pre-clear text/state
             // inconsistently across host implementations.
             val hasSelection = !ic.getSelectedText(0).isNullOrEmpty()
+            val clampedCaret = composingCaretUtf16.coerceIn(0, composingDisplay.length)
+            val markedPrefix = composingDisplay.substring(0, clampedCaret)
             val before =
                 if (composingDisplay.isNotEmpty() && !hasSelection) {
-                    ic.getTextBeforeCursor(composingDisplay.length + 1, 0)?.toString()
+                    ic.getTextBeforeCursor(markedPrefix.length + 1, 0)?.toString()
                 } else {
                     null
                 }
-            if (before != null && before.endsWith(" $composingDisplay")) {
+            if (before != null && before.endsWith(" $markedPrefix")) {
                 ic.setComposingText("", 1)
                 ic.finishComposingText()
                 ic.deleteSurroundingText(1, 0)

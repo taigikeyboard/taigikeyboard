@@ -287,8 +287,7 @@ class CandidateClickHandler(
             return
         }
         val tracker = taigikeyboard.autoSpaceTracker
-        val previousDisplayLen = composingManager.getComposingText()?.length ?: 0
-        val preBase = tracker.computeMarkedCommitBase(ic, previousDisplayLen)
+        val preBase = tracker.computeMarkedCommitBase(ic, composingManager.composingCaretUtf16)
         val outcome: ContinuousCommitOutcome
         ic.beginBatchEdit()
         try {
@@ -374,29 +373,6 @@ internal fun predictionPick(word: TaigiWord): PredictionPick =
         canonicalTl = word.additionalInfo[TaigiWord.MetadataKeys.CANONICAL_TL] ?: "",
         canonicalText = word.additionalInfo[TaigiWord.MetadataKeys.DISPLAY_TEXT] ?: "",
     )
-
-// CROSS-PLATFORM INVARIANT — mirrors ios/Sources/TaigiKeyboard/Actions/ActionHandler+Suggestions.swift
-// `shouldSwallowPredictionSpace`. Drift causes silent divergence.
-
-/**
- * Whether a NextWord prediction tap should swallow the auto-inserted space
- * immediately before the caret (`INVARIANT_AUTO_SPACE_SWALLOW_LEADING_HYPHEN`):
- * requires the engine verdict ([swallowsPrecedingAutoSpace]), the armed
- * provenance + live spacing switch, no active composition, a collapsed caret,
- * and a space immediately before it.
- */
-internal fun shouldSwallowPredictionSpace(
-    swallowsPrecedingAutoSpace: Boolean,
-    isAutoSpaceSwapArmed: Boolean,
-    isComposing: Boolean,
-    hasSelection: Boolean,
-    textBeforeCaret: String?,
-): Boolean =
-    swallowsPrecedingAutoSpace &&
-        isAutoSpaceSwapArmed &&
-        !isComposing &&
-        !hasSelection &&
-        textBeforeCaret?.endsWith(" ") == true
 
 // CROSS-PLATFORM INVARIANT — mirrors ios/Sources/TaigiKeyboard/Actions/ActionHandler+Suggestions.swift
 // `shouldAppendAutoSpace`. Drift causes silent divergence (one platform spacing after a

@@ -355,8 +355,7 @@ internal class TextInputKeyHandler(
         if (composingManager?.isComposing() == true) {
             val manager = composingManager ?: return
             val tracker = taigikeyboard.autoSpaceTracker
-            val previousDisplayLen = manager.getComposingText()?.length ?: 0
-            val preBase = tracker.computeMarkedCommitBase(ic, previousDisplayLen)
+            val preBase = tracker.computeMarkedCommitBase(ic, manager.composingCaretUtf16)
             smartbarManager.clearCandidates()
             val outcome = manager.commitComposition(ic)
 
@@ -742,6 +741,7 @@ internal class TextInputKeyHandler(
         // Mobile joiner `·` is not in engine `is_attaching_punctuation`; keep the swap here
         // and sync the engine with `recordExternalCommit`.
         if (tracker.wasEngineSpaceArmedAtEventStart &&
+            taigikeyboard.isCandidateSpacingOn &&
             joinerReplacesAutoSpace(isEnglishMode = false, prefs.syllableSeparator) &&
             RustEngineBridge.isJoinerPunctuation(char) &&
             ic.getSelectedText(0).isNullOrEmpty() &&

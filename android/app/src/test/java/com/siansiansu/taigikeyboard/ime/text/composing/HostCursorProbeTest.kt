@@ -97,6 +97,37 @@ class HostCursorProbeTest {
     }
 
     @Test
+    fun probe_withMidPreeditCaret_stripsPrefixAndSuffixAndFailsOnDrift() {
+        assertEquals(
+            HostCursorContext.available(caretMatchesArm = true, charBefore = " ", charAfter = ","),
+            probeHostCursorContext(
+                fakeIc(before = "我 g", after = "ua, next").first,
+                composingDisplay = "gua",
+                caretMatchesArm = true,
+                composingCaretUtf16 = 1,
+            ),
+        )
+        assertEquals(
+            HostCursorContext.available(caretMatchesArm = false, charBefore = "我", charAfter = " "),
+            probeHostCursorContext(
+                fakeIc(before = "我g", after = "ua next").first,
+                composingDisplay = "gua",
+                caretMatchesArm = false,
+                composingCaretUtf16 = 1,
+            ),
+        )
+        assertEquals(
+            HostCursorContext.UNAVAILABLE,
+            probeHostCursorContext(
+                fakeIc(before = "我 g", after = "xx").first,
+                composingDisplay = "gua",
+                caretMatchesArm = true,
+                composingCaretUtf16 = 1,
+            ),
+        )
+    }
+
+    @Test
     fun charAfterSuppressesTrailingSpace_matchesEngineWhitespaceAndLineBreakRules() {
         val attaching = setOf(",", "，", "。", "？")
         val stubPunct: (String) -> Boolean = { it in attaching }

@@ -839,7 +839,7 @@ private class GridSession(
             "translate" -> bar.toggleTranslateSwapped()
             "direct" -> service.currentInputConnection?.let {
                 val cm = manager.getComposingManager() ?: return@let
-                val preBase = service.autoSpaceTracker.computeMarkedCommitBase(it, cm.getComposingText()?.length ?: 0)
+                val preBase = service.autoSpaceTracker.computeMarkedCommitBase(it, cm.composingCaretUtf16)
                 val outcome = cm.commitComposition(it)
                 if (outcome is ContinuousCommitOutcome.Finalized) {
                     if (outcome.appendsTrailingSpace) {

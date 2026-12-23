@@ -127,12 +127,12 @@ internal class AutoSpaceHostTracker {
     /** Absolute UTF-16 offset where the current composing region begins (read pre-mutation). */
     fun computeMarkedCommitBase(
         ic: InputConnection,
-        previousDisplayLen: Int,
+        previousCaretUtf16: Int,
     ): Int? {
         if (lastCandidatesStart >= 0) return lastCandidatesStart
         val extracted = ic.getExtractedText(ExtractedTextRequest(), 0) ?: return null
         if (extracted.selectionStart != extracted.selectionEnd) return null
-        val base = extracted.startOffset + extracted.selectionEnd - previousDisplayLen
+        val base = extracted.startOffset + extracted.selectionEnd - previousCaretUtf16
         return base.takeIf { it >= 0 }
     }
 

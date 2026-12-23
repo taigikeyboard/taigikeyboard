@@ -96,6 +96,11 @@ class ComposingManager(
     var lastCommitSwallowedSpace: Boolean = false
         private set
 
+    /** UTF-16 caret offset inside the active preedit (`displayText`). */
+    @Volatile
+    var composingCaretUtf16: Int = 0
+        private set
+
     // Engine-mirror state: 3 MutableStateFlow, public read-only StateFlow surface; sync getters read `.value`.
     // CROSS-PLATFORM PAIR — mirrors iOS `ComposingManager.swift` @Observable mirror.
     private val _rawInput = MutableStateFlow("")
@@ -162,6 +167,7 @@ class ComposingManager(
         _rawInput.value = ""
         _displayText.value = ""
         _isComposing.value = false
+        composingCaretUtf16 = 0
         onCompositionEnded()
         sharedGeneration.incrementAndGet()
     }
@@ -323,7 +329,7 @@ class ComposingManager(
     fun commitComposition(ic: InputConnection): ContinuousCommitOutcome {
         logger.tdebug(TAG) { "[COMPOSE] fn=commitComposition" }
         if (!_isComposing.value) return ContinuousCommitOutcome.Ignored
-        val hostCursor = probeHostCursorContext(ic, _displayText.value, isCompositionCaretArmed())
+        val hostCursor = probeHostCursorContext(ic, _displayText.value, isCompositionCaretArmed(), composingCaretUtf16)
         val result = RustEngineBridge.composingCommitRaw(
             settingsProvider.current,
             currentGeneration,
@@ -436,7 +442,7 @@ class ComposingManager(
         logger.tdebug(TAG) {
             "[COMPOSE] fn=commitContinuous script=${pick.script} canonicalLen=${pick.canonicalText.length} consumedBytes=${pick.consumedBytes} syllCount=${pick.syllableCount}"
         }
-        val hostCursor = probeHostCursorContext(ic, _displayText.value, isCompositionCaretArmed())
+        val hostCursor = probeHostCursorContext(ic, _displayText.value, isCompositionCaretArmed(), composingCaretUtf16)
         val result = RustEngineBridge.composingCommitContinuous(
             pick = pick,
             settings = settingsProvider.current,
@@ -623,9 +629,10 @@ class ComposingManager(
         swallowPrecedingAutoSpace: Boolean = false,
         prependLeadingSpace: Boolean = false,
     ) {
-        // Snapshot preedit text BEFORE mutating mirror state: DefaultComposingDelegate
-        // needs the active preedit text to verify `" $previousDisplayText"` before clearing it.
+        // Snapshot preedit text and caret BEFORE mutating mirror state: DefaultComposingDelegate
+        // needs the active preedit prefix to verify `" $markedPrefix"` before clearing it.
         val previousDisplayText = _displayText.value
+        val previousCaretUtf16 = composingCaretUtf16
         lastCommitWrittenLength = 0
         lastCommitSwallowedSpace = false
 
@@ -648,10 +655,15 @@ class ComposingManager(
                     lastCommitWrittenLength = textToCommit.length
                     lastCommitSwallowedSpace = swallowPrecedingAutoSpace
                     if (swallowPrecedingAutoSpace) {
-                        delegate.commitSwallowingPrecedingSpace(textToCommit, previousDisplayText, ic)
+                        delegate.commitSwallowingPrecedingSpace(textToCommit, previousDisplayText, ic, previousCaretUtf16)
                     } else {
                         delegate.execute(ComposingTransition.Effect.CommitTextReplacingPreedit(textToCommit), ic)
                     }
+                }
+
+                is ComposingTransition.Effect.UpdatePreedit -> {
+                    composingCaretUtf16 = effect.caret.coerceIn(0, effect.display.length)
+                    delegate.execute(effect, ic)
                 }
 
                 else -> {
@@ -660,6 +672,7 @@ class ComposingManager(
             }
         }
         if (!transition.isComposing) {
+            composingCaretUtf16 = 0
             onCompositionEnded()
         }
     }

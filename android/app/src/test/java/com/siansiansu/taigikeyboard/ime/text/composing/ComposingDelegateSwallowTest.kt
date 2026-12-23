@@ -214,6 +214,30 @@ class ComposingDelegateSwallowTest {
 
     // INVARIANT_AUTO_SPACE_SWALLOW_LEADING_HYPHEN (behavioral-invariants.md §23)
     @Test
+    fun defaultDelegate_swallowsPrecedingSpace_withMidPreeditCaret() {
+        for (mode in BatchMode.entries) {
+            val fake =
+                FakeEditableIc(
+                    initialText = "hó --ah",
+                    initialCompStart = 3,
+                    initialCompEnd = 7,
+                    initialSelStart = 5,
+                    initialSelEnd = 5,
+                    batchMode = mode,
+                )
+            DefaultComposingDelegate.commitSwallowingPrecedingSpace(
+                text = "--ah",
+                composingDisplay = "--ah",
+                ic = fake.ic,
+                composingCaretUtf16 = 2,
+            )
+            assertEquals("mode=$mode", "hó--ah", fake.documentText)
+            assertFalse("mode=$mode", fake.hasComposingRegion)
+        }
+    }
+
+    // INVARIANT_AUTO_SPACE_SWALLOW_LEADING_HYPHEN (behavioral-invariants.md §23)
+    @Test
     fun defaultDelegate_skipsDeleteWhenNoPrecedingSpaceSelectionPresentOrEmptyDisplay() {
         // Without a preceding space, commits directly without deleting characters before preedit.
         val noSpace = FakeEditableIc(initialText = "hó--ah", initialCompStart = 2, initialCompEnd = 6)
@@ -270,6 +294,7 @@ class ComposingDelegateSwallowTest {
                     text: String,
                     composingDisplay: String,
                     ic: InputConnection,
+                    composingCaretUtf16: Int,
                 ) {
                     delegateCalls += "swallow:$text:$composingDisplay"
                 }

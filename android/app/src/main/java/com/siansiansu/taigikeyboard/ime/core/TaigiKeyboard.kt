@@ -165,16 +165,6 @@ class TaigiKeyboard : LifecycleInputMethodService() {
     internal val isCandidateSpacingOn: Boolean
         get() = spacesCandidateCommits(prefs.isAutoSpaceEnabled, prefs.isOutputBothScripts)
 
-    /**
-     * Whether the space in front of the caret is one this IME wrote and a
-     * setting that spaces candidate commits is still on ([isCandidateSpacingOn]).
-     */
-    internal val isAutoSpaceSwapArmed: Boolean
-        get() = (autoSpaceTracker.wasEngineSpaceArmedAtEventStart || autoSpaceTracker.wasEnglishAutoSpaceArmedAtEventStart) && isCandidateSpacingOn
-
-    internal val isCompositionAutoSpaceSwallowArmed: Boolean
-        get() = autoSpaceTracker.isCompositionCaretArmed && isCandidateSpacingOn
-
     internal fun promoteAutoSpaceArmToComposition() {
         autoSpaceTracker.promoteToComposition()
     }

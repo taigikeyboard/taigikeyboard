@@ -21,28 +21,44 @@ internal fun probeHostCursorContext(
     ic: InputConnection,
     composingDisplay: String,
     caretMatchesArm: Boolean,
+    composingCaretUtf16: Int = composingDisplay.length,
 ): HostCursorContext {
     if (!ic.getSelectedText(0).isNullOrEmpty()) {
         return HostCursorContext.UNAVAILABLE
     }
-    val prefixBefore =
-        if (composingDisplay.isNotEmpty()) {
-            val rawBefore =
-                ic.getTextBeforeCursor(composingDisplay.length + CLUSTER_PROBE_UTF16, 0)?.toString()
-                    ?: return HostCursorContext.UNAVAILABLE
-            if (!rawBefore.endsWith(composingDisplay)) {
-                return HostCursorContext.UNAVAILABLE
+    val prefixBefore: String
+    val suffixAfter: String
+    if (composingDisplay.isNotEmpty()) {
+        val clampedCaret = composingCaretUtf16.coerceIn(0, composingDisplay.length)
+        val markedPrefix = composingDisplay.substring(0, clampedCaret)
+        val markedSuffix = composingDisplay.substring(clampedCaret)
+        val rawBefore =
+            ic.getTextBeforeCursor(markedPrefix.length + CLUSTER_PROBE_UTF16, 0)?.toString()
+                ?: return HostCursorContext.UNAVAILABLE
+        if (!rawBefore.endsWith(markedPrefix)) {
+            return HostCursorContext.UNAVAILABLE
+        }
+        prefixBefore = rawBefore.dropLast(markedPrefix.length)
+        val rawAfter = ic.getTextAfterCursor(markedSuffix.length + CLUSTER_PROBE_UTF16, 0)?.toString()
+        suffixAfter =
+            if (markedSuffix.isNotEmpty()) {
+                if (rawAfter == null || !rawAfter.startsWith(markedSuffix)) {
+                    return HostCursorContext.UNAVAILABLE
+                }
+                rawAfter.drop(markedSuffix.length)
+            } else {
+                rawAfter.orEmpty()
             }
-            rawBefore.dropLast(composingDisplay.length)
-        } else {
+    } else {
+        prefixBefore =
             ic.getTextBeforeCursor(CLUSTER_PROBE_UTF16, 0)?.toString()
                 ?: return HostCursorContext.UNAVAILABLE
-        }
-    val rawAfter = ic.getTextAfterCursor(CLUSTER_PROBE_UTF16, 0)?.toString().orEmpty()
+        suffixAfter = ic.getTextAfterCursor(CLUSTER_PROBE_UTF16, 0)?.toString().orEmpty()
+    }
     return HostCursorContext.available(
         caretMatchesArm = caretMatchesArm,
         charBefore = lastCluster(prefixBefore),
-        charAfter = firstCluster(rawAfter),
+        charAfter = firstCluster(suffixAfter),
         canDeleteSurrounding = true,
     )
 }
