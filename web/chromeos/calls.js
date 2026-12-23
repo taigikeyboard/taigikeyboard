@@ -465,9 +465,13 @@ export class SurroundingTracker {
       if (text.length === 0) {
         return;
       }
+      const prev = this.stalePreeditEchoes[this.stalePreeditEchoes.length - 1];
+      if (prev && prev.caret === caret && prev.text === text) {
+        return;
+      }
       this.stalePreeditEchoes.push({ caret, text });
-      if (this.stalePreeditEchoes.length > 8) {
-        this.stalePreeditEchoes = this.stalePreeditEchoes.slice(-8);
+      if (this.stalePreeditEchoes.length > 16) {
+        this.stalePreeditEchoes = this.stalePreeditEchoes.slice(-16);
       }
     };
 
@@ -489,6 +493,9 @@ export class SurroundingTracker {
         case "preedit":
           flushCommit();
           if (!this.isComposing) {
+            if (this.pendingWrites.length === 0 && addedWrites.length === 0) {
+              this.stalePreeditEchoes = [];
+            }
             this.preCompAbsCaret = cursor;
           }
           this.isComposing = true;
@@ -497,8 +504,14 @@ export class SurroundingTracker {
           if (this.preCompAbsCaret !== null) {
             recordStaleEcho(
               this.preCompAbsCaret + this.preeditUtf16Caret,
-              this.preeditText,
+              this.preeditText.slice(0, this.preeditUtf16Caret),
             );
+            if (this.preeditUtf16Caret !== this.preeditText.length) {
+              recordStaleEcho(
+                this.preCompAbsCaret + this.preeditText.length,
+                this.preeditText,
+              );
+            }
           }
           break;
         case "clearPreedit":
@@ -507,12 +520,14 @@ export class SurroundingTracker {
             if (this.preCompAbsCaret !== null) {
               recordStaleEcho(
                 this.preCompAbsCaret + this.preeditUtf16Caret,
-                this.preeditText,
+                this.preeditText.slice(0, this.preeditUtf16Caret),
               );
-              recordStaleEcho(
-                this.preCompAbsCaret + this.preeditText.length,
-                this.preeditText,
-              );
+              if (this.preeditUtf16Caret !== this.preeditText.length) {
+                recordStaleEcho(
+                  this.preCompAbsCaret + this.preeditText.length,
+                  this.preeditText,
+                );
+              }
             }
             this.pendingClearCaret = cursor;
           }
@@ -601,7 +616,6 @@ export class SurroundingTracker {
         if (matchesLast && stripped.found) {
           this.pendingWrites = [];
           this.pendingClearCaret = null;
-          this.stalePreeditEchoes = [];
           this.available = true;
           this.absCaret = stripped.cleanAbsCaret;
           this.preCompAbsCaret = stripped.cleanAbsCaret;
@@ -632,7 +646,9 @@ export class SurroundingTracker {
         this.pendingWrites = this.pendingWrites.slice(match + 1);
         if (this.pendingWrites.length === 0) {
           this.pendingClearCaret = null;
-          this.stalePreeditEchoes = [];
+          if (!this.isComposing) {
+            this.stalePreeditEchoes = [];
+          }
           this.available = true;
           this.absCaret = absCaret;
           this.charBefore = clusterBefore(info.text, info.focus);
@@ -709,6 +725,20 @@ export class SurroundingTracker {
         this.preeditUtf16Caret,
         this.preCompAbsCaret,
       );
+      const isCurrent =
+        stripped.found &&
+        this.preCompAbsCaret !== null &&
+        stripped.cleanAbsCaret === this.preCompAbsCaret;
+      if (
+        !isCurrent &&
+        this.stalePreeditEchoes.some(
+          (echo) =>
+            echo.caret === absCaret &&
+            matchesCommittedSuffix(textBeforeFocus, info.offset, echo.text),
+        )
+      ) {
+        return { disarm: false };
+      }
       if (!stripped.found) {
         this.available = false;
         this.absCaret = null;

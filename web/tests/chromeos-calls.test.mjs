@@ -554,3 +554,144 @@ test("SurroundingTracker handles unknown-baseline composing, clearPreedit+commit
     { disarm: true },
   );
 });
+
+test("SurroundingTracker ignores late preedit echoes while composing and expires old echoes on fresh compositions", () => {
+  // 1. No pending writes: lagging preedit echoes (forward and after Backspace) do not disarm.
+  const t1 = new SurroundingTracker();
+  t1.update({ text: "guá ", focus: 4, anchor: 4, offset: 0 });
+  t1.noteReply({
+    handled: true,
+    emits: [{ type: "preedit", text: "t", caret: 1 }],
+  });
+  t1.noteReply({
+    handled: true,
+    emits: [{ type: "preedit", text: "ta", caret: 2 }],
+  });
+  assert.deepEqual(
+    t1.update({ text: "guá t", focus: 5, anchor: 5, offset: 0 }),
+    { disarm: false },
+  );
+  assert.deepEqual(
+    t1.update({ text: "guá ta", focus: 6, anchor: 6, offset: 0 }),
+    { disarm: false },
+  );
+  assert.deepEqual(t1.hostCursor(), {
+    available: true,
+    charBefore: " ",
+    charAfter: "",
+    canDeleteSurrounding: true,
+  });
+  // Backspace shrinks preedit before the prior "ta" snapshot finishes arriving.
+  t1.noteReply({
+    handled: true,
+    emits: [{ type: "preedit", text: "t", caret: 1 }],
+  });
+  assert.deepEqual(
+    t1.update({ text: "guá ta", focus: 6, anchor: 6, offset: 0 }),
+    { disarm: false },
+  );
+  assert.deepEqual(t1.hostCursor(), {
+    available: true,
+    charBefore: " ",
+    charAfter: "",
+    canDeleteSurrounding: true,
+  });
+
+  // 2a. Unconfirmed clearPreedit + commit followed by composing: commit confirmation keeps live echoes.
+  const t2a = new SurroundingTracker();
+  t2a.update({ text: "", focus: 0, anchor: 0, offset: 0 });
+  t2a.noteReply({
+    handled: true,
+    emits: [{ type: "clearPreedit" }, { type: "commit", text: "guá " }],
+  });
+  t2a.noteReply({
+    handled: true,
+    emits: [{ type: "preedit", text: "t", caret: 1 }],
+  });
+  t2a.noteReply({
+    handled: true,
+    emits: [{ type: "preedit", text: "ta", caret: 2 }],
+  });
+  assert.deepEqual(
+    t2a.update({ text: "guá ", focus: 4, anchor: 4, offset: 0 }),
+    { disarm: false },
+  );
+  assert.deepEqual(
+    t2a.update({ text: "guá t", focus: 5, anchor: 5, offset: 0 }),
+    { disarm: false },
+  );
+  assert.deepEqual(
+    t2a.update({ text: "guá ta", focus: 6, anchor: 6, offset: 0 }),
+    { disarm: false },
+  );
+  assert.deepEqual(t2a.hostCursor(), {
+    available: true,
+    charBefore: " ",
+    charAfter: "",
+    canDeleteSurrounding: true,
+  });
+
+  // 2b. Late echo before commit, combined commit+preedit confirmation (Case A), then another late echo.
+  const t2b = new SurroundingTracker();
+  t2b.update({ text: "", focus: 0, anchor: 0, offset: 0 });
+  t2b.noteReply({
+    handled: true,
+    emits: [{ type: "clearPreedit" }, { type: "commit", text: "guá " }],
+  });
+  t2b.noteReply({
+    handled: true,
+    emits: [{ type: "preedit", text: "t", caret: 1 }],
+  });
+  t2b.noteReply({
+    handled: true,
+    emits: [{ type: "preedit", text: "ta", caret: 2 }],
+  });
+  assert.deepEqual(
+    t2b.update({ text: "guá t", focus: 5, anchor: 5, offset: 0 }),
+    { disarm: false },
+  );
+  assert.deepEqual(
+    t2b.update({ text: "guá ta", focus: 6, anchor: 6, offset: 0 }),
+    { disarm: false },
+  );
+  assert.deepEqual(t2b.hostCursor(), {
+    available: true,
+    charBefore: " ",
+    charAfter: "",
+    canDeleteSurrounding: true,
+  });
+  t2b.noteReply({
+    handled: true,
+    emits: [{ type: "preedit", text: "tai", caret: 3 }],
+  });
+  assert.deepEqual(
+    t2b.update({ text: "guá ta", focus: 6, anchor: 6, offset: 0 }),
+    { disarm: false },
+  );
+  assert.deepEqual(t2b.hostCursor(), {
+    available: true,
+    charBefore: " ",
+    charAfter: "",
+    canDeleteSurrounding: true,
+  });
+
+  // 3. Fresh composition with no pending writes clears echoes from an earlier cancelled word.
+  const t3 = new SurroundingTracker();
+  t3.update({ text: "guá ", focus: 4, anchor: 4, offset: 0 });
+  t3.noteReply({
+    handled: true,
+    emits: [{ type: "preedit", text: "ab", caret: 2 }],
+  });
+  t3.noteReply({
+    handled: true,
+    emits: [{ type: "clearPreedit" }],
+  });
+  t3.noteReply({
+    handled: true,
+    emits: [{ type: "preedit", text: "c", caret: 1 }],
+  });
+  assert.deepEqual(
+    t3.update({ text: "guá ab", focus: 6, anchor: 6, offset: 0 }),
+    { disarm: true },
+  );
+});
