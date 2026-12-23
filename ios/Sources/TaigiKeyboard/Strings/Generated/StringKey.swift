@@ -187,7 +187,6 @@ enum StringKey: String {
     case layoutGridToneRing = "i18n_layout_gridToneRing"
     case layoutGridDot = "i18n_layout_gridDot"
     case layoutGridReset = "i18n_layout_gridReset"
-    case layoutGridCustom = "i18n_layout_gridCustom"
     case layoutGoodTaigi = "i18n_layout_goodTaigi"
     case layoutGridHints = "i18n_layout_gridHints"
     case layoutGridDialect = "i18n_layout_gridDialect"

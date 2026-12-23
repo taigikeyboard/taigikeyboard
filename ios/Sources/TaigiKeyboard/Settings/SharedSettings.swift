@@ -351,7 +351,7 @@ final class SharedSettings {
             (.quick, "gridShortcuts"), (.marks, "gridMarks"), (.openTones, "gridToneOpen"),
             (.stoppedTones, "gridToneStop"), (.ring, "gridRing"),
         ]
-        guard stored.contains(where: { userDefaults.object(forKey: $0.key) != nil }) else { return }
+        guard stored.contains(where: { userDefaults.object(forKey: $0.key) != nil }), GoodTaigiSlotBank.hasDefaults else { return }
         let targets: [(LayoutUse, id: String)] = [
             (.universal, "6F0D7A16-0C5B-4B0E-9C55-2B8A3B1F2D10"), (.tps, "6F0D7A16-0C5B-4B0E-9C55-2B8A3B1F2D11"),
         ]
@@ -360,7 +360,7 @@ final class SharedSettings {
             for (bank, key) in stored {
                 let values = (userDefaults.string(forKey: key) ?? "").components(separatedBy: "\u{1f}")
                 if values.count == bank.slotCount {
-                    layout[bank] = values
+                    layout[bank] = bank.withoutTypedText(values)
                 }
             }
             guard GoodTaigiSlotBank.allCases.contains(where: { layout.customized($0) != nil }),
@@ -374,6 +374,19 @@ final class SharedSettings {
         for (_, key) in stored {
             userDefaults.removeObject(forKey: key)
         }
+    }
+
+    /// Clears the text typed into the slots of saved layouts, which the editor no longer offers (2026-12).
+    /// Done once: a later change of the built-in contents must not make a moved one look typed. A layout that
+    /// cannot be written, from a keyboard without Full Access, leaves it for the next start.
+    func clearTypedGoodTaigiText() {
+        let doneKey = "goodTaigiTypedTextCleared"
+        guard !userDefaults.bool(forKey: doneKey), GoodTaigiSlotBank.hasDefaults else { return }
+        for layout in loadGoodTaigiLayouts() {
+            let cleared = layout.withoutTypedText()
+            guard cleared == layout || goodTaigiLayoutStore.save(cleared) else { return }
+        }
+        userDefaults.set(true, forKey: doneKey)
     }
 
     // Grid cards select a renderer over the current script. Keep the remembered

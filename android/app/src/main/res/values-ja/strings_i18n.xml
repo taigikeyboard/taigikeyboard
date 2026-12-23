@@ -189,7 +189,6 @@
     <string name="i18n_layout_gridToneRing">声調リング</string>
     <string name="i18n_layout_gridDot">白話字の軽声を中点にする</string>
     <string name="i18n_layout_gridReset">初期設定に戻す</string>
-    <string name="i18n_layout_gridCustom">カスタム入力</string>
     <string name="i18n_layout_goodTaigi">GoodTaigi</string>
     <string name="i18n_layout_gridHints">ヒント</string>
     <string name="i18n_layout_gridDialect">方言の母音</string>

@@ -189,7 +189,6 @@
     <string name="i18n_layout_gridToneRing">Tone wheel</string>
     <string name="i18n_layout_gridDot">POJ neutral dot</string>
     <string name="i18n_layout_gridReset">Restore defaults</string>
-    <string name="i18n_layout_gridCustom">Custom text</string>
     <string name="i18n_layout_goodTaigi">GoodTaigi</string>
     <string name="i18n_layout_gridHints">Hints</string>
     <string name="i18n_layout_gridDialect">Regional vowels</string>

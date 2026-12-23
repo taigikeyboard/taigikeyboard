@@ -41,11 +41,6 @@
       "scope": { "platforms": ["android", "ios"], "surfaces": ["host", "extension"] },
       "values": {"hanji": "改轉去原本設定", "tailo": "Kái tńg-khì guân-pún siat-tīng", "poj": "Kái tńg-khì goân-pún siat-tēng", "en": "Restore defaults", "ja": "初期設定に戻す"}
     },
-    "gridCustom": {
-      "comment": "GoodTaigi keyboard preferences in the app.",
-      "scope": { "platforms": ["android", "ios"], "surfaces": ["host", "extension"] },
-      "values": {"hanji": "家己填", "tailo": "Ka-kī thiān", "poj": "Ka-kī thiān", "en": "Custom text", "ja": "カスタム入力"}
-    },
     "goodTaigi": {
       "comment": "GoodTaigi keyboard preferences in the app.",
       "scope": { "platforms": ["android", "ios"], "surfaces": ["host", "extension"] },

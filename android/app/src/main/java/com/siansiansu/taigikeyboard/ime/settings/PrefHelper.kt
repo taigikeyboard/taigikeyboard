@@ -1128,6 +1128,7 @@ class PrefHelper(
             PreferenceKeys.RETIRED.forEach { prefs.remove(it) }
             carryOverHyphenlessRoman(prefs)
             GoodTaigiLayoutSelection.carryOverSlots(prefs, name = goodTaigiName)
+            GoodTaigiLayoutSelection.clearTypedText(prefs)
             // A look customized before themes existed becomes a user theme (once).
             LegacyAppearance.retire(prefs, themeName = legacyThemeName, now = System.currentTimeMillis())
         }

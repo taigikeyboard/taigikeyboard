@@ -13,14 +13,6 @@ struct GoodTaigiEditorView: View {
     @Environment(DisplayLanguageStore.self) private var lang
     @Environment(\.dismiss) private var dismiss
 
-    /// A tray key. The typed-text ones follow the text field, so they mark a place, not a value.
-    private enum Spare: Hashable {
-        case value(String)
-        case text
-        /// Tone banks only: the text typed as a shortcut.
-        case shortcut
-    }
-
     /// An edited draft and the key, bank and layer it was edited in, so undo shows what it changed.
     private struct Edit {
         let draft: GoodTaigiCustomLayout
@@ -29,11 +21,7 @@ struct GoodTaigiEditorView: View {
         let layer: Int
     }
 
-    private static let marks = "-!?,.、：；…—「」『』（）《》〈〉～".map(String.init)
-    private static let toneCodes = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "--", "␣"]
     private static let layerTitles: [StringKey] = [.layoutGridFlick, .layoutGridHoldFlick]
-    private static let commands = ["斷候選", "↻"]
-    private static let maxTextLength = 32
 
     @State private var draft: GoodTaigiCustomLayout
     /// The open key, by its engine number: it stays open where a swap moves it.
@@ -47,8 +35,8 @@ struct GoodTaigiEditorView: View {
     @State private var selected: Int?
     /// The slot tapped before `selected`, marked with it for the swap button.
     @State private var partner: Int?
-    @State private var marked: Spare?
-    @State private var input = ""
+    /// The marked tray key, as a slot stores it.
+    @State private var marked: String?
     /// The state before each edit, oldest first.
     @State private var history: [Edit] = []
     @State private var showsSaveSheet = false
@@ -69,18 +57,17 @@ struct GoodTaigiEditorView: View {
     }
 
     /// What the bubble, buttons and gaps (350) and a usable tray (120) need below the board. With less, the
-    /// board scrolls with the tray: a small or landscape screen, or the system keyboard up for the text field.
+    /// board scrolls with the tray: a small or landscape screen.
     private static let fixedHeaderMinHeight: CGFloat = 470
 
     var body: some View {
         GeometryReader { proxy in
-            // As in `LayoutEditorView`, but the board keeps its size while the system keyboard is up.
+            // As in `LayoutEditorView`, but measured down to the screen's edge.
             let boardWidth = max(0, min(
                 proxy.size.width - 2 * AppStyle.horizontalPadding,
                 (proxy.size.height + proxy.safeAreaInsets.bottom) * 0.5 * GalleryCardMetrics.previewAspectRatio,
             ))
             let scrollsWhole = proxy.size.height - boardWidth / GalleryCardMetrics.previewAspectRatio < Self.fixedHeaderMinHeight
-            // The tray stays the same view either way, so its text field keeps the focus that raised the keyboard.
             VStack(spacing: 16) {
                 if !scrollsWhole {
                     editorHeader(boardWidth: boardWidth)
@@ -237,27 +224,22 @@ struct GoodTaigiEditorView: View {
             if bank.isTone {
                 LayoutTraySection(title: lang.string(.layoutTrayTones)) {
                     LayoutTrayGrid {
-                        ForEach(Self.toneCodes, id: \.self) { spareButton(.value($0), $0) }
+                        ForEach(GoodTaigiSlotBank.toneCodes, id: \.self) { spareButton($0, $0) }
                     }
                 }
             }
             if bank == .marks {
                 LayoutTraySection(title: lang.string(.layoutGridMarks)) {
                     LayoutTrayGrid {
-                        ForEach(Self.marks, id: \.self) { spareButton(.value($0), $0) }
+                        ForEach(GoodTaigiSlotBank.punctuation, id: \.self) { spareButton($0, $0) }
                     }
                 }
-            } else {
-                textSection
             }
             if bank == .quick || bank.isTone {
                 LayoutTraySection(title: lang.string(.layoutGridQuick)) {
                     LayoutTrayGrid(minimumWidth: 88) {
-                        if bank.isTone {
-                            spareButton(.shortcut, text)
-                        }
-                        ForEach(Self.commands, id: \.self) { command in
-                            spareButton(.value(bank.isTone ? GoodTaigiSlotBank.shortcutPrefix + command : command), command)
+                        ForEach(GoodTaigiSlotBank.commands, id: \.self) { command in
+                            spareButton(bank.isTone ? GoodTaigiSlotBank.shortcutPrefix + command : command, command)
                         }
                     }
                 }
@@ -275,46 +257,12 @@ struct GoodTaigiEditorView: View {
         }
     }
 
-    /// The text field, then the tray key that carries what it holds.
-    private var textSection: some View {
-        LayoutTraySection(title: lang.string(.layoutGridCustom)) {
-            VStack(spacing: 8) {
-                TextField(lang.string(.layoutGridCustom), text: $input)
-                    .font(AppStyle.bodyFont)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                    .padding(.horizontal, 12)
-                    .frame(minHeight: 44)
-                    .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 8))
-                    .onChange(of: input) {
-                        // Typing readies the text for the swap button; a marked shortcut stays one.
-                        partner = nil
-                        partnerKey = nil
-                        if text.isEmpty {
-                            marked = nil
-                        } else if marked != .shortcut {
-                            marked = .text
-                        }
-                    }
-                spareButton(.text, text)
-            }
-        }
-    }
-
-    /// What the field holds, as a slot stores it.
-    private var text: String {
-        String(input.filter { $0 >= " " }.prefix(Self.maxTextLength))
-    }
-
-    private func spareButton(_ spare: Spare, _ label: String) -> some View {
-        let isEmpty = label.isEmpty
-        return LayoutTrayButton(isSelected: spare == marked, action: { mark(spare) }) {
+    private func spareButton(_ spare: String, _ label: String) -> some View {
+        LayoutTrayButton(isSelected: spare == marked, action: { mark(spare) }) {
             Text(verbatim: label)
                 .lineLimit(1)
                 .padding(.horizontal, 8)
         }
-        .disabled(isEmpty)
-        .opacity(isEmpty ? 0.3 : 1)
     }
 
     // MARK: - Editing
@@ -357,7 +305,7 @@ struct GoodTaigiEditorView: View {
     }
 
     /// Marks `spare` for the swap button, clearing any pair; tapping the marked spare clears it.
-    private func mark(_ spare: Spare) {
+    private func mark(_ spare: String) {
         partnerKey = nil
         partner = nil
         marked = spare == marked ? nil : spare
@@ -383,12 +331,7 @@ struct GoodTaigiEditorView: View {
         }
         guard let bank, let selected else { return }
         if let marked {
-            let value = switch marked {
-            case let .value(value): value
-            case .text: (bank.isTone ? GoodTaigiSlotBank.textPrefix : "") + text
-            case .shortcut: GoodTaigiSlotBank.shortcutPrefix + text
-            }
-            edit { $0[bank][selected] = value }
+            edit { $0[bank][selected] = marked }
         } else if let partner {
             edit { $0[bank].swapAt(partner, selected) }
         }

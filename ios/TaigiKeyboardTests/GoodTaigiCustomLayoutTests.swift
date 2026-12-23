@@ -135,7 +135,7 @@ final class GoodTaigiCustomLayoutTests: XCTestCase {
 
     func testCarryOver_sharedSlotsBecomeOneSelectedLayoutPerScriptKind() {
         var quick = GoodTaigiSlotBank.quick.defaults
-        quick[1] = "to-siā"
+        quick.swapAt(1, 2)
         defaults.set(quick.joined(separator: "\u{1f}"), forKey: "gridShortcuts")
         defaults.set("", forKey: "gridMarks")
         settings.selectGoodTaigi(.poj)
@@ -154,7 +154,7 @@ final class GoodTaigiCustomLayoutTests: XCTestCase {
 
     func testCarryOver_leavesALayoutAlreadyCarriedOverAlone() throws {
         var quick = GoodTaigiSlotBank.quick.defaults
-        quick[1] = "to-siā"
+        quick.swapAt(1, 2)
         defaults.set(quick.joined(separator: "\u{1f}"), forKey: "gridShortcuts")
         settings.selectGoodTaigi(.tl)
         settings.carryOverGoodTaigiSlots(named: "x")
@@ -176,5 +176,40 @@ final class GoodTaigiCustomLayoutTests: XCTestCase {
         defaults.set(Array(repeating: "", count: 18).joined(separator: "\u{1f}"), forKey: "gridShortcuts")
         settings.carryOverGoodTaigiSlots(named: "x")
         XCTAssertNotNil(defaults.object(forKey: "gridShortcuts"))
+    }
+
+    func testCarryOver_leavesTypedTextBehind() {
+        var quick = GoodTaigiSlotBank.quick.defaults
+        quick[1] = "to-siā"
+        defaults.set(quick.joined(separator: "\u{1f}"), forKey: "gridShortcuts")
+        settings.carryOverGoodTaigiSlots(named: "x")
+        XCTAssertEqual(settings.loadGoodTaigiLayouts(), [])
+        XCTAssertNil(defaults.object(forKey: "gridShortcuts"))
+    }
+
+    func testClearTypedText_restoresTheDefaultsAndKeepsMovedAndEmptiedSlots() throws {
+        var layout = GoodTaigiCustomLayout(name: "Mine")
+        layout[.quick].swapAt(3, 5)
+        layout[.quick][2] = ""
+        layout[.quick][4] = "↻"
+        layout[.openTones][2] = "9"
+        layout[.openTones][3] = "#↻"
+        layout.keyArrangement.swap(1, 2)
+        let expected = layout
+        layout[.quick][1] = "to-siā"
+        layout[.openTones][0] = "@a"
+        layout[.stoppedTones][1] = "#a"
+        layout[.marks][1] = "abc"
+        layout[.ring][1] = "x"
+        XCTAssertTrue(settings.saveGoodTaigiLayout(layout))
+
+        settings.clearTypedGoodTaigiText()
+
+        XCTAssertEqual(settings.loadGoodTaigiLayouts(), [expected])
+
+        // Once only, so a later change of the built-in contents erases nothing.
+        XCTAssertTrue(settings.saveGoodTaigiLayout(layout))
+        settings.clearTypedGoodTaigiText()
+        XCTAssertEqual(settings.loadGoodTaigiLayouts(), [layout])
     }
 }

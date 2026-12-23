@@ -81,8 +81,8 @@ internal object GoodTaigiLayoutSelection {
     ) {
         val config = prefs[PreferenceKeys.GOOD_TAIGI] ?: return
         val settings = GridSettings(config)
-        if (settings.slots.isEmpty()) return
-        val slots = settings.slots.filter { (bank, values) -> values != defaults(bank) }
+        if (settings.slots.isEmpty() || !hasDefaults(defaults)) return
+        val slots = settings.slots.mapValues { (bank, values) -> bank.withoutTypedText(values, defaults(bank)) }.filter { (bank, values) -> values != defaults(bank) }
         if (slots.isNotEmpty()) {
             val romanization = GoodTaigiCustomLayout(newId(), name, LayoutUse.UNIVERSAL, slots)
             val tps = GoodTaigiCustomLayout(newId(), name, LayoutUse.TPS, slots)
@@ -96,4 +96,25 @@ internal object GoodTaigiLayoutSelection {
         }
         prefs[PreferenceKeys.GOOD_TAIGI] = settings.encodeWith(emptyMap())
     }
+
+    /**
+     * Clears the text typed into the slots of saved layouts, which the editor no longer offers (2026-12). Runs
+     * beside [carryOverSlots], once: a later change of the built-in contents must not make a moved one look typed.
+     */
+    fun clearTypedText(
+        prefs: MutablePreferences,
+        defaults: (GoodTaigiSlotBank) -> List<String> = GridSettings::defaultSlots,
+    ) {
+        if (prefs[PreferenceKeys.GOOD_TAIGI_TYPED_TEXT_CLEARED] == true || !hasDefaults(defaults)) return
+        val saved = GoodTaigiCustomLayout.decodeList(prefs[PreferenceKeys.USER_GOOD_TAIGI_LAYOUTS] ?: DEFAULT_LAYOUTS)
+        val cleared = saved.map { it.withoutTypedText(defaults) }
+        if (cleared != saved) prefs[PreferenceKeys.USER_GOOD_TAIGI_LAYOUTS] = GoodTaigiCustomLayout.encodeList(cleared)
+        prefs[PreferenceKeys.GOOD_TAIGI_TYPED_TEXT_CLEARED] = true
+    }
+
+    /**
+     * Whether the engine named its defaults. Without them nothing tells a customized slot from a built-in one,
+     * so stored slots must be left as they are.
+     */
+    private fun hasDefaults(defaults: (GoodTaigiSlotBank) -> List<String>) = GoodTaigiSlotBank.entries.all { defaults(it).size == it.slotCount }
 }

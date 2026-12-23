@@ -13,16 +13,16 @@ import org.junit.Test
 // GoodTaigi custom-layout selection and the move of the shared flick slots into one layout. Mirrors iOS
 // GoodTaigiCustomLayoutTests.
 class GoodTaigiLayoutSelectionTest {
-    private val quick = List(18) { if (it == 1) "to-siā" else "" }
-
     private val defaults = List(18) { "d$it" }
+
+    private val quick = defaults.reversed()
 
     private fun carryOver(
         prefs: MutablePreferences,
         name: String,
     ) {
         var count = 0
-        GoodTaigiLayoutSelection.carryOverSlots(prefs, name, newId = { "new${++count}" }, defaults = { defaults })
+        GoodTaigiLayoutSelection.carryOverSlots(prefs, name, newId = { "new${++count}" }, defaults = { defaults.take(it.slotCount) })
     }
 
     private fun layout(use: LayoutUse) = GoodTaigiCustomLayout("a", "Mine", use, mapOf(GoodTaigiSlotBank.QUICK to quick))
@@ -109,6 +109,40 @@ class GoodTaigiLayoutSelectionTest {
         val prefs = mutablePreferencesOf(PreferenceKeys.GOOD_TAIGI to "11010")
         carryOver(prefs, "x")
         assertEquals("11010", prefs[PreferenceKeys.GOOD_TAIGI])
+        assertNull(prefs[PreferenceKeys.USER_GOOD_TAIGI_LAYOUTS])
+    }
+
+    @Test
+    fun `typed text goes back to the built-in contents, moved and emptied slots stay`() {
+        val typed = listOf("to-siā", "", "d0", "↻") + defaults.drop(4)
+        val tones = listOf("@a", "#a", "9", "#↻") + defaults.drop(4)
+        val layout = layout(LayoutUse.TL).copy(slots = mapOf(GoodTaigiSlotBank.QUICK to typed, GoodTaigiSlotBank.OPEN_TONES to tones))
+        val prefs = mutablePreferencesOf(PreferenceKeys.USER_GOOD_TAIGI_LAYOUTS to GoodTaigiCustomLayout.encodeList(listOf(layout)))
+        GoodTaigiLayoutSelection.clearTypedText(prefs) { emptyList() }
+        assertEquals("without the defaults nothing changes", listOf(layout), GoodTaigiCustomLayout.decodeList(checkNotNull(prefs[PreferenceKeys.USER_GOOD_TAIGI_LAYOUTS])))
+        GoodTaigiLayoutSelection.clearTypedText(prefs) { defaults.take(it.slotCount) }
+        val cleared = GoodTaigiCustomLayout.decodeList(checkNotNull(prefs[PreferenceKeys.USER_GOOD_TAIGI_LAYOUTS])).single()
+        assertEquals(listOf("d0", "", "d0", "↻") + defaults.drop(4), cleared.slots[GoodTaigiSlotBank.QUICK])
+        assertEquals(listOf("d0", "d1", "9", "#↻") + defaults.drop(4), cleared.slots[GoodTaigiSlotBank.OPEN_TONES])
+
+        // A later release with other defaults leaves the moved ones alone.
+        GoodTaigiLayoutSelection.clearTypedText(prefs) { bank -> List(bank.slotCount) { "new$it" } }
+        assertEquals(cleared, GoodTaigiCustomLayout.decodeList(checkNotNull(prefs[PreferenceKeys.USER_GOOD_TAIGI_LAYOUTS])).single())
+    }
+
+    @Test
+    fun `shared slots wait while the engine names no defaults`() {
+        val config = GridSettings("11010").encode(quick = quick)
+        val prefs = mutablePreferencesOf(PreferenceKeys.GOOD_TAIGI to config)
+        GoodTaigiLayoutSelection.carryOverSlots(prefs, "x", defaults = { emptyList() })
+        assertEquals(config, prefs[PreferenceKeys.GOOD_TAIGI])
+    }
+
+    @Test
+    fun `typed text in the shared slots is not carried over`() {
+        val typed = listOf("to-siā") + defaults.drop(1)
+        val prefs = mutablePreferencesOf(PreferenceKeys.GOOD_TAIGI to GridSettings("11010").encode(quick = typed))
+        carryOver(prefs, "x")
         assertNull(prefs[PreferenceKeys.USER_GOOD_TAIGI_LAYOUTS])
     }
 }

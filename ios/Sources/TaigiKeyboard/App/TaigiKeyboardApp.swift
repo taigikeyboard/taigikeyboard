@@ -50,6 +50,7 @@ struct TaigiKeyboardApp: App {
         SharedSettings.shared.carryOverHyphenlessRoman()
         // The flick slots all GoodTaigi cards shared become a custom layout (once).
         SharedSettings.shared.carryOverGoodTaigiSlots(named: DisplayLanguageStore().string(.layoutGoodTaigi))
+        SharedSettings.shared.clearTypedGoodTaigiText()
 
         // Navigation bar title font (UIKit appearance, not affected by SwiftUI .environment)
         let navAppearance = UINavigationBarAppearance()

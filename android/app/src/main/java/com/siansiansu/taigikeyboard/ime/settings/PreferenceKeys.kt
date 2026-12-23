@@ -102,6 +102,9 @@ object PreferenceKeys {
     val USER_GOOD_TAIGI_LAYOUTS = stringPreferencesKey("keyboard__user_good_taigi_layouts")
     val GOOD_TAIGI_LAYOUT_ID = stringPreferencesKey("keyboard__good_taigi_layout_id")
     val TPS_GOOD_TAIGI_LAYOUT_ID = stringPreferencesKey("keyboard__tps_good_taigi_layout_id")
+
+    // Set once the text typed into GoodTaigi slots has been cleared (GoodTaigiLayoutSelection.clearTypedText).
+    val GOOD_TAIGI_TYPED_TEXT_CLEARED = booleanPreferencesKey("keyboard__good_taigi_typed_text_cleared")
     val GLOBE_KEY_ENABLED = booleanPreferencesKey("keyboard__globe_key_enabled")
     val SOUND_FEEDBACK_ENABLED = booleanPreferencesKey("keyboard__sound_feedback_enabled")
     val VIBRATION_FEEDBACK_ENABLED = booleanPreferencesKey("keyboard__vibration_feedback_enabled")

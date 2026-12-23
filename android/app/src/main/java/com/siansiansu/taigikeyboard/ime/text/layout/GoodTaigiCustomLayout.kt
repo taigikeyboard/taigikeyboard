@@ -38,6 +38,24 @@ enum class GoodTaigiSlotBank(
     /** A slot's value as shown, without a tone bank's prefix. */
     fun label(value: String) = if (isTone && (value.startsWith(TEXT_PREFIX) || value.startsWith(SHORTCUT_PREFIX))) value.drop(1) else value
 
+    /**
+     * [values] with each text the user typed (until 2026-12 the editor had a field for it) back at the slot's
+     * [defaults]. The built-in contents stay wherever they were moved, and so do the emptied slots.
+     */
+    fun withoutTypedText(
+        values: List<String>,
+        defaults: List<String>,
+    ): List<String> {
+        val offered =
+            when (this) {
+                QUICK, RING -> COMMANDS
+                MARKS -> PUNCTUATION
+                OPEN_TONES, STOPPED_TONES -> TONE_CODES + COMMANDS.map { SHORTCUT_PREFIX + it }
+            }
+        val known = (offered + defaults + "").toSet()
+        return values.zip(defaults) { value, default -> if (value in known) value else default }
+    }
+
     companion object {
         /** Slots of one layer: the tap, then the eight flicks clockwise from east. */
         const val LAYER_SLOTS = 9
@@ -45,6 +63,11 @@ enum class GoodTaigiSlotBank(
         // A tone slot holds a tone code, or text behind one of these: typed as it is, or as a shortcut.
         const val TEXT_PREFIX = "@"
         const val SHORTCUT_PREFIX = "#"
+
+        // What the editor's tray offers.
+        val PUNCTUATION = "-!?,.、：；…—「」『』（）《》〈〉～".map(Char::toString)
+        val TONE_CODES = listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "--", "␣")
+        val COMMANDS = listOf("斷候選", "↻")
     }
 }
 
@@ -67,6 +90,12 @@ data class GoodTaigiCustomLayout(
         values: List<String>,
         defaults: List<String>,
     ) = copy(slots = if (values == defaults) slots - bank else slots + (bank to values))
+
+    /** This layout with every bank's [GoodTaigiSlotBank.withoutTypedText]. */
+    fun withoutTypedText(defaults: (GoodTaigiSlotBank) -> List<String>): GoodTaigiCustomLayout =
+        slots.entries.fold(this) { layout, (bank, values) ->
+            defaults(bank).let { layout.with(bank, bank.withoutTypedText(values, it), it) }
+        }
 
     fun duplicated(name: String) = copy(id = UUID.randomUUID().toString(), name = name)
 

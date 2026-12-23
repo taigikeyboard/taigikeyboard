@@ -62,6 +62,24 @@ enum GoodTaigiSlotBank: String, CaseIterable, Codable {
     static let textPrefix = "@"
     static let shortcutPrefix = "#"
 
+    /// What the editor's tray offers.
+    static let punctuation = "-!?,.、：；…—「」『』（）《》〈〉～".map(String.init)
+    static let toneCodes = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "--", "␣"]
+    static let commands = ["斷候選", "↻"]
+
+    /// `values` with each text the user typed (until 2026-12 the editor had a field for it) back at the
+    /// slot's default. The built-in contents stay wherever they were moved, and so do the emptied slots.
+    func withoutTypedText(_ values: [String]) -> [String] {
+        let offered = switch self {
+        case .quick, .ring: Self.commands
+        case .marks: Self.punctuation
+        case .openTones, .stoppedTones: Self.toneCodes + Self.commands.map { Self.shortcutPrefix + $0 }
+        }
+        let defaults = defaults
+        let known = Set(offered + defaults + [""])
+        return zip(values, defaults).map { known.contains($0) ? $0 : $1 }
+    }
+
     /// A slot's value as shown, without a tone bank's prefix.
     func label(of value: String) -> String {
         let hasPrefix = isTone && [Self.textPrefix, Self.shortcutPrefix].contains(String(value.prefix(1)))
@@ -72,6 +90,12 @@ enum GoodTaigiSlotBank: String, CaseIterable, Codable {
     var defaults: [String] {
         let offset = Self.allCases.prefix { $0 != self }.reduce(0) { $0 + $1.slotCount }
         return Array(Self.engineDefaults.dropFirst(offset).prefix(slotCount))
+    }
+
+    /// Whether the engine named its defaults. Without them nothing tells a customized slot from a built-in one,
+    /// so stored slots must be left as they are.
+    static var hasDefaults: Bool {
+        allCases.allSatisfy { $0.defaults.count == $0.slotCount }
     }
 
     /// Every bank's default slots, in `allCases` order.
@@ -124,6 +148,17 @@ struct GoodTaigiCustomLayout: StoredLayout, Hashable {
     subscript(bank: GoodTaigiSlotBank) -> [String] {
         get { customized(bank) ?? bank.defaults }
         set { slots[bank.rawValue] = newValue == bank.defaults ? nil : newValue }
+    }
+
+    /// This layout with every bank's `GoodTaigiSlotBank.withoutTypedText`.
+    func withoutTypedText() -> GoodTaigiCustomLayout {
+        var copy = self
+        for bank in GoodTaigiSlotBank.allCases {
+            if let values = customized(bank) {
+                copy[bank] = bank.withoutTypedText(values)
+            }
+        }
+        return copy
     }
 
     /// The layout in `layouts` selected for `inputMode` (TPS has its own selection), while that is a
