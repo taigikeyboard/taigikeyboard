@@ -248,3 +248,42 @@ fn partial_tone_phrases_with_only_final_tone_mark_convert_to_dictionary_words() 
         );
     }
 }
+
+// §17 case 4: the word list orders the tone an interior space writes first
+// among the words of one length, with text typed past them too, and keeps
+// longer words ahead of shorter ones.
+#[test]
+fn a_front_word_list_puts_the_tone_the_space_writes_first() {
+    if !production_lexicon_ready() {
+        eprintln!("production artifacts absent — run `make dict`; skipping.");
+        return;
+    }
+    let config = config_converting("tps");
+    let front_rows = |keys: &str| {
+        let mut engine = Engine::new();
+        type_keys(&mut engine, keys, &config);
+        requests::apply(
+            Intent::MoveCaret {
+                direction: Some(composing::api::CaretDirection::Start),
+            },
+            &mut engine,
+            &config,
+        );
+        listed_rows(&mut engine, &config)
+    };
+    let rows = front_rows("ㄍㆲ ㄍㄛ˪ㄒㄧ˫");
+    let at = |tl: &str| rows.iter().position(|(_, _, row_tl)| row_tl == tl);
+    let (kongko, kongko2, kong) = (at("kong-kò"), at("kóng-kò"), at("kong"));
+    assert!(
+        kongko.is_some() && kongko < kongko2 && kongko2 < kong,
+        "{rows:?}"
+    );
+    // One Hanji with both readings: the row kept is the reading typed.
+    let rows = front_rows("ㄧㄢ ㄉㄠˊㄒㄧ˫");
+    let ian_tau: Vec<_> = rows
+        .iter()
+        .filter(|(_, hanji, _)| hanji == "嫣投")
+        .map(|(_, _, tl)| tl.as_str())
+        .collect();
+    assert_eq!(ian_tau, ["ian-tâu"], "{rows:?}");
+}

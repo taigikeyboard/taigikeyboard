@@ -34,11 +34,12 @@ use crate::common::{
 use lexicon::CustomEntry;
 use test_support::{engine_install_lock, write_temp};
 
-/// Three families, each minimal for one axis of the fix:
+/// Four families, each minimal for one axis of the fix:
 /// - `ㄒㄧ` open rime: 詩 (si1, unmarked) vs 死 (si2) / 是 (si7). The
 ///   higher-frequency wrong-tone rows are what the reporter saw.
 /// - `ㄐㄧㆵ` stop coda: 這 (tsit4, unmarked) vs 一 (tsit8, dotted coda,
 ///   the higher frequency). 之 (tsi1) is the strict-prefix control.
+/// - `ㄍㆲ` + `ㄍㄛ˪`: 公告 (kong1-kò) vs the far likelier 廣告 (kóng-kò).
 /// - `ㄍㄠ` + `ㄉㄞ˪`: 交 (kau1) vs 到 (kau3) / 猴 (kau5) for the pinned
 ///   leading span, and 交代 (kau1-tài) for the §31 cross-space phrase.
 fn fixture_rows() -> Vec<Row> {
@@ -112,6 +113,34 @@ fn fixture_rows() -> Vec<Row> {
             tl: "kau-tài",
             syll: 2,
             freq: 200,
+        },
+        Row {
+            toneless_key: "",
+            hanji: "公",
+            tl: "kong",
+            syll: 1,
+            freq: 100,
+        },
+        Row {
+            toneless_key: "",
+            hanji: "告",
+            tl: "kò",
+            syll: 1,
+            freq: 100,
+        },
+        Row {
+            toneless_key: "",
+            hanji: "公告",
+            tl: "kong-kò",
+            syll: 2,
+            freq: 10,
+        },
+        Row {
+            toneless_key: "",
+            hanji: "廣告",
+            tl: "kóng-kò",
+            syll: 2,
+            freq: 900,
         },
     ]
 }
@@ -398,5 +427,42 @@ fn pinned_candidate_span_consumes_the_trailing_separator() {
         *end as usize,
         raw.len(),
         "{raw:?}: 詩's span must reach raw len so the commit eats the marker"
+    );
+}
+
+// §17 case 4: an interior space orders the readings of the unmarked tone it
+// writes first and drops none; without the space the corpus order stands.
+#[test]
+fn interior_space_ranks_the_unmarked_tone_first() {
+    let _lock = engine_install_lock();
+    install_fixture_tps();
+    let two_syllable_words = |raw: &str| {
+        let mut hanji = fetch_hanji(raw);
+        hanji.retain(|h| h == "公告" || h == "廣告");
+        hanji
+    };
+    let (kong, ko) = (tps("kong"), tps("kò"));
+    assert_eq!(
+        two_syllable_words(&format!("{kong} {ko}")),
+        ["公告", "廣告"]
+    );
+    assert_eq!(two_syllable_words(&format!("{kong}{ko}")), ["廣告", "公告"]);
+    // No mark in the span: the user is not typing tones.
+    assert_eq!(
+        two_syllable_words(&format!("{kong} {}", tps("ko"))),
+        ["廣告", "公告"]
+    );
+    // Text typed past the words: 廣告 never sinks below the shorter 公.
+    let front = fetch_hanji(&format!("{kong} {ko}{}", tps("si")));
+    let at = |word: &str| front.iter().position(|h| h == word);
+    assert!(at("廣告").is_some() && at("廣告") < at("公"), "{front:?}");
+    // A word the user filed still leads.
+    let custom = vec![CustomEntry {
+        roman: "kóng-kò".to_owned(),
+        hanji: Some("廣告".to_owned()),
+    }];
+    assert_eq!(
+        fetch_hanji_with_custom(&format!("{kong} {ko}"), custom).first(),
+        Some(&"廣告".to_owned())
     );
 }

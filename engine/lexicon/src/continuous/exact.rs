@@ -108,15 +108,19 @@ pub(super) fn exact_candidates_for_key(
                 record.kautian_subtag,
                 filter,
             );
-            sink(record_to_candidate(
-                record,
-                effective,
-                consumed_span,
-                ctx.freq_map,
-                ctx.now_ms,
-                ctx.context,
-                COVERAGE_KIND_FULL,
-            ));
+            let space_tone_rank = tone_pin.space_tone_rank(Some(matched_key), &record.tl);
+            sink(RawCandidate {
+                space_tone_rank,
+                ..record_to_candidate(
+                    record,
+                    effective,
+                    consumed_span,
+                    ctx.freq_map,
+                    ctx.now_ms,
+                    ctx.context,
+                    COVERAGE_KIND_FULL,
+                )
+            });
         },
     );
 }

@@ -30,7 +30,7 @@ The dispatch caller runs the fetch twice: a neutral pass discovers the candidate
 
 ### 3.2 User weight and sort key
 
-**Sort key.** `CandidateSortKey` ([`sort_key.rs`](../../engine/ranking/src/sort_key.rs)) is a lexicographic 12-field key, shared by the span-local list, the partial-prefix and abbreviation blocks, the Step 4d merged re-sort and the walker's per-edge word pick (`lexicon::pick_edge_word`):
+**Sort key.** `CandidateSortKey` ([`sort_key.rs`](../../engine/ranking/src/sort_key.rs)) is a lexicographic 13-field key, shared by the span-local list, the partial-prefix and abbreviation blocks, the Step 4d merged re-sort and the walker's per-edge word pick (`lexicon::pick_edge_word`):
 
 | # | Field | Order | Meaning |
 |---|---|---|---|
@@ -39,17 +39,18 @@ The dispatch caller runs the fetch twice: a neutral pass discovers the candidate
 | 3 | `coverage_kind` | partial prefix last | a partial prefix sorts after a full syllable or an abbreviation, which tie (`mk` → the abbreviation 物件 before the extension 毋甘). The stored ordinal stays full `0`, prefix `1`, abbreviation `2` |
 | 4 | `user_weight` | descending | decayed user-selection weight; orders the selected words (field 2 already put them before every never-selected one) — a picked custom word gets no lift over a heavier-picked dictionary word. An abbreviation hit reads only the picks made through an abbreviation (`abbrev_count`), a reading only the rest |
 | 5 | `abbreviation` | 0 first | 1 = abbreviation hit (`COVERAGE_KIND_ABBREV`); among rows the fields above tie, a reading leads an abbreviation (librime's abbreviation credibility penalty). A word picked through the abbreviation itself leads the never-picked readings on field 2 |
-| 6 | `context_rank` | ascending | continuation of the previous word (behavioral-invariants §56 `INVARIANT_CONTINUOUS_CONTEXT_RERANK`) |
-| 7 | `walker_cost` | ascending | `dictionary.bin` corpus cost (milli-nats); `WALKER_COST_UNPRICED` for custom / learned / synthesized rows, which therefore follow every priced row of their tier unless a field above lifts them |
-| 8 | `score` | descending | `calculate_continuous_score` = `freq × (1 + 0.1 × (syllables − 1))`, purely dictionary-derived |
-| 9 | `freq` | descending | raw dictionary frequency |
-| 10 | `coverage` | descending | consumed bytes — a weak tiebreak only |
-| 11 | `source_rank` | ascending | `source_tier_rank`: custom 0, kautian 1, taigitv 2, stti 3, kungge 4, other 5 |
-| 12 | `stable_idx` | ascending | insertion order |
+| 6 | `space_tone` | 0 first | TPS only: 1 = in a span with a typed tone mark, a syllable the user closed with an interior space reads as a tone other than 1 / 4 (behavioral-invariants §17 case 4). `ㄍㆲ`␣`ㄍㄛ˪` → 公告 before 廣告; below the picks and the custom words, above the previous word's context, which is a guess where this is typed. Read only for a word covering the whole input (and a walker edge over its own span): tier 1 mixes words of every length, so there it would sink a longer word below rare single syllables |
+| 7 | `context_rank` | ascending | continuation of the previous word (behavioral-invariants §56 `INVARIANT_CONTINUOUS_CONTEXT_RERANK`) |
+| 8 | `walker_cost` | ascending | `dictionary.bin` corpus cost (milli-nats); `WALKER_COST_UNPRICED` for custom / learned / synthesized rows, which therefore follow every priced row of their tier unless a field above lifts them |
+| 9 | `score` | descending | `calculate_continuous_score` = `freq × (1 + 0.1 × (syllables − 1))`, purely dictionary-derived |
+| 10 | `freq` | descending | raw dictionary frequency |
+| 11 | `coverage` | descending | consumed bytes — a weak tiebreak only |
+| 12 | `source_rank` | ascending | `source_tier_rank`: custom 0, kautian 1, taigitv 2, stti 3, kungge 4, other 5 |
+| 13 | `stable_idx` | ascending | insertion order |
 
 Fields 2–5 are the order the Ranking Engine Lab's proposal settled on (2026-11); before it, `abbreviation` was field 2, so every reading of a tier led every abbreviation, and a one-word walker path stayed at slot 0. Since then a one-word path is sorted, except that one-syllable prefix picks stand aside for it (step 4d).
 
-There is no recency field: recency enters only through the decay inside `user_weight`. The TPS word list re-sorts the step 4d order by consumed length, longer first and stable (H4): its whole-input rows keep the sentence list's order (a never-picked list reads full readings, abbreviations, prefix extensions), and the front-segment rows follow by length whatever the counts or the custom source. `CandidateSortKey::without_context` neutralizes field 6 for the walker's context-free edge pick.
+There is no recency field: recency enters only through the decay inside `user_weight`. The TPS word list re-sorts the step 4d order by consumed length, longer first and stable (H4): its whole-input rows keep the sentence list's order (a never-picked list reads full readings, abbreviations, prefix extensions), and the front-segment rows follow by length whatever the counts or the custom source; within one length the never-picked front rows put `space_tone` 0 first. `CandidateSortKey::without_context` neutralizes field 7 for the walker's context-free edge pick.
 
 **User weight.** `FrequencyData::user_weight(now_ms)` → `decayed_user_weight_delta(count, now_ms, last_used_ms)` ([`engine/ranking/src/score.rs`](../../engine/ranking/src/score.rs)):
 

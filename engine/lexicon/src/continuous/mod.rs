@@ -229,6 +229,10 @@ pub struct RawCandidate {
     /// candidate, and from which layer (`ranking::CONTEXT_RANK_*`): the
     /// `CandidateSortKey` dimension below `user_weight` and above `score` (§56).
     pub context_rank: u8,
+    /// `1` when the reading gives a syllable the user closed with an interior
+    /// TPS space a tone other than 1 / 4 in a span with a typed tone mark, else
+    /// `0` (§17 case 4): the `CandidateSortKey` dimension above `context_rank`.
+    pub space_tone_rank: u8,
     /// v3.5.8 Phase 9 Item 10 — coverage kind for the new partial-prefix
     /// path. [`COVERAGE_KIND_FULL`] for the existing
     /// `fetch_candidates_for_keys_with_barriers` lookup-exact path;
@@ -274,6 +278,7 @@ impl RawCandidate {
             consumed_span: self.consumed_span,
             user_weight: self.user_weight,
             context_rank: self.context_rank,
+            space_tone_rank: self.space_tone_rank,
             walker_cost: self.walker_cost,
             score: self.score,
             frequency: self.frequency,
