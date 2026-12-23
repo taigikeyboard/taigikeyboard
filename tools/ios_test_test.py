@@ -21,6 +21,7 @@ def _make_action_log(
     *,
     launch_section_count: int | None = None,
     crash_messages: list[str] | None = None,
+    worker_titles: list[str] | None = None,
 ) -> dict[str, object]:
     """Build a minimal xcresult action-log JSON matching Xcode's real schema.
 
@@ -78,6 +79,44 @@ def _make_action_log(
         }
         for msg in (crash_messages or [])
     ]
+    root_subsections: list[dict[str, object]] = [
+        {
+            "domainType": "Xcode.IDEActivityLogDomainType.LaunchLog",
+            "title": "Launch actions",
+            "duration": 1.0,
+            "result": "succeeded",
+            "messages": [],
+            "attachments": [],
+            "subsections": subsections,
+        }
+    ]
+    if worker_titles is not None:
+        root_subsections.append(
+            {
+                "domainType": "com.apple.dt.unit.cocoaUnitTest",
+                "title": "Test target TaigiKeyboardTests",
+                "duration": 1.0,
+                "result": "succeeded",
+                "messages": [],
+                "attachments": [],
+                "subsections": [
+                    {
+                        "domainType": "com.apple.dt.IDE.UnitTestLogSection.Worker",
+                        "title": wt,
+                        "duration": 1.0,
+                        "result": "succeeded",
+                        "testDetails": {
+                            "runnableUTI": "com.apple.application-bundle",
+                            "wasSkipped": False,
+                        },
+                        "messages": [],
+                        "attachments": [],
+                        "subsections": [],
+                    }
+                    for wt in worker_titles
+                ],
+            }
+        )
     return {
         "domainType": "com.apple.dt.unit.cocoaUnitTest",
         "title": "Test TaigiKeyboardTests",
@@ -85,17 +124,7 @@ def _make_action_log(
         "result": "succeeded",
         "messages": test_messages,
         "attachments": [],
-        "subsections": [
-            {
-                "domainType": "Xcode.IDEActivityLogDomainType.LaunchLog",
-                "title": "Launch actions",
-                "duration": 1.0,
-                "result": "succeeded",
-                "messages": [],
-                "attachments": [],
-                "subsections": subsections,
-            }
-        ],
+        "subsections": root_subsections,
     }
 
 
@@ -411,7 +440,87 @@ else:
             )
             res = self._run_wrapper()
             self.assertEqual(res.returncode, 1)
-            self.assertIn("no 'Process with pid ... launched' event", res.stderr)
+            self.assertIn("no test-host launch recorded", res.stderr)
+
+    def test_xcode26_launch_log_without_pid_notice_passes(self) -> None:
+        with self.subTest(case="single worker with pid"):
+            self._install_fakes(
+                action_log=_make_action_log(
+                    [],
+                    launch_section_count=1,
+                    worker_titles=["TaigiKeyboard (10690)"],
+                )
+            )
+            res = self._run_wrapper()
+            self.assertEqual(res.returncode, 0, res.stderr)
+            self.assertIn(
+                "ios-test: OK — 1 test-host launch (pid 10690), 0 new crash reports",
+                res.stdout,
+            )
+
+        with self.subTest(case="worker with pid plus pid-less worker"):
+            self._install_fakes(
+                action_log=_make_action_log(
+                    [],
+                    launch_section_count=1,
+                    worker_titles=["TaigiKeyboard (10690)", "TaigiKeyboard"],
+                )
+            )
+            res = self._run_wrapper()
+            self.assertEqual(res.returncode, 0, res.stderr)
+            self.assertIn("(pid 10690)", res.stdout)
+
+        with self.subTest(case="launch section without worker pid"):
+            self._install_fakes(
+                action_log=_make_action_log([], launch_section_count=1)
+            )
+            res = self._run_wrapper()
+            self.assertEqual(res.returncode, 0, res.stderr)
+            self.assertIn(
+                "ios-test: OK — 1 test-host launch, 0 new crash reports",
+                res.stdout,
+            )
+
+    def test_xcode26_respawn_without_pid_notice_fails(self) -> None:
+        with self.subTest(case="two launch sections without pid notices"):
+            self._install_fakes(
+                action_log=_make_action_log(
+                    [],
+                    launch_section_count=2,
+                    worker_titles=["TaigiKeyboard (10690)"],
+                )
+            )
+            res = self._run_wrapper()
+            self.assertEqual(res.returncode, 1)
+            self.assertIn("launched 2 times in Launch actions", res.stderr)
+
+        with self.subTest(case="two distinct worker pids"):
+            self._install_fakes(
+                action_log=_make_action_log(
+                    [],
+                    launch_section_count=1,
+                    worker_titles=["TaigiKeyboard (10690)", "TaigiKeyboard (10999)"],
+                )
+            )
+            res = self._run_wrapper()
+            self.assertEqual(res.returncode, 1)
+            self.assertIn("respawned", res.stderr)
+            self.assertIn("10690", res.stderr)
+            self.assertIn("10999", res.stderr)
+
+        with self.subTest(case="launch pid differs from worker pid"):
+            self._install_fakes(
+                action_log=_make_action_log(
+                    [10690],
+                    launch_section_count=1,
+                    worker_titles=["TaigiKeyboard (10999)"],
+                )
+            )
+            res = self._run_wrapper()
+            self.assertEqual(res.returncode, 1)
+            self.assertIn("respawned", res.stderr)
+            self.assertIn("10690", res.stderr)
+            self.assertIn("10999", res.stderr)
 
     def test_action_log_crash_failure_message_fails(self) -> None:
         crash_title = "Crash: TaigiKeyboard at +[XCTFailableInvocation invokeStandardConventionInvocation:completion:]"
