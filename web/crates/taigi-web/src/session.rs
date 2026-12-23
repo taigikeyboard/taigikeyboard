@@ -339,6 +339,14 @@ impl WebSession {
         self.reply(true, &emits, None)
     }
 
+    /// A click on a `⇧` cap of the TPS key panel: converts the glyph before the
+    /// caret as a Shift tap does, and nothing else. It never switches to
+    /// English, where the panel's own caps type nothing.
+    pub(crate) fn tps_shift_press(&mut self) -> String {
+        let emits = tps_shift_tap(&self.runtime, CONTEXT, &mut self.state).unwrap_or_default();
+        self.reply(true, &emits, None)
+    }
+
     /// The caret or the text moved by anything but this page's own write, or
     /// a pointer went down. The auto-space swap deletes the character before
     /// the caret unseen, so the arm cannot outlive the caret it was set at. A
@@ -1536,6 +1544,21 @@ mod tests {
             let mut idle = typing_tps();
             shift_tap_side(&mut idle, "ShiftLeft");
             assert!(idle.state.language_mode.is_english());
+        }
+
+        // A ⇧ cap converts, and does nothing when idle or turned OFF.
+        {
+            let mut cap = typing_tps();
+            assert!(emit_types(&parsed(cap.tps_shift_press())).is_empty());
+            assert!(!cap.state.language_mode.is_english());
+            cap.key_down(&press("1", "Digit1"));
+            assert_eq!(last_preedit(&parsed(cap.tps_shift_press())), "ㆠ");
+            cap.set_settings(
+                r#"{"values":{"inputMode":"tps","tpsManualConversionEnabled":false}}"#,
+            )
+            .unwrap();
+            assert!(emit_types(&parsed(cap.tps_shift_press())).is_empty());
+            assert!(!cap.state.language_mode.is_english());
         }
 
         // Turned OFF: Shift tap while composing TPS commits and toggles English.

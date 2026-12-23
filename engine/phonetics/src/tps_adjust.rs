@@ -302,8 +302,10 @@ pub fn adjust_with_rules(
 /// conversion table (`None` for unmapped characters).
 ///
 /// The replacement is literal (caller does not re-run keystroke auto-correct),
-/// keeping distinct cycles such as `ㄧ → ㆪ → ㆳ → ㄧ` and stop-coda reversions
-/// (`ㆴ → ㄅ`) intact.
+/// keeping cycles such as `ㄣ → ㆬ → ㄇ → ㄣ` and stop-coda reversions (`ㆴ → ㄅ`)
+/// intact. Every glyph comes back to itself; `ㆳ`, the duplicate encoding of
+/// `ㆪ` ([`crate::fold_tps_glyph_alias`]), converts as `ㆪ` does and is never
+/// written.
 pub fn manual_convert(ch: char) -> Option<char> {
     Some(match ch {
         'ㄅ' => 'ㆠ',
@@ -319,7 +321,7 @@ pub fn manual_convert(ch: char) -> Option<char> {
         'ㄗ' => 'ㆡ',
         'ㆡ' => 'ㄗ',
         '\u{3127}' => '\u{31aa}', // ㄧ → ㆪ
-        '\u{31aa}' => '\u{31b3}', // ㆪ → ㆳ
+        '\u{31aa}' => '\u{3127}', // ㆪ → ㄧ
         '\u{31b3}' => '\u{3127}', // ㆳ → ㄧ
         'ㄨ' => 'ㆫ',
         'ㆫ' => 'ㄨ',
@@ -337,7 +339,7 @@ pub fn manual_convert(ch: char) -> Option<char> {
         'ㆰ' => 'ㄢ',
         'ㄣ' => 'ㆬ',
         'ㆬ' => 'ㄇ',
-        'ㄇ' => 'ㆬ',
+        'ㄇ' => 'ㄣ',
         'ㆭ' => 'ㄥ',
         'ㄥ' => 'ㆭ',
         'ㆲ' => 'ㆱ',
@@ -670,7 +672,7 @@ mod tests {
             ('ㄗ', 'ㆡ'),
             ('ㆡ', 'ㄗ'),
             ('\u{3127}', '\u{31aa}'),
-            ('\u{31aa}', '\u{31b3}'),
+            ('\u{31aa}', '\u{3127}'),
             ('\u{31b3}', '\u{3127}'),
             ('ㄨ', 'ㆫ'),
             ('ㆫ', 'ㄨ'),
@@ -688,7 +690,7 @@ mod tests {
             ('ㆰ', 'ㄢ'),
             ('ㄣ', 'ㆬ'),
             ('ㆬ', 'ㄇ'),
-            ('ㄇ', 'ㆬ'),
+            ('ㄇ', 'ㄣ'),
             ('ㆭ', 'ㄥ'),
             ('ㄥ', 'ㆭ'),
             ('ㆲ', 'ㆱ'),
@@ -705,6 +707,14 @@ mod tests {
         assert_eq!(pairs.len(), 44);
         for (input, expected) in pairs {
             assert_eq!(super::manual_convert(input), Some(expected), "{input:?}");
+            // Tapping on comes back to the glyph typed; `ㆳ` joins `ㆪ`'s cycle.
+            let typed = crate::fold_tps_glyph_alias(input);
+            assert!(
+                std::iter::successors(Some(expected), |&c| super::manual_convert(c))
+                    .take(3)
+                    .any(|c| c == typed),
+                "{input:?}"
+            );
         }
         for unmapped in [
             ' ', '-', 'ㄤ', 'ㄛ', 'ㄜ', 'ㄊ', 'ㄆ', 'ㄝ', 'ㆨ', '\u{02cb}', '\u{02eb}', '\u{02d9}',

@@ -410,14 +410,14 @@ fn tps_manual_convert_cycles_glyphs_and_keeps_literal_stop_codas() {
     // 2-cycles & 3-cycles via TpsManualConvert.
     let mut engine = Engine::new();
     tps_key(&mut engine, "ㄧ");
-    for expected in ["ㆪ", "ㆳ", "ㄧ"] {
+    for expected in ["ㆪ", "ㄧ"] {
         manual_convert(&mut engine, &cfg);
         assert_eq!(raw_of(&engine), expected);
     }
 
     let mut nasal = Engine::new();
     tps_key(&mut nasal, "ㄣ");
-    for expected in ["ㆬ", "ㄇ", "ㆬ"] {
+    for expected in ["ㆬ", "ㄇ", "ㄣ"] {
         manual_convert(&mut nasal, &cfg);
         assert_eq!(raw_of(&nasal), expected);
     }

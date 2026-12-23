@@ -555,7 +555,7 @@ pub(crate) const CLEARED_COMPOSING_CHORD: &str = "";
 /// Swift twin: `SettingsStore.swift` `resetGeneralSettings`. The input mode
 /// takes the romanization TPS returns to and the TPS key panel with it; the
 /// Telex guide's wish resets beside them.
-pub(crate) const GENERAL_KEYS: [&str; 36] = [
+pub(crate) const GENERAL_KEYS: [&str; 37] = [
     INPUT_MODE.name,
     KEYBOARD_LAYOUT.name,
     LAST_ROMANIZATION_MODE.name,

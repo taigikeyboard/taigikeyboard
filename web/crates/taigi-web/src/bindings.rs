@@ -212,6 +212,12 @@ impl Session {
         self.inner.tps_key_press(glyph)
     }
 
+    /// A click on a `⇧` cap of the TPS key panel.
+    #[wasm_bindgen(js_name = tpsShiftPress)]
+    pub fn tps_shift_press(&mut self) -> String {
+        self.inner.tps_shift_press()
+    }
+
     /// A click on the panel's page arrows.
     #[wasm_bindgen(js_name = turnPage)]
     pub fn turn_page(&mut self, is_forward: bool) -> String {

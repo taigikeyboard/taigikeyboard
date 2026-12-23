@@ -95,7 +95,7 @@ A TPS custom layout may carry a ↻ key (`Method::TpsCycle` → `composing::tran
 
 ## Manual Symbol Conversion (Web Shift Tap, Not Auto-Correct)
 
-On Web, tapping either Shift key inside an active TPS buffer with **「方音符號手動轉換」** (`tpsManualConversionEnabled`, default ON) enabled sends `Method::TpsManualConvert` → `composing::transition::tps_manual_convert` → `phonetics::tps_manual_convert`. It replaces the single glyph or tone mark immediately before the caret literally without re-running keystroke auto-correct; idle buffers, caret at index 0, and unmapped glyphs (such as `ㄤ`) are no-ops. When idle, outside TPS, or with the toggle OFF, Shift-tap keeps the standard Taigi ↔ English switch.
+On Web, tapping either Shift key inside an active TPS buffer with **「方音符號手動轉換」** (`tpsManualConversionEnabled`, default ON) enabled sends `Method::TpsManualConvert` → `composing::transition::tps_manual_convert` → `phonetics::tps_manual_convert`. It replaces the single glyph or tone mark immediately before the caret literally without re-running keystroke auto-correct; idle buffers, caret at index 0, and unmapped glyphs (such as `ㄤ`) are no-ops. When idle, outside TPS, or with the toggle OFF, Shift-tap keeps the standard Taigi ↔ English switch. A click on a `⇧` cap of the Web key panel only converts: it never switches to English.
 
 44-entry conversion table:
 
@@ -103,6 +103,6 @@ On Web, tapping either Shift key inside an active TPS buffer with **「方音符
 |---|---|
 | Stop / voiced cycles | `ㄅ → ㆠ → ㆴ → ㄅ`, `ㄍ → ㆣ → ㆻ → ㄍ`, `ㄉ ↔ ㆵ`, `ㄏ ↔ ㆷ` |
 | Other consonants | `ㄎ ↔ ㄫ`, `ㄐ ↔ ㆢ`, `ㄗ ↔ ㆡ` |
-| Oral ↔ nasalized vowels | `ㄧ → ㆪ → ㆳ → ㄧ`, `ㄨ ↔ ㆫ`, `ㄚ ↔ ㆩ`, `ㄞ ↔ ㆮ`, `ㆤ ↔ ㆥ`, `ㄠ ↔ ㆯ`, `ㆦ ↔ ㆧ` |
-| Nasal finals | `ㄢ ↔ ㆰ`, `ㄣ → ㆬ`, `ㆬ ↔ ㄇ`, `ㆭ ↔ ㄥ`, `ㆲ ↔ ㆱ` |
+| Oral ↔ nasalized vowels | `ㄧ ↔ ㆪ` (`ㆳ`, its duplicate encoding, → `ㄧ`), `ㄨ ↔ ㆫ`, `ㄚ ↔ ㆩ`, `ㄞ ↔ ㆮ`, `ㆤ ↔ ㆥ`, `ㄠ ↔ ㆯ`, `ㆦ ↔ ㆧ` |
+| Nasal finals | `ㄢ ↔ ㆰ`, `ㄣ → ㆬ → ㄇ → ㄣ`, `ㆭ ↔ ㄥ`, `ㆲ ↔ ㆱ` |
 | Tone marks | `˪ ↔ ˇ`, `ˊ ↔ ˆ` |

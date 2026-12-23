@@ -1231,6 +1231,7 @@ test("TPS Manual Conversion toggle follows Input Mode, persists, and converts on
   await page.reload();
   await expect(inputMode(page)).toHaveValue("tps");
   await expect(manualToggle).not.toBeChecked();
+  await expect(editor).toHaveAttribute("contenteditable", "true");
 
   await editor.focus();
   await editor.press("1");

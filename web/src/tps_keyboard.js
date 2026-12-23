@@ -17,25 +17,6 @@
 const FLASH_MS = 150;
 
 /**
- * Encodes a synthetic Shift key event JSON for an on-screen Shift cap click.
- *
- * @param {"ShiftLeft" | "ShiftRight"} code
- * @param {boolean} shift
- * @returns {string}
- */
-export function shiftKeyJson(code, shift) {
-  return JSON.stringify({
-    key: "Shift",
-    code,
-    shift,
-    ctrl: false,
-    alt: false,
-    meta: false,
-    repeat: false,
-  });
-}
-
-/**
  * Maps a `KeyboardEvent.code` to `"left"`, `"right"`, or `null`.
  *
  * @param {string} code
@@ -79,11 +60,11 @@ export class TpsKeyboard {
   /**
    * `onPress(glyph)`: a glyph cap was clicked. A click is the release over the
    * cap the press began on, as on both desktop panels.
-   * `onShift(code)`: a left or right `⇧` cap was clicked.
+   * `onShift()`: either `⇧` cap was clicked.
    *
    * @param {HTMLElement} root
    * @param {(glyph: string) => void} onPress
-   * @param {(code: "ShiftLeft" | "ShiftRight") => void} [onShift]
+   * @param {() => void} onShift
    */
   constructor(root, onPress, onShift) {
     this.#root = root;
@@ -100,7 +81,7 @@ export class TpsKeyboard {
       const { shift } = cap.dataset;
       if (shift === "left" || shift === "right") {
         this.#flashShift(shift);
-        onShift?.(shift === "left" ? "ShiftLeft" : "ShiftRight");
+        onShift();
         return;
       }
       const { glyph = "", shiftGlyph } = cap.dataset;

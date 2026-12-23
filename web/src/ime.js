@@ -17,7 +17,7 @@ import { drawShortcuts } from "./shortcuts.js";
 import { drawBuild, Sidebar } from "./sidebar.js";
 import { Surface } from "./surface.js";
 import { TelexGuide } from "./telex_guide.js";
-import { shiftKeyJson, TpsKeyboard } from "./tps_keyboard.js";
+import { TpsKeyboard } from "./tps_keyboard.js";
 
 /** @typedef {import("./pkg/taigi_web.js").Session} Session */
 /** @typedef {import("../types/shared.d.ts").Reply} Reply */
@@ -99,10 +99,9 @@ const tpsKeyboard = new TpsKeyboard(
     focusForCap();
     apply(call((session) => session.tpsKeyPress(glyph)));
   },
-  (code) => {
+  () => {
     focusForCap();
-    run((current) => current.keyDown(shiftKeyJson(code, true)));
-    apply(call((current) => current.keyUp(shiftKeyJson(code, false))));
+    apply(call((session) => session.tpsShiftPress()));
   },
 );
 
