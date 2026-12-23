@@ -20,8 +20,8 @@ pub(super) fn rows_for_edge<'a, T>(
 }
 
 /// v3.5.8 S6 — per-fetch map from a user row's walker edge keys (one per
-/// reading, [`custom_edge_keys`]) to the rows under them, in `rows` order (the edge pick's dedupe insertion order,
-/// Codex Q6). `keys_of` MUST run the same shadow pipeline the
+/// reading, [`custom_edge_keys`]) to the rows under them, in `rows` order (the
+/// edge pick's dedupe insertion order, Codex Q6). `keys_of` MUST run the same shadow pipeline the
 /// lattice edge keys run for this fetch's `mode` so a hit is
 /// byte-identical to a `tl:` / `poj:` edge key. Registers the nasal-`oo`
 /// alias beside the canonical key: the dictionary build indexes the `o͘ⁿ`

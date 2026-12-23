@@ -400,20 +400,29 @@ impl CustomDictionaryStore {
 
     /// The entries matching `query_key` for the dictionary search page,
     /// prefix-matched on both the query's form and the abbreviation — the
-    /// system dictionary search's own union (`lexicon::search`). `DISTINCT`
-    /// because one entry owns several side rows.
+    /// system dictionary search's own union (`lexicon::search`), the TL `eng`
+    /// spelling of a TPS query included (`phonetics::respell_tps_eng`).
+    /// `DISTINCT` because one entry owns several side rows.
     pub fn rows_matching(
         &self,
         query_key: &CustomSearchKey,
         limit: usize,
     ) -> Vec<CustomDictionaryRow> {
+        let eng_key = phonetics::respell_tps_eng(&query_key.key);
+        let eng_key = eng_key.as_ref().unwrap_or(&query_key.key);
         self.database
             .read(|connection| {
                 let mut statement = connection.prepare_cached(&format!(
-                    "SELECT DISTINCT entry.id, entry.roman, entry.hanzi, entry.created_at, entry.updated_at\nFROM {TABLE_NAME} AS entry\nJOIN {SEARCH_KEY_TABLE_NAME} AS search_key ON search_key.entry_id = entry.id\nWHERE search_key.family = ?\n  AND search_key.form IN (?, 'abbrev')\n  AND search_key.key LIKE ? || '%'\nORDER BY entry.roman\nLIMIT ?;"
+                    "SELECT DISTINCT entry.id, entry.roman, entry.hanzi, entry.created_at, entry.updated_at\nFROM {TABLE_NAME} AS entry\nJOIN {SEARCH_KEY_TABLE_NAME} AS search_key ON search_key.entry_id = entry.id\nWHERE search_key.family = ?\n  AND search_key.form IN (?, 'abbrev')\n  AND (search_key.key LIKE ? || '%' OR search_key.key LIKE ? || '%')\nORDER BY entry.roman\nLIMIT ?;"
                 ))?;
                 let rows = statement.query_map(
-                    params![query_key.family, query_key.form, query_key.key, limit as i64],
+                    params![
+                        query_key.family,
+                        query_key.form,
+                        query_key.key,
+                        eng_key,
+                        limit as i64
+                    ],
                     decode_row,
                 )?;
                 rows.collect()
@@ -655,11 +664,10 @@ impl CustomDictionaryStore {
     /// (`stored_row`) into it — the rows written before the write boundary
     /// normalised: a decomposed CSV import (NFD), a roman saved with tone
     /// digits (`tsui2-ong5-tshut`), a roman-only word saved with its roman
-    /// repeated in the Hanji column (`lán,lán`). No marker: the stamp
-    /// says which derivation the keys came from and `application_id` is the
-    /// takeover, so the scan is the gate — a file an older build writes into again heals on the next
-    /// launch, and a file with nothing to fix costs one read that keeps no
-    /// rows. The search keys are derived again from the rewritten roman and
+    /// repeated in the Hanji column (`lán,lán`). No marker: the
+    /// stamp says which derivation the keys came from and `application_id` is
+    /// the takeover, so the scan is the gate — a file with nothing to fix
+    /// costs one read that keeps no rows. The search keys are derived again from the rewritten roman and
     /// replaced with it. Ids and timestamps are kept; two rows that become
     /// identical both stay (a repair never deletes a word). Each rewrite is
     /// conditional on the row still being the one read, so an edit made in

@@ -36,9 +36,8 @@ pub(super) fn fused_custom_typed_key(typed_key: &str) -> String {
 ///
 /// Measured on [`phonetics::api::custom_search_reading`] — the reading the
 /// store's search keys were derived from, so a row the store matched is
-/// judged on the same surface (not the identity fold
-/// `canonical_tl_form`, which keeps a TL-literal `eng` the search keys
-/// fold). A TPS key reads [`phonetics::api::custom_tps_reading`], the
+/// judged on the same surface — and, when that does not reach, on the TL
+/// reading that keeps `eng` / `ek`, which the keys are filed under too. A TPS key reads [`phonetics::api::custom_tps_reading`], the
 /// number-token-free surface the TPS search keys come from, and is measured
 /// on the reading of the typed keys the entry matches ([`tps_matched_body`],
 /// §35).

@@ -4,7 +4,7 @@
 //! stored key may hold the other.
 
 use phonetics::api::CustomSearchKey;
-use phonetics::{reads_as_tps_eng, tps_ambiguity_family, KeyFamily};
+use phonetics::{glyphs_with_next, reads_as_tps_eng, tps_ambiguity_family, KeyFamily};
 
 /// Above every stored key that starts with the text in front of it.
 const RANGE_END: char = '\u{10FFFF}';
@@ -62,13 +62,7 @@ fn glyph_readings(glyph: char, next: Option<char>) -> Option<Vec<char>> {
 }
 
 fn has_readings(text: &str) -> bool {
-    let mut chars = text.chars().peekable();
-    while let Some(c) = chars.next() {
-        if glyph_readings(c, chars.peek().copied()).is_some() {
-            return true;
-        }
-    }
-    false
+    glyphs_with_next(text).any(|(glyph, next)| glyph_readings(glyph, next).is_some())
 }
 
 /// [`exact_patterns`] for keys that START with another reading of `query_key`.
@@ -86,9 +80,8 @@ fn pattern(fixed: &str, text: &str) -> KeyPattern {
     let mut glob = fixed.to_owned();
     let mut range_start = fixed.to_owned();
     let mut in_fixed_run = true;
-    let mut chars = text.chars().peekable();
-    while let Some(c) = chars.next() {
-        if let Some(readings) = glyph_readings(c, chars.peek().copied()) {
+    for (c, next) in glyphs_with_next(text) {
+        if let Some(readings) = glyph_readings(c, next) {
             in_fixed_run = false;
             glob.push('[');
             glob.extend(readings);

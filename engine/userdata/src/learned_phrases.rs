@@ -254,10 +254,10 @@ impl LearnedPhraseStore {
 
     /// Rebuilds every phrase's search keys once when the file predates the
     /// current derivation (`user_version` below `SCHEMA_VERSION`), then
-    /// stamps it. The stamp reaches every file — a native store's included, which
-    /// the open marks taken over without re-deriving. The keys are derived outside the
-    /// transaction (an FFI round-trip has no business holding the write lock);
-    /// a phrase whose reading will not derive keeps its keys. Idempotent: two
+    /// stamps it. The stamp reaches every file — a native store's included,
+    /// which the open marks taken over without re-deriving. The keys are
+    /// derived outside the transaction (an FFI round-trip has no business
+    /// holding the write lock); a phrase whose reading will not derive keeps its keys. Idempotent: two
     /// processes doing it together write the same keys.
     pub fn rederive_search_keys_if_needed(&self) -> Result<(), UserDataDatabaseError> {
         let stored: Option<Vec<(i64, String)>> = self

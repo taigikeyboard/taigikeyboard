@@ -368,10 +368,13 @@ pub(crate) fn left_anchored_keys_and_restrictions(
     let has_phrase_reading = |end: usize| lattice.edges().iter().any(|&(s, e)| e == end && s > 0);
     // `ㆤ` + the `ㄫ` key is a single syllable only as TL `eng` (§35); typed as
     // is it is two (`ㆤ|ㆭˊ`). Where the two-syllable reading holds, the span
-    // does not anchor, so `ㆤㆭˊ` still lists 的 and `ㄏㆤㄥ` still lists 火.
-    single_ends.retain(|&end| {
-        !(phonetics::contains_tps_eng_alias(&lowered[..end]) && has_phrase_reading(end))
-    });
+    // neither anchors, so `ㆤㆭˊ` still lists 的 and `ㄏㆤㄥ` still lists 火, nor
+    // rescues a shorter prefix (`ㄍㄨㆤㄥ` lists 過, not ku 久 for `ku|eng`).
+    let is_two_syllables_as_typed = |start: usize, end: usize| {
+        phonetics::contains_tps_eng_alias(&lowered[start..end])
+            && lattice.edges().iter().any(|&(s, e)| e == end && s > start)
+    };
+    single_ends.retain(|&end| !is_two_syllables_as_typed(0, end));
     // "Dead" = no lattice path from `end` to the farthest edge end, so a chain
     // that leaves `end` and dies (`sisiunn7`) counts, while a span before a
     // mistyped tail (`tai5gi2` + `boh7`) does not.
@@ -398,7 +401,11 @@ pub(crate) fn left_anchored_keys_and_restrictions(
         matches!(mode, InputMode::Tps)
             && valid_span_endings_lowered_with_barriers(&lowered, end, inv, mode, 1, barriers)
                 .into_iter()
-                .any(|next_end| Some(next_end) > anchor_single_end && !is_closed_dead_end(next_end))
+                .any(|next_end| {
+                    Some(next_end) > anchor_single_end
+                        && !is_closed_dead_end(next_end)
+                        && !is_two_syllables_as_typed(end, next_end)
+                })
     };
 
     let mut out = Vec::with_capacity(lattice.edges().len());

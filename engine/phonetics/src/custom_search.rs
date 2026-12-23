@@ -145,8 +145,8 @@ fn without_number_tokens(reading: &str) -> String {
 /// in `mode`, whichever spelling was saved. English shows the saved
 /// spelling. TL and TPS read a Latin roman as TL (as `stored_roman_mode` does), so
 /// a TL special final stays (`téng`, as [`canonical_tl_form`] keeps it), unless
-/// it carries a POJ-only spelling (`chêng` → `tsîng`); POJ reads it as POJ. A token that is not a syllable stays as written in TL /
-/// POJ; TPS, which cannot spell it (`iPhone`, a stop syllable in a non-stop
+/// it carries a POJ-only spelling (`chêng` → `tsîng`); POJ reads it as POJ. A
+/// token that is not a syllable stays as written in TL / POJ; TPS, which cannot spell it (`iPhone`, a stop syllable in a non-stop
 /// tone), shows the whole saved spelling.
 ///
 /// [`canonical_tl_form`]: crate::api::canonical_tl_form

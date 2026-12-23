@@ -76,6 +76,6 @@ pub use tps_adjust::{
     adjust_with_rules as tps_input_adjust_with_rules, TpsAutoCorrectConfig,
 };
 pub use tps_ambiguity::{
-    contains_tps_eng_alias, fold_tps_ambiguity, reads_as_tps_eng, respell_tps_eng,
-    tps_ambiguity_family, TpsFamilyMember, TpsGlyphRole, TPS_ENG,
+    contains_tps_eng_alias, fold_tps_ambiguity, glyphs_with_next, reads_as_tps_eng,
+    respell_tps_eng, tps_ambiguity_family, TpsFamilyMember, TpsGlyphRole, TPS_ENG,
 };

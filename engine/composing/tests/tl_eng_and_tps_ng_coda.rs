@@ -162,4 +162,8 @@ fn e_before_the_ng_key_finds_eng_words_and_keeps_the_two_syllable_reading() {
     assert!(lists("ㆤㆭˊ", "的"));
     assert!(lists("ㄏㆤㄥ", "火"));
     assert!(lists("ㄏㆤㆭ", "火"));
+    // Nor may it bring back a prefix the longest syllable hides (§18): kue 過
+    // hides ku 久, which `ku|eng` would otherwise straddle.
+    assert!(lists("ㄍㄨㆤㄥ", "過"));
+    assert!(!lists("ㄍㄨㆤㄥ", "久"));
 }

@@ -134,13 +134,14 @@ pub fn respell_tps_eng(text: &str) -> Option<String> {
 
 /// Whether `text` holds a glyph pair [`reads_as_tps_eng`] accepts.
 pub fn contains_tps_eng_alias(text: &str) -> bool {
-    let mut chars = text.chars().peekable();
-    while let Some(c) = chars.next() {
-        if reads_as_tps_eng(c, chars.peek().copied()) {
-            return true;
-        }
-    }
-    false
+    glyphs_with_next(text).any(|(glyph, next)| reads_as_tps_eng(glyph, next))
+}
+
+/// Each glyph of `text` with the one after it, which is what
+/// [`reads_as_tps_eng`] judges.
+pub fn glyphs_with_next(text: &str) -> impl Iterator<Item = (char, Option<char>)> + '_ {
+    let nexts = text.chars().skip(1).map(Some).chain(std::iter::once(None));
+    text.chars().zip(nexts)
 }
 
 /// `text` with every family glyph replaced by its family's first member, and
@@ -149,16 +150,15 @@ pub fn contains_tps_eng_alias(text: &str) -> bool {
 /// (every glyph involved is 3 bytes); text without such a glyph comes back
 /// unchanged, romanization included.
 pub fn fold_tps_ambiguity(text: &str) -> String {
-    let mut chars = text.chars().peekable();
-    let mut folded = String::with_capacity(text.len());
-    while let Some(c) = chars.next() {
-        folded.push(if reads_as_tps_eng(c, chars.peek().copied()) {
-            'ㄝ'
-        } else {
-            tps_ambiguity_family(c).map_or(c, |family| family[0].glyph)
-        });
-    }
-    folded
+    glyphs_with_next(text)
+        .map(|(glyph, next)| {
+            if reads_as_tps_eng(glyph, next) {
+                'ㄝ'
+            } else {
+                tps_ambiguity_family(glyph).map_or(glyph, |family| family[0].glyph)
+            }
+        })
+        .collect()
 }
 
 #[cfg(test)]
