@@ -33,7 +33,7 @@ use windows::Win32::UI::HiDpi::{
 };
 use windows::Win32::UI::Input::KeyboardAndMouse::{GetCapture, ReleaseCapture, SetCapture};
 use windows::Win32::UI::WindowsAndMessaging::{
-    CreateWindowExW, DefWindowProcW, DestroyWindow, GetCursorPos, GetWindowLongPtrW,
+    CreateWindowExW, DefWindowProcW, DestroyWindow, GetMessagePos, GetWindowLongPtrW,
     IsWindowVisible, KillTimer, LoadCursorW, PostMessageW, RegisterClassExW, SetTimer,
     SetWindowLongPtrW, SetWindowPos, ShowWindow, CREATESTRUCTW, CS_HREDRAW, CS_VREDRAW,
     GWLP_USERDATA, HWND_TOPMOST, IDC_ARROW, MA_NOACTIVATE, SWP_NOACTIVATE, SW_HIDE, SW_SHOWNA,
@@ -63,7 +63,7 @@ pub trait WindowHandler {
     fn press(&mut self, _window: &WindowRef, _point: (f32, f32)) {}
     /// The mouse moved with the button down, captured by this window
     /// (`WindowRef::capture_mouse`). The content reads the pointer itself
-    /// (`cursor_position`): it may be moving the window under it.
+    /// (`message_position`): it may be moving the window under it.
     fn dragged(&mut self, _window: &WindowRef) {}
     /// A left-button release at `point` (client DIPs).
     fn click(&mut self, window: &WindowRef, point: (f32, f32));
@@ -330,12 +330,19 @@ pub fn monitor_at(point: POINT) -> Option<MonitorArea> {
     })
 }
 
-/// The pointer in screen pixels, unvirtualized as the frames `show_at` takes.
-pub fn cursor_position() -> Option<POINT> {
-    let mut point = POINT::default();
-    // SAFETY: out-pointer to a local.
-    with_per_monitor_dpi(|| unsafe { GetCursorPos(&mut point) }).ok()?;
-    Some(point)
+/// Where the pointer was, in screen pixels, for the mouse message being
+/// handled. Not where it is now (`GetCursorPos`): by the time a press is
+/// handled the pointer may have moved on, and a drag measured from there
+/// falls short by that much. Read in a window procedure, which runs in our
+/// window's per-monitor DPI context.
+pub fn message_position() -> POINT {
+    // SAFETY: a plain query of this thread's last message.
+    let position = unsafe { GetMessagePos() };
+    // Signed halves: a monitor left of or above the primary is negative.
+    POINT {
+        x: i32::from(position as u16 as i16),
+        y: i32::from((position >> 16) as u16 as i16),
+    }
 }
 
 /// The monitor holding most of `hwnd` — chosen by the window itself, so no

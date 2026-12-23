@@ -117,7 +117,7 @@ impl TextService_Impl {
             settings.choice(&keys::INPUT_MODE)
         };
         if is_click && input_mode() == InputMode::Tps {
-            return BOOL::from(self.tps_keyboard_click(context, lparam, phase));
+            return BOOL::from(self.tps_keyboard_click(context, phase));
         }
         // A key in this activation: it is where the user types, whatever
         // focus events this host did or did not send (the floating panels).
@@ -136,7 +136,7 @@ impl TextService_Impl {
         // TIP runs on; QWERTY under TPS) before anything reads the key.
         let read = if is_click {
             click_key(
-                key_translation::scan_code(lparam),
+                key_translation::extra_information(),
                 settings.choice(&keys::INPUT_MODE),
             )
         } else {
@@ -312,12 +312,12 @@ impl TextService_Impl {
     /// the layout key would be, but whatever the window or the slot keys
     /// would make of that key (`ComposingKeyIntent::tps_keyboard_press`).
     /// Not taken when this context cannot be typed in (read-only, English
-    /// mode), the mode is no longer TPS, or the scan code names no glyph —
+    /// mode), the mode is no longer TPS, or its number names no glyph —
     /// and a delivery can still hand it on after a TRUE test (a password
     /// field, focus moving in between). Either way the host receives a key
     /// no layout gives a character, and the click carries its glyph, so
     /// nothing is left waiting.
-    fn tps_keyboard_click(&self, context: &ITfContext, lparam: LPARAM, phase: KeyPhase) -> bool {
+    fn tps_keyboard_click(&self, context: &ITfContext, phase: KeyPhase) -> bool {
         let Some((token, identity)) = self.token_for(context) else {
             return false;
         };
@@ -326,14 +326,14 @@ impl TextService_Impl {
         }
         let runtime = Runtime::shared();
         let settings = runtime.settings.current();
-        let scan_code = key_translation::scan_code(lparam);
-        let Some(intent) = click_intent(scan_code, settings.choice(&keys::INPUT_MODE)) else {
+        let number = key_translation::extra_information();
+        let Some(intent) = click_intent(number, settings.choice(&keys::INPUT_MODE)) else {
             return false;
         };
         if phase == KeyPhase::Test {
             return true;
         }
-        log::debug!("key.tps_keyboard_click scan_code={scan_code}");
+        log::debug!("key.tps_keyboard_click number={number}");
         // The picker goes down first, as for any key.
         self.hide_symbol_picker_of(token);
         runtime.prepare_for_first_key();
