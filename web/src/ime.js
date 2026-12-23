@@ -602,6 +602,14 @@ function typeInto(target) {
   }
 }
 
+/** @returns {void} */
+function syncHostCursor() {
+  const { available, charBefore, charAfter } = surface.cursorContext();
+  run((current) =>
+    current.setHostCursor(available, charBefore, charAfter, true),
+  );
+}
+
 /**
  * @param {KeyboardEvent} event
  * @param {Surface} target
@@ -614,6 +622,7 @@ function onKeyDown(event, target) {
   if (surface.takeForeignChange()) {
     run((current) => current.caretMoved());
   }
+  syncHostCursor();
   const reply = call((current) => current.keyDown(keyJson(event)));
   if (reply.handled) {
     event.preventDefault();
@@ -635,6 +644,7 @@ function onKeyDown(event, target) {
 for (const field of [text, titleElement]) {
   field.addEventListener("keyup", (event) => {
     if (!isForeignComposition(event)) {
+      syncHostCursor();
       apply(call((current) => current.keyUp(keyJson(event))));
     }
   });

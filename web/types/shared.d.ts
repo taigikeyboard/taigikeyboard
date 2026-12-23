@@ -315,6 +315,7 @@ export interface SurfaceEditor {
   batch(writes: () => void): void;
   insertText(text: string): boolean;
   deleteBefore(count: number): void;
+  cursorContext(): HostCursor;
   state(): unknown;
   snapshot(): unknown;
 }

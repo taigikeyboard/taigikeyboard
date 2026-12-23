@@ -3,6 +3,9 @@
 // composes in it as in the editor, through `TitleField`, a `Surface` editor
 // over its plain text.
 
+import { clusterBefore, scalarAfter, UNAVAILABLE_CURSOR } from "./surface.js";
+
+/** @typedef {import("../types/shared.d.ts").HostCursor} HostCursor */
 /** @typedef {import("../types/shared.d.ts").SurfaceEditor} SurfaceEditor */
 
 const STORAGE_KEY = "taigi.title";
@@ -120,6 +123,38 @@ export class TitleField {
     const range = selection.getRangeAt(0).cloneRange();
     range.setStart(this.#root, 0);
     return range.toString();
+  }
+
+  /**
+   * The text after the caret, or the selection's end.
+   *
+   * @param {Selection} selection
+   * @returns {string}
+   */
+  #after(selection) {
+    const range = selection.getRangeAt(0).cloneRange();
+    range.setEnd(this.#root, this.#root.childNodes.length);
+    return range.toString();
+  }
+
+  /**
+   * Reads the base+combining cluster before and single scalar after a
+   * collapsed caret in the title; unavailable otherwise.
+   *
+   * @returns {HostCursor}
+   */
+  cursorContext() {
+    const selection = this.#selection();
+    if (selection === null || !selection.isCollapsed) {
+      return UNAVAILABLE_CURSOR;
+    }
+    const before = this.#before(selection);
+    const after = this.#after(selection);
+    return {
+      available: true,
+      charBefore: clusterBefore(before, before.length),
+      charAfter: scalarAfter(after, 0),
+    };
   }
 
   /**

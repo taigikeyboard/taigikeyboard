@@ -4,7 +4,78 @@
 // the page's storage see it.
 
 /** @typedef {import("../types/shared.d.ts").CaretPoint} CaretPoint */
+/** @typedef {import("../types/shared.d.ts").HostCursor} HostCursor */
 /** @typedef {import("../types/shared.d.ts").SurfaceEditor} SurfaceEditor */
+
+const COMBINING_MARK = /\p{M}/u;
+
+/** @type {HostCursor} */
+export const UNAVAILABLE_CURSOR = Object.freeze({
+  available: false,
+  charBefore: "",
+  charAfter: "",
+});
+
+/**
+ * Walks backward from UTF-16 offset `end` in `text`, prepending scalars onto
+ * `tail` until a non-combining base scalar is included or offset 0 is reached.
+ *
+ * @param {string} text
+ * @param {number} end
+ * @param {string} [tail]
+ * @returns {{ text: string, done: boolean }}
+ */
+export function takeClusterBefore(text, end, tail = "") {
+  let pos = Math.min(end, text.length);
+  let acc = tail;
+  while (pos > 0) {
+    const unit = text.charCodeAt(pos - 1);
+    const isSurrogate =
+      unit >= 0xdc00 &&
+      unit <= 0xdfff &&
+      pos >= 2 &&
+      text.charCodeAt(pos - 2) >= 0xd800 &&
+      text.charCodeAt(pos - 2) <= 0xdbff;
+    const step = isSurrogate ? 2 : 1;
+    pos -= step;
+    const scalar = text.slice(pos, pos + step);
+    acc = scalar + acc;
+    if (!COMBINING_MARK.test(scalar)) {
+      return { text: acc, done: true };
+    }
+  }
+  return { text: acc, done: false };
+}
+
+/**
+ * The single base Unicode scalar plus any trailing combining marks immediately
+ * before UTF-16 offset `end` in `text`, or `""` at offset 0. Preserves NBSP
+ * (`\u00A0`) verbatim and handles UTF-16 surrogate pairs.
+ *
+ * @param {string} text
+ * @param {number} end
+ * @returns {string}
+ */
+export function clusterBefore(text, end) {
+  return takeClusterBefore(text, end).text;
+}
+
+/**
+ * The single Unicode scalar starting at UTF-16 offset `start` in `text`, or
+ * `""` at or past the end. Preserves NBSP (`\u00A0`) verbatim and handles
+ * UTF-16 surrogate pairs.
+ *
+ * @param {string} text
+ * @param {number} start
+ * @returns {string}
+ */
+export function scalarAfter(text, start) {
+  if (start < 0 || start >= text.length) {
+    return "";
+  }
+  const point = text.codePointAt(start);
+  return point === undefined ? "" : String.fromCodePoint(point);
+}
 
 export class Surface {
   /** @type {SurfaceEditor} */
@@ -66,6 +137,15 @@ export class Surface {
   deleteBefore(count) {
     this.#editor.deleteBefore(count);
     this.#remember();
+  }
+
+  /**
+   * The host cursor snapshot immediately around a collapsed caret, or
+   * `UNAVAILABLE_CURSOR` when unavailable or selecting text.
+   * @returns {HostCursor}
+   */
+  cursorContext() {
+    return this.#editor.cursorContext();
   }
 
   /**

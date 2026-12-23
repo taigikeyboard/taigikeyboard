@@ -499,6 +499,7 @@ function dropComposition() {
     call((current) => current.endSession());
     panel.clear();
   }
+  run((current) => current.disarmAutoSpace());
   clearInterval(fieldWatch);
   fieldWatch = undefined;
   restartIfIdle();
@@ -586,6 +587,17 @@ function isOurs(event) {
   return Boolean(field?.surface);
 }
 
+/** @returns {void} */
+function syncHostCursor() {
+  if (!field?.surface) {
+    return;
+  }
+  const { available, charBefore, charAfter } = field.surface.cursorContext();
+  run((current) =>
+    current.setHostCursor(available, charBefore, charAfter, true),
+  );
+}
+
 /**
  * The window's first `keydown` listener (`content.js` adds it at
  * `document_start`): a key the engine took never reaches the site.
@@ -601,6 +613,7 @@ export function onKeyDown(event) {
   if (field.surface.takeForeignChange()) {
     call((current) => current.caretMoved());
   }
+  syncHostCursor();
   const reply = call((current) => current.keyDown(keyJson(event)));
   if (reply.handled) {
     event.preventDefault();
@@ -622,6 +635,7 @@ export function onKeyUp(event) {
     event.stopImmediatePropagation();
   }
   if (isOurs(event)) {
+    syncHostCursor();
     apply(call((current) => current.keyUp(keyJson(event))));
   }
 }
