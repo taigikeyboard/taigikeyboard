@@ -136,12 +136,17 @@ struct GoodTaigiKey: View {
     let fill: Color
     let cornerRadius: CGFloat
     let borderWidth: CGFloat
+    /// Darkens the fill of a held key.
+    var isDimmed = false
 
     var body: some View {
         let labels = GoodTaigiKeyLabels.stackingSides(labels)
         let shape = RoundedRectangle(cornerRadius: cornerRadius)
         ZStack {
             shape.fill(fill)
+            if isDimmed {
+                shape.fill(.black.opacity(0.35))
+            }
             if borderWidth > 0 {
                 shape.strokeBorder(textColor, lineWidth: borderWidth)
             }
