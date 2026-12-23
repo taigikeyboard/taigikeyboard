@@ -1,27 +1,34 @@
-//! The candidate window. One process, spawned by either shell, spoken to
-//! over stdin (a command per line) and stdout (an event per line).
+//! The candidate window and the on-screen mini keyboard. One process, spawned
+//! by either shell, spoken to over stdin (a command per line) and stdout (an
+//! event per line).
 //!
-//! Placement is an override-redirect X11 window under the caret. A Wayland
-//! session has no such placement: the window still draws, and may not sit
-//! on the caret. GTK 4 cannot move a window, which is why this is not the
-//! settings toolkit.
+//! Placement is an override-redirect X11 window: the candidates under the
+//! caret, the keyboard where the user left it. Such a window takes no focus, so
+//! a click on a cap leaves the caret in the document. A Wayland
+//! session has no such placement: the candidate window still draws, and may
+//! not sit on the caret; the keyboard, which would take the focus there, stays
+//! down. GTK 4 cannot move a window, which is why this is not the settings
+//! toolkit.
 
 use std::io::{BufRead, Write};
 use std::num::NonZeroU32;
 use std::process::ExitCode;
 use std::sync::Arc;
 use std::thread;
+use std::time::Instant;
 
+use taigi_desktop_core::keys::{ScreenRect, TpsKeyCapIndex};
+use taigikeyboard_popup::keyboard::MiniKeyboard;
 use taigikeyboard_popup::paint;
 use taigikeyboard_popup::text::{self, Fonts};
 use taigikeyboard_popup::{
     arrange, paint_chrome, px, watch_appearance, Arrangement, Caret, Command, Event, Fit, Hit,
-    Notice, Show, SystemAppearance, Target, SCREEN_MARGIN_PX,
+    KeyboardPanel, Notice, Show, SystemAppearance, Target, SCREEN_MARGIN_PX,
 };
 use winit::application::ApplicationHandler;
 use winit::dpi::{PhysicalPosition, PhysicalSize};
 use winit::event::{ElementState, MouseButton, WindowEvent};
-use winit::event_loop::{ActiveEventLoop, EventLoop};
+use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop};
 use winit::window::{Window, WindowId, WindowLevel};
 
 const GAP_PX: f32 = 4.0;
@@ -82,9 +89,21 @@ enum UserEvent {
     Quit,
 }
 
+type Surface = softbuffer::Surface<Arc<Window>, Arc<Window>>;
+
+/// The mini keyboard's window and what it shows.
+struct KeyboardWindow {
+    window: Arc<Window>,
+    surface: Surface,
+    keyboard: Option<MiniKeyboard>,
+    cursor: PhysicalPosition<f64>,
+}
+
 struct App {
     window: Option<Arc<Window>>,
-    surface: Option<softbuffer::Surface<Arc<Window>, Arc<Window>>>,
+    surface: Option<Surface>,
+    /// `None` where no window can float over the document ([`can_float`]).
+    keyboard: Option<KeyboardWindow>,
     fonts: Fonts,
     page: Option<Show>,
     caret: Caret,
@@ -112,6 +131,7 @@ impl Default for App {
         Self {
             window: None,
             surface: None,
+            keyboard: None,
             fonts: Fonts::load(),
             page: None,
             caret: Caret {
@@ -138,33 +158,18 @@ impl ApplicationHandler<UserEvent> for App {
         if self.window.is_some() {
             return;
         }
-        let attributes = Window::default_attributes()
-            .with_title("TaigiKeyboard")
-            .with_decorations(false)
-            .with_resizable(false)
-            .with_visible(false)
-            .with_transparent(true)
-            .with_window_level(WindowLevel::AlwaysOnTop);
-        #[cfg(target_os = "linux")]
-        let attributes = {
-            use winit::platform::x11::WindowAttributesExtX11;
-            attributes
-                .with_override_redirect(true)
-                .with_name("taigikeyboard-popup", "taigikeyboard")
-        };
-        let Ok(window) = event_loop.create_window(attributes) else {
-            eprintln!("taigikeyboard-popup: the window could not be created");
-            event_loop.exit();
-            return;
-        };
-        let window = Arc::new(window);
-        let Ok(context) = softbuffer::Context::new(window.clone()) else {
-            eprintln!("taigikeyboard-popup: the window surface could not be created");
-            event_loop.exit();
-            return;
-        };
-        let Ok(surface) = softbuffer::Surface::new(&context, window.clone()) else {
-            eprintln!("taigikeyboard-popup: the window surface could not be created");
+        if can_float() {
+            self.keyboard =
+                open_window(event_loop, "taigikeyboard-keyboard").map(|(window, surface)| {
+                    KeyboardWindow {
+                        window,
+                        surface,
+                        keyboard: None,
+                        cursor: PhysicalPosition::new(0.0, 0.0),
+                    }
+                });
+        }
+        let Some((window, surface)) = open_window(event_loop, "taigikeyboard-popup") else {
             event_loop.exit();
             return;
         };
@@ -181,7 +186,15 @@ impl ApplicationHandler<UserEvent> for App {
         }
     }
 
-    fn window_event(&mut self, event_loop: &ActiveEventLoop, _id: WindowId, event: WindowEvent) {
+    fn window_event(&mut self, event_loop: &ActiveEventLoop, id: WindowId, event: WindowEvent) {
+        if self
+            .keyboard
+            .as_ref()
+            .is_some_and(|keyboard| keyboard.window.id() == id)
+        {
+            self.keyboard_event(event_loop, event);
+            return;
+        }
         match event {
             WindowEvent::CloseRequested => {
                 self.hide();
@@ -212,6 +225,9 @@ impl ApplicationHandler<UserEvent> for App {
                         window.request_redraw();
                     }
                 }
+                if let Some(keyboard) = &self.keyboard {
+                    keyboard.window.request_redraw();
+                }
             }
             UserEvent::Command(command) => {
                 if self.window.is_none() {
@@ -221,6 +237,25 @@ impl ApplicationHandler<UserEvent> for App {
                 self.apply(event_loop, command);
             }
         }
+    }
+
+    /// The one timer: a lit cap goes out when its time is up.
+    fn about_to_wait(&mut self, event_loop: &ActiveEventLoop) {
+        let mut next = ControlFlow::Wait;
+        if let Some(KeyboardWindow {
+            window,
+            keyboard: Some(keyboard),
+            ..
+        }) = &mut self.keyboard
+        {
+            if keyboard.end_flash(Instant::now()) {
+                window.request_redraw();
+            }
+            if let Some(ends) = keyboard.flash_ends() {
+                next = ControlFlow::WaitUntil(ends);
+            }
+        }
+        event_loop.set_control_flow(next);
     }
 }
 
@@ -251,6 +286,131 @@ impl App {
                     window.request_redraw();
                 }
             }
+            Command::Keyboard { panel } => self.show_keyboard(event_loop, panel),
+            Command::HideKeyboard => self.hide_keyboard(),
+            Command::FlashKeyboard { row, cap } => {
+                if let Some(KeyboardWindow {
+                    window,
+                    keyboard: Some(keyboard),
+                    ..
+                }) = &mut self.keyboard
+                {
+                    let cap = TpsKeyCapIndex {
+                        row: row as usize,
+                        cap: cap as usize,
+                    };
+                    keyboard.flash(cap, Instant::now());
+                    window.request_redraw();
+                }
+            }
+        }
+    }
+
+    /// Up on the screen the caret was last seen on, where and as large as the
+    /// user left it.
+    fn show_keyboard(&mut self, event_loop: &ActiveEventLoop, panel: KeyboardPanel) {
+        let monitor = monitor_for(event_loop, self.caret);
+        let (Some(shown), Some(monitor)) = (&mut self.keyboard, monitor) else {
+            return;
+        };
+        let scale = scale_of(&shown.window);
+        let is_coming_up = shown.keyboard.is_none();
+        match &mut shown.keyboard {
+            Some(keyboard) => {
+                keyboard.set_screen(screen_rect(monitor), scale);
+                keyboard.update(panel);
+            }
+            None => {
+                shown.keyboard = Some(MiniKeyboard::new(panel, screen_rect(monitor), scale));
+            }
+        }
+        shown.place();
+        shown.window.set_visible(true);
+        shown.window.request_redraw();
+        // Mapping a window raises it: a candidate list already up is mapped
+        // again, so it stays over the keyboard.
+        if is_coming_up && self.page.is_some() {
+            if let Some(window) = &self.window {
+                window.set_visible(false);
+                window.set_visible(true);
+                window.request_redraw();
+            }
+        }
+    }
+
+    fn hide_keyboard(&mut self) {
+        if let Some(shown) = &mut self.keyboard {
+            shown.keyboard = None;
+            shown.window.set_visible(false);
+        }
+    }
+
+    /// The keyboard follows the caret to another screen.
+    fn keyboard_to_screen(&mut self, monitor: Option<Monitor>) {
+        let (Some(shown), Some(monitor)) = (&mut self.keyboard, monitor) else {
+            return;
+        };
+        let scale = scale_of(&shown.window);
+        let Some(keyboard) = &mut shown.keyboard else {
+            return;
+        };
+        let before = keyboard.frame();
+        keyboard.set_screen(screen_rect(monitor), scale);
+        if keyboard.frame() != before {
+            shown.place();
+        }
+    }
+
+    fn keyboard_event(&mut self, event_loop: &ActiveEventLoop, event: WindowEvent) {
+        if matches!(event, WindowEvent::ScaleFactorChanged { .. }) {
+            let monitor = monitor_for(event_loop, self.caret);
+            self.keyboard_to_screen(monitor);
+            return;
+        }
+        let Some(shown) = &mut self.keyboard else {
+            return;
+        };
+        let Some(keyboard) = &mut shown.keyboard else {
+            return;
+        };
+        let point = |at: PhysicalPosition<f64>| (at.x as f32, at.y as f32);
+        match event {
+            WindowEvent::RedrawRequested => shown.paint(&self.fonts, self.appearance),
+            WindowEvent::CursorMoved { .. } | WindowEvent::AxisMotion { .. } => {
+                if let WindowEvent::CursorMoved { position, .. } = event {
+                    shown.cursor = position;
+                }
+                // The window moves under the pointer, so its own coordinates
+                // cannot measure the drag: the root's do. For the same reason
+                // winit drops the `CursorMoved` of a pointer that kept its
+                // place in the window; `AxisMotion` still comes.
+                if keyboard.is_dragging()
+                    && pointer_position().is_some_and(|pointer| keyboard.drag_to(pointer))
+                {
+                    shown.place();
+                }
+            }
+            WindowEvent::MouseInput {
+                state,
+                button: MouseButton::Left,
+                ..
+            } => {
+                let cursor = point(shown.cursor);
+                match state {
+                    ElementState::Pressed => keyboard.press(cursor, pointer_position()),
+                    ElementState::Released => {
+                        if let Some(pointer) = pointer_position() {
+                            keyboard.drag_to(pointer);
+                        }
+                        if let Some(event) = keyboard.release(cursor) {
+                            write_line(serde_json::to_string(&event));
+                        }
+                        shown.place();
+                    }
+                }
+                shown.window.request_redraw();
+            }
+            _ => {}
         }
     }
 
@@ -268,6 +428,7 @@ impl App {
     fn relayout(&mut self, event_loop: &ActiveEventLoop) {
         let monitor = monitor_for(event_loop, self.caret);
         self.report_screen(monitor);
+        self.keyboard_to_screen(monitor);
         let Some(page) = self.page.clone() else {
             return;
         };
@@ -299,11 +460,7 @@ impl App {
 
     /// The window's scale factor; 1 before the window exists.
     fn scale(&self) -> f32 {
-        self.window
-            .as_ref()
-            .map(|window| window.scale_factor() as f32)
-            .filter(|scale| scale.is_finite() && *scale > 0.0)
-            .unwrap_or(1.0)
+        self.window.as_deref().map_or(1.0, scale_of)
     }
 
     fn place(&mut self, monitor: Option<Monitor>) {
@@ -396,6 +553,110 @@ impl App {
     }
 }
 
+impl KeyboardWindow {
+    /// Puts the window on the keyboard's frame, whole px, its size rounded on
+    /// its own so a move never changes it.
+    fn place(&self) {
+        let Some(keyboard) = &self.keyboard else {
+            return;
+        };
+        let frame = keyboard.frame();
+        let origin = PhysicalPosition::new(frame.left.round() as i32, frame.top.round() as i32);
+        let _ = self.window.request_inner_size(pixel_size(frame));
+        self.window.set_outer_position(origin);
+        self.window.request_redraw();
+    }
+
+    fn paint(&mut self, fonts: &Fonts, appearance: Option<SystemAppearance>) {
+        let Some(keyboard) = &self.keyboard else {
+            return;
+        };
+        let size = pixel_size(keyboard.frame());
+        let (Some(width), Some(height)) =
+            (NonZeroU32::new(size.width), NonZeroU32::new(size.height))
+        else {
+            return;
+        };
+        if self.surface.resize(width, height).is_err() {
+            return;
+        }
+        let Ok(mut buffer) = self.surface.buffer_mut() else {
+            return;
+        };
+        let pixels = size.width as usize * size.height as usize;
+        buffer[..pixels].fill(0);
+        let chrome = paint_chrome(keyboard.chrome().clone(), appearance);
+        keyboard.paint(fonts, &chrome, &mut buffer, (size.width, size.height));
+        // As the candidate window: X11's ARGB visual is premultiplied.
+        paint::premultiply(&mut buffer[..pixels]);
+        let _ = buffer.present();
+    }
+}
+
+/// A hidden window of this process, on top, in no window list, and never
+/// focused: X11 hands an override-redirect window to no window manager.
+fn open_window(event_loop: &ActiveEventLoop, name: &str) -> Option<(Arc<Window>, Surface)> {
+    let attributes = Window::default_attributes()
+        .with_title("TaigiKeyboard")
+        .with_decorations(false)
+        .with_resizable(false)
+        .with_visible(false)
+        .with_transparent(true)
+        .with_window_level(WindowLevel::AlwaysOnTop);
+    #[cfg(target_os = "linux")]
+    let attributes = {
+        use winit::platform::x11::WindowAttributesExtX11;
+        attributes
+            .with_override_redirect(true)
+            .with_name(name, "taigikeyboard")
+    };
+    let opened = event_loop
+        .create_window(attributes)
+        .ok()
+        .and_then(|window| {
+            let window = Arc::new(window);
+            let context = softbuffer::Context::new(window.clone()).ok()?;
+            let surface = softbuffer::Surface::new(&context, window.clone()).ok()?;
+            Some((window, surface))
+        });
+    if opened.is_none() {
+        eprintln!("taigikeyboard-popup: the window {name} could not be created");
+    }
+    opened
+}
+
+/// Whether a window here can sit over the document without taking its focus:
+/// on X11, XWayland included. A Wayland toplevel would take the focus, and with
+/// it end the composition a click is meant to type into.
+fn can_float() -> bool {
+    !cfg!(target_os = "linux") || std::env::var_os("DISPLAY").is_some()
+}
+
+fn scale_of(window: &Window) -> f32 {
+    let scale = window.scale_factor() as f32;
+    if scale.is_finite() && scale > 0.0 {
+        scale
+    } else {
+        1.0
+    }
+}
+
+fn pixel_size(frame: ScreenRect) -> PhysicalSize<u32> {
+    PhysicalSize::new(
+        frame.width.round().max(1.0) as u32,
+        frame.height.round().max(1.0) as u32,
+    )
+}
+
+fn screen_rect((origin, size): Monitor) -> ScreenRect {
+    ScreenRect {
+        left: f64::from(origin.x),
+        top: f64::from(origin.y),
+        width: f64::from(size.width),
+        height: f64::from(size.height),
+    }
+}
+
 fn write_line(line: serde_json::Result<String>) {
     if let Ok(line) = line {
         let mut stdout = std::io::stdout().lock();
@@ -447,45 +708,70 @@ fn usable(monitor: Monitor, work_area: Option<Monitor>) -> Monitor {
     )
 }
 
-/// The X11 work area of the current desktop (`_NET_WORKAREA`, EWMH), in
-/// root-window px. One connection for the life of the window; the property
-/// is read again each time, since a dock that hides changes it.
+/// This process's own connection to the X server, for what winit does not
+/// expose. One for the life of the windows.
 #[cfg(target_os = "linux")]
-fn work_area() -> Option<Monitor> {
+struct Root {
+    connection: x11rb::rust_connection::RustConnection,
+    window: u32,
+    work_area: u32,
+    current_desktop: u32,
+}
+
+#[cfg(target_os = "linux")]
+fn root() -> Option<&'static Root> {
     use std::sync::OnceLock;
     use x11rb::connection::Connection;
-    use x11rb::protocol::xproto::{AtomEnum, ConnectionExt};
-    use x11rb::rust_connection::RustConnection;
+    use x11rb::protocol::xproto::ConnectionExt;
 
-    struct Root {
-        connection: RustConnection,
-        window: u32,
-        work_area: u32,
-        current_desktop: u32,
-    }
     static ROOT: OnceLock<Option<Root>> = OnceLock::new();
-    let root = ROOT
-        .get_or_init(|| {
-            let (connection, screen) = x11rb::connect(None).ok()?;
-            let window = connection.setup().roots.get(screen)?.root;
-            let atom = |name: &str| {
-                connection
-                    .intern_atom(false, name.as_bytes())
-                    .ok()?
-                    .reply()
-                    .ok()
-                    .map(|reply| reply.atom)
-            };
-            let work_area = atom("_NET_WORKAREA")?;
-            let current_desktop = atom("_NET_CURRENT_DESKTOP")?;
-            Some(Root {
-                connection,
-                window,
-                work_area,
-                current_desktop,
-            })
+    ROOT.get_or_init(|| {
+        let (connection, screen) = x11rb::connect(None).ok()?;
+        let window = connection.setup().roots.get(screen)?.root;
+        let atom = |name: &str| {
+            connection
+                .intern_atom(false, name.as_bytes())
+                .ok()?
+                .reply()
+                .ok()
+                .map(|reply| reply.atom)
+        };
+        let work_area = atom("_NET_WORKAREA")?;
+        let current_desktop = atom("_NET_CURRENT_DESKTOP")?;
+        Some(Root {
+            connection,
+            window,
+            work_area,
+            current_desktop,
         })
-        .as_ref()?;
+    })
+    .as_ref()
+}
+
+/// The pointer on the screen, in root-window px.
+#[cfg(target_os = "linux")]
+fn pointer_position() -> Option<(f64, f64)> {
+    use x11rb::protocol::xproto::ConnectionExt;
+
+    let root = root()?;
+    let reply = root.connection.query_pointer(root.window).ok()?;
+    let reply = reply.reply().ok()?;
+    Some((f64::from(reply.root_x), f64::from(reply.root_y)))
+}
+
+#[cfg(not(target_os = "linux"))]
+fn pointer_position() -> Option<(f64, f64)> {
+    None
+}
+
+/// The X11 work area of the current desktop (`_NET_WORKAREA`, EWMH), in
+/// root-window px. The property is read again each time, since a dock that
+/// hides changes it.
+#[cfg(target_os = "linux")]
+fn work_area() -> Option<Monitor> {
+    use x11rb::protocol::xproto::{AtomEnum, ConnectionExt};
+
+    let root = root()?;
     let cardinals = |property: u32, offset: u32, length: u32| {
         let reply = root
             .connection

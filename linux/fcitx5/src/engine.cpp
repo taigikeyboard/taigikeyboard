@@ -60,6 +60,11 @@ std::string takeString(char *text) {
     return copy;
 }
 
+void caretAt(const InputContext &ic) {
+    const auto &rect = ic.cursorRect();
+    taigi_popup_caret(rect.left(), rect.top(), rect.width(), rect.height());
+}
+
 /* The sub-config the configure row names. */
 constexpr char kSettingsSubConfig[] = "settings";
 
@@ -135,6 +140,23 @@ void State::click(uint32_t position) {
         return;
     }
     replay(taigi_engine_click(handle_, position));
+}
+
+/* A click is a key the framework never saw: the field's flags are read here as
+ * they are for one. */
+void State::pressCap(uint32_t press) {
+    if (!handle_) {
+        return;
+    }
+    syncFieldFlags();
+    replay(taigi_engine_press_cap(handle_, press));
+}
+
+void State::setFocused(bool isFocused) {
+    if (isFocused) {
+        caretAt(ic_);
+    }
+    taigi_engine_set_focused(handle_, isFocused);
 }
 
 void State::menuActivate(const std::string &id) {
@@ -246,6 +268,7 @@ Engine::Engine(Instance *instance)
     instance_->inputContextManager().registerProperty("taigikeyboardState", &factory_);
     buildMenu();
     watchPopup();
+    watchCaret();
 }
 
 /* The window's fd, for the life of the engine. A click selects; a page
@@ -274,14 +297,27 @@ void Engine::watchPopup() {
                     current->click(position);
                 } else if (kind == TAIGI_POPUP_PAGE) {
                     current->navigate(position == 0 ? TAIGI_NAVIGATE_PAGE_UP : TAIGI_NAVIGATE_PAGE_DOWN);
+                } else if (kind == TAIGI_POPUP_PRESS && ic->hasFocus()) {
+                    current->pressCap(position);
                 }
             }
             return true;
         });
 }
 
+void Engine::watchCaret() {
+    caret_watch_ = instance_->watchEvent(
+        EventType::InputContextCursorRectChanged, EventWatcherPhase::Default, [](Event &event) {
+            auto *ic = static_cast<InputContextEvent &>(event).inputContext();
+            if (ic->hasFocus()) {
+                caretAt(*ic);
+            }
+        });
+}
+
 Engine::~Engine() {
-    /* Drop the watch before the states it calls into. */
+    /* Drop the watches before the states they call into. */
+    caret_watch_.reset();
     popup_watch_.reset();
     /* Every state (and its engine handle) goes with the property registration;
      * the runtime is freed last, as the header requires. */
@@ -352,6 +388,7 @@ void Engine::activate(const InputMethodEntry & /*entry*/, InputContextEvent &eve
     refreshMenu(*ic);
     if (auto *s = state(ic)) {
         s->beginSession();
+        s->setFocused(true);
     }
 }
 
@@ -368,6 +405,9 @@ void Engine::deactivate(const InputMethodEntry &entry, InputContextEvent &event)
         if (!commit.empty()) {
             ic->commitString(commit);
         }
+    }
+    if (auto *s = state(event.inputContext())) {
+        s->setFocused(false);
     }
     reset(entry, event);
 }

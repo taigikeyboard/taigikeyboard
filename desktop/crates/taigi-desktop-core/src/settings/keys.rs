@@ -38,12 +38,17 @@ pub const INPUT_MODE: SettingsKey<InputMode> =
 /// romanization is left for TPS. Desktop-only: mobile has no TPS chord.
 pub const LAST_ROMANIZATION_MODE: SettingsKey<Romanization> =
     SettingsKey::new("lastRomanizationMode", Romanization::Tl);
-/// Whether the on-screen TPS key panel is up while TPS is typed (desktop TPS
-/// roadmap D6): flipped by Show TPS Keyboard, kept across mode switches so
-/// the panel comes back with TPS. Read by Windows, across host processes;
-/// macOS keeps a Swift twin (`SettingsStore.swift`); the Linux panel is a
-/// window of the settings app and keeps no key.
+/// Whether the on-screen mini keyboard is up (desktop TPS roadmap D6),
+/// whatever the input mode: flipped by Show Mini Keyboard. Read across host
+/// processes; macOS keeps a Swift twin (`SettingsStore.swift`). The spelling
+/// dates from when the panel was TPS's alone.
 pub const TPS_KEYBOARD_SHOWN: SettingsKey<bool> = SettingsKey::new("tpsKeyboardShown", false);
+/// Where the user dragged the mini keyboard and how large they made it
+/// (`keys::MiniKeyboardPlacement`): shares of the free room in
+/// ten-thousandths, negative until it is moved, and the scale in percent.
+pub const MINI_KEYBOARD_X: SettingsKey<i64> = SettingsKey::new("miniKeyboardX", -1);
+pub const MINI_KEYBOARD_Y: SettingsKey<i64> = SettingsKey::new("miniKeyboardY", -1);
+pub const MINI_KEYBOARD_SCALE: SettingsKey<i64> = SettingsKey::new("miniKeyboardScale", 100);
 /// Whether the Telex guide is up while a romanization is typed (#684):
 /// flipped by the guide's shortcut, kept across mode switches so the guide
 /// comes back when TPS is left. macOS keeps a Swift twin
@@ -553,13 +558,16 @@ pub(crate) const CLEARED_COMPOSING_CHORD: &str = "";
 /// (USER 2026-09-20: the reset must not switch the UI language under the
 /// user), not the update bookkeeping, not the remembered pane. macOS keeps a
 /// Swift twin: `SettingsStore.swift` `resetGeneralSettings`. The input mode
-/// takes the romanization TPS returns to and the TPS key panel with it; the
+/// takes the romanization TPS returns to and the mini keyboard with it; the
 /// Telex guide's wish resets beside them.
-pub(crate) const GENERAL_KEYS: [&str; 37] = [
+pub(crate) const GENERAL_KEYS: [&str; 40] = [
     INPUT_MODE.name,
     KEYBOARD_LAYOUT.name,
     LAST_ROMANIZATION_MODE.name,
     TPS_KEYBOARD_SHOWN.name,
+    MINI_KEYBOARD_X.name,
+    MINI_KEYBOARD_Y.name,
+    MINI_KEYBOARD_SCALE.name,
     TELEX_GUIDE_SHOWN.name,
     TONE_INPUT_SCHEME.name,
     IS_HAN_LO_MIXED_ENABLED.name,

@@ -116,7 +116,7 @@ The Linux shell already answers a key with a list of signals: `KeyReply { handle
 | `LookupTable` / `HideLookupTable` | Render or hide the candidate list |
 | `ModeChanged` / `AnnounceMode` | `AnnounceMode` reaches the hidden live region and draws the mode flash, a card held 0.8 s as on the desktops; the sidebar shows the mode |
 | `OpenSettings`, `ToggleTpsKeyboard` | The settings chord opens or closes the sidebar, the page's settings (maintainer 2026-11-07), one toggle per press. Show the TPS key panel |
-| `TpsKeyboardCapTyped` | Light the cap. Linux drops it in `run_launches`: its panel is another process |
+| `TpsKeyboardCapTyped` | Light the cap. Linux takes it in `run_launches` and tells the panel's process |
 
 `serde_json` is already a dependency of `taigi-desktop-core`. Proto bytes would pull a protobuf runtime into the page for no gain.
 

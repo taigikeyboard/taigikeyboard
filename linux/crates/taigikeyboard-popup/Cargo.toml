@@ -1,4 +1,4 @@
-# The candidate window both Linux shells draw. The library is the protocol
+# The windows both Linux shells draw: the candidates and the mini keyboard. The library is the protocol
 # and the layout (no windowing crate), so `taigi-linux-core` can build the
 # commands without X11. The binary is the X11 window; `default-features = false`
 # (what the engine crates ask for) leaves `winit` out of the cross build.
@@ -19,11 +19,13 @@ default = ["window"]
 # The rasterizer the window and the settings sample share. No windowing
 # crate, so the settings process can draw the same pixels.
 text = ["dep:cosmic-text", "dep:fontdb"]
-window = ["text", "dep:winit", "dep:softbuffer", "dep:zbus", "dep:x11rb"]
+window = ["text", "dep:taigi-desktop-core", "dep:winit", "dep:softbuffer", "dep:zbus", "dep:x11rb"]
 
 [dependencies]
 serde = { version = "1", features = ["derive"] }
 serde_json.workspace = true
+# The mini keyboard's rows and placement, which every desktop shares.
+taigi-desktop-core = { workspace = true, optional = true }
 winit = { version = "0.30", optional = true }
 softbuffer = { version = "0.4", optional = true }
 cosmic-text = { version = "0.14", optional = true }

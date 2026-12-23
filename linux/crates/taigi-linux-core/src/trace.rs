@@ -85,6 +85,7 @@ mod tests {
 
     #[test]
     fn a_key_lands_in_the_trace_as_valid_json_lines() {
+        let _turn = crate::runtime::composing_turn();
         let (directory, runtime) = crate::runtime::temporary_runtime();
         let path = directory.path().join("trace.jsonl");
         assert!(dispatch::trace::open(path.to_str().expect("utf-8 path")));
@@ -100,6 +101,7 @@ mod tests {
                 state: 0,
             },
         );
+        crate::session::end_session(&runtime, ContextToken(1), &mut state);
 
         let text = std::fs::read_to_string(&path).expect("trace file");
         let events: Vec<serde_json::Value> = text

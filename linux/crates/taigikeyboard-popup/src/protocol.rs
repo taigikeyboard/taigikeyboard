@@ -162,8 +162,24 @@ pub struct Show {
     pub caret: Caret,
 }
 
+/// The on-screen mini keyboard as the settings want it (desktop TPS roadmap
+/// D6): its own window, up beside the candidate window or without it.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct KeyboardPanel {
+    /// `InputMode`'s persisted spelling: which characters the caps carry.
+    pub mode: String,
+    /// `MiniKeyboardPlacement::shares`; absent until the user has moved it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub place: Option<(f64, f64)>,
+    /// `MiniKeyboardPlacement::scale`.
+    pub scale: f64,
+    pub chrome: Chrome,
+}
+
 /// What the parent asks. A `show` replaces the page and moves the window;
-/// a `move` only moves it; `hide` takes it off screen.
+/// a `move` only moves it; `hide` takes it off screen. The `keyboard` commands
+/// are the mini keyboard's window: up as it says, down, or a typed key's cap
+/// lit for a moment.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "cmd", rename_all = "lowercase")]
 pub enum Command {
@@ -176,15 +192,40 @@ pub enum Command {
         #[serde(flatten)]
         caret: Caret,
     },
+    Keyboard {
+        #[serde(flatten)]
+        panel: KeyboardPanel,
+    },
+    HideKeyboard,
+    FlashKeyboard {
+        row: u32,
+        cap: u32,
+    },
 }
 
 /// What the window reports. A click selects and never commits; a page
-/// turn is the panel's page up / page down.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+/// turn is the panel's page up / page down. `press` is a click on a cap of the
+/// mini keyboard, counted as the core's rows are; `placed` is where the user
+/// dragged that window to, and how large.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "event", rename_all = "lowercase")]
 pub enum Event {
-    Click { position: u32 },
-    Page { forward: bool },
+    Click {
+        position: u32,
+    },
+    Page {
+        forward: bool,
+    },
+    Press {
+        row: u32,
+        cap: u32,
+        is_top_half: bool,
+    },
+    Placed {
+        x: f64,
+        y: f64,
+        scale: f64,
+    },
 }
 
 /// What the window tells its parent about itself, on the same stdout as
@@ -235,6 +276,26 @@ mod tests {
         assert!(!line.contains('\n'));
         let back: Command = serde_json::from_str(&line).expect("parse");
         assert_eq!(back, command);
+    }
+
+    #[test]
+    fn the_mini_keyboard_commands_round_trip() {
+        for command in [
+            Command::Keyboard {
+                panel: KeyboardPanel {
+                    mode: "poj".into(),
+                    place: Some((0.25, 1.0)),
+                    scale: 1.5,
+                    chrome: Chrome::default(),
+                },
+            },
+            Command::HideKeyboard,
+            Command::FlashKeyboard { row: 1, cap: 9 },
+        ] {
+            let line = serde_json::to_string(&command).expect("serialize");
+            let back: Command = serde_json::from_str(&line).expect("parse");
+            assert_eq!(back, command, "{line}");
+        }
     }
 
     #[test]

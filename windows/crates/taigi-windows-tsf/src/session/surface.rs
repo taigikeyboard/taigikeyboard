@@ -58,7 +58,7 @@ pub(super) struct Surface {
     pub(super) token: ContextToken,
     pub(super) slot_key_set: taigi_desktop_core::keys::CandidateSlotKeySet,
     pub(super) actions: RefCell<Vec<SurfaceAction>>,
-    /// The cap of the TPS glyph the engine took, for the key panel to flash
+    /// The cap of the key the engine took, for the mini keyboard to flash
     /// once the session is over (`TpsKeyboard::flash`).
     pub(super) typed_tps_cap: Cell<Option<TpsKeyCapIndex>>,
 }

@@ -45,14 +45,13 @@ pub enum Emit {
     /// starts this itself, before the replay
     /// (`taigi_linux_core::session::run_launches`).
     OpenSettings,
-    /// Show the on-screen TPS key panel, or close it when it is up. Started
-    /// like [`Emit::OpenSettings`].
+    /// Show the on-screen mini keyboard, or close it when it is up. Taken like
+    /// [`Emit::OpenSettings`]: on Linux the core stores the wish and tells the
+    /// panel's window.
     ToggleTpsKeyboard,
-    /// A key the engine took under TPS: the on-screen key panel lights its
-    /// cap. The web page draws that panel. On Linux it is a window of the
-    /// settings app, another process this side has no channel to (desktop
-    /// TPS roadmap D6), so `taigi_linux_core::session::run_launches` drops
-    /// this before any replay.
+    /// A key the engine took: the on-screen mini keyboard lights its cap. The
+    /// web page draws that panel; on Linux the core lights it before the replay
+    /// (`taigi_linux_core::session::run_launches`).
     TpsKeyboardCapTyped(TpsKeyCapIndex),
 }
 

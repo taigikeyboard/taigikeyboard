@@ -28,7 +28,7 @@ const cap = (page, glyph) =>
   page.locator(`#tps-keyboard button[data-glyph="${glyph}"]`);
 /** @param {Page} page */
 const shownSetting = (page) =>
-  page.getByRole("checkbox", { name: "Show Phonetic Symbols Mini Keyboard" });
+  page.getByRole("checkbox", { name: "Show Mini Keyboard" });
 const typingTps = { inputMode: "tps", tpsKeyboardShown: true };
 /**
  * The bottom half of a cap, its bare layer.
@@ -61,7 +61,7 @@ test("the panel's chord leaves a composition standing", async ({ page }) => {
 test("the panel follows the mode, and the choice waits for the way back", async ({
   page,
 }) => {
-  // trace: Ctrl+Alt+P = ToggleTps; `is_tps_keyboard_wanted`.
+  // trace: Ctrl+Alt+P = ToggleTps; `tpsKeyboardShown` is kept.
   const editor = await open(page, { settings: typingTps });
   await expect(keyPanel(page)).toBeVisible();
   await editor.press(`${TIER}+p`);

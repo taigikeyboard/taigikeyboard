@@ -2,7 +2,7 @@
 //! (#684), port of `TelexGuidePanel.swift`: the same non-activating popup as
 //! the mode flash (`mode_flash.rs`), with NO timer — a table is read at the
 //! user's pace, not the flash's — at the bottom centre of the work area of the
-//! foreground window's monitor, as the TPS key panel is. Display-only: it does
+//! foreground window's monitor, as the mini keyboard is. Display-only: it does
 //! nothing with a click. Rows are key | meaning, built in core
 //! (`telex_guide_rows`) so the table is tested where this window cannot be.
 //!
@@ -13,13 +13,13 @@
 
 use super::render::{RenderFactory, Surface};
 use super::theme::{SystemTheme, Theme};
-use super::tps_keyboard::{bottom_frame, foreground_monitor};
+use super::tps_keyboard::{bottom_frame, foreground_monitor, panel_frame};
 use super::window::{PopupWindow, WindowHandler, WindowRef, BASE_DPI};
 use std::cell::RefCell;
 use std::rc::Rc;
 use taigi_desktop_core::candidates::{FontSpec, TextMeasurer};
 use taigi_desktop_core::composing::ContextToken;
-use taigi_desktop_core::keys::TelexGuideRow;
+use taigi_desktop_core::keys::{MiniKeyboardPlacement, TelexGuideRow};
 use taigi_desktop_core::settings::{AppearanceMode, CandidateFontChoice, CandidateFontSelection};
 use windows::Win32::Foundation::RECT;
 use windows::Win32::Graphics::Direct2D::Common::{D2D1_COLOR_F, D2D_SIZE_U};
@@ -34,7 +34,7 @@ use windows_numerics::Vector2;
 
 const WINDOW_CLASS: &str = "TaigiKeyboardTelexGuide";
 /// Small: the card stays up beside the text being typed, about the height of
-/// the TPS key panel that takes its place under TPS.
+/// the mini keyboard.
 /// Mirrors `TelexGuidePanel.titleFontSize` / `rowFontSize`.
 const TITLE_FONT_SIZE: f32 = 14.0;
 const ROW_FONT_SIZE: f32 = 13.0;
@@ -45,6 +45,8 @@ const PADDING_BOTTOM: f32 = 12.0;
 const SECTION_GAP: f32 = 8.0;
 const ROW_GAP: f32 = 3.0;
 const COLUMN_GAP: f32 = 16.0;
+/// The gap between the card and a mini keyboard it clears.
+const KEYBOARD_GAP: f32 = 8.0;
 
 /// What the card says: the title and the rows,
 /// resolved by the caller, who has the display language; this module only
@@ -59,7 +61,15 @@ pub struct TelexGuideContent {
 /// What to draw and the appearance to draw it in as focus and the settings
 /// stand now, or `None` when the guide should not be up
 /// (`SettingsDocument::is_telex_guide_wanted`).
-pub type TelexGuideSource = Box<dyn Fn() -> Option<(TelexGuideContent, AppearanceMode)>>;
+pub type TelexGuideSource = Box<dyn Fn() -> Option<TelexGuideState>>;
+
+/// One reading of [`TelexGuideSource`].
+pub struct TelexGuideState {
+    pub content: TelexGuideContent,
+    pub appearance: AppearanceMode,
+    /// Where the mini keyboard stands when it is up, for the card to clear.
+    pub mini_keyboard: Option<MiniKeyboardPlacement>,
+}
 
 /// The guide's window; its content lives in the window's handler.
 pub struct TelexGuide {
@@ -134,6 +144,11 @@ impl TelexGuide {
         if let Some(window) = self.window.as_deref() {
             window.post_sync_request();
         }
+    }
+
+    /// The window itself, for a sync request from what the card stands clear of.
+    pub fn window_ref(&self) -> Option<WindowRef> {
+        self.window.as_deref().copied()
     }
 
     pub fn destroy(&mut self) {
@@ -253,12 +268,41 @@ impl GuideLayout {
     }
 }
 
+/// `card` moved clear of `keyboard` where the two overlap: above it, or below
+/// it where there is no room above. Mirrors `TelexGuidePanel.origin` on macOS.
+fn clear_of(card: RECT, keyboard: RECT, work_area: RECT, gap: i32) -> RECT {
+    let overlaps = card.left < keyboard.right
+        && keyboard.left < card.right
+        && card.top < keyboard.bottom
+        && keyboard.top < card.bottom;
+    if !overlaps {
+        return card;
+    }
+    let height = card.bottom - card.top;
+    let above = keyboard.top - gap - height;
+    let top = if above >= work_area.top {
+        above
+    } else {
+        (keyboard.bottom + gap).min(work_area.bottom - height)
+    };
+    RECT {
+        top,
+        bottom: top + height,
+        ..card
+    }
+}
+
 impl GuideContent {
     /// Up at the bottom of the foreground window's monitor when the source
     /// answers content; down otherwise. With no foreground window to place
     /// it by, nothing changes until the next sync.
     fn sync(&mut self, window: &WindowRef) {
-        let Some((content, appearance)) = (self.source)() else {
+        let Some(TelexGuideState {
+            content,
+            appearance,
+            mini_keyboard,
+        }) = (self.source)()
+        else {
             window.hide();
             return;
         };
@@ -279,7 +323,17 @@ impl GuideContent {
             self.surface = None;
         }
         if let Some(layout) = &self.layout {
-            window.show_at(bottom_frame(&monitor, layout.size));
+            let shipped = bottom_frame(&monitor, layout.size);
+            let gap = (KEYBOARD_GAP * monitor.dpi / BASE_DPI).round() as i32;
+            window.show_at(match mini_keyboard {
+                Some(placement) => clear_of(
+                    shipped,
+                    panel_frame(&monitor, &placement),
+                    monitor.work_area,
+                    gap,
+                ),
+                None => shipped,
+            });
             window.invalidate();
         }
     }
@@ -396,5 +450,31 @@ impl WindowHandler for GuideContent {
 
     fn sync_requested(&mut self, window: &WindowRef) {
         self.sync(window);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn rect(left: i32, top: i32, right: i32, bottom: i32) -> RECT {
+        RECT {
+            left,
+            top,
+            right,
+            bottom,
+        }
+    }
+
+    #[test]
+    fn the_card_stands_clear_of_the_mini_keyboard() {
+        let work_area = rect(0, 0, 1000, 800);
+        let card = rect(350, 576, 650, 776);
+        let cleared = |keyboard| clear_of(card, keyboard, work_area, 8);
+        assert_eq!(cleared(rect(0, 100, 600, 300)), card, "elsewhere");
+        // trace: 500 − 8 − 200 = 292 above.
+        assert_eq!(cleared(rect(200, 500, 800, 776)), rect(350, 292, 650, 492));
+        // trace: no room above 100; 590 + 8 = 598 under it, 598 + 200 ≤ 800.
+        assert_eq!(cleared(rect(100, 100, 900, 590)), rect(350, 598, 650, 798));
     }
 }

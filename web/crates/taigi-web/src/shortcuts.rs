@@ -145,8 +145,8 @@ mod tests {
             true,
         );
         let sizes: Vec<_> = wire.groups.iter().map(|group| group.rows.len()).collect();
-        // trace: GROUPS 4 + the caret row, 3, then 3, 2, 3.
-        assert_eq!(sizes, [5, 3, 3, 2, 3]);
+        // trace: GROUPS 4 + the caret row, 3, then 3, 1, 4.
+        assert_eq!(sizes, [5, 3, 3, 1, 4]);
         assert_eq!(wire.groups[0].title, "Candidate Selection");
     }
 
@@ -196,8 +196,8 @@ mod tests {
             false,
         );
         let sizes: Vec<_> = wire.groups.iter().map(|group| group.rows.len()).collect();
-        // trace: as the page, less ShowTpsKeyboard (TPS block) and
-        // ShowTelexGuide (Other block).
+        // trace: as the page, less ShowTpsKeyboard and ShowTelexGuide
+        // (Other block).
         assert_eq!(sizes, [5, 3, 3, 1, 2]);
         assert_eq!(wire.groups[3].rows[0].label, "Switch Phonetic Symbols");
         // The options page's browser command row joins this block.

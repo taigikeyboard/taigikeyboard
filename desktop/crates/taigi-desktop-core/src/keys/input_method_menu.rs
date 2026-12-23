@@ -56,10 +56,10 @@ impl MenuCommand {
 /// the Hanji/Romanization Swap, whose bare-backtick default the Mac's menu can never
 /// print; not the symbol picker, which needs the caret a click has no hold
 /// of; not the Telex guide (USER 2026-09-20: "hardly anyone uses it") — then
-/// the TPS key panel, which on Linux is a window the user may want to open
-/// with the mouse (desktop TPS roadmap D6) — then the settings doorway, then
+/// the mini keyboard, which the user may want to open with the mouse
+/// (desktop TPS roadmap D6) — then the settings doorway, then
 /// the check and About. The Mac's menu gains Switch TPS in desktop TPS P4
-/// and the TPS key panel in P5.
+/// and the mini keyboard in P5.
 pub const MENU: [Option<MenuCommand>; 9] = [
     Some(MenuCommand::Shortcut(ShortcutAction::ToggleRomanization)),
     Some(MenuCommand::Shortcut(ShortcutAction::ToggleTps)),
@@ -121,7 +121,7 @@ mod tests {
         // trace: `MENU` resolved through the Hanji strings over an empty
         // document — the authored Hanji, the default chords. The Mac's
         // `TaigiInputControllerMenuTests` asserts the same literals (the
-        // Switch TPS row from desktop TPS P4, the TPS key panel from P5).
+        // Switch TPS row from desktop TPS P4, the mini keyboard from P5).
         let strings = StringResolver::new(DisplayLanguage::Hanji);
         let rows: Vec<Option<(String, Option<String>)>> =
             menu_rows(&strings, &SettingsDocument::default(), PLATFORM)
@@ -136,7 +136,7 @@ mod tests {
                 row("切換台羅/白話字", Some("Ctrl+Alt+C")),
                 row("切換方音符號", Some("Ctrl+Alt+P")),
                 row("切換羅馬字顯示", Some("Ctrl+Alt+H")),
-                row("顯示方音符號小齒盤", Some("Ctrl+Alt+J")),
+                row("顯示小齒盤", Some("Ctrl+Alt+J")),
                 None,
                 row("台語齒盤設定", Some("Ctrl+Alt+S")),
                 None,

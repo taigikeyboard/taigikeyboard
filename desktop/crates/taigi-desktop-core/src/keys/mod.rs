@@ -14,6 +14,8 @@ mod chord;
 mod input_method_menu;
 mod intent;
 mod language_mode;
+pub mod mini_keyboard_layout;
+mod mini_keyboard_placement;
 mod recorder;
 mod shift_tap;
 mod shortcut_actions;
@@ -34,6 +36,7 @@ pub use intent::{
     caret_chord_modifiers, CandidateNavigation, CaretDirection, ComposingKeyIntent, ComposingState,
 };
 pub use language_mode::LanguageMode;
+pub use mini_keyboard_placement::{moved_frame, resized_frame, MiniKeyboardPlacement, ScreenRect};
 pub use recorder::{
     evaluate_press, rejection_message_key, RecordedPress, RecorderOutcome, RecorderTarget,
     RecorderTier,
@@ -49,6 +52,7 @@ pub use symbol_picker::SymbolPickerIntent;
 pub use telex_guide_rows::{telex_guide_rows, TelexGuideRow};
 pub use tone_input_scheme::ToneInputScheme;
 pub use tps_keyboard_rows::{
-    tps_keyboard_cap_of, tps_keyboard_rows, TpsKeyCap, TpsKeyCapIndex, TpsKeyboardRow,
+    mini_keyboard_key, tps_keyboard_cap_of, tps_keyboard_rows, TpsKeyCap, TpsKeyCapIndex,
+    TpsKeyboardRow,
 };
 pub use tps_layout::tps_glyph_for_event;

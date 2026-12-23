@@ -30,13 +30,17 @@ use taigi_desktop_core::composing::{
     pass_through_may_consume, represent_list_following, ArmedAutoSpace, CandidateSource,
     ComposingManager, ComposingSessionCoordinator, ContextToken,
 };
-use taigi_desktop_core::global_action::{apply_global_action, ListEffect, ShellRequest};
+use taigi_desktop_core::global_action::{
+    apply_global_action, toggle_mini_keyboard, ListEffect, ShellRequest,
+};
 use taigi_desktop_core::keys::{
     ComposingKeyBindings, ComposingKeyIntent, ComposingState, KeyEventSnapshot, ShortcutAction,
 };
 use taigi_desktop_core::settings::{keys, AppearanceMode, InputMode, SettingsDocument};
 use taigi_desktop_core::strings::{StringKey, StringResolver};
-use taigi_windows_platform::tps_keyboard_click::{click_intent, TPS_KEYBOARD_CLICK_VIRTUAL_KEY};
+use taigi_windows_platform::tps_keyboard_click::{
+    click_intent, click_key, TPS_KEYBOARD_CLICK_VIRTUAL_KEY,
+};
 use taigi_windows_platform::DESKTOP_PLATFORM;
 use windows::core::{Interface, BOOL};
 use windows::Win32::Foundation::{E_UNEXPECTED, LPARAM, POINT, RECT, WPARAM};
@@ -103,9 +107,16 @@ impl TextService_Impl {
         let Some(context) = context else {
             return BOOL::from(false);
         };
-        // A click on the TPS key panel: read before the key translation, which
-        // has no character for it and would drop it.
-        if key_translation::virtual_key(wparam) == TPS_KEYBOARD_CLICK_VIRTUAL_KEY {
+        // A click on the mini keyboard: read before the key translation, which
+        // has no character for it and would drop it. Under TPS it types its
+        // glyph; under TL and POJ it is the key its cap shows, and goes on
+        // below as that key.
+        let is_click = key_translation::virtual_key(wparam) == TPS_KEYBOARD_CLICK_VIRTUAL_KEY;
+        let input_mode = || {
+            let settings = Runtime::shared().settings.current();
+            settings.choice(&keys::INPUT_MODE)
+        };
+        if is_click && input_mode() == InputMode::Tps {
             return BOOL::from(self.tps_keyboard_click(context, lparam, phase));
         }
         // A key in this activation: it is where the user types, whatever
@@ -113,7 +124,7 @@ impl TextService_Impl {
         self.note_panel_focus(true);
         // Modifiers and synthetic keys build no snapshot: they leave before
         // the settings read the key's layout needs.
-        if !key_translation::builds_snapshot(key_translation::virtual_key(wparam)) {
+        if !is_click && !key_translation::builds_snapshot(key_translation::virtual_key(wparam)) {
             return BOOL::from(false);
         }
         let Some((token, identity)) = self.token_for(context) else {
@@ -123,9 +134,15 @@ impl TextService_Impl {
         let settings = runtime.settings.current();
         // Read in the user's layout (Dvorak / Colemak over the US base the
         // TIP runs on; QWERTY under TPS) before anything reads the key.
-        let Some(snapshot) =
+        let read = if is_click {
+            click_key(
+                key_translation::scan_code(lparam),
+                settings.choice(&keys::INPUT_MODE),
+            )
+        } else {
             key_translation::snapshot(wparam, lparam, settings.key_reading_layout())
-        else {
+        };
+        let Some(snapshot) = read else {
             return BOOL::from(false);
         };
         // A chord recorded in the settings window takes effect at the next
@@ -290,7 +307,7 @@ impl TextService_Impl {
         BOOL::from(outcome == KeyOutcome::Consumed)
     }
 
-    /// A click on the TPS key panel, injected as the key that names its
+    /// A click on the mini keyboard under TPS, injected as the key that names its
     /// glyph (`ui/tps_keyboard.rs`): typed through the engine's `TpsKey` as
     /// the layout key would be, but whatever the window or the slot keys
     /// would make of that key (`ComposingKeyIntent::tps_keyboard_press`).
@@ -1003,13 +1020,8 @@ impl TextService_Impl {
             Some(ShellRequest::ToggleSymbolPicker) => {}
             Some(ShellRequest::TelexGuideChanged) => self.sync_panels(),
             Some(ShellRequest::ToggleTpsKeyboard) => {
-                // The user's wish, stored — every host process reads it at
-                // its next focus — then this one's panel follows. The
-                // composition and its list are not touched.
-                if !runtime.update_settings("toggle_tps_keyboard", |document| {
-                    let shown = document.bool(&keys::TPS_KEYBOARD_SHOWN);
-                    document.set_bool(&keys::TPS_KEYBOARD_SHOWN, !shown);
-                }) {
+                // The composition and its list are not touched.
+                if !toggle_mini_keyboard(runtime) {
                     return;
                 }
                 self.sync_panels();
@@ -1019,9 +1031,9 @@ impl TextService_Impl {
         match outcome.list {
             ListEffect::Untouched => {}
             // Fetched under the old mode: the candidates go with the mode
-            // that produced them. The TPS key panel and the Telex guide come
-            // and go with TPS, their stored keys staying; the guide is
-            // respelled for a romanization.
+            // that produced them. The mini keyboard shows the new mode's
+            // caps; the Telex guide comes and goes with TPS, its stored key
+            // staying.
             ListEffect::Clear => {
                 if let Some(entry) = self.state.borrow_mut().contexts.entry_mut(identity) {
                     entry.state.candidates.clear();

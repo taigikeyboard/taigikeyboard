@@ -1,40 +1,51 @@
-//! The on-screen TPS key panel (desktop TPS roadmap D6): every key of the
-//! main block with the glyph it types under TPS and its Shift-layer glyph,
-//! up while TPS is typed and the user asked for it (`tpsKeyboardShown`).
-//! A click on a cap types its glyph — the Shift glyph from the cap's top half
-//! or with Shift held — by injecting the one key that names it
-//! (`taigi_windows_platform::tps_keyboard_click`), which the key sink types
-//! (`TextService_Impl::tps_keyboard_click`): a window procedure may not ask
-//! for an edit session (W3).
+//! The on-screen mini keyboard (desktop TPS roadmap D6): every key of the
+//! main block with what it types under the input mode — under TPS its glyph
+//! and Shift-layer glyph, under TL and POJ its own characters — up while the
+//! user wants it (`tpsKeyboardShown`).
+//! A click on a cap types it — the Shift layer with Shift held, and under TPS
+//! from the cap's top half too — by injecting the one key that names it
+//! (`taigi_windows_platform::tps_keyboard_click`), which the key sink reads
+//! (`TextService_Impl::key_down`): a window procedure may not ask for an edit
+//! session (W3). A drag from anywhere else moves the panel, and one from the
+//! grip in its bottom right corner resizes it.
 //!
-//! One per service activation, owned by no context: the stored key is all
+//! One per service activation, owned by no context: the stored keys are all
 //! that crosses activations and processes, and only the activation with
 //! keyboard focus shows it. Whether it should be up comes from a source the
 //! text service installs, so the posted sync a focus callback sends (W3) reads
 //! the focus and the settings as they are when the message arrives, with no
-//! hold on the service. Placed at the bottom centre of the work area of the monitor
-//! the foreground window is on — where an on-screen keyboard sits, clear of
-//! most of the text being typed; the hotkey and focus paths have no caret to
-//! anchor to. A key the engine took — a click included — flashes its cap
-//! (`TpsKeyboard::flash`).
+//! hold on the service. Placed on the work area of the monitor the foreground
+//! window is on: at its bottom centre — where an on-screen keyboard sits, clear
+//! of most of the text being typed; the hotkey and focus paths have no caret to
+//! anchor to — until the user moves it, then where they left it
+//! (`MiniKeyboardPlacement`). A key the engine took — a click included —
+//! flashes its cap (`TpsKeyboard::flash`).
 
 use super::render::{DWriteMeasurer, RenderFactory, Surface};
 use super::theme::{SystemTheme, Theme};
 use super::window::{
-    frame_in_work_area, monitor_of_window, MonitorArea, PopupWindow, WindowHandler, WindowRef,
-    BASE_DPI,
+    cursor_position, frame_in_work_area, monitor_of_window, MonitorArea, PopupWindow,
+    WindowHandler, WindowRef, BASE_DPI,
 };
 use std::cell::RefCell;
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 use taigi_desktop_core::candidates::{FontSpec, TextMeasurer};
 use taigi_desktop_core::composing::ContextToken;
-use taigi_desktop_core::keys::{tps_keyboard_rows, TpsKeyCap, TpsKeyCapIndex, TpsKeyboardRow};
-use taigi_desktop_core::settings::{AppearanceMode, CandidateFontChoice, CandidateFontSelection};
-use taigi_windows_platform::tps_keyboard_click::{
-    scan_code_for_glyph, TPS_KEYBOARD_CLICK_VIRTUAL_KEY,
+use taigi_desktop_core::keys::mini_keyboard_layout::{
+    base_size, cap_at, cap_origin, grip_lines, MiniKeyboardDrag, BOTTOM_MARGIN, CAP_CORNER_RADIUS,
+    CAP_INSET, CAP_SIZE, GLYPH_SIZE, GRIP_STROKE, LABEL_SIZE, SHIFT_GLYPH_SIZE,
 };
-use windows::Win32::Foundation::RECT;
+use taigi_desktop_core::keys::{
+    tps_keyboard_rows, MiniKeyboardPlacement, ScreenRect, TpsKeyCap, TpsKeyCapIndex, TpsKeyboardRow,
+};
+use taigi_desktop_core::settings::{
+    AppearanceMode, CandidateFontChoice, CandidateFontSelection, InputMode,
+};
+use taigi_windows_platform::tps_keyboard_click::{
+    scan_code_for_click, TPS_KEYBOARD_CLICK_VIRTUAL_KEY,
+};
+use windows::Win32::Foundation::{POINT, RECT};
 use windows::Win32::Graphics::Direct2D::Common::{D2D1_COLOR_F, D2D_RECT_F, D2D_SIZE_U};
 use windows::Win32::Graphics::Direct2D::{
     ID2D1HwndRenderTarget, ID2D1SolidColorBrush, D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT,
@@ -48,20 +59,7 @@ use windows::Win32::UI::WindowsAndMessaging::GetForegroundWindow;
 use windows_numerics::Vector2;
 
 const WINDOW_CLASS: &str = "TaigiKeyboardTpsKeyboard";
-/// A key cap's side and the gap between caps, in DIPs. Mirrors
-/// `TpsKeyboardPanel.capSize` / `capGap` on macOS.
-const CAP_SIZE: f32 = 48.0;
-const CAP_GAP: f32 = 6.0;
-const CAP_CORNER_RADIUS: f32 = 6.0;
 const CAP_STROKE: f32 = 1.0;
-/// The inset of the cap's corner labels from its edges.
-const CAP_INSET: f32 = 4.0;
-const PADDING: f32 = 12.0;
-/// How far the panel sits above the bottom of the work area.
-const BOTTOM_MARGIN: f32 = 24.0;
-const GLYPH_FONT_SIZE: f32 = 22.0;
-const SHIFT_GLYPH_FONT_SIZE: f32 = 13.0;
-const LABEL_FONT_SIZE: f32 = 11.0;
 /// The glyphs draw in a bundled face that holds every glyph the layout
 /// types, ㆻ (U+31BB, Unicode 13) included — the system face lacks it (a
 /// tofu box on the dev box, 2026-10-04) and jf open 粉圓 lacks ˪ ˫. Iansui,
@@ -75,9 +73,19 @@ const FLASH_TIMER_ID: usize = 1;
 /// arrive that much before it by `Instant`, and still ends it.
 const TIMER_TICK_SLACK: Duration = Duration::from_millis(16);
 
-/// The appearance to draw the panel in as focus and the settings stand now,
-/// or `None` when it should not be up (`SettingsDocument::is_tps_keyboard_wanted`).
-pub type TpsKeyboardSource = Box<dyn Fn() -> Option<AppearanceMode>>;
+/// The panel as focus and the settings want it now, or `None` when it should
+/// not be up.
+pub type TpsKeyboardSource = Box<dyn Fn() -> Option<TpsKeyboardState>>;
+
+/// One reading of [`TpsKeyboardSource`].
+pub struct TpsKeyboardState {
+    pub appearance: AppearanceMode,
+    pub input_mode: InputMode,
+    pub placement: MiniKeyboardPlacement,
+}
+
+/// Told where the user left the panel, once per drag.
+pub type PlacedSink = Box<dyn Fn(MiniKeyboardPlacement)>;
 
 /// The panel's window; its content lives in the window's handler, shared
 /// here so a key can flash a cap.
@@ -92,15 +100,35 @@ struct Pen<'a> {
     brush: &'a ID2D1SolidColorBrush,
 }
 
+/// A drag under way: what it does, the pointer and the panel's frame it began
+/// from, and the monitor it stays on — the panel follows the screen typed on,
+/// so a place on another one would not hold.
+struct Drag {
+    kind: MiniKeyboardDrag,
+    pointer: POINT,
+    frame: ScreenRect,
+    monitor: MonitorArea,
+}
+
 struct PanelContent {
     factory: Rc<RenderFactory>,
     source: TpsKeyboardSource,
-    /// The core's rows, fixed for the life of the process.
-    rows: Vec<TpsKeyboardRow>,
+    on_placed: PlacedSink,
+    /// The mode whose caps are drawn, and the core's rows for it.
+    input_mode: InputMode,
+    rows: &'static [TpsKeyboardRow],
     appearance: AppearanceMode,
     theme: Theme,
+    /// The monitor's DPI.
     dpi: f32,
-    surface: Option<Surface>,
+    /// The user's size: the panel is laid out in the same DIPs at every size
+    /// and drawn at `dpi × scale`.
+    scale: f32,
+    /// The window's frame, in screen pixels.
+    frame: ScreenRect,
+    drag: Option<Drag>,
+    /// The surface with the pixel size and DPI it was last given.
+    surface: Option<(Surface, D2D_SIZE_U, f32)>,
     /// The cap flashing now, and when its flash ends.
     flash: Option<(TpsKeyCapIndex, Instant)>,
     /// The cap the left button went down on, lit until the button comes up.
@@ -112,15 +140,30 @@ impl TpsKeyboard {
     /// posted sync, and a focus callback may neither create nor show a window
     /// (W3) — one hidden popup per activation is the price of a panel that
     /// can come up on focus alone.
-    pub fn new(factory: Rc<RenderFactory>, source: TpsKeyboardSource) -> Self {
+    pub fn new(
+        factory: Rc<RenderFactory>,
+        source: TpsKeyboardSource,
+        on_placed: PlacedSink,
+    ) -> Self {
         let appearance = AppearanceMode::Auto;
+        let input_mode = InputMode::Tps;
         let panel = Rc::new(RefCell::new(PanelContent {
             factory,
             source,
-            rows: tps_keyboard_rows(),
+            on_placed,
+            input_mode,
+            rows: tps_keyboard_rows(input_mode),
             appearance,
             theme: Theme::resolve(appearance, &SystemTheme::read()),
             dpi: BASE_DPI,
+            scale: 1.0,
+            frame: ScreenRect {
+                left: 0.0,
+                top: 0.0,
+                width: 1.0,
+                height: 1.0,
+            },
+            drag: None,
             surface: None,
             flash: None,
             pressed: None,
@@ -180,27 +223,65 @@ impl TpsKeyboard {
 }
 
 impl PanelContent {
-    /// Up at the bottom of the foreground window's monitor when the source
-    /// answers content; down otherwise. With no foreground window to place
-    /// it by, nothing changes until the next sync.
+    /// Up on the foreground window's monitor, where and as large as the user
+    /// left it, when the source answers; down otherwise. With no foreground
+    /// window to place it by, nothing changes until the next sync. A drag under
+    /// way keeps the frame the mouse gave it, and asks again when it ends.
     fn sync(&mut self, window: &WindowRef) {
-        let Some(appearance) = (self.source)() else {
+        let Some(state) = (self.source)() else {
             self.end_flash(window);
             self.pressed = None;
+            self.drag = None;
             window.hide();
             return;
         };
+        if state.input_mode != self.input_mode {
+            self.end_flash(window);
+            self.pressed = None;
+            self.input_mode = state.input_mode;
+            self.rows = tps_keyboard_rows(state.input_mode);
+        }
+        self.appearance = state.appearance;
+        self.theme = Theme::resolve(state.appearance, &SystemTheme::read());
+        if self.drag.is_some() {
+            window.invalidate();
+            return;
+        }
         let Some(monitor) = foreground_monitor() else {
             return;
         };
-        self.appearance = appearance;
-        self.theme = Theme::resolve(appearance, &SystemTheme::read());
-        // The surface is sized in pixels: kept unless the scale moved.
-        if monitor.dpi != self.dpi {
-            self.dpi = monitor.dpi;
-            self.surface = None;
+        self.dpi = monitor.dpi;
+        self.place(window, placed_frame(&monitor, &state.placement));
+    }
+
+    /// Moves the window to `frame` and draws at the scale its width gives.
+    fn place(&mut self, window: &WindowRef, frame: ScreenRect) {
+        self.scale = (frame.width / base_size(self.dpi / BASE_DPI).0) as f32;
+        self.frame = frame;
+        window.show_at(pixel_rect(frame));
+    }
+
+    /// A window point — in the DIPs of the monitor — in the panel's own.
+    fn panel_point(&self, point: (f32, f32)) -> (f32, f32) {
+        (point.0 / self.scale, point.1 / self.scale)
+    }
+
+    /// Ends a drag where it stands: the place is stored — a click that moved
+    /// nothing leaves nothing stored — and the panel asks for the sync the drag
+    /// may have put off.
+    fn settle_drag(&mut self, window: &WindowRef) {
+        let Some(drag) = self.drag.take() else {
+            return;
+        };
+        if self.frame != drag.frame {
+            let monitor = &drag.monitor;
+            (self.on_placed)(MiniKeyboardPlacement::of_frame(
+                self.frame,
+                screen_rect(monitor.work_area),
+                base_size(monitor.dpi / BASE_DPI),
+            ));
         }
-        window.show_at(bottom_frame(&monitor, panel_size(&self.rows)));
+        window.post_sync_request();
     }
 
     fn end_flash(&mut self, window: &WindowRef) {
@@ -273,17 +354,24 @@ impl PanelContent {
             pen.target
                 .DrawRoundedRectangle(&rounded, pen.brush, CAP_STROKE, None);
         }
-        let corner_height = SHIFT_GLYPH_FONT_SIZE * 1.4;
-        self.draw_text(
-            pen,
-            &cap.label.to_string(),
-            font(CandidateFontChoice::System, LABEL_FONT_SIZE),
-            (x + CAP_INSET, y + CAP_INSET, CAP_SIZE / 2.0, corner_height),
-            false,
-            colour(theme.tertiary_text),
-        );
+        let corner_height = SHIFT_GLYPH_SIZE * 1.4;
+        // A cap without a label shows the key's own characters.
+        let glyph_font = match cap.label {
+            Some(_) => GLYPH_FONT,
+            None => CandidateFontChoice::System,
+        };
+        if let Some(label) = cap.label {
+            self.draw_text(
+                pen,
+                &label.to_string(),
+                font(CandidateFontChoice::System, LABEL_SIZE),
+                (x + CAP_INSET, y + CAP_INSET, CAP_SIZE / 2.0, corner_height),
+                false,
+                colour(theme.tertiary_text),
+            );
+        }
         if let Some(shift_glyph) = cap.shift_glyph {
-            let shift_font = font(GLYPH_FONT, SHIFT_GLYPH_FONT_SIZE);
+            let shift_font = font(glyph_font, SHIFT_GLYPH_SIZE);
             let width = DWriteMeasurer {
                 factory: &self.factory,
             }
@@ -306,12 +394,61 @@ impl PanelContent {
         self.draw_text(
             pen,
             cap.glyph,
-            font(GLYPH_FONT, GLYPH_FONT_SIZE),
+            font(glyph_font, GLYPH_SIZE),
             (x, glyph_top, CAP_SIZE, y + CAP_SIZE - glyph_top),
             true,
             colour(theme.text),
         );
     }
+
+    fn draw_grip(&self, pen: &Pen<'_>) {
+        for ((left, bottom), (right, top)) in grip_lines() {
+            // SAFETY: drawing on our own target between Begin/EndDraw.
+            unsafe {
+                pen.brush.SetColor(&self.theme.secondary_text);
+                pen.target.DrawLine(
+                    Vector2 { X: left, Y: bottom },
+                    Vector2 { X: right, Y: top },
+                    pen.brush,
+                    GRIP_STROKE,
+                    None,
+                );
+            }
+        }
+    }
+}
+
+fn screen_rect(rect: RECT) -> ScreenRect {
+    ScreenRect {
+        left: f64::from(rect.left),
+        top: f64::from(rect.top),
+        width: f64::from(rect.right - rect.left),
+        height: f64::from(rect.bottom - rect.top),
+    }
+}
+
+/// `frame` on whole pixels, its size rounded once so a move never changes it.
+fn pixel_rect(frame: ScreenRect) -> RECT {
+    let (left, top) = (frame.left.round() as i32, frame.top.round() as i32);
+    RECT {
+        left,
+        top,
+        right: left + frame.width.round() as i32,
+        bottom: top + frame.height.round() as i32,
+    }
+}
+
+fn placed_frame(monitor: &MonitorArea, placement: &MiniKeyboardPlacement) -> ScreenRect {
+    placement.frame(
+        screen_rect(monitor.work_area),
+        base_size(monitor.dpi / BASE_DPI),
+        f64::from(BOTTOM_MARGIN * monitor.dpi / BASE_DPI),
+    )
+}
+
+/// Where the panel stands on `monitor` under `placement`, in screen pixels.
+pub(super) fn panel_frame(monitor: &MonitorArea, placement: &MiniKeyboardPlacement) -> RECT {
+    pixel_rect(placed_frame(monitor, placement))
 }
 
 fn font(choice: CandidateFontChoice, size: f32) -> FontSpec {
@@ -321,53 +458,10 @@ fn font(choice: CandidateFontChoice, size: f32) -> FontSpec {
     }
 }
 
-/// The panel's size in DIPs: the widest row (its indent and caps) and four
-/// rows of caps, padded.
-fn panel_size(rows: &[TpsKeyboardRow]) -> (f32, f32) {
-    let pitch = CAP_SIZE + CAP_GAP;
-    let width = rows
-        .iter()
-        .map(|row| (row.indent + row.caps.len() as f32) * pitch - CAP_GAP)
-        .fold(0.0f32, f32::max);
-    let count = rows.len() as f32;
-    let height = count * pitch - CAP_GAP;
-    (width + 2.0 * PADDING, height.max(0.0) + 2.0 * PADDING)
-}
-
-/// The top left of a cap, in DIPs — where `paint` draws it and `cap_at`
-/// finds it.
-fn cap_origin(row_index: usize, row: &TpsKeyboardRow, cap_index: usize) -> (f32, f32) {
-    let pitch = CAP_SIZE + CAP_GAP;
-    (
-        PADDING + (row.indent + cap_index as f32) * pitch,
-        PADDING + row_index as f32 * pitch,
-    )
-}
-
-/// The cap under `point` (DIPs, the panel's top left at 0, 0) — where it
-/// sits and what it is — and whether the point is in its top half, the
-/// Shift glyph's, as the cap draws it.
-fn cap_at(
-    rows: &[TpsKeyboardRow],
-    point: (f32, f32),
-) -> Option<(TpsKeyCapIndex, &TpsKeyCap, bool)> {
-    rows.iter().enumerate().find_map(|(row_index, row)| {
-        row.caps.iter().enumerate().find_map(|(cap_index, cap)| {
-            let (x, y) = cap_origin(row_index, row, cap_index);
-            let is_inside =
-                (x..x + CAP_SIZE).contains(&point.0) && (y..y + CAP_SIZE).contains(&point.1);
-            let index = TpsKeyCapIndex {
-                row: row_index,
-                cap: cap_index,
-            };
-            is_inside.then_some((index, cap, point.1 < y + CAP_SIZE / 2.0))
-        })
-    })
-}
-
-/// Injects the key that types `glyph` (`tps_keyboard_click`), down then up.
-fn send_click(glyph: &str) {
-    let Some(scan_code) = scan_code_for_glyph(glyph) else {
+/// Injects the key that types `text`, clicked on `mode`'s panel
+/// (`tps_keyboard_click`), down then up.
+fn send_click(text: &str, mode: InputMode) {
+    let Some(scan_code) = scan_code_for_click(text, mode) else {
         return;
     };
     let key = |flags: KEYBD_EVENT_FLAGS| INPUT {
@@ -404,29 +498,42 @@ pub(super) fn foreground_monitor() -> Option<MonitorArea> {
     monitor_of_window(foreground)
 }
 
-/// The panel at the bottom centre of `monitor`'s work area.
+/// A card at the bottom centre of `monitor`'s work area.
 pub(super) fn bottom_frame(monitor: &MonitorArea, size: (f32, f32)) -> RECT {
     frame_in_work_area(monitor, size, Some(BOTTOM_MARGIN))
 }
 
 impl WindowHandler for PanelContent {
     fn paint(&mut self, window: &WindowRef) {
-        let size = panel_size(&self.rows);
-        let scale = self.dpi / BASE_DPI;
+        let pixels = pixel_rect(self.frame);
         let pixel_size = D2D_SIZE_U {
-            width: (size.0 * scale).ceil().max(1.0) as u32,
-            height: (size.1 * scale).ceil().max(1.0) as u32,
+            width: (pixels.right - pixels.left).max(1) as u32,
+            height: (pixels.bottom - pixels.top).max(1) as u32,
         };
+        let dpi = self.dpi * self.scale;
+        // Resized in place: a drag on the corner asks for a new size on every
+        // move. A target that will not take one is made again.
+        if let Some((surface, drawn_size, drawn_dpi)) = &mut self.surface {
+            if (*drawn_size, *drawn_dpi) != (pixel_size, dpi) {
+                if surface.resize(pixel_size, dpi).is_ok() {
+                    (*drawn_size, *drawn_dpi) = (pixel_size, dpi);
+                } else {
+                    self.surface = None;
+                }
+            }
+        }
         if self.surface.is_none() {
-            match Surface::create(&self.factory, window.hwnd(), pixel_size, self.dpi) {
-                Ok(surface) => self.surface = Some(surface),
+            match Surface::create(&self.factory, window.hwnd(), pixel_size, dpi) {
+                Ok(surface) => self.surface = Some((surface, pixel_size, dpi)),
                 Err(error) => {
                     log::error!("ui.tps_keyboard_surface_failed error={error}");
                     return;
                 }
             }
         }
-        let Some(surface) = &self.surface else { return };
+        let Some((surface, ..)) = &self.surface else {
+            return;
+        };
         let theme = self.theme;
         let lost = surface
             .frame(|target, brush| {
@@ -445,6 +552,7 @@ impl WindowHandler for PanelContent {
                         self.draw_cap(&pen, cap, x, y, is_lit);
                     }
                 }
+                self.draw_grip(&pen);
             })
             .is_err();
         if lost {
@@ -452,28 +560,59 @@ impl WindowHandler for PanelContent {
         }
     }
 
-    /// A press on a cap lights it, and takes the mouse so the release comes
-    /// back here wherever it happens; a press between caps, nothing.
+    /// A press on a cap lights it; one anywhere else begins a drag — of the
+    /// size from the grip, of the panel otherwise. Either takes the mouse, so
+    /// the moves and the release come back here wherever they happen.
     fn press(&mut self, window: &WindowRef, point: (f32, f32)) {
-        let Some((index, _, _)) = cap_at(&self.rows, point) else {
-            return;
-        };
-        self.pressed = Some(index);
+        let point = self.panel_point(point);
+        if let Some((index, _, _)) = cap_at(self.rows, point) {
+            self.pressed = Some(index);
+            window.invalidate();
+        } else {
+            let (Some(pointer), Some(monitor)) =
+                (cursor_position(), monitor_of_window(window.hwnd()))
+            else {
+                return;
+            };
+            self.drag = Some(Drag {
+                kind: MiniKeyboardDrag::at(point),
+                pointer,
+                frame: self.frame,
+                monitor,
+            });
+        }
         window.capture_mouse();
-        window.invalidate();
     }
 
-    /// The release types the glyph of the cap the press began on, if it
+    fn dragged(&mut self, window: &WindowRef) {
+        let (Some(drag), Some(pointer)) = (&self.drag, cursor_position()) else {
+            return;
+        };
+        let delta = (
+            f64::from(pointer.x - drag.pointer.x),
+            f64::from(pointer.y - drag.pointer.y),
+        );
+        let work = screen_rect(drag.monitor.work_area);
+        let scale = drag.monitor.dpi / BASE_DPI;
+        let frame = drag.kind.frame(drag.frame, delta, work, scale);
+        if frame != self.frame {
+            self.place(window, frame);
+        }
+    }
+
+    /// The release ends a drag, or types the cap the press began on, if it
     /// comes up over that cap — as the macOS panel does; anywhere else,
     /// nothing. The half is read where the button comes up. The window
     /// takes no activation (`WM_MOUSEACTIVATE`), so the document keeps the
     /// keyboard and the injected key reaches its key sink.
     fn click(&mut self, window: &WindowRef, point: (f32, f32)) {
+        self.settle_drag(window);
         let Some(pressed) = self.pressed.take() else {
             return;
         };
         window.invalidate();
-        let Some((index, cap, is_top_half)) = cap_at(&self.rows, point) else {
+        let point = self.panel_point(point);
+        let Some((index, cap, is_top_half)) = cap_at(self.rows, point) else {
             return;
         };
         if index != pressed {
@@ -481,12 +620,16 @@ impl WindowHandler for PanelContent {
         }
         // SAFETY: a plain query of this thread's keyboard state.
         let is_shift_held = unsafe { GetKeyState(i32::from(VK_SHIFT.0)) } < 0;
-        send_click(cap.pressed_glyph(is_top_half || is_shift_held));
+        send_click(
+            cap.pressed_glyph(is_top_half, is_shift_held),
+            self.input_mode,
+        );
     }
 
     /// The mouse went elsewhere mid-press (another window took it): the
-    /// press ends, typing nothing.
+    /// press ends, typing nothing; a drag ends where it stands.
     fn press_cancelled(&mut self, window: &WindowRef) {
+        self.settle_drag(window);
         if self.pressed.take().is_some() {
             window.invalidate();
         }
@@ -495,12 +638,12 @@ impl WindowHandler for PanelContent {
     fn wheel(&mut self, _window: &WindowRef, _delta: f32) {}
 
     /// The scale moved (another monitor, a new display setting): the surface
-    /// is rebuilt at the new DPI and the panel synced — placed again where it
+    /// follows the new DPI, a drag ends, and the panel is synced — placed again where it
     /// belongs when it is wanted, and never brought up by the message alone,
     /// since every activation holds this window hidden.
     fn dpi_changed(&mut self, window: &WindowRef, dpi: f32, _suggested: RECT) {
         self.dpi = dpi;
-        self.surface = None;
+        self.drag = None;
         self.sync(window);
     }
 
@@ -534,49 +677,6 @@ impl WindowHandler for PanelContent {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use taigi_desktop_core::keys::tps_keyboard_rows;
-
-    #[test]
-    fn the_panel_is_as_wide_as_its_widest_staggered_row() {
-        // trace: rows 12 @0, 10 @0.5, 10 @0.75, 10 @1.25 key widths; pitch
-        // 54 → widths 642, 561, 574.5, 601.5; the number row is widest.
-        // Height: 4 × 54 − 6 = 210. Plus 12 padding each side.
-        let (width, height) = panel_size(&tps_keyboard_rows());
-        assert_eq!(width, 642.0 + 24.0);
-        assert_eq!(height, 210.0 + 24.0);
-    }
-
-    #[test]
-    fn a_point_on_a_cap_names_it_and_its_half() {
-        // trace: pitch 54, padding 12. Row 0 (indent 0): `1` at x 12..60,
-        // y 12..60 — top half above y 36. Row 1 (indent 0.5): `Q` at
-        // x 12 + 27 = 39..87, y 66..114.
-        let rows = tps_keyboard_rows();
-        let label = |point| cap_at(&rows, point).map(|(_, cap, top)| (cap.label, top));
-        assert_eq!(label((13.0, 13.0)), Some(('1', true)));
-        assert_eq!(label((59.0, 59.0)), Some(('1', false)));
-        assert_eq!(label((66.0, 20.0)), Some(('2', true)));
-        assert_eq!(label((40.0, 70.0)), Some(('Q', true)));
-        assert_eq!(label((40.0, 100.0)), Some(('Q', false)));
-    }
-
-    #[test]
-    fn a_point_in_a_gap_or_the_padding_names_no_cap() {
-        // trace: x 61 is the gap after `1`; y 62 the gap under row 0; row 1
-        // starts half a key in, so x 20 on it is before `Q`; x 700 is past
-        // the widest row.
-        let rows = tps_keyboard_rows();
-        for point in [
-            (5.0, 20.0),
-            (61.0, 20.0),
-            (20.0, 62.0),
-            (20.0, 70.0),
-            (700.0, 20.0),
-        ] {
-            assert!(cap_at(&rows, point).is_none(), "{point:?}");
-        }
-        assert!(cap_at(&rows, (20.0, 400.0)).is_none(), "below the last row");
-    }
 
     #[test]
     fn the_frame_sits_centred_above_the_bottom_of_the_work_area() {
@@ -595,6 +695,30 @@ mod tests {
         assert_eq!(
             (frame.left, frame.top, frame.right, frame.bottom),
             (885, 929, 1035, 1004)
+        );
+    }
+
+    #[test]
+    fn a_placed_panel_keeps_its_scale_in_the_monitors_pixels() {
+        // trace: 666 × 234 DIPs at 144 DPI = 999 × 351 px, × 1.25 = 1248.75 ×
+        // 438.75; hard against the top left at shares (0, 0).
+        let monitor = MonitorArea {
+            work_area: RECT {
+                left: 100,
+                top: 50,
+                right: 2020,
+                bottom: 1090,
+            },
+            dpi: 144.0,
+        };
+        let placement = MiniKeyboardPlacement {
+            shares: Some((0.0, 0.0)),
+            scale: 1.25,
+        };
+        let frame = panel_frame(&monitor, &placement);
+        assert_eq!(
+            (frame.left, frame.top, frame.right, frame.bottom),
+            (100, 50, 1349, 489)
         );
     }
 }

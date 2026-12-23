@@ -505,7 +505,7 @@ impl ComposingKeyIntent {
         }
     }
 
-    /// A click on a cap of the on-screen TPS key panel (desktop TPS roadmap
+    /// A click on a cap of the on-screen mini keyboard (desktop TPS roadmap
     /// D6): the glyph it names, typed whatever the window or the slot keys
     /// would make of the physical key — so with the window up a click on
     /// `1` types ㄅ rather than picking (maintainer, 2026-10-04). `None`

@@ -24,14 +24,16 @@ use crate::settings_launcher;
 use crate::ui::mode_flash::ModeFlash;
 use crate::ui::presenter::CandidatePresenter;
 use crate::ui::render::RenderFactory;
-use crate::ui::telex_guide::{TelexGuide, TelexGuideContent, TelexGuideSource};
-use crate::ui::tps_keyboard::{TpsKeyboard, TpsKeyboardSource};
+use crate::ui::telex_guide::{TelexGuide, TelexGuideContent, TelexGuideSource, TelexGuideState};
+use crate::ui::tps_keyboard::{TpsKeyboard, TpsKeyboardSource, TpsKeyboardState};
+use crate::ui::window::WindowRef;
 use std::cell::{Cell, RefCell};
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::rc::Rc;
 use taigi_desktop_core::composing::ContextToken;
 use taigi_desktop_core::keys::{
-    telex_guide_rows, LanguageMode, ShiftTapTracker, ShortcutAction, VK_SHIFT_CODE,
+    telex_guide_rows, LanguageMode, MiniKeyboardPlacement, ShiftTapTracker, ShortcutAction,
+    VK_SHIFT_CODE,
 };
 use taigi_desktop_core::mode_indicator::ModeIndicator;
 use taigi_desktop_core::settings::keys;
@@ -133,8 +135,8 @@ pub(crate) struct ServiceState {
     /// romanization is typed, up while this activation has keyboard focus
     /// (`ui/telex_guide.rs`).
     pub(crate) telex_guide: Option<Rc<RefCell<TelexGuide>>>,
-    /// The on-screen TPS key panel, up while this activation has keyboard
-    /// focus, TPS is typed and the user asked for it (`ui/tps_keyboard.rs`).
+    /// The on-screen mini keyboard, up while this activation has keyboard
+    /// focus and the user asked for it (`ui/tps_keyboard.rs`).
     pub(crate) tps_keyboard: Option<Rc<RefCell<TpsKeyboard>>>,
     /// Whether this activation is where the user types, as the latest focus
     /// event said — shared with the panel's source, so a posted sync reads
@@ -284,8 +286,11 @@ impl TextService_Impl {
                     Rc::clone(&factory),
                     telex_guide_source(Rc::clone(&state.panel_focus)),
                 );
-                let tps_keyboard =
-                    TpsKeyboard::new(factory, tps_keyboard_source(Rc::clone(&state.panel_focus)));
+                let tps_keyboard = TpsKeyboard::new(
+                    factory,
+                    tps_keyboard_source(Rc::clone(&state.panel_focus)),
+                    mini_keyboard_placed(guide.window_ref()),
+                );
                 state.presenter = Some(presenter);
                 state.symbol_picker = Some(symbol_picker);
                 state.mode_flash = Some(Rc::new(RefCell::new(flash)));
@@ -296,7 +301,7 @@ impl TextService_Impl {
                 log::error!("ui.render_factory_failed error={error} — no candidate window")
             }
         }
-        // The TPS key panel starts in line with the focus as it stands: a host
+        // The mini keyboard starts in line with the focus as it stands: a host
         // that activates this service with a document already focused sends
         // no focus event for it, and one sent while the sinks were advised
         // above came before the panel existed, so its sync went nowhere (P5
@@ -535,12 +540,12 @@ impl TextService_Impl {
         unsafe { thread_mgr.GetFocus() }.is_ok()
     }
 
-    /// The TPS key panel, cloned out for the same reason.
+    /// The mini keyboard, cloned out for the same reason.
     pub(crate) fn tps_keyboard(&self) -> Option<Rc<RefCell<TpsKeyboard>>> {
         self.state.borrow().tps_keyboard.clone()
     }
 
-    /// Brings the TPS key panel and the Telex guide in line with the settings
+    /// Brings the mini keyboard and the Telex guide in line with the settings
     /// — after a chord or a mode switch. Both come from a key or a click in this activation,
     /// so it is where the user types.
     pub(crate) fn sync_panels(&self) {
@@ -880,7 +885,7 @@ impl ITfThreadMgrEventSink_Impl for TextService_Impl {
             if changed {
                 self.request_ui_hide(None);
                 // No document focused = nowhere to type; any other move
-                // between documents keeps the TPS key panel up.
+                // between documents keeps the mini keyboard up.
                 self.note_panel_focus(focused != 0);
             }
             Ok(())
@@ -1120,10 +1125,10 @@ impl Drop for TextService {
     }
 }
 
-/// Whether the TPS key panel should be up, read each time it syncs — while
-/// this activation has the keyboard (`focus`), TPS is typed and the user
-/// asked for the panel — and the appearance to draw it in. Holds the focus
-/// flag, not the service, so the panel keeps no service alive.
+/// Whether the Telex guide should be up, read each time it syncs — while this
+/// activation has the keyboard (`focus`), a romanization is typed and the
+/// user asked for it. Holds the focus flag, not the service, so the guide
+/// keeps no service alive.
 fn telex_guide_source(focus: Rc<Cell<bool>>) -> TelexGuideSource {
     Box::new(move || {
         if !focus.get() {
@@ -1141,10 +1146,19 @@ fn telex_guide_source(focus: Rc<Cell<bool>>) -> TelexGuideSource {
                 .to_owned(),
             rows: telex_guide_rows(&strings),
         };
-        Some((content, settings.choice(&keys::APPEARANCE_MODE)))
+        Some(TelexGuideState {
+            content,
+            appearance: settings.choice(&keys::APPEARANCE_MODE),
+            mini_keyboard: settings
+                .bool(&keys::TPS_KEYBOARD_SHOWN)
+                .then(|| MiniKeyboardPlacement::from_document(&settings)),
+        })
     })
 }
 
+/// Whether the mini keyboard should be up — while this activation has the
+/// keyboard and the user asked for the panel, whichever mode is typed — with
+/// what it draws and where, as `telex_guide_source` answers for the guide.
 fn tps_keyboard_source(focus: Rc<Cell<bool>>) -> TpsKeyboardSource {
     Box::new(move || {
         if !focus.get() {
@@ -1152,7 +1166,24 @@ fn tps_keyboard_source(focus: Rc<Cell<bool>>) -> TpsKeyboardSource {
         }
         let settings = Runtime::shared().settings.current();
         settings
-            .is_tps_keyboard_wanted()
-            .then(|| settings.choice(&keys::APPEARANCE_MODE))
+            .bool(&keys::TPS_KEYBOARD_SHOWN)
+            .then(|| TpsKeyboardState {
+                appearance: settings.choice(&keys::APPEARANCE_MODE),
+                input_mode: settings.choice(&keys::INPUT_MODE),
+                placement: MiniKeyboardPlacement::from_document(&settings),
+            })
+    })
+}
+
+/// Keeps where the user dragged the mini keyboard, for every process, and has
+/// the Telex guide move clear of it.
+fn mini_keyboard_placed(guide: Option<WindowRef>) -> Box<dyn Fn(MiniKeyboardPlacement)> {
+    Box::new(move |placement| {
+        Runtime::shared().update_settings("place_mini_keyboard", |document| {
+            placement.store(document);
+        });
+        if let Some(guide) = guide {
+            guide.post_sync_request();
+        }
     })
 }

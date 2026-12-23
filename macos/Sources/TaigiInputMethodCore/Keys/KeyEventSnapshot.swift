@@ -38,6 +38,10 @@ struct KeyEventSnapshot: Sendable {
     /// key from (`KeyEvent.special_key`). Nil for a key AppKit has no name
     /// for, and for a snapshot built without an event.
     let specialKeyRawValue: UInt32?
+    /// A click on a TL / POJ cap of the mini keyboard rather than a key press:
+    /// the core reads `characters` as what the cap types (`mini_keyboard_key`)
+    /// and builds the key itself.
+    let isMiniKeyboardClick: Bool
 
     init(
         characters: String?,
@@ -47,6 +51,7 @@ struct KeyEventSnapshot: Sendable {
         keyCode: UInt16? = nil,
         isRepeat: Bool = false,
         specialKeyRawValue: UInt32? = nil,
+        isMiniKeyboardClick: Bool = false,
     ) {
         self.characters = characters
         self.charactersIgnoringModifiers = charactersIgnoringModifiers ?? characters
@@ -55,6 +60,12 @@ struct KeyEventSnapshot: Sendable {
         self.isNamedSpecialKey = isNamedSpecialKey
         self.isRepeat = isRepeat
         self.specialKeyRawValue = specialKeyRawValue
+        self.isMiniKeyboardClick = isMiniKeyboardClick
+    }
+
+    /// The key a click on the TL / POJ cap typing `text` presses.
+    init(miniKeyboardText text: String) {
+        self.init(characters: text, modifiers: [], isNamedSpecialKey: false, isMiniKeyboardClick: true)
     }
 
     init(_ event: NSEvent) {

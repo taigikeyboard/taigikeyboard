@@ -363,21 +363,22 @@ pub(crate) struct WireTpsRow {
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct WireTpsCap {
-    label: char,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    label: Option<char>,
     glyph: &'static str,
     #[serde(skip_serializing_if = "Option::is_none")]
     shift_glyph: Option<&'static str>,
 }
 
-/// The panel's rows, as JSON.
+/// The panel's rows, as JSON. The page shows it under TPS only.
 pub(crate) fn tps_rows_json() -> String {
-    let rows: Vec<WireTpsRow> = tps_keyboard_rows()
-        .into_iter()
+    let rows: Vec<WireTpsRow> = tps_keyboard_rows(InputMode::Tps)
+        .iter()
         .map(|row| WireTpsRow {
             indent: row.indent,
             caps: row
                 .caps
-                .into_iter()
+                .iter()
                 .map(|cap| WireTpsCap {
                     label: cap.label,
                     glyph: cap.glyph,
@@ -605,10 +606,13 @@ mod tests {
     #[test]
     fn the_key_panel_rows_are_the_cores() {
         let rows: serde_json::Value = serde_json::from_str(&tps_rows_json()).unwrap();
-        let shared = tps_keyboard_rows();
+        let shared = tps_keyboard_rows(InputMode::Tps);
         assert_eq!(rows.as_array().unwrap().len(), shared.len());
         let first = &shared[0].caps[0];
-        assert_eq!(rows[0]["caps"][0]["label"], first.label.to_string());
+        assert_eq!(
+            rows[0]["caps"][0]["label"],
+            first.label.unwrap().to_string()
+        );
         assert_eq!(rows[0]["caps"][0]["glyph"], first.glyph);
         assert_eq!(rows[1]["indent"], 0.5);
     }

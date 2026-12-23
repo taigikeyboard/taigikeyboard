@@ -2774,6 +2774,7 @@ dependencies = [
  "serde",
  "serde_json",
  "softbuffer",
+ "taigi-desktop-core",
  "winit",
  "x11rb",
  "zbus",

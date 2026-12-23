@@ -18,7 +18,8 @@ use taigi_desktop_core::composing::ContextToken;
 use taigi_desktop_core::keys::CandidateNavigation;
 use taigi_linux_core::popup::{self, Caret, Event};
 use taigi_linux_core::{
-    chrome, new_engine_state, session, Emit, EngineState, LookupTableContent, MenuItem, Runtime,
+    chrome, mini_keyboard, new_engine_state, session, Emit, EngineState, LookupTableContent,
+    MenuItem, Runtime,
 };
 use taigi_linux_platform::{open_settings, RawKeyEvent};
 
@@ -80,6 +81,11 @@ pub const NAVIGATE_NEXT: u32 = 1;
 pub const NAVIGATE_PAGE_UP: u32 = 2;
 pub const NAVIGATE_PAGE_DOWN: u32 = 3;
 
+/// `TAIGI_POPUP_*` in the header.
+pub const POPUP_CLICK: u32 = 1;
+pub const POPUP_PAGE: u32 = 2;
+pub const POPUP_PRESS: u32 = 3;
+
 fn c_string(text: &str) -> CString {
     // A NUL inside a string the engine produced cannot happen (it comes from
     // UTF-8 dictionary data and typed keys); if it ever did, the text is cut
@@ -122,7 +128,7 @@ fn reply_emit(emit: Emit) -> Option<ReplyEmit> {
         Emit::HideLookupTable => reply.kind = EMIT_HIDE_LOOKUP_TABLE,
         Emit::ModeChanged => reply.kind = EMIT_MODE_CHANGED,
         Emit::AnnounceMode => reply.kind = EMIT_ANNOUNCE_MODE,
-        // `taigi_linux_core` starts these before any reply is handed back;
+        // `taigi_linux_core` takes these out before any reply is handed back;
         // one arriving here is a bug there, and the header has no kind for it.
         Emit::OpenSettings | Emit::ToggleTpsKeyboard | Emit::TpsKeyboardCapTyped(_) => {
             log::error!("ffi.launch_reached_shell");
@@ -380,6 +386,7 @@ pub unsafe extern "C" fn taigi_engine_free(engine: *mut TaigiEngine) {
     // SAFETY: the header's contract — a pointer this crate boxed, freed once.
     let mut engine = unsafe { Box::from_raw(engine) };
     guarded("taigi_engine_free", (), || {
+        mini_keyboard::focus_out(engine.token);
         let _ = session::end_session(&engine.runtime, engine.token, &mut engine.state);
     });
     drop(engine);
@@ -566,6 +573,43 @@ pub unsafe extern "C" fn taigi_engine_click(
     })
 }
 
+/// # Safety
+/// `engine` is a live engine.
+#[no_mangle]
+pub unsafe extern "C" fn taigi_engine_set_focused(engine: *mut TaigiEngine, is_focused: bool) {
+    if engine.is_null() {
+        return;
+    }
+    // SAFETY: non-null and, by contract, a live engine the caller owns.
+    let engine = unsafe { &*engine };
+    guarded("taigi_engine_set_focused", (), || {
+        if is_focused {
+            mini_keyboard::focus_in(&engine.runtime, engine.token);
+        } else {
+            mini_keyboard::focus_out(engine.token);
+        }
+    });
+}
+
+/// # Safety
+/// `engine` is a live engine.
+#[no_mangle]
+pub unsafe extern "C" fn taigi_engine_press_cap(
+    engine: *mut TaigiEngine,
+    press: u32,
+) -> *mut TaigiReply {
+    if engine.is_null() {
+        return ptr::null_mut();
+    }
+    // SAFETY: non-null and, by contract, a live engine the caller owns.
+    let engine = unsafe { &mut *engine };
+    guarded("taigi_engine_press_cap", ptr::null_mut(), || {
+        let press = mini_keyboard::CapPress::from_bits(press);
+        let emits = mini_keyboard::press(&engine.runtime, engine.token, &mut engine.state, press);
+        reply_from(true, emits)
+    })
+}
+
 // Reply accessors
 
 /// # Safety
@@ -684,6 +728,14 @@ pub extern "C" fn taigi_popup_hide() {
     guarded("taigi_popup_hide", (), popup::hide);
 }
 
+/// The focused field's caret, in screen pixels.
+#[no_mangle]
+pub extern "C" fn taigi_popup_caret(x: i32, y: i32, w: i32, h: i32) {
+    guarded("taigi_popup_caret", (), || {
+        popup::caret_at(Caret { x, y, w, h });
+    });
+}
+
 /// The read end that becomes readable when the window reports a click or a
 /// page turn. Valid for the process lifetime; the caller does not close it.
 /// `-1` when the pipe could not be created.
@@ -695,30 +747,40 @@ pub extern "C" fn taigi_popup_fd() -> i32 {
 /// # Safety
 /// `kind` and `position` are writable. One queued event: `TAIGI_POPUP_CLICK`
 /// (`position` is the cell on the page) or `TAIGI_POPUP_PAGE` (`position` 0
-/// is the previous page, 1 the next). False when the queue is empty.
+/// is the previous page, 1 the next) or `TAIGI_POPUP_PRESS` (`position` is
+/// what `taigi_engine_press_cap` takes). Where the user dragged the mini
+/// keyboard to is stored here, and the next event answered. False when the
+/// queue is empty.
 #[no_mangle]
 pub unsafe extern "C" fn taigi_popup_poll(kind: *mut u32, position: *mut u32) -> bool {
     if kind.is_null() || position.is_null() {
         return false;
     }
     guarded("taigi_popup_poll", false, || {
-        let Some(event) = popup::poll_one() else {
-            return false;
-        };
-        // SAFETY: the pointers are non-null and, by contract, writable.
-        unsafe {
-            match event {
-                Event::Click { position: index } => {
-                    *kind = 1;
-                    *position = index;
+        loop {
+            let reported = match popup::poll_one() {
+                None => return false,
+                Some(Event::Click { position }) => (POPUP_CLICK, position),
+                Some(Event::Page { forward }) => (POPUP_PAGE, u32::from(forward)),
+                Some(Event::Press {
+                    row,
+                    cap,
+                    is_top_half,
+                }) => {
+                    let press = mini_keyboard::CapPress::new(row, cap, is_top_half);
+                    (POPUP_PRESS, press.to_bits())
                 }
-                Event::Page { forward } => {
-                    *kind = 2;
-                    *position = u32::from(forward);
+                Some(Event::Placed { x, y, scale }) => {
+                    if let Some(runtime) = POPUP_RUNTIME.get() {
+                        mini_keyboard::store_placement(runtime, x, y, scale);
+                    }
+                    continue;
                 }
-            }
+            };
+            // SAFETY: the pointers are non-null and, by contract, writable.
+            unsafe { (*kind, *position) = reported };
+            return true;
         }
-        true
     })
 }
 
@@ -794,6 +856,8 @@ mod tests {
         unsafe {
             assert!(taigi_engine_new(ptr::null()).is_null());
             assert!(taigi_engine_key(ptr::null_mut(), 0x61, 38, 0).is_null());
+            assert!(taigi_engine_press_cap(ptr::null_mut(), 0).is_null());
+            taigi_engine_set_focused(ptr::null_mut(), true);
             assert!(!taigi_reply_handled(ptr::null()));
             assert_eq!(taigi_reply_count(ptr::null()), 0);
             taigi_reply_free(ptr::null_mut());

@@ -315,6 +315,8 @@ introspection XML and the `serialize` functions were read, not remembered).
   `keys::symbol_picker`, `symbols::SymbolTable`). The mode flash (`flash_mode_label`) has
   no HUD: the mode is published through the engine's panel property symbol / label
   instead (§ L6) — named divergence.
+  The on-screen mini keyboard is a second window of the same process (`taigikeyboard-popup/src/keyboard.rs`,
+  `desktop-tps-roadmap.md` D6).
 - **L5 Keys.** `KeyEventSnapshot` is built in `taigi-linux-platform::key_translation`
   from `(keyval, keycode, state)`, the keycode in X terms (evdev + 8): Fcitx5 hands the X
   keycode (`Key::code()`), IBus the evdev code (ibus `client/gtk2/ibusimcontext.c` sends

@@ -63,7 +63,7 @@ final class TelexGuidePanel {
     private(set) var panelBuildCount = 0
 
     /// Small: the card stays up beside the text being typed, about the
-    /// height of the TPS key panel that takes its place under TPS (#684).
+    /// height of the mini keyboard (#684).
     private static let titleFontSize: CGFloat = NSFont.systemFontSize + 1
     private static let rowFontSize: CGFloat = NSFont.systemFontSize
 
@@ -76,7 +76,10 @@ final class TelexGuidePanel {
     /// runs into the outline.
     private static let padding = NSEdgeInsets(top: 12, left: 16, bottom: 12, right: 16)
 
-    /// The gap under the card, the TPS key panel's.
+    /// The gap between the card and a mini keyboard it clears.
+    private static let keyboardGap: CGFloat = 8
+
+    /// The gap under the card, the mini keyboard's.
     private static let bottomMargin: CGFloat = 24
 
     /// Row order is reading order: the tones by number. `x` and `v` each carry a pair split
@@ -123,10 +126,10 @@ final class TelexGuidePanel {
         }
         guard let panel else { return }
         if let frame = HUDPanel.typingScreenFrame {
-            let size = panel.frame.size
-            panel.setFrameOrigin(NSPoint(
-                x: frame.midX - size.width / 2,
-                y: frame.minY + Self.bottomMargin,
+            panel.setFrameOrigin(Self.origin(
+                of: panel.frame.size,
+                in: frame,
+                clearing: TpsKeyboardPanel.shared.shownFrame,
             ))
         }
         if !isShowing {
@@ -135,6 +138,19 @@ final class TelexGuidePanel {
         self.owner = owner
         shownInputMode = inputMode
         shownLanguage = language.language
+    }
+
+    /// The guide's place on a screen whose visible frame is `area`: its bottom
+    /// centre, raised above the mini keyboard where that stands in the way, or
+    /// dropped below it where there is no room above.
+    static func origin(of size: NSSize, in area: NSRect, clearing keyboard: NSRect?) -> NSPoint {
+        let shipped = NSPoint(x: area.midX - size.width / 2, y: area.minY + bottomMargin)
+        guard let keyboard, NSRect(origin: shipped, size: size).intersects(keyboard) else { return shipped }
+        let above = keyboard.maxY + keyboardGap
+        if above + size.height <= area.maxY {
+            return NSPoint(x: shipped.x, y: above)
+        }
+        return NSPoint(x: shipped.x, y: max(keyboard.minY - keyboardGap - size.height, area.minY))
     }
 
     /// Takes the guide down only if `owner` raised it. IMK activates the

@@ -1,30 +1,40 @@
-//! The on-screen TPS key panel's rows (desktop TPS roadmap D6): the four
-//! main-block rows of a US keyboard, each key cap carrying the glyph it
-//! types under TPS and its Shift-layer glyph. Built from the layout table
-//! (`tps_layout.rs`), so the panel cannot drift from what the keys type. The
+//! The on-screen mini keyboard's rows (desktop TPS roadmap D6): the four
+//! main-block rows of a US keyboard, each key cap carrying what it types
+//! under the input mode and its Shift layer — the glyphs of the layout table
+//! (`tps_layout.rs`) under TPS, so the panel cannot drift from what the keys
+//! type, and the key's own characters under TL and POJ. The
 //! windows that draw it — `ui/tps_keyboard.rs` (Windows),
 //! `TpsKeyboardPanel.swift` (macOS, through `taigi-macos-ffi`),
-//! `tps_keyboard.rs` in the Linux settings app — only lay these out.
+//! `taigikeyboard-popup/src/keyboard.rs` (Linux) — only lay these out.
 
+use super::chord::{NUMBER_ROW_KEY_CODES, SEMICOLON_KEY_CODE};
 use super::tps_layout::glyph_for_key;
+use super::{KeyEventSnapshot, KeyModifiers};
+use crate::settings::InputMode;
+use std::sync::LazyLock;
 
 /// One key cap: the key's own label, what it types bare, and what it types
-/// with Shift (`None` where the Shift layer is not a TPS key).
+/// with Shift (`None` where the Shift layer types nothing on the panel).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct TpsKeyCap {
     /// The key as its cap is printed: the capital for a letter, the bare
-    /// character for a digit or punctuation key.
-    pub label: char,
+    /// character for a digit or punctuation key. `None` under TL and POJ,
+    /// where the glyph already is the key.
+    pub label: Option<char>,
     pub glyph: &'static str,
     pub shift_glyph: Option<&'static str>,
+    /// Whether a click on the cap's top half, where the Shift glyph is drawn,
+    /// asks for the Shift layer. Off under TL and POJ: every cap has a Shift
+    /// layer there, and half of all clicks would type a capital.
+    pub is_top_half_shift: bool,
 }
 
 impl TpsKeyCap {
     /// What a click on the cap types: the Shift glyph when the click asks
-    /// for the Shift layer (its top half, or a held Shift) and the key has
-    /// one, the bare glyph otherwise — as the cap is drawn, Shift glyph top
-    /// right.
-    pub fn pressed_glyph(&self, is_shift_layer: bool) -> &'static str {
+    /// for the Shift layer (a held Shift, or the top half where
+    /// `is_top_half_shift`) and the key has one, the bare glyph otherwise.
+    pub fn pressed_glyph(&self, is_top_half: bool, is_shift_held: bool) -> &'static str {
+        let is_shift_layer = is_shift_held || (is_top_half && self.is_top_half_shift);
         match self.shift_glyph {
             Some(shift_glyph) if is_shift_layer => shift_glyph,
             _ => self.glyph,
@@ -53,24 +63,53 @@ const ROWS: [(f32, &str, &str); 4] = [
     (1.25, "zxcvbnm,./", "ZXCVBNM<>?"),
 ];
 
-/// The panel's four rows, top to bottom.
-pub fn tps_keyboard_rows() -> Vec<TpsKeyboardRow> {
+/// The panel's four rows under `mode`, top to bottom.
+pub fn tps_keyboard_rows(mode: InputMode) -> &'static [TpsKeyboardRow] {
+    // Built once: a key typed, a click and every step of a drag read them.
+    static TPS: LazyLock<Vec<TpsKeyboardRow>> = LazyLock::new(|| rows_of(InputMode::Tps));
+    static ROMANIZATION: LazyLock<Vec<TpsKeyboardRow>> = LazyLock::new(|| rows_of(InputMode::Tl));
+    match mode {
+        InputMode::Tps => &TPS,
+        InputMode::Tl | InputMode::Poj => &ROMANIZATION,
+    }
+}
+
+fn rows_of(mode: InputMode) -> Vec<TpsKeyboardRow> {
     ROWS.iter()
         .map(|(indent, base, shifted)| TpsKeyboardRow {
             indent: *indent,
-            caps: base
-                .chars()
-                .zip(shifted.chars())
-                .filter_map(|(base, shifted)| {
-                    Some(TpsKeyCap {
-                        label: base.to_ascii_uppercase(),
-                        glyph: glyph_for_key(base)?,
-                        shift_glyph: glyph_for_key(shifted),
-                    })
+            caps: single_characters(base)
+                .zip(single_characters(shifted))
+                .filter_map(|(base, shifted)| match mode {
+                    InputMode::Tps => tps_cap(base, shifted),
+                    InputMode::Tl | InputMode::Poj => Some(TpsKeyCap {
+                        label: None,
+                        glyph: base,
+                        shift_glyph: Some(shifted),
+                        is_top_half_shift: false,
+                    }),
                 })
                 .collect(),
         })
         .collect()
+}
+
+/// The cap of the key typing `base` bare and `shifted` with Shift, as TPS
+/// reads it.
+fn tps_cap(base: &str, shifted: &str) -> Option<TpsKeyCap> {
+    let key = base.chars().next()?;
+    Some(TpsKeyCap {
+        label: Some(key.to_ascii_uppercase()),
+        glyph: glyph_for_key(key)?,
+        shift_glyph: shifted.chars().next().and_then(glyph_for_key),
+        is_top_half_shift: true,
+    })
+}
+
+/// Each character of `row` as its own string.
+fn single_characters(row: &'static str) -> impl Iterator<Item = &'static str> {
+    row.char_indices()
+        .map(|(start, character)| &row[start..start + character.len_utf8()])
 }
 
 /// Where a cap sits on the panel, both counted from 0: its row (top to
@@ -82,12 +121,13 @@ pub struct TpsKeyCapIndex {
     pub cap: usize,
 }
 
-/// The cap that types `glyph`, bare or with Shift — what the panels flash
-/// when a key typed it. `None` for anything no cap types, the separator
-/// Space included. Glyphs are unique across the layout
-/// (`tps_layout::no_key_and_no_glyph_is_assigned_twice`), so one cap answers.
-pub fn tps_keyboard_cap_of(glyph: &str) -> Option<TpsKeyCapIndex> {
-    tps_keyboard_rows()
+/// The cap that types `glyph` under `mode`, bare or with Shift — what the
+/// panels flash when a key typed it. `None` for anything no cap types, the
+/// separator Space included. Glyphs are unique across the layout
+/// (`tps_layout::no_key_and_no_glyph_is_assigned_twice`), as are the keys'
+/// own characters, so one cap answers.
+pub fn tps_keyboard_cap_of(glyph: &str, mode: InputMode) -> Option<TpsKeyCapIndex> {
+    tps_keyboard_rows(mode)
         .iter()
         .enumerate()
         .find_map(|(row_index, row)| {
@@ -101,16 +141,49 @@ pub fn tps_keyboard_cap_of(glyph: &str) -> Option<TpsKeyCapIndex> {
         })
 }
 
+/// The key a click on a TL / POJ cap presses: `text` as that key types it,
+/// held with Shift when `text` is the cap's Shift layer. The host got no
+/// such key, so the input method writes whatever would pass through
+/// (`is_remapped`). `None` for text no cap types. TPS clicks name a glyph
+/// instead (`ComposingKeyIntent::tps_keyboard_press`).
+pub fn mini_keyboard_key(text: &str) -> Option<KeyEventSnapshot> {
+    let cap = tps_keyboard_rows(InputMode::Tl)
+        .iter()
+        .flat_map(|row| &row.caps)
+        .find(|cap| cap.glyph == text || cap.shift_glyph == Some(text))?;
+    let modifiers = if cap.glyph == text {
+        KeyModifiers::NONE
+    } else {
+        KeyModifiers::SHIFT
+    };
+    Some(KeyEventSnapshot {
+        key_code: slot_key_code(cap.glyph),
+        is_remapped: true,
+        ..KeyEventSnapshot::text(text, modifiers)
+    })
+}
+
+/// The code of the keys the classifier reads by code rather than by text —
+/// the candidate slot keys, whose Shift layer types something else.
+fn slot_key_code(base: &str) -> Option<u16> {
+    match base.as_bytes() {
+        [digit @ b'1'..=b'9'] => Some(NUMBER_ROW_KEY_CODES[usize::from(digit - b'1')]),
+        b";" => Some(SEMICOLON_KEY_CODE),
+        _ => None,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::keys::tps_layout::assigned_keys;
 
     fn cap(label: char) -> TpsKeyCap {
-        tps_keyboard_rows()
-            .into_iter()
-            .flat_map(|row| row.caps)
-            .find(|cap| cap.label == label)
+        tps_keyboard_rows(InputMode::Tps)
+            .iter()
+            .flat_map(|row| &row.caps)
+            .copied()
+            .find(|cap| cap.label == Some(label))
             .expect("a cap with that label")
     }
 
@@ -118,7 +191,7 @@ mod tests {
     fn every_key_of_the_four_rows_is_a_cap() {
         // trace: ROWS — 12 + 10 + 10 + 10 keys, each typing a glyph bare
         // (roadmap D2), so none is filtered out.
-        let lengths: Vec<usize> = tps_keyboard_rows()
+        let lengths: Vec<usize> = tps_keyboard_rows(InputMode::Tps)
             .iter()
             .map(|row| row.caps.len())
             .collect();
@@ -152,11 +225,11 @@ mod tests {
         // no capital for Q W T I / A S F G H K / Z X C V B N M, no `:` (on
         // `;`), no `<` (on `,`); `!` `#` `^` `*` `(` `)` `_` `>` `?` and the
         // other capitals type glyphs.
-        let bare: String = tps_keyboard_rows()
+        let bare: String = tps_keyboard_rows(InputMode::Tps)
             .iter()
             .flat_map(|row| row.caps.iter())
             .filter(|cap| cap.shift_glyph.is_none())
-            .map(|cap| cap.label)
+            .filter_map(|cap| cap.label)
             .collect();
         assert_eq!(bare, "2457=QWTIASFGHK;ZXCVBNM,");
     }
@@ -169,9 +242,10 @@ mod tests {
         assert_eq!(
             cap('E'),
             TpsKeyCap {
-                label: 'E',
+                label: Some('E'),
                 glyph: "ㄍ",
-                shift_glyph: Some("ㆣ")
+                shift_glyph: Some("ㆣ"),
+                is_top_half_shift: true,
             }
         );
         assert_eq!(cap('1').shift_glyph, Some("ㆠ"));
@@ -189,11 +263,11 @@ mod tests {
     #[test]
     fn a_press_on_the_shift_layer_types_the_shift_glyph_where_the_key_has_one() {
         // trace: KEYS — `e` ㄍ / `E` ㆣ; `q` ㄆ has no Shift glyph.
-        assert_eq!(cap('E').pressed_glyph(false), "ㄍ");
-        assert_eq!(cap('E').pressed_glyph(true), "ㆣ");
-        assert_eq!(cap('Q').pressed_glyph(true), "ㄆ");
-        assert_eq!(cap('/').pressed_glyph(false), "ㆭ");
-        assert_eq!(cap('/').pressed_glyph(true), "ㄥ");
+        assert_eq!(cap('E').pressed_glyph(false, false), "ㄍ");
+        assert_eq!(cap('E').pressed_glyph(true, false), "ㆣ");
+        assert_eq!(cap('Q').pressed_glyph(true, false), "ㄆ");
+        assert_eq!(cap('/').pressed_glyph(false, false), "ㆭ");
+        assert_eq!(cap('/').pressed_glyph(true, false), "ㄥ");
     }
 
     #[test]
@@ -202,27 +276,93 @@ mod tests {
         // cap 2 (q w e; ㄍ bare, ㆣ on `E`); `=` is row 0 cap 11 (1 2 3 4 5 6
         // 7 8 9 0 - =), typing the hyphen; `-` (cap 10) types ㆲ, ㆱ on `_`.
         let index = |row, cap| Some(TpsKeyCapIndex { row, cap });
-        assert_eq!(tps_keyboard_cap_of("ㄅ"), index(0, 0));
-        assert_eq!(tps_keyboard_cap_of("ㆠ"), index(0, 0));
-        assert_eq!(tps_keyboard_cap_of("ㄍ"), index(1, 2));
-        assert_eq!(tps_keyboard_cap_of("ㆣ"), index(1, 2));
-        assert_eq!(tps_keyboard_cap_of("-"), index(0, 11));
-        assert_eq!(tps_keyboard_cap_of("ㆲ"), index(0, 10));
-        assert_eq!(tps_keyboard_cap_of("ㆱ"), index(0, 10));
-        assert_eq!(tps_keyboard_cap_of("ㆭ"), index(3, 9));
-        assert_eq!(tps_keyboard_cap_of("ㄥ"), index(3, 9));
+        assert_eq!(tps_keyboard_cap_of("ㄅ", InputMode::Tps), index(0, 0));
+        assert_eq!(tps_keyboard_cap_of("ㆠ", InputMode::Tps), index(0, 0));
+        assert_eq!(tps_keyboard_cap_of("ㄍ", InputMode::Tps), index(1, 2));
+        assert_eq!(tps_keyboard_cap_of("ㆣ", InputMode::Tps), index(1, 2));
+        assert_eq!(tps_keyboard_cap_of("-", InputMode::Tps), index(0, 11));
+        assert_eq!(tps_keyboard_cap_of("ㆲ", InputMode::Tps), index(0, 10));
+        assert_eq!(tps_keyboard_cap_of("ㆱ", InputMode::Tps), index(0, 10));
+        assert_eq!(tps_keyboard_cap_of("ㆭ", InputMode::Tps), index(3, 9));
+        assert_eq!(tps_keyboard_cap_of("ㄥ", InputMode::Tps), index(3, 9));
     }
 
     #[test]
     fn the_separator_and_text_no_cap_types_name_no_cap() {
         for text in [" ", "e", "ㄅㄚ", ""] {
-            assert_eq!(tps_keyboard_cap_of(text), None, "{text:?}");
+            assert_eq!(tps_keyboard_cap_of(text, InputMode::Tps), None, "{text:?}");
         }
     }
 
     #[test]
     fn rows_are_staggered_like_a_keyboard() {
-        let indents: Vec<f32> = tps_keyboard_rows().iter().map(|row| row.indent).collect();
+        let indents: Vec<f32> = tps_keyboard_rows(InputMode::Tps)
+            .iter()
+            .map(|row| row.indent)
+            .collect();
         assert_eq!(indents, [0.0, 0.5, 0.75, 1.25]);
+    }
+
+    #[test]
+    fn a_romanization_panel_shows_the_keys_themselves() {
+        // trace: ROWS — the same 12 + 10 + 10 + 10 keys and stagger as TPS;
+        // `q` / `Q` leads row 1, `1` / `!` row 0. TL and POJ type the same keys.
+        let rows = tps_keyboard_rows(InputMode::Tl);
+        assert_eq!(rows, tps_keyboard_rows(InputMode::Poj));
+        let shape = |rows: &[TpsKeyboardRow]| -> Vec<(f32, usize)> {
+            rows.iter()
+                .map(|row| (row.indent, row.caps.len()))
+                .collect()
+        };
+        assert_eq!(shape(rows), shape(tps_keyboard_rows(InputMode::Tps)));
+        assert_eq!(
+            rows[1].caps[0],
+            TpsKeyCap {
+                label: None,
+                glyph: "q",
+                shift_glyph: Some("Q"),
+                is_top_half_shift: false,
+            }
+        );
+        assert_eq!(rows[0].caps[0].shift_glyph, Some("!"));
+    }
+
+    #[test]
+    fn a_romanization_cap_types_its_shift_layer_only_with_shift_held() {
+        let q = tps_keyboard_rows(InputMode::Tl)[1].caps[0];
+        assert_eq!(q.pressed_glyph(true, false), "q");
+        assert_eq!(q.pressed_glyph(false, true), "Q");
+        assert_eq!(cap('E').pressed_glyph(false, true), "ㆣ");
+    }
+
+    #[test]
+    fn a_romanization_character_names_its_cap() {
+        // trace: ROWS — `a` leads row 2, `A` is its Shift layer; `2` is row 0
+        // cap 1. TPS glyphs name no cap here.
+        let of = |text| tps_keyboard_cap_of(text, InputMode::Poj);
+        assert_eq!(of("a"), Some(TpsKeyCapIndex { row: 2, cap: 0 }));
+        assert_eq!(of("A"), Some(TpsKeyCapIndex { row: 2, cap: 0 }));
+        assert_eq!(of("2"), Some(TpsKeyCapIndex { row: 0, cap: 1 }));
+        assert_eq!(of("ㄅ"), None);
+        assert_eq!(of(" "), None);
+    }
+
+    #[test]
+    fn a_romanization_click_is_the_key_pressed() {
+        // trace: ROWS — `#` is Shift+3, whose code is 0x33; `;` is 0xBA; a
+        // letter carries no code. The host got none of them.
+        let bare = mini_keyboard_key("a").expect("a cap");
+        assert_eq!(bare.characters.as_deref(), Some("a"));
+        assert_eq!((bare.modifiers, bare.key_code), (KeyModifiers::NONE, None));
+        assert!(bare.is_remapped);
+        let shifted = mini_keyboard_key("#").expect("a cap");
+        assert_eq!(
+            (shifted.modifiers, shifted.key_code),
+            (KeyModifiers::SHIFT, Some(0x33))
+        );
+        assert_eq!(mini_keyboard_key(";").expect("a cap").key_code, Some(0xBA));
+        for text in ["ㄅ", " ", "", "ab"] {
+            assert_eq!(mini_keyboard_key(text), None, "{text:?}");
+        }
     }
 }

@@ -1,4 +1,4 @@
-//! The candidate window, shared by both shells. This process does not draw:
+//! The candidate window and the mini keyboard's, shared by both shells. This process does not draw:
 //! it spawns `taigikeyboard-popup` and writes one JSON command per line.
 //! Clicks come back on the child's stdout and wake the shell through a
 //! pipe — Fcitx5 watches the read end, IBus blocks a thread on it.
@@ -16,11 +16,12 @@ use std::thread;
 
 use taigi_desktop_core::candidates::{ExpandableAxis, ExpandableDisplayMode};
 use taigi_desktop_core::composing::CandidateCellContent;
+use taigi_desktop_core::keys::TpsKeyCapIndex;
 use taigi_desktop_core::session::{EngineState, LookupTableContent};
 use taigi_desktop_core::settings::{keys, SettingsDocument};
 use taigi_linux_platform::{paths::POPUP_BINARY_NAME, InstallLayout};
 pub use taigikeyboard_popup::{Caret, Event};
-use taigikeyboard_popup::{Cell, Chrome, Command, ExpandableView, Notice, Show};
+use taigikeyboard_popup::{Cell, Chrome, Command, ExpandableView, KeyboardPanel, Notice, Show};
 
 /// Primary and secondary sizes, typefaces and colors for one page. The
 /// primary size is `hanji_px` (settings key `hanjiFontSize`).
@@ -63,7 +64,7 @@ impl PopupStyle {
     }
 }
 
-fn chrome_from(document: &SettingsDocument) -> Chrome {
+pub(crate) fn chrome_from(document: &SettingsDocument) -> Chrome {
     let padding = clamp_px(
         document.i64(&keys::CANDIDATE_WINDOW_PADDING),
         keys::CANDIDATE_CHROME_PX_RANGE,
@@ -107,6 +108,7 @@ pub fn present(content: &LookupTableContent, state: &EngineState, style: PopupSt
         hide();
         return;
     };
+    client.note_caret(caret);
     if client.send(&command) {
         client.shown.store(true, Ordering::Relaxed);
     }
@@ -120,16 +122,70 @@ pub fn hide() {
     let _ = client.send(&Command::Hide);
 }
 
-/// Moves the window when it is up. A move before the first show is kept by
-/// the shell and sent with that show.
+/// The caret moved: a candidate window that is up goes to it, and the mini
+/// keyboard to its screen. Kept while neither is up, for the keyboard to come up
+/// on the right screen; the candidate list brings its own caret.
 pub fn move_to(caret: Caret) {
     let Some(client) = client() else {
         return;
     };
-    if !client.shown.load(Ordering::Relaxed) {
+    if client.note_caret(caret) == Some(caret) {
         return;
     }
-    let _ = client.send(&Command::Move { caret });
+    let has_keyboard = client
+        .keyboard
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+        .is_some();
+    if client.shown.load(Ordering::Relaxed) || has_keyboard {
+        let _ = client.send(&Command::Move { caret });
+    }
+}
+
+/// [`move_to`] for a caret read off the field rather than reported by it: all
+/// zero is a field that has not reported one yet.
+pub fn caret_at(caret: Caret) {
+    if (caret.x, caret.y, caret.w, caret.h) != (0, 0, 0, 0) {
+        move_to(caret);
+    }
+}
+
+/// Puts the mini keyboard up as `panel` says, or takes it down. Kept, so a
+/// popup process started again shows it again.
+pub(crate) fn show_keyboard(panel: Option<KeyboardPanel>) {
+    let Some(client) = client() else {
+        return;
+    };
+    let command = match panel.clone() {
+        Some(panel) => Command::Keyboard { panel },
+        None => Command::HideKeyboard,
+    };
+    let is_coming_up = panel.is_some();
+    let was_up = std::mem::replace(
+        &mut *client
+            .keyboard
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner()),
+        panel,
+    )
+    .is_some();
+    // The window heard no caret while nothing was up.
+    if is_coming_up && !was_up {
+        if let Some(caret) = client.last_caret() {
+            let _ = client.send(&Command::Move { caret });
+        }
+    }
+    let _ = client.send(&command);
+}
+
+/// Lights the cap of a key the engine took.
+pub(crate) fn flash_keyboard(cap: TpsKeyCapIndex) {
+    if let Some(client) = client() {
+        let _ = client.send(&Command::FlashKeyboard {
+            row: cap.row as u32,
+            cap: cap.cap as u32,
+        });
+    }
 }
 
 /// Starts the window before the first list, so its screen report
@@ -441,6 +497,10 @@ struct Host {
     stdin: Mutex<Option<ChildStdin>>,
     child: Mutex<Option<Child>>,
     shown: AtomicBool,
+    /// The mini keyboard as last asked for ([`show_keyboard`]).
+    keyboard: Mutex<Option<KeyboardPanel>>,
+    /// The last caret the shell reported ([`move_to`], [`present`]).
+    caret: Mutex<Option<Caret>>,
 }
 
 fn client() -> Option<&'static Host> {
@@ -505,7 +565,24 @@ impl Host {
             stdin: Mutex::new(None),
             child: Mutex::new(None),
             shown: AtomicBool::new(false),
+            keyboard: Mutex::new(None),
+            caret: Mutex::new(None),
         })
+    }
+
+    /// Keeps `caret` as the last one reported and answers the one before.
+    fn note_caret(&self, caret: Caret) -> Option<Caret> {
+        self.caret
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .replace(caret)
+    }
+
+    fn last_caret(&self) -> Option<Caret> {
+        *self
+            .caret
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
     }
 
     fn send(&self, command: &Command) -> bool {
@@ -601,9 +678,22 @@ impl Host {
         let Some(stdout) = process.stdout.take() else {
             return false;
         };
-        let Some(stdin) = process.stdin.take() else {
+        let Some(mut stdin) = process.stdin.take() else {
             return false;
         };
+        let keyboard = self
+            .keyboard
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .clone();
+        if let Some(panel) = keyboard {
+            let caret = self.last_caret().map(|caret| Command::Move { caret });
+            for command in caret.into_iter().chain([Command::Keyboard { panel }]) {
+                if let Ok(line) = serde_json::to_string(&command) {
+                    let _ = writeln!(stdin, "{line}");
+                }
+            }
+        }
         let Ok(writer) = self
             .writer
             .lock()

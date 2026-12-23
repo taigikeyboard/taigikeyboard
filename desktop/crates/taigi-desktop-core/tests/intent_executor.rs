@@ -2416,3 +2416,27 @@ fn han_lo_prepend_swallow_bracket_preservation_char_after_and_tps_exemption() {
     assert!(!tps.settings.effective_han_lo_in_word_hyphen());
     assert!(!spaces_candidate_commits(&tps.settings));
 }
+
+/// The flash under a romanization: each key the composition took, and only
+/// while the mini keyboard is wanted.
+#[test]
+fn a_romanization_key_flashes_its_cap_only_while_the_panel_is_wanted() {
+    for (is_shown, expected) in [
+        (false, vec![]),
+        // trace: `g` is row 2 cap 4 (a s d f g), `7` row 0 cap 6.
+        (
+            true,
+            vec![
+                TpsKeyCapIndex { row: 2, cap: 4 },
+                TpsKeyCapIndex { row: 0, cap: 6 },
+            ],
+        ),
+    ] {
+        let mut rig = new_rig(true);
+        rig.settings.set_bool(&keys::TPS_KEYBOARD_SHOWN, is_shown);
+        for key in ["g", "7"] {
+            assert!(rig.run(ComposingKeyIntent::Input(key.to_owned()), &no_key()));
+        }
+        assert_eq!(rig.surface.typed_tps_caps, expected);
+    }
+}
