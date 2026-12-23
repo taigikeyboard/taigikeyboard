@@ -146,11 +146,16 @@ struct ThemeEditorView: View {
             // preview doubles as the direction control (drag to set the angle); while
             // it is a photo, as the position control (drag to move, pinch to zoom the photo; a
             // gesture hint shows until the first touch).
-            previewToggle
-            if !isPreviewCollapsed {
-                previewKeyboardPicker
-                preview
+            // The panel has its own color and a line on top, apart from the settings it follows.
+            VStack(spacing: 0) {
+                Divider()
+                previewBar
+                if !isPreviewCollapsed {
+                    preview
+                        .padding(.bottom, 12)
+                }
             }
+            .background(Color(.systemGray5))
         }
         .navigationTitle(viewModel.name)
         .navigationBarTitleDisplayMode(.inline)
@@ -213,44 +218,49 @@ struct ThemeEditorView: View {
         )
     }
 
-    /// Folds the pinned preview away (or back), freeing the screen for the settings list.
-    private var previewToggle: some View {
-        Button {
-            withAnimation(.easeInOut(duration: 0.2)) { isPreviewCollapsed.toggle() }
-        } label: {
-            Image(latinSystemName: isPreviewCollapsed ? "chevron.up" : "chevron.down")
-                .font(AppStyle.captionFont)
-                .foregroundColor(.secondary)
-                .frame(maxWidth: .infinity, minHeight: 32)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .background(Color(.systemGroupedBackground))
-        .accessibilityLabel(lang.string(isPreviewCollapsed ? .themePreviewExpand : .themePreviewCollapse))
-    }
+    /// How large the pinned preview draws the keyboard, so the settings above keep most of the screen.
+    // CROSS-PLATFORM INVARIANT — mirrors android .../ui/tabs/theme/ThemeEditorScreen.kt PREVIEW_SCALE.
+    private static let previewScale: CGFloat = 0.7
 
-    /// Shows the draft on either keyboard, whichever one is in use.
-    private var previewKeyboardPicker: some View {
-        Picker("", selection: $previewsGoodTaigi) {
-            Text(lang.string(.layoutRegularKeyboard)).tag(false)
-            Text(lang.string(.layoutGoodTaigi)).tag(true)
+    /// The preview panel's one row: which keyboard it shows, and the button that folds the keyboard
+    /// away (or back), freeing the screen for the settings list.
+    private var previewBar: some View {
+        HStack(spacing: 4) {
+            Picker("", selection: $previewsGoodTaigi) {
+                Text(lang.string(.layoutRegularKeyboard)).tag(false)
+                Text(lang.string(.layoutGoodTaigi)).tag(true)
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            Button {
+                withAnimation(.easeInOut(duration: 0.2)) { isPreviewCollapsed.toggle() }
+            } label: {
+                Image(latinSystemName: isPreviewCollapsed ? "chevron.up" : "chevron.down")
+                    .font(AppStyle.captionFont)
+                    .foregroundColor(.secondary)
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(lang.string(isPreviewCollapsed ? .themePreviewExpand : .themePreviewCollapse))
         }
-        .pickerStyle(.segmented)
-        .labelsHidden()
-        .padding(.horizontal, AppStyle.horizontalPadding)
-        .padding(.bottom, 12)
-        .background(Color(.systemGroupedBackground))
+        .padding(.leading, AppStyle.horizontalPadding)
+        .padding(.trailing, 4)
+        .padding(.vertical, 2)
     }
 
     /// The live draft preview with its gradient-direction / photo-position gesture overlay.
     private var preview: some View {
-        KeyboardPreviewPanel(
-            appearance: viewModel.appearance,
-            appliesThemeShadow: true,
-            // A user theme renders light whatever the system appearance, as on the keyboard.
-            colorScheme: .light,
-            showsGoodTaigi: previewsGoodTaigi,
-        )
+        ScaledLayout(scale: Self.previewScale) {
+            KeyboardPreviewPanel(
+                appearance: viewModel.appearance,
+                appliesThemeShadow: true,
+                // A user theme renders light whatever the system appearance, as on the keyboard.
+                colorScheme: .light,
+                showsGoodTaigi: previewsGoodTaigi,
+            )
+            .scaleEffect(Self.previewScale, anchor: .topLeading)
+        }
         .overlay {
             if viewModel.backgroundKind == .gradient {
                 GradientDirectionOverlay(
@@ -274,6 +284,7 @@ struct ThemeEditorView: View {
                 }
             }
         }
+        .clipShape(RoundedRectangle(cornerRadius: 12))
     }
 
     private func sliderRow(
@@ -299,5 +310,20 @@ struct ThemeEditorView: View {
             defaultValue: defaultValue,
             onChanged: { _ in },
         )
+    }
+}
+
+/// Lays its one subview out at the full width offered and takes `scale` times its size; the subview
+/// draws itself smaller with a `scaleEffect` from its top leading corner.
+private struct ScaledLayout: Layout {
+    let scale: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache _: inout ()) -> CGSize {
+        let size = subviews[0].sizeThatFits(ProposedViewSize(width: proposal.width, height: nil))
+        return CGSize(width: size.width * scale, height: size.height * scale)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal _: ProposedViewSize, subviews: Subviews, cache _: inout ()) {
+        subviews[0].place(at: bounds.origin, proposal: ProposedViewSize(width: bounds.width / scale, height: bounds.height / scale))
     }
 }

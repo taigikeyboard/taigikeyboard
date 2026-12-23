@@ -15,10 +15,6 @@ struct KeyboardPreviewPanel: View {
     /// default theme (keeps KeyboardKit's standard shadow, matching the keyboard).
     let appliesThemeShadow: Bool
     let colorScheme: ColorScheme
-    /// `false` in the theme editor (it has no system backdrop to show through); the
-    /// preview-asset generator passes `true` and paints the backdrop itself, so an
-    /// adaptive theme draws as on the real keyboard.
-    let isLiquidGlassEnabled: Bool
     /// The theme editor's preview switch: the GoodTaigi grid or the key rows; nil shows the keyboard in use.
     let showsGoodTaigi: Bool?
 
@@ -30,18 +26,16 @@ struct KeyboardPreviewPanel: View {
         appearance: ThemeAppearance,
         appliesThemeShadow: Bool,
         colorScheme: ColorScheme,
-        isLiquidGlassEnabled: Bool = false,
         showsGoodTaigi: Bool? = nil,
     ) {
         self.appearance = appearance
         self.appliesThemeShadow = appliesThemeShadow
         self.colorScheme = colorScheme
-        self.isLiquidGlassEnabled = isLiquidGlassEnabled
         self.showsGoodTaigi = showsGoodTaigi
         // Before the first body: the row heights are read from this context, so setting it in
         // `onAppear` made the preview change height at its first redraw.
         let state = KeyboardState()
-        Self.configure(state, colorScheme: colorScheme, isLiquidGlassEnabled: isLiquidGlassEnabled)
+        Self.configure(state, colorScheme: colorScheme)
         _previewState = State(initialValue: state)
     }
 
@@ -76,9 +70,14 @@ struct KeyboardPreviewPanel: View {
         }
     }
 
-    private static func configure(_ state: KeyboardState, colorScheme: ColorScheme, isLiquidGlassEnabled: Bool) {
+    private static func configure(_ state: KeyboardState, colorScheme: ColorScheme) {
         let ctx = state.keyboardContext
-        ctx.isLiquidGlassEnabled = isLiquidGlassEnabled
+        // As the keyboard sets it (`KeyboardViewController+Setup`): KeyboardKit's row height and toolbar
+        // spacing follow it, so without it the preview is taller than the keyboard. An adaptive theme
+        // then draws no background of its own; the preview-asset generator paints the backdrop.
+        if ctx.isLiquidGlassAvailable {
+            ctx.isLiquidGlassEnabled = true
+        }
         ctx.screenSize = UIScreen.main.bounds.size
         ctx.colorScheme = colorScheme
         state.autocompleteContext.suggestionsFromService = [

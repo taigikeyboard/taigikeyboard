@@ -178,7 +178,6 @@ final class PreviewAssetGeneratorTests: XCTestCase {
             appearance: appearance,
             appliesThemeShadow: false,
             colorScheme: colorScheme,
-            isLiquidGlassEnabled: true,
         )
         .environment(\.colorScheme, colorScheme)
 
