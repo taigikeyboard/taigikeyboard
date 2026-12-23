@@ -341,3 +341,73 @@ test("CommitThenPassThrough swallows preceding auto-space for leading-hyphen buf
   await editor.press("ArrowLeft");
   await expectText(editor, "guá-");
 });
+
+test("page title probes host cursor for swap, Han-Lo look-behind/look-ahead, and CommitThenPassThrough", async ({
+  page,
+}) => {
+  const exactTitle = (
+    /** @type {import("@playwright/test").Locator} */ title,
+  ) => title.evaluate((el) => el.textContent);
+  const clearTitle = async (
+    /** @type {import("@playwright/test").Locator} */ title,
+  ) => {
+    await title.click();
+    await page.keyboard.press("ControlOrMeta+a");
+    await page.keyboard.press("Backspace");
+    await expect.poll(() => exactTitle(title)).toBe("");
+  };
+
+  // Auto-Space ON, Han-Lo OFF: punctuation swap, Hanji swallow, and CommitThenPassThrough.
+  await open(page, { settings: AUTO_ON });
+  const title = page.locator("#title");
+  await clearTitle(title);
+
+  await page.keyboard.press("`");
+  await commitRaw(title, "taiuan");
+  await expect.poll(() => exactTitle(title)).toBe("tâi-uân ");
+  await page.keyboard.press(".");
+  await expect.poll(() => exactTitle(title)).toBe("tâi-uân. ");
+
+  // RomanSpace + Hanji with Han-Lo OFF swallows the trailing space.
+  await commitRaw(title, "gua2");
+  await expect.poll(() => exactTitle(title)).toBe("tâi-uân. guá ");
+  await page.keyboard.press("`");
+  await commitWord(title);
+  await expect.poll(() => exactTitle(title)).toBe("tâi-uân. guá台灣");
+
+  // Leading-hyphen CommitThenPassThrough swallows the preceding space and
+  // hands Enter to `keepTitle`, moving focus to `#editor`.
+  await clearTitle(title);
+  await page.keyboard.press("`");
+  await commitRaw(title, "gua2");
+  await expect.poll(() => exactTitle(title)).toBe("guá ");
+  await page.keyboard.type("-");
+  await page.keyboard.press("Enter");
+  await expect.poll(() => exactTitle(title)).toBe("guá-");
+  await expect(page.locator("#text")).toBeFocused();
+
+  await clearTitle(title);
+  await commitRaw(title, "gua2");
+  await expect.poll(() => exactTitle(title)).toBe("guá ");
+  await page.keyboard.type("-xyz");
+  await page.keyboard.press("Enter");
+  await expect.poll(() => exactTitle(title)).toBe("guá-xyz");
+  await expect(page.locator("#text")).toBeFocused();
+
+  // Han-Lo ON: look-behind prepends across Hanji→Roman and look-ahead suppresses before `,`.
+  await open(page, { settings: HAN_LO_ON });
+  await clearTitle(title);
+  await commitWord(title);
+  await expect.poll(() => exactTitle(title)).toBe("台灣");
+  await page.keyboard.press("`");
+  await commitRaw(title, "gua2");
+  await expect.poll(() => exactTitle(title)).toBe("台灣 guá ");
+
+  // Look-ahead before `,` suppresses trailing space.
+  await clearTitle(title);
+  await page.keyboard.insertText(",x");
+  await page.keyboard.press("ArrowLeft");
+  await page.keyboard.press("ArrowLeft");
+  await commitRaw(title, "gua2");
+  await expect.poll(() => exactTitle(title)).toBe("guá,x");
+});
