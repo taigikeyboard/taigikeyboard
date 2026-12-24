@@ -1,9 +1,12 @@
 name: Layout submission
 
 # Layout-submission issue (taigikeyboard.tw/layout) → PR adding docs/community-layouts/<issue>.md;
-# the steps are in tools/layouts/apply_submission.py. The contributor is the commit author, so the
-# account appears in Contributors. Same shape as i18n-suggestion.yml: the branch is pushed with
-# GITHUB_TOKEN and the kautian App opens the PR (GITHUB_TOKEN may not create PRs here).
+# the steps are in tools/layouts/apply_submission.py. Same shape as i18n-suggestion.yml: the branch
+# is pushed with GITHUB_TOKEN and the kautian App opens the PR (GITHUB_TOKEN may not create PRs here).
+#
+# Credit: the contributor is the commit author, so the account appears in Contributors. A squash
+# merge makes the App the author, so the commit and the PR body also carry a Co-authored-by line;
+# only a merge with an emptied message loses it.
 #
 # The issue body is untrusted: only apply_submission.py reads it, from the event file. Nothing from
 # it reaches a command line; the PR title and body carry fixed text plus the issue number. Only
@@ -42,6 +45,8 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       NUMBER: ${{ github.event.issue.number }}
       BRANCH: automation/layout-issue-${{ github.event.issue.number }}
+      # GitHub's own values: a login and a numeric id.
+      AUTHOR: ${{ github.event.issue.user.login }} <${{ github.event.issue.user.id }}+${{ github.event.issue.user.login }}@users.noreply.github.com>
     steps:
       - name: Check for an open PR
         id: existing
@@ -66,8 +71,6 @@ jobs:
         id: push
         if: steps.record.outputs.status == 'ok'
         env:
-          AUTHOR_LOGIN: ${{ github.event.issue.user.login }}
-          AUTHOR_ID: ${{ github.event.issue.user.id }}
           RECORD: ${{ steps.record.outputs.path }}
         run: |
           set -euo pipefail
@@ -77,8 +80,8 @@ jobs:
           git switch -c "$BRANCH"
           git -c user.name='github-actions[bot]' \
             -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
-            commit --author "$AUTHOR_LOGIN <$AUTHOR_ID+$AUTHOR_LOGIN@users.noreply.github.com>" \
-            -m "docs(layouts): add community layout #$NUMBER" -m "Closes #$NUMBER"
+            commit --author "$AUTHOR" \
+            -m "docs(layouts): add community layout #$NUMBER" -m "Closes #$NUMBER" -m "Co-authored-by: $AUTHOR"
           # A branch left by a closed, unmerged PR is replaced.
           git push --force origin "HEAD:refs/heads/$BRANCH"
           echo "pushed=true" >> "$GITHUB_OUTPUT"
@@ -104,7 +107,9 @@ jobs:
           set -euo pipefail
           body="Community layout submission. The layout's name, description and share code are in the issue.
 
-          Closes #$NUMBER"
+          Closes #$NUMBER
+
+          Co-authored-by: $AUTHOR"
           url=$(GH_TOKEN="$APP_TOKEN" gh pr create --repo "$GITHUB_REPOSITORY" --base main --head "$BRANCH" \
             --title "docs(layouts): add community layout #$NUMBER" --body "$body")
           echo "$url" >> "$GITHUB_STEP_SUMMARY"
