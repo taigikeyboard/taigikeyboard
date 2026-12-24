@@ -3,7 +3,7 @@
 # Run by the website build (custom-layouts-roadmap.md § Layout store); the index is never committed,
 # so two submissions never touch one file.
 #
-# Usage: build_index.py OUTPUT.json — one entry per record, newest submission first:
+# Usage: build_index.py OUTPUT.json — one entry per layout, newest submission first:
 #   number, title, description (paragraphs), appName, contributor (GitHub login), submitted (the day in
 #   Taiwan, YYYY-MM-DD), code (share code), layout (the record the code holds, as submitted). Every
 #   string in an entry, `layout` included, is untrusted contributor text: a page shows it as text
@@ -18,8 +18,8 @@ from apply_submission import RECORDS, REPO_ROOT, read_record
 
 
 def build_index(records_dir: Path) -> list[dict]:
-    """Every `<issue>.md` record in `records_dir`, newest first. A file that does not read as a record
-    stops the build, naming the file."""
+    """Every `<issue>.md` record in `records_dir`, newest first; of records holding the same layout, only
+    the earliest submission. A file that does not read as a record stops the build, naming the file."""
     entries = []
     # iterdir, not glob: a missing folder (a checkout without the records) fails instead of giving an empty store.
     for path in records_dir.iterdir():
@@ -32,7 +32,15 @@ def build_index(records_dir: Path) -> list[dict]:
         if entry["number"] != int(path.stem):
             raise ValueError(f"{path}: names issue #{entry['number']}, not #{path.stem}")
         entries.append(entry)
-    return sorted(entries, key=lambda entry: entry["number"], reverse=True)
+    kept = []
+    # apply_submission.py refuses a code already recorded; two submissions open at once both get past it.
+    for entry in sorted(entries, key=lambda entry: entry["number"]):
+        first = next((other for other in kept if other["layout"] == entry["layout"]), None)
+        if first is None:
+            kept.append(entry)
+        else:
+            print(f"#{entry['number']} left out: the same layout as #{first['number']}", file=sys.stderr)
+    return kept[::-1]
 
 
 def main(argv: list[str]) -> int:

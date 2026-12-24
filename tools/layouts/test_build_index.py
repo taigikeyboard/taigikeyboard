@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 # Tests for build_index.py and apply_submission.read_record. Run: python3 -m unittest discover -s tools/layouts -p 'test_*.py'
 
+import io
 import json
 import sys
 import tempfile
@@ -12,7 +13,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from apply_submission import BASES, RECORDS, REPO_ROOT, read_record, record_text
 from build_index import build_index, main
-from test_apply_submission import CODE, RECORD
+from test_apply_submission import CODE, RECORD, share_code
 
 
 class ReadRecordTest(unittest.TestCase):
@@ -74,9 +75,17 @@ class BuildIndexTest(unittest.TestCase):
 
     def test_newest_first_and_readme_skipped(self):
         self.write("7.md", record_text(7, "a", "2026-12-24", "Seven", "D", CODE, "N"))
-        self.write("12.md", record_text(12, "b", "2026-12-24", "Twelve", "D", CODE, "N"))
+        self.write("12.md", record_text(12, "b", "2026-12-24", "Twelve", "D", share_code(dict(RECORD, name="M")), "M"))
         self.write("README.md", "# Community layouts\n")
         self.assertEqual([entry["number"] for entry in build_index(self.records)], [12, 7])
+
+    def test_same_layout_keeps_the_earliest_submission(self):
+        # 100 sorts before 7 as text: the issue number decides, not the file name.
+        self.write("100.md", record_text(100, "b", "2026-12-24", "Copy", "D", CODE, "N"))
+        self.write("7.md", record_text(7, "a", "2026-12-24", "Seven", "D", CODE, "N"))
+        with patch("sys.stderr", io.StringIO()) as log:
+            self.assertEqual([entry["number"] for entry in build_index(self.records)], [7])
+        self.assertIn("#100 left out: the same layout as #7", log.getvalue())
 
     def test_bad_record_names_its_file(self):
         self.write("7.md", "# Seven\n")
