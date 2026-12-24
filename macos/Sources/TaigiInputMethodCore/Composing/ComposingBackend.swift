@@ -344,6 +344,7 @@ final class ComposingBackend {
             host.availability = switch snapshot.availability {
             case .available: .hostContextAvailable
             case .unavailable: .hostContextUnavailable
+            case .selection: .hostContextSelection
             }
             host.caretMatchesArm = snapshot.caretMatchesArm
             host.charBefore = snapshot.charBefore

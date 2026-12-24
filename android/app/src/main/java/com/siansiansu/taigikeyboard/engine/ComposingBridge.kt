@@ -173,7 +173,7 @@ data class ContinuousPick(
 
 /** Host cursor snapshot sent with commit / idle auto-space ops (auto-space revamp D9–D10). */
 data class HostCursorContext(
-    val isAvailable: Boolean,
+    val availability: HostContextAvailability,
     val caretMatchesArm: Boolean,
     val charBefore: String,
     val charAfter: String,
@@ -182,27 +182,43 @@ data class HostCursorContext(
     fun toProto(): ProtoHostCursorContext =
         ProtoHostCursorContext
             .newBuilder()
-            .setAvailability(
-                if (isAvailable) {
-                    HostContextAvailability.HOST_CONTEXT_AVAILABLE
-                } else {
-                    HostContextAvailability.HOST_CONTEXT_UNAVAILABLE
-                },
-            ).setCaretMatchesArm(caretMatchesArm)
+            .setAvailability(availability)
+            .setCaretMatchesArm(caretMatchesArm)
             .setCharBefore(charBefore)
             .setCharAfter(charAfter)
             .setCanDeleteSurrounding(canDeleteSurrounding)
             .build()
 
     companion object {
-        val UNAVAILABLE = HostCursorContext(false, false, "", "", false)
+        val UNAVAILABLE =
+            HostCursorContext(
+                availability = HostContextAvailability.HOST_CONTEXT_UNAVAILABLE,
+                caretMatchesArm = false,
+                charBefore = "",
+                charAfter = "",
+                canDeleteSurrounding = false,
+            )
+        val SELECTION =
+            HostCursorContext(
+                availability = HostContextAvailability.HOST_CONTEXT_SELECTION,
+                caretMatchesArm = false,
+                charBefore = "",
+                charAfter = "",
+                canDeleteSurrounding = false,
+            )
 
         fun available(
             caretMatchesArm: Boolean,
             charBefore: String,
             charAfter: String,
             canDeleteSurrounding: Boolean = true,
-        ) = HostCursorContext(true, caretMatchesArm, charBefore, charAfter, canDeleteSurrounding)
+        ) = HostCursorContext(
+            availability = HostContextAvailability.HOST_CONTEXT_AVAILABLE,
+            caretMatchesArm = caretMatchesArm,
+            charBefore = charBefore,
+            charAfter = charAfter,
+            canDeleteSurrounding = canDeleteSurrounding,
+        )
     }
 }
 

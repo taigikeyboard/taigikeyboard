@@ -496,6 +496,9 @@ impl ComposingEffectExecutor for RecordingSurface<'_> {
                     proto::HostContextAvailability::HostContextUnavailable => {
                         EngineHostContextAvailability::HostContextUnavailable as i32
                     }
+                    proto::HostContextAvailability::HostContextSelection => {
+                        EngineHostContextAvailability::HostContextSelection as i32
+                    }
                 },
                 caret_matches_arm: host.caret_matches_arm,
                 char_before: host.char_before.clone(),

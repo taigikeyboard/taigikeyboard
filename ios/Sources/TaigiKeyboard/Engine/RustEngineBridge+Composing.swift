@@ -150,6 +150,7 @@ public extension RustEngineBridge {
         public enum Availability: Equatable {
             case available
             case unavailable
+            case selection
         }
 
         public let availability: Availability
@@ -160,6 +161,14 @@ public extension RustEngineBridge {
 
         public static let unavailable = HostCursorContext(
             availability: .unavailable,
+            caretMatchesArm: false,
+            charBefore: "",
+            charAfter: "",
+            canDeleteSurrounding: false,
+        )
+
+        public static let selection = HostCursorContext(
+            availability: .selection,
             caretMatchesArm: false,
             charBefore: "",
             charAfter: "",
@@ -183,7 +192,11 @@ public extension RustEngineBridge {
 
         var proto: Taigi_Engine_HostCursorContext {
             var p = Taigi_Engine_HostCursorContext()
-            p.availability = (availability == .available) ? .hostContextAvailable : .hostContextUnavailable
+            p.availability = switch availability {
+            case .available: .hostContextAvailable
+            case .unavailable: .hostContextUnavailable
+            case .selection: .hostContextSelection
+            }
             p.caretMatchesArm = caretMatchesArm
             p.charBefore = charBefore
             p.charAfter = charAfter

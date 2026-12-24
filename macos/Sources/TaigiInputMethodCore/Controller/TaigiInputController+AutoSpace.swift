@@ -7,6 +7,7 @@ struct HostCursorContextSnapshot: Sendable, Equatable {
     enum Availability: Sendable, Equatable {
         case available
         case unavailable
+        case selection
     }
 
     let availability: Availability
@@ -19,6 +20,16 @@ struct HostCursorContextSnapshot: Sendable, Equatable {
         Self(
             availability: .unavailable,
             caretMatchesArm: caretMatchesArm,
+            charBefore: "",
+            charAfter: "",
+            canDeleteSurrounding: false,
+        )
+    }
+
+    static func selection() -> Self {
+        Self(
+            availability: .selection,
+            caretMatchesArm: false,
             charBefore: "",
             charAfter: "",
             canDeleteSurrounding: false,
@@ -159,8 +170,11 @@ extension TaigiInputController {
             caretMatchesArm = armedCaret.map { $0 > 0 && marked.location == $0 } ?? false
         } else {
             let selection = client.selectedRange()
-            guard selection.location != NSNotFound, selection.length == 0 else {
+            guard selection.location != NSNotFound else {
                 return .unavailable()
+            }
+            guard selection.length == 0 else {
+                return .selection()
             }
             anchorLoc = selection.location
             afterLoc = selection.location

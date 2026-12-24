@@ -278,6 +278,7 @@ enum HostContextAvailability {
   HOST_CONTEXT_UNSPECIFIED = 0;
   HOST_CONTEXT_AVAILABLE   = 1;
   HOST_CONTEXT_UNAVAILABLE = 2;
+  HOST_CONTEXT_SELECTION   = 3;
 }
 
 // 1-character host cursor snapshot around the caret (auto-space FSM).

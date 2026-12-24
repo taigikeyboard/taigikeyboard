@@ -127,7 +127,7 @@ class CandidateClickHandler(
                     ) {
                         val cursor =
                             if (hasSelection) {
-                                HostCursorContext.UNAVAILABLE
+                                HostCursorContext.SELECTION
                             } else {
                                 HostCursorContext.available(
                                     caretMatchesArm = false,

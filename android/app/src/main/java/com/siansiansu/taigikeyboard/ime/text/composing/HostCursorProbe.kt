@@ -26,7 +26,7 @@ internal fun probeHostCursorContext(
     composingCaretUtf16: Int = composingDisplay.length,
 ): HostCursorContext {
     if (!ic.getSelectedText(0).isNullOrEmpty()) {
-        return HostCursorContext.UNAVAILABLE
+        return HostCursorContext.SELECTION
     }
     val prefixBefore: String
     val suffixAfter: String
