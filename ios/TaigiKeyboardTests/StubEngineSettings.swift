@@ -11,6 +11,9 @@ struct StubEngineSettings: EngineSettings {
     var syllableSeparator: SyllableSeparator = .hyphen
     var isKhinsiannInHanjiEnabled = false
     var isHanLoMixedEnabled = false
+    var isAutoSpaceEnabled = false
+    var isHanLoAutoSpaceEnabled = false
+    var isHanLoInWordHyphenEnabled = false
     var pojMarkerOptions = PojMarkerOptions(
         isDoubleTapOOEnabled: false,
         isDoubleTapNNEnabled: false,

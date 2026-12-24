@@ -159,8 +159,10 @@ class MediaInputManager(
         val composingManager = taigikeyboard.textInputManager.getComposingManager()
         if (composingManager != null) {
             composingManager.commitPreeditThenInsertExternal(emoji, ic)
+            taigikeyboard.clearSpaceMarks()
         } else {
             ic.commitText(emoji, 1)
+            taigikeyboard.clearSpaceMarks()
         }
     }
 }

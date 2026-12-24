@@ -27,9 +27,11 @@ import androidx.compose.ui.input.pointer.pointerInteropFilter
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.dimensionResource
 import com.siansiansu.taigikeyboard.R
+import com.siansiansu.taigikeyboard.engine.ContinuousCommitOutcome
 import com.siansiansu.taigikeyboard.engine.LetterCase
 import com.siansiansu.taigikeyboard.engine.RustEngineBridge
 import com.siansiansu.taigikeyboard.engine.goodTaigi
+import com.siansiansu.taigikeyboard.engine.proto.AutoSpaceArmKind
 import com.siansiansu.taigikeyboard.engine.proto.GoodTaigiPage
 import com.siansiansu.taigikeyboard.engine.proto.GoodTaigiResult
 import com.siansiansu.taigikeyboard.engine.proto.GoodTaigiStroke
@@ -781,7 +783,10 @@ private class GridSession(
      */
     private fun showLetters(inputMode: String) {
         if (inputMode != service.prefs.inputMode) {
-            service.currentInputConnection?.let { manager.getComposingManager()?.commitComposition(it) }
+            val cm = manager.getComposingManager()
+            service.currentInputConnection?.let { cm?.commitComposition(it) }
+            cm?.disarmAutoSpace()
+            service.clearSpaceMarks()
             service.prefs.inputMode = inputMode
             // The keys learn the mode with this push; without it the page turns to the old script first.
             manager.invalidateAllKeys()
@@ -835,7 +840,26 @@ private class GridSession(
             }
             "space" -> press(KeyCode.SPACE)
             "translate" -> bar.toggleTranslateSwapped()
-            "direct" -> service.currentInputConnection?.let { manager.getComposingManager()?.commitComposition(it) }
+            "direct" -> service.currentInputConnection?.let {
+                val cm = manager.getComposingManager() ?: return@let
+                val wasComposing = cm.isComposing()
+                service.beginInputEvent()
+                try {
+                    val preBase = service.autoSpaceTracker.computeMarkedCommitBase(it, cm.composingCaretUtf16)
+                    val outcome = cm.commitComposition(it)
+                    if (outcome is ContinuousCommitOutcome.Finalized) {
+                        if (outcome.appendsTrailingSpace) {
+                            cm.disarmAutoSpace()
+                            service.applyEngineArm(AutoSpaceArmKind.AUTO_SPACE_ARM_NONE)
+                        } else {
+                            val expectedCaret = preBase?.let { base -> (base - (if (cm.lastCommitSwallowedSpace) 1 else 0) + cm.lastCommitWrittenLength).coerceAtLeast(0) }
+                            service.applyEngineArm(outcome.nextArm, expectedCaret)
+                        }
+                    }
+                } finally {
+                    service.finalizeInputEvent(cm, wasComposing)
+                }
+            }
             "cursor" -> Unit
             "next" -> if (words.isNotEmpty()) {
                 history.clear()
@@ -855,8 +879,22 @@ private class GridSession(
                 }
                 if (result.literal.isNotEmpty()) {
                     service.currentInputConnection?.let {
-                        manager.getComposingManager()?.commitComposition(it)
-                        it.commitText(result.literal, 1)
+                        val cm = manager.getComposingManager()
+                        val wasComposing = cm?.isComposing() == true
+                        service.beginInputEvent()
+                        try {
+                            it.beginBatchEdit()
+                            try {
+                                cm?.commitComposition(it)
+                                it.commitText(result.literal, 1)
+                            } finally {
+                                it.endBatchEdit()
+                            }
+                            cm?.disarmAutoSpace()
+                            service.applyEngineArm(AutoSpaceArmKind.AUTO_SPACE_ARM_NONE)
+                        } finally {
+                            service.finalizeInputEvent(cm, wasComposing)
+                        }
                     }
                     // As after Space: the word is learned, but no next-word row follows.
                     bar.clearCandidates()

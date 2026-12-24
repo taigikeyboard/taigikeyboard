@@ -87,6 +87,8 @@ fun InputSettingsScreen(
     var syllableSeparator by remember(resetCounter) { mutableStateOf(prefs.syllableSeparator) }
     var autoCap by remember(resetCounter) { mutableStateOf(prefs.autoCapitalizationEnabled) }
     var autoSpace by remember(resetCounter) { mutableStateOf(prefs.isAutoSpaceEnabled) }
+    var hanLoAutoSpace by remember(resetCounter) { mutableStateOf(prefs.isHanLoAutoSpaceEnabled) }
+    var hanLoInWordHyphen by remember(resetCounter) { mutableStateOf(prefs.isHanLoInWordHyphenEnabled) }
     var doubleOO by remember(resetCounter) { mutableStateOf(prefs.enableDoubleTapOO) }
     var doubleNN by remember(resetCounter) { mutableStateOf(prefs.enableDoubleTapNN) }
     var nasalMarkerUppercase by remember(resetCounter) { mutableStateOf(prefs.isNasalMarkerUppercaseEnabled) }
@@ -282,13 +284,40 @@ fun InputSettingsScreen(
                         },
                     )
                     SettingsDivider()
+                    // 3-switch auto-space cascade (auto-space-revamp-roadmap.md D1, D4, D5).
+                    // Material 3 Switch / Compose Switch docs do not specify disabling vs hiding
+                    // dependent child toggles; matches SwitchRow(enabled = ...) convention.
+                    // Stored child values stay untouched when a parent is OFF or under TPS.
                     SwitchRow(
                         label = L10n.settingsAutoSpace,
                         checked = autoSpace,
                         infoText = L10n.settingsAutoSpaceHelp,
+                        enabled = inputMode != "tps",
                         onCheckedChange = {
                             autoSpace = it
                             prefs.isAutoSpaceEnabled = it
+                        },
+                    )
+                    SettingsDivider()
+                    SwitchRow(
+                        label = L10n.settingsHanLoAutoSpace,
+                        checked = hanLoAutoSpace,
+                        infoText = L10n.settingsHanLoAutoSpaceInfo,
+                        enabled = inputMode != "tps" && autoSpace,
+                        onCheckedChange = {
+                            hanLoAutoSpace = it
+                            prefs.isHanLoAutoSpaceEnabled = it
+                        },
+                    )
+                    SettingsDivider()
+                    SwitchRow(
+                        label = L10n.settingsHanLoInWordHyphen,
+                        checked = hanLoInWordHyphen,
+                        infoText = L10n.settingsHanLoInWordHyphenInfo,
+                        enabled = inputMode != "tps" && autoSpace && hanLoAutoSpace,
+                        onCheckedChange = {
+                            hanLoInWordHyphen = it
+                            prefs.isHanLoInWordHyphenEnabled = it
                         },
                     )
                 }

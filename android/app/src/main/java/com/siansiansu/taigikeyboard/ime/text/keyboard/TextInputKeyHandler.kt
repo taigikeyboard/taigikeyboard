@@ -20,6 +20,8 @@ import com.siansiansu.taigikeyboard.engine.doubleSpacePeriod
 import com.siansiansu.taigikeyboard.engine.isAttachingPunctuation
 import com.siansiansu.taigikeyboard.engine.isJoinerPunctuation
 import com.siansiansu.taigikeyboard.engine.isSpacedPunctuation
+import com.siansiansu.taigikeyboard.engine.proto.AutoSpaceArmKind
+import com.siansiansu.taigikeyboard.engine.proto.IdleAutoSpaceAction
 import com.siansiansu.taigikeyboard.engine.transformInputCase
 import com.siansiansu.taigikeyboard.ime.core.TaigiKeyboard
 import com.siansiansu.taigikeyboard.ime.core.logging.debug
@@ -27,10 +29,12 @@ import com.siansiansu.taigikeyboard.ime.core.logging.tdebug
 import com.siansiansu.taigikeyboard.ime.settings.PrefHelper
 import com.siansiansu.taigikeyboard.ime.text.CandidateUpdateCoordinator
 import com.siansiansu.taigikeyboard.ime.text.CapsStateManager
-import com.siansiansu.taigikeyboard.ime.text.candidates.appendAutoSpace
 import com.siansiansu.taigikeyboard.ime.text.candidates.joinerReplacesAutoSpace
 import com.siansiansu.taigikeyboard.ime.text.composing.ComposingManager
+import com.siansiansu.taigikeyboard.ime.text.composing.charAfterSuppressesTrailingSpace
 import com.siansiansu.taigikeyboard.ime.text.composing.clearHostComposingRegion
+import com.siansiansu.taigikeyboard.ime.text.composing.firstCluster
+import com.siansiansu.taigikeyboard.ime.text.composing.probeHostCursorContext
 import com.siansiansu.taigikeyboard.ime.text.key.KeyCode
 import com.siansiansu.taigikeyboard.ime.text.key.KeyData
 import com.siansiansu.taigikeyboard.ime.text.key.KeyType
@@ -99,156 +103,198 @@ internal class TextInputKeyHandler(
         // auto-space paths put it back — and the keys that write nothing.
         taigikeyboard.beginInputEvent()
         if (keepsAutoSpaceArm(keyData.code, keyData.label)) taigikeyboard.retainAutoSpaceArm()
+        val wasComposingAtEventStart = composingManager?.isComposing() == true
         val ic = taigikeyboard.currentInputConnection
 
-        when (keyData.code) {
-            KeyCode.DELETE -> {
-                handleDelete()
-            }
-
-            KeyCode.ENTER -> {
-                handleEnter()
-            }
-
-            KeyCode.LANGUAGE_SWITCH -> {
-                taigikeyboard.switchToNextInputMethod()
-            }
-
-            KeyCode.SETTINGS -> {
-                taigikeyboard.launchSettings()
-            }
-
-            KeyCode.SHIFT -> {
-                handleShift()
-            }
-
-            KeyCode.SHOW_INPUT_METHOD_PICKER -> {
-                val im =
-                    taigikeyboard.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
-                im.showInputMethodPicker()
-            }
-
-            KeyCode.SWITCH_TO_MEDIA_CONTEXT -> {
-                taigikeyboard.setActiveInput(R.id.media_input)
-            }
-
-            KeyCode.SWITCH_TO_TEXT_CONTEXT -> {
-                taigikeyboard.setActiveInput(R.id.text_input)
-            }
-
-            KeyCode.VIEW_CHARACTERS -> {
-                uiCoordinator.setActiveKeyboardMode(KeyboardMode.CHARACTERS)
-            }
-
-            KeyCode.VIEW_NUMERIC -> {
-                uiCoordinator.setActiveKeyboardMode(KeyboardMode.NUMERIC)
-            }
-
-            KeyCode.VIEW_NUMERIC_ADVANCED -> {
-                if (prefs.isFullWidthPunctuation && uiCoordinator.activeKeyboardMode == KeyboardMode.SYMBOLS) {
-                    ic?.let {
-                        it.beginBatchEdit()
-                        commitNonComposingCharacter(it, "、")
-                        it.endBatchEdit()
-                    }
-                } else {
-                    uiCoordinator.setActiveKeyboardMode(KeyboardMode.NUMERIC_ADVANCED)
-                    // Out of `keepsAutoSpaceArm`: the branch above writes `、`.
-                    taigikeyboard.retainAutoSpaceArm()
+        try {
+            when (keyData.code) {
+                KeyCode.DELETE -> {
+                    handleDelete()
                 }
-            }
 
-            KeyCode.VIEW_PHONE -> {
-                uiCoordinator.setActiveKeyboardMode(KeyboardMode.PHONE)
-            }
+                KeyCode.ENTER -> {
+                    handleEnter()
+                }
 
-            KeyCode.VIEW_PHONE2 -> {
-                uiCoordinator.setActiveKeyboardMode(KeyboardMode.PHONE2)
-            }
+                KeyCode.LANGUAGE_SWITCH -> {
+                    taigikeyboard.switchToNextInputMethod()
+                }
 
-            KeyCode.VIEW_SYMBOLS -> {
-                uiCoordinator.setActiveKeyboardMode(KeyboardMode.SYMBOLS)
-            }
+                KeyCode.SETTINGS -> {
+                    taigikeyboard.launchSettings()
+                }
 
-            KeyCode.VIEW_SYMBOLS2 -> {
-                uiCoordinator.setActiveKeyboardMode(KeyboardMode.SYMBOLS2)
-            }
+                KeyCode.SHIFT -> {
+                    handleShift()
+                }
 
-            KeyCode.VIEW_CLIPBOARD -> {
-                uiCoordinator.setActiveKeyboardMode(KeyboardMode.CLIPBOARD)
-            }
+                KeyCode.SHOW_INPUT_METHOD_PICKER -> {
+                    val im =
+                        taigikeyboard.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+                    im.showInputMethodPicker()
+                }
 
-            KeyCode.TRANSLATE -> {
-                smartbarManager.toggleTranslateSwapped()
-            }
+                KeyCode.SWITCH_TO_MEDIA_CONTEXT -> {
+                    taigikeyboard.setActiveInput(R.id.media_input)
+                }
 
-            else -> {
-                ic?.beginBatchEdit()
-                when (uiCoordinator.activeKeyboardMode) {
-                    KeyboardMode.NUMERIC,
-                    KeyboardMode.NUMERIC_ADVANCED,
-                    KeyboardMode.PHONE,
-                    KeyboardMode.PHONE2,
-                    -> {
-                        resetComposingText()
-                        when (keyData.type) {
-                            KeyType.CHARACTER,
-                            KeyType.NUMERIC,
-                            -> {
-                                val text = keyData.code.toChar().toString()
-                                ic?.commitText(text, 1)
-                            }
+                KeyCode.SWITCH_TO_TEXT_CONTEXT -> {
+                    taigikeyboard.setActiveInput(R.id.text_input)
+                }
 
-                            else -> {
-                                when (keyData.code) {
-                                    KeyCode.PHONE_PAUSE,
-                                    KeyCode.PHONE_WAIT,
-                                    -> {
-                                        val text = keyData.code.toChar().toString()
-                                        ic?.commitText(text, 1)
-                                    }
-                                }
+                KeyCode.VIEW_CHARACTERS -> {
+                    uiCoordinator.setActiveKeyboardMode(KeyboardMode.CHARACTERS)
+                }
+
+                KeyCode.VIEW_NUMERIC -> {
+                    uiCoordinator.setActiveKeyboardMode(KeyboardMode.NUMERIC)
+                }
+
+                KeyCode.VIEW_NUMERIC_ADVANCED -> {
+                    if (prefs.isFullWidthPunctuation && uiCoordinator.activeKeyboardMode == KeyboardMode.SYMBOLS) {
+                        ic?.let {
+                            it.beginBatchEdit()
+                            try {
+                                commitComposingThenCharacter(it, "、")
+                            } finally {
+                                it.endBatchEdit()
                             }
                         }
+                    } else {
+                        uiCoordinator.setActiveKeyboardMode(KeyboardMode.NUMERIC_ADVANCED)
+                        // Out of `keepsAutoSpaceArm`: the branch above writes `、`.
+                        taigikeyboard.retainAutoSpaceArm()
                     }
+                }
 
-                    else -> {
-                        when (keyData.type) {
-                            KeyType.CHARACTER -> {
-                                when (keyData.code) {
-                                    KeyCode.SPACE -> {
-                                        handleSpace()
-                                    }
+                KeyCode.VIEW_PHONE -> {
+                    uiCoordinator.setActiveKeyboardMode(KeyboardMode.PHONE)
+                }
 
-                                    KeyCode.URI_COMPONENT_TLD -> {
-                                        if (composingManager?.isComposing() == true) {
-                                            composingManager?.commitComposition(ic)
-                                            smartbarManager.clearCandidates()
+                KeyCode.VIEW_PHONE2 -> {
+                    uiCoordinator.setActiveKeyboardMode(KeyboardMode.PHONE2)
+                }
+
+                KeyCode.VIEW_SYMBOLS -> {
+                    uiCoordinator.setActiveKeyboardMode(KeyboardMode.SYMBOLS)
+                }
+
+                KeyCode.VIEW_SYMBOLS2 -> {
+                    uiCoordinator.setActiveKeyboardMode(KeyboardMode.SYMBOLS2)
+                }
+
+                KeyCode.VIEW_CLIPBOARD -> {
+                    uiCoordinator.setActiveKeyboardMode(KeyboardMode.CLIPBOARD)
+                }
+
+                KeyCode.TRANSLATE -> {
+                    smartbarManager.toggleTranslateSwapped()
+                }
+
+                else -> {
+                    ic?.beginBatchEdit()
+                    when (uiCoordinator.activeKeyboardMode) {
+                        KeyboardMode.NUMERIC,
+                        KeyboardMode.NUMERIC_ADVANCED,
+                        KeyboardMode.PHONE,
+                        KeyboardMode.PHONE2,
+                        -> {
+                            if (composingManager?.isComposing() != true) {
+                                resetComposingText()
+                            }
+                            when (keyData.type) {
+                                KeyType.CHARACTER,
+                                KeyType.NUMERIC,
+                                -> {
+                                    val text = keyData.code.toChar().toString()
+                                    ic?.let { commitComposingThenCharacter(it, text) }
+                                }
+
+                                else -> {
+                                    when (keyData.code) {
+                                        KeyCode.PHONE_PAUSE,
+                                        KeyCode.PHONE_WAIT,
+                                        -> {
+                                            val text = keyData.code.toChar().toString()
+                                            ic?.let { commitComposingThenCharacter(it, text) }
                                         }
-                                        val tld =
-                                            when (caps) {
-                                                true -> keyData.label.uppercase(Locale.getDefault())
-                                                false -> keyData.label.lowercase(Locale.getDefault())
-                                            }
-                                        ic?.commitText(tld, 1)
-                                    }
-
-                                    else -> {
-                                        handleTaigiInput(keyData)
-                                        ic?.endBatchEdit()
-                                        return
                                     }
                                 }
                             }
+                        }
 
-                            else -> {
-                                logger.e(TAG, "sendKeyPress(keyData): Received unknown key: $keyData")
+                        else -> {
+                            when (keyData.type) {
+                                KeyType.CHARACTER -> {
+                                    when (keyData.code) {
+                                        KeyCode.SPACE -> {
+                                            handleSpace()
+                                        }
+
+                                        KeyCode.URI_COMPONENT_TLD -> {
+                                            if (composingManager?.isComposing() == true) {
+                                                composingManager?.commitComposition(ic)
+                                                smartbarManager.clearCandidates()
+                                            }
+                                            val tld =
+                                                when (caps) {
+                                                    true -> keyData.label.uppercase(Locale.getDefault())
+                                                    false -> keyData.label.lowercase(Locale.getDefault())
+                                                }
+                                            ic?.commitText(tld, 1)
+                                            composingManager?.recordExternalCommit(tld)
+                                            taigikeyboard.applyEngineArm(AutoSpaceArmKind.AUTO_SPACE_ARM_NONE)
+                                        }
+
+                                        else -> {
+                                            handleTaigiInput(keyData)
+                                            ic?.endBatchEdit()
+                                            return
+                                        }
+                                    }
+                                }
+
+                                else -> {
+                                    logger.e(TAG, "sendKeyPress(keyData): Received unknown key: $keyData")
+                                }
                             }
                         }
                     }
+                    ic?.endBatchEdit()
                 }
-                ic?.endBatchEdit()
             }
+        } finally {
+            taigikeyboard.finalizeInputEvent(composingManager, wasComposingAtEventStart)
+        }
+    }
+
+    /**
+     * Commits any active composition followed by [char] (D14), or writes [char]
+     * through [commitNonComposingCharacter] when idle so auto-space swaps apply.
+     */
+    private fun commitComposingThenCharacter(
+        ic: InputConnection,
+        char: String,
+    ) {
+        val manager = composingManager
+        if (manager?.isComposing() == true) {
+            manager.commitComposition(ic)
+            ic.commitText(char, 1)
+            manager.recordExternalCommit(char)
+            taigikeyboard.applyEngineArm(AutoSpaceArmKind.AUTO_SPACE_ARM_NONE)
+            smartbarManager.clearCandidates()
+        } else {
+            commitNonComposingCharacter(ic, char)
+            if (smartbarManager.isShowingNextWordCandidates()) {
+                smartbarManager.clearCandidates()
+            }
+        }
+        // Text going into the document without passing through a
+        // composition is still context: a full stop typed here is what
+        // ends the sentence the next-word learning would otherwise carry
+        // across (§40; mirrors desktop-core `note_character_typed_outside_composition`).
+        if (isContextCharacterOutsideComposition(char)) {
+            smartbarManager.noteCharacterTypedOutsideComposition(char)
         }
     }
 
@@ -328,43 +374,34 @@ internal class TextInputKeyHandler(
         val editorAction = editorActionForEnter(taigikeyboard.currentInputEditorInfo?.imeOptions ?: 0)
 
         if (composingManager?.isComposing() == true) {
-            // Model B §10.3: clear the candidate strip + NextWord state
-            // BEFORE the commit so the engine's terminal next-word decision
-            // (carried by commitComposition→CommitRaw) SURVIVES. clearCandidates()
-            // bumps the NextWord generation; running it AFTER the commit (the
-            // old order) stale-drops the engine's in-flight prediction query
-            // (= Enter regression). The engine effect is the SOLE
-            // association/prediction source — the old manual
-            // handleNextWordPrediction double-recorded the association and
-            // wasted the engine's prediction. Enter KEEPS the engine
-            // prediction (nothing clears between this commit and the async
-            // render). clearCandidates() only touches the smartbar strip +
-            // NextWord state, never the IC composing region (owned by
-            // ComposingManager), so running it pre-commit is safe.
+            val manager = composingManager ?: return
+            val tracker = taigikeyboard.autoSpaceTracker
+            val preBase = tracker.computeMarkedCommitBase(ic, manager.composingCaretUtf16)
             smartbarManager.clearCandidates()
-            val outcome = composingManager?.commitComposition(ic)
+            val outcome = manager.commitComposition(ic)
 
-            // The first Enter in an action field (Send / Search / Go …) only
-            // confirms the composition, with no auto space; the next Enter runs
-            // the action (CROSS-PLATFORM INVARIANT — mirrors iOS
-            // ActionHandler.handleReturnAction).
             logger.debug(TAG) { "[ENTER] composing mode, editorAction=$editorAction" }
-            if (editorAction != null) return
+            if (editorAction != null) {
+                if (outcome is ContinuousCommitOutcome.Finalized) {
+                    if (outcome.appendsTrailingSpace) {
+                        manager.disarmAutoSpace()
+                        taigikeyboard.applyEngineArm(AutoSpaceArmKind.AUTO_SPACE_ARM_NONE)
+                    } else {
+                        val expectedCaret = preBase?.let { (it - (if (manager.lastCommitSwallowedSpace) 1 else 0) + manager.lastCommitWrittenLength).coerceAtLeast(0) }
+                        taigikeyboard.applyEngineArm(outcome.nextArm, expectedCaret)
+                    }
+                }
+                return
+            }
 
-            // Auto-space follows what the commit WROTE, as the engine judged it
-            // (`CommitResolution.earns_auto_space`: romanization off the TPS
-            // input mode, no trailing hyphen); the gate is Auto-Space alone,
-            // as a raw commit is no bracket unit. A commit that wrote nothing
-            // earns nothing (CROSS-PLATFORM INVARIANT — mirrors iOS
-            // ActionHandler.handleReturnAction and the desktops).
-            val earnsAutoSpace = (outcome as? ContinuousCommitOutcome.Finalized)?.earnsAutoSpace == true
-            appendAutoSpace(taigikeyboard, ic, earnsAutoSpace && prefs.isAutoSpaceEnabled)
-            // Model B §10.3: NO manual handleNextWordPrediction. The engine's
-            // terminal next-word decision (from commitComposition→CommitRaw
-            // above, run via dispatchComposingNextWordDecision) is the
-            // SOLE association/prediction source; clearCandidates() was moved
-            // before the commit so that engine prediction survives → Enter
-            // keeps showing next-word predictions.
+            if (outcome is ContinuousCommitOutcome.Finalized) {
+                if (outcome.appendsTrailingSpace) {
+                    ic.commitText(" ", 1)
+                }
+                val writtenLen = manager.lastCommitWrittenLength + if (outcome.appendsTrailingSpace) 1 else 0
+                val expectedCaret = preBase?.let { (it - (if (manager.lastCommitSwallowedSpace) 1 else 0) + writtenLen).coerceAtLeast(0) }
+                taigikeyboard.applyEngineArm(outcome.nextArm, expectedCaret)
+            }
             return
         }
 
@@ -417,16 +454,10 @@ internal class TextInputKeyHandler(
         }
 
         if (composingManager?.isComposing() == true) {
-            // Model B §10.3: the engine commit (commitComposition→CommitRaw)
-            // carries the terminal next-word decision → records the
-            // association (the SOLE source; the old manual
-            // handleNextWordPrediction double-recorded it AND re-showed the
-            // prediction — the Model-B Space regression). Space SUPPRESSES the
-            // next-word *display*: clearCandidates() runs AFTER the commit
-            // (kept order) → bumps the NextWord generation so the engine's
-            // in-flight prediction query is dropped stale.
             composingManager?.commitComposition(ic)
             ic.commitText(" ", 1)
+            composingManager?.recordExternalCommit(" ")
+            taigikeyboard.applyEngineArm(AutoSpaceArmKind.AUTO_SPACE_ARM_NONE)
             smartbarManager.clearCandidates()
             return
         }
@@ -452,16 +483,34 @@ internal class TextInputKeyHandler(
         ic: InputConnection,
         isFullWidthPunctuation: Boolean,
     ): String? {
-        if (taigikeyboard.isAutoSpaceSwapArmed) {
-            val hasSelection = !ic.getSelectedText(0).isNullOrEmpty()
-            val textBeforeCaret = if (hasSelection) null else ic.getTextBeforeCursor(1, 0)?.toString()
-            val shouldSwallow =
-                shouldSwallowIdleSpace(
-                    isAutoSpaceSwapArmed = true,
-                    hasSelection = hasSelection,
-                    textBeforeCaret = textBeforeCaret,
+        val tracker = taigikeyboard.autoSpaceTracker
+        if (prefs.inputMode == "english") {
+            if (tracker.wasEnglishAutoSpaceArmedAtEventStart && prefs.isAutoSpaceEnabled) {
+                val hasSelection = !ic.getSelectedText(0).isNullOrEmpty()
+                val textBeforeCaret = if (hasSelection) null else ic.getTextBeforeCursor(1, 0)?.toString()
+                if (tracker.matchesArmedCaret(ic) &&
+                    shouldSwallowIdleSpace(
+                        isAutoSpaceSwapArmed = true,
+                        hasSelection = hasSelection,
+                        textBeforeCaret = textBeforeCaret,
+                    )
+                ) {
+                    tracker.clearEngineBareHanjiAndAnchor()
+                    taigikeyboard.notePlainSpace()
+                    return null
+                }
+            }
+        } else if (tracker.wasEngineSpaceArmedAtEventStart) {
+            val hostCursor = probeHostCursorContext(ic, composingDisplay = "", caretMatchesArm = tracker.matchesArmedCaret(ic))
+            val res =
+                composingManager?.resolveIdleKey(
+                    text = " ",
+                    isBareSpace = true,
+                    isExternalText = false,
+                    hostCursor = hostCursor,
                 )
-            if (shouldSwallow) {
+            taigikeyboard.applyEngineArm(res?.nextArm ?: AutoSpaceArmKind.AUTO_SPACE_ARM_NONE)
+            if (res?.action == IdleAutoSpaceAction.IDLE_AUTO_SPACE_SWALLOW_PRECEDING_SPACE_ONLY) {
                 taigikeyboard.notePlainSpace()
                 return null
             }
@@ -474,6 +523,10 @@ internal class TextInputKeyHandler(
                         RustEngineBridge.doubleSpacePeriod(text.toString(), millis, isFullWidthPunctuation)
                     }
                 }?.takeIf { ic.getSelectedText(0).isNullOrEmpty() }
+        if (tracker.engineBareHanjiArmed) {
+            composingManager?.disarmAutoSpace()
+            taigikeyboard.applyEngineArm(AutoSpaceArmKind.AUTO_SPACE_ARM_NONE)
+        }
         if (replacement == null) {
             ic.commitText(" ", 1)
             taigikeyboard.notePlainSpace()
@@ -567,6 +620,12 @@ internal class TextInputKeyHandler(
         // Digits only enter composing as tone markers appended to existing romanization.
         if (!manager.isComposing() && char.length == 1 && char[0].isDigit()) {
             ic.commitText(char, 1)
+            if (taigikeyboard.autoSpaceTracker.wasEngineSpaceArmedAtEventStart ||
+                taigikeyboard.autoSpaceTracker.engineBareHanjiArmed
+            ) {
+                manager.recordExternalCommit(char)
+                taigikeyboard.applyEngineArm(AutoSpaceArmKind.AUTO_SPACE_ARM_NONE)
+            }
             if (smartbarManager.isShowingNextWordCandidates()) {
                 smartbarManager.clearCandidates()
             }
@@ -593,8 +652,9 @@ internal class TextInputKeyHandler(
                 if (smartbarManager.isShowingNextWordCandidates()) {
                     smartbarManager.clearCandidates()
                 }
+                val caretMatchedArm = taigikeyboard.autoSpaceTracker.matchesArmedCaret(ic)
                 if (isTps) manager.tpsKey(char, ic) else manager.startComposing(char, ic)
-                if (manager.isComposing()) taigikeyboard.promoteAutoSpaceArmToComposition()
+                if (manager.isComposing()) taigikeyboard.promoteAutoSpaceArmToComposition(caretMatchedArm)
                 if (consumesSingleShift(char)) releaseSingleShift()
                 if (prefs.isToolbarAutoCollapse) smartbarManager.collapseToolbarIfOpen()
                 logger.debug("PERF") {
@@ -610,18 +670,9 @@ internal class TextInputKeyHandler(
             }
             candidateCoordinator.updateTaigiCandidates()
         } else {
-            if (manager.isComposing()) {
-                manager.commitComposition(ic)
-            }
-            commitNonComposingCharacter(ic, char)
+            // D14: keep existing mid-composition raw commit + plain punctuation insert.
+            commitComposingThenCharacter(ic, char)
             smartbarManager.clearCandidates()
-            // Text going into the document without passing through a
-            // composition is still context: a full stop typed here is what
-            // ends the sentence the next-word learning would otherwise carry
-            // across (§40; mirrors desktop-core `note_character_typed_outside_composition`).
-            if (isContextCharacterOutsideComposition(char)) {
-                smartbarManager.noteCharacterTypedOutsideComposition(char)
-            }
             return
         }
     }
@@ -629,42 +680,122 @@ internal class TextInputKeyHandler(
     // CROSS-PLATFORM INVARIANT — mirrors iOS
     // ActionHandler.insertNonComposingCharacter. Drift causes silent divergence.
 
-    /**
-     * Commit a non-composing character (punctuation / symbol), applying the
-     * auto-space "smart punctuation" swap: when auto-space is active and the
-     * char before the cursor is the auto-inserted trailing space, attaching
-     * punctuation deletes that space and re-inserts it AFTER the punctuation
-     * (`guá ` + `?` → `guá? `, never `guá ?`). A full-width attaching mark
-     * and a joiner take the space's place instead (`taigi ` + `，` →
-     * `taigi，`; `hōo ` + `·` → `hōo·`).
-     */
     private fun commitNonComposingCharacter(
         ic: InputConnection,
         char: String,
     ) {
-        val isArmed = taigikeyboard.isAutoSpaceSwapArmed
-        val attaches = isArmed && RustEngineBridge.isAttachingPunctuation(char)
-        val joins =
-            isArmed &&
-                joinerReplacesAutoSpace(prefs.inputMode == "english", prefs.syllableSeparator) &&
-                RustEngineBridge.isJoinerPunctuation(char)
-        // No-selection guard: with an active selection the preceding space is
-        // text before the selection, not an auto-space; the punctuation must
-        // replace the selection normally (Codex P2).
-        if ((attaches || joins) &&
+        val tracker = taigikeyboard.autoSpaceTracker
+        val isEnglish = prefs.inputMode == "english"
+        if (isEnglish) {
+            // D13: attaching punctuation swaps against an English pick's auto-space.
+            if (tracker.wasEnglishAutoSpaceArmedAtEventStart &&
+                prefs.isAutoSpaceEnabled &&
+                tracker.matchesArmedCaret(ic) &&
+                RustEngineBridge.isAttachingPunctuation(char) &&
+                ic.getSelectedText(0).isNullOrEmpty() &&
+                ic.getTextBeforeCursor(1, 0)?.toString() == " "
+            ) {
+                val charAfter = firstCluster(ic.getTextAfterCursor(8, 0)?.toString().orEmpty())
+                val preBase = tracker.computeIdleWriteBase(ic)
+                val isSpaced =
+                    RustEngineBridge.isSpacedPunctuation(char) &&
+                        !charAfterSuppressesTrailingSpace(charAfter)
+                val written = if (isSpaced) "$char " else char
+                ic.deleteSurroundingText(1, 0)
+                ic.commitText(written, 1)
+                if (isSpaced) {
+                    val expectedCaret = preBase?.let { (it - 1 + written.length).coerceAtLeast(0) }
+                    taigikeyboard.armEnglishAutoSpace(expectedCaret)
+                } else {
+                    tracker.clearEngineBareHanjiAndAnchor()
+                }
+                return
+            }
+            // D13: Han-Lo look-behind for English Latin letters after Hanji (`我|` + `h` → `我 h`).
+            if (prefs.isAutoSpaceEnabled &&
+                prefs.isHanLoAutoSpaceEnabled &&
+                char.isNotEmpty() &&
+                Character.isLetter(char.codePointAt(0))
+            ) {
+                val preBase = tracker.computeIdleWriteBase(ic)
+                val hostCursor = probeHostCursorContext(ic, composingDisplay = "", caretMatchesArm = false)
+                val res =
+                    composingManager?.resolveIdleKey(
+                        text = char,
+                        isBareSpace = false,
+                        isExternalText = true,
+                        hostCursor = hostCursor,
+                    )
+                if (res != null) {
+                    tracker.didUpdateEngineAutoSpaceInEvent = true
+                    val written =
+                        if (res.action == IdleAutoSpaceAction.IDLE_AUTO_SPACE_PREPEND_LEADING_SPACE_TO_TEXT) {
+                            res.replacementText
+                        } else {
+                            char
+                        }
+                    if (res.nextArm == AutoSpaceArmKind.AUTO_SPACE_ARM_BARE_HANJI) {
+                        val expectedCaret = preBase?.let { (it + written.length).coerceAtLeast(0) }
+                        taigikeyboard.applyEngineArm(res.nextArm, expectedCaret)
+                    } else {
+                        taigikeyboard.applyEngineArm(AutoSpaceArmKind.AUTO_SPACE_ARM_NONE)
+                    }
+                    if (res.action == IdleAutoSpaceAction.IDLE_AUTO_SPACE_PREPEND_LEADING_SPACE_TO_TEXT) {
+                        ic.commitText(res.replacementText, 1)
+                        return
+                    }
+                }
+            }
+            ic.commitText(char, 1)
+            return
+        }
+
+        // Mobile joiner `·` is not in engine `is_attaching_punctuation`; keep the swap here
+        // and sync the engine with `recordExternalCommit`. Only `RomanSpace` is replaced —
+        // `BracketSpace` (half-width punctuation swap or bracketed pair) keeps its space.
+        if (tracker.wasEngineRomanSpaceArmedAtEventStart &&
+            taigikeyboard.isCandidateSpacingOn &&
+            tracker.matchesArmedCaret(ic) &&
+            joinerReplacesAutoSpace(isEnglishMode = false, prefs.syllableSeparator) &&
+            RustEngineBridge.isJoinerPunctuation(char) &&
             ic.getSelectedText(0).isNullOrEmpty() &&
             ic.getTextBeforeCursor(1, 0)?.toString() == " "
         ) {
-            val isSpaced = attaches && RustEngineBridge.isSpacedPunctuation(char)
             ic.deleteSurroundingText(1, 0)
-            ic.commitText(if (isSpaced) "$char " else char, 1)
-            // Re-armed on the space the swap just wrote, so `?!` chains keep
-            // swapping (`guá? ` + `!` → `guá?! `). A full-width mark or a
-            // joiner wrote no space.
-            if (isSpaced) taigikeyboard.armAutoSpaceSwap()
+            ic.commitText(char, 1)
+            composingManager?.recordExternalCommit(char)
+            taigikeyboard.applyEngineArm(AutoSpaceArmKind.AUTO_SPACE_ARM_NONE)
             return
         }
+
+        // Attaching punctuation when the engine has an armed space: delegate to `ResolveIdleKey` (op 47).
+        if (tracker.wasEngineSpaceArmedAtEventStart && RustEngineBridge.isAttachingPunctuation(char)) {
+            val preBase = tracker.computeIdleWriteBase(ic)
+            val hostCursor = probeHostCursorContext(ic, composingDisplay = "", caretMatchesArm = tracker.matchesArmedCaret(ic))
+            val res =
+                composingManager?.resolveIdleKey(
+                    text = char,
+                    isBareSpace = false,
+                    isExternalText = false,
+                    hostCursor = hostCursor,
+                )
+            if (res?.action == IdleAutoSpaceAction.IDLE_AUTO_SPACE_SWAP_PRECEDING_SPACE_WITH_TEXT) {
+                ic.deleteSurroundingText(1, 0)
+                ic.commitText(res.replacementText, 1)
+                val expectedCaret = preBase?.let { (it - 1 + res.replacementText.length).coerceAtLeast(0) }
+                taigikeyboard.applyEngineArm(res.nextArm, expectedCaret)
+                return
+            }
+            taigikeyboard.applyEngineArm(res?.nextArm ?: AutoSpaceArmKind.AUTO_SPACE_ARM_NONE)
+            ic.commitText(char, 1)
+            return
+        }
+
         ic.commitText(char, 1)
+        if (tracker.wasEngineSpaceArmedAtEventStart || tracker.engineBareHanjiArmed) {
+            composingManager?.recordExternalCommit(char)
+            taigikeyboard.applyEngineArm(AutoSpaceArmKind.AUTO_SPACE_ARM_NONE)
+        }
     }
 }
 
@@ -832,8 +963,8 @@ internal fun lastGrapheme(text: String): String = text.takeLast(lastGraphemeLeng
 
 /**
  * Whether the key [code] / [label] writes nothing and moves no caret — shift, the
- * layout-page and emoji-page keys, and the TPS ↻ key (it edits only the
- * composition) — so the auto-space arm outlives it.
+ * layout-page and emoji-page keys, the `文/A` script-swap key, and the TPS ↻ key
+ * (it edits only the composition) — so the auto-space arm outlives it.
  * `VIEW_NUMERIC_ADVANCED` is left out: under full width it writes `、`.
  * CROSS-PLATFORM INVARIANT — mirrors iOS `ActionHandler.keepsAutoSpaceArm`.
  */
@@ -844,6 +975,7 @@ internal fun keepsAutoSpaceArm(
     label == CustomLayout.CYCLE_KEY ||
         when (code) {
             KeyCode.SHIFT,
+            KeyCode.TRANSLATE,
             KeyCode.VIEW_CHARACTERS,
             KeyCode.VIEW_NUMERIC,
             KeyCode.VIEW_PHONE,

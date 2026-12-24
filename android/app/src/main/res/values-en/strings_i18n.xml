@@ -246,6 +246,10 @@
     <string name="i18n_settings_autoCapitalization">Auto-Capitalization</string>
     <string name="i18n_settings_autoSpace">Romanization Auto-Space</string>
     <string name="i18n_settings_autoSpaceHelp">Turn on Romanization Auto-Space to add a space after romanization automatically.</string>
+    <string name="i18n_settings_hanLoAutoSpace">Han-Lo Auto-Space</string>
+    <string name="i18n_settings_hanLoAutoSpaceInfo">Automatically adds a space between Hanji and romanization, e.g. 我 guá, 啥 mih.</string>
+    <string name="i18n_settings_hanLoInWordHyphen">Han-Lo In-Word Hyphen</string>
+    <string name="i18n_settings_hanLoInWordHyphenInfo">Joins in-word Hanji–romanization boundaries using Syllable Separator, e.g. 啥-mih.</string>
     <string name="i18n_settings_keyboardSectionTitle">Keyboard</string>
     <string name="i18n_settings_toolbarAutoCollapse">Collapse Toolbar After Selection</string>
     <string name="i18n_settings_toolbarAutoCollapseInfo">Gives the keyboard more room.</string>

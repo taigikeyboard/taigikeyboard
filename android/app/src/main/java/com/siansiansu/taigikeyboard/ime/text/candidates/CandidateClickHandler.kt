@@ -6,14 +6,21 @@ package com.siansiansu.taigikeyboard.ime.text.candidates
 
 import com.siansiansu.taigikeyboard.engine.ContinuousCommitOutcome
 import com.siansiansu.taigikeyboard.engine.ContinuousPick
+import com.siansiansu.taigikeyboard.engine.HostCursorContext
 import com.siansiansu.taigikeyboard.engine.PredictionPick
+import com.siansiansu.taigikeyboard.engine.proto.AutoSpaceArmKind
 import com.siansiansu.taigikeyboard.engine.proto.CommitScript
+import com.siansiansu.taigikeyboard.engine.proto.IdleAutoSpaceAction
 import com.siansiansu.taigikeyboard.ime.core.TaigiKeyboard
 import com.siansiansu.taigikeyboard.ime.core.logging.TraceContext
 import com.siansiansu.taigikeyboard.ime.core.logging.TraceId
 import com.siansiansu.taigikeyboard.ime.core.logging.debug
 import com.siansiansu.taigikeyboard.ime.dictionary.TaigiWord
 import com.siansiansu.taigikeyboard.ime.settings.SyllableSeparator
+import com.siansiansu.taigikeyboard.ime.text.composing.charAfterSuppressesTrailingSpace
+import com.siansiansu.taigikeyboard.ime.text.composing.firstCluster
+import com.siansiansu.taigikeyboard.ime.text.composing.lastCluster
+import com.siansiansu.taigikeyboard.ime.text.composing.probeHostCursorContext
 
 /**
  * Handles candidate click events extracted from SmartbarManager.
@@ -45,39 +52,42 @@ class CandidateClickHandler(
     ) {
         TraceContext.withTrace(TraceId.next()) {
             logger.debug(TAG) { "[INPUT] fn=handleCandidateClick gesture=candidate-tap" }
-            taigikeyboard.beginInputEvent()
-
-            if (logger.isDebugEnabled) {
-                val isNextWord = getCurrentSuggestions().firstOrNull()?.id?.let { it < 0 } ?: false
-                logger.d(
-                    TAG,
-                    "[CLICK-ENTRY] onClick triggered, isNextWordMode=$isNextWord, suggestionsCount=${getCurrentSuggestions().size}",
-                )
-                logger.d(TAG, "[CLICK] index=$index, suggestionsSize=${getCurrentSuggestions().size}")
-            }
-
-            val ic = taigikeyboard.currentInputConnection ?: return
-
             val composingManager = getComposingManager()
+            val wasComposing = composingManager?.isComposing() == true
+            taigikeyboard.beginInputEvent()
+            try {
+                if (logger.isDebugEnabled) {
+                    val isNextWord = getCurrentSuggestions().firstOrNull()?.id?.let { it < 0 } ?: false
+                    logger.d(
+                        TAG,
+                        "[CLICK-ENTRY] onClick triggered, isNextWordMode=$isNextWord, suggestionsCount=${getCurrentSuggestions().size}",
+                    )
+                    logger.d(TAG, "[CLICK] index=$index, suggestionsSize=${getCurrentSuggestions().size}")
+                }
 
-            // Continuous-input branch routes BEFORE the prediction path.
-            // A final commit carries its next-word decision, which the
-            // ComposingManager nextWordRouter routes — onNextWordPrediction
-            // is intentionally NOT called from the continuous branch to avoid
-            // double-firing predictions.
-            if (selectedWord.additionalInfo[TaigiWord.MetadataKeys.IS_CONTINUOUS] == "true") {
-                // No composing manager (field became composing-ineligible under a
-                // stale strip) → drop the tap, as iOS drops a pick it cannot route.
-                val manager = composingManager ?: return@withTrace
-                handleContinuousCandidateClick(selectedWord, ic, manager)
-                return@withTrace
+                val ic = taigikeyboard.currentInputConnection ?: return@withTrace
+
+                // Continuous-input branch routes BEFORE the prediction path.
+                // A final commit carries its next-word decision, which the
+                // ComposingManager nextWordRouter routes — onNextWordPrediction
+                // is intentionally NOT called from the continuous branch to avoid
+                // double-firing predictions.
+                if (selectedWord.additionalInfo[TaigiWord.MetadataKeys.IS_CONTINUOUS] == "true") {
+                    // No composing manager (field became composing-ineligible under a
+                    // stale strip) → drop the tap, as iOS drops a pick it cannot route.
+                    val manager = composingManager ?: return@withTrace
+                    handleContinuousCandidateClick(selectedWord, ic, manager)
+                    return@withTrace
+                }
+
+                // A NextWord prediction (`id < 0`): the only other word the strip
+                // carries (`TaigiAutocompleteService` produces Continuous cells,
+                // `NextWordController` the predictions). English suggestions live
+                // in their own strip ([handleEnglishCandidateClick]).
+                commitNextWordPrediction(selectedWord, ic, composingManager)
+            } finally {
+                taigikeyboard.finalizeInputEvent(composingManager, wasComposing)
             }
-
-            // A NextWord prediction (`id < 0`): the only other word the strip
-            // carries (`TaigiAutocompleteService` produces Continuous cells,
-            // `NextWordController` the predictions). English suggestions live
-            // in their own strip ([handleEnglishCandidateClick]).
-            commitNextWordPrediction(selectedWord, ic, composingManager)
         }
     }
 
@@ -87,27 +97,85 @@ class CandidateClickHandler(
     fun handleEnglishCandidateClick(index: Int) {
         TraceContext.withTrace(TraceId.next()) {
             logger.debug(TAG) { "[INPUT] fn=handleEnglishCandidateClick gesture=candidate-tap" }
+            val composingManager = getComposingManager()
+            val wasComposing = composingManager?.isComposing() == true
             taigikeyboard.beginInputEvent()
+            try {
+                val currentSuggestions = getCurrentSuggestions()
+                if (index >= currentSuggestions.size) return@withTrace
 
-            val currentSuggestions = getCurrentSuggestions()
-            if (index >= currentSuggestions.size) return
+                val selectedWord = currentSuggestions[index]
+                val ic = taigikeyboard.currentInputConnection ?: return@withTrace
+                val tracker = taigikeyboard.autoSpaceTracker
+                var wordToWrite = selectedWord.roman
+                var shouldAppend = false
+                var expectedCaret: Int? = null
 
-            val selectedWord = currentSuggestions[index]
-            val ic = taigikeyboard.currentInputConnection ?: return
+                ic.beginBatchEdit()
+                try {
+                    // Read surrounding context and selection pre-mutation (Compose RecordingInputConnection).
+                    val textBeforeCursor = ic.getTextBeforeCursor(100, 0)?.toString() ?: ""
+                    val currentWord = currentWordBeforeCaret(textBeforeCursor)
+                    val prefixBeforeWord = textBeforeCursor.dropLast(currentWord.length)
+                    val hasSelection = !ic.getSelectedText(0).isNullOrEmpty()
+                    val charAfter = if (hasSelection) "" else firstCluster(ic.getTextAfterCursor(8, 0)?.toString().orEmpty())
+                    val preBase = tracker.computeIdleWriteBase(ic)
 
-            val textBeforeCursor = ic.getTextBeforeCursor(100, 0)?.toString() ?: ""
-            val currentWord = EnglishAutocompleteService.extractCurrentWord(textBeforeCursor)
+                    if (taigikeyboard.prefs.isAutoSpaceEnabled &&
+                        taigikeyboard.prefs.isHanLoAutoSpaceEnabled &&
+                        composingManager != null
+                    ) {
+                        val cursor =
+                            if (hasSelection) {
+                                HostCursorContext.UNAVAILABLE
+                            } else {
+                                HostCursorContext.available(
+                                    caretMatchesArm = false,
+                                    charBefore = lastCluster(prefixBeforeWord),
+                                    charAfter = charAfter,
+                                )
+                            }
+                        val res = composingManager.resolveIdleKey(
+                            text = selectedWord.roman,
+                            isBareSpace = false,
+                            isExternalText = true,
+                            hostCursor = cursor,
+                        )
+                        tracker.didUpdateEngineAutoSpaceInEvent = true
+                        if (res.action == IdleAutoSpaceAction.IDLE_AUTO_SPACE_PREPEND_LEADING_SPACE_TO_TEXT) {
+                            wordToWrite = res.replacementText
+                        }
+                        if (res.nextArm == AutoSpaceArmKind.AUTO_SPACE_ARM_BARE_HANJI) {
+                            val bareHanjiCaret = preBase?.let { (it - currentWord.length + wordToWrite.length).coerceAtLeast(0) }
+                            taigikeyboard.applyEngineArm(res.nextArm, bareHanjiCaret)
+                        } else {
+                            taigikeyboard.applyEngineArm(AutoSpaceArmKind.AUTO_SPACE_ARM_NONE)
+                        }
+                    } else if (tracker.wasEngineSpaceArmedAtEventStart || tracker.engineBareHanjiArmed) {
+                        composingManager?.disarmAutoSpace()
+                        taigikeyboard.applyEngineArm(AutoSpaceArmKind.AUTO_SPACE_ARM_NONE)
+                    }
 
-            if (currentWord.isNotEmpty()) {
-                ic.deleteSurroundingText(currentWord.length, 0)
+                    shouldAppend =
+                        shouldAppendAutoSpace(taigikeyboard.prefs.isAutoSpaceEnabled, selectedWord.roman) &&
+                        !charAfterSuppressesTrailingSpace(charAfter)
+                    val totalWritten = if (shouldAppend) "$wordToWrite " else wordToWrite
+                    if (currentWord.isNotEmpty()) {
+                        ic.deleteSurroundingText(currentWord.length, 0)
+                    }
+                    ic.commitText(totalWritten, 1)
+                    expectedCaret = preBase?.let { (it - currentWord.length + totalWritten.length).coerceAtLeast(0) }
+                } finally {
+                    ic.endBatchEdit()
+                }
+                onClearCandidates()
+                if (shouldAppend) {
+                    taigikeyboard.armEnglishAutoSpace(expectedCaret)
+                }
+                logger.debug(TAG) { "[ENGLISH-CLICK] Replaced with '$wordToWrite' appendSpace=$shouldAppend" }
+            } finally {
+                taigikeyboard.finalizeInputEvent(composingManager, wasComposing)
             }
-            ic.commitText(selectedWord.roman, 1)
-            onClearCandidates()
-
-            logger.debug(TAG) { "[ENGLISH-CLICK] Replaced '$currentWord' with '${selectedWord.roman}'" }
-            // CROSS-PLATFORM INVARIANT — mirrors iOS ActionHandler.handle(_ suggestion:)
-            // English arm: an English word takes the Auto-Space spacing and arms the swap.
-            appendAutoSpaceIfEarned(taigikeyboard, ic, selectedWord.roman)
         }
     }
 
@@ -118,25 +186,29 @@ class CandidateClickHandler(
         word: TaigiWord,
         index: Int,
     ) {
-        taigikeyboard.beginInputEvent()
-        val ic = taigikeyboard.currentInputConnection ?: return
         val composingManager = getComposingManager()
+        val wasComposing = composingManager?.isComposing() == true
+        taigikeyboard.beginInputEvent()
+        try {
+            val ic = taigikeyboard.currentInputConnection ?: return
+            // Continuous-input branch routes BEFORE the NextWord path. Overlay taps
+            // on Continuous candidates must go through commitContinuous with the
+            // consumedBytes / syllableCount sidechannel; a plain commitText would
+            // write displayText only and mis-align the engine pending buffer.
+            if (word.additionalInfo[TaigiWord.MetadataKeys.IS_CONTINUOUS] == "true") {
+                val manager = composingManager ?: return
+                handleContinuousCandidateClick(word, ic, manager)
+                return
+            }
 
-        // Continuous-input branch routes BEFORE the NextWord path. Overlay taps
-        // on Continuous candidates must go through commitContinuous with the
-        // consumedBytes / syllableCount sidechannel; a plain commitText would
-        // write displayText only and mis-align the engine pending buffer.
-        if (word.additionalInfo[TaigiWord.MetadataKeys.IS_CONTINUOUS] == "true") {
-            val manager = composingManager ?: return
-            handleContinuousCandidateClick(word, ic, manager)
-            return
+            // A NextWord prediction (`id < 0`): the only non-Continuous word the
+            // overlay carries.
+            commitNextWordPrediction(word, ic, composingManager)
+
+            logger.debug(TAG) { "[OVERLAY] Selected suggestion: ${word.displayText} at index $index" }
+        } finally {
+            taigikeyboard.finalizeInputEvent(composingManager, wasComposing)
         }
-
-        // A NextWord prediction (`id < 0`): the only non-Continuous word the
-        // overlay carries.
-        commitNextWordPrediction(word, ic, composingManager)
-
-        logger.debug(TAG) { "[OVERLAY] Selected suggestion: ${word.displayText} at index $index" }
     }
 
     /**
@@ -153,35 +225,44 @@ class CandidateClickHandler(
         composingManager: com.siansiansu.taigikeyboard.ime.text.composing.ComposingManager?,
     ) {
         val manager = composingManager ?: return
-        val pick = predictionPick(word)
-        val commit = manager.commitPrediction(pick)
-        if (commit == null) {
-            logger.debug(TAG) { "[NEXTWORD-CLICK] ignored by the engine id=${word.id} script=${pick.script}" }
-            return
+        // Reset an active composition BEFORE commitPrediction so reset never clobbers the new idle_arm.
+        if (manager.isComposing()) {
+            manager.reset(ic)
         }
-        logger.debug(TAG) { "[NEXTWORD-CLICK] id=${word.id}, roman='${word.roman}', hanji='${word.hanji}', text='${commit.text}'" }
+        val pick = predictionPick(word)
+        val tracker = taigikeyboard.autoSpaceTracker
+        val applied: com.siansiansu.taigikeyboard.engine.PredictionCommit
+        var expectedCaret: Int? = null
         ic.beginBatchEdit()
         try {
-            if (commit.swallowsPrecedingAutoSpace && taigikeyboard.isAutoSpaceSwapArmed && !manager.isComposing()) {
-                val hasSelection = !ic.getSelectedText(0).isNullOrEmpty()
-                val textBeforeCaret = if (hasSelection) null else ic.getTextBeforeCursor(1, 0)?.toString()
-                if (shouldSwallowPredictionSpace(
-                        swallowsPrecedingAutoSpace = true,
-                        isAutoSpaceSwapArmed = true,
-                        isComposing = false,
-                        hasSelection = hasSelection,
-                        textBeforeCaret = textBeforeCaret,
-                    )
-                ) {
-                    ic.deleteSurroundingText(1, 0)
-                }
+            val hostCursor =
+                probeHostCursorContext(
+                    ic = ic,
+                    composingDisplay = "",
+                    caretMatchesArm = tracker.wasEngineSpaceArmedAtEventStart && tracker.matchesArmedCaret(ic),
+                )
+            val preBase = tracker.computeIdleWriteBase(ic)
+            val resolved =
+                manager.commitPrediction(pick, hostCursor = hostCursor)
+                    ?: run {
+                        logger.debug(TAG) { "[NEXTWORD-CLICK] ignored by the engine id=${word.id} script=${pick.script}" }
+                        return
+                    }
+            applied = resolved
+            if (resolved.swallowsPrecedingAutoSpace) {
+                ic.deleteSurroundingText(1, 0)
             }
-            ic.commitText(commit.text, 1)
+            val written =
+                (if (resolved.prependsLeadingSpace) " " else "") +
+                    resolved.text +
+                    (if (resolved.appendsTrailingSpace) " " else "")
+            ic.commitText(written, 1)
+            expectedCaret = preBase?.let { (it - (if (resolved.swallowsPrecedingAutoSpace) 1 else 0) + written.length).coerceAtLeast(0) }
         } finally {
             ic.endBatchEdit()
         }
-        manager.reset(ic)
-        appendAutoSpace(taigikeyboard, ic, commit.earnsAutoSpace && taigikeyboard.isCandidateSpacingOn)
+        logger.debug(TAG) { "[NEXTWORD-CLICK] id=${word.id}, roman='${word.roman}', hanji='${word.hanji}', text='${applied.text}'" }
+        taigikeyboard.applyEngineArm(applied.nextArm, expectedCaret)
         // NextWord learns the canonical reading, not the rendered `roman` (the
         // Syllable Separator rewrites its hyphens, §49); iOS learns from the
         // same sidechannel.
@@ -217,24 +298,27 @@ class CandidateClickHandler(
             )
             return
         }
-        val outcome = composingManager.commitContinuous(pick, ic)
+        val tracker = taigikeyboard.autoSpaceTracker
+        val preBase = tracker.computeMarkedCommitBase(ic, composingManager.composingCaretUtf16)
+        val outcome: ContinuousCommitOutcome
+        ic.beginBatchEdit()
+        try {
+            outcome = composingManager.commitContinuous(pick, ic)
+            if (outcome is ContinuousCommitOutcome.Finalized && outcome.appendsTrailingSpace) {
+                ic.commitText(" ", 1)
+            }
+        } finally {
+            ic.endBatchEdit()
+        }
         logger.debug(TAG) { "[CONTINUOUS] commit script=${pick.script} outcome=$outcome" }
 
         when (outcome) {
-            // Mid-commit: engine stays in Continuous with a fresh pending span,
-            // but `RefreshCandidates` is a delegate no-op so the strip would
-            // keep stale `consumedBytes` metadata until the next keypress.
-            // Trigger the standard refresh. Final-commit deliberately skipped:
-            // its next-word decision drives the async NextWord
-            // predict; a Taigi refresh would see `rawInput=null` and call
-            // `clearCandidates()`, racing with / wiping the fresh predictions.
             ContinuousCommitOutcome.Nailed -> onRequestCandidateRefresh()
-            // Auto-space only on the final commit, as the engine judged what
-            // the pick wrote (romanization, no trailing `-`, §23).
-            is ContinuousCommitOutcome.Finalized ->
-                appendAutoSpace(taigikeyboard, ic, outcome.earnsAutoSpace && taigikeyboard.isCandidateSpacingOn)
-            // A stale tap (the engine had silently reset to Idle) or a
-            // rejected pick wrote nothing.
+            is ContinuousCommitOutcome.Finalized -> {
+                val writtenLen = composingManager.lastCommitWrittenLength + if (outcome.appendsTrailingSpace) 1 else 0
+                val expectedCaret = preBase?.let { (it - (if (composingManager.lastCommitSwallowedSpace) 1 else 0) + writtenLen).coerceAtLeast(0) }
+                taigikeyboard.applyEngineArm(outcome.nextArm, expectedCaret)
+            }
             ContinuousCommitOutcome.Ignored -> Unit
         }
     }
@@ -245,38 +329,14 @@ class CandidateClickHandler(
 }
 
 /**
- * Insert a single trailing space after an English-word pick when auto-space is
- * enabled and the word does not end in a hyphen continuation — and arm the
- * punctuation swap on it.
+ * The partial English word immediately before the caret, or empty when
+ * trailing whitespace / punctuation separates the caret from the prior word
+ * (so tapping an English suggestion after Backspace onto `"hello "` inserts
+ * cleanly instead of deleting `"ello "`).
  */
-internal fun appendAutoSpaceIfEarned(
-    taigikeyboard: TaigiKeyboard,
-    ic: android.view.inputmethod.InputConnection,
-    committedText: String,
-) = appendAutoSpace(
-    taigikeyboard,
-    ic,
-    shouldAppendAutoSpace(taigikeyboard.prefs.isAutoSpaceEnabled, committedText),
-)
-
-/**
- * The one insertion site of the auto space: [isEarned] is the whole verdict,
- * the live setting included ([appendAutoSpaceIfEarned]; the engine's
- * `earns_auto_space` ANDed with Auto-Space on Enter, or with
- * [TaigiKeyboard.isCandidateSpacingOn] on a Continuous or prediction commit).
- *
- * The ONE place a space and the knowledge that it is ours are set together, so
- * they can never come apart: a commit that earns nothing arms nothing, and the
- * event already consumed the previous arm ([TaigiKeyboard.beginInputEvent]).
- */
-internal fun appendAutoSpace(
-    taigikeyboard: TaigiKeyboard,
-    ic: android.view.inputmethod.InputConnection,
-    isEarned: Boolean,
-) {
-    if (!isEarned) return
-    ic.commitText(" ", 1)
-    taigikeyboard.armAutoSpaceSwap()
+internal fun currentWordBeforeCaret(textBeforeCursor: String): String {
+    val extracted = EnglishAutocompleteService.extractCurrentWord(textBeforeCursor)
+    return if (extracted.isNotEmpty() && textBeforeCursor.endsWith(extracted)) extracted else ""
 }
 
 /**
@@ -338,29 +398,6 @@ internal fun predictionPick(word: TaigiWord): PredictionPick =
     )
 
 // CROSS-PLATFORM INVARIANT — mirrors ios/Sources/TaigiKeyboard/Actions/ActionHandler+Suggestions.swift
-// `shouldSwallowPredictionSpace`. Drift causes silent divergence.
-
-/**
- * Whether a NextWord prediction tap should swallow the auto-inserted space
- * immediately before the caret (`INVARIANT_AUTO_SPACE_SWALLOW_LEADING_HYPHEN`):
- * requires the engine verdict ([swallowsPrecedingAutoSpace]), the armed
- * provenance + live spacing switch, no active composition, a collapsed caret,
- * and a space immediately before it.
- */
-internal fun shouldSwallowPredictionSpace(
-    swallowsPrecedingAutoSpace: Boolean,
-    isAutoSpaceSwapArmed: Boolean,
-    isComposing: Boolean,
-    hasSelection: Boolean,
-    textBeforeCaret: String?,
-): Boolean =
-    swallowsPrecedingAutoSpace &&
-        isAutoSpaceSwapArmed &&
-        !isComposing &&
-        !hasSelection &&
-        textBeforeCaret?.endsWith(" ") == true
-
-// CROSS-PLATFORM INVARIANT — mirrors ios/Sources/TaigiKeyboard/Actions/ActionHandler+Suggestions.swift
 // `shouldAppendAutoSpace`. Drift causes silent divergence (one platform spacing after a
 // hyphen continuation).
 
@@ -386,7 +423,7 @@ internal fun shouldAppendAutoSpace(
  * composition already spaces them (`INVARIANT_BRACKETS_SPACE_CANDIDATE_COMMITS`,
  * roadmap D2). Also gates the swap of that space. Not for the Enter commit
  * (`TextInputKeyHandler.handleEnter`) and the English-word pick
- * ([appendAutoSpaceIfEarned]), which are not bracket units.
+ * ([CandidateClickHandler.handleEnglishCandidateClick]), which are not bracket units.
  */
 internal fun spacesCandidateCommits(
     isAutoSpaceEnabled: Boolean,

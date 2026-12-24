@@ -91,6 +91,7 @@ fun SettingsOverlayContent(
     var literalRomanCandidate by remember(refreshTrigger) { mutableStateOf(prefs.literalRomanCandidateEnabled) }
     var autoCap by remember(refreshTrigger) { mutableStateOf(prefs.autoCapitalizationEnabled) }
     var autoSpace by remember(refreshTrigger) { mutableStateOf(prefs.isAutoSpaceEnabled) }
+    var hanLoAutoSpace by remember(refreshTrigger) { mutableStateOf(prefs.isHanLoAutoSpaceEnabled) }
     var toolbarAutoCollapse by remember(refreshTrigger) { mutableStateOf(prefs.isToolbarAutoCollapse) }
     var isSplitKeyboardEnabled by remember(refreshTrigger) { mutableStateOf(prefs.isSplitKeyboardEnabled) }
     var isGlobeKeyEnabled by remember(refreshTrigger) { mutableStateOf(prefs.isGlobeKeyEnabled) }
@@ -228,12 +229,28 @@ fun SettingsOverlayContent(
             fontFamily = fontFamily,
             switchColors = switchColors,
         )
+        // Auto-space cascade (auto-space-revamp-roadmap.md D4, D5): quick overlay
+        // shows Switches 1 & 2 only (Switch 3 stays in host Settings).
         SwitchRow(
             label = L10n.settingsAutoSpace,
             checked = autoSpace,
+            enabled = !prefs.isTpsLayout,
             onCheckedChange = {
                 autoSpace = it
                 prefs.isAutoSpaceEnabled = it
+                autoDismissIfNeeded()
+            },
+            labelColor = labelColor,
+            fontFamily = fontFamily,
+            switchColors = switchColors,
+        )
+        SwitchRow(
+            label = L10n.settingsHanLoAutoSpace,
+            checked = hanLoAutoSpace,
+            enabled = !prefs.isTpsLayout && autoSpace,
+            onCheckedChange = {
+                hanLoAutoSpace = it
+                prefs.isHanLoAutoSpaceEnabled = it
                 autoDismissIfNeeded()
             },
             labelColor = labelColor,

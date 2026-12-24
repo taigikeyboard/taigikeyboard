@@ -83,6 +83,9 @@ final class RustEngineBridgeAppConfigTests: XCTestCase {
         XCTAssertFalse(config.tpsOrMapsToEr)
         XCTAssertFalse(config.khinsiannInHanji)
         XCTAssertFalse(config.hanLoMixed)
+        XCTAssertFalse(config.autoSpaceEnabled)
+        XCTAssertFalse(config.hanLoAutoSpaceEnabled)
+        XCTAssertFalse(config.hanLoInWordHyphenEnabled)
     }
 
     func testContinuousAppConfig_forwardsKhinsiannInHanji() {
@@ -105,5 +108,24 @@ final class RustEngineBridgeAppConfigTests: XCTestCase {
         XCTAssertFalse(RustEngineBridge.continuousAppConfig(settings).hanLoMixed)
         settings.isHanLoMixedEnabled = true
         XCTAssertTrue(RustEngineBridge.continuousAppConfig(settings).hanLoMixed)
+    }
+
+    func testContinuousAppConfig_forwardsAutoSpaceCascadeIncludingUnderTps() {
+        var settings = StubEngineSettings()
+        let initial = RustEngineBridge.continuousAppConfig(settings)
+        XCTAssertFalse(initial.autoSpaceEnabled)
+        XCTAssertFalse(initial.hanLoAutoSpaceEnabled)
+        XCTAssertFalse(initial.hanLoInWordHyphenEnabled)
+
+        settings.isAutoSpaceEnabled = true
+        settings.isHanLoAutoSpaceEnabled = true
+        settings.isHanLoInWordHyphenEnabled = true
+        for mode in [InputMode.tl, .poj, .tps, .english] {
+            settings.inputMode = mode
+            let cfg = RustEngineBridge.continuousAppConfig(settings)
+            XCTAssertTrue(cfg.autoSpaceEnabled, "\(mode)")
+            XCTAssertTrue(cfg.hanLoAutoSpaceEnabled, "\(mode)")
+            XCTAssertTrue(cfg.hanLoInWordHyphenEnabled, "\(mode)")
+        }
     }
 }

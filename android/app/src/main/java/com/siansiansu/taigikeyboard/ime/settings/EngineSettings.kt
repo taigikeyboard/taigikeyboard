@@ -100,6 +100,30 @@ interface EngineSettings {
      */
     val isHanLoMixedEnabled: Boolean
 
+    // CROSS-PLATFORM INVARIANT — mirrors ios/Sources/TaigiKeyboard/Settings/EngineSettings.swift:isAutoSpaceEnabled.
+
+    /**
+     * Romanization Auto-Space (`AppConfig.auto_space_enabled`, tag 23; auto-space revamp D1–D5).
+     * Ignored by the engine under TPS.
+     */
+    val isAutoSpaceEnabled: Boolean
+
+    // CROSS-PLATFORM INVARIANT — mirrors ios/Sources/TaigiKeyboard/Settings/EngineSettings.swift:isHanLoAutoSpaceEnabled.
+
+    /**
+     * Han-Lo Auto-Space (`AppConfig.han_lo_auto_space_enabled`, tag 24; auto-space revamp D1–D5).
+     * Child of [isAutoSpaceEnabled]; ignored by the engine under TPS.
+     */
+    val isHanLoAutoSpaceEnabled: Boolean
+
+    // CROSS-PLATFORM INVARIANT — mirrors ios/Sources/TaigiKeyboard/Settings/EngineSettings.swift:isHanLoInWordHyphenEnabled.
+
+    /**
+     * Han-Lo In-Word Hyphen (`AppConfig.han_lo_in_word_hyphen_enabled`, tag 25; auto-space revamp D1–D5).
+     * Child of [isHanLoAutoSpaceEnabled]; ignored by the engine under TPS.
+     */
+    val isHanLoInWordHyphenEnabled: Boolean
+
     /**
      * The POJ marker options (double-tap folds + Nasal mark in POJ capitals, §53) bundled as a
      * live-read value so `ComposingState` / `ToneConverter` can stay

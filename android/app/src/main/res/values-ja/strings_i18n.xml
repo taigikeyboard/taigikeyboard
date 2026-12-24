@@ -246,6 +246,10 @@
     <string name="i18n_settings_autoCapitalization">自動大文字化</string>
     <string name="i18n_settings_autoSpace">ローマ字自動スペース</string>
     <string name="i18n_settings_autoSpaceHelp">「ローマ字自動スペース」をオンにすると、ローマ字の後に自動でスペースが入ります。</string>
+    <string name="i18n_settings_hanLoAutoSpace">漢羅自動スペース</string>
+    <string name="i18n_settings_hanLoAutoSpaceInfo">漢字とローマ字の間に自動でスペースを入れます（例：我 guá、啥 mih）。</string>
+    <string name="i18n_settings_hanLoInWordHyphen">漢羅語中ハイフン</string>
+    <string name="i18n_settings_hanLoInWordHyphenInfo">語中の漢字とローマ字の境界を音節の区切りでつなぎます（例：啥-mih）。</string>
     <string name="i18n_settings_keyboardSectionTitle">キーボード</string>
     <string name="i18n_settings_toolbarAutoCollapse">候補選択後にツールバーを折りたたむ</string>
     <string name="i18n_settings_toolbarAutoCollapseInfo">キーボードの表示領域が広くなります。</string>

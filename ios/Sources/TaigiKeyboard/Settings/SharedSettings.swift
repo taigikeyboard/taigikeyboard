@@ -51,6 +51,8 @@ final class SharedSettings {
     private static let candidateDisplayModeKey: SettingsKey<CandidateDisplayMode> = .rawRep("candidateDisplayMode", default: .sideBySide)
     private static let isFullAccessEnabledKey: SettingsKey<Bool> = .bool("fullAccessEnabled", default: false)
     private static let isAutoSpaceEnabledKey: SettingsKey<Bool> = .bool("autoSpaceEnabled", default: false)
+    private static let isHanLoAutoSpaceEnabledKey: SettingsKey<Bool> = .bool("hanLoAutoSpaceEnabled", default: false)
+    private static let isHanLoInWordHyphenEnabledKey: SettingsKey<Bool> = .bool("hanLoInWordHyphenEnabled", default: false)
     private static let isLiteralRomanCandidateEnabledKey: SettingsKey<Bool> = .bool("literalRomanCandidateEnabled", default: false)
     // Raw string key shared by every platform; unknown / malformed → `.hyphen`.
     private static let syllableSeparatorKey: SettingsKey<SyllableSeparator> = .rawRep("syllableSeparator", default: .hyphen)
@@ -254,6 +256,16 @@ final class SharedSettings {
     var isAutoSpaceEnabled: Bool {
         get { userDefaults.value(for: Self.isAutoSpaceEnabledKey) }
         set { userDefaults.set(newValue, for: Self.isAutoSpaceEnabledKey) }
+    }
+
+    var isHanLoAutoSpaceEnabled: Bool {
+        get { userDefaults.value(for: Self.isHanLoAutoSpaceEnabledKey) }
+        set { userDefaults.set(newValue, for: Self.isHanLoAutoSpaceEnabledKey) }
+    }
+
+    var isHanLoInWordHyphenEnabled: Bool {
+        get { userDefaults.value(for: Self.isHanLoInWordHyphenEnabledKey) }
+        set { userDefaults.set(newValue, for: Self.isHanLoInWordHyphenEnabledKey) }
     }
 
     var isKhinsiannInHanjiEnabled: Bool {
@@ -1178,6 +1190,8 @@ final class SharedSettings {
         isHanLoMixedEnabled = false
         fontType = .keyboardDefault
         isAutoSpaceEnabled = false
+        isHanLoAutoSpaceEnabled = false
+        isHanLoInWordHyphenEnabled = false
         keyboardLayoutType = .phahTaigi
         // After the pair above: its setters run the TPS state machine, which reads these backups.
         userDefaults.remove(Self.inputModeBeforeTpsKey)

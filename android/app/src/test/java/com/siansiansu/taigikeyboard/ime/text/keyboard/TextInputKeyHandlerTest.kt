@@ -284,13 +284,14 @@ class TextInputKeyHandlerTest {
     }
 
     @Test
-    fun `keepsAutoSpaceArm is true for shift the page keys and the cycle key only`() {
-        // trace: `keepsAutoSpaceArm` — shift, the six VIEW_* page switches, the
-        // emoji-page switches and the TPS ↻ key write nothing; VIEW_NUMERIC_ADVANCED can write
-        // `、`, and delete / enter / a character write the document.
+    fun `keepsAutoSpaceArm is true for shift the page keys translate and the cycle key only`() {
+        // trace: `keepsAutoSpaceArm` — shift, the 文/A script-swap key, the six VIEW_* page
+        // switches, the emoji-page switches and the TPS ↻ key write nothing; VIEW_NUMERIC_ADVANCED
+        // can write `、`, and delete / enter / a character write the document.
         val keeps =
             listOf(
                 KeyCode.SHIFT,
+                KeyCode.TRANSLATE,
                 KeyCode.VIEW_CHARACTERS,
                 KeyCode.VIEW_NUMERIC,
                 KeyCode.VIEW_PHONE,

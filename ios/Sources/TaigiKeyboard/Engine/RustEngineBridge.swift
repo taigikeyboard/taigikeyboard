@@ -158,6 +158,9 @@ public enum RustEngineBridge {
         isTpsOrMappedToER: Bool = false,
         isKhinsiannInHanjiEnabled: Bool = false,
         isHanLoMixedEnabled: Bool = false,
+        isAutoSpaceEnabled: Bool = false,
+        isHanLoAutoSpaceEnabled: Bool = false,
+        isHanLoInWordHyphenEnabled: Bool = false,
         dictionarySources: Taigi_Engine_DictionarySourceToggles? = nil,
         // Invert of the Enable Custom Dictionary setting: the engine reads the
         // user's dictionary only with it on. Default `false` = read it.
@@ -179,6 +182,9 @@ public enum RustEngineBridge {
         cfg.tpsOrMapsToEr = isTpsOrMappedToER
         cfg.khinsiannInHanji = isKhinsiannInHanjiEnabled
         cfg.hanLoMixed = isHanLoMixedEnabled
+        cfg.autoSpaceEnabled = isAutoSpaceEnabled
+        cfg.hanLoAutoSpaceEnabled = isHanLoAutoSpaceEnabled
+        cfg.hanLoInWordHyphenEnabled = isHanLoInWordHyphenEnabled
         if let dictionarySources {
             cfg.dictionarySources = dictionarySources
         }

@@ -490,6 +490,14 @@ object L10n {
         @Composable get() = stringRes(StringKey.SETTINGS_AUTO_SPACE)
     val settingsAutoSpaceHelp: String
         @Composable get() = stringRes(StringKey.SETTINGS_AUTO_SPACE_HELP)
+    val settingsHanLoAutoSpace: String
+        @Composable get() = stringRes(StringKey.SETTINGS_HAN_LO_AUTO_SPACE)
+    val settingsHanLoAutoSpaceInfo: String
+        @Composable get() = stringRes(StringKey.SETTINGS_HAN_LO_AUTO_SPACE_INFO)
+    val settingsHanLoInWordHyphen: String
+        @Composable get() = stringRes(StringKey.SETTINGS_HAN_LO_IN_WORD_HYPHEN)
+    val settingsHanLoInWordHyphenInfo: String
+        @Composable get() = stringRes(StringKey.SETTINGS_HAN_LO_IN_WORD_HYPHEN_INFO)
     val settingsKeyboardSectionTitle: String
         @Composable get() = stringRes(StringKey.SETTINGS_KEYBOARD_SECTION_TITLE)
     val settingsToolbarAutoCollapse: String
