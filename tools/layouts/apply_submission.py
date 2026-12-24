@@ -18,11 +18,14 @@ import os
 import re
 import sys
 import unicodedata
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 RECORDS = Path("docs") / "community-layouts"
 REPO_URL = "https://github.com/taigikeyboard/taigikeyboard"
+# A record's submission date is the day in Taiwan (no daylight saving).
+TAIWAN = timezone(timedelta(hours=8))
 
 # The form's fields in form order, id → label, as GitHub renders them into `### <label>` body headings
 # (every field, `_No response_` when left empty). Labels are NFC. Keep in step with layout.yml
@@ -130,7 +133,12 @@ def escape_markdown(text: str) -> str:
     return MARKDOWN_PUNCTUATION_RE.sub(r"\\\1", text)
 
 
-def record_text(number: int, login: str, name: str, description: str, code: str, app_name: str) -> str:
+def submission_date(created_at: str) -> str:
+    """The Taiwan day (YYYY-MM-DD) of an issue's `created_at`, e.g. 2026-12-23T16:10:06Z → 2026-12-24."""
+    return datetime.fromisoformat(created_at).astimezone(TAIWAN).date().isoformat()
+
+
+def record_text(number: int, login: str, submitted: str, name: str, description: str, code: str, app_name: str) -> str:
     # Each description line is its own paragraph, as the contributor wrote it.
     paragraphs = "\n\n".join(escape_markdown(line.strip()) for line in description.split("\n") if line.strip())
     return (
@@ -139,6 +147,7 @@ def record_text(number: int, login: str, name: str, description: str, code: str,
         # Import keeps the name inside the code, which may differ from the submitted title.
         f"Name in the app: {escape_markdown(app_name)}\n\n"
         f"Contributor: [@{login}](https://github.com/{login}) · [Issue #{number}]({REPO_URL}/issues/{number})\n\n"
+        f"Submitted: {submitted}\n\n"
         f"```text\n{code}\n```\n"
     )
 
@@ -150,6 +159,7 @@ RECORD_RE = re.compile(
     r"Name in the app: (?P<app_name>[^\n]*)\n\n"
     rf"Contributor: \[@(?P<login>{LOGIN_RE.pattern})\]\(https://github\.com/(?P=login)\) · "
     rf"\[Issue #(?P<number>\d+)\]\({re.escape(REPO_URL)}/issues/(?P=number)\)\n\n"
+    r"Submitted: (?P<submitted>\d{4}-\d{2}-\d{2})\n\n"
     r"```text\n(?P<code>[^\n]*)\n```\n",
     re.S,
 )
@@ -180,12 +190,13 @@ def read_record(text: str) -> dict:
         "description": [unescape_markdown(paragraph) for paragraph in match["description"].split("\n\n")],
         "appName": unescape_markdown(match["app_name"]),
         "contributor": match["login"],
+        "submitted": match["submitted"],
         "code": code,
         "layout": layout,
     }
 
 
-def apply(repo_root: Path, number: int, login: str, body: str) -> dict:
+def apply(repo_root: Path, number: int, login: str, created_at: str, body: str) -> dict:
     sections = parse_body(body)
     if sections is None:
         return {"status": "skip"}
@@ -204,7 +215,9 @@ def apply(repo_root: Path, number: int, login: str, body: str) -> dict:
             raise SubmissionError(f"This layout is already recorded in {RECORDS.as_posix()}/{existing.name}.")
 
     path = RECORDS / f"{number}.md"
-    (repo_root / path).write_text(record_text(number, login, name, description, code, app_name), encoding="utf-8")
+    (repo_root / path).write_text(
+        record_text(number, login, submission_date(created_at), name, description, code, app_name), encoding="utf-8"
+    )
     return {"status": "ok", "path": path.as_posix()}
 
 
@@ -212,7 +225,9 @@ def main() -> int:
     event = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text(encoding="utf-8"))
     issue = event["issue"]
     try:
-        outputs = apply(REPO_ROOT, int(issue["number"]), str(issue["user"]["login"]), issue.get("body") or "")
+        outputs = apply(
+            REPO_ROOT, int(issue["number"]), str(issue["user"]["login"]), str(issue["created_at"]), issue.get("body") or ""
+        )
     except SubmissionError as exc:
         print(f"layout submission rejected: {exc}", file=sys.stderr)
         outputs = {"status": "invalid"}

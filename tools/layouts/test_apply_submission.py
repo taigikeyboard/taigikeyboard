@@ -37,6 +37,8 @@ def share_code(record=RECORD):
 
 
 CODE = share_code()
+# 00:10 the next day in Taiwan.
+CREATED_AT = "2026-12-23T16:10:06Z"
 
 
 def form_body(code=CODE, name="Left-hand QWERTY", description="Swaps q and w.", newline="\n"):
@@ -71,7 +73,7 @@ class ApplyTest(unittest.TestCase):
         return (self.root / RECORDS / f"{number}.md").read_text(encoding="utf-8")
 
     def test_writes_the_record(self):
-        outputs = apply(self.root, 7, "octo-cat", form_body(code=f"Here: {CODE} thanks"))
+        outputs = apply(self.root, 7, "octo-cat", CREATED_AT, form_body(code=f"Here: {CODE} thanks"))
         self.assertEqual(outputs, {"status": "ok", "path": "docs/community-layouts/7.md"})
         self.assertEqual(
             self.record(),
@@ -80,6 +82,7 @@ class ApplyTest(unittest.TestCase):
             "Name in the app: iOS qwerty TL\n\n"
             "Contributor: [@octo-cat](https://github.com/octo-cat) · "
             "[Issue #7](https://github.com/taigikeyboard/taigikeyboard/issues/7)\n\n"
+            "Submitted: 2026-12-24\n\n"
             f"```text\n{CODE}\n```\n",
         )
 
@@ -87,10 +90,10 @@ class ApplyTest(unittest.TestCase):
         self.assertEqual(parse_body(form_body(newline="\r\n"))["name"], "Left-hand QWERTY")
 
     def test_other_issues_are_skipped(self):
-        self.assertEqual(apply(self.root, 7, "octo-cat", "### Describe the bug\n\nCrash"), {"status": "skip"})
+        self.assertEqual(apply(self.root, 7, "octo-cat", CREATED_AT, "### Describe the bug\n\nCrash"), {"status": "skip"})
 
     def test_markup_renders_as_text(self):
-        apply(self.root, 7, "octo-cat", form_body(name="<img src=x>", description="# Title\n[link](https://x)\n\n- item"))
+        apply(self.root, 7, "octo-cat", CREATED_AT, form_body(name="<img src=x>", description="# Title\n[link](https://x)\n\n- item"))
         record = self.record()
         self.assertIn("# \\<img src\\=x\\>\n", record)
         self.assertIn("\\# Title\n\n\\[link\\]\\(https\\:\\/\\/x\\)\n\n\\- item\n", record)
@@ -114,31 +117,31 @@ class ApplyTest(unittest.TestCase):
         }
         for case, (body, reason) in cases.items():
             with self.subTest(case), self.assertRaisesRegex(SubmissionError, reason):
-                apply(self.root, 7, "octo-cat", body)
+                apply(self.root, 7, "octo-cat", CREATED_AT, body)
         self.assertEqual(list((self.root / RECORDS).iterdir()), [])
 
     def test_multiline_description_with_crlf(self):
-        apply(self.root, 7, "octo-cat", form_body(description="first\r\n\r\nsecond", newline="\r\n"))
+        apply(self.root, 7, "octo-cat", CREATED_AT, form_body(description="first\r\n\r\nsecond", newline="\r\n"))
         self.assertIn("first\n\nsecond\n\nName in the app", self.record())
 
     def test_app_name_matches_what_import_saves(self):
         # trace: U+200B (Cf), \n and U+3000 (whitespace) dropped; plain spaces kept as they are.
-        apply(self.root, 7, "octo-cat", form_body(code=share_code(dict(RECORD, name="a\u200bb\n#\u3000c  d"))))
+        apply(self.root, 7, "octo-cat", CREATED_AT, form_body(code=share_code(dict(RECORD, name="a\u200bb\n#\u3000c  d"))))
         self.assertIn("Name in the app: ab\\#c  d\n", self.record())
 
     def test_code_spans_and_links_stay_text(self):
         # tools/doc_paths.py checks backtick paths and relative links in docs/**; escaped, there are none.
-        apply(self.root, 7, "octo-cat", form_body(description="`engine/nope` [x](nope.md)"))
+        apply(self.root, 7, "octo-cat", CREATED_AT, form_body(description="`engine/nope` [x](nope.md)"))
         self.assertIn("\\`engine\\/nope\\` \\[x\\]\\(nope\\.md\\)", self.record())
 
     def test_bad_login_is_rejected(self):
         with self.assertRaises(SubmissionError):
-            apply(self.root, 7, "../x", form_body())
+            apply(self.root, 7, "../x", CREATED_AT, form_body())
 
     def test_recorded_code_is_rejected(self):
-        apply(self.root, 7, "octo-cat", form_body())
+        apply(self.root, 7, "octo-cat", CREATED_AT, form_body())
         with self.assertRaises(SubmissionError):
-            apply(self.root, 8, "other", form_body(name="Copy"))
+            apply(self.root, 8, "other", CREATED_AT, form_body(name="Copy"))
         self.assertFalse((self.root / RECORDS / "8.md").exists())
 
 
