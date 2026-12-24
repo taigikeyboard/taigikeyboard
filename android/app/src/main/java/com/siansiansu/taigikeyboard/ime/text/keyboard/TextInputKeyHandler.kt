@@ -29,7 +29,6 @@ import com.siansiansu.taigikeyboard.ime.core.logging.tdebug
 import com.siansiansu.taigikeyboard.ime.settings.PrefHelper
 import com.siansiansu.taigikeyboard.ime.text.CandidateUpdateCoordinator
 import com.siansiansu.taigikeyboard.ime.text.CapsStateManager
-import com.siansiansu.taigikeyboard.ime.text.candidates.joinerReplacesAutoSpace
 import com.siansiansu.taigikeyboard.ime.text.composing.ComposingManager
 import com.siansiansu.taigikeyboard.ime.text.composing.charAfterSuppressesTrailingSpace
 import com.siansiansu.taigikeyboard.ime.text.composing.clearHostComposingRegion
@@ -750,26 +749,11 @@ internal class TextInputKeyHandler(
             return
         }
 
-        // Mobile joiner `·` is not in engine `is_attaching_punctuation`; keep the swap here
-        // and sync the engine with `recordExternalCommit`. Only `RomanSpace` is replaced —
-        // `BracketSpace` (half-width punctuation swap or bracketed pair) keeps its space.
-        if (tracker.wasEngineRomanSpaceArmedAtEventStart &&
-            taigikeyboard.isCandidateSpacingOn &&
-            tracker.matchesArmedCaret(ic) &&
-            joinerReplacesAutoSpace(isEnglishMode = false, prefs.syllableSeparator) &&
-            RustEngineBridge.isJoinerPunctuation(char) &&
-            ic.getSelectedText(0).isNullOrEmpty() &&
-            ic.getTextBeforeCursor(1, 0)?.toString() == " "
+        // Attaching punctuation and the khinsiann `·` joiner when the engine has
+        // an armed space: delegate to `ResolveIdleKey` (op 47).
+        if (tracker.wasEngineSpaceArmedAtEventStart &&
+            (RustEngineBridge.isAttachingPunctuation(char) || RustEngineBridge.isJoinerPunctuation(char))
         ) {
-            ic.deleteSurroundingText(1, 0)
-            ic.commitText(char, 1)
-            composingManager?.recordExternalCommit(char)
-            taigikeyboard.applyEngineArm(AutoSpaceArmKind.AUTO_SPACE_ARM_NONE)
-            return
-        }
-
-        // Attaching punctuation when the engine has an armed space: delegate to `ResolveIdleKey` (op 47).
-        if (tracker.wasEngineSpaceArmedAtEventStart && RustEngineBridge.isAttachingPunctuation(char)) {
             val preBase = tracker.computeIdleWriteBase(ic)
             val hostCursor = probeHostCursorContext(ic, composingDisplay = "", caretMatchesArm = tracker.matchesArmedCaret(ic))
             val res =

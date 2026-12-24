@@ -15,7 +15,7 @@ use crate::keys::{
 };
 use crate::platform::DesktopPlatform;
 use crate::policies;
-use crate::settings::{keys, InputMode, SettingsDocument};
+use crate::settings::{keys, InputMode, SettingsDocument, SyllableSeparator};
 
 /// What an armed auto space allows a pass-through key to do on this surface.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -387,7 +387,7 @@ pub fn pass_through_may_consume(
         ArmedAutoSpace::None => false,
         ArmedAutoSpace::SwallowOnly => is_bare_space(snapshot, &typed),
         ArmedAutoSpace::SwapAndSwallow => {
-            is_bare_space(snapshot, &typed) || engine::is_attaching_punctuation(&typed)
+            is_bare_space(snapshot, &typed) || text_may_swap(&typed, settings)
         }
     }
 }
@@ -411,7 +411,7 @@ pub fn pass_through_may_swap(snapshot: &KeyEventSnapshot, settings: &SettingsDoc
         return true;
     }
     let punctuation = document_punctuation(settings, &typed);
-    engine::is_attaching_punctuation(punctuation.as_deref().unwrap_or(&typed))
+    text_may_swap(punctuation.as_deref().unwrap_or(&typed), settings)
 }
 
 /// Whether a key arriving mid-composition could commit the composition to the
@@ -445,11 +445,17 @@ pub fn composing_key_may_swallow(
 
 /// Whether a picked `symbol` (`insert_symbol`) would take an armed auto
 /// space's place: the swap's switch on (`spaces_candidate_commits`) and
-/// `symbol` attaching punctuation (`swap_auto_space`). For a shell that
-/// must make the swap's client checks before the pick runs (macOS), and
-/// only asks them when this holds.
+/// `symbol` attaching punctuation or the khinsiann `·` joiner outside the
+/// Space separator. For a shell that must make the swap's client checks
+/// before the pick runs (macOS), and only asks them when this holds.
 pub fn symbol_may_swap(symbol: &str, settings: &SettingsDocument) -> bool {
-    spaces_candidate_commits(settings) && engine::is_attaching_punctuation(symbol)
+    spaces_candidate_commits(settings) && text_may_swap(symbol, settings)
+}
+
+fn text_may_swap(text: &str, settings: &SettingsDocument) -> bool {
+    engine::is_attaching_punctuation(text)
+        || (engine::is_joiner_punctuation(text)
+            && settings.choice(&keys::SYLLABLE_SEPARATOR) != SyllableSeparator::Space)
 }
 
 /// Re-reads the candidates for the composition as it now stands. With the
