@@ -21,6 +21,7 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 
 /**
@@ -39,6 +40,9 @@ class CandidateUpdateCoordinator(
     private val logger get() = taigikeyboard.compositionRoot.logger
 
     private var candidateUpdateJob: Job? = null
+
+    // What [candidateUpdateJob] fetches for.
+    private var scheduledFetch: FetchContext? = null
     private var englishCandidateUpdateJob: Job? = null
 
     // Cached TaigiAutocompleteService — created once and reused across
@@ -76,6 +80,7 @@ class CandidateUpdateCoordinator(
         candidateUpdateJob?.cancel()
         val manager = getComposingManager() ?: return
         val fetchContext = FetchContext(manager, manager.stateToken())
+        scheduledFetch = fetchContext
         val trace = TraceContext.current
         val candidateStart = System.currentTimeMillis()
 
@@ -94,6 +99,21 @@ class CandidateUpdateCoordinator(
                     "[TOTAL] updateTaigiCandidates: ${System.currentTimeMillis() - candidateStart}ms"
                 }
             }
+    }
+
+    /**
+     * Finishes on Main the fetch that [updateTaigiCandidates] still has under way, so the strip holds
+     * the candidates of the composition as it is now. For a key that picks by position right after a
+     * letter; it costs one dictionary scan, and nothing when the strip is up to date.
+     *
+     * A fetch for a composition that is gone (committed since) is left alone: its result would be
+     * dropped, and the strip may already show next-word rows.
+     */
+    fun settleTaigiCandidates() {
+        val fetchContext = scheduledFetch ?: return
+        if (candidateUpdateJob?.isActive != true || !fetchContext.isCurrent(getComposingManager())) return
+        candidateUpdateJob?.cancel()
+        runBlocking { fetchTaigiCandidates(fetchContext) }
     }
 
     /**
@@ -227,6 +247,7 @@ class CandidateUpdateCoordinator(
     fun cancelAll() {
         candidateUpdateJob?.cancel()
         candidateUpdateJob = null
+        scheduledFetch = null
         englishCandidateUpdateJob?.cancel()
         englishCandidateUpdateJob = null
     }

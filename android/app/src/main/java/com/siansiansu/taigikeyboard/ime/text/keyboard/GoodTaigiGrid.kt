@@ -560,7 +560,7 @@ private class GridSession(
         w: Float,
         h: Float,
     ) {
-        val words = service.smartbarManager.gridSuggestions()
+        val words = manager.settledSuggestions()
         if (words.isEmpty()) return
         if (!choosing) focused = choice.coerceIn(words.indices)
         choosing = true
@@ -883,7 +883,8 @@ private class GridSession(
 
         fun press(code: Int) = ime.dispatchKeyPress(KeyData(code))
         val bar = service.smartbarManager
-        val words = bar.gridSuggestions()
+        // These two pick by position; the list on screen may still be the previous key's.
+        val words = if (result.action == "next" || result.action == "enter") manager.settledSuggestions() else bar.gridSuggestions()
         val labels = words.map { it.displayText }
         if (previousChoices != labels) {
             previousChoices = labels
