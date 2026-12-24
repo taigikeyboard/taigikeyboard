@@ -15,51 +15,6 @@ pub struct SymbolPicker {
     pub selection: ListSelection,
 }
 
-/// What the shell knows of the document just before the caret. The swap's
-/// `DeleteSurrounding` deletes blind, so a shell that can read the client's
-/// surrounding text has the swap check it first — the Mac's and Windows'
-/// verification against the document, with the client's report standing in
-/// for the document (#866).
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum TextBeforeCaret {
-    /// The shell reports nothing; it keeps the arm from going stale itself.
-    #[default]
-    Unreported,
-    /// The character before a collapsed caret as the client last reported
-    /// it. `None`: not reported yet, out of date, at the start of the text,
-    /// or a selection — the swap does not run.
-    Reported(Option<char>),
-}
-
-impl TextBeforeCaret {
-    /// From a client's surrounding text; `cursor` and `anchor` count
-    /// characters, as IBus and Fcitx5 both do.
-    pub fn from_surrounding(text: &str, cursor: usize, anchor: usize) -> Self {
-        let before = cursor
-            .checked_sub(1)
-            .filter(|_| cursor == anchor)
-            .and_then(|index| text.chars().nth(index));
-        Self::Reported(before)
-    }
-
-    /// Whether the swap may take the character before the caret for the
-    /// auto space it left.
-    pub(crate) fn may_be_the_auto_space(self) -> bool {
-        match self {
-            Self::Unreported => true,
-            Self::Reported(before) => before == Some(' '),
-        }
-    }
-
-    /// The cached report can no longer be trusted (after a write, disarm, or
-    /// key that may mutate text or caret): wait for the client's next report.
-    pub(crate) fn outdate(&mut self) {
-        if let Self::Reported(before) = self {
-            *before = None;
-        }
-    }
-}
-
 /// Combining diacritical mark and variation selector ranges used by
 /// Taiwanese POJ/TL clusters (e.g. `o͘` U+0358, `m̄` U+0304, `a̍` U+030D, `a̋`
 /// U+030B) and CJK IVS/VS sequences without pulling `unicode-normalization`
@@ -130,24 +85,16 @@ impl SurroundingCursor {
         Self::Available { before, after }
     }
 
+    /// Whether a collapsed caret sits directly after one exact ASCII space.
+    pub(crate) fn precedes_space(&self) -> bool {
+        matches!(self, Self::Available { before, .. } if before == " ")
+    }
+
     /// The cached report can no longer be trusted (after a write, disarm, or
     /// key that may mutate text or caret): wait for the client's next report.
     pub(crate) fn outdate(&mut self) {
         if !matches!(self, Self::Unavailable) {
             *self = Self::Unavailable;
-        }
-    }
-
-    /// Projects onto the legacy `TextBeforeCaret` mirror.
-    pub fn to_text_before_caret(&self) -> TextBeforeCaret {
-        match self {
-            Self::Unavailable | Self::Selection => TextBeforeCaret::Reported(None),
-            Self::Available { before, .. } if before == " " => TextBeforeCaret::Reported(Some(' ')),
-            Self::Available { before, .. } => {
-                // Only an exact single ASCII space may authorize a swap; a
-                // combining mark after a space or a multi-char cluster must not.
-                TextBeforeCaret::Reported(before.chars().last().filter(|&c| c != ' '))
-            }
         }
     }
 }
@@ -175,9 +122,6 @@ pub struct EngineState {
     pub composing_auto_space: bool,
     /// The client can take an [`Emit::DeleteSurrounding`].
     pub can_delete_surrounding: bool,
-    /// What the client last said precedes the caret, which the swap checks
-    /// before it deletes.
-    pub text_before_caret: TextBeforeCaret,
     /// Full 1-character before/after cursor snapshot for the engine auto-space FSM.
     pub surrounding: SurroundingCursor,
     /// The focused field hides what is typed (IBus content purpose
@@ -209,7 +153,6 @@ impl Default for EngineState {
             armed_auto_space: false,
             composing_auto_space: false,
             can_delete_surrounding: false,
-            text_before_caret: TextBeforeCaret::default(),
             surrounding: SurroundingCursor::default(),
             is_password_field: false,
             is_table_shown: false,

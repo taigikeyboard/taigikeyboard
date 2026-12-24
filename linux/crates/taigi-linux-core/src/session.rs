@@ -15,7 +15,7 @@ use taigi_linux_platform::{open_settings, snapshot, RawKeyEvent};
 
 pub use taigi_desktop_core::session::{
     begin_session, click_from_panel, navigate_from_panel, Emit, EngineState, KeyReply,
-    SurroundingCursor, TextBeforeCaret,
+    SurroundingCursor,
 };
 
 /// `IBUS_CAP_SURROUNDING_TEXT` (ibus `src/ibustypes.h:124`).
@@ -28,9 +28,6 @@ pub fn set_capabilities(state: &mut EngineState, capabilities: u32) {
     state.can_delete_surrounding = capabilities & CAP_SURROUNDING_TEXT != 0;
     if !state.can_delete_surrounding {
         state.surrounding = SurroundingCursor::Unavailable;
-        state.text_before_caret = TextBeforeCaret::Unreported;
-    } else {
-        state.text_before_caret = state.surrounding.to_text_before_caret();
     }
 }
 
@@ -48,7 +45,6 @@ pub fn set_surrounding_text(
     if apply_surrounding_cursor(state, text) {
         taigi_desktop_core::session::disarm_auto_space(runtime, token, state);
         state.surrounding = SurroundingCursor::Selection;
-        state.text_before_caret = state.surrounding.to_text_before_caret();
     }
 }
 
@@ -59,7 +55,6 @@ fn apply_surrounding_cursor(state: &mut EngineState, text: Option<(&str, usize, 
     };
     let is_selection = matches!(surrounding, SurroundingCursor::Selection);
     state.surrounding = surrounding;
-    state.text_before_caret = state.surrounding.to_text_before_caret();
     is_selection
 }
 
@@ -202,25 +197,27 @@ mod tests {
     fn a_client_with_surrounding_text_holds_the_swap_until_it_reports() {
         let mut state = EngineState::default();
         set_capabilities(&mut state, CAP_SURROUNDING_TEXT);
-        assert_eq!(state.text_before_caret, TextBeforeCaret::Reported(None));
+        assert_eq!(state.surrounding, SurroundingCursor::Unavailable);
         apply_surrounding_cursor(&mut state, Some(("guá ", 4, 4)));
         // A repeated SetCapabilities keeps the report: the daemon sends only
         // a text that changed.
         set_capabilities(&mut state, CAP_SURROUNDING_TEXT);
         assert_eq!(
-            state.text_before_caret,
-            TextBeforeCaret::Reported(Some(' '))
+            state.surrounding,
+            SurroundingCursor::Available {
+                before: " ".into(),
+                after: "".into(),
+            }
         );
         // Dropping CAP_SURROUNDING_TEXT clears stale surrounding state.
         set_capabilities(&mut state, 0);
         assert_eq!(state.surrounding, SurroundingCursor::Unavailable);
-        assert_eq!(state.text_before_caret, TextBeforeCaret::Unreported);
         assert!(apply_surrounding_cursor(&mut state, Some(("guá ", 4, 0))));
         assert_eq!(state.surrounding, SurroundingCursor::Selection);
         set_capabilities(&mut state, CAP_SURROUNDING_TEXT);
-        assert_eq!(state.text_before_caret, TextBeforeCaret::Reported(None));
+        assert_eq!(state.surrounding, SurroundingCursor::Selection);
         apply_surrounding_cursor(&mut state, None);
-        assert_eq!(state.text_before_caret, TextBeforeCaret::Reported(None));
+        assert_eq!(state.surrounding, SurroundingCursor::Unavailable);
     }
 
     #[test]

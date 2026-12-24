@@ -217,8 +217,7 @@ pub(super) fn pick_symbol(
     let is_swap_armed = std::mem::take(&mut state.armed_auto_space);
     state.composing_auto_space = false;
     let mut surface = KeySurface {
-        recorder: Recorder::new(state.can_delete_surrounding, state.text_before_caret)
-            .with_surrounding(state.surrounding.clone()),
+        recorder: Recorder::new(state.can_delete_surrounding, state.surrounding.clone()),
         is_swap_armed,
         is_composing_swallow_armed: false,
         selection: &mut state.selection,
@@ -232,7 +231,6 @@ pub(super) fn pick_symbol(
     let recorder = surface.recorder;
     state.armed_auto_space = recorder.armed_swap;
     if recorder.has_written() {
-        state.text_before_caret.outdate();
         state.surrounding.outdate();
     }
     let mut emits = recorder.emits;

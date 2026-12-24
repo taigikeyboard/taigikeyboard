@@ -25,7 +25,7 @@ pub use key::{
 };
 pub use list_selection::{ListLayout, ListSelection};
 pub use selection::LookupSelection;
-pub use state::{EngineState, KeyReply, SurroundingCursor, SymbolPicker, TextBeforeCaret};
+pub use state::{EngineState, KeyReply, SurroundingCursor, SymbolPicker};
 pub(crate) use table::{is_vertical_layout, present_table};
 
 use crate::candidates::HorizontalPageLayout;

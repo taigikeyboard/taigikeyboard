@@ -14,7 +14,7 @@ use taigi_desktop_core::runtime::{DesktopRuntime, RuntimeParts};
 use taigi_desktop_core::session::{
     begin_session, click_from_panel, commit_composition, end_session, navigate_from_panel,
     process_key, refresh_composition, toggle_language_mode, tps_keyboard_press, tps_shift_tap,
-    Emit, EngineState, ListSelection, SurroundingCursor, TextBeforeCaret,
+    Emit, EngineState, ListSelection, SurroundingCursor,
 };
 use taigi_desktop_core::settings::{InputMode, SettingsProvider};
 
@@ -72,7 +72,6 @@ impl WebSession {
             state: EngineState {
                 // The page can reach the character before the caret.
                 can_delete_surrounding: true,
-                text_before_caret: TextBeforeCaret::Reported(None),
                 surrounding: SurroundingCursor::Unavailable,
                 list_layout: Some(Arc::new(PageListLayout::new(ruler))),
                 // The page's card, apart from the list (`telex_guide.js`).
@@ -359,7 +358,6 @@ impl WebSession {
 
     fn clear_host_cursor(&mut self) {
         self.state.surrounding = SurroundingCursor::Unavailable;
-        self.state.text_before_caret = TextBeforeCaret::Reported(None);
     }
 
     /// Updates the host cursor snapshot immediately before dispatching a key event.
@@ -375,7 +373,6 @@ impl WebSession {
             taigi_desktop_core::session::disarm_auto_space(&self.runtime, CONTEXT, &mut self.state);
             self.state.can_delete_surrounding = can_delete_surrounding;
             self.state.surrounding = SurroundingCursor::Selection;
-            self.state.text_before_caret = self.state.surrounding.to_text_before_caret();
             return;
         }
         self.state.can_delete_surrounding = can_delete_surrounding;
@@ -384,7 +381,6 @@ impl WebSession {
         } else {
             SurroundingCursor::Unavailable
         };
-        self.state.text_before_caret = self.state.surrounding.to_text_before_caret();
     }
 
     /// Clears armed auto-space state and cached cursor context without clearing

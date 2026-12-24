@@ -15,7 +15,7 @@ use taigi_desktop_core::settings::keys;
 use taigi_desktop_storage::SettingsFileStore;
 use taigi_linux_core::session::{
     begin_session, end_session, process_raw_key, set_capabilities, set_surrounding_text,
-    EngineState, SurroundingCursor, TextBeforeCaret,
+    EngineState, SurroundingCursor,
 };
 use taigi_linux_core::{Emit, LookupTableContent, Runtime};
 use taigi_linux_platform::key_translation::state;
@@ -409,10 +409,7 @@ fn a_reported_text_lets_the_swap_take_only_a_space() {
 
     // The commit outdated the last report, and none came after it.
     let mut session = armed();
-    assert_eq!(
-        session.state.text_before_caret,
-        TextBeforeCaret::Reported(None)
-    );
+    assert_eq!(session.state.surrounding, SurroundingCursor::Unavailable);
     assert_eq!(session.press(COMMA), [commit("，")]);
 
     let mut session = armed();
@@ -1145,10 +1142,6 @@ fn end_session_and_dropping_capability_clear_stale_surrounding_cursor() {
     // end_session clears stale surrounding so the next field does not see "我" or ",".
     end_session(&session.runtime, session.token, &mut session.state);
     assert_eq!(session.state.surrounding, SurroundingCursor::Unavailable);
-    assert_eq!(
-        session.state.text_before_caret,
-        TextBeforeCaret::Reported(None)
-    );
     session.token = session.runtime.allocate_token();
     begin_session(&session.runtime, &mut session.state);
     for ch in "gua2".chars() {
@@ -1173,7 +1166,6 @@ fn end_session_and_dropping_capability_clear_stale_surrounding_cursor() {
     );
     set_capabilities(&mut session.state, 0);
     assert_eq!(session.state.surrounding, SurroundingCursor::Unavailable);
-    assert_eq!(session.state.text_before_caret, TextBeforeCaret::Unreported);
 }
 
 #[test]
@@ -1193,10 +1185,7 @@ fn unhandled_pass_through_key_outdates_surrounding_cursor() {
     );
     assert_eq!(session.press_with(SPACE, 0), (false, Vec::new()));
     assert_eq!(session.state.surrounding, SurroundingCursor::Unavailable);
-    assert_eq!(
-        session.state.text_before_caret,
-        TextBeforeCaret::Reported(None)
-    );
+    assert_eq!(session.state.surrounding, SurroundingCursor::Unavailable);
     for ch in "gua2".chars() {
         session.press(ch as u32);
     }

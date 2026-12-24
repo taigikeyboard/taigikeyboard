@@ -15,8 +15,6 @@ import com.siansiansu.taigikeyboard.engine.proto.AutoSpaceArmKind
 internal class AutoSpaceHostTracker {
     var engineSpaceArmed: Boolean = false
         private set
-    var engineRomanSpaceArmed: Boolean = false
-        private set
     var engineBareHanjiArmed: Boolean = false
         private set
     var englishAutoSpaceArmed: Boolean = false
@@ -25,8 +23,6 @@ internal class AutoSpaceHostTracker {
         private set
 
     var wasEngineSpaceArmedAtEventStart: Boolean = false
-        private set
-    var wasEngineRomanSpaceArmedAtEventStart: Boolean = false
         private set
     var wasEnglishAutoSpaceArmedAtEventStart: Boolean = false
         private set
@@ -44,8 +40,6 @@ internal class AutoSpaceHostTracker {
     fun beginInputEvent() {
         wasEngineSpaceArmedAtEventStart = engineSpaceArmed
         engineSpaceArmed = false
-        wasEngineRomanSpaceArmedAtEventStart = engineRomanSpaceArmed
-        engineRomanSpaceArmed = false
         wasEnglishAutoSpaceArmedAtEventStart = englishAutoSpaceArmed
         englishAutoSpaceArmed = false
         didUpdateEngineAutoSpaceInEvent = false
@@ -53,7 +47,6 @@ internal class AutoSpaceHostTracker {
 
     fun retainAutoSpaceArm() {
         engineSpaceArmed = wasEngineSpaceArmedAtEventStart
-        engineRomanSpaceArmed = wasEngineRomanSpaceArmedAtEventStart
         englishAutoSpaceArmed = wasEnglishAutoSpaceArmedAtEventStart
         didUpdateEngineAutoSpaceInEvent = true
     }
@@ -67,28 +60,24 @@ internal class AutoSpaceHostTracker {
         when (nextArm) {
             AutoSpaceArmKind.AUTO_SPACE_ARM_ROMAN_SPACE -> {
                 engineSpaceArmed = true
-                engineRomanSpaceArmed = true
                 engineBareHanjiArmed = false
                 this.armedCaretOffset = armedCaretOffset
             }
 
             AutoSpaceArmKind.AUTO_SPACE_ARM_BRACKET_SPACE -> {
                 engineSpaceArmed = true
-                engineRomanSpaceArmed = false
                 engineBareHanjiArmed = false
                 this.armedCaretOffset = armedCaretOffset
             }
 
             AutoSpaceArmKind.AUTO_SPACE_ARM_BARE_HANJI -> {
                 engineSpaceArmed = false
-                engineRomanSpaceArmed = false
                 engineBareHanjiArmed = true
                 this.armedCaretOffset = armedCaretOffset
             }
 
             else -> {
                 engineSpaceArmed = false
-                engineRomanSpaceArmed = false
                 engineBareHanjiArmed = false
                 this.armedCaretOffset = null
             }
@@ -116,7 +105,6 @@ internal class AutoSpaceHostTracker {
 
     fun clearAll() {
         engineSpaceArmed = false
-        engineRomanSpaceArmed = false
         engineBareHanjiArmed = false
         englishAutoSpaceArmed = false
         isCompositionCaretArmed = false

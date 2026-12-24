@@ -206,12 +206,11 @@ final class ActionHandlerGestureAutoSpaceTests: XCTestCase {
     func testGestureSequence_joinerDoesNotReplaceBracketSpaceAfterComma() {
         typeWordAndReturn("gua")
         XCTAssertEqual(proxy.fullDocument, "gua ")
-        XCTAssertTrue(handler.engineRomanSpaceArmed)
+        XCTAssertTrue(handler.engineSpaceArmed)
 
         tap(.character(","))
         XCTAssertEqual(proxy.fullDocument, "gua, ")
         XCTAssertTrue(handler.engineSpaceArmed)
-        XCTAssertFalse(handler.engineRomanSpaceArmed)
 
         tap(.character("·"))
         XCTAssertEqual(proxy.fullDocument, "gua, ·", "joiner must not replace BracketSpace after half-width punctuation")
