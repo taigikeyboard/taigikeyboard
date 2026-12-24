@@ -290,6 +290,9 @@ class SmartbarManager(
 
     internal fun gridSuggestions() = currentSuggestions
 
+    /** The candidate the strip highlights: the one a GoodTaigi Enter commits. */
+    internal val gridChoice get() = (_candidateStripState.value.mode as? CandidateMode.Taigi)?.selected ?: 0
+
     internal fun highlightGridChoice(index: Int) {
         if (index in currentSuggestions.indices) pushCandidateState(CandidateMode.Taigi(currentSuggestions, index))
     }
