@@ -4,7 +4,7 @@
 # so two submissions never touch one file.
 #
 # Usage: build_index.py OUTPUT.json — one entry per layout, newest submission first:
-#   number, title, description (paragraphs), appName, contributor (GitHub login), submitted (the day in
+#   number, title, description (paragraphs), appName, contributor (GitHub login), contributorId (its numeric id), submitted (the day in
 #   Taiwan, YYYY-MM-DD), code (share code), layout (the record the code holds, as submitted). Every
 #   string in an entry, `layout` included, is untrusted contributor text: a page shows it as text
 #   (textContent), never as HTML. `<` is written as \u003c, so the JSON stays inert even inline in a

@@ -138,7 +138,9 @@ def submission_date(created_at: str) -> str:
     return datetime.fromisoformat(created_at).astimezone(TAIWAN).date().isoformat()
 
 
-def record_text(number: int, login: str, submitted: str, name: str, description: str, code: str, app_name: str) -> str:
+def record_text(
+    number: int, login: str, account: int, submitted: str, name: str, description: str, code: str, app_name: str
+) -> str:
     # Each description line is its own paragraph, as the contributor wrote it.
     paragraphs = "\n\n".join(escape_markdown(line.strip()) for line in description.split("\n") if line.strip())
     return (
@@ -146,7 +148,10 @@ def record_text(number: int, login: str, submitted: str, name: str, description:
         f"{paragraphs}\n\n"
         # Import keeps the name inside the code, which may differ from the submitted title.
         f"Name in the app: {escape_markdown(app_name)}\n\n"
-        f"Contributor: [@{login}](https://github.com/{login}) · [Issue #{number}]({REPO_URL}/issues/{number})\n\n"
+        # The numeric id stays the contributor's when the login changes hands: the website lets that account
+        # alone edit and delete the layout there.
+        f"Contributor: [@{login}](https://github.com/{login}) (GitHub ID {account}) · "
+        f"[Issue #{number}]({REPO_URL}/issues/{number})\n\n"
         f"Submitted: {submitted}\n\n"
         f"```text\n{code}\n```\n"
     )
@@ -157,7 +162,7 @@ RECORD_RE = re.compile(
     r"# (?P<title>[^\n]*)\n\n"
     r"(?P<description>.+?)\n\n"
     r"Name in the app: (?P<app_name>[^\n]*)\n\n"
-    rf"Contributor: \[@(?P<login>{LOGIN_RE.pattern})\]\(https://github\.com/(?P=login)\) · "
+    rf"Contributor: \[@(?P<login>{LOGIN_RE.pattern})\]\(https://github\.com/(?P=login)\) \(GitHub ID (?P<account>[1-9]\d*)\) · "
     rf"\[Issue #(?P<number>\d+)\]\({re.escape(REPO_URL)}/issues/(?P=number)\)\n\n"
     r"Submitted: (?P<submitted>\d{4}-\d{2}-\d{2})\n\n"
     r"```text\n(?P<code>[^\n]*)\n```\n",
@@ -190,13 +195,14 @@ def read_record(text: str) -> dict:
         "description": [unescape_markdown(paragraph) for paragraph in match["description"].split("\n\n")],
         "appName": unescape_markdown(match["app_name"]),
         "contributor": match["login"],
+        "contributorId": int(match["account"]),
         "submitted": match["submitted"],
         "code": code,
         "layout": layout,
     }
 
 
-def apply(repo_root: Path, number: int, login: str, created_at: str, body: str) -> dict:
+def apply(repo_root: Path, number: int, login: str, account: int, created_at: str, body: str) -> dict:
     sections = parse_body(body)
     if sections is None:
         return {"status": "skip"}
@@ -216,7 +222,7 @@ def apply(repo_root: Path, number: int, login: str, created_at: str, body: str) 
 
     path = RECORDS / f"{number}.md"
     (repo_root / path).write_text(
-        record_text(number, login, submission_date(created_at), name, description, code, app_name), encoding="utf-8"
+        record_text(number, login, account, submission_date(created_at), name, description, code, app_name), encoding="utf-8"
     )
     return {"status": "ok", "path": path.as_posix()}
 
@@ -226,7 +232,12 @@ def main() -> int:
     issue = event["issue"]
     try:
         outputs = apply(
-            REPO_ROOT, int(issue["number"]), str(issue["user"]["login"]), str(issue["created_at"]), issue.get("body") or ""
+            REPO_ROOT,
+            int(issue["number"]),
+            str(issue["user"]["login"]),
+            int(issue["user"]["id"]),
+            str(issue["created_at"]),
+            issue.get("body") or "",
         )
     except SubmissionError as exc:
         print(f"layout submission rejected: {exc}", file=sys.stderr)
