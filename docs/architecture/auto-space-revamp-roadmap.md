@@ -2,7 +2,7 @@
 
 > **Type**: Design record + roadmap
 > **Keywords**: `auto-space`, `han-lo spacing`, `hanLoAutoSpaceEnabled`, `hanLoInWordHyphenEnabled`, `autoSpaceEnabled`, `host cursor context`, `provenance`, `composing`, `syllable separator`, `ChromeOS`
-> **Status**: Planned (issue #1416) — decisions D1–D14 settled 2026-12-22; Phase 0 (#1425, roadmap) ready for review before Phase 1. Base: `main` (`ddbdf69cde2e`).
+> **Status**: Complete (issue #1416) — decisions D1–D14 settled 2026-12-22; Phases 0–4 merged, follow-ups #1509–#1511 and Phase 5 cleanup (#1430) completed in #1512–#1515. Base: `main` (`ddbdf69cde2e`).
 > **Siblings**: `behavioral-invariants.md` (§23, §49), `bracket-annotation-roadmap.md`, `composing-state-boundary.md`, `../engine/composing.md`, `../engine/rust-core-proto.md`.
 
 ---
@@ -115,6 +115,7 @@ enum HostContextAvailability {
   HOST_CONTEXT_UNSPECIFIED = 0;
   HOST_CONTEXT_AVAILABLE = 1;
   HOST_CONTEXT_UNAVAILABLE = 2;
+  HOST_CONTEXT_SELECTION = 3;
 }
 
 message HostCursorContext {
@@ -152,7 +153,8 @@ message IdleAutoSpaceResolution {
   - `AutoSpaceArmKind next_arm = 10;`
 - `ComposingResponse` (highest existing = `6` `commit`):
   - `optional IdleAutoSpaceResolution idle_auto_space = 7;`
-- **Deprecation**: `ConfirmCompositionThenInsert` legacy tags `3` (`auto_space_enabled`) and `4` (`candidate_spacing_enabled`) remain as compatibility fallbacks during Phases 1–4 and are retired (`reserved`) in Phase 5 once every caller populates `AppConfig` tags `23–25`.
+- **Retired**: `ConfirmCompositionThenInsert` legacy tags `3` (`auto_space_enabled`) and `4` (`candidate_spacing_enabled`) are retired (`reserved`) in Phase 5 (#1430) now that every caller populates `AppConfig` tags `23–25` and supplies `HostCursorContext`.
+- **Follow-ups (#1509–#1511)**: `HOST_CONTEXT_SELECTION = 3` suppresses swallows and `BareHanji` prepend on active selections; composing `Space` yields `AutoSpaceArmNone` (never deletes user-typed space); `CommitPreeditThenInsertExternal` honors `host_cursor`; idle khinsiann `·` joiner runs in `engine/composing` `resolve_idle_key`; `TextBeforeCaret`, dead `policies::auto_space::is_gate_active`, and unused mobile `engineRomanSpaceArmed` shadows are removed.
 
 ### Unified decision flow
 
@@ -218,7 +220,7 @@ Every platform supplies `HostCursorContext` from its native API, stores only OS-
 
 | Platform | Key adapter files | Host context & adapter contract | Known residuals / edge cases |
 |---|---|---|---|
-| `desktop-core` | `desktop/crates/taigi-desktop-core/src/policies/auto_space.rs`, `session/executor.rs`, `session/state.rs`, `session/key.rs`, `session/global.rs`, `composing/intent_executor.rs`, `composing/manager.rs` | Replace verdict logic in `policies/auto_space.rs` with engine-returned `CommitResolution` / `IdleAutoSpaceResolution`; keep only thin surface-action dispatch and settings projection. | Transitional `ConfirmCompositionThenInsert` fallback fields `3`/`4` remain until Phase 5. |
+| `desktop-core` | `desktop/crates/taigi-desktop-core/src/policies/auto_space.rs`, `session/executor.rs`, `session/state.rs`, `session/key.rs`, `session/global.rs`, `composing/intent_executor.rs`, `composing/manager.rs` | Replace verdict logic in `policies/auto_space.rs` with engine-returned `CommitResolution` / `IdleAutoSpaceResolution`; keep only thin surface-action dispatch and settings projection. | Transitional `ConfirmCompositionThenInsert` fallback fields `3`/`4` retired in Phase 5 (#1515). |
 | macOS | `macos/Sources/TaigiInputMethodCore/Controller/TaigiInputController+AutoSpace.swift`, `TaigiInputController+SymbolPicker.swift`, `TaigiInputController.swift`, `Composing/ComposingBackend.swift`, `macos/crates/taigi-macos-ffi/src/session.rs` | Track computed `armedAutoSpaceCaret = writeStart + writtenUTF16` (avoids Chromium/Electron lagged `selectedRange()`). Probe 1 char before/after via `attributedSubstring(forProposedRange:)`; `NSNotFound` or `nil` maps to `HOST_CONTEXT_UNAVAILABLE`. | Fast keypress before Chromium/Electron renderer catches up declines swap/swallow. Symbol picker uses a 1-space marked placeholder cleared before `insertSymbol` (must stay outside auto-space arming). |
 | Windows (TSF) | `windows/crates/taigi-windows-tsf/src/composition.rs`, `session/surface.rs`, `session/mod.rs` | Anchor with `ITfRange` (`TF_GRAVITY_BACKWARD`). Probe 1 char backward and forward via range shifts. | No selection, `ShiftStart(-1)` region boundary, `TF_E_SYNCHRONOUS`, or `TS_SD_READONLY` maps to `HOST_CONTEXT_UNAVAILABLE` and fails safe without swallowing. |
 | Linux (IBus + Fcitx5) | `linux/fcitx5/src/engine.cpp`, `linux/crates/taigikeyboard-ibus/src/engine.rs`, `linux/crates/taigi-linux-core/src/session.rs` | Read surrounding text when `CAP_SURROUNDING_TEXT` is present; send `HOST_CONTEXT_UNAVAILABLE` otherwise so `BareHanji` fallback enables non-destructive `Hanji\|→Roman` prepend while destructive swaps/swallows decline. Preserve `coalesce_commits` on GNOME Wayland + IBus. | Terminals lack `CAP_SURROUNDING_TEXT` (no punctuation swap or leading-`'-'` swallow; `SwallowOnly` idle Space residual if a terminal mutates its buffer asynchronously). Post-write `outdate()` means non-GTK clients that omit post-commit `SetSurroundingText` refuse swap/swallow. |
@@ -262,7 +264,7 @@ Update existing `autoSpace*` strings to clarify Romanization scope, and add the 
 | **2 — Desktop core + macOS / Windows / Linux (#1427)** | `taigi-desktop-core` settings/keys/bridge/session migration to engine verdicts, `i18n/settings.json` (`make i18n`; scope new `hanLo*` keys to `["macos", "windows", "linux"]` first — widening `"web"` in Phase 3 and `"ios"`/`"android"` in Phase 4 because `web/tests/chromeos-options.test.mjs` asserts every `web`-scoped caption exists in `web/src/index.html`), desktop host Settings 3-row cascade, macOS/Windows/Linux 1-char look-behind & look-ahead `HostCursorContext` adapters, temporary compat shim in `web/crates/taigi-web/src/session.rs` until Phase 3 so `make web-check` stays green, E2E scenarios in `e2e/scenarios/` (beside `s853-mixed-han-lo-auto-space.json`, `s866-swap-after-auto-space.json`). macOS (`taigi-macos-ffi`, High risk) can be peeled into a separate PR if Phase 2 grows too large. | `make protos`, `make build` / `make macos-libs` | `make desktop-check`, `make macos-rust-check`, `make -C macos test`, `make windows-check`, `make linux-check`, `make web-check`, Linux E2E scenarios |
 | **3 — Web, Browser Extension & ChromeOS (#1429)** | `taigi-web` wiring (replacing Phase 2 shim), `web/src/settings.js` + `web/chromeos/options-form.mjs` 3-switch cascade UI, widen `i18n/settings.json` `hanLo*` keys to `"web"` + update caption tests, DOM/field look-behind & look-ahead `HostCursorContext`, ChromeOS `chrome.input.ime.onSurroundingTextChanged` (D12) | `make build` (if engine changed) | `make web-check`, `make web-e2e` |
 | **4 — iOS & Android (#1428)** | Settings persistence, host Settings 3 rows + mobile quick overlay 2 rows, widen `i18n/settings.json` `hanLo*` keys to `"ios"`/`"android"`, `HostCursorContext` look-behind & look-ahead (incl. Compose `RecordingInputConnection` pre-mutation read), touch-caret disarm tightening (`onUpdateSelection` / `textDidChange`), mobile English mode (D13), preserve D14 mid-composition punctuation | `make ios-libs`, `make android-libs` | iOS `xcodebuild -project ios/TaigiKeyboard.xcodeproj -scheme TaigiKeyboardTests -destination 'platform=iOS Simulator,name=<device>' test`, Android `android/gradlew -p android :app:testDebugUnitTest` |
-| **5 — Cleanup, proto retirement & invariants (#1430)** | Retire `ConfirmCompositionThenInsert` tags `3` & `4` (`reserved`), remove temporary compatibility branches across desktop/mobile/web, update `docs/architecture/behavioral-invariants.md` §23, `docs/architecture/composing-state-boundary.md`, and `docs/engine/rust-core-proto.md` | `make protos` then `make build` | Full `make test`, `make lint`, and per-platform checks |
+| **5 — Cleanup, proto retirement & invariants (#1430)** | Retire `ConfirmCompositionThenInsert` tags `3` & `4` (`reserved`), remove temporary `host_cursor: None` fallbacks, remove `TextBeforeCaret`, dead `policies::auto_space::is_gate_active`, and unused mobile `engineRomanSpaceArmed` shadows, update `docs/architecture/behavioral-invariants.md` §23, `docs/architecture/composing-state-boundary.md`, and `docs/engine/rust-core-proto.md` (after #1509–#1511 follow-ups) | `make protos` then `make build` | Full `make test`, `make lint`, and per-platform checks |
 
 ## Best practices alignment
 
