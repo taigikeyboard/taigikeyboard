@@ -28,10 +28,14 @@ fun interface ComposingDelegate {
      * Executes [ComposingTransition.Effect.UpdatePreedit] and returns the
      * UTF-16 caret offset actually applied on the host (equal to
      * `effect.display.length` when the host skipped `setSelection`).
+     * [previousDisplay] / [previousCaretUtf16] are the preedit this one
+     * replaces, still on the host.
      */
     fun updatePreedit(
         effect: ComposingTransition.Effect.UpdatePreedit,
         ic: InputConnection,
+        previousDisplay: String,
+        previousCaretUtf16: Int,
     ): Int {
         execute(effect, ic)
         return effect.caret.coerceIn(0, effect.display.length)
@@ -88,25 +92,18 @@ object DefaultComposingDelegate : ComposingDelegate {
     override fun updatePreedit(
         effect: ComposingTransition.Effect.UpdatePreedit,
         ic: InputConnection,
+        previousDisplay: String,
+        previousCaretUtf16: Int,
     ): Int {
+        val isCaretInside = effect.caret in 0 until effect.display.length
+        // Read BEFORE the write: inside a batch edit Compose's RecordingInputConnection answers
+        // with the text from before it. Not found → the cursor stays where the write leaves it.
+        val start = if (isCaretInside) hostPreeditStart(ic, previousDisplay, previousCaretUtf16) else null
         ic.setComposingText(effect.display, 1)
-        if (effect.caret in 0 until effect.display.length) {
-            // Do not move a different selection on a host returning a stale snapshot.
-            val snapshot = ic.getExtractedText(android.view.inputmethod.ExtractedTextRequest(), 0) ?: return effect.display.length
-            val end = snapshot.selectionEnd
-            val start = end - effect.display.length
-            val text = snapshot.text ?: return effect.display.length
-            if (snapshot.selectionStart == end &&
-                start >= 0 &&
-                end <= text.length &&
-                text.subSequence(start, end).toString() == effect.display
-            ) {
-                val position = snapshot.startOffset + start + effect.caret
-                ic.setSelection(position, position)
-                return effect.caret
-            }
-        }
-        return effect.display.length
+        if (start == null) return effect.display.length
+        val position = start + effect.caret
+        ic.setSelection(position, position)
+        return effect.caret
     }
 
     override fun execute(
@@ -115,7 +112,7 @@ object DefaultComposingDelegate : ComposingDelegate {
     ) {
         when (effect) {
             is ComposingTransition.Effect.UpdatePreedit -> {
-                updatePreedit(effect, ic)
+                ic.setComposingText(effect.display, 1)
             }
 
             ComposingTransition.Effect.ClearPreeditWithoutCommit -> {

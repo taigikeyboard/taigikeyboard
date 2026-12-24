@@ -1,5 +1,7 @@
 package com.siansiansu.taigikeyboard.ime.text.composing
 
+import android.view.inputmethod.ExtractedText
+import android.view.inputmethod.ExtractedTextRequest
 import android.view.inputmethod.InputConnection
 import com.siansiansu.taigikeyboard.engine.HostCursorContext
 import com.siansiansu.taigikeyboard.engine.RustEngineBridge
@@ -62,6 +64,42 @@ internal fun probeHostCursorContext(
         canDeleteSurrounding = true,
     )
 }
+
+/**
+ * Absolute `[start, end)` of [display] on the host when its collapsed cursor sits [caretUtf16]
+ * into that text; `null` when the read fails, the selection is not collapsed, or the text around
+ * the cursor differs.
+ */
+internal fun hostPreeditRegion(
+    ic: InputConnection?,
+    display: String,
+    caretUtf16: Int,
+): Pair<Int, Int>? {
+    val snapshot = collapsedSnapshot(ic) ?: return null
+    val start = snapshot.selectionEnd - caretUtf16
+    if (start < 0 || !snapshot.text.startsWith(display, start)) return null
+    return (snapshot.startOffset + start) to (snapshot.startOffset + start + display.length)
+}
+
+/**
+ * Absolute start of [display] on the host, to place a caret inside it. As [hostPreeditRegion], but
+ * a tap inside the preedit may have moved the cursor off [caretUtf16]: then the only occurrence
+ * around the cursor counts, and `null` when there are several.
+ */
+internal fun hostPreeditStart(
+    ic: InputConnection,
+    display: String,
+    caretUtf16: Int,
+): Int? {
+    val snapshot = collapsedSnapshot(ic) ?: return null
+    val cursor = snapshot.selectionEnd
+    val starts = (maxOf(0, cursor - display.length)..cursor).filter { snapshot.text.startsWith(display, it) }
+    val start = starts.find { it == cursor - caretUtf16 } ?: starts.singleOrNull() ?: return null
+    return snapshot.startOffset + start
+}
+
+/** One [InputConnection.getExtractedText] read, or `null` without text or with a selection. */
+private fun collapsedSnapshot(ic: InputConnection?): ExtractedText? = ic?.getExtractedText(ExtractedTextRequest(), 0)?.takeIf { it.text != null && it.selectionStart == it.selectionEnd }
 
 /** Last grapheme cluster in [text], or `""` when empty. */
 internal fun lastCluster(text: String): String {

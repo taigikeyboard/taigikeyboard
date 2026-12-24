@@ -67,24 +67,71 @@ class ComposingManagerHostReconciliationTest {
     }
 
     @Test
-    fun gridCaret_movesInMatchingPreeditOnly() {
-        val effect = Effect.UpdatePreedit("tai", 1)
+    fun interiorCaret_isPlacedInMatchingPreeditOnly() {
+        // trace: "xtai" from document offset 100, preedit "tai" at [101,104), caret after "t" → 102.
+        val manager = composing("tai")
         val host = FakeHost("xtai", startOffset = 100)
-        DefaultComposingDelegate.execute(effect, host.ic)
+        manager.applyTransition(preedit("tai", caret = 1), host.ic)
         assertEquals(listOf(102 to 102), host.selections)
+        assertEquals(1, manager.composingCaretUtf16)
         for (stale in listOf(FakeHost("x"), FakeHost("xtai", selectionStart = 0), FakeHost(null))) {
-            DefaultComposingDelegate.execute(effect, stale.ic)
+            val other = composing("tai")
+            other.applyTransition(preedit("tai", caret = 1), stale.ic)
             assertTrue(stale.selections.isEmpty())
+            assertEquals(3, other.composingCaretUtf16)
         }
     }
 
-    private fun preedit(display: String) =
-        ComposingTransition(
-            rawInput = display,
-            displayText = display,
-            effects = listOf(Effect.UpdatePreedit(display)),
-            isComposing = true,
-        )
+    @Test
+    fun interiorCaret_survivesTypingOnHostThatDefersBatchedWrites() {
+        // trace: "x|tai", the key types "i" at the caret. Inside a batch edit Compose still answers with
+        // the text from before the write, so the host reads "xtai" with the cursor at 1 → preedit
+        // starts at 1, caret after "i" → 2.
+        val manager = composing("tai")
+        manager.applyTransition(preedit("tai", caret = 0), FakeHost("xtai").ic)
+        val host = FakeHost("xtai", cursor = 1)
+        manager.applyTransition(preedit("itai", caret = 1), host.ic)
+        assertEquals(listOf(2 to 2), host.selections)
+        assertEquals(1, manager.composingCaretUtf16)
+    }
+
+    @Test
+    fun interiorCaret_isPlacedAfterTapInsidePreedit() {
+        // trace: "xtai|", then a tap after "t" → host cursor 2, which the IME is not told in terms of
+        // its preedit. The only "tai" around the cursor starts at 1, so caret 2 → 3.
+        val manager = composing("tai")
+        val host = FakeHost("xtai", cursor = 2)
+        manager.applyTransition(preedit("tai", caret = 2), host.ic)
+        assertEquals(listOf(3 to 3), host.selections)
+        // trace: "aa" around cursor 2 of "aaa" with the IME's caret at 0 → "aaa"[2,4) does not fit, and
+        // both [0,2) and [1,3) do → ambiguous, the cursor is left alone.
+        val repeated = composing("aa")
+        repeated.applyTransition(preedit("aa", caret = 0), FakeHost("aa").ic)
+        val ambiguous = FakeHost("aaa", cursor = 2)
+        repeated.applyTransition(preedit("aa", caret = 1), ambiguous.ic)
+        assertTrue(ambiguous.selections.isEmpty())
+    }
+
+    @Test
+    fun reconcile_interiorCaret_keepsStateAndReassertsWholeSpan() {
+        // trace: "x|tai" with the IME's caret at 0 → the preedit is still [1,4).
+        val manager = composing("tai")
+        manager.applyTransition(preedit("tai", caret = 0), FakeHost("xtai").ic)
+        val host = FakeHost("xtai", cursor = 1)
+        manager.reconcileWithHost(host.ic)
+        assertTrue(manager.isComposing())
+        assertEquals(listOf(1 to 4), host.regions)
+    }
+
+    private fun preedit(
+        display: String,
+        caret: Int = display.length,
+    ) = ComposingTransition(
+        rawInput = display,
+        displayText = display,
+        effects = listOf(Effect.UpdatePreedit(display, caret)),
+        isComposing = true,
+    )
 
     /** Puts a fresh manager into composing state with [display] written to a matching host. */
     private fun composing(
