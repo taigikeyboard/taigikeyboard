@@ -30,7 +30,29 @@ pub(super) fn label(s: &Stroke, v: &str) -> String {
     if v == "--" && s.mode == "poj" && s.poj_dot {
         return "·".into();
     }
+    if s.mode == "tps" {
+        return match v {
+            "--" => crate::tps::TPS_NEUTRAL_MARK.into(),
+            // The mark over a coda, as the preedit shows it; a bare dot is the neutral tone.
+            "8" => "◌\u{307}".into(),
+            // Tones 1 and 4 have no mark.
+            "2" | "3" | "5" | "6" | "7" | "9" => encode(s, v),
+            _ => v.into(),
+        };
+    }
     v.into()
+}
+
+/// What the bubble shows for a TPS syllable that ends in a tone-wheel pick, in the marks of [`label`].
+/// `encode` spells the same text as it is typed.
+pub(super) fn toned(s: &Stroke, t: &str) -> String {
+    if let Some(head) = t.strip_suffix("--") {
+        return format!("{}{}", encode(s, head), crate::tps::TPS_NEUTRAL_MARK);
+    }
+    if let Some(head) = t.strip_suffix('8') {
+        return format!("{}\u{307}", encode(s, head));
+    }
+    encode(s, t)
 }
 
 pub(super) fn display(out: &mut Output, s: &Stroke, key: i32, row: Row<'_>, slot: usize) {

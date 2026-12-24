@@ -31,6 +31,7 @@ A GoodTaigi custom layout is the grid with its keys rearranged and its own flick
 - On the Taigi page the key faces, the wheel and the bubble follow Shift: one Shift raises the first letter (`Tsh`), Caps Lock all of them. Finals stay lowercase under one Shift, which the letter before them has spent. Literal text, such as the shortcut wheel's ` sī`, keeps its case. The engine cases what it shows (`letter_case`, and `force_lowercase_nasal_marker` for ⁿ, §53); the host cases what it types. The English page always shows capitals ([`good-taigi-flick-pages.md`](good-taigi-flick-pages.md) § Behaviour).
 - Holding Delete deletes again and again, at the pace of the other layouts on each platform. Each step undoes one group while there are any, then one character.
 - On iOS, holding the emoji key for half a second commits the composition and switches to the next keyboard. The globe in the toolbar stays the visible way to switch. Android has no such hold.
+- Under TPS the tone key and the tone wheel show tone marks, as on the web version: `◌̇` for tone 8, `˙` for the neutral tone, and the numbers 1 and 4, which have no mark. TL and POJ show the numbers, and so do the layout editor's tray and slots in every script.
 - Punctuation takes the width the other layouts use (`isFullWidthPunctuation`): it follows 漢 / lô, is always full under TPS and always half under Romanization Only.
 - The existing candidate pipeline owns lookup, spelling display, sources and ranking. No extra dictionary, fuzzy ranking, training corpus or network service ships with this keyboard.
 

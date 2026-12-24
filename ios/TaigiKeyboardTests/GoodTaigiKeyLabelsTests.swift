@@ -50,6 +50,21 @@ final class GoodTaigiKeyLabelsTests: XCTestCase {
         XCTAssertEqual(GoodTaigiKeyLabels.stackingSides(["1", "ㆡ/ㆢ", "", "", "", "/", "", "", ""]), ["1", "ㆡ\nㆢ", "", "", "", "/", "", "", ""])
     }
 
+    func testFontType_everyToneMarkHasAWidthInEveryKeyFont() throws {
+        XCTAssertNotNil(UIFont(name: KeyboardFonts.openHuninnFontName, size: 20), "the bundled font is not registered")
+        var request = Taigi_Engine_GoodTaigiStroke()
+        request.key = -1
+        request.mode = InputMode.tps.rawValue
+        let labels = try XCTUnwrap(RustEngineBridge.goodTaigi(request)).labels
+        for fontType in FontType.allCases {
+            for label in labels[16 * 9 ..< 17 * 9] {
+                let font = KeyboardFonts.uiFont(for: GoodTaigiKeyLabels.fontType(for: label, in: fontType), size: 12)
+                XCTAssertGreaterThan((label as NSString).size(withAttributes: [.font: font]).width, 0, "\(label) in \(fontType)")
+            }
+        }
+        XCTAssertEqual(GoodTaigiKeyLabels.fontType(for: "ㄅ", in: .openHuninn), .openHuninn)
+    }
+
     func testPlace_fontScale_resizesALabelWithRoomToSpare() {
         let labels = ["a"] + Array(repeating: "", count: 8)
         let sizes = [0.85, 1, 1.15].map { scale in
