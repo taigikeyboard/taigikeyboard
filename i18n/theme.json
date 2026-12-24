@@ -181,6 +181,21 @@
       "scope": { "platforms": ["android", "ios"], "surfaces": ["host"] },
       "values": { "hanji": "滑台語選字色水", "tailo": "Kut Tâi-gí suán-jī sik-tsuí", "poj": "Kut Tâi-gí soán-jī sek-chúi", "en": "GoodTaigi Highlight", "ja": "GoodTaigi の選択色" }
     },
+    "wheelCircle": {
+      "comment": "Theme editor choice under the Hint wheel label (layout.gridWheel), the look of the GoodTaigi wheel: a disc whose picked letter has a small circle behind it.",
+      "scope": { "platforms": ["android", "ios"], "surfaces": ["host"] },
+      "values": { "hanji": "圓形", "tailo": "Înn-hîng", "poj": "Îⁿ-hêng", "en": "Circle", "ja": "円形" }
+    },
+    "wheelSector": {
+      "comment": "Theme editor choice under the Hint wheel label (layout.gridWheel), the look of the GoodTaigi wheel: a disc cut in eight slices, the picked slice filled.",
+      "scope": { "platforms": ["android", "ios"], "surfaces": ["host"] },
+      "values": { "hanji": "扇形", "tailo": "Sìnn-hîng", "poj": "Sìⁿ-hêng", "en": "Slices", "ja": "扇形" }
+    },
+    "wheelBeads": {
+      "comment": "Theme editor choice under the Hint wheel label (layout.gridWheel), the look of the GoodTaigi wheel: one small disc per letter and no disc behind them.",
+      "scope": { "platforms": ["android", "ios"], "surfaces": ["host"] },
+      "values": { "hanji": "圓粒", "tailo": "Înn-lia̍p", "poj": "Îⁿ-lia̍p", "en": "Beads", "ja": "ビーズ" }
+    },
     "keyHeight": {
       "comment": "Theme editor slider label: keyboard height scale.",
       "scope": { "platforms": ["android", "ios"], "surfaces": ["host"] },

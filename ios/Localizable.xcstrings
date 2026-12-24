@@ -5959,6 +5959,60 @@
         }
       }
     },
+    "i18n_theme_wheelBeads": {
+      "comment": "Theme editor choice under the Hint wheel label (layout.gridWheel), the look of the GoodTaigi wheel: one small disc per letter and no disc behind them.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Beads"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ビーズ"
+          }
+        }
+      }
+    },
+    "i18n_theme_wheelCircle": {
+      "comment": "Theme editor choice under the Hint wheel label (layout.gridWheel), the look of the GoodTaigi wheel: a disc whose picked letter has a small circle behind it.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Circle"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "円形"
+          }
+        }
+      }
+    },
+    "i18n_theme_wheelSector": {
+      "comment": "Theme editor choice under the Hint wheel label (layout.gridWheel), the look of the GoodTaigi wheel: a disc cut in eight slices, the picked slice filled.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Slices"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "扇形"
+          }
+        }
+      }
+    },
     "i18n_web_communityDictionary": {
       "comment": "Web sidebar and mobile Home Other Resources link to the community dictionary site (taigikeyboard.tw/community-dictionary/); the hanji value is that site's own name.",
       "extractionState": "manual",

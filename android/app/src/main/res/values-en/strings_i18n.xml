@@ -321,6 +321,9 @@
     <string name="i18n_theme_colorCandidateText">Candidate Text</string>
     <string name="i18n_theme_colorCandidateHighlight">Candidate Highlight</string>
     <string name="i18n_theme_colorGoodTaigiHighlight">GoodTaigi Highlight</string>
+    <string name="i18n_theme_wheelCircle">Circle</string>
+    <string name="i18n_theme_wheelSector">Slices</string>
+    <string name="i18n_theme_wheelBeads">Beads</string>
     <string name="i18n_theme_keyHeight">Keyboard Height</string>
     <string name="i18n_theme_keyFontSize">Key Font Size</string>
     <string name="i18n_theme_candidateTextSize">Candidate Text Size</string>

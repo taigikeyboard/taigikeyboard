@@ -52,7 +52,11 @@ import com.siansiansu.taigikeyboard.ime.text.key.KeyCode
 import com.siansiansu.taigikeyboard.ime.text.key.KeyData
 import com.siansiansu.taigikeyboard.ime.text.keyboard.GoodTaigiTouchTracker.Phase
 import com.siansiansu.taigikeyboard.ime.text.layout.GoodTaigiArrangement
+import com.siansiansu.taigikeyboard.ime.theme.GoodTaigiWheelStyle
 import com.siansiansu.taigikeyboard.ime.theme.getColorFromAttr
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
 
 /** The GoodTaigi page that takes the place of the key rows, null while they stay; [config] is the stored preference. */
 internal fun goodTaigiPage(
@@ -232,7 +236,7 @@ private fun GestureOverlay(
         }
     }
     if (!session.choosing && !session.tracking && session.showsPreview && session.preview.isNotEmpty()) {
-        FlickWheel(session, showsWheel, cell, paint, panelColor, textColor, ringColor.takeIf { palette != null }, highlightColor, highlightTextColor)
+        FlickWheel(session, showsWheel, appearance.goodTaigiWheelStyle, cell, paint, panelColor, textColor, ringColor.takeIf { palette != null }, highlightColor, highlightTextColor)
     }
 }
 
@@ -244,6 +248,7 @@ private fun GestureOverlay(
 private fun FlickWheel(
     session: GridGesture,
     showsWheel: Boolean,
+    style: GoodTaigiWheelStyle,
     cell: Size,
     paint: Paint,
     panelColor: Int,
@@ -283,19 +288,41 @@ private fun FlickWheel(
             ) = paint.drawLabel(canvas, label, Offset(x, y), fontSize, maxWidth, color)
 
             if (isWheel) {
-                if (ringColor != null) {
-                    paint.color = ringColor
-                    canvas.drawCircle(half, half, half, paint)
+                fun disc(
+                    x: Float,
+                    y: Float,
+                    discRadius: Float,
+                ) {
+                    if (ringColor != null) {
+                        paint.color = ringColor
+                        canvas.drawCircle(x, y, discRadius + ring, paint)
+                    }
+                    paint.color = panelColor
+                    canvas.drawCircle(x, y, discRadius, paint)
                 }
-                paint.color = panelColor
-                canvas.drawCircle(half, half, radius, paint)
+
+                if (style != GoodTaigiWheelStyle.BEADS) disc(half, half, radius)
+                if (style == GoodTaigiWheelStyle.SECTOR) {
+                    if (session.picked in 1..8) {
+                        paint.color = highlightColor
+                        canvas.drawArc(half - radius, half - radius, half + radius, half + radius, (session.picked - 1) * 45 - 22.5f, 45f, true, paint)
+                    }
+                    paint.color = textColor
+                    paint.alpha = 38
+                    paint.strokeWidth = ring
+                    for (j in 0..7) {
+                        val angle = (j + .5f) * PI.toFloat() / 4
+                        canvas.drawLine(half, half, half + radius * cos(angle), half + radius * sin(angle), paint)
+                    }
+                }
                 for (j in 1..8) {
                     val label = session.labels.getOrElse(j) { "" }.trim()
                     val distance = if (j % 2 == 0) .52f else .74f
                     val cx = half + radius * dx[j] * distance
                     val cy = half + radius * dy[j] * distance
                     val isPicked = j == session.picked
-                    if (isPicked) {
+                    if (style == GoodTaigiWheelStyle.BEADS && label.isNotEmpty()) disc(cx, cy, radius * .23f)
+                    if (isPicked && style != GoodTaigiWheelStyle.SECTOR) {
                         paint.color = highlightColor
                         canvas.drawCircle(cx, cy, radius * .23f, paint)
                     }

@@ -153,6 +153,7 @@ final class UserThemeStoreTests: XCTestCase {
         appearance.keyCornerRadius = 12
         appearance.keyBorderWidth = 1.5
         appearance.keyShadowIntensity = 0.4
+        appearance.goodTaigiWheelStyle = .beads
         let theme = UserTheme(
             id: UUID(),
             name: "Full",
@@ -210,5 +211,15 @@ final class UserThemeStoreTests: XCTestCase {
         XCTAssertEqual(appearance.candidateTextSizeScale, ThemeAppearance.default.candidateTextSizeScale)
         XCTAssertEqual(appearance.keyCornerRadius, ThemeAppearance.default.keyCornerRadius)
         XCTAssertEqual(appearance.keyBorderWidth, ThemeAppearance.default.keyBorderWidth)
+        XCTAssertEqual(appearance.goodTaigiWheelStyle, .circle)
+    }
+
+    /// A look from a newer build must not cost the user the theme (or the whole file of themes).
+    func testThemeAppearance_unknownWheelStyle_fallsBackToCircle() throws {
+        let json = Data(#"{ "colors": {}, "keyCornerRadius": 9, "goodTaigiWheelStyle": "glass" }"#.utf8)
+        let appearance = try JSONDecoder().decode(ThemeAppearance.self, from: json)
+
+        XCTAssertEqual(appearance.goodTaigiWheelStyle, .circle)
+        XCTAssertEqual(appearance.keyCornerRadius, 9)
     }
 }

@@ -21,6 +21,7 @@ class ThemeAppearanceJsonTest {
             candidateTextSizeScale = 1.05f,
             keyCornerRadius = 12f,
             keyBorderWidth = 1.5f,
+            goodTaigiWheelStyle = GoodTaigiWheelStyle.BEADS,
         )
         assertEquals(appearance, ThemeAppearance.fromJson(appearance.toJson()))
     }
@@ -36,6 +37,15 @@ class ThemeAppearanceJsonTest {
         assertEquals(ThemeAppearance.DEFAULT.candidateTextSizeScale, appearance.candidateTextSizeScale, 0f)
         assertEquals(ThemeAppearance.DEFAULT.keyCornerRadius, appearance.keyCornerRadius, 0f)
         assertEquals(ThemeAppearance.DEFAULT.keyBorderWidth, appearance.keyBorderWidth, 0f)
+        assertEquals(GoodTaigiWheelStyle.CIRCLE, appearance.goodTaigiWheelStyle)
+    }
+
+    @Test
+    fun fromJson_unknownWheelStyle_fallsBackToCircle() {
+        val json = JSONObject("""{ "colors": {}, "keyCornerRadius": 9, "goodTaigiWheelStyle": "glass" }""")
+        val appearance = ThemeAppearance.fromJson(json)
+        assertEquals(GoodTaigiWheelStyle.CIRCLE, appearance.goodTaigiWheelStyle)
+        assertEquals(9f, appearance.keyCornerRadius, 0f)
     }
 
     @Test

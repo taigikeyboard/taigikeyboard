@@ -88,8 +88,8 @@ struct BuiltInTheme: Equatable {
 // MARK: - Theme appearance bundle
 
 /// The full set of appearance values a theme captures: 6-role colors plus the
-/// key-shadow intensity and the five size scalars (key height / key font /
-/// candidate font / corner radius / border width).
+/// key-shadow intensity, the five size scalars (key height / key font /
+/// candidate font / corner radius / border width) and the look of the GoodTaigi wheel.
 ///
 /// One bundle is the unit of (a) what a `UserTheme` stores, (b) what the
 /// `ThemeResolver` returns, and (c) what the renderer reads — so the values are
@@ -110,6 +110,7 @@ struct ThemeAppearance: Codable, Equatable {
     var candidateTextSizeScale: Double
     var keyCornerRadius: Double
     var keyBorderWidth: Double
+    var goodTaigiWheelStyle: GoodTaigiWheelStyle
 
     /// Factory appearance — all-nil adaptive colors, flat shadow, unity scales,
     /// project-default corner radius / border. Used as the base for built-in
@@ -123,6 +124,7 @@ struct ThemeAppearance: Codable, Equatable {
         candidateTextSizeScale: 1,
         keyCornerRadius: 6,
         keyBorderWidth: 0,
+        goodTaigiWheelStyle: .circle,
     )
 
     /// The draft a NEW user theme starts from: factory sizes + the concrete light
@@ -186,6 +188,15 @@ enum ThemeKeyStyle: CaseIterable {
     static let outlinedBorderWidth: Double = 1.0
 }
 
+/// The look of the GoodTaigi wheel. Every look takes the same colors: the callout fill, the key text
+/// and the GoodTaigi highlight. The raw value is stored in the theme.
+// CROSS-PLATFORM INVARIANT — mirrors android .../ime/theme/ThemeAppearance.kt GoodTaigiWheelStyle.
+enum GoodTaigiWheelStyle: String, Codable, CaseIterable {
+    case circle // a disc, with a small circle behind the picked letter
+    case sector // a disc cut in eight slices, the picked one filled
+    case beads // one small disc per letter, no disc behind them
+}
+
 // Decode lives in an extension so the struct keeps its synthesized memberwise init.
 extension ThemeAppearance {
     /// Forward-compatible decode: any field absent in a stored theme falls back
@@ -201,6 +212,9 @@ extension ThemeAppearance {
         candidateTextSizeScale = try container.decodeIfPresent(Double.self, forKey: .candidateTextSizeScale) ?? fallback.candidateTextSizeScale
         keyCornerRadius = try container.decodeIfPresent(Double.self, forKey: .keyCornerRadius) ?? fallback.keyCornerRadius
         keyBorderWidth = try container.decodeIfPresent(Double.self, forKey: .keyBorderWidth) ?? fallback.keyBorderWidth
+        // Read as text, so a look this build does not know falls back instead of failing the whole file.
+        goodTaigiWheelStyle = try container.decodeIfPresent(String.self, forKey: .goodTaigiWheelStyle)
+            .flatMap(GoodTaigiWheelStyle.init(rawValue:)) ?? fallback.goodTaigiWheelStyle
         // Font is a global setting, not part of a theme; an old user_themes.json "fontType" key still
         // decodes because Codable ignores unknown keys.
     }

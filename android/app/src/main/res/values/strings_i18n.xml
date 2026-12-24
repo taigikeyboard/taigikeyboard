@@ -321,6 +321,9 @@
     <string name="i18n_theme_colorCandidateText">候選詞文字</string>
     <string name="i18n_theme_colorCandidateHighlight">候選詞框色水</string>
     <string name="i18n_theme_colorGoodTaigiHighlight">滑台語選字色水</string>
+    <string name="i18n_theme_wheelCircle">圓形</string>
+    <string name="i18n_theme_wheelSector">扇形</string>
+    <string name="i18n_theme_wheelBeads">圓粒</string>
     <string name="i18n_theme_keyHeight">齒盤懸度</string>
     <string name="i18n_theme_keyFontSize">揤鈕字大細</string>
     <string name="i18n_theme_candidateTextSize">候選詞大細</string>

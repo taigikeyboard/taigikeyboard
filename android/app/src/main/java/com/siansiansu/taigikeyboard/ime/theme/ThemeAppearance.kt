@@ -4,8 +4,8 @@ import org.json.JSONObject
 
 /**
  * The full set of appearance values a theme captures: 6-role colors plus the
- * key-shadow intensity and the five size scalars (key height / key font /
- * candidate font / corner radius / border width).
+ * key-shadow intensity, the five size scalars (key height / key font /
+ * candidate font / corner radius / border width) and the look of the GoodTaigi wheel.
  *
  * Font is intentionally NOT part of a theme: it is a GLOBAL setting
  * (PrefHelper.fontType), so switching themes never changes the font.
@@ -24,6 +24,7 @@ data class ThemeAppearance(
     val candidateTextSizeScale: Float = DEFAULT_CANDIDATE_TEXT_SIZE_SCALE,
     val keyCornerRadius: Float = DEFAULT_KEY_CORNER_RADIUS,
     val keyBorderWidth: Float = DEFAULT_KEY_BORDER_WIDTH,
+    val goodTaigiWheelStyle: GoodTaigiWheelStyle = GoodTaigiWheelStyle.CIRCLE,
 ) {
     /**
      * The key style this appearance renders: see-through keys (a clear key fill) are Outlined
@@ -72,6 +73,7 @@ data class ThemeAppearance(
             put("candidateTextSizeScale", candidateTextSizeScale.toDouble())
             put("keyCornerRadius", keyCornerRadius.toDouble())
             put("keyBorderWidth", keyBorderWidth.toDouble())
+            put("goodTaigiWheelStyle", goodTaigiWheelStyle.id)
         }
 
     companion object {
@@ -110,10 +112,30 @@ data class ThemeAppearance(
                 candidateTextSizeScale = obj.optFloatOrNull("candidateTextSizeScale") ?: fallback.candidateTextSizeScale,
                 keyCornerRadius = obj.optFloatOrNull("keyCornerRadius") ?: fallback.keyCornerRadius,
                 keyBorderWidth = obj.optFloatOrNull("keyBorderWidth") ?: fallback.keyBorderWidth,
+                goodTaigiWheelStyle = GoodTaigiWheelStyle.fromId(obj.optString("goodTaigiWheelStyle")),
             )
         }
 
         private fun JSONObject.optFloatOrNull(key: String): Float? = if (has(key) && !isNull(key)) getDouble(key).toFloat() else null
+    }
+}
+
+/**
+ * The look of the GoodTaigi wheel. Every look takes the same colors: the callout fill, the key text
+ * and the GoodTaigi highlight. [id] is stored in the theme.
+ * CROSS-PLATFORM INVARIANT — mirrors iOS GoodTaigiWheelStyle.
+ */
+enum class GoodTaigiWheelStyle(
+    val id: String,
+) {
+    CIRCLE("circle"), // a disc, with a small circle behind the picked letter
+    SECTOR("sector"), // a disc cut in eight slices, the picked one filled
+    BEADS("beads"), // one small disc per letter, no disc behind them
+    ;
+
+    companion object {
+        /** An absent id, or one this build does not know, is the circle. */
+        fun fromId(id: String): GoodTaigiWheelStyle = entries.firstOrNull { it.id == id } ?: CIRCLE
     }
 }
 
