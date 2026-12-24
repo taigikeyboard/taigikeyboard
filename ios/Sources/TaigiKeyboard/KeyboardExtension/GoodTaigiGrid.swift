@@ -136,9 +136,10 @@ struct GoodTaigiGrid: View {
                     }
                 } else if touching, !preview.isEmpty {
                     if switches.wheel, petals.count == 9, petals.dropFirst().contains(where: { !$0.isEmpty }) {
-                        let radius = min(w * 1.18, h * 1.3)
-                        wheelView(radius, callout: callout, highlight: highlight)
-                            .position(x: min(w * 5 - radius, max(radius, position.x)), y: max(radius, position.y + h * 0.76 - radius))
+                        let cell = CGSize(width: w, height: h)
+                        let touch = CGPoint(x: position.x, y: position.y + h)
+                        wheelView(GoodTaigiWheel.radius(cell), callout: callout, highlight: highlight)
+                            .position(GoodTaigiWheel.center(touch: touch, cell: cell, top: -candidateTheme.height))
                     } else {
                         Text(preview).font(.title3).padding(10).background(highlight.fill, in: Capsule())
                             .foregroundStyle(highlight.text).position(position)
@@ -476,7 +477,9 @@ struct GoodTaigiGrid: View {
             holdTimer?.cancel()
             // A frame's margin: a sample from before the hold, delivered after it, would close the layer again.
             let expands = page != .taigi && GoodTaigiKeys.isCharacter(Int(s.key))
-            let delay = onset ? 125 : expands ? GoodTaigiFlickBubble.expandMs : Self.holdMs(s.key) + 20
+            // The engine's `NG_PAUSE_CENTER_MS` and `NG_PAUSE_FLICKED_MS`.
+            let onsetMs: Int32 = Self.isAtCenter(s.path.suffix(3)) ? 205 : 140
+            let delay = onset ? onsetMs : expands ? GoodTaigiFlickBubble.expandMs : Self.holdMs(s.key) + 20
             holdTimer = Task { @MainActor in
                 do { try await Task.sleep(nanoseconds: UInt64(delay) * 1_000_000) } catch { return }
                 // Cancelled after the sleep, while the main thread was busy: that contact is over.

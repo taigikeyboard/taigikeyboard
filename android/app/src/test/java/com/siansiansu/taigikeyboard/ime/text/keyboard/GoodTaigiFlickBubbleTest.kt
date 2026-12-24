@@ -30,6 +30,18 @@ class GoodTaigiFlickBubbleTest {
     private fun isOnKeyboard(rect: Rect) = rect.left >= bounds.left && rect.top >= bounds.top && rect.right <= bounds.right && rect.bottom <= bounds.bottom
 
     @Test
+    fun wheel_followsTheFingerClearOfItInEveryRow() {
+        val size = Size(75f, 54f)
+        val radius = GoodTaigiWheel.radius(size)
+        for (key in 0 until 20) {
+            val touch = cell(key).center
+            val center = GoodTaigiWheel.center(touch, radius, size)
+            assertEquals("key $key", touch.y - 54 * .55f, center.y + radius, 0.01f)
+            assertTrue("key $key", center.x - radius >= 0 && center.x + radius <= 375)
+        }
+    }
+
+    @Test
     fun pentagon_opensTowardsTheFlickWithItsTipOnTheKey() {
         val center = cell(7).center
         assertEquals(center.x + gap.width, pentagon(1, 7).left, 0.01f)
