@@ -261,9 +261,14 @@ const lifecycle = createWorkerLifecycle({
     const reply = run((current) =>
       keyData.type === "keydown" ? current.keyDown(json) : current.keyUp(json),
     );
-    return reply === undefined
-      ? { handled: false, afterCalls: [] }
-      : applyReply(reply, true);
+    if (reply === undefined) {
+      return { handled: false, afterCalls: [] };
+    }
+    const result = applyReply(reply, true);
+    if (!result.handled) {
+      surrounding.noteUnhandledKey(keyData);
+    }
+    return result;
   },
   runAfterCalls: async (afterCalls) => {
     await Promise.allSettled(
