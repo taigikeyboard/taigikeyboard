@@ -3,7 +3,8 @@
 # docs/community-layouts/<issue number>.md.
 # Run by .github/workflows/layout-submission.yml on the default branch; the issue body is untrusted.
 #
-# Reads the issue from $GITHUB_EVENT_PATH and writes `status` to $GITHUB_OUTPUT:
+# Reads the issue from $GITHUB_EVENT_PATH, and what contributors changed on the website since from the
+# folder $LAYOUT_EDITS (the website repository's layout-edits/), and writes `status` to $GITHUB_OUTPUT:
 #   skip    — the body is not a layout submission form (any other issue)
 #   invalid — the contributor's input was rejected; the reason goes to stderr (the run log)
 #   ok      — the record was written; `path` is written too
@@ -46,7 +47,7 @@ HEADING_RE = re.compile(r"^### (" + "|".join(re.escape(label) for label in FORM_
 CODE_RE = re.compile(r"taigi-layout:v1\.([A-Za-z0-9_-]+)")
 # Base names both apps store (custom-layouts-roadmap.md § Sharing).
 BASES = {"phahTaigi", "qwerty", "moe1", "moe2", "tps"}
-# Same limits as assets/layout.js. The app's own name cap is 40.
+# Same limits as assets/layout-record.js (website repository). The app's own name cap is 40.
 MAX_NAME = 40
 MAX_DESCRIPTION = 1000
 # A record is a few hundred bytes; the page refuses a URL past 8,000 characters anyway.
@@ -107,9 +108,12 @@ def share_record(text: str) -> tuple[str, dict]:
     if match is None:
         raise SubmissionError("No share code found: copy it from the layout card's Share menu, starting with `taigi-layout:v1.`.")
     payload = match.group(1)
-    # A deeply nested payload raises RecursionError.
+    # A deeply nested payload raises RecursionError. Python reads what JSON does not have (NaN, a number
+    # past the double range, half a surrogate pair); in the index it would stop the website's build, so
+    # the record must write back out as strict JSON in UTF-8.
     try:
         record = json.loads(base64.urlsafe_b64decode(payload + "=" * (-len(payload) % 4)))
+        json.dumps(record, ensure_ascii=False, allow_nan=False).encode()
     except (binascii.Error, ValueError, RecursionError):
         raise SubmissionError("The share code is cut off or changed: copy it again from the app.") from None
     if (
@@ -202,7 +206,17 @@ def read_record(text: str) -> dict:
     }
 
 
-def apply(repo_root: Path, number: int, login: str, account: int, created_at: str, body: str) -> dict:
+def current_code(record: Path, edits_dir: Path) -> str | None:
+    """The share code the website shows for a record: its contributor's edit when there is one, None once
+    the layout is deleted (it may then be submitted again)."""
+    edit = edits_dir / f"{record.stem}.json"
+    if edit.exists():
+        return json.loads(edit.read_text(encoding="utf-8")).get("code")
+    match = CODE_RE.search(record.read_text(encoding="utf-8"))
+    return match and match.group(0)
+
+
+def apply(repo_root: Path, edits_dir: Path, number: int, login: str, account: int, created_at: str, body: str) -> dict:
     sections = parse_body(body)
     if sections is None:
         return {"status": "skip"}
@@ -217,8 +231,8 @@ def apply(repo_root: Path, number: int, login: str, account: int, created_at: st
 
     records = repo_root / RECORDS
     for existing in sorted(records.glob("*.md")):
-        if code in existing.read_text(encoding="utf-8").split():
-            raise SubmissionError(f"This layout is already recorded in {RECORDS.as_posix()}/{existing.name}.")
+        if current_code(existing, edits_dir) == code:
+            raise SubmissionError(f"This layout is already on the website, as {existing.stem}.")
 
     path = RECORDS / f"{number}.md"
     (repo_root / path).write_text(
@@ -233,6 +247,7 @@ def main() -> int:
     try:
         outputs = apply(
             REPO_ROOT,
+            Path(os.environ["LAYOUT_EDITS"]),
             int(issue["number"]),
             str(issue["user"]["login"]),
             int(issue["user"]["id"]),
