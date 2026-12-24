@@ -97,7 +97,7 @@ fn full_pick_keeps_its_identity_and_learning_separate_from_the_literal() {
         (false, false, "?", "tâi?", false),
         (false, true, "?", "tâi? ", true),
         (false, true, "(", "tâi (", false),
-        (false, true, " ", "tâi ", true),
+        (false, true, " ", "tâi ", false),
     ] {
         let config = AppConfig {
             is_hanji_first: hanji_first,
@@ -687,4 +687,154 @@ fn confirm_composition_then_insert_preserves_counts_as_picked_and_explicit_separ
     assert_eq!(comp.entry.canonical_tl, "si-si");
     assert!(comp.counts_as_picked);
     assert!(comp.has_explicit_separator);
+}
+
+#[test]
+fn composing_space_leaves_no_arm_so_user_space_is_never_swallowed() {
+    let config = AppConfig {
+        auto_space_enabled: true,
+        han_lo_auto_space_enabled: false,
+        is_hanji_first: false,
+        ..config_tl()
+    };
+    let mut engine = Engine::new();
+    start(&mut engine, "gua", &config);
+    let space_applied = insert(&mut engine, None, " ", true, &config);
+    assert_one_write(&space_applied.response, "gua ");
+    let commit = space_applied.response.commit.unwrap();
+    assert!(!commit.leaves_trailing_auto_space);
+    assert_eq!(
+        commit.next_arm(),
+        protos::engine::AutoSpaceArmKind::AutoSpaceArmNone
+    );
+
+    // Following Hanji commit under (S1=ON, S2=OFF) must keep the user's space.
+    let host_space = protos::engine::HostCursorContext {
+        availability: protos::engine::HostContextAvailability::HostContextAvailable as i32,
+        caret_matches_arm: true,
+        char_before: " ".into(),
+        char_after: String::new(),
+        can_delete_surrounding: true,
+    };
+    start(&mut engine, "lang", &config);
+    let hanji_pick = CommitContinuous {
+        consumed_bytes: 4,
+        syllable_count: 1,
+        canonical_text: "人".into(),
+        association_tl: "lâng".into(),
+        hanji: Some("人".into()),
+        script: CommitScript::Hanji as i32,
+        roman: "lâng".into(),
+    };
+    let hanji_res = requests::handle(
+        &protos::engine::ComposingRequest {
+            method: Some(Method::CommitContinuous(hanji_pick)),
+            host_cursor: Some(host_space.clone()),
+            ..Default::default()
+        },
+        &mut engine,
+        &config,
+    )
+    .unwrap();
+    assert!(!hanji_res.commit.unwrap().swallows_preceding_auto_space);
+
+    // Following bare idle Space after composing Space must not swallow.
+    start(&mut engine, "gua", &config);
+    let _ = insert(&mut engine, None, " ", true, &config);
+    let idle_space = requests::handle(
+        &protos::engine::ComposingRequest {
+            method: Some(Method::ResolveIdleKey(protos::engine::ResolveIdleKey {
+                text: " ".into(),
+                is_bare_space: true,
+                is_external_text: false,
+            })),
+            host_cursor: Some(host_space),
+            ..Default::default()
+        },
+        &mut engine,
+        &config,
+    )
+    .unwrap();
+    assert_eq!(
+        idle_space.idle_auto_space.unwrap().action(),
+        protos::engine::IdleAutoSpaceAction::IdleAutoSpaceNone
+    );
+}
+
+#[test]
+fn non_latin_tail_and_bracket_only_roman_pick_follow_commit_rules() {
+    let config = AppConfig {
+        auto_space_enabled: true,
+        is_hanji_first: false,
+        ..config_tl()
+    };
+    // Branch A: non-Latin raw tail ("q2") must not append trailing space on "," or arm on " ".
+    let mut engine = Engine::new();
+    start(&mut engine, "q2", &config);
+    let comma = insert(&mut engine, None, ",", true, &config);
+    assert_one_write(&comma.response, "q2,");
+    assert!(
+        !comma
+            .response
+            .commit
+            .as_ref()
+            .unwrap()
+            .leaves_trailing_auto_space
+    );
+    assert_eq!(
+        comma.response.commit.unwrap().next_arm(),
+        protos::engine::AutoSpaceArmKind::AutoSpaceArmNone
+    );
+
+    let mut engine = Engine::new();
+    start(&mut engine, "q2", &config);
+    let space = insert(&mut engine, None, " ", true, &config);
+    assert_one_write(&space.response, "q2 ");
+    assert!(
+        !space
+            .response
+            .commit
+            .as_ref()
+            .unwrap()
+            .leaves_trailing_auto_space
+    );
+    assert_eq!(
+        space.response.commit.unwrap().next_arm(),
+        protos::engine::AutoSpaceArmKind::AutoSpaceArmNone
+    );
+
+    // Branch B: finalized non-bracketed Roman pick under (S1=OFF, Annotate=ON) with
+    // legacy candidate_spacing_enabled=false must still space and arm BracketSpace.
+    let brackets_only = AppConfig {
+        auto_space_enabled: false,
+        output_both_scripts: true,
+        is_hanji_first: false,
+        ..config_tl()
+    };
+    let roman_pick = CommitContinuous {
+        consumed_bytes: 3,
+        syllable_count: 1,
+        canonical_text: "tâi".into(),
+        association_tl: "tâi".into(),
+        hanji: None,
+        script: CommitScript::Lead as i32,
+        roman: "tâi".into(),
+    };
+    let mut engine = Engine::new();
+    start(&mut engine, "tai", &brackets_only);
+    let applied = insert_spaced(
+        &mut engine,
+        Some(roman_pick),
+        "?",
+        false,
+        false,
+        &brackets_only,
+    );
+    assert_one_write(&applied.response, "tâi? ");
+    let commit = applied.response.commit.unwrap();
+    assert!(commit.leaves_trailing_auto_space);
+    assert_eq!(
+        commit.next_arm(),
+        protos::engine::AutoSpaceArmKind::AutoSpaceArmBracketSpace
+    );
 }

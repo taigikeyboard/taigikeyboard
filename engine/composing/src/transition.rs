@@ -1583,10 +1583,12 @@ fn confirm_composition_then_insert(
         let effective_auto =
             // temporary, remove after Phase 5 (#1430): legacy ConfirmCompositionThenInsert tag 3 fallback.
             config.effective_auto_space() || (auto_space_enabled && !config.is_tps_layout());
+        let gate_active = effective_auto
+            && phonetics::api::trailing_script(&committed) == phonetics::api::BoundaryScript::Latin;
         let insert = crate::external_insert::augment_insert_with_after(
             text,
             &committed,
-            effective_auto,
+            gate_active,
             suppress_trailing,
         );
         let verdict = crate::auto_space::resolve_commit_auto_space(
@@ -1610,18 +1612,9 @@ fn confirm_composition_then_insert(
         for effect in &mut finished.response.effect {
             if let Some(effect::Kind::CommitTextReplacingPreedit(committed)) = effect.kind.as_mut()
             {
-                let pre_append_text = committed.text.clone();
                 committed.text.push_str(&insert.text);
                 next_arm = if insert.leaves_trailing_auto_space {
-                    if text != " " {
-                        AutoSpaceArmKind::AutoSpaceArmBracketSpace
-                    } else if phonetics::api::trailing_script(&pre_append_text)
-                        == phonetics::api::BoundaryScript::Latin
-                    {
-                        AutoSpaceArmKind::AutoSpaceArmRomanSpace
-                    } else {
-                        AutoSpaceArmKind::AutoSpaceArmNone
-                    }
+                    AutoSpaceArmKind::AutoSpaceArmBracketSpace
                 } else if config.is_tps_layout() {
                     AutoSpaceArmKind::AutoSpaceArmNone
                 } else {
@@ -1652,6 +1645,7 @@ fn confirm_composition_then_insert(
                     || (candidate_spacing_enabled && !config.is_tps_layout())
             } else {
                 (config.effective_auto_space()
+                    || config.effective_bracket_spacing()
                     // temporary, remove after Phase 5 (#1430): legacy ConfirmCompositionThenInsert tag 4 fallback.
                     || (candidate_spacing_enabled && !config.is_tps_layout()))
                     && resolution.earns_auto_space
@@ -1674,11 +1668,7 @@ fn confirm_composition_then_insert(
                     resolution.appends_trailing_space = false;
                     committed.text.push_str(&insert.text);
                     let next_arm = if insert.leaves_trailing_auto_space {
-                        if was_bracketed || text != " " {
-                            AutoSpaceArmKind::AutoSpaceArmBracketSpace
-                        } else {
-                            AutoSpaceArmKind::AutoSpaceArmRomanSpace
-                        }
+                        AutoSpaceArmKind::AutoSpaceArmBracketSpace
                     } else if config.is_tps_layout() {
                         AutoSpaceArmKind::AutoSpaceArmNone
                     } else {

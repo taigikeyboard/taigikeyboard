@@ -1647,7 +1647,7 @@ mod tests {
         typist.type_text("ta");
         let reply = typist.key(typed(" "), no_list());
         assert!(reply.handled && !reply.is_composing);
-        assert_eq!(effects(&reply), vec![insert("ta "), closed(), arm()]);
+        assert_eq!(effects(&reply), vec![insert("ta "), closed()]);
     }
 
     /// The window switched off since the last key: the list comes down
