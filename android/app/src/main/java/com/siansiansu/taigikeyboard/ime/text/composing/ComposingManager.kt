@@ -400,7 +400,9 @@ class ComposingManager(
      * keystroke, and mirrors nothing — `FetchAtPos` is read-only in the
      * engine (no effects, no state change), so there is no transition to
      * apply; the coordinator validates [stateToken] before publishing. Same
-     * observable behaviour, different threading model.
+     * observable behaviour, different threading model. A GoodTaigi key that picks by
+     * position finishes an outstanding fetch on Main
+     * (`CandidateUpdateCoordinator.settleTaigiCandidates`).
      *
      * Thread-agnostic: touches only `StateFlow` / atomic state, the volatile
      * prefs cache behind [settingsProvider], and the JNI bridge (the engine

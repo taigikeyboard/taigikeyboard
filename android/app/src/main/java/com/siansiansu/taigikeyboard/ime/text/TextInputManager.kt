@@ -6,6 +6,7 @@ import android.view.inputmethod.EditorInfo
 import com.siansiansu.taigikeyboard.R
 import com.siansiansu.taigikeyboard.ime.core.InputView
 import com.siansiansu.taigikeyboard.ime.core.TaigiKeyboard
+import com.siansiansu.taigikeyboard.ime.dictionary.TaigiWord
 import com.siansiansu.taigikeyboard.ime.popup.KeyPopupManager
 import com.siansiansu.taigikeyboard.ime.settings.OneHandedMode
 import com.siansiansu.taigikeyboard.ime.text.composing.ComposingManager
@@ -176,6 +177,12 @@ class TextInputManager(
      */
     fun requestTaigiCandidateRefresh() {
         candidateCoordinator.updateTaigiCandidates()
+    }
+
+    /** The strip's candidates, brought up to the composition as it is now ([CandidateUpdateCoordinator.settleTaigiCandidates]). */
+    internal fun settledSuggestions(): List<TaigiWord> {
+        candidateCoordinator.settleTaigiCandidates()
+        return smartbarManager.gridSuggestions()
     }
 
     companion object {
