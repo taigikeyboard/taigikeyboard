@@ -19,6 +19,12 @@ fn hold_ms(key: i32) -> i32 {
     }
 }
 
+/// How long an initial rests before it opens `ng`, in milliseconds: on the center of its key, and on a
+/// slot the finger has flicked to. Both are the pace of the GoodTaigi web version; the hosts draw the
+/// change just after, as for `hold_ms`.
+const NG_PAUSE_CENTER_MS: i32 = 185;
+const NG_PAUSE_FLICKED_MS: i32 = 120;
+
 const QUICK: [&str; 18] = [
     "斷候選",
     "lâi",
@@ -524,7 +530,8 @@ fn trace(s: &Stroke, out: &mut Output) -> String {
     // When the finger came to the center; `None` while it is away. A roll inside is no departure.
     let mut centered_since = Some(0);
     let mut held = false;
-    let mut paused = None;
+    // The slot an initial rests on, open for `ng`, and where it rests.
+    let mut paused: Option<(usize, i32, i32)> = None;
     let mut peak = None;
     let mut left_center = false;
     let mut keep_stop = false;
@@ -591,15 +598,26 @@ fn trace(s: &Stroke, out: &mut Output) -> String {
                 }
             }
         }
-        if time - last >= 95
-            && paused.is_none()
+        let pause_ms = if slot == 0 {
+            NG_PAUSE_CENTER_MS
+        } else {
+            NG_PAUSE_FLICKED_MS
+        };
+        let opens_pause = match paused {
+            None => true,
+            // The initial right of a rested center rests in turn, clear of the center's own turn to ng.
+            Some((0, a, _)) => slot == 1 && prev.0 - a > 48,
+            Some(_) => false,
+        };
+        if time - last >= pause_ms
+            && opens_pause
             && !layer
             && matches!(s.key, 1..=3 | 6)
             && "p ph m t th n k kh ts tsh s h ch chh"
                 .split_whitespace()
                 .any(|v| v == keys[slot])
         {
-            paused = Some((keys[slot], prev.0, prev.1));
+            paused = Some((slot, prev.0, prev.1));
         }
         if !layer
             && centered_since.is_some_and(|since| time - since >= hold_ms(s.key))
@@ -614,7 +632,12 @@ fn trace(s: &Stroke, out: &mut Output) -> String {
         } else {
             None
         };
-        if layer && base == "m" && !held && s.previous.is_empty() && time - last >= 95 {
+        if layer
+            && base == "m"
+            && !held
+            && s.previous.is_empty()
+            && time - last >= NG_PAUSE_FLICKED_MS
+        {
             held = true;
             anchor = prev;
         }
@@ -622,7 +645,8 @@ fn trace(s: &Stroke, out: &mut Output) -> String {
             last = time;
             prev = (x, y);
         }
-        if let Some((initial, a, b)) = paused {
+        if let Some((rested, a, b)) = paused {
+            let initial = keys[rested];
             if initial == "m" {
                 held = true;
                 anchor = (a, b);
@@ -644,13 +668,20 @@ fn trace(s: &Stroke, out: &mut Output) -> String {
                 continue;
             }
         }
-        if let Some((initial, a, b)) = paused {
+        if let Some((rested, a, b)) = paused {
             let (dx, dy) = (x - a, y - b);
-            if (-42..=150).contains(&dy)
-                && (-36..=156).contains(&dx)
-                && (dy <= 72 || dx >= 20 || initial == "h")
+            // From the center, a flick up or left is one as soon as it leaves the center.
+            let (left, up) = if rested == 0 { (-18, -18) } else { (-36, -42) };
+            if (up..=150).contains(&dy)
+                && (left..=156).contains(&dx)
+                && (dy <= 72 || dx >= 20 || keys[rested] == "h")
             {
-                candidate = initial.into();
+                // A rest on the center does not take the flick to the right away.
+                if rested == 0 && !keys[1].is_empty() && dx > dy.abs() && nearest(keys, dx, dy) == 1
+                {
+                    slot = 1;
+                }
+                candidate = keys[slot].into();
                 continue;
             }
             paused = None;
@@ -755,11 +786,11 @@ fn trace(s: &Stroke, out: &mut Output) -> String {
     if corner.is_some() || candidate.ends_with("-á") {
         return layers::ring(s, out, candidate.trim_end_matches("-á"), 0, 0);
     }
-    if let Some((initial, _, _)) = paused {
-        let mut hints = [""; 9];
-        hints[if initial == "h" { 3 } else { 2 }] = "ng";
-        layers::display(out, s, s.key, hints, 0);
-        out.labels = hints.map(|t| cased_tail(s, encode(s, t))).to_vec();
+    if let Some((rested, _, _)) = paused {
+        // The other flicks still work from the center, so the wheel goes on showing them.
+        let hints = if rested == 0 { keys } else { [""; 9] };
+        layers::display(out, s, s.key, hints, if rested == 0 { slot } else { 0 });
+        out.labels[if keys[rested] == "h" { 3 } else { 2 }] = cased_tail(s, encode(s, "ng"));
     }
     if let Some((word, slot)) = last_coda {
         if let Some(options) = tails(s, &word) {
@@ -1350,6 +1381,55 @@ mod tests {
             "hng"
         );
         assert_eq!(flick(3, &[0, 0, 200], "").labels[2], "ng");
+    }
+
+    #[test]
+    fn a_rested_initial_still_flicks_right() {
+        for (key, center, right) in [(2, "t", "n"), (3, "k", "h"), (6, "ts", "s")] {
+            for rest in [0, 100, 150, 200, 600] {
+                let path = [0, 0, 0, 1, 0, rest, 60, 5, rest + 20, 95, 5, rest + 40];
+                let out = flick(key, &path, "");
+                assert_eq!((out.preview.as_str(), out.picked), (right, 1), "{rest}");
+                // ng stays down and to the right of a rest.
+                let path = [0, 0, 0, 1, 0, rest, 50, 50, rest + 20, 90, 90, rest + 40];
+                let turned = flick(key, &path, "").preview;
+                assert_eq!(turned == format!("{center}ng"), rest >= 200, "{rest}");
+            }
+        }
+        // A roll that is not to the right keeps the center; key 6 has no slot below to claim it.
+        for (x, y) in [(1, 20), (3, 25), (10, 45), (30, 35)] {
+            assert_eq!(flick(6, &[0, 0, 0, 1, 0, 250, x, y, 280], "").preview, "ts");
+        }
+        for (x, y, word) in [(0, -30, "kh"), (-30, 0, "g"), (30, 0, "h")] {
+            assert_eq!(flick(3, &[0, 0, 0, 1, 0, 250, x, y, 280], "").preview, word);
+        }
+        // Resting on the right in turn opens ng below it.
+        let path = [0, 0, 0, 1, 0, 300, 95, 0, 330, 95, 0, 460];
+        let rested = flick(3, &path, "");
+        assert_eq!(
+            (rested.preview.as_str(), rested.labels[3].as_str()),
+            ("h", "ng")
+        );
+        assert_eq!(
+            flick(3, &[&path[..], &[95, 90, 490]].concat(), "").preview,
+            "hng"
+        );
+    }
+
+    #[test]
+    fn ng_opens_after_the_pause() {
+        let label = |path: &[i32]| flick(3, path, "").labels[2].clone();
+        assert_eq!(label(&[0, 0, 0, 0, 0, NG_PAUSE_CENTER_MS - 1]), "");
+        assert_eq!(label(&[0, 0, 0, 0, 0, NG_PAUSE_CENTER_MS]), "ng");
+        let flicked = |ms| label(&[0, 0, 0, 0, -90, 40, 0, -90, 40 + ms]);
+        assert_eq!(flicked(NG_PAUSE_FLICKED_MS - 1), "");
+        assert_eq!(flicked(NG_PAUSE_FLICKED_MS), "ng");
+        // The other directions stay on the wheel.
+        let held = flick(3, &[0, 0, 200], "");
+        assert_eq!(
+            (held.labels[1].as_str(), held.labels[7].as_str()),
+            ("h", "kh")
+        );
     }
     #[test]
     fn aspirate_corner_without_dwell() {

@@ -14,6 +14,22 @@ final class GoodTaigiFlickBubbleTests: XCTestCase {
         try XCTUnwrap(GoodTaigiFlickBubble.pentagon(slot, key: cell(key).insetBy(dx: 3, dy: 4.5), gap: gap, bounds: bounds))
     }
 
+    func testGoodTaigiWheel_followsTheFingerUpToTheTopOfTheKeyboard() {
+        let size = CGSize(width: 75, height: 54)
+        let radius = GoodTaigiWheel.radius(size)
+        func center(_ x: CGFloat, _ y: CGFloat) -> CGPoint {
+            GoodTaigiWheel.center(touch: CGPoint(x: x, y: y), cell: size, top: bounds.minY)
+        }
+        for key in 10 ..< GoodTaigiKeys.count {
+            let touch = CGPoint(x: cell(key).midX, y: cell(key).midY)
+            XCTAssertLessThan(center(touch.x, touch.y).y + radius, touch.y, "key \(key): the wheel is clear of the finger")
+        }
+        XCTAssertEqual(center(187, 189).y - center(187, 135).y, 54, accuracy: 0.01)
+        XCTAssertEqual(center(187, 27).y, bounds.minY + radius)
+        XCTAssertEqual(center(0, 135).x, radius)
+        XCTAssertEqual(center(375, 135).x, 375 - radius)
+    }
+
     func testGoodTaigiFlickBubble_pentagon_opensTowardsTheFlickWithItsTipOnTheKey() throws {
         let center = CGPoint(x: cell(7).midX, y: cell(7).midY)
         XCTAssertEqual(try pentagon(1, 7).minX, center.x + gap.width)

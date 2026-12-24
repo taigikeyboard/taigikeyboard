@@ -16,6 +16,27 @@ struct GoodTaigiFlick: Equatable {
     var isExpanded = false
 }
 
+/// Where the Taigi page's flick wheel goes: above the finger, following it.
+enum GoodTaigiWheel {
+    /// The space between the finger and the wheel, in key heights.
+    private static let gap: CGFloat = 0.55
+
+    static func radius(_ cell: CGSize) -> CGFloat {
+        min(cell.height * 1.3, cell.width * 1.18)
+    }
+
+    /// The center of the wheel for a finger at `touch`, inside the sides of the grid. A keyboard extension
+    /// draws nothing above its own view, so over the top rows the wheel stops at `top`; Android's has a
+    /// window of its own and goes on.
+    static func center(touch: CGPoint, cell: CGSize, top: CGFloat) -> CGPoint {
+        let radius = radius(cell)
+        return CGPoint(
+            x: min(5 * cell.width - radius, max(radius, touch.x)),
+            y: max(top + radius, touch.y - cell.height * gap - radius),
+        )
+    }
+}
+
 /// Where the pentagon and the cross go. Android `GoodTaigiFlickBubble` draws the same shapes.
 enum GoodTaigiFlickBubble {
     /// How long a key rests before its cross opens, in milliseconds.

@@ -8,8 +8,10 @@ import android.graphics.Path
 import android.os.Handler
 import android.os.Looper
 import android.view.MotionEvent
+import android.view.WindowManager
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
@@ -25,7 +27,17 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.input.pointer.pointerInteropFilter
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.dimensionResource
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntRect
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.round
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupPositionProvider
+import androidx.compose.ui.window.PopupProperties
 import com.siansiansu.taigikeyboard.R
 import com.siansiansu.taigikeyboard.engine.ContinuousCommitOutcome
 import com.siansiansu.taigikeyboard.engine.LetterCase
@@ -102,7 +114,7 @@ internal fun GoodTaigiGrid(
         },
     ) {
         GoodTaigiKeys(request, settings, appearance, dimensions, gridHeight, pressedKey = session.flick?.key)
-        GestureOverlay(session, settings.showsWheel, appearance, Modifier.matchParentSize())
+        GestureOverlay(session, settings.showsWheel, appearance, Size(dimensions.containerWidth / 5f, gridHeight / 4f), Modifier.matchParentSize())
         session.flick?.let { flick ->
             val place = (0 until GOOD_TAIGI_KEYS).firstOrNull { key(it) == flick.key } ?: return@let
             FlickOverlay(flick, place, appearance, dimensions, Modifier.matchParentSize())
@@ -138,7 +150,7 @@ internal fun GoodTaigiPreviewGrid(
         },
     ) {
         GoodTaigiKeys(request, settings, appearance, dimensions, gridHeight, isPreview = true)
-        GestureOverlay(gesture, settings.showsWheel, appearance, Modifier.matchParentSize())
+        GestureOverlay(gesture, settings.showsWheel, appearance, Size(dimensions.containerWidth / 5f, gridHeight / 4f), Modifier.matchParentSize())
     }
 }
 
@@ -164,6 +176,7 @@ private fun GestureOverlay(
     session: GridGesture,
     showsWheel: Boolean,
     appearance: KeyboardAppearance,
+    cell: Size,
     modifier: Modifier,
 ) {
     val context = LocalContext.current
@@ -185,20 +198,6 @@ private fun GestureOverlay(
         val w = size.width / 5
         val h = size.height / 4
 
-        fun text(
-            label: String,
-            x: Float,
-            y: Float,
-            fontSize: Float,
-            maxWidth: Float,
-            color: Int,
-        ) {
-            paint.color = color
-            paint.textSize = fontSize
-            paint.textSize *= minOf(1f, maxWidth / paint.measureText(label).coerceAtLeast(1f))
-            canvas.drawText(label, x, y - (paint.ascent() + paint.descent()) / 2, paint)
-        }
-
         if (session.choosing) {
             val column = size.width / 4
             paint.color = panelColor
@@ -206,7 +205,7 @@ private fun GestureOverlay(
             session.options.forEachIndexed { i, label ->
                 val x = (i % 4 + .5f) * column
                 val y = (i / 4 + .5f) * h
-                text(label, x, y, h * .34f, column * .86f, textColor)
+                paint.drawLabel(canvas, label, Offset(x, y), h * .34f, column * .86f, textColor)
                 if (i == session.focused % 16) {
                     paint.color = highlightColor
                     canvas.drawCircle(x, y + h * .36f, h * .06f, paint)
@@ -230,23 +229,71 @@ private fun GestureOverlay(
             paint.color = highlightColor
             val px = session.x.coerceIn(w * .2f, size.width - w * .2f)
             canvas.drawRect(px - 2 * density, y - h * .26f, px + 2 * density, y + h * .26f, paint)
-        } else if (session.showsPreview && session.preview.isNotEmpty()) {
-            val isWheel = showsWheel && session.labels.size == 9 && session.labels.drop(1).any(String::isNotBlank)
-            val radius = if (isWheel) minOf(1.3f * h, w * 1.18f) else h * .48f
-            val x = session.x.coerceIn(radius, size.width - radius)
-            val y = (session.y - radius - h * .24f).coerceIn(radius, size.height - radius)
+        }
+    }
+    if (!session.choosing && !session.tracking && session.showsPreview && session.preview.isNotEmpty()) {
+        FlickWheel(session, showsWheel, cell, paint, panelColor, textColor, ringColor.takeIf { palette != null }, highlightColor, highlightTextColor)
+    }
+}
+
+/**
+ * The flick wheel, or the bubble of a key without one, above the finger. In a window of its own, as the
+ * key popups are: over the top rows it reaches past the keyboard. It takes no touch.
+ */
+@Composable
+private fun FlickWheel(
+    session: GridGesture,
+    showsWheel: Boolean,
+    cell: Size,
+    paint: Paint,
+    panelColor: Int,
+    textColor: Int,
+    ringColor: Int?,
+    highlightColor: Int,
+    highlightTextColor: Int,
+) {
+    val isWheel = showsWheel && session.labels.size == 9 && session.labels.drop(1).any(String::isNotBlank)
+    val radius = if (isWheel) GoodTaigiWheel.radius(cell) else cell.height * .48f
+    val ring = with(LocalDensity.current) { 1.dp.toPx() }
+    val half = radius + ring
+    val position = remember(session, cell, half) {
+        object : PopupPositionProvider {
+            override fun calculatePosition(
+                anchorBounds: IntRect,
+                windowSize: IntSize,
+                layoutDirection: LayoutDirection,
+                popupContentSize: IntSize,
+            ): IntOffset {
+                val center = GoodTaigiWheel.center(Offset(session.x, session.y), half, cell)
+                return anchorBounds.topLeft + (center - Offset(half, half)).round()
+            }
+        }
+    }
+    Popup(position, properties = wheelWindow) {
+        Canvas(Modifier.size(with(LocalDensity.current) { (2 * half).toDp() })) {
+            val canvas = drawContext.canvas.nativeCanvas
+
+            fun text(
+                label: String,
+                x: Float,
+                y: Float,
+                fontSize: Float,
+                maxWidth: Float,
+                color: Int,
+            ) = paint.drawLabel(canvas, label, Offset(x, y), fontSize, maxWidth, color)
+
             if (isWheel) {
-                if (palette != null) {
+                if (ringColor != null) {
                     paint.color = ringColor
-                    canvas.drawCircle(x, y, radius + density, paint)
+                    canvas.drawCircle(half, half, half, paint)
                 }
                 paint.color = panelColor
-                canvas.drawCircle(x, y, radius, paint)
+                canvas.drawCircle(half, half, radius, paint)
                 for (j in 1..8) {
-                    val label = session.labels[j].trim()
+                    val label = session.labels.getOrElse(j) { "" }.trim()
                     val distance = if (j % 2 == 0) .52f else .74f
-                    val cx = x + radius * dx[j] * distance
-                    val cy = y + radius * dy[j] * distance
+                    val cx = half + radius * dx[j] * distance
+                    val cy = half + radius * dy[j] * distance
                     val isPicked = j == session.picked
                     if (isPicked) {
                         paint.color = highlightColor
@@ -257,10 +304,34 @@ private fun GestureOverlay(
             }
             val core = if (isWheel) radius * .42f else radius
             paint.color = highlightColor
-            canvas.drawCircle(x, y, core, paint)
-            text(session.preview, x, y, if (isWheel) radius * .32f else h * .34f, core * 1.7f, highlightTextColor)
+            canvas.drawCircle(half, half, core, paint)
+            text(session.preview, half, half, if (isWheel) radius * .32f else cell.height * .34f, core * 1.7f, highlightTextColor)
         }
     }
+}
+
+private val wheelWindow =
+    PopupProperties(
+        flags =
+            WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+        excludeFromSystemGesture = false,
+    )
+
+/** Draws [label] centered on [center], shrunk to [maxWidth]. */
+private fun Paint.drawLabel(
+    canvas: android.graphics.Canvas,
+    label: String,
+    center: Offset,
+    fontSize: Float,
+    maxWidth: Float,
+    textColor: Int,
+) {
+    color = textColor
+    textSize = fontSize
+    textSize *= minOf(1f, maxWidth / measureText(label).coerceAtLeast(1f))
+    canvas.drawText(label, center.x, center.y - (ascent() + descent()) / 2, this)
 }
 
 /** The pentagon or the cross of [flick], whose key is at the grid position [place]. */
@@ -359,7 +430,8 @@ private fun holdMs(key: Int): Long =
 /** A frame's margin: a sample from before the hold, delivered after it, would close the layer again. */
 private fun GoodTaigiStroke.Builder.holdDelayMs(): Long =
     when {
-        isOnset() -> 125L
+        // The engine's `NG_PAUSE_CENTER_MS` and `NG_PAUSE_FLICKED_MS`.
+        isOnset() -> if (isAtCenter()) 205L else 140L
         expands() -> GoodTaigiFlickBubble.EXPAND_MS
         else -> holdMs(key) + 20L
     }

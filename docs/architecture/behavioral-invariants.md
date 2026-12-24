@@ -1433,7 +1433,7 @@ On foldable inner screens, tablets, and other wide screens, both mobile apps spl
 
 ### GoodTaigi flick input
 
-[GoodTaigi](good-taigi.md) is a mobile layout, on iOS and Android. While its grid is up, the composing caret can move inside the pending tail (`MoveCaret`), and the marked text (iOS) or composing region (Android) shows it at the engine's UTF-16 preedit offset.
+[GoodTaigi](good-taigi.md) is a mobile layout, on iOS and Android. While its grid is up, the composing caret can move inside the pending tail (`MoveCaret`), and the marked text (iOS) or composing region (Android) shows it at the engine's UTF-16 preedit offset. The flick wheel floats above the finger on both; over the top rows Android's reaches past the keyboard, while iOS's stops at the top of the candidate bar, because a keyboard extension draws nothing above its own view.
 
 ## Change protocol
 
