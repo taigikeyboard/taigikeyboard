@@ -544,10 +544,14 @@ impl Engine {
         if text.is_none() {
             log::warn!("engine.surrounding_text_unreadable token={:?}", self.token);
         }
-        session::set_surrounding_text(
-            &mut self.state,
-            text.map(|text| (text, cursor_pos as usize, anchor_pos as usize)),
-        );
+        self.guarded("set_surrounding_text", (), |engine| {
+            session::set_surrounding_text(
+                &engine.runtime,
+                engine.token,
+                &mut engine.state,
+                text.map(|text| (text, cursor_pos as usize, anchor_pos as usize)),
+            );
+        });
     }
 
     async fn panel_extension_received(&self, _event: Value<'_>) {}

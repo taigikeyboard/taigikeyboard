@@ -438,10 +438,14 @@ pub unsafe extern "C" fn taigi_engine_set_surrounding_text(
     let text = (!text.is_null())
         .then(|| unsafe { CStr::from_ptr(text) }.to_str().ok())
         .flatten();
-    session::set_surrounding_text(
-        &mut engine.state,
-        text.map(|text| (text, cursor as usize, anchor as usize)),
-    );
+    guarded("taigi_engine_set_surrounding_text", (), || {
+        session::set_surrounding_text(
+            &engine.runtime,
+            engine.token,
+            &mut engine.state,
+            text.map(|text| (text, cursor as usize, anchor as usize)),
+        );
+    });
 }
 
 /// # Safety

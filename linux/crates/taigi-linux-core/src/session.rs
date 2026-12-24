@@ -26,21 +26,41 @@ const CAP_SURROUNDING_TEXT: u32 = 1 << 5;
 /// the swap waits for that report rather than delete blind (#866).
 pub fn set_capabilities(state: &mut EngineState, capabilities: u32) {
     state.can_delete_surrounding = capabilities & CAP_SURROUNDING_TEXT != 0;
-    state.text_before_caret = state.surrounding.to_text_before_caret();
+    if !state.can_delete_surrounding {
+        state.surrounding = SurroundingCursor::Unavailable;
+        state.text_before_caret = TextBeforeCaret::Unreported;
+    } else {
+        state.text_before_caret = state.surrounding.to_text_before_caret();
+    }
 }
 
 /// The client's surrounding text — IBus `SetSurroundingText`, Fcitx5
 /// `InputContext::surroundingText` — with the caret and the selection's
-/// anchor in characters; `None` when the client holds none valid. Both
-/// frameworks' GTK modules send it before every key press
-/// (`ibusimcontext.c` `_request_surrounding_text`, `fcitximcontext.cpp`
-/// `fcitx_im_context_filter_keypress`).
-pub fn set_surrounding_text(state: &mut EngineState, text: Option<(&str, usize, usize)>) {
-    state.surrounding = match text {
+/// anchor in characters; `None` when the client holds none valid. GTK/Qt
+/// modules query it before keypresses, though clients and `ibus-daemon`
+/// suppress unchanged reports.
+pub fn set_surrounding_text(
+    runtime: &Runtime,
+    token: ContextToken,
+    state: &mut EngineState,
+    text: Option<(&str, usize, usize)>,
+) {
+    if apply_surrounding_cursor(state, text) {
+        taigi_desktop_core::session::disarm_auto_space(runtime, token, state);
+        state.surrounding = SurroundingCursor::Selection;
+        state.text_before_caret = state.surrounding.to_text_before_caret();
+    }
+}
+
+fn apply_surrounding_cursor(state: &mut EngineState, text: Option<(&str, usize, usize)>) -> bool {
+    let surrounding = match text {
         Some((text, cursor, anchor)) => SurroundingCursor::from_surrounding(text, cursor, anchor),
         None => SurroundingCursor::Unavailable,
     };
+    let is_selection = matches!(surrounding, SurroundingCursor::Selection);
+    state.surrounding = surrounding;
     state.text_before_caret = state.surrounding.to_text_before_caret();
+    is_selection
 }
 
 /// A key as the framework hands it — keysym, keycode, modifier mask with
@@ -92,6 +112,14 @@ pub fn end_session(runtime: &Runtime, token: ContextToken, state: &mut EngineSta
     #[cfg(feature = "e2e-trace")]
     crate::trace::session_end();
     taigi_desktop_core::session::end_session(runtime, token, state)
+}
+
+/// Ends the active composition on a same-field `Reset` while keeping the last
+/// surrounding-text report (`ibus-daemon` drops unchanged re-reports).
+pub fn reset_session(runtime: &Runtime, token: ContextToken, state: &mut EngineState) -> Vec<Emit> {
+    #[cfg(feature = "e2e-trace")]
+    crate::trace::session_end();
+    taigi_desktop_core::session::reset_session(runtime, token, state)
 }
 
 /// Does what the shared session asked of this side and leaves what the shells
@@ -175,7 +203,7 @@ mod tests {
         let mut state = EngineState::default();
         set_capabilities(&mut state, CAP_SURROUNDING_TEXT);
         assert_eq!(state.text_before_caret, TextBeforeCaret::Reported(None));
-        set_surrounding_text(&mut state, Some(("guá ", 4, 4)));
+        apply_surrounding_cursor(&mut state, Some(("guá ", 4, 4)));
         // A repeated SetCapabilities keeps the report: the daemon sends only
         // a text that changed.
         set_capabilities(&mut state, CAP_SURROUNDING_TEXT);
@@ -183,7 +211,15 @@ mod tests {
             state.text_before_caret,
             TextBeforeCaret::Reported(Some(' '))
         );
-        set_surrounding_text(&mut state, None);
+        // Dropping CAP_SURROUNDING_TEXT clears stale surrounding state.
+        set_capabilities(&mut state, 0);
+        assert_eq!(state.surrounding, SurroundingCursor::Unavailable);
+        assert_eq!(state.text_before_caret, TextBeforeCaret::Unreported);
+        assert!(apply_surrounding_cursor(&mut state, Some(("guá ", 4, 0))));
+        assert_eq!(state.surrounding, SurroundingCursor::Selection);
+        set_capabilities(&mut state, CAP_SURROUNDING_TEXT);
+        assert_eq!(state.text_before_caret, TextBeforeCaret::Reported(None));
+        apply_surrounding_cursor(&mut state, None);
         assert_eq!(state.text_before_caret, TextBeforeCaret::Reported(None));
     }
 

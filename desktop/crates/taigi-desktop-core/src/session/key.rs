@@ -15,7 +15,7 @@
 use super::global::{perform_global, pick_symbol};
 use super::{
     is_vertical_layout, present_table, Emit, EngineState, KeyReply, KeySurface, ListSelection,
-    Recorder,
+    Recorder, SurroundingCursor, TextBeforeCaret,
 };
 use crate::composing::{
     pass_through_may_consume, perform_intent, spaces_candidate_commits, ArmedAutoSpace,
@@ -28,6 +28,36 @@ use crate::keys::{
 };
 use crate::runtime::DesktopRuntime;
 use crate::settings::{keys, InputMode, SettingsDocument};
+
+/// Whether an unhandled or pass-through key can edit document text or move
+/// the caret. Non-editing keys (`Ctrl+S`, `Ctrl+C`, `Esc`, bare `F5`, etc.)
+/// leave the host's surrounding-text report valid because GTK/Qt and
+/// `ibus-daemon` suppress unchanged re-reports.
+fn key_may_mutate_host_cursor(snapshot: &KeyEventSnapshot, input_mode: InputMode) -> bool {
+    if snapshot.navigation_key.is_some() || snapshot.line_edge_key.is_some() {
+        return true;
+    }
+    if ComposingKeyIntent::document_text(snapshot, input_mode).is_some() {
+        return true;
+    }
+    if let Some(ch) = snapshot.unmodified_characters() {
+        if matches!(ch, "\u{08}" | "\u{7F}" | "\u{F728}" | "\r" | "\n" | "\t") {
+            return true;
+        }
+        let has_cmd_or_ctrl =
+            (snapshot.modifiers.control || snapshot.modifiers.win) && !snapshot.modifiers.alt;
+        if has_cmd_or_ctrl
+            && ch.len() == 1
+            && matches!(
+                ch.as_bytes()[0].to_ascii_lowercase(),
+                b'v' | b'x' | b'z' | b'y' | b'a' | b'h' | b'd' | b'k' | b'u' | b'w'
+            )
+        {
+            return true;
+        }
+    }
+    snapshot.is_named_special_key && snapshot.modifiers.shift
+}
 
 /// The classifier's answer plus everything the key does — the Windows
 /// `key_down` for one context: the global chords and the two overlays
@@ -146,6 +176,10 @@ pub fn process_key(
     // that composes (the Windows `key_down` order). Every key is the
     // document's; entering the mode already ended the composition.
     if state.language_mode.is_english() {
+        if key_may_mutate_host_cursor(snapshot, bindings.input_mode) {
+            state.surrounding.outdate();
+            state.text_before_caret.outdate();
+        }
         return KeyReply {
             handled: false,
             emits,
@@ -193,6 +227,10 @@ pub fn process_key(
         // outside a composition also ends the next-word context.
         state.armed_auto_space = false;
         state.composing_auto_space = false;
+        if key_may_mutate_host_cursor(snapshot, bindings.input_mode) {
+            state.surrounding.outdate();
+            state.text_before_caret.outdate();
+        }
         if let Some(coordinator) = runtime.coordinator_if_built() {
             if let Ok(mut coordinator) = coordinator.try_lock() {
                 if let Some(manager) = coordinator.manager(token) {
@@ -233,6 +271,25 @@ pub fn process_key(
 /// taken down. The token's ownership is released so the next context claims a
 /// fresh session.
 pub fn end_session(
+    runtime: &DesktopRuntime,
+    token: ContextToken,
+    state: &mut EngineState,
+) -> Vec<Emit> {
+    let emits = reset_session(runtime, token, state);
+    state.surrounding = SurroundingCursor::Unavailable;
+    state.text_before_caret = if state.can_delete_surrounding {
+        state.surrounding.to_text_before_caret()
+    } else {
+        TextBeforeCaret::Unreported
+    };
+    emits
+}
+
+/// Ends the active composition and arms on a same-field `Reset` while keeping
+/// the host's last surrounding-text report: `ibus-daemon` drops unchanged
+/// re-reports after `Reset`, so clearing `surrounding` there would leave
+/// look-behind/look-ahead `Unavailable` until the text or caret moves.
+pub fn reset_session(
     runtime: &DesktopRuntime,
     token: ContextToken,
     state: &mut EngineState,
@@ -294,11 +351,14 @@ pub fn begin_session(runtime: &DesktopRuntime, state: &mut EngineState) -> Vec<E
     emits
 }
 
-/// Clears both shell and engine auto-space arms for `token` (without bringing
-/// the runtime up when no key has built it yet).
+/// Clears both shell and engine auto-space arms for `token` and outdates the
+/// cached surrounding cursor (without bringing the runtime up when no key has
+/// built it yet).
 pub fn disarm_auto_space(runtime: &DesktopRuntime, token: ContextToken, state: &mut EngineState) {
     state.armed_auto_space = false;
     state.composing_auto_space = false;
+    state.surrounding.outdate();
+    state.text_before_caret.outdate();
     if let Some(coordinator) = runtime.coordinator_if_built() {
         let mut coordinator = coordinator
             .lock()
@@ -348,6 +408,12 @@ fn clear_surface(
     state.clear_list();
     state.armed_auto_space = false;
     state.composing_auto_space = false;
+    state.surrounding = SurroundingCursor::Unavailable;
+    state.text_before_caret = if state.can_delete_surrounding {
+        state.surrounding.to_text_before_caret()
+    } else {
+        TextBeforeCaret::Unreported
+    };
     state.symbol_picker = None;
     present_table(runtime, state, settings, bindings, emits);
 }
@@ -692,7 +758,9 @@ fn run_key(
     } else {
         was_composing_armed && !recorder.has_written()
     };
-    if recorder.has_written() {
+    if recorder.has_written()
+        || (!handled && key_may_mutate_host_cursor(snapshot, bindings.input_mode))
+    {
         state.text_before_caret.outdate();
         state.surrounding.outdate();
     }
