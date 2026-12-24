@@ -8,10 +8,10 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
 
 use taigi_desktop_core::composing::{
-    composing_key_may_swallow, insert_symbol, pass_through_may_consume, pass_through_may_swap,
-    perform_intent, represent_list, represent_list_following, spaces_candidate_commits,
-    symbol_may_swap, ArmedAutoSpace, CandidateSource, ComposingEffectExecutor, ComposingManager,
-    EngineNextWord, IntentSurface, SystemClock,
+    composing_key_may_swallow, insert_symbol, pass_through_may_consume, pass_through_may_prepend,
+    pass_through_may_swap, perform_intent, represent_list, represent_list_following,
+    spaces_candidate_commits, symbol_may_swap, ArmedAutoSpace, CandidateSource,
+    ComposingEffectExecutor, ComposingManager, EngineNextWord, IntentSurface, SystemClock,
 };
 use taigi_desktop_core::dictionary_artifacts::DictionaryArtifacts;
 use taigi_desktop_core::engine::{self, Effect, HostContextAvailability, HostCursorContext};
@@ -2593,4 +2593,165 @@ fn a_romanization_key_flashes_its_cap_only_while_the_panel_is_wanted() {
         }
         assert_eq!(rig.surface.typed_tps_caps, expected);
     }
+}
+
+#[test]
+fn idle_alphanumeric_prepend_gates_and_executes_without_arming_trailing_space() {
+    use taigi_desktop_core::keys::ToneInputScheme;
+
+    let key = |ch: &str| KeyEventSnapshot::text(ch, KeyModifiers::NONE);
+    let cursor = |before: &str| {
+        Some(HostCursorContext {
+            availability: HostContextAvailability::HostContextAvailable as i32,
+            caret_matches_arm: false,
+            char_before: before.to_owned(),
+            char_after: String::new(),
+            can_delete_surrounding: true,
+        })
+    };
+
+    // Gate truth table: `pass_through_may_prepend` / `pass_through_may_consume`.
+    let mut settings = SettingsDocument::default();
+    settings.set_bool(&keys::IS_AUTO_SPACE_ENABLED, true);
+    settings.set_bool(&keys::IS_HAN_LO_AUTO_SPACE_ENABLED, true);
+    // Standard: `q` starts composition (false), digits, non-ASCII Latin, and Hanji pass through (true).
+    assert!(!pass_through_may_prepend(&key("q"), &settings));
+    assert!(pass_through_may_prepend(&key("1"), &settings));
+    assert!(pass_through_may_prepend(&key("箍"), &settings));
+    assert!(pass_through_may_consume(
+        &key("1"),
+        &settings,
+        ArmedAutoSpace::None
+    ));
+    assert!(pass_through_may_consume(
+        &key("箍"),
+        &settings,
+        ArmedAutoSpace::None
+    ));
+    assert!(pass_through_may_prepend(&key("é"), &settings));
+    assert!(!pass_through_may_prepend(&key("５"), &settings));
+    assert!(!pass_through_may_prepend(&key("a"), &settings));
+    assert!(!pass_through_may_prepend(
+        &KeyEventSnapshot::chord(None, "q", KeyModifiers::CONTROL),
+        &settings
+    ));
+    // Telex: tone keys `q`/`w`/`Q`, digits, and Hanji pass through and may prepend.
+    settings.set_choice(&keys::TONE_INPUT_SCHEME, ToneInputScheme::Telex);
+    for ch in ["q", "w", "Q", "1", "箍"] {
+        assert!(pass_through_may_prepend(&key(ch), &settings), "{ch}");
+        assert!(
+            pass_through_may_consume(&key(ch), &settings, ArmedAutoSpace::None),
+            "{ch}"
+        );
+    }
+    assert!(!pass_through_may_prepend(&key("a"), &settings));
+    // Han-Lo OFF and TPS never prepend.
+    settings.set_bool(&keys::IS_HAN_LO_AUTO_SPACE_ENABLED, false);
+    assert!(!pass_through_may_prepend(&key("q"), &settings));
+    assert!(!pass_through_may_prepend(&key("1"), &settings));
+    assert!(!pass_through_may_prepend(&key("箍"), &settings));
+    settings.set_bool(&keys::IS_HAN_LO_AUTO_SPACE_ENABLED, true);
+    settings.set_choice(&keys::INPUT_MODE, InputMode::Tps);
+    assert!(!pass_through_may_prepend(&key("q"), &settings));
+    assert!(!pass_through_may_prepend(&key("1"), &settings));
+    assert!(!pass_through_may_prepend(&key("箍"), &settings));
+
+    // Execution: 我 + q -> " q" (no arm), then w -> unhandled.
+    let mut rig = configured_rig(true, |settings| {
+        settings.set_bool(&keys::IS_HAN_LO_AUTO_SPACE_ENABLED, true);
+        settings.set_choice(&keys::TONE_INPUT_SCHEME, ToneInputScheme::Telex);
+    });
+    rig.surface.host_cursor = cursor("我");
+    assert!(rig.run(ComposingKeyIntent::PassThrough, &key("q")));
+    assert_eq!(rig.calls(), ["insert \" q\""]);
+    rig.surface.calls.clear();
+    rig.surface.host_cursor = cursor("q");
+    assert!(!rig.run(ComposingKeyIntent::PassThrough, &key("w")));
+    assert!(rig.calls().is_empty(), "{:?}", rig.calls());
+
+    // Execution: 我 + 1 -> " 1", then 0 -> unhandled.
+    rig.surface.host_cursor = cursor("我");
+    assert!(rig.run(ComposingKeyIntent::PassThrough, &key("1")));
+    assert_eq!(rig.calls(), ["insert \" 1\""]);
+    rig.surface.calls.clear();
+    rig.surface.host_cursor = cursor("1");
+    assert!(!rig.run(ComposingKeyIntent::PassThrough, &key("0")));
+    assert!(rig.calls().is_empty(), "{:?}", rig.calls());
+
+    // Execution: 0| + idle PassThrough Hanji "箍" -> " 箍"; 我| + "箍" -> unhandled.
+    rig.surface.host_cursor = cursor("0");
+    assert!(rig.run(ComposingKeyIntent::PassThrough, &key("箍")));
+    assert_eq!(rig.calls(), ["insert \" 箍\""]);
+    rig.surface.calls.clear();
+    rig.surface.host_cursor = cursor("我");
+    assert!(!rig.run(ComposingKeyIntent::PassThrough, &key("箍")));
+    assert!(rig.calls().is_empty(), "{:?}", rig.calls());
+
+    // Execution: 0| + commit Hanji "我" under Han-Lo ON -> " 我".
+    rig.surface.calls.clear();
+    rig.surface.host_cursor = cursor("0");
+    rig.type_word("gua");
+    rig.select_cell("我");
+    assert!(rig.run(ComposingKeyIntent::CommitHighlightedCandidate, &no_key()));
+    assert_eq!(rig.calls(), ["commit  我", "list closed"]);
+    rig.surface.calls.clear();
+
+    // Remapped key: 我 + remapped q -> " q"; q + remapped q -> "q".
+    rig.surface.host_cursor = cursor("我");
+    assert!(rig.run(ComposingKeyIntent::PassThrough, &remapped(key("q"))));
+    assert_eq!(rig.calls(), ["insert \" q\""]);
+    rig.surface.calls.clear();
+    rig.surface.host_cursor = cursor("q");
+    assert!(rig.run(ComposingKeyIntent::PassThrough, &remapped(key("q"))));
+    assert_eq!(rig.calls(), ["insert \"q\""]);
+    rig.surface.calls.clear();
+
+    // Unavailable host falls back to BareHanji once; Selection suppresses prepend.
+    rig.surface.host_cursor = cursor("我");
+    rig.type_word("gua");
+    rig.select_cell("我");
+    assert!(rig.run(ComposingKeyIntent::CommitHighlightedCandidate, &no_key()));
+    rig.surface.calls.clear();
+    rig.surface.host_cursor = Some(HostCursorContext {
+        availability: HostContextAvailability::HostContextUnavailable as i32,
+        ..HostCursorContext::default()
+    });
+    assert!(rig.run(ComposingKeyIntent::PassThrough, &key("q")));
+    assert_eq!(rig.calls(), ["insert \" q\""]);
+    rig.surface.calls.clear();
+    assert!(!rig.run(ComposingKeyIntent::PassThrough, &key("w")));
+    assert!(rig.calls().is_empty(), "{:?}", rig.calls());
+
+    rig.surface.host_cursor = cursor("我");
+    rig.type_word("gua");
+    rig.select_cell("我");
+    assert!(rig.run(ComposingKeyIntent::CommitHighlightedCandidate, &no_key()));
+    rig.surface.calls.clear();
+    rig.surface.host_cursor = Some(HostCursorContext {
+        availability: HostContextAvailability::HostContextSelection as i32,
+        ..HostCursorContext::default()
+    });
+    assert!(!rig.run(ComposingKeyIntent::PassThrough, &key("q")));
+    assert!(rig.calls().is_empty(), "{:?}", rig.calls());
+    drop(rig);
+
+    // (ON, OFF) and TPS never prepend even after Hanji or digits.
+    let mut off = new_rig(true);
+    off.surface.host_cursor = cursor("我");
+    assert!(!off.run(ComposingKeyIntent::PassThrough, &key("1")));
+    assert!(off.calls().is_empty(), "{:?}", off.calls());
+    off.surface.host_cursor = cursor("0");
+    off.type_word("gua");
+    off.select_cell("我");
+    assert!(off.run(ComposingKeyIntent::CommitHighlightedCandidate, &no_key()));
+    assert_eq!(off.calls(), ["commit 我", "list closed"]);
+    drop(off);
+
+    let mut tps = configured_tps_rig(|settings| {
+        settings.set_bool(&keys::IS_AUTO_SPACE_ENABLED, true);
+        settings.set_bool(&keys::IS_HAN_LO_AUTO_SPACE_ENABLED, true);
+    });
+    tps.surface.host_cursor = cursor("我");
+    assert!(!tps.run(ComposingKeyIntent::PassThrough, &key("1")));
+    assert!(tps.calls().is_empty(), "{:?}", tps.calls());
 }

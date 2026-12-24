@@ -1638,4 +1638,114 @@ final class AutoSpaceControllerTests: XCTestCase {
         _ = try session.controller.handle(TestFixtures.keyDownEvent(characters: "\r", modifiers: .shift), client: session.client)
         XCTAssertEqual(session.client.documentTextForReads, "漢\u{FE00} guá ")
     }
+
+    func testIdleAlphanumericKeys_prependHanLoSpaceAfterHanji_withoutTrailingAutoSpace() throws {
+        // Telex: 我 + q + w -> "我 qw", then Hanji 人 -> "我 qw 人".
+        let telex = try makeChromiumTelexHanLoSession(staleMarkedRange: false, documentText: "我")
+        XCTAssertTrue(try telex.controller.handle(TestFixtures.keyDownEvent(characters: "q"), client: telex.client))
+        XCTAssertEqual(telex.client.documentTextForReads, "我 q")
+        XCTAssertFalse(try telex.controller.handle(TestFixtures.keyDownEvent(characters: "w"), client: telex.client))
+        telex.client.documentTextForReads = "我 qw"
+        telex.client.selectedRangeToReturn = NSRange(location: 4, length: 0)
+        try telex.type("lang")
+        try telex.walk(to: "人")
+        _ = try telex.controller.handle(TestFixtures.keyDownEvent(characters: " "), client: telex.client)
+        XCTAssertEqual(telex.client.documentTextForReads, "我 qw 人")
+
+        // Standard: 我 + 1 + 0 -> "我 10".
+        let standard = try makeDocumentSession {
+            $0.isAutoSpaceEnabled = true
+            $0.isHanLoAutoSpaceEnabled = true
+        }
+        standard.client.documentTextForReads = "我"
+        standard.client.selectedRangeToReturn = NSRange(location: 1, length: 0)
+        XCTAssertTrue(try standard.controller.handle(TestFixtures.keyDownEvent(characters: "1"), client: standard.client))
+        XCTAssertEqual(standard.client.documentTextForReads, "我 1")
+        XCTAssertFalse(try standard.controller.handle(TestFixtures.keyDownEvent(characters: "0"), client: standard.client))
+
+        // Han-Lo OFF and TPS do not prepend.
+        let hanLoOff = try makeDocumentSession {
+            $0.isAutoSpaceEnabled = true
+            $0.isHanLoAutoSpaceEnabled = false
+        }
+        hanLoOff.client.documentTextForReads = "我"
+        hanLoOff.client.selectedRangeToReturn = NSRange(location: 1, length: 0)
+        XCTAssertFalse(try hanLoOff.controller.handle(TestFixtures.keyDownEvent(characters: "1"), client: hanLoOff.client))
+
+        let tps = try makeDocumentSession {
+            $0.userDefaults.set(InputMode.tps.rawValue, forKey: SettingsStore.Keys.inputMode.name)
+            $0.isAutoSpaceEnabled = true
+            $0.isHanLoAutoSpaceEnabled = true
+        }
+        tps.client.documentTextForReads = "我"
+        tps.client.selectedRangeToReturn = NSRange(location: 1, length: 0)
+        // Use a non-TPS-layout alphanumeric key (`é`); ASCII `1` types `ㄅ` under TPS.
+        XCTAssertFalse(try tps.controller.handle(TestFixtures.keyDownEvent(characters: "é"), client: tps.client))
+    }
+
+    func testDigitCursorLookAround_prependsHanLoSpaceBeforeHanji_andNotBeforeLatin() throws {
+        // Standalone test so `makeChromiumTelexHanLoSession`'s swapped Space/Return bindings do not leak in.
+        // Commit look-around across digits: 100| + 我 -> "100 我", 我 + 1 + 0 + 人 -> "我 10 人",
+        // 100| + guá (raw Latin) -> "100guá ", and Han-Lo OFF 100| + 我 -> "100我".
+        try withHanjiFirst(true) {
+            let digitBeforeHanji = try makeDocumentSession {
+                $0.isAutoSpaceEnabled = true
+                $0.isHanLoAutoSpaceEnabled = true
+            }
+            for index in 0 ... 20 {
+                digitBeforeHanji.client.caretRects[index] = CGRect(x: 120, y: 400, width: 1, height: 18)
+            }
+            digitBeforeHanji.client.documentTextForReads = "100"
+            digitBeforeHanji.client.selectedRangeToReturn = NSRange(location: 3, length: 0)
+            try digitBeforeHanji.type("gua")
+            try digitBeforeHanji.walk(to: "我")
+            _ = try digitBeforeHanji.controller.handle(TestFixtures.keyDownEvent(characters: "\r"), client: digitBeforeHanji.client)
+            XCTAssertEqual(digitBeforeHanji.client.documentTextForReads, "100 我")
+
+            let hanjiDigitsHanji = try makeDocumentSession {
+                $0.isAutoSpaceEnabled = true
+                $0.isHanLoAutoSpaceEnabled = true
+            }
+            for index in 0 ... 20 {
+                hanjiDigitsHanji.client.caretRects[index] = CGRect(x: 120, y: 400, width: 1, height: 18)
+            }
+            hanjiDigitsHanji.client.documentTextForReads = "我"
+            hanjiDigitsHanji.client.selectedRangeToReturn = NSRange(location: 1, length: 0)
+            XCTAssertTrue(try hanjiDigitsHanji.controller.handle(TestFixtures.keyDownEvent(characters: "1"), client: hanjiDigitsHanji.client))
+            XCTAssertFalse(try hanjiDigitsHanji.controller.handle(TestFixtures.keyDownEvent(characters: "0"), client: hanjiDigitsHanji.client))
+            hanjiDigitsHanji.client.documentTextForReads = "我 10"
+            hanjiDigitsHanji.client.selectedRangeToReturn = NSRange(location: 4, length: 0)
+            try hanjiDigitsHanji.type("lang")
+            try hanjiDigitsHanji.walk(to: "人")
+            _ = try hanjiDigitsHanji.controller.handle(TestFixtures.keyDownEvent(characters: "\r"), client: hanjiDigitsHanji.client)
+            XCTAssertEqual(hanjiDigitsHanji.client.documentTextForReads, "我 10 人")
+
+            let digitBeforeLatin = try makeDocumentSession {
+                $0.isAutoSpaceEnabled = true
+                $0.isHanLoAutoSpaceEnabled = true
+            }
+            for index in 0 ... 20 {
+                digitBeforeLatin.client.caretRects[index] = CGRect(x: 120, y: 400, width: 1, height: 18)
+            }
+            digitBeforeLatin.client.documentTextForReads = "100"
+            digitBeforeLatin.client.selectedRangeToReturn = NSRange(location: 3, length: 0)
+            try digitBeforeLatin.type("gua2")
+            _ = try digitBeforeLatin.controller.handle(TestFixtures.keyDownEvent(characters: "\r", modifiers: .shift), client: digitBeforeLatin.client)
+            XCTAssertEqual(digitBeforeLatin.client.documentTextForReads, "100guá ")
+
+            let hanLoOffHanji = try makeDocumentSession {
+                $0.isAutoSpaceEnabled = true
+                $0.isHanLoAutoSpaceEnabled = false
+            }
+            for index in 0 ... 20 {
+                hanLoOffHanji.client.caretRects[index] = CGRect(x: 120, y: 400, width: 1, height: 18)
+            }
+            hanLoOffHanji.client.documentTextForReads = "100"
+            hanLoOffHanji.client.selectedRangeToReturn = NSRange(location: 3, length: 0)
+            try hanLoOffHanji.type("gua")
+            try hanLoOffHanji.walk(to: "我")
+            _ = try hanLoOffHanji.controller.handle(TestFixtures.keyDownEvent(characters: "\r"), client: hanLoOffHanji.client)
+            XCTAssertEqual(hanLoOffHanji.client.documentTextForReads, "100我")
+        }
+    }
 }

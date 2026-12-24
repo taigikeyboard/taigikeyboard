@@ -156,7 +156,10 @@ final class ComposingBackend {
         var message = Taigi_DesktopShell_InsertSymbolRequest()
         message.token = request.session.value
         message.symbol = symbol
-        message.panel = Self.panel(request, attaches: symbolMaySwap(symbol, settings: request.settings))
+        message.panel = Self.panel(
+            request,
+            attaches: request.panel.isHostSwapArmed && symbolMaySwap(symbol, settings: request.settings),
+        )
         return session(.insertSymbol(message), in: request, op: "insertSymbol")?.effects
     }
 
@@ -363,17 +366,18 @@ final class ComposingBackend {
                 settings: request.settings,
             )
         }
-        return passThroughMaySwap(key, settings: request.settings)
+        return passThroughMaySwap(key, isArmed: request.panel.isHostSwapArmed, settings: request.settings)
     }
 
     /// Whether a pass-through `key` would consume an armed auto space (idle
-    /// Space swallow or attaching-punctuation swap): the core's verdict
-    /// (`pass_through_may_swap`) under `settings` — what the key types, or under
-    /// TPS the full-width mark it writes. False when the seam gives no answer
-    /// (logged): no swap or swallow is offered.
-    private func passThroughMaySwap(_ key: KeyEventSnapshot, settings: SettingsStore) -> Bool {
+    /// Space swallow or attaching-punctuation swap) or prepend a Han-Lo leading
+    /// space: the core's verdict (`pass_through_may_swap` / `pass_through_may_prepend`)
+    /// under `settings` — what the key types, or under TPS the full-width mark
+    /// it writes. False when the seam gives no answer (logged).
+    private func passThroughMaySwap(_ key: KeyEventSnapshot, isArmed: Bool, settings: SettingsStore) -> Bool {
         var message = Taigi_DesktopShell_PassThroughSwapRequest()
         message.event = Taigi_DesktopShell_KeyEvent(key)
+        message.isArmed = isArmed
         return maySwap(op: "passThroughSwap", request: .passThroughSwap(message), settings: settings) {
             guard case let .passThroughSwap(reply) = $0 else { return nil }
             return reply.maySwap

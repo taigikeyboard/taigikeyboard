@@ -934,7 +934,9 @@ public final class TaigiInputController: IMKInputController {
                         recentMarkedTexts: recentMarked,
                     )
                 }
-            } else if armedSwap != nil {
+            } else if armedSwap != nil
+                || (settings.isAutoSpaceEnabled && settings.isHanLoAutoSpaceEnabled && settings.inputMode != .tps)
+            {
                 hostCursor = { Self.probeHostCursor(in: client, armedAt: armedSwap, isComposing: false) }
             }
         }
@@ -950,6 +952,7 @@ public final class TaigiInputController: IMKInputController {
                     candidatePresenter.candidateIndex(forKeySlot: slot, ownedBy: sessionToken)
                 },
                 hostCursorContext: hostCursor,
+                isHostSwapArmed: armedSwap != nil,
             ),
         )
     }

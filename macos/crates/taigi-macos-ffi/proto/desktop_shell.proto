@@ -635,10 +635,11 @@ enum SymbolPickerAction {
   SYMBOL_PICKER_ACTION_CLOSE_AND_PASS_THROUGH = 3;
 }
 
-// Whether a key would consume an armed auto space, read under the settings
-// snapshot this request must carry:
-// - When `is_composing` is false (`pass_through_may_swap`): an idle Space
-//   swallow or attaching-punctuation swap before `KeyRequest.PanelState`.
+// Whether a key would consume an armed auto space or prepend a Han-Lo leading
+// space, read under the settings snapshot this request must carry:
+// - When `is_composing` is false: `(is_armed && pass_through_may_swap)` for
+//   an idle Space swallow or attaching-punctuation swap, OR
+//   `pass_through_may_prepend` for an idle alphanumeric key after Hanji.
 // - When `is_composing` is true (`composing_key_may_swallow`): a committing
 //   key that would finalize a leading-hyphen composition and swallow its
 //   preceding auto-inserted space.
@@ -647,6 +648,7 @@ message PassThroughSwapRequest {
   KeyEvent event = 1;
   bool is_composing = 2;
   bool is_list_on_screen = 3;
+  bool is_armed = 4;
 }
 
 message PassThroughSwapReply {

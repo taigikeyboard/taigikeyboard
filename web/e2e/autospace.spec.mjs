@@ -449,3 +449,54 @@ test("TPS mini-keyboard key press syncs host cursor and detects external caret m
   await editor.press("Enter");
   await expect.poll(() => textOf(editor)).toMatch(/^.+abc$/);
 });
+
+test("idle alphanumeric keys prepend Han-Lo space after Hanji without trailing auto-space", async ({
+  page,
+}) => {
+  // Telex idle q/w after Hanji under HAN_LO_ON, followed by Hanji commit.
+  const editor = await open(page, {
+    settings: { ...HAN_LO_ON, toneInputScheme: "telex" },
+  });
+  await seedRaw(editor, "我");
+  await editor.press("q");
+  await editor.press("w");
+  await expectText(editor, "我 qw");
+  await commitWord(editor);
+  await expectText(editor, "我 qw 台灣");
+
+  // Standard idle digits after Hanji under HAN_LO_ON.
+  const stdEditor = await open(page, { settings: HAN_LO_ON });
+  await seedRaw(stdEditor, "我");
+  await stdEditor.press("1");
+  await stdEditor.press("0");
+  await expectText(stdEditor, "我 10");
+  await commitCandidate(page, stdEditor, "khoo", "箍");
+  await expectText(stdEditor, "我 10 箍");
+
+  // Digit before Hanji commit prepends space (100| + 箍 -> "100 箍").
+  await seedRaw(stdEditor, "100");
+  await commitCandidate(page, stdEditor, "khoo", "箍");
+  await expectText(stdEditor, "100 箍");
+
+  // Digit before Roman commit does not prepend (Alnum| -> Alnum).
+  await seedRaw(stdEditor, "100");
+  await stdEditor.press("`");
+  await commitRaw(stdEditor, "gua2");
+  await expectText(stdEditor, "100guá ");
+
+  // Under AUTO_ON (Han-Lo OFF), idle digits, Telex tone keys, and digit-before-Hanji stay adjacent.
+  const offEditor = await open(page, {
+    settings: { ...AUTO_ON, toneInputScheme: "telex" },
+  });
+  await seedRaw(offEditor, "我");
+  await offEditor.press("q");
+  await offEditor.press("w");
+  await expectText(offEditor, "我qw");
+  await seedRaw(offEditor, "我");
+  await offEditor.press("1");
+  await offEditor.press("0");
+  await expectText(offEditor, "我10");
+  await seedRaw(offEditor, "100");
+  await commitCandidate(page, offEditor, "khoo", "箍");
+  await expectText(offEditor, "100箍");
+});
