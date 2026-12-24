@@ -7,6 +7,7 @@
 
 import {
   clusterBefore,
+  SELECTION_CURSOR,
   Surface,
   scalarAfter,
   takeClusterBefore,
@@ -413,10 +414,12 @@ class InputWrites {
     if (
       focusedElement() !== element ||
       selectionStart === null ||
-      selectionEnd === null ||
-      selectionStart !== selectionEnd
+      selectionEnd === null
     ) {
       return UNAVAILABLE_CURSOR;
+    }
+    if (selectionStart !== selectionEnd) {
+      return SELECTION_CURSOR;
     }
     return {
       available: true,
@@ -939,8 +942,11 @@ class EditableWrites {
    */
   cursorContext() {
     const range = this.#range();
-    if (range === null || !range.collapsed) {
+    if (range === null) {
       return UNAVAILABLE_CURSOR;
+    }
+    if (!range.collapsed) {
+      return SELECTION_CURSOR;
     }
     const ctx = editableCursorContext(this.#host, range);
     if (
@@ -1122,7 +1128,7 @@ class CodeMirror5Writes extends InputWrites {
    */
   cursorContext() {
     if (this.#root.querySelector(".CodeMirror-selected")) {
-      return UNAVAILABLE_CURSOR;
+      return SELECTION_CURSOR;
     }
     const ctx = super.cursorContext();
     // CM5 empties its hidden textarea across cursor moves and resets, so an

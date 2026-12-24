@@ -10,6 +10,7 @@ import {
   serialize,
 } from "./markdown.js";
 import {
+  SELECTION_CURSOR,
   scalarAfter,
   takeClusterBefore,
   UNAVAILABLE_CURSOR,
@@ -316,8 +317,11 @@ function $textAfter(node, parent) {
  */
 function $cursorContext() {
   const selection = $getSelection();
-  if (!$isRangeSelection(selection) || !selection.isCollapsed()) {
+  if (!$isRangeSelection(selection)) {
     return UNAVAILABLE_CURSOR;
+  }
+  if (!selection.isCollapsed()) {
+    return SELECTION_CURSOR;
   }
   const anchorNode = selection.anchor.getNode();
   const anchorOffset = selection.anchor.offset;

@@ -604,9 +604,16 @@ function typeInto(target) {
 
 /** @returns {void} */
 function syncHostCursor() {
-  const { available, charBefore, charAfter } = surface.cursorContext();
+  const { available, hasSelection, charBefore, charAfter } =
+    surface.cursorContext();
   run((current) =>
-    current.setHostCursor(available, charBefore, charAfter, true),
+    current.setHostCursor(
+      available,
+      Boolean(hasSelection),
+      charBefore,
+      charAfter,
+      true,
+    ),
   );
 }
 

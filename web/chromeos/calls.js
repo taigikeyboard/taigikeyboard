@@ -410,6 +410,7 @@ function extractAroundPreedit(
 export class SurroundingTracker {
   hasSurrounding = false;
   available = false;
+  hasSelection = false;
   charBefore = "";
   charAfter = "";
   /** @type {number | null} */
@@ -430,6 +431,7 @@ export class SurroundingTracker {
   reset() {
     this.hasSurrounding = false;
     this.available = false;
+    this.hasSelection = false;
     this.charBefore = "";
     this.charAfter = "";
     this.absCaret = null;
@@ -449,6 +451,7 @@ export class SurroundingTracker {
    */
   clear() {
     this.available = false;
+    this.hasSelection = false;
     this.charBefore = "";
     this.charAfter = "";
     this.absCaret = null;
@@ -577,6 +580,7 @@ export class SurroundingTracker {
     }
     if (wrote) {
       this.available = false;
+      this.hasSelection = false;
       this.pendingWrites.push(...addedWrites);
     } else if (
       this.pendingClearCaret !== null &&
@@ -605,6 +609,7 @@ export class SurroundingTracker {
       info.anchor <= info.text.length;
     if (!isValid || info.focus !== info.anchor) {
       this.available = false;
+      this.hasSelection = isValid && info.focus !== info.anchor;
       this.absCaret = null;
       this.pendingWrites = [];
       this.pendingClearCaret = null;
@@ -615,6 +620,7 @@ export class SurroundingTracker {
       return { disarm: true };
     }
 
+    this.hasSelection = false;
     const absCaret = info.offset + info.focus;
     const textBeforeFocus = info.text.slice(0, info.focus);
 
@@ -828,14 +834,184 @@ export class SurroundingTracker {
 
   /**
    * Returns the cursor snapshot to pass into `Session.setHostCursor`.
-   * @returns {{ available: boolean, charBefore: string, charAfter: string, canDeleteSurrounding: boolean }}
+   * @returns {{ available: boolean, hasSelection: boolean, charBefore: string, charAfter: string, canDeleteSurrounding: boolean }}
    */
   hostCursor() {
     return {
       available: this.available,
+      hasSelection: this.hasSelection,
       charBefore: this.charBefore,
       charAfter: this.charAfter,
       canDeleteSurrounding: this.hasSurrounding,
     };
   }
+}
+
+/**
+ * Serializes ChromeOS IME lifecycle, surrounding-text, key, candidate, and
+ * storage listeners over one queue while rejecting stale `contextID` events.
+ * Extracted for Node unit testing (`tests/chromeos-worker.test.mjs`).
+ * @param {{
+ *   started: Promise<unknown>,
+ *   surrounding: SurroundingTracker,
+ *   isResetStorm: (context: chrome.input.ime.InputContext | null) => boolean,
+ *   keepAlive: () => void,
+ *   letGo: () => void,
+ *   isTrapped: () => boolean,
+ *   showModeInTray: (isActive: boolean) => void,
+ *   syncHostCursor: () => void,
+ *   beginSession: () => void,
+ *   endSession: () => void,
+ *   focusLost: () => void,
+ *   disarmAutoSpace: () => void,
+ *   handleKey: (keyData: chrome.input.ime.KeyboardEvent) => { handled: boolean, afterCalls: ImeCall[] },
+ *   runAfterCalls: (afterCalls: ImeCall[]) => Promise<void>,
+ *   keyEventHandled: (requestId: string, handled: boolean) => void,
+ *   clickCandidate: (candidateID: number) => void,
+ *   onError?: (label: string, error: unknown) => void,
+ * }} deps
+ */
+export function createWorkerLifecycle(deps) {
+  /** @type {chrome.input.ime.InputContext | null} */
+  let context = null;
+  /** @type {number | null} */
+  let latestContextID = null;
+  let active = false;
+  /** @type {Promise<void>} */
+  let queue = deps.started.then(() => undefined);
+
+  const reportError =
+    deps.onError ?? ((label, error) => console.error(label, error));
+
+  /**
+   * @param {string} label
+   * @param {() => void | Promise<void>} task
+   */
+  function enqueue(label, task) {
+    queue = queue
+      .then(task)
+      .catch((/** @type {unknown} */ error) => reportError(label, error));
+  }
+
+  function leaveField() {
+    deps.surrounding.reset();
+    deps.endSession();
+    deps.focusLost();
+    context = null;
+  }
+
+  function activateNow() {
+    deps.keepAlive();
+    if (!active) {
+      active = true;
+      deps.showModeInTray(active);
+    }
+  }
+
+  return {
+    enqueue,
+    getContext: () => context,
+    isActive: () => active,
+    drain: () => queue,
+    onActivate() {
+      deps.keepAlive();
+      enqueue("activate.failed", activateNow);
+    },
+    onDeactivated() {
+      latestContextID = null;
+      enqueue("deactivated.failed", () => {
+        active = false;
+        leaveField();
+        if (!deps.isTrapped()) {
+          deps.letGo();
+        }
+      });
+    },
+    /** @param {chrome.input.ime.InputContext} focused */
+    onFocus(focused) {
+      latestContextID = focused.contextID;
+      enqueue("focus.failed", () => {
+        // Out-of-order onFocus(B) before onBlur(A): tear down Field A first.
+        if (context !== null) {
+          leaveField();
+        }
+        deps.surrounding.reset();
+        context = focused;
+        activateNow();
+        deps.beginSession();
+      });
+    },
+    /** @param {number} contextID */
+    onBlur(contextID) {
+      if (latestContextID === contextID) {
+        latestContextID = null;
+      }
+      enqueue("blur.failed", () => {
+        if (context?.contextID === contextID) {
+          leaveField();
+        }
+      });
+    },
+    /** @param {chrome.input.ime.SurroundingTextInfo} info */
+    onSurroundingTextChanged(info) {
+      enqueue("surrounding.failed", () => {
+        if (deps.surrounding.update(info).disarm) {
+          deps.disarmAutoSpace();
+        }
+      });
+    },
+    onReset() {
+      enqueue("reset.failed", () => {
+        if (deps.isResetStorm(context)) {
+          deps.surrounding.clear();
+          deps.disarmAutoSpace();
+          return;
+        }
+        deps.surrounding.reset();
+        deps.endSession();
+        deps.beginSession();
+      });
+    },
+    /**
+     * @param {chrome.input.ime.KeyboardEvent} keyData
+     * @param {string} requestId
+     */
+    onKeyEvent(keyData, requestId) {
+      const arrivedContextID = latestContextID;
+      enqueue("ime.queue.failed", async () => {
+        let handled = false;
+        /** @type {ImeCall[]} */
+        let afterCalls = [];
+        try {
+          if (context && context.contextID === arrivedContextID) {
+            deps.syncHostCursor();
+            const result = deps.handleKey(keyData);
+            handled = result.handled;
+            afterCalls = result.afterCalls;
+          }
+        } catch (error) {
+          reportError("key.failed", error);
+        } finally {
+          deps.keyEventHandled(requestId, handled);
+        }
+        if (afterCalls.length > 0 && context?.contextID === arrivedContextID) {
+          await deps.runAfterCalls(afterCalls);
+        }
+      });
+    },
+    /** @param {number} candidateID */
+    onCandidateClicked(candidateID) {
+      const clickedContextID = latestContextID;
+      enqueue("ime.queue.failed", () => {
+        try {
+          if (context && context.contextID === clickedContextID) {
+            deps.syncHostCursor();
+            deps.clickCandidate(candidateID);
+          }
+        } catch (error) {
+          reportError("candidate.failed", error);
+        }
+      });
+    },
+  };
 }

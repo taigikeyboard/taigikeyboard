@@ -307,6 +307,7 @@ export interface CaretPoint {
 
 export interface HostCursor {
   available: boolean;
+  hasSelection?: boolean;
   charBefore: string;
   charAfter: string;
 }

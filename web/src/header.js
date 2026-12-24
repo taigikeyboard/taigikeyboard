@@ -3,7 +3,12 @@
 // composes in it as in the editor, through `TitleField`, a `Surface` editor
 // over its plain text.
 
-import { clusterBefore, scalarAfter, UNAVAILABLE_CURSOR } from "./surface.js";
+import {
+  clusterBefore,
+  SELECTION_CURSOR,
+  scalarAfter,
+  UNAVAILABLE_CURSOR,
+} from "./surface.js";
 
 /** @typedef {import("../types/shared.d.ts").HostCursor} HostCursor */
 /** @typedef {import("../types/shared.d.ts").SurfaceEditor} SurfaceEditor */
@@ -139,14 +144,18 @@ export class TitleField {
 
   /**
    * Reads the base+combining cluster before and single scalar after a
-   * collapsed caret in the title; unavailable otherwise.
+   * collapsed caret in the title; `SELECTION_CURSOR` for a selection, or
+   * `UNAVAILABLE_CURSOR` otherwise.
    *
    * @returns {HostCursor}
    */
   cursorContext() {
     const selection = this.#selection();
-    if (selection === null || !selection.isCollapsed) {
+    if (selection === null) {
       return UNAVAILABLE_CURSOR;
+    }
+    if (!selection.isCollapsed) {
+      return SELECTION_CURSOR;
     }
     const before = this.#before(selection);
     const after = this.#after(selection);

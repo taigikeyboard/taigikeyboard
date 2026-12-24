@@ -592,9 +592,16 @@ function syncHostCursor() {
   if (!field?.surface) {
     return;
   }
-  const { available, charBefore, charAfter } = field.surface.cursorContext();
+  const { available, hasSelection, charBefore, charAfter } =
+    field.surface.cursorContext();
   run((current) =>
-    current.setHostCursor(available, charBefore, charAfter, true),
+    current.setHostCursor(
+      available,
+      Boolean(hasSelection),
+      charBefore,
+      charAfter,
+      true,
+    ),
   );
 }
 

@@ -12,6 +12,15 @@ const COMBINING_MARK = /\p{M}/u;
 /** @type {HostCursor} */
 export const UNAVAILABLE_CURSOR = Object.freeze({
   available: false,
+  hasSelection: false,
+  charBefore: "",
+  charAfter: "",
+});
+
+/** @type {HostCursor} */
+export const SELECTION_CURSOR = Object.freeze({
+  available: false,
+  hasSelection: true,
   charBefore: "",
   charAfter: "",
 });
@@ -140,8 +149,8 @@ export class Surface {
   }
 
   /**
-   * The host cursor snapshot immediately around a collapsed caret, or
-   * `UNAVAILABLE_CURSOR` when unavailable or selecting text.
+   * The host cursor snapshot immediately around a collapsed caret,
+   * `SELECTION_CURSOR` for a selection, or `UNAVAILABLE_CURSOR` otherwise.
    * @returns {HostCursor}
    */
   cursorContext() {

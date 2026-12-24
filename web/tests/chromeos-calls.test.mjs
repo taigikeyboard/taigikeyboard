@@ -273,6 +273,7 @@ test("SurroundingTracker starts unreported, reconciles writes, and disarms on ju
   const tracker = new SurroundingTracker();
   assert.deepEqual(tracker.hostCursor(), {
     available: false,
+    hasSelection: false,
     charBefore: "",
     charAfter: "",
     canDeleteSurrounding: false,
@@ -285,6 +286,7 @@ test("SurroundingTracker starts unreported, reconciles writes, and disarms on ju
   );
   assert.deepEqual(tracker.hostCursor(), {
     available: true,
+    hasSelection: false,
     charBefore: "我",
     charAfter: "",
     canDeleteSurrounding: true,
@@ -311,6 +313,7 @@ test("SurroundingTracker starts unreported, reconciles writes, and disarms on ju
   );
   assert.deepEqual(tracker.hostCursor(), {
     available: true,
+    hasSelection: false,
     charBefore: " ",
     charAfter: "",
     canDeleteSurrounding: true,
@@ -335,6 +338,7 @@ test("SurroundingTracker starts unreported, reconciles writes, and disarms on ju
   );
   assert.deepEqual(tracker.hostCursor(), {
     available: true,
+    hasSelection: false,
     charBefore: " ",
     charAfter: "",
     canDeleteSurrounding: true,
@@ -408,6 +412,7 @@ test("SurroundingTracker ignores composition echoes, disarms on jumps, and clear
   tracker.clear();
   assert.deepEqual(tracker.hostCursor(), {
     available: false,
+    hasSelection: false,
     charBefore: "",
     charAfter: "",
     canDeleteSurrounding: true,
@@ -417,6 +422,7 @@ test("SurroundingTracker ignores composition echoes, disarms on jumps, and clear
   tracker.reset();
   assert.deepEqual(tracker.hostCursor(), {
     available: false,
+    hasSelection: false,
     charBefore: "",
     charAfter: "",
     canDeleteSurrounding: false,
@@ -438,6 +444,7 @@ test("SurroundingTracker handles unknown-baseline composing, clearPreedit+commit
   });
   assert.deepEqual(t1.hostCursor(), {
     available: true,
+    hasSelection: false,
     charBefore: "",
     charAfter: "",
     canDeleteSurrounding: true,
@@ -479,6 +486,7 @@ test("SurroundingTracker handles unknown-baseline composing, clearPreedit+commit
   );
   assert.deepEqual(t2.hostCursor(), {
     available: true,
+    hasSelection: false,
     charBefore: " ",
     charAfter: "",
     canDeleteSurrounding: true,
@@ -506,6 +514,7 @@ test("SurroundingTracker handles unknown-baseline composing, clearPreedit+commit
   );
   assert.deepEqual(t3.hostCursor(), {
     available: true,
+    hasSelection: false,
     charBefore: " ",
     charAfter: "",
     canDeleteSurrounding: true,
@@ -528,6 +537,7 @@ test("SurroundingTracker handles unknown-baseline composing, clearPreedit+commit
   );
   assert.deepEqual(t4.hostCursor(), {
     available: true,
+    hasSelection: false,
     charBefore: " ",
     charAfter: "",
     canDeleteSurrounding: true,
@@ -578,6 +588,7 @@ test("SurroundingTracker ignores late preedit echoes while composing and expires
   );
   assert.deepEqual(t1.hostCursor(), {
     available: true,
+    hasSelection: false,
     charBefore: " ",
     charAfter: "",
     canDeleteSurrounding: true,
@@ -593,6 +604,7 @@ test("SurroundingTracker ignores late preedit echoes while composing and expires
   );
   assert.deepEqual(t1.hostCursor(), {
     available: true,
+    hasSelection: false,
     charBefore: " ",
     charAfter: "",
     canDeleteSurrounding: true,
@@ -627,6 +639,7 @@ test("SurroundingTracker ignores late preedit echoes while composing and expires
   );
   assert.deepEqual(t2a.hostCursor(), {
     available: true,
+    hasSelection: false,
     charBefore: " ",
     charAfter: "",
     canDeleteSurrounding: true,
@@ -657,6 +670,7 @@ test("SurroundingTracker ignores late preedit echoes while composing and expires
   );
   assert.deepEqual(t2b.hostCursor(), {
     available: true,
+    hasSelection: false,
     charBefore: " ",
     charAfter: "",
     canDeleteSurrounding: true,
@@ -671,6 +685,7 @@ test("SurroundingTracker ignores late preedit echoes while composing and expires
   );
   assert.deepEqual(t2b.hostCursor(), {
     available: true,
+    hasSelection: false,
     charBefore: " ",
     charAfter: "",
     canDeleteSurrounding: true,
@@ -780,6 +795,7 @@ test("SurroundingTracker buffers unknown-baseline preedit echoes until the first
   );
   assert.deepEqual(tracker.hostCursor(), {
     available: true,
+    hasSelection: false,
     charBefore: " ",
     charAfter: "",
     canDeleteSurrounding: true,
