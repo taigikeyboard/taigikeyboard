@@ -43,13 +43,14 @@ a second review. What stands in for that separation is that every
 step is recorded where a third party can read it, that review stays with the
 maintainers, and that release tags and release secrets stay behind the Approver:
 
-- Changes land on `main` through a pull request from a branch, and a maintainer
-  who is not its author must approve it as code owner (`.github/CODEOWNERS`).
-  GitHub enforces both for everyone except the maintainers: either may merge a
-  pull request without that approval, and the repository admin may also commit
-  directly; that exception is used for docs, version bumps, release prep, and
-  small data or string changes. Either way, the diff that entered a release
-  is public and dated.
+- Changes land on `main` through a pull request from a branch. GitHub enforces
+  the pull request and its required checks, but not an approval: only the
+  maintainers have permission to merge, so they review every other
+  contributor's change before merging it, and either may merge their own. The
+  repository admin may also commit directly; that exception is used for docs,
+  version bumps, release prep, and small data or string changes, and the
+  release App commits the release version. Either way, the diff that entered a
+  release is public and dated.
 - Only the repository admin can create, move or delete a release tag, and the
   release secrets open only after the Approver approves the run.
 - Releases published from 2026-11-04 on are immutable on GitHub: their tag and

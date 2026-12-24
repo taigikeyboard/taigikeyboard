@@ -1,4 +1,4 @@
-# A change to `main` needs a maintainer's review, never the author's own, unless a
-# maintainer bypasses it (docs/CODE_SIGNING_POLICY.md § Roles); the `main` ruleset
-# enforces it.
+# GitHub requests a review from these maintainers on every pull request. The `main`
+# ruleset does not require an approval: a maintainer decides and merges
+# (docs/CODE_SIGNING_POLICY.md § Roles).
 * @siansiansu @madmaxieee
