@@ -47,7 +47,7 @@ Four databases of learned data are stored in app-private storage — word
 frequency, word association, learned phrases, and the custom dictionary. They
 are deliberately excluded from OS automatic backup (iOS iCloud, Android Auto
 Backup and device transfer), so they never leave the device unless the user
-exports a `.taigi` backup file by hand; learned phrases are never exported.
+exports a `.taigi` backup file by hand.
 
 The macOS and Windows applications make exactly one kind of network request:
 fetching a static JSON update manifest from `taigikeyboard.tw`, and — only if

@@ -12,12 +12,12 @@
 - **Goal**: one manually triggered command builds the mobile apps from `main` and uploads them to Google Play's internal testing track and TestFlight internal testing, with a fixed What's New sentence.
 - **Neither destination is reviewed**: TestFlight internal testing skips Beta App Review (only external testing's first build of a version is reviewed); Play internal-track updates are not reviewed (only an app's very first release on that track is). The fixed sentence therefore cannot fail review.
 - **Order**: Android, then iOS, run on the maintainer's Mac first; once both work locally, the same lanes move to GitHub Actions.
-- **Not in scope**: store production submissions (stay manual), `make release-mobile` (tag + GitHub release, unchanged), external TestFlight, scheduled builds.
+- **Not in scope**: store production submissions (stay manual), `make release-mobile` (tag + GitHub release with the self-signed APK), external TestFlight, scheduled builds.
 
 ## Current state (grounded in code, 2026-12-04)
 
-- `make release-mobile` (`tools/release/release-mobile.sh`) rebuilds, tags `mobile-<version>` and pushes; it uploads nothing. The store What's New is `STORE_WHATS_NEW="Bug fixes and improvements."` (`tools/release/release-mobile.sh:18`).
-- Android: `versionCode` is Unix epoch minutes (`android/app/build.gradle.kts:44`), so every build is monotonic without a bump. The `release` build type (`android/app/build.gradle.kts:94`) has no `signingConfig`: the release bundle is signed by hand in Android Studio today.
+- `make release-mobile` (`tools/release/release-mobile.sh`) rebuilds, tags `mobile-<version>`, and publishes the GitHub release with an APK signed by the project's own key (since 2026-12-24); it uploads nothing to a store. The store What's New is `STORE_WHATS_NEW="Bug fixes and improvements."` (`tools/release/release-mobile.sh:18`).
+- Android: `versionCode` is a literal that `make version-mobile` stamps with epoch minutes (since 2026-12-24), so the Phase 1 lane must stamp a new one before each upload. The `release` build type (`android/app/build.gradle.kts`) has no `signingConfig`: the release bundle is signed by hand in Android Studio today. `tools/release/android-apk.sh` expects an unsigned release APK, so the Phase 1 `signingConfig` (the Play upload key) must not apply to it.
 - iOS: every target carries `CURRENT_PROJECT_VERSION = 1` and `CODE_SIGN_STYLE = Automatic` (`ios/TaigiKeyboard.xcodeproj/project.pbxproj`). TestFlight rejects a repeated build number within one version. `ios/Sources/TaigiKeyboard-Info.plist` has no `ITSAppUsesNonExemptEncryption`, so each upload waits on a manual export-compliance answer.
 - Secrets for signing live in the GitHub environment `release`, which requires the maintainer's approval per job.
 

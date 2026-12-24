@@ -178,7 +178,7 @@ job, so a release is never blocked on it.
 ### One-time: the failure channel
 
 `.github/workflows/ci-alerts.yml` posts every failed release, publish or
-deploy run (the train, publish, announce, beta, nightly, Web, Mobile release,
+deploy run (the train, publish, announce, beta, nightly, Web,
 Layout store deploy, the release identity check and hand-dispatched platform
 builds) to the Discord channel
 #ci-alerts. Its webhook URL is the repository-level secret
