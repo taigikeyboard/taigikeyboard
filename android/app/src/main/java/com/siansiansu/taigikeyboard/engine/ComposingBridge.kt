@@ -543,18 +543,24 @@ fun RustEngineBridge.composingCommitPreeditThenInsertExternal(
     settings: EngineSettings,
     generation: Long,
     nextWordContext: NextWordContext? = null,
-): ComposingTransition {
+    hostCursor: HostCursorContext? = null,
+): ContinuousCommitResult {
     val payload = com.siansiansu.taigikeyboard.engine.proto
         .CommitPreeditThenInsertExternal
         .newBuilder()
         .setText(text)
         .build()
-    return composingDispatch(
+    val response = composingProtoRoundtrip(
         methodSetter = { it.commitPreeditThenInsertExternal = payload },
         op = "composingCommitPreeditThenInsertExternal",
         generation = generation,
         nextWordContext = nextWordContext,
         config = continuousAppConfig(settings),
+        hostCursor = hostCursor,
+    ) ?: return ContinuousCommitResult.FAILED
+    return ContinuousCommitResult(
+        transition = synthComposing(response),
+        outcome = ContinuousCommitOutcome.from(response.commit),
     )
 }
 

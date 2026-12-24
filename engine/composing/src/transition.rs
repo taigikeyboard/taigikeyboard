@@ -110,9 +110,12 @@ pub(crate) fn apply(
         Intent::DeleteBackward => delete_backward(state, config, frequency),
         Intent::CommitRaw => commit_raw(state, config, host_cursor),
         Intent::CommitPreeditThenInsertExternal { text } => match &state.phase {
-            Phase::Continuous { .. } => {
-                commit_preedit_then_insert_external_under_continuous(state, text, config)
-            }
+            Phase::Continuous { .. } => commit_preedit_then_insert_external_under_continuous(
+                state,
+                text,
+                config,
+                host_cursor,
+            ),
             Phase::Idle => insert_external_when_idle(state, text, config),
         },
         Intent::ConfirmCompositionThenInsert {
@@ -1051,16 +1054,34 @@ fn commit_preedit_then_insert_external_under_continuous(
     state: &mut EngineState,
     external: String,
     config: &AppConfig,
+    host_cursor: Option<&HostCursorContext>,
 ) -> ComposingResponse {
     if external.is_empty() {
         return noop(state, config);
     }
-    let mut combined = phase_preedit(&state.phase, config).display_text;
+    let preedit = phase_preedit(&state.phase, config).display_text;
+    let prev_arm = state.auto_space.composing_arm;
+    let verdict = crate::auto_space::resolve_commit_auto_space(
+        prev_arm,
+        &preedit,
+        false,
+        false,
+        config,
+        host_cursor,
+    );
+    let mut resolution = finalized_composition_resolution(preedit.clone(), config);
+    resolution.swallows_preceding_auto_space = verdict.swallows;
+    resolution.prepends_leading_space = verdict.prepends;
+    resolution.appends_trailing_space = false;
+    let mut combined = preedit;
     combined.push_str(&external);
     crate::auto_space::record_external_commit(&combined, &mut state.auto_space, config);
+    resolution.next_arm = state.auto_space.idle_arm as i32;
     let mut effects = finalize_effects(combined);
     effects.push(next_word_clear_for_new_composing());
-    exit_to_idle(state, effects)
+    let mut response = exit_to_idle(state, effects);
+    response.commit = Some(resolution);
+    response
 }
 
 /// `Phase::Continuous` segment commit of the resolved `display_text`.

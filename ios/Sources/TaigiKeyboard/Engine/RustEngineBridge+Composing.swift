@@ -538,15 +538,23 @@ public extension RustEngineBridge {
         settings: EngineSettings,
         generation: UInt64,
         nextWordContext: Taigi_Engine_NextWordContext? = nil,
-    ) -> ComposingTransition {
+        hostCursor: HostCursorContext? = nil,
+    ) -> ContinuousCommitResult {
         var payload = Taigi_Engine_CommitPreeditThenInsertExternal()
         payload.text = text
-        return composingDispatch(
+        guard let response = composingProtoRoundtrip(
             method: .commitPreeditThenInsertExternal(payload),
             op: "composingCommitPreeditThenInsertExternal",
             generation: generation,
             nextWordContext: nextWordContext,
             config: continuousAppConfig(settings),
+            hostCursor: hostCursor,
+        ) else {
+            return .failed
+        }
+        return ContinuousCommitResult(
+            transition: synthComposing(response),
+            outcome: ContinuousCommitOutcome(response.commit),
         )
     }
 
