@@ -144,7 +144,8 @@ class ApplyTest(unittest.TestCase):
     def test_recorded_code_is_rejected(self):
         apply(self.root, self.edits, 7, "octo-cat", 583231, CREATED_AT, form_body())
         with self.assertRaises(SubmissionError):
-            apply(self.root, self.edits, 8, "other", 583231, CREATED_AT, form_body(name="Copy"))
+            reordered = share_code(dict(reversed(RECORD.items())))
+            apply(self.root, self.edits, 8, "other", 583231, CREATED_AT, form_body(name="Copy", code=reordered))
         self.assertFalse((self.root / RECORDS / "8.md").exists())
 
     def test_what_the_website_shows_now_decides_a_repeat(self):

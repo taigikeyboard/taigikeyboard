@@ -206,14 +206,14 @@ def read_record(text: str) -> dict:
     }
 
 
-def current_code(record: Path, edits_dir: Path) -> str | None:
-    """The share code the website shows for a record: its contributor's edit when there is one, None once
-    the layout is deleted (it may then be submitted again)."""
+def current_layout(record: Path, edits_dir: Path) -> dict | None:
+    """The layout the website shows for a record: its contributor's edit when there is one, None once it
+    is deleted (it may then be submitted again)."""
     edit = edits_dir / f"{record.stem}.json"
-    if edit.exists():
-        return json.loads(edit.read_text(encoding="utf-8")).get("code")
-    match = CODE_RE.search(record.read_text(encoding="utf-8"))
-    return match and match.group(0)
+    if not edit.exists():
+        return read_record(record.read_text(encoding="utf-8"))["layout"]
+    code = json.loads(edit.read_text(encoding="utf-8")).get("code")
+    return code and share_record(code)[1]
 
 
 def apply(repo_root: Path, edits_dir: Path, number: int, login: str, account: int, created_at: str, body: str) -> dict:
@@ -230,8 +230,9 @@ def apply(repo_root: Path, edits_dir: Path, number: int, login: str, account: in
     check_text(description, "description", MAX_DESCRIPTION, multiline=True)
 
     records = repo_root / RECORDS
-    for existing in sorted(records.glob("*.md")):
-        if current_code(existing, edits_dir) == code:
+    for existing in sorted(records.glob("[0-9]*.md")):
+        # The layouts, not the codes: iOS and Android write a record's keys in different orders.
+        if current_layout(existing, edits_dir) == record:
             raise SubmissionError(f"This layout is already on the website, as {existing.stem}.")
 
     path = RECORDS / f"{number}.md"
