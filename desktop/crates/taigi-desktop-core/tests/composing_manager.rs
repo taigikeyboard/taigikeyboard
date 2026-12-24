@@ -588,6 +588,50 @@ fn commit_composition_writes_the_composition_and_ends_it() {
 }
 
 #[test]
+fn commit_composition_lifecycle_disarms_engine_after_finalize() {
+    let _lock = engine_lock();
+    let mut rig = rig();
+    rig.settings
+        .edit(|settings| settings.set_bool(&keys::IS_AUTO_SPACE_ENABLED, true));
+    rig.type_text("gua2");
+    let committed = rig
+        .manager
+        .commit_composition_lifecycle(&mut rig.recorder)
+        .expect("finalized");
+    assert_eq!(committed.document_text, "guá");
+
+    // A subsequent idle Space with a verified preceding space must NOT swallow:
+    // `commit_composition_lifecycle` must leave the engine disarmed after finalize.
+    let space_surface = SpaceHostSurface;
+    let res = rig
+        .manager
+        .resolve_idle_key(" ", true, false, &space_surface)
+        .expect("idle resolution");
+    assert_eq!(
+        res.action(),
+        taigi_desktop_core::engine::IdleAutoSpaceAction::IdleAutoSpaceNone
+    );
+
+    struct SpaceHostSurface;
+    impl taigi_desktop_core::composing::ComposingEffectExecutor for SpaceHostSurface {
+        fn execute(&mut self, _effect: &taigi_desktop_core::engine::Effect) {}
+        fn host_cursor(
+            &self,
+            _is_composing: bool,
+        ) -> Option<taigi_desktop_core::engine::HostCursorContext> {
+            Some(taigi_desktop_core::engine::HostCursorContext {
+                availability:
+                    taigi_desktop_core::engine::HostContextAvailability::HostContextAvailable as i32,
+                caret_matches_arm: true,
+                char_before: " ".into(),
+                char_after: String::new(),
+                can_delete_surrounding: true,
+            })
+        }
+    }
+}
+
+#[test]
 fn commit_then_insert_reaches_the_host_as_one_write_and_drops_the_context() {
     let _lock = engine_lock();
     let mut rig = rig();

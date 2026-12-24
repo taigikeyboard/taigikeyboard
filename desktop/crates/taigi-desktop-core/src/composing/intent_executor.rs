@@ -428,6 +428,7 @@ pub fn composing_key_may_swallow(
         return false;
     }
     let bindings = ComposingKeyBindings::from_document(settings, platform);
+    let is_showing_candidates = is_showing_candidates && bindings.is_candidate_window_enabled;
     let may_commit = |state| {
         matches!(
             ComposingKeyIntent::intent(snapshot, state, is_showing_candidates, &bindings, platform),
