@@ -47,6 +47,7 @@ public:
     void click(uint32_t position);
     void pressCap(uint32_t press);
     void setFocused(bool isFocused);
+    void onSurroundingTextUpdated();
     void menuActivate(const std::string &id);
 
 private:
@@ -112,9 +113,12 @@ private:
     void watchPopup();
     /* The caret moved: the mini keyboard goes to its screen. */
     void watchCaret();
+    /* Client surrounding text updated: feed fresh look-behind/ahead to core. */
+    void watchSurroundingText();
 
     Instance *instance_;
     std::unique_ptr<EventSourceIO> popup_watch_;
+    std::unique_ptr<HandlerTableEntry<EventHandler>> surrounding_watch_;
     std::unique_ptr<HandlerTableEntry<EventHandler>> caret_watch_;
     ::TaigiRuntime *runtime_ = nullptr;
     FactoryFor<State> factory_;
