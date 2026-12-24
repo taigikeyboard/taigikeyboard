@@ -180,13 +180,7 @@ pub fn perform_intent(
             let candidate = surface
                 .selected_index()
                 .and_then(|index| list.resolve(index, false));
-            match manager.confirm_composition_then_insert(
-                candidate,
-                &document_text,
-                settings.effective_auto_space(),
-                spaces_candidate_commits(settings),
-                surface,
-            ) {
+            match manager.confirm_composition_then_insert(candidate, &document_text, surface) {
                 ConfirmCompositionThenInsertOutcome::Finalized {
                     leaves_trailing_auto_space,
                 } => {

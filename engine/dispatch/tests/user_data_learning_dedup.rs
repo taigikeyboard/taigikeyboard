@@ -478,8 +478,6 @@ fn composing_learning_deduplicates_against_dictionaries_and_shares_one_gate() {
         composing_request::Method::ConfirmCompositionThenInsert(ConfirmCompositionThenInsert {
             candidate: Some(commit_continuous_from(&ne_row, default_cfg.is_hanji_first)),
             text: "?".to_owned(),
-            auto_space_enabled: false,
-            candidate_spacing_enabled: false,
         }),
     );
     assert_eq!(
@@ -499,8 +497,6 @@ fn composing_learning_deduplicates_against_dictionaries_and_shares_one_gate() {
         composing_request::Method::ConfirmCompositionThenInsert(ConfirmCompositionThenInsert {
             candidate: None,
             text: "？".to_owned(),
-            auto_space_enabled: false,
-            candidate_spacing_enabled: false,
         }),
     );
     assert_eq!(

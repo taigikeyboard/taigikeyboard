@@ -302,11 +302,30 @@ fn a_prediction_tap_swallows_preceding_space_iff_document_text_starts_with_hyphe
     use CandidateDisplayMode::SideBySide;
     use CommitScript::Lead;
 
-    let roman_led = config(false, false, SideBySide);
-    let hanji_led = config(true, false, SideBySide);
+    let roman_led = AppConfig {
+        auto_space_enabled: true,
+        ..config(false, false, SideBySide)
+    };
+    let hanji_led = AppConfig {
+        auto_space_enabled: true,
+        ..config(true, false, SideBySide)
+    };
+    let hanji_led_han_lo = AppConfig {
+        auto_space_enabled: true,
+        han_lo_auto_space_enabled: true,
+        ..config(true, false, SideBySide)
+    };
     let tps = AppConfig {
         input_mode: "tps".into(),
+        auto_space_enabled: true,
         ..config(false, false, SideBySide)
+    };
+    let host_space = protos::engine::HostCursorContext {
+        availability: protos::engine::HostContextAvailability::HostContextAvailable as i32,
+        caret_matches_arm: true,
+        char_before: " ".into(),
+        char_after: String::new(),
+        can_delete_surrounding: true,
     };
 
     for (roman, hanji, canonical_text, cfg, expected_text, expected_swallow) in [
@@ -314,15 +333,46 @@ fn a_prediction_tap_swallows_preceding_space_iff_document_text_starts_with_hyphe
         ("-siann", "", "-siann", &roman_led, "-siann", true),
         ("--tńg-khì", "--轉-去", "轉去", &hanji_led, "--轉-去", true),
         (TL, HANJI, HANJI, &roman_led, TL, false),
-        (TL, HANJI, HANJI, &hanji_led, HANJI, false),
+        // With RomanSpace armed, auto_space=true, and han_lo_auto_space=false,
+        // a Hanji prediction swallows the preceding Roman auto-space (D7).
+        (TL, HANJI, HANJI, &hanji_led, HANJI, true),
+        (TL, HANJI, HANJI, &hanji_led_han_lo, HANJI, false),
         ("·ah", "", "·ah", &roman_led, "·ah", false),
         ("--ah", "", "--ah", &tps, "\u{02d9}ㄚㆷ", false),
     ] {
-        let applied = send(
+        // Without an armed space and verified host_cursor, Phase 5 never swallows.
+        let unverified = send(
             &EngineHandle::new(),
             tap_shown(Lead, roman, hanji, canonical_text),
             cfg,
         );
+        assert!(
+            !unverified
+                .response
+                .commit
+                .expect("prediction commit")
+                .swallows_preceding_auto_space,
+            "{roman:?} {hanji:?} unverified"
+        );
+
+        let handle = EngineHandle::new();
+        send(&handle, Method::Start(Start { text: "gua".into() }), cfg);
+        send(
+            &handle,
+            Method::CommitRaw(protos::engine::CommitRaw {}),
+            cfg,
+        );
+        let applied = handle
+            .handle_learning(
+                &protos::engine::ComposingRequest {
+                    method: Some(tap_shown(Lead, roman, hanji, canonical_text)),
+                    host_cursor: Some(host_space.clone()),
+                    ..Default::default()
+                },
+                cfg,
+                1,
+            )
+            .expect("composing request");
         let commit = applied.response.commit.expect("prediction commit");
         assert_eq!(commit.document_text, expected_text, "{roman:?} {hanji:?}");
         assert_eq!(

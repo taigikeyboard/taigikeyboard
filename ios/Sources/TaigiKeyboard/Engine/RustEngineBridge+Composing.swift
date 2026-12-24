@@ -319,9 +319,9 @@ public extension RustEngineBridge {
     }
 
     /// What a prediction tap writes into the document, as the engine resolved
-    /// it. `earnsAutoSpace` is the engine's §23 verdict; `swallowsPrecedingAutoSpace`
-    /// is true when the resolved text starts with ASCII `-`; the live spacing
-    /// gate is the caller's.
+    /// it. `earnsAutoSpace` is descriptive; hosts follow `swallowsPrecedingAutoSpace`,
+    /// `prependsLeadingSpace`, `appendsTrailingSpace`, and `nextArm` directly
+    /// (resolved from `AppConfig` tags 23–25, provenance arm, and `hostCursor`).
     struct PredictionCommit: Equatable {
         public let text: String
         public let earnsAutoSpace: Bool

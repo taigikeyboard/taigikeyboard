@@ -156,7 +156,11 @@ fn confirm_composition_then_insert_learns_the_same_phrase_without_the_literal() 
     let _lock = engine_install_lock();
     install(&fixture_rows(), FIXTURE_SYLLABLES);
     let mut engine = engine_in_continuous("kikhilai");
-    engine.apply(pick((Some("記"), "kì", 2, 1)), &config_tl());
+    let config = AppConfig {
+        auto_space_enabled: true,
+        ..config_tl()
+    };
+    engine.apply(pick((Some("記"), "kì", 2, 1)), &config);
     let request = req(Method::ConfirmCompositionThenInsert(
         protos::engine::ConfirmCompositionThenInsert {
             candidate: Some(CommitContinuous {
@@ -169,11 +173,9 @@ fn confirm_composition_then_insert_learns_the_same_phrase_without_the_literal() 
                 roman: "khí-lâi".into(),
             }),
             text: "?".into(),
-            auto_space_enabled: true,
-            candidate_spacing_enabled: true,
         },
     ));
-    let applied = engine.apply_learning(requests::decode_intent(&request).unwrap(), &config_tl());
+    let applied = engine.apply_learning(requests::decode_intent(&request).unwrap(), &config);
     assert_eq!(
         applied.learning.composition.map(|c| c.entry),
         phrase("記起來", "kì khí-lâi")
@@ -1264,7 +1266,11 @@ fn roman_first_hanji_pick_then_insert_preserves_learning() {
     if let Intent::CommitContinuous { script, .. } = &mut first {
         *script = Some(CommitScript::Hanji);
     }
-    engine.apply(first, &config_tl());
+    let config = AppConfig {
+        auto_space_enabled: true,
+        ..config_tl()
+    };
+    engine.apply(first, &config);
     let request = req(Method::ConfirmCompositionThenInsert(
         protos::engine::ConfirmCompositionThenInsert {
             candidate: Some(CommitContinuous {
@@ -1277,11 +1283,9 @@ fn roman_first_hanji_pick_then_insert_preserves_learning() {
                 roman: "khí-lâi".into(),
             }),
             text: "?".into(),
-            auto_space_enabled: true,
-            candidate_spacing_enabled: true,
         },
     ));
-    let applied = engine.apply_learning(requests::decode_intent(&request).unwrap(), &config_tl());
+    let applied = engine.apply_learning(requests::decode_intent(&request).unwrap(), &config);
     assert_eq!(
         applied.learning.composition.map(|comp| comp.entry),
         phrase("記起來", "kì khí-lâi")

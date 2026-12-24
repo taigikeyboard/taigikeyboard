@@ -137,13 +137,10 @@ message CommitPreeditThenInsertExternal { string text = 1; }
 message ConfirmCompositionThenInsert {
   optional CommitContinuous candidate = 1;
   string text = 2;
-  // Spacing for a write of the composition as shown (no candidate, or a
-  // partial pick's tail): the platform's Auto-Space.
-  bool auto_space_enabled = 3;
-  // Spacing for a pick that finalizes the composition: Auto-Space OR effective
-  // Annotate in Brackets (behavioral-invariants
-  // INVARIANT_BRACKETS_SPACE_CANDIDATE_COMMITS). 2026-11-21.
-  bool candidate_spacing_enabled = 4;
+  // Retired tags 3 (`auto_space_enabled`) and 4 (`candidate_spacing_enabled`):
+  // spacing now comes strictly from `AppConfig`.
+  reserved 3, 4;
+  reserved "auto_space_enabled", "candidate_spacing_enabled";
 }
 
 // Clear all state (mode switch, teardown). User-initiated; emits the abort
@@ -366,10 +363,10 @@ message CommitResolution {
   string document_text    = 2;
   // `document_text` carries romanization (behavioral-invariants §23).
   bool wrote_romanization = 3;
-  // FINALIZED && wrote_romanization && `document_text` does not end in `-`.
-  // The platform still ANDs its live switch: Auto-Space, or for a candidate
-  // commit Auto-Space OR effective Annotate in Brackets
-  // (behavioral-invariants INVARIANT_BRACKETS_SPACE_CANDIDATE_COMMITS).
+  // Descriptive legacy verdict: FINALIZED && wrote_romanization &&
+  // `document_text` does not end in `-`. Platforms follow
+  // `appends_trailing_space` (and `next_arm`), resolved by the engine from
+  // `AppConfig` tags 23-25 and `host_cursor` (behavioral-invariants §23).
   bool earns_auto_space   = 4;
   // ConfirmCompositionThenInsert already included its spacing in the document write.
   // True when it left an auto space immediately before the caret; the host
@@ -382,12 +379,12 @@ message CommitResolution {
   // `next_word_context` (nothing was taught). `CommitAsTyped` answers no
   // `CommitResolution`.
   bool taught_next_word = 6;
-  // True when FINALIZED and the committed document text starts with ASCII `-`
-  // (`-`, `--`, `-siann`, `--ah`, `--轉-去`, `--tńg-khì`, etc.; §23), for both
-  // composition commits and NextWord predictions: platforms with an active
-  // auto-space arm swallow the preceding auto-inserted space once on finalize.
-  // False for text that does not start with `-` (e.g. `·ah` / `siánn` under
-  // SyllableSeparator=Space/None, or TPS Bopomofo `˙ㄚㆷ`).
+  // Resolved by `resolve_commit_auto_space`: true only on non-TPS layouts (D5)
+  // when a preceding space is armed (`RomanSpace` or `BracketSpace`), a spacing
+  // switch is live, `host_cursor` verifies a collapsed caret after ASCII `' '`
+  // with `can_delete_surrounding`, and either the finalized document text starts
+  // with ASCII `-` or `RomanSpace` precedes a Hanji commit under `(ON, OFF)`
+  // (D7/D10). Defaults to `false` (fail closed).
   bool swallows_preceding_auto_space = 7;
   // True when the host should prepend a leading ASCII space before the
   // committed text (non-destructive Han-Lo boundary prepend, D10).

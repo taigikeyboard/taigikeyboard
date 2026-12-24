@@ -118,18 +118,11 @@ pub(crate) fn apply(
             ),
             Phase::Idle => insert_external_when_idle(state, text, config),
         },
-        Intent::ConfirmCompositionThenInsert {
-            candidate,
-            text,
-            auto_space_enabled,
-            candidate_spacing_enabled,
-        } => {
+        Intent::ConfirmCompositionThenInsert { candidate, text } => {
             return confirm_composition_then_insert(
                 state,
                 candidate,
                 &text,
-                auto_space_enabled,
-                candidate_spacing_enabled,
                 config,
                 frequency,
                 listed,
@@ -1550,8 +1543,6 @@ fn confirm_composition_then_insert(
     state: &mut EngineState,
     candidate: Option<ContinuousPick>,
     text: &str,
-    auto_space_enabled: bool,
-    candidate_spacing_enabled: bool,
     config: &AppConfig,
     frequency: Frequency<'_>,
     listed: Option<&ListedAbbreviations>,
@@ -1601,9 +1592,7 @@ fn confirm_composition_then_insert(
     let suppress_trailing = crate::auto_space::char_after_suppresses_trailing(host_cursor);
     if matches!(state.phase, Phase::Continuous { .. }) {
         let committed = phase_preedit(&state.phase, config).display_text;
-        let effective_auto =
-            // temporary, remove after Phase 5 (#1430): legacy ConfirmCompositionThenInsert tag 3 fallback.
-            config.effective_auto_space() || (auto_space_enabled && !config.is_tps_layout());
+        let effective_auto = config.effective_auto_space();
         let gate_active = effective_auto
             && phonetics::api::trailing_script(&committed) == phonetics::api::BoundaryScript::Latin;
         let insert = crate::external_insert::augment_insert_with_after(
@@ -1662,13 +1651,8 @@ fn confirm_composition_then_insert(
         if let Some(resolution) = applied.response.commit.as_mut() {
             let gate_active = if was_bracketed {
                 config.effective_bracket_spacing()
-                    // temporary, remove after Phase 5 (#1430): legacy ConfirmCompositionThenInsert tag 4 fallback.
-                    || (candidate_spacing_enabled && !config.is_tps_layout())
             } else {
-                (config.effective_auto_space()
-                    || config.effective_bracket_spacing()
-                    // temporary, remove after Phase 5 (#1430): legacy ConfirmCompositionThenInsert tag 4 fallback.
-                    || (candidate_spacing_enabled && !config.is_tps_layout()))
+                (config.effective_auto_space() || config.effective_bracket_spacing())
                     && resolution.earns_auto_space
             };
             for effect in &mut applied.response.effect {

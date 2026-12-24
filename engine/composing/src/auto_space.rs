@@ -10,7 +10,7 @@ use protos::engine::{
     IdleAutoSpaceResolution, ResolveIdleKey, SyllableSeparator,
 };
 
-use crate::commit_text::{should_append_space, should_swallow_preceding_space};
+use crate::commit_text::should_append_space;
 
 /// Two-slot auto-space provenance kept inside `EngineState` so a generation
 /// mismatch reset (`Engine::reset`) clears both slots silently.
@@ -87,11 +87,8 @@ fn has_armed_space(arm: AutoSpaceArmKind) -> bool {
 /// commit of `committed_text` relative to `prev_arm` (`composing_arm` for
 /// compositions, `idle_arm` for `CommitPrediction`).
 ///
-/// Legacy compatibility (Phases 1–4): when `host_cursor` is `None`,
-/// `swallows` preserves the pre-revamp `committed_text.starts_with('-')`
-/// behavior so unmigrated callers and existing unit tests stay green.
-/// Once a platform supplies `host_cursor` (`Some(...)`), destructive swallows
-/// strictly require provenance arm + host verification (D10).
+/// Destructive swallows strictly require provenance arm + host verification
+/// (`host_cursor` present and reporting a collapsed caret after ASCII space).
 pub(crate) fn resolve_commit_auto_space(
     prev_arm: AutoSpaceArmKind,
     committed_text: &str,
@@ -102,9 +99,7 @@ pub(crate) fn resolve_commit_auto_space(
 ) -> CommitAutoSpaceVerdict {
     if config.is_tps_layout() {
         return CommitAutoSpaceVerdict {
-            // temporary, remove after Phase 5 (#1430): preserve pre-revamp
-            // leading-hyphen swallow for unmigrated `host_cursor: None` callers.
-            swallows: host_cursor.is_none() && should_swallow_preceding_space(committed_text),
+            swallows: false,
             prepends: false,
             appends: false,
             next_arm: AutoSpaceArmKind::AutoSpaceArmNone,
@@ -116,21 +111,16 @@ pub(crate) fn resolve_commit_auto_space(
     let bracket_on = config.effective_bracket_spacing();
     let spacing_live = auto_on || bracket_on;
 
-    let swallows = match host_cursor {
-        // temporary, remove after Phase 5 (#1430): preserve pre-revamp
-        // leading-hyphen swallow for unmigrated `host_cursor: None` callers.
-        None => should_swallow_preceding_space(committed_text),
-        Some(_) => {
-            let is_leading_hyphen = committed_text.starts_with('-');
-            let is_roman_space_then_hanji = prev_arm == AutoSpaceArmKind::AutoSpaceArmRomanSpace
-                && auto_on
-                && !han_lo_on
-                && leading_script(committed_text) == BoundaryScript::Hanji;
-            has_armed_space(prev_arm)
-                && spacing_live
-                && (is_leading_hyphen || is_roman_space_then_hanji)
-                && host_verified_space(host_cursor)
-        }
+    let swallows = {
+        let is_leading_hyphen = committed_text.starts_with('-');
+        let is_roman_space_then_hanji = prev_arm == AutoSpaceArmKind::AutoSpaceArmRomanSpace
+            && auto_on
+            && !han_lo_on
+            && leading_script(committed_text) == BoundaryScript::Hanji;
+        has_armed_space(prev_arm)
+            && spacing_live
+            && (is_leading_hyphen || is_roman_space_then_hanji)
+            && host_verified_space(host_cursor)
     };
 
     let prepends = if !swallows && han_lo_on && !committed_text.is_empty() {

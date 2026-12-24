@@ -559,11 +559,97 @@ fn leading_hyphen_final_commit_swallows_once_and_respects_separator() {
     use composing::Intent;
     use protos::engine::SyllableSeparator::{Hyphen, None, Space};
 
+    let host_space = protos::engine::HostCursorContext {
+        availability: protos::engine::HostContextAvailability::HostContextAvailable as i32,
+        caret_matches_arm: true,
+        char_before: " ".into(),
+        char_after: String::new(),
+        can_delete_surrounding: true,
+    };
+    let armed_continuous = |raw: &str, generation: u64, cfg: &AppConfig| {
+        let handle = composing::EngineHandle::new();
+        handle
+            .handle(
+                &protos::engine::ComposingRequest {
+                    method: Some(Method::Start(protos::engine::Start { text: "gua".into() })),
+                    ..Default::default()
+                },
+                cfg,
+                generation,
+            )
+            .unwrap();
+        handle
+            .handle(
+                &protos::engine::ComposingRequest {
+                    method: Some(Method::CommitRaw(protos::engine::CommitRaw {})),
+                    ..Default::default()
+                },
+                cfg,
+                generation,
+            )
+            .unwrap();
+        handle
+            .handle(
+                &protos::engine::ComposingRequest {
+                    method: Some(Method::Start(protos::engine::Start { text: raw.into() })),
+                    ..Default::default()
+                },
+                cfg,
+                generation,
+            )
+            .unwrap();
+        handle
+    };
+    let send_with_cursor =
+        |handle: &composing::EngineHandle, generation: u64, method: Method, cfg: &AppConfig| {
+            handle
+                .handle_learning(
+                    &protos::engine::ComposingRequest {
+                        method: Some(method),
+                        host_cursor: Some(host_space.clone()),
+                        ..Default::default()
+                    },
+                    cfg,
+                    generation,
+                )
+                .unwrap()
+        };
+    let armed_engine = |raw: &str, cfg: &AppConfig| {
+        let mut engine = composing::Engine::new();
+        engine.apply(Intent::Start { text: "gua".into() }, cfg);
+        engine.apply(Intent::CommitRaw, cfg);
+        engine.apply(Intent::Start { text: raw.into() }, cfg);
+        engine
+    };
+    let commit_raw_with_cursor = |engine: &mut composing::Engine, cfg: &AppConfig| {
+        engine
+            .apply_ranked_with_cursor(Intent::CommitRaw, cfg, Option::None, Some(&host_space))
+            .response
+    };
+
     // Candidate pick of `--ah` under default Hyphen separator swallows preceding space
-    // and still earns a trailing auto-space.
-    let config = config_tl();
-    let handle = continuous("--ah", 1, &config);
-    let applied = send(
+    // and still earns a trailing auto-space when armed + host_cursor verified.
+    let config = AppConfig {
+        auto_space_enabled: true,
+        ..config_tl()
+    };
+    let unverified = send(
+        &armed_continuous("--ah", 1, &config),
+        1,
+        pick(CommitScript::Lead, "--ah", Option::None, "--ah", 4),
+        &config,
+    );
+    assert!(
+        !unverified
+            .response
+            .commit
+            .as_ref()
+            .unwrap()
+            .swallows_preceding_auto_space
+    );
+
+    let handle = armed_continuous("--ah", 1, &config);
+    let applied = send_with_cursor(
         &handle,
         1,
         pick(CommitScript::Lead, "--ah", Option::None, "--ah", 4),
@@ -576,8 +662,8 @@ fn leading_hyphen_final_commit_swallows_once_and_respects_separator() {
 
     // Partial nail of `--tng` before `khi`: the intermediate nail does NOT swallow,
     // and finalizing the last segment DOES swallow once (whole committed text `--tńg-khì` starts with `-`).
-    let handle = continuous("--tngkhi", 2, &config);
-    let nailed = send(
+    let handle = armed_continuous("--tngkhi", 2, &config);
+    let nailed = send_with_cursor(
         &handle,
         2,
         pick(CommitScript::Lead, "--tńg", Some("--轉"), "tńg", 5),
@@ -587,7 +673,7 @@ fn leading_hyphen_final_commit_swallows_once_and_respects_separator() {
     assert_eq!(nailed_commit.outcome(), CommitOutcome::Nailed);
     assert!(!nailed_commit.swallows_preceding_auto_space);
 
-    let finalized = send(
+    let finalized = send_with_cursor(
         &handle,
         2,
         pick(CommitScript::Lead, "-khì", Some("-去"), "khì", 3),
@@ -600,8 +686,8 @@ fn leading_hyphen_final_commit_swallows_once_and_respects_separator() {
 
     // Untyped leading hyphens: candidate picks starting with `--` swallow even when
     // the raw buffer had no leading `-` (both roman and Hanji, and partial nails).
-    let handle = continuous("ah", 10, &config);
-    let untyped_ah = send(
+    let handle = armed_continuous("ah", 10, &config);
+    let untyped_ah = send_with_cursor(
         &handle,
         10,
         pick(CommitScript::Lead, "--ah", Option::None, "--ah", 2),
@@ -615,10 +701,11 @@ fn leading_hyphen_final_commit_swallows_once_and_respects_separator() {
 
     let hanji_cfg = AppConfig {
         is_hanji_first: true,
+        auto_space_enabled: true,
         ..config_tl()
     };
-    let handle = continuous("tngkhi", 11, &hanji_cfg);
-    let untyped_hanji = send(
+    let handle = armed_continuous("tngkhi", 11, &hanji_cfg);
+    let untyped_hanji = send_with_cursor(
         &handle,
         11,
         pick(
@@ -636,8 +723,8 @@ fn leading_hyphen_final_commit_swallows_once_and_respects_separator() {
     assert!(untyped_hanji.swallows_preceding_auto_space);
     assert!(!untyped_hanji.earns_auto_space);
 
-    let handle = continuous("tngkhi", 12, &config);
-    let untyped_nailed = send(
+    let handle = armed_continuous("tngkhi", 12, &config);
+    let untyped_nailed = send_with_cursor(
         &handle,
         12,
         pick(CommitScript::Lead, "--tńg", Some("--轉"), "tńg", 3),
@@ -648,7 +735,7 @@ fn leading_hyphen_final_commit_swallows_once_and_respects_separator() {
     .unwrap();
     assert_eq!(untyped_nailed.outcome(), CommitOutcome::Nailed);
     assert!(!untyped_nailed.swallows_preceding_auto_space);
-    let untyped_final = send(
+    let untyped_final = send_with_cursor(
         &handle,
         12,
         pick(CommitScript::Lead, "khì", Some("去"), "khì", 3),
@@ -662,8 +749,8 @@ fn leading_hyphen_final_commit_swallows_once_and_respects_separator() {
 
     // Multi-segment composition whose first segment does NOT open with `-` must NOT
     // swallow when only the final segment opens with `--`.
-    let handle = continuous("tsiahah", 13, &config);
-    let seg0 = send(
+    let handle = armed_continuous("tsiahah", 13, &config);
+    let seg0 = send_with_cursor(
         &handle,
         13,
         pick(CommitScript::Lead, "tsia̍h", Some("食"), "tsia̍h", 5),
@@ -673,7 +760,7 @@ fn leading_hyphen_final_commit_swallows_once_and_respects_separator() {
     .commit
     .unwrap();
     assert_eq!(seg0.outcome(), CommitOutcome::Nailed);
-    let seg1 = send(
+    let seg1 = send_with_cursor(
         &handle,
         13,
         pick(CommitScript::Lead, "--ah", Option::None, "--ah", 2),
@@ -689,10 +776,11 @@ fn leading_hyphen_final_commit_swallows_once_and_respects_separator() {
     for hanji_first in [false, true] {
         let cfg = AppConfig {
             is_hanji_first: hanji_first,
+            auto_space_enabled: true,
             ..config_tl()
         };
-        let handle = continuous("--tngkhi", 3, &cfg);
-        let applied = send(
+        let handle = armed_continuous("--tngkhi", 3, &cfg);
+        let applied = send_with_cursor(
             &handle,
             3,
             pick(
@@ -713,8 +801,7 @@ fn leading_hyphen_final_commit_swallows_once_and_respects_separator() {
     }
 
     // Deleting the leading hyphen before committing keeps the preceding space.
-    let mut engine = composing::Engine::new();
-    engine.apply(Intent::Start { text: "-ah".into() }, &config);
+    let mut engine = armed_engine("-ah", &config);
     engine.apply(
         Intent::MoveCaret {
             direction: Some(composing::api::CaretDirection::Start),
@@ -729,14 +816,13 @@ fn leading_hyphen_final_commit_swallows_once_and_respects_separator() {
         &config,
     );
     engine.apply(Intent::DeleteBackward, &config);
-    let raw_commit = engine.apply(Intent::CommitRaw, &config);
+    let raw_commit = commit_raw_with_cursor(&mut engine, &config);
     assert!(!raw_commit.commit.unwrap().swallows_preceding_auto_space);
 
     // Standalone hyphen-only buffer (`-`, `--`) via CommitRaw swallows without earning trailing space.
     for raw in ["-", "--"] {
-        let mut engine = composing::Engine::new();
-        engine.apply(Intent::Start { text: raw.into() }, &config);
-        let commit = engine.apply(Intent::CommitRaw, &config).commit.unwrap();
+        let mut engine = armed_engine(raw, &config);
+        let commit = commit_raw_with_cursor(&mut engine, &config).commit.unwrap();
         assert!(commit.swallows_preceding_auto_space, "{raw}");
         assert!(!commit.earns_auto_space, "{raw}");
     }
@@ -751,6 +837,7 @@ fn leading_hyphen_final_commit_swallows_once_and_respects_separator() {
     ] {
         let cfg = AppConfig {
             syllable_separator: sep as i32,
+            auto_space_enabled: true,
             ..config_tl()
         };
         let raw = if picked_roman == "siánn" {
@@ -758,8 +845,8 @@ fn leading_hyphen_final_commit_swallows_once_and_respects_separator() {
         } else {
             "--ah"
         };
-        let handle = continuous(raw, 4, &cfg);
-        let commit = send(
+        let handle = armed_continuous(raw, 4, &cfg);
+        let commit = send_with_cursor(
             &handle,
             4,
             pick(
@@ -780,25 +867,23 @@ fn leading_hyphen_final_commit_swallows_once_and_respects_separator() {
         );
 
         // Raw Enter keeps the typed `--ah` / `-siann`, so it always starts with `-` and swallows.
-        let mut engine = composing::Engine::new();
-        engine.apply(Intent::Start { text: raw.into() }, &cfg);
+        let mut engine = armed_engine(raw, &cfg);
         assert!(
-            engine
-                .apply(Intent::CommitRaw, &cfg)
+            commit_raw_with_cursor(&mut engine, &cfg)
                 .commit
                 .unwrap()
                 .swallows_preceding_auto_space
         );
     }
 
-    // TPS: CommitContinuous on Hanji `--轉-去` swallows, while Hanji-less `˙ㄚㆷ` keeps space;
-    // CommitAsShown / CommitRaw on literal `--` / `--轉-去` swallows.
+    // TPS: D5 exempts TPS from auto-space, so neither Hanji `--轉-去` nor literal `--` swallows.
     let tps = AppConfig {
         input_mode: "tps".into(),
+        auto_space_enabled: true,
         ..config_tl()
     };
-    let handle = continuous("--ㄚㆷ", 5, &tps);
-    let bopomofo_commit = send(
+    let handle = armed_continuous("--ㄚㆷ", 5, &tps);
+    let bopomofo_commit = send_with_cursor(
         &handle,
         5,
         pick(CommitScript::Lead, "--ah", Option::None, "--ah", 8),
@@ -811,8 +896,8 @@ fn leading_hyphen_final_commit_swallows_once_and_respects_separator() {
     assert!(!bopomofo_commit.swallows_preceding_auto_space);
 
     let tps_raw = "--ㄉㆭˋㄎㄧ˪";
-    let handle = continuous(tps_raw, 6, &tps);
-    let hanji_commit = send(
+    let handle = armed_continuous(tps_raw, 6, &tps);
+    let hanji_commit = send_with_cursor(
         &handle,
         6,
         pick(
@@ -828,13 +913,13 @@ fn leading_hyphen_final_commit_swallows_once_and_respects_separator() {
     .commit
     .unwrap();
     assert_eq!(hanji_commit.outcome(), CommitOutcome::Finalized);
-    assert!(hanji_commit.swallows_preceding_auto_space);
+    assert!(!hanji_commit.swallows_preceding_auto_space);
 
-    let mut engine = composing::Engine::new();
-    engine.apply(Intent::Start { text: "--".into() }, &tps);
+    let mut engine = armed_engine("--", &tps);
     assert!(
-        engine
-            .apply(Intent::CommitAsShown, &tps)
+        !engine
+            .apply_ranked_with_cursor(Intent::CommitAsShown, &tps, Option::None, Some(&host_space),)
+            .response
             .commit
             .unwrap()
             .swallows_preceding_auto_space
