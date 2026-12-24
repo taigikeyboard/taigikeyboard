@@ -21,7 +21,7 @@ A Taiwanese IME for iPhone, iPad, Android, macOS, Windows, Linux, ChromeOS, and 
 | Platform | Download |
 | --- | --- |
 | iOS / iPadOS | [App Store](https://apps.apple.com/app/id6751871806) |
-| Android | [Google Play](https://play.google.com/store/apps/details?id=com.siansiansu.taigikeyboard) |
+| Android | [Google Play](https://play.google.com/store/apps/details?id=com.siansiansu.taigikeyboard), or the APK on [GitHub Releases](https://github.com/taigikeyboard/taigikeyboard/releases?q=mobile) (from 3.11.0) |
 | macOS / Windows | [taigikeyboard.tw](https://taigikeyboard.tw) |
 | Linux | [GitHub Releases](https://github.com/taigikeyboard/taigikeyboard/releases) (`.deb`, `.rpm`, Arch; Fcitx5 or IBus) |
 | ChromeOS | [Chrome Web Store](https://chromewebstore.google.com/detail/alkppnijpfcahccbkcgpacejljlnidgc) |

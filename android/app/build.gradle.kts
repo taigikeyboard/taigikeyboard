@@ -33,15 +33,11 @@ android {
         // SQLite, not the OS one (docs/contributing/android-guidelines.md §8a).
         minSdk = 28
         targetSdk = 36
-        // versionCode = Unix epoch minutes — auto-monotonic, never collides
-        // across test uploads (only collision risk = same-minute rebuild,
-        // not realistic since one release AAB build takes >1 min).
-        // Today ≈ 29_637_600, well above the previous Play floor
-        // (3_050_704) and well under Play's 2_100_000_000 hard cap
-        // (~5970 years headroom). versionName stays SemVer, written on iOS and
-        // Android at once by `make version-mobile x.y.z` (the mobile train;
-        // macOS + Windows are the separately numbered desktop train).
-        versionCode = (System.currentTimeMillis() / 60_000L).toInt()
+        // Both written by `make version-mobile x.y.z` (tools/release_notes.py).
+        // versionCode is a literal (epoch minutes at the stamp), so the Play
+        // bundle and the GitHub APK of one commit carry the same code. Play
+        // refuses a code it has seen: run the command again for a new one.
+        versionCode = 29968698
         versionName = "3.11.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -133,13 +129,23 @@ android {
     }
 }
 
+// A debug build keeps the minute it was built as its versionCode:
+// TaigiKeyboardApplication copies the bundled dictionaries again only when the
+// code goes up, so a reinstall with a new dictionary needs a new code.
+androidComponents {
+    onVariants(selector().withBuildType("debug")) { variant ->
+        variant.outputs.forEach { it.versionCode.set((System.currentTimeMillis() / 60_000L).toInt()) }
+    }
+}
+
 kotlin {
     compilerOptions {
         jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
     }
 }
 
-// Output name: TaigiKeyboard-{versionName}-{versionCode}-{yyyyMMdd}
+// Output name: TaigiKeyboard-{versionName}-{versionCode}-{yyyyMMdd}, the
+// literal versionCode above in a debug build's name too.
 // Example: TaigiKeyboard-3.6.4-29637600-20260808-release.aab
 base {
     archivesName.set(

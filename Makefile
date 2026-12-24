@@ -284,9 +284,9 @@ version-mobile version-desktop:
 	if [ -z "$$version" ]; then echo "Usage: make version-mobile <MAJOR.MINOR.PATCH> | make version-desktop <YYYY.M.P>"; exit 2; fi; \
 	python3 tools/release_notes.py set-versions --train "$(patsubst version-%,%,$@)" --version "$$version"
 
-# Prepare the mobile release of the version the tree carries: rebuild, then tag
-# `mobile-<version>` and push the tag (one y/N question before anything runs). The tag publishes the GitHub
-# release with generated notes (mobile-release.yml); store uploads stay manual.
+# Release the mobile version the tree carries: rebuild, tag `mobile-<version>`,
+# and publish the GitHub release with generated notes and the signed Android APK
+# (asks for the APK key's password and one y/N first); store uploads stay manual.
 release-mobile:
 	bash tools/release/release-mobile.sh
 
@@ -451,7 +451,7 @@ help:
 	@echo ""
 	@echo "Maintainer releases"
 	@echo "  make version-mobile 3.6.7   Set the mobile train's version (iOS + Android)"
-	@echo "  make release-mobile     Rebuild, tag mobile-<version> and push it (GitHub release follows)"
+	@echo "  make release-mobile     Rebuild, tag mobile-<version>, publish its GitHub release with the Android APK"
 	@echo "  make version-desktop 2026.12.0  Set the desktop train's CalVer version (macOS + Windows + Linux + ChromeOS + browser extension)"
 	@echo "  make windows-release    Build + package + stage the installer on the draft (on Windows)"
 	@echo "  make desktop-release    Stage every desktop platform on the draft (hosted runners)"
