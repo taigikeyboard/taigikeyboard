@@ -12,7 +12,7 @@ name: Xcode project files
 # - Trusts the `paths` filter. When GitHub cannot compute the diff (timeout, more
 #   than 3,000 files) it runs the workflow anyway, and a pull request that touches
 #   no Xcode file fails here.
-# - A red check, not a merge block: `main` requires code-owner review, no status.
+# - A red check, not a merge block: the `main` ruleset does not require this check.
 on:
   pull_request:
     paths:
