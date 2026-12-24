@@ -562,7 +562,7 @@ private class GridSession(
     ) {
         val words = manager.settledSuggestions()
         if (words.isEmpty()) return
-        if (!choosing) focused = choice.coerceIn(words.indices)
+        if (!choosing) focused = service.smartbarManager.gridChoice.coerceIn(words.indices)
         choosing = true
         if (kotlin.math.abs(x - startX) + kotlin.math.abs(y - startY) < h * .15f) return
         val col = (x / (w * 1.25f)).toInt().coerceIn(0, 3)
@@ -654,8 +654,6 @@ private class GridSession(
     private var startX = 0f
     private var startY = 0f
     private var moved = 0
-    private var previousChoices = emptyList<String>()
-    private var choice = 0
     override var labels by mutableStateOf<List<String>>(emptyList())
     override var picked by mutableStateOf(0)
     override var preview by mutableStateOf("")
@@ -762,7 +760,6 @@ private class GridSession(
                 if (commit) {
                     history.clear()
                     endpoint = ""
-                    choice = 0
                     bar.onTaigiCandidateClicked(words[focused], focused)
                 }
             }
@@ -870,7 +867,6 @@ private class GridSession(
         endpoint = ""
         if (history.lastOrNull()?.let { it.second != raw } == true) {
             history.clear()
-            choice = 0
         }
         if (result.replace) undo()
         if (result.action != "split" &&
@@ -883,13 +879,6 @@ private class GridSession(
 
         fun press(code: Int) = ime.dispatchKeyPress(KeyData(code))
         val bar = service.smartbarManager
-        // These two pick by position; the list on screen may still be the previous key's.
-        val words = if (result.action == "next" || result.action == "enter") manager.settledSuggestions() else bar.gridSuggestions()
-        val labels = words.map { it.displayText }
-        if (previousChoices != labels) {
-            previousChoices = labels
-            choice = 0
-        }
         if (before.isEmpty()) caretMoved = false
         when (result.action) {
             "abc" -> showLetters("english")
@@ -905,10 +894,9 @@ private class GridSession(
                 }
                 endpoint = result.endpoint
                 repeatRaw = if (endpoint == "@again") raw else ""
-                choice = 0
+                bar.highlightGridChoice(0)
             }
             "delete" -> {
-                choice = 0
                 if (history.isEmpty()) press(KeyCode.DELETE) else undo()
             }
             "space" -> press(KeyCode.SPACE)
@@ -934,16 +922,20 @@ private class GridSession(
                 }
             }
             "cursor" -> Unit
-            "next" -> if (words.isNotEmpty()) {
-                history.clear()
-                choice = (choice + 1) % words.size
-                bar.highlightGridChoice(choice)
-            } else {
-                press(KeyCode.SPACE)
+            // Next and Enter pick by position; the list on screen may still be the previous key's.
+            "next" -> {
+                val words = manager.settledSuggestions()
+                if (words.isNotEmpty()) {
+                    history.clear()
+                    bar.highlightGridChoice((bar.gridChoice + 1) % words.size)
+                } else {
+                    press(KeyCode.SPACE)
+                }
             }
             "enter" -> {
+                val words = manager.settledSuggestions()
+                val choice = bar.gridChoice
                 if (raw.isNotEmpty() && choice in words.indices) bar.onTaigiCandidateClicked(words[choice], choice) else press(KeyCode.ENTER)
-                choice = 0
             }
             "punctuation", "character" -> ime.dispatchKeyPress(KeyData.ofEntry(result.preview))
             else -> {
@@ -972,12 +964,10 @@ private class GridSession(
                     // As after Space: the word is learned, but no next-word row follows.
                     bar.clearCandidates()
                     history.clear()
-                    choice = 0
                 } else if (!caretMoved && raw != before && raw.startsWith(before)) {
                     if (history.size >= 64) history.removeAt(0)
                     history.add(before to raw)
                     endpoint = result.endpoint
-                    choice = 0
                 }
             }
         }
