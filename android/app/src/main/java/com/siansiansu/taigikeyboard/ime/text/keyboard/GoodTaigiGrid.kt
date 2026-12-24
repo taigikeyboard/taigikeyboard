@@ -783,7 +783,10 @@ private class GridSession(
      */
     private fun showLetters(inputMode: String) {
         if (inputMode != service.prefs.inputMode) {
-            service.currentInputConnection?.let { manager.getComposingManager()?.commitComposition(it) }
+            val cm = manager.getComposingManager()
+            service.currentInputConnection?.let { cm?.commitComposition(it) }
+            cm?.disarmAutoSpace()
+            service.clearSpaceMarks()
             service.prefs.inputMode = inputMode
             // The keys learn the mode with this push; without it the page turns to the old script first.
             manager.invalidateAllKeys()
@@ -839,16 +842,22 @@ private class GridSession(
             "translate" -> bar.toggleTranslateSwapped()
             "direct" -> service.currentInputConnection?.let {
                 val cm = manager.getComposingManager() ?: return@let
-                val preBase = service.autoSpaceTracker.computeMarkedCommitBase(it, cm.composingCaretUtf16)
-                val outcome = cm.commitComposition(it)
-                if (outcome is ContinuousCommitOutcome.Finalized) {
-                    if (outcome.appendsTrailingSpace) {
-                        cm.disarmAutoSpace()
-                        service.applyEngineArm(AutoSpaceArmKind.AUTO_SPACE_ARM_NONE)
-                    } else {
-                        val expectedCaret = preBase?.let { base -> (base - (if (cm.lastCommitSwallowedSpace) 1 else 0) + cm.lastCommitWrittenLength).coerceAtLeast(0) }
-                        service.applyEngineArm(outcome.nextArm, expectedCaret)
+                val wasComposing = cm.isComposing()
+                service.beginInputEvent()
+                try {
+                    val preBase = service.autoSpaceTracker.computeMarkedCommitBase(it, cm.composingCaretUtf16)
+                    val outcome = cm.commitComposition(it)
+                    if (outcome is ContinuousCommitOutcome.Finalized) {
+                        if (outcome.appendsTrailingSpace) {
+                            cm.disarmAutoSpace()
+                            service.applyEngineArm(AutoSpaceArmKind.AUTO_SPACE_ARM_NONE)
+                        } else {
+                            val expectedCaret = preBase?.let { base -> (base - (if (cm.lastCommitSwallowedSpace) 1 else 0) + cm.lastCommitWrittenLength).coerceAtLeast(0) }
+                            service.applyEngineArm(outcome.nextArm, expectedCaret)
+                        }
                     }
+                } finally {
+                    service.finalizeInputEvent(cm, wasComposing)
                 }
             }
             "cursor" -> Unit
@@ -871,10 +880,21 @@ private class GridSession(
                 if (result.literal.isNotEmpty()) {
                     service.currentInputConnection?.let {
                         val cm = manager.getComposingManager()
-                        cm?.commitComposition(it)
-                        it.commitText(result.literal, 1)
-                        cm?.recordExternalCommit(result.literal)
-                        service.applyEngineArm(AutoSpaceArmKind.AUTO_SPACE_ARM_NONE)
+                        val wasComposing = cm?.isComposing() == true
+                        service.beginInputEvent()
+                        try {
+                            it.beginBatchEdit()
+                            try {
+                                cm?.commitComposition(it)
+                                it.commitText(result.literal, 1)
+                            } finally {
+                                it.endBatchEdit()
+                            }
+                            cm?.disarmAutoSpace()
+                            service.applyEngineArm(AutoSpaceArmKind.AUTO_SPACE_ARM_NONE)
+                        } finally {
+                            service.finalizeInputEvent(cm, wasComposing)
+                        }
                     }
                     // As after Space: the word is learned, but no next-word row follows.
                     bar.clearCandidates()

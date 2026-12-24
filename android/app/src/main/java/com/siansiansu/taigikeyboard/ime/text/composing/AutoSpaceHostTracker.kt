@@ -15,6 +15,8 @@ import com.siansiansu.taigikeyboard.engine.proto.AutoSpaceArmKind
 internal class AutoSpaceHostTracker {
     var engineSpaceArmed: Boolean = false
         private set
+    var engineRomanSpaceArmed: Boolean = false
+        private set
     var engineBareHanjiArmed: Boolean = false
         private set
     var englishAutoSpaceArmed: Boolean = false
@@ -23,6 +25,8 @@ internal class AutoSpaceHostTracker {
         private set
 
     var wasEngineSpaceArmedAtEventStart: Boolean = false
+        private set
+    var wasEngineRomanSpaceArmedAtEventStart: Boolean = false
         private set
     var wasEnglishAutoSpaceArmedAtEventStart: Boolean = false
         private set
@@ -40,6 +44,8 @@ internal class AutoSpaceHostTracker {
     fun beginInputEvent() {
         wasEngineSpaceArmedAtEventStart = engineSpaceArmed
         engineSpaceArmed = false
+        wasEngineRomanSpaceArmedAtEventStart = engineRomanSpaceArmed
+        engineRomanSpaceArmed = false
         wasEnglishAutoSpaceArmedAtEventStart = englishAutoSpaceArmed
         englishAutoSpaceArmed = false
         didUpdateEngineAutoSpaceInEvent = false
@@ -47,6 +53,7 @@ internal class AutoSpaceHostTracker {
 
     fun retainAutoSpaceArm() {
         engineSpaceArmed = wasEngineSpaceArmedAtEventStart
+        engineRomanSpaceArmed = wasEngineRomanSpaceArmedAtEventStart
         englishAutoSpaceArmed = wasEnglishAutoSpaceArmedAtEventStart
         didUpdateEngineAutoSpaceInEvent = true
     }
@@ -56,23 +63,32 @@ internal class AutoSpaceHostTracker {
         armedCaretOffset: Int?,
     ) {
         didUpdateEngineAutoSpaceInEvent = true
+        lastCandidatesStart = -1
         when (nextArm) {
-            AutoSpaceArmKind.AUTO_SPACE_ARM_ROMAN_SPACE,
-            AutoSpaceArmKind.AUTO_SPACE_ARM_BRACKET_SPACE,
-            -> {
+            AutoSpaceArmKind.AUTO_SPACE_ARM_ROMAN_SPACE -> {
                 engineSpaceArmed = true
+                engineRomanSpaceArmed = true
+                engineBareHanjiArmed = false
+                this.armedCaretOffset = armedCaretOffset
+            }
+
+            AutoSpaceArmKind.AUTO_SPACE_ARM_BRACKET_SPACE -> {
+                engineSpaceArmed = true
+                engineRomanSpaceArmed = false
                 engineBareHanjiArmed = false
                 this.armedCaretOffset = armedCaretOffset
             }
 
             AutoSpaceArmKind.AUTO_SPACE_ARM_BARE_HANJI -> {
                 engineSpaceArmed = false
+                engineRomanSpaceArmed = false
                 engineBareHanjiArmed = true
                 this.armedCaretOffset = armedCaretOffset
             }
 
             else -> {
                 engineSpaceArmed = false
+                engineRomanSpaceArmed = false
                 engineBareHanjiArmed = false
                 this.armedCaretOffset = null
             }
@@ -81,11 +97,12 @@ internal class AutoSpaceHostTracker {
 
     fun armEnglishAutoSpace(armedCaretOffset: Int?) {
         englishAutoSpaceArmed = true
+        lastCandidatesStart = -1
         this.armedCaretOffset = armedCaretOffset
     }
 
-    fun promoteToComposition() {
-        isCompositionCaretArmed = wasEngineSpaceArmedAtEventStart
+    fun promoteToComposition(caretMatchesArm: Boolean = true) {
+        isCompositionCaretArmed = wasEngineSpaceArmedAtEventStart && caretMatchesArm
     }
 
     fun clearCompositionArm() {
@@ -99,10 +116,25 @@ internal class AutoSpaceHostTracker {
 
     fun clearAll() {
         engineSpaceArmed = false
+        engineRomanSpaceArmed = false
         engineBareHanjiArmed = false
         englishAutoSpaceArmed = false
         isCompositionCaretArmed = false
         armedCaretOffset = null
+        lastCandidatesStart = -1
+    }
+
+    /**
+     * Live caret-anchor check mirroring iOS `HostTextWriter.matchesArmedCaretAnchor()`.
+     * Returns `false` if `ic` reports a non-collapsed selection or a live caret offset
+     * disagreeing with `armedCaretOffset`. Returns `true` when `armedCaretOffset == null`
+     * or `getExtractedText` is unavailable.
+     */
+    fun matchesArmedCaret(ic: InputConnection?): Boolean {
+        val expected = armedCaretOffset ?: return true
+        val extracted = ic?.getExtractedText(ExtractedTextRequest(), 0) ?: return true
+        if (extracted.selectionStart != extracted.selectionEnd) return false
+        return (extracted.startOffset + extracted.selectionEnd) == expected
     }
 
     fun seedSelection(
@@ -129,11 +161,12 @@ internal class AutoSpaceHostTracker {
         ic: InputConnection,
         previousCaretUtf16: Int,
     ): Int? {
-        if (lastCandidatesStart >= 0) return lastCandidatesStart
-        val extracted = ic.getExtractedText(ExtractedTextRequest(), 0) ?: return null
-        if (extracted.selectionStart != extracted.selectionEnd) return null
-        val base = extracted.startOffset + extracted.selectionEnd - previousCaretUtf16
-        return base.takeIf { it >= 0 }
+        val extracted = ic.getExtractedText(ExtractedTextRequest(), 0)
+        if (extracted != null && extracted.selectionStart == extracted.selectionEnd) {
+            val base = extracted.startOffset + extracted.selectionEnd - previousCaretUtf16
+            if (base >= 0) return base
+        }
+        return lastCandidatesStart.takeIf { it >= 0 }
     }
 
     /** Absolute UTF-16 caret offset before an idle write (read pre-mutation). */

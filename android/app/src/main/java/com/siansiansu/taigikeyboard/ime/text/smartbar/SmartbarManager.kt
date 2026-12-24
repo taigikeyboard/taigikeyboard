@@ -322,13 +322,28 @@ class SmartbarManager(
         this.symbolSelectionOverlayView = overlayView
 
         overlayView.onSymbolSelected = { symbol ->
+            val cm = textInputManager.getComposingManager()
+            val wasComposing = cm?.isComposing() == true
             taigikeyboard.beginInputEvent()
-            taigikeyboard.currentInputConnection?.commitText(symbol, 1)
-            if (taigikeyboard.autoSpaceTracker.wasEngineSpaceArmedAtEventStart ||
-                taigikeyboard.autoSpaceTracker.engineBareHanjiArmed
-            ) {
-                textInputManager.getComposingManager()?.recordExternalCommit(symbol)
-                taigikeyboard.clearSpaceMarks()
+            try {
+                taigikeyboard.currentInputConnection?.let { ic ->
+                    ic.beginBatchEdit()
+                    try {
+                        if (wasComposing) {
+                            cm?.commitComposition(ic)
+                        }
+                        ic.commitText(symbol, 1)
+                    } finally {
+                        ic.endBatchEdit()
+                    }
+                    cm?.disarmAutoSpace()
+                    taigikeyboard.clearSpaceMarks()
+                    if (wasComposing) {
+                        clearCandidates()
+                    }
+                }
+            } finally {
+                taigikeyboard.finalizeInputEvent(cm, wasComposingAtEventStart = wasComposing)
             }
         }
     }

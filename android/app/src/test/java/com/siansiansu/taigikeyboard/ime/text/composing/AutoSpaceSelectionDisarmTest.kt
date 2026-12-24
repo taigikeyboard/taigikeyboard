@@ -117,4 +117,60 @@ class AutoSpaceSelectionDisarmTest {
             ),
         )
     }
+
+    @Test
+    fun computeMarkedCommitBase_prefersLiveExtractedTextOverStaleCandidatesStart() {
+        val tracker = AutoSpaceHostTracker()
+        tracker.recordHostSelection(newSelStart = 3, newSelEnd = 3, candidatesStart = 0)
+        tracker.applyEngineArm(AutoSpaceArmKind.AUTO_SPACE_ARM_ROMAN_SPACE, armedCaretOffset = 4)
+        tracker.recordHostSelection(newSelStart = 3, newSelEnd = 3, candidatesStart = 0)
+
+        val base = tracker.computeMarkedCommitBase(
+            ic = icWithExtracted(startOffset = 0, selStart = 7, selEnd = 7),
+            previousCaretUtf16 = 3,
+        )
+        org.junit.Assert.assertEquals(4, base)
+    }
+
+    @Test
+    fun matchesArmedCaret_checksLiveOffsetAndSelection() {
+        val tracker = AutoSpaceHostTracker()
+        tracker.applyEngineArm(AutoSpaceArmKind.AUTO_SPACE_ARM_ROMAN_SPACE, armedCaretOffset = 4)
+
+        assertTrue(tracker.matchesArmedCaret(icWithExtracted(startOffset = 0, selStart = 4, selEnd = 4)))
+        assertTrue(tracker.matchesArmedCaret(null))
+        assertFalse(tracker.matchesArmedCaret(icWithExtracted(startOffset = 0, selStart = 1, selEnd = 1)))
+        assertFalse(tracker.matchesArmedCaret(icWithExtracted(startOffset = 0, selStart = 2, selEnd = 4)))
+
+        tracker.beginInputEvent()
+        tracker.promoteToComposition(caretMatchesArm = false)
+        assertFalse(tracker.isCompositionCaretArmed)
+
+        tracker.applyEngineArm(AutoSpaceArmKind.AUTO_SPACE_ARM_ROMAN_SPACE, armedCaretOffset = 4)
+        tracker.beginInputEvent()
+        tracker.promoteToComposition(caretMatchesArm = true)
+        assertTrue(tracker.isCompositionCaretArmed)
+    }
+
+    @Test
+    fun engineRomanSpaceArmed_distinguishesRomanSpaceFromBracketSpace() {
+        val tracker = AutoSpaceHostTracker()
+        tracker.applyEngineArm(AutoSpaceArmKind.AUTO_SPACE_ARM_ROMAN_SPACE, armedCaretOffset = 4)
+        assertTrue(tracker.engineSpaceArmed)
+        assertTrue(tracker.engineRomanSpaceArmed)
+
+        tracker.beginInputEvent()
+        tracker.retainAutoSpaceArm()
+        assertTrue(tracker.engineSpaceArmed)
+        assertTrue(tracker.engineRomanSpaceArmed)
+
+        tracker.applyEngineArm(AutoSpaceArmKind.AUTO_SPACE_ARM_BRACKET_SPACE, armedCaretOffset = 6)
+        assertTrue(tracker.engineSpaceArmed)
+        assertFalse(tracker.engineRomanSpaceArmed)
+
+        tracker.beginInputEvent()
+        tracker.retainAutoSpaceArm()
+        assertTrue(tracker.engineSpaceArmed)
+        assertFalse(tracker.engineRomanSpaceArmed)
+    }
 }

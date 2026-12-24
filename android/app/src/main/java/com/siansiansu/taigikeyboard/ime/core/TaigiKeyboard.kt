@@ -34,6 +34,7 @@ import com.siansiansu.taigikeyboard.ime.settings.PrefHelper
 import com.siansiansu.taigikeyboard.ime.text.TextInputManager
 import com.siansiansu.taigikeyboard.ime.text.candidates.spacesCandidateCommits
 import com.siansiansu.taigikeyboard.ime.text.composing.AutoSpaceHostTracker
+import com.siansiansu.taigikeyboard.ime.text.composing.ComposingManager
 import com.siansiansu.taigikeyboard.ime.text.key.KeyCode
 import com.siansiansu.taigikeyboard.ime.text.key.KeyData
 import com.siansiansu.taigikeyboard.ime.text.keyboard.VerticalFoldBounds
@@ -165,8 +166,32 @@ class TaigiKeyboard : LifecycleInputMethodService() {
     internal val isCandidateSpacingOn: Boolean
         get() = spacesCandidateCommits(prefs.isAutoSpaceEnabled, prefs.isOutputBothScripts)
 
-    internal fun promoteAutoSpaceArmToComposition() {
-        autoSpaceTracker.promoteToComposition()
+    internal fun promoteAutoSpaceArmToComposition(caretMatchesArm: Boolean = true) {
+        autoSpaceTracker.promoteToComposition(caretMatchesArm)
+    }
+
+    /** Mirrors iOS `ActionHandler.performInputEvent`'s `defer` disarm check. */
+    internal fun finalizeInputEvent(
+        composingManager: ComposingManager?,
+        wasComposingAtEventStart: Boolean = false,
+    ) {
+        val tracker = autoSpaceTracker
+        if (composingManager?.isComposing() != true) {
+            tracker.clearCompositionArm()
+            if (wasComposingAtEventStart && !tracker.didUpdateEngineAutoSpaceInEvent) {
+                // Composition exited without an explicit commit verdict (e.g. Backspace-abort
+                // to Idle). Engine `abort_to_idle` clears space arms and preserves BareHanji.
+                if (!tracker.engineBareHanjiArmed) {
+                    tracker.clearEngineBareHanjiAndAnchor()
+                }
+            } else if ((tracker.wasEngineSpaceArmedAtEventStart || tracker.engineBareHanjiArmed) &&
+                !tracker.engineSpaceArmed &&
+                !tracker.didUpdateEngineAutoSpaceInEvent
+            ) {
+                composingManager?.disarmAutoSpace()
+                tracker.clearEngineBareHanjiAndAnchor()
+            }
+        }
     }
 
     internal fun clearCompositionAutoSpaceArm() {

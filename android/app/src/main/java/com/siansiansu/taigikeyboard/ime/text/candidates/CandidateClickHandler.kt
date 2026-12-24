@@ -52,39 +52,42 @@ class CandidateClickHandler(
     ) {
         TraceContext.withTrace(TraceId.next()) {
             logger.debug(TAG) { "[INPUT] fn=handleCandidateClick gesture=candidate-tap" }
-            taigikeyboard.beginInputEvent()
-
-            if (logger.isDebugEnabled) {
-                val isNextWord = getCurrentSuggestions().firstOrNull()?.id?.let { it < 0 } ?: false
-                logger.d(
-                    TAG,
-                    "[CLICK-ENTRY] onClick triggered, isNextWordMode=$isNextWord, suggestionsCount=${getCurrentSuggestions().size}",
-                )
-                logger.d(TAG, "[CLICK] index=$index, suggestionsSize=${getCurrentSuggestions().size}")
-            }
-
-            val ic = taigikeyboard.currentInputConnection ?: return
-
             val composingManager = getComposingManager()
+            val wasComposing = composingManager?.isComposing() == true
+            taigikeyboard.beginInputEvent()
+            try {
+                if (logger.isDebugEnabled) {
+                    val isNextWord = getCurrentSuggestions().firstOrNull()?.id?.let { it < 0 } ?: false
+                    logger.d(
+                        TAG,
+                        "[CLICK-ENTRY] onClick triggered, isNextWordMode=$isNextWord, suggestionsCount=${getCurrentSuggestions().size}",
+                    )
+                    logger.d(TAG, "[CLICK] index=$index, suggestionsSize=${getCurrentSuggestions().size}")
+                }
 
-            // Continuous-input branch routes BEFORE the prediction path.
-            // A final commit carries its next-word decision, which the
-            // ComposingManager nextWordRouter routes — onNextWordPrediction
-            // is intentionally NOT called from the continuous branch to avoid
-            // double-firing predictions.
-            if (selectedWord.additionalInfo[TaigiWord.MetadataKeys.IS_CONTINUOUS] == "true") {
-                // No composing manager (field became composing-ineligible under a
-                // stale strip) → drop the tap, as iOS drops a pick it cannot route.
-                val manager = composingManager ?: return@withTrace
-                handleContinuousCandidateClick(selectedWord, ic, manager)
-                return@withTrace
+                val ic = taigikeyboard.currentInputConnection ?: return@withTrace
+
+                // Continuous-input branch routes BEFORE the prediction path.
+                // A final commit carries its next-word decision, which the
+                // ComposingManager nextWordRouter routes — onNextWordPrediction
+                // is intentionally NOT called from the continuous branch to avoid
+                // double-firing predictions.
+                if (selectedWord.additionalInfo[TaigiWord.MetadataKeys.IS_CONTINUOUS] == "true") {
+                    // No composing manager (field became composing-ineligible under a
+                    // stale strip) → drop the tap, as iOS drops a pick it cannot route.
+                    val manager = composingManager ?: return@withTrace
+                    handleContinuousCandidateClick(selectedWord, ic, manager)
+                    return@withTrace
+                }
+
+                // A NextWord prediction (`id < 0`): the only other word the strip
+                // carries (`TaigiAutocompleteService` produces Continuous cells,
+                // `NextWordController` the predictions). English suggestions live
+                // in their own strip ([handleEnglishCandidateClick]).
+                commitNextWordPrediction(selectedWord, ic, composingManager)
+            } finally {
+                taigikeyboard.finalizeInputEvent(composingManager, wasComposing)
             }
-
-            // A NextWord prediction (`id < 0`): the only other word the strip
-            // carries (`TaigiAutocompleteService` produces Continuous cells,
-            // `NextWordController` the predictions). English suggestions live
-            // in their own strip ([handleEnglishCandidateClick]).
-            commitNextWordPrediction(selectedWord, ic, composingManager)
         }
     }
 
@@ -94,80 +97,85 @@ class CandidateClickHandler(
     fun handleEnglishCandidateClick(index: Int) {
         TraceContext.withTrace(TraceId.next()) {
             logger.debug(TAG) { "[INPUT] fn=handleEnglishCandidateClick gesture=candidate-tap" }
-            taigikeyboard.beginInputEvent()
-
-            val currentSuggestions = getCurrentSuggestions()
-            if (index >= currentSuggestions.size) return
-
-            val selectedWord = currentSuggestions[index]
-            val ic = taigikeyboard.currentInputConnection ?: return
             val composingManager = getComposingManager()
-            val tracker = taigikeyboard.autoSpaceTracker
-            var wordToWrite = selectedWord.roman
-            var shouldAppend = false
-            var expectedCaret: Int? = null
-
-            ic.beginBatchEdit()
+            val wasComposing = composingManager?.isComposing() == true
+            taigikeyboard.beginInputEvent()
             try {
-                // Read surrounding context and selection pre-mutation (Compose RecordingInputConnection).
-                val textBeforeCursor = ic.getTextBeforeCursor(100, 0)?.toString() ?: ""
-                val currentWord = EnglishAutocompleteService.extractCurrentWord(textBeforeCursor)
-                val prefixBeforeWord = textBeforeCursor.dropLast(currentWord.length)
-                val hasSelection = !ic.getSelectedText(0).isNullOrEmpty()
-                val charAfter = if (hasSelection) "" else firstCluster(ic.getTextAfterCursor(8, 0)?.toString().orEmpty())
-                val preBase = tracker.computeIdleWriteBase(ic)
+                val currentSuggestions = getCurrentSuggestions()
+                if (index >= currentSuggestions.size) return@withTrace
 
-                if (taigikeyboard.prefs.isAutoSpaceEnabled &&
-                    taigikeyboard.prefs.isHanLoAutoSpaceEnabled &&
-                    composingManager != null
-                ) {
-                    val cursor =
-                        if (hasSelection) {
-                            HostCursorContext.UNAVAILABLE
-                        } else {
-                            HostCursorContext.available(
-                                caretMatchesArm = false,
-                                charBefore = lastCluster(prefixBeforeWord),
-                                charAfter = charAfter,
-                            )
+                val selectedWord = currentSuggestions[index]
+                val ic = taigikeyboard.currentInputConnection ?: return@withTrace
+                val tracker = taigikeyboard.autoSpaceTracker
+                var wordToWrite = selectedWord.roman
+                var shouldAppend = false
+                var expectedCaret: Int? = null
+
+                ic.beginBatchEdit()
+                try {
+                    // Read surrounding context and selection pre-mutation (Compose RecordingInputConnection).
+                    val textBeforeCursor = ic.getTextBeforeCursor(100, 0)?.toString() ?: ""
+                    val currentWord = currentWordBeforeCaret(textBeforeCursor)
+                    val prefixBeforeWord = textBeforeCursor.dropLast(currentWord.length)
+                    val hasSelection = !ic.getSelectedText(0).isNullOrEmpty()
+                    val charAfter = if (hasSelection) "" else firstCluster(ic.getTextAfterCursor(8, 0)?.toString().orEmpty())
+                    val preBase = tracker.computeIdleWriteBase(ic)
+
+                    if (taigikeyboard.prefs.isAutoSpaceEnabled &&
+                        taigikeyboard.prefs.isHanLoAutoSpaceEnabled &&
+                        composingManager != null
+                    ) {
+                        val cursor =
+                            if (hasSelection) {
+                                HostCursorContext.UNAVAILABLE
+                            } else {
+                                HostCursorContext.available(
+                                    caretMatchesArm = false,
+                                    charBefore = lastCluster(prefixBeforeWord),
+                                    charAfter = charAfter,
+                                )
+                            }
+                        val res = composingManager.resolveIdleKey(
+                            text = selectedWord.roman,
+                            isBareSpace = false,
+                            isExternalText = true,
+                            hostCursor = cursor,
+                        )
+                        tracker.didUpdateEngineAutoSpaceInEvent = true
+                        if (res.action == IdleAutoSpaceAction.IDLE_AUTO_SPACE_PREPEND_LEADING_SPACE_TO_TEXT) {
+                            wordToWrite = res.replacementText
                         }
-                    val res = composingManager.resolveIdleKey(
-                        text = selectedWord.roman,
-                        isBareSpace = false,
-                        isExternalText = true,
-                        hostCursor = cursor,
-                    )
-                    tracker.didUpdateEngineAutoSpaceInEvent = true
-                    if (res.action == IdleAutoSpaceAction.IDLE_AUTO_SPACE_PREPEND_LEADING_SPACE_TO_TEXT) {
-                        wordToWrite = res.replacementText
-                    }
-                    if (res.nextArm == AutoSpaceArmKind.AUTO_SPACE_ARM_BARE_HANJI) {
-                        taigikeyboard.applyEngineArm(res.nextArm)
-                    } else {
+                        if (res.nextArm == AutoSpaceArmKind.AUTO_SPACE_ARM_BARE_HANJI) {
+                            val bareHanjiCaret = preBase?.let { (it - currentWord.length + wordToWrite.length).coerceAtLeast(0) }
+                            taigikeyboard.applyEngineArm(res.nextArm, bareHanjiCaret)
+                        } else {
+                            taigikeyboard.applyEngineArm(AutoSpaceArmKind.AUTO_SPACE_ARM_NONE)
+                        }
+                    } else if (tracker.wasEngineSpaceArmedAtEventStart || tracker.engineBareHanjiArmed) {
+                        composingManager?.disarmAutoSpace()
                         taigikeyboard.applyEngineArm(AutoSpaceArmKind.AUTO_SPACE_ARM_NONE)
                     }
-                } else if (tracker.wasEngineSpaceArmedAtEventStart || tracker.engineBareHanjiArmed) {
-                    composingManager?.disarmAutoSpace()
-                    taigikeyboard.applyEngineArm(AutoSpaceArmKind.AUTO_SPACE_ARM_NONE)
-                }
 
-                shouldAppend =
-                    shouldAppendAutoSpace(taigikeyboard.prefs.isAutoSpaceEnabled, selectedWord.roman) &&
-                    !charAfterSuppressesTrailingSpace(charAfter)
-                val totalWritten = if (shouldAppend) "$wordToWrite " else wordToWrite
-                if (currentWord.isNotEmpty()) {
-                    ic.deleteSurroundingText(currentWord.length, 0)
+                    shouldAppend =
+                        shouldAppendAutoSpace(taigikeyboard.prefs.isAutoSpaceEnabled, selectedWord.roman) &&
+                        !charAfterSuppressesTrailingSpace(charAfter)
+                    val totalWritten = if (shouldAppend) "$wordToWrite " else wordToWrite
+                    if (currentWord.isNotEmpty()) {
+                        ic.deleteSurroundingText(currentWord.length, 0)
+                    }
+                    ic.commitText(totalWritten, 1)
+                    expectedCaret = preBase?.let { (it - currentWord.length + totalWritten.length).coerceAtLeast(0) }
+                } finally {
+                    ic.endBatchEdit()
                 }
-                ic.commitText(totalWritten, 1)
-                expectedCaret = preBase?.let { (it - currentWord.length + totalWritten.length).coerceAtLeast(0) }
+                onClearCandidates()
+                if (shouldAppend) {
+                    taigikeyboard.armEnglishAutoSpace(expectedCaret)
+                }
+                logger.debug(TAG) { "[ENGLISH-CLICK] Replaced with '$wordToWrite' appendSpace=$shouldAppend" }
             } finally {
-                ic.endBatchEdit()
+                taigikeyboard.finalizeInputEvent(composingManager, wasComposing)
             }
-            onClearCandidates()
-            if (shouldAppend) {
-                taigikeyboard.armEnglishAutoSpace(expectedCaret)
-            }
-            logger.debug(TAG) { "[ENGLISH-CLICK] Replaced with '$wordToWrite' appendSpace=$shouldAppend" }
         }
     }
 
@@ -178,25 +186,29 @@ class CandidateClickHandler(
         word: TaigiWord,
         index: Int,
     ) {
-        taigikeyboard.beginInputEvent()
-        val ic = taigikeyboard.currentInputConnection ?: return
         val composingManager = getComposingManager()
+        val wasComposing = composingManager?.isComposing() == true
+        taigikeyboard.beginInputEvent()
+        try {
+            val ic = taigikeyboard.currentInputConnection ?: return
+            // Continuous-input branch routes BEFORE the NextWord path. Overlay taps
+            // on Continuous candidates must go through commitContinuous with the
+            // consumedBytes / syllableCount sidechannel; a plain commitText would
+            // write displayText only and mis-align the engine pending buffer.
+            if (word.additionalInfo[TaigiWord.MetadataKeys.IS_CONTINUOUS] == "true") {
+                val manager = composingManager ?: return
+                handleContinuousCandidateClick(word, ic, manager)
+                return
+            }
 
-        // Continuous-input branch routes BEFORE the NextWord path. Overlay taps
-        // on Continuous candidates must go through commitContinuous with the
-        // consumedBytes / syllableCount sidechannel; a plain commitText would
-        // write displayText only and mis-align the engine pending buffer.
-        if (word.additionalInfo[TaigiWord.MetadataKeys.IS_CONTINUOUS] == "true") {
-            val manager = composingManager ?: return
-            handleContinuousCandidateClick(word, ic, manager)
-            return
+            // A NextWord prediction (`id < 0`): the only non-Continuous word the
+            // overlay carries.
+            commitNextWordPrediction(word, ic, composingManager)
+
+            logger.debug(TAG) { "[OVERLAY] Selected suggestion: ${word.displayText} at index $index" }
+        } finally {
+            taigikeyboard.finalizeInputEvent(composingManager, wasComposing)
         }
-
-        // A NextWord prediction (`id < 0`): the only non-Continuous word the
-        // overlay carries.
-        commitNextWordPrediction(word, ic, composingManager)
-
-        logger.debug(TAG) { "[OVERLAY] Selected suggestion: ${word.displayText} at index $index" }
     }
 
     /**
@@ -227,7 +239,7 @@ class CandidateClickHandler(
                 probeHostCursorContext(
                     ic = ic,
                     composingDisplay = "",
-                    caretMatchesArm = tracker.wasEngineSpaceArmedAtEventStart,
+                    caretMatchesArm = tracker.wasEngineSpaceArmedAtEventStart && tracker.matchesArmedCaret(ic),
                 )
             val preBase = tracker.computeIdleWriteBase(ic)
             val resolved =
@@ -314,6 +326,17 @@ class CandidateClickHandler(
     companion object {
         private const val TAG = "CandidateClickHandler"
     }
+}
+
+/**
+ * The partial English word immediately before the caret, or empty when
+ * trailing whitespace / punctuation separates the caret from the prior word
+ * (so tapping an English suggestion after Backspace onto `"hello "` inserts
+ * cleanly instead of deleting `"ello "`).
+ */
+internal fun currentWordBeforeCaret(textBeforeCursor: String): String {
+    val extracted = EnglishAutocompleteService.extractCurrentWord(textBeforeCursor)
+    return if (extracted.isNotEmpty() && textBeforeCursor.endsWith(extracted)) extracted else ""
 }
 
 /**
