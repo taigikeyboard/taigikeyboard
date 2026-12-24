@@ -119,11 +119,12 @@ export class Surface {
   /**
    * Everything one engine reply writes, as one undo step.
    * @param {() => void} writes
-   * @returns {void}
+   * @returns {string | null}
    */
   batch(writes) {
-    this.#editor.batch(writes);
+    const failed = this.#editor.batch(writes);
     this.#remember();
+    return failed;
   }
 
   /**

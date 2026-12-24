@@ -641,7 +641,10 @@ export function onKeyUp(event) {
   if (heldKeys.delete(event.code)) {
     event.stopImmediatePropagation();
   }
-  if (isOurs(event)) {
+  if (isOurs(event) && field?.surface) {
+    if (field.surface.takeForeignChange()) {
+      call((current) => current.caretMoved());
+    }
     syncHostCursor();
     apply(call((current) => current.keyUp(keyJson(event))));
   }
@@ -658,6 +661,9 @@ function syncLanguageMode(wantEnglish) {
     return;
   }
   if (isEnglish() !== wantEnglish) {
+    if (field?.surface?.takeForeignChange()) {
+      call((current) => current.caretMoved());
+    }
     apply(call((current) => current.toggleLanguageMode()));
   }
 }
@@ -722,6 +728,12 @@ async function prepare() {
   overlay = new Overlay(
     styles,
     (position) => {
+      if (field?.surface) {
+        if (field.surface.takeForeignChange()) {
+          call((current) => current.caretMoved());
+        }
+        syncHostCursor();
+      }
       apply(call((current) => current.clickCandidate(position)));
     },
     (isForward) => {

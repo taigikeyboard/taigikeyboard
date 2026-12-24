@@ -116,10 +116,18 @@ const tpsKeyboard = new TpsKeyboard(
   requireElement("tps-keyboard"),
   (glyph) => {
     editor.focus();
+    if (surface.takeForeignChange()) {
+      run((current) => current.caretMoved());
+    }
+    syncHostCursor();
     apply(call((current) => current.tpsKeyPress(glyph)));
   },
   () => {
     editor.focus();
+    if (surface.takeForeignChange()) {
+      run((current) => current.caretMoved());
+    }
+    syncHostCursor();
     apply(call((current) => current.tpsShiftPress()));
   },
 );
@@ -571,6 +579,10 @@ function showTable(table) {
         button.append(span(cell.annotation, "annotation"));
       }
       button.addEventListener("click", () => {
+        if (surface.takeForeignChange()) {
+          run((current) => current.caretMoved());
+        }
+        syncHostCursor();
         apply(call((current) => current.clickCandidate(index)));
       });
       item.append(button);

@@ -778,7 +778,7 @@ export class Editor {
    * inside run in this update at once: a nested update would only be queued.
    *
    * @param {() => void} edit
-   * @returns {void}
+   * @returns {string | null}
    */
   batch(edit) {
     this.#lexical.update(
@@ -792,6 +792,7 @@ export class Editor {
       },
       { discrete: true, tag: HISTORY_PUSH_TAG },
     );
+    return null;
   }
 
   /**

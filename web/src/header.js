@@ -82,6 +82,8 @@ function pointAt(root, index) {
 export class TitleField {
   /** @type {HTMLElement} */
   #root;
+  /** @type {string[] | null} */
+  #bufferedInserts = null;
 
   /** @param {HTMLElement} root */
   constructor(root) {
@@ -89,14 +91,40 @@ export class TitleField {
   }
 
   /**
-   * The title has no history of its own to group into: the writes run as
-   * they come.
+   * Coalesces consecutive `insertText` writes inside one batch into a single
+   * `execCommand("insertText")` so undo reverts a commit and its trailing
+   * auto-space in one step.
    *
    * @param {() => void} writes
-   * @returns {void}
+   * @returns {string | null}
    */
   batch(writes) {
-    writes();
+    if (this.#bufferedInserts !== null) {
+      writes();
+      return null;
+    }
+    this.#bufferedInserts = [];
+    try {
+      writes();
+      return this.#flushInserts();
+    } finally {
+      this.#bufferedInserts = null;
+    }
+  }
+
+  /** @returns {string | null} */
+  #flushInserts() {
+    if (this.#bufferedInserts === null || this.#bufferedInserts.length === 0) {
+      return null;
+    }
+    const text = this.#bufferedInserts.join("");
+    this.#bufferedInserts.length = 0;
+    if (this.#selection() === null) {
+      return text;
+    }
+    return document.execCommand("insertText", false, text.replace(/\n/g, " "))
+      ? null
+      : text;
   }
 
   /**
@@ -177,6 +205,10 @@ export class TitleField {
     if (this.#selection() === null) {
       return false;
     }
+    if (this.#bufferedInserts !== null) {
+      this.#bufferedInserts.push(text);
+      return true;
+    }
     return document.execCommand("insertText", false, text.replace(/\n/g, " "));
   }
 
@@ -188,6 +220,7 @@ export class TitleField {
    * @returns {void}
    */
   deleteBefore(count) {
+    this.#flushInserts();
     const selection = this.#selection();
     if (count <= 0 || selection === null || !selection.isCollapsed) {
       return;

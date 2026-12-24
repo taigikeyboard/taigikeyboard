@@ -82,6 +82,7 @@ const panel = new Panel(
   requireElement("ruler"),
   requireElement("spoken"),
   (position) => {
+    syncHostCursor();
     apply(call((session) => session.clickCandidate(position)));
   },
   (isForward) => {
@@ -97,10 +98,18 @@ const tpsKeyboard = new TpsKeyboard(
   requireElement("tps-keyboard"),
   (glyph) => {
     focusForCap();
+    if (surface.takeForeignChange()) {
+      run((current) => current.caretMoved());
+    }
+    syncHostCursor();
     apply(call((session) => session.tpsKeyPress(glyph)));
   },
   () => {
     focusForCap();
+    if (surface.takeForeignChange()) {
+      run((current) => current.caretMoved());
+    }
+    syncHostCursor();
     apply(call((session) => session.tpsShiftPress()));
   },
 );
@@ -510,7 +519,11 @@ function apply(reply) {
     redrawShortcuts();
   }
   if (reply.emits.length > 0) {
-    surface.batch(() => reply.emits.forEach(applyEmit));
+    const failed = surface.batch(() => reply.emits.forEach(applyEmit));
+    if (failed !== null) {
+      console.error("web.commit.refused", failed);
+      say("web.writeFailed", "failed", { text: failed });
+    }
     placePanel();
   }
 }

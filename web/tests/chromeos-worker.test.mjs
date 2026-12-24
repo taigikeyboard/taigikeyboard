@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createWorkerLifecycle, SurroundingTracker } from "../chromeos/calls.js";
+import {
+  createWorkerLifecycle,
+  SurroundingTracker,
+} from "../chromeos/calls.js";
 
 /** @param {Promise<unknown>} [started] */
 function makeRig(started = Promise.resolve()) {

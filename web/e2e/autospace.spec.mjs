@@ -411,3 +411,41 @@ test("page title probes host cursor for swap, Han-Lo look-behind/look-ahead, and
   await commitRaw(title, "gua2");
   await expect.poll(() => exactTitle(title)).toBe("guá,x");
 });
+
+test("TitleField.batch coalesces commit and auto-space into one undo step", async ({
+  page,
+}) => {
+  await open(page, { settings: AUTO_ON });
+  const title = page.locator("#title");
+  await title.click();
+  const initial = await title.evaluate((el) => el.textContent ?? "");
+  await page.keyboard.press("`");
+  await commitRaw(title, "taiuan");
+  await expect
+    .poll(() => title.evaluate((el) => el.textContent))
+    .toBe(`${initial}tâi-uân `);
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect.poll(() => title.evaluate((el) => el.textContent)).toBe(initial);
+});
+
+test("TPS mini-keyboard key press syncs host cursor and detects external caret moves", async ({
+  page,
+}) => {
+  await open(page, {
+    settings: {
+      ...AUTO_ON,
+      inputMode: "tps",
+      tpsKeyboardShown: true,
+    },
+  });
+  const editor = page.locator("#text");
+  await seedRaw(editor, "abc");
+  await caretTo(editor, 0);
+  await page.locator('#tps-keyboard button[data-glyph="ㄍ"]').click();
+  await page.locator('#tps-keyboard button[data-glyph="ㄨ"]').click();
+  await page.locator('#tps-keyboard button[data-glyph="ㄚ"]').click();
+  await page.locator('#tps-keyboard button[data-glyph="ˋ"]').click();
+  await page.locator('#tps-keyboard button[data-shift="left"]').click();
+  await editor.press("Enter");
+  await expect.poll(() => textOf(editor)).toMatch(/^.+abc$/);
+});

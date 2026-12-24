@@ -313,7 +313,7 @@ export interface HostCursor {
 }
 
 export interface SurfaceEditor {
-  batch(writes: () => void): void;
+  batch(writes: () => void): string | null;
   insertText(text: string): boolean;
   deleteBefore(count: number): void;
   cursorContext(): HostCursor;
