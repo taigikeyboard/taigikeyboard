@@ -330,8 +330,10 @@ private fun Paint.drawLabel(
 ) {
     color = textColor
     textSize = fontSize
-    textSize *= minOf(1f, maxWidth / measureText(label).coerceAtLeast(1f))
-    canvas.drawText(label, center.x, center.y - (ascent() + descent()) / 2, this)
+    withFontFor(label) {
+        textSize *= minOf(1f, maxWidth / measureText(label).coerceAtLeast(1f))
+        canvas.drawText(label, center.x, center.y - (ascent() + descent()) / 2, this)
+    }
 }
 
 /** The pentagon or the cross of [flick], whose key is at the grid position [place]. */

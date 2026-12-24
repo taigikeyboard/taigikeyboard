@@ -226,7 +226,7 @@ internal fun GoodTaigiKeyLegend(
                     fontSize * ICON_SIZE
                 } else {
                     paint.textSize = fontSize
-                    shown[slot].lines().maxOf(paint::measureText)
+                    shown[slot].lines().maxOf { line -> paint.withFontFor(line) { measureText(line) } }
                 }
             }
         }
@@ -243,13 +243,15 @@ internal fun GoodTaigiKeyLegend(
                 val lineHeight = item.frame.height / lines.size
                 lines.forEachIndexed { line, text ->
                     val centerY = (item.frame.top + (line + 0.5f) * lineHeight).dp.toPx()
-                    canvas.drawText(
-                        text,
-                        item.frame.center.x.dp
-                            .toPx(),
-                        centerY - (paint.ascent() + paint.descent()) / 2,
-                        paint,
-                    )
+                    paint.withFontFor(text) {
+                        canvas.drawText(
+                            text,
+                            item.frame.center.x.dp
+                                .toPx(),
+                            centerY - (ascent() + descent()) / 2,
+                            this,
+                        )
+                    }
                 }
             }
         }
@@ -267,6 +269,19 @@ internal fun GoodTaigiKeyLegend(
             )
         }
     }
+}
+
+/**
+ * Runs [block] in the font [label] is drawn in. Huninn gives `˙` and `ˆ` no width of their own, as for a
+ * mark over a letter, so alone they would land beside their place: the system font draws those.
+ */
+internal inline fun <T> Paint.withFontFor(
+    label: String,
+    block: Paint.() -> T,
+): T {
+    val chosen = typeface
+    if (label.isNotEmpty() && measureText(label) == 0f) typeface = Typeface.DEFAULT
+    return block().also { typeface = chosen }
 }
 
 private const val HINT_ALPHA = 0.63f

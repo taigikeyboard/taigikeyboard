@@ -74,6 +74,13 @@ enum GoodTaigiKeyLabels {
     private static let captionGap: CGFloat = 2
     private static let rows = [[6, 7, 8], [5, 0, 1], [4, 3, 2]]
 
+    /// The font a label is drawn in. Huninn gives `˙` and `ˆ` no width of their own, as for a mark over
+    /// a letter, so alone they would land beside their place: the system font draws those.
+    static func fontType(for label: String, in fontType: FontType) -> FontType {
+        let font = KeyboardFonts.uiFont(for: fontType, size: 20)
+        return (label as NSString).size(withAttributes: [.font: font]).width > 0 ? fontType : .system
+    }
+
     /// Splits a side hint that names two letters (`ㆡ/ㆢ`) over two lines when no corner needs the
     /// room, so it does not shrink the tap label between the sides. A `/` alone is a key of its own.
     static func stackingSides(_ labels: [String]) -> [String] {
@@ -159,7 +166,8 @@ struct GoodTaigiKey: View {
                             .scaledToFit()
                             .frame(width: item.frame.width * 0.85, height: item.frame.height * 0.85)
                     } else {
-                        Text(labels[item.slot]).font(KeyboardFonts.font(for: fontType, size: item.fontSize))
+                        let label = labels[item.slot]
+                        Text(label).font(KeyboardFonts.font(for: GoodTaigiKeyLabels.fontType(for: label, in: fontType), size: item.fontSize))
                     }
                 }
                 .foregroundStyle(textColor.opacity(item.slot == 0 ? 1 : 0.63))
@@ -174,7 +182,7 @@ struct GoodTaigiKey: View {
         if isImage {
             return fontSize * 1.3
         }
-        let font = KeyboardFonts.uiFont(for: fontType, size: fontSize)
+        let font = KeyboardFonts.uiFont(for: GoodTaigiKeyLabels.fontType(for: label, in: fontType), size: fontSize)
         return (label as NSString).size(withAttributes: [.font: font]).width
     }
 

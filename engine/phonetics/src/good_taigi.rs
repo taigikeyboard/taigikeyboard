@@ -941,7 +941,11 @@ fn quick_turn(s: &Stroke, out: &mut Output, previous: Option<&str>) -> bool {
             if left { y } else { 0 },
         );
         token.push_str(&encode(s, &suffix.replace("-á", "-a2")));
-        shown.push_str(&suffix);
+        if s.tone_ring && s.mode == "tps" {
+            shown.push_str(&layers::toned(s, &suffix));
+        } else {
+            shown.push_str(&suffix);
+        }
     } else if x >= threshold && x > y.abs() {
         shown.push('n');
         if s.mode == "tps" {
@@ -1198,7 +1202,11 @@ fn decode(s: &Stroke) -> Output {
         out.replace = false;
     }
     if !is_function(&out.action) {
-        out.preview = legend(s, s.key, &t);
+        out.preview = if s.tone_ring && s.mode == "tps" && !matches!(s.key, 16..=18) {
+            layers::toned(s, &t)
+        } else {
+            legend(s, s.key, &t)
+        };
         out.preview.push_str(&out.literal);
     }
     out
@@ -1677,7 +1685,81 @@ mod tests {
             ..Default::default()
         };
         assert_eq!(resolve(&s).picked, 3);
-        assert_eq!(resolve(&s).labels[3], "8");
+        assert_eq!(resolve(&s).labels[3], "◌\u{307}");
+    }
+
+    #[test]
+    fn tps_tone_key_shows_the_marks_it_types() {
+        // trace: layers::OPEN / STOP by slot; tones 1 and 4 have no mark in TPS.
+        let open = ["1", "˙", "˪", "ˇ", "ˋ", "˫", "ˆ", "␣", "ˊ"];
+        let stop = ["4", "˙", "", "◌\u{307}", "", "", "ˆ", "␣", ""];
+        for (raw, marks) in [("", open), ("ㄚㆷ", stop)] {
+            let mut s = Stroke {
+                key: -1,
+                mode: "tps".into(),
+                raw: raw.into(),
+                ..Default::default()
+            };
+            assert_eq!(resolve(&s).labels[16 * 9..17 * 9], marks);
+            s.key = 16;
+            s.path = vec![0, 100, 50];
+            let result = resolve(&s);
+            assert_eq!(result.labels, marks);
+            assert_eq!(result.preview, marks[3]);
+            // What it types is unchanged.
+            assert_eq!(result.tokens, [if raw.is_empty() { "ˇ" } else { "˙" }]);
+        }
+        // A neutral-tone shortcut is previewed as it is written: the mark, then the syllable.
+        let s = Stroke {
+            key: 16,
+            mode: "tps".into(),
+            path: vec![0, 0, 0, 100, 0, 50, 0, 100, 110],
+            ..Default::default()
+        };
+        assert_eq!(resolve(&s).preview, "˙ㆠㆤ˫");
+        // TL and POJ keep the numbers.
+        for mode in ["tl", "poj"] {
+            let s = Stroke {
+                key: -1,
+                mode: mode.into(),
+                ..Default::default()
+            };
+            assert_eq!(resolve(&s).labels[16 * 9..17 * 9], layers::OPEN);
+        }
+    }
+
+    #[test]
+    fn tps_tone_wheel_shows_the_marks_in_wheel_and_bubble() {
+        // The finger goes up from the center for -h, left into the wheel, then to a slot.
+        let pick = |x, y| {
+            resolve(&Stroke {
+                key: 7,
+                mode: "tps".into(),
+                previous: "a".into(),
+                tone_ring: true,
+                path: vec![0, 0, 0, -80, 0, 125, -100 + x, y, 230],
+                ..Default::default()
+            })
+        };
+        let eight = pick(0, 95);
+        assert_eq!(
+            eight.labels,
+            ["4", "˙", "", "◌\u{307}", "", "", "ˆ", "␣", ""]
+        );
+        assert_eq!(eight.preview, "ㄚㆷ\u{307}");
+        assert_eq!(eight.tokens, ["ㆷ˙"]);
+        let neutral = pick(95, 0);
+        assert_eq!(neutral.preview, "ㄚㆷ˙");
+        assert_eq!(neutral.tokens, ["ㆷ--"]);
+        // From a shortcut's landing.
+        let turned = resolve(&Stroke {
+            key: 17,
+            mode: "tps".into(),
+            tone_ring: true,
+            path: vec![0, 0, 0, 100, 0, 60, 0, 0, 120, 95, 0, 200],
+            ..Default::default()
+        });
+        assert_eq!(turned.preview, "ㄌㄞˊ˙");
     }
 
     #[test]
