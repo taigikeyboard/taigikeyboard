@@ -7,7 +7,6 @@
 
 package com.siansiansu.taigikeyboard.ime.text.composing
 
-import android.view.inputmethod.ExtractedTextRequest
 import android.view.inputmethod.InputConnection
 import com.siansiansu.taigikeyboard.engine.ComposingTransition
 import com.siansiansu.taigikeyboard.engine.ContinuousCandidate
@@ -558,7 +557,7 @@ class ComposingManager(
      * branch ([displayText] is what the last `UpdatePreedit` wrote;
      * `_displayText` is assigned before the effects run, so a host callback
      * re-entering from inside `setComposingText` already compares against
-     * the new text). Preedit found right before a collapsed cursor → keep
+     * the new text). Preedit found around a collapsed cursor, at its own caret → keep
      * state (no generation bump; an in-flight fetch still publishes) and
      * re-assert the composing span over it — the FlorisBoard
      * `setComposingRegion` shape — so a host that really dropped the span
@@ -566,13 +565,13 @@ class ComposingManager(
      * key. Anything else — mismatch, selection, `null` (dead connection or
      * an editor without extraction) — is the pre-existing
      * [onExternalComposingRegionCleared].
-     * Remaining heuristic: a cursor at the end of identical text elsewhere
+     * Remaining heuristic: a cursor at the same place in identical text elsewhere
      * is kept too (`behavioral-invariants.md` §13).
      */
     fun reconcileWithHost(ic: InputConnection?) {
         if (selfCommitInProgress || !_isComposing.value) return
         val expected = _displayText.value
-        val region = if (expected.isEmpty()) null else hostPreeditRegion(ic, expected)
+        val region = if (expected.isEmpty()) null else hostPreeditRegion(ic, expected, composingCaretUtf16)
         if (region == null) {
             logger.tdebug(TAG) { "[COMPOSE] fn=reconcileWithHost cleared expectedLen=${expected.length}" }
             onExternalComposingRegionCleared()
@@ -580,26 +579,6 @@ class ComposingManager(
         }
         logger.tdebug(TAG) { "[COMPOSE] fn=reconcileWithHost kept region=$region" }
         ic?.setComposingRegion(region.first, region.second)
-    }
-
-    /**
-     * Absolute `[start, end)` of [expected] when it sits right before the
-     * host's collapsed cursor, from one [InputConnection.getExtractedText]
-     * snapshot; `null` when the read fails, the selection is not collapsed,
-     * or the text before the cursor differs.
-     */
-    private fun hostPreeditRegion(
-        ic: InputConnection?,
-        expected: String,
-    ): Pair<Int, Int>? {
-        val extracted = ic?.getExtractedText(ExtractedTextRequest(), 0) ?: return null
-        val text = extracted.text ?: return null
-        if (extracted.selectionStart != extracted.selectionEnd) return null
-        val localEnd = extracted.selectionEnd
-        val localStart = localEnd - expected.length
-        if (localStart < 0 || localEnd > text.length) return null
-        if (text.subSequence(localStart, localEnd).toString() != expected) return null
-        return (extracted.startOffset + localStart) to (extracted.startOffset + localEnd)
     }
 
     // endregion
@@ -664,7 +643,9 @@ class ComposingManager(
                 }
 
                 is ComposingTransition.Effect.UpdatePreedit -> {
-                    composingCaretUtf16 = delegate.updatePreedit(effect, ic).coerceIn(0, effect.display.length)
+                    // Where the write itself leaves the cursor, for a host callback from inside it.
+                    composingCaretUtf16 = effect.display.length
+                    composingCaretUtf16 = delegate.updatePreedit(effect, ic, previousDisplayText, previousCaretUtf16).coerceIn(0, effect.display.length)
                 }
 
                 else -> {
