@@ -62,10 +62,17 @@ jobs:
         with:
           python-version: '3.13'
 
+      # Outside the workspace: the commit step expects the record to be the only change there.
+      - name: Read the website's layout edits
+        if: steps.existing.outputs.open == '0'
+        run: |
+          git clone --quiet --depth 1 --filter=blob:none --sparse https://github.com/taigikeyboard/taigikeyboard.github.io "$RUNNER_TEMP/website"
+          git -C "$RUNNER_TEMP/website" sparse-checkout set layout-edits
+
       - name: Write record
         id: record
         if: steps.existing.outputs.open == '0'
-        run: python3 tools/layouts/apply_submission.py
+        run: LAYOUT_EDITS="$RUNNER_TEMP/website/layout-edits" python3 tools/layouts/apply_submission.py
 
       - name: Commit and push branch
         id: push
