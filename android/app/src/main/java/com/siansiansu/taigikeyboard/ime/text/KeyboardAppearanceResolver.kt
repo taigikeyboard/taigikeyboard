@@ -54,6 +54,7 @@ internal class KeyboardAppearanceResolver(
             keyBorderWidth = theme.keyBorderWidth,
             keyShadowIntensity = theme.keyShadowIntensity,
             keyHeightScale = theme.keyHeightScale,
+            candidateTextSizeScale = theme.candidateTextSizeScale,
             customCalloutLabels = prefs.customCalloutLabels(prefs.inputMode),
         )
     }

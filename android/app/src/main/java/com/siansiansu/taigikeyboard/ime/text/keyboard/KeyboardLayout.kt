@@ -516,6 +516,8 @@ data class KeyboardAppearance(
      *  dimensions only need to change when the theme's height flips — not on
      *  per-keystroke recomposition. */
     val keyHeightScale: Float,
+    /** Scales the candidate bar with its text ([KeyDimensions.smartbarHeightFactor]). */
+    val candidateTextSizeScale: Float,
     /**
      * Board labels of the letter keys the shown custom layout gives their own long-press list
      * ([com.siansiansu.taigikeyboard.ime.settings.PrefHelper.customCalloutLabels]); their MOE / TPS hint hides.

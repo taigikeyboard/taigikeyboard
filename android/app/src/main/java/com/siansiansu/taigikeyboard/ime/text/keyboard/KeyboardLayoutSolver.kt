@@ -9,7 +9,7 @@ import kotlin.math.roundToInt
  *
  * Decoupled responsibilities:
  * - [solveKeyDimensions] — letter-key width and height, margins, plus the live
- *   `keyHeightFactor` smartbar consumes
+ *   `smartbarHeightFactor` the candidate bar consumes
  * - [keyWidth] / [isFixedWidth] — per-key width: iOS slot fractions for letter and
  *   symbol keyboards, legacy multipliers for the advanced number pad
  * - [solvePopupDimensions] — preview-popup dimensions and offset
@@ -26,7 +26,7 @@ object KeyboardLayoutSolver {
         return KeyDimensions(
             desiredKeyWidth = desiredKeyWidth,
             desiredKeyHeight = desiredKeyHeight,
-            keyHeightFactor = keyHeightFactor,
+            smartbarHeightFactor = keyHeightFactor * input.candidateTextSizeScale,
             containerWidth = input.containerWidth,
             keyMarginH = keyMarginH,
             keyMarginV = input.keyMarginV,
@@ -228,6 +228,7 @@ data class KeyDimensionsInput(
     val baseKeyHeight: Float,
     val isLandscape: Boolean,
     val keyHeightScale: Float,
+    val candidateTextSizeScale: Float = 1f,
     val isSplit: Boolean = false,
     val compactLandscapeHeight: Boolean = isLandscape,
 )
@@ -237,7 +238,11 @@ data class KeyDimensionsInput(
 data class KeyDimensions(
     val desiredKeyWidth: Int,
     val desiredKeyHeight: Int,
-    val keyHeightFactor: Float,
+    /**
+     * Multiplier of `R.dimen.smartbar_height`: the bar grows with the keys and with the theme's candidate text size.
+     * CROSS-PLATFORM INVARIANT — mirrors ios CandidateTheme.resolved (height).
+     */
+    val smartbarHeightFactor: Float,
     val containerWidth: Int,
     val keyMarginH: Int,
     val keyMarginV: Int,

@@ -53,6 +53,7 @@ class SymbolOverlayLayoutTest {
             ProvideDisplayLanguage(language) {
                 Box(Modifier.size(width, overlayHeight)) {
                     SymbolOverlayContent(
+                        topInsetPx = 0f,
                         appearance = appearance,
                         resetKey = 0,
                         onSymbolSelected = {},

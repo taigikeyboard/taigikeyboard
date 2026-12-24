@@ -8,9 +8,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.dimensionResource
-import com.siansiansu.taigikeyboard.R
 import com.siansiansu.taigikeyboard.ime.settings.PrefHelper
 import com.siansiansu.taigikeyboard.ime.text.smartbar.rememberKeyboardChromeColors
 import com.siansiansu.taigikeyboard.ime.theme.ThemeAppearanceCache
@@ -27,7 +24,7 @@ import com.siansiansu.taigikeyboard.ime.theme.isKeyboardNightMode
  * ([candidateTextColor] over the `?smartbar_fgColor` attr) so a light-only gradient theme stays
  * readable in system dark mode (the PR #425 invariant, here extended to these panels). [accent]
  * keeps the chrome accent. Paint with `Modifier.themeBackground(surface, solidBackground,
- * topInsetPx)` — [rememberSmartbarInsetPx] for the panels mounted below the smartbar, 0 for the
+ * topInsetPx)` — the live bar height for the panels mounted below the smartbar, 0 for the
  * candidate overlay that spans the full keyboard.
  *
  * [calloutFill] / [calloutForeground] paint a popup that floats over the keys (the one-handed
@@ -82,16 +79,4 @@ fun rememberKeyboardOverlayAppearance(
             lineColor = colors.candidateTextColor?.let { Color(it) },
         )
     }
-}
-
-/**
- * Smartbar height in px — the `themeBackground` top inset for the offset overlay panels
- * (symbol / layout / settings), which are mounted below the smartbar. The candidate overlay spans
- * the full keyboard and passes 0 instead.
- */
-@Composable
-fun rememberSmartbarInsetPx(): Float {
-    val density = LocalDensity.current
-    val smartbarHeight = dimensionResource(R.dimen.smartbar_height)
-    return remember(density, smartbarHeight) { with(density) { smartbarHeight.toPx() } }
 }

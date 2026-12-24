@@ -43,6 +43,7 @@ class LayoutSelectionOverlayView : FrameLayout {
 
     // Bumped on each show() to re-resolve keyboard colors + re-seed the selected layout from prefs.
     private val refreshTrigger = mutableIntStateOf(0)
+    private val smartbarHeightPx = mutableIntStateOf(0)
 
     var onLayoutSelected: ((String) -> Unit)? = null
 
@@ -96,6 +97,7 @@ class LayoutSelectionOverlayView : FrameLayout {
                         isDark = isKeyboardNightMode(context),
                         previewInputMode = remember(trigger) { prefs.romanizationScript.inputMode },
                         resetKey = trigger,
+                        topInsetPx = smartbarHeightPx.intValue.toFloat(),
                         onLayoutSelected = { key ->
                             // Persist BEFORE notifying so onKeyboardLayoutTypeChanged sees the new pref.
                             prefs.keyboardLayoutType = key
@@ -141,12 +143,16 @@ class LayoutSelectionOverlayView : FrameLayout {
     /**
      * Show the overlay.
      * @param keyboardHeight Total keyboard height (smartbar + keyboard) to size the overlay.
+     * @param smartbarHeight Live candidate-bar height; the overlay starts below it.
      */
-    fun show(keyboardHeight: Int) {
+    fun show(
+        keyboardHeight: Int,
+        smartbarHeight: Int,
+    ) {
         if (isShowing) return
 
+        smartbarHeightPx.intValue = smartbarHeight
         if (keyboardHeight > 0) {
-            val smartbarHeight = resources.getDimensionPixelSize(R.dimen.smartbar_height)
             val overlayHeight = keyboardHeight - smartbarHeight
             layoutParams = (layoutParams as? FrameLayout.LayoutParams)?.apply {
                 height = overlayHeight

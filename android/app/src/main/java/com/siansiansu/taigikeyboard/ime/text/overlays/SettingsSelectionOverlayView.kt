@@ -38,6 +38,7 @@ class SettingsSelectionOverlayView : FrameLayout {
 
     // Incremented on each show() to refresh Compose toggle states from prefs
     private val refreshTrigger = mutableIntStateOf(0)
+    private val smartbarHeightPx = mutableIntStateOf(0)
     private val showSplitKeyboard = mutableStateOf(false)
 
     var onOpenApp: (() -> Unit)? = null
@@ -91,6 +92,7 @@ class SettingsSelectionOverlayView : FrameLayout {
                         onDismiss = { hide() },
                         onOpenApp = { onOpenApp?.invoke() },
                         showSplitKeyboard = splitVisible,
+                        topInsetPx = smartbarHeightPx.intValue.toFloat(),
                     )
                 }
             }
@@ -105,18 +107,20 @@ class SettingsSelectionOverlayView : FrameLayout {
     /**
      * Show the overlay.
      * @param keyboardHeight Total keyboard height (smartbar + keyboard) to size the overlay.
+     * @param smartbarHeight Live candidate-bar height; the overlay starts below it.
      * @param showSplitKeyboard True when the live IME window supports split layout.
      */
     fun show(
         keyboardHeight: Int,
+        smartbarHeight: Int,
         showSplitKeyboard: Boolean = false,
     ) {
         if (isShowing) return
 
         this.showSplitKeyboard.value = showSplitKeyboard
 
+        smartbarHeightPx.intValue = smartbarHeight
         if (keyboardHeight > 0) {
-            val smartbarHeight = resources.getDimensionPixelSize(R.dimen.smartbar_height)
             val overlayHeight = keyboardHeight - smartbarHeight
             layoutParams = (layoutParams as? FrameLayout.LayoutParams)?.apply {
                 height = overlayHeight
