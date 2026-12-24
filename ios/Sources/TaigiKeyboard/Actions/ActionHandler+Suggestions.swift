@@ -54,7 +54,7 @@ extension ActionHandler {
         let preBefore = proxy.documentContextBeforeInput ?? ""
         let preAfter = proxy.documentContextAfterInput
         let caretMatches = wasEngineSpaceArmedAtEventStart
-            && !hostText.hasMarkedText
+            && !hostText.hasActiveMarkedRegion
             && hostText.matchesArmedCaretAnchor()
         let hostCursor = hostText.cursorContext(caretMatchesArm: caretMatches)
         guard let commit = composingManager.commitPrediction(pick, hostCursor: hostCursor) else {

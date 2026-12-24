@@ -218,8 +218,9 @@ extension ActionHandler {
         }
 
         // Mobile joiner `·` is not in engine `is_attaching_punctuation`; keep the swap here
-        // and sync the engine with `recordExternalCommit`.
-        if wasEngineSpaceArmedAtEventStart,
+        // and sync the engine with `recordExternalCommit`. Only `RomanSpace` is replaced —
+        // `BracketSpace` (half-width punctuation swap or bracketed pair) keeps its space.
+        if wasEngineRomanSpaceArmedAtEventStart,
            isCandidateSpacingOn,
            Self.joinerReplacesAutoSpace(
                isEnglishMode: false,

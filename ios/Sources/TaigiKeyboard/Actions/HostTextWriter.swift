@@ -36,6 +36,12 @@ final class HostTextWriter {
     /// only on switches.
     private(set) var hasMarkedText = false
 
+    /// True when this field currently owns a live marked region (as opposed to
+    /// `hasMarkedText` staying `true` across field switches for Flutter #352).
+    var hasActiveMarkedRegion: Bool {
+        hasMarkedText && textBeforeMarkedText != nil
+    }
+
     private(set) var isInEvent = false
 
     /// The commit made over the marked region during the current event, plus
@@ -133,7 +139,7 @@ final class HostTextWriter {
         guard let anchor = armedCaretAnchor else { return false }
         let proxy = proxy()
         guard (proxy.selectedText ?? "").isEmpty else { return false }
-        let before = hasMarkedText ? (textBeforeMarkedText ?? "") : (proxy.documentContextBeforeInput ?? "")
+        let before = textBeforeMarkedText ?? proxy.documentContextBeforeInput ?? ""
         let after = effectiveAfterText() ?? ""
         let beforeMatches = before.hasSuffix(anchor.beforeTail)
         let afterMatches = anchor.afterHead.isEmpty ? after.isEmpty : after.hasPrefix(anchor.afterHead)
@@ -166,7 +172,7 @@ final class HostTextWriter {
     func cursorContext(caretMatchesArm: Bool) -> RustEngineBridge.HostCursorContext {
         let proxy = proxy()
         let hasSelection = !(proxy.selectedText ?? "").isEmpty
-        let before = hasMarkedText ? textBeforeMarkedText : proxy.documentContextBeforeInput
+        let before = textBeforeMarkedText ?? proxy.documentContextBeforeInput
         return Self.makeCursorContext(
             hasSelection: hasSelection,
             before: before,
@@ -179,6 +185,10 @@ final class HostTextWriter {
     /// switching input fields before the next run-loop turn fires).
     func cancelDeferredWrite() {
         deferredWrite = nil
+        textBeforeMarkedText = nil
+        lastMarkedText = ""
+        lastCaretUTF16 = 0
+        expectedEcho = nil
         clearArmedCaretAnchor()
     }
 
@@ -257,7 +267,7 @@ final class HostTextWriter {
         flushDeferredWrite()
         writeHeldCommitBeforeUnsupportedWrite("update")
         let proxy = proxy()
-        if !hasMarkedText {
+        if !hasMarkedText || textBeforeMarkedText == nil {
             textBeforeMarkedText = proxy.documentContextBeforeInput ?? ""
         }
         let resolvedCaret = min(caret ?? text.utf16.count, text.utf16.count)

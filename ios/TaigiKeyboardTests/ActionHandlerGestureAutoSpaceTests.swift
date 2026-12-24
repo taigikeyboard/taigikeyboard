@@ -171,6 +171,75 @@ final class ActionHandlerGestureAutoSpaceTests: XCTestCase {
         XCTAssertEqual(proxy.fullDocument, "gua ", "first idle Space must be swallowed after 文/A")
         XCTAssertFalse(handler.engineSpaceArmed)
     }
+
+    func testGestureSequence_fieldSwitchAfterComposing_doesNotLeakPreviousFieldContext() {
+        let settings = SharedSettings.shared
+        settings.isAutoSpaceEnabled = true
+        settings.isHanLoAutoSpaceEnabled = true
+
+        proxy.insertText("我")
+        tap(.character("g"))
+        XCTAssertTrue(handler.hostText.hasActiveMarkedRegion)
+
+        // Simulate switching to an empty second field without committing.
+        handler.composingManager.bumpGeneration()
+        handler.clearSpaceMarks()
+        proxy.reset()
+
+        settings.inputMode = .english
+        tap(.character("h"))
+        tap(.character("i"))
+        XCTAssertEqual(proxy.fullDocument, "hi", "Field B English input must not read Field A's '我'")
+
+        settings.inputMode = .tl
+        handler.composingManager.bumpGeneration()
+        handler.clearSpaceMarks()
+        proxy.reset()
+
+        typeWordAndReturn("gua")
+        XCTAssertEqual(proxy.fullDocument, "gua ", "Field B Taigi commit must not prepend Field A's '我'")
+        tap(.space)
+        XCTAssertEqual(proxy.fullDocument, "gua ", "first idle Space in Field B must still swallow cleanly")
+        XCTAssertFalse(handler.engineSpaceArmed)
+    }
+
+    func testGestureSequence_joinerDoesNotReplaceBracketSpaceAfterComma() {
+        typeWordAndReturn("gua")
+        XCTAssertEqual(proxy.fullDocument, "gua ")
+        XCTAssertTrue(handler.engineRomanSpaceArmed)
+
+        tap(.character(","))
+        XCTAssertEqual(proxy.fullDocument, "gua, ")
+        XCTAssertTrue(handler.engineSpaceArmed)
+        XCTAssertFalse(handler.engineRomanSpaceArmed)
+
+        tap(.character("·"))
+        XCTAssertEqual(proxy.fullDocument, "gua, ·", "joiner must not replace BracketSpace after half-width punctuation")
+    }
+
+    func testGestureSequence_backspaceAbortToIdle_preservesBareHanjiArm() {
+        let settings = SharedSettings.shared
+        settings.isAutoSpaceEnabled = true
+        settings.isHanLoAutoSpaceEnabled = true
+
+        proxy.insertText("我")
+        handler.composingManager.recordExternalCommit("我")
+        handler.performInputEvent {
+            handler.applyEngineArm(.autoSpaceArmBareHanji, fromMarkedCommit: false, preBefore: "", written: "我", after: nil)
+        }
+        XCTAssertTrue(handler.engineBareHanjiArmed)
+
+        tap(.character("g"))
+        XCTAssertTrue(handler.composingManager.isComposing)
+        XCTAssertTrue(handler.engineBareHanjiArmed)
+
+        tap(.backspace)
+        XCTAssertFalse(handler.composingManager.isComposing)
+        XCTAssertTrue(handler.engineBareHanjiArmed, "Backspace-abort to Idle must keep BareHanji aligned with engine abort_to_idle")
+
+        tap(.backspace)
+        XCTAssertFalse(handler.engineBareHanjiArmed, "Idle Backspace deleting committed text must disarm BareHanji")
+    }
 }
 
 private final class StatefulTextDocumentProxy: NSObject, UITextDocumentProxy {

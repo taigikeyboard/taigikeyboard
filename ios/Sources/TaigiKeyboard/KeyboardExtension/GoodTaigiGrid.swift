@@ -540,6 +540,10 @@ struct GoodTaigiGrid: View {
                         }
                     }
                 } else {
+                    if let handler = parent.services.actionHandler as? ActionHandler {
+                        handler.clearSpaceMarks()
+                        handler.nextWordController.resetAndClearUI()
+                    }
                     parent.controllerContext.textDocumentProxy.adjustTextPosition(byCharacterOffset: change)
                 }
                 moved = steps

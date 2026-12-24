@@ -450,6 +450,31 @@ final class HostTextWriterTests: XCTestCase {
         XCTAssertTrue(writer.matchesArmedCaretAnchor())
         XCTAssertTrue(writer.isEchoOfOwnCommit())
     }
+
+    func testHostTextWriter_cancelDeferredWrite_clearsOldFieldBaselineWhileKeepingMarkedFlag() {
+        proxy.textBeforeCaret = "我"
+        proxy.textAfterCaret = nil
+        writer.update("g")
+        XCTAssertTrue(writer.hasMarkedText)
+        XCTAssertTrue(writer.hasActiveMarkedRegion)
+
+        writer.cancelDeferredWrite()
+        XCTAssertTrue(writer.hasMarkedText, "Flutter #352 keeps hasMarkedText across field switches")
+        XCTAssertFalse(writer.hasActiveMarkedRegion)
+
+        proxy.textBeforeCaret = ""
+        let cursor = writer.cursorContext(caretMatchesArm: false)
+        XCTAssertEqual(cursor, .available(caretMatchesArm: false, charBefore: "", charAfter: "", canDeleteSurrounding: true))
+
+        writer.update("gua")
+        writer.beginEvent()
+        writer.commit("guá ")
+        writer.armCaretAnchorOnEndEvent()
+        writer.endEvent()
+
+        proxy.textBeforeCaret = "guá "
+        XCTAssertTrue(writer.matchesArmedCaretAnchor(), "anchor must reflect Field B, not Field A's '我'")
+    }
 }
 
 final class RecordingTextDocumentProxy: NSObject, UITextDocumentProxy {
