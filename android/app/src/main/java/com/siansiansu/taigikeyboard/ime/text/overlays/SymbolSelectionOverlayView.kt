@@ -41,6 +41,7 @@ class SymbolSelectionOverlayView : FrameLayout {
 
     // Bumped on each show() to re-resolve keyboard colors + reset the active tab to FULL_WIDTH.
     private val refreshTrigger = mutableIntStateOf(0)
+    private val smartbarHeightPx = mutableIntStateOf(0)
 
     var onSymbolSelected: ((String) -> Unit)? = null
 
@@ -87,6 +88,7 @@ class SymbolSelectionOverlayView : FrameLayout {
                     SymbolOverlayContent(
                         appearance = rememberKeyboardOverlayAppearance(prefs, trigger),
                         resetKey = trigger,
+                        topInsetPx = smartbarHeightPx.intValue.toFloat(),
                         onSymbolSelected = { onSymbolSelected?.invoke(it) },
                     )
                 }
@@ -105,12 +107,16 @@ class SymbolSelectionOverlayView : FrameLayout {
     /**
      * Show the overlay.
      * @param keyboardHeight Total keyboard height (smartbar + keyboard) to size the overlay.
+     * @param smartbarHeight Live candidate-bar height; the overlay starts below it.
      */
-    fun show(keyboardHeight: Int) {
+    fun show(
+        keyboardHeight: Int,
+        smartbarHeight: Int,
+    ) {
         if (isShowing) return
 
+        smartbarHeightPx.intValue = smartbarHeight
         if (keyboardHeight > 0) {
-            val smartbarHeight = resources.getDimensionPixelSize(R.dimen.smartbar_height)
             val overlayHeight = keyboardHeight - smartbarHeight
             layoutParams = (layoutParams as? FrameLayout.LayoutParams)?.apply {
                 height = overlayHeight

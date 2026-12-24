@@ -1,6 +1,6 @@
 // IME root Composable — applies KeyboardMaterialTheme, resolves navbar insets (via declarative
 // WindowInsets, avoiding the imperative-listener dismiss-bug path), solves per-key
-// geometry, pushes keyHeightFactor to the smartbar, and mounts KeyboardLayout for the current mode
+// geometry, pushes smartbarHeightFactor to the smartbar, and mounts KeyboardLayout for the current mode
 // (narrowed + docked with a side panel in one-handed mode).
 
 package com.siansiansu.taigikeyboard.ime.text.keyboard
@@ -60,7 +60,7 @@ import kotlin.math.roundToInt
  *    keyboard dismiss bug; routing insets declaratively
  *    through Compose `WindowInsets` retires that hazard class).
  * 3. Solve per-key [KeyDimensions] via [BoxWithConstraints] + report the
- *    derived `keyHeightFactor` back to the smartbar through
+ *    derived `smartbarHeightFactor` back to the smartbar through
  *    [onHeightFactorChanged] — replaces the legacy
  *    `KeyboardView.onMeasure → smartbarView.setHeightFactor` side effect.
  * 4. Mount [KeyboardLayout] for the active mode, sourced from the immutable
@@ -189,6 +189,7 @@ private fun KeyboardSurface(
             compactLandscapeHeight,
             isSplit,
             appearance.keyHeightScale,
+            appearance.candidateTextSizeScale,
         ) {
             KeyboardLayoutSolver.solveKeyDimensions(
                 KeyDimensionsInput(
@@ -198,13 +199,14 @@ private fun KeyboardSurface(
                     baseKeyHeight = baseKeyHeight,
                     isLandscape = isLandscape,
                     keyHeightScale = appearance.keyHeightScale,
+                    candidateTextSizeScale = appearance.candidateTextSizeScale,
                     isSplit = isSplit,
                     compactLandscapeHeight = compactLandscapeHeight,
                 ),
             )
         }
-        LaunchedEffect(keyDimensions.keyHeightFactor) {
-            onHeightFactorChanged(keyDimensions.keyHeightFactor)
+        LaunchedEffect(keyDimensions.smartbarHeightFactor) {
+            onHeightFactorChanged(keyDimensions.smartbarHeightFactor)
         }
         val grid by remember(prefs) { prefs.observeGoodTaigiGridConfig() }.collectAsState(initial = remember(prefs) { prefs.goodTaigiGridConfig })
         val ime = coordinator.dispatcher as? ImeKeyEventDispatcher

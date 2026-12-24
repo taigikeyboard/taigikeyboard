@@ -65,6 +65,8 @@ fun SettingsOverlayContent(
     refreshTrigger: Int,
     onDismiss: () -> Unit,
     onOpenApp: () -> Unit,
+    /** Candidate-bar height above the panel; offsets the theme surface so the slice stays continuous. */
+    topInsetPx: Float,
     showSplitKeyboard: Boolean = true,
     /** Navigation-bar inset the keyboard body pads by; the overlay covers that band too. */
     bottomInset: Dp = computeBottomInsetPadding(),
@@ -119,9 +121,6 @@ fun SettingsOverlayContent(
     // Unchecked track = the theme key fill (checked keeps the M3 accent, a fixed state color).
     // Divergence: iOS keeps the native Toggle — SwiftUI exposes no off-track color (ui-style-guide.md).
     val switchColors = appearance.keyFill?.let { SwitchDefaults.colors(uncheckedTrackColor = it) }
-
-    // Panel sits below the smartbar; offset the gradient by it so the slice stays continuous.
-    val topInsetPx = rememberSmartbarInsetPx()
 
     Column(
         modifier =

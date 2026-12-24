@@ -51,6 +51,24 @@ class CandidateFontSizeTest {
         assertEquals(21f, mixed.first, 0.001f)
     }
 
+    // The bar's height carries the same scale, so moving the slider must change both lines.
+    @Test
+    fun everyTextSizeStep_growsBothLines() {
+        for (contentHasSubtitles in listOf(true, false)) {
+            for (fontScale in listOf(1f, 1.3f)) {
+                val steps =
+                    (85..115 step 5).map { percent ->
+                        val scale = percent / 100f
+                        computeCandidateFontSizes((56 * 3 * scale).toInt(), 18, 3, 3f, fontScale, scale, contentHasSubtitles)
+                    }
+                steps.zipWithNext().forEach { (smaller, larger) ->
+                    assertTrue("title ${smaller.first} -> ${larger.first}", larger.first > smaller.first + 0.5f)
+                    assertTrue("subtitle ${smaller.second} -> ${larger.second}", larger.second > smaller.second + 0.4f)
+                }
+            }
+        }
+    }
+
     // A1: the System font's CJK fallback made each line ~1.45× its font size while the sizes
     // assumed 1.15×, so the subtitle was clipped. Lines now render in a fixed
     // CANDIDATE_LINE_HEIGHT_FACTOR box; the stack must fit for every strip height, density,

@@ -349,7 +349,7 @@ private fun FlickOverlay(
     val textColor = palette?.second ?: remember(context) { getColorFromAttr(context, R.attr.key_popup_fgColor) }
     val ringColor = remember(context) { getColorFromAttr(context, R.attr.key_popup_extended_shadowColor) }
     val (highlightColor, highlightTextColor) = appearance.colorSettings.goodTaigiHighlight
-    val barHeight = dimensionResource(R.dimen.smartbar_height) * dimensions.keyHeightFactor
+    val barHeight = dimensionResource(R.dimen.smartbar_height) * dimensions.smartbarHeightFactor
     val textPaint = remember(appearance.typeface) {
         Paint(Paint.ANTI_ALIAS_FLAG).apply {
             textAlign = Paint.Align.CENTER

@@ -104,6 +104,17 @@ class SmartbarView : LinearLayout {
         smartbarManager.registerSmartbarView(this)
     }
 
+    override fun onSizeChanged(
+        w: Int,
+        h: Int,
+        oldw: Int,
+        oldh: Int,
+    ) {
+        super.onSizeChanged(w, h, oldw, oldh)
+        // Attached (so registered) before its first layout; a replaced bar no longer speaks for the strip.
+        if (h != oldh && smartbarManager.smartbarView === this) smartbarManager.onSmartbarHeightChanged()
+    }
+
     private fun installCandidateComposeContent() {
         // Disposal strategy matches Phase A root host (TaigiKeyboard.kt:271):
         // configChange detaches the input view while the IME service Lifecycle
@@ -255,7 +266,11 @@ class SmartbarView : LinearLayout {
     fun setHeightFactor(factor: Float) {
         val baseSize = resources.getDimension(R.dimen.smartbar_height)
         val size = (baseSize * factor).toInt()
-        layoutParams?.height = size
+        val params = layoutParams ?: return
+        if (params.height == size) return
+        params.height = size
+        // The keys may keep their size, so nothing else asks for this layout pass.
+        requestLayout()
     }
 
     private fun applyExpandButtonTint() {

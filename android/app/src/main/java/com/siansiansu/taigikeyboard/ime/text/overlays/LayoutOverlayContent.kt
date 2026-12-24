@@ -102,6 +102,8 @@ fun LayoutOverlayContent(
     isDark: Boolean,
     previewInputMode: String,
     resetKey: Int,
+    /** Candidate-bar height above the panel; offsets the theme surface so the slice stays continuous. */
+    topInsetPx: Float,
     onLayoutSelected: (String) -> Unit,
     onCustomLayoutSelected: (CustomLayout) -> Unit,
     goodTaigiMode: String?,
@@ -136,9 +138,6 @@ fun LayoutOverlayContent(
         activeGoodTaigiLayoutId = null
         onGoodTaigiSelected(mode)
     }
-
-    // Panel sits below the smartbar; offset the gradient by it so the slice stays continuous.
-    val topInsetPx = rememberSmartbarInsetPx()
 
     Column(
         modifier =

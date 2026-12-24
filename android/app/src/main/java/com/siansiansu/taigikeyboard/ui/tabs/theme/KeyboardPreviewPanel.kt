@@ -144,6 +144,7 @@ fun KeyboardPreviewPanel(
             keyBorderWidth = keyBorderWidth,
             keyShadowIntensity = keyShadowIntensity,
             keyHeightScale = keyHeightScale,
+            candidateTextSizeScale = candidateTextSizeScale,
             customCalloutLabels = remember(activeCustomLayout, previewInputMode) { prefs.customCalloutLabels(previewInputMode) },
         )
 
@@ -163,6 +164,7 @@ fun KeyboardPreviewPanel(
                     baseKeyHeight = baseKeyHeight,
                     isLandscape = isLandscape(),
                     keyHeightScale = keyHeightScale,
+                    candidateTextSizeScale = candidateTextSizeScale,
                 ),
             )
             val coordinator = remember { KeyTouchCoordinator(NoOpPopupHost, NoOpKeyEventDispatcher) }
@@ -176,8 +178,8 @@ fun KeyboardPreviewPanel(
                     colorSettings = colorSettings,
                     candidateTextSizeScale = candidateTextSizeScale,
                     fontType = fontType,
-                    // The bar grows with the keys (SmartbarView.setHeightFactor).
-                    heightPx = (resources.getDimension(R.dimen.smartbar_height) * keyDimensions.keyHeightFactor).toInt(),
+                    // The bar grows with the keys and the candidate text (SmartbarView.setHeightFactor).
+                    heightPx = (resources.getDimension(R.dimen.smartbar_height) * keyDimensions.smartbarHeightFactor).toInt(),
                 )
                 CompositionLocalProvider(LocalContext provides themedContext) {
                     val page = goodTaigiPage(grid, KeyboardMode.CHARACTERS, previewInputMode, isSplit = false)

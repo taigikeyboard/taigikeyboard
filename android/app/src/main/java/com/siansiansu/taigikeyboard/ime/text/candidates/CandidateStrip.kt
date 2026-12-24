@@ -444,9 +444,9 @@ internal fun computeCandidateFontSizes(
     val titleShare = if (contentHasSubtitles) 0.58f else 1.0f
     val titleFitSp = availablePx * titleShare / CANDIDATE_LINE_HEIGHT_FACTOR / scaledDensity
     val subtitleFitSp = availablePx * 0.42f / CANDIDATE_LINE_HEIGHT_FACTOR / scaledDensity
-    // The theme's text-size scale (0.85–1.15) shrinks freely but enlarges only up to the fit.
-    val scale = minOf(textSizeScale, 1f)
-    val titleSp = minOf(titleFitSp * scale, 21f)
-    val subtitleSp = minOf(subtitleFitSp * scale, 16f)
+    // The theme's text-size scale (0.85–1.15) scales the caps; the fit already follows it through the
+    // bar height (KeyDimensions.smartbarHeightFactor).
+    val titleSp = minOf(titleFitSp, 21f * textSizeScale)
+    val subtitleSp = minOf(subtitleFitSp, 16f * textSizeScale)
     return Pair(titleSp, subtitleSp)
 }

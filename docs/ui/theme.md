@@ -120,6 +120,8 @@ Slider range 0…4 in 0.5 steps (`App/Tabs/Theme/ThemeControlRows.swift` `ThemeS
 | Candidate highlight color | RGBA | `nil` = auto (gradient first stop lightened, else key fill; `candidateTints`) |
 | GoodTaigi highlight color | RGBA | `nil` = blue (iOS system blue, Android `0x007AFF`) with white text; a picked color takes white or black text by its luminance (`goodTaigiHighlight`) |
 
+The candidate bar's height follows the candidate text size scale on both platforms, so the text has room to grow (iOS `CandidateTheme.resolved`, Android `KeyDimensions.smartbarHeightFactor`).
+
 ### Custom Theme Color Roles
 
 A user theme renders **light-only**: iOS `ThemeId.forcedColorScheme` / Android `TaigiKeyboard.syncForcedLight` pin the keyboard to light, so no element follows system dark mode. Every keyboard element falls in exactly one tier: USER-adjustable, derived from a USER role, or fixed. No element may paint a system / attr / asset color that ignores the roles. Three rules hold for any new element:
