@@ -653,6 +653,8 @@ class TaigiKeyboard : LifecycleInputMethodService() {
     }
 
     private fun onInputModeChanged(newInputMode: String) {
+        // Refresh smartbar caches and mode buttons before TextInputManager reloads characters.
+        smartbarManager.onInputModeChanged(newInputMode)
         textInputManager.onInputModeChanged(newInputMode)
         mediaInputManager.onInputModeChanged(newInputMode)
     }

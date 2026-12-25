@@ -458,6 +458,19 @@ class SmartbarManager(
         oneHandedMenuOverlayView?.hide()
     }
 
+    /** True when any full-keyboard overlay panel covers the keys (space-bar flick is blocked). */
+    fun hasOpenOverlay(): Boolean =
+        candidateOverlayView?.isVisible() == true ||
+            layoutSelectionOverlayView?.isVisible() == true ||
+            symbolSelectionOverlayView?.isVisible() == true ||
+            settingsSelectionOverlayView?.isVisible() == true ||
+            oneHandedMenuOverlayView?.isVisible() == true
+
+    override fun onInputModeChanged(newInputMode: String) {
+        refreshScriptFlagCache()
+        toolbarManager.updateInputModeSwitcherState(newInputMode)
+    }
+
     fun updateCandidates(suggestions: List<TaigiWord>) {
         val view = smartbarView ?: return
 
