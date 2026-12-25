@@ -1724,6 +1724,59 @@ mod tests {
     }
 
     #[test]
+    fn a_blank_tone_direction_types_nothing() {
+        for (mode, raw, eighth) in [
+            ("tl", "tah", "8"),
+            ("poj", "tah", "8"),
+            ("tps", "ㄉㄚㆷ", "˙"),
+        ] {
+            let tone = |path: &[i32]| {
+                resolve(&Stroke {
+                    key: 16,
+                    mode: mode.into(),
+                    raw: raw.into(),
+                    path: path.to_vec(),
+                    ..Default::default()
+                })
+            };
+            // `layers::STOP` leaves 3, 2, 7 and 5 blank: a checked syllable has none of them.
+            for (x, y) in [(100, 100), (-100, 100), (-100, 0), (100, -100)] {
+                let out = tone(&[0, 0, 0, x, y, 90]);
+                assert!(out.tokens.is_empty(), "{mode} {x},{y}: {:?}", out.tokens);
+                assert_eq!((out.literal, out.preview, out.picked), Default::default());
+            }
+            assert_eq!(tone(&[0, 0, 0, 0, 100, 90]).tokens, [eighth]);
+            assert_eq!(tone(&[0, 0, 0, 0, -100, 90]).literal, " ");
+            // From the neutral tone a turn still picks a shortcut, over a blank direction too.
+            assert_eq!(
+                tone(&[0, 0, 0, 100, 0, 50, 100, 100, 110]).preview,
+                format!(
+                    "{}{}",
+                    tone(&[0, 0, 0, 100, 0, 50]).preview,
+                    if mode == "tps" { "ㆠㄛˊ" } else { "bô" }
+                )
+            );
+        }
+    }
+    #[test]
+    fn a_held_tone_key_leaves_the_blank_slots_of_its_second_bank_alone() {
+        // Only the downward slot of the open second bank is filled.
+        let mut tones = [layers::OPEN, [""; 9], layers::STOP, [""; 9]].concat();
+        tones[12] = "5";
+        let held = |x, y| {
+            resolve(&Stroke {
+                key: 16,
+                raw: "ta".into(),
+                path: vec![0, 0, 300, x, y, 360],
+                tones: tones.iter().map(|v| v.to_string()).collect(),
+                ..Default::default()
+            })
+            .tokens
+        };
+        assert_eq!(held(0, 100), ["5"]);
+        assert!(held(-100, 0).is_empty());
+    }
+    #[test]
     fn a_marked_tps_stop_keeps_the_checked_bank() {
         let s = Stroke {
             key: 16,

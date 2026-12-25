@@ -128,9 +128,11 @@ pub(super) fn tone(s: &Stroke, out: &mut Output, x: i32, y: i32, held: bool) {
     } else {
         tones(s, stop, false)
     };
-    let slot = nearest(bank, x, y);
+    // Find the direction first: a blank one types nothing, rather than the tone of a neighbor.
+    let direction = nearest(["x"; 9], x, y);
+    let v = bank[direction];
+    let slot = if v.is_empty() { 0 } else { direction };
     display(out, s, 16, bank, slot);
-    let v = bank[slot];
     let mut token = tone_value(s, out, v);
     out.preview = label(s, v);
     if bank[1] == "--"
