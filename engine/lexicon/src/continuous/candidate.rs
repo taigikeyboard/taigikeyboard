@@ -968,7 +968,7 @@ mod item12_custom_dedupe_tests {
             "TPS-stored custom row must hit `(hanji, canonical_tl)` frequency bucket"
         );
         let mut out = vec![dict, custom];
-        dedupe_by_roman_hanji_span(&mut out, false);
+        dedupe_by_roman_hanji_span(&mut out, false, None);
         assert_eq!(
             out.len(),
             1,
