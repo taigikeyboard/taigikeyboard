@@ -92,6 +92,39 @@ fn context_never_changes_the_segmentation() {
     assert!(position(&ranked) <= position(&baseline), "{ranked:?}");
 }
 
+// Inside a sentence the context names the word of its edge, and the edge's
+// homophones still price the path: the rest of the sentence stays as it was.
+#[test]
+fn context_names_a_word_inside_a_sentence_and_moves_nothing_else() {
+    if !common::production_lexicon_ready() {
+        return;
+    }
+    let baseline = hanji("taiuanlang", ContextRanks::new());
+    assert_eq!(baseline.first().map(String::as_str), Some("台灣人"));
+    let mut names_tai_uan = ContextRanks::new();
+    names_tai_uan.insert("大員".into(), "tāi-uân".into(), CONTEXT_RANK_BUNDLED);
+    let ranked = hanji("taiuanbolang", names_tai_uan);
+    let plain = hanji("taiuanbolang", ContextRanks::new());
+    let (ranked, plain) = (&ranked[0], &plain[0]);
+    assert_eq!(ranked.strip_prefix("大員"), plain.strip_prefix("台灣"));
+    assert!(ranked.starts_with("大員"), "{ranked}");
+}
+
+// The previous word stands next to the first word only: a word it would lead
+// to further in keeps the reading its own neighbours give it.
+#[test]
+fn context_leaves_the_later_words_of_a_sentence_alone() {
+    if !common::production_lexicon_ready() {
+        return;
+    }
+    let baseline = hanji("guaelai", ContextRanks::new());
+    assert_eq!(baseline.first().map(String::as_str), Some("我會來"));
+    let mut names_e = ContextRanks::new();
+    names_e.insert("的".into(), "ê".into(), CONTEXT_RANK_BUNDLED);
+    let ranked = hanji("guaelai", names_e);
+    assert_eq!(ranked.first(), baseline.first(), "{ranked:?}");
+}
+
 // Inside a composition the pending tail follows the last nailed segment:
 // `Engine::pending_snapshot` names it by the identity the final commit's
 // `preceding` carries (canonical text + association roman).

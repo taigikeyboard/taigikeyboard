@@ -5,7 +5,7 @@ const TKWA_HEADER_SIZE: usize = 20;
 
 /// The `dictionary.bin` version `DictionaryReader` opens; fixtures that are not
 /// rejection tests use it.
-pub const TKDB_VERSION: u32 = 6;
+pub const TKDB_VERSION: u32 = 7;
 
 /// The corpus total the walker priced `DictionaryRecord.frequency` against
 /// before E1 P3 (`Σ frequency` of the 2026-09-26 `dictionary.csv`); the
@@ -85,7 +85,7 @@ pub fn build_tkdb_with_model(
     build_tkdb_with_bigrams(magic, version, rows, model, &TkdbBigrams::default())
 }
 
-/// The v6 bigram section of a fixture. Word ids are the fixture's own; the
+/// The bigram section of a fixture (v7: next word and count packed in one u32). Word ids are the fixture's own; the
 /// builder sorts each word's pairs and derives the totals.
 pub struct TkdbBigrams {
     /// Bigram absolute discount `D` written to the v6 bigram header.
@@ -134,14 +134,14 @@ impl TkdbBigrams {
             pair_start += followers.len() as u32;
         }
         for (_, next, count) in &pairs {
-            section.extend_from_slice(&next.to_le_bytes());
-            section.extend_from_slice(&count.to_le_bytes());
+            assert!(*next < 1 << 18 && *count < 1 << 14, "pair does not fit v7");
+            section.extend_from_slice(&(next << 14 | count).to_le_bytes());
         }
         (word_count, pairs.len() as u32, section)
     }
 }
 
-/// [`build_tkdb_with_model`] plus a v6 bigram section.
+/// [`build_tkdb_with_model`] plus a bigram section.
 pub fn build_tkdb_with_bigrams(
     magic: &[u8; 4],
     version: u32,

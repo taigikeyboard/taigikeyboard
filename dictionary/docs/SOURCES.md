@@ -221,19 +221,26 @@ current-at-release values when cutting a dictionary refresh.
   咧/塊, 毋/呣, 袂/𣍐, 這/即, 你/汝, 蹛/滯 — the 教典 examples use only the
   first). `ê` is deliberately absent (的 or 个 by context). Loaded by
   `build/corpus_bigrams.py`, which refuses a row that is not a dictionary word.
-- `word_bigrams.tsv` / `word_unigrams.tsv` — cross-word `(hanji, TL)` pair and
+- `word_bigrams.tsv.gz` / `word_unigrams.tsv` — cross-word `(hanji, TL)` pair and
   word counts from the aligned Taiwanese corpora (`corpus/taigi-corpus`
   sources icorpus_hanji, moe_kautian 例句, sinpak_900leku, kok4hau7,
-  taigi_bible_nt, kipsupin_2009, nmtl_dadwt, khinhoan_pojbh, plus the
-  `mapped` articles of `corpus/taigi-typing`, whose text is never committed).
+  taigi_bible_nt, kipsupin_2009, nmtl_dadwt, khinhoan_pojbh, naer_tggl,
+  taigilyrics, plus the `mapped` articles of `corpus/taigi-typing`, whose text is
+  never committed), then from Hanji-only text split by those counts
+  (`build/hanji_segment.py`: taigitv_news, taigitv_youtube, up to 2026-06-30),
+  then the Mandarin pairs below in their own column.
   Raw counts in one column per source (`count` = their sum); sentence-end punctuation
-  breaks the pair chain like any other break; pairs
-  seen fewer than 2 times are dropped. Regenerate with
+  breaks the pair chain like any other break; every
+  pair seen is kept. Regenerate with
   `PYTHONPATH=. python3 -m build.corpus_bigrams` after
   `git submodule update --init --checkout corpus/taigi-corpus`. Not a
   `build.sh` step; `create_association_bin` reads the bigrams and
-  `create_dictionary_bin` the unigrams. Method and numbers:
-  `docs/reports/2026-09-28-bigram-corpus-spike.md`.
+  `create_dictionary_bin` both. Method and numbers:
+  `docs/reports/2026-09-28-bigram-corpus-spike.md`, `docs/architecture/bigram-lm-roadmap.md` D8.
+- `mandarin_words.tsv` / `mandarin_pairs.tsv` — how often Mandarin text uses the
+  words this dictionary also has, and pairs of them. From the statistics release
+  `stats-2026.12.14` of `chiakich/ChiaKey-Lexicon-V2`; regenerate with
+  `python3 -m build.mandarin_counts --stats <unpacked release>`.
 - `khiin_conversions.csv` — tone-conversion pairs from the Khiin project
   used in `build/merge_csv.py` to backfill rows absent from the nine main
   sources. Date TBD.

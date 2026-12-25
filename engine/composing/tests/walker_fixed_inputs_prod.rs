@@ -5,6 +5,7 @@
 //! (狗岫 picked for the edge before P5a); the rest pin what the walker already
 //! got right.
 
+use lexicon::LearnedEntry;
 use protos::engine::AppConfig;
 
 use crate::common::{
@@ -37,18 +38,20 @@ fn fixed_inputs_put_the_intended_word_at_slot_0() {
     // 246) 9,938 < 狗岫 (count 1) 13,086 < 狗巢 / 交收 (unseen) 13,181 —
     // 狗岫 led on the old frequency (25 = 50 ÷ 2 syllables vs 教授 10);
     // hoogua: the walker's 予我 shows the dictionary's `hōo--guá` (§22);
-    // ginalangtsiahpngbesai: 食飯 (bitmask 52) is outside the default
-    // sources, so 食 and 飯 are two words.
+    // ginalangtsiahpngbesai: 食飯 `tsia̍h-pn̄g` (count 581) is only in switched-off
+    // dictionaries, which a sentence reads too (`lexicon` `SENTENCE_SOURCES`);
+    // tangsia: so is 當時仔, and nothing switched on reads the whole input.
     let cases = [
         ("kau3siu7", "教授", "kàu-siū"),
         ("kausiu", "教授", "kàu-siū"),
         ("tai5gi2", "台語", "tâi-gí"),
         ("hoogua", "予我", "hōo--guá"),
         ("taiuan", "台灣", "tâi-uân"),
+        ("tangsia", "當時仔", "tang-sî-á"),
         (
             "ginalangtsiahpngbesai",
             "囡仔人食飯袂使",
-            "gín-á-lâng tsia̍h pn̄g bē-sái",
+            "gín-á-lâng tsia̍h-pn̄g bē-sái",
         ),
     ];
     for (raw, hanji, roman) in cases {
@@ -62,6 +65,59 @@ fn fixed_inputs_put_the_intended_word_at_slot_0() {
     }
 }
 
+// A sentence reads the switched-off Taijit / Taihoa / iTaigi words (§57);
+// with every dictionary off it reads none.
+#[test]
+fn every_dictionary_off_keeps_the_sentence_empty_of_dictionary_words() {
+    if !production_lexicon_ready() {
+        eprintln!("production artifacts absent — run `make dict`; skipping.");
+        return;
+    }
+    let config = crate::common::config_with_sources("tl", Default::default());
+    let cells = fetch_cells(&config, "ginalangtsiahpngbesai", fresh_install_fetch());
+    assert!(cells.iter().all(|(hanji, ..)| hanji.is_none()), "{cells:?}");
+}
+
+// One syllable is a list to choose from: 遮 `ann` is only in a switched-off
+// dictionary, so it stays out even though nothing switched on spells `ann1`.
+#[test]
+fn one_syllable_never_lists_a_switched_off_word() {
+    if !production_lexicon_ready() {
+        eprintln!("production artifacts absent — run `make dict`; skipping.");
+        return;
+    }
+    let config = fresh_install_config("tl");
+    let cells = fetch_cells(&config, "ann1", fresh_install_fetch());
+    assert!(cells.iter().all(|(hanji, ..)| hanji.is_none()), "{cells:?}");
+}
+
+// A learned phrase nobody picked competes on its own price (§50): it must not
+// let a rarer homophone of the same key win on the next word's pair counts.
+#[test]
+fn a_learned_phrase_leaves_its_homophones_their_own_price() {
+    if !production_lexicon_ready() {
+        eprintln!("production artifacts absent — run `make dict`; skipping.");
+        return;
+    }
+    let config = fresh_install_config("tl");
+    let raw = "bunhuatsintsiann";
+    let plain = fetch_cells(&config, raw, fresh_install_fetch());
+    assert_eq!(plain[0].0.as_deref(), Some("文化真正"), "{plain:?}");
+    let learned = Fetch {
+        edge_learned: vec![LearnedEntry {
+            hanji: "問話".to_owned(),
+            canonical_tl: "būn-huā".to_owned(),
+        }],
+        ..fresh_install_fetch()
+    };
+    let with_learned = fetch_cells(&config, raw, learned);
+    assert_eq!(
+        with_learned[0].0.as_deref(),
+        Some("文化真正"),
+        "{with_learned:?}"
+    );
+}
+
 #[test]
 fn walker_bigram_keeps_the_reported_words_whole() {
     if !production_lexicon_ready() {
@@ -71,8 +127,8 @@ fn walker_bigram_keeps_the_reported_words_whole() {
     // v3.9.0 fix list row 2 (`bigram-lm-roadmap.md` D6): the unigram walk
     // split both into two frequent single syllables. trace (walker_cost,
     // word_bigrams minus taigi_typing, D 0.75):
-    // ue5: 有 4.496 + 的 after 有 4.687 = 9.183 > 鞋 (key min 10.024) / 2^0.2 = 8.726;
-    // khikhi: (去 5.461 + 去 after 去 6.135) / 3^0.2 = 9.309 > 起去 11.552 × (2/6)^0.2 = 9.273.
+    // ue5: 有 4.302 + 的 after 有 4.629 = 8.931 > 鞋 10.116 / 2^0.2 = 8.807;
+    // khikhi: (去 5.254 + 去 after 去 6.086) / 3^0.2 = 9.103 > 起去 10.733 / 6^0.2 = 7.501.
     // POJ `oe5` (ôe, one syllable, no split edge) is the negative control.
     let cases = [
         ("tl", "ue5", "鞋"),
@@ -97,8 +153,8 @@ fn list_orders_the_words_after_slot_0_by_corpus_count() {
         return;
     }
     // E1 P5b — the list shares slot 0's corpus scale. trace (word_unigrams,
-    // default sources): taiuanlang's partial spans 台灣/tâi-uân 4,084 > 大/tāi
-    // 1,281 > 台/tâi 1,006; on the old frequency 台 (31,281) led 台灣 (1,379).
+    // default sources): taiuanlang's partial spans 台灣/tâi-uân 7,884 > 台/tâi
+    // 3,256 > 大/tāi 1,751; on the old frequency 台 (31,281) led 台灣 (1,379).
     let cells = fetch_cells(
         &fresh_install_config("tl"),
         "taiuanlang",
@@ -110,8 +166,8 @@ fn list_orders_the_words_after_slot_0_by_corpus_count() {
             .position(|(cell_hanji, ..)| cell_hanji.as_deref() == Some(hanji))
             .unwrap_or_else(|| panic!("{hanji} missing from {cells:?}"))
     };
-    assert!(position("台灣") < position("大"));
-    assert!(position("大") < position("台"));
+    assert!(position("台灣") < position("台"));
+    assert!(position("台") < position("大"));
 }
 
 #[test]
@@ -124,18 +180,18 @@ fn tps_typed_marks_and_spaces_pin_the_reading() {
     // every source, before the fix): `ㄉㄞ˫ㄨㄢ` → 台灣 tâi-uân (typed 7
     // lost); `ㄌㄧˋㄫㆤ˫` → 靈會 lîng ē (span `ㄌㄧˋㄫ` read §35 `ㄫ`→`ㄥ`
     // through the mark); `ㄍㄚ`␣`ㄍㄚ` → 角仔 kak-á (`ㄍ` after the space
-    // read as the coda `ㆻ`). The typed word is at slot 0 now, and no
+    // read as the coda `ㆻ`). The typed reading is at slot 0 now, and no
     // reading contradicting a typed close is listed at all.
     let slot0 = [
-        ("ㄉㄞ˫ㄨㄢ", "大員"),
-        ("ㄌㄧˋㄫㆤ˫", "你硬"),
-        ("ㄏㄛˋㄇㄚˋ", "好馬"),
+        ("ㄉㄞ˫ㄨㄢ", "tāi-uân"),
+        ("ㄌㄧˋㄫㆤ˫", "lí ngē"),
+        ("ㄏㄛˋㄇㄚˋ", "hó má"),
     ];
-    for (raw, hanji) in slot0 {
+    for (raw, roman) in slot0 {
         let cells = fetch_cells(&fresh_install_config("tps"), raw, fresh_install_fetch());
         assert_eq!(
-            cells.first().and_then(|(h, ..)| h.as_deref()),
-            Some(hanji),
+            cells.first().map(|(_, roman, ..)| roman.as_str()),
+            Some(roman),
             "{raw}: {cells:?}"
         );
     }
@@ -160,7 +216,7 @@ fn tps_typed_marks_and_spaces_pin_the_reading() {
     // the interior-space phrases §31 / §35 rely on stay.
     for (raw, hanji) in [
         ("ㄉㄞㄨㄢ", "台灣"),
-        ("ㄌㄧㄫㆤ", "靈的"),
+        ("ㄌㄧㄫㆤ", "冷的"),
         ("ㄍㄠ ㄉㄞ˪", "交代"),
         ("ㄇ ㄒㄧ", "毋是"),
         // The interior space writes tone 1 / 4, so those readings lead once
@@ -172,7 +228,7 @@ fn tps_typed_marks_and_spaces_pin_the_reading() {
         ("ㄅㄨㄣ ㄐㆪˊ", "分錢"),
         ("ㄉㄞ ㆣㄧˋ", "台語"),
         // No space, no preference.
-        ("ㄍㆲㄍㄛ˪", "廣告"),
+        ("ㄍㄠㄏㄨㆤ˫", "教會"),
         ("ㄐㄧㆵㆤ˫", "一下"),
     ] {
         let cells = fetch_cells(&fresh_install_config("tps"), raw, fresh_install_fetch());
@@ -299,7 +355,12 @@ fn prepended_khinsiann_hyphenates_across_dictionary_spaces() {
         };
         for (raw, plain_hanji, khinsiann_hanji, expected_roman) in [
             ("kong--kui2-kang", "講幾工", "講--幾-工", "kóng--kuí-kang"),
-            ("kong--kui2kang", "講幾工", "講--幾-工", "kóng--kuí-kang"),
+            (
+                "kong--tsit4khuan2",
+                "講這款",
+                "講--這-款",
+                "kóng--tsit-khuán",
+            ),
             (
                 "kong--kui2-kang-ah",
                 "講幾工矣",
@@ -307,10 +368,10 @@ fn prepended_khinsiann_hyphenates_across_dictionary_spaces() {
                 "kóng--kuí-kang-ah",
             ),
             (
-                "kong--kui2kang-ah",
-                "講幾工矣",
-                "講--幾-工-矣",
-                "kóng--kuí-kang-ah",
+                "kong--tsit4khuan2-ah",
+                "講這款矣",
+                "講--這-款-矣",
+                "kóng--tsit-khuán-ah",
             ),
             ("--kui2-kang", "--幾工", "--幾-工", "--kuí-kang"),
             ("--kui2kang", "--幾工", "--幾-工", "--kuí-kang"),

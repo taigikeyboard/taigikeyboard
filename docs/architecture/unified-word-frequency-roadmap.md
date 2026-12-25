@@ -46,7 +46,7 @@ So 到 5.3177 + 受 5.8460 = 11.1636 < 教授 11.2279, and the §22 promotion (f
 
 Model word (P2): the counter's token `(hanzi, tl_num.lower())`, not the CSV row. `corpus_bigrams` cannot tell `tshut-lâi` from the neutral-tone `tshut--lâi` (460 such keys, 921 records), so those records share one count and one cost; walker edges are keyed by `tl_num` and D3 takes the min over homophones, so the walker sees no difference. V = distinct model words (167,446 — the count events, not the 167,907 records); N = Σ counts without `taigi_typing` (3,627,713). α = 10 (P4 calibration kept it). `walker_lm.py` is a module the `dictionary.bin` writer calls, not a build step of its own.
 
-**D2 — cost formula.** `edge_cost` reads `walker_cost / 1000` in place of `ln(N / (1 + freq))`; the khiin length terms (`÷ toneless_len^0.2 × syllable_count^0.2`) and the OOV per-char penalty stay. With the length terms kept, the objective is a heuristic cost, not a pure `Σ −ln p`.
+**D2 — cost formula.** (The syllable term and the flat add-α were replaced on 2026-12-25, [`bigram-lm-roadmap.md`](bigram-lm-roadmap.md) D8.) `edge_cost` reads `walker_cost / 1000` in place of `ln(N / (1 + freq))`; the khiin length terms (`÷ toneless_len^0.2 × syllable_count^0.2`) and the OOV per-char penalty stay. With the length terms kept, the objective is a heuristic cost, not a pure `Σ −ln p`.
 
 Since `dictionary.bin` v5 the header stores `N`, `V` and `α`; the runtime prices a user entry from that loaded model at the effective count `USER_ENTRY_EFFECTIVE_COUNT` = 2,000 (`cost.rs`), so a dictionary or corpus update needs no hand-tuned constant. Current layout: [`binary-format.md`](../engine/binary-format.md).
 

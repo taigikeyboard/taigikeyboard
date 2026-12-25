@@ -104,7 +104,7 @@ Code Apache-2.0; base lexicon MIT (McBopomofo); bigram, classes and model weight
 | Capability | Asteria | BopoMola | Ours today |
 |---|---|---|---|
 | Whole-sentence search | Mozc Viterbi N-best + model generation | beam 64, merged on last two words | lattice walker, single best path (`walk_best`, `engine/composing/src/lattice/walker.rs:187`) |
-| LM in the search | via rescoring | bigram + trigram + class backoff + KN, interpolated with lexicon prior | unigram walker cost + penalty-only conditional bigram (`bigram-lm-roadmap.md` D6) |
+| LM in the search | via rescoring | bigram + trigram + class backoff + KN, interpolated with lexicon prior | conditional bigram over up to 8 homophones per span (`bigram-lm-roadmap.md` D8) |
 | Context outside the composition | 40–120 chars of host text | last two Hanji (n-gram) + 62 chars (re-ranker) | previous committed word within 10 s (`bigram-lm-roadmap.md` D5) |
 | Neural model | generator + scorer, GPU | 31M re-ranker, CPU | none |
 | Learning keyed on context | exact sentence replay | (1–2 preceding Hanji, reading), 14-day half-life | per-word user weight; user bigrams for the context rank |

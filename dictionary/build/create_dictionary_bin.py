@@ -3,13 +3,13 @@
 """
 Build dictionary.bin (binary mmap format) from dictionary.csv
 
-Input: output/dictionary.csv, shared/data/word_unigrams.tsv + word_bigrams.tsv (build.walker_lm)
+Input: output/dictionary.csv, shared/data/word_unigrams.tsv + word_bigrams.tsv.gz + mandarin_words.tsv (build.walker_lm)
 Output: output/dictionary.bin, output/walker_lm_stats.txt
 
-Binary format (version 6, little-endian):
+Binary format (version 7, little-endian):
   Header (56 bytes):
     magic:    4 bytes  "TKDB"
-    version:  u32      6
+    version:  u32      7
     count:    u32      record count
     build_ts: u32      build id — CRC-32 of the build inputs (common.build_id)
     tokens:   u64      walker model corpus token count N
@@ -23,10 +23,10 @@ Binary format (version 6, little-endian):
     offsets[0..N-1]: u32  absolute byte offset from file start to record
     Mapping: rowId (1-based) → offsets[rowId - 1]
 
-  Bigram section (v6; walker penalty-only bigram, bigram-lm-roadmap.md D6):
+  Bigram section (v6, packed pairs in v7; walker bigram, bigram-lm-roadmap.md D6, D8):
     word_of_record: count × u32  bigram word id per rowid, NO_BIGRAM_WORD if in no pair
     words:          W × (pair_start u32, pair_len u32, total u32)  total = C(w₁)
-    pairs:          P × (next_word u32, count u32), next_word ascending per word
+    pairs:          P × u32, next_word << 14 | count, next_word ascending per word
 
   Records (variable-length, one per rowid):
     bitmask:        u16  source flags
@@ -57,8 +57,9 @@ Binary format (version 6, little-endian):
   reader; rebuild + redeploy artifacts in lockstep.
   v4 → v5: added model metadata to the header; record layout is unchanged.
   v5 → v6: added D, W, P to the header and the bigram section between the
-  offset table and the records; record layout is unchanged. The Rust reader
-  requires v6; rebuild + redeploy artifacts in lockstep.
+  offset table and the records; record layout is unchanged.
+  v6 → v7: a bigram pair is one u32 instead of two. The Rust reader requires
+  v7; rebuild + redeploy artifacts in lockstep.
 
 Usage:
   python3 create_dictionary_bin.py            # build the binary
@@ -89,7 +90,7 @@ WALKER_LM_STATS_FILE = OUTPUT_DIR / "walker_lm_stats.txt"
 SCRIPT_NAME = "create_dictionary_bin"
 
 MAGIC = b"TKDB"
-VERSION = 6
+VERSION = 7
 HEADER_FORMAT = "<4sIIIQQddII"
 HEADER_SIZE = struct.calcsize(HEADER_FORMAT)
 # `word_of_record` value of a record whose model word is in no pair.
@@ -98,8 +99,11 @@ NO_BIGRAM_WORD = 0xFFFF_FFFF
 # pair_start u32, pair_len u32, total u32
 BIGRAM_WORD_FORMAT = "<III"
 BIGRAM_WORD_SIZE = struct.calcsize(BIGRAM_WORD_FORMAT)
-# next_word u32, count u32
-BIGRAM_PAIR_FORMAT = "<II"
+# One u32: next_word above BIGRAM_COUNT_BITS, count below. Mirrors
+# `engine/lexicon/src/dictionary_reader.rs` (`BIGRAM_COUNT_BITS`).
+BIGRAM_COUNT_BITS = 14
+BIGRAM_WORD_ID_BITS = 32 - BIGRAM_COUNT_BITS
+BIGRAM_PAIR_FORMAT = "<I"
 BIGRAM_PAIR_SIZE = struct.calcsize(BIGRAM_PAIR_FORMAT)
 # bitmask u16, frequency u32, hanzi_len u8, tl_len u8, syllable_count u8,
 # kautian_subtag u16, walker_cost u16 — then the hanzi and tl bytes.
@@ -179,6 +183,12 @@ def bigram_word_ids(bigrams: BigramCounts) -> dict[ModelWord, int]:
     return {word: index for index, word in enumerate(sorted(words))}
 
 
+def pack_pair(following: int, count: int) -> int:
+    if following >= 1 << BIGRAM_WORD_ID_BITS or count >= 1 << BIGRAM_COUNT_BITS:
+        raise ValueError(f"bigram pair (word {following}, count {count}) does not fit its bits; widen the format")
+    return following << BIGRAM_COUNT_BITS | count
+
+
 def encode_bigram_section(records: list[DictionaryRecord], bigrams: BigramCounts) -> tuple[int, int, bytes]:
     """`(word_count, pair_count, section bytes)`. Counts are per model word, so a record's
     spellings (`tshut--lâi` / `tshut-lâi`) share one id — the simulator's identity."""
@@ -191,7 +201,7 @@ def encode_bigram_section(records: list[DictionaryRecord], bigrams: BigramCounts
         followers = sorted((ids[following], count) for following, count in bigrams.followers.get(word, {}).items())
         words += struct.pack(BIGRAM_WORD_FORMAT, pair_start, len(followers), bigrams.totals.get(word, 0))
         for following, count in followers:
-            pairs += struct.pack(BIGRAM_PAIR_FORMAT, following, count)
+            pairs += struct.pack(BIGRAM_PAIR_FORMAT, pack_pair(following, count))
         pair_start += len(followers)
     section = struct.pack(f"<{len(word_of_record)}I", *word_of_record) + bytes(words) + bytes(pairs)
     return len(ids), pair_start, section
@@ -205,7 +215,8 @@ def decode_bigram_section(
     words_start = offset + count * 4
     pairs_start = words_start + word_count * BIGRAM_WORD_SIZE
     words = struct.iter_unpack(BIGRAM_WORD_FORMAT, data[words_start:pairs_start])
-    all_pairs = list(struct.iter_unpack(BIGRAM_PAIR_FORMAT, data[pairs_start:pairs_start + pair_count * BIGRAM_PAIR_SIZE]))
+    packed = struct.iter_unpack(BIGRAM_PAIR_FORMAT, data[pairs_start:pairs_start + pair_count * BIGRAM_PAIR_SIZE])
+    all_pairs = [(pair >> BIGRAM_COUNT_BITS, pair & ((1 << BIGRAM_COUNT_BITS) - 1)) for (pair,) in packed]
     followers: dict[int, dict[int, int]] = {}
     for word, (pair_start, pair_len, total) in enumerate(words):
         assert pair_start + pair_len <= pair_count, f"bigram word {word}: pairs out of range"
@@ -282,10 +293,10 @@ def build(logger):
     logger.info(f"    Bigram:  {len(bigram_section)} bytes")
     logger.info(f"    Data:    {current_offset - data_start} bytes")
 
-    return count, build_ts
+    return model, walker_costs, bigrams
 
 
-def verify(logger):
+def verify(logger, model, expected_walker_costs, bigrams):
     """Verify dictionary.bin against load_dictionary_records (round-trip check)."""
     logger.info(f"\n{'=' * 50}")
     logger.info("Verifying dictionary.bin against dictionary.csv...")
@@ -313,18 +324,15 @@ def verify(logger):
 
     records = load_dictionary_records(CSV_FILE)
     assert len(records) == count, f"Row count mismatch: bin={count}, csv={len(records)}"
-    model = load_model(records)
     assert (tokens, vocabulary, alpha) == (model.tokens, model.vocabulary, model.alpha), (
         "Walker model header does not match the model used to price records"
     )
-    expected_walker_costs = record_costs(records, model)
 
-    bigrams = load_bigrams(records)
     assert discount == bigrams.discount, f"Bigram discount {discount} != {bigrams.discount}"
     ids = bigram_word_ids(bigrams)
     words = list(ids)
     assert (word_count, pair_count) == (len(words), sum(len(f) for f in bigrams.followers.values())), (
-        "Bigram header counts do not match word_bigrams.tsv"
+        "Bigram header counts do not match word_bigrams.tsv.gz"
     )
     word_of_record, followers = decode_bigram_section(
         data, header_size + count * 4, count, word_count, pair_count,
@@ -333,7 +341,7 @@ def verify(logger):
         words[word]: {words[following]: c for following, c in pairs.items()}
         for word, pairs in followers.items()
     }
-    assert decoded == bigrams.followers, "Bigram pairs do not round-trip word_bigrams.tsv"
+    assert decoded == bigrams.followers, "Bigram pairs do not round-trip word_bigrams.tsv.gz"
     for rec, word in zip(records, word_of_record, strict=True):
         expected = ids.get(model_word(rec), NO_BIGRAM_WORD)
         assert word == expected, f"Row {rec.rowid}: bigram word {word} != {expected}"
@@ -414,10 +422,10 @@ def main(argv: list[str] | None = None):
     logger = setup_logging(SCRIPT_NAME, log_dir=LOG_DIR)
     log_header(logger, SCRIPT_NAME, CSV_FILE, OUTPUT_FILE)
 
-    build(logger)
+    model, walker_costs, bigrams = build(logger)
 
     if "--verify" in (sys.argv[1:] if argv is None else argv):
-        verify(logger)
+        verify(logger, model, walker_costs, bigrams)
 
     logger.info("\nDone!")
 

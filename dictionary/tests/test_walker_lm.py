@@ -20,6 +20,8 @@ from build.walker_lm import (
     load_model,
     model_from_counts,
     record_costs,
+    weighted_count,
+    word_frequencies,
 )
 from common.source_bits import DICT_BIN_COLUMNS
 
@@ -65,24 +67,55 @@ def write_tsv(path: Path, header: list[str], rows: list[list[object]]) -> Path:
 
 
 @pytest.fixture
+def mandarin(tmp_path: Path) -> Path:
+    return write_tsv(tmp_path / "mandarin_words.tsv", ["hanji", "per_million"], [["教授", "0.300"]])
+
+
+@pytest.fixture
 def unigrams(tmp_path: Path):
     """Writes a `word_unigrams.tsv` with the given rows (and header) and returns its path."""
     return lambda rows, header=HEADER: write_tsv(tmp_path / "word_unigrams.tsv", header, rows)
 
 
-def test_counts_hold_out_typing_and_share_one_word_across_neutral_spellings(unigrams) -> None:
+def test_counts_hold_out_typing_and_share_one_word_across_neutral_spellings(unigrams, mandarin) -> None:
     path = unigrams([["出來", "tshut-lâi", 12, 10, 2], ["教授", "kàu-siū", 5, 5, 0]])
     model = load_model(RECORDS, path, alpha=1.0)
     # trace: 出來 12 − typing 2 = 10; 教授 5; N = 15. Model words: 出來/tshut4lai5 (two
     # records), 教授, 到, (None, a1) → V = 4.
     assert model.tokens == 15
     assert model.vocabulary == 4
-    costs = record_costs(RECORDS, model)
-    assert costs[0] == costs[1] == round(-math.log((10 + 1) / (15 + 4)) * 1000) == 547
-    assert costs[2] == round(-math.log(6 / 19) * 1000) == 1153
-    # An unseen word (到) takes the smoothed value, not a fallback; a hanzi-less row pays a penalty.
-    assert costs[3] == model.unseen_cost == round(-math.log(1 / 19) * 1000) == 2944
+    costs = record_costs(RECORDS, model, mandarin)
+    # trace: f = 出來 1, 教授 0.3 × 10 = 3, 到 1 → Σf 5; α·S / Σf = 1 · 2 / 5 = 0.4.
+    # 出來 (10 − 1 + 0.4) / 15; 教授 (5 − 1 + 3 · 0.4) / 15; 到 (unseen) 0.4 / 15 — Σp = 1.
+    assert costs[0] == costs[1] == round(-math.log(9.4 / 15) * 1000) == 467
+    assert costs[2] == round(-math.log(5.2 / 15) * 1000) == 1059
+    assert costs[3] == round(-math.log(0.4 / 15) * 1000) == 3624
+    # A hanzi-less row pays a penalty over the flat model's unseen price.
+    assert model.unseen_cost == round(-math.log(1 / 19) * 1000) == 2944
     assert costs[4] == model.hanzi_less_cost == 4 * 2944
+
+
+def test_unseen_words_are_priced_by_frequency(unigrams, mandarin) -> None:
+    usual = replace(KAU, frequency=50)
+    model = load_model([KAU_SIU, usual, TSHUT_LAI], unigrams([["教授", "kàu-siū", 5, 5, 0]]), alpha=0.5)
+    assert word_frequencies([KAU_SIU, usual, TSHUT_LAI], mandarin) == {
+        ("教授", "kau3siu7"): 3.0,
+        ("到", "kau3"): 50,
+        ("出來", "tshut4lai5"): 1.0,
+    }
+    _, frequent, rare = record_costs([KAU_SIU, usual, TSHUT_LAI], model, mandarin)
+    assert rare - frequent == pytest.approx(math.log(50) * 1000, abs=1)
+
+
+def test_lyrics_count_a_quarter_and_typing_not_at_all() -> None:
+    # trace: 10 · 0.25 + 0.5 → 3; 1 · 0.25 + 0.5 → 0
+    assert weighted_count({"taigilyrics": 10, "moe_kautian": 2, HELD_OUT_SOURCE: 7}) == 5
+    assert weighted_count({"taigilyrics": 1}) == 0
+
+
+def test_no_corpus_counts_fail_the_build(mandarin) -> None:
+    with pytest.raises(ValueError, match="no corpus counts"):
+        record_costs(RECORDS, WalkerModel(counts={}, tokens=0, vocabulary=4, alpha=1.0), mandarin)
 
 
 def test_model_from_counts_without_the_held_out_column() -> None:
@@ -136,11 +169,12 @@ def test_malformed_unigrams_are_rejected(unigrams, rows, header, error: str) -> 
         load_model(RECORDS, unigrams(rows, header))
 
 
-def test_model_word_lowercases_tl_num(unigrams) -> None:
+def test_model_word_lowercases_tl_num(unigrams, mandarin) -> None:
     upper = replace(KAU, rowid=6, tl_num="KAU3")
     model = load_model([KAU, upper], unigrams([["到", "kàu", 3, 3, 0]]), alpha=1.0)
     assert model.vocabulary == 1
-    assert record_costs([KAU, upper], model)[0] == record_costs([KAU, upper], model)[1]
+    costs = record_costs([KAU, upper], model, mandarin)
+    assert costs[0] == costs[1]
 
 
 BIGRAM_HEADER = ["prev_hanji", "prev_tl", "next_hanji", "next_tl", "count", "moe_kautian", HELD_OUT_SOURCE]
@@ -187,15 +221,6 @@ def test_conditional_cost_interpolates_absolute_discounting(kau_bigrams) -> None
     )
     # trace: 教授 has no continuation left after the hold-out → the unigram cost itself
     assert kau_bigrams.conditional_cost(KAU_SIU_WORD, KAU_WORD, unigram_cost) == unigram_cost
-
-
-def test_penalty_only_ever_raises_the_unigram_cost(kau_bigrams) -> None:
-    unigram_cost = math.log(10)
-    # trace: seen pair −ln(3.4 / 7) ≈ 0.72 < ln 10 ≈ 2.30 → no bonus, penalty 0
-    assert kau_bigrams.penalty(KAU_WORD, KAU_SIU_WORD, unigram_cost) == 0.0
-    # trace: unseen pair ln(7 / 0.15) − ln 10 = ln(0.7 / 0.15) ≈ 1.54
-    assert kau_bigrams.penalty(KAU_WORD, ("教室", "kau3sik4"), unigram_cost) == pytest.approx(math.log(0.7 / 0.15))
-    assert kau_bigrams.penalty(KAU_SIU_WORD, KAU_WORD, unigram_cost) == 0.0
 
 
 @pytest.mark.parametrize(

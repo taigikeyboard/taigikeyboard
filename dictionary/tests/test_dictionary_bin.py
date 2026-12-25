@@ -1,4 +1,4 @@
-"""Tests for dictionary.bin: kautian_subtag (v3), walker_cost (v4), the bigram section (v6).
+"""Tests for dictionary.bin: kautian_subtag (v3), walker_cost (v4), the bigram section (v6, packed pairs in v7).
 
 Covers the bit-packing (`source_bits.encode_kautian_subtag`), the loader
 coercion from CSV cells (`dictionary_records._kautian_subtag` /
@@ -11,6 +11,7 @@ import struct
 from dataclasses import replace
 
 import pandas as pd
+import pytest
 
 from build.create_dictionary_bin import (
     HEADER_SIZE,
@@ -20,6 +21,7 @@ from build.create_dictionary_bin import (
     encode_bigram_section,
     encode_header,
     encode_record,
+    pack_pair,
 )
 from build.walker_lm import BigramCounts, WalkerModel
 from build.dictionary_records import DictionaryRecord, _as_bool, _kautian_subtag
@@ -140,8 +142,8 @@ def _record(kautian_subtag: int) -> DictionaryRecord:
     )
 
 
-def test_version_is_6():
-    assert VERSION == 6
+def test_version_is_7():
+    assert VERSION == 7
 
 
 def test_header_carries_the_same_model_that_prices_records():
@@ -150,7 +152,7 @@ def test_header_carries_the_same_model_that_prices_records():
     header = encode_header(17, 1234, model, 0.6, 5, 9)
     assert len(header) == HEADER_SIZE == 56
     assert struct.unpack("<4sIIIQQddII", header) == (
-        b"TKDB", 6, 17, 1234, 2**33, 2**32 + 3, 0.5, 0.6, 5, 9,
+        b"TKDB", 7, 17, 1234, 2**33, 2**32 + 3, 0.5, 0.6, 5, 9,
     )
 
 
@@ -178,7 +180,16 @@ def test_bigram_section_shares_one_word_per_model_word_and_sorts_pairs():
     # words: (pair_start, pair_len, total) — 我's pairs follow 出來's, next ids ascending
     words = [struct.unpack_from("<III", section, len(records) * 4 + i * 12) for i in range(2)]
     assert words == [(0, 1, 2), (1, 2, 4)]
-    assert struct.unpack_from("<IIII", section, len(records) * 4 + 24 + 8) == (0, 3, 1, 1)
+    # pairs: one u32 each, next id << 14 | count
+    pairs = struct.unpack_from("<III", section, len(records) * 4 + 24)
+    assert pairs == (1 << 14 | 2, 0 << 14 | 3, 1 << 14 | 1)
+
+
+def test_bigram_pair_that_does_not_fit_fails_loudly():
+    assert pack_pair(2**18 - 1, 2**14 - 1) == 2**32 - 1
+    for following, count in ((2**18, 1), (0, 2**14)):
+        with pytest.raises(ValueError, match="does not fit"):
+            pack_pair(following, count)
 
 
 def test_encode_record_v4_layout_carries_subtag_and_walker_cost():
@@ -200,15 +211,11 @@ def test_encode_record_v4_layout_carries_subtag_and_walker_cost():
 
 
 def test_encode_record_rejects_reserved_subtag_bits():
-    import pytest
-
     with pytest.raises(AssertionError):
         encode_record(_record(0xE000), walker_cost=0)  # reserved bits 13-15 set
 
 
 def test_encode_record_rejects_walker_cost_beyond_u16():
-    import pytest
-
     with pytest.raises(struct.error):
         encode_record(_record(0), walker_cost=0x1_0000)
 

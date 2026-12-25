@@ -23,8 +23,9 @@
 //! The walker is **pure and shadow-space native**. It never looks at
 //! the dictionary, the raw byte space, or proto types: the caller
 //! (`continuous::walk_buffer`, run inside `assemble_candidates`'s
-//! `LexiconHandle` scope) injects an `edge_choice` provider that maps a shadow edge
-//! `(start, end)` to its best content. This keeps the
+//! `LexiconHandle` scope) injects an `edge_choices` provider that maps a shadow edge
+//! `(start, end)` to the words it may stand for: usually the best homophone
+//! and the ones it beat, so the neighbouring words decide between them. This keeps the
 //! composing↔lexicon boundary clean and reuses the lexicon candidate
 //! construction instead of duplicating it (Codex pre-impl S2 Q1b).
 
@@ -57,8 +58,8 @@ pub(crate) trait WalkerBigram {
 pub(crate) struct EdgeChoice {
     /// The `dictionary.bin` rowid the walker bigram prices this edge's word
     /// by (`EdgeBest::bigram_rowid`, the context-free winner). [`NO_ROWID`]
-    /// for an OOV edge or a custom / learned winner: those take and give no
-    /// bigram penalty.
+    /// for an OOV edge or a custom / learned winner: the bigram does not
+    /// price those.
     pub rowid: u32,
     /// Romanization for this edge. The synthesized candidate's roman
     /// line joins these with a single ASCII space (§10.2 segmented
@@ -106,14 +107,14 @@ pub(crate) struct EdgeChoice {
     /// **Unused** for a synthesized OOV edge (RC0: OOV
     /// cost is char-keyed, never corpus-priced).
     pub walker_cost: u16,
-    /// A custom or learned row sits under the edge's key: the edge is priced
-    /// at most at the custom-word cost — after the walker bigram's penalty —
+    /// The edge's pick, with a custom or learned row under its key: it is priced
+    /// at most at the custom-word cost — or at its conditional cost when that is cheaper —
     /// so the span the user filed or once composed as one word keeps winning
     /// the segmentation (the #69 span-vs-word decoupling).
     pub user_row: bool,
     /// Syllable count of the chosen candidate (`>= 1`). Dict/custom:
-    /// the record's / greedy-longest span syllable count, drives the
-    /// khiin `n_syls^0.2` bias. OOV: the real min-syllable-hop count of
+    /// the record's / greedy-longest span syllable count, tells a
+    /// single-syllable edge, whose user preference is scaled down. OOV: the real min-syllable-hop count of
     /// the span (`shadow::span_min_syllable_count`, NOT a hardcoded
     /// `1`) — RC0 metadata only (it feeds the synthesized candidate's
     /// syllable sum; the OOV *cost* ignores it).
@@ -184,12 +185,12 @@ pub(crate) struct BestPath {
 /// `continuous::synth_cut` carve-out — keeping it here would
 /// re-introduce the over-segmentation pressure min-cost exists to
 /// remove (Codex pre-impl S5 Q5, 2026-05-17).
-pub(crate) fn walk_best<B: WalkerBigram>(
+pub(crate) fn walk_best<B: WalkerBigram, W: IntoIterator<Item = EdgeChoice>>(
     lattice: &Lattice,
     shadow_len: usize,
     custom_word_cost: u16,
     bigram: &B,
-    mut edge_choice: impl FnMut(usize, usize) -> Option<EdgeChoice>,
+    mut edge_choices: impl FnMut(usize, usize) -> W,
 ) -> Option<BestPath> {
     if shadow_len == 0 {
         return None;
@@ -228,46 +229,45 @@ pub(crate) fn walk_best<B: WalkerBigram>(
         let Some(incoming) = by_offset.get(start).filter(|states| !states.is_empty()) else {
             continue; // `start` not yet reachable from 0.
         };
-        let Some(choice) = edge_choice(start, end) else {
-            continue; // caller dropped this edge.
-        };
-        // An equal total goes to the cheaper prefix: adding this edge's cost
-        // can round two prefixes to one total even under an empty table.
-        let mut best: Option<(f64, usize)> = None;
-        for &index in incoming {
-            let state = &states[index];
-            let evidence = state
-                .continuations
-                .as_ref()
-                .zip(choice.bigram_word())
-                .map(|(continuations, rowid)| bigram.evidence(continuations, rowid));
-            // OOV pricing is selected from the explicit `dict_hit` flag, never
-            // `frequency == 0` (Codex pre-impl Q2).
-            let cost = state.cost + edge_cost(&choice, custom_word_cost, evidence.as_ref());
-            let replaces = best.is_none_or(|(best_cost, best_index)| {
-                cost < best_cost || (cost == best_cost && state.cost < states[best_index].cost)
-            });
-            if replaces {
-                best = Some((cost, index));
+        let first_arrival = states.len();
+        for choice in edge_choices(start, end) {
+            // An equal total goes to the cheaper prefix: adding this edge's cost
+            // can round two prefixes to one total even under an empty table.
+            let mut best: Option<(f64, usize)> = None;
+            for &index in incoming {
+                let state = &states[index];
+                let evidence = state
+                    .continuations
+                    .as_ref()
+                    .zip(choice.bigram_word())
+                    .map(|(continuations, rowid)| bigram.evidence(continuations, rowid));
+                // OOV pricing is selected from the explicit `dict_hit` flag, never
+                // `frequency == 0` (Codex pre-impl Q2).
+                let cost = state.cost + edge_cost(&choice, custom_word_cost, evidence.as_ref());
+                let replaces = best.is_none_or(|(best_cost, best_index)| {
+                    cost < best_cost || (cost == best_cost && state.cost < states[best_index].cost)
+                });
+                if replaces {
+                    best = Some((cost, index));
+                }
             }
+            let Some((cost, prev)) = best else {
+                continue;
+            };
+            let continuations = choice
+                .bigram_word()
+                .and_then(|rowid| bigram.continuations(rowid));
+            states.push(State {
+                cost,
+                start,
+                prev: Some(prev),
+                choice: Some(choice),
+                continuations,
+            });
         }
-        let Some((cost, prev)) = best else {
-            continue;
-        };
-        let Some(arrivals) = by_offset.get_mut(end) else {
-            continue; // an edge past the buffer reaches no path.
-        };
-        arrivals.push(states.len());
-        let continuations = choice
-            .bigram_word()
-            .and_then(|rowid| bigram.continuations(rowid));
-        states.push(State {
-            cost,
-            start,
-            prev: Some(prev),
-            choice: Some(choice),
-            continuations,
-        });
+        if let Some(at_end) = by_offset.get_mut(end) {
+            at_end.extend(first_arrival..states.len());
+        }
     }
 
     // No edge chain reached the buffer end → no full-buffer path.
@@ -573,8 +573,8 @@ mod tests {
         // decayed delta) the phrase edge is capped at the user-entry
         // tier and discounted, and path A wins; the hot single chars get
         // NO discount (single-syllable damping, SCALE = 0.0).
-        // trace: cold 13.181 / 6^0.2 × 2^0.2 = 10.581 > (4.5 + 4.5) / 3^0.2 = 7.225;
-        //        warm 7.878 / 6^0.2 × 2^0.2 − ln 5 = 6.324 − 1.609 = 4.715
+        // trace: cold 13.181 / 6^0.2 = 9.211 > (4.5 + 4.5) / 3^0.2 = 7.225;
+        //        warm 7.879 / 6^0.2 − ln 5 = 5.506 − 1.609 = 3.897
         let lat = lattice(vec![(0, 3), (0, 6), (3, 6)]);
         let edges = |s, e, phrase_delta: f64| match (s, e) {
             (0, 6) => Some(dict_u("tâi-gí", "臺語", 13_181, 2, 6, phrase_delta)),
@@ -711,7 +711,7 @@ mod tests {
     const KHI_GO: u32 = 4;
     const KHI_KHI_RISE: u32 = 5;
 
-    /// The production pair counts behind the two reports (`word_bigrams.tsv`
+    /// The production pair counts behind the two reports (`word_bigrams.tsv.gz`
     /// minus `taigi_typing`): 有 C 48 740 N 3 370, 有→的 411; 去 C 14 233
     /// N 1 432, 去→去 27.
     fn reported_pairs() -> FakeBigram {
@@ -723,7 +723,7 @@ mod tests {
     }
 
     #[test]
-    fn bigram_penalty_keeps_ue5_whole() {
+    fn bigram_keeps_ue5_whole() {
         // trace: unigram 有 4.496 + 的 4.173 = 8.669 < 鞋 (key min 10.024) / 2^0.2 = 8.726;
         // bigram 的 after 有: −ln(410.25/48 740 + 0.75·3 370/48 740 · e^−4.173) = 4.687,
         // split 4.496 + 4.687 = 9.183 > 8.726.
@@ -742,24 +742,50 @@ mod tests {
     }
 
     #[test]
-    fn bigram_penalty_keeps_khikhi_whole() {
-        // trace: 去 5.461 / 3^0.2 = 4.384, unigram split 8.768 < 起去 11.552 × (2/6)^0.2 = 9.273;
-        // 去 after 去: −ln(26.25/14 233 + 0.75·1 432/14 233 · e^−5.461) = 6.135 → 4.925,
-        // split 9.309 > 9.273 (the thin margin D6 records).
+    fn khikhi_stays_whole() {
+        // trace: 起去 11.552 / 6^0.2 = 8.073 < 去 去 2 × 5.461 / 3^0.2 = 8.768 before
+        // the pair counts, and 去 after 去 costs more than 去 alone (6.135 > 5.461).
         let lat = lattice(vec![(0, 3), (0, 6), (3, 6)]);
         let edges = |s, e| match (s, e) {
             (0, 3) | (3, 6) => Some(word(KHI_GO, "去", 5_461, 1, 3)),
             (0, 6) => Some(word(KHI_KHI_RISE, "起去", 11_552, 2, 6)),
             _ => None,
         };
-        let unigram = walk(&lat, 6, edges).unwrap();
-        assert_eq!(unigram.edges, vec![(0, 3), (3, 6)]);
+        assert_eq!(walk(&lat, 6, edges).unwrap().edges, vec![(0, 6)]);
         let path = walk_best(&lat, 6, FIXTURE_CUSTOM_WORD_COST, &reported_pairs(), edges).unwrap();
         assert_eq!(path.edges, vec![(0, 6)]);
     }
 
     #[test]
-    fn rowid_free_picks_take_no_penalty() {
+    fn the_previous_word_decides_between_homophones() {
+        // 甲 and 乙 share one key, 甲 the likelier alone; 丙 is only ever followed by 乙.
+        // trace: 丙→乙 −ln(89.25/100 + 0.075 · e^−5) = 0.113; 丙→甲 4 + ln(100/7.5) = 6.590.
+        let lat = lattice(vec![(0, 1), (1, 2)]);
+        let homophones = || vec![word(10, "甲", 4_000, 1, 1), word(11, "乙", 5_000, 1, 1)];
+        let bigram = FakeBigram::default().previous(12, 100, 10).pair(12, 11, 90);
+        let hanji = |previous: u32| {
+            walk_best(&lat, 2, FIXTURE_CUSTOM_WORD_COST, &bigram, |start, _| {
+                if start == 0 {
+                    vec![word(previous, "丙", 4_000, 1, 1)]
+                } else {
+                    homophones()
+                }
+            })
+            .unwrap()
+            .choices[1]
+                .hanji
+                .clone()
+        };
+        assert_eq!(hanji(12).as_deref(), Some("乙"));
+        assert_eq!(
+            hanji(13).as_deref(),
+            Some("甲"),
+            "no pair counts: the likelier word"
+        );
+    }
+
+    #[test]
+    fn rowid_free_picks_keep_their_own_price() {
         // A custom / learned / OOV pick has no bigram word: 有 then a
         // rowid-free 的 is the unigram walk.
         let lat = lattice(vec![(0, 1), (0, 2), (1, 2)]);
@@ -783,9 +809,9 @@ mod tests {
     fn each_incoming_edge_keeps_its_own_prefix() {
         // Two edges reach offset 3: 甲 path (1 + 4 = 5.0) beats 乙 (5.5)
         // alone, but only 乙 is a recorded predecessor of 丙. A per-offset
-        // walker would keep 甲 and pay 甲→丙's penalty (ln(100/7.5) = 2.590);
-        // the (offset, incoming edge) state prices 乙→丙 at its unigram.
-        // trace: 甲 path 5.0 + 4.0 + 2.590 = 11.590 > 乙 path 5.5 + 4.0 = 9.5.
+        // walker would keep 甲 and pay for the unseen 甲→丙.
+        // trace: 甲 path 5.0 + 4.0 + ln(100/7.5) = 11.590 >
+        //        乙 path 5.5 − ln(89.25/100 + 0.075 · e^−4) = 5.6122.
         let lat = lattice(vec![(0, 1), (0, 3), (1, 3), (3, 4)]);
         let bigram = FakeBigram::default()
             .previous(10, 100, 10)
@@ -802,7 +828,7 @@ mod tests {
         })
         .unwrap();
         assert_eq!(path.edges, vec![(0, 3), (3, 4)]);
-        assert!((path.cost - 9.5).abs() < 1e-9);
+        assert!((path.cost - 5.6122).abs() < 1e-3, "{}", path.cost);
     }
 
     #[test]
@@ -976,21 +1002,18 @@ mod tests {
             proptest::prop_assert_eq!(walked, unigram_walk(&lat, len, content));
         }
 
-        // (b) With data: penalty-only never lowers the best cost, and a
-        // single-edge path is priced exactly as without the table.
+        // (b) Offering an edge another word never makes the best path dearer.
         #[test]
-        fn bigram_walk_never_undercuts_the_unigram_walk((len, edges, table) in arbitrary_walk()) {
+        fn another_homophone_never_raises_the_best_cost((len, edges, table) in arbitrary_walk()) {
             let lat = lattice(edges.iter().map(|(span, _)| *span).collect());
             let content = |s, e| edges.iter().find(|(span, _)| *span == (s, e)).and_then(|(_, c)| c.clone());
-            let unigram = unigram_walk(&lat, len, content);
-            let walked = walk_best(&lat, len, FIXTURE_CUSTOM_WORD_COST, &table, content);
-            proptest::prop_assert_eq!(walked.is_some(), unigram.is_some());
-            if let (Some(walked), Some(unigram)) = (walked, unigram) {
-                proptest::prop_assert!(walked.cost >= unigram.cost);
-                if let [choice] = walked.choices.as_slice() {
-                    let alone = super::super::cost::edge_cost(choice, FIXTURE_CUSTOM_WORD_COST, None);
-                    proptest::prop_assert_eq!(walked.cost, alone);
-                }
+            let another = edges.first().and_then(|(_, c)| c.clone());
+            let one = walk_best(&lat, len, FIXTURE_CUSTOM_WORD_COST, &table, content);
+            let two = walk_best(&lat, len, FIXTURE_CUSTOM_WORD_COST, &table, |s, e| {
+                content(s, e).into_iter().chain(another.clone())
+            });
+            if let Some(one) = one {
+                proptest::prop_assert!(two.is_some_and(|two| two.cost <= one.cost + 1e-9));
             }
         }
     }

@@ -2,14 +2,14 @@
 
 > **Type**: Design record
 > **Keywords**: `bigram`, `language model`, `next-word`, `association.bin`, `taigi-corpus`, `lattice`, `walker`, `prediction`
-> **Status**: Done — P3–P6 shipped (D6 merged 2026-10-30, #563–#565); P7 not adopted; D7 cut. Unscheduled leftovers are in § Techniques not in this roadmap.
+> **Status**: Done — P3–P6 shipped (D6 merged 2026-10-30, #563–#565); D8 (2026-12-25) replaces D6's cost rule and adopts P7; D7 cut. Unscheduled leftovers are in § Techniques not in this roadmap.
 
 ---
 
 ## Summary
 
 - **Goal**: a **cross-word bigram model** built from running Taiwanese text replaces the old dictionary-word-completion next-word table (intra-word character pairs, `台→灣`), and the same data re-ranks composing candidates by the previous word.
-- **Shape**: offline pair-count build (checked-in TSV) → `association.bin` v2 (word-keyed entries, char-keyed entries kept for backspace) → engine next-word looks up the word key → composing re-rank by previous word → penalty-only conditional bigram term in the lattice walker (D6, P6).
+- **Shape**: offline pair-count build (checked-in TSV) → `association.bin` v2 (word-keyed entries, char-keyed entries kept for backspace) → engine next-word looks up the word key → composing re-rank by previous word → conditional bigram in the lattice walker, which also chooses each word's homophone (D6, D8).
 - **Two tracks, different risk**: the next-word track stays inside `engine/nextword` + `engine/dispatch/src/predict.rs`; the composing track touches whole-sentence ranking and needs `/code-review` + golden re-checks.
 - Mainstream IME comparison (who puts a bigram in the walker, smoothing, caps): [`docs/references/mainstream-ime-comparison.md`](../references/mainstream-ime-comparison.md).
 
@@ -23,13 +23,13 @@
 - Sentence punctuation `。！？.!?`, line end and clause punctuation `，、；：` break the chain; the next-word context rule breaks on the same marks (`behavioral-invariants.md` §40). There is no sentence-start key.
 - A token that is **not** a dictionary `(hanji, tl)` row breaks the chain: a next-word suggestion must be a word the engine can commit with its reading (librime-predict likewise keeps only lexicon words).
 - **Scoring — next-word track**: within one key, order by `count`, top-K per key, min count 2 (librime-predict `make_predict_data` pruning). No smoothing: the list is per-key. **Source priority**: bundled score is capped at `DICT_SCORE_CAP` = 250, below `LEARNING_BONUS` (300), so every user row outranks every bundled row (`behavioral-invariants.md` §8 "always", not "at equal count").
-- **Scoring — composing track**: ordering only (D5); the walker's segmentation term is D6's penalty-only conditional cost, not a bonus.
+- **Scoring — composing track**: ordering only (D5); the walker's own term is the conditional cost of D8.
 
 ### D2 — Build location: this repository, checked-in intermediate
 
 - **Corpus intake stays in `taigi-corpus`** (ingest, normalize, manifest; its "no tokenization" principle keeps alignment out of it). Alignment line N of `text` ↔ line N of `parallel_poj`.
 - **Alignment + counting live here**: `dictionary/build/corpus_bigrams.py` reads `corpus/taigi-corpus/data/normalized/*.jsonl` and `corpus/taigi-typing/articles.js` directly (only derived counts are committed, never text), with `dictionary/output/dictionary.csv` as the token whitelist. Romanization goes through `taigi-converter` (Core Principle #3), never a hand-rolled table.
-- Output = `dictionary/shared/data/word_bigrams.tsv` (`prev_hanji, prev_tl, next_hanji, next_tl, count`, one raw-count column per source) + `word_unigrams.tsv`, **committed**, regenerated on demand when the opt-in submodule is checked out (same pattern as `char_freq_merged.txt`; provenance row in `docs/SOURCES.md`). `make dict` therefore works without the 670 MB submodule and `association.bin` stays reproducible.
+- Output = `dictionary/shared/data/word_bigrams.tsv.gz` (`prev_hanji, prev_tl, next_hanji, next_tl, count`, one raw-count column per source) + `word_unigrams.tsv`, **committed**, regenerated on demand when the opt-in submodule is checked out (same pattern as `char_freq_merged.txt`; provenance row in `docs/SOURCES.md`). `make dict` therefore works without the 670 MB submodule and `association.bin` stays reproducible.
 - Alignment — "1 hanji = 1 syllable" is measured per source, not assumed:
   1. Split the paragraph pair into sentences on shared punctuation; keep a sentence only when both sides split into the same count.
   2. TL side: normalize through `taigi-converter`; split on spaces; strip punctuation; `--` (khin-siann) stays attached to the preceding word.
@@ -60,6 +60,8 @@
 - Segmentation is untouched, **proven by cost identity**: `edge_cost` reads only `span_walker_cost` (pick-independent), the pick's `syllable_count` (held equal) and `user_weight` (equal, since `context_rank` sits below it) — `behavioral-invariants.md` §56 `INVARIANT_CONTINUOUS_CONTEXT_RERANK`.
 
 ### D6 — Penalty-only conditional bigram in the lattice walker
+
+> The cost rule (`max(uni, cond)`, one word per edge, the syllable term) was replaced by D8. The counts, the discount and the artifact idea stand.
 
 **Trigger** (v3.9.0 fix list row 2, `docs/roadmap.md`): the unigram walker lets two hyper-frequent single-syllable words undercut one mid-frequency word. TL `ue5` → slot 0 `有的` (`ū`+`ê`) over `鞋`; `khikhi` → `去去` over `起去` (TL and POJ). Costs (`cost.rs::edge_cost`, `word_unigrams.tsv`): `有` 4.496 + `的` 4.173 = 8.669 < `鞋` 10.024 / 2^0.2 = 8.726; `去`+`去` 8.768 < `起去` 9.273. Negative control: POJ `oe5` (`ôe` is one syllable, no split edge) and `taiuan` → `台灣`.
 
@@ -99,6 +101,53 @@ The full conditional makes frequent collocations (`攏→是`) cheaper than thei
 
 Engine gold set (`walker_gold_metrics`, unigram → penalty-only): dev all-variant exact 84.7 → 85.6 %, dev phrase `tl_full` 90.0 → 91.7 %, calib all 83.1 → 84.0 %; no aggregate row drops. Eleven items change slot 0 in some variant: six toward gold (是按怎, 對角是, 無伊法, 哪會, 彼个, 人士), four with a worse word split that were already wrong or are toneless / TPS (calib-0201, dev-0083 TPS `有時陣` → `有 時陣`, dev-0136, dev-0140) and one wrong either way (dev-0120 TPS).
 
+### D8 — Homophones in context, full conditional, more data (2026-12-25)
+
+**Trigger.** D6 gave each edge one word, chosen before the walk, so the neighbouring words could only move the cut, never the word: `伊去矣` came out right by luck of the most frequent homophone. Whole Hanji sentences typed without tones were right 42 % of the time on 800 news sentences the counts never saw.
+
+**Walk.** Each edge offers its pick and up to seven homophones (`lexicon::edge_words_for_key_with_barriers`, `EDGE_HOMOPHONES`), each at its own corpus cost, and the walker state is `(offset, incoming word)`:
+
+```text
+base(e, w) = −ln p(w | previous word)        # D6's p(w₂|w₁), both directions
+cost(e, w) = base / toneless_len^0.2 − ln(1 + applied_δ)
+```
+
+- The full conditional replaces D6's `max(uni, cond)`. D6 rejected it because one word per edge made it cut words the gold set keeps whole; with homophones in the walk and the counts below, whole sentences gain far more than the cut loses. khiin's `× syllable_count^0.2` goes with it: it taxed the longer word twice.
+- **The user still decides.** A custom row under the key, or a word the user selected, stands alone on its edge; a learned phrase competes (§50). A previous-word context (D5) or a selected romanization (Hàn-Lô lām) names the word that is written, while the homophones keep pricing the path, so §56 holds.
+- **No neighbour, no homophones.** An edge that is the whole buffer, or that follows a typed `--`, keeps the single pick: pair counts say nothing there (`tsiah--ah` is 食矣, not 食鴨).
+- **Switched-off dictionaries.** Inside a sentence the walk also reads iTaigi, Taiwan plants, Taihoa and Taijit (`SENTENCE_SOURCES`), and so does a one-word input of two or more syllables that nothing switched on spells: `tangsia` is 當時仔, not 冬寫; the candidate list keeps to the user's switches (§57).
+
+**Unigram.** Absolute discounting instead of flat add-α: `p(w) = (max(c − α, 0) + α·S·f(w)/Σf) / N`, α = 0.5, `f` = the largest of 1, the dictionary frequency and the word's rate in Mandarin (`dictionary/build/walker_lm.py`). Unseen words are now ordered by how usual they are.
+
+**Data** (`dictionary/build/corpus_bigrams.py`, 1 614 949 counted pairs, 1 408 420 of them in the binary):
+
+| Source | Romanization | How |
+|---|---|---|
+| the P2 sources, `naer_tggl`, `taigilyrics` (× 0.25) | yes | aligned as before |
+| `taigitv_news`, `taigitv_youtube` up to 2026-06-30 | no | `hanji_segment.py` splits and reads each clause with the counts of the row above (P7, now adopted) |
+| Mandarin word and pair counts | — | `mandarin_counts.py`, only for words the Taiwanese dictionary has; a prior for unseen words, never a next-word suggestion |
+
+Text from 2026-07-01 on is kept out of the counts, for measuring.
+
+**Artifact.** `dictionary.bin` v7 packs a pair into one u32 (`binary-format.md` §1.5): 8.7 → 12.3 MB with 5.7 × the pairs. Dropping the pairs seen once would save 3 MB and cost 1.6 points.
+
+**Result**, right as a whole sentence, no tones typed:
+
+| Set | before | after |
+|---|---|---|
+| 800 news sentences from 2026-07-01 on | 42.1 % | 81.4 % |
+| one key press, mean / slowest per sentence (p95) | 3.7 / 22 ms | 3.7 / 20 ms |
+| gold set, dev / calib (all input variants) | 85.4 / 84.0 % | 90.2 / 91.9 % |
+| gold set, final (read once, after every choice was made) | 75.3 % | 86.4 % |
+
+**The previous word** (§56) names the first word of the sentence only: with the first word committed and the rest typed after it, that gets 81.9 % of 753 sentences right against 79.0 % when it names any word.
+
+**Rare words.** A word nobody selected is priced as it is inside a sentence. A word that is the whole input costs at most about 15.6 nats (`cost.rs` `whole_input_cost_cap`), so typing exactly one rare word still gives that word.
+
+**Known cost.** A homophone the user has picked settles its key everywhere, so someone with a long history sees less of the gain than the table shows. Rare spelling variants and words the corpus never saw lose to commoner homophones more often than before.
+
+**Undo.** Revert the change as a whole: the engine reads v7 only, and the count tables, both binaries and the engine belong together. No user data or setting changes format.
+
 ### D7 — Two-word context (technique 4) — cut
 
 Not planned (YAGNI). If one-word context proves limiting, it returns as its own plan: user layer only (`user_association` + `prev2_word / prev2_tl`, lookup `(prev2, prev1) → prev1 → character`, age factor per vChewing `LXPerceptor.swift:968-1017`). Bundled trigrams never.
@@ -114,12 +163,12 @@ Not planned (YAGNI). If one-word context proves limiting, it returns as its own 
 | P4b | Lost continuous pairs: final commit carries `preceding` (D4) |
 | P5 | Composing re-rank by previous word (D5) |
 | P6 | Walker penalty-only bigram (D6), four PRs: P6.0 design · P6.1 `walker_gold.py bigram` simulator + report · P6.2 pair-count artifact + lexicon reader · P6.3 walker state + penalty + identity proof + prod regressions (`ue5`, `khikhi`) |
-| P7 | Hanji-only sources via dictionary max-match — not adopted; the paired sources are the corpus |
+| P7 | Hanji-only sources — adopted in D8, split by the paired sources' counts |
 
 ## USER decisions
 
 1. Predictions after Space — removed; Space keeps hiding predictions. Not to re-propose.
-3. Hanji-only sources (P7) — not adopted.
+3. Hanji-only text and Mandarin counts may train the model (2026-12-25, reversing "P7 not adopted"). A sentence may read dictionaries the user switched off when that predicts better.
 4. Clause punctuation `，、；：,;:` — breaks the bundled chain and the next-word context (`behavioral-invariants.md` §40).
 5. Source priority — `DICT_SCORE_CAP` = 250, clamp (§8 "equal count" → "always").
 6. `phonetics::api::is_hanji` reads `CJK_RANGES`, the same table as `dictionary/common/cjk.py` (parity test `lexicon/tests/cjk_ranges_parity.rs`; `behavioral-invariants.md` §15).
@@ -135,11 +184,11 @@ The smart-suggestion techniques are numbered 1–11: (1) associated phrases keye
 | Pattern | Why not |
 |---|---|
 | Neural LM re-rank (azooKey Zenzai, GGUF + llama.cpp) | no Taigi model; collides with the iOS 64 MB extension cap |
-| Mandarin corpora, LLM-generated Taiwanese text (`tw-hokkien-seed-text`) | different grammar / synthetic model bias |
+| Mandarin sentences as Taiwanese text, LLM-generated Taiwanese text (`tw-hokkien-seed-text`) | different grammar / synthetic model bias; Mandarin word counts are used only as a prior (D8) |
 | New `bigram.bin` artifact | five install sites for zero gain (D3) |
 | SQLite bundled LM (khiin, ChiaKey) | bundled read path is mmap everywhere; SQLite is user-data only (user-data-engine roadmap U2) |
 | Full modified Kneser-Ney (continuation counts, three discounts) | next-word is per-key top-K; the walker uses only the interpolated absolute-discount form (D6) — one constant, enough to price a split |
-| ChiaKey's `max(topBigram, topUnigram + bow(prev))` node rule as the walker cost (`references/ChiaKey/ChiaKey-Source/Frameworks/Manjusri/Headers/Node.h:419-445`) | the full conditional regressed the gold set (D6 table: seg 96 → 93 %, whole-key losers 223 → 666); D6 keeps only its penalty side |
+| ChiaKey's `max(topBigram, topUnigram + bow(prev))` node rule as the walker cost (`references/ChiaKey/ChiaKey-Source/Frameworks/Manjusri/Headers/Node.h:419-445`) | the interpolated conditional of D6 / D8 does the same job with one constant |
 | Bonus-only walker term (the pre-2026-10-30 D6) | a seen pair (`有→的`, 411) would make the reported split cheaper still |
 | mozc POS connection matrix | needs POS tags no Taigi source carries |
 | Bundled trigrams | sparse corpus, table size (D7) |
