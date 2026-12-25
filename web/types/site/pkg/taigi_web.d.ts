@@ -96,6 +96,7 @@ export class Session {
    */
   setHostCursor(
     available: boolean,
+    has_selection: boolean,
     char_before: string,
     char_after: string,
     can_delete_surrounding: boolean,
@@ -232,6 +233,7 @@ export interface InitOutput {
     e: number,
     f: number,
     g: number,
+    h: number,
   ) => void;
   readonly session_setSettings: (
     a: number,

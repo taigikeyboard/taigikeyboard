@@ -10,6 +10,7 @@ import {
   serialize,
 } from "./markdown.js";
 import {
+  SELECTION_CURSOR,
   scalarAfter,
   takeClusterBefore,
   UNAVAILABLE_CURSOR,
@@ -316,8 +317,11 @@ function $textAfter(node, parent) {
  */
 function $cursorContext() {
   const selection = $getSelection();
-  if (!$isRangeSelection(selection) || !selection.isCollapsed()) {
+  if (!$isRangeSelection(selection)) {
     return UNAVAILABLE_CURSOR;
+  }
+  if (!selection.isCollapsed()) {
+    return SELECTION_CURSOR;
   }
   const anchorNode = selection.anchor.getNode();
   const anchorOffset = selection.anchor.offset;
@@ -774,7 +778,7 @@ export class Editor {
    * inside run in this update at once: a nested update would only be queued.
    *
    * @param {() => void} edit
-   * @returns {void}
+   * @returns {string | null}
    */
   batch(edit) {
     this.#lexical.update(
@@ -788,6 +792,7 @@ export class Editor {
       },
       { discrete: true, tag: HISTORY_PUSH_TAG },
     );
+    return null;
   }
 
   /**

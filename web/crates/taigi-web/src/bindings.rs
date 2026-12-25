@@ -264,12 +264,18 @@ impl Session {
     pub fn set_host_cursor(
         &mut self,
         available: bool,
+        has_selection: bool,
         char_before: &str,
         char_after: &str,
         can_delete_surrounding: bool,
     ) {
-        self.inner
-            .set_host_cursor(available, char_before, char_after, can_delete_surrounding);
+        self.inner.set_host_cursor(
+            available,
+            has_selection,
+            char_before,
+            char_after,
+            can_delete_surrounding,
+        );
     }
 
     /// Disarms pending auto-space state and invalidates cached cursor context.

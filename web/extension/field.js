@@ -7,6 +7,7 @@
 
 import {
   clusterBefore,
+  SELECTION_CURSOR,
   Surface,
   scalarAfter,
   takeClusterBefore,
@@ -359,7 +360,7 @@ class InputWrites {
   /**
    * Executes batched writes and commits any pending deletion.
    * @param {() => void} writes
-   * @returns {void}
+   * @returns {string | null}
    */
   batch(writes) {
     writes();
@@ -367,6 +368,7 @@ class InputWrites {
       this.#isDeletePending = false;
       document.execCommand("delete");
     }
+    return null;
   }
 
   /**
@@ -413,10 +415,12 @@ class InputWrites {
     if (
       focusedElement() !== element ||
       selectionStart === null ||
-      selectionEnd === null ||
-      selectionStart !== selectionEnd
+      selectionEnd === null
     ) {
       return UNAVAILABLE_CURSOR;
+    }
+    if (selectionStart !== selectionEnd) {
+      return SELECTION_CURSOR;
     }
     return {
       available: true,
@@ -461,33 +465,69 @@ function textBefore(walker, container, offset) {
 }
 
 /**
- * The point `count` Unicode scalars before `(container, offset)` in `host`'s
- * text, or the host's first character when it has fewer; `null` with no text
- * before the point.
+ * The enclosing `[data-slate-zero-width]` sentinel inside `host`, if any.
+ * @param {Node} node
+ * @param {HTMLElement} host
+ * @returns {Element | null}
+ */
+function slateZeroWidthAncestor(node, host) {
+  const zeroWidth = (
+    node instanceof Element ? node : node.parentElement
+  )?.closest("[data-slate-zero-width]");
+  return zeroWidth !== null &&
+    zeroWidth !== undefined &&
+    host.contains(zeroWidth)
+    ? zeroWidth
+    : null;
+}
+
+/**
+ * The range covering `count` Unicode scalars before `(container, offset)` in
+ * `host`'s text, skipping `[data-slate-zero-width]` sentinels so Slate deletes
+ * real document text rather than `\uFEFF`.
  * @param {HTMLElement} host
  * @param {Node} container
  * @param {number} offset
  * @param {number} count
- * @returns {[Text, number] | null}
+ * @returns {{ start: [Text, number], end: [Node, number] | null } | null}
  */
-function pointBefore(host, container, offset, count) {
+function rangeBefore(host, container, offset, count) {
   const walker = document.createTreeWalker(host, NodeFilter.SHOW_TEXT);
-  let found = textBefore(walker, container, offset);
+  const startSentinel = slateZeroWidthAncestor(container, host);
+  let skippedSentinel = startSentinel !== null;
+  /** @type {[Node, number] | null} */
+  let alignedEnd = null;
+  /** @type {[Text, number] | null} */
+  let found;
+  if (startSentinel !== null) {
+    walker.currentNode = startSentinel;
+    const previous = /** @type {Text | null} */ (walker.previousNode());
+    found = previous ? [previous, previous.length] : null;
+  } else {
+    found = textBefore(walker, container, offset);
+  }
   /** @type {[Text, number] | null} */
   let point = null;
   let left = count;
   while (found && left > 0) {
     const [node, end] = found;
-    const scalars = Array.from(node.data.slice(0, end));
-    const taken = Math.min(left, scalars.length);
-    const units = scalars.slice(scalars.length - taken).join("").length;
-    point = [node, end - units];
-    left -= taken;
+    if (slateZeroWidthAncestor(node, host) !== null) {
+      skippedSentinel = true;
+    } else if (end > 0) {
+      if (point === null && skippedSentinel) {
+        alignedEnd = [node, end];
+      }
+      const scalars = Array.from(node.data.slice(0, end));
+      const taken = Math.min(left, scalars.length);
+      const units = scalars.slice(scalars.length - taken).join("").length;
+      point = [node, end - units];
+      left -= taken;
+    }
     walker.currentNode = node;
     const previous = /** @type {Text | null} */ (walker.previousNode());
     found = previous ? [previous, previous.length] : null;
   }
-  return point;
+  return point ? { start: point, end: alignedEnd } : null;
 }
 
 const INLINE_DISPLAYS = new Set([
@@ -761,7 +801,7 @@ class EditableWrites {
   /**
    * Executes batched edits and reconciles selection afterwards.
    * @param {() => void} writes
-   * @returns {void}
+   * @returns {string | null}
    */
   batch(writes) {
     this.#isBatching = true;
@@ -781,7 +821,7 @@ class EditableWrites {
       this.#isBatching = false;
     }
     if (!this.#didWrite) {
-      return;
+      return null;
     }
     const after = this.#currentSeen();
     this.#seen = after;
@@ -798,6 +838,7 @@ class EditableWrites {
     if (this.#isEditorWrite) {
       this.#awaitRender();
     }
+    return null;
   }
 
   /**
@@ -910,20 +951,20 @@ class EditableWrites {
     if (range === null) {
       return;
     }
-    const start = pointBefore(
+    const found = rangeBefore(
       this.#host,
       range.startContainer,
       range.startOffset,
       count,
     );
-    if (start === null) {
+    if (found === null) {
       return;
     }
-    getSelection()?.setBaseAndExtent(
-      ...start,
+    const [endContainer, endOffset] = found.end ?? [
       range.endContainer,
       range.endOffset,
-    );
+    ];
+    getSelection()?.setBaseAndExtent(...found.start, endContainer, endOffset);
     // `selectionchange` is otherwise queued as a task after `execCommand`:
     // editors that sync their model selection from it (CodeMirror 6's
     // `DOMObserver`, which otherwise mistakes a Mac `. ` swap for double-space
@@ -939,8 +980,11 @@ class EditableWrites {
    */
   cursorContext() {
     const range = this.#range();
-    if (range === null || !range.collapsed) {
+    if (range === null) {
       return UNAVAILABLE_CURSOR;
+    }
+    if (!range.collapsed) {
+      return SELECTION_CURSOR;
     }
     const ctx = editableCursorContext(this.#host, range);
     if (
@@ -1122,7 +1166,7 @@ class CodeMirror5Writes extends InputWrites {
    */
   cursorContext() {
     if (this.#root.querySelector(".CodeMirror-selected")) {
-      return UNAVAILABLE_CURSOR;
+      return SELECTION_CURSOR;
     }
     const ctx = super.cursorContext();
     // CM5 empties its hidden textarea across cursor moves and resets, so an

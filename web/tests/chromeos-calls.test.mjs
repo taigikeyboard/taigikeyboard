@@ -273,6 +273,7 @@ test("SurroundingTracker starts unreported, reconciles writes, and disarms on ju
   const tracker = new SurroundingTracker();
   assert.deepEqual(tracker.hostCursor(), {
     available: false,
+    hasSelection: false,
     charBefore: "",
     charAfter: "",
     canDeleteSurrounding: false,
@@ -285,6 +286,7 @@ test("SurroundingTracker starts unreported, reconciles writes, and disarms on ju
   );
   assert.deepEqual(tracker.hostCursor(), {
     available: true,
+    hasSelection: false,
     charBefore: "我",
     charAfter: "",
     canDeleteSurrounding: true,
@@ -311,6 +313,7 @@ test("SurroundingTracker starts unreported, reconciles writes, and disarms on ju
   );
   assert.deepEqual(tracker.hostCursor(), {
     available: true,
+    hasSelection: false,
     charBefore: " ",
     charAfter: "",
     canDeleteSurrounding: true,
@@ -335,6 +338,7 @@ test("SurroundingTracker starts unreported, reconciles writes, and disarms on ju
   );
   assert.deepEqual(tracker.hostCursor(), {
     available: true,
+    hasSelection: false,
     charBefore: " ",
     charAfter: "",
     canDeleteSurrounding: true,
@@ -408,6 +412,7 @@ test("SurroundingTracker ignores composition echoes, disarms on jumps, and clear
   tracker.clear();
   assert.deepEqual(tracker.hostCursor(), {
     available: false,
+    hasSelection: false,
     charBefore: "",
     charAfter: "",
     canDeleteSurrounding: true,
@@ -417,6 +422,7 @@ test("SurroundingTracker ignores composition echoes, disarms on jumps, and clear
   tracker.reset();
   assert.deepEqual(tracker.hostCursor(), {
     available: false,
+    hasSelection: false,
     charBefore: "",
     charAfter: "",
     canDeleteSurrounding: false,
@@ -438,6 +444,7 @@ test("SurroundingTracker handles unknown-baseline composing, clearPreedit+commit
   });
   assert.deepEqual(t1.hostCursor(), {
     available: true,
+    hasSelection: false,
     charBefore: "",
     charAfter: "",
     canDeleteSurrounding: true,
@@ -479,6 +486,7 @@ test("SurroundingTracker handles unknown-baseline composing, clearPreedit+commit
   );
   assert.deepEqual(t2.hostCursor(), {
     available: true,
+    hasSelection: false,
     charBefore: " ",
     charAfter: "",
     canDeleteSurrounding: true,
@@ -506,6 +514,7 @@ test("SurroundingTracker handles unknown-baseline composing, clearPreedit+commit
   );
   assert.deepEqual(t3.hostCursor(), {
     available: true,
+    hasSelection: false,
     charBefore: " ",
     charAfter: "",
     canDeleteSurrounding: true,
@@ -528,6 +537,7 @@ test("SurroundingTracker handles unknown-baseline composing, clearPreedit+commit
   );
   assert.deepEqual(t4.hostCursor(), {
     available: true,
+    hasSelection: false,
     charBefore: " ",
     charAfter: "",
     canDeleteSurrounding: true,
@@ -578,6 +588,7 @@ test("SurroundingTracker ignores late preedit echoes while composing and expires
   );
   assert.deepEqual(t1.hostCursor(), {
     available: true,
+    hasSelection: false,
     charBefore: " ",
     charAfter: "",
     canDeleteSurrounding: true,
@@ -593,6 +604,7 @@ test("SurroundingTracker ignores late preedit echoes while composing and expires
   );
   assert.deepEqual(t1.hostCursor(), {
     available: true,
+    hasSelection: false,
     charBefore: " ",
     charAfter: "",
     canDeleteSurrounding: true,
@@ -627,6 +639,7 @@ test("SurroundingTracker ignores late preedit echoes while composing and expires
   );
   assert.deepEqual(t2a.hostCursor(), {
     available: true,
+    hasSelection: false,
     charBefore: " ",
     charAfter: "",
     canDeleteSurrounding: true,
@@ -657,6 +670,7 @@ test("SurroundingTracker ignores late preedit echoes while composing and expires
   );
   assert.deepEqual(t2b.hostCursor(), {
     available: true,
+    hasSelection: false,
     charBefore: " ",
     charAfter: "",
     canDeleteSurrounding: true,
@@ -671,6 +685,7 @@ test("SurroundingTracker ignores late preedit echoes while composing and expires
   );
   assert.deepEqual(t2b.hostCursor(), {
     available: true,
+    hasSelection: false,
     charBefore: " ",
     charAfter: "",
     canDeleteSurrounding: true,
@@ -697,7 +712,7 @@ test("SurroundingTracker ignores late preedit echoes while composing and expires
   );
 });
 
-test("splitPostKeyCalls defers deleteSurroundingText and later calls after clearComposition for handled keys", () => {
+test("splitPostKeyCalls defers deleteSurroundingText and later calls after clearComposition only when handled", () => {
   /** @type {import("../chromeos/calls.js").ImeCall[]} */
   const composingSwap = [
     ["clearComposition", { contextID: 7 }],
@@ -712,12 +727,6 @@ test("splitPostKeyCalls defers deleteSurroundingText and later calls after clear
     ],
   ];
 
-  // Unhandled key never splits.
-  assert.deepEqual(splitPostKeyCalls(composingSwap, false), {
-    before: composingSwap,
-    after: [],
-  });
-
   // Idle swap without clearComposition stays in `before`.
   /** @type {import("../chromeos/calls.js").ImeCall[]} */
   const idleSwap = composingSwap.slice(1, 3);
@@ -726,10 +735,16 @@ test("splitPostKeyCalls defers deleteSurroundingText and later calls after clear
     after: [],
   });
 
-  // Handled composing swap splits right at deleteSurroundingText.
+  // Handled composing swap splits at deleteSurroundingText.
   assert.deepEqual(splitPostKeyCalls(composingSwap, true), {
     before: [composingSwap[0]],
     after: composingSwap.slice(1),
+  });
+
+  // Unhandled replies (e.g. Ctrl+A CommitThenPassThrough) MUST NOT split.
+  assert.deepEqual(splitPostKeyCalls(composingSwap, false), {
+    before: composingSwap,
+    after: [],
   });
 });
 
@@ -780,6 +795,7 @@ test("SurroundingTracker buffers unknown-baseline preedit echoes until the first
   );
   assert.deepEqual(tracker.hostCursor(), {
     available: true,
+    hasSelection: false,
     charBefore: " ",
     charAfter: "",
     canDeleteSurrounding: true,
@@ -799,4 +815,186 @@ test("SurroundingTracker buffers unknown-baseline preedit echoes until the first
     tNeg.update({ text: "other ", focus: 6, anchor: 6, offset: 0 }),
     { disarm: true },
   );
+});
+
+test("SurroundingTracker prefers expectedBaseCaret, detects same-offset edits, filters idle stale echoes, invalidates unhandled keys, and promotes own trailing NBSP", () => {
+  // 1. expectedBaseCaret wins when a client omits preedit matching document text before caret.
+  const baseFirst = new SurroundingTracker();
+  baseFirst.update({ text: "ab", focus: 2, anchor: 2, offset: 0 });
+  baseFirst.noteReply({
+    handled: true,
+    emits: [{ type: "preedit", text: "ab", caret: 2 }],
+  });
+  assert.deepEqual(
+    baseFirst.update({ text: "ab", focus: 2, anchor: 2, offset: 0 }),
+    { disarm: false },
+  );
+  assert.deepEqual(baseFirst.hostCursor(), {
+    available: true,
+    hasSelection: false,
+    charBefore: "b",
+    charAfter: "",
+    canDeleteSurrounding: true,
+  });
+
+  // When preeditUtf16Caret is 0 and client includes preedit at focus, still strip it.
+  const caretZero = new SurroundingTracker();
+  caretZero.update({ text: "x", focus: 1, anchor: 1, offset: 0 });
+  caretZero.noteReply({
+    handled: true,
+    emits: [{ type: "preedit", text: "ab", caret: 0 }],
+  });
+  assert.deepEqual(
+    caretZero.update({ text: "xab", focus: 1, anchor: 1, offset: 0 }),
+    { disarm: false },
+  );
+  assert.deepEqual(caretZero.hostCursor(), {
+    available: true,
+    hasSelection: false,
+    charBefore: "x",
+    charAfter: "",
+    canDeleteSurrounding: true,
+  });
+
+  // 2. Composing branch disarms when charBefore or charAfter changes at the same cleanAbsCaret.
+  const sameOffset = new SurroundingTracker();
+  sameOffset.update({ text: "我,", focus: 1, anchor: 1, offset: 0 });
+  sameOffset.noteReply({
+    handled: true,
+    emits: [{ type: "preedit", text: "a", caret: 1 }],
+  });
+  assert.deepEqual(
+    sameOffset.update({ text: "你a,", focus: 2, anchor: 2, offset: 0 }),
+    { disarm: true },
+  );
+  assert.equal(sameOffset.hostCursor().charBefore, "你");
+
+  // 3. Idle branch filters stalePreeditEchoes after Escape/Backspace-to-empty.
+  const idleEcho = new SurroundingTracker();
+  idleEcho.update({ text: "guá ", focus: 4, anchor: 4, offset: 0 });
+  idleEcho.noteReply({
+    handled: true,
+    emits: [{ type: "preedit", text: "ab", caret: 2 }],
+  });
+  idleEcho.noteReply({
+    handled: true,
+    emits: [{ type: "clearPreedit" }],
+  });
+  assert.deepEqual(
+    idleEcho.update({ text: "guá ab", focus: 6, anchor: 6, offset: 0 }),
+    { disarm: false },
+  );
+  assert.equal(idleEcho.hostCursor().charBefore, " ");
+
+  // 4. Non-modifier unhandled keydown invalidates cached cursor; modifier key does not.
+  const unhandled = new SurroundingTracker();
+  unhandled.update({ text: "我", focus: 1, anchor: 1, offset: 0 });
+  unhandled.noteUnhandledKey(
+    /** @type {chrome.input.ime.KeyboardEvent} */ ({
+      type: "keydown",
+      key: "Shift",
+      code: "ShiftLeft",
+    }),
+  );
+  assert.equal(unhandled.hostCursor().available, true);
+  unhandled.noteUnhandledKey(
+    /** @type {chrome.input.ime.KeyboardEvent} */ ({
+      type: "keydown",
+      key: " ",
+      code: "Space",
+    }),
+  );
+  assert.equal(unhandled.hostCursor().available, false);
+
+  // 5. Own trailing space normalized to NBSP confirms and promotes back to " "; foreign NBSP stays strict.
+  const nbsp = new SurroundingTracker();
+  nbsp.update({ text: "", focus: 0, anchor: 0, offset: 0 });
+  nbsp.noteReply({
+    handled: true,
+    emits: [{ type: "commit", text: "guá " }],
+  });
+  assert.deepEqual(
+    nbsp.update({ text: "guá\u00a0", focus: 4, anchor: 4, offset: 0 }),
+    { disarm: false },
+  );
+  assert.equal(nbsp.hostCursor().charBefore, " ");
+
+  // Selection clears ownTrailingSpaceCaret and reports hasSelection=true.
+  assert.deepEqual(
+    nbsp.update({ text: "guá\u00a0", focus: 4, anchor: 3, offset: 0 }),
+    { disarm: true },
+  );
+  assert.equal(nbsp.hostCursor().hasSelection, true);
+  nbsp.update({ text: "guá\u00a0", focus: 4, anchor: 4, offset: 0 });
+  assert.equal(nbsp.hostCursor().charBefore, "\u00a0");
+
+  // 6. noteUnhandledKey keeps absCaret so a following caret jump still disarms.
+  const jumpAfterUnhandled = new SurroundingTracker();
+  jumpAfterUnhandled.update({
+    text: "foo bar guá ",
+    focus: 12,
+    anchor: 12,
+    offset: 0,
+  });
+  jumpAfterUnhandled.noteUnhandledKey(
+    /** @type {chrome.input.ime.KeyboardEvent} */ ({
+      type: "keydown",
+      key: "AudioVolumeUp",
+      code: "AudioVolumeUp",
+    }),
+  );
+  assert.equal(jumpAfterUnhandled.hostCursor().available, false);
+  assert.deepEqual(
+    jumpAfterUnhandled.update({
+      text: "foo bar guá ",
+      focus: 4,
+      anchor: 4,
+      offset: 0,
+    }),
+    { disarm: true },
+  );
+
+  // 7. Contenteditable turning own trailing NBSP back into ASCII space on
+  // composition start does not falsely disarm.
+  const nbspToSpace = new SurroundingTracker();
+  nbspToSpace.update({ text: "", focus: 0, anchor: 0, offset: 0 });
+  nbspToSpace.noteReply({
+    handled: true,
+    emits: [{ type: "commit", text: "guá " }],
+  });
+  assert.deepEqual(
+    nbspToSpace.update({ text: "guá\u00a0", focus: 4, anchor: 4, offset: 0 }),
+    { disarm: false },
+  );
+  nbspToSpace.noteReply({
+    handled: true,
+    emits: [{ type: "preedit", text: "-", caret: 1 }],
+  });
+  assert.deepEqual(
+    nbspToSpace.update({ text: "guá -", focus: 5, anchor: 5, offset: 0 }),
+    { disarm: false },
+  );
+  assert.equal(nbspToSpace.hostCursor().charBefore, " ");
+
+  // 8. Clean post-Escape snapshot clears stalePreeditEchoes so typing real "a" is not ignored.
+  const escapeThenType = new SurroundingTracker();
+  escapeThenType.update({ text: "guá ", focus: 4, anchor: 4, offset: 0 });
+  escapeThenType.noteReply({
+    handled: true,
+    emits: [{ type: "preedit", text: "a", caret: 1 }],
+  });
+  escapeThenType.noteReply({
+    handled: true,
+    emits: [{ type: "clearPreedit" }],
+  });
+  assert.deepEqual(
+    escapeThenType.update({ text: "guá ", focus: 4, anchor: 4, offset: 0 }),
+    { disarm: false },
+  );
+  assert.deepEqual(
+    escapeThenType.update({ text: "guá a", focus: 5, anchor: 5, offset: 0 }),
+    { disarm: true },
+  );
+  assert.equal(escapeThenType.hostCursor().available, true);
+  assert.equal(escapeThenType.hostCursor().charBefore, "a");
 });
