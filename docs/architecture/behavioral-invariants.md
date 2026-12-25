@@ -79,6 +79,7 @@ The cross-platform behavior contract every Rust slice and platform change must p
 62. [Telex writes tone 6 on `z`; `c` → `ts` / `ch` and `f` → `-` are their own opt-in settings](#62--telex-writes-tone-6-on-z-c--ts--ch-and-f----are-their-own-opt-in-settings)
 63. [A custom long-press list types the board's full-width forms under full-width punctuation](#63--a-custom-long-press-list-types-the-boards-full-width-forms-under-full-width-punctuation)
 64. [Split keyboard on wide mobile screens follows shared geometry, row-splitting, and precedence rules](#64--split-keyboard-on-wide-mobile-screens-follows-shared-geometry-row-splitting-and-precedence-rules)
+65. [Space-bar flick switches between English and the last-used Taigi input mode](#65--space-bar-flick-switches-between-english-and-the-last-used-taigi-input-mode)
 - [Change protocol](#change-protocol) · [Cross-references](#cross-references)
 
 ---
@@ -1432,6 +1433,42 @@ On foldable inner screens, tablets, and other wide screens, both mobile apps spl
 **Scope**: iOS `ios/Sources/TaigiKeyboard/Layout/CustomLayoutService.swift`; Android `android/app/src/main/java/com/siansiansu/taigikeyboard/ime/text/keyboard/SplitKeyboardLayout.kt`, `android/app/src/main/java/com/siansiansu/taigikeyboard/ime/text/TextInputManager.kt`.
 
 **Tests**: iOS `ios/TaigiKeyboardTests/SplitKeyboardTests.swift`, `ios/TaigiKeyboardTests/SettingsKeyTests.swift`; Android `android/app/src/test/java/com/siansiansu/taigikeyboard/ime/text/keyboard/SplitKeyboardLayoutTest.kt`, `android/app/src/test/java/com/siansiansu/taigikeyboard/ime/text/keyboard/KeyboardLayoutSolverTest.kt`.
+
+---
+
+## §65 — Space-bar flick switches between English and the last-used Taigi input mode
+
+Both mobile apps offer an opt-in quick left or right flick on the space bar to switch between English and the Taigi input mode used last (Tâi-lô, Pe̍h-ōe-jī, or TPS). Platform gesture coexistence differs intentionally (see `docs/contributing/cross-platform-alignment.md` §3: iOS keeps long-press cursor drag alongside flick; Android replaces horizontal space-bar cursor swipe while the setting is enabled and keeps tap = space and 300 ms long press = IME picker).
+
+**Scope**:
+- iOS: `ios/Sources/TaigiKeyboard/Actions/SpaceFlick.swift`, `ios/Sources/TaigiKeyboard/KeyboardExtension/SpaceFlickController.swift`, `ios/Sources/TaigiKeyboard/KeyboardExtension/SpaceFlickSurface.swift`, `ios/Sources/TaigiKeyboard/KeyboardExtension/KeyboardViewController+SpaceFlick.swift`, `ios/Sources/TaigiKeyboard/Settings/SharedSettings.swift`.
+- Android: `android/app/src/main/java/com/siansiansu/taigikeyboard/ime/text/keyboard/SpaceFlick.kt`, `android/app/src/main/java/com/siansiansu/taigikeyboard/ime/text/keyboard/KeyTouchCoordinator.kt`, `android/app/src/main/java/com/siansiansu/taigikeyboard/ime/text/keyboard/ImeKeyEventDispatcher.kt`, `android/app/src/main/java/com/siansiansu/taigikeyboard/ime/text/TextInputManager.kt`, `android/app/src/main/java/com/siansiansu/taigikeyboard/ime/settings/PrefHelper.kt`, `android/app/src/main/java/com/siansiansu/taigikeyboard/ime/settings/PreferenceKeys.kt`.
+
+### `INVARIANT_space_flick_opt_in_default_off`
+
+- **Flick Space Bar to Switch EN / Taigi** defaults to off on both platforms and returns to off on settings reset, which also clears the remembered last-used Taigi input mode back to Tâi-lô.
+
+### `INVARIANT_space_flick_gesture_thresholds`
+
+- A flick travels at least `40` pt / dp horizontally (`minimumTravel` / `MINIMUM_TRAVEL_DP`), lasts at most `0.3` s / `300` ms (`maximumDuration` / `MAXIMUM_DURATION_MS`), and has horizontal travel at least `2×` vertical travel (`horizontalDominance` / `HORIZONTAL_DOMINANCE`), measured from touch-down to touch-up so a finger that returns to its origin makes no flick.
+
+### `INVARIANT_space_flick_toggled_mode`
+
+- From any Taigi mode (`tl`, `poj`, `tps`), a flick switches to English. From English, it switches back to the Taigi mode English was entered from, falling back to `tl` if none was recorded or if the stored value is invalid.
+
+### `INVARIANT_space_flick_commits_without_space`
+
+- Flicking while composing commits the composition as it stands — with no trailing space and no TPS syllable boundary — and clears the candidate strip before switching modes, so the mode switch's reset finds nothing left to drop.
+
+### `INVARIANT_space_flick_blocked_under_panel`
+
+- A flick does not start or switch while an overlay panel covers the keys (toolbar/settings/layout/symbol/expanded-candidate/one-handed overlays).
+
+### `INVARIANT_space_flick_mutual_exclusion`
+
+- Every space-bar touch ends as a space, a mode switch, or neither — never both a space and a switch.
+
+**Tests**: iOS `ios/TaigiKeyboardTests/SpaceFlickTests.swift`, `ios/TaigiKeyboardTests/SettingsKeyTests.swift`, `ios/TaigiKeyboardTests/SharedSettingsTests.swift`, `ios/TaigiKeyboardTests/ComposingManagerTests.swift`; Android `android/app/src/test/java/com/siansiansu/taigikeyboard/ime/text/keyboard/SpaceFlickTest.kt`, `android/app/src/test/java/com/siansiansu/taigikeyboard/ime/settings/LayoutPicksTest.kt`.
 
 ---
 

@@ -180,6 +180,7 @@ final class SharedSettingsTests: XCTestCase {
         }
     }
 
+    // INVARIANT_space_flick_opt_in_default_off (docs/architecture/behavioral-invariants.md §65)
     func test_resetToDefaults_forgetsTheLastTaigiMode() {
         settings.inputMode = .poj
         settings.inputMode = .english
