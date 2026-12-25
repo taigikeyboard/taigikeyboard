@@ -110,8 +110,22 @@ pub(crate) fn filter(
     //     next word (continuous raw `taigi` vs normal canonical `tâi-gí`)
     //     so 台語 does not surface twice. Runs on MergedRow before shaping
     //     so the key is the raw `tl`, not the POJ-shaped display text.
-    let mut collapsed =
-        collapse_reading_variants(merged.into_values().collect(), config.khinsiann_in_hanji);
+    // TPS is Hanji-first by construction and ignores Candidate Display
+    // (`AppConfig::splits_single_script_cells`), so Romanization Only never
+    // hides Hanji on the TPS layout.
+    let roman_only_display = config.is_roman_only_display() && !config.is_tps_layout();
+    let display_options = if roman_only_display {
+        // Romanization Only hides Hanji, so displayed-Hanji transforms must
+        // not block separator-variant folding.
+        phonetics::api::HanjiDisplayOptions::default()
+    } else {
+        phonetics::api::HanjiDisplayOptions {
+            khinsiann: config.khinsiann_in_hanji,
+            poj_roman: false,
+            han_lo_in_word_joiner: config.effective_han_lo_in_word_joiner(),
+        }
+    };
+    let mut collapsed = collapse_reading_variants(merged.into_values().collect(), display_options);
 
     // 1c. Hàn-Lô lām (§42): each reading's romanization as a prediction of
     //     its own, after the collapse so a reading is twinned once.
@@ -134,17 +148,24 @@ pub(crate) fn filter(
             .unwrap_or(std::cmp::Ordering::Equal)
     });
 
-    // 3b. Candidate Display = Romanization Only (§44): the prediction cell hides `subtitle`
-    //     (the hanji), so homophone predictions (`食/tsia̍h` + `𤆬/tsia̍h`,
-    //     distinct after the `(hanji, tl)` merge) read as duplicates.
-    //     Collapse by the rendered `text` — under Romanization Only the platform sends
-    //     `is_hanji_first = false`, so `shape_prediction` already
-    //     dropped roman-empty rows and `text` is always the romanization.
-    //     After the score sort so first-seen = best-scored; before the
-    //     truncation so the limit is filled with distinct cells.
-    if config.is_roman_only_display() {
+    // 3b. Post-shape display dedupe — after score sort so first-seen = best-
+    //     scored, before limit truncation so duplicates never burn slots.
+    //     Candidate Display = Romanization Only (§44) hides `subtitle` (the
+    //     hanji), so homophone predictions (`食/tsia̍h` + `𤆬/tsia̍h`) read as
+    //     duplicates and collapse by rendered `text`. Otherwise, whenever a
+    //     display transform can make distinct identities render alike (POJ,
+    //     khinsiann, Han-Lo in-word joiner, or Syllable Separator), collapse
+    //     by `(text, hanji)` — mirroring `composing::continuous::dedupe_rendered_continuous`
+    //     while keeping distinct homophones, polyphones, and Hàn-Lô lām roman
+    //     twins (`hanji == ""`).
+    let use_tl = config.input_mode == "tl" || config.is_tps_layout();
+    if roman_only_display {
         let mut seen = std::collections::HashSet::with_capacity(shaped.len());
         shaped.retain(|p| seen.insert(p.text.clone()));
+    } else if !use_tl || display_options.is_active() || config.rendered_syllable_joiner().is_some()
+    {
+        let mut seen = std::collections::HashSet::with_capacity(shaped.len());
+        shaped.retain(|p| seen.insert((p.text.clone(), p.hanji.clone())));
     }
 
     // 4. limit truncation. Hanji with Romanization (§42) counts the limit in
@@ -167,16 +188,16 @@ pub(crate) fn filter(
     shaped.truncate(cut);
 
     // 5. Hanji with Romanization (§42): a prediction with romanization becomes a
-    //    Hanji cell then a romanization cell, deduped per script; a Hanji-only
-    //    prediction lists its Hanji cell alone. After the truncation, so the
+    //    Hanji cell then a romanization cell, deduped per script. After the truncation, so the
     //    limit counts predictions, not cells. A Hanji prediction whose
-    //    reading's romanization prediction made the list is a Hanji cell
-    //    only: that prediction is the romanization cell.
+    //    rendered romanization text (`p.text`) already has a romanization-only
+    //    prediction on the list is a Hanji cell only: that prediction is the
+    //    romanization cell (matching `composing/src/requests.rs`).
     if splits {
         let romanized: std::collections::HashSet<String> = shaped
             .iter()
             .filter(|p| is_romanization_only(p))
-            .map(|p| p.tl.clone())
+            .map(|p| p.text.clone())
             .collect();
         shaped = protos::split_single_script_cells(
             shaped,
@@ -184,7 +205,7 @@ pub(crate) fn filter(
             |p| {
                 if p.hanji.is_empty() {
                     &p.text
-                } else if p.subtitle.is_empty() || romanized.contains(&p.tl) {
+                } else if p.subtitle.is_empty() || romanized.contains(&p.text) {
                     ""
                 } else {
                     &p.text
@@ -215,8 +236,10 @@ pub(crate) fn filter(
 /// group the canonical is the unique separator-bearing rendering; every
 /// no-separator row folds into it, and separator-bearing rows that are the
 /// SAME reading (`hōo-guá` vs `hōo--guá`, `-` vs `--`) fold together too
-/// (except when `khinsiann_in_hanji` is enabled and their displayed Hanji
-/// forms differ, such as `轉--去` vs `轉去`).
+/// (except when Hanji is displayed with `khinsiann_in_hanji` or
+/// `han_lo_in_word_joiner` enabled and their displayed Hanji forms differ, such
+/// as `轉--去` vs `轉去` or `啥-mih` vs `啥 mih`; skipped under Romanization Only
+/// off the TPS layout where Hanji is hidden).
 ///
 /// The group is left untouched when:
 ///   - NO row has a separator — a bare toneless single syllable may be a
@@ -226,14 +249,18 @@ pub(crate) fn filter(
 ///     a single-syllable raw-vs-toned duplicate persists until the R2
 ///     write-side fix; never a wrong merge.
 ///   - ≥2 separator-bearing rows are genuinely distinct readings
-///     (`tāng-bīn` vs `tàng-bīn`, or `轉--去` vs `轉去` when
-///     `khinsiann_in_hanji` is enabled) — ambiguous, so nothing folds.
+///     (`tāng-bīn` vs `tàng-bīn`, or distinct rendered Hanji forms when
+///     `khinsiann_in_hanji` or `han_lo_in_word_joiner` is active, such as
+///     `轉--去` vs `轉去` or `啥-mih` vs `啥 mih`) — ambiguous, so nothing folds.
 ///
 /// Grouping key is `phonetics::toneless_reading_key` (separator- AND
 /// tone-insensitive). Survivor insertion order is preserved so the
 /// downstream score sort sees the same equal-score tie order as before
 /// (Android parity).
-fn collapse_reading_variants(rows: Vec<MergedRow>, khinsiann_in_hanji: bool) -> Vec<MergedRow> {
+fn collapse_reading_variants(
+    rows: Vec<MergedRow>,
+    display: phonetics::api::HanjiDisplayOptions<'_>,
+) -> Vec<MergedRow> {
     use std::collections::HashMap;
 
     // group key (hanji, reading-key) -> indices into `rows`.
@@ -249,7 +276,7 @@ fn collapse_reading_variants(rows: Vec<MergedRow>, khinsiann_in_hanji: bool) -> 
         if indices.len() < 2 {
             continue;
         }
-        let Some(canonical) = select_canonical_row(&rows, indices, khinsiann_in_hanji) else {
+        let Some(canonical) = select_canonical_row(&rows, indices, display) else {
             continue;
         };
         for &i in indices {
@@ -280,7 +307,7 @@ fn collapse_reading_variants(rows: Vec<MergedRow>, khinsiann_in_hanji: bool) -> 
 fn select_canonical_row(
     rows: &[MergedRow],
     indices: &[usize],
-    khinsiann_in_hanji: bool,
+    display: phonetics::api::HanjiDisplayOptions<'_>,
 ) -> Option<usize> {
     let mut separator_rows = indices
         .iter()
@@ -290,20 +317,21 @@ fn select_canonical_row(
     // All separator-bearing rows must be the same reading (separators
     // stripped, tones kept). Two distinct multi-syllable readings sharing
     // the toneless key (`tāng-bīn` vs `tàng-bīn`) make the group ambiguous.
-    // When `khinsiann_in_hanji` is on, `--` vs `-` also produces distinct
-    // Hanji outputs (`轉--去` vs `轉去`), so treat differing displayed
-    // Hanji as distinct.
+    // When a Hanji display transform (`khinsiann_in_hanji` or
+    // `han_lo_in_word_joiner`) is active, `--` vs `-` or `-` vs ` ` can also
+    // produce distinct Hanji outputs (`轉--去` vs `轉去`, `啥-mih` vs `啥 mih`),
+    // so treat differing displayed Hanji as distinct.
     let canonical_tl = &rows[canonical].tl;
-    let canonical_hanji = phonetics::api::render_hanji_khinsiann(
-        &rows[canonical].hanji,
-        canonical_tl,
-        khinsiann_in_hanji,
-    );
+    let check_hanji = display.is_active();
+    let canonical_hanji = check_hanji.then(|| {
+        phonetics::api::render_hanji_display(&rows[canonical].hanji, canonical_tl, display)
+    });
     if separator_rows.any(|i| {
         !phonetics::api::roman_reading_eq(&rows[i].tl, canonical_tl)
-            || (khinsiann_in_hanji
-                && phonetics::api::render_hanji_khinsiann(&rows[i].hanji, &rows[i].tl, true)
-                    != canonical_hanji)
+            || canonical_hanji.as_ref().is_some_and(|expected| {
+                phonetics::api::render_hanji_display(&rows[i].hanji, &rows[i].tl, display)
+                    != *expected
+            })
     }) {
         return None;
     }
@@ -1826,5 +1854,249 @@ mod tests {
         assert_eq!(p_dot[0].hanji, "記 ·khí lâi");
         assert_eq!(p_dot[0].display_text, "記--khí-lâi");
         assert_eq!(p_dot[0].tl, "kì--khí-lâi");
+    }
+
+    #[test]
+    fn han_lo_post_shape_dedupe_collapses_custom_and_builtin_in_side_by_side_before_limit() {
+        let state = PersistedState::default();
+        let hyphen_cfg = AppConfig {
+            auto_space_enabled: true,
+            han_lo_auto_space_enabled: true,
+            han_lo_in_word_hyphen_enabled: true,
+            ..config_tl_mode_hanji_first(false)
+        };
+        let now_ms = 1_000_000;
+        let rows = vec![
+            dict_row("啥mih", "siánn-mih", 50),
+            user_row("啥-mih", "siánn-mih", 5, now_ms),
+            dict_row("好", "hó", 10),
+        ];
+        let deduped = filter(&state, rows.clone(), 0, now_ms, 2, &hyphen_cfg)
+            .unwrap()
+            .predictions;
+        let summary: Vec<(&str, &str, &str)> = deduped
+            .iter()
+            .map(|p| (p.hanji.as_str(), p.text.as_str(), p.display_text.as_str()))
+            .collect();
+        assert_eq!(
+            summary,
+            vec![("啥-mih", "siánn-mih", "啥-mih"), ("好", "hó", "好")]
+        );
+
+        let off_cfg = config_tl_mode_hanji_first(false);
+        let kept_separate = filter(&state, rows, 0, now_ms, 10, &off_cfg)
+            .unwrap()
+            .predictions;
+        let separate_keys: Vec<(&str, &str)> = kept_separate
+            .iter()
+            .map(|p| (p.hanji.as_str(), p.display_text.as_str()))
+            .collect();
+        assert!(
+            separate_keys.contains(&("啥-mih", "啥-mih"))
+                && separate_keys.contains(&("啥mih", "啥mih")),
+            "got {separate_keys:?}"
+        );
+
+        // Homographs, homophones, and Hàn-Lô lām roman twins stay distinct.
+        let mixed_cfg = AppConfig {
+            han_lo_mixed: true,
+            ..AppConfig {
+                is_hanji_first: true,
+                ..hyphen_cfg
+            }
+        };
+        let mixed = filter(
+            &state,
+            vec![
+                dict_row("啥mih", "siánn-mih", 50),
+                dict_row("重", "tîng", 40),
+                dict_row("重", "tāng", 30),
+                dict_row("食", "tsia̍h", 20),
+                dict_row("𤆬", "tsia̍h", 10),
+            ],
+            0,
+            now_ms,
+            20,
+            &mixed_cfg,
+        )
+        .unwrap()
+        .predictions;
+        let mixed_keys: Vec<(&str, &str)> = mixed
+            .iter()
+            .map(|p| (p.hanji.as_str(), p.text.as_str()))
+            .collect();
+        for expected in [
+            ("啥-mih", "siánn-mih"),
+            ("", "siánn-mih"),
+            ("重", "tîng"),
+            ("重", "tāng"),
+            ("食", "tsia̍h"),
+            ("𤆬", "tsia̍h"),
+        ] {
+            assert!(
+                mixed_keys.contains(&expected),
+                "missing {expected:?} in {mixed_keys:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn han_lo_in_word_hyphen_guards_collapse_reading_variants_for_hyphen_vs_space() {
+        let state = PersistedState::default();
+        let rows = vec![
+            dict_row("啥mih", "siánn-mih", 50),
+            dict_row("啥mih", "siánn mih", 40),
+        ];
+        let hyphen_cfg = AppConfig {
+            auto_space_enabled: true,
+            han_lo_auto_space_enabled: true,
+            han_lo_in_word_hyphen_enabled: true,
+            ..config_tl_mode_hanji_first(false)
+        };
+        let kept = filter(&state, rows.clone(), 0, 0, 10, &hyphen_cfg)
+            .unwrap()
+            .predictions;
+        let kept_hanji: Vec<&str> = kept.iter().map(|p| p.hanji.as_str()).collect();
+        assert_eq!(kept.len(), 2, "got {kept:?}");
+        assert!(kept_hanji.contains(&"啥-mih") && kept_hanji.contains(&"啥 mih"));
+
+        let space_cfg = AppConfig {
+            han_lo_in_word_hyphen_enabled: false,
+            ..hyphen_cfg
+        };
+        let collapsed = filter(&state, rows, 0, 0, 10, &space_cfg)
+            .unwrap()
+            .predictions;
+        assert_eq!(collapsed.len(), 1, "got {collapsed:?}");
+        assert_eq!(collapsed[0].hanji, "啥 mih");
+    }
+
+    #[test]
+    fn roman_only_display_collapses_han_lo_and_khinsiann_separator_variants() {
+        let state = PersistedState::default();
+        let han_lo_cfg = AppConfig {
+            auto_space_enabled: true,
+            han_lo_auto_space_enabled: true,
+            han_lo_in_word_hyphen_enabled: true,
+            ..config_roman_only_display()
+        };
+        let han_lo = filter(
+            &state,
+            vec![
+                dict_row("啥mih", "siánn-mih", 5),
+                dict_row("啥mih", "siánn mih", 4),
+                dict_row("啥mih", "siannmih", 2),
+            ],
+            0,
+            0,
+            10,
+            &han_lo_cfg,
+        )
+        .unwrap()
+        .predictions;
+        assert_eq!(han_lo.len(), 1, "got {han_lo:?}");
+        assert_eq!(han_lo[0].text, "siánn-mih");
+        assert_eq!(han_lo[0].score, scorer::combined_score(11.0, 0.0));
+
+        let khinsiann_cfg = AppConfig {
+            khinsiann_in_hanji: true,
+            ..config_roman_only_display()
+        };
+        let khinsiann = filter(
+            &state,
+            vec![
+                dict_row("轉去", "tńg--khì", 5),
+                dict_row("轉去", "tńg-khì", 4),
+                dict_row("轉去", "tngkhi", 2),
+            ],
+            0,
+            0,
+            10,
+            &khinsiann_cfg,
+        )
+        .unwrap()
+        .predictions;
+        assert_eq!(khinsiann.len(), 1, "got {khinsiann:?}");
+        assert_eq!(khinsiann[0].score, scorer::combined_score(11.0, 0.0));
+    }
+
+    #[test]
+    fn splits_single_script_keeps_roman_twin_identity_when_stage_3b_collapses_twins() {
+        let state = PersistedState::default();
+        let cfg = AppConfig {
+            candidate_display_mode: CandidateDisplayMode::Combined as i32,
+            han_lo_mixed: true,
+            is_hanji_first: true,
+            syllable_separator: SyllableSeparator::Space as i32,
+            ..config_tl_mode_hanji_first(true)
+        };
+        let preds = filter(
+            &state,
+            vec![dict_row("也是", "ā sī", 9), dict_row("亦是", "ā-sī", 8)],
+            0,
+            0,
+            10,
+            &cfg,
+        )
+        .unwrap()
+        .predictions;
+        let hanji_cells: Vec<&str> = preds
+            .iter()
+            .filter(|p| p.cell_script() == CellScript::Hanji)
+            .map(|p| p.hanji.as_str())
+            .collect();
+        assert_eq!(hanji_cells, vec!["也是", "亦是"], "got {preds:?}");
+
+        let roman_cells: Vec<&EnginePrediction> = preds
+            .iter()
+            .filter(|p| p.cell_script() == CellScript::Roman)
+            .collect();
+        assert_eq!(roman_cells.len(), 1, "got {preds:?}");
+        assert_eq!(roman_cells[0].text, "ā sī");
+        assert_eq!(roman_cells[0].hanji, "");
+        assert_eq!(roman_cells[0].display_text, "ā sī");
+        assert_eq!(roman_cells[0].tl, "ā sī");
+    }
+
+    #[test]
+    fn tps_layout_ignores_stored_roman_only_display_for_khinsiann_and_homophones() {
+        let state = PersistedState::default();
+        let cfg = AppConfig {
+            input_mode: "tps".to_owned(),
+            candidate_display_mode: CandidateDisplayMode::RomanOnly as i32,
+            khinsiann_in_hanji: true,
+            is_hanji_first: true,
+            ..config_tl_mode_hanji_first(true)
+        };
+        let khinsiann = filter(
+            &state,
+            vec![
+                dict_row("轉去", "tńg--khì", 5),
+                dict_row("轉去", "tńg-khì", 4),
+            ],
+            0,
+            0,
+            10,
+            &cfg,
+        )
+        .unwrap()
+        .predictions;
+        let khinsiann_hanji: Vec<&str> = khinsiann.iter().map(|p| p.hanji.as_str()).collect();
+        assert_eq!(khinsiann.len(), 2, "got {khinsiann:?}");
+        assert!(khinsiann_hanji.contains(&"轉--去") && khinsiann_hanji.contains(&"轉去"));
+
+        let homophones = filter(
+            &state,
+            vec![dict_row("食", "tsia̍h", 5), dict_row("𤆬", "tsia̍h", 4)],
+            0,
+            0,
+            10,
+            &cfg,
+        )
+        .unwrap()
+        .predictions;
+        let homophone_hanji: Vec<&str> = homophones.iter().map(|p| p.hanji.as_str()).collect();
+        assert_eq!(homophones.len(), 2, "got {homophones:?}");
+        assert!(homophone_hanji.contains(&"食") && homophone_hanji.contains(&"𤆬"));
     }
 }
