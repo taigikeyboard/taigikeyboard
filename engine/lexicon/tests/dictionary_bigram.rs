@@ -1,4 +1,4 @@
-//! `dictionary.bin` v6 bigram section — `DictionaryReader::bigram_continuations` +
+//! `dictionary.bin` v7 bigram section — `DictionaryReader::bigram_continuations` +
 //! `bigram_pair_count`
 //! lookups by rowid, shared model words, and malformed-section bounds.
 
@@ -105,7 +105,7 @@ fn spellings_of_one_model_word_share_counts() {
 }
 
 #[test]
-fn a_word_without_continuations_takes_no_penalty() {
+fn a_word_without_continuations_keeps_its_own_price() {
     let reader = open("bigram-no-continuation.bin", &fixture());
     assert_eq!(counts(&reader, 2, 1), None, "的 only ever follows");
     assert_eq!(counts(&reader, 6, 1), None, "八 is in no pair");
@@ -130,7 +130,7 @@ fn an_empty_section_answers_none_everywhere() {
     }
 }
 
-/// The shipped artifact carries the `ue5` pair the walker penalty needs
+/// The shipped artifact carries the `ue5` pair the walker bigram needs
 /// (`docs/architecture/bigram-lm-roadmap.md` D6): an unseen `有→鞋` and a
 /// frequent `有→的`.
 #[test]
@@ -154,11 +154,11 @@ fn production_dictionary_bin_carries_the_ue5_pairs() {
             .unwrap_or_else(|| panic!("{hanji}/{tl} not in production dictionary.bin"))
     };
     let (u, e, shoe) = (rowid("有", "ū"), rowid("的", "ê"), rowid("鞋", "ê"));
-    // trace: walker_lm.load_bigrams over word_bigrams.tsv minus taigi_typing —
-    // C(有/u7) = 48 806, N = 3 381, c(有, 的/e5) = 411, c(有, 鞋/e5) = 0.
-    let after_u = |pair| (pair, 48_806, 3_381);
+    // trace: walker_lm.load_bigrams over word_bigrams.tsv.gz minus taigi_typing —
+    // C(有/u7) = 69 295, N = 8 089, c(有, 的/e5) = 521, c(有, 鞋/e5) = 0.
+    let after_u = |pair| (pair, 69_295, 8_089);
     assert_eq!(reader.walker_model().bigram_discount(), 0.75);
-    assert_eq!(counts(&reader, u, e), Some(after_u(411)));
+    assert_eq!(counts(&reader, u, e), Some(after_u(521)));
     assert_eq!(counts(&reader, u, shoe), Some(after_u(0)));
     // 出來 has two spellings (`tshut--lâi` / `tshut-lâi`) and one model word.
     assert_eq!(

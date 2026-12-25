@@ -413,7 +413,7 @@ fn tl_syllable_count(canonical_tl: &str) -> u8 {
 /// every dictionary source and below a manual custom row) and the
 /// `(canonical_tl, hanji, span)` dedupe keeps a dictionary / custom duplicate over
 /// it. `syllable_count` is read off the TL's separators for the walker's
-/// `n_syls` bias.
+/// single-syllable rule.
 pub(super) fn learned_entry_to_candidate(
     entry: &LearnedEntry,
     span: ConsumedSpan,

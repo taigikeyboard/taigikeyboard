@@ -90,7 +90,7 @@ Closed by the maintainer; one line each.
 - Converted-romanization commit on Enter (`suann2ting3` → `suán-tìng`).
 - TL mode (臺羅模式) tone key commits the syllable without a candidate window (MOE Mac IME parity).
 - Mobile predictions after Space.
-- Bigram P7 hanji-only sources, D7 two-word context (P6 walker term shipped 2026-10-30).
+- Bigram D7 two-word context (P6 walker term shipped 2026-10-30; hanji-only sources and homophones in context 2026-12-25, D8).
 - e2e drivers for macOS, Windows, Android, iOS.
 - Invariant-label PR2; naming batch C (persisted names stay frozen).
 - Engine audit 2026-11-23 R8, folding the keys-empty partial-prefix arm of `composing::continuous::assemble` into the Step 4b extension scan: traced 2026-11-24, not adopted. Removing the arm changes output: bare TPS initials list ~58 rows instead of 30 (the TPS single-glyph merge has no keys-non-empty test), custom / learned rows rank as FULL through the empty-keys span-local fetch, and English-mode `t-` loses its list to the trailing-hyphen gate. A clean removal needs three compensating guards for ~10 lines saved.

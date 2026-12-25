@@ -4,21 +4,23 @@ Bigram LM roadmap phase P2 (docs/architecture/bigram-lm-roadmap.md § D1-D2;
 method + numbers: docs/reports/2026-09-28-bigram-corpus-spike.md).
 
 Inputs (none is a build input of `build.sh`; this runs by hand):
-  corpus/taigi-corpus/data/normalized/<source>.jsonl   opt-in submodule
+  corpus/taigi-corpus/data/normalized/<source>.jsonl   opt-in submodule; build its
+                                                        data with its own scripts
   corpus/taigi-typing/articles.js                       `mapped` articles only
   output/dictionary.csv                                 token whitelist (the
                                                         records dictionary.bin carries)
   shared/data/romanized_readings.tsv                    reading → hanji for words
                                                         written in romanization
-Outputs (committed, consumed by the association.bin v2 writer in P3):
-  shared/data/word_bigrams.tsv    prev_hanji prev_tl next_hanji next_tl count <one column per source>
+  shared/data/mandarin_{words,pairs}.tsv                build/mandarin_counts.py
+Outputs (committed, consumed by both binary writers):
+  shared/data/word_bigrams.tsv.gz prev_hanji prev_tl next_hanji next_tl count <one column per source>
   shared/data/word_unigrams.tsv   hanji tl count <one column per source>
 
 A token is a dictionary word: (hanji, tl_num). Per source the text side and
 the romanization side are aligned syllable by syllable; anything that is not
 a dictionary word breaks the pair chain. Counts are raw per source (one
-column per source, `count` = their sum); any per-source weighting is P3's
-decision. Sentence-end punctuation breaks the chain like any other break.
+column per source, `count` = their sum); the readers weigh the sources
+(`associations.SOURCE_WEIGHTS`, `walker_lm.SOURCE_WEIGHTS`). Sentence-end punctuation breaks the chain like any other break.
 
 The corpus is counted twice (E1 P2b, docs/architecture/unified-word-frequency-roadmap.md
 §6). Pass 1 counts only the tokens that are dictionary words as written; an
@@ -26,6 +28,13 @@ out-of-vocabulary word breaks the chain. Pass 2 splits such a word into
 dictionary words — fewest pieces, then the lowest summed walker cost under a
 model frozen from pass 1 — so `DictionaryRecord.frequency` does not steer the
 counts.
+
+Two kinds of source have no romanization and come after pass 2:
+
+- Hanji-only text (`HANJI_SOURCES`) is split into words by the pass 2 counts
+  (`build.hanji_segment`). Text from `HANJI_CUTOFF` on is left out: the typing
+  benchmark (taigi-ime-benchmark) draws its news sentences from there.
+- Mandarin word pairs (`mandarin_pairs.tsv`) are copied into their own column.
 
 Usage (from dictionary/):
   python3 -m build.corpus_bigrams              # all sources
@@ -36,6 +45,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import itertools
 import json
 import logging
 import os
@@ -47,9 +57,21 @@ from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from build.common import BASE_DIR, BIGRAMS_TSV, MERGED_CSV, SHARED_DATA_DIR, UNIGRAMS_TSV
+from build.common import (
+    BASE_DIR,
+    BIGRAMS_TSV,
+    MANDARIN_PAIRS_TSV,
+    MANDARIN_SOURCE,
+    MANDARIN_WORDS_TSV,
+    MERGED_CSV,
+    SHARED_DATA_DIR,
+    UNIGRAMS_TSV,
+    WALKER_ALPHA,
+    write_tsv,
+)
 from build.dictionary_records import load_dictionary_records
-from build.walker_lm import WalkerModel, model_from_counts, model_word
+from build.hanji_segment import HanjiSegmenter, folded
+from build.walker_lm import WalkerModel, model_from_counts, model_word, price_words, weighted_count, word_frequencies
 from common.abbrev import remove_diacritics
 from common.cjk import is_cjk
 from common.logging_utils import setup_logging
@@ -61,8 +83,8 @@ TAIGI_TYPING_ARTICLES = REPO_DIR / "corpus" / "taigi-typing" / "articles.js"
 ROMANIZED_READINGS_TSV = SHARED_DATA_DIR / "romanized_readings.tsv"
 
 Word = tuple[str, str]  # (hanji, tl_num)
-# A pair must be seen this often to be written; P3 applies the per-key top-K.
-MIN_PAIR_COUNT = 2
+# Hanji-only text published from this day on is not counted.
+HANJI_CUTOFF = "2026-07-01"
 # Identical sentences beyond this many per source are boilerplate (news
 # bylines, scripture headers) and are not counted again.
 SENTENCE_CAP = 3
@@ -79,6 +101,9 @@ HYPHENS = re.compile(r"-+")
 # taigi-converter only knows `nn`.
 POJ_NASAL_N = re.compile(r"N(?=[0-9]?(?:$|[-\s]))")
 HORIZONTAL_WHITESPACE = re.compile(r"[ \t　]+")
+READING_PUNCTUATION = re.compile(r"([,!?;:\"“”.、…()]|—+)")
+
+log = logging.getLogger("corpus_bigrams")
 
 
 # --------------------------------------------------------------------- tokens
@@ -240,13 +265,15 @@ def split_sentences(text: str) -> list[str]:
 @dataclass(frozen=True)
 class Lexicon:
     tl_by_word: dict[Word, str]  # display TL (diacritics) per dictionary word
+    frequency_by_word: dict[Word, float]  # `walker_lm.word_frequencies`
     hanji_by_romanized_reading: dict[str, str]  # tl_num → hanji, for words written in romanization
 
 
 def load_lexicon(dictionary_csv: Path = MERGED_CSV, readings_tsv: Path = ROMANIZED_READINGS_TSV) -> Lexicon:
     """The words dictionary.bin carries (same filter as the binary writers), plus the reading table."""
     tl_by_word: dict[Word, str] = {}
-    for record in load_dictionary_records(dictionary_csv):
+    records = load_dictionary_records(dictionary_csv)
+    for record in records:
         if record.hanzi is None or not record.tl_num:
             continue
         tl_by_word.setdefault(model_word(record), record.tl)
@@ -255,7 +282,7 @@ def load_lexicon(dictionary_csv: Path = MERGED_CSV, readings_tsv: Path = ROMANIZ
     unknown = [f"{key}→{hanji}" for key, hanji in readings.items() if (hanji, key) not in tl_by_word]
     if unknown:
         raise ValueError(f"{readings_tsv.name}: not dictionary words: {', '.join(unknown)}")
-    return Lexicon(tl_by_word, readings)
+    return Lexicon(tl_by_word, word_frequencies(records, MANDARIN_WORDS_TSV), readings)
 
 
 def subsegment(hanji: str, syllable_keys: list[str], lexicon: Lexicon, model: WalkerModel) -> list[Word] | None:
@@ -323,21 +350,39 @@ def paired_lines(text: str, romanization: str, origin: str) -> Iterator[tuple[st
     return zip(text_lines, reading_lines, strict=True)
 
 
-def units_jsonl(name: str, system: str, tag: str | None = None) -> Callable[[], Iterator[Unit]]:
+def units_jsonl(
+    name: str, system: str, tag: str | None = None, skip_mismatched: bool = False, space_punctuation: bool = False
+) -> Callable[[], Iterator[Unit]]:
     """Line-aligned `text` / `parallel_poj`, each line split into sentences when
-    both sides agree on the count, else aligned whole."""
+    both sides agree on the count, else aligned whole.
+
+    `skip_mismatched` leaves out a document whose sides differ in line count,
+    for sources typed in by many hands. `space_punctuation` separates the
+    reading's punctuation from its words, for a source that writes `a,b`."""
 
     def units() -> Iterator[Unit]:
+        skipped = 0
         for doc in _jsonl(name):
             if tag and tag not in doc["metadata"]["tags"]:
                 continue
-            for text, reading in paired_lines(doc["text"], doc["metadata"]["parallel_poj"], doc["id"]):
+            try:
+                lines = paired_lines(doc["text"], doc["metadata"]["parallel_poj"], doc["id"])
+            except ValueError:
+                if not skip_mismatched:
+                    raise
+                skipped += 1
+                continue
+            for text, reading in lines:
+                if space_punctuation:
+                    reading = READING_PUNCTUATION.sub(r" \1 ", reading)
                 text_sentences, reading_sentences = split_sentences(text), split_sentences(reading)
                 if len(text_sentences) == len(reading_sentences):
                     for sentence, sentence_reading in zip(text_sentences, reading_sentences, strict=True):
                         yield Unit(sentence, sentence_reading, system)
                 else:
                     yield Unit(text, reading, system)
+        if skipped:
+            log.info("%s: %d documents left out, their sides differ in line count", name, skipped)
 
     return units
 
@@ -417,7 +462,42 @@ SOURCES: dict[str, Callable[[], Iterator[Unit]]] = {
     "kipsupin_2009": units_jsonl("kipsupin_2009", "poj"),
     "nmtl_dadwt": units_jsonl("nmtl_dadwt", "poj"),
     "khinhoan_pojbh": units_jsonl("khinhoan_pojbh", "poj", tag="parallel-status:aligned"),
+    "naer_tggl": units_jsonl("naer_tggl", "tl", skip_mismatched=True, space_punctuation=True),
+    "taigilyrics": units_jsonl("taigilyrics", "tl", skip_mismatched=True),
     "taigi_typing": units_taigi_typing,
+}
+
+
+# A clause this short may be a set phrase that news repeats; a longer one that
+# comes back is the same text published again.
+REPEATABLE_CLAUSE = 8
+
+
+def hanji_clauses(name: str, boilerplate: Iterable[str] = (), repeatable: int = 0) -> Callable[[], Iterator[str]]:
+    """Runs of Hanji published before `HANJI_CUTOFF`; one longer than `repeatable` is given once."""
+
+    def clauses() -> Iterator[str]:
+        seen: set[str] = set()
+        for doc in _jsonl(name):
+            published = doc["metadata"]["publication_date"]
+            if not published or published >= HANJI_CUTOFF:
+                continue
+            text = doc["text"]
+            for phrase in boilerplate:
+                text = text.replace(phrase, "")
+            for clause in "".join(ch if is_cjk(ch) else " " for ch in text).split():
+                if len(clause) < 2 or clause in seen:
+                    continue
+                if len(clause) > repeatable:
+                    seen.add(clause)
+                yield clause
+
+    return clauses
+
+
+HANJI_SOURCES: dict[str, Callable[[], Iterator[str]]] = {
+    "taigitv_news": hanji_clauses("taigitv_news", repeatable=REPEATABLE_CLAUSE),
+    "taigitv_youtube": hanji_clauses("taigitv_youtube", boilerplate=("每日新聞的部分", "台語台新聞")),
 }
 
 
@@ -487,6 +567,16 @@ def convert_readings(readings: list[str], system: str) -> list[str]:
     return numeric_words
 
 
+def count_chain(words: list[Word | None], name: str, counts: Counts) -> None:
+    """Count one clause's words and neighbours; `None` (no dictionary word) breaks the chain."""
+    for word in words:
+        if word is not None:
+            counts.unigrams[word][name] += 1
+    for previous, word in itertools.pairwise(words):
+        if previous is not None and word is not None:
+            counts.bigrams[(previous, word)][name] += 1
+
+
 def count_source(name: str, units: Iterable[Unit], lexicon: Lexicon, counts: Counts, model: WalkerModel | None) -> None:
     stat = counts.stats[name]
     seen: Counter = Counter()
@@ -504,15 +594,8 @@ def count_source(name: str, units: Iterable[Unit], lexicon: Lexicon, counts: Cou
             continue
         stat["aligned"] += 1
         readings = [token.word for token in tokens if token.kind in ("word", "latin", "mixed")]
-        previous: Word | None = None
-        for item in classify(tokens, convert_readings(readings, unit.system), lexicon, stat, model):
-            if item is None:
-                previous = None
-                continue
-            counts.unigrams[item][name] += 1
-            if previous is not None:
-                counts.bigrams[(previous, item)][name] += 1
-            previous = item
+        words = list(classify(tokens, convert_readings(readings, unit.system), lexicon, stat, model))
+        count_chain(words, name, counts)
 
 
 def count_corpus(source_names: Iterable[str], lexicon: Lexicon, model: WalkerModel | None) -> Counts:
@@ -520,6 +603,43 @@ def count_corpus(source_names: Iterable[str], lexicon: Lexicon, model: WalkerMod
     for name in source_names:
         count_source(name, SOURCES[name](), lexicon, counts, model)
     return counts
+
+
+def add_hanji_sources(source_names: Iterable[str], lexicon: Lexicon, counts: Counts) -> None:
+    """Count Hanji-only sources, every one split by the counts the romanized sources gave
+    (`walker_lm.weighted_count`: the held-out source never steers a split)."""
+    prices = price_words(
+        {word: weighted_count(sources) for word, sources in counts.unigrams.items()},
+        lexicon.frequency_by_word,
+        WALKER_ALPHA,
+    )
+    pairs = {pair: weighted_count(sources) for pair, sources in counts.bigrams.items()}
+    segmenter = HanjiSegmenter(lexicon.tl_by_word, prices, {pair: count for pair, count in pairs.items() if count})
+    for name in source_names:
+        stat = counts.stats[name]
+        for clause in HANJI_SOURCES[name]():
+            stat["clauses"] += 1
+            words = segmenter.words(clause)
+            for word in words:
+                stat["tok:oov" if word is None else "tok:in-vocab"] += 1
+            count_chain(words, name, counts)
+
+
+def add_mandarin_pairs(lexicon: Lexicon, counts: Counts, pairs_tsv: Path = MANDARIN_PAIRS_TSV) -> None:
+    """`mandarin_pairs.tsv` → the `mandarin` column. Each hanji there has one reading in the
+    dictionary, so the hanji names the word. The words of a pair count too."""
+    word_by_hanji: dict[str, Word] = {}
+    for word in lexicon.tl_by_word:
+        word_by_hanji.setdefault(folded(word[0]), word)
+    with pairs_tsv.open(encoding="utf-8", newline="") as f:
+        for row in csv.DictReader(f, delimiter="\t"):
+            previous, word = word_by_hanji.get(row["prev"]), word_by_hanji.get(row["next"])
+            if previous is None or word is None:
+                raise ValueError(f"{pairs_tsv.name}: {row['prev']} {row['next']}: not dictionary words; rebuild it")
+            count = int(row["count"])
+            counts.bigrams[(previous, word)][MANDARIN_SOURCE] += count
+            counts.unigrams[previous][MANDARIN_SOURCE] += count
+            counts.unigrams[word][MANDARIN_SOURCE] += count
 
 
 def tiebreak_model(pass_one: Counts, lexicon: Lexicon) -> WalkerModel:
@@ -537,7 +657,8 @@ def write_outputs(
     lexicon: Lexicon,
     bigrams_path: Path = BIGRAMS_TSV,
     unigrams_path: Path = UNIGRAMS_TSV,
-    source_names: Iterable[str] = SOURCES,
+    *,
+    source_names: Iterable[str],
 ) -> tuple[int, int]:
     """Sorted, byte-stable TSVs: total count, then one raw-count column per source."""
     source_columns = sorted(source_names)
@@ -555,7 +676,6 @@ def write_outputs(
             *per_source(sources),
         ]
         for (previous, following), sources in counts.bigrams.items()
-        if sum(sources.values()) >= MIN_PAIR_COUNT
     ]
     bigram_rows.sort(key=lambda row: (row[0], row[1], -row[4], row[2], row[3]))
     unigram_rows = [
@@ -577,20 +697,19 @@ def write_outputs(
 
 
 def _stage_tsv(path: Path, header: list[str], rows: Iterable[list]) -> tuple[Path, Path]:
-    temp_path = path.with_suffix(path.suffix + ".tmp")
-    with temp_path.open("w", encoding="utf-8", newline="\n") as f:
-        f.write("\t".join(header) + "\n")
-        for row in rows:
-            f.write("\t".join(str(cell) for cell in row) + "\n")
+    temp_path = path.with_name(f"tmp.{path.name}")
+    lines = ("\t".join(str(cell) for cell in row) for row in itertools.chain([header], rows))
+    write_tsv(temp_path, lines)
     return temp_path, path
 
 
 # ----------------------------------------------------------------------- main
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--sources", nargs="+", choices=sorted(SOURCES), default=sorted(SOURCES))
+    parser.add_argument("--sources", nargs="+", choices=sorted(SOURCES), default=sorted(SOURCES),
+                        help="romanized sources; a subset is written without the Hanji-only and Mandarin columns")
     args = parser.parse_args(argv)
-    log: logging.Logger = setup_logging("corpus_bigrams")
+    setup_logging("corpus_bigrams")
     lexicon = load_lexicon()
     log.info(
         "Lexicon: %d (hanzi, tl) words, %d romanized readings",
@@ -600,9 +719,14 @@ def main(argv: list[str] | None = None) -> int:
     model = tiebreak_model(count_corpus(args.sources, lexicon, None), lexicon)
     log.info("Pass 1 tie-break model: N=%d V=%d alpha=%r", model.tokens, model.vocabulary, model.alpha)
     counts = count_corpus(args.sources, lexicon, model)
-    for name in args.sources:
+    columns = list(args.sources)
+    if set(args.sources) == set(SOURCES):
+        add_hanji_sources(HANJI_SOURCES, lexicon, counts)
+        add_mandarin_pairs(lexicon, counts)
+        columns += [*HANJI_SOURCES, MANDARIN_SOURCE]
+    for name in sorted(counts.stats):
         log.info("%s: %s", name, dict(sorted(counts.stats[name].items())))
-    bigram_count, unigram_count = write_outputs(counts, lexicon)
+    bigram_count, unigram_count = write_outputs(counts, lexicon, source_names=columns)
     log.info("Wrote %d bigram rows → %s", bigram_count, BIGRAMS_TSV)
     log.info("Wrote %d unigram rows → %s", unigram_count, UNIGRAMS_TSV)
     return 0

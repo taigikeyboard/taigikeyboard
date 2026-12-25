@@ -1,13 +1,16 @@
 //! Walker edge lookups: the single best candidate and the homophone words for
 //! one exact key.
 
-use crate::dictionary_reader::{Filter, WALKER_COST_UNPRICED};
-use ranking::CandidateSortKey;
+use crate::dictionary_reader::{
+    Filter, ITAIGI_BIT, SITBUT_BIT, TAIHOA_BIT, TAIJIT_BIT, WALKER_COST_UNPRICED,
+};
+use ranking::{CandidateSortKey, CONTEXT_RANK_NONE};
 
 use super::candidate::{
     custom_entry_to_candidate, dedupe_by_roman_hanji_span, learned_entry_to_candidate,
 };
 use super::exact::exact_candidates_for_key;
+use super::han_lo::has_hanji;
 use super::tone_pin::TonePin;
 use super::{
     ConsumedSpan, ContinuousFetchCtx, CustomEntry, LearnedEntry, RawCandidate, COVERAGE_KIND_FULL,
@@ -61,25 +64,89 @@ pub fn best_candidate_for_key_with_barriers(
     learned: &[&LearnedEntry],
     ctx: &ContinuousFetchCtx<'_>,
 ) -> Option<EdgeBest> {
+    edge_words_for_key_with_barriers(
+        key,
+        tps_final_only,
+        tone_pin,
+        consumed_span,
+        EdgeUserRows { custom, learned },
+        ctx,
+        false,
+    )
+    .into_iter()
+    .next()
+}
+
+/// The user's own rows under one edge's key and tone pin.
+#[derive(Clone, Copy)]
+pub struct EdgeUserRows<'a> {
+    /// Custom-dictionary rows.
+    pub custom: &'a [&'a CustomEntry],
+    /// Learned phrases (§50).
+    pub learned: &'a [&'a LearnedEntry],
+}
+
+/// The words the sentence walk weighs on one edge: the pick
+/// [`best_candidate_for_key_with_barriers`] documents, then the homophones it
+/// beat, each at its own corpus cost, so the words around the edge decide
+/// between them. The pick stands alone when the user decided the edge — a
+/// custom row under the key, a selected word — since the corpus must not
+/// overrule that. A pick the previous word's context names (§56), or
+/// a romanization the user selected, is written whichever homophone the walk
+/// takes: it settles the word, and the homophones' costs keep the
+/// segmentation where it is without it.
+///
+/// `in_sentence` = false gives the pick alone: for an edge no neighbouring
+/// word can help to choose. The switched-off `SENTENCE_SOURCES` join the
+/// homophones in a sentence, and elsewhere name a word of two or more
+/// syllables, only when nothing switched on spells the edge.
+pub fn edge_words_for_key_with_barriers(
+    key: &str,
+    tps_final_only: &[usize],
+    tone_pin: &TonePin,
+    consumed_span: ConsumedSpan,
+    EdgeUserRows { custom, learned }: EdgeUserRows<'_>,
+    ctx: &ContinuousFetchCtx<'_>,
+    in_sentence: bool,
+) -> Vec<EdgeBest> {
     let filter = Filter::from_enabled_bitmask(ctx.enabled_sources_bitmask);
-    // `span_walker_cost` is the dictionary's own minimum — custom and
-    // learned rows join the pick below but carry no corpus probability.
-    let mut span_walker_cost = WALKER_COST_UNPRICED;
     let mut homophones: Vec<RawCandidate> = Vec::new();
+    let mut wide = filter;
+    // Every dictionary off means none in a sentence either (§57).
+    if !wide.all_enabled && wide.enabled_mask != 0 {
+        wide.enabled_mask |= SENTENCE_SOURCES;
+    }
+    let mut auto_words: Vec<RawCandidate> = Vec::new();
     exact_candidates_for_key(
         key,
         tps_final_only,
         tone_pin,
         consumed_span,
-        &filter,
+        &wide,
         ctx,
         |cand| {
-            span_walker_cost = span_walker_cost.min(cand.walker_cost);
-            homophones.push(cand);
+            if filter.admits_sources(cand.bitmask) {
+                homophones.push(cand);
+            } else {
+                auto_words.push(cand);
+            }
         },
     );
-    // Custom rows, then learned phrases (§50). Both join the SAME pick with no corpus cost ([`WALKER_COST_UNPRICED`]) and
-    // `frequency = 0`: a never-selected custom row leads the never-selected
+    if homophones.is_empty() && custom.is_empty() && learned.is_empty() {
+        homophones = std::mem::take(&mut auto_words);
+        // One syllable alone is a list to choose from, not a word to complete.
+        homophones.retain(|cand| in_sentence || cand.syllable_count > 1);
+    }
+    // The dictionary's own minimum — custom and learned rows join the pick
+    // below but carry no corpus probability.
+    let span_walker_cost = homophones
+        .iter()
+        .map(|cand| cand.walker_cost)
+        .min()
+        .unwrap_or(WALKER_COST_UNPRICED);
+    // Custom rows, then learned phrases (§50). Both join the SAME pick with
+    // no corpus cost ([`WALKER_COST_UNPRICED`]) and `frequency = 0`: a
+    // never-selected custom row leads the never-selected
     // dictionary homophones (`preference_class`), a learned row wins only
     // on the user's `user_frequency` or the previous word's context, and
     // either is the edge when the dictionary has nothing under the key.
@@ -128,10 +195,17 @@ pub fn best_candidate_for_key_with_barriers(
     // only at its syllable count (`tl:tsua` 紙 never becomes `tsu-á`), as
     // the previous word's context does (§56). `span_walker_cost` above is
     // the dictionary's minimum either way.
+    let rivals_of = |rows: &[RawCandidate]| {
+        if in_sentence && custom.is_empty() {
+            rival_homophones(rows, &auto_words, consumed_span.1)
+        } else {
+            Vec::new()
+        }
+    };
     if ctx.roman_twins {
         let hanji_homophones: Vec<RawCandidate> = homophones
             .iter()
-            .filter(|cand| cand.hanji.as_deref().is_some_and(|hanji| !hanji.is_empty()))
+            .filter(|cand| has_hanji(cand))
             .cloned()
             .collect();
         let priced_on = if hanji_homophones.is_empty() {
@@ -139,26 +213,123 @@ pub fn best_candidate_for_key_with_barriers(
         } else {
             hanji_homophones
         };
-        let (hanji_pick, bigram_rowid) =
-            pick_edge_word(priced_on, consumed_span.1, ctx.context.is_empty())?;
+        let rivals = rivals_of(&priced_on);
+        let Some((hanji_pick, bigram_rowid)) =
+            pick_edge_word(priced_on, consumed_span.1, ctx.context.is_empty())
+        else {
+            return Vec::new();
+        };
+        let spoken: Vec<RawCandidate> = homophones
+            .iter()
+            .filter(|cand| !has_hanji(cand))
+            .cloned()
+            .collect();
         super::han_lo::add_roman_twins(&mut homophones, ctx);
         homophones.retain(|cand| cand.syllable_count == hanji_pick.syllable_count);
-        let (candidate, _) = pick_edge_word(homophones, consumed_span.1, ctx.context.is_empty())?;
-        return Some(EdgeBest {
+        let Some((candidate, _)) =
+            pick_edge_word(homophones, consumed_span.1, ctx.context.is_empty())
+        else {
+            return Vec::new();
+        };
+        let pick = EdgeBest {
             candidate,
             span_walker_cost,
             bigram_rowid,
             span_user_weight: hanji_pick.user_weight,
+        };
+        // Each rival is written the way its own reading would be.
+        return with_rivals(pick, rivals, |rival| {
+            let mut written: Vec<RawCandidate> = spoken
+                .iter()
+                .filter(|cand| cand.canonical_tl == rival.canonical_tl)
+                .cloned()
+                .collect();
+            written.push(rival.clone());
+            super::han_lo::add_roman_twins(&mut written, ctx);
+            pick_edge_word(written, consumed_span.1, true).map_or(rival, |(word, _)| word)
         });
     }
-    let (candidate, bigram_rowid) =
-        pick_edge_word(homophones, consumed_span.1, ctx.context.is_empty())?;
-    Some(EdgeBest {
+    let rivals = rivals_of(&homophones);
+    let Some((candidate, bigram_rowid)) =
+        pick_edge_word(homophones, consumed_span.1, ctx.context.is_empty())
+    else {
+        return Vec::new();
+    };
+    let pick = EdgeBest {
         span_user_weight: candidate.user_weight,
         candidate,
         span_walker_cost,
         bigram_rowid,
-    })
+    };
+    with_rivals(pick, rivals, |rival| rival)
+}
+
+/// Dictionaries the sentence walk reads even when the user switched them off
+/// (iTaigi, Taiwan plants, Taihoa, Taijit — `dictionary/common/source_bits.py`).
+/// Their words can complete a sentence; the candidate list keeps to the user's
+/// switches.
+const SENTENCE_SOURCES: u16 = ITAIGI_BIT | SITBUT_BIT | TAIHOA_BIT | TAIJIT_BIT;
+
+/// How many homophones an edge offers the sentence walk. Past eight the gain
+/// on held-out sentences is within noise and every one costs a lookup.
+const EDGE_HOMOPHONES: usize = 8;
+
+/// The dictionary homophones the corpus ranks next to the edge's
+/// context-free winner, best first and without it. Empty when the user's own
+/// selection already settled the edge.
+fn rival_homophones(
+    homophones: &[RawCandidate],
+    auto_words: &[RawCandidate],
+    raw_len: u32,
+) -> Vec<RawCandidate> {
+    let Some(winner) = context_free_winner(homophones, raw_len) else {
+        return Vec::new();
+    };
+    let winner = &homophones[winner];
+    let selected = homophones.iter().any(|cand| cand.user_weight > 0.0);
+    if selected || winner.walker_cost == WALKER_COST_UNPRICED {
+        return Vec::new();
+    }
+    let mut rivals: Vec<&RawCandidate> = homophones
+        .iter()
+        .chain(auto_words)
+        .filter(|cand| {
+            cand.rowid != winner.rowid
+                && cand.walker_cost != WALKER_COST_UNPRICED
+                && cand.space_tone_rank == winner.space_tone_rank
+                && has_hanji(cand)
+        })
+        .collect();
+    rivals.sort_by_cached_key(|cand| {
+        CandidateSortKey::without_context(&cand.rank_facts(), raw_len, cand.rowid)
+    });
+    rivals.truncate(EDGE_HOMOPHONES - 1);
+    rivals.into_iter().cloned().collect()
+}
+
+/// `pick`, then its rivals, each written by `write` — or as the pick, when the
+/// previous word or the user's own selection already named the word.
+fn with_rivals(
+    pick: EdgeBest,
+    rivals: Vec<RawCandidate>,
+    write: impl Fn(RawCandidate) -> RawCandidate,
+) -> Vec<EdgeBest> {
+    let word_is_settled =
+        pick.candidate.user_weight > 0.0 || pick.candidate.context_rank != CONTEXT_RANK_NONE;
+    let rivals: Vec<EdgeBest> = rivals
+        .into_iter()
+        .map(|rival| EdgeBest {
+            span_walker_cost: rival.walker_cost,
+            bigram_rowid: rival.rowid,
+            span_user_weight: rival.user_weight,
+            candidate: if word_is_settled {
+                pick.candidate.clone()
+            } else {
+                write(rival)
+            },
+        })
+        .collect();
+    std::iter::once(pick).chain(rivals).collect()
 }
 
 /// The edge's word among its homophones: the [`CandidateSortKey`] the
@@ -182,14 +353,6 @@ fn pick_edge_word(
     raw_len: u32,
     context_free: bool,
 ) -> Option<(RawCandidate, u32)> {
-    let edge_key = |i: usize, cand: &RawCandidate, with_context: bool| {
-        let facts = cand.rank_facts();
-        if with_context {
-            CandidateSortKey::new(&facts, raw_len, i as u32)
-        } else {
-            CandidateSortKey::without_context(&facts, raw_len, i as u32)
-        }
-    };
     let baseline_index = context_free_winner(&homophones, raw_len)?;
     let syllable_count = homophones[baseline_index].syllable_count;
     let index = if context_free {
@@ -199,7 +362,7 @@ fn pick_edge_word(
             .iter()
             .enumerate()
             .filter(|(_, cand)| cand.syllable_count == syllable_count)
-            .min_by_key(|(i, homophone)| edge_key(*i, homophone, true))
+            .min_by_key(|(i, cand)| CandidateSortKey::new(&cand.rank_facts(), raw_len, *i as u32))
             .map(|(i, _)| i)
             .unwrap_or(baseline_index)
     };
@@ -244,9 +407,7 @@ pub fn homophone_words_for_key(
         |cand| {
             // Hàn-Lô lām: the reading's romanization word, identity
             // `(canonical-TL, canonical-TL)` (`han_lo::add_roman_twins`).
-            let twin = (ctx.roman_twins
-                && cand.hanji.as_deref().is_some_and(|hanji| !hanji.is_empty()))
-            .then(|| cand.canonical_tl.clone());
+            let twin = (ctx.roman_twins && has_hanji(&cand)).then(|| cand.canonical_tl.clone());
             words.push(cand.display_text);
             words.extend(twin);
         },

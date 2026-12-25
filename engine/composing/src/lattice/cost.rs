@@ -27,19 +27,18 @@
 //! ## The model (khiin `segmenter.rs:82-92`, E1 unified word frequency)
 //!
 //! ```text
-//! base       = walker_cost / 1000                      // −ln p of the word, dictionary.bin v6
-//! base       = max(base, −ln p(pick | previous pick))  // D6 walker bigram, penalty-only
+//! base       = walker_cost / 1000                      // −ln p of the word, dictionary.bin
+//! base       = −ln p(word | previous word)             // walker bigram, D8
 //! base       = min(base, user_entry_cost_cap(s))       // multi-syllable selected word only
 //! cost       = base / toneless_len^LETTER_COUNT_BIAS   // longer spelling → cheaper
-//!                   × syllable_count^SYLLABLE_COUNT_BIAS
 //! applied_δ  = syll <= 1 ? user_weight_delta × SINGLE_SYLLABLE_SCALE
 //!                        : user_weight_delta
 //! cost      −= ln(1 + applied_δ)                       // user preference = log-space discount
 //! ```
 //!
 //! `walker_cost` is one corpus probability per `(hanji, TL)` word, built
-//! from the segmented corpus (`dictionary/build/walker_lm.py`, Lidstone
-//! add-α over the dictionary vocabulary, stored as milli-nats), so a
+//! from the segmented corpus (`dictionary/build/walker_lm.py`, stored as
+//! milli-nats), so a
 //! single character and a phrase are priced on the same scale
 //! (`docs/architecture/unified-word-frequency-roadmap.md` §3). Before E1
 //! the edge was priced on `DictionaryRecord.frequency`, which mixes
@@ -55,6 +54,10 @@
 //! (no-dict-hit) edge does NOT take this probability path at all —
 //! RC0 prices it as khiin's per-char `BIG` (`OOV_PER_CHAR_PENALTY *
 //! toneless_len`); see the OOV section below.
+//!
+//! khiin also multiplies by `n_syls^0.2`. That surcharge on longer words was
+//! dropped on 2026-12-25: with homophones chosen in context it split phrases
+//! the corpus knows (`bigram-lm-roadmap.md` D8).
 //!
 //! ## OOV (no-dict-hit) edges — the v3.5.8 RC0 fix
 //!
@@ -98,9 +101,8 @@ use super::EdgeChoice;
 
 // Walker model parameters — engine-only, no platform mirror.
 //
-// The `pub(crate) const` below (`LETTER_COUNT_BIAS`, `SYLLABLE_COUNT_BIAS`,
-// `OOV_PER_CHAR_PENALTY`, `WALKER_SINGLE_SYLLABLE_USER_DELTA_SCALE`,
-// `USER_ENTRY_EFFECTIVE_COUNT`) parameterize `edge_cost` (dictionary branch + OOV pricing branch). All are
+// The `pub(crate) const` below (`LETTER_COUNT_BIAS`, `OOV_PER_CHAR_PENALTY`,
+// `WALKER_SINGLE_SYLLABLE_USER_DELTA_SCALE`, `USER_ENTRY_EFFECTIVE_COUNT`) parameterize `edge_cost` (dictionary branch + OOV pricing branch). All are
 // named, cited constants — not runtime tunables nor magic literals.
 //
 // **Do not consolidate with the Cluster 1 ranking constants** in
@@ -112,7 +114,7 @@ use super::EdgeChoice;
 // `pub(crate)`, engine-only (no platform sees them), and stay with the cost
 // model they parameterize (v3.5.9 A3 reframe).
 
-/// `DictionaryRecord::walker_cost` unit: milli-nats (`dictionary.bin` v6,
+/// `DictionaryRecord::walker_cost` unit: milli-nats (`dictionary.bin`,
 /// `docs/engine/binary-format.md`).
 const MILLI_NATS_PER_NAT: f64 = 1000.0;
 
@@ -124,17 +126,9 @@ const MILLI_NATS_PER_NAT: f64 = 1000.0;
 /// harder to reason about; dogfood can tune later).
 pub(crate) const LETTER_COUNT_BIAS: f64 = 0.2;
 
-/// khiin `SYLLABLE_COUNT_BIAS` (`segmenter.rs:28`, default `0.2`):
-/// `cost × syllable_count^0.2` — a word spanning more syllables pays
-/// slightly more, the khiin counter-bias that keeps `letter` length
-/// preference from over-favouring very long single entries.
-pub(crate) const SYLLABLE_COUNT_BIAS: f64 = 0.2;
-
-/// Compile-time invariant: both khiin length-normalization exponents
-/// must stay positive — a `0.0` exponent collapses `x^bias` to `1.0`
-/// and silently removes the length/syllable normalization that makes
-/// the model penalize over-segmentation.
-const _: () = assert!(LETTER_COUNT_BIAS > 0.0 && SYLLABLE_COUNT_BIAS > 0.0);
+/// Compile-time invariant: the exponent stays positive — `0.0` collapses
+/// `x^bias` to `1.0` and silently removes the preference for longer words.
+const _: () = assert!(LETTER_COUNT_BIAS > 0.0);
 
 /// v3.5.8 RC0 fix — the per-char penalty an **OOV (no-dict-hit)** span
 /// pays. khiin's literal `BIG` (`segmenter.rs:29` `const BIG: f64 =
@@ -181,8 +175,8 @@ pub(crate) const OOV_PER_CHAR_PENALTY: f64 = 1e10;
 
 /// Compile-time invariant: the OOV per-char penalty must dominate any
 /// realistic dict-coverable path sum. A single dict edge's `−ln p`
-/// is at most `u16::MAX` milli-nats ≈ 65.5 (13.2 for an unseen word
-/// today), scaled by the khiin biases to `O(100)`; even a thousand-edge
+/// is at most `u16::MAX` milli-nats ≈ 65.5 (about 20 for the rarest word
+/// today) before the length term; even a thousand-edge
 /// sentence stays `O(1e5)`.
 /// `1e10` per OOV char is `>= 1e5` orders clear of that, so a
 /// dict-coverable buffer can never collapse to an OOV blob (RC0). The
@@ -225,12 +219,12 @@ pub(crate) const WALKER_SINGLE_SYLLABLE_USER_DELTA_SCALE: f64 = 0.0;
 /// kept it — the gold set has no user entries to calibrate it on.
 pub(crate) const USER_ENTRY_EFFECTIVE_COUNT: u32 = 2_000;
 
-/// What the walker bigram (`docs/architecture/bigram-lm-roadmap.md` D6) knows
-/// about an edge's pick after the previous edge's pick: the previous word's
+/// What the walker bigram (`docs/architecture/bigram-lm-roadmap.md` D6, D8)
+/// knows about an edge's word after the previous edge's word: the previous word's
 /// `C` (`total`) and `N` (`distinct`), the pair's count, and the discount `D`.
 /// Absent for the first edge, a previous pick with no recorded continuation,
 /// or a side outside the bigram (OOV, or a custom / learned winner) — the
-/// edge then takes no penalty. A dictionary word in no corpus pair
+/// edge then keeps its own price. A dictionary word in no corpus pair
 /// is present with `pair_count` 0 and pays the full backoff, as in
 /// `walker_lm.py`.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -241,13 +235,12 @@ pub(crate) struct BigramEvidence {
     pub discount: f64,
 }
 
-/// Nats the walker bigram adds to an edge priced at `base` (−ln p_uni):
-/// `max(−ln p(w₂|w₁) − base, 0)`, interpolated absolute discounting
-/// `p(w₂|w₁) = max(c − D, 0)/C + D·N/C · p_uni`. Penalty-only — a seen
-/// collocation never makes a word cheaper than its unigram, so it cannot
-/// split a word the unigram walk keeps whole (the full conditional did:
-/// D6 table). Mirrors `dictionary/build/walker_lm.py::BigramCounts.penalty`.
-pub(crate) fn bigram_penalty(evidence: &BigramEvidence, base: f64) -> f64 {
+/// `−ln p(w₂|w₁)` in nats, interpolated absolute discounting:
+/// `p(w₂|w₁) = max(c − D, 0)/C + D·N/C · p_uni`, `base` = −ln p_uni. A pair
+/// the corpus knows costs less than the word alone, any other pair more, so
+/// neighbours decide between homophones. Mirrors
+/// `dictionary/build/walker_lm.py::BigramCounts.conditional_cost`.
+pub(crate) fn conditional_cost(evidence: &BigramEvidence, base: f64) -> f64 {
     let BigramEvidence {
         total,
         distinct,
@@ -257,10 +250,10 @@ pub(crate) fn bigram_penalty(evidence: &BigramEvidence, base: f64) -> f64 {
     let total = f64::from(total);
     let seen = (f64::from(pair_count) - discount).max(0.0) / total;
     let backoff = discount * f64::from(distinct) / total * (-base).exp();
-    (-(seen + backoff).ln() - base).max(0.0)
+    -(seen + backoff).ln()
 }
 
-/// The cost cap (nats, before the length terms) a multi-syllable edge
+/// The cost cap (nats, before the length term) a multi-syllable edge
 /// whose word the user selected is priced at:
 /// `custom_word_cost + ln((1 + F) / (1 + F·s))`, `F` =
 /// [`USER_ENTRY_EFFECTIVE_COUNT`], `s` = `user_weight_delta /
@@ -268,9 +261,8 @@ pub(crate) fn bigram_penalty(evidence: &BigramEvidence, base: f64) -> f64 {
 /// the pre-E1 frequency floor `F·s` (E1 roadmap D2). One fresh selection
 /// (`s = 1`) is the full custom tier; the cap rises as the selection
 /// decays, so a single stale pick stops overriding the corpus, while
-/// repeated picks (δ saturates at 4) keep it at the tier. At `s = 0` the
-/// cap is `custom_word_cost + ln(1 + F)` ≈ 15.5 nats, above an unseen
-/// word's cost — no lift, finite.
+/// repeated picks (δ saturates at 4) keep it at the tier. A word nobody
+/// selected takes no cap: rare words are priced past it (up to ≈ 19.5 nats).
 fn user_entry_cost_cap(custom_word_cost: u16, user_weight_delta: f64) -> f64 {
     let selection = (user_weight_delta / f64::from(ranking::BOOST_ALPHA)).clamp(0.0, 1.0);
     let count = f64::from(USER_ENTRY_EFFECTIVE_COUNT);
@@ -278,26 +270,34 @@ fn user_entry_cost_cap(custom_word_cost: u16, user_weight_delta: f64) -> f64 {
         + ((1.0 + count) / (1.0 + count * selection)).ln()
 }
 
+/// The most (milli-nats) a multi-syllable word that is the whole input may
+/// cost: [`user_entry_cost_cap`] without a selection, ≈ 15.6 nats. Someone who
+/// types exactly one dictionary word means it more often than its rarity in
+/// running text says, so the rarest words keep winning over a split there.
+/// Inside a sentence they are priced as they are.
+pub(crate) fn whole_input_cost_cap(custom_word_cost: u16) -> u16 {
+    let cap = user_entry_cost_cap(custom_word_cost, 0.0) * MILLI_NATS_PER_NAT;
+    cap.round().min(f64::from(u16::MAX)) as u16
+}
+
 /// Min-cost for one lattice edge (**lower = better**).
 ///
 /// `custom_word_cost` is the effective user count priced by the loaded
 /// dictionary model, supplied once per walk for every user-entry cap. The
 /// edge's own inputs are read from `choice`:
-/// - `walker_cost` — the edge key's lowest `DictionaryRecord::walker_cost`
-///   (milli-nats) across its homophones
-///   (`lexicon::EdgeBest::span_walker_cost`, E1 D3);
+/// - `walker_cost` — milli-nats, `lexicon::EdgeBest::span_walker_cost`: the
+///   key's lowest `DictionaryRecord::walker_cost` for the edge's pick (E1 D3),
+///   the word's own for each homophone offered next to it;
 ///   **unused when `dict_hit == false`**. A corpus
 ///   price, never a ranked `score` (Codex pre-impl S5 Q3: `c.score` must
 ///   not feed the walker cost — that double-counts the record-selection
 ///   signal).
 /// - `user_row` — a custom or learned row sits under the key: the base,
-///   bigram penalty included, is capped at `custom_word_cost`.
+///   bigram included, is capped at `custom_word_cost`.
 /// - `syllable_count` — the dict candidate's syllable count (`>= 1`;
-///   clamped, defends against a leaked `0`); drives the khiin
-///   `n_syls^0.2` bias. For an OOV edge it is **metadata only** (the
-///   synthesized candidate's syllable sum) and does NOT enter the cost
-///   (RC0 — the OOV penalty is char-length-keyed, not syllable-keyed;
-///   Codex pre-impl RC0 Q3).
+///   clamped, defends against a leaked `0`); selects the user-entry rules
+///   below, one syllable or more. For an OOV edge it is **metadata only**
+///   (RC0 — the OOV penalty is char-length-keyed, not syllable-keyed).
 /// - `toneless_len` — the edge's toneless-key char count (khiin's
 ///   `word_len`). Both the dict `÷ word_len^0.2` bias and the OOV
 ///   per-char penalty multiplier (Codex pre-impl S5 Q1 BLOCK; RC0).
@@ -323,8 +323,7 @@ fn user_entry_cost_cap(custom_word_cost: u16, user_weight_delta: f64) -> f64 {
 /// Two khiin mechanisms, de-conflated by RC0 (see
 /// [`OOV_PER_CHAR_PENALTY`]):
 /// - **dict** (`dict_hit`): khiin `segmenter.rs:82-92` —
-///   `cost = base / toneless_len^0.2 × syllable_count^0.2
-///   − ln(1 + applied_delta)`, `base = walker_cost / 1000` (capped for a
+///   `cost = base / toneless_len^0.2 − ln(1 + applied_delta)`, `base = walker_cost / 1000` (capped for a
 ///   selected multi-syllable word). `>= 0` before the discount; the
 ///   `ln(1 + δ) >= 0` subtraction (δ clamped `>= 0`) only ever *lowers*
 ///   cost (Codex pre-impl S5 Q3 — log-space sign).
@@ -336,10 +335,9 @@ fn user_entry_cost_cap(custom_word_cost: u16, user_weight_delta: f64) -> f64 {
 ///   length (RC0) — a **cost property**, not a lexicographic
 ///   `dict_hit` rule (Codex pre-impl S7 Q1 / RC0 Q2).
 ///
-/// `bigram` raises the dict branch's corpus base by [`bigram_penalty`]
-/// before the user-entry cap, the length terms and the user discount, which
-/// apply exactly as without it (D6); `None` leaves the edge's cost as it was
-/// before the walker bigram.
+/// `bigram` replaces the dict branch's corpus base by [`conditional_cost`]
+/// before the user-entry cap, the length term and the user discount, which
+/// apply exactly as without it; `None` keeps the word's own price.
 ///
 /// Always finite.
 pub(crate) fn edge_cost(
@@ -369,10 +367,10 @@ pub(crate) fn edge_cost(
     }
     let mut base = f64::from(walker_cost) / MILLI_NATS_PER_NAT;
     if let Some(evidence) = bigram {
-        base += bigram_penalty(evidence, base);
+        base = conditional_cost(evidence, base);
     }
     // A custom or learned row under the key: the span the user filed or once
-    // composed as one word is priced at most at the custom-word tier, penalty
+    // composed as one word is priced at most at the custom-word tier, bigram
     // included, so it keeps winning the segmentation (#69).
     if user_row {
         base = base.min(f64::from(custom_word_cost) / MILLI_NATS_PER_NAT);
@@ -381,13 +379,12 @@ pub(crate) fn edge_cost(
     // at most at the user-entry tier so its span is not split into
     // cheaper singles. Single-syllable edges keep the S3 damping policy
     // below (no user lift in segmentation).
-    if syllable_count > 1 {
+    if syllable_count > 1 && user_weight_delta > 0.0 {
         base = base.min(user_entry_cost_cap(custom_word_cost, user_weight_delta));
     }
-    // khiin segmenter.rs:90-92 — `cost / word_len^0.2 * n_syls^0.2`.
+    // khiin segmenter.rs:90-91 — `cost / word_len^0.2`.
     let len_bias = (toneless_len.max(1) as f64).powf(LETTER_COUNT_BIAS);
-    let syll_bias = f64::from(syllable_count.max(1)).powf(SYLLABLE_COUNT_BIAS);
-    let cost = base / len_bias * syll_bias;
+    let cost = base / len_bias;
     // S5 (Codex pre-impl Q3): the S3 user preference becomes a
     // log-space cost discount. Syllable-aware — a 1-syllable edge gets
     // only SCALE (=0.0) of the decayed delta so a hot single char
@@ -406,7 +403,7 @@ pub(crate) fn edge_cost(
 #[cfg(test)]
 mod tests {
     use super::{
-        bigram_penalty, BigramEvidence, EdgeChoice, OOV_PER_CHAR_PENALTY,
+        conditional_cost, BigramEvidence, EdgeChoice, OOV_PER_CHAR_PENALTY,
         USER_ENTRY_EFFECTIVE_COUNT, WALKER_SINGLE_SYLLABLE_USER_DELTA_SCALE,
     };
 
@@ -478,10 +475,12 @@ mod tests {
     }
 
     #[test]
-    fn dict_edge_is_its_walker_cost_with_khiin_length_terms() {
-        // trace: 台灣 7.166 / 6^0.2 × 2^0.2 = 7.166 / 1.43097 × 1.14870 = 5.7524
+    fn dict_edge_is_its_walker_cost_with_khiin_length_term() {
+        // trace: 台灣 7.166 / 6^0.2 = 7.166 / 1.43097 = 5.0078
         let cost = ec(TAI_UAN, 2, 6);
-        assert!((cost - 5.7524).abs() < 1e-3, "{cost}");
+        assert!((cost - 5.0078).abs() < 1e-3, "{cost}");
+        // Syllables carry no price of their own.
+        assert_eq!(cost, ec(TAI_UAN, 1, 6));
     }
 
     #[test]
@@ -501,9 +500,9 @@ mod tests {
         // never saw is priced on the dictionary branch at the model's
         // smoothed cost, NEVER the OOV per-char penalty — the OOV branch
         // is gated on `dict_hit`.
-        // trace: 13.181 / 6^0.2 × 2^0.2 = 10.5809
+        // trace: 13.181 / 6^0.2 = 9.2112
         let unseen = ec(UNSEEN, 2, 6);
-        assert!((unseen - 10.5809).abs() < 1e-3, "{unseen}");
+        assert!((unseen - 9.2112).abs() < 1e-3, "{unseen}");
         assert!(unseen < oov(2, 6), "unseen dict {unseen} must be < OOV");
     }
 
@@ -518,7 +517,7 @@ mod tests {
         // `taiuan` → 台灣 (2 syll, len 6) as ONE edge must cost less than
         // the 4 single-char path 乾(len2) 伊(len1) 有(len1) 俺(len2) — the
         // path the broken S2/S3 max-Σ objective produced.
-        // trace: 5.752 vs 9.269 + 4.400 + 4.496 + 9.721 = 27.886
+        // trace: 5.008 vs 9.269 + 4.400 + 4.496 + 9.721 = 27.886
         let phrase = ec(TAI_UAN, 2, 6);
         let four_singles = ec(TA_DRY, 1, 2) + ec(I_HE, 1, 1) + ec(U_HAVE, 1, 1) + ec(AN_I, 1, 2);
         assert!(
@@ -531,7 +530,7 @@ mod tests {
     fn kau3siu7_word_beats_the_character_composition() {
         // E1 motivating bug: before E1, 到 + 受 (character counts) cost
         // 11.1636 < 教授 11.2279. On one corpus scale the word wins.
-        // trace: 教授 9.938 / 6^0.2 × 2^0.2 = 7.978;
+        // trace: 教授 9.938 / 6^0.2 = 6.945;
         //        到 5.636 / 3^0.2 + 受 6.856 / 3^0.2 = 4.524 + 5.504 = 10.028
         let word = ec(KAU_SIU, 2, 6);
         let composition = ec(KAU_ARRIVE, 1, 3) + ec(SIU_RECEIVE, 1, 3);
@@ -540,15 +539,15 @@ mod tests {
 
     #[test]
     fn selected_word_cap_uses_the_injected_model_price() {
-        // No length scaling; a fresh selection reaches the model's custom tier.
+        // A fresh selection reaches the model's custom tier (len 2 → / 2^0.2).
         for custom_cost in [6_000, 9_000] {
             let cost = super::edge_cost(
                 &choice(13_000, 2, 2, f64::from(ranking::BOOST_ALPHA), true),
                 custom_cost,
                 None,
             );
-            let expected =
-                f64::from(custom_cost) / 1000.0 - f64::from(ranking::BOOST_ALPHA).ln_1p();
+            let expected = f64::from(custom_cost) / 1000.0 / 2f64.powf(0.2)
+                - f64::from(ranking::BOOST_ALPHA).ln_1p();
             assert!((cost - expected).abs() < 1e-9);
         }
     }
@@ -557,8 +556,8 @@ mod tests {
     fn custom_two_syllable_beats_the_cheapest_single_char_split() {
         // S6 Codex pre-impl Q1 regression guard #1: a 2-syllable custom
         // entry beats the split into the two cheapest single characters
-        // even at the shortest spelling (len 2, no letter discount).
-        // trace: custom 7.879 / 2^0.2 × 2^0.2 = 7.879 < 的 4.173 + 伊 4.400 = 8.573
+        // even at the shortest spelling (len 2).
+        // trace: custom 7.879 / 2^0.2 = 6.859 < 的 4.173 + 伊 4.400 = 8.573
         let custom = ec(FIXTURE_CUSTOM_WORD_COST, 2, 2);
         let cheapest_split = ec(E_THE, 1, 1) + ec(I_HE, 1, 1);
         assert!(
@@ -566,7 +565,7 @@ mod tests {
             "custom={custom} cheapest_split={cheapest_split}"
         );
         // `taigi`: the custom 台語 beats the real 台 + 語 split.
-        // trace: 7.879 / 5^0.2 × 2^0.2 = 6.560 < 8.561 / 3^0.2 + 10.571 / 2^0.2 = 6.872 + 9.203
+        // trace: 7.879 / 5^0.2 = 5.711 < 8.561 / 3^0.2 + 10.571 / 2^0.2 = 6.872 + 9.203
         let taigi = ec(FIXTURE_CUSTOM_WORD_COST, 2, 5);
         assert!(taigi < ec(TAI, 1, 3) + ec(GI_LANGUAGE, 1, 2));
     }
@@ -605,7 +604,7 @@ mod tests {
     #[test]
     fn two_single_syllable_custom_lose_to_a_real_phrase_path() {
         // 台灣 (2 syll, len 6) as ONE edge must cost less than two atomic
-        // custom edges. trace: 5.752 < 2 × 7.879 / 3^0.2 = 12.650
+        // custom edges. trace: 5.008 < 2 × 7.879 / 3^0.2 = 12.650
         let two_single_custom =
             ec(FIXTURE_CUSTOM_WORD_COST, 1, 3) + ec(FIXTURE_CUSTOM_WORD_COST, 1, 3);
         let real_phrase = ec(TAI_UAN, 2, 6);
@@ -709,19 +708,19 @@ mod tests {
     }
 
     // A split the cold rare phrase loses: two common single characters.
-    // trace: (6.000 + 6.500) / 3^0.2 = 10.0343
+    // trace: (5.800 + 6.000) / 3^0.2 = 9.4724
     fn common_split() -> f64 {
-        ec(6_000, 1, 3) + ec(6_500, 1, 3)
+        ec(5_800, 1, 3) + ec(6_000, 1, 3)
     }
 
     #[test]
     fn selected_rare_phrase_is_capped_to_the_user_entry_tier() {
-        // trace: cold unseen 2-syll phrase 13.181 / 4^0.2 × 2^0.2 = 11.475 > split 10.034
+        // trace: cold unseen 2-syll phrase 13.181 / 4^0.2 = 9.989 > split 9.472
         let split = common_split();
         let cold = ec(UNSEEN, 2, 4);
         assert!(cold > split, "cold rare phrase loses the split");
         // One fresh pick: δ = BOOST_ALPHA → full tier.
-        // trace: 7.879 / 4^0.2 × 2^0.2 − ln(1.1) = 6.859 − 0.095 = 6.764 < 10.034
+        // trace: 7.879 / 4^0.2 − ln(1.1) = 5.971 − 0.095 = 5.876 < 9.472
         let one_fresh = f64::from(ranking::BOOST_ALPHA);
         let selected_once = edge_cost(UNSEEN, 2, 4, one_fresh, true);
         assert!(selected_once < split, "selected={selected_once}");
@@ -742,8 +741,8 @@ mod tests {
         // (~90 days at τ = 30 d) still beats the split, at 0.25% (~180
         // days) the cap is above the unseen cost and the corpus order is
         // back; saturated repeat picks (δ = 4) stay at the full tier.
-        // trace: cap(0.05) = 7.879 + ln(2001 / 101) = 10.865 → 9.459 − ln(1.005) < 10.034
-        //        cap(0.0025) = 7.879 + ln(2001 / 6) = 13.689 > 13.181 → 11.475 − ln(1.00025) > 10.034
+        // trace: cap(0.05) = 7.879 + ln(2001 / 101) = 10.865 → 8.234 − ln(1.005) < 9.472
+        //        cap(0.0025) = 7.879 + ln(2001 / 6) = 13.689 > 13.181 → 9.989 − ln(1.00025) > 9.472
         let split = common_split();
         let alpha = f64::from(ranking::BOOST_ALPHA);
         assert!(edge_cost(UNSEEN, 2, 4, alpha * 0.05, true) < split);
@@ -753,10 +752,17 @@ mod tests {
     }
 
     #[test]
-    fn user_entry_cap_without_selection_lifts_nothing() {
-        // s = 0: cap = 7.879 + ln(2001) = 15.480 nats, above an unseen word.
-        assert!((user_entry_cost_cap(0.0) - 15.4804).abs() < 1e-3);
-        assert!(user_entry_cost_cap(0.0) > f64::from(UNSEEN) / 1000.0);
+    fn a_word_nobody_selected_keeps_its_own_price() {
+        // The cap's limit at s → 0 is 7.879 + ln(2001) = 15.480 nats, below a
+        // rare word's 19.5: without a selection it must not apply.
+        const RARE: u16 = 19_500;
+        assert!(user_entry_cost_cap(0.0) < f64::from(RARE) / 1000.0);
+        assert_eq!(edge_cost(RARE, 2, 4, 0.0, true), ec(RARE, 2, 4));
+        // The whole input takes that limit as its price instead.
+        assert_eq!(
+            super::whole_input_cost_cap(FIXTURE_CUSTOM_WORD_COST),
+            15_480
+        );
     }
 
     #[test]
@@ -808,52 +814,44 @@ mod tests {
     }
 
     #[test]
-    fn bigram_penalty_matches_the_reference_formula() {
-        // trace (walker_lm.py `BigramCounts.penalty`, D = 0.75):
-        // unseen pair: −ln(0.75·10/100 · e^−5) − 5 = ln(100 / 7.5) = 2.5903;
-        // 有→的 (production C 48 740, N 3 370, c 411; 的 base 4.173):
-        // −ln(410.25/48 740 + 0.75·3 370/48 740 · e^−4.173) = 4.6868 → 0.5138;
-        // 去→去 (C 14 233, N 1 432, c 27; 去 base 5.461) → 6.1354 → 0.6744.
+    fn conditional_cost_matches_the_reference_formula() {
+        // trace (walker_lm.py `BigramCounts.conditional_cost`, D = 0.75):
+        // unseen pair: −ln(0.75·10/100 · e^−5) = 5 + ln(100 / 7.5) = 7.5903;
+        // 有→的 (C 48 740, N 3 370, c 411; 的 base 4.173):
+        // −ln(410.25/48 740 + 0.75·3 370/48 740 · e^−4.173) = 4.6868;
+        // a pair that makes up half of C: −ln(49.25/100 + 0.075 · e^−5) = 0.7072.
         for (evidence, base, expected) in [
-            (evidence(100, 10, 0), 5.0, 2.590_267),
-            (evidence(48_740, 3_370, 411), 4.173, 0.513_812),
-            (evidence(14_233, 1_432, 27), 5.461, 0.674_357),
+            (evidence(100, 10, 0), 5.0, 7.590_267),
+            (evidence(48_740, 3_370, 411), 4.173, 4.686_812),
+            (evidence(100, 10, 50), 5.0, 0.707_235),
         ] {
-            let penalty = bigram_penalty(&evidence, base);
-            assert!(
-                (penalty - expected).abs() < 1e-5,
-                "{evidence:?} → {penalty}"
-            );
+            let cost = conditional_cost(&evidence, base);
+            assert!((cost - expected).abs() < 1e-5, "{evidence:?} → {cost}");
         }
     }
 
     #[test]
-    fn bigram_penalty_never_lowers_a_cost() {
-        // trace: c 50 of C 100 → −ln(0.4925 + ε) = 0.707 < base 5 → 0 (penalty-only).
-        assert_eq!(bigram_penalty(&evidence(100, 10, 50), 5.0), 0.0);
+    fn conditional_cost_is_finite_and_never_negative() {
         for base in [0.0, 1.0, 13.181, 65.535] {
             for (total, distinct, pair) in [(1, 1, 1), (1, 1, 0), (u32::MAX, u32::MAX, 0)] {
-                let penalty = bigram_penalty(&evidence(total, distinct, pair), base);
-                assert!(
-                    penalty >= 0.0 && penalty.is_finite(),
-                    "base {base} → {penalty}"
-                );
+                let cost = conditional_cost(&evidence(total, distinct, pair), base);
+                assert!(cost >= 0.0 && cost.is_finite(), "base {base} → {cost}");
             }
         }
     }
 
     #[test]
-    fn bigram_raises_the_dict_base_before_the_length_terms_and_cap() {
+    fn bigram_replaces_the_dict_base_before_the_length_term_and_cap() {
         let unseen = evidence(100, 10, 0);
         let priced = |c: &EdgeChoice, bigram| super::edge_cost(c, FIXTURE_CUSTOM_WORD_COST, bigram);
-        // trace: (5.0 + 2.5903) / 3^0.2 × 1^0.2 = 7.5903 / 1.24573 = 6.0931.
+        // trace: 7.5903 / 3^0.2 = 7.5903 / 1.24573 = 6.0931.
         let single = choice(5_000, 1, 3, 0.0, true);
         assert!((priced(&single, Some(&unseen)) - 7.590_267 / 3f64.powf(0.2)).abs() < 1e-5);
         assert_eq!(priced(&single, None), ec(5_000, 1, 3));
-        // A fresh selection's cap still bounds a penalised multi-syllable word.
+        // A fresh selection's cap still bounds an unlikely multi-syllable word.
         let selected = choice(13_000, 2, 2, f64::from(ranking::BOOST_ALPHA), true);
         assert_eq!(priced(&selected, Some(&unseen)), priced(&selected, None));
-        // A user row under the key caps the penalised base at the custom tier.
+        // A user row under the key caps an unlikely base at the custom tier.
         // trace: 7.0 + 2.5903 = 9.590 → 7.879; 5.0 + 2.5903 = 7.590 stays.
         let user_row = |walker_cost| EdgeChoice {
             user_row: true,

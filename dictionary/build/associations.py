@@ -27,6 +27,7 @@ from pathlib import Path
 import pandas as pd
 
 from build.dictionary_records import load_dictionary_records
+from build.common import MANDARIN_SOURCE, read_tsv
 from common.cjk import is_cjk
 from common.source_bits import ASSOC_SOURCE_COLUMNS
 from common.variants import VARIANTS_CSV, read_variant_rows
@@ -42,10 +43,12 @@ MAX_NEXT_WORD_LEN = 3    # phrase associations cap next_word at 3 chars
 WORD_KEY_SEPARATOR = "\x01"
 WORD_TOP_K = 30
 WORD_MIN_COUNT = 2
-# Per-source multipliers over the raw `word_bigrams.tsv` columns (USER
+# Per-source multipliers over the raw `word_bigrams.tsv.gz` columns (USER
 # 2026-09-28): Bible phrasing dominated some keys (`$→耶穌`), everything else
 # counts once.
-SOURCE_WEIGHTS = {"taigi_bible_nt": 0.5}
+# Lyrics repeat their lines. Mandarin pairs only help the sentence walk choose
+# between homophones; they are never suggested as a next word.
+SOURCE_WEIGHTS = {"taigi_bible_nt": 0.5, "taigilyrics": 0.25, MANDARIN_SOURCE: 0.0}
 # `variants.csv` has no 個/个 row (6676637c: the classifier is deliberately not
 # marked a 的 variant); the corpus writes the POJ-era 個 for 22k pairs.
 EXTRA_VARIANT_FOLDS = {("個", "ê"): "个"}
@@ -246,7 +249,7 @@ def compute_word_associations(
     dictionary_csv: Path,
     variants_csv: Path = VARIANTS_CSV,
 ) -> dict[str, list[AssociationEntry]]:
-    """`word_bigrams.tsv` → {word key: [entries, count DESC, top-K]}.
+    """`word_bigrams.tsv.gz` → {word key: [entries, count DESC, top-K]}.
 
     Both words of a pair are folded to their recommended hanji so variant
     spellings merge; the next word must be a dictionary `(hanzi, tl)` row
@@ -283,7 +286,7 @@ def compute_word_associations(
 
     accum: dict[tuple[str, tuple[str, str]], int] = defaultdict(int)
     dropped = 0
-    with bigrams_tsv.open(encoding="utf-8", newline="") as f:
+    with read_tsv(bigrams_tsv) as f:
         reader = csv.DictReader(f, delimiter="\t")
         source_columns = [col for col in reader.fieldnames if col not in
                           ("prev_hanji", "prev_tl", "next_hanji", "next_tl", "count")]

@@ -5,15 +5,21 @@ One unigram model over the segmented corpus counts in
 `shared/data/word_unigrams.tsv`, with the `taigi_typing` column held out (it
 feeds the walker gold set's calib / final splits):
 
-    p(w)           = (c(w) + α) / (N + α·V)          Lidstone add-α
+    p(w)           = (max(c(w) − α, 0) + α·S · f(w)/Σf) / N
     walker_cost(w) = round_half_even(−ln p(w) × 1000)  milli-nats, u16
 
 - A model word is `(hanzi, tl_num.lower())`, the token `corpus_bigrams`
   counts. The counter cannot tell `tshut-lâi` from `tshut--lâi`, so records
   sharing that key share one count and one cost.
-- V = distinct model words over the records; N = Σ counts.
-- A word with no count takes the same smoothed value — there is no fallback
-  to `DictionaryRecord.frequency`, which keeps feeding the candidate-list sort.
+- N = Σ counts; S = model words with a count; V = distinct model words over the
+  records. α is taken off every counted word, and what that frees is shared out
+  over all words in proportion to `f`.
+- `f(w)` = the largest of 1, `DictionaryRecord.frequency` and the word's count
+  per ten million words of Mandarin (`mandarin_words.tsv`), so among words the
+  corpus never saw the more usual one is cheaper.
+- `WalkerModel` is the same corpus with a flat add-α, `(c + α) / (N + α·V)`: N, V
+  and α go into the binary's header, where the engine prices a user's own words
+  from them, and `corpus_bigrams` breaks ties with it.
 
 `create_dictionary_bin` calls `record_costs` and writes the result into the
 v4 `walker_cost` field; the engine prices on it from P3 on. `corpus_bigrams`
@@ -25,17 +31,32 @@ from __future__ import annotations
 import csv
 import math
 from collections import defaultdict
-from collections.abc import Iterator, Mapping
+from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass
 from functools import cached_property
 from pathlib import Path
 
-from build.common import BIGRAMS_TSV, UNIGRAMS_TSV, WALKER_ALPHA, WALKER_BIGRAM_DISCOUNT
+from build.common import (
+    BIGRAMS_TSV,
+    MANDARIN_WORDS_TSV,
+    UNIGRAMS_TSV,
+    WALKER_ALPHA,
+    WALKER_BIGRAM_DISCOUNT,
+    WALKER_MANDARIN_SCALE,
+    WALKER_SOURCE_WEIGHTS,
+    read_tsv,
+)
 from build.dictionary_records import DictionaryRecord
 
 ALPHA = WALKER_ALPHA  # `build.common`: build_id hashes it
 # Typing-practice articles: the gold set's calib / final excerpts.
 HELD_OUT_SOURCE = "taigi_typing"
+# A lyric repeats its lines, so its raw counts say more about one song than
+# about the language. Sources not named count once.
+SOURCE_WEIGHTS = WALKER_SOURCE_WEIGHTS  # `build.common`: build_id hashes it
+# Mandarin counts are per million words, `DictionaryRecord.frequency` is not:
+# ten times the rate puts a word both know at about the same size.
+MANDARIN_FREQUENCY_SCALE = WALKER_MANDARIN_SCALE  # `build.common`: build_id hashes it
 MILLI_NATS = 1000
 MAX_WALKER_COST = 0xFFFF
 HANZI_LESS_UNSEEN_MULTIPLE = 4
@@ -77,7 +98,16 @@ class WalkerModel:
         """A word with no hanzi spelling is never counted (the corpus keys on hanzi), and the
         walker discounts long spellings, so an unseen price would let one edge outbid common
         words. Spelling-penalty style: it takes a path only when no reading covers the span."""
-        return HANZI_LESS_UNSEEN_MULTIPLE * self.unseen_cost
+        return min(HANZI_LESS_UNSEEN_MULTIPLE * self.unseen_cost, MAX_WALKER_COST - 1)  # 0xFFFF = unpriced
+
+
+def weighted_count(sources: Mapping[str, int]) -> int:
+    """Σ of the per-source counts, each weighted and rounded; `HELD_OUT_SOURCE` left out."""
+    return sum(
+        int(count * SOURCE_WEIGHTS.get(source, 1.0) + 0.5)
+        for source, count in sources.items()
+        if source != HELD_OUT_SOURCE
+    )
 
 
 def model_from_counts(
@@ -88,14 +118,14 @@ def model_from_counts(
     """Model over per-source counts, the `HELD_OUT_SOURCE` column left out."""
     if not (math.isfinite(alpha) and alpha > 0):
         raise ValueError(f"alpha must be finite and positive, got {alpha}")
-    counts = {word: sum(sources.values()) - sources.get(HELD_OUT_SOURCE, 0) for word, sources in per_source.items()}
+    counts = {word: weighted_count(sources) for word, sources in per_source.items()}
     return WalkerModel(counts, sum(counts.values()), vocabulary, alpha)
 
 
 def _source_count_rows(tsv: Path, fixed: tuple[str, ...]) -> Iterator[tuple[int, dict[str, str], dict[str, int]]]:
     """(line, row, per-source counts) of a `corpus_bigrams` count TSV; fails on a missing
     `HELD_OUT_SOURCE` column or a `count` that is not the sum of the source columns."""
-    with tsv.open(encoding="utf-8", newline="") as f:
+    with read_tsv(tsv) as f:
         reader = csv.DictReader(f, delimiter="\t")
         sources = [c for c in reader.fieldnames or [] if c not in fixed]
         if HELD_OUT_SOURCE not in sources:
@@ -128,8 +158,8 @@ def load_model(
 
 @dataclass(frozen=True)
 class BigramCounts:
-    """Cross-word pair counts per previous model word, `HELD_OUT_SOURCE` left out — the walker's
-    penalty-only bigram (`docs/architecture/bigram-lm-roadmap.md` D6).
+    """Cross-word pair counts per previous model word (`weighted_count`) — the walker's bigram
+    (`docs/architecture/bigram-lm-roadmap.md` D6).
 
     p(w₂|w₁) = max(c(w₁,w₂) − D, 0) / C(w₁) + D·N(w₁)/C(w₁) · p_uni(w₂), interpolated absolute
     discounting; C = Σ continuation counts, N = distinct continuations.
@@ -153,10 +183,6 @@ class BigramCounts:
         backoff = self.discount * len(followers) / total * math.exp(-unigram_cost)
         return -math.log(seen + backoff)
 
-    def penalty(self, previous: ModelWord, word: ModelWord, unigram_cost: float) -> float:
-        """Nats added to an edge priced at `unigram_cost`: only ever raises it (D6 penalty-only)."""
-        return max(self.conditional_cost(previous, word, unigram_cost) - unigram_cost, 0.0)
-
 
 def load_bigrams(
     records: list[DictionaryRecord],
@@ -173,15 +199,55 @@ def load_bigrams(
         word = word_by_row.get((row["next_hanji"], row["next_tl"]))
         if previous is None or word is None:
             raise ValueError(f"{bigrams_tsv.name}:{line}: a word of the pair is not a dictionary record")
-        count = sum(row_counts.values()) - row_counts[HELD_OUT_SOURCE]
+        count = weighted_count(row_counts)
         if count > 0:
             followers[previous][word] = followers[previous].get(word, 0) + count
     return BigramCounts(dict(followers), discount)
 
 
-def record_costs(records: list[DictionaryRecord], model: WalkerModel) -> list[int]:
+def word_frequencies(
+    records: list[DictionaryRecord], mandarin_tsv: Path = MANDARIN_WORDS_TSV
+) -> dict[ModelWord, float]:
+    """`f(w)` per model word with a hanzi spelling."""
+    with mandarin_tsv.open(encoding="utf-8", newline="") as f:
+        mandarin = {row["hanji"]: float(row["per_million"]) for row in csv.DictReader(f, delimiter="\t")}
+    frequencies: dict[ModelWord, float] = {}
+    for record in records:
+        if record.hanzi:
+            word = model_word(record)
+            frequencies[word] = max(
+                frequencies.get(word, 1.0),
+                record.frequency or 0,
+                mandarin.get(record.hanzi, 0.0) * MANDARIN_FREQUENCY_SCALE,
+            )
+    return frequencies
+
+
+def price_words(
+    counts: Mapping[ModelWord, int], frequencies: Mapping[ModelWord, float], alpha: float
+) -> Callable[[ModelWord], float]:
+    """`−ln p(w)` in nats (module header) for the words of `frequencies`."""
+    tokens = sum(counts.values())
+    if tokens == 0:
+        raise ValueError("no corpus counts: the walker model needs at least one")
+    counted = sum(1 for count in counts.values() if count > 0)
+    shared = alpha * counted / sum(frequencies.values())
+
+    def cost(word: ModelWord) -> float:
+        return -math.log((max(counts.get(word, 0) - alpha, 0.0) + shared * frequencies[word]) / tokens)
+
+    return cost
+
+
+def record_costs(
+    records: list[DictionaryRecord], model: WalkerModel, mandarin_tsv: Path = MANDARIN_WORDS_TSV
+) -> list[int]:
     """`walker_cost` per record, in rowid order."""
-    return [model.cost(model_word(r)) if r.hanzi else model.hanzi_less_cost for r in records]
+    cost = price_words(model.counts, word_frequencies(records, mandarin_tsv), model.alpha)
+    costs = [round(cost(model_word(r)) * MILLI_NATS) if r.hanzi else model.hanzi_less_cost for r in records]
+    if max(costs) > MAX_WALKER_COST:
+        raise ValueError(f"walker cost {max(costs)} exceeds u16")
+    return costs
 
 
 def stats_text(records: list[DictionaryRecord], model: WalkerModel, costs: list[int]) -> str:

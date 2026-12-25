@@ -80,7 +80,10 @@ pub use abbrev::{
     fetch_abbrev_candidates, AbbrevLeadingBoundary, AbbrevQuery, AbbrevSegment, AbbrevSegments,
 };
 pub use compound::{compound_hanji_exists, find_dictionary_reading, reading_is_dictionary_word};
-pub use edge::{best_candidate_for_key_with_barriers, homophone_words_for_key, EdgeBest};
+pub use edge::{
+    best_candidate_for_key_with_barriers, edge_words_for_key_with_barriers,
+    homophone_words_for_key, EdgeBest, EdgeUserRows,
+};
 pub use exact::fetch_candidates_for_keys_with_barriers;
 pub use partial_prefix::{
     fetch_partial_prefix_candidates, fetch_partial_prefix_candidates_unbounded,

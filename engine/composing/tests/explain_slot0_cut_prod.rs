@@ -96,7 +96,8 @@ fn trailing_hyphen_shows_no_cut() {
         return;
     }
     // trace: the pending `-` keeps the shadow short of raw → `synth_consumed_span`
-    // suppresses the synth; the list leads with the span-local 大 `tāi`.
+    // suppresses the synth; the list leads with the span-local 台 `tâi`
+    // (word_unigrams: 台/tâi 3,256 > 大/tāi 1,751).
     // Before R3 the view showed `walker ["tāi"]` / `walker ["tāi", "ba̍k"]`.
     for raw in ["tai-", "tai-bak-"] {
         let got = explained(raw, "tl");
@@ -107,7 +108,7 @@ fn trailing_hyphen_shows_no_cut() {
         );
         assert_eq!(
             got.first,
-            Some((Some("大".to_owned()), "tāi".to_owned())),
+            Some((Some("台".to_owned()), "tâi".to_owned())),
             "{raw}: {got:?}"
         );
     }
@@ -131,10 +132,12 @@ fn listed_synths_keep_their_cut() {
     // trace: TPS has no §34 literal, so #1030 leaves its one-syllable synth.
     let tps = phonetics::api::tl_numeric_to_tps("huh4", false);
     assert_cut_leads(&tps, &explained(&tps, "tps"), "syllables", &[tps.as_str()]);
+    // trace: 台灣 is followed by neither 台/tâi nor (often) 大/tāi, so the
+    // commoner word leads.
     assert_cut_leads(
         "taiuantai",
         &explained("taiuantai", "tl"),
         "walker",
-        &["tâi-uân", "tāi"],
+        &["tâi-uân", "tâi"],
     );
 }

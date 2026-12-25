@@ -541,7 +541,12 @@ class Simulator:
                 state = pick if context else None
                 for previous, (previous_cost, _, _, previous_pick) in best[start].items():
                     edge = base if context is None or previous_pick is None else context(previous_pick, pick, base)
-                    cost = previous_cost + edge / len(pick.tl_notone) ** 0.2 * pick.syllable_count**0.2
+                    length_term = len(pick.tl_notone) ** 0.2
+                    # The engine dropped the syllable term with the full conditional (bigram-lm-roadmap.md D8);
+                    # the frozen pre-P3 baseline keeps it.
+                    if model == "pre-p3":
+                        length_term /= pick.syllable_count**0.2
+                    cost = previous_cost + edge / length_term
                     current = best[end].get(state)
                     if current is None or cost < current[0]:
                         best[end][state] = (cost, start, previous, pick)
@@ -693,28 +698,25 @@ def exposure(args: argparse.Namespace) -> int:
 
 
 def bigram(args: argparse.Namespace) -> int:
-    """Unigram walker vs the D6 walker bigram (penalty-only, and the rejected full conditional):
+    """Unigram walker vs the walker bigram on one word per edge (the engine also weighs the edge's homophones):
     gold accuracy and whole-key exposure. Fully toned input only: the reported toneless splits
     (`ue5`, `khikhi`) are engine regressions (P6.3), not simulator cases."""
     dictionary = Dictionary()
     simulator = Simulator(dictionary, read_edge_picks())
     bigrams = load_bigrams(dictionary.records, discount=args.discount)
 
-    def penalty(previous: Row, pick: Row, base: float) -> float:
-        return base + bigrams.penalty(previous.model_word, pick.model_word, base)
-
-    def full(previous: Row, pick: Row, base: float) -> float:
+    def conditional(previous: Row, pick: Row, base: float) -> float:
         return bigrams.conditional_cost(previous.model_word, pick.model_word, base)
 
     walks: dict[str, Walk] = {
         name: lambda s, context=context: simulator.best_path(s, "a2", WALKER_ALPHA, context)
-        for name, context in (("unigram", None), ("penalty", penalty), ("full", full))
+        for name, context in (("unigram", None), ("bigram", conditional))
     }
     walked = walk_gold([r for r in resolve_all(dictionary)[0] if r.item.split in args.splits], walks)
     print(f"D={args.discount}")
     print_strata(walked, list(walks))
-    changes = slot0_changes(walked, "unigram", "penalty")
-    print(f"\n{len(changes)} items whose slot 0 changes (unigram → penalty; final split never listed):")
+    changes = slot0_changes(walked, "unigram", "bigram")
+    print(f"\n{len(changes)} items whose slot 0 changes (unigram → bigram; final split never listed):")
     print("\n".join(changes))
 
     keys = exposure_keys(dictionary)
@@ -725,15 +727,15 @@ def bigram(args: argparse.Namespace) -> int:
         keeps_word = {name: path is not None and len(path) == 1 for name, path in paths.items()}
         for name, kept in keeps_word.items():
             losers[name] += not kept
-        if keeps_word["unigram"] != keeps_word["penalty"]:
-            direction = "split→word" if keeps_word["penalty"] else "word→split"
-            flips[direction].append(f"{key}\t{path_text(paths['unigram'])}\t{path_text(paths['penalty'])}")
+        if keeps_word["unigram"] != keeps_word["bigram"]:
+            direction = "split→word" if keeps_word["bigram"] else "word→split"
+            flips[direction].append(f"{key}\t{path_text(paths['unigram'])}\t{path_text(paths['bigram'])}")
     print(f"\nkeys: {len(keys)}")
     for name, lost in losers.items():
         print(f"{name}: whole-key word loses slot 0 on {lost} keys")
     for direction in ("word→split", "split→word"):
         rows = flips[direction]
-        print(f"\n{direction} (unigram → penalty): {len(rows)}")
+        print(f"\n{direction} (unigram → bigram): {len(rows)}")
         random.Random(SEED).shuffle(rows)
         print("\n".join(rows[: args.sample]))
     return 0

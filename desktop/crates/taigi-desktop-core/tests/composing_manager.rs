@@ -311,7 +311,7 @@ fn tps_key_reports_what_the_engine_did_with_it() {
     assert_eq!(rig.manager.tps_key("ㄚ", &mut rig.recorder), taken);
     assert_eq!(rig.manager.tps_key(" ", &mut rig.recorder), taken);
     assert_eq!(rig.manager.raw_input(), "ㄍㄚ ");
-    // trace, read by running (production dictionaries): `ㄍㄚ ` → 家.
+    // trace (production dictionaries): `ㄍㄚ ` = ka, tone 1; 家 is counted more often than 加.
     assert_eq!(rig.manager.display_text(), "家");
     let effects_before = rig.recorder.effects.len();
     assert_eq!(
