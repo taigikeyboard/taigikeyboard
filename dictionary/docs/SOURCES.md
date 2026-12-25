@@ -22,7 +22,7 @@ current-at-release values when cutting a dictionary refresh.
   (08:00 Taiwan time), with HTTPS certificate verification. The downstream
   `taigikeyboard/kautian-mirror` checks this repository's main at 09:00 Taiwan
   time, leaving one hour for the upstream rebuild and verification. The
-  maintainer opens and merges each data PR; the site picks up merged data on a
+  maintainer merges each data PR; the site picks up merged data on a
   later scheduled run.
   GitHub scheduled runs can be delayed; the two schedules are not a strict
   completion dependency. The standard-library tool `tools/kautian_watch.py`
@@ -81,8 +81,8 @@ current-at-release values when cutting a dictionary refresh.
 ### taigitv — 公視台語新詞辭庫
 - **Publisher**: 公共電視文化事業基金會 / 公視台語台 (PTS Taigi)
 - **Origin URL**: <https://www.taigitv.org.tw/taigi-words>
-- **Format**: JSON (scraped; filename encodes capture timestamp)
-- **Captured**: `data/raw/scrape-20260319T144906Z.json` → 2026-03-19 14:49 UTC
+- **Format**: JSON (scraped)
+- **Captured**: `data/raw/taigitv.json` → 2026-03-19 14:49 UTC
 - **Licence**: **CC BY 4.0** — verified 2026-09-05 against the publisher (公視台語台 台語新詞辭庫, <https://www.taigitv.org.tw/taigi-words>).
 - **Notes**: Supplement dictionary for neologisms; ~2.1k rows.
 - **Update watch**: `.github/workflows/taigitv-watch.yml` reads the whole list
@@ -94,10 +94,14 @@ current-at-release values when cutting a dictionary refresh.
   a change to over half the words, fails the run instead of being reported.
   Each report compares with the committed capture, so it repeats earlier changes
   until the next refresh, and it replaces the issue body: write notes as comments.
-  Nothing is refreshed automatically. To refresh: download the `taigitv-diff`
-  artifact of the latest run (kept 90 days), replace the file in `data/raw/` with
-  its `scrape-*.json`, update `input_path` in `config.yaml` and **Captured**
-  above, run `make dict`, and close the issue with the PR.
+  A separate job then takes the new capture, runs `make dict` and pushes an
+  `automation/taigitv-*` branch, whose PR the kautian App opens. Merging it closes
+  the issue. The branch, App and pending-PR rules are those of the kautian watch
+  (`tools/dictionary_refresh.sh`). The PR's own checks validate it: Python always,
+  Engine when an artifact changed. A change to a word over four syllables, which
+  cleanup drops, updates only the capture. A kautian PR and a taigitv PR that both
+  change artifacts conflict once one is merged: close the other, then run its
+  watch by hand.
 
 ### itaigi — iTaigi 華台對照典
 - **Publisher**: ChhoeTaigi 找台語 project
