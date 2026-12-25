@@ -1,7 +1,6 @@
-"""Site parsing, comparison and mocked issue publication for taigitv_watch."""
+"""Site parsing, comparison, mocked issue publication and capture refresh for taigitv_watch."""
 
 import json
-from pathlib import Path
 from unittest.mock import Mock
 
 import pytest
@@ -169,10 +168,45 @@ def test_publish_creates_updates_and_never_repeats(monkeypatch):
 
 
 def test_committed_capture_has_the_written_format():
-    raw = Path(__file__).parents[1] / "dictionary/sources/official/taigitv/data/raw"
-    [committed] = raw.glob("scrape-*.json")
-    text = committed.read_text(encoding="utf-8")
+    # `make dict` must build the file that `adopt` replaces.
+    config = watch.CAPTURE.parents[2] / "config.yaml"
+    assert "\ninput_path: data/raw/taigitv.json\n" in config.read_text(encoding="utf-8")
+    text = watch.CAPTURE.read_text(encoding="utf-8")
     entries = json.loads(text)
     assert json.dumps(entries, ensure_ascii=False, indent=1) == text.rstrip("\n")
     assert entries == sorted(entries, key=lambda item: item["id"])
     assert all(list(item) == ["id", "title", "pn", "zh", "tags"] for item in entries)
+
+
+def test_publish_command_tells_the_workflow_what_to_run(monkeypatch, tmp_path):
+    report, output = tmp_path / "report.json", tmp_path / "output"
+    command = ["taigitv_watch.py", "publish", str(report), "--repo", "example/repo"]
+    command += ["--artifact-url", "a", "--run-url", "r", "--github-output", str(output)]
+    monkeypatch.setattr("sys.argv", command)
+    for difference, number, written in (
+        (changes(), 5, "changed=true\nnew_data_issue=5\n"),
+        # Already in the issue: nothing to post, but the refresh may still be due.
+        (changes(), None, "changed=true\n"),
+        (watch.compare(capture(), capture()), None, "changed=false\n"),
+    ):
+        report.write_text(json.dumps(difference), encoding="utf-8")
+        output.write_text("", encoding="utf-8")
+        monkeypatch.setattr(watch, "publish", Mock(return_value=number))
+        watch.main()
+        assert output.read_text(encoding="utf-8") == written
+
+
+def test_adopt_replaces_the_capture_and_its_recorded_time(monkeypatch, tmp_path):
+    # The real SOURCES.md, so a reworded capture line fails here and not in the workflow.
+    before = watch.SOURCES.read_text(encoding="utf-8")
+    sources, committed = tmp_path / "SOURCES.md", tmp_path / "taigitv.json"
+    sources.write_text(before, encoding="utf-8")
+    (tmp_path / "scrape-20270102T030405Z.json").write_text("[]", encoding="utf-8")
+    monkeypatch.setattr(watch, "SOURCES", sources)
+    monkeypatch.setattr(watch, "CAPTURE", committed)
+    watch.adopt(tmp_path)
+    assert committed.read_text(encoding="utf-8") == "[]"
+    after = sources.read_text(encoding="utf-8")
+    [line] = set(after.split("\n")) - set(before.split("\n"))
+    assert line == "- **Captured**: `data/raw/taigitv.json` → 2027-01-02 03:04 UTC"
+    assert len(after.split("\n")) == len(before.split("\n"))

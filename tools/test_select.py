@@ -298,6 +298,8 @@ def add_tools_path(path: str, effects: Effects) -> None:
     elif path == "tools/ios-test.sh":
         effects.python.add("tools")
         effects.platforms.add("ios")
+    elif path == "tools/dictionary_refresh.sh":
+        effects.notes.append(f"{path}: runs only in the dictionary watch workflows")
     elif path.endswith(".sh"):
         # Release and reference-sync scripts have no test suite.
         pass

@@ -20,6 +20,9 @@ from kautian_watch import bounded, discord_text, embed_payload, github, safe
 LIST_URL = "https://www.taigitv.org.tw/taigi-words"
 TITLE = "chore(dictionary): PTS Taigi new words have changed"
 ANNOUNCEMENT = "公視台語新詞有更新"
+ROOT = Path(__file__).parents[1]
+CAPTURE = ROOT / "dictionary/sources/official/taigitv/data/raw/taigitv.json"
+SOURCES = ROOT / "dictionary/docs/SOURCES.md"
 CARD, PAGER = '<div class="col-lg-4 mb-20">', '<nav class="pag-nav">'
 # The site answers 200 requests per window (x-ratelimit-limit); the list is about 180 pages.
 PAUSE_SECONDS = 0.5
@@ -207,6 +210,21 @@ def publish(
     return issue["number"]
 
 
+def adopt(report: Path) -> None:
+    """Make the report's new capture the committed one and record its time."""
+    [scrape] = report.glob("scrape-*.json")
+    captured = datetime.strptime(scrape.stem, "scrape-%Y%m%dT%H%M%SZ")
+    text, count = re.subn(
+        r"(- \*\*Captured\*\*: `data/raw/taigitv\.json`) → .*",
+        rf"\1 → {captured:%Y-%m-%d %H:%M} UTC",
+        SOURCES.read_text(encoding="utf-8"),
+    )
+    if count != 1:
+        raise ValueError("Expected exactly one Taigitv capture line in SOURCES.md")
+    CAPTURE.write_bytes(scrape.read_bytes())
+    SOURCES.write_text(text, encoding="utf-8")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
@@ -223,6 +241,8 @@ def main() -> None:
     discord.add_argument("report", type=Path)
     discord.add_argument("--repo", required=True)
     discord.add_argument("--issue", type=int, required=True)
+    adoption = commands.add_parser("adopt", help="replace the committed capture")
+    adoption.add_argument("report", type=Path, help="report directory written by check")
     arguments = parser.parse_args()
     if arguments.command == "check":
         captured = datetime.now(UTC)
@@ -240,6 +260,9 @@ def main() -> None:
         (arguments.output / "diff.md").write_text(report + "\n", encoding="utf-8")
         print(f"{len(entries)} words\n{report}")
         return
+    if arguments.command == "adopt":
+        adopt(arguments.report)
+        return
     difference = json.loads(arguments.report.read_text("utf-8"))
     if arguments.command == "publish":
         number = publish(
@@ -248,8 +271,9 @@ def main() -> None:
             artifact_url=arguments.artifact_url,
             run_url=arguments.run_url,
         )
-        if number is not None:
-            with arguments.github_output.open("a", encoding="utf-8") as output:
+        with arguments.github_output.open("a", encoding="utf-8") as output:
+            output.write(f"changed={str(any(difference.values())).lower()}\n")
+            if number is not None:
                 output.write(f"new_data_issue={number}\n")
     else:
         print(json.dumps(discord_payload(difference, arguments.repo, arguments.issue)))

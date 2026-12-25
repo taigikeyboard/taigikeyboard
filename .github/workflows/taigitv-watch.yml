@@ -3,8 +3,10 @@ name: Taigitv watch
 # Weekly check whether PTS Taigi changed its new-word list
 # (https://www.taigitv.org.tw/taigi-words). The site offers no feed, download or
 # update date, so every list page is read (about 6 min) and compared by word ID
-# with the committed capture. Changes go to an issue and to Discord #kautian;
-# the dictionary is refreshed by hand: dictionary/docs/SOURCES.md § taigitv.
+# with the committed capture. Changes go to an issue and to Discord #kautian,
+# and the dictionary is rebuilt on a branch whose PR the kautian App opens, as in
+# kautian-watch.yml. The maintainer merges the PR, which closes the issue.
+# Details: dictionary/docs/SOURCES.md § taigitv.
 on:
   schedule:
     # Monday 09:00 Taiwan time.
@@ -27,6 +29,7 @@ jobs:
       contents: read
       issues: write
     outputs:
+      changed: ${{ steps.issue.outputs.changed }}
       new_data_issue: ${{ steps.issue.outputs.new_data_issue }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -41,7 +44,7 @@ jobs:
       - name: Read the site and compare
         run: |
           python tools/taigitv_watch.py check \
-            dictionary/sources/official/taigitv/data/raw/scrape-*.json \
+            dictionary/sources/official/taigitv/data/raw/taigitv.json \
             --output "$RUNNER_TEMP/report"
 
       - name: Upload the report and the new capture
@@ -105,3 +108,107 @@ jobs:
           # Without wait=true Discord reports no error for a message it did not save.
           curl -q -sSf --retry 3 -o /dev/null -H 'Content-Type: application/json' \
             --data-binary "@$RUNNER_TEMP/payload.json" "$WEBHOOK?wait=true"
+
+  # Its own job, so a failed rebuild does not hold back the post. The App-opened
+  # PR runs the Python checks, and the Engine checks when an artifact changed.
+  refresh:
+    name: rebuild the dictionary, open the data PR
+    needs: check
+    if: needs.check.outputs.changed == 'true'
+    runs-on: ubuntu-24.04
+    # Holds KAUTIAN_APP_PRIVATE_KEY; deploys from main only.
+    environment: kautian-app
+    timeout-minutes: 30
+    permissions:
+      actions: read
+      contents: write
+      issues: read
+      pull-requests: read
+    steps:
+      # Full history and tags: `make dict` compares with the last release.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Look for a refresh branch awaiting the maintainer
+        id: pending
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash tools/dictionary_refresh.sh pending taigitv
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        if: steps.pending.outputs.pending == 'false'
+        with:
+          python-version: '3.13'
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: steps.pending.outputs.pending == 'false'
+        with:
+          node-version: '22'
+
+      # A clean runner compiles fst-builder through engine/protos/build.rs.
+      - name: Install protoc
+        if: steps.pending.outputs.pending == 'false'
+        uses: ./.github/actions/setup-protoc
+
+      - name: Download the new capture
+        if: steps.pending.outputs.pending == 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" \
+            --name taigitv-diff --dir "$RUNNER_TEMP/report"
+
+      - name: Rebuild and push refresh branch
+        id: refresh
+        if: steps.pending.outputs.pending == 'false'
+        run: |
+          set -euo pipefail
+          python tools/taigitv_watch.py adopt "$RUNNER_TEMP/report"
+          bash tools/dictionary_refresh.sh push taigitv \
+            'chore(dictionary): refresh PTS Taigi new words' \
+            dictionary/sources/official/taigitv/data/raw/taigitv.json \
+            dictionary/sources/official/taigitv/data/taigitv.csv
+
+      # Last step: no repository code runs while the App token exists. Env
+      # `kautian-app` (main only, no reviewer), so the weekly run needs no approval.
+      - name: Mint the kautian App token
+        id: app
+        if: steps.refresh.outputs.branch != '' || steps.pending.outputs.retry != ''
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.KAUTIAN_APP_CLIENT_ID }}
+          private-key: ${{ secrets.KAUTIAN_APP_PRIVATE_KEY }}
+          owner: taigikeyboard
+          repositories: taigikeyboard
+          permission-contents: read
+          permission-pull-requests: write
+
+      - name: Open data PR
+        if: steps.app.outputs.token != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          APP_TOKEN: ${{ steps.app.outputs.token }}
+          BRANCH: ${{ steps.refresh.outputs.branch }}
+          RETRY: ${{ steps.pending.outputs.retry }}
+        run: |
+          set -euo pipefail
+          issue=$(gh api "repos/$GITHUB_REPOSITORY/issues?state=open&creator=github-actions%5Bbot%5D&per_page=100" \
+            --paginate --jq '.[] | select(.title == "chore(dictionary): PTS Taigi new words have changed" and (has("pull_request") | not)) | .number' | sed -n 1p)
+          # The issue already carries the diff report; the PR body stays short.
+          # $1 = branch, $2 = run that built it (empty for a retry).
+          open_pr() {
+            body="Refresh the PTS Taigi new-word capture, provenance and any changed dictionary artifacts."
+            if [ -n "$2" ]; then body="$body
+
+          Run: $2"; fi
+            if [ -n "$issue" ]; then body="$body
+
+          Closes #$issue"; fi
+            GH_TOKEN="$APP_TOKEN" gh pr create --repo "$GITHUB_REPOSITORY" --base main --head "$1" \
+              --title 'chore(dictionary): refresh PTS Taigi new words' --body "$body" | tee -a "$GITHUB_STEP_SUMMARY"
+          }
+          for existing in $RETRY; do open_pr "$existing" ""; done
+          if [ -n "$BRANCH" ]; then
+            open_pr "$BRANCH" "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          fi

@@ -36,6 +36,7 @@ on:
       - 'dictionary/sources/official/kautian/config.yaml'
       - '.github/workflows/kautian-watch.yml'
       - 'dictionary/sources/official/taigitv/data/raw/**'
+      - 'dictionary/sources/official/taigitv/config.yaml'
       - '.github/workflows/taigitv-watch.yml'
       - '.github/workflows/python.yml'
   push:
@@ -62,6 +63,7 @@ on:
       - 'dictionary/sources/official/kautian/config.yaml'
       - '.github/workflows/kautian-watch.yml'
       - 'dictionary/sources/official/taigitv/data/raw/**'
+      - 'dictionary/sources/official/taigitv/config.yaml'
       - '.github/workflows/taigitv-watch.yml'
       - '.github/workflows/python.yml'
 

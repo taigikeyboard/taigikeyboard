@@ -109,40 +109,18 @@ jobs:
         if: steps.compare.outputs.changed == 'true'
         uses: ./.github/actions/setup-protoc
 
-      - name: Rebuild and push refresh branch
-        id: refresh
+      - name: Look for a refresh branch awaiting the maintainer
+        id: pending
         if: steps.compare.outputs.changed == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
+        run: bash tools/dictionary_refresh.sh pending kautian
+
+      - name: Rebuild and push refresh branch
+        id: refresh
+        if: steps.pending.outputs.pending == 'false'
         run: |
           set -euo pipefail
-          # A refresh branch without a closed PR still awaits the maintainer.
-          # Merged branches are deleted on merge; one closed unmerged lingers.
-          # Assigned first: a failing command substitution in a `for` list would
-          # not stop the step under `set -e`.
-          branches=$(git ls-remote --heads origin 'refs/heads/automation/kautian-*' | sed 's#.*refs/heads/##')
-          pending=""
-          for existing in $branches; do
-            closed=$(gh api "repos/$GITHUB_REPOSITORY/pulls?state=closed&head=$GITHUB_REPOSITORY_OWNER:$existing" --jq length)
-            if [ "$closed" = 0 ]; then pending="$pending $existing"; fi
-          done
-          if [ -n "$pending" ]; then
-            echo "::notice::Kautian refresh branch awaiting maintainer:$pending"
-            # A branch whose PR creation failed gets its PR on a later run.
-            retry=""
-            for existing in $pending; do
-              open=$(gh api "repos/$GITHUB_REPOSITORY/pulls?state=open&head=$GITHUB_REPOSITORY_OWNER:$existing" --jq length)
-              if [ "$open" = 0 ]; then retry="$retry $existing"; fi
-            done
-            echo "retry=${retry# }" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          git submodule update --init taigi-converter
-          python -m pip install -r dictionary/requirements.txt
-          # The pinned version, host target only (.github/actions/setup-rust's reason).
-          RUSTUP_TOOLCHAIN="$(bash tools/rust-toolchain.sh)"
-          export RUSTUP_TOOLCHAIN
-          rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --no-self-update
           cp "$RUNNER_TEMP/upstream.ods" "$KAUTIAN_PATH"
           python - <<'PY'
           import datetime, email.utils, hashlib, os, re
@@ -165,43 +143,18 @@ jobs:
               raise ValueError('Expected exactly one Kautian provenance block')
           source.write_text(text)
           PY
-          # Includes binary round trips, POJ integrity and known FST key gates.
-          # Corpus membership errors remain fatal; never discard existing counts.
-          make dict
-          python - <<'PY'
-          import subprocess
-          allowed = {
-              'dictionary/sources/official/kautian/data/raw/kautian.ods',
-              'dictionary/sources/official/kautian/data/kautian.csv',
-              'dictionary/supplementary/variants/data/variants.csv',
-              'dictionary/output/dictionary.csv', 'dictionary/output/walker_lm_stats.txt',
-              'dictionary/word-keys.tsv', 'dictionary/docs/SOURCES.md',
-              'assets/dictionaries/dictionary.bin', 'assets/dictionaries/dictionary.fst',
-              'assets/dictionaries/syllables.fst', 'assets/dictionaries/association.bin',
-          }
-          paths = subprocess.check_output(['git', 'diff', '--name-only', '-z']).decode().split('\0')
-          unexpected = set(paths) - allowed - {''}
-          if unexpected:
-              raise ValueError(f'Unexpected generated changes: {sorted(unexpected)}')
-          subprocess.run(['git', 'add', '--', *sorted(allowed)], check=True)
-          PY
-          branch="automation/kautian-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
-          git switch -c "$branch"
-          git -c user.name='github-actions[bot]' \
-            -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
-            commit -m 'chore(dictionary): refresh MoE Kautian data'
-          git push origin "HEAD:refs/heads/$branch"
-          {
-            echo "head=$(git rev-parse HEAD)"
-            echo "branch=$branch"
-          } >> "$GITHUB_OUTPUT"
+          bash tools/dictionary_refresh.sh push kautian \
+            'chore(dictionary): refresh MoE Kautian data' \
+            "$KAUTIAN_PATH" \
+            dictionary/sources/official/kautian/data/kautian.csv \
+            dictionary/supplementary/variants/data/variants.csv
 
       # Last step: no repository code runs while the App token exists. Env
       # `kautian-app` (main only, no reviewer), so the daily run needs no approval.
       # i18n-suggestion.yml mints the same App token to open translation PRs.
       - name: Mint the kautian App token
         id: app
-        if: steps.refresh.outputs.branch != '' || steps.refresh.outputs.retry != ''
+        if: steps.refresh.outputs.branch != '' || steps.pending.outputs.retry != ''
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
           client-id: ${{ vars.KAUTIAN_APP_CLIENT_ID }}
@@ -217,7 +170,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           APP_TOKEN: ${{ steps.app.outputs.token }}
           BRANCH: ${{ steps.refresh.outputs.branch }}
-          RETRY: ${{ steps.refresh.outputs.retry }}
+          RETRY: ${{ steps.pending.outputs.retry }}
         run: |
           set -euo pipefail
           issue=$(gh api "repos/$GITHUB_REPOSITORY/issues?state=open&creator=github-actions%5Bbot%5D&per_page=100" \
