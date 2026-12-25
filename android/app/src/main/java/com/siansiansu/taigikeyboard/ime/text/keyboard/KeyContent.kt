@@ -450,8 +450,8 @@ private fun fitHintAboveLabel(
     return fit.baseline
 }
 
-/** Keys that switch between the letter and symbol keyboards ("123", "ABC", "#+="). */
-private val KEYBOARD_SWITCH_CODES = setOf(KeyCode.VIEW_SYMBOLS, KeyCode.VIEW_CHARACTERS, KeyCode.VIEW_SYMBOLS2)
+/** Keys that switch between the letter and symbol keyboards ("123", "ABC", "#+=", "九宮"). */
+private val KEYBOARD_SWITCH_CODES = setOf(KeyCode.VIEW_SYMBOLS, KeyCode.VIEW_CHARACTERS, KeyCode.VIEW_SYMBOLS2, KeyCode.VIEW_GOOD_TAIGI)
 
 /**
  * Per-key text-size scaling rule — direct port of `KeyView.onDraw` switch.
@@ -574,6 +574,7 @@ private fun resolveKeyVisual(
         KeyCode.SWITCH_TO_TEXT_CONTEXT,
         KeyCode.VIEW_CHARACTERS,
         -> KeyVisual.Label(resources.getString(R.string.key__view_characters))
+        KeyCode.VIEW_GOOD_TAIGI -> KeyVisual.Label(resources.getString(R.string.key__view_good_taigi))
         KeyCode.VIEW_NUMERIC -> KeyVisual.Label(resources.getString(R.string.key__view_numeric))
         KeyCode.VIEW_NUMERIC_ADVANCED -> {
             // In SYMBOLS mode with full-width punctuation, this slot becomes "、".
@@ -731,7 +732,8 @@ internal fun isFunctionKey(data: KeyData): Boolean =
         data.code == KeyCode.VIEW_NUMERIC_ADVANCED ||
         data.code == KeyCode.VIEW_SYMBOLS ||
         data.code == KeyCode.VIEW_SYMBOLS2 ||
-        data.code == KeyCode.VIEW_CHARACTERS
+        data.code == KeyCode.VIEW_CHARACTERS ||
+        data.code == KeyCode.VIEW_GOOD_TAIGI
 
 internal fun resolveBackgroundColor(
     themeColors: ThemePalette,

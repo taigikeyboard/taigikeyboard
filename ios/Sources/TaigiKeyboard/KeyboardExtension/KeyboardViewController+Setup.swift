@@ -232,7 +232,7 @@ extension KeyboardViewController {
             state.keyboardContext.notifyDisplayChange()
         }
 
-        // The grid decides whether the symbol page has a digit row, and may be picked on that page.
+        // The grid decides which key the English and symbol pages have at the bottom left, and may be picked there.
         let isGoodTaigiGridOn = keyboardSettings.isGoodTaigiGridOn
         if lastIsGoodTaigiGridOn != isGoodTaigiGridOn {
             setupLogger.debug("[SETTINGS] GoodTaigi grid changed: \(isGoodTaigiGridOn)")

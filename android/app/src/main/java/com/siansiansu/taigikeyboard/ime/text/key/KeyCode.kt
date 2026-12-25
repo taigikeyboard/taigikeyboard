@@ -21,6 +21,9 @@ object KeyCode {
     const val VIEW_PHONE = -206
     const val VIEW_PHONE2 = -207
 
+    /** Back to the GoodTaigi grid, in the Taigi mode used last. */
+    const val VIEW_GOOD_TAIGI = -208
+
     const val LANGUAGE_SWITCH = -210
     const val SHOW_INPUT_METHOD_PICKER = -211
     const val SWITCH_TO_TEXT_CONTEXT = -212

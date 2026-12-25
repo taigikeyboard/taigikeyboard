@@ -5,6 +5,7 @@
     <string name="key__phone_pause">Pause</string>
     <string name="key__phone_wait">Wait</string>
     <string name="key__view_characters">ABC</string>
+    <string name="key__view_good_taigi">九宮</string>
     <string name="key__view_numeric">1 2\n3 4</string>
     <string name="key__view_phone">123</string>
     <string name="key__view_phone2">* #</string>
