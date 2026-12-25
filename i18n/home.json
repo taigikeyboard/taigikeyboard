@@ -18,7 +18,7 @@
         "tailo": "Tâi-gí Khí-puânn",
         "poj": "Tâi-gí Khí-pôaⁿ",
         "en": "TaigiKeyboard",
-        "ja": "台湾語キーボード"
+        "ja": "TaigiKeyboard"
       }
     },
     "setupKeyboard": {
@@ -131,7 +131,7 @@
         "tailo": "\"Ún-tsún uân-tsíng tshú-iōng\" hōo khí-puânn ē-tàng kah App kiōng-iōng siat-tīng kah sú-iōng tsu-liāu. Tâi-gí khí-puânn buē kā lí phah ê luē-iông sàng khì bāng-lōo.",
         "poj": "\"Ún-chún oân-chéng chhú-iōng\" hō͘ khí-pôaⁿ ē-tàng kah App kiōng-iōng siat-tēng kah sú-iōng chu-liāu. Tâi-gí khí-pôaⁿ bōe kā lí phah ê lōe-iông sàng khì bāng-lō͘.",
         "en": "\"Allow Full Access\" lets the keyboard share settings and usage data with the app. TaigiKeyboard does not send what you type over the network.",
-        "ja": "「フルアクセスを許可」すると、キーボードとアプリで設定や利用データを共有できます。台語キーボードは入力内容をネットワークへ送信しません。"
+        "ja": "「フルアクセスを許可」すると、キーボードとアプリで設定や利用データを共有できます。TaigiKeyboardは入力内容をネットワークへ送信しません。"
       }
     },
     "setupPrivacyNote": {
@@ -149,7 +149,7 @@
         "tailo": "Tâi-gí Khí-puânn buē kā lí phah ê jī sàng khì bāng-lōo.",
         "poj": "Tâi-gí Khí-pôaⁿ bōe kā lí phah ê jī sàng khì bāng-lō͘.",
         "en": "TaigiKeyboard does not send what you type over the network.",
-        "ja": "台湾語キーボードは入力内容をネットワークへ送信しません。"
+        "ja": "TaigiKeyboardは入力内容をネットワークへ送信しません。"
       }
     },
     "setupBrandWarning": {
@@ -186,7 +186,7 @@
         "tailo": "Uân-sîng liáu-āu, tîng-khui lí ba̍k-tsîng sú-iōng ê App. Suà--lo̍h-lâi, tī ē-tàng phah-jī ê sóo-tsāi tshi̍h tiâu tuē-kiû tôo-sī, tshiat khì tâi-gí khí-puânn.",
         "poj": "Oân-sêng liáu-āu, têng-khui lí ba̍k-chêng sú-iōng ê App. Sòa--lo̍h-lâi, tī ē-tàng phah-jī ê só͘-chāi chhi̍h tiâu tōe-kiû tô͘-sī, chhiat khì tâi-gí khí-pôaⁿ.",
         "en": "Once done, restart the app you are using. Then, wherever you can type, press and hold the globe icon to switch to TaigiKeyboard.",
-        "ja": "完了したら、使用中のアプリを再起動してください。その後、文字を入力できる場所で地球儀アイコンを長押しして、台湾語キーボードに切り替えます。"
+        "ja": "完了したら、使用中のアプリを再起動してください。その後、文字を入力できる場所で地球儀アイコンを長押しして、TaigiKeyboardに切り替えます。"
       }
     },
     "setupGuideCompletedSwitch": {
@@ -204,7 +204,7 @@
         "tailo": "Phah-jī ê sî, kā khí-puânn tshiat-uānn tsò Tâi-gí Khí-puânn.",
         "poj": "Phah-jī ê sî, kā khí-pôaⁿ chhiat-ōaⁿ chò Tâi-gí Khí-pôaⁿ.",
         "en": "Switch to TaigiKeyboard when you type.",
-        "ja": "入力するときに台湾語キーボードに切り替えます。"
+        "ja": "入力するときにTaigiKeyboardに切り替えます。"
       }
     },
     "setupGuideGoToSettings": {
@@ -278,7 +278,7 @@
         "tailo": "Phah-khui Tâi-gí Khí-puânn",
         "poj": "Phah-khui Tâi-gí Khí-pôaⁿ",
         "en": "Turn on TaigiKeyboard",
-        "ja": "台湾語キーボードをオンにする"
+        "ja": "TaigiKeyboardをオンにする"
       }
     },
     "rateUs": {
@@ -360,7 +360,7 @@
         "tailo": "Tâi-gí Khí-puânn sī tsi̍t ê tsū-iû, khai-guân ê Tâi-gí phah-jī ke-si, íng-uán bián-huì, bô kóng-kò, mā bē tshui-tshut hù-huì kong-lîng. M̄-kuán sī it-puann sú-iōng-tsiá, sian-sinn, ha̍k-hāu ia̍h-sī Tâi-gí kàu-io̍k thuân-thé, lóng ē-tàng tsū-iû sú-iōng. Hi-bāng hōo ta̍k-ke iōng Tâi-gí, kà Tâi-gí ê sî, bián ū gia̍h-guā ê hū-tam.",
         "poj": "Tâi-gí Khí-pôaⁿ sī chi̍t ê chū-iû, khai-goân ê Tâi-gí phah-jī ke-si, éng-oán bián-hùi, bô kóng-kò, mā bē chhui-chhut hù-hùi kong-lêng. M̄-koán sī it-poaⁿ sú-iōng-chiá, sian-siⁿ, ha̍k-hāu ia̍h-sī Tâi-gí kàu-io̍k thoân-thé, lóng ē-tàng chū-iû sú-iōng. Hi-bāng hō͘ ta̍k-ke iōng Tâi-gí, kà Tâi-gí ê sî, bián ū gia̍h-gōa ê hū-tam.",
         "en": "TaigiKeyboard is a free, open-source Taiwanese input method — free forever, with no ads and no paid features ever. Everyday users, teachers, schools and Taiwanese-language education groups are all free to use it. The hope is that using and teaching Taiwanese comes with no extra burden.",
-        "ja": "台語齒盤は、自由でオープンソースの台湾語入力ツールです。ずっと無料で、広告もなく、有料機能を出すこともありません。一般の利用者、先生、学校、台湾語教育団体のどなたでも自由に使えます。台湾語を使うとき、教えるときに、余計な負担がないことを願っています。"
+        "ja": "TaigiKeyboardは、自由でオープンソースの台湾語入力ツールです。ずっと無料で、広告もなく、有料機能を出すこともありません。一般の利用者、先生、学校、台湾語教育団体のどなたでも自由に使えます。台湾語を使うとき、教えるときに、余計な負担がないことを願っています。"
       }
     },
     "aboutIntroMaintainer": {

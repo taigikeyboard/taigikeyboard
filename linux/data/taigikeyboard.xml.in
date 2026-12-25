@@ -19,7 +19,9 @@
   <engines>
     <engine>
       <name>taigikeyboard</name>
-      <language>nan</language>
+      <!-- Neutral on purpose (INVARIANT_KEYBOARD_LOCALE_NEUTRAL_TAG): `nan`
+           shows as "Chinese, Min Nan" in GNOME and ibus-setup. -->
+      <language>mul</language>
       <license>Apache-2.0</license>
       <author>TaigiKeyboard</author>
       <icon>taigikeyboard</icon>
@@ -28,6 +30,7 @@
            selected. Same policy as the Fcitx5 addon, which follows the
            group layout. -->
       <layout>default</layout>
+      <!-- Translated through <textdomain>: ../po/*.po. -->
       <longname>台語齒盤</longname>
       <description>Taiwanese (Tâi-gí) — TL / POJ romanization, Hanji candidates</description>
       <symbol>台</symbol>

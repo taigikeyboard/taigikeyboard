@@ -19,7 +19,7 @@
   },
   "input_components": [
     {
-      "name": "台語齒盤",
+      "name": "__MSG_inputName__",
       "type": "ime",
       "id": "taigi",
       "indicator": "台",

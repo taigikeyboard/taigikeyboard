@@ -17,6 +17,7 @@ table: `docs/architecture/linux-roadmap.md`.
 | `crates/taigikeyboard-popup` | lib + bin `taigikeyboard-popup` | The candidate window and the mini keyboard both shells spawn (protocol and layout in the lib; the binary is the X11 windows). `default-features = false` keeps the windowing crates out of the engine cross build. |
 | `crates/taigikeyboard-settings` | lib + bin `taigikeyboard-settings` | The settings window (GTK 4 + libadwaita): General / Appearance / Shortcuts / Dictionary Sources (with its pinned search) / Custom Dictionary / Learning Records (+ unlisted About); `tests/panes.rs` mounts the whole window. |
 | `data/taigikeyboard.xml.in` | component XML | What ibus-daemon reads to know the engine exists (`make component` renders the prefix). |
+| `po/*.po` | gettext catalogs | The engine name IBus and GNOME show per locale (`make catalogs`, needs `msgfmt`). |
 | `data/tw.taigikeyboard.Settings.desktop`, `data/icons/` | launcher entry + hicolor icons | The settings window in the app grid; the icons are generated with the other desktops' by `tools/desktop/make-app-icon.swift`. |
 | `packaging/control.in`, `packaging/taigikeyboard.spec.in`, `packaging/PKGBUILD.in` (+ `shlibdeps-control`, `copyright-header`) | Debian control, RPM spec, Arch PKGBUILD templates | `make deb` / `make rpm` / `make arch` pack the same install layout (`docs/architecture/linux-release.md`). |
 
@@ -50,15 +51,15 @@ repository root):
 ```sh
 # Ubuntu / Debian
 sudo apt-get install ibus dbus-daemon xvfb libgtk-4-dev libadwaita-1-dev pkg-config \
-  fcitx5 fcitx5-modules-dev extra-cmake-modules cmake ninja-build dpkg-dev desktop-file-utils
+  fcitx5 fcitx5-modules-dev extra-cmake-modules cmake ninja-build dpkg-dev desktop-file-utils gettext
 
 # Fedora
 sudo dnf install git gcc gcc-c++ make cmake ninja-build extra-cmake-modules fcitx5-devel \
-  gtk4-devel libadwaita-devel pkgconf-pkg-config rpm-build unzip findutils
+  gtk4-devel libadwaita-devel pkgconf-pkg-config rpm-build unzip findutils gettext
 
 # Arch
 sudo pacman -S --needed base-devel git cmake ninja extra-cmake-modules fcitx5 gtk4 \
-  libadwaita pkgconf unzip rustup
+  libadwaita pkgconf unzip rustup gettext
 ```
 
 `xvfb`, `dbus-daemon` and `ibus` are only for the smoke tests; `dpkg-dev`,
@@ -73,7 +74,7 @@ fcitx5 -r                        # and/or: ibus restart
 make deb                         # or: the .deb, from the same install layout (target/taigikeyboard_<version>_<arch>.deb, the host architecture)
 ```
 
-Then add 台語齒盤 (language `nan`) in `fcitx5-configtool` (Fcitx5) or the desktop's input-source settings (IBus).
+Then add 台語齒盤 (TaigiKeyboard under an English or Japanese locale; listed under "Multilingual" in Fcitx5, "Multiple languages" in IBus) in `fcitx5-configtool` (Fcitx5) or the desktop's input-source settings (IBus).
 
 On GNOME under Wayland, use IBus — GNOME's own framework. GNOME gives Fcitx5
 only window-relative caret coordinates from a Wayland app (the GTK module sets

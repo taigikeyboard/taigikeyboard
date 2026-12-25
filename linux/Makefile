@@ -92,7 +92,7 @@ endef
 VERBOSE ?=
 CARGO_TEST_FLAGS := $(if $(filter-out 0 false no,$(VERBOSE)),,-q)
 
-.PHONY: help i18n-check test lint check-target check check-cpp fmt build build-fcitx5 install install-common install-ibus install-fcitx5 uninstall component deb rpm arch run-engine run-settings clean
+.PHONY: help i18n-check test lint check-target check check-cpp fmt build build-fcitx5 install install-common install-ibus install-fcitx5 uninstall component catalogs deb rpm arch run-engine run-settings clean
 
 help:
 	@echo "Linux input method — dev loop"
@@ -185,6 +185,14 @@ build-fcitx5: build
 component: data/taigikeyboard.xml.in
 	sed -e 's#@PREFIX@#$(PREFIX)#g' -e 's#@LIBEXECDIR@#$(LIBEXECDIR)#g' -e 's#@VERSION@#$(VERSION)#g' $< > target/taigikeyboard.xml
 
+# The engine name per locale: IBus and GNOME look <longname> up in the
+# component's <textdomain>.
+LOCALES := $(patsubst po/%.po,%,$(wildcard po/*.po))
+catalogs:
+	for locale in $(LOCALES); do \
+	  mkdir -p target/locale/$$locale && msgfmt -o target/locale/$$locale/taigikeyboard.mo po/$$locale.po || exit 1; \
+	done
+
 # Install everything. The layout is that which the engine resolves at runtime
 # (`taigi-linux-platform::paths::InstallLayout`); the PREFIX must match the one
 # the binaries were built with (`TAIGIKEYBOARD_PREFIX`, default /usr).
@@ -239,9 +247,12 @@ else
 	done
 endif
 
-install-ibus: build component
+install-ibus: build component catalogs
 	install -Dm755 target/release/ibus-engine-taigikeyboard $(DESTDIR)$(LIBEXECDIR)/ibus-engine-taigikeyboard
 	install -Dm644 target/taigikeyboard.xml $(DESTDIR)$(PREFIX)/share/ibus/component/taigikeyboard.xml
+	for locale in $(LOCALES); do \
+	  install -Dm644 target/locale/$$locale/taigikeyboard.mo $(DESTDIR)$(PREFIX)/share/locale/$$locale/LC_MESSAGES/taigikeyboard.mo || exit 1; \
+	done
 
 # The addon's .so + its two .conf files, through CMake's own install rules.
 install-fcitx5: build-fcitx5
@@ -254,6 +265,7 @@ uninstall:
 	rm -f $(DESTDIR)$(PREFIX)/lib/fcitx5/libtaigikeyboard.so $(DESTDIR)$(PREFIX)/lib/*/fcitx5/libtaigikeyboard.so
 	rm -f $(DESTDIR)$(PREFIX)/share/fcitx5/inputmethod/taigikeyboard.conf $(DESTDIR)$(PREFIX)/share/fcitx5/addon/taigikeyboard.conf
 	rm -f $(DESTDIR)$(PREFIX)/share/ibus/component/taigikeyboard.xml
+	rm -f $(DESTDIR)$(PREFIX)/share/locale/*/LC_MESSAGES/taigikeyboard.mo
 	rm -rf $(DESTDIR)$(PREFIX)/share/taigikeyboard
 	rm -f $(DESTDIR)$(PREFIX)/share/applications/tw.taigikeyboard.Settings.desktop
 	rm -f $(DESTDIR)$(PREFIX)/share/icons/hicolor/*/apps/taigikeyboard.png $(DESTDIR)$(PREFIX)/share/icons/hicolor/*/apps/taigikeyboard-*.png

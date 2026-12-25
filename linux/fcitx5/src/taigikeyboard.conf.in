@@ -1,7 +1,12 @@
 [InputMethod]
 Name=台語齒盤
+Name[en]=TaigiKeyboard
+Name[ja]=TaigiKeyboard
 Icon=taigikeyboard
 Label=台
-LangCode=nan
+# Neutral on purpose (INVARIANT_KEYBOARD_LOCALE_NEUTRAL_TAG), not `nan`.
+# `*` is Fcitx5's own code for `mul`: fcitx5-configtool before 5.1.11 (Ubuntu
+# 24.04) would show the bare text "mul".
+LangCode=*
 Addon=taigikeyboard
 Configurable=True

@@ -13,7 +13,7 @@ fn one_string_table_per_language_with_the_langid_split_into_primary_and_sub() {
     let rendered = resource::string_tables(
         &[
             (0x0409, "TaigiKeyboard"),
-            (0x0411, "台湾語キーボード"),
+            (0x0411, "TaigiKeyboard"),
             (0x0404, "台語齒盤"),
         ],
         100,
@@ -21,7 +21,7 @@ fn one_string_table_per_language_with_the_langid_split_into_primary_and_sub() {
     assert_eq!(
         rendered,
         "STRINGTABLE LANGUAGE 0x09, 0x01\nBEGIN\n    100 \"TaigiKeyboard\"\nEND\n\
-         STRINGTABLE LANGUAGE 0x11, 0x01\nBEGIN\n    100 \"台湾語キーボード\"\nEND\n\
+         STRINGTABLE LANGUAGE 0x11, 0x01\nBEGIN\n    100 \"TaigiKeyboard\"\nEND\n\
          STRINGTABLE LANGUAGE 0x04, 0x01\nBEGIN\n    100 \"台語齒盤\"\nEND\n"
     );
 }

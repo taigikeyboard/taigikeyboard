@@ -1,5 +1,7 @@
 [Addon]
 Name=台語齒盤
+Name[en]=TaigiKeyboard
+Name[ja]=TaigiKeyboard
 Comment=TaigiKeyboard (Tâi-gí TL / POJ) for Fcitx5
 Category=InputMethod
 Version=@PROJECT_VERSION@

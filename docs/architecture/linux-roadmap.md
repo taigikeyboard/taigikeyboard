@@ -184,7 +184,7 @@ introspection XML and the `serialize` functions were read, not remembered).
   - Registration is by component XML at `${prefix}/share/ibus/component/taigikeyboard.xml`
     (`<component>` with `<name>org.freedesktop.IBus.TaigiKeyboard</name>`,
     `<exec>${prefix}/libexec/ibus-engine-taigikeyboard --ibus</exec>`, one `<engine>` named
-    `taigikeyboard`, `<language>nan</language>`, `<layout>default</layout>` (not
+    `taigikeyboard`, `<language>mul</language>` (§39 of `behavioral-invariants.md`), `<layout>default</layout>` (not
     `us`: GNOME applies an engine's layout on activation, so `us` forced QWERTY on
     Dvorak / Colemak users; `default` keeps the active layout, as Fcitx5 keeps the group
     layout — switching away from a non-Latin layout, or TPS on a non-US layout, is the

@@ -1,4 +1,5 @@
 {
   "name": { "message": "台語齒盤：ChromeOS 台語輸入法" },
+  "inputName": { "message": "台語齒盤" },
   "description": { "message": "免費、開源、跨裝置 ê 台灣話拍字家私" }
 }
