@@ -19,10 +19,10 @@ use protos::engine::{
 };
 
 use crate::common::{
-    build_dictionary_fst, build_syllables_fst, build_tkdb_v4, commit_text, config,
-    config_with_display_mode, continuous, empty_association_bin, fetch_at_pos_response,
-    fetch_hanji, fetch_hanji_with_custom, fetched_engine, install_lexicon, pick_of, send, Fetch,
-    Row,
+    build_dictionary_fst, build_dictionary_fst_tps_with_abbrev, build_syllables_fst,
+    build_syllables_fst_tps, build_tkdb_v4, commit_text, config, config_with_display_mode,
+    continuous, empty_association_bin, fetch_at_pos_response, fetch_hanji, fetch_hanji_with_custom,
+    fetched_engine, install_lexicon, pick_of, send, Fetch, Row,
 };
 use lexicon::{CustomEntry, LearnedEntry};
 use test_support::{engine_install_lock, write_temp};
@@ -1654,4 +1654,642 @@ fn pre_cap_hanji_dedupe_preserves_prefix_overlap_exclusions_in_step4b_and_step2a
             "{label}: truncated-group 阿某 must arrive via Step 4c and count as an abbreviation pick"
         );
     }
+}
+
+fn tps_boundary_rows() -> Vec<Row> {
+    vec![
+        Row {
+            toneless_key: "",
+            hanji: "教育部",
+            tl: "kàu-io̍k-pōo",
+            syll: 3,
+            freq: 16,
+        },
+        Row {
+            toneless_key: "",
+            hanji: "級",
+            tl: "kip",
+            syll: 1,
+            freq: 1304,
+        },
+        Row {
+            toneless_key: "",
+            hanji: "急",
+            tl: "kip",
+            syll: 1,
+            freq: 650,
+        },
+        Row {
+            toneless_key: "",
+            hanji: "舉辦",
+            tl: "kí-pān",
+            syll: 2,
+            freq: 25,
+        },
+        Row {
+            toneless_key: "",
+            hanji: "基本",
+            tl: "ki-pún",
+            syll: 2,
+            freq: 10,
+        },
+        Row {
+            toneless_key: "",
+            hanji: "所以",
+            tl: "sóo-í",
+            syll: 2,
+            freq: 669,
+        },
+        Row {
+            toneless_key: "",
+            hanji: "知影",
+            tl: "tsai-iánn",
+            syll: 2,
+            freq: 789,
+        },
+        Row {
+            toneless_key: "",
+            hanji: "電腦",
+            tl: "tiān-náu",
+            syll: 2,
+            freq: 10,
+        },
+        Row {
+            toneless_key: "",
+            hanji: "育幼院",
+            tl: "io̍k-iù-īnn",
+            syll: 3,
+            freq: 16,
+        },
+        Row {
+            toneless_key: "",
+            hanji: "紅嬰仔",
+            tl: "âng-enn-á",
+            syll: 3,
+            freq: 11,
+        },
+        Row {
+            toneless_key: "",
+            hanji: "紅嬰仔",
+            tl: "âng-inn-á",
+            syll: 3,
+            freq: 16,
+        },
+        Row {
+            toneless_key: "",
+            hanji: "阿姨",
+            tl: "a-î",
+            syll: 2,
+            freq: 10,
+        },
+        Row {
+            toneless_key: "",
+            hanji: "壓抑",
+            tl: "a̍h-ik",
+            syll: 2,
+            freq: 25,
+        },
+        Row {
+            toneless_key: "",
+            hanji: "毋是",
+            tl: "m̄ sī",
+            syll: 2,
+            freq: 25,
+        },
+        Row {
+            toneless_key: "",
+            hanji: "名聲",
+            tl: "miâ-siann",
+            syll: 2,
+            freq: 138,
+        },
+        Row {
+            toneless_key: "",
+            hanji: "物件",
+            tl: "mi̍h-kiānn",
+            syll: 2,
+            freq: 244,
+        },
+        Row {
+            toneless_key: "",
+            hanji: "毋",
+            tl: "m̄",
+            syll: 1,
+            freq: 39_475,
+        },
+        Row {
+            toneless_key: "",
+            hanji: "黃酸",
+            tl: "n̂g-sng",
+            syll: 2,
+            freq: 25,
+        },
+        Row {
+            toneless_key: "",
+            hanji: "五福宮",
+            tl: "ngóo-hok-kiong",
+            syll: 3,
+            freq: 16,
+        },
+        Row {
+            toneless_key: "",
+            hanji: "記起來",
+            tl: "kì--khí-lâi",
+            syll: 3,
+            freq: 16,
+        },
+        Row {
+            toneless_key: "",
+            hanji: "光起來",
+            tl: "kng-khí-lâi",
+            syll: 3,
+            freq: 32,
+        },
+        Row {
+            toneless_key: "",
+            hanji: "予我",
+            tl: "hōo--guá",
+            syll: 2,
+            freq: 25,
+        },
+        Row {
+            toneless_key: "",
+            hanji: "好額",
+            tl: "hó-gia̍h",
+            syll: 2,
+            freq: 100,
+        },
+        Row {
+            toneless_key: "",
+            hanji: "起來",
+            tl: "khí-lâi",
+            syll: 2,
+            freq: 506,
+        },
+        Row {
+            toneless_key: "",
+            hanji: "起來",
+            tl: "--khí-lâi",
+            syll: 2,
+            freq: 25,
+        },
+        Row {
+            toneless_key: "",
+            hanji: "返去",
+            tl: "tńg-khì",
+            syll: 2,
+            freq: 257,
+        },
+        Row {
+            toneless_key: "",
+            hanji: "--tńg-去",
+            tl: "--tńg-khì",
+            syll: 2,
+            freq: 25,
+        },
+        Row {
+            toneless_key: "",
+            hanji: "會用得",
+            tl: "erē-īng-tit",
+            syll: 3,
+            freq: 110,
+        },
+        Row {
+            toneless_key: "",
+            hanji: "入學er",
+            tl: "li̍p-o̍rh",
+            syll: 2,
+            freq: 25,
+        },
+        Row {
+            toneless_key: "",
+            hanji: "入學o",
+            tl: "li̍p-o̍h",
+            syll: 2,
+            freq: 25,
+        },
+        Row {
+            toneless_key: "",
+            hanji: "病院",
+            tl: "pēnn-īnn",
+            syll: 2,
+            freq: 100,
+        },
+        Row {
+            toneless_key: "",
+            hanji: "詩",
+            tl: "si",
+            syll: 1,
+            freq: 50,
+        },
+        Row {
+            toneless_key: "",
+            hanji: "是",
+            tl: "sī",
+            syll: 1,
+            freq: 1000,
+        },
+        Row {
+            toneless_key: "",
+            hanji: "死",
+            tl: "sí",
+            syll: 1,
+            freq: 900,
+        },
+        Row {
+            toneless_key: "",
+            hanji: "小姨",
+            tl: "sió-î",
+            syll: 2,
+            freq: 25,
+        },
+        Row {
+            toneless_key: "",
+            hanji: "記",
+            tl: "kì",
+            syll: 1,
+            freq: 200,
+        },
+    ]
+}
+
+fn install_tps_boundary_fixture() {
+    let rows = tps_boundary_rows();
+    let dict_path = write_temp("tps-boundary-dict.bin", &build_tkdb_v4(&rows));
+    let fst_path = build_dictionary_fst_tps_with_abbrev(&rows);
+    let association_path = write_temp("tps-boundary-assoc.bin", &empty_association_bin());
+    let syllables_path = build_syllables_fst_tps(&rows);
+    install_lexicon(&fst_path, &dict_path, &association_path, &syllables_path);
+}
+
+fn fetch_tps_keys(keys: &str, cfg: &AppConfig) -> Vec<CandidateMessage> {
+    let mut engine = Engine::new();
+    for ch in keys.chars() {
+        engine.apply(Intent::TpsKey { key: ch.into() }, cfg);
+    }
+    requests::apply(Fetch::default().intent(), &mut engine, cfg)
+        .continuous
+        .map(|c| c.candidates)
+        .unwrap_or_default()
+}
+
+#[test]
+fn tps_boundary_abbreviations_disambiguate_space_hyphen_and_keystroke_flows() {
+    let _lock = engine_install_lock();
+    install_tps_boundary_fixture();
+    let tps_cfg = config("tps");
+
+    // `ㄍ ㄧ ㄅ` and `ㄍ-ㄧ-ㄅ` isolate 教育部 without leaking 級 / 急 / 舉辦 / 基本.
+    for raw in ["ㄍ ㄧ ㄅ", "ㄍ-ㄧ-ㄅ"] {
+        assert_eq!(hanji(raw, "tps"), vec!["教育部"], "{raw:?}");
+    }
+    for raw in ["ㄍ ㄧ", "ㄍ-ㄧ"] {
+        assert!(
+            !hanji(raw, "tps").contains(&"教育部".to_string()),
+            "{raw:?}"
+        );
+    }
+    // `ㄍㄧ ㄅ` / `ㄍㄧ-ㄅ` stay phonetic (valid TPS syllable chunk `ㄍㄧ`).
+    for raw in ["ㄍㄧ ㄅ", "ㄍㄧ-ㄅ"] {
+        let words = hanji(raw, "tps");
+        assert!(!words.contains(&"教育部".to_string()), "{raw:?}: {words:?}");
+        assert!(
+            words.contains(&"舉辦".to_string()) && words.contains(&"基本".to_string()),
+            "{raw:?}: {words:?}"
+        );
+        assert!(
+            !words.contains(&"級".to_string()) && !words.contains(&"急".to_string()),
+            "{raw:?}: {words:?}"
+        );
+    }
+
+    // Keystroke flows through `Intent::TpsKey`: bypasses coda folding and Rule 1 palatalization.
+    for (typed, expected) in [
+        ("ㄍ ㄧ ㄅ", "教育部"),
+        ("ㄙ ㄧ", "所以"),
+        ("ㄗ ㄧ", "知影"),
+        ("ㄉ ㄋ", "電腦"),
+    ] {
+        let words: Vec<String> = fetch_tps_keys(typed, &tps_cfg)
+            .into_iter()
+            .filter_map(|c| c.hanji)
+            .collect();
+        assert!(
+            words.iter().any(|h| h == expected),
+            "{typed:?} must include {expected}: {words:?}"
+        );
+    }
+
+    // Trailing Space / Hyphen suppress abbreviations and keep §41 intact.
+    assert_eq!(hanji("ㄒㄧ ", "tps"), vec!["詩"]);
+    let kip_space = hanji("ㄍㄧㆴ ", "tps");
+    assert!(
+        kip_space.contains(&"級".to_string()) && !kip_space.contains(&"教育部".to_string()),
+        "{kip_space:?}"
+    );
+    for raw in ["ㄍ ㄧ ", "ㄍ ㄧ ㄅ ", "ㄍ-ㄧ-", "ㄍ-ㄧ-ㄅ-"] {
+        assert!(
+            !hanji(raw, "tps").contains(&"教育部".to_string()),
+            "{raw:?}"
+        );
+    }
+    assert!(!hanji("ㄚ ㄧ ", "tps").contains(&"壓抑".to_string()));
+}
+
+#[test]
+fn tps_standalone_syllables_khinsiann_leading_boundary_and_aliases() {
+    let _lock = engine_install_lock();
+    install_tps_boundary_fixture();
+    let tps_cfg = config("tps");
+
+    // Standalone-syllable segments & `ㆳ` → `ㆪ` alias.
+    for raw in ["ㄧ ㄧ ㆪ", "ㄧ-ㄧ-ㆪ", "ㄧ ㄧ ㆳ"] {
+        assert_eq!(hanji(raw, "tps"), vec!["育幼院"], "{raw:?}");
+    }
+    for raw in ["ㄚ ㄧ", "ㄚ-ㄧ"] {
+        let (mut engine, cands) = listed(raw, &tps_cfg, Fetch::default());
+        let words: Vec<&str> = cands.iter().filter_map(|c| c.hanji.as_deref()).collect();
+        assert!(
+            words.contains(&"阿姨") && words.contains(&"壓抑"),
+            "{raw:?}: {words:?}"
+        );
+        assert_eq!(
+            abbreviation(
+                &mut engine.clone(),
+                pick_of(row_of(&cands, "阿姨", raw.len() as u32), CommitScript::Lead),
+                &tps_cfg,
+            ),
+            Some(false)
+        );
+        assert_eq!(
+            abbreviation(
+                &mut engine,
+                pick_of(row_of(&cands, "壓抑", raw.len() as u32), CommitScript::Lead),
+                &tps_cfg,
+            ),
+            Some(true)
+        );
+    }
+    for raw in ["ㄇ ㄒ", "ㄇ-ㄒ"] {
+        let words = hanji(raw, "tps");
+        assert!(
+            words.contains(&"名聲".to_string()) && words.contains(&"毋是".to_string()),
+            "{raw:?}: {words:?}"
+        );
+    }
+    for raw in ["ㄇ ㄍ", "ㄇ-ㄍ"] {
+        // Front-segment `m̄` (tone 7) is dropped by §41 `SpaceClosed` on `ㄇ ` / `ㄇ-`,
+        // leaving the abbreviation hit 物件 alone.
+        assert_eq!(hanji(raw, "tps"), vec!["物件"], "{raw:?}");
+    }
+    assert_eq!(hanji("ㄫ ㄙ", "tps"), vec!["黃酸"]);
+
+    // Khinsiann `--` filtering and mixed cluster segments.
+    for raw in ["ㄍ ㄎ ㄌ", "ㄍ ㄎㄌ"] {
+        let words = hanji(raw, "tps");
+        assert!(
+            words.contains(&"光起來".to_string()) && words.contains(&"記起來".to_string()),
+            "{raw:?}: {words:?}"
+        );
+    }
+    for raw in ["ㄍ--ㄎ-ㄌ", "ㄍ--ㄎ ㄌ", "ㄍ--ㄎㄌ"] {
+        assert_eq!(hanji(raw, "tps"), vec!["記起來"], "{raw:?}");
+    }
+    let h_g = hanji("ㄏ ㆣ", "tps");
+    assert!(
+        h_g.contains(&"好額".to_string()) && h_g.contains(&"予我".to_string()),
+        "{h_g:?}"
+    );
+    assert_eq!(hanji("ㄏ--ㆣ", "tps"), vec!["予我"]);
+
+    // Leading boundary-0 polarity.
+    let pairs = |raw: &str| -> Vec<(String, String)> {
+        fetch(raw, "tps")
+            .into_iter()
+            .filter_map(|c| c.hanji.map(|h| (h, c.canonical_tl)))
+            .collect()
+    };
+    for raw in ["-ㄉ ㄎ", "-ㄉ-ㄎ", "-ㄉㄎ"] {
+        assert_eq!(
+            pairs(raw),
+            vec![("-返去".to_string(), "tńg-khì".to_string())],
+            "{raw:?}"
+        );
+    }
+    for raw in ["--ㄉ ㄎ", "--ㄉ-ㄎ", "--ㄉㄎ"] {
+        assert_eq!(
+            pairs(raw),
+            vec![
+                ("--返去".to_string(), "tńg-khì".to_string()),
+                ("--tńg-去".to_string(), "--tńg-khì".to_string()),
+            ],
+            "{raw:?}"
+        );
+    }
+
+    // Mid-sentence `記` + `--ㄎ ㄌ` with `khinsiann_in_hanji = true`.
+    let cfg_khin = AppConfig {
+        is_hanji_first: true,
+        khinsiann_in_hanji: true,
+        ..config("tps")
+    };
+    let handle = continuous("ㄍㄧ˪--ㄎ ㄌ", 1, &cfg_khin);
+    let initial = send(
+        &handle,
+        1,
+        Method::FetchAtPos(FetchAtPos::default()),
+        &cfg_khin,
+    )
+    .response
+    .continuous
+    .expect("initial list");
+    let ki_row = row_of(&initial.candidates, "記", 8);
+    send(
+        &handle,
+        1,
+        Method::CommitContinuous(CommitContinuous {
+            canonical_text: ki_row.display_text.clone(),
+            association_tl: ki_row.canonical_tl.clone(),
+            hanji: ki_row.hanji.clone(),
+            consumed_bytes: ki_row.consumed_span_end,
+            syllable_count: ki_row.syllable_count,
+            script: protos::engine::CommitScript::Lead as i32,
+            roman: ki_row.roman.clone(),
+        }),
+        &cfg_khin,
+    );
+    let tail_list = send(
+        &handle,
+        1,
+        Method::FetchAtPos(FetchAtPos::default()),
+        &cfg_khin,
+    )
+    .response
+    .continuous
+    .expect("tail list");
+    let khl_row = tail_list
+        .candidates
+        .iter()
+        .find(|c| c.display_text == "起來" && c.canonical_tl == "khí-lâi")
+        .unwrap_or_else(|| panic!("expected 起來 on `--ㄎ ㄌ`: {:?}", tail_list.candidates));
+    assert_eq!(khl_row.hanji.as_deref(), Some("--起-來"));
+    let committed = send(
+        &handle,
+        1,
+        Method::CommitContinuous(CommitContinuous {
+            canonical_text: khl_row.display_text.clone(),
+            association_tl: khl_row.canonical_tl.clone(),
+            hanji: khl_row.hanji.clone(),
+            consumed_bytes: khl_row.consumed_span_end,
+            syllable_count: khl_row.syllable_count,
+            script: protos::engine::CommitScript::Lead as i32,
+            roman: khl_row.roman.clone(),
+        }),
+        &cfg_khin,
+    );
+    assert_eq!(
+        commit_text(&committed.response).as_deref(),
+        Some("記--起-來")
+    );
+    assert_eq!(committed.learning.usage.map(|u| u.abbreviation), Some(true));
+
+    // Dialect `ㄜ` ↔ `ㄛ` and glyph alias `ㆳ` → `ㆪ`.
+    assert_eq!(hanji("ㄜ ㄧ ㄉ", "tps"), vec!["會用得"]);
+    assert_eq!(hanji("ㄛ ㄧ ㄉ", "tps"), vec!["會用得"]);
+    assert_eq!(hanji("ㄌ ㄜ", "tps"), vec!["入學er"]);
+    assert_eq!(hanji("ㄌ ㄛ", "tps"), vec!["入學er", "入學o"]);
+    assert_eq!(hanji("ㄅ ㆳ", "tps"), vec!["病院"]);
+    assert_eq!(hanji("ㄅ-ㆳ", "tps"), vec!["病院"]);
+}
+
+#[test]
+fn tps_boundary_and_unseparated_abbreviations_share_bucket_and_user_rows() {
+    let _lock = engine_install_lock();
+    install_tps_boundary_fixture();
+    let cfg = config("tps");
+
+    let (mut engine, cands) = listed("ㄍ ㄧ ㄅ", &cfg, Fetch::default());
+    let kau_row = row_of(&cands, "教育部", "ㄍ ㄧ ㄅ".len() as u32);
+    assert_eq!(
+        abbreviation(&mut engine, pick_of(kau_row, CommitScript::Lead), &cfg),
+        Some(true)
+    );
+
+    let mut freq = ranking::FrequencyMap::new();
+    freq.insert(
+        "教育部".to_string(),
+        "kàu-io̍k-pōo".to_string(),
+        ranking::FrequencyData {
+            abbrev_count: 1,
+            abbrev_last_used_ms: crate::common::NOW_MS,
+            ..Default::default()
+        },
+    );
+    for plain_raw in ["ㄍㄧㄅ", "ㄍㄧㆴ"] {
+        let mut plain_engine = crate::common::continuous_engine(&cfg, plain_raw);
+        let resp = requests::apply(
+            Intent::FetchAtPos {
+                now_ms: crate::common::NOW_MS,
+                literal_roman_candidate_disabled: false,
+                user_rows: composing::UserRows {
+                    frequency: freq.clone(),
+                    ..Default::default()
+                },
+                context: ranking::ContextRanks::empty().clone(),
+            },
+            &mut plain_engine,
+            &cfg,
+        );
+        let plain_hanji: Vec<String> = resp
+            .continuous
+            .expect("list")
+            .candidates
+            .into_iter()
+            .filter_map(|c| c.hanji)
+            .collect();
+        assert_eq!(
+            plain_hanji.first().map(String::as_str),
+            Some("教育部"),
+            "{plain_raw:?}: {plain_hanji:?}"
+        );
+    }
+
+    // Custom entries & learned phrases.
+    let custom = vec![
+        CustomEntry {
+            roman: "Tân Kiàn-tiong".into(),
+            hanji: Some("陳建中".into()),
+        },
+        CustomEntry {
+            roman: "Tâi-gí 2".into(),
+            hanji: Some("台語2".into()),
+        },
+        CustomEntry {
+            roman: "--kài-hó".into(),
+            hanji: Some("蓋好".into()),
+        },
+        CustomEntry {
+            roman: "éng-hó".into(),
+            hanji: Some("永好".into()),
+        },
+    ];
+    assert_eq!(
+        fetch_hanji_with_custom("ㄉ ㄍ ㄉ", "tps", custom.clone()),
+        vec!["陳建中"]
+    );
+    assert_eq!(
+        fetch_hanji_with_custom("ㄉ ㆣ", "tps", custom.clone()),
+        vec!["台語2"]
+    );
+    assert!(fetch_hanji_with_custom("-ㄍ ㄏ", "tps", custom.clone()).is_empty());
+    assert_eq!(
+        fetch_hanji_with_custom("--ㄍ ㄏ", "tps", custom.clone()),
+        vec!["--蓋好"]
+    );
+    assert_eq!(
+        fetch_hanji_with_custom("ㄝ ㄏ", "tps", custom.clone()),
+        vec!["永好"]
+    );
+    assert_eq!(
+        fetch_hanji_with_custom("ㄧ ㄏ", "tps", custom),
+        vec!["永好"]
+    );
+
+    let gbtsp = LearnedEntry {
+        hanji: "我欲食飯".into(),
+        canonical_tl: "guá beh tsia̍h-pn̄g".into(),
+    };
+    let (_, gbtsp_rows) = listed(
+        "ㆣ ㆠ ㄐ ㄅ",
+        &cfg,
+        Fetch {
+            abbreviated_learned: vec![gbtsp],
+            ..Fetch::default()
+        },
+    );
+    assert_eq!(
+        row_of(&gbtsp_rows, "我欲食飯", "ㆣ ㆠ ㄐ ㄅ".len() as u32).canonical_tl,
+        "guá beh tsia̍h-pn̄g"
+    );
+
+    let kkhl = LearnedEntry {
+        hanji: "記起來".into(),
+        canonical_tl: "kì--khí-lâi".into(),
+    };
+    let kkhl_plain = LearnedEntry {
+        hanji: "記起來".into(),
+        canonical_tl: "kì-khí-lâi".into(),
+    };
+    let (_, k_dd_rows) = listed(
+        "ㄍ--ㄎ-ㄌ",
+        &cfg,
+        Fetch {
+            abbreviated_learned: vec![kkhl, kkhl_plain],
+            ..Fetch::default()
+        },
+    );
+    assert_eq!(
+        row_of(&k_dd_rows, "記起來", "ㄍ--ㄎ-ㄌ".len() as u32).canonical_tl,
+        "kì--khí-lâi"
+    );
 }

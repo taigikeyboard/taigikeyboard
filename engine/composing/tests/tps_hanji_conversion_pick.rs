@@ -1115,3 +1115,89 @@ fn a_one_word_path_leads_a_picked_one_syllable_prefix_in_tps() {
     assert_eq!(word, ["是", "仙", "死", "詩", "小姨"]);
     assert_eq!(word, sentence);
 }
+
+fn install_tps_abbrev_fixture() {
+    let rows = [
+        row("死", "sí", 1, 900),
+        row("詩", "si", 1, 50),
+        row("是", "sī", 1, 1000),
+        row("小姨", "sió-î", 2, 200),
+        row("級", "kip", 1, 1304),
+        row("急", "kip", 1, 650),
+        row("教育部", "kàu-io̍k-pōo", 3, 16),
+        row("育幼院", "io̍k-iù-īnn", 3, 16),
+    ];
+    install_rows(
+        &rows,
+        &rows,
+        crate::common::build_dictionary_fst_tps_with_abbrev,
+    );
+}
+
+#[test]
+fn tps_boundary_abbreviation_stays_unconverted_and_nails_as_abbrev_pick() {
+    let _lock = engine_install_lock();
+    install_tps_abbrev_fixture();
+    let config = config_converting("tps");
+
+    // 1. Typing `ㄍ ㄧ ㄅ` at buffer start keeps conversion empty and nails as abbreviation.
+    let mut engine = Engine::new();
+    for ch in "ㄍ ㄧ ㄅ".chars() {
+        tps_key(&mut engine, &ch.to_string(), &config);
+    }
+    assert!(converted_words(&engine).is_empty());
+    assert_eq!(
+        engine.word_list_start(&config),
+        Some(WordListStart::InTail(0))
+    );
+    let listed = list(&mut engine, &config);
+    let row = listed
+        .iter()
+        .find(|c| c.hanji.as_deref() == Some("教育部"))
+        .unwrap_or_else(|| panic!("expected 教育部 on `ㄍ ㄧ ㄅ`: {listed:?}"));
+    let applied = engine.apply_learning(pick_of(row, CommitScript::Lead), &config);
+    assert_eq!(applied.learning.usage.map(|u| u.abbreviation), Some(true));
+    assert_eq!(
+        nailed_shown(&engine),
+        vec![("教育部".into(), "ㄍ ㄧ ㄅ".into(), true)]
+    );
+
+    // 2. Closed word (`死` from `ㄒㄧˋ`) followed by `ㄍ ㄧ ㄅ` lists shifted tail span.
+    let mut engine = Engine::new();
+    for ch in "ㄒㄧˋㄍ ㄧ ㄅ".chars() {
+        tps_key(&mut engine, &ch.to_string(), &config);
+    }
+    assert_eq!(converted_words(&engine), vec![((0, 8), "死".into())]);
+    assert_eq!(
+        engine.word_list_start(&config),
+        Some(WordListStart::InTail(8))
+    );
+    let listed = list(&mut engine, &config);
+    let row = listed
+        .iter()
+        .find(|c| c.hanji.as_deref() == Some("教育部"))
+        .unwrap_or_else(|| panic!("expected 教育部 in shifted tail: {listed:?}"));
+    assert_eq!(row.consumed_span_end, "ㄒㄧˋㄍ ㄧ ㄅ".len() as u32);
+    let applied = engine.apply_learning(pick_of(row, CommitScript::Lead), &config);
+    assert_eq!(applied.learning.usage.map(|u| u.abbreviation), Some(true));
+    assert_eq!(
+        nailed_shown(&engine),
+        vec![
+            ("死".into(), "ㄒㄧˋ".into(), false),
+            ("教育部".into(), "ㄍ ㄧ ㄅ".into(), true),
+        ]
+    );
+
+    // 3. Hyphenated standalone-syllable opening `ㄧ-ㄧ-ㆪ` stays unconverted and lists 育幼院 first.
+    let mut engine = Engine::new();
+    for ch in "ㄧ-ㄧ-ㆪ".chars() {
+        tps_key(&mut engine, &ch.to_string(), &config);
+    }
+    assert!(converted_words(&engine).is_empty());
+    assert_eq!(
+        engine.word_list_start(&config),
+        Some(WordListStart::InTail(0))
+    );
+    let listed = list(&mut engine, &config);
+    assert_eq!(hanji_of(&listed), vec!["育幼院"], "{listed:?}");
+}
