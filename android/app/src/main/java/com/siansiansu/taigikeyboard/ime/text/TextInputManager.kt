@@ -11,6 +11,7 @@ import com.siansiansu.taigikeyboard.ime.dictionary.TaigiWord
 import com.siansiansu.taigikeyboard.ime.popup.KeyPopupManager
 import com.siansiansu.taigikeyboard.ime.settings.OneHandedMode
 import com.siansiansu.taigikeyboard.ime.text.composing.ComposingManager
+import com.siansiansu.taigikeyboard.ime.text.key.KeyCode
 import com.siansiansu.taigikeyboard.ime.text.key.KeyData
 import com.siansiansu.taigikeyboard.ime.text.key.KeyVariation
 import com.siansiansu.taigikeyboard.ime.text.keyboard.ImeKeyEventDispatcher
@@ -21,6 +22,7 @@ import com.siansiansu.taigikeyboard.ime.text.keyboard.KeyboardUiCoordinator
 import com.siansiansu.taigikeyboard.ime.text.keyboard.KeyboardUiState
 import com.siansiansu.taigikeyboard.ime.text.keyboard.SplitKeyboardPolicy
 import com.siansiansu.taigikeyboard.ime.text.keyboard.TextInputKeyHandler
+import com.siansiansu.taigikeyboard.ime.text.keyboard.goodTaigiPage
 import com.siansiansu.taigikeyboard.ime.text.keyboard.performSpaceFlickSwitch
 import com.siansiansu.taigikeyboard.ime.text.layout.LayoutManager
 import com.siansiansu.taigikeyboard.ime.text.smartbar.SmartbarManager
@@ -555,7 +557,33 @@ class TextInputManager(
     /** Forwarder kept for external callers — [SmartbarManager],
      *  [com.siansiansu.taigikeyboard.ime.media.MediaInputManager], and the
      *  [ImeKeyEventDispatcher] `onDispatchKeyPress` lambda. */
-    fun sendKeyPress(keyData: KeyData) = keyHandler.sendKeyPress(keyData)
+    fun sendKeyPress(keyData: KeyData) {
+        if (keyData.code == KeyCode.VIEW_GOOD_TAIGI) {
+            showLetters(if (prefs.inputMode == "english") prefs.lastTaigiInputMode else prefs.inputMode)
+        } else {
+            keyHandler.sendKeyPress(keyData)
+        }
+    }
+
+    /**
+     * Switches to [inputMode] and shows its letters, for the GoodTaigi grid and the key that goes back to it. The
+     * composition is the old script's: it is committed first, or the mode change would drop it.
+     */
+    internal fun showLetters(inputMode: String) {
+        if (inputMode != prefs.inputMode) {
+            val manager = getComposingManager()
+            taigikeyboard.currentInputConnection?.let { manager?.commitComposition(it) }
+            manager?.disarmAutoSpace()
+            taigikeyboard.clearSpaceMarks()
+            prefs.inputMode = inputMode
+            // The ordinary rows come with the layout reload the mode change starts, as from the toolbar. A push
+            // before it would take the grid away and show the old script's rows; those letters need no page turn.
+            if (goodTaigiPage(prefs.goodTaigi, KeyboardMode.CHARACTERS, inputMode, isSplit = false) == null) return
+            // The keys learn the mode with this push; without it the page turns to the old script first.
+            invalidateAllKeys()
+        }
+        keyHandler.sendKeyPress(KeyData(KeyCode.VIEW_CHARACTERS))
+    }
 
     private fun switchInputModeForSpaceFlick() {
         performSpaceFlickSwitch(

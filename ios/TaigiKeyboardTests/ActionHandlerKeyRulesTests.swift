@@ -33,13 +33,13 @@ final class ActionHandlerKeyRulesTests: XCTestCase {
     }
 
     func testKeepsAutoSpaceArm_shiftPageTranslateAndCycleKeyOnly() {
-        // trace: `keepsAutoSpaceArm` — `.shift`, every `.keyboardType`, `.custom("translate")`
-        // and the TPS ↻ key write nothing; another custom action, character, space or backspace
+        // trace: `keepsAutoSpaceArm` — `.shift`, every `.keyboardType`, `.custom("translate")`,
+        // `.goodTaigi` and the TPS ↻ key write nothing; another custom action, character, space or backspace
         // writes or leaves the document path.
         let keeps: [KeyboardAction] = [
             .shift(.lowercased), .keyboardType(.numeric),
             .keyboardType(.symbolic), .keyboardType(.alphabetic), .keyboardType(.emojis),
-            .custom(named: "translate"),
+            .custom(named: "translate"), .goodTaigi,
             .character(CustomLayout.cycleKey),
         ]
         for action in keeps {

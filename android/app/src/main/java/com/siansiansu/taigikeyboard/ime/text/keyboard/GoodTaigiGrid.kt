@@ -51,6 +51,7 @@ import com.siansiansu.taigikeyboard.ime.text.composing.ComposingManager
 import com.siansiansu.taigikeyboard.ime.text.composing.clusters
 import com.siansiansu.taigikeyboard.ime.text.key.KeyCode
 import com.siansiansu.taigikeyboard.ime.text.key.KeyData
+import com.siansiansu.taigikeyboard.ime.text.key.KeyType
 import com.siansiansu.taigikeyboard.ime.text.keyboard.GoodTaigiTouchTracker.Phase
 import com.siansiansu.taigikeyboard.ime.text.layout.GoodTaigiArrangement
 import com.siansiansu.taigikeyboard.ime.theme.GoodTaigiWheelStyle
@@ -80,26 +81,19 @@ internal fun goodTaigiPage(
     }
 
 /**
- * The key rows shown in the grid's place. GoodTaigi's letters have no digits, so its symbol page opens with them;
- * a split keyboard shows the ordinary letters instead of the grid, so its symbol page is the ordinary one too.
+ * The key rows shown while the grid is selected: English, the symbol pages and `1 2 / 3 4`. The key that turns between them
+ * goes back to the grid instead, which is where both are opened from. A split keyboard shows the ordinary letters
+ * instead of the grid, so its rows stay as they are.
  * CROSS-PLATFORM INVARIANT — mirrors iOS CustomLayoutService.keyboardLayout.
  */
-internal fun KeyboardLayoutData.withGoodTaigiDigitRow(
+internal fun KeyboardLayoutData.withGoodTaigiKey(
     config: String,
     isSplit: Boolean,
-): KeyboardLayoutData = if (digitRow.isEmpty() || isSplit || !config.startsWith("1")) this else copy(rows = listOf(digitRow) + rows)
-
-/**
- * These dimensions with [rowCount] rows in the height of [originalCount], so that turning the page keeps the
- * keyboard's size, and the pixels the division leaves over.
- */
-internal fun KeyDimensions.fittingRows(
-    rowCount: Int,
-    originalCount: Int,
-): Pair<KeyDimensions, Int> {
-    if (rowCount == originalCount) return this to 0
-    val height = goodTaigiGridHeight(originalCount, this)
-    return copy(desiredKeyHeight = height / rowCount - 2 * keyMarginV) to height % rowCount
+): KeyboardLayoutData {
+    if (isSplit || !config.startsWith("1")) return this
+    val replaced = if (mode == KeyboardMode.CHARACTERS) KeyCode.VIEW_SYMBOLS else KeyCode.VIEW_CHARACTERS
+    val key = KeyData(KeyCode.VIEW_GOOD_TAIGI, label = "view_good_taigi", type = KeyType.SYSTEM_GUI)
+    return copy(rows = rows.map { row -> row.map { if (it.code == replaced) key else it } })
 }
 
 /** The grid's height: that of the key rows it replaces, so switching layouts keeps the keyboard's size. */
@@ -976,26 +970,6 @@ private class GridSession(
         manager.requestTaigiCandidateRefresh()
     }
 
-    /**
-     * Switches the script and shows its letters. The composition is the old script's: it is
-     * committed first, or the mode change would drop it.
-     */
-    private fun showLetters(inputMode: String) {
-        if (inputMode != service.prefs.inputMode) {
-            val cm = manager.getComposingManager()
-            service.currentInputConnection?.let { cm?.commitComposition(it) }
-            cm?.disarmAutoSpace()
-            service.clearSpaceMarks()
-            service.prefs.inputMode = inputMode
-            // The ordinary rows come with the layout reload the mode change starts, as from the toolbar. A push
-            // before it would take the grid away and show the old script's rows; those letters need no page turn.
-            if (goodTaigiPage(service.prefs.goodTaigi, KeyboardMode.CHARACTERS, inputMode, isSplit = false) == null) return
-            // The keys learn the mode with this push; without it the page turns to the old script first.
-            manager.invalidateAllKeys()
-        }
-        ime.dispatchKeyPress(KeyData(KeyCode.VIEW_CHARACTERS))
-    }
-
     private fun apply(result: GoodTaigiResult) {
         endpoint = ""
         if (history.lastOrNull()?.let { it.second != raw } == true) {
@@ -1014,8 +988,8 @@ private class GridSession(
         val bar = service.smartbarManager
         if (before.isEmpty()) caretMoved = false
         when (result.action) {
-            "abc" -> showLetters("english")
-            "taigi" -> showLetters(if (service.prefs.inputMode == "english") service.prefs.lastTaigiInputMode else service.prefs.inputMode)
+            "abc" -> manager.showLetters("english")
+            "taigi" -> press(KeyCode.VIEW_GOOD_TAIGI)
             "numbers" -> press(KeyCode.VIEW_SYMBOLS)
             "shift" -> press(KeyCode.SHIFT)
             "emoji" -> press(KeyCode.SWITCH_TO_MEDIA_CONTEXT)

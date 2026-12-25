@@ -17,8 +17,6 @@ data class KeyboardLayoutData(
     val name: String,
     val direction: String,
     val rows: List<List<KeyData>>,
-    /** The digits [rows] can open with ([withGoodTaigiDigitRow]); empty but on the symbol page. */
-    val digitRow: List<KeyData> = emptyList(),
 ) {
     companion object {
         fun from(computed: ComputedLayoutData): KeyboardLayoutData =
@@ -27,7 +25,6 @@ data class KeyboardLayoutData(
                 name = computed.name,
                 direction = computed.direction,
                 rows = computed.arrangement.map { row -> row.toList() },
-                digitRow = computed.digitRow,
             )
     }
 }

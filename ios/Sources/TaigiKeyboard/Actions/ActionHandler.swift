@@ -431,7 +431,7 @@ public class ActionHandler: StandardKeyboardActionHandler {
     /// CROSS-PLATFORM INVARIANT — mirrors Android `keepsAutoSpaceArm`.
     static func keepsAutoSpaceArm(_ action: KeyboardAction) -> Bool {
         switch action {
-        case .shift, .keyboardType, .custom("translate"): true
+        case .shift, .keyboardType, .custom("translate"), .goodTaigi: true
         case let .character(char): char == CustomLayout.cycleKey
         default: false
         }

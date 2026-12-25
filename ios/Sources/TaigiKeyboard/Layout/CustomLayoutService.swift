@@ -26,25 +26,28 @@ class CustomLayoutService {
         config.buttonCornerRadius = appearance.keyCornerRadius
         let gapFraction = Self.isSplittable(context.keyboardType) ? splitGapFraction : nil
         let isEnglishAlphabetic = context.keyboardType == .alphabetic && SharedSettings.shared.inputMode == .english
-        var keyDefs = selectLayout(for: context)
-        // GoodTaigi's letters have no digits, so its symbol page opens with them. The rows share the height
-        // of the page without them, so turning the page keeps the keyboard's size. A split keyboard shows
-        // the ordinary letters in place of the grid, so its symbol page is the ordinary one too.
-        // CROSS-PLATFORM INVARIANT — mirrors Android KeyboardLayoutData.withGoodTaigiDigitRow.
-        if context.keyboardType == .numeric, gapFraction == nil, SharedSettings.shared.isGoodTaigiGridOn {
-            config.rowHeight *= CGFloat(keyDefs.count) / CGFloat(keyDefs.count + 1)
-            keyDefs.insert(TaigiLayouts.digitRow, at: 0)
-        }
         let converter = LayoutConverter(
             context: context,
             config: config,
             splitGapFraction: gapFraction,
             usesWideReturnKey: isEnglishAlphabetic,
         )
+        let keyDefs = selectLayout(for: context)
 
         layoutLogger.debug("[LAYOUT] keyboardType=\(String(describing: context.keyboardType)) rows=\(keyDefs.count) splitGap=\(gapFraction.map { "\($0)" } ?? "none")")
 
-        return converter.convert(keyDefs)
+        var layout = converter.convert(keyDefs)
+        // While the GoodTaigi grid is on, the key that turns between the English letters and the symbols goes
+        // back to the grid instead, which is where both are opened from. A split keyboard shows the ordinary
+        // letters in place of the grid, so its rows stay as they are.
+        // CROSS-PLATFORM INVARIANT — mirrors Android KeyboardLayoutData.withGoodTaigiKey.
+        guard gapFraction == nil, SharedSettings.shared.isGoodTaigiGridOn else { return layout }
+        switch context.keyboardType {
+        case .alphabetic where isEnglishAlphabetic: replace(.keyboardType(.numeric), in: &layout)
+        case .numeric, .symbolic: replace(.keyboardType(.alphabetic), in: &layout)
+        default: break
+        }
+        return layout
     }
 
     /// The pages that split: the letters and the two symbol pages (`123`, `#+=`), Android's
@@ -58,6 +61,15 @@ class CustomLayoutService {
     }
 
     // MARK: - Private
+
+    /// Puts the key back to the GoodTaigi grid where `action` is, at the same size.
+    private func replace(_ action: KeyboardAction, in layout: inout KeyboardLayout) {
+        for row in layout.itemRows.indices {
+            for column in layout.itemRows[row].indices where layout.itemRows[row][column].action == action {
+                layout.itemRows[row][column].action = .goodTaigi
+            }
+        }
+    }
 
     /// Returns the globe or iPhone variant based on device requirements
     private func resolveLayout(
