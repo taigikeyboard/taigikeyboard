@@ -573,7 +573,7 @@ def test_discord_payload_stays_under_the_embed_limit():
     description = payload["embeds"][0]["description"]
     assert 4000 < len(description.encode("utf-16-le")) // 2 <= 4096
     assert "• 𪜶0000 in\n" in description
-    assert "\n…賰的請看附件 diff.md。\n\n[Issue #7](" in description
+    assert "\n…賰的請看 issue。\n\n[Issue #7](" in description
 
 
 def test_main_reports_only_new_data_to_the_workflow(report, monkeypatch, tmp_path):

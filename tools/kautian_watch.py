@@ -765,7 +765,7 @@ def discord_lines(report: str) -> list[str]:
 def discord_payload(report: str, repo: str, number: int) -> dict[str, object]:
     url = f"https://github.com/{repo}/issues/{number}"
     footer = f"\n\n[Issue #{number}]({url})"
-    omitted = "\n…賰的請看附件 diff.md。"
+    omitted = "\n…賰的請看 issue。"
 
     def length(text: str) -> int:
         # UTF-16 units, the larger count for Hanji outside the BMP.
