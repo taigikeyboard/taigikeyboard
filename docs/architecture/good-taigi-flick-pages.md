@@ -2,13 +2,13 @@
 
 > **Status**: Built (design accepted by the maintainer, 2026-12-23). Key tables and decoding: `engine/phonetics/src/good_taigi/pages.rs`.
 
-With a [GoodTaigi](good-taigi.md) card selected, `ABC` and `123` used to leave the flick grid for the QWERTY English rows and the ordinary symbol rows. Both are flick pages of the same grid. The frame is GoodTaigi's; the twelve middle keys follow azooKey (`references/azooKey/AzooKeyCore/Sources/KeyboardViews/Custard/FlickEnglishCustard.swift`, `FlickNumberSymbolsCustard.swift`, checked at `e5c31f1e`).
+With a [GoodTaigi](good-taigi.md) card selected, `ABC` and `123` leave the flick grid for the QWERTY English rows and the ordinary symbol rows. With Flick English and numbers on (Settings › GoodTaigi, off by default) both are flick pages of the same grid instead; the rest of this document describes them. The frame is GoodTaigi's; the twelve middle keys follow azooKey (`references/azooKey/AzooKeyCore/Sources/KeyboardViews/Custard/FlickEnglishCustard.swift`, `FlickNumberSymbolsCustard.swift`, checked at `e5c31f1e`).
 
 The tables show the built-in grid. In a custom layout with moved keys the function keys follow its arrangement on these pages too, and unless 文/A sits right above Space the English page has two space keys ([`good-taigi.md`](good-taigi.md) § Custom layouts).
 
 ## Decisions
 
-- English is always flick while GoodTaigi is selected, also from the toolbar's `EN` chip. No setting turns this off. (azooKey does have a separate English layout setting, `EnglishKeyboardLayout`.)
+- One switch turns on both pages, and it is off by default (maintainer, 2026-12-25; until then they were always on). It also decides what the toolbar's `EN` chip opens. While it is off, the bottom-left key of the English rows and of both symbol pages (and of Android's `1 2 / 3 4` page) is `九宮`, back to the grid in the Taigi mode used last (maintainer, 2026-12-26), in place of `123` / `ABC`: those only turned between English and the symbols. The symbols are opened from the grid. The symbol page has no digit row; digits are on the English rows. A split keyboard, and on Android a password field, shows the ordinary letters instead of the grid, so there the keys stay `123` / `ABC`. Storage: iOS `gridPages`, Android the tenth flag of `keyboard__good_taigi`. (azooKey has a separate English layout setting too, `EnglishKeyboardLayout`.)
 - The 漢 / lô key does nothing in English, so on that page it joins the space key below it as one space key two cells high.
 - There is no third flick page for the `#+=` symbols. The toolbar's symbol panel covers them.
 - On Android a field that takes no composition (a password) keeps the ordinary key rows, as on the Taigi page.
@@ -64,7 +64,7 @@ Each cell reads tap, ← left, ↑ up, → right, ↓ down. A dash means no char
 | 17 | `0` | `~` | `…` | `—` | – |
 | 18 | `.` | `-` | `?` | `!` | `,` |
 
-- The key faces read as on azooKey: a key names its characters in one line, letters in capitals (`ABC`, `@#/&_`), and a digit has its flicks in a small line below it (`2` over `¥$€`). The order is tap, left, up, right, down, but brackets read in pairs (`「」『』`) and key 18 reads `.,?!-`. The hints setting hides the small line. The flick wheel still shows each character in its direction.
+- The key faces read as on azooKey: a key names its characters in one line, letters in capitals (`ABC`, `@#/&_`), and a digit has its flicks in a small line below it (`2` over `¥$€`). The order is tap, left, up, right, down, but brackets read in pairs (`「」『』`) and key 18 reads `.,?!-`. The hints setting hides the small line.
 - Letters keep azooKey's keys and directions. azooKey's a/A key is not needed because Shift has its own key; key 16 takes `-` `:` `;` `~` instead.
 - The number page replaces azooKey's Japanese symbols (`☆ ♪ 〒 々 〆`) with ones Taigi text uses.
 - Key 18 matches the Taigi page's default punctuation key for `?`, `!` and `,`; only `.` and `-` trade places.
@@ -75,12 +75,20 @@ Each cell reads tap, ← left, ↑ up, → right, ↓ down. A dash means no char
 1. **Empty directions.** `nearest` in `engine/phonetics/src/good_taigi.rs` picks the closest filled direction, which on `a b c` would turn a right flick into `c`. On these two pages a flick towards an empty direction counts as a tap, as in azooKey (`isFlickAble`). The Taigi page keeps its rule.
 2. **Delete repeats while held**, on all three pages.
 3. **Digits are literal text.** They commit the pending composition and never act as tone numbers. No next-word row follows, as after Space.
-4. **English goes through the ordinary English key path**, so capitalization and word suggestions keep working. The key labels are always capitals; the Shift key shows the case.
+4. **The touch looks as on azooKey** (`UnifiedFlickSuggestView.swift`), not as on the Taigi page; only four directions carry a character here, so the eight-way wheel has nothing to add (maintainer, 2026-12-23).
+   - The key held takes the pressed fill; under a theme with see-through keys it darkens by 35 % black. A tap shows no bubble.
+   - A flick opens a pentagon out of the key in its direction, with the character in it. It lies over the neighbouring key, and over the candidate bar from the top row.
+   - A key held for 400 ms opens a cross of all its characters around a highlighted center. A flick from there closes the cross into the pentagon. The wheel setting turns the cross off, not the pentagon.
+   - The last state stays 70 ms after the release, so that a quick flick is seen.
+   - Not taken from azooKey: a held key released in place still types its character (azooKey types nothing), a finger back on the key taps (azooKey keeps the flick), and the flick distance stays the grid's 18 % of a key (azooKey: 25 pt).
+   - The bottom row has no room below it, so its downward pentagon and its cross move up to stay on the keyboard.
+5. **English goes through the ordinary English key path**, so capitalization and word suggestions keep working. The key labels are always capitals; the Shift key shows the case.
 
 ## Where the code goes
 
 - Engine: `GoodTaigiStroke.page` names the page. Key tables and flick decoding for the two pages live in Rust, shared by both platforms, and return before the syllable tracing.
-- iOS (`GoodTaigiKeys`) and Android (`goodTaigiPage`): pick the page from the keyboard page and script, switch pages, and draw the joined space key. Theme, font, hints and wheel are the existing ones.
+- iOS (`GoodTaigiKeys`) and Android (`goodTaigiPage`): pick the page from the keyboard page and script, switch pages, and draw the joined space key. Theme, font and hints are the existing ones.
+- The pentagon and the cross: `GoodTaigiFlickBubble` (`.swift`, `.kt`), the same geometry on both platforms.
 
 ## Symbols added to the panel
 

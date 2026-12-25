@@ -32,18 +32,20 @@ final class ActionHandlerKeyRulesTests: XCTestCase {
         }
     }
 
-    func testKeepsAutoSpaceArm_shiftPageKeysAndCycleKeyOnly() {
-        // trace: `keepsAutoSpaceArm` — `.shift`, every `.keyboardType` and the TPS ↻ key
-        // write nothing; a character, space or backspace writes the document.
+    func testKeepsAutoSpaceArm_shiftPageTranslateAndCycleKeyOnly() {
+        // trace: `keepsAutoSpaceArm` — `.shift`, every `.keyboardType`, `.custom("translate")`,
+        // `.goodTaigi` and the TPS ↻ key write nothing; another custom action, character, space or backspace
+        // writes or leaves the document path.
         let keeps: [KeyboardAction] = [
             .shift(.lowercased), .keyboardType(.numeric),
             .keyboardType(.symbolic), .keyboardType(.alphabetic), .keyboardType(.emojis),
+            .custom(named: "translate"), .goodTaigi,
             .character(CustomLayout.cycleKey),
         ]
         for action in keeps {
             XCTAssertTrue(ActionHandler.keepsAutoSpaceArm(action), "\(action)")
         }
-        let writes: [KeyboardAction] = [.character("…"), .character("?"), .space, .backspace]
+        let writes: [KeyboardAction] = [.custom(named: "other"), .character("…"), .character("?"), .space, .backspace]
         for action in writes {
             XCTAssertFalse(ActionHandler.keepsAutoSpaceArm(action), "\(action)")
         }
@@ -61,5 +63,14 @@ final class ActionHandlerKeyRulesTests: XCTestCase {
         XCTAssertFalse(ActionHandler.shouldSwallowIdleSpace(isAutoSpaceSwapArmed: true, hasSelection: false, textBeforeCaret: "guá"))
         // Combining mark on a space is one grapheme cluster, not a plain space.
         XCTAssertFalse(ActionHandler.shouldSwallowIdleSpace(isAutoSpaceSwapArmed: true, hasSelection: false, textBeforeCaret: " \u{0301}"))
+    }
+
+    func testIsAsciiDigit_acceptsAsciiDigitsOnly() {
+        for digit in "0123456789" {
+            XCTAssertTrue(ActionHandler.isAsciiDigit(String(digit)), String(digit))
+        }
+        for excluded in ["０", "５", "²", "①", "٣", "a", "我", " ", ""] {
+            XCTAssertFalse(ActionHandler.isAsciiDigit(excluded), excluded)
+        }
     }
 }

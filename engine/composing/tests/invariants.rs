@@ -138,6 +138,125 @@ fn invariant_commit_preedit_then_insert_in_composing_concatenates() {
 }
 
 #[test]
+fn invariant_commit_preedit_then_insert_under_continuous_honors_host_cursor() {
+    use protos::engine::{
+        composing_request::Method, AppConfig, AutoSpaceArmKind, CommitPreeditThenInsertExternal,
+        ComposingRequest, HostContextAvailability, HostCursorContext,
+    };
+
+    let host_space = HostCursorContext {
+        availability: HostContextAvailability::HostContextAvailable as i32,
+        caret_matches_arm: true,
+        char_before: " ".into(),
+        char_after: String::new(),
+        can_delete_surrounding: true,
+    };
+    let config_no_hanlo = AppConfig {
+        auto_space_enabled: true,
+        han_lo_auto_space_enabled: false,
+        ..config_tl()
+    };
+    // Leading-`-` mid-composition swallows armed RomanSpace when host verifies space.
+    let mut engine = Engine::new();
+    let _ = composing::requests::handle(
+        &ComposingRequest {
+            method: Some(Method::Start(protos::engine::Start { text: "gua".into() })),
+            ..Default::default()
+        },
+        &mut engine,
+        &config_no_hanlo,
+    )
+    .unwrap();
+    let _ = composing::requests::handle(
+        &ComposingRequest {
+            method: Some(Method::CommitRaw(protos::engine::CommitRaw {})),
+            host_cursor: Some(HostCursorContext {
+                availability: HostContextAvailability::HostContextAvailable as i32,
+                caret_matches_arm: false,
+                char_before: String::new(),
+                char_after: String::new(),
+                can_delete_surrounding: true,
+            }),
+            ..Default::default()
+        },
+        &mut engine,
+        &config_no_hanlo,
+    )
+    .unwrap();
+    let _ = composing::requests::handle(
+        &ComposingRequest {
+            method: Some(Method::Start(protos::engine::Start {
+                text: "--ah".into(),
+            })),
+            ..Default::default()
+        },
+        &mut engine,
+        &config_no_hanlo,
+    )
+    .unwrap();
+    let resp = composing::requests::handle(
+        &ComposingRequest {
+            method: Some(Method::CommitPreeditThenInsertExternal(
+                CommitPreeditThenInsertExternal {
+                    text: "😀".into()
+                },
+            )),
+            host_cursor: Some(host_space.clone()),
+            ..Default::default()
+        },
+        &mut engine,
+        &config_no_hanlo,
+    )
+    .unwrap();
+    let commit = resp.commit.as_ref().expect("commit resolution present");
+    assert!(commit.swallows_preceding_auto_space);
+    assert!(!commit.prepends_leading_space);
+    assert_eq!(commit.next_arm(), AutoSpaceArmKind::AutoSpaceArmNone);
+    assert_eq!(commit_text(&resp).as_deref(), Some("--ah😀"));
+
+    // Han-Lo ON prepends leading space when host reports Hanji before Latin preedit.
+    let config_hanlo = AppConfig {
+        auto_space_enabled: true,
+        han_lo_auto_space_enabled: true,
+        ..config_tl()
+    };
+    let mut engine = Engine::new();
+    let _ = composing::requests::handle(
+        &ComposingRequest {
+            method: Some(Method::Start(protos::engine::Start { text: "gua".into() })),
+            ..Default::default()
+        },
+        &mut engine,
+        &config_hanlo,
+    )
+    .unwrap();
+    let resp = composing::requests::handle(
+        &ComposingRequest {
+            method: Some(Method::CommitPreeditThenInsertExternal(
+                CommitPreeditThenInsertExternal {
+                    text: "😀".into()
+                },
+            )),
+            host_cursor: Some(HostCursorContext {
+                availability: HostContextAvailability::HostContextAvailable as i32,
+                caret_matches_arm: false,
+                char_before: "我".into(),
+                char_after: String::new(),
+                can_delete_surrounding: true,
+            }),
+            ..Default::default()
+        },
+        &mut engine,
+        &config_hanlo,
+    )
+    .unwrap();
+    let commit = resp.commit.as_ref().expect("commit resolution present");
+    assert!(!commit.swallows_preceding_auto_space);
+    assert!(commit.prepends_leading_space);
+    assert_eq!(commit.next_arm(), AutoSpaceArmKind::AutoSpaceArmNone);
+}
+
+#[test]
 fn invariant_commit_preedit_then_insert_in_idle_inserts_only_external() {
     let mut engine = Engine::new();
     let resp = engine.apply(

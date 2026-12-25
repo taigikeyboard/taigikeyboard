@@ -67,7 +67,7 @@ public final class TaigiInputController: IMKInputController {
     }
 
     @MainActor
-    private func flushPendingSwallowCommit() {
+    func flushPendingSwallowCommit() {
         guard let work = pendingSwallowCommit else { return }
         pendingSwallowCommit = nil
         work()
@@ -280,7 +280,7 @@ public final class TaigiInputController: IMKInputController {
     @MainActor
     private var appliedKeyboardLayout: KeyboardLayout?
 
-    /// KVO on the TPS key panel's stored wish, armed and released with
+    /// KVO on the mini keyboard's stored wish, armed and released with
     /// `displayModeObservation`: the chord in another session, or a reset of
     /// General, takes this session's panel up or down at once.
     @MainActor
@@ -371,8 +371,7 @@ public final class TaigiInputController: IMKInputController {
                 onMainActor: { [weak controller] in
                     controller?.dismissPalettes()
                     controller?.applyKeyboardLayout()
-                    controller?.syncTpsKeyboard()
-                    controller?.syncTelexGuide()
+                    controller?.syncPanels()
                 },
             )
             controller.keyboardLayoutObservation = controller.settings.observeChanges(
@@ -384,7 +383,7 @@ public final class TaigiInputController: IMKInputController {
             controller.tpsKeyboardObservation = controller.settings.observeChanges(
                 of: SettingsStore.Keys.isTpsKeyboardShown,
                 onMainActor: { [weak controller] in
-                    controller?.syncTpsKeyboard()
+                    controller?.syncPanels()
                 },
             )
             controller.telexGuideObservation = controller.settings.observeChanges(
@@ -450,8 +449,7 @@ public final class TaigiInputController: IMKInputController {
         composingAutoSpaceCaret = nil
         clearMarkedTracking()
         pendingSwallowCommit = nil
-        syncTpsKeyboard()
-        syncTelexGuide()
+        syncPanels()
     }
 
     /// The session is losing focus. The composition is finished into the
@@ -542,10 +540,9 @@ public final class TaigiInputController: IMKInputController {
         // or picker opened immediately afterward cannot be torn down later.
         dismissPalettes()
         applyKeyboardLayout()
-        // The TPS key panel comes and goes with TPS; its stored wish stays.
-        syncTpsKeyboard()
-        // The guide goes under TPS, and stays up for romanizations.
-        syncTelexGuide()
+        // The mini keyboard shows the new mode's caps; the guide goes under
+        // TPS, and stays up for romanizations.
+        syncPanels()
         // Then the HUD, because the chord fires from anywhere and a
         // mode that changed with
         // no notice reads as the keyboard breaking — the next syllable
@@ -557,7 +554,7 @@ public final class TaigiInputController: IMKInputController {
     /// The list and the picker taken down without touching the composition:
     /// what `hidePalettes` is asked for, and what `inputModeObservation` does
     /// for a mode written outside this session, each window having been raised
-    /// under the old one. The TPS key panel and the Telex guide follow the mode
+    /// under the old one. The mini keyboard and the Telex guide follow the mode
     /// on their own (`syncTpsKeyboard`, `syncTelexGuide`).
     @MainActor
     private func dismissPalettes() {
@@ -565,14 +562,24 @@ public final class TaigiInputController: IMKInputController {
         dismissSymbolPicker()
     }
 
-    /// The TPS key panel as the settings now say, for this session — only
+    /// Both panels, the mini keyboard first: the guide stands clear of where
+    /// it is.
+    @MainActor
+    private func syncPanels() {
+        syncTpsKeyboard()
+        syncTelexGuide()
+    }
+
+    /// The mini keyboard as the settings now say, for this session — only
     /// while it holds the engine, so a late observation in a session already
     /// handed over cannot take the panel back (`ComposingSessionCoordinator`).
     @MainActor
     private func syncTpsKeyboard() {
         guard backend.owns(sessionToken) else { return }
-        if settings.isTpsKeyboardWanted {
+        if settings.isTpsKeyboardShown {
             TpsKeyboardPanel.shared.show(
+                mode: settings.inputMode,
+                placement: settings.miniKeyboardPlacement,
                 ownedBy: sessionToken,
                 target: self,
                 generation: tenure,
@@ -702,7 +709,7 @@ public final class TaigiInputController: IMKInputController {
             // follows now rather than on the observation's later hop. The
             // composition and its list are not touched.
             settings.isTpsKeyboardShown.toggle()
-            syncTpsKeyboard()
+            syncPanels()
         }
     }
 
@@ -813,10 +820,16 @@ public final class TaigiInputController: IMKInputController {
         // The arm goes back for the same reason as above; only a pick that
         // writes consumes it (`insertSymbol`), and a key that falls through
         // clears it again so the contract below sees what it always does.
+        var clearedSymbolPlaceholder = false
+        var preDismissCursor: HostCursorContextSnapshot?
         if isSymbolPickerOpen {
             armedAutoSpaceCaret = armedSwap
-            if handleSymbolPickerKey(key, client: client) {
+            switch handleSymbolPickerKey(key, client: client, armedAt: armedSwap) {
+            case .consumed:
                 return true
+            case let .passedThrough(clearedPlaceholder, snapshot):
+                clearedSymbolPlaceholder = clearedPlaceholder
+                preDismissCursor = snapshot
             }
             armedAutoSpaceCaret = nil
         }
@@ -826,6 +839,9 @@ public final class TaigiInputController: IMKInputController {
             client: client,
             armedSwap: wasComposing ? composingArm : armedSwap,
             isComposing: wasComposing,
+            deferPostClearSwap: { handled },
+            clearedMarkedTextBeforeReplay: clearedSymbolPlaceholder,
+            preProbedHostCursor: preDismissCursor,
         ) { request in
             backend.key(key, in: request).map { reply in
                 handled = reply.handled
@@ -867,12 +883,26 @@ public final class TaigiInputController: IMKInputController {
         client: IMKTextInput,
         armedSwap: Int?,
         isComposing: Bool = false,
+        deferPostClearSwap: () -> Bool = { true },
+        clearedMarkedTextBeforeReplay: Bool = false,
+        preProbedHostCursor: HostCursorContextSnapshot? = nil,
         _ call: (ComposingRequest) -> [ComposingEffect]?,
     ) -> (answered: Bool, wroteText: Bool) {
-        guard let effects = call(request(client: client, armedSwap: armedSwap, isComposing: isComposing)) else {
+        guard let effects = call(request(
+            client: client,
+            armedSwap: armedSwap,
+            isComposing: isComposing,
+            preProbedHostCursor: preProbedHostCursor,
+        )) else {
             return (false, false)
         }
-        let wroteText = replay(effects, into: client, armedSwap: armedSwap)
+        let wroteText = replay(
+            effects,
+            into: client,
+            armedSwap: armedSwap,
+            deferPostClearSwap: deferPostClearSwap(),
+            clearedMarkedTextBeforeReplay: clearedMarkedTextBeforeReplay,
+        )
         return (true, wroteText)
     }
 
@@ -880,9 +910,16 @@ public final class TaigiInputController: IMKInputController {
     /// (the one this key consumed on entry, not whatever is stored by now),
     /// the swap's client check.
     @MainActor
-    private func request(client: IMKTextInput?, armedSwap: Int?, isComposing: Bool = false) -> ComposingRequest {
+    private func request(
+        client: IMKTextInput?,
+        armedSwap: Int?,
+        isComposing: Bool = false,
+        preProbedHostCursor: HostCursorContextSnapshot? = nil,
+    ) -> ComposingRequest {
         var hostCursor: (@MainActor () -> HostCursorContextSnapshot)?
-        if let client {
+        if let preProbedHostCursor {
+            hostCursor = { preProbedHostCursor }
+        } else if let client {
             if isComposing {
                 let expectedMarked = lastMarkedText
                 let expectedCaret = lastMarkedCaretUTF16
@@ -897,7 +934,9 @@ public final class TaigiInputController: IMKInputController {
                         recentMarkedTexts: recentMarked,
                     )
                 }
-            } else if armedSwap != nil {
+            } else if armedSwap != nil
+                || (settings.isAutoSpaceEnabled && settings.isHanLoAutoSpaceEnabled && settings.inputMode != .tps)
+            {
                 hostCursor = { Self.probeHostCursor(in: client, armedAt: armedSwap, isComposing: false) }
             }
         }
@@ -913,6 +952,7 @@ public final class TaigiInputController: IMKInputController {
                     candidatePresenter.candidateIndex(forKeySlot: slot, ownedBy: sessionToken)
                 },
                 hostCursorContext: hostCursor,
+                isHostSwapArmed: armedSwap != nil,
             ),
         )
     }
@@ -922,7 +962,13 @@ public final class TaigiInputController: IMKInputController {
     /// `representCandidates`). Answers whether a text write reached `client`.
     @MainActor
     @discardableResult
-    private func replay(_ effects: [ComposingEffect], into client: IMKTextInput, armedSwap: Int?) -> Bool {
+    private func replay(
+        _ effects: [ComposingEffect],
+        into client: IMKTextInput,
+        armedSwap: Int?,
+        deferPostClearSwap: Bool = true,
+        clearedMarkedTextBeforeReplay: Bool = false,
+    ) -> Bool {
         // Where a swap in this reply left the caret: the re-arm that follows
         // it is arithmetic, not another `selectedRange()` query — the
         // rewrite's end is fully determined by the range just replaced, and
@@ -946,7 +992,7 @@ public final class TaigiInputController: IMKInputController {
             : nil
         var writtenUTF16 = 0
         var wroteText = false
-        var clearedMarkedTextInReplay = false
+        var clearedMarkedTextInReplay = clearedMarkedTextBeforeReplay
         var deferredSwapReplacement: String?
         var deferredSwapArm: Int?
         let writer = ClientWriter(client: client)
@@ -995,7 +1041,7 @@ public final class TaigiInputController: IMKInputController {
                 // Only ever answered after `hostCursorContext` verified the
                 // arm and the space still in front of the caret.
                 guard let armedSwap else { preconditionFailure("a swap answered with no arm") }
-                if clearedMarkedTextInReplay {
+                if clearedMarkedTextInReplay, deferPostClearSwap {
                     deferredSwapReplacement = replacement
                     deferredSwapArm = armedSwap
                 } else {
@@ -1119,18 +1165,22 @@ public final class TaigiInputController: IMKInputController {
         candidatePresenter.hide(ownedBy: sessionToken)
     }
 
-    /// A click on a cap of the TPS key panel (desktop TPS roadmap D6): its
-    /// glyph typed as the layout key would type it, through the core's own
-    /// check of the mode and the glyph (`ComposingBackend.tpsKeyboardPress`).
-    /// A mouse path into the composition, so it is checked the way
+    /// A click on a cap of the mini keyboard (desktop TPS roadmap D6). A
+    /// mouse path into the composition, so it is checked the way
     /// `macos-roadmap.md` asks of one: the tenure the panel was shown in is
     /// still this one, this session still owns the engine, and its client
-    /// is still alive — and the mode is still TPS, so a click that raced a
-    /// switch touches nothing (the core refuses it too). The guide and the
-    /// picker go down first, as for any key — and the check runs again after
-    /// them: clearing the picker's placeholder is a client call, which can
-    /// end this tenure. The auto-space arm is spent, since a glyph lands at
-    /// the caret.
+    /// is still alive.
+    ///
+    /// Under TL and POJ the click is that key pressed, and takes the key path
+    /// (`handle`): the picker, the slot keys and the composition read it as
+    /// they read the keyboard's.
+    ///
+    /// Under TPS its glyph is typed whatever the window would make of the key,
+    /// through the core's own check of the mode and the glyph
+    /// (`ComposingBackend.tpsKeyboardPress`). The picker goes down first, and
+    /// the check runs again after it: clearing the picker's placeholder is a
+    /// client call, which can end this tenure. The auto-space arm is spent,
+    /// since a glyph lands at the caret.
     @MainActor
     func typeTpsKeyboardGlyph(_ glyph: String, generation: Int) {
         flushPendingSwallowCommit()
@@ -1138,7 +1188,11 @@ public final class TaigiInputController: IMKInputController {
             guard generation == tenure, backend.owns(sessionToken) else { return nil }
             return lastClient
         }
-        guard settings.inputMode == .tps, liveClient() != nil else { return }
+        guard let clicked = liveClient() else { return }
+        guard settings.inputMode == .tps else {
+            _ = handle(KeyEventSnapshot(miniKeyboardText: glyph), client: clicked)
+            return
+        }
         let wasComposing = backend.isComposing(sessionToken)
         let armedSwap = armedAutoSpaceCaret
         armedAutoSpaceCaret = nil
@@ -1158,6 +1212,14 @@ public final class TaigiInputController: IMKInputController {
             isComposing: wasComposing,
         ) { backend.tpsKeyboardPress(glyph, in: $0) }
         updateComposingAutoSpaceCaret(wasComposing: wasComposing, idleArm: armedSwap, wroteText: result.wroteText)
+    }
+
+    /// The mini keyboard dragged or resized: kept for every session, and the
+    /// Telex guide moved clear of where it now stands.
+    @MainActor
+    func miniKeyboardPlaced(_ placement: MiniKeyboardPlacement) {
+        settings.miniKeyboardPlacement = placement
+        syncTelexGuide()
     }
 
     /// Where the character of the marked text that ends at `anchorEnd` is

@@ -36,6 +36,12 @@ final class HostTextWriter {
     /// only on switches.
     private(set) var hasMarkedText = false
 
+    /// True when this field currently owns a live marked region (as opposed to
+    /// `hasMarkedText` staying `true` across field switches for Flutter #352).
+    var hasActiveMarkedRegion: Bool {
+        hasMarkedText && textBeforeMarkedText != nil
+    }
+
     private(set) var isInEvent = false
 
     /// The commit made over the marked region during the current event, plus
@@ -51,6 +57,21 @@ final class HostTextWriter {
     /// Turn 1, then `deleteBackward() + insertText(text)` on the next main-thread
     /// turn so UIKit/Compose hosts apply unmark before backward deletion).
     private var deferredWrite: (() -> Void)?
+
+    /// Bounded pre/post context captured at the end of an armed auto-space write
+    /// so touch-caret moves inside the same field can be detected even when
+    /// `textDidChange` does not fire.
+    private static let anchorWindowChars = 32
+    private var armedCaretAnchor: (beforeTail: String, afterHead: String)?
+    private var shouldArmCaretAnchorOnEndEvent = false
+
+    /// Last marked region and UTF-16 caret written via `update(_:caret:)`.
+    private var lastMarkedText: String = ""
+    private var lastCaretUTF16: Int = 0
+
+    var hasDeferredWrite: Bool {
+        deferredWrite != nil
+    }
 
     /// The text before the caret when the current marked region was first
     /// written — the baseline the commit's echo is checked against.
@@ -94,10 +115,81 @@ final class HostTextWriter {
         performAsSelfCommit(write)
     }
 
+    /// Requests snapshotting the armed caret anchor once `endEvent()` writes the held commit.
+    func armCaretAnchorOnEndEvent() {
+        guard pendingCommit != nil else { return }
+        shouldArmCaretAnchorOnEndEvent = true
+    }
+
+    /// Captures the bounded text immediately before and after an idle auto-space write.
+    func snapshotArmedCaretAnchor(preWriteBefore: String, writtenText: String, after: String?) {
+        armedCaretAnchor = (
+            beforeTail: String((preWriteBefore + writtenText).suffix(Self.anchorWindowChars)),
+            afterHead: String((after ?? "").prefix(Self.anchorWindowChars)),
+        )
+    }
+
+    func clearArmedCaretAnchor() {
+        armedCaretAnchor = nil
+        shouldArmCaretAnchorOnEndEvent = false
+    }
+
+    /// True when the live proxy reports a collapsed caret matching the last armed auto-space write.
+    func matchesArmedCaretAnchor() -> Bool {
+        guard let anchor = armedCaretAnchor else { return false }
+        let proxy = proxy()
+        guard (proxy.selectedText ?? "").isEmpty else { return false }
+        let before = textBeforeMarkedText ?? proxy.documentContextBeforeInput ?? ""
+        let after = effectiveAfterText() ?? ""
+        let beforeMatches = before.hasSuffix(anchor.beforeTail)
+        let afterMatches = anchor.afterHead.isEmpty ? after.isEmpty : after.hasPrefix(anchor.afterHead)
+        return beforeMatches && afterMatches
+    }
+
+    /// Builds a 1-grapheme `HostCursorContext` from raw proxy strings (D6, D10).
+    /// Swift `Character` keeps combining marks (`o\u{0358}`) and supplementary-plane
+    /// Hanji (`𣍐`) intact.
+    static func makeCursorContext(
+        hasSelection: Bool,
+        before: String?,
+        after: String?,
+        caretMatchesArm: Bool,
+        canDeleteSurrounding: Bool = true,
+    ) -> RustEngineBridge.HostCursorContext {
+        if hasSelection {
+            return .selection
+        }
+        let charBefore = before?.last.map(String.init) ?? ""
+        let charAfter = after?.first.map(String.init) ?? ""
+        return .available(
+            caretMatchesArm: caretMatchesArm,
+            charBefore: charBefore,
+            charAfter: charAfter,
+            canDeleteSurrounding: canDeleteSurrounding,
+        )
+    }
+
+    func cursorContext(caretMatchesArm: Bool) -> RustEngineBridge.HostCursorContext {
+        let proxy = proxy()
+        let hasSelection = !(proxy.selectedText ?? "").isEmpty
+        let before = textBeforeMarkedText ?? proxy.documentContextBeforeInput
+        return Self.makeCursorContext(
+            hasSelection: hasSelection,
+            before: before,
+            after: effectiveAfterText(),
+            caretMatchesArm: caretMatchesArm,
+        )
+    }
+
     /// Drops any queued Turn 2 swallow write without running it (e.g. when
     /// switching input fields before the next run-loop turn fires).
     func cancelDeferredWrite() {
         deferredWrite = nil
+        textBeforeMarkedText = nil
+        lastMarkedText = ""
+        lastCaretUTF16 = 0
+        expectedEcho = nil
+        clearArmedCaretAnchor()
     }
 
     /// Writes the held commit, if any, as one marked replacement — or splits
@@ -106,6 +198,8 @@ final class HostTextWriter {
         isInEvent = false
         let shouldSwallow = pendingCommitSwallowsPrecedingSpace
         pendingCommitSwallowsPrecedingSpace = false
+        let shouldArmAnchor = shouldArmCaretAnchorOnEndEvent
+        shouldArmCaretAnchorOnEndEvent = false
         guard let text = pendingCommit else { return }
         pendingCommit = nil
         if shouldSwallow, hasMarkedText, textBeforeMarkedText?.last == " " {
@@ -113,6 +207,8 @@ final class HostTextWriter {
             proxy.setMarkedText("", selectedRange: NSRange(location: 0, length: 0))
             proxy.unmarkText()
             hasMarkedText = false
+            lastMarkedText = ""
+            lastCaretUTF16 = 0
             expectedEcho = nil
             textBeforeMarkedText = nil
             deferredWrite = { [weak self] in
@@ -120,14 +216,18 @@ final class HostTextWriter {
                 let proxy = self.proxy()
                 let hasSelection = !(proxy.selectedText ?? "").isEmpty
                 let docBefore = proxy.documentContextBeforeInput ?? ""
+                let docAfter = proxy.documentContextAfterInput
                 let didDeleteSpace = !hasSelection && docBefore.last == " "
                 if didDeleteSpace {
                     proxy.deleteBackward()
                 }
                 proxy.insertText(text)
+                let base = didDeleteSpace ? String(docBefore.dropLast()) : docBefore
                 if !text.isEmpty {
-                    let base = didDeleteSpace ? String(docBefore.dropLast()) : docBefore
-                    expectedEcho = (base + text, proxy.documentContextAfterInput, now())
+                    expectedEcho = (base + text, docAfter, now())
+                }
+                if shouldArmAnchor {
+                    snapshotArmedCaretAnchor(preWriteBefore: base, writtenText: text, after: docAfter)
                 }
             }
             schedule { [weak self] in
@@ -135,7 +235,7 @@ final class HostTextWriter {
             }
             return
         }
-        replaceMarkedText(with: text)
+        replaceMarkedText(with: text, armCaretAnchor: shouldArmAnchor)
     }
 
     /// Whether a host text-change callback is the echo of the keyboard's own
@@ -154,7 +254,7 @@ final class HostTextWriter {
         guard now() - expected.writtenAt <= Self.commitEchoWindow else { return false }
         let proxy = proxy()
         return (proxy.documentContextBeforeInput ?? "") == expected.textBeforeCaret
-            && proxy.documentContextAfterInput == expected.textAfterCaret
+            && (proxy.documentContextAfterInput ?? "") == (expected.textAfterCaret ?? "")
     }
 
     // MARK: - Composition
@@ -167,11 +267,14 @@ final class HostTextWriter {
         flushDeferredWrite()
         writeHeldCommitBeforeUnsupportedWrite("update")
         let proxy = proxy()
-        if !hasMarkedText {
+        if !hasMarkedText || textBeforeMarkedText == nil {
             textBeforeMarkedText = proxy.documentContextBeforeInput ?? ""
         }
-        proxy.setMarkedText(text, selectedRange: NSRange(location: min(caret ?? text.utf16.count, text.utf16.count), length: 0))
+        let resolvedCaret = min(caret ?? text.utf16.count, text.utf16.count)
+        proxy.setMarkedText(text, selectedRange: NSRange(location: resolvedCaret, length: 0))
         hasMarkedText = !text.isEmpty
+        lastMarkedText = text
+        lastCaretUTF16 = resolvedCaret
     }
 
     /// Remove the whole marked region (nailed + pending) without committing
@@ -184,6 +287,8 @@ final class HostTextWriter {
         proxy.setMarkedText("", selectedRange: NSRange(location: 0, length: 0))
         proxy.unmarkText()
         hasMarkedText = false
+        lastMarkedText = ""
+        lastCaretUTF16 = 0
         textBeforeMarkedText = nil
     }
 
@@ -233,15 +338,38 @@ final class HostTextWriter {
         replaceMarkedText(with: text)
     }
 
-    private func replaceMarkedText(with text: String) {
+    private func replaceMarkedText(with text: String, armCaretAnchor: Bool = false) {
         let proxy = proxy()
+        let baseBefore = textBeforeMarkedText ?? proxy.documentContextBeforeInput ?? ""
+        let docAfter = effectiveAfterText()
         proxy.setMarkedText(text, selectedRange: NSRange(location: text.utf16.count, length: 0))
         proxy.unmarkText()
         hasMarkedText = false
+        lastMarkedText = ""
+        lastCaretUTF16 = 0
         expectedEcho = nil
         if let textBefore = textBeforeMarkedText, !text.isEmpty {
-            expectedEcho = (textBefore + text, proxy.documentContextAfterInput, now())
+            expectedEcho = (textBefore + text, docAfter, now())
+        }
+        if armCaretAnchor {
+            snapshotArmedCaretAnchor(preWriteBefore: baseBefore, writtenText: text, after: docAfter)
         }
         textBeforeMarkedText = nil
+    }
+
+    private func effectiveAfterText() -> String? {
+        let after = proxy().documentContextAfterInput
+        guard hasMarkedText, lastCaretUTF16 < lastMarkedText.utf16.count, let after else {
+            return after
+        }
+        let utf16 = lastMarkedText.utf16
+        guard let start = utf16.index(utf16.startIndex, offsetBy: lastCaretUTF16, limitedBy: utf16.endIndex) else {
+            return after
+        }
+        let markedSuffix = String(lastMarkedText[start...])
+        if !markedSuffix.isEmpty, after.hasPrefix(markedSuffix) {
+            return String(after.dropFirst(markedSuffix.count))
+        }
+        return after
     }
 }

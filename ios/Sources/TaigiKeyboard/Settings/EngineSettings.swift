@@ -55,6 +55,21 @@ protocol EngineSettings {
     // CROSS-PLATFORM INVARIANT — mirrors android/app/src/main/java/com/siansiansu/taigikeyboard/ime/settings/EngineSettings.kt:isHanLoMixedEnabled.
     var isHanLoMixedEnabled: Bool { get }
 
+    /// Romanization Auto-Space (`AppConfig.auto_space_enabled`, tag 23; auto-space revamp D1–D5).
+    /// Ignored by the engine under TPS.
+    // CROSS-PLATFORM INVARIANT — mirrors android/app/src/main/java/com/siansiansu/taigikeyboard/ime/settings/EngineSettings.kt:isAutoSpaceEnabled.
+    var isAutoSpaceEnabled: Bool { get }
+
+    /// Han-Lo Auto-Space (`AppConfig.han_lo_auto_space_enabled`, tag 24; auto-space revamp D1–D5).
+    /// Child of `isAutoSpaceEnabled`; ignored by the engine under TPS.
+    // CROSS-PLATFORM INVARIANT — mirrors android/app/src/main/java/com/siansiansu/taigikeyboard/ime/settings/EngineSettings.kt:isHanLoAutoSpaceEnabled.
+    var isHanLoAutoSpaceEnabled: Bool { get }
+
+    /// Han-Lo In-Word Hyphen (`AppConfig.han_lo_in_word_hyphen_enabled`, tag 25; auto-space revamp D1–D5).
+    /// Child of `isHanLoAutoSpaceEnabled`; ignored by the engine under TPS.
+    // CROSS-PLATFORM INVARIANT — mirrors android/app/src/main/java/com/siansiansu/taigikeyboard/ime/settings/EngineSettings.kt:isHanLoInWordHyphenEnabled.
+    var isHanLoInWordHyphenEnabled: Bool { get }
+
     /// The POJ marker options (double-tap folds + Nasal mark in POJ capitals, §53) bundled as a
     /// live-read value so `ComposingState` / `ToneConverter` can stay
     /// Foundation-pure.

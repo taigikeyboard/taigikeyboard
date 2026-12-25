@@ -3,6 +3,14 @@
 // composes in it as in the editor, through `TitleField`, a `Surface` editor
 // over its plain text.
 
+import {
+  clusterBefore,
+  SELECTION_CURSOR,
+  scalarAfter,
+  UNAVAILABLE_CURSOR,
+} from "./surface.js";
+
+/** @typedef {import("../types/shared.d.ts").HostCursor} HostCursor */
 /** @typedef {import("../types/shared.d.ts").SurfaceEditor} SurfaceEditor */
 
 const STORAGE_KEY = "taigi.title";
@@ -74,6 +82,8 @@ function pointAt(root, index) {
 export class TitleField {
   /** @type {HTMLElement} */
   #root;
+  /** @type {string[] | null} */
+  #bufferedInserts = null;
 
   /** @param {HTMLElement} root */
   constructor(root) {
@@ -81,14 +91,40 @@ export class TitleField {
   }
 
   /**
-   * The title has no history of its own to group into: the writes run as
-   * they come.
+   * Coalesces consecutive `insertText` writes inside one batch into a single
+   * `execCommand("insertText")` so undo reverts a commit and its trailing
+   * auto-space in one step.
    *
    * @param {() => void} writes
-   * @returns {void}
+   * @returns {string | null}
    */
   batch(writes) {
-    writes();
+    if (this.#bufferedInserts !== null) {
+      writes();
+      return null;
+    }
+    this.#bufferedInserts = [];
+    try {
+      writes();
+      return this.#flushInserts();
+    } finally {
+      this.#bufferedInserts = null;
+    }
+  }
+
+  /** @returns {string | null} */
+  #flushInserts() {
+    if (this.#bufferedInserts === null || this.#bufferedInserts.length === 0) {
+      return null;
+    }
+    const text = this.#bufferedInserts.join("");
+    this.#bufferedInserts.length = 0;
+    if (this.#selection() === null) {
+      return text;
+    }
+    return document.execCommand("insertText", false, text.replace(/\n/g, " "))
+      ? null
+      : text;
   }
 
   /**
@@ -123,6 +159,42 @@ export class TitleField {
   }
 
   /**
+   * The text after the caret, or the selection's end.
+   *
+   * @param {Selection} selection
+   * @returns {string}
+   */
+  #after(selection) {
+    const range = selection.getRangeAt(0).cloneRange();
+    range.setEnd(this.#root, this.#root.childNodes.length);
+    return range.toString();
+  }
+
+  /**
+   * Reads the base+combining cluster before and single scalar after a
+   * collapsed caret in the title; `SELECTION_CURSOR` for a selection, or
+   * `UNAVAILABLE_CURSOR` otherwise.
+   *
+   * @returns {HostCursor}
+   */
+  cursorContext() {
+    const selection = this.#selection();
+    if (selection === null) {
+      return UNAVAILABLE_CURSOR;
+    }
+    if (!selection.isCollapsed) {
+      return SELECTION_CURSOR;
+    }
+    const before = this.#before(selection);
+    const after = this.#after(selection);
+    return {
+      available: true,
+      charBefore: clusterBefore(before, before.length),
+      charAfter: scalarAfter(after, 0),
+    };
+  }
+
+  /**
    * Replaces the selection, or inserts at the caret; a line break goes as a
    * space. Answers whether the title took it.
    *
@@ -132,6 +204,10 @@ export class TitleField {
   insertText(text) {
     if (this.#selection() === null) {
       return false;
+    }
+    if (this.#bufferedInserts !== null) {
+      this.#bufferedInserts.push(text);
+      return true;
     }
     return document.execCommand("insertText", false, text.replace(/\n/g, " "));
   }
@@ -144,6 +220,7 @@ export class TitleField {
    * @returns {void}
    */
   deleteBefore(count) {
+    this.#flushInserts();
     const selection = this.#selection();
     if (count <= 0 || selection === null || !selection.isCollapsed) {
       return;

@@ -315,7 +315,7 @@ Unconfirmed code-read anomalies (not reproduced): vChewing's single-kanji factor
   - `khiin/src/input/converter.rs` — candidate generation
   - `khiin/src/buffer/buffer_mgr.rs` — buffer state machine
 - **Inspiration takeaways**:
-  - **Cost function** `ln(1/p^FREQ_BIAS) / word_len^LET_BIAS * n_syls^SYL_BIAS` — our lattice walker is a port of it (`engine/composing/src/lattice/cost.rs`, same `LETTER_COUNT_BIAS` / `SYLLABLE_COUNT_BIAS` = 0.2; `walker.rs` cites `segment_min_cost`).
+  - **Cost function** `ln(1/p^FREQ_BIAS) / word_len^LET_BIAS * n_syls^SYL_BIAS` — our lattice walker is a port of it (`engine/composing/src/lattice/cost.rs`, same `LETTER_COUNT_BIAS` = 0.2, no syllable term since `bigram-lm-roadmap.md` D8; `walker.rs` cites `segment_min_cost`).
   - **Commit-and-resegment** in `khiin/src/buffer/buffer_mgr.rs`.
   - Three input modes (Continuous / Classic / Manual, `khiin/src/config/conf.rs`) — not mirrored; we have one continuous path.
 - **Deep-dive**: [`khiin-reference.md`](./khiin-reference.md)

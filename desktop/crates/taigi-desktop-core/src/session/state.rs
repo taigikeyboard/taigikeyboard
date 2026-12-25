@@ -15,99 +15,86 @@ pub struct SymbolPicker {
     pub selection: ListSelection,
 }
 
-/// What the shell knows of the document just before the caret. The swap's
-/// `DeleteSurrounding` deletes blind, so a shell that can read the client's
-/// surrounding text has the swap check it first — the Mac's and Windows'
-/// verification against the document, with the client's report standing in
-/// for the document (#866).
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum TextBeforeCaret {
-    /// The shell reports nothing; it keeps the arm from going stale itself
-    /// (web: `ime.js` disarms on any change the page did not make).
-    #[default]
-    Unreported,
-    /// The character before a collapsed caret as the client last reported
-    /// it. `None`: not reported yet, out of date, at the start of the text,
-    /// or a selection — the swap does not run.
-    Reported(Option<char>),
+/// Combining diacritical mark and variation selector ranges used by
+/// Taiwanese POJ/TL clusters (e.g. `o͘` U+0358, `m̄` U+0304, `a̍` U+030D, `a̋`
+/// U+030B) and CJK IVS/VS sequences without pulling `unicode-normalization`
+/// into `taigi-desktop-core`. (Not exhaustive across every Unicode Mn/Mc mark.)
+fn is_combining_mark(c: char) -> bool {
+    matches!(
+        c,
+        '\u{0300}'..='\u{036F}'
+            | '\u{1AB0}'..='\u{1AFF}'
+            | '\u{1DC0}'..='\u{1DFF}'
+            | '\u{20D0}'..='\u{20FF}'
+            | '\u{FE00}'..='\u{FE0F}'
+            | '\u{FE20}'..='\u{FE2F}'
+            | '\u{E0100}'..='\u{E01EF}'
+    )
 }
 
-impl TextBeforeCaret {
-    /// From a client's surrounding text; `cursor` and `anchor` count
-    /// characters, as IBus and Fcitx5 both do.
-    pub fn from_surrounding(text: &str, cursor: usize, anchor: usize) -> Self {
-        let before = cursor
-            .checked_sub(1)
-            .filter(|_| cursor == anchor)
-            .and_then(|index| text.chars().nth(index));
-        Self::Reported(before)
-    }
-
-    /// Whether the swap may take the character before the caret for the
-    /// auto space it left.
-    pub(crate) fn may_be_the_auto_space(self) -> bool {
-        match self {
-            Self::Unreported => true,
-            Self::Reported(before) => before == Some(' '),
-        }
-    }
-
-    /// A write of ours moved the text: the report waits for the client's next.
-    pub(crate) fn outdate(&mut self) {
-        if let Self::Reported(before) = self {
-            *before = None;
-        }
-    }
-}
-
-/// Surrounding 1-character cursor snapshot reported by a shell (IBus / Fcitx5).
-/// Distinguishes BOF/EOF (`Available` with `None` on that side) from an
-/// invalid cursor, selection, or outdated report (`Unavailable`).
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+/// Surrounding 1-character cursor snapshot reported by a shell (IBus / Fcitx5 /
+/// Web / ChromeOS). Distinguishes BOF/EOF (`Available` with `""` on that side)
+/// from an invalid cursor, selection, or outdated report (`Unavailable`).
+///
+/// `before` retains trailing combining marks attached to its base scalar so
+/// `engine/phonetics` `trailing_script(&char_before)` classifies decomposed
+/// POJ/TL syllables (e.g. `bô͘`, `m̄`, `a̍`) as Latin, while strict `before == " "`
+/// still guards destructive space swallows.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub enum SurroundingCursor {
-    /// The shell does not report surrounding text yet (temporary Phase 2 Web shim).
+    /// Surrounding text is unavailable, outdated, or out of bounds.
     #[default]
-    Unreported,
-    /// Surrounding text is unavailable, outdated, out of bounds, or a selection.
     Unavailable,
-    /// A collapsed caret with the exact adjacent scalars (BOF/EOF is `None`).
-    Available {
-        before: Option<char>,
-        after: Option<char>,
-    },
+    /// Host confirmed a non-collapsed selection; never fall back to BareHanji
+    /// prepend and never swallow preceding space.
+    Selection,
+    /// A collapsed caret with the trailing base+combining cluster before it and
+    /// the single scalar after it (BOF/EOF is `""`).
+    Available { before: String, after: String },
 }
 
 impl SurroundingCursor {
+    /// Constructs an `Available` snapshot directly from pre-extracted host
+    /// strings (e.g. Web / Extension / ChromeOS).
+    pub fn from_cursor(before: impl Into<String>, after: impl Into<String>) -> Self {
+        Self::Available {
+            before: before.into(),
+            after: after.into(),
+        }
+    }
+
     /// From a client's surrounding text; `cursor` and `anchor` count
     /// characters, as IBus and Fcitx5 both do.
     pub fn from_surrounding(text: &str, cursor: usize, anchor: usize) -> Self {
         if cursor != anchor {
+            return Self::Selection;
+        }
+        let chars: Vec<char> = text.chars().collect();
+        if cursor > chars.len() {
             return Self::Unavailable;
         }
-        let len = text.chars().count();
-        if cursor > len {
-            return Self::Unavailable;
+        let mut start = cursor;
+        while start > 0 {
+            start -= 1;
+            if !is_combining_mark(chars[start]) {
+                break;
+            }
         }
-        let before = cursor
-            .checked_sub(1)
-            .and_then(|index| text.chars().nth(index));
-        let after = text.chars().nth(cursor);
+        let before: String = chars[start..cursor].iter().collect();
+        let after = chars.get(cursor).map(|c| c.to_string()).unwrap_or_default();
         Self::Available { before, after }
     }
 
-    /// A write of ours moved the text: the report waits for the client's next.
-    pub(crate) fn outdate(&mut self) {
-        if matches!(self, Self::Available { .. }) {
-            *self = Self::Unavailable;
-        }
+    /// Whether a collapsed caret sits directly after one exact ASCII space.
+    pub(crate) fn precedes_space(&self) -> bool {
+        matches!(self, Self::Available { before, .. } if before == " ")
     }
 
-    /// Projects onto the legacy `TextBeforeCaret` mirror.
-    pub fn to_text_before_caret(self) -> TextBeforeCaret {
-        match self {
-            Self::Unreported => TextBeforeCaret::Unreported,
-            Self::Unavailable => TextBeforeCaret::Reported(None),
-            Self::Available { before, .. } => TextBeforeCaret::Reported(before),
+    /// The cached report can no longer be trusted (after a write, disarm, or
+    /// key that may mutate text or caret): wait for the client's next report.
+    pub(crate) fn outdate(&mut self) {
+        if !matches!(self, Self::Unavailable) {
+            *self = Self::Unavailable;
         }
     }
 }
@@ -135,9 +122,6 @@ pub struct EngineState {
     pub composing_auto_space: bool,
     /// The client can take an [`Emit::DeleteSurrounding`].
     pub can_delete_surrounding: bool,
-    /// What the client last said precedes the caret, which the swap checks
-    /// before it deletes.
-    pub text_before_caret: TextBeforeCaret,
     /// Full 1-character before/after cursor snapshot for the engine auto-space FSM.
     pub surrounding: SurroundingCursor,
     /// The focused field hides what is typed (IBus content purpose
@@ -169,7 +153,6 @@ impl Default for EngineState {
             armed_auto_space: false,
             composing_auto_space: false,
             can_delete_surrounding: false,
-            text_before_caret: TextBeforeCaret::default(),
             surrounding: SurroundingCursor::default(),
             is_password_field: false,
             is_table_shown: false,

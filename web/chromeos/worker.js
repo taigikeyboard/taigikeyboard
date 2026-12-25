@@ -1,7 +1,15 @@
 // The ChromeOS input method's service worker: chrome.input.ime events in, the
 // taigi-web session's replies out (docs/architecture/chromeos-roadmap.md).
 
-import { imeCalls, isResetStorm, keyJson, modeMenuItem } from "./calls.js";
+import {
+  createWorkerLifecycle,
+  imeCalls,
+  isResetStorm,
+  keyJson,
+  modeMenuItem,
+  SurroundingTracker,
+  splitPostKeyCalls,
+} from "./calls.js";
 import { Learning } from "./learning.js";
 import init, { Session } from "./pkg/taigi_web.js";
 import { emptyDocument, STORAGE_KEY as SETTINGS_KEY } from "./settings.js";
@@ -30,16 +38,13 @@ const MODE_NOTICE_HOLD = 2000;
 
 /** @type {Session | null} */
 let session = null;
-/** @type {chrome.input.ime.InputContext | null} */
-let context = null;
 // A trapped session is never kept: this worker waits to be stopped.
 let trapped = false;
 // The settings document the session holds.
 let settingsJson = DEFAULT_SETTINGS;
-// Whether this input method is the active one: the tray menu is its own.
-let active = false;
 /** @type {ReturnType<typeof setTimeout> | undefined} */
 let modeNoticeTimer;
+const surrounding = new SurroundingTracker();
 
 /**
  * Formats an unknown caught value for warning logs.
@@ -132,8 +137,8 @@ async function start() {
  * Only the active input method has a menu to set.
  * @returns {void}
  */
-function showModeInTray() {
-  if (!active) {
+function showModeInTray(isActive = lifecycle.isActive()) {
+  if (!isActive) {
     return;
   }
   const line = run((current) => current.modeLine());
@@ -217,6 +222,81 @@ const started = start().catch((error) =>
   console.error("session.start.failed", error),
 );
 
+function syncHostCursor() {
+  const cursor = surrounding.hostCursor();
+  run((current) =>
+    current.setHostCursor(
+      cursor.available,
+      cursor.hasSelection,
+      cursor.charBefore,
+      cursor.charAfter,
+      cursor.canDeleteSurrounding,
+    ),
+  );
+}
+
+const lifecycle = createWorkerLifecycle({
+  started,
+  surrounding,
+  isResetStorm,
+  keepAlive,
+  letGo,
+  isTrapped: () => trapped,
+  showModeInTray,
+  syncHostCursor,
+  beginSession: () => {
+    call((current) => current.beginSession());
+  },
+  endSession: () => {
+    call((current) => current.endSession());
+  },
+  focusLost: () => {
+    run((current) => current.focusLost());
+  },
+  disarmAutoSpace: () => {
+    run((current) => current.disarmAutoSpace());
+  },
+  handleKey: (keyData) => {
+    const json = keyJson(keyData);
+    const reply = run((current) =>
+      keyData.type === "keydown" ? current.keyDown(json) : current.keyUp(json),
+    );
+    if (reply === undefined) {
+      return { handled: false, afterCalls: [] };
+    }
+    const result = applyReply(reply, true);
+    if (!result.handled) {
+      surrounding.noteUnhandledKey(keyData);
+    }
+    return result;
+  },
+  runAfterCalls: async (afterCalls) => {
+    await Promise.allSettled(
+      afterCalls.map((imeCall) =>
+        invokeImeCall(imeCall).catch((/** @type {unknown} */ error) =>
+          console.warn("ime.call.failed", imeCall[0], errorMessage(error)),
+        ),
+      ),
+    );
+  },
+  keyEventHandled: (requestId, handled) => {
+    chrome.input.ime.keyEventHandled(requestId, handled);
+  },
+  clickCandidate: (candidateID) => {
+    call((current) => current.clickCandidate(candidateID));
+  },
+});
+
+/**
+ * Queues work on the worker lifecycle queue.
+ * @param {string} label
+ * @param {() => void | Promise<void>} task
+ * @returns {void}
+ */
+function enqueue(label, task) {
+  lifecycle.enqueue(label, task);
+}
+
 /**
  * Dispatches one translated call against `chrome.input.ime`.
  * @param {ImeCall} imeCall
@@ -254,14 +334,20 @@ function call(action) {
 /**
  * Applies a serialized session reply to ChromeOS IME APIs and storage.
  * @param {string} replyJson
- * @returns {boolean}
+ * @param {boolean} [splitForKey]
+ * @returns {{ handled: boolean, afterCalls: ImeCall[] }}
  */
-function apply(replyJson) {
+function applyReply(replyJson, splitForKey = false) {
   const reply = /** @type {Reply} */ (JSON.parse(replyJson));
-  for (const imeCall of imeCalls(reply, {
+  surrounding.noteReply(reply);
+  const allCalls = imeCalls(reply, {
     engineID: ENGINE_ID,
-    contextID: context?.contextID ?? 0,
-  })) {
+    contextID: lifecycle.getContext()?.contextID ?? 0,
+  });
+  const { before, after } = splitForKey
+    ? splitPostKeyCalls(allCalls, reply.handled)
+    : { before: allCalls, after: [] };
+  for (const imeCall of before) {
     invokeImeCall(imeCall).catch((/** @type {unknown} */ error) =>
       console.warn("ime.call.failed", imeCall[0], errorMessage(error)),
     );
@@ -292,95 +378,46 @@ function apply(replyJson) {
   if (reply.emits.some((emit) => emit.type === "commit")) {
     learning.scheduleSave();
   }
-  return reply.handled;
+  return { handled: reply.handled, afterCalls: after };
 }
 
 /**
- * The field lost the keyboard: the composition it confirmed ends with it.
- * @returns {void}
+ * Applies a serialized session reply synchronously without splitting calls.
+ * @param {string} replyJson
+ * @returns {boolean}
  */
-function leaveField() {
-  call((current) => current.endSession());
-  run((current) => current.focusLost());
-  context = null;
+function apply(replyJson) {
+  return applyReply(replyJson, false).handled;
 }
 
-/**
- * This input method is the active one (onActivate, or onFocus for a worker
- * started since): the tray menu shows its mode.
- * @returns {void}
- */
-function activate() {
-  keepAlive();
-  if (!active) {
-    active = true;
-    started.then(showModeInTray);
-  }
-}
-
-chrome.input.ime.onActivate.addListener(activate);
+chrome.input.ime.onActivate.addListener(() => lifecycle.onActivate());
 
 // Another input method took over: let the worker, the engine and its
 // dictionaries go. onActivate wakes a stopped worker, which keeps it again.
-chrome.input.ime.onDeactivated.addListener(() => {
-  active = false;
-  leaveField();
-  // A trap already let it go.
-  if (!trapped) {
-    letGo();
-  }
-});
+chrome.input.ime.onDeactivated.addListener(() => lifecycle.onDeactivated());
 
-chrome.input.ime.onFocus.addListener((focused) => {
-  context = focused;
-  activate();
-  started.then(() => call((current) => current.beginSession()));
-});
+chrome.input.ime.onFocus.addListener((focused) => lifecycle.onFocus(focused));
 
 // A blur can arrive after the next field's focus; it ends only its own field.
-chrome.input.ime.onBlur.addListener((contextID) => {
-  if (context?.contextID === contextID) {
-    leaveField();
-  }
-});
+chrome.input.ime.onBlur.addListener((contextID) => lifecycle.onBlur(contextID));
 
-chrome.input.ime.onReset.addListener(() => {
-  if (isResetStorm(context)) {
-    return;
-  }
-  call((current) => current.endSession());
-  call((current) => current.beginSession());
-});
+chrome.input.ime.onSurroundingTextChanged.addListener((_engineID, info) =>
+  lifecycle.onSurroundingTextChanged(info),
+);
+
+chrome.input.ime.onReset.addListener(() => lifecycle.onReset());
 
 // A key with no focused field (a worker restarted since the last onFocus) or
 // before the session starts stays the field's. Every request is answered
 // exactly once, a failing engine call included, or ChromeOS holds the key.
 chrome.input.ime.onKeyEvent.addListener((_id, keyData, requestId) => {
-  started.then(() => {
-    let handled = false;
-    try {
-      if (context) {
-        const json = keyJson(keyData);
-        handled = call((current) =>
-          keyData.type === "keydown"
-            ? current.keyDown(json)
-            : current.keyUp(json),
-        );
-      }
-    } catch (error) {
-      console.error("key.failed", error);
-    } finally {
-      chrome.input.ime.keyEventHandled(requestId, handled);
-    }
-  });
+  lifecycle.onKeyEvent(keyData, requestId);
   return undefined;
 });
 
-chrome.input.ime.onCandidateClicked.addListener((_id, candidateID) => {
-  if (context) {
-    call((current) => current.clickCandidate(candidateID));
-  }
-});
+chrome.input.ime.onCandidateClicked.addListener((_id, candidateID) =>
+  lifecycle.onCandidateClicked(candidateID),
+);
 
 // The options page changed the document. The composition is written first, as
 // on the page (`ime.js` `changeSettings`): a TPS buffer cannot carry over.
@@ -389,7 +426,7 @@ chrome.storage.onChanged.addListener((changes, area) => {
   if (area !== "sync" || typeof json !== "string") {
     return;
   }
-  started.then(() => {
+  enqueue("settings.change.failed", () => {
     // Equal or older: this worker's own write coming back, or one already
     // passed by a newer chord, which must not roll the session back.
     if (!session || revisionOf(json) <= revisionOf(settingsJson)) {

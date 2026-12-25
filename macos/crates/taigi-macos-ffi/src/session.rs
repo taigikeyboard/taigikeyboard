@@ -88,6 +88,9 @@ impl Session {
             request.token,
             panel,
             |manager, candidates, surface| {
+                if key_translation::is_stale_click(event) {
+                    return false;
+                }
                 // One read for the whole key: the window check, the bindings and
                 // the executor see the same settings.
                 let settings = runtime.settings.current();
@@ -492,6 +495,9 @@ impl ComposingEffectExecutor for RecordingSurface<'_> {
                     }
                     proto::HostContextAvailability::HostContextUnavailable => {
                         EngineHostContextAvailability::HostContextUnavailable as i32
+                    }
+                    proto::HostContextAvailability::HostContextSelection => {
+                        EngineHostContextAvailability::HostContextSelection as i32
                     }
                 },
                 caret_matches_arm: host.caret_matches_arm,
@@ -1115,6 +1121,7 @@ mod tests {
         typist.type_text("l");
         let reply = typist.key(typed(","), list(Some(0)));
         assert!(reply.handled && !reply.is_composing);
+        // trace (production dictionaries): 來 lâi is counted more often than 你 lí (69 575 : 68 198).
         assert_eq!(effects(&reply), vec![insert("來，"), closed()]);
 
         typist.type_text("l");
@@ -1641,7 +1648,7 @@ mod tests {
         typist.type_text("ta");
         let reply = typist.key(typed(" "), no_list());
         assert!(reply.handled && !reply.is_composing);
-        assert_eq!(effects(&reply), vec![insert("ta "), closed(), arm()]);
+        assert_eq!(effects(&reply), vec![insert("ta "), closed()]);
     }
 
     /// The window switched off since the last key: the list comes down
@@ -1885,6 +1892,28 @@ mod tests {
             effects(&over_list),
             vec![marked("絞", 1), flashed(0, 3), closed()]
         );
+    }
+
+    /// A click on a TL / POJ cap is that key pressed: it composes, a digit
+    /// with no composition is written — the client got no such key — and a
+    /// glyph no romanization cap types is nothing.
+    #[test]
+    fn a_mini_keyboard_click_under_a_romanization_is_the_key() {
+        let (_engine, shell) = engine_shell();
+        let tl = Typist::activated(shell, vec![]);
+        let click = |text: &str| KeyEvent {
+            mini_keyboard_text: Some(text.to_owned()),
+            ..KeyEvent::default()
+        };
+        let digit = tl.key(click("7"), no_list());
+        assert!(digit.handled);
+        assert_eq!(effects(&digit), vec![insert("7")]);
+        let stale = tl.key(click("ㄅ"), no_list());
+        assert!(!stale.handled && !stale.is_composing);
+        assert_eq!(effects(&stale), vec![]);
+        let letter = tl.key(click("g"), no_list());
+        assert!(letter.handled && letter.is_composing);
+        assert!(effects(&letter).contains(&marked("g", 1)));
     }
 
     /// A press is not handled outside TPS — a click that raced a switch —

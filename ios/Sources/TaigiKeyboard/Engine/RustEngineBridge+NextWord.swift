@@ -209,6 +209,9 @@ public extension RustEngineBridge {
         syllableSeparator: SyllableSeparator = .hyphen,
         isKhinsiannInHanjiEnabled: Bool = false,
         isHanLoMixedEnabled: Bool = false,
+        isAutoSpaceEnabled: Bool = false,
+        isHanLoAutoSpaceEnabled: Bool = false,
+        isHanLoInWordHyphenEnabled: Bool = false,
         generation: UInt64,
     ) -> NextWordFilterResult {
         var payload = Taigi_Engine_PredictNext()
@@ -223,8 +226,9 @@ public extension RustEngineBridge {
             method: .predictNext(payload),
             op: "nextwordPredictNext",
             generation: generation,
-            // The only nextword request that reads the display fields (`nextword/src/filter.rs`), so the caller
-            // MUST pass the live settings here (mirrors Android); every other nextword request leaves the defaults.
+            // The only nextword request that reads the display and Han-Lo spacing fields
+            // (`nextword/src/filter.rs`), so the caller MUST pass the live settings here
+            // (mirrors Android); every other nextword request leaves the defaults.
             config: appConfig(
                 mode: mode,
                 isHanjiFirst: hanjiFirst,
@@ -232,6 +236,9 @@ public extension RustEngineBridge {
                 syllableSeparator: syllableSeparator,
                 isKhinsiannInHanjiEnabled: isKhinsiannInHanjiEnabled,
                 isHanLoMixedEnabled: isHanLoMixedEnabled,
+                isAutoSpaceEnabled: isAutoSpaceEnabled,
+                isHanLoAutoSpaceEnabled: isHanLoAutoSpaceEnabled,
+                isHanLoInWordHyphenEnabled: isHanLoInWordHyphenEnabled,
             ),
         ) else {
             return NextWordFilterResult(predictions: [], wasStale: false)

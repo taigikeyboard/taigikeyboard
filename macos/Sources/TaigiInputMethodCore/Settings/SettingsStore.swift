@@ -58,13 +58,19 @@ final class SettingsStore: @unchecked Sendable {
             name: "lastRomanizationMode",
             defaultValue: "",
         )
-        /// Whether the on-screen TPS key panel is up while TPS is typed:
-        /// flipped by Show TPS Keyboard, kept across mode switches so the
-        /// panel comes back with TPS (desktop-core `keys::TPS_KEYBOARD_SHOWN`).
+        /// Whether the on-screen mini keyboard is up, whatever the input
+        /// mode: flipped by Show Mini Keyboard (desktop-core
+        /// `keys::TPS_KEYBOARD_SHOWN`).
         static let isTpsKeyboardShown = SettingsKey(
             name: "tpsKeyboardShown",
             defaultValue: false,
         )
+        /// Where the user dragged the mini keyboard, as shares of the free
+        /// room in ten-thousandths (negative until it is moved), and its scale
+        /// in percent (desktop-core `keys::MINI_KEYBOARD_X` / `_Y` / `_SCALE`).
+        static let miniKeyboardX = SettingsKey(name: "miniKeyboardX", defaultValue: -1)
+        static let miniKeyboardY = SettingsKey(name: "miniKeyboardY", defaultValue: -1)
+        static let miniKeyboardScale = SettingsKey(name: "miniKeyboardScale", defaultValue: 100)
         /// Whether the Telex guide is up while a romanization is typed: flipped
         /// by its shortcut, kept across mode switches so the guide comes back
         /// when TPS is left (desktop-core `keys::TELEX_GUIDE_SHOWN`).
@@ -797,17 +803,34 @@ final class SettingsStore: @unchecked Sendable {
         bool(Keys.isCandidateWindowEnabled)
     }
 
-    /// The user's wish for the TPS key panel, whatever the mode.
+    /// Whether the mini keyboard should be up, whatever the mode.
     var isTpsKeyboardShown: Bool {
         get { bool(Keys.isTpsKeyboardShown) }
         set { userDefaults.set(newValue, forKey: Keys.isTpsKeyboardShown.name) }
     }
 
-    /// Whether the TPS key panel should be up: asked for, and TPS is typed.
-    /// CROSS-PLATFORM INVARIANT — mirrors desktop-core
-    /// `SettingsDocument::is_tps_keyboard_wanted`.
-    var isTpsKeyboardWanted: Bool {
-        inputMode == .tps && isTpsKeyboardShown
+    /// Where the user left the mini keyboard and at what size. Stored in the
+    /// units of desktop-core `MiniKeyboardPlacement::store`.
+    var miniKeyboardPlacement: MiniKeyboardPlacement {
+        get {
+            func share(_ key: SettingsKey<Int>) -> CGFloat? {
+                let stored = storedInt(key) ?? key.defaultValue
+                return stored >= 0 ? min(CGFloat(stored) / 10000, 1) : nil
+            }
+            var shares: CGPoint?
+            if let x = share(Keys.miniKeyboardX), let y = share(Keys.miniKeyboardY) {
+                shares = CGPoint(x: x, y: y)
+            }
+            let percent = storedInt(Keys.miniKeyboardScale) ?? Keys.miniKeyboardScale.defaultValue
+            return MiniKeyboardPlacement(shares: shares, scale: CGFloat(percent) / 100)
+        }
+        set {
+            if let shares = newValue.shares {
+                userDefaults.set(Int((shares.x * 10000).rounded()), forKey: Keys.miniKeyboardX.name)
+                userDefaults.set(Int((shares.y * 10000).rounded()), forKey: Keys.miniKeyboardY.name)
+            }
+            userDefaults.set(Int((newValue.scale * 100).rounded()), forKey: Keys.miniKeyboardScale.name)
+        }
     }
 
     /// The user's wish for the Telex guide, whatever the mode.
@@ -924,6 +947,9 @@ final class SettingsStore: @unchecked Sendable {
             Keys.keyboardLayout.name,
             Keys.lastRomanizationMode.name,
             Keys.isTpsKeyboardShown.name,
+            Keys.miniKeyboardX.name,
+            Keys.miniKeyboardY.name,
+            Keys.miniKeyboardScale.name,
             Keys.isTelexGuideShown.name,
             Keys.toneInputScheme.name,
             Keys.isHanLoMixedEnabled.name,

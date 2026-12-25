@@ -30,7 +30,7 @@ A new Engine-layer file that seems to need KeyboardKit belongs in Platform or Ad
 
 Engine-layer code reads settings through `EngineSettingsProvider` (`Settings/EngineSettingsProvider.swift`, `var current: EngineSettings`), never through `SharedSettings.shared` in its body. Services take the provider as an init parameter whose default is `SharedSettings.shared`; tests pass `StubEngineSettings`.
 
-Read `provider.current` at each use, never store a snapshot: `SharedSettings` re-reads `UserDefaults` on each access, which is how a change made in the host app reaches a running keyboard. `KeyboardViewController` resyncs on `UserDefaults.didChangeNotification`; `TaigiKeyboardView` takes a per-render `SettingsSnapshot`, which is safe because it is rebuilt every render.
+Read `provider.current` at each use, never store a snapshot: `SharedSettings` re-reads `UserDefaults` on each access, which is how a change made in the host app reaches a running keyboard. `KeyboardViewController` resyncs when it appears and on `UserDefaults.didChangeNotification`, which is posted for the keyboard's own writes only; for the layout keys (`SharedSettings.layoutKeys`) `UserDefaultsKeyObserver` also sees the app's writes and relays them as that notification, so a layout picked in the app reaches a keyboard that is already up; `TaigiKeyboardView` takes a per-render `SettingsSnapshot`, which is safe because it is rebuilt every render.
 
 After touching this wiring, check on a device that changing input mode, output-both-scripts or a dictionary toggle in the app takes effect in an already-open keyboard.
 

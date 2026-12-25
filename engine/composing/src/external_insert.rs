@@ -17,10 +17,10 @@ pub(crate) struct AugmentedInsert {
 /// attaching punctuation lands before the space (`guá? `) — a full-width
 /// mark in place of it (`guá？`), arming nothing — everything else after it
 /// (`guá (`). A typed space is left alone (the engine already appends it) and
-/// arms the swap only when `should_append_space(composing_display_text)` holds
-/// (so a trailing-`-` display arms nothing). `composing_display_text` is the
-/// preedit about to be committed — its trailing hyphen is the committed
-/// text's trailing hyphen.
+/// arms nothing (aligns with mobile `AutoSpaceArmNone` so user-typed spaces
+/// are never swallowed, D10). `composing_display_text` is the preedit about
+/// to be committed — its trailing hyphen is the committed text's trailing
+/// hyphen.
 #[cfg(test)]
 pub(crate) fn augment_insert(
     text: &str,
@@ -48,9 +48,7 @@ pub(crate) fn augment_insert_with_after(
     if text.chars().any(char::is_whitespace) {
         return AugmentedInsert {
             text: text.to_owned(),
-            leaves_trailing_auto_space: text == " "
-                && !suppress_trailing
-                && should_append_space(composing_display_text),
+            leaves_trailing_auto_space: false,
         };
     }
     if !should_append_space(composing_display_text) {
@@ -92,7 +90,7 @@ mod tests {
     fn augment_insert_places_the_space_around_the_character() {
         // trace: `augment_insert` — attaching → "? " (arms the swap), a
         // full-width attaching mark → "？" (arms nothing), other →
-        // " (", a typed space passes through but arms it, a trailing hyphen
+        // " (", a typed space passes through without arming, a trailing hyphen
         // or the gate off writes the text as is.
         let attaching = augment_insert("?", "guá", true);
         assert_eq!(attaching.text, "? ");
@@ -111,7 +109,10 @@ mod tests {
         assert!(!opening.leaves_trailing_auto_space);
         let space = augment_insert(" ", "guá", true);
         assert_eq!(space.text, " ", "a typed space is not doubled");
-        assert!(space.leaves_trailing_auto_space, "but still arms the swap");
+        assert!(
+            !space.leaves_trailing_auto_space,
+            "a user-typed space arms nothing so it is never swallowed"
+        );
         let hyphen = augment_insert("?", "guá-", true);
         assert_eq!(hyphen.text, "?");
         assert!(!hyphen.leaves_trailing_auto_space);

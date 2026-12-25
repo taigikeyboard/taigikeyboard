@@ -15,7 +15,7 @@ use taigi_desktop_core::settings::keys;
 use taigi_desktop_storage::SettingsFileStore;
 use taigi_linux_core::session::{
     begin_session, end_session, process_raw_key, set_capabilities, set_surrounding_text,
-    EngineState, TextBeforeCaret,
+    EngineState, SurroundingCursor,
 };
 use taigi_linux_core::{Emit, LookupTableContent, Runtime};
 use taigi_linux_platform::key_translation::state;
@@ -338,6 +338,12 @@ fn the_auto_space_swap_needs_the_surrounding_text_capability() {
     let mut session = Session::new(true, true);
     session.type_word("ho");
     session.press(RETURN);
+    set_surrounding_text(
+        &session.runtime,
+        session.token,
+        &mut session.state,
+        Some(("hó ", 3, 3)),
+    );
     assert_eq!(
         session.press(COMMA),
         [
@@ -403,21 +409,28 @@ fn a_reported_text_lets_the_swap_take_only_a_space() {
 
     // The commit outdated the last report, and none came after it.
     let mut session = armed();
-    assert_eq!(
-        session.state.text_before_caret,
-        TextBeforeCaret::Reported(None)
-    );
+    assert_eq!(session.state.surrounding, SurroundingCursor::Unavailable);
     assert_eq!(session.press(COMMA), [commit("，")]);
 
     let mut session = armed();
-    set_surrounding_text(&mut session.state, Some(("hó ", 3, 3)));
+    set_surrounding_text(
+        &session.runtime,
+        session.token,
+        &mut session.state,
+        Some(("hó ", 3, 3)),
+    );
     assert_eq!(session.press(COMMA), swapped);
 
     // What the arm cannot see: a character before the caret that is not
     // the space, or a selection.
     for (text, cursor, anchor) in [("hó 2", 4, 4), ("hó ", 2, 2), ("hó ", 3, 0)] {
         let mut session = armed();
-        set_surrounding_text(&mut session.state, Some((text, cursor, anchor)));
+        set_surrounding_text(
+            &session.runtime,
+            session.token,
+            &mut session.state,
+            Some((text, cursor, anchor)),
+        );
         assert_eq!(
             session.press(COMMA),
             [commit("，")],
@@ -678,7 +691,7 @@ fn first_idle_space_after_auto_space_is_swallowed_even_without_surrounding_text(
     // `idle_space_swallow_honors_reported_surrounding_text`). The second idle
     // Space then passes through.
     let mut terminal = Session::new(true, false);
-    set_surrounding_text(&mut terminal.state, None);
+    set_surrounding_text(&terminal.runtime, terminal.token, &mut terminal.state, None);
     terminal.type_word("ho");
     terminal.press(RETURN);
     assert!(terminal.state.armed_auto_space);
@@ -693,7 +706,12 @@ fn first_idle_space_after_auto_space_is_swallowed_even_without_surrounding_text(
     rich.type_word("ho");
     rich.press(RETURN);
     assert!(rich.state.armed_auto_space);
-    set_surrounding_text(&mut rich.state, Some(("hó ", 3, 3)));
+    set_surrounding_text(
+        &rich.runtime,
+        rich.token,
+        &mut rich.state,
+        Some(("hó ", 3, 3)),
+    );
     assert_eq!(rich.press_with(SPACE, 0), (true, Vec::new()));
     assert!(!rich.state.armed_auto_space);
     assert_eq!(rich.press(COMMA), [commit("，")]);
@@ -720,7 +738,12 @@ fn idle_space_swallow_honors_reported_surrounding_text() {
 
     for (text, cursor, anchor) in [("hó 2", 4, 4), ("hó ", 2, 2), ("hó ", 3, 0)] {
         let mut session = armed();
-        set_surrounding_text(&mut session.state, Some((text, cursor, anchor)));
+        set_surrounding_text(
+            &session.runtime,
+            session.token,
+            &mut session.state,
+            Some((text, cursor, anchor)),
+        );
         assert_eq!(
             session.press_with(SPACE, 0),
             (false, Vec::new()),
@@ -731,7 +754,12 @@ fn idle_space_swallow_honors_reported_surrounding_text() {
 
     // Valid space right before collapsed caret: swallowed, zero emits.
     let mut valid = armed();
-    set_surrounding_text(&mut valid.state, Some(("hó ", 3, 3)));
+    set_surrounding_text(
+        &valid.runtime,
+        valid.token,
+        &mut valid.state,
+        Some(("hó ", 3, 3)),
+    );
     assert_eq!(valid.press_with(SPACE, 0), (true, Vec::new()));
     assert!(!valid.state.armed_auto_space);
 }
@@ -766,7 +794,12 @@ fn leading_hyphen_commit_swallows_armed_space_when_surrounding_text_allows() {
     rich.press('8' as u32);
     rich.press(RETURN);
     assert!(rich.state.armed_auto_space);
-    set_surrounding_text(&mut rich.state, Some(("tsia̍h ", 7, 7)));
+    set_surrounding_text(
+        &rich.runtime,
+        rich.token,
+        &mut rich.state,
+        Some(("tsia̍h ", 7, 7)),
+    );
     rich.type_word("--ah");
     assert!(rich.state.composing_auto_space);
     let raw_emits = rich.press_with(RETURN, state::SHIFT).1;
@@ -789,7 +822,12 @@ fn leading_hyphen_commit_swallows_armed_space_when_surrounding_text_allows() {
     rich_pick.type_word("tsiah");
     rich_pick.press('8' as u32);
     rich_pick.press(RETURN);
-    set_surrounding_text(&mut rich_pick.state, Some(("tsia̍h ", 7, 7)));
+    set_surrounding_text(
+        &rich_pick.runtime,
+        rich_pick.token,
+        &mut rich_pick.state,
+        Some(("tsia̍h ", 7, 7)),
+    );
     let hanji_table = rich_pick.type_word("--ah");
     assert_eq!(hanji_table.joined_candidates()[1], "--矣 --ah");
     let hanji_pick_emits = rich_pick.press('q' as u32);
@@ -811,7 +849,12 @@ fn leading_hyphen_commit_swallows_armed_space_when_surrounding_text_allows() {
     rich_pick.press(RETURN);
     let ctx = "tsia̍h--矣tsia̍h ";
     let end = ctx.chars().count();
-    set_surrounding_text(&mut rich_pick.state, Some((ctx, end, end)));
+    set_surrounding_text(
+        &rich_pick.runtime,
+        rich_pick.token,
+        &mut rich_pick.state,
+        Some((ctx, end, end)),
+    );
     let roman_table = rich_pick.type_word("--ah");
     assert_eq!(roman_table.joined_candidates()[1], "--ah --矣");
     let pick_emits = rich_pick.press('q' as u32);
@@ -830,7 +873,12 @@ fn leading_hyphen_commit_swallows_armed_space_when_surrounding_text_allows() {
     // Untyped leading hyphens: typing `ah` (no `-`) and picking `--ah` swallows too.
     let ctx = "tsia̍h--矣tsia̍h--ah ";
     let end = ctx.chars().count();
-    set_surrounding_text(&mut rich_pick.state, Some((ctx, end, end)));
+    set_surrounding_text(
+        &rich_pick.runtime,
+        rich_pick.token,
+        &mut rich_pick.state,
+        Some((ctx, end, end)),
+    );
     let untyped_table = rich_pick.type_word("ah");
     assert!(rich_pick.state.composing_auto_space);
     let slot_idx = untyped_table
@@ -875,7 +923,12 @@ fn leading_hyphen_commit_swallows_armed_space_when_surrounding_text_allows() {
     set_capabilities(&mut moved.state, CAP_SURROUNDING_TEXT);
     moved.type_word("ho");
     moved.press(RETURN);
-    set_surrounding_text(&mut moved.state, Some(("hó", 2, 2)));
+    set_surrounding_text(
+        &moved.runtime,
+        moved.token,
+        &mut moved.state,
+        Some(("hó", 2, 2)),
+    );
     moved.type_word("--ah");
     let moved_emits = moved.press_with(RETURN, state::SHIFT).1;
     assert_eq!(
@@ -898,7 +951,12 @@ fn leading_hyphen_cancel_and_backspace_preserve_preceding_space() {
     set_capabilities(&mut cancelled.state, CAP_SURROUNDING_TEXT);
     cancelled.type_word("ho");
     cancelled.press(RETURN);
-    set_surrounding_text(&mut cancelled.state, Some(("hó ", 3, 3)));
+    set_surrounding_text(
+        &cancelled.runtime,
+        cancelled.token,
+        &mut cancelled.state,
+        Some(("hó ", 3, 3)),
+    );
     cancelled.press('-' as u32);
     assert!(cancelled.state.composing_auto_space);
     cancelled.press(ESCAPE);
@@ -910,7 +968,12 @@ fn leading_hyphen_cancel_and_backspace_preserve_preceding_space() {
     set_capabilities(&mut backspaced.state, CAP_SURROUNDING_TEXT);
     backspaced.type_word("ho");
     backspaced.press(RETURN);
-    set_surrounding_text(&mut backspaced.state, Some(("hó ", 3, 3)));
+    set_surrounding_text(
+        &backspaced.runtime,
+        backspaced.token,
+        &mut backspaced.state,
+        Some(("hó ", 3, 3)),
+    );
     backspaced.press('-' as u32);
     backspaced.press(BACKSPACE);
     assert!(!backspaced.state.composing_auto_space);
@@ -931,7 +994,12 @@ fn han_lo_look_behind_char_after_roman_space_swallow_and_terminal_fallback() {
     for ch in "gua2".chars() {
         look_behind.press(ch as u32);
     }
-    set_surrounding_text(&mut look_behind.state, Some(("我", 1, 1)));
+    set_surrounding_text(
+        &look_behind.runtime,
+        look_behind.token,
+        &mut look_behind.state,
+        Some(("我", 1, 1)),
+    );
     assert_eq!(
         look_behind.press_with(RETURN, state::SHIFT).1,
         [
@@ -948,7 +1016,12 @@ fn han_lo_look_behind_char_after_roman_space_swallow_and_terminal_fallback() {
     for ch in "gua2".chars() {
         look_ahead.press(ch as u32);
     }
-    set_surrounding_text(&mut look_ahead.state, Some((",", 0, 0)));
+    set_surrounding_text(
+        &look_ahead.runtime,
+        look_ahead.token,
+        &mut look_ahead.state,
+        Some((",", 0, 0)),
+    );
     assert_eq!(
         look_ahead.press_with(RETURN, state::SHIFT).1,
         [Emit::ClearPreedit, commit("guá"), Emit::HideLookupTable]
@@ -968,7 +1041,12 @@ fn han_lo_look_behind_char_after_roman_space_swallow_and_terminal_fallback() {
             session.press(ch as u32);
         }
         let _ = session.press_with(RETURN, state::SHIFT);
-        set_surrounding_text(&mut session.state, Some(("guá ", 4, 4)));
+        set_surrounding_text(
+            &session.runtime,
+            session.token,
+            &mut session.state,
+            Some(("guá ", 4, 4)),
+        );
         session.type_word("gua");
         let idx = session
             .state
@@ -1036,4 +1114,410 @@ fn han_lo_look_behind_char_after_roman_space_swallow_and_terminal_fallback() {
     );
     // Armed RomanSpace on terminal swallows bare Space without DeleteSurrounding.
     assert_eq!(terminal.press_with(' ' as u32, 0), (true, Vec::new()));
+}
+
+#[test]
+fn end_session_and_dropping_capability_clear_stale_surrounding_cursor() {
+    let _serial = serial();
+
+    let mut session = Session::new(true, true);
+    set_capabilities(&mut session.state, CAP_SURROUNDING_TEXT);
+    SettingsFileStore::new(&session._directory.path().join("config"))
+        .update(|doc| doc.set_bool(&keys::IS_HAN_LO_AUTO_SPACE_ENABLED, true))
+        .expect("settings");
+    set_surrounding_text(
+        &session.runtime,
+        session.token,
+        &mut session.state,
+        Some(("我,", 1, 1)),
+    );
+    assert_eq!(
+        session.state.surrounding,
+        SurroundingCursor::Available {
+            before: "我".into(),
+            after: ",".into(),
+        }
+    );
+
+    // end_session clears stale surrounding so the next field does not see "我" or ",".
+    end_session(&session.runtime, session.token, &mut session.state);
+    assert_eq!(session.state.surrounding, SurroundingCursor::Unavailable);
+    session.token = session.runtime.allocate_token();
+    begin_session(&session.runtime, &mut session.state);
+    for ch in "gua2".chars() {
+        session.press(ch as u32);
+    }
+    assert_eq!(
+        session.press_with(RETURN, state::SHIFT).1,
+        [
+            Emit::ClearPreedit,
+            commit("guá"),
+            commit(" "),
+            Emit::HideLookupTable
+        ]
+    );
+
+    // Dropping CAP_SURROUNDING_TEXT also clears stale surrounding state.
+    set_surrounding_text(
+        &session.runtime,
+        session.token,
+        &mut session.state,
+        Some(("我,", 1, 1)),
+    );
+    set_capabilities(&mut session.state, 0);
+    assert_eq!(session.state.surrounding, SurroundingCursor::Unavailable);
+}
+
+#[test]
+fn unhandled_pass_through_key_outdates_surrounding_cursor() {
+    let _serial = serial();
+
+    let mut session = Session::new(true, true);
+    set_capabilities(&mut session.state, CAP_SURROUNDING_TEXT);
+    SettingsFileStore::new(&session._directory.path().join("config"))
+        .update(|doc| doc.set_bool(&keys::IS_HAN_LO_AUTO_SPACE_ENABLED, true))
+        .expect("settings");
+    set_surrounding_text(
+        &session.runtime,
+        session.token,
+        &mut session.state,
+        Some(("我", 1, 1)),
+    );
+    assert_eq!(session.press_with(SPACE, 0), (false, Vec::new()));
+    assert_eq!(session.state.surrounding, SurroundingCursor::Unavailable);
+    assert_eq!(session.state.surrounding, SurroundingCursor::Unavailable);
+    for ch in "gua2".chars() {
+        session.press(ch as u32);
+    }
+    assert_eq!(
+        session.press_with(RETURN, state::SHIFT).1,
+        [
+            Emit::ClearPreedit,
+            commit("guá"),
+            commit(" "),
+            Emit::HideLookupTable
+        ]
+    );
+}
+
+#[test]
+fn active_selection_disarms_bare_hanji_arm_without_prepending_space() {
+    let _serial = serial();
+
+    let mut session = Session::new(true, true);
+    set_capabilities(&mut session.state, CAP_SURROUNDING_TEXT);
+    SettingsFileStore::new(&session._directory.path().join("config"))
+        .update(|doc| {
+            doc.set_bool(&keys::IS_HANJI_FIRST, true);
+            doc.set_bool(&keys::IS_HAN_LO_AUTO_SPACE_ENABLED, true);
+        })
+        .expect("settings");
+    // Commit 我 to arm BareHanji in the engine.
+    session.type_word("gua");
+    let idx = session
+        .state
+        .candidates
+        .cells()
+        .iter()
+        .position(|cell| cell.text == "我")
+        .expect("我 for gua");
+    session.state.selection.select(idx);
+    assert_eq!(
+        session.press(RETURN),
+        [Emit::ClearPreedit, commit("我"), Emit::HideLookupTable]
+    );
+
+    // Selecting text disarms engine BareHanji and keeps SurroundingCursor::Selection.
+    set_surrounding_text(
+        &session.runtime,
+        session.token,
+        &mut session.state,
+        Some(("我", 1, 0)),
+    );
+    assert_eq!(session.state.surrounding, SurroundingCursor::Selection);
+    for ch in "gua2".chars() {
+        session.press(ch as u32);
+    }
+    assert_eq!(
+        session.press_with(RETURN, state::SHIFT).1,
+        [
+            Emit::ClearPreedit,
+            commit("guá"),
+            commit(" "),
+            Emit::HideLookupTable
+        ]
+    );
+}
+
+#[test]
+fn non_editing_passthrough_keys_keep_surrounding_while_editing_keys_outdate_it() {
+    let _serial = serial();
+
+    let mut session = Session::new(true, true);
+    set_capabilities(&mut session.state, CAP_SURROUNDING_TEXT);
+    SettingsFileStore::new(&session._directory.path().join("config"))
+        .update(|doc| doc.set_bool(&keys::IS_HAN_LO_AUTO_SPACE_ENABLED, true))
+        .expect("settings");
+    let seed = |session: &mut Session| {
+        set_surrounding_text(
+            &session.runtime,
+            session.token,
+            &mut session.state,
+            Some(("我", 1, 1)),
+        );
+    };
+    let expected_available = SurroundingCursor::from_cursor("我", "");
+
+    // Non-editing Ctrl+S keeps Available { before: "我" } so the next Roman commit gets its space.
+    seed(&mut session);
+    assert_eq!(
+        session.press_with('s' as u32, state::CONTROL),
+        (false, Vec::new())
+    );
+    assert_eq!(session.state.surrounding, expected_available);
+    for ch in "gua2".chars() {
+        session.press(ch as u32);
+    }
+    assert_eq!(
+        session.press_with(RETURN, state::SHIFT).1,
+        [
+            Emit::ClearPreedit,
+            commit(" guá"),
+            commit(" "),
+            Emit::HideLookupTable
+        ]
+    );
+
+    // Editing or caret-moving pass-through keys outdate the cached report.
+    for (keysym, mods) in [(BACKSPACE, 0), (LEFT, 0), ('v' as u32, state::CONTROL)] {
+        seed(&mut session);
+        assert_eq!(session.press_with(keysym, mods), (false, Vec::new()));
+        assert_eq!(
+            session.state.surrounding,
+            SurroundingCursor::Unavailable,
+            "keysym={keysym:#x} mods={mods:#x}"
+        );
+    }
+}
+
+#[test]
+fn reset_session_clears_arms_while_preserving_surrounding_cursor() {
+    let _serial = serial();
+
+    let mut session = Session::new(true, true);
+    set_capabilities(&mut session.state, CAP_SURROUNDING_TEXT);
+    set_surrounding_text(
+        &session.runtime,
+        session.token,
+        &mut session.state,
+        Some(("我", 1, 1)),
+    );
+    session.state.armed_auto_space = true;
+    session.state.composing_auto_space = true;
+    let _ = taigi_linux_core::session::reset_session(
+        &session.runtime,
+        session.token,
+        &mut session.state,
+    );
+    assert!(!session.state.armed_auto_space);
+    assert!(!session.state.composing_auto_space);
+    assert_eq!(
+        session.state.surrounding,
+        SurroundingCursor::from_cursor("我", "")
+    );
+}
+
+#[test]
+fn idle_alphanumeric_keys_prepend_han_lo_space_across_capable_terminal_and_selection() {
+    use taigi_desktop_core::keys::ToneInputScheme;
+    use taigi_desktop_core::settings::InputMode;
+
+    let _serial = serial();
+
+    // Capable client with Telex + Han-Lo ON: 我 + q -> Commit(" q"), w -> unhandled.
+    let mut session = Session::new(true, true);
+    set_capabilities(&mut session.state, CAP_SURROUNDING_TEXT);
+    SettingsFileStore::new(&session._directory.path().join("config"))
+        .update(|doc| {
+            doc.set_bool(&keys::IS_HAN_LO_AUTO_SPACE_ENABLED, true);
+            doc.set_choice(&keys::TONE_INPUT_SCHEME, ToneInputScheme::Telex);
+        })
+        .expect("settings");
+    set_surrounding_text(
+        &session.runtime,
+        session.token,
+        &mut session.state,
+        Some(("我", 1, 1)),
+    );
+    assert_eq!(
+        session.press_with('q' as u32, 0),
+        (true, vec![commit(" q")])
+    );
+    assert!(!session.state.armed_auto_space);
+    set_surrounding_text(
+        &session.runtime,
+        session.token,
+        &mut session.state,
+        Some(("我 q", 3, 3)),
+    );
+    assert_eq!(session.press_with('w' as u32, 0), (false, Vec::new()));
+
+    // Standard digits: 我 + 1 -> Commit(" 1"), 0 -> unhandled.
+    SettingsFileStore::new(&session._directory.path().join("config"))
+        .update(|doc| doc.set_choice(&keys::TONE_INPUT_SCHEME, ToneInputScheme::Standard))
+        .expect("settings");
+    set_surrounding_text(
+        &session.runtime,
+        session.token,
+        &mut session.state,
+        Some(("我", 1, 1)),
+    );
+    assert_eq!(
+        session.press_with('1' as u32, 0),
+        (true, vec![commit(" 1")])
+    );
+    set_surrounding_text(
+        &session.runtime,
+        session.token,
+        &mut session.state,
+        Some(("我 1", 3, 3)),
+    );
+    assert_eq!(session.press_with('0' as u32, 0), (false, Vec::new()));
+
+    // Selection suppresses prepend.
+    set_surrounding_text(
+        &session.runtime,
+        session.token,
+        &mut session.state,
+        Some(("我", 1, 0)),
+    );
+    assert_eq!(session.press_with('1' as u32, 0), (false, Vec::new()));
+
+    // Han-Lo OFF and TPS never prepend.
+    SettingsFileStore::new(&session._directory.path().join("config"))
+        .update(|doc| doc.set_bool(&keys::IS_HAN_LO_AUTO_SPACE_ENABLED, false))
+        .expect("settings");
+    set_surrounding_text(
+        &session.runtime,
+        session.token,
+        &mut session.state,
+        Some(("我", 1, 1)),
+    );
+    assert_eq!(session.press_with('1' as u32, 0), (false, Vec::new()));
+
+    SettingsFileStore::new(&session._directory.path().join("config"))
+        .update(|doc| {
+            doc.set_bool(&keys::IS_HAN_LO_AUTO_SPACE_ENABLED, true);
+            doc.set_choice(&keys::INPUT_MODE, InputMode::Tps);
+        })
+        .expect("settings");
+    set_surrounding_text(
+        &session.runtime,
+        session.token,
+        &mut session.state,
+        Some(("我", 1, 1)),
+    );
+    // Use a non-TPS-layout alphanumeric key (`é`); ASCII `1` types `ㄅ` under TPS.
+    assert_eq!(session.press_with('é' as u32, 0), (false, Vec::new()));
+
+    // Terminal (no CAP_SURROUNDING_TEXT): BareHanji fallback prepends once, then clears.
+    let mut terminal = Session::new(true, true);
+    set_capabilities(&mut terminal.state, 0);
+    SettingsFileStore::new(&terminal._directory.path().join("config"))
+        .update(|doc| {
+            doc.set_bool(&keys::IS_HANJI_FIRST, true);
+            doc.set_bool(&keys::IS_HAN_LO_AUTO_SPACE_ENABLED, true);
+            doc.set_choice(&keys::TONE_INPUT_SCHEME, ToneInputScheme::Telex);
+        })
+        .expect("settings");
+    terminal.type_word("gua");
+    let idx = terminal
+        .state
+        .candidates
+        .cells()
+        .iter()
+        .position(|cell| cell.text == "我")
+        .expect("我 for gua");
+    terminal.state.selection.select(idx);
+    assert_eq!(
+        terminal.press(RETURN),
+        [Emit::ClearPreedit, commit("我"), Emit::HideLookupTable]
+    );
+    assert_eq!(
+        terminal.press_with('q' as u32, 0),
+        (true, vec![commit(" q")])
+    );
+    assert_eq!(terminal.press_with('w' as u32, 0), (false, Vec::new()));
+
+    // Commit look-around across digits: 100| + 我 -> " 我", 100| + guá -> "guá ",
+    // and Han-Lo OFF 100| + 我 -> "我".
+    let mut digit_commit = Session::new(true, true);
+    set_capabilities(&mut digit_commit.state, CAP_SURROUNDING_TEXT);
+    SettingsFileStore::new(&digit_commit._directory.path().join("config"))
+        .update(|doc| {
+            doc.set_bool(&keys::IS_HANJI_FIRST, true);
+            doc.set_bool(&keys::IS_HAN_LO_AUTO_SPACE_ENABLED, true);
+        })
+        .expect("settings");
+    set_surrounding_text(
+        &digit_commit.runtime,
+        digit_commit.token,
+        &mut digit_commit.state,
+        Some(("100", 3, 3)),
+    );
+    digit_commit.type_word("gua");
+    let idx = digit_commit
+        .state
+        .candidates
+        .cells()
+        .iter()
+        .position(|cell| cell.text == "我")
+        .expect("我 for gua");
+    digit_commit.state.selection.select(idx);
+    assert_eq!(
+        digit_commit.press(RETURN),
+        [Emit::ClearPreedit, commit(" 我"), Emit::HideLookupTable]
+    );
+
+    set_surrounding_text(
+        &digit_commit.runtime,
+        digit_commit.token,
+        &mut digit_commit.state,
+        Some(("100", 3, 3)),
+    );
+    for ch in "gua2".chars() {
+        digit_commit.press(ch as u32);
+    }
+    assert_eq!(
+        digit_commit.press_with(RETURN, state::SHIFT).1,
+        [
+            Emit::ClearPreedit,
+            commit("guá"),
+            commit(" "),
+            Emit::HideLookupTable
+        ]
+    );
+
+    SettingsFileStore::new(&digit_commit._directory.path().join("config"))
+        .update(|doc| doc.set_bool(&keys::IS_HAN_LO_AUTO_SPACE_ENABLED, false))
+        .expect("settings");
+    set_surrounding_text(
+        &digit_commit.runtime,
+        digit_commit.token,
+        &mut digit_commit.state,
+        Some(("100", 3, 3)),
+    );
+    digit_commit.type_word("gua");
+    let idx = digit_commit
+        .state
+        .candidates
+        .cells()
+        .iter()
+        .position(|cell| cell.text == "我")
+        .expect("我 for gua");
+    digit_commit.state.selection.select(idx);
+    assert_eq!(
+        digit_commit.press(RETURN),
+        [Emit::ClearPreedit, commit("我"), Emit::HideLookupTable]
+    );
 }

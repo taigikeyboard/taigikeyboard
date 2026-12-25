@@ -140,6 +140,9 @@ pub enum ComposingKeyIntent {
     /// auto-corrects at its caret and inserts, or refuses a Space on a closed
     /// syllable.
     TpsKey(String),
+    /// Convert the TPS glyph immediately before the caret via the manual
+    /// conversion table (`TpsManualConvert`).
+    TpsManualConvert,
     DeleteBackward,
     /// Finish the composition as rendered: the literal commit under TL and
     /// POJ, the Hanji conversion as shown under TPS.
@@ -369,16 +372,11 @@ impl ComposingKeyIntent {
         // mark.
         // One scalar only, for the same grapheme reason as the romanization
         // rule below; macOS asks the same since P11c (roadmap E2).
-        if bindings.tone_scheme == ToneInputScheme::Telex {
-            let mut scalars = characters.chars();
-            if let (Some(first), None) = (scalars.next(), scalars.next()) {
-                if ToneInputScheme::is_telex_key(first) {
-                    if is_composing {
-                        return Self::TelexKey(characters.to_owned());
-                    }
-                    return Self::PassThrough;
-                }
+        if Self::is_single_telex_key(characters, bindings.tone_scheme) {
+            if is_composing {
+                return Self::TelexKey(characters.to_owned());
             }
+            return Self::PassThrough;
         }
         // Under Standard a digit mid-composition is always the tone marker,
         // whatever the buffer looks like — even after `tai5` (§10.2). Under
@@ -502,7 +500,7 @@ impl ComposingKeyIntent {
         }
     }
 
-    /// A click on a cap of the on-screen TPS key panel (desktop TPS roadmap
+    /// A click on a cap of the on-screen mini keyboard (desktop TPS roadmap
     /// D6): the glyph it names, typed whatever the window or the slot keys
     /// would make of the physical key — so with the window up a click on
     /// `1` types ㄅ rather than picking (maintainer, 2026-10-04). `None`
@@ -607,6 +605,34 @@ impl ComposingKeyIntent {
     /// so a chord may not take one away under either.
     pub(crate) fn is_tone_digit(character: char) -> bool {
         character.is_ascii_digit()
+    }
+
+    /// Whether idle printable text starts a composition instead of passing
+    /// through (used by `pass_through_may_prepend` to stay aligned with
+    /// [`Self::intent`]).
+    pub(crate) fn starts_composition_when_idle(
+        typed: &str,
+        input_mode: InputMode,
+        tone_scheme: ToneInputScheme,
+    ) -> bool {
+        if input_mode == InputMode::Tps || typed.is_empty() {
+            return false;
+        }
+        if Self::is_single_telex_key(typed, tone_scheme) {
+            return false;
+        }
+        typed.chars().all(Self::is_romanization_character)
+    }
+
+    fn is_single_telex_key(characters: &str, tone_scheme: ToneInputScheme) -> bool {
+        if tone_scheme != ToneInputScheme::Telex {
+            return false;
+        }
+        let mut scalars = characters.chars();
+        matches!(
+            (scalars.next(), scalars.next()),
+            (Some(first), None) if ToneInputScheme::is_telex_key(first)
+        )
     }
 
     /// The characters a TL or POJ syllable is built from. ASCII-only on

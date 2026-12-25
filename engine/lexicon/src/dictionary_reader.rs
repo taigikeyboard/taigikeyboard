@@ -3,11 +3,11 @@
 //! Binary format (little-endian; canonical spec: `docs/engine/binary-format.md`):
 //!     Header: "TKDB" (4) || version u32 || count u32 || build_ts u32
 //!             || tokens u64 || vocabulary u64 || alpha f64
-//!             || discount f64 || bigram_words u32 || bigram_pairs u32 (56 bytes, v6)
+//!             || discount f64 || bigram_words u32 || bigram_pairs u32 (56 bytes, v6+)
 //!     Offset table: count × u32 (absolute byte offset to each record)
-//!     Bigram section (v6): word_of_record count × u32
+//!     Bigram section (v7): word_of_record count × u32
 //!                          || words W × (pair_start u32 || pair_len u32 || total u32)
-//!                          || pairs P × (next_word u32 || count u32)
+//!                          || pairs P × u32 (next_word 18 bits || count 14 bits)
 //!     Records: bitmask u16 || frequency u32 || hanzi_len u8 || tl_len u8
 //!              || syllable_count u8 || kautian_subtag u16 || walker_cost u16
 //!              || hanji || tl
@@ -16,7 +16,7 @@
 //! (capped by `MAX_SYLLABLES` at builder side). `kautian_subtag` (v3) is the
 //! per-row kautian subcollection provenance (0 for non-kautian rows).
 //! `walker_cost` (v4) is the walker model's −ln p in milli-nats
-//! (`dictionary/build/walker_lm.py`). The bigram section (v6) holds the
+//! (`dictionary/build/walker_lm.py`). The bigram section (v6, packed pairs since v7) holds the
 //! walker's cross-word pair counts per model word `(hanji, tl_num)`
 //! (`docs/architecture/bigram-lm-roadmap.md` D6).
 //!
@@ -37,14 +37,17 @@ const COMMON_HEADER_SIZE: usize = 16;
 /// [`COMMON_HEADER_SIZE`] + model metadata: tokens(8) + vocabulary(8) + alpha(8)
 /// + bigram discount(8) + bigram word count(4) + bigram pair count(4).
 const HEADER_SIZE: usize = COMMON_HEADER_SIZE + 4 * 8 + 2 * 4;
-const SUPPORTED_VERSION: u32 = 6;
+const SUPPORTED_VERSION: u32 = 7;
 /// `word_of_record` value of a record whose model word is in no pair.
 /// Mirrors `dictionary/build/create_dictionary_bin.py` (`NO_BIGRAM_WORD`).
 const NO_BIGRAM_WORD: u32 = u32::MAX;
 /// pair_start(4) + pair_len(4) + total(4).
 const BIGRAM_WORD_SIZE: usize = 12;
-/// next_word(4) + count(4).
-const BIGRAM_PAIR_SIZE: usize = 8;
+/// One u32: the next word's id above [`BIGRAM_COUNT_BITS`], the pair count below.
+const BIGRAM_PAIR_SIZE: usize = 4;
+/// Mirrors `dictionary/build/create_dictionary_bin.py` (`BIGRAM_COUNT_BITS`); the
+/// writer fails the build on an id or count that does not fit.
+const BIGRAM_COUNT_BITS: u32 = 14;
 /// bitmask(2) + frequency(4) + hanzi_len(1) + tl_len(1) + syllable_count(1)
 /// + kautian_subtag(2) + walker_cost(2).
 const RECORD_FIXED_PREFIX: usize = 13;
@@ -63,6 +66,14 @@ pub const NO_ROWID: u32 = 0;
 /// `dictionary/common/source_bits.py::SOURCE_BITS` (positions 0-11) +
 /// `IS_VARIANT_BIT` at bit 12. Drift causes silent filter divergence.
 pub const KAUTIAN_BIT: u16 = 1 << 0;
+/// iTaigi.
+pub const ITAIGI_BIT: u16 = 1 << 2;
+/// Taiwan plant names.
+pub const SITBUT_BIT: u16 = 1 << 3;
+/// The Taiwanese–Mandarin dictionary (Taihoa).
+pub const TAIHOA_BIT: u16 = 1 << 4;
+/// The Taiwanese–Japanese dictionary (Taijit).
+pub const TAIJIT_BIT: u16 = 1 << 5;
 /// Bit flag for the Khiin dictionary source.
 pub const KHIIN_BIT: u16 = 1 << 9;
 /// Supplementary Word List (`dictionary/supplementary/dev`).
@@ -138,7 +149,7 @@ pub struct BigramContinuations {
     pair_start: u32,
 }
 
-/// Memory-mapped reader for `dictionary.bin` (TKDB v6 records, walker model metadata, and bigram table).
+/// Memory-mapped reader for `dictionary.bin` (TKDB v7 records, walker model metadata, and bigram table).
 pub struct DictionaryReader {
     handle: MmapHandle,
     record_count: u32,
@@ -179,6 +190,11 @@ pub struct Filter {
 }
 
 impl Filter {
+    /// Whether one of a record's sources is switched on.
+    pub fn admits_sources(&self, source_bitmask: u16) -> bool {
+        self.all_enabled || source_bitmask & self.enabled_mask != 0
+    }
+
     /// Decode a single 32-bit `enabled_sources_bitmask` (the wire format
     /// every platform sends) into the 3-axis filter. Variant + khiin gates
     /// ride bits 12 + 9 of the same mask; bits 0..=11 carry per-source
@@ -223,7 +239,7 @@ impl DictionaryReader {
             let detail = if (1..SUPPORTED_VERSION).contains(&version) {
                 format!(
                     "dictionary.bin: unsupported version {version} (expected {SUPPORTED_VERSION}; \
-                     v1/v2/v3/v4/v5→v6 binary layouts are not compatible — rebuild dictionary.bin via \
+                     v1/v2/v3/v4/v5/v6→v7 binary layouts are not compatible — rebuild dictionary.bin via \
                      `make dict` then redeploy artifacts in lockstep)"
                 )
             } else {
@@ -298,7 +314,7 @@ impl DictionaryReader {
 
     /// The continuations of `previous_rowid`'s model word, so spellings of one
     /// word (`tshut--lâi` / `tshut-lâi`) share them. `None` when the record has
-    /// no recorded continuation (`C = 0`): the walker adds no penalty there.
+    /// no recorded continuation (`C = 0`): the walker keeps the word's own price there.
     /// Malformed section bytes also yield `None`.
     pub fn bigram_continuations(&self, previous_rowid: u32) -> Option<BigramContinuations> {
         let bytes = self.handle.as_slice();
@@ -332,11 +348,11 @@ impl DictionaryReader {
         while lo < hi {
             let mid = lo + (hi - lo) / 2;
             let pos = self.bigram_pairs_start + mid as usize * BIGRAM_PAIR_SIZE;
-            let Some(word) = read_u32(bytes, pos) else {
+            let Some(pair) = read_u32(bytes, pos) else {
                 return 0;
             };
-            match word.cmp(&next) {
-                std::cmp::Ordering::Equal => return read_u32(bytes, pos + 4).unwrap_or(0),
+            match (pair >> BIGRAM_COUNT_BITS).cmp(&next) {
+                std::cmp::Ordering::Equal => return pair & ((1 << BIGRAM_COUNT_BITS) - 1),
                 std::cmp::Ordering::Less => lo = mid + 1,
                 std::cmp::Ordering::Greater => hi = mid,
             }
@@ -480,13 +496,13 @@ impl DictionaryReader {
         if !filter.khiin && (record_bitmask & KHIIN_BIT) != 0 {
             return false;
         }
-        if filter.all_enabled {
-            return true;
-        }
-        let effective = Self::effective_source_bitmask(record_bitmask, record_subtag, filter);
         // dev (bit 10) is a normal toggleable source carried in `enabled_mask`
         // — no longer an unconditional floor (dictionary-supplement-file toggle, default on).
-        (effective & filter.enabled_mask) != 0
+        filter.admits_sources(Self::effective_source_bitmask(
+            record_bitmask,
+            record_subtag,
+            filter,
+        ))
     }
 }
 

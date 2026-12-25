@@ -12,6 +12,7 @@
 pub mod chrome;
 pub mod engine_state;
 pub mod list_layout;
+pub mod mini_keyboard;
 pub mod popup;
 pub mod runtime;
 pub mod session;

@@ -1,18 +1,21 @@
 //! The Linux half of the session: a key as the framework hands it, the
-//! IBus capability bit, and the two launches the shared session
-//! (`taigi_desktop_core::session`) only asks for. Everything else a key does
+//! IBus capability bit, and what the shared session
+//! (`taigi_desktop_core::session`) only asks for: opening the settings window
+//! and moving the mini keyboard. Everything else a key does
 //! happens there; the caller replays [`KeyReply::emits`] after every lock is
 //! dropped.
 
+use crate::mini_keyboard;
 use crate::runtime::Runtime;
 use taigi_desktop_core::composing::ContextToken;
+use taigi_desktop_core::global_action::toggle_mini_keyboard;
 use taigi_desktop_core::session::process_key;
 use taigi_linux_platform::key_translation::state::RELEASE;
-use taigi_linux_platform::{open_settings, snapshot, toggle_tps_keyboard, RawKeyEvent};
+use taigi_linux_platform::{open_settings, snapshot, RawKeyEvent};
 
 pub use taigi_desktop_core::session::{
     begin_session, click_from_panel, navigate_from_panel, Emit, EngineState, KeyReply,
-    SurroundingCursor, TextBeforeCaret,
+    SurroundingCursor,
 };
 
 /// `IBUS_CAP_SURROUNDING_TEXT` (ibus `src/ibustypes.h:124`).
@@ -23,24 +26,36 @@ const CAP_SURROUNDING_TEXT: u32 = 1 << 5;
 /// the swap waits for that report rather than delete blind (#866).
 pub fn set_capabilities(state: &mut EngineState, capabilities: u32) {
     state.can_delete_surrounding = capabilities & CAP_SURROUNDING_TEXT != 0;
-    if state.surrounding == SurroundingCursor::Unreported {
+    if !state.can_delete_surrounding {
         state.surrounding = SurroundingCursor::Unavailable;
     }
-    state.text_before_caret = state.surrounding.to_text_before_caret();
 }
 
 /// The client's surrounding text — IBus `SetSurroundingText`, Fcitx5
 /// `InputContext::surroundingText` — with the caret and the selection's
-/// anchor in characters; `None` when the client holds none valid. Both
-/// frameworks' GTK modules send it before every key press
-/// (`ibusimcontext.c` `_request_surrounding_text`, `fcitximcontext.cpp`
-/// `fcitx_im_context_filter_keypress`).
-pub fn set_surrounding_text(state: &mut EngineState, text: Option<(&str, usize, usize)>) {
-    state.surrounding = match text {
+/// anchor in characters; `None` when the client holds none valid. GTK/Qt
+/// modules query it before keypresses, though clients and `ibus-daemon`
+/// suppress unchanged reports.
+pub fn set_surrounding_text(
+    runtime: &Runtime,
+    token: ContextToken,
+    state: &mut EngineState,
+    text: Option<(&str, usize, usize)>,
+) {
+    if apply_surrounding_cursor(state, text) {
+        taigi_desktop_core::session::disarm_auto_space(runtime, token, state);
+        state.surrounding = SurroundingCursor::Selection;
+    }
+}
+
+fn apply_surrounding_cursor(state: &mut EngineState, text: Option<(&str, usize, usize)>) -> bool {
+    let surrounding = match text {
         Some((text, cursor, anchor)) => SurroundingCursor::from_surrounding(text, cursor, anchor),
         None => SurroundingCursor::Unavailable,
     };
-    state.text_before_caret = state.surrounding.to_text_before_caret();
+    let is_selection = matches!(surrounding, SurroundingCursor::Selection);
+    state.surrounding = surrounding;
+    is_selection
 }
 
 /// A key as the framework hands it — keysym, keycode, modifier mask with
@@ -52,7 +67,11 @@ pub fn process_raw_key(
     state: &mut EngineState,
     raw: RawKeyEvent,
 ) -> KeyReply {
+    mini_keyboard::note_key(raw);
     let reply = answer_raw_key(runtime, token, state, raw);
+    if raw.state & RELEASE == 0 {
+        mini_keyboard::sync(runtime, token);
+    }
     #[cfg(feature = "e2e-trace")]
     crate::trace::key(raw, &reply, state);
     reply
@@ -75,7 +94,7 @@ fn answer_raw_key(
     match snapshot(raw) {
         Some(snapshot) => {
             let mut reply = process_key(runtime, token, state, &snapshot);
-            run_launches(&mut reply.emits);
+            run_launches(runtime, token, &mut reply.emits);
             reply
         }
         None => unhandled,
@@ -90,35 +109,43 @@ pub fn end_session(runtime: &Runtime, token: ContextToken, state: &mut EngineSta
     taigi_desktop_core::session::end_session(runtime, token, state)
 }
 
-/// Starts what the shared session asked to launch and leaves what the shells
-/// replay, so both shells launch alike, before any signal goes out, and
-/// never see a launch. Every path in this crate into `process_key` and
-/// `perform_global` comes through here.
-pub(crate) fn run_launches(emits: &mut Vec<Emit>) {
-    start_launches(
-        emits,
-        || {
-            open_settings(None);
-        },
-        || {
-            toggle_tps_keyboard();
-        },
-    );
+/// Ends the active composition on a same-field `Reset` while keeping the last
+/// surrounding-text report (`ibus-daemon` drops unchanged re-reports).
+pub fn reset_session(runtime: &Runtime, token: ContextToken, state: &mut EngineState) -> Vec<Emit> {
+    #[cfg(feature = "e2e-trace")]
+    crate::trace::session_end();
+    taigi_desktop_core::session::reset_session(runtime, token, state)
 }
 
-fn start_launches(emits: &mut Vec<Emit>, mut open: impl FnMut(), mut toggle: impl FnMut()) {
-    emits.retain(|emit| match emit {
+/// Does what the shared session asked of this side and leaves what the shells
+/// replay, so both shells act alike, before any signal goes out. Every path in
+/// this crate into `process_key` and `perform_global` comes through here.
+pub(crate) fn run_launches(runtime: &Runtime, token: ContextToken, emits: &mut Vec<Emit>) {
+    take_launches(emits, |launch| match launch {
         Emit::OpenSettings => {
-            open();
-            false
+            open_settings(None);
         }
         Emit::ToggleTpsKeyboard => {
-            toggle();
-            false
+            // A wish that could not be stored leaves the panel as it is.
+            toggle_mini_keyboard(runtime);
+            mini_keyboard::sync(runtime, token);
         }
-        // The key panel is a window of the settings app, with no channel here.
-        Emit::TpsKeyboardCapTyped(_) => false,
-        _ => true,
+        Emit::TpsKeyboardCapTyped(cap) => mini_keyboard::flash(cap),
+        _ => {}
+    });
+}
+
+/// Takes the emits no shell replays out of the list, handing each to `launch`.
+fn take_launches(emits: &mut Vec<Emit>, mut launch: impl FnMut(Emit)) {
+    emits.retain(|emit| {
+        let is_launch = matches!(
+            emit,
+            Emit::OpenSettings | Emit::ToggleTpsKeyboard | Emit::TpsKeyboardCapTyped(_)
+        );
+        if is_launch {
+            launch(emit.clone());
+        }
+        !is_launch
     });
 }
 
@@ -151,9 +178,9 @@ mod tests {
             Emit::ModeChanged,
             Emit::ToggleTpsKeyboard,
         ];
-        let (mut opened, mut toggled) = (0, 0);
-        start_launches(&mut emits, || opened += 1, || toggled += 1);
-        assert_eq!((opened, toggled), (1, 1));
+        let mut launched = Vec::new();
+        take_launches(&mut emits, |launch| launched.push(launch));
+        assert_eq!(launched, [Emit::OpenSettings, Emit::ToggleTpsKeyboard]);
         assert_eq!(emits, vec![Emit::HideLookupTable, Emit::ModeChanged]);
     }
 
@@ -170,17 +197,27 @@ mod tests {
     fn a_client_with_surrounding_text_holds_the_swap_until_it_reports() {
         let mut state = EngineState::default();
         set_capabilities(&mut state, CAP_SURROUNDING_TEXT);
-        assert_eq!(state.text_before_caret, TextBeforeCaret::Reported(None));
-        set_surrounding_text(&mut state, Some(("guá ", 4, 4)));
+        assert_eq!(state.surrounding, SurroundingCursor::Unavailable);
+        apply_surrounding_cursor(&mut state, Some(("guá ", 4, 4)));
         // A repeated SetCapabilities keeps the report: the daemon sends only
         // a text that changed.
         set_capabilities(&mut state, CAP_SURROUNDING_TEXT);
         assert_eq!(
-            state.text_before_caret,
-            TextBeforeCaret::Reported(Some(' '))
+            state.surrounding,
+            SurroundingCursor::Available {
+                before: " ".into(),
+                after: "".into(),
+            }
         );
-        set_surrounding_text(&mut state, None);
-        assert_eq!(state.text_before_caret, TextBeforeCaret::Reported(None));
+        // Dropping CAP_SURROUNDING_TEXT clears stale surrounding state.
+        set_capabilities(&mut state, 0);
+        assert_eq!(state.surrounding, SurroundingCursor::Unavailable);
+        assert!(apply_surrounding_cursor(&mut state, Some(("guá ", 4, 0))));
+        assert_eq!(state.surrounding, SurroundingCursor::Selection);
+        set_capabilities(&mut state, CAP_SURROUNDING_TEXT);
+        assert_eq!(state.surrounding, SurroundingCursor::Selection);
+        apply_surrounding_cursor(&mut state, None);
+        assert_eq!(state.surrounding, SurroundingCursor::Unavailable);
     }
 
     #[test]

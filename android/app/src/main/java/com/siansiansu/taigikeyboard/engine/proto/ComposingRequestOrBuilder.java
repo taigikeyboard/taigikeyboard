@@ -268,6 +268,25 @@ public interface ComposingRequestOrBuilder extends
 
   /**
    * <pre>
+   * Desktop / Web: manual conversion of the TPS glyph before the caret.
+   * </pre>
+   *
+   * <code>.taigi.engine.TpsManualConvert tps_manual_convert = 52;</code>
+   * @return Whether the tpsManualConvert field is set.
+   */
+  boolean hasTpsManualConvert();
+  /**
+   * <pre>
+   * Desktop / Web: manual conversion of the TPS glyph before the caret.
+   * </pre>
+   *
+   * <code>.taigi.engine.TpsManualConvert tps_manual_convert = 52;</code>
+   * @return The tpsManualConvert.
+   */
+  com.siansiansu.taigikeyboard.engine.proto.TpsManualConvert getTpsManualConvert();
+
+  /**
+   * <pre>
    * The shell's next-word envelope, so the engine applies the composition's
    * next-word handshakes in this same call (one FFI hop per commit, see
    * `Effect`). Every request that can commit, nail or reset carries it; a

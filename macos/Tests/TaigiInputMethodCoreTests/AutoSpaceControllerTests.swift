@@ -1402,4 +1402,350 @@ final class AutoSpaceControllerTests: XCTestCase {
             XCTAssertEqual(session.client.documentTextForReads, "ê我")
         }
     }
+
+    func testCommitThenPassThroughLeadingHyphen_swallowsSynchronouslyWithoutDeferringPastHostKey() throws {
+        // Use the shipped default (`isLiteralRomanCandidateEnabled = false`) so
+        // non-dictionary `"-xyz"` has zero candidates and hits
+        // `CommitThenPassThrough` rather than `CommitHighlightedCandidate`.
+        UserDefaults.standard.set(false, forKey: SettingsStore.Keys.isLiteralRomanCandidateEnabled.name)
+        defer { UserDefaults.standard.set(true, forKey: SettingsStore.Keys.isLiteralRomanCandidateEnabled.name) }
+        for buffer in ["-", "--", "-xyz"] {
+            var queued: [@MainActor () -> Void] = []
+            let session = try leadingHyphenSession(firstWord: "tsiah8")
+            session.controller.scheduleAfterClearMarkedText = { queued.append($0) }
+            for ch in buffer.map(String.init) {
+                _ = try session.controller.handle(TestFixtures.keyDownEvent(characters: ch), client: session.client)
+            }
+            session.client.clearWrites()
+
+            let handled = try session.controller.handle(
+                TestFixtures.keyDownEvent(characters: "\r"), client: session.client,
+            )
+
+            XCTAssertFalse(handled, "buffer=\(buffer)")
+            XCTAssertTrue(queued.isEmpty, "buffer=\(buffer): must swallow synchronously before returning false")
+            XCTAssertEqual(session.client.documentTextForReads, "tsia̍h\(buffer)", "buffer=\(buffer)")
+            XCTAssertNil(session.controller.armedAutoSpaceCaret, "buffer=\(buffer)")
+
+            let dotHandled = try session.controller.handle(
+                TestFixtures.keyDownEvent(characters: "."), client: session.client,
+            )
+            XCTAssertFalse(dotHandled, "buffer=\(buffer): arm must not leak past pass-through key")
+        }
+    }
+
+    func testOpenSymbolPicker_swallowsSynchronouslyBeforeMarkingPlaceholder() throws {
+        var queued: [@MainActor () -> Void] = []
+        let pickerPresenter = RecordingCandidatePresenter()
+        let session = try leadingHyphenSession(firstWord: "tsiah8")
+        session.controller.symbolPickerPresenter = pickerPresenter
+        session.controller.scheduleAfterClearMarkedText = { queued.append($0) }
+        for ch in "--ah".map(String.init) {
+            _ = try session.controller.handle(TestFixtures.keyDownEvent(characters: ch), client: session.client)
+        }
+        session.client.clearWrites()
+
+        session.controller.openSymbolPicker(client: session.client)
+
+        XCTAssertTrue(queued.isEmpty, "symbol picker commit must swallow synchronously before placeholder")
+        XCTAssertTrue(session.controller.isSymbolPickerOpen)
+        // Committed `"tsia̍h--ah "` plus the open picker's `" "` placeholder.
+        XCTAssertEqual(session.client.documentTextForReads, "tsia̍h--ah  ")
+        session.controller.dismissSymbolPicker()
+        XCTAssertEqual(session.client.documentTextForReads, "tsia̍h--ah ")
+    }
+
+    func testSymbolPickerPickAndFallthroughSwap_deferPastPlaceholderClear() throws {
+        // 1. Picking an attaching symbol (`,`) from the symbol picker clears the
+        // placeholder outside `replay`, so the swap must defer past that clear.
+        var queuedPick: [@MainActor () -> Void] = []
+        let pickPresenter = RecordingCandidatePresenter()
+        let pickSession = try composedSession()
+        pickSession.client.documentTextForReads = ""
+        pickSession.client.selectedRangeToReturn = NSRange(location: 0, length: 0)
+        for index in 0 ... 30 {
+            pickSession.client.caretRects[index] = CGRect(x: 120, y: 400, width: 1, height: 18)
+        }
+        pickSession.controller.symbolPickerPresenter = pickPresenter
+        pickSession.controller.scheduleAfterClearMarkedText = { queuedPick.append($0) }
+        try pickSession.walkToFirstTwoScriptCell()
+        _ = try pickSession.controller.handle(TestFixtures.keyDownEvent(characters: "\r"), client: pickSession.client)
+        let beforeOpen = try XCTUnwrap(pickSession.client.documentTextForReads)
+        pickSession.controller.openSymbolPicker(client: pickSession.client)
+        XCTAssertTrue(pickSession.controller.isSymbolPickerPlaceholderMarked)
+        let commaIndex = try XCTUnwrap(pickSession.controller.symbolPickerCells.firstIndex(of: "，"))
+        for _ in 0 ..< commaIndex {
+            _ = try pickSession.controller.handle(
+                TestFixtures.arrowKeyDownEvent(.rightArrow),
+                client: pickSession.client,
+            )
+        }
+        pickSession.client.clearWrites()
+
+        _ = try pickSession.controller.handle(TestFixtures.keyDownEvent(characters: "\r"), client: pickSession.client)
+
+        XCTAssertEqual(queuedPick.count, 1, "symbol-picker swap must defer past placeholder clear")
+        XCTAssertTrue(
+            pickSession.client.insertedTexts.isEmpty,
+            "replacement must not execute synchronously before deferred flush",
+        )
+        XCTAssertEqual(pickSession.client.documentTextForReads, beforeOpen)
+        queuedPick.forEach { $0() }
+        XCTAssertEqual(pickSession.client.documentTextForReads, String(beforeOpen.dropLast()) + "，")
+
+        // 2. Typing an attaching punctuation key directly while the picker is open
+        // dismisses the placeholder and falls through — its swap must also defer.
+        var queuedFallthrough: [@MainActor () -> Void] = []
+        let fallPresenter = RecordingCandidatePresenter()
+        let fallSession = try composedSession()
+        fallSession.client.documentTextForReads = ""
+        fallSession.client.selectedRangeToReturn = NSRange(location: 0, length: 0)
+        for index in 0 ... 30 {
+            fallSession.client.caretRects[index] = CGRect(x: 120, y: 400, width: 1, height: 18)
+        }
+        fallSession.controller.symbolPickerPresenter = fallPresenter
+        fallSession.controller.scheduleAfterClearMarkedText = { queuedFallthrough.append($0) }
+        try fallSession.walkToFirstTwoScriptCell()
+        _ = try fallSession.controller.handle(TestFixtures.keyDownEvent(characters: "\r"), client: fallSession.client)
+        let fallBeforeOpen = try XCTUnwrap(fallSession.client.documentTextForReads)
+        XCTAssertTrue(fallBeforeOpen.hasSuffix(" "))
+        fallSession.controller.openSymbolPicker(client: fallSession.client)
+        XCTAssertTrue(fallSession.controller.isSymbolPickerPlaceholderMarked)
+        fallSession.client.clearWrites()
+
+        let handled = try fallSession.controller.handle(
+            TestFixtures.keyDownEvent(characters: ","),
+            client: fallSession.client,
+        )
+
+        XCTAssertTrue(handled)
+        XCTAssertEqual(queuedFallthrough.count, 1, "fallthrough swap must defer past placeholder clear")
+        XCTAssertTrue(
+            fallSession.client.insertedTexts.isEmpty,
+            "fallthrough replacement must not execute synchronously before deferred flush",
+        )
+        queuedFallthrough.forEach { $0() }
+        XCTAssertEqual(fallSession.client.documentTextForReads, String(fallBeforeOpen.dropLast()) + ", ")
+    }
+
+    func testSymbolPickerLaggedAvailableText_preservesTrailingSpaceForHalfWidthMark() throws {
+        var queued: [@MainActor () -> Void] = []
+        let presenter = RecordingCandidatePresenter()
+        let session = try composedSession()
+        session.client.documentTextForReads = ""
+        session.client.selectedRangeToReturn = NSRange(location: 0, length: 0)
+        for index in 0 ... 30 {
+            session.client.caretRects[index] = CGRect(x: 120, y: 400, width: 1, height: 18)
+        }
+        session.controller.symbolPickerPresenter = presenter
+        session.controller.scheduleAfterClearMarkedText = { queued.append($0) }
+        try session.walkToFirstTwoScriptCell()
+        _ = try session.controller.handle(TestFixtures.keyDownEvent(characters: "\r"), client: session.client)
+        let beforeOpen = try XCTUnwrap(session.client.documentTextForReads)
+        XCTAssertTrue(beforeOpen.hasSuffix(" "))
+        session.controller.openSymbolPicker(client: session.client)
+        XCTAssertTrue(session.controller.isSymbolPickerPlaceholderMarked)
+        // Simulate Chromium `_availableText` still holding the `" "` placeholder
+        // even after `dismissSymbolPicker()` clears the marked region.
+        session.client.availableTextLagOverride = beforeOpen + " "
+        session.client.clearWrites()
+
+        let handled = try session.controller.handle(
+            TestFixtures.keyDownEvent(characters: ","),
+            client: session.client,
+        )
+
+        XCTAssertTrue(handled)
+        XCTAssertEqual(queued.count, 1)
+        queued.forEach { $0() }
+        let expected = String(beforeOpen.dropLast()) + ", "
+        XCTAssertEqual(session.client.documentTextForReads, expected)
+        XCTAssertEqual(session.controller.armedAutoSpaceCaret, (expected as NSString).length)
+    }
+
+    func testOpenSymbolPicker_flushesPendingDeferredSwallowCommit() throws {
+        var queued: [@MainActor () -> Void] = []
+        let presenter = RecordingCandidatePresenter()
+        let session = try composedSession()
+        session.client.documentTextForReads = ""
+        session.client.selectedRangeToReturn = NSRange(location: 0, length: 0)
+        for index in 0 ... 30 {
+            session.client.caretRects[index] = CGRect(x: 120, y: 400, width: 1, height: 18)
+        }
+        session.controller.symbolPickerPresenter = presenter
+        session.controller.scheduleAfterClearMarkedText = { queued.append($0) }
+        try session.walkToFirstTwoScriptCell()
+        _ = try session.controller.handle(TestFixtures.keyDownEvent(characters: "\r"), client: session.client)
+        let beforeComma = try XCTUnwrap(session.client.documentTextForReads)
+        XCTAssertTrue(beforeComma.hasSuffix(" "))
+        session.controller.openSymbolPicker(client: session.client)
+        _ = try session.controller.handle(TestFixtures.keyDownEvent(characters: ","), client: session.client)
+        XCTAssertEqual(queued.count, 1, "comma swap should still be pending")
+        XCTAssertEqual(session.client.documentTextForReads, beforeComma)
+
+        // Opening the picker again without draining `queued` must flush the pending swap first.
+        session.controller.openSymbolPicker(client: session.client)
+        let expected = String(beforeComma.dropLast()) + ", "
+        XCTAssertTrue(session.controller.isSymbolPickerOpen)
+        XCTAssertEqual(session.client.documentTextForReads, expected + " ")
+        session.controller.dismissSymbolPicker()
+        XCTAssertEqual(session.client.documentTextForReads, expected)
+    }
+
+    func testProbeHostCursor_walksCombiningMarksAndVariationSelectors_andRefusesSpacePlusMark() throws {
+        let client = RecordingTextInputClient()
+        let samples: [(text: String, expected: String)] = [
+            ("h\u{014D}\u{0358}", "\u{014D}\u{0358}"),
+            ("m\u{0304}", "m\u{0304}"),
+            ("漢\u{FE00}", "漢\u{FE00}"),
+            (" \u{0301}", " \u{0301}"),
+        ]
+        for (text, expected) in samples {
+            client.documentTextForReads = text
+            client.selectedRangeToReturn = NSRange(location: (text as NSString).length, length: 0)
+            let snap = TaigiInputController.probeHostCursor(
+                in: client,
+                armedAt: (text as NSString).length,
+                isComposing: false,
+            )
+            XCTAssertEqual(snap.availability, .available)
+            XCTAssertEqual(snap.charBefore, expected, "text=\(text)")
+            XCTAssertTrue(snap.canDeleteSurrounding)
+        }
+
+        // Han-Lo ON: decomposed POJ/TL and IVS Hanji prepend a space; `" \u{0301}"` never swallows.
+        try withHanjiFirst(true) {
+            for latin in ["h\u{014D}\u{0358}", "m\u{0304}"] {
+                let session = try makeDocumentSession {
+                    $0.isAutoSpaceEnabled = true
+                    $0.isHanLoAutoSpaceEnabled = true
+                }
+                session.client.documentTextForReads = latin
+                session.client.selectedRangeToReturn = NSRange(location: (latin as NSString).length, length: 0)
+                try session.type("gua")
+                try session.walk(to: "我")
+                _ = try session.controller.handle(TestFixtures.keyDownEvent(characters: "\r"), client: session.client)
+                XCTAssertEqual(session.client.documentTextForReads, "\(latin) 我", "latin=\(latin)")
+            }
+        }
+        let session = try makeDocumentSession {
+            $0.isAutoSpaceEnabled = true
+            $0.isHanLoAutoSpaceEnabled = true
+        }
+        session.client.documentTextForReads = "漢\u{FE00}"
+        session.client.selectedRangeToReturn = NSRange(location: ("漢\u{FE00}" as NSString).length, length: 0)
+        try session.type("gua2")
+        _ = try session.controller.handle(TestFixtures.keyDownEvent(characters: "\r", modifiers: .shift), client: session.client)
+        XCTAssertEqual(session.client.documentTextForReads, "漢\u{FE00} guá ")
+    }
+
+    func testIdleAlphanumericKeys_prependHanLoSpaceAfterHanji_withoutTrailingAutoSpace() throws {
+        // Telex: 我 + q + w -> "我 qw", then Hanji 人 -> "我 qw 人".
+        let telex = try makeChromiumTelexHanLoSession(staleMarkedRange: false, documentText: "我")
+        XCTAssertTrue(try telex.controller.handle(TestFixtures.keyDownEvent(characters: "q"), client: telex.client))
+        XCTAssertEqual(telex.client.documentTextForReads, "我 q")
+        XCTAssertFalse(try telex.controller.handle(TestFixtures.keyDownEvent(characters: "w"), client: telex.client))
+        telex.client.documentTextForReads = "我 qw"
+        telex.client.selectedRangeToReturn = NSRange(location: 4, length: 0)
+        try telex.type("lang")
+        try telex.walk(to: "人")
+        _ = try telex.controller.handle(TestFixtures.keyDownEvent(characters: " "), client: telex.client)
+        XCTAssertEqual(telex.client.documentTextForReads, "我 qw 人")
+
+        // Standard: 我 + 1 + 0 -> "我 10".
+        let standard = try makeDocumentSession {
+            $0.isAutoSpaceEnabled = true
+            $0.isHanLoAutoSpaceEnabled = true
+        }
+        standard.client.documentTextForReads = "我"
+        standard.client.selectedRangeToReturn = NSRange(location: 1, length: 0)
+        XCTAssertTrue(try standard.controller.handle(TestFixtures.keyDownEvent(characters: "1"), client: standard.client))
+        XCTAssertEqual(standard.client.documentTextForReads, "我 1")
+        XCTAssertFalse(try standard.controller.handle(TestFixtures.keyDownEvent(characters: "0"), client: standard.client))
+
+        // Han-Lo OFF and TPS do not prepend.
+        let hanLoOff = try makeDocumentSession {
+            $0.isAutoSpaceEnabled = true
+            $0.isHanLoAutoSpaceEnabled = false
+        }
+        hanLoOff.client.documentTextForReads = "我"
+        hanLoOff.client.selectedRangeToReturn = NSRange(location: 1, length: 0)
+        XCTAssertFalse(try hanLoOff.controller.handle(TestFixtures.keyDownEvent(characters: "1"), client: hanLoOff.client))
+
+        let tps = try makeDocumentSession {
+            $0.userDefaults.set(InputMode.tps.rawValue, forKey: SettingsStore.Keys.inputMode.name)
+            $0.isAutoSpaceEnabled = true
+            $0.isHanLoAutoSpaceEnabled = true
+        }
+        tps.client.documentTextForReads = "我"
+        tps.client.selectedRangeToReturn = NSRange(location: 1, length: 0)
+        // Use a non-TPS-layout alphanumeric key (`é`); ASCII `1` types `ㄅ` under TPS.
+        XCTAssertFalse(try tps.controller.handle(TestFixtures.keyDownEvent(characters: "é"), client: tps.client))
+    }
+
+    func testDigitCursorLookAround_prependsHanLoSpaceBeforeHanji_andNotBeforeLatin() throws {
+        // Standalone test so `makeChromiumTelexHanLoSession`'s swapped Space/Return bindings do not leak in.
+        // Commit look-around across digits: 100| + 我 -> "100 我", 我 + 1 + 0 + 人 -> "我 10 人",
+        // 100| + guá (raw Latin) -> "100guá ", and Han-Lo OFF 100| + 我 -> "100我".
+        try withHanjiFirst(true) {
+            let digitBeforeHanji = try makeDocumentSession {
+                $0.isAutoSpaceEnabled = true
+                $0.isHanLoAutoSpaceEnabled = true
+            }
+            for index in 0 ... 20 {
+                digitBeforeHanji.client.caretRects[index] = CGRect(x: 120, y: 400, width: 1, height: 18)
+            }
+            digitBeforeHanji.client.documentTextForReads = "100"
+            digitBeforeHanji.client.selectedRangeToReturn = NSRange(location: 3, length: 0)
+            try digitBeforeHanji.type("gua")
+            try digitBeforeHanji.walk(to: "我")
+            _ = try digitBeforeHanji.controller.handle(TestFixtures.keyDownEvent(characters: "\r"), client: digitBeforeHanji.client)
+            XCTAssertEqual(digitBeforeHanji.client.documentTextForReads, "100 我")
+
+            let hanjiDigitsHanji = try makeDocumentSession {
+                $0.isAutoSpaceEnabled = true
+                $0.isHanLoAutoSpaceEnabled = true
+            }
+            for index in 0 ... 20 {
+                hanjiDigitsHanji.client.caretRects[index] = CGRect(x: 120, y: 400, width: 1, height: 18)
+            }
+            hanjiDigitsHanji.client.documentTextForReads = "我"
+            hanjiDigitsHanji.client.selectedRangeToReturn = NSRange(location: 1, length: 0)
+            XCTAssertTrue(try hanjiDigitsHanji.controller.handle(TestFixtures.keyDownEvent(characters: "1"), client: hanjiDigitsHanji.client))
+            XCTAssertFalse(try hanjiDigitsHanji.controller.handle(TestFixtures.keyDownEvent(characters: "0"), client: hanjiDigitsHanji.client))
+            hanjiDigitsHanji.client.documentTextForReads = "我 10"
+            hanjiDigitsHanji.client.selectedRangeToReturn = NSRange(location: 4, length: 0)
+            try hanjiDigitsHanji.type("lang")
+            try hanjiDigitsHanji.walk(to: "人")
+            _ = try hanjiDigitsHanji.controller.handle(TestFixtures.keyDownEvent(characters: "\r"), client: hanjiDigitsHanji.client)
+            XCTAssertEqual(hanjiDigitsHanji.client.documentTextForReads, "我 10 人")
+
+            let digitBeforeLatin = try makeDocumentSession {
+                $0.isAutoSpaceEnabled = true
+                $0.isHanLoAutoSpaceEnabled = true
+            }
+            for index in 0 ... 20 {
+                digitBeforeLatin.client.caretRects[index] = CGRect(x: 120, y: 400, width: 1, height: 18)
+            }
+            digitBeforeLatin.client.documentTextForReads = "100"
+            digitBeforeLatin.client.selectedRangeToReturn = NSRange(location: 3, length: 0)
+            try digitBeforeLatin.type("gua2")
+            _ = try digitBeforeLatin.controller.handle(TestFixtures.keyDownEvent(characters: "\r", modifiers: .shift), client: digitBeforeLatin.client)
+            XCTAssertEqual(digitBeforeLatin.client.documentTextForReads, "100guá ")
+
+            let hanLoOffHanji = try makeDocumentSession {
+                $0.isAutoSpaceEnabled = true
+                $0.isHanLoAutoSpaceEnabled = false
+            }
+            for index in 0 ... 20 {
+                hanLoOffHanji.client.caretRects[index] = CGRect(x: 120, y: 400, width: 1, height: 18)
+            }
+            hanLoOffHanji.client.documentTextForReads = "100"
+            hanLoOffHanji.client.selectedRangeToReturn = NSRange(location: 3, length: 0)
+            try hanLoOffHanji.type("gua")
+            try hanLoOffHanji.walk(to: "我")
+            _ = try hanLoOffHanji.controller.handle(TestFixtures.keyDownEvent(characters: "\r"), client: hanLoOffHanji.client)
+            XCTAssertEqual(hanLoOffHanji.client.documentTextForReads, "100我")
+        }
+    }
 }

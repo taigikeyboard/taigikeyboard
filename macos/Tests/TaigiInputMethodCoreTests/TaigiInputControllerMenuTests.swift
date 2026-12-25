@@ -87,7 +87,7 @@ final class TaigiInputControllerMenuTests: XCTestCase {
         // The literal oracle for this surface: the copy is the authored Hanji.
         XCTAssertEqual(
             items.map(\.title),
-            ["切換台羅/白話字", "切換方音符號", "切換羅馬字顯示", "顯示方音符號小齒盤", "", "台語齒盤設定", "", "檢查更新", "關於齒盤"],
+            ["切換台羅/白話字", "切換方音符號", "切換羅馬字顯示", "顯示小齒盤", "", "台語齒盤設定", "", "檢查更新", "關於齒盤"],
         )
         XCTAssertEqual(items.filter(\.isSeparatorItem).count, 2)
         XCTAssertFalse(try XCTUnwrap(items.first).isSeparatorItem)
@@ -190,16 +190,14 @@ final class TaigiInputControllerMenuTests: XCTestCase {
         XCTAssertEqual(flashes, ["漢羅濫"])
     }
 
-    func testShowTpsKeyboardRow_withNoSession_flipsWishUnderTpsOnly_withoutShowingPanel() throws {
+    func testShowTpsKeyboardRow_withNoSession_flipsTheWishUnderEveryMode_withoutShowingPanel() throws {
         TpsKeyboardPanel.shared.hideNow()
-        try select(Self.showTpsKeyboard)
-        XCTAssertFalse(controller.settings.isTpsKeyboardShown, "inert outside TPS")
-        XCTAssertFalse(TpsKeyboardPanel.shared.isShowing)
-
-        controller.settings.switchInputMode(.pick(.tps))
-        try select(Self.showTpsKeyboard)
-        XCTAssertTrue(controller.settings.isTpsKeyboardShown)
-        XCTAssertFalse(TpsKeyboardPanel.shared.isShowing, "no panel without an active typing session")
+        for (mode, isShown) in [(InputMode.tl, true), (.poj, false), (.tps, true)] {
+            controller.settings.switchInputMode(.pick(mode))
+            try select(Self.showTpsKeyboard)
+            XCTAssertEqual(controller.settings.isTpsKeyboardShown, isShown, "\(mode)")
+            XCTAssertFalse(TpsKeyboardPanel.shared.isShowing, "no panel without an active typing session")
+        }
         XCTAssertEqual(flashes, [])
     }
 

@@ -19,9 +19,9 @@ pub mod user_data;
 pub use composing::{
     append, commit_as_shown, commit_as_typed, commit_continuous, commit_raw,
     confirm_composition_then_insert, delete_backward, disarm_auto_space, fetch_at_pos, move_caret,
-    record_external_commit, reset, resolve_idle_key, telex_key, tps_key, AutoSpaceArmKind,
-    CommitContinuousArgs, CommitScript, HostContextAvailability, HostCursorContext,
-    IdleAutoSpaceAction, IdleAutoSpaceResolution, RequestStamp,
+    record_external_commit, reset, resolve_idle_key, telex_key, tps_key, tps_manual_convert,
+    AutoSpaceArmKind, CommitContinuousArgs, CommitScript, HostContextAvailability,
+    HostCursorContext, IdleAutoSpaceAction, IdleAutoSpaceResolution, RequestStamp,
 };
 
 /// The config every engine request carries, from the settings in force.
@@ -31,7 +31,9 @@ pub fn app_config(settings: &crate::settings::EngineSettings) -> protos::engine:
 pub use external_lookup::{chhoe_url, moe_url};
 pub use lexicon::{install as lexicon_install, DictionarySource, LexiconInstallStats};
 pub use nextword::{character_typed as nextword_character_typed, reset_all as nextword_reset_all};
-pub use phonetics::{is_attaching_punctuation, is_spaced_punctuation, TPS_OR_MAPS_TO_ER};
+pub use phonetics::{
+    is_attaching_punctuation, is_joiner_punctuation, is_spaced_punctuation, TPS_OR_MAPS_TO_ER,
+};
 pub use transition::{
     CommitResult, ComposingTransition, ContinuousCandidate, ContinuousFetchResult, Effect,
 };

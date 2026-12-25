@@ -334,4 +334,26 @@ public interface GoodTaigiStrokeOrBuilder extends
    * @return The forceLowercaseNasalMarker.
    */
   boolean getForceLowercaseNasalMarker();
+
+  /**
+   * <pre>
+   * The text before the caret, for ↻ to repeat the letters at its end. Sent only on the release of
+   * the tone or shortcut key, and only while nothing is composed.
+   * </pre>
+   *
+   * <code>string committed = 24;</code>
+   * @return The committed.
+   */
+  java.lang.String getCommitted();
+  /**
+   * <pre>
+   * The text before the caret, for ↻ to repeat the letters at its end. Sent only on the release of
+   * the tone or shortcut key, and only while nothing is composed.
+   * </pre>
+   *
+   * <code>string committed = 24;</code>
+   * @return The bytes for committed.
+   */
+  com.google.protobuf.ByteString
+      getCommittedBytes();
 }

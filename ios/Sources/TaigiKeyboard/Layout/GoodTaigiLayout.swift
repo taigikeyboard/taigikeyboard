@@ -14,11 +14,15 @@ enum GoodTaigiCard {
 /// The grid's engine keys: row-major, 0–19.
 enum GoodTaigiKeys {
     static let script = 9
+    static let tone = 16
     static let shortcut = 17
     static let space = 14
     static let emoji = 15
     static let columns = 5
     static let count = 20
+
+    /// How much text before the caret ↻ reads for the letters it repeats.
+    static let committedLookbehind = 32
 
     /// The keys that type: those between the outer columns, which hold the function keys.
     static func isCharacter(_ key: Int) -> Bool {
@@ -47,11 +51,13 @@ enum GoodTaigiKeys {
         row(i) * columns + columns - 1 - i % columns
     }
 
-    /// The flick page for a keyboard page and script, nil for one that keeps its own keys (emoji).
-    static func page(for type: Keyboard.KeyboardType, mode: InputMode) -> Taigi_Engine_GoodTaigiPage? {
+    /// The flick page for a keyboard page and script, nil for one that keeps its own keys: emoji,
+    /// and English and numbers unless `flickPages` is on.
+    static func page(for type: Keyboard.KeyboardType, mode: InputMode, flickPages: Bool) -> Taigi_Engine_GoodTaigiPage? {
         switch type {
-        case .alphabetic: mode == .english ? .english : .taigi
-        case .numeric: .number
+        case .alphabetic where mode != .english: .taigi
+        case .alphabetic where flickPages: .english
+        case .numeric where flickPages: .number
         default: nil
         }
     }
@@ -73,6 +79,13 @@ enum GoodTaigiKeyLabels {
     private static let gap: CGFloat = 5
     private static let captionGap: CGFloat = 2
     private static let rows = [[6, 7, 8], [5, 0, 1], [4, 3, 2]]
+
+    /// The font a label is drawn in. Huninn gives `˙` and `ˆ` no width of their own, as for a mark over
+    /// a letter, so alone they would land beside their place: the system font draws those.
+    static func fontType(for label: String, in fontType: FontType) -> FontType {
+        let font = KeyboardFonts.uiFont(for: fontType, size: 20)
+        return (label as NSString).size(withAttributes: [.font: font]).width > 0 ? fontType : .system
+    }
 
     /// Splits a side hint that names two letters (`ㆡ/ㆢ`) over two lines when no corner needs the
     /// room, so it does not shrink the tap label between the sides. A `/` alone is a key of its own.
@@ -136,12 +149,17 @@ struct GoodTaigiKey: View {
     let fill: Color
     let cornerRadius: CGFloat
     let borderWidth: CGFloat
+    /// Darkens the fill of a held key.
+    var isDimmed = false
 
     var body: some View {
         let labels = GoodTaigiKeyLabels.stackingSides(labels)
         let shape = RoundedRectangle(cornerRadius: cornerRadius)
         ZStack {
             shape.fill(fill)
+            if isDimmed {
+                shape.fill(.black.opacity(0.35))
+            }
             if borderWidth > 0 {
                 shape.strokeBorder(textColor, lineWidth: borderWidth)
             }
@@ -154,7 +172,8 @@ struct GoodTaigiKey: View {
                             .scaledToFit()
                             .frame(width: item.frame.width * 0.85, height: item.frame.height * 0.85)
                     } else {
-                        Text(labels[item.slot]).font(KeyboardFonts.font(for: fontType, size: item.fontSize))
+                        let label = labels[item.slot]
+                        Text(label).font(KeyboardFonts.font(for: GoodTaigiKeyLabels.fontType(for: label, in: fontType), size: item.fontSize))
                     }
                 }
                 .foregroundStyle(textColor.opacity(item.slot == 0 ? 1 : 0.63))
@@ -169,7 +188,7 @@ struct GoodTaigiKey: View {
         if isImage {
             return fontSize * 1.3
         }
-        let font = KeyboardFonts.uiFont(for: fontType, size: fontSize)
+        let font = KeyboardFonts.uiFont(for: GoodTaigiKeyLabels.fontType(for: label, in: fontType), size: fontSize)
         return (label as NSString).size(withAttributes: [.font: font]).width
     }
 

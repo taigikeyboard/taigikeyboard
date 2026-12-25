@@ -151,6 +151,7 @@ class SmartbarManager(
                 textInputManager.onKeyboardLayoutTypeChanged(newLayoutType)
             },
             getKeyboardHeight = { keyboardHeightProvider() },
+            getSmartbarHeight = { smartbarHeightPx() },
             canSplitCurrentMode = { canSplitCurrentModeProvider() },
             canSplitWindow = { canSplitWindowProvider() },
         )
@@ -289,6 +290,9 @@ class SmartbarManager(
 
     internal fun gridSuggestions() = currentSuggestions
 
+    /** The candidate the strip highlights: the one a GoodTaigi Enter commits. */
+    internal val gridChoice get() = (_candidateStripState.value.mode as? CandidateMode.Taigi)?.selected ?: 0
+
     internal fun highlightGridChoice(index: Int) {
         if (index in currentSuggestions.indices) pushCandidateState(CandidateMode.Taigi(currentSuggestions, index))
     }
@@ -322,8 +326,29 @@ class SmartbarManager(
         this.symbolSelectionOverlayView = overlayView
 
         overlayView.onSymbolSelected = { symbol ->
+            val cm = textInputManager.getComposingManager()
+            val wasComposing = cm?.isComposing() == true
             taigikeyboard.beginInputEvent()
-            taigikeyboard.currentInputConnection?.commitText(symbol, 1)
+            try {
+                taigikeyboard.currentInputConnection?.let { ic ->
+                    ic.beginBatchEdit()
+                    try {
+                        if (wasComposing) {
+                            cm?.commitComposition(ic)
+                        }
+                        ic.commitText(symbol, 1)
+                    } finally {
+                        ic.endBatchEdit()
+                    }
+                    cm?.disarmAutoSpace()
+                    taigikeyboard.clearSpaceMarks()
+                    if (wasComposing) {
+                        clearCandidates()
+                    }
+                }
+            } finally {
+                taigikeyboard.finalizeInputEvent(cm, wasComposingAtEventStart = wasComposing)
+            }
         }
     }
 
@@ -431,6 +456,19 @@ class SmartbarManager(
         clearCandidates()
         // The callout is transient: one left open would reopen with the next input view.
         oneHandedMenuOverlayView?.hide()
+    }
+
+    /** True when any full-keyboard overlay panel covers the keys (space-bar flick is blocked). */
+    fun hasOpenOverlay(): Boolean =
+        candidateOverlayView?.isVisible() == true ||
+            layoutSelectionOverlayView?.isVisible() == true ||
+            symbolSelectionOverlayView?.isVisible() == true ||
+            settingsSelectionOverlayView?.isVisible() == true ||
+            oneHandedMenuOverlayView?.isVisible() == true
+
+    override fun onInputModeChanged(newInputMode: String) {
+        refreshScriptFlagCache()
+        toolbarManager.updateInputModeSwitcherState(newInputMode)
     }
 
     fun updateCandidates(suggestions: List<TaigiWord>) {
@@ -658,13 +696,23 @@ class SmartbarManager(
             )
     }
 
+    /**
+     * The bar was laid out at a new height: resize the text of the candidates already on show. Not a
+     * push — `updateSeq` stays, so the strip keeps its scroll position.
+     */
+    fun onSmartbarHeightChanged() {
+        _candidateStripState.value = _candidateStripState.value.copy(display = currentDisplay())
+    }
+
+    /** Live bar height; the unscaled dimension until the first layout. */
+    private fun smartbarHeightPx(): Int =
+        smartbarView?.height?.takeIf { it > 0 }
+            ?: taigikeyboard.context.resources.getDimensionPixelSize(R.dimen.smartbar_height)
+
     private fun currentDisplay(): CandidateDisplayParams {
         val context = taigikeyboard.context
         val theme = themeCache.resolve(isKeyboardNightMode(context))
         val colorSettings = theme.colors
-        val height =
-            smartbarView?.height?.takeIf { it > 0 }
-                ?: context.resources.getDimension(R.dimen.smartbar_height).toInt()
         // Themed keyboards tint first-candidate + pressed from the palette (gradient first stop,
         // else the fixed key fill); adaptive themes keep the neutral key_bgColor /
         // semiTransparentColor attrs.
@@ -680,7 +728,7 @@ class SmartbarManager(
             themeSubtitleColor = getColorFromAttr(context, R.attr.smartbar_candidate_subtitle_fgColor),
             themeKeyBgColor = tints?.first ?: getColorFromAttr(context, R.attr.key_bgColor),
             themePressedHighlightColor = tints?.second ?: getColorFromAttr(context, R.attr.semiTransparentColor),
-            smartbarHeightPx = height,
+            smartbarHeightPx = smartbarHeightPx(),
         )
     }
 }

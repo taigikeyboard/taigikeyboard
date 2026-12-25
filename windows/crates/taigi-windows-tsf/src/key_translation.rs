@@ -6,6 +6,7 @@
 use taigi_desktop_core::keys::KeyEventSnapshot;
 use taigi_desktop_core::settings::KeyboardLayout;
 use windows::Win32::Foundation::{LPARAM, WPARAM};
+use windows::Win32::UI::WindowsAndMessaging::GetMessageExtraInfo;
 
 pub use taigi_windows_platform::key_translation::{
     builds_snapshot, is_other_modifier_held_at_shift_press,
@@ -21,6 +22,14 @@ pub fn virtual_key(wparam: WPARAM) -> u16 {
 /// eight bits (left `0x2A`, right `0x36`), which is what tells them apart.
 pub fn scan_code(lparam: LPARAM) -> u32 {
     ((lparam.0 as u32) >> 16) & 0xFF
+}
+
+/// What the sender of the key being delivered attached to it
+/// (`KEYBDINPUT::dwExtraInfo`); 0 for a key pressed on a keyboard.
+pub fn extra_information() -> usize {
+    // SAFETY: a plain query of this thread's last message, which inside the
+    // key sink is the key's.
+    unsafe { GetMessageExtraInfo() }.0 as usize
 }
 
 /// `lParam` bit 30, the previous key state: set means the key was already

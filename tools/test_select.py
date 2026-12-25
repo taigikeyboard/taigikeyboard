@@ -217,6 +217,7 @@ PYTHON_SUITES = {
     "dictionary": Command("python3 -m pytest tests -q", "dictionary"),
     "tools": Command("python3 -m unittest discover -s tools -p '*_test.py'"),
     "kautian-watch": Command("python3 -m pytest tools/kautian_watch_test.py -q"),
+    "taigitv-watch": Command("python3 -m pytest tools/taigitv_watch_test.py -q"),
     "tools-secret-scan": Command(
         "python3 -m unittest discover -s tools/secret-scan/tests -p 'test_*.py'"
     ),
@@ -265,6 +266,8 @@ def add_dictionary_path(path: str, effects: Effects) -> None:
         effects.engine_leaf_crates |= {"composing", "lexicon"}
         return
     effects.python.add("dictionary")
+    if path.startswith("dictionary/sources/official/taigitv/data/raw/"):
+        effects.python.add("taigitv-watch")
     if not (path.endswith(".py") or path.startswith("dictionary/tests/")):
         effects.notes.append(
             f"{path}: dictionary source — rebuild with `make dict` then `make build`"
@@ -274,6 +277,11 @@ def add_dictionary_path(path: str, effects: Effects) -> None:
 def add_tools_path(path: str, effects: Effects) -> None:
     if path in {"tools/kautian_watch.py", "tools/kautian_watch_test.py"}:
         effects.python.add("kautian-watch")
+        if path == "tools/kautian_watch.py":
+            # taigitv_watch.py imports its issue and Discord helpers.
+            effects.python.add("taigitv-watch")
+    elif path in {"tools/taigitv_watch.py", "tools/taigitv_watch_test.py"}:
+        effects.python.add("taigitv-watch")
     elif path.startswith("tools/i18n/"):
         effects.platforms.add("i18n")
     elif path.startswith("tools/windows/"):
@@ -290,6 +298,8 @@ def add_tools_path(path: str, effects: Effects) -> None:
     elif path == "tools/ios-test.sh":
         effects.python.add("tools")
         effects.platforms.add("ios")
+    elif path == "tools/dictionary_refresh.sh":
+        effects.notes.append(f"{path}: runs only in the dictionary watch workflows")
     elif path.endswith(".sh"):
         # Release and reference-sync scripts have no test suite.
         pass

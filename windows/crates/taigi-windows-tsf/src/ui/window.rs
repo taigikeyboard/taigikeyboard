@@ -33,13 +33,14 @@ use windows::Win32::UI::HiDpi::{
 };
 use windows::Win32::UI::Input::KeyboardAndMouse::{GetCapture, ReleaseCapture, SetCapture};
 use windows::Win32::UI::WindowsAndMessaging::{
-    CreateWindowExW, DefWindowProcW, DestroyWindow, GetWindowLongPtrW, IsWindowVisible, KillTimer,
-    LoadCursorW, PostMessageW, RegisterClassExW, SetTimer, SetWindowLongPtrW, SetWindowPos,
-    ShowWindow, CREATESTRUCTW, CS_HREDRAW, CS_VREDRAW, GWLP_USERDATA, HWND_TOPMOST, IDC_ARROW,
-    MA_NOACTIVATE, SWP_NOACTIVATE, SW_HIDE, SW_SHOWNA, WM_APP, WM_CAPTURECHANGED, WM_DPICHANGED,
-    WM_DWMCOLORIZATIONCOLORCHANGED, WM_ERASEBKGND, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEACTIVATE,
-    WM_MOUSEWHEEL, WM_NCCREATE, WM_NCDESTROY, WM_PAINT, WM_SETTINGCHANGE, WM_THEMECHANGED,
-    WM_TIMER, WNDCLASSEXW, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_POPUP,
+    CreateWindowExW, DefWindowProcW, DestroyWindow, GetMessagePos, GetWindowLongPtrW,
+    IsWindowVisible, KillTimer, LoadCursorW, PostMessageW, RegisterClassExW, SetTimer,
+    SetWindowLongPtrW, SetWindowPos, ShowWindow, CREATESTRUCTW, CS_HREDRAW, CS_VREDRAW,
+    GWLP_USERDATA, HWND_TOPMOST, IDC_ARROW, MA_NOACTIVATE, SWP_NOACTIVATE, SW_HIDE, SW_SHOWNA,
+    WM_APP, WM_CAPTURECHANGED, WM_DPICHANGED, WM_DWMCOLORIZATIONCOLORCHANGED, WM_ERASEBKGND,
+    WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEACTIVATE, WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_NCCREATE,
+    WM_NCDESTROY, WM_PAINT, WM_SETTINGCHANGE, WM_THEMECHANGED, WM_TIMER, WNDCLASSEXW,
+    WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_POPUP,
 };
 
 /// 96 DPI = one DIP per pixel.
@@ -57,9 +58,13 @@ const WM_SYNC_REQUEST: u32 = WM_APP + 2;
 pub trait WindowHandler {
     /// Draw everything (inside `BeginPaint` / `EndPaint`).
     fn paint(&mut self, window: &WindowRef);
-    /// A left-button press at `point` (client DIPs). Only the TPS key panel
+    /// A left-button press at `point` (client DIPs). Only the mini keyboard
     /// answers one; every other popup acts on the release alone.
     fn press(&mut self, _window: &WindowRef, _point: (f32, f32)) {}
+    /// The mouse moved with the button down, captured by this window
+    /// (`WindowRef::capture_mouse`). The content reads the pointer itself
+    /// (`message_position`): it may be moving the window under it.
+    fn dragged(&mut self, _window: &WindowRef) {}
     /// A left-button release at `point` (client DIPs).
     fn click(&mut self, window: &WindowRef, point: (f32, f32));
     /// The mouse this window captured went to another (`WM_CAPTURECHANGED`).
@@ -80,7 +85,7 @@ pub trait WindowHandler {
     /// `WM_THEMECHANGED`, `WM_DWMCOLORIZATIONCOLORCHANGED`).
     fn system_theme_changed(&mut self);
     /// A sync posted by a focus callback: show or hide as the content's
-    /// own source now says. The TPS key panel and the Telex guide post one.
+    /// own source now says. The mini keyboard and the Telex guide post one.
     fn sync_requested(&mut self, _window: &WindowRef) {}
 }
 
@@ -325,6 +330,21 @@ pub fn monitor_at(point: POINT) -> Option<MonitorArea> {
     })
 }
 
+/// Where the pointer was, in screen pixels, for the mouse message being
+/// handled. Not where it is now (`GetCursorPos`): by the time a press is
+/// handled the pointer may have moved on, and a drag measured from there
+/// falls short by that much. Read in a window procedure, which runs in our
+/// window's per-monitor DPI context.
+pub fn message_position() -> POINT {
+    // SAFETY: a plain query of this thread's last message.
+    let position = unsafe { GetMessagePos() };
+    // Signed halves: a monitor left of or above the primary is negative.
+    POINT {
+        x: i32::from(position as u16 as i16),
+        y: i32::from((position >> 16) as u16 as i16),
+    }
+}
+
 /// The monitor holding most of `hwnd` — chosen by the window itself, so no
 /// rectangle is read under the host's DPI virtualization.
 pub fn monitor_of_window(hwnd: HWND) -> Option<MonitorArea> {
@@ -368,7 +388,7 @@ fn monitor_area(monitor: HMONITOR) -> Option<MonitorArea> {
 
 /// A popup `size` DIPs big, centred across `monitor`'s work area: `bottom_margin`
 /// DIPs above its bottom edge, or centred top to bottom when `None` — the
-/// hotkey cards' placements (Telex guide, TPS key panel), which have no caret
+/// hotkey cards' placements (Telex guide, mini keyboard), which have no caret
 /// to anchor to.
 pub fn frame_in_work_area(
     monitor: &MonitorArea,
@@ -550,6 +570,16 @@ fn handle_message(hwnd: HWND, message: u32, wparam: WPARAM, lparam: LPARAM) -> O
             // SAFETY: a plain query and release on this thread.
             if unsafe { GetCapture() } == hwnd {
                 let _ = unsafe { ReleaseCapture() };
+            }
+            Some(LRESULT(0))
+        }
+        WM_MOUSEMOVE => {
+            let handler = handler_of(hwnd)?;
+            // SAFETY: a plain query on this thread.
+            if unsafe { GetCapture() } == hwnd {
+                if let Ok(mut handler) = handler.try_borrow_mut() {
+                    handler.dragged(&window);
+                }
             }
             Some(LRESULT(0))
         }

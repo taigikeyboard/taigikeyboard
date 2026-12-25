@@ -3,6 +3,7 @@
 package com.siansiansu.taigikeyboard.ime.text.keyboard
 
 import android.view.MotionEvent
+import kotlin.math.abs
 
 /** One sample of a contact, in the grid's pixels; [downTime] is when this finger landed. */
 internal data class GoodTaigiTouch(
@@ -21,13 +22,19 @@ internal data class GoodTaigiTouch(
  * under the previous one, as on the other layouts. That finger then has no further effect. While
  * the current one chooses a candidate or drags the caret (`keepsCurrent`), a new finger is ignored
  * instead: a stray touch must not commit it.
+ *
+ * [minimumStep], in pixels: earlier samples of a batch closer than this say nothing about the path,
+ * whose length the decoder caps.
  */
-internal class GoodTaigiTouchTracker {
+internal class GoodTaigiTouchTracker(
+    private val minimumStep: Float,
+) {
     enum class Phase { BEGAN, MOVED, ENDED, CANCELLED }
 
+    /** [touches]: the contact's samples since the last event, oldest first; never empty. */
     data class Event(
         val phase: Phase,
-        val touch: GoodTaigiTouch,
+        val touches: List<GoodTaigiTouch>,
     )
 
     data class Finger(
@@ -36,12 +43,23 @@ internal class GoodTaigiTouchTracker {
         val y: Float,
     )
 
-    /** What the tracker reads of a [MotionEvent]: [actionIndex] is the finger that landed or lifted. */
+    /** Where every finger was at one moment. */
+    data class Moment(
+        val fingers: List<Finger>,
+        val time: Long,
+    )
+
+    /**
+     * What the tracker reads of a [MotionEvent]: [actionIndex] is the finger that landed or lifted,
+     * [earlier] the older samples a move carries, oldest first. The system batches them, and after
+     * a stalled frame they hold the turns made meanwhile.
+     */
     data class Frame(
         val action: Int,
         val actionIndex: Int,
         val fingers: List<Finger>,
         val time: Long,
+        val earlier: List<Moment> = emptyList(),
     )
 
     private var id: Int? = null
@@ -66,7 +84,7 @@ internal class GoodTaigiTouchTracker {
                     else -> listOfNotNull(stale ?: end(frame), begin(finger, frame.time))
                 }
             }
-            MotionEvent.ACTION_MOVE -> listOfNotNull(sample(frame)?.let { Event(Phase.MOVED, it) })
+            MotionEvent.ACTION_MOVE -> listOfNotNull(samples(frame)?.let { Event(Phase.MOVED, it) })
             MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP -> listOfNotNull(if (finger.id == id) end(frame) else null)
             MotionEvent.ACTION_CANCEL -> listOfNotNull(cancel())
             else -> emptyList()
@@ -79,19 +97,35 @@ internal class GoodTaigiTouchTracker {
     ): Event {
         id = finger.id
         latest = GoodTaigiTouch(finger.x, finger.y, finger.x, finger.y, downTime = time, time = time)
-        return Event(Phase.BEGAN, latest)
+        return Event(Phase.BEGAN, listOf(latest))
     }
 
-    private fun end(frame: Frame): Event? = sample(frame)?.let { Event(Phase.ENDED, it) }.also { id = null }
+    private fun end(frame: Frame): Event? = samples(frame)?.let { Event(Phase.ENDED, it) }.also { id = null }
 
-    private fun cancel(): Event? = id?.let { Event(Phase.CANCELLED, latest) }.also { id = null }
+    private fun cancel(): Event? = id?.let { Event(Phase.CANCELLED, listOf(latest)) }.also { id = null }
 
-    /** The current finger's position in [frame]; a finger's index changes as others lift, its id does not. */
-    private fun sample(frame: Frame): GoodTaigiTouch? {
-        val finger = frame.fingers.firstOrNull { it.id == id } ?: return null
-        latest = latest.copy(x = finger.x, y = finger.y, time = frame.time)
-        return latest
+    /**
+     * The current finger's samples in [frame]; a finger's index changes as others lift, its id does
+     * not. The newest always counts: it carries the time and the landing.
+     */
+    private fun samples(frame: Frame): List<GoodTaigiTouch>? {
+        val newest = current(frame.fingers) ?: return null
+        val kept = mutableListOf<GoodTaigiTouch>()
+        for (moment in frame.earlier) {
+            val finger = current(moment.fingers) ?: continue
+            val step = maxOf(abs(finger.x - latest.x), abs(finger.y - latest.y))
+            if (step >= minimumStep && moment.time > latest.time) kept += advance(finger, moment.time)
+        }
+        kept += advance(newest, frame.time)
+        return kept
     }
+
+    private fun current(fingers: List<Finger>): Finger? = fingers.firstOrNull { it.id == id }
+
+    private fun advance(
+        finger: Finger,
+        time: Long,
+    ): GoodTaigiTouch = latest.copy(x = finger.x, y = finger.y, time = time).also { latest = it }
 }
 
 internal fun MotionEvent.goodTaigiFrame() =
@@ -100,4 +134,11 @@ internal fun MotionEvent.goodTaigiFrame() =
         actionIndex = actionIndex,
         fingers = List(pointerCount) { GoodTaigiTouchTracker.Finger(getPointerId(it), getX(it), getY(it)) },
         time = eventTime,
+        earlier =
+            List(historySize) { at ->
+                GoodTaigiTouchTracker.Moment(
+                    fingers = List(pointerCount) { GoodTaigiTouchTracker.Finger(getPointerId(it), getHistoricalX(it, at), getHistoricalY(it, at)) },
+                    time = getHistoricalEventTime(at),
+                )
+            },
     )

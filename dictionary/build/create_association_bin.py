@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-Build association.bin (TKWA v2) from dictionary.csv + word_bigrams.tsv
+Build association.bin (TKWA v2) from dictionary.csv + word_bigrams.tsv.gz
 
 Inputs:  output/dictionary.csv
-         shared/data/word_bigrams.tsv          (corpus word pairs, P2 output)
+         shared/data/word_bigrams.tsv.gz          (corpus word pairs, P2 output)
          supplementary/variants/data/variants.csv
 Output:  output/association.bin
 
@@ -162,7 +162,7 @@ def build(logger):
 def verify(logger, grouped: dict[str, list[AssociationEntry]]):
     """Verify association.bin against the in-memory groups (round-trip check)."""
     logger.info(f"\n{'=' * 50}")
-    logger.info("Verifying association.bin against dictionary.csv + word_bigrams.tsv...")
+    logger.info("Verifying association.bin against dictionary.csv + word_bigrams.tsv.gz...")
     logger.info(f"{'=' * 50}")
 
     data = OUTPUT_FILE.read_bytes()

@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
 # Prepare a mobile release (iOS + Android, one version): rebuild what ships from
-# this commit, then tag it `mobile-<version>` and push the tag.
+# this commit, tag it `mobile-<version>`, push the tag and publish the GitHub
+# release with the Android APK attached.
 #
 # Usage: release-mobile.sh   (run by `make release-mobile`; takes no arguments)
 #
 # The version is whatever the tree carries — set it first with
-# `make version-mobile X.Y.Z`. The pushed tag fires mobile-release.yml, which
-# publishes the GitHub release with GitHub's generated notes; nobody writes
-# notes by hand. The store What's New is one fixed sentence, printed at the end
-# (docs/architecture/manual-release-notes.md). Nothing here uploads a build or
-# touches a store: those steps stay the maintainer's.
+# `make version-mobile X.Y.Z`. The release body is GitHub's generated notes;
+# nobody writes notes by hand. The store What's New is one fixed sentence,
+# printed at the end (docs/architecture/manual-release-notes.md). Nothing here
+# touches a store: those uploads stay the maintainer's.
 
 set -euo pipefail
 
@@ -24,6 +24,7 @@ fail() {
 
 REPOSITORY_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 git_repo() { git -C "$REPOSITORY_DIR" "$@"; }
+GITHUB_REPOSITORY=taigikeyboard/taigikeyboard
 
 [[ "$(git_repo branch --show-current)" == main ]] || fail "run from main"
 [[ -z "$(git_repo status --porcelain --ignore-submodules=none)" ]] || fail "the worktree has uncommitted changes"
@@ -44,10 +45,23 @@ git_repo rev-parse --verify --quiet "refs/tags/$tag" > /dev/null &&
 previous_tag="$(git_repo describe --tags --abbrev=0 --match 'mobile-*' HEAD)" ||
     fail "no earlier mobile-* tag on main's history"
 
+# What the last steps need, proven before the long rebuild.
+[[ "$(gh api "repos/$GITHUB_REPOSITORY" --jq .permissions.push)" == true ]] ||
+    fail "gh is not logged in with write access to $GITHUB_REPOSITORY"
+# Not exported: only android-apk.sh gets it, not the rebuild's child processes.
+read -rsp "Android APK keystore password: " keystore_password
+echo
+[[ -n "$keystore_password" ]] || fail "no password given"
+android_apk() {
+    TAIGI_APK_KEYSTORE_PASSWORD="$keystore_password" \
+        bash "$REPOSITORY_DIR/tools/release/android-apk.sh" "$@"
+}
+android_apk check
+
 # The one question, before anything is built, committed or pushed.
 commit="$(git_repo rev-parse --short HEAD)"
 count="$(git_repo rev-list --count "$previous_tag..HEAD")"
-printf 'Release mobile %s from %s (%s commits since %s): rebuild, push main, tag and push %s? [y/N] ' \
+printf 'Release mobile %s from %s (%s commits since %s): rebuild, push main, tag and publish %s? [y/N] ' \
     "$version" "$commit" "$count" "$previous_tag" "$tag"
 read -r answer || answer=""
 [[ "$answer" == y || "$answer" == Y ]] || fail "nothing done"
@@ -66,19 +80,40 @@ fi
 # (docs/architecture/build-artifacts.md § A release rebuilds first).
 make -C "$REPOSITORY_DIR" build
 
-if [[ -n "$(git_repo status --porcelain)" ]]; then
-    git_repo add -A
-    git_repo commit --quiet -m "chore(release): mobile $version rebuild"
-    git_repo push --quiet origin main
-fi
+# A versionCode no earlier upload of this version used.
+python3 "$REPOSITORY_DIR/tools/release_notes.py" set-versions --train mobile --version "$version"
 
-commit="$(git_repo rev-parse --short HEAD)"
+# Committed before the APK is built, so the APK is the tagged commit's and a
+# failed build leaves a clean tree to run again from.
+git_repo add -A
+git_repo commit --quiet -m "chore(release): mobile $version rebuild"
+release_commit="$(git_repo rev-parse HEAD)"
+apk="$(android_apk build "$version" | tail -1)"
+[[ "$(git_repo rev-parse HEAD)" == "$release_commit" && -z "$(git_repo status --porcelain)" ]] ||
+    fail "the checkout changed while the APK was built; nothing was pushed"
+
 git_repo tag -a "$tag" -m "v$version"
-git_repo push --quiet origin "$tag"
+git_repo push --quiet --atomic origin main "$tag" || {
+    git_repo tag -d "$tag" > /dev/null
+    fail "could not push main and $tag. If origin/main moved: git rebase origin/main, then run this again"
+}
+
+# Published releases are immutable, so the APK goes in with the release: given
+# files, gh uploads them to a draft and then publishes it. The notes start is
+# named because GitHub would start from the latest release, a desktop one; not
+# Latest, because the website's download links point at that one.
+publish=(gh release create "$tag" --repo "$GITHUB_REPOSITORY" --verify-tag --latest=false
+    --title "TaigiKeyboard Mobile $version" --generate-notes --notes-start-tag "$previous_tag"
+    "$apk" "$apk.sha256")
+printf 'Pushed %s. Publishing its GitHub release; if this step fails, finish with:\n\n ' "$tag"
+printf ' %q' "${publish[@]}"
+printf '\n\n'
+"${publish[@]}"
 
 cat <<EOF
 
-Tagged $tag at $commit. mobile-release.yml now publishes its GitHub release.
+Published $tag at $(git_repo rev-parse --short HEAD) with $(basename "$apk").
+Build the Play bundle and the iOS archive from this commit.
 Store What's New (App Store Connect and Google Play):
 
   $STORE_WHATS_NEW

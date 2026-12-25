@@ -407,6 +407,8 @@ pub(crate) fn convert(
                 tone_pin: whole_buffer_tone_pin(closed, InputMode::Tps, None),
                 whole_buffer_key: None,
                 khinsiann_in_hanji: config.khinsiann_in_hanji,
+                // TPS is exempt from Han-Lo spacing (D5).
+                han_lo_in_word_joiner: None,
                 // A TPS walk never offers a romanization.
                 roman_twins: false,
             };

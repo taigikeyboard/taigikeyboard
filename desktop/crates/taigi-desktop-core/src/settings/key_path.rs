@@ -75,6 +75,8 @@ pub fn key_path_settings() -> Vec<KeyPathSetting> {
         keys::IS_TPS_AC_TONE_EIGHT_DOT_ENABLED,
         keys::IS_CUSTOM_DICT_ENABLED,
         keys::IS_KAUTIAN_ENABLED,
+        // Whether a typed romanization key flashes its cap.
+        keys::TPS_KEYBOARD_SHOWN,
     ]
     .into_iter()
     .chain(
@@ -109,19 +111,23 @@ mod tests {
     /// The General pane's keys, the dictionary sources, the display mode,
     /// the custom dictionary switch, one row per composing action — each
     /// once. Not the romanization TPS returns to: only a mode switch reads
-    /// it, never a key. Nor the TPS key panel or the Telex guide, which no key
-    /// reads. Nor the keyboard layout: the Windows key translation reads it
+    /// it, never a key. Nor the mini keyboard's placement or the Telex guide,
+    /// which no key reads. Nor the keyboard layout: the Windows key translation reads it
     /// before a key reaches the shared path, and macOS sets it on IMK, not in
-    /// a snapshot.
+    /// a snapshot. Nor `tpsManualConversionEnabled`: Web's Shift-tap session
+    /// path reads it directly, and no other platform exposes it yet.
     #[test]
     fn the_key_path_settings_are_the_ones_the_key_path_reads() {
         let mut expected: Vec<String> = keys::GENERAL_KEYS
             .iter()
             .filter(|name| {
                 **name != keys::LAST_ROMANIZATION_MODE.name
-                    && **name != keys::TPS_KEYBOARD_SHOWN.name
+                    && **name != keys::MINI_KEYBOARD_X.name
+                    && **name != keys::MINI_KEYBOARD_Y.name
+                    && **name != keys::MINI_KEYBOARD_SCALE.name
                     && **name != keys::TELEX_GUIDE_SHOWN.name
                     && **name != keys::KEYBOARD_LAYOUT.name
+                    && **name != keys::IS_TPS_MANUAL_CONVERSION_ENABLED.name
             })
             .chain(&keys::DICTIONARY_SOURCE_KEYS)
             .chain(&[

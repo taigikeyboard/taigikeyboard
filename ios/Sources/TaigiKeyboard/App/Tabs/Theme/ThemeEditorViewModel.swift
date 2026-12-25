@@ -12,7 +12,7 @@ import SwiftUI
 /// theme was seeded on load (`UserThemeStore.load`). So a user theme never follows light / dark
 /// mode and every color row has a concrete value to show and to reset to (the baseline's).
 ///
-/// Bindings into `appearance` always publish via copy-back
+/// The bindings below publish via copy-back
 /// (`var next = appearance; next.x = v; appearance = next`) so SwiftUI re-renders
 /// the live preview on every edit.
 @MainActor

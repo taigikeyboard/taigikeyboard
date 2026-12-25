@@ -101,6 +101,18 @@ pub fn tps_ambiguity_family(glyph: char) -> Option<&'static [TpsFamilyMember]> {
         .find(|family| family.iter().any(|m| m.glyph == glyph))
 }
 
+/// Whether two TPS glyphs match under §35 dual-form ambiguity (after folding
+/// the duplicate `ㆳ` glyph alias onto `ㆪ`).
+///
+/// Deliberately does **not** apply [`reads_as_tps_eng`]: `ㆤ` directly before
+/// `ㄫ` across an abbreviation syllable boundary (`ㆤ ㄫ`) stays two separate
+/// leading glyphs and must not fold onto `ㄝ` + `ㄫ`.
+pub fn tps_glyph_ambiguity_eq(a: char, b: char) -> bool {
+    let a = crate::tps::fold_tps_glyph_alias(a);
+    let b = crate::tps::fold_tps_glyph_alias(b);
+    a == b || tps_ambiguity_family(a).is_some_and(|family| family.iter().any(|m| m.glyph == b))
+}
+
 /// TL `eng` as TPS writes it.
 pub const TPS_ENG: &str = "ㄝㄥ";
 
@@ -269,5 +281,28 @@ mod tests {
             assert!(family.iter().any(|m| m.role == Initial));
             assert!(family.iter().any(|m| m.role == Final));
         }
+    }
+
+    #[test]
+    fn glyph_ambiguity_eq_matches_families_and_alias_without_eng_or_dialect() {
+        for family in FAMILIES {
+            for a in family.iter() {
+                for b in family.iter() {
+                    assert!(
+                        tps_glyph_ambiguity_eq(a.glyph, b.glyph),
+                        "{} and {} share a family",
+                        a.glyph,
+                        b.glyph
+                    );
+                }
+            }
+        }
+        assert!(tps_glyph_ambiguity_eq('ㆳ', 'ㆪ'));
+        assert!(tps_glyph_ambiguity_eq('ㆪ', 'ㆳ'));
+        assert!(tps_glyph_ambiguity_eq('ㄚ', 'ㄚ'));
+        assert!(!tps_glyph_ambiguity_eq('ㆤ', 'ㄝ'));
+        assert!(!tps_glyph_ambiguity_eq('ㄙ', 'ㄒ'));
+        assert!(!tps_glyph_ambiguity_eq('ㄜ', 'ㄛ'));
+        assert!(!tps_glyph_ambiguity_eq('ㄍ', 'ㄉ'));
     }
 }

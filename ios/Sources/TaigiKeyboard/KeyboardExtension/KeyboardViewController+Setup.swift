@@ -118,6 +118,7 @@ extension KeyboardViewController {
         lastInputMode = keyboardSettings.inputMode
         lastKeyboardLayoutType = keyboardSettings.keyboardLayoutType
         lastActiveCustomLayout = keyboardSettings.activeCustomLayout
+        lastIsGoodTaigiGridOn = keyboardSettings.isGoodTaigiGridOn
         lastResolvedKeyHeightScale = keyboardSettings
             .resolvedAppearance(for: state.keyboardContext.colorScheme).keyHeightScale
         lastCandidateDisplayMode = state.keyboardContext.candidateDisplayMode
@@ -157,8 +158,8 @@ extension KeyboardViewController {
     }
 
     /// Re-read settings from App Group UserDefaults.
-    /// @AppStorage didSet doesn't fire for changes from an external process,
-    /// so this is triggered via UserDefaults.didChangeNotification.
+    /// Runs when the keyboard appears and on every settings change `setupSettingsObserver()` sees:
+    /// this process's writes, and the main app's layout picks.
     func syncSettings() {
         // A theme switch can flip the forced appearance; apply it before anything re-renders.
         applyForcedInterfaceStyle()
@@ -177,7 +178,7 @@ extension KeyboardViewController {
             // any in-flight engine call to be silently dropped at the FFI
             // boundary (`engine/composing/src/handle.rs:61-65`).
             actionHandler?.composingManager.reset()
-            actionHandler?.clearCompositionAutoSpaceArm()
+            actionHandler?.disarmAutoSpace()
             actionHandler?.composingManager.bumpGeneration()
             lastInputMode = currentInputMode
             setupAutocompleteServiceForCurrentMode()
@@ -228,6 +229,14 @@ extension KeyboardViewController {
         if lastActiveCustomLayout != currentCustomLayout {
             setupLogger.debug("[SETTINGS] Custom layout changed: \(currentCustomLayout?.id.uuidString ?? "nil")")
             lastActiveCustomLayout = currentCustomLayout
+            state.keyboardContext.notifyDisplayChange()
+        }
+
+        // The grid decides which key the English and symbol pages have at the bottom left, and may be picked there.
+        let isGoodTaigiGridOn = keyboardSettings.isGoodTaigiGridOn
+        if lastIsGoodTaigiGridOn != isGoodTaigiGridOn {
+            setupLogger.debug("[SETTINGS] GoodTaigi grid changed: \(isGoodTaigiGridOn)")
+            lastIsGoodTaigiGridOn = isGoodTaigiGridOn
             state.keyboardContext.notifyDisplayChange()
         }
 

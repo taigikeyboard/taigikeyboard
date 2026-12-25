@@ -126,7 +126,7 @@ class MacOSVersionGateTests(unittest.TestCase):
 GRADLE_FIXTURE = """android {
     defaultConfig {
         // versionCode = Unix epoch minutes; versionName stays SemVer.
-        versionCode = (System.currentTimeMillis() / 60_000L).toInt()
+        versionCode = 29000000
         versionName = "3.6.6"
     }
 }
@@ -373,13 +373,15 @@ class ProjectVersionWriterTests(unittest.TestCase):
         )
 
     def test_writes_the_mobile_trains_version_to_both_mobile_platforms(self) -> None:
-        changes = release_notes.set_project_versions(self.repo_root, "3.6.7", "mobile")
+        changes = release_notes.set_project_versions(
+            self.repo_root, "3.6.7", "mobile", now_minutes=29000500
+        )
 
         release_notes.check_project_versions(self.repo_root, "3.6.7", "mobile")
         self.assertEqual(
             changes,
             (
-                "Android: versionName 3.6.6 -> 3.6.7",
+                "Android: versionName 3.6.6 -> 3.6.7, versionCode 29000000 -> 29000500",
                 "iOS: MARKETING_VERSION 3.6.6 -> 3.6.7, "
                 "CURRENT_PROJECT_VERSION 1 -> 1",
             ),
@@ -537,7 +539,9 @@ class ProjectVersionWriterTests(unittest.TestCase):
         self.assertIn('egui = "=0.31.1"', cargo_source)
 
     def test_leaves_the_test_target_and_every_other_byte_alone(self) -> None:
-        release_notes.set_project_versions(self.repo_root, "3.6.7", "mobile")
+        release_notes.set_project_versions(
+            self.repo_root, "3.6.7", "mobile", now_minutes=29000500
+        )
 
         # Only the four shipping blocks move, and their build number is pinned to
         # 1 — App Store Connect numbers a version's uploads itself. The test
@@ -550,7 +554,7 @@ class ProjectVersionWriterTests(unittest.TestCase):
         )
         self.assertEqual(
             self.read(release_notes.ANDROID_GRADLE_FILE),
-            GRADLE_FIXTURE.replace("3.6.6", "3.6.7"),
+            GRADLE_FIXTURE.replace("3.6.6", "3.6.7").replace("29000000", "29000500"),
         )
 
     def test_keeps_the_plists_hand_written_comments(self) -> None:
@@ -584,15 +588,45 @@ class ProjectVersionWriterTests(unittest.TestCase):
         )
         self.assertIn("CURRENT_PROJECT_VERSION 9 -> 1", changes[1])
 
-    def test_rerunning_the_current_version_changes_nothing(self) -> None:
+    def test_rerunning_the_current_version_moves_only_the_android_code(self) -> None:
         for train in release_notes.TRAIN_CHOICES:
-            release_notes.set_project_versions(self.repo_root, NEXT_VERSION[train], train)
-        before = self.snapshot()
+            release_notes.set_project_versions(
+                self.repo_root, NEXT_VERSION[train], train, now_minutes=29000500
+            )
+        expected = self.snapshot()
+        gradle = release_notes.ANDROID_GRADLE_FILE
+        expected[gradle] = expected[gradle].replace(b"29000500", b"29000501")
 
+        # The same minute again: Play refuses a code it has seen.
         for train in release_notes.TRAIN_CHOICES:
-            release_notes.set_project_versions(self.repo_root, NEXT_VERSION[train], train)
+            release_notes.set_project_versions(
+                self.repo_root, NEXT_VERSION[train], train, now_minutes=29000500
+            )
 
-        self.assertEqual(self.snapshot(), before)
+        self.assertEqual(self.snapshot(), expected)
+
+    def test_the_android_code_goes_up_when_the_clock_is_behind_it(self) -> None:
+        release_notes.set_project_versions(
+            self.repo_root, "3.6.7", "mobile", now_minutes=28000000
+        )
+
+        self.assertIn(
+            "versionCode = 29000001", self.read(release_notes.ANDROID_GRADLE_FILE)
+        )
+
+    def test_rejects_an_android_code_that_is_not_one_literal(self) -> None:
+        expression = "(System.currentTimeMillis() / 60_000L).toInt()"
+        for gradle in (
+            GRADLE_FIXTURE.replace("29000000", expression),
+            GRADLE_FIXTURE + "        versionCode = 29000000\n",
+        ):
+            with self.subTest(gradle=gradle):
+                self.write_tree(gradle=gradle)
+                self.assert_rejected("exactly one literal versionCode", "3.6.7", "mobile")
+                with self.assertRaisesRegex(
+                    release_notes.ReleaseNotesError, "exactly one literal versionCode"
+                ):
+                    release_notes.check_project_versions(self.repo_root, "3.6.6", "mobile")
 
     def test_rejects_a_version_that_goes_backwards(self) -> None:
         for train in release_notes.TRAIN_CHOICES:

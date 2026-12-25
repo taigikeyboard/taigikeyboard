@@ -55,7 +55,7 @@ final class StringResolverTests: XCTestCase {
         )
         XCTAssertEqual(
             StringResolver(.japanese).desktopUpdateAvailableMessage(latest: "3.7.0"),
-            "台語キーボード 3.7.0 がダウンロードできます。",
+            "TaigiKeyboard 3.7.0 がダウンロードできます。",
         )
     }
 

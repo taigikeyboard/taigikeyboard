@@ -46,6 +46,7 @@ refuse `INSTALL_FONTS=0` — their metadata names the typefaces. Shared paths:
 |---|---|
 | `/usr/lib/<multiarch>/fcitx5/libtaigikeyboard.so` + `/usr/share/fcitx5/{addon,inputmethod}/taigikeyboard.conf` | The Fcitx5 addon (primary) and its registration (`Library=export:libtaigikeyboard` → that file); the library dir is each distribution's own through CMake's `GNUInstallDirs` (`lib/x86_64-linux-gnu`, `lib64`, `lib`) |
 | `/usr/share/ibus/component/taigikeyboard.xml` | The IBus engine's component registration; its `<exec>` is rendered from the same `LIBEXECDIR` the engine is installed under |
+| `/usr/share/locale/{en,ja,zh}/LC_MESSAGES/taigikeyboard.mo` | The engine name IBus and GNOME show under those locales |
 | `/usr/bin/taigikeyboard-settings` + `/usr/share/applications/tw.taigikeyboard.Settings.desktop` + `/usr/share/icons/hicolor/*/apps/taigikeyboard.png` | The GTK 4 / libadwaita settings window, its launcher entry and icon |
 | `/usr/share/taigikeyboard/dictionaries/*` | The dictionary artifacts the engine reads at first key |
 

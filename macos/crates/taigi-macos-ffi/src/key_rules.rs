@@ -10,7 +10,7 @@
 //! the last session request carried, a panic here included.
 
 use taigi_desktop_core::composing::{
-    composing_key_may_swallow, pass_through_may_swap, symbol_may_swap,
+    composing_key_may_swallow, pass_through_may_prepend, pass_through_may_swap, symbol_may_swap,
 };
 use taigi_desktop_core::keys::{
     evaluate_press, shortcut_labels, tps_keyboard_rows, ChordRejection, ComposingAction,
@@ -29,7 +29,7 @@ use crate::proto::{
     PressReply, PressRequest, RecorderAction, SettingsSnapshot, SwitchInputModeReply,
     SwitchInputModeRequest, SymbolPickerAction, SymbolPickerKeyRequest, SymbolPickerReply,
     SymbolPickerSymbolsReply, SymbolPickerSymbolsRequest, SymbolSwapReply, SymbolSwapRequest,
-    TpsKeyCap, TpsKeyboardRow, TpsKeyboardRowsReply,
+    TpsKeyCap, TpsKeyboardRow, TpsKeyboardRowsReply, TpsKeyboardRowsRequest,
 };
 use crate::runtime::{Refusal, DESKTOP_PLATFORM};
 use crate::session::navigation;
@@ -52,7 +52,7 @@ pub(crate) fn answer(
         }
         Request::SymbolPickerKey(key) => symbol_picker_key(key, snapshot).map(Reply::SymbolPicker),
         Request::SwitchInputMode(switch) => switch_input_mode(switch).map(Reply::SwitchInputMode),
-        Request::TpsKeyboardRows(_) => Ok(Reply::TpsKeyboardRows(tps_keyboard_rows_reply())),
+        Request::TpsKeyboardRows(rows) => tps_keyboard_rows_reply(rows).map(Reply::TpsKeyboardRows),
         Request::PassThroughSwap(swap) => {
             pass_through_swap(swap, snapshot).map(Reply::PassThroughSwap)
         }
@@ -189,7 +189,8 @@ fn pass_through_swap(
     let may_swap = if request.is_composing {
         composing_key_may_swallow(&key, request.is_list_on_screen, &document, DESKTOP_PLATFORM)
     } else {
-        pass_through_may_swap(&key, &document)
+        (request.is_armed && pass_through_may_swap(&key, &document))
+            || pass_through_may_prepend(&key, &document)
     };
     Ok(PassThroughSwapReply { may_swap })
 }
@@ -269,25 +270,30 @@ fn recents_document(recent_symbols: &[String]) -> SettingsDocument {
     document
 }
 
-/// The core's TPS key panel rows as the proto carries them.
-fn tps_keyboard_rows_reply() -> TpsKeyboardRowsReply {
-    TpsKeyboardRowsReply {
-        rows: tps_keyboard_rows()
-            .into_iter()
+/// The core's mini keyboard rows as the proto carries them.
+fn tps_keyboard_rows_reply(
+    request: &TpsKeyboardRowsRequest,
+) -> Result<TpsKeyboardRowsReply, Refusal> {
+    let mode = InputMode::from_raw(&request.input_mode)
+        .ok_or(Refusal::Invalid("tps_keyboard_rows.input_mode"))?;
+    Ok(TpsKeyboardRowsReply {
+        rows: tps_keyboard_rows(mode)
+            .iter()
             .map(|row| TpsKeyboardRow {
                 indent: row.indent,
                 caps: row
                     .caps
-                    .into_iter()
+                    .iter()
                     .map(|cap| TpsKeyCap {
-                        label: cap.label.to_string(),
+                        label: cap.label.map(String::from).unwrap_or_default(),
                         glyph: cap.glyph.to_owned(),
                         shift_glyph: cap.shift_glyph.map(str::to_owned),
+                        is_top_half_shift: cap.is_top_half_shift,
                     })
                     .collect(),
             })
             .collect(),
-    }
+    })
 }
 
 /// The bindings the snapshot describes. A snapshot is required: the last
@@ -623,6 +629,20 @@ mod tests {
         pass_through_swap(
             &PassThroughSwapRequest {
                 event: Some(event),
+                is_armed: true,
+                ..Default::default()
+            },
+            Some(&SettingsSnapshot { entries }),
+        )
+        .expect("answered")
+        .may_swap
+    }
+
+    fn may_swap_unarmed(event: KeyEvent, entries: Vec<crate::proto::SettingEntry>) -> bool {
+        pass_through_swap(
+            &PassThroughSwapRequest {
+                event: Some(event),
+                is_armed: false,
                 ..Default::default()
             },
             Some(&SettingsSnapshot { entries }),
@@ -641,6 +661,7 @@ mod tests {
                 event: Some(event),
                 is_composing: true,
                 is_list_on_screen,
+                ..Default::default()
             },
             Some(&SettingsSnapshot { entries }),
         )
@@ -719,6 +740,43 @@ mod tests {
             ),
             Err(Refusal::Missing("settings"))
         );
+
+        // Unarmed idle pass-through asks the client check only for Han-Lo
+        // alphanumeric leading-space prepend (Telex tone letters, ASCII digits).
+        let han_lo = || boolean(keys::IS_HAN_LO_AUTO_SPACE_ENABLED.name, true);
+        let telex = || text(keys::TONE_INPUT_SCHEME.name, "telex");
+        assert!(may_swap_unarmed(
+            key_event("q", 0, None),
+            vec![auto_space(), han_lo(), telex()]
+        ));
+        assert!(may_swap_unarmed(
+            key_event("1", 0, None),
+            vec![auto_space(), han_lo()]
+        ));
+        assert!(!may_swap_unarmed(
+            key_event("q", 0, None),
+            vec![auto_space(), han_lo()]
+        ));
+        assert!(!may_swap_unarmed(
+            key_event("a", 0, None),
+            vec![auto_space(), han_lo(), telex()]
+        ));
+        assert!(!may_swap_unarmed(
+            key_event(",", 0, None),
+            vec![auto_space(), han_lo()]
+        ));
+        assert!(!may_swap_unarmed(
+            key_event(" ", 0, None),
+            vec![auto_space(), han_lo()]
+        ));
+        assert!(!may_swap_unarmed(
+            key_event("1", 0, None),
+            vec![auto_space()]
+        ));
+        assert!(!may_swap_unarmed(
+            key_event("1", 0, None),
+            vec![auto_space(), han_lo(), tps()]
+        ));
 
         // INVARIANT_AUTO_SPACE_SWALLOW_LEADING_HYPHEN: mid-composition pre-IPC gate
         // fires only on committing keys while spacing is active.
@@ -914,10 +972,29 @@ mod tests {
     #[test]
     fn the_tps_key_panel_rows_are_the_cores() {
         use crate::proto::{desktop_request, desktop_response};
-        let Some(Ok(desktop_response::Reply::TpsKeyboardRows(reply))) = answer(
-            &desktop_request::Request::TpsKeyboardRows(Default::default()),
-            None,
-        ) else {
+        let rows = |input_mode: &str| {
+            let request = TpsKeyboardRowsRequest {
+                input_mode: input_mode.to_owned(),
+            };
+            answer(&desktop_request::Request::TpsKeyboardRows(request), None)
+        };
+        assert_eq!(
+            rows(""),
+            Some(Err(Refusal::Invalid("tps_keyboard_rows.input_mode")))
+        );
+        let Some(Ok(desktop_response::Reply::TpsKeyboardRows(roman))) = rows("tl") else {
+            panic!("the rows are answered with no snapshot");
+        };
+        assert_eq!(
+            roman.rows[1].caps[0],
+            TpsKeyCap {
+                label: String::new(),
+                glyph: "q".to_owned(),
+                shift_glyph: Some("Q".to_owned()),
+                is_top_half_shift: false,
+            }
+        );
+        let Some(Ok(desktop_response::Reply::TpsKeyboardRows(reply))) = rows("tps") else {
             panic!("the rows are answered with no snapshot");
         };
         assert_eq!(reply.rows.len(), 4);
@@ -928,6 +1005,7 @@ mod tests {
                 label: "1".to_owned(),
                 glyph: "ㄅ".to_owned(),
                 shift_glyph: Some("ㆠ".to_owned()),
+                is_top_half_shift: true,
             }
         );
         assert_eq!(reply.rows[1].caps[0].shift_glyph, None);

@@ -11,6 +11,7 @@ user can verify for themselves.
 | Linux | `taigikeyboard_<version>_amd64.deb`, `taigikeyboard_<version>_arm64.deb`, `taigikeyboard-<version>-1.x86_64.rpm`, `taigikeyboard-<version>-1.aarch64.rpm`, `taigikeyboard-<version>-1-x86_64.pkg.tar.zst` | **Unsigned.** Integrity rests on the `.sha256` attached beside each package on the release (`docs/architecture/linux-release.md`). |
 | macOS | `TaigiKeyboard-<version>.pkg` | Signed and notarized with an Apple Developer ID. |
 | iOS / Android | App Store / Google Play builds | Signed by the respective store pipeline. |
+| Android | `TaigiKeyboard-<version>.apk` on the GitHub release, from 3.11.0 on | Signed with the project's own key, not Google Play's. The certificate's SHA-256 is [`release-certificate.sha256`](https://github.com/taigikeyboard/taigikeyboard/blob/main/android/release-certificate.sha256). |
 
 What a Windows signature changes for a user (SmartScreen, Smart App Control), and
 what the published SHA-256 does and does not prove:
@@ -42,13 +43,14 @@ a second review. What stands in for that separation is that every
 step is recorded where a third party can read it, that review stays with the
 maintainers, and that release tags and release secrets stay behind the Approver:
 
-- Changes land on `main` through a pull request from a branch, and a maintainer
-  who is not its author must approve it as code owner (`.github/CODEOWNERS`).
-  GitHub enforces both for everyone except the maintainers: either may merge a
-  pull request without that approval, and the repository admin may also commit
-  directly; that exception is used for docs, version bumps, release prep, and
-  small data or string changes. Either way, the diff that entered a release
-  is public and dated.
+- Changes land on `main` through a pull request from a branch. GitHub enforces
+  the pull request and its required checks, but not an approval: only the
+  maintainers have permission to merge, so they review every other
+  contributor's change before merging it, and either may merge their own. The
+  repository admin may also commit directly; that exception is used for docs,
+  version bumps, release prep, and small data or string changes, and the
+  release App commits the release version. Either way, the diff that entered a
+  release is public and dated.
 - Only the repository admin can create, move or delete a release tag, and the
   release secrets open only after the Approver approves the run.
 - Releases published from 2026-11-04 on are immutable on GitHub: their tag and
@@ -56,7 +58,7 @@ maintainers, and that release tags and release secrets stay behind the Approver:
 - The release scripts refuse a dirty working tree. The dictionary artifacts are
   committed to the repository; the engine binaries are not (they are generated
   and gitignored), so every release rebuilds them from the released commit.
-- Each release's artifact digest is published in the update manifest and read
+- Each macOS and Windows release's artifact digest is published in the update manifest and read
   back from the served file, so it attests what the download URL actually
   serves rather than what was built locally.
 
@@ -64,7 +66,8 @@ Stated plainly because it bears on provenance: Windows installers are built
 from the public source repository on a GitHub-hosted runner
 (`.github/workflows/windows-build.yml`), not on a maintainer's machine;
 `docs/architecture/windows-release.md` § Building on a GitHub-hosted runner
-owns that procedure.
+owns that procedure. The Android APK is the opposite case: it is built and signed
+on the Approver's machine, from the tagged commit.
 
 This table changes whenever a maintainer joins or leaves.
 
@@ -73,7 +76,9 @@ This table changes whenever a maintainer joins or leaves.
 Every release is approved by hand by the Approver above. No publish is
 triggered automatically — not by a push, not by a tag, not by a
 scheduled job, and not by a successful build. A build that completes produces
-an unsigned artifact and waits for the Approver before it is signed.
+an unsigned artifact and waits for the Approver before it is signed. The Android
+APK is approved before it is built: the Approver enters the key's password and
+confirms, and the same run then builds, signs and publishes it.
 
 Nightly test builds are the one scheduled upload, and they are not releases:
 `.github/workflows/desktop-nightly.yml` builds `main` with no signing step and
@@ -94,6 +99,8 @@ Only first-party binaries produced by this project's own release scripts:
   GitHub-hosted machine that compiled nothing
 - `windows/scripts/publish-release.sh` — publishes the installer and records
   its digest
+- `tools/release/android-apk.sh` — builds and signs the Android APK, and refuses
+  a key whose certificate is not the published one
 
 One exception, never published: `.github/workflows/windows-sign-test.yml` signs a
 throwaway executable it generates itself, to prove the signing path works.
@@ -157,6 +164,13 @@ locally, so it attests the file that URL actually serves.
 ```powershell
 Get-FileHash .\TaigiKeyboard-<version>.exe -Algorithm SHA256
 Get-AuthenticodeSignature .\TaigiKeyboard-<version>.exe | Format-List Status, SignerCertificate
+```
+
+Every Android APK on a GitHub release has a `.sha256` beside it. The signer's
+certificate must be the published one:
+
+```sh
+apksigner verify --print-certs TaigiKeyboard-<version>.apk
 ```
 
 ## Licence

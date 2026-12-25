@@ -7,12 +7,15 @@ import { expect, test, toggleShortcut } from "./helpers.mjs";
 /** @type {ReadonlyArray<readonly [string, string]>} */
 const CAPTIONED_GENERAL_ROWS = [
   ["toneInputScheme", "settings.toneSchemeStandardInfo"],
+  ["tpsManualConversionEnabled", "settings.tpsManualConversionInfo"],
   ["hanLoMixedEnabled", "settings.hanLoMixedInfo"],
   ["literalRomanCandidateEnabled", "desktop.literalRomanCandidateInfo"],
   ["outputBothScripts", "settings.outputBothScriptsInfo"],
   ["khinsiannInHanjiEnabled", "settings.khinsiannInHanjiInfo"],
   ["syllableSeparator", "settings.syllableSeparatorInfo"],
   ["autoSpaceEnabled", "settings.autoSpaceInfo"],
+  ["hanLoAutoSpaceEnabled", "settings.hanLoAutoSpaceInfo"],
+  ["hanLoInWordHyphenEnabled", "settings.hanLoInWordHyphenInfo"],
 ];
 
 /**
@@ -128,4 +131,56 @@ test("inline captions render, follow Tone Keys and Display Language, and dim whe
     .locator("span[data-i18n]")
     .evaluate((el) => Number.parseFloat(getComputedStyle(el).opacity));
   expect(enabledOpacity).toBe(1);
+});
+
+test("auto-space rows follow the 3-row cascade and dim under TPS", async ({
+  context,
+  worker,
+}) => {
+  const id = new URL(worker.url()).host;
+  const page = await context.newPage();
+  await page.goto(`chrome-extension://${id}/options.html`);
+
+  const autoSpace = page.locator('input[name="autoSpaceEnabled"]');
+  const hanLoAutoSpace = page.locator('input[name="hanLoAutoSpaceEnabled"]');
+  const hanLoInWord = page.locator('input[name="hanLoInWordHyphenEnabled"]');
+  const inputMode = page.locator('select[name="inputMode"]');
+
+  await expect(autoSpace).toBeVisible();
+  await expect(hanLoAutoSpace).toBeVisible();
+  await expect(hanLoInWord).toBeVisible();
+  await expect(autoSpace).toBeEnabled();
+  await expect(hanLoAutoSpace).toBeDisabled();
+  await expect(hanLoInWord).toBeDisabled();
+
+  await autoSpace.check();
+  await expect(hanLoAutoSpace).toBeEnabled();
+  await expect(hanLoInWord).toBeDisabled();
+
+  await hanLoAutoSpace.check();
+  await expect(hanLoInWord).toBeEnabled();
+  await hanLoInWord.check();
+  await expect(hanLoInWord).toBeChecked();
+
+  // Disabling parent preserves child checked states and re-enabling restores them.
+  await autoSpace.uncheck();
+  await expect(hanLoAutoSpace).toBeDisabled();
+  await expect(hanLoInWord).toBeDisabled();
+  await expect(hanLoAutoSpace).toBeChecked();
+  await expect(hanLoInWord).toBeChecked();
+  await autoSpace.check();
+  await expect(hanLoAutoSpace).toBeEnabled();
+  await expect(hanLoInWord).toBeEnabled();
+
+  // TPS keeps all three visible and disabled while preserving stored values.
+  await inputMode.selectOption("tps");
+  await expect(autoSpace).toBeVisible();
+  await expect(hanLoAutoSpace).toBeVisible();
+  await expect(hanLoInWord).toBeVisible();
+  await expect(autoSpace).toBeDisabled();
+  await expect(hanLoAutoSpace).toBeDisabled();
+  await expect(hanLoInWord).toBeDisabled();
+  await expect(autoSpace).toBeChecked();
+  await expect(hanLoAutoSpace).toBeChecked();
+  await expect(hanLoInWord).toBeChecked();
 });

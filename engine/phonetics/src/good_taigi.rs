@@ -1,5 +1,6 @@
 //! GoodTaigi flicks. Slot zero is a tap, then clockwise from east.
-//! Relative coordinates keep device pixels and host document text out of the decoder.
+//! Relative coordinates keep device pixels out of the decoder. Host document text stays out too, but
+//! for the end of it that ↻ repeats (`repeat_committed`).
 mod layers;
 mod pages;
 use crate::case_transform::{apply_nasal_marker_case, raise_case, LetterCase, NASAL_UPPER};
@@ -18,6 +19,15 @@ fn hold_ms(key: i32) -> i32 {
         _ => 300,
     }
 }
+
+/// How long an initial rests before it opens `ng`, in milliseconds: on the center of its key, and on a
+/// slot the finger has flicked to. Both are the pace of the GoodTaigi web version; the hosts draw the
+/// change just after, as for `hold_ms`.
+const NG_PAUSE_CENTER_MS: i32 = 185;
+const NG_PAUSE_FLICKED_MS: i32 = 120;
+/// How long a flicked `ng` rests at its landing before a second touch there adds `h`, in milliseconds,
+/// the pace of the GoodTaigi web version. For `m` it is `NG_PAUSE_FLICKED_MS`.
+const NG_REST_MS: i32 = 155;
 
 const QUICK: [&str; 18] = [
     "斷候選",
@@ -61,8 +71,12 @@ fn quick(s: &Stroke, layer: usize) -> Row<'_> {
         s.shortcuts.get(n).map_or(QUICK[n], String::as_str)
     })
 }
+/// `raw` without the tone of its last syllable.
+fn untoned(raw: &str) -> &str {
+    raw.trim_end_matches(|c: char| c.is_ascii_digit() || crate::tps::is_tps_tone_mark(c))
+}
 fn checked(raw: &str) -> bool {
-    let r = raw.trim_end_matches(|c: char| c.is_ascii_digit() || crate::tps::is_tps_tone_mark(c));
+    let r = untoned(raw);
     r.ends_with(['p', 't', 'k', 'h', 'ㆴ', 'ㆵ', 'ㆶ', 'ㆷ', 'ㆻ'])
         && !["ph", "th", "kh", "ch", "sh"]
             .iter()
@@ -333,6 +347,21 @@ fn repeat_last(s: &Stroke) -> String {
         .map_or_else(String::new, |m| format!("-{}", m.as_str()))
 }
 
+/// The romanization that ends right at the caret, with the hyphen that joins its repetition; empty
+/// after Hanji, Bopomofo, a space or a mark. The host commits it as it is.
+fn repeat_committed(s: &Stroke) -> String {
+    let is_romanization = |c: char| {
+        matches!(c, 'a'..='z' | 'A'..='Z' | 'ⁿ' | '\u{300}'..='\u{36F}')
+            || c == NASAL_UPPER
+            || c.is_alphabetic() && matches!(c, '\u{C0}'..='\u{24F}' | '\u{1E00}'..='\u{1EFF}')
+    };
+    let head = s.committed.trim_end_matches(is_romanization);
+    match &s.committed[head.len()..] {
+        "" => String::new(),
+        last => format!("-{last}"),
+    }
+}
+
 fn encode(s: &Stroke, t: &str) -> String {
     if s.mode == "tps" && t.ends_with("--e5") {
         return format!("{}--ㆤˊ", encode(s, t.trim_end_matches("--e5")));
@@ -524,10 +553,13 @@ fn trace(s: &Stroke, out: &mut Output) -> String {
     // When the finger came to the center; `None` while it is away. A roll inside is no departure.
     let mut centered_since = Some(0);
     let mut held = false;
-    let mut paused = None;
+    // The slot an initial rests on, open for `ng`, and where it rests.
+    let mut paused: Option<(usize, i32, i32)> = None;
     let mut peak = None;
     let mut left_center = false;
     let mut keep_stop = false;
+    // The finger points where the base has no final.
+    let mut is_astray = false;
     let mut slot = 0;
     let mut candidate = String::new();
     let mut layer = false;
@@ -560,6 +592,7 @@ fn trace(s: &Stroke, out: &mut Output) -> String {
                 s,
                 out,
                 &candidate,
+                checked(&candidate),
                 release[0].clamp(-800, 800) - cx,
                 release[1].clamp(-800, 800) - cy,
             );
@@ -591,15 +624,26 @@ fn trace(s: &Stroke, out: &mut Output) -> String {
                 }
             }
         }
-        if time - last >= 95
-            && paused.is_none()
+        let pause_ms = if slot == 0 {
+            NG_PAUSE_CENTER_MS
+        } else {
+            NG_PAUSE_FLICKED_MS
+        };
+        let opens_pause = match paused {
+            None => true,
+            // The initial right of a rested center rests in turn, clear of the center's own turn to ng.
+            Some((0, a, _)) => slot == 1 && prev.0 - a > 48,
+            Some(_) => false,
+        };
+        if time - last >= pause_ms
+            && opens_pause
             && !layer
             && matches!(s.key, 1..=3 | 6)
             && "p ph m t th n k kh ts tsh s h ch chh"
                 .split_whitespace()
                 .any(|v| v == keys[slot])
         {
-            paused = Some((keys[slot], prev.0, prev.1));
+            paused = Some((slot, prev.0, prev.1));
         }
         if !layer
             && centered_since.is_some_and(|since| time - since >= hold_ms(s.key))
@@ -614,7 +658,12 @@ fn trace(s: &Stroke, out: &mut Output) -> String {
         } else {
             None
         };
-        if layer && base == "m" && !held && s.previous.is_empty() && time - last >= 95 {
+        if layer
+            && base == "m"
+            && !held
+            && s.previous.is_empty()
+            && time - last >= NG_PAUSE_FLICKED_MS
+        {
             held = true;
             anchor = prev;
         }
@@ -622,7 +671,8 @@ fn trace(s: &Stroke, out: &mut Output) -> String {
             last = time;
             prev = (x, y);
         }
-        if let Some((initial, a, b)) = paused {
+        if let Some((rested, a, b)) = paused {
+            let initial = keys[rested];
             if initial == "m" {
                 held = true;
                 anchor = (a, b);
@@ -644,13 +694,20 @@ fn trace(s: &Stroke, out: &mut Output) -> String {
                 continue;
             }
         }
-        if let Some((initial, a, b)) = paused {
+        if let Some((rested, a, b)) = paused {
             let (dx, dy) = (x - a, y - b);
-            if (-42..=150).contains(&dy)
-                && (-36..=156).contains(&dx)
-                && (dy <= 72 || dx >= 20 || initial == "h")
+            // From the center, a flick up or left is one as soon as it leaves the center.
+            let (left, up) = if rested == 0 { (-18, -18) } else { (-36, -42) };
+            if (up..=150).contains(&dy)
+                && (left..=156).contains(&dx)
+                && (dy <= 72 || dx >= 20 || keys[rested] == "h")
             {
-                candidate = initial.into();
+                // A rest on the center does not take the flick to the right away.
+                if rested == 0 && !keys[1].is_empty() && dx > dy.abs() && nearest(keys, dx, dy) == 1
+                {
+                    slot = 1;
+                }
+                candidate = keys[slot].into();
                 continue;
             }
             paused = None;
@@ -679,6 +736,7 @@ fn trace(s: &Stroke, out: &mut Output) -> String {
         let distance = u.abs().max(v.abs());
         candidate.clone_from(&base);
         last_coda = Some((base.clone(), 0));
+        is_astray = false;
         if distance
             < if held && base == "m" || skip == 0 && anchor == (0, 0) {
                 18
@@ -696,6 +754,7 @@ fn trace(s: &Stroke, out: &mut Output) -> String {
             continue;
         }
         if base == "m" && !(u < 0 && v.abs() < -u) && v <= u.abs() {
+            is_astray = true;
             continue;
         }
         if (matches!(base.as_str(), "m" | "ng") || base.ends_with("nn")) && v > u.abs() {
@@ -705,15 +764,9 @@ fn trace(s: &Stroke, out: &mut Output) -> String {
         let Some(options) = tails(s, &base) else {
             continue;
         };
-        let j = if nasal_stem(&base).is_some() {
-            let direction = nearest(["x"; 9], u, v);
-            if options[direction].is_empty() {
-                continue;
-            }
-            direction
-        } else {
-            nearest(options, u, v)
-        };
+        // Find the direction first: a turn toward one without a final adds nothing, rather than the
+        // final of a neighbor.
+        let j = nearest(["x"; 9], u, v);
         if j == 0 {
             continue;
         }
@@ -722,6 +775,10 @@ fn trace(s: &Stroke, out: &mut Output) -> String {
         if !left_center {
             left_center = true;
             keep_stop = base == s.previous && options[0] == "h" && time >= 85;
+        }
+        if options[j].is_empty() {
+            is_astray = true;
+            continue;
         }
         if keep_stop && j == 5 {
             candidate.push('h');
@@ -753,13 +810,14 @@ fn trace(s: &Stroke, out: &mut Output) -> String {
         }
     }
     if corner.is_some() || candidate.ends_with("-á") {
-        return layers::ring(s, out, candidate.trim_end_matches("-á"), 0, 0);
+        let base = candidate.trim_end_matches("-á");
+        return layers::ring(s, out, base, checked(base), 0, 0);
     }
-    if let Some((initial, _, _)) = paused {
-        let mut hints = [""; 9];
-        hints[if initial == "h" { 3 } else { 2 }] = "ng";
-        layers::display(out, s, s.key, hints, 0);
-        out.labels = hints.map(|t| cased_tail(s, encode(s, t))).to_vec();
+    if let Some((rested, _, _)) = paused {
+        // The other flicks still work from the center, so the wheel goes on showing them.
+        let hints = if rested == 0 { keys } else { [""; 9] };
+        layers::display(out, s, s.key, hints, if rested == 0 { slot } else { 0 });
+        out.labels[if keys[rested] == "h" { 3 } else { 2 }] = cased_tail(s, encode(s, "ng"));
     }
     if let Some((word, slot)) = last_coda {
         if let Some(options) = tails(s, &word) {
@@ -767,6 +825,7 @@ fn trace(s: &Stroke, out: &mut Output) -> String {
         }
     }
     if !held
+        && !is_astray
         && !s.previous.is_empty()
         && candidate == s.previous
         && tails(s, &base).is_some_and(|t| t[0] == "h")
@@ -792,7 +851,12 @@ fn split_candidate(s: &Stroke, out: &mut Output) {
         out.endpoint = "@again".into();
     }
     for (at, c) in tail.char_indices().skip(1).take(16) {
-        if c.is_ascii_digit() || crate::tps::is_tps_tone_mark(c) || !valid(&tail[..at]) {
+        // A tone, or the dot of POJ o͘, stays with the letter before it.
+        if c.is_ascii_digit()
+            || c == '\u{358}'
+            || crate::tps::is_tps_tone_mark(c)
+            || !valid(&tail[..at])
+        {
             continue;
         }
         let rest = &tail[at..];
@@ -816,6 +880,37 @@ fn split_candidate(s: &Stroke, out: &mut Output) {
         }
         return;
     }
+}
+
+/// Whether `t` is a nasal initial flicked without a rest at its landing: the next touch there starts a
+/// vowel (`ng`, then `e` right below), rather than adding a final. A rest makes `m` and `ng` syllables
+/// of their own, `nn` never is one.
+fn is_quick_nasal(s: &Stroke, t: &str) -> bool {
+    let rest_ms = match t {
+        _ if tails(s, &s.previous).is_some() => return false,
+        "m" => NG_PAUSE_FLICKED_MS,
+        "ng" => NG_REST_MS,
+        "nn" => return true,
+        _ => return false,
+    };
+    let path = s.path.as_chunks::<3>().0;
+    let Some(&[x, y, _]) = path.last() else {
+        return true;
+    };
+    // The longest rest at the landing, so that a roll of the finger as it lifts does not end it.
+    let mut rested_from: Option<&[i32; 3]> = None;
+    !path
+        .iter()
+        .filter(|p| p[0].abs_diff(x).max(p[1].abs_diff(y)) <= 40)
+        .any(|p| match rested_from {
+            Some(from) if p[0].abs_diff(from[0]).max(p[1].abs_diff(from[1])) <= 13 => {
+                p[2] - from[2] >= rest_ms
+            }
+            _ => {
+                rested_from = Some(p);
+                false
+            }
+        })
 }
 
 fn held_center(s: &Stroke) -> bool {
@@ -906,11 +1001,21 @@ fn quick_turn(s: &Stroke, out: &mut Output, previous: Option<&str>) -> bool {
             s,
             out,
             "",
+            checked(&token),
             if left { x + 100 } else { 0 },
             if left { y } else { 0 },
         );
+        // A tone from the wheel takes the place of the shortcut's own.
+        if s.tone_ring && matches!(suffix.as_bytes(), [b'1'..=b'9']) {
+            token.truncate(untoned(&token).len());
+            shown.clone_from(&token);
+        }
         token.push_str(&encode(s, &suffix.replace("-á", "-a2")));
-        shown.push_str(&suffix);
+        if s.tone_ring && s.mode == "tps" {
+            shown.push_str(&layers::toned(s, &suffix));
+        } else {
+            shown.push_str(&suffix);
+        }
     } else if x >= threshold && x > y.abs() {
         shown.push('n');
         if s.mode == "tps" {
@@ -1032,7 +1137,7 @@ fn decode(s: &Stroke) -> Output {
             .iter()
             .any(|p| p[0] <= -20 && p[1].unsigned_abs() < p[0].unsigned_abs())
     {
-        t = layers::ring(s, &mut out, "", (x + 100).min(0), y);
+        t = layers::ring(s, &mut out, "", true, (x + 100).min(0), y);
     } else if tails(s, &s.previous).is_some() {
         t = trace(s, &mut out);
         out.replace = true;
@@ -1129,7 +1234,7 @@ fn decode(s: &Stroke) -> Output {
             "@quick".into()
         } else if (s.key == 5 || s.key == 0) && tap && !out.replace {
             "@double".into()
-        } else if tails(s, &t).is_some() {
+        } else if tails(s, &t).is_some() && !is_quick_nasal(s, &t) {
             if !tap && s.previous.is_empty() && matches!(s.key, 7 | 8 | 11..=13) {
                 format!("@swipe:{t}")
             } else {
@@ -1157,18 +1262,36 @@ fn decode(s: &Stroke) -> Output {
             out.tokens.push(commit.into())
         }
     }
+    let mut repeated = String::new();
     if out.action == "repeat" {
-        let repeated = repeat_last(s);
-        if !repeated.is_empty() {
-            out.tokens.push(repeated)
+        if s.raw.is_empty() {
+            repeated = repeat_committed(s);
+        } else {
+            let last = repeat_last(s);
+            if !last.is_empty() {
+                out.tokens.push(last)
+            }
         }
     }
     if out.tokens.is_empty() && out.action.is_empty() {
         out.replace = false;
     }
     if !is_function(&out.action) {
-        out.preview = legend(s, s.key, &t);
+        out.preview = if s.tone_ring && s.mode == "tps" && !matches!(s.key, 16..=18) {
+            if matches!(t.as_bytes(), [b'1'..=b'9']) {
+                // A pick after a tapped h has no letter to carry its mark: as the wheel shows it.
+                layers::label(s, &t)
+            } else {
+                layers::toned(s, &t)
+            }
+        } else {
+            legend(s, s.key, &t)
+        };
         out.preview.push_str(&out.literal);
+    }
+    // The bubble keeps the key's ↻, as it does while composing.
+    if !repeated.is_empty() {
+        out.literal = repeated;
     }
     out
 }
@@ -1351,6 +1474,55 @@ mod tests {
         );
         assert_eq!(flick(3, &[0, 0, 200], "").labels[2], "ng");
     }
+
+    #[test]
+    fn a_rested_initial_still_flicks_right() {
+        for (key, center, right) in [(2, "t", "n"), (3, "k", "h"), (6, "ts", "s")] {
+            for rest in [0, 100, 150, 200, 600] {
+                let path = [0, 0, 0, 1, 0, rest, 60, 5, rest + 20, 95, 5, rest + 40];
+                let out = flick(key, &path, "");
+                assert_eq!((out.preview.as_str(), out.picked), (right, 1), "{rest}");
+                // ng stays down and to the right of a rest.
+                let path = [0, 0, 0, 1, 0, rest, 50, 50, rest + 20, 90, 90, rest + 40];
+                let turned = flick(key, &path, "").preview;
+                assert_eq!(turned == format!("{center}ng"), rest >= 200, "{rest}");
+            }
+        }
+        // A roll that is not to the right keeps the center; key 6 has no slot below to claim it.
+        for (x, y) in [(1, 20), (3, 25), (10, 45), (30, 35)] {
+            assert_eq!(flick(6, &[0, 0, 0, 1, 0, 250, x, y, 280], "").preview, "ts");
+        }
+        for (x, y, word) in [(0, -30, "kh"), (-30, 0, "g"), (30, 0, "h")] {
+            assert_eq!(flick(3, &[0, 0, 0, 1, 0, 250, x, y, 280], "").preview, word);
+        }
+        // Resting on the right in turn opens ng below it.
+        let path = [0, 0, 0, 1, 0, 300, 95, 0, 330, 95, 0, 460];
+        let rested = flick(3, &path, "");
+        assert_eq!(
+            (rested.preview.as_str(), rested.labels[3].as_str()),
+            ("h", "ng")
+        );
+        assert_eq!(
+            flick(3, &[&path[..], &[95, 90, 490]].concat(), "").preview,
+            "hng"
+        );
+    }
+
+    #[test]
+    fn ng_opens_after_the_pause() {
+        let label = |path: &[i32]| flick(3, path, "").labels[2].clone();
+        assert_eq!(label(&[0, 0, 0, 0, 0, NG_PAUSE_CENTER_MS - 1]), "");
+        assert_eq!(label(&[0, 0, 0, 0, 0, NG_PAUSE_CENTER_MS]), "ng");
+        let flicked = |ms| label(&[0, 0, 0, 0, -90, 40, 0, -90, 40 + ms]);
+        assert_eq!(flicked(NG_PAUSE_FLICKED_MS - 1), "");
+        assert_eq!(flicked(NG_PAUSE_FLICKED_MS), "ng");
+        // The other directions stay on the wheel.
+        let held = flick(3, &[0, 0, 200], "");
+        assert_eq!(
+            (held.labels[1].as_str(), held.labels[7].as_str()),
+            ("h", "kh")
+        );
+    }
     #[test]
     fn aspirate_corner_without_dwell() {
         for (key, onset) in [(1, "ph"), (2, "th"), (3, "kh"), (6, "tsh")] {
@@ -1372,6 +1544,72 @@ mod tests {
             previous: previous.into(),
             ..Default::default()
         })
+    }
+    #[test]
+    fn a_nasal_initial_takes_a_second_touch_only_after_a_rest() {
+        let endpoint = |key, rest: i32| {
+            flick(key, &[0, 0, 0, 0, 50, 40, 0, 95, 80, 0, 96, 80 + rest], "").endpoint
+        };
+        // p, t and k flicked down: m, nn and ng, over the keys ts, a and e.
+        for (key, quick, rested) in [(1, 100, 130), (3, 140, 170)] {
+            assert_eq!(endpoint(key, quick), "");
+            assert_ne!(endpoint(key, rested), "");
+        }
+        assert_eq!(endpoint(2, 400), "");
+        // A roll of the finger as it lifts keeps the rest; a rest before the flick is none.
+        let rolled = [0, 0, 0, 0, 50, 40, 0, 95, 80, 0, 95, 380, 0, 110, 390];
+        assert_eq!(flick(1, &rolled, "").endpoint, "m");
+        assert_eq!(flick(1, &[0, 0, 0, 0, 0, 170, 0, 95, 250], "").endpoint, "");
+        // An `h` typed by its own tap is no syllable the flick goes on from.
+        assert_eq!(flick(3, &[0, 0, 0, 0, 95, 80], "@h").endpoint, "");
+        // A vowel keeps its second touch, and so does a nasal final.
+        assert_eq!(flick(7, &[0, 0, 0, 0, 0, 40], "").endpoint, "a");
+        assert_eq!(flick(7, &[0, 0, 0, 0, 90, 90], "a").endpoint, "ann");
+    }
+    #[test]
+    fn a_turn_toward_a_direction_without_a_final_adds_nothing() {
+        // `tails`: u takes h n t; ai, iu and oo no plain nasal or stop. None has a final where these end.
+        let from_center = |x, y| flick(13, &[0, 0, 0, 0, 0, 230, x, y, 300], "");
+        for (x, y) in [(100, 100), (0, 100), (-100, 100), (-100, -100), (100, -100)] {
+            let out = from_center(x, y);
+            assert_eq!(
+                (out.tokens, out.literal),
+                (vec!["u".to_owned()], String::new())
+            );
+        }
+        for (key, path, word) in [
+            (7, [0, 100, 90, -100, 0, 180], "ai"),
+            (12, [100, 0, 90, 200, 0, 180], "iu"),
+            (11, [0, -100, 90, 100, -100, 180], "oo"),
+        ] {
+            let out = flick(key, &path, "");
+            assert_eq!(
+                (out.tokens, out.literal),
+                (vec![word.to_owned()], String::new())
+            );
+        }
+        // The finals of u stay where they are.
+        for (x, y, word) in [(100, 0, "un"), (0, -100, "ut"), (-100, 0, "u-a2")] {
+            assert_eq!(from_center(x, y).tokens, [word]);
+        }
+        // Crossing a direction without a final does not lose the one after it.
+        let crossing = flick(13, &[0, 0, 0, 0, 0, 230, 100, -100, 300, 100, 0, 360], "");
+        assert_eq!(crossing.tokens, ["un"]);
+    }
+    #[test]
+    fn a_second_touch_toward_a_direction_without_a_final_types_nothing() {
+        let out = flick(13, &[0, 0, 0, 0, 90, 90], "u");
+        assert!(out.tokens.is_empty() && !out.replace, "{:?}", out.tokens);
+        for (x, y) in [(90, 0), (0, -90)] {
+            assert!(flick(11, &[0, 0, 0, x, y, 90], "m").tokens.is_empty());
+        }
+        assert_eq!(flick(13, &[0, 0, 40], "u").tokens, ["h"]);
+        assert_eq!(flick(11, &[0, 0, 40], "m").tokens, ["h"]);
+        // Back on the center it is a tap again.
+        assert_eq!(
+            flick(13, &[0, 0, 0, 0, 90, 60, 0, 0, 120], "u").tokens,
+            ["h"]
+        );
     }
     #[test]
     fn replace_pending_n_in_one_stroke() {
@@ -1448,6 +1686,20 @@ mod tests {
         s.tones[27] = "#lâi".into();
         s.path = vec![0, 0, 350];
         assert_eq!(resolve(&s).tokens, ["lai5"]);
+    }
+    #[test]
+    fn a_split_keeps_the_dot_of_poj_oo_on_its_letter() {
+        let split = resolve(&Stroke {
+            key: 17,
+            mode: "poj".into(),
+            raw: "ho\u{358}lang".into(),
+            path: vec![0, 0, 0],
+            ..Default::default()
+        });
+        assert_eq!(
+            (split.action.as_str(), split.tokens),
+            ("split", vec!["lang".to_owned()])
+        );
     }
     #[test]
     fn labels_and_preview_follow_shift() {
@@ -1588,6 +1840,199 @@ mod tests {
     }
 
     #[test]
+    fn repeat_takes_the_committed_romanization_only_with_nothing_composed() {
+        let repeat = |raw: &str, committed: &str| {
+            let out = resolve(&Stroke {
+                key: 17,
+                previous: if raw.is_empty() { "@again" } else { "@quick" }.into(),
+                path: vec![0, 0, 0],
+                raw: raw.into(),
+                committed: committed.into(),
+                ..Default::default()
+            });
+            assert_eq!(out.preview, "↻");
+            (out.tokens, out.literal)
+        };
+        for (committed, literal) in [
+            ("tâi", "-tâi"),
+            ("tâi-uân", "-uân"),
+            ("我 Tâi", "-Tâi"),
+            ("漢lô", "-lô"),
+            // A combining mark, the dot above right, a nasal mark and a precomposed ḿ.
+            ("ta̍h", "-ta̍h"),
+            ("ko͘", "-ko͘"),
+            ("siaⁿ", "-siaⁿ"),
+            ("SIAᴺ", "-SIAᴺ"),
+            ("ḿ", "-ḿ"),
+            ("台", ""),
+            ("tâi ", ""),
+            ("tâi。", ""),
+            ("ㄉㄞˊ", ""),
+            ("12", ""),
+            ("", ""),
+        ] {
+            assert_eq!(repeat("", committed), (vec![], literal.to_owned()));
+        }
+        assert_eq!(
+            repeat("lai5", "tâi"),
+            (vec!["-lai5".to_owned()], String::new())
+        );
+
+        // A tone slot can hold ↻ as well; a word in the center is taken back by the second tap.
+        let mut tones = vec![String::new(); 36];
+        tones[1] = "#↻".into();
+        let out = resolve(&Stroke {
+            key: 16,
+            path: vec![0, 0, 0, 100, 0, 60],
+            tones,
+            committed: "tâi".into(),
+            ..Default::default()
+        });
+        assert_eq!((out.tokens, out.literal), (vec![], "-tâi".to_owned()));
+        let second_tap = resolve(&Stroke {
+            key: 17,
+            previous: "@quick".into(),
+            path: vec![0, 0, 0],
+            committed: "tâi".into(),
+            ..Default::default()
+        });
+        assert!(second_tap.replace);
+        assert_eq!(second_tap.literal, "-tâi");
+    }
+
+    #[test]
+    fn the_tone_wheel_replaces_a_shortcuts_tone() {
+        // `QUICK`: lâi to the right, tio̍h above. The wheel opens to the left of the landing.
+        let (lai, tioh) = ([100, 0, 60], [0, -100, 60]);
+        for (mode, start, turn, typed) in [
+            ("tl", lai, [0, 0], "lai1"),
+            ("tl", lai, [0, 100], "lai6"),
+            ("tl", tioh, [-100, -100], "tioh4"),
+            ("tl", tioh, [-100, 0], "tioh8"),
+            ("poj", lai, [0, 100], "lai6"),
+            ("tps", lai, [0, 0], "ㄌㄞ"),
+            ("tps", lai, [0, 100], "ㄌㄞˇ"),
+            ("tps", tioh, [-100, -100], "ㄉㄧㄛㆷ"),
+            ("tps", tioh, [-100, 0], "ㄉㄧㄛㆷ˙"),
+        ] {
+            let mut s = Stroke {
+                key: 17,
+                mode: mode.into(),
+                tone_ring: true,
+                path: vec![0, 0, 0],
+                ..Default::default()
+            };
+            s.path.extend(start);
+            // The landing on the wheel, then the slot below it or the wheel's center.
+            s.path
+                .extend([start[0] - 100, start[1], 150, turn[0], turn[1], 240]);
+            assert_eq!(resolve(&s).tokens, [typed], "{mode}");
+            let shown = match (mode, typed) {
+                ("tps", "ㄉㄧㄛㆷ˙") => "ㄉㄧㄛㆷ\u{307}",
+                _ => typed,
+            };
+            assert_eq!(resolve(&s).preview, shown);
+        }
+        // A second touch at the landing takes the word back; a word without a tone digit gains one.
+        for (previous, turn, typed) in [
+            ("@q:lâi", [-100, 0], "lai1"),
+            ("@q:beh", [-100, 100], "beh8"),
+        ] {
+            let out = resolve(&Stroke {
+                key: 17,
+                previous: previous.into(),
+                tone_ring: true,
+                path: vec![0, 0, 0, -100, 0, 90, turn[0], turn[1], 180],
+                ..Default::default()
+            });
+            assert_eq!((out.tokens, out.replace), (vec![typed.to_owned()], true));
+        }
+        // The neutral tone follows the word as it is.
+        let neutral = resolve(&Stroke {
+            key: 17,
+            tone_ring: true,
+            path: vec![0, 0, 0, 100, 0, 60, 0, 0, 150, 100, 0, 240],
+            ..Default::default()
+        });
+        assert_eq!(neutral.tokens, ["lai5--"]);
+    }
+    #[test]
+    fn the_tone_wheel_after_a_tapped_h_holds_the_checked_tones() {
+        for (path, typed) in [
+            (vec![0, 0, 0, -100, 0, 90], "4"),
+            (vec![0, 0, 0, -100, 0, 90, -100, 100, 180], "8"),
+        ] {
+            let s = Stroke {
+                key: 7,
+                raw: "tah".into(),
+                previous: "@h".into(),
+                tone_ring: true,
+                path,
+                ..Default::default()
+            };
+            assert_eq!(resolve(&s).tokens, [typed]);
+            let tps = resolve(&Stroke {
+                mode: "tps".into(),
+                raw: "ㄉㄚㆷ".into(),
+                ..s
+            });
+            assert_eq!(tps.preview, if typed == "8" { "◌\u{307}" } else { typed });
+        }
+    }
+    #[test]
+    fn a_blank_tone_direction_types_nothing() {
+        for (mode, raw, eighth) in [
+            ("tl", "tah", "8"),
+            ("poj", "tah", "8"),
+            ("tps", "ㄉㄚㆷ", "˙"),
+        ] {
+            let tone = |path: &[i32]| {
+                resolve(&Stroke {
+                    key: 16,
+                    mode: mode.into(),
+                    raw: raw.into(),
+                    path: path.to_vec(),
+                    ..Default::default()
+                })
+            };
+            // `layers::STOP` leaves 3, 2, 7 and 5 blank: a checked syllable has none of them.
+            for (x, y) in [(100, 100), (-100, 100), (-100, 0), (100, -100)] {
+                let out = tone(&[0, 0, 0, x, y, 90]);
+                assert!(out.tokens.is_empty(), "{mode} {x},{y}: {:?}", out.tokens);
+                assert_eq!((out.literal, out.preview, out.picked), Default::default());
+            }
+            assert_eq!(tone(&[0, 0, 0, 0, 100, 90]).tokens, [eighth]);
+            assert_eq!(tone(&[0, 0, 0, 0, -100, 90]).literal, " ");
+            // From the neutral tone a turn still picks a shortcut, over a blank direction too.
+            assert_eq!(
+                tone(&[0, 0, 0, 100, 0, 50, 100, 100, 110]).preview,
+                format!(
+                    "{}{}",
+                    tone(&[0, 0, 0, 100, 0, 50]).preview,
+                    if mode == "tps" { "ㆠㄛˊ" } else { "bô" }
+                )
+            );
+        }
+    }
+    #[test]
+    fn a_held_tone_key_leaves_the_blank_slots_of_its_second_bank_alone() {
+        // Only the downward slot of the open second bank is filled.
+        let mut tones = [layers::OPEN, [""; 9], layers::STOP, [""; 9]].concat();
+        tones[12] = "5";
+        let held = |x, y| {
+            resolve(&Stroke {
+                key: 16,
+                raw: "ta".into(),
+                path: vec![0, 0, 300, x, y, 360],
+                tones: tones.iter().map(|v| v.to_string()).collect(),
+                ..Default::default()
+            })
+            .tokens
+        };
+        assert_eq!(held(0, 100), ["5"]);
+        assert!(held(-100, 0).is_empty());
+    }
+    #[test]
     fn a_marked_tps_stop_keeps_the_checked_bank() {
         let s = Stroke {
             key: 16,
@@ -1597,7 +2042,81 @@ mod tests {
             ..Default::default()
         };
         assert_eq!(resolve(&s).picked, 3);
-        assert_eq!(resolve(&s).labels[3], "8");
+        assert_eq!(resolve(&s).labels[3], "◌\u{307}");
+    }
+
+    #[test]
+    fn tps_tone_key_shows_the_marks_it_types() {
+        // trace: layers::OPEN / STOP by slot; tones 1 and 4 have no mark in TPS.
+        let open = ["1", "˙", "˪", "ˇ", "ˋ", "˫", "ˆ", "␣", "ˊ"];
+        let stop = ["4", "˙", "", "◌\u{307}", "", "", "ˆ", "␣", ""];
+        for (raw, marks) in [("", open), ("ㄚㆷ", stop)] {
+            let mut s = Stroke {
+                key: -1,
+                mode: "tps".into(),
+                raw: raw.into(),
+                ..Default::default()
+            };
+            assert_eq!(resolve(&s).labels[16 * 9..17 * 9], marks);
+            s.key = 16;
+            s.path = vec![0, 100, 50];
+            let result = resolve(&s);
+            assert_eq!(result.labels, marks);
+            assert_eq!(result.preview, marks[3]);
+            // What it types is unchanged.
+            assert_eq!(result.tokens, [if raw.is_empty() { "ˇ" } else { "˙" }]);
+        }
+        // A neutral-tone shortcut is previewed as it is written: the mark, then the syllable.
+        let s = Stroke {
+            key: 16,
+            mode: "tps".into(),
+            path: vec![0, 0, 0, 100, 0, 50, 0, 100, 110],
+            ..Default::default()
+        };
+        assert_eq!(resolve(&s).preview, "˙ㆠㆤ˫");
+        // TL and POJ keep the numbers.
+        for mode in ["tl", "poj"] {
+            let s = Stroke {
+                key: -1,
+                mode: mode.into(),
+                ..Default::default()
+            };
+            assert_eq!(resolve(&s).labels[16 * 9..17 * 9], layers::OPEN);
+        }
+    }
+
+    #[test]
+    fn tps_tone_wheel_shows_the_marks_in_wheel_and_bubble() {
+        // The finger goes up from the center for -h, left into the wheel, then to a slot.
+        let pick = |x, y| {
+            resolve(&Stroke {
+                key: 7,
+                mode: "tps".into(),
+                previous: "a".into(),
+                tone_ring: true,
+                path: vec![0, 0, 0, -80, 0, 125, -100 + x, y, 230],
+                ..Default::default()
+            })
+        };
+        let eight = pick(0, 95);
+        assert_eq!(
+            eight.labels,
+            ["4", "˙", "", "◌\u{307}", "", "", "ˆ", "␣", ""]
+        );
+        assert_eq!(eight.preview, "ㄚㆷ\u{307}");
+        assert_eq!(eight.tokens, ["ㆷ˙"]);
+        let neutral = pick(95, 0);
+        assert_eq!(neutral.preview, "ㄚㆷ˙");
+        assert_eq!(neutral.tokens, ["ㆷ--"]);
+        // From a shortcut's landing.
+        let turned = resolve(&Stroke {
+            key: 17,
+            mode: "tps".into(),
+            tone_ring: true,
+            path: vec![0, 0, 0, 100, 0, 60, 0, 0, 120, 95, 0, 200],
+            ..Default::default()
+        });
+        assert_eq!(turned.preview, "ㄌㄞˊ˙");
     }
 
     #[test]

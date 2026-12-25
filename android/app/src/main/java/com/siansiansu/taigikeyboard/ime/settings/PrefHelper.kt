@@ -18,6 +18,7 @@ import com.siansiansu.taigikeyboard.ime.core.CompositionRoot
 import com.siansiansu.taigikeyboard.ime.core.logging.debug
 import com.siansiansu.taigikeyboard.ime.text.layout.CustomLayout
 import com.siansiansu.taigikeyboard.ime.text.layout.GoodTaigiCustomLayout
+import com.siansiansu.taigikeyboard.ime.text.layout.LayoutScript
 import com.siansiansu.taigikeyboard.ime.theme.LegacyAppearance
 import com.siansiansu.taigikeyboard.ime.theme.ThemeAppearance
 import com.siansiansu.taigikeyboard.ime.theme.ThemeId
@@ -223,15 +224,11 @@ class PrefHelper(
      * overlay synchronously, then persists the entire batch in a single
      * DataStore transaction.
      *
-     * Used by Pattern-C state-machine methods ([applyInputMode] /
-     * [applyKeyboardLayoutType]) that need to commit cascade writes
-     * atomically — pre-refactor each cascade fired 2-3 separate
+     * Used by the layout and input-mode setters ([layoutWrites]), which
+     * need to commit cascade writes atomically — pre-refactor each cascade fired 2-3 separate
      * `dataStore.edit { }` calls, allowing partial-write race windows.
      */
-    private fun updateCacheBatchAndPersist(
-        updates: Map<Preferences.Key<*>, Any>,
-        afterPersist: (suspend () -> Unit)? = null,
-    ) {
+    private fun updateCacheBatchAndPersist(updates: Map<Preferences.Key<*>, Any>) {
         synchronized(lock) {
             for ((key, value) in updates) {
                 pendingKeys[key] = value
@@ -251,7 +248,6 @@ class PrefHelper(
                     prefs[key as Preferences.Key<Any>] = value
                 }
             }
-            afterPersist?.invoke()
         }
     }
 
@@ -262,6 +258,10 @@ class PrefHelper(
     private fun clearPendingOverlay() {
         synchronized(lock) { pendingKeys.clear() }
     }
+
+    /** True while an [INPUT_MODE] write is still waiting to land in DataStore. */
+    internal val isInputModePending: Boolean
+        get() = synchronized(lock) { PreferenceKeys.INPUT_MODE in pendingKeys }
 
     private fun <T> cached(
         key: Preferences.Key<T>,
@@ -284,13 +284,11 @@ class PrefHelper(
 
     // Language settings
     //
-    // Pattern-C: cross-key TPS state machine. Setter forwards to
-    // [applyInputMode] which delegates the cascade plan to [TpsCascade] and
-    // commits it in a single DataStore transaction. Cannot use the
-    // `preference` delegate.
+    // Entering a mode also changes the layout ([LayoutPicks.enterMode]), all in one
+    // DataStore transaction, so this cannot use the `preference` delegate.
     override var inputMode: String
         get() = cached(PreferenceKeys.INPUT_MODE, "tl")
-        set(value) = applyInputMode(value)
+        set(value) = updateCacheBatchAndPersist(layoutWrites { enterMode(value) })
 
     // STORED script flags — the only read-write API (settings UI, 文/A toggle,
     // reset). Engine / commit readers use the EFFECTIVE derived overrides
@@ -336,20 +334,8 @@ class PrefHelper(
 
     // Selects the built-in grid; its switches stay when changing between grid and linear layouts.
     fun selectGoodTaigi(script: String) {
-        require(script in setOf("tl", "poj", "tps"))
-        updateCacheBatchAndPersist(goodTaigiWrites(script, layoutId = ""))
-    }
-
-    private fun goodTaigiWrites(
-        inputMode: String,
-        layoutId: String,
-    ): Map<Preferences.Key<*>, Any> =
-        inputModeWrites(inputMode) +
-            mapOf(Pair(PreferenceKeys.GOOD_TAIGI, "1" + goodTaigi.drop(1)), Pair(GoodTaigiLayoutSelection.idKey(inputMode), layoutId))
-
-    private fun withoutGrid(writes: Map<Preferences.Key<*>, Any>): Map<Preferences.Key<*>, Any> {
-        if (!GoodTaigiLayoutSelection.isGridOn(goodTaigi)) return writes
-        return writes + Pair(PreferenceKeys.GOOD_TAIGI, "0" + goodTaigi.drop(1))
+        require(script in GoodTaigiLayoutSelection.SCRIPT_MODES)
+        updateCacheBatchAndPersist(layoutWrites { pickGoodTaigi(script, layoutId = "") })
     }
 
     fun observeGoodTaigi(): Flow<String> =
@@ -374,34 +360,9 @@ class PrefHelper(
         get() = goodTaigiSource.active()
 
     private val goodTaigiSource: GoodTaigiLayoutSelection.Source
-        get() =
-            GoodTaigiLayoutSelection.Source(
-                config = goodTaigi,
-                layoutsJson = cached(PreferenceKeys.USER_GOOD_TAIGI_LAYOUTS, GoodTaigiLayoutSelection.DEFAULT_LAYOUTS),
-                romanizationId = cached(PreferenceKeys.GOOD_TAIGI_LAYOUT_ID, ""),
-                tpsId = cached(PreferenceKeys.TPS_GOOD_TAIGI_LAYOUT_ID, ""),
-                inputMode = inputMode,
-                lastTaigiInputMode = lastTaigiInputMode,
-            )
+        get() = GoodTaigiLayoutSelection.source(currentPrefs)
 
-    private fun observeGoodTaigiSource(): Flow<GoodTaigiLayoutSelection.Source> =
-        dataStore.data
-            .map { prefs ->
-                GoodTaigiLayoutSelection.Source(
-                    config = prefs[PreferenceKeys.GOOD_TAIGI] ?: GoodTaigiLayoutSelection.DEFAULT_CONFIG,
-                    layoutsJson = prefs[PreferenceKeys.USER_GOOD_TAIGI_LAYOUTS] ?: GoodTaigiLayoutSelection.DEFAULT_LAYOUTS,
-                    romanizationId = prefs[PreferenceKeys.GOOD_TAIGI_LAYOUT_ID] ?: "",
-                    tpsId = prefs[PreferenceKeys.TPS_GOOD_TAIGI_LAYOUT_ID] ?: "",
-                    inputMode = prefs[PreferenceKeys.INPUT_MODE] ?: "tl",
-                    lastTaigiInputMode = prefs[PreferenceKeys.LAST_TAIGI_INPUT_MODE] ?: "tl",
-                )
-            }.distinctUntilChanged()
-
-    fun observeActiveGoodTaigiLayout(): Flow<GoodTaigiCustomLayout?> =
-        observeGoodTaigiSource()
-            .map { it.active() }
-            .distinctUntilChanged()
-            .flowOn(Dispatchers.Default)
+    private fun observeGoodTaigiSource(): Flow<GoodTaigiLayoutSelection.Source> = dataStore.data.map(GoodTaigiLayoutSelection::source).distinctUntilChanged()
 
     /** [GoodTaigiLayoutSelection.Source.gridConfig] now. */
     val goodTaigiGridConfig: String
@@ -417,10 +378,7 @@ class PrefHelper(
         updateCacheBatchAndPersist(applyWrites(layout))
     }
 
-    private fun applyWrites(layout: GoodTaigiCustomLayout): Map<Preferences.Key<*>, Any> {
-        val mode = GoodTaigiLayoutSelection.modeToApply(layout, inputMode, cached(PreferenceKeys.LAYOUT_SCRIPT_OWNER, ""), romanizationInputMode)
-        return goodTaigiWrites(mode, layout.id)
-    }
+    private fun applyWrites(layout: GoodTaigiCustomLayout): Map<Preferences.Key<*>, Any> = layoutWrites { pickGoodTaigi(GoodTaigiLayoutSelection.modeToApply(layout, inputMode, scriptOwner), layout.id) }
 
     /** Saves [layout] and applies it. False, writing nothing, when a new layout would pass the cap. */
     fun saveGoodTaigiLayout(layout: GoodTaigiCustomLayout): Boolean {
@@ -450,7 +408,7 @@ class PrefHelper(
         val writes =
             buildMap<Preferences.Key<*>, Any> {
                 put(PreferenceKeys.USER_GOOD_TAIGI_LAYOUTS, GoodTaigiCustomLayout.encodeList(loadGoodTaigiLayouts().filterNot { it.id == id }))
-                for (key in listOf(PreferenceKeys.GOOD_TAIGI_LAYOUT_ID, PreferenceKeys.TPS_GOOD_TAIGI_LAYOUT_ID)) {
+                for (key in listOf(PreferenceKeys.GOOD_TAIGI_LAYOUT_ID, PreferenceKeys.POJ_GOOD_TAIGI_LAYOUT_ID, PreferenceKeys.TPS_GOOD_TAIGI_LAYOUT_ID)) {
                     if (cached(key, "") == id) put(key, "")
                 }
             }
@@ -491,11 +449,22 @@ class PrefHelper(
 
     var autoCapitalizationEnabled: Boolean by preference(PreferenceKeys.AUTO_CAPITALIZATION_ENABLED, true)
 
-    var isAutoSpaceEnabled: Boolean by preference(PreferenceKeys.AUTO_SPACE_ENABLED, false)
+    override var isAutoSpaceEnabled: Boolean by preference(PreferenceKeys.AUTO_SPACE_ENABLED, false)
+
+    override var isHanLoAutoSpaceEnabled: Boolean by preference(PreferenceKeys.HAN_LO_AUTO_SPACE_ENABLED, false)
+
+    override var isHanLoInWordHyphenEnabled: Boolean by preference(PreferenceKeys.HAN_LO_IN_WORD_HYPHEN_ENABLED, false)
 
     var isToolbarAutoCollapse: Boolean by preference(PreferenceKeys.TOOLBAR_AUTO_COLLAPSE, true)
 
     var isGlobeKeyEnabled: Boolean by preference(PreferenceKeys.GLOBE_KEY_ENABLED, false)
+
+    // Space-bar flick: a quick left or right flick on the space bar switches between English and
+    // the Taigi mode used last. While on, holding the space bar >= 300 ms moves the cursor (aligned
+    // with iOS); turning it off restores immediate horizontal cursor swipe and 300 ms IME picker.
+    // Off by default.
+    // CROSS-PLATFORM INVARIANT — mirrors ios/Sources/TaigiKeyboard/Settings/SharedSettings.swift:isSpaceFlickEnabled (OFF).
+    var isSpaceFlickEnabled: Boolean by preference(PreferenceKeys.SPACE_FLICK_ENABLED, false)
 
     var isSoundFeedbackEnabled: Boolean by preference(PreferenceKeys.SOUND_FEEDBACK_ENABLED, true)
 
@@ -505,14 +474,13 @@ class PrefHelper(
 
     // Layout id: phahTaigi, qwerty, moe1, moe2, tps.
     //
-    // Pattern-C: cross-key TPS state machine. Setter forwards to
-    // [applyKeyboardLayoutType]. See [TpsCascade] for asymmetry vs
-    // [applyInputMode]. Cannot use the `preference` delegate.
+    // Choosing one also changes the input mode ([LayoutPicks.pickBuiltIn]), all in one
+    // DataStore transaction, so this cannot use the `preference` delegate.
     var keyboardLayoutType: String
         get() = cached(PreferenceKeys.KEYBOARD_LAYOUT_TYPE, DEFAULT_KEYBOARD_LAYOUT_TYPE)
-        set(value) = applyKeyboardLayoutType(value)
+        set(value) = updateCacheBatchAndPersist(layoutWrites { pickBuiltIn(value) })
 
-    // Single definition of "TPS is active" — [TpsCascade] keeps the two prefs
+    // Single definition of "TPS is active" — [LayoutPicks] keeps the two prefs
     // in sync, but any transient divergence should read as TPS everywhere
     // (popup, candidate strip) instead of per-site copies of this OR.
     val isTpsLayout: Boolean
@@ -522,133 +490,54 @@ class PrefHelper(
     val isScriptToggleAvailable: Boolean
         get() = candidateDisplayMode.allowsSwapToggle && !isTpsLayout
 
-    // Stores the inputMode before switching to TPS, so it can be restored when leaving TPS.
-    //
-    // Intentionally NOT a `var by preference(...)` delegate: writes route through the unified
-    // batch in [updateCacheBatchAndPersist] (so the save + cascade + main value land in a single
-    // DataStore transaction). Exposing a delegate setter would invite cascade-bypassing direct
-    // writes that desync the in-memory cache from the persisted store.
-    private val inputModeBeforeTps: String
-        get() = cached(PreferenceKeys.INPUT_MODE_BEFORE_TPS, "tl")
-
     // The Taigi mode ("tl", "poj" or "tps") in use before English was entered, "tl" when it never was:
-    // what the GoodTaigi grid's 台 key returns to. Written with the mode itself ([TpsCascade]).
+    // what a space-bar flick in English (`SpaceFlick`) and the GoodTaigi grid's 台 key return to.
+    // Written with the mode itself ([LayoutPicks.enterMode]).
     // CROSS-PLATFORM INVARIANT — mirrors iOS SharedSettings.lastTaigiInputMode.
     val lastTaigiInputMode: String
-        get() = cached(PreferenceKeys.LAST_TAIGI_INPUT_MODE, "tl")
+        get() = cached(PreferenceKeys.LAST_TAIGI_INPUT_MODE, "tl").takeUnless { it == "english" } ?: "tl"
 
-    // The input mode after selecting a non-TPS layout: the live mode, or — while the layout is
-    // TPS — the mode [applyKeyboardLayoutType] restores on leaving it. Any mode, English included.
-    // Mirrors iOS SharedSettings.romanizationInputMode.
-    val romanizationInputMode: String
-        get() = TpsCascade.inputModeAfterRomanizationLayout(keyboardLayoutType, inputMode, inputModeBeforeTps)
+    /** [LayoutPicks.romanizationScript] now. */
+    val romanizationScript: LayoutScript
+        get() = layoutPicks(currentPrefs).romanizationScript
 
-    // Stores the layout before switching to TPS, so it can be restored when leaving TPS.
-    // Same delegate-free rationale as [inputModeBeforeTps] — written only via the unified batch.
-    private val layoutBeforeTps: String
-        get() = cached(PreferenceKeys.LAYOUT_BEFORE_TPS, "phahTaigi")
+    private val currentPrefs: Preferences
+        get() = cachedPrefs ?: runBlocking { dataStore.data.first() }
 
-    /**
-     * Writes [value] to `INPUT_MODE` and applies the TPS ↔ layout 1:1
-     * cascade. Cascade plan computed by [TpsCascade.forInputMode]; the entire
-     * plan is committed in a single DataStore transaction via
-     * [updateCacheBatchAndPersist].
-     *
-     * - Entering `.tps`: saves the current `keyboardLayoutType` into
-     *   `LAYOUT_BEFORE_TPS` (skipped if the layout is already `.tps`) and
-     *   flips the layout to `.tps`.
-     * - Leaving `.tps`: restores the layout from `LAYOUT_BEFORE_TPS`, but only
-     *   when the live layout is still `.tps` — a manual layout change
-     *   earlier in the same flow is preserved (GUARDED restore).
-     * - Entering Tâi-lô or Pe̍h-ōe-jī from the other script swaps in that script's remembered
-     *   layout ([LayoutScriptMemory]), after the TPS restore.
-     *
-     * Mirrors iOS `SharedSettings.setInputMode(_:)` (PR #319 / 1cd6cbfd).
-     */
-    private fun applyInputMode(value: String) {
-        updateCacheBatchAndPersist(inputModeWrites(value))
-    }
+    private fun layoutPicks(prefs: Preferences) = LayoutPicks(prefs) { decodeCustomLayouts(prefs[PreferenceKeys.USER_LAYOUTS] ?: DEFAULT_USER_LAYOUTS) }
 
-    // [applyInputMode]'s write plan: the TPS cascade, then the per-script layout memory against the
-    // layout the cascade leaves showing.
-    private fun inputModeWrites(value: String): Map<Preferences.Key<*>, Any> {
-        val cascade =
-            TpsCascade.forInputMode(
-                newValue = value,
-                oldValue = inputMode,
-                currentLayout = keyboardLayoutType,
-                layoutBeforeTps = layoutBeforeTps,
-            )
-        return cascade +
-            LayoutScriptMemory.forInputMode(
-                newMode = value,
-                oldMode = inputMode,
-                owner = cached(PreferenceKeys.LAYOUT_SCRIPT_OWNER, ""),
-                liveLayout = cascade[PreferenceKeys.KEYBOARD_LAYOUT_TYPE] as? String ?: keyboardLayoutType,
-                liveCustomId = selectedCustomLayoutId,
-                remembered = { cached(LayoutScriptMemory.selectionKey(it), "") },
-                layouts = ::loadCustomLayouts,
-            )
-    }
+    // What [change] writes over the settings now, for one DataStore transaction.
+    private fun layoutWrites(change: LayoutPicks.() -> Unit): Map<Preferences.Key<*>, Any> = layoutPicks(currentPrefs).apply(change).writes
 
-    /**
-     * Writes [value] to `KEYBOARD_LAYOUT_TYPE` and applies the TPS ↔ inputMode 1:1
-     * cascade. Cascade plan computed by [TpsCascade.forKeyboardLayoutType];
-     * committed in a single DataStore transaction.
-     *
-     * **Deliberate asymmetry vs [applyInputMode]:** leaving `.tps` on the
-     * layout side **unconditionally** restores `INPUT_MODE` from
-     * `INPUT_MODE_BEFORE_TPS` (no guard), whereas the input-side exit guards
-     * on `keyboardLayoutType == "tps"` before restoring layout. Mirrors
-     * HEAD~1 + iOS PR-1 byte-for-byte. Any future symmetrization belongs in
-     * a separate slice — do NOT collapse the two sides during incidental
-     * cleanup.
-     */
-    private fun applyKeyboardLayoutType(value: String) {
-        // Choosing a layout (a built-in card, the keyboard picker) ends a custom selection.
-        val writes =
-            CustomLayoutSelection.forBuiltIn(
-                TpsCascade.forKeyboardLayoutType(
-                    newValue = value,
-                    oldValue = keyboardLayoutType,
-                    currentInputMode = inputMode,
-                    inputModeBeforeTps = inputModeBeforeTps,
-                ),
-                oldLayout = keyboardLayoutType,
-            )
-        // Logger fires on the IO coroutine after the batch commits.
-        // HEAD~1 fired the same log inside the `dataStore.edit { }` transform
-        // (during persist); the new placement fires immediately after the
-        // edit completes — observationally indistinguishable for a debug log.
-        updateCacheBatchAndPersist(withoutGrid(writes)) {
-            CompositionRoot.shared(context).logger.debug(TAG) { "[PREF] KeyboardLayoutType set to: $value" }
-        }
-    }
+    private fun shownLayouts(prefs: Preferences): Map<String, ShownLayout> = layoutPicks(prefs).let { picks -> GoodTaigiLayoutSelection.SCRIPT_MODES.associateWith(picks::shownLayout) }
 
-    /**
-     * Writes [inputMode] and then [layout] (cascades included) in a single DataStore transaction
-     * ([CustomLayoutSelection.forLayoutAfterMode]) — two setters would launch two commits in no
-     * fixed order.
-     */
+    /** The layout chosen for each script ("tl", "poj", "tps"), whichever mode is live. */
+    val shownLayouts: Map<String, ShownLayout>
+        get() = shownLayouts(currentPrefs)
+
+    fun observeShownLayouts(): Flow<Map<String, ShownLayout>> =
+        dataStore.data
+            .map(::shownLayouts)
+            .distinctUntilChanged()
+            .flowOn(Dispatchers.Default)
+
+    /** Enters [inputMode], then chooses [layout] for it — two setters would launch two commits in no fixed order. */
     fun setKeyboardLayoutAndInputMode(
         layout: String,
         inputMode: String,
     ) {
-        val writes =
-            CustomLayoutSelection.forLayoutAfterMode(
-                layout,
-                inputModeWrites(inputMode),
-                keyboardLayoutType,
-                this.inputMode,
-                inputModeBeforeTps,
-            )
-        updateCacheBatchAndPersist(withoutGrid(CustomLayoutSelection.forBuiltIn(writes, oldLayout = keyboardLayoutType)))
+        updateCacheBatchAndPersist(
+            layoutWrites {
+                enterMode(inputMode)
+                pickBuiltIn(layout)
+            },
+        )
     }
 
     // Custom layouts: a JSON list (iOS `user_layouts.json`), the selected romanization one's id (""
     // while a built-in layout is selected) and the selected TPS one's. Selection =
-    // `keyboardLayoutType` (the base) + the id of its slot; the input-mode TPS cascade keeps both, so
-    // leaving TPS resumes the romanization layout. Mirrors iOS SharedSettings § Custom layouts.
+    // `keyboardLayoutType` (the base) + the id of its slot, so leaving TPS resumes the romanization
+    // layout ([LayoutPicks]). Mirrors iOS SharedSettings § Custom layouts.
 
     private val userLayouts: String
         get() = cached(PreferenceKeys.USER_LAYOUTS, DEFAULT_USER_LAYOUTS)
@@ -687,34 +576,17 @@ class PrefHelper(
     @Volatile
     private var calloutLabelsMemo: Pair<CustomLayout, Set<String>>? = null
 
-    /** Selects [layout] ([CustomLayoutSelection.forApply]). */
+    /** Selects [layout] ([LayoutPicks.pickCustom]). */
     fun applyCustomLayout(layout: CustomLayout) {
-        updateCacheBatchAndPersist(
-            withoutGrid(CustomLayoutSelection.forApply(layout, modeWrites(layout), keyboardLayoutType, inputMode, inputModeBeforeTps)),
-        )
+        updateCacheBatchAndPersist(layoutWrites { pickCustom(layout) })
     }
 
-    /**
-     * Saves [layout] and applies it ([CustomLayoutSelection.forSave]). False, writing nothing, when a
-     * new layout would pass [CustomLayout.MAX_CUSTOM_LAYOUTS].
-     */
+    /** Saves [layout] and applies it. False, writing nothing, when a new layout would pass [CustomLayout.MAX_CUSTOM_LAYOUTS]. */
     fun saveCustomLayout(layout: CustomLayout): Boolean {
-        val writes =
-            CustomLayoutSelection.forSave(
-                loadCustomLayouts(),
-                layout,
-                modeWrites(layout),
-                keyboardLayoutType,
-                inputMode,
-                inputModeBeforeTps,
-            ) ?: return false
-        updateCacheBatchAndPersist(withoutGrid(writes))
+        val saved = CustomLayoutSelection.forSave(loadCustomLayouts(), layout) ?: return false
+        updateCacheBatchAndPersist(layoutWrites { pickCustom(layout) } + saved)
         return true
     }
-
-    // Applying a custom layout enters its mode first ([CustomLayoutSelection.inputModeToApply]): TPS
-    // for a TPS one, its script like a Tâi-lô / Pe̍h-ōe-jī card; a universal layout keeps the mode.
-    private fun modeWrites(layout: CustomLayout): Map<Preferences.Key<*>, Any> = CustomLayoutSelection.inputModeToApply(layout)?.let(::inputModeWrites).orEmpty()
 
     /** Saves a copy of [layout] named [name] ([CustomLayoutSelection.forDuplicate]); no-op at the cap. */
     fun duplicateCustomLayout(
@@ -1153,42 +1025,52 @@ class PrefHelper(
      */
     suspend fun resetToDefaults() {
         dataStore.edit { prefs ->
-            // User-created themes are user content (like the SQLite user DBs) — preserved across a full settings reset.
-            val userThemes = prefs[PreferenceKeys.USER_THEMES]
-            // So are custom layouts; the selection goes with the rest.
-            val userLayouts = prefs[PreferenceKeys.USER_LAYOUTS]
-            val userGoodTaigiLayouts = prefs[PreferenceKeys.USER_GOOD_TAIGI_LAYOUTS]
-
-            prefs.clear()
-
-            userThemes?.let { prefs[PreferenceKeys.USER_THEMES] = it }
-            userLayouts?.let { prefs[PreferenceKeys.USER_LAYOUTS] = it }
-            userGoodTaigiLayouts?.let { prefs[PreferenceKeys.USER_GOOD_TAIGI_LAYOUTS] = it }
-
-            prefs[PreferenceKeys.INPUT_MODE] = "tl"
-            prefs[PreferenceKeys.IS_HANJI_FIRST] = true
-            prefs[PreferenceKeys.OUTPUT_BOTH_SCRIPTS] = false
-            prefs[PreferenceKeys.KHINSIANN_IN_HANJI] = false
-            prefs[PreferenceKeys.HAN_LO_MIXED] = false
-            prefs[PreferenceKeys.CANDIDATE_DISPLAY_MODE] = CandidateDisplayMode.SIDE_BY_SIDE.storageValue
-            prefs[PreferenceKeys.ENABLE_DOUBLE_TAP_OO] = true
-            prefs[PreferenceKeys.ENABLE_DOUBLE_TAP_NN] = true
-            prefs[PreferenceKeys.AUTO_CAPITALIZATION_ENABLED] = true
-            prefs[PreferenceKeys.AUTO_SPACE_ENABLED] = false
-            prefs[PreferenceKeys.FONT_TYPE] = DEFAULT_FONT_TYPE
-            prefs[PreferenceKeys.KEYBOARD_LAYOUT_TYPE] = "phahTaigi"
-            prefs[PreferenceKeys.TPS_OR_MAPS_TO_ER] = true
-            prefs[PreferenceKeys.TOOLBAR_AUTO_COLLAPSE] = true
-            prefs[PreferenceKeys.SPLIT_KEYBOARD_ENABLED] = true
-            prefs[PreferenceKeys.SOUND_FEEDBACK_ENABLED] = true
-            prefs[PreferenceKeys.VIBRATION_FEEDBACK_ENABLED] = true
-            prefs[PreferenceKeys.CUSTOM_DICT_ENABLED] = true
-            prefs[PreferenceKeys.SELECTED_THEME_ID] = DEFAULT_SELECTED_THEME_ID
-
+            applyDefaultPreferences(prefs)
             CompositionRoot.shared(context).logger.debug(TAG) { "All preferences reset to defaults" }
         }
         clearPendingOverlay()
     }
+}
+
+/**
+ * Resets [prefs] to defaults while preserving user themes and custom layouts.
+ * Extracted so JVM tests can pin reset semantics without instantiating DataStore.
+ */
+internal fun applyDefaultPreferences(prefs: MutablePreferences) {
+    // User-created themes are user content (like the SQLite user DBs) — preserved across a full settings reset.
+    val userThemes = prefs[PreferenceKeys.USER_THEMES]
+    // So are custom layouts; the selection goes with the rest.
+    val userLayouts = prefs[PreferenceKeys.USER_LAYOUTS]
+    val userGoodTaigiLayouts = prefs[PreferenceKeys.USER_GOOD_TAIGI_LAYOUTS]
+
+    prefs.clear()
+
+    userThemes?.let { prefs[PreferenceKeys.USER_THEMES] = it }
+    userLayouts?.let { prefs[PreferenceKeys.USER_LAYOUTS] = it }
+    userGoodTaigiLayouts?.let { prefs[PreferenceKeys.USER_GOOD_TAIGI_LAYOUTS] = it }
+
+    prefs[PreferenceKeys.INPUT_MODE] = "tl"
+    prefs[PreferenceKeys.IS_HANJI_FIRST] = true
+    prefs[PreferenceKeys.OUTPUT_BOTH_SCRIPTS] = false
+    prefs[PreferenceKeys.KHINSIANN_IN_HANJI] = false
+    prefs[PreferenceKeys.HAN_LO_MIXED] = false
+    prefs[PreferenceKeys.CANDIDATE_DISPLAY_MODE] = CandidateDisplayMode.SIDE_BY_SIDE.storageValue
+    prefs[PreferenceKeys.ENABLE_DOUBLE_TAP_OO] = true
+    prefs[PreferenceKeys.ENABLE_DOUBLE_TAP_NN] = true
+    prefs[PreferenceKeys.AUTO_CAPITALIZATION_ENABLED] = true
+    prefs[PreferenceKeys.AUTO_SPACE_ENABLED] = false
+    prefs[PreferenceKeys.HAN_LO_AUTO_SPACE_ENABLED] = false
+    prefs[PreferenceKeys.HAN_LO_IN_WORD_HYPHEN_ENABLED] = false
+    prefs[PreferenceKeys.FONT_TYPE] = PrefHelper.DEFAULT_FONT_TYPE
+    prefs[PreferenceKeys.KEYBOARD_LAYOUT_TYPE] = "phahTaigi"
+    prefs[PreferenceKeys.TPS_OR_MAPS_TO_ER] = true
+    prefs[PreferenceKeys.TOOLBAR_AUTO_COLLAPSE] = true
+    prefs[PreferenceKeys.SPACE_FLICK_ENABLED] = false
+    prefs[PreferenceKeys.SPLIT_KEYBOARD_ENABLED] = true
+    prefs[PreferenceKeys.SOUND_FEEDBACK_ENABLED] = true
+    prefs[PreferenceKeys.VIBRATION_FEEDBACK_ENABLED] = true
+    prefs[PreferenceKeys.CUSTOM_DICT_ENABLED] = true
+    prefs[PreferenceKeys.SELECTED_THEME_ID] = PrefHelper.DEFAULT_SELECTED_THEME_ID
 }
 
 /**

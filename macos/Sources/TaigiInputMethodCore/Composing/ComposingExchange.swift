@@ -35,8 +35,12 @@ struct ComposingPanelState {
     /// 1-character host cursor snapshot around the caret (or marked text when
     /// composing). Provided for composing requests whenever a client is present
     /// so Han-Lo look-behind and `char_after` suppression run even without a
-    /// prior arm; for idle requests only when an auto space is armed.
+    /// prior arm; for idle requests when an auto space is armed or when Han-Lo
+    /// Auto-Space is enabled outside TPS (for idle alphanumeric prepend).
     let hostCursorContext: (@MainActor () -> HostCursorContextSnapshot)?
+
+    /// Whether an idle auto-space swap/swallow arm is live for this request.
+    var isHostSwapArmed: Bool = false
 }
 
 /// A key's answer: whether it was consumed, and what to replay.
@@ -69,7 +73,7 @@ enum ComposingEffect: Equatable {
 
     case navigate(CandidateNavigation)
 
-    /// The engine took a TPS key: the key panel flashes the cap at `row`,
+    /// The engine took a key: the mini keyboard flashes the cap at `row`,
     /// `cap` (both counted from 0, as `KeyRules.tpsKeyboardRows` lists them).
     case tpsKeyboardKeyTyped(row: Int, cap: Int)
 }

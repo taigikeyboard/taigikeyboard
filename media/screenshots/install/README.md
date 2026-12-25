@@ -33,9 +33,10 @@ and Japanese interfaces.
 2. Close the successful installer. Choose Keep to retain the downloaded package,
    or Move to Trash to discard it.
 3. Open System Settings → Keyboard → Text Input → Input Sources → Edit, then +.
-   Search `taigi` in English, `台語` in Traditional Chinese, or `台湾語` in Japanese.
+   Search `taigi` in English or Japanese, or `台語` in Traditional Chinese.
    Select Multiple languages, then TaigiKeyboard and Add. The input method is
-   named `台語齒盤` in Traditional Chinese and `台湾語キーボード` in Japanese.
+   named `台語齒盤` in Traditional Chinese and `TaigiKeyboard` in Japanese
+   (the Japanese captures predate that name and show `台湾語キーボード`).
    The category names in the captured picker remain English in all three locales.
 4. Confirm the input source appears in the list and click Done. Select it from
    the menu bar's input menu. The host menu remains English; the common

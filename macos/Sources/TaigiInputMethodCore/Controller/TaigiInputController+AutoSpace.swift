@@ -7,6 +7,7 @@ struct HostCursorContextSnapshot: Sendable, Equatable {
     enum Availability: Sendable, Equatable {
         case available
         case unavailable
+        case selection
     }
 
     let availability: Availability
@@ -24,9 +25,39 @@ struct HostCursorContextSnapshot: Sendable, Equatable {
             canDeleteSurrounding: false,
         )
     }
+
+    static func selection() -> Self {
+        Self(
+            availability: .selection,
+            caretMatchesArm: false,
+            charBefore: "",
+            charAfter: "",
+            canDeleteSurrounding: false,
+        )
+    }
 }
 
 extension TaigiInputController {
+    /// Combining marks and variation selectors that stay attached to the
+    /// preceding base scalar in `charBefore` (matching `desktop-core`
+    /// `is_combining_mark` plus Unicode Mn/Mc/Me categories).
+    private static func isCombiningOrVariationSelector(_ scalar: Unicode.Scalar) -> Bool {
+        switch scalar.properties.generalCategory {
+        case .nonspacingMark, .spacingMark, .enclosingMark:
+            return true
+        default:
+            break
+        }
+        let value = scalar.value
+        return (0x0300 ... 0x036F).contains(value)
+            || (0x1AB0 ... 0x1AFF).contains(value)
+            || (0x1DC0 ... 0x1DFF).contains(value)
+            || (0x20D0 ... 0x20FF).contains(value)
+            || (0xFE00 ... 0xFE0F).contains(value)
+            || (0xFE20 ... 0xFE2F).contains(value)
+            || (0xE0100 ... 0xE01EF).contains(value)
+    }
+
     /// Returns true when `actual` matches the active composition text, any
     /// earlier marked text written during the same composition (Chromium's
     /// `setMarkedText:` does not update `_availableText`, so fast Telex edits
@@ -139,8 +170,11 @@ extension TaigiInputController {
             caretMatchesArm = armedCaret.map { $0 > 0 && marked.location == $0 } ?? false
         } else {
             let selection = client.selectedRange()
-            guard selection.location != NSNotFound, selection.length == 0 else {
+            guard selection.location != NSNotFound else {
                 return .unavailable()
+            }
+            guard selection.length == 0 else {
+                return .selection()
             }
             anchorLoc = selection.location
             afterLoc = selection.location
@@ -153,21 +187,41 @@ extension TaigiInputController {
             charBefore = ""
             canDeleteSurrounding = false
         } else {
-            guard let beforeUnit = client.attributedSubstring(from: NSRange(location: anchorLoc - 1, length: 1)) else {
-                return .unavailable(caretMatchesArm: caretMatchesArm)
+            var pos = anchorLoc
+            var scalars: [String] = []
+            for _ in 0 ..< 8 where pos > 0 {
+                guard let unit = client.attributedSubstring(from: NSRange(location: pos - 1, length: 1)) else {
+                    if scalars.isEmpty {
+                        return .unavailable(caretMatchesArm: caretMatchesArm)
+                    }
+                    break
+                }
+                let unitNS = unit.string as NSString
+                guard unitNS.length > 0 else {
+                    if scalars.isEmpty {
+                        return .unavailable(caretMatchesArm: caretMatchesArm)
+                    }
+                    break
+                }
+                let piece: String
+                let step: Int
+                if (0xDC00 ... 0xDFFF).contains(unitNS.character(at: 0)),
+                   pos >= 2,
+                   let pair = client.attributedSubstring(from: NSRange(location: pos - 2, length: 2))
+                {
+                    piece = pair.string
+                    step = 2
+                } else {
+                    piece = unit.string
+                    step = 1
+                }
+                scalars.append(piece)
+                pos -= step
+                if let scalar = piece.unicodeScalars.first, !Self.isCombiningOrVariationSelector(scalar) {
+                    break
+                }
             }
-            let beforeNS = beforeUnit.string as NSString
-            guard beforeNS.length > 0 else {
-                return .unavailable(caretMatchesArm: caretMatchesArm)
-            }
-            if (0xDC00 ... 0xDFFF).contains(beforeNS.character(at: 0)),
-               anchorLoc >= 2,
-               let pair = client.attributedSubstring(from: NSRange(location: anchorLoc - 2, length: 2))
-            {
-                charBefore = pair.string
-            } else {
-                charBefore = beforeUnit.string
-            }
+            charBefore = scalars.reversed().joined()
             canDeleteSurrounding = true
         }
 

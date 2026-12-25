@@ -65,8 +65,6 @@ pub fn decode_intent(req: &ComposingRequest) -> Result<Intent, ComposingError> {
                 syllable_count: clamp_syllable_count(pick.syllable_count),
             }),
             text: m.text,
-            auto_space_enabled: m.auto_space_enabled,
-            candidate_spacing_enabled: m.candidate_spacing_enabled,
         },
         Method::Reset(_) => Intent::Reset,
         // The user rows are the engine's own reads (`UserRows`); a platform
@@ -95,6 +93,7 @@ pub fn decode_intent(req: &ComposingRequest) -> Result<Intent, ComposingError> {
         Method::TpsCycle(m) => Intent::TpsCycle {
             rings: m.rings.into_iter().map(|ring| ring.members).collect(),
         },
+        Method::TpsManualConvert(_) => Intent::TpsManualConvert,
         Method::CommitAsShown(_) => Intent::CommitAsShown,
         Method::CommitAsTyped(_) => Intent::CommitAsTyped,
         Method::ResolveIdleKey(m) => Intent::ResolveIdleKey(m),
@@ -381,6 +380,7 @@ pub fn walker_edge_words(engine: &Engine, user_rows: &UserRows, config: &AppConf
             tone_pin: crate::shadow::whole_buffer_tone_pin(&listed, mode, Some(inv)),
             whole_buffer_key: None,
             khinsiann_in_hanji: config.khinsiann_in_hanji,
+            han_lo_in_word_joiner: config.effective_han_lo_in_word_joiner(),
             roman_twins,
         };
         Ok(crate::continuous::edge_homophone_words(&keys, &ctx))

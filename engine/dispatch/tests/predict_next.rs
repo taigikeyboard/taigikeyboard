@@ -142,7 +142,7 @@ fn disabled_sources_leave_only_learned_rows() {
 
 // INVARIANT_NEXTWORD_WORD_KEY_BACKOFF: a committed word with a known reading
 // predicts from its word key — corpus pairs across the word boundary. 食/tsia̍h
-// leads with 酒 (word key, count 165); the character key 食 leads with its
+// leads with 著 (word key, count 291, 酒 has 275); the character key 食 leads with its
 // intra-word continuation 飯 (count 276).
 #[test]
 fn known_reading_predicts_from_word_key() {
@@ -151,7 +151,7 @@ fn known_reading_predicts_from_word_key() {
     }
     let by_word = predict_after("食", "tsia̍h", all_sources(true));
     let by_character = predict("食", all_sources(true));
-    assert_eq!(by_word.first().map(|p| p.hanji.as_str()), Some("酒"));
+    assert_eq!(by_word.first().map(|p| p.hanji.as_str()), Some("著"));
     assert_eq!(by_character.first().map(|p| p.hanji.as_str()), Some("飯"));
 }
 

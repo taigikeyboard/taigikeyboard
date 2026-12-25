@@ -179,6 +179,7 @@ mod test_support {
             characters_ignoring_modifiers: Some(characters.to_owned()),
             modifier_flags,
             special_key,
+            mini_keyboard_text: None,
         }
     }
 

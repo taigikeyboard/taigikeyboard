@@ -184,7 +184,7 @@ introspection XML and the `serialize` functions were read, not remembered).
   - Registration is by component XML at `${prefix}/share/ibus/component/taigikeyboard.xml`
     (`<component>` with `<name>org.freedesktop.IBus.TaigiKeyboard</name>`,
     `<exec>${prefix}/libexec/ibus-engine-taigikeyboard --ibus</exec>`, one `<engine>` named
-    `taigikeyboard`, `<language>nan</language>`, `<layout>default</layout>` (not
+    `taigikeyboard`, `<language>mul</language>` (§39 of `behavioral-invariants.md`), `<layout>default</layout>` (not
     `us`: GNOME applies an engine's layout on activation, so `us` forced QWERTY on
     Dvorak / Colemak users; `default` keeps the active layout, as Fcitx5 keeps the group
     layout — switching away from a non-Latin layout, or TPS on a non-US layout, is the
@@ -306,7 +306,8 @@ introspection XML and the `serialize` functions were read, not remembered).
   (`IBUS_CAP_SURROUNDING_TEXT` → `DeleteSurroundingText`); a client without it gets
   the mark after the space, as typed (logged, named). The delete is blind, so the swap first
   checks that the client's surrounding text reports a space before a collapsed caret (IBus
-  `SetSurroundingText`, asked for on `FocusIn`; Fcitx5 `surroundingText()`, read per key; #866). The Telex guide (Windows draws a card, macOS a panel) is shown
+  `SetSurroundingText`, asked for on `FocusIn` and preserved across same-field `Reset`; Fcitx5
+  watches `InputContextSurroundingTextUpdated` and seeds on `activate()` / `InputContextReset`; #866). The Telex guide (Windows draws a card, macOS a panel) is shown
   as a table of guide rows with no labels and no highlight, while `telexGuideShown` is on
   and neither candidates nor the picker hold the table: there is one table, so the guide gives way
   while candidates are up and returns when they go (#684, named divergence). The symbol picker (`toggle_symbol_picker`) is a lookup table of the
@@ -315,6 +316,8 @@ introspection XML and the `serialize` functions were read, not remembered).
   `keys::symbol_picker`, `symbols::SymbolTable`). The mode flash (`flash_mode_label`) has
   no HUD: the mode is published through the engine's panel property symbol / label
   instead (§ L6) — named divergence.
+  The on-screen mini keyboard is a second window of the same process (`taigikeyboard-popup/src/keyboard.rs`,
+  `desktop-tps-roadmap.md` D6).
 - **L5 Keys.** `KeyEventSnapshot` is built in `taigi-linux-platform::key_translation`
   from `(keyval, keycode, state)`, the keycode in X terms (evdev + 8): Fcitx5 hands the X
   keycode (`Key::code()`), IBus the evdev code (ibus `client/gtk2/ibusimcontext.c` sends

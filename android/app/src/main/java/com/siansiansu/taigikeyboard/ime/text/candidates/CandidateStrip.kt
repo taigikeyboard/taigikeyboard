@@ -5,6 +5,7 @@ package com.siansiansu.taigikeyboard.ime.text.candidates
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
@@ -17,6 +18,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentSize
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -45,6 +47,31 @@ import com.siansiansu.taigikeyboard.ime.dictionary.TaigiWord
 import com.siansiansu.taigikeyboard.typeface.TypefaceLoader
 import androidx.compose.ui.text.font.Typeface as ComposeTypeface
 
+// CROSS-PLATFORM INVARIANT — mirrors ios .../Candidates/Views/CandidateSuggestionsRow.swift onChange(of: selectedCandidateIndex).
+
+/**
+ * Scrolls only as far as it takes to show all of the item at [index], so a highlight that moves
+ * along the strip leaves the candidates in view where they are. The first item is where a new list
+ * starts.
+ */
+internal suspend fun LazyListState.reveal(index: Int) {
+    if (index == 0) return scrollToItem(0)
+    val visible = layoutInfo.visibleItemsInfo
+    val isAhead = visible.isNotEmpty() && index > visible.last().index
+    if (visible.none { it.index == index }) scrollToItem(index)
+    val item = layoutInfo.visibleItemsInfo.firstOrNull { it.index == index } ?: return
+    val pastStart = item.offset - layoutInfo.viewportStartOffset
+    val pastEnd = item.offset + item.size - layoutInfo.viewportEndOffset
+    val distance =
+        when {
+            pastStart < 0 -> pastStart
+            // An item wider than the strip shows its start.
+            pastEnd > 0 || isAhead -> minOf(pastStart, pastEnd)
+            else -> 0
+        }
+    scrollBy(distance.toFloat())
+}
+
 /** Taigi candidate strip — horizontally scrolling lazy row of candidates. */
 @Composable
 fun TaigiCandidateStrip(
@@ -63,7 +90,7 @@ fun TaigiCandidateStrip(
     val listState = rememberLazyListState()
 
     LaunchedEffect(state.updateSeq) {
-        listState.scrollToItem(taigiMode.selected)
+        listState.reveal(taigiMode.selected)
     }
 
     val context = LocalContext.current
@@ -417,9 +444,9 @@ internal fun computeCandidateFontSizes(
     val titleShare = if (contentHasSubtitles) 0.58f else 1.0f
     val titleFitSp = availablePx * titleShare / CANDIDATE_LINE_HEIGHT_FACTOR / scaledDensity
     val subtitleFitSp = availablePx * 0.42f / CANDIDATE_LINE_HEIGHT_FACTOR / scaledDensity
-    // The theme's text-size scale (0.85–1.15) shrinks freely but enlarges only up to the fit.
-    val scale = minOf(textSizeScale, 1f)
-    val titleSp = minOf(titleFitSp * scale, 21f)
-    val subtitleSp = minOf(subtitleFitSp * scale, 16f)
+    // The theme's text-size scale (0.85–1.15) scales the caps; the fit already follows it through the
+    // bar height (KeyDimensions.smartbarHeightFactor).
+    val titleSp = minOf(titleFitSp, 21f * textSizeScale)
+    val subtitleSp = minOf(subtitleFitSp, 16f * textSizeScale)
     return Pair(titleSp, subtitleSp)
 }

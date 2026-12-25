@@ -129,6 +129,12 @@ pub fn build_dictionary_fst(rows: &[Row]) -> PathBuf {
         ] {
             if !abbrev.is_empty() {
                 entries.push(fst_entry(family, &abbrev, rowid));
+                if family == b"tps-abbrev:" {
+                    let var = phonetics::tps_notone_or_variant(&abbrev);
+                    if !var.is_empty() {
+                        entries.push(fst_entry(family, &var, rowid));
+                    }
+                }
             }
         }
     }
@@ -154,6 +160,41 @@ pub fn build_dictionary_fst_tl_toned(rows: &[Row]) -> PathBuf {
         }
     }
     write_fst_set("dictionary.fst", entries)
+}
+
+/// Both TPS key families per row (`tps:<tps_notone>` + `tps:<tps_num>`) plus
+/// their `er`→`or` variants and `tps-abbrev:` (+ variant) keys, mirroring
+/// `create_fst.py` for TPS conversion + abbreviation fixtures.
+pub fn build_dictionary_fst_tps_with_abbrev(rows: &[Row]) -> PathBuf {
+    let mut entries: Vec<Vec<u8>> = Vec::with_capacity(rows.len() * 4);
+    for (idx, row) in rows.iter().enumerate() {
+        let rowid = (idx + 1) as u32;
+        let tps_notone = phonetics::tps_notone_from_tl(row.tl);
+        if !tps_notone.is_empty() {
+            entries.push(fst_entry(b"tps:", &tps_notone, rowid));
+            let var = phonetics::tps_notone_or_variant(&tps_notone);
+            if !var.is_empty() {
+                entries.push(fst_entry(b"tps:", &var, rowid));
+            }
+        }
+        let tps_num = phonetics::tps_num_from_tl(row.tl);
+        if !tps_num.is_empty() {
+            entries.push(fst_entry(b"tps:", &tps_num, rowid));
+            let var = phonetics::tps_notone_or_variant(&tps_num);
+            if !var.is_empty() {
+                entries.push(fst_entry(b"tps:", &var, rowid));
+            }
+        }
+        let abbrev = phonetics::tps_abbrev_from_tl(row.tl);
+        if !abbrev.is_empty() {
+            entries.push(fst_entry(b"tps-abbrev:", &abbrev, rowid));
+            let var = phonetics::tps_notone_or_variant(&abbrev);
+            if !var.is_empty() {
+                entries.push(fst_entry(b"tps-abbrev:", &var, rowid));
+            }
+        }
+    }
+    write_fst_set("dictionary-tps-abbrev.fst", entries)
 }
 
 /// Both TPS key families per row (`tps:<tps_notone>` + `tps:<tps_num>`),

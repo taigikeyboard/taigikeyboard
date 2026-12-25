@@ -103,12 +103,15 @@ test("the extension options form keeps all captioned General rows visible", () =
   }
   for (const name of [
     "toneInputScheme",
+    "tpsManualConversionEnabled",
     "hanLoMixedEnabled",
     "literalRomanCandidateEnabled",
     "outputBothScripts",
     "khinsiannInHanjiEnabled",
     "syllableSeparator",
     "autoSpaceEnabled",
+    "hanLoAutoSpaceEnabled",
+    "hanLoInWordHyphenEnabled",
   ]) {
     assert.match(rowOf(form, name), /<label class="setting">/, name);
   }

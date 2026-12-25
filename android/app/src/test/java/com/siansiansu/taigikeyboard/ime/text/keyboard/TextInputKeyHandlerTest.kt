@@ -2,6 +2,7 @@ package com.siansiansu.taigikeyboard.ime.text.keyboard
 
 import android.text.InputType
 import android.view.inputmethod.EditorInfo
+import com.siansiansu.taigikeyboard.ime.text.composing.clusters
 import com.siansiansu.taigikeyboard.ime.text.key.KeyCode
 import com.siansiansu.taigikeyboard.ime.text.layout.CustomLayout
 import org.junit.Assert.assertEquals
@@ -46,6 +47,23 @@ class TextInputKeyHandlerTest {
     fun `isComposingCharacter accepts A-Z uppercase`() {
         for (ch in 'A'..'Z') {
             assertTrue("uppercase '$ch' must enter composing", isComposingCharacter(ch.toString()))
+        }
+    }
+
+    @Test
+    fun `isComposingCharacter accepts every key press of a GoodTaigi token`() {
+        val tokens =
+            mapOf(
+                "o\u0358" to listOf("o\u0358"),
+                "-ho\u03587" to listOf("-", "h", "o\u0358", "7"),
+                "sia\u207F" to listOf("s", "i", "a", "\u207F"),
+                "ㄉㄧㄛㆷ˙" to listOf("ㄉ", "ㄧ", "ㄛ", "ㆷ", "˙"),
+            )
+        for ((token, presses) in tokens) {
+            assertEquals(presses, clusters(token))
+            for (press in presses.filterNot { it == "7" }) {
+                assertTrue("'$press' of '$token' must enter composing", isComposingCharacter(press))
+            }
         }
     }
 
@@ -284,13 +302,14 @@ class TextInputKeyHandlerTest {
     }
 
     @Test
-    fun `keepsAutoSpaceArm is true for shift the page keys and the cycle key only`() {
-        // trace: `keepsAutoSpaceArm` — shift, the six VIEW_* page switches, the
-        // emoji-page switches and the TPS ↻ key write nothing; VIEW_NUMERIC_ADVANCED can write
-        // `、`, and delete / enter / a character write the document.
+    fun `keepsAutoSpaceArm is true for shift the page keys translate and the cycle key only`() {
+        // trace: `keepsAutoSpaceArm` — shift, the 文/A script-swap key, the six VIEW_* page
+        // switches, the emoji-page switches and the TPS ↻ key write nothing; VIEW_NUMERIC_ADVANCED
+        // can write `、`, and delete / enter / a character write the document.
         val keeps =
             listOf(
                 KeyCode.SHIFT,
+                KeyCode.TRANSLATE,
                 KeyCode.VIEW_CHARACTERS,
                 KeyCode.VIEW_NUMERIC,
                 KeyCode.VIEW_PHONE,
@@ -321,5 +340,15 @@ class TextInputKeyHandlerTest {
         assertFalse(shouldSwallowIdleSpace(isAutoSpaceSwapArmed = true, hasSelection = false, textBeforeCaret = "guá"))
         // getTextBeforeCursor(1, 0) returns one UTF-16 code unit; a trailing combining mark is not a space.
         assertFalse(shouldSwallowIdleSpace(isAutoSpaceSwapArmed = true, hasSelection = false, textBeforeCaret = "\u0301"))
+    }
+
+    @Test
+    fun `isAsciiDigit accepts ASCII digits only`() {
+        for (digit in '0'..'9') {
+            assertTrue("'$digit'", isAsciiDigit(digit.toString()))
+        }
+        for (excluded in listOf("０", "５", "²", "①", "٣", "a", "我", " ", "")) {
+            assertFalse("'$excluded'", isAsciiDigit(excluded))
+        }
     }
 }

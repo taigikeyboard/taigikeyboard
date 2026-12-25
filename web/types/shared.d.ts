@@ -305,10 +305,18 @@ export interface CaretPoint {
   minTop?: number;
 }
 
+export interface HostCursor {
+  available: boolean;
+  hasSelection?: boolean;
+  charBefore: string;
+  charAfter: string;
+}
+
 export interface SurfaceEditor {
-  batch(writes: () => void): void;
+  batch(writes: () => void): string | null;
   insertText(text: string): boolean;
   deleteBefore(count: number): void;
+  cursorContext(): HostCursor;
   state(): unknown;
   snapshot(): unknown;
 }

@@ -31,12 +31,12 @@ Colours per family: Default (adaptive, follows light/dark), five light-only soft
 
 ### Custom themes
 
-A theme is one look for both keyboards: the key rows and the GoodTaigi grid. It is created as a layout is: `New Theme…` on the custom shelf, or Customize on a built-in card (its name prefilled), asks the name and then opens the editor titled with it; Save stores and applies a new theme without asking again, while an edit's Save asks the name so it can be renamed. A blank name becomes New Theme. Files: the shelf and the name prompt in `App/Tabs/Theme/ThemePickerView.swift` (Android `ui/tabs/theme/ThemePickerScreen.kt`), the editor (`App/Tabs/Theme/ThemeEditorView.swift` + `ThemeEditorViewModel.swift`; Android `ui/tabs/theme/ThemeEditorScreen.kt` hosted by `settings/ThemeEditorActivity.kt`). A custom theme captures one `ThemeAppearance` bundle (`Theme/KeyboardThemeModels.swift`, Android `ime/theme/ThemeAppearance.kt`): the background surface + six role colours (`KeyboardColorSettings`), the five size scalars, and `keyShadowIntensity`. Up to `UserThemeStore.maxUserThemes = 10` (`Theme/UserThemeStore.swift`; Android `ime/theme/UserThemeStore.kt` `MAX_USER_THEMES`). A live keyboard preview (`KeyboardPreviewPanel.swift` / `ThemePreviewEnvironment.swift`; Android `ui/tabs/theme/KeyboardPreviewPanel.kt`) is pinned in the editor on a panel of its own (its own background, a separator line on top), always rendered light like the user theme on the keyboard. It draws the real keyboard's views and sizes at 0.8 scale (`previewScale` / `PREVIEW_SCALE`), so candidate bar, keys and the held-key wheel keep the keyboard's proportions; a pressed key types nothing (over a gradient or photo background a touch sets the direction or position instead). On Android the bar's buttons, Views on the keyboard, are redrawn at the same sizes. One bar above it holds the Regular Keyboard / GoodTaigi switch, which picks the keyboard shown (starting on the one in use, changing only the preview), and the chevron that folds the keyboard away and leaves the bar (accessibility labels Expand Preview / Collapse Preview).
+A theme is one look for both keyboards: the key rows and the GoodTaigi grid. It is created as a layout is: `New Theme…` on the custom shelf, or Customize on a built-in card (its name prefilled), asks the name and then opens the editor titled with it; Save stores and applies a new theme without asking again, while an edit's Save asks the name so it can be renamed. A blank name becomes New Theme. Files: the shelf and the name prompt in `App/Tabs/Theme/ThemePickerView.swift` (Android `ui/tabs/theme/ThemePickerScreen.kt`), the editor (`App/Tabs/Theme/ThemeEditorView.swift` + `ThemeEditorViewModel.swift`; Android `ui/tabs/theme/ThemeEditorScreen.kt` hosted by `settings/ThemeEditorActivity.kt`). A custom theme captures one `ThemeAppearance` bundle (`Theme/KeyboardThemeModels.swift`, Android `ime/theme/ThemeAppearance.kt`): the background surface + six role colours (`KeyboardColorSettings`), the five size scalars, `keyShadowIntensity` and `goodTaigiWheelStyle`. Up to `UserThemeStore.maxUserThemes = 10` (`Theme/UserThemeStore.swift`; Android `ime/theme/UserThemeStore.kt` `MAX_USER_THEMES`). A live keyboard preview (`KeyboardPreviewPanel.swift` / `ThemePreviewEnvironment.swift`; Android `ui/tabs/theme/KeyboardPreviewPanel.kt`) is pinned in the editor on a panel of its own (its own background, a separator line on top), always rendered light like the user theme on the keyboard. It draws the real keyboard's views and sizes at 0.8 scale (`previewScale` / `PREVIEW_SCALE`), so candidate bar, keys and the held-key wheel keep the keyboard's proportions; a pressed key types nothing (over a gradient or photo background a touch sets the direction or position instead). On Android the bar's buttons, Views on the keyboard, are redrawn at the same sizes. One bar above it holds the Regular Keyboard / GoodTaigi switch, which picks the keyboard shown (starting on the one in use, changing only the preview), and the chevron that folds the keyboard away and leaves the bar (accessibility labels Expand Preview / Collapse Preview).
 
 **Editor order** (three sections = three surfaces; both platforms):
 
 - **Background** — segmented Solid / Gradient / Photo, then the Keyboard Background colour row, or the Start / End rows, or the Choose Photo / Change Photo row + a Transparency slider.
-- **Keys** — segmented Filled / Outlined / Borderless · Key Fill (Filled only) · Key Text · GoodTaigi Highlight · Key Corner Radius · Key Border Width (not Borderless) · Key Shadow (Filled only) · Keyboard Height · Key Font Size.
+- **Keys** — segmented Filled / Outlined / Borderless · Key Fill (Filled only) · Key Text · GoodTaigi Highlight · Hint wheel (Circle / Slices / Beads) · Key Corner Radius · Key Border Width (not Borderless) · Key Shadow (Filled only) · Keyboard Height · Key Font Size.
 - **Candidate Bar** — Candidate Text · Candidate Highlight · Candidate Text Size. The candidate bar has no colour of its own: it is the same surface as the keyboard.
 - Reset to Defaults; the pinned preview below.
 
@@ -112,6 +112,7 @@ Slider range 0…4 in 0.5 steps (`App/Tabs/Theme/ThemeControlRows.swift` `ThemeS
 | Key corner radius | 0–15 pt/dp | 6 |
 | Key border width | 0–3 pt/dp | 0 |
 | Key shadow intensity | 0–4 pt/dp | 0 (flat) for a new custom theme; built-in themes keep the platform standard shadow |
+| GoodTaigi wheel (`goodTaigiWheelStyle`) | `circle` (a disc, a small circle behind the picked letter), `sector` (a disc in eight slices, the picked one filled), `beads` (one small disc per letter) — the same colors in all three | `circle`; an unknown value reads as `circle` |
 | Background (keyboard + candidate bar) | `ThemeBackground`: solid RGBA, a 2-stop gradient + angle, or a photo | seed `0xD4D5DD` solid (user theme); adaptive (`default` buffer) |
 | Key text color | RGBA | seed `0x000000` (user theme); adaptive (`default` buffer) |
 | Normal key fill color | RGBA | seed `0xFFFFFF` (user theme); adaptive (`default` buffer) |
@@ -119,6 +120,8 @@ Slider range 0…4 in 0.5 steps (`App/Tabs/Theme/ThemeControlRows.swift` `ThemeS
 | Candidate text color | RGBA | seed `0x000000` (user theme); adaptive (`default` buffer) |
 | Candidate highlight color | RGBA | `nil` = auto (gradient first stop lightened, else key fill; `candidateTints`) |
 | GoodTaigi highlight color | RGBA | `nil` = blue (iOS system blue, Android `0x007AFF`) with white text; a picked color takes white or black text by its luminance (`goodTaigiHighlight`) |
+
+The candidate bar's height follows the candidate text size scale on both platforms, so the text has room to grow (iOS `CandidateTheme.resolved`, Android `KeyDimensions.smartbarHeightFactor`).
 
 ### Custom Theme Color Roles
 
@@ -130,15 +133,15 @@ A user theme renders **light-only**: iOS `ThemeId.forcedColorScheme` / Android `
 
 The English autocorrect highlight is deliberately absent: neither platform emits an autocorrect suggestion (iOS `EnglishAutocompleteService` builds `AutocompleteSuggestion(text:)` only), so there is nothing to theme.
 
-**Tier 1 — USER-adjustable (the six roles above):** background, key fill, key text, candidate text, candidate highlight, GoodTaigi highlight (the wheel's center and picked letter, the bubble, the caret and candidate marks, and at 9 % opacity the switched-on ABC / 123 keys).
+**Tier 1 — USER-adjustable (the six roles above):** background, key fill, key text, candidate text, candidate highlight, GoodTaigi highlight (the wheel's center and picked letter or slice, the bubble, the center of the English and number pages' cross, the caret and candidate marks, and at 9 % opacity the switched-on ABC / 123 keys).
 
 **Tier 2 — derived (follows a role, never set on its own):**
 
 | Source role | Elements |
 |---|---|
-| Callout fill (`calloutFill`: key fill; see-through keys over a solid / gradient → the background, gradient = per-byte midpoint; see-through keys over the adaptive background → adaptive keyboard background, light and dark mode) | key long-press popup + input callout, one-handed menu background, GoodTaigi flick wheel / caret ruler / candidate panel (with the key text; without a callout fill they keep their adaptive look) |
+| Callout fill (`calloutFill`: key fill; see-through keys over a solid / gradient → the background, gradient = per-byte midpoint; see-through keys over the adaptive background → adaptive keyboard background, light and dark mode) | key long-press popup + input callout, one-handed menu background, GoodTaigi flick wheel / pentagon and cross / caret ruler / candidate panel (with the key text; without a callout fill they keep their adaptive look) |
 | Key fill | emoji long-press popup, Android settings-panel switch off-track (iOS keeps the native Toggle: SwiftUI exposes no off-track color, `docs/contributing/ui-style-guide.md` § Switch) |
-| Key pressed fill (`pressedKeyFill`: dark → lightened 0.25, light → deepened 0.8, translucent → unchanged) | key pressed state, key long-press popup selected cell, Android translate-key active fill, Android emoji ABC / delete pressed |
+| Key pressed fill (`pressedKeyFill`: dark → lightened 0.25, light → deepened 0.8, translucent → unchanged, except that the GoodTaigi English / number pages darken the held key by 35 % black) | key pressed state, key long-press popup selected cell, Android translate-key active fill, Android emoji ABC / delete pressed |
 | Key text | popup / one-handed menu text, emoji category icons + ABC label + delete glyph, Android emoji tab-row divider |
 | Candidate text | expanded-grid lines, strip expand-toggle divider, English strip dividers, symbol-panel tab-row divider, toolbar icons |
 | Candidate highlight (pressed = highlight deepened, `candidateTints` pressed) | first-candidate box; pressed: candidate cells, expanded-overlay control buttons, Android toolbar buttons |

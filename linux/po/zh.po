@@ -1,0 +1,11 @@
+# Same text as the msgid, and needed: gettext walks the user's LANGUAGE list,
+# so without this file `zh_TW:en` would fall through to the English name.
+msgid ""
+msgstr ""
+"Language: zh\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "台語齒盤"
+msgstr "台語齒盤"

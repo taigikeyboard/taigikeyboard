@@ -41,6 +41,7 @@ public  final class ComposingRequest extends
     RESOLVE_IDLE_KEY(47),
     DISARM_AUTO_SPACE(48),
     RECORD_EXTERNAL_COMMIT(49),
+    TPS_MANUAL_CONVERT(52),
     METHOD_NOT_SET(0);
     private final int value;
     private MethodCase(int value) {
@@ -76,6 +77,7 @@ public  final class ComposingRequest extends
         case 47: return RESOLVE_IDLE_KEY;
         case 48: return DISARM_AUTO_SPACE;
         case 49: return RECORD_EXTERNAL_COMMIT;
+        case 52: return TPS_MANUAL_CONVERT;
         case 0: return METHOD_NOT_SET;
         default: return null;
       }
@@ -1182,6 +1184,76 @@ public  final class ComposingRequest extends
    */
   private void clearRecordExternalCommit() {
     if (methodCase_ == 49) {
+      methodCase_ = 0;
+      method_ = null;
+    }
+  }
+
+  public static final int TPS_MANUAL_CONVERT_FIELD_NUMBER = 52;
+  /**
+   * <pre>
+   * Desktop / Web: manual conversion of the TPS glyph before the caret.
+   * </pre>
+   *
+   * <code>.taigi.engine.TpsManualConvert tps_manual_convert = 52;</code>
+   */
+  @java.lang.Override
+  public boolean hasTpsManualConvert() {
+    return methodCase_ == 52;
+  }
+  /**
+   * <pre>
+   * Desktop / Web: manual conversion of the TPS glyph before the caret.
+   * </pre>
+   *
+   * <code>.taigi.engine.TpsManualConvert tps_manual_convert = 52;</code>
+   */
+  @java.lang.Override
+  public com.siansiansu.taigikeyboard.engine.proto.TpsManualConvert getTpsManualConvert() {
+    if (methodCase_ == 52) {
+       return (com.siansiansu.taigikeyboard.engine.proto.TpsManualConvert) method_;
+    }
+    return com.siansiansu.taigikeyboard.engine.proto.TpsManualConvert.getDefaultInstance();
+  }
+  /**
+   * <pre>
+   * Desktop / Web: manual conversion of the TPS glyph before the caret.
+   * </pre>
+   *
+   * <code>.taigi.engine.TpsManualConvert tps_manual_convert = 52;</code>
+   */
+  private void setTpsManualConvert(com.siansiansu.taigikeyboard.engine.proto.TpsManualConvert value) {
+    java.util.Objects.requireNonNull(value);
+    method_ = value;
+    methodCase_ = 52;
+  }
+  /**
+   * <pre>
+   * Desktop / Web: manual conversion of the TPS glyph before the caret.
+   * </pre>
+   *
+   * <code>.taigi.engine.TpsManualConvert tps_manual_convert = 52;</code>
+   */
+  private void mergeTpsManualConvert(com.siansiansu.taigikeyboard.engine.proto.TpsManualConvert value) {
+    java.util.Objects.requireNonNull(value);
+    if (methodCase_ == 52 &&
+        method_ != com.siansiansu.taigikeyboard.engine.proto.TpsManualConvert.getDefaultInstance()) {
+      method_ = com.siansiansu.taigikeyboard.engine.proto.TpsManualConvert.newBuilder((com.siansiansu.taigikeyboard.engine.proto.TpsManualConvert) method_)
+          .mergeFrom(value).buildPartial();
+    } else {
+      method_ = value;
+    }
+    methodCase_ = 52;
+  }
+  /**
+   * <pre>
+   * Desktop / Web: manual conversion of the TPS glyph before the caret.
+   * </pre>
+   *
+   * <code>.taigi.engine.TpsManualConvert tps_manual_convert = 52;</code>
+   */
+  private void clearTpsManualConvert() {
+    if (methodCase_ == 52) {
       methodCase_ = 0;
       method_ = null;
     }
@@ -2525,6 +2597,78 @@ public  final class ComposingRequest extends
 
     /**
      * <pre>
+     * Desktop / Web: manual conversion of the TPS glyph before the caret.
+     * </pre>
+     *
+     * <code>.taigi.engine.TpsManualConvert tps_manual_convert = 52;</code>
+     */
+    @java.lang.Override
+    public boolean hasTpsManualConvert() {
+      return instance.hasTpsManualConvert();
+    }
+    /**
+     * <pre>
+     * Desktop / Web: manual conversion of the TPS glyph before the caret.
+     * </pre>
+     *
+     * <code>.taigi.engine.TpsManualConvert tps_manual_convert = 52;</code>
+     */
+    @java.lang.Override
+    public com.siansiansu.taigikeyboard.engine.proto.TpsManualConvert getTpsManualConvert() {
+      return instance.getTpsManualConvert();
+    }
+    /**
+     * <pre>
+     * Desktop / Web: manual conversion of the TPS glyph before the caret.
+     * </pre>
+     *
+     * <code>.taigi.engine.TpsManualConvert tps_manual_convert = 52;</code>
+     */
+    public Builder setTpsManualConvert(com.siansiansu.taigikeyboard.engine.proto.TpsManualConvert value) {
+      copyOnWrite();
+      instance.setTpsManualConvert(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Desktop / Web: manual conversion of the TPS glyph before the caret.
+     * </pre>
+     *
+     * <code>.taigi.engine.TpsManualConvert tps_manual_convert = 52;</code>
+     */
+    public Builder setTpsManualConvert(
+        com.siansiansu.taigikeyboard.engine.proto.TpsManualConvert.Builder builderForValue) {
+      copyOnWrite();
+      instance.setTpsManualConvert(builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * Desktop / Web: manual conversion of the TPS glyph before the caret.
+     * </pre>
+     *
+     * <code>.taigi.engine.TpsManualConvert tps_manual_convert = 52;</code>
+     */
+    public Builder mergeTpsManualConvert(com.siansiansu.taigikeyboard.engine.proto.TpsManualConvert value) {
+      copyOnWrite();
+      instance.mergeTpsManualConvert(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Desktop / Web: manual conversion of the TPS glyph before the caret.
+     * </pre>
+     *
+     * <code>.taigi.engine.TpsManualConvert tps_manual_convert = 52;</code>
+     */
+    public Builder clearTpsManualConvert() {
+      copyOnWrite();
+      instance.clearTpsManualConvert();
+      return this;
+    }
+
+    /**
+     * <pre>
      * The shell's next-word envelope, so the engine applies the composition's
      * next-word handshakes in this same call (one FFI hop per commit, see
      * `Effect`). Every request that can commit, nail or reset carries it; a
@@ -2736,12 +2880,13 @@ public  final class ComposingRequest extends
             com.siansiansu.taigikeyboard.engine.proto.RecordExternalCommit.class,
             "nextWordContext_",
             "hostCursor_",
+            com.siansiansu.taigikeyboard.engine.proto.TpsManualConvert.class,
           };
           java.lang.String info =
-              "\u0000\u0016\u0001\u0001\n3\u0016\u0000\u0000\u0000\n<\u0000\u000b<\u0000\f<\u0000" +
+              "\u0000\u0017\u0001\u0001\n4\u0017\u0000\u0000\u0000\n<\u0000\u000b<\u0000\f<\u0000" +
               "\u000e<\u0000\u0010<\u0000\u0012<\u0000\u0013<\u0000\u001f<\u0000 <\u0000\"<\u0000" +
               "(<\u0000)<\u0000*<\u0000+<\u0000,<\u0000-<\u0000.<\u0000/<\u00000<\u00001<\u0000" +
-              "2\u1009\u00003\u1009\u0001";
+              "2\u1009\u00003\u1009\u00014<\u0000";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

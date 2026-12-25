@@ -65,6 +65,8 @@ fun SettingsOverlayContent(
     refreshTrigger: Int,
     onDismiss: () -> Unit,
     onOpenApp: () -> Unit,
+    /** Candidate-bar height above the panel; offsets the theme surface so the slice stays continuous. */
+    topInsetPx: Float,
     showSplitKeyboard: Boolean = true,
     /** Navigation-bar inset the keyboard body pads by; the overlay covers that band too. */
     bottomInset: Dp = computeBottomInsetPadding(),
@@ -91,9 +93,11 @@ fun SettingsOverlayContent(
     var literalRomanCandidate by remember(refreshTrigger) { mutableStateOf(prefs.literalRomanCandidateEnabled) }
     var autoCap by remember(refreshTrigger) { mutableStateOf(prefs.autoCapitalizationEnabled) }
     var autoSpace by remember(refreshTrigger) { mutableStateOf(prefs.isAutoSpaceEnabled) }
+    var hanLoAutoSpace by remember(refreshTrigger) { mutableStateOf(prefs.isHanLoAutoSpaceEnabled) }
     var toolbarAutoCollapse by remember(refreshTrigger) { mutableStateOf(prefs.isToolbarAutoCollapse) }
     var isSplitKeyboardEnabled by remember(refreshTrigger) { mutableStateOf(prefs.isSplitKeyboardEnabled) }
     var isGlobeKeyEnabled by remember(refreshTrigger) { mutableStateOf(prefs.isGlobeKeyEnabled) }
+    var isSpaceFlickEnabled by remember(refreshTrigger) { mutableStateOf(prefs.isSpaceFlickEnabled) }
     var soundFeedback by remember(refreshTrigger) { mutableStateOf(prefs.isSoundFeedbackEnabled) }
     var vibrationFeedback by remember(refreshTrigger) { mutableStateOf(prefs.isVibrationFeedbackEnabled) }
     var doubleOO by remember(refreshTrigger) { mutableStateOf(prefs.enableDoubleTapOO) }
@@ -118,9 +122,6 @@ fun SettingsOverlayContent(
     // Unchecked track = the theme key fill (checked keeps the M3 accent, a fixed state color).
     // Divergence: iOS keeps the native Toggle — SwiftUI exposes no off-track color (ui-style-guide.md).
     val switchColors = appearance.keyFill?.let { SwitchDefaults.colors(uncheckedTrackColor = it) }
-
-    // Panel sits below the smartbar; offset the gradient by it so the slice stays continuous.
-    val topInsetPx = rememberSmartbarInsetPx()
 
     Column(
         modifier =
@@ -228,12 +229,28 @@ fun SettingsOverlayContent(
             fontFamily = fontFamily,
             switchColors = switchColors,
         )
+        // Auto-space cascade (auto-space-revamp-roadmap.md D4, D5): quick overlay
+        // shows Switches 1 & 2 only (Switch 3 stays in host Settings).
         SwitchRow(
             label = L10n.settingsAutoSpace,
             checked = autoSpace,
+            enabled = !prefs.isTpsLayout,
             onCheckedChange = {
                 autoSpace = it
                 prefs.isAutoSpaceEnabled = it
+                autoDismissIfNeeded()
+            },
+            labelColor = labelColor,
+            fontFamily = fontFamily,
+            switchColors = switchColors,
+        )
+        SwitchRow(
+            label = L10n.settingsHanLoAutoSpace,
+            checked = hanLoAutoSpace,
+            enabled = !prefs.isTpsLayout && autoSpace,
+            onCheckedChange = {
+                hanLoAutoSpace = it
+                prefs.isHanLoAutoSpaceEnabled = it
                 autoDismissIfNeeded()
             },
             labelColor = labelColor,
@@ -274,6 +291,18 @@ fun SettingsOverlayContent(
             onCheckedChange = {
                 isGlobeKeyEnabled = it
                 prefs.isGlobeKeyEnabled = it
+                autoDismissIfNeeded()
+            },
+            labelColor = labelColor,
+            fontFamily = fontFamily,
+            switchColors = switchColors,
+        )
+        SwitchRow(
+            label = L10n.settingsSpaceFlick,
+            checked = isSpaceFlickEnabled,
+            onCheckedChange = {
+                isSpaceFlickEnabled = it
+                prefs.isSpaceFlickEnabled = it
                 autoDismissIfNeeded()
             },
             labelColor = labelColor,

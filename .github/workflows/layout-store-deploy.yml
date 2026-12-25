@@ -1,0 +1,33 @@
+name: Layout store deploy
+
+# A merged community layout record → rebuild taigikeyboard.tw, whose build reads
+# docs/community-layouts/ from this repository's main (docs/architecture/custom-layouts-roadmap.md
+# § Layout store). The site repository has no trigger of its own for a change here.
+#
+# The deploy takes no input and always builds both repositories' main. This run only starts it: a
+# failed site build shows in the site repository. The edge cache then keeps the old page for up to
+# 10 minutes.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'docs/community-layouts/*.md'
+      - '!docs/community-layouts/README.md'
+  # By hand: check the token, or redeploy the site.
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  deploy:
+    name: deploy taigikeyboard.tw
+    if: github.repository == 'taigikeyboard/taigikeyboard' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    # Holds WEB_DEPLOY_TOKEN; deploys from main only.
+    environment: web-deploy
+    steps:
+      - name: Start the deploy in taigikeyboard/taigikeyboard.github.io
+        run: gh workflow run jekyll.yml --repo taigikeyboard/taigikeyboard.github.io --ref main
+        env:
+          GH_TOKEN: ${{ secrets.WEB_DEPLOY_TOKEN }}

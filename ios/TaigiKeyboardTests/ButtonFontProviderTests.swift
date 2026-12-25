@@ -23,6 +23,7 @@ final class ButtonFontProviderTests: XCTestCase {
             candidateTextSizeScale: 1,
             keyBorderWidth: 0,
             keyShadowIntensity: nil,
+            goodTaigiWheelStyle: .circle,
         )
     }
 

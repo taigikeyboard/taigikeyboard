@@ -66,6 +66,10 @@ final class ThemePreviewEnvironment: KeyboardEnvironment {
         base.keyboardLayoutType
     }
 
+    var isGoodTaigiGridOn: Bool {
+        base.isGoodTaigiGridOn
+    }
+
     var activeCustomLayout: CustomLayout? {
         base.activeCustomLayout
     }
@@ -89,6 +93,7 @@ final class ThemePreviewEnvironment: KeyboardEnvironment {
             candidateTextSizeScale: CGFloat(appearance.candidateTextSizeScale),
             keyBorderWidth: CGFloat(appearance.keyBorderWidth),
             keyShadowIntensity: appliesThemeShadow ? CGFloat(appearance.keyShadowIntensity) : nil,
+            goodTaigiWheelStyle: appearance.goodTaigiWheelStyle,
         )
     }
 }

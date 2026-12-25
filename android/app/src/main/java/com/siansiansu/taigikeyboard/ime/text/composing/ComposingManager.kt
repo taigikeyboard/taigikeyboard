@@ -7,12 +7,13 @@
 
 package com.siansiansu.taigikeyboard.ime.text.composing
 
-import android.view.inputmethod.ExtractedTextRequest
 import android.view.inputmethod.InputConnection
 import com.siansiansu.taigikeyboard.engine.ComposingTransition
 import com.siansiansu.taigikeyboard.engine.ContinuousCandidate
 import com.siansiansu.taigikeyboard.engine.ContinuousCommitOutcome
 import com.siansiansu.taigikeyboard.engine.ContinuousPick
+import com.siansiansu.taigikeyboard.engine.HostCursorContext
+import com.siansiansu.taigikeyboard.engine.IdleAutoSpaceResolution
 import com.siansiansu.taigikeyboard.engine.NextWordDecideResult
 import com.siansiansu.taigikeyboard.engine.PredictionCommit
 import com.siansiansu.taigikeyboard.engine.PredictionPick
@@ -24,9 +25,12 @@ import com.siansiansu.taigikeyboard.engine.composingCommitPrediction
 import com.siansiansu.taigikeyboard.engine.composingCommitPreeditThenInsertExternal
 import com.siansiansu.taigikeyboard.engine.composingCommitRaw
 import com.siansiansu.taigikeyboard.engine.composingDeleteBackward
+import com.siansiansu.taigikeyboard.engine.composingDisarmAutoSpace
 import com.siansiansu.taigikeyboard.engine.composingFetchAtPos
 import com.siansiansu.taigikeyboard.engine.composingMoveCaret
+import com.siansiansu.taigikeyboard.engine.composingRecordExternalCommit
 import com.siansiansu.taigikeyboard.engine.composingReset
+import com.siansiansu.taigikeyboard.engine.composingResolveIdleKey
 import com.siansiansu.taigikeyboard.engine.composingStart
 import com.siansiansu.taigikeyboard.engine.composingTpsCycle
 import com.siansiansu.taigikeyboard.engine.composingTpsKey
@@ -78,10 +82,24 @@ class ComposingManager(
     // can commit, nail or reset, so the engine applies the composition's next-word handshake in
     // the same call and answers `NextWordDecided`. `null` (tests), the engine drops the handshake.
     private val nextWordContext: () -> NextWordContext? = { null },
-    private val shouldSwallowPrecedingSpace: () -> Boolean = { false },
+    private val isCompositionCaretArmed: () -> Boolean = { false },
     private val onCompositionEnded: () -> Unit = {},
     private val logger: LoggerBackend = NullLoggerBackend,
 ) {
+    /** Exact UTF-16 length and swallow flag written by the most recent commit effect (for caret-anchor math). */
+    @Volatile
+    var lastCommitWrittenLength: Int = 0
+        private set
+
+    @Volatile
+    var lastCommitSwallowedSpace: Boolean = false
+        private set
+
+    /** UTF-16 caret offset inside the active preedit (`displayText`). */
+    @Volatile
+    var composingCaretUtf16: Int = 0
+        private set
+
     // Engine-mirror state: 3 MutableStateFlow, public read-only StateFlow surface; sync getters read `.value`.
     // CROSS-PLATFORM PAIR — mirrors iOS `ComposingManager.swift` @Observable mirror.
     private val _rawInput = MutableStateFlow("")
@@ -148,6 +166,7 @@ class ComposingManager(
         _rawInput.value = ""
         _displayText.value = ""
         _isComposing.value = false
+        composingCaretUtf16 = 0
         onCompositionEnded()
         sharedGeneration.incrementAndGet()
     }
@@ -309,37 +328,52 @@ class ComposingManager(
     fun commitComposition(ic: InputConnection): ContinuousCommitOutcome {
         logger.tdebug(TAG) { "[COMPOSE] fn=commitComposition" }
         if (!_isComposing.value) return ContinuousCommitOutcome.Ignored
-        // Model B (§10.3 + v3.5.8 Phase 9 Finding 2): finalize the WHOLE
-        // current composition via CommitRaw — under Continuous the engine
-        // commits `Σ nailed.display_text + derived(pending)` (the whole
-        // composition) and applies its terminal next-word handshake, building the string
-        // from engine state so there is no prefix duplication. An empty
-        // composition makes `CommitRaw` a no-op.
+        val hostCursor = probeHostCursorContext(ic, _displayText.value, isCompositionCaretArmed(), composingCaretUtf16)
         val result = RustEngineBridge.composingCommitRaw(
             settingsProvider.current,
             currentGeneration,
             nextWordContext(),
+            hostCursor = hostCursor,
         )
-        val swallows = (result.outcome as? ContinuousCommitOutcome.Finalized)?.swallowsPrecedingAutoSpace == true
-        applyAsSelfCommit(result.transition, ic, swallowPrecedingAutoSpace = swallows)
+        val finalized = result.outcome as? ContinuousCommitOutcome.Finalized
+        applyAsSelfCommit(
+            result.transition,
+            ic,
+            swallowPrecedingAutoSpace = finalized?.swallowsPrecedingAutoSpace == true,
+            prependLeadingSpace = finalized?.prependsLeadingSpace == true,
+        )
         return result.outcome
     }
 
     fun commitPreeditThenInsertExternal(
         text: String,
         ic: InputConnection,
-    ) {
+        hostCursor: HostCursorContext? = null,
+    ): ContinuousCommitOutcome {
         logger.tdebug(TAG) { "[COMPOSE] fn=commitPreeditThenInsertExternal len=${text.length}" }
         val settings = settingsProvider.current
-        applyAsSelfCommit(
-            RustEngineBridge.composingCommitPreeditThenInsertExternal(
-                text,
-                settings,
-                currentGeneration,
-                nextWordContext(),
-            ),
-            ic,
+        val resolvedHostCursor =
+            hostCursor
+                ?: if (_isComposing.value) {
+                    probeHostCursorContext(ic, _displayText.value, isCompositionCaretArmed(), composingCaretUtf16)
+                } else {
+                    null
+                }
+        val result = RustEngineBridge.composingCommitPreeditThenInsertExternal(
+            text,
+            settings,
+            currentGeneration,
+            nextWordContext(),
+            hostCursor = resolvedHostCursor,
         )
+        val finalized = result.outcome as? ContinuousCommitOutcome.Finalized
+        applyAsSelfCommit(
+            result.transition,
+            ic,
+            swallowPrecedingAutoSpace = finalized?.swallowsPrecedingAutoSpace == true,
+            prependLeadingSpace = finalized?.prependsLeadingSpace == true,
+        )
+        return result.outcome
     }
 
     fun reset(ic: InputConnection) {
@@ -379,7 +413,9 @@ class ComposingManager(
      * keystroke, and mirrors nothing — `FetchAtPos` is read-only in the
      * engine (no effects, no state change), so there is no transition to
      * apply; the coordinator validates [stateToken] before publishing. Same
-     * observable behaviour, different threading model.
+     * observable behaviour, different threading model. A GoodTaigi key that picks by
+     * position finishes an outstanding fetch on Main
+     * (`CandidateUpdateCoordinator.settleTaigiCandidates`).
      *
      * Thread-agnostic: touches only `StateFlow` / atomic state, the volatile
      * prefs cache behind [settingsProvider], and the JNI bridge (the engine
@@ -421,16 +457,23 @@ class ComposingManager(
         logger.tdebug(TAG) {
             "[COMPOSE] fn=commitContinuous script=${pick.script} canonicalLen=${pick.canonicalText.length} consumedBytes=${pick.consumedBytes} syllCount=${pick.syllableCount}"
         }
+        val hostCursor = probeHostCursorContext(ic, _displayText.value, isCompositionCaretArmed(), composingCaretUtf16)
         val result = RustEngineBridge.composingCommitContinuous(
             pick = pick,
             settings = settingsProvider.current,
             generation = currentGeneration,
             nextWordContext = nextWordContext(),
+            hostCursor = hostCursor,
         )
-        val swallows = (result.outcome as? ContinuousCommitOutcome.Finalized)?.swallowsPrecedingAutoSpace == true
+        val finalized = result.outcome as? ContinuousCommitOutcome.Finalized
         selfCommitInProgress = true
         try {
-            applyTransition(result.transition, ic, swallowPrecedingAutoSpace = swallows)
+            applyTransition(
+                result.transition,
+                ic,
+                swallowPrecedingAutoSpace = finalized?.swallowsPrecedingAutoSpace == true,
+                prependLeadingSpace = finalized?.prependsLeadingSpace == true,
+            )
         } finally {
             selfCommitInProgress = false
         }
@@ -442,10 +485,41 @@ class ComposingManager(
      * tap writes into the document and counts the usage itself; the
      * composition is left as it is. `null` → write nothing.
      */
-    fun commitPrediction(pick: PredictionPick): PredictionCommit? {
+    fun commitPrediction(
+        pick: PredictionPick,
+        hostCursor: HostCursorContext? = null,
+    ): PredictionCommit? {
         logger.tdebug(TAG) { "[COMPOSE] fn=commitPrediction script=${pick.script} romanLen=${pick.roman.length}" }
         return RustEngineBridge.composingCommitPrediction(
             pick = pick,
+            settings = settingsProvider.current,
+            generation = currentGeneration,
+            hostCursor = hostCursor,
+        )
+    }
+
+    fun resolveIdleKey(
+        text: String,
+        isBareSpace: Boolean,
+        isExternalText: Boolean,
+        hostCursor: HostCursorContext?,
+    ): IdleAutoSpaceResolution =
+        RustEngineBridge.composingResolveIdleKey(
+            text = text,
+            isBareSpace = isBareSpace,
+            isExternalText = isExternalText,
+            settings = settingsProvider.current,
+            generation = currentGeneration,
+            hostCursor = hostCursor,
+        )
+
+    fun disarmAutoSpace() {
+        RustEngineBridge.composingDisarmAutoSpace(currentGeneration)
+    }
+
+    fun recordExternalCommit(text: String) {
+        RustEngineBridge.composingRecordExternalCommit(
+            text = text,
             settings = settingsProvider.current,
             generation = currentGeneration,
         )
@@ -497,7 +571,7 @@ class ComposingManager(
      * branch ([displayText] is what the last `UpdatePreedit` wrote;
      * `_displayText` is assigned before the effects run, so a host callback
      * re-entering from inside `setComposingText` already compares against
-     * the new text). Preedit found right before a collapsed cursor → keep
+     * the new text). Preedit found around a collapsed cursor, at its own caret → keep
      * state (no generation bump; an in-flight fetch still publishes) and
      * re-assert the composing span over it — the FlorisBoard
      * `setComposingRegion` shape — so a host that really dropped the span
@@ -505,13 +579,13 @@ class ComposingManager(
      * key. Anything else — mismatch, selection, `null` (dead connection or
      * an editor without extraction) — is the pre-existing
      * [onExternalComposingRegionCleared].
-     * Remaining heuristic: a cursor at the end of identical text elsewhere
+     * Remaining heuristic: a cursor at the same place in identical text elsewhere
      * is kept too (`behavioral-invariants.md` §13).
      */
     fun reconcileWithHost(ic: InputConnection?) {
         if (selfCommitInProgress || !_isComposing.value) return
         val expected = _displayText.value
-        val region = if (expected.isEmpty()) null else hostPreeditRegion(ic, expected)
+        val region = if (expected.isEmpty()) null else hostPreeditRegion(ic, expected, composingCaretUtf16)
         if (region == null) {
             logger.tdebug(TAG) { "[COMPOSE] fn=reconcileWithHost cleared expectedLen=${expected.length}" }
             onExternalComposingRegionCleared()
@@ -521,36 +595,22 @@ class ComposingManager(
         ic?.setComposingRegion(region.first, region.second)
     }
 
-    /**
-     * Absolute `[start, end)` of [expected] when it sits right before the
-     * host's collapsed cursor, from one [InputConnection.getExtractedText]
-     * snapshot; `null` when the read fails, the selection is not collapsed,
-     * or the text before the cursor differs.
-     */
-    private fun hostPreeditRegion(
-        ic: InputConnection?,
-        expected: String,
-    ): Pair<Int, Int>? {
-        val extracted = ic?.getExtractedText(ExtractedTextRequest(), 0) ?: return null
-        val text = extracted.text ?: return null
-        if (extracted.selectionStart != extracted.selectionEnd) return null
-        val localEnd = extracted.selectionEnd
-        val localStart = localEnd - expected.length
-        if (localStart < 0 || localEnd > text.length) return null
-        if (text.subSequence(localStart, localEnd).toString() != expected) return null
-        return (extracted.startOffset + localStart) to (extracted.startOffset + localEnd)
-    }
-
     // endregion
 
     private fun applyAsSelfCommit(
         transition: ComposingTransition,
         ic: InputConnection,
         swallowPrecedingAutoSpace: Boolean = false,
+        prependLeadingSpace: Boolean = false,
     ) {
         selfCommitInProgress = true
         try {
-            applyTransition(transition, ic, swallowPrecedingAutoSpace = swallowPrecedingAutoSpace)
+            applyTransition(
+                transition,
+                ic,
+                swallowPrecedingAutoSpace = swallowPrecedingAutoSpace,
+                prependLeadingSpace = prependLeadingSpace,
+            )
         } finally {
             selfCommitInProgress = false
         }
@@ -562,21 +622,17 @@ class ComposingManager(
         transition: ComposingTransition,
         ic: InputConnection,
         swallowPrecedingAutoSpace: Boolean = false,
+        prependLeadingSpace: Boolean = false,
     ) {
-        // Snapshot preedit text and swallow readiness BEFORE mutating mirror state:
-        // CommitTextReplacingPreedit clears `_displayText`, whereas DefaultComposingDelegate
-        // needs the active preedit text to verify `" $previousDisplayText"` before clearing it.
+        // Snapshot preedit text and caret BEFORE mutating mirror state: DefaultComposingDelegate
+        // needs the active preedit prefix to verify `" $markedPrefix"` before clearing it.
         val previousDisplayText = _displayText.value
-        val shouldSwallow = swallowPrecedingAutoSpace && shouldSwallowPrecedingSpace()
+        val previousCaretUtf16 = composingCaretUtf16
+        lastCommitWrittenLength = 0
+        lastCommitSwallowedSpace = false
 
         // Write order: raw → display → isComposing
         // (mirrors iOS @Observable apply() — see CROSS-PLATFORM PAIR note above).
-        // Per-field StateFlows emit ONLY when the assigned value differs from
-        // the current `.value` (MutableStateFlow compares + skips), so any
-        // observer wired up later sees at most one emission per changed field
-        // per transition — never a redundant Idle→Idle flash.
-        // `selfCommitInProgress` stays a plain @Volatile (synchronous
-        // suppression flag, never observed by UI).
         _rawInput.value = transition.rawInput
         _displayText.value = transition.displayText
         _isComposing.value = transition.isComposing
@@ -586,17 +642,24 @@ class ComposingManager(
             }
             when (effect) {
                 is ComposingTransition.Effect.NextWordDecided -> {
-                    // The next-word decision runs on NextWordController through a
-                    // sibling router, not the InputConnection-bound delegate.
                     nextWordRouter(effect.result)
                 }
 
                 is ComposingTransition.Effect.CommitTextReplacingPreedit -> {
-                    if (shouldSwallow) {
-                        delegate.commitSwallowingPrecedingSpace(effect.text, previousDisplayText, ic)
+                    val textToCommit = if (prependLeadingSpace) " ${effect.text}" else effect.text
+                    lastCommitWrittenLength = textToCommit.length
+                    lastCommitSwallowedSpace = swallowPrecedingAutoSpace
+                    if (swallowPrecedingAutoSpace) {
+                        delegate.commitSwallowingPrecedingSpace(textToCommit, previousDisplayText, ic, previousCaretUtf16)
                     } else {
-                        delegate.execute(effect, ic)
+                        delegate.execute(ComposingTransition.Effect.CommitTextReplacingPreedit(textToCommit), ic)
                     }
+                }
+
+                is ComposingTransition.Effect.UpdatePreedit -> {
+                    // Where the write itself leaves the cursor, for a host callback from inside it.
+                    composingCaretUtf16 = effect.display.length
+                    composingCaretUtf16 = delegate.updatePreedit(effect, ic, previousDisplayText, previousCaretUtf16).coerceIn(0, effect.display.length)
                 }
 
                 else -> {
@@ -605,6 +668,7 @@ class ComposingManager(
             }
         }
         if (!transition.isComposing) {
+            composingCaretUtf16 = 0
             onCompositionEnded()
         }
     }

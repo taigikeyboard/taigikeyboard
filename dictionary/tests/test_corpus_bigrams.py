@@ -18,6 +18,7 @@ import tempfile
 import unittest
 from collections import Counter
 from pathlib import Path
+from unittest import mock
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(BASE_DIR))
@@ -45,7 +46,9 @@ TL_BY_WORD = {
     ("我", "gua2"): "guá",
     ("好", "ho2"): "hó",
 }
-LEXICON = cb.Lexicon(tl_by_word=TL_BY_WORD, hanji_by_romanized_reading={"ti7": "佇"})
+LEXICON = cb.Lexicon(
+    tl_by_word=TL_BY_WORD, frequency_by_word=dict.fromkeys(TL_BY_WORD, 1.0), hanji_by_romanized_reading={"ti7": "佇"}
+)
 NEWS, REPORT, NEWSPAPER, GUIDE = ("新聞", "sin1bun5"), ("報導", "po3to7"), ("新聞報", "sin1bun5po3"), ("導", "to7")
 
 
@@ -215,6 +218,116 @@ class CountSourceTests(unittest.TestCase):
         self.assertEqual(MODEL.counts, frozen)
 
 
+class UnalignedSourcesTests(unittest.TestCase):
+    @staticmethod
+    def _doc(day: str, text: str) -> dict:
+        return {"text": text, "metadata": {"publication_date": day}}
+
+    def test_clauses_stop_at_the_cutoff_and_drop_repeats(self):
+        docs = [
+            self._doc("2026-06-30", "新聞報導，我好。新聞報導"),
+            self._doc(cb.HANJI_CUTOFF, "我好人"),
+            self._doc("", "歹人"),
+        ]
+        with mock.patch.object(cb, "_jsonl", lambda name: iter(docs)):
+            self.assertEqual(list(cb.hanji_clauses("t")()), ["新聞報導", "我好"])
+            self.assertEqual(list(cb.hanji_clauses("t", repeatable=4)()), ["新聞報導", "我好", "新聞報導"])
+            self.assertEqual(list(cb.hanji_clauses("t", boilerplate=("新聞",))()), ["報導", "我好"])
+
+    def test_hanji_text_is_split_by_the_romanized_counts(self):
+        counts = cb.Counts()
+        bad_man = ("歹人", "phainn2lang5")
+        counts.unigrams[bad_man]["s"] = 5
+        with mock.patch.dict(cb.UNALIGNED_SOURCES, {"news": lambda: iter(["我歹人龘好"])}, clear=True):
+            cb.add_unaligned_sources(cb.UNALIGNED_SOURCES, LEXICON, counts)
+        self.assertEqual({pair: dict(c) for pair, c in counts.bigrams.items()}, {(("我", "gua2"), bad_man): {"news": 1}})
+        self.assertEqual(counts.unigrams[bad_man], {"s": 5, "news": 1})
+        self.assertEqual(counts.stats["news"], {"clauses": 1, "tok:in-vocab": 3, "tok:oov": 1})
+
+    def test_han_lo_clauses_mix_scripts_and_end_at_punctuation_and_numbers(self):
+        # A space or a hyphen joins, a tone digit belongs to its syllable.
+        self.assertEqual(
+            list(cb.split_han_lo_clauses("Góa ti7新聞 pò-tō，好\n人2026年")),
+            [["Góa", "ti7", "新", "聞", "pò", "tō"], ["好"], ["人"], ["年"]],
+        )
+
+    def test_the_particle_a_ends_a_clause_and_the_prefix_does_not(self):
+        self.assertEqual(list(cb.split_han_lo_clauses("好--a我好 a。人a")), [["好"], ["我", "好"], ["人"]])
+        self.assertEqual(list(cb.split_han_lo_clauses("a-bú tī")), [["a", "bú", "tī"]])
+
+    def test_held_out_articles_are_left_out_wherever_they_were_printed(self):
+        def doc(name: str, text: str, *tags: str) -> dict:
+            return {"id": name, "text": text, "metadata": {"tags": list(tags)}}
+
+        docs = {
+            "a": [doc("a:1", "我tī新聞報導，我好"), doc("a:2", "好人。好人。好人。好人。好")],
+            "b": [doc("b:1", "我ti7新聞報導，我好", "HL"), doc("b:2", "歹人")],
+        }
+        with tempfile.TemporaryDirectory() as d:
+            held_out = Path(d) / "held_out.txt"
+            held_out.write_text("a:1\n", encoding="utf-8")
+            with (
+                mock.patch.object(cb, "HELD_OUT_ARTICLES", held_out),
+                mock.patch.object(cb, "_jsonl", lambda name: iter(docs[name])),
+            ):
+                self.assertEqual(list(cb.han_lo_clauses("a")()), [("好", "人")] * cb.SENTENCE_CAP)
+                self.assertEqual(list(cb.han_lo_clauses("b", tag="HL")()), [("我", "好")])
+
+    def test_a_held_out_id_the_corpus_lost_fails_loud(self):
+        with tempfile.TemporaryDirectory() as d:
+            held_out = Path(d) / "held_out.txt"
+            held_out.write_text("a:9\n", encoding="utf-8")
+            with (
+                mock.patch.object(cb, "HELD_OUT_ARTICLES", held_out),
+                mock.patch.object(cb, "_jsonl", lambda name: iter([])),
+                self.assertRaisesRegex(ValueError, "not in the corpus: .*a:9"),
+            ):
+                list(cb.han_lo_clauses("a")())
+
+    def test_han_lo_text_is_read_by_its_own_romanization(self):
+        counts = cb.Counts()
+        counts.unigrams[NEWS]["s"] = 5
+        clause = ["我", "ti7", "新", "bun5", "po3", "導", "Hello"]
+        with mock.patch.dict(cb.UNALIGNED_SOURCES, {"magazine": lambda: iter([clause])}, clear=True):
+            cb.add_unaligned_sources(cb.UNALIGNED_SOURCES, LEXICON, counts)
+        self.assertEqual(set(counts.bigrams), {(("我", "gua2"), ("佇", "ti7")), (("佇", "ti7"), NEWS), (NEWS, REPORT)})
+        self.assertEqual(counts.stats["magazine"], {"clauses": 1, "tok:in-vocab": 4, "tok:oov": 1})
+
+    def test_the_classifier_is_counted_in_its_recommended_spelling(self):
+        words = {("彼个", "hit4e5"), ("彼個", "hit4e5"), ("個", "ko3"), ("逐個", "tak8e5")}
+        self.assertEqual(cb.recommended_classifier(("彼個", "hit4e5"), words), ("彼个", "hit4e5"))
+        for kept in [("個", "ko3"), ("逐個", "tak8e5"), ("彼个", "hit4e5")]:
+            self.assertEqual(cb.recommended_classifier(kept, words), kept)
+
+    def test_a_source_without_a_clause_fails_loud(self):
+        counts = cb.Counts()
+        counts.unigrams[NEWS]["s"] = 5
+        with (
+            mock.patch.dict(cb.UNALIGNED_SOURCES, {"empty": lambda: iter([])}, clear=True),
+            self.assertRaisesRegex(ValueError, "empty: no clause"),
+        ):
+            cb.add_unaligned_sources(cb.UNALIGNED_SOURCES, LEXICON, counts)
+
+    def test_syllables_in_either_romanization_get_one_key(self):
+        keys = cb.syllable_keys({"tsit", "chit", "góa", "guá", "chiaN2", "e5", "siuN", "〇", "ホ"})
+        self.assertEqual(
+            keys,
+            {"tsit": "tsit4", "chit": "tsit4", "góa": "gua2", "guá": "gua2", "chiaN2": "tsiann2", "e5": "e5", "siuN": "siunn1"},
+        )
+
+    def test_mandarin_pairs_fill_their_own_column(self):
+        with tempfile.TemporaryDirectory() as d:
+            pairs = Path(d) / "pairs.tsv"
+            pairs.write_text("prev\tnext\tcount\n新聞\t報導\t3\n", encoding="utf-8")
+            counts = cb.Counts()
+            cb.add_mandarin_pairs(LEXICON, counts, pairs)
+            self.assertEqual(counts.bigrams, {(NEWS, REPORT): {"mandarin": 3}})
+            self.assertEqual(counts.unigrams, {NEWS: {"mandarin": 3}, REPORT: {"mandarin": 3}})
+            pairs.write_text("prev\tnext\tcount\n新聞\t無詞\t3\n", encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "not dictionary words"):
+                cb.add_mandarin_pairs(LEXICON, counts, pairs)
+
+
 class TiebreakModelTests(unittest.TestCase):
     def test_held_out_source_left_out_and_counts_copied(self):
         pass_one = cb.Counts()
@@ -232,20 +345,20 @@ class OutputTests(unittest.TestCase):
         counts = cb.Counts()
         a, b, c = ("我", "gua2"), ("好", "ho2"), ("人", "lang5")
         counts.bigrams[(a, b)].update({"s1": 2, "s2": 1})
-        counts.bigrams[(a, c)]["s1"] = 1  # below MIN_PAIR_COUNT → dropped
+        counts.bigrams[(a, c)]["s1"] = 1  # a pair seen once is kept: N(我) counts it
         counts.bigrams[(b, a)]["s2"] = 3
         counts.unigrams[a]["s1"] = 3
         counts.unigrams[b]["s2"] = 1
         return counts
 
-    def test_rows_sorted_min_count_and_per_source_columns(self):
+    def test_rows_sorted_with_per_source_columns(self):
         with tempfile.TemporaryDirectory() as d:
             bigrams, unigrams = Path(d) / "b.tsv", Path(d) / "u.tsv"
             written = cb.write_outputs(self._counts(), LEXICON, bigrams, unigrams, source_names=["s2", "s1"])
-            self.assertEqual(written, (2, 2))
+            self.assertEqual(written, (3, 2))
             self.assertEqual(
                 bigrams.read_text(encoding="utf-8"),
-                "prev_hanji\tprev_tl\tnext_hanji\tnext_tl\tcount\ts1\ts2\n好\thó\t我\tguá\t3\t0\t3\n我\tguá\t好\thó\t3\t2\t1\n",
+                "prev_hanji\tprev_tl\tnext_hanji\tnext_tl\tcount\ts1\ts2\n好\thó\t我\tguá\t3\t0\t3\n我\tguá\t好\thó\t3\t2\t1\n我\tguá\t人\tlâng\t1\t1\t0\n",
             )
             self.assertEqual(
                 unigrams.read_text(encoding="utf-8"),
@@ -256,7 +369,7 @@ class OutputTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             digests = set()
             for _ in range(2):
-                bigrams, unigrams = Path(d) / "b.tsv", Path(d) / "u.tsv"
+                bigrams, unigrams = Path(d) / "b.tsv.gz", Path(d) / "u.tsv"
                 cb.write_outputs(self._counts(), LEXICON, bigrams, unigrams, source_names=["s1", "s2"])
                 digests.add(hashlib.sha256(bigrams.read_bytes() + unigrams.read_bytes()).hexdigest())
             self.assertEqual(len(digests), 1)

@@ -60,9 +60,10 @@ class GoodTaigiKeyLabelsEngineTest {
         val placed =
             GoodTaigiKeyLabels.place(labels, size) { slot, fontSize ->
                 paint.textSize = fontSize
-                labels[slot].lines().maxOf(paint::measureText)
+                labels[slot].lines().maxOf { line -> paint.withFontFor(line) { measureText(line) } }
             }
         assertEquals(context, labels.count { it.isNotEmpty() }, placed.size)
+        placed.forEach { assertTrue("$context: ${labels[it.slot]} has no width", it.frame.width > 0) }
         placed.forEachIndexed { index, item ->
             val frame = item.frame.inflate(-0.01f)
             val isInside = frame.left >= 0 && frame.top >= 0 && frame.right <= size.width && frame.bottom <= size.height

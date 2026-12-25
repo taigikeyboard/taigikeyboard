@@ -183,6 +183,8 @@
     <string name="i18n_keyboard_splitKeyboard">分開</string>
     <string name="i18n_layout_gridDigits">數字齒</string>
     <string name="i18n_layout_gridWheel">提示箍仔</string>
+    <string name="i18n_layout_gridTrail">顯示指頭仔痕</string>
+    <string name="i18n_layout_gridPages">英文數字齒盤用掰的</string>
     <string name="i18n_layout_gridOpen">1 2 3 5 7 調</string>
     <string name="i18n_layout_gridStopped">4 8 調 (-p -t -k -h)</string>
     <string name="i18n_layout_gridRing">緊箍仔</string>
@@ -246,11 +248,17 @@
     <string name="i18n_settings_autoCapitalization">自動大本字</string>
     <string name="i18n_settings_autoSpace">羅馬字自動空白</string>
     <string name="i18n_settings_autoSpaceHelp">拍開「羅馬字自動空白」，送出羅馬字了後會自動加空格。</string>
+    <string name="i18n_settings_hanLoAutoSpace">漢羅自動空白</string>
+    <string name="i18n_settings_hanLoAutoSpaceInfo">漢字佮羅馬字之間自動加空格，像我 guá、啥 mih。</string>
+    <string name="i18n_settings_hanLoInWordHyphen">漢羅詞中連字符</string>
+    <string name="i18n_settings_hanLoInWordHyphenInfo">詞內的漢羅交界照音節分隔連接，像啥-mih。</string>
     <string name="i18n_settings_keyboardSectionTitle">齒盤設定</string>
     <string name="i18n_settings_toolbarAutoCollapse">選字後自動收合工具列</string>
     <string name="i18n_settings_toolbarAutoCollapseInfo">予齒盤面頂空間較大。</string>
     <string name="i18n_settings_globeKey">齒盤切換揤鈕</string>
     <string name="i18n_settings_globeKeyInfo">佇齒盤面頂加 1 粒地球揤鈕，揤著會使切換去其他齒盤。</string>
+    <string name="i18n_settings_spaceFlick">空白揤鈕滑咧切換英文／台語</string>
+    <string name="i18n_settings_spaceFlickInfoAndroid">佇空白揤鈕頂面向倒爿抑是正爿滑一下，就會佇英文佮頂一擺用的台語齒盤中間切換。揤一下仝款是空白，揤牢咧改做徙游標，毋是切換齒盤。欲切換去其他齒盤，請用地球揤鈕抑是系統的齒盤切換揤鈕。</string>
     <string name="i18n_settings_splitKeyboard">分開齒盤</string>
     <string name="i18n_settings_splitKeyboardInfo">大螢幕展開的時，會共齒盤分開做兩爿。</string>
     <string name="i18n_settings_feedbackSectionTitle">拍字反應</string>
@@ -317,6 +325,9 @@
     <string name="i18n_theme_colorCandidateText">候選詞文字</string>
     <string name="i18n_theme_colorCandidateHighlight">候選詞框色水</string>
     <string name="i18n_theme_colorGoodTaigiHighlight">滑台語選字色水</string>
+    <string name="i18n_theme_wheelCircle">圓形</string>
+    <string name="i18n_theme_wheelSector">扇形</string>
+    <string name="i18n_theme_wheelBeads">圓粒</string>
     <string name="i18n_theme_keyHeight">齒盤懸度</string>
     <string name="i18n_theme_keyFontSize">揤鈕字大細</string>
     <string name="i18n_theme_candidateTextSize">候選詞大細</string>
@@ -344,6 +355,6 @@
     <string name="i18n_web_kautianMirror">教典備援網站</string>
     <string name="i18n_web_kautianSearchExtension">教典鬥搜揣</string>
     <string name="i18n_web_communityDictionary">台語群眾辭典</string>
-    <string name="i18n_web_layoutShare">分享你的齒盤</string>
+    <string name="i18n_web_layoutShare">分享你做 ê 齒盤</string>
     <string name="i18n_web_translateProject">台語齒盤翻譯校對計畫</string>
 </resources>

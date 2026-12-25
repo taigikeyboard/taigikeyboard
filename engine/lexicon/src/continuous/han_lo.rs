@@ -45,7 +45,7 @@ pub const ROMAN_TWIN_COST_PENALTY: u16 = 1000;
 /// Hanji homophone, in walker milli-nats.
 pub const LKK_ROMAN_COST_BONUS: u16 = 1;
 
-fn has_hanji(candidate: &RawCandidate) -> bool {
+pub(super) fn has_hanji(candidate: &RawCandidate) -> bool {
     candidate
         .hanji
         .as_deref()

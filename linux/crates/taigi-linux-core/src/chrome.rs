@@ -4,6 +4,7 @@
 //! `taigi_desktop_core::session::perform_global`; the shell replays the
 //! returned [`Emit`]s.
 
+use crate::mini_keyboard;
 use crate::runtime::Runtime;
 use crate::session::{self, EngineState};
 use taigi_desktop_core::composing::ContextToken;
@@ -96,7 +97,9 @@ pub fn activate_menu(
         }
     };
     let mut emits = perform_global(runtime, token, state, action);
-    session::run_launches(&mut emits);
+    session::run_launches(runtime, token, &mut emits);
+    // A row may have switched the mode the caps are drawn for.
+    mini_keyboard::sync(runtime, token);
     emits
 }
 
@@ -342,12 +345,10 @@ mod tests {
     }
 
     #[test]
-    fn the_tps_key_panel_row_does_nothing_outside_tps() {
-        // `ShowTpsKeyboard` is inert under TL / POJ (`is_inert_under`): no
-        // emit, no settings write — and no settings app spawned.
+    fn the_mini_keyboard_row_stores_the_wish_under_any_mode() {
+        // trace: the default mode is TL; nothing is left for a shell to replay.
         let (_directory, runtime) = runtime();
         let mut engine = EngineState::default();
-        let revision = runtime.settings.current().revision;
         let emits = activate_menu(
             &runtime,
             ContextToken(1),
@@ -355,7 +356,7 @@ mod tests {
             ShortcutAction::ShowTpsKeyboard.raw(),
         );
         assert!(emits.is_empty());
-        assert_eq!(runtime.settings.current().revision, revision);
+        assert!(runtime.settings.current().bool(&keys::TPS_KEYBOARD_SHOWN));
     }
 
     #[test]
@@ -426,6 +427,7 @@ mod tests {
         // password field = unhandled, no emits (Windows `run_key` ToHost).
         // Ctrl+Alt+/ still brings the Telex guide up there.
         const LETTER_A: u32 = 0x61;
+        let _turn = crate::runtime::composing_turn();
         let (_directory, runtime) = runtime();
         let mut engine = EngineState::default();
         let key = |engine: &mut EngineState, keysym: u32| {
@@ -460,6 +462,7 @@ mod tests {
 
         let mut control = EngineState::default();
         assert!(key(&mut control, LETTER_A).handled);
+        session::end_session(&runtime, ContextToken(1), &mut control);
         let mut picker_control = EngineState::default();
         perform_global(
             &runtime,

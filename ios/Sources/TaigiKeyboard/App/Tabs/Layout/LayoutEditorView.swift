@@ -471,7 +471,7 @@ struct LayoutEditorView: View {
         let layout = settings.keyboardLayoutType
         return CustomLayout(
             base: layout == .tps ? .phahTaigi : layout,
-            script: LayoutScript(inputMode: settings.romanizationInputMode),
+            script: settings.romanizationScript,
         )
     }
 }

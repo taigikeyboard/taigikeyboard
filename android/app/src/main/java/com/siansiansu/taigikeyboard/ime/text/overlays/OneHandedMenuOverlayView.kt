@@ -31,11 +31,12 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.ViewCompositionStrategy
-import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.siansiansu.taigikeyboard.R
 import com.siansiansu.taigikeyboard.i18n.DisplayLanguage
@@ -61,6 +62,7 @@ class OneHandedMenuOverlayView : FrameLayout {
     private val isSplitEligible = mutableStateOf(false)
     private val isSplitActive = mutableStateOf(false)
     private val refreshTrigger = mutableIntStateOf(0)
+    private val smartbarHeightPx = mutableIntStateOf(0)
 
     var onSelectMode: ((OneHandedMode) -> Unit)? = null
     var onSelectDismiss: (() -> Unit)? = null
@@ -97,6 +99,7 @@ class OneHandedMenuOverlayView : FrameLayout {
                         currentMode = mode,
                         isSplitEligible = splitEligible,
                         isSplitActive = splitActive,
+                        topInset = with(LocalDensity.current) { smartbarHeightPx.intValue.toDp() },
                         appearance = rememberKeyboardOverlayAppearance(prefs, trigger),
                         onSelectMode = { onSelectMode?.invoke(it) },
                         onSelectDismiss = { onSelectDismiss?.invoke() },
@@ -121,11 +124,13 @@ class OneHandedMenuOverlayView : FrameLayout {
     fun show(
         mode: OneHandedMode,
         keyboardHeight: Int,
+        smartbarHeight: Int,
         isSplitEligible: Boolean = false,
         isSplitActive: Boolean = false,
     ) {
         if (keyboardHeight <= 0) return
         layoutParams = layoutParams.apply { height = keyboardHeight }
+        smartbarHeightPx.intValue = smartbarHeight
         currentMode.value = mode
         this.isSplitEligible.value = isSplitEligible
         this.isSplitActive.value = isSplitActive
@@ -136,6 +141,8 @@ class OneHandedMenuOverlayView : FrameLayout {
     fun hide() {
         visibility = GONE
     }
+
+    fun isVisible(): Boolean = visibility == VISIBLE
 }
 
 /**
@@ -148,6 +155,7 @@ private fun OneHandedMenuContent(
     currentMode: OneHandedMode,
     isSplitEligible: Boolean,
     isSplitActive: Boolean,
+    topInset: Dp,
     appearance: KeyboardOverlayAppearance,
     onSelectMode: (OneHandedMode) -> Unit,
     onSelectDismiss: () -> Unit,
@@ -164,7 +172,7 @@ private fun OneHandedMenuContent(
         Row(
             modifier = Modifier
                 .align(Alignment.TopEnd)
-                .padding(top = dimensionResource(R.dimen.smartbar_height), end = 8.dp)
+                .padding(top = topInset, end = 8.dp)
                 .shadow(6.dp, shape)
                 .background(appearance.calloutFill, shape)
                 .padding(6.dp),

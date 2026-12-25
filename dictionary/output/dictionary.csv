@@ -37292,7 +37292,7 @@ tín動,tín-tāng,False,False,0,False,25,tín-tāng,tin2tang7,tin2tang7,ㄉㄧ�
 國文,kok-bûn,True,False,0,False,25,kok-bûn,kok4bun5,kok4bun5,ㄍㆦㆻㆠㄨㄣˊ,,kokbun,kokbun,ㄍㆦㆻㆠㄨㄣ,,kb,kb,ㄍㆠ,,True,False,False,False,False,True,True,False,True,False,False,False,False
 國旗,kok-kî,True,False,0,False,25,kok-kî,kok4ki5,kok4ki5,ㄍㆦㆻㄍㄧˊ,,kokki,kokki,ㄍㆦㆻㄍㄧ,,kk,kk,ㄍㄍ,,True,False,False,False,False,True,True,False,False,False,False,False,False
 國是,kok-sī,False,False,0,False,25,kok-sī,kok4si7,kok4si7,ㄍㆦㆻㄒㄧ˫,,koksi,koksi,ㄍㆦㆻㄒㄧ,,ks,ks,ㄍㄒ,,False,False,False,False,False,True,False,False,False,False,False,False,False
-國曆,kok-li̍k,False,False,0,False,25,kok-le̍k,kok4lik8,kok4lek8,ㄍㆦㆻㄌㄧㆻ̇,,koklik,koklek,ㄍㆦㆻㄌㄧㆻ,,kl,kl,ㄍㄌ,,False,False,False,False,False,True,False,False,False,False,False,False,False
+國曆,kok-li̍k,True,False,0,False,25,kok-le̍k,kok4lik8,kok4lek8,ㄍㆦㆻㄌㄧㆻ̇,,koklik,koklek,ㄍㆦㆻㄌㄧㆻ,,kl,kl,ㄍㄌ,,True,False,False,False,False,True,False,False,False,False,False,False,False
 國書,kok-su,False,False,0,False,25,kok-su,kok4su1,kok4su1,ㄍㆦㆻㄙㄨ,,koksu,koksu,ㄍㆦㆻㄙㄨ,,ks,ks,ㄍㄙ,,False,False,False,False,False,True,True,False,False,False,False,False,False
 國會,kok-huē,True,False,0,False,25,kok-hōe,kok4hue7,kok4hoe7,ㄍㆦㆻㄏㄨㆤ˫,,kokhue,kokhoe,ㄍㆦㆻㄏㄨㆤ,,kh,kh,ㄍㄏ,,True,False,False,False,False,True,True,False,False,False,False,False,False
 國有,kok-iú,True,False,0,False,25,kok-iú,kok4iu2,kok4iu2,ㄍㆦㆻㄧㄨˋ,,kokiu,kokiu,ㄍㆦㆻㄧㄨ,,ki,ki,ㄍㄧ,,True,False,False,False,False,True,False,False,False,False,False,False,False
@@ -56589,8 +56589,9 @@ tín動,tín-tāng,False,False,0,False,25,tín-tāng,tin2tang7,tin2tang7,ㄉㄧ�
 月婆,gue̍h-pôr,False,False,48,False,25,goe̍h-pôr,gueh8por5,goeh8por5,ㆣㄨㆤㆷ̇ㄅㄜˊ,ㆣㄨㆤㆷ̇ㄅㄛˊ,guehpor,goehpor,ㆣㄨㆤㆷㄅㄜ,ㆣㄨㆤㆷㄅㄛ,gp,gp,ㆣㄅ,,True,False,False,False,False,False,False,False,False,False,False,False,False
 月宮,gua̍t-kiong,False,False,0,False,25,goa̍t-kiong,guat8kiong1,goat8kiong1,ㆣㄨㄚㆵ̇ㄍㄧㆲ,,guatkiong,goatkiong,ㆣㄨㄚㆵㄍㄧㆲ,,gk,gk,ㆣㄍ,,False,False,False,False,False,False,True,False,False,False,False,False,False
 月宮,gue̍h-kiong,False,False,0,False,25,goe̍h-kiong,gueh8kiong1,goeh8kiong1,ㆣㄨㆤㆷ̇ㄍㄧㆲ,,guehkiong,goehkiong,ㆣㄨㆤㆷㄍㄧㆲ,,gk,gk,ㆣㄍ,,False,False,False,False,False,True,False,False,False,False,False,False,False
-月小,ge̍h-sió,False,False,0,False,25,ge̍h-sió,geh8sio2,geh8sio2,ㆣㆤㆷ̇ㄒㄧㄛˋ,,gehsio,gehsio,ㆣㆤㆷㄒㄧㄛ,,gs,gs,ㆣㄒ,,False,False,False,False,False,False,True,False,False,False,False,False,False
-月小,gue̍h-sió,False,False,0,False,25,goe̍h-sió,gueh8sio2,goeh8sio2,ㆣㄨㆤㆷ̇ㄒㄧㄛˋ,,guehsio,goehsio,ㆣㄨㆤㆷㄒㄧㄛ,,gs,gs,ㆣㄒ,,False,False,False,False,False,True,False,False,False,False,False,False,False
+月小,ge̍h-sió,True,False,132,False,25,ge̍h-sió,geh8sio2,geh8sio2,ㆣㆤㆷ̇ㄒㄧㄛˋ,,gehsio,gehsio,ㆣㆤㆷㄒㄧㄛ,,gs,gs,ㆣㄒ,,True,False,False,False,False,False,True,False,False,False,False,False,False
+月小,ge̍rh-sió,False,False,67,False,25,ge̍rh-sió,gerh8sio2,gerh8sio2,ㆣㄜㆷ̇ㄒㄧㄛˋ,ㆣㄛㆷ̇ㄒㄧㄛˋ,gerhsio,gerhsio,ㆣㄜㆷㄒㄧㄛ,ㆣㄛㆷㄒㄧㄛ,gs,gs,ㆣㄒ,,True,False,False,False,False,False,False,False,False,False,False,False,False
+月小,gue̍h-sió,True,False,568,False,25,goe̍h-sió,gueh8sio2,goeh8sio2,ㆣㄨㆤㆷ̇ㄒㄧㄛˋ,,guehsio,goehsio,ㆣㄨㆤㆷㄒㄧㄛ,,gs,gs,ㆣㄒ,,True,False,False,False,False,True,False,False,False,False,False,False,False
 月尾,ge̍h-bé,True,False,132,False,25,ge̍h-bé,geh8be2,geh8be2,ㆣㆤㆷ̇ㆠㆤˋ,,gehbe,gehbe,ㆣㆤㆷㆠㆤ,,gb,gb,ㆣㆠ,,True,False,False,False,False,False,True,False,False,False,False,False,False
 月尾,ge̍rh-bér,False,False,67,False,25,ge̍rh-bér,gerh8ber2,gerh8ber2,ㆣㄜㆷ̇ㆠㄜˋ,ㆣㄛㆷ̇ㆠㄛˋ,gerhber,gerhber,ㆣㄜㆷㆠㄜ,ㆣㄛㆷㆠㄛ,gb,gb,ㆣㆠ,,True,False,False,False,False,False,False,False,False,False,False,False,False
 月尾,gue̍h-bué,True,False,568,False,25,goe̍h-bóe,gueh8bue2,goeh8boe2,ㆣㄨㆤㆷ̇ㆠㄨㆤˋ,,guehbue,goehboe,ㆣㄨㆤㆷㆠㄨㆤ,,gb,gb,ㆣㆠ,,True,False,False,False,False,True,False,False,False,False,False,False,False

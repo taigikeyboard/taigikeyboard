@@ -258,6 +258,20 @@ impl ComposingManager {
         outcome
     }
 
+    /// Converts the TPS glyph before the caret using the desktop manual
+    /// conversion table, returning `true` when the displayed preedit changed.
+    pub fn tps_manual_convert(&mut self, executor: &mut dyn ComposingEffectExecutor) -> bool {
+        if !self.is_composing || !self.is_tps_composition() {
+            return false;
+        }
+        log::debug!("tpsManualConvert");
+        let settings = self.current_settings();
+        let before = self.display_text.clone();
+        let transition = engine::tps_manual_convert(&settings, self.stamp());
+        self.apply(transition, &settings, executor);
+        self.display_text != before
+    }
+
     /// Drops the last character of the raw buffer. Ends the composition when
     /// that empties it.
     pub fn delete_backward(&mut self, executor: &mut dyn ComposingEffectExecutor) {
@@ -313,9 +327,9 @@ impl ComposingManager {
     }
 
     /// Commits a composition for lifecycle reasons (focus loss, handover,
-    /// `CommitThenPassThrough`, or mode-change leftover): disarms engine
-    /// auto-space first, sends `host_cursor: None`, and ignores any swallow,
-    /// prepend, or trailing-space verdict.
+    /// or mode-change leftover): disarms engine auto-space first, sends
+    /// `host_cursor: None`, and ignores any swallow, prepend, or
+    /// trailing-space verdict.
     pub fn commit_composition_lifecycle(
         &mut self,
         executor: &mut dyn ComposingEffectExecutor,
@@ -329,6 +343,10 @@ impl ComposingManager {
             engine::commit_raw
         };
         let committed = commit(&settings, self.stamp(), None)?;
+        // `commit_raw` / `commit_as_shown` may re-arm `RomanSpace` or
+        // `BareHanji` when finalizing; clear again so focus loss / click-away
+        // never leaves a stale engine arm behind.
+        self.disarm_auto_space();
         let teaches_nothing = Self::finalized_teaching_nothing(&committed.commit);
         self.finish_commit(
             committed.transition,
@@ -372,8 +390,6 @@ impl ComposingManager {
         &mut self,
         candidate: Option<(&ContinuousCandidate, CandidateScript)>,
         text: &str,
-        auto_space_enabled: bool,
-        candidate_spacing_enabled: bool,
         executor: &mut dyn ComposingEffectExecutor,
     ) -> ConfirmCompositionThenInsertOutcome {
         let settings = self.composition_settings();
@@ -381,8 +397,6 @@ impl ComposingManager {
         let Some(committed) = engine::confirm_composition_then_insert(
             args.as_ref(),
             text,
-            auto_space_enabled,
-            candidate_spacing_enabled,
             &settings,
             self.stamp(),
             executor.host_cursor(true),

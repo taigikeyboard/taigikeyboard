@@ -2,6 +2,7 @@ package com.siansiansu.taigikeyboard.ime.text.keyboard
 
 import com.siansiansu.taigikeyboard.ime.text.layout.GoodTaigiSlotBank
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -10,13 +11,13 @@ class GridSettingsTest {
     fun existingAssignmentsSurviveNewOptionsAndIndependentResets() {
         val original = List(18) { if (it == 0) "n" else "" }
         val legacy = GridSettings("11010" + original.joinToString("\u001f"))
-        assertEquals("11010100", legacy.flags)
+        assertEquals("1101010000", legacy.flags)
         assertEquals(original, legacy.quick)
         assertTrue(legacy.marks.isEmpty())
 
         val symbols = List(18) { if (it == 10) "」" else "" }
         val saved = GridSettings(legacy.encode(flags = "11010011", marks = symbols))
-        assertEquals("11010011", saved.flags)
+        assertEquals("1101001100", saved.flags)
         assertEquals(symbols, saved.marks)
         assertEquals(original, saved.quick)
         assertEquals(symbols, GridSettings(saved.encode(quick = emptyList())).marks)
@@ -38,6 +39,27 @@ class GridSettingsTest {
     }
 
     @Test
+    fun fingerTrail_isOffUntilSwitchedOn_andSurvivesOtherEdits() {
+        val base = GridSettings("11010")
+        assertFalse(base.showsTrail)
+        val on = GridSettings(base.encode(flags = base.flags.replaceRange(8, 9, "1")))
+        assertTrue(on.showsTrail)
+        assertTrue(GridSettings(on.encode(extra = "1111")).showsTrail)
+        assertEquals("1101010010", on.flags)
+    }
+
+    @Test
+    fun flickPages_areOffUntilSwitchedOn_andSurviveOtherEdits() {
+        val base = GridSettings("11010")
+        assertFalse(base.hasFlickPages)
+        assertFalse("a string saved before the switch", GridSettings("11010\u001e1001").hasFlickPages)
+        val on = GridSettings(base.encode(flags = base.flags.replaceRange(9, 10, "1")))
+        assertTrue(on.hasFlickPages)
+        assertTrue(GridSettings(on.encode(extra = "1111")).hasFlickPages)
+        assertTrue("the grid's own string", GridSettings(on.encodeWith(emptyMap())).hasFlickPages)
+    }
+
+    @Test
     fun clearingEveryDirectionDoesNotRestoreDefaults() {
         val blank = List(18) { "" }
         val saved = GridSettings(GridSettings("01010").encode(quick = blank, marks = blank))
@@ -55,7 +77,8 @@ class GridSettingsTest {
         fun bank(values: List<String>) = values.joinToString("\u001f")
         val stored = listOf("11110" + bank(quick), "011", "", "1011234", bank(open), "", bank(ring)).joinToString("\u001e")
         val read = GridSettings(stored)
-        assertEquals("11110011", read.flags)
+        assertEquals("1111001100", read.flags)
+        assertFalse(read.showsTrail)
         assertEquals("1011", read.extra)
         assertEquals(quick, read.quick)
         assertEquals(open, read.open)

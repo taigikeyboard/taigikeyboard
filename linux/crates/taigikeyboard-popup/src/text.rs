@@ -19,6 +19,27 @@ pub struct Fonts {
     roman_family: std::cell::RefCell<String>,
     hanji_face: std::cell::RefCell<Option<ResolvedFace>>,
     roman_face: std::cell::RefCell<Option<ResolvedFace>>,
+    tps_glyph_face: std::cell::OnceCell<ResolvedFace>,
+}
+
+/// The typefaces of the mini keyboard, which follows no candidate font
+/// setting.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Face {
+    System,
+    /// Iansui, the bundled face that holds every glyph the TPS layout types,
+    /// ㆻ (U+31BB) included (`ui/tps_keyboard.rs` `GLYPH_FONT` on Windows).
+    TpsGlyph,
+}
+
+const TPS_GLYPH_FAMILY: &str = "Iansui";
+
+/// Where one line of text goes, centred in the frame's height.
+#[derive(Clone, Copy, Debug)]
+pub struct TextBox {
+    pub frame: Rect,
+    pub px: f32,
+    pub face: Face,
 }
 
 impl Fonts {
@@ -30,6 +51,7 @@ impl Fonts {
             roman_family: std::cell::RefCell::new(String::new()),
             hanji_face: std::cell::RefCell::new(None),
             roman_face: std::cell::RefCell::new(None),
+            tps_glyph_face: std::cell::OnceCell::new(),
         }
     }
 
@@ -64,27 +86,98 @@ impl Fonts {
     }
 
     fn draw(&self, glyph: &Glyph, buffer: &mut [u32], width: u32, height: u32, color: Color) {
-        if glyph.text.is_empty() || glyph.px <= 0.0 {
+        let frame = Rect {
+            x: glyph.x,
+            y: glyph.y,
+            w: glyph.w,
+            h: glyph.h,
+        };
+        let resolved = self.resolved(glyph.hanji);
+        self.draw_line(
+            (&glyph.text, frame, glyph.px),
+            &resolved,
+            buffer,
+            (width, height),
+            color,
+        );
+    }
+
+    fn panel_face(&self, face: Face) -> ResolvedFace {
+        match face {
+            Face::System => resolve_face(self.system.borrow().db(), ""),
+            Face::TpsGlyph => self
+                .tps_glyph_face
+                .get_or_init(|| resolve_face(self.system.borrow().db(), TPS_GLYPH_FAMILY))
+                .clone(),
+        }
+    }
+
+    pub fn text_width(&self, text: &str, px: f32, face: Face) -> f32 {
+        self.measure(text, px, &self.panel_face(face)).0
+    }
+
+    /// One line in `rgb` (`0xRRGGBB`).
+    pub fn draw_text(
+        &self,
+        text: &str,
+        text_box: TextBox,
+        rgb: u32,
+        buffer: &mut [u32],
+        size: (u32, u32),
+    ) {
+        let resolved = self.panel_face(text_box.face);
+        self.draw_line(
+            (text, text_box.frame, text_box.px),
+            &resolved,
+            buffer,
+            size,
+            color(rgb),
+        );
+    }
+
+    fn draw_line(
+        &self,
+        (content, frame, px): (&str, Rect, f32),
+        resolved: &ResolvedFace,
+        buffer: &mut [u32],
+        size: (u32, u32),
+        color: Color,
+    ) {
+        if content.is_empty() || px <= 0.0 {
             return;
         }
-        let resolved = self.resolved(glyph.hanji);
-        let attrs = face(&resolved);
+        let attrs = face(resolved);
         let mut system = self.system.borrow_mut();
         let mut cache = self.cache.borrow_mut();
-        let mut text = Buffer::new(&mut system, Metrics::new(glyph.px, glyph.h.max(glyph.px)));
-        text.set_size(&mut system, Some(glyph.w.ceil()), Some(glyph.h.ceil()));
-        text.set_text(&mut system, &glyph.text, &attrs, Shaping::Advanced);
+        let mut text = Buffer::new(&mut system, Metrics::new(px, frame.h.max(px)));
+        text.set_size(&mut system, Some(frame.w.ceil()), Some(frame.h.ceil()));
+        text.set_text(&mut system, content, &attrs, Shaping::Advanced);
         text.shape_until_scroll(&mut system, false);
-        let origin_x = glyph.x.round() as i32;
-        let origin_y = glyph.y.round() as i32;
+        let origin_x = frame.x.round() as i32;
+        let origin_y = frame.y.round() as i32;
         text.draw(&mut system, &mut cache, color, |x, y, w, h, pixel| {
-            blit(
-                buffer,
-                (width, height),
-                (origin_x + x, origin_y + y, w, h),
-                pixel,
-            );
+            blit(buffer, size, (origin_x + x, origin_y + y, w, h), pixel);
         });
+    }
+
+    fn measure(&self, text: &str, px: f32, resolved: &ResolvedFace) -> (f32, f32) {
+        if text.is_empty() || px <= 0.0 {
+            return (0.0, px.max(0.0));
+        }
+        let attrs = face(resolved);
+        let mut system = self.system.borrow_mut();
+        let metrics = Metrics::new(px, px);
+        let mut buffer = Buffer::new(&mut system, metrics);
+        buffer.set_size(&mut system, None, None);
+        buffer.set_text(&mut system, text, &attrs, Shaping::Advanced);
+        buffer.shape_until_scroll(&mut system, false);
+        let mut width = 0.0_f32;
+        let mut height = 0.0_f32;
+        for run in buffer.layout_runs() {
+            width = width.max(run.line_w);
+            height += run.line_height;
+        }
+        (width.ceil(), height.max(px))
     }
 }
 
@@ -230,24 +323,7 @@ fn face(resolved: &ResolvedFace) -> Attrs<'_> {
 
 impl Measure for Fonts {
     fn size(&self, text: &str, px: f32, hanji: bool) -> (f32, f32) {
-        if text.is_empty() || px <= 0.0 {
-            return (0.0, px.max(0.0));
-        }
-        let resolved = self.resolved(hanji);
-        let attrs = face(&resolved);
-        let mut system = self.system.borrow_mut();
-        let metrics = Metrics::new(px, px);
-        let mut buffer = Buffer::new(&mut system, metrics);
-        buffer.set_size(&mut system, None, None);
-        buffer.set_text(&mut system, text, &attrs, Shaping::Advanced);
-        buffer.shape_until_scroll(&mut system, false);
-        let mut width = 0.0_f32;
-        let mut height = 0.0_f32;
-        for run in buffer.layout_runs() {
-            width = width.max(run.line_w);
-            height += run.line_height;
-        }
-        (width.ceil(), height.max(px))
+        self.measure(text, px, &self.resolved(hanji))
     }
 
     fn baseline(&self, text: &str, px: f32, hanji: bool) -> f32 {

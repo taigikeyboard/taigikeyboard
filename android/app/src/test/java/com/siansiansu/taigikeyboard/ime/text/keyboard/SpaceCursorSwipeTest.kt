@@ -69,4 +69,22 @@ class SpaceCursorSwipeTest {
         // Back to the origin: floorDiv(0, 8) = 0 → two steps right.
         assertEquals(2, swipe.stepsTo(88))
     }
+
+    @Test
+    fun activateAtOriginStaysZeroWithinHalfUnitThenStepsPerUnit() {
+        val swipe = swipe()
+        // trace: activateAtOrigin(100) with unit 8 → originX = 96, emittedSteps = 0.
+        swipe.activateAtOrigin(100)
+        assertTrue(swipe.isActive)
+        // floorDiv(x - 96, 8) == 0 for x in 96..103.
+        assertEquals(0, swipe.stepsTo(100))
+        assertEquals(0, swipe.stepsTo(103))
+        assertEquals(0, swipe.stepsTo(96))
+        // Half a unit right (+4 → 104) steps +1; half a unit + 1 left (-5 → 95) steps -1.
+        assertEquals(1, swipe.stepsTo(104))
+        assertEquals(1, swipe.stepsTo(112))
+        assertEquals(-3, swipe.stepsTo(95))
+        assertEquals(-1, swipe.stepsTo(87))
+        assertEquals(2, swipe.stepsTo(100))
+    }
 }

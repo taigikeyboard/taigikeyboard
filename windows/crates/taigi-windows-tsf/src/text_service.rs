@@ -24,14 +24,16 @@ use crate::settings_launcher;
 use crate::ui::mode_flash::ModeFlash;
 use crate::ui::presenter::CandidatePresenter;
 use crate::ui::render::RenderFactory;
-use crate::ui::telex_guide::{TelexGuide, TelexGuideContent, TelexGuideSource};
-use crate::ui::tps_keyboard::{TpsKeyboard, TpsKeyboardSource};
+use crate::ui::telex_guide::{TelexGuide, TelexGuideContent, TelexGuideSource, TelexGuideState};
+use crate::ui::tps_keyboard::{TpsKeyboard, TpsKeyboardSource, TpsKeyboardState};
+use crate::ui::window::WindowRef;
 use std::cell::{Cell, RefCell};
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::rc::Rc;
 use taigi_desktop_core::composing::ContextToken;
 use taigi_desktop_core::keys::{
-    telex_guide_rows, LanguageMode, ShiftTapTracker, ShortcutAction, VK_SHIFT_CODE,
+    telex_guide_rows, LanguageMode, MiniKeyboardPlacement, ShiftTapTracker, ShortcutAction,
+    VK_SHIFT_CODE,
 };
 use taigi_desktop_core::mode_indicator::ModeIndicator;
 use taigi_desktop_core::settings::keys;
@@ -45,9 +47,9 @@ use windows::Win32::UI::TextServices::{
     ITfContext, ITfDisplayAttributeInfo, ITfDisplayAttributeProvider,
     ITfDisplayAttributeProvider_Impl, ITfDocumentMgr, ITfKeyEventSink, ITfKeyEventSink_Impl,
     ITfKeystrokeMgr, ITfLangBarItem, ITfLangBarItemButton, ITfLangBarItemMgr, ITfLangBarItemSink,
-    ITfSource, ITfTextInputProcessorEx, ITfTextInputProcessorEx_Impl, ITfTextInputProcessor_Impl,
-    ITfThreadFocusSink, ITfThreadFocusSink_Impl, ITfThreadMgr, ITfThreadMgrEventSink,
-    ITfThreadMgrEventSink_Impl, TF_INVALID_COOKIE, TF_LBI_ICON, TF_LBI_TEXT,
+    ITfRange, ITfSource, ITfTextInputProcessorEx, ITfTextInputProcessorEx_Impl,
+    ITfTextInputProcessor_Impl, ITfThreadFocusSink, ITfThreadFocusSink_Impl, ITfThreadMgr,
+    ITfThreadMgrEventSink, ITfThreadMgrEventSink_Impl, TF_INVALID_COOKIE, TF_LBI_ICON, TF_LBI_TEXT,
 };
 use windows_core::{implement, IUnknownImpl};
 
@@ -95,6 +97,12 @@ pub(crate) struct ServiceState {
     /// Tokens whose engine ownership could not be released in a callback
     /// (the engine was busy); released under the next key's lock.
     pub(crate) deferred_releases: Vec<ContextToken>,
+    /// Auto-space disarm deferred from a focus callback when the engine lock
+    /// was busy; drained on the next key in `run_deferred_engine_work`.
+    pub(crate) is_auto_space_disarm_pending: bool,
+    /// `ITfRange` anchors cleared during focus callbacks so COM `Release`
+    /// never runs inside `RefCell` borrows or `_NotifyCallbacks`.
+    pub(crate) deferred_dropped_ranges: Vec<ITfRange>,
     /// The candidate window (one per service — its thread pumps it) and the
     /// mode flash, behind `Rc` so the key path borrows them, not the state.
     /// Where the mode flash goes: the screen point of the last caret the
@@ -133,8 +141,8 @@ pub(crate) struct ServiceState {
     /// romanization is typed, up while this activation has keyboard focus
     /// (`ui/telex_guide.rs`).
     pub(crate) telex_guide: Option<Rc<RefCell<TelexGuide>>>,
-    /// The on-screen TPS key panel, up while this activation has keyboard
-    /// focus, TPS is typed and the user asked for it (`ui/tps_keyboard.rs`).
+    /// The on-screen mini keyboard, up while this activation has keyboard
+    /// focus and the user asked for it (`ui/tps_keyboard.rs`).
     pub(crate) tps_keyboard: Option<Rc<RefCell<TpsKeyboard>>>,
     /// Whether this activation is where the user types, as the latest focus
     /// event said — shared with the panel's source, so a posted sync reads
@@ -186,6 +194,40 @@ impl Default for TextService {
 }
 
 impl TextService_Impl {
+    /// Moves all shell auto-space `ITfRange` anchors into
+    /// `deferred_dropped_ranges` (zero COM calls inside borrows or
+    /// `_NotifyCallbacks`) and disarms the engine immediately when the
+    /// coordinator lock is free, or defers to `run_deferred_engine_work`.
+    fn disarm_all_auto_space_arms(&self) {
+        let owned_tokens = {
+            let mut state = self.state.borrow_mut();
+            let mut dropped = Vec::new();
+            let mut owned_tokens = Vec::new();
+            for entry in state.contexts.entries_mut() {
+                owned_tokens.push(entry.token);
+                if let Some(range) = entry.state.armed_auto_space.take() {
+                    dropped.push(range);
+                }
+                if let Some(range) = entry.state.composing_auto_space.take() {
+                    dropped.push(range);
+                }
+            }
+            state.deferred_dropped_ranges.extend(dropped);
+            state.is_auto_space_disarm_pending = true;
+            owned_tokens
+        };
+        if let Some(mut coordinator) = Runtime::shared().try_coordinator() {
+            if let Some(owner) = coordinator.current_owner() {
+                if owned_tokens.contains(&owner) {
+                    if let Some(manager) = coordinator.manager(owner) {
+                        manager.disarm_auto_space();
+                    }
+                }
+            }
+            self.state.borrow_mut().is_auto_space_disarm_pending = false;
+        }
+    }
+
     fn activate(&self, thread_mgr: &ITfThreadMgr, client_id: u32, flags: u32) -> Result<()> {
         // The AddRef happens here, outside the borrow; only the move is inside.
         let owned_thread_mgr = thread_mgr.clone();
@@ -284,8 +326,11 @@ impl TextService_Impl {
                     Rc::clone(&factory),
                     telex_guide_source(Rc::clone(&state.panel_focus)),
                 );
-                let tps_keyboard =
-                    TpsKeyboard::new(factory, tps_keyboard_source(Rc::clone(&state.panel_focus)));
+                let tps_keyboard = TpsKeyboard::new(
+                    factory,
+                    tps_keyboard_source(Rc::clone(&state.panel_focus)),
+                    mini_keyboard_placed(guide.window_ref()),
+                );
                 state.presenter = Some(presenter);
                 state.symbol_picker = Some(symbol_picker);
                 state.mode_flash = Some(Rc::new(RefCell::new(flash)));
@@ -296,7 +341,7 @@ impl TextService_Impl {
                 log::error!("ui.render_factory_failed error={error} — no candidate window")
             }
         }
-        // The TPS key panel starts in line with the focus as it stands: a host
+        // The mini keyboard starts in line with the focus as it stands: a host
         // that activates this service with a document already focused sends
         // no focus event for it, and one sent while the sinks were advised
         // above came before the panel existed, so its sync went nowhere (P5
@@ -384,8 +429,10 @@ impl TextService_Impl {
             sink,
             keystroke_mgr,
             mut preserved,
+            deferred_dropped_ranges,
         ) = {
             let mut state = self.state.borrow_mut();
+            state.is_auto_space_disarm_pending = false;
             (
                 state.thread_mgr.take(),
                 state.client_id,
@@ -396,12 +443,14 @@ impl TextService_Impl {
                 state.lang_bar_sink.take(),
                 state.keystroke_mgr.take(),
                 std::mem::take(&mut state.preserved_keys),
+                std::mem::take(&mut state.deferred_dropped_ranges),
             )
         };
         log::info!(
             "tsf.deactivate client_id={client_id} contexts_released={}",
             entries.len()
         );
+        drop(deferred_dropped_ranges);
         drop(entries);
         drop(sink);
         if let Some(keystroke_mgr) = &keystroke_mgr {
@@ -535,12 +584,12 @@ impl TextService_Impl {
         unsafe { thread_mgr.GetFocus() }.is_ok()
     }
 
-    /// The TPS key panel, cloned out for the same reason.
+    /// The mini keyboard, cloned out for the same reason.
     pub(crate) fn tps_keyboard(&self) -> Option<Rc<RefCell<TpsKeyboard>>> {
         self.state.borrow().tps_keyboard.clone()
     }
 
-    /// Brings the TPS key panel and the Telex guide in line with the settings
+    /// Brings the mini keyboard and the Telex guide in line with the settings
     /// — after a chord or a mode switch. Both come from a key or a click in this activation,
     /// so it is where the user types.
     pub(crate) fn sync_panels(&self) {
@@ -878,9 +927,10 @@ impl ITfThreadMgrEventSink_Impl for TextService_Impl {
                 changed
             };
             if changed {
+                self.disarm_all_auto_space_arms();
                 self.request_ui_hide(None);
                 // No document focused = nowhere to type; any other move
-                // between documents keeps the TPS key panel up.
+                // between documents keeps the mini keyboard up.
                 self.note_panel_focus(focused != 0);
             }
             Ok(())
@@ -897,6 +947,7 @@ impl ITfThreadMgrEventSink_Impl for TextService_Impl {
                 state.focus_generation += 1;
                 state.held_toggle_chord = None;
                 drop(state);
+                self.disarm_all_auto_space_arms();
                 self.request_ui_hide(None);
             }
             Ok(())
@@ -964,6 +1015,7 @@ impl ITfThreadFocusSink_Impl for TextService_Impl {
             state.shift_tap.clear();
             state.held_toggle_chord = None;
             drop(state);
+            self.disarm_all_auto_space_arms();
             self.request_ui_hide(None);
             self.note_panel_focus(false);
             Ok(())
@@ -984,6 +1036,8 @@ impl ITfKeyEventSink_Impl for TextService_Impl {
             drop(state);
             if fforeground.as_bool() {
                 self.request_settings_refresh();
+            } else {
+                self.disarm_all_auto_space_arms();
             }
             self.note_panel_focus(fforeground.as_bool());
             Ok(())
@@ -1120,10 +1174,10 @@ impl Drop for TextService {
     }
 }
 
-/// Whether the TPS key panel should be up, read each time it syncs — while
-/// this activation has the keyboard (`focus`), TPS is typed and the user
-/// asked for the panel — and the appearance to draw it in. Holds the focus
-/// flag, not the service, so the panel keeps no service alive.
+/// Whether the Telex guide should be up, read each time it syncs — while this
+/// activation has the keyboard (`focus`), a romanization is typed and the
+/// user asked for it. Holds the focus flag, not the service, so the guide
+/// keeps no service alive.
 fn telex_guide_source(focus: Rc<Cell<bool>>) -> TelexGuideSource {
     Box::new(move || {
         if !focus.get() {
@@ -1141,10 +1195,19 @@ fn telex_guide_source(focus: Rc<Cell<bool>>) -> TelexGuideSource {
                 .to_owned(),
             rows: telex_guide_rows(&strings),
         };
-        Some((content, settings.choice(&keys::APPEARANCE_MODE)))
+        Some(TelexGuideState {
+            content,
+            appearance: settings.choice(&keys::APPEARANCE_MODE),
+            mini_keyboard: settings
+                .bool(&keys::TPS_KEYBOARD_SHOWN)
+                .then(|| MiniKeyboardPlacement::from_document(&settings)),
+        })
     })
 }
 
+/// Whether the mini keyboard should be up — while this activation has the
+/// keyboard and the user asked for the panel, whichever mode is typed — with
+/// what it draws and where, as `telex_guide_source` answers for the guide.
 fn tps_keyboard_source(focus: Rc<Cell<bool>>) -> TpsKeyboardSource {
     Box::new(move || {
         if !focus.get() {
@@ -1152,7 +1215,24 @@ fn tps_keyboard_source(focus: Rc<Cell<bool>>) -> TpsKeyboardSource {
         }
         let settings = Runtime::shared().settings.current();
         settings
-            .is_tps_keyboard_wanted()
-            .then(|| settings.choice(&keys::APPEARANCE_MODE))
+            .bool(&keys::TPS_KEYBOARD_SHOWN)
+            .then(|| TpsKeyboardState {
+                appearance: settings.choice(&keys::APPEARANCE_MODE),
+                input_mode: settings.choice(&keys::INPUT_MODE),
+                placement: MiniKeyboardPlacement::from_document(&settings),
+            })
+    })
+}
+
+/// Keeps where the user dragged the mini keyboard, for every process, and has
+/// the Telex guide move clear of it.
+fn mini_keyboard_placed(guide: Option<WindowRef>) -> Box<dyn Fn(MiniKeyboardPlacement)> {
+    Box::new(move |placement| {
+        Runtime::shared().update_settings("place_mini_keyboard", |document| {
+            placement.store(document);
+        });
+        if let Some(guide) = guide {
+            guide.post_sync_request();
+        }
     })
 }

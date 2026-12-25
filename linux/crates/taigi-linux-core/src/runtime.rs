@@ -53,6 +53,15 @@ pub(crate) fn temporary_runtime() -> (tempfile::TempDir, Runtime) {
     (directory, runtime)
 }
 
+/// The turn of a test that composes, or that reads the one mini keyboard: the
+/// engine holds one composition per process, whatever runtime asks it, so two
+/// such tests at once type into each other.
+#[cfg(test)]
+pub(crate) fn composing_turn() -> std::sync::MutexGuard<'static, ()> {
+    static TURN: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    TURN.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+}
+
 impl Runtime {
     /// Resolves the user's directories and reads the settings file. Nothing
     /// else is touched.

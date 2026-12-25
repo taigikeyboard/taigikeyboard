@@ -214,6 +214,30 @@ class ComposingDelegateSwallowTest {
 
     // INVARIANT_AUTO_SPACE_SWALLOW_LEADING_HYPHEN (behavioral-invariants.md §23)
     @Test
+    fun defaultDelegate_swallowsPrecedingSpace_withMidPreeditCaret() {
+        for (mode in BatchMode.entries) {
+            val fake =
+                FakeEditableIc(
+                    initialText = "hó --ah",
+                    initialCompStart = 3,
+                    initialCompEnd = 7,
+                    initialSelStart = 5,
+                    initialSelEnd = 5,
+                    batchMode = mode,
+                )
+            DefaultComposingDelegate.commitSwallowingPrecedingSpace(
+                text = "--ah",
+                composingDisplay = "--ah",
+                ic = fake.ic,
+                composingCaretUtf16 = 2,
+            )
+            assertEquals("mode=$mode", "hó--ah", fake.documentText)
+            assertFalse("mode=$mode", fake.hasComposingRegion)
+        }
+    }
+
+    // INVARIANT_AUTO_SPACE_SWALLOW_LEADING_HYPHEN (behavioral-invariants.md §23)
+    @Test
     fun defaultDelegate_skipsDeleteWhenNoPrecedingSpaceSelectionPresentOrEmptyDisplay() {
         // Without a preceding space, commits directly without deleting characters before preedit.
         val noSpace = FakeEditableIc(initialText = "hó--ah", initialCompStart = 2, initialCompEnd = 6)
@@ -255,7 +279,6 @@ class ComposingDelegateSwallowTest {
     // INVARIANT_AUTO_SPACE_SWALLOW_LEADING_HYPHEN (behavioral-invariants.md §23)
     @Test
     fun composingManager_routesSwallowUsingPreviousDisplayAndClearsArmWhenCompositionEnds() {
-        var swallowArmed = true
         var endedCount = 0
         val delegateCalls = mutableListOf<String>()
         val recordingDelegate =
@@ -271,6 +294,7 @@ class ComposingDelegateSwallowTest {
                     text: String,
                     composingDisplay: String,
                     ic: InputConnection,
+                    composingCaretUtf16: Int,
                 ) {
                     delegateCalls += "swallow:$text:$composingDisplay"
                 }
@@ -279,7 +303,6 @@ class ComposingDelegateSwallowTest {
             ComposingManager(
                 settingsProvider = UnusedSettingsProvider,
                 delegate = recordingDelegate,
-                shouldSwallowPrecedingSpace = { swallowArmed },
                 onCompositionEnded = { endedCount++ },
             )
         val dummyIc = FakeEditableIc("", -1, -1).ic
@@ -296,7 +319,7 @@ class ComposingDelegateSwallowTest {
         )
         assertEquals(0, endedCount)
 
-        // Finalizing with swallow=true and armed=true routes to commitSwallowingPrecedingSpace
+        // Finalizing with swallow=true routes to commitSwallowingPrecedingSpace
         // with the previous displayText ("--ah") and notifies onCompositionEnded().
         manager.applyTransition(
             ComposingTransition(
@@ -309,16 +332,17 @@ class ComposingDelegateSwallowTest {
             swallowPrecedingAutoSpace = true,
         )
         assertEquals(listOf("exec:${Effect.UpdatePreedit("--ah")}", "swallow:·ah:--ah"), delegateCalls)
+        assertEquals("·ah".length, manager.lastCommitWrittenLength)
+        assertTrue(manager.lastCommitSwallowedSpace)
         assertEquals(1, endedCount)
 
-        // When swallowArmed is false, falls back to normal execute even if swallowPrecedingAutoSpace=true.
+        // Finalizing with prependLeadingSpace=true prepends a single ASCII space.
         delegateCalls.clear()
-        swallowArmed = false
         manager.applyTransition(
             ComposingTransition(
-                rawInput = "--ah",
-                displayText = "--ah",
-                effects = listOf(Effect.UpdatePreedit("--ah")),
+                rawInput = "gua",
+                displayText = "gua",
+                effects = listOf(Effect.UpdatePreedit("gua")),
                 isComposing = true,
             ),
             dummyIc,
@@ -327,16 +351,18 @@ class ComposingDelegateSwallowTest {
             ComposingTransition(
                 rawInput = "",
                 displayText = "",
-                effects = listOf(Effect.CommitTextReplacingPreedit("--ah")),
+                effects = listOf(Effect.CommitTextReplacingPreedit("guá")),
                 isComposing = false,
             ),
             dummyIc,
-            swallowPrecedingAutoSpace = true,
+            prependLeadingSpace = true,
         )
         assertEquals(
-            listOf("exec:${Effect.UpdatePreedit("--ah")}", "exec:${Effect.CommitTextReplacingPreedit("--ah")}"),
+            listOf("exec:${Effect.UpdatePreedit("gua")}", "exec:${Effect.CommitTextReplacingPreedit(" guá")}"),
             delegateCalls,
         )
+        assertEquals(" guá".length, manager.lastCommitWrittenLength)
+        assertFalse(manager.lastCommitSwallowedSpace)
         assertEquals(2, endedCount)
 
         // Cancel / ClearPreeditWithoutCommit clears the composition arm via onCompositionEnded().
@@ -347,5 +373,81 @@ class ComposingDelegateSwallowTest {
         manager.bumpGeneration()
         assertEquals(3, endedCount)
         assertTrue(!manager.isComposing())
+    }
+
+    // INVARIANT_AUTO_SPACE_SWALLOW_LEADING_HYPHEN (behavioral-invariants.md §23)
+    @Test
+    fun composingManager_snapshotsMidPreeditCaret_andTracksHostAppliedCaretWhenSetSelectionSkipped() {
+        var capturedCaret: Int? = null
+        val recordingDelegate =
+            object : ComposingDelegate {
+                override fun execute(
+                    effect: Effect,
+                    ic: InputConnection,
+                ) = Unit
+
+                override fun commitSwallowingPrecedingSpace(
+                    text: String,
+                    composingDisplay: String,
+                    ic: InputConnection,
+                    composingCaretUtf16: Int,
+                ) {
+                    capturedCaret = composingCaretUtf16
+                }
+            }
+        val manager = ComposingManager(settingsProvider = UnusedSettingsProvider, delegate = recordingDelegate)
+        val dummyIc = FakeEditableIc("", -1, -1).ic
+
+        manager.applyTransition(
+            ComposingTransition(
+                rawInput = "--ah",
+                displayText = "--ah",
+                effects = listOf(Effect.UpdatePreedit("--ah", caret = 2)),
+                isComposing = true,
+            ),
+            dummyIc,
+        )
+        assertEquals(2, manager.composingCaretUtf16)
+
+        manager.applyTransition(
+            ComposingTransition(
+                rawInput = "",
+                displayText = "",
+                effects = listOf(Effect.CommitTextReplacingPreedit("--ah")),
+                isComposing = false,
+            ),
+            dummyIc,
+            swallowPrecedingAutoSpace = true,
+        )
+        assertEquals(2, capturedCaret)
+        assertEquals(0, manager.composingCaretUtf16)
+
+        // DefaultComposingDelegate with a host returning null getExtractedText skips setSelection:
+        // composingCaretUtf16 must stay at display.length so the swallow still matches the full preedit.
+        val hostIc = FakeEditableIc(initialText = "hó ", initialCompStart = -1, initialCompEnd = -1)
+        val defaultManager = ComposingManager(settingsProvider = UnusedSettingsProvider, delegate = DefaultComposingDelegate)
+        defaultManager.applyTransition(
+            ComposingTransition(
+                rawInput = "--ah",
+                displayText = "--ah",
+                effects = listOf(Effect.UpdatePreedit("--ah", caret = 2)),
+                isComposing = true,
+            ),
+            hostIc.ic,
+        )
+        assertEquals("--ah".length, defaultManager.composingCaretUtf16)
+
+        defaultManager.applyTransition(
+            ComposingTransition(
+                rawInput = "",
+                displayText = "",
+                effects = listOf(Effect.CommitTextReplacingPreedit("--ah")),
+                isComposing = false,
+            ),
+            hostIc.ic,
+            swallowPrecedingAutoSpace = true,
+        )
+        assertEquals("hó--ah", hostIc.documentText)
+        assertEquals(0, defaultManager.composingCaretUtf16)
     }
 }

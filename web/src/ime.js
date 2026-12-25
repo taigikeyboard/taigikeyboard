@@ -82,6 +82,7 @@ const panel = new Panel(
   requireElement("ruler"),
   requireElement("spoken"),
   (position) => {
+    syncHostCursor();
     apply(call((session) => session.clickCandidate(position)));
   },
   (isForward) => {
@@ -93,17 +94,41 @@ const panel = new Panel(
 );
 // The session measures during a key: it needs the widths for that key's labels.
 globalThis.taigiMeasureCells = (runs) => panel.measure(runs);
-const tpsKeyboard = new TpsKeyboard(requireElement("tps-keyboard"), (glyph) => {
-  // The next physical key belongs here too, not to a sidebar control. A cap
-  // takes no focus, so the title keeps it.
+const tpsKeyboard = new TpsKeyboard(
+  requireElement("tps-keyboard"),
+  (glyph) => {
+    focusForCap();
+    if (surface.takeForeignChange()) {
+      run((current) => current.caretMoved());
+    }
+    syncHostCursor();
+    apply(call((session) => session.tpsKeyPress(glyph)));
+  },
+  () => {
+    focusForCap();
+    if (surface.takeForeignChange()) {
+      run((current) => current.caretMoved());
+    }
+    syncHostCursor();
+    apply(call((session) => session.tpsShiftPress()));
+  },
+);
+
+/**
+ * The next physical key belongs in the text too, not to a sidebar control. A
+ * cap takes no focus, so the title keeps it.
+ *
+ * @returns {void}
+ */
+function focusForCap() {
   if (document.activeElement === titleElement) {
     typeInto(titleSurface);
   } else {
     editor.focus();
     typeInto(editorSurface);
   }
-  apply(call((session) => session.tpsKeyPress(glyph)));
-});
+}
+
 const telexGuide = new TelexGuide(requireElement("telex-guide"));
 const sidebar = new Sidebar(
   requireElement("sidebar-toggle"),
@@ -494,7 +519,11 @@ function apply(reply) {
     redrawShortcuts();
   }
   if (reply.emits.length > 0) {
-    surface.batch(() => reply.emits.forEach(applyEmit));
+    const failed = surface.batch(() => reply.emits.forEach(applyEmit));
+    if (failed !== null) {
+      console.error("web.commit.refused", failed);
+      say("web.writeFailed", "failed", { text: failed });
+    }
     placePanel();
   }
 }
@@ -586,6 +615,21 @@ function typeInto(target) {
   }
 }
 
+/** @returns {void} */
+function syncHostCursor() {
+  const { available, hasSelection, charBefore, charAfter } =
+    surface.cursorContext();
+  run((current) =>
+    current.setHostCursor(
+      available,
+      Boolean(hasSelection),
+      charBefore,
+      charAfter,
+      true,
+    ),
+  );
+}
+
 /**
  * @param {KeyboardEvent} event
  * @param {Surface} target
@@ -598,6 +642,7 @@ function onKeyDown(event, target) {
   if (surface.takeForeignChange()) {
     run((current) => current.caretMoved());
   }
+  syncHostCursor();
   const reply = call((current) => current.keyDown(keyJson(event)));
   if (reply.handled) {
     event.preventDefault();
@@ -619,6 +664,7 @@ function onKeyDown(event, target) {
 for (const field of [text, titleElement]) {
   field.addEventListener("keyup", (event) => {
     if (!isForeignComposition(event)) {
+      syncHostCursor();
       apply(call((current) => current.keyUp(keyJson(event))));
     }
   });

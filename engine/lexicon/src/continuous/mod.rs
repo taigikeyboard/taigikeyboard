@@ -80,7 +80,10 @@ pub use abbrev::{
     fetch_abbrev_candidates, AbbrevLeadingBoundary, AbbrevQuery, AbbrevSegment, AbbrevSegments,
 };
 pub use compound::{compound_hanji_exists, find_dictionary_reading, reading_is_dictionary_word};
-pub use edge::{best_candidate_for_key_with_barriers, homophone_words_for_key, EdgeBest};
+pub use edge::{
+    best_candidate_for_key_with_barriers, edge_words_for_key_with_barriers,
+    homophone_words_for_key, EdgeBest, EdgeUserRows,
+};
 pub use exact::fetch_candidates_for_keys_with_barriers;
 pub use partial_prefix::{
     fetch_partial_prefix_candidates, fetch_partial_prefix_candidates_unbounded,
@@ -392,6 +395,10 @@ pub struct ContinuousFetchCtx<'a> {
     /// output (`AppConfig.khinsiann_in_hanji`). Used for custom-vs-builtin
     /// displayed-Hanji collision checks.
     pub khinsiann_in_hanji: bool,
+    /// Word-aware Hanji↔Latin in-word boundary joiner
+    /// (`AppConfig::effective_han_lo_in_word_joiner`). Used alongside
+    /// `khinsiann_in_hanji` for custom-vs-builtin displayed-Hanji collision checks.
+    pub han_lo_in_word_joiner: Option<&'a str>,
     /// Hàn-Lô lām (`AppConfig::lists_roman_twins`, and the fetch's mode is
     /// TL / POJ): every reading also offers its romanization as a word of its
     /// own (`han_lo`). `false` = the dictionary rows as stored.

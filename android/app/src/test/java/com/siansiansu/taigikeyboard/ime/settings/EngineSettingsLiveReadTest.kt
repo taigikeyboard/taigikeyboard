@@ -56,6 +56,13 @@ class EngineSettingsLiveReadTest {
             provider.current.isKhinsiannInHanjiEnabled,
         )
 
+        backing.isAutoSpaceEnabled = true
+        backing.isHanLoAutoSpaceEnabled = true
+        backing.isHanLoInWordHyphenEnabled = true
+        assertEquals(true, provider.current.isAutoSpaceEnabled)
+        assertEquals(true, provider.current.isHanLoAutoSpaceEnabled)
+        assertEquals(true, provider.current.isHanLoInWordHyphenEnabled)
+
         // Repeated reads without mutation return the same value — the
         // reads are re-issued, not memoized at the engine boundary.
         backing.inputMode = "tps"

@@ -160,7 +160,7 @@ class LayoutManager(
             KeyboardMode.SYMBOLS -> {
                 main = LTN(LayoutType.SYMBOLS, "western_$symbolsSuffix")
                 modifier = LTN(LayoutType.SYMBOLS_MOD, "default_$modSuffix")
-                // No number_row extension: the symbols layout already carries the digit row.
+                // No number_row extension: the digits are on the letter keyboards.
             }
 
             KeyboardMode.SYMBOLS2 -> {

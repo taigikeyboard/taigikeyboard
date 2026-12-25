@@ -133,6 +133,10 @@ export class Settings {
     const tpsKeyboardShown = /** @type {HTMLInputElement} */ (
       this.#form.elements.namedItem("tpsKeyboardShown")
     );
+    // The page draws the panel under TPS only; elsewhere its row is off.
+    if (tpsKeyboardShown.disabled) {
+      return;
+    }
     this.#write("tpsKeyboardShown", !tpsKeyboardShown.checked);
   }
 
@@ -187,12 +191,15 @@ export class Settings {
         /** @type {unknown} */ (this.#form.elements)
       );
     const {
+      autoSpaceEnabled,
       cAffricateEnabled,
       candidateAppearanceMode,
       candidateDisplayMode,
       candidateTextSize,
       fHyphenEnabled,
       fontType,
+      hanLoAutoSpaceEnabled,
+      hanLoInWordHyphenEnabled,
       inputMode,
       hanLoMixedEnabled,
       isTranslateSwapped,
@@ -200,6 +207,7 @@ export class Settings {
       outputBothScripts,
       tpsAutoCorrectEnabled,
       tpsKeyboardShown,
+      tpsManualConversionEnabled,
     } = elements;
     const dependentControls =
       /** @type {NodeListOf<HTMLInputElement | HTMLSelectElement>} */ (
@@ -232,6 +240,9 @@ export class Settings {
         item.hidden = !showTpsRules;
       }
     }
+    // Manual TPS conversion via Shift tap (`allows_tps_manual_conversion`):
+    // greys outside TPS while keeping its stored value.
+    tpsManualConversionEnabled.disabled = !isTyping;
     // No Hanji to lead with (`allows_swap_toggle`) or mark (`shows_hanji`).
     const isRomanOnly = candidateDisplayMode.value === "romanOnly";
     isTranslateSwapped.disabled = isRomanOnly;
@@ -246,6 +257,18 @@ export class Settings {
     // TPS commits its Hanji as shown: brackets would land on picks only
     // (`allows_output_both_scripts`).
     outputBothScripts.disabled = isRomanOnly || isTyping;
+    // Three-row auto-space cascade (all disabled under TPS while keeping stored values).
+    const autoSpace = /** @type {HTMLInputElement} */ (autoSpaceEnabled);
+    const hanLoAutoSpace = /** @type {HTMLInputElement} */ (
+      hanLoAutoSpaceEnabled
+    );
+    const hanLoInWordHyphen = /** @type {HTMLInputElement} */ (
+      hanLoInWordHyphenEnabled
+    );
+    autoSpace.disabled = isTyping;
+    hanLoAutoSpace.disabled = isTyping || !autoSpace.checked;
+    hanLoInWordHyphen.disabled =
+      isTyping || !autoSpace.checked || !hanLoAutoSpace.checked;
     const root = document.documentElement;
     root.dataset.theme = candidateAppearanceMode.value;
     root.dataset.font = fontType.value;

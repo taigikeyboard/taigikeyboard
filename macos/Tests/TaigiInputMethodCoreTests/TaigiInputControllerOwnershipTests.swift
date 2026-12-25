@@ -223,7 +223,7 @@ final class TaigiInputControllerOwnershipTests: XCTestCase {
         XCTAssertFalse(pickerPresenter.isShowing)
         roman.controller.deactivateServer(roman.client)
 
-        // TPS: on-screen TPS key panel hides while away and returns when switched back.
+        // TPS: the on-screen mini keyboard hides while away and returns when switched back.
         let tps = try makeSession()
         tps.controller.performShortcutAction(.toggleTps)
         tps.controller.performShortcutAction(.showTpsKeyboard)

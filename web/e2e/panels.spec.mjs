@@ -28,7 +28,7 @@ const cap = (page, glyph) =>
   page.locator(`#tps-keyboard button[data-glyph="${glyph}"]`);
 /** @param {Page} page */
 const shownSetting = (page) =>
-  page.getByRole("checkbox", { name: "Show Phonetic Symbols Mini Keyboard" });
+  page.getByRole("checkbox", { name: "Show Mini Keyboard" });
 const typingTps = { inputMode: "tps", tpsKeyboardShown: true };
 /**
  * The bottom half of a cap, its bare layer.
@@ -61,7 +61,7 @@ test("the panel's chord leaves a composition standing", async ({ page }) => {
 test("the panel follows the mode, and the choice waits for the way back", async ({
   page,
 }) => {
-  // trace: Ctrl+Alt+P = ToggleTps; `is_tps_keyboard_wanted`.
+  // trace: Ctrl+Alt+P = ToggleTps; `tpsKeyboardShown` is kept.
   const editor = await open(page, { settings: typingTps });
   await expect(keyPanel(page)).toBeVisible();
   await editor.press(`${TIER}+p`);
@@ -182,7 +182,55 @@ test("a key lights its cap for a moment", async ({ page }) => {
   await expect(cap(page, "ㄚ")).not.toHaveAttribute("data-lit");
 });
 
-// A phone-wide cap stops at a twelfth of the window while the reader's font
+test("both Shift caps show ⇧, flash on tap, and stay lit while held", async ({
+  page,
+}) => {
+  const editor = await open(page, { settings: typingTps });
+  const left = page.locator('#tps-keyboard button[data-shift="left"]');
+  const right = page.locator('#tps-keyboard button[data-shift="right"]');
+  await expect(left).toContainText("⇧");
+  await expect(right).toContainText("⇧");
+
+  // Quick tap flashes then extinguishes. The page notes the flash itself: it
+  // can be over between two of Playwright's looks.
+  for (const shift of [left, right]) {
+    await shift.evaluate((button) => {
+      new MutationObserver(() => {
+        if (button.hasAttribute("data-lit")) {
+          button.setAttribute("data-was-lit", "");
+        }
+      }).observe(button, { attributeFilter: ["data-lit"] });
+    });
+  }
+  await editor.press("ShiftLeft");
+  await expect(left).toHaveAttribute("data-was-lit");
+  await expect(left).not.toHaveAttribute("data-lit");
+
+  await editor.press("ShiftRight");
+  await expect(right).toHaveAttribute("data-was-lit");
+  await expect(right).not.toHaveAttribute("data-lit");
+
+  // Hold past both FLASH_MS (150 ms) and SHIFT_TAP_MAX_MILLISECONDS (500 ms)
+  // so the cap stays lit while held and releasing does not toggle English mode.
+  await page.keyboard.down("ShiftLeft");
+  await expect(left).toHaveAttribute("data-lit");
+  await page.waitForTimeout(550);
+  await expect(left).toHaveAttribute("data-lit");
+  await page.keyboard.up("ShiftLeft");
+  await expect(left).not.toHaveAttribute("data-lit");
+
+  // Clicking on-screen ⇧ with nothing composed stays in Taigi, and cycles a
+  // pending TPS glyph.
+  await left.click();
+  await editor.press("1");
+  await expect(preedit(page)).toContainText("ㄅ");
+  await left.click();
+  await expect(preedit(page)).toContainText("ㆠ");
+  await right.click();
+  await expect(preedit(page)).toContainText("ㆴ");
+});
+
+// A phone-wide cap stops at 1 / 12.5 of the window while the reader's font
 // size grows the text: every glyph keeps a pixel clear of its cap's edges.
 test("a phone's caps hold their glyphs at a large text size", async ({
   page,

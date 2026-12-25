@@ -3,6 +3,7 @@ package com.siansiansu.taigikeyboard.ime.text.candidates
 import com.siansiansu.taigikeyboard.engine.ContinuousCandidate
 import com.siansiansu.taigikeyboard.engine.ContinuousCommitOutcome
 import com.siansiansu.taigikeyboard.engine.ContinuousPick
+import com.siansiansu.taigikeyboard.engine.proto.AutoSpaceArmKind
 import com.siansiansu.taigikeyboard.engine.proto.CellScript
 import com.siansiansu.taigikeyboard.engine.proto.CommitOutcome
 import com.siansiansu.taigikeyboard.engine.proto.CommitResolution
@@ -131,12 +132,18 @@ class ContinuousPickTest {
             outcome: CommitOutcome,
             earnsAutoSpace: Boolean = false,
             swallowsPrecedingAutoSpace: Boolean = false,
+            prependsLeadingSpace: Boolean = false,
+            appendsTrailingSpace: Boolean = false,
+            nextArm: AutoSpaceArmKind = AutoSpaceArmKind.AUTO_SPACE_ARM_NONE,
         ) = ContinuousCommitOutcome.from(
             CommitResolution
                 .newBuilder()
                 .setOutcome(outcome)
                 .setEarnsAutoSpace(earnsAutoSpace)
                 .setSwallowsPrecedingAutoSpace(swallowsPrecedingAutoSpace)
+                .setPrependsLeadingSpace(prependsLeadingSpace)
+                .setAppendsTrailingSpace(appendsTrailingSpace)
+                .setNextArm(nextArm)
                 .build(),
         )
         assertEquals(ContinuousCommitOutcome.Nailed, outcome(CommitOutcome.COMMIT_OUTCOME_NAILED))
@@ -146,6 +153,21 @@ class ContinuousPickTest {
                 CommitOutcome.COMMIT_OUTCOME_FINALIZED,
                 earnsAutoSpace = true,
                 swallowsPrecedingAutoSpace = true,
+            ),
+        )
+        assertEquals(
+            ContinuousCommitOutcome.Finalized(
+                earnsAutoSpace = true,
+                prependsLeadingSpace = true,
+                appendsTrailingSpace = true,
+                nextArm = AutoSpaceArmKind.AUTO_SPACE_ARM_ROMAN_SPACE,
+            ),
+            outcome(
+                CommitOutcome.COMMIT_OUTCOME_FINALIZED,
+                earnsAutoSpace = true,
+                prependsLeadingSpace = true,
+                appendsTrailingSpace = true,
+                nextArm = AutoSpaceArmKind.AUTO_SPACE_ARM_ROMAN_SPACE,
             ),
         )
         assertEquals(

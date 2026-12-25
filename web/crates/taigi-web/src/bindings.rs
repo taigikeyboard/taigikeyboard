@@ -212,6 +212,12 @@ impl Session {
         self.inner.tps_key_press(glyph)
     }
 
+    /// A click on a `⇧` cap of the TPS key panel.
+    #[wasm_bindgen(js_name = tpsShiftPress)]
+    pub fn tps_shift_press(&mut self) -> String {
+        self.inner.tps_shift_press()
+    }
+
     /// A click on the panel's page arrows.
     #[wasm_bindgen(js_name = turnPage)]
     pub fn turn_page(&mut self, is_forward: bool) -> String {
@@ -250,6 +256,32 @@ impl Session {
     #[wasm_bindgen(js_name = caretMoved)]
     pub fn caret_moved(&mut self) {
         self.inner.caret_moved();
+    }
+
+    /// Updates the host cursor snapshot for auto-space look-behind, look-ahead,
+    /// and strict space-swallow verification immediately before a key event.
+    #[wasm_bindgen(js_name = setHostCursor)]
+    pub fn set_host_cursor(
+        &mut self,
+        available: bool,
+        has_selection: bool,
+        char_before: &str,
+        char_after: &str,
+        can_delete_surrounding: bool,
+    ) {
+        self.inner.set_host_cursor(
+            available,
+            has_selection,
+            char_before,
+            char_after,
+            can_delete_surrounding,
+        );
+    }
+
+    /// Disarms pending auto-space state and invalidates cached cursor context.
+    #[wasm_bindgen(js_name = disarmAutoSpace)]
+    pub fn disarm_auto_space(&mut self) {
+        self.inner.disarm_auto_space();
     }
 
     #[wasm_bindgen(js_name = cancelShiftTap)]

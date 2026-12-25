@@ -42,6 +42,7 @@ class KeyboardViewController: KeyboardInputViewController, ComposingDelegate {
     /// Previous active custom layout. Its keys are baked into the layout; a switch or an edit
     /// re-renders through the keyboard context in `syncSettings()`.
     var lastActiveCustomLayout: CustomLayout?
+    var lastIsGoodTaigiGridOn: Bool?
 
     /// Previous resolved key-height scale. Row height lives in the layout, which
     /// is built once in `createKeyboardView`; when the active/edited theme changes
@@ -305,6 +306,19 @@ class KeyboardViewController: KeyboardInputViewController, ComposingDelegate {
         if actionHandler?.hostText.isEchoOfOwnCommit() == true {
             return
         }
+        // Disarm auto-space on external edits or touch-caret moves (auto-space revamp §iOS).
+        // Skip during our own writes, deferred Turn-2 swallow, active composing, or when the
+        // live caret still matches the last armed anchor.
+        if let handler = actionHandler,
+           handler.hasAnyAutoSpaceArm,
+           !handler.composingManager.selfCommitInProgress,
+           !handler.hostText.isInEvent,
+           !handler.hostText.hasDeferredWrite,
+           !handler.composingManager.isComposing,
+           !handler.hostText.matchesArmedCaretAnchor()
+        {
+            handler.disarmAutoSpace()
+        }
         super.textDidChange(textInput)
         actionHandler?.nextWordController.resetAndClearUI()
     }
@@ -451,17 +465,28 @@ class KeyboardViewController: KeyboardInputViewController, ComposingDelegate {
 
     // MARK: - Settings Observer
 
-    /// Observe main app settings via App Group UserDefaults → syncSettings()
+    /// Settings changes in the App Group UserDefaults → syncSettings()
     private func setupSettingsObserver() {
+        let defaults = keyboardSettings.settingsUserDefaults
         NotificationCenter.default.publisher(
             for: UserDefaults.didChangeNotification,
-            object: keyboardSettings.settingsUserDefaults,
+            object: defaults,
         )
         .receive(on: DispatchQueue.main)
         .sink { [weak self] _ in
             self?.syncSettings()
         }
         .store(in: &cancellables)
+
+        // That notification covers this process's writes only. A layout picked in the main app while the
+        // keyboard is up is relayed as one, for the sink above and `TaigiKeyboardView`. A pick writes several
+        // keys: the debounce syncs once, after the last.
+        let layoutObserver = UserDefaultsKeyObserver(defaults: defaults, keys: SharedSettings.layoutKeys)
+        layoutObserver.changes
+            .debounce(for: .milliseconds(50), scheduler: DispatchQueue.main)
+            .sink { NotificationCenter.default.post(name: UserDefaults.didChangeNotification, object: defaults) }
+            .store(in: &cancellables)
+        AnyCancellable(layoutObserver).store(in: &cancellables)
     }
 
     /// Settings observer + keyboard-case guards stop with the keyboard (`performCleanup()`).

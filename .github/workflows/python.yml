@@ -28,11 +28,16 @@ on:
       - 'tools/windows/**'
       - 'tools/layouts/**'
       - '!tools/layouts/geometry/**'
+      # test_build_index.py reads the real records: one that does not read stops the site build.
+      - 'docs/community-layouts/**'
       - '.github/ISSUE_TEMPLATE/layout.yml'
       - '.github/workflows/layout-submission.yml'
       - 'e2e/**'
       - 'dictionary/sources/official/kautian/config.yaml'
       - '.github/workflows/kautian-watch.yml'
+      - 'dictionary/sources/official/taigitv/data/raw/**'
+      - 'dictionary/sources/official/taigitv/config.yaml'
+      - '.github/workflows/taigitv-watch.yml'
       - '.github/workflows/python.yml'
   push:
     branches: [main]
@@ -50,11 +55,16 @@ on:
       - 'tools/windows/**'
       - 'tools/layouts/**'
       - '!tools/layouts/geometry/**'
+      # test_build_index.py reads the real records: one that does not read stops the site build.
+      - 'docs/community-layouts/**'
       - '.github/ISSUE_TEMPLATE/layout.yml'
       - '.github/workflows/layout-submission.yml'
       - 'e2e/**'
       - 'dictionary/sources/official/kautian/config.yaml'
       - '.github/workflows/kautian-watch.yml'
+      - 'dictionary/sources/official/taigitv/data/raw/**'
+      - 'dictionary/sources/official/taigitv/config.yaml'
+      - '.github/workflows/taigitv-watch.yml'
       - '.github/workflows/python.yml'
 
 permissions:
@@ -120,6 +130,9 @@ jobs:
 
       - name: Kautian watch tests
         run: python -m pytest tools/kautian_watch_test.py -q
+
+      - name: Taigitv watch tests
+        run: python -m pytest tools/taigitv_watch_test.py -q
 
       - name: e2e analyzer tests (also validate e2e/scenarios)
         working-directory: e2e/analyzer

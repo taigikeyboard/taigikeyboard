@@ -2,15 +2,15 @@
 //! (`docs/architecture/auto-space-revamp-roadmap.md` D1, D5, D6, D9–D11, D13).
 
 use phonetics::api::{
-    is_attaching_punctuation, is_spaced_punctuation, leading_script, trailing_script,
-    BoundaryScript,
+    ends_with_han_lo_alphanumeric, is_attaching_punctuation, is_spaced_punctuation, leading_script,
+    starts_with_han_lo_alphanumeric, trailing_script, BoundaryScript,
 };
 use protos::engine::{
     AppConfig, AutoSpaceArmKind, HostContextAvailability, HostCursorContext, IdleAutoSpaceAction,
-    IdleAutoSpaceResolution, ResolveIdleKey,
+    IdleAutoSpaceResolution, ResolveIdleKey, SyllableSeparator,
 };
 
-use crate::commit_text::{should_append_space, should_swallow_preceding_space};
+use crate::commit_text::should_append_space;
 
 /// Two-slot auto-space provenance kept inside `EngineState` so a generation
 /// mismatch reset (`Engine::reset`) clears both slots silently.
@@ -83,15 +83,36 @@ fn has_armed_space(arm: AutoSpaceArmKind) -> bool {
     )
 }
 
+fn should_prepend_han_lo_space(
+    text: &str,
+    prev_arm: AutoSpaceArmKind,
+    host_cursor: Option<&HostCursorContext>,
+) -> bool {
+    if text.is_empty() {
+        return false;
+    }
+    let text_is_hanji = leading_script(text) == BoundaryScript::Hanji;
+    let text_is_alnum = starts_with_han_lo_alphanumeric(text);
+    if !text_is_hanji && !text_is_alnum {
+        return false;
+    }
+    match host_cursor.map(|h| (h, h.availability())) {
+        Some((h, HostContextAvailability::HostContextAvailable)) => {
+            let before_is_hanji = trailing_script(&h.char_before) == BoundaryScript::Hanji;
+            let before_is_alnum = ends_with_han_lo_alphanumeric(&h.char_before);
+            (before_is_hanji && text_is_alnum) || (before_is_alnum && text_is_hanji)
+        }
+        Some((_, HostContextAvailability::HostContextSelection)) => false,
+        _ => prev_arm == AutoSpaceArmKind::AutoSpaceArmBareHanji && text_is_alnum,
+    }
+}
+
 /// Compute swallow / prepend / trailing-append / `next_arm` for a finalizing
 /// commit of `committed_text` relative to `prev_arm` (`composing_arm` for
 /// compositions, `idle_arm` for `CommitPrediction`).
 ///
-/// Legacy compatibility (Phases 1–4): when `host_cursor` is `None`,
-/// `swallows` preserves the pre-revamp `committed_text.starts_with('-')`
-/// behavior so unmigrated callers and existing unit tests stay green.
-/// Once a platform supplies `host_cursor` (`Some(...)`), destructive swallows
-/// strictly require provenance arm + host verification (D10).
+/// Destructive swallows strictly require provenance arm + host verification
+/// (`host_cursor` present and reporting a collapsed caret after ASCII space).
 pub(crate) fn resolve_commit_auto_space(
     prev_arm: AutoSpaceArmKind,
     committed_text: &str,
@@ -102,9 +123,7 @@ pub(crate) fn resolve_commit_auto_space(
 ) -> CommitAutoSpaceVerdict {
     if config.is_tps_layout() {
         return CommitAutoSpaceVerdict {
-            // temporary, remove after Phase 5 (#1430): preserve pre-revamp
-            // leading-hyphen swallow for unmigrated `host_cursor: None` callers.
-            swallows: host_cursor.is_none() && should_swallow_preceding_space(committed_text),
+            swallows: false,
             prepends: false,
             appends: false,
             next_arm: AutoSpaceArmKind::AutoSpaceArmNone,
@@ -116,41 +135,21 @@ pub(crate) fn resolve_commit_auto_space(
     let bracket_on = config.effective_bracket_spacing();
     let spacing_live = auto_on || bracket_on;
 
-    let swallows = match host_cursor {
-        // temporary, remove after Phase 5 (#1430): preserve pre-revamp
-        // leading-hyphen swallow for unmigrated `host_cursor: None` callers.
-        None => should_swallow_preceding_space(committed_text),
-        Some(_) => {
-            let is_leading_hyphen = committed_text.starts_with('-');
-            let is_roman_space_then_hanji = prev_arm == AutoSpaceArmKind::AutoSpaceArmRomanSpace
-                && auto_on
-                && !han_lo_on
-                && leading_script(committed_text) == BoundaryScript::Hanji;
-            has_armed_space(prev_arm)
-                && spacing_live
-                && (is_leading_hyphen || is_roman_space_then_hanji)
-                && host_verified_space(host_cursor)
-        }
+    let swallows = {
+        let is_leading_hyphen = committed_text.starts_with('-');
+        let is_roman_space_then_hanji = prev_arm == AutoSpaceArmKind::AutoSpaceArmRomanSpace
+            && auto_on
+            && !han_lo_on
+            && leading_script(committed_text) == BoundaryScript::Hanji;
+        has_armed_space(prev_arm)
+            && spacing_live
+            && (is_leading_hyphen || is_roman_space_then_hanji)
+            && host_verified_space(host_cursor)
     };
 
-    let prepends = if !swallows && han_lo_on && !committed_text.is_empty() {
-        let commit_start = leading_script(committed_text);
-        if let Some(h) = host_cursor
-            .filter(|h| h.availability() == HostContextAvailability::HostContextAvailable)
-        {
-            let before = trailing_script(&h.char_before);
-            matches!(
-                (before, commit_start),
-                (BoundaryScript::Hanji, BoundaryScript::Latin)
-                    | (BoundaryScript::Latin, BoundaryScript::Hanji)
-            )
-        } else {
-            prev_arm == AutoSpaceArmKind::AutoSpaceArmBareHanji
-                && commit_start == BoundaryScript::Latin
-        }
-    } else {
-        false
-    };
+    let prepends = !swallows
+        && han_lo_on
+        && should_prepend_han_lo_space(committed_text, prev_arm, host_cursor);
 
     let suppress_trailing = char_after_suppresses_trailing(host_cursor);
     let (appends, next_arm) = if is_candidate_or_prediction
@@ -225,6 +224,7 @@ pub(crate) fn resolve_idle_key(
                     // bare-space swallow (`SwallowOnly`); capable clients with an outdated
                     // or missing report must refuse.
                     HostContextAvailability::HostContextUnavailable => !h.can_delete_surrounding,
+                    HostContextAvailability::HostContextSelection => false,
                     HostContextAvailability::HostContextUnspecified => false,
                 }
         });
@@ -232,6 +232,24 @@ pub(crate) fn resolve_idle_key(
             IdleAutoSpaceResolution {
                 action: IdleAutoSpaceAction::IdleAutoSpaceSwallowPrecedingSpaceOnly as i32,
                 replacement_text: String::new(),
+                next_arm: AutoSpaceArmKind::AutoSpaceArmNone as i32,
+            }
+        } else {
+            IdleAutoSpaceResolution {
+                action: IdleAutoSpaceAction::IdleAutoSpaceNone as i32,
+                replacement_text: String::new(),
+                next_arm: AutoSpaceArmKind::AutoSpaceArmNone as i32,
+            }
+        }
+    } else if !req.is_external_text && phonetics::api::is_joiner_punctuation(&req.text) {
+        if idle_arm == AutoSpaceArmKind::AutoSpaceArmRomanSpace
+            && spacing_live
+            && config.syllable_separator() != SyllableSeparator::Space
+            && host_verified_space(host_cursor)
+        {
+            IdleAutoSpaceResolution {
+                action: IdleAutoSpaceAction::IdleAutoSpaceSwapPrecedingSpaceWithText as i32,
+                replacement_text: req.text.clone(),
                 next_arm: AutoSpaceArmKind::AutoSpaceArmNone as i32,
             }
         } else {
@@ -267,16 +285,9 @@ pub(crate) fn resolve_idle_key(
                 next_arm: AutoSpaceArmKind::AutoSpaceArmNone as i32,
             }
         }
-    } else if req.is_external_text {
-        let should_prepend = han_lo_on
-            && leading_script(&req.text) == BoundaryScript::Latin
-            && if let Some(h) = host_cursor
-                .filter(|h| h.availability() == HostContextAvailability::HostContextAvailable)
-            {
-                trailing_script(&h.char_before) == BoundaryScript::Hanji
-            } else {
-                idle_arm == AutoSpaceArmKind::AutoSpaceArmBareHanji
-            };
+    } else {
+        let should_prepend =
+            han_lo_on && should_prepend_han_lo_space(&req.text, idle_arm, host_cursor);
         let next_arm = arm_after_plain_text(&req.text, han_lo_on);
         if should_prepend {
             IdleAutoSpaceResolution {
@@ -290,12 +301,6 @@ pub(crate) fn resolve_idle_key(
                 replacement_text: String::new(),
                 next_arm: next_arm as i32,
             }
-        }
-    } else {
-        IdleAutoSpaceResolution {
-            action: IdleAutoSpaceAction::IdleAutoSpaceNone as i32,
-            replacement_text: String::new(),
-            next_arm: arm_after_plain_text(&req.text, han_lo_on) as i32,
         }
     };
 
@@ -845,6 +850,158 @@ mod tests {
         assert_eq!(st.idle_arm, AutoSpaceArmKind::AutoSpaceArmNone);
     }
 
+    fn selection() -> HostCursorContext {
+        HostCursorContext {
+            availability: HostContextAvailability::HostContextSelection as i32,
+            ..HostCursorContext::default()
+        }
+    }
+
+    #[test]
+    fn active_selection_suppresses_swallows_and_bare_hanji_prepend() {
+        let hanlo_on = cfg("tl", true, true, false, false);
+        let sel = selection();
+
+        // Commit finalizing while replacing a selection must not prepend via BareHanji
+        // and must not swallow a preceding space.
+        let v = resolve_commit_auto_space(
+            AutoSpaceArmKind::AutoSpaceArmBareHanji,
+            "guá",
+            false,
+            true,
+            &hanlo_on,
+            Some(&sel),
+        );
+        assert!(!v.prepends);
+        assert!(!v.swallows);
+
+        let v_swallow = resolve_commit_auto_space(
+            AutoSpaceArmKind::AutoSpaceArmRomanSpace,
+            "--ah",
+            false,
+            true,
+            &hanlo_on,
+            Some(&sel),
+        );
+        assert!(!v_swallow.swallows);
+        assert!(!v_swallow.prepends);
+
+        // Idle bare Space over a selection must not swallow.
+        let mut st = AutoSpaceState {
+            idle_arm: AutoSpaceArmKind::AutoSpaceArmRomanSpace,
+            composing_arm: AutoSpaceArmKind::AutoSpaceArmNone,
+        };
+        let r_space = resolve_idle_key(
+            &ResolveIdleKey {
+                text: " ".to_owned(),
+                is_bare_space: true,
+                is_external_text: false,
+            },
+            &mut st,
+            &hanlo_on,
+            Some(&HostCursorContext {
+                caret_matches_arm: true,
+                can_delete_surrounding: false,
+                ..sel.clone()
+            }),
+        );
+        assert_eq!(r_space.action(), IdleAutoSpaceAction::IdleAutoSpaceNone);
+
+        // Idle external/English text replacing a selection must not prepend via BareHanji.
+        let mut st = AutoSpaceState {
+            idle_arm: AutoSpaceArmKind::AutoSpaceArmBareHanji,
+            composing_arm: AutoSpaceArmKind::AutoSpaceArmNone,
+        };
+        let r_ext = resolve_idle_key(
+            &ResolveIdleKey {
+                text: "hello".to_owned(),
+                is_bare_space: false,
+                is_external_text: true,
+            },
+            &mut st,
+            &hanlo_on,
+            Some(&sel),
+        );
+        assert_eq!(r_ext.action(), IdleAutoSpaceAction::IdleAutoSpaceNone);
+    }
+
+    #[test]
+    fn idle_khinsiann_dot_joiner_swaps_only_roman_space_outside_space_separator() {
+        let ok = host(" ", "", true, true);
+        let req = ResolveIdleKey {
+            text: "\u{00b7}".to_owned(),
+            is_bare_space: false,
+            is_external_text: false,
+        };
+
+        // Hyphen and None separators replace RomanSpace with bare `·` and clear the arm.
+        for sep in [SyllableSeparator::Hyphen, SyllableSeparator::None] {
+            let config = AppConfig {
+                syllable_separator: sep as i32,
+                ..cfg("tl", true, false, false, false)
+            };
+            let mut st = AutoSpaceState {
+                idle_arm: AutoSpaceArmKind::AutoSpaceArmRomanSpace,
+                composing_arm: AutoSpaceArmKind::AutoSpaceArmNone,
+            };
+            let r = resolve_idle_key(&req, &mut st, &config, Some(&ok));
+            assert_eq!(
+                r.action(),
+                IdleAutoSpaceAction::IdleAutoSpaceSwapPrecedingSpaceWithText,
+                "sep={sep:?}"
+            );
+            assert_eq!(r.replacement_text, "\u{00b7}", "sep={sep:?}");
+            assert_eq!(st.idle_arm, AutoSpaceArmKind::AutoSpaceArmNone);
+        }
+
+        // Space separator keeps the space (`hōo ·guá`).
+        let space_cfg = AppConfig {
+            syllable_separator: SyllableSeparator::Space as i32,
+            ..cfg("tl", true, false, false, false)
+        };
+        let mut st = AutoSpaceState {
+            idle_arm: AutoSpaceArmKind::AutoSpaceArmRomanSpace,
+            composing_arm: AutoSpaceArmKind::AutoSpaceArmNone,
+        };
+        let r = resolve_idle_key(&req, &mut st, &space_cfg, Some(&ok));
+        assert_eq!(r.action(), IdleAutoSpaceAction::IdleAutoSpaceNone);
+        assert_eq!(st.idle_arm, AutoSpaceArmKind::AutoSpaceArmNone);
+
+        // BracketSpace, TPS, and unverified host never replace the space.
+        let hyphen_cfg = AppConfig {
+            syllable_separator: SyllableSeparator::Hyphen as i32,
+            ..cfg("tl", true, false, false, false)
+        };
+        let mut st = AutoSpaceState {
+            idle_arm: AutoSpaceArmKind::AutoSpaceArmBracketSpace,
+            composing_arm: AutoSpaceArmKind::AutoSpaceArmNone,
+        };
+        assert_eq!(
+            resolve_idle_key(&req, &mut st, &hyphen_cfg, Some(&ok)).action(),
+            IdleAutoSpaceAction::IdleAutoSpaceNone
+        );
+        let tps_cfg = AppConfig {
+            syllable_separator: SyllableSeparator::Hyphen as i32,
+            ..cfg("tps", true, true, true, true)
+        };
+        let mut st = AutoSpaceState {
+            idle_arm: AutoSpaceArmKind::AutoSpaceArmRomanSpace,
+            composing_arm: AutoSpaceArmKind::AutoSpaceArmNone,
+        };
+        assert_eq!(
+            resolve_idle_key(&req, &mut st, &tps_cfg, Some(&ok)).action(),
+            IdleAutoSpaceAction::IdleAutoSpaceNone
+        );
+        let mut st = AutoSpaceState {
+            idle_arm: AutoSpaceArmKind::AutoSpaceArmRomanSpace,
+            composing_arm: AutoSpaceArmKind::AutoSpaceArmNone,
+        };
+        assert_eq!(
+            resolve_idle_key(&req, &mut st, &hyphen_cfg, Some(&unavailable())).action(),
+            IdleAutoSpaceAction::IdleAutoSpaceNone
+        );
+    }
+
     #[test]
     fn abort_to_idle_clears_destructive_arms_and_keeps_bare_hanji() {
         for destructive in [
@@ -877,5 +1034,374 @@ mod tests {
             state.auto_space.composing_arm,
             AutoSpaceArmKind::AutoSpaceArmNone
         );
+    }
+
+    #[test]
+    fn idle_alphanumeric_prepends_han_lo_space_without_trailing_arm() {
+        let hanlo_on = cfg("tl", true, true, false, false);
+        let hanlo_off = cfg("tl", true, false, false, false);
+        let tps = cfg("tps", true, true, true, true);
+
+        // Idle pass-through (is_external_text: false) Latin and ASCII digits prepend after Hanji.
+        for text in ["q", "W", "1"] {
+            let mut st = AutoSpaceState::default();
+            let res = resolve_idle_key(
+                &ResolveIdleKey {
+                    text: text.to_owned(),
+                    is_bare_space: false,
+                    is_external_text: false,
+                },
+                &mut st,
+                &hanlo_on,
+                Some(&host("我", "", false, false)),
+            );
+            assert_eq!(
+                res.action(),
+                IdleAutoSpaceAction::IdleAutoSpacePrependLeadingSpaceToText,
+                "{text}"
+            );
+            assert_eq!(res.replacement_text, format!(" {text}"));
+            assert_eq!(st.idle_arm, AutoSpaceArmKind::AutoSpaceArmNone);
+        }
+
+        // Unavailable falls back to BareHanji once, then clears so chained keys stay adjacent.
+        let mut st = AutoSpaceState {
+            idle_arm: AutoSpaceArmKind::AutoSpaceArmBareHanji,
+            composing_arm: AutoSpaceArmKind::AutoSpaceArmNone,
+        };
+        let q = resolve_idle_key(
+            &ResolveIdleKey {
+                text: "q".to_owned(),
+                is_bare_space: false,
+                is_external_text: false,
+            },
+            &mut st,
+            &hanlo_on,
+            Some(&unavailable()),
+        );
+        assert_eq!(
+            q.action(),
+            IdleAutoSpaceAction::IdleAutoSpacePrependLeadingSpaceToText
+        );
+        assert_eq!(q.replacement_text, " q");
+        assert_eq!(st.idle_arm, AutoSpaceArmKind::AutoSpaceArmNone);
+        let w = resolve_idle_key(
+            &ResolveIdleKey {
+                text: "w".to_owned(),
+                is_bare_space: false,
+                is_external_text: false,
+            },
+            &mut st,
+            &hanlo_on,
+            Some(&unavailable()),
+        );
+        assert_eq!(w.action(), IdleAutoSpaceAction::IdleAutoSpaceNone);
+
+        // Selection suppresses prepend even with BareHanji armed.
+        let mut st = AutoSpaceState {
+            idle_arm: AutoSpaceArmKind::AutoSpaceArmBareHanji,
+            composing_arm: AutoSpaceArmKind::AutoSpaceArmNone,
+        };
+        assert_eq!(
+            resolve_idle_key(
+                &ResolveIdleKey {
+                    text: "q".to_owned(),
+                    is_bare_space: false,
+                    is_external_text: false,
+                },
+                &mut st,
+                &hanlo_on,
+                Some(&selection()),
+            )
+            .action(),
+            IdleAutoSpaceAction::IdleAutoSpaceNone
+        );
+
+        // Latin, digit, or space before the caret never prepends.
+        for before in ["q", "1", " "] {
+            let mut st = AutoSpaceState::default();
+            assert_eq!(
+                resolve_idle_key(
+                    &ResolveIdleKey {
+                        text: "w".to_owned(),
+                        is_bare_space: false,
+                        is_external_text: false,
+                    },
+                    &mut st,
+                    &hanlo_on,
+                    Some(&host(before, "", false, false)),
+                )
+                .action(),
+                IdleAutoSpaceAction::IdleAutoSpaceNone,
+                "before={before:?}"
+            );
+        }
+
+        // RomanSpace (guá␣) + q or 1 neither swallows nor prepends, and disarms.
+        for text in ["q", "1"] {
+            let mut st = AutoSpaceState {
+                idle_arm: AutoSpaceArmKind::AutoSpaceArmRomanSpace,
+                composing_arm: AutoSpaceArmKind::AutoSpaceArmNone,
+            };
+            let res = resolve_idle_key(
+                &ResolveIdleKey {
+                    text: text.to_owned(),
+                    is_bare_space: false,
+                    is_external_text: false,
+                },
+                &mut st,
+                &hanlo_on,
+                Some(&host(" ", "", true, true)),
+            );
+            assert_eq!(res.action(), IdleAutoSpaceAction::IdleAutoSpaceNone);
+            assert_eq!(st.idle_arm, AutoSpaceArmKind::AutoSpaceArmNone);
+        }
+
+        // Han-Lo OFF, TPS, full-width digits, and opening punctuation never prepend.
+        for (cfg, text) in [
+            (&hanlo_off, "q"),
+            (&hanlo_off, "1"),
+            (&tps, "q"),
+            (&tps, "1"),
+            (&hanlo_on, "５"),
+            (&hanlo_on, "("),
+        ] {
+            let mut st = AutoSpaceState {
+                idle_arm: AutoSpaceArmKind::AutoSpaceArmBareHanji,
+                composing_arm: AutoSpaceArmKind::AutoSpaceArmNone,
+            };
+            assert_eq!(
+                resolve_idle_key(
+                    &ResolveIdleKey {
+                        text: text.to_owned(),
+                        is_bare_space: false,
+                        is_external_text: false,
+                    },
+                    &mut st,
+                    cfg,
+                    Some(&host("我", "", false, false)),
+                )
+                .action(),
+                IdleAutoSpaceAction::IdleAutoSpaceNone,
+                "text={text:?}"
+            );
+            assert_eq!(st.idle_arm, AutoSpaceArmKind::AutoSpaceArmNone);
+        }
+
+        // Mobile English (is_external_text: true) digit after Hanji also prepends.
+        let mut st = AutoSpaceState::default();
+        let res_ext_digit = resolve_idle_key(
+            &ResolveIdleKey {
+                text: "1".to_owned(),
+                is_bare_space: false,
+                is_external_text: true,
+            },
+            &mut st,
+            &hanlo_on,
+            Some(&host("我", "", false, false)),
+        );
+        assert_eq!(
+            res_ext_digit.action(),
+            IdleAutoSpaceAction::IdleAutoSpacePrependLeadingSpaceToText
+        );
+        assert_eq!(res_ext_digit.replacement_text, " 1");
+        assert_eq!(st.idle_arm, AutoSpaceArmKind::AutoSpaceArmNone);
+
+        // Idle/external Hanji after ASCII digit or Latin letter prepends and arms BareHanji.
+        for before in ["0", "a", "é"] {
+            let mut st = AutoSpaceState::default();
+            let res = resolve_idle_key(
+                &ResolveIdleKey {
+                    text: "箍".to_owned(),
+                    is_bare_space: false,
+                    is_external_text: false,
+                },
+                &mut st,
+                &hanlo_on,
+                Some(&host(before, "", false, false)),
+            );
+            assert_eq!(
+                res.action(),
+                IdleAutoSpaceAction::IdleAutoSpacePrependLeadingSpaceToText,
+                "before={before:?}"
+            );
+            assert_eq!(res.replacement_text, " 箍");
+            assert_eq!(st.idle_arm, AutoSpaceArmKind::AutoSpaceArmBareHanji);
+        }
+
+        // Full-width digit before Hanji or active selection suppresses idle Hanji prepend.
+        for h in [host("５", "", false, false), selection()] {
+            let mut st = AutoSpaceState {
+                idle_arm: AutoSpaceArmKind::AutoSpaceArmBareHanji,
+                composing_arm: AutoSpaceArmKind::AutoSpaceArmNone,
+            };
+            let res = resolve_idle_key(
+                &ResolveIdleKey {
+                    text: "箍".to_owned(),
+                    is_bare_space: false,
+                    is_external_text: false,
+                },
+                &mut st,
+                &hanlo_on,
+                Some(&h),
+            );
+            assert_eq!(res.action(), IdleAutoSpaceAction::IdleAutoSpaceNone);
+            assert_eq!(st.idle_arm, AutoSpaceArmKind::AutoSpaceArmBareHanji);
+        }
+    }
+
+    #[test]
+    fn commit_han_lo_prepend_includes_ascii_digits_without_trailing_arm() {
+        let hanlo_on = cfg("tl", true, true, false, false);
+        let hanlo_off = cfg("tl", true, false, false, false);
+        let tps = cfg("tps", true, true, true, true);
+
+        // 100| + 箍 -> "100 箍" (prepends, no trailing space, arms BareHanji).
+        let v = resolve_commit_auto_space(
+            AutoSpaceArmKind::AutoSpaceArmNone,
+            "箍",
+            false,
+            true,
+            &hanlo_on,
+            Some(&host("0", "", false, true)),
+        );
+        assert_eq!(
+            v,
+            CommitAutoSpaceVerdict {
+                swallows: false,
+                prepends: true,
+                appends: false,
+                next_arm: AutoSpaceArmKind::AutoSpaceArmBareHanji,
+            }
+        );
+
+        // 100| + 啥mih -> prepends AND appends trailing RomanSpace.
+        let v = resolve_commit_auto_space(
+            AutoSpaceArmKind::AutoSpaceArmNone,
+            "啥mih",
+            false,
+            true,
+            &hanlo_on,
+            Some(&host("0", "", false, true)),
+        );
+        assert_eq!(
+            v,
+            CommitAutoSpaceVerdict {
+                swallows: false,
+                prepends: true,
+                appends: true,
+                next_arm: AutoSpaceArmKind::AutoSpaceArmRomanSpace,
+            }
+        );
+
+        // Alnum| -> Alnum never prepends.
+        for (before, commit, expected_appends, expected_arm) in [
+            ("0", "guá", true, AutoSpaceArmKind::AutoSpaceArmRomanSpace),
+            ("0", "110", false, AutoSpaceArmKind::AutoSpaceArmNone),
+            ("a", "110", false, AutoSpaceArmKind::AutoSpaceArmNone),
+        ] {
+            let v = resolve_commit_auto_space(
+                AutoSpaceArmKind::AutoSpaceArmNone,
+                commit,
+                false,
+                true,
+                &hanlo_on,
+                Some(&host(before, "", false, true)),
+            );
+            assert_eq!(
+                v,
+                CommitAutoSpaceVerdict {
+                    swallows: false,
+                    prepends: false,
+                    appends: expected_appends,
+                    next_arm: expected_arm,
+                },
+                "before={before:?} commit={commit:?}"
+            );
+        }
+
+        // 我| + 110 / 3C 產品 -> prepends, never appends trailing auto-space for digits.
+        let v_110 = resolve_commit_auto_space(
+            AutoSpaceArmKind::AutoSpaceArmNone,
+            "110",
+            false,
+            true,
+            &hanlo_on,
+            Some(&host("我", "", false, true)),
+        );
+        assert_eq!(
+            v_110,
+            CommitAutoSpaceVerdict {
+                swallows: false,
+                prepends: true,
+                appends: false,
+                next_arm: AutoSpaceArmKind::AutoSpaceArmNone,
+            }
+        );
+        let v_3c = resolve_commit_auto_space(
+            AutoSpaceArmKind::AutoSpaceArmNone,
+            "3C 產品",
+            false,
+            true,
+            &hanlo_on,
+            Some(&host("我", "", false, true)),
+        );
+        assert_eq!(
+            v_3c,
+            CommitAutoSpaceVerdict {
+                swallows: false,
+                prepends: true,
+                appends: false,
+                next_arm: AutoSpaceArmKind::AutoSpaceArmBareHanji,
+            }
+        );
+
+        // Unavailable host + BareHanji fallback prepends for digit-opening commits.
+        for commit in ["110", "3C 產品"] {
+            let v = resolve_commit_auto_space(
+                AutoSpaceArmKind::AutoSpaceArmBareHanji,
+                commit,
+                false,
+                true,
+                &hanlo_on,
+                Some(&unavailable()),
+            );
+            assert!(v.prepends, "commit={commit:?}");
+            assert!(!v.appends, "commit={commit:?}");
+        }
+
+        // Full-width digit, selection, Han-Lo OFF, and TPS never prepend.
+        for (cfg, commit, h) in [
+            (&hanlo_on, "箍", host("５", "", false, true)),
+            (&hanlo_on, "箍", selection()),
+            (&hanlo_on, "110", selection()),
+            (&hanlo_off, "箍", host("0", "", false, true)),
+            (&hanlo_off, "110", host("我", "", false, true)),
+            (&tps, "箍", host("0", "", false, true)),
+            (&tps, "110", host("我", "", false, true)),
+        ] {
+            let v = resolve_commit_auto_space(
+                AutoSpaceArmKind::AutoSpaceArmBareHanji,
+                commit,
+                false,
+                true,
+                cfg,
+                Some(&h),
+            );
+            assert!(!v.prepends, "commit={commit:?} h={h:?}");
+        }
+
+        // RomanSpace + "110" under (ON, OFF) with verified space never swallows.
+        let v_no_swallow = resolve_commit_auto_space(
+            AutoSpaceArmKind::AutoSpaceArmRomanSpace,
+            "110",
+            false,
+            true,
+            &hanlo_off,
+            Some(&host(" ", "", true, true)),
+        );
+        assert!(!v_no_swallow.swallows);
+        assert!(!v_no_swallow.prepends);
+        assert!(!v_no_swallow.appends);
     }
 }

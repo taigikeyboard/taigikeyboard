@@ -83,7 +83,8 @@ fn fixture_rows() -> Vec<Row> {
             hanji: "去啊",
             tl: "khì--ah",
             syll: 2,
-            freq: 16,
+            // trace: 15.69 / 5^0.2 = 11.37 > 去 5.84 / 3^0.2 + 矣 6.48 / 2^0.2 = 10.33.
+            freq: 1,
         },
         // Production stores the khinsiann single without its `--` (矣 `ah`).
         Row {

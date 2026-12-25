@@ -22,6 +22,7 @@ struct SettingsSnapshot {
     // Per-theme key shadow, tri-state: nil = keep KeyboardKit's standard shadow (default / built-in themes),
     // 0 = explicitly no shadow (custom theme slider at 0), >0 = explicit shadow point size.
     let keyShadowIntensity: CGFloat?
+    let goodTaigiWheelStyle: GoodTaigiWheelStyle
 }
 
 extension SettingsSnapshot {

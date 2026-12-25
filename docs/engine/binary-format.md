@@ -13,8 +13,8 @@ Four read-only binary assets live in the dictionary bundle (`assets/dictionaries
 
 | File | Magic | Purpose | Size |
 |---|---|---|---|
-| `dictionary.bin` | `TKDB` | rowid → {bitmask, frequency, hanzi, tl, walker_cost} + walker bigram pair counts | ~8.6 MB |
-| `association.bin` | `TKWA` | prev_word → list of next-word predictions | ~3.1 MB |
+| `dictionary.bin` | `TKDB` | rowid → {bitmask, frequency, hanzi, tl, walker_cost} + walker bigram pair counts | ~13.5 MB |
+| `association.bin` | `TKWA` | prev_word → list of next-word predictions | ~7.9 MB |
 | `dictionary.fst` | (fst) | prefix key → rowid (for prefix + exact lookup) | ~9.2 MB |
 | `syllables.fst` | (fst) | valid-syllable inventory per romanization family (§3.5) | small |
 
@@ -33,7 +33,7 @@ All formats use **little-endian** integers and **strict UTF-8** strings. The Rus
 +---------------------------------------------------+
 | Header (56 bytes)                                 |
 |   "TKDB"                4 bytes                   |
-|   version (u32 LE)      4 bytes  (currently 6)    |
+|   version (u32 LE)      4 bytes  (currently 7)    |
 |   record_count (u32 LE) 4 bytes                   |
 |   build_ts (u32 LE)     4 bytes  (build id)       |
 |   tokens_N (u64 LE)     8 bytes                   |
@@ -47,13 +47,13 @@ All formats use **little-endian** integers and **strict UTF-8** strings. The Rus
 |   record_count × u32 LE                           |
 |   absolute byte offset to each record             |
 +---------------------------------------------------+
-| Bigram section (v6, §1.5)                         |
+| Bigram section (v7, §1.5)                         |
 |   word_of_record  record_count × u32 LE           |
 |   words           W × (pair_start u32 LE,         |
 |                        pair_len u32 LE,           |
 |                        total u32 LE)              |
-|   pairs           P × (next_word u32 LE,          |
-|                        count u32 LE)              |
+|   pairs           P × u32 LE                      |
+|                   (next_word << 14 | count)       |
 +---------------------------------------------------+
 | Record section (variable-length records)          |
 |   bitmask        u16 LE  (2 bytes)                |
@@ -72,20 +72,23 @@ All formats use **little-endian** integers and **strict UTF-8** strings. The Rus
 
 `kautian_subtag` records which kautian subcollection(s) a row belongs to; `0` for every non-kautian row. Layout in §4.5.
 
-`walker_cost` is the walker model's `−ln p` of the record's `(hanzi, tl_num)` in milli-nats, rounded half to even (`dictionary/build/walker_lm.py`: Lidstone add-α over the segmented corpus counts in `dictionary/shared/data/word_unigrams.tsv`). Records sharing a `(hanzi, tl_num)` share the value; a word with no corpus count carries the smoothed unseen value. The writer fails the build on a value above `u16::MAX`. Model parameters and the cost distribution of a build: `dictionary/output/walker_lm_stats.txt`. `frequency` still feeds the sort's tie-breaks ([continuous-input-ranking.md §3.2](continuous-input-ranking.md#32-user-weight-and-sort-key)).
+`walker_cost` is the walker model's `−ln p` of the record's `(hanzi, tl_num)` in milli-nats, rounded half to even (`dictionary/build/walker_lm.py`: absolute discounting over the segmented corpus counts in `dictionary/shared/data/word_unigrams.tsv`, the freed mass shared out by how usual a word is). Records sharing a `(hanzi, tl_num)` share the value; a word with no corpus count is priced by its dictionary or Mandarin frequency. The writer fails the build on a value above `u16::MAX`. Model parameters and the cost distribution of a build: `dictionary/output/walker_lm_stats.txt`. `frequency` still feeds the sort's tie-breaks ([continuous-input-ranking.md §3.2](continuous-input-ranking.md#32-user-weight-and-sort-key)).
 
 Each reader supports exactly ONE version; it will NOT parse older binaries
 — rebuild + redeploy artifacts in lockstep (see `dictionary/build/deploy.sh`).
 
 Version 5 adds the model metadata at byte offsets 16 (`N`), 24 (`V`), and
 32 (`α`); the v4 record layout is unchanged. The writer takes the metadata
-and every record cost from the same `WalkerModel` instance. The Rust reader
+and every record cost from the same counts; `N`, `V` and `α` price a user's own words. The Rust reader
 validates the metadata on open and keeps it with that reader, so replacing a
 dictionary also replaces its model without an engine rebuild.
 
 Version 6 adds the walker bigram (§1.5): `D` at offset 40, `W` at 48, `P` at
 52, and the bigram section between the offset table and the records. The
 record layout is unchanged; records start right after the section.
+
+Version 7 packs each bigram pair into one u32, 18 bits of word id and 14 of
+count, down from two. The writer fails the build on a pair that does not fit.
 
 The engine retains the deliberate effective user count `2_000` as a policy
 parameter, and derives its custom/learned-word cost from the loaded model
@@ -112,27 +115,27 @@ The end of a record is determined by the *next* record's offset (or `data.count`
 
 | Check | Reader behaviour on failure |
 |---|---|
-| File ≥ 16 bytes for common header; ≥ 56 bytes for v6 metadata | `open` returns `Err(LexiconError::InvalidBinary)` |
+| File ≥ 16 bytes for common header; ≥ 56 bytes for v6+ metadata | `open` returns `Err(LexiconError::InvalidBinary)` |
 | Magic == `TKDB` | `open` returns `Err(LexiconError::InvalidBinary)` |
-| Version == 6 (v1–v5 surface explicit `v1/v2/v3/v4/v5→v6` rebuild guidance) | `open` returns `Err(LexiconError::InvalidBinary)` |
+| Version == 7 (v1–v6 surface explicit `v1/v2/v3/v4/v5/v6→v7` rebuild guidance) | `open` returns `Err(LexiconError::InvalidBinary)` |
 | V > 0; α finite and positive; N + αV finite; unseen cost finite and representable as u16; 0 < D ≤ 1 | `open` returns `Err(LexiconError::InvalidBinary)` |
 | File ≥ `header + record_count × 4` | `open` returns `Err(LexiconError::InvalidBinary)` |
-| File ≥ `header + record_count × 8 + W × 12 + P × 8` | `open` returns `Err(LexiconError::InvalidBinary)` |
+| File ≥ `header + record_count × 8 + W × 12 + P × 4` | `open` returns `Err(LexiconError::InvalidBinary)` |
 | Per-record bounds (starts after the bigram section, `recordEnd ≤ data.len()`) | `record()` returns `None` |
 | Per-record min size 13 bytes (v4 fixed prefix) | `record()` returns `None` |
 | `pos + hanzi_len + tl_len ≤ record_end` | `record()` returns `None` |
 | TL UTF-8 valid | `record()` returns `None` |
 | Bigram word id < W, `pair_start + pair_len ≤ P`, every read in bounds | `bigram_continuations()` returns `None`, `bigram_pair_count()` 0 |
 
-### 1.5 Bigram section (v6)
+### 1.5 Bigram section (v7)
 
-The cross-word pair counts behind the walker's penalty-only conditional bigram ([`bigram-lm-roadmap.md` D6](../architecture/bigram-lm-roadmap.md)). Built by `dictionary/build/create_dictionary_bin.py` from `walker_lm.load_bigrams`: `dictionary/shared/data/word_bigrams.tsv`, the `taigi_typing` column held out, raw counts (no source weights, no variant folds — unlike the next-word word keys in §2.1a).
+The cross-word pair counts behind the walker's conditional bigram ([`bigram-lm-roadmap.md` D6, D8](../architecture/bigram-lm-roadmap.md)). Built by `dictionary/build/create_dictionary_bin.py` from `walker_lm.load_bigrams`: `dictionary/shared/data/word_bigrams.tsv.gz`, the `taigi_typing` column held out, each source at its `walker_lm.SOURCE_WEIGHTS` weight (no variant folds — unlike the next-word word keys in §2.1a).
 
 - **Bigram word** = the walker model word `(hanzi, tl_num.lower())`. Ids `0..W` number every model word on either side of a pair, in model-word order. Records sharing a model word share an id (`出來` `tshut--lâi` / `tshut-lâi`), so their counts are one. A record in no pair, or without hanji, has `0xFFFF_FFFF`.
 - **words[w]** = `(pair_start, pair_len, total)`: `pair_len` = `N(w)` distinct continuations, `total` = `C(w)` = Σ their counts; both 0 for a word that only ever follows.
-- **pairs[pair_start .. pair_start + pair_len]** = `(next_word, count)`, ascending by `next_word`, so the reader binary-searches the next word.
-- `DictionaryReader::bigram_continuations(previous_rowid)` returns `{total, distinct}` (`C`, `N`), or `None` when the record has no continuation (`C = 0`; the walker adds no penalty); `bigram_pair_count(&continuations, next_rowid)` then gives `c`, 0 for an unseen pair. `D` is `WalkerModel::bigram_discount`.
-- Counts are raw so the walker's unigram term stays its runtime edge price under the user's source toggles; `D` (header) is the absolute discount.
+- **pairs[pair_start .. pair_start + pair_len]** = `next_word << 14 | count`, ascending by `next_word`, so the reader binary-searches the next word.
+- `DictionaryReader::bigram_continuations(previous_rowid)` returns `{total, distinct}` (`C`, `N`), or `None` when the record has no continuation (`C = 0`; the walker keeps the word's own price); `bigram_pair_count(&continuations, next_rowid)` then gives `c`, 0 for an unseen pair. `D` is `WalkerModel::bigram_discount`.
+- Counts, not probabilities, so the walker's unigram term stays its runtime edge price under the user's source toggles; `D` (header) is the absolute discount.
 
 ---
 
@@ -180,7 +183,7 @@ One byte-sorted key section holds two kinds of key; the reader needs no special 
 | Key | Built by | Entries | `count` |
 |---|---|---|---|
 | one hanji (v1 shape) | `build/associations.py::compute_associations` | intra-word pairs from 2–5-character dictionary words (`dictionary.csv`) | dictionary frequency |
-| `hanji\u{1}tl` — display-form TL, `\u{1}` separator (`association_reader::word_key`) | `build/associations.py::compute_word_associations` | corpus continuations (`shared/data/word_bigrams.tsv`, P2 of the bigram LM roadmap), variant hanji folded to the 教典 form via `variants.csv`, top 30 per key, weighted count ≥ 2 | weighted corpus pair count (`taigi_bible_nt` × 0.5, others × 1) |
+| `hanji\u{1}tl` — display-form TL, `\u{1}` separator (`association_reader::word_key`) | `build/associations.py::compute_word_associations` | corpus continuations (`shared/data/word_bigrams.tsv.gz`, P2 of the bigram LM roadmap), variant hanji folded to the 教典 form via `variants.csv`, top 30 per key, weighted count ≥ 2 | weighted corpus pair count (`taigi_bible_nt` × 0.5, `taigilyrics` × 0.25, `ungian_guliau_supin` × 0.25, `mandarin` × 0, others × 1) |
 
 `bitmask` is the source flags of the **next** word's dictionary row in every namespace, so `AssociationFilter` (§4.3) filters both alike. v1 files (character keys only) are rejected by the reader with a `v1→v2` rebuild hint — the two artifacts ship in lockstep (`docs/architecture/bigram-lm-roadmap.md` § D3).
 

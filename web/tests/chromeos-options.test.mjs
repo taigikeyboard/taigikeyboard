@@ -127,16 +127,19 @@ test("markup drift fails the build", () => {
   assert.throws(() => optionsMarkup("<p>no form</p>"), /form id="settings"/);
 });
 
-test("all 8 inline captions are scoped for web and kept in the ChromeOS form", () => {
+test("all 11 inline captions are scoped for web and kept in the ChromeOS form", () => {
   assert.deepEqual(CAPTIONS, {
     "settings.toneSchemeStandard": "settings.toneSchemeStandardInfo",
     "settings.toneSchemeTelex": "settings.toneSchemeTelexInfo",
+    "settings.tpsManualConversion": "settings.tpsManualConversionInfo",
     "settings.hanLoMixed": "settings.hanLoMixedInfo",
     "settings.literalRomanCandidate": "desktop.literalRomanCandidateInfo",
     "settings.outputBothScripts": "settings.outputBothScriptsInfo",
     "settings.khinsiannInHanji": "settings.khinsiannInHanjiInfo",
     "settings.syllableSeparator": "settings.syllableSeparatorInfo",
     "settings.autoSpace": "settings.autoSpaceInfo",
+    "settings.hanLoAutoSpace": "settings.hanLoAutoSpaceInfo",
+    "settings.hanLoInWordHyphen": "settings.hanLoInWordHyphenInfo",
   });
   for (const [lang, table] of Object.entries(STRINGS)) {
     const strings = /** @type {Record<string, string>} */ (table);
@@ -155,12 +158,15 @@ test("all 8 inline captions are scoped for web and kept in the ChromeOS form", (
   }
   for (const name of [
     "toneInputScheme",
+    "tpsManualConversionEnabled",
     "hanLoMixedEnabled",
     "literalRomanCandidateEnabled",
     "outputBothScripts",
     "khinsiannInHanjiEnabled",
     "syllableSeparator",
     "autoSpaceEnabled",
+    "hanLoAutoSpaceEnabled",
+    "hanLoInWordHyphenEnabled",
   ]) {
     assert.match(rowOf(name), /<label class="setting">/, name);
   }

@@ -125,6 +125,39 @@ test("Backspace in the title goes through its composition", async ({
   await expect(title).toHaveText(TITLE.slice(0, -1));
 });
 
+test("the composition stays on an emptied title's line", async ({ page }) => {
+  await open(page);
+  const title = page.locator("#title");
+  await title.click();
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.keyboard.press("Backspace");
+  await expect(title).toHaveText("");
+  await page.keyboard.type("taiuan");
+  await expect(preedit(page)).toContainText("taiuan");
+  const line = await title.boundingBox();
+  const drawn = await preedit(page).boundingBox();
+  const t = /** @type {NonNullable<typeof line>} */ (line);
+  const d = /** @type {NonNullable<typeof drawn>} */ (drawn);
+  // Inside the title's one line, not half a line down over the text.
+  expect(d.y).toBeGreaterThanOrEqual(t.y - 1);
+  expect(d.y + d.height).toBeLessThanOrEqual(t.y + t.height + 1);
+});
+
+test("an auto space at the title's end is a plain space", async ({ page }) => {
+  await open(page, {
+    settings: { candidateDisplayMode: "romanOnly", autoSpaceEnabled: true },
+  });
+  const title = page.locator("#title");
+  await title.click();
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.keyboard.type("taiuan");
+  await page.keyboard.press("Enter");
+  // trace: roman-only "taiuan" + Enter → "tâi-uân", then the auto space.
+  await expect
+    .poll(() => page.evaluate(() => localStorage.getItem("taigi.title")))
+    .toBe("tâi-uân ");
+});
+
 test("an emptied title opens on the default one", async ({ page }) => {
   await open(page, { ready: false });
   const title = page.locator("#title");

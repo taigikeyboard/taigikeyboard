@@ -268,6 +268,9 @@ message KeyEvent {
   uint64 modifier_flags = 4;
   // `specialKey?.rawValue`; unset for a key AppKit has no name for.
   optional uint32 special_key = 5;
+  // Set for a click on a TL / POJ cap of the mini keyboard in place of a key
+  // press: what the cap types. The other fields are then unread.
+  optional string mini_keyboard_text = 6;
 }
 
 // Availability of surrounding-text probes supplied by the macOS host.
@@ -275,6 +278,7 @@ enum HostContextAvailability {
   HOST_CONTEXT_UNSPECIFIED = 0;
   HOST_CONTEXT_AVAILABLE   = 1;
   HOST_CONTEXT_UNAVAILABLE = 2;
+  HOST_CONTEXT_SELECTION   = 3;
 }
 
 // 1-character host cursor snapshot around the caret (auto-space FSM).
@@ -400,7 +404,7 @@ enum CandidateNavigation {
   CANDIDATE_NAVIGATION_PREVIOUS_CANDIDATE = 8;
 }
 
-// The engine took a TPS key: the on-screen key panel flashes the cap that
+// The engine took a key: the on-screen mini keyboard flashes the cap that
 // types it (desktop TPS roadmap D6). Both counted from 0, as
 // `TpsKeyboardRowsReply` lists the rows and their caps.
 message TpsKeyboardKeyTyped {
@@ -571,10 +575,14 @@ message SwitchInputModeReply {
   optional string last_romanization_mode = 2;
 }
 
-// The on-screen TPS key panel's rows (desktop TPS roadmap D6), built in the
-// core from the TPS layout table so the Swift panel cannot drift from what
-// the keys type. Pure, no snapshot; never refused.
-message TpsKeyboardRowsRequest {}
+// The on-screen mini keyboard's rows under one input mode (desktop TPS
+// roadmap D6), built in the core — from the TPS layout table under TPS — so
+// the Swift panel cannot drift from what the keys type. Pure, no snapshot.
+// Refused with FAIL_INVARIANT for a mode the core does not know.
+message TpsKeyboardRowsRequest {
+  // `tl`, `poj` or `tps`.
+  string input_mode = 1;
+}
 
 message TpsKeyboardRowsReply {
   // Top to bottom.
@@ -589,12 +597,15 @@ message TpsKeyboardRow {
 }
 
 message TpsKeyCap {
-  // The key as its cap is printed (`Q`, `1`, `;`).
+  // The key as its cap is printed (`Q`, `1`, `;`); empty under TL and POJ,
+  // where the glyph already is the key.
   string label = 1;
-  // What the key types under TPS.
+  // What the key types.
   string glyph = 2;
-  // What it types with Shift; unset where that layer is not a TPS key.
+  // What it types with Shift; unset where that layer types nothing here.
   optional string shift_glyph = 3;
+  // A click on the cap's top half asks for the Shift layer.
+  bool is_top_half_shift = 4;
 }
 
 // One key while the symbol picker is up, read under the settings snapshot
@@ -624,10 +635,11 @@ enum SymbolPickerAction {
   SYMBOL_PICKER_ACTION_CLOSE_AND_PASS_THROUGH = 3;
 }
 
-// Whether a key would consume an armed auto space, read under the settings
-// snapshot this request must carry:
-// - When `is_composing` is false (`pass_through_may_swap`): an idle Space
-//   swallow or attaching-punctuation swap before `KeyRequest.PanelState`.
+// Whether a key would consume an armed auto space or prepend a Han-Lo leading
+// space, read under the settings snapshot this request must carry:
+// - When `is_composing` is false: `(is_armed && pass_through_may_swap)` for
+//   an idle Space swallow or attaching-punctuation swap, OR
+//   `pass_through_may_prepend` for an idle alphanumeric key after Hanji.
 // - When `is_composing` is true (`composing_key_may_swallow`): a committing
 //   key that would finalize a leading-hyphen composition and swallow its
 //   preceding auto-inserted space.
@@ -636,6 +648,7 @@ message PassThroughSwapRequest {
   KeyEvent event = 1;
   bool is_composing = 2;
   bool is_list_on_screen = 3;
+  bool is_armed = 4;
 }
 
 message PassThroughSwapReply {

@@ -54,6 +54,7 @@ import com.siansiansu.taigikeyboard.ime.text.keyboard.KeyboardMode
 import com.siansiansu.taigikeyboard.ime.text.keyboard.goodTaigiPage
 import com.siansiansu.taigikeyboard.ime.text.keyboard.isLandscape
 import com.siansiansu.taigikeyboard.ime.text.layout.LayoutManager
+import com.siansiansu.taigikeyboard.ime.theme.GoodTaigiWheelStyle
 import com.siansiansu.taigikeyboard.ime.theme.KeyboardColorSettings
 import com.siansiansu.taigikeyboard.ime.theme.ThemeAppearance
 import com.siansiansu.taigikeyboard.ime.theme.getColorFromAttr
@@ -82,6 +83,7 @@ fun KeyboardPreviewPanel(
     // saved key look. The Layout-tab appearance editor omits it (it has no shadow
     // control) and stays flat.
     keyShadowIntensity: Float = ThemeAppearance.DEFAULT_KEY_SHADOW_INTENSITY,
+    goodTaigiWheelStyle: GoodTaigiWheelStyle = GoodTaigiWheelStyle.CIRCLE,
     isNightMode: Boolean = false,
     // The theme editor's preview switch: the GoodTaigi grid or the key rows; null shows the keyboard in use.
     showsGoodTaigi: Boolean? = null,
@@ -144,6 +146,8 @@ fun KeyboardPreviewPanel(
             keyBorderWidth = keyBorderWidth,
             keyShadowIntensity = keyShadowIntensity,
             keyHeightScale = keyHeightScale,
+            candidateTextSizeScale = candidateTextSizeScale,
+            goodTaigiWheelStyle = goodTaigiWheelStyle,
             customCalloutLabels = remember(activeCustomLayout, previewInputMode) { prefs.customCalloutLabels(previewInputMode) },
         )
 
@@ -163,6 +167,7 @@ fun KeyboardPreviewPanel(
                     baseKeyHeight = baseKeyHeight,
                     isLandscape = isLandscape(),
                     keyHeightScale = keyHeightScale,
+                    candidateTextSizeScale = candidateTextSizeScale,
                 ),
             )
             val coordinator = remember { KeyTouchCoordinator(NoOpPopupHost, NoOpKeyEventDispatcher) }
@@ -176,8 +181,8 @@ fun KeyboardPreviewPanel(
                     colorSettings = colorSettings,
                     candidateTextSizeScale = candidateTextSizeScale,
                     fontType = fontType,
-                    // The bar grows with the keys (SmartbarView.setHeightFactor).
-                    heightPx = (resources.getDimension(R.dimen.smartbar_height) * keyDimensions.keyHeightFactor).toInt(),
+                    // The bar grows with the keys and the candidate text (SmartbarView.setHeightFactor).
+                    heightPx = (resources.getDimension(R.dimen.smartbar_height) * keyDimensions.smartbarHeightFactor).toInt(),
                 )
                 CompositionLocalProvider(LocalContext provides themedContext) {
                     val page = goodTaigiPage(grid, KeyboardMode.CHARACTERS, previewInputMode, isSplit = false)
@@ -220,6 +225,14 @@ private object NoOpKeyEventDispatcher : KeyEventDispatcher {
     override fun tryBeginCursorSwipe(): Boolean = false
 
     override fun moveCursor(steps: Int) = Unit
+
+    override val isSpaceFlickEnabled: Boolean = false
+
+    override val isSpaceFlickAllowed: Boolean = false
+
+    override val spaceFlickMinTravelPx: Float = 1f
+
+    override fun onSpaceFlick() = Unit
 
     override fun resolveAnchor(
         bounds: KeyBounds,

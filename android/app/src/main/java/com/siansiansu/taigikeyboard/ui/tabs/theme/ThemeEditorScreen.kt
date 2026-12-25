@@ -72,6 +72,7 @@ import com.siansiansu.taigikeyboard.i18n.stringRes
 import com.siansiansu.taigikeyboard.ime.settings.PrefHelper
 import com.siansiansu.taigikeyboard.ime.theme.BuiltInTheme
 import com.siansiansu.taigikeyboard.ime.theme.BuiltInThemes
+import com.siansiansu.taigikeyboard.ime.theme.GoodTaigiWheelStyle
 import com.siansiansu.taigikeyboard.ime.theme.KeyboardColorSettings
 import com.siansiansu.taigikeyboard.ime.theme.ThemeAppearance
 import com.siansiansu.taigikeyboard.ime.theme.ThemeBackground
@@ -349,7 +350,7 @@ fun ThemeEditorScreen(
 
                 Spacer(Modifier.height(24.dp))
 
-                // Keys: style, fill + text + GoodTaigi highlight, then shape, then size. Outlined / Borderless keys are
+                // Keys: style, fill + text + GoodTaigi highlight and wheel, then shape, then size. Outlined / Borderless keys are
                 // see-through, so they hide the fill and shadow rows; Borderless also the border.
                 SectionHeader(L10n.themeColorKeySection)
                 SettingsCard {
@@ -390,6 +391,8 @@ fun ThemeEditorScreen(
                                 if (draft.colors.goodTaigiHighlightColor != null) ({ updateColors { it.copy(goodTaigiHighlightColor = null) } }) else null,
                             onPickerOpen = { colorPickerTarget = it },
                         )
+                        SettingsDivider(Modifier.padding(vertical = 8.dp))
+                        WheelStyleRow(draft.goodTaigiWheelStyle) { draft = draft.copy(goodTaigiWheelStyle = it) }
                         SettingsDivider(Modifier.padding(vertical = 8.dp))
                         SliderRow(
                             label = L10n.themeKeyCornerRadius,
@@ -540,6 +543,7 @@ fun ThemeEditorScreen(
                                 keyBorderWidth = draft.keyBorderWidth,
                                 fontType = prefs.fontType,
                                 keyShadowIntensity = draft.keyShadowIntensity,
+                                goodTaigiWheelStyle = draft.goodTaigiWheelStyle,
                                 showsGoodTaigi = previewsGoodTaigi,
                                 scale = PREVIEW_SCALE,
                             )
@@ -674,6 +678,33 @@ private fun KeyStyleRow(
                     ThemeKeyStyle.CLASSIC -> L10n.themeFamilyClassic
                     ThemeKeyStyle.FRAMED -> L10n.themeFamilyFramed
                     ThemeKeyStyle.CLEAN -> L10n.themeFamilyClean
+                }
+            },
+        selectedIndex = styles.indexOf(style),
+        onSelect = { onStyleChange(styles[it]) },
+    )
+}
+
+// The look of the GoodTaigi wheel, under the name its switch has in Settings.
+@Composable
+private fun WheelStyleRow(
+    style: GoodTaigiWheelStyle,
+    onStyleChange: (GoodTaigiWheelStyle) -> Unit,
+) {
+    val styles = GoodTaigiWheelStyle.entries
+    Text(
+        text = L10n.layoutGridWheel,
+        color = MaterialTheme.colorScheme.onSurface,
+        style = MaterialTheme.typography.bodyLarge,
+        modifier = Modifier.padding(bottom = 8.dp),
+    )
+    SegmentedChoiceRow(
+        labels =
+            styles.map {
+                when (it) {
+                    GoodTaigiWheelStyle.CIRCLE -> L10n.themeWheelCircle
+                    GoodTaigiWheelStyle.SECTOR -> L10n.themeWheelSector
+                    GoodTaigiWheelStyle.BEADS -> L10n.themeWheelBeads
                 }
             },
         selectedIndex = styles.indexOf(style),

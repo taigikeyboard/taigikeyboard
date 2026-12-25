@@ -6,11 +6,13 @@
     android:layout_height="wrap_content"
     tools:ignore="MergeRootFrame">
 
-    <!-- Main keyboard view: Smartbar + keyboard (Compose body) -->
+    <!-- Main keyboard view: Smartbar + keyboard (Compose body). Not clipped: the GoodTaigi grid's
+         top-row flick opens over the Smartbar. -->
     <LinearLayout
         android:id="@+id/text_input_content"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:clipChildren="false"
         android:orientation="vertical">
 
         <include layout="@layout/smartbar" />

@@ -15,7 +15,7 @@ use std::sync::{Arc, Mutex};
 use taigi_desktop_core::composing::ContextToken;
 use taigi_desktop_core::keys::CandidateNavigation;
 use taigi_linux_core::Emit;
-use taigi_linux_core::{chrome, MenuItem, Runtime};
+use taigi_linux_core::{chrome, mini_keyboard, MenuItem, Runtime};
 use taigi_linux_core::{
     new_engine_state,
     popup::{self, Caret},
@@ -91,7 +91,50 @@ impl Engine {
                 )
                 .await;
             }
+            popup::Event::Press {
+                row,
+                cap,
+                is_top_half,
+            } => {
+                let press = mini_keyboard::CapPress::new(row, cap, is_top_half);
+                let emits = self.guarded("popup.press", Vec::new(), |engine| {
+                    mini_keyboard::press(&engine.runtime, engine.token, &mut engine.state, press)
+                });
+                self.replay(emitter, emits).await;
+                // Best-effort refresh for GNOME Shell / non-GTK hosts: GTK's
+                // `ibusimcontext.c` disconnects `require-surrounding-text`
+                // after first use, so this cannot help the press that just ran.
+                if self.state.can_delete_surrounding {
+                    if let Err(error) = Self::require_surrounding_text(emitter).await {
+                        log::error!("engine.require_surrounding_text_failed error={error}");
+                    }
+                }
+            }
+            popup::Event::Placed { x, y, scale } => {
+                self.guarded("popup.placed", (), |engine| {
+                    mini_keyboard::store_placement(&engine.runtime, x, y, scale);
+                });
+            }
         }
+    }
+
+    /// The mini keyboard goes up over this engine's field, and its clicks come
+    /// here.
+    fn take_mini_keyboard(&mut self) {
+        set_target(&KEYBOARD_TARGET, self.path.clone());
+        let caret = *self
+            .caret
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        popup::caret_at(caret);
+        self.guarded("mini_keyboard.focus_in", (), |engine| {
+            mini_keyboard::focus_in(&engine.runtime, engine.token);
+        });
+    }
+
+    fn drop_mini_keyboard(&mut self) {
+        mini_keyboard::focus_out(self.token);
+        clear_target(&KEYBOARD_TARGET, &self.path);
     }
 
     /// Runs `work` against this engine's state under a panic boundary;
@@ -132,13 +175,13 @@ impl Engine {
                         .caret
                         .lock()
                         .unwrap_or_else(|poisoned| poisoned.into_inner());
-                    set_popup_target(self.path.clone());
+                    set_target(&POPUP_TARGET, self.path.clone());
                     popup::present(&content, &self.state, style, caret);
                     Self::update_lookup_table(emitter, empty_table_value(), false).await
                 }
                 Emit::HideLookupTable => {
                     popup::hide();
-                    clear_popup_target(&self.path);
+                    clear_target(&POPUP_TARGET, &self.path);
                     Self::update_lookup_table(emitter, empty_table_value(), false).await
                 }
                 Emit::ModeChanged => {
@@ -163,6 +206,13 @@ impl Engine {
     async fn end_session(&mut self, what: &str, emitter: &SignalEmitter<'_>) {
         let emits = self.guarded(what, Vec::new(), |engine| {
             session::end_session(&engine.runtime, engine.token, &mut engine.state)
+        });
+        self.replay(emitter, emits).await;
+    }
+
+    async fn reset_session(&mut self, what: &str, emitter: &SignalEmitter<'_>) {
+        let emits = self.guarded(what, Vec::new(), |engine| {
+            session::reset_session(&engine.runtime, engine.token, &mut engine.state)
         });
         self.replay(emitter, emits).await;
     }
@@ -217,30 +267,30 @@ impl Engine {
     }
 }
 
-/// The engine the window's clicks belong to: the one that last showed a page.
-fn set_popup_target(path: OwnedObjectPath) {
-    *POPUP_TARGET
+/// The engine a window's clicks belong to.
+type Target = Mutex<Option<OwnedObjectPath>>;
+
+/// The candidate window's: the engine that last showed a page.
+static POPUP_TARGET: Target = Mutex::new(None);
+
+/// The mini keyboard's: the engine with the keyboard focus, which need not have
+/// shown any page.
+static KEYBOARD_TARGET: Target = Mutex::new(None);
+
+fn set_target(target: &Target, path: OwnedObjectPath) {
+    *target
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(path);
 }
 
-fn clear_popup_target(path: &OwnedObjectPath) {
-    let mut target = POPUP_TARGET
+fn clear_target(target: &Target, path: &OwnedObjectPath) {
+    let mut target = target
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner());
     if target.as_ref() == Some(path) {
         *target = None;
     }
 }
-
-fn popup_target() -> Option<OwnedObjectPath> {
-    POPUP_TARGET
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner())
-        .clone()
-}
-
-static POPUP_TARGET: Mutex<Option<OwnedObjectPath>> = Mutex::new(None);
 
 /// Blocks on the window and dispatches clicks onto the engine that showed
 /// it. A second `block_on` from this thread is the same shape as `Destroy`:
@@ -260,7 +310,21 @@ pub fn watch_popup(connection: Connection) {
 }
 
 async fn apply_popup(connection: Connection, events: Vec<popup::Event>) {
-    let Some(path) = popup_target() else {
+    for event in events {
+        let target = match event {
+            popup::Event::Click { .. } | popup::Event::Page { .. } => &POPUP_TARGET,
+            popup::Event::Press { .. } | popup::Event::Placed { .. } => &KEYBOARD_TARGET,
+        };
+        apply_popup_event(&connection, target, event).await;
+    }
+}
+
+async fn apply_popup_event(connection: &Connection, target: &Target, event: popup::Event) {
+    let path = target
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+        .clone();
+    let Some(path) = path else {
         return;
     };
     let Ok(iface) = connection
@@ -270,13 +334,10 @@ async fn apply_popup(connection: Connection, events: Vec<popup::Event>) {
     else {
         return;
     };
-    let Ok(emitter) = SignalEmitter::new(&connection, &path) else {
+    let Ok(emitter) = SignalEmitter::new(connection, &path) else {
         return;
     };
-    let mut engine = iface.get_mut().await;
-    for event in events {
-        engine.on_popup(&emitter, event).await;
-    }
+    iface.get_mut().await.on_popup(&emitter, event).await;
 }
 
 /// The menu root: a `PROP_TYPE_MENU` whose symbol and icon are the mode
@@ -436,12 +497,14 @@ impl Engine {
         }
         self.register_menu(&emitter).await;
         self.begin_session("FocusIn", &emitter).await;
+        self.take_mini_keyboard();
     }
 
     async fn focus_in_id(&self, _object_path: String, _client: String) {}
 
     async fn focus_out(&mut self, #[zbus(signal_emitter)] emitter: SignalEmitter<'_>) {
         log::debug!("engine.focus_out token={:?}", self.token);
+        self.drop_mini_keyboard();
         self.end_session("FocusOut", &emitter).await;
     }
 
@@ -450,11 +513,12 @@ impl Engine {
         _object_path: String,
         #[zbus(signal_emitter)] emitter: SignalEmitter<'_>,
     ) {
+        self.drop_mini_keyboard();
         self.end_session("FocusOutId", &emitter).await;
     }
 
     async fn reset(&mut self, #[zbus(signal_emitter)] emitter: SignalEmitter<'_>) {
-        self.end_session("Reset", &emitter).await;
+        self.reset_session("Reset", &emitter).await;
         self.begin_session("Reset", &emitter).await;
     }
 
@@ -464,6 +528,7 @@ impl Engine {
     }
 
     async fn disable(&mut self, #[zbus(signal_emitter)] emitter: SignalEmitter<'_>) {
+        self.drop_mini_keyboard();
         self.end_session("Disable", &emitter).await;
     }
 
@@ -494,10 +559,14 @@ impl Engine {
         if text.is_none() {
             log::warn!("engine.surrounding_text_unreadable token={:?}", self.token);
         }
-        session::set_surrounding_text(
-            &mut self.state,
-            text.map(|text| (text, cursor_pos as usize, anchor_pos as usize)),
-        );
+        self.guarded("set_surrounding_text", (), |engine| {
+            session::set_surrounding_text(
+                &engine.runtime,
+                engine.token,
+                &mut engine.state,
+                text.map(|text| (text, cursor_pos as usize, anchor_pos as usize)),
+            );
+        });
     }
 
     async fn panel_extension_received(&self, _event: Value<'_>) {}
@@ -615,6 +684,8 @@ impl Service {
     /// holds it for the call), and `Destroy` wants no reply body anyway.
     async fn destroy(&self, #[zbus(connection)] connection: &Connection) {
         log::info!("engine.destroy token={:?} path={}", self.token, self.path);
+        mini_keyboard::focus_out(self.token);
+        clear_target(&KEYBOARD_TARGET, &self.path);
         if let Some(coordinator) = self.runtime.coordinator_if_built() {
             let mut coordinator = coordinator
                 .lock()

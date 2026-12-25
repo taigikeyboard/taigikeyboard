@@ -9,7 +9,7 @@ import kotlin.math.roundToInt
  *
  * Decoupled responsibilities:
  * - [solveKeyDimensions] — letter-key width and height, margins, plus the live
- *   `keyHeightFactor` smartbar consumes
+ *   `smartbarHeightFactor` the candidate bar consumes
  * - [keyWidth] / [isFixedWidth] — per-key width: iOS slot fractions for letter and
  *   symbol keyboards, legacy multipliers for the advanced number pad
  * - [solvePopupDimensions] — preview-popup dimensions and offset
@@ -26,7 +26,7 @@ object KeyboardLayoutSolver {
         return KeyDimensions(
             desiredKeyWidth = desiredKeyWidth,
             desiredKeyHeight = desiredKeyHeight,
-            keyHeightFactor = keyHeightFactor,
+            smartbarHeightFactor = keyHeightFactor * input.candidateTextSizeScale,
             containerWidth = input.containerWidth,
             keyMarginH = keyMarginH,
             keyMarginV = input.keyMarginV,
@@ -72,8 +72,9 @@ object KeyboardLayoutSolver {
     /**
      * Key slot (visible key + both `keyMarginH` bands) as a fraction of the keyboard width,
      * or null for a letter-sized key. CROSS-PLATFORM INVARIANT — mirrors iOS
-     * `Layout/LayoutConstants.swift` + `LayoutConverter.widthFor` (whole rows) and
-     * `Layout/SplitKeyboardLayout.swift` (`shiftBackspaceLetters`, `systemKeyLetters`,
+     * `Layout/LayoutConstants.swift` + `LayoutConverter.widthFor` (whole rows, except Return
+     * on the iOS English letters page; see `docs/contributing/cross-platform-alignment.md` §3)
+     * and `Layout/SplitKeyboardLayout.swift` (`shiftBackspaceLetters`, `systemKeyLetters`,
      * `returnLetters`, `translateLetters`) when split.
      *
      * Split fractions are orientation-independent and relative to `effectiveKeyAreaWidth` so
@@ -91,7 +92,7 @@ object KeyboardLayoutSolver {
         if (isSplit) {
             return when (keyCode) {
                 KeyCode.SHIFT, KeyCode.DELETE -> SPLIT_SHIFT_DELETE_SLOT
-                KeyCode.VIEW_CHARACTERS, KeyCode.VIEW_SYMBOLS, KeyCode.VIEW_SYMBOLS2,
+                KeyCode.VIEW_CHARACTERS, KeyCode.VIEW_SYMBOLS, KeyCode.VIEW_SYMBOLS2, KeyCode.VIEW_GOOD_TAIGI,
                 KeyCode.SWITCH_TO_MEDIA_CONTEXT, KeyCode.LANGUAGE_SWITCH,
                 -> SPLIT_SYSTEM_SLOT
                 KeyCode.ENTER -> SPLIT_ENTER_SLOT
@@ -101,7 +102,7 @@ object KeyboardLayoutSolver {
         }
         return when (keyCode) {
             KeyCode.SHIFT, KeyCode.DELETE -> SHIFT_DELETE_SLOT
-            KeyCode.VIEW_CHARACTERS, KeyCode.VIEW_SYMBOLS, KeyCode.VIEW_SYMBOLS2,
+            KeyCode.VIEW_CHARACTERS, KeyCode.VIEW_SYMBOLS, KeyCode.VIEW_SYMBOLS2, KeyCode.VIEW_GOOD_TAIGI,
             KeyCode.SWITCH_TO_MEDIA_CONTEXT, KeyCode.LANGUAGE_SWITCH,
             -> if (isLandscape) SYSTEM_SLOT_LANDSCAPE else SYSTEM_SLOT_PORTRAIT
             KeyCode.ENTER -> if (isLandscape) ENTER_SLOT_LANDSCAPE else ENTER_SLOT_PORTRAIT
@@ -228,6 +229,7 @@ data class KeyDimensionsInput(
     val baseKeyHeight: Float,
     val isLandscape: Boolean,
     val keyHeightScale: Float,
+    val candidateTextSizeScale: Float = 1f,
     val isSplit: Boolean = false,
     val compactLandscapeHeight: Boolean = isLandscape,
 )
@@ -237,7 +239,11 @@ data class KeyDimensionsInput(
 data class KeyDimensions(
     val desiredKeyWidth: Int,
     val desiredKeyHeight: Int,
-    val keyHeightFactor: Float,
+    /**
+     * Multiplier of `R.dimen.smartbar_height`: the bar grows with the keys and with the theme's candidate text size.
+     * CROSS-PLATFORM INVARIANT — mirrors ios CandidateTheme.resolved (height).
+     */
+    val smartbarHeightFactor: Float,
     val containerWidth: Int,
     val keyMarginH: Int,
     val keyMarginV: Int,

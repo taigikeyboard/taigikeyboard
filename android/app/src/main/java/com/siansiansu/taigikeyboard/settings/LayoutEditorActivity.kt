@@ -65,7 +65,7 @@ class LayoutEditorActivity : ComponentActivity() {
         ): CustomLayout {
             val stored = prefs.keyboardLayoutType
             val base = stored.takeIf { layout -> KeyboardLayoutOptions.romanization.any { it.key == layout } } ?: "phahTaigi"
-            return fresh(tables, "", base, LayoutScript.fromStorage(prefs.romanizationInputMode) ?: LayoutScript.TL)
+            return fresh(tables, "", base, prefs.romanizationScript)
         }
 
         private fun fresh(

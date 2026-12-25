@@ -651,12 +651,15 @@ final class CustomLayoutTests: XCTestCase {
         XCTAssertEqual(settings.activeCustomLayout, layout)
     }
 
-    func testSharedSettings_tpsCardEndsCustomSelection() throws {
+    func testSharedSettings_tpsCardKeepsTheRomanizationSelection() throws {
         let settings = try makeSettings()
-        XCTAssertTrue(settings.saveCustomLayout(CustomLayout(base: .qwerty, script: .tl)))
+        let layout = CustomLayout(base: .qwerty, script: .tl)
+        XCTAssertTrue(settings.saveCustomLayout(layout))
         settings.keyboardLayoutType = .tps
-        settings.keyboardLayoutType = .qwerty
         XCTAssertNil(settings.activeCustomLayout)
+        XCTAssertEqual(settings.shownLayout(in: .tl), .custom(layout.id))
+        settings.inputMode = .tl
+        XCTAssertEqual(settings.activeCustomLayout, layout)
     }
 
     func testSharedSettings_deleteActiveKeepsBase() throws {
@@ -747,11 +750,11 @@ final class CustomLayoutTests: XCTestCase {
         XCTAssertEqual(settings.activeCustomLayout, layout)
     }
 
-    func testSharedSettings_scriptWithoutMemoryShowsBuiltInOfSameBase() throws {
+    func testSharedSettings_layoutStaysOutOfAScriptNeverPickedFor() throws {
         let settings = try makeSettings()
         XCTAssertTrue(settings.saveCustomLayout(CustomLayout(base: .moe1, script: .tl)))
         settings.inputMode = .poj
-        XCTAssertEqual(settings.keyboardLayoutType, .moe1)
+        XCTAssertEqual(settings.keyboardLayoutType, .phahTaigi)
         XCTAssertNil(settings.activeCustomLayout)
     }
 
@@ -806,19 +809,24 @@ final class CustomLayoutTests: XCTestCase {
         XCTAssertNil(settings.activeCustomLayout)
     }
 
-    func testSharedSettings_sharedTableLayoutFollowsIntoScriptWithoutMemory() throws {
+    func testSharedSettings_universalLayoutIsChosenPerScript() throws {
         let settings = try makeSettings()
         let layout = CustomLayout(base: .phahTaigi, script: .tl)
         XCTAssertTrue(settings.saveCustomLayout(layout))
         settings.inputMode = .poj
-        XCTAssertEqual(settings.activeCustomLayout, layout)
+        XCTAssertNil(settings.activeCustomLayout)
+        settings.applyCustomLayout(layout)
+        XCTAssertEqual(settings.inputMode, .poj)
+        for mode in [InputMode.tl, .poj] {
+            XCTAssertEqual(settings.shownLayout(in: mode), .custom(layout.id))
+        }
     }
 
     func testLayoutChoice_scriptCardChangesOnlyItsScript() throws {
         let settings = try makeSettings()
         let tlLayout = CustomLayout(base: .moe1, script: .tl)
         XCTAssertTrue(settings.saveCustomLayout(tlLayout))
-        LayoutChoice(layout: .qwerty, script: .poj).apply(to: settings)
+        LayoutChoice(layout: .qwerty, mode: .poj).apply(to: settings)
         XCTAssertEqual(settings.inputMode, .poj)
         XCTAssertEqual(settings.keyboardLayoutType, .qwerty)
         settings.inputMode = .tl
@@ -830,7 +838,7 @@ final class CustomLayoutTests: XCTestCase {
     func testLayoutChoice_scriptCardLeavingTpsWins() throws {
         let settings = try makeSettings()
         settings.inputMode = .tps
-        LayoutChoice(layout: .moe2, script: .poj).apply(to: settings)
+        LayoutChoice(layout: .moe2, mode: .poj).apply(to: settings)
         XCTAssertEqual(settings.inputMode, .poj)
         XCTAssertEqual(settings.keyboardLayoutType, .moe2)
     }
@@ -902,7 +910,7 @@ final class CustomLayoutTests: XCTestCase {
         }
     }
 
-    func testUse_universalLayoutKeepsModeAndShowsInBothScripts() throws {
+    func testUse_universalLayoutKeepsMode() throws {
         let settings = try makeSettings()
         settings.inputMode = .tl
         var layout = CustomLayout(base: .moe1, script: .tl)
@@ -910,6 +918,8 @@ final class CustomLayoutTests: XCTestCase {
         XCTAssertTrue(settings.saveCustomLayout(layout))
         XCTAssertEqual(settings.inputMode, .tl)
         settings.inputMode = .poj
+        settings.applyCustomLayout(layout)
+        XCTAssertEqual(settings.inputMode, .poj)
         XCTAssertEqual(settings.activeCustomLayout, layout)
     }
 
@@ -953,6 +963,7 @@ final class CustomLayoutTests: XCTestCase {
             candidateTextSizeScale: 1,
             keyBorderWidth: 0,
             keyShadowIntensity: nil,
+            goodTaigiWheelStyle: .circle,
         )
     }
 }

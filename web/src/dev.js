@@ -112,10 +112,25 @@ const customSave = /** @type {HTMLButtonElement} */ (
 );
 const customStatus = requireElement("custom-status");
 const customList = requireElement("custom-list");
-const tpsKeyboard = new TpsKeyboard(requireElement("tps-keyboard"), (glyph) => {
-  editor.focus();
-  apply(call((current) => current.tpsKeyPress(glyph)));
-});
+const tpsKeyboard = new TpsKeyboard(
+  requireElement("tps-keyboard"),
+  (glyph) => {
+    editor.focus();
+    if (surface.takeForeignChange()) {
+      run((current) => current.caretMoved());
+    }
+    syncHostCursor();
+    apply(call((current) => current.tpsKeyPress(glyph)));
+  },
+  () => {
+    editor.focus();
+    if (surface.takeForeignChange()) {
+      run((current) => current.caretMoved());
+    }
+    syncHostCursor();
+    apply(call((current) => current.tpsShiftPress()));
+  },
+);
 
 showControls();
 rememberedPreset();
@@ -564,6 +579,10 @@ function showTable(table) {
         button.append(span(cell.annotation, "annotation"));
       }
       button.addEventListener("click", () => {
+        if (surface.takeForeignChange()) {
+          run((current) => current.caretMoved());
+        }
+        syncHostCursor();
         apply(call((current) => current.clickCandidate(index)));
       });
       item.append(button);
@@ -680,6 +699,21 @@ function isForeignComposition(event) {
   return event.isComposing || event.keyCode === 229;
 }
 
+/** @returns {void} */
+function syncHostCursor() {
+  const { available, hasSelection, charBefore, charAfter } =
+    surface.cursorContext();
+  run((current) =>
+    current.setHostCursor(
+      available,
+      Boolean(hasSelection),
+      charBefore,
+      charAfter,
+      true,
+    ),
+  );
+}
+
 // Capture on `#editor`: the engine has the key before Lexical, whose handlers
 // on the root skip a key the engine took (`Editor`, KEY_DOWN_COMMAND).
 editorBox.addEventListener(
@@ -692,6 +726,7 @@ editorBox.addEventListener(
     if (surface.takeForeignChange()) {
       run((current) => current.caretMoved());
     }
+    syncHostCursor();
     const reply = call((current) => current.keyDown(keyJson(event)));
     if (reply.handled) {
       event.preventDefault();
@@ -703,6 +738,7 @@ editorBox.addEventListener(
 
 text.addEventListener("keyup", (event) => {
   if (!isForeignComposition(event)) {
+    syncHostCursor();
     apply(call((current) => current.keyUp(keyJson(event))));
   }
 });

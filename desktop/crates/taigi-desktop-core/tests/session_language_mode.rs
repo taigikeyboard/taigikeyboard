@@ -10,8 +10,8 @@ use taigi_desktop_core::keys::{KeyEventSnapshot, KeyModifiers, NavigationKey};
 use taigi_desktop_core::platform::DesktopPlatform;
 use taigi_desktop_core::runtime::{DesktopRuntime, RuntimeParts};
 use taigi_desktop_core::session::{
-    commit_composition, end_session, is_composing, process_key, toggle_language_mode, Emit,
-    EngineState,
+    commit_composition, end_session, is_composing, process_key, toggle_language_mode,
+    tps_keyboard_press, Emit, EngineState, SurroundingCursor,
 };
 use taigi_desktop_core::settings::{keys, InputMode, SettingsDocument, StaticSettingsProvider};
 
@@ -154,6 +154,7 @@ fn composing_auto_space_promotes_survives_edits_and_swallows_on_leading_hyphen_c
     assert!(fixture.press(&shift_enter));
     assert!(fixture.state.armed_auto_space);
     assert!(!fixture.state.composing_auto_space);
+    fixture.state.surrounding = SurroundingCursor::from_surrounding("ho ", 3, 3);
 
     // Typing `-` moves the idle arm into `composing_auto_space`.
     assert!(fixture.letter("-"));
@@ -253,4 +254,47 @@ fn hyphen_only_tps_commits_and_passes_arrows_like_tl() {
     let caret_reply = process_key(&tps.runtime, TOKEN, &mut tps.state, &left);
     assert!(caret_reply.handled);
     assert!(tps.is_composing());
+}
+
+#[test]
+fn a_mini_keyboard_click_under_a_romanization_is_the_key_pressed() {
+    let mut fixture = Fixture::new();
+    fixture.state = EngineState::default();
+    tps_keyboard_press(&fixture.runtime, TOKEN, &mut fixture.state, "g");
+    assert!(is_composing(&fixture.runtime, TOKEN), "a letter composes");
+    end_session(&fixture.runtime, TOKEN, &mut fixture.state);
+
+    // Text no cap of a romanization panel types is nothing.
+    tps_keyboard_press(&fixture.runtime, TOKEN, &mut fixture.state, "ㄅ");
+    assert!(!is_composing(&fixture.runtime, TOKEN));
+
+    // Outside a composition the host got no key, so the digit is written.
+    let emits = tps_keyboard_press(&fixture.runtime, TOKEN, &mut fixture.state, "7");
+    assert!(
+        emits
+            .iter()
+            .any(|emit| matches!(emit, Emit::Commit(text) if text == "7")),
+        "{emits:?}"
+    );
+}
+
+#[test]
+fn a_mini_keyboard_click_types_nothing_in_a_password_field_or_english() {
+    for input_mode in [InputMode::Tl, InputMode::Tps] {
+        let mut settings = SettingsDocument::default();
+        settings.set_choice(&keys::INPUT_MODE, input_mode);
+        let mut fixture = Fixture::with_settings(settings);
+        let text = if input_mode == InputMode::Tps {
+            "ㄍ"
+        } else {
+            "g"
+        };
+
+        fixture.state.is_password_field = true;
+        assert!(tps_keyboard_press(&fixture.runtime, TOKEN, &mut fixture.state, text).is_empty());
+        fixture.state.is_password_field = false;
+        toggle_language_mode(&fixture.runtime, TOKEN, &mut fixture.state);
+        assert!(tps_keyboard_press(&fixture.runtime, TOKEN, &mut fixture.state, text).is_empty());
+        assert!(!is_composing(&fixture.runtime, TOKEN));
+    }
 }

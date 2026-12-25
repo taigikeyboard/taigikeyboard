@@ -13,6 +13,8 @@ struct SettingsTab: View {
     @State private var selectedInputMode: InputMode
     @State private var selectedFontType: FontType
     @State private var autoSpaceEnabled: Bool
+    @State private var hanLoAutoSpaceEnabled: Bool
+    @State private var hanLoInWordHyphenEnabled: Bool
     @State private var isDoubleTapOOEnabled: Bool
     @State private var isDoubleTapNNEnabled: Bool
     @State private var isNasalMarkerUppercaseEnabled: Bool
@@ -56,6 +58,8 @@ struct SettingsTab: View {
         _selectedInputMode = State(initialValue: settings.inputMode)
         _selectedFontType = State(initialValue: settings.fontType)
         _autoSpaceEnabled = State(initialValue: settings.isAutoSpaceEnabled)
+        _hanLoAutoSpaceEnabled = State(initialValue: settings.isHanLoAutoSpaceEnabled)
+        _hanLoInWordHyphenEnabled = State(initialValue: settings.isHanLoInWordHyphenEnabled)
         _isDoubleTapOOEnabled = State(initialValue: settings.isDoubleTapOOEnabled)
         _isDoubleTapNNEnabled = State(initialValue: settings.isDoubleTapNNEnabled)
         _isNasalMarkerUppercaseEnabled = State(initialValue: settings.isNasalMarkerUppercaseEnabled)
@@ -199,14 +203,41 @@ struct SettingsTab: View {
                         }
                     }
 
+                    // 3-switch auto-space cascade (auto-space-revamp-roadmap.md D1, D4, D5).
+                    // Apple HIG Toggles: "A toggle lets people choose between a pair of opposing
+                    // states, like on and off, using a different appearance to indicate each state."
+                    // Stored child values stay untouched when a parent is OFF or under TPS.
                     Toggle(isOn: $autoSpaceEnabled) {
                         HStack {
                             Text(lang.string(.settingsAutoSpace))
                             SettingInfoButton(description: lang.string(.settingsAutoSpaceHelp))
                         }
                     }
+                    .disabled(selectedInputMode == .tps)
                     .onChange(of: autoSpaceEnabled) { _, newValue in
                         settings.isAutoSpaceEnabled = newValue
+                    }
+
+                    Toggle(isOn: $hanLoAutoSpaceEnabled) {
+                        HStack {
+                            Text(lang.string(.settingsHanLoAutoSpace))
+                            SettingInfoButton(description: lang.string(.settingsHanLoAutoSpaceInfo))
+                        }
+                    }
+                    .disabled(selectedInputMode == .tps || !autoSpaceEnabled)
+                    .onChange(of: hanLoAutoSpaceEnabled) { _, newValue in
+                        settings.isHanLoAutoSpaceEnabled = newValue
+                    }
+
+                    Toggle(isOn: $hanLoInWordHyphenEnabled) {
+                        HStack {
+                            Text(lang.string(.settingsHanLoInWordHyphen))
+                            SettingInfoButton(description: lang.string(.settingsHanLoInWordHyphenInfo))
+                        }
+                    }
+                    .disabled(selectedInputMode == .tps || !autoSpaceEnabled || !hanLoAutoSpaceEnabled)
+                    .onChange(of: hanLoInWordHyphenEnabled) { _, newValue in
+                        settings.isHanLoInWordHyphenEnabled = newValue
                     }
                 } header: {
                     Text(lang.string(.settingsTypingSectionTitle))
@@ -421,6 +452,8 @@ struct SettingsTab: View {
         isAudioFeedbackEnabled = true
         isHapticFeedbackEnabled = true
         autoSpaceEnabled = settings.isAutoSpaceEnabled
+        hanLoAutoSpaceEnabled = settings.isHanLoAutoSpaceEnabled
+        hanLoInWordHyphenEnabled = settings.isHanLoInWordHyphenEnabled
         isDoubleTapOOEnabled = settings.isDoubleTapOOEnabled
         isDoubleTapNNEnabled = settings.isDoubleTapNNEnabled
         isNasalMarkerUppercaseEnabled = settings.isNasalMarkerUppercaseEnabled

@@ -72,7 +72,7 @@ Created by hand under the maintainer's developer account for 3.9.0. The announce
 
 | Field | Value |
 |---|---|
-| Name | 台語齒盤：ChromeOS 台語輸入法 (manifest `name`, zh_TW); "ChromeOS" sets it apart from a possible browser extension, which would be its own store item. The options page `<title>` keeps the short 台語齒盤 ChromeOS, and the input method list entry (`input_components[].name`) stays 台語齒盤 |
+| Name | 台語齒盤：ChromeOS 台語輸入法 (manifest `name`, zh_TW); "ChromeOS" sets it apart from a possible browser extension, which would be its own store item. The options page `<title>` keeps the short 台語齒盤 ChromeOS, and the input method list entry (`input_components[].name`) is `inputName`: 台語齒盤 in zh_TW, TaigiKeyboard in en and ja |
 | Summary | 免費、開源、跨裝置 ê 台灣話拍字家私 (manifest `description`, which the store shows as the summary) |
 | Translations | Name and summary come from `web/chromeos/_locales/{zh_TW,en,ja}/messages.json` (`default_locale` zh_TW); the store and Chrome pick by the user's language. English and Japanese follow the website and `i18n/` wording |
 | Category | Tools |

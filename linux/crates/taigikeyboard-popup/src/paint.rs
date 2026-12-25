@@ -206,6 +206,38 @@ fn coverage(px: f32, py: f32, rect: Rect, radii: [f32; 4]) -> f32 {
     (0.5 - (dx * dx + dy * dy).sqrt()).clamp(0.0_f32, 1.0)
 }
 
+/// A straight line `thickness` wide, its ends square.
+pub fn stroke_line(
+    buffer: &mut [u32],
+    (width, height): (u32, u32),
+    from: (f32, f32),
+    to: (f32, f32),
+    thickness: f32,
+    color: u32,
+) {
+    let (dx, dy) = (to.0 - from.0, to.1 - from.1);
+    let length = dx.hypot(dy);
+    if length <= 0.0 {
+        return;
+    }
+    let reach = thickness / 2.0 + 1.0;
+    let low = |a: f32, b: f32| (a.min(b) - reach).floor().max(0.0) as u32;
+    let high = |a: f32, b: f32, limit: u32| ((a.max(b) + reach).ceil() as u32).min(limit);
+    for y in low(from.1, to.1)..high(from.1, to.1, height) {
+        for x in low(from.0, to.0)..high(from.0, to.0, width) {
+            let (px, py) = (x as f32 + 0.5 - from.0, y as f32 + 0.5 - from.1);
+            let along = (px * dx + py * dy) / length;
+            let away = ((px * dy - py * dx) / length).abs();
+            let amount = (thickness / 2.0 + 0.5 - away).clamp(0.0, 1.0)
+                * (along + 0.5).min(length + 0.5 - along).clamp(0.0, 1.0);
+            if amount > 0.0 {
+                let index = y as usize * width as usize + x as usize;
+                buffer[index] = blend(buffer[index], color, amount);
+            }
+        }
+    }
+}
+
 fn inset_rect(rect: Rect, by: f32) -> Rect {
     Rect {
         x: rect.x + by,

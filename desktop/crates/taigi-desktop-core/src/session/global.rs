@@ -53,10 +53,7 @@ pub fn perform_global(
         Some(ShellRequest::ToggleSymbolPicker) => {
             toggle_symbol_picker(runtime, token, state, &settings, &bindings, &mut emits);
         }
-        // A window of the settings app, not of this engine (desktop TPS
-        // roadmap D6, U6): the app's one instance opens it or closes it. The
-        // composition is not touched — the panel is looked at, and its window
-        // taking focus is what would end the session.
+        // The composition is not touched: the panel stands beside it.
         Some(ShellRequest::ToggleTpsKeyboard) => emits.push(Emit::ToggleTpsKeyboard),
         Some(ShellRequest::TelexGuideChanged) => {
             let settings = runtime.settings.current();
@@ -220,8 +217,7 @@ pub(super) fn pick_symbol(
     let is_swap_armed = std::mem::take(&mut state.armed_auto_space);
     state.composing_auto_space = false;
     let mut surface = KeySurface {
-        recorder: Recorder::new(state.can_delete_surrounding, state.text_before_caret)
-            .with_surrounding(state.surrounding),
+        recorder: Recorder::new(state.can_delete_surrounding, state.surrounding.clone()),
         is_swap_armed,
         is_composing_swallow_armed: false,
         selection: &mut state.selection,
@@ -235,7 +231,6 @@ pub(super) fn pick_symbol(
     let recorder = surface.recorder;
     state.armed_auto_space = recorder.armed_swap;
     if recorder.has_written() {
-        state.text_before_caret.outdate();
         state.surrounding.outdate();
     }
     let mut emits = recorder.emits;
@@ -293,19 +288,21 @@ mod tests {
     }
 
     #[test]
-    fn the_tps_key_panel_is_asked_of_the_shell_under_tps_only() {
-        let mut tps = SettingsDocument::default();
-        tps.set_choice(&keys::INPUT_MODE, InputMode::Tps);
-        assert_eq!(
-            fire(tps, ShortcutAction::ShowTpsKeyboard),
-            vec![Emit::ToggleTpsKeyboard]
-        );
-        assert!(fire(SettingsDocument::default(), ShortcutAction::ShowTpsKeyboard).is_empty());
+    fn the_mini_keyboard_is_asked_of_the_shell_under_every_mode() {
+        for mode in [InputMode::Tl, InputMode::Poj, InputMode::Tps] {
+            let mut settings = SettingsDocument::default();
+            settings.set_choice(&keys::INPUT_MODE, mode);
+            assert_eq!(
+                fire(settings, ShortcutAction::ShowTpsKeyboard),
+                vec![Emit::ToggleTpsKeyboard],
+                "{mode:?}"
+            );
+        }
     }
 
     #[test]
     fn an_inert_action_leaves_an_open_picker_up() {
-        // trace: the TPS key panel is inert outside TPS (`is_inert_under`),
+        // trace: the Telex guide is inert under TPS (`is_inert_under`),
         // refused before the picker would come down.
         let mut state = EngineState {
             symbol_picker: Some(SymbolPicker {
@@ -314,11 +311,13 @@ mod tests {
             }),
             ..EngineState::default()
         };
+        let mut tps = SettingsDocument::default();
+        tps.set_choice(&keys::INPUT_MODE, InputMode::Tps);
         let emits = perform_global(
-            &runtime(SettingsDocument::default()),
+            &runtime(tps),
             ContextToken(1),
             &mut state,
-            ShortcutAction::ShowTpsKeyboard,
+            ShortcutAction::ShowTelexGuide,
         );
         assert!(emits.is_empty());
         assert!(state.symbol_picker.is_some());

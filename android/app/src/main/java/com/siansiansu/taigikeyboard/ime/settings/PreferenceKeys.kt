@@ -95,14 +95,24 @@ object PreferenceKeys {
     // string). The default differs on purpose: on here, off in iOS
     // (docs/contributing/cross-platform-alignment.md §3).
     val SPLIT_KEYBOARD_ENABLED = booleanPreferencesKey("keyboard__split_keyboard_enabled")
+
+    // CROSS-PLATFORM INVARIANT — mirrors iOS SharedSettings.isSpaceFlickEnabledKey (OFF).
+    val SPACE_FLICK_ENABLED = booleanPreferencesKey("keyboard__space_flick_enabled")
     val GOOD_TAIGI = stringPreferencesKey("keyboard__good_taigi")
 
     // GoodTaigi custom layouts: the JSON list ([com.siansiansu.taigikeyboard.ime.text.layout.GoodTaigiCustomLayout])
-    // and the selected ones' ids, "" while the built-in grid is selected: one for the romanizations and one
-    // for TPS (iOS `goodTaigiLayoutId`, `tpsGoodTaigiLayoutId`).
+    // and the selected ones' ids, "" while the built-in grid is selected: one for Tâi-lô, one for Pe̍h-ōe-jī
+    // (once GOOD_TAIGI_SCRIPTS is stored; until then both read the first) and one for TPS (iOS
+    // `goodTaigiLayoutId`, `pojGoodTaigiLayoutId`, `tpsGoodTaigiLayoutId`).
     val USER_GOOD_TAIGI_LAYOUTS = stringPreferencesKey("keyboard__user_good_taigi_layouts")
     val GOOD_TAIGI_LAYOUT_ID = stringPreferencesKey("keyboard__good_taigi_layout_id")
+    val POJ_GOOD_TAIGI_LAYOUT_ID = stringPreferencesKey("keyboard__poj_good_taigi_layout_id")
     val TPS_GOOD_TAIGI_LAYOUT_ID = stringPreferencesKey("keyboard__tps_good_taigi_layout_id")
+
+    // The scripts whose layout is the GoodTaigi grid, comma-separated input modes. Absent until the first layout
+    // pick after the update that split the selection (2026-12): the flag in GOOD_TAIGI then stands for all three
+    // (iOS `goodTaigiScripts`).
+    val GOOD_TAIGI_SCRIPTS = stringPreferencesKey("keyboard__good_taigi_scripts")
 
     // Set once the text typed into GoodTaigi slots has been cleared (GoodTaigiLayoutSelection.clearTypedText).
     val GOOD_TAIGI_TYPED_TEXT_CLEARED = booleanPreferencesKey("keyboard__good_taigi_typed_text_cleared")
@@ -116,6 +126,8 @@ object PreferenceKeys {
     val NASAL_MARKER_UPPERCASE = booleanPreferencesKey("taigi__nasal_marker_uppercase")
     val AUTO_CAPITALIZATION_ENABLED = booleanPreferencesKey("taigi__auto_capitalization_enabled")
     val AUTO_SPACE_ENABLED = booleanPreferencesKey("taigi__auto_space_enabled")
+    val HAN_LO_AUTO_SPACE_ENABLED = booleanPreferencesKey("taigi__han_lo_auto_space_enabled")
+    val HAN_LO_IN_WORD_HYPHEN_ENABLED = booleanPreferencesKey("taigi__han_lo_in_word_hyphen_enabled")
     val FONT_TYPE = stringPreferencesKey("taigi__font_type")
 
     // Dictionary toggles. VARIANT = Variant Characters, KHIIN = Conventional Characters,

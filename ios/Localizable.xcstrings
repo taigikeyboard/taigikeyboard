@@ -2246,7 +2246,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "台語齒盤は、自由でオープンソースの台湾語入力ツールです。ずっと無料で、広告もなく、有料機能を出すこともありません。一般の利用者、先生、学校、台湾語教育団体のどなたでも自由に使えます。台湾語を使うとき、教えるときに、余計な負担がないことを願っています。"
+            "value": "TaigiKeyboardは、自由でオープンソースの台湾語入力ツールです。ずっと無料で、広告もなく、有料機能を出すこともありません。一般の利用者、先生、学校、台湾語教育団体のどなたでも自由に使えます。台湾語を使うとき、教えるときに、余計な負担がないことを願っています。"
           }
         }
       }
@@ -2300,7 +2300,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "台湾語キーボード"
+            "value": "TaigiKeyboard"
           }
         }
       }
@@ -2696,7 +2696,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "完了したら、使用中のアプリを再起動してください。その後、文字を入力できる場所で地球儀アイコンを長押しして、台湾語キーボードに切り替えます。"
+            "value": "完了したら、使用中のアプリを再起動してください。その後、文字を入力できる場所で地球儀アイコンを長押しして、TaigiKeyboardに切り替えます。"
           }
         }
       }
@@ -2786,7 +2786,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "「フルアクセスを許可」すると、キーボードとアプリで設定や利用データを共有できます。台語キーボードは入力内容をネットワークへ送信しません。"
+            "value": "「フルアクセスを許可」すると、キーボードとアプリで設定や利用データを共有できます。TaigiKeyboardは入力内容をネットワークへ送信しません。"
           }
         }
       }
@@ -3475,6 +3475,24 @@
         }
       }
     },
+    "i18n_layout_gridPages": {
+      "comment": "GoodTaigi keyboard preferences in the app: whether the English and number pages are flick pages too, instead of the ordinary QWERTY and symbol rows. TL/POJ DRAFT — pending USER proofread.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Flick English and numbers"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "英語と数字もフリック入力"
+          }
+        }
+      }
+    },
     "i18n_layout_gridQuick": {
       "comment": "GoodTaigi keyboard preferences in the app.",
       "extractionState": "manual",
@@ -3543,6 +3561,24 @@
           "stringUnit": {
             "state": "translated",
             "value": "声調リング"
+          }
+        }
+      }
+    },
+    "i18n_layout_gridTrail": {
+      "comment": "GoodTaigi keyboard preferences in the app: whether the finger leaves a line that fades out behind it. The web version's label.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Finger trail"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "指の軌跡を表示"
           }
         }
       }
@@ -4285,6 +4321,78 @@
         }
       }
     },
+    "i18n_settings_hanLoAutoSpace": {
+      "comment": "Toggle label: automatically insert a space at Hanji–romanization boundaries.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Han-Lo Auto-Space"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "漢羅自動スペース"
+          }
+        }
+      }
+    },
+    "i18n_settings_hanLoAutoSpaceInfo": {
+      "comment": "Secondary caption for the Han-Lo Auto-Space toggle.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automatically adds a space between Hanji and romanization, e.g. 我 guá, 啥 mih."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "漢字とローマ字の間に自動でスペースを入れます（例：我 guá、啥 mih）。"
+          }
+        }
+      }
+    },
+    "i18n_settings_hanLoInWordHyphen": {
+      "comment": "Toggle label: join in-word Hanji–romanization boundaries using Syllable Separator.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Han-Lo In-Word Hyphen"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "漢羅語中ハイフン"
+          }
+        }
+      }
+    },
+    "i18n_settings_hanLoInWordHyphenInfo": {
+      "comment": "Secondary caption for the Han-Lo In-Word Hyphen toggle.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Joins in-word Hanji–romanization boundaries using Syllable Separator, e.g. 啥-mih."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "語中の漢字とローマ字の境界を音節の区切りでつなぎます（例：啥-mih）。"
+          }
+        }
+      }
+    },
     "i18n_settings_hanLoMixed": {
       "comment": "Toggle label (romanization candidates, engine `han_lo_mixed`): every dictionary word also offers its romanization as a candidate and a next-word prediction of its own, ranked and learned on its own and usable in the whole-sentence candidate. Named apart from the Candidate Display mode 漢羅濫 (Hanji with Romanization). Desktop General pane under Tone Keys; mobile Typing section. Disabled under Romanization Only and TPS on every platform. Also in the keyboard's settings overlay on the phones.",
       "extractionState": "manual",
@@ -4610,7 +4718,7 @@
       }
     },
     "i18n_settings_spaceFlick": {
-      "comment": "Toggle label (default off): a quick left or right flick on the space bar switches between English and the Taigi input mode used last. iOS only. TL/POJ reuse words of this file (空白 as in syllableSeparatorSpace, 揤鈕 and 切換 as in globeKey) plus 滑 and 英文.",
+      "comment": "Toggle label (default off): a quick left or right flick on the space bar switches between English and the Taigi input mode used last. TL/POJ reuse words of this file (空白 as in syllableSeparatorSpace, 揤鈕 and 切換 as in globeKey) plus 滑 and 英文.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -4628,7 +4736,7 @@
       }
     },
     "i18n_settings_spaceFlickInfo": {
-      "comment": "Help text for the space-bar flick toggle. TL/POJ reuse words of this file plus 倒爿, 正爿 and 頂一擺.",
+      "comment": "Help text for the space-bar flick toggle on iOS (Android uses spaceFlickInfoAndroid because holding the space bar replaces the Android keyboard switcher while on). TL/POJ reuse words of this file plus 倒爿, 正爿 and 頂一擺.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -5887,6 +5995,60 @@
         }
       }
     },
+    "i18n_theme_wheelBeads": {
+      "comment": "Theme editor choice under the Hint wheel label (layout.gridWheel), the look of the GoodTaigi wheel: one small disc per letter and no disc behind them.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Beads"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ビーズ"
+          }
+        }
+      }
+    },
+    "i18n_theme_wheelCircle": {
+      "comment": "Theme editor choice under the Hint wheel label (layout.gridWheel), the look of the GoodTaigi wheel: a disc whose picked letter has a small circle behind it.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Circle"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "円形"
+          }
+        }
+      }
+    },
+    "i18n_theme_wheelSector": {
+      "comment": "Theme editor choice under the Hint wheel label (layout.gridWheel), the look of the GoodTaigi wheel: a disc cut in eight slices, the picked slice filled.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Slices"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "扇形"
+          }
+        }
+      }
+    },
     "i18n_web_communityDictionary": {
       "comment": "Web sidebar and mobile Home Other Resources link to the community dictionary site (taigikeyboard.tw/community-dictionary/); the hanji value is that site's own name.",
       "extractionState": "manual",
@@ -5936,7 +6098,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "台湾語キーボード パソコン版"
+            "value": "TaigiKeyboard パソコン版"
           }
         }
       }
@@ -6008,7 +6170,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "台湾語キーボード メモ帳"
+            "value": "TaigiKeyboard メモ帳"
           }
         }
       }
@@ -6044,7 +6206,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "台語齒盤 翻訳校正プロジェクト"
+            "value": "TaigiKeyboard 翻訳校正プロジェクト"
           }
         }
       }

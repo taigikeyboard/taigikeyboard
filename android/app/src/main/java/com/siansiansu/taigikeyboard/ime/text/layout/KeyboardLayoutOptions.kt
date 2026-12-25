@@ -60,9 +60,6 @@ object KeyboardLayoutOptions {
             "tps" to R.drawable.layout_goodtaigi_tps_preview,
         )
 
-    /** The script the romanization row's GoodTaigi card offers in [inputMode]: English has no grid, so Tâi-lô. */
-    fun goodTaigiRomanization(inputMode: String): String = (LayoutScript.fromStorage(inputMode) ?: LayoutScript.TL).inputMode
-
     /** [KeyboardLayoutOption.sharesTableAcrossScripts] of the romanization layout [key]. */
     fun sharesTableAcrossScripts(key: String): Boolean = romanization.any { it.key == key && it.sharesTableAcrossScripts }
 }

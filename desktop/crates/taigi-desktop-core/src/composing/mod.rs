@@ -20,8 +20,8 @@ pub use cell_content::{CandidateCellContent, CandidateScript};
 pub use clock::{Clock, SystemClock};
 pub use coordinator::{ComposingSessionCoordinator, ContextToken};
 pub use intent_executor::{
-    composing_key_may_swallow, insert_symbol, pass_through_may_consume, pass_through_may_swap,
-    perform_intent, refresh_list, represent_list, represent_list_following,
+    composing_key_may_swallow, insert_symbol, pass_through_may_consume, pass_through_may_prepend,
+    pass_through_may_swap, perform_intent, refresh_list, represent_list, represent_list_following,
     spaces_candidate_commits, symbol_may_swap, ArmedAutoSpace, IntentSurface,
 };
 pub use manager::{ComposingEffectExecutor, ComposingManager, TpsKeyOutcome};

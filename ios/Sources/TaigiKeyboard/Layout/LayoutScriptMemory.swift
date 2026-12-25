@@ -25,6 +25,14 @@ extension LayoutSelection {
     }
 }
 
+/// The layout chosen for one script (Tâi-lô, Pe̍h-ōe-jī or TPS): what a card is checked against.
+enum ShownLayout: Equatable {
+    case builtIn(KeyboardLayoutType)
+    case custom(UUID)
+    /// The GoodTaigi grid with a custom layout's id; nil for the built-in grid.
+    case goodTaigi(UUID?)
+}
+
 enum LayoutScriptMemory {
     /// The selection to show after entering `script`: the one `remembered` for it, else `live` —
     /// either one's custom layout only while it is still live over that base (`CustomLayout.active`)

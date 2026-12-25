@@ -1,0 +1,12 @@
+# The engine name IBus and GNOME show under a "en" locale: they look the
+# component's <longname> (data/taigikeyboard.xml.in) up in its <textdomain>.
+# The same name goes in Name[en] of the .desktop and Fcitx5 .conf files.
+msgid ""
+msgstr ""
+"Language: en\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "台語齒盤"
+msgstr "TaigiKeyboard"

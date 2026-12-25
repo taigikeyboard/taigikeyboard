@@ -2,6 +2,6 @@
 // (LANGID, product name) — one STRINGTABLE block each; resource.rs renders them.
 pub const PRODUCT_NAMES: &[(u16, &str)] = &[
     (0x0409, "TaigiKeyboard"),
-    (0x0411, "台湾語キーボード"),
+    (0x0411, "TaigiKeyboard"),
     (0x0404, "台語齒盤"),
 ];

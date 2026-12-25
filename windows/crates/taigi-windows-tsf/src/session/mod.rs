@@ -30,13 +30,17 @@ use taigi_desktop_core::composing::{
     pass_through_may_consume, represent_list_following, ArmedAutoSpace, CandidateSource,
     ComposingManager, ComposingSessionCoordinator, ContextToken,
 };
-use taigi_desktop_core::global_action::{apply_global_action, ListEffect, ShellRequest};
+use taigi_desktop_core::global_action::{
+    apply_global_action, toggle_mini_keyboard, ListEffect, ShellRequest,
+};
 use taigi_desktop_core::keys::{
     ComposingKeyBindings, ComposingKeyIntent, ComposingState, KeyEventSnapshot, ShortcutAction,
 };
 use taigi_desktop_core::settings::{keys, AppearanceMode, InputMode, SettingsDocument};
 use taigi_desktop_core::strings::{StringKey, StringResolver};
-use taigi_windows_platform::tps_keyboard_click::{click_intent, TPS_KEYBOARD_CLICK_VIRTUAL_KEY};
+use taigi_windows_platform::tps_keyboard_click::{
+    click_intent, click_key, TPS_KEYBOARD_CLICK_VIRTUAL_KEY,
+};
 use taigi_windows_platform::DESKTOP_PLATFORM;
 use windows::core::{Interface, BOOL};
 use windows::Win32::Foundation::{E_UNEXPECTED, LPARAM, POINT, RECT, WPARAM};
@@ -103,17 +107,24 @@ impl TextService_Impl {
         let Some(context) = context else {
             return BOOL::from(false);
         };
-        // A click on the TPS key panel: read before the key translation, which
-        // has no character for it and would drop it.
-        if key_translation::virtual_key(wparam) == TPS_KEYBOARD_CLICK_VIRTUAL_KEY {
-            return BOOL::from(self.tps_keyboard_click(context, lparam, phase));
+        // A click on the mini keyboard: read before the key translation, which
+        // has no character for it and would drop it. Under TPS it types its
+        // glyph; under TL and POJ it is the key its cap shows, and goes on
+        // below as that key.
+        let is_click = key_translation::virtual_key(wparam) == TPS_KEYBOARD_CLICK_VIRTUAL_KEY;
+        let input_mode = || {
+            let settings = Runtime::shared().settings.current();
+            settings.choice(&keys::INPUT_MODE)
+        };
+        if is_click && input_mode() == InputMode::Tps {
+            return BOOL::from(self.tps_keyboard_click(context, phase));
         }
         // A key in this activation: it is where the user types, whatever
         // focus events this host did or did not send (the floating panels).
         self.note_panel_focus(true);
         // Modifiers and synthetic keys build no snapshot: they leave before
         // the settings read the key's layout needs.
-        if !key_translation::builds_snapshot(key_translation::virtual_key(wparam)) {
+        if !is_click && !key_translation::builds_snapshot(key_translation::virtual_key(wparam)) {
             return BOOL::from(false);
         }
         let Some((token, identity)) = self.token_for(context) else {
@@ -123,9 +134,15 @@ impl TextService_Impl {
         let settings = runtime.settings.current();
         // Read in the user's layout (Dvorak / Colemak over the US base the
         // TIP runs on; QWERTY under TPS) before anything reads the key.
-        let Some(snapshot) =
+        let read = if is_click {
+            click_key(
+                key_translation::extra_information(),
+                settings.choice(&keys::INPUT_MODE),
+            )
+        } else {
             key_translation::snapshot(wparam, lparam, settings.key_reading_layout())
-        else {
+        };
+        let Some(snapshot) = read else {
             return BOOL::from(false);
         };
         // A chord recorded in the settings window takes effect at the next
@@ -290,17 +307,17 @@ impl TextService_Impl {
         BOOL::from(outcome == KeyOutcome::Consumed)
     }
 
-    /// A click on the TPS key panel, injected as the key that names its
+    /// A click on the mini keyboard under TPS, injected as the key that names its
     /// glyph (`ui/tps_keyboard.rs`): typed through the engine's `TpsKey` as
     /// the layout key would be, but whatever the window or the slot keys
     /// would make of that key (`ComposingKeyIntent::tps_keyboard_press`).
     /// Not taken when this context cannot be typed in (read-only, English
-    /// mode), the mode is no longer TPS, or the scan code names no glyph —
+    /// mode), the mode is no longer TPS, or its number names no glyph —
     /// and a delivery can still hand it on after a TRUE test (a password
     /// field, focus moving in between). Either way the host receives a key
     /// no layout gives a character, and the click carries its glyph, so
     /// nothing is left waiting.
-    fn tps_keyboard_click(&self, context: &ITfContext, lparam: LPARAM, phase: KeyPhase) -> bool {
+    fn tps_keyboard_click(&self, context: &ITfContext, phase: KeyPhase) -> bool {
         let Some((token, identity)) = self.token_for(context) else {
             return false;
         };
@@ -309,14 +326,14 @@ impl TextService_Impl {
         }
         let runtime = Runtime::shared();
         let settings = runtime.settings.current();
-        let scan_code = key_translation::scan_code(lparam);
-        let Some(intent) = click_intent(scan_code, settings.choice(&keys::INPUT_MODE)) else {
+        let number = key_translation::extra_information();
+        let Some(intent) = click_intent(number, settings.choice(&keys::INPUT_MODE)) else {
             return false;
         };
         if phase == KeyPhase::Test {
             return true;
         }
-        log::debug!("key.tps_keyboard_click scan_code={scan_code}");
+        log::debug!("key.tps_keyboard_click number={number}");
         // The picker goes down first, as for any key.
         self.hide_symbol_picker_of(token);
         runtime.prepare_for_first_key();
@@ -481,6 +498,9 @@ impl TextService_Impl {
 
         let session = edit_session::read_write(context, client_id, |ec| {
             if is_password_field(context, ec) {
+                if let Some(manager) = coordinator.manager(token) {
+                    manager.disarm_auto_space();
+                }
                 return Ok((KeyOutcome::ToHost, composition.clone()));
             }
             let manager = coordinator.claim(token);
@@ -498,6 +518,7 @@ impl TextService_Impl {
             );
             if let Some(error) = editor.failure.take() {
                 log::error!("key.document_write_failed error={error} — composition abandoned");
+                manager.disarm_auto_space();
                 manager.cancel_composition(&mut NullExecutor);
                 editor.abandon();
                 list.clear();
@@ -517,6 +538,11 @@ impl TextService_Impl {
             };
             Ok((outcome, editor.composition.take()))
         });
+        if session.is_err() {
+            if let Some(manager) = coordinator.manager(token) {
+                manager.disarm_auto_space();
+            }
+        }
         drop(coordinator);
         // The window is touched only now — outside the session and the
         // engine lock, so a host re-entering us from `BeginUIElement` /
@@ -682,20 +708,40 @@ impl TextService_Impl {
         &self,
         coordinator: &mut MutexGuard<'_, ComposingSessionCoordinator>,
     ) {
-        let (releases, resets) = {
+        let (releases, resets, disarm_pending, dropped_ranges, owned_tokens) = {
             let mut state = self.state.borrow_mut();
             let releases = std::mem::take(&mut state.deferred_releases);
-            let resets: Vec<ContextToken> = state
-                .contexts
-                .entries_mut()
-                .filter_map(|entry| {
-                    std::mem::take(&mut entry.state.is_engine_reset_pending).then_some(entry.token)
-                })
-                .collect();
-            (releases, resets)
+            let disarm_pending = std::mem::take(&mut state.is_auto_space_disarm_pending);
+            let dropped_ranges = std::mem::take(&mut state.deferred_dropped_ranges);
+            let mut owned_tokens = Vec::new();
+            let mut resets = Vec::new();
+            for entry in state.contexts.entries_mut() {
+                owned_tokens.push(entry.token);
+                if std::mem::take(&mut entry.state.is_engine_reset_pending) {
+                    resets.push(entry.token);
+                }
+            }
+            (
+                releases,
+                resets,
+                disarm_pending,
+                dropped_ranges,
+                owned_tokens,
+            )
         };
+        drop(dropped_ranges);
+        if disarm_pending {
+            if let Some(owner) = coordinator.current_owner() {
+                if owned_tokens.contains(&owner) {
+                    if let Some(manager) = coordinator.manager(owner) {
+                        manager.disarm_auto_space();
+                    }
+                }
+            }
+        }
         for token in resets {
             if let Some(manager) = coordinator.manager(token) {
+                manager.disarm_auto_space();
                 manager.cancel_composition(&mut NullExecutor);
             }
         }
@@ -752,6 +798,7 @@ impl TextService_Impl {
             // The previous document could not take its composition: the
             // engine forgets it rather than carrying it into another window.
             if let Some(manager) = coordinator.manager(owner) {
+                manager.disarm_auto_space();
                 manager.cancel_composition(&mut NullExecutor);
             }
         }
@@ -822,6 +869,7 @@ impl TextService_Impl {
         let reset_now = match Runtime::shared().try_coordinator() {
             Some(mut coordinator) => {
                 if let Some(manager) = coordinator.manager(token) {
+                    manager.disarm_auto_space();
                     manager.cancel_composition(&mut NullExecutor);
                 }
                 true
@@ -960,6 +1008,7 @@ impl TextService_Impl {
         // the engine is what would otherwise keep believing it is.
         if let Some(mut coordinator) = runtime.try_coordinator() {
             if let Some(manager) = coordinator.manager(token) {
+                manager.disarm_auto_space();
                 manager.start_new_session();
             }
         }
@@ -1003,13 +1052,8 @@ impl TextService_Impl {
             Some(ShellRequest::ToggleSymbolPicker) => {}
             Some(ShellRequest::TelexGuideChanged) => self.sync_panels(),
             Some(ShellRequest::ToggleTpsKeyboard) => {
-                // The user's wish, stored — every host process reads it at
-                // its next focus — then this one's panel follows. The
-                // composition and its list are not touched.
-                if !runtime.update_settings("toggle_tps_keyboard", |document| {
-                    let shown = document.bool(&keys::TPS_KEYBOARD_SHOWN);
-                    document.set_bool(&keys::TPS_KEYBOARD_SHOWN, !shown);
-                }) {
+                // The composition and its list are not touched.
+                if !toggle_mini_keyboard(runtime) {
                     return;
                 }
                 self.sync_panels();
@@ -1019,9 +1063,9 @@ impl TextService_Impl {
         match outcome.list {
             ListEffect::Untouched => {}
             // Fetched under the old mode: the candidates go with the mode
-            // that produced them. The TPS key panel and the Telex guide come
-            // and go with TPS, their stored keys staying; the guide is
-            // respelled for a romanization.
+            // that produced them. The mini keyboard shows the new mode's
+            // caps; the Telex guide comes and goes with TPS, its stored key
+            // staying.
             ListEffect::Clear => {
                 if let Some(entry) = self.state.borrow_mut().contexts.entry_mut(identity) {
                     entry.state.candidates.clear();

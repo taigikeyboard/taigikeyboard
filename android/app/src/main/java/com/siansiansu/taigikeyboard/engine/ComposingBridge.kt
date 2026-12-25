@@ -4,6 +4,7 @@
 package com.siansiansu.taigikeyboard.engine
 
 import com.siansiansu.taigikeyboard.engine.proto.AppConfig
+import com.siansiansu.taigikeyboard.engine.proto.AutoSpaceArmKind
 import com.siansiansu.taigikeyboard.engine.proto.CellScript
 import com.siansiansu.taigikeyboard.engine.proto.CommitContinuous
 import com.siansiansu.taigikeyboard.engine.proto.CommitOutcome
@@ -12,9 +13,16 @@ import com.siansiansu.taigikeyboard.engine.proto.CommitResolution
 import com.siansiansu.taigikeyboard.engine.proto.CommitScript
 import com.siansiansu.taigikeyboard.engine.proto.ComposingRequest
 import com.siansiansu.taigikeyboard.engine.proto.ComposingResponse
+import com.siansiansu.taigikeyboard.engine.proto.DisarmAutoSpace
+import com.siansiansu.taigikeyboard.engine.proto.HostContextAvailability
+import com.siansiansu.taigikeyboard.engine.proto.IdleAutoSpaceAction
 import com.siansiansu.taigikeyboard.engine.proto.NextWordContext
+import com.siansiansu.taigikeyboard.engine.proto.RecordExternalCommit
+import com.siansiansu.taigikeyboard.engine.proto.ResolveIdleKey
 import com.siansiansu.taigikeyboard.ime.core.logging.tdebug
 import com.siansiansu.taigikeyboard.ime.settings.EngineSettings
+import com.siansiansu.taigikeyboard.engine.proto.HostCursorContext as ProtoHostCursorContext
+import com.siansiansu.taigikeyboard.engine.proto.IdleAutoSpaceResolution as ProtoIdleAutoSpaceResolution
 
 // region Composing DTOs
 
@@ -163,6 +171,80 @@ data class ContinuousPick(
     }
 }
 
+/** Host cursor snapshot sent with commit / idle auto-space ops (auto-space revamp D9–D10). */
+data class HostCursorContext(
+    val availability: HostContextAvailability,
+    val caretMatchesArm: Boolean,
+    val charBefore: String,
+    val charAfter: String,
+    val canDeleteSurrounding: Boolean,
+) {
+    fun toProto(): ProtoHostCursorContext =
+        ProtoHostCursorContext
+            .newBuilder()
+            .setAvailability(availability)
+            .setCaretMatchesArm(caretMatchesArm)
+            .setCharBefore(charBefore)
+            .setCharAfter(charAfter)
+            .setCanDeleteSurrounding(canDeleteSurrounding)
+            .build()
+
+    companion object {
+        val UNAVAILABLE =
+            HostCursorContext(
+                availability = HostContextAvailability.HOST_CONTEXT_UNAVAILABLE,
+                caretMatchesArm = false,
+                charBefore = "",
+                charAfter = "",
+                canDeleteSurrounding = false,
+            )
+        val SELECTION =
+            HostCursorContext(
+                availability = HostContextAvailability.HOST_CONTEXT_SELECTION,
+                caretMatchesArm = false,
+                charBefore = "",
+                charAfter = "",
+                canDeleteSurrounding = false,
+            )
+
+        fun available(
+            caretMatchesArm: Boolean,
+            charBefore: String,
+            charAfter: String,
+            canDeleteSurrounding: Boolean = true,
+        ) = HostCursorContext(
+            availability = HostContextAvailability.HOST_CONTEXT_AVAILABLE,
+            caretMatchesArm = caretMatchesArm,
+            charBefore = charBefore,
+            charAfter = charAfter,
+            canDeleteSurrounding = canDeleteSurrounding,
+        )
+    }
+}
+
+/** Verdict returned by [RustEngineBridge.composingResolveIdleKey] (op 47). */
+data class IdleAutoSpaceResolution(
+    val action: IdleAutoSpaceAction,
+    val replacementText: String,
+    val nextArm: AutoSpaceArmKind,
+) {
+    companion object {
+        val NONE =
+            IdleAutoSpaceResolution(
+                action = IdleAutoSpaceAction.IDLE_AUTO_SPACE_NONE,
+                replacementText = "",
+                nextArm = AutoSpaceArmKind.AUTO_SPACE_ARM_NONE,
+            )
+
+        fun from(proto: ProtoIdleAutoSpaceResolution) =
+            IdleAutoSpaceResolution(
+                action = proto.action,
+                replacementText = proto.replacementText,
+                nextArm = proto.nextArm,
+            )
+    }
+}
+
 /**
  * What a continuous pick or an Enter commit (`CommitRaw`, which never nails)
  * did, as the engine answered it
@@ -181,13 +263,15 @@ sealed interface ContinuousCommitOutcome {
     /**
      * The whole composition was written and the engine is Idle.
      * [earnsAutoSpace] is the engine's §23 verdict on what the pick wrote;
-     * [swallowsPrecedingAutoSpace] reports whether a leading-hyphen finalize
-     * should swallow an armed preceding auto space; the live spacing gate is
-     * the caller's.
+     * [swallowsPrecedingAutoSpace], [prependsLeadingSpace], [appendsTrailingSpace],
+     * and [nextArm] carry the auto-space revamp verdicts (`CommitResolution` tags 7–10).
      */
     data class Finalized(
         val earnsAutoSpace: Boolean,
         val swallowsPrecedingAutoSpace: Boolean = false,
+        val prependsLeadingSpace: Boolean = false,
+        val appendsTrailingSpace: Boolean = false,
+        val nextArm: AutoSpaceArmKind = AutoSpaceArmKind.AUTO_SPACE_ARM_NONE,
     ) : ContinuousCommitOutcome
 
     companion object {
@@ -199,6 +283,9 @@ sealed interface ContinuousCommitOutcome {
                     Finalized(
                         earnsAutoSpace = resolution.earnsAutoSpace,
                         swallowsPrecedingAutoSpace = resolution.swallowsPrecedingAutoSpace,
+                        prependsLeadingSpace = resolution.prependsLeadingSpace,
+                        appendsTrailingSpace = resolution.appendsTrailingSpace,
+                        nextArm = resolution.nextArm,
                     )
                 // UNSPECIFIED: an answer without a resolution changed
                 // nothing this side can tell.
@@ -254,14 +341,17 @@ data class PredictionPick(
 
 /**
  * What a prediction tap writes into the document, as the engine resolved
- * it. [earnsAutoSpace] is the engine's §23 verdict; [swallowsPrecedingAutoSpace]
- * is true when the resolved text starts with ASCII `-`; the live spacing gate
- * is the caller's.
+ * it. [earnsAutoSpace] is descriptive; hosts follow [swallowsPrecedingAutoSpace],
+ * [prependsLeadingSpace], [appendsTrailingSpace], and [nextArm] directly
+ * (resolved from `AppConfig` tags 23–25, provenance arm, and `hostCursor`).
  */
 data class PredictionCommit(
     val text: String,
     val earnsAutoSpace: Boolean,
     val swallowsPrecedingAutoSpace: Boolean = false,
+    val prependsLeadingSpace: Boolean = false,
+    val appendsTrailingSpace: Boolean = false,
+    val nextArm: AutoSpaceArmKind = AutoSpaceArmKind.AUTO_SPACE_ARM_NONE,
 )
 
 // endregion
@@ -425,6 +515,7 @@ fun RustEngineBridge.composingCommitRaw(
     settings: EngineSettings,
     generation: Long,
     nextWordContext: NextWordContext? = null,
+    hostCursor: HostCursorContext? = null,
 ): ContinuousCommitResult {
     val request = com.siansiansu.taigikeyboard.engine.proto.CommitRaw
         .newBuilder()
@@ -435,6 +526,7 @@ fun RustEngineBridge.composingCommitRaw(
         generation = generation,
         nextWordContext = nextWordContext,
         config = continuousAppConfig(settings),
+        hostCursor = hostCursor,
     ) ?: return ContinuousCommitResult.FAILED
     // Idle → no `commit` → UNSPECIFIED → ignored.
     return ContinuousCommitResult(
@@ -451,18 +543,24 @@ fun RustEngineBridge.composingCommitPreeditThenInsertExternal(
     settings: EngineSettings,
     generation: Long,
     nextWordContext: NextWordContext? = null,
-): ComposingTransition {
+    hostCursor: HostCursorContext? = null,
+): ContinuousCommitResult {
     val payload = com.siansiansu.taigikeyboard.engine.proto
         .CommitPreeditThenInsertExternal
         .newBuilder()
         .setText(text)
         .build()
-    return composingDispatch(
+    val response = composingProtoRoundtrip(
         methodSetter = { it.commitPreeditThenInsertExternal = payload },
         op = "composingCommitPreeditThenInsertExternal",
         generation = generation,
         nextWordContext = nextWordContext,
         config = continuousAppConfig(settings),
+        hostCursor = hostCursor,
+    ) ?: return ContinuousCommitResult.FAILED
+    return ContinuousCommitResult(
+        transition = synthComposing(response),
+        outcome = ContinuousCommitOutcome.from(response.commit),
     )
 }
 
@@ -537,6 +635,7 @@ fun RustEngineBridge.composingCommitContinuous(
     settings: EngineSettings,
     generation: Long,
     nextWordContext: NextWordContext? = null,
+    hostCursor: HostCursorContext? = null,
 ): ContinuousCommitResult {
     val request = pick.toRequest()
     val payload = composingProtoRoundtrip(
@@ -545,6 +644,7 @@ fun RustEngineBridge.composingCommitContinuous(
         generation = generation,
         nextWordContext = nextWordContext,
         config = continuousAppConfig(settings),
+        hostCursor = hostCursor,
     ) ?: return ContinuousCommitResult.FAILED
     // Always set on this path; an absent one reads as UNSPECIFIED → ignored.
     return ContinuousCommitResult(
@@ -567,6 +667,7 @@ fun RustEngineBridge.composingCommitPrediction(
     pick: PredictionPick,
     settings: EngineSettings,
     generation: Long,
+    hostCursor: HostCursorContext? = null,
 ): PredictionCommit? {
     val request = pick.toRequest()
     val payload = composingProtoRoundtrip(
@@ -574,6 +675,7 @@ fun RustEngineBridge.composingCommitPrediction(
         op = "composingCommitPrediction",
         generation = generation,
         config = continuousAppConfig(settings),
+        hostCursor = hostCursor,
     ) ?: return null
     val outcome = ContinuousCommitOutcome.from(payload.commit)
     if (outcome !is ContinuousCommitOutcome.Finalized) return null
@@ -581,6 +683,66 @@ fun RustEngineBridge.composingCommitPrediction(
         text = payload.commit.documentText,
         earnsAutoSpace = outcome.earnsAutoSpace,
         swallowsPrecedingAutoSpace = outcome.swallowsPrecedingAutoSpace,
+        prependsLeadingSpace = outcome.prependsLeadingSpace,
+        appendsTrailingSpace = outcome.appendsTrailingSpace,
+        nextArm = outcome.nextArm,
+    )
+}
+
+// endregion
+// region Auto-space idle ops (tags 47–49; auto-space revamp D9–D10, D13)
+
+fun RustEngineBridge.composingResolveIdleKey(
+    text: String,
+    isBareSpace: Boolean,
+    isExternalText: Boolean,
+    settings: EngineSettings,
+    generation: Long,
+    hostCursor: HostCursorContext? = null,
+): IdleAutoSpaceResolution {
+    val req =
+        ResolveIdleKey
+            .newBuilder()
+            .setText(text)
+            .setIsBareSpace(isBareSpace)
+            .setIsExternalText(isExternalText)
+            .build()
+    val payload =
+        composingProtoRoundtrip(
+            methodSetter = { it.resolveIdleKey = req },
+            op = "composingResolveIdleKey",
+            generation = generation,
+            config = continuousAppConfig(settings),
+            hostCursor = hostCursor,
+        ) ?: return IdleAutoSpaceResolution.NONE
+    return if (payload.hasIdleAutoSpace()) {
+        IdleAutoSpaceResolution.from(payload.idleAutoSpace)
+    } else {
+        IdleAutoSpaceResolution.NONE
+    }
+}
+
+fun RustEngineBridge.composingDisarmAutoSpace(generation: Long) {
+    val req = DisarmAutoSpace.newBuilder().build()
+    composingProtoRoundtrip(
+        methodSetter = { it.disarmAutoSpace = req },
+        op = "composingDisarmAutoSpace",
+        generation = generation,
+        config = null,
+    )
+}
+
+fun RustEngineBridge.composingRecordExternalCommit(
+    text: String,
+    settings: EngineSettings,
+    generation: Long,
+) {
+    val req = RecordExternalCommit.newBuilder().setText(text).build()
+    composingProtoRoundtrip(
+        methodSetter = { it.recordExternalCommit = req },
+        op = "composingRecordExternalCommit",
+        generation = generation,
+        config = continuousAppConfig(settings),
     )
 }
 
@@ -601,10 +763,12 @@ private inline fun composingProtoRoundtrip(
     generation: Long,
     config: AppConfig?,
     nextWordContext: NextWordContext? = null,
+    hostCursor: HostCursorContext? = null,
 ): ComposingResponse? {
     val composingBuilder = ComposingRequest.newBuilder()
     methodSetter(composingBuilder)
     if (nextWordContext != null) composingBuilder.nextWordContext = nextWordContext
+    if (hostCursor != null) composingBuilder.hostCursor = hostCursor.toProto()
     val composingRequest = composingBuilder.build()
     val response = RustEngineBridge.dispatch(op) {
         setGeneration(generation)

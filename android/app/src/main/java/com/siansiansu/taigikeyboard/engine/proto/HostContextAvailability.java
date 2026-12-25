@@ -27,6 +27,15 @@ public enum HostContextAvailability
    * <code>HOST_CONTEXT_UNAVAILABLE = 2;</code>
    */
   HOST_CONTEXT_UNAVAILABLE(2),
+  /**
+   * <pre>
+   * Host confirmed a non-collapsed selection; never fall back to BareHanji
+   * prepend and never swallow preceding space.
+   * </pre>
+   *
+   * <code>HOST_CONTEXT_SELECTION = 3;</code>
+   */
+  HOST_CONTEXT_SELECTION(3),
   UNRECOGNIZED(-1),
   ;
 
@@ -42,6 +51,15 @@ public enum HostContextAvailability
    * <code>HOST_CONTEXT_UNAVAILABLE = 2;</code>
    */
   public static final int HOST_CONTEXT_UNAVAILABLE_VALUE = 2;
+  /**
+   * <pre>
+   * Host confirmed a non-collapsed selection; never fall back to BareHanji
+   * prepend and never swallow preceding space.
+   * </pre>
+   *
+   * <code>HOST_CONTEXT_SELECTION = 3;</code>
+   */
+  public static final int HOST_CONTEXT_SELECTION_VALUE = 3;
 
 
   @java.lang.Override
@@ -67,6 +85,7 @@ public enum HostContextAvailability
       case 0: return HOST_CONTEXT_UNSPECIFIED;
       case 1: return HOST_CONTEXT_AVAILABLE;
       case 2: return HOST_CONTEXT_UNAVAILABLE;
+      case 3: return HOST_CONTEXT_SELECTION;
       default: return null;
     }
   }

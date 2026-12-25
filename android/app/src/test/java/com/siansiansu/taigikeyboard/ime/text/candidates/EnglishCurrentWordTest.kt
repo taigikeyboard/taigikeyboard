@@ -33,4 +33,14 @@ class EnglishCurrentWordTest {
         assertEquals("", word(""))
         assertEquals("", word("   "))
     }
+
+    @Test
+    fun currentWordBeforeCaret_ignoresWordBehindTrailingWhitespace() {
+        assertEquals("", currentWordBeforeCaret("hello "))
+        assertEquals("", currentWordBeforeCaret("hello   "))
+        assertEquals("hel", currentWordBeforeCaret("hel"))
+        assertEquals("don't", currentWordBeforeCaret("don't"))
+        assertEquals("hel", currentWordBeforeCaret("我 hel"))
+        assertEquals("", currentWordBeforeCaret(""))
+    }
 }

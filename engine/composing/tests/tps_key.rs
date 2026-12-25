@@ -392,3 +392,122 @@ fn tps_oral_vowel_plus_ng_converts_and_individual_rule_toggles_gate_cleanly() {
     }
     assert_eq!(raw_of(&engine), "ㄐㄧㄚㆵ ㄨㆭ");
 }
+
+fn manual_convert(engine: &mut Engine, cfg: &AppConfig) -> ComposingResponse {
+    requests::handle(
+        &req(Method::TpsManualConvert(
+            protos::engine::TpsManualConvert {},
+        )),
+        engine,
+        cfg,
+    )
+    .unwrap()
+}
+
+#[test]
+fn tps_manual_convert_cycles_glyphs_and_keeps_literal_stop_codas() {
+    let cfg = config_tps();
+    // 2-cycles & 3-cycles via TpsManualConvert.
+    let mut engine = Engine::new();
+    tps_key(&mut engine, "ㄧ");
+    for expected in ["ㆪ", "ㄧ"] {
+        manual_convert(&mut engine, &cfg);
+        assert_eq!(raw_of(&engine), expected);
+    }
+
+    let mut nasal = Engine::new();
+    tps_key(&mut nasal, "ㄣ");
+    for expected in ["ㆬ", "ㄇ", "ㄣ"] {
+        manual_convert(&mut nasal, &cfg);
+        assert_eq!(raw_of(&nasal), expected);
+    }
+
+    // `ㄤ` is unmapped -> no-op with empty effects.
+    let mut ang = Engine::new();
+    tps_key(&mut ang, "ㄤ");
+    assert!(manual_convert(&mut ang, &cfg).effect.is_empty());
+    assert_eq!(raw_of(&ang), "ㄤ");
+
+    // 3-cycles for stops/voiced initials: ㄅ → ㆠ → ㆴ → ㄅ, ㄍ → ㆣ → ㆻ → ㄍ.
+    let mut b_cycle = Engine::new();
+    tps_key(&mut b_cycle, "ㄅ");
+    for expected in ["ㆠ", "ㆴ", "ㄅ"] {
+        manual_convert(&mut b_cycle, &cfg);
+        assert_eq!(raw_of(&b_cycle), expected);
+    }
+    let mut g_cycle = Engine::new();
+    tps_key(&mut g_cycle, "ㄍ");
+    for expected in ["ㆣ", "ㆻ", "ㄍ"] {
+        manual_convert(&mut g_cycle, &cfg);
+        assert_eq!(raw_of(&g_cycle), expected);
+    }
+
+    // Stop codas revert/cycle literally without re-folding:
+    // ㄚㄅ -> ㄚㆴ (on typing), then manual conversion cycles ㄚㆴ -> ㄚㄅ -> ㄚㆠ -> ㄚㆴ.
+    for (typed, steps) in [
+        ("ㄚㄅ", vec!["ㄚㆴ", "ㄚㄅ", "ㄚㆠ", "ㄚㆴ"]),
+        ("ㄚㄍ", vec!["ㄚㆻ", "ㄚㄍ", "ㄚㆣ", "ㄚㆻ"]),
+        ("ㄚㄉ", vec!["ㄚㆵ", "ㄚㄉ", "ㄚㆵ"]),
+        ("ㄚㄏ", vec!["ㄚㆷ", "ㄚㄏ", "ㄚㆷ"]),
+    ] {
+        let mut e = Engine::new();
+        type_keys(&mut e, typed);
+        assert_eq!(raw_of(&e), steps[0]);
+        for expected in &steps[1..] {
+            manual_convert(&mut e, &cfg);
+            assert_eq!(raw_of(&e), *expected);
+        }
+    }
+
+    // `ㄤ`, `ㄛ`, and `ㄜ` are unmapped -> no-op with empty effects.
+    for unmapped in ["ㄤ", "ㄛ", "ㄜ"] {
+        let mut e = Engine::new();
+        tps_key(&mut e, unmapped);
+        assert!(manual_convert(&mut e, &cfg).effect.is_empty());
+        assert_eq!(raw_of(&e), unmapped);
+    }
+
+    // Tone marks: ˪ <-> ˇ, ˊ <-> ˆ.
+    let mut tone = Engine::new();
+    type_keys(&mut tone, "ㄚ˪");
+    manual_convert(&mut tone, &cfg);
+    assert_eq!(raw_of(&tone), "ㄚˇ");
+    manual_convert(&mut tone, &cfg);
+    assert_eq!(raw_of(&tone), "ㄚ˪");
+    type_keys(&mut tone, "ˊ");
+    manual_convert(&mut tone, &cfg);
+    assert_eq!(raw_of(&tone), "ㄚ˪ˆ");
+    manual_convert(&mut tone, &cfg);
+    assert_eq!(raw_of(&tone), "ㄚ˪ˊ");
+}
+
+#[test]
+fn tps_manual_convert_ignores_idle_start_of_tail_and_unmapped_chars() {
+    let cfg = config_tps();
+    let mut idle = Engine::new();
+    assert!(manual_convert(&mut idle, &cfg).effect.is_empty());
+
+    let mut engine = Engine::new();
+    type_keys(&mut engine, "ㄍㄚㆵ˙");
+    // Caret sits after combining tone-8 dot U+0307 (unmapped) -> no-op.
+    assert!(manual_convert(&mut engine, &cfg).effect.is_empty());
+
+    // Step left onto ㆵ and convert to ㄉ without disturbing U+0307 after caret.
+    engine.apply(
+        Intent::MoveCaret {
+            direction: Some(CaretDirection::Left),
+        },
+        &cfg,
+    );
+    manual_convert(&mut engine, &cfg);
+    assert_eq!(raw_of(&engine), "ㄍㄚㄉ\u{0307}");
+
+    // Jump to start of tail (nothing before caret) -> no-op.
+    engine.apply(
+        Intent::MoveCaret {
+            direction: Some(CaretDirection::Start),
+        },
+        &cfg,
+    );
+    assert!(manual_convert(&mut engine, &cfg).effect.is_empty());
+}

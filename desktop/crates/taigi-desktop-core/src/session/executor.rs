@@ -8,7 +8,7 @@
 //! the document: the preedit is the shell's, a commit is the one write, and
 //! a preedit character never lives in the document.
 
-use super::{ListSelection, SurroundingCursor, TextBeforeCaret};
+use super::{ListSelection, SurroundingCursor};
 use crate::composing::{
     CandidateCellContent, CandidateSource, ComposingEffectExecutor, IntentSurface,
 };
@@ -45,14 +45,13 @@ pub enum Emit {
     /// starts this itself, before the replay
     /// (`taigi_linux_core::session::run_launches`).
     OpenSettings,
-    /// Show the on-screen TPS key panel, or close it when it is up. Started
-    /// like [`Emit::OpenSettings`].
+    /// Show the on-screen mini keyboard, or close it when it is up. Taken like
+    /// [`Emit::OpenSettings`]: on Linux the core stores the wish and tells the
+    /// panel's window.
     ToggleTpsKeyboard,
-    /// A key the engine took under TPS: the on-screen key panel lights its
-    /// cap. The web page draws that panel. On Linux it is a window of the
-    /// settings app, another process this side has no channel to (desktop
-    /// TPS roadmap D6), so `taigi_linux_core::session::run_launches` drops
-    /// this before any replay.
+    /// A key the engine took: the on-screen mini keyboard lights its cap. The
+    /// web page draws that panel; on Linux the core lights it before the replay
+    /// (`taigi_linux_core::session::run_launches`).
     TpsKeyboardCapTyped(TpsKeyCapIndex),
 }
 
@@ -101,24 +100,17 @@ pub struct Recorder {
     /// Whether the client can take a `DeleteSurroundingText` — the shell
     /// reads it from the client.
     pub can_delete_surrounding: bool,
-    /// What the client last said precedes the caret, which the swap checks.
-    pub text_before_caret: TextBeforeCaret,
-    /// Full 1-character before/after cursor snapshot for `host_cursor`.
+    /// Full 1-character before/after cursor snapshot for `host_cursor` and swap guards.
     pub surrounding: SurroundingCursor,
 }
 
 impl Recorder {
-    pub fn new(can_delete_surrounding: bool, text_before_caret: TextBeforeCaret) -> Self {
+    pub fn new(can_delete_surrounding: bool, surrounding: SurroundingCursor) -> Self {
         Self {
             can_delete_surrounding,
-            text_before_caret,
+            surrounding,
             ..Self::default()
         }
-    }
-
-    pub fn with_surrounding(mut self, surrounding: SurroundingCursor) -> Self {
-        self.surrounding = surrounding;
-        self
     }
 
     /// Whether this key wrote to the document, which makes the client's
@@ -139,41 +131,19 @@ impl Recorder {
         self.armed_swap = true;
     }
 
-    /// Absorbs the first idle Space while an auto-inserted space is armed.
-    /// Unlike `swap_preceding_space`, this emits no `DeleteSurrounding`, so
-    /// clients without surrounding-text support (such as terminals) still
-    /// swallow based on the provenance arm alone. When the client DOES support
-    /// surrounding text (`can_delete_surrounding`), verify that a collapsed
-    /// caret still sits right after a space (on Web, `TextBeforeCaret::Unreported`
-    /// passes because `ime.js` disarms on every foreign change).
-    #[cfg(test)]
-    pub fn swallow_preceding_space(&self) -> bool {
-        if self.can_delete_surrounding && !self.text_before_caret.may_be_the_auto_space() {
-            log::debug!(
-                "auto_space.swallow_refused before_caret={:?}",
-                self.text_before_caret
-            );
-            return false;
-        }
-        true
-    }
-
     /// The §23 swap: the space the last commit left, replaced by
     /// `replacement` (`text + " "`). Possible only where the client hands
     /// the shell its surrounding text; elsewhere the mark is written after
     /// the space, as typed — NAMED DIVERGENCE, logged once per key. Where
     /// the client reports that text, the character before the caret must be
-    /// a space: the delete is blind, and anything else is the user's (#866).
+    /// an exact ASCII space: the delete is blind, and anything else is the user's (#866).
     pub fn swap_preceding_space(&mut self, replacement: &str) -> bool {
         if !self.can_delete_surrounding {
             log::debug!("auto_space.swap_unavailable — client has no surrounding text");
             return false;
         }
-        if !self.text_before_caret.may_be_the_auto_space() {
-            log::debug!(
-                "auto_space.swap_refused before_caret={:?}",
-                self.text_before_caret
-            );
+        if !self.surrounding.precedes_space() {
+            log::debug!("auto_space.swap_refused surrounding={:?}", self.surrounding);
             return false;
         }
         self.emits.push(Emit::DeleteSurrounding {
@@ -195,10 +165,10 @@ impl Recorder {
             log::debug!(
                 "auto_space.composing_swallow_unavailable — client has no surrounding text"
             );
-        } else if !self.text_before_caret.may_be_the_auto_space() {
+        } else if !self.surrounding.precedes_space() {
             log::debug!(
-                "auto_space.composing_swallow_refused before_caret={:?}",
-                self.text_before_caret
+                "auto_space.composing_swallow_refused surrounding={:?}",
+                self.surrounding
             );
         } else {
             self.emits.push(Emit::DeleteSurrounding {
@@ -268,35 +238,21 @@ impl ComposingEffectExecutor for KeySurface<'_> {
             self.is_swap_armed
         };
         let can_delete_surrounding = self.recorder.can_delete_surrounding;
-        let ctx = match self.recorder.surrounding {
+        let ctx = match &self.recorder.surrounding {
             SurroundingCursor::Available { before, after } => HostCursorContext {
                 availability: HostContextAvailability::HostContextAvailable as i32,
                 caret_matches_arm,
-                char_before: before.map(|c| c.to_string()).unwrap_or_default(),
-                char_after: after.map(|c| c.to_string()).unwrap_or_default(),
+                char_before: before.clone(),
+                char_after: after.clone(),
                 can_delete_surrounding,
             },
-            // temporary, remove after Phase 3 (#1429): Web does not yet report
-            // surrounding text, and `ime.js` disarms on every foreign change.
-            SurroundingCursor::Unreported => {
-                if can_delete_surrounding && caret_matches_arm {
-                    HostCursorContext {
-                        availability: HostContextAvailability::HostContextAvailable as i32,
-                        caret_matches_arm: true,
-                        char_before: " ".to_owned(),
-                        char_after: String::new(),
-                        can_delete_surrounding: true,
-                    }
-                } else {
-                    HostCursorContext {
-                        availability: HostContextAvailability::HostContextUnavailable as i32,
-                        caret_matches_arm,
-                        char_before: String::new(),
-                        char_after: String::new(),
-                        can_delete_surrounding,
-                    }
-                }
-            }
+            SurroundingCursor::Selection => HostCursorContext {
+                availability: HostContextAvailability::HostContextSelection as i32,
+                caret_matches_arm: false,
+                char_before: String::new(),
+                char_after: String::new(),
+                can_delete_surrounding,
+            },
             SurroundingCursor::Unavailable => HostCursorContext {
                 availability: HostContextAvailability::HostContextUnavailable as i32,
                 caret_matches_arm,
@@ -418,7 +374,7 @@ mod tests {
 
     #[test]
     fn a_commit_replacing_the_preedit_clears_it_first() {
-        let mut recorder = Recorder::new(false, TextBeforeCaret::Unreported);
+        let mut recorder = Recorder::new(false, SurroundingCursor::Unavailable);
         recorder.execute(&Effect::UpdatePreedit {
             text: "tai5".into(),
             caret_utf16: 4,
@@ -439,10 +395,10 @@ mod tests {
 
     #[test]
     fn the_swap_needs_surrounding_text_support() {
-        let mut without = Recorder::new(false, TextBeforeCaret::Unreported);
+        let mut without = Recorder::new(false, SurroundingCursor::from_cursor(" ", ""));
         assert!(!without.swap_preceding_space("， "));
         assert!(without.emits.is_empty());
-        let mut with = Recorder::new(true, TextBeforeCaret::Unreported);
+        let mut with = Recorder::new(true, SurroundingCursor::from_cursor(" ", ""));
         assert!(with.swap_preceding_space("， "));
         assert_eq!(
             with.emits,
@@ -458,64 +414,78 @@ mod tests {
 
     #[test]
     fn a_reported_text_lets_the_swap_delete_only_a_space() {
-        for (before, is_swapped) in [
-            (Some(' '), true),
-            (Some('2'), false),
-            (Some('\n'), false),
-            (None, false),
+        for (surrounding, is_swapped) in [
+            (SurroundingCursor::from_cursor(" ", ""), true),
+            (SurroundingCursor::from_cursor("2", ""), false),
+            (SurroundingCursor::from_cursor("\n", ""), false),
+            (SurroundingCursor::from_cursor("\u{00A0}", ""), false),
+            (SurroundingCursor::from_cursor(" \u{0304}", ""), false),
+            (SurroundingCursor::Selection, false),
+            (SurroundingCursor::Unavailable, false),
         ] {
-            let mut recorder = Recorder::new(true, TextBeforeCaret::Reported(before));
+            let mut recorder = Recorder::new(true, surrounding.clone());
             assert_eq!(
                 recorder.swap_preceding_space("， "),
                 is_swapped,
-                "before the caret: {before:?}"
+                "surrounding: {surrounding:?}"
             );
             assert_eq!(recorder.has_written(), is_swapped);
         }
     }
 
     #[test]
-    fn the_character_before_the_caret_is_read_in_characters_and_only_without_a_selection() {
-        let reported =
-            |text, cursor, anchor| TextBeforeCaret::from_surrounding(text, cursor, anchor);
-        assert_eq!(reported("guá ", 4, 4), TextBeforeCaret::Reported(Some(' ')));
+    fn surrounding_cursor_preserves_combining_clusters_surrogates_and_nbsp() {
+        let bo_dot = "bô\u{0358}";
+        let bo_len = bo_dot.chars().count();
         assert_eq!(
-            reported("guá 2", 5, 5),
-            TextBeforeCaret::Reported(Some('2'))
+            SurroundingCursor::from_surrounding(bo_dot, bo_len, bo_len),
+            SurroundingCursor::from_cursor("ô\u{0358}", "")
         );
-        assert_eq!(reported("guá ", 3, 3), TextBeforeCaret::Reported(Some('á')));
-        assert_eq!(reported("guá ", 0, 0), TextBeforeCaret::Reported(None));
-        assert_eq!(reported("guá ", 4, 0), TextBeforeCaret::Reported(None));
-    }
 
-    #[test]
-    fn swallow_preceding_space_needs_surrounding_check_only_when_client_reports_it() {
-        for text_before in [TextBeforeCaret::Unreported, TextBeforeCaret::Reported(None)] {
-            let without = Recorder::new(false, text_before);
-            assert!(
-                without.swallow_preceding_space(),
-                "terminal without surrounding capability: {text_before:?}"
-            );
-            assert!(without.emits.is_empty());
-        }
-        for text_before in [
-            TextBeforeCaret::Unreported,
-            TextBeforeCaret::Reported(Some(' ')),
-        ] {
-            let with = Recorder::new(true, text_before);
-            assert!(
-                with.swallow_preceding_space(),
-                "surrounding capability with {text_before:?}"
-            );
-            assert!(with.emits.is_empty());
-        }
-        for before in [Some('2'), Some('\n'), None] {
-            let with = Recorder::new(true, TextBeforeCaret::Reported(before));
-            assert!(
-                !with.swallow_preceding_space(),
-                "surrounding capability must refuse {before:?}"
-            );
-            assert!(with.emits.is_empty());
-        }
+        let m_bar = "m\u{0304}人";
+        assert_eq!(
+            SurroundingCursor::from_surrounding(m_bar, 2, 2),
+            SurroundingCursor::from_cursor("m\u{0304}", "人")
+        );
+
+        let ivs = "邊\u{E0100}";
+        assert_eq!(
+            SurroundingCursor::from_surrounding(ivs, 2, 2),
+            SurroundingCursor::from_cursor("邊\u{E0100}", "")
+        );
+
+        // A combining mark attached to a space must never match precedes_space.
+        let space_mark = " \u{0304}";
+        let cursor = SurroundingCursor::from_surrounding(space_mark, 2, 2);
+        assert_eq!(cursor, SurroundingCursor::from_cursor(" \u{0304}", ""));
+        assert!(!cursor.precedes_space());
+
+        // Exact ASCII space matches precedes_space; NBSP does not.
+        assert!(SurroundingCursor::from_surrounding("a ", 2, 2).precedes_space());
+        let nbsp = SurroundingCursor::from_surrounding("a\u{00A0}b", 2, 2);
+        assert_eq!(nbsp, SurroundingCursor::from_cursor("\u{00A0}", "b"));
+        assert!(!nbsp.precedes_space());
+
+        // Supplementary-plane Hanji, BOF/EOF, selection, and out-of-bounds.
+        assert_eq!(
+            SurroundingCursor::from_surrounding("𣍐x", 1, 1),
+            SurroundingCursor::from_cursor("𣍐", "x")
+        );
+        assert_eq!(
+            SurroundingCursor::from_surrounding("a", 0, 0),
+            SurroundingCursor::from_cursor("", "a")
+        );
+        assert_eq!(
+            SurroundingCursor::from_surrounding("a", 1, 1),
+            SurroundingCursor::from_cursor("a", "")
+        );
+        assert_eq!(
+            SurroundingCursor::from_surrounding("ab", 2, 1),
+            SurroundingCursor::Selection
+        );
+        assert_eq!(
+            SurroundingCursor::from_surrounding("ab", 3, 3),
+            SurroundingCursor::Unavailable
+        );
     }
 }

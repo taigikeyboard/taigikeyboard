@@ -10,10 +10,10 @@ current-at-release values when cutting a dictionary refresh.
 - **Publisher**: 中華民國教育部 (MoE Taiwan)
 - **Origin URL**: <https://sutian.moe.edu.tw/>
 - **Format**: ODS (OpenDocument Spreadsheet, 19 sheets in the committed capture)
-- **Captured**: `data/raw/kautian.ods` on 2026-12-23 from
+- **Captured**: `data/raw/kautian.ods` on 2026-12-25 from
   <https://sutian.moe.edu.tw/media/senn/ods/kautian.ods>.
-  Upstream Last-Modified: 2026-12-22 18:04:12 UTC; SHA-256:
-  `a444728b8ae303fb59cbb28c63e0dd2aa31b9229f521973977dfe2466cb0107b`.
+  Upstream Last-Modified: 2026-12-24 18:04:12 UTC; SHA-256:
+  `464ea10ee9533d5d6fc2fc5dd3e9116454079a9e24c8aebf7f2d85b3882b1219`.
 - **Licence**: **CC BY-ND 3.0 TW** (創用CC 姓名標示-禁止改作 3.0 臺灣) — verified 2026-09-05 against the publisher's copyright notice, <https://sutian.moe.edu.tw/zh-hant/piantsip/pankhuan-singbing/>. Covers text and audio content (文字、音檔內容). **Commercial use permitted; no NonCommercial term.** This file previously recorded CC BY-NC 4.0, which was wrong. Only Hanji + romanization are taken — see `dictionary/LICENSE` for why CC BY-ND permits that.
 - **Notes**: Multi-sheet; pipeline `select`/`expand`/`merge` stages
   handle the pivoting. Largest single source (~49k rows).
@@ -22,7 +22,7 @@ current-at-release values when cutting a dictionary refresh.
   (08:00 Taiwan time), with HTTPS certificate verification. The downstream
   `taigikeyboard/kautian-mirror` checks this repository's main at 09:00 Taiwan
   time, leaving one hour for the upstream rebuild and verification. The
-  maintainer opens and merges each data PR; the site picks up merged data on a
+  maintainer merges each data PR; the site picks up merged data on a
   later scheduled run.
   GitHub scheduled runs can be delayed; the two schedules are not a strict
   completion dependency. The standard-library tool `tools/kautian_watch.py`
@@ -69,16 +69,39 @@ current-at-release values when cutting a dictionary refresh.
   would lose counts. Automation preserves that failure instead of dropping data.
   A manual **Kautian watch** run regenerates the full report if an artifact
   expires; its artifacts remain available even when the issue is unchanged.
+  New data is also posted to Discord #kautian: the correction summary and a
+  link to the issue. The post is a separate job using the webhook in
+  secret `DISCORD_KAUTIAN_WEBHOOK` (environment `kautian-app`). A comparison
+  already in the open issue is not posted again; to re-post one, run
+  **Kautian watch** by hand with `discord_issue` set to the issue number while
+  the artifact exists.
   To inspect locally without publishing:
   `python3 tools/kautian_watch.py compare dictionary/sources/official/kautian/data/raw/kautian.ods /path/to/upstream.ods --baseline-commit "$(git rev-parse HEAD)" --output /tmp/kautian-diff`.
 
 ### taigitv — 公視台語新詞辭庫
 - **Publisher**: 公共電視文化事業基金會 / 公視台語台 (PTS Taigi)
-- **Origin URL**: TBD
-- **Format**: JSON (scraped; filename encodes capture timestamp)
-- **Captured**: `data/raw/scrape-20260319T144906Z.json` → 2026-03-19 14:49 UTC
+- **Origin URL**: <https://www.taigitv.org.tw/taigi-words>
+- **Format**: JSON (scraped)
+- **Captured**: `data/raw/taigitv.json` → 2026-12-25 07:49 UTC
 - **Licence**: **CC BY 4.0** — verified 2026-09-05 against the publisher (公視台語台 台語新詞辭庫, <https://www.taigitv.org.tw/taigi-words>).
 - **Notes**: Supplement dictionary for neologisms; ~2.1k rows.
+- **Update watch**: `.github/workflows/taigitv-watch.yml` reads the whole list
+  every Monday at 09:00 Taiwan time (`tools/taigitv_watch.py`), because the site
+  has no feed, download or update date. Words are compared by site ID; added,
+  removed and changed words go to one open issue and to Discord #kautian (the
+  webhook of the kautian watch), and the same changes are not reported again
+  while that issue is open. Tag changes are only counted. An incomplete read, or
+  a change to over half the words, fails the run instead of being reported.
+  Each report compares with the committed capture, so it repeats earlier changes
+  until the next refresh, and it replaces the issue body: write notes as comments.
+  A separate job then takes the new capture, runs `make dict` and pushes an
+  `automation/taigitv-*` branch, whose PR the kautian App opens. Merging it closes
+  the issue. The branch, App and pending-PR rules are those of the kautian watch
+  (`tools/dictionary_refresh.sh`). The PR's own checks validate it: Python always,
+  Engine when an artifact changed. A change to a word over four syllables, which
+  cleanup drops, updates only the capture. A kautian PR and a taigitv PR that both
+  change artifacts conflict once one is merged: close the other, then run its
+  watch by hand.
 
 ### itaigi — iTaigi 華台對照典
 - **Publisher**: ChhoeTaigi 找台語 project
@@ -198,19 +221,32 @@ current-at-release values when cutting a dictionary refresh.
   咧/塊, 毋/呣, 袂/𣍐, 這/即, 你/汝, 蹛/滯 — the 教典 examples use only the
   first). `ê` is deliberately absent (的 or 个 by context). Loaded by
   `build/corpus_bigrams.py`, which refuses a row that is not a dictionary word.
-- `word_bigrams.tsv` / `word_unigrams.tsv` — cross-word `(hanji, TL)` pair and
+- `word_bigrams.tsv.gz` / `word_unigrams.tsv` — cross-word `(hanji, TL)` pair and
   word counts from the aligned Taiwanese corpora (`corpus/taigi-corpus`
   sources icorpus_hanji, moe_kautian 例句, sinpak_900leku, kok4hau7,
-  taigi_bible_nt, kipsupin_2009, nmtl_dadwt, khinhoan_pojbh, plus the
-  `mapped` articles of `corpus/taigi-typing`, whose text is never committed).
+  taigi_bible_nt, kipsupin_2009, nmtl_dadwt, khinhoan_pojbh, naer_tggl,
+  taigilyrics, plus the `mapped` articles of `corpus/taigi-typing`, whose text is
+  never committed), then from text without a parallel romanization, split by those counts
+  (`build/hanji_segment.py`): Hanji news (taigitv_news, taigitv_youtube, up to
+  2026-06-30) and Han-Lo prose (tsbp, tgb_tongsin, the `HL` part of
+  ungian_guliau_supin),
+  then the Mandarin pairs below in their own column.
   Raw counts in one column per source (`count` = their sum); sentence-end punctuation
-  breaks the pair chain like any other break; pairs
-  seen fewer than 2 times are dropped. Regenerate with
+  breaks the pair chain like any other break; every
+  pair seen is kept. Regenerate with
   `PYTHONPATH=. python3 -m build.corpus_bigrams` after
   `git submodule update --init --checkout corpus/taigi-corpus`. Not a
   `build.sh` step; `create_association_bin` reads the bigrams and
-  `create_dictionary_bin` the unigrams. Method and numbers:
-  `docs/reports/2026-09-28-bigram-corpus-spike.md`.
+  `create_dictionary_bin` both. Method and numbers:
+  `docs/reports/2026-09-28-bigram-corpus-spike.md`, `docs/architecture/bigram-lm-roadmap.md` D8–D9.
+- `held_out_articles.txt` — ids of taigi-corpus documents that `corpus_bigrams`
+  keeps out of the three Han-Lo sources: the BONG articles the typing benchmark draws its Han-Lo
+  sentences from (and a fifth of all others, for measuring), articles that print
+  them again, and documents with a sentence of its fixed set.
+- `mandarin_words.tsv` / `mandarin_pairs.tsv` — how often Mandarin text uses the
+  words this dictionary also has, and pairs of them. From the statistics release
+  `stats-2026.12.14` of `chiakich/ChiaKey-Lexicon-V2`; regenerate with
+  `python3 -m build.mandarin_counts --stats <unpacked release>`.
 - `khiin_conversions.csv` — tone-conversion pairs from the Khiin project
   used in `build/merge_csv.py` to backfill rows absent from the nine main
   sources. Date TBD.

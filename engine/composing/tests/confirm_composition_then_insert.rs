@@ -21,42 +21,59 @@ fn pick(consumed_bytes: u32) -> CommitContinuous {
     }
 }
 
-/// One spacing switch for both writes, as when brackets are off.
 fn insert(
     engine: &mut Engine,
     candidate: Option<CommitContinuous>,
     text: &str,
-    auto_space_enabled: bool,
-    config: &AppConfig,
-) -> composing::Applied {
-    insert_spaced(
-        engine,
-        candidate,
-        text,
-        auto_space_enabled,
-        auto_space_enabled,
-        config,
-    )
-}
-
-fn insert_spaced(
-    engine: &mut Engine,
-    candidate: Option<CommitContinuous>,
-    text: &str,
-    auto_space_enabled: bool,
-    candidate_spacing_enabled: bool,
     config: &AppConfig,
 ) -> composing::Applied {
     let intent = requests::decode_intent(&req(Method::ConfirmCompositionThenInsert(
         ConfirmCompositionThenInsert {
             candidate,
             text: text.into(),
-            auto_space_enabled,
-            candidate_spacing_enabled,
         },
     )))
     .unwrap();
     engine.apply_learning(intent, config)
+}
+
+fn insert_with_cursor(
+    engine: &mut Engine,
+    candidate: Option<CommitContinuous>,
+    text: &str,
+    config: &AppConfig,
+    host_cursor: protos::engine::HostCursorContext,
+) -> ComposingResponse {
+    requests::handle(
+        &protos::engine::ComposingRequest {
+            method: Some(Method::ConfirmCompositionThenInsert(
+                ConfirmCompositionThenInsert {
+                    candidate,
+                    text: text.into(),
+                },
+            )),
+            host_cursor: Some(host_cursor),
+            ..Default::default()
+        },
+        engine,
+        config,
+    )
+    .unwrap()
+}
+
+fn host_space() -> protos::engine::HostCursorContext {
+    protos::engine::HostCursorContext {
+        availability: protos::engine::HostContextAvailability::HostContextAvailable as i32,
+        caret_matches_arm: true,
+        char_before: " ".into(),
+        char_after: String::new(),
+        can_delete_surrounding: true,
+    }
+}
+
+fn arm_roman_space(engine: &mut Engine, config: &AppConfig) {
+    start(engine, "gua", config);
+    let _ = engine.apply(Intent::CommitRaw, config);
 }
 
 fn start(engine: &mut Engine, raw: &str, config: &AppConfig) {
@@ -97,15 +114,16 @@ fn full_pick_keeps_its_identity_and_learning_separate_from_the_literal() {
         (false, false, "?", "tâi?", false),
         (false, true, "?", "tâi? ", true),
         (false, true, "(", "tâi (", false),
-        (false, true, " ", "tâi ", true),
+        (false, true, " ", "tâi ", false),
     ] {
         let config = AppConfig {
             is_hanji_first: hanji_first,
+            auto_space_enabled: auto_space,
             ..config_tl()
         };
         let mut engine = Engine::new();
         start(&mut engine, "tai", &config);
-        let applied = insert(&mut engine, Some(pick(3)), text, auto_space, &config);
+        let applied = insert(&mut engine, Some(pick(3)), text, &config);
         assert_one_write(&applied.response, expected);
         assert_eq!(engine.snapshot_state().phase, Phase::Idle);
         let usage = applied.learning.usage.unwrap();
@@ -140,11 +158,12 @@ fn full_pick_keeps_its_identity_and_learning_separate_from_the_literal() {
 fn partial_pick_finishes_the_tail_without_teaching_an_unpicked_final_word() {
     let config = AppConfig {
         is_hanji_first: true,
+        auto_space_enabled: true,
         ..config_tl()
     };
     let mut engine = Engine::new();
     start(&mut engine, "taigi", &config);
-    let applied = insert(&mut engine, Some(pick(3)), "？", true, &config);
+    let applied = insert(&mut engine, Some(pick(3)), "？", &config);
     // trace: the tail `gi` is romanization, so the gate is on, but `？` is
     // full width — it takes the auto space's place (`is_spaced_punctuation`).
     assert_one_write(&applied.response, "台gi？");
@@ -163,10 +182,13 @@ fn partial_pick_finishes_the_tail_without_teaching_an_unpicked_final_word() {
 
 #[test]
 fn absent_candidate_commits_the_preedit_without_candidate_usage() {
-    let config = config_tl();
+    let config = AppConfig {
+        auto_space_enabled: true,
+        ..config_tl()
+    };
     let mut engine = Engine::new();
     start(&mut engine, "tai-", &config);
-    let applied = insert(&mut engine, None, "?", true, &config);
+    let applied = insert(&mut engine, None, "?", &config);
     assert_one_write(&applied.response, "tai-?");
     assert!(!applied.response.commit.unwrap().leaves_trailing_auto_space);
     assert!(applied.learning.usage.is_none() && applied.learning.composition.is_none());
@@ -181,7 +203,7 @@ fn invalid_pick_and_empty_literal_leave_the_composition_and_learning_untouched()
     missing_script.script = CommitScript::Unspecified as i32;
     for (candidate, text) in [(pick(1000), "?"), (missing_script, "?"), (pick(3), "")] {
         let before = engine.snapshot_state();
-        let applied = insert(&mut engine, Some(candidate), text, true, &config);
+        let applied = insert(&mut engine, Some(candidate), text, &config);
         assert!(applied.response.effect.is_empty());
         assert_eq!(
             applied.response.commit.unwrap().outcome(),
@@ -195,7 +217,7 @@ fn invalid_pick_and_empty_literal_leave_the_composition_and_learning_untouched()
 #[test]
 fn idle_rejects_a_stale_candidate_without_inserting_the_literal() {
     let mut engine = Engine::new();
-    let applied = insert(&mut engine, Some(pick(3)), "?", true, &config_tl());
+    let applied = insert(&mut engine, Some(pick(3)), "?", &config_tl());
     assert!(applied.response.effect.is_empty());
     assert_eq!(
         applied.response.commit.unwrap().outcome(),
@@ -219,7 +241,7 @@ fn tps_pick_finishes_the_converted_preedit_without_an_intermediate_update() {
         script: CommitScript::Lead as i32,
         roman: "si".into(),
     };
-    let applied = insert(&mut engine, Some(candidate), "？", true, &config);
+    let applied = insert(&mut engine, Some(candidate), "？", &config);
     assert_one_write(&applied.response, "死絲？");
     assert!(
         !applied
@@ -254,8 +276,6 @@ fn generation_mismatch_rejects_the_pick_and_literal_together() {
                 ConfirmCompositionThenInsert {
                     candidate: Some(pick(3)),
                     text: "?".into(),
-                    auto_space_enabled: true,
-                    candidate_spacing_enabled: true,
                 },
             )),
             &config,
@@ -310,7 +330,7 @@ fn tps_confirmation_preserves_the_final_picks_word_learning() {
         } else {
             Some(tps_pick())
         };
-        let applied = insert(&mut engine, candidate, "？", true, &config);
+        let applied = insert(&mut engine, candidate, "？", &config);
         assert_one_write(&applied.response, "詩？");
         assert!(
             !applied
@@ -372,7 +392,7 @@ fn tps_confirmation_preserves_the_fully_picked_phrases_learning() {
         })
     );
 
-    let applied = insert(&mut engine, Some(tps_pick()), "？", true, &config);
+    let applied = insert(&mut engine, Some(tps_pick()), "？", &config);
     assert_one_write(&applied.response, "詩詩？");
     assert_eq!(applied.learning.composition, expected.learning.composition);
     assert_eq!(
@@ -403,39 +423,33 @@ fn tps_confirmation_does_not_learn_an_unpicked_pending_tail() {
         },
         &config,
     );
-    let applied = insert(&mut engine, Some(tps_pick()), "？", true, &config);
+    let applied = insert(&mut engine, Some(tps_pick()), "？", &config);
     assert_one_write(&applied.response, "詩詩？");
     assert!(applied.learning.composition.is_none());
     assert!(selected_words(&applied.response).is_empty());
     assert_eq!(applied.learning.usage.unwrap().canonical_tl, "si");
 }
 
-/// A pick that finalizes reads `candidate_spacing_enabled`; the composition
-/// written as shown (a partial pick's tail) reads `auto_space_enabled`
-/// (`INVARIANT_BRACKETS_SPACE_CANDIDATE_COMMITS`).
+/// Spacing on finalizing picks vs unpicked tails reads `AppConfig`
+/// (`effective_auto_space` and `effective_bracket_spacing`), never retired
+/// wire flags (`INVARIANT_BRACKETS_SPACE_CANDIDATE_COMMITS`).
 #[test]
-fn each_write_reads_its_own_spacing_switch() {
-    let config = AppConfig {
-        is_hanji_first: false,
-        ..config_tl()
-    };
-    for (raw, auto_space, candidate_spacing, expected, leaves_space) in [
-        ("tai", false, true, "tâi? ", true),
-        ("tai", true, false, "tâi?", false),
-        // trace (read by running): the nailed `tâi` and the tail `gi` as shown.
-        ("taigi", false, true, "tâi gi?", false),
+fn each_write_reads_app_config_spacing_switches() {
+    for (raw, auto_space, brackets, expected, leaves_space) in [
+        ("tai", false, true, "tâi (台)? ", true),
+        ("tai", false, false, "tâi?", false),
+        ("taigi", false, true, "tâi (台) gi?", false),
         ("taigi", true, false, "tâi gi? ", true),
     ] {
+        let config = AppConfig {
+            is_hanji_first: false,
+            auto_space_enabled: auto_space,
+            output_both_scripts: brackets,
+            ..config_tl()
+        };
         let mut engine = Engine::new();
         start(&mut engine, raw, &config);
-        let applied = insert_spaced(
-            &mut engine,
-            Some(pick(3)),
-            "?",
-            auto_space,
-            candidate_spacing,
-            &config,
-        );
+        let applied = insert(&mut engine, Some(pick(3)), "?", &config);
         assert_one_write(&applied.response, expected);
         assert_eq!(
             applied.response.commit.unwrap().leaves_trailing_auto_space,
@@ -447,7 +461,10 @@ fn each_write_reads_its_own_spacing_switch() {
 // INVARIANT_AUTO_SPACE_SWALLOW_LEADING_HYPHEN (behavioral-invariants.md §23)
 #[test]
 fn leading_hyphen_confirm_then_insert_swallows_and_preserves_trailing_rules() {
-    let config = config_tl();
+    let config = AppConfig {
+        auto_space_enabled: true,
+        ..config_tl()
+    };
     let ah_pick = CommitContinuous {
         consumed_bytes: 4,
         syllable_count: 1,
@@ -460,26 +477,41 @@ fn leading_hyphen_confirm_then_insert_swallows_and_preserves_trailing_rules() {
 
     // Final candidate pick + attaching half-width punctuation: swallows preceding space and leaves trailing space.
     let mut engine = Engine::new();
+    arm_roman_space(&mut engine, &config);
     start(&mut engine, "--ah", &config);
-    let applied = insert(&mut engine, Some(ah_pick), ".", true, &config);
-    assert_one_write(&applied.response, "--ah. ");
-    let commit = applied.response.commit.unwrap();
+    let response = insert_with_cursor(&mut engine, Some(ah_pick), ".", &config, host_space());
+    assert_one_write(&response, "--ah. ");
+    let commit = response.commit.unwrap();
     assert!(commit.swallows_preceding_auto_space);
     assert!(commit.leaves_trailing_auto_space);
     assert_eq!(commit.document_text, "--ah");
 
-    // Raw `--ah` + `.` (no candidate picked on `.`): the finalized preedit starts
-    // with `-`, so the commit still swallows once.
+    // Without host_cursor verification, leading-hyphen commit must never swallow (Phase 5 removes legacy fallback).
+    let mut unverified = Engine::new();
+    arm_roman_space(&mut unverified, &config);
+    start(&mut unverified, "--ah", &config);
+    let unverified_applied = insert(&mut unverified, None, ".", &config);
+    assert!(
+        !unverified_applied
+            .response
+            .commit
+            .unwrap()
+            .swallows_preceding_auto_space
+    );
+
+    // Raw `--ah` + `.` (no candidate picked on `.`): with armed RomanSpace + verified space, swallows once.
     let mut engine = Engine::new();
+    arm_roman_space(&mut engine, &config);
     start(&mut engine, "--ah", &config);
-    let applied = insert(&mut engine, None, ".", true, &config);
-    assert_one_write(&applied.response, "--ah. ");
-    let commit = applied.response.commit.unwrap();
+    let response = insert_with_cursor(&mut engine, None, ".", &config, host_space());
+    assert_one_write(&response, "--ah. ");
+    let commit = response.commit.unwrap();
     assert!(commit.swallows_preceding_auto_space);
     assert!(commit.leaves_trailing_auto_space);
 
     // Partial pick (`--` nailed or picked front) + unpicked tail: whole finalized composition swallows once.
     let mut engine = Engine::new();
+    arm_roman_space(&mut engine, &config);
     start(&mut engine, "--tngkhi", &config);
     let front_pick = CommitContinuous {
         consumed_bytes: 5,
@@ -490,20 +522,25 @@ fn leading_hyphen_confirm_then_insert_swallows_and_preserves_trailing_rules() {
         script: CommitScript::Lead as i32,
         roman: "--tńg".into(),
     };
-    let applied = insert(&mut engine, Some(front_pick), "?", true, &config);
-    assert_one_write(&applied.response, "--tńg khi? ");
-    let commit = applied.response.commit.unwrap();
+    let response = insert_with_cursor(&mut engine, Some(front_pick), "?", &config, host_space());
+    assert_one_write(&response, "--tńg khi? ");
+    let commit = response.commit.unwrap();
     assert!(commit.swallows_preceding_auto_space);
     assert!(commit.leaves_trailing_auto_space);
 
-    // Standalone `-` + Space (desktop TPS Space path): swallows preceding space, earns no trailing swap.
-    let tps = crate::common::config("tps");
+    // Standalone `-` + Space under TPS: D5 exempts TPS even with RomanSpace armed
+    // and auto_space_enabled on, so it never swallows or leaves trailing swap.
+    let tps = AppConfig {
+        auto_space_enabled: true,
+        ..crate::common::config("tps")
+    };
     let mut engine = Engine::new();
+    arm_roman_space(&mut engine, &config);
     start(&mut engine, "-", &tps);
-    let applied = insert(&mut engine, None, " ", false, &tps);
-    assert_one_write(&applied.response, "- ");
-    let commit = applied.response.commit.unwrap();
-    assert!(commit.swallows_preceding_auto_space);
+    let response = insert_with_cursor(&mut engine, None, " ", &tps, host_space());
+    assert_one_write(&response, "- ");
+    let commit = response.commit.unwrap();
+    assert!(!commit.swallows_preceding_auto_space);
     assert!(!commit.leaves_trailing_auto_space);
 
     // Untyped-hyphen candidate pick (`ah` -> `--ah`) + `.` swallows preceding space.
@@ -517,10 +554,17 @@ fn leading_hyphen_confirm_then_insert_swallows_and_preserves_trailing_rules() {
         roman: "--ah".into(),
     };
     let mut engine = Engine::new();
+    arm_roman_space(&mut engine, &config);
     start(&mut engine, "ah", &config);
-    let applied = insert(&mut engine, Some(untyped_ah_pick), ".", true, &config);
-    assert_one_write(&applied.response, "--ah. ");
-    let commit = applied.response.commit.unwrap();
+    let response = insert_with_cursor(
+        &mut engine,
+        Some(untyped_ah_pick),
+        ".",
+        &config,
+        host_space(),
+    );
+    assert_one_write(&response, "--ah. ");
+    let commit = response.commit.unwrap();
     assert!(commit.swallows_preceding_auto_space);
     assert!(commit.leaves_trailing_auto_space);
     assert_eq!(commit.document_text, "--ah");
@@ -536,10 +580,17 @@ fn leading_hyphen_confirm_then_insert_swallows_and_preserves_trailing_rules() {
         roman: "--tńg".into(),
     };
     let mut engine = Engine::new();
+    arm_roman_space(&mut engine, &config);
     start(&mut engine, "tngkhi", &config);
-    let applied = insert(&mut engine, Some(untyped_front_pick), "?", true, &config);
-    assert_one_write(&applied.response, "--tńg khi? ");
-    let commit = applied.response.commit.unwrap();
+    let response = insert_with_cursor(
+        &mut engine,
+        Some(untyped_front_pick),
+        "?",
+        &config,
+        host_space(),
+    );
+    assert_one_write(&response, "--tńg khi? ");
+    let commit = response.commit.unwrap();
     assert!(commit.swallows_preceding_auto_space);
     assert!(commit.leaves_trailing_auto_space);
 }
@@ -633,7 +684,6 @@ fn confirm_composition_then_insert_preserves_counts_as_picked_and_explicit_separ
             roman: second_row.roman.clone(),
         }),
         "？",
-        true,
         &tps_han_lo,
     );
     let comp = tps_applied
@@ -676,7 +726,6 @@ fn confirm_composition_then_insert_preserves_counts_as_picked_and_explicit_separ
             roman: "si".into(),
         }),
         "?",
-        true,
         &config,
     );
     let comp = applied
@@ -687,4 +736,147 @@ fn confirm_composition_then_insert_preserves_counts_as_picked_and_explicit_separ
     assert_eq!(comp.entry.canonical_tl, "si-si");
     assert!(comp.counts_as_picked);
     assert!(comp.has_explicit_separator);
+}
+
+#[test]
+fn composing_space_leaves_no_arm_so_user_space_is_never_swallowed() {
+    let config = AppConfig {
+        auto_space_enabled: true,
+        han_lo_auto_space_enabled: false,
+        is_hanji_first: false,
+        ..config_tl()
+    };
+    let mut engine = Engine::new();
+    start(&mut engine, "gua", &config);
+    let space_applied = insert(&mut engine, None, " ", &config);
+    assert_one_write(&space_applied.response, "gua ");
+    let commit = space_applied.response.commit.unwrap();
+    assert!(!commit.leaves_trailing_auto_space);
+    assert_eq!(
+        commit.next_arm(),
+        protos::engine::AutoSpaceArmKind::AutoSpaceArmNone
+    );
+
+    // Following Hanji commit under (S1=ON, S2=OFF) must keep the user's space.
+    let host_space = protos::engine::HostCursorContext {
+        availability: protos::engine::HostContextAvailability::HostContextAvailable as i32,
+        caret_matches_arm: true,
+        char_before: " ".into(),
+        char_after: String::new(),
+        can_delete_surrounding: true,
+    };
+    start(&mut engine, "lang", &config);
+    let hanji_pick = CommitContinuous {
+        consumed_bytes: 4,
+        syllable_count: 1,
+        canonical_text: "人".into(),
+        association_tl: "lâng".into(),
+        hanji: Some("人".into()),
+        script: CommitScript::Hanji as i32,
+        roman: "lâng".into(),
+    };
+    let hanji_res = requests::handle(
+        &protos::engine::ComposingRequest {
+            method: Some(Method::CommitContinuous(hanji_pick)),
+            host_cursor: Some(host_space.clone()),
+            ..Default::default()
+        },
+        &mut engine,
+        &config,
+    )
+    .unwrap();
+    assert!(!hanji_res.commit.unwrap().swallows_preceding_auto_space);
+
+    // Following bare idle Space after composing Space must not swallow.
+    start(&mut engine, "gua", &config);
+    let _ = insert(&mut engine, None, " ", &config);
+    let idle_space = requests::handle(
+        &protos::engine::ComposingRequest {
+            method: Some(Method::ResolveIdleKey(protos::engine::ResolveIdleKey {
+                text: " ".into(),
+                is_bare_space: true,
+                is_external_text: false,
+            })),
+            host_cursor: Some(host_space),
+            ..Default::default()
+        },
+        &mut engine,
+        &config,
+    )
+    .unwrap();
+    assert_eq!(
+        idle_space.idle_auto_space.unwrap().action(),
+        protos::engine::IdleAutoSpaceAction::IdleAutoSpaceNone
+    );
+}
+
+#[test]
+fn non_latin_tail_and_bracket_only_roman_pick_follow_commit_rules() {
+    let config = AppConfig {
+        auto_space_enabled: true,
+        is_hanji_first: false,
+        ..config_tl()
+    };
+    // Branch A: non-Latin raw tail ("q2") must not append trailing space on "," or arm on " ".
+    let mut engine = Engine::new();
+    start(&mut engine, "q2", &config);
+    let comma = insert(&mut engine, None, ",", &config);
+    assert_one_write(&comma.response, "q2,");
+    assert!(
+        !comma
+            .response
+            .commit
+            .as_ref()
+            .unwrap()
+            .leaves_trailing_auto_space
+    );
+    assert_eq!(
+        comma.response.commit.unwrap().next_arm(),
+        protos::engine::AutoSpaceArmKind::AutoSpaceArmNone
+    );
+
+    let mut engine = Engine::new();
+    start(&mut engine, "q2", &config);
+    let space = insert(&mut engine, None, " ", &config);
+    assert_one_write(&space.response, "q2 ");
+    assert!(
+        !space
+            .response
+            .commit
+            .as_ref()
+            .unwrap()
+            .leaves_trailing_auto_space
+    );
+    assert_eq!(
+        space.response.commit.unwrap().next_arm(),
+        protos::engine::AutoSpaceArmKind::AutoSpaceArmNone
+    );
+
+    // Branch B: finalized non-bracketed Roman pick under (S1=OFF, Annotate=ON)
+    // must space and arm BracketSpace purely from AppConfig.
+    let brackets_only = AppConfig {
+        auto_space_enabled: false,
+        output_both_scripts: true,
+        is_hanji_first: false,
+        ..config_tl()
+    };
+    let roman_pick = CommitContinuous {
+        consumed_bytes: 3,
+        syllable_count: 1,
+        canonical_text: "tâi".into(),
+        association_tl: "tâi".into(),
+        hanji: None,
+        script: CommitScript::Lead as i32,
+        roman: "tâi".into(),
+    };
+    let mut engine = Engine::new();
+    start(&mut engine, "tai", &brackets_only);
+    let applied = insert(&mut engine, Some(roman_pick), "?", &brackets_only);
+    assert_one_write(&applied.response, "tâi? ");
+    let commit = applied.response.commit.unwrap();
+    assert!(commit.leaves_trailing_auto_space);
+    assert_eq!(
+        commit.next_arm(),
+        protos::engine::AutoSpaceArmKind::AutoSpaceArmBracketSpace
+    );
 }

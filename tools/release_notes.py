@@ -15,6 +15,7 @@ import stat
 import subprocess
 import sys
 import tempfile
+import time
 from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
@@ -91,6 +92,11 @@ IOS_BUILD_SETTINGS_PATTERN = re.compile(
 )
 ANDROID_VERSION_NAME_PATTERN = re.compile(
     r'^\s*versionName\s*=\s*"(?P<value>[^"]*)"', re.MULTILINE
+)
+# A literal, never an expression: the Play bundle and the GitHub APK of one
+# commit must carry the same code.
+ANDROID_VERSION_CODE_PATTERN = re.compile(
+    r"^\s*versionCode\s*=\s*(?P<value>\d+)[ \t]*$", re.MULTILINE
 )
 # The workspace version: the first `version = "…"` inside `[workspace.package]`
 # (every Windows crate inherits it with `version.workspace = true`).
@@ -244,6 +250,18 @@ def parse_android_version_name(gradle_source: str) -> str:
     ).group("value")
 
 
+def _android_version_code_match(gradle_source: str) -> re.Match[str]:
+    return _sole_match(
+        ANDROID_VERSION_CODE_PATTERN,
+        gradle_source,
+        f"literal versionCode assignment in {ANDROID_GRADLE_FILE}",
+    )
+
+
+def parse_android_version_code(gradle_source: str) -> int:
+    return int(_android_version_code_match(gradle_source).group("value"))
+
+
 @dataclass(frozen=True)
 class IOSProjectVersions:
     """What the shipping targets' build-settings blocks declare today."""
@@ -317,6 +335,7 @@ def check_mobile_versions_in_sources(
     run the real gate over the rewrite it is about to make, instead of writing
     first and checking afterwards.
     """
+    parse_android_version_code(gradle_source)
     android_version = parse_android_version_name(gradle_source)
     if android_version != version:
         raise ReleaseNotesError(
@@ -460,7 +479,10 @@ def check_macos_plist_values(plist: dict, version: str, path: Path) -> None:
         )
 
 
-def render_android_gradle(gradle_source: str, version: str) -> str:
+def render_android_gradle(gradle_source: str, version: str, version_code: int) -> str:
+    gradle_source = _replaced_value(
+        _android_version_code_match(gradle_source), gradle_source, str(version_code)
+    )
     return _replaced_value(
         _sole_match(
             ANDROID_VERSION_NAME_PATTERN,
@@ -571,6 +593,7 @@ def set_project_versions(
     version: str,
     train: str,
     allow_downgrade: bool = False,
+    now_minutes: int | None = None,
 ) -> tuple[str, ...]:
     """Write `version` into one train's two project files, or into neither.
 
@@ -579,6 +602,10 @@ def set_project_versions(
     are held to the same gate the release flow runs, before any real file is
     touched, so a version that gate would reject never reaches the tree. The
     other train's files are never read, let alone written.
+
+    The mobile train also gets a new Android `versionCode` on every run, the
+    same version included: `now_minutes` (epoch minutes, the clock by default),
+    or one above the current code when the clock is not ahead of it.
 
     Two files cannot be replaced in one filesystem transaction. A write that
     fails part-way is rolled back; a rollback that also fails raises with the
@@ -601,14 +628,19 @@ def set_project_versions(
         current_android = parse_android_version_name(sources[ANDROID_GRADLE_FILE])
         current_ios = parse_ios_project_versions(sources[IOS_PROJECT_FILE])
         current_versions = (current_android, current_ios.marketing_version)
+        current_code = parse_android_version_code(sources[ANDROID_GRADLE_FILE])
+        if now_minutes is None:
+            now_minutes = int(time.time() // 60)
+        version_code = max(now_minutes, current_code + 1)
         candidates = {
             ANDROID_GRADLE_FILE: render_android_gradle(
-                sources[ANDROID_GRADLE_FILE], version
+                sources[ANDROID_GRADLE_FILE], version, version_code
             ),
             IOS_PROJECT_FILE: render_ios_project(sources[IOS_PROJECT_FILE], version),
         }
         changes = (
-            f"Android: versionName {current_android} -> {version}",
+            f"Android: versionName {current_android} -> {version}, "
+            f"versionCode {current_code} -> {version_code}",
             f"iOS: MARKETING_VERSION {current_ios.marketing_version} -> {version}, "
             f"CURRENT_PROJECT_VERSION {current_ios.build_number} -> {IOS_BUILD_NUMBER}",
         )

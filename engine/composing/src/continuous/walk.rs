@@ -12,7 +12,7 @@ use crate::shadow::{
 };
 use lexicon::dictionary_reader::{DEV_BIT, NO_ROWID};
 use lexicon::{
-    best_candidate_for_key_with_barriers, ConsumedSpan, ContinuousFetchCtx, CustomEntry,
+    edge_words_for_key_with_barriers, ConsumedSpan, ContinuousFetchCtx, CustomEntry, EdgeUserRows,
     LearnedEntry, SyllableInventory, COVERAGE_KIND_FULL,
 };
 use ranking::WALKER_COST_UNPRICED;
@@ -68,7 +68,7 @@ pub(crate) fn synth_consumed_span(
     (shadow_to_raw_end[shadow_len] as u32 == raw_len).then_some((0, raw_len))
 }
 
-/// The walker bigram over the loaded `dictionary.bin` v6 pair counts
+/// The walker bigram over the loaded `dictionary.bin` pair counts
 /// (`docs/architecture/bigram-lm-roadmap.md` D6).
 struct DictionaryBigram<'a> {
     dict: &'a lexicon::dictionary_reader::DictionaryReader,
@@ -111,6 +111,7 @@ pub(crate) fn walk_buffer(
         shadow,
         lattice,
         barriers,
+        hyphen_runs,
         ..
     } = continuous_keys;
     let ContinuousFetchCtx {
@@ -151,6 +152,14 @@ pub(crate) fn walk_buffer(
         dict: ctx.dict,
         discount: ctx.dict.walker_model().bigram_discount(),
     };
+    // The previous word stands next to the first word only; what follows is
+    // read by its own neighbours (§56).
+    let later_words = ContinuousFetchCtx {
+        context: ranking::ContextRanks::empty(),
+        tone_pin: ctx.tone_pin.clone(),
+        whole_buffer_key: ctx.whole_buffer_key.clone(),
+        ..*ctx
+    };
     let path = crate::lattice::walk_best(
         lattice,
         shadow.len(),
@@ -162,7 +171,7 @@ pub(crate) fn walk_buffer(
             // synthesized past the guard would land at slot 0, where no
             // downstream lexicon filter can reach it (Codex post-impl BLOCK,
             // 2026-08-20).
-            let EdgeLookup {
+            let Some(EdgeLookup {
                 toneless,
                 raw_span,
                 span_key:
@@ -171,7 +180,10 @@ pub(crate) fn walk_buffer(
                         final_only: edge_final_only,
                         tone_pin: edge_tone_pin,
                     },
-            } = edge_lookup(continuous_keys, start, end, mode)?;
+            }) = edge_lookup(continuous_keys, start, end, mode)
+            else {
+                return Vec::new();
+            };
             // v3.5.9 B-2 — walker edge key is mode-aware: the same `mode`
             // feeding the shadow + lattice (`build_shadow_lattice_with_barriers`) above
             // also feeds the key prefix here, so the lookup family is
@@ -201,8 +213,9 @@ pub(crate) fn walk_buffer(
             // first-wins custom override (USER 2026-10-16: a never-selected
             // custom 屢 `lí` took the `li2` edge from 你, and from a custom 李
             // picked 7×). The dictionary rows honour
-            // `ctx.enabled_sources_bitmask` (PR-9.6); user rows are not a
-            // toggleable source. When any user row matched, the edge is priced
+            // `ctx.enabled_sources_bitmask` (PR-9.6; for the switched-off
+            // ones that join, `lexicon::SENTENCE_SOURCES`); user rows are not a
+            // toggleable source. When any user row matched, the pick is priced
             // at most at the loaded model's custom-word cost so the span the user
             // filed or once composed as one word keeps winning the segmentation (the #69
             // span-vs-word decoupling: "is this span a word" is the cap, "which
@@ -214,109 +227,147 @@ pub(crate) fn walk_buffer(
                 rows_for_edge(&learned_map, &custom_key, |entry: &LearnedEntry| {
                     edge_tone_pin.admits_learned(&entry.canonical_tl, mode)
                 });
-            match best_candidate_for_key_with_barriers(
+            // A word that is the whole buffer has no neighbours, so it is the
+            // list's own pick. After a typed `--` comes a neutral-tone word,
+            // which the pair counts do not tell from its full-tone homophone (食矣 / 食鴨 for `tsiah--ah`).
+            let after_khinsiann = hyphen_runs
+                .iter()
+                .any(|&(offset, run)| offset == start && run >= 2);
+            let whole_input = (start, end) == (0, shadow.len());
+            let in_sentence = !after_khinsiann && !whole_input;
+            // A typed tone closes a syllable, so an input that spells one syllable
+            // with its tone is that syllable: `ue5` is 鞋, never 有的. Without a tone
+            // it stays open (`mau` can be 嘛有) and the prices decide. The tone is a
+            // digit or a TPS mark, which the toneless key drops, or the space that
+            // closes a TPS syllable; a leading `-` pins the edge without one.
+            let tone_typed = toneless.len() < shadow.len() || barriers.contains(&shadow.len());
+            let one_toned_syllable = whole_input
+                && tone_typed
+                && edge_tone_pin != lexicon::TonePin::None
+                && span_min_syllable_count(shadow, inv, mode, barriers) == Some(1);
+            let ctx = if start == 0 { ctx } else { &later_words };
+            let words = edge_words_for_key_with_barriers(
                 &dict_key,
                 &edge_final_only,
                 &edge_tone_pin,
                 raw_span,
-                &custom_for_edge,
-                &learned_for_edge,
+                EdgeUserRows {
+                    custom: &custom_for_edge,
+                    learned: &learned_for_edge,
+                },
                 ctx,
-            ) {
-                Some(lexicon::EdgeBest {
-                    candidate: c,
-                    span_walker_cost,
-                    bigram_rowid,
-                    span_user_weight,
-                }) => {
-                    let user_row = !custom_for_edge.is_empty() || !learned_for_edge.is_empty();
-                    // Word = the edge pick (user weight, context, corpus cost). Cost =
-                    // `span_walker_cost` (key min) so a rarer preferred
-                    // homophone does not lose the segmentation; the S3
-                    // path discount reads the pick's own `user_weight`.
-                    Some(crate::lattice::EdgeChoice {
-                        rowid: bigram_rowid,
-                        roman: c.roman,
-                        hanji: c.hanji,
-                        canonical_tl: c.canonical_tl,
-                        display_text: c.display_text,
-                        // S5 (Codex pre-impl Q2 BLOCK): explicit
-                        // dict-hit flag — the `Some(c)` branch IS a
-                        // dictionary record. The no-dict carve-out must
-                        // key off this, never `hanji.is_none()` /
-                        // `frequency == 0`.
-                        dict_hit: true,
-                        is_custom: c.is_custom,
-                        walker_cost: span_walker_cost,
-                        user_row,
-                        syllable_count: c.syllable_count,
-                        // khiin `word_len` for the S5 length
-                        // normalization (Codex pre-impl Q1 BLOCK).
-                        toneless_len: toneless.chars().count(),
-                        user_weight_delta: span_user_weight,
+                in_sentence,
+            );
+            if !words.is_empty() {
+                let has_user_row = !custom_for_edge.is_empty() || !learned_for_edge.is_empty();
+                let toneless_len = toneless.chars().count();
+                return words
+                    .into_iter()
+                    .enumerate()
+                    .map(|(index, word)| {
+                        let lexicon::EdgeBest {
+                            candidate: c,
+                            span_walker_cost,
+                            bigram_rowid,
+                            span_user_weight,
+                        } = word;
+                        // Word = the edge pick (user weight, context, corpus cost). Cost =
+                        // `span_walker_cost` (key min) so a rarer preferred
+                        // homophone does not lose the segmentation; the S3
+                        // path discount reads the pick's own `user_weight`.
+                        crate::lattice::EdgeChoice {
+                            rowid: bigram_rowid,
+                            roman: c.roman,
+                            hanji: c.hanji,
+                            canonical_tl: c.canonical_tl,
+                            display_text: c.display_text,
+                            // S5 (Codex pre-impl Q2 BLOCK): explicit
+                            // dict-hit flag — the `Some(c)` branch IS a
+                            // dictionary record. The no-dict carve-out must
+                            // key off this, never `hanji.is_none()` /
+                            // `frequency == 0`.
+                            dict_hit: true,
+                            is_custom: c.is_custom,
+                            walker_cost: if one_toned_syllable {
+                                0
+                            } else if whole_input && c.syllable_count > 1 {
+                                span_walker_cost
+                                    .min(crate::lattice::whole_input_cost_cap(custom_word_cost))
+                            } else {
+                                span_walker_cost
+                            },
+                            // The pick alone: capping its homophones too would
+                            // erase the corpus order among them (§50).
+                            user_row: has_user_row && index == 0,
+                            syllable_count: c.syllable_count,
+                            // khiin `word_len` for the S5 length
+                            // normalization (Codex pre-impl Q1 BLOCK).
+                            toneless_len,
+                            user_weight_delta: span_user_weight,
+                        }
                     })
-                }
-                // No dict hit: the edge's own toneless roman, SAME code
-                // path as a dict edge (no redundant fallback, `AGENTS.md`)
-                // but flagged `dict_hit: false`. A synthesized roman
-                // edge has no `user_frequency.db` history key so its
-                // walker user weight stays neutral
-                // (`user_weight_delta = 0.0`). The user-facing
-                // per-syllable romanization for a wholly no-dict buffer
-                // is produced by the explicit no-dict carve-out below
-                // (keyed off `dict_hit`), NOT by an edge-cost tie lever.
-                //
-                // v3.5.8 RC0: what stops a multi-syllable OOV blob
-                // from undercutting a dict-covering path is now
-                // `edge_cost`'s char-keyed per-char `BIG` penalty
-                // (`OOV_PER_CHAR_PENALTY * toneless_len`), NOT the
-                // syllable count. `syllable_count` here is metadata
-                // only — it flows into the synthesized slot-0
-                // candidate's syllable sum, so it is still kept honest
-                // (not a hardcoded `1`) via a **guaranteed-reachable**
-                // min-syllable-hop walk over the lattice's own
-                // single-syllable step primitive
-                // ([`span_min_syllable_count`]) — NOT
-                // `greedy_longest_syllabification(...).unwrap_or(1)`,
-                // which can dead-end on a span still lattice-
-                // syllabifiable via a non-greedy split and then
-                // under-count the synth syllable sum (Codex pre-impl
-                // RC0 Q3; PR #290 P1 r3255035136). `None` is
-                // unreachable for a real lattice edge (Codex pre-impl
-                // Q1/Q2 OK); if the edge/provider invariant is ever
-                // broken, fail-closed by dropping the edge — the buffer
-                // is still spanned via finer edges.
-                None => {
-                    // §52: an OOV reading is the span's letters as one blob,
-                    // so an edge crossing a typed `-` would render `a-i` as
-                    // `ai`. Drop it — the single-syllable edges either side
-                    // still span the buffer and take the typed join.
-                    let oov_barriers =
-                        crate::shadow::oov_reading_barriers(barriers, start, end, mode);
-                    if oov_barriers.iter().any(|&b| b < end - start) {
-                        return None;
-                    }
-                    let toneless_len = toneless.chars().count();
-                    let syllable_count =
-                        span_min_syllable_count(&shadow[start..end], inv, mode, &oov_barriers)?
-                            .clamp(1, u8::MAX as usize) as u8;
-                    Some(crate::lattice::EdgeChoice {
-                        rowid: NO_ROWID,
-                        roman: toneless,
-                        hanji: None,
-                        canonical_tl: String::new(),
-                        display_text: String::new(),
-                        dict_hit: false,
-                        // S6: a synthesized OOV roman edge is not custom.
-                        is_custom: false,
-                        walker_cost: WALKER_COST_UNPRICED,
-                        user_row: false,
-                        syllable_count,
-                        toneless_len,
-                        user_weight_delta: 0.0,
-                    })
-                }
+                    .collect();
             }
+            // No dict hit: the edge's own toneless roman, SAME code
+            // path as a dict edge (no redundant fallback, `AGENTS.md`)
+            // but flagged `dict_hit: false`. A synthesized roman
+            // edge has no `user_frequency.db` history key so its
+            // walker user weight stays neutral
+            // (`user_weight_delta = 0.0`). The user-facing
+            // per-syllable romanization for a wholly no-dict buffer
+            // is produced by the explicit no-dict carve-out below
+            // (keyed off `dict_hit`), NOT by an edge-cost tie lever.
+            //
+            // v3.5.8 RC0: what stops a multi-syllable OOV blob
+            // from undercutting a dict-covering path is now
+            // `edge_cost`'s char-keyed per-char `BIG` penalty
+            // (`OOV_PER_CHAR_PENALTY * toneless_len`), NOT the
+            // syllable count. `syllable_count` here is metadata
+            // only — it flows into the synthesized slot-0
+            // candidate's syllable sum, so it is still kept honest
+            // (not a hardcoded `1`) via a **guaranteed-reachable**
+            // min-syllable-hop walk over the lattice's own
+            // single-syllable step primitive
+            // ([`span_min_syllable_count`]) — NOT
+            // `greedy_longest_syllabification(...).unwrap_or(1)`,
+            // which can dead-end on a span still lattice-
+            // syllabifiable via a non-greedy split and then
+            // under-count the synth syllable sum (Codex pre-impl
+            // RC0 Q3; PR #290 P1 r3255035136). `None` is
+            // unreachable for a real lattice edge (Codex pre-impl
+            // Q1/Q2 OK); if the edge/provider invariant is ever
+            // broken, fail-closed by dropping the edge — the buffer
+            // is still spanned via finer edges.
+            // §52: an OOV reading is the span's letters as one blob,
+            // so an edge crossing a typed `-` would render `a-i` as
+            // `ai`. Drop it — the single-syllable edges either side
+            // still span the buffer and take the typed join.
+            let oov_barriers = crate::shadow::oov_reading_barriers(barriers, start, end, mode);
+            if oov_barriers.iter().any(|&b| b < end - start) {
+                return Vec::new();
+            }
+            let toneless_len = toneless.chars().count();
+            let Some(syllables) =
+                span_min_syllable_count(&shadow[start..end], inv, mode, &oov_barriers)
+            else {
+                return Vec::new();
+            };
+            let syllable_count = syllables.clamp(1, u8::MAX as usize) as u8;
+            vec![crate::lattice::EdgeChoice {
+                rowid: NO_ROWID,
+                roman: toneless,
+                hanji: None,
+                canonical_tl: String::new(),
+                display_text: String::new(),
+                dict_hit: false,
+                // S6: a synthesized OOV roman edge is not custom.
+                is_custom: false,
+                walker_cost: WALKER_COST_UNPRICED,
+                user_row: false,
+                syllable_count,
+                toneless_len,
+                user_weight_delta: 0.0,
+            }]
         },
     );
 
@@ -441,7 +492,6 @@ pub(super) fn walker_slot0(
     prev_in_neutral: bool,
     at_buffer_start: bool,
     han_lo_auto_space: bool,
-    han_lo_in_word_joiner: Option<&str>,
 ) -> WalkerSlot0 {
     let crate::shadow::ContinuousKeys {
         shadow,
@@ -452,6 +502,7 @@ pub(super) fn walker_slot0(
         freq_map,
         now_ms,
         mode,
+        han_lo_in_word_joiner,
         ..
     } = *ctx;
     let SynthCut { path, words } = cut;
@@ -668,7 +719,6 @@ pub(crate) fn sentence_hanji(
     // The shown Hanji (`render_hanji_display_with_leading`); the row's
     // `display_text` keeps the stored spellings. A custom edge's Hanji stays
     // as the user saved it.
-    let renders_hanji = khinsiann_in_hanji || mode == phonetics::InputMode::Poj;
     spells_hanji(path, edges).then(|| {
         let mut out = String::new();
         let mut in_neutral = khinsiann_in_hanji && prev_in_neutral;
@@ -689,15 +739,22 @@ pub(crate) fn sentence_hanji(
             } else {
                 phonetics::api::LeadingKhinsiann::None
             };
+            let options = phonetics::api::HanjiDisplayOptions {
+                khinsiann: khinsiann_in_hanji,
+                poj_roman: shows_poj_roman_in_hanji(mode, choice.is_custom),
+                han_lo_in_word_joiner,
+            };
             let piece = match &choice.hanji {
-                Some(h) if renders_hanji => phonetics::api::render_hanji_display_with_leading(
-                    h,
-                    &choice.canonical_tl,
-                    khinsiann_in_hanji,
-                    leading,
-                    shows_poj_roman_in_hanji(mode, choice.is_custom),
-                ),
-                _ => std::borrow::Cow::Owned(edge_piece(s, e, choice, part)),
+                Some(h) if options.is_active() => {
+                    phonetics::api::render_hanji_display_with_leading(
+                        h,
+                        &choice.canonical_tl,
+                        leading,
+                        options,
+                    )
+                }
+                Some(h) => std::borrow::Cow::Borrowed(h.as_str()),
+                None => std::borrow::Cow::Owned(edge_piece(s, e, choice, part)),
             };
             let piece = if edge_idx == 0
                 && !raw_leading_run.is_empty()
@@ -726,17 +783,6 @@ pub(crate) fn sentence_hanji(
                         std::borrow::Cow::Borrowed(_) => piece,
                     }
                 }
-                _ => piece,
-            };
-            let piece = match (&choice.hanji, han_lo_in_word_joiner) {
-                (Some(_), Some(joiner)) => match phonetics::api::format_han_lo_boundaries(
-                    &piece,
-                    Some(&choice.canonical_tl),
-                    joiner,
-                ) {
-                    std::borrow::Cow::Owned(spaced) => std::borrow::Cow::Owned(spaced),
-                    std::borrow::Cow::Borrowed(_) => piece,
-                },
                 _ => piece,
             };
             if choice.hanji.is_some() && leading != phonetics::api::LeadingKhinsiann::None {

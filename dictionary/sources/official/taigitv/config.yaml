@@ -2,7 +2,7 @@ source_name: taigitv
 category: official
 chinese_name: 台語新詞辭庫
 input_format: json
-input_path: data/raw/scrape-20260319T144906Z.json
+input_path: data/raw/taigitv.json
 
 stages:
   - extract
@@ -30,4 +30,4 @@ stage_options:
     mode: mark
     variants_csv: ../../../supplementary/variants/data/variants.csv
 
-source_url: https://tw.news.yahoo.com/
+source_url: https://www.taigitv.org.tw/taigi-words

@@ -15,6 +15,7 @@ use protos::engine::{
     CommitAsShown, CommitAsTyped, CommitContinuous, CommitRaw, ComposingRequest, ComposingResponse,
     ConfirmCompositionThenInsert, DeleteBackward, DisarmAutoSpace, FetchAtPos, MoveCaret,
     NextWordContext, RecordExternalCommit, Reset, ResolveIdleKey, TelexKey, TpsKey,
+    TpsManualConvert,
 };
 /// Which of a pick's scripts a candidate commit writes — the wire enum, so a
 /// caller maps its own cell script onto it once.
@@ -108,6 +109,21 @@ pub fn tps_key(
             key: key.to_owned(),
         }),
         "composingTpsKey",
+        stamp,
+        Some(app_config(settings)),
+    )
+}
+
+/// Converts the TPS glyph or tone mark immediately before the caret using the
+/// desktop manual conversion table (`composing.proto` `TpsManualConvert`),
+/// without re-running keystroke auto-correct.
+pub fn tps_manual_convert(
+    settings: &EngineSettings,
+    stamp: RequestStamp,
+) -> Option<ComposingTransition> {
+    dispatch(
+        composing_request::Method::TpsManualConvert(TpsManualConvert {}),
+        "composingTpsManualConvert",
         stamp,
         Some(app_config(settings)),
     )
@@ -320,14 +336,11 @@ impl CommitContinuousArgs<'_> {
 }
 
 /// Finalizes the preedit, optionally accepting a candidate first, and
-/// appends the literal and auto space in one engine transition: a pick that
-/// finalizes reads `candidate_spacing_enabled`, the composition written as
-/// shown `auto_space_enabled`.
+/// appends the literal and auto space in one engine transition using the
+/// spacing flags carried in `AppConfig`.
 pub fn confirm_composition_then_insert(
     candidate: Option<&CommitContinuousArgs<'_>>,
     text: &str,
-    auto_space_enabled: bool,
-    candidate_spacing_enabled: bool,
     settings: &EngineSettings,
     stamp: RequestStamp,
     host_cursor: Option<HostCursorContext>,
@@ -336,8 +349,6 @@ pub fn confirm_composition_then_insert(
         composing_request::Method::ConfirmCompositionThenInsert(ConfirmCompositionThenInsert {
             candidate: candidate.map(CommitContinuousArgs::to_wire),
             text: text.to_owned(),
-            auto_space_enabled,
-            candidate_spacing_enabled,
         }),
         "composingConfirmCompositionThenInsert",
         stamp,

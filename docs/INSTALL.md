@@ -14,6 +14,10 @@ Desktop installers and Linux packages are on the [Releases](https://github.com/t
 1. Install from [Google Play](https://play.google.com/store/apps/details?id=com.siansiansu.taigikeyboard). Requires Android 9 or later.
 2. Open the app and follow its setup guide to enable the keyboard. Menu names vary by phone brand.
 
+Without Google Play: from 3.11.0 on, each mobile release on the [Releases](https://github.com/taigikeyboard/taigikeyboard/releases?q=mobile) page has `TaigiKeyboard-<version>.apk`. It does not update itself: install each new version over the old one.
+
+Pick one source and stay on it. The Google Play build and the GitHub APK are signed with different keys, so Android will not install one over the other. To switch, export a `.taigi` backup, uninstall, install the other build and import the backup. The backup carries the custom dictionary and what the keyboard has learned; settings, themes and layouts have to be set again.
+
 ## macOS
 
 Requires macOS 14 or later.
@@ -60,7 +64,7 @@ fcitx5 -r        # Fcitx5
 ibus restart     # IBus
 ```
 
-Then add 台語齒盤 in `fcitx5-configtool` (Fcitx5), or in your desktop's input source settings (IBus).
+Then add 台語齒盤 (TaigiKeyboard under an English or Japanese locale) in `fcitx5-configtool` (Fcitx5), or in your desktop's input source settings (IBus).
 
 These packages add no repository, so they do not update themselves. Install the newer package the same way to upgrade. Settings and learned words in `~/.config/taigikeyboard/` and `~/.local/share/taigikeyboard/` are kept across upgrades and removal.
 

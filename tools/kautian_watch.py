@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compare MoE ODS data and maintain the generated section of its update issue."""
+"""Compare MoE ODS data, maintain its update issue and render the Discord post."""
 
 from __future__ import annotations
 
@@ -26,6 +26,10 @@ TITLE = "chore(dictionary): MoE kautian.ods has new data"
 START, END = "<!-- kautian-watch:start -->", "<!-- kautian-watch:end -->"
 # Issue text is Taigi Hanji, worded after sutian.moe.edu.tw/und-hani (maintainer request).
 FORMAT_MARKER = "<!-- kautian-watch:format:8 -->"
+SUMMARY_HEADING, SOURCE_HEADING = "## 教典資料修正", "## 原始資料差異"
+ANNOUNCEMENT = "教育部公佈新版的教典資料"
+# Discord caps an embed description at 4096 characters.
+DISCORD_DESCRIPTION_CHARS = 4096
 # Sheets the dictionary build reads, with their reading columns
 # (dictionary/sources/official/kautian/config.yaml select.sheets + dialect_sheet;
 # kautian_watch_test keeps the two in sync).
@@ -357,7 +361,7 @@ def render(differences: list[SheetDiff], *, brief: bool) -> str:
     active = [sheet for sheet in differences if changed(sheet)]
     totals = [sum(counts(sheet)[index] for sheet in active) for index in range(3)]
     blocks = [
-        "## 原始資料差異",
+        SOURCE_HEADING,
         (f"**增加 {totals[0]} · 刪掉 {totals[1]} · 改 {totals[2]}**，佇 {len(active)} 个資料表。"),
         "數量算原始資料的列；改的列另外算。",
     ]
@@ -581,7 +585,7 @@ def typing_summary(
             ],
         ),
     ]
-    blocks = ["## 教典資料修正"]
+    blocks = [SUMMARY_HEADING]
     if headers := [
         safe(sheet.name, 80)
         for sheet in differences
@@ -656,11 +660,12 @@ def github(*arguments: str, payload: dict[str, str] | None = None):
     return json.loads(result.stdout)
 
 
-def publish(arguments: argparse.Namespace) -> None:
+def publish(arguments: argparse.Namespace) -> int | None:
+    """Returns the issue number when this data was not in the issue yet."""
     report = json.loads((arguments.report / "report.json").read_text(encoding="utf-8"))
     if report["baseline_data_sha256"] == report["upstream_data_sha256"]:
         print("No data changes; preserve the latest issue diff")
-        return
+        return None
     endpoint = f"repos/{arguments.repo}/issues"
     pages = github(
         f"{endpoint}?state=open&creator=github-actions%5Bbot%5D&per_page=100",
@@ -681,9 +686,10 @@ def publish(arguments: argparse.Namespace) -> None:
     marker = f"<!-- kautian-watch:data:{identity} -->"
     current = github(f"{endpoint}/{matches[0]['number']}") if matches else None
     existing = generated_section(current["body"] or "") if current else None
-    if existing and marker in existing and FORMAT_MARKER in existing:
+    known_data = bool(existing and marker in existing)
+    if existing and known_data and FORMAT_MARKER in existing:
         print("Issue already has this data diff")
-        return
+        return None
     summary = (arguments.report / "summary.md").read_text(encoding="utf-8")
     section = (
         f"{START}\n{marker}\n{FORMAT_MARKER}\n{summary}\n"
@@ -704,8 +710,10 @@ def publish(arguments: argparse.Namespace) -> None:
             payload={"body": replace_section(current["body"] or "", section)},
         )
         print(f"Updated issue #{current['number']}")
+        # A layout-only refresh of known data is not news.
+        return None if known_data else current["number"]
     else:
-        body = "教育部公佈新版的教典資料：https://sutian.moe.edu.tw/media/senn/ods/kautian.ods"
+        body = f"{ANNOUNCEMENT}：https://sutian.moe.edu.tw/media/senn/ods/kautian.ods"
         issue = github(
             endpoint,
             "--method",
@@ -713,6 +721,85 @@ def publish(arguments: argparse.Namespace) -> None:
             payload={"title": TITLE, "body": replace_section(body, section)},
         )
         print(f"Created issue #{issue['number']}")
+        return issue["number"]
+
+
+def discord_text(value: str) -> str:
+    """Undoes safe(), then escapes Discord Markdown."""
+    text = html.unescape(value.replace("<br>", " "))
+    return re.sub(r"([\\`*_~|\[\]()<>])", r"\\\1", text)
+
+
+def discord_lines(report: str) -> list[str]:
+    """The correction summary of diff.md as list lines; Discord renders no tables."""
+    summary = report.split(SUMMARY_HEADING + "\n", 1)[1].split(SOURCE_HEADING + "\n", 1)[0]
+    lines: list[str] = []
+    header: list[str] = []
+    in_table = False
+    # Not splitlines(): safe() leaves other line separators inside cells.
+    for line in summary.split("\n"):
+        if not line.startswith("| "):
+            in_table = False
+        if not line:
+            continue
+        if line.startswith("**"):
+            lines += ["", line]
+        elif line.startswith("- "):
+            lines.append("• " + discord_text(line[2:]))
+        elif not line.startswith("| "):
+            lines.append(discord_text(line))
+        elif not in_table:
+            header, in_table = line[2:-2].split(" | "), True
+        elif not line.startswith("| --- "):
+            # safe() escapes "|" inside cells, so the separator is unambiguous.
+            first, second, detail = map(discord_text, line[2:-2].split(" | "))
+            if header[0] == "詞目":
+                lines.append(f"• {first} → {second}：{re.sub('^增加：', '增加，', detail)}")
+            else:
+                # Only a moved reading needs its sheets: "old → new".
+                moved = f"：{detail}" if " → " in detail else ""
+                lines.append(f"• {first} {second}{moved}")
+    return lines[1:] if lines and not lines[0] else lines
+
+
+def embed_payload(title: str, lines: list[str], repo: str, number: int) -> dict[str, object]:
+    """One embed of list lines, cut to Discord's limit, ending in the issue link."""
+    url = f"https://github.com/{repo}/issues/{number}"
+    footer = f"\n\n[Issue #{number}]({url})"
+    omitted = "\n…賰的請看 issue。"
+
+    def length(text: str) -> int:
+        # UTF-16 units, the larger count for Hanji outside the BMP.
+        return len(text.encode("utf-16-le")) // 2
+
+    if length("\n".join(lines) + footer) > DISCORD_DESCRIPTION_CHARS:
+        remaining = DISCORD_DESCRIPTION_CHARS - length(omitted + footer)
+        shown: list[str] = []
+        for line in lines:
+            remaining -= length(line) + 1
+            if remaining < 0:
+                break
+            shown.append(line)
+        # No heading left without an entry below it.
+        while shown and (not shown[-1] or shown[-1].startswith("**")):
+            shown.pop()
+        footer = omitted + footer
+        lines = shown
+    return {
+        "allowed_mentions": {"parse": []},
+        "embeds": [
+            {
+                "title": title,
+                "url": url,
+                "description": "\n".join(lines) + footer,
+                "color": 3447003,
+            }
+        ],
+    }
+
+
+def discord_payload(report: str, repo: str, number: int) -> dict[str, object]:
+    return embed_payload(ANNOUNCEMENT, discord_lines(report), repo, number)
 
 
 def main() -> None:
@@ -729,8 +816,22 @@ def main() -> None:
     publication.add_argument("--artifact-url", required=True)
     publication.add_argument("--run-url", required=True)
     publication.add_argument("--last-modified", default="unknown")
+    publication.add_argument("--github-output", type=Path)
+    discord = commands.add_parser("discord", help="print the webhook payload for diff.md")
+    discord.add_argument("diff", type=Path)
+    discord.add_argument("--repo", required=True)
+    discord.add_argument("--issue", type=int, required=True)
     arguments = parser.parse_args()
-    (generate if arguments.command == "compare" else publish)(arguments)
+    if arguments.command == "compare":
+        generate(arguments)
+    elif arguments.command == "publish":
+        number = publish(arguments)
+        if number is not None and arguments.github_output:
+            with arguments.github_output.open("a", encoding="utf-8") as output:
+                output.write(f"new_data_issue={number}\n")
+    else:
+        report = arguments.diff.read_text(encoding="utf-8")
+        print(json.dumps(discord_payload(report, arguments.repo, arguments.issue)))
 
 
 if __name__ == "__main__":

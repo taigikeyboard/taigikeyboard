@@ -5,9 +5,17 @@
 // the `beforeinput` that typing fires first is dispatched by hand: Chromium's
 // `execCommand` fires none (`EditableWrites.#edit`).
 
-import { Surface } from "./surface.js";
+import {
+  clusterBefore,
+  SELECTION_CURSOR,
+  Surface,
+  scalarAfter,
+  takeClusterBefore,
+  UNAVAILABLE_CURSOR,
+} from "./surface.js";
 
 /** @typedef {import("../types/shared.d.ts").CaretPoint} CaretPoint */
+/** @typedef {import("../types/shared.d.ts").HostCursor} HostCursor */
 /** @typedef {import("../types/shared.d.ts").SurfaceEditor} SurfaceEditor */
 /**
  * @typedef {{
@@ -352,7 +360,7 @@ class InputWrites {
   /**
    * Executes batched writes and commits any pending deletion.
    * @param {() => void} writes
-   * @returns {void}
+   * @returns {string | null}
    */
   batch(writes) {
     writes();
@@ -360,6 +368,7 @@ class InputWrites {
       this.#isDeletePending = false;
       document.execCommand("delete");
     }
+    return null;
   }
 
   /**
@@ -393,6 +402,31 @@ class InputWrites {
     const units = unitsOfLastScalars(element.value.slice(0, caret), count);
     element.setSelectionRange(caret - units, end);
     this.#isDeletePending = true;
+  }
+
+  /**
+   * Reads the base+combining cluster before and single scalar after a
+   * collapsed caret in this input or textarea.
+   * @returns {HostCursor}
+   */
+  cursorContext() {
+    const element = this.#element;
+    const { selectionStart, selectionEnd, value } = element;
+    if (
+      focusedElement() !== element ||
+      selectionStart === null ||
+      selectionEnd === null
+    ) {
+      return UNAVAILABLE_CURSOR;
+    }
+    if (selectionStart !== selectionEnd) {
+      return SELECTION_CURSOR;
+    }
+    return {
+      available: true,
+      charBefore: clusterBefore(value, selectionStart),
+      charAfter: scalarAfter(value, selectionStart),
+    };
   }
 
   /**
@@ -431,33 +465,299 @@ function textBefore(walker, container, offset) {
 }
 
 /**
- * The point `count` Unicode scalars before `(container, offset)` in `host`'s
- * text, or the host's first character when it has fewer; `null` with no text
- * before the point.
+ * The enclosing `[data-slate-zero-width]` sentinel inside `host`, if any.
+ * @param {Node} node
+ * @param {HTMLElement} host
+ * @returns {Element | null}
+ */
+function slateZeroWidthAncestor(node, host) {
+  const zeroWidth = (
+    node instanceof Element ? node : node.parentElement
+  )?.closest("[data-slate-zero-width]");
+  return zeroWidth !== null &&
+    zeroWidth !== undefined &&
+    host.contains(zeroWidth)
+    ? zeroWidth
+    : null;
+}
+
+/**
+ * The range covering `count` Unicode scalars before `(container, offset)` in
+ * `host`'s text, skipping `[data-slate-zero-width]` sentinels so Slate deletes
+ * real document text rather than `\uFEFF`.
  * @param {HTMLElement} host
  * @param {Node} container
  * @param {number} offset
  * @param {number} count
- * @returns {[Text, number] | null}
+ * @returns {{ start: [Text, number], end: [Node, number] | null } | null}
  */
-function pointBefore(host, container, offset, count) {
+function rangeBefore(host, container, offset, count) {
   const walker = document.createTreeWalker(host, NodeFilter.SHOW_TEXT);
-  let found = textBefore(walker, container, offset);
+  const startSentinel = slateZeroWidthAncestor(container, host);
+  let skippedSentinel = startSentinel !== null;
+  /** @type {[Node, number] | null} */
+  let alignedEnd = null;
+  /** @type {[Text, number] | null} */
+  let found;
+  if (startSentinel !== null) {
+    walker.currentNode = startSentinel;
+    const previous = /** @type {Text | null} */ (walker.previousNode());
+    found = previous ? [previous, previous.length] : null;
+  } else {
+    found = textBefore(walker, container, offset);
+  }
   /** @type {[Text, number] | null} */
   let point = null;
   let left = count;
   while (found && left > 0) {
     const [node, end] = found;
-    const scalars = Array.from(node.data.slice(0, end));
-    const taken = Math.min(left, scalars.length);
-    const units = scalars.slice(scalars.length - taken).join("").length;
-    point = [node, end - units];
-    left -= taken;
+    if (slateZeroWidthAncestor(node, host) !== null) {
+      skippedSentinel = true;
+    } else if (end > 0) {
+      if (point === null && skippedSentinel) {
+        alignedEnd = [node, end];
+      }
+      const scalars = Array.from(node.data.slice(0, end));
+      const taken = Math.min(left, scalars.length);
+      const units = scalars.slice(scalars.length - taken).join("").length;
+      point = [node, end - units];
+      left -= taken;
+    }
     walker.currentNode = node;
     const previous = /** @type {Text | null} */ (walker.previousNode());
     found = previous ? [previous, previous.length] : null;
   }
-  return point;
+  return point ? { start: point, end: alignedEnd } : null;
+}
+
+const INLINE_DISPLAYS = new Set([
+  "inline",
+  "inline-block",
+  "contents",
+  "ruby",
+  "ruby-text",
+]);
+
+/**
+ * Whether `node` establishes a block boundary inside `host`.
+ * @param {Node} node
+ * @param {HTMLElement} host
+ * @returns {boolean}
+ */
+function isBlockElement(node, host) {
+  if (node === host) {
+    return true;
+  }
+  return (
+    node instanceof HTMLElement &&
+    !INLINE_DISPLAYS.has(getComputedStyle(node).display)
+  );
+}
+
+/**
+ * Nearest enclosing block element within `host` containing `node`.
+ * @param {Node} node
+ * @param {HTMLElement} host
+ * @returns {HTMLElement}
+ */
+function enclosingBlock(node, host) {
+  let current = node instanceof Element ? node : node.parentElement;
+  while (current && current !== host && !isBlockElement(current, host)) {
+    current = current.parentElement;
+  }
+  return current instanceof HTMLElement ? current : host;
+}
+
+/**
+ * Whether `node` is a Slate sentinel wrapper (`\uFEFF` / empty-line `<br>`).
+ * @param {Node} node
+ * @returns {boolean}
+ */
+function isSlateZeroWidth(node) {
+  return node instanceof Element && node.hasAttribute("data-slate-zero-width");
+}
+
+const REPLACED_TAGS = new Set([
+  "IMG",
+  "SVG",
+  "INPUT",
+  "TEXTAREA",
+  "SELECT",
+  "BUTTON",
+  "VIDEO",
+  "AUDIO",
+  "CANVAS",
+  "IFRAME",
+  "OBJECT",
+  "EMBED",
+  "HR",
+  "MATH",
+]);
+
+/**
+ * Next text node or `<br>` strictly inside `block`, moving `"prev"` or
+ * `"next"` through inline siblings without crossing block boundaries or
+ * entering Slate zero-width sentinels, non-editable inline islands, or
+ * replaced elements (`<img>`, `<svg>`, `<input>`, etc.).
+ * @param {HTMLElement} block
+ * @param {Node | null} start
+ * @param {Node | null} parent
+ * @param {"prev" | "next"} dir
+ * @returns {Text | HTMLBRElement | null}
+ */
+function adjacentLeafInBlock(block, start, parent, dir) {
+  const stepSibling = (/** @type {Node} */ node) =>
+    dir === "prev" ? node.previousSibling : node.nextSibling;
+  const stepEdge = (/** @type {Node} */ node) =>
+    dir === "prev" ? node.lastChild : node.firstChild;
+  /** @type {Node | null} */
+  let current = start;
+  /** @type {Node | null} */
+  let holder = parent;
+  while (true) {
+    while (current === null) {
+      if (holder === null || holder === block) {
+        return null;
+      }
+      current = stepSibling(holder);
+      holder = holder.parentNode;
+    }
+    if (isSlateZeroWidth(current)) {
+      current = stepSibling(current);
+      continue;
+    }
+    if (current instanceof HTMLBRElement) {
+      return current;
+    }
+    if (current instanceof Text) {
+      return current;
+    }
+    if (
+      current instanceof SVGElement ||
+      (current instanceof Element &&
+        REPLACED_TAGS.has(current.tagName.toUpperCase()))
+    ) {
+      return null;
+    }
+    if (current instanceof HTMLElement && current.contentEditable === "false") {
+      return null;
+    }
+    if (current instanceof HTMLElement && !isBlockElement(current, block)) {
+      const edge = stepEdge(current);
+      if (edge !== null) {
+        holder = current;
+        current = edge;
+        continue;
+      }
+    }
+    if (current instanceof HTMLElement && isBlockElement(current, block)) {
+      return null;
+    }
+    current = stepSibling(current);
+  }
+}
+
+/**
+ * Reads the base+combining cluster before and single scalar after a collapsed
+ * caret inside `host`, bounded to its enclosing block.
+ * @param {HTMLElement} host
+ * @param {Range} range
+ * @returns {HostCursor}
+ */
+function editableCursorContext(host, range) {
+  const { startContainer: container, startOffset: offset } = range;
+  const block = enclosingBlock(container, host);
+  const zeroWidth = (
+    container instanceof Element ? container : container.parentElement
+  )?.closest("[data-slate-zero-width]");
+  const inZeroWidth =
+    zeroWidth !== null && zeroWidth !== undefined && block.contains(zeroWidth);
+
+  let charBefore = "";
+  /** @type {Text | HTMLBRElement | null} */
+  let beforeNode = inZeroWidth
+    ? adjacentLeafInBlock(
+        block,
+        zeroWidth.previousSibling,
+        zeroWidth.parentNode,
+        "prev",
+      )
+    : container instanceof Text
+      ? container
+      : adjacentLeafInBlock(
+          block,
+          container.childNodes[offset - 1] ?? null,
+          container,
+          "prev",
+        );
+  let beforeOffset =
+    !inZeroWidth && container instanceof Text && beforeNode === container
+      ? offset
+      : beforeNode instanceof Text
+        ? beforeNode.length
+        : 0;
+  while (beforeNode !== null) {
+    if (beforeNode instanceof HTMLBRElement) {
+      if (charBefore === "") {
+        charBefore = "\n";
+      }
+      break;
+    }
+    const step = takeClusterBefore(beforeNode.data, beforeOffset, charBefore);
+    charBefore = step.text;
+    if (step.done) {
+      break;
+    }
+    beforeNode = adjacentLeafInBlock(
+      block,
+      beforeNode.previousSibling,
+      beforeNode.parentNode,
+      "prev",
+    );
+    beforeOffset = beforeNode instanceof Text ? beforeNode.length : 0;
+  }
+
+  let charAfter = "";
+  /** @type {Text | HTMLBRElement | null} */
+  let afterNode = inZeroWidth
+    ? adjacentLeafInBlock(
+        block,
+        zeroWidth.nextSibling,
+        zeroWidth.parentNode,
+        "next",
+      )
+    : container instanceof Text
+      ? container
+      : adjacentLeafInBlock(
+          block,
+          container.childNodes[offset] ?? null,
+          container,
+          "next",
+        );
+  let afterOffset =
+    !inZeroWidth && container instanceof Text && afterNode === container
+      ? offset
+      : 0;
+  while (afterNode !== null) {
+    if (afterNode instanceof HTMLBRElement) {
+      charAfter = "\n";
+      break;
+    }
+    const next = scalarAfter(afterNode.data, afterOffset);
+    if (next !== "") {
+      charAfter = next;
+      break;
+    }
+    afterNode = adjacentLeafInBlock(
+      block,
+      afterNode.nextSibling,
+      afterNode.parentNode,
+      "next",
+    );
+    afterOffset = 0;
+  }
+
+  return { available: true, charBefore, charAfter };
 }
 
 /**
@@ -469,11 +769,21 @@ class EditableWrites {
   #host;
   #isDeletePending = false;
   #didWrite = false;
+  #isBatching = false;
+  #wroteTrailingSpace = false;
   /**
    * The caret and its text as last seen, and the token that stands for them.
    * @type {[Node | null, number, Node | null, number, string | null | undefined]}
    */
   #seen = [null, 0, null, 0, undefined];
+  /**
+   * Set when our last write ended with ASCII `" "`. Under default
+   * `white-space: normal`, browsers store that trailing space as U+00A0;
+   * while the caret and text still match this tuple, `cursorContext` reports
+   * that own NBSP back as `" "` while leaving every user/page NBSP strict.
+   * @type {[Node | null, number, Node | null, number, string | null | undefined] | null}
+   */
+  #ownSpaceSeen = null;
   #token = 0;
   /** A listener cancelled a write of this batch: the DOM is the editor's. */
   #isEditorWrite = false;
@@ -491,29 +801,44 @@ class EditableWrites {
   /**
    * Executes batched edits and reconciles selection afterwards.
    * @param {() => void} writes
-   * @returns {void}
+   * @returns {string | null}
    */
   batch(writes) {
+    this.#isBatching = true;
     this.#didWrite = false;
     this.#isEditorWrite = false;
+    this.#wroteTrailingSpace = false;
     this.#stopAwaitingRender();
-    writes();
-    if (this.#isDeletePending) {
-      this.#isDeletePending = false;
-      this.#didWrite =
-        this.#edit("deleteContentBackward", "delete", null) || this.#didWrite;
+    try {
+      writes();
+      if (this.#isDeletePending) {
+        this.#isDeletePending = false;
+        this.#wroteTrailingSpace = false;
+        this.#didWrite =
+          this.#edit("deleteContentBackward", "delete", null) || this.#didWrite;
+      }
+    } finally {
+      this.#isBatching = false;
     }
     if (!this.#didWrite) {
-      return;
+      return null;
     }
+    const after = this.#currentSeen();
+    this.#seen = after;
+    this.#ownSpaceSeen = this.#wroteTrailingSpace ? after : null;
     // The browser's own edit has landed by the next microtask, and so has
     // Lexical's reconciliation of one it cancelled.
     queueMicrotask(() => {
-      this.#seen = this.#currentSeen();
+      const settled = this.#currentSeen();
+      this.#seen = settled;
+      if (this.#ownSpaceSeen !== null) {
+        this.#ownSpaceSeen = settled;
+      }
     });
     if (this.#isEditorWrite) {
       this.#awaitRender();
     }
+    return null;
   }
 
   /**
@@ -527,7 +852,11 @@ class EditableWrites {
    */
   #awaitRender() {
     const observer = new MutationObserver(() => {
-      this.#seen = this.#currentSeen();
+      const settled = this.#currentSeen();
+      this.#seen = settled;
+      if (this.#ownSpaceSeen !== null) {
+        this.#ownSpaceSeen = settled;
+      }
       this.#stopAwaitingRender();
     });
     observer.observe(this.#host, {
@@ -604,6 +933,9 @@ class EditableWrites {
   insertText(text) {
     this.#isDeletePending = false;
     const isDone = this.#edit("insertText", "insertText", text);
+    if (isDone) {
+      this.#wroteTrailingSpace = text.endsWith(" ");
+    }
     this.#didWrite ||= isDone;
     return isDone;
   }
@@ -614,30 +946,65 @@ class EditableWrites {
    * @returns {void}
    */
   deleteBefore(count) {
+    this.#wroteTrailingSpace = false;
     const range = this.#range();
     if (range === null) {
       return;
     }
-    const start = pointBefore(
+    const found = rangeBefore(
       this.#host,
       range.startContainer,
       range.startOffset,
       count,
     );
-    if (start === null) {
+    if (found === null) {
       return;
     }
-    getSelection()?.setBaseAndExtent(
-      ...start,
+    const [endContainer, endOffset] = found.end ?? [
       range.endContainer,
       range.endOffset,
-    );
+    ];
+    getSelection()?.setBaseAndExtent(...found.start, endContainer, endOffset);
     // `selectionchange` is otherwise queued as a task after `execCommand`:
     // editors that sync their model selection from it (CodeMirror 6's
     // `DOMObserver`, which otherwise mistakes a Mac `. ` swap for double-space
     // autocorrect) need to see the backward selection first.
     document.dispatchEvent(new Event("selectionchange"));
     this.#isDeletePending = true;
+  }
+
+  /**
+   * Reads the base+combining cluster before and single scalar after a
+   * collapsed caret within the enclosing block of this editable host.
+   * @returns {HostCursor}
+   */
+  cursorContext() {
+    const range = this.#range();
+    if (range === null) {
+      return UNAVAILABLE_CURSOR;
+    }
+    if (!range.collapsed) {
+      return SELECTION_CURSOR;
+    }
+    const ctx = editableCursorContext(this.#host, range);
+    if (
+      ctx.available &&
+      ctx.charBefore === "\u00a0" &&
+      this.#ownSpaceSeen !== null &&
+      this.#sameSeen(this.#ownSpaceSeen, this.#currentSeen())
+    ) {
+      return { available: true, charBefore: " ", charAfter: ctx.charAfter };
+    }
+    return ctx;
+  }
+
+  /**
+   * @param {[Node | null, number, Node | null, number, string | null | undefined]} left
+   * @param {[Node | null, number, Node | null, number, string | null | undefined]} right
+   * @returns {boolean}
+   */
+  #sameSeen(left, right) {
+    return left.every((part, index) => part === right[index]);
   }
 
   /** @returns {object} */
@@ -669,8 +1036,11 @@ class EditableWrites {
    */
   snapshot() {
     const seen = this.#currentSeen();
-    if (seen.some((part, index) => part !== this.#seen[index])) {
+    if (!this.#sameSeen(seen, this.#seen)) {
       this.#seen = seen;
+      if (!this.#isBatching) {
+        this.#ownSpaceSeen = null;
+      }
       this.#token += 1;
     }
     return this.#token;
@@ -788,6 +1158,24 @@ class CodeMirror5Writes extends InputWrites {
   constructor(element, root) {
     super(element);
     this.#root = root;
+  }
+
+  /**
+   * @override
+   * @returns {HostCursor}
+   */
+  cursorContext() {
+    if (this.#root.querySelector(".CodeMirror-selected")) {
+      return SELECTION_CURSOR;
+    }
+    const ctx = super.cursorContext();
+    // CM5 empties its hidden textarea across cursor moves and resets, so an
+    // empty textarea means unknown context rather than BOF/EOF; it also
+    // never reliably mirrors text after the cursor.
+    if (!ctx.available || (ctx.charBefore === "" && ctx.charAfter === "")) {
+      return UNAVAILABLE_CURSOR;
+    }
+    return { available: true, charBefore: ctx.charBefore, charAfter: "" };
   }
 
   /**

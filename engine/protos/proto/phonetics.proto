@@ -153,7 +153,7 @@ message ToneVariationList { repeated string variations = 1; }
 
 
 // Stateless mobile UI protocol. Coordinates are hundredths of a key pitch,
-// relative to the first touch. Never send host text or screen coordinates.
+// relative to the first touch. Never send screen coordinates, or host text other than `committed`.
 message GoodTaigiStroke {
   string mode = 1;
   int32 key = 2; // row-major, 0..19. -1 returns the whole legend.
@@ -179,6 +179,9 @@ message GoodTaigiStroke {
   // The Shift state. It cases the labels and the preview; the host cases the typed tokens.
   LetterCase letter_case = 22;
   bool force_lowercase_nasal_marker = 23; // as `AppConfig`'s: ⁿ stays ⁿ in capitals
+  // The text before the caret, for ↻ to repeat the letters at its end. Sent only on the release of
+  // the tone or shortcut key, and only while nothing is composed.
+  string committed = 24;
 }
 
 // The flick page a stroke lands on. Unlike the enums whose zero is unspecified, zero is the

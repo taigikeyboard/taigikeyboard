@@ -90,7 +90,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
             ibus dbus-daemon xvfb libgtk-4-dev libadwaita-1-dev pkg-config \
-            fcitx5 fcitx5-modules-dev extra-cmake-modules cmake ninja-build dpkg-dev desktop-file-utils
+            fcitx5 fcitx5-modules-dev extra-cmake-modules cmake ninja-build dpkg-dev desktop-file-utils gettext
 
       - name: Install protoc
         uses: ./.github/actions/setup-protoc
@@ -208,6 +208,7 @@ jobs:
           for path in usr/libexec/ibus-engine-taigikeyboard usr/bin/taigikeyboard-settings \
                       fcitx5/libtaigikeyboard.so usr/share/fcitx5/addon/taigikeyboard.conf \
                       usr/share/fcitx5/inputmethod/taigikeyboard.conf usr/share/ibus/component/taigikeyboard.xml \
+                      usr/share/locale/ja/LC_MESSAGES/taigikeyboard.mo \
                       usr/share/taigikeyboard/dictionaries/dictionary.fst usr/share/applications/tw.taigikeyboard.Settings.desktop \
                       usr/share/icons/hicolor/48x48/apps/taigikeyboard.png usr/share/doc/taigikeyboard/copyright; do
             grep -q "$path" "$RUNNER_TEMP/deb-contents.txt" || { echo "::error::$path missing from the .deb"; exit 1; }
@@ -311,7 +312,7 @@ jobs:
         run: |
           dnf install -y --setopt=install_weak_deps=False \
             git gcc gcc-c++ make cmake ninja-build extra-cmake-modules fcitx5-devel \
-            gtk4-devel libadwaita-devel pkgconf-pkg-config rpm-build unzip findutils
+            gtk4-devel libadwaita-devel pkgconf-pkg-config rpm-build unzip findutils gettext
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -359,7 +360,7 @@ jobs:
       - name: Install build dependencies
         run: |
           pacman -Syu --noconfirm --needed \
-            base-devel git cmake ninja extra-cmake-modules fcitx5 gtk4 libadwaita pkgconf unzip rustup
+            base-devel git cmake ninja extra-cmake-modules fcitx5 gtk4 libadwaita pkgconf unzip rustup gettext
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

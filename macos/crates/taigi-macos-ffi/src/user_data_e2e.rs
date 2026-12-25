@@ -94,6 +94,7 @@ fn key_event(characters: &str) -> KeyEvent {
         characters_ignoring_modifiers: Some(characters.to_owned()),
         modifier_flags: 0,
         special_key: None,
+        mini_keyboard_text: None,
     }
 }
 
@@ -104,6 +105,7 @@ fn return_event() -> KeyEvent {
         characters_ignoring_modifiers: Some("\r".to_owned()),
         modifier_flags: 0,
         special_key: Some(CARRIAGE_RETURN),
+        mini_keyboard_text: None,
     }
 }
 

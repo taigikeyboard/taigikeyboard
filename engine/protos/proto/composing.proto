@@ -73,10 +73,12 @@ message ComposingRequest {
     ConfirmCompositionThenInsert    confirm_composition_then_insert      = 45;
     // Mobile only: the ↻ key of a TPS custom layout.
     TpsCycle                        tps_cycle                            = 46;
-    // Auto-space provenance FSM & idle key verdicts (auto-space-revamp-roadmap.md D9–D11).
-    ResolveIdleKey                  resolve_idle_key                     = 47;
-    DisarmAutoSpace                 disarm_auto_space                    = 48;
-    RecordExternalCommit            record_external_commit               = 49;
+// Auto-space provenance FSM & idle key verdicts (auto-space-revamp-roadmap.md D9–D11).
+    ResolveIdleKey          resolve_idle_key       = 47;
+    DisarmAutoSpace         disarm_auto_space      = 48;
+    RecordExternalCommit    record_external_commit = 49;
+    // Desktop / Web: manual conversion of the TPS glyph before the caret.
+    TpsManualConvert        tps_manual_convert     = 52;
   }
 
   // The shell's next-word envelope, so the engine applies the composition's
@@ -135,13 +137,10 @@ message CommitPreeditThenInsertExternal { string text = 1; }
 message ConfirmCompositionThenInsert {
   optional CommitContinuous candidate = 1;
   string text = 2;
-  // Spacing for a write of the composition as shown (no candidate, or a
-  // partial pick's tail): the platform's Auto-Space.
-  bool auto_space_enabled = 3;
-  // Spacing for a pick that finalizes the composition: Auto-Space OR effective
-  // Annotate in Brackets (behavioral-invariants
-  // INVARIANT_BRACKETS_SPACE_CANDIDATE_COMMITS). 2026-11-21.
-  bool candidate_spacing_enabled = 4;
+  // Retired tags 3 (`auto_space_enabled`) and 4 (`candidate_spacing_enabled`):
+  // spacing now comes strictly from `AppConfig`.
+  reserved 3, 4;
+  reserved "auto_space_enabled", "candidate_spacing_enabled";
 }
 
 // Clear all state (mode switch, teardown). User-initiated; emits the abort
@@ -364,10 +363,10 @@ message CommitResolution {
   string document_text    = 2;
   // `document_text` carries romanization (behavioral-invariants §23).
   bool wrote_romanization = 3;
-  // FINALIZED && wrote_romanization && `document_text` does not end in `-`.
-  // The platform still ANDs its live switch: Auto-Space, or for a candidate
-  // commit Auto-Space OR effective Annotate in Brackets
-  // (behavioral-invariants INVARIANT_BRACKETS_SPACE_CANDIDATE_COMMITS).
+  // Descriptive legacy verdict: FINALIZED && wrote_romanization &&
+  // `document_text` does not end in `-`. Platforms follow
+  // `appends_trailing_space` (and `next_arm`), resolved by the engine from
+  // `AppConfig` tags 23-25 and `host_cursor` (behavioral-invariants §23).
   bool earns_auto_space   = 4;
   // ConfirmCompositionThenInsert already included its spacing in the document write.
   // True when it left an auto space immediately before the caret; the host
@@ -380,12 +379,12 @@ message CommitResolution {
   // `next_word_context` (nothing was taught). `CommitAsTyped` answers no
   // `CommitResolution`.
   bool taught_next_word = 6;
-  // True when FINALIZED and the committed document text starts with ASCII `-`
-  // (`-`, `--`, `-siann`, `--ah`, `--轉-去`, `--tńg-khì`, etc.; §23), for both
-  // composition commits and NextWord predictions: platforms with an active
-  // auto-space arm swallow the preceding auto-inserted space once on finalize.
-  // False for text that does not start with `-` (e.g. `·ah` / `siánn` under
-  // SyllableSeparator=Space/None, or TPS Bopomofo `˙ㄚㆷ`).
+  // Resolved by `resolve_commit_auto_space`: true only on non-TPS layouts (D5)
+  // when a preceding space is armed (`RomanSpace` or `BracketSpace`), a spacing
+  // switch is live, `host_cursor` verifies a collapsed caret after ASCII `' '`
+  // with `can_delete_surrounding`, and either the finalized document text starts
+  // with ASCII `-` or `RomanSpace` precedes a Hanji commit under `(ON, OFF)`
+  // (D7/D10). Defaults to `false` (fail closed).
   bool swallows_preceding_auto_space = 7;
   // True when the host should prepend a leading ASCII space before the
   // committed text (non-destructive Han-Lo boundary prepend, D10).
@@ -402,6 +401,9 @@ enum HostContextAvailability {
   HOST_CONTEXT_UNSPECIFIED = 0;
   HOST_CONTEXT_AVAILABLE   = 1;
   HOST_CONTEXT_UNAVAILABLE = 2;
+  // Host confirmed a non-collapsed selection; never fall back to BareHanji
+  // prepend and never swallow preceding space.
+  HOST_CONTEXT_SELECTION   = 3;
 }
 
 // Platform-supplied 1-character host cursor snapshot around the caret (D9–D10).
@@ -512,6 +514,11 @@ message TpsKey { string key = 1; }
 // `AppConfig.input_mode = "tps"`.
 message TpsCycle { repeated TpsCycleRing rings = 1; }
 message TpsCycleRing { repeated string members = 1; }
+
+// Desktop / Web — convert the TPS glyph or tone mark immediately before the
+// caret via the desktop manual conversion table, literally (no TPS auto-correct
+// re-applied). Idle, caret at start, or an unmapped character is a no-op.
+message TpsManualConvert {}
 
 // Move the caret inside the pending tail: LEFT / RIGHT step
 // one Unicode scalar value (`⌥←` / `⌥→` on macOS, `Ctrl+←` / `Ctrl+→` on

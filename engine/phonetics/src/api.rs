@@ -177,10 +177,11 @@ pub use crate::custom_search::{
 pub use crate::display_rewrite::{
     canonical_tl_form, poj_display_to_tl_display, raise_taigi_roman_case_in_hanji,
     render_hanji_display, render_hanji_display_with_leading, tl_display_to_poj_display,
-    tl_roman_in_hanji_to_poj,
+    tl_roman_in_hanji_to_poj, HanjiDisplayOptions,
 };
 pub use crate::han_lo_spacing::{
-    format_han_lo_boundaries, is_han_lo_boundary, is_hanji_char, is_latin_letter, leading_script,
+    ends_with_han_lo_alphanumeric, format_han_lo_boundaries, is_han_lo_boundary, is_hanji_char,
+    is_latin_letter, leading_script, starts_with_han_lo_alphanumeric, starts_with_hanji,
     trailing_script, BoundaryScript,
 };
 pub use crate::hanji::{is_hanji, is_roman_only_spelling, CJK_RANGES};

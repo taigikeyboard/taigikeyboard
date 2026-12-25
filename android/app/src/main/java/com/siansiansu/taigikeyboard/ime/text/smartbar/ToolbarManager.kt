@@ -39,6 +39,7 @@ class ToolbarManager(
     private val onInputModeChanged: (String) -> Unit,
     private val onLayoutSelected: (String) -> Unit,
     private val getKeyboardHeight: () -> Int,
+    private val getSmartbarHeight: () -> Int,
     private val canSplitCurrentMode: () -> Boolean = { false },
     private val canSplitWindow: () -> Boolean = { false },
 ) {
@@ -204,7 +205,7 @@ class ToolbarManager(
             return
         }
         hideOtherPanels(keep = overlay)
-        overlay.show(getKeyboardHeight())
+        overlay.show(getKeyboardHeight(), getSmartbarHeight())
     }
 
     /**
@@ -217,7 +218,7 @@ class ToolbarManager(
             return
         }
         hideOtherPanels(keep = overlay)
-        overlay.show(getKeyboardHeight())
+        overlay.show(getKeyboardHeight(), getSmartbarHeight())
     }
 
     /**
@@ -230,7 +231,7 @@ class ToolbarManager(
             return
         }
         hideOtherPanels(keep = overlay)
-        overlay.show(getKeyboardHeight(), showSplitKeyboard = canSplitWindow())
+        overlay.show(getKeyboardHeight(), getSmartbarHeight(), showSplitKeyboard = canSplitWindow())
     }
 
     /**
@@ -252,7 +253,7 @@ class ToolbarManager(
         hideOtherPanels(keep = overlay)
         val eligible = canSplitCurrentMode()
         val splitActive = eligible && prefs.isSplitKeyboardEnabled && prefs.oneHandedMode == OneHandedMode.OFF
-        overlay.show(prefs.oneHandedMode, getKeyboardHeight(), isSplitEligible = eligible, isSplitActive = splitActive)
+        overlay.show(prefs.oneHandedMode, getKeyboardHeight(), getSmartbarHeight(), isSplitEligible = eligible, isSplitActive = splitActive)
     }
 
     /** Toggles split keyboard from the toolbar keyboard callout (exiting one-handed mode if active). */

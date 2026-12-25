@@ -32,46 +32,86 @@ pub fn tl_display_to_poj_display(text: &str) -> String {
     rewrite_display(text, System::Poj, false, DisplayCase::Keep)
 }
 
+/// Display transforms applied to a Hanji / Han-Lo spelling by
+/// [`render_hanji_display`] and [`render_hanji_display_with_leading`].
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct HanjiDisplayOptions<'a> {
+    /// Inject LKK / BONG報 neutral-tone `--` / `-` markers from `canonical_tl`
+    /// (`AppConfig.khinsiann_in_hanji`).
+    pub khinsiann: bool,
+    /// Rewrite TL romanization runs inside Han-Lo spellings to POJ
+    /// ([`tl_roman_in_hanji_to_poj`]). Keep `false` for custom entries.
+    pub poj_roman: bool,
+    /// Word-aware Hanji↔Latin in-word joiner (`AppConfig::effective_han_lo_in_word_joiner`):
+    /// `None` when Han-Lo Auto-Space is off (or under TPS), `Some(" ")` when
+    /// Han-Lo In-Word Hyphen is off or Syllable Separator is Space, `Some("-")`
+    /// under Hyphen, `Some("")` under None.
+    pub han_lo_in_word_joiner: Option<&'a str>,
+}
+
+impl HanjiDisplayOptions<'_> {
+    /// Whether any display rewrite is enabled.
+    pub const fn is_active(self) -> bool {
+        self.khinsiann || self.poj_roman || self.han_lo_in_word_joiner.is_some()
+    }
+}
+
 /// A dictionary or learned word's Hanji as the candidate strip shows it: the
-/// khinsiann marks when `khinsiann` is on ([`render_hanji_khinsiann`](crate::api::render_hanji_khinsiann)), its TL
-/// runs in POJ when `poj_roman` is on ([`tl_roman_in_hanji_to_poj`]). Neither
-/// changes the syllable count, so the order does not matter. Borrows when
-/// nothing changes.
+/// khinsiann marks when `options.khinsiann` is on
+/// ([`render_hanji_khinsiann`](crate::api::render_hanji_khinsiann)), its TL
+/// runs in POJ when `options.poj_roman` is on ([`tl_roman_in_hanji_to_poj`]),
+/// and word-aware Hanji↔Latin boundaries when `options.han_lo_in_word_joiner`
+/// is `Some` ([`format_han_lo_boundaries`](crate::api::format_han_lo_boundaries)).
+/// Borrows when nothing changes.
 pub fn render_hanji_display<'a>(
     hanji: &'a str,
     canonical_tl: &str,
-    khinsiann: bool,
-    poj_roman: bool,
+    options: HanjiDisplayOptions<'_>,
 ) -> Cow<'a, str> {
-    render_hanji_display_with_leading(
-        hanji,
-        canonical_tl,
-        khinsiann,
-        LeadingKhinsiann::None,
-        poj_roman,
-    )
+    render_hanji_display_with_leading(hanji, canonical_tl, LeadingKhinsiann::None, options)
 }
 
 /// [`render_hanji_display`] with an optional [`LeadingKhinsiann`] boundary
 /// typed immediately before the word.
+///
+/// Order is load-bearing: `render_hanji_khinsiann_with_leading` runs first so
+/// a leading `--` / `-` hyphenates `"親tsiânn"` → `"--親-tsiânn"` before
+/// `format_han_lo_boundaries` could insert a space that resets neutral tone.
 pub fn render_hanji_display_with_leading<'a>(
     hanji: &'a str,
     canonical_tl: &str,
-    khinsiann: bool,
     leading: LeadingKhinsiann,
-    poj_roman: bool,
+    options: HanjiDisplayOptions<'_>,
 ) -> Cow<'a, str> {
-    let marked = render_hanji_khinsiann_with_leading(hanji, canonical_tl, khinsiann, leading);
-    if !poj_roman {
-        return marked;
+    let mut rendered =
+        render_hanji_khinsiann_with_leading(hanji, canonical_tl, options.khinsiann, leading);
+    if options.poj_roman {
+        rendered = match rendered {
+            Cow::Borrowed(h) => tl_roman_in_hanji_to_poj(h),
+            Cow::Owned(h) => match tl_roman_in_hanji_to_poj(&h) {
+                Cow::Owned(rewritten) => Cow::Owned(rewritten),
+                Cow::Borrowed(_) => Cow::Owned(h),
+            },
+        };
     }
-    match marked {
-        Cow::Borrowed(h) => tl_roman_in_hanji_to_poj(h),
-        Cow::Owned(h) => match tl_roman_in_hanji_to_poj(&h) {
-            Cow::Owned(rendered) => Cow::Owned(rendered),
-            Cow::Borrowed(_) => Cow::Owned(h),
-        },
+    if let Some(joiner) = options.han_lo_in_word_joiner {
+        rendered = match rendered {
+            Cow::Borrowed(h) => {
+                crate::han_lo_spacing::format_han_lo_boundaries(h, Some(canonical_tl), joiner)
+            }
+            Cow::Owned(h) => {
+                match crate::han_lo_spacing::format_han_lo_boundaries(
+                    &h,
+                    Some(canonical_tl),
+                    joiner,
+                ) {
+                    Cow::Owned(spaced) => Cow::Owned(spaced),
+                    Cow::Borrowed(_) => Cow::Owned(h),
+                }
+            }
+        };
     }
+    rendered
 }
 
 /// The Hanji spelling as POJ mode shows it: every romanization run inside a
@@ -379,11 +419,87 @@ mod tests {
             render_hanji_display_with_leading(
                 "親tsiânn",
                 "tshin-tsiânn",
-                true,
                 LeadingKhinsiann::DoubleDash,
-                true,
+                HanjiDisplayOptions {
+                    khinsiann: true,
+                    poj_roman: true,
+                    han_lo_in_word_joiner: Some(" "),
+                },
             ),
             "--親-chi\u{e2}\u{207f}"
         );
+    }
+
+    #[test]
+    fn render_hanji_display_applies_han_lo_in_word_and_cross_word_with_poj_and_borrow() {
+        assert_eq!(
+            render_hanji_display(
+                "啥mih",
+                "siánn-mih",
+                HanjiDisplayOptions {
+                    han_lo_in_word_joiner: Some("-"),
+                    ..HanjiDisplayOptions::default()
+                },
+            ),
+            "啥-mih"
+        );
+        assert_eq!(
+            render_hanji_display(
+                "我tsia̍h",
+                "guá tsia̍h",
+                HanjiDisplayOptions {
+                    han_lo_in_word_joiner: Some("-"),
+                    ..HanjiDisplayOptions::default()
+                },
+            ),
+            "我 tsia̍h"
+        );
+        assert_eq!(
+            render_hanji_display(
+                "親tsiânn",
+                "tshin-tsiânn",
+                HanjiDisplayOptions {
+                    poj_roman: true,
+                    han_lo_in_word_joiner: Some("-"),
+                    ..HanjiDisplayOptions::default()
+                },
+            ),
+            "親-chi\u{e2}\u{207f}"
+        );
+        assert_eq!(
+            render_hanji_display(
+                "烏oo",
+                "oo-oo",
+                HanjiDisplayOptions {
+                    poj_roman: true,
+                    han_lo_in_word_joiner: Some("-"),
+                    ..HanjiDisplayOptions::default()
+                },
+            ),
+            "烏-o\u{358}"
+        );
+        assert_eq!(
+            render_hanji_display(
+                "iPhone殼",
+                "",
+                HanjiDisplayOptions {
+                    han_lo_in_word_joiner: Some("-"),
+                    ..HanjiDisplayOptions::default()
+                },
+            ),
+            "iPhone-殼"
+        );
+        let inactive = render_hanji_display("啥mih", "siánn-mih", HanjiDisplayOptions::default());
+        assert!(matches!(inactive, Cow::Borrowed("啥mih")));
+        let unchanged = render_hanji_display(
+            "台語",
+            "tâi-gí",
+            HanjiDisplayOptions {
+                khinsiann: true,
+                poj_roman: true,
+                han_lo_in_word_joiner: Some("-"),
+            },
+        );
+        assert!(matches!(unchanged, Cow::Borrowed("台語")));
     }
 }

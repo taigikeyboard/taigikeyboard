@@ -56,6 +56,8 @@ private val GridContentPadding = 8.dp
 fun SymbolOverlayContent(
     appearance: KeyboardOverlayAppearance,
     resetKey: Int,
+    /** Candidate-bar height above the panel; offsets the theme surface so the slice stays continuous. */
+    topInsetPx: Float,
     onSymbolSelected: (String) -> Unit,
     modifier: Modifier = Modifier,
     /** Navigation-bar inset the keyboard body pads by; the overlay covers that band too. */
@@ -66,9 +68,6 @@ fun SymbolOverlayContent(
     var selectedCategory by remember(resetKey) { mutableStateOf(SymbolCategory.FULL_WIDTH) }
 
     val selectedIndex = SymbolCategoryValues.indexOf(selectedCategory)
-
-    // Panel sits below the smartbar; offset the gradient by it so the slice stays continuous.
-    val topInsetPx = rememberSmartbarInsetPx()
 
     Column(
         modifier = modifier

@@ -7,12 +7,18 @@ name: Kautian watch
 # maintainer merges the PR, which closes the issue. GITHUB_TOKEN may not create
 # PRs here (workflow permissions keep can_approve_pull_request_reviews off), so
 # the PR is opened with the App's token, which also lets PR checks run.
+# New data is also posted to Discord #kautian (environment secret
+# DISCORD_KAUTIAN_WEBHOOK).
 # Refresh steps: dictionary/docs/SOURCES.md § kautian.
 on:
   schedule:
     # 08:00 Taiwan time, before kautian-mirror's 09:00 downstream check.
     - cron: '0 0 * * *'
   workflow_dispatch:
+    inputs:
+      discord_issue:
+        description: "Only re-post this update issue's report to Discord #kautian (issue number)"
+        required: false
 
 permissions:
   contents: read
@@ -29,7 +35,7 @@ env:
 jobs:
   check:
     name: compare upstream export, push refresh branch
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && !inputs.discord_issue
     runs-on: ubuntu-24.04
     # Holds KAUTIAN_APP_PRIVATE_KEY; deploys from main only.
     environment: kautian-app
@@ -40,6 +46,7 @@ jobs:
       pull-requests: read
     outputs:
       head: ${{ steps.refresh.outputs.head }}
+      new_data_issue: ${{ steps.issue.outputs.new_data_issue }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -80,6 +87,7 @@ jobs:
 
       # No-change runs preserve the latest diff in the issue history.
       - name: Create or update issue
+        id: issue
         env:
           GH_TOKEN: ${{ github.token }}
           ARTIFACT_URL: ${{ steps.report.outputs.artifact-url }}
@@ -88,7 +96,8 @@ jobs:
           python tools/kautian_watch.py publish --repo "$GITHUB_REPOSITORY" \
             --report "$RUNNER_TEMP/report" --artifact-url "$ARTIFACT_URL" \
             --last-modified "${last_modified:-unknown}" \
-            --run-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+            --run-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" \
+            --github-output "$GITHUB_OUTPUT"
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         if: steps.compare.outputs.changed == 'true'
@@ -100,40 +109,18 @@ jobs:
         if: steps.compare.outputs.changed == 'true'
         uses: ./.github/actions/setup-protoc
 
-      - name: Rebuild and push refresh branch
-        id: refresh
+      - name: Look for a refresh branch awaiting the maintainer
+        id: pending
         if: steps.compare.outputs.changed == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
+        run: bash tools/dictionary_refresh.sh pending kautian
+
+      - name: Rebuild and push refresh branch
+        id: refresh
+        if: steps.pending.outputs.pending == 'false'
         run: |
           set -euo pipefail
-          # A refresh branch without a closed PR still awaits the maintainer.
-          # Merged branches are deleted on merge; one closed unmerged lingers.
-          # Assigned first: a failing command substitution in a `for` list would
-          # not stop the step under `set -e`.
-          branches=$(git ls-remote --heads origin 'refs/heads/automation/kautian-*' | sed 's#.*refs/heads/##')
-          pending=""
-          for existing in $branches; do
-            closed=$(gh api "repos/$GITHUB_REPOSITORY/pulls?state=closed&head=$GITHUB_REPOSITORY_OWNER:$existing" --jq length)
-            if [ "$closed" = 0 ]; then pending="$pending $existing"; fi
-          done
-          if [ -n "$pending" ]; then
-            echo "::notice::Kautian refresh branch awaiting maintainer:$pending"
-            # A branch whose PR creation failed gets its PR on a later run.
-            retry=""
-            for existing in $pending; do
-              open=$(gh api "repos/$GITHUB_REPOSITORY/pulls?state=open&head=$GITHUB_REPOSITORY_OWNER:$existing" --jq length)
-              if [ "$open" = 0 ]; then retry="$retry $existing"; fi
-            done
-            echo "retry=${retry# }" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          git submodule update --init taigi-converter
-          python -m pip install -r dictionary/requirements.txt
-          # The pinned version, host target only (.github/actions/setup-rust's reason).
-          RUSTUP_TOOLCHAIN="$(bash tools/rust-toolchain.sh)"
-          export RUSTUP_TOOLCHAIN
-          rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --no-self-update
           cp "$RUNNER_TEMP/upstream.ods" "$KAUTIAN_PATH"
           python - <<'PY'
           import datetime, email.utils, hashlib, os, re
@@ -156,43 +143,18 @@ jobs:
               raise ValueError('Expected exactly one Kautian provenance block')
           source.write_text(text)
           PY
-          # Includes binary round trips, POJ integrity and known FST key gates.
-          # Corpus membership errors remain fatal; never discard existing counts.
-          make dict
-          python - <<'PY'
-          import subprocess
-          allowed = {
-              'dictionary/sources/official/kautian/data/raw/kautian.ods',
-              'dictionary/sources/official/kautian/data/kautian.csv',
-              'dictionary/supplementary/variants/data/variants.csv',
-              'dictionary/output/dictionary.csv', 'dictionary/output/walker_lm_stats.txt',
-              'dictionary/word-keys.tsv', 'dictionary/docs/SOURCES.md',
-              'assets/dictionaries/dictionary.bin', 'assets/dictionaries/dictionary.fst',
-              'assets/dictionaries/syllables.fst', 'assets/dictionaries/association.bin',
-          }
-          paths = subprocess.check_output(['git', 'diff', '--name-only', '-z']).decode().split('\0')
-          unexpected = set(paths) - allowed - {''}
-          if unexpected:
-              raise ValueError(f'Unexpected generated changes: {sorted(unexpected)}')
-          subprocess.run(['git', 'add', '--', *sorted(allowed)], check=True)
-          PY
-          branch="automation/kautian-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
-          git switch -c "$branch"
-          git -c user.name='github-actions[bot]' \
-            -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
-            commit -m 'chore(dictionary): refresh MoE Kautian data'
-          git push origin "HEAD:refs/heads/$branch"
-          {
-            echo "head=$(git rev-parse HEAD)"
-            echo "branch=$branch"
-          } >> "$GITHUB_OUTPUT"
+          bash tools/dictionary_refresh.sh push kautian \
+            'chore(dictionary): refresh MoE Kautian data' \
+            "$KAUTIAN_PATH" \
+            dictionary/sources/official/kautian/data/kautian.csv \
+            dictionary/supplementary/variants/data/variants.csv
 
       # Last step: no repository code runs while the App token exists. Env
       # `kautian-app` (main only, no reviewer), so the daily run needs no approval.
       # i18n-suggestion.yml mints the same App token to open translation PRs.
       - name: Mint the kautian App token
         id: app
-        if: steps.refresh.outputs.branch != '' || steps.refresh.outputs.retry != ''
+        if: steps.refresh.outputs.branch != '' || steps.pending.outputs.retry != ''
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
           client-id: ${{ vars.KAUTIAN_APP_CLIENT_ID }}
@@ -208,7 +170,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           APP_TOKEN: ${{ steps.app.outputs.token }}
           BRANCH: ${{ steps.refresh.outputs.branch }}
-          RETRY: ${{ steps.refresh.outputs.retry }}
+          RETRY: ${{ steps.pending.outputs.retry }}
         run: |
           set -euo pipefail
           issue=$(gh api "repos/$GITHUB_REPOSITORY/issues?state=open&creator=github-actions%5Bbot%5D&per_page=100" \
@@ -230,6 +192,62 @@ jobs:
           if [ -n "$BRANCH" ]; then
             open_pr "$BRANCH" "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
           fi
+
+  # Its own job: a refused post neither blocks the data PR nor is held back by a
+  # failed rebuild. When only this job failed, "Re-run failed jobs" retries the
+  # post; otherwise dispatch with `discord_issue`.
+  discord:
+    name: "post new data to Discord #kautian"
+    needs: check
+    if: >-
+      !cancelled() && github.ref == 'refs/heads/main' &&
+      (needs.check.outputs.new_data_issue != '' || inputs.discord_issue != '')
+    runs-on: ubuntu-24.04
+    # Holds DISCORD_KAUTIAN_WEBHOOK.
+    environment: kautian-app
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+      issues: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # The issue names the run that holds its report (kept 90 days).
+      - name: Render the post
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE: ${{ inputs.discord_issue || needs.check.outputs.new_data_issue }}
+        run: |
+          set -euo pipefail
+          if ! [[ "$ISSUE" =~ ^[0-9]+$ ]]; then
+            echo "::error::discord_issue must be an issue number"
+            exit 1
+          fi
+          body=$(gh api "repos/$GITHUB_REPOSITORY/issues/$ISSUE" \
+            --jq 'select(.user.login == "github-actions[bot]") | .body')
+          if ! [[ "$body" =~ /actions/runs/([0-9]+)/artifacts/ ]]; then
+            echo "::error::issue #$ISSUE is not a Kautian watch issue"
+            exit 1
+          fi
+          gh run download "${BASH_REMATCH[1]}" --repo "$GITHUB_REPOSITORY" \
+            --name kautian-diff --dir "$RUNNER_TEMP/report"
+          python3 tools/kautian_watch.py discord "$RUNNER_TEMP/report/diff.md" \
+            --repo "$GITHUB_REPOSITORY" --issue "$ISSUE" > "$RUNNER_TEMP/payload.json"
+
+      - name: Post to Discord
+        env:
+          WEBHOOK: ${{ secrets.DISCORD_KAUTIAN_WEBHOOK }}
+        run: |
+          if [ -z "$WEBHOOK" ]; then
+            echo "::warning::DISCORD_KAUTIAN_WEBHOOK not set; skipping"
+            exit 0
+          fi
+          # Without wait=true Discord reports no error for a message it did not save.
+          curl -q -sSf --retry 3 -o /dev/null -H 'Content-Type: application/json' \
+            --data-binary "@$RUNNER_TEMP/payload.json" "$WEBHOOK?wait=true"
 
   python:
     name: validate refresh branch (python)

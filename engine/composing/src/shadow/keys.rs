@@ -670,7 +670,8 @@ pub(crate) fn span_tone_pin(
 /// ([`TpsCloseKind::SpaceClosed`], §41: tone 1 / 4). A close needs a glyph
 /// since the previous one, so an orphan mark, or a space right after a
 /// mark, adds nothing. `boundaries` are the span-local barriers
-/// [`span_key`] built (TPS barriers are spaces); the one at 0 is the
+/// [`span_key`] built (TPS barriers are spaces and strictly interior typed
+/// hyphens); the one at 0 is the
 /// boundary the span opens on and closes nothing in it.
 fn tps_span_closes(span: &str, boundaries: &[TypedBoundary]) -> Vec<TpsClose> {
     let is_barrier = |at: usize| at > 0 && boundaries.iter().any(|b| b.at == at);
@@ -706,10 +707,11 @@ fn push_tps_close(closes: &mut Vec<TpsClose>, body_end: usize, kind: TpsCloseKin
 /// instead. One projection of [`whole_buffer_span_key`], so it is
 /// exactly the pin a span-local key over the whole buffer would carry:
 /// a TL/POJ buffer with a typed digit or a typed `-` anywhere →
-/// [`TonePin::TypedTones`]; a TPS buffer carrying a tone mark or a
-/// keyboard space → [`TonePin::TpsTyped`] over the fused toneless body
-/// (§17 case 4, §41); English, TL/POJ with neither and a TPS buffer with
-/// neither → none. `inv` reads which typed-`-` stretches are one syllable (§52);
+/// [`TonePin::TypedTones`]; a TPS buffer carrying a tone mark, a keyboard
+/// space, or a strictly interior typed `-` → [`TonePin::TpsTyped`] over the
+/// fused toneless body (§17 case 4, §41, §52); English, TL/POJ with neither
+/// and a TPS buffer with none of those → none. `inv` reads which typed-`-`
+/// stretches are one syllable (§52);
 /// `None` marks none.
 pub(crate) fn whole_buffer_tone_pin(
     raw: &str,
@@ -1077,9 +1079,10 @@ pub(crate) fn build_partial_prefix_key(
 }
 
 /// Whole-buffer abbreviation query (`tl-abbrev:ss`, `tl-abbrev:kip` for
-/// `k-i-p`, `tl-abbrev:nghk` for `ng-hk`, `tps-abbrev:ㄙㄒ`) for
-/// [`lexicon::fetch_abbrev_candidates`], or `None` when the buffer cannot be an
-/// abbreviation — `behavioral-invariants.md` §46.
+/// `k-i-p`, `tl-abbrev:nghk` for `ng-hk`, `tps-abbrev:ㄙㄒ`, `tps-abbrev:ㄍㄧㄅ`
+/// for `ㄍ ㄧ ㄅ` / `ㄍ-ㄧ-ㄅ`) for [`lexicon::fetch_abbrev_candidates`], or
+/// `None` when the buffer cannot be an abbreviation — `behavioral-invariants.md`
+/// §46.
 ///
 /// Accepts:
 /// - **TL / POJ unhyphenated** (with optional leading `-` / `--`+): `>= 2`
@@ -1092,28 +1095,102 @@ pub(crate) fn build_partial_prefix_key(
 ///   `k-i-p`, `ts-h`, `t-s-h`, `ng-hk`, `t-sh`, `k--khl`, `g-btsp`, `--kh-l`.
 ///   Rejects trailing `-`, digits, spaces, and chunks that spell valid
 ///   syllables (`si-k`, `li-k`, `ki-p`, `k-ip`, `kau-i-p`, `k-iok-p`, `k-i-poo`).
-/// - **TPS**: `>= 2` Bopomofo glyphs (`is_tps_char`, no tone mark / separator).
+/// - **TPS unseparated** (with optional leading `-` / `--`+ or leftover §31
+///   leading Space when no hyphen leads): `>= 2` Bopomofo glyphs
+///   (`is_tps_char`, no tone mark / separator; `ㆳ` folds to `ㆪ`).
+/// - **TPS separated** (with optional leading `-` / `--`+ or leftover §31
+///   leading Space when no hyphen leads): `>= 2` chunks separated by Space
+///   (` `), `-`, or `--`+ (including mixed Space and `-`), where each chunk is
+///   either 1 TPS glyph (`AbbrevSegment::Unit`, pinned to 1 syllable) or `>= 2`
+///   TPS glyphs that do not spell a valid TPS syllable
+///   (`!phonetics::is_valid_tps_syllable_chunk`, `AbbrevSegment::Cluster`,
+///   spanning its glyph count in syllables). Rejects trailing Space or `-`,
+///   tone marks, non-TPS chars, `" -..."`, and `"-- ..."`.
 /// - **English**: always `None`.
 pub(crate) fn abbrev_query(raw: &str, mode: InputMode) -> Option<AbbrevQuery> {
     match mode {
         InputMode::Tl | InputMode::Poj => tl_poj_abbrev_query(raw, mode),
-        InputMode::Tps => {
-            if raw.chars().count() < 2
-                || !raw
-                    .chars()
-                    .all(|c| phonetics::is_tps_char(c) && !phonetics::is_tps_tone_mark(c))
-            {
-                return None;
-            }
-            let key = format!(
-                "{}{}",
-                KeyFamily::for_input_mode(mode).prefix(),
-                lookup_form(raw)
-            );
-            phonetics::abbrev_family_key(&key).map(AbbrevQuery::unhyphenated)
-        }
+        InputMode::Tps => tps_abbrev_query(raw),
         InputMode::English => None,
     }
+}
+
+fn tps_abbrev_query(raw: &str) -> Option<AbbrevQuery> {
+    let leading_hyphens = raw.bytes().take_while(|&b| b == b'-').count();
+    let rest = if leading_hyphens == 0 {
+        // Trim leftover §31 mid-commit leading Space when there is no leading hyphen.
+        raw.trim_start_matches(' ')
+    } else {
+        &raw[leading_hyphens..]
+    };
+    if rest.is_empty() || rest.ends_with([' ', '-']) {
+        return None;
+    }
+    let leading = match leading_hyphens {
+        0 => AbbrevLeadingBoundary::Absent,
+        1 => AbbrevLeadingBoundary::Plain,
+        _ => AbbrevLeadingBoundary::Khinsiann,
+    };
+    let folded = lookup_form(rest);
+    let prefix = KeyFamily::for_input_mode(InputMode::Tps).prefix();
+    let is_abbrev_tps_glyph =
+        |c: char| phonetics::is_tps_char(c) && !phonetics::is_tps_tone_mark(c);
+    if !folded.contains([' ', '-']) {
+        if folded.chars().count() < 2 || !folded.chars().all(is_abbrev_tps_glyph) {
+            return None;
+        }
+        let fst_key = phonetics::abbrev_family_key(&format!("{prefix}{folded}"))?;
+        return Some(AbbrevQuery {
+            fst_key,
+            leading,
+            segments: None,
+        });
+    }
+
+    let mut body = String::with_capacity(folded.len());
+    let mut parts: Vec<AbbrevSegment> = Vec::new();
+    let mut khinsiann_after: Vec<bool> = Vec::new();
+    let bytes = folded.as_bytes();
+    let mut pos = 0usize;
+    while pos < bytes.len() {
+        let seg_start = pos;
+        while pos < bytes.len() && !matches!(bytes[pos], b' ' | b'-') {
+            pos += 1;
+        }
+        let seg = &folded[seg_start..pos];
+        if seg.is_empty() || !seg.chars().all(is_abbrev_tps_glyph) {
+            return None;
+        }
+        let part = if seg.chars().count() == 1 {
+            AbbrevSegment::Unit(seg.to_owned())
+        } else if !phonetics::is_valid_tps_syllable_chunk(seg) {
+            AbbrevSegment::Cluster(seg.to_owned())
+        } else {
+            return None;
+        };
+        body.push_str(seg);
+        parts.push(part);
+        if pos < bytes.len() {
+            let run_start = pos;
+            while pos < bytes.len() && matches!(bytes[pos], b' ' | b'-') {
+                pos += 1;
+            }
+            let sep = &folded[run_start..pos];
+            khinsiann_after.push(sep.contains("--"));
+        }
+    }
+    if parts.len() < 2 {
+        return None;
+    }
+    let fst_key = phonetics::abbrev_family_key(&format!("{prefix}{body}"))?;
+    Some(AbbrevQuery {
+        fst_key,
+        leading,
+        segments: Some(AbbrevSegments {
+            parts,
+            khinsiann_after,
+        }),
+    })
 }
 
 fn tl_poj_abbrev_query(raw: &str, mode: InputMode) -> Option<AbbrevQuery> {
@@ -1373,15 +1450,39 @@ mod tests {
 
     #[test]
     fn whole_buffer_pin_ignores_a_typed_hyphen_under_tps() {
-        // A TPS buffer closed by `-` is not closed by the keyboard space:
-        // the §41 pin stays off (Codex post-impl 2026-09-22 P2).
+        // A TPS buffer closed by a trailing `-` is not closed by the keyboard
+        // space: the §41 pin stays off (Codex post-impl 2026-09-22 P2). A
+        // leading `-` also pins nothing; strictly interior `-` barriers pin
+        // `Boundary` (matching `span_key`).
         assert_eq!(
             whole_buffer_tone_pin("ㄒㄧ-", InputMode::Tps, None),
             TonePin::None
         );
         assert_eq!(
+            whole_buffer_tone_pin("-ㄉㄎ", InputMode::Tps, None),
+            TonePin::None
+        );
+        assert_eq!(
             whole_buffer_tone_pin("ㄒㄧ ", InputMode::Tps, None),
             tps_pin("ㄒㄧ", &[(6, TpsCloseKind::SpaceClosed)])
+        );
+        assert_eq!(
+            whole_buffer_tone_pin("ㄍ-ㄧ-ㄅ", InputMode::Tps, None),
+            tps_pin(
+                "ㄍㄧㄅ",
+                &[(3, TpsCloseKind::Boundary), (6, TpsCloseKind::Boundary)]
+            )
+        );
+        assert_eq!(
+            whole_buffer_tone_pin("ㄍㄧ-ㄅ", InputMode::Tps, None),
+            tps_pin("ㄍㄧㄅ", &[(6, TpsCloseKind::Boundary)])
+        );
+        assert_eq!(
+            whole_buffer_tone_pin("ㄍㄠ-ㄉㄞ ", InputMode::Tps, None),
+            tps_pin(
+                "ㄍㄠㄉㄞ",
+                &[(6, TpsCloseKind::Boundary), (12, TpsCloseKind::SpaceClosed)]
+            )
         );
     }
 
@@ -2592,17 +2693,156 @@ mod tests {
 
     #[test]
     fn abbrev_query_tps_glyphs_without_tone_marks_or_separators() {
-        // trace: ㄙ + ㄒ initials, ㄤ + ㆤ + ㄚ vowels (紅嬰仔) both pass;
-        // hyphenated / leading-hyphen TPS remains out of scope for #1352.
+        let unit = |s: &str| AbbrevSegment::Unit(s.into());
+        let cluster = |s: &str| AbbrevSegment::Cluster(s.into());
+
+        // Unseparated TPS glyphs, plus leftover §31 leading Space and `ㆳ` → `ㆪ`.
         assert_eq!(
             abbrev_query("ㄙㄒ", InputMode::Tps),
+            Some(AbbrevQuery::unhyphenated("tps-abbrev:ㄙㄒ"))
+        );
+        assert_eq!(
+            abbrev_query(" ㄙㄒ", InputMode::Tps),
             Some(AbbrevQuery::unhyphenated("tps-abbrev:ㄙㄒ"))
         );
         assert_eq!(
             abbrev_query("ㄤㆤㄚ", InputMode::Tps),
             Some(AbbrevQuery::unhyphenated("tps-abbrev:ㄤㆤㄚ"))
         );
-        for raw in ["ㄙㄒˊ", "ㄙ ㄒ", "ㄙ-ㄒ", "--ㄙㄒ", "ㄙ", "ㄙs"] {
+        assert_eq!(
+            abbrev_query("ㄧㄧㆳ", InputMode::Tps),
+            Some(AbbrevQuery::unhyphenated("tps-abbrev:ㄧㄧㆪ"))
+        );
+
+        // Space, hyphen, and mixed separators with Unit / Cluster segments.
+        let g_i_p = Some(AbbrevQuery {
+            fst_key: "tps-abbrev:ㄍㄧㄅ".into(),
+            leading: AbbrevLeadingBoundary::Absent,
+            segments: Some(AbbrevSegments {
+                parts: vec![unit("ㄍ"), unit("ㄧ"), unit("ㄅ")],
+                khinsiann_after: vec![false, false],
+            }),
+        });
+        assert_eq!(abbrev_query("ㄍ ㄧ ㄅ", InputMode::Tps), g_i_p);
+        assert_eq!(abbrev_query("ㄍ-ㄧ-ㄅ", InputMode::Tps), g_i_p);
+        assert_eq!(abbrev_query(" ㄍ ㄧ ㄅ", InputMode::Tps), g_i_p);
+
+        assert_eq!(
+            abbrev_query("ㄍ--ㄎ ㄌ", InputMode::Tps),
+            Some(AbbrevQuery {
+                fst_key: "tps-abbrev:ㄍㄎㄌ".into(),
+                leading: AbbrevLeadingBoundary::Absent,
+                segments: Some(AbbrevSegments {
+                    parts: vec![unit("ㄍ"), unit("ㄎ"), unit("ㄌ")],
+                    khinsiann_after: vec![true, false],
+                }),
+            })
+        );
+        assert_eq!(
+            abbrev_query("ㄍ---ㄎ-ㄌ", InputMode::Tps),
+            abbrev_query("ㄍ--ㄎ ㄌ", InputMode::Tps)
+        );
+        assert_eq!(
+            abbrev_query("ㄍ- -ㄎ ㄌ", InputMode::Tps),
+            Some(AbbrevQuery {
+                fst_key: "tps-abbrev:ㄍㄎㄌ".into(),
+                leading: AbbrevLeadingBoundary::Absent,
+                segments: Some(AbbrevSegments {
+                    parts: vec![unit("ㄍ"), unit("ㄎ"), unit("ㄌ")],
+                    khinsiann_after: vec![false, false],
+                }),
+            })
+        );
+        assert_eq!(
+            abbrev_query("ㄫ ㄏㄍ", InputMode::Tps),
+            Some(AbbrevQuery {
+                fst_key: "tps-abbrev:ㄫㄏㄍ".into(),
+                leading: AbbrevLeadingBoundary::Absent,
+                segments: Some(AbbrevSegments {
+                    parts: vec![unit("ㄫ"), cluster("ㄏㄍ")],
+                    khinsiann_after: vec![false],
+                }),
+            })
+        );
+        assert_eq!(
+            abbrev_query("ㄧ ㄧ ㆳ", InputMode::Tps),
+            Some(AbbrevQuery {
+                fst_key: "tps-abbrev:ㄧㄧㆪ".into(),
+                leading: AbbrevLeadingBoundary::Absent,
+                segments: Some(AbbrevSegments {
+                    parts: vec![unit("ㄧ"), unit("ㄧ"), unit("ㆪ")],
+                    khinsiann_after: vec![false, false],
+                }),
+            })
+        );
+
+        // Leading `-`, `--`, `---` before separated and unseparated TPS.
+        assert_eq!(
+            abbrev_query("-ㄉ ㄎ", InputMode::Tps),
+            Some(AbbrevQuery {
+                fst_key: "tps-abbrev:ㄉㄎ".into(),
+                leading: AbbrevLeadingBoundary::Plain,
+                segments: Some(AbbrevSegments {
+                    parts: vec![unit("ㄉ"), unit("ㄎ")],
+                    khinsiann_after: vec![false],
+                }),
+            })
+        );
+        assert_eq!(
+            abbrev_query("--ㄎ ㄌ", InputMode::Tps),
+            Some(AbbrevQuery {
+                fst_key: "tps-abbrev:ㄎㄌ".into(),
+                leading: AbbrevLeadingBoundary::Khinsiann,
+                segments: Some(AbbrevSegments {
+                    parts: vec![unit("ㄎ"), unit("ㄌ")],
+                    khinsiann_after: vec![false],
+                }),
+            })
+        );
+        assert_eq!(
+            abbrev_query("---ㄎ ㄌ", InputMode::Tps),
+            abbrev_query("--ㄎ ㄌ", InputMode::Tps)
+        );
+        assert_eq!(
+            abbrev_query("--ㄙㄒ", InputMode::Tps),
+            Some(AbbrevQuery {
+                fst_key: "tps-abbrev:ㄙㄒ".into(),
+                leading: AbbrevLeadingBoundary::Khinsiann,
+                segments: None,
+            })
+        );
+
+        // Rejects trailing Space / `-`, `" -..."`, `"-- ..."`, valid TPS syllable
+        // chunks (including `eng` and §35 auto-correct-off aliases), tone marks,
+        // single glyphs, non-TPS chars.
+        for raw in [
+            "",
+            " ",
+            "-",
+            "--",
+            "ㄙ",
+            "ㄙ ",
+            "ㄙ-",
+            "ㄙㄒˊ",
+            "ㄙㄒ ",
+            "ㄍ ㄧ ",
+            "ㄍ ㄧ ㄅ ",
+            "ㄍ-ㄧ-",
+            "ㄍ-ㄧ-ㄅ-",
+            " -ㄉ ㄎ",
+            "-- ㄎ ㄌ",
+            "ㄍㄧ ㄅ",
+            "ㄍㄧ-ㄅ",
+            "ㄍ ㄧㆴ",
+            "ㄍ ㄧㄅ",
+            "ㄍㄧㄅ ㄎ",
+            "ㄧㄋ ㄍ",
+            "ㄧㄍ ㄅ",
+            "ㄅㆤㄥ ㄎ",
+            "ㆤㄥ ㄎ",
+            "ㄍ ㄧ\nㄅ",
+            "ㄙs",
+        ] {
             assert_eq!(abbrev_query(raw, InputMode::Tps), None, "{raw:?}");
         }
     }

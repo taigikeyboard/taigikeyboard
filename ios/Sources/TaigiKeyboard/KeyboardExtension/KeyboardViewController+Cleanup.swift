@@ -60,7 +60,7 @@ extension KeyboardViewController {
     func cleanupInputState() {
         if let handler = actionHandler {
             handler.composingManager.reset()
-            handler.clearCompositionAutoSpaceArm()
+            handler.disarmAutoSpace()
             handler.hostText.clear()
             handler.nextWordController.tearDown()
         }

@@ -128,17 +128,62 @@ pub fn custom_tps_reading(roman: &str) -> String {
     without_number_tokens(&custom_search_reading(roman))
 }
 
-/// `reading` minus its number tokens, syllables hyphen-joined. Every TPS
-/// consumer splits on the syllable separators first, so the kept separator
-/// kind does not matter; a reading with no number token comes back unchanged.
+/// `reading` minus its number tokens, preserving original separator runs
+/// (`--`, `-`, spaces, and leading `--`) so downstream boundary checks
+/// (`AbbrevQuery::admits_tl_reading`) see the entry's real khinsiann and
+/// boundary-0 polarity; a reading with no number token comes back unchanged.
 fn without_number_tokens(reading: &str) -> String {
     if !tl_syllable_tokens(reading).any(is_number_token) {
         return reading.to_owned();
     }
-    tl_syllable_tokens(reading)
-        .filter(|token| !is_number_token(token))
-        .collect::<Vec<_>>()
-        .join("-")
+    let mut out = String::with_capacity(reading.len());
+    let mut kept_any = false;
+    let mut pending_khinsiann = false;
+    let mut pos = 0usize;
+    let bytes = reading.as_bytes();
+    while pos < bytes.len() {
+        let sep_start = pos;
+        while pos < bytes.len() {
+            let ch = reading[pos..].chars().next().unwrap();
+            if !crate::tps::TL_SYLLABLE_SEPARATORS.contains(&ch) {
+                break;
+            }
+            pos += ch.len_utf8();
+        }
+        let sep = &reading[sep_start..pos];
+        let tok_start = pos;
+        while pos < bytes.len() {
+            let ch = reading[pos..].chars().next().unwrap();
+            if crate::tps::TL_SYLLABLE_SEPARATORS.contains(&ch) {
+                break;
+            }
+            pos += ch.len_utf8();
+        }
+        let token = &reading[tok_start..pos];
+        if token.is_empty() {
+            break;
+        }
+        if is_number_token(token) {
+            pending_khinsiann |= sep.contains("--");
+            continue;
+        }
+        let has_khinsiann = pending_khinsiann || sep.contains("--");
+        pending_khinsiann = false;
+        if kept_any {
+            if has_khinsiann && !sep.contains("--") {
+                out.push_str("--");
+            } else {
+                out.push_str(if sep.is_empty() { "-" } else { sep });
+            }
+        } else if sep_start == 0 {
+            out.push_str(sep);
+        } else if has_khinsiann {
+            out.push_str("--");
+        }
+        out.push_str(token);
+        kept_any = true;
+    }
+    out
 }
 
 /// A stored custom-dictionary roman as the Custom Dictionary list shows it
@@ -413,6 +458,25 @@ mod tests {
             let stored = derive_custom_search_keys(saved);
             assert!(stored.iter().all(|k| k.family != "tps"), "{saved}");
         }
+    }
+
+    #[test]
+    fn custom_tps_reading_preserves_separators_when_dropping_number_tokens() {
+        assert_eq!(custom_tps_reading("kì--khí-lâi 2"), "kì--khí-lâi");
+        assert_eq!(custom_tps_reading("kì--2-khí"), "kì--khí");
+        assert_eq!(custom_tps_reading("tán--1-ē"), "tán--ē");
+        assert_eq!(custom_tps_reading("--kài-hó 2"), "--kài-hó");
+        assert_eq!(custom_tps_reading("--2-khí-lâi"), "--khí-lâi");
+        assert_eq!(custom_tps_reading("--2 3-khí-lâi"), "--khí-lâi");
+        assert_eq!(custom_tps_reading("tâi 101 pak"), "tâi pak");
+        assert_eq!(custom_tps_reading("tâi--101--pak"), "tâi--pak");
+        assert_eq!(custom_tps_reading("2 tâi-gí"), "tâi-gí");
+        assert_eq!(custom_tps_reading("2 --tńg-khì"), "--tńg-khì");
+        assert_eq!(custom_tps_reading("101"), "");
+        assert_eq!(
+            custom_tl_literal_tps_reading("têng--khí 2").as_deref(),
+            Some("têng--khí")
+        );
     }
 
     // trace: roman="tsiah" (TL). canonical TL = "tsiah"; poj = "chiah".

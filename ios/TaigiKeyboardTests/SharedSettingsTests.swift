@@ -122,13 +122,8 @@ final class SharedSettingsTests: XCTestCase {
     }
 
     func test_setKeyboardLayoutType_nonTps_whenInputModeNotTps_stillOverwritesFromBackup() {
-        // Deliberate asymmetry preserved from HEAD~1: the layout-side exit
-        // restores `inputMode` from backup UNCONDITIONALLY, even when the
-        // live `inputMode` was already non-TPS (stale state from an
-        // out-of-band write). This mirrors the pre-refactor cascade where
-        // the old `keyboardLayoutType` setter wrote `inputMode = inputModeBeforeTps`
-        // without an `if inputMode == .tps` guard. See doc on
-        // `setKeyboardLayoutType(_:)`.
+        // Stale state from an out-of-band write: leaving the TPS layout goes to the backup mode
+        // even when the live mode was already non-TPS.
         defaults.set(KeyboardLayoutType.tps.rawValue, forKey: "keyboardLayoutType")
         defaults.set(InputMode.poj.rawValue, forKey: "inputModeBeforeTps")
         // inputMode stays at default `.tl`.
@@ -136,7 +131,7 @@ final class SharedSettingsTests: XCTestCase {
         settings.keyboardLayoutType = .moe1
 
         XCTAssertEqual(settings.keyboardLayoutType, .moe1)
-        XCTAssertEqual(settings.inputMode, .poj, "Layout-side exit is unguarded (HEAD~1 parity)")
+        XCTAssertEqual(settings.inputMode, .poj)
     }
 
     // MARK: - lastTaigiInputMode (space-bar flick)
@@ -185,6 +180,7 @@ final class SharedSettingsTests: XCTestCase {
         }
     }
 
+    // INVARIANT_space_flick_opt_in_default_off (docs/architecture/behavioral-invariants.md §65)
     func test_resetToDefaults_forgetsTheLastTaigiMode() {
         settings.inputMode = .poj
         settings.inputMode = .english
@@ -204,12 +200,12 @@ final class SharedSettingsTests: XCTestCase {
                 settings.inputMode = .poj
                 settings.keyboardLayoutType = .tps
             }),
-            ("toolbar TPS keeps the older backup", { settings, _ in
+            ("toolbar TPS from tl after an older poj backup", { settings, _ in
                 settings.inputMode = .poj
                 settings.keyboardLayoutType = .tps // backup = poj
                 settings.keyboardLayoutType = .qwerty // restores poj
                 settings.inputMode = .tl
-                settings.inputMode = .tps // input side: backup stays poj
+                settings.inputMode = .tps // backup = tl
             }),
             ("stale: TPS layout, tl mode, poj backup", { _, defaults in
                 defaults.set(KeyboardLayoutType.tps.rawValue, forKey: "keyboardLayoutType")

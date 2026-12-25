@@ -202,7 +202,10 @@ public class ComposingManager: ComposingStateProvider, ContinuousCandidateFetche
     /// ClearCandidates, ResetCandidateContext, NextWordDecided]`
     /// and exits Continuous; a stale generation or a rejected pick emits
     /// nothing and answers `.ignored`.
-    public func commitContinuous(_ pick: RustEngineBridge.ContinuousPick) -> RustEngineBridge.ContinuousCommitOutcome {
+    public func commitContinuous(
+        _ pick: RustEngineBridge.ContinuousPick,
+        hostCursor: RustEngineBridge.HostCursorContext? = nil,
+    ) -> RustEngineBridge.ContinuousCommitOutcome {
         logger.debug(
             "[COMPOSE] fn=commitContinuous script=\(pick.script) "
                 + "canonicalLen=\(pick.canonicalText.count) "
@@ -213,18 +216,56 @@ public class ComposingManager: ComposingStateProvider, ContinuousCandidateFetche
             settings: settingsProvider.current,
             generation: currentGeneration,
             nextWordContext: nextWordContext?(),
+            hostCursor: hostCursor,
         )
-        applyAsSelfCommit(result.transition)
+        let prepends: Bool = if case let .finalized(_, _, prependsLeadingSpace, _, _) = result.outcome {
+            prependsLeadingSpace
+        } else {
+            false
+        }
+        applyAsSelfCommit(result.transition, prependsLeadingSpace: prepends)
         return result.outcome
     }
 
     /// Resolve one NextWord prediction tap (D1): the engine answers what the
     /// tap writes into the document and counts the usage itself; the
     /// composition is left as it is. `nil` → write nothing.
-    public func commitPrediction(_ pick: RustEngineBridge.PredictionPick) -> RustEngineBridge.PredictionCommit? {
+    public func commitPrediction(
+        _ pick: RustEngineBridge.PredictionPick,
+        hostCursor: RustEngineBridge.HostCursorContext? = nil,
+    ) -> RustEngineBridge.PredictionCommit? {
         logger.debug("[COMPOSE] fn=commitPrediction script=\(pick.script) romanLen=\(pick.roman.count)")
         return RustEngineBridge.composingCommitPrediction(
             pick,
+            settings: settingsProvider.current,
+            generation: currentGeneration,
+            hostCursor: hostCursor,
+        )
+    }
+
+    func resolveIdleKey(
+        text: String,
+        isBareSpace: Bool,
+        isExternalText: Bool,
+        hostCursor: RustEngineBridge.HostCursorContext?,
+    ) -> RustEngineBridge.IdleAutoSpaceResolution {
+        RustEngineBridge.composingResolveIdleKey(
+            text: text,
+            isBareSpace: isBareSpace,
+            isExternalText: isExternalText,
+            settings: settingsProvider.current,
+            generation: currentGeneration,
+            hostCursor: hostCursor,
+        )
+    }
+
+    func disarmAutoSpace() {
+        RustEngineBridge.composingDisarmAutoSpace(generation: currentGeneration)
+    }
+
+    func recordExternalCommit(_ text: String) {
+        RustEngineBridge.composingRecordExternalCommit(
+            text,
             settings: settingsProvider.current,
             generation: currentGeneration,
         )
@@ -267,7 +308,9 @@ public class ComposingManager: ComposingStateProvider, ContinuousCandidateFetche
     /// Returns what the commit did (`.finalized` carries the engine's
     /// auto-space verdict for the Return key).
     @discardableResult
-    public func commitComposition() -> RustEngineBridge.ContinuousCommitOutcome {
+    public func commitComposition(
+        hostCursor: RustEngineBridge.HostCursorContext? = nil,
+    ) -> RustEngineBridge.ContinuousCommitOutcome {
         logger.debug("[COMPOSE] fn=commitComposition")
         // Model B (§10.3 + v3.5.8 Phase 9 Finding 2): finalize the WHOLE
         // current composition. Route through `CommitRaw` — under Continuous
@@ -279,20 +322,38 @@ public class ComposingManager: ComposingStateProvider, ContinuousCandidateFetche
             settings: settingsProvider.current,
             generation: currentGeneration,
             nextWordContext: nextWordContext?(),
+            hostCursor: hostCursor,
         )
-        applyAsSelfCommit(result.transition)
+        let prepends: Bool = if case let .finalized(_, _, prependsLeadingSpace, _, _) = result.outcome {
+            prependsLeadingSpace
+        } else {
+            false
+        }
+        applyAsSelfCommit(result.transition, prependsLeadingSpace: prepends)
         return result.outcome
     }
 
-    public func commitPreeditThenInsertExternal(_ text: String) {
+    @discardableResult
+    public func commitPreeditThenInsertExternal(
+        _ text: String,
+        hostCursor: RustEngineBridge.HostCursorContext? = nil,
+    ) -> RustEngineBridge.ContinuousCommitOutcome {
         logger.debug("[COMPOSE] fn=commitPreeditThenInsertExternal len=\(text.count)")
         let settings = settingsProvider.current
-        applyAsSelfCommit(RustEngineBridge.composingCommitPreeditThenInsertExternal(
+        let result = RustEngineBridge.composingCommitPreeditThenInsertExternal(
             text,
             settings: settings,
             generation: currentGeneration,
             nextWordContext: nextWordContext?(),
-        ))
+            hostCursor: hostCursor,
+        )
+        let prepends: Bool = if case let .finalized(_, _, prependsLeadingSpace, _, _) = result.outcome {
+            prependsLeadingSpace
+        } else {
+            false
+        }
+        applyAsSelfCommit(result.transition, prependsLeadingSpace: prepends)
+        return result.outcome
     }
 
     // Clears the composition without committing it.
@@ -307,8 +368,11 @@ public class ComposingManager: ComposingStateProvider, ContinuousCandidateFetche
     // MARK: - Apply Transition (three-phase, see boundary doc §2.4)
 
     // `apply` as one of the IME's own writes (`performAsSelfCommit`).
-    private func applyAsSelfCommit(_ transition: RustEngineBridge.ComposingTransition) {
-        performAsSelfCommit { apply(transition) }
+    private func applyAsSelfCommit(
+        _ transition: RustEngineBridge.ComposingTransition,
+        prependsLeadingSpace: Bool = false,
+    ) {
+        performAsSelfCommit { apply(transition, prependsLeadingSpace: prependsLeadingSpace) }
     }
 
     /// Runs `body` with `selfCommitInProgress` set, which keeps the IME's own
@@ -321,7 +385,10 @@ public class ComposingManager: ComposingStateProvider, ContinuousCandidateFetche
         body()
     }
 
-    private func apply(_ transition: RustEngineBridge.ComposingTransition) {
+    private func apply(
+        _ transition: RustEngineBridge.ComposingTransition,
+        prependsLeadingSpace: Bool = false,
+    ) {
         // Phase 1 — mutate observable mirror (guarded-inequality writes keep
         // idle→idle silent and avoid redundant SwiftUI invalidation).
         if isComposing != transition.isComposing {
@@ -336,7 +403,11 @@ public class ComposingManager: ComposingStateProvider, ContinuousCandidateFetche
 
         // Phase 2 — execute platform effects in proto-list order.
         for effect in transition.effects {
-            delegate?.execute(effect)
+            if prependsLeadingSpace, case let .commitTextReplacingPreedit(text) = effect {
+                delegate?.execute(.commitTextReplacingPreedit(" " + text))
+            } else {
+                delegate?.execute(effect)
+            }
         }
 
         // Phase 3 — notify composing-context sink once state is settled.
