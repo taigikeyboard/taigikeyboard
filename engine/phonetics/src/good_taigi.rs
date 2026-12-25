@@ -25,6 +25,9 @@ fn hold_ms(key: i32) -> i32 {
 /// change just after, as for `hold_ms`.
 const NG_PAUSE_CENTER_MS: i32 = 185;
 const NG_PAUSE_FLICKED_MS: i32 = 120;
+/// How long a flicked `ng` rests at its landing before a second touch there adds `h`, in milliseconds,
+/// the pace of the GoodTaigi web version. For `m` it is `NG_PAUSE_FLICKED_MS`.
+const NG_REST_MS: i32 = 155;
 
 const QUICK: [&str; 18] = [
     "斷候選",
@@ -879,6 +882,37 @@ fn split_candidate(s: &Stroke, out: &mut Output) {
     }
 }
 
+/// Whether `t` is a nasal initial flicked without a rest at its landing: the next touch there starts a
+/// vowel (`ng`, then `e` right below), rather than adding a final. A rest makes `m` and `ng` syllables
+/// of their own, `nn` never is one.
+fn is_quick_nasal(s: &Stroke, t: &str) -> bool {
+    let rest_ms = match t {
+        _ if tails(s, &s.previous).is_some() => return false,
+        "m" => NG_PAUSE_FLICKED_MS,
+        "ng" => NG_REST_MS,
+        "nn" => return true,
+        _ => return false,
+    };
+    let path = s.path.as_chunks::<3>().0;
+    let Some(&[x, y, _]) = path.last() else {
+        return true;
+    };
+    // The longest rest at the landing, so that a roll of the finger as it lifts does not end it.
+    let mut rested_from: Option<&[i32; 3]> = None;
+    !path
+        .iter()
+        .filter(|p| p[0].abs_diff(x).max(p[1].abs_diff(y)) <= 40)
+        .any(|p| match rested_from {
+            Some(from) if p[0].abs_diff(from[0]).max(p[1].abs_diff(from[1])) <= 13 => {
+                p[2] - from[2] >= rest_ms
+            }
+            _ => {
+                rested_from = Some(p);
+                false
+            }
+        })
+}
+
 fn held_center(s: &Stroke) -> bool {
     s.path
         .as_chunks::<3>()
@@ -1200,7 +1234,7 @@ fn decode(s: &Stroke) -> Output {
             "@quick".into()
         } else if (s.key == 5 || s.key == 0) && tap && !out.replace {
             "@double".into()
-        } else if tails(s, &t).is_some() {
+        } else if tails(s, &t).is_some() && !is_quick_nasal(s, &t) {
             if !tap && s.previous.is_empty() && matches!(s.key, 7 | 8 | 11..=13) {
                 format!("@swipe:{t}")
             } else {
@@ -1510,6 +1544,27 @@ mod tests {
             previous: previous.into(),
             ..Default::default()
         })
+    }
+    #[test]
+    fn a_nasal_initial_takes_a_second_touch_only_after_a_rest() {
+        let endpoint = |key, rest: i32| {
+            flick(key, &[0, 0, 0, 0, 50, 40, 0, 95, 80, 0, 96, 80 + rest], "").endpoint
+        };
+        // p, t and k flicked down: m, nn and ng, over the keys ts, a and e.
+        for (key, quick, rested) in [(1, 100, 130), (3, 140, 170)] {
+            assert_eq!(endpoint(key, quick), "");
+            assert_ne!(endpoint(key, rested), "");
+        }
+        assert_eq!(endpoint(2, 400), "");
+        // A roll of the finger as it lifts keeps the rest; a rest before the flick is none.
+        let rolled = [0, 0, 0, 0, 50, 40, 0, 95, 80, 0, 95, 380, 0, 110, 390];
+        assert_eq!(flick(1, &rolled, "").endpoint, "m");
+        assert_eq!(flick(1, &[0, 0, 0, 0, 0, 170, 0, 95, 250], "").endpoint, "");
+        // An `h` typed by its own tap is no syllable the flick goes on from.
+        assert_eq!(flick(3, &[0, 0, 0, 0, 95, 80], "@h").endpoint, "");
+        // A vowel keeps its second touch, and so does a nasal final.
+        assert_eq!(flick(7, &[0, 0, 0, 0, 0, 40], "").endpoint, "a");
+        assert_eq!(flick(7, &[0, 0, 0, 0, 90, 90], "a").endpoint, "ann");
     }
     #[test]
     fn a_turn_toward_a_direction_without_a_final_adds_nothing() {
