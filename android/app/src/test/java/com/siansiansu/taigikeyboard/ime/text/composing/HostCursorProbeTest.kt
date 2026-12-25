@@ -72,7 +72,7 @@ class HostCursorProbeTest {
     @Test
     fun probe_returnsUnavailableOnSelectionNullContextOrDriftedPreedit() {
         assertEquals(
-            HostCursorContext.UNAVAILABLE,
+            HostCursorContext.SELECTION,
             probeHostCursorContext(fakeIc(before = "guá ", selected = "x").first, "", caretMatchesArm = true),
         )
         assertEquals(

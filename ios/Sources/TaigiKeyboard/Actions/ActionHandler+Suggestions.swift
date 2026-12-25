@@ -184,19 +184,6 @@ extension ActionHandler {
         )
     }
 
-    /// Whether a typed joiner takes the place of the auto space before it. Not
-    /// in English, where the dot is plain punctuation, and not under the Space
-    /// separator, where candidates render `hōo ·guá` with that very space
-    /// (`AppConfig::rendered_syllable_joiner`).
-    // CROSS-PLATFORM INVARIANT — mirrors android/.../candidates/CandidateClickHandler.kt
-    // `joinerReplacesAutoSpace`. Drift causes silent divergence.
-    static func joinerReplacesAutoSpace(
-        isEnglishMode: Bool,
-        syllableSeparator: SyllableSeparator,
-    ) -> Bool {
-        !isEnglishMode && syllableSeparator != .space
-    }
-
     /// True when `charAfter` is horizontal whitespace (including `\u{00A0}` NBSP
     /// and `\u{3000}` ideographic space) or attaching punctuation (D10 best-effort
     /// 1-char look-ahead). Mirrors `engine/composing/src/auto_space.rs::char_after_suppresses_trailing`

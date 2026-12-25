@@ -133,12 +133,16 @@ public class ActionHandler: StandardKeyboardActionHandler {
     /// the picked text (`INVARIANT_composing_external_insert_commits_preedit_atomically`).
     func insertExternalText(_ text: String) {
         performInputEvent {
-            composingManager.commitPreeditThenInsertExternal(text)
-            didUpdateEngineAutoSpaceInEvent = true
-            engineSpaceArmed = false
-            engineRomanSpaceArmed = false
-            engineBareHanjiArmed = false
-            hostText.clearArmedCaretAnchor()
+            let hostCursor = composingManager.isComposing
+                ? hostText.cursorContext(caretMatchesArm: compositionCaretMatchesArm)
+                : nil
+            let outcome = composingManager.commitPreeditThenInsertExternal(text, hostCursor: hostCursor)
+            requestSwallowPrecedingSpaceIfNeeded(for: outcome)
+            if case let .finalized(_, _, _, _, nextArm) = outcome {
+                applyEngineArm(nextArm, fromMarkedCommit: true)
+            } else {
+                applyEngineArm(.autoSpaceArmNone, fromMarkedCommit: false)
+            }
         }
     }
 

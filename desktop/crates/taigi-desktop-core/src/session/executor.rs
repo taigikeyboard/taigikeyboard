@@ -274,6 +274,13 @@ impl ComposingEffectExecutor for KeySurface<'_> {
                 char_after: after.clone(),
                 can_delete_surrounding,
             },
+            SurroundingCursor::Selection => HostCursorContext {
+                availability: HostContextAvailability::HostContextSelection as i32,
+                caret_matches_arm: false,
+                char_before: String::new(),
+                char_after: String::new(),
+                can_delete_surrounding,
+            },
             SurroundingCursor::Unavailable => HostCursorContext {
                 availability: HostContextAvailability::HostContextUnavailable as i32,
                 caret_matches_arm,
@@ -555,7 +562,7 @@ mod tests {
         );
         assert_eq!(
             SurroundingCursor::from_surrounding("ab", 2, 1),
-            SurroundingCursor::Unavailable
+            SurroundingCursor::Selection
         );
         assert_eq!(
             SurroundingCursor::from_surrounding("ab", 3, 3),

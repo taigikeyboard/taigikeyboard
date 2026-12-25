@@ -1455,6 +1455,143 @@ final class AutoSpaceControllerTests: XCTestCase {
         XCTAssertEqual(session.client.documentTextForReads, "tsia̍h--ah ")
     }
 
+    func testSymbolPickerPickAndFallthroughSwap_deferPastPlaceholderClear() throws {
+        // 1. Picking an attaching symbol (`,`) from the symbol picker clears the
+        // placeholder outside `replay`, so the swap must defer past that clear.
+        var queuedPick: [@MainActor () -> Void] = []
+        let pickPresenter = RecordingCandidatePresenter()
+        let pickSession = try composedSession()
+        pickSession.client.documentTextForReads = ""
+        pickSession.client.selectedRangeToReturn = NSRange(location: 0, length: 0)
+        for index in 0 ... 30 {
+            pickSession.client.caretRects[index] = CGRect(x: 120, y: 400, width: 1, height: 18)
+        }
+        pickSession.controller.symbolPickerPresenter = pickPresenter
+        pickSession.controller.scheduleAfterClearMarkedText = { queuedPick.append($0) }
+        try pickSession.walkToFirstTwoScriptCell()
+        _ = try pickSession.controller.handle(TestFixtures.keyDownEvent(characters: "\r"), client: pickSession.client)
+        let beforeOpen = try XCTUnwrap(pickSession.client.documentTextForReads)
+        pickSession.controller.openSymbolPicker(client: pickSession.client)
+        XCTAssertTrue(pickSession.controller.isSymbolPickerPlaceholderMarked)
+        let commaIndex = try XCTUnwrap(pickSession.controller.symbolPickerCells.firstIndex(of: "，"))
+        for _ in 0 ..< commaIndex {
+            _ = try pickSession.controller.handle(
+                TestFixtures.arrowKeyDownEvent(.rightArrow),
+                client: pickSession.client,
+            )
+        }
+        pickSession.client.clearWrites()
+
+        _ = try pickSession.controller.handle(TestFixtures.keyDownEvent(characters: "\r"), client: pickSession.client)
+
+        XCTAssertEqual(queuedPick.count, 1, "symbol-picker swap must defer past placeholder clear")
+        XCTAssertTrue(
+            pickSession.client.insertedTexts.isEmpty,
+            "replacement must not execute synchronously before deferred flush",
+        )
+        XCTAssertEqual(pickSession.client.documentTextForReads, beforeOpen)
+        queuedPick.forEach { $0() }
+        XCTAssertEqual(pickSession.client.documentTextForReads, String(beforeOpen.dropLast()) + "，")
+
+        // 2. Typing an attaching punctuation key directly while the picker is open
+        // dismisses the placeholder and falls through — its swap must also defer.
+        var queuedFallthrough: [@MainActor () -> Void] = []
+        let fallPresenter = RecordingCandidatePresenter()
+        let fallSession = try composedSession()
+        fallSession.client.documentTextForReads = ""
+        fallSession.client.selectedRangeToReturn = NSRange(location: 0, length: 0)
+        for index in 0 ... 30 {
+            fallSession.client.caretRects[index] = CGRect(x: 120, y: 400, width: 1, height: 18)
+        }
+        fallSession.controller.symbolPickerPresenter = fallPresenter
+        fallSession.controller.scheduleAfterClearMarkedText = { queuedFallthrough.append($0) }
+        try fallSession.walkToFirstTwoScriptCell()
+        _ = try fallSession.controller.handle(TestFixtures.keyDownEvent(characters: "\r"), client: fallSession.client)
+        let fallBeforeOpen = try XCTUnwrap(fallSession.client.documentTextForReads)
+        XCTAssertTrue(fallBeforeOpen.hasSuffix(" "))
+        fallSession.controller.openSymbolPicker(client: fallSession.client)
+        XCTAssertTrue(fallSession.controller.isSymbolPickerPlaceholderMarked)
+        fallSession.client.clearWrites()
+
+        let handled = try fallSession.controller.handle(
+            TestFixtures.keyDownEvent(characters: ","),
+            client: fallSession.client,
+        )
+
+        XCTAssertTrue(handled)
+        XCTAssertEqual(queuedFallthrough.count, 1, "fallthrough swap must defer past placeholder clear")
+        XCTAssertTrue(
+            fallSession.client.insertedTexts.isEmpty,
+            "fallthrough replacement must not execute synchronously before deferred flush",
+        )
+        queuedFallthrough.forEach { $0() }
+        XCTAssertEqual(fallSession.client.documentTextForReads, String(fallBeforeOpen.dropLast()) + ", ")
+    }
+
+    func testSymbolPickerLaggedAvailableText_preservesTrailingSpaceForHalfWidthMark() throws {
+        var queued: [@MainActor () -> Void] = []
+        let presenter = RecordingCandidatePresenter()
+        let session = try composedSession()
+        session.client.documentTextForReads = ""
+        session.client.selectedRangeToReturn = NSRange(location: 0, length: 0)
+        for index in 0 ... 30 {
+            session.client.caretRects[index] = CGRect(x: 120, y: 400, width: 1, height: 18)
+        }
+        session.controller.symbolPickerPresenter = presenter
+        session.controller.scheduleAfterClearMarkedText = { queued.append($0) }
+        try session.walkToFirstTwoScriptCell()
+        _ = try session.controller.handle(TestFixtures.keyDownEvent(characters: "\r"), client: session.client)
+        let beforeOpen = try XCTUnwrap(session.client.documentTextForReads)
+        XCTAssertTrue(beforeOpen.hasSuffix(" "))
+        session.controller.openSymbolPicker(client: session.client)
+        XCTAssertTrue(session.controller.isSymbolPickerPlaceholderMarked)
+        // Simulate Chromium `_availableText` still holding the `" "` placeholder
+        // even after `dismissSymbolPicker()` clears the marked region.
+        session.client.availableTextLagOverride = beforeOpen + " "
+        session.client.clearWrites()
+
+        let handled = try session.controller.handle(
+            TestFixtures.keyDownEvent(characters: ","),
+            client: session.client,
+        )
+
+        XCTAssertTrue(handled)
+        XCTAssertEqual(queued.count, 1)
+        queued.forEach { $0() }
+        let expected = String(beforeOpen.dropLast()) + ", "
+        XCTAssertEqual(session.client.documentTextForReads, expected)
+        XCTAssertEqual(session.controller.armedAutoSpaceCaret, (expected as NSString).length)
+    }
+
+    func testOpenSymbolPicker_flushesPendingDeferredSwallowCommit() throws {
+        var queued: [@MainActor () -> Void] = []
+        let presenter = RecordingCandidatePresenter()
+        let session = try composedSession()
+        session.client.documentTextForReads = ""
+        session.client.selectedRangeToReturn = NSRange(location: 0, length: 0)
+        for index in 0 ... 30 {
+            session.client.caretRects[index] = CGRect(x: 120, y: 400, width: 1, height: 18)
+        }
+        session.controller.symbolPickerPresenter = presenter
+        session.controller.scheduleAfterClearMarkedText = { queued.append($0) }
+        try session.walkToFirstTwoScriptCell()
+        _ = try session.controller.handle(TestFixtures.keyDownEvent(characters: "\r"), client: session.client)
+        let beforeComma = try XCTUnwrap(session.client.documentTextForReads)
+        XCTAssertTrue(beforeComma.hasSuffix(" "))
+        session.controller.openSymbolPicker(client: session.client)
+        _ = try session.controller.handle(TestFixtures.keyDownEvent(characters: ","), client: session.client)
+        XCTAssertEqual(queued.count, 1, "comma swap should still be pending")
+        XCTAssertEqual(session.client.documentTextForReads, beforeComma)
+
+        // Opening the picker again without draining `queued` must flush the pending swap first.
+        session.controller.openSymbolPicker(client: session.client)
+        let expected = String(beforeComma.dropLast()) + ", "
+        XCTAssertTrue(session.controller.isSymbolPickerOpen)
+        XCTAssertEqual(session.client.documentTextForReads, expected + " ")
+        session.controller.dismissSymbolPicker()
+        XCTAssertEqual(session.client.documentTextForReads, expected)
+    }
+
     func testProbeHostCursor_walksCombiningMarksAndVariationSelectors_andRefusesSpacePlusMark() throws {
         let client = RecordingTextInputClient()
         let samples: [(text: String, expected: String)] = [

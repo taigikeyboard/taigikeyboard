@@ -16,7 +16,6 @@ import com.siansiansu.taigikeyboard.ime.core.logging.TraceContext
 import com.siansiansu.taigikeyboard.ime.core.logging.TraceId
 import com.siansiansu.taigikeyboard.ime.core.logging.debug
 import com.siansiansu.taigikeyboard.ime.dictionary.TaigiWord
-import com.siansiansu.taigikeyboard.ime.settings.SyllableSeparator
 import com.siansiansu.taigikeyboard.ime.text.composing.charAfterSuppressesTrailingSpace
 import com.siansiansu.taigikeyboard.ime.text.composing.firstCluster
 import com.siansiansu.taigikeyboard.ime.text.composing.lastCluster
@@ -127,7 +126,7 @@ class CandidateClickHandler(
                     ) {
                         val cursor =
                             if (hasSelection) {
-                                HostCursorContext.UNAVAILABLE
+                                HostCursorContext.SELECTION
                             } else {
                                 HostCursorContext.available(
                                     caretMatchesArm = false,
@@ -429,17 +428,3 @@ internal fun spacesCandidateCommits(
     isAutoSpaceEnabled: Boolean,
     isOutputBothScripts: Boolean,
 ): Boolean = isAutoSpaceEnabled || isOutputBothScripts
-
-// CROSS-PLATFORM INVARIANT — mirrors ios/Sources/TaigiKeyboard/Actions/ActionHandler+Suggestions.swift
-// `joinerReplacesAutoSpace`. Drift causes silent divergence.
-
-/**
- * Whether a typed joiner takes the place of the auto space before it. Not in
- * English, where the dot is plain punctuation, and not under the Space
- * separator, where candidates render `hōo ·guá` with that very space
- * (`AppConfig::rendered_syllable_joiner`).
- */
-internal fun joinerReplacesAutoSpace(
-    isEnglishMode: Boolean,
-    syllableSeparator: SyllableSeparator,
-): Boolean = !isEnglishMode && syllableSeparator != SyllableSeparator.SPACE

@@ -118,6 +118,7 @@ public nonisolated enum Taigi_DesktopShell_HostContextAvailability: SwiftProtobu
   case hostContextUnspecified // = 0
   case hostContextAvailable // = 1
   case hostContextUnavailable // = 2
+  case hostContextSelection // = 3
   case UNRECOGNIZED(Int)
 
   public init() {
@@ -129,6 +130,7 @@ public nonisolated enum Taigi_DesktopShell_HostContextAvailability: SwiftProtobu
     case 0: self = .hostContextUnspecified
     case 1: self = .hostContextAvailable
     case 2: self = .hostContextUnavailable
+    case 3: self = .hostContextSelection
     default: self = .UNRECOGNIZED(rawValue)
     }
   }
@@ -138,6 +140,7 @@ public nonisolated enum Taigi_DesktopShell_HostContextAvailability: SwiftProtobu
     case .hostContextUnspecified: return 0
     case .hostContextAvailable: return 1
     case .hostContextUnavailable: return 2
+    case .hostContextSelection: return 3
     case .UNRECOGNIZED(let i): return i
     }
   }
@@ -147,6 +150,7 @@ public nonisolated enum Taigi_DesktopShell_HostContextAvailability: SwiftProtobu
     .hostContextUnspecified,
     .hostContextAvailable,
     .hostContextUnavailable,
+    .hostContextSelection,
   ]
 
 }
@@ -3398,7 +3402,7 @@ nonisolated extension Taigi_DesktopShell_SettingKind: SwiftProtobuf._ProtoNamePr
 }
 
 nonisolated extension Taigi_DesktopShell_HostContextAvailability: SwiftProtobuf._ProtoNameProviding {
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0HOST_CONTEXT_UNSPECIFIED\0\u{1}HOST_CONTEXT_AVAILABLE\0\u{1}HOST_CONTEXT_UNAVAILABLE\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0HOST_CONTEXT_UNSPECIFIED\0\u{1}HOST_CONTEXT_AVAILABLE\0\u{1}HOST_CONTEXT_UNAVAILABLE\0\u{1}HOST_CONTEXT_SELECTION\0")
 }
 
 nonisolated extension Taigi_DesktopShell_CandidateNavigation: SwiftProtobuf._ProtoNameProviding {

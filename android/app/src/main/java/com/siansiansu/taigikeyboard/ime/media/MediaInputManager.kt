@@ -9,6 +9,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.*
 import com.siansiansu.taigikeyboard.R
+import com.siansiansu.taigikeyboard.engine.ContinuousCommitOutcome
 import com.siansiansu.taigikeyboard.ime.core.InputView
 import com.siansiansu.taigikeyboard.ime.core.TaigiKeyboard
 import com.siansiansu.taigikeyboard.ime.core.logging.TraceContext
@@ -158,8 +159,11 @@ class MediaInputManager(
         val emoji = emojiKeyData.getCodePointsAsString()
         val composingManager = taigikeyboard.textInputManager.getComposingManager()
         if (composingManager != null) {
-            composingManager.commitPreeditThenInsertExternal(emoji, ic)
+            val outcome = composingManager.commitPreeditThenInsertExternal(emoji, ic)
             taigikeyboard.clearSpaceMarks()
+            if (outcome is ContinuousCommitOutcome.Finalized) {
+                taigikeyboard.applyEngineArm(outcome.nextArm)
+            }
         } else {
             ic.commitText(emoji, 1)
             taigikeyboard.clearSpaceMarks()

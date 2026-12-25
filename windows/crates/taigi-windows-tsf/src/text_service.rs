@@ -47,9 +47,9 @@ use windows::Win32::UI::TextServices::{
     ITfContext, ITfDisplayAttributeInfo, ITfDisplayAttributeProvider,
     ITfDisplayAttributeProvider_Impl, ITfDocumentMgr, ITfKeyEventSink, ITfKeyEventSink_Impl,
     ITfKeystrokeMgr, ITfLangBarItem, ITfLangBarItemButton, ITfLangBarItemMgr, ITfLangBarItemSink,
-    ITfSource, ITfTextInputProcessorEx, ITfTextInputProcessorEx_Impl, ITfTextInputProcessor_Impl,
-    ITfThreadFocusSink, ITfThreadFocusSink_Impl, ITfThreadMgr, ITfThreadMgrEventSink,
-    ITfThreadMgrEventSink_Impl, TF_INVALID_COOKIE, TF_LBI_ICON, TF_LBI_TEXT,
+    ITfRange, ITfSource, ITfTextInputProcessorEx, ITfTextInputProcessorEx_Impl,
+    ITfTextInputProcessor_Impl, ITfThreadFocusSink, ITfThreadFocusSink_Impl, ITfThreadMgr,
+    ITfThreadMgrEventSink, ITfThreadMgrEventSink_Impl, TF_INVALID_COOKIE, TF_LBI_ICON, TF_LBI_TEXT,
 };
 use windows_core::{implement, IUnknownImpl};
 
@@ -97,6 +97,12 @@ pub(crate) struct ServiceState {
     /// Tokens whose engine ownership could not be released in a callback
     /// (the engine was busy); released under the next key's lock.
     pub(crate) deferred_releases: Vec<ContextToken>,
+    /// Auto-space disarm deferred from a focus callback when the engine lock
+    /// was busy; drained on the next key in `run_deferred_engine_work`.
+    pub(crate) is_auto_space_disarm_pending: bool,
+    /// `ITfRange` anchors cleared during focus callbacks so COM `Release`
+    /// never runs inside `RefCell` borrows or `_NotifyCallbacks`.
+    pub(crate) deferred_dropped_ranges: Vec<ITfRange>,
     /// The candidate window (one per service — its thread pumps it) and the
     /// mode flash, behind `Rc` so the key path borrows them, not the state.
     /// Where the mode flash goes: the screen point of the last caret the
@@ -188,6 +194,40 @@ impl Default for TextService {
 }
 
 impl TextService_Impl {
+    /// Moves all shell auto-space `ITfRange` anchors into
+    /// `deferred_dropped_ranges` (zero COM calls inside borrows or
+    /// `_NotifyCallbacks`) and disarms the engine immediately when the
+    /// coordinator lock is free, or defers to `run_deferred_engine_work`.
+    fn disarm_all_auto_space_arms(&self) {
+        let owned_tokens = {
+            let mut state = self.state.borrow_mut();
+            let mut dropped = Vec::new();
+            let mut owned_tokens = Vec::new();
+            for entry in state.contexts.entries_mut() {
+                owned_tokens.push(entry.token);
+                if let Some(range) = entry.state.armed_auto_space.take() {
+                    dropped.push(range);
+                }
+                if let Some(range) = entry.state.composing_auto_space.take() {
+                    dropped.push(range);
+                }
+            }
+            state.deferred_dropped_ranges.extend(dropped);
+            state.is_auto_space_disarm_pending = true;
+            owned_tokens
+        };
+        if let Some(mut coordinator) = Runtime::shared().try_coordinator() {
+            if let Some(owner) = coordinator.current_owner() {
+                if owned_tokens.contains(&owner) {
+                    if let Some(manager) = coordinator.manager(owner) {
+                        manager.disarm_auto_space();
+                    }
+                }
+            }
+            self.state.borrow_mut().is_auto_space_disarm_pending = false;
+        }
+    }
+
     fn activate(&self, thread_mgr: &ITfThreadMgr, client_id: u32, flags: u32) -> Result<()> {
         // The AddRef happens here, outside the borrow; only the move is inside.
         let owned_thread_mgr = thread_mgr.clone();
@@ -389,8 +429,10 @@ impl TextService_Impl {
             sink,
             keystroke_mgr,
             mut preserved,
+            deferred_dropped_ranges,
         ) = {
             let mut state = self.state.borrow_mut();
+            state.is_auto_space_disarm_pending = false;
             (
                 state.thread_mgr.take(),
                 state.client_id,
@@ -401,12 +443,14 @@ impl TextService_Impl {
                 state.lang_bar_sink.take(),
                 state.keystroke_mgr.take(),
                 std::mem::take(&mut state.preserved_keys),
+                std::mem::take(&mut state.deferred_dropped_ranges),
             )
         };
         log::info!(
             "tsf.deactivate client_id={client_id} contexts_released={}",
             entries.len()
         );
+        drop(deferred_dropped_ranges);
         drop(entries);
         drop(sink);
         if let Some(keystroke_mgr) = &keystroke_mgr {
@@ -883,6 +927,7 @@ impl ITfThreadMgrEventSink_Impl for TextService_Impl {
                 changed
             };
             if changed {
+                self.disarm_all_auto_space_arms();
                 self.request_ui_hide(None);
                 // No document focused = nowhere to type; any other move
                 // between documents keeps the mini keyboard up.
@@ -902,6 +947,7 @@ impl ITfThreadMgrEventSink_Impl for TextService_Impl {
                 state.focus_generation += 1;
                 state.held_toggle_chord = None;
                 drop(state);
+                self.disarm_all_auto_space_arms();
                 self.request_ui_hide(None);
             }
             Ok(())
@@ -969,6 +1015,7 @@ impl ITfThreadFocusSink_Impl for TextService_Impl {
             state.shift_tap.clear();
             state.held_toggle_chord = None;
             drop(state);
+            self.disarm_all_auto_space_arms();
             self.request_ui_hide(None);
             self.note_panel_focus(false);
             Ok(())
@@ -989,6 +1036,8 @@ impl ITfKeyEventSink_Impl for TextService_Impl {
             drop(state);
             if fforeground.as_bool() {
                 self.request_settings_refresh();
+            } else {
+                self.disarm_all_auto_space_arms();
             }
             self.note_panel_focus(fforeground.as_bool());
             Ok(())

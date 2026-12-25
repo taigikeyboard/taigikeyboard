@@ -484,12 +484,15 @@ impl<'a> CompositionEditor<'a> {
                 else {
                     return unavailable;
                 };
-                if !caret
-                    .IsEmpty(self.ec)
-                    .ok()
-                    .is_some_and(|empty| empty.as_bool())
-                {
-                    return unavailable;
+                match caret.IsEmpty(self.ec) {
+                    Ok(empty) if empty.as_bool() => {}
+                    Ok(_) => {
+                        return HostCursorContext {
+                            availability: HostContextAvailability::HostContextSelection as i32,
+                            ..HostCursorContext::default()
+                        };
+                    }
+                    Err(_) => return unavailable,
                 }
                 let matched = armed_caret.is_some_and(|armed| {
                     armed

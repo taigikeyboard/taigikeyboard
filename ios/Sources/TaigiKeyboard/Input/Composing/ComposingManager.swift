@@ -333,15 +333,27 @@ public class ComposingManager: ComposingStateProvider, ContinuousCandidateFetche
         return result.outcome
     }
 
-    public func commitPreeditThenInsertExternal(_ text: String) {
+    @discardableResult
+    public func commitPreeditThenInsertExternal(
+        _ text: String,
+        hostCursor: RustEngineBridge.HostCursorContext? = nil,
+    ) -> RustEngineBridge.ContinuousCommitOutcome {
         logger.debug("[COMPOSE] fn=commitPreeditThenInsertExternal len=\(text.count)")
         let settings = settingsProvider.current
-        applyAsSelfCommit(RustEngineBridge.composingCommitPreeditThenInsertExternal(
+        let result = RustEngineBridge.composingCommitPreeditThenInsertExternal(
             text,
             settings: settings,
             generation: currentGeneration,
             nextWordContext: nextWordContext?(),
-        ))
+            hostCursor: hostCursor,
+        )
+        let prepends: Bool = if case let .finalized(_, _, prependsLeadingSpace, _, _) = result.outcome {
+            prependsLeadingSpace
+        } else {
+            false
+        }
+        applyAsSelfCommit(result.transition, prependsLeadingSpace: prepends)
+        return result.outcome
     }
 
     // Clears the composition without committing it.

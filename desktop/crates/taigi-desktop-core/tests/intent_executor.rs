@@ -22,7 +22,7 @@ use taigi_desktop_core::keys::{
 use taigi_desktop_core::platform::DesktopPlatform;
 use taigi_desktop_core::settings::{
     keys, CandidateDisplayMode, InputMode, SettingsDocument, SettingsProvider,
-    StaticSettingsProvider,
+    StaticSettingsProvider, SyllableSeparator,
 };
 
 /// One lock, one lexicon install: the engine is one per process.
@@ -563,11 +563,18 @@ fn a_picked_symbol_swaps_only_when_it_attaches() {
     let mut rig = new_rig(true);
     rig.arm_roman_space();
     rig.surface.can_swap = true;
+    insert_symbol("「", &rig.settings, &mut rig.manager, &mut rig.surface);
+    assert_eq!(
+        rig.calls(),
+        ["insert \"「\""],
+        "opening bracket is not attaching: no swap asked"
+    );
+    rig.arm_roman_space();
     insert_symbol("·", &rig.settings, &mut rig.manager, &mut rig.surface);
     assert_eq!(
         rig.calls(),
-        ["insert \"·\""],
-        "not attaching: no swap asked"
+        ["swap \"·\""],
+        "khinsiann dot joins RomanSpace outside SyllableSeparator::Space"
     );
     rig.arm_roman_space();
     insert_symbol("，", &rig.settings, &mut rig.manager, &mut rig.surface);
@@ -579,6 +586,27 @@ fn a_picked_symbol_swaps_only_when_it_attaches() {
     rig.arm_roman_space();
     insert_symbol(",", &rig.settings, &mut rig.manager, &mut rig.surface);
     assert_eq!(rig.calls(), ["swap \", \"", "arm"], "half width keeps it");
+    drop(rig);
+
+    let mut space_rig = configured_rig(true, |settings| {
+        settings.set_choice(
+            &keys::SYLLABLE_SEPARATOR,
+            taigi_desktop_core::settings::SyllableSeparator::Space,
+        );
+    });
+    space_rig.arm_roman_space();
+    space_rig.surface.can_swap = true;
+    insert_symbol(
+        "·",
+        &space_rig.settings,
+        &mut space_rig.manager,
+        &mut space_rig.surface,
+    );
+    assert_eq!(
+        space_rig.calls(),
+        ["insert \"·\""],
+        "Space separator keeps the space before khinsiann dot"
+    );
 }
 
 /// No chord types the other width (USER 2026-10-07): outside TPS, Ctrl on a
@@ -1737,6 +1765,19 @@ fn symbol_may_swap_follows_attaching_punctuation_and_commit_spacing_switches() {
     assert!(!symbol_may_swap("}", &settings));
     assert!(!symbol_may_swap("』", &settings));
 
+    // Idle khinsiann joiner `·` may swap under Hyphen / None, never under Space or TPS.
+    settings.set_choice(&keys::INPUT_MODE, InputMode::Tl);
+    settings.set_bool(&keys::IS_AUTO_SPACE_ENABLED, true);
+    settings.set_choice(&keys::SYLLABLE_SEPARATOR, SyllableSeparator::Hyphen);
+    assert!(symbol_may_swap("·", &settings));
+    settings.set_choice(&keys::SYLLABLE_SEPARATOR, SyllableSeparator::None);
+    assert!(symbol_may_swap("·", &settings));
+    settings.set_choice(&keys::SYLLABLE_SEPARATOR, SyllableSeparator::Space);
+    assert!(!symbol_may_swap("·", &settings));
+    settings.set_choice(&keys::SYLLABLE_SEPARATOR, SyllableSeparator::Hyphen);
+    settings.set_choice(&keys::INPUT_MODE, InputMode::Tps);
+    assert!(!symbol_may_swap("·", &settings));
+
     // Auto-Space off, Annotate in Brackets on: swaps outside Romanization Only.
     settings.set_choice(&keys::INPUT_MODE, InputMode::Tl);
     settings.set_bool(&keys::IS_AUTO_SPACE_ENABLED, false);
@@ -1747,6 +1788,36 @@ fn symbol_may_swap_follows_attaching_punctuation_and_commit_spacing_switches() {
         CandidateDisplayMode::RomanOnly,
     );
     assert!(!symbol_may_swap("，", &settings));
+}
+
+#[test]
+fn composing_key_may_swallow_masks_candidates_when_window_is_disabled() {
+    let mut settings = SettingsDocument::default();
+    settings.set_bool(&keys::IS_AUTO_SPACE_ENABLED, true);
+    settings.set_bool(&keys::IS_CANDIDATE_WINDOW_ENABLED, false);
+    let slot_q = KeyEventSnapshot::text("q", KeyModifiers::NONE);
+    assert!(
+        !composing_key_may_swallow(&slot_q, true, &settings, DesktopPlatform::MacOS),
+        "stale list flag must not trigger client cursor IPC when candidate window is off"
+    );
+    let down = KeyEventSnapshot::navigation(NavigationKey::DownArrow, KeyModifiers::NONE);
+    assert!(
+        composing_key_may_swallow(&down, true, &settings, DesktopPlatform::MacOS),
+        "candidate-requiring navigation commits when candidate window is off"
+    );
+    settings.set_bool(&keys::IS_CANDIDATE_WINDOW_ENABLED, true);
+    assert!(composing_key_may_swallow(
+        &slot_q,
+        true,
+        &settings,
+        DesktopPlatform::MacOS
+    ));
+    assert!(!composing_key_may_swallow(
+        &down,
+        true,
+        &settings,
+        DesktopPlatform::MacOS
+    ));
 }
 
 #[test]

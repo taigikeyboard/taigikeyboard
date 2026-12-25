@@ -404,6 +404,9 @@ enum HostContextAvailability {
   HOST_CONTEXT_UNSPECIFIED = 0;
   HOST_CONTEXT_AVAILABLE   = 1;
   HOST_CONTEXT_UNAVAILABLE = 2;
+  // Host confirmed a non-collapsed selection; never fall back to BareHanji
+  // prepend and never swallow preceding space.
+  HOST_CONTEXT_SELECTION   = 3;
 }
 
 // Platform-supplied 1-character host cursor snapshot around the caret (D9–D10).

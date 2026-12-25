@@ -343,6 +343,10 @@ impl ComposingManager {
             engine::commit_raw
         };
         let committed = commit(&settings, self.stamp(), None)?;
+        // `commit_raw` / `commit_as_shown` may re-arm `RomanSpace` or
+        // `BareHanji` when finalizing; clear again so focus loss / click-away
+        // never leaves a stale engine arm behind.
+        self.disarm_auto_space();
         let teaches_nothing = Self::finalized_teaching_nothing(&committed.commit);
         self.finish_commit(
             committed.transition,

@@ -157,7 +157,7 @@ final class HostTextWriter {
         canDeleteSurrounding: Bool = true,
     ) -> RustEngineBridge.HostCursorContext {
         if hasSelection {
-            return .unavailable
+            return .selection
         }
         let charBefore = before?.last.map(String.init) ?? ""
         let charAfter = after?.first.map(String.init) ?? ""

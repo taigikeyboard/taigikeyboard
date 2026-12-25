@@ -86,9 +86,12 @@ fn is_combining_mark(c: char) -> bool {
 /// still guards destructive space swallows.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub enum SurroundingCursor {
-    /// Surrounding text is unavailable, outdated, out of bounds, or a selection.
+    /// Surrounding text is unavailable, outdated, or out of bounds.
     #[default]
     Unavailable,
+    /// Host confirmed a non-collapsed selection; never fall back to BareHanji
+    /// prepend and never swallow preceding space.
+    Selection,
     /// A collapsed caret with the trailing base+combining cluster before it and
     /// the single scalar after it (BOF/EOF is `""`).
     Available { before: String, after: String },
@@ -108,7 +111,7 @@ impl SurroundingCursor {
     /// characters, as IBus and Fcitx5 both do.
     pub fn from_surrounding(text: &str, cursor: usize, anchor: usize) -> Self {
         if cursor != anchor {
-            return Self::Unavailable;
+            return Self::Selection;
         }
         let chars: Vec<char> = text.chars().collect();
         if cursor > chars.len() {
@@ -128,7 +131,7 @@ impl SurroundingCursor {
 
     /// A write of ours moved the text: the report waits for the client's next.
     pub(crate) fn outdate(&mut self) {
-        if matches!(self, Self::Available { .. }) {
+        if !matches!(self, Self::Unavailable) {
             *self = Self::Unavailable;
         }
     }
@@ -136,7 +139,7 @@ impl SurroundingCursor {
     /// Projects onto the legacy `TextBeforeCaret` mirror.
     pub fn to_text_before_caret(&self) -> TextBeforeCaret {
         match self {
-            Self::Unavailable => TextBeforeCaret::Reported(None),
+            Self::Unavailable | Self::Selection => TextBeforeCaret::Reported(None),
             Self::Available { before, .. } if before == " " => TextBeforeCaret::Reported(Some(' ')),
             Self::Available { before, .. } => {
                 // Only an exact single ASCII space may authorize a swap; a

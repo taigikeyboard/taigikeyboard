@@ -217,29 +217,11 @@ extension ActionHandler {
             return
         }
 
-        // Mobile joiner `·` is not in engine `is_attaching_punctuation`; keep the swap here
-        // and sync the engine with `recordExternalCommit`. Only `RomanSpace` is replaced —
-        // `BracketSpace` (half-width punctuation swap or bracketed pair) keeps its space.
-        if wasEngineRomanSpaceArmedAtEventStart,
-           isCandidateSpacingOn,
-           Self.joinerReplacesAutoSpace(
-               isEnglishMode: false,
-               syllableSeparator: settings.syllableSeparator,
-           ),
-           RustEngineBridge.isJoinerPunctuation(char),
-           (proxy.selectedText ?? "").isEmpty,
-           hostText.matchesArmedCaretAnchor(),
-           proxy.documentContextBeforeInput?.last == " "
+        // Attaching punctuation and the khinsiann `·` joiner when the engine has
+        // an armed space: delegate to `ResolveIdleKey` (op 47).
+        if wasEngineSpaceArmedAtEventStart,
+           RustEngineBridge.isAttachingPunctuation(char) || RustEngineBridge.isJoinerPunctuation(char)
         {
-            hostText.deleteBackward()
-            hostText.insert(char)
-            composingManager.recordExternalCommit(char)
-            applyEngineArm(.autoSpaceArmNone, fromMarkedCommit: false)
-            return
-        }
-
-        // Attaching punctuation when the engine has an armed space: delegate to `ResolveIdleKey` (op 47).
-        if wasEngineSpaceArmedAtEventStart, RustEngineBridge.isAttachingPunctuation(char) {
             let preBefore = proxy.documentContextBeforeInput ?? ""
             let preAfter = proxy.documentContextAfterInput
             let hostCursor = hostText.cursorContext(caretMatchesArm: hostText.matchesArmedCaretAnchor())
