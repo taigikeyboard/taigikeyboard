@@ -969,6 +969,17 @@ pub(crate) fn custom_toneless_key(roman: &str, mode: InputMode) -> Option<String
             phonetics::tps_notone_from_tl(&phonetics::api::custom_tps_reading(roman))
         }
         InputMode::Tps => roman.to_owned(),
+        InputMode::Tl | InputMode::Poj | InputMode::English
+            if phonetics::api::contains_tps(roman) =>
+        {
+            let tl = phonetics::api::custom_search_reading(roman);
+            let latin = if mode == InputMode::Poj {
+                phonetics::api::tl_display_to_poj_display(&tl)
+            } else {
+                tl
+            };
+            latin.replace(' ', "-")
+        }
         InputMode::Tl | InputMode::Poj | InputMode::English => roman.replace(' ', "-"),
     };
     toneless_edge_key_of(&reading, mode)
@@ -1578,6 +1589,44 @@ mod tests {
         assert_eq!(custom_toneless_key("Tân Sann", InputMode::Tps), typed);
         assert_eq!(custom_toneless_key("tân-sann", InputMode::Tps), typed);
         assert_eq!(custom_toneless_key("Tân Saⁿ", InputMode::Tps), typed);
+    }
+
+    #[test]
+    fn custom_toneless_key_latin_keys_a_bopomofo_reading_across_all_tones() {
+        let cases: &[(&str, &str, &str)] = &[
+            // ㄘㆮˋ → TL tsháinn (tshainn2) / POJ chháiⁿ (chhainn2)
+            ("ㄘㆮˋ", "tl:tshainn", "poj:chhainn"),
+            // ˪ (tone 3) and ˫ (tone 7)
+            ("ㄘㆮ˪", "tl:tshainn", "poj:chhainn"),
+            ("ㄘㆮ˫", "tl:tshainn", "poj:chhainn"),
+            // Entering-tone codas (-p ㆴ / -t ㆵ / -k ㆻ / -h ㆷ, typed via ㄅ/ㄉ/ㄍ/ㄏ keys)
+            ("ㄘㄚㆴ", "tl:tshap", "poj:chhap"),
+            ("ㄘㄚㆵ", "tl:tshat", "poj:chhat"),
+            ("ㄘㄚㆻ", "tl:tshak", "poj:chhak"),
+            ("ㄘㄚㆷ", "tl:tshah", "poj:chhah"),
+            // Entering-tone codas + ˙ (U+02D9 / U+0307) in tone 8, plus neutral ˙ prefix
+            ("ㄘㄚㆴ˙", "tl:tshap", "poj:chhap"),
+            ("ㄘㄚㆴ\u{0307}", "tl:tshap", "poj:chhap"),
+            ("ㄘㄚㆵ˙", "tl:tshat", "poj:chhat"),
+            ("ㄘㄚㆵ\u{0307}", "tl:tshat", "poj:chhat"),
+            ("ㄘㄚㆻ˙", "tl:tshak", "poj:chhak"),
+            ("ㄘㄚㆻ\u{0307}", "tl:tshak", "poj:chhak"),
+            ("ㄘㄚㆷ˙", "tl:tshah", "poj:chhah"),
+            ("ㄘㄚㆷ\u{0307}", "tl:tshah", "poj:chhah"),
+            ("ㄌㄞˊ ˙ㄎㄧ˪", "tl:laikhi", "poj:laikhi"),
+        ];
+        for &(tps_roman, expected_tl, expected_poj) in cases {
+            assert_eq!(
+                custom_toneless_key(tps_roman, InputMode::Tl).as_deref(),
+                Some(expected_tl),
+                "TL key for {tps_roman}"
+            );
+            assert_eq!(
+                custom_toneless_key(tps_roman, InputMode::Poj).as_deref(),
+                Some(expected_poj),
+                "POJ key for {tps_roman}"
+            );
+        }
     }
 
     #[test]
