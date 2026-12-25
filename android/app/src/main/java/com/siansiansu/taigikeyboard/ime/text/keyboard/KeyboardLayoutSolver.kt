@@ -72,8 +72,9 @@ object KeyboardLayoutSolver {
     /**
      * Key slot (visible key + both `keyMarginH` bands) as a fraction of the keyboard width,
      * or null for a letter-sized key. CROSS-PLATFORM INVARIANT — mirrors iOS
-     * `Layout/LayoutConstants.swift` + `LayoutConverter.widthFor` (whole rows) and
-     * `Layout/SplitKeyboardLayout.swift` (`shiftBackspaceLetters`, `systemKeyLetters`,
+     * `Layout/LayoutConstants.swift` + `LayoutConverter.widthFor` (whole rows, except Return
+     * on the iOS English letters page; see `docs/contributing/cross-platform-alignment.md` §3)
+     * and `Layout/SplitKeyboardLayout.swift` (`shiftBackspaceLetters`, `systemKeyLetters`,
      * `returnLetters`, `translateLetters`) when split.
      *
      * Split fractions are orientation-independent and relative to `effectiveKeyAreaWidth` so
