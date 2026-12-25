@@ -155,10 +155,10 @@ fn production_dictionary_bin_carries_the_ue5_pairs() {
     };
     let (u, e, shoe) = (rowid("有", "ū"), rowid("的", "ê"), rowid("鞋", "ê"));
     // trace: walker_lm.load_bigrams over word_bigrams.tsv.gz minus taigi_typing —
-    // C(有/u7) = 69 295, N = 8 089, c(有, 的/e5) = 521, c(有, 鞋/e5) = 0.
-    let after_u = |pair| (pair, 69_295, 8_089);
+    // C(有/u7) = 96 586, N = 9 499, c(有, 的/e5) = 867, c(有, 鞋/e5) = 0.
+    let after_u = |pair| (pair, 96_586, 9_499);
     assert_eq!(reader.walker_model().bigram_discount(), 0.75);
-    assert_eq!(counts(&reader, u, e), Some(after_u(521)));
+    assert_eq!(counts(&reader, u, e), Some(after_u(867)));
     assert_eq!(counts(&reader, u, shoe), Some(after_u(0)));
     // 出來 has two spellings (`tshut--lâi` / `tshut-lâi`) and one model word.
     assert_eq!(

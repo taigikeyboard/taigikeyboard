@@ -41,7 +41,7 @@ WALKER_ALPHA = 0.5
 # across {0.5, 0.75, 0.9} (docs/architecture/bigram-lm-roadmap.md D6).
 WALKER_BIGRAM_DISCOUNT = 0.75
 # What `build.walker_lm` multiplies a source's counts and the Mandarin rates by; hashed too.
-WALKER_SOURCE_WEIGHTS = {"taigilyrics": 0.25}
+WALKER_SOURCE_WEIGHTS = {"taigilyrics": 0.25, "ungian_guliau_supin": 0.25}
 WALKER_MANDARIN_SCALE = 10
 
 # Build scripts live under dictionary/build/; importing common.* requires

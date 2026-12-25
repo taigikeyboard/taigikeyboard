@@ -235,6 +235,16 @@ pub(crate) fn walk_buffer(
                 .any(|&(offset, run)| offset == start && run >= 2);
             let whole_input = (start, end) == (0, shadow.len());
             let in_sentence = !after_khinsiann && !whole_input;
+            // A typed tone closes a syllable, so an input that spells one syllable
+            // with its tone is that syllable: `ue5` is 鞋, never 有的. Without a tone
+            // it stays open (`mau` can be 嘛有) and the prices decide. The tone is a
+            // digit or a TPS mark, which the toneless key drops, or the space that
+            // closes a TPS syllable; a leading `-` pins the edge without one.
+            let tone_typed = toneless.len() < shadow.len() || barriers.contains(&shadow.len());
+            let one_toned_syllable = whole_input
+                && tone_typed
+                && edge_tone_pin != lexicon::TonePin::None
+                && span_min_syllable_count(shadow, inv, mode, barriers) == Some(1);
             let ctx = if start == 0 { ctx } else { &later_words };
             let words = edge_words_for_key_with_barriers(
                 &dict_key,
@@ -278,7 +288,9 @@ pub(crate) fn walk_buffer(
                             // `frequency == 0`.
                             dict_hit: true,
                             is_custom: c.is_custom,
-                            walker_cost: if whole_input && c.syllable_count > 1 {
+                            walker_cost: if one_toned_syllable {
+                                0
+                            } else if whole_input && c.syllable_count > 1 {
                                 span_walker_cost
                                     .min(crate::lattice::whole_input_cost_cap(custom_word_cost))
                             } else {

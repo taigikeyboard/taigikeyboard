@@ -37,6 +37,7 @@ dictionary/
 │   ├── khiin_frequency.csv    # Khiin frequency supplement
 │   ├── word_bigrams.tsv.gz    # Corpus cross-word pair counts (build/corpus_bigrams.py)
 │   ├── word_unigrams.tsv      # Corpus word counts (same run)
+│   ├── held_out_articles.txt  # Corpus documents never counted, for measuring (corpus_bigrams)
 │   ├── mandarin_words.tsv     # Mandarin rate of words the dictionary has (build/mandarin_counts.py)
 │   ├── mandarin_pairs.tsv     # Mandarin counts of pairs of those words (same run)
 │   ├── romanized_readings.tsv # Reading → hanji for words Han-Lo sources write in romanization (corpus_bigrams)
@@ -154,7 +155,7 @@ original URLs.
 | `build/create_syllables_fst.py`  | `syllables.fst` — TL / POJ / TPS syllable inventory (same fst-builder) |
 | `build/walker_lm.py`             | Walker cost per record and pair counts, written into `dictionary.bin` |
 | `build/corpus_bigrams.py`        | Manual: corpus → `shared/data/word_bigrams.tsv.gz` / `word_unigrams.tsv` |
-| `build/hanji_segment.py`         | Splits Hanji-only text into words and readings for `corpus_bigrams` |
+| `build/hanji_segment.py`         | Splits Hanji and Han-Lo text into words and readings for `corpus_bigrams` |
 | `build/mandarin_counts.py`       | Manual: ChiaKey Mandarin counts → `shared/data/mandarin_{words,pairs}.tsv` |
 | `build/create_{dictionary,association}_bin.py` | Binary mmap formats the engine reads on every platform |
 | `build/verify_poj_integrity.py`  | Fatal POJ-integrity gate — halts build if `poj`/derived ≠ `convert_tl_to_poj_strict(tl)` (+ KeSi report-only) |

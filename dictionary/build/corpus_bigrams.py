@@ -12,6 +12,7 @@ Inputs (none is a build input of `build.sh`; this runs by hand):
   shared/data/romanized_readings.tsv                    reading → hanji for words
                                                         written in romanization
   shared/data/mandarin_{words,pairs}.tsv                build/mandarin_counts.py
+  shared/data/held_out_articles.txt                     articles kept out of the Han-Lo sources
 Outputs (committed, consumed by both binary writers):
   shared/data/word_bigrams.tsv.gz prev_hanji prev_tl next_hanji next_tl count <one column per source>
   shared/data/word_unigrams.tsv   hanji tl count <one column per source>
@@ -29,11 +30,12 @@ dictionary words — fewest pieces, then the lowest summed walker cost under a
 model frozen from pass 1 — so `DictionaryRecord.frequency` does not steer the
 counts.
 
-Two kinds of source have no romanization and come after pass 2:
+Two kinds of source have no parallel romanization and come after pass 2:
 
-- Hanji-only text (`HANJI_SOURCES`) is split into words by the pass 2 counts
-  (`build.hanji_segment`). Text from `HANJI_CUTOFF` on is left out: the typing
-  benchmark (taigi-ime-benchmark) draws its news sentences from there.
+- Text in Hanji alone or in Han-Lo (`UNALIGNED_SOURCES`) is split into words by
+  the pass 2 counts (`build.hanji_segment`). What the typing benchmark
+  (taigi-ime-benchmark) draws its sentences from is left out: news from
+  `HANJI_CUTOFF` on, and the articles named in `held_out_articles.txt`.
 - Mandarin word pairs (`mandarin_pairs.tsv`) are copied into their own column.
 
 Usage (from dictionary/):
@@ -44,6 +46,7 @@ Usage (from dictionary/):
 from __future__ import annotations
 
 import argparse
+import contextlib
 import csv
 import itertools
 import json
@@ -53,7 +56,7 @@ import re
 import sys
 import unicodedata
 from collections import Counter, defaultdict
-from collections.abc import Callable, Iterable, Iterator
+from collections.abc import Callable, Collection, Iterable, Iterator, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -70,17 +73,24 @@ from build.common import (
     write_tsv,
 )
 from build.dictionary_records import load_dictionary_records
-from build.hanji_segment import HanjiSegmenter, folded
+from build.hanji_segment import SYLLABLE, HanjiSegmenter, folded
 from build.walker_lm import WalkerModel, model_from_counts, model_word, price_words, weighted_count, word_frequencies
 from common.abbrev import remove_diacritics
 from common.cjk import is_cjk
 from common.logging_utils import setup_logging
-from common.taigi_bridge import convert_poj_to_tl_strict, to_tone_number_ascii
+from common.taigi_bridge import (
+    ConverterRowError,
+    convert_poj_to_tl_strict,
+    prefetch_convert,
+    prefetch_to_tone_number,
+    to_tone_number_ascii,
+)
 
 REPO_DIR = BASE_DIR.parent
 CORPUS_DIR = REPO_DIR / "corpus" / "taigi-corpus" / "data" / "normalized"
 TAIGI_TYPING_ARTICLES = REPO_DIR / "corpus" / "taigi-typing" / "articles.js"
 ROMANIZED_READINGS_TSV = SHARED_DATA_DIR / "romanized_readings.tsv"
+HELD_OUT_ARTICLES = SHARED_DATA_DIR / "held_out_articles.txt"
 
 Word = tuple[str, str]  # (hanji, tl_num)
 # Hanji-only text published from this day on is not counted.
@@ -94,12 +104,17 @@ SUBSEGMENT_ALPHA = 10.0
 
 SENTENCE_END = "。！？!?"
 PUNCTUATION = SENTENCE_END + "，,、；;：:「」『』（）()《》〈〉…—“”\"'‘’‧·．."
-ROMAN_LETTER = re.compile(r"[A-Za-zÀ-ɏḀ-ỿⁿ]")
+ROMAN_LETTERS = "A-Za-zÀ-ɏḀ-ỿⁿ"
+ROMAN_LETTER = re.compile(f"[{ROMAN_LETTERS}]")
 NON_KEY_CHARS = re.compile(r"[^a-z0-9]")
 HYPHENS = re.compile(r"-+")
 # Numeric POJ writes the nasal as a capital N before the tone digit (chiaN2);
 # taigi-converter only knows `nn`.
 POJ_NASAL_N = re.compile(r"N(?=[0-9]?(?:$|[-\s]))")
+# Everything that ends a clause of Han-Lo text: a line end or any punctuation but the hyphen.
+CLAUSE_END = re.compile(r"[^\w\s\u0300-\u036f-]|_|[\r\n]+")
+# The sentence particle written `a` or `--a`; its key would read as the prefix 阿.
+PARTICLE_A = re.compile(rf"--a(?![{ROMAN_LETTERS}0-9\u0300-\u036f-])|(?<![{ROMAN_LETTERS}\u0300-\u036f-])a\s*$")
 HORIZONTAL_WHITESPACE = re.compile(r"[ \t　]+")
 READING_PUNCTUATION = re.compile(r"([,!?;:\"“”.、…()]|—+)")
 
@@ -471,12 +486,16 @@ SOURCES: dict[str, Callable[[], Iterator[Unit]]] = {
 # A clause this short may be a set phrase that news repeats; a longer one that
 # comes back is the same text published again.
 REPEATABLE_CLAUSE = 8
+# A shorter clause of a held-out article is everyday language, not a quotation.
+HELD_OUT_CLAUSE = 5
 
 
-def hanji_clauses(name: str, boilerplate: Iterable[str] = (), repeatable: int = 0) -> Callable[[], Iterator[str]]:
+def hanji_clauses(
+    name: str, boilerplate: Iterable[str] = (), repeatable: int = 0
+) -> Callable[[], Iterator[Sequence[str]]]:
     """Runs of Hanji published before `HANJI_CUTOFF`; one longer than `repeatable` is given once."""
 
-    def clauses() -> Iterator[str]:
+    def clauses() -> Iterator[Sequence[str]]:
         seen: set[str] = set()
         for doc in _jsonl(name):
             published = doc["metadata"]["publication_date"]
@@ -495,9 +514,73 @@ def hanji_clauses(name: str, boilerplate: Iterable[str] = (), repeatable: int = 
     return clauses
 
 
-HANJI_SOURCES: dict[str, Callable[[], Iterator[str]]] = {
+def syllable_keys(syllables: Collection[str]) -> dict[str, str]:
+    """Romanized syllable as written, TL or POJ, tone mark or digit → its `tl_num` key. A foreign
+    word or another script is left out."""
+    poj = {syllable: POJ_NASAL_N.sub("nn", syllable) for syllable in syllables}
+    prefetch_convert(poj.values(), "poj", "tl")
+    tl: dict[str, str] = {}
+    for syllable, written in poj.items():
+        with contextlib.suppress(ConverterRowError):
+            tl[syllable] = convert_poj_to_tl_strict(written)
+    prefetch_to_tone_number(tl.values(), ascii_only=True)
+    keys = {syllable: key_of(to_tone_number_ascii(converted)) for syllable, converted in tl.items()}
+    return {syllable: key for syllable, key in keys.items() if key}
+
+
+def split_han_lo_clauses(text: str) -> Iterator[list[str]]:
+    """The clauses of a Han-Lo text as Hanji and romanized syllables as written. A number and the
+    particle `a` end one too. Spaces and hyphens are not kept: many hands wrote these texts, and
+    some put a space inside a word (`be7 tang3`)."""
+    for part in CLAUSE_END.split(unicodedata.normalize("NFC", text)):
+        for clause in PARTICLE_A.split(part):
+            for is_number, units in itertools.groupby(hanlo_units(clause), key=lambda unit: unit[0] == "d"):
+                if not is_number:
+                    yield [unit for _, unit in units]
+
+
+def han_lo_clauses(name: str, tag: str | None = None) -> Callable[[], Iterator[Sequence[str]]]:
+    """Clauses of the documents (only those with `tag`, if given), each unit a Hanji or a `tl_num`
+    key, at most `SENTENCE_CAP` times each. An article named in `HELD_OUT_ARTICLES` is left out,
+    and so is each clause of `HELD_OUT_CLAUSE` units or more wherever it was printed again."""
+
+    def clauses() -> Iterator[Sequence[str]]:
+        held_out = set(HELD_OUT_ARTICLES.read_text(encoding="utf-8").split())
+        held_out_docs = [
+            doc
+            for source in sorted({article.split(":")[0] for article in held_out})
+            for doc in _jsonl(source)
+            if doc["id"] in held_out
+        ]
+        if missing := held_out - {doc["id"] for doc in held_out_docs}:
+            raise ValueError(f"{HELD_OUT_ARTICLES.name}: not in the corpus: {sorted(missing)[:5]}")
+        withheld = [units for doc in held_out_docs for units in split_han_lo_clauses(doc["text"])]
+        written = [
+            units
+            for doc in _jsonl(name)
+            if doc["id"] not in held_out and (not tag or tag in doc["metadata"]["tags"])
+            for units in split_han_lo_clauses(doc["text"])
+        ]
+        keys = syllable_keys({unit for units in withheld + written for unit in units if not is_cjk(unit[0])})
+
+        def spelled(units: list[str]) -> tuple[str, ...]:
+            return tuple(keys.get(unit, folded(unit)) for unit in units)
+
+        capped = Counter({spelled(units): SENTENCE_CAP for units in withheld if len(units) >= HELD_OUT_CLAUSE})
+        for units in map(spelled, written):
+            capped[units] += 1
+            if len(units) > 1 and capped[units] <= SENTENCE_CAP:
+                yield units
+
+    return clauses
+
+
+UNALIGNED_SOURCES: dict[str, Callable[[], Iterator[Sequence[str]]]] = {
     "taigitv_news": hanji_clauses("taigitv_news", repeatable=REPEATABLE_CLAUSE),
     "taigitv_youtube": hanji_clauses("taigitv_youtube", boilerplate=("每日新聞的部分", "台語台新聞")),
+    "tgb_tongsin": han_lo_clauses("tgb_tongsin"),
+    "tsbp": han_lo_clauses("tsbp"),
+    "ungian_guliau_supin": han_lo_clauses("ungian_guliau_supin", tag="subset:HL"),
 }
 
 
@@ -605,8 +688,21 @@ def count_corpus(source_names: Iterable[str], lexicon: Lexicon, model: WalkerMod
     return counts
 
 
-def add_hanji_sources(source_names: Iterable[str], lexicon: Lexicon, counts: Counts) -> None:
-    """Count Hanji-only sources, every one split by the counts the romanized sources gave
+def recommended_classifier(word: Word, vocabulary: Collection[Word]) -> Word:
+    """The word with its classifier ê written 个, as 教典 does, where the source has 個. 個 read
+    kò stays, and so does a word the dictionary has with 個 alone."""
+    hanji, key = word
+    syllables = SYLLABLE.findall(key)
+    if "個" not in hanji or len(syllables) != len(hanji):
+        return word
+    written = "".join(
+        "个" if (char, syllable) == ("個", "e5") else char for char, syllable in zip(hanji, syllables, strict=True)
+    )
+    return (written, key) if (written, key) in vocabulary else word
+
+
+def add_unaligned_sources(source_names: Iterable[str], lexicon: Lexicon, counts: Counts) -> None:
+    """Count sources without a parallel romanization, every one split by the counts the romanized sources gave
     (`walker_lm.weighted_count`: the held-out source never steers a split)."""
     prices = price_words(
         {word: weighted_count(sources) for word, sources in counts.unigrams.items()},
@@ -617,12 +713,16 @@ def add_hanji_sources(source_names: Iterable[str], lexicon: Lexicon, counts: Cou
     segmenter = HanjiSegmenter(lexicon.tl_by_word, prices, {pair: count for pair, count in pairs.items() if count})
     for name in source_names:
         stat = counts.stats[name]
-        for clause in HANJI_SOURCES[name]():
+        for clause in UNALIGNED_SOURCES[name]():
             stat["clauses"] += 1
-            words = segmenter.words(clause)
+            words = [
+                word and recommended_classifier(word, lexicon.tl_by_word) for word in segmenter.words(clause)
+            ]
             for word in words:
                 stat["tok:oov" if word is None else "tok:in-vocab"] += 1
             count_chain(words, name, counts)
+        if not stat["clauses"]:
+            raise ValueError(f"{name}: no clause to count")
 
 
 def add_mandarin_pairs(lexicon: Lexicon, counts: Counts, pairs_tsv: Path = MANDARIN_PAIRS_TSV) -> None:
@@ -707,7 +807,7 @@ def _stage_tsv(path: Path, header: list[str], rows: Iterable[list]) -> tuple[Pat
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--sources", nargs="+", choices=sorted(SOURCES), default=sorted(SOURCES),
-                        help="romanized sources; a subset is written without the Hanji-only and Mandarin columns")
+                        help="romanized sources; a subset is written without the unaligned and Mandarin columns")
     args = parser.parse_args(argv)
     setup_logging("corpus_bigrams")
     lexicon = load_lexicon()
@@ -721,9 +821,9 @@ def main(argv: list[str] | None = None) -> int:
     counts = count_corpus(args.sources, lexicon, model)
     columns = list(args.sources)
     if set(args.sources) == set(SOURCES):
-        add_hanji_sources(HANJI_SOURCES, lexicon, counts)
+        add_unaligned_sources(UNALIGNED_SOURCES, lexicon, counts)
         add_mandarin_pairs(lexicon, counts)
-        columns += [*HANJI_SOURCES, MANDARIN_SOURCE]
+        columns += [*UNALIGNED_SOURCES, MANDARIN_SOURCE]
     for name in sorted(counts.stats):
         log.info("%s: %s", name, dict(sorted(counts.stats[name].items())))
     bigram_count, unigram_count = write_outputs(counts, lexicon, source_names=columns)
