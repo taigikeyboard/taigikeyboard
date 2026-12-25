@@ -141,6 +141,8 @@ class OneHandedMenuOverlayView : FrameLayout {
     fun hide() {
         visibility = GONE
     }
+
+    fun isVisible(): Boolean = visibility == VISIBLE
 }
 
 /**

@@ -4,6 +4,7 @@ import android.view.View
 import android.view.inputmethod.CursorAnchorInfo
 import android.view.inputmethod.EditorInfo
 import com.siansiansu.taigikeyboard.R
+import com.siansiansu.taigikeyboard.engine.proto.AutoSpaceArmKind
 import com.siansiansu.taigikeyboard.ime.core.InputView
 import com.siansiansu.taigikeyboard.ime.core.TaigiKeyboard
 import com.siansiansu.taigikeyboard.ime.dictionary.TaigiWord
@@ -20,6 +21,7 @@ import com.siansiansu.taigikeyboard.ime.text.keyboard.KeyboardUiCoordinator
 import com.siansiansu.taigikeyboard.ime.text.keyboard.KeyboardUiState
 import com.siansiansu.taigikeyboard.ime.text.keyboard.SplitKeyboardPolicy
 import com.siansiansu.taigikeyboard.ime.text.keyboard.TextInputKeyHandler
+import com.siansiansu.taigikeyboard.ime.text.keyboard.performSpaceFlickSwitch
 import com.siansiansu.taigikeyboard.ime.text.layout.LayoutManager
 import com.siansiansu.taigikeyboard.ime.text.smartbar.SmartbarManager
 import kotlinx.coroutines.CoroutineScope
@@ -142,6 +144,8 @@ class TextInputManager(
                 },
                 onDispatchKeyPress = { data -> sendKeyPress(data) },
                 isSplitProvider = { coordinator.isSplit },
+                isSpaceFlickAllowedProvider = { this::smartbarManager.isInitialized && !smartbarManager.hasOpenOverlay() },
+                onSpaceFlick = ::switchInputModeForSpaceFlick,
             ),
         )
 
@@ -552,6 +556,40 @@ class TextInputManager(
      *  [com.siansiansu.taigikeyboard.ime.media.MediaInputManager], and the
      *  [ImeKeyEventDispatcher] `onDispatchKeyPress` lambda. */
     fun sendKeyPress(keyData: KeyData) = keyHandler.sendKeyPress(keyData)
+
+    private fun switchInputModeForSpaceFlick() {
+        performSpaceFlickSwitch(
+            isOverlayOpen = !this::smartbarManager.isInitialized || smartbarManager.hasOpenOverlay(),
+            isComposing = getComposingManager()?.isComposing() == true,
+            commitCompositionWithoutSpace = ::commitCompositionForSpaceFlick,
+            clearCandidates = { smartbarManager.clearCandidates() },
+            currentInputMode = prefs.inputMode,
+            lastTaigiInputMode = prefs.lastTaigiInputMode,
+            setInputMode = { newMode ->
+                prefs.inputMode = newMode
+                taigikeyboard.applyInputModeChange(newMode)
+            },
+        )
+    }
+
+    private fun commitCompositionForSpaceFlick() {
+        val manager = getComposingManager() ?: return
+        if (!manager.isComposing()) return
+        val ic = taigikeyboard.currentInputConnection ?: return
+        taigikeyboard.beginInputEvent()
+        try {
+            ic.beginBatchEdit()
+            try {
+                manager.commitComposition(ic)
+            } finally {
+                ic.endBatchEdit()
+            }
+            manager.disarmAutoSpace()
+            taigikeyboard.applyEngineArm(AutoSpaceArmKind.AUTO_SPACE_ARM_NONE)
+        } finally {
+            taigikeyboard.finalizeInputEvent(manager, wasComposingAtEventStart = true)
+        }
+    }
 
     /** Republishes the latest appearance snapshot. Equality on the
      *  [com.siansiansu.taigikeyboard.ime.text.keyboard.KeyboardAppearance]

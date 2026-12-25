@@ -4718,7 +4718,7 @@
       }
     },
     "i18n_settings_spaceFlick": {
-      "comment": "Toggle label (default off): a quick left or right flick on the space bar switches between English and the Taigi input mode used last. iOS only. TL/POJ reuse words of this file (空白 as in syllableSeparatorSpace, 揤鈕 and 切換 as in globeKey) plus 滑 and 英文.",
+      "comment": "Toggle label (default off): a quick left or right flick on the space bar switches between English and the Taigi input mode used last. TL/POJ reuse words of this file (空白 as in syllableSeparatorSpace, 揤鈕 and 切換 as in globeKey) plus 滑 and 英文.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -4736,7 +4736,7 @@
       }
     },
     "i18n_settings_spaceFlickInfo": {
-      "comment": "Help text for the space-bar flick toggle. TL/POJ reuse words of this file plus 倒爿, 正爿 and 頂一擺.",
+      "comment": "Help text for the space-bar flick toggle on iOS (Android uses spaceFlickInfoAndroid because holding the space bar replaces the Android keyboard switcher while on). TL/POJ reuse words of this file plus 倒爿, 正爿 and 頂一擺.",
       "extractionState": "manual",
       "localizations": {
         "en": {

@@ -317,6 +317,7 @@ final class ComposingManagerTests: XCTestCase {
     /// A space-bar flick while composing (`ActionHandler.commitCompositionForSpaceFlick`): the
     /// composition is committed as it stands, with no space, and the reset of the mode switch
     /// that follows (`syncSettings()`) finds nothing left to drop.
+    // INVARIANT_space_flick_commits_without_space (docs/architecture/behavioral-invariants.md §65)
     func testCommitComposition_thenModeSwitchReset_keepsTheTextWithNoSpace() {
         manager.startComposing(with: "tai")
         let derived = manager.composingText

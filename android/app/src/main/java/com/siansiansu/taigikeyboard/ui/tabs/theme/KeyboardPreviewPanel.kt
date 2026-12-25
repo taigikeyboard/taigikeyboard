@@ -226,6 +226,14 @@ private object NoOpKeyEventDispatcher : KeyEventDispatcher {
 
     override fun moveCursor(steps: Int) = Unit
 
+    override val isSpaceFlickEnabled: Boolean = false
+
+    override val isSpaceFlickAllowed: Boolean = false
+
+    override val spaceFlickMinTravelPx: Float = 1f
+
+    override fun onSpaceFlick() = Unit
+
     override fun resolveAnchor(
         bounds: KeyBounds,
         keyboardWidth: Int,

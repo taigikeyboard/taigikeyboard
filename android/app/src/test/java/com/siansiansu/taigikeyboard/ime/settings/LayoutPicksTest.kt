@@ -8,11 +8,14 @@ import androidx.datastore.preferences.core.mutablePreferencesOf
 import com.siansiansu.taigikeyboard.ime.settings.ShownLayout.BuiltIn
 import com.siansiansu.taigikeyboard.ime.settings.ShownLayout.Custom
 import com.siansiansu.taigikeyboard.ime.settings.ShownLayout.GoodTaigi
+import com.siansiansu.taigikeyboard.ime.text.keyboard.SpaceFlick
 import com.siansiansu.taigikeyboard.ime.text.layout.GoodTaigiCustomLayout
 import com.siansiansu.taigikeyboard.ime.text.layout.LayoutScript
 import com.siansiansu.taigikeyboard.ime.text.layout.LayoutTestAssets
 import com.siansiansu.taigikeyboard.ime.text.layout.LayoutUse
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -233,5 +236,38 @@ class LayoutPicksTest {
     fun `entering the mode again writes nothing`() {
         card("poj", "moe1")
         assertTrue(picks.apply { enterMode("poj") }.writes.isEmpty())
+    }
+
+    // INVARIANT_space_flick_opt_in_default_off (docs/architecture/behavioral-invariants.md §65)
+    @Test
+    fun `INVARIANT_space_flick_opt_in_default_off resets space flick and last Taigi mode`() {
+        prefs[PreferenceKeys.SPACE_FLICK_ENABLED] = true
+        prefs[PreferenceKeys.LAST_TAIGI_INPUT_MODE] = "poj"
+        prefs[PreferenceKeys.USER_THEMES] = "[{\"id\":\"t1\"}]"
+        prefs[PreferenceKeys.USER_LAYOUTS] = "[{\"id\":\"l1\"}]"
+        prefs[PreferenceKeys.USER_GOOD_TAIGI_LAYOUTS] = "[{\"id\":\"g1\"}]"
+
+        applyDefaultPreferences(prefs)
+
+        assertFalse(prefs[PreferenceKeys.SPACE_FLICK_ENABLED] ?: true)
+        assertNull(prefs[PreferenceKeys.LAST_TAIGI_INPUT_MODE])
+        assertEquals("[{\"id\":\"t1\"}]", prefs[PreferenceKeys.USER_THEMES])
+        assertEquals("[{\"id\":\"l1\"}]", prefs[PreferenceKeys.USER_LAYOUTS])
+        assertEquals("[{\"id\":\"g1\"}]", prefs[PreferenceKeys.USER_GOOD_TAIGI_LAYOUTS])
+    }
+
+    // INVARIANT_space_flick_toggled_mode (docs/architecture/behavioral-invariants.md §65)
+    @Test
+    fun `space-bar flick round-trips each Taigi mode through English`() {
+        for (mode in listOf("tl", "poj", "tps")) {
+            change { enterMode(mode) }
+            val toEnglish = SpaceFlick.toggledMode(prefs[PreferenceKeys.INPUT_MODE] ?: "tl", prefs[PreferenceKeys.LAST_TAIGI_INPUT_MODE] ?: "tl")
+            assertEquals("english", toEnglish)
+            change { enterMode(toEnglish) }
+            val backToTaigi = SpaceFlick.toggledMode(prefs[PreferenceKeys.INPUT_MODE] ?: "tl", prefs[PreferenceKeys.LAST_TAIGI_INPUT_MODE] ?: "tl")
+            assertEquals(mode, backToTaigi)
+            change { enterMode(backToTaigi) }
+            assertEquals(mode, prefs[PreferenceKeys.INPUT_MODE])
+        }
     }
 }

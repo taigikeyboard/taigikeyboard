@@ -40,6 +40,17 @@ internal class SpaceCursorSwipe(
         return stepsTo(x)
     }
 
+    /**
+     * Starts cursor movement centered at [x] with no initial step (long-press cursor mode).
+     * Places [originX] half a unit to the left so small jitter stays at step 0, and moving
+     * half a unit in either direction begins stepping once per [unitPx].
+     */
+    fun activateAtOrigin(x: Int) {
+        isActive = true
+        originX = x - unitPx / 2
+        emittedSteps = 0
+    }
+
     /** Signed steps to move since the last call; 0 when the finger has not crossed a unit. */
     fun stepsTo(x: Int): Int {
         // Floor, not truncation: truncation would make the unit on each side of the origin step 0.

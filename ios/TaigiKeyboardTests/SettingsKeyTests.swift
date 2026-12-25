@@ -105,6 +105,7 @@ final class SettingsKeyTests: XCTestCase {
 
     // MARK: - SharedSettings facade integration
 
+    // INVARIANT_space_flick_opt_in_default_off (docs/architecture/behavioral-invariants.md §65)
     func test_sharedSettings_absentKeys_returnDescriptorDefaults() {
         let settings = SharedSettings(userDefaults: defaults)
 

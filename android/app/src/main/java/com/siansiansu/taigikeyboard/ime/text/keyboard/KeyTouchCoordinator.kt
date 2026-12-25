@@ -36,6 +36,18 @@ interface KeyEventDispatcher {
     /** Moves the cursor [steps] characters (negative = left). */
     fun moveCursor(steps: Int)
 
+    /** Live-read toggle: when on, a quick space-bar flick switches EN / Taigi instead of cursor swipe. */
+    val isSpaceFlickEnabled: Boolean
+
+    /** True when no overlay panel blocks space-bar flicks. */
+    val isSpaceFlickAllowed: Boolean
+
+    /** Horizontal travel in pixels required for a space-bar flick ([SpaceFlick.MINIMUM_TRAVEL_DP]). */
+    val spaceFlickMinTravelPx: Float
+
+    /** Called after a completed space-bar flick once touch state has been cleared. */
+    fun onSpaceFlick()
+
     /** Resolves the [KeyAnchor] for popup show / extend. Done by the caller
      *  (not the coordinator) because anchor construction needs label
      *  formatting + popup-cell resolution that depend on `TaigiKeyboard` state.
@@ -98,7 +110,10 @@ data class Bounds(
  *   second pointer arrives mid-press, the first is force-released).
  * - Long-press scheduling (popup `extend` + special long-press paths for
  *   SPACE / LANGUAGE_SWITCH → IME picker, DELETE → repeat).
- * - Spacebar swipe: a horizontal drag on SPACE moves the cursor ([SpaceCursorSwipe]).
+ * - Spacebar gesture: when space-bar flick is off, a horizontal drag on SPACE moves the cursor
+ *   ([SpaceCursorSwipe]) and a 300 ms hold opens the IME picker. When enabled, a quick horizontal
+ *   flick (<= 300 ms) switches EN / Taigi ([SpaceFlickTracker]), and holding >= 300 ms enters
+ *   cursor movement ([SpaceCursorSwipe.activateAtOrigin], aligned with iOS).
  * - Popup `show` / `extend` / `hide` / `propagateMotionEvent` hand-off.
  *
  * Mirrors the legacy `KeyboardView.onTouchEvent` + `KeyView.onFlorisTouchEvent`
@@ -128,6 +143,7 @@ class KeyTouchCoordinator(
     private var deleteRepeatRunnable: Runnable? = null
     private var longPressRunnable: Runnable? = null
     private var spaceSwipe: SpaceCursorSwipe? = null
+    private var spaceFlick: SpaceFlickTracker? = null
 
     /** Pressed-key id callback so [KeyContent] composables can flip their
      *  visual pressed state without re-querying the coordinator. */
@@ -174,6 +190,7 @@ class KeyTouchCoordinator(
         popupHost.hide()
         activeKey = null
         spaceSwipe = null
+        spaceFlick = null
         activePointerId = -1
         shouldBlockNextKeyCode = false
     }
@@ -215,25 +232,29 @@ class KeyTouchCoordinator(
         pointerIndex: Int,
         pointerId: Int,
     ) {
-        val newX = event.getX(pointerIndex).toInt()
-        val newY = event.getY(pointerIndex).toInt()
+        val rawX = event.getX(pointerIndex)
+        val rawY = event.getY(pointerIndex)
+        val newX = rawX.toInt()
+        val newY = rawY.toInt()
+        // Use eventTime (not downTime): on ACTION_POINTER_DOWN, downTime belongs to the first pointer.
+        val eventTimeMs = event.eventTime
 
         if (activePointerId == -1) {
             activePointerId = pointerId
             activeX = newX
             activeY = newY
-            startKeyPress(findKeyAt(newX, newY))
+            startKeyPress(findKeyAt(newX, newY), rawX, rawY, eventTimeMs)
         } else if (activePointerId != pointerId) {
             // Multi-touch handoff — commit the previous pointer's active key
             // (legacy `KeyboardView.onTouchEvent` synthesizes ACTION_UP here,
             // which `KeyView.onFlorisTouchEvent` interprets as a press
             // dispatch when not blocked by long-press / popup state). Pins
             // `INVARIANT_keyboard_multi_touch_first_pointer_cancels`.
-            endKeyPress(committed = true)
+            endKeyPress(committed = spaceFlick?.shouldCommitSpaceOnInterrupt(eventTimeMs) != false)
             activePointerId = pointerId
             activeX = newX
             activeY = newY
-            startKeyPress(findKeyAt(newX, newY))
+            startKeyPress(findKeyAt(newX, newY), rawX, rawY, eventTimeMs)
         } else {
             // Same pointer ID with stale state (UP/CANCEL was missed) —
             // recover without committing the prior press. Mirrors legacy
@@ -242,7 +263,7 @@ class KeyTouchCoordinator(
             activePointerId = pointerId
             activeX = newX
             activeY = newY
-            startKeyPress(findKeyAt(newX, newY))
+            startKeyPress(findKeyAt(newX, newY), rawX, rawY, eventTimeMs)
         }
     }
 
@@ -250,6 +271,7 @@ class KeyTouchCoordinator(
         if (activePointerId == -1) return
         val pIdx = event.findPointerIndex(activePointerId)
         if (pIdx < 0) return
+        val previousX = activeX
         activeX = event.getX(pIdx).toInt()
         activeY = event.getY(pIdx).toInt()
         val key = activeKey
@@ -294,6 +316,36 @@ class KeyTouchCoordinator(
             val driftedHoriz = (!key.isFirstInRow && relX < -0.1f * width) ||
                 (!key.isLastInRow && relX > 1.1f * width)
             val driftedVert = relY < -0.35f * height || relY > 1.35f * height
+            val flick = spaceFlick
+            if (flick != null) {
+                val rawX = event.getX(pIdx)
+                val rawY = event.getY(pIdx)
+                if (!shouldBlockNextKeyCode && flick.isPastFlickWindow(event.eventTime)) {
+                    enterLongPressCursorMode(previousX)
+                    spaceSwipe?.takeIf { it.isActive }?.let { activeSwipe ->
+                        val steps = activeSwipe.stepsTo(activeX)
+                        if (steps != 0) dispatcher.moveCursor(steps)
+                    }
+                    return
+                }
+                if (driftedVert && !flick.isHorizontalFromStart(rawX, rawY)) {
+                    if (!shouldBlockNextKeyCode) cancelActiveKey()
+                    return
+                }
+                val driftedOffKey = driftedHoriz || driftedVert
+                if (!shouldBlockNextKeyCode) {
+                    val didArm = flick.move(rawX, rawY, event.eventTime, driftedOffKey = driftedOffKey)
+                    if (didArm || driftedOffKey) {
+                        // Keep longPressRunnable active so holding past 300 ms hands off to cursor drag.
+                        popupHost.hide()
+                        if (driftedOffKey && pressedKeyId != null) {
+                            pressedKeyId = null
+                            onPressedKeyChanged?.invoke(null)
+                        }
+                    }
+                }
+                return
+            }
             // A spacebar swipe starts before the horizontal drift cancel, so one started near the
             // key's edge still runs. A long-press that already fired (IME picker) owns the press.
             if (swipe != null && !driftedVert && !shouldBlockNextKeyCode && swipe.shouldActivate(activeX, activeY)) {
@@ -333,17 +385,69 @@ class KeyTouchCoordinator(
             return
         }
         if (activePointerId != pointerId) return
+        val flick = spaceFlick
+        if (flick != null) {
+            val pIdx = event.findPointerIndex(pointerId)
+            val endX = if (pIdx >= 0) event.getX(pIdx) else activeX.toFloat()
+            val endY = if (pIdx >= 0) event.getY(pIdx) else activeY.toFloat()
+            when (
+                flick.end(
+                    x = endX,
+                    y = endY,
+                    timeMs = event.eventTime,
+                    isAllowed = dispatcher.isSpaceFlickAllowed,
+                    isBlockedByLongPress = shouldBlockNextKeyCode,
+                )
+            ) {
+                SpaceFlickTracker.TouchOutcome.FLICK -> {
+                    endKeyPress(committed = false)
+                    activePointerId = -1
+                    dispatcher.onSpaceFlick()
+                }
+                SpaceFlickTracker.TouchOutcome.SPACE -> {
+                    endKeyPress(committed = true)
+                    activePointerId = -1
+                }
+                SpaceFlickTracker.TouchOutcome.NONE -> {
+                    endKeyPress(committed = false)
+                    activePointerId = -1
+                }
+            }
+            return
+        }
         endKeyPress(committed = true)
         activePointerId = -1
     }
 
-    private fun startKeyPress(key: KeyBounds?) {
+    private fun startKeyPress(
+        key: KeyBounds?,
+        downX: Float,
+        downY: Float,
+        downTimeMs: Long,
+    ) {
         cancelScheduled()
         activeKey = key
-        spaceSwipe = if (key?.data?.code == KeyCode.SPACE) {
-            SpaceCursorSwipe(activeX, activeY, dispatcher.cursorSwipeUnitPx)
+        if (key?.data?.code == KeyCode.SPACE) {
+            if (dispatcher.isSpaceFlickEnabled) {
+                spaceSwipe = null
+                val tracker = SpaceFlickTracker(dispatcher.spaceFlickMinTravelPx)
+                spaceFlick =
+                    tracker.takeIf {
+                        it.begin(
+                            isOnSpaceBar = true,
+                            isAllowed = dispatcher.isSpaceFlickAllowed,
+                            x = downX,
+                            y = downY,
+                            timeMs = downTimeMs,
+                        )
+                    }
+            } else {
+                spaceFlick = null
+                spaceSwipe = SpaceCursorSwipe(activeX, activeY, dispatcher.cursorSwipeUnitPx)
+            }
         } else {
-            null
+            spaceSwipe = null
+            spaceFlick = null
         }
         if (key == null) return
         pressedKeyId = key.keyId
@@ -374,6 +478,11 @@ class KeyTouchCoordinator(
         // anchor is reused so the long-press path skips a second
         // [resolveAnchor] (which would re-run popup-cell + label resolution).
         val longPress = Runnable {
+            if (key.data.code == KeyCode.SPACE && spaceFlick != null) {
+                if (activeKey?.keyId != key.keyId) return@Runnable
+                enterLongPressCursorMode(activeX)
+                return@Runnable
+            }
             if (pressedKeyId != key.keyId) return@Runnable
             if (key.data.popup.isNotEmpty()) {
                 popupHost.extend(anchor)
@@ -402,6 +511,7 @@ class KeyTouchCoordinator(
         shouldBlockNextKeyCode = false
         activeKey = null
         spaceSwipe = null
+        spaceFlick = null
     }
 
     // The swipe owns the press from here: no long-press picker, no space on UP.
@@ -410,6 +520,22 @@ class KeyTouchCoordinator(
         popupHost.hide()
         shouldBlockNextKeyCode = true
         dispatcher.moveCursor(swipe.activate(activeX))
+    }
+
+    // With space-bar flick on, holding >= 300 ms hands the space press to cursor drag (aligned with iOS).
+    private fun enterLongPressCursorMode(originX: Int) {
+        if (spaceFlick == null) return
+        cancelScheduled()
+        popupHost.hide()
+        spaceFlick?.cancel()
+        spaceFlick = null
+        shouldBlockNextKeyCode = true
+        if (dispatcher.isSpaceFlickAllowed && dispatcher.tryBeginCursorSwipe()) {
+            val swipe = SpaceCursorSwipe(originX, activeY, dispatcher.cursorSwipeUnitPx)
+            swipe.activateAtOrigin(originX)
+            spaceSwipe = swipe
+            dispatcher.keyPressVibrate()
+        }
     }
 
     private fun cancelScheduled() {

@@ -35,6 +35,8 @@ internal class ImeKeyEventDispatcher(
     private val onCursorSwipeStart: () -> Unit,
     private val onDispatchKeyPress: (KeyData) -> Unit,
     private val isSplitProvider: () -> Boolean = { false },
+    private val isSpaceFlickAllowedProvider: () -> Boolean = { false },
+    private val onSpaceFlick: () -> Unit = {},
 ) : KeyEventDispatcher {
     private val locationScratch = IntArray(2)
 
@@ -69,6 +71,17 @@ internal class ImeKeyEventDispatcher(
         // One haptic tick per MOVE batch, not per step.
         taigikeyboard.keyPressVibrate()
     }
+
+    override val isSpaceFlickEnabled: Boolean
+        get() = prefs.isSpaceFlickEnabled
+
+    override val isSpaceFlickAllowed: Boolean
+        get() = isSpaceFlickAllowedProvider()
+
+    override val spaceFlickMinTravelPx: Float
+        get() = (SpaceFlick.MINIMUM_TRAVEL_DP * taigikeyboard.resources.displayMetrics.density).coerceAtLeast(1f)
+
+    override fun onSpaceFlick() = onSpaceFlick.invoke()
 
     override fun resolveAnchor(
         bounds: KeyBounds,

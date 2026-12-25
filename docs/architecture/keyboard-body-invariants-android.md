@@ -33,7 +33,7 @@ The pointer hit-box of every key matches the visible bounding box of that key, i
 
 ### `INVARIANT_keyboard_long_press_delay_unchanged`
 
-Long-press popup extension fires 300 ms after `ACTION_DOWN` (`LONG_PRESS_DELAY_MS` in `ImeKeyEventDispatcher.kt`; not user-configurable). Special long-press paths — SPACE → IME picker, LANGUAGE_SWITCH → IME picker, DELETE repeat (50 ms repeat after 500 ms initial delay) — keep their own timings.
+Long-press popup extension fires 300 ms after `ACTION_DOWN` (`LONG_PRESS_DELAY_MS` in `ImeKeyEventDispatcher.kt`; not user-configurable). Special long-press paths — SPACE → IME picker (or cursor movement via `SpaceCursorSwipe.activateAtOrigin` when **Flick Space Bar to Switch EN / Taigi** is on; turning flick off restores SPACE → IME picker), LANGUAGE_SWITCH → IME picker, DELETE repeat (50 ms repeat after 500 ms initial delay) — keep their own timings.
 
 ### `INVARIANT_keyboard_popup_drag_select_tracks_pointer`
 
@@ -41,7 +41,7 @@ While the extended popup is showing, finger movement across the popup glyph row 
 
 ### `INVARIANT_keyboard_multi_touch_first_pointer_cancels`
 
-When a second `ACTION_POINTER_DOWN` arrives while a first pointer is mid-press, the IME synthesizes an `ACTION_UP` for the first pointer's active key BEFORE handing focus to the new pointer's hit-tested key. Two pointers never simultaneously drive two key-press flows. The synthetic `ACTION_UP` commits the first pointer's press unless `shouldBlockNextKeyCode` (set by long-press paths SPACE / LANGUAGE_SWITCH → IME picker) is true.
+When a second `ACTION_POINTER_DOWN` arrives while a first pointer is mid-press, the IME synthesizes an `ACTION_UP` for the first pointer's active key BEFORE handing focus to the new pointer's hit-tested key. Two pointers never simultaneously drive two key-press flows. The synthetic `ACTION_UP` commits the first pointer's press unless `shouldBlockNextKeyCode` (set by long-press paths SPACE / LANGUAGE_SWITCH → IME picker) is true, or a space-bar touch with space-bar flick enabled cannot commit on interrupt (`SpaceFlickTracker.shouldCommitSpaceOnInterrupt` — drifted off the key, or armed and held past 300 ms).
 
 Distinct from this: a same-`pointerId` `ACTION_DOWN` arriving without a clearing UP/CANCEL (stale-state recovery) drops the prior press without committing.
 

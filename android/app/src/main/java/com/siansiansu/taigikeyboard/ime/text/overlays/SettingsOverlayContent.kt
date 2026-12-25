@@ -97,6 +97,7 @@ fun SettingsOverlayContent(
     var toolbarAutoCollapse by remember(refreshTrigger) { mutableStateOf(prefs.isToolbarAutoCollapse) }
     var isSplitKeyboardEnabled by remember(refreshTrigger) { mutableStateOf(prefs.isSplitKeyboardEnabled) }
     var isGlobeKeyEnabled by remember(refreshTrigger) { mutableStateOf(prefs.isGlobeKeyEnabled) }
+    var isSpaceFlickEnabled by remember(refreshTrigger) { mutableStateOf(prefs.isSpaceFlickEnabled) }
     var soundFeedback by remember(refreshTrigger) { mutableStateOf(prefs.isSoundFeedbackEnabled) }
     var vibrationFeedback by remember(refreshTrigger) { mutableStateOf(prefs.isVibrationFeedbackEnabled) }
     var doubleOO by remember(refreshTrigger) { mutableStateOf(prefs.enableDoubleTapOO) }
@@ -290,6 +291,18 @@ fun SettingsOverlayContent(
             onCheckedChange = {
                 isGlobeKeyEnabled = it
                 prefs.isGlobeKeyEnabled = it
+                autoDismissIfNeeded()
+            },
+            labelColor = labelColor,
+            fontFamily = fontFamily,
+            switchColors = switchColors,
+        )
+        SwitchRow(
+            label = L10n.settingsSpaceFlick,
+            checked = isSpaceFlickEnabled,
+            onCheckedChange = {
+                isSpaceFlickEnabled = it
+                prefs.isSpaceFlickEnabled = it
                 autoDismissIfNeeded()
             },
             labelColor = labelColor,

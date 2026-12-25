@@ -25,6 +25,7 @@ final class SpaceFlickTests: XCTestCase {
 
     // MARK: - Classifier
 
+    // INVARIANT_space_flick_gesture_thresholds (docs/architecture/behavioral-invariants.md §65)
     func testSpaceFlick_quickMoveRight_isAFlick() {
         XCTAssertTrue(SpaceFlick.isFlick(from: Self.start, to: Self.point(dx: 60), duration: 0.12))
     }
@@ -84,6 +85,7 @@ final class SpaceFlickTests: XCTestCase {
         XCTAssertFalse(tracker.end(at: Self.point(dx: 80), time: 0.12))
     }
 
+    // INVARIANT_space_flick_blocked_under_panel (docs/architecture/behavioral-invariants.md §65)
     func testSpaceFlickTracker_touchWhileNotAllowed_isNotTracked() {
         var tracker = SpaceFlickTracker()
         XCTAssertFalse(tracker.begin(isOnSpaceBar: true, isAllowed: false, at: Self.start, time: 0))
@@ -148,6 +150,7 @@ final class SpaceFlickTests: XCTestCase {
 
     // MARK: - Target mode
 
+    // INVARIANT_space_flick_toggled_mode (docs/architecture/behavioral-invariants.md §65)
     func testSpaceFlick_toggledMode_fromATaigiMode_isEnglish() {
         XCTAssertEqual(SpaceFlick.toggledMode(from: .tl, lastTaigi: .poj), .english)
         XCTAssertEqual(SpaceFlick.toggledMode(from: .poj, lastTaigi: .tl), .english)
@@ -172,6 +175,7 @@ final class SpaceFlickTests: XCTestCase {
         SpaceFlickReleaseGate(now: { clock.time })
     }
 
+    // INVARIANT_space_flick_mutual_exclusion (docs/architecture/behavioral-invariants.md §65)
     func testReleaseGate_armedReleaseThenFlick_typesNoSpace() {
         let clock = Clock()
         var gate = makeGate(on: clock)

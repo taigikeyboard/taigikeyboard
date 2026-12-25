@@ -11,6 +11,7 @@ import Foundation
 /// cursor (KeyboardKit). A flick is neither: the finger travels far sideways and lifts before the
 /// long press can begin, so it is told from a tap by its travel and from the drag by its duration.
 /// A flick to the left and one to the right do the same, so its direction is not kept.
+// CROSS-PLATFORM INVARIANT — mirrors android/app/src/main/java/com/siansiansu/taigikeyboard/ime/text/keyboard/SpaceFlick.kt:SpaceFlick. Drift causes silent divergence.
 enum SpaceFlick {
     /// Horizontal travel a flick needs, in points: about one letter key on a phone, so a tap that
     /// slides under the thumb stays a tap.

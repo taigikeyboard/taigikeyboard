@@ -257,6 +257,8 @@
     <string name="i18n_settings_toolbarAutoCollapseInfo">予齒盤面頂空間較大。</string>
     <string name="i18n_settings_globeKey">齒盤切換揤鈕</string>
     <string name="i18n_settings_globeKeyInfo">佇齒盤面頂加 1 粒地球揤鈕，揤著會使切換去其他齒盤。</string>
+    <string name="i18n_settings_spaceFlick">空白揤鈕滑咧切換英文／台語</string>
+    <string name="i18n_settings_spaceFlickInfoAndroid">佇空白揤鈕頂面向倒爿抑是正爿滑一下，就會佇英文佮頂一擺用的台語齒盤中間切換。揤一下仝款是空白，揤牢咧改做徙游標，毋是切換齒盤。欲切換去其他齒盤，請用地球揤鈕抑是系統的齒盤切換揤鈕。</string>
     <string name="i18n_settings_splitKeyboard">分開齒盤</string>
     <string name="i18n_settings_splitKeyboardInfo">大螢幕展開的時，會共齒盤分開做兩爿。</string>
     <string name="i18n_settings_feedbackSectionTitle">拍字反應</string>
