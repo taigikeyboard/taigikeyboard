@@ -46,9 +46,10 @@ WORD_MIN_COUNT = 2
 # Per-source multipliers over the raw `word_bigrams.tsv.gz` columns (USER
 # 2026-09-28): Bible phrasing dominated some keys (`$→耶穌`), everything else
 # counts once.
-# Lyrics repeat their lines. Mandarin pairs only help the sentence walk choose
-# between homophones; they are never suggested as a next word.
-SOURCE_WEIGHTS = {"taigi_bible_nt": 0.5, "taigilyrics": 0.25, MANDARIN_SOURCE: 0.0}
+# Lyrics repeat their lines; ungian_guliau_supin prints some counted texts again.
+# Mandarin pairs only help the sentence walk choose between homophones; they are
+# never suggested as a next word.
+SOURCE_WEIGHTS = {"taigi_bible_nt": 0.5, "taigilyrics": 0.25, "ungian_guliau_supin": 0.25, MANDARIN_SOURCE: 0.0}
 # `variants.csv` has no 個/个 row (6676637c: the classifier is deliberately not
 # marked a 的 variant); the corpus writes the POJ-era 個 for 22k pairs.
 EXTRA_VARIANT_FOLDS = {("個", "ê"): "个"}

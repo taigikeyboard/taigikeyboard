@@ -52,7 +52,8 @@ ALPHA = WALKER_ALPHA  # `build.common`: build_id hashes it
 # Typing-practice articles: the gold set's calib / final excerpts.
 HELD_OUT_SOURCE = "taigi_typing"
 # A lyric repeats its lines, so its raw counts say more about one song than
-# about the language. Sources not named count once.
+# about the language. ungian_guliau_supin is larger than the other Han-Lo sources
+# together, and part of it repeats texts counted already. Sources not named count once.
 SOURCE_WEIGHTS = WALKER_SOURCE_WEIGHTS  # `build.common`: build_id hashes it
 # Mandarin counts are per million words, `DictionaryRecord.frequency` is not:
 # ten times the rate puts a word both know at about the same size.

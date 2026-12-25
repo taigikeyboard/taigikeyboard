@@ -2,7 +2,7 @@
 
 > **Type**: Design record
 > **Keywords**: `bigram`, `language model`, `next-word`, `association.bin`, `taigi-corpus`, `lattice`, `walker`, `prediction`
-> **Status**: Done — P3–P6 shipped (D6 merged 2026-10-30, #563–#565); D8 (2026-12-25) replaces D6's cost rule and adopts P7; D7 cut. Unscheduled leftovers are in § Techniques not in this roadmap.
+> **Status**: Done — P3–P6 shipped (D6 merged 2026-10-30, #563–#565); D8 (2026-12-25) replaces D6's cost rule and adopts P7; D9 adds Han-Lo prose to the counts; D7 cut. Unscheduled leftovers are in § Techniques not in this roadmap.
 
 ---
 
@@ -127,7 +127,7 @@ cost(e, w) = base / toneless_len^0.2 − ln(1 + applied_δ)
 | `taigitv_news`, `taigitv_youtube` up to 2026-06-30 | no | `hanji_segment.py` splits and reads each clause with the counts of the row above (P7, now adopted) |
 | Mandarin word and pair counts | — | `mandarin_counts.py`, only for words the Taiwanese dictionary has; a prior for unseen words, never a next-word suggestion |
 
-Text from 2026-07-01 on is kept out of the counts, for measuring.
+News from 2026-07-01 on is kept out of the counts, for measuring. The counts and sizes in this section are those of D8; D9 has the current ones.
 
 **Artifact.** `dictionary.bin` v7 packs a pair into one u32 (`binary-format.md` §1.5): 8.7 → 12.3 MB with 5.7 × the pairs. Dropping the pairs seen once would save 3 MB and cost 1.6 points.
 
@@ -148,6 +148,39 @@ Text from 2026-07-01 on is kept out of the counts, for measuring.
 
 **Undo.** Revert the change as a whole: the engine reads v7 only, and the count tables, both binaries and the engine belong together. No user data or setting changes format.
 
+### D9 — Han-Lo prose in the counts (2026-12-25)
+
+**Trigger.** Text that mixes Hanji and romanization got its sentences right less often than news. The counts held news, scripture, dictionary examples, lyrics and a century of romanized writing, but little present-day prose.
+
+**Data.** Three more sources, 5.1 million words (2 323 780 counted pairs in all):
+
+| Source | What | Weight |
+|---|---|---|
+| `tsbp` | the magazine 台文BONG報 | 1 |
+| `tgb_tongsin` | the newsletter 台文通訊 | 1 |
+| `ungian_guliau_supin`, the `subset:HL` documents | written Taiwanese collected by Ungian | 0.25: larger than the other two together, and part of it repeats texts counted already |
+
+**Splitting.** None has a parallel romanization, so `hanji_segment.py` splits them as it does Hanji news, by the counts of the romanized sources. A clause is now a list of units, each a Hanji or one romanized syllable; the syllable settles its own reading, and a dictionary word matches in any mix of the two (`台uân`). Three things are kept out of the counts:
+
+- the sentence particle written `a`, whose key would read as the prefix 阿;
+- the spelling 個 for the classifier ê: it is counted as 个, the 教典 form. Folding every spelling of `variants.csv` the same way was tried and made general text worse;
+- the articles of `held_out_articles.txt`, for measuring, and every clause of theirs of five or more syllables that another of the three sources printed.
+
+**One toned syllable is one word.** An input that spells one syllable with its tone, in TPS also with its closing Space, is not cut in two when a word has that reading (`walk_buffer`). `ue5` was 鞋 by 0.1 nats only, and the new sources turned it into 有的. The rule changes 52 of the dictionary's one-syllable inputs: `tee5` 底的 → 茶, `giau7` 夯有 → 尿, `kiu7` 期有 → 舊. The cost: `iau7` is 耀, and 也有 needs its boundary (`ia7u7`, `ia-u7`). Without a tone nothing changes: `mau` stays 嘛有.
+
+**Result**, right as a whole sentence:
+
+| Set | D8 | D9 |
+|---|---|---|
+| 676 sentences of held-out `tsbp` articles, no tones typed | 69.8 % | 73.7 % |
+| the same, tones typed | 85.2 % | 88.2 % |
+| 800 news sentences from 2026-07-01 on, no tones | 81.4 % | 82.0 % |
+| gold set, dev / calib (all input variants) | 90.2 / 91.9 % | 90.3 / 91.9 % |
+
+**Cost.** `dictionary.bin` 12.3 → 13.5 MB, `association.bin` 7.0 → 7.9 MB. A key press takes as long as before.
+
+**Undo.** Revert the change as a whole. The formats are those of D8.
+
 ### D7 — Two-word context (technique 4) — cut
 
 Not planned (YAGNI). If one-word context proves limiting, it returns as its own plan: user layer only (`user_association` + `prev2_word / prev2_tl`, lookup `(prev2, prev1) → prev1 → character`, age factor per vChewing `LXPerceptor.swift:968-1017`). Bundled trigrams never.
@@ -163,12 +196,12 @@ Not planned (YAGNI). If one-word context proves limiting, it returns as its own 
 | P4b | Lost continuous pairs: final commit carries `preceding` (D4) |
 | P5 | Composing re-rank by previous word (D5) |
 | P6 | Walker penalty-only bigram (D6), four PRs: P6.0 design · P6.1 `walker_gold.py bigram` simulator + report · P6.2 pair-count artifact + lexicon reader · P6.3 walker state + penalty + identity proof + prod regressions (`ue5`, `khikhi`) |
-| P7 | Hanji-only sources — adopted in D8, split by the paired sources' counts |
+| P7 | Hanji-only sources — adopted in D8, split by the paired sources' counts; Han-Lo sources in D9 |
 
 ## USER decisions
 
 1. Predictions after Space — removed; Space keeps hiding predictions. Not to re-propose.
-3. Hanji-only text and Mandarin counts may train the model (2026-12-25, reversing "P7 not adopted"). A sentence may read dictionaries the user switched off when that predicts better.
+3. Hanji-only text, Han-Lo text and Mandarin counts may train the model (2026-12-25, reversing "P7 not adopted"). A sentence may read dictionaries the user switched off when that predicts better.
 4. Clause punctuation `，、；：,;:` — breaks the bundled chain and the next-word context (`behavioral-invariants.md` §40).
 5. Source priority — `DICT_SCORE_CAP` = 250, clamp (§8 "equal count" → "always").
 6. `phonetics::api::is_hanji` reads `CJK_RANGES`, the same table as `dictionary/common/cjk.py` (parity test `lexicon/tests/cjk_ranges_parity.rs`; `behavioral-invariants.md` §15).

@@ -226,8 +226,10 @@ current-at-release values when cutting a dictionary refresh.
   sources icorpus_hanji, moe_kautian 例句, sinpak_900leku, kok4hau7,
   taigi_bible_nt, kipsupin_2009, nmtl_dadwt, khinhoan_pojbh, naer_tggl,
   taigilyrics, plus the `mapped` articles of `corpus/taigi-typing`, whose text is
-  never committed), then from Hanji-only text split by those counts
-  (`build/hanji_segment.py`: taigitv_news, taigitv_youtube, up to 2026-06-30),
+  never committed), then from text without a parallel romanization, split by those counts
+  (`build/hanji_segment.py`): Hanji news (taigitv_news, taigitv_youtube, up to
+  2026-06-30) and Han-Lo prose (tsbp, tgb_tongsin, the `HL` part of
+  ungian_guliau_supin),
   then the Mandarin pairs below in their own column.
   Raw counts in one column per source (`count` = their sum); sentence-end punctuation
   breaks the pair chain like any other break; every
@@ -236,7 +238,11 @@ current-at-release values when cutting a dictionary refresh.
   `git submodule update --init --checkout corpus/taigi-corpus`. Not a
   `build.sh` step; `create_association_bin` reads the bigrams and
   `create_dictionary_bin` both. Method and numbers:
-  `docs/reports/2026-09-28-bigram-corpus-spike.md`, `docs/architecture/bigram-lm-roadmap.md` D8.
+  `docs/reports/2026-09-28-bigram-corpus-spike.md`, `docs/architecture/bigram-lm-roadmap.md` D8–D9.
+- `held_out_articles.txt` — ids of taigi-corpus documents that `corpus_bigrams`
+  keeps out of the three Han-Lo sources: the BONG articles the typing benchmark draws its Han-Lo
+  sentences from (and a fifth of all others, for measuring), articles that print
+  them again, and documents with a sentence of its fixed set.
 - `mandarin_words.tsv` / `mandarin_pairs.tsv` — how often Mandarin text uses the
   words this dictionary also has, and pairs of them. From the statistics release
   `stats-2026.12.14` of `chiakich/ChiaKey-Lexicon-V2`; regenerate with

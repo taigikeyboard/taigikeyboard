@@ -125,13 +125,20 @@ fn walker_bigram_keeps_the_reported_words_whole() {
         return;
     }
     // v3.9.0 fix list row 2 (`bigram-lm-roadmap.md` D6): the unigram walk
-    // split both into two frequent single syllables. trace (walker_cost,
-    // word_bigrams minus taigi_typing, D 0.75):
-    // ue5: 有 4.302 + 的 after 有 4.629 = 8.931 > 鞋 10.116 / 2^0.2 = 8.807;
-    // khikhi: (去 5.254 + 去 after 去 6.086) / 3^0.2 = 9.103 > 起去 10.733 / 6^0.2 = 7.501.
+    // split both into two frequent single syllables.
+    // ue5 is one syllable with its tone, which is never cut in two (D9; by the
+    // counts alone 有 + 的 8.71 < 鞋 8.81), and so is giau7, else 夯有. A typed
+    // boundary or no tone leaves the two words possible.
+    // khikhi, trace (walker_cost, word_bigrams minus taigi_typing, D 0.75):
+    // (去 5.254 + 去 after 去 6.086) / 3^0.2 = 9.103 > 起去 10.733 / 6^0.2 = 7.501.
     // POJ `oe5` (ôe, one syllable, no split edge) is the negative control.
     let cases = [
         ("tl", "ue5", "鞋"),
+        ("tl", "giau7", "尿"),
+        ("tl", "u7e5", "有的"),
+        ("tl", "u-e5", "有的"),
+        ("tl", "mau", "嘛有"),
+        ("tl", "-mau", "-嘛有"),
         ("tl", "khikhi", "起去"),
         ("poj", "khikhi", "起去"),
         ("poj", "oe5", "鞋"),

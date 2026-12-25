@@ -153,10 +153,9 @@ fn a_toneless_first_syllable_a_longer_one_straddles_is_listed() {
     assert_eq!(type_keys(&mut engine, " ", &config).display_text, "你熇");
 }
 
-// The conversion walks the same lattice as slot 0, so it takes the walker
-// bigram too (`bigram-lm-roadmap.md` D6). trace: `ㄨㆤˊ` = uê5; the unigram
-// walk split it 有 4.496 + 的 4.173 = 8.669 < 鞋 8.726; 的 after 有 costs
-// 4.687 → 9.183, and the one word wins.
+// The conversion walks the same lattice as slot 0, so one syllable with its
+// tone is never cut in two there either (`walk_buffer`). trace: `ㄨㆤˊ` = uê5;
+// 有 + 的 costs 8.71 and 鞋 8.81 by the counts alone.
 #[test]
 fn a_split_of_two_frequent_syllables_converts_as_the_one_word() {
     if !production_lexicon_ready() {

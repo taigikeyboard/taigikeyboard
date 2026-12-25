@@ -218,7 +218,7 @@ class CountSourceTests(unittest.TestCase):
         self.assertEqual(MODEL.counts, frozen)
 
 
-class SourcesWithoutRomanizationTests(unittest.TestCase):
+class UnalignedSourcesTests(unittest.TestCase):
     @staticmethod
     def _doc(day: str, text: str) -> dict:
         return {"text": text, "metadata": {"publication_date": day}}
@@ -238,11 +238,82 @@ class SourcesWithoutRomanizationTests(unittest.TestCase):
         counts = cb.Counts()
         bad_man = ("歹人", "phainn2lang5")
         counts.unigrams[bad_man]["s"] = 5
-        with mock.patch.dict(cb.HANJI_SOURCES, {"news": lambda: iter(["我歹人龘好"])}, clear=True):
-            cb.add_hanji_sources(cb.HANJI_SOURCES, LEXICON, counts)
+        with mock.patch.dict(cb.UNALIGNED_SOURCES, {"news": lambda: iter(["我歹人龘好"])}, clear=True):
+            cb.add_unaligned_sources(cb.UNALIGNED_SOURCES, LEXICON, counts)
         self.assertEqual({pair: dict(c) for pair, c in counts.bigrams.items()}, {(("我", "gua2"), bad_man): {"news": 1}})
         self.assertEqual(counts.unigrams[bad_man], {"s": 5, "news": 1})
         self.assertEqual(counts.stats["news"], {"clauses": 1, "tok:in-vocab": 3, "tok:oov": 1})
+
+    def test_han_lo_clauses_mix_scripts_and_end_at_punctuation_and_numbers(self):
+        # A space or a hyphen joins, a tone digit belongs to its syllable.
+        self.assertEqual(
+            list(cb.split_han_lo_clauses("Góa ti7新聞 pò-tō，好\n人2026年")),
+            [["Góa", "ti7", "新", "聞", "pò", "tō"], ["好"], ["人"], ["年"]],
+        )
+
+    def test_the_particle_a_ends_a_clause_and_the_prefix_does_not(self):
+        self.assertEqual(list(cb.split_han_lo_clauses("好--a我好 a。人a")), [["好"], ["我", "好"], ["人"]])
+        self.assertEqual(list(cb.split_han_lo_clauses("a-bú tī")), [["a", "bú", "tī"]])
+
+    def test_held_out_articles_are_left_out_wherever_they_were_printed(self):
+        def doc(name: str, text: str, *tags: str) -> dict:
+            return {"id": name, "text": text, "metadata": {"tags": list(tags)}}
+
+        docs = {
+            "a": [doc("a:1", "我tī新聞報導，我好"), doc("a:2", "好人。好人。好人。好人。好")],
+            "b": [doc("b:1", "我ti7新聞報導，我好", "HL"), doc("b:2", "歹人")],
+        }
+        with tempfile.TemporaryDirectory() as d:
+            held_out = Path(d) / "held_out.txt"
+            held_out.write_text("a:1\n", encoding="utf-8")
+            with (
+                mock.patch.object(cb, "HELD_OUT_ARTICLES", held_out),
+                mock.patch.object(cb, "_jsonl", lambda name: iter(docs[name])),
+            ):
+                self.assertEqual(list(cb.han_lo_clauses("a")()), [("好", "人")] * cb.SENTENCE_CAP)
+                self.assertEqual(list(cb.han_lo_clauses("b", tag="HL")()), [("我", "好")])
+
+    def test_a_held_out_id_the_corpus_lost_fails_loud(self):
+        with tempfile.TemporaryDirectory() as d:
+            held_out = Path(d) / "held_out.txt"
+            held_out.write_text("a:9\n", encoding="utf-8")
+            with (
+                mock.patch.object(cb, "HELD_OUT_ARTICLES", held_out),
+                mock.patch.object(cb, "_jsonl", lambda name: iter([])),
+                self.assertRaisesRegex(ValueError, "not in the corpus: .*a:9"),
+            ):
+                list(cb.han_lo_clauses("a")())
+
+    def test_han_lo_text_is_read_by_its_own_romanization(self):
+        counts = cb.Counts()
+        counts.unigrams[NEWS]["s"] = 5
+        clause = ["我", "ti7", "新", "bun5", "po3", "導", "Hello"]
+        with mock.patch.dict(cb.UNALIGNED_SOURCES, {"magazine": lambda: iter([clause])}, clear=True):
+            cb.add_unaligned_sources(cb.UNALIGNED_SOURCES, LEXICON, counts)
+        self.assertEqual(set(counts.bigrams), {(("我", "gua2"), ("佇", "ti7")), (("佇", "ti7"), NEWS), (NEWS, REPORT)})
+        self.assertEqual(counts.stats["magazine"], {"clauses": 1, "tok:in-vocab": 4, "tok:oov": 1})
+
+    def test_the_classifier_is_counted_in_its_recommended_spelling(self):
+        words = {("彼个", "hit4e5"), ("彼個", "hit4e5"), ("個", "ko3"), ("逐個", "tak8e5")}
+        self.assertEqual(cb.recommended_classifier(("彼個", "hit4e5"), words), ("彼个", "hit4e5"))
+        for kept in [("個", "ko3"), ("逐個", "tak8e5"), ("彼个", "hit4e5")]:
+            self.assertEqual(cb.recommended_classifier(kept, words), kept)
+
+    def test_a_source_without_a_clause_fails_loud(self):
+        counts = cb.Counts()
+        counts.unigrams[NEWS]["s"] = 5
+        with (
+            mock.patch.dict(cb.UNALIGNED_SOURCES, {"empty": lambda: iter([])}, clear=True),
+            self.assertRaisesRegex(ValueError, "empty: no clause"),
+        ):
+            cb.add_unaligned_sources(cb.UNALIGNED_SOURCES, LEXICON, counts)
+
+    def test_syllables_in_either_romanization_get_one_key(self):
+        keys = cb.syllable_keys({"tsit", "chit", "góa", "guá", "chiaN2", "e5", "siuN", "〇", "ホ"})
+        self.assertEqual(
+            keys,
+            {"tsit": "tsit4", "chit": "tsit4", "góa": "gua2", "guá": "gua2", "chiaN2": "tsiann2", "e5": "e5", "siuN": "siunn1"},
+        )
 
     def test_mandarin_pairs_fill_their_own_column(self):
         with tempfile.TemporaryDirectory() as d:

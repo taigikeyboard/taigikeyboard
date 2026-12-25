@@ -1121,8 +1121,8 @@ mod tests {
         typist.type_text("l");
         let reply = typist.key(typed(","), list(Some(0)));
         assert!(reply.handled && !reply.is_composing);
-        // trace (production dictionaries): 你 lí is counted more often than 來 lâi.
-        assert_eq!(effects(&reply), vec![insert("你，"), closed()]);
+        // trace (production dictionaries): 來 lâi is counted more often than 你 lí (69 575 : 68 198).
+        assert_eq!(effects(&reply), vec![insert("來，"), closed()]);
 
         typist.type_text("l");
         let chorded = typist.key(chord(",", CONTROL, None), list(Some(0)));

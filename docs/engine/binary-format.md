@@ -13,8 +13,8 @@ Four read-only binary assets live in the dictionary bundle (`assets/dictionaries
 
 | File | Magic | Purpose | Size |
 |---|---|---|---|
-| `dictionary.bin` | `TKDB` | rowid → {bitmask, frequency, hanzi, tl, walker_cost} + walker bigram pair counts | ~12.3 MB |
-| `association.bin` | `TKWA` | prev_word → list of next-word predictions | ~7.0 MB |
+| `dictionary.bin` | `TKDB` | rowid → {bitmask, frequency, hanzi, tl, walker_cost} + walker bigram pair counts | ~13.5 MB |
+| `association.bin` | `TKWA` | prev_word → list of next-word predictions | ~7.9 MB |
 | `dictionary.fst` | (fst) | prefix key → rowid (for prefix + exact lookup) | ~9.2 MB |
 | `syllables.fst` | (fst) | valid-syllable inventory per romanization family (§3.5) | small |
 
@@ -183,7 +183,7 @@ One byte-sorted key section holds two kinds of key; the reader needs no special 
 | Key | Built by | Entries | `count` |
 |---|---|---|---|
 | one hanji (v1 shape) | `build/associations.py::compute_associations` | intra-word pairs from 2–5-character dictionary words (`dictionary.csv`) | dictionary frequency |
-| `hanji\u{1}tl` — display-form TL, `\u{1}` separator (`association_reader::word_key`) | `build/associations.py::compute_word_associations` | corpus continuations (`shared/data/word_bigrams.tsv.gz`, P2 of the bigram LM roadmap), variant hanji folded to the 教典 form via `variants.csv`, top 30 per key, weighted count ≥ 2 | weighted corpus pair count (`taigi_bible_nt` × 0.5, `taigilyrics` × 0.25, `mandarin` × 0, others × 1) |
+| `hanji\u{1}tl` — display-form TL, `\u{1}` separator (`association_reader::word_key`) | `build/associations.py::compute_word_associations` | corpus continuations (`shared/data/word_bigrams.tsv.gz`, P2 of the bigram LM roadmap), variant hanji folded to the 教典 form via `variants.csv`, top 30 per key, weighted count ≥ 2 | weighted corpus pair count (`taigi_bible_nt` × 0.5, `taigilyrics` × 0.25, `ungian_guliau_supin` × 0.25, `mandarin` × 0, others × 1) |
 
 `bitmask` is the source flags of the **next** word's dictionary row in every namespace, so `AssociationFilter` (§4.3) filters both alike. v1 files (character keys only) are rejected by the reader with a `v1→v2` rebuild hint — the two artifacts ship in lockstep (`docs/architecture/bigram-lm-roadmap.md` § D3).
 
