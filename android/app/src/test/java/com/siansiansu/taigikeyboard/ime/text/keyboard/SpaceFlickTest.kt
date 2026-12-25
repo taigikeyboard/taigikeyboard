@@ -176,6 +176,16 @@ class SpaceFlickTest {
         cancelled.cancel()
         assertEquals(Phase.IDLE, cancelled.phase)
         assertEquals(TouchOutcome.SPACE, cancelled.end(startX + 60f, startY, 120L))
+
+        // Multi-touch handoff: rollover and in-time armed commit Space; drift and armed-past-limit do not.
+        val rollover = trackerStartedOnSpaceBar()
+        assertTrue(rollover.shouldCommitSpaceOnInterrupt(80L))
+        assertTrue(rollover.move(startX + 50f, startY, 100L))
+        assertTrue(rollover.shouldCommitSpaceOnInterrupt(SpaceFlick.MAXIMUM_DURATION_MS))
+        assertFalse(rollover.shouldCommitSpaceOnInterrupt(SpaceFlick.MAXIMUM_DURATION_MS + 1L))
+        val driftedInterrupt = trackerStartedOnSpaceBar()
+        assertFalse(driftedInterrupt.move(startX + 20f, startY, 80L, driftedOffKey = true))
+        assertFalse(driftedInterrupt.shouldCommitSpaceOnInterrupt(90L))
     }
 
     // INVARIANT_space_flick_commits_without_space (docs/architecture/behavioral-invariants.md §65)

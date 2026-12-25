@@ -41,7 +41,7 @@ While the extended popup is showing, finger movement across the popup glyph row 
 
 ### `INVARIANT_keyboard_multi_touch_first_pointer_cancels`
 
-When a second `ACTION_POINTER_DOWN` arrives while a first pointer is mid-press, the IME synthesizes an `ACTION_UP` for the first pointer's active key BEFORE handing focus to the new pointer's hit-tested key. Two pointers never simultaneously drive two key-press flows. The synthetic `ACTION_UP` commits the first pointer's press unless `shouldBlockNextKeyCode` (set by long-press paths SPACE / LANGUAGE_SWITCH → IME picker) is true, or a space-bar touch with space-bar flick enabled has already drifted off the key (`hasDriftedOffKey`, where a non-flick key would already have cancelled on drift).
+When a second `ACTION_POINTER_DOWN` arrives while a first pointer is mid-press, the IME synthesizes an `ACTION_UP` for the first pointer's active key BEFORE handing focus to the new pointer's hit-tested key. Two pointers never simultaneously drive two key-press flows. The synthetic `ACTION_UP` commits the first pointer's press unless `shouldBlockNextKeyCode` (set by long-press paths SPACE / LANGUAGE_SWITCH → IME picker) is true, or a space-bar touch with space-bar flick enabled cannot commit on interrupt (`SpaceFlickTracker.shouldCommitSpaceOnInterrupt` — drifted off the key, or armed and held past 300 ms).
 
 Distinct from this: a same-`pointerId` `ACTION_DOWN` arriving without a clearing UP/CANCEL (stale-state recovery) drops the prior press without committing.
 

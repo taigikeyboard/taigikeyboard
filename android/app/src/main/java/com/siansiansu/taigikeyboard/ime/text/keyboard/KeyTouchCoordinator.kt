@@ -249,7 +249,7 @@ class KeyTouchCoordinator(
             // which `KeyView.onFlorisTouchEvent` interprets as a press
             // dispatch when not blocked by long-press / popup state). Pins
             // `INVARIANT_keyboard_multi_touch_first_pointer_cancels`.
-            endKeyPress(committed = spaceFlick?.hasDriftedOffKey != true)
+            endKeyPress(committed = spaceFlick?.shouldCommitSpaceOnInterrupt(eventTimeMs) != false)
             activePointerId = pointerId
             activeX = newX
             activeY = newY

@@ -131,6 +131,9 @@ internal class SpaceFlickTracker(
         phase = Phase.IDLE
     }
 
+    /** Whether a multi-touch handoff at [timeMs] may commit a space for this touch. */
+    fun shouldCommitSpaceOnInterrupt(timeMs: Long): Boolean = !hasDriftedOffKey && !(phase == Phase.ARMED && timeMs - startTimeMs > SpaceFlick.MAXIMUM_DURATION_MS)
+
     /** Resolves the touch outcome on pointer up. */
     fun end(
         x: Float,

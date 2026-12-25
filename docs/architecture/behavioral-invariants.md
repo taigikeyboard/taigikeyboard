@@ -1467,6 +1467,7 @@ Both mobile apps offer an opt-in quick left or right flick on the space bar to s
 ### `INVARIANT_space_flick_mutual_exclusion`
 
 - Every space-bar touch ends as a space, a mode switch, or neither — never both a space and a switch.
+- Slow-drag platform difference: on Android, an armed flick held past `300 ms` ends as neither a space nor a switch (no cursor drag takes over); on iOS, KeyboardKit retains ownership of a non-flick touch (`SpaceFlickReleaseGate` replays a held space if KeyboardKit released before long-press cursor drag began).
 
 **Tests**: iOS `ios/TaigiKeyboardTests/SpaceFlickTests.swift`, `ios/TaigiKeyboardTests/SettingsKeyTests.swift`, `ios/TaigiKeyboardTests/SharedSettingsTests.swift`, `ios/TaigiKeyboardTests/ComposingManagerTests.swift`; Android `android/app/src/test/java/com/siansiansu/taigikeyboard/ime/text/keyboard/SpaceFlickTest.kt`, `android/app/src/test/java/com/siansiansu/taigikeyboard/ime/settings/LayoutPicksTest.kt`.
 
