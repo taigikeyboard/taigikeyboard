@@ -306,7 +306,8 @@ introspection XML and the `serialize` functions were read, not remembered).
   (`IBUS_CAP_SURROUNDING_TEXT` → `DeleteSurroundingText`); a client without it gets
   the mark after the space, as typed (logged, named). The delete is blind, so the swap first
   checks that the client's surrounding text reports a space before a collapsed caret (IBus
-  `SetSurroundingText`, asked for on `FocusIn`; Fcitx5 `surroundingText()`, read per key; #866). The Telex guide (Windows draws a card, macOS a panel) is shown
+  `SetSurroundingText`, asked for on `FocusIn` and preserved across same-field `Reset`; Fcitx5
+  watches `InputContextSurroundingTextUpdated` and seeds on `activate()` / `InputContextReset`; #866). The Telex guide (Windows draws a card, macOS a panel) is shown
   as a table of guide rows with no labels and no highlight, while `telexGuideShown` is on
   and neither candidates nor the picker hold the table: there is one table, so the guide gives way
   while candidates are up and returns when they go (#684, named divergence). The symbol picker (`toggle_symbol_picker`) is a lookup table of the

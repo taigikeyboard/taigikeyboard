@@ -38,6 +38,15 @@ pub const CUSTOM_CSV_MAX_FILE_BYTES: u64 = 5 * 1024 * 1024;
 /// classifies a key as Telex before the engine resolves it (desktop-core).
 pub use composing::telex::TELEX_KEYS;
 
+/// Whether text opens with a Latin letter (D6) or ASCII digit `0`–`9` eligible
+/// for cursor look-around Han-Lo leading-space prepend without changing D6
+/// single-entry dictionary boundaries.
+pub use phonetics::api::starts_with_han_lo_alphanumeric;
+
+/// Whether text opens with a Hanji scalar (D6) eligible for cursor look-around
+/// Han-Lo leading-space prepend after Latin letters or ASCII digits.
+pub use phonetics::api::starts_with_hanji;
+
 /// The files the user's stores live in, by name — for a platform that moves
 /// them itself (the web).
 #[cfg(feature = "user-data")]

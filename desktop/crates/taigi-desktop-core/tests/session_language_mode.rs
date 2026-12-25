@@ -155,7 +155,6 @@ fn composing_auto_space_promotes_survives_edits_and_swallows_on_leading_hyphen_c
     assert!(fixture.state.armed_auto_space);
     assert!(!fixture.state.composing_auto_space);
     fixture.state.surrounding = SurroundingCursor::from_surrounding("ho ", 3, 3);
-    fixture.state.text_before_caret = fixture.state.surrounding.to_text_before_caret();
 
     // Typing `-` moves the idle arm into `composing_auto_space`.
     assert!(fixture.letter("-"));

@@ -348,18 +348,32 @@ class ComposingManager(
     fun commitPreeditThenInsertExternal(
         text: String,
         ic: InputConnection,
-    ) {
+        hostCursor: HostCursorContext? = null,
+    ): ContinuousCommitOutcome {
         logger.tdebug(TAG) { "[COMPOSE] fn=commitPreeditThenInsertExternal len=${text.length}" }
         val settings = settingsProvider.current
-        applyAsSelfCommit(
-            RustEngineBridge.composingCommitPreeditThenInsertExternal(
-                text,
-                settings,
-                currentGeneration,
-                nextWordContext(),
-            ),
-            ic,
+        val resolvedHostCursor =
+            hostCursor
+                ?: if (_isComposing.value) {
+                    probeHostCursorContext(ic, _displayText.value, isCompositionCaretArmed(), composingCaretUtf16)
+                } else {
+                    null
+                }
+        val result = RustEngineBridge.composingCommitPreeditThenInsertExternal(
+            text,
+            settings,
+            currentGeneration,
+            nextWordContext(),
+            hostCursor = resolvedHostCursor,
         )
+        val finalized = result.outcome as? ContinuousCommitOutcome.Finalized
+        applyAsSelfCommit(
+            result.transition,
+            ic,
+            swallowPrecedingAutoSpace = finalized?.swallowsPrecedingAutoSpace == true,
+            prependLeadingSpace = finalized?.prependsLeadingSpace == true,
+        )
+        return result.outcome
     }
 
     fun reset(ic: InputConnection) {

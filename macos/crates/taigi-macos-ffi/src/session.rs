@@ -496,6 +496,9 @@ impl ComposingEffectExecutor for RecordingSurface<'_> {
                     proto::HostContextAvailability::HostContextUnavailable => {
                         EngineHostContextAvailability::HostContextUnavailable as i32
                     }
+                    proto::HostContextAvailability::HostContextSelection => {
+                        EngineHostContextAvailability::HostContextSelection as i32
+                    }
                 },
                 caret_matches_arm: host.caret_matches_arm,
                 char_before: host.char_before.clone(),
@@ -1644,7 +1647,7 @@ mod tests {
         typist.type_text("ta");
         let reply = typist.key(typed(" "), no_list());
         assert!(reply.handled && !reply.is_composing);
-        assert_eq!(effects(&reply), vec![insert("ta "), closed(), arm()]);
+        assert_eq!(effects(&reply), vec![insert("ta "), closed()]);
     }
 
     /// The window switched off since the last key: the list comes down

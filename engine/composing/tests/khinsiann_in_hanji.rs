@@ -1527,8 +1527,6 @@ fn hyphen_only_buffers_emit_zero_candidates_and_commit_cleanly() {
         Intent::ConfirmCompositionThenInsert {
             candidate: None,
             text: " ".into(),
-            auto_space_enabled: true,
-            candidate_spacing_enabled: true,
         },
         &cfg,
     );

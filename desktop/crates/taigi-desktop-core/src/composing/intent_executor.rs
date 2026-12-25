@@ -11,11 +11,11 @@ use super::{
 use crate::engine;
 use crate::keys::{
     tps_keyboard_cap_of, CandidateNavigation, ComposingKeyBindings, ComposingKeyIntent,
-    ComposingState, KeyEventSnapshot, TpsKeyCapIndex,
+    ComposingState, KeyEventSnapshot, ToneInputScheme, TpsKeyCapIndex,
 };
 use crate::platform::DesktopPlatform;
 use crate::policies;
-use crate::settings::{keys, InputMode, SettingsDocument};
+use crate::settings::{keys, InputMode, SettingsDocument, SyllableSeparator};
 
 /// What an armed auto space allows a pass-through key to do on this surface.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -180,13 +180,7 @@ pub fn perform_intent(
             let candidate = surface
                 .selected_index()
                 .and_then(|index| list.resolve(index, false));
-            match manager.confirm_composition_then_insert(
-                candidate,
-                &document_text,
-                settings.effective_auto_space(),
-                spaces_candidate_commits(settings),
-                surface,
-            ) {
+            match manager.confirm_composition_then_insert(candidate, &document_text, surface) {
                 ConfirmCompositionThenInsertOutcome::Finalized {
                     leaves_trailing_auto_space,
                 } => {
@@ -237,7 +231,7 @@ pub fn perform_intent(
             // The swap attaches what the key writes: the mark follows the
             // output's width, not the script of the word before the caret.
             let swapping = punctuation.as_deref().unwrap_or(&typed);
-            if resolve_and_swap_idle(swapping, manager, surface) {
+            if resolve_idle_pass_through(swapping, manager, surface) {
                 return true;
             }
             // Text this input method writes itself: punctuation the client
@@ -352,21 +346,37 @@ pub fn insert_symbol(
     manager: &mut ComposingManager,
     surface: &mut impl IntentSurface,
 ) {
-    if !resolve_and_swap_idle(symbol, manager, surface) {
+    if !resolve_idle_pass_through(symbol, manager, surface) {
         surface.insert_external(symbol);
         manager.record_external_commit(symbol);
         manager.note_character_typed_outside_composition(symbol);
     }
 }
 
+/// Whether a key the classifier passes through while idle may prepend a Han-Lo
+/// leading space (`我` + `q` → `我 q`, `我` + `1` → `我 1`, `100` + `箍` → `100 箍`).
+pub fn pass_through_may_prepend(snapshot: &KeyEventSnapshot, settings: &SettingsDocument) -> bool {
+    if !settings.effective_han_lo_auto_space() {
+        return false;
+    }
+    let input_mode = settings.choice(&keys::INPUT_MODE);
+    let tone_scheme: ToneInputScheme = settings.choice(&keys::TONE_INPUT_SCHEME);
+    let Some(typed) = ComposingKeyIntent::document_text(snapshot, input_mode) else {
+        return false;
+    };
+    (dispatch::starts_with_han_lo_alphanumeric(&typed) || dispatch::starts_with_hanji(&typed))
+        && !ComposingKeyIntent::starts_composition_when_idle(&typed, input_mode, tone_scheme)
+}
+
 /// Whether a key the classifier passes through is one this input method
 /// consumes all the same: punctuation it writes itself (full width, the TPS
 /// punctuation chord included), the text of a remapped key
-/// (`KeyEventSnapshot::is_remapped`), an attaching mark right after an
-/// auto space, or the first bare idle Space immediately after an auto space
-/// (`armed`: the shell's best answer before the key runs — at least the arm;
-/// a shell that knows its document cannot take the swap folds that in via
-/// [`ArmedAutoSpace::SwallowOnly`]).
+/// (`KeyEventSnapshot::is_remapped`), an idle alphanumeric key eligible for
+/// Han-Lo leading-space prepend ([`pass_through_may_prepend`]), an attaching
+/// mark right after an auto space, or the first bare idle Space immediately
+/// after an auto space (`armed`: the shell's best answer before the key runs —
+/// at least the arm; a shell that knows its document cannot take the swap folds
+/// that in via [`ArmedAutoSpace::SwallowOnly`]).
 pub fn pass_through_may_consume(
     snapshot: &KeyEventSnapshot,
     settings: &SettingsDocument,
@@ -380,6 +390,9 @@ pub fn pass_through_may_consume(
     if snapshot.is_remapped || document_punctuation(settings, &typed).is_some() {
         return true;
     }
+    if pass_through_may_prepend(snapshot, settings) {
+        return true;
+    }
     if !spaces_candidate_commits(settings) {
         return false;
     }
@@ -387,7 +400,7 @@ pub fn pass_through_may_consume(
         ArmedAutoSpace::None => false,
         ArmedAutoSpace::SwallowOnly => is_bare_space(snapshot, &typed),
         ArmedAutoSpace::SwapAndSwallow => {
-            is_bare_space(snapshot, &typed) || engine::is_attaching_punctuation(&typed)
+            is_bare_space(snapshot, &typed) || text_may_swap(&typed, settings)
         }
     }
 }
@@ -411,7 +424,7 @@ pub fn pass_through_may_swap(snapshot: &KeyEventSnapshot, settings: &SettingsDoc
         return true;
     }
     let punctuation = document_punctuation(settings, &typed);
-    engine::is_attaching_punctuation(punctuation.as_deref().unwrap_or(&typed))
+    text_may_swap(punctuation.as_deref().unwrap_or(&typed), settings)
 }
 
 /// Whether a key arriving mid-composition could commit the composition to the
@@ -428,6 +441,7 @@ pub fn composing_key_may_swallow(
         return false;
     }
     let bindings = ComposingKeyBindings::from_document(settings, platform);
+    let is_showing_candidates = is_showing_candidates && bindings.is_candidate_window_enabled;
     let may_commit = |state| {
         matches!(
             ComposingKeyIntent::intent(snapshot, state, is_showing_candidates, &bindings, platform),
@@ -445,11 +459,17 @@ pub fn composing_key_may_swallow(
 
 /// Whether a picked `symbol` (`insert_symbol`) would take an armed auto
 /// space's place: the swap's switch on (`spaces_candidate_commits`) and
-/// `symbol` attaching punctuation (`swap_auto_space`). For a shell that
-/// must make the swap's client checks before the pick runs (macOS), and
-/// only asks them when this holds.
+/// `symbol` attaching punctuation or the khinsiann `·` joiner outside the
+/// Space separator. For a shell that must make the swap's client checks
+/// before the pick runs (macOS), and only asks them when this holds.
 pub fn symbol_may_swap(symbol: &str, settings: &SettingsDocument) -> bool {
-    spaces_candidate_commits(settings) && engine::is_attaching_punctuation(symbol)
+    spaces_candidate_commits(settings) && text_may_swap(symbol, settings)
+}
+
+fn text_may_swap(text: &str, settings: &SettingsDocument) -> bool {
+    engine::is_attaching_punctuation(text)
+        || (engine::is_joiner_punctuation(text)
+            && settings.choice(&keys::SYLLABLE_SEPARATOR) != SyllableSeparator::Space)
 }
 
 /// Re-reads the candidates for the composition as it now stands. With the
@@ -585,8 +605,9 @@ fn is_bare_space(snapshot: &KeyEventSnapshot, typed: &str) -> bool {
 }
 
 /// Asks the engine whether `text` written outside a composition swaps with an
-/// armed auto space and executes the verdict against `surface`.
-fn resolve_and_swap_idle(
+/// armed auto space or prepends a Han-Lo leading space, and executes the
+/// verdict against `surface`.
+fn resolve_idle_pass_through(
     text: &str,
     manager: &mut ComposingManager,
     surface: &mut impl IntentSurface,
@@ -594,21 +615,28 @@ fn resolve_and_swap_idle(
     let Some(res) = manager.resolve_idle_key(text, false, false, surface) else {
         return false;
     };
-    if res.action() != engine::IdleAutoSpaceAction::IdleAutoSpaceSwapPrecedingSpaceWithText {
-        return false;
+    match res.action() {
+        engine::IdleAutoSpaceAction::IdleAutoSpaceSwapPrecedingSpaceWithText => {
+            if !surface.swap_preceding_space(&res.replacement_text) {
+                return false;
+            }
+            manager.note_character_typed_outside_composition(text);
+            if matches!(
+                res.next_arm(),
+                engine::AutoSpaceArmKind::AutoSpaceArmRomanSpace
+                    | engine::AutoSpaceArmKind::AutoSpaceArmBracketSpace
+            ) {
+                surface.arm_swap();
+            }
+            true
+        }
+        engine::IdleAutoSpaceAction::IdleAutoSpacePrependLeadingSpaceToText => {
+            surface.insert_external(&res.replacement_text);
+            manager.note_character_typed_outside_composition(text);
+            true
+        }
+        _ => false,
     }
-    if !surface.swap_preceding_space(&res.replacement_text) {
-        return false;
-    }
-    manager.note_character_typed_outside_composition(text);
-    if matches!(
-        res.next_arm(),
-        engine::AutoSpaceArmKind::AutoSpaceArmRomanSpace
-            | engine::AutoSpaceArmKind::AutoSpaceArmBracketSpace
-    ) {
-        surface.arm_swap();
-    }
-    true
 }
 
 /// The trailing auto space after an explicit commit that the engine marked

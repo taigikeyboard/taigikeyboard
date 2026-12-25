@@ -538,6 +538,11 @@ impl TextService_Impl {
             };
             Ok((outcome, editor.composition.take()))
         });
+        if session.is_err() {
+            if let Some(manager) = coordinator.manager(token) {
+                manager.disarm_auto_space();
+            }
+        }
         drop(coordinator);
         // The window is touched only now — outside the session and the
         // engine lock, so a host re-entering us from `BeginUIElement` /
@@ -703,18 +708,37 @@ impl TextService_Impl {
         &self,
         coordinator: &mut MutexGuard<'_, ComposingSessionCoordinator>,
     ) {
-        let (releases, resets) = {
+        let (releases, resets, disarm_pending, dropped_ranges, owned_tokens) = {
             let mut state = self.state.borrow_mut();
             let releases = std::mem::take(&mut state.deferred_releases);
-            let resets: Vec<ContextToken> = state
-                .contexts
-                .entries_mut()
-                .filter_map(|entry| {
-                    std::mem::take(&mut entry.state.is_engine_reset_pending).then_some(entry.token)
-                })
-                .collect();
-            (releases, resets)
+            let disarm_pending = std::mem::take(&mut state.is_auto_space_disarm_pending);
+            let dropped_ranges = std::mem::take(&mut state.deferred_dropped_ranges);
+            let mut owned_tokens = Vec::new();
+            let mut resets = Vec::new();
+            for entry in state.contexts.entries_mut() {
+                owned_tokens.push(entry.token);
+                if std::mem::take(&mut entry.state.is_engine_reset_pending) {
+                    resets.push(entry.token);
+                }
+            }
+            (
+                releases,
+                resets,
+                disarm_pending,
+                dropped_ranges,
+                owned_tokens,
+            )
         };
+        drop(dropped_ranges);
+        if disarm_pending {
+            if let Some(owner) = coordinator.current_owner() {
+                if owned_tokens.contains(&owner) {
+                    if let Some(manager) = coordinator.manager(owner) {
+                        manager.disarm_auto_space();
+                    }
+                }
+            }
+        }
         for token in resets {
             if let Some(manager) = coordinator.manager(token) {
                 manager.disarm_auto_space();

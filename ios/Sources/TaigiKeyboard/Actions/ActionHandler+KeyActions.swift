@@ -58,17 +58,14 @@ extension ActionHandler {
 
         // Taigi mode (POJ/TL/TPS) composing logic
 
-        // Standalone digit: commit directly without entering composing mode.
+        // Standalone digit: route through non-composing insertion so Han-Lo
+        // look-behind can prepend a leading space after Hanji (`我` + `1` → `我 1`).
         // Digits only enter composing as tone markers appended to existing romanization.
         if !composingManager.isComposing, processedChar.first?.isNumber == true {
             if nextWordController.isShowing {
                 nextWordController.clearDisplay()
             }
-            hostText.insert(processedChar)
-            if wasEngineSpaceArmedAtEventStart || engineBareHanjiArmed {
-                composingManager.recordExternalCommit(processedChar)
-                applyEngineArm(.autoSpaceArmNone, fromMarkedCommit: false)
-            }
+            insertNonComposingCharacter(processedChar)
             return true
         }
 
@@ -143,6 +140,14 @@ extension ActionHandler {
         return true
     }
 
+    /// True when `text` starts with an ASCII digit (`0`–`9`), excluding
+    /// full-width and other Unicode numerals (`５`, `²`, `①`, `٣`).
+    // CROSS-PLATFORM INVARIANT — mirrors Android `TextInputKeyHandler.kt` `isAsciiDigit`.
+    static func isAsciiDigit(_ text: String) -> Bool {
+        guard let scalar = text.unicodeScalars.first else { return false }
+        return scalar.value >= 0x30 && scalar.value <= 0x39
+    }
+
     /// Whether typing `char` spends a one-shot Shift: only a cased letter does.
     /// Tone digits, the hyphen, TPS Bopomofo and TPS tone marks carry no case,
     /// so a Shift stays armed across them for the next letter.
@@ -194,10 +199,10 @@ extension ActionHandler {
                 }
                 return
             }
-            // D13: Han-Lo look-behind for English Latin letters after Hanji (`我|` + `h` → `我 h`).
+            // D13: symmetric Han-Lo look-behind for Latin letters, ASCII digits, or Hanji (`我|` + `h` → `我 h`, `我|` + `1` → `我 1`, `100|` + `箍` → `100 箍`).
             if settings.isAutoSpaceEnabled,
                settings.isHanLoAutoSpaceEnabled,
-               char.first?.isLetter == true
+               char.first?.isLetter == true || Self.isAsciiDigit(char)
             {
                 let hostCursor = hostText.cursorContext(caretMatchesArm: false)
                 let res = composingManager.resolveIdleKey(
@@ -217,29 +222,11 @@ extension ActionHandler {
             return
         }
 
-        // Mobile joiner `·` is not in engine `is_attaching_punctuation`; keep the swap here
-        // and sync the engine with `recordExternalCommit`. Only `RomanSpace` is replaced —
-        // `BracketSpace` (half-width punctuation swap or bracketed pair) keeps its space.
-        if wasEngineRomanSpaceArmedAtEventStart,
-           isCandidateSpacingOn,
-           Self.joinerReplacesAutoSpace(
-               isEnglishMode: false,
-               syllableSeparator: settings.syllableSeparator,
-           ),
-           RustEngineBridge.isJoinerPunctuation(char),
-           (proxy.selectedText ?? "").isEmpty,
-           hostText.matchesArmedCaretAnchor(),
-           proxy.documentContextBeforeInput?.last == " "
+        // Attaching punctuation and the khinsiann `·` joiner when the engine has
+        // an armed space: delegate to `ResolveIdleKey` (op 47).
+        if wasEngineSpaceArmedAtEventStart,
+           RustEngineBridge.isAttachingPunctuation(char) || RustEngineBridge.isJoinerPunctuation(char)
         {
-            hostText.deleteBackward()
-            hostText.insert(char)
-            composingManager.recordExternalCommit(char)
-            applyEngineArm(.autoSpaceArmNone, fromMarkedCommit: false)
-            return
-        }
-
-        // Attaching punctuation when the engine has an armed space: delegate to `ResolveIdleKey` (op 47).
-        if wasEngineSpaceArmedAtEventStart, RustEngineBridge.isAttachingPunctuation(char) {
             let preBefore = proxy.documentContextBeforeInput ?? ""
             let preAfter = proxy.documentContextAfterInput
             let hostCursor = hostText.cursorContext(caretMatchesArm: hostText.matchesArmedCaretAnchor())
@@ -262,6 +249,28 @@ extension ActionHandler {
                 return
             }
             applyEngineArm(res.nextArm, fromMarkedCommit: false)
+            hostText.insert(char)
+            return
+        }
+
+        // Idle non-composing Latin letters, ASCII digits, or Hanji: symmetric Han-Lo look-behind prepend only.
+        if settings.isAutoSpaceEnabled,
+           settings.isHanLoAutoSpaceEnabled,
+           settings.inputMode != .tps,
+           char.first?.isLetter == true || Self.isAsciiDigit(char)
+        {
+            let hostCursor = hostText.cursorContext(caretMatchesArm: false)
+            let res = composingManager.resolveIdleKey(
+                text: char,
+                isBareSpace: false,
+                isExternalText: true,
+                hostCursor: hostCursor,
+            )
+            applyEngineArm(res.nextArm, fromMarkedCommit: false)
+            if res.action == .idleAutoSpacePrependLeadingSpaceToText {
+                hostText.insert(res.replacementText)
+                return
+            }
             hostText.insert(char)
             return
         }

@@ -29,7 +29,6 @@ import com.siansiansu.taigikeyboard.ime.core.logging.tdebug
 import com.siansiansu.taigikeyboard.ime.settings.PrefHelper
 import com.siansiansu.taigikeyboard.ime.text.CandidateUpdateCoordinator
 import com.siansiansu.taigikeyboard.ime.text.CapsStateManager
-import com.siansiansu.taigikeyboard.ime.text.candidates.joinerReplacesAutoSpace
 import com.siansiansu.taigikeyboard.ime.text.composing.ComposingManager
 import com.siansiansu.taigikeyboard.ime.text.composing.charAfterSuppressesTrailingSpace
 import com.siansiansu.taigikeyboard.ime.text.composing.clearHostComposingRegion
@@ -616,16 +615,11 @@ internal class TextInputKeyHandler(
             return
         }
 
-        // Standalone digit: commit directly without entering composing mode.
+        // Standalone digit: route through non-composing commit so Han-Lo
+        // look-behind can prepend a leading space after Hanji (`我` + `1` → `我 1`).
         // Digits only enter composing as tone markers appended to existing romanization.
         if (!manager.isComposing() && char.length == 1 && char[0].isDigit()) {
-            ic.commitText(char, 1)
-            if (taigikeyboard.autoSpaceTracker.wasEngineSpaceArmedAtEventStart ||
-                taigikeyboard.autoSpaceTracker.engineBareHanjiArmed
-            ) {
-                manager.recordExternalCommit(char)
-                taigikeyboard.applyEngineArm(AutoSpaceArmKind.AUTO_SPACE_ARM_NONE)
-            }
+            commitNonComposingCharacter(ic, char)
             if (smartbarManager.isShowingNextWordCandidates()) {
                 smartbarManager.clearCandidates()
             }
@@ -711,11 +705,11 @@ internal class TextInputKeyHandler(
                 }
                 return
             }
-            // D13: Han-Lo look-behind for English Latin letters after Hanji (`我|` + `h` → `我 h`).
+            // D13: symmetric Han-Lo look-behind for Latin letters, ASCII digits, or Hanji (`我|` + `h` → `我 h`, `我|` + `1` → `我 1`, `100|` + `箍` → `100 箍`).
             if (prefs.isAutoSpaceEnabled &&
                 prefs.isHanLoAutoSpaceEnabled &&
                 char.isNotEmpty() &&
-                Character.isLetter(char.codePointAt(0))
+                (Character.isLetter(char.codePointAt(0)) || isAsciiDigit(char))
             ) {
                 val preBase = tracker.computeIdleWriteBase(ic)
                 val hostCursor = probeHostCursorContext(ic, composingDisplay = "", caretMatchesArm = false)
@@ -750,26 +744,11 @@ internal class TextInputKeyHandler(
             return
         }
 
-        // Mobile joiner `·` is not in engine `is_attaching_punctuation`; keep the swap here
-        // and sync the engine with `recordExternalCommit`. Only `RomanSpace` is replaced —
-        // `BracketSpace` (half-width punctuation swap or bracketed pair) keeps its space.
-        if (tracker.wasEngineRomanSpaceArmedAtEventStart &&
-            taigikeyboard.isCandidateSpacingOn &&
-            tracker.matchesArmedCaret(ic) &&
-            joinerReplacesAutoSpace(isEnglishMode = false, prefs.syllableSeparator) &&
-            RustEngineBridge.isJoinerPunctuation(char) &&
-            ic.getSelectedText(0).isNullOrEmpty() &&
-            ic.getTextBeforeCursor(1, 0)?.toString() == " "
+        // Attaching punctuation and the khinsiann `·` joiner when the engine has
+        // an armed space: delegate to `ResolveIdleKey` (op 47).
+        if (tracker.wasEngineSpaceArmedAtEventStart &&
+            (RustEngineBridge.isAttachingPunctuation(char) || RustEngineBridge.isJoinerPunctuation(char))
         ) {
-            ic.deleteSurroundingText(1, 0)
-            ic.commitText(char, 1)
-            composingManager?.recordExternalCommit(char)
-            taigikeyboard.applyEngineArm(AutoSpaceArmKind.AUTO_SPACE_ARM_NONE)
-            return
-        }
-
-        // Attaching punctuation when the engine has an armed space: delegate to `ResolveIdleKey` (op 47).
-        if (tracker.wasEngineSpaceArmedAtEventStart && RustEngineBridge.isAttachingPunctuation(char)) {
             val preBase = tracker.computeIdleWriteBase(ic)
             val hostCursor = probeHostCursorContext(ic, composingDisplay = "", caretMatchesArm = tracker.matchesArmedCaret(ic))
             val res =
@@ -789,6 +768,32 @@ internal class TextInputKeyHandler(
             taigikeyboard.applyEngineArm(res?.nextArm ?: AutoSpaceArmKind.AUTO_SPACE_ARM_NONE)
             ic.commitText(char, 1)
             return
+        }
+
+        // Idle non-composing Latin letters, ASCII digits, or Hanji: symmetric Han-Lo look-behind prepend only.
+        if (prefs.isAutoSpaceEnabled &&
+            prefs.isHanLoAutoSpaceEnabled &&
+            prefs.inputMode != "tps" &&
+            char.isNotEmpty() &&
+            (Character.isLetter(char.codePointAt(0)) || isAsciiDigit(char))
+        ) {
+            val hostCursor = probeHostCursorContext(ic, composingDisplay = "", caretMatchesArm = false)
+            val res =
+                composingManager?.resolveIdleKey(
+                    text = char,
+                    isBareSpace = false,
+                    isExternalText = true,
+                    hostCursor = hostCursor,
+                )
+            if (res != null) {
+                taigikeyboard.applyEngineArm(res.nextArm)
+                if (res.action == IdleAutoSpaceAction.IDLE_AUTO_SPACE_PREPEND_LEADING_SPACE_TO_TEXT) {
+                    ic.commitText(res.replacementText, 1)
+                    return
+                }
+                ic.commitText(char, 1)
+                return
+            }
         }
 
         ic.commitText(char, 1)
@@ -858,6 +863,14 @@ internal fun editorActionForEnter(imeOptions: Int): Int? {
         else -> null
     }
 }
+
+/**
+ * True when [text] starts with an ASCII digit (`0`–`9`), excluding
+ * full-width and other Unicode numerals (`５`, `²`, `①`, `٣`).
+ *
+ * CROSS-PLATFORM INVARIANT — mirrors iOS `ActionHandler.isAsciiDigit`.
+ */
+internal fun isAsciiDigit(text: String): Boolean = text.isNotEmpty() && text[0] in '0'..'9'
 
 /**
  * Whether typing [char] spends a one-shot Shift: only a cased letter does.

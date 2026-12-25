@@ -766,8 +766,6 @@ fn a_pick_confirmed_with_a_literal_counts_as_the_row_does() {
             roman: row.roman.clone(),
         }),
         text: "，".into(),
-        auto_space_enabled: false,
-        candidate_spacing_enabled: false,
     };
     assert_eq!(abbreviation(&mut engine, confirm, &config), Some(true));
 }

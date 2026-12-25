@@ -154,13 +154,18 @@ export function imeCalls(reply, { engineID, contextID }) {
 }
 
 /**
- * Splits translated IME calls around `chrome.input.ime.keyEventHandled` when
- * a handled key clears an active composition and then deletes surrounding text.
+ * Splits translated IME calls around `chrome.input.ime.keyEventHandled` when a
+ * handled key clears an active composition and then deletes surrounding text.
  * In Chromium's `InputMethodAsh`, `clearComposition` is buffered until
  * `ProcessKeyEventDone()` (`keyEventHandled`), whereas `deleteSurroundingText`
  * executes immediately against the still-active composition; deferring the
  * delete and subsequent calls until after `keyEventHandled` lets Ash clear the
  * composition first.
+ * Unhandled replies (`handled === false`) MUST NOT split: `ProcessKeyEventDone(kNotHandled)`
+ * calls `ConfirmComposition(true)` (only suppressed when `pending_commit_` is set)
+ * and delivers the unfiltered key to the page, so deferred delete+commit would
+ * double-commit and overwrite whatever caret/selection the key left (e.g. Ctrl+A).
+ * Keeping one leftover space is the fail-safe outcome.
  * @param {ImeCall[]} calls
  * @param {boolean} handled
  * @returns {{ before: ImeCall[], after: ImeCall[] }}
@@ -331,9 +336,32 @@ export function scalarAfter(text, start) {
  * }} StalePreeditEcho
  */
 
+const MODIFIER_KEYS = new Set([
+  "Shift",
+  "Control",
+  "Ctrl",
+  "Alt",
+  "Meta",
+  "OS",
+  "CapsLock",
+  "NumLock",
+  "ScrollLock",
+  "ShiftLeft",
+  "ShiftRight",
+  "ControlLeft",
+  "ControlRight",
+  "AltLeft",
+  "AltRight",
+  "MetaLeft",
+  "MetaRight",
+  "OSLeft",
+  "OSRight",
+]);
+
 /**
  * Checks whether `textBeforeFocus` ends with `committedText`, handling
- * ChromeOS's sliding surrounding-text window when `offset > 0`.
+ * ChromeOS's sliding surrounding-text window when `offset > 0` and promoting
+ * a trailing NBSP back to ASCII space when `committedText` ended with `" "`.
  * @param {string} textBeforeFocus
  * @param {number} offset
  * @param {string} committedText
@@ -343,19 +371,25 @@ function matchesCommittedSuffix(textBeforeFocus, offset, committedText) {
   if (committedText.length === 0) {
     return false;
   }
-  if (textBeforeFocus.length >= committedText.length) {
-    return textBeforeFocus.endsWith(committedText);
+  const normalizedText =
+    committedText.endsWith(" ") && textBeforeFocus.endsWith("\u00a0")
+      ? `${textBeforeFocus.slice(0, -1)} `
+      : textBeforeFocus;
+  if (normalizedText.length >= committedText.length) {
+    return normalizedText.endsWith(committedText);
   }
   return (
     offset > 0 &&
-    textBeforeFocus.length > 0 &&
-    committedText.endsWith(textBeforeFocus)
+    normalizedText.length > 0 &&
+    committedText.endsWith(normalizedText)
   );
 }
 
 /**
  * Strips the active composition string from `info` so document look-behind
  * and look-ahead never expose the preedit itself as committed text.
+ * Checks `expectedBaseCaret` before substring matching so clients that omit
+ * preedit from surrounding text do not match identical document text earlier.
  * @param {chrome.input.ime.SurroundingTextInfo} info
  * @param {string} preeditText
  * @param {number} preeditUtf16Caret
@@ -368,6 +402,21 @@ function extractAroundPreedit(
   preeditUtf16Caret,
   expectedBaseCaret,
 ) {
+  if (
+    expectedBaseCaret !== null &&
+    info.offset + info.focus === expectedBaseCaret &&
+    (preeditUtf16Caret > 0 ||
+      preeditText.length === 0 ||
+      !info.text.startsWith(preeditText, info.focus))
+  ) {
+    return {
+      found: true,
+      cleanAbsCaret: expectedBaseCaret,
+      textBefore: info.text.slice(0, info.focus),
+      charBefore: clusterBefore(info.text, info.focus),
+      charAfter: scalarAfter(info.text, info.focus),
+    };
+  }
   const candidates = [
     info.focus - preeditUtf16Caret,
     info.focus - preeditText.length,
@@ -387,18 +436,6 @@ function extractAroundPreedit(
       };
     }
   }
-  if (
-    expectedBaseCaret !== null &&
-    info.offset + info.focus === expectedBaseCaret
-  ) {
-    return {
-      found: true,
-      cleanAbsCaret: expectedBaseCaret,
-      textBefore: info.text.slice(0, info.focus),
-      charBefore: clusterBefore(info.text, info.focus),
-      charAfter: scalarAfter(info.text, info.focus),
-    };
-  }
   return { found: false };
 }
 
@@ -410,6 +447,7 @@ function extractAroundPreedit(
 export class SurroundingTracker {
   hasSurrounding = false;
   available = false;
+  hasSelection = false;
   charBefore = "";
   charAfter = "";
   /** @type {number | null} */
@@ -425,11 +463,18 @@ export class SurroundingTracker {
   pendingClearCaret = null;
   /** @type {StalePreeditEcho[]} */
   stalePreeditEchoes = [];
+  /**
+   * Caret offset after our own commit ending in ASCII `" "`, so contenteditable
+   * NBSP (`\u00a0`) normalization is promoted back to `" "` only there.
+   * @type {number | null}
+   */
+  ownTrailingSpaceCaret = null;
 
   /** Full reset for focus/blur/deactivated/non-storm reset transitions. */
   reset() {
     this.hasSurrounding = false;
     this.available = false;
+    this.hasSelection = false;
     this.charBefore = "";
     this.charAfter = "";
     this.absCaret = null;
@@ -440,6 +485,7 @@ export class SurroundingTracker {
     this.pendingWrites = [];
     this.pendingClearCaret = null;
     this.stalePreeditEchoes = [];
+    this.ownTrailingSpaceCaret = null;
   }
 
   /**
@@ -449,6 +495,7 @@ export class SurroundingTracker {
    */
   clear() {
     this.available = false;
+    this.hasSelection = false;
     this.charBefore = "";
     this.charAfter = "";
     this.absCaret = null;
@@ -456,6 +503,49 @@ export class SurroundingTracker {
     this.pendingWrites = [];
     this.pendingClearCaret = null;
     this.stalePreeditEchoes = [];
+    this.ownTrailingSpaceCaret = null;
+  }
+
+  /**
+   * Invalidates cached surrounding text when a non-modifier `keydown` passes
+   * through unhandled, so stale `charBefore` never survives an unseen edit.
+   * @param {chrome.input.ime.KeyboardEvent} keyData
+   */
+  noteUnhandledKey(keyData) {
+    if (
+      keyData.type !== "keydown" ||
+      MODIFIER_KEYS.has(keyData.key) ||
+      MODIFIER_KEYS.has(keyData.code)
+    ) {
+      return;
+    }
+    this.available = false;
+    this.hasSelection = false;
+    this.charBefore = "";
+    this.charAfter = "";
+    this.ownTrailingSpaceCaret = null;
+    this.stalePreeditEchoes = [];
+  }
+
+  /**
+   * Treats NBSP and ASCII space as equal at our own trailing-space caret so
+   * contenteditable turning `guá<NBSP>` into `guá -` on composition start
+   * does not falsely disarm auto-space.
+   * @param {string} cached
+   * @param {string} incoming
+   * @param {number} caret
+   * @returns {boolean}
+   */
+  sameCharBefore(cached, incoming, caret) {
+    if (cached === incoming) {
+      return true;
+    }
+    return (
+      this.ownTrailingSpaceCaret !== null &&
+      caret === this.ownTrailingSpaceCaret &&
+      ((cached === "\u00a0" && incoming === " ") ||
+        (cached === " " && incoming === "\u00a0"))
+    );
   }
 
   /**
@@ -577,6 +667,7 @@ export class SurroundingTracker {
     }
     if (wrote) {
       this.available = false;
+      this.hasSelection = false;
       this.pendingWrites.push(...addedWrites);
     } else if (
       this.pendingClearCaret !== null &&
@@ -605,16 +696,19 @@ export class SurroundingTracker {
       info.anchor <= info.text.length;
     if (!isValid || info.focus !== info.anchor) {
       this.available = false;
+      this.hasSelection = isValid && info.focus !== info.anchor;
       this.absCaret = null;
       this.pendingWrites = [];
       this.pendingClearCaret = null;
       this.stalePreeditEchoes = [];
+      this.ownTrailingSpaceCaret = null;
       if (this.isComposing) {
         this.preCompAbsCaret = null;
       }
       return { disarm: true };
     }
 
+    this.hasSelection = false;
     const absCaret = info.offset + info.focus;
     const textBeforeFocus = info.text.slice(0, info.focus);
 
@@ -647,6 +741,9 @@ export class SurroundingTracker {
         if (matchesLast && stripped.found) {
           this.pendingWrites = [];
           this.pendingClearCaret = null;
+          this.ownTrailingSpaceCaret = last.committedText?.endsWith(" ")
+            ? stripped.cleanAbsCaret
+            : null;
           this.available = true;
           this.absCaret = stripped.cleanAbsCaret;
           this.preCompAbsCaret = stripped.cleanAbsCaret;
@@ -674,12 +771,16 @@ export class SurroundingTracker {
             ),
       );
       if (match >= 0) {
+        const matched = this.pendingWrites[match];
         this.pendingWrites = this.pendingWrites.slice(match + 1);
         if (this.pendingWrites.length === 0) {
           this.pendingClearCaret = null;
           if (!this.isComposing) {
             this.stalePreeditEchoes = [];
           }
+          this.ownTrailingSpaceCaret = matched.committedText?.endsWith(" ")
+            ? absCaret
+            : null;
           this.available = true;
           this.absCaret = absCaret;
           this.charBefore = clusterBefore(info.text, info.focus);
@@ -720,6 +821,7 @@ export class SurroundingTracker {
       this.pendingWrites = [];
       this.pendingClearCaret = null;
       this.stalePreeditEchoes = [];
+      this.ownTrailingSpaceCaret = null;
       if (this.isComposing) {
         const stripped = extractAroundPreedit(
           info,
@@ -778,6 +880,7 @@ export class SurroundingTracker {
         this.preCompAbsCaret = null;
         this.charBefore = "";
         this.charAfter = "";
+        this.ownTrailingSpaceCaret = null;
         return { disarm: true };
       }
       if (
@@ -789,19 +892,53 @@ export class SurroundingTracker {
           this.absCaret = stripped.cleanAbsCaret;
           this.charBefore = stripped.charBefore;
           this.charAfter = stripped.charAfter;
+          return { disarm: false };
         }
-        return { disarm: false };
+        if (
+          this.sameCharBefore(
+            this.charBefore,
+            stripped.charBefore,
+            stripped.cleanAbsCaret,
+          ) &&
+          stripped.charAfter === this.charAfter
+        ) {
+          this.charBefore = stripped.charBefore;
+          return { disarm: false };
+        }
       }
       this.available = true;
       this.absCaret = stripped.cleanAbsCaret;
       this.preCompAbsCaret = stripped.cleanAbsCaret;
       this.charBefore = stripped.charBefore;
       this.charAfter = stripped.charAfter;
+      this.ownTrailingSpaceCaret = null;
       return { disarm: true };
     }
 
     const charBefore = clusterBefore(info.text, info.focus);
     const charAfter = scalarAfter(info.text, info.focus);
+
+    if (
+      this.available &&
+      absCaret === this.absCaret &&
+      this.sameCharBefore(this.charBefore, charBefore, absCaret) &&
+      charAfter === this.charAfter
+    ) {
+      this.charBefore = charBefore;
+      this.stalePreeditEchoes = [];
+      return { disarm: false };
+    }
+
+    // Ignore late preedit echoes left over after Escape or Backspace-to-empty.
+    if (
+      this.stalePreeditEchoes.some(
+        (echo) =>
+          (echo.caret === null || echo.caret === absCaret) &&
+          matchesCommittedSuffix(textBeforeFocus, info.offset, echo.text),
+      )
+    ) {
+      return { disarm: false };
+    }
 
     if (this.absCaret === null) {
       this.available = true;
@@ -811,31 +948,201 @@ export class SurroundingTracker {
       return { disarm: false };
     }
 
-    if (
-      absCaret === this.absCaret &&
-      charBefore === this.charBefore &&
-      charAfter === this.charAfter
-    ) {
-      return { disarm: false };
-    }
-
     this.available = true;
     this.absCaret = absCaret;
     this.charBefore = charBefore;
     this.charAfter = charAfter;
+    this.ownTrailingSpaceCaret = null;
     return { disarm: true };
   }
 
   /**
    * Returns the cursor snapshot to pass into `Session.setHostCursor`.
-   * @returns {{ available: boolean, charBefore: string, charAfter: string, canDeleteSurrounding: boolean }}
+   * @returns {{ available: boolean, hasSelection: boolean, charBefore: string, charAfter: string, canDeleteSurrounding: boolean }}
    */
   hostCursor() {
+    const charBefore =
+      this.available &&
+      this.charBefore === "\u00a0" &&
+      this.ownTrailingSpaceCaret !== null &&
+      this.absCaret === this.ownTrailingSpaceCaret
+        ? " "
+        : this.charBefore;
     return {
       available: this.available,
-      charBefore: this.charBefore,
+      hasSelection: this.hasSelection,
+      charBefore,
       charAfter: this.charAfter,
       canDeleteSurrounding: this.hasSurrounding,
     };
   }
+}
+
+/**
+ * Serializes ChromeOS IME lifecycle, surrounding-text, key, candidate, and
+ * storage listeners over one queue while rejecting stale `contextID` events.
+ * Extracted for Node unit testing (`tests/chromeos-worker.test.mjs`).
+ * @param {{
+ *   started: Promise<unknown>,
+ *   surrounding: SurroundingTracker,
+ *   isResetStorm: (context: chrome.input.ime.InputContext | null) => boolean,
+ *   keepAlive: () => void,
+ *   letGo: () => void,
+ *   isTrapped: () => boolean,
+ *   showModeInTray: (isActive: boolean) => void,
+ *   syncHostCursor: () => void,
+ *   beginSession: () => void,
+ *   endSession: () => void,
+ *   focusLost: () => void,
+ *   disarmAutoSpace: () => void,
+ *   handleKey: (keyData: chrome.input.ime.KeyboardEvent) => { handled: boolean, afterCalls: ImeCall[] },
+ *   runAfterCalls: (afterCalls: ImeCall[]) => Promise<void>,
+ *   keyEventHandled: (requestId: string, handled: boolean) => void,
+ *   clickCandidate: (candidateID: number) => void,
+ *   onError?: (label: string, error: unknown) => void,
+ * }} deps
+ */
+export function createWorkerLifecycle(deps) {
+  /** @type {chrome.input.ime.InputContext | null} */
+  let context = null;
+  /** @type {number | null} */
+  let latestContextID = null;
+  let active = false;
+  /** @type {Promise<void>} */
+  let queue = deps.started.then(() => undefined);
+
+  const reportError =
+    deps.onError ?? ((label, error) => console.error(label, error));
+
+  /**
+   * @param {string} label
+   * @param {() => void | Promise<void>} task
+   */
+  function enqueue(label, task) {
+    queue = queue
+      .then(task)
+      .catch((/** @type {unknown} */ error) => reportError(label, error));
+  }
+
+  function leaveField() {
+    deps.surrounding.reset();
+    deps.endSession();
+    deps.focusLost();
+    context = null;
+  }
+
+  function activateNow() {
+    deps.keepAlive();
+    if (!active) {
+      active = true;
+      deps.showModeInTray(active);
+    }
+  }
+
+  return {
+    enqueue,
+    getContext: () => context,
+    isActive: () => active,
+    drain: () => queue,
+    onActivate() {
+      deps.keepAlive();
+      enqueue("activate.failed", activateNow);
+    },
+    onDeactivated() {
+      latestContextID = null;
+      enqueue("deactivated.failed", () => {
+        active = false;
+        leaveField();
+        if (!deps.isTrapped()) {
+          deps.letGo();
+        }
+      });
+    },
+    /** @param {chrome.input.ime.InputContext} focused */
+    onFocus(focused) {
+      latestContextID = focused.contextID;
+      enqueue("focus.failed", () => {
+        // Out-of-order onFocus(B) before onBlur(A): tear down Field A first.
+        if (context !== null) {
+          leaveField();
+        }
+        deps.surrounding.reset();
+        context = focused;
+        activateNow();
+        deps.beginSession();
+      });
+    },
+    /** @param {number} contextID */
+    onBlur(contextID) {
+      if (latestContextID === contextID) {
+        latestContextID = null;
+      }
+      enqueue("blur.failed", () => {
+        if (context?.contextID === contextID) {
+          leaveField();
+        }
+      });
+    },
+    /** @param {chrome.input.ime.SurroundingTextInfo} info */
+    onSurroundingTextChanged(info) {
+      enqueue("surrounding.failed", () => {
+        if (deps.surrounding.update(info).disarm) {
+          deps.disarmAutoSpace();
+        }
+      });
+    },
+    onReset() {
+      enqueue("reset.failed", () => {
+        if (deps.isResetStorm(context)) {
+          deps.surrounding.clear();
+          deps.disarmAutoSpace();
+          return;
+        }
+        deps.surrounding.reset();
+        deps.endSession();
+        deps.beginSession();
+      });
+    },
+    /**
+     * @param {chrome.input.ime.KeyboardEvent} keyData
+     * @param {string} requestId
+     */
+    onKeyEvent(keyData, requestId) {
+      const arrivedContextID = latestContextID;
+      enqueue("ime.queue.failed", async () => {
+        let handled = false;
+        /** @type {ImeCall[]} */
+        let afterCalls = [];
+        try {
+          if (context && context.contextID === arrivedContextID) {
+            deps.syncHostCursor();
+            const result = deps.handleKey(keyData);
+            handled = result.handled;
+            afterCalls = result.afterCalls;
+          }
+        } catch (error) {
+          reportError("key.failed", error);
+        } finally {
+          deps.keyEventHandled(requestId, handled);
+        }
+        if (afterCalls.length > 0 && context?.contextID === arrivedContextID) {
+          await deps.runAfterCalls(afterCalls);
+        }
+      });
+    },
+    /** @param {number} candidateID */
+    onCandidateClicked(candidateID) {
+      const clickedContextID = latestContextID;
+      enqueue("ime.queue.failed", () => {
+        try {
+          if (context && context.contextID === clickedContextID) {
+            deps.syncHostCursor();
+            deps.clickCandidate(candidateID);
+          }
+        } catch (error) {
+          reportError("candidate.failed", error);
+        }
+      });
+    },
+  };
 }

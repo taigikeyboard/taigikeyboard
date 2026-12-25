@@ -307,12 +307,13 @@ export interface CaretPoint {
 
 export interface HostCursor {
   available: boolean;
+  hasSelection?: boolean;
   charBefore: string;
   charAfter: string;
 }
 
 export interface SurfaceEditor {
-  batch(writes: () => void): void;
+  batch(writes: () => void): string | null;
   insertText(text: string): boolean;
   deleteBefore(count: number): void;
   cursorContext(): HostCursor;

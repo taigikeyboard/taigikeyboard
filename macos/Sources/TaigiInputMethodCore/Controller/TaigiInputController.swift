@@ -67,7 +67,7 @@ public final class TaigiInputController: IMKInputController {
     }
 
     @MainActor
-    private func flushPendingSwallowCommit() {
+    func flushPendingSwallowCommit() {
         guard let work = pendingSwallowCommit else { return }
         pendingSwallowCommit = nil
         work()
@@ -820,10 +820,16 @@ public final class TaigiInputController: IMKInputController {
         // The arm goes back for the same reason as above; only a pick that
         // writes consumes it (`insertSymbol`), and a key that falls through
         // clears it again so the contract below sees what it always does.
+        var clearedSymbolPlaceholder = false
+        var preDismissCursor: HostCursorContextSnapshot?
         if isSymbolPickerOpen {
             armedAutoSpaceCaret = armedSwap
-            if handleSymbolPickerKey(key, client: client) {
+            switch handleSymbolPickerKey(key, client: client, armedAt: armedSwap) {
+            case .consumed:
                 return true
+            case let .passedThrough(clearedPlaceholder, snapshot):
+                clearedSymbolPlaceholder = clearedPlaceholder
+                preDismissCursor = snapshot
             }
             armedAutoSpaceCaret = nil
         }
@@ -834,6 +840,8 @@ public final class TaigiInputController: IMKInputController {
             armedSwap: wasComposing ? composingArm : armedSwap,
             isComposing: wasComposing,
             deferPostClearSwap: { handled },
+            clearedMarkedTextBeforeReplay: clearedSymbolPlaceholder,
+            preProbedHostCursor: preDismissCursor,
         ) { request in
             backend.key(key, in: request).map { reply in
                 handled = reply.handled
@@ -876,9 +884,16 @@ public final class TaigiInputController: IMKInputController {
         armedSwap: Int?,
         isComposing: Bool = false,
         deferPostClearSwap: () -> Bool = { true },
+        clearedMarkedTextBeforeReplay: Bool = false,
+        preProbedHostCursor: HostCursorContextSnapshot? = nil,
         _ call: (ComposingRequest) -> [ComposingEffect]?,
     ) -> (answered: Bool, wroteText: Bool) {
-        guard let effects = call(request(client: client, armedSwap: armedSwap, isComposing: isComposing)) else {
+        guard let effects = call(request(
+            client: client,
+            armedSwap: armedSwap,
+            isComposing: isComposing,
+            preProbedHostCursor: preProbedHostCursor,
+        )) else {
             return (false, false)
         }
         let wroteText = replay(
@@ -886,6 +901,7 @@ public final class TaigiInputController: IMKInputController {
             into: client,
             armedSwap: armedSwap,
             deferPostClearSwap: deferPostClearSwap(),
+            clearedMarkedTextBeforeReplay: clearedMarkedTextBeforeReplay,
         )
         return (true, wroteText)
     }
@@ -894,9 +910,16 @@ public final class TaigiInputController: IMKInputController {
     /// (the one this key consumed on entry, not whatever is stored by now),
     /// the swap's client check.
     @MainActor
-    private func request(client: IMKTextInput?, armedSwap: Int?, isComposing: Bool = false) -> ComposingRequest {
+    private func request(
+        client: IMKTextInput?,
+        armedSwap: Int?,
+        isComposing: Bool = false,
+        preProbedHostCursor: HostCursorContextSnapshot? = nil,
+    ) -> ComposingRequest {
         var hostCursor: (@MainActor () -> HostCursorContextSnapshot)?
-        if let client {
+        if let preProbedHostCursor {
+            hostCursor = { preProbedHostCursor }
+        } else if let client {
             if isComposing {
                 let expectedMarked = lastMarkedText
                 let expectedCaret = lastMarkedCaretUTF16
@@ -911,7 +934,9 @@ public final class TaigiInputController: IMKInputController {
                         recentMarkedTexts: recentMarked,
                     )
                 }
-            } else if armedSwap != nil {
+            } else if armedSwap != nil
+                || (settings.isAutoSpaceEnabled && settings.isHanLoAutoSpaceEnabled && settings.inputMode != .tps)
+            {
                 hostCursor = { Self.probeHostCursor(in: client, armedAt: armedSwap, isComposing: false) }
             }
         }
@@ -927,6 +952,7 @@ public final class TaigiInputController: IMKInputController {
                     candidatePresenter.candidateIndex(forKeySlot: slot, ownedBy: sessionToken)
                 },
                 hostCursorContext: hostCursor,
+                isHostSwapArmed: armedSwap != nil,
             ),
         )
     }
@@ -941,6 +967,7 @@ public final class TaigiInputController: IMKInputController {
         into client: IMKTextInput,
         armedSwap: Int?,
         deferPostClearSwap: Bool = true,
+        clearedMarkedTextBeforeReplay: Bool = false,
     ) -> Bool {
         // Where a swap in this reply left the caret: the re-arm that follows
         // it is arithmetic, not another `selectedRange()` query — the
@@ -965,7 +992,7 @@ public final class TaigiInputController: IMKInputController {
             : nil
         var writtenUTF16 = 0
         var wroteText = false
-        var clearedMarkedTextInReplay = false
+        var clearedMarkedTextInReplay = clearedMarkedTextBeforeReplay
         var deferredSwapReplacement: String?
         var deferredSwapArm: Int?
         let writer = ClientWriter(client: client)

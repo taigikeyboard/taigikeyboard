@@ -376,7 +376,7 @@ final class HostTextWriterTests: XCTestCase {
             after: "",
             caretMatchesArm: true,
         )
-        XCTAssertEqual(selected, .unavailable)
+        XCTAssertEqual(selected, .selection)
     }
 
     func testCursorContext_whileMarkedTextActive_usesPreMarkedBeforeText() {

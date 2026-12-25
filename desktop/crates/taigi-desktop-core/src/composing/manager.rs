@@ -343,6 +343,10 @@ impl ComposingManager {
             engine::commit_raw
         };
         let committed = commit(&settings, self.stamp(), None)?;
+        // `commit_raw` / `commit_as_shown` may re-arm `RomanSpace` or
+        // `BareHanji` when finalizing; clear again so focus loss / click-away
+        // never leaves a stale engine arm behind.
+        self.disarm_auto_space();
         let teaches_nothing = Self::finalized_teaching_nothing(&committed.commit);
         self.finish_commit(
             committed.transition,
@@ -386,8 +390,6 @@ impl ComposingManager {
         &mut self,
         candidate: Option<(&ContinuousCandidate, CandidateScript)>,
         text: &str,
-        auto_space_enabled: bool,
-        candidate_spacing_enabled: bool,
         executor: &mut dyn ComposingEffectExecutor,
     ) -> ConfirmCompositionThenInsertOutcome {
         let settings = self.composition_settings();
@@ -395,8 +397,6 @@ impl ComposingManager {
         let Some(committed) = engine::confirm_composition_then_insert(
             args.as_ref(),
             text,
-            auto_space_enabled,
-            candidate_spacing_enabled,
             &settings,
             self.stamp(),
             executor.host_cursor(true),

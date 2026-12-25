@@ -173,7 +173,7 @@ data class ContinuousPick(
 
 /** Host cursor snapshot sent with commit / idle auto-space ops (auto-space revamp D9–D10). */
 data class HostCursorContext(
-    val isAvailable: Boolean,
+    val availability: HostContextAvailability,
     val caretMatchesArm: Boolean,
     val charBefore: String,
     val charAfter: String,
@@ -182,27 +182,43 @@ data class HostCursorContext(
     fun toProto(): ProtoHostCursorContext =
         ProtoHostCursorContext
             .newBuilder()
-            .setAvailability(
-                if (isAvailable) {
-                    HostContextAvailability.HOST_CONTEXT_AVAILABLE
-                } else {
-                    HostContextAvailability.HOST_CONTEXT_UNAVAILABLE
-                },
-            ).setCaretMatchesArm(caretMatchesArm)
+            .setAvailability(availability)
+            .setCaretMatchesArm(caretMatchesArm)
             .setCharBefore(charBefore)
             .setCharAfter(charAfter)
             .setCanDeleteSurrounding(canDeleteSurrounding)
             .build()
 
     companion object {
-        val UNAVAILABLE = HostCursorContext(false, false, "", "", false)
+        val UNAVAILABLE =
+            HostCursorContext(
+                availability = HostContextAvailability.HOST_CONTEXT_UNAVAILABLE,
+                caretMatchesArm = false,
+                charBefore = "",
+                charAfter = "",
+                canDeleteSurrounding = false,
+            )
+        val SELECTION =
+            HostCursorContext(
+                availability = HostContextAvailability.HOST_CONTEXT_SELECTION,
+                caretMatchesArm = false,
+                charBefore = "",
+                charAfter = "",
+                canDeleteSurrounding = false,
+            )
 
         fun available(
             caretMatchesArm: Boolean,
             charBefore: String,
             charAfter: String,
             canDeleteSurrounding: Boolean = true,
-        ) = HostCursorContext(true, caretMatchesArm, charBefore, charAfter, canDeleteSurrounding)
+        ) = HostCursorContext(
+            availability = HostContextAvailability.HOST_CONTEXT_AVAILABLE,
+            caretMatchesArm = caretMatchesArm,
+            charBefore = charBefore,
+            charAfter = charAfter,
+            canDeleteSurrounding = canDeleteSurrounding,
+        )
     }
 }
 
@@ -325,9 +341,9 @@ data class PredictionPick(
 
 /**
  * What a prediction tap writes into the document, as the engine resolved
- * it. [earnsAutoSpace] is the engine's §23 verdict; [swallowsPrecedingAutoSpace]
- * is true when the resolved text starts with ASCII `-`; the live spacing gate
- * is the caller's.
+ * it. [earnsAutoSpace] is descriptive; hosts follow [swallowsPrecedingAutoSpace],
+ * [prependsLeadingSpace], [appendsTrailingSpace], and [nextArm] directly
+ * (resolved from `AppConfig` tags 23–25, provenance arm, and `hostCursor`).
  */
 data class PredictionCommit(
     val text: String,
@@ -527,18 +543,24 @@ fun RustEngineBridge.composingCommitPreeditThenInsertExternal(
     settings: EngineSettings,
     generation: Long,
     nextWordContext: NextWordContext? = null,
-): ComposingTransition {
+    hostCursor: HostCursorContext? = null,
+): ContinuousCommitResult {
     val payload = com.siansiansu.taigikeyboard.engine.proto
         .CommitPreeditThenInsertExternal
         .newBuilder()
         .setText(text)
         .build()
-    return composingDispatch(
+    val response = composingProtoRoundtrip(
         methodSetter = { it.commitPreeditThenInsertExternal = payload },
         op = "composingCommitPreeditThenInsertExternal",
         generation = generation,
         nextWordContext = nextWordContext,
         config = continuousAppConfig(settings),
+        hostCursor = hostCursor,
+    ) ?: return ContinuousCommitResult.FAILED
+    return ContinuousCommitResult(
+        transition = synthComposing(response),
+        outcome = ContinuousCommitOutcome.from(response.commit),
     )
 }
 

@@ -407,8 +407,7 @@ fn confirm_composition_then_insert_is_one_effect() {
     let stamp = fresh_stamp();
     compose("gua2", &settings, stamp);
     let committed =
-        engine::confirm_composition_then_insert(None, " ", false, false, &settings, stamp, None)
-            .expect("commit");
+        engine::confirm_composition_then_insert(None, " ", &settings, stamp, None).expect("commit");
     let taught = committed.commit.taught_next_word;
     let commit = committed.transition;
     assert!(!commit.is_composing);

@@ -123,6 +123,62 @@ test("the auto-space swap replaces the trailing space in one edit", async ({
   await expect.poll(() => text(page)).toBe("tâi-uân. ");
 });
 
+test("auto-space swap after a Slate zero-width sentinel deletes the space instead of the sentinel", async ({
+  context,
+  worker,
+  page,
+}) => {
+  await worker.evaluate(() =>
+    chrome.storage.sync.set({
+      "taigi.settings": JSON.stringify({
+        revision: 1,
+        values: { autoSpaceEnabled: true },
+      }),
+    }),
+  );
+  await openTyping(context, worker, page, SLATE, EDITOR);
+  await page.keyboard.press("`");
+  // Simulate Slate rendering a `[data-slate-zero-width]` sentinel at the end of
+  // the committed line in the same render turn as `commitWord`, before
+  // `EditableWrites.#awaitRender()` observes the settled DOM.
+  await page.evaluate(() => {
+    const editor = document.querySelector("#editor");
+    if (!editor) {
+      throw new Error("missing #editor");
+    }
+    const observer = new MutationObserver(() => {
+      if (!(editor.textContent ?? "").includes("tâi-uân ")) {
+        return;
+      }
+      const sel = window.getSelection();
+      if (!sel || sel.rangeCount === 0) {
+        return;
+      }
+      observer.disconnect();
+      const sentinel = document.createElement("span");
+      sentinel.setAttribute("data-slate-zero-width", "true");
+      const sentinelText = document.createTextNode("\uFEFF");
+      sentinel.appendChild(sentinelText);
+      const range = sel.getRangeAt(0);
+      range.insertNode(sentinel);
+      const after = document.createRange();
+      after.setStart(sentinelText, 1);
+      after.collapse(true);
+      sel.removeAllRanges();
+      sel.addRange(after);
+    });
+    observer.observe(editor, {
+      childList: true,
+      subtree: true,
+      characterData: true,
+    });
+  });
+  await commitWord(page);
+  await expect.poll(() => text(page)).toBe("tâi-uân ");
+  await page.keyboard.press(",");
+  await expect.poll(() => text(page)).toBe("tâi-uân, ");
+});
+
 test("undo and redo are Slate's own", async ({ context, worker, page }) => {
   await openTyping(context, worker, page, SLATE, EDITOR);
   await commitWord(page);

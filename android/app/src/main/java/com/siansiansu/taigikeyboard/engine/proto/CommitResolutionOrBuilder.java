@@ -57,10 +57,10 @@ public interface CommitResolutionOrBuilder extends
 
   /**
    * <pre>
-   * FINALIZED &amp;&amp; wrote_romanization &amp;&amp; `document_text` does not end in `-`.
-   * The platform still ANDs its live switch: Auto-Space, or for a candidate
-   * commit Auto-Space OR effective Annotate in Brackets
-   * (behavioral-invariants INVARIANT_BRACKETS_SPACE_CANDIDATE_COMMITS).
+   * Descriptive legacy verdict: FINALIZED &amp;&amp; wrote_romanization &amp;&amp;
+   * `document_text` does not end in `-`. Platforms follow
+   * `appends_trailing_space` (and `next_arm`), resolved by the engine from
+   * `AppConfig` tags 23-25 and `host_cursor` (behavioral-invariants §23).
    * </pre>
    *
    * <code>bool earns_auto_space = 4;</code>
@@ -97,12 +97,12 @@ public interface CommitResolutionOrBuilder extends
 
   /**
    * <pre>
-   * True when FINALIZED and the committed document text starts with ASCII `-`
-   * (`-`, `--`, `-siann`, `--ah`, `--轉-去`, `--tńg-khì`, etc.; §23), for both
-   * composition commits and NextWord predictions: platforms with an active
-   * auto-space arm swallow the preceding auto-inserted space once on finalize.
-   * False for text that does not start with `-` (e.g. `·ah` / `siánn` under
-   * SyllableSeparator=Space/None, or TPS Bopomofo `˙ㄚㆷ`).
+   * Resolved by `resolve_commit_auto_space`: true only on non-TPS layouts (D5)
+   * when a preceding space is armed (`RomanSpace` or `BracketSpace`), a spacing
+   * switch is live, `host_cursor` verifies a collapsed caret after ASCII `' '`
+   * with `can_delete_surrounding`, and either the finalized document text starts
+   * with ASCII `-` or `RomanSpace` precedes a Hanji commit under `(ON, OFF)`
+   * (D7/D10). Defaults to `false` (fail closed).
    * </pre>
    *
    * <code>bool swallows_preceding_auto_space = 7;</code>

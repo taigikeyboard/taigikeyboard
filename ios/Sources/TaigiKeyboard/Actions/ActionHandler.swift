@@ -38,11 +38,6 @@ public class ActionHandler: StandardKeyboardActionHandler {
     /// so idle keys only call `ResolveIdleKey` when armed (roadmap D9).
     var engineSpaceArmed = false
 
-    /// Tracks engine `idle_arm == RomanSpace` specifically so the mobile `·`
-    /// joiner never replaces a space armed by `BracketSpace` (half-width
-    /// punctuation swaps or bracketed pairs).
-    var engineRomanSpaceArmed = false
-
     /// Tracks engine `idle_arm == BareHanji` for `defer` disarming.
     var engineBareHanjiArmed = false
 
@@ -62,7 +57,6 @@ public class ActionHandler: StandardKeyboardActionHandler {
 
     /// Event-start snapshots consumed in `performInputEvent`.
     var wasEngineSpaceArmedAtEventStart = false
-    var wasEngineRomanSpaceArmedAtEventStart = false
     var wasEnglishAutoSpaceArmedAtEventStart = false
     var didUpdateEngineAutoSpaceInEvent = false
 
@@ -91,8 +85,6 @@ public class ActionHandler: StandardKeyboardActionHandler {
         }
         wasEngineSpaceArmedAtEventStart = engineSpaceArmed
         engineSpaceArmed = false
-        wasEngineRomanSpaceArmedAtEventStart = engineRomanSpaceArmed
-        engineRomanSpaceArmed = false
         wasEnglishAutoSpaceArmedAtEventStart = englishAutoSpaceArmed
         englishAutoSpaceArmed = false
         didUpdateEngineAutoSpaceInEvent = false
@@ -133,12 +125,16 @@ public class ActionHandler: StandardKeyboardActionHandler {
     /// the picked text (`INVARIANT_composing_external_insert_commits_preedit_atomically`).
     func insertExternalText(_ text: String) {
         performInputEvent {
-            composingManager.commitPreeditThenInsertExternal(text)
-            didUpdateEngineAutoSpaceInEvent = true
-            engineSpaceArmed = false
-            engineRomanSpaceArmed = false
-            engineBareHanjiArmed = false
-            hostText.clearArmedCaretAnchor()
+            let hostCursor = composingManager.isComposing
+                ? hostText.cursorContext(caretMatchesArm: compositionCaretMatchesArm)
+                : nil
+            let outcome = composingManager.commitPreeditThenInsertExternal(text, hostCursor: hostCursor)
+            requestSwallowPrecedingSpaceIfNeeded(for: outcome)
+            if case let .finalized(_, _, _, _, nextArm) = outcome {
+                applyEngineArm(nextArm, fromMarkedCommit: true)
+            } else {
+                applyEngineArm(.autoSpaceArmNone, fromMarkedCommit: false)
+            }
         }
     }
 
@@ -154,7 +150,6 @@ public class ActionHandler: StandardKeyboardActionHandler {
         switch nextArm {
         case .autoSpaceArmRomanSpace:
             engineSpaceArmed = true
-            engineRomanSpaceArmed = true
             engineBareHanjiArmed = false
             if fromMarkedCommit {
                 hostText.armCaretAnchorOnEndEvent()
@@ -167,7 +162,6 @@ public class ActionHandler: StandardKeyboardActionHandler {
             }
         case .autoSpaceArmBracketSpace:
             engineSpaceArmed = true
-            engineRomanSpaceArmed = false
             engineBareHanjiArmed = false
             if fromMarkedCommit {
                 hostText.armCaretAnchorOnEndEvent()
@@ -180,7 +174,6 @@ public class ActionHandler: StandardKeyboardActionHandler {
             }
         case .autoSpaceArmBareHanji:
             engineSpaceArmed = false
-            engineRomanSpaceArmed = false
             engineBareHanjiArmed = true
             if fromMarkedCommit {
                 hostText.armCaretAnchorOnEndEvent()
@@ -193,7 +186,6 @@ public class ActionHandler: StandardKeyboardActionHandler {
             }
         case .autoSpaceArmNone, .UNRECOGNIZED:
             engineSpaceArmed = false
-            engineRomanSpaceArmed = false
             engineBareHanjiArmed = false
             hostText.clearArmedCaretAnchor()
         }
@@ -202,7 +194,6 @@ public class ActionHandler: StandardKeyboardActionHandler {
     /// Clears all host arms and disarms the engine's 2-slot provenance FSM.
     func disarmAutoSpace() {
         engineSpaceArmed = false
-        engineRomanSpaceArmed = false
         engineBareHanjiArmed = false
         englishAutoSpaceArmed = false
         compositionCaretMatchesArm = false
@@ -215,7 +206,6 @@ public class ActionHandler: StandardKeyboardActionHandler {
         composingManager.disarmAutoSpace()
         didUpdateEngineAutoSpaceInEvent = true
         engineSpaceArmed = false
-        engineRomanSpaceArmed = false
         engineBareHanjiArmed = false
         hostText.clearArmedCaretAnchor()
     }
@@ -225,7 +215,6 @@ public class ActionHandler: StandardKeyboardActionHandler {
     /// CROSS-PLATFORM INVARIANT — mirrors Android `TaigiKeyboard.retainAutoSpaceArm`.
     func retainAutoSpaceArm() {
         engineSpaceArmed = wasEngineSpaceArmedAtEventStart
-        engineRomanSpaceArmed = wasEngineRomanSpaceArmedAtEventStart
         englishAutoSpaceArmed = wasEnglishAutoSpaceArmedAtEventStart
         didUpdateEngineAutoSpaceInEvent = true
     }
@@ -269,7 +258,6 @@ public class ActionHandler: StandardKeyboardActionHandler {
     // CROSS-PLATFORM INVARIANT — mirrors Android TaigiKeyboard.clearSpaceMarks.
     func clearSpaceMarks() {
         engineSpaceArmed = false
-        engineRomanSpaceArmed = false
         engineBareHanjiArmed = false
         englishAutoSpaceArmed = false
         compositionCaretMatchesArm = false

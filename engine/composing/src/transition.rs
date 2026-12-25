@@ -110,23 +110,19 @@ pub(crate) fn apply(
         Intent::DeleteBackward => delete_backward(state, config, frequency),
         Intent::CommitRaw => commit_raw(state, config, host_cursor),
         Intent::CommitPreeditThenInsertExternal { text } => match &state.phase {
-            Phase::Continuous { .. } => {
-                commit_preedit_then_insert_external_under_continuous(state, text, config)
-            }
+            Phase::Continuous { .. } => commit_preedit_then_insert_external_under_continuous(
+                state,
+                text,
+                config,
+                host_cursor,
+            ),
             Phase::Idle => insert_external_when_idle(state, text, config),
         },
-        Intent::ConfirmCompositionThenInsert {
-            candidate,
-            text,
-            auto_space_enabled,
-            candidate_spacing_enabled,
-        } => {
+        Intent::ConfirmCompositionThenInsert { candidate, text } => {
             return confirm_composition_then_insert(
                 state,
                 candidate,
                 &text,
-                auto_space_enabled,
-                candidate_spacing_enabled,
                 config,
                 frequency,
                 listed,
@@ -1051,16 +1047,34 @@ fn commit_preedit_then_insert_external_under_continuous(
     state: &mut EngineState,
     external: String,
     config: &AppConfig,
+    host_cursor: Option<&HostCursorContext>,
 ) -> ComposingResponse {
     if external.is_empty() {
         return noop(state, config);
     }
-    let mut combined = phase_preedit(&state.phase, config).display_text;
+    let preedit = phase_preedit(&state.phase, config).display_text;
+    let prev_arm = state.auto_space.composing_arm;
+    let verdict = crate::auto_space::resolve_commit_auto_space(
+        prev_arm,
+        &preedit,
+        false,
+        false,
+        config,
+        host_cursor,
+    );
+    let mut resolution = finalized_composition_resolution(preedit.clone(), config);
+    resolution.swallows_preceding_auto_space = verdict.swallows;
+    resolution.prepends_leading_space = verdict.prepends;
+    resolution.appends_trailing_space = false;
+    let mut combined = preedit;
     combined.push_str(&external);
     crate::auto_space::record_external_commit(&combined, &mut state.auto_space, config);
+    resolution.next_arm = state.auto_space.idle_arm as i32;
     let mut effects = finalize_effects(combined);
     effects.push(next_word_clear_for_new_composing());
-    exit_to_idle(state, effects)
+    let mut response = exit_to_idle(state, effects);
+    response.commit = Some(resolution);
+    response
 }
 
 /// `Phase::Continuous` segment commit of the resolved `display_text`.
@@ -1529,8 +1543,6 @@ fn confirm_composition_then_insert(
     state: &mut EngineState,
     candidate: Option<ContinuousPick>,
     text: &str,
-    auto_space_enabled: bool,
-    candidate_spacing_enabled: bool,
     config: &AppConfig,
     frequency: Frequency<'_>,
     listed: Option<&ListedAbbreviations>,
@@ -1580,13 +1592,13 @@ fn confirm_composition_then_insert(
     let suppress_trailing = crate::auto_space::char_after_suppresses_trailing(host_cursor);
     if matches!(state.phase, Phase::Continuous { .. }) {
         let committed = phase_preedit(&state.phase, config).display_text;
-        let effective_auto =
-            // temporary, remove after Phase 5 (#1430): legacy ConfirmCompositionThenInsert tag 3 fallback.
-            config.effective_auto_space() || (auto_space_enabled && !config.is_tps_layout());
+        let effective_auto = config.effective_auto_space();
+        let gate_active = effective_auto
+            && phonetics::api::trailing_script(&committed) == phonetics::api::BoundaryScript::Latin;
         let insert = crate::external_insert::augment_insert_with_after(
             text,
             &committed,
-            effective_auto,
+            gate_active,
             suppress_trailing,
         );
         let verdict = crate::auto_space::resolve_commit_auto_space(
@@ -1610,18 +1622,9 @@ fn confirm_composition_then_insert(
         for effect in &mut finished.response.effect {
             if let Some(effect::Kind::CommitTextReplacingPreedit(committed)) = effect.kind.as_mut()
             {
-                let pre_append_text = committed.text.clone();
                 committed.text.push_str(&insert.text);
                 next_arm = if insert.leaves_trailing_auto_space {
-                    if text != " " {
-                        AutoSpaceArmKind::AutoSpaceArmBracketSpace
-                    } else if phonetics::api::trailing_script(&pre_append_text)
-                        == phonetics::api::BoundaryScript::Latin
-                    {
-                        AutoSpaceArmKind::AutoSpaceArmRomanSpace
-                    } else {
-                        AutoSpaceArmKind::AutoSpaceArmNone
-                    }
+                    AutoSpaceArmKind::AutoSpaceArmBracketSpace
                 } else if config.is_tps_layout() {
                     AutoSpaceArmKind::AutoSpaceArmNone
                 } else {
@@ -1648,12 +1651,8 @@ fn confirm_composition_then_insert(
         if let Some(resolution) = applied.response.commit.as_mut() {
             let gate_active = if was_bracketed {
                 config.effective_bracket_spacing()
-                    // temporary, remove after Phase 5 (#1430): legacy ConfirmCompositionThenInsert tag 4 fallback.
-                    || (candidate_spacing_enabled && !config.is_tps_layout())
             } else {
-                (config.effective_auto_space()
-                    // temporary, remove after Phase 5 (#1430): legacy ConfirmCompositionThenInsert tag 4 fallback.
-                    || (candidate_spacing_enabled && !config.is_tps_layout()))
+                (config.effective_auto_space() || config.effective_bracket_spacing())
                     && resolution.earns_auto_space
             };
             for effect in &mut applied.response.effect {
@@ -1674,11 +1673,7 @@ fn confirm_composition_then_insert(
                     resolution.appends_trailing_space = false;
                     committed.text.push_str(&insert.text);
                     let next_arm = if insert.leaves_trailing_auto_space {
-                        if was_bracketed || text != " " {
-                            AutoSpaceArmKind::AutoSpaceArmBracketSpace
-                        } else {
-                            AutoSpaceArmKind::AutoSpaceArmRomanSpace
-                        }
+                        AutoSpaceArmKind::AutoSpaceArmBracketSpace
                     } else if config.is_tps_layout() {
                         AutoSpaceArmKind::AutoSpaceArmNone
                     } else {

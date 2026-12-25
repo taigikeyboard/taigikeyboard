@@ -628,6 +628,7 @@ final class TaigiInputControllerSymbolPickerTests: XCTestCase {
         let bar = RecordingCandidatePresenter()
         controller.candidatePresenter = bar
         controller.symbolPickerPresenter = picker
+        controller.scheduleAfterClearMarkedText = { $0() }
         controller.activateServer(client)
         return Session(controller: controller, client: client, presenter: bar, picker: picker)
     }

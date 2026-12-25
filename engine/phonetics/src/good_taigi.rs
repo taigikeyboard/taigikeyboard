@@ -551,6 +551,8 @@ fn trace(s: &Stroke, out: &mut Output) -> String {
     let mut peak = None;
     let mut left_center = false;
     let mut keep_stop = false;
+    // The finger points where the base has no final.
+    let mut is_astray = false;
     let mut slot = 0;
     let mut candidate = String::new();
     let mut layer = false;
@@ -726,6 +728,7 @@ fn trace(s: &Stroke, out: &mut Output) -> String {
         let distance = u.abs().max(v.abs());
         candidate.clone_from(&base);
         last_coda = Some((base.clone(), 0));
+        is_astray = false;
         if distance
             < if held && base == "m" || skip == 0 && anchor == (0, 0) {
                 18
@@ -743,6 +746,7 @@ fn trace(s: &Stroke, out: &mut Output) -> String {
             continue;
         }
         if base == "m" && !(u < 0 && v.abs() < -u) && v <= u.abs() {
+            is_astray = true;
             continue;
         }
         if (matches!(base.as_str(), "m" | "ng") || base.ends_with("nn")) && v > u.abs() {
@@ -752,15 +756,9 @@ fn trace(s: &Stroke, out: &mut Output) -> String {
         let Some(options) = tails(s, &base) else {
             continue;
         };
-        let j = if nasal_stem(&base).is_some() {
-            let direction = nearest(["x"; 9], u, v);
-            if options[direction].is_empty() {
-                continue;
-            }
-            direction
-        } else {
-            nearest(options, u, v)
-        };
+        // Find the direction first: a turn toward one without a final adds nothing, rather than the
+        // final of a neighbor.
+        let j = nearest(["x"; 9], u, v);
         if j == 0 {
             continue;
         }
@@ -769,6 +767,10 @@ fn trace(s: &Stroke, out: &mut Output) -> String {
         if !left_center {
             left_center = true;
             keep_stop = base == s.previous && options[0] == "h" && time >= 85;
+        }
+        if options[j].is_empty() {
+            is_astray = true;
+            continue;
         }
         if keep_stop && j == 5 {
             candidate.push('h');
@@ -814,6 +816,7 @@ fn trace(s: &Stroke, out: &mut Output) -> String {
         }
     }
     if !held
+        && !is_astray
         && !s.previous.is_empty()
         && candidate == s.previous
         && tails(s, &base).is_some_and(|t| t[0] == "h")
@@ -1487,6 +1490,51 @@ mod tests {
         })
     }
     #[test]
+    fn a_turn_toward_a_direction_without_a_final_adds_nothing() {
+        // `tails`: u takes h n t; ai, iu and oo no plain nasal or stop. None has a final where these end.
+        let from_center = |x, y| flick(13, &[0, 0, 0, 0, 0, 230, x, y, 300], "");
+        for (x, y) in [(100, 100), (0, 100), (-100, 100), (-100, -100), (100, -100)] {
+            let out = from_center(x, y);
+            assert_eq!(
+                (out.tokens, out.literal),
+                (vec!["u".to_owned()], String::new())
+            );
+        }
+        for (key, path, word) in [
+            (7, [0, 100, 90, -100, 0, 180], "ai"),
+            (12, [100, 0, 90, 200, 0, 180], "iu"),
+            (11, [0, -100, 90, 100, -100, 180], "oo"),
+        ] {
+            let out = flick(key, &path, "");
+            assert_eq!(
+                (out.tokens, out.literal),
+                (vec![word.to_owned()], String::new())
+            );
+        }
+        // The finals of u stay where they are.
+        for (x, y, word) in [(100, 0, "un"), (0, -100, "ut"), (-100, 0, "u-a2")] {
+            assert_eq!(from_center(x, y).tokens, [word]);
+        }
+        // Crossing a direction without a final does not lose the one after it.
+        let crossing = flick(13, &[0, 0, 0, 0, 0, 230, 100, -100, 300, 100, 0, 360], "");
+        assert_eq!(crossing.tokens, ["un"]);
+    }
+    #[test]
+    fn a_second_touch_toward_a_direction_without_a_final_types_nothing() {
+        let out = flick(13, &[0, 0, 0, 0, 90, 90], "u");
+        assert!(out.tokens.is_empty() && !out.replace, "{:?}", out.tokens);
+        for (x, y) in [(90, 0), (0, -90)] {
+            assert!(flick(11, &[0, 0, 0, x, y, 90], "m").tokens.is_empty());
+        }
+        assert_eq!(flick(13, &[0, 0, 40], "u").tokens, ["h"]);
+        assert_eq!(flick(11, &[0, 0, 40], "m").tokens, ["h"]);
+        // Back on the center it is a tap again.
+        assert_eq!(
+            flick(13, &[0, 0, 0, 0, 90, 60, 0, 0, 120], "u").tokens,
+            ["h"]
+        );
+    }
+    #[test]
     fn replace_pending_n_in_one_stroke() {
         for (dx, word) in [(-100, "am"), (0, "ann"), (100, "ang")] {
             let out = flick(7, &[100, -100, 60, 100 + dx, 0, 115], "");
@@ -1761,6 +1809,59 @@ mod tests {
         assert_eq!(second_tap.literal, "-tâi");
     }
 
+    #[test]
+    fn a_blank_tone_direction_types_nothing() {
+        for (mode, raw, eighth) in [
+            ("tl", "tah", "8"),
+            ("poj", "tah", "8"),
+            ("tps", "ㄉㄚㆷ", "˙"),
+        ] {
+            let tone = |path: &[i32]| {
+                resolve(&Stroke {
+                    key: 16,
+                    mode: mode.into(),
+                    raw: raw.into(),
+                    path: path.to_vec(),
+                    ..Default::default()
+                })
+            };
+            // `layers::STOP` leaves 3, 2, 7 and 5 blank: a checked syllable has none of them.
+            for (x, y) in [(100, 100), (-100, 100), (-100, 0), (100, -100)] {
+                let out = tone(&[0, 0, 0, x, y, 90]);
+                assert!(out.tokens.is_empty(), "{mode} {x},{y}: {:?}", out.tokens);
+                assert_eq!((out.literal, out.preview, out.picked), Default::default());
+            }
+            assert_eq!(tone(&[0, 0, 0, 0, 100, 90]).tokens, [eighth]);
+            assert_eq!(tone(&[0, 0, 0, 0, -100, 90]).literal, " ");
+            // From the neutral tone a turn still picks a shortcut, over a blank direction too.
+            assert_eq!(
+                tone(&[0, 0, 0, 100, 0, 50, 100, 100, 110]).preview,
+                format!(
+                    "{}{}",
+                    tone(&[0, 0, 0, 100, 0, 50]).preview,
+                    if mode == "tps" { "ㆠㄛˊ" } else { "bô" }
+                )
+            );
+        }
+    }
+    #[test]
+    fn a_held_tone_key_leaves_the_blank_slots_of_its_second_bank_alone() {
+        // Only the downward slot of the open second bank is filled.
+        let mut tones = [layers::OPEN, [""; 9], layers::STOP, [""; 9]].concat();
+        tones[12] = "5";
+        let held = |x, y| {
+            resolve(&Stroke {
+                key: 16,
+                raw: "ta".into(),
+                path: vec![0, 0, 300, x, y, 360],
+                tones: tones.iter().map(|v| v.to_string()).collect(),
+                ..Default::default()
+            })
+            .tokens
+        };
+        assert_eq!(held(0, 100), ["5"]);
+        assert!(held(-100, 0).is_empty());
+    }
     #[test]
     fn a_marked_tps_stop_keeps_the_checked_bank() {
         let s = Stroke {

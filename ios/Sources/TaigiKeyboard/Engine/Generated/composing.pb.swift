@@ -83,6 +83,10 @@ public nonisolated enum Taigi_Engine_HostContextAvailability: SwiftProtobuf.Enum
   case hostContextUnspecified // = 0
   case hostContextAvailable // = 1
   case hostContextUnavailable // = 2
+
+  /// Host confirmed a non-collapsed selection; never fall back to BareHanji
+  /// prepend and never swallow preceding space.
+  case hostContextSelection // = 3
   case UNRECOGNIZED(Int)
 
   public init() {
@@ -94,6 +98,7 @@ public nonisolated enum Taigi_Engine_HostContextAvailability: SwiftProtobuf.Enum
     case 0: self = .hostContextUnspecified
     case 1: self = .hostContextAvailable
     case 2: self = .hostContextUnavailable
+    case 3: self = .hostContextSelection
     default: self = .UNRECOGNIZED(rawValue)
     }
   }
@@ -103,6 +108,7 @@ public nonisolated enum Taigi_Engine_HostContextAvailability: SwiftProtobuf.Enum
     case .hostContextUnspecified: return 0
     case .hostContextAvailable: return 1
     case .hostContextUnavailable: return 2
+    case .hostContextSelection: return 3
     case .UNRECOGNIZED(let i): return i
     }
   }
@@ -112,6 +118,7 @@ public nonisolated enum Taigi_Engine_HostContextAvailability: SwiftProtobuf.Enum
     .hostContextUnspecified,
     .hostContextAvailable,
     .hostContextUnavailable,
+    .hostContextSelection,
   ]
 
 }
@@ -304,95 +311,92 @@ public nonisolated enum Taigi_Engine_CaretDirection: SwiftProtobuf.Enum, Swift.C
 
 }
 
-public nonisolated struct Taigi_Engine_ComposingRequest: @unchecked Sendable {
+public nonisolated struct Taigi_Engine_ComposingRequest: Sendable {
   // SwiftProtobuf.Message conformance is added in an extension below. See the
   // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
   // methods supported on all messages.
 
-  public var method: OneOf_Method? {
-    get {return _storage._method}
-    set {_uniqueStorage()._method = newValue}
-  }
+  public var method: Taigi_Engine_ComposingRequest.OneOf_Method? = nil
 
   public var start: Taigi_Engine_Start {
     get {
-      if case .start(let v)? = _storage._method {return v}
+      if case .start(let v)? = method {return v}
       return Taigi_Engine_Start()
     }
-    set {_uniqueStorage()._method = .start(newValue)}
+    set {method = .start(newValue)}
   }
 
   public var append: Taigi_Engine_Append {
     get {
-      if case .append(let v)? = _storage._method {return v}
+      if case .append(let v)? = method {return v}
       return Taigi_Engine_Append()
     }
-    set {_uniqueStorage()._method = .append(newValue)}
+    set {method = .append(newValue)}
   }
 
   public var appendHyphen: Taigi_Engine_AppendHyphen {
     get {
-      if case .appendHyphen(let v)? = _storage._method {return v}
+      if case .appendHyphen(let v)? = method {return v}
       return Taigi_Engine_AppendHyphen()
     }
-    set {_uniqueStorage()._method = .appendHyphen(newValue)}
+    set {method = .appendHyphen(newValue)}
   }
 
   public var deleteBackward: Taigi_Engine_DeleteBackward {
     get {
-      if case .deleteBackward(let v)? = _storage._method {return v}
+      if case .deleteBackward(let v)? = method {return v}
       return Taigi_Engine_DeleteBackward()
     }
-    set {_uniqueStorage()._method = .deleteBackward(newValue)}
+    set {method = .deleteBackward(newValue)}
   }
 
   public var commitRaw: Taigi_Engine_CommitRaw {
     get {
-      if case .commitRaw(let v)? = _storage._method {return v}
+      if case .commitRaw(let v)? = method {return v}
       return Taigi_Engine_CommitRaw()
     }
-    set {_uniqueStorage()._method = .commitRaw(newValue)}
+    set {method = .commitRaw(newValue)}
   }
 
   public var commitPreeditThenInsertExternal: Taigi_Engine_CommitPreeditThenInsertExternal {
     get {
-      if case .commitPreeditThenInsertExternal(let v)? = _storage._method {return v}
+      if case .commitPreeditThenInsertExternal(let v)? = method {return v}
       return Taigi_Engine_CommitPreeditThenInsertExternal()
     }
-    set {_uniqueStorage()._method = .commitPreeditThenInsertExternal(newValue)}
+    set {method = .commitPreeditThenInsertExternal(newValue)}
   }
 
   public var reset: Taigi_Engine_Reset {
     get {
-      if case .reset(let v)? = _storage._method {return v}
+      if case .reset(let v)? = method {return v}
       return Taigi_Engine_Reset()
     }
-    set {_uniqueStorage()._method = .reset(newValue)}
+    set {method = .reset(newValue)}
   }
 
   public var fetchAtPos: Taigi_Engine_FetchAtPos {
     get {
-      if case .fetchAtPos(let v)? = _storage._method {return v}
+      if case .fetchAtPos(let v)? = method {return v}
       return Taigi_Engine_FetchAtPos()
     }
-    set {_uniqueStorage()._method = .fetchAtPos(newValue)}
+    set {method = .fetchAtPos(newValue)}
   }
 
   public var commitContinuous: Taigi_Engine_CommitContinuous {
     get {
-      if case .commitContinuous(let v)? = _storage._method {return v}
+      if case .commitContinuous(let v)? = method {return v}
       return Taigi_Engine_CommitContinuous()
     }
-    set {_uniqueStorage()._method = .commitContinuous(newValue)}
+    set {method = .commitContinuous(newValue)}
   }
 
   /// A NextWord prediction tap (D1): stateless, beside the Continuous pick.
   public var commitPrediction: Taigi_Engine_CommitPrediction {
     get {
-      if case .commitPrediction(let v)? = _storage._method {return v}
+      if case .commitPrediction(let v)? = method {return v}
       return Taigi_Engine_CommitPrediction()
     }
-    set {_uniqueStorage()._method = .commitPrediction(newValue)}
+    set {method = .commitPrediction(newValue)}
   }
 
   /// --- Desktop keys (40s: Telex tone keys, composing caret, TPS keys, the
@@ -400,93 +404,93 @@ public nonisolated struct Taigi_Engine_ComposingRequest: @unchecked Sendable {
   /// phones `tps_cycle` ---
   public var telexKey: Taigi_Engine_TelexKey {
     get {
-      if case .telexKey(let v)? = _storage._method {return v}
+      if case .telexKey(let v)? = method {return v}
       return Taigi_Engine_TelexKey()
     }
-    set {_uniqueStorage()._method = .telexKey(newValue)}
+    set {method = .telexKey(newValue)}
   }
 
   public var moveCaret: Taigi_Engine_MoveCaret {
     get {
-      if case .moveCaret(let v)? = _storage._method {return v}
+      if case .moveCaret(let v)? = method {return v}
       return Taigi_Engine_MoveCaret()
     }
-    set {_uniqueStorage()._method = .moveCaret(newValue)}
+    set {method = .moveCaret(newValue)}
   }
 
   public var tpsKey: Taigi_Engine_TpsKey {
     get {
-      if case .tpsKey(let v)? = _storage._method {return v}
+      if case .tpsKey(let v)? = method {return v}
       return Taigi_Engine_TpsKey()
     }
-    set {_uniqueStorage()._method = .tpsKey(newValue)}
+    set {method = .tpsKey(newValue)}
   }
 
   public var commitAsShown: Taigi_Engine_CommitAsShown {
     get {
-      if case .commitAsShown(let v)? = _storage._method {return v}
+      if case .commitAsShown(let v)? = method {return v}
       return Taigi_Engine_CommitAsShown()
     }
-    set {_uniqueStorage()._method = .commitAsShown(newValue)}
+    set {method = .commitAsShown(newValue)}
   }
 
   public var commitAsTyped: Taigi_Engine_CommitAsTyped {
     get {
-      if case .commitAsTyped(let v)? = _storage._method {return v}
+      if case .commitAsTyped(let v)? = method {return v}
       return Taigi_Engine_CommitAsTyped()
     }
-    set {_uniqueStorage()._method = .commitAsTyped(newValue)}
+    set {method = .commitAsTyped(newValue)}
   }
 
   public var confirmCompositionThenInsert: Taigi_Engine_ConfirmCompositionThenInsert {
     get {
-      if case .confirmCompositionThenInsert(let v)? = _storage._method {return v}
+      if case .confirmCompositionThenInsert(let v)? = method {return v}
       return Taigi_Engine_ConfirmCompositionThenInsert()
     }
-    set {_uniqueStorage()._method = .confirmCompositionThenInsert(newValue)}
+    set {method = .confirmCompositionThenInsert(newValue)}
   }
 
   /// Mobile only: the ↻ key of a TPS custom layout.
   public var tpsCycle: Taigi_Engine_TpsCycle {
     get {
-      if case .tpsCycle(let v)? = _storage._method {return v}
+      if case .tpsCycle(let v)? = method {return v}
       return Taigi_Engine_TpsCycle()
     }
-    set {_uniqueStorage()._method = .tpsCycle(newValue)}
+    set {method = .tpsCycle(newValue)}
   }
 
   /// Auto-space provenance FSM & idle key verdicts (auto-space-revamp-roadmap.md D9–D11).
   public var resolveIdleKey: Taigi_Engine_ResolveIdleKey {
     get {
-      if case .resolveIdleKey(let v)? = _storage._method {return v}
+      if case .resolveIdleKey(let v)? = method {return v}
       return Taigi_Engine_ResolveIdleKey()
     }
-    set {_uniqueStorage()._method = .resolveIdleKey(newValue)}
+    set {method = .resolveIdleKey(newValue)}
   }
 
   public var disarmAutoSpace: Taigi_Engine_DisarmAutoSpace {
     get {
-      if case .disarmAutoSpace(let v)? = _storage._method {return v}
+      if case .disarmAutoSpace(let v)? = method {return v}
       return Taigi_Engine_DisarmAutoSpace()
     }
-    set {_uniqueStorage()._method = .disarmAutoSpace(newValue)}
+    set {method = .disarmAutoSpace(newValue)}
   }
 
   public var recordExternalCommit: Taigi_Engine_RecordExternalCommit {
     get {
-      if case .recordExternalCommit(let v)? = _storage._method {return v}
+      if case .recordExternalCommit(let v)? = method {return v}
       return Taigi_Engine_RecordExternalCommit()
     }
-    set {_uniqueStorage()._method = .recordExternalCommit(newValue)}
+    set {method = .recordExternalCommit(newValue)}
   }
 
   /// Desktop / Web: manual conversion of the TPS glyph before the caret.
   public var tpsManualConvert: Taigi_Engine_TpsManualConvert {
     get {
-      if case .tpsManualConvert(let v)? = _storage._method {return v}
+      if case .tpsManualConvert(let v)? = method {return v}
       return Taigi_Engine_TpsManualConvert()
     }
-    set {_uniqueStorage()._method = .tpsManualConvert(newValue)}
+    set {method = .tpsManualConvert(newValue)}
   }
 
   /// The shell's next-word envelope, so the engine applies the composition's
@@ -495,24 +499,24 @@ public nonisolated struct Taigi_Engine_ComposingRequest: @unchecked Sendable {
   /// read-only `FetchAtPos` or a `CommitPrediction` (no handshake) may leave it
   /// unset.
   public var nextWordContext: Taigi_Engine_NextWordContext {
-    get {_storage._nextWordContext ?? Taigi_Engine_NextWordContext()}
-    set {_uniqueStorage()._nextWordContext = newValue}
+    get {_nextWordContext ?? Taigi_Engine_NextWordContext()}
+    set {_nextWordContext = newValue}
   }
   /// Returns true if `nextWordContext` has been explicitly set.
-  public var hasNextWordContext: Bool {_storage._nextWordContext != nil}
+  public var hasNextWordContext: Bool {self._nextWordContext != nil}
   /// Clears the value of `nextWordContext`. Subsequent reads from it will return its default value.
-  public mutating func clearNextWordContext() {_uniqueStorage()._nextWordContext = nil}
+  public mutating func clearNextWordContext() {self._nextWordContext = nil}
 
   /// Platform-supplied 1-character host cursor context for auto-space swallow,
   /// swap, leading-space prepend, and trailing-space suppression (D9–D10).
   public var hostCursor: Taigi_Engine_HostCursorContext {
-    get {_storage._hostCursor ?? Taigi_Engine_HostCursorContext()}
-    set {_uniqueStorage()._hostCursor = newValue}
+    get {_hostCursor ?? Taigi_Engine_HostCursorContext()}
+    set {_hostCursor = newValue}
   }
   /// Returns true if `hostCursor` has been explicitly set.
-  public var hasHostCursor: Bool {_storage._hostCursor != nil}
+  public var hasHostCursor: Bool {self._hostCursor != nil}
   /// Clears the value of `hostCursor`. Subsequent reads from it will return its default value.
-  public mutating func clearHostCursor() {_uniqueStorage()._hostCursor = nil}
+  public mutating func clearHostCursor() {self._hostCursor = nil}
 
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
@@ -550,7 +554,8 @@ public nonisolated struct Taigi_Engine_ComposingRequest: @unchecked Sendable {
 
   public init() {}
 
-  fileprivate var _storage = _StorageClass.defaultInstance
+  fileprivate var _nextWordContext: Taigi_Engine_NextWordContext? = nil
+  fileprivate var _hostCursor: Taigi_Engine_HostCursorContext? = nil
 }
 
 /// `generation` is the next-word envelope generation (`Request.generation` of
@@ -672,15 +677,6 @@ public nonisolated struct Taigi_Engine_ConfirmCompositionThenInsert: Sendable {
   public mutating func clearCandidate() {self._candidate = nil}
 
   public var text: String = String()
-
-  /// Spacing for a write of the composition as shown (no candidate, or a
-  /// partial pick's tail): the platform's Auto-Space.
-  public var autoSpaceEnabled: Bool = false
-
-  /// Spacing for a pick that finalizes the composition: Auto-Space OR effective
-  /// Annotate in Brackets (behavioral-invariants
-  /// INVARIANT_BRACKETS_SPACE_CANDIDATE_COMMITS). 2026-11-21.
-  public var candidateSpacingEnabled: Bool = false
 
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
@@ -933,10 +929,10 @@ public nonisolated struct Taigi_Engine_CommitResolution: Sendable {
   /// `document_text` carries romanization (behavioral-invariants §23).
   public var wroteRomanization: Bool = false
 
-  /// FINALIZED && wrote_romanization && `document_text` does not end in `-`.
-  /// The platform still ANDs its live switch: Auto-Space, or for a candidate
-  /// commit Auto-Space OR effective Annotate in Brackets
-  /// (behavioral-invariants INVARIANT_BRACKETS_SPACE_CANDIDATE_COMMITS).
+  /// Descriptive legacy verdict: FINALIZED && wrote_romanization &&
+  /// `document_text` does not end in `-`. Platforms follow
+  /// `appends_trailing_space` (and `next_arm`), resolved by the engine from
+  /// `AppConfig` tags 23-25 and `host_cursor` (behavioral-invariants §23).
   public var earnsAutoSpace: Bool = false
 
   /// ConfirmCompositionThenInsert already included its spacing in the document write.
@@ -952,12 +948,12 @@ public nonisolated struct Taigi_Engine_CommitResolution: Sendable {
   /// `CommitResolution`.
   public var taughtNextWord: Bool = false
 
-  /// True when FINALIZED and the committed document text starts with ASCII `-`
-  /// (`-`, `--`, `-siann`, `--ah`, `--轉-去`, `--tńg-khì`, etc.; §23), for both
-  /// composition commits and NextWord predictions: platforms with an active
-  /// auto-space arm swallow the preceding auto-inserted space once on finalize.
-  /// False for text that does not start with `-` (e.g. `·ah` / `siánn` under
-  /// SyllableSeparator=Space/None, or TPS Bopomofo `˙ㄚㆷ`).
+  /// Resolved by `resolve_commit_auto_space`: true only on non-TPS layouts (D5)
+  /// when a preceding space is armed (`RomanSpace` or `BracketSpace`), a spacing
+  /// switch is live, `host_cursor` verifies a collapsed caret after ASCII `' '`
+  /// with `can_delete_surrounding`, and either the finalized document text starts
+  /// with ASCII `-` or `RomanSpace` precedes a Hanji commit under `(ON, OFF)`
+  /// (D7/D10). Defaults to `false` (fail closed).
   public var swallowsPrecedingAutoSpace: Bool = false
 
   /// True when the host should prepend a leading ASCII space before the
@@ -1671,7 +1667,7 @@ nonisolated extension Taigi_Engine_CommitScript: SwiftProtobuf._ProtoNameProvidi
 }
 
 nonisolated extension Taigi_Engine_HostContextAvailability: SwiftProtobuf._ProtoNameProviding {
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0HOST_CONTEXT_UNSPECIFIED\0\u{1}HOST_CONTEXT_AVAILABLE\0\u{1}HOST_CONTEXT_UNAVAILABLE\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0HOST_CONTEXT_UNSPECIFIED\0\u{1}HOST_CONTEXT_AVAILABLE\0\u{1}HOST_CONTEXT_UNAVAILABLE\0\u{1}HOST_CONTEXT_SELECTION\0")
 }
 
 nonisolated extension Taigi_Engine_AutoSpaceArmKind: SwiftProtobuf._ProtoNameProviding {
@@ -1694,436 +1690,396 @@ nonisolated extension Taigi_Engine_ComposingRequest: SwiftProtobuf.Message, Swif
   public static let protoMessageName: String = _protobuf_package + ".ComposingRequest"
   public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\u{a}start\0\u{1}append\0\u{3}append_hyphen\0\u{4}\u{2}delete_backward\0\u{4}\u{2}commit_raw\0\u{4}\u{2}commit_preedit_then_insert_external\0\u{1}reset\0\u{4}\u{c}fetch_at_pos\0\u{3}commit_continuous\0\u{4}\u{2}commit_prediction\0\u{4}\u{6}telex_key\0\u{3}move_caret\0\u{3}tps_key\0\u{3}commit_as_shown\0\u{3}commit_as_typed\0\u{3}confirm_composition_then_insert\0\u{3}tps_cycle\0\u{3}resolve_idle_key\0\u{3}disarm_auto_space\0\u{3}record_external_commit\0\u{3}next_word_context\0\u{3}host_cursor\0\u{3}tps_manual_convert\0\u{b}set_selected_candidate_index\0\u{b}query_state\0\u{b}commit_derived\0\u{b}enter_continuous\0\u{b}reset_continuous\0\u{b}select_candidate\0\u{b}replace_last\0\u{c}\u{14}\u{1}\u{c}\u{15}\u{1}\u{c}\u{f}\u{1}\u{c}\u{1e}\u{1}\u{c}!\u{1}\u{c}\u{11}\u{1}\u{c}\u{d}\u{1}")
 
-  fileprivate class _StorageClass {
-    var _method: Taigi_Engine_ComposingRequest.OneOf_Method?
-    var _nextWordContext: Taigi_Engine_NextWordContext? = nil
-    var _hostCursor: Taigi_Engine_HostCursorContext? = nil
-
-      // This property is used as the initial default value for new instances of the type.
-      // The type itself is protecting the reference to its storage via CoW semantics.
-      // This will force a copy to be made of this reference when the first mutation occurs;
-      // hence, it is safe to mark this as `nonisolated(unsafe)`.
-      static nonisolated(unsafe) let defaultInstance = _StorageClass()
-
-    private init() {}
-
-    init(copying source: _StorageClass) {
-      _method = source._method
-      _nextWordContext = source._nextWordContext
-      _hostCursor = source._hostCursor
-    }
-  }
-
-  fileprivate mutating func _uniqueStorage() -> _StorageClass {
-    if !isKnownUniquelyReferenced(&_storage) {
-      _storage = _StorageClass(copying: _storage)
-    }
-    return _storage
-  }
-
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
-    _ = _uniqueStorage()
-    try withExtendedLifetime(_storage) { (_storage: _StorageClass) in
-      while let fieldNumber = try decoder.nextFieldNumber() {
-        // The use of inline closures is to circumvent an issue where the compiler
-        // allocates stack space for every case branch when no optimizations are
-        // enabled. https://github.com/apple/swift-protobuf/issues/1034
-        switch fieldNumber {
-        case 10: try {
-          var v: Taigi_Engine_Start?
-          var hadOneofValue = false
-          if let current = _storage._method {
-            hadOneofValue = true
-            if case .start(let m) = current {v = m}
-          }
-          try decoder.decodeSingularMessageField(value: &v)
-          if let v = v {
-            if hadOneofValue {try decoder.handleConflictingOneOf()}
-            _storage._method = .start(v)
-          }
-        }()
-        case 11: try {
-          var v: Taigi_Engine_Append?
-          var hadOneofValue = false
-          if let current = _storage._method {
-            hadOneofValue = true
-            if case .append(let m) = current {v = m}
-          }
-          try decoder.decodeSingularMessageField(value: &v)
-          if let v = v {
-            if hadOneofValue {try decoder.handleConflictingOneOf()}
-            _storage._method = .append(v)
-          }
-        }()
-        case 12: try {
-          var v: Taigi_Engine_AppendHyphen?
-          var hadOneofValue = false
-          if let current = _storage._method {
-            hadOneofValue = true
-            if case .appendHyphen(let m) = current {v = m}
-          }
-          try decoder.decodeSingularMessageField(value: &v)
-          if let v = v {
-            if hadOneofValue {try decoder.handleConflictingOneOf()}
-            _storage._method = .appendHyphen(v)
-          }
-        }()
-        case 14: try {
-          var v: Taigi_Engine_DeleteBackward?
-          var hadOneofValue = false
-          if let current = _storage._method {
-            hadOneofValue = true
-            if case .deleteBackward(let m) = current {v = m}
-          }
-          try decoder.decodeSingularMessageField(value: &v)
-          if let v = v {
-            if hadOneofValue {try decoder.handleConflictingOneOf()}
-            _storage._method = .deleteBackward(v)
-          }
-        }()
-        case 16: try {
-          var v: Taigi_Engine_CommitRaw?
-          var hadOneofValue = false
-          if let current = _storage._method {
-            hadOneofValue = true
-            if case .commitRaw(let m) = current {v = m}
-          }
-          try decoder.decodeSingularMessageField(value: &v)
-          if let v = v {
-            if hadOneofValue {try decoder.handleConflictingOneOf()}
-            _storage._method = .commitRaw(v)
-          }
-        }()
-        case 18: try {
-          var v: Taigi_Engine_CommitPreeditThenInsertExternal?
-          var hadOneofValue = false
-          if let current = _storage._method {
-            hadOneofValue = true
-            if case .commitPreeditThenInsertExternal(let m) = current {v = m}
-          }
-          try decoder.decodeSingularMessageField(value: &v)
-          if let v = v {
-            if hadOneofValue {try decoder.handleConflictingOneOf()}
-            _storage._method = .commitPreeditThenInsertExternal(v)
-          }
-        }()
-        case 19: try {
-          var v: Taigi_Engine_Reset?
-          var hadOneofValue = false
-          if let current = _storage._method {
-            hadOneofValue = true
-            if case .reset(let m) = current {v = m}
-          }
-          try decoder.decodeSingularMessageField(value: &v)
-          if let v = v {
-            if hadOneofValue {try decoder.handleConflictingOneOf()}
-            _storage._method = .reset(v)
-          }
-        }()
-        case 31: try {
-          var v: Taigi_Engine_FetchAtPos?
-          var hadOneofValue = false
-          if let current = _storage._method {
-            hadOneofValue = true
-            if case .fetchAtPos(let m) = current {v = m}
-          }
-          try decoder.decodeSingularMessageField(value: &v)
-          if let v = v {
-            if hadOneofValue {try decoder.handleConflictingOneOf()}
-            _storage._method = .fetchAtPos(v)
-          }
-        }()
-        case 32: try {
-          var v: Taigi_Engine_CommitContinuous?
-          var hadOneofValue = false
-          if let current = _storage._method {
-            hadOneofValue = true
-            if case .commitContinuous(let m) = current {v = m}
-          }
-          try decoder.decodeSingularMessageField(value: &v)
-          if let v = v {
-            if hadOneofValue {try decoder.handleConflictingOneOf()}
-            _storage._method = .commitContinuous(v)
-          }
-        }()
-        case 34: try {
-          var v: Taigi_Engine_CommitPrediction?
-          var hadOneofValue = false
-          if let current = _storage._method {
-            hadOneofValue = true
-            if case .commitPrediction(let m) = current {v = m}
-          }
-          try decoder.decodeSingularMessageField(value: &v)
-          if let v = v {
-            if hadOneofValue {try decoder.handleConflictingOneOf()}
-            _storage._method = .commitPrediction(v)
-          }
-        }()
-        case 40: try {
-          var v: Taigi_Engine_TelexKey?
-          var hadOneofValue = false
-          if let current = _storage._method {
-            hadOneofValue = true
-            if case .telexKey(let m) = current {v = m}
-          }
-          try decoder.decodeSingularMessageField(value: &v)
-          if let v = v {
-            if hadOneofValue {try decoder.handleConflictingOneOf()}
-            _storage._method = .telexKey(v)
-          }
-        }()
-        case 41: try {
-          var v: Taigi_Engine_MoveCaret?
-          var hadOneofValue = false
-          if let current = _storage._method {
-            hadOneofValue = true
-            if case .moveCaret(let m) = current {v = m}
-          }
-          try decoder.decodeSingularMessageField(value: &v)
-          if let v = v {
-            if hadOneofValue {try decoder.handleConflictingOneOf()}
-            _storage._method = .moveCaret(v)
-          }
-        }()
-        case 42: try {
-          var v: Taigi_Engine_TpsKey?
-          var hadOneofValue = false
-          if let current = _storage._method {
-            hadOneofValue = true
-            if case .tpsKey(let m) = current {v = m}
-          }
-          try decoder.decodeSingularMessageField(value: &v)
-          if let v = v {
-            if hadOneofValue {try decoder.handleConflictingOneOf()}
-            _storage._method = .tpsKey(v)
-          }
-        }()
-        case 43: try {
-          var v: Taigi_Engine_CommitAsShown?
-          var hadOneofValue = false
-          if let current = _storage._method {
-            hadOneofValue = true
-            if case .commitAsShown(let m) = current {v = m}
-          }
-          try decoder.decodeSingularMessageField(value: &v)
-          if let v = v {
-            if hadOneofValue {try decoder.handleConflictingOneOf()}
-            _storage._method = .commitAsShown(v)
-          }
-        }()
-        case 44: try {
-          var v: Taigi_Engine_CommitAsTyped?
-          var hadOneofValue = false
-          if let current = _storage._method {
-            hadOneofValue = true
-            if case .commitAsTyped(let m) = current {v = m}
-          }
-          try decoder.decodeSingularMessageField(value: &v)
-          if let v = v {
-            if hadOneofValue {try decoder.handleConflictingOneOf()}
-            _storage._method = .commitAsTyped(v)
-          }
-        }()
-        case 45: try {
-          var v: Taigi_Engine_ConfirmCompositionThenInsert?
-          var hadOneofValue = false
-          if let current = _storage._method {
-            hadOneofValue = true
-            if case .confirmCompositionThenInsert(let m) = current {v = m}
-          }
-          try decoder.decodeSingularMessageField(value: &v)
-          if let v = v {
-            if hadOneofValue {try decoder.handleConflictingOneOf()}
-            _storage._method = .confirmCompositionThenInsert(v)
-          }
-        }()
-        case 46: try {
-          var v: Taigi_Engine_TpsCycle?
-          var hadOneofValue = false
-          if let current = _storage._method {
-            hadOneofValue = true
-            if case .tpsCycle(let m) = current {v = m}
-          }
-          try decoder.decodeSingularMessageField(value: &v)
-          if let v = v {
-            if hadOneofValue {try decoder.handleConflictingOneOf()}
-            _storage._method = .tpsCycle(v)
-          }
-        }()
-        case 47: try {
-          var v: Taigi_Engine_ResolveIdleKey?
-          var hadOneofValue = false
-          if let current = _storage._method {
-            hadOneofValue = true
-            if case .resolveIdleKey(let m) = current {v = m}
-          }
-          try decoder.decodeSingularMessageField(value: &v)
-          if let v = v {
-            if hadOneofValue {try decoder.handleConflictingOneOf()}
-            _storage._method = .resolveIdleKey(v)
-          }
-        }()
-        case 48: try {
-          var v: Taigi_Engine_DisarmAutoSpace?
-          var hadOneofValue = false
-          if let current = _storage._method {
-            hadOneofValue = true
-            if case .disarmAutoSpace(let m) = current {v = m}
-          }
-          try decoder.decodeSingularMessageField(value: &v)
-          if let v = v {
-            if hadOneofValue {try decoder.handleConflictingOneOf()}
-            _storage._method = .disarmAutoSpace(v)
-          }
-        }()
-        case 49: try {
-          var v: Taigi_Engine_RecordExternalCommit?
-          var hadOneofValue = false
-          if let current = _storage._method {
-            hadOneofValue = true
-            if case .recordExternalCommit(let m) = current {v = m}
-          }
-          try decoder.decodeSingularMessageField(value: &v)
-          if let v = v {
-            if hadOneofValue {try decoder.handleConflictingOneOf()}
-            _storage._method = .recordExternalCommit(v)
-          }
-        }()
-        case 50: try { try decoder.decodeSingularMessageField(value: &_storage._nextWordContext) }()
-        case 51: try { try decoder.decodeSingularMessageField(value: &_storage._hostCursor) }()
-        case 52: try {
-          var v: Taigi_Engine_TpsManualConvert?
-          var hadOneofValue = false
-          if let current = _storage._method {
-            hadOneofValue = true
-            if case .tpsManualConvert(let m) = current {v = m}
-          }
-          try decoder.decodeSingularMessageField(value: &v)
-          if let v = v {
-            if hadOneofValue {try decoder.handleConflictingOneOf()}
-            _storage._method = .tpsManualConvert(v)
-          }
-        }()
-        default: break
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 10: try {
+        var v: Taigi_Engine_Start?
+        var hadOneofValue = false
+        if let current = self.method {
+          hadOneofValue = true
+          if case .start(let m) = current {v = m}
         }
+        try decoder.decodeSingularMessageField(value: &v)
+        if let v = v {
+          if hadOneofValue {try decoder.handleConflictingOneOf()}
+          self.method = .start(v)
+        }
+      }()
+      case 11: try {
+        var v: Taigi_Engine_Append?
+        var hadOneofValue = false
+        if let current = self.method {
+          hadOneofValue = true
+          if case .append(let m) = current {v = m}
+        }
+        try decoder.decodeSingularMessageField(value: &v)
+        if let v = v {
+          if hadOneofValue {try decoder.handleConflictingOneOf()}
+          self.method = .append(v)
+        }
+      }()
+      case 12: try {
+        var v: Taigi_Engine_AppendHyphen?
+        var hadOneofValue = false
+        if let current = self.method {
+          hadOneofValue = true
+          if case .appendHyphen(let m) = current {v = m}
+        }
+        try decoder.decodeSingularMessageField(value: &v)
+        if let v = v {
+          if hadOneofValue {try decoder.handleConflictingOneOf()}
+          self.method = .appendHyphen(v)
+        }
+      }()
+      case 14: try {
+        var v: Taigi_Engine_DeleteBackward?
+        var hadOneofValue = false
+        if let current = self.method {
+          hadOneofValue = true
+          if case .deleteBackward(let m) = current {v = m}
+        }
+        try decoder.decodeSingularMessageField(value: &v)
+        if let v = v {
+          if hadOneofValue {try decoder.handleConflictingOneOf()}
+          self.method = .deleteBackward(v)
+        }
+      }()
+      case 16: try {
+        var v: Taigi_Engine_CommitRaw?
+        var hadOneofValue = false
+        if let current = self.method {
+          hadOneofValue = true
+          if case .commitRaw(let m) = current {v = m}
+        }
+        try decoder.decodeSingularMessageField(value: &v)
+        if let v = v {
+          if hadOneofValue {try decoder.handleConflictingOneOf()}
+          self.method = .commitRaw(v)
+        }
+      }()
+      case 18: try {
+        var v: Taigi_Engine_CommitPreeditThenInsertExternal?
+        var hadOneofValue = false
+        if let current = self.method {
+          hadOneofValue = true
+          if case .commitPreeditThenInsertExternal(let m) = current {v = m}
+        }
+        try decoder.decodeSingularMessageField(value: &v)
+        if let v = v {
+          if hadOneofValue {try decoder.handleConflictingOneOf()}
+          self.method = .commitPreeditThenInsertExternal(v)
+        }
+      }()
+      case 19: try {
+        var v: Taigi_Engine_Reset?
+        var hadOneofValue = false
+        if let current = self.method {
+          hadOneofValue = true
+          if case .reset(let m) = current {v = m}
+        }
+        try decoder.decodeSingularMessageField(value: &v)
+        if let v = v {
+          if hadOneofValue {try decoder.handleConflictingOneOf()}
+          self.method = .reset(v)
+        }
+      }()
+      case 31: try {
+        var v: Taigi_Engine_FetchAtPos?
+        var hadOneofValue = false
+        if let current = self.method {
+          hadOneofValue = true
+          if case .fetchAtPos(let m) = current {v = m}
+        }
+        try decoder.decodeSingularMessageField(value: &v)
+        if let v = v {
+          if hadOneofValue {try decoder.handleConflictingOneOf()}
+          self.method = .fetchAtPos(v)
+        }
+      }()
+      case 32: try {
+        var v: Taigi_Engine_CommitContinuous?
+        var hadOneofValue = false
+        if let current = self.method {
+          hadOneofValue = true
+          if case .commitContinuous(let m) = current {v = m}
+        }
+        try decoder.decodeSingularMessageField(value: &v)
+        if let v = v {
+          if hadOneofValue {try decoder.handleConflictingOneOf()}
+          self.method = .commitContinuous(v)
+        }
+      }()
+      case 34: try {
+        var v: Taigi_Engine_CommitPrediction?
+        var hadOneofValue = false
+        if let current = self.method {
+          hadOneofValue = true
+          if case .commitPrediction(let m) = current {v = m}
+        }
+        try decoder.decodeSingularMessageField(value: &v)
+        if let v = v {
+          if hadOneofValue {try decoder.handleConflictingOneOf()}
+          self.method = .commitPrediction(v)
+        }
+      }()
+      case 40: try {
+        var v: Taigi_Engine_TelexKey?
+        var hadOneofValue = false
+        if let current = self.method {
+          hadOneofValue = true
+          if case .telexKey(let m) = current {v = m}
+        }
+        try decoder.decodeSingularMessageField(value: &v)
+        if let v = v {
+          if hadOneofValue {try decoder.handleConflictingOneOf()}
+          self.method = .telexKey(v)
+        }
+      }()
+      case 41: try {
+        var v: Taigi_Engine_MoveCaret?
+        var hadOneofValue = false
+        if let current = self.method {
+          hadOneofValue = true
+          if case .moveCaret(let m) = current {v = m}
+        }
+        try decoder.decodeSingularMessageField(value: &v)
+        if let v = v {
+          if hadOneofValue {try decoder.handleConflictingOneOf()}
+          self.method = .moveCaret(v)
+        }
+      }()
+      case 42: try {
+        var v: Taigi_Engine_TpsKey?
+        var hadOneofValue = false
+        if let current = self.method {
+          hadOneofValue = true
+          if case .tpsKey(let m) = current {v = m}
+        }
+        try decoder.decodeSingularMessageField(value: &v)
+        if let v = v {
+          if hadOneofValue {try decoder.handleConflictingOneOf()}
+          self.method = .tpsKey(v)
+        }
+      }()
+      case 43: try {
+        var v: Taigi_Engine_CommitAsShown?
+        var hadOneofValue = false
+        if let current = self.method {
+          hadOneofValue = true
+          if case .commitAsShown(let m) = current {v = m}
+        }
+        try decoder.decodeSingularMessageField(value: &v)
+        if let v = v {
+          if hadOneofValue {try decoder.handleConflictingOneOf()}
+          self.method = .commitAsShown(v)
+        }
+      }()
+      case 44: try {
+        var v: Taigi_Engine_CommitAsTyped?
+        var hadOneofValue = false
+        if let current = self.method {
+          hadOneofValue = true
+          if case .commitAsTyped(let m) = current {v = m}
+        }
+        try decoder.decodeSingularMessageField(value: &v)
+        if let v = v {
+          if hadOneofValue {try decoder.handleConflictingOneOf()}
+          self.method = .commitAsTyped(v)
+        }
+      }()
+      case 45: try {
+        var v: Taigi_Engine_ConfirmCompositionThenInsert?
+        var hadOneofValue = false
+        if let current = self.method {
+          hadOneofValue = true
+          if case .confirmCompositionThenInsert(let m) = current {v = m}
+        }
+        try decoder.decodeSingularMessageField(value: &v)
+        if let v = v {
+          if hadOneofValue {try decoder.handleConflictingOneOf()}
+          self.method = .confirmCompositionThenInsert(v)
+        }
+      }()
+      case 46: try {
+        var v: Taigi_Engine_TpsCycle?
+        var hadOneofValue = false
+        if let current = self.method {
+          hadOneofValue = true
+          if case .tpsCycle(let m) = current {v = m}
+        }
+        try decoder.decodeSingularMessageField(value: &v)
+        if let v = v {
+          if hadOneofValue {try decoder.handleConflictingOneOf()}
+          self.method = .tpsCycle(v)
+        }
+      }()
+      case 47: try {
+        var v: Taigi_Engine_ResolveIdleKey?
+        var hadOneofValue = false
+        if let current = self.method {
+          hadOneofValue = true
+          if case .resolveIdleKey(let m) = current {v = m}
+        }
+        try decoder.decodeSingularMessageField(value: &v)
+        if let v = v {
+          if hadOneofValue {try decoder.handleConflictingOneOf()}
+          self.method = .resolveIdleKey(v)
+        }
+      }()
+      case 48: try {
+        var v: Taigi_Engine_DisarmAutoSpace?
+        var hadOneofValue = false
+        if let current = self.method {
+          hadOneofValue = true
+          if case .disarmAutoSpace(let m) = current {v = m}
+        }
+        try decoder.decodeSingularMessageField(value: &v)
+        if let v = v {
+          if hadOneofValue {try decoder.handleConflictingOneOf()}
+          self.method = .disarmAutoSpace(v)
+        }
+      }()
+      case 49: try {
+        var v: Taigi_Engine_RecordExternalCommit?
+        var hadOneofValue = false
+        if let current = self.method {
+          hadOneofValue = true
+          if case .recordExternalCommit(let m) = current {v = m}
+        }
+        try decoder.decodeSingularMessageField(value: &v)
+        if let v = v {
+          if hadOneofValue {try decoder.handleConflictingOneOf()}
+          self.method = .recordExternalCommit(v)
+        }
+      }()
+      case 50: try { try decoder.decodeSingularMessageField(value: &self._nextWordContext) }()
+      case 51: try { try decoder.decodeSingularMessageField(value: &self._hostCursor) }()
+      case 52: try {
+        var v: Taigi_Engine_TpsManualConvert?
+        var hadOneofValue = false
+        if let current = self.method {
+          hadOneofValue = true
+          if case .tpsManualConvert(let m) = current {v = m}
+        }
+        try decoder.decodeSingularMessageField(value: &v)
+        if let v = v {
+          if hadOneofValue {try decoder.handleConflictingOneOf()}
+          self.method = .tpsManualConvert(v)
+        }
+      }()
+      default: break
       }
     }
   }
 
   public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
-    try withExtendedLifetime(_storage) { (_storage: _StorageClass) in
-      // The use of inline closures is to circumvent an issue where the compiler
-      // allocates stack space for every if/case branch local when no optimizations
-      // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
-      // https://github.com/apple/swift-protobuf/issues/1182
-      switch _storage._method {
-      case .start?: try {
-        guard case .start(let v)? = _storage._method else { preconditionFailure() }
-        try visitor.visitSingularMessageField(value: v, fieldNumber: 10)
-      }()
-      case .append?: try {
-        guard case .append(let v)? = _storage._method else { preconditionFailure() }
-        try visitor.visitSingularMessageField(value: v, fieldNumber: 11)
-      }()
-      case .appendHyphen?: try {
-        guard case .appendHyphen(let v)? = _storage._method else { preconditionFailure() }
-        try visitor.visitSingularMessageField(value: v, fieldNumber: 12)
-      }()
-      case .deleteBackward?: try {
-        guard case .deleteBackward(let v)? = _storage._method else { preconditionFailure() }
-        try visitor.visitSingularMessageField(value: v, fieldNumber: 14)
-      }()
-      case .commitRaw?: try {
-        guard case .commitRaw(let v)? = _storage._method else { preconditionFailure() }
-        try visitor.visitSingularMessageField(value: v, fieldNumber: 16)
-      }()
-      case .commitPreeditThenInsertExternal?: try {
-        guard case .commitPreeditThenInsertExternal(let v)? = _storage._method else { preconditionFailure() }
-        try visitor.visitSingularMessageField(value: v, fieldNumber: 18)
-      }()
-      case .reset?: try {
-        guard case .reset(let v)? = _storage._method else { preconditionFailure() }
-        try visitor.visitSingularMessageField(value: v, fieldNumber: 19)
-      }()
-      case .fetchAtPos?: try {
-        guard case .fetchAtPos(let v)? = _storage._method else { preconditionFailure() }
-        try visitor.visitSingularMessageField(value: v, fieldNumber: 31)
-      }()
-      case .commitContinuous?: try {
-        guard case .commitContinuous(let v)? = _storage._method else { preconditionFailure() }
-        try visitor.visitSingularMessageField(value: v, fieldNumber: 32)
-      }()
-      case .commitPrediction?: try {
-        guard case .commitPrediction(let v)? = _storage._method else { preconditionFailure() }
-        try visitor.visitSingularMessageField(value: v, fieldNumber: 34)
-      }()
-      case .telexKey?: try {
-        guard case .telexKey(let v)? = _storage._method else { preconditionFailure() }
-        try visitor.visitSingularMessageField(value: v, fieldNumber: 40)
-      }()
-      case .moveCaret?: try {
-        guard case .moveCaret(let v)? = _storage._method else { preconditionFailure() }
-        try visitor.visitSingularMessageField(value: v, fieldNumber: 41)
-      }()
-      case .tpsKey?: try {
-        guard case .tpsKey(let v)? = _storage._method else { preconditionFailure() }
-        try visitor.visitSingularMessageField(value: v, fieldNumber: 42)
-      }()
-      case .commitAsShown?: try {
-        guard case .commitAsShown(let v)? = _storage._method else { preconditionFailure() }
-        try visitor.visitSingularMessageField(value: v, fieldNumber: 43)
-      }()
-      case .commitAsTyped?: try {
-        guard case .commitAsTyped(let v)? = _storage._method else { preconditionFailure() }
-        try visitor.visitSingularMessageField(value: v, fieldNumber: 44)
-      }()
-      case .confirmCompositionThenInsert?: try {
-        guard case .confirmCompositionThenInsert(let v)? = _storage._method else { preconditionFailure() }
-        try visitor.visitSingularMessageField(value: v, fieldNumber: 45)
-      }()
-      case .tpsCycle?: try {
-        guard case .tpsCycle(let v)? = _storage._method else { preconditionFailure() }
-        try visitor.visitSingularMessageField(value: v, fieldNumber: 46)
-      }()
-      case .resolveIdleKey?: try {
-        guard case .resolveIdleKey(let v)? = _storage._method else { preconditionFailure() }
-        try visitor.visitSingularMessageField(value: v, fieldNumber: 47)
-      }()
-      case .disarmAutoSpace?: try {
-        guard case .disarmAutoSpace(let v)? = _storage._method else { preconditionFailure() }
-        try visitor.visitSingularMessageField(value: v, fieldNumber: 48)
-      }()
-      case .recordExternalCommit?: try {
-        guard case .recordExternalCommit(let v)? = _storage._method else { preconditionFailure() }
-        try visitor.visitSingularMessageField(value: v, fieldNumber: 49)
-      }()
-      default: break
-      }
-      try { if let v = _storage._nextWordContext {
-        try visitor.visitSingularMessageField(value: v, fieldNumber: 50)
-      } }()
-      try { if let v = _storage._hostCursor {
-        try visitor.visitSingularMessageField(value: v, fieldNumber: 51)
-      } }()
-      try { if case .tpsManualConvert(let v)? = _storage._method {
-        try visitor.visitSingularMessageField(value: v, fieldNumber: 52)
-      } }()
+    // The use of inline closures is to circumvent an issue where the compiler
+    // allocates stack space for every if/case branch local when no optimizations
+    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+    // https://github.com/apple/swift-protobuf/issues/1182
+    switch self.method {
+    case .start?: try {
+      guard case .start(let v)? = self.method else { preconditionFailure() }
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 10)
+    }()
+    case .append?: try {
+      guard case .append(let v)? = self.method else { preconditionFailure() }
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 11)
+    }()
+    case .appendHyphen?: try {
+      guard case .appendHyphen(let v)? = self.method else { preconditionFailure() }
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 12)
+    }()
+    case .deleteBackward?: try {
+      guard case .deleteBackward(let v)? = self.method else { preconditionFailure() }
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 14)
+    }()
+    case .commitRaw?: try {
+      guard case .commitRaw(let v)? = self.method else { preconditionFailure() }
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 16)
+    }()
+    case .commitPreeditThenInsertExternal?: try {
+      guard case .commitPreeditThenInsertExternal(let v)? = self.method else { preconditionFailure() }
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 18)
+    }()
+    case .reset?: try {
+      guard case .reset(let v)? = self.method else { preconditionFailure() }
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 19)
+    }()
+    case .fetchAtPos?: try {
+      guard case .fetchAtPos(let v)? = self.method else { preconditionFailure() }
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 31)
+    }()
+    case .commitContinuous?: try {
+      guard case .commitContinuous(let v)? = self.method else { preconditionFailure() }
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 32)
+    }()
+    case .commitPrediction?: try {
+      guard case .commitPrediction(let v)? = self.method else { preconditionFailure() }
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 34)
+    }()
+    case .telexKey?: try {
+      guard case .telexKey(let v)? = self.method else { preconditionFailure() }
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 40)
+    }()
+    case .moveCaret?: try {
+      guard case .moveCaret(let v)? = self.method else { preconditionFailure() }
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 41)
+    }()
+    case .tpsKey?: try {
+      guard case .tpsKey(let v)? = self.method else { preconditionFailure() }
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 42)
+    }()
+    case .commitAsShown?: try {
+      guard case .commitAsShown(let v)? = self.method else { preconditionFailure() }
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 43)
+    }()
+    case .commitAsTyped?: try {
+      guard case .commitAsTyped(let v)? = self.method else { preconditionFailure() }
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 44)
+    }()
+    case .confirmCompositionThenInsert?: try {
+      guard case .confirmCompositionThenInsert(let v)? = self.method else { preconditionFailure() }
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 45)
+    }()
+    case .tpsCycle?: try {
+      guard case .tpsCycle(let v)? = self.method else { preconditionFailure() }
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 46)
+    }()
+    case .resolveIdleKey?: try {
+      guard case .resolveIdleKey(let v)? = self.method else { preconditionFailure() }
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 47)
+    }()
+    case .disarmAutoSpace?: try {
+      guard case .disarmAutoSpace(let v)? = self.method else { preconditionFailure() }
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 48)
+    }()
+    case .recordExternalCommit?: try {
+      guard case .recordExternalCommit(let v)? = self.method else { preconditionFailure() }
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 49)
+    }()
+    default: break
     }
+    try { if let v = self._nextWordContext {
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 50)
+    } }()
+    try { if let v = self._hostCursor {
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 51)
+    } }()
+    try { if case .tpsManualConvert(let v)? = self.method {
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 52)
+    } }()
     try unknownFields.traverse(visitor: &visitor)
   }
 
   public static func ==(lhs: Taigi_Engine_ComposingRequest, rhs: Taigi_Engine_ComposingRequest) -> Bool {
-    if lhs._storage !== rhs._storage {
-      let storagesAreEqual: Bool = withExtendedLifetime((lhs._storage, rhs._storage)) { (_args: (_StorageClass, _StorageClass)) in
-        let _storage = _args.0
-        let rhs_storage = _args.1
-        if _storage._method != rhs_storage._method {return false}
-        if _storage._nextWordContext != rhs_storage._nextWordContext {return false}
-        if _storage._hostCursor != rhs_storage._hostCursor {return false}
-        return true
-      }
-      if !storagesAreEqual {return false}
-    }
+    if lhs.method != rhs.method {return false}
+    if lhs._nextWordContext != rhs._nextWordContext {return false}
+    if lhs._hostCursor != rhs._hostCursor {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
@@ -2313,7 +2269,7 @@ nonisolated extension Taigi_Engine_CommitPreeditThenInsertExternal: SwiftProtobu
 
 nonisolated extension Taigi_Engine_ConfirmCompositionThenInsert: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".ConfirmCompositionThenInsert"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}candidate\0\u{1}text\0\u{3}auto_space_enabled\0\u{3}candidate_spacing_enabled\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}candidate\0\u{1}text\0\u{b}auto_space_enabled\0\u{b}candidate_spacing_enabled\0\u{c}\u{3}\u{1}\u{c}\u{4}\u{1}")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -2323,8 +2279,6 @@ nonisolated extension Taigi_Engine_ConfirmCompositionThenInsert: SwiftProtobuf.M
       switch fieldNumber {
       case 1: try { try decoder.decodeSingularMessageField(value: &self._candidate) }()
       case 2: try { try decoder.decodeSingularStringField(value: &self.text) }()
-      case 3: try { try decoder.decodeSingularBoolField(value: &self.autoSpaceEnabled) }()
-      case 4: try { try decoder.decodeSingularBoolField(value: &self.candidateSpacingEnabled) }()
       default: break
       }
     }
@@ -2341,20 +2295,12 @@ nonisolated extension Taigi_Engine_ConfirmCompositionThenInsert: SwiftProtobuf.M
     if !self.text.isEmpty {
       try visitor.visitSingularStringField(value: self.text, fieldNumber: 2)
     }
-    if self.autoSpaceEnabled != false {
-      try visitor.visitSingularBoolField(value: self.autoSpaceEnabled, fieldNumber: 3)
-    }
-    if self.candidateSpacingEnabled != false {
-      try visitor.visitSingularBoolField(value: self.candidateSpacingEnabled, fieldNumber: 4)
-    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
   public static func ==(lhs: Taigi_Engine_ConfirmCompositionThenInsert, rhs: Taigi_Engine_ConfirmCompositionThenInsert) -> Bool {
     if lhs._candidate != rhs._candidate {return false}
     if lhs.text != rhs.text {return false}
-    if lhs.autoSpaceEnabled != rhs.autoSpaceEnabled {return false}
-    if lhs.candidateSpacingEnabled != rhs.candidateSpacingEnabled {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

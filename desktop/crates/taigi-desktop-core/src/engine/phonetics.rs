@@ -5,7 +5,8 @@
 
 use protos::engine::{
     phonetics_request, phonetics_response, request, response, ExternalLookupDigitForm,
-    IsAttachingPunctuation, IsSpacedPunctuation, PhoneticsRequest, PhoneticsResponse,
+    IsAttachingPunctuation, IsJoinerPunctuation, IsSpacedPunctuation, PhoneticsRequest,
+    PhoneticsResponse,
 };
 
 use super::bridge::{record_failure, roundtrip};
@@ -39,6 +40,17 @@ pub fn is_attaching_punctuation(text: &str) -> bool {
             text: text.to_owned(),
         }),
         "isAttachingPunctuation",
+    )
+}
+
+/// Whether `text` is the khinsiann dot joiner (`·`) — replaces a preceding
+/// `RomanSpace` auto space when `SyllableSeparator` is not `Space`.
+pub fn is_joiner_punctuation(text: &str) -> bool {
+    bool_result(
+        phonetics_request::Method::IsJoinerPunctuation(IsJoinerPunctuation {
+            text: text.to_owned(),
+        }),
+        "isJoinerPunctuation",
     )
 }
 

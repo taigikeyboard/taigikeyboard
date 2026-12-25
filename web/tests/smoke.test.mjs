@@ -199,41 +199,89 @@ test("setHostCursor and disarmAutoSpace drive Han-Lo boundaries, look-ahead, and
   );
   try {
     // Hanji before romanization prepends a leading space.
-    session.setHostCursor(true, "我", "", true);
+    session.setHostCursor(true, false, "我", "", true);
     press(session, "`", "Backquote");
     type(session, "taiuan");
     assert.equal(committed(press(session, "Enter", "Enter")), " tâi-uân ");
 
     // Trailing space is suppressed before ASCII space or NBSP.
-    session.setHostCursor(true, "", "\u00a0", true);
+    session.setHostCursor(true, false, "", "\u00a0", true);
     type(session, "taiuan");
     assert.equal(committed(press(session, "Enter", "Enter")), "tâi-uân");
 
     // Combining-mark Latin before Hanji prepends a leading space.
     press(session, "`", "Backquote");
-    session.setHostCursor(true, "ô\u0358", "", true);
+    session.setHostCursor(true, false, "ô\u0358", "", true);
     type(session, "taiuan");
     assert.equal(committed(press(session, "Enter", "Enter")), " 台灣");
 
     // NBSP before the caret refuses destructive punctuation swap; disarm clears arm.
     press(session, "`", "Backquote");
-    session.setHostCursor(true, "", "", true);
+    session.setHostCursor(true, false, "", "", true);
     type(session, "taiuan");
     assert.equal(committed(press(session, "Enter", "Enter")), "tâi-uân ");
-    session.setHostCursor(true, "\u00a0", "", true);
+    session.setHostCursor(true, false, "\u00a0", "", true);
     assert.equal(
       lastOf(press(session, ".", "Period"), "deleteSurrounding"),
       undefined,
     );
 
-    session.setHostCursor(true, "", "", true);
+    session.setHostCursor(true, false, "", "", true);
     type(session, "taiuan");
     assert.equal(committed(press(session, "Enter", "Enter")), "tâi-uân ");
-    session.setHostCursor(true, " ", "", true);
+    session.setHostCursor(true, false, " ", "", true);
     session.disarmAutoSpace();
     assert.equal(
       lastOf(press(session, ".", "Period"), "deleteSurrounding"),
       undefined,
+    );
+
+    // Active selection suppresses BareHanji leading-space prepend, while unavailable keeps it.
+    press(session, "`", "Backquote");
+    type(session, "taiuan");
+    assert.equal(committed(press(session, "Enter", "Enter")), "台灣");
+    session.setHostCursor(false, true, "", "", true);
+    type(session, "taiuan");
+    assert.equal(
+      committed(
+        JSON.parse(
+          session.keyDown(
+            JSON.stringify({
+              key: "Enter",
+              code: "Enter",
+              shift: true,
+              ctrl: false,
+              alt: false,
+              meta: false,
+              repeat: false,
+            }),
+          ),
+        ),
+      ),
+      "taiuan ",
+    );
+
+    type(session, "taiuan");
+    assert.equal(committed(press(session, "Enter", "Enter")), "台灣");
+    session.setHostCursor(false, false, "", "", true);
+    type(session, "taiuan");
+    assert.equal(
+      committed(
+        JSON.parse(
+          session.keyDown(
+            JSON.stringify({
+              key: "Enter",
+              code: "Enter",
+              shift: true,
+              ctrl: false,
+              alt: false,
+              meta: false,
+              repeat: false,
+            }),
+          ),
+        ),
+      ),
+      " taiuan ",
     );
   } finally {
     session.setSettings("{}");

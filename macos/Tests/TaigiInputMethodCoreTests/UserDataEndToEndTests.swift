@@ -164,6 +164,7 @@ final class UserDataEndToEndTests: XCTestCase {
         let pickerPresenter = RecordingCandidatePresenter()
         controller.candidatePresenter = candidatePresenter
         controller.symbolPickerPresenter = pickerPresenter
+        controller.scheduleAfterClearMarkedText = { $0() }
         controller.settings = settings
         controller.activateServer(textClient)
         defer { controller.deactivateServer(textClient) }

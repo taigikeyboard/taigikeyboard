@@ -150,6 +150,7 @@ public extension RustEngineBridge {
         public enum Availability: Equatable {
             case available
             case unavailable
+            case selection
         }
 
         public let availability: Availability
@@ -160,6 +161,14 @@ public extension RustEngineBridge {
 
         public static let unavailable = HostCursorContext(
             availability: .unavailable,
+            caretMatchesArm: false,
+            charBefore: "",
+            charAfter: "",
+            canDeleteSurrounding: false,
+        )
+
+        public static let selection = HostCursorContext(
+            availability: .selection,
             caretMatchesArm: false,
             charBefore: "",
             charAfter: "",
@@ -183,7 +192,11 @@ public extension RustEngineBridge {
 
         var proto: Taigi_Engine_HostCursorContext {
             var p = Taigi_Engine_HostCursorContext()
-            p.availability = (availability == .available) ? .hostContextAvailable : .hostContextUnavailable
+            p.availability = switch availability {
+            case .available: .hostContextAvailable
+            case .unavailable: .hostContextUnavailable
+            case .selection: .hostContextSelection
+            }
             p.caretMatchesArm = caretMatchesArm
             p.charBefore = charBefore
             p.charAfter = charAfter
@@ -306,9 +319,9 @@ public extension RustEngineBridge {
     }
 
     /// What a prediction tap writes into the document, as the engine resolved
-    /// it. `earnsAutoSpace` is the engine's §23 verdict; `swallowsPrecedingAutoSpace`
-    /// is true when the resolved text starts with ASCII `-`; the live spacing
-    /// gate is the caller's.
+    /// it. `earnsAutoSpace` is descriptive; hosts follow `swallowsPrecedingAutoSpace`,
+    /// `prependsLeadingSpace`, `appendsTrailingSpace`, and `nextArm` directly
+    /// (resolved from `AppConfig` tags 23–25, provenance arm, and `hostCursor`).
     struct PredictionCommit: Equatable {
         public let text: String
         public let earnsAutoSpace: Bool
@@ -525,15 +538,23 @@ public extension RustEngineBridge {
         settings: EngineSettings,
         generation: UInt64,
         nextWordContext: Taigi_Engine_NextWordContext? = nil,
-    ) -> ComposingTransition {
+        hostCursor: HostCursorContext? = nil,
+    ) -> ContinuousCommitResult {
         var payload = Taigi_Engine_CommitPreeditThenInsertExternal()
         payload.text = text
-        return composingDispatch(
+        guard let response = composingProtoRoundtrip(
             method: .commitPreeditThenInsertExternal(payload),
             op: "composingCommitPreeditThenInsertExternal",
             generation: generation,
             nextWordContext: nextWordContext,
             config: continuousAppConfig(settings),
+            hostCursor: hostCursor,
+        ) else {
+            return .failed
+        }
+        return ContinuousCommitResult(
+            transition: synthComposing(response),
+            outcome: ContinuousCommitOutcome(response.commit),
         )
     }
 
