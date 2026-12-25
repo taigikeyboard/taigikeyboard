@@ -323,4 +323,14 @@ class TextInputKeyHandlerTest {
         // getTextBeforeCursor(1, 0) returns one UTF-16 code unit; a trailing combining mark is not a space.
         assertFalse(shouldSwallowIdleSpace(isAutoSpaceSwapArmed = true, hasSelection = false, textBeforeCaret = "\u0301"))
     }
+
+    @Test
+    fun `isAsciiDigit accepts ASCII digits only`() {
+        for (digit in '0'..'9') {
+            assertTrue("'$digit'", isAsciiDigit(digit.toString()))
+        }
+        for (excluded in listOf("０", "５", "²", "①", "٣", "a", "我", " ", "")) {
+            assertFalse("'$excluded'", isAsciiDigit(excluded))
+        }
+    }
 }

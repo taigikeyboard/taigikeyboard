@@ -2363,10 +2363,11 @@ public nonisolated struct Taigi_DesktopShell_SymbolPickerReply: Sendable {
   public init() {}
 }
 
-/// Whether a key would consume an armed auto space, read under the settings
-/// snapshot this request must carry:
-/// - When `is_composing` is false (`pass_through_may_swap`): an idle Space
-///   swallow or attaching-punctuation swap before `KeyRequest.PanelState`.
+/// Whether a key would consume an armed auto space or prepend a Han-Lo leading
+/// space, read under the settings snapshot this request must carry:
+/// - When `is_composing` is false: `(is_armed && pass_through_may_swap)` for
+///   an idle Space swallow or attaching-punctuation swap, OR
+///   `pass_through_may_prepend` for an idle alphanumeric key after Hanji.
 /// - When `is_composing` is true (`composing_key_may_swallow`): a committing
 ///   key that would finalize a leading-hyphen composition and swallow its
 ///   preceding auto-inserted space.
@@ -2388,6 +2389,8 @@ public nonisolated struct Taigi_DesktopShell_PassThroughSwapRequest: Sendable {
   public var isComposing: Bool = false
 
   public var isListOnScreen: Bool = false
+
+  public var isArmed: Bool = false
 
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
@@ -6471,7 +6474,7 @@ nonisolated extension Taigi_DesktopShell_SymbolPickerReply: SwiftProtobuf.Messag
 
 nonisolated extension Taigi_DesktopShell_PassThroughSwapRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".PassThroughSwapRequest"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}event\0\u{3}is_composing\0\u{3}is_list_on_screen\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}event\0\u{3}is_composing\0\u{3}is_list_on_screen\0\u{3}is_armed\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -6482,6 +6485,7 @@ nonisolated extension Taigi_DesktopShell_PassThroughSwapRequest: SwiftProtobuf.M
       case 1: try { try decoder.decodeSingularMessageField(value: &self._event) }()
       case 2: try { try decoder.decodeSingularBoolField(value: &self.isComposing) }()
       case 3: try { try decoder.decodeSingularBoolField(value: &self.isListOnScreen) }()
+      case 4: try { try decoder.decodeSingularBoolField(value: &self.isArmed) }()
       default: break
       }
     }
@@ -6501,6 +6505,9 @@ nonisolated extension Taigi_DesktopShell_PassThroughSwapRequest: SwiftProtobuf.M
     if self.isListOnScreen != false {
       try visitor.visitSingularBoolField(value: self.isListOnScreen, fieldNumber: 3)
     }
+    if self.isArmed != false {
+      try visitor.visitSingularBoolField(value: self.isArmed, fieldNumber: 4)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -6508,6 +6515,7 @@ nonisolated extension Taigi_DesktopShell_PassThroughSwapRequest: SwiftProtobuf.M
     if lhs._event != rhs._event {return false}
     if lhs.isComposing != rhs.isComposing {return false}
     if lhs.isListOnScreen != rhs.isListOnScreen {return false}
+    if lhs.isArmed != rhs.isArmed {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

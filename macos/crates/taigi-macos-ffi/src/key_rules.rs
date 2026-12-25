@@ -10,7 +10,7 @@
 //! the last session request carried, a panic here included.
 
 use taigi_desktop_core::composing::{
-    composing_key_may_swallow, pass_through_may_swap, symbol_may_swap,
+    composing_key_may_swallow, pass_through_may_prepend, pass_through_may_swap, symbol_may_swap,
 };
 use taigi_desktop_core::keys::{
     evaluate_press, shortcut_labels, tps_keyboard_rows, ChordRejection, ComposingAction,
@@ -189,7 +189,8 @@ fn pass_through_swap(
     let may_swap = if request.is_composing {
         composing_key_may_swallow(&key, request.is_list_on_screen, &document, DESKTOP_PLATFORM)
     } else {
-        pass_through_may_swap(&key, &document)
+        (request.is_armed && pass_through_may_swap(&key, &document))
+            || pass_through_may_prepend(&key, &document)
     };
     Ok(PassThroughSwapReply { may_swap })
 }
@@ -628,6 +629,20 @@ mod tests {
         pass_through_swap(
             &PassThroughSwapRequest {
                 event: Some(event),
+                is_armed: true,
+                ..Default::default()
+            },
+            Some(&SettingsSnapshot { entries }),
+        )
+        .expect("answered")
+        .may_swap
+    }
+
+    fn may_swap_unarmed(event: KeyEvent, entries: Vec<crate::proto::SettingEntry>) -> bool {
+        pass_through_swap(
+            &PassThroughSwapRequest {
+                event: Some(event),
+                is_armed: false,
                 ..Default::default()
             },
             Some(&SettingsSnapshot { entries }),
@@ -646,6 +661,7 @@ mod tests {
                 event: Some(event),
                 is_composing: true,
                 is_list_on_screen,
+                ..Default::default()
             },
             Some(&SettingsSnapshot { entries }),
         )
@@ -724,6 +740,43 @@ mod tests {
             ),
             Err(Refusal::Missing("settings"))
         );
+
+        // Unarmed idle pass-through asks the client check only for Han-Lo
+        // alphanumeric leading-space prepend (Telex tone letters, ASCII digits).
+        let han_lo = || boolean(keys::IS_HAN_LO_AUTO_SPACE_ENABLED.name, true);
+        let telex = || text(keys::TONE_INPUT_SCHEME.name, "telex");
+        assert!(may_swap_unarmed(
+            key_event("q", 0, None),
+            vec![auto_space(), han_lo(), telex()]
+        ));
+        assert!(may_swap_unarmed(
+            key_event("1", 0, None),
+            vec![auto_space(), han_lo()]
+        ));
+        assert!(!may_swap_unarmed(
+            key_event("q", 0, None),
+            vec![auto_space(), han_lo()]
+        ));
+        assert!(!may_swap_unarmed(
+            key_event("a", 0, None),
+            vec![auto_space(), han_lo(), telex()]
+        ));
+        assert!(!may_swap_unarmed(
+            key_event(",", 0, None),
+            vec![auto_space(), han_lo()]
+        ));
+        assert!(!may_swap_unarmed(
+            key_event(" ", 0, None),
+            vec![auto_space(), han_lo()]
+        ));
+        assert!(!may_swap_unarmed(
+            key_event("1", 0, None),
+            vec![auto_space()]
+        ));
+        assert!(!may_swap_unarmed(
+            key_event("1", 0, None),
+            vec![auto_space(), han_lo(), tps()]
+        ));
 
         // INVARIANT_AUTO_SPACE_SWALLOW_LEADING_HYPHEN: mid-composition pre-IPC gate
         // fires only on committing keys while spacing is active.

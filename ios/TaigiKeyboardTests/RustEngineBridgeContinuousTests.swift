@@ -579,6 +579,149 @@ final class RustEngineBridgeContinuousTests: XCTestCase {
         )
         XCTAssertEqual(afterDisarm.action, .idleAutoSpaceNone)
 
+        // 5b. Idle digit and non-TL Latin letter prepend after Hanji, exempt under Han-Lo OFF and TPS.
+        for text in ["1", "q"] {
+            let res = RustEngineBridge.composingResolveIdleKey(
+                text: text,
+                isBareSpace: false,
+                isExternalText: true,
+                settings: onHanLoSpace,
+                generation: envelopeGen,
+                hostCursor: .available(caretMatchesArm: false, charBefore: "我", charAfter: ""),
+            )
+            XCTAssertEqual(res.action, .idleAutoSpacePrependLeadingSpaceToText, text)
+            XCTAssertEqual(res.replacementText, " \(text)", text)
+            XCTAssertEqual(res.nextArm, .autoSpaceArmNone, text)
+
+            let offRes = RustEngineBridge.composingResolveIdleKey(
+                text: text,
+                isBareSpace: false,
+                isExternalText: true,
+                settings: onNoHanLo,
+                generation: envelopeGen,
+                hostCursor: .available(caretMatchesArm: false, charBefore: "我", charAfter: ""),
+            )
+            XCTAssertEqual(offRes.action, .idleAutoSpaceNone, "Han-Lo OFF \(text)")
+        }
+        let tpsIdle = StubEngineSettings(
+            inputMode: .tps,
+            isHanjiFirst: true,
+            isAutoSpaceEnabled: true,
+            isHanLoAutoSpaceEnabled: true,
+            isHanLoInWordHyphenEnabled: true,
+        )
+        let tpsDigit = RustEngineBridge.composingResolveIdleKey(
+            text: "1",
+            isBareSpace: false,
+            isExternalText: true,
+            settings: tpsIdle,
+            generation: envelopeGen,
+            hostCursor: .available(caretMatchesArm: false, charBefore: "我", charAfter: ""),
+        )
+        XCTAssertEqual(tpsDigit.action, .idleAutoSpaceNone)
+
+        // 5c. Symmetric alphanumeric cursor look-around across commits, predictions, and idle keys.
+        let khooPick = RustEngineBridge.ContinuousPick(
+            script: .hanji,
+            roman: "khoo",
+            canonicalText: "箍",
+            associationTl: "khoo",
+            hanji: "箍",
+            consumedBytes: UInt32("khoo".utf8.count),
+            syllableCount: 1,
+        )
+        _ = RustEngineBridge.composingStart("khoo", settings: onHanLoSpace, generation: envelopeGen)
+        let afterDigit = RustEngineBridge.composingCommitContinuous(
+            khooPick,
+            settings: onHanLoSpace,
+            generation: envelopeGen,
+            hostCursor: .available(caretMatchesArm: false, charBefore: "0", charAfter: ""),
+        )
+        XCTAssertEqual(afterDigit.outcome, finalized(earnsAutoSpace: false, prependsLeadingSpace: true, nextArm: .autoSpaceArmBareHanji))
+
+        let oneOneZeroPick = RustEngineBridge.ContinuousPick(
+            script: .hanji,
+            roman: "it-it-khòng",
+            canonicalText: "110",
+            associationTl: "it-it-khòng",
+            hanji: "110",
+            consumedBytes: UInt32("ititkhong".utf8.count),
+            syllableCount: 3,
+        )
+        _ = RustEngineBridge.composingStart("ititkhong", settings: onHanLoSpace, generation: envelopeGen)
+        let digitAfterHanji = RustEngineBridge.composingCommitContinuous(
+            oneOneZeroPick,
+            settings: onHanLoSpace,
+            generation: envelopeGen,
+            hostCursor: .available(caretMatchesArm: false, charBefore: "我", charAfter: ""),
+        )
+        XCTAssertEqual(digitAfterHanji.outcome, finalized(earnsAutoSpace: false, prependsLeadingSpace: true, nextArm: .autoSpaceArmNone))
+
+        _ = RustEngineBridge.composingStart("gua", settings: onHanLoSpace, generation: envelopeGen)
+        let romanAfterDigit = RustEngineBridge.composingCommitContinuous(
+            guaPick,
+            settings: onHanLoSpace,
+            generation: envelopeGen,
+            hostCursor: .available(caretMatchesArm: false, charBefore: "0", charAfter: ""),
+        )
+        XCTAssertEqual(romanAfterDigit.outcome, finalized(earnsAutoSpace: true, prependsLeadingSpace: false, appendsTrailingSpace: true, nextArm: .autoSpaceArmRomanSpace))
+
+        _ = RustEngineBridge.composingStart("khoo", settings: onHanLoSpace, generation: envelopeGen)
+        let fullWidthBefore = RustEngineBridge.composingCommitContinuous(
+            khooPick,
+            settings: onHanLoSpace,
+            generation: envelopeGen,
+            hostCursor: .available(caretMatchesArm: false, charBefore: "５", charAfter: ""),
+        )
+        XCTAssertEqual(fullWidthBefore.outcome, finalized(earnsAutoSpace: false, prependsLeadingSpace: false, nextArm: .autoSpaceArmBareHanji))
+
+        _ = RustEngineBridge.composingStart("khoo", settings: onNoHanLo, generation: envelopeGen)
+        let offAfterDigit = RustEngineBridge.composingCommitContinuous(
+            khooPick,
+            settings: onNoHanLo,
+            generation: envelopeGen,
+            hostCursor: .available(caretMatchesArm: false, charBefore: "0", charAfter: ""),
+        )
+        XCTAssertEqual(offAfterDigit.outcome, finalized(earnsAutoSpace: false, prependsLeadingSpace: false))
+
+        let tpsHanLo = StubEngineSettings(
+            inputMode: .tps,
+            isHanjiFirst: true,
+            isAutoSpaceEnabled: true,
+            isHanLoAutoSpaceEnabled: true,
+            isHanLoInWordHyphenEnabled: false,
+        )
+        _ = RustEngineBridge.composingStart("khoo", settings: tpsHanLo, generation: envelopeGen)
+        let tpsAfterDigit = RustEngineBridge.composingCommitContinuous(
+            khooPick,
+            settings: tpsHanLo,
+            generation: envelopeGen,
+            hostCursor: .available(caretMatchesArm: false, charBefore: "0", charAfter: ""),
+        )
+        XCTAssertEqual(tpsAfterDigit.outcome, finalized(earnsAutoSpace: false, prependsLeadingSpace: false))
+
+        let predAfterDigit = RustEngineBridge.composingCommitPrediction(
+            RustEngineBridge.PredictionPick(script: .hanji, roman: "khoo", hanji: "箍", canonicalTl: "khoo", canonicalText: "箍"),
+            settings: onHanLoSpace,
+            generation: envelopeGen,
+            hostCursor: .available(caretMatchesArm: false, charBefore: "0", charAfter: ""),
+        )
+        XCTAssertEqual(predAfterDigit?.prependsLeadingSpace, true)
+        XCTAssertEqual(predAfterDigit?.appendsTrailingSpace, false)
+        XCTAssertEqual(predAfterDigit?.nextArm, .autoSpaceArmBareHanji)
+
+        let idleHanjiAfterDigit = RustEngineBridge.composingResolveIdleKey(
+            text: "箍",
+            isBareSpace: false,
+            isExternalText: true,
+            settings: onHanLoSpace,
+            generation: envelopeGen,
+            hostCursor: .available(caretMatchesArm: false, charBefore: "0", charAfter: ""),
+        )
+        XCTAssertEqual(idleHanjiAfterDigit.action, .idleAutoSpacePrependLeadingSpaceToText)
+        XCTAssertEqual(idleHanjiAfterDigit.replacementText, " 箍")
+        XCTAssertEqual(idleHanjiAfterDigit.nextArm, .autoSpaceArmBareHanji)
+
         // 6. TPS mode is fully exempt from Han-Lo spacing & hyphenation.
         let tpsAllOn = StubEngineSettings(
             inputMode: .tps,

@@ -64,4 +64,13 @@ final class ActionHandlerKeyRulesTests: XCTestCase {
         // Combining mark on a space is one grapheme cluster, not a plain space.
         XCTAssertFalse(ActionHandler.shouldSwallowIdleSpace(isAutoSpaceSwapArmed: true, hasSelection: false, textBeforeCaret: " \u{0301}"))
     }
+
+    func testIsAsciiDigit_acceptsAsciiDigitsOnly() {
+        for digit in "0123456789" {
+            XCTAssertTrue(ActionHandler.isAsciiDigit(String(digit)), String(digit))
+        }
+        for excluded in ["０", "５", "²", "①", "٣", "a", "我", " ", ""] {
+            XCTAssertFalse(ActionHandler.isAsciiDigit(excluded), excluded)
+        }
+    }
 }

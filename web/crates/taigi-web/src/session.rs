@@ -1909,4 +1909,103 @@ mod tests {
         let after_sel_space = parsed(session.key_down(&press(" ", "Space")));
         assert_eq!(after_sel_space["handled"], false);
     }
+
+    #[test]
+    fn idle_alphanumeric_keys_prepend_han_lo_space_without_trailing_arm() {
+        let mut session = session();
+        session
+            .set_settings(
+                r#"{"values":{"toneInputScheme":"telex","autoSpaceEnabled":true,"hanLoAutoSpaceEnabled":true}}"#,
+            )
+            .unwrap();
+        let shift_enter = BrowserKey {
+            shift: true,
+            ..press("Enter", "Enter")
+        };
+        let committed = |reply: &Value| -> String {
+            reply["emits"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .filter(|emit| emit["type"] == "commit")
+                .map(|emit| emit["text"].as_str().unwrap())
+                .collect()
+        };
+
+        // Telex: 我 + q + w -> "我 qw", and subsequent Latin raw commit does not prepend.
+        session.set_host_cursor(true, false, "我", "", true);
+        let q = parsed(session.key_down(&press("q", "KeyQ")));
+        assert_eq!(q["handled"], true);
+        assert_eq!(committed(&q), " q");
+        assert!(!session.state.armed_auto_space);
+        session.set_host_cursor(true, false, "q", "", true);
+        let w = parsed(session.key_down(&press("w", "KeyW")));
+        assert_eq!(w["handled"], false);
+        session.set_host_cursor(true, false, "w", "", true);
+        session.key_down(&press("l", "KeyL"));
+        session.key_down(&press("a", "KeyA"));
+        session.key_down(&press("n", "KeyN"));
+        session.key_down(&press("g", "KeyG"));
+        session.key_down(&press("d", "KeyD"));
+        let latin = parsed(session.key_down(&shift_enter));
+        assert_eq!(committed(&latin), "lâng ", "{latin:?}");
+
+        // Standard: 我 + 1 + 0 -> "我 10".
+        session
+            .set_settings(
+                r#"{"values":{"toneInputScheme":"standard","autoSpaceEnabled":true,"hanLoAutoSpaceEnabled":true}}"#,
+            )
+            .unwrap();
+        session.set_host_cursor(true, false, "我", "", true);
+        let one = parsed(session.key_down(&press("1", "Digit1")));
+        assert_eq!(one["handled"], true);
+        assert_eq!(committed(&one), " 1");
+        session.set_host_cursor(true, false, "1", "", true);
+        let zero = parsed(session.key_down(&press("0", "Digit0")));
+        assert_eq!(zero["handled"], false);
+
+        // Digit before idle Hanji prepends space; digit before raw Latin does not (Alnum| -> Alnum).
+        session.set_host_cursor(true, false, "0", "", true);
+        let hanji = parsed(session.key_down(&press("箍", "Unidentified")));
+        assert_eq!(hanji["handled"], true);
+        assert_eq!(committed(&hanji), " 箍");
+        session.set_host_cursor(true, false, "0", "", true);
+        session.key_down(&press("g", "KeyG"));
+        session.key_down(&press("u", "KeyU"));
+        session.key_down(&press("a", "KeyA"));
+        session.key_down(&press("2", "Digit2"));
+        let latin_after_digit = parsed(session.key_down(&shift_enter));
+        assert_eq!(
+            committed(&latin_after_digit),
+            "guá ",
+            "{latin_after_digit:?}"
+        );
+
+        // Han-Lo OFF and TPS do not prepend.
+        session
+            .set_settings(r#"{"values":{"autoSpaceEnabled":true,"hanLoAutoSpaceEnabled":false}}"#)
+            .unwrap();
+        session.set_host_cursor(true, false, "我", "", true);
+        assert_eq!(
+            parsed(session.key_down(&press("1", "Digit1")))["handled"],
+            false
+        );
+        session.set_host_cursor(true, false, "0", "", true);
+        assert_eq!(
+            parsed(session.key_down(&press("箍", "Unidentified")))["handled"],
+            false
+        );
+
+        session
+            .set_settings(
+                r#"{"values":{"inputMode":"tps","autoSpaceEnabled":true,"hanLoAutoSpaceEnabled":true}}"#,
+            )
+            .unwrap();
+        session.set_host_cursor(true, false, "我", "", true);
+        // Use a non-TPS-layout alphanumeric key (`é`); ASCII `1` types `ㄅ` under TPS.
+        assert_eq!(
+            parsed(session.key_down(&press("é", "Unidentified")))["handled"],
+            false
+        );
+    }
 }

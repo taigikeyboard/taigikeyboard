@@ -179,6 +179,32 @@ final class ComposingBackendTests: XCTestCase {
         XCTAssertFalse(isSwapCheckAsked, "composing: letter a never commits")
     }
 
+    func testTheSwapCheck_asksUnarmedClientOnlyForIdleHanLoAlphanumericPrepend() throws {
+        let backend = try activatedBackend(composing: false)
+        let store = try makeScratchSettingsStore()
+        store.isAutoSpaceEnabled = true
+        store.isHanLoAutoSpaceEnabled = true
+        store.userDefaults.set(ToneInputScheme.telex.rawValue, forKey: SettingsStore.Keys.toneInputScheme.name)
+
+        let cases: [(key: KeyEventSnapshot, hanLo: Bool, inputMode: InputMode, asked: Bool, label: String)] = [
+            (Self.key("q"), true, .tl, true, "Telex q"),
+            (Self.key("1"), true, .tl, true, "digit 1"),
+            (Self.key("a"), true, .tl, false, "composing letter a"),
+            (Self.key("?"), true, .tl, false, "unarmed ?"),
+            (Self.key(" "), true, .tl, false, "unarmed Space"),
+            (Self.key("q"), false, .tl, false, "Han-Lo off q"),
+            (Self.key("1"), true, .tps, false, "TPS digit 1"),
+        ]
+        for (key, hanLo, mode, asked, label) in cases {
+            store.isHanLoAutoSpaceEnabled = hanLo
+            store.userDefaults.set(mode.rawValue, forKey: SettingsStore.Keys.inputMode.name)
+            isSwapCheckAsked = false
+            _ = backend.key(key, in: request(settings: store, armed: false, provideHostCursorProbe: true))
+            XCTAssertEqual(isSwapCheckAsked, asked, label)
+            XCTAssertEqual(try lastPanel().hasHostCursor, asked, label)
+        }
+    }
+
     // INVARIANT_AUTO_SPACE_SWALLOW_LEADING_HYPHEN (behavioral-invariants.md §23)
     func testComposingSwallowCheck_asksClientOnlyOnCommittingKeys() throws {
         let store = try makeScratchSettingsStore()
@@ -332,20 +358,21 @@ final class ComposingBackendTests: XCTestCase {
         settings: SettingsStore? = nil,
         isListOnScreen: Bool = false,
         armed: Bool = false,
+        provideHostCursorProbe: Bool = false,
     ) -> ComposingRequest {
         // The client check, standing in for the controller's: answers yes
         // and notes that it was asked. Spelled out rather than a ternary over
         // a method reference, which crashes the Swift 6.3 type checker.
         var hostCursorProbe: (@MainActor () -> HostCursorContextSnapshot)?
-        if armed {
+        if armed || provideHostCursorProbe {
             hostCursorProbe = { [unowned self] in
                 isSwapCheckAsked = true
                 return HostCursorContextSnapshot(
                     availability: .available,
-                    caretMatchesArm: true,
+                    caretMatchesArm: armed,
                     charBefore: " ",
                     charAfter: "",
-                    canDeleteSurrounding: true,
+                    canDeleteSurrounding: armed,
                 )
             }
         }
@@ -357,6 +384,7 @@ final class ComposingBackendTests: XCTestCase {
                 selectedIndex: { 2 },
                 indexForKeySlot: { $0 + 10 },
                 hostCursorContext: hostCursorProbe,
+                isHostSwapArmed: armed,
             ),
         )
     }

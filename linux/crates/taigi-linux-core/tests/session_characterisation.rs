@@ -1326,3 +1326,198 @@ fn reset_session_clears_arms_while_preserving_surrounding_cursor() {
         SurroundingCursor::from_cursor("我", "")
     );
 }
+
+#[test]
+fn idle_alphanumeric_keys_prepend_han_lo_space_across_capable_terminal_and_selection() {
+    use taigi_desktop_core::keys::ToneInputScheme;
+    use taigi_desktop_core::settings::InputMode;
+
+    let _serial = serial();
+
+    // Capable client with Telex + Han-Lo ON: 我 + q -> Commit(" q"), w -> unhandled.
+    let mut session = Session::new(true, true);
+    set_capabilities(&mut session.state, CAP_SURROUNDING_TEXT);
+    SettingsFileStore::new(&session._directory.path().join("config"))
+        .update(|doc| {
+            doc.set_bool(&keys::IS_HAN_LO_AUTO_SPACE_ENABLED, true);
+            doc.set_choice(&keys::TONE_INPUT_SCHEME, ToneInputScheme::Telex);
+        })
+        .expect("settings");
+    set_surrounding_text(
+        &session.runtime,
+        session.token,
+        &mut session.state,
+        Some(("我", 1, 1)),
+    );
+    assert_eq!(
+        session.press_with('q' as u32, 0),
+        (true, vec![commit(" q")])
+    );
+    assert!(!session.state.armed_auto_space);
+    set_surrounding_text(
+        &session.runtime,
+        session.token,
+        &mut session.state,
+        Some(("我 q", 3, 3)),
+    );
+    assert_eq!(session.press_with('w' as u32, 0), (false, Vec::new()));
+
+    // Standard digits: 我 + 1 -> Commit(" 1"), 0 -> unhandled.
+    SettingsFileStore::new(&session._directory.path().join("config"))
+        .update(|doc| doc.set_choice(&keys::TONE_INPUT_SCHEME, ToneInputScheme::Standard))
+        .expect("settings");
+    set_surrounding_text(
+        &session.runtime,
+        session.token,
+        &mut session.state,
+        Some(("我", 1, 1)),
+    );
+    assert_eq!(
+        session.press_with('1' as u32, 0),
+        (true, vec![commit(" 1")])
+    );
+    set_surrounding_text(
+        &session.runtime,
+        session.token,
+        &mut session.state,
+        Some(("我 1", 3, 3)),
+    );
+    assert_eq!(session.press_with('0' as u32, 0), (false, Vec::new()));
+
+    // Selection suppresses prepend.
+    set_surrounding_text(
+        &session.runtime,
+        session.token,
+        &mut session.state,
+        Some(("我", 1, 0)),
+    );
+    assert_eq!(session.press_with('1' as u32, 0), (false, Vec::new()));
+
+    // Han-Lo OFF and TPS never prepend.
+    SettingsFileStore::new(&session._directory.path().join("config"))
+        .update(|doc| doc.set_bool(&keys::IS_HAN_LO_AUTO_SPACE_ENABLED, false))
+        .expect("settings");
+    set_surrounding_text(
+        &session.runtime,
+        session.token,
+        &mut session.state,
+        Some(("我", 1, 1)),
+    );
+    assert_eq!(session.press_with('1' as u32, 0), (false, Vec::new()));
+
+    SettingsFileStore::new(&session._directory.path().join("config"))
+        .update(|doc| {
+            doc.set_bool(&keys::IS_HAN_LO_AUTO_SPACE_ENABLED, true);
+            doc.set_choice(&keys::INPUT_MODE, InputMode::Tps);
+        })
+        .expect("settings");
+    set_surrounding_text(
+        &session.runtime,
+        session.token,
+        &mut session.state,
+        Some(("我", 1, 1)),
+    );
+    // Use a non-TPS-layout alphanumeric key (`é`); ASCII `1` types `ㄅ` under TPS.
+    assert_eq!(session.press_with('é' as u32, 0), (false, Vec::new()));
+
+    // Terminal (no CAP_SURROUNDING_TEXT): BareHanji fallback prepends once, then clears.
+    let mut terminal = Session::new(true, true);
+    set_capabilities(&mut terminal.state, 0);
+    SettingsFileStore::new(&terminal._directory.path().join("config"))
+        .update(|doc| {
+            doc.set_bool(&keys::IS_HANJI_FIRST, true);
+            doc.set_bool(&keys::IS_HAN_LO_AUTO_SPACE_ENABLED, true);
+            doc.set_choice(&keys::TONE_INPUT_SCHEME, ToneInputScheme::Telex);
+        })
+        .expect("settings");
+    terminal.type_word("gua");
+    let idx = terminal
+        .state
+        .candidates
+        .cells()
+        .iter()
+        .position(|cell| cell.text == "我")
+        .expect("我 for gua");
+    terminal.state.selection.select(idx);
+    assert_eq!(
+        terminal.press(RETURN),
+        [Emit::ClearPreedit, commit("我"), Emit::HideLookupTable]
+    );
+    assert_eq!(
+        terminal.press_with('q' as u32, 0),
+        (true, vec![commit(" q")])
+    );
+    assert_eq!(terminal.press_with('w' as u32, 0), (false, Vec::new()));
+
+    // Commit look-around across digits: 100| + 我 -> " 我", 100| + guá -> "guá ",
+    // and Han-Lo OFF 100| + 我 -> "我".
+    let mut digit_commit = Session::new(true, true);
+    set_capabilities(&mut digit_commit.state, CAP_SURROUNDING_TEXT);
+    SettingsFileStore::new(&digit_commit._directory.path().join("config"))
+        .update(|doc| {
+            doc.set_bool(&keys::IS_HANJI_FIRST, true);
+            doc.set_bool(&keys::IS_HAN_LO_AUTO_SPACE_ENABLED, true);
+        })
+        .expect("settings");
+    set_surrounding_text(
+        &digit_commit.runtime,
+        digit_commit.token,
+        &mut digit_commit.state,
+        Some(("100", 3, 3)),
+    );
+    digit_commit.type_word("gua");
+    let idx = digit_commit
+        .state
+        .candidates
+        .cells()
+        .iter()
+        .position(|cell| cell.text == "我")
+        .expect("我 for gua");
+    digit_commit.state.selection.select(idx);
+    assert_eq!(
+        digit_commit.press(RETURN),
+        [Emit::ClearPreedit, commit(" 我"), Emit::HideLookupTable]
+    );
+
+    set_surrounding_text(
+        &digit_commit.runtime,
+        digit_commit.token,
+        &mut digit_commit.state,
+        Some(("100", 3, 3)),
+    );
+    for ch in "gua2".chars() {
+        digit_commit.press(ch as u32);
+    }
+    assert_eq!(
+        digit_commit.press_with(RETURN, state::SHIFT).1,
+        [
+            Emit::ClearPreedit,
+            commit("guá"),
+            commit(" "),
+            Emit::HideLookupTable
+        ]
+    );
+
+    SettingsFileStore::new(&digit_commit._directory.path().join("config"))
+        .update(|doc| doc.set_bool(&keys::IS_HAN_LO_AUTO_SPACE_ENABLED, false))
+        .expect("settings");
+    set_surrounding_text(
+        &digit_commit.runtime,
+        digit_commit.token,
+        &mut digit_commit.state,
+        Some(("100", 3, 3)),
+    );
+    digit_commit.type_word("gua");
+    let idx = digit_commit
+        .state
+        .candidates
+        .cells()
+        .iter()
+        .position(|cell| cell.text == "我")
+        .expect("我 for gua");
+    digit_commit.state.selection.select(idx);
+    assert_eq!(
+        digit_commit.press(RETURN),
+        [Emit::ClearPreedit, commit("我"), Emit::HideLookupTable]
+    );
+}
