@@ -134,6 +134,15 @@ internal class SpaceFlickTracker(
     /** Whether a multi-touch handoff at [timeMs] may commit a space for this touch. */
     fun shouldCommitSpaceOnInterrupt(timeMs: Long): Boolean = !hasDriftedOffKey && !(phase == Phase.ARMED && timeMs - startTimeMs > SpaceFlick.MAXIMUM_DURATION_MS)
 
+    /** True once [timeMs] has passed the 300 ms flick window while this touch is still tracked. */
+    fun isPastFlickWindow(timeMs: Long): Boolean = phase != Phase.IDLE && timeMs - startTimeMs > SpaceFlick.MAXIMUM_DURATION_MS
+
+    /** True when the touch has moved more horizontally than vertically from its start point. */
+    fun isHorizontalFromStart(
+        x: Float,
+        y: Float,
+    ): Boolean = abs(x - startX) > abs(y - startY)
+
     /** Resolves the touch outcome on pointer up. */
     fun end(
         x: Float,

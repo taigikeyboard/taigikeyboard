@@ -377,20 +377,9 @@
       "values": { "hanji": "空白揤鈕滑咧切換英文／台語", "tailo": "Khang-pe̍h tshi̍h-liú ku̍t leh tshiat-uānn Ing-bûn / Tâi-gí", "poj": "Khang-pe̍h chhi̍h-liú ku̍t leh chhiat-ōaⁿ Eng-bûn / Tâi-gí", "en": "Flick Space Bar to Switch EN / Taigi", "ja": "スペースキーのフリックで英語／台湾語を切替" }
     },
     "spaceFlickInfo": {
-      "comment": "Help text for the space-bar flick toggle on iOS (Android uses spaceFlickInfoAndroid because horizontal space-bar swipe otherwise moves the cursor and long press opens the keyboard picker). TL/POJ reuse words of this file plus 倒爿, 正爿 and 頂一擺.",
-      "scope": { "platforms": ["ios"], "surfaces": ["host"] },
+      "comment": "Help text for the space-bar flick toggle. TL/POJ reuse words of this file plus 倒爿, 正爿 and 頂一擺.",
+      "scope": { "platforms": ["android", "ios"], "surfaces": ["host"] },
       "values": { "hanji": "佇空白揤鈕頂面向倒爿抑是正爿滑一下，就會佇英文佮頂一擺用的台語齒盤中間切換。揤一下仝款是空白，揤牢咧仝款是徙游標。", "tailo": "Tī khang-pe̍h tshi̍h-liú tíng-bīn hiòng tò-pîng iah-sī tsiànn-pîng ku̍t tsi̍t-ē, tō ē tī Ing-bûn kah tíng tsi̍t-pái iōng ê Tâi-gí khí-puânn tiong-kan tshiat-uānn. Tshi̍h tsi̍t-ē kāng-khuán sī khang-pe̍h, tshi̍h tiâu leh kāng-khuán sī suá iû-piau.", "poj": "Tī khang-pe̍h chhi̍h-liú téng-bīn hiòng tò-pêng iah-sī chiàⁿ-pêng ku̍t chi̍t-ē, tō ē tī Eng-bûn kah téng chi̍t-pái iōng ê Tâi-gí khí-pôaⁿ tiong-kan chhiat-ōaⁿ. Chhi̍h chi̍t-ē kāng-khoán sī khang-pe̍h, chhi̍h tiâu leh kāng-khoán sī sóa iû-piau.", "en": "Flick left or right on the space bar to switch between English and the Taigi keyboard used last (Tâi-lô, Pe̍h-ōe-jī or TPS). A tap still types a space, and a long press still moves the cursor.", "ja": "スペースキーを左右にフリックすると、英語と最後に使った台湾語キーボード（台羅・白話字・TPS）を切り替えます。タップは今までどおりスペースを入力し、長押しはカーソルを動かします。" }
-    },
-    "spaceFlickInfoAndroid": {
-      "comment": "Help text for the space-bar flick toggle on Android, where horizontal space-bar swipe otherwise moves the cursor and long press opens the keyboard picker (iOS keeps spaceFlickInfo). TL/POJ reuse words of spaceFlickInfo, globeKeyInfo, and settings.json.",
-      "scope": { "platforms": ["android"], "surfaces": ["host"] },
-      "values": {
-        "hanji": "佇空白揤鈕頂面向倒爿抑是正爿滑一下，就會佇英文佮頂一擺用的台語齒盤中間切換。開啟時袂當滑空白揤鈕徙游標；揤一下仝款是空白，揤牢咧仝款切換其他齒盤。",
-        "tailo": "Tī khang-pe̍h tshi̍h-liú tíng-bīn hiòng tò-pîng iah-sī tsiànn-pîng ku̍t tsi̍t-ē, tō ē tī Ing-bûn kah tíng tsi̍t-pái iōng ê Tâi-gí khí-puânn tiong-kan tshiat-uānn. Phah-khui sî bē-tàng ku̍t khang-pe̍h tshi̍h-liú suá iû-piau; tshi̍h tsi̍t-ē kāng-khuán sī khang-pe̍h, tshi̍h tiâu leh kāng-khuán tshiat-uānn kî-thann khí-puânn.",
-        "poj": "Tī khang-pe̍h chhi̍h-liú téng-bīn hiòng tò-pêng iah-sī chiàⁿ-pêng ku̍t chi̍t-ē, tō ē tī Eng-bûn kah téng chi̍t-pái iōng ê Tâi-gí khí-pôaⁿ tiong-kan chhiat-ōaⁿ. Phah-khui sî bē-tàng ku̍t khang-pe̍h chhi̍h-liú sóa iû-piau; chhi̍h chi̍t-ē kāng-khoán sī khang-pe̍h, chhi̍h tiâu leh kāng-khoán chhiat-ōaⁿ kî-thaⁿ khí-pôaⁿ.",
-        "en": "Flick left or right on the space bar to switch between English and the Taigi keyboard used last (Tâi-lô, Pe̍h-ōe-jī or TPS). Replaces space-bar cursor swipe; a tap still types a space, and a long press still switches keyboards.",
-        "ja": "スペースキーを左右にフリックすると、英語と最後に使った台湾語キーボード（台羅・白話字・TPS）を切り替えます。オンの間はスペースキーのカーソル移動のかわりに動作し、タップはスペース入力、長押しはキーボード切替のままです。"
-      }
     },
     "splitKeyboard": {
       "comment": "Toggle label in the Keyboard section (unfolded foldables, tablets and wide screens): split the keyboard into left and right halves. TL/POJ from the bundled dictionary (分開 hun-khui).",

@@ -110,9 +110,10 @@ data class Bounds(
  *   second pointer arrives mid-press, the first is force-released).
  * - Long-press scheduling (popup `extend` + special long-press paths for
  *   SPACE / LANGUAGE_SWITCH → IME picker, DELETE → repeat).
- * - Spacebar gesture: a horizontal drag on SPACE moves the cursor ([SpaceCursorSwipe]) when
- *   space-bar flick is off, or a quick horizontal flick switches EN / Taigi ([SpaceFlickTracker])
- *   when enabled.
+ * - Spacebar gesture: when space-bar flick is off, a horizontal drag on SPACE moves the cursor
+ *   ([SpaceCursorSwipe]) and a 300 ms hold opens the IME picker. When enabled, a quick horizontal
+ *   flick (<= 300 ms) switches EN / Taigi ([SpaceFlickTracker]), and holding >= 300 ms enters
+ *   cursor movement ([SpaceCursorSwipe.activateAtOrigin], aligned with iOS).
  * - Popup `show` / `extend` / `hide` / `propagateMotionEvent` hand-off.
  *
  * Mirrors the legacy `KeyboardView.onTouchEvent` + `KeyView.onFlorisTouchEvent`
@@ -270,6 +271,7 @@ class KeyTouchCoordinator(
         if (activePointerId == -1) return
         val pIdx = event.findPointerIndex(activePointerId)
         if (pIdx < 0) return
+        val previousX = activeX
         activeX = event.getX(pIdx).toInt()
         activeY = event.getY(pIdx).toInt()
         val key = activeKey
@@ -316,11 +318,25 @@ class KeyTouchCoordinator(
             val driftedVert = relY < -0.35f * height || relY > 1.35f * height
             val flick = spaceFlick
             if (flick != null) {
+                val rawX = event.getX(pIdx)
+                val rawY = event.getY(pIdx)
+                if (!shouldBlockNextKeyCode && flick.isPastFlickWindow(event.eventTime)) {
+                    enterLongPressCursorMode(previousX)
+                    spaceSwipe?.takeIf { it.isActive }?.let { activeSwipe ->
+                        val steps = activeSwipe.stepsTo(activeX)
+                        if (steps != 0) dispatcher.moveCursor(steps)
+                    }
+                    return
+                }
+                if (driftedVert && !flick.isHorizontalFromStart(rawX, rawY)) {
+                    if (!shouldBlockNextKeyCode) cancelActiveKey()
+                    return
+                }
                 val driftedOffKey = driftedHoriz || driftedVert
                 if (!shouldBlockNextKeyCode) {
-                    val didArm = flick.move(event.getX(pIdx), event.getY(pIdx), event.eventTime, driftedOffKey = driftedOffKey)
+                    val didArm = flick.move(rawX, rawY, event.eventTime, driftedOffKey = driftedOffKey)
                     if (didArm || driftedOffKey) {
-                        cancelScheduled()
+                        // Keep longPressRunnable active so holding past 300 ms hands off to cursor drag.
                         popupHost.hide()
                         if (driftedOffKey && pressedKeyId != null) {
                             pressedKeyId = null
@@ -462,14 +478,16 @@ class KeyTouchCoordinator(
         // anchor is reused so the long-press path skips a second
         // [resolveAnchor] (which would re-run popup-cell + label resolution).
         val longPress = Runnable {
+            if (key.data.code == KeyCode.SPACE && spaceFlick != null) {
+                if (activeKey?.keyId != key.keyId) return@Runnable
+                enterLongPressCursorMode(activeX)
+                return@Runnable
+            }
             if (pressedKeyId != key.keyId) return@Runnable
             if (key.data.popup.isNotEmpty()) {
                 popupHost.extend(anchor)
             }
             if (key.data.code == KeyCode.SPACE || key.data.code == KeyCode.LANGUAGE_SWITCH) {
-                if (key.data.code == KeyCode.SPACE) {
-                    spaceFlick?.cancel()
-                }
                 dispatcher.showInputMethodPicker()
                 shouldBlockNextKeyCode = true
             }
@@ -502,6 +520,22 @@ class KeyTouchCoordinator(
         popupHost.hide()
         shouldBlockNextKeyCode = true
         dispatcher.moveCursor(swipe.activate(activeX))
+    }
+
+    // With space-bar flick on, holding >= 300 ms hands the space press to cursor drag (aligned with iOS).
+    private fun enterLongPressCursorMode(originX: Int) {
+        if (spaceFlick == null) return
+        cancelScheduled()
+        popupHost.hide()
+        spaceFlick?.cancel()
+        spaceFlick = null
+        shouldBlockNextKeyCode = true
+        if (dispatcher.isSpaceFlickAllowed && dispatcher.tryBeginCursorSwipe()) {
+            val swipe = SpaceCursorSwipe(originX, activeY, dispatcher.cursorSwipeUnitPx)
+            swipe.activateAtOrigin(originX)
+            spaceSwipe = swipe
+            dispatcher.keyPressVibrate()
+        }
     }
 
     private fun cancelScheduled() {

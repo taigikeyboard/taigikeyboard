@@ -256,7 +256,7 @@
     <string name="i18n_settings_globeKey">キーボード切替キー</string>
     <string name="i18n_settings_globeKeyInfo">キーボードに地球儀キーを追加します。タップすると他のキーボードに切り替えられます。</string>
     <string name="i18n_settings_spaceFlick">スペースキーのフリックで英語／台湾語を切替</string>
-    <string name="i18n_settings_spaceFlickInfoAndroid">スペースキーを左右にフリックすると、英語と最後に使った台湾語キーボード（台羅・白話字・TPS）を切り替えます。オンの間はスペースキーのカーソル移動のかわりに動作し、タップはスペース入力、長押しはキーボード切替のままです。</string>
+    <string name="i18n_settings_spaceFlickInfo">スペースキーを左右にフリックすると、英語と最後に使った台湾語キーボード（台羅・白話字・TPS）を切り替えます。タップは今までどおりスペースを入力し、長押しはカーソルを動かします。</string>
     <string name="i18n_settings_splitKeyboard">分割キーボード</string>
     <string name="i18n_settings_splitKeyboardInfo">折りたたみ端末の展開時や大画面で、キーボードを左右に分割します。</string>
     <string name="i18n_settings_feedbackSectionTitle">入力フィードバック</string>

@@ -4700,7 +4700,7 @@
       }
     },
     "i18n_settings_spaceFlickInfo": {
-      "comment": "Help text for the space-bar flick toggle on iOS (Android uses spaceFlickInfoAndroid because horizontal space-bar swipe otherwise moves the cursor and long press opens the keyboard picker). TL/POJ reuse words of this file plus 倒爿, 正爿 and 頂一擺.",
+      "comment": "Help text for the space-bar flick toggle. TL/POJ reuse words of this file plus 倒爿, 正爿 and 頂一擺.",
       "extractionState": "manual",
       "localizations": {
         "en": {

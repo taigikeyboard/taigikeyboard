@@ -256,7 +256,7 @@
     <string name="i18n_settings_globeKey">Keyboard-Switch Key</string>
     <string name="i18n_settings_globeKeyInfo">Adds a globe key to the keyboard; tap it to switch to another keyboard.</string>
     <string name="i18n_settings_spaceFlick">Flick Space Bar to Switch EN / Taigi</string>
-    <string name="i18n_settings_spaceFlickInfoAndroid">Flick left or right on the space bar to switch between English and the Taigi keyboard used last (Tâi-lô, Pe̍h-ōe-jī or TPS). Replaces space-bar cursor swipe; a tap still types a space, and a long press still switches keyboards.</string>
+    <string name="i18n_settings_spaceFlickInfo">Flick left or right on the space bar to switch between English and the Taigi keyboard used last (Tâi-lô, Pe̍h-ōe-jī or TPS). A tap still types a space, and a long press still moves the cursor.</string>
     <string name="i18n_settings_splitKeyboard">Split Keyboard</string>
     <string name="i18n_settings_splitKeyboardInfo">Splits the keyboard into left and right halves on unfolded foldables and wide screens.</string>
     <string name="i18n_settings_feedbackSectionTitle">Key-Press Feedback</string>

@@ -367,7 +367,7 @@ fun InputSettingsScreen(
                     SwitchRow(
                         label = L10n.settingsSpaceFlick,
                         checked = isSpaceFlickEnabled,
-                        infoText = L10n.settingsSpaceFlickInfoAndroid,
+                        infoText = L10n.settingsSpaceFlickInfo,
                         onCheckedChange = {
                             isSpaceFlickEnabled = it
                             prefs.isSpaceFlickEnabled = it

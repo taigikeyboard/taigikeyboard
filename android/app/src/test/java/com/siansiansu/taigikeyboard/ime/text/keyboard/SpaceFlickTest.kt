@@ -186,6 +186,16 @@ class SpaceFlickTest {
         val driftedInterrupt = trackerStartedOnSpaceBar()
         assertFalse(driftedInterrupt.move(startX + 20f, startY, 80L, driftedOffKey = true))
         assertFalse(driftedInterrupt.shouldCommitSpaceOnInterrupt(90L))
+
+        // Long-press cursor-hold helpers.
+        val windowTracker = trackerStartedOnSpaceBar()
+        assertFalse(windowTracker.isPastFlickWindow(SpaceFlick.MAXIMUM_DURATION_MS))
+        assertTrue(windowTracker.isPastFlickWindow(SpaceFlick.MAXIMUM_DURATION_MS + 1L))
+        assertTrue(windowTracker.isHorizontalFromStart(startX + 30f, startY - 10f))
+        assertFalse(windowTracker.isHorizontalFromStart(startX + 20f, startY - 20f))
+        assertFalse(windowTracker.isHorizontalFromStart(startX + 10f, startY - 30f))
+        windowTracker.cancel()
+        assertFalse(windowTracker.isPastFlickWindow(SpaceFlick.MAXIMUM_DURATION_MS + 1L))
     }
 
     // INVARIANT_space_flick_commits_without_space (docs/architecture/behavioral-invariants.md §65)

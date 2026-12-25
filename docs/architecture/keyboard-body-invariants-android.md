@@ -33,7 +33,7 @@ The pointer hit-box of every key matches the visible bounding box of that key, i
 
 ### `INVARIANT_keyboard_long_press_delay_unchanged`
 
-Long-press popup extension fires 300 ms after `ACTION_DOWN` (`LONG_PRESS_DELAY_MS` in `ImeKeyEventDispatcher.kt`; not user-configurable). Special long-press paths — SPACE → IME picker, LANGUAGE_SWITCH → IME picker, DELETE repeat (50 ms repeat after 500 ms initial delay) — keep their own timings.
+Long-press popup extension fires 300 ms after `ACTION_DOWN` (`LONG_PRESS_DELAY_MS` in `ImeKeyEventDispatcher.kt`; not user-configurable). Special long-press paths — SPACE → IME picker (or cursor movement via `SpaceCursorSwipe.activateAtOrigin` when **Flick Space Bar to Switch EN / Taigi** is on; turning flick off restores SPACE → IME picker), LANGUAGE_SWITCH → IME picker, DELETE repeat (50 ms repeat after 500 ms initial delay) — keep their own timings.
 
 ### `INVARIANT_keyboard_popup_drag_select_tracks_pointer`
 

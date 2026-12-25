@@ -263,7 +263,7 @@ enum class StringKey(
     SETTINGS_GLOBE_KEY(R.string.i18n_settings_globeKey),
     SETTINGS_GLOBE_KEY_INFO(R.string.i18n_settings_globeKeyInfo),
     SETTINGS_SPACE_FLICK(R.string.i18n_settings_spaceFlick),
-    SETTINGS_SPACE_FLICK_INFO_ANDROID(R.string.i18n_settings_spaceFlickInfoAndroid),
+    SETTINGS_SPACE_FLICK_INFO(R.string.i18n_settings_spaceFlickInfo),
     SETTINGS_SPLIT_KEYBOARD(R.string.i18n_settings_splitKeyboard),
     SETTINGS_SPLIT_KEYBOARD_INFO(R.string.i18n_settings_splitKeyboardInfo),
     SETTINGS_FEEDBACK_SECTION_TITLE(R.string.i18n_settings_feedbackSectionTitle),

@@ -460,7 +460,9 @@ class PrefHelper(
     var isGlobeKeyEnabled: Boolean by preference(PreferenceKeys.GLOBE_KEY_ENABLED, false)
 
     // Space-bar flick: a quick left or right flick on the space bar switches between English and
-    // the Taigi mode used last, replacing horizontal space-bar cursor swipe while on. Off by default.
+    // the Taigi mode used last. While on, holding the space bar >= 300 ms moves the cursor (aligned
+    // with iOS); turning it off restores immediate horizontal cursor swipe and 300 ms IME picker.
+    // Off by default.
     // CROSS-PLATFORM INVARIANT — mirrors ios/Sources/TaigiKeyboard/Settings/SharedSettings.swift:isSpaceFlickEnabled (OFF).
     var isSpaceFlickEnabled: Boolean by preference(PreferenceKeys.SPACE_FLICK_ENABLED, false)
 
