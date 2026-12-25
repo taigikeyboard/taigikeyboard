@@ -14,11 +14,15 @@ enum GoodTaigiCard {
 /// The grid's engine keys: row-major, 0–19.
 enum GoodTaigiKeys {
     static let script = 9
+    static let tone = 16
     static let shortcut = 17
     static let space = 14
     static let emoji = 15
     static let columns = 5
     static let count = 20
+
+    /// How much text before the caret ↻ reads for the letters it repeats.
+    static let committedLookbehind = 32
 
     /// The keys that type: those between the outer columns, which hold the function keys.
     static func isCharacter(_ key: Int) -> Bool {
