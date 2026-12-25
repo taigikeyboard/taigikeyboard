@@ -876,3 +876,345 @@ fn mixed_unit_and_cluster_segments_match_boundaries_and_khinsiann() {
         vec!["我欲食飯"]
     );
 }
+
+#[test]
+fn segmented_tps_queries_match_boundaries_ambiguity_dialects_and_user_rows() {
+    let tps_rows: Vec<DictRow> = vec![
+        (DEFAULT_SOURCE, 16, 3, "教育部", "kàu-io̍k-pōo"), // 1: ㄍㄧㄅ
+        (DEFAULT_SOURCE, 25, 2, "毋是", "m̄-sī"),          // 2: ㆬㄒ
+        (DEFAULT_SOURCE, 138, 2, "名聲", "miâ-siann"),    // 3: ㄇㄒ
+        (DEFAULT_SOURCE, 200, 2, "黃酸", "n̂g-sng"),       // 4: ㆭㄙ
+        (DEFAULT_SOURCE, 50, 2, "電腦", "tiān-náu"),      // 5: ㄉㄋ
+        (DEFAULT_SOURCE, 16, 3, "記起來", "kì--khí-lâi"), // 6: ㄍㄎㄌ (khinsiann)
+        (DEFAULT_SOURCE, 32, 3, "光起來", "kng-khí-lâi"), // 7: ㄍㄎㄌ (plain)
+        (DEFAULT_SOURCE, 257, 2, "返去", "tńg-khì"),      // 8: ㄉㄎ (plain)
+        (DEFAULT_SOURCE, 25, 2, "--tńg-去", "--tńg-khì"), // 9: ㄉㄎ (-- opening)
+        (DEFAULT_SOURCE, 110, 3, "會用得", "erē-īng-tit"), // 10: ㄜㄧㄉ / ㄛㄧㄉ
+        (DEFAULT_SOURCE, 25, 2, "入學er", "li̍p-o̍rh"),     // 11: ㄌㄜ / ㄌㄛ
+        (DEFAULT_SOURCE, 25, 2, "入學o", "li̍p-o̍h"),       // 12: ㄌㄛ
+        (DEFAULT_SOURCE, 100, 2, "病院", "pēnn-īnn"),     // 13: ㄅㆪ
+        (DEFAULT_SOURCE, 16, 3, "育幼院", "io̍k-iù-īnn"),  // 14: ㄧㄧㆪ
+        (DEFAULT_SOURCE, 30, 2, "ê-ngóo", "ê-ngóo"),      // 15: ㆤㄫ
+        (DEFAULT_SOURCE, 30, 2, "ee-ngóo", "ee-ngóo"),    // 16: ㄝㄫ
+        (DEFAULT_SOURCE, 30, 2, "ee-ing", "ee-ing"),      // 17: ㄝㄥ (eng false positive)
+    ];
+    let idx = build_wire_index(
+        "abbrev-tps-seg.fst",
+        &[
+            ("tps-abbrev:ㄍㄧㄅ", 1),
+            ("tps-abbrev:ㆬㄒ", 2),
+            ("tps-abbrev:ㄇㄒ", 3),
+            ("tps-abbrev:ㆭㄙ", 4),
+            ("tps-abbrev:ㄉㄋ", 5),
+            ("tps-abbrev:ㄍㄎㄌ", 6),
+            ("tps-abbrev:ㄍㄎㄌ", 7),
+            ("tps-abbrev:ㄉㄎ", 8),
+            ("tps-abbrev:ㄉㄎ", 9),
+            ("tps-abbrev:ㄜㄧㄉ", 10),
+            ("tps-abbrev:ㄛㄧㄉ", 10),
+            ("tps-abbrev:ㄌㄜ", 11),
+            ("tps-abbrev:ㄌㄛ", 11),
+            ("tps-abbrev:ㄌㄛ", 12),
+            ("tps-abbrev:ㄅㆪ", 13),
+            ("tps-abbrev:ㄧㄧㆪ", 14),
+            ("tps-abbrev:ㆤㄫ", 15),
+            ("tps-abbrev:ㄝㄫ", 16),
+            ("tps-abbrev:ㄝㄥ", 17),
+        ],
+    );
+    let dict = open_dict("abbrev-tps-seg.dict.bin", &tps_rows);
+    let freq = FrequencyMap::new();
+    let tps = neutral_ctx(&idx, &dict, &freq, InputMode::Tps);
+
+    // `ㄍ ㄧ ㄅ` matches 教育部; `ㄍ ㄧ` rejects 3-syllable 教育部.
+    let g_i_p = segmented_query(
+        "tps-abbrev:ㄍㄧㄅ",
+        AbbrevLeadingBoundary::Absent,
+        &["ㄍ", "ㄧ", "ㄅ"],
+        &[false, false],
+    );
+    assert_eq!(
+        hanji_of(&fetch_abbrev_candidates(&g_i_p, 11, &tps)),
+        vec!["教育部"]
+    );
+    let g_i = segmented_query(
+        "tps-abbrev:ㄍㄧ",
+        AbbrevLeadingBoundary::Absent,
+        &["ㄍ", "ㄧ"],
+        &[false],
+    );
+    assert!(fetch_abbrev_candidates(&g_i, 7, &tps).is_empty());
+
+    // §35 dual-form ambiguity: `ㄇ ㄒ` → 名聲 + 毋是; `ㄫ ㄙ` → 黃酸; `ㄉ ㄣ` → 電腦.
+    let m_s = segmented_query(
+        "tps-abbrev:ㄇㄒ",
+        AbbrevLeadingBoundary::Absent,
+        &["ㄇ", "ㄒ"],
+        &[false],
+    );
+    assert_eq!(
+        hanji_of(&fetch_abbrev_candidates(&m_s, 7, &tps)),
+        vec!["名聲", "毋是"]
+    );
+    let ng_s = segmented_query(
+        "tps-abbrev:ㄫㄙ",
+        AbbrevLeadingBoundary::Absent,
+        &["ㄫ", "ㄙ"],
+        &[false],
+    );
+    assert_eq!(
+        hanji_of(&fetch_abbrev_candidates(&ng_s, 7, &tps)),
+        vec!["黃酸"]
+    );
+    let t_en = segmented_query(
+        "tps-abbrev:ㄉㄣ",
+        AbbrevLeadingBoundary::Absent,
+        &["ㄉ", "ㄣ"],
+        &[false],
+    );
+    assert_eq!(
+        hanji_of(&fetch_abbrev_candidates(&t_en, 7, &tps)),
+        vec!["電腦"]
+    );
+
+    // Mixed cluster + khinsiann `--`.
+    let g_khl = mixed_query(
+        "tps-abbrev:ㄍㄎㄌ",
+        AbbrevLeadingBoundary::Absent,
+        vec![
+            AbbrevSegment::Unit("ㄍ".into()),
+            AbbrevSegment::Cluster("ㄎㄌ".into()),
+        ],
+        &[false],
+    );
+    assert_eq!(
+        hanji_of(&fetch_abbrev_candidates(&g_khl, 10, &tps)),
+        vec!["光起來", "記起來"]
+    );
+    let g_dd_khl = mixed_query(
+        "tps-abbrev:ㄍㄎㄌ",
+        AbbrevLeadingBoundary::Absent,
+        vec![
+            AbbrevSegment::Unit("ㄍ".into()),
+            AbbrevSegment::Cluster("ㄎㄌ".into()),
+        ],
+        &[true],
+    );
+    assert_eq!(
+        hanji_of(&fetch_abbrev_candidates(&g_dd_khl, 11, &tps)),
+        vec!["記起來"]
+    );
+
+    // Leading boundary-0: `-ㄉ ㄎ` rejects `--tńg-khì`; `--ㄉ ㄎ` admits both.
+    let single_tk = segmented_query(
+        "tps-abbrev:ㄉㄎ",
+        AbbrevLeadingBoundary::Plain,
+        &["ㄉ", "ㄎ"],
+        &[false],
+    );
+    assert_eq!(
+        hanji_of(&fetch_abbrev_candidates(&single_tk, 8, &tps)),
+        vec!["返去"]
+    );
+    let double_tk = segmented_query(
+        "tps-abbrev:ㄉㄎ",
+        AbbrevLeadingBoundary::Khinsiann,
+        &["ㄉ", "ㄎ"],
+        &[false],
+    );
+    assert_eq!(
+        hanji_of(&fetch_abbrev_candidates(&double_tk, 9, &tps)),
+        vec!["返去", "--tńg-去"]
+    );
+
+    // Dialect `ㄜ` ↔ `ㄛ` and glyph alias `ㆳ` → `ㆪ`.
+    for (fst, first) in [("tps-abbrev:ㄜㄧㄉ", "ㄜ"), ("tps-abbrev:ㄛㄧㄉ", "ㄛ")] {
+        let q = segmented_query(
+            fst,
+            AbbrevLeadingBoundary::Absent,
+            &[first, "ㄧ", "ㄉ"],
+            &[false, false],
+        );
+        assert_eq!(
+            hanji_of(&fetch_abbrev_candidates(&q, 11, &tps)),
+            vec!["會用得"],
+            "{fst}"
+        );
+    }
+    let l_er = segmented_query(
+        "tps-abbrev:ㄌㄜ",
+        AbbrevLeadingBoundary::Absent,
+        &["ㄌ", "ㄜ"],
+        &[false],
+    );
+    assert_eq!(
+        hanji_of(&fetch_abbrev_candidates(&l_er, 7, &tps)),
+        vec!["入學er"]
+    );
+    let l_or = segmented_query(
+        "tps-abbrev:ㄌㄛ",
+        AbbrevLeadingBoundary::Absent,
+        &["ㄌ", "ㄛ"],
+        &[false],
+    );
+    assert_eq!(
+        hanji_of(&fetch_abbrev_candidates(&l_or, 7, &tps)),
+        vec!["入學er", "入學o"]
+    );
+    let p_inn = segmented_query(
+        "tps-abbrev:ㄅㆪ",
+        AbbrevLeadingBoundary::Absent,
+        &["ㄅ", "ㆳ"],
+        &[false],
+    );
+    assert_eq!(
+        hanji_of(&fetch_abbrev_candidates(&p_inn, 7, &tps)),
+        vec!["病院"]
+    );
+    let i_i_inn = segmented_query(
+        "tps-abbrev:ㄧㄧㆪ",
+        AbbrevLeadingBoundary::Absent,
+        &["ㄧ", "ㄧ", "ㆳ"],
+        &[false, false],
+    );
+    assert_eq!(
+        hanji_of(&fetch_abbrev_candidates(&i_i_inn, 11, &tps)),
+        vec!["育幼院"]
+    );
+
+    // `ㆤ ㄫ` must reject both `ee-ngóo` and `reads_as_tps_eng` FST hit `ee-ing` (`ㄝㄥ`).
+    let e_ng = segmented_query(
+        "tps-abbrev:ㆤㄫ",
+        AbbrevLeadingBoundary::Absent,
+        &["ㆤ", "ㄫ"],
+        &[false],
+    );
+    assert_eq!(
+        hanji_of(&fetch_abbrev_candidates(&e_ng, 7, &tps)),
+        vec!["ê-ngóo"]
+    );
+
+    // Custom entries & learned phrases under TPS.
+    let custom = vec![
+        CustomEntry {
+            roman: "Tâi-gí 2".into(),
+            hanji: Some("台語2".into()),
+        },
+        CustomEntry {
+            roman: "éng-hó".into(),
+            hanji: Some("永好".into()),
+        },
+        CustomEntry {
+            roman: "chia̍h-pn̄g".into(),
+            hanji: Some("食飯".into()),
+        },
+        CustomEntry {
+            roman: "--kài-hó".into(),
+            hanji: Some("蓋好".into()),
+        },
+        CustomEntry {
+            roman: "kì--khí-lâi 2".into(),
+            hanji: Some("記起來2".into()),
+        },
+        CustomEntry {
+            roman: "--kài-hó 2".into(),
+            hanji: Some("蓋好2".into()),
+        },
+    ];
+    let learned = vec![
+        LearnedEntry {
+            hanji: "記起來".into(),
+            canonical_tl: "kì--khí-lâi".into(),
+        },
+        LearnedEntry {
+            hanji: "光起來".into(),
+            canonical_tl: "kng-khí-lâi".into(),
+        },
+        LearnedEntry {
+            hanji: "台北101".into(),
+            canonical_tl: "tâi-pak 101".into(),
+        },
+        LearnedEntry {
+            hanji: "台北中101".into(),
+            canonical_tl: "tâi 101 pak".into(),
+        },
+        LearnedEntry {
+            hanji: "學記起來2".into(),
+            canonical_tl: "kì--khí-lâi 2".into(),
+        },
+        LearnedEntry {
+            hanji: "學蓋好2".into(),
+            canonical_tl: "--kài-hó 2".into(),
+        },
+    ];
+    let empty_idx = build_wire_index("abbrev-tps-user.fst", &[]);
+    let mut user_ctx = neutral_ctx(&empty_idx, &dict, &freq, InputMode::Tps);
+    user_ctx.custom = &custom;
+    user_ctx.abbreviated_learned = &learned;
+
+    let t_g = segmented_query(
+        "tps-abbrev:ㄉㆣ",
+        AbbrevLeadingBoundary::Absent,
+        &["ㄉ", "ㆣ"],
+        &[false],
+    );
+    assert_eq!(
+        hanji_of(&fetch_abbrev_candidates(&t_g, 7, &user_ctx)),
+        vec!["台語2"]
+    );
+    for (fst, first) in [("tps-abbrev:ㄝㄏ", "ㄝ"), ("tps-abbrev:ㄧㄏ", "ㄧ")] {
+        let q = segmented_query(fst, AbbrevLeadingBoundary::Absent, &[first, "ㄏ"], &[false]);
+        assert_eq!(
+            hanji_of(&fetch_abbrev_candidates(&q, 7, &user_ctx)),
+            vec!["永好"],
+            "{fst}"
+        );
+    }
+    let ts_p = segmented_query(
+        "tps-abbrev:ㄐㄅ",
+        AbbrevLeadingBoundary::Absent,
+        &["ㄐ", "ㄅ"],
+        &[false],
+    );
+    assert_eq!(
+        hanji_of(&fetch_abbrev_candidates(&ts_p, 7, &user_ctx)),
+        vec!["食飯"]
+    );
+    let plain_kh = segmented_query(
+        "tps-abbrev:ㄍㄏ",
+        AbbrevLeadingBoundary::Plain,
+        &["ㄍ", "ㄏ"],
+        &[false],
+    );
+    assert!(fetch_abbrev_candidates(&plain_kh, 8, &user_ctx).is_empty());
+    let dd_kh = segmented_query(
+        "tps-abbrev:ㄍㄏ",
+        AbbrevLeadingBoundary::Khinsiann,
+        &["ㄍ", "ㄏ"],
+        &[false],
+    );
+    assert_eq!(
+        hanji_of(&fetch_abbrev_candidates(&dd_kh, 9, &user_ctx)),
+        vec!["蓋好", "蓋好2", "學蓋好2"]
+    );
+    let g_dd_k_l = segmented_query(
+        "tps-abbrev:ㄍㄎㄌ",
+        AbbrevLeadingBoundary::Absent,
+        &["ㄍ", "ㄎ", "ㄌ"],
+        &[true, false],
+    );
+    assert_eq!(
+        hanji_of(&fetch_abbrev_candidates(&g_dd_k_l, 12, &user_ctx)),
+        vec!["記起來2", "記起來", "學記起來2"]
+    );
+    let t_p = segmented_query(
+        "tps-abbrev:ㄉㄅ",
+        AbbrevLeadingBoundary::Absent,
+        &["ㄉ", "ㄅ"],
+        &[false],
+    );
+    assert_eq!(
+        hanji_of(&fetch_abbrev_candidates(&t_p, 7, &user_ctx)),
+        vec!["台北101", "台北中101"]
+    );
+}

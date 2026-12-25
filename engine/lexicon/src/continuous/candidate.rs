@@ -141,19 +141,31 @@ pub(super) fn merge_user_abbreviations(
     ctx: &ContinuousFetchCtx<'_>,
 ) {
     let check_reading = query.needs_reading_check();
+    let admits_tps_user_reading = |roman: &str| {
+        let primary = phonetics::api::custom_tps_reading(roman);
+        if query.admits_tl_reading(&primary, ctx.mode) {
+            return true;
+        }
+        phonetics::api::custom_tl_literal_tps_reading(roman).is_some_and(|literal| {
+            literal != primary && query.admits_tl_reading(&literal, ctx.mode)
+        })
+    };
     for entry in ctx.custom {
         if !custom_abbreviation_matches(&query.fst_key, &entry.roman) {
             continue;
         }
-        if check_reading
-            && !query.admits_tl_reading(
-                &phonetics::api::custom_search_reading(&entry.roman),
-                ctx.mode,
-            )
-            && !phonetics::api::tl_literal_custom_reading(&entry.roman)
-                .is_some_and(|literal| query.admits_tl_reading(&literal, ctx.mode))
-        {
-            continue;
+        if check_reading {
+            let admitted = if ctx.mode == phonetics::InputMode::Tps {
+                admits_tps_user_reading(&entry.roman)
+            } else {
+                let primary = phonetics::api::custom_search_reading(&entry.roman);
+                let literal = phonetics::api::tl_literal_custom_reading(&entry.roman);
+                query.admits_tl_reading(&primary, ctx.mode)
+                    || literal.is_some_and(|literal| query.admits_tl_reading(&literal, ctx.mode))
+            };
+            if !admitted {
+                continue;
+            }
         }
         out.push(custom_entry_to_candidate(
             entry,
@@ -173,8 +185,15 @@ pub(super) fn merge_user_abbreviations(
         if !custom_abbreviation_matches(&query.fst_key, &entry.canonical_tl) {
             continue;
         }
-        if check_reading && !query.admits_tl_reading(&entry.canonical_tl, ctx.mode) {
-            continue;
+        if check_reading {
+            let admitted = if ctx.mode == phonetics::InputMode::Tps {
+                admits_tps_user_reading(&entry.canonical_tl)
+            } else {
+                query.admits_tl_reading(&entry.canonical_tl, ctx.mode)
+            };
+            if !admitted {
+                continue;
+            }
         }
         out.push(learned_entry_to_candidate(
             entry,
