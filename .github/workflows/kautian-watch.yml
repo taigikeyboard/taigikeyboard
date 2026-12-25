@@ -292,9 +292,9 @@ jobs:
             echo "::warning::DISCORD_KAUTIAN_WEBHOOK not set; skipping"
             exit 0
           fi
-          curl -q -sSf --retry 3 -o /dev/null \
-            --form "payload_json=<$RUNNER_TEMP/payload.json;type=application/json" \
-            --form "files[0]=@$RUNNER_TEMP/report/diff.md;type=text/markdown" "$WEBHOOK"
+          # Without wait=true Discord reports no error for a message it did not save.
+          curl -q -sSf --retry 3 -o /dev/null -H 'Content-Type: application/json' \
+            --data-binary "@$RUNNER_TEMP/payload.json" "$WEBHOOK?wait=true"
 
   python:
     name: validate refresh branch (python)
