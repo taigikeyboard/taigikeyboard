@@ -84,6 +84,9 @@ internal fun goodTaigiGridHeight(
 private val dx = listOf(0, 1, 1, 0, -1, -1, -1, 0, 1)
 private val dy = listOf(0, 0, 1, 1, 1, 0, -1, -1, -1)
 
+// Mirrors iOS GoodTaigiTouchTracker.minimumStep.
+private val MINIMUM_STEP = 2.dp
+
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
 internal fun GoodTaigiGrid(
@@ -99,7 +102,10 @@ internal fun GoodTaigiGrid(
     val service = ime.taigikeyboard
     val raw by composer.rawInput.collectAsState()
     val mode = appearance.inputMode
-    val session = remember(ime, config, page, mode, left, composer) { GridSession(ime, showsCross = GridSettings(config).showsWheel) }
+    val minimumStep = with(LocalDensity.current) { MINIMUM_STEP.toPx() }
+    val session = remember(ime, config, page, mode, left, composer, minimumStep) {
+        GridSession(ime, showsCross = GridSettings(config).showsWheel, minimumStep)
+    }
     DisposableEffect(session) { onDispose { session.dispose() } }
     // The width of the other layouts' punctuation, not the lead script: 文/A flips only the width
     // where each candidate carries both scripts, and TPS is always full-width.
@@ -145,7 +151,8 @@ internal fun GoodTaigiPreviewGrid(
     val isFullWidth = appearance.isFullWidthPunctuation
     val request = remember(settings, page, mode, isFullWidth) { settings.request(page, mode, raw = "", isFullWidth, left = false) }
     val gridHeight = goodTaigiGridHeight(rowCount, dimensions)
-    val gesture = remember(request) { PreviewGesture() }
+    val minimumStep = with(LocalDensity.current) { MINIMUM_STEP.toPx() }
+    val gesture = remember(request, minimumStep) { PreviewGesture(minimumStep) }
     DisposableEffect(gesture) { onDispose { gesture.reset() } }
     Box(
         Modifier.pointerInteropFilter { event ->
@@ -475,8 +482,24 @@ private fun GoodTaigiStroke.Builder.isAtCenter(back: Int = 0): Boolean {
     return maxOf(kotlin.math.abs(getPath(at)), kotlin.math.abs(getPath(at + 1))) < 18
 }
 
-/** Whether the sample just added starts a hold: the first, one back at the center, or any of an onset. */
-private fun GoodTaigiStroke.Builder.startsHold(): Boolean = pathCount == 3 || isOnset() || isAtCenter() && !isAtCenter(back = 1)
+/** Adds a contact's new samples to the path, in hundredths of a key pitch and elapsed milliseconds. */
+private fun GoodTaigiStroke.Builder.addSamples(
+    touches: List<GoodTaigiTouch>,
+    w: Float,
+    h: Float,
+) {
+    for (touch in touches) {
+        addPath(((touch.x - touch.startX) * 100 / w).toInt())
+        addPath(((touch.y - touch.startY) * 100 / h).toInt())
+        addPath(touch.elapsed.toInt())
+    }
+}
+
+/**
+ * Whether the [newSamples] just added start a hold: the first of the contact, a return to the center
+ * (which one batch can hold whole), or any of an onset.
+ */
+private fun GoodTaigiStroke.Builder.startsHold(newSamples: Int): Boolean = pathCount == 3 || isOnset() || isAtCenter() && (1..newSamples).any { !isAtCenter(back = it) }
 
 /** What the stroke shows once its finger has rested for [holdDelayMs]; null when it moved too far to be a hold. */
 private fun GoodTaigiStroke.Builder.held(): GoodTaigiResult? {
@@ -488,8 +511,10 @@ private fun GoodTaigiStroke.Builder.held(): GoodTaigiResult? {
 }
 
 /** The touch on [GoodTaigiPreviewGrid]: one finger, drawn and dropped. */
-private class PreviewGesture : GridGesture {
-    private val tracker = GoodTaigiTouchTracker()
+private class PreviewGesture(
+    minimumStep: Float,
+) : GridGesture {
+    private val tracker = GoodTaigiTouchTracker(minimumStep)
     private val handler = Handler(Looper.getMainLooper())
     private var stroke: GoodTaigiStroke.Builder? = null
     private var hold: Runnable? = null
@@ -524,7 +549,8 @@ private class PreviewGesture : GridGesture {
         key: (Int) -> Int,
     ): Boolean {
         val events = tracker.track(event.goodTaigiFrame(), keepsCurrent = tracking) { it.x in 0f..5 * w && it.y in 0f..4 * h }
-        for ((phase, touch) in events) {
+        for ((phase, touches) in events) {
+            val touch = touches.last()
             x = touch.x
             y = touch.y
             if (phase == Phase.ENDED || phase == Phase.CANCELLED) {
@@ -536,9 +562,9 @@ private class PreviewGesture : GridGesture {
                 stroke = if (i < 0) null else request.toBuilder().setKey(i)
             }
             val s = stroke ?: continue
-            s.addPath(((x - touch.startX) * 100 / w).toInt()).addPath(((y - touch.startY) * 100 / h).toInt()).addPath(touch.elapsed.toInt())
+            s.addSamples(touches, w, h)
             show(RustEngineBridge.goodTaigi(s.build()))
-            if (s.startsHold()) {
+            if (s.startsHold(touches.size)) {
                 cancelHold()
                 hold = Runnable { if (stroke === s) s.held()?.let(::show) }.also { handler.postDelayed(it, s.holdDelayMs()) }
             }
@@ -558,12 +584,13 @@ private class GridSession(
     val ime: ImeKeyEventDispatcher,
     /** Whether a held key of the English or number page opens its cross. */
     private val showsCross: Boolean,
+    minimumStep: Float,
 ) : GridGesture {
     private val service = ime.taigikeyboard
     private val manager get() = service.textInputManager
     private val raw get() = manager.getComposingManager()?.getRawInput().orEmpty()
     private val history = mutableListOf<Pair<String, String>>()
-    private val tracker = GoodTaigiTouchTracker()
+    private val tracker = GoodTaigiTouchTracker(minimumStep)
     private var stroke: GoodTaigiStroke.Builder? = null
     private val handler = Handler(Looper.getMainLooper())
     private var pendingKey = -1
@@ -704,18 +731,19 @@ private class GridSession(
         val events = tracker.track(event.goodTaigiFrame(), keepsCurrent = choosing || tracking) { finger ->
             finger.x in 0f..5 * w && finger.y in 0f..4 * h
         }
-        events.forEach { contact(it.phase, it.touch, w, h, request, key) }
+        events.forEach { contact(it.phase, it.touches, w, h, request, key) }
         return true
     }
 
     private fun contact(
         phase: Phase,
-        touch: GoodTaigiTouch,
+        touches: List<GoodTaigiTouch>,
         w: Float,
         h: Float,
         request: GoodTaigiStroke,
         key: (Int) -> Int,
     ) {
+        val touch = touches.last()
         x = touch.x
         y = touch.y
         val i = key((y / h).toInt().coerceIn(0, 3) * 5 + (x / w).toInt().coerceIn(0, 4))
@@ -758,7 +786,7 @@ private class GridSession(
             Phase.MOVED, Phase.ENDED -> Unit
         }
         val s = stroke ?: return
-        s.addPath(((x - startX) * 100 / w).toInt()).addPath(((y - startY) * 100 / h).toInt()).addPath(touch.elapsed.toInt())
+        s.addSamples(touches, w, h)
         val input = if (s.previous == "@quick") s.clone().setRaw(history.lastOrNull()?.first.orEmpty()) else s
         if (phase == Phase.ENDED && (s.key == TONE_KEY || s.key == SHORTCUT_KEY)) {
             // The second of two taps still means the text before the first, which may be composed by now.
@@ -776,7 +804,7 @@ private class GridSession(
             return
         }
         val isTaigiPage = s.page == GoodTaigiPage.GOOD_TAIGI_PAGE_TAIGI
-        if (phase != Phase.ENDED && !choosing && s.startsHold()) {
+        if (phase != Phase.ENDED && !choosing && s.startsHold(touches.size)) {
             hold?.let { handler.removeCallbacks(it) }
             hold = Runnable {
                 if (stroke === s) {
