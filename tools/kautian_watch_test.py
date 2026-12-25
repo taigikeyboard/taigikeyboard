@@ -314,13 +314,13 @@ def issue(number=534, body="human refresh instructions", **extra):
 def test_publish_create_existing_update_and_no_duplicate(report, monkeypatch):
     api = Mock(side_effect=[[[]], issue()])
     monkeypatch.setattr(watch, "github", api)
-    watch.publish(report)
+    assert watch.publish(report) == 534
     assert api.call_args.kwargs["payload"]["title"] == watch.TITLE
     api.reset_mock(side_effect=True)
     # A title/author lookalike and a pull request must not be selected.
     lookalike = issue(1, user={"login": "human"})
     api.side_effect = [[[lookalike], [issue(), issue(2, pull_request={})]], issue(), {}]
-    watch.publish(report)
+    assert watch.publish(report) == 534
     assert api.call_args.args[0].endswith("/534")
     body = api.call_args.kwargs["payload"]["body"]
     assert body.startswith("human refresh instructions\n")
@@ -329,20 +329,21 @@ def test_publish_create_existing_update_and_no_duplicate(report, monkeypatch):
     assert "--paginate" in api.call_args_list[0].args
     api.reset_mock(side_effect=True)
     api.side_effect = [[[issue(body=body)]], issue(body=body)]
-    watch.publish(report)
+    assert watch.publish(report) is None
     assert api.call_count == 2
 
 
 def test_old_layout_or_markers_outside_generated_section_refresh_once(report, monkeypatch):
     identity = (report.report / "fingerprint.txt").read_text()
     marker = f"<!-- kautian-watch:data:{identity} -->"
-    for body in (
-        f"{watch.START}\n{marker}\nold layout\n{watch.END}",
-        f"{marker}\n{watch.FORMAT_MARKER}\nHuman text",
+    # Only the second is news: its generated section never held this data.
+    for body, news in (
+        (f"{watch.START}\n{marker}\nold layout\n{watch.END}", None),
+        (f"{marker}\n{watch.FORMAT_MARKER}\nHuman text", 534),
     ):
         api = Mock(side_effect=[[[issue(body=body)]], issue(body=body), {}])
         monkeypatch.setattr(watch, "github", api)
-        watch.publish(report)
+        assert watch.publish(report) == news
         assert api.call_count == 3
         updated = api.call_args.kwargs["payload"]["body"]
         assert watch.FORMAT_MARKER in watch.generated_section(updated)
@@ -526,3 +527,65 @@ def test_link_changes_id_only_edit():
     table = watch.link_changes(watch.compare(before, after), brief=True)[0]
     # trace: 義項id 1 → 9, every text field equal → no 「s」 → 「s」 row.
     assert "| 甲 | 乙 | 編號改 |" in table
+
+
+def discord_report(before, after):
+    differences = watch.compare(before, after)
+    return summarize(before, after, brief=False) + watch.render(differences, brief=False)
+
+
+def test_discord_payload_lists_corrections_without_tables():
+    headword = ("詞目id", "漢字", "羅馬字", "分類")
+    reading = ("詞目id", "漢字", "羅馬字")
+    sense = ("義項id", "詞目漢字", "解說", "對應詞目id", "對應詞目漢字")
+    before = {
+        "詞目": watch.Sheet(
+            headword, Counter({("1", "國曆", "", ""): 1, ("2", "古", "kóo", ""): 1})
+        ),
+        "又唸作": watch.Sheet(reading, Counter()),
+        "義項tuì詞目近義": watch.Sheet(sense, Counter({("8", "歹勢", "s", "5", "見笑"): 1})),
+    }
+    after = {
+        "詞目": watch.Sheet(headword, Counter({("1", "國曆", "kok-li̍k", "時*間"): 1})),
+        "又唸作": watch.Sheet(reading, Counter({("2", "古", "kóo"): 1})),
+        "義項tuì詞目近義": watch.Sheet(
+            sense, Counter({("9", "儉", "節*儉|\u2028。", "6", "省"): 1})
+        ),
+    }
+    payload = watch.discord_payload(discord_report(before, after), "example/repo", 7)
+    assert payload["allowed_mentions"] == {"parse": []}
+    [embed] = payload["embeds"]
+    # Links sort by (kind, word): 儉 U+5109 < 歹 U+6B79.
+    assert embed["description"] == (
+        "**增加的音讀（1）**\n• 國曆 kok-li̍k\n\n"
+        "**徙位的音讀（1）**\n• 古 kóo：詞目 → 又唸作\n\n"
+        "**其他改變**\n\n"
+        "**近義（2）**\n• 儉 → 省：增加，釋義「節\\*儉\\|\u2028。」\n• 歹勢 → 見笑：刪掉\n\n"
+        "[Issue #7](https://github.com/example/repo/issues/7)"
+    )
+
+
+def test_discord_payload_stays_under_the_embed_limit():
+    columns = ("漢字", "羅馬字")
+    # 𪜶 is outside the BMP: two UTF-16 units.
+    many = watch.Sheet(columns, Counter({(f"𪜶{i:04}", "in"): 1 for i in range(2000)}))
+    payload = watch.discord_payload(discord_report({}, {"名": many}), "example/repo", 7)
+    description = payload["embeds"][0]["description"]
+    assert 4000 < len(description.encode("utf-16-le")) // 2 <= 4096
+    assert "• 𪜶0000 in\n" in description
+    assert "\n…賰的請看附件 diff.md。\n\n[Issue #7](" in description
+
+
+def test_main_reports_only_new_data_to_the_workflow(report, monkeypatch, tmp_path):
+    output = tmp_path / "github-output"
+    command = ["kautian_watch.py", "publish", "--repo", report.repo]
+    command += ["--report", str(report.report), "--artifact-url", "a", "--run-url", "r"]
+    monkeypatch.setattr("sys.argv", [*command, "--github-output", str(output)])
+    api = Mock(side_effect=[[[]], issue()])
+    monkeypatch.setattr(watch, "github", api)
+    watch.main()
+    assert output.read_text() == "new_data_issue=534\n"
+    body = api.call_args.kwargs["payload"]["body"]
+    monkeypatch.setattr(watch, "github", Mock(side_effect=[[[issue(body=body)]], issue(body=body)]))
+    watch.main()
+    assert output.read_text() == "new_data_issue=534\n"

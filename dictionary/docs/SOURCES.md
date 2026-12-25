@@ -69,6 +69,11 @@ current-at-release values when cutting a dictionary refresh.
   would lose counts. Automation preserves that failure instead of dropping data.
   A manual **Kautian watch** run regenerates the full report if an artifact
   expires; its artifacts remain available even when the issue is unchanged.
+  New data is also posted to Discord #kautian: the correction summary, with the
+  full Markdown diff attached. The post is a separate job using the webhook in
+  secret `DISCORD_KAUTIAN_WEBHOOK` (environment `kautian-app`). A comparison
+  already in the open issue is not posted again; to re-post one, run **Kautian watch** by hand with
+  `discord_issue` set to the issue number while the artifact exists.
   To inspect locally without publishing:
   `python3 tools/kautian_watch.py compare dictionary/sources/official/kautian/data/raw/kautian.ods /path/to/upstream.ods --baseline-commit "$(git rev-parse HEAD)" --output /tmp/kautian-diff`.
 

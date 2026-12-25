@@ -7,12 +7,18 @@ name: Kautian watch
 # maintainer merges the PR, which closes the issue. GITHUB_TOKEN may not create
 # PRs here (workflow permissions keep can_approve_pull_request_reviews off), so
 # the PR is opened with the App's token, which also lets PR checks run.
+# New data is also posted to Discord #kautian (environment secret
+# DISCORD_KAUTIAN_WEBHOOK).
 # Refresh steps: dictionary/docs/SOURCES.md § kautian.
 on:
   schedule:
     # 08:00 Taiwan time, before kautian-mirror's 09:00 downstream check.
     - cron: '0 0 * * *'
   workflow_dispatch:
+    inputs:
+      discord_issue:
+        description: "Only re-post this update issue's report to Discord #kautian (issue number)"
+        required: false
 
 permissions:
   contents: read
@@ -29,7 +35,7 @@ env:
 jobs:
   check:
     name: compare upstream export, push refresh branch
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && !inputs.discord_issue
     runs-on: ubuntu-24.04
     # Holds KAUTIAN_APP_PRIVATE_KEY; deploys from main only.
     environment: kautian-app
@@ -40,6 +46,7 @@ jobs:
       pull-requests: read
     outputs:
       head: ${{ steps.refresh.outputs.head }}
+      new_data_issue: ${{ steps.issue.outputs.new_data_issue }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -80,6 +87,7 @@ jobs:
 
       # No-change runs preserve the latest diff in the issue history.
       - name: Create or update issue
+        id: issue
         env:
           GH_TOKEN: ${{ github.token }}
           ARTIFACT_URL: ${{ steps.report.outputs.artifact-url }}
@@ -88,7 +96,8 @@ jobs:
           python tools/kautian_watch.py publish --repo "$GITHUB_REPOSITORY" \
             --report "$RUNNER_TEMP/report" --artifact-url "$ARTIFACT_URL" \
             --last-modified "${last_modified:-unknown}" \
-            --run-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+            --run-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" \
+            --github-output "$GITHUB_OUTPUT"
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         if: steps.compare.outputs.changed == 'true'
@@ -230,6 +239,62 @@ jobs:
           if [ -n "$BRANCH" ]; then
             open_pr "$BRANCH" "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
           fi
+
+  # Its own job: a refused post neither blocks the data PR nor is held back by a
+  # failed rebuild. When only this job failed, "Re-run failed jobs" retries the
+  # post; otherwise dispatch with `discord_issue`.
+  discord:
+    name: "post new data to Discord #kautian"
+    needs: check
+    if: >-
+      !cancelled() && github.ref == 'refs/heads/main' &&
+      (needs.check.outputs.new_data_issue != '' || inputs.discord_issue != '')
+    runs-on: ubuntu-24.04
+    # Holds DISCORD_KAUTIAN_WEBHOOK.
+    environment: kautian-app
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+      issues: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # The issue names the run that holds its report (kept 90 days).
+      - name: Render the post
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE: ${{ inputs.discord_issue || needs.check.outputs.new_data_issue }}
+        run: |
+          set -euo pipefail
+          if ! [[ "$ISSUE" =~ ^[0-9]+$ ]]; then
+            echo "::error::discord_issue must be an issue number"
+            exit 1
+          fi
+          body=$(gh api "repos/$GITHUB_REPOSITORY/issues/$ISSUE" \
+            --jq 'select(.user.login == "github-actions[bot]") | .body')
+          if ! [[ "$body" =~ /actions/runs/([0-9]+)/artifacts/ ]]; then
+            echo "::error::issue #$ISSUE is not a Kautian watch issue"
+            exit 1
+          fi
+          gh run download "${BASH_REMATCH[1]}" --repo "$GITHUB_REPOSITORY" \
+            --name kautian-diff --dir "$RUNNER_TEMP/report"
+          python3 tools/kautian_watch.py discord "$RUNNER_TEMP/report/diff.md" \
+            --repo "$GITHUB_REPOSITORY" --issue "$ISSUE" > "$RUNNER_TEMP/payload.json"
+
+      - name: Post to Discord
+        env:
+          WEBHOOK: ${{ secrets.DISCORD_KAUTIAN_WEBHOOK }}
+        run: |
+          if [ -z "$WEBHOOK" ]; then
+            echo "::warning::DISCORD_KAUTIAN_WEBHOOK not set; skipping"
+            exit 0
+          fi
+          curl -q -sSf --retry 3 -o /dev/null \
+            --form "payload_json=<$RUNNER_TEMP/payload.json;type=application/json" \
+            --form "files[0]=@$RUNNER_TEMP/report/diff.md;type=text/markdown" "$WEBHOOK"
 
   python:
     name: validate refresh branch (python)
