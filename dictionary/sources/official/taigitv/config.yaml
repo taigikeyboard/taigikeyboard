@@ -30,4 +30,4 @@ stage_options:
     mode: mark
     variants_csv: ../../../supplementary/variants/data/variants.csv
 
-source_url: https://tw.news.yahoo.com/
+source_url: https://www.taigitv.org.tw/taigi-words

@@ -762,7 +762,8 @@ def discord_lines(report: str) -> list[str]:
     return lines[1:] if lines and not lines[0] else lines
 
 
-def discord_payload(report: str, repo: str, number: int) -> dict[str, object]:
+def embed_payload(title: str, lines: list[str], repo: str, number: int) -> dict[str, object]:
+    """One embed of list lines, cut to Discord's limit, ending in the issue link."""
     url = f"https://github.com/{repo}/issues/{number}"
     footer = f"\n\n[Issue #{number}]({url})"
     omitted = "\n…賰的請看 issue。"
@@ -771,7 +772,6 @@ def discord_payload(report: str, repo: str, number: int) -> dict[str, object]:
         # UTF-16 units, the larger count for Hanji outside the BMP.
         return len(text.encode("utf-16-le")) // 2
 
-    lines = discord_lines(report)
     if length("\n".join(lines) + footer) > DISCORD_DESCRIPTION_CHARS:
         remaining = DISCORD_DESCRIPTION_CHARS - length(omitted + footer)
         shown: list[str] = []
@@ -789,13 +789,17 @@ def discord_payload(report: str, repo: str, number: int) -> dict[str, object]:
         "allowed_mentions": {"parse": []},
         "embeds": [
             {
-                "title": ANNOUNCEMENT,
+                "title": title,
                 "url": url,
                 "description": "\n".join(lines) + footer,
                 "color": 3447003,
             }
         ],
     }
+
+
+def discord_payload(report: str, repo: str, number: int) -> dict[str, object]:
+    return embed_payload(ANNOUNCEMENT, discord_lines(report), repo, number)
 
 
 def main() -> None:

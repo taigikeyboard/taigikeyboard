@@ -35,6 +35,8 @@ on:
       - 'e2e/**'
       - 'dictionary/sources/official/kautian/config.yaml'
       - '.github/workflows/kautian-watch.yml'
+      - 'dictionary/sources/official/taigitv/data/raw/**'
+      - '.github/workflows/taigitv-watch.yml'
       - '.github/workflows/python.yml'
   push:
     branches: [main]
@@ -59,6 +61,8 @@ on:
       - 'e2e/**'
       - 'dictionary/sources/official/kautian/config.yaml'
       - '.github/workflows/kautian-watch.yml'
+      - 'dictionary/sources/official/taigitv/data/raw/**'
+      - '.github/workflows/taigitv-watch.yml'
       - '.github/workflows/python.yml'
 
 permissions:
@@ -124,6 +128,9 @@ jobs:
 
       - name: Kautian watch tests
         run: python -m pytest tools/kautian_watch_test.py -q
+
+      - name: Taigitv watch tests
+        run: python -m pytest tools/taigitv_watch_test.py -q
 
       - name: e2e analyzer tests (also validate e2e/scenarios)
         working-directory: e2e/analyzer

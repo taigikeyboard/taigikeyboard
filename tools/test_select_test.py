@@ -391,12 +391,18 @@ class PlatformSelectionTests(SelectorTestCase):
                 self.assertEqual(set(selection.commands), {"ios", "android"})
                 self.assertEqual(selection.unmapped, [])
 
-    def test_kautian_watch_selects_pytest_suite(self) -> None:
-        selection = self.select("tools/kautian_watch.py", "tools/kautian_watch_test.py")
-        self.assertEqual(
-            selection.commands["python"],
-            [Command("python3 -m pytest tools/kautian_watch_test.py -q")],
-        )
+    def test_dictionary_watches_select_their_pytest_suites(self) -> None:
+        kautian = Command("python3 -m pytest tools/kautian_watch_test.py -q")
+        taigitv = Command("python3 -m pytest tools/taigitv_watch_test.py -q")
+        for path, expected in (
+            # taigitv_watch.py imports kautian_watch.py.
+            ("tools/kautian_watch.py", [kautian, taigitv]),
+            ("tools/kautian_watch_test.py", [kautian]),
+            ("tools/taigitv_watch.py", [taigitv]),
+            ("tools/taigitv_watch_test.py", [taigitv]),
+        ):
+            with self.subTest(path=path):
+                self.assertCountEqual(self.select(path).commands["python"], expected)
 
     def test_e2e_analyzer_runs_its_tests_in_place(self) -> None:
         selection = self.select("e2e/analyzer/analyze.py")

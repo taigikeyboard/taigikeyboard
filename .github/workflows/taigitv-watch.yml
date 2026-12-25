@@ -1,0 +1,107 @@
+name: Taigitv watch
+
+# Weekly check whether PTS Taigi changed its new-word list
+# (https://www.taigitv.org.tw/taigi-words). The site offers no feed, download or
+# update date, so every list page is read (about 6 min) and compared by word ID
+# with the committed capture. Changes go to an issue and to Discord #kautian;
+# the dictionary is refreshed by hand: dictionary/docs/SOURCES.md § taigitv.
+on:
+  schedule:
+    # Monday 09:00 Taiwan time.
+    - cron: '0 1 * * 1'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: taigitv-watch
+  cancel-in-progress: false
+
+jobs:
+  check:
+    name: compare the word list
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      issues: write
+    outputs:
+      new_data_issue: ${{ steps.issue.outputs.new_data_issue }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.13'
+
+      # Fails on an incomplete read, so a site problem is never reported as removed words.
+      - name: Read the site and compare
+        run: |
+          python tools/taigitv_watch.py check \
+            dictionary/sources/official/taigitv/data/raw/scrape-*.json \
+            --output "$RUNNER_TEMP/report"
+
+      - name: Upload the report and the new capture
+        id: report
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: taigitv-diff
+          path: ${{ runner.temp }}/report/
+          if-no-files-found: error
+          retention-days: 90
+          # A re-run of this job uploads again.
+          overwrite: true
+
+      - name: Create or update issue
+        id: issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARTIFACT_URL: ${{ steps.report.outputs.artifact-url }}
+        run: |
+          python tools/taigitv_watch.py publish "$RUNNER_TEMP/report/report.json" \
+            --repo "$GITHUB_REPOSITORY" --artifact-url "$ARTIFACT_URL" \
+            --run-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" \
+            --github-output "$GITHUB_OUTPUT"
+
+  # Its own job, so "Re-run failed jobs" retries a refused post without reading
+  # the site again.
+  discord:
+    name: "post the changes to Discord #kautian"
+    needs: check
+    if: needs.check.outputs.new_data_issue != ''
+    runs-on: ubuntu-24.04
+    # Holds DISCORD_KAUTIAN_WEBHOOK; deploys from main only.
+    environment: kautian-app
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Render the post
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE: ${{ needs.check.outputs.new_data_issue }}
+        run: |
+          gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" \
+            --name taigitv-diff --dir "$RUNNER_TEMP/report"
+          python3 tools/taigitv_watch.py discord "$RUNNER_TEMP/report/report.json" \
+            --repo "$GITHUB_REPOSITORY" --issue "$ISSUE" > "$RUNNER_TEMP/payload.json"
+
+      - name: Post to Discord
+        env:
+          WEBHOOK: ${{ secrets.DISCORD_KAUTIAN_WEBHOOK }}
+        run: |
+          if [ -z "$WEBHOOK" ]; then
+            echo "::warning::DISCORD_KAUTIAN_WEBHOOK not set; skipping"
+            exit 0
+          fi
+          # Without wait=true Discord reports no error for a message it did not save.
+          curl -q -sSf --retry 3 -o /dev/null -H 'Content-Type: application/json' \
+            --data-binary "@$RUNNER_TEMP/payload.json" "$WEBHOOK?wait=true"

@@ -80,11 +80,24 @@ current-at-release values when cutting a dictionary refresh.
 
 ### taigitv — 公視台語新詞辭庫
 - **Publisher**: 公共電視文化事業基金會 / 公視台語台 (PTS Taigi)
-- **Origin URL**: TBD
+- **Origin URL**: <https://www.taigitv.org.tw/taigi-words>
 - **Format**: JSON (scraped; filename encodes capture timestamp)
 - **Captured**: `data/raw/scrape-20260319T144906Z.json` → 2026-03-19 14:49 UTC
 - **Licence**: **CC BY 4.0** — verified 2026-09-05 against the publisher (公視台語台 台語新詞辭庫, <https://www.taigitv.org.tw/taigi-words>).
 - **Notes**: Supplement dictionary for neologisms; ~2.1k rows.
+- **Update watch**: `.github/workflows/taigitv-watch.yml` reads the whole list
+  every Monday at 09:00 Taiwan time (`tools/taigitv_watch.py`), because the site
+  has no feed, download or update date. Words are compared by site ID; added,
+  removed and changed words go to one open issue and to Discord #kautian (the
+  webhook of the kautian watch), and the same changes are not reported again
+  while that issue is open. Tag changes are only counted. An incomplete read, or
+  a change to over half the words, fails the run instead of being reported.
+  Each report compares with the committed capture, so it repeats earlier changes
+  until the next refresh, and it replaces the issue body: write notes as comments.
+  Nothing is refreshed automatically. To refresh: download the `taigitv-diff`
+  artifact of the latest run (kept 90 days), replace the file in `data/raw/` with
+  its `scrape-*.json`, update `input_path` in `config.yaml` and **Captured**
+  above, run `make dict`, and close the issue with the PR.
 
 ### itaigi — iTaigi 華台對照典
 - **Publisher**: ChhoeTaigi 找台語 project
