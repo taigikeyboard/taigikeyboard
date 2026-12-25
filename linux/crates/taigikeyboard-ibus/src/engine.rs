@@ -101,6 +101,14 @@ impl Engine {
                     mini_keyboard::press(&engine.runtime, engine.token, &mut engine.state, press)
                 });
                 self.replay(emitter, emits).await;
+                // Best-effort refresh for GNOME Shell / non-GTK hosts: GTK's
+                // `ibusimcontext.c` disconnects `require-surrounding-text`
+                // after first use, so this cannot help the press that just ran.
+                if self.state.can_delete_surrounding {
+                    if let Err(error) = Self::require_surrounding_text(emitter).await {
+                        log::error!("engine.require_surrounding_text_failed error={error}");
+                    }
+                }
             }
             popup::Event::Placed { x, y, scale } => {
                 self.guarded("popup.placed", (), |engine| {
@@ -198,6 +206,13 @@ impl Engine {
     async fn end_session(&mut self, what: &str, emitter: &SignalEmitter<'_>) {
         let emits = self.guarded(what, Vec::new(), |engine| {
             session::end_session(&engine.runtime, engine.token, &mut engine.state)
+        });
+        self.replay(emitter, emits).await;
+    }
+
+    async fn reset_session(&mut self, what: &str, emitter: &SignalEmitter<'_>) {
+        let emits = self.guarded(what, Vec::new(), |engine| {
+            session::reset_session(&engine.runtime, engine.token, &mut engine.state)
         });
         self.replay(emitter, emits).await;
     }
@@ -503,7 +518,7 @@ impl Engine {
     }
 
     async fn reset(&mut self, #[zbus(signal_emitter)] emitter: SignalEmitter<'_>) {
-        self.end_session("Reset", &emitter).await;
+        self.reset_session("Reset", &emitter).await;
         self.begin_session("Reset", &emitter).await;
     }
 
@@ -544,10 +559,14 @@ impl Engine {
         if text.is_none() {
             log::warn!("engine.surrounding_text_unreadable token={:?}", self.token);
         }
-        session::set_surrounding_text(
-            &mut self.state,
-            text.map(|text| (text, cursor_pos as usize, anchor_pos as usize)),
-        );
+        self.guarded("set_surrounding_text", (), |engine| {
+            session::set_surrounding_text(
+                &engine.runtime,
+                engine.token,
+                &mut engine.state,
+                text.map(|text| (text, cursor_pos as usize, anchor_pos as usize)),
+            );
+        });
     }
 
     async fn panel_extension_received(&self, _event: Value<'_>) {}

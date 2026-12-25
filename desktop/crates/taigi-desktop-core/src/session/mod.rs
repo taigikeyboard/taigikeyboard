@@ -20,8 +20,8 @@ pub(crate) use executor::{KeySurface, Recorder};
 pub use global::{mode_label, perform_global};
 pub use key::{
     begin_session, click_from_panel, commit_composition, disarm_auto_space, end_session,
-    is_composing, navigate_from_panel, process_key, refresh_composition, toggle_language_mode,
-    tps_keyboard_press, tps_shift_tap,
+    is_composing, navigate_from_panel, process_key, refresh_composition, reset_session,
+    toggle_language_mode, tps_keyboard_press, tps_shift_tap,
 };
 pub use list_selection::{ListLayout, ListSelection};
 pub use selection::LookupSelection;

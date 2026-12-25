@@ -51,7 +51,8 @@ impl TextBeforeCaret {
         }
     }
 
-    /// A write of ours moved the text: the report waits for the client's next.
+    /// The cached report can no longer be trusted (after a write, disarm, or
+    /// key that may mutate text or caret): wait for the client's next report.
     pub(crate) fn outdate(&mut self) {
         if let Self::Reported(before) = self {
             *before = None;
@@ -129,7 +130,8 @@ impl SurroundingCursor {
         Self::Available { before, after }
     }
 
-    /// A write of ours moved the text: the report waits for the client's next.
+    /// The cached report can no longer be trusted (after a write, disarm, or
+    /// key that may mutate text or caret): wait for the client's next report.
     pub(crate) fn outdate(&mut self) {
         if !matches!(self, Self::Unavailable) {
             *self = Self::Unavailable;
