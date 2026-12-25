@@ -25,7 +25,13 @@ class CustomLayoutService {
         config.rowHeight *= (0.87 * appearance.keyHeightScale)
         config.buttonCornerRadius = appearance.keyCornerRadius
         let gapFraction = Self.isSplittable(context.keyboardType) ? splitGapFraction : nil
-        let converter = LayoutConverter(context: context, config: config, splitGapFraction: gapFraction)
+        let isEnglishAlphabetic = context.keyboardType == .alphabetic && SharedSettings.shared.inputMode == .english
+        let converter = LayoutConverter(
+            context: context,
+            config: config,
+            splitGapFraction: gapFraction,
+            usesWideReturnKey: isEnglishAlphabetic,
+        )
         let keyDefs = selectLayout(for: context)
 
         layoutLogger.debug("[LAYOUT] keyboardType=\(String(describing: context.keyboardType)) rows=\(keyDefs.count) splitGap=\(gapFraction.map { "\($0)" } ?? "none")")

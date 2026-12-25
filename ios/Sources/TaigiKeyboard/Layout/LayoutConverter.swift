@@ -10,6 +10,10 @@ struct LayoutConverter {
     /// part of the layout and stays full width.
     var splitGapFraction: CGFloat?
 
+    /// Whole-row English alphabetic layout uses the built-in iOS Return width (`0.25` portrait /
+    /// `0.195` landscape); Taigi and symbol pages keep the compact width (`0.15` / `0.095`).
+    var usesWideReturnKey = false
+
     /// Entry point: converts [[KeyDef]] to KeyboardLayout. The 文/A key is
     /// dropped where it could flip nothing — Romanization Only (always half-width) and TPS
     /// (always full-width); `.space` is `.available`, so it takes the freed width.
@@ -143,10 +147,7 @@ struct LayoutConverter {
             return .available
 
         case .return:
-            return .percentage(
-                isPortrait ? LayoutConstants.ReturnButton.portrait
-                    : LayoutConstants.ReturnButton.landscape,
-            )
+            return .percentage(Self.returnButtonWidth(isPortrait: isPortrait, usesWideReturnKey: usesWideReturnKey))
 
         case .numeric, .symbolic, .alphabetic, .globe, .emoji:
             return .percentage(
@@ -160,6 +161,16 @@ struct LayoutConverter {
         case .char:
             return nil // Use default input width
         }
+    }
+
+    /// Return key width fraction on a whole row.
+    static func returnButtonWidth(isPortrait: Bool, usesWideReturnKey: Bool) -> CGFloat {
+        if usesWideReturnKey {
+            return isPortrait ? LayoutConstants.ReturnButton.englishPortrait
+                : LayoutConstants.ReturnButton.englishLandscape
+        }
+        return isPortrait ? LayoutConstants.ReturnButton.portrait
+            : LayoutConstants.ReturnButton.landscape
     }
 
     /// The 文 key's width in letter keys under `layoutType`.
