@@ -169,8 +169,8 @@ pub(super) fn tone(s: &Stroke, out: &mut Output, x: i32, y: i32, held: bool) {
 
 // The left landing opens the configured ring. Space-prefixed text must not
 // enter the phonetic preedit, where a space can select an unrelated candidate.
-pub(super) fn ring(s: &Stroke, out: &mut Output, base: &str, x: i32, y: i32) -> String {
-    let stop = checked(base);
+// The pick is returned behind `base`; `stop` says whether the syllable before the wheel is checked.
+pub(super) fn ring(s: &Stroke, out: &mut Output, base: &str, stop: bool, x: i32, y: i32) -> String {
     let row = if s.tone_ring {
         let mut r = tones(s, stop, false);
         r[0] = if stop { "4" } else { "1" };

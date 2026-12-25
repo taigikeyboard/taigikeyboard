@@ -68,8 +68,12 @@ fn quick(s: &Stroke, layer: usize) -> Row<'_> {
         s.shortcuts.get(n).map_or(QUICK[n], String::as_str)
     })
 }
+/// `raw` without the tone of its last syllable.
+fn untoned(raw: &str) -> &str {
+    raw.trim_end_matches(|c: char| c.is_ascii_digit() || crate::tps::is_tps_tone_mark(c))
+}
 fn checked(raw: &str) -> bool {
-    let r = raw.trim_end_matches(|c: char| c.is_ascii_digit() || crate::tps::is_tps_tone_mark(c));
+    let r = untoned(raw);
     r.ends_with(['p', 't', 'k', 'h', 'ㆴ', 'ㆵ', 'ㆶ', 'ㆷ', 'ㆻ'])
         && !["ph", "th", "kh", "ch", "sh"]
             .iter()
@@ -585,6 +589,7 @@ fn trace(s: &Stroke, out: &mut Output) -> String {
                 s,
                 out,
                 &candidate,
+                checked(&candidate),
                 release[0].clamp(-800, 800) - cx,
                 release[1].clamp(-800, 800) - cy,
             );
@@ -802,7 +807,8 @@ fn trace(s: &Stroke, out: &mut Output) -> String {
         }
     }
     if corner.is_some() || candidate.ends_with("-á") {
-        return layers::ring(s, out, candidate.trim_end_matches("-á"), 0, 0);
+        let base = candidate.trim_end_matches("-á");
+        return layers::ring(s, out, base, checked(base), 0, 0);
     }
     if let Some((rested, _, _)) = paused {
         // The other flicks still work from the center, so the wheel goes on showing them.
@@ -956,9 +962,15 @@ fn quick_turn(s: &Stroke, out: &mut Output, previous: Option<&str>) -> bool {
             s,
             out,
             "",
+            checked(&token),
             if left { x + 100 } else { 0 },
             if left { y } else { 0 },
         );
+        // A tone from the wheel takes the place of the shortcut's own.
+        if s.tone_ring && matches!(suffix.as_bytes(), [b'1'..=b'9']) {
+            token.truncate(untoned(&token).len());
+            shown.clone_from(&token);
+        }
         token.push_str(&encode(s, &suffix.replace("-á", "-a2")));
         if s.tone_ring && s.mode == "tps" {
             shown.push_str(&layers::toned(s, &suffix));
@@ -1086,7 +1098,7 @@ fn decode(s: &Stroke) -> Output {
             .iter()
             .any(|p| p[0] <= -20 && p[1].unsigned_abs() < p[0].unsigned_abs())
     {
-        t = layers::ring(s, &mut out, "", (x + 100).min(0), y);
+        t = layers::ring(s, &mut out, "", true, (x + 100).min(0), y);
     } else if tails(s, &s.previous).is_some() {
         t = trace(s, &mut out);
         out.replace = true;
@@ -1227,7 +1239,12 @@ fn decode(s: &Stroke) -> Output {
     }
     if !is_function(&out.action) {
         out.preview = if s.tone_ring && s.mode == "tps" && !matches!(s.key, 16..=18) {
-            layers::toned(s, &t)
+            if matches!(t.as_bytes(), [b'1'..=b'9']) {
+                // A pick after a tapped h has no letter to carry its mark: as the wheel shows it.
+                layers::label(s, &t)
+            } else {
+                layers::toned(s, &t)
+            }
         } else {
             legend(s, s.key, &t)
         };
@@ -1809,6 +1826,85 @@ mod tests {
         assert_eq!(second_tap.literal, "-tâi");
     }
 
+    #[test]
+    fn the_tone_wheel_replaces_a_shortcuts_tone() {
+        // `QUICK`: lâi to the right, tio̍h above. The wheel opens to the left of the landing.
+        let (lai, tioh) = ([100, 0, 60], [0, -100, 60]);
+        for (mode, start, turn, typed) in [
+            ("tl", lai, [0, 0], "lai1"),
+            ("tl", lai, [0, 100], "lai6"),
+            ("tl", tioh, [-100, -100], "tioh4"),
+            ("tl", tioh, [-100, 0], "tioh8"),
+            ("poj", lai, [0, 100], "lai6"),
+            ("tps", lai, [0, 0], "ㄌㄞ"),
+            ("tps", lai, [0, 100], "ㄌㄞˇ"),
+            ("tps", tioh, [-100, -100], "ㄉㄧㄛㆷ"),
+            ("tps", tioh, [-100, 0], "ㄉㄧㄛㆷ˙"),
+        ] {
+            let mut s = Stroke {
+                key: 17,
+                mode: mode.into(),
+                tone_ring: true,
+                path: vec![0, 0, 0],
+                ..Default::default()
+            };
+            s.path.extend(start);
+            // The landing on the wheel, then the slot below it or the wheel's center.
+            s.path
+                .extend([start[0] - 100, start[1], 150, turn[0], turn[1], 240]);
+            assert_eq!(resolve(&s).tokens, [typed], "{mode}");
+            let shown = match (mode, typed) {
+                ("tps", "ㄉㄧㄛㆷ˙") => "ㄉㄧㄛㆷ\u{307}",
+                _ => typed,
+            };
+            assert_eq!(resolve(&s).preview, shown);
+        }
+        // A second touch at the landing takes the word back; a word without a tone digit gains one.
+        for (previous, turn, typed) in [
+            ("@q:lâi", [-100, 0], "lai1"),
+            ("@q:beh", [-100, 100], "beh8"),
+        ] {
+            let out = resolve(&Stroke {
+                key: 17,
+                previous: previous.into(),
+                tone_ring: true,
+                path: vec![0, 0, 0, -100, 0, 90, turn[0], turn[1], 180],
+                ..Default::default()
+            });
+            assert_eq!((out.tokens, out.replace), (vec![typed.to_owned()], true));
+        }
+        // The neutral tone follows the word as it is.
+        let neutral = resolve(&Stroke {
+            key: 17,
+            tone_ring: true,
+            path: vec![0, 0, 0, 100, 0, 60, 0, 0, 150, 100, 0, 240],
+            ..Default::default()
+        });
+        assert_eq!(neutral.tokens, ["lai5--"]);
+    }
+    #[test]
+    fn the_tone_wheel_after_a_tapped_h_holds_the_checked_tones() {
+        for (path, typed) in [
+            (vec![0, 0, 0, -100, 0, 90], "4"),
+            (vec![0, 0, 0, -100, 0, 90, -100, 100, 180], "8"),
+        ] {
+            let s = Stroke {
+                key: 7,
+                raw: "tah".into(),
+                previous: "@h".into(),
+                tone_ring: true,
+                path,
+                ..Default::default()
+            };
+            assert_eq!(resolve(&s).tokens, [typed]);
+            let tps = resolve(&Stroke {
+                mode: "tps".into(),
+                raw: "ㄉㄚㆷ".into(),
+                ..s
+            });
+            assert_eq!(tps.preview, if typed == "8" { "◌\u{307}" } else { typed });
+        }
+    }
     #[test]
     fn a_blank_tone_direction_types_nothing() {
         for (mode, raw, eighth) in [
