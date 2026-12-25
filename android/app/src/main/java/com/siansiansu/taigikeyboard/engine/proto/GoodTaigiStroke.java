@@ -8,7 +8,7 @@ package com.siansiansu.taigikeyboard.engine.proto;
 /**
  * <pre>
  * Stateless mobile UI protocol. Coordinates are hundredths of a key pitch,
- * relative to the first touch. Never send host text or screen coordinates.
+ * relative to the first touch. Never send screen coordinates, or host text other than `committed`.
  * </pre>
  *
  * Protobuf type {@code taigi.engine.GoodTaigiStroke}
@@ -28,6 +28,7 @@ public  final class GoodTaigiStroke extends
     marks_ = emptyProtobufList();
     tones_ = emptyProtobufList();
     ring_ = emptyProtobufList();
+    committed_ = "";
   }
   public static final int MODE_FIELD_NUMBER = 1;
   private java.lang.String mode_;
@@ -1213,6 +1214,78 @@ public  final class GoodTaigiStroke extends
     forceLowercaseNasalMarker_ = false;
   }
 
+  public static final int COMMITTED_FIELD_NUMBER = 24;
+  private java.lang.String committed_;
+  /**
+   * <pre>
+   * The text before the caret, for ↻ to repeat the letters at its end. Sent only on the release of
+   * the tone or shortcut key, and only while nothing is composed.
+   * </pre>
+   *
+   * <code>string committed = 24;</code>
+   * @return The committed.
+   */
+  @java.lang.Override
+  public java.lang.String getCommitted() {
+    return committed_;
+  }
+  /**
+   * <pre>
+   * The text before the caret, for ↻ to repeat the letters at its end. Sent only on the release of
+   * the tone or shortcut key, and only while nothing is composed.
+   * </pre>
+   *
+   * <code>string committed = 24;</code>
+   * @return The bytes for committed.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getCommittedBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(committed_);
+  }
+  /**
+   * <pre>
+   * The text before the caret, for ↻ to repeat the letters at its end. Sent only on the release of
+   * the tone or shortcut key, and only while nothing is composed.
+   * </pre>
+   *
+   * <code>string committed = 24;</code>
+   * @param value The committed to set.
+   */
+  private void setCommitted(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    committed_ = value;
+  }
+  /**
+   * <pre>
+   * The text before the caret, for ↻ to repeat the letters at its end. Sent only on the release of
+   * the tone or shortcut key, and only while nothing is composed.
+   * </pre>
+   *
+   * <code>string committed = 24;</code>
+   */
+  private void clearCommitted() {
+
+    committed_ = getDefaultInstance().getCommitted();
+  }
+  /**
+   * <pre>
+   * The text before the caret, for ↻ to repeat the letters at its end. Sent only on the release of
+   * the tone or shortcut key, and only while nothing is composed.
+   * </pre>
+   *
+   * <code>string committed = 24;</code>
+   * @param value The bytes for committed to set.
+   */
+  private void setCommittedBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    committed_ = value.toStringUtf8();
+
+  }
+
   public static com.siansiansu.taigikeyboard.engine.proto.GoodTaigiStroke parseFrom(
       java.nio.ByteBuffer data)
       throws com.google.protobuf.InvalidProtocolBufferException {
@@ -1299,7 +1372,7 @@ public  final class GoodTaigiStroke extends
   /**
    * <pre>
    * Stateless mobile UI protocol. Coordinates are hundredths of a key pitch,
-   * relative to the first touch. Never send host text or screen coordinates.
+   * relative to the first touch. Never send screen coordinates, or host text other than `committed`.
    * </pre>
    *
    * Protobuf type {@code taigi.engine.GoodTaigiStroke}
@@ -2533,6 +2606,80 @@ public  final class GoodTaigiStroke extends
       return this;
     }
 
+    /**
+     * <pre>
+     * The text before the caret, for ↻ to repeat the letters at its end. Sent only on the release of
+     * the tone or shortcut key, and only while nothing is composed.
+     * </pre>
+     *
+     * <code>string committed = 24;</code>
+     * @return The committed.
+     */
+    @java.lang.Override
+    public java.lang.String getCommitted() {
+      return instance.getCommitted();
+    }
+    /**
+     * <pre>
+     * The text before the caret, for ↻ to repeat the letters at its end. Sent only on the release of
+     * the tone or shortcut key, and only while nothing is composed.
+     * </pre>
+     *
+     * <code>string committed = 24;</code>
+     * @return The bytes for committed.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getCommittedBytes() {
+      return instance.getCommittedBytes();
+    }
+    /**
+     * <pre>
+     * The text before the caret, for ↻ to repeat the letters at its end. Sent only on the release of
+     * the tone or shortcut key, and only while nothing is composed.
+     * </pre>
+     *
+     * <code>string committed = 24;</code>
+     * @param value The committed to set.
+     * @return This builder for chaining.
+     */
+    public Builder setCommitted(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setCommitted(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The text before the caret, for ↻ to repeat the letters at its end. Sent only on the release of
+     * the tone or shortcut key, and only while nothing is composed.
+     * </pre>
+     *
+     * <code>string committed = 24;</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearCommitted() {
+      copyOnWrite();
+      instance.clearCommitted();
+      return this;
+    }
+    /**
+     * <pre>
+     * The text before the caret, for ↻ to repeat the letters at its end. Sent only on the release of
+     * the tone or shortcut key, and only while nothing is composed.
+     * </pre>
+     *
+     * <code>string committed = 24;</code>
+     * @param value The bytes for committed to set.
+     * @return This builder for chaining.
+     */
+    public Builder setCommittedBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setCommittedBytes(value);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:taigi.engine.GoodTaigiStroke)
   }
   @java.lang.Override
@@ -2572,12 +2719,13 @@ public  final class GoodTaigiStroke extends
             "page_",
             "letterCase_",
             "forceLowercaseNasalMarker_",
+            "committed_",
           };
           java.lang.String info =
-              "\u0000\u0017\u0000\u0000\u0001\u0017\u0017\u0000\u0005\u0000\u0001\u0208\u0002\u0004" +
+              "\u0000\u0018\u0000\u0000\u0001\u0018\u0018\u0000\u0005\u0000\u0001\u0208\u0002\u0004" +
               "\u0003/\u0004\u0208\u0005\u0208\u0006\u0007\u0007\u0007\b\u0007\t\u0007\n\u021a\u000b" +
               "\u0007\f\u0007\r\u0007\u000e\u0007\u000f\u021a\u0010\u0007\u0011\u0007\u0012\u0007" +
-              "\u0013\u021a\u0014\u021a\u0015\f\u0016\f\u0017\u0007";
+              "\u0013\u021a\u0014\u021a\u0015\f\u0016\f\u0017\u0007\u0018\u0208";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

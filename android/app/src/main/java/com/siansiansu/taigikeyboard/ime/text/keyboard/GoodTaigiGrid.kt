@@ -678,6 +678,9 @@ private class GridSession(
 
     private var endpoint = ""
     private var repeatRaw = ""
+
+    /** The text before the caret when a key that can hold ↻ was last released with nothing composed. */
+    private var committed = ""
     private var landing = -1
     private var last = 0L
     private var startX = 0f
@@ -756,6 +759,16 @@ private class GridSession(
         val s = stroke ?: return
         s.addPath(((x - startX) * 100 / w).toInt()).addPath(((y - startY) * 100 / h).toInt()).addPath(touch.elapsed.toInt())
         val input = if (s.previous == "@quick") s.clone().setRaw(history.lastOrNull()?.first.orEmpty()) else s
+        if (phase == Phase.ENDED && (s.key == TONE_KEY || s.key == SHORTCUT_KEY)) {
+            // The second of two taps still means the text before the first, which may be composed by now.
+            if (raw.isEmpty()) {
+                committed = service.currentInputConnection
+                    ?.getTextBeforeCursor(COMMITTED_LOOKBEHIND, 0)
+                    ?.toString()
+                    .orEmpty()
+            }
+            if (input.raw.isEmpty()) input.setCommitted(committed)
+        }
         val result = RustEngineBridge.goodTaigi(input.build())
         if (result == null) {
             resetContact()

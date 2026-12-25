@@ -55,8 +55,12 @@ internal const val SCRIPT_KEY = 9
 internal const val SHIFT_KEY = 10
 internal const val SPACE_KEY = 14
 internal const val EMOJI_KEY = 15
+internal const val TONE_KEY = 16
 internal const val SHORTCUT_KEY = 17
 internal const val RETURN_KEY = 19
+
+/** How much text before the caret ↻ reads for the letters it repeats. */
+internal const val COMMITTED_LOOKBEHIND = 32
 
 /**
  * Whether a quick touch of [key], where the last stroke landed, goes on with that stroke ([endpoint], the

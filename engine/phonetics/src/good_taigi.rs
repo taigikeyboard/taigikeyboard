@@ -1,5 +1,6 @@
 //! GoodTaigi flicks. Slot zero is a tap, then clockwise from east.
-//! Relative coordinates keep device pixels and host document text out of the decoder.
+//! Relative coordinates keep device pixels out of the decoder. Host document text stays out too, but
+//! for the end of it that ↻ repeats (`repeat_committed`).
 mod layers;
 mod pages;
 use crate::case_transform::{apply_nasal_marker_case, raise_case, LetterCase, NASAL_UPPER};
@@ -337,6 +338,21 @@ fn repeat_last(s: &Stroke) -> String {
     }
     LAST.find(&s.raw)
         .map_or_else(String::new, |m| format!("-{}", m.as_str()))
+}
+
+/// The romanization that ends right at the caret, with the hyphen that joins its repetition; empty
+/// after Hanji, Bopomofo, a space or a mark. The host commits it as it is.
+fn repeat_committed(s: &Stroke) -> String {
+    let is_romanization = |c: char| {
+        matches!(c, 'a'..='z' | 'A'..='Z' | 'ⁿ' | '\u{300}'..='\u{36F}')
+            || c == NASAL_UPPER
+            || c.is_alphabetic() && matches!(c, '\u{C0}'..='\u{24F}' | '\u{1E00}'..='\u{1EFF}')
+    };
+    let head = s.committed.trim_end_matches(is_romanization);
+    match &s.committed[head.len()..] {
+        "" => String::new(),
+        last => format!("-{last}"),
+    }
 }
 
 fn encode(s: &Stroke, t: &str) -> String {
@@ -1195,10 +1211,15 @@ fn decode(s: &Stroke) -> Output {
             out.tokens.push(commit.into())
         }
     }
+    let mut repeated = String::new();
     if out.action == "repeat" {
-        let repeated = repeat_last(s);
-        if !repeated.is_empty() {
-            out.tokens.push(repeated)
+        if s.raw.is_empty() {
+            repeated = repeat_committed(s);
+        } else {
+            let last = repeat_last(s);
+            if !last.is_empty() {
+                out.tokens.push(last)
+            }
         }
     }
     if out.tokens.is_empty() && out.action.is_empty() {
@@ -1211,6 +1232,10 @@ fn decode(s: &Stroke) -> Output {
             legend(s, s.key, &t)
         };
         out.preview.push_str(&out.literal);
+    }
+    // The bubble keeps the key's ↻, as it does while composing.
+    if !repeated.is_empty() {
+        out.literal = repeated;
     }
     out
 }
@@ -1721,6 +1746,67 @@ mod tests {
         assert_eq!(resolve(&s).tokens, ["-ㆣㄧˋ"]);
         s.raw = "ㄉㄞˊ ".into();
         assert!(resolve(&s).tokens.is_empty());
+    }
+
+    #[test]
+    fn repeat_takes_the_committed_romanization_only_with_nothing_composed() {
+        let repeat = |raw: &str, committed: &str| {
+            let out = resolve(&Stroke {
+                key: 17,
+                previous: if raw.is_empty() { "@again" } else { "@quick" }.into(),
+                path: vec![0, 0, 0],
+                raw: raw.into(),
+                committed: committed.into(),
+                ..Default::default()
+            });
+            assert_eq!(out.preview, "↻");
+            (out.tokens, out.literal)
+        };
+        for (committed, literal) in [
+            ("tâi", "-tâi"),
+            ("tâi-uân", "-uân"),
+            ("我 Tâi", "-Tâi"),
+            ("漢lô", "-lô"),
+            // A combining mark, the dot above right, a nasal mark and a precomposed ḿ.
+            ("ta̍h", "-ta̍h"),
+            ("ko͘", "-ko͘"),
+            ("siaⁿ", "-siaⁿ"),
+            ("SIAᴺ", "-SIAᴺ"),
+            ("ḿ", "-ḿ"),
+            ("台", ""),
+            ("tâi ", ""),
+            ("tâi。", ""),
+            ("ㄉㄞˊ", ""),
+            ("12", ""),
+            ("", ""),
+        ] {
+            assert_eq!(repeat("", committed), (vec![], literal.to_owned()));
+        }
+        assert_eq!(
+            repeat("lai5", "tâi"),
+            (vec!["-lai5".to_owned()], String::new())
+        );
+
+        // A tone slot can hold ↻ as well; a word in the center is taken back by the second tap.
+        let mut tones = vec![String::new(); 36];
+        tones[1] = "#↻".into();
+        let out = resolve(&Stroke {
+            key: 16,
+            path: vec![0, 0, 0, 100, 0, 60],
+            tones,
+            committed: "tâi".into(),
+            ..Default::default()
+        });
+        assert_eq!((out.tokens, out.literal), (vec![], "-tâi".to_owned()));
+        let second_tap = resolve(&Stroke {
+            key: 17,
+            previous: "@quick".into(),
+            path: vec![0, 0, 0],
+            committed: "tâi".into(),
+            ..Default::default()
+        });
+        assert!(second_tap.replace);
+        assert_eq!(second_tap.literal, "-tâi");
     }
 
     #[test]

@@ -134,6 +134,9 @@ pub(super) fn tone(s: &Stroke, out: &mut Output, x: i32, y: i32, held: bool) {
     let slot = if v.is_empty() { 0 } else { direction };
     display(out, s, 16, bank, slot);
     let mut token = tone_value(s, out, v);
+    if s.raw.is_empty() && matches!(v, "#↻" | "#重拍") {
+        out.literal = super::repeat_committed(s);
+    }
     out.preview = label(s, v);
     if bank[1] == "--"
         && s.path

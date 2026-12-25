@@ -15,6 +15,8 @@ struct GoodTaigiGrid: View {
     @State private var edge = 0
     @State private var pageTurn: Task<Void, Never>?
     @State private var repeatRaw = ""
+    /// The text before the caret when a key that can hold ↻ was last released with nothing composed.
+    @State private var committed = ""
     /// Steps from the end of the preedit back to the caret. An edit at the caret leaves it as is.
     @State private var caretFromEnd = 0
     @State private var tracking = false
@@ -525,6 +527,16 @@ struct GoodTaigiGrid: View {
         var input = s
         if s.previous == "@quick", let prior = history.last {
             input.raw = prior.0
+        }
+        if ended, s.key == GoodTaigiKeys.tone || s.key == GoodTaigiKeys.shortcut {
+            // Read at the release: at the touch the host may still show the previous key's composition.
+            // The second of two taps still means the text before the first, which may be composed by now.
+            if raw.isEmpty {
+                committed = String((parent.controllerContext.textDocumentProxy.documentContextBeforeInput ?? "").suffix(GoodTaigiKeys.committedLookbehind))
+            }
+            if input.raw.isEmpty {
+                input.committed = committed
+            }
         }
         guard let result = RustEngineBridge.goodTaigi(input) else { stroke = nil; preview = ""; return }
         if ended, value.time.timeIntervalSince(start) < 0.3 {
