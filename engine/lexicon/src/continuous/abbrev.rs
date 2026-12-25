@@ -264,7 +264,7 @@ pub fn fetch_abbrev_candidates(
         ));
     }
     merge_user_abbreviations(&mut out, query, raw_len, ctx);
-    dedupe_by_roman_hanji_span(&mut out, ctx.khinsiann_in_hanji);
+    dedupe_by_roman_hanji_span(&mut out, ctx.khinsiann_in_hanji, ctx.han_lo_in_word_joiner);
     super::han_lo::add_roman_twins(&mut out, ctx);
     sort_by_candidate_key(out, raw_len, RawCandidate::rank_facts)
 }

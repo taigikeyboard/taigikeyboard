@@ -6,10 +6,10 @@
 
 use crate::common::{
     build_dictionary_fst, build_syllables_fst, build_tkdb_v4, config, empty_association_bin,
-    fetch_at_pos_response, install_lexicon, Fetch, Row,
+    fetch_at_pos_response, install_lexicon, selected, Fetch, Row, NOW_MS,
 };
 use lexicon::{CustomEntry, LearnedEntry};
-use protos::engine::CandidateMessage;
+use protos::engine::{AppConfig, CandidateMessage};
 use test_support::{engine_install_lock, write_temp};
 
 const STORED: &str = "親tsiânn";
@@ -33,6 +33,13 @@ fn install_fixture() {
             tl: "tshin-tsiânn",
             syll: 2,
             freq: 50,
+        },
+        Row {
+            toneless_key: "tshintsiann",
+            hanji: "清正",
+            tl: "tshìn-tsiànn",
+            syll: 2,
+            freq: 10,
         },
     ];
     let dict_path = write_temp("dictionary.bin", &build_tkdb_v4(&rows));
@@ -180,6 +187,208 @@ fn a_custom_han_lo_word_keeps_its_saved_case() {
             assert!(
                 listed.contains(&(saved.to_owned(), saved.to_owned())),
                 "{saved} under {raw}: got {listed:?}"
+            );
+        }
+    }
+}
+
+#[test]
+fn custom_han_lo_in_word_beats_picked_builtin_when_joiner_matches() {
+    let _lock = engine_install_lock();
+    install_fixture();
+
+    let whole_buffer_with = |cfg: &AppConfig, raw: &str, custom_hanji: &str| {
+        let fetch = Fetch {
+            now_ms: NOW_MS,
+            frequency: vec![
+                selected(STORED, "tshin-tsiânn", 50, 0),
+                selected("清正", "tshìn-tsiànn", 1, 0),
+            ],
+            custom: vec![CustomEntry {
+                roman: "tshin-tsiânn".into(),
+                hanji: Some(custom_hanji.into()),
+            }],
+            ..Fetch::default()
+        };
+        let rows: Vec<CandidateMessage> = fetch_at_pos_response(cfg, raw, fetch)
+            .continuous
+            .map(|c| c.candidates)
+            .unwrap_or_default()
+            .into_iter()
+            .filter(|c| c.consumed_span_end as usize == raw.len())
+            .filter(|c| c.hanji.is_some())
+            .collect();
+        hanji_and_key(&rows)
+    };
+
+    let hyphen_cfg = AppConfig {
+        auto_space_enabled: true,
+        han_lo_auto_space_enabled: true,
+        han_lo_in_word_hyphen_enabled: true,
+        ..config("tl")
+    };
+    let single = whole_buffer_with(&hyphen_cfg, "tshintsiann", "親-tsiânn");
+    assert_eq!(
+        single,
+        vec![
+            ("親-tsiânn".to_owned(), "親-tsiânn".to_owned()),
+            ("清正".to_owned(), "清正".to_owned()),
+        ]
+    );
+    let sentence = whole_buffer_with(&hyphen_cfg, "guatshintsiann", "親-tsiânn");
+    assert_eq!(
+        sentence.first(),
+        Some(&("我親-tsiânn".to_owned(), "我親-tsiânn".to_owned())),
+        "got {sentence:?}"
+    );
+
+    let space_cfg = AppConfig {
+        auto_space_enabled: true,
+        han_lo_auto_space_enabled: true,
+        han_lo_in_word_hyphen_enabled: false,
+        ..config("tl")
+    };
+    let space_vs_hyphen = whole_buffer_with(&space_cfg, "tshintsiann", "親-tsiânn");
+    assert!(
+        space_vs_hyphen.contains(&("親 tsiânn".to_owned(), STORED.to_owned()))
+            && space_vs_hyphen.contains(&("親-tsiânn".to_owned(), "親-tsiânn".to_owned())),
+        "got {space_vs_hyphen:?}"
+    );
+    let space_matches = whole_buffer_with(&space_cfg, "tshintsiann", "親 tsiânn");
+    assert_eq!(
+        space_matches,
+        vec![
+            ("親 tsiânn".to_owned(), "親 tsiânn".to_owned()),
+            ("清正".to_owned(), "清正".to_owned()),
+        ]
+    );
+
+    let off_cfg = config("tl");
+    let off = whole_buffer_with(&off_cfg, "tshintsiann", "親-tsiânn");
+    assert!(
+        off.contains(&(STORED.to_owned(), STORED.to_owned()))
+            && off.contains(&("親-tsiânn".to_owned(), "親-tsiânn".to_owned())),
+        "got {off:?}"
+    );
+}
+
+#[test]
+fn poj_spelled_custom_han_lo_twin_stays_first_in_tl_mode() {
+    let _lock = engine_install_lock();
+    install_fixture();
+
+    for (in_word_hyphen, custom_hanji) in [(true, "親-tsiânn"), (false, "親 tsiânn")] {
+        let cfg = AppConfig {
+            auto_space_enabled: true,
+            han_lo_auto_space_enabled: true,
+            han_lo_in_word_hyphen_enabled: in_word_hyphen,
+            ..config("tl")
+        };
+        let mut context = ranking::ContextRanks::new();
+        context.insert(
+            STORED.to_owned(),
+            "tshin-tsiânn".to_owned(),
+            ranking::CONTEXT_RANK_USER,
+        );
+        let states = [
+            ("no history", vec![], ranking::ContextRanks::new()),
+            (
+                "learned weight",
+                vec![
+                    selected(STORED, "tshin-tsiânn", 50, 0),
+                    selected("清正", "tshìn-tsiànn", 1, 0),
+                ],
+                ranking::ContextRanks::new(),
+            ),
+            ("context hit", vec![], context),
+        ];
+        for (label, frequency, context) in states {
+            let fetch = Fetch {
+                now_ms: NOW_MS,
+                frequency,
+                custom: vec![CustomEntry {
+                    roman: "chhin-chi\u{e2}\u{207f}".into(),
+                    hanji: Some(custom_hanji.into()),
+                }],
+                context,
+                ..Fetch::default()
+            };
+            let rows: Vec<CandidateMessage> = fetch_at_pos_response(&cfg, "tshintsiann", fetch)
+                .continuous
+                .map(|c| c.candidates)
+                .unwrap_or_default()
+                .into_iter()
+                .filter(|c| c.consumed_span_end as usize == "tshintsiann".len())
+                .filter(|c| c.hanji.is_some())
+                .collect();
+            assert_eq!(
+                hanji_and_key(&rows),
+                vec![
+                    (custom_hanji.to_owned(), custom_hanji.to_owned()),
+                    ("清正".to_owned(), "清正".to_owned()),
+                ],
+                "hyphen={in_word_hyphen} state={label}"
+            );
+        }
+    }
+}
+
+#[test]
+fn cross_script_custom_han_lo_twin_replaces_builtin_in_poj_and_caps_tl() {
+    let _lock = engine_install_lock();
+    install_fixture();
+
+    let cases = [
+        (
+            "all-caps TL",
+            "tl",
+            "TSHINTSIANN",
+            "chhin-chi\u{e2}\u{207f}",
+        ),
+        ("POJ mode", "poj", "chhinchiann", "tshin-tsi\u{e2}nn"),
+    ];
+    for (case_label, mode, raw, custom_roman) in cases {
+        let cfg = AppConfig {
+            auto_space_enabled: true,
+            han_lo_auto_space_enabled: true,
+            han_lo_in_word_hyphen_enabled: true,
+            ..config(mode)
+        };
+        let states = [
+            ("no history", vec![]),
+            (
+                "builtin picked",
+                vec![
+                    selected(STORED, "tshin-tsiânn", 50, 0),
+                    selected("清正", "tshìn-tsiànn", 1, 0),
+                ],
+            ),
+        ];
+        for (state_label, frequency) in states {
+            let fetch = Fetch {
+                now_ms: NOW_MS,
+                frequency,
+                custom: vec![CustomEntry {
+                    roman: custom_roman.into(),
+                    hanji: Some("親-tsiânn".into()),
+                }],
+                ..Fetch::default()
+            };
+            let rows: Vec<CandidateMessage> = fetch_at_pos_response(&cfg, raw, fetch)
+                .continuous
+                .map(|c| c.candidates)
+                .unwrap_or_default()
+                .into_iter()
+                .filter(|c| c.consumed_span_end as usize == raw.len())
+                .filter(|c| c.hanji.is_some())
+                .collect();
+            assert_eq!(
+                hanji_and_key(&rows),
+                vec![
+                    ("親-tsiânn".to_owned(), "親-tsiânn".to_owned()),
+                    ("清正".to_owned(), "清正".to_owned()),
+                ],
+                "{case_label} / {state_label}"
             );
         }
     }

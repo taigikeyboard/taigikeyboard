@@ -492,7 +492,6 @@ pub(super) fn walker_slot0(
     prev_in_neutral: bool,
     at_buffer_start: bool,
     han_lo_auto_space: bool,
-    han_lo_in_word_joiner: Option<&str>,
 ) -> WalkerSlot0 {
     let crate::shadow::ContinuousKeys {
         shadow,
@@ -503,6 +502,7 @@ pub(super) fn walker_slot0(
         freq_map,
         now_ms,
         mode,
+        han_lo_in_word_joiner,
         ..
     } = *ctx;
     let SynthCut { path, words } = cut;
