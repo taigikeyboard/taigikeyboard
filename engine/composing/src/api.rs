@@ -426,10 +426,6 @@ pub enum Intent {
         candidate: Option<ContinuousPick>,
         /// Literal text to append after confirming the composition.
         text: String,
-        /// Spacing for the composition written as shown.
-        auto_space_enabled: bool,
-        /// Spacing for a pick that finalizes the composition.
-        candidate_spacing_enabled: bool,
     },
     /// Abort the active composition and return to `Idle` without committing.
     Reset,

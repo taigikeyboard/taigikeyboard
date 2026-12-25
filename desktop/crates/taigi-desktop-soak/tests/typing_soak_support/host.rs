@@ -286,7 +286,6 @@ impl HostSimulator {
         } else {
             self.state.surrounding = SurroundingCursor::Unavailable;
         }
-        self.state.text_before_caret = self.state.surrounding.to_text_before_caret();
     }
 
     pub fn clear_committed_buffer(&mut self) {

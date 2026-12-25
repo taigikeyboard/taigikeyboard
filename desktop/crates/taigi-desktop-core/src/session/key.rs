@@ -15,7 +15,7 @@
 use super::global::{perform_global, pick_symbol};
 use super::{
     is_vertical_layout, present_table, Emit, EngineState, KeyReply, KeySurface, ListSelection,
-    Recorder, SurroundingCursor, TextBeforeCaret,
+    Recorder, SurroundingCursor,
 };
 use crate::composing::{
     pass_through_may_consume, perform_intent, spaces_candidate_commits, ArmedAutoSpace,
@@ -178,7 +178,6 @@ pub fn process_key(
     if state.language_mode.is_english() {
         if key_may_mutate_host_cursor(snapshot, bindings.input_mode) {
             state.surrounding.outdate();
-            state.text_before_caret.outdate();
         }
         return KeyReply {
             handled: false,
@@ -229,7 +228,6 @@ pub fn process_key(
         state.composing_auto_space = false;
         if key_may_mutate_host_cursor(snapshot, bindings.input_mode) {
             state.surrounding.outdate();
-            state.text_before_caret.outdate();
         }
         if let Some(coordinator) = runtime.coordinator_if_built() {
             if let Ok(mut coordinator) = coordinator.try_lock() {
@@ -277,11 +275,6 @@ pub fn end_session(
 ) -> Vec<Emit> {
     let emits = reset_session(runtime, token, state);
     state.surrounding = SurroundingCursor::Unavailable;
-    state.text_before_caret = if state.can_delete_surrounding {
-        state.surrounding.to_text_before_caret()
-    } else {
-        TextBeforeCaret::Unreported
-    };
     emits
 }
 
@@ -358,7 +351,6 @@ pub fn disarm_auto_space(runtime: &DesktopRuntime, token: ContextToken, state: &
     state.armed_auto_space = false;
     state.composing_auto_space = false;
     state.surrounding.outdate();
-    state.text_before_caret.outdate();
     if let Some(coordinator) = runtime.coordinator_if_built() {
         let mut coordinator = coordinator
             .lock()
@@ -378,8 +370,7 @@ pub fn commit_composition(
     token: ContextToken,
     state: &mut EngineState,
 ) -> Vec<Emit> {
-    let mut recorder = Recorder::new(state.can_delete_surrounding, state.text_before_caret)
-        .with_surrounding(state.surrounding.clone());
+    let mut recorder = Recorder::new(state.can_delete_surrounding, state.surrounding.clone());
     if is_composing(runtime, token) {
         let mut coordinator = runtime.lock_coordinator();
         if let Some(manager) = coordinator.manager(token) {
@@ -409,11 +400,6 @@ fn clear_surface(
     state.armed_auto_space = false;
     state.composing_auto_space = false;
     state.surrounding = SurroundingCursor::Unavailable;
-    state.text_before_caret = if state.can_delete_surrounding {
-        state.surrounding.to_text_before_caret()
-    } else {
-        TextBeforeCaret::Unreported
-    };
     state.symbol_picker = None;
     present_table(runtime, state, settings, bindings, emits);
 }
@@ -731,8 +717,7 @@ fn run_key(
     let manager = coordinator.claim(token);
     let was_composing = manager.is_composing();
     let mut surface = KeySurface {
-        recorder: Recorder::new(state.can_delete_surrounding, state.text_before_caret)
-            .with_surrounding(state.surrounding.clone()),
+        recorder: Recorder::new(state.can_delete_surrounding, state.surrounding.clone()),
         is_swap_armed,
         is_composing_swallow_armed: was_composing
             && was_composing_armed
@@ -761,7 +746,6 @@ fn run_key(
     if recorder.has_written()
         || (!handled && key_may_mutate_host_cursor(snapshot, bindings.input_mode))
     {
-        state.text_before_caret.outdate();
         state.surrounding.outdate();
     }
     drop(coordinator);

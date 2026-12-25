@@ -41,7 +41,7 @@ The wrapper applies a response in three steps: (1) update its observable mirror 
 
 ## 3. Where settings enter
 
-The wrapper reads `EngineSettingsProvider.current` once per intent and sends it on the request (`AppConfig`, including the POJ marker options `phonetics::normalize_tone` reads). The engine keeps no settings between requests, so a settings change applies to the next keystroke (`behavioral-invariants.md` §11).
+The wrapper reads `EngineSettingsProvider.current` once per intent and sends it on the request (`AppConfig`, including the POJ marker options `phonetics::normalize_tone` reads and the auto-space cascade tags `23–25`). Destructive auto-space swallows require both the engine-owned provenance arm and host-verified `HostCursorContext` (`HostContextAvailability::AVAILABLE`, `caret_matches_arm`, `can_delete_surrounding`, and `char_before == " "`); the sole arm-only exception is a non-destructive idle bare `Space` swallow on clients that lack surrounding text (`HostContextAvailability::UNAVAILABLE` with `!can_delete_surrounding`, e.g., terminals). Active selections report `HOST_CONTEXT_SELECTION` (suppressing swallows and `BareHanji` leading-space fallback). Legacy `ConfirmCompositionThenInsert` tags `3–4` and `TextBeforeCaret` are retired (Phase 5, #1430). The engine keeps no settings between requests, so a settings change applies to the next keystroke (`behavioral-invariants.md` §11).
 
 ## 10. Cross-references
 

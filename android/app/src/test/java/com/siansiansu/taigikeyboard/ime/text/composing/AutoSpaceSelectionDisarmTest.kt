@@ -151,26 +151,4 @@ class AutoSpaceSelectionDisarmTest {
         tracker.promoteToComposition(caretMatchesArm = true)
         assertTrue(tracker.isCompositionCaretArmed)
     }
-
-    @Test
-    fun engineRomanSpaceArmed_distinguishesRomanSpaceFromBracketSpace() {
-        val tracker = AutoSpaceHostTracker()
-        tracker.applyEngineArm(AutoSpaceArmKind.AUTO_SPACE_ARM_ROMAN_SPACE, armedCaretOffset = 4)
-        assertTrue(tracker.engineSpaceArmed)
-        assertTrue(tracker.engineRomanSpaceArmed)
-
-        tracker.beginInputEvent()
-        tracker.retainAutoSpaceArm()
-        assertTrue(tracker.engineSpaceArmed)
-        assertTrue(tracker.engineRomanSpaceArmed)
-
-        tracker.applyEngineArm(AutoSpaceArmKind.AUTO_SPACE_ARM_BRACKET_SPACE, armedCaretOffset = 6)
-        assertTrue(tracker.engineSpaceArmed)
-        assertFalse(tracker.engineRomanSpaceArmed)
-
-        tracker.beginInputEvent()
-        tracker.retainAutoSpaceArm()
-        assertTrue(tracker.engineSpaceArmed)
-        assertFalse(tracker.engineRomanSpaceArmed)
-    }
 }

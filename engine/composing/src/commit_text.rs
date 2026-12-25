@@ -264,14 +264,6 @@ pub(crate) fn should_append_space(text: &str) -> bool {
     !text.is_empty() && !text.ends_with('-')
 }
 
-/// Whether finalizing a commit with `document_text` should swallow an
-/// auto-inserted space immediately preceding it (§23): true iff the
-/// committed document text starts with an ASCII hyphen `'-'` (`-`, `--`,
-/// `-siann`, `--ah`, `--轉-去`, `--tńg-khì`, etc.).
-pub(crate) fn should_swallow_preceding_space(document_text: &str) -> bool {
-    document_text.starts_with('-')
-}
-
 /// The resolution of a commit that finalized the whole composition as the
 /// preedit renders it (`CommitRaw`, `CommitAsShown`, and
 /// `ConfirmCompositionThenInsert` with no final pick): romanization unless
@@ -307,8 +299,6 @@ pub(crate) fn commit_resolution(
     let is_finalized = outcome == CommitOutcome::Finalized;
     let earns_auto_space =
         is_finalized && resolved.wrote_romanization && should_append_space(&resolved.text);
-    let swallows_preceding_auto_space =
-        is_finalized && should_swallow_preceding_space(&resolved.text);
     CommitResolution {
         outcome: outcome as i32,
         document_text: resolved.text,
@@ -317,7 +307,9 @@ pub(crate) fn commit_resolution(
         leaves_trailing_auto_space: false,
         // Set from the effects once the transition is built (`Engine::apply_ranked`).
         taught_next_word: false,
-        swallows_preceding_auto_space,
+        // Fail closed: finalizing paths in `transition.rs` overwrite this from
+        // `resolve_commit_auto_space` (arm + live switch + host-verified space + non-TPS).
+        swallows_preceding_auto_space: false,
         prepends_leading_space: false,
         appends_trailing_space: false,
         next_arm: protos::engine::AutoSpaceArmKind::AutoSpaceArmNone as i32,
@@ -522,20 +514,6 @@ mod tests {
         assert!(!commit_resolution(CommitOutcome::Finalized, pick("台語", false)).earns_auto_space);
         assert!(!commit_resolution(CommitOutcome::Finalized, pick("tâi-", true)).earns_auto_space);
         assert!(!finalized.swallows_preceding_auto_space);
-        for text in ["-siann", "--ah", "--轉-去"] {
-            let swallowed = commit_resolution(CommitOutcome::Finalized, pick(text, true));
-            assert!(swallowed.swallows_preceding_auto_space, "{text}");
-            assert!(
-                !commit_resolution(CommitOutcome::Nailed, pick(text, true))
-                    .swallows_preceding_auto_space,
-                "nailed {text}"
-            );
-            assert!(
-                !commit_resolution(CommitOutcome::Ignored, pick(text, true))
-                    .swallows_preceding_auto_space,
-                "ignored {text}"
-            );
-        }
         let ignored = commit_resolution(CommitOutcome::Ignored, pick("tâi-gí", true));
         assert_eq!(
             ignored,
@@ -598,16 +576,6 @@ mod tests {
                 (starts, ends, pure),
                 "{text:?}",
             );
-        }
-    }
-
-    #[test]
-    fn leading_hyphen_swallow_checks_only_opening_ascii_hyphen() {
-        for text in ["-", "--", "-siann", "--ah", "--轉-去", "--tńg-khì"] {
-            assert!(should_swallow_preceding_space(text), "{text:?}");
-        }
-        for text in ["", "tai", "·ah", "siánn", "\u{02d9}ㄚㆷ", "台語"] {
-            assert!(!should_swallow_preceding_space(text), "{text:?}");
         }
     }
 }
