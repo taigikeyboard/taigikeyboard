@@ -200,6 +200,12 @@ impl TonePin {
         match mode {
             phonetics::InputMode::Tps => self.admits_tps_user_row(roman),
             _ => {
+                if phonetics::api::contains_tps(roman)
+                    && roman.contains('\u{02d9}')
+                    && roman.chars().any(|c| c.is_whitespace() || c == '-')
+                {
+                    return self.admits_tps_user_row(roman);
+                }
                 let converted;
                 let reading = if phonetics::api::contains_tps(roman) {
                     converted = phonetics::api::custom_search_reading(roman);
