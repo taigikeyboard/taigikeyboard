@@ -2,6 +2,7 @@ package com.siansiansu.taigikeyboard.ime.text.keyboard
 
 import android.text.InputType
 import android.view.inputmethod.EditorInfo
+import com.siansiansu.taigikeyboard.ime.text.composing.clusters
 import com.siansiansu.taigikeyboard.ime.text.key.KeyCode
 import com.siansiansu.taigikeyboard.ime.text.layout.CustomLayout
 import org.junit.Assert.assertEquals
@@ -46,6 +47,23 @@ class TextInputKeyHandlerTest {
     fun `isComposingCharacter accepts A-Z uppercase`() {
         for (ch in 'A'..'Z') {
             assertTrue("uppercase '$ch' must enter composing", isComposingCharacter(ch.toString()))
+        }
+    }
+
+    @Test
+    fun `isComposingCharacter accepts every key press of a GoodTaigi token`() {
+        val tokens =
+            mapOf(
+                "o\u0358" to listOf("o\u0358"),
+                "-ho\u03587" to listOf("-", "h", "o\u0358", "7"),
+                "sia\u207F" to listOf("s", "i", "a", "\u207F"),
+                "ㄉㄧㄛㆷ˙" to listOf("ㄉ", "ㄧ", "ㄛ", "ㆷ", "˙"),
+            )
+        for ((token, presses) in tokens) {
+            assertEquals(presses, clusters(token))
+            for (press in presses.filterNot { it == "7" }) {
+                assertTrue("'$press' of '$token' must enter composing", isComposingCharacter(press))
+            }
         }
     }
 
