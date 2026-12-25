@@ -1436,20 +1436,12 @@ fn commit_continuous(
     host_cursor: Option<&HostCursorContext>,
 ) -> (Applied, bool) {
     let prev_arm = state.auto_space.composing_arm;
-    let hanji = pick
-        .hanji
-        .clone()
-        .filter(|hanji| !hanji.is_empty())
-        .map(|h| match config.effective_han_lo_in_word_joiner() {
-            Some(joiner) => {
-                phonetics::api::format_han_lo_boundaries(&h, Some(&pick.association_tl), joiner)
-                    .into_owned()
-            }
-            None => h,
-        });
+    let hanji = pick.hanji.as_deref().filter(|hanji| !hanji.is_empty());
     let resolved = script
         .filter(|_| !pick.canonical_text.is_empty())
-        .and_then(|script| resolve_commit_text(script, roman, hanji.as_deref(), config));
+        .and_then(|script| {
+            resolve_commit_text(script, roman, hanji, Some(&pick.association_tl), config)
+        });
     let Some(resolved) = resolved else {
         let mut response = noop(state, config);
         response.commit = Some(commit_resolution(CommitOutcome::Ignored, None));
@@ -1471,7 +1463,7 @@ fn commit_continuous(
     let usage = Usage {
         display_text: pick.canonical_text.clone(),
         canonical_tl: pick.association_tl.clone(),
-        hanji: hanji.as_ref().map(|_| pick.canonical_text.clone()),
+        hanji: hanji.map(|_| pick.canonical_text.clone()),
         abbreviation,
     };
     let word_list_start = ListingBasis::start_of(&state.phase, config);
@@ -1713,17 +1705,10 @@ fn commit_prediction(
     config: &AppConfig,
     host_cursor: Option<&HostCursorContext>,
 ) -> Applied {
-    let hanji = (!hanji.is_empty()).then(|| match config.effective_han_lo_in_word_joiner() {
-        Some(joiner) => {
-            phonetics::api::format_han_lo_boundaries(&hanji, Some(&canonical_tl), joiner)
-                .into_owned()
-        }
-        None => hanji,
-    });
-    let hanji = hanji.as_deref();
+    let hanji = (!hanji.is_empty()).then_some(hanji.as_str());
     let resolved = script
         .filter(|_| (hanji.is_some() || !roman.is_empty()) && !canonical_text.is_empty())
-        .and_then(|script| resolve_commit_text(script, roman, hanji, config))
+        .and_then(|script| resolve_commit_text(script, roman, hanji, Some(&canonical_tl), config))
         // A Hanji-only prediction led by its (absent) romanization — the swap
         // turned off between the strip and the tap — writes nothing.
         .filter(|resolved| !resolved.text.is_empty());

@@ -162,13 +162,17 @@ fn apply_hanji_display(
     mode: phonetics::InputMode,
     han_lo_in_word_joiner: Option<&str>,
 ) {
-    let renders = khinsiann || mode == phonetics::InputMode::Poj;
+    let options_base = phonetics::api::HanjiDisplayOptions {
+        khinsiann,
+        poj_roman: false,
+        han_lo_in_word_joiner,
+    };
+    let renders = options_base.is_active() || mode == phonetics::InputMode::Poj;
     let has_leading_literal = !leading_literal.is_empty();
-    let has_han_lo = han_lo_in_word_joiner.is_some();
     // A buffer typed without a capital has no case to raise: the common path
     // stays a render-only (or no-op) pass.
     let recases = raw.chars().any(char::is_uppercase);
-    if !renders && !recases && !has_leading_literal && !has_han_lo {
+    if !renders && !recases && !has_leading_literal {
         return;
     }
     for cand in candidates {
@@ -176,13 +180,16 @@ fn apply_hanji_display(
             continue;
         };
         if renders {
+            let options = phonetics::api::HanjiDisplayOptions {
+                poj_roman: shows_poj_roman_in_hanji(mode, cand.is_custom),
+                ..options_base
+            };
             if let std::borrow::Cow::Owned(rendered) =
                 phonetics::api::render_hanji_display_with_leading(
                     hanji,
                     &cand.canonical_tl,
-                    khinsiann,
                     leading,
-                    shows_poj_roman_in_hanji(mode, cand.is_custom),
+                    options,
                 )
             {
                 *hanji = rendered;
@@ -200,13 +207,6 @@ fn apply_hanji_display(
             let seg = raw.get(start as usize..end as usize).unwrap_or("");
             if let std::borrow::Cow::Owned(raised) = recase_hanji(hanji, seg, cand.is_custom) {
                 *hanji = raised;
-            }
-        }
-        if let Some(joiner) = han_lo_in_word_joiner {
-            if let std::borrow::Cow::Owned(spaced) =
-                phonetics::api::format_han_lo_boundaries(hanji, Some(&cand.canonical_tl), joiner)
-            {
-                *hanji = spaced;
             }
         }
     }

@@ -423,17 +423,13 @@ fn shape_prediction(
         let mut h = phonetics::api::render_hanji_display(
             &m.hanji,
             &m.tl,
-            config.khinsiann_in_hanji,
-            !use_tl,
+            phonetics::api::HanjiDisplayOptions {
+                khinsiann: config.khinsiann_in_hanji,
+                poj_roman: !use_tl,
+                han_lo_in_word_joiner: config.effective_han_lo_in_word_joiner(),
+            },
         )
         .into_owned();
-        if let Some(joiner) = config.effective_han_lo_in_word_joiner() {
-            if let std::borrow::Cow::Owned(spaced) =
-                phonetics::api::format_han_lo_boundaries(&h, Some(&m.tl), joiner)
-            {
-                h = spaced;
-            }
-        }
         if let Some(sep) = config.rendered_syllable_joiner() {
             if let std::borrow::Cow::Owned(joined) =
                 phonetics::api::syllable_joiner_in_hanji_with_han_lo_space(
