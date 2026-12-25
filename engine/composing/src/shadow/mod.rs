@@ -67,7 +67,8 @@ struct SeparatorLayers {
     shadow_to_hyphenless: Vec<usize>,
     /// Hyphen + space barriers, shadow coordinates, sorted.
     barriers: Vec<usize>,
-    /// The TPS space barriers alone — the §41 whole-buffer pin signal.
+    /// The TPS space barriers alone — the §41 Space-closed pin signal (merged
+    /// with strictly interior hyphen barriers in [`fused_shadow_with_barriers`]).
     space_barriers: Vec<usize>,
     /// The hyphen barriers with their run length, `(shadow offset, run)`:
     /// two or more is the khinsiann `--` the §52 pin tells from a plain
@@ -281,9 +282,10 @@ fn fused_shadow(raw: &str, mode: InputMode) -> String {
 
 /// [`fused_shadow`] plus the barriers (shadow coordinates) a whole-buffer
 /// key pins on, and the typed `-` runs among them: for TL / POJ the typed `-` boundaries (§52, the custom /
-/// learned / partial-prefix pin); for TPS the stripped-space barriers
-/// alone — the §41 pin signal — never a typed hyphen, which there only
-/// gates the §35 ambiguity expansion the whole-buffer callers discard.
+/// learned / partial-prefix pin); for TPS the stripped-space barriers (§41)
+/// plus strictly interior typed hyphen barriers (so `ㄍ-ㄧ-ㄅ` blocks
+/// phonetic partial-prefix leaks while trailing `ㄒㄧ-` and leading `-ㄉㄎ`
+/// leave §41 unpinned).
 fn fused_shadow_with_barriers(
     raw: &str,
     mode: InputMode,
@@ -292,7 +294,16 @@ fn fused_shadow_with_barriers(
     let (canonical, _) = canonicalize_poj_shadow(&lower, mode);
     let layers = separator_layers(&canonical, mode);
     let (barriers, hyphen_runs) = match mode {
-        InputMode::Tps => (layers.space_barriers, Vec::new()),
+        InputMode::Tps => {
+            let mut barriers = layers.space_barriers;
+            for &b in &layers.barriers {
+                if b > 0 && b < layers.shadow.len() && !barriers.contains(&b) {
+                    barriers.push(b);
+                }
+            }
+            barriers.sort_unstable();
+            (barriers, Vec::new())
+        }
         InputMode::Tl | InputMode::Poj | InputMode::English => {
             (layers.barriers, layers.hyphen_runs)
         }
