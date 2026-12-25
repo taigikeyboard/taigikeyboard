@@ -259,6 +259,10 @@ class PrefHelper(
         synchronized(lock) { pendingKeys.clear() }
     }
 
+    /** True while an [INPUT_MODE] write is still waiting to land in DataStore. */
+    internal val isInputModePending: Boolean
+        get() = synchronized(lock) { PreferenceKeys.INPUT_MODE in pendingKeys }
+
     private fun <T> cached(
         key: Preferences.Key<T>,
         default: T,

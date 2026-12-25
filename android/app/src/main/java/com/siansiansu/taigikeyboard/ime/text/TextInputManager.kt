@@ -565,7 +565,10 @@ class TextInputManager(
             clearCandidates = { smartbarManager.clearCandidates() },
             currentInputMode = prefs.inputMode,
             lastTaigiInputMode = prefs.lastTaigiInputMode,
-            setInputMode = { prefs.inputMode = it },
+            setInputMode = { newMode ->
+                prefs.inputMode = newMode
+                taigikeyboard.applyInputModeChange(newMode)
+            },
         )
     }
 

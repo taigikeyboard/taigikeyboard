@@ -110,7 +110,9 @@ data class Bounds(
  *   second pointer arrives mid-press, the first is force-released).
  * - Long-press scheduling (popup `extend` + special long-press paths for
  *   SPACE / LANGUAGE_SWITCH → IME picker, DELETE → repeat).
- * - Spacebar swipe: a horizontal drag on SPACE moves the cursor ([SpaceCursorSwipe]).
+ * - Spacebar gesture: a horizontal drag on SPACE moves the cursor ([SpaceCursorSwipe]) when
+ *   space-bar flick is off, or a quick horizontal flick switches EN / Taigi ([SpaceFlickTracker])
+ *   when enabled.
  * - Popup `show` / `extend` / `hide` / `propagateMotionEvent` hand-off.
  *
  * Mirrors the legacy `KeyboardView.onTouchEvent` + `KeyView.onFlorisTouchEvent`
@@ -320,6 +322,10 @@ class KeyTouchCoordinator(
                     if (didArm || driftedOffKey) {
                         cancelScheduled()
                         popupHost.hide()
+                        if (driftedOffKey && pressedKeyId != null) {
+                            pressedKeyId = null
+                            onPressedKeyChanged?.invoke(null)
+                        }
                     }
                 }
                 return

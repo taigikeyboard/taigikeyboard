@@ -132,10 +132,10 @@ class SpaceFlickTest {
         assertTrue(cameBack.move(startX + 50f, startY, 100L))
         assertEquals(TouchOutcome.SPACE, cameBack.end(startX + 3f, startY, 200L))
 
-        // Armed then held past duration limit inside key -> SPACE
+        // Armed then held past duration limit inside key -> NONE (no stray space on slow drag)
         val heldLong = trackerStartedOnSpaceBar()
         assertTrue(heldLong.move(startX + 50f, startY, 100L))
-        assertEquals(TouchOutcome.SPACE, heldLong.end(startX + 90f, startY, 900L))
+        assertEquals(TouchOutcome.NONE, heldLong.end(startX + 90f, startY, 900L))
 
         // Near-edge horizontal drift completing a flick -> FLICK
         val edgeFlick = trackerStartedOnSpaceBar()
@@ -163,7 +163,14 @@ class SpaceFlickTest {
         val longPress = trackerStartedOnSpaceBar()
         assertEquals(TouchOutcome.NONE, longPress.end(startX + 60f, startY, 120L, isBlockedByLongPress = true))
 
-        // Cancelled mid-touch -> NONE when blocked, and does not flick
+        // Real long-press sequence: cancel() then blocked end() -> NONE
+        val longPressCancelled = trackerStartedOnSpaceBar()
+        assertTrue(longPressCancelled.move(startX + 50f, startY, 100L))
+        longPressCancelled.cancel()
+        assertEquals(Phase.IDLE, longPressCancelled.phase)
+        assertEquals(TouchOutcome.NONE, longPressCancelled.end(startX + 60f, startY, 350L, isBlockedByLongPress = true))
+
+        // Unblocked cancel() clears armed phase so end() never returns FLICK
         val cancelled = trackerStartedOnSpaceBar()
         assertTrue(cancelled.move(startX + 50f, startY, 100L))
         cancelled.cancel()

@@ -113,6 +113,8 @@ class TaigiKeyboard : LifecycleInputMethodService() {
     private var plainSpaceUptimeMs: Long? = null
     private var plainSpaceUptimeAtEventStart: Long? = null
 
+    private var appliedInputMode: String? = null
+
     /** Consumes the auto-space arm and the plain-space mark for one user event — a key, or a candidate tap. */
     internal fun beginInputEvent() {
         autoSpaceTracker.beginInputEvent()
@@ -293,8 +295,9 @@ class TaigiKeyboard : LifecycleInputMethodService() {
         // Observe inputMode changes and reload keyboard layout
         serviceScope.launch {
             prefs.observeInputMode().collect { newInputMode ->
+                if (prefs.isInputModePending && newInputMode != prefs.inputMode) return@collect
                 compositionRoot.logger.debug(TAG) { "InputMode changed to: $newInputMode" }
-                onInputModeChanged(newInputMode)
+                applyInputModeChange(newInputMode)
             }
         }
 
@@ -652,7 +655,9 @@ class TaigiKeyboard : LifecycleInputMethodService() {
         }
     }
 
-    private fun onInputModeChanged(newInputMode: String) {
+    internal fun applyInputModeChange(newInputMode: String) {
+        if (appliedInputMode == newInputMode) return
+        appliedInputMode = newInputMode
         // Refresh smartbar caches and mode buttons before TextInputManager reloads characters.
         smartbarManager.onInputModeChanged(newInputMode)
         textInputManager.onInputModeChanged(newInputMode)

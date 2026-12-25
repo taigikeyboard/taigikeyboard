@@ -140,17 +140,22 @@ internal class SpaceFlickTracker(
         isBlockedByLongPress: Boolean = false,
     ): TouchOutcome {
         val tracked = phase != Phase.IDLE
+        val wasArmed = phase == Phase.ARMED
         val drifted = hasDriftedOffKey
         phase = Phase.IDLE
         hasDriftedOffKey = false
         if (isBlockedByLongPress) return TouchOutcome.NONE
+        val durationMs = timeMs - startTimeMs
         if (tracked &&
             isAllowed &&
-            SpaceFlick.isFlick(startX, startY, x, y, timeMs - startTimeMs, minimumTravelPx)
+            SpaceFlick.isFlick(startX, startY, x, y, durationMs, minimumTravelPx)
         ) {
             return TouchOutcome.FLICK
         }
-        return if (drifted) TouchOutcome.NONE else TouchOutcome.SPACE
+        if (drifted || (wasArmed && durationMs > SpaceFlick.MAXIMUM_DURATION_MS)) {
+            return TouchOutcome.NONE
+        }
+        return TouchOutcome.SPACE
     }
 }
 
