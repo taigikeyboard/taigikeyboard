@@ -190,12 +190,13 @@ pub(crate) fn resolve_commit_text(
     script: CommitScript,
     roman: &str,
     hanji: Option<&str>,
+    canonical_tl: Option<&str>,
     config: &AppConfig,
 ) -> Option<ResolvedCommit> {
     let scripts = OutputScripts::of(config);
     let formatted_hanji = hanji.filter(|hanji| !hanji.is_empty()).map(|h| {
         match config.effective_han_lo_in_word_joiner() {
-            Some(joiner) => phonetics::api::format_han_lo_boundaries(h, None, joiner),
+            Some(joiner) => phonetics::api::format_han_lo_boundaries(h, canonical_tl, joiner),
             None => std::borrow::Cow::Borrowed(h),
         }
     });
@@ -387,7 +388,7 @@ mod tests {
         ];
         for (script, swapped, brackets, display, roman, hanji, expected) in rows {
             let config = config(swapped, brackets, display);
-            let actual = resolve_commit_text(script, roman, hanji, &config)
+            let actual = resolve_commit_text(script, roman, hanji, None, &config)
                 .map(|resolved| (resolved.text, resolved.wrote_romanization));
             assert_eq!(
                 actual, expected,
@@ -446,7 +447,7 @@ mod tests {
                 candidate_display_mode: display as i32,
                 ..AppConfig::default()
             };
-            let actual = resolve_commit_text(script, roman, hanji, &config)
+            let actual = resolve_commit_text(script, roman, hanji, None, &config)
                 .map(|resolved| (resolved.text, resolved.wrote_romanization));
             assert_eq!(
                 actual, expected,
@@ -465,7 +466,7 @@ mod tests {
                 tps_or_maps_to_er: or_maps_to_er,
                 ..AppConfig::default()
             };
-            let resolved = resolve_commit_text(CommitScript::Lead, "kór", None, &config);
+            let resolved = resolve_commit_text(CommitScript::Lead, "kór", None, None, &config);
             assert_eq!(
                 resolved.map(|resolved| resolved.text).as_deref(),
                 Some(expected),
@@ -484,14 +485,50 @@ mod tests {
                 output_both_scripts: true,
                 ..AppConfig::default()
             };
-            let resolved =
-                resolve_commit_text(CommitScript::Lead, "tâi hór-lâng", Some("台好人"), &config);
+            let resolved = resolve_commit_text(
+                CommitScript::Lead,
+                "tâi hór-lâng",
+                Some("台好人"),
+                None,
+                &config,
+            );
             assert_eq!(
                 resolved.map(|resolved| resolved.text).as_deref(),
                 Some(expected),
                 "or_maps_to_er={or_maps_to_er}"
             );
         }
+    }
+
+    #[test]
+    fn resolve_commit_text_distinguishes_cross_word_from_in_word_han_lo() {
+        let config = AppConfig {
+            input_mode: "tl".into(),
+            is_hanji_first: true,
+            auto_space_enabled: true,
+            han_lo_auto_space_enabled: true,
+            han_lo_in_word_hyphen_enabled: true,
+            ..AppConfig::default()
+        };
+        let cross_word = resolve_commit_text(
+            CommitScript::Lead,
+            "guá tsia̍h",
+            Some("我tsia̍h"),
+            Some("guá tsia̍h"),
+            &config,
+        )
+        .unwrap();
+        assert_eq!(cross_word.text, "我 tsia̍h");
+
+        let in_word = resolve_commit_text(
+            CommitScript::Lead,
+            "siánn-mih",
+            Some("啥mih"),
+            Some("siánn-mih"),
+            &config,
+        )
+        .unwrap();
+        assert_eq!(in_word.text, "啥-mih");
     }
 
     #[test]

@@ -395,6 +395,10 @@ pub struct ContinuousFetchCtx<'a> {
     /// output (`AppConfig.khinsiann_in_hanji`). Used for custom-vs-builtin
     /// displayed-Hanji collision checks.
     pub khinsiann_in_hanji: bool,
+    /// Word-aware Hanji↔Latin in-word boundary joiner
+    /// (`AppConfig::effective_han_lo_in_word_joiner`). Used alongside
+    /// `khinsiann_in_hanji` for custom-vs-builtin displayed-Hanji collision checks.
+    pub han_lo_in_word_joiner: Option<&'a str>,
     /// Hàn-Lô lām (`AppConfig::lists_roman_twins`, and the fetch's mode is
     /// TL / POJ): every reading also offers its romanization as a word of its
     /// own (`han_lo`). `false` = the dictionary rows as stored.

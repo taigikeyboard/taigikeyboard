@@ -178,12 +178,17 @@ pub fn edge_words_for_key_with_barriers(
         });
     }
     // A custom row repeating a dictionary word replaces it, as in the list,
-    // so slot 0 and the list show the same copy. A learned twin needs no
-    // dedupe — it shares its dictionary row's weight and context and is
-    // unpriced, so the dictionary row wins the pick anyway — and skipping it
-    // keeps the per-edge hot path allocation-free.
+    // so slot 0 and the list show the same copy. A learned twin either shares
+    // its dictionary row's learning key (unpriced, so the dictionary row wins
+    // the pick) or carries a distinct Han-Lo learning key (`啥-mih` vs `啥mih`,
+    // where keeping both lets `pick_edge_word` choose the higher weight) —
+    // skipping dedupe keeps the per-edge hot path allocation-free.
     if !custom.is_empty() {
-        dedupe_by_roman_hanji_span(&mut homophones, ctx.khinsiann_in_hanji);
+        dedupe_by_roman_hanji_span(
+            &mut homophones,
+            ctx.khinsiann_in_hanji,
+            ctx.han_lo_in_word_joiner,
+        );
     }
     // Hàn-Lô lām: each reading's romanization joins the pick as a word of its
     // own, and the edge stays priced as the Hanji pick prices it — the

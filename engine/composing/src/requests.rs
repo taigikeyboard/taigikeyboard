@@ -380,6 +380,7 @@ pub fn walker_edge_words(engine: &Engine, user_rows: &UserRows, config: &AppConf
             tone_pin: crate::shadow::whole_buffer_tone_pin(&listed, mode, Some(inv)),
             whole_buffer_key: None,
             khinsiann_in_hanji: config.khinsiann_in_hanji,
+            han_lo_in_word_joiner: config.effective_han_lo_in_word_joiner(),
             roman_twins,
         };
         Ok(crate::continuous::edge_homophone_words(&keys, &ctx))

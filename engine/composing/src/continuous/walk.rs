@@ -492,7 +492,6 @@ pub(super) fn walker_slot0(
     prev_in_neutral: bool,
     at_buffer_start: bool,
     han_lo_auto_space: bool,
-    han_lo_in_word_joiner: Option<&str>,
 ) -> WalkerSlot0 {
     let crate::shadow::ContinuousKeys {
         shadow,
@@ -503,6 +502,7 @@ pub(super) fn walker_slot0(
         freq_map,
         now_ms,
         mode,
+        han_lo_in_word_joiner,
         ..
     } = *ctx;
     let SynthCut { path, words } = cut;
@@ -719,7 +719,6 @@ pub(crate) fn sentence_hanji(
     // The shown Hanji (`render_hanji_display_with_leading`); the row's
     // `display_text` keeps the stored spellings. A custom edge's Hanji stays
     // as the user saved it.
-    let renders_hanji = khinsiann_in_hanji || mode == phonetics::InputMode::Poj;
     spells_hanji(path, edges).then(|| {
         let mut out = String::new();
         let mut in_neutral = khinsiann_in_hanji && prev_in_neutral;
@@ -740,15 +739,22 @@ pub(crate) fn sentence_hanji(
             } else {
                 phonetics::api::LeadingKhinsiann::None
             };
+            let options = phonetics::api::HanjiDisplayOptions {
+                khinsiann: khinsiann_in_hanji,
+                poj_roman: shows_poj_roman_in_hanji(mode, choice.is_custom),
+                han_lo_in_word_joiner,
+            };
             let piece = match &choice.hanji {
-                Some(h) if renders_hanji => phonetics::api::render_hanji_display_with_leading(
-                    h,
-                    &choice.canonical_tl,
-                    khinsiann_in_hanji,
-                    leading,
-                    shows_poj_roman_in_hanji(mode, choice.is_custom),
-                ),
-                _ => std::borrow::Cow::Owned(edge_piece(s, e, choice, part)),
+                Some(h) if options.is_active() => {
+                    phonetics::api::render_hanji_display_with_leading(
+                        h,
+                        &choice.canonical_tl,
+                        leading,
+                        options,
+                    )
+                }
+                Some(h) => std::borrow::Cow::Borrowed(h.as_str()),
+                None => std::borrow::Cow::Owned(edge_piece(s, e, choice, part)),
             };
             let piece = if edge_idx == 0
                 && !raw_leading_run.is_empty()
@@ -777,17 +783,6 @@ pub(crate) fn sentence_hanji(
                         std::borrow::Cow::Borrowed(_) => piece,
                     }
                 }
-                _ => piece,
-            };
-            let piece = match (&choice.hanji, han_lo_in_word_joiner) {
-                (Some(_), Some(joiner)) => match phonetics::api::format_han_lo_boundaries(
-                    &piece,
-                    Some(&choice.canonical_tl),
-                    joiner,
-                ) {
-                    std::borrow::Cow::Owned(spaced) => std::borrow::Cow::Owned(spaced),
-                    std::borrow::Cow::Borrowed(_) => piece,
-                },
                 _ => piece,
             };
             if choice.hanji.is_some() && leading != phonetics::api::LeadingKhinsiann::None {

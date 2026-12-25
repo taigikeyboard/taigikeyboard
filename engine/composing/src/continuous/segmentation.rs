@@ -157,9 +157,12 @@ pub(crate) fn explain_segmentation(
                         let rendered = phonetics::api::render_hanji_display_with_leading(
                             h,
                             &choice.canonical_tl,
-                            khinsiann_in_hanji,
                             leading,
-                            shows_poj_roman_in_hanji(mode, choice.is_custom),
+                            phonetics::api::HanjiDisplayOptions {
+                                khinsiann: khinsiann_in_hanji,
+                                poj_roman: shows_poj_roman_in_hanji(mode, choice.is_custom),
+                                han_lo_in_word_joiner,
+                            },
                         );
                         let rendered =
                             if edge_idx == 0 && !raw_leading_run.is_empty() && typed_run > 0 {
@@ -175,16 +178,7 @@ pub(crate) fn explain_segmentation(
                             } else {
                                 rendered
                             };
-                        let rendered = recase_hanji(&rendered, &text, choice.is_custom);
-                        match han_lo_in_word_joiner {
-                            Some(joiner) => phonetics::api::format_han_lo_boundaries(
-                                &rendered,
-                                Some(&choice.canonical_tl),
-                                joiner,
-                            )
-                            .into_owned(),
-                            None => rendered.into_owned(),
-                        }
+                        recase_hanji(&rendered, &text, choice.is_custom).into_owned()
                     });
                     let khinsiann_before = typed_run >= 2;
                     Some(WordCut {
