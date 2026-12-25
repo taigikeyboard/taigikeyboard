@@ -33,6 +33,8 @@ protocol KeyboardEnvironment: AnyObject {
     var keyboardLayoutType: KeyboardLayoutType { get }
     // The custom layout replacing the keys of `keyboardLayoutType`'s table, if any.
     var activeCustomLayout: CustomLayout? { get }
+    // Whether the GoodTaigi grid shows in place of the letters.
+    var isGoodTaigiGridOn: Bool { get }
     // Live read (not in the snapshot): a toolbar pick re-renders through KeyboardContext.objectWillChange.
     var oneHandedMode: OneHandedMode { get }
     // Live reads: the space bar publishes its frame only while the flick is on, the controller

@@ -26,13 +26,21 @@ class CustomLayoutService {
         config.buttonCornerRadius = appearance.keyCornerRadius
         let gapFraction = Self.isSplittable(context.keyboardType) ? splitGapFraction : nil
         let isEnglishAlphabetic = context.keyboardType == .alphabetic && SharedSettings.shared.inputMode == .english
+        var keyDefs = selectLayout(for: context)
+        // GoodTaigi's letters have no digits, so its symbol page opens with them. The rows share the height
+        // of the page without them, so turning the page keeps the keyboard's size. A split keyboard shows
+        // the ordinary letters in place of the grid, so its symbol page is the ordinary one too.
+        // CROSS-PLATFORM INVARIANT — mirrors Android KeyboardLayoutData.withGoodTaigiDigitRow.
+        if context.keyboardType == .numeric, gapFraction == nil, SharedSettings.shared.isGoodTaigiGridOn {
+            config.rowHeight *= CGFloat(keyDefs.count) / CGFloat(keyDefs.count + 1)
+            keyDefs.insert(TaigiLayouts.digitRow, at: 0)
+        }
         let converter = LayoutConverter(
             context: context,
             config: config,
             splitGapFraction: gapFraction,
             usesWideReturnKey: isEnglishAlphabetic,
         )
-        let keyDefs = selectLayout(for: context)
 
         layoutLogger.debug("[LAYOUT] keyboardType=\(String(describing: context.keyboardType)) rows=\(keyDefs.count) splitGap=\(gapFraction.map { "\($0)" } ?? "none")")
 

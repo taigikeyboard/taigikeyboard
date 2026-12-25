@@ -488,7 +488,7 @@ final class SharedSettings {
     /// The Taigi modes whose layout is the GoodTaigi grid.
     private var goodTaigiModes: Set<InputMode> {
         guard let stored = userDefaults.string(forKey: Self.goodTaigiScriptsKey) else {
-            return userDefaults.bool(forKey: "goodTaigi") ? [.tl, .poj, .tps] : []
+            return isGoodTaigiGridOn ? [.tl, .poj, .tps] : []
         }
         return Set(stored.split(separator: ",").compactMap { InputMode(rawValue: String($0)) })
     }
@@ -509,10 +509,15 @@ final class SharedSettings {
         showGoodTaigiGrid(isChosen)
     }
 
+    /// Whether the GoodTaigi grid shows now; English keeps what it was entered from.
+    var isGoodTaigiGridOn: Bool {
+        userDefaults.bool(forKey: "goodTaigi")
+    }
+
     /// `goodTaigi` is what the keyboard shows now, English included.
     private func showGoodTaigiGrid(_ isShown: Bool) {
         // Every App Group write wakes the extension's `syncSettings()`; skip an unchanged one.
-        guard userDefaults.bool(forKey: "goodTaigi") != isShown else { return }
+        guard isGoodTaigiGridOn != isShown else { return }
         userDefaults.set(isShown, forKey: "goodTaigi")
     }
 

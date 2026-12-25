@@ -66,6 +66,10 @@ final class ThemePreviewEnvironment: KeyboardEnvironment {
         base.keyboardLayoutType
     }
 
+    var isGoodTaigiGridOn: Bool {
+        base.isGoodTaigiGridOn
+    }
+
     var activeCustomLayout: CustomLayout? {
         base.activeCustomLayout
     }

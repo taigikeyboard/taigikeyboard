@@ -60,7 +60,10 @@ import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 
-/** The GoodTaigi page that takes the place of the key rows, null while they stay; [config] is the stored preference. */
+/**
+ * The GoodTaigi page that takes the place of the key rows, null while they stay; [config] is the stored preference.
+ * English and numbers keep the ordinary rows unless their flick pages are switched on.
+ */
 internal fun goodTaigiPage(
     config: String,
     mode: KeyboardMode,
@@ -69,11 +72,35 @@ internal fun goodTaigiPage(
 ): GoodTaigiPage? =
     when {
         !config.startsWith("1") || isSplit -> null
+        mode == KeyboardMode.CHARACTERS && inputMode != "english" -> GoodTaigiPage.GOOD_TAIGI_PAGE_TAIGI
+        !GridSettings(config).hasFlickPages -> null
         mode == KeyboardMode.SYMBOLS -> GoodTaigiPage.GOOD_TAIGI_PAGE_NUMBER
-        mode != KeyboardMode.CHARACTERS -> null
-        inputMode == "english" -> GoodTaigiPage.GOOD_TAIGI_PAGE_ENGLISH
-        else -> GoodTaigiPage.GOOD_TAIGI_PAGE_TAIGI
+        mode == KeyboardMode.CHARACTERS -> GoodTaigiPage.GOOD_TAIGI_PAGE_ENGLISH
+        else -> null
     }
+
+/**
+ * The key rows shown in the grid's place. GoodTaigi's letters have no digits, so its symbol page opens with them;
+ * a split keyboard shows the ordinary letters instead of the grid, so its symbol page is the ordinary one too.
+ * CROSS-PLATFORM INVARIANT — mirrors iOS CustomLayoutService.keyboardLayout.
+ */
+internal fun KeyboardLayoutData.withGoodTaigiDigitRow(
+    config: String,
+    isSplit: Boolean,
+): KeyboardLayoutData = if (digitRow.isEmpty() || isSplit || !config.startsWith("1")) this else copy(rows = listOf(digitRow) + rows)
+
+/**
+ * These dimensions with [rowCount] rows in the height of [originalCount], so that turning the page keeps the
+ * keyboard's size, and the pixels the division leaves over.
+ */
+internal fun KeyDimensions.fittingRows(
+    rowCount: Int,
+    originalCount: Int,
+): Pair<KeyDimensions, Int> {
+    if (rowCount == originalCount) return this to 0
+    val height = goodTaigiGridHeight(originalCount, this)
+    return copy(desiredKeyHeight = height / rowCount - 2 * keyMarginV) to height % rowCount
+}
 
 /** The grid's height: that of the key rows it replaces, so switching layouts keeps the keyboard's size. */
 internal fun goodTaigiGridHeight(
@@ -960,6 +987,9 @@ private class GridSession(
             cm?.disarmAutoSpace()
             service.clearSpaceMarks()
             service.prefs.inputMode = inputMode
+            // The ordinary rows come with the layout reload the mode change starts, as from the toolbar. A push
+            // before it would take the grid away and show the old script's rows; those letters need no page turn.
+            if (goodTaigiPage(service.prefs.goodTaigi, KeyboardMode.CHARACTERS, inputMode, isSplit = false) == null) return
             // The keys learn the mode with this push; without it the page turns to the old script first.
             manager.invalidateAllKeys()
         }

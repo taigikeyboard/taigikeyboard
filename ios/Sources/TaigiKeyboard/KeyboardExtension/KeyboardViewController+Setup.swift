@@ -118,6 +118,7 @@ extension KeyboardViewController {
         lastInputMode = keyboardSettings.inputMode
         lastKeyboardLayoutType = keyboardSettings.keyboardLayoutType
         lastActiveCustomLayout = keyboardSettings.activeCustomLayout
+        lastIsGoodTaigiGridOn = keyboardSettings.isGoodTaigiGridOn
         lastResolvedKeyHeightScale = keyboardSettings
             .resolvedAppearance(for: state.keyboardContext.colorScheme).keyHeightScale
         lastCandidateDisplayMode = state.keyboardContext.candidateDisplayMode
@@ -228,6 +229,14 @@ extension KeyboardViewController {
         if lastActiveCustomLayout != currentCustomLayout {
             setupLogger.debug("[SETTINGS] Custom layout changed: \(currentCustomLayout?.id.uuidString ?? "nil")")
             lastActiveCustomLayout = currentCustomLayout
+            state.keyboardContext.notifyDisplayChange()
+        }
+
+        // The grid decides whether the symbol page has a digit row, and may be picked on that page.
+        let isGoodTaigiGridOn = keyboardSettings.isGoodTaigiGridOn
+        if lastIsGoodTaigiGridOn != isGoodTaigiGridOn {
+            setupLogger.debug("[SETTINGS] GoodTaigi grid changed: \(isGoodTaigiGridOn)")
+            lastIsGoodTaigiGridOn = isGoodTaigiGridOn
             state.keyboardContext.notifyDisplayChange()
         }
 

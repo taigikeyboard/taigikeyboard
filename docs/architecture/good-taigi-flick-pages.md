@@ -2,13 +2,13 @@
 
 > **Status**: Built (design accepted by the maintainer, 2026-12-23). Key tables and decoding: `engine/phonetics/src/good_taigi/pages.rs`.
 
-With a [GoodTaigi](good-taigi.md) card selected, `ABC` and `123` used to leave the flick grid for the QWERTY English rows and the ordinary symbol rows. Both are flick pages of the same grid. The frame is GoodTaigi's; the twelve middle keys follow azooKey (`references/azooKey/AzooKeyCore/Sources/KeyboardViews/Custard/FlickEnglishCustard.swift`, `FlickNumberSymbolsCustard.swift`, checked at `e5c31f1e`).
+With a [GoodTaigi](good-taigi.md) card selected, `ABC` and `123` leave the flick grid for the QWERTY English rows and the ordinary symbol rows. With Flick English and numbers on (Settings › GoodTaigi, off by default) both are flick pages of the same grid instead; the rest of this document describes them. The frame is GoodTaigi's; the twelve middle keys follow azooKey (`references/azooKey/AzooKeyCore/Sources/KeyboardViews/Custard/FlickEnglishCustard.swift`, `FlickNumberSymbolsCustard.swift`, checked at `e5c31f1e`).
 
 The tables show the built-in grid. In a custom layout with moved keys the function keys follow its arrangement on these pages too, and unless 文/A sits right above Space the English page has two space keys ([`good-taigi.md`](good-taigi.md) § Custom layouts).
 
 ## Decisions
 
-- English is always flick while GoodTaigi is selected, also from the toolbar's `EN` chip. No setting turns this off. (azooKey does have a separate English layout setting, `EnglishKeyboardLayout`.)
+- One switch turns on both pages, and it is off by default (maintainer, 2026-12-25; until then they were always on). It also decides what the toolbar's `EN` chip opens. While it is off, English returns to Taigi as in the other layouts, from the toolbar (on iOS also by a space-bar flick, if that setting is on), and `ABC` on the symbol rows returns to the grid. The symbol page (`123`, not `#+=`) then opens with a digit row, because the grid has no digit row (maintainer, 2026-12-25); English entered from the grid gets the same page; its six rows share the height of the usual five, so the keyboard keeps its size. A split keyboard, and on Android a password field, shows the ordinary letters instead of the grid, so there the symbol page is the ordinary one too, without a digit row (nor do the TPS letters have one). A digit typed while composing is a tone number, as on the other layouts. Storage: iOS `gridPages`, Android the tenth flag of `keyboard__good_taigi`. (azooKey has a separate English layout setting too, `EnglishKeyboardLayout`.)
 - The 漢 / lô key does nothing in English, so on that page it joins the space key below it as one space key two cells high.
 - There is no third flick page for the `#+=` symbols. The toolbar's symbol panel covers them.
 - On Android a field that takes no composition (a password) keeps the ordinary key rows, as on the Taigi page.
