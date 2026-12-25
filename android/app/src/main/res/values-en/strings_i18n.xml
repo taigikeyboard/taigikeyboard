@@ -183,6 +183,7 @@
     <string name="i18n_keyboard_splitKeyboard">Split</string>
     <string name="i18n_layout_gridDigits">Digit flicks</string>
     <string name="i18n_layout_gridWheel">Hint wheel</string>
+    <string name="i18n_layout_gridTrail">Finger trail</string>
     <string name="i18n_layout_gridOpen">Tones 1 2 3 5 7</string>
     <string name="i18n_layout_gridStopped">Tones 4 8 (p t k h)</string>
     <string name="i18n_layout_gridRing">Shortcut wheel</string>

@@ -364,6 +364,8 @@ object L10n {
         @Composable get() = stringRes(StringKey.LAYOUT_GRID_DIGITS)
     val layoutGridWheel: String
         @Composable get() = stringRes(StringKey.LAYOUT_GRID_WHEEL)
+    val layoutGridTrail: String
+        @Composable get() = stringRes(StringKey.LAYOUT_GRID_TRAIL)
     val layoutGridOpen: String
         @Composable get() = stringRes(StringKey.LAYOUT_GRID_OPEN)
     val layoutGridStopped: String

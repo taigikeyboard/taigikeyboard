@@ -89,8 +89,10 @@ struct GoodTaigiTouchTracker<ID: Equatable> {
     }
 }
 
-/// Covers the grid and reports its contacts.
+/// Covers the grid, reports its contacts and draws their trail.
 struct GoodTaigiTouchSurface: UIViewRepresentable {
+    /// Nil leaves no trail.
+    let trailColor: Color?
     let keepsCurrent: () -> Bool
     let onEvent: (GoodTaigiTouchTracker<ObjectIdentifier>.Event) -> Void
 
@@ -103,10 +105,12 @@ struct GoodTaigiTouchSurface: UIViewRepresentable {
         view.isMultipleTouchEnabled = true
         view.backgroundColor = .clear
         view.addGestureRecognizer(context.coordinator)
+        view.addSubview(context.coordinator.trail)
         return view
     }
 
     func updateUIView(_: UIView, context: Context) {
+        context.coordinator.trail.color = trailColor.map { UIColor($0) }
         context.coordinator.keepsCurrent = keepsCurrent
         context.coordinator.onEvent = onEvent
     }
@@ -114,6 +118,7 @@ struct GoodTaigiTouchSurface: UIViewRepresentable {
     static func dismantleUIView(_: UIView, coordinator: GoodTaigiTouchRecognizer) {
         coordinator.keepsCurrent = nil
         coordinator.onEvent = nil
+        coordinator.trail.clear()
     }
 }
 
@@ -125,6 +130,7 @@ final class GoodTaigiTouchRecognizer: UIGestureRecognizer {
 
     var keepsCurrent: (() -> Bool)?
     var onEvent: ((Tracker.Event) -> Void)?
+    let trail = GoodTaigiTrailView()
     private var tracker = Tracker()
 
     override init(target: Any?, action: Selector?) {
@@ -170,6 +176,7 @@ final class GoodTaigiTouchRecognizer: UIGestureRecognizer {
 
     private func send(_ event: Tracker.Event?) {
         if let event {
+            trail.show(event)
             onEvent?(event)
         }
     }
