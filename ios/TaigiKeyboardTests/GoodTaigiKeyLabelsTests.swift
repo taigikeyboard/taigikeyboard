@@ -38,12 +38,20 @@ final class GoodTaigiKeyLabelsTests: XCTestCase {
 
     func testGoodTaigiKeys_pageFollowsTheKeyboardPageAndScript() {
         for mode in GoodTaigiCard.modes {
-            XCTAssertEqual(GoodTaigiKeys.page(for: .alphabetic, mode: mode), .taigi)
-            XCTAssertEqual(GoodTaigiKeys.page(for: .numeric, mode: mode), .number)
+            XCTAssertEqual(GoodTaigiKeys.page(for: .alphabetic, mode: mode, flickPages: true), .taigi)
+            XCTAssertEqual(GoodTaigiKeys.page(for: .numeric, mode: mode, flickPages: true), .number)
         }
-        XCTAssertEqual(GoodTaigiKeys.page(for: .alphabetic, mode: .english), .english)
-        XCTAssertEqual(GoodTaigiKeys.page(for: .numeric, mode: .english), .number)
-        XCTAssertNil(GoodTaigiKeys.page(for: .emojis, mode: .tl))
+        XCTAssertEqual(GoodTaigiKeys.page(for: .alphabetic, mode: .english, flickPages: true), .english)
+        XCTAssertEqual(GoodTaigiKeys.page(for: .numeric, mode: .english, flickPages: true), .number)
+        XCTAssertNil(GoodTaigiKeys.page(for: .emojis, mode: .tl, flickPages: true))
+    }
+
+    func testPage_englishAndNumbersKeepTheOrdinaryRowsWhileTheirSwitchIsOff() {
+        XCTAssertEqual(GoodTaigiKeys.page(for: .alphabetic, mode: .tl, flickPages: false), .taigi)
+        XCTAssertNil(GoodTaigiKeys.page(for: .alphabetic, mode: .english, flickPages: false))
+        for mode in [InputMode.tl, .english] {
+            XCTAssertNil(GoodTaigiKeys.page(for: .numeric, mode: mode, flickPages: false))
+        }
     }
 
     func testStackingSides_splitsTwoLettersButKeepsALoneSlash() {

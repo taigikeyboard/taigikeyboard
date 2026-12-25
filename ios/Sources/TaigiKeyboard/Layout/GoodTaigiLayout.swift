@@ -51,11 +51,13 @@ enum GoodTaigiKeys {
         row(i) * columns + columns - 1 - i % columns
     }
 
-    /// The flick page for a keyboard page and script, nil for one that keeps its own keys (emoji).
-    static func page(for type: Keyboard.KeyboardType, mode: InputMode) -> Taigi_Engine_GoodTaigiPage? {
+    /// The flick page for a keyboard page and script, nil for one that keeps its own keys: emoji,
+    /// and English and numbers unless `flickPages` is on.
+    static func page(for type: Keyboard.KeyboardType, mode: InputMode, flickPages: Bool) -> Taigi_Engine_GoodTaigiPage? {
         switch type {
-        case .alphabetic: mode == .english ? .english : .taigi
-        case .numeric: .number
+        case .alphabetic where mode != .english: .taigi
+        case .alphabetic where flickPages: .english
+        case .numeric where flickPages: .number
         default: nil
         }
     }

@@ -60,7 +60,10 @@ import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 
-/** The GoodTaigi page that takes the place of the key rows, null while they stay; [config] is the stored preference. */
+/**
+ * The GoodTaigi page that takes the place of the key rows, null while they stay; [config] is the stored preference.
+ * English and numbers keep the ordinary rows unless their flick pages are switched on.
+ */
 internal fun goodTaigiPage(
     config: String,
     mode: KeyboardMode,
@@ -69,10 +72,11 @@ internal fun goodTaigiPage(
 ): GoodTaigiPage? =
     when {
         !config.startsWith("1") || isSplit -> null
+        mode == KeyboardMode.CHARACTERS && inputMode != "english" -> GoodTaigiPage.GOOD_TAIGI_PAGE_TAIGI
+        !GridSettings(config).hasFlickPages -> null
         mode == KeyboardMode.SYMBOLS -> GoodTaigiPage.GOOD_TAIGI_PAGE_NUMBER
-        mode != KeyboardMode.CHARACTERS -> null
-        inputMode == "english" -> GoodTaigiPage.GOOD_TAIGI_PAGE_ENGLISH
-        else -> GoodTaigiPage.GOOD_TAIGI_PAGE_TAIGI
+        mode == KeyboardMode.CHARACTERS -> GoodTaigiPage.GOOD_TAIGI_PAGE_ENGLISH
+        else -> null
     }
 
 /** The grid's height: that of the key rows it replaces, so switching layouts keeps the keyboard's size. */
@@ -960,6 +964,9 @@ private class GridSession(
             cm?.disarmAutoSpace()
             service.clearSpaceMarks()
             service.prefs.inputMode = inputMode
+            // The ordinary rows come with the layout reload the mode change starts, as from the toolbar. A push
+            // before it would take the grid away and show the old script's rows; those letters need no page turn.
+            if (goodTaigiPage(service.prefs.goodTaigi, KeyboardMode.CHARACTERS, inputMode, isSplit = false) == null) return
             // The keys learn the mode with this push; without it the page turns to the old script first.
             manager.invalidateAllKeys()
         }

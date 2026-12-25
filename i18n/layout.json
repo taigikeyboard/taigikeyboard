@@ -16,6 +16,11 @@
       "scope": { "platforms": ["android", "ios"], "surfaces": ["host", "extension"] },
       "values": {"hanji": "顯示指頭仔痕", "tailo": "Hián-sī tsíng-thâu-á hûn", "poj": "Hián-sī chéng-thâu-á hûn", "en": "Finger trail", "ja": "指の軌跡を表示"}
     },
+    "gridPages": {
+      "comment": "GoodTaigi keyboard preferences in the app: whether the English and number pages are flick pages too, instead of the ordinary QWERTY and symbol rows. TL/POJ DRAFT — pending USER proofread.",
+      "scope": { "platforms": ["android", "ios"], "surfaces": ["host", "extension"] },
+      "values": {"hanji": "英文數字齒盤用掰的", "tailo": "Ing-bûn sòo-jī khí-puânn iōng pue ê", "poj": "Eng-bûn sò͘-jī khí-pôaⁿ iōng poe ê", "en": "Flick English and numbers", "ja": "英語と数字もフリック入力"}
+    },
     "gridOpen": {
       "comment": "GoodTaigi layout editor: the tone flicks for one kind of syllable ending, named by the tones it can have.",
       "scope": { "platforms": ["android", "ios"], "surfaces": ["host", "extension"] },

@@ -11,13 +11,13 @@ class GridSettingsTest {
     fun existingAssignmentsSurviveNewOptionsAndIndependentResets() {
         val original = List(18) { if (it == 0) "n" else "" }
         val legacy = GridSettings("11010" + original.joinToString("\u001f"))
-        assertEquals("110101000", legacy.flags)
+        assertEquals("1101010000", legacy.flags)
         assertEquals(original, legacy.quick)
         assertTrue(legacy.marks.isEmpty())
 
         val symbols = List(18) { if (it == 10) "」" else "" }
         val saved = GridSettings(legacy.encode(flags = "11010011", marks = symbols))
-        assertEquals("110100110", saved.flags)
+        assertEquals("1101001100", saved.flags)
         assertEquals(symbols, saved.marks)
         assertEquals(original, saved.quick)
         assertEquals(symbols, GridSettings(saved.encode(quick = emptyList())).marks)
@@ -45,7 +45,18 @@ class GridSettingsTest {
         val on = GridSettings(base.encode(flags = base.flags.replaceRange(8, 9, "1")))
         assertTrue(on.showsTrail)
         assertTrue(GridSettings(on.encode(extra = "1111")).showsTrail)
-        assertEquals("110101001", on.flags)
+        assertEquals("1101010010", on.flags)
+    }
+
+    @Test
+    fun flickPages_areOffUntilSwitchedOn_andSurviveOtherEdits() {
+        val base = GridSettings("11010")
+        assertFalse(base.hasFlickPages)
+        assertFalse("a string saved before the switch", GridSettings("11010\u001e1001").hasFlickPages)
+        val on = GridSettings(base.encode(flags = base.flags.replaceRange(9, 10, "1")))
+        assertTrue(on.hasFlickPages)
+        assertTrue(GridSettings(on.encode(extra = "1111")).hasFlickPages)
+        assertTrue("the grid's own string", GridSettings(on.encodeWith(emptyMap())).hasFlickPages)
     }
 
     @Test
@@ -66,7 +77,7 @@ class GridSettingsTest {
         fun bank(values: List<String>) = values.joinToString("\u001f")
         val stored = listOf("11110" + bank(quick), "011", "", "1011234", bank(open), "", bank(ring)).joinToString("\u001e")
         val read = GridSettings(stored)
-        assertEquals("111100110", read.flags)
+        assertEquals("1111001100", read.flags)
         assertFalse(read.showsTrail)
         assertEquals("1011", read.extra)
         assertEquals(quick, read.quick)

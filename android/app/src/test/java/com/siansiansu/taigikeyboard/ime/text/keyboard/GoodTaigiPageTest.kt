@@ -8,12 +8,16 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class GoodTaigiPageTest {
+    private companion object {
+        val FLICK_PAGES_ON = GridSettings("1").let { it.encode(flags = it.flags.replaceRange(9, 10, "1")) }
+    }
+
     @Test
     fun page_followsTheKeyboardModeAndTheScript() {
         fun page(
             mode: KeyboardMode,
             inputMode: String,
-        ) = goodTaigiPage("1", mode, inputMode, isSplit = false)
+        ) = goodTaigiPage(FLICK_PAGES_ON, mode, inputMode, isSplit = false)
 
         for (script in listOf("tl", "poj", "tps")) {
             assertEquals(GoodTaigiPage.GOOD_TAIGI_PAGE_TAIGI, page(KeyboardMode.CHARACTERS, script))
@@ -25,9 +29,16 @@ class GoodTaigiPageTest {
     }
 
     @Test
+    fun page_englishAndNumbersKeepTheOrdinaryRowsWhileTheirSwitchIsOff() {
+        assertEquals(GoodTaigiPage.GOOD_TAIGI_PAGE_TAIGI, goodTaigiPage("1", KeyboardMode.CHARACTERS, "tl", isSplit = false))
+        assertNull(goodTaigiPage("1", KeyboardMode.CHARACTERS, "english", isSplit = false))
+        for (inputMode in listOf("tl", "english")) assertNull(goodTaigiPage("1", KeyboardMode.SYMBOLS, inputMode, isSplit = false))
+    }
+
+    @Test
     fun page_isNullWithTheGridOffOrSplit() {
         assertNull(goodTaigiPage("0", KeyboardMode.CHARACTERS, "tl", isSplit = false))
-        assertNull(goodTaigiPage("1", KeyboardMode.SYMBOLS, "tl", isSplit = true))
+        assertNull(goodTaigiPage(FLICK_PAGES_ON, KeyboardMode.SYMBOLS, "tl", isSplit = true))
     }
 
     @Test

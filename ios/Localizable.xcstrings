@@ -3475,6 +3475,24 @@
         }
       }
     },
+    "i18n_layout_gridPages": {
+      "comment": "GoodTaigi keyboard preferences in the app: whether the English and number pages are flick pages too, instead of the ordinary QWERTY and symbol rows. TL/POJ DRAFT — pending USER proofread.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Flick English and numbers"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "英語と数字もフリック入力"
+          }
+        }
+      }
+    },
     "i18n_layout_gridQuick": {
       "comment": "GoodTaigi keyboard preferences in the app.",
       "extractionState": "manual",

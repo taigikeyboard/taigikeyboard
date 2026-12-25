@@ -42,6 +42,7 @@ struct TaigiKeyboardView: View {
 
     @StateObject private var expandState = CandidateExpandState()
     @AppStorage("goodTaigi", store: SharedSettings.sharedUserDefaults) private var isGoodTaigiOn = false
+    @AppStorage(GoodTaigiSwitches.flickPagesKey, store: SharedSettings.sharedUserDefaults) private var hasFlickPages = false
     @State private var gridChoice = 0
     @State private var currentInputMode: InputMode
     @State private var panels = OverlayPanelState()
@@ -150,7 +151,7 @@ struct TaigiKeyboardView: View {
         // KeyboardContext extension, so a mode change re-renders exactly like a swap does.
         let candidateDisplayMode = keyboardContext.candidateDisplayMode
         // A flick can move the selection while composing.
-        let selectedCandidateIndex = composingManager.isComposing ? (goodTaigi && suggestions.indices.contains(gridChoice) ? gridChoice : 0) : -1
+        let selectedCandidateIndex = composingManager.isComposing ? (isGoodTaigiGridUp && suggestions.indices.contains(gridChoice) ? gridChoice : 0) : -1
         let theme = CandidateTheme.resolved(
             candidateTextSizeScale: p.settings.candidateTextSizeScale,
             colorSettings: colors,
@@ -267,7 +268,7 @@ struct TaigiKeyboardView: View {
     /// The grid's flick page now, nil while the key rows show.
     private var goodTaigiPage: Taigi_Engine_GoodTaigiPage? {
         guard goodTaigi, !isSplit else { return nil }
-        return GoodTaigiKeys.page(for: keyboardContext.keyboardType, mode: currentInputMode)
+        return GoodTaigiKeys.page(for: keyboardContext.keyboardType, mode: currentInputMode, flickPages: hasFlickPages)
     }
 
     /// Writes the input mode and moves the view with it, so no frame shows the old one.
