@@ -11,6 +11,9 @@ enum TaigiLayouts {
         return result
     }
 
+    /// The digits above the symbols while the GoodTaigi grid is on: its letters have no digit row.
+    static let digitRow: [KeyDef] = "1234567890".map { .char(String($0)) }
+
     // MARK: - Alphabetic Keyboards
 
     // Alphabetic keyboard namespace — covers PhahTaigi / QWERTY (TL/POJ/English) / TPS / MOE1 / MOE2.
@@ -178,7 +181,7 @@ enum TaigiLayouts {
     enum Numeric {
         /// Numeric - iPhone (no globe key)
         static let iPhone: [[KeyDef]] = [
-            // Row 1: High-frequency symbols (numbers available via alphabetic keyboard)
+            // Row 1: High-frequency symbols (digits: the alphabetic keyboard, or `digitRow`)
             [.char("~", fullWidth: "～"), .char("/"),
              .char("=", fullWidth: "＝"), .char("_", fullWidth: "＿"),
              .char("《"), .char("》"),

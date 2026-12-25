@@ -79,6 +79,29 @@ internal fun goodTaigiPage(
         else -> null
     }
 
+/**
+ * The key rows shown in the grid's place. GoodTaigi's letters have no digits, so its symbol page opens with them;
+ * a split keyboard shows the ordinary letters instead of the grid, so its symbol page is the ordinary one too.
+ * CROSS-PLATFORM INVARIANT — mirrors iOS CustomLayoutService.keyboardLayout.
+ */
+internal fun KeyboardLayoutData.withGoodTaigiDigitRow(
+    config: String,
+    isSplit: Boolean,
+): KeyboardLayoutData = if (digitRow.isEmpty() || isSplit || !config.startsWith("1")) this else copy(rows = listOf(digitRow) + rows)
+
+/**
+ * These dimensions with [rowCount] rows in the height of [originalCount], so that turning the page keeps the
+ * keyboard's size, and the pixels the division leaves over.
+ */
+internal fun KeyDimensions.fittingRows(
+    rowCount: Int,
+    originalCount: Int,
+): Pair<KeyDimensions, Int> {
+    if (rowCount == originalCount) return this to 0
+    val height = goodTaigiGridHeight(originalCount, this)
+    return copy(desiredKeyHeight = height / rowCount - 2 * keyMarginV) to height % rowCount
+}
+
 /** The grid's height: that of the key rows it replaces, so switching layouts keeps the keyboard's size. */
 internal fun goodTaigiGridHeight(
     rowCount: Int,

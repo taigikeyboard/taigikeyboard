@@ -26,6 +26,7 @@ class LayoutManager(
 
     companion object {
         private const val TAG = "LayoutManager"
+        private val DIGIT_ROW = LTN(LayoutType.EXTENSION, "number_row")
     }
 
     /**
@@ -97,6 +98,7 @@ class LayoutManager(
             mainLayout?.name ?: "computed",
             mainLayout?.direction ?: "ltr",
             computedArrangement,
+            digitRow = if (keyboardMode == KeyboardMode.SYMBOLS) loadLayout(DIGIT_ROW)?.arrangement?.firstOrNull().orEmpty() else emptyList(),
         )
     }
 
@@ -137,7 +139,7 @@ class LayoutManager(
                 main = LTN(LayoutType.CHARACTERS, layoutName)
                 modifier = LTN(LayoutType.CHARACTERS_MOD, LayoutAssets.characterModifierName(layoutType, inputMode, isFullWidthPunctuation))
                 if (LayoutAssets.hasDigitRow(layoutType, inputMode)) {
-                    extension = LTN(LayoutType.EXTENSION, "number_row")
+                    extension = DIGIT_ROW
                 }
             }
 
@@ -160,7 +162,7 @@ class LayoutManager(
             KeyboardMode.SYMBOLS -> {
                 main = LTN(LayoutType.SYMBOLS, "western_$symbolsSuffix")
                 modifier = LTN(LayoutType.SYMBOLS_MOD, "default_$modSuffix")
-                // No number_row extension: the symbols layout already carries the digit row.
+                // No digit row here; only GoodTaigi shows one (KeyboardLayoutData.withGoodTaigiDigitRow).
             }
 
             KeyboardMode.SYMBOLS2 -> {

@@ -21,4 +21,6 @@ data class ComputedLayoutData(
     val name: String,
     val direction: String,
     val arrangement: ComputedLayoutDataArrangement = mutableListOf(),
+    /** The digits the symbol page can open with; empty in every other mode. */
+    val digitRow: List<KeyData> = emptyList(),
 )

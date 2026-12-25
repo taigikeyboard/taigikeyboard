@@ -42,6 +42,7 @@ class KeyboardViewController: KeyboardInputViewController, ComposingDelegate {
     /// Previous active custom layout. Its keys are baked into the layout; a switch or an edit
     /// re-renders through the keyboard context in `syncSettings()`.
     var lastActiveCustomLayout: CustomLayout?
+    var lastIsGoodTaigiGridOn: Bool?
 
     /// Previous resolved key-height scale. Row height lives in the layout, which
     /// is built once in `createKeyboardView`; when the active/edited theme changes
