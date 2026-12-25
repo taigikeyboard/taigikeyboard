@@ -89,6 +89,7 @@ final class ThemePreviewEnvironment: KeyboardEnvironment {
             candidateTextSizeScale: CGFloat(appearance.candidateTextSizeScale),
             keyBorderWidth: CGFloat(appearance.keyBorderWidth),
             keyShadowIntensity: appliesThemeShadow ? CGFloat(appearance.keyShadowIntensity) : nil,
+            goodTaigiWheelStyle: appearance.goodTaigiWheelStyle,
         )
     }
 }

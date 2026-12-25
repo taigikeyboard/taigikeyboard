@@ -916,6 +916,7 @@ final class SharedSettings {
             candidateTextSizeScale: userDefaults.value(for: Self.candidateTextSizeScaleKey),
             keyCornerRadius: userDefaults.value(for: Self.keyCornerRadiusKey),
             keyBorderWidth: userDefaults.value(for: Self.keyBorderWidthKey),
+            goodTaigiWheelStyle: ThemeAppearance.default.goodTaigiWheelStyle,
         )
     }
 
@@ -1171,6 +1172,7 @@ final class SharedSettings {
             candidateTextSizeScale: appearance.candidateTextSizeScale,
             keyBorderWidth: appearance.keyBorderWidth,
             keyShadowIntensity: isUserTheme ? CGFloat(appearance.keyShadowIntensity) : nil,
+            goodTaigiWheelStyle: appearance.goodTaigiWheelStyle,
         )
     }
 

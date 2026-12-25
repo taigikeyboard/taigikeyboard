@@ -138,7 +138,7 @@ struct GoodTaigiGrid: View {
                     if switches.wheel, petals.count == 9, petals.dropFirst().contains(where: { !$0.isEmpty }) {
                         let cell = CGSize(width: w, height: h)
                         let touch = CGPoint(x: position.x, y: position.y + h)
-                        wheelView(GoodTaigiWheel.radius(cell), callout: callout, highlight: highlight)
+                        wheelView(GoodTaigiWheel.radius(cell), style: look.goodTaigiWheelStyle, callout: callout, highlight: highlight)
                             .position(GoodTaigiWheel.center(touch: touch, cell: cell, top: -candidateTheme.height))
                     } else {
                         Text(preview).font(.title3).padding(10).background(highlight.fill, in: Capsule())
@@ -277,16 +277,35 @@ struct GoodTaigiGrid: View {
         }
     }
 
-    private func wheelView(_ r: CGFloat, callout: KeyboardCalloutStyle?, highlight: (fill: Color, text: Color)) -> some View {
+    private func wheelView(
+        _ r: CGFloat,
+        style: GoodTaigiWheelStyle,
+        callout: KeyboardCalloutStyle?,
+        highlight: (fill: Color, text: Color),
+    ) -> some View {
         ZStack {
-            floating(Circle(), callout: callout)
+            if style != .beads {
+                floating(Circle(), callout: callout)
+            }
+            if style == .sector {
+                ForEach(1 ..< 9, id: \.self) { i in
+                    GoodTaigiWheelSector(slot: i).fill(i == picked ? highlight.fill : Color.clear)
+                }
+                GoodTaigiWheelSpokes().stroke((callout?.foregroundColor ?? Color.primary).opacity(0.15), lineWidth: 1)
+            }
             ForEach(1 ..< 9, id: \.self) { i in
                 let angle = Double(i - 1) * Double.pi / 4
+                let hasLabel = !petals[i].trimmingCharacters(in: .whitespaces).isEmpty
                 Text(petals[i]).lineLimit(1).minimumScaleFactor(0.4)
                     .font(.system(size: r * 0.2, weight: .medium))
                     .foregroundStyle(i == picked ? highlight.text : callout?.foregroundColor ?? Color.primary)
                     .frame(width: r * 0.46, height: r * 0.46)
-                    .background(i == picked ? highlight.fill : Color.clear, in: Circle())
+                    .background(i == picked && style != .sector ? highlight.fill : Color.clear, in: Circle())
+                    .background {
+                        if style == .beads, hasLabel {
+                            floating(Circle(), callout: callout)
+                        }
+                    }
                     .offset(x: CGFloat(cos(angle)) * r * 0.74, y: CGFloat(sin(angle)) * r * 0.74)
             }
             Text(preview).lineLimit(1).minimumScaleFactor(0.36)

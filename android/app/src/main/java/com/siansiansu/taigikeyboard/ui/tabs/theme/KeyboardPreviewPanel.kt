@@ -54,6 +54,7 @@ import com.siansiansu.taigikeyboard.ime.text.keyboard.KeyboardMode
 import com.siansiansu.taigikeyboard.ime.text.keyboard.goodTaigiPage
 import com.siansiansu.taigikeyboard.ime.text.keyboard.isLandscape
 import com.siansiansu.taigikeyboard.ime.text.layout.LayoutManager
+import com.siansiansu.taigikeyboard.ime.theme.GoodTaigiWheelStyle
 import com.siansiansu.taigikeyboard.ime.theme.KeyboardColorSettings
 import com.siansiansu.taigikeyboard.ime.theme.ThemeAppearance
 import com.siansiansu.taigikeyboard.ime.theme.getColorFromAttr
@@ -82,6 +83,7 @@ fun KeyboardPreviewPanel(
     // saved key look. The Layout-tab appearance editor omits it (it has no shadow
     // control) and stays flat.
     keyShadowIntensity: Float = ThemeAppearance.DEFAULT_KEY_SHADOW_INTENSITY,
+    goodTaigiWheelStyle: GoodTaigiWheelStyle = GoodTaigiWheelStyle.CIRCLE,
     isNightMode: Boolean = false,
     // The theme editor's preview switch: the GoodTaigi grid or the key rows; null shows the keyboard in use.
     showsGoodTaigi: Boolean? = null,
@@ -145,6 +147,7 @@ fun KeyboardPreviewPanel(
             keyShadowIntensity = keyShadowIntensity,
             keyHeightScale = keyHeightScale,
             candidateTextSizeScale = candidateTextSizeScale,
+            goodTaigiWheelStyle = goodTaigiWheelStyle,
             customCalloutLabels = remember(activeCustomLayout, previewInputMode) { prefs.customCalloutLabels(previewInputMode) },
         )
 

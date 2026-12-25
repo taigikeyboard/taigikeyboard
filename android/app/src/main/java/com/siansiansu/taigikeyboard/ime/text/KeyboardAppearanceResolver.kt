@@ -55,6 +55,7 @@ internal class KeyboardAppearanceResolver(
             keyShadowIntensity = theme.keyShadowIntensity,
             keyHeightScale = theme.keyHeightScale,
             candidateTextSizeScale = theme.candidateTextSizeScale,
+            goodTaigiWheelStyle = theme.goodTaigiWheelStyle,
             customCalloutLabels = prefs.customCalloutLabels(prefs.inputMode),
         )
     }
