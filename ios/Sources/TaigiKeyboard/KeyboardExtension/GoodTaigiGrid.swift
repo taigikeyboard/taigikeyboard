@@ -92,6 +92,7 @@ struct GoodTaigiGrid: View {
         // Fill and text together or neither: a theme without a callout color keeps the adaptive look.
         let callout = look.colorSettings.calloutFill == nil ? nil : parent.calloutStyle.themed(by: look.colorSettings)
         let highlight = look.colorSettings.goodTaigiHighlight
+        let isLight = look.colorSettings.keyTextColor?.isDark ?? (parent.keyboardContext.colorScheme == .light)
         let arrangement = arrangement
         let joinsSpace = page == .english && arrangement.joinsEnglishSpace
         GeometryReader { proxy in
@@ -149,7 +150,11 @@ struct GoodTaigiGrid: View {
                 }
             }
             .overlay {
-                GoodTaigiTouchSurface(keepsCurrent: { choosing || tracking }) { event in
+                GoodTaigiTouchSurface(
+                    // By the key text, not the color scheme: a custom theme looks the same in both.
+                    trailColor: switches.trail ? (isLight ? GoodTaigiTrail.onLightKeys : GoodTaigiTrail.onDarkKeys).color : nil,
+                    keepsCurrent: { choosing || tracking },
+                ) { event in
                     switch event {
                     case let .changed(samples):
                         touching = true

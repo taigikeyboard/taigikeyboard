@@ -6,6 +6,7 @@ import SwiftUI
 struct GoodTaigiSwitches: DynamicProperty {
     @AppStorage("gridDigits", store: SharedSettings.sharedUserDefaults) var digits = false
     @AppStorage("gridWheel", store: SharedSettings.sharedUserDefaults) var wheel = true
+    @AppStorage("gridTrail", store: SharedSettings.sharedUserDefaults) var trail = false
     @AppStorage("gridToneRing", store: SharedSettings.sharedUserDefaults) var toneRing = false
     @AppStorage("gridHints", store: SharedSettings.sharedUserDefaults) var hints = true
     @AppStorage("gridLetters", store: SharedSettings.sharedUserDefaults) var letters = false
@@ -23,13 +24,14 @@ struct GoodTaigiSwitches: DynamicProperty {
         let isOn: Binding<Bool>
     }
 
-    /// The rows of the Settings tab's section and the keyboard's settings panel, in order: hints, extra
+    /// The rows of the Settings tab's section and the keyboard's settings panel, in order: what shows, extra
     /// flicks on the page keys, how finals are flicked, which finals come out, then tones.
     @MainActor
     func rows(_ lang: DisplayLanguageStore) -> [Row] {
         [
             Row(id: "gridHints", label: lang.string(.layoutGridHints), isOn: $hints),
             Row(id: "gridWheel", label: lang.string(.layoutGridWheel), isOn: $wheel),
+            Row(id: "gridTrail", label: lang.string(.layoutGridTrail), isOn: $trail),
             Row(id: "gridLetters", label: lang.string(.layoutGridLetters), isOn: $letters),
             Row(id: "gridDigits", label: lang.string(.layoutGridDigits), isOn: $digits),
             Row(id: "gridTriples", label: "iau · uai / oai  \(lang.string(.layoutGridTriples))", isOn: $triples),

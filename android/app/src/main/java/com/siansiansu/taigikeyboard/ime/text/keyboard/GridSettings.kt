@@ -17,7 +17,9 @@ internal class GridSettings(
     config: String,
 ) {
     private val parts = config.split('\u001e')
-    val flags = parts.first().take(5).padEnd(5, '0') + (parts.getOrNull(1) ?: "100").take(3).padEnd(3, '0')
+
+    // grid on, hints, dialect, en → ian, letters; then triples, triangle, direct ng, finger trail.
+    val flags = parts.first().take(5).padEnd(5, '0') + (parts.getOrNull(1) ?: "1000").take(4).padEnd(4, '0')
     val quick = entries(parts.first().drop(5))
     val marks = entries(parts.getOrNull(2).orEmpty())
 
@@ -34,6 +36,7 @@ internal class GridSettings(
 
     val showsHints get() = flags[1] == '1'
     val hasLetters get() = flags[4] == '1'
+    val showsTrail get() = flags[8] == '1'
     val hasDigits get() = extra[0] == '1'
     val showsWheel get() = extra[1] == '1'
     val hasToneRing get() = extra[2] == '1'

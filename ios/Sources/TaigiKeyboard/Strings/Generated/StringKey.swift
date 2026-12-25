@@ -181,6 +181,7 @@ enum StringKey: String {
     case keyboardSplitKeyboard = "i18n_keyboard_splitKeyboard"
     case layoutGridDigits = "i18n_layout_gridDigits"
     case layoutGridWheel = "i18n_layout_gridWheel"
+    case layoutGridTrail = "i18n_layout_gridTrail"
     case layoutGridOpen = "i18n_layout_gridOpen"
     case layoutGridStopped = "i18n_layout_gridStopped"
     case layoutGridRing = "i18n_layout_gridRing"

@@ -15,7 +15,7 @@ internal class GoodTaigiSwitch(
 )
 
 /**
- * The rows of the Settings tab's GoodTaigi section and the keyboard's settings panel, in order: hints, extra
+ * The rows of the Settings tab's GoodTaigi section and the keyboard's settings panel, in order: what shows, extra
  * flicks on the page keys, how finals are flicked, which finals come out, then tones. Mirrors iOS
  * `GoodTaigiSwitches.rows`.
  */
@@ -42,6 +42,7 @@ internal fun goodTaigiSwitches(prefs: PrefHelper): List<GoodTaigiSwitch> {
     return listOf(
         flag(1, L10n.layoutGridHints),
         extra(1, L10n.layoutGridWheel),
+        flag(8, L10n.layoutGridTrail),
         flag(4, L10n.layoutGridLetters),
         extra(0, L10n.layoutGridDigits),
         flag(5, "iau · uai / oai  ${L10n.layoutGridTriples}"),

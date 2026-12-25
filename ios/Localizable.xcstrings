@@ -3547,6 +3547,24 @@
         }
       }
     },
+    "i18n_layout_gridTrail": {
+      "comment": "GoodTaigi keyboard preferences in the app: whether the finger leaves a line that fades out behind it. The web version's label.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Finger trail"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "指の軌跡を表示"
+          }
+        }
+      }
+    },
     "i18n_layout_gridTriangle": {
       "comment": "GoodTaigi keyboard preferences in the app.",
       "extractionState": "manual",

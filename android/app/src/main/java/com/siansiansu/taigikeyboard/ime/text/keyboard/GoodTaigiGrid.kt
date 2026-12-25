@@ -55,6 +55,7 @@ import com.siansiansu.taigikeyboard.ime.text.keyboard.GoodTaigiTouchTracker.Phas
 import com.siansiansu.taigikeyboard.ime.text.layout.GoodTaigiArrangement
 import com.siansiansu.taigikeyboard.ime.theme.GoodTaigiWheelStyle
 import com.siansiansu.taigikeyboard.ime.theme.getColorFromAttr
+import com.siansiansu.taigikeyboard.ime.theme.isDarkArgb
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -103,8 +104,9 @@ internal fun GoodTaigiGrid(
     val raw by composer.rawInput.collectAsState()
     val mode = appearance.inputMode
     val minimumStep = with(LocalDensity.current) { MINIMUM_STEP.toPx() }
-    val session = remember(ime, config, page, mode, left, composer, minimumStep) {
-        GridSession(ime, showsCross = GridSettings(config).showsWheel, minimumStep)
+    val trail = rememberTrail(config)
+    val session = remember(ime, config, page, mode, left, composer, minimumStep, trail) {
+        GridSession(ime, showsCross = GridSettings(config).showsWheel, minimumStep, trail)
     }
     DisposableEffect(session) { onDispose { session.dispose() } }
     // The width of the other layouts' punctuation, not the lead script: 文/A flips only the width
@@ -130,6 +132,7 @@ internal fun GoodTaigiGrid(
             val place = (0 until GOOD_TAIGI_KEYS).firstOrNull { key(it) == flick.key } ?: return@let
             FlickOverlay(flick, place, appearance, dimensions, Modifier.matchParentSize())
         }
+        TrailOverlay(trail, appearance, Modifier.matchParentSize())
     }
 }
 
@@ -152,7 +155,8 @@ internal fun GoodTaigiPreviewGrid(
     val request = remember(settings, page, mode, isFullWidth) { settings.request(page, mode, raw = "", isFullWidth, left = false) }
     val gridHeight = goodTaigiGridHeight(rowCount, dimensions)
     val minimumStep = with(LocalDensity.current) { MINIMUM_STEP.toPx() }
-    val gesture = remember(request, minimumStep) { PreviewGesture(minimumStep) }
+    val trail = rememberTrail(config)
+    val gesture = remember(request, minimumStep, trail) { PreviewGesture(minimumStep, trail) }
     DisposableEffect(gesture) { onDispose { gesture.reset() } }
     Box(
         Modifier.pointerInteropFilter { event ->
@@ -163,7 +167,28 @@ internal fun GoodTaigiPreviewGrid(
     ) {
         GoodTaigiKeys(request, settings, appearance, dimensions, gridHeight, isPreview = true)
         GestureOverlay(gesture, settings.showsWheel, appearance, Size(dimensions.containerWidth / 5f, gridHeight / 4f), Modifier.matchParentSize())
+        TrailOverlay(trail, appearance, Modifier.matchParentSize())
     }
+}
+
+/** The finger trail of a grid with [config]; null when it is off. */
+@Composable
+private fun rememberTrail(config: String): GoodTaigiTrailState? {
+    val minimumStep = with(LocalDensity.current) { GoodTaigiTrail.MINIMUM_STEP.dp.toPx() }
+    return remember(config, minimumStep) { if (GridSettings(config).showsTrail) GoodTaigiTrailState(minimumStep) else null }
+}
+
+@Composable
+private fun TrailOverlay(
+    trail: GoodTaigiTrailState?,
+    appearance: KeyboardAppearance,
+    modifier: Modifier,
+) {
+    if (trail == null) return
+    val context = LocalContext.current
+    // By the key text, not night mode: a custom theme looks the same in both.
+    val keyText = appearance.colorSettings.keyTextColor ?: remember(context) { getColorFromAttr(context, R.attr.key_fgColor) }
+    GoodTaigiTrailOverlay(trail, if (isDarkArgb(keyText)) GoodTaigiTrail.ON_LIGHT_KEYS else GoodTaigiTrail.ON_DARK_KEYS, modifier)
 }
 
 /** What [GestureOverlay] draws of the touch in progress. */
@@ -513,6 +538,7 @@ private fun GoodTaigiStroke.Builder.held(): GoodTaigiResult? {
 /** The touch on [GoodTaigiPreviewGrid]: one finger, drawn and dropped. */
 private class PreviewGesture(
     minimumStep: Float,
+    private val trail: GoodTaigiTrailState?,
 ) : GridGesture {
     private val tracker = GoodTaigiTouchTracker(minimumStep)
     private val handler = Handler(Looper.getMainLooper())
@@ -549,7 +575,9 @@ private class PreviewGesture(
         key: (Int) -> Int,
     ): Boolean {
         val events = tracker.track(event.goodTaigiFrame(), keepsCurrent = tracking) { it.x in 0f..5 * w && it.y in 0f..4 * h }
-        for ((phase, touches) in events) {
+        for (contact in events) {
+            trail?.show(contact)
+            val (phase, touches) = contact
             val touch = touches.last()
             x = touch.x
             y = touch.y
@@ -585,6 +613,7 @@ private class GridSession(
     /** Whether a held key of the English or number page opens its cross. */
     private val showsCross: Boolean,
     minimumStep: Float,
+    private val trail: GoodTaigiTrailState?,
 ) : GridGesture {
     private val service = ime.taigikeyboard
     private val manager get() = service.textInputManager
@@ -731,7 +760,10 @@ private class GridSession(
         val events = tracker.track(event.goodTaigiFrame(), keepsCurrent = choosing || tracking) { finger ->
             finger.x in 0f..5 * w && finger.y in 0f..4 * h
         }
-        events.forEach { contact(it.phase, it.touches, w, h, request, key) }
+        events.forEach {
+            trail?.show(it)
+            contact(it.phase, it.touches, w, h, request, key)
+        }
         return true
     }
 

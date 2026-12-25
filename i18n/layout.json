@@ -11,6 +11,11 @@
       "scope": { "platforms": ["android", "ios"], "surfaces": ["host", "extension"] },
       "values": {"hanji": "提示箍仔", "tailo": "Thê-sī khoo-á", "poj": "Thê-sī kho͘-á", "en": "Hint wheel", "ja": "ヒントリング"}
     },
+    "gridTrail": {
+      "comment": "GoodTaigi keyboard preferences in the app: whether the finger leaves a line that fades out behind it. The web version's label.",
+      "scope": { "platforms": ["android", "ios"], "surfaces": ["host", "extension"] },
+      "values": {"hanji": "顯示指頭仔痕", "tailo": "Hián-sī tsíng-thâu-á hûn", "poj": "Hián-sī chéng-thâu-á hûn", "en": "Finger trail", "ja": "指の軌跡を表示"}
+    },
     "gridOpen": {
       "comment": "GoodTaigi layout editor: the tone flicks for one kind of syllable ending, named by the tones it can have.",
       "scope": { "platforms": ["android", "ios"], "surfaces": ["host", "extension"] },
