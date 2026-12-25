@@ -508,6 +508,10 @@ object L10n {
         @Composable get() = stringRes(StringKey.SETTINGS_GLOBE_KEY)
     val settingsGlobeKeyInfo: String
         @Composable get() = stringRes(StringKey.SETTINGS_GLOBE_KEY_INFO)
+    val settingsSpaceFlick: String
+        @Composable get() = stringRes(StringKey.SETTINGS_SPACE_FLICK)
+    val settingsSpaceFlickInfoAndroid: String
+        @Composable get() = stringRes(StringKey.SETTINGS_SPACE_FLICK_INFO_ANDROID)
     val settingsSplitKeyboard: String
         @Composable get() = stringRes(StringKey.SETTINGS_SPLIT_KEYBOARD)
     val settingsSplitKeyboardInfo: String

@@ -455,6 +455,11 @@ class PrefHelper(
 
     var isGlobeKeyEnabled: Boolean by preference(PreferenceKeys.GLOBE_KEY_ENABLED, false)
 
+    // Space-bar flick: a quick left or right flick on the space bar switches between English and
+    // the Taigi mode used last, replacing horizontal space-bar cursor swipe while on. Off by default.
+    // CROSS-PLATFORM INVARIANT — mirrors ios/Sources/TaigiKeyboard/Settings/SharedSettings.swift:isSpaceFlickEnabled (OFF).
+    var isSpaceFlickEnabled: Boolean by preference(PreferenceKeys.SPACE_FLICK_ENABLED, false)
+
     var isSoundFeedbackEnabled: Boolean by preference(PreferenceKeys.SOUND_FEEDBACK_ENABLED, true)
 
     var isVibrationFeedbackEnabled: Boolean by preference(PreferenceKeys.VIBRATION_FEEDBACK_ENABLED, true)
@@ -480,10 +485,11 @@ class PrefHelper(
         get() = candidateDisplayMode.allowsSwapToggle && !isTpsLayout
 
     // The Taigi mode ("tl", "poj" or "tps") in use before English was entered, "tl" when it never was:
-    // what the GoodTaigi grid's 台 key returns to. Written with the mode itself ([LayoutPicks.enterMode]).
+    // what a space-bar flick in English (`SpaceFlick`) and the GoodTaigi grid's 台 key return to.
+    // Written with the mode itself ([LayoutPicks.enterMode]).
     // CROSS-PLATFORM INVARIANT — mirrors iOS SharedSettings.lastTaigiInputMode.
     val lastTaigiInputMode: String
-        get() = cached(PreferenceKeys.LAST_TAIGI_INPUT_MODE, "tl")
+        get() = cached(PreferenceKeys.LAST_TAIGI_INPUT_MODE, "tl").takeUnless { it == "english" } ?: "tl"
 
     /** [LayoutPicks.romanizationScript] now. */
     val romanizationScript: LayoutScript
@@ -1013,44 +1019,52 @@ class PrefHelper(
      */
     suspend fun resetToDefaults() {
         dataStore.edit { prefs ->
-            // User-created themes are user content (like the SQLite user DBs) — preserved across a full settings reset.
-            val userThemes = prefs[PreferenceKeys.USER_THEMES]
-            // So are custom layouts; the selection goes with the rest.
-            val userLayouts = prefs[PreferenceKeys.USER_LAYOUTS]
-            val userGoodTaigiLayouts = prefs[PreferenceKeys.USER_GOOD_TAIGI_LAYOUTS]
-
-            prefs.clear()
-
-            userThemes?.let { prefs[PreferenceKeys.USER_THEMES] = it }
-            userLayouts?.let { prefs[PreferenceKeys.USER_LAYOUTS] = it }
-            userGoodTaigiLayouts?.let { prefs[PreferenceKeys.USER_GOOD_TAIGI_LAYOUTS] = it }
-
-            prefs[PreferenceKeys.INPUT_MODE] = "tl"
-            prefs[PreferenceKeys.IS_HANJI_FIRST] = true
-            prefs[PreferenceKeys.OUTPUT_BOTH_SCRIPTS] = false
-            prefs[PreferenceKeys.KHINSIANN_IN_HANJI] = false
-            prefs[PreferenceKeys.HAN_LO_MIXED] = false
-            prefs[PreferenceKeys.CANDIDATE_DISPLAY_MODE] = CandidateDisplayMode.SIDE_BY_SIDE.storageValue
-            prefs[PreferenceKeys.ENABLE_DOUBLE_TAP_OO] = true
-            prefs[PreferenceKeys.ENABLE_DOUBLE_TAP_NN] = true
-            prefs[PreferenceKeys.AUTO_CAPITALIZATION_ENABLED] = true
-            prefs[PreferenceKeys.AUTO_SPACE_ENABLED] = false
-            prefs[PreferenceKeys.HAN_LO_AUTO_SPACE_ENABLED] = false
-            prefs[PreferenceKeys.HAN_LO_IN_WORD_HYPHEN_ENABLED] = false
-            prefs[PreferenceKeys.FONT_TYPE] = DEFAULT_FONT_TYPE
-            prefs[PreferenceKeys.KEYBOARD_LAYOUT_TYPE] = "phahTaigi"
-            prefs[PreferenceKeys.TPS_OR_MAPS_TO_ER] = true
-            prefs[PreferenceKeys.TOOLBAR_AUTO_COLLAPSE] = true
-            prefs[PreferenceKeys.SPLIT_KEYBOARD_ENABLED] = true
-            prefs[PreferenceKeys.SOUND_FEEDBACK_ENABLED] = true
-            prefs[PreferenceKeys.VIBRATION_FEEDBACK_ENABLED] = true
-            prefs[PreferenceKeys.CUSTOM_DICT_ENABLED] = true
-            prefs[PreferenceKeys.SELECTED_THEME_ID] = DEFAULT_SELECTED_THEME_ID
-
+            applyDefaultPreferences(prefs)
             CompositionRoot.shared(context).logger.debug(TAG) { "All preferences reset to defaults" }
         }
         clearPendingOverlay()
     }
+}
+
+/**
+ * Resets [prefs] to defaults while preserving user themes and custom layouts.
+ * Extracted so JVM tests can pin reset semantics without instantiating DataStore.
+ */
+internal fun applyDefaultPreferences(prefs: MutablePreferences) {
+    // User-created themes are user content (like the SQLite user DBs) — preserved across a full settings reset.
+    val userThemes = prefs[PreferenceKeys.USER_THEMES]
+    // So are custom layouts; the selection goes with the rest.
+    val userLayouts = prefs[PreferenceKeys.USER_LAYOUTS]
+    val userGoodTaigiLayouts = prefs[PreferenceKeys.USER_GOOD_TAIGI_LAYOUTS]
+
+    prefs.clear()
+
+    userThemes?.let { prefs[PreferenceKeys.USER_THEMES] = it }
+    userLayouts?.let { prefs[PreferenceKeys.USER_LAYOUTS] = it }
+    userGoodTaigiLayouts?.let { prefs[PreferenceKeys.USER_GOOD_TAIGI_LAYOUTS] = it }
+
+    prefs[PreferenceKeys.INPUT_MODE] = "tl"
+    prefs[PreferenceKeys.IS_HANJI_FIRST] = true
+    prefs[PreferenceKeys.OUTPUT_BOTH_SCRIPTS] = false
+    prefs[PreferenceKeys.KHINSIANN_IN_HANJI] = false
+    prefs[PreferenceKeys.HAN_LO_MIXED] = false
+    prefs[PreferenceKeys.CANDIDATE_DISPLAY_MODE] = CandidateDisplayMode.SIDE_BY_SIDE.storageValue
+    prefs[PreferenceKeys.ENABLE_DOUBLE_TAP_OO] = true
+    prefs[PreferenceKeys.ENABLE_DOUBLE_TAP_NN] = true
+    prefs[PreferenceKeys.AUTO_CAPITALIZATION_ENABLED] = true
+    prefs[PreferenceKeys.AUTO_SPACE_ENABLED] = false
+    prefs[PreferenceKeys.HAN_LO_AUTO_SPACE_ENABLED] = false
+    prefs[PreferenceKeys.HAN_LO_IN_WORD_HYPHEN_ENABLED] = false
+    prefs[PreferenceKeys.FONT_TYPE] = PrefHelper.DEFAULT_FONT_TYPE
+    prefs[PreferenceKeys.KEYBOARD_LAYOUT_TYPE] = "phahTaigi"
+    prefs[PreferenceKeys.TPS_OR_MAPS_TO_ER] = true
+    prefs[PreferenceKeys.TOOLBAR_AUTO_COLLAPSE] = true
+    prefs[PreferenceKeys.SPACE_FLICK_ENABLED] = false
+    prefs[PreferenceKeys.SPLIT_KEYBOARD_ENABLED] = true
+    prefs[PreferenceKeys.SOUND_FEEDBACK_ENABLED] = true
+    prefs[PreferenceKeys.VIBRATION_FEEDBACK_ENABLED] = true
+    prefs[PreferenceKeys.CUSTOM_DICT_ENABLED] = true
+    prefs[PreferenceKeys.SELECTED_THEME_ID] = PrefHelper.DEFAULT_SELECTED_THEME_ID
 }
 
 /**

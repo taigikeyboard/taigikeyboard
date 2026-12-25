@@ -95,6 +95,9 @@ object PreferenceKeys {
     // string). The default differs on purpose: on here, off in iOS
     // (docs/contributing/cross-platform-alignment.md §3).
     val SPLIT_KEYBOARD_ENABLED = booleanPreferencesKey("keyboard__split_keyboard_enabled")
+
+    // CROSS-PLATFORM INVARIANT — mirrors iOS SharedSettings.isSpaceFlickEnabledKey (OFF).
+    val SPACE_FLICK_ENABLED = booleanPreferencesKey("keyboard__space_flick_enabled")
     val GOOD_TAIGI = stringPreferencesKey("keyboard__good_taigi")
 
     // GoodTaigi custom layouts: the JSON list ([com.siansiansu.taigikeyboard.ime.text.layout.GoodTaigiCustomLayout])

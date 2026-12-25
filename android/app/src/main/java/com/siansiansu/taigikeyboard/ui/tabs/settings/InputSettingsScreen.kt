@@ -95,6 +95,7 @@ fun InputSettingsScreen(
     var toolbarAutoCollapse by remember(resetCounter) { mutableStateOf(prefs.isToolbarAutoCollapse) }
     var isSplitKeyboardEnabled by remember(resetCounter) { mutableStateOf(prefs.isSplitKeyboardEnabled) }
     var isGlobeKeyEnabled by remember(resetCounter) { mutableStateOf(prefs.isGlobeKeyEnabled) }
+    var isSpaceFlickEnabled by remember(resetCounter) { mutableStateOf(prefs.isSpaceFlickEnabled) }
     var soundFeedback by remember(resetCounter) { mutableStateOf(prefs.isSoundFeedbackEnabled) }
     var vibrationFeedback by remember(resetCounter) { mutableStateOf(prefs.isVibrationFeedbackEnabled) }
     var tpsOrMapsToER by remember(resetCounter) { mutableStateOf(prefs.tpsOrMapsToER) }
@@ -360,6 +361,16 @@ fun InputSettingsScreen(
                         onCheckedChange = {
                             isGlobeKeyEnabled = it
                             prefs.isGlobeKeyEnabled = it
+                        },
+                    )
+                    SettingsDivider()
+                    SwitchRow(
+                        label = L10n.settingsSpaceFlick,
+                        checked = isSpaceFlickEnabled,
+                        infoText = L10n.settingsSpaceFlickInfoAndroid,
+                        onCheckedChange = {
+                            isSpaceFlickEnabled = it
+                            prefs.isSpaceFlickEnabled = it
                         },
                     )
                 }
