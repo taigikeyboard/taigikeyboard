@@ -2,7 +2,7 @@
 Type=Application
 Name=台語齒盤
 Name[en]=TaigiKeyboard
-Name[ja]=台語齒盤
+Name[ja]=TaigiKeyboard
 Comment=Taiwanese (Tâi-gí) input method settings
 Comment[zh_TW]=台語輸入法設定
 Exec=taigikeyboard-settings

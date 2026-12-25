@@ -198,7 +198,7 @@ test("a chord's write keeps the font and the language", async ({ page }) => {
   await expect.poll(() => stored(page)).toMatchObject({ fontType: "iansui" });
   await expect(firstSection(page)).toHaveText("一般");
   // trace: desktop.menuSettings ja.
-  await expect(toggle(page)).toHaveAttribute("title", "台湾語キーボードの設定");
+  await expect(toggle(page)).toHaveAttribute("title", "TaigiKeyboardの設定");
 });
 
 /** @type {ReadonlyArray<readonly [string, string]>} */

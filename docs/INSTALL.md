@@ -64,7 +64,7 @@ fcitx5 -r        # Fcitx5
 ibus restart     # IBus
 ```
 
-Then add 台語齒盤 in `fcitx5-configtool` (Fcitx5), or in your desktop's input source settings (IBus).
+Then add 台語齒盤 (TaigiKeyboard under an English or Japanese locale) in `fcitx5-configtool` (Fcitx5), or in your desktop's input source settings (IBus).
 
 These packages add no repository, so they do not update themselves. Install the newer package the same way to upgrade. Settings and learned words in `~/.config/taigikeyboard/` and `~/.local/share/taigikeyboard/` are kept across upgrades and removal.
 

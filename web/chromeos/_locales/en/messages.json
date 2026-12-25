@@ -1,5 +1,6 @@
 {
   "name": { "message": "TaigiKeyboard: ChromeOS Taiwanese input method" },
+  "inputName": { "message": "TaigiKeyboard" },
   "description": {
     "message": "A free, open-source Taiwanese input method across devices."
   }

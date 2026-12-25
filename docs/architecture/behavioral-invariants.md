@@ -922,16 +922,19 @@ The five main-app bottom-nav tab titles (Home / Theme / Layout / Dictionary / Se
 
 ### `INVARIANT_KEYBOARD_LOCALE_NEUTRAL_TAG`
 
-The IME's OS-declared locale tag is the neutral **`mul`** (BCP-47 "Multiple languages") on both mobile platforms — NOT `nan-*` or `zh-*`. CLDR renders any `nan` tag as "Min Nan **Chinese**" (English) / "閩南語", and the English base name is not overridable from app resources. `mul` renders "Multiple languages / 多種語言", so the OS keyboard list never labels the keyboard as a kind of Chinese.
+The IME's OS-declared locale tag is the neutral **`mul`** (BCP-47 "Multiple languages") on iOS, Android, macOS and Linux — NOT `nan-*` or `zh-*`. CLDR renders any `nan` tag as "Min Nan **Chinese**" (English) / "閩南語", and the English base name is not overridable from app resources. `mul` renders "Multiple languages / 多種語言", so the OS keyboard list never labels the keyboard as a kind of Chinese.
 
 - **iOS**: `KeyboardExtension/Info.plist` → `NSExtension.NSExtensionAttributes.PrimaryLanguage = "mul"` (the static plist language-declaration field; display name per Foundation `Locale.localizedString(forLanguageCode: "mul")`).
 - **Android**: `res/xml/method.xml` subtype → `android:languageTag="mul"`; the deprecated `android:imeSubtypeLocale` is removed, not kept alongside (an OEM preferring the legacy field could re-surface "Min Nan Chinese"). The subtype `android:label` stays `@string/app_name`.
+- **macOS**: `macos/App/Info.plist` → `TISIntendedLanguage = "mul"`.
+- **Linux**: `<language>mul</language>` in `linux/data/taigikeyboard.xml.in` (IBus; GNOME shows "Multiple languages (<name>)", where `nan` gave "Chinese, Min Nan (<name>)") and `LangCode=*` in `linux/fcitx5/src/taigikeyboard.conf.in` (Fcitx5's own code for the same thing, shown as "Multilingual"; `fcitx5-configtool` before 5.1.11 shows `mul` as bare text).
+- **Not covered**: Windows registers a TSF profile under a LANGID and ChromeOS an input component under a language it lists; both stay Taiwan Chinese (`0x0404`, `zh-TW`).
 
 **Scope**: OS-visible keyboard chrome only. Independent of `INVARIANT_DISPLAY_LANGUAGE_AUTOMATIC_RESOLUTION`.
 
 **Unverified**: the iOS per-app language picker (Settings → App → Language) reads `CFBundleLocalizations`, the compiled `.lproj` set and pbxproj `knownRegions`; do NOT claim it is Chinese-free until checked on device.
 
-**Tests**: no unit test. Dogfood: on an English-locale device the keyboard list shows "台語齒盤" / "Multiple languages", never "Min Nan Chinese".
+**Tests**: no unit test. Dogfood: on an English-locale device the keyboard list shows "TaigiKeyboard" / "Multiple languages", never "Min Nan Chinese".
 
 ## §40 — NextWord learning decisions are platform-neutral
 

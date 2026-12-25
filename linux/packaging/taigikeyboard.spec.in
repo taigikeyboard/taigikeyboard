@@ -39,6 +39,7 @@ cp -a @STAGEROOT@/. %{buildroot}/
 %{_datadir}/fcitx5/addon/taigikeyboard.conf
 %{_datadir}/fcitx5/inputmethod/taigikeyboard.conf
 %{_datadir}/ibus/component/taigikeyboard.xml
+%{_datadir}/locale/*/LC_MESSAGES/taigikeyboard.mo
 %{_datadir}/taigikeyboard/
 %{_datadir}/applications/tw.taigikeyboard.Settings.desktop
 %{_datadir}/icons/hicolor/*/apps/taigikeyboard.png
