@@ -552,6 +552,9 @@ fn dedupe_by_reading(
 fn custom_canonical_tl(roman: &str, input_mode: phonetics::InputMode) -> String {
     let mode = phonetics::api::stored_roman_mode(roman, input_mode);
     if mode != phonetics::InputMode::Tps && phonetics::api::contains_tps(roman) {
+        if roman.contains('\u{02d9}') && roman.chars().any(|c| c.is_whitespace() || c == '-') {
+            return roman.to_owned();
+        }
         let tl = phonetics::api::custom_search_reading(roman);
         return phonetics::api::canonical_tl_form(&tl, phonetics::InputMode::Tl);
     }
