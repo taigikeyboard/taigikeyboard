@@ -111,6 +111,13 @@ internal fun lastCluster(text: String): String {
     return if (start == BreakIterator.DONE) "" else text.substring(start, end)
 }
 
+/** The grapheme clusters of [text] in order: a letter and its combining marks (`o\u0358`) are one. */
+internal fun clusters(text: String): List<String> =
+    generateSequence(text) { it.substring(firstCluster(it).length) }
+        .takeWhile { it.isNotEmpty() }
+        .map(::firstCluster)
+        .toList()
+
 /** First grapheme cluster in [text], or `""` when empty. */
 internal fun firstCluster(text: String): String {
     if (text.isEmpty()) return ""

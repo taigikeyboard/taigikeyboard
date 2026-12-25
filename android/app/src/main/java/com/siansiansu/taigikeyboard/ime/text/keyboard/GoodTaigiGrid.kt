@@ -48,6 +48,7 @@ import com.siansiansu.taigikeyboard.engine.proto.GoodTaigiPage
 import com.siansiansu.taigikeyboard.engine.proto.GoodTaigiResult
 import com.siansiansu.taigikeyboard.engine.proto.GoodTaigiStroke
 import com.siansiansu.taigikeyboard.ime.text.composing.ComposingManager
+import com.siansiansu.taigikeyboard.ime.text.composing.clusters
 import com.siansiansu.taigikeyboard.ime.text.key.KeyCode
 import com.siansiansu.taigikeyboard.ime.text.key.KeyData
 import com.siansiansu.taigikeyboard.ime.text.keyboard.GoodTaigiTouchTracker.Phase
@@ -982,7 +983,8 @@ private class GridSession(
             "punctuation", "character" -> ime.dispatchKeyPress(KeyData.ofEntry(result.preview))
             else -> {
                 result.tokensList.forEach { token ->
-                    token.forEach { ime.dispatchKeyPress(KeyData.ofEntry(it.toString())) }
+                    // POJ o\u0358 is one key press, as on a key of its own: its dot alone would end the composition.
+                    clusters(token).forEach { ime.dispatchKeyPress(KeyData.ofEntry(it)) }
                 }
                 if (result.literal.isNotEmpty()) {
                     service.currentInputConnection?.let {

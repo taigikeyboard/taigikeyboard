@@ -848,7 +848,12 @@ fn split_candidate(s: &Stroke, out: &mut Output) {
         out.endpoint = "@again".into();
     }
     for (at, c) in tail.char_indices().skip(1).take(16) {
-        if c.is_ascii_digit() || crate::tps::is_tps_tone_mark(c) || !valid(&tail[..at]) {
+        // A tone, or the dot of POJ o͘, stays with the letter before it.
+        if c.is_ascii_digit()
+            || c == '\u{358}'
+            || crate::tps::is_tps_tone_mark(c)
+            || !valid(&tail[..at])
+        {
             continue;
         }
         let rest = &tail[at..];
@@ -1626,6 +1631,20 @@ mod tests {
         s.tones[27] = "#lâi".into();
         s.path = vec![0, 0, 350];
         assert_eq!(resolve(&s).tokens, ["lai5"]);
+    }
+    #[test]
+    fn a_split_keeps_the_dot_of_poj_oo_on_its_letter() {
+        let split = resolve(&Stroke {
+            key: 17,
+            mode: "poj".into(),
+            raw: "ho\u{358}lang".into(),
+            path: vec![0, 0, 0],
+            ..Default::default()
+        });
+        assert_eq!(
+            (split.action.as_str(), split.tokens),
+            ("split", vec!["lang".to_owned()])
+        );
     }
     #[test]
     fn labels_and_preview_follow_shift() {
