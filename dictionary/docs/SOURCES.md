@@ -82,7 +82,7 @@ current-at-release values when cutting a dictionary refresh.
 - **Publisher**: 公共電視文化事業基金會 / 公視台語台 (PTS Taigi)
 - **Origin URL**: <https://www.taigitv.org.tw/taigi-words>
 - **Format**: JSON (scraped)
-- **Captured**: `data/raw/taigitv.json` → 2026-03-19 14:49 UTC
+- **Captured**: `data/raw/taigitv.json` → 2026-12-25 07:49 UTC
 - **Licence**: **CC BY 4.0** — verified 2026-09-05 against the publisher (公視台語台 台語新詞辭庫, <https://www.taigitv.org.tw/taigi-words>).
 - **Notes**: Supplement dictionary for neologisms; ~2.1k rows.
 - **Update watch**: `.github/workflows/taigitv-watch.yml` reads the whole list
