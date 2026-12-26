@@ -498,7 +498,7 @@ enum LayoutKind: CaseIterable {
 
 /// The name field and where the layout shows, among `uses` (Universal / Tâi-lô / Pe̍h-ōe-jī /
 /// Phonetic Symbols when creating; a romanization layout's three or none for a TPS one when
-/// editing), with Cancel and `confirmTitle`: OK when creating a layout (Layout tab), Save when
+/// editing; the three scripts for a GoodTaigi one), with Cancel and `confirmTitle`: OK when creating a layout (Layout tab), Save when
 /// saving an edit. The create card's sheet also offers `kind` and `link`, a shared layout link to import
 /// instead.
 struct LayoutDetailsSheet: View {

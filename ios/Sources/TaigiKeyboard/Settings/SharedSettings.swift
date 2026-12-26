@@ -357,7 +357,7 @@ final class SharedSettings {
 
     /// The script the live romanization selection belongs to: the live mode's; in English and TPS the
     /// one used last (`enterLayoutScript`).
-    private var layoutScriptOwner: LayoutScript {
+    var layoutScriptOwner: LayoutScript {
         LayoutScript(rawValue: inputMode.rawValue)
             ?? LayoutScript(rawValue: userDefaults.value(for: Self.layoutScriptOwnerKey))
             ?? LayoutScript(inputMode: romanizationInputMode)
@@ -470,8 +470,8 @@ final class SharedSettings {
     }
 
     /// The flick slots every GoodTaigi card shared before they became custom layouts (2026-12):
-    /// customized ones become two layouts named `name`, one for the romanizations and one for TPS
-    /// because the slots typed in both, selected when the grid is on; then the old values go. Kept for
+    /// customized ones become three layouts named `name`, one for each script because the slots typed
+    /// in all of them, selected when the grid is on; then the old values go. Kept for
     /// the next launch when a layout cannot be written. The app and the keyboard can both run this:
     /// the ids are fixed and a layout already saved is left alone, so neither saves one twice nor
     /// replaces it with what is left of the old values.
@@ -482,7 +482,8 @@ final class SharedSettings {
         ]
         guard stored.contains(where: { userDefaults.object(forKey: $0.key) != nil }), GoodTaigiSlotBank.hasDefaults else { return }
         let targets: [(LayoutUse, id: String)] = [
-            (.universal, "6F0D7A16-0C5B-4B0E-9C55-2B8A3B1F2D10"), (.tps, "6F0D7A16-0C5B-4B0E-9C55-2B8A3B1F2D11"),
+            (.tl, "6F0D7A16-0C5B-4B0E-9C55-2B8A3B1F2D10"), (.poj, "6F0D7A16-0C5B-4B0E-9C55-2B8A3B1F2D12"),
+            (.tps, "6F0D7A16-0C5B-4B0E-9C55-2B8A3B1F2D11"),
         ]
         for (use, id) in targets {
             var layout = GoodTaigiCustomLayout(id: UUID(uuidString: id)!, name: name, use: use)
@@ -497,8 +498,12 @@ final class SharedSettings {
             else { continue }
             guard goodTaigiLayoutStore.save(layout) else { return }
             if !goodTaigiModes.isEmpty {
-                for key in use == .tps ? [Self.tpsGoodTaigiLayoutIdKey] : [Self.goodTaigiLayoutIdKey, Self.pojGoodTaigiLayoutIdKey] {
-                    userDefaults.set(id, for: key)
+                // Until the scripts are stored, Pe̍h-ōe-jī reads the Tâi-lô id (`goodTaigiLayoutIdKey(for:)`).
+                if userDefaults.string(forKey: Self.goodTaigiScriptsKey) == nil {
+                    userDefaults.set(goodTaigiModes.map(\.rawValue).sorted().joined(separator: ","), forKey: Self.goodTaigiScriptsKey)
+                }
+                for mode in use.modes {
+                    userDefaults.set(id, for: goodTaigiLayoutIdKey(for: mode))
                 }
             }
         }
@@ -1201,11 +1206,13 @@ final class SharedSettings {
         goodTaigiLayoutStore.save(layout)
     }
 
-    /// Saves a copy of `layout` named `name` right after it, leaving the selection alone. Returns
-    /// false at the cap or on write failure.
+    /// Saves a copy of `layout` named `name` right after it, leaving the selection alone; the copy of a
+    /// universal layout takes one script (`LayoutUse.goodTaigiUse`). Returns false at the cap or on write failure.
     @discardableResult
     func duplicateGoodTaigiLayout(_ layout: GoodTaigiCustomLayout, named name: String) -> Bool {
-        goodTaigiLayoutStore.save(layout.duplicated(named: name), after: layout.id)
+        var copy = layout.duplicated(named: name)
+        copy.use = layout.use.goodTaigiUse(current: layoutScriptOwner.inputMode)
+        return goodTaigiLayoutStore.save(copy, after: layout.id)
     }
 
     /// Deletes the layout with `id`; deleting the selected one leaves the built-in grid selected.

@@ -123,6 +123,7 @@ fun LayoutScreen(
         createKind = kindsBelowCap.first()
         createName = ""
         createUse = if (inputMode == "tps") LayoutUse.TPS else LayoutUse.UNIVERSAL
+        if (createKind == LayoutKind.GOOD_TAIGI) createUse = createUse.goodTaigiUse(prefs.layoutScriptOwner.inputMode)
         customizedMode = null
         customizedBase = null
         createLink = ""
@@ -256,10 +257,10 @@ fun LayoutScreen(
                         },
                     )
                 } else {
-                    // The link says which kind it is, and carries its own name and use; the name field is for a new layout only.
+                    // The link says which kind it is, and carries its own name and use (one script for a universal GoodTaigi layout); the name field is for a new layout only.
                     val isImported =
                         CustomLayoutLink.layout(link, tables)?.let { prefs.importCustomLayout(it.copy(name = it.name.trim().ifEmpty { defaultName })) }
-                            ?: CustomLayoutLink.goodTaigiLayout(link, GridSettings::defaultSlots)?.let { prefs.importGoodTaigiLayout(it.copy(name = it.name.trim().ifEmpty { defaultName })) }
+                            ?: CustomLayoutLink.goodTaigiLayout(link, GridSettings::defaultSlots)?.let { prefs.importGoodTaigiLayout(it.copy(name = it.name.trim().ifEmpty { defaultName }, use = it.use.goodTaigiUse(prefs.layoutScriptOwner.inputMode))) }
                             ?: false
                     if (!isImported) {
                         Toast.makeText(context, stringResolver.resolve(StringKey.COMMON_IMPORT_FAILED), Toast.LENGTH_SHORT).show()
@@ -270,11 +271,15 @@ fun LayoutScreen(
         ) {
             val isBlank = customizedMode == null
             if (isBlank) {
-                OptionMenu(L10n.settingsKeyboardLayout, kindsBelowCap, createKind, { stringRes(it.labelKey) }, onSelect = { createKind = it })
+                OptionMenu(L10n.settingsKeyboardLayout, kindsBelowCap, createKind, { stringRes(it.labelKey) }, onSelect = {
+                    createKind = it
+                    if (it == LayoutKind.GOOD_TAIGI) createUse = createUse.goodTaigiUse(prefs.layoutScriptOwner.inputMode)
+                })
             }
             // A regular layout keeps to the uses its base table serves.
             val uses =
                 when {
+                    createKind == LayoutKind.GOOD_TAIGI -> LayoutUse.goodTaigi
                     customizedBase == null -> LayoutUse.entries
                     customizedMode == "tps" -> listOf(LayoutUse.TPS)
                     else -> LayoutUse.romanization

@@ -92,7 +92,7 @@ struct GoodTaigiEditorView: View {
                 Button(lang.string(.commonSave)) {
                     if isEditing {
                         pendingName = draft.name
-                        pendingUse = draft.use
+                        pendingUse = draft.use.goodTaigiUse(current: SharedSettings.shared.layoutScriptOwner.inputMode)
                         showsSaveSheet = true
                     } else if SharedSettings.shared.saveGoodTaigiLayout(draft) {
                         // A failed write (past the cap) keeps the editor open with the draft.
@@ -109,6 +109,7 @@ struct GoodTaigiEditorView: View {
             LayoutDetailsSheet(
                 name: $pendingName,
                 use: $pendingUse,
+                uses: LayoutUse.goodTaigi,
                 confirmTitle: lang.string(.commonSave),
                 onConfirm: commit,
             )
@@ -182,7 +183,7 @@ struct GoodTaigiEditorView: View {
 
     /// The script the board pictures.
     private var mode: InputMode {
-        draft.use.cardMode(current: SharedSettings.shared.inputMode)
+        draft.use.cardMode(current: SharedSettings.shared.layoutScriptOwner.inputMode)
     }
 
     /// Every key's labels as the draft makes them, `layerSlots` for each engine key.

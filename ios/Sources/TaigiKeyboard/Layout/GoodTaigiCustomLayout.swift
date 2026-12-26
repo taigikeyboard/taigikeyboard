@@ -222,4 +222,11 @@ extension LayoutUse {
         case .tps: .tps
         }
     }
+
+    /// The use a GoodTaigi layout takes from this one: itself, or for universal the script of `current`,
+    /// the romanization mode used last.
+    func goodTaigiUse(current: InputMode) -> LayoutUse {
+        guard self == .universal else { return self }
+        return cardMode(current: current) == .poj ? .poj : .tl
+    }
 }

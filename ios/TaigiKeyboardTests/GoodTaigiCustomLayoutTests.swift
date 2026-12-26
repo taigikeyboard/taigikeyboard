@@ -186,7 +186,26 @@ final class GoodTaigiCustomLayoutTests: XCTestCase {
         XCTAssertEqual(settings.shownLayout(in: .poj), .goodTaigi(shared.id))
     }
 
-    func testCarryOver_sharedSlotsBecomeOneSelectedLayoutPerScriptKind() {
+    func testGoodTaigiUse_isNeverUniversal() {
+        let cases: [(LayoutUse, current: InputMode, expected: LayoutUse)] = [
+            (.universal, .tl, .tl), (.universal, .poj, .poj), (.universal, .tps, .tl), (.universal, .english, .tl),
+            (.tl, .poj, .tl), (.poj, .tl, .poj), (.tps, .tl, .tps),
+        ]
+        for (use, current, expected) in cases {
+            XCTAssertEqual(use.goodTaigiUse(current: current), expected, "\(use) in \(current)")
+        }
+    }
+
+    func testDuplicate_ofAUniversalLayoutTakesTheScriptUsedLast() throws {
+        let shared = layout(.universal)
+        XCTAssertTrue(settings.importGoodTaigiLayout(shared))
+        settings.inputMode = .poj
+        settings.inputMode = .english
+        XCTAssertTrue(settings.duplicateGoodTaigiLayout(shared, named: "Copy"))
+        XCTAssertEqual(settings.loadGoodTaigiLayouts().map(\.use), [.universal, .poj])
+    }
+
+    func testCarryOver_sharedSlotsBecomeOneSelectedLayoutPerScript() {
         var quick = GoodTaigiSlotBank.quick.defaults
         quick.swapAt(1, 2)
         defaults.set(quick.joined(separator: "\u{1f}"), forKey: "gridShortcuts")
@@ -196,7 +215,7 @@ final class GoodTaigiCustomLayoutTests: XCTestCase {
         settings.carryOverGoodTaigiSlots(named: "Kut Tâi-gí")
         settings.carryOverGoodTaigiSlots(named: "Kut Tâi-gí")
 
-        XCTAssertEqual(settings.loadGoodTaigiLayouts().map(\.use), [.universal, .tps])
+        XCTAssertEqual(settings.loadGoodTaigiLayouts().map(\.use), [.tl, .poj, .tps])
         for mode in [InputMode.tl, .poj, .tps] {
             let carried = settings.goodTaigiLayout(for: mode)
             XCTAssertEqual(carried?.name, "Kut Tâi-gí", "\(mode)")
@@ -220,7 +239,7 @@ final class GoodTaigiCustomLayoutTests: XCTestCase {
         settings.carryOverGoodTaigiSlots(named: "x")
 
         XCTAssertEqual(settings.goodTaigiLayout(for: .tl), edited)
-        XCTAssertEqual(settings.loadGoodTaigiLayouts().count, 2)
+        XCTAssertEqual(settings.loadGoodTaigiLayouts().count, 3)
         XCTAssertNil(defaults.object(forKey: "gridMarks"))
     }
 
