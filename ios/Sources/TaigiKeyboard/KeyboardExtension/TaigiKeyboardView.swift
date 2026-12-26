@@ -266,6 +266,8 @@ struct TaigiKeyboardView: View {
 
     /// Writes the input mode and moves the view with it, so no frame shows the old one.
     func switchInputMode(to mode: InputMode) {
+        // The theme editor's preview shows the Taigi keyboards only; its switch between them stands in the Taigi candidate row.
+        guard showsGoodTaigi == nil || mode != .english else { return }
         currentInputMode = mode
         settings.inputMode = mode
     }

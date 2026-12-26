@@ -107,7 +107,7 @@
       "values": { "hanji": "自訂佈局", "tailo": "Tsū-tīng pòo-kio̍k", "poj": "Chū-tēng pò͘-kio̍k", "en": "Custom Layouts", "ja": "カスタム配列" }
     },
     "regularKeyboard": {
-      "comment": "Create-layout dialog, keyboard picker: a layout over the ordinary key rows (the other item is GoodTaigi). Also the theme editor's preview switch, beside GoodTaigi. TL/POJ DRAFT — pending USER proofread.",
+      "comment": "Create-layout dialog, keyboard picker: a layout over the ordinary key rows (the other item is GoodTaigi). Also, like GoodTaigi, the VoiceOver / TalkBack label of the theme editor's button that switches the preview to it. TL/POJ DRAFT — pending USER proofread.",
       "scope": { "platforms": ["android", "ios"], "surfaces": ["host"] },
       "values": { "hanji": "一般齒盤", "tailo": "It-puann khí-puânn", "poj": "It-poaⁿ khí-pôaⁿ", "en": "Regular Keyboard", "ja": "通常のキーボード" }
     },

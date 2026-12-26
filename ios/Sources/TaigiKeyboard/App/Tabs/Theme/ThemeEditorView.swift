@@ -161,20 +161,24 @@ struct ThemeEditorView: View {
             // preview doubles as the direction control (drag to set the angle); while
             // it is a photo, as the position control (drag to move, pinch to zoom the photo; a
             // gesture hint shows until the first touch).
-            // The panel has its own color and a line on top, apart from the settings it follows.
-            VStack(spacing: 0) {
-                Divider()
-                previewBar
-                if !isPreviewCollapsed {
+            // It is the keyboard at its own size, with a line on top, apart from the settings it follows.
+            if !isPreviewCollapsed {
+                VStack(spacing: 0) {
+                    Divider()
                     preview
-                        .padding(.bottom, 12)
                 }
+                .background(Color(.systemGray5))
             }
-            .background(Color(.systemGray5))
         }
         .navigationTitle(viewModel.name)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                previewToggle
+            }
+            if #available(iOS 26.0, *) {
+                ToolbarSpacer(.fixed, placement: .topBarTrailing)
+            }
             ToolbarItem(placement: .confirmationAction) {
                 Button(lang.string(.commonSave)) {
                     if viewModel.isEditing {
@@ -233,49 +237,50 @@ struct ThemeEditorView: View {
         )
     }
 
-    /// How large the pinned preview draws the keyboard, so the settings above keep most of the screen.
-    // CROSS-PLATFORM INVARIANT — mirrors android .../ui/tabs/theme/ThemeEditorScreen.kt PREVIEW_SCALE.
-    private static let previewScale: CGFloat = 0.8
-
-    /// The preview panel's one row: which keyboard it shows, and the button that folds the keyboard
-    /// away (or back), freeing the screen for the settings list.
-    private var previewBar: some View {
-        HStack(spacing: 4) {
-            Picker("", selection: $previewsGoodTaigi) {
-                Text(lang.string(.layoutRegularKeyboard)).tag(false)
-                Text(lang.string(.layoutGoodTaigi)).tag(true)
-            }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            Button {
-                withAnimation(.easeInOut(duration: 0.2)) { isPreviewCollapsed.toggle() }
-            } label: {
-                Image(latinSystemName: isPreviewCollapsed ? "chevron.up" : "chevron.down")
-                    .font(AppStyle.captionFont)
-                    .foregroundColor(.secondary)
-                    .frame(width: 44, height: 44)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(lang.string(isPreviewCollapsed ? .themePreviewExpand : .themePreviewCollapse))
+    /// Folds the preview away (or back), freeing the screen for the settings list.
+    private var previewToggle: some View {
+        Button {
+            withAnimation(.easeInOut(duration: 0.2)) { isPreviewCollapsed.toggle() }
+        } label: {
+            Image(latinSystemName: isPreviewCollapsed ? "chevron.up" : "chevron.down")
         }
-        .padding(.leading, AppStyle.horizontalPadding)
-        .padding(.trailing, 4)
-        .padding(.vertical, 2)
+        .accessibilityLabel(lang.string(isPreviewCollapsed ? .themePreviewExpand : .themePreviewCollapse))
+    }
+
+    /// Switches the preview between the two keyboards. It takes the place of the candidate bar's expand
+    /// chevron, on a filled circle that sets it apart from the keyboard drawn around it, and is named for
+    /// the keyboard it brings.
+    private var previewSwitch: some View {
+        Button {
+            previewsGoodTaigi.toggle()
+        } label: {
+            Image(latinSystemName: "arrow.left.arrow.right")
+                .resizable()
+                .scaledToFit()
+                .frame(width: 18, height: 18)
+                .foregroundColor(.white)
+                .frame(width: 36, height: 36)
+                .background(AppStyle.accentBlue, in: Circle())
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(lang.string(previewsGoodTaigi ? .layoutRegularKeyboard : .layoutGoodTaigi))
     }
 
     /// The live draft preview with its gradient-direction / photo-position gesture overlay.
     private var preview: some View {
-        ScaledLayout(scale: Self.previewScale) {
-            KeyboardPreviewPanel(
-                appearance: viewModel.appearance,
-                appliesThemeShadow: true,
-                // A user theme renders light whatever the system appearance, as on the keyboard.
-                colorScheme: .light,
-                showsGoodTaigi: previewsGoodTaigi,
-            )
-            .scaleEffect(Self.previewScale, anchor: .topLeading)
-        }
+        KeyboardPreviewPanel(
+            appearance: viewModel.appearance,
+            appliesThemeShadow: true,
+            // A user theme renders light whatever the system appearance, as on the keyboard.
+            colorScheme: .light,
+            showsGoodTaigi: previewsGoodTaigi,
+        )
+        .environment(\.leavesExpandSlotEmpty, true)
+        .fixedSize(horizontal: false, vertical: true)
+        // The candidate bar is drawn a little above its place; the system cuts that off on the keyboard.
+        .clipped()
         .overlay {
             if viewModel.backgroundKind == .gradient {
                 GradientDirectionOverlay(
@@ -299,7 +304,17 @@ struct ThemeEditorView: View {
                 }
             }
         }
-        .clipShape(RoundedRectangle(cornerRadius: 12))
+        // Above the gesture overlays, which take every touch on the keyboard.
+        .overlayPreferenceValue(CandidateExpandSlotKey.self) { slot in
+            GeometryReader { proxy in
+                if let slot {
+                    let rect = proxy[slot]
+                    previewSwitch
+                        .frame(width: rect.width, height: rect.height)
+                        .position(x: rect.midX, y: rect.midY)
+                }
+            }
+        }
     }
 
     private func sliderRow(
@@ -325,20 +340,5 @@ struct ThemeEditorView: View {
             defaultValue: defaultValue,
             onChanged: { _ in },
         )
-    }
-}
-
-/// Lays its one subview out at the full width offered and takes `scale` times its size; the subview
-/// draws itself smaller with a `scaleEffect` from its top leading corner.
-private struct ScaledLayout: Layout {
-    let scale: CGFloat
-
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache _: inout ()) -> CGSize {
-        let size = subviews[0].sizeThatFits(ProposedViewSize(width: proposal.width, height: nil))
-        return CGSize(width: size.width * scale, height: size.height * scale)
-    }
-
-    func placeSubviews(in bounds: CGRect, proposal _: ProposedViewSize, subviews: Subviews, cache _: inout ()) {
-        subviews[0].place(at: bounds.origin, proposal: ProposedViewSize(width: bounds.width / scale, height: bounds.height / scale))
     }
 }

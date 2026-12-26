@@ -8,6 +8,7 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -28,7 +29,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.siansiansu.taigikeyboard.R
 import com.siansiansu.taigikeyboard.ime.dictionary.TaigiWord
@@ -43,6 +44,7 @@ import com.siansiansu.taigikeyboard.ime.text.key.KeyData
 import com.siansiansu.taigikeyboard.ime.text.key.KeyVariation
 import com.siansiansu.taigikeyboard.ime.text.keyboard.GoodTaigiPreviewGrid
 import com.siansiansu.taigikeyboard.ime.text.keyboard.KeyBounds
+import com.siansiansu.taigikeyboard.ime.text.keyboard.KeyDimensions
 import com.siansiansu.taigikeyboard.ime.text.keyboard.KeyDimensionsInput
 import com.siansiansu.taigikeyboard.ime.text.keyboard.KeyEventDispatcher
 import com.siansiansu.taigikeyboard.ime.text.keyboard.KeyTouchCoordinator
@@ -51,6 +53,7 @@ import com.siansiansu.taigikeyboard.ime.text.keyboard.KeyboardLayout
 import com.siansiansu.taigikeyboard.ime.text.keyboard.KeyboardLayoutData
 import com.siansiansu.taigikeyboard.ime.text.keyboard.KeyboardLayoutSolver
 import com.siansiansu.taigikeyboard.ime.text.keyboard.KeyboardMode
+import com.siansiansu.taigikeyboard.ime.text.keyboard.SplitKeyboardPolicy
 import com.siansiansu.taigikeyboard.ime.text.keyboard.isLandscape
 import com.siansiansu.taigikeyboard.ime.text.keyboard.showsGoodTaigiGrid
 import com.siansiansu.taigikeyboard.ime.text.layout.LayoutManager
@@ -61,7 +64,6 @@ import com.siansiansu.taigikeyboard.ime.theme.getColorFromAttr
 import com.siansiansu.taigikeyboard.ime.theme.themeBackground
 import com.siansiansu.taigikeyboard.ime.theme.withNightMode
 import com.siansiansu.taigikeyboard.typeface.TypefaceLoader
-import kotlin.math.roundToInt
 
 // Live keyboard preview panel with candidate bar. The user-theme editor renders it light (the default):
 // a user theme ignores system night mode, as on the keyboard (TaigiKeyboard.syncForcedLight). The
@@ -87,9 +89,11 @@ fun KeyboardPreviewPanel(
     isNightMode: Boolean = false,
     // The theme editor's preview switch: the GoodTaigi grid or the key rows; null shows the keyboard in use.
     showsGoodTaigi: Boolean? = null,
-    // Below 1 the keyboard is laid out as at full size and drawn smaller; the caller gives it that share of the width.
-    scale: Float = 1f,
-) = PreviewConfiguration(isNightMode, scale) {
+    // Room under the keys that the theme surface also covers, as the keyboard leaves over the navigation bar.
+    bottomInset: Dp = 0.dp,
+    // False leaves the expand chevron's place empty, without the divider before it, for the theme editor's own button (PREVIEW_EXPAND_SLOT_WIDTH).
+    showsExpandButton: Boolean = true,
+) = PreviewConfiguration(isNightMode) {
     // The theme surface (solid / gradient / photo) is painted once behind candidate row + keys, as
     // the IME paints it on `text_input_content`; both children stay transparent over it.
     val isDarkTheme = isSystemInDarkTheme()
@@ -116,8 +120,8 @@ fun KeyboardPreviewPanel(
         val activeCustomLayout by remember(prefs) { prefs.observeActiveCustomLayout() }
             .collectAsState(initial = remember(prefs) { prefs.activeCustomLayout })
 
-        // Candidate Display decides whether the 文/A key is in the bottom row.
-        val layoutData = remember(layoutType, activeCustomLayout, previewInputMode, prefs.candidateDisplayMode, themedContext) {
+        // Candidate Display decides whether the 文/A key is in the bottom row, and with the swap the punctuation width.
+        val layoutData = remember(layoutType, activeCustomLayout, previewInputMode, prefs.candidateDisplayMode, prefs.isFullWidthPunctuation, themedContext) {
             val layoutManager = LayoutManager(themedContext, prefs)
             KeyboardLayoutData.from(
                 layoutManager.fetchComputedLayoutForPreview(KeyboardMode.CHARACTERS),
@@ -158,18 +162,7 @@ fun KeyboardPreviewPanel(
         androidx.compose.foundation.layout.BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
             val containerWidthPx = constraints.maxWidth
             if (containerWidthPx == 0) return@BoxWithConstraints
-            val baseKeyHeight = resources.getDimension(R.dimen.key_height)
-            val keyDimensions = KeyboardLayoutSolver.solveKeyDimensions(
-                KeyDimensionsInput(
-                    containerWidth = containerWidthPx,
-                    keyMarginH = resources.getDimensionPixelSize(R.dimen.key_marginH),
-                    keyMarginV = resources.getDimensionPixelSize(R.dimen.key_marginV),
-                    baseKeyHeight = baseKeyHeight,
-                    isLandscape = isLandscape(),
-                    keyHeightScale = keyHeightScale,
-                    candidateTextSizeScale = candidateTextSizeScale,
-                ),
-            )
+            val keyDimensions = previewKeyDimensions(containerWidthPx, keyHeightScale, candidateTextSizeScale)
             val coordinator = remember { KeyTouchCoordinator(NoOpPopupHost, NoOpKeyEventDispatcher) }
             val storedGrid by remember(prefs) { prefs.observeGoodTaigiGridConfig() }.collectAsState(initial = remember(prefs) { prefs.goodTaigiGridConfig })
             // The config's first flag is the switch (showsGoodTaigiGrid).
@@ -181,8 +174,8 @@ fun KeyboardPreviewPanel(
                     colorSettings = colorSettings,
                     candidateTextSizeScale = candidateTextSizeScale,
                     fontType = fontType,
-                    // The bar grows with the keys and the candidate text (SmartbarView.setHeightFactor).
-                    heightPx = (resources.getDimension(R.dimen.smartbar_height) * keyDimensions.smartbarHeightFactor).toInt(),
+                    heightPx = previewBarHeightPx(keyDimensions),
+                    showsExpandButton = showsExpandButton,
                 )
                 CompositionLocalProvider(LocalContext provides themedContext) {
                     if (showsGoodTaigiGrid(grid, KeyboardMode.CHARACTERS, previewInputMode, isSplit = false)) {
@@ -201,7 +194,54 @@ fun KeyboardPreviewPanel(
                 }
             }
         }
+        Spacer(Modifier.height(bottomInset))
     }
+}
+
+// The place of the candidate bar's expand chevron at the bar's end: a 48dp button and its 4dp margin (`smartbar.xml`).
+internal val PREVIEW_EXPAND_SLOT_WIDTH = 52.dp
+
+/** The preview's candidate bar height, for what the theme editor lays over the bar. */
+@Composable
+internal fun previewCandidateBarHeight(
+    keyHeightScale: Float,
+    candidateTextSizeScale: Float,
+): Dp {
+    // The bar's height does not depend on the width.
+    val heightPx = previewBarHeightPx(previewKeyDimensions(containerWidthPx = 0, keyHeightScale, candidateTextSizeScale))
+    return with(LocalDensity.current) { heightPx.toDp() }
+}
+
+// The bar grows with the keys and the candidate text (SmartbarView.setHeightFactor).
+@Composable
+private fun previewBarHeightPx(keyDimensions: KeyDimensions): Int = (LocalResources.current.getDimension(R.dimen.smartbar_height) * keyDimensions.smartbarHeightFactor).toInt()
+
+@Composable
+private fun previewKeyDimensions(
+    containerWidthPx: Int,
+    keyHeightScale: Float,
+    candidateTextSizeScale: Float,
+): KeyDimensions {
+    val resources = LocalResources.current
+    val isLandscape = isLandscape()
+    return KeyboardLayoutSolver.solveKeyDimensions(
+        KeyDimensionsInput(
+            containerWidth = containerWidthPx,
+            keyMarginH = resources.getDimensionPixelSize(R.dimen.key_marginH),
+            keyMarginV = resources.getDimensionPixelSize(R.dimen.key_marginV),
+            baseKeyHeight = resources.getDimension(R.dimen.key_height),
+            isLandscape = isLandscape,
+            keyHeightScale = keyHeightScale,
+            candidateTextSizeScale = candidateTextSizeScale,
+            // As KeyboardImeRoot decides it; the preview never splits.
+            compactLandscapeHeight =
+                SplitKeyboardPolicy.useCompactLandscapeHeight(
+                    isLandscape = isLandscape,
+                    isSplit = false,
+                    screenHeightDp = LocalConfiguration.current.screenHeightDp,
+                ),
+        ),
+    )
 }
 
 // Preview mode never fires pointer events into the coordinator — the
@@ -263,26 +303,20 @@ private val sampleCandidates =
     )
 
 // Renders [content] under a configuration pinned to [isNightMode] so theme attrs and
-// isSystemInDarkTheme() resolve that way (LocalResources derives from LocalContext), and to a
-// display [scale] times as dense: every dp, sp and dimen shrinks alike and touches stay in place,
-// which a drawing scale would break for `pointerInteropFilter`.
+// isSystemInDarkTheme() resolve that way (LocalResources derives from LocalContext).
 @Composable
 private fun PreviewConfiguration(
     isNightMode: Boolean,
-    scale: Float,
     content: @Composable () -> Unit,
 ) {
     val context = LocalContext.current
     val configuration = LocalConfiguration.current
     val pinnedConfiguration =
-        remember(configuration, isNightMode, scale) {
-            configuration.withNightMode(isNightMode).apply { densityDpi = (densityDpi * scale).roundToInt() }
-        }
+        remember(configuration, isNightMode) { configuration.withNightMode(isNightMode) }
     val pinnedContext = remember(context, pinnedConfiguration) { context.createConfigurationContext(pinnedConfiguration) }
     CompositionLocalProvider(
         LocalContext provides pinnedContext,
         LocalConfiguration provides pinnedConfiguration,
-        LocalDensity provides Density(pinnedContext),
         content = content,
     )
 }
@@ -304,6 +338,7 @@ private fun CandidatePreviewRow(
     candidateTextSizeScale: Float,
     fontType: String,
     heightPx: Int,
+    showsExpandButton: Boolean,
 ) {
     val context = LocalContext.current
     val isDarkTheme = isSystemInDarkTheme()
@@ -353,18 +388,22 @@ private fun CandidatePreviewRow(
             onCandidateClick = { _, _ -> },
             modifier = Modifier.weight(1f),
         )
-        Box(
-            modifier =
-                Modifier
-                    .width(1.dp)
-                    .height(32.dp)
-                    .background(dividerColor),
-        )
-        Icon(
-            painter = painterResource(R.drawable.ic_keyboard_arrow_down),
-            contentDescription = null,
-            modifier = Modifier.padding(end = 4.dp).size(48.dp).padding(2.dp),
-            tint = chromeTint,
-        )
+        if (showsExpandButton) {
+            Box(
+                modifier =
+                    Modifier
+                        .width(1.dp)
+                        .height(32.dp)
+                        .background(dividerColor),
+            )
+            Icon(
+                painter = painterResource(R.drawable.ic_keyboard_arrow_down),
+                contentDescription = null,
+                modifier = Modifier.padding(end = 4.dp).size(48.dp).padding(2.dp),
+                tint = chromeTint,
+            )
+        } else {
+            Spacer(Modifier.width(PREVIEW_EXPAND_SLOT_WIDTH))
+        }
     }
 }

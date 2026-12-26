@@ -17,6 +17,7 @@ struct CandidateSuggestionsRow: View {
 
     @EnvironmentObject private var expandState: CandidateExpandState
     @Environment(\.candidateTheme) private var theme
+    @Environment(\.leavesExpandSlotEmpty) private var leavesExpandSlotEmpty
 
     // Resolves the expand-chevron a11y label under the display-language picker (live-switch on read).
     @Environment(DisplayLanguageStore.self) private var lang
@@ -32,12 +33,18 @@ struct CandidateSuggestionsRow: View {
             } else {
                 taigiCandidateList
 
-                separator
+                if leavesExpandSlotEmpty {
+                    Color.clear
+                        .frame(width: Self.expandSlotWidth, height: theme.height)
+                        .anchorPreference(key: CandidateExpandSlotKey.self, value: .bounds) { $0 }
+                } else {
+                    separator
 
-                Spacer()
-                    .frame(width: 0)
+                    Spacer()
+                        .frame(width: 0)
 
-                expandChevronButton
+                    expandChevronButton
+                }
             }
         }
     }
@@ -65,6 +72,7 @@ struct CandidateSuggestionsRow: View {
         return style
     }
 
+    private static let expandSlotWidth: CGFloat = 42
     private static let rowID = "candidate_row"
 
     private var taigiCandidateList: some View {
@@ -140,7 +148,7 @@ struct CandidateSuggestionsRow: View {
                 .font(KeyboardFonts.globalFont(size: 18))
                 .foregroundColor(theme.primaryTextColor)
                 .scaleEffect(1.2)
-                .frame(width: 42, height: theme.height)
+                .frame(width: Self.expandSlotWidth, height: theme.height)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
