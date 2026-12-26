@@ -33,6 +33,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -185,6 +186,9 @@ private fun EmojiKey(
             emojiSet.base()
         }
     }
+    // The gesture block starts once, at the first touch; it must not keep that moment's skin tone.
+    val currentBase by rememberUpdatedState(base)
+    val currentOnEmojiClick by rememberUpdatedState(onEmojiClick)
     var showVariantsPopup by remember { mutableStateOf(false) }
 
     Box(
@@ -193,7 +197,7 @@ private fun EmojiKey(
             .pointerInput(Unit) {
                 detectTapGestures(
                     onTap = {
-                        onEmojiClick(base)
+                        currentOnEmojiClick(currentBase)
                     },
                     onLongPress = {
                         if (hasVariations) {
