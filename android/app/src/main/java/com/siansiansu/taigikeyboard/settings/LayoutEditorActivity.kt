@@ -17,7 +17,7 @@ import java.util.UUID
 
 // Hosts the custom-layout editor (create or edit), launched from the Layout tab; a full-screen
 // Activity like ThemeEditorActivity, so the board and tray are not squeezed by the tab bar. Save
-// stores and applies the layout (PrefHelper.saveCustomLayout); the Layout tab and the keyboard follow
+// stores the layout (PrefHelper.saveCustomLayout); the Layout tab and the keyboard follow
 // through their DataStore flows.
 class LayoutEditorActivity : ComponentActivity() {
     companion object {

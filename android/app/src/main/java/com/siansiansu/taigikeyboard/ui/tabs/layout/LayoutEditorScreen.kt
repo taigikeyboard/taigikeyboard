@@ -75,7 +75,7 @@ import java.util.Collections
 // long-press list sits in LayoutCalloutStrip below the board: tap two slots and the swap button to
 // swap or move, a slot, a tray character and the swap button to fill it, a slot then the trash to empty it. The undo
 // button steps back one edit at a time. Nothing is stored until Save; Back discards the draft. A new
-// layout arrives named, its use (LayoutUse) chosen on the Layout tab, and Save stores and applies it;
+// layout arrives named, its use (LayoutUse) chosen on the Layout tab, and Save stores it;
 // an edit's Save opens the name dialog to rename it or change its use first. Mirrors iOS LayoutEditorView.
 
 @OptIn(ExperimentalMaterial3Api::class)

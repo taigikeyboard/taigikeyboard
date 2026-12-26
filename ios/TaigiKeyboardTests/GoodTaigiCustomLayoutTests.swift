@@ -67,14 +67,14 @@ final class GoodTaigiCustomLayoutTests: XCTestCase {
         XCTAssertEqual(saved.first?.customized(.ring)?[1], " ê ")
     }
 
-    func testSave_selectsTheLayoutInAModeItShowsIn() {
+    func testApply_selectsTheLayoutInAModeItShowsIn() {
         let cases: [(LayoutUse, from: InputMode, to: InputMode)] = [
             (.universal, .tl, .tl), (.universal, .poj, .poj), (.tl, .poj, .tl), (.poj, .tl, .poj), (.tps, .tl, .tps),
         ]
         for (use, from, to) in cases {
             settings.inputMode = from
             let saved = layout(use)
-            XCTAssertTrue(settings.saveGoodTaigiLayout(saved))
+            XCTAssertTrue(settings.saveAndApply(saved))
             XCTAssertEqual(settings.inputMode, to, "\(use)")
             XCTAssertEqual(settings.goodTaigiLayout(for: to), saved, "\(use)")
         }
@@ -84,14 +84,14 @@ final class GoodTaigiCustomLayoutTests: XCTestCase {
         settings.inputMode = .poj
         for mode in [InputMode.english, .tps] {
             settings.inputMode = mode
-            XCTAssertTrue(settings.saveGoodTaigiLayout(layout()))
+            XCTAssertTrue(settings.saveAndApply(layout()))
             XCTAssertEqual(settings.inputMode, .poj, "\(mode)")
         }
     }
 
     func testActive_waitsWhileAnotherScriptShows() {
         let saved = layout(.tl)
-        XCTAssertTrue(settings.saveGoodTaigiLayout(saved))
+        XCTAssertTrue(settings.saveAndApply(saved))
         XCTAssertNil(settings.goodTaigiLayout(for: .poj))
         XCTAssertNil(settings.goodTaigiLayout(for: .tps))
         XCTAssertEqual(settings.goodTaigiLayout(for: .tl), saved)
@@ -99,7 +99,7 @@ final class GoodTaigiCustomLayoutTests: XCTestCase {
 
     func testBuiltInAndRegularCardsEndTheSelection() {
         let saved = layout()
-        XCTAssertTrue(settings.saveGoodTaigiLayout(saved))
+        XCTAssertTrue(settings.saveAndApply(saved))
         settings.selectGoodTaigi(.tl)
         XCTAssertNil(settings.goodTaigiLayout(for: .tl))
 
@@ -112,7 +112,7 @@ final class GoodTaigiCustomLayoutTests: XCTestCase {
 
     func testDelete_theSelectedLayoutLeavesTheBuiltInGrid() {
         let saved = layout()
-        XCTAssertTrue(settings.saveGoodTaigiLayout(saved))
+        XCTAssertTrue(settings.saveAndApply(saved))
         XCTAssertTrue(settings.deleteGoodTaigiLayout(id: saved.id))
         XCTAssertNil(settings.goodTaigiLayout(for: .tl))
         XCTAssertTrue(defaults.bool(forKey: "goodTaigi"))
@@ -120,14 +120,14 @@ final class GoodTaigiCustomLayoutTests: XCTestCase {
 
     func testImport_addsAtTheEndWithoutSelecting_andStopsAtTheCap() {
         let selected = layout()
-        XCTAssertTrue(settings.saveGoodTaigiLayout(selected))
+        XCTAssertTrue(settings.saveAndApply(selected))
         for count in 2 ... UserLayoutStore<GoodTaigiCustomLayout>.maxLayouts {
             let imported = layout(.tps)
-            XCTAssertTrue(settings.importGoodTaigiLayout(imported))
+            XCTAssertTrue(settings.saveGoodTaigiLayout(imported))
             XCTAssertEqual(settings.loadGoodTaigiLayouts().count, count)
             XCTAssertEqual(settings.loadGoodTaigiLayouts().last, imported)
         }
-        XCTAssertFalse(settings.importGoodTaigiLayout(layout()))
+        XCTAssertFalse(settings.saveGoodTaigiLayout(layout()))
         XCTAssertEqual(settings.inputMode, .tl)
         XCTAssertEqual(settings.goodTaigiLayout(for: .tl), selected)
     }
@@ -135,8 +135,8 @@ final class GoodTaigiCustomLayoutTests: XCTestCase {
     func testRomanizationAndTpsKeepTheirOwnSelection() {
         let romanization = layout()
         let tps = layout(.tps)
-        XCTAssertTrue(settings.saveGoodTaigiLayout(romanization))
-        XCTAssertTrue(settings.saveGoodTaigiLayout(tps))
+        XCTAssertTrue(settings.saveAndApply(romanization))
+        XCTAssertTrue(settings.saveAndApply(tps))
         settings.inputMode = .tl
         XCTAssertEqual(settings.goodTaigiLayout(for: .tl), romanization)
         settings.inputMode = .tps
@@ -150,10 +150,10 @@ final class GoodTaigiCustomLayoutTests: XCTestCase {
     func testTheRomanizationsKeepTheirOwnSelection() {
         let tl = layout()
         let poj = layout()
-        XCTAssertTrue(settings.saveGoodTaigiLayout(tl))
+        XCTAssertTrue(settings.saveAndApply(tl))
         settings.inputMode = .poj
         XCTAssertFalse(defaults.bool(forKey: "goodTaigi"))
-        XCTAssertTrue(settings.saveGoodTaigiLayout(poj))
+        XCTAssertTrue(settings.saveAndApply(poj))
         XCTAssertEqual(settings.shownLayout(in: .tl), .goodTaigi(tl.id))
         XCTAssertEqual(settings.shownLayout(in: .poj), .goodTaigi(poj.id))
         XCTAssertTrue(settings.deleteGoodTaigiLayout(id: poj.id))
@@ -163,7 +163,7 @@ final class GoodTaigiCustomLayoutTests: XCTestCase {
     /// Until 2026-12 both romanizations shared one selection.
     func testASharedSelectionStaysInBothRomanizationsUntilPicked() {
         let shared = layout()
-        XCTAssertTrue(settings.importGoodTaigiLayout(shared))
+        XCTAssertTrue(settings.saveGoodTaigiLayout(shared))
         defaults.set(true, forKey: "goodTaigi")
         defaults.set(shared.id.uuidString, forKey: "goodTaigiLayoutId")
         XCTAssertEqual(settings.shownLayout(in: .poj), .goodTaigi(shared.id))
@@ -199,7 +199,7 @@ final class GoodTaigiCustomLayoutTests: XCTestCase {
         settings.carryOverGoodTaigiSlots(named: "x")
         var edited = try XCTUnwrap(settings.goodTaigiLayout(for: .tl))
         edited[.quick][2] = "lí hó"
-        XCTAssertTrue(settings.saveGoodTaigiLayout(edited))
+        XCTAssertTrue(settings.saveAndApply(edited))
 
         // The other process still held old values and writes them back.
         defaults.set(Array(repeating: "", count: 18).joined(separator: "\u{1f}"), forKey: "gridMarks")
@@ -240,14 +240,14 @@ final class GoodTaigiCustomLayoutTests: XCTestCase {
         layout[.stoppedTones][1] = "#a"
         layout[.marks][1] = "abc"
         layout[.ring][1] = "x"
-        XCTAssertTrue(settings.saveGoodTaigiLayout(layout))
+        XCTAssertTrue(settings.saveAndApply(layout))
 
         settings.clearTypedGoodTaigiText()
 
         XCTAssertEqual(settings.loadGoodTaigiLayouts(), [expected])
 
         // Once only, so a later change of the built-in contents erases nothing.
-        XCTAssertTrue(settings.saveGoodTaigiLayout(layout))
+        XCTAssertTrue(settings.saveAndApply(layout))
         settings.clearTypedGoodTaigiText()
         XCTAssertEqual(settings.loadGoodTaigiLayouts(), [layout])
     }

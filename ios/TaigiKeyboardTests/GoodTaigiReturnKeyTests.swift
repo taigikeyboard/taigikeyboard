@@ -60,7 +60,7 @@ final class GoodTaigiReturnKeyTests: XCTestCase {
         for choice in romanization + [LayoutChoice(layout: .tps, mode: .tps)] {
             settings.selectGoodTaigi(choice.mode)
             XCTAssertTrue(settings.isGoodTaigiGridOn)
-            choice.apply(to: settings)
+            settings.chooseLayout(.builtIn(choice.layout), for: choice.mode)
             for mode in [choice.mode, .english] {
                 settings.inputMode = mode
                 XCTAssertFalse(settings.isGoodTaigiGridOn, "\(choice) \(mode)")

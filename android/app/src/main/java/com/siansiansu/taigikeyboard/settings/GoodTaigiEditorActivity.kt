@@ -13,7 +13,7 @@ import com.siansiansu.taigikeyboard.ui.tabs.layout.GoodTaigiEditorScreen
 import java.util.UUID
 
 // Hosts the custom GoodTaigi layout editor (create or edit), launched from the Layout tab like
-// LayoutEditorActivity. Save stores and applies the layout (PrefHelper.saveGoodTaigiLayout).
+// LayoutEditorActivity. Save stores the layout (PrefHelper.saveGoodTaigiLayout).
 class GoodTaigiEditorActivity : ComponentActivity() {
     companion object {
         private const val EXTRA_LAYOUT_ID = "layout_id"

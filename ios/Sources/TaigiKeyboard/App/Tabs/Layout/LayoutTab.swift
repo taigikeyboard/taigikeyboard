@@ -2,14 +2,18 @@ import SwiftUI
 
 /// Layout tab.
 ///
-/// A gallery of horizontal shelves (`GalleryShelf`, shared with the Theme tab): Custom Layouts
-/// (the user's layouts, GoodTaigi ones last, after a create card whose menu picks a regular or a
-/// GoodTaigi layout; a sheet then names it and picks where it shows, and opens `LayoutEditorView` or
-/// `GoodTaigiEditorView`), then one shelf per script — Tâi-lô, Pe̍h-ōe-jī, Phonetic Symbols — with
-/// every built-in layout it can show, the GoodTaigi card last. Each script has its own layout, so
-/// each shelf checks its own card, or a custom card is checked while any script shows it. A card
-/// enters its shelf's script and changes that script's layout only. A custom card's menu shares its link
-/// (`CustomLayoutLink`); a link pasted into the create sheet adds the layout it carries.
+/// A gallery of horizontal shelves (`GalleryShelf`, shared with the Theme tab), in two parts.
+///
+/// Custom Layouts manages the user's layouts, GoodTaigi ones last: a create card whose menu picks a
+/// regular or a GoodTaigi layout (a sheet then names it and picks where it shows, and opens
+/// `LayoutEditorView` or `GoodTaigiEditorView`), then a card per layout, which opens its editor. A card's
+/// menu shares its link (`CustomLayoutLink`); a link pasted into the create sheet adds the layout it
+/// carries. Nothing here changes the layout in use.
+///
+/// Then one shelf per script — Tâi-lô, Pe̍h-ōe-jī, Phonetic Symbols — chooses that script's layout: the
+/// custom layouts that show in it, every built-in one, the GoodTaigi card last. Each script has its own
+/// layout, so each shelf checks one card, and a layout for both romanizations is on both shelves. A card
+/// changes its shelf's script only and leaves the input mode alone.
 struct LayoutTab: View {
     private enum CreateKind: Identifiable {
         case regular, goodTaigi
@@ -77,31 +81,33 @@ struct LayoutTab: View {
                             }
                         }
                         ForEach(customLayouts) { layout in
-                            customLayoutCard(layout, isSelected: shownLayouts.values.contains(.custom(layout.id)))
+                            customLayoutCard(layout)
                         }
                         ForEach(goodTaigiLayouts) { layout in
-                            goodTaigiLayoutCard(layout, isSelected: shownLayouts.values.contains(.goodTaigi(layout.id)))
+                            goodTaigiLayoutCard(layout)
                         }
                     }
 
                     ForEach(LayoutChoice.shelves, id: \.mode) { shelf in
                         GalleryShelf(title: lang.string(shelf.mode.displayNameKey)) {
+                            ForEach(customLayouts.filter { $0.use.shows(in: shelf.mode) }) { layout in
+                                choiceCard(layout.name, .custom(layout.id), for: shelf.mode) {
+                                    LayoutKeyGrid(rows: layout.rows(withGlobe: false))
+                                }
+                            }
+                            ForEach(goodTaigiLayouts.filter { $0.use.shows(in: shelf.mode) }) { layout in
+                                choiceCard(layout.name, .goodTaigi(layout.id), for: shelf.mode) {
+                                    GalleryScreenshot(imageName: GoodTaigiCard.previewImageName(for: shelf.mode), title: layout.name)
+                                }
+                            }
                             ForEach(shelf.choices, id: \.self) { choice in
                                 let title = lang.string(choice.layout.displayNameKey)
-                                GalleryCard(
-                                    title: title,
-                                    isSelected: shownLayouts[choice.mode] == .builtIn(choice.layout),
-                                    onTap: { select(choice) },
-                                ) {
+                                choiceCard(title, .builtIn(choice.layout), for: choice.mode) {
                                     GalleryScreenshot(imageName: choice.previewImageName, title: title)
                                 }
                             }
                             let title = lang.string(.layoutGoodTaigi)
-                            GalleryCard(
-                                title: title,
-                                isSelected: shownLayouts[shelf.mode] == .goodTaigi(nil),
-                                onTap: { selectGoodTaigi(shelf.mode) },
-                            ) {
+                            choiceCard(title, .goodTaigi(nil), for: shelf.mode) {
                                 GalleryScreenshot(imageName: GoodTaigiCard.previewImageName(for: shelf.mode), title: title)
                             }
                         }
@@ -151,12 +157,31 @@ struct LayoutTab: View {
         }
     }
 
-    private func customLayoutCard(_ layout: CustomLayout, isSelected: Bool) -> some View {
-        GalleryCard(title: layout.name, isSelected: isSelected, onTap: { apply(layout) }) {
+    /// A card on a script's shelf: checked while it is that script's layout, and makes it so.
+    private func choiceCard(
+        _ title: String,
+        _ choice: ShownLayout,
+        for mode: InputMode,
+        @ViewBuilder preview: () -> some View,
+    ) -> some View {
+        GalleryCard(
+            title: title,
+            isSelected: shownLayouts[mode] == choice,
+            onTap: {
+                withAnimation(.easeInOut(duration: 0.15)) {
+                    SharedSettings.shared.chooseLayout(choice, for: mode)
+                    reloadShownLayouts()
+                }
+            },
+            preview: preview,
+        )
+    }
+
+    private func customLayoutCard(_ layout: CustomLayout) -> some View {
+        GalleryCard(title: layout.name, isSelected: false, onTap: { editorRoute = .edit(layout) }) {
             LayoutKeyGrid(rows: layout.rows(withGlobe: false))
         } accessory: {
             GalleryCardMenu(title: layout.name) {
-                Button(lang.string(.themeCardMenuApply)) { apply(layout) }
                 Button(lang.string(.commonEdit)) { editorRoute = .edit(layout) }
                 shareButton(for: layout.id)
                 if canAddLayout {
@@ -171,12 +196,11 @@ struct LayoutTab: View {
         }
     }
 
-    private func goodTaigiLayoutCard(_ layout: GoodTaigiCustomLayout, isSelected: Bool) -> some View {
-        GalleryCard(title: layout.name, isSelected: isSelected, onTap: { apply(layout) }) {
+    private func goodTaigiLayoutCard(_ layout: GoodTaigiCustomLayout) -> some View {
+        GalleryCard(title: layout.name, isSelected: false, onTap: { editorRoute = .editGoodTaigi(layout) }) {
             GalleryScreenshot(imageName: GoodTaigiCard.previewImageName(for: layout.use.cardMode(current: inputMode)), title: layout.name)
         } accessory: {
             GalleryCardMenu(title: layout.name) {
-                Button(lang.string(.themeCardMenuApply)) { apply(layout) }
                 Button(lang.string(.commonEdit)) { editorRoute = .editGoodTaigi(layout) }
                 shareButton(for: layout.id)
                 if canAddGoodTaigiLayout {
@@ -214,11 +238,11 @@ struct LayoutTab: View {
     private func importLayout(from link: String) -> Bool {
         if var layout = CustomLayoutLink.layout(from: link) {
             layout.name = nameOrDefault(layout.name)
-            return SharedSettings.shared.importCustomLayout(layout)
+            return SharedSettings.shared.saveCustomLayout(layout)
         }
         if var layout = CustomLayoutLink.goodTaigiLayout(from: link) {
             layout.name = nameOrDefault(layout.name)
-            return SharedSettings.shared.importGoodTaigiLayout(layout)
+            return SharedSettings.shared.saveGoodTaigiLayout(layout)
         }
         return false
     }
@@ -235,30 +259,6 @@ struct LayoutTab: View {
 
     private var canAddGoodTaigiLayout: Bool {
         goodTaigiLayouts.count < UserLayoutStore<GoodTaigiCustomLayout>.maxLayouts
-    }
-
-    private func select(_ choice: LayoutChoice) {
-        withAnimation(.easeInOut(duration: 0.15)) {
-            choice.apply(to: SharedSettings.shared)
-        }
-    }
-
-    private func selectGoodTaigi(_ mode: InputMode) {
-        withAnimation(.easeInOut(duration: 0.15)) {
-            SharedSettings.shared.selectGoodTaigi(mode)
-        }
-    }
-
-    private func apply(_ layout: CustomLayout) {
-        withAnimation(.easeInOut(duration: 0.15)) {
-            SharedSettings.shared.applyCustomLayout(layout)
-        }
-    }
-
-    private func apply(_ layout: GoodTaigiCustomLayout) {
-        withAnimation(.easeInOut(duration: 0.15)) {
-            SharedSettings.shared.applyGoodTaigiLayout(layout)
-        }
     }
 
     /// The stored values the scripts' layouts are read from, compared as one.
@@ -296,7 +296,7 @@ enum LayoutEditorRoute: Hashable {
 
 // MARK: - Layout choice
 
-/// One Layout-tab card: a built-in layout and the script whose shelf it is on.
+/// One Layout-tab card of a built-in layout: the layout and the script whose shelf it is on.
 struct LayoutChoice: Hashable {
     struct Shelf {
         let mode: InputMode
@@ -313,11 +313,5 @@ struct LayoutChoice: Hashable {
 
     var previewImageName: String {
         layout.previewImageName(for: mode)
-    }
-
-    /// Enters the script first, which brings back its own layout; the card then replaces that one only.
-    func apply(to settings: SharedSettings) {
-        settings.inputMode = mode
-        settings.keyboardLayoutType = layout
     }
 }

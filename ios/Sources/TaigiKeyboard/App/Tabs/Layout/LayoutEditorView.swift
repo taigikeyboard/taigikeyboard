@@ -6,7 +6,7 @@ import SwiftUI
 /// long-press list sits in `LayoutCalloutStrip` below the board: tap two slots and the swap button to
 /// swap or move, a slot, a tray character and the swap button to fill it, a slot then the trash to empty it. The undo
 /// button steps back one edit at a time. Nothing is stored until Save; Back discards the draft. A new
-/// layout arrives named, its use (`LayoutUse`) chosen on the Layout tab, and Save stores and applies
+/// layout arrives named, its use (`LayoutUse`) chosen on the Layout tab, and Save stores
 /// it; an edit's Save opens `LayoutDetailsSheet` to rename it or change its use first.
 struct LayoutEditorView: View {
     @Environment(DisplayLanguageStore.self) private var lang
@@ -419,7 +419,7 @@ struct LayoutEditorView: View {
         }
     }
 
-    /// Names the draft from the sheet (blank → "New Layout") and sets its use, saves and applies it,
+    /// Names the draft from the sheet (blank → "New Layout") and sets its use, saves it,
     /// then closes the sheet and the editor. A failed write keeps the sheet open with the draft intact.
     private func commit() {
         let trimmed = pendingName.trimmingCharacters(in: .whitespacesAndNewlines)

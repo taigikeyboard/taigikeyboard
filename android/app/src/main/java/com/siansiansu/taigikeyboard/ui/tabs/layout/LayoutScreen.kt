@@ -59,16 +59,20 @@ import com.siansiansu.taigikeyboard.ui.components.GalleryShelf
 import com.siansiansu.taigikeyboard.ui.components.NameDialog
 import com.siansiansu.taigikeyboard.ui.theme.AppStyle
 
-// Layout tab main screen: shelves of layout cards (shared gallery chrome with the Theme tab) —
-// Custom Layouts (a create card whose menu picks a regular keyboard or a GoodTaigi one and whose dialog
-// names the layout and picks where it shows, then opens LayoutEditorActivity / GoodTaigiEditorActivity; then the user's layouts with an
-// apply / edit / share / duplicate / delete menu; a link pasted into the create dialog adds the layout
-// it carries instead, whichever kind the dialog is for), then one shelf per script — Tâi-lô, Pe̍h-ōe-jī, Phonetic
-// Symbols — with every built-in layout it can show, the GoodTaigi card last. Each script has its own layout, so each
-// shelf checks its own card, or a custom card is checked while any script shows it. A card enters its shelf's script
-// and changes that script's layout only. Mirrors iOS LayoutTab.
+// Layout tab main screen: shelves of layout cards (shared gallery chrome with the Theme tab), in two parts.
+//
+// Custom Layouts manages the user's layouts: a create card whose menu picks a regular keyboard or a GoodTaigi one and
+// whose dialog names the layout and picks where it shows, then opens LayoutEditorActivity / GoodTaigiEditorActivity
+// (a link pasted into the dialog adds the layout it carries instead, whichever kind the dialog is for); then a card
+// per layout, which opens its editor, with an edit / share / duplicate / delete menu. Nothing here changes the layout
+// in use.
+//
+// Then one shelf per script — Tâi-lô, Pe̍h-ōe-jī, Phonetic Symbols — chooses that script's layout: the custom layouts
+// that show in it, every built-in one, the GoodTaigi card last. Each script has its own layout, so each shelf checks
+// one card, and a layout for both romanizations is on both shelves. A card changes its shelf's script only and leaves
+// the input mode alone. Mirrors iOS LayoutTab.
 
-/** One script's shelf: the input mode its cards enter and the built-in layouts it offers. */
+/** One script's shelf: the input mode its cards set the layout of and the built-in layouts it offers. */
 internal data class LayoutShelf(
     val inputMode: String,
     val titleKey: StringKey,
@@ -99,7 +103,6 @@ fun LayoutScreen(
         .collectAsStateWithLifecycle(initialValue = remember(prefs) { prefs.loadGoodTaigiLayouts() })
     val context = LocalContext.current
     val stringResolver = LocalStringResolver.current
-    val isDark = isSystemInDarkTheme()
     var showCreateMenu by remember { mutableStateOf(false) }
     // The create dialog names a GoodTaigi layout, not a regular one.
     var createsGoodTaigi by rememberSaveable { mutableStateOf(false) }
@@ -175,22 +178,14 @@ fun LayoutScreen(
                 customLayouts.forEach { layout ->
                     GalleryCard(
                         title = layout.name,
-                        isSelected = ShownLayout.Custom(layout.id) in shownLayouts.values,
-                        onClick = { prefs.applyCustomLayout(layout) },
-                        preview = {
-                            LayoutKeyGrid(
-                                rows = tables.previewRows(layout),
-                                base = layout.base,
-                                isDark = isDark,
-                                modifier = Modifier.fillMaxSize().semantics { contentDescription = layout.name },
-                            )
-                        },
+                        isSelected = false,
+                        onClick = { context.startActivity(LayoutEditorActivity.editIntent(context, layout.id)) },
+                        preview = { CustomLayoutPreview(layout, tables) },
                         accessory = {
                             GalleryCardMenu(
                                 contentDescription = layout.name,
                                 actions =
                                     buildList {
-                                        add(GalleryCardAction(L10n.themeCardMenuApply) { prefs.applyCustomLayout(layout) })
                                         add(
                                             GalleryCardAction(L10n.commonEdit) {
                                                 context.startActivity(LayoutEditorActivity.editIntent(context, layout.id))
@@ -215,8 +210,8 @@ fun LayoutScreen(
                 goodTaigiLayouts.forEach { layout ->
                     GalleryCard(
                         title = layout.name,
-                        isSelected = ShownLayout.GoodTaigi(layout.id) in shownLayouts.values,
-                        onClick = { prefs.applyGoodTaigiLayout(layout) },
+                        isSelected = false,
+                        onClick = { context.startActivity(GoodTaigiEditorActivity.editIntent(context, layout.id)) },
                         preview = {
                             GalleryScreenshot(
                                 previewRes = KeyboardLayoutOptions.goodTaigiPreviews.getValue(layout.use.cardMode(inputMode)),
@@ -228,7 +223,6 @@ fun LayoutScreen(
                                 contentDescription = layout.name,
                                 actions =
                                     buildList {
-                                        add(GalleryCardAction(L10n.themeCardMenuApply) { prefs.applyGoodTaigiLayout(layout) })
                                         add(
                                             GalleryCardAction(L10n.commonEdit) {
                                                 context.startActivity(GoodTaigiEditorActivity.editIntent(context, layout.id))
@@ -251,23 +245,33 @@ fun LayoutScreen(
             }
 
             layoutShelves.forEach { shelf ->
-                GalleryShelf(stringRes(shelf.titleKey)) {
-                    shelf.options.forEach { option ->
-                        val title = stringRes(option.labelKey)
-                        GalleryCard(
-                            title = title,
-                            isSelected = shownLayouts[shelf.inputMode] == ShownLayout.BuiltIn(option.key),
-                            onClick = { prefs.setKeyboardLayoutAndInputMode(option.key, shelf.inputMode) },
-                            preview = { GalleryScreenshot(previewRes = option.previewRes(shelf.inputMode), title = title) },
-                        )
-                    }
-                    val title = L10n.layoutGoodTaigi
+                val choiceCard: @Composable (String, ShownLayout, @Composable () -> Unit) -> Unit = { title, choice, preview ->
                     GalleryCard(
                         title = title,
-                        isSelected = shownLayouts[shelf.inputMode] == ShownLayout.GoodTaigi(""),
-                        onClick = { prefs.selectGoodTaigi(shelf.inputMode) },
-                        preview = { GalleryScreenshot(previewRes = KeyboardLayoutOptions.goodTaigiPreviews.getValue(shelf.inputMode), title = title) },
+                        isSelected = shownLayouts[shelf.inputMode] == choice,
+                        onClick = { prefs.chooseLayout(choice, shelf.inputMode) },
+                        preview = preview,
                     )
+                }
+                GalleryShelf(stringRes(shelf.titleKey)) {
+                    customLayouts.filter { it.use.showsIn(shelf.inputMode) }.forEach { layout ->
+                        choiceCard(layout.name, ShownLayout.Custom(layout.id)) { CustomLayoutPreview(layout, tables) }
+                    }
+                    goodTaigiLayouts.filter { it.use.showsIn(shelf.inputMode) }.forEach { layout ->
+                        choiceCard(layout.name, ShownLayout.GoodTaigi(layout.id)) {
+                            GalleryScreenshot(previewRes = KeyboardLayoutOptions.goodTaigiPreviews.getValue(shelf.inputMode), title = layout.name)
+                        }
+                    }
+                    shelf.options.forEach { option ->
+                        val title = stringRes(option.labelKey)
+                        choiceCard(title, ShownLayout.BuiltIn(option.key)) {
+                            GalleryScreenshot(previewRes = option.previewRes(shelf.inputMode), title = title)
+                        }
+                    }
+                    val title = L10n.layoutGoodTaigi
+                    choiceCard(title, ShownLayout.GoodTaigi("")) {
+                        GalleryScreenshot(previewRes = KeyboardLayoutOptions.goodTaigiPreviews.getValue(shelf.inputMode), title = title)
+                    }
                 }
             }
         }
@@ -295,8 +299,8 @@ fun LayoutScreen(
                 } else {
                     // The link says which kind it is, and carries its own name and use; the name field is for a new layout only.
                     val isImported =
-                        CustomLayoutLink.layout(link, tables)?.let { prefs.importCustomLayout(it.copy(name = it.name.trim().ifEmpty { defaultName })) }
-                            ?: CustomLayoutLink.goodTaigiLayout(link, GridSettings::defaultSlots)?.let { prefs.importGoodTaigiLayout(it.copy(name = it.name.trim().ifEmpty { defaultName })) }
+                        CustomLayoutLink.layout(link, tables)?.let { prefs.saveCustomLayout(it.copy(name = it.name.trim().ifEmpty { defaultName })) }
+                            ?: CustomLayoutLink.goodTaigiLayout(link, GridSettings::defaultSlots)?.let { prefs.saveGoodTaigiLayout(it.copy(name = it.name.trim().ifEmpty { defaultName })) }
                             ?: false
                     if (!isImported) {
                         Toast.makeText(context, stringResolver.resolve(StringKey.COMMON_IMPORT_FAILED), Toast.LENGTH_SHORT).show()
@@ -316,6 +320,20 @@ fun LayoutScreen(
             )
         }
     }
+}
+
+/** A custom layout's keys, filling a card. */
+@Composable
+private fun CustomLayoutPreview(
+    layout: CustomLayout,
+    tables: CustomLayoutTables,
+) {
+    LayoutKeyGrid(
+        rows = tables.previewRows(layout),
+        base = layout.base,
+        isDark = isSystemInDarkTheme(),
+        modifier = Modifier.fillMaxSize().semantics { contentDescription = layout.name },
+    )
 }
 
 /** Opens the system chooser with [link] as plain text; copy, mail and chat apps come from it. */

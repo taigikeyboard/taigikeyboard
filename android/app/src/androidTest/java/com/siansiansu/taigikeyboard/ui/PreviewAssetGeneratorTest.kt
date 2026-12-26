@@ -99,12 +99,15 @@ class PreviewAssetGeneratorTest {
         prefs: PrefHelper,
         job: RenderJob,
     ) {
-        // One write per job: two would reach the store in no fixed order.
         if (job.isGoodTaigi) {
             prefs.selectGoodTaigi(job.inputMode)
         } else {
+            // Wait between the two writes: unwaited, they would reach the store in no fixed order.
+            prefs.inputMode = job.inputMode
+            runBlocking { withTimeout(STORE_TIMEOUT_MS) { prefs.observeInputMode().first { it == job.inputMode } } }
             // Selecting a layout also turns the grid off.
-            prefs.setKeyboardLayoutAndInputMode(job.layoutKey, job.inputMode)
+            prefs.keyboardLayoutType = job.layoutKey
+            runBlocking { withTimeout(STORE_TIMEOUT_MS) { prefs.observeKeyboardLayoutType().first { it == job.layoutKey } } }
         }
         // The panel follows the stored value, so render only once it is the one just written.
         runBlocking { withTimeout(STORE_TIMEOUT_MS) { prefs.observeGoodTaigi().first { it == prefs.goodTaigi } } }

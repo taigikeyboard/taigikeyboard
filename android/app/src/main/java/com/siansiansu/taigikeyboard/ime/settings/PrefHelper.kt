@@ -375,20 +375,15 @@ class PrefHelper(
             .flowOn(Dispatchers.Default)
 
     fun applyGoodTaigiLayout(layout: GoodTaigiCustomLayout) {
-        updateCacheBatchAndPersist(applyWrites(layout))
+        updateCacheBatchAndPersist(layoutWrites { pickGoodTaigi(GoodTaigiLayoutSelection.modeToApply(layout, inputMode, scriptOwner), layout.id) })
     }
 
-    private fun applyWrites(layout: GoodTaigiCustomLayout): Map<Preferences.Key<*>, Any> = layoutWrites { pickGoodTaigi(GoodTaigiLayoutSelection.modeToApply(layout, inputMode, scriptOwner), layout.id) }
-
-    /** Saves [layout] and applies it. False, writing nothing, when a new layout would pass the cap. */
+    /**
+     * Saves [layout], a new one or one read from a shared link at the end, leaving the selection alone: a script
+     * that has it shows the edit, or the built-in grid once it no longer shows there
+     * ([GoodTaigiCustomLayout.active]). False, writing nothing, when a new layout would pass the cap.
+     */
     fun saveGoodTaigiLayout(layout: GoodTaigiCustomLayout): Boolean {
-        val saved = GoodTaigiCustomLayout.upserted(loadGoodTaigiLayouts(), layout) ?: return false
-        updateCacheBatchAndPersist(applyWrites(layout) + Pair(PreferenceKeys.USER_GOOD_TAIGI_LAYOUTS, GoodTaigiCustomLayout.encodeList(saved)))
-        return true
-    }
-
-    /** Adds [layout] read from a shared link at the end, leaving the selection alone; false, writing nothing, at the cap. */
-    fun importGoodTaigiLayout(layout: GoodTaigiCustomLayout): Boolean {
         val saved = GoodTaigiCustomLayout.upserted(loadGoodTaigiLayouts(), layout) ?: return false
         updateCacheAndPersist(PreferenceKeys.USER_GOOD_TAIGI_LAYOUTS, GoodTaigiCustomLayout.encodeList(saved))
         return true
@@ -521,17 +516,13 @@ class PrefHelper(
             .distinctUntilChanged()
             .flowOn(Dispatchers.Default)
 
-    /** Enters [inputMode], then chooses [layout] for it — two setters would launch two commits in no fixed order. */
-    fun setKeyboardLayoutAndInputMode(
-        layout: String,
-        inputMode: String,
+    /** Makes [choice] the layout of [mode] ("tl", "poj" or "tps") only, leaving the input mode alone ([LayoutPicks.choose]). */
+    fun chooseLayout(
+        choice: ShownLayout,
+        mode: String,
     ) {
-        updateCacheBatchAndPersist(
-            layoutWrites {
-                enterMode(inputMode)
-                pickBuiltIn(layout)
-            },
-        )
+        require(mode in GoodTaigiLayoutSelection.SCRIPT_MODES)
+        updateCacheBatchAndPersist(layoutWrites { choose(choice, mode) })
     }
 
     // Custom layouts: a JSON list (iOS `user_layouts.json`), the selected romanization one's id (""
@@ -581,10 +572,14 @@ class PrefHelper(
         updateCacheBatchAndPersist(layoutWrites { pickCustom(layout) })
     }
 
-    /** Saves [layout] and applies it. False, writing nothing, when a new layout would pass [CustomLayout.MAX_CUSTOM_LAYOUTS]. */
+    /**
+     * Saves [layout]: a new one, or one read from a shared link, is chosen for no script; the scripts that
+     * have an edited one follow it ([LayoutPicks.followEdit]). False, writing nothing, when a new layout would
+     * pass [CustomLayout.MAX_CUSTOM_LAYOUTS].
+     */
     fun saveCustomLayout(layout: CustomLayout): Boolean {
         val saved = CustomLayoutSelection.forSave(loadCustomLayouts(), layout) ?: return false
-        updateCacheBatchAndPersist(layoutWrites { pickCustom(layout) } + saved)
+        updateCacheBatchAndPersist(layoutWrites { followEdit(layout) } + saved)
         return true
     }
 
@@ -594,12 +589,6 @@ class PrefHelper(
         name: String,
     ) {
         CustomLayoutSelection.forDuplicate(loadCustomLayouts(), layout, name)?.let(::updateCacheBatchAndPersist)
-    }
-
-    /** Adds [layout] read from a shared link ([CustomLayoutSelection.forImport]); false, writing nothing, at the cap. */
-    fun importCustomLayout(layout: CustomLayout): Boolean {
-        updateCacheBatchAndPersist(CustomLayoutSelection.forImport(loadCustomLayouts(), layout) ?: return false)
-        return true
     }
 
     /** Deletes the layout with [id] ([CustomLayoutSelection.forDelete]). */
