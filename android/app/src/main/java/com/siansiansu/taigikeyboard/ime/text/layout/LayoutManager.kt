@@ -173,8 +173,8 @@ class LayoutManager(
             }
         }
 
-        // TPS types full-width punctuation whatever the override (the Theme-tab preview passes half
-        // width), so a symbol key on a TPS custom layout takes its full-width form, as the TPS table's `，`.
+        // TPS types full-width punctuation whatever the override, so a symbol key on a TPS custom layout
+        // takes its full-width form, as the TPS table's `，`.
         val result = mergeLayouts(keyboardMode, main, modifier, extension, custom, isFullWidthPunctuation || custom?.isTps == true)
 
         // 文/A is dropped where it could flip nothing — Romanization Only (always half-width)
@@ -233,10 +233,6 @@ class LayoutManager(
     fun fetchComputedLayoutForPreview(keyboardMode: KeyboardMode): ComputedLayoutData {
         // Force Taigi mode — if user's inputMode is "english", override to "tl"
         val previewInputMode = if (prefs.inputMode == "english") "tl" else prefs.inputMode
-        return computeLayoutFor(
-            keyboardMode,
-            overrideIsFullWidthPunctuation = false,
-            overrideInputMode = previewInputMode,
-        )
+        return computeLayoutFor(keyboardMode, overrideInputMode = previewInputMode)
     }
 }
