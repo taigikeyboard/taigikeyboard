@@ -37,6 +37,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -472,6 +473,9 @@ private fun GradientColorSlider(
     thumbColor: Color,
     onValueChange: (Float) -> Unit,
 ) {
+    // The gesture block outlives recompositions; a captured callback would write back the other channels' old values.
+    val currentOnValueChange by rememberUpdatedState(onValueChange)
+
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
@@ -492,7 +496,7 @@ private fun GradientColorSlider(
                         awaitEachGesture {
                             val down = awaitFirstDown()
                             val update = { offset: Offset ->
-                                onValueChange((offset.x / size.width).coerceIn(0f, 1f))
+                                currentOnValueChange((offset.x / size.width).coerceIn(0f, 1f))
                             }
                             update(down.position)
                             down.consume()
