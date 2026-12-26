@@ -51,8 +51,8 @@ import com.siansiansu.taigikeyboard.ime.text.keyboard.KeyboardLayout
 import com.siansiansu.taigikeyboard.ime.text.keyboard.KeyboardLayoutData
 import com.siansiansu.taigikeyboard.ime.text.keyboard.KeyboardLayoutSolver
 import com.siansiansu.taigikeyboard.ime.text.keyboard.KeyboardMode
-import com.siansiansu.taigikeyboard.ime.text.keyboard.goodTaigiPage
 import com.siansiansu.taigikeyboard.ime.text.keyboard.isLandscape
+import com.siansiansu.taigikeyboard.ime.text.keyboard.showsGoodTaigiGrid
 import com.siansiansu.taigikeyboard.ime.text.layout.LayoutManager
 import com.siansiansu.taigikeyboard.ime.theme.GoodTaigiWheelStyle
 import com.siansiansu.taigikeyboard.ime.theme.KeyboardColorSettings
@@ -172,7 +172,7 @@ fun KeyboardPreviewPanel(
             )
             val coordinator = remember { KeyTouchCoordinator(NoOpPopupHost, NoOpKeyEventDispatcher) }
             val storedGrid by remember(prefs) { prefs.observeGoodTaigiGridConfig() }.collectAsState(initial = remember(prefs) { prefs.goodTaigiGridConfig })
-            // The config's first flag is the switch (goodTaigiPage).
+            // The config's first flag is the switch (showsGoodTaigiGrid).
             val grid = if (showsGoodTaigi == null) storedGrid else (if (showsGoodTaigi) "1" else "0") + storedGrid.drop(1)
             Column {
                 CandidatePreviewRow(
@@ -185,9 +185,8 @@ fun KeyboardPreviewPanel(
                     heightPx = (resources.getDimension(R.dimen.smartbar_height) * keyDimensions.smartbarHeightFactor).toInt(),
                 )
                 CompositionLocalProvider(LocalContext provides themedContext) {
-                    val page = goodTaigiPage(grid, KeyboardMode.CHARACTERS, previewInputMode, isSplit = false)
-                    if (page != null) {
-                        GoodTaigiPreviewGrid(grid, page, appearance, keyDimensions, rowCount = layoutData.rows.size)
+                    if (showsGoodTaigiGrid(grid, KeyboardMode.CHARACTERS, previewInputMode, isSplit = false)) {
+                        GoodTaigiPreviewGrid(grid, appearance, keyDimensions, rowCount = layoutData.rows.size)
                     } else {
                         KeyboardLayout(
                             layoutData = layoutData,

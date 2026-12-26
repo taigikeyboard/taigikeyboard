@@ -1,11 +1,8 @@
 package com.siansiansu.taigikeyboard.ime.text.layout
 
-import com.siansiansu.taigikeyboard.engine.proto.GoodTaigiPage
 import com.siansiansu.taigikeyboard.ime.text.keyboard.EMOJI_KEY
 import com.siansiansu.taigikeyboard.ime.text.keyboard.GOOD_TAIGI_COLUMNS
 import com.siansiansu.taigikeyboard.ime.text.keyboard.GOOD_TAIGI_KEYS
-import com.siansiansu.taigikeyboard.ime.text.keyboard.SCRIPT_KEY
-import com.siansiansu.taigikeyboard.ime.text.keyboard.SPACE_KEY
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.Collections
@@ -38,27 +35,16 @@ data class GoodTaigiArrangement(
     fun placeOf(key: Int): Int = keys.indexOf(key)
 
     /**
-     * The key that answers at grid position [i] of [page], null for the removed emoji key. The outer columns
-     * trade places when docked [left]. The English and number pages have their own characters, which stay put.
-     * 文/A means nothing in English, so the space key takes its place there.
+     * The key that answers at grid position [i], null for the removed emoji key. The outer columns trade
+     * places when docked [left].
      */
     fun keyAt(
         i: Int,
         left: Boolean,
-        page: GoodTaigiPage,
     ): Int? {
         val place = if (left && !isCharacter(i)) row(i) * GOOD_TAIGI_COLUMNS + GOOD_TAIGI_COLUMNS - 1 - i % GOOD_TAIGI_COLUMNS else i
-        val key = if (isCharacter(i) && page != GoodTaigiPage.GOOD_TAIGI_PAGE_TAIGI) place else keys[place]
-        return when {
-            key == EMOJI_KEY && !hasEmojiKey -> null
-            key == SCRIPT_KEY && page == GoodTaigiPage.GOOD_TAIGI_PAGE_ENGLISH -> SPACE_KEY
-            else -> key
-        }
+        return keys[place].takeUnless { it == EMOJI_KEY && !hasEmojiKey }
     }
-
-    /** Whether the English page shows one tall space key: 文/A, whose place is a space key there, sits right above it. */
-    val joinsEnglishSpace: Boolean
-        get() = placeOf(SCRIPT_KEY) + GOOD_TAIGI_COLUMNS == placeOf(SPACE_KEY)
 
     fun toJson(): JSONObject = JSONObject().put("keys", JSONArray(keys)).put("hasEmojiKey", hasEmojiKey)
 

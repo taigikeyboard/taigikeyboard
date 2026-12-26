@@ -296,17 +296,6 @@ public interface GoodTaigiStrokeOrBuilder extends
       getRingBytes(int index);
 
   /**
-   * <code>.taigi.engine.GoodTaigiPage page = 21;</code>
-   * @return The enum numeric value on the wire for page.
-   */
-  int getPageValue();
-  /**
-   * <code>.taigi.engine.GoodTaigiPage page = 21;</code>
-   * @return The page.
-   */
-  com.siansiansu.taigikeyboard.engine.proto.GoodTaigiPage getPage();
-
-  /**
    * <pre>
    * The Shift state. It cases the labels and the preview; the host cases the typed tokens.
    * </pre>

@@ -13,8 +13,8 @@ final class GoodTaigiArrangementTests: XCTestCase {
 
     func testStandard_keysSitInOrderAndTheOuterColumnsTradePlacesWhenDockedLeft() {
         let standard = GoodTaigiArrangement.standard
-        XCTAssertEqual((0 ..< 20).map { standard.key(at: $0, left: false, page: .taigi) }, Array(0 ..< 20))
-        XCTAssertEqual((0 ..< 10).map { standard.key(at: $0, left: true, page: .taigi) }, [4, 1, 2, 3, 0, 9, 6, 7, 8, 5])
+        XCTAssertEqual((0 ..< 20).map { standard.key(at: $0, left: false) }, Array(0 ..< 20))
+        XCTAssertEqual((0 ..< 10).map { standard.key(at: $0, left: true) }, [4, 1, 2, 3, 0, 9, 6, 7, 8, 5])
     }
 
     func testCanSwap_characterKeysAmongThemselvesFunctionKeysAmongThemselves() {
@@ -27,43 +27,19 @@ final class GoodTaigiArrangementTests: XCTestCase {
         XCTAssertEqual(moved((0, 1)), .standard)
     }
 
-    func testCharactersMoveOnTheTaigiPageOnlyFunctionKeysOnEveryPage() {
+    func testKey_movedKeysAnswerAtTheirNewPlaces() {
         let moved = moved((1, 17), (15, 19))
         XCTAssertTrue(moved.isValid)
-        XCTAssertEqual(moved.key(at: 1, left: false, page: .taigi), 17)
-        XCTAssertEqual(moved.key(at: 17, left: false, page: .taigi), 1)
-        for page in [Taigi_Engine_GoodTaigiPage.number, .english] {
-            XCTAssertEqual(moved.key(at: 1, left: false, page: page), 1)
-        }
-        for page in [Taigi_Engine_GoodTaigiPage.taigi, .number, .english] {
-            XCTAssertEqual(moved.key(at: 15, left: false, page: page), 19)
-            XCTAssertEqual(moved.key(at: 15, left: true, page: page), 15)
-        }
+        XCTAssertEqual(moved.key(at: 1, left: false), 17)
+        XCTAssertEqual(moved.key(at: 17, left: false), 1)
+        XCTAssertEqual(moved.key(at: 15, left: false), 19)
+        XCTAssertEqual(moved.key(at: 15, left: true), 15)
     }
 
-    func testEnglishSpace_takesThePlaceOfTheScriptKeyJoinedWhileTheyTouch() {
-        let standard = GoodTaigiArrangement.standard
-        XCTAssertTrue(standard.joinsEnglishSpace)
-        XCTAssertEqual(standard.key(at: 9, left: false, page: .english), 14)
-        XCTAssertEqual(standard.key(at: 5, left: true, page: .english), 14)
-        XCTAssertEqual(standard.key(at: 9, left: false, page: .number), 9)
-        let apart = moved((10, 14))
-        XCTAssertFalse(apart.joinsEnglishSpace)
-        XCTAssertEqual((0 ..< 20).filter { apart.key(at: $0, left: false, page: .english) == 14 }, [9, 10])
-        XCTAssertTrue(moved((10, 14), (5, 9)).joinsEnglishSpace)
-        // 文/A at the top right with Space right below it, in rows 0 and 1.
-        let top = moved((9, 4), (14, 4))
-        XCTAssertEqual([top.place(of: 9), top.place(of: 14)], [4, 9])
-        XCTAssertTrue(top.joinsEnglishSpace)
-        XCTAssertFalse(moved((9, 14)).joinsEnglishSpace, "Space above 文/A")
-    }
-
-    func testRemovedEmojiKey_leavesNoKeyOnAnyPage() {
+    func testRemovedEmojiKey_leavesNoKey() {
         var removed = GoodTaigiArrangement.standard
         removed.hasEmojiKey = false
-        for page in [Taigi_Engine_GoodTaigiPage.taigi, .number, .english] {
-            XCTAssertNil(removed.key(at: 15, left: false, page: page))
-        }
+        XCTAssertNil(removed.key(at: 15, left: false))
     }
 
     func testRecord_isTheOneAndroidReads() throws {

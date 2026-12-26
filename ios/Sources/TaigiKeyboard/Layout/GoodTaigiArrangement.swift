@@ -30,22 +30,10 @@ struct GoodTaigiArrangement: Codable, Hashable {
         keys.firstIndex(of: key) ?? key
     }
 
-    /// The key that answers at grid position `i` of `page`, nil for the removed emoji key. The outer
-    /// columns trade places when docked left. The English and number pages have their own characters,
-    /// which stay put. 文/A means nothing in English, so the space key takes its place there.
-    func key(at i: Int, left: Bool, page: Taigi_Engine_GoodTaigiPage) -> Int? {
-        let isCharacter = GoodTaigiKeys.isCharacter(i)
-        let place = left && !isCharacter ? GoodTaigiKeys.mirrored(i) : i
-        let key = isCharacter && page != .taigi ? place : keys[place]
-        if key == GoodTaigiKeys.emoji, !hasEmojiKey {
-            return nil
-        }
-        return page == .english && key == GoodTaigiKeys.script ? GoodTaigiKeys.space : key
-    }
-
-    /// Whether the English page shows one tall space key: 文/A, whose place is a space key there, sits right
-    /// above it.
-    var joinsEnglishSpace: Bool {
-        place(of: GoodTaigiKeys.script) + GoodTaigiKeys.columns == place(of: GoodTaigiKeys.space)
+    /// The key that answers at grid position `i`, nil for the removed emoji key. The outer columns trade
+    /// places when docked left.
+    func key(at i: Int, left: Bool) -> Int? {
+        let key = keys[left && !GoodTaigiKeys.isCharacter(i) ? GoodTaigiKeys.mirrored(i) : i]
+        return key == GoodTaigiKeys.emoji && !hasEmojiKey ? nil : key
     }
 }

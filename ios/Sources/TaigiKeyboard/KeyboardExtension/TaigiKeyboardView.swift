@@ -42,7 +42,6 @@ struct TaigiKeyboardView: View {
 
     @StateObject private var expandState = CandidateExpandState()
     @AppStorage("goodTaigi", store: SharedSettings.sharedUserDefaults) private var isGoodTaigiOn = false
-    @AppStorage(GoodTaigiSwitches.flickPagesKey, store: SharedSettings.sharedUserDefaults) private var hasFlickPages = false
     @State private var gridChoice = 0
     @State private var currentInputMode: InputMode
     @State private var panels = OverlayPanelState()
@@ -262,13 +261,7 @@ struct TaigiKeyboardView: View {
 
     /// The GoodTaigi grid takes the place of the key rows, which stay laid out but hidden.
     private var isGoodTaigiGridUp: Bool {
-        goodTaigiPage != nil
-    }
-
-    /// The grid's flick page now, nil while the key rows show.
-    private var goodTaigiPage: Taigi_Engine_GoodTaigiPage? {
-        guard goodTaigi, !isSplit else { return nil }
-        return GoodTaigiKeys.page(for: keyboardContext.keyboardType, mode: currentInputMode, flickPages: hasFlickPages)
+        goodTaigi && !isSplit && GoodTaigiKeys.showsGrid(for: keyboardContext.keyboardType, mode: currentInputMode)
     }
 
     /// Writes the input mode and moves the view with it, so no frame shows the old one.
@@ -301,9 +294,9 @@ struct TaigiKeyboardView: View {
             isTPSLayout: isTPSLayout,
         )
         .overlay(alignment: .bottom) {
-            if let page = goodTaigiPage {
+            if isGoodTaigiGridUp {
                 OneHandedDockLayout(mode: effectiveOneHandedMode) {
-                    GoodTaigiGrid(parent: self, mode: currentInputMode, page: page, isFullWidth: SharedSettings.shared.isFullWidthPunctuation,
+                    GoodTaigiGrid(parent: self, mode: currentInputMode, isFullWidth: SharedSettings.shared.isFullWidthPunctuation,
                                   left: effectiveOneHandedMode == .left, suggestions: suggestions, selection: $gridChoice)
                         .frame(height: layout.totalHeight)
                 }

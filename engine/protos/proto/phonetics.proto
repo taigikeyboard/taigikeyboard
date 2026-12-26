@@ -175,21 +175,15 @@ message GoodTaigiStroke {
   bool tone_ring = 18;
   repeated string tones = 19; // two banks of 18 (open, checked)
   repeated string ring = 20; // center then clockwise from east
-  GoodTaigiPage page = 21;
+  // The English and number flick pages (docs/architecture/good-taigi-flick-pages.md), removed 2026-12.
+  reserved 21;
+  reserved "page";
   // The Shift state. It cases the labels and the preview; the host cases the typed tokens.
   LetterCase letter_case = 22;
   bool force_lowercase_nasal_marker = 23; // as `AppConfig`'s: ⁿ stays ⁿ in capitals
   // The text before the caret, for ↻ to repeat the letters at its end. Sent only on the release of
   // the tone or shortcut key, and only while nothing is composed.
   string committed = 24;
-}
-
-// The flick page a stroke lands on. Unlike the enums whose zero is unspecified, zero is the
-// Taigi page: it is the grid's own page, and a request without the field means it.
-enum GoodTaigiPage {
-  GOOD_TAIGI_PAGE_TAIGI = 0;
-  GOOD_TAIGI_PAGE_ENGLISH = 1;
-  GOOD_TAIGI_PAGE_NUMBER = 2;
 }
 
 message GoodTaigiResult {

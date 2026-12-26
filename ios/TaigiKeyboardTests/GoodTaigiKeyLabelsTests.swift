@@ -23,35 +23,15 @@ final class GoodTaigiKeyLabelsTests: XCTestCase {
         }
     }
 
-    func testGoodTaigiKeyLabels_englishAndNumberPages_labelsStayApartInsideTheKey() throws {
-        for page in [Taigi_Engine_GoodTaigiPage.english, .number] {
-            for hanji in [false, true] {
-                var request = Taigi_Engine_GoodTaigiStroke()
-                request.key = -1
-                request.page = page
-                request.mode = InputMode.tl.rawValue
-                request.hanji = hanji
-                try assertApart(request, "\(page) hanji=\(hanji)")
+    func testShowsGrid_forTheTaigiLettersOnly() {
+        for mode in GoodTaigiCard.modes {
+            XCTAssertTrue(GoodTaigiKeys.showsGrid(for: .alphabetic, mode: mode))
+            for type in [Keyboard.KeyboardType.numeric, .symbolic, .emojis] {
+                XCTAssertFalse(GoodTaigiKeys.showsGrid(for: type, mode: mode))
             }
         }
-    }
-
-    func testGoodTaigiKeys_pageFollowsTheKeyboardPageAndScript() {
-        for mode in GoodTaigiCard.modes {
-            XCTAssertEqual(GoodTaigiKeys.page(for: .alphabetic, mode: mode, flickPages: true), .taigi)
-            XCTAssertEqual(GoodTaigiKeys.page(for: .numeric, mode: mode, flickPages: true), .number)
-        }
-        XCTAssertEqual(GoodTaigiKeys.page(for: .alphabetic, mode: .english, flickPages: true), .english)
-        XCTAssertEqual(GoodTaigiKeys.page(for: .numeric, mode: .english, flickPages: true), .number)
-        XCTAssertNil(GoodTaigiKeys.page(for: .emojis, mode: .tl, flickPages: true))
-    }
-
-    func testPage_englishAndNumbersKeepTheOrdinaryRowsWhileTheirSwitchIsOff() {
-        XCTAssertEqual(GoodTaigiKeys.page(for: .alphabetic, mode: .tl, flickPages: false), .taigi)
-        XCTAssertNil(GoodTaigiKeys.page(for: .alphabetic, mode: .english, flickPages: false))
-        for mode in [InputMode.tl, .english] {
-            XCTAssertNil(GoodTaigiKeys.page(for: .numeric, mode: mode, flickPages: false))
-        }
+        XCTAssertFalse(GoodTaigiKeys.showsGrid(for: .alphabetic, mode: .english))
+        XCTAssertFalse(GoodTaigiKeys.showsGrid(for: .numeric, mode: .english))
     }
 
     func testStackingSides_splitsTwoLettersButKeepsALoneSlash() {
