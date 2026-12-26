@@ -411,6 +411,7 @@ class TextInputManager(
             nextWordRouter = { decision -> smartbarManager.dispatchComposingNextWordDecision(decision) },
             nextWordContext = { smartbarManager.nextWordRequestContext() },
             isCompositionCaretArmed = { taigikeyboard.autoSpaceTracker.isCompositionCaretArmed },
+            isCompositionCaretVerified = { taigikeyboard.autoSpaceTracker.isCompositionCaretVerified },
             onCompositionEnded = { taigikeyboard.clearCompositionAutoSpaceArm() },
             logger = taigikeyboard.compositionRoot.logger,
         )

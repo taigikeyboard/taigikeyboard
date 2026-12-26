@@ -177,7 +177,7 @@ extension ActionHandler {
                RustEngineBridge.isAttachingPunctuation(char),
                (proxy.selectedText ?? "").isEmpty,
                hostText.matchesArmedCaretAnchor(),
-               proxy.documentContextBeforeInput?.last == " "
+               HostTextWriter.isSpaceOrOwnNbsp(proxy.documentContextBeforeInput?.last)
             {
                 let docBefore = proxy.documentContextBeforeInput ?? ""
                 let docAfter = proxy.documentContextAfterInput
@@ -349,6 +349,16 @@ extension ActionHandler {
     // CROSS-PLATFORM INVARIANT — mirrors Android TextInputKeyHandler.DOUBLE_SPACE_LOOKBEHIND (UTF-16 units).
     private static let doubleSpaceLookbehind = 2
 
+    /// Returns the double-space-to-period lookbehind slice, normalizing a
+    /// trailing own-armed `\u{00A0}` back to ASCII `" "` only when the prior
+    /// swallowed idle Space proved it was our auto-inserted space.
+    static func doubleSpacePeriodLookbehind(context: String, wasOwnNbsp: Bool) -> String {
+        let normalized = (wasOwnNbsp && context.last == "\u{00A0}")
+            ? String(context.dropLast()) + " "
+            : context
+        return String(normalized.suffix(doubleSpaceLookbehind))
+    }
+
     @discardableResult
     private func insertSpaceOrDoubleSpacePeriod(isFullWidthPunctuation: Bool) -> String? {
         let proxy = controllerContext.textDocumentProxy
@@ -356,20 +366,26 @@ extension ActionHandler {
             if wasEnglishAutoSpaceArmedAtEventStart, settings.isAutoSpaceEnabled {
                 let hasSelection = !(proxy.selectedText ?? "").isEmpty
                 let textBeforeCaret = hasSelection ? nil : proxy.documentContextBeforeInput
-                if hostText.matchesArmedCaretAnchor(),
+                let caretMatchesArm = hostText.matchesArmedCaretAnchor()
+                let normalizedBefore: String? = (caretMatchesArm && textBeforeCaret?.last == "\u{00A0}")
+                    ? textBeforeCaret.map { String($0.dropLast()) + " " }
+                    : textBeforeCaret
+                if caretMatchesArm,
                    Self.shouldSwallowIdleSpace(
                        isAutoSpaceSwapArmed: true,
                        hasSelection: hasSelection,
-                       textBeforeCaret: textBeforeCaret,
+                       textBeforeCaret: normalizedBefore,
                    )
                 {
                     hostText.clearArmedCaretAnchor()
-                    notePlainSpace()
+                    notePlainSpace(wasOwnNbsp: textBeforeCaret?.last == "\u{00A0}")
                     return nil
                 }
             }
         } else if wasEngineSpaceArmedAtEventStart {
-            let hostCursor = hostText.cursorContext(caretMatchesArm: hostText.matchesArmedCaretAnchor())
+            let rawBeforeLast = proxy.documentContextBeforeInput?.last
+            let caretMatchesArm = hostText.matchesArmedCaretAnchor()
+            let hostCursor = hostText.cursorContext(caretMatchesArm: caretMatchesArm)
             let res = composingManager.resolveIdleKey(
                 text: " ",
                 isBareSpace: true,
@@ -378,7 +394,7 @@ extension ActionHandler {
             )
             applyEngineArm(res.nextArm, fromMarkedCommit: false)
             if res.action == .idleAutoSpaceSwallowPrecedingSpaceOnly {
-                notePlainSpace()
+                notePlainSpace(wasOwnNbsp: caretMatchesArm && rawBeforeLast == "\u{00A0}")
                 return nil
             }
         }
@@ -386,7 +402,10 @@ extension ActionHandler {
         let replacement: String? = if let millis = millisSincePlainSpace,
                                       let context = proxy.documentContextBeforeInput,
                                       let period = RustEngineBridge.doubleSpacePeriod(
-                                          textBeforeCaret: String(context.suffix(Self.doubleSpaceLookbehind)),
+                                          textBeforeCaret: Self.doubleSpacePeriodLookbehind(
+                                              context: context,
+                                              wasOwnNbsp: plainSpaceWasOwnNbspAtEventStart,
+                                          ),
                                           millisSincePlainSpace: millis,
                                           fullWidth: isFullWidthPunctuation,
                                       ),

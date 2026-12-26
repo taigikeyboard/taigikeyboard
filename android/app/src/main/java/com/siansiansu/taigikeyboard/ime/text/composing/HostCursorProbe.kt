@@ -24,6 +24,7 @@ internal fun probeHostCursorContext(
     composingDisplay: String,
     caretMatchesArm: Boolean,
     composingCaretUtf16: Int = composingDisplay.length,
+    promoteOwnNbsp: Boolean = false,
 ): HostCursorContext {
     if (!ic.getSelectedText(0).isNullOrEmpty()) {
         return HostCursorContext.SELECTION
@@ -57,9 +58,16 @@ internal fun probeHostCursorContext(
                 ?: return HostCursorContext.UNAVAILABLE
         suffixAfter = ic.getTextAfterCursor(CLUSTER_PROBE_UTF16, 0)?.toString().orEmpty()
     }
+    val rawCharBefore = lastCluster(prefixBefore)
+    val charBefore =
+        if (promoteOwnNbsp && caretMatchesArm && rawCharBefore == "\u00A0") {
+            " "
+        } else {
+            rawCharBefore
+        }
     return HostCursorContext.available(
         caretMatchesArm = caretMatchesArm,
-        charBefore = lastCluster(prefixBefore),
+        charBefore = charBefore,
         charAfter = firstCluster(suffixAfter),
         canDeleteSurrounding = true,
     )

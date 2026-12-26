@@ -37,6 +37,58 @@ struct HostCursorContextSnapshot: Sendable, Equatable {
     }
 }
 
+/// Arithmetic caret position where a trailing auto-inserted space ended,
+/// plus the UTF-16 index of an immediately preceding `\u{FEFF}` sentinel
+/// (Slate `[data-slate-zero-width]`) if one was present before the write.
+struct AutoSpaceCaretAnchor: Sendable, Equatable {
+    let caret: Int
+    let sentinelIndex: Int?
+
+    init(caret: Int, sentinelIndex: Int? = nil) {
+        self.caret = caret
+        self.sentinelIndex = sentinelIndex
+    }
+
+    var sentinelShiftedCaret: Int? {
+        guard sentinelIndex != nil, caret > 1 else { return nil }
+        return caret - 1
+    }
+
+    var recoveryCandidateLocations: [Int] {
+        if let shifted = sentinelShiftedCaret {
+            return [shifted, caret]
+        }
+        return [caret]
+    }
+
+    /// Returns the matching document offset when `liveLocation` equals `caret`,
+    /// or equals `caret - 1` after the recorded `\u{FEFF}` sentinel was removed.
+    @MainActor
+    func matchedLocation(for liveLocation: Int, in client: IMKTextInput) -> Int? {
+        if liveLocation == caret {
+            return caret
+        }
+        guard let shifted = sentinelShiftedCaret,
+              liveLocation == shifted,
+              let idx = sentinelIndex,
+              let unit = client.attributedSubstring(from: NSRange(location: idx, length: 1))?.string,
+              unit != "\u{FEFF}"
+        else {
+            return nil
+        }
+        return shifted
+    }
+}
+
+/// Result of probing the host cursor, carrying both the engine-facing snapshot
+/// and the resolved client coordinates needed by `replay(...)` without extra IPC.
+struct HostCursorProbeResult: Sendable, Equatable {
+    let snapshot: HostCursorContextSnapshot
+    let anchorLocation: Int?
+    let resolvedArmCaret: Int?
+    let precededByZeroWidthSentinel: Bool
+}
+
 extension TaigiInputController {
     /// Combining marks and variation selectors that stay attached to the
     /// preceding base scalar in `charBefore` (matching `desktop-core`
@@ -89,7 +141,8 @@ extension TaigiInputController {
     static func resolveMarkedRange(
         in client: IMKTextInput,
         rawMarked: NSRange? = nil,
-        armedAt armedCaret: Int? = nil,
+        armedAnchor: AutoSpaceCaretAnchor? = nil,
+        fallbackAnchors: [AutoSpaceCaretAnchor] = [],
         expectedMarkedText: String = "",
         expectedCaretUTF16: Int = 0,
         recentMarkedTexts: [String] = [],
@@ -111,80 +164,159 @@ extension TaigiInputController {
             candidate = marked
         }
         if expectedLength > 0 {
-            if let armedCaret, armedCaret != candidate.location {
-                let armedRange = NSRange(location: armedCaret, length: expectedLength)
-                if let actualAtArm = client.attributedSubstring(from: armedRange)?.string,
-                   !actualAtArm.isEmpty,
-                   matchesCompositionText(
-                       actualAtArm,
-                       expectedMarkedText: expectedMarkedText,
-                       recentMarkedTexts: recentMarkedTexts,
-                   )
-                {
-                    return armedRange
+            let rawActual = candidate.length == expectedLength
+                ? client.attributedSubstring(from: candidate)?.string
+                : nil
+            let hasReadableActual = !(rawActual?.isEmpty ?? true)
+            let candidateMatchesText = rawActual.map {
+                !$0.isEmpty && matchesCompositionText(
+                    $0,
+                    expectedMarkedText: expectedMarkedText,
+                    recentMarkedTexts: recentMarkedTexts,
+                )
+            } ?? false
+            if let armedAnchor {
+                if armedAnchor.matchedLocation(for: candidate.location, in: client) == nil {
+                    if let recovered = recoverMarkedRange(
+                        from: armedAnchor,
+                        skippingLocation: candidate.location,
+                        expectedLength: expectedLength,
+                        expectedMarkedText: expectedMarkedText,
+                        recentMarkedTexts: recentMarkedTexts,
+                        in: client,
+                    ) {
+                        return recovered
+                    }
+                } else if candidateMatchesText || !hasReadableActual {
+                    return candidate
                 }
             }
-            if candidate.length == expectedLength,
-               let actual = client.attributedSubstring(from: candidate)?.string,
-               !actual.isEmpty,
-               !matchesCompositionText(
-                   actual,
-                   expectedMarkedText: expectedMarkedText,
-                   recentMarkedTexts: recentMarkedTexts,
-               )
-            {
+            for hint in fallbackAnchors where hint != armedAnchor {
+                if hint.matchedLocation(for: candidate.location, in: client) != nil {
+                    // The freshest hint confirms `candidate.location` is current;
+                    // stop so an older hint cannot jump to matching text elsewhere.
+                    if candidateMatchesText || !hasReadableActual {
+                        break
+                    }
+                    continue
+                }
+                if let recovered = recoverMarkedRange(
+                    from: hint,
+                    skippingLocation: candidate.location,
+                    expectedLength: expectedLength,
+                    expectedMarkedText: expectedMarkedText,
+                    recentMarkedTexts: recentMarkedTexts,
+                    in: client,
+                ) {
+                    return recovered
+                }
+            }
+            if hasReadableActual, !candidateMatchesText {
                 return nil
             }
         }
         return candidate
     }
 
+    @MainActor
+    private static func recoverMarkedRange(
+        from anchor: AutoSpaceCaretAnchor,
+        skippingLocation: Int,
+        expectedLength: Int,
+        expectedMarkedText: String,
+        recentMarkedTexts: [String],
+        in client: IMKTextInput,
+    ) -> NSRange? {
+        for loc in anchor.recoveryCandidateLocations where loc != skippingLocation {
+            guard anchor.matchedLocation(for: loc, in: client) != nil else { continue }
+            let range = NSRange(location: loc, length: expectedLength)
+            if let actual = client.attributedSubstring(from: range)?.string,
+               !actual.isEmpty,
+               matchesCompositionText(
+                   actual,
+                   expectedMarkedText: expectedMarkedText,
+                   recentMarkedTexts: recentMarkedTexts,
+               )
+            {
+                return range
+            }
+        }
+        return nil
+    }
+
     /// Probes the 1-character context immediately before and after the active
     /// caret (or marked text range when composing), decoding UTF-16 surrogate
-    /// pairs so supplementary-plane Hanji such as `𣍐` stay intact. Never call
-    /// inside `activateServer(_:)` (Chromium deadlock rule).
+    /// pairs so supplementary-plane Hanji such as `𣍐` stay intact, and also
+    /// returning the resolved anchor location, matched arm caret (including
+    /// Slate `\u{FEFF}` removal shift), and whether a `\u{FEFF}` sentinel
+    /// preceded the write location. Never call inside `activateServer(_:)`
+    /// (Chromium deadlock rule).
     @MainActor
-    static func probeHostCursor(
+    static func probeHostCursorWithAnchor(
         in client: IMKTextInput,
-        armedAt armedCaret: Int?,
+        armedAnchor: AutoSpaceCaretAnchor?,
+        fallbackAnchors: [AutoSpaceCaretAnchor] = [],
         isComposing: Bool,
         expectedMarkedText: String = "",
         expectedCaretUTF16: Int = 0,
         recentMarkedTexts: [String] = [],
-    ) -> HostCursorContextSnapshot {
+    ) -> HostCursorProbeResult {
         let anchorLoc: Int
         let afterLoc: Int
+        let resolvedArmCaret: Int?
         let caretMatchesArm: Bool
         if isComposing {
             guard let marked = resolveMarkedRange(
                 in: client,
-                armedAt: armedCaret,
+                armedAnchor: armedAnchor,
+                fallbackAnchors: fallbackAnchors,
                 expectedMarkedText: expectedMarkedText,
                 expectedCaretUTF16: expectedCaretUTF16,
                 recentMarkedTexts: recentMarkedTexts,
             ) else {
-                return .unavailable()
+                return HostCursorProbeResult(
+                    snapshot: .unavailable(),
+                    anchorLocation: nil,
+                    resolvedArmCaret: nil,
+                    precededByZeroWidthSentinel: false,
+                )
             }
             anchorLoc = marked.location
             afterLoc = marked.location + marked.length
-            caretMatchesArm = armedCaret.map { $0 > 0 && marked.location == $0 } ?? false
+            resolvedArmCaret = marked.location > 0
+                ? armedAnchor?.matchedLocation(for: marked.location, in: client)
+                : nil
+            caretMatchesArm = resolvedArmCaret != nil
         } else {
             let selection = client.selectedRange()
             guard selection.location != NSNotFound else {
-                return .unavailable()
+                return HostCursorProbeResult(
+                    snapshot: .unavailable(),
+                    anchorLocation: nil,
+                    resolvedArmCaret: nil,
+                    precededByZeroWidthSentinel: false,
+                )
             }
             guard selection.length == 0 else {
-                return .selection()
+                return HostCursorProbeResult(
+                    snapshot: .selection(),
+                    anchorLocation: nil,
+                    resolvedArmCaret: nil,
+                    precededByZeroWidthSentinel: false,
+                )
             }
             anchorLoc = selection.location
             afterLoc = selection.location
-            caretMatchesArm = armedCaret.map { $0 > 0 && selection.location == $0 } ?? false
+            resolvedArmCaret = selection.location > 0
+                ? armedAnchor?.matchedLocation(for: selection.location, in: client)
+                : nil
+            caretMatchesArm = resolvedArmCaret != nil
         }
 
-        let charBefore: String
+        let rawCharBefore: String
         let canDeleteSurrounding: Bool
         if anchorLoc == 0 {
-            charBefore = ""
+            rawCharBefore = ""
             canDeleteSurrounding = false
         } else {
             var pos = anchorLoc
@@ -192,14 +324,24 @@ extension TaigiInputController {
             for _ in 0 ..< 8 where pos > 0 {
                 guard let unit = client.attributedSubstring(from: NSRange(location: pos - 1, length: 1)) else {
                     if scalars.isEmpty {
-                        return .unavailable(caretMatchesArm: caretMatchesArm)
+                        return HostCursorProbeResult(
+                            snapshot: .unavailable(caretMatchesArm: caretMatchesArm),
+                            anchorLocation: anchorLoc,
+                            resolvedArmCaret: resolvedArmCaret,
+                            precededByZeroWidthSentinel: false,
+                        )
                     }
                     break
                 }
                 let unitNS = unit.string as NSString
                 guard unitNS.length > 0 else {
                     if scalars.isEmpty {
-                        return .unavailable(caretMatchesArm: caretMatchesArm)
+                        return HostCursorProbeResult(
+                            snapshot: .unavailable(caretMatchesArm: caretMatchesArm),
+                            anchorLocation: anchorLoc,
+                            resolvedArmCaret: resolvedArmCaret,
+                            precededByZeroWidthSentinel: false,
+                        )
                     }
                     break
                 }
@@ -221,9 +363,15 @@ extension TaigiInputController {
                     break
                 }
             }
-            charBefore = scalars.reversed().joined()
+            rawCharBefore = scalars.reversed().joined()
             canDeleteSurrounding = true
         }
+
+        let precededByZeroWidthSentinel = (rawCharBefore == "\u{FEFF}")
+        // Provenance-scoped own-NBSP normalization: rich `contenteditable` editors
+        // (`white-space: normal`) store our trailing ASCII `" "` as `\u{00A0}`.
+        // Promote only when the live caret matched our armed auto-space anchor.
+        let charBefore = (caretMatchesArm && rawCharBefore == "\u{00A0}") ? " " : rawCharBefore
 
         // Best-effort 1-character look-ahead: EOF `nil` stays `.available` with "".
         var charAfter = ""
@@ -236,12 +384,17 @@ extension TaigiInputController {
             }
         }
 
-        return HostCursorContextSnapshot(
-            availability: .available,
-            caretMatchesArm: caretMatchesArm,
-            charBefore: charBefore,
-            charAfter: charAfter,
-            canDeleteSurrounding: canDeleteSurrounding,
+        return HostCursorProbeResult(
+            snapshot: HostCursorContextSnapshot(
+                availability: .available,
+                caretMatchesArm: caretMatchesArm,
+                charBefore: charBefore,
+                charAfter: charAfter,
+                canDeleteSurrounding: canDeleteSurrounding,
+            ),
+            anchorLocation: anchorLoc,
+            resolvedArmCaret: resolvedArmCaret,
+            precededByZeroWidthSentinel: precededByZeroWidthSentinel,
         )
     }
 
@@ -262,7 +415,8 @@ extension TaigiInputController {
     @MainActor
     static func writeStart(
         in client: IMKTextInput,
-        armedAt armedCaret: Int? = nil,
+        armedAnchor: AutoSpaceCaretAnchor? = nil,
+        fallbackAnchors: [AutoSpaceCaretAnchor] = [],
         expectedMarkedText: String = "",
         expectedCaretUTF16: Int = 0,
         recentMarkedTexts: [String] = [],
@@ -272,7 +426,8 @@ extension TaigiInputController {
             return resolveMarkedRange(
                 in: client,
                 rawMarked: marked,
-                armedAt: armedCaret,
+                armedAnchor: armedAnchor,
+                fallbackAnchors: fallbackAnchors,
                 expectedMarkedText: expectedMarkedText,
                 expectedCaretUTF16: expectedCaretUTF16,
                 recentMarkedTexts: recentMarkedTexts,

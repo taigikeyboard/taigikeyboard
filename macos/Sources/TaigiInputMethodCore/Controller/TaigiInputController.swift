@@ -64,6 +64,7 @@ public final class TaigiInputController: IMKInputController {
         lastMarkedText = ""
         lastMarkedCaretUTF16 = 0
         recentMarkedTexts = []
+        compositionStartAnchor = nil
     }
 
     @MainActor
@@ -227,13 +228,38 @@ public final class TaigiInputController: IMKInputController {
     /// the user changed the display mode afterwards. Only Auto-Space itself is
     /// re-read live at swap time, because turning the feature off should stop
     /// it.
-    var armedAutoSpaceCaret: Int?
+    var armedAutoSpaceAnchor: AutoSpaceCaretAnchor?
 
     /// Auto-space provenance carried from idle into an active composition
-    /// (`armedAutoSpaceCaret` before the opening key), re-verified at marked-text
-    /// start (`canSwallowAutoSpaceBeforeMarkedText`) when a leading-hyphen
-    /// composition commits (§23).
-    var composingAutoSpaceCaret: Int?
+    /// (`armedAutoSpaceAnchor` before the opening key), re-verified at marked-text
+    /// start when a leading-hyphen or Han-Lo OFF Hanji composition commits (§23).
+    var composingAutoSpaceAnchor: AutoSpaceCaretAnchor?
+
+    /// Caret position after the last write in this session (including non-arming
+    /// Hanji commits), used solely as a `resolveMarkedRange` fallback hint when
+    /// Chromium leaves `_markedRange.location` pinned at an earlier composition.
+    /// Never sets `caretMatchesArm` or authorizes a swap/swallow.
+    @MainActor
+    var lastCommittedCaretAnchor: AutoSpaceCaretAnchor?
+
+    /// Caret offset captured immediately before the first `setMarkedText` of
+    /// the current composition (while the host is still idle), recovering
+    /// stale `_markedRange.location` even after passed-through keys such as
+    /// digits, Space, or `Shift+Enter`. Never sets `caretMatchesArm`.
+    @MainActor
+    var compositionStartAnchor: AutoSpaceCaretAnchor?
+
+    @MainActor
+    var markedRangeFallbackAnchors: [AutoSpaceCaretAnchor] {
+        var hints: [AutoSpaceCaretAnchor] = []
+        if let start = compositionStartAnchor {
+            hints.append(start)
+        }
+        if let committed = lastCommittedCaretAnchor, committed != compositionStartAnchor {
+            hints.append(committed)
+        }
+        return hints
+    }
 
     /// Where the mode flash goes. `nil` means the shared HUD panel; a test injects a
     /// recorder, for the same reason `candidatePresenter` is injectable — the
@@ -408,8 +434,9 @@ public final class TaigiInputController: IMKInputController {
                 }
             // Whatever space a previous focus left armed was measured against
             // a document this activation may no longer be looking at.
-            controller.armedAutoSpaceCaret = nil
-            controller.composingAutoSpaceCaret = nil
+            controller.armedAutoSpaceAnchor = nil
+            controller.composingAutoSpaceAnchor = nil
+            controller.lastCommittedCaretAnchor = nil
             controller.clearMarkedTracking()
             controller.pendingSwallowCommit = nil
             // Extra activations must not reset another live session's engine
@@ -445,8 +472,9 @@ public final class TaigiInputController: IMKInputController {
         symbolPickerPresenter.hideForHandover()
         symbolPickerCells = []
         isSymbolPickerPlaceholderMarked = false
-        armedAutoSpaceCaret = nil
-        composingAutoSpaceCaret = nil
+        armedAutoSpaceAnchor = nil
+        composingAutoSpaceAnchor = nil
+        lastCommittedCaretAnchor = nil
         clearMarkedTracking()
         pendingSwallowCommit = nil
         syncPanels()
@@ -722,7 +750,7 @@ public final class TaigiInputController: IMKInputController {
     /// window is already anchored.
     @MainActor
     private func representCandidates(refetch: Bool) {
-        switch backend.represent(refetch: refetch, in: request(client: nil, armedSwap: nil)) {
+        switch backend.represent(refetch: refetch, in: request(client: nil, armedAnchor: nil)) {
         case nil, .unchanged:
             break
         case let .changed(list):
@@ -761,14 +789,14 @@ public final class TaigiInputController: IMKInputController {
         // here — before ANY early return, so an event this session cannot
         // handle still invalidates it — and only the auto-space paths of the
         // back end re-arm it (`replay`). A key that started a composition moves
-        // the idle arm into `composingAutoSpaceCaret` once `sendOutcome`
+        // the idle arm into `composingAutoSpaceAnchor` once `sendOutcome`
         // confirms composing without document writes (§23).
         let wasComposing = backend.isComposing(sessionToken)
-        let armedSwap = armedAutoSpaceCaret
-        armedAutoSpaceCaret = nil
-        let composingArm = wasComposing ? composingAutoSpaceCaret : nil
+        let armedSwap = armedAutoSpaceAnchor
+        armedAutoSpaceAnchor = nil
+        let composingArm = wasComposing ? composingAutoSpaceAnchor : nil
         if !wasComposing {
-            composingAutoSpaceCaret = nil
+            composingAutoSpaceAnchor = nil
         }
 
         // The event itself identifies the session being typed in. Activation
@@ -791,7 +819,7 @@ public final class TaigiInputController: IMKInputController {
             }
         }
         guard ownsSession, let client else {
-            composingAutoSpaceCaret = nil
+            composingAutoSpaceAnchor = nil
             return false
         }
 
@@ -804,7 +832,7 @@ public final class TaigiInputController: IMKInputController {
         // neither the document nor the caret, so the arm it consumed on entry
         // goes back; a commit on the way to opening re-arms or clears it.
         if isSymbolPickerChord(key) {
-            armedAutoSpaceCaret = armedSwap
+            armedAutoSpaceAnchor = armedSwap
             guard !key.isRepeat else { return true }
             if isSymbolPickerOpen {
                 dismissSymbolPicker()
@@ -821,43 +849,46 @@ public final class TaigiInputController: IMKInputController {
         // writes consumes it (`insertSymbol`), and a key that falls through
         // clears it again so the contract below sees what it always does.
         var clearedSymbolPlaceholder = false
-        var preDismissCursor: HostCursorContextSnapshot?
+        var preDismissProbe: HostCursorProbeResult?
         if isSymbolPickerOpen {
-            armedAutoSpaceCaret = armedSwap
-            switch handleSymbolPickerKey(key, client: client, armedAt: armedSwap) {
+            armedAutoSpaceAnchor = armedSwap
+            switch handleSymbolPickerKey(key, client: client, armedAnchor: armedSwap) {
             case .consumed:
                 return true
-            case let .passedThrough(clearedPlaceholder, snapshot):
+            case let .passedThrough(clearedPlaceholder, probe):
                 clearedSymbolPlaceholder = clearedPlaceholder
-                preDismissCursor = snapshot
+                preDismissProbe = probe
             }
-            armedAutoSpaceCaret = nil
+            armedAutoSpaceAnchor = nil
         }
 
         var handled = false
         let result = sendOutcome(
             client: client,
-            armedSwap: wasComposing ? composingArm : armedSwap,
+            armedAnchor: wasComposing ? composingArm : armedSwap,
             isComposing: wasComposing,
             deferPostClearSwap: { handled },
             clearedMarkedTextBeforeReplay: clearedSymbolPlaceholder,
-            preProbedHostCursor: preDismissCursor,
+            preProbedHostCursor: preDismissProbe,
         ) { request in
             backend.key(key, in: request).map { reply in
                 handled = reply.handled
                 return reply.effects
             }
         }
-        updateComposingAutoSpaceCaret(wasComposing: wasComposing, idleArm: armedSwap, wroteText: result.wroteText)
+        updateComposingAutoSpaceAnchor(wasComposing: wasComposing, idleArm: armedSwap, wroteText: result.wroteText)
+        if !handled {
+            lastCommittedCaretAnchor = nil
+        }
         return handled
     }
 
     @MainActor
-    func updateComposingAutoSpaceCaret(wasComposing: Bool, idleArm: Int?, wroteText: Bool) {
+    func updateComposingAutoSpaceAnchor(wasComposing: Bool, idleArm: AutoSpaceCaretAnchor?, wroteText: Bool) {
         if !backend.isComposing(sessionToken) || wroteText {
-            composingAutoSpaceCaret = nil
+            composingAutoSpaceAnchor = nil
         } else if !wasComposing {
-            composingAutoSpaceCaret = idleArm
+            composingAutoSpaceAnchor = idleArm
         }
     }
 
@@ -868,11 +899,11 @@ public final class TaigiInputController: IMKInputController {
     @discardableResult
     func send(
         client: IMKTextInput,
-        armedSwap: Int?,
+        armedAnchor: AutoSpaceCaretAnchor?,
         isComposing: Bool = false,
         _ call: (ComposingRequest) -> [ComposingEffect]?,
     ) -> Bool {
-        sendOutcome(client: client, armedSwap: armedSwap, isComposing: isComposing, call).answered
+        sendOutcome(client: client, armedAnchor: armedAnchor, isComposing: isComposing, call).answered
     }
 
     /// Sends one request and reports both whether this session answered and
@@ -881,25 +912,32 @@ public final class TaigiInputController: IMKInputController {
     @MainActor
     func sendOutcome(
         client: IMKTextInput,
-        armedSwap: Int?,
+        armedAnchor: AutoSpaceCaretAnchor?,
         isComposing: Bool = false,
         deferPostClearSwap: () -> Bool = { true },
         clearedMarkedTextBeforeReplay: Bool = false,
-        preProbedHostCursor: HostCursorContextSnapshot? = nil,
+        preProbedHostCursor: HostCursorProbeResult? = nil,
         _ call: (ComposingRequest) -> [ComposingEffect]?,
     ) -> (answered: Bool, wroteText: Bool) {
+        var lastProbe = preProbedHostCursor
         guard let effects = call(request(
             client: client,
-            armedSwap: armedSwap,
+            armedAnchor: armedAnchor,
             isComposing: isComposing,
             preProbedHostCursor: preProbedHostCursor,
+            onProbe: { probe in
+                lastProbe = probe
+            },
         )) else {
             return (false, false)
         }
         let wroteText = replay(
             effects,
             into: client,
-            armedSwap: armedSwap,
+            armedAnchor: armedAnchor,
+            resolvedSwapCaret: lastProbe?.resolvedArmCaret,
+            probedAnchorLocation: lastProbe?.anchorLocation,
+            probedPrecededBySentinel: lastProbe?.precededByZeroWidthSentinel ?? false,
             deferPostClearSwap: deferPostClearSwap(),
             clearedMarkedTextBeforeReplay: clearedMarkedTextBeforeReplay,
         )
@@ -912,32 +950,46 @@ public final class TaigiInputController: IMKInputController {
     @MainActor
     private func request(
         client: IMKTextInput?,
-        armedSwap: Int?,
+        armedAnchor: AutoSpaceCaretAnchor?,
         isComposing: Bool = false,
-        preProbedHostCursor: HostCursorContextSnapshot? = nil,
+        preProbedHostCursor: HostCursorProbeResult? = nil,
+        onProbe: (@MainActor (HostCursorProbeResult) -> Void)? = nil,
     ) -> ComposingRequest {
         var hostCursor: (@MainActor () -> HostCursorContextSnapshot)?
         if let preProbedHostCursor {
-            hostCursor = { preProbedHostCursor }
+            hostCursor = { preProbedHostCursor.snapshot }
         } else if let client {
+            let fallbacks = markedRangeFallbackAnchors
             if isComposing {
                 let expectedMarked = lastMarkedText
                 let expectedCaret = lastMarkedCaretUTF16
                 let recentMarked = recentMarkedTexts
                 hostCursor = {
-                    Self.probeHostCursor(
+                    let probe = Self.probeHostCursorWithAnchor(
                         in: client,
-                        armedAt: armedSwap,
+                        armedAnchor: armedAnchor,
+                        fallbackAnchors: fallbacks,
                         isComposing: true,
                         expectedMarkedText: expectedMarked,
                         expectedCaretUTF16: expectedCaret,
                         recentMarkedTexts: recentMarked,
                     )
+                    onProbe?(probe)
+                    return probe.snapshot
                 }
-            } else if armedSwap != nil
+            } else if armedAnchor != nil
                 || (settings.isAutoSpaceEnabled && settings.isHanLoAutoSpaceEnabled && settings.inputMode != .tps)
             {
-                hostCursor = { Self.probeHostCursor(in: client, armedAt: armedSwap, isComposing: false) }
+                hostCursor = {
+                    let probe = Self.probeHostCursorWithAnchor(
+                        in: client,
+                        armedAnchor: armedAnchor,
+                        fallbackAnchors: fallbacks,
+                        isComposing: false,
+                    )
+                    onProbe?(probe)
+                    return probe.snapshot
+                }
             }
         }
         return ComposingRequest(
@@ -952,7 +1004,7 @@ public final class TaigiInputController: IMKInputController {
                     candidatePresenter.candidateIndex(forKeySlot: slot, ownedBy: sessionToken)
                 },
                 hostCursorContext: hostCursor,
-                isHostSwapArmed: armedSwap != nil,
+                isHostSwapArmed: armedAnchor != nil,
             ),
         )
     }
@@ -965,7 +1017,10 @@ public final class TaigiInputController: IMKInputController {
     private func replay(
         _ effects: [ComposingEffect],
         into client: IMKTextInput,
-        armedSwap: Int?,
+        armedAnchor: AutoSpaceCaretAnchor?,
+        resolvedSwapCaret: Int? = nil,
+        probedAnchorLocation: Int? = nil,
+        probedPrecededBySentinel: Bool = false,
         deferPostClearSwap: Bool = true,
         clearedMarkedTextBeforeReplay: Bool = false,
     ) -> Bool {
@@ -981,15 +1036,27 @@ public final class TaigiInputController: IMKInputController {
         let expectedMarked = lastMarkedText
         let expectedCaret = lastMarkedCaretUTF16
         let recentMarked = recentMarkedTexts
-        let writeStart = effects.contains(.armSwap)
-            ? Self.writeStart(
+        let writeStart: Int?
+        let writePrecededBySentinel: Bool
+        if let probedAnchorLocation {
+            writeStart = probedAnchorLocation
+            writePrecededBySentinel = probedPrecededBySentinel
+        } else if effects.contains(.armSwap) {
+            writeStart = Self.writeStart(
                 in: client,
-                armedAt: armedSwap,
+                armedAnchor: armedAnchor,
+                fallbackAnchors: markedRangeFallbackAnchors,
                 expectedMarkedText: expectedMarked,
                 expectedCaretUTF16: expectedCaret,
                 recentMarkedTexts: recentMarked,
             )
-            : nil
+            writePrecededBySentinel = writeStart.map { start in
+                start > 0 && client.attributedSubstring(from: NSRange(location: start - 1, length: 1))?.string == "\u{FEFF}"
+            } ?? false
+        } else {
+            writeStart = nil
+            writePrecededBySentinel = false
+        }
         var writtenUTF16 = 0
         var wroteText = false
         var clearedMarkedTextInReplay = clearedMarkedTextBeforeReplay
@@ -1010,6 +1077,14 @@ public final class TaigiInputController: IMKInputController {
             }
             switch effect {
             case let .setMarkedText(text, caretUTF16):
+                if lastMarkedText.isEmpty, !text.isEmpty {
+                    let selection = client.selectedRange()
+                    compositionStartAnchor = selection.location != NSNotFound
+                        ? AutoSpaceCaretAnchor(caret: selection.location)
+                        : nil
+                } else if text.isEmpty {
+                    compositionStartAnchor = nil
+                }
                 writer.setMarkedText(text, caretUTF16: caretUTF16)
                 lastMarkedText = text
                 lastMarkedCaretUTF16 = text.isEmpty ? 0 : caretUTF16
@@ -1040,21 +1115,26 @@ public final class TaigiInputController: IMKInputController {
             case let .swapPrecedingSpace(replacement):
                 // Only ever answered after `hostCursorContext` verified the
                 // arm and the space still in front of the caret.
-                guard let armedSwap else { preconditionFailure("a swap answered with no arm") }
+                guard let armedAnchor else { preconditionFailure("a swap answered with no arm") }
+                let swapCaret = resolvedSwapCaret ?? armedAnchor.caret
                 if clearedMarkedTextInReplay, deferPostClearSwap {
                     deferredSwapReplacement = replacement
-                    deferredSwapArm = armedSwap
+                    deferredSwapArm = swapCaret
                 } else {
-                    client.insertText(replacement, replacementRange: Self.autoSpaceRange(armedAt: armedSwap))
+                    client.insertText(replacement, replacementRange: Self.autoSpaceRange(armedAt: swapCaret))
                 }
                 clearMarkedTracking()
-                caretAfterSwap = armedSwap - 1 + (replacement as NSString).length
+                caretAfterSwap = swapCaret - 1 + (replacement as NSString).length
                 wroteText = true
             case .armSwap:
                 if let caretAfterSwap {
-                    armedAutoSpaceCaret = caretAfterSwap
+                    armedAutoSpaceAnchor = AutoSpaceCaretAnchor(caret: caretAfterSwap)
                 } else if let writeStart, writeStart + writtenUTF16 > 0 {
-                    armedAutoSpaceCaret = writeStart + writtenUTF16
+                    let sentinelIndex = writePrecededBySentinel && writeStart > 0 ? writeStart - 1 : nil
+                    armedAutoSpaceAnchor = AutoSpaceCaretAnchor(
+                        caret: writeStart + writtenUTF16,
+                        sentinelIndex: sentinelIndex,
+                    )
                 }
             case let .candidatesChanged(list):
                 presentCandidates(list, client: client)
@@ -1066,6 +1146,19 @@ public final class TaigiInputController: IMKInputController {
                 candidatePresenter.navigate(direction, ownedBy: sessionToken)
             case let .tpsKeyboardKeyTyped(row, cap):
                 TpsKeyboardPanel.shared.flash(row: row, cap: cap, ownedBy: sessionToken)
+            }
+        }
+        if wroteText {
+            if let caretAfterSwap {
+                lastCommittedCaretAnchor = AutoSpaceCaretAnchor(caret: caretAfterSwap)
+            } else if let writeStart, writeStart + writtenUTF16 > 0 {
+                let sentinelIndex = writePrecededBySentinel && writeStart > 0 ? writeStart - 1 : nil
+                lastCommittedCaretAnchor = AutoSpaceCaretAnchor(
+                    caret: writeStart + writtenUTF16,
+                    sentinelIndex: sentinelIndex,
+                )
+            } else {
+                lastCommittedCaretAnchor = nil
             }
         }
         if let replacement = deferredSwapReplacement, let swapArm = deferredSwapArm {
@@ -1194,24 +1287,24 @@ public final class TaigiInputController: IMKInputController {
             return
         }
         let wasComposing = backend.isComposing(sessionToken)
-        let armedSwap = armedAutoSpaceCaret
-        armedAutoSpaceCaret = nil
-        let composingArm = wasComposing ? composingAutoSpaceCaret : nil
+        let armedSwap = armedAutoSpaceAnchor
+        armedAutoSpaceAnchor = nil
+        let composingArm = wasComposing ? composingAutoSpaceAnchor : nil
         if !wasComposing {
-            composingAutoSpaceCaret = nil
+            composingAutoSpaceAnchor = nil
         }
         dismissSymbolPicker()
         guard let client = liveClient() else {
-            composingAutoSpaceCaret = nil
+            composingAutoSpaceAnchor = nil
             return
         }
         defer { isMarkedTextVisible = backend.isComposing(sessionToken) }
         let result = sendOutcome(
             client: client,
-            armedSwap: wasComposing ? composingArm : armedSwap,
+            armedAnchor: wasComposing ? composingArm : armedSwap,
             isComposing: wasComposing,
         ) { backend.tpsKeyboardPress(glyph, in: $0) }
-        updateComposingAutoSpaceCaret(wasComposing: wasComposing, idleArm: armedSwap, wroteText: result.wroteText)
+        updateComposingAutoSpaceAnchor(wasComposing: wasComposing, idleArm: armedSwap, wroteText: result.wroteText)
     }
 
     /// The mini keyboard dragged or resized: kept for every session, and the
@@ -1352,8 +1445,9 @@ public final class TaigiInputController: IMKInputController {
         // Focus is moving or the user clicked — either way the caret the swap
         // was measured against is gone. (No auto space is appended here
         // either: lifecycle commits are not a finished word.)
-        armedAutoSpaceCaret = nil
-        composingAutoSpaceCaret = nil
+        armedAutoSpaceAnchor = nil
+        composingAutoSpaceAnchor = nil
+        lastCommittedCaretAnchor = nil
         guard let client else { return }
         // Clear the outgoing mark before calling the client. A callback can
         // reactivate this controller and type a new composition; clearing in
@@ -1362,7 +1456,7 @@ public final class TaigiInputController: IMKInputController {
         isMarkedTextVisible = false
         clearMarkedTracking()
 
-        guard !send(client: client, armedSwap: nil, { backend.commitComposition(in: $0) }),
+        guard !send(client: client, armedAnchor: nil, { backend.commitComposition(in: $0) }),
               wasMarkedTextVisible
         else { return }
         ClientWriter(client: client).clearMarkedText()

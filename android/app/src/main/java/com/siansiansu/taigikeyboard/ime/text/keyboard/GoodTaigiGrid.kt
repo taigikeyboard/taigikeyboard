@@ -1013,15 +1013,16 @@ private class GridSession(
                 val wasComposing = cm.isComposing()
                 service.beginInputEvent()
                 try {
-                    val preBase = service.autoSpaceTracker.computeMarkedCommitBase(it, cm.composingCaretUtf16)
+                    val preAnchor = service.autoSpaceTracker.computeMarkedCommitAnchor(it, cm.composingCaretUtf16)
                     val outcome = cm.commitComposition(it)
                     if (outcome is ContinuousCommitOutcome.Finalized) {
                         if (outcome.appendsTrailingSpace) {
                             cm.disarmAutoSpace()
                             service.applyEngineArm(AutoSpaceArmKind.AUTO_SPACE_ARM_NONE)
                         } else {
-                            val expectedCaret = preBase?.let { base -> (base - (if (cm.lastCommitSwallowedSpace) 1 else 0) + cm.lastCommitWrittenLength).coerceAtLeast(0) }
-                            service.applyEngineArm(outcome.nextArm, expectedCaret)
+                            val expectedCaret = preAnchor?.let { anchor -> (anchor.offset - (if (cm.lastCommitSwallowedSpace) 1 else 0) + cm.lastCommitWrittenLength).coerceAtLeast(0) }
+                            val sentinelIndex = if (cm.lastCommitSwallowedSpace) null else preAnchor?.sentinelIndex
+                            service.applyEngineArm(outcome.nextArm, expectedCaret, sentinelIndex)
                         }
                     }
                 } finally {

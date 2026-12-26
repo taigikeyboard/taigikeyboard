@@ -327,6 +327,7 @@ export function scalarAfter(text, start) {
  *   kind: "delete" | "commit",
  *   expectedCaret: number | null,
  *   committedText: string | null,
+ *   sentinelAbsIndex: number | null,
  * }} PendingWrite
  */
 /**
@@ -383,6 +384,116 @@ function matchesCommittedSuffix(textBeforeFocus, offset, committedText) {
     normalizedText.length > 0 &&
     committedText.endsWith(normalizedText)
   );
+}
+
+/**
+ * Returns true when `sentinelAbsIndex` falls inside `info.text` and the
+ * UTF-16 code unit at that index is no longer `\uFEFF`.
+ * @param {chrome.input.ime.SurroundingTextInfo} info
+ * @param {number} sentinelAbsIndex
+ * @returns {boolean}
+ */
+function isSentinelKnownGone(info, sentinelAbsIndex) {
+  const localSentinel = sentinelAbsIndex - info.offset;
+  return (
+    localSentinel >= 0 &&
+    localSentinel < info.text.length &&
+    info.text.charCodeAt(localSentinel) !== 0xfeff
+  );
+}
+
+/**
+ * Verifies that `textBeforeFocus` ends with `committedText` (when present) and
+ * that neither `sentinelAbsIndex` (when in window) nor the character
+ * immediately before `committedText` is still `\uFEFF`, distinguishing Slate
+ * sentinel removal from a non-Slate BOM that is still in place.
+ * @param {chrome.input.ime.SurroundingTextInfo} info
+ * @param {string} textBeforeFocus
+ * @param {string | null} committedText
+ * @param {number} sentinelAbsIndex
+ * @returns {boolean}
+ */
+function isSentinelRemovedBeforeCommitted(
+  info,
+  textBeforeFocus,
+  committedText,
+  sentinelAbsIndex,
+) {
+  if (
+    committedText !== null &&
+    !matchesCommittedSuffix(textBeforeFocus, info.offset, committedText)
+  ) {
+    return false;
+  }
+  const localSentinel = sentinelAbsIndex - info.offset;
+  if (localSentinel >= 0 && localSentinel < info.text.length) {
+    if (info.text.charCodeAt(localSentinel) === 0xfeff) {
+      return false;
+    }
+  } else if (
+    committedText === null ||
+    textBeforeFocus.length < committedText.length
+  ) {
+    return false;
+  }
+  if (
+    committedText !== null &&
+    textBeforeFocus.length >= committedText.length
+  ) {
+    const beforeIdx = textBeforeFocus.length - committedText.length - 1;
+    if (beforeIdx >= 0 && textBeforeFocus.charCodeAt(beforeIdx) === 0xfeff) {
+      return false;
+    }
+  }
+  return true;
+}
+
+/**
+ * Matches a surrounding-text caret and suffix against a pending write entry,
+ * tolerating Slate's `-1` offset shift when a preceding `\uFEFF` sentinel is removed.
+ * @param {number} absCaret
+ * @param {chrome.input.ime.SurroundingTextInfo} info
+ * @param {string} textBeforeFocus
+ * @param {PendingWrite} entry
+ * @returns {"exact" | "sentinelRemoved" | null}
+ */
+function matchesPendingEntry(absCaret, info, textBeforeFocus, entry) {
+  if (entry.expectedCaret !== null) {
+    if (
+      absCaret === entry.expectedCaret &&
+      (entry.sentinelAbsIndex === null ||
+        !isSentinelKnownGone(info, entry.sentinelAbsIndex)) &&
+      (entry.committedText === null ||
+        matchesCommittedSuffix(
+          textBeforeFocus,
+          info.offset,
+          entry.committedText,
+        ))
+    ) {
+      return "exact";
+    }
+    if (
+      entry.sentinelAbsIndex !== null &&
+      entry.expectedCaret > 0 &&
+      absCaret === entry.expectedCaret - 1 &&
+      isSentinelRemovedBeforeCommitted(
+        info,
+        textBeforeFocus,
+        entry.committedText,
+        entry.sentinelAbsIndex,
+      )
+    ) {
+      return "sentinelRemoved";
+    }
+    return null;
+  }
+  if (
+    entry.committedText !== null &&
+    matchesCommittedSuffix(textBeforeFocus, info.offset, entry.committedText)
+  ) {
+    return "exact";
+  }
+  return null;
 }
 
 /**
@@ -469,6 +580,13 @@ export class SurroundingTracker {
    * @type {number | null}
    */
   ownTrailingSpaceCaret = null;
+  /**
+   * UTF-16 offset of a Slate `\uFEFF` sentinel that was still present on
+   * the last `"exact"` confirmation, so a subsequent asynchronous removal
+   * snapshot shifts offsets left by 1 without disarming.
+   * @type {number | null}
+   */
+  sentinelAbsIndex = null;
 
   /** Full reset for focus/blur/deactivated/non-storm reset transitions. */
   reset() {
@@ -486,6 +604,7 @@ export class SurroundingTracker {
     this.pendingClearCaret = null;
     this.stalePreeditEchoes = [];
     this.ownTrailingSpaceCaret = null;
+    this.sentinelAbsIndex = null;
   }
 
   /**
@@ -504,6 +623,7 @@ export class SurroundingTracker {
     this.pendingClearCaret = null;
     this.stalePreeditEchoes = [];
     this.ownTrailingSpaceCaret = null;
+    this.sentinelAbsIndex = null;
   }
 
   /**
@@ -524,6 +644,7 @@ export class SurroundingTracker {
     this.charBefore = "";
     this.charAfter = "";
     this.ownTrailingSpaceCaret = null;
+    this.sentinelAbsIndex = null;
     this.stalePreeditEchoes = [];
   }
 
@@ -562,6 +683,19 @@ export class SurroundingTracker {
           ? this.preCompAbsCaret
           : this.absCaret;
     let wrote = false;
+    const inheritedSentinel =
+      this.pendingWrites.length > 0
+        ? this.pendingWrites[this.pendingWrites.length - 1].sentinelAbsIndex
+        : this.sentinelAbsIndex;
+    let activeSentinelAbsIndex =
+      inheritedSentinel !== null
+        ? inheritedSentinel
+        : this.pendingWrites.length === 0 &&
+            this.charBefore === "\uFEFF" &&
+            cursor !== null &&
+            cursor > 0
+          ? cursor - 1
+          : null;
     /** @type {PendingWrite[]} */
     const addedWrites = [];
     /** @type {string | null} */
@@ -578,6 +712,7 @@ export class SurroundingTracker {
         kind: "commit",
         expectedCaret: cursor,
         committedText,
+        sentinelAbsIndex: activeSentinelAbsIndex,
       });
       pendingCommit = null;
     };
@@ -606,10 +741,18 @@ export class SurroundingTracker {
           flushCommit();
           wrote = true;
           cursor = cursor !== null ? Math.max(0, cursor - emit.count) : null;
+          if (
+            cursor !== null &&
+            activeSentinelAbsIndex !== null &&
+            cursor <= activeSentinelAbsIndex
+          ) {
+            activeSentinelAbsIndex = null;
+          }
           addedWrites.push({
             kind: "delete",
             expectedCaret: cursor,
             committedText: null,
+            sentinelAbsIndex: activeSentinelAbsIndex,
           });
           break;
         case "preedit": {
@@ -666,6 +809,9 @@ export class SurroundingTracker {
       this.preCompAbsCaret = null;
     }
     if (wrote) {
+      if (activeSentinelAbsIndex === null) {
+        this.sentinelAbsIndex = null;
+      }
       this.available = false;
       this.hasSelection = false;
       this.pendingWrites.push(...addedWrites);
@@ -702,6 +848,7 @@ export class SurroundingTracker {
       this.pendingClearCaret = null;
       this.stalePreeditEchoes = [];
       this.ownTrailingSpaceCaret = null;
+      this.sentinelAbsIndex = null;
       if (this.isComposing) {
         this.preCompAbsCaret = null;
       }
@@ -715,32 +862,53 @@ export class SurroundingTracker {
     if (this.pendingWrites.length > 0) {
       // Case A: a pending commit and the next composition arrived in one snapshot.
       if (this.isComposing) {
-        const stripped = extractAroundPreedit(
+        let stripped = extractAroundPreedit(
           info,
           this.preeditText,
           this.preeditUtf16Caret,
           this.preCompAbsCaret,
         );
         const last = this.pendingWrites[this.pendingWrites.length - 1];
-        const matchesLast =
-          stripped.found &&
-          (last.expectedCaret !== null
-            ? stripped.cleanAbsCaret === last.expectedCaret &&
-              (last.committedText === null ||
-                matchesCommittedSuffix(
-                  stripped.textBefore,
-                  info.offset,
-                  last.committedText,
-                ))
-            : last.committedText !== null &&
-              matchesCommittedSuffix(
-                stripped.textBefore,
-                info.offset,
-                last.committedText,
-              ));
-        if (matchesLast && stripped.found) {
+        let matchKind = stripped.found
+          ? matchesPendingEntry(
+              stripped.cleanAbsCaret,
+              info,
+              stripped.textBefore,
+              last,
+            )
+          : null;
+        if (
+          matchKind === null &&
+          last.sentinelAbsIndex !== null &&
+          this.preCompAbsCaret !== null &&
+          info.offset + info.focus === this.preCompAbsCaret
+        ) {
+          // A 1-UTF-16-unit preedit can cancel Slate's -1 sentinel shift so
+          // `offset + focus` collides with the unshifted `preCompAbsCaret`.
+          const fallback = extractAroundPreedit(
+            info,
+            this.preeditText,
+            this.preeditUtf16Caret,
+            null,
+          );
+          if (fallback.found) {
+            const fallbackKind = matchesPendingEntry(
+              fallback.cleanAbsCaret,
+              info,
+              fallback.textBefore,
+              last,
+            );
+            if (fallbackKind === "sentinelRemoved") {
+              stripped = fallback;
+              matchKind = fallbackKind;
+            }
+          }
+        }
+        if (matchKind !== null && stripped.found) {
           this.pendingWrites = [];
           this.pendingClearCaret = null;
+          this.sentinelAbsIndex =
+            matchKind === "exact" ? last.sentinelAbsIndex : null;
           this.ownTrailingSpaceCaret = last.committedText?.endsWith(" ")
             ? stripped.cleanAbsCaret
             : null;
@@ -754,27 +922,47 @@ export class SurroundingTracker {
       }
 
       // Case B: normal intermediate or final confirmation of pending writes.
-      const match = this.pendingWrites.findIndex((entry) =>
-        entry.expectedCaret !== null
-          ? absCaret === entry.expectedCaret &&
-            (entry.committedText === null ||
-              matchesCommittedSuffix(
-                textBeforeFocus,
-                info.offset,
-                entry.committedText,
-              ))
-          : entry.committedText !== null &&
-            matchesCommittedSuffix(
-              textBeforeFocus,
-              info.offset,
-              entry.committedText,
-            ),
-      );
+      let match = -1;
+      /** @type {"exact" | "sentinelRemoved" | null} */
+      let matchKind = null;
+      for (let i = 0; i < this.pendingWrites.length; i += 1) {
+        const kind = matchesPendingEntry(
+          absCaret,
+          info,
+          textBeforeFocus,
+          this.pendingWrites[i],
+        );
+        if (kind !== null) {
+          match = i;
+          matchKind = kind;
+          break;
+        }
+      }
       if (match >= 0) {
         const matched = this.pendingWrites[match];
         this.pendingWrites = this.pendingWrites.slice(match + 1);
+        if (matchKind === "sentinelRemoved") {
+          this.pendingWrites = this.pendingWrites.map((entry) => ({
+            ...entry,
+            expectedCaret:
+              entry.expectedCaret !== null && entry.expectedCaret > 0
+                ? entry.expectedCaret - 1
+                : entry.expectedCaret,
+            sentinelAbsIndex: null,
+          }));
+          if (this.pendingClearCaret !== null && this.pendingClearCaret > 0) {
+            this.pendingClearCaret -= 1;
+          }
+          if (this.preCompAbsCaret !== null && this.preCompAbsCaret > 0) {
+            this.preCompAbsCaret -= 1;
+          }
+          this.sentinelAbsIndex = null;
+        }
         if (this.pendingWrites.length === 0) {
           this.pendingClearCaret = null;
+          if (matchKind === "exact") {
+            this.sentinelAbsIndex = matched.sentinelAbsIndex;
+          }
           if (!this.isComposing) {
             this.stalePreeditEchoes = [];
           }
@@ -822,6 +1010,7 @@ export class SurroundingTracker {
       this.pendingClearCaret = null;
       this.stalePreeditEchoes = [];
       this.ownTrailingSpaceCaret = null;
+      this.sentinelAbsIndex = null;
       if (this.isComposing) {
         const stripped = extractAroundPreedit(
           info,
@@ -852,18 +1041,31 @@ export class SurroundingTracker {
     }
 
     if (this.isComposing) {
+      const sentinelKnownGone =
+        this.sentinelAbsIndex !== null &&
+        this.preCompAbsCaret !== null &&
+        this.preCompAbsCaret > 0 &&
+        isSentinelKnownGone(info, this.sentinelAbsIndex);
+      const expectedBase =
+        sentinelKnownGone && this.preCompAbsCaret !== null
+          ? this.preCompAbsCaret - 1
+          : this.preCompAbsCaret;
       const stripped = extractAroundPreedit(
         info,
         this.preeditText,
         this.preeditUtf16Caret,
-        this.preCompAbsCaret,
+        expectedBase,
       );
       const isCurrent =
         stripped.found &&
-        (this.preCompAbsCaret === null ||
-          stripped.cleanAbsCaret === this.preCompAbsCaret);
+        (expectedBase === null || stripped.cleanAbsCaret === expectedBase);
       if (
         !isCurrent &&
+        !(
+          sentinelKnownGone &&
+          stripped.found &&
+          stripped.cleanAbsCaret === this.preCompAbsCaret
+        ) &&
         this.stalePreeditEchoes.some(
           (echo) =>
             (echo.caret === null
@@ -881,9 +1083,33 @@ export class SurroundingTracker {
         this.charBefore = "";
         this.charAfter = "";
         this.ownTrailingSpaceCaret = null;
+        this.sentinelAbsIndex = null;
         return { disarm: true };
       }
-      if (
+      if (sentinelKnownGone) {
+        if (
+          this.preCompAbsCaret !== null &&
+          stripped.cleanAbsCaret === this.preCompAbsCaret - 1 &&
+          (!this.available ||
+            (this.sameCharBefore(
+              this.charBefore,
+              stripped.charBefore,
+              this.preCompAbsCaret,
+            ) &&
+              stripped.charAfter === this.charAfter))
+        ) {
+          if (this.ownTrailingSpaceCaret === this.preCompAbsCaret) {
+            this.ownTrailingSpaceCaret = stripped.cleanAbsCaret;
+          }
+          this.preCompAbsCaret = stripped.cleanAbsCaret;
+          this.absCaret = stripped.cleanAbsCaret;
+          this.available = true;
+          this.charBefore = stripped.charBefore;
+          this.charAfter = stripped.charAfter;
+          this.sentinelAbsIndex = null;
+          return { disarm: false };
+        }
+      } else if (
         this.preCompAbsCaret !== null &&
         stripped.cleanAbsCaret === this.preCompAbsCaret
       ) {
@@ -912,6 +1138,7 @@ export class SurroundingTracker {
       this.charBefore = stripped.charBefore;
       this.charAfter = stripped.charAfter;
       this.ownTrailingSpaceCaret = null;
+      this.sentinelAbsIndex = null;
       return { disarm: true };
     }
 
@@ -924,6 +1151,26 @@ export class SurroundingTracker {
       this.sameCharBefore(this.charBefore, charBefore, absCaret) &&
       charAfter === this.charAfter
     ) {
+      this.charBefore = charBefore;
+      this.stalePreeditEchoes = [];
+      return { disarm: false };
+    }
+
+    if (
+      this.available &&
+      this.sentinelAbsIndex !== null &&
+      this.absCaret !== null &&
+      this.absCaret > 0 &&
+      absCaret === this.absCaret - 1 &&
+      isSentinelKnownGone(info, this.sentinelAbsIndex) &&
+      this.sameCharBefore(this.charBefore, charBefore, this.absCaret) &&
+      charAfter === this.charAfter
+    ) {
+      if (this.ownTrailingSpaceCaret === this.absCaret) {
+        this.ownTrailingSpaceCaret = absCaret;
+      }
+      this.absCaret = absCaret;
+      this.sentinelAbsIndex = null;
       this.charBefore = charBefore;
       this.stalePreeditEchoes = [];
       return { disarm: false };
@@ -953,6 +1200,7 @@ export class SurroundingTracker {
     this.charBefore = charBefore;
     this.charAfter = charAfter;
     this.ownTrailingSpaceCaret = null;
+    this.sentinelAbsIndex = null;
     return { disarm: true };
   }
 

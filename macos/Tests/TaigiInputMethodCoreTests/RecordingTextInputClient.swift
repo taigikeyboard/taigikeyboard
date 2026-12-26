@@ -68,6 +68,15 @@ final class RecordingTextInputClient: NSObject, IMKTextInput {
     /// before Blink catches up after `setMarkedText`.
     var availableTextLagOverride: String?
 
+    /// Simulates Slate removing a `[data-slate-zero-width]` (`\u{FEFF}`)
+    /// sentinel immediately before the first commit when replacing it with a
+    /// `<span data-slate-string="true">`, shifting document offsets left by 1.
+    var stripLeadingZeroWidthSentinelOnCommit = false
+
+    /// Simulates rich `contenteditable` editors (`white-space: normal`) storing
+    /// a trailing ASCII `" "` as `\u{00A0}` (NBSP).
+    var normalizeTrailingSpaceToNBSP = false
+
     /// The renderer caught up: `selectedRange()` answers the live selection.
     func settleSelection() {
         laggingSelection = nil
@@ -137,7 +146,7 @@ final class RecordingTextInputClient: NSObject, IMKTextInput {
     private func simulateDocumentMutation(_ text: String, replacementRange: NSRange) {
         guard let document = documentTextForReads else { return }
         let documentText = document as NSString
-        let target: NSRange
+        var target: NSRange
         if replacementRange.location != NSNotFound, NSMaxRange(replacementRange) <= documentText.length {
             target = replacementRange
         } else if let marked = markedRangeInDocument {
@@ -149,13 +158,24 @@ final class RecordingTextInputClient: NSObject, IMKTextInput {
         } else {
             return
         }
+        if stripLeadingZeroWidthSentinelOnCommit,
+           replacementRange.location == NSNotFound,
+           !text.isEmpty,
+           target.location > 0,
+           documentText.character(at: target.location - 1) == 0xFEFF
+        {
+            target = NSRange(location: target.location - 1, length: target.length + 1)
+        }
+        let storedText = (normalizeTrailingSpaceToNBSP && text.hasSuffix(" "))
+            ? String(text.dropLast()) + "\u{00A0}"
+            : text
         if staleMarkedRangeAfterInsert, let marked = markedRangeInDocument {
             staleMarkedLocation = marked.location
         }
         markedRangeInDocument = nil
-        documentTextForReads = documentText.replacingCharacters(in: target, with: text)
+        documentTextForReads = documentText.replacingCharacters(in: target, with: storedText)
         selectedRangeToReturn = NSRange(
-            location: target.location + (text as NSString).length,
+            location: target.location + (storedText as NSString).length,
             length: 0,
         )
     }

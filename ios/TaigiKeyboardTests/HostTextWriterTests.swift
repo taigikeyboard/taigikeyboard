@@ -475,6 +475,115 @@ final class HostTextWriterTests: XCTestCase {
         proxy.textBeforeCaret = "guá "
         XCTAssertTrue(writer.matchesArmedCaretAnchor(), "anchor must reflect Field B, not Field A's '我'")
     }
+
+    func testSlateZeroWidthSentinel_matchesEchoAndAnchor_andRejectsKeptNonSlateBOM() {
+        // Empty Slate block: `\u{FEFF}` before marked text is removed on commit.
+        proxy.textBeforeCaret = "\u{FEFF}"
+        proxy.textAfterCaret = ""
+        writer.update("gua")
+        writer.beginEvent()
+        writer.commit("guá ")
+        writer.armCaretAnchorOnEndEvent()
+        writer.endEvent()
+
+        proxy.textBeforeCaret = "guá "
+        proxy.textAfterCaret = ""
+        clock = 0.05
+        XCTAssertTrue(writer.matchesArmedCaretAnchor())
+        XCTAssertTrue(writer.isEchoOfOwnCommit())
+
+        // Non-Slate BOM kept immediately before stripped suffix must not falsely match.
+        proxy.textBeforeCaret = "x\u{FEFF}"
+        proxy.textAfterCaret = ""
+        writer.update("gua")
+        writer.beginEvent()
+        writer.commit("guá ")
+        writer.armCaretAnchorOnEndEvent()
+        writer.endEvent()
+
+        // Caret now sits after `\u{FEFF}xguá ` — exact fails, stripped matches, BOM guard rejects.
+        proxy.textBeforeCaret = "\u{FEFF}xguá "
+        clock = 0.1
+        XCTAssertFalse(writer.matchesArmedCaretAnchor())
+        XCTAssertFalse(writer.isEchoOfOwnCommit())
+    }
+
+    func testOwnNBSP_promotesOnlyWhenArmed_andTwoTurnSwallowDeletesOwnNBSP() {
+        // Slate `\u{FEFF}` removal + trailing ASCII `" "` normalized to `\u{00A0}`.
+        proxy.textBeforeCaret = "\u{FEFF}"
+        proxy.textAfterCaret = ""
+        writer.update("gua")
+        writer.beginEvent()
+        writer.commit("guá ")
+        writer.armCaretAnchorOnEndEvent()
+        writer.endEvent()
+
+        proxy.textBeforeCaret = "guá\u{00A0}"
+        proxy.textAfterCaret = ""
+        clock = 0.05
+        XCTAssertTrue(writer.matchesArmedCaretAnchor())
+        XCTAssertTrue(writer.isEchoOfOwnCommit())
+
+        // Armed cursor context promotes own NBSP to ASCII `" "`.
+        XCTAssertEqual(
+            writer.cursorContext(caretMatchesArm: true),
+            .available(caretMatchesArm: true, charBefore: " ", charAfter: "", canDeleteSurrounding: true),
+        )
+        // Unarmed cursor context keeps `\u{00A0}` verbatim.
+        XCTAssertEqual(
+            writer.cursorContext(caretMatchesArm: false),
+            .available(caretMatchesArm: false, charBefore: "\u{00A0}", charAfter: "", canDeleteSurrounding: true),
+        )
+        // Pure helper never promotes `\u{00A0}`.
+        XCTAssertEqual(
+            HostTextWriter.makeCursorContext(hasSelection: false, before: "guá\u{00A0}", after: "", caretMatchesArm: true),
+            .available(caretMatchesArm: true, charBefore: "\u{00A0}", charAfter: "", canDeleteSurrounding: true),
+        )
+
+        // Two-turn swallow deletes own trailing `\u{00A0}`.
+        var queued: [() -> Void] = []
+        writer = HostTextWriter(
+            proxy: { self.proxy },
+            now: { [unowned self] in clock },
+            performAsSelfCommit: { $0() },
+            schedule: { queued.append($0) },
+        )
+        proxy.textBeforeCaret = "guá"
+        proxy.textAfterCaret = ""
+        writer.snapshotArmedCaretAnchor(preWriteBefore: "guá", writtenText: " ", after: "")
+        proxy.textBeforeCaret = "guá\u{00A0}"
+        writer.update("--ah")
+        proxy.calls.removeAll()
+        writer.beginEvent()
+        writer.commit("--ah ")
+        writer.requestSwallowPrecedingSpace()
+        // Models `applyEngineArm(.autoSpaceArmNone)` clearing the anchor before `endEvent()`.
+        writer.clearArmedCaretAnchor()
+        writer.endEvent()
+        XCTAssertEqual(queued.count, 1)
+        queued.removeFirst()()
+        XCTAssertEqual(proxy.calls, [
+            .setMarked("", NSRange(location: 0, length: 0)),
+            .unmark,
+            .deleteBackward,
+            .insert("--ah "),
+        ])
+
+        // Foreign NBSP without armed trailing space is never deleted.
+        writer.clearArmedCaretAnchor()
+        proxy.textBeforeCaret = "guá\u{00A0}"
+        writer.update("--ah")
+        proxy.calls.removeAll()
+        writer.beginEvent()
+        writer.commit("--ah")
+        writer.requestSwallowPrecedingSpace()
+        writer.endEvent()
+        XCTAssertTrue(queued.isEmpty)
+        XCTAssertEqual(proxy.calls, [
+            .setMarked("--ah", NSRange(location: 4, length: 0)),
+            .unmark,
+        ])
+    }
 }
 
 final class RecordingTextDocumentProxy: NSObject, UITextDocumentProxy {

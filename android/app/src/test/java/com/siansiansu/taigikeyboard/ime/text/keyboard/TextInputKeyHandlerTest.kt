@@ -351,4 +351,11 @@ class TextInputKeyHandlerTest {
             assertFalse("'$excluded'", isAsciiDigit(excluded))
         }
     }
+
+    @Test
+    fun `normalizeDoubleSpaceLookbehind promotes own NBSP only when flagged`() {
+        assertEquals("á ", normalizeDoubleSpaceLookbehind("á\u00A0", wasOwnNbsp = true))
+        assertEquals("á\u00A0", normalizeDoubleSpaceLookbehind("á\u00A0", wasOwnNbsp = false))
+        assertEquals("á ", normalizeDoubleSpaceLookbehind("á ", wasOwnNbsp = false))
+    }
 }

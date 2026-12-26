@@ -29,6 +29,7 @@ import com.siansiansu.taigikeyboard.ime.core.logging.tdebug
 import com.siansiansu.taigikeyboard.ime.settings.PrefHelper
 import com.siansiansu.taigikeyboard.ime.text.CandidateUpdateCoordinator
 import com.siansiansu.taigikeyboard.ime.text.CapsStateManager
+import com.siansiansu.taigikeyboard.ime.text.composing.CaretArmMatch
 import com.siansiansu.taigikeyboard.ime.text.composing.ComposingManager
 import com.siansiansu.taigikeyboard.ime.text.composing.charAfterSuppressesTrailingSpace
 import com.siansiansu.taigikeyboard.ime.text.composing.clearHostComposingRegion
@@ -375,7 +376,7 @@ internal class TextInputKeyHandler(
         if (composingManager?.isComposing() == true) {
             val manager = composingManager ?: return
             val tracker = taigikeyboard.autoSpaceTracker
-            val preBase = tracker.computeMarkedCommitBase(ic, manager.composingCaretUtf16)
+            val preAnchor = tracker.computeMarkedCommitAnchor(ic, manager.composingCaretUtf16)
             smartbarManager.clearCandidates()
             val outcome = manager.commitComposition(ic)
 
@@ -386,8 +387,12 @@ internal class TextInputKeyHandler(
                         manager.disarmAutoSpace()
                         taigikeyboard.applyEngineArm(AutoSpaceArmKind.AUTO_SPACE_ARM_NONE)
                     } else {
-                        val expectedCaret = preBase?.let { (it - (if (manager.lastCommitSwallowedSpace) 1 else 0) + manager.lastCommitWrittenLength).coerceAtLeast(0) }
-                        taigikeyboard.applyEngineArm(outcome.nextArm, expectedCaret)
+                        val expectedCaret =
+                            preAnchor?.let {
+                                (it.offset - (if (manager.lastCommitSwallowedSpace) 1 else 0) + manager.lastCommitWrittenLength).coerceAtLeast(0)
+                            }
+                        val sentinelIndex = if (manager.lastCommitSwallowedSpace) null else preAnchor?.sentinelIndex
+                        taigikeyboard.applyEngineArm(outcome.nextArm, expectedCaret, sentinelIndex)
                     }
                 }
                 return
@@ -398,8 +403,12 @@ internal class TextInputKeyHandler(
                     ic.commitText(" ", 1)
                 }
                 val writtenLen = manager.lastCommitWrittenLength + if (outcome.appendsTrailingSpace) 1 else 0
-                val expectedCaret = preBase?.let { (it - (if (manager.lastCommitSwallowedSpace) 1 else 0) + writtenLen).coerceAtLeast(0) }
-                taigikeyboard.applyEngineArm(outcome.nextArm, expectedCaret)
+                val expectedCaret =
+                    preAnchor?.let {
+                        (it.offset - (if (manager.lastCommitSwallowedSpace) 1 else 0) + writtenLen).coerceAtLeast(0)
+                    }
+                val sentinelIndex = if (manager.lastCommitSwallowedSpace) null else preAnchor?.sentinelIndex
+                taigikeyboard.applyEngineArm(outcome.nextArm, expectedCaret, sentinelIndex)
             }
             return
         }
@@ -487,20 +496,36 @@ internal class TextInputKeyHandler(
             if (tracker.wasEnglishAutoSpaceArmedAtEventStart && prefs.isAutoSpaceEnabled) {
                 val hasSelection = !ic.getSelectedText(0).isNullOrEmpty()
                 val textBeforeCaret = if (hasSelection) null else ic.getTextBeforeCursor(1, 0)?.toString()
-                if (tracker.matchesArmedCaret(ic) &&
+                val armMatch = tracker.checkArmedCaret(ic)
+                val normalizedBefore =
+                    if (armMatch == CaretArmMatch.VERIFIED && textBeforeCaret == "\u00A0") {
+                        " "
+                    } else {
+                        textBeforeCaret
+                    }
+                if (armMatch != CaretArmMatch.MISMATCH &&
                     shouldSwallowIdleSpace(
                         isAutoSpaceSwapArmed = true,
                         hasSelection = hasSelection,
-                        textBeforeCaret = textBeforeCaret,
+                        textBeforeCaret = normalizedBefore,
                     )
                 ) {
                     tracker.clearEngineBareHanjiAndAnchor()
-                    taigikeyboard.notePlainSpace()
+                    taigikeyboard.notePlainSpace(wasOwnNbsp = armMatch == CaretArmMatch.VERIFIED && textBeforeCaret == "\u00A0")
                     return null
                 }
             }
         } else if (tracker.wasEngineSpaceArmedAtEventStart) {
-            val hostCursor = probeHostCursorContext(ic, composingDisplay = "", caretMatchesArm = tracker.matchesArmedCaret(ic))
+            val armMatch = tracker.checkArmedCaret(ic)
+            val caretMatchesArm = armMatch != CaretArmMatch.MISMATCH
+            val rawBefore = if (armMatch == CaretArmMatch.VERIFIED) ic.getTextBeforeCursor(1, 0)?.toString() else null
+            val hostCursor =
+                probeHostCursorContext(
+                    ic,
+                    composingDisplay = "",
+                    caretMatchesArm = caretMatchesArm,
+                    promoteOwnNbsp = armMatch == CaretArmMatch.VERIFIED,
+                )
             val res =
                 composingManager?.resolveIdleKey(
                     text = " ",
@@ -510,7 +535,7 @@ internal class TextInputKeyHandler(
                 )
             taigikeyboard.applyEngineArm(res?.nextArm ?: AutoSpaceArmKind.AUTO_SPACE_ARM_NONE)
             if (res?.action == IdleAutoSpaceAction.IDLE_AUTO_SPACE_SWALLOW_PRECEDING_SPACE_ONLY) {
-                taigikeyboard.notePlainSpace()
+                taigikeyboard.notePlainSpace(wasOwnNbsp = armMatch == CaretArmMatch.VERIFIED && rawBefore == "\u00A0")
                 return null
             }
         }
@@ -519,7 +544,8 @@ internal class TextInputKeyHandler(
             taigikeyboard.millisSincePlainSpace
                 ?.let { millis ->
                     ic.getTextBeforeCursor(DOUBLE_SPACE_LOOKBEHIND, 0)?.let { text ->
-                        RustEngineBridge.doubleSpacePeriod(text.toString(), millis, isFullWidthPunctuation)
+                        val lookbehind = normalizeDoubleSpaceLookbehind(text.toString(), taigikeyboard.wasPlainSpaceOwnNbsp)
+                        RustEngineBridge.doubleSpacePeriod(lookbehind, millis, isFullWidthPunctuation)
                     }
                 }?.takeIf { ic.getSelectedText(0).isNullOrEmpty() }
         if (tracker.engineBareHanjiArmed) {
@@ -646,9 +672,14 @@ internal class TextInputKeyHandler(
                 if (smartbarManager.isShowingNextWordCandidates()) {
                     smartbarManager.clearCandidates()
                 }
-                val caretMatchedArm = taigikeyboard.autoSpaceTracker.matchesArmedCaret(ic)
+                val armMatch = taigikeyboard.autoSpaceTracker.checkArmedCaret(ic)
                 if (isTps) manager.tpsKey(char, ic) else manager.startComposing(char, ic)
-                if (manager.isComposing()) taigikeyboard.promoteAutoSpaceArmToComposition(caretMatchedArm)
+                if (manager.isComposing()) {
+                    taigikeyboard.promoteAutoSpaceArmToComposition(
+                        caretMatchesArm = armMatch != CaretArmMatch.MISMATCH,
+                        caretVerified = armMatch == CaretArmMatch.VERIFIED,
+                    )
+                }
                 if (consumesSingleShift(char)) releaseSingleShift()
                 if (prefs.isToolbarAutoCollapse) smartbarManager.collapseToolbarIfOpen()
                 logger.debug("PERF") {
@@ -684,13 +715,17 @@ internal class TextInputKeyHandler(
             // D13: attaching punctuation swaps against an English pick's auto-space.
             if (tracker.wasEnglishAutoSpaceArmedAtEventStart &&
                 prefs.isAutoSpaceEnabled &&
-                tracker.matchesArmedCaret(ic) &&
                 RustEngineBridge.isAttachingPunctuation(char) &&
                 ic.getSelectedText(0).isNullOrEmpty() &&
-                ic.getTextBeforeCursor(1, 0)?.toString() == " "
+                tracker.checkArmedCaret(ic).let { armMatch ->
+                    armMatch != CaretArmMatch.MISMATCH &&
+                        ic.getTextBeforeCursor(1, 0)?.toString().let { before ->
+                            before == " " || (armMatch == CaretArmMatch.VERIFIED && before == "\u00A0")
+                        }
+                }
             ) {
                 val charAfter = firstCluster(ic.getTextAfterCursor(8, 0)?.toString().orEmpty())
-                val preBase = tracker.computeIdleWriteBase(ic)
+                val preAnchor = tracker.computeIdleWriteAnchor(ic)
                 val isSpaced =
                     RustEngineBridge.isSpacedPunctuation(char) &&
                         !charAfterSuppressesTrailingSpace(charAfter)
@@ -698,7 +733,7 @@ internal class TextInputKeyHandler(
                 ic.deleteSurroundingText(1, 0)
                 ic.commitText(written, 1)
                 if (isSpaced) {
-                    val expectedCaret = preBase?.let { (it - 1 + written.length).coerceAtLeast(0) }
+                    val expectedCaret = preAnchor?.let { (it.offset - 1 + written.length).coerceAtLeast(0) }
                     taigikeyboard.armEnglishAutoSpace(expectedCaret)
                 } else {
                     tracker.clearEngineBareHanjiAndAnchor()
@@ -711,7 +746,7 @@ internal class TextInputKeyHandler(
                 char.isNotEmpty() &&
                 (Character.isLetter(char.codePointAt(0)) || isAsciiDigit(char))
             ) {
-                val preBase = tracker.computeIdleWriteBase(ic)
+                val preAnchor = tracker.computeIdleWriteAnchor(ic)
                 val hostCursor = probeHostCursorContext(ic, composingDisplay = "", caretMatchesArm = false)
                 val res =
                     composingManager?.resolveIdleKey(
@@ -729,8 +764,8 @@ internal class TextInputKeyHandler(
                             char
                         }
                     if (res.nextArm == AutoSpaceArmKind.AUTO_SPACE_ARM_BARE_HANJI) {
-                        val expectedCaret = preBase?.let { (it + written.length).coerceAtLeast(0) }
-                        taigikeyboard.applyEngineArm(res.nextArm, expectedCaret)
+                        val expectedCaret = preAnchor?.let { (it.offset + written.length).coerceAtLeast(0) }
+                        taigikeyboard.applyEngineArm(res.nextArm, expectedCaret, preAnchor?.sentinelIndex)
                     } else {
                         taigikeyboard.applyEngineArm(AutoSpaceArmKind.AUTO_SPACE_ARM_NONE)
                     }
@@ -749,8 +784,15 @@ internal class TextInputKeyHandler(
         if (tracker.wasEngineSpaceArmedAtEventStart &&
             (RustEngineBridge.isAttachingPunctuation(char) || RustEngineBridge.isJoinerPunctuation(char))
         ) {
-            val preBase = tracker.computeIdleWriteBase(ic)
-            val hostCursor = probeHostCursorContext(ic, composingDisplay = "", caretMatchesArm = tracker.matchesArmedCaret(ic))
+            val preAnchor = tracker.computeIdleWriteAnchor(ic)
+            val armMatch = tracker.checkArmedCaret(ic)
+            val hostCursor =
+                probeHostCursorContext(
+                    ic,
+                    composingDisplay = "",
+                    caretMatchesArm = armMatch != CaretArmMatch.MISMATCH,
+                    promoteOwnNbsp = armMatch == CaretArmMatch.VERIFIED,
+                )
             val res =
                 composingManager?.resolveIdleKey(
                     text = char,
@@ -761,7 +803,7 @@ internal class TextInputKeyHandler(
             if (res?.action == IdleAutoSpaceAction.IDLE_AUTO_SPACE_SWAP_PRECEDING_SPACE_WITH_TEXT) {
                 ic.deleteSurroundingText(1, 0)
                 ic.commitText(res.replacementText, 1)
-                val expectedCaret = preBase?.let { (it - 1 + res.replacementText.length).coerceAtLeast(0) }
+                val expectedCaret = preAnchor?.let { (it.offset - 1 + res.replacementText.length).coerceAtLeast(0) }
                 taigikeyboard.applyEngineArm(res.nextArm, expectedCaret)
                 return
             }
@@ -803,6 +845,16 @@ internal class TextInputKeyHandler(
         }
     }
 }
+
+/**
+ * Normalizes a trailing own-armed `\u00A0` (NBSP) back to ASCII `' '` for
+ * `doubleSpacePeriod` only when the prior swallowed idle Space proved it was
+ * our auto-inserted space.
+ */
+internal fun normalizeDoubleSpaceLookbehind(
+    text: String,
+    wasOwnNbsp: Boolean,
+): String = if (wasOwnNbsp && text.endsWith("\u00A0")) text.dropLast(1) + " " else text
 
 /** How a key's text reaches the document; resolved by [textInputRoute]. */
 internal enum class TextInputRoute {

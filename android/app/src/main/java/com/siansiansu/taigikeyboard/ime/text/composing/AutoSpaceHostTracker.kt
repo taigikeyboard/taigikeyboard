@@ -4,6 +4,17 @@ import android.view.inputmethod.ExtractedTextRequest
 import android.view.inputmethod.InputConnection
 import com.siansiansu.taigikeyboard.engine.proto.AutoSpaceArmKind
 
+internal enum class CaretArmMatch {
+    VERIFIED,
+    ASSUMED_UNAVAILABLE,
+    MISMATCH,
+}
+
+internal data class WriteBaseAnchor(
+    val offset: Int,
+    val sentinelIndex: Int? = null,
+)
+
 /**
  * OS-native caret anchor and arm-mirror helper for Android auto-space
  * (auto-space revamp D9–D10, D13). Keeps the logical provenance FSM in
@@ -21,6 +32,8 @@ internal class AutoSpaceHostTracker {
         private set
     var isCompositionCaretArmed: Boolean = false
         private set
+    var isCompositionCaretVerified: Boolean = false
+        private set
 
     var wasEngineSpaceArmedAtEventStart: Boolean = false
         private set
@@ -30,9 +43,17 @@ internal class AutoSpaceHostTracker {
 
     var armedCaretOffset: Int? = null
         private set
+    var sentinelCharIndex: Int? = null
+        private set
     private var lastSelectionStart: Int = -1
     private var lastSelectionEnd: Int = -1
     private var lastCandidatesStart: Int = -1
+
+    val sentinelShiftedCaretOffset: Int?
+        get() {
+            val expected = armedCaretOffset ?: return null
+            return if (sentinelCharIndex != null && expected > 1) expected - 1 else null
+        }
 
     val hasAnyAutoSpaceArm: Boolean
         get() = engineSpaceArmed || engineBareHanjiArmed || englishAutoSpaceArmed
@@ -54,6 +75,7 @@ internal class AutoSpaceHostTracker {
     fun applyEngineArm(
         nextArm: AutoSpaceArmKind,
         armedCaretOffset: Int?,
+        sentinelIndex: Int? = null,
     ) {
         didUpdateEngineAutoSpaceInEvent = true
         lastCandidatesStart = -1
@@ -62,45 +84,59 @@ internal class AutoSpaceHostTracker {
                 engineSpaceArmed = true
                 engineBareHanjiArmed = false
                 this.armedCaretOffset = armedCaretOffset
+                sentinelCharIndex = sentinelIndex
             }
 
             AutoSpaceArmKind.AUTO_SPACE_ARM_BRACKET_SPACE -> {
                 engineSpaceArmed = true
                 engineBareHanjiArmed = false
                 this.armedCaretOffset = armedCaretOffset
+                sentinelCharIndex = sentinelIndex
             }
 
             AutoSpaceArmKind.AUTO_SPACE_ARM_BARE_HANJI -> {
                 engineSpaceArmed = false
                 engineBareHanjiArmed = true
                 this.armedCaretOffset = armedCaretOffset
+                sentinelCharIndex = sentinelIndex
             }
 
             else -> {
                 engineSpaceArmed = false
                 engineBareHanjiArmed = false
                 this.armedCaretOffset = null
+                sentinelCharIndex = null
             }
         }
     }
 
-    fun armEnglishAutoSpace(armedCaretOffset: Int?) {
+    fun armEnglishAutoSpace(
+        armedCaretOffset: Int?,
+        sentinelIndex: Int? = null,
+    ) {
         englishAutoSpaceArmed = true
         lastCandidatesStart = -1
         this.armedCaretOffset = armedCaretOffset
+        sentinelCharIndex = sentinelIndex
     }
 
-    fun promoteToComposition(caretMatchesArm: Boolean = true) {
+    fun promoteToComposition(
+        caretMatchesArm: Boolean = true,
+        caretVerified: Boolean = false,
+    ) {
         isCompositionCaretArmed = wasEngineSpaceArmedAtEventStart && caretMatchesArm
+        isCompositionCaretVerified = wasEngineSpaceArmedAtEventStart && caretVerified
     }
 
     fun clearCompositionArm() {
         isCompositionCaretArmed = false
+        isCompositionCaretVerified = false
     }
 
     fun clearEngineBareHanjiAndAnchor() {
         engineBareHanjiArmed = false
         armedCaretOffset = null
+        sentinelCharIndex = null
     }
 
     fun clearAll() {
@@ -108,22 +144,32 @@ internal class AutoSpaceHostTracker {
         engineBareHanjiArmed = false
         englishAutoSpaceArmed = false
         isCompositionCaretArmed = false
+        isCompositionCaretVerified = false
         armedCaretOffset = null
+        sentinelCharIndex = null
         lastCandidatesStart = -1
     }
 
     /**
      * Live caret-anchor check mirroring iOS `HostTextWriter.matchesArmedCaretAnchor()`.
-     * Returns `false` if `ic` reports a non-collapsed selection or a live caret offset
-     * disagreeing with `armedCaretOffset`. Returns `true` when `armedCaretOffset == null`
-     * or `getExtractedText` is unavailable.
+     * Distinguishes [CaretArmMatch.VERIFIED] (required for own-NBSP promotion) from
+     * [CaretArmMatch.ASSUMED_UNAVAILABLE] when `armedCaretOffset` or `getExtractedText`
+     * is absent, and [CaretArmMatch.MISMATCH] on non-collapsed selection, moved caret,
+     * or a non-Slate `\uFEFF` BOM still in place.
      */
-    fun matchesArmedCaret(ic: InputConnection?): Boolean {
-        val expected = armedCaretOffset ?: return true
-        val extracted = ic?.getExtractedText(ExtractedTextRequest(), 0) ?: return true
-        if (extracted.selectionStart != extracted.selectionEnd) return false
-        return (extracted.startOffset + extracted.selectionEnd) == expected
+    fun checkArmedCaret(ic: InputConnection?): CaretArmMatch {
+        val expected = armedCaretOffset ?: return CaretArmMatch.ASSUMED_UNAVAILABLE
+        val extracted = ic?.getExtractedText(ExtractedTextRequest(), 0) ?: return CaretArmMatch.ASSUMED_UNAVAILABLE
+        if (extracted.selectionStart != extracted.selectionEnd) return CaretArmMatch.MISMATCH
+        val liveCaret = extracted.startOffset + extracted.selectionEnd
+        return if (matchesLiveCaret(extracted, liveCaret, expected)) {
+            CaretArmMatch.VERIFIED
+        } else {
+            CaretArmMatch.MISMATCH
+        }
     }
+
+    fun matchesArmedCaret(ic: InputConnection?): Boolean = checkArmedCaret(ic) != CaretArmMatch.MISMATCH
 
     fun seedSelection(
         selStart: Int,
@@ -144,27 +190,38 @@ internal class AutoSpaceHostTracker {
         lastCandidatesStart = candidatesStart
     }
 
-    /** Absolute UTF-16 offset where the current composing region begins (read pre-mutation). */
-    fun computeMarkedCommitBase(
+    /** Absolute UTF-16 offset and optional preceding `\uFEFF` sentinel index for a composing commit. */
+    fun computeMarkedCommitAnchor(
         ic: InputConnection,
         previousCaretUtf16: Int,
-    ): Int? {
+    ): WriteBaseAnchor? {
         val extracted = ic.getExtractedText(ExtractedTextRequest(), 0)
         if (extracted != null && extracted.selectionStart == extracted.selectionEnd) {
             val base = extracted.startOffset + extracted.selectionEnd - previousCaretUtf16
-            if (base >= 0) return base
+            if (base >= 0) {
+                return WriteBaseAnchor(
+                    offset = base,
+                    sentinelIndex = sentinelIndexBefore(extracted, base),
+                )
+            }
         }
-        return lastCandidatesStart.takeIf { it >= 0 }
+        return lastCandidatesStart.takeIf { it >= 0 }?.let { WriteBaseAnchor(offset = it) }
     }
 
-    /** Absolute UTF-16 caret offset before an idle write (read pre-mutation). */
-    fun computeIdleWriteBase(ic: InputConnection): Int? {
+    /** Absolute UTF-16 caret offset and optional preceding `\uFEFF` sentinel index before an idle write. */
+    fun computeIdleWriteAnchor(ic: InputConnection): WriteBaseAnchor? {
         val extracted = ic.getExtractedText(ExtractedTextRequest(), 0)
         if (extracted != null && extracted.selectionStart == extracted.selectionEnd) {
-            return (extracted.startOffset + extracted.selectionEnd).takeIf { it >= 0 }
+            val base = extracted.startOffset + extracted.selectionEnd
+            if (base >= 0) {
+                return WriteBaseAnchor(
+                    offset = base,
+                    sentinelIndex = sentinelIndexBefore(extracted, base),
+                )
+            }
         }
         return if (lastSelectionStart >= 0 && lastSelectionStart == lastSelectionEnd) {
-            lastSelectionStart
+            WriteBaseAnchor(offset = lastSelectionStart)
         } else {
             null
         }
@@ -209,14 +266,48 @@ internal class AutoSpaceHostTracker {
         return false
     }
 
+    private fun sentinelIndexBefore(
+        extracted: android.view.inputmethod.ExtractedText,
+        base: Int,
+    ): Int? {
+        val text = extracted.text ?: return null
+        if (base <= 0) return null
+        val localPrev = base - 1 - extracted.startOffset
+        if (localPrev < 0 || localPrev >= text.length) return null
+        return if (text[localPrev] == '\uFEFF') base - 1 else null
+    }
+
+    private fun sentinelRemovedIn(extracted: android.view.inputmethod.ExtractedText): Boolean {
+        val idx = sentinelCharIndex ?: return false
+        val text = extracted.text ?: return false
+        val localIdx = idx - extracted.startOffset
+        if (localIdx < 0 || localIdx >= text.length) return false
+        return text[localIdx] != '\uFEFF'
+    }
+
+    private fun matchesLiveCaret(
+        extracted: android.view.inputmethod.ExtractedText,
+        liveCaret: Int,
+        expected: Int,
+    ): Boolean {
+        if (liveCaret == expected) return true
+        if (sentinelShiftedCaretOffset == liveCaret && sentinelRemovedIn(extracted)) {
+            // Lock in the post-removal offset so subsequent probes stay exact.
+            armedCaretOffset = liveCaret
+            sentinelCharIndex = null
+            return true
+        }
+        return false
+    }
+
     private fun liveCaretMatchesExpected(
         ic: InputConnection?,
         expected: Int?,
     ): Boolean? {
         if (expected == null || ic == null) return null
         val extracted = ic.getExtractedText(ExtractedTextRequest(), 0) ?: return null
-        val liveStart = extracted.startOffset + extracted.selectionStart
-        val liveEnd = extracted.startOffset + extracted.selectionEnd
-        return liveStart == expected && liveEnd == expected
+        if (extracted.selectionStart != extracted.selectionEnd) return false
+        val liveCaret = extracted.startOffset + extracted.selectionEnd
+        return matchesLiveCaret(extracted, liveCaret, expected)
     }
 }

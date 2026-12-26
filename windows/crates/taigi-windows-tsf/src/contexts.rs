@@ -27,7 +27,7 @@ pub struct ContextState {
     pub candidates: CandidateSource,
     /// The caret's range when this IME left an auto space in front of it —
     /// the position the swap re-checks before it rewrites anything (the Mac's
-    /// `armedAutoSpaceCaret`). Its EXISTENCE is the verdict: the arm is only
+    /// `armedAutoSpaceAnchor`). Its EXISTENCE is the verdict: the arm is only
     /// ever set after a commit that wrote romanization earned its space (§23).
     pub armed_auto_space: Option<ITfRange>,
     /// The armed caret carried into a subsequent composition (pinned with
