@@ -28,6 +28,21 @@ use windows::Win32::UI::TextServices::{
     TS_SD_READONLY,
 };
 
+/// Returns true when `unit` is ASCII space (`' '`) or an own-armed NBSP (`U+00A0`).
+fn is_armed_space_utf16(unit: u16) -> bool {
+    unit == u16::from(b' ') || unit == 0x00A0
+}
+
+/// Promotes a trailing NBSP (`\u{00A0}`) to ASCII `' '` only when the armed
+/// `ITfRange` matches the live caret/composition start.
+fn normalize_armed_char_before(char_before: String, caret_matches_arm: bool) -> String {
+    if caret_matches_arm && char_before == "\u{00A0}" {
+        " ".to_owned()
+    } else {
+        char_before
+    }
+}
+
 /// A `TF_SELECTION` collapsed on `range` — how every edit here leaves the
 /// caret: after what was just written, or where the engine put it inside
 /// the composition (`select_caret`).
@@ -359,7 +374,7 @@ impl<'a> CompositionEditor<'a> {
 
     /// Probes the single character immediately before `anchor` (collapsed to
     /// `collapse_anchor`) and returns that 1-character `ITfRange` only when it
-    /// is an ASCII space `' '`.
+    /// is an ASCII space `' '` or own-armed NBSP (`U+00A0`).
     unsafe fn preceding_space_at(
         &self,
         anchor: &ITfRange,
@@ -379,7 +394,7 @@ impl<'a> CompositionEditor<'a> {
         let mut length = 0u32;
         if com_out_buffer::range_text(&probe, self.ec, 0, &mut text, &mut length).is_err()
             || length != 1
-            || text[0] != u16::from(b' ')
+            || !is_armed_space_utf16(text[0])
         {
             return None;
         }
@@ -388,7 +403,7 @@ impl<'a> CompositionEditor<'a> {
 
     /// Returns the 1-char range immediately before the caret when the caret is
     /// still a collapsed selection right where `armed_caret` left it and that
-    /// preceding character is `' '`.
+    /// preceding character is `' '` or own-armed `U+00A0` (NBSP).
     unsafe fn preceding_auto_space_range(&self, armed_caret: &ITfRange) -> Option<ITfRange> {
         let caret = com_out_buffer::default_selection_range(self.context, self.ec)?;
         if !caret
@@ -408,10 +423,10 @@ impl<'a> CompositionEditor<'a> {
         self.preceding_space_at(&caret, TF_ANCHOR_END)
     }
 
-    /// Returns the 1-char `' '` range immediately before the active composition
-    /// when `armed_caret` is still empty and aligned with the composition's start
-    /// anchor (`TF_ANCHOR_START`). Falls back to `preceding_auto_space_range` if
-    /// no TSF composition handle is active.
+    /// Returns the 1-char `' '` or own-armed `U+00A0` (NBSP) range immediately
+    /// before the active composition when `armed_caret` is still empty and aligned
+    /// with the composition's start anchor (`TF_ANCHOR_START`). Falls back to
+    /// `preceding_auto_space_range` if no TSF composition handle is active.
     unsafe fn preceding_auto_space_before_composition(
         &self,
         armed_caret: &ITfRange,
@@ -512,6 +527,7 @@ impl<'a> CompositionEditor<'a> {
             // Best-effort 1-char look-ahead: EOF (`shifted == 0`) or error yields `""`.
             let char_after = self.read_char_after(&anchor).unwrap_or_default();
 
+            let char_before = normalize_armed_char_before(char_before, caret_matches_arm);
             HostCursorContext {
                 availability: HostContextAvailability::HostContextAvailable as i32,
                 caret_matches_arm,
@@ -661,9 +677,9 @@ impl<'a> CompositionEditor<'a> {
     }
 
     /// Commits `text` replacing the active composition, swallowing the
-    /// preceding armed `' '` immediately before the composition start when
-    /// `armed_caret` still sits there (leading-hyphen commits and Han-Lo OFF
-    /// romanization→Hanji commits).
+    /// preceding armed `' '` or own-armed `U+00A0` (NBSP) immediately before
+    /// the composition start when `armed_caret` still sits there
+    /// (leading-hyphen commits and Han-Lo OFF romanization→Hanji commits).
     pub fn commit_swallowing_preceding_space(&mut self, text: &str, armed_caret: &ITfRange) {
         // SAFETY: range and composition edits run under the session's live
         // cookie; `space_probe` starts 1 char before the active composition's
@@ -673,11 +689,11 @@ impl<'a> CompositionEditor<'a> {
             if let Some(space_probe) = self.preceding_auto_space_before_composition(armed_caret) {
                 if let Some(composition) = &self.composition {
                     // Expand the active composition backward to cover the
-                    // preceding armed `' '` so `end_with(text)` replaces both
-                    // the space and the preedit in one `SetText` inside the
-                    // composition. Calling `space_probe.SetText` outside an
-                    // active composition fails with `TF_E_RANGE_NOT_COVERED`
-                    // (0x80040507).
+                    // preceding armed `' '` or own-armed `U+00A0` so
+                    // `end_with(text)` replaces both the space and the preedit
+                    // in one `SetText` inside the composition. Calling
+                    // `space_probe.SetText` outside an active composition fails
+                    // with `TF_E_RANGE_NOT_COVERED` (0x80040507).
                     if let Err(error) = composition.ShiftStart(self.ec, &space_probe) {
                         log::debug!("composition.shift_start_failed error={error}");
                     }
@@ -726,4 +742,36 @@ pub struct NullExecutor;
 
 impl ComposingEffectExecutor for NullExecutor {
     fn execute(&mut self, _effect: &Effect) {}
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn is_armed_space_utf16_accepts_ascii_space_and_nbsp_only() {
+        assert!(is_armed_space_utf16(u16::from(b' ')));
+        assert!(is_armed_space_utf16(0x00A0));
+        assert!(!is_armed_space_utf16(0x3000));
+        assert!(!is_armed_space_utf16(u16::from(b'\t')));
+        assert!(!is_armed_space_utf16(u16::from(b'a')));
+    }
+
+    #[test]
+    fn normalize_armed_char_before_promotes_nbsp_only_when_caret_matches_arm() {
+        assert_eq!(
+            normalize_armed_char_before("\u{00A0}".to_owned(), true),
+            " "
+        );
+        assert_eq!(
+            normalize_armed_char_before("\u{00A0}".to_owned(), false),
+            "\u{00A0}"
+        );
+        assert_eq!(normalize_armed_char_before(" ".to_owned(), false), " ");
+        assert_eq!(
+            normalize_armed_char_before("\u{3000}".to_owned(), true),
+            "\u{3000}"
+        );
+        assert_eq!(normalize_armed_char_before("á".to_owned(), true), "á");
+    }
 }
