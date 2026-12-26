@@ -28,8 +28,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.siansiansu.taigikeyboard.i18n.LocalStringResolver
 import com.siansiansu.taigikeyboard.i18n.generated.L10n
@@ -61,16 +64,17 @@ import com.siansiansu.taigikeyboard.ui.theme.AppStyle
 
 // Layout tab main screen: shelves of layout cards (shared gallery chrome with the Theme tab), in two parts.
 //
-// Custom Layouts manages the user's layouts: a create card whose menu picks a regular keyboard or a GoodTaigi one and
-// whose dialog names the layout and picks where it shows, then opens LayoutEditorActivity / GoodTaigiEditorActivity
-// (a link pasted into the dialog adds the layout it carries instead, whichever kind the dialog is for); then a shelf
-// per use that has any layout (LayoutUse), GoodTaigi ones last, whose cards open the editor and have an edit / share /
-// duplicate / delete menu. Nothing here changes the layout in use.
+// Custom Layouts manages the user's layouts on four shelves, one per use (LayoutUse). Every shelf is always there and
+// starts with a create card, so adding or deleting a layout only changes how far a shelf scrolls, never the height of
+// the page. The create card's menu picks a regular keyboard or a GoodTaigi one; a dialog then names it, starting from
+// the shelf's use, and opens LayoutEditorActivity / GoodTaigiEditorActivity (a link pasted into the dialog adds the
+// layout it carries instead, whichever kind the dialog is for). The shelf's layouts follow, GoodTaigi ones last; a card
+// opens the editor and has an edit / share / duplicate / delete menu. Nothing here changes the layout in use.
 //
-// Then one shelf per script — Tâi-lô, Pe̍h-ōe-jī, Phonetic Symbols — chooses that script's layout: the custom layouts
-// that show in it, every built-in one, the GoodTaigi card last. Each script has its own layout, so each shelf checks
-// one card, and a layout for both romanizations is on both shelves. A card changes its shelf's script only and leaves
-// the input mode alone. Mirrors iOS LayoutTab.
+// Input Mode has one shelf per script — Tâi-lô, Pe̍h-ōe-jī, Phonetic Symbols — to choose that script's layout: the
+// custom layouts that show in it, every built-in one, the GoodTaigi card last. Each script has its own
+// layout, so each shelf checks one card, and a layout for both romanizations is on both shelves. A card changes its
+// shelf's script only and leaves the input mode alone. Mirrors iOS LayoutTab.
 
 /** One script's shelf: the input mode its cards set the layout of and the built-in layouts it offers. */
 internal data class LayoutShelf(
@@ -103,12 +107,11 @@ fun LayoutScreen(
         .collectAsStateWithLifecycle(initialValue = remember(prefs) { prefs.loadGoodTaigiLayouts() })
     val context = LocalContext.current
     val stringResolver = LocalStringResolver.current
-    var showCreateMenu by remember { mutableStateOf(false) }
     // The create dialog names a GoodTaigi layout, not a regular one.
     var createsGoodTaigi by rememberSaveable { mutableStateOf(false) }
     var showCreateDialog by rememberSaveable { mutableStateOf(false) }
-    // Where the new layout shows, picked in the create dialog; starts from the new draft's each time it opens.
-    var createUse by rememberSaveable { mutableStateOf(LayoutUse.UNIVERSAL) }
+    // Where the new layout shows, picked in the create dialog; starts from the use of the shelf whose create card opened it.
+    var createUse by rememberSaveable { mutableStateOf(LayoutUse.TL) }
     // A shared layout link pasted into the create dialog; when set, OK imports it instead of creating.
     var createLink by rememberSaveable { mutableStateOf("") }
     // Each kind has its own cap.
@@ -152,106 +155,85 @@ fun LayoutScreen(
                     .padding(bottom = AppStyle.scrollContentBottomPadding),
             verticalArrangement = Arrangement.spacedBy(AppStyle.sectionSpacing),
         ) {
-            GalleryShelf(L10n.layoutCustomLayoutsSection) {
-                // Create-new card leads the shelf, hidden once both caps are reached (mirrors iOS).
-                if (canCreateLayout || canCreateGoodTaigiLayout) {
-                    GalleryCreateCard(
-                        title = L10n.layoutCreateNewLayout,
-                        onClick = { showCreateMenu = true },
-                        menu = {
-                            GalleryActionMenu(
-                                expanded = showCreateMenu,
-                                onDismiss = { showCreateMenu = false },
-                                actions =
-                                    listOf(
-                                        GalleryCardAction(L10n.layoutRegularKeyboard, isEnabled = canCreateLayout) {
-                                            startCreating(false, LayoutEditorActivity.newDraft(prefs, tables).use)
-                                        },
-                                        GalleryCardAction(L10n.layoutGoodTaigi, isEnabled = canCreateGoodTaigiLayout) {
-                                            startCreating(true, if (inputMode == "tps") LayoutUse.TPS else LayoutUse.UNIVERSAL)
-                                        },
-                                    ),
-                            )
-                        },
-                    )
-                }
-            }
+            PartHeading(L10n.layoutCustomLayoutsSection)
             LayoutUse.entries.forEach { use ->
-                val regular = customLayouts.filter { it.use == use }
-                val goodTaigi = goodTaigiLayouts.filter { it.use == use }
-                if (regular.isNotEmpty() || goodTaigi.isNotEmpty()) {
-                    GalleryShelf(stringRes(use.labelKey)) {
-                        regular.forEach { layout ->
-                            GalleryCard(
-                                title = layout.name,
-                                isSelected = false,
-                                onClick = { context.startActivity(LayoutEditorActivity.editIntent(context, layout.id)) },
-                                preview = { CustomLayoutPreview(layout, tables) },
-                                accessory = {
-                                    GalleryCardMenu(
-                                        contentDescription = layout.name,
-                                        actions =
-                                            buildList {
-                                                add(
-                                                    GalleryCardAction(L10n.commonEdit) {
-                                                        context.startActivity(LayoutEditorActivity.editIntent(context, layout.id))
-                                                    },
-                                                )
-                                                // Text only, like the menu's other items (ui-style-guide § External links exception).
-                                                add(
-                                                    GalleryCardAction(L10n.layoutShare) {
-                                                        shareLayoutLink(context, CustomLayoutLink.text(layout))
-                                                    },
-                                                )
-                                                // A new layout, so hidden at the cap like the create card (mirrors iOS).
-                                                if (canCreateLayout) {
-                                                    add(GalleryCardAction(L10n.commonDuplicate) { prefs.duplicateCustomLayout(layout, stringResolver.commonDuplicateName(layout.name)) })
-                                                }
-                                                add(GalleryCardAction(L10n.commonDelete, isDestructive = true) { prefs.deleteCustomLayout(layout.id) })
-                                            },
-                                    )
-                                },
-                            )
-                        }
-                        goodTaigi.forEach { layout ->
-                            GalleryCard(
-                                title = layout.name,
-                                isSelected = false,
-                                onClick = { context.startActivity(GoodTaigiEditorActivity.editIntent(context, layout.id)) },
-                                preview = {
-                                    GalleryScreenshot(
-                                        previewRes = KeyboardLayoutOptions.goodTaigiPreviews.getValue(layout.use.cardMode(inputMode)),
-                                        title = layout.name,
-                                    )
-                                },
-                                accessory = {
-                                    GalleryCardMenu(
-                                        contentDescription = layout.name,
-                                        actions =
-                                            buildList {
-                                                add(
-                                                    GalleryCardAction(L10n.commonEdit) {
-                                                        context.startActivity(GoodTaigiEditorActivity.editIntent(context, layout.id))
-                                                    },
-                                                )
-                                                add(
-                                                    GalleryCardAction(L10n.layoutShare) {
-                                                        shareLayoutLink(context, CustomLayoutLink.text(layout))
-                                                    },
-                                                )
-                                                if (canCreateGoodTaigiLayout) {
-                                                    add(GalleryCardAction(L10n.commonDuplicate) { prefs.duplicateGoodTaigiLayout(layout, stringResolver.commonDuplicateName(layout.name)) })
-                                                }
-                                                add(GalleryCardAction(L10n.commonDelete, isDestructive = true) { prefs.deleteGoodTaigiLayout(layout.id) })
-                                            },
-                                    )
-                                },
-                            )
-                        }
+                GalleryShelf(stringRes(use.labelKey)) {
+                    CreateLayoutCard(
+                        canCreateLayout = canCreateLayout,
+                        canCreateGoodTaigiLayout = canCreateGoodTaigiLayout,
+                        onCreate = { goodTaigi -> startCreating(goodTaigi, use) },
+                    )
+                    customLayouts.filter { it.use == use }.forEach { layout ->
+                        GalleryCard(
+                            title = layout.name,
+                            isSelected = false,
+                            onClick = { context.startActivity(LayoutEditorActivity.editIntent(context, layout.id)) },
+                            preview = { CustomLayoutPreview(layout, tables) },
+                            accessory = {
+                                GalleryCardMenu(
+                                    contentDescription = layout.name,
+                                    actions =
+                                        buildList {
+                                            add(
+                                                GalleryCardAction(L10n.commonEdit) {
+                                                    context.startActivity(LayoutEditorActivity.editIntent(context, layout.id))
+                                                },
+                                            )
+                                            // Text only, like the menu's other items (ui-style-guide § External links exception).
+                                            add(
+                                                GalleryCardAction(L10n.layoutShare) {
+                                                    shareLayoutLink(context, CustomLayoutLink.text(layout))
+                                                },
+                                            )
+                                            // A new layout, so hidden at the cap (mirrors iOS).
+                                            if (canCreateLayout) {
+                                                add(GalleryCardAction(L10n.commonDuplicate) { prefs.duplicateCustomLayout(layout, stringResolver.commonDuplicateName(layout.name)) })
+                                            }
+                                            add(GalleryCardAction(L10n.commonDelete, isDestructive = true) { prefs.deleteCustomLayout(layout.id) })
+                                        },
+                                )
+                            },
+                        )
+                    }
+                    goodTaigiLayouts.filter { it.use == use }.forEach { layout ->
+                        GalleryCard(
+                            title = layout.name,
+                            isSelected = false,
+                            onClick = { context.startActivity(GoodTaigiEditorActivity.editIntent(context, layout.id)) },
+                            preview = {
+                                GalleryScreenshot(
+                                    previewRes = KeyboardLayoutOptions.goodTaigiPreviews.getValue(layout.use.cardMode(inputMode)),
+                                    title = layout.name,
+                                )
+                            },
+                            accessory = {
+                                GalleryCardMenu(
+                                    contentDescription = layout.name,
+                                    actions =
+                                        buildList {
+                                            add(
+                                                GalleryCardAction(L10n.commonEdit) {
+                                                    context.startActivity(GoodTaigiEditorActivity.editIntent(context, layout.id))
+                                                },
+                                            )
+                                            add(
+                                                GalleryCardAction(L10n.layoutShare) {
+                                                    shareLayoutLink(context, CustomLayoutLink.text(layout))
+                                                },
+                                            )
+                                            if (canCreateGoodTaigiLayout) {
+                                                add(GalleryCardAction(L10n.commonDuplicate) { prefs.duplicateGoodTaigiLayout(layout, stringResolver.commonDuplicateName(layout.name)) })
+                                            }
+                                            add(GalleryCardAction(L10n.commonDelete, isDestructive = true) { prefs.deleteGoodTaigiLayout(layout.id) })
+                                        },
+                                )
+                            },
+                        )
                     }
                 }
             }
 
+            PartHeading(L10n.settingsInputMode)
             layoutShelves.forEach { shelf ->
                 val choiceCard: @Composable (String, ShownLayout, @Composable () -> Unit) -> Unit = { title, choice, preview ->
                     GalleryCard(
@@ -355,4 +337,41 @@ private fun shareLayoutLink(
             putExtra(Intent.EXTRA_TEXT, link)
         }
     context.startActivity(Intent.createChooser(send, null))
+}
+
+/** The title of one of the page's two parts, above its shelves. */
+@Composable
+private fun PartHeading(title: String) {
+    Text(
+        text = title,
+        modifier = Modifier.padding(start = 16.dp).semantics { heading() },
+        color = MaterialTheme.colorScheme.onSurface,
+        fontWeight = FontWeight.Bold,
+        style = MaterialTheme.typography.titleMedium,
+    )
+}
+
+/** Leads each Custom Layouts shelf. It stays at the caps, with its items disabled. */
+@Composable
+private fun CreateLayoutCard(
+    canCreateLayout: Boolean,
+    canCreateGoodTaigiLayout: Boolean,
+    onCreate: (goodTaigi: Boolean) -> Unit,
+) {
+    var showMenu by remember { mutableStateOf(false) }
+    GalleryCreateCard(
+        title = L10n.layoutCreateNewLayout,
+        onClick = { showMenu = true },
+        menu = {
+            GalleryActionMenu(
+                expanded = showMenu,
+                onDismiss = { showMenu = false },
+                actions =
+                    listOf(
+                        GalleryCardAction(L10n.layoutRegularKeyboard, isEnabled = canCreateLayout) { onCreate(false) },
+                        GalleryCardAction(L10n.layoutGoodTaigi, isEnabled = canCreateGoodTaigiLayout) { onCreate(true) },
+                    ),
+            )
+        },
+    )
 }

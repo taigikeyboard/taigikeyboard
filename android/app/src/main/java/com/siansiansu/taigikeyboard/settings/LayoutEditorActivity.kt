@@ -43,10 +43,9 @@ class LayoutEditorActivity : ComponentActivity() {
 
         /**
          * A new layout starts from the layout in use — its base table in the current script, or the
-         * TPS table while the TPS layout is on. Its use is the create dialog's default. Mirrors iOS
-         * `LayoutEditorView.newDraft`.
+         * TPS table while the TPS layout is on. Mirrors iOS `LayoutEditorView.newDraft`.
          */
-        fun newDraft(
+        private fun newDraft(
             prefs: PrefHelper,
             tables: CustomLayoutTables,
         ): CustomLayout {

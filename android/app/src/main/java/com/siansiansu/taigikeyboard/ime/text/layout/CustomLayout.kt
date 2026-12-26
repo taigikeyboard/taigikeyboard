@@ -46,10 +46,10 @@ enum class LayoutUse(
     val storageValue: String,
     val labelKey: StringKey,
 ) {
-    UNIVERSAL("universal", StringKey.LAYOUT_COMMON_LAYOUTS_SECTION),
     TL("tl", StringKey.LAYOUT_TL_LAYOUTS_SECTION),
     POJ("poj", StringKey.LAYOUT_POJ_LAYOUTS_SECTION),
-    TPS("tps", StringKey.LAYOUT_TPS_LAYOUTS_SECTION),
+    TPS("tps", StringKey.SETTINGS_TPS_MODE),
+    UNIVERSAL("universal", StringKey.LAYOUT_COMMON_LAYOUTS_SECTION),
     ;
 
     /** Whether a GoodTaigi layout with this use shows in [inputMode]; English shows no grid. */
@@ -81,7 +81,7 @@ enum class LayoutUse(
 
     companion object {
         /** The uses a romanization layout can take. */
-        val romanization = listOf(UNIVERSAL, TL, POJ)
+        val romanization = listOf(TL, POJ, UNIVERSAL)
     }
 }
 

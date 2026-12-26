@@ -25,17 +25,17 @@ enum LayoutScript: String, Codable {
 /// Symbols (a TPS layout). Chosen when the layout is created; editing a romanization layout can
 /// change it among the romanization uses on save. A TPS layout stays TPS.
 enum LayoutUse: String, CaseIterable, Codable {
-    case universal, tl, poj, tps
+    case tl, poj, tps, universal
 
     /// The uses a romanization layout can take.
-    static let romanization: [LayoutUse] = [.universal, .tl, .poj]
+    static let romanization: [LayoutUse] = [.tl, .poj, .universal]
 
     var nameKey: StringKey {
         switch self {
         case .universal: .layoutCommonLayoutsSection
         case .tl: .layoutTlLayoutsSection
         case .poj: .layoutPojLayoutsSection
-        case .tps: .layoutTpsLayoutsSection
+        case .tps: .settingsTpsMode
         }
     }
 

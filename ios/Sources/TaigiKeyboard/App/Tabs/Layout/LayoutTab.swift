@@ -4,16 +4,18 @@ import SwiftUI
 ///
 /// A gallery of horizontal shelves (`GalleryShelf`, shared with the Theme tab), in two parts.
 ///
-/// Custom Layouts manages the user's layouts: a create card whose menu picks a regular or a GoodTaigi
-/// layout (a sheet then names it and picks where it shows, and opens `LayoutEditorView` or
-/// `GoodTaigiEditorView`), then a shelf per use that has any (`LayoutUse`), GoodTaigi layouts last. A
-/// card opens its layout's editor; its menu shares the link (`CustomLayoutLink`), and a link pasted into
-/// the create sheet adds the layout it carries. Nothing here changes the layout in use.
+/// Custom Layouts manages the user's layouts on four shelves, one per use (`LayoutUse`). Every shelf is
+/// always there and starts with a create card, so adding or deleting a layout only changes how far a
+/// shelf scrolls, never the height of the page. The create card's menu picks a regular or a GoodTaigi
+/// layout; a sheet then names it, starting from the shelf's use, and opens `LayoutEditorView` or
+/// `GoodTaigiEditorView`. The shelf's layouts follow, GoodTaigi ones last. A card opens its layout's
+/// editor; its menu shares the link (`CustomLayoutLink`), and a link pasted into the create sheet adds
+/// the layout it carries. Nothing here changes the layout in use.
 ///
-/// Then one shelf per script — Tâi-lô, Pe̍h-ōe-jī, Phonetic Symbols — chooses that script's layout: the
-/// custom layouts that show in it, every built-in one, the GoodTaigi card last. Each script has its own
-/// layout, so each shelf checks one card, and a layout for both romanizations is on both shelves. A card
-/// changes its shelf's script only and leaves the input mode alone.
+/// Input Mode has one shelf per script — Tâi-lô, Pe̍h-ōe-jī, Phonetic Symbols — to choose that
+/// script's layout: the custom layouts that show in it, every built-in one, the GoodTaigi card last. Each
+/// script has its own layout, so each shelf checks one card, and a layout for both romanizations is on
+/// both shelves. A card changes its shelf's script only and leaves the input mode alone.
 struct LayoutTab: View {
     private enum CreateKind: Identifiable {
         case regular, goodTaigi
@@ -67,22 +69,10 @@ struct LayoutTab: View {
         NavigationStack {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: GalleryCardMetrics.shelfSpacing) {
-                    GalleryShelf(title: lang.string(.layoutCustomLayoutsSection)) {
-                        if canAddLayout || canAddGoodTaigiLayout {
-                            GalleryCreateCard.menu(title: lang.string(.layoutCreateNewLayout)) {
-                                Button(lang.string(.layoutRegularKeyboard)) {
-                                    startCreating(.regular, use: LayoutEditorView.newDraft().use)
-                                }
-                                .disabled(!canAddLayout)
-                                Button(lang.string(.layoutGoodTaigi)) {
-                                    startCreating(.goodTaigi, use: inputMode == .tps ? .tps : .universal)
-                                }
-                                .disabled(!canAddGoodTaigiLayout)
-                            }
-                        }
-                    }
-                    ForEach(LayoutUse.allCases.filter(hasCustomLayout), id: \.self) { use in
+                    partHeading(lang.string(.layoutCustomLayoutsSection))
+                    ForEach(LayoutUse.allCases, id: \.self) { use in
                         GalleryShelf(title: lang.string(use.nameKey)) {
+                            createCard(for: use)
                             ForEach(customLayouts.filter { $0.use == use }) { layout in
                                 customLayoutCard(layout)
                             }
@@ -92,6 +82,7 @@ struct LayoutTab: View {
                         }
                     }
 
+                    partHeading(lang.string(.settingsInputMode))
                     ForEach(LayoutChoice.shelves, id: \.mode) { shelf in
                         GalleryShelf(title: lang.string(shelf.mode.displayNameKey)) {
                             ForEach(customLayouts.filter { $0.use.shows(in: shelf.mode) }) { layout in
@@ -161,8 +152,22 @@ struct LayoutTab: View {
         }
     }
 
-    private func hasCustomLayout(for use: LayoutUse) -> Bool {
-        customLayouts.contains { $0.use == use } || goodTaigiLayouts.contains { $0.use == use }
+    /// The title of one of the page's two parts, above its shelves.
+    private func partHeading(_ title: String) -> some View {
+        Text(title)
+            .font(AppStyle.headlineFont)
+            .padding(.horizontal, AppStyle.horizontalPadding)
+            .accessibilityAddTraits(.isHeader)
+    }
+
+    /// Leads each Custom Layouts shelf. It stays at the caps, with its items disabled.
+    private func createCard(for use: LayoutUse) -> some View {
+        GalleryCreateCard.menu(title: lang.string(.layoutCreateNewLayout)) {
+            Button(lang.string(.layoutRegularKeyboard)) { startCreating(.regular, use: use) }
+                .disabled(!canAddLayout)
+            Button(lang.string(.layoutGoodTaigi)) { startCreating(.goodTaigi, use: use) }
+                .disabled(!canAddGoodTaigiLayout)
+        }
     }
 
     /// A card on a script's shelf: checked while it is that script's layout, and makes it so.
@@ -260,7 +265,7 @@ struct LayoutTab: View {
         return trimmed.isEmpty ? lang.string(.layoutEditorTitleNew) : trimmed
     }
 
-    /// Below the cap, a new layout fits: its create item and Duplicate show. Each kind has its own cap.
+    /// Below the cap, a new layout fits: its create item is enabled and Duplicate shows. Each kind has its own cap.
     private var canAddLayout: Bool {
         customLayouts.count < UserLayoutStore<CustomLayout>.maxLayouts
     }

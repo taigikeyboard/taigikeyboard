@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -68,6 +69,9 @@ import com.siansiansu.taigikeyboard.ui.theme.SectionHeader
 internal const val GALLERY_CARD_WIDTH_DP = 200
 internal const val GALLERY_PREVIEW_ASPECT = 585f / 395f
 private val GALLERY_CARD_SPACING = 12.dp
+
+// The height of a card's title row, with or without a menu, so every card on a shelf is as tall.
+private val GALLERY_TITLE_ROW_HEIGHT = 28.dp
 private val GALLERY_CARD_SHAPE = RoundedCornerShape(10.dp)
 
 // One shelf: a section header above a horizontally scrolling row of cards.
@@ -168,7 +172,7 @@ fun GalleryCard(
 
         Spacer(Modifier.height(6.dp))
 
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(modifier = Modifier.heightIn(min = GALLERY_TITLE_ROW_HEIGHT), verticalAlignment = Alignment.CenterVertically) {
             GalleryCardTitle(title, Modifier.weight(1f))
             accessory()
         }
@@ -251,7 +255,9 @@ fun GalleryCreateCard(
 
         Spacer(Modifier.height(6.dp))
 
-        GalleryCardTitle(title)
+        Row(modifier = Modifier.heightIn(min = GALLERY_TITLE_ROW_HEIGHT), verticalAlignment = Alignment.CenterVertically) {
+            GalleryCardTitle(title)
+        }
     }
 }
 
@@ -272,7 +278,7 @@ fun GalleryCardMenu(
 ) {
     var expanded by remember { mutableStateOf(false) }
     Box {
-        IconButton(onClick = { expanded = true }, modifier = Modifier.size(28.dp)) {
+        IconButton(onClick = { expanded = true }, modifier = Modifier.size(GALLERY_TITLE_ROW_HEIGHT)) {
             Icon(
                 imageVector = Icons.Default.MoreVert,
                 contentDescription = contentDescription,

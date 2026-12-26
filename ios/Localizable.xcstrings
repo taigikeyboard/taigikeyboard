@@ -3853,24 +3853,6 @@
         }
       }
     },
-    "i18n_layout_tpsLayoutsSection": {
-      "comment": "Section header on the Layout tab above the user's custom layouts for Phonetic Symbols; also the matching use option when a custom layout is created or saved. TL/POJ DRAFT — pending USER proofread.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Phonetic Symbols Only"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "方音符号専用"
-          }
-        }
-      }
-    },
     "i18n_layout_trayTones": {
       "comment": "Layout editor tray header above tone-marked letters.",
       "extractionState": "manual",

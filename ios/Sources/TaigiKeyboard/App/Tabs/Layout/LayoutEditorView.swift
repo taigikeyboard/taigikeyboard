@@ -455,8 +455,8 @@ struct LayoutEditorView: View {
     }
 
     /// A new layout starts from the layout in use — its base table in the current script, or the
-    /// TPS table while the TPS layout is on. Its use is the create sheet's default.
-    static func newDraft() -> CustomLayout {
+    /// TPS table while the TPS layout is on.
+    private static func newDraft() -> CustomLayout {
         let settings = SharedSettings.shared
         if let active = settings.activeCustomLayout {
             return CustomLayout(base: active.base, script: active.script)

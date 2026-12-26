@@ -10,6 +10,8 @@ enum GalleryCardMetrics {
     static let previewAspectRatio = LayoutKeyGrid.cardAspectRatio
     static let cardSpacing: CGFloat = 12
     static let shelfSpacing: CGFloat = 28
+    /// The height of a card's title row, with or without a menu, so every card on a shelf is as tall.
+    static let titleRowHeight: CGFloat = 28
 }
 
 // MARK: - Shelf
@@ -94,6 +96,7 @@ struct GalleryCard<Preview: View, Accessory: View>: View {
                 accessory
             }
             .frame(width: GalleryCardMetrics.width)
+            .frame(minHeight: GalleryCardMetrics.titleRowHeight)
         }
         .frame(width: GalleryCardMetrics.width, alignment: .leading)
     }
@@ -119,7 +122,7 @@ struct GalleryCardMenu<Content: View>: View {
         } label: {
             Image(latinSystemName: "ellipsis")
                 .foregroundColor(.secondary)
-                .frame(width: 28, height: 28)
+                .frame(width: 28, height: GalleryCardMetrics.titleRowHeight)
         }
         .accessibilityLabel(title)
     }
@@ -221,6 +224,7 @@ struct GalleryCreateCard: View {
                 .fontWeight(.semibold)
                 .foregroundColor(.primary)
                 .lineLimit(1)
+                .frame(minHeight: GalleryCardMetrics.titleRowHeight)
         }
         .frame(width: GalleryCardMetrics.width, alignment: .leading)
     }
