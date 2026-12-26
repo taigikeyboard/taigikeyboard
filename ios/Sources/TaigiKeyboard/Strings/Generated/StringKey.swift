@@ -223,6 +223,7 @@ enum StringKey: String {
     case navTabDictionary = "i18n_nav_tabDictionary"
     case settingsReset = "i18n_settings_reset"
     case settingsInputMode = "i18n_settings_inputMode"
+    case settingsKeyboardLayout = "i18n_settings_keyboardLayout"
     case settingsDisplayLanguage = "i18n_settings_displayLanguage"
     case settingsDisplayLanguageAutomatic = "i18n_settings_displayLanguageAutomatic"
     case settingsPojMode = "i18n_settings_pojMode"

@@ -379,11 +379,19 @@ class PrefHelper(
     }
 
     /**
-     * Saves [layout], a new one or one read from a shared link at the end, leaving the selection alone: a script
-     * that has it shows the edit, or the built-in grid once it no longer shows there
-     * ([GoodTaigiCustomLayout.active]). False, writing nothing, when a new layout would pass the cap.
+     * Saves [layout] and makes it the layout of every mode it shows in, leaving the input mode alone; a mode an
+     * edit takes it from shows the built-in grid ([GoodTaigiCustomLayout.active]). False, writing nothing, when
+     * a new layout would pass the cap.
      */
     fun saveGoodTaigiLayout(layout: GoodTaigiCustomLayout): Boolean {
+        val saved = GoodTaigiCustomLayout.upserted(loadGoodTaigiLayouts(), layout) ?: return false
+        val writes = layoutWrites { for (mode in layout.use.inputModes) choose(ShownLayout.GoodTaigi(layout.id), mode) }
+        updateCacheBatchAndPersist(writes + Pair(PreferenceKeys.USER_GOOD_TAIGI_LAYOUTS, GoodTaigiCustomLayout.encodeList(saved)))
+        return true
+    }
+
+    /** Adds [layout] read from a shared link at the end, leaving the selection alone; false, writing nothing, at the cap. */
+    fun importGoodTaigiLayout(layout: GoodTaigiCustomLayout): Boolean {
         val saved = GoodTaigiCustomLayout.upserted(loadGoodTaigiLayouts(), layout) ?: return false
         updateCacheAndPersist(PreferenceKeys.USER_GOOD_TAIGI_LAYOUTS, GoodTaigiCustomLayout.encodeList(saved))
         return true
@@ -516,13 +524,13 @@ class PrefHelper(
             .distinctUntilChanged()
             .flowOn(Dispatchers.Default)
 
-    /** Makes [choice] the layout of [mode] ("tl", "poj" or "tps") only, leaving the input mode alone ([LayoutPicks.choose]). */
+    /** Makes [choice] the layout of each of [modes] ("tl", "poj", "tps") only, leaving the input mode alone ([LayoutPicks.choose]). */
     fun chooseLayout(
         choice: ShownLayout,
-        mode: String,
+        modes: List<String>,
     ) {
-        require(mode in GoodTaigiLayoutSelection.SCRIPT_MODES)
-        updateCacheBatchAndPersist(layoutWrites { choose(choice, mode) })
+        require(modes.all { it in GoodTaigiLayoutSelection.SCRIPT_MODES })
+        updateCacheBatchAndPersist(layoutWrites { for (mode in modes) choose(choice, mode) })
     }
 
     // Custom layouts: a JSON list (iOS `user_layouts.json`), the selected romanization one's id (""
@@ -573,13 +581,18 @@ class PrefHelper(
     }
 
     /**
-     * Saves [layout]: a new one, or one read from a shared link, is chosen for no script; the scripts that
-     * have an edited one follow it ([LayoutPicks.followEdit]). False, writing nothing, when a new layout would
-     * pass [CustomLayout.MAX_CUSTOM_LAYOUTS].
+     * Saves [layout] and makes it the layout of every script it shows in ([LayoutPicks.chooseSaved]). False,
+     * writing nothing, when a new layout would pass [CustomLayout.MAX_CUSTOM_LAYOUTS].
      */
     fun saveCustomLayout(layout: CustomLayout): Boolean {
         val saved = CustomLayoutSelection.forSave(loadCustomLayouts(), layout) ?: return false
-        updateCacheBatchAndPersist(layoutWrites { followEdit(layout) } + saved)
+        updateCacheBatchAndPersist(layoutWrites { chooseSaved(layout) } + saved)
+        return true
+    }
+
+    /** Adds [layout] read from a shared link at the end, leaving the selection alone; false, writing nothing, at the cap. */
+    fun importCustomLayout(layout: CustomLayout): Boolean {
+        updateCacheBatchAndPersist(CustomLayoutSelection.forSave(loadCustomLayouts(), layout) ?: return false)
         return true
     }
 

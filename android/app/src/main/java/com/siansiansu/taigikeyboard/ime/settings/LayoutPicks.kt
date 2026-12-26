@@ -193,31 +193,42 @@ internal class LayoutPicks(
             }
 
             is ShownLayout.Custom -> {
-                val layout = customLayouts().firstOrNull { it.id == choice.id } ?: return
-                setSelection(LayoutSelection(layout.base, layout.id), mode)
-                markGrid(false, mode)
+                chooseCustom(customLayouts().firstOrNull { it.id == choice.id } ?: return, mode)
+                return
             }
         }
+        showGridIfLive(mode)
+    }
+
+    private fun chooseCustom(
+        layout: CustomLayout,
+        mode: String,
+    ) {
+        setSelection(LayoutSelection(layout.base, layout.id), mode)
+        markGrid(false, mode)
+        showGridIfLive(mode)
+    }
+
+    // After a choice for [mode]: the keyboard's grid switch follows it when [mode] is what shows now.
+    private fun showGridIfLive(mode: String) {
         // English shows the layout of the mode it was entered from.
         val shownMode = if (inputMode == ENGLISH) prefs[PreferenceKeys.LAST_TAIGI_INPUT_MODE] ?: LayoutScript.TL.inputMode else inputMode
         if (mode == shownMode) showGrid(mode in gridModes)
     }
 
     /**
-     * Follows an edit of a saved layout, called before [edited] replaces it: it stays the layout of each script
-     * it still shows in, over the base it now has, and leaves the others on that base.
+     * Makes [layout], being saved, the layout of every script it shows in, leaving the input mode alone. Called
+     * before it replaces its saved version: a script that had it and that the edit takes it from keeps the base it had.
+     * Mirrors iOS `saveCustomLayout`.
      */
-    fun followEdit(edited: CustomLayout) {
-        // Both read first: storing one can store the other's too ([keepOtherScriptLayout]).
-        val selections = LayoutScript.entries.associateWith(::selection)
-        if (selections.values.none { it.customId == edited.id }) return
-        // A script without a memory shows the live layout where it fits; a wider use must not bring it there.
-        keepOtherScriptLayout()
-        for ((script, old) in selections) {
-            if (old.customId != edited.id) continue
-            val new = LayoutSelection(edited.base, if (edited.use.showsIn(script.inputMode)) edited.id else "")
-            if (new != old) setSelection(new, script.inputMode)
-        }
+    fun chooseSaved(layout: CustomLayout) {
+        // Read first: storing one script's layout can store the other's too ([keepOtherScriptLayout]).
+        val left =
+            LayoutScript.entries
+                .associateWith(::selection)
+                .filter { (script, old) -> old.customId == layout.id && !layout.use.showsIn(script.inputMode) }
+        for ((script, old) in left) setSelection(LayoutSelection(old.base, ""), script.inputMode)
+        for (mode in layout.use.inputModes) chooseCustom(layout, mode)
     }
 
     // Stores [mode]'s layout below the grid: the live pair for the script that owns it (its base waits in

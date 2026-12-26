@@ -425,6 +425,13 @@ final class SharedSettings {
         }
     }
 
+    /// Makes `choice` the layout of every mode in `modes`: a custom layout's card on the Layout tab, for all it shows in.
+    func chooseLayout(_ choice: ShownLayout, for modes: [InputMode]) {
+        for mode in modes {
+            chooseLayout(choice, for: mode)
+        }
+    }
+
     /// Stores `mode`'s layout below the grid: the live pair for the script that owns it (its base waits in
     /// `layoutBeforeTps` during TPS), the remembered selection for the other, the TPS slot for TPS.
     private func setLayoutSelection(_ selection: LayoutSelection, for mode: InputMode) {
@@ -1080,25 +1087,27 @@ final class SharedSettings {
         userDefaults.set(layout.id.uuidString, for: layout.base == .tps ? Self.tpsCustomLayoutIdKey : Self.selectedCustomLayoutIdKey)
     }
 
-    /// Saves `layout`. A new one, or one read from a shared link, goes at the end, chosen for no script.
-    /// An edited one stays the layout of each script it still shows in, over the base it now has, and
-    /// leaves the others on that base. Returns false, changing no script's layout, when the write fails or
-    /// a new layout would pass the cap.
+    /// Saves `layout` and makes it the layout of every script it shows in, leaving the input mode alone. A
+    /// script that had it and that an edit takes it from keeps the base it had. Returns false, changing no
+    /// script's layout, when the write fails or a new layout would pass the cap.
     func saveCustomLayout(_ layout: CustomLayout) -> Bool {
         // Read before the write: afterwards a changed base or use no longer matches the selections.
-        let selections = [LayoutScript.tl, .poj].map { ($0.inputMode, layoutSelection(for: $0)) }
-        if selections.contains(where: { $0.1.customId == layout.id }) {
-            // A script without a memory shows the live layout where it fits; a wider use must not bring it there.
-            keepOtherScriptLayout()
-        }
+        let left = [LayoutScript.tl, .poj]
+            .map { (mode: $0.inputMode, old: layoutSelection(for: $0)) }
+            .filter { $0.old.customId == layout.id && !layout.use.shows(in: $0.mode) }
         guard userLayoutStore.save(layout) else { return false }
-        for (mode, old) in selections where old.customId == layout.id {
-            let new = LayoutSelection(base: layout.base, customId: layout.use.shows(in: mode) ? layout.id : nil)
-            if new != old {
-                setLayoutSelection(new, for: mode)
-            }
+        for (mode, old) in left {
+            setLayoutSelection(LayoutSelection(base: old.base, customId: nil), for: mode)
         }
+        chooseLayout(.custom(layout.id), for: layout.use.modes)
         return true
+    }
+
+    /// Adds a layout read from a shared link at the end, leaving the selection alone. Returns false
+    /// at the cap or on write failure.
+    @discardableResult
+    func importCustomLayout(_ layout: CustomLayout) -> Bool {
+        userLayoutStore.save(layout)
     }
 
     /// Saves a copy of `layout` named `name` right after it, leaving the selection alone. Returns
@@ -1177,10 +1186,18 @@ final class SharedSettings {
         selectGoodTaigi(layoutId: layout.id.uuidString, in: mode)
     }
 
-    /// Saves `layout`, a new one or one read from a shared link at the end, leaving the selection alone:
-    /// a script that has it shows the edit, or the built-in grid once it no longer shows there
-    /// (`GoodTaigiCustomLayout.active`). Returns false when the write fails or a new layout would pass the cap.
+    /// Saves `layout` and makes it the layout of every mode it shows in, leaving the input mode alone. A
+    /// mode an edit takes it from shows the built-in grid (`GoodTaigiCustomLayout.active`). Returns false,
+    /// changing no mode's layout, when the write fails or a new layout would pass the cap.
     func saveGoodTaigiLayout(_ layout: GoodTaigiCustomLayout) -> Bool {
+        guard goodTaigiLayoutStore.save(layout) else { return false }
+        chooseLayout(.goodTaigi(layout.id), for: layout.use.modes)
+        return true
+    }
+
+    /// Adds a layout read from a shared link at the end, leaving the selection alone. Returns false
+    /// at the cap or on write failure.
+    func importGoodTaigiLayout(_ layout: GoodTaigiCustomLayout) -> Bool {
         goodTaigiLayoutStore.save(layout)
     }
 

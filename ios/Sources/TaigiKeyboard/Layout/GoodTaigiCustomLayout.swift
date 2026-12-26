@@ -208,6 +208,11 @@ extension LayoutUse {
         }
     }
 
+    /// The Taigi modes a layout with this use shows in.
+    var modes: [InputMode] {
+        [.tl, .poj, .tps].filter(shows(in:))
+    }
+
     /// The script a GoodTaigi card with this use pictures: its own, or the current one's.
     func cardMode(current: InputMode) -> InputMode {
         switch self {

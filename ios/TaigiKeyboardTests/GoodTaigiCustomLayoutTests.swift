@@ -118,16 +118,30 @@ final class GoodTaigiCustomLayoutTests: XCTestCase {
         XCTAssertTrue(defaults.bool(forKey: "goodTaigi"))
     }
 
+    func testSave_theLayoutGoesToEveryModeItShowsInAndKeepsTheMode() {
+        settings.inputMode = .tps
+        var saved = layout()
+        XCTAssertTrue(settings.saveGoodTaigiLayout(saved))
+        XCTAssertEqual(settings.inputMode, .tps)
+        XCTAssertEqual(settings.shownLayout(in: .tl), .goodTaigi(saved.id))
+        XCTAssertEqual(settings.shownLayout(in: .poj), .goodTaigi(saved.id))
+        XCTAssertEqual(settings.shownLayout(in: .tps), .builtIn(.tps))
+        saved.use = .poj
+        XCTAssertTrue(settings.saveGoodTaigiLayout(saved))
+        XCTAssertEqual(settings.shownLayout(in: .tl), .goodTaigi(nil))
+        XCTAssertEqual(settings.shownLayout(in: .poj), .goodTaigi(saved.id))
+    }
+
     func testImport_addsAtTheEndWithoutSelecting_andStopsAtTheCap() {
         let selected = layout()
         XCTAssertTrue(settings.saveAndApply(selected))
         for count in 2 ... UserLayoutStore<GoodTaigiCustomLayout>.maxLayouts {
             let imported = layout(.tps)
-            XCTAssertTrue(settings.saveGoodTaigiLayout(imported))
+            XCTAssertTrue(settings.importGoodTaigiLayout(imported))
             XCTAssertEqual(settings.loadGoodTaigiLayouts().count, count)
             XCTAssertEqual(settings.loadGoodTaigiLayouts().last, imported)
         }
-        XCTAssertFalse(settings.saveGoodTaigiLayout(layout()))
+        XCTAssertFalse(settings.importGoodTaigiLayout(layout()))
         XCTAssertEqual(settings.inputMode, .tl)
         XCTAssertEqual(settings.goodTaigiLayout(for: .tl), selected)
     }
@@ -163,7 +177,7 @@ final class GoodTaigiCustomLayoutTests: XCTestCase {
     /// Until 2026-12 both romanizations shared one selection.
     func testASharedSelectionStaysInBothRomanizationsUntilPicked() {
         let shared = layout()
-        XCTAssertTrue(settings.saveGoodTaigiLayout(shared))
+        XCTAssertTrue(settings.importGoodTaigiLayout(shared))
         defaults.set(true, forKey: "goodTaigi")
         defaults.set(shared.id.uuidString, forKey: "goodTaigiLayoutId")
         XCTAssertEqual(settings.shownLayout(in: .poj), .goodTaigi(shared.id))

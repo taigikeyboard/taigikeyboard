@@ -24,6 +24,8 @@ class LayoutEditorActivity : ComponentActivity() {
         private const val EXTRA_LAYOUT_ID = "layout_id"
         private const val EXTRA_NAME = "name"
         private const val EXTRA_USE = "use"
+        private const val EXTRA_BASE = "base"
+        private const val EXTRA_BASE_MODE = "baseMode"
 
         /** Edits the layout [layoutId]. */
         fun editIntent(
@@ -31,15 +33,22 @@ class LayoutEditorActivity : ComponentActivity() {
             layoutId: String,
         ): Intent = Intent(context, LayoutEditorActivity::class.java).putExtra(EXTRA_LAYOUT_ID, layoutId)
 
-        /** A new layout named [name], shown where [use] says — both chosen in the Layout tab's create dialog. */
+        /**
+         * A new layout named [name], shown where [use] says — both chosen in the Layout tab's create dialog. It
+         * starts from the built-in layout [base] on [baseMode]'s shelf when customizing one, else from the layout in use.
+         */
         fun createIntent(
             context: Context,
             name: String,
             use: LayoutUse,
+            base: String? = null,
+            baseMode: String? = null,
         ): Intent =
             Intent(context, LayoutEditorActivity::class.java)
                 .putExtra(EXTRA_NAME, name)
                 .putExtra(EXTRA_USE, use.name)
+                .putExtra(EXTRA_BASE, base)
+                .putExtra(EXTRA_BASE_MODE, baseMode)
 
         /**
          * A new layout starts from the layout in use — its base table in the current script, or the
@@ -75,20 +84,20 @@ class LayoutEditorActivity : ComponentActivity() {
         ): CustomLayout = checkNotNull(tables.fresh(UUID.randomUUID().toString(), name, base, script)) { "no $base table" }
 
         /**
-         * A new layout named [name]: [newDraft] in the script [use] names (a universal one keeps the
-         * current script's table), shown where [use] says. A TPS use starts from the TPS table; a
+         * A new layout named [name], shown where [use] says: over [builtIn]'s table, else [newDraft]'s, in the
+         * script [use] names (a universal one keeps the start's). A TPS use starts from the TPS table; a
          * romanization use while TPS is on starts from [romanizationDraft]. Mirrors iOS
-         * `LayoutEditorView.newDraft(named:use:)`.
+         * `LayoutEditorView.newDraft(named:use:from:)`.
          */
         private fun newDraft(
             prefs: PrefHelper,
             tables: CustomLayoutTables,
             name: String,
             use: LayoutUse,
+            builtIn: CustomLayout?,
         ): CustomLayout {
             if (use == LayoutUse.TPS) return fresh(tables, name, CustomLayout.TPS_BASE, LayoutScript.TL)
-            val draft = newDraft(prefs, tables)
-            val start = if (draft.isTps) romanizationDraft(prefs, tables) else draft
+            val start = builtIn ?: newDraft(prefs, tables).takeUnless { it.isTps } ?: romanizationDraft(prefs, tables)
             val script = use.script ?: start.script
             val fresh = checkNotNull(tables.fresh(start.id, name, start.base, script)) { "no ${start.base} table" }
             // The script already matches, so this only sets the universal flag.
@@ -118,6 +127,10 @@ class LayoutEditorActivity : ComponentActivity() {
                 tables,
                 name = intent.getStringExtra(EXTRA_NAME).orEmpty(),
                 use = LayoutUse.valueOf(checkNotNull(intent.getStringExtra(EXTRA_USE)) { "a new layout needs its use" }),
+                builtIn =
+                    intent.getStringExtra(EXTRA_BASE)?.let { base ->
+                        fresh(tables, "", base, LayoutScript.fromStorage(intent.getStringExtra(EXTRA_BASE_MODE).orEmpty()) ?: LayoutScript.TL)
+                    },
             )
         setTaigiContent(prefs) {
             LayoutEditorScreen(

@@ -45,6 +45,8 @@ struct GalleryShelf<Content: View>: View {
 /// so a trailing `accessory` (the custom-theme `…` menu) never selects the card.
 struct GalleryCard<Preview: View, Accessory: View>: View {
     let title: String
+    /// A gray line under the title; nil for none.
+    var subtitle: String?
     let isSelected: Bool
     let onTap: () -> Void
     @ViewBuilder let preview: Preview
@@ -97,14 +99,24 @@ struct GalleryCard<Preview: View, Accessory: View>: View {
             }
             .frame(width: GalleryCardMetrics.width)
             .frame(minHeight: GalleryCardMetrics.titleRowHeight)
+
+            if let subtitle {
+                GalleryCardSubtitle(text: subtitle)
+            }
         }
         .frame(width: GalleryCardMetrics.width, alignment: .leading)
     }
 }
 
-extension GalleryCard where Accessory == EmptyView {
-    init(title: String, isSelected: Bool, onTap: @escaping () -> Void, @ViewBuilder preview: () -> Preview) {
-        self.init(title: title, isSelected: isSelected, onTap: onTap, preview: preview, accessory: { EmptyView() })
+/// The gray line under a card's title.
+private struct GalleryCardSubtitle: View {
+    let text: String
+
+    var body: some View {
+        Text(text)
+            .font(AppStyle.captionFont)
+            .foregroundStyle(.secondary)
+            .lineLimit(1)
     }
 }
 
@@ -163,41 +175,17 @@ struct GalleryScreenshot: View {
 
 /// The leading card of a custom shelf: a gray panel with a centered "+" glyph.
 struct GalleryCreateCard: View {
-    private enum Action {
-        case tap(() -> Void)
-        case menu(AnyView)
-    }
-
-    private let title: String
-    private let action: Action
-
-    private init(title: String, action: Action) {
-        self.title = title
-        self.action = action
-    }
-
-    init(title: String, onTap: @escaping () -> Void) {
-        self.init(title: title, action: .tap(onTap))
-    }
-
-    /// A card that asks which kind to create. HIG › Pull-down buttons: "An Add button could present
-    /// a menu that lets people specify the item they want to add."
-    /// Not an initializer: a trailing closure of buttons would also fit `init(title:onTap:)`.
-    static func menu(title: String, @ViewBuilder items: () -> some View) -> Self {
-        Self(title: title, action: .menu(AnyView(items())))
-    }
+    let title: String
+    /// Keeps the room of a subtitle, on a shelf whose other cards have one, so the first of them does
+    /// not make the shelf taller.
+    var reservesSubtitle = false
+    let onTap: () -> Void
 
     private let plusGlyphSize: CGFloat = 28
 
     var body: some View {
-        switch action {
-        case let .tap(onTap):
-            Button(action: onTap) { content }
-                .buttonStyle(.plain)
-        case let .menu(items):
-            Menu { items } label: { content }
-                .buttonStyle(.plain)
-        }
+        Button(action: onTap) { content }
+            .buttonStyle(.plain)
     }
 
     private var content: some View {
@@ -225,6 +213,11 @@ struct GalleryCreateCard: View {
                 .foregroundColor(.primary)
                 .lineLimit(1)
                 .frame(minHeight: GalleryCardMetrics.titleRowHeight)
+
+            if reservesSubtitle {
+                GalleryCardSubtitle(text: " ")
+                    .accessibilityHidden(true)
+            }
         }
         .frame(width: GalleryCardMetrics.width, alignment: .leading)
     }

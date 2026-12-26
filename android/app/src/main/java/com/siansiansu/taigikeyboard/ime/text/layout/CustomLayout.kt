@@ -59,6 +59,10 @@ enum class LayoutUse(
             else -> inputMode == storageValue
         }
 
+    /** The Taigi modes a layout with this use shows in. */
+    val inputModes: List<String>
+        get() = listOf("tl", "poj", "tps").filter(::showsIn)
+
     /** The input mode a GoodTaigi card with this use pictures: its own, or the script of [current]. */
     fun cardMode(current: String): String =
         when {

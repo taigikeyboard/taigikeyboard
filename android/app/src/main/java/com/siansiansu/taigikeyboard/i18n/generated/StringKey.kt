@@ -232,6 +232,7 @@ enum class StringKey(
     NAV_TAB_DICTIONARY(R.string.i18n_nav_tabDictionary),
     SETTINGS_RESET(R.string.i18n_settings_reset),
     SETTINGS_INPUT_MODE(R.string.i18n_settings_inputMode),
+    SETTINGS_KEYBOARD_LAYOUT(R.string.i18n_settings_keyboardLayout),
     SETTINGS_DISPLAY_LANGUAGE(R.string.i18n_settings_displayLanguage),
     SETTINGS_DISPLAY_LANGUAGE_AUTOMATIC(R.string.i18n_settings_displayLanguageAutomatic),
     SETTINGS_POJ_MODE(R.string.i18n_settings_pojMode),

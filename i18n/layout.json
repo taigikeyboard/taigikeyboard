@@ -112,7 +112,7 @@
       "values": { "hanji": "自訂佈局", "tailo": "Tsū-tīng pòo-kio̍k", "poj": "Chū-tēng pò͘-kio̍k", "en": "Custom Layouts", "ja": "カスタム配列" }
     },
     "regularKeyboard": {
-      "comment": "Create-new-layout card menu item: a layout over the ordinary key rows (the other item is GoodTaigi). Also the theme editor's preview switch, beside GoodTaigi. TL/POJ DRAFT — pending USER proofread.",
+      "comment": "Create-layout dialog, keyboard picker: a layout over the ordinary key rows (the other item is GoodTaigi). Also the theme editor's preview switch, beside GoodTaigi. TL/POJ DRAFT — pending USER proofread.",
       "scope": { "platforms": ["android", "ios"], "surfaces": ["host"] },
       "values": { "hanji": "一般齒盤", "tailo": "It-puann khí-puânn", "poj": "It-poaⁿ khí-pôaⁿ", "en": "Regular Keyboard", "ja": "通常のキーボード" }
     },
@@ -152,17 +152,17 @@
       "values": { "hanji": "聲調", "tailo": "Siann-tiāu", "poj": "Siaⁿ-tiāu", "en": "Tones", "ja": "声調" }
     },
     "commonLayoutsSection": {
-      "comment": "Section header on the Layout tab above the user's custom layouts for Tâi-lô and Pe̍h-ōe-jī; also the matching use option when a custom layout is created or saved. TL/POJ DRAFT — pending USER proofread.",
+      "comment": "Line under a custom layout's name on the Layout tab when it shows in Tâi-lô and Pe̍h-ōe-jī; also the matching use option when a custom layout is created or saved. TL/POJ DRAFT — pending USER proofread.",
       "scope": { "platforms": ["android", "ios"], "surfaces": ["host"] },
       "values": { "hanji": "羅馬字通用", "tailo": "Lô-má-jī thong-iōng", "poj": "Lô-má-jī thong-iōng", "en": "Tâi-lô & Pe̍h-ōe-jī", "ja": "Tâi-lô・Pe̍h-ōe-jī 共通" }
     },
     "tlLayoutsSection": {
-      "comment": "Section header on the Layout tab above the user's custom layouts for Tâi-lô; also the matching use option when a custom layout is created or saved. TL/POJ DRAFT — pending USER proofread.",
+      "comment": "Line under a custom layout's name on the Layout tab when it shows in Tâi-lô; also the matching use option when a custom layout is created or saved. TL/POJ DRAFT — pending USER proofread.",
       "scope": { "platforms": ["android", "ios"], "surfaces": ["host"] },
       "values": { "hanji": "台羅專用", "tailo": "Tâi-lô tsuan-iōng", "poj": "Tâi-lô choan-iōng", "en": "Tâi-lô Only", "ja": "Tâi-lô 専用" }
     },
     "pojLayoutsSection": {
-      "comment": "Section header on the Layout tab above the user's custom layouts for Pe̍h-ōe-jī; also the matching use option when a custom layout is created or saved. TL/POJ DRAFT — pending USER proofread.",
+      "comment": "Line under a custom layout's name on the Layout tab when it shows in Pe̍h-ōe-jī; also the matching use option when a custom layout is created or saved. TL/POJ DRAFT — pending USER proofread.",
       "scope": { "platforms": ["android", "ios"], "surfaces": ["host"] },
       "values": { "hanji": "白話字專用", "tailo": "Pe̍h-uē-jī tsuan-iōng", "poj": "Pe̍h-ōe-jī choan-iōng", "en": "Pe̍h-ōe-jī Only", "ja": "Pe̍h-ōe-jī 専用" }
     },

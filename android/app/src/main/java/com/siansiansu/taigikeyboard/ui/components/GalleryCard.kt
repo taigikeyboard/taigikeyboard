@@ -93,14 +93,15 @@ fun GalleryShelf(
 
 // A selectable card: a tappable preview with the selection marker (scrim + checkmark + border)
 // above a title row. Only the preview is the tap target, so a trailing [accessory] (the custom
-// theme overflow menu) never selects the card.
+// theme overflow menu) never selects the card. [subtitle] is a gray line under the title.
 @Composable
 fun GalleryCard(
     title: String,
     isSelected: Boolean,
     onClick: () -> Unit,
     preview: @Composable () -> Unit,
-    accessory: @Composable () -> Unit = {},
+    subtitle: String? = null,
+    accessory: @Composable () -> Unit,
 ) {
     val checkmarkScale by animateFloatAsState(
         targetValue = if (isSelected) 1f else 0f,
@@ -176,6 +177,7 @@ fun GalleryCard(
             GalleryCardTitle(title, Modifier.weight(1f))
             accessory()
         }
+        subtitle?.let { GalleryCardSubtitle(it) }
     }
 }
 
@@ -220,13 +222,13 @@ fun GalleryScreenshot(
     }
 }
 
-// The leading card of a custom shelf: a neutral panel with a centered "+" glyph. [menu] is the dropdown
-// [onClick] opens when there is more than one kind to create.
+// The leading card of a custom shelf: a neutral panel with a centered "+" glyph. [reservesSubtitle] keeps the
+// room of a subtitle, on a shelf whose other cards have one, so the first of them does not make the shelf taller.
 @Composable
 fun GalleryCreateCard(
     title: String,
     onClick: () -> Unit,
-    menu: @Composable () -> Unit = {},
+    reservesSubtitle: Boolean = false,
 ) {
     Column(
         modifier = Modifier.width(GALLERY_CARD_WIDTH_DP.dp),
@@ -249,7 +251,6 @@ fun GalleryCreateCard(
                     modifier = Modifier.size(28.dp),
                     tint = MaterialTheme.colorScheme.onSurface,
                 )
-                menu()
             }
         }
 
@@ -258,6 +259,7 @@ fun GalleryCreateCard(
         Row(modifier = Modifier.heightIn(min = GALLERY_TITLE_ROW_HEIGHT), verticalAlignment = Alignment.CenterVertically) {
             GalleryCardTitle(title)
         }
+        if (reservesSubtitle) GalleryCardSubtitle("")
     }
 }
 
@@ -265,7 +267,6 @@ fun GalleryCreateCard(
 data class GalleryCardAction(
     val title: String,
     val isDestructive: Boolean = false,
-    val isEnabled: Boolean = true,
     val onClick: () -> Unit,
 )
 
@@ -293,7 +294,7 @@ fun GalleryCardMenu(
 
 /** A dropdown of [actions]. */
 @Composable
-fun GalleryActionMenu(
+private fun GalleryActionMenu(
     expanded: Boolean,
     onDismiss: () -> Unit,
     actions: List<GalleryCardAction>,
@@ -305,14 +306,9 @@ fun GalleryActionMenu(
                     Text(
                         text = action.title,
                         color =
-                            when {
-                                !action.isEnabled -> AppStyle.disabledContent()
-                                action.isDestructive -> MaterialTheme.colorScheme.error
-                                else -> MaterialTheme.colorScheme.onSurface
-                            },
+                            if (action.isDestructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
                     )
                 },
-                enabled = action.isEnabled,
                 onClick = {
                     onDismiss()
                     action.onClick()
@@ -320,6 +316,17 @@ fun GalleryActionMenu(
             )
         }
     }
+}
+
+@Composable
+private fun GalleryCardSubtitle(text: String) {
+    Text(
+        text = text,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        style = MaterialTheme.typography.labelLarge,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+    )
 }
 
 @Composable

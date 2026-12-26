@@ -39,8 +39,9 @@ struct LayoutEditorView: View {
         isEditing = true
     }
 
-    init(newNamed name: String, use: LayoutUse) {
-        _draft = State(initialValue: Self.newDraft(named: name, use: use))
+    /// A new layout; `builtIn` is the card it is customized from, nil to start from the layout in use.
+    init(newNamed name: String, use: LayoutUse, from builtIn: LayoutChoice?) {
+        _draft = State(initialValue: Self.newDraft(named: name, use: use, from: builtIn))
         isEditing = false
     }
 
@@ -439,15 +440,20 @@ struct LayoutEditorView: View {
         }
     }
 
-    /// A new layout named `name`: `newDraft()` in the script `use` names (a universal one keeps
-    /// the current script's table), shown where `use` says. A TPS use starts from the TPS table; a
+    /// A new layout named `name`, shown where `use` says: over `builtIn`'s table, else `newDraft()`'s, in
+    /// the script `use` names (a universal one keeps the start's). A TPS use starts from the TPS table; a
     /// romanization use while TPS is on starts from `romanizationDraft()`.
-    private static func newDraft(named name: String, use: LayoutUse) -> CustomLayout {
+    private static func newDraft(named name: String, use: LayoutUse, from builtIn: LayoutChoice?) -> CustomLayout {
         if use == .tps {
             return CustomLayout(name: name, base: .tps, script: .tl)
         }
-        let draft = newDraft()
-        let start = draft.base == .tps ? romanizationDraft() : draft
+        let start: CustomLayout
+        if let builtIn {
+            start = CustomLayout(base: builtIn.layout, script: builtIn.mode == .poj ? .poj : .tl)
+        } else {
+            let draft = newDraft()
+            start = draft.base == .tps ? romanizationDraft() : draft
+        }
         var layout = CustomLayout(name: name, base: start.base, script: use.script ?? start.script)
         // The script already matches, so this only sets the universal flag.
         layout.use = use
@@ -478,16 +484,32 @@ struct LayoutEditorView: View {
 
 // MARK: - Details sheet
 
+/// The keyboard a custom layout is for.
+enum LayoutKind: CaseIterable {
+    case regular, goodTaigi
+
+    var nameKey: StringKey {
+        switch self {
+        case .regular: .layoutRegularKeyboard
+        case .goodTaigi: .layoutGoodTaigi
+        }
+    }
+}
+
 /// The name field and where the layout shows, among `uses` (Universal / Tâi-lô / Pe̍h-ōe-jī /
 /// Phonetic Symbols when creating; a romanization layout's three or none for a TPS one when
 /// editing), with Cancel and `confirmTitle`: OK when creating a layout (Layout tab), Save when
-/// saving an edit. Creating also offers `link`, a shared layout link to import instead.
+/// saving an edit. The create card's sheet also offers `kind` and `link`, a shared layout link to import
+/// instead.
 struct LayoutDetailsSheet: View {
     @Environment(DisplayLanguageStore.self) private var lang
     @Binding var name: String
     @Binding var use: LayoutUse
     /// The uses offered; one alone hides the picker.
     var uses: [LayoutUse] = LayoutUse.allCases
+    /// The keyboard the new layout is for, among `kinds`; nil for no picker.
+    var kind: Binding<LayoutKind>?
+    var kinds: [LayoutKind] = []
     /// A shared layout link field, shown when creating (`CustomLayoutLink`).
     var link: Binding<String>?
     let confirmTitle: String
@@ -501,6 +523,14 @@ struct LayoutDetailsSheet: View {
             confirmTitle: confirmTitle,
             onConfirm: onConfirm,
         ) {
+            if let kind {
+                Picker(lang.string(.settingsKeyboardLayout), selection: kind) {
+                    ForEach(kinds, id: \.self) { kind in
+                        Text(lang.string(kind.nameKey)).tag(kind)
+                    }
+                }
+                .pickerStyle(.menu)
+            }
             if uses.count > 1 {
                 Picker(lang.string(.settingsInputMode), selection: $use) {
                     ForEach(uses, id: \.self) { use in

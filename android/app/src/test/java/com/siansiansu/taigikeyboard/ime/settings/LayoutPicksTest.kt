@@ -299,33 +299,45 @@ class LayoutPicksTest {
             prefs = mutablePreferencesOf()
             for (script in listOf("tl", "poj")) change { choose(Custom("universal"), script) }
             change { enterMode(mode) }
-            change { followEdit(edited) }
+            change { chooseSaved(edited) }
             assertEquals(mode, prefs[PreferenceKeys.INPUT_MODE])
             val after = LayoutPicks(prefs) { listOf(edited) }
             assertEquals(listOf(Custom("universal"), Custom("universal")), listOf("tl", "poj").map(after::shownLayout))
         }
     }
 
-    // Versions before 2026-12 stored no memory for the script a layout was not picked in.
     @Test
-    fun `a wider use keeps an edited layout out of a script never picked for`() {
-        val edits = listOf(tlLayout.copy(isUniversal = true) to Custom("tl"), tlLayout.copy(script = LayoutScript.POJ) to BuiltIn("moe1"))
-        for ((edited, tl) in edits) {
-            prefs = mutablePreferencesOf()
-            change { pickCustom(tlLayout) }
-            prefs.remove(LayoutScriptMemory.selectionKey(LayoutScript.POJ))
-            change { followEdit(edited) }
-            val after = LayoutPicks(prefs) { listOf(edited) }
-            assertEquals(listOf(tl, BuiltIn("moe1")), listOf("tl", "poj").map(after::shownLayout))
+    fun `a saved layout goes to every script it shows in and keeps the mode`() {
+        val saved =
+            listOf(
+                LayoutTestAssets.unchanged("moe1", LayoutScript.TL, id = "new").copy(isUniversal = true) to listOf("tl", "poj"),
+                LayoutTestAssets.unchanged("moe1", LayoutScript.POJ, id = "new") to listOf("poj"),
+                LayoutTestAssets.unchanged("tps", LayoutScript.TL, id = "new") to listOf("tps"),
+            )
+        for ((layout, modes) in saved) {
+            for (live in listOf("tl", "poj", "tps", "english")) {
+                prefs = mutablePreferencesOf()
+                change { enterMode(live) }
+                change { choose(GoodTaigi(""), "poj") }
+                val before = listOf("tl", "poj", "tps").associateWith(picks::shownLayout)
+                change { chooseSaved(layout) }
+                assertEquals(live, prefs[PreferenceKeys.INPUT_MODE])
+                // Only Pe̍h-ōe-jī had the grid, so it stays on just when the layout is not for that mode.
+                val showsGrid = GoodTaigiLayoutSelection.isGridOn(prefs[PreferenceKeys.GOOD_TAIGI] ?: GoodTaigiLayoutSelection.DEFAULT_CONFIG)
+                assertEquals("$live grid", live == "poj" && "poj" !in modes, showsGrid)
+                val after = LayoutPicks(prefs) { listOf(layout) }
+                for ((mode, old) in before) assertEquals("$live $mode", if (mode in modes) Custom("new") else old, after.shownLayout(mode))
+            }
         }
     }
 
     @Test
-    fun `a script an edited layout leaves goes to its base`() {
-        val edited = universalLayout.copy(isUniversal = false, script = LayoutScript.POJ)
+    fun `a script an edited layout leaves keeps the base it had`() {
+        // The same edit moves it to another base: Tâi-lô must not follow.
+        val edited = LayoutTestAssets.unchanged("moe1", LayoutScript.POJ, id = "universal")
         change { enterMode("tl") }
         for (script in listOf("tl", "poj")) change { choose(Custom("universal"), script) }
-        change { followEdit(edited) }
+        change { chooseSaved(edited) }
         assertKeyboard("tl", "phahTaigi", showsGrid = false)
         val after = LayoutPicks(prefs) { listOf(edited) }
         assertEquals(listOf(BuiltIn("phahTaigi"), Custom("universal")), listOf("tl", "poj").map(after::shownLayout))

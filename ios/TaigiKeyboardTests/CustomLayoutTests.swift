@@ -827,8 +827,8 @@ final class CustomLayoutTests: XCTestCase {
     func testChooseLayout_universalLayoutGoesToEachScriptChosenAndKeepsTheMode() throws {
         let settings = try makeSettings()
         let layout = CustomLayout(base: .phahTaigi, script: .tl)
-        XCTAssertTrue(settings.saveCustomLayout(layout))
-        XCTAssertNil(settings.activeCustomLayout, "saving a new layout picks it for no script")
+        XCTAssertTrue(settings.importCustomLayout(layout))
+        XCTAssertNil(settings.activeCustomLayout, "an imported layout is picked for no script")
 
         settings.chooseLayout(.custom(layout.id), for: .poj)
         XCTAssertEqual(settings.shownLayout(in: .tl), .builtIn(.phahTaigi))
@@ -846,8 +846,8 @@ final class CustomLayoutTests: XCTestCase {
         let settings = try makeSettings()
         let romanization = CustomLayout(base: .moe1, script: .tl)
         let tps = CustomLayout(base: .tps, script: .tl)
-        XCTAssertTrue(settings.saveCustomLayout(romanization))
-        XCTAssertTrue(settings.saveCustomLayout(tps))
+        XCTAssertTrue(settings.importCustomLayout(romanization))
+        XCTAssertTrue(settings.importCustomLayout(tps))
         settings.inputMode = .tps
         settings.chooseLayout(.custom(romanization.id), for: .tl)
         XCTAssertEqual(settings.keyboardLayoutType, .tps)
@@ -878,27 +878,38 @@ final class CustomLayoutTests: XCTestCase {
         }
     }
 
-    /// Versions before 2026-12 stored no memory for the script a layout was not picked in.
-    func testSaveEdit_aWiderUseStaysOutOfAScriptNeverPickedFor() throws {
-        for (use, tl) in [(LayoutUse.universal, true), (.poj, false)] {
-            let settings = try makeSettings()
-            var layout = CustomLayout(base: .moe1, script: .tl)
-            XCTAssertTrue(settings.saveAndApply(layout))
-            defaults.removeObject(forKey: "pojLayoutSelection")
-            layout.use = use
-            XCTAssertTrue(settings.saveCustomLayout(layout))
-            XCTAssertEqual(settings.shownLayout(in: .tl), tl ? .custom(layout.id) : .builtIn(.moe1))
-            XCTAssertEqual(settings.shownLayout(in: .poj), .builtIn(.moe1), "\(use)")
+    func testSave_theLayoutGoesToEveryScriptItShowsInAndKeepsTheMode() throws {
+        var universal = CustomLayout(base: .moe1, script: .tl)
+        universal.use = .universal
+        let layouts = [universal, CustomLayout(base: .moe1, script: .poj), CustomLayout(base: .tps, script: .tl)]
+        for layout in layouts {
+            for live in [InputMode.tl, .poj, .tps, .english] {
+                let settings = try makeSettings()
+                settings.inputMode = live
+                settings.chooseLayout(.goodTaigi(nil), for: .poj)
+                let modes = [InputMode.tl, .poj, .tps]
+                let before = modes.map(settings.shownLayout(in:))
+                XCTAssertTrue(settings.saveCustomLayout(layout))
+                XCTAssertEqual(settings.inputMode, live)
+                // Only Pe̍h-ōe-jī had the grid, so it stays on just when the layout is not for that mode.
+                XCTAssertEqual(settings.isGoodTaigiGridOn, live == .poj && !layout.use.shows(in: .poj), "\(layout.use) \(live)")
+                for (mode, old) in zip(modes, before) {
+                    XCTAssertEqual(settings.shownLayout(in: mode), layout.use.shows(in: mode) ? .custom(layout.id) : old, "\(layout.use) \(live) \(mode)")
+                }
+            }
         }
     }
 
-    func testSaveEdit_aScriptTheLayoutLeavesGoesToItsBase() throws {
+    func testSaveEdit_aScriptTheLayoutLeavesKeepsTheBaseItHad() throws {
         let settings = try makeSettings()
         var layout = CustomLayout(base: .phahTaigi, script: .tl)
         XCTAssertTrue(settings.saveCustomLayout(layout))
         settings.chooseLayout(.custom(layout.id), for: .tl)
         settings.chooseLayout(.custom(layout.id), for: .poj)
-        layout.use = .poj
+        // The same edit moves it to another base: Tâi-lô must not follow.
+        var edited = CustomLayout(id: layout.id, name: layout.name, base: .moe1, script: .poj)
+        edited.use = .poj
+        layout = edited
         XCTAssertTrue(settings.saveCustomLayout(layout))
         XCTAssertEqual(settings.shownLayout(in: .tl), .builtIn(.phahTaigi))
         XCTAssertNil(settings.activeCustomLayout)
@@ -1031,15 +1042,15 @@ final class CustomLayoutTests: XCTestCase {
 }
 
 extension SharedSettings {
-    /// Saves `layout`, then picks it as the keyboard's panel does.
+    /// Stores `layout`, then picks it as the keyboard's panel does.
     func saveAndApply(_ layout: CustomLayout) -> Bool {
-        guard saveCustomLayout(layout) else { return false }
+        guard importCustomLayout(layout) else { return false }
         applyCustomLayout(layout)
         return true
     }
 
     func saveAndApply(_ layout: GoodTaigiCustomLayout) -> Bool {
-        guard saveGoodTaigiLayout(layout) else { return false }
+        guard importGoodTaigiLayout(layout) else { return false }
         applyGoodTaigiLayout(layout)
         return true
     }

@@ -440,34 +440,43 @@ fun LayoutEditorScreen(
 }
 
 /**
- * Where the layout shows, among [uses] (Universal / Tâi-lô / Pe̍h-ōe-jī / Phonetic Symbols when creating,
- * a romanization layout's three when editing): a dropdown under the name field. Mirrors the iOS details
- * sheet's menu picker.
+ * Where the layout shows, among [uses] (every use when creating, a romanization layout's three when editing):
+ * a dropdown under the name field. Mirrors the iOS details sheet's menu picker.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun UseMenu(
     uses: List<LayoutUse>,
     selected: LayoutUse,
     onSelect: (LayoutUse) -> Unit,
+) = OptionMenu(L10n.settingsInputMode, uses, selected, { stringRes(it.labelKey) }, onSelect)
+
+/** A dropdown field of the layout dialogs: [label], and one of [options] picked. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun <T> OptionMenu(
+    label: String,
+    options: List<T>,
+    selected: T,
+    title: @Composable (T) -> String,
+    onSelect: (T) -> Unit,
 ) {
     var expanded by remember { mutableStateOf(false) }
     ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = it }) {
         OutlinedTextField(
-            value = stringRes(selected.labelKey),
+            value = title(selected),
             onValueChange = {},
             readOnly = true,
             singleLine = true,
-            label = { Text(L10n.settingsInputMode) },
+            label = { Text(label) },
             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
             modifier = Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable),
         )
         ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            uses.forEach { use ->
+            options.forEach { option ->
                 DropdownMenuItem(
-                    text = { Text(stringRes(use.labelKey)) },
+                    text = { Text(title(option)) },
                     onClick = {
-                        onSelect(use)
+                        onSelect(option)
                         expanded = false
                     },
                 )
