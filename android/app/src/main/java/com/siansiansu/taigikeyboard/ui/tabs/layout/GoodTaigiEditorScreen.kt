@@ -87,8 +87,8 @@ internal fun GoodTaigiEditorScreen(
     isEditing: Boolean,
     /** The grid's switches; the banks they carry are not used. */
     grid: GridSettings,
-    /** The script in use, which a universal layout's board pictures. */
-    inputMode: String,
+    /** The romanization script used last, which a universal layout's board pictures and its edit is saved for. */
+    romanizationMode: String,
     allowsScriptToggle: Boolean,
     onSave: (GoodTaigiCustomLayout) -> Unit,
     onNavigateBack: () -> Unit,
@@ -110,7 +110,7 @@ internal fun GoodTaigiEditorScreen(
     // The state before each edit, oldest first.
     val history = remember { mutableStateListOf<GoodTaigiEdit>() }
     var showNameDialog by rememberSaveable { mutableStateOf(false) }
-    var pendingUse by rememberSaveable { mutableStateOf(LayoutUse.UNIVERSAL) }
+    var pendingUse by rememberSaveable { mutableStateOf(initial.use) }
     val view = LocalView.current
     val stringResolver by rememberUpdatedState(LocalStringResolver.current)
 
@@ -238,7 +238,7 @@ internal fun GoodTaigiEditorScreen(
                 actions = {
                     TextButton(onClick = {
                         if (isEditing) {
-                            pendingUse = draft.use
+                            pendingUse = draft.use.goodTaigiUse(romanizationMode)
                             showNameDialog = true
                         } else {
                             onSave(draft)
@@ -261,7 +261,7 @@ internal fun GoodTaigiEditorScreen(
             // Besides the board the base chip, bubble, buttons and gaps (400) and some tray (95) need this much. With less,
             // the board scrolls with the tray: a small or landscape screen.
             val scrollsWhole = maxHeight - boardWidth / GALLERY_PREVIEW_ASPECT < 495.dp
-            val mode = draft.use.cardMode(inputMode)
+            val mode = draft.use.cardMode(romanizationMode)
             // Each engine key's labels as the draft makes them.
             val labels =
                 remember(draft, bank, grid, mode) {
@@ -426,7 +426,7 @@ internal fun GoodTaigiEditorScreen(
                 },
                 onDismiss = { showNameDialog = false },
             ) {
-                UseMenu(uses = LayoutUse.entries, selected = pendingUse, onSelect = { pendingUse = it })
+                UseMenu(uses = LayoutUse.goodTaigi, selected = pendingUse, onSelect = { pendingUse = it })
             }
         }
     }

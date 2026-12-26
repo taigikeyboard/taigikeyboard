@@ -30,6 +30,10 @@ enum LayoutUse: String, CaseIterable, Codable {
     /// The uses a romanization layout can take.
     static let romanization: [LayoutUse] = [.tl, .poj, .universal]
 
+    /// The uses a GoodTaigi layout can take. Its keys are a fixed set that differs between the scripts, so
+    /// none is universal; one saved as universal before 2026-12-27 still shows in both romanizations.
+    static let goodTaigi: [LayoutUse] = [.tl, .poj, .tps]
+
     var nameKey: StringKey {
         switch self {
         case .universal: .layoutCommonLayoutsSection

@@ -397,12 +397,16 @@ class PrefHelper(
         return true
     }
 
-    /** Saves a copy of [layout] named [name] right after it, leaving the selection alone; no-op at the cap. */
+    /**
+     * Saves a copy of [layout] named [name] right after it, leaving the selection alone; no-op at the cap. The copy
+     * of a universal layout takes one script ([LayoutUse.goodTaigiUse]).
+     */
     fun duplicateGoodTaigiLayout(
         layout: GoodTaigiCustomLayout,
         name: String,
     ) {
-        val saved = GoodTaigiCustomLayout.upserted(loadGoodTaigiLayouts(), layout.duplicated(name), anchorId = layout.id) ?: return
+        val copy = layout.duplicated(name).copy(use = layout.use.goodTaigiUse(layoutScriptOwner.inputMode))
+        val saved = GoodTaigiCustomLayout.upserted(loadGoodTaigiLayouts(), copy, anchorId = layout.id) ?: return
         updateCacheAndPersist(PreferenceKeys.USER_GOOD_TAIGI_LAYOUTS, GoodTaigiCustomLayout.encodeList(saved))
     }
 
@@ -503,6 +507,10 @@ class PrefHelper(
     /** [LayoutPicks.romanizationScript] now. */
     val romanizationScript: LayoutScript
         get() = layoutPicks(currentPrefs).romanizationScript
+
+    /** [LayoutPicks.scriptOwner] now. */
+    val layoutScriptOwner: LayoutScript
+        get() = layoutPicks(currentPrefs).scriptOwner
 
     private val currentPrefs: Preferences
         get() = cachedPrefs ?: runBlocking { dataStore.data.first() }

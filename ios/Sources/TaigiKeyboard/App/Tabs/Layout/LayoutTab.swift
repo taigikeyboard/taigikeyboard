@@ -27,7 +27,9 @@ struct LayoutTab: View {
             self
         }
 
-        var uses: [LayoutUse] {
+        /// The uses offered for a new layout of `kind`.
+        func uses(for kind: LayoutKind) -> [LayoutUse] {
+            guard kind == .regular else { return LayoutUse.goodTaigi }
             guard case let .builtIn(choice) = self else { return LayoutUse.allCases }
             return choice.mode == .tps ? [.tps] : LayoutUse.romanization
         }
@@ -138,7 +140,7 @@ struct LayoutTab: View {
                 LayoutDetailsSheet(
                     name: $newName,
                     use: $newUse,
-                    uses: start.uses,
+                    uses: start.uses(for: newKind),
                     kind: start == .blank ? $newKind : nil,
                     kinds: kindsBelowCap,
                     link: start == .blank ? $newLink : nil,
@@ -147,6 +149,11 @@ struct LayoutTab: View {
                     confirmCreating(from: start)
                 }
                 .environment(lang)
+                .onChange(of: newKind) { _, kind in
+                    if kind == .goodTaigi {
+                        newUse = newUse.goodTaigiUse(current: SharedSettings.shared.layoutScriptOwner.inputMode)
+                    }
+                }
             }
             .alert(lang.string(.commonError), isPresented: $showsImportError) {
                 Button(lang.string(.commonOk)) {}
@@ -257,7 +264,7 @@ struct LayoutTab: View {
         if case .goodTaigi = start {
             newKind = .goodTaigi
         }
-        newUse = use
+        newUse = newKind == .goodTaigi ? use.goodTaigiUse(current: SharedSettings.shared.layoutScriptOwner.inputMode) : use
         newLink = ""
         createStart = start
     }
@@ -277,7 +284,7 @@ struct LayoutTab: View {
         }
     }
 
-    /// Saves the layout `link` carries under its own name and use; false when the link holds no
+    /// Saves the layout `link` carries under its own name and use (one script for a universal GoodTaigi layout); false when the link holds no
     /// layout the keyboard can show, or the save fails. The link says which kind it is, whichever
     /// kind the sheet has picked.
     private func importLayout(from link: String) -> Bool {
@@ -287,6 +294,7 @@ struct LayoutTab: View {
         }
         if var layout = CustomLayoutLink.goodTaigiLayout(from: link) {
             layout.name = nameOrDefault(layout.name)
+            layout.use = layout.use.goodTaigiUse(current: SharedSettings.shared.layoutScriptOwner.inputMode)
             return SharedSettings.shared.importGoodTaigiLayout(layout)
         }
         return false

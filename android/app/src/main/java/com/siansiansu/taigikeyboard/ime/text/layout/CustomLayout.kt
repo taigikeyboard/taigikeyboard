@@ -72,6 +72,12 @@ enum class LayoutUse(
         }
 
     /**
+     * The use a GoodTaigi layout takes from this one: itself, or for [UNIVERSAL] the script of [current],
+     * the romanization mode used last. Mirrors iOS `goodTaigiUse(current:)`.
+     */
+    fun goodTaigiUse(current: String): LayoutUse = goodTaigi.first { it.storageValue == cardMode(current) }
+
+    /**
      * The script this use lays the keys out in; null for universal, which keeps the layout's, and for
      * TPS, whose one table serves no romanization script.
      */
@@ -86,6 +92,12 @@ enum class LayoutUse(
     companion object {
         /** The uses a romanization layout can take. */
         val romanization = listOf(TL, POJ, UNIVERSAL)
+
+        /**
+         * The uses a GoodTaigi layout can take. Its keys are a fixed set that differs between the scripts, so
+         * none is universal; one saved as universal before 2026-12-27 still shows in both romanizations.
+         */
+        val goodTaigi = listOf(TL, POJ, TPS)
     }
 }
 

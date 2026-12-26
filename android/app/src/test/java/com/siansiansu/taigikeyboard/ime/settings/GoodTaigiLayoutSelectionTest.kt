@@ -65,7 +65,15 @@ class GoodTaigiLayoutSelectionTest {
     }
 
     @Test
-    fun `shared slots become one selected layout per script kind, once`() {
+    fun `the use of a GoodTaigi layout is never universal`() {
+        assertEquals(LayoutUse.TL, LayoutUse.UNIVERSAL.goodTaigiUse("tl"))
+        assertEquals(LayoutUse.POJ, LayoutUse.UNIVERSAL.goodTaigiUse("poj"))
+        assertEquals(LayoutUse.TL, LayoutUse.UNIVERSAL.goodTaigiUse("english"))
+        for (use in LayoutUse.goodTaigi) assertEquals(use, use.goodTaigiUse("poj"))
+    }
+
+    @Test
+    fun `shared slots become one selected layout per script, once`() {
         val prefs =
             mutablePreferencesOf(
                 PreferenceKeys.GOOD_TAIGI to GridSettings("11110").encode(extra = "1011", quick = quick),
@@ -77,13 +85,13 @@ class GoodTaigiLayoutSelectionTest {
         val saved = GoodTaigiCustomLayout.decodeList(checkNotNull(prefs[PreferenceKeys.USER_GOOD_TAIGI_LAYOUTS]))
         assertEquals(
             listOf(
-                GoodTaigiCustomLayout("new1", "Kut Tâi-gí", LayoutUse.UNIVERSAL, mapOf(GoodTaigiSlotBank.QUICK to quick)),
-                GoodTaigiCustomLayout("new2", "Kut Tâi-gí", LayoutUse.TPS, mapOf(GoodTaigiSlotBank.QUICK to quick)),
+                GoodTaigiCustomLayout("new1", "Kut Tâi-gí", LayoutUse.TL, mapOf(GoodTaigiSlotBank.QUICK to quick)),
+                GoodTaigiCustomLayout("new2", "Kut Tâi-gí", LayoutUse.POJ, mapOf(GoodTaigiSlotBank.QUICK to quick)),
+                GoodTaigiCustomLayout("new3", "Kut Tâi-gí", LayoutUse.TPS, mapOf(GoodTaigiSlotBank.QUICK to quick)),
             ),
             saved,
         )
-        assertEquals("new1", prefs[PreferenceKeys.GOOD_TAIGI_LAYOUT_ID])
-        assertEquals("new2", prefs[PreferenceKeys.TPS_GOOD_TAIGI_LAYOUT_ID])
+        assertEquals(mapOf("tl" to "new1", "poj" to "new2", "tps" to "new3"), GoodTaigiLayoutSelection.source(prefs).layoutIds)
         val switches = GridSettings(checkNotNull(prefs[PreferenceKeys.GOOD_TAIGI]))
         assertEquals("111101000", switches.flags)
         assertEquals("1011", switches.extra)
@@ -98,14 +106,14 @@ class GoodTaigiLayoutSelectionTest {
                 PreferenceKeys.GOOD_TAIGI_SCRIPTS to "poj,tps",
             )
         carryOver(prefs, "x")
-        assertEquals(mapOf("tl" to "new1", "poj" to "new1", "tps" to "new2"), GoodTaigiLayoutSelection.source(prefs).layoutIds)
+        assertEquals(mapOf("tl" to "new1", "poj" to "new2", "tps" to "new3"), GoodTaigiLayoutSelection.source(prefs).layoutIds)
     }
 
     @Test
     fun `slots carried over while the grid is off are saved but not selected`() {
         val prefs = mutablePreferencesOf(PreferenceKeys.GOOD_TAIGI to GridSettings("01010").encode(quick = quick))
         carryOver(prefs, "x")
-        assertEquals(2, GoodTaigiCustomLayout.decodeList(checkNotNull(prefs[PreferenceKeys.USER_GOOD_TAIGI_LAYOUTS])).size)
+        assertEquals(3, GoodTaigiCustomLayout.decodeList(checkNotNull(prefs[PreferenceKeys.USER_GOOD_TAIGI_LAYOUTS])).size)
         assertNull(prefs[PreferenceKeys.GOOD_TAIGI_LAYOUT_ID])
     }
 
