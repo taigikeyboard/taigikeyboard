@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -68,6 +69,9 @@ import com.siansiansu.taigikeyboard.ui.theme.SectionHeader
 internal const val GALLERY_CARD_WIDTH_DP = 200
 internal const val GALLERY_PREVIEW_ASPECT = 585f / 395f
 private val GALLERY_CARD_SPACING = 12.dp
+
+// The height of a card's title row, with or without a menu, so every card on a shelf is as tall.
+private val GALLERY_TITLE_ROW_HEIGHT = 28.dp
 private val GALLERY_CARD_SHAPE = RoundedCornerShape(10.dp)
 
 // One shelf: a section header above a horizontally scrolling row of cards.
@@ -89,14 +93,15 @@ fun GalleryShelf(
 
 // A selectable card: a tappable preview with the selection marker (scrim + checkmark + border)
 // above a title row. Only the preview is the tap target, so a trailing [accessory] (the custom
-// theme overflow menu) never selects the card.
+// theme overflow menu) never selects the card. [subtitle] is a gray line under the title.
 @Composable
 fun GalleryCard(
     title: String,
     isSelected: Boolean,
     onClick: () -> Unit,
     preview: @Composable () -> Unit,
-    accessory: @Composable () -> Unit = {},
+    subtitle: String? = null,
+    accessory: @Composable () -> Unit,
 ) {
     val checkmarkScale by animateFloatAsState(
         targetValue = if (isSelected) 1f else 0f,
@@ -168,10 +173,11 @@ fun GalleryCard(
 
         Spacer(Modifier.height(6.dp))
 
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(modifier = Modifier.heightIn(min = GALLERY_TITLE_ROW_HEIGHT), verticalAlignment = Alignment.CenterVertically) {
             GalleryCardTitle(title, Modifier.weight(1f))
             accessory()
         }
+        subtitle?.let { GalleryCardSubtitle(it) }
     }
 }
 
@@ -216,13 +222,13 @@ fun GalleryScreenshot(
     }
 }
 
-// The leading card of a custom shelf: a neutral panel with a centered "+" glyph. [menu] is the dropdown
-// [onClick] opens when there is more than one kind to create.
+// The leading card of a custom shelf: a neutral panel with a centered "+" glyph. [reservesSubtitle] keeps the
+// room of a subtitle, on a shelf whose other cards have one, so the first of them does not make the shelf taller.
 @Composable
 fun GalleryCreateCard(
     title: String,
     onClick: () -> Unit,
-    menu: @Composable () -> Unit = {},
+    reservesSubtitle: Boolean = false,
 ) {
     Column(
         modifier = Modifier.width(GALLERY_CARD_WIDTH_DP.dp),
@@ -245,13 +251,15 @@ fun GalleryCreateCard(
                     modifier = Modifier.size(28.dp),
                     tint = MaterialTheme.colorScheme.onSurface,
                 )
-                menu()
             }
         }
 
         Spacer(Modifier.height(6.dp))
 
-        GalleryCardTitle(title)
+        Row(modifier = Modifier.heightIn(min = GALLERY_TITLE_ROW_HEIGHT), verticalAlignment = Alignment.CenterVertically) {
+            GalleryCardTitle(title)
+        }
+        if (reservesSubtitle) GalleryCardSubtitle("")
     }
 }
 
@@ -259,7 +267,6 @@ fun GalleryCreateCard(
 data class GalleryCardAction(
     val title: String,
     val isDestructive: Boolean = false,
-    val isEnabled: Boolean = true,
     val onClick: () -> Unit,
 )
 
@@ -272,7 +279,7 @@ fun GalleryCardMenu(
 ) {
     var expanded by remember { mutableStateOf(false) }
     Box {
-        IconButton(onClick = { expanded = true }, modifier = Modifier.size(28.dp)) {
+        IconButton(onClick = { expanded = true }, modifier = Modifier.size(GALLERY_TITLE_ROW_HEIGHT)) {
             Icon(
                 imageVector = Icons.Default.MoreVert,
                 contentDescription = contentDescription,
@@ -287,7 +294,7 @@ fun GalleryCardMenu(
 
 /** A dropdown of [actions]. */
 @Composable
-fun GalleryActionMenu(
+private fun GalleryActionMenu(
     expanded: Boolean,
     onDismiss: () -> Unit,
     actions: List<GalleryCardAction>,
@@ -299,14 +306,9 @@ fun GalleryActionMenu(
                     Text(
                         text = action.title,
                         color =
-                            when {
-                                !action.isEnabled -> AppStyle.disabledContent()
-                                action.isDestructive -> MaterialTheme.colorScheme.error
-                                else -> MaterialTheme.colorScheme.onSurface
-                            },
+                            if (action.isDestructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
                     )
                 },
-                enabled = action.isEnabled,
                 onClick = {
                     onDismiss()
                     action.onClick()
@@ -314,6 +316,17 @@ fun GalleryActionMenu(
             )
         }
     }
+}
+
+@Composable
+private fun GalleryCardSubtitle(text: String) {
+    Text(
+        text = text,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        style = MaterialTheme.typography.labelLarge,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+    )
 }
 
 @Composable

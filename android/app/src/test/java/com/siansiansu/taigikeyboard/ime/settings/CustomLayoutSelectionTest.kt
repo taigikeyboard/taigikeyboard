@@ -49,15 +49,15 @@ class CustomLayoutSelectionTest {
     }
 
     @Test
-    fun `importing adds the layout at the end and leaves the selection alone`() {
+    fun `saving adds a new layout at the end and leaves the selection alone`() {
         val imported = LayoutTestAssets.unchanged("qwerty", LayoutScript.TL, id = "new")
-        val writes = CustomLayoutSelection.forImport(listOf(layoutA, layoutB), imported)!!
+        val writes = CustomLayoutSelection.forSave(listOf(layoutA, layoutB), imported)!!
         val saved = CustomLayout.decodeList(writes[PreferenceKeys.USER_LAYOUTS] as String, LayoutTestAssets.tables)
         assertEquals(listOf(layoutA, layoutB, imported), saved)
         assertEquals(setOf(PreferenceKeys.USER_LAYOUTS), writes.keys)
 
         val full = (1..CustomLayout.MAX_CUSTOM_LAYOUTS).map { layoutA.copy(id = "$it") }
-        assertNull(CustomLayoutSelection.forImport(full, imported))
+        assertNull(CustomLayoutSelection.forSave(full, imported))
     }
 
     private val tpsLayout = LayoutTestAssets.unchanged("tps", LayoutScript.TL, id = "t")

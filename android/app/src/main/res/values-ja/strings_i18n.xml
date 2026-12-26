@@ -214,7 +214,6 @@
     <string name="i18n_layout_commonLayoutsSection">Tâi-lô・Pe̍h-ōe-jī 共通</string>
     <string name="i18n_layout_tlLayoutsSection">Tâi-lô 専用</string>
     <string name="i18n_layout_pojLayoutsSection">Pe̍h-ōe-jī 専用</string>
-    <string name="i18n_layout_tpsLayoutsSection">方音符号専用</string>
     <string name="i18n_layout_standardLayout">Lohankha</string>
     <string name="i18n_layout_phahTaigiLayout">PhahTaigi</string>
     <string name="i18n_layout_tpsLayout">方音符号</string>
@@ -226,6 +225,7 @@
     <string name="i18n_nav_tabDictionary">辞書</string>
     <string name="i18n_settings_reset">リセット</string>
     <string name="i18n_settings_inputMode">入力モード</string>
+    <string name="i18n_settings_keyboardLayout">キーボード配列</string>
     <string name="i18n_settings_displayLanguage">表示言語</string>
     <string name="i18n_settings_displayLanguageAutomatic">自動</string>
     <string name="i18n_settings_pojMode">Pe̍h-ōe-jī</string>

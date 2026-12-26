@@ -172,11 +172,101 @@ internal class LayoutPicks(
         prefs[GoodTaigiLayoutSelection.idKey(prefs, mode)] = layoutId
     }
 
+    /**
+     * Makes [choice] the layout of [mode] ("tl", "poj" or "tps") and of no other, leaving the input mode alone:
+     * what a card on the Layout tab does. The keyboard's own picks above also enter a mode. Mirrors iOS
+     * `chooseLayout`.
+     */
+    fun choose(
+        choice: ShownLayout,
+        mode: String,
+    ) {
+        when (choice) {
+            is ShownLayout.GoodTaigi -> {
+                markGrid(true, mode)
+                prefs[GoodTaigiLayoutSelection.idKey(prefs, mode)] = choice.layoutId
+            }
+
+            is ShownLayout.BuiltIn -> {
+                setSelection(LayoutSelection(choice.key, ""), mode)
+                markGrid(false, mode)
+            }
+
+            is ShownLayout.Custom -> {
+                chooseCustom(customLayouts().firstOrNull { it.id == choice.id } ?: return, mode)
+                return
+            }
+        }
+        showGridIfLive(mode)
+    }
+
+    private fun chooseCustom(
+        layout: CustomLayout,
+        mode: String,
+    ) {
+        setSelection(LayoutSelection(layout.base, layout.id), mode)
+        markGrid(false, mode)
+        showGridIfLive(mode)
+    }
+
+    // After a choice for [mode]: the keyboard's grid switch follows it when [mode] is what shows now.
+    private fun showGridIfLive(mode: String) {
+        // English shows the layout of the mode it was entered from.
+        val shownMode = if (inputMode == ENGLISH) prefs[PreferenceKeys.LAST_TAIGI_INPUT_MODE] ?: LayoutScript.TL.inputMode else inputMode
+        if (mode == shownMode) showGrid(mode in gridModes)
+    }
+
+    /**
+     * Makes [layout], being saved, the layout of every script it shows in, leaving the input mode alone. Called
+     * before it replaces its saved version: a script that had it and that the edit takes it from keeps the base it had.
+     * Mirrors iOS `saveCustomLayout`.
+     */
+    fun chooseSaved(layout: CustomLayout) {
+        // Read first: storing one script's layout can store the other's too ([keepOtherScriptLayout]).
+        val left =
+            LayoutScript.entries
+                .associateWith(::selection)
+                .filter { (script, old) -> old.customId == layout.id && !layout.use.showsIn(script.inputMode) }
+        for ((script, old) in left) setSelection(LayoutSelection(old.base, ""), script.inputMode)
+        for (mode in layout.use.inputModes) chooseCustom(layout, mode)
+    }
+
+    // Stores [mode]'s layout below the grid: the live pair for the script that owns it (its base waits in
+    // LAYOUT_BEFORE_TPS during TPS), the remembered selection for the other, the TPS slot for TPS.
+    private fun setSelection(
+        selection: LayoutSelection,
+        mode: String,
+    ) {
+        val script = LayoutScript.fromStorage(mode)
+        if (script == null) {
+            prefs[PreferenceKeys.TPS_CUSTOM_LAYOUT_ID] = selection.customId
+            return
+        }
+        val owner = scriptOwner
+        if (script == owner) {
+            keepOtherScriptLayout()
+            prefs[if (inputMode == TPS) PreferenceKeys.LAYOUT_BEFORE_TPS else PreferenceKeys.KEYBOARD_LAYOUT_TYPE] = selection.base
+            prefs[PreferenceKeys.SELECTED_CUSTOM_LAYOUT_ID] = selection.customId
+        } else {
+            prefs[LayoutScriptMemory.selectionKey(script)] = selection.storage
+        }
+        prefs[PreferenceKeys.LAYOUT_SCRIPT_OWNER] = owner.inputMode
+    }
+
     private val gridModes: Set<String>
         get() = GoodTaigiLayoutSelection.gridModes(prefs)
 
     // Makes the grid the layout of [mode], or not, and shows the choice; the other scripts keep theirs.
     private fun chooseGrid(
+        isChosen: Boolean,
+        mode: String,
+    ) {
+        markGrid(isChosen, mode)
+        showGrid(isChosen)
+    }
+
+    // Stores whether the grid is the layout of [mode]; what the keyboard shows now is [showGrid].
+    private fun markGrid(
         isChosen: Boolean,
         mode: String,
     ) {
@@ -186,7 +276,6 @@ internal class LayoutPicks(
             prefs[PreferenceKeys.POJ_GOOD_TAIGI_LAYOUT_ID] = prefs[PreferenceKeys.GOOD_TAIGI_LAYOUT_ID] ?: ""
         }
         prefs[PreferenceKeys.GOOD_TAIGI_SCRIPTS] = modes.sorted().joinToString(",")
-        showGrid(isChosen)
     }
 
     // The config's first flag is what the keyboard shows now, English included.

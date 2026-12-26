@@ -1,4 +1,4 @@
-// Pure custom-layout list writes — saving, duplicating, importing and deleting one. Selecting one is
+// Pure custom-layout list writes — saving, duplicating and deleting one. Selecting one is
 // LayoutPicks.
 
 package com.siansiansu.taigikeyboard.ime.settings
@@ -27,18 +27,6 @@ internal object CustomLayoutSelection {
         name: String,
     ): Map<Preferences.Key<*>, Any>? {
         val saved = CustomLayout.upserted(layouts, layout.duplicated(name), anchorId = layout.id) ?: return null
-        return buildMap { put(PreferenceKeys.USER_LAYOUTS, CustomLayout.encodeList(saved)) }
-    }
-
-    /**
-     * Adds [layout] (read from a shared link) at the end, leaving the selection alone; null when it
-     * would pass [CustomLayout.MAX_CUSTOM_LAYOUTS]. iOS `SharedSettings.importCustomLayout`.
-     */
-    fun forImport(
-        layouts: List<CustomLayout>,
-        layout: CustomLayout,
-    ): Map<Preferences.Key<*>, Any>? {
-        val saved = CustomLayout.upserted(layouts, layout) ?: return null
         return buildMap { put(PreferenceKeys.USER_LAYOUTS, CustomLayout.encodeList(saved)) }
     }
 

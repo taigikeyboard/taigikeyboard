@@ -247,12 +247,12 @@
       "values": { "hanji": "恢復預設設定", "tailo": "Hue-ho̍k ī-siat siat-tīng", "poj": "Hoe-ho̍k ī-siat siat-tēng", "en": "Reset to Defaults", "ja": "既定値に戻す" }
     },
     "cardMenuApply": {
-      "comment": "Custom-theme card action-menu item: apply this theme.",
+      "comment": "Theme and layout card action-menu item: apply it, as a tap on the card does.",
       "scope": { "platforms": ["android", "ios"], "surfaces": ["host"] },
       "values": { "hanji": "套用", "tailo": "Thò-iōng", "poj": "Thò-iōng", "en": "Apply", "ja": "適用" }
     },
     "cardMenuCustomize": {
-      "comment": "Built-in theme card action-menu item: ask the name of a new custom theme started from this built-in theme, then open the theme editor on it. Linux Appearance uses the same word for the custom color theme. DRAFT TL/POJ (same reading as customThemesSection's 自訂) + en/ja pending USER proofread.",
+      "comment": "Built-in theme card action-menu item: ask the name of a new custom theme started from this built-in theme, then open the theme editor on it. The same item on a built-in layout card of the mobile Layout tab. Linux Appearance uses the same word for the custom color theme. DRAFT TL/POJ (same reading as customThemesSection's 自訂) + en/ja pending USER proofread.",
       "scope": { "platforms": ["android", "ios", "linux"], "surfaces": ["host"] },
       "values": { "hanji": "自訂", "tailo": "Tsū-tīng", "poj": "Chū-tēng", "en": "Customize", "ja": "カスタマイズ" }
     },

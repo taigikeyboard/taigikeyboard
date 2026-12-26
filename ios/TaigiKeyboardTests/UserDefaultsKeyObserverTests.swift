@@ -52,7 +52,7 @@ final class UserDefaultsKeyObserverTests: XCTestCase {
             app.applyGoodTaigiLayout(GoodTaigiCustomLayout(name: "A", use: use))
             assertReported("another GoodTaigi layout for \(use)") { app.applyGoodTaigiLayout(GoodTaigiCustomLayout(name: "B", use: use)) }
         }
-        assertReported("saved layout") { app.importCustomLayout(CustomLayout(base: .moe1, script: .tl)) }
+        assertReported("saved layout") { _ = app.saveCustomLayout(CustomLayout(base: .moe1, script: .tl)) }
         assertReported("input mode") { app.inputMode = .poj }
     }
 

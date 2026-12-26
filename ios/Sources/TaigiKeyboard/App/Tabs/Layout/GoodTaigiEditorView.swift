@@ -396,7 +396,7 @@ struct GoodTaigiEditorView: View {
         show(previous.key, previous.bank, layer: previous.layer)
     }
 
-    /// Names the draft from the sheet (blank → "New Layout") and sets its use, saves and applies it,
+    /// Names the draft from the sheet (blank → "New Layout") and sets its use, saves it,
     /// then closes the sheet and the editor. A failed write keeps the sheet open with the draft intact.
     private func commit() {
         let trimmed = pendingName.trimmingCharacters(in: .whitespacesAndNewlines)

@@ -403,6 +403,53 @@ final class SharedSettings {
         return selection.customId.map { .custom($0) } ?? .builtIn(selection.base)
     }
 
+    /// Makes `choice` the layout of `mode` (a Taigi mode) and of no other, leaving the input mode alone:
+    /// what a card on the Layout tab does. The keyboard's own picks also enter a mode (`setKeyboardLayoutType`,
+    /// `applyCustomLayout`, `selectGoodTaigi`).
+    func chooseLayout(_ choice: ShownLayout, for mode: InputMode) {
+        guard mode != .english else { return }
+        switch choice {
+        case let .goodTaigi(id):
+            markGoodTaigi(true, for: mode)
+            userDefaults.set(id?.uuidString ?? "", for: goodTaigiLayoutIdKey(for: mode))
+        case let .builtIn(base):
+            setLayoutSelection(LayoutSelection(base: base, customId: nil), for: mode)
+            markGoodTaigi(false, for: mode)
+        case let .custom(id):
+            guard let layout = loadCustomLayouts().first(where: { $0.id == id }) else { return }
+            setLayoutSelection(LayoutSelection(base: layout.base, customId: id), for: mode)
+            markGoodTaigi(false, for: mode)
+        }
+        if mode == gridMode {
+            showGoodTaigiGrid(goodTaigiModes.contains(mode))
+        }
+    }
+
+    /// Makes `choice` the layout of every mode in `modes`: a custom layout's card on the Layout tab, for all it shows in.
+    func chooseLayout(_ choice: ShownLayout, for modes: [InputMode]) {
+        for mode in modes {
+            chooseLayout(choice, for: mode)
+        }
+    }
+
+    /// Stores `mode`'s layout below the grid: the live pair for the script that owns it (its base waits in
+    /// `layoutBeforeTps` during TPS), the remembered selection for the other, the TPS slot for TPS.
+    private func setLayoutSelection(_ selection: LayoutSelection, for mode: InputMode) {
+        guard let script = LayoutScript(rawValue: mode.rawValue) else {
+            userDefaults.set(selection.customId?.uuidString ?? "", for: Self.tpsCustomLayoutIdKey)
+            return
+        }
+        let owner = layoutScriptOwner
+        if script == owner {
+            keepOtherScriptLayout()
+            userDefaults.set(selection.base, for: inputMode == .tps ? Self.layoutBeforeTpsKey : Self.keyboardLayoutTypeKey)
+            userDefaults.set(selection.customId?.uuidString ?? "", for: Self.selectedCustomLayoutIdKey)
+        } else {
+            userDefaults.set(selection.storage, for: Self.layoutSelectionKey(script))
+        }
+        storeLayoutScriptOwner(owner)
+    }
+
     private static func layoutSelectionKey(_ script: LayoutScript) -> SettingsKey<String> {
         switch script {
         case .tl: tlLayoutSelectionKey
@@ -496,6 +543,12 @@ final class SharedSettings {
 
     /// Makes the grid `mode`'s layout, or not, and shows the choice; the other scripts keep theirs.
     private func chooseGoodTaigi(_ isChosen: Bool, for mode: InputMode) {
+        markGoodTaigi(isChosen, for: mode)
+        showGoodTaigiGrid(isChosen)
+    }
+
+    /// Stores whether the grid is `mode`'s layout; what the keyboard shows now is `showGoodTaigiGrid`.
+    private func markGoodTaigi(_ isChosen: Bool, for mode: InputMode) {
         var modes = goodTaigiModes
         if userDefaults.string(forKey: Self.goodTaigiScriptsKey) == nil {
             // From here on Pe̍h-ōe-jī reads its own id; until now it showed the shared one.
@@ -507,7 +560,6 @@ final class SharedSettings {
             modes.remove(mode)
         }
         userDefaults.set(modes.map(\.rawValue).sorted().joined(separator: ","), forKey: Self.goodTaigiScriptsKey)
-        showGoodTaigiGrid(isChosen)
     }
 
     /// Whether the GoodTaigi grid shows now; English keeps what it was entered from.
@@ -1035,11 +1087,19 @@ final class SharedSettings {
         userDefaults.set(layout.id.uuidString, for: layout.base == .tps ? Self.tpsCustomLayoutIdKey : Self.selectedCustomLayoutIdKey)
     }
 
-    /// Saves `layout` and applies it. Returns false, applying nothing, when the write fails or a
-    /// new layout would pass the cap.
+    /// Saves `layout` and makes it the layout of every script it shows in, leaving the input mode alone. A
+    /// script that had it and that an edit takes it from keeps the base it had. Returns false, changing no
+    /// script's layout, when the write fails or a new layout would pass the cap.
     func saveCustomLayout(_ layout: CustomLayout) -> Bool {
+        // Read before the write: afterwards a changed base or use no longer matches the selections.
+        let left = [LayoutScript.tl, .poj]
+            .map { (mode: $0.inputMode, old: layoutSelection(for: $0)) }
+            .filter { $0.old.customId == layout.id && !layout.use.shows(in: $0.mode) }
         guard userLayoutStore.save(layout) else { return false }
-        applyCustomLayout(layout)
+        for (mode, old) in left {
+            setLayoutSelection(LayoutSelection(base: old.base, customId: nil), for: mode)
+        }
+        chooseLayout(.custom(layout.id), for: layout.use.modes)
         return true
     }
 
@@ -1126,11 +1186,12 @@ final class SharedSettings {
         selectGoodTaigi(layoutId: layout.id.uuidString, in: mode)
     }
 
-    /// Saves `layout` and applies it. Returns false, applying nothing, when the write fails or a
-    /// new layout would pass the cap.
+    /// Saves `layout` and makes it the layout of every mode it shows in, leaving the input mode alone. A
+    /// mode an edit takes it from shows the built-in grid (`GoodTaigiCustomLayout.active`). Returns false,
+    /// changing no mode's layout, when the write fails or a new layout would pass the cap.
     func saveGoodTaigiLayout(_ layout: GoodTaigiCustomLayout) -> Bool {
         guard goodTaigiLayoutStore.save(layout) else { return false }
-        applyGoodTaigiLayout(layout)
+        chooseLayout(.goodTaigi(layout.id), for: layout.use.modes)
         return true
     }
 

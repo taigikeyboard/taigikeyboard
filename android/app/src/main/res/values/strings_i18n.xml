@@ -214,7 +214,6 @@
     <string name="i18n_layout_commonLayoutsSection">羅馬字通用</string>
     <string name="i18n_layout_tlLayoutsSection">台羅專用</string>
     <string name="i18n_layout_pojLayoutsSection">白話字專用</string>
-    <string name="i18n_layout_tpsLayoutsSection">方音符號專用</string>
     <string name="i18n_layout_standardLayout">Lohankha</string>
     <string name="i18n_layout_phahTaigiLayout">PhahTaigi</string>
     <string name="i18n_layout_tpsLayout">方音符號齒盤</string>
@@ -226,6 +225,7 @@
     <string name="i18n_nav_tabDictionary">詞庫</string>
     <string name="i18n_settings_reset">恢復</string>
     <string name="i18n_settings_inputMode">輸入模式</string>
+    <string name="i18n_settings_keyboardLayout">齒盤佈局</string>
     <string name="i18n_settings_displayLanguage">介面語言</string>
     <string name="i18n_settings_displayLanguageAutomatic">自動</string>
     <string name="i18n_settings_pojMode">白話字</string>

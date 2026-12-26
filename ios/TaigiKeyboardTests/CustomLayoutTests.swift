@@ -595,8 +595,8 @@ final class CustomLayoutTests: XCTestCase {
         original.name = "Mine"
         original.swap(.key(0), .key(1))
         let other = CustomLayout(base: .moe1, script: .tl)
-        XCTAssertTrue(settings.saveCustomLayout(original))
-        XCTAssertTrue(settings.saveCustomLayout(other))
+        XCTAssertTrue(settings.saveAndApply(original))
+        XCTAssertTrue(settings.saveAndApply(other))
 
         XCTAssertTrue(settings.duplicateCustomLayout(original, named: "Mine copy"))
         let saved = settings.loadCustomLayouts()
@@ -623,17 +623,17 @@ final class CustomLayoutTests: XCTestCase {
 
     // MARK: - Selection contract
 
-    func testSharedSettings_saveAppliesLayout() throws {
+    func testSharedSettings_applyShowsLayout() throws {
         let settings = try makeSettings()
         let layout = CustomLayout(base: .moe2, script: .poj)
-        XCTAssertTrue(settings.saveCustomLayout(layout))
+        XCTAssertTrue(settings.saveAndApply(layout))
         XCTAssertEqual(settings.keyboardLayoutType, .moe2)
         XCTAssertEqual(settings.activeCustomLayout, layout)
     }
 
     func testSharedSettings_builtInSelectionClearsCustomEvenForSameBase() throws {
         let settings = try makeSettings()
-        XCTAssertTrue(settings.saveCustomLayout(CustomLayout(base: .moe1, script: .tl)))
+        XCTAssertTrue(settings.saveAndApply(CustomLayout(base: .moe1, script: .tl)))
         settings.keyboardLayoutType = .moe1
         XCTAssertNil(settings.selectedCustomLayoutId)
         XCTAssertNil(settings.activeCustomLayout)
@@ -642,7 +642,7 @@ final class CustomLayoutTests: XCTestCase {
     func testSharedSettings_tpsFromInputModeSuspendsAndResumes() throws {
         let settings = try makeSettings()
         let layout = CustomLayout(base: .qwerty, script: .tl)
-        XCTAssertTrue(settings.saveCustomLayout(layout))
+        XCTAssertTrue(settings.saveAndApply(layout))
         settings.inputMode = .tps
         XCTAssertEqual(settings.keyboardLayoutType, .tps)
         XCTAssertNil(settings.activeCustomLayout)
@@ -654,7 +654,7 @@ final class CustomLayoutTests: XCTestCase {
     func testSharedSettings_tpsCardKeepsTheRomanizationSelection() throws {
         let settings = try makeSettings()
         let layout = CustomLayout(base: .qwerty, script: .tl)
-        XCTAssertTrue(settings.saveCustomLayout(layout))
+        XCTAssertTrue(settings.saveAndApply(layout))
         settings.keyboardLayoutType = .tps
         XCTAssertNil(settings.activeCustomLayout)
         XCTAssertEqual(settings.shownLayout(in: .tl), .custom(layout.id))
@@ -665,7 +665,7 @@ final class CustomLayoutTests: XCTestCase {
     func testSharedSettings_deleteActiveKeepsBase() throws {
         let settings = try makeSettings()
         let layout = CustomLayout(base: .moe1, script: .tl)
-        XCTAssertTrue(settings.saveCustomLayout(layout))
+        XCTAssertTrue(settings.saveAndApply(layout))
         XCTAssertTrue(settings.deleteCustomLayout(id: layout.id))
         XCTAssertNil(settings.selectedCustomLayoutId)
         XCTAssertEqual(settings.keyboardLayoutType, .moe1)
@@ -673,7 +673,7 @@ final class CustomLayoutTests: XCTestCase {
 
     func testSharedSettings_resetClearsSelectionAndKeepsLayouts() throws {
         let settings = try makeSettings()
-        XCTAssertTrue(settings.saveCustomLayout(CustomLayout(base: .moe1, script: .tl)))
+        XCTAssertTrue(settings.saveAndApply(CustomLayout(base: .moe1, script: .tl)))
         settings.resetToDefaults()
         XCTAssertNil(settings.selectedCustomLayoutId)
         XCTAssertEqual(settings.loadCustomLayouts().count, 1)
@@ -683,8 +683,8 @@ final class CustomLayoutTests: XCTestCase {
         let settings = try makeSettings()
         let romanization = CustomLayout(base: .qwerty, script: .tl)
         let tps = CustomLayout(base: .tps, script: .tl)
-        XCTAssertTrue(settings.saveCustomLayout(romanization))
-        XCTAssertTrue(settings.saveCustomLayout(tps))
+        XCTAssertTrue(settings.saveAndApply(romanization))
+        XCTAssertTrue(settings.saveAndApply(tps))
         XCTAssertEqual(settings.inputMode, .tps)
         XCTAssertEqual(settings.keyboardLayoutType, .tps)
         XCTAssertEqual(settings.activeCustomLayout, tps)
@@ -698,7 +698,7 @@ final class CustomLayoutTests: XCTestCase {
     func testSharedSettings_tpsLayoutLeavesToTheModeBeforeIt() throws {
         let settings = try makeSettings()
         settings.inputMode = .poj
-        XCTAssertTrue(settings.saveCustomLayout(CustomLayout(base: .tps, script: .tl)))
+        XCTAssertTrue(settings.saveAndApply(CustomLayout(base: .tps, script: .tl)))
         // A layout-only card (no script) leaves TPS to the saved mode.
         settings.keyboardLayoutType = .phahTaigi
         XCTAssertEqual(settings.inputMode, .poj)
@@ -708,8 +708,8 @@ final class CustomLayoutTests: XCTestCase {
     func testSharedSettings_tpsCardInsideTpsEndsOnlyTheTpsSelection() throws {
         let settings = try makeSettings()
         let romanization = CustomLayout(base: .qwerty, script: .tl)
-        XCTAssertTrue(settings.saveCustomLayout(romanization))
-        XCTAssertTrue(settings.saveCustomLayout(CustomLayout(base: .tps, script: .tl)))
+        XCTAssertTrue(settings.saveAndApply(romanization))
+        XCTAssertTrue(settings.saveAndApply(CustomLayout(base: .tps, script: .tl)))
         settings.keyboardLayoutType = .tps
         XCTAssertNil(settings.tpsCustomLayoutId)
         XCTAssertNil(settings.activeCustomLayout)
@@ -721,13 +721,13 @@ final class CustomLayoutTests: XCTestCase {
     func testSharedSettings_deleteAndResetClearTheTpsSelection() throws {
         let settings = try makeSettings()
         let tps = CustomLayout(base: .tps, script: .tl)
-        XCTAssertTrue(settings.saveCustomLayout(tps))
+        XCTAssertTrue(settings.saveAndApply(tps))
         XCTAssertTrue(settings.deleteCustomLayout(id: tps.id))
         XCTAssertNil(settings.tpsCustomLayoutId)
         XCTAssertEqual(settings.keyboardLayoutType, .tps)
 
         let other = CustomLayout(base: .tps, script: .tl)
-        XCTAssertTrue(settings.saveCustomLayout(other))
+        XCTAssertTrue(settings.saveAndApply(other))
         settings.resetToDefaults()
         XCTAssertNil(settings.tpsCustomLayoutId)
         XCTAssertEqual(settings.loadCustomLayouts().count, 1)
@@ -737,7 +737,7 @@ final class CustomLayoutTests: XCTestCase {
 
     func testSharedSettings_applyPerScriptLayoutSwitchesToItsScript() throws {
         let settings = try makeSettings()
-        XCTAssertTrue(settings.saveCustomLayout(CustomLayout(base: .moe1, script: .poj)))
+        XCTAssertTrue(settings.saveAndApply(CustomLayout(base: .moe1, script: .poj)))
         XCTAssertEqual(settings.inputMode, .poj)
     }
 
@@ -745,14 +745,14 @@ final class CustomLayoutTests: XCTestCase {
         let settings = try makeSettings()
         settings.inputMode = .poj
         let layout = CustomLayout(base: .phahTaigi, script: .tl)
-        XCTAssertTrue(settings.saveCustomLayout(layout))
+        XCTAssertTrue(settings.saveAndApply(layout))
         XCTAssertEqual(settings.inputMode, .poj)
         XCTAssertEqual(settings.activeCustomLayout, layout)
     }
 
     func testSharedSettings_layoutStaysOutOfAScriptNeverPickedFor() throws {
         let settings = try makeSettings()
-        XCTAssertTrue(settings.saveCustomLayout(CustomLayout(base: .moe1, script: .tl)))
+        XCTAssertTrue(settings.saveAndApply(CustomLayout(base: .moe1, script: .tl)))
         settings.inputMode = .poj
         XCTAssertEqual(settings.keyboardLayoutType, .phahTaigi)
         XCTAssertNil(settings.activeCustomLayout)
@@ -762,8 +762,8 @@ final class CustomLayoutTests: XCTestCase {
         let settings = try makeSettings()
         let tlLayout = CustomLayout(base: .moe1, script: .tl)
         let pojLayout = CustomLayout(base: .moe2, script: .poj)
-        XCTAssertTrue(settings.saveCustomLayout(tlLayout))
-        XCTAssertTrue(settings.saveCustomLayout(pojLayout))
+        XCTAssertTrue(settings.saveAndApply(tlLayout))
+        XCTAssertTrue(settings.saveAndApply(pojLayout))
         XCTAssertEqual(settings.inputMode, .poj)
 
         settings.inputMode = .tl
@@ -784,8 +784,8 @@ final class CustomLayoutTests: XCTestCase {
         let settings = try makeSettings()
         let tlLayout = CustomLayout(base: .moe1, script: .tl)
         let pojLayout = CustomLayout(base: .moe2, script: .poj)
-        XCTAssertTrue(settings.saveCustomLayout(tlLayout))
-        XCTAssertTrue(settings.saveCustomLayout(pojLayout))
+        XCTAssertTrue(settings.saveAndApply(tlLayout))
+        XCTAssertTrue(settings.saveAndApply(pojLayout))
 
         settings.inputMode = .english
         settings.inputMode = .tl
@@ -801,8 +801,8 @@ final class CustomLayoutTests: XCTestCase {
     func testSharedSettings_deletedRememberedLayoutLeavesItsBase() throws {
         let settings = try makeSettings()
         let tlLayout = CustomLayout(base: .moe1, script: .tl)
-        XCTAssertTrue(settings.saveCustomLayout(tlLayout))
-        XCTAssertTrue(settings.saveCustomLayout(CustomLayout(base: .moe2, script: .poj)))
+        XCTAssertTrue(settings.saveAndApply(tlLayout))
+        XCTAssertTrue(settings.saveAndApply(CustomLayout(base: .moe2, script: .poj)))
         XCTAssertTrue(settings.deleteCustomLayout(id: tlLayout.id))
         settings.inputMode = .tl
         XCTAssertEqual(settings.keyboardLayoutType, .moe1)
@@ -812,7 +812,7 @@ final class CustomLayoutTests: XCTestCase {
     func testSharedSettings_universalLayoutIsChosenPerScript() throws {
         let settings = try makeSettings()
         let layout = CustomLayout(base: .phahTaigi, script: .tl)
-        XCTAssertTrue(settings.saveCustomLayout(layout))
+        XCTAssertTrue(settings.saveAndApply(layout))
         settings.inputMode = .poj
         XCTAssertNil(settings.activeCustomLayout)
         settings.applyCustomLayout(layout)
@@ -822,25 +822,98 @@ final class CustomLayoutTests: XCTestCase {
         }
     }
 
-    func testLayoutChoice_scriptCardChangesOnlyItsScript() throws {
+    // MARK: - Layout tab
+
+    func testChooseLayout_universalLayoutGoesToEachScriptChosenAndKeepsTheMode() throws {
         let settings = try makeSettings()
-        let tlLayout = CustomLayout(base: .moe1, script: .tl)
-        XCTAssertTrue(settings.saveCustomLayout(tlLayout))
-        LayoutChoice(layout: .qwerty, mode: .poj).apply(to: settings)
-        XCTAssertEqual(settings.inputMode, .poj)
-        XCTAssertEqual(settings.keyboardLayoutType, .qwerty)
-        settings.inputMode = .tl
-        XCTAssertEqual(settings.activeCustomLayout, tlLayout)
-        settings.inputMode = .poj
-        XCTAssertEqual(settings.keyboardLayoutType, .qwerty)
+        let layout = CustomLayout(base: .phahTaigi, script: .tl)
+        XCTAssertTrue(settings.importCustomLayout(layout))
+        XCTAssertNil(settings.activeCustomLayout, "an imported layout is picked for no script")
+
+        settings.chooseLayout(.custom(layout.id), for: .poj)
+        XCTAssertEqual(settings.shownLayout(in: .tl), .builtIn(.phahTaigi))
+        XCTAssertEqual(settings.shownLayout(in: .poj), .custom(layout.id))
+        settings.chooseLayout(.custom(layout.id), for: .tl)
+        XCTAssertEqual(settings.inputMode, .tl)
+        for mode in [InputMode.tl, .poj] {
+            XCTAssertEqual(settings.shownLayout(in: mode), .custom(layout.id))
+            settings.inputMode = mode
+            XCTAssertEqual(settings.activeCustomLayout, layout)
+        }
     }
 
-    func testLayoutChoice_scriptCardLeavingTpsWins() throws {
+    func testChooseLayout_duringTpsWaitsForItsScript() throws {
         let settings = try makeSettings()
+        let romanization = CustomLayout(base: .moe1, script: .tl)
+        let tps = CustomLayout(base: .tps, script: .tl)
+        XCTAssertTrue(settings.importCustomLayout(romanization))
+        XCTAssertTrue(settings.importCustomLayout(tps))
         settings.inputMode = .tps
-        LayoutChoice(layout: .moe2, mode: .poj).apply(to: settings)
-        XCTAssertEqual(settings.inputMode, .poj)
-        XCTAssertEqual(settings.keyboardLayoutType, .moe2)
+        settings.chooseLayout(.custom(romanization.id), for: .tl)
+        XCTAssertEqual(settings.keyboardLayoutType, .tps)
+        XCTAssertNil(settings.activeCustomLayout)
+        settings.chooseLayout(.custom(tps.id), for: .tps)
+        XCTAssertEqual(settings.activeCustomLayout, tps)
+        settings.inputMode = .tl
+        XCTAssertEqual(settings.activeCustomLayout, romanization)
+    }
+
+    func testSaveEdit_everyScriptWithTheLayoutFollowsItsNewBase() throws {
+        for live in [InputMode.tl, .poj, .tps, .english] {
+            let settings = try makeSettings()
+            var layout = CustomLayout(base: .phahTaigi, script: .tl)
+            XCTAssertTrue(settings.saveCustomLayout(layout))
+            settings.chooseLayout(.custom(layout.id), for: .tl)
+            settings.chooseLayout(.custom(layout.id), for: .poj)
+            settings.inputMode = live
+            layout.reset(to: .moe1)
+            layout.use = .universal
+            XCTAssertTrue(settings.saveCustomLayout(layout))
+            XCTAssertEqual(settings.inputMode, live)
+            for mode in [InputMode.tl, .poj] {
+                XCTAssertEqual(settings.shownLayout(in: mode), .custom(layout.id), "\(live) \(mode)")
+                settings.inputMode = mode
+                XCTAssertEqual(settings.activeCustomLayout, layout, "\(live) \(mode)")
+            }
+        }
+    }
+
+    func testSave_theLayoutGoesToEveryScriptItShowsInAndKeepsTheMode() throws {
+        var universal = CustomLayout(base: .moe1, script: .tl)
+        universal.use = .universal
+        let layouts = [universal, CustomLayout(base: .moe1, script: .poj), CustomLayout(base: .tps, script: .tl)]
+        for layout in layouts {
+            for live in [InputMode.tl, .poj, .tps, .english] {
+                let settings = try makeSettings()
+                settings.inputMode = live
+                settings.chooseLayout(.goodTaigi(nil), for: .poj)
+                let modes = [InputMode.tl, .poj, .tps]
+                let before = modes.map(settings.shownLayout(in:))
+                XCTAssertTrue(settings.saveCustomLayout(layout))
+                XCTAssertEqual(settings.inputMode, live)
+                // Only Pe̍h-ōe-jī had the grid, so it stays on just when the layout is not for that mode.
+                XCTAssertEqual(settings.isGoodTaigiGridOn, live == .poj && !layout.use.shows(in: .poj), "\(layout.use) \(live)")
+                for (mode, old) in zip(modes, before) {
+                    XCTAssertEqual(settings.shownLayout(in: mode), layout.use.shows(in: mode) ? .custom(layout.id) : old, "\(layout.use) \(live) \(mode)")
+                }
+            }
+        }
+    }
+
+    func testSaveEdit_aScriptTheLayoutLeavesKeepsTheBaseItHad() throws {
+        let settings = try makeSettings()
+        var layout = CustomLayout(base: .phahTaigi, script: .tl)
+        XCTAssertTrue(settings.saveCustomLayout(layout))
+        settings.chooseLayout(.custom(layout.id), for: .tl)
+        settings.chooseLayout(.custom(layout.id), for: .poj)
+        // The same edit moves it to another base: Tâi-lô must not follow.
+        var edited = CustomLayout(id: layout.id, name: layout.name, base: .moe1, script: .poj)
+        edited.use = .poj
+        layout = edited
+        XCTAssertTrue(settings.saveCustomLayout(layout))
+        XCTAssertEqual(settings.shownLayout(in: .tl), .builtIn(.phahTaigi))
+        XCTAssertNil(settings.activeCustomLayout)
+        XCTAssertEqual(settings.shownLayout(in: .poj), .custom(layout.id))
     }
 
     func testLayoutSelection_storageRoundTrip() throws {
@@ -915,7 +988,7 @@ final class CustomLayoutTests: XCTestCase {
         settings.inputMode = .tl
         var layout = CustomLayout(base: .moe1, script: .tl)
         layout.use = .universal
-        XCTAssertTrue(settings.saveCustomLayout(layout))
+        XCTAssertTrue(settings.saveAndApply(layout))
         XCTAssertEqual(settings.inputMode, .tl)
         settings.inputMode = .poj
         settings.applyCustomLayout(layout)
@@ -928,7 +1001,7 @@ final class CustomLayoutTests: XCTestCase {
         settings.inputMode = .poj
         var layout = CustomLayout(base: .phahTaigi, script: .poj)
         layout.use = .tl
-        XCTAssertTrue(settings.saveCustomLayout(layout))
+        XCTAssertTrue(settings.saveAndApply(layout))
         XCTAssertEqual(settings.inputMode, .tl)
         settings.inputMode = .poj
         XCTAssertEqual(settings.keyboardLayoutType, .phahTaigi)
@@ -965,5 +1038,20 @@ final class CustomLayoutTests: XCTestCase {
             keyShadowIntensity: nil,
             goodTaigiWheelStyle: .circle,
         )
+    }
+}
+
+extension SharedSettings {
+    /// Stores `layout`, then picks it as the keyboard's panel does.
+    func saveAndApply(_ layout: CustomLayout) -> Bool {
+        guard importCustomLayout(layout) else { return false }
+        applyCustomLayout(layout)
+        return true
+    }
+
+    func saveAndApply(_ layout: GoodTaigiCustomLayout) -> Bool {
+        guard importGoodTaigiLayout(layout) else { return false }
+        applyGoodTaigiLayout(layout)
+        return true
     }
 }

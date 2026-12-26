@@ -3206,7 +3206,7 @@
       }
     },
     "i18n_layout_commonLayoutsSection": {
-      "comment": "Section header on the Layout tab for layouts whose keys are the same in Tâi-lô and Pe̍h-ōe-jī; also the matching use option in the custom-layout editor. TL/POJ DRAFT — pending USER proofread.",
+      "comment": "Line under a custom layout's name on the Layout tab when it shows in Tâi-lô and Pe̍h-ōe-jī; also the matching use option when a custom layout is created or saved. TL/POJ DRAFT — pending USER proofread.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -3728,7 +3728,7 @@
       }
     },
     "i18n_layout_pojLayoutsSection": {
-      "comment": "Section header on the Layout tab for layouts used only in Pe̍h-ōe-jī; also the matching use option in the custom-layout editor. TL/POJ DRAFT — pending USER proofread.",
+      "comment": "Line under a custom layout's name on the Layout tab when it shows in Pe̍h-ōe-jī; also the matching use option when a custom layout is created or saved. TL/POJ DRAFT — pending USER proofread.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -3746,7 +3746,7 @@
       }
     },
     "i18n_layout_regularKeyboard": {
-      "comment": "Create-new-layout card menu item: a layout over the ordinary key rows (the other item is GoodTaigi). Also the theme editor's preview switch, beside GoodTaigi. TL/POJ DRAFT — pending USER proofread.",
+      "comment": "Create-layout dialog, keyboard picker: a layout over the ordinary key rows (the other item is GoodTaigi). Also the theme editor's preview switch, beside GoodTaigi. TL/POJ DRAFT — pending USER proofread.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -3818,7 +3818,7 @@
       }
     },
     "i18n_layout_tlLayoutsSection": {
-      "comment": "Section header on the Layout tab for layouts used only in Tâi-lô; also the matching use option in the custom-layout editor. TL/POJ DRAFT — pending USER proofread.",
+      "comment": "Line under a custom layout's name on the Layout tab when it shows in Tâi-lô; also the matching use option when a custom layout is created or saved. TL/POJ DRAFT — pending USER proofread.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -3849,24 +3849,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "方音符号"
-          }
-        }
-      }
-    },
-    "i18n_layout_tpsLayoutsSection": {
-      "comment": "Section header on the Layout tab for the Phonetic Symbols layouts; also the matching use option in the custom-layout editor. TL/POJ DRAFT — pending USER proofread.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Phonetic Symbols Only"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "方音符号専用"
           }
         }
       }
@@ -4443,6 +4425,24 @@
           "stringUnit": {
             "state": "translated",
             "value": "入力モード"
+          }
+        }
+      }
+    },
+    "i18n_settings_keyboardLayout": {
+      "comment": "macOS + Windows General picker: QWERTY (default), Dvorak, Colemak for TL/POJ input. TPS keeps its fixed QWERTY positions. Linux follows the system layout and has no row. Mobile: the create-layout dialog's picker of Regular Keyboard / GoodTaigi.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keyboard Layout"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "キーボード配列"
           }
         }
       }
@@ -5240,7 +5240,7 @@
       }
     },
     "i18n_theme_cardMenuApply": {
-      "comment": "Custom-theme card action-menu item: apply this theme.",
+      "comment": "Theme and layout card action-menu item: apply it, as a tap on the card does.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -5258,7 +5258,7 @@
       }
     },
     "i18n_theme_cardMenuCustomize": {
-      "comment": "Built-in theme card action-menu item: ask the name of a new custom theme started from this built-in theme, then open the theme editor on it. Linux Appearance uses the same word for the custom color theme. DRAFT TL/POJ (same reading as customThemesSection's 自訂) + en/ja pending USER proofread.",
+      "comment": "Built-in theme card action-menu item: ask the name of a new custom theme started from this built-in theme, then open the theme editor on it. The same item on a built-in layout card of the mobile Layout tab. Linux Appearance uses the same word for the custom color theme. DRAFT TL/POJ (same reading as customThemesSection's 自訂) + en/ja pending USER proofread.",
       "extractionState": "manual",
       "localizations": {
         "en": {
