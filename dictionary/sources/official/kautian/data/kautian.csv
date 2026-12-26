@@ -30456,8 +30456,7 @@ kiat-m̂,結莓,True,False,0,False,25,kiat-m̂,kiat4m5,kiat4m5,ㄍㄧㄚㆵㆬˊ
 kiat-tshin,結親,True,False,0,False,25,kiat-chhin,kiat4tshin1,kiat4chhin1,ㄍㄧㄚㆵㄑㄧㄣ,,kiattshin,kiatchhin,ㄍㄧㄚㆵㄑㄧㄣ,,ktsh,kchh,ㄍㄑ,,True,False
 kiat-lan,結趼,True,False,0,False,25,kiat-lan,kiat4lan1,kiat4lan1,ㄍㄧㄚㆵㄌㄢ,,kiatlan,kiatlan,ㄍㄧㄚㆵㄌㄢ,,kl,kl,ㄍㄌ,,True,False
 tsua̍t-kau,絕交,True,False,0,False,25,choa̍t-kau,tsuat8kau1,choat8kau1,ㄗㄨㄚㆵ̇ㄍㄠ,,tsuatkau,choatkau,ㄗㄨㄚㆵㄍㄠ,,tsk,chk,ㄗㄍ,,True,False
-tsua̍t-sîr,絕嗣,False,False,323,False,25,choa̍t-sîr,tsuat8sir5,choat8sir5,ㄗㄨㄚㆵ̇ㄙㆨˊ,,tsuatsir,choatsir,ㄗㄨㄚㆵㄙㆨ,,tss,chs,ㄗㄙ,,True,False
-tsua̍t-sû,絕嗣,True,False,0,False,25,choa̍t-sû,tsuat8su5,choat8su5,ㄗㄨㄚㆵ̇ㄙㄨˊ,,tsuatsu,choatsu,ㄗㄨㄚㆵㄙㄨ,,tss,chs,ㄗㄙ,,True,False
+tsua̍t-sū,絕嗣,True,False,0,False,25,choa̍t-sū,tsuat8su7,choat8su7,ㄗㄨㄚㆵ̇ㄙㄨ˫,,tsuatsu,choatsu,ㄗㄨㄚㆵㄙㄨ,,tss,chs,ㄗㄙ,,True,False
 tsua̍t-tuì,絕對,True,False,0,False,25,choa̍t-tùi,tsuat8tui3,choat8tui3,ㄗㄨㄚㆵ̇ㄉㄨㄧ˪,,tsuattui,choattui,ㄗㄨㄚㆵㄉㄨㄧ,,tst,cht,ㄗㄉ,,True,False
 tsua̍t-tsîng,絕情,True,False,0,False,25,choa̍t-chêng,tsuat8tsing5,choat8cheng5,ㄗㄨㄚㆵ̇ㄐㄧㄥˊ,,tsuattsing,choatcheng,ㄗㄨㄚㆵㄐㄧㄥ,,tsts,chch,ㄗㄐ,,True,False
 tsua̍t-bōng,絕望,True,False,0,False,25,choa̍t-bōng,tsuat8bong7,choat8bong7,ㄗㄨㄚㆵ̇ㆠㆲ˫,,tsuatbong,choatbong,ㄗㄨㄚㆵㆠㆲ,,tsb,chb,ㄗㆠ,,True,False
@@ -40783,6 +40782,7 @@ gia̍p-bū-guân,業務員,False,True,0,False,16,gia̍p-bū-goân,giap8bu7guan5,
 gia̍p-bū-uân,業務員,True,False,0,False,16,gia̍p-bū-oân,giap8bu7uan5,giap8bu7oan5,ㆣㄧㄚㆴ̇ㆠㄨ˫ㄨㄢˊ,,giapbuuan,giapbuoan,ㆣㄧㄚㆴㆠㄨㄨㄢ,,gbu,gbo,ㆣㆠㄨ,,True,False
 tshîng-á-tshiū,榕仔樹,True,False,0,False,16,chhêng-á-chhiū,tshing5a2tshiu7,chheng5a2chhiu7,ㄑㄧㄥˊㄚˋㄑㄧㄨ˫,,tshingatshiu,chhengachhiu,ㄑㄧㄥㄚㄑㄧㄨ,,tshatsh,chhachh,ㄑㄚㄑ,,True,False
 tshîng-á-tshiūnn,榕仔樹,False,False,128,False,16,chhêng-á-chhiūⁿ,tshing5a2tshiunn7,chheng5a2chhiunn7,ㄑㄧㄥˊㄚˋㄑㄧㆫ˫,,tshingatshiunn,chhengachhiunn,ㄑㄧㄥㄚㄑㄧㆫ,,tshatsh,chhachh,ㄑㄚㄑ,,True,False
+thuî-kòng-thih,槌摃鐵,True,False,0,False,16,thûi-kòng-thih,thui5kong3thih4,thui5kong3thih4,ㄊㄨㄧˊㄍㆲ˪ㄊㄧㆷ,,thuikongthih,thuikongthih,ㄊㄨㄧㄍㆲㄊㄧㆷ,,thkth,thkth,ㄊㄍㄊ,,True,False
 lo̍k-lo̍k-khe,樂樂溪,True,False,0,False,16,lo̍k-lo̍k-khe,lok8lok8khe1,lok8lok8khe1,ㄌㆦㆻ̇ㄌㆦㆻ̇ㄎㆤ,,loklokkhe,loklokkhe,ㄌㆦㆻㄌㆦㆻㄎㆤ,,llkh,llkh,ㄌㄌㄎ,,True,False
 lo̍k-lo̍k-khere,樂樂溪,False,False,2,False,16,lo̍k-lo̍k-khere,lok8lok8khere1,lok8lok8khere1,ㄌㆦㆻ̇ㄌㆦㆻ̇ㄎㄜㆤ,ㄌㆦㆻ̇ㄌㆦㆻ̇ㄎㄛㆤ,loklokkhere,loklokkhere,ㄌㆦㆻㄌㆦㆻㄎㄜㆤ,ㄌㆦㆻㄌㆦㆻㄎㄛㆤ,llkh,llkh,ㄌㄌㄎ,,True,False
 lo̍k-lo̍k-khue,樂樂溪,False,False,453,False,16,lo̍k-lo̍k-khoe,lok8lok8khue1,lok8lok8khoe1,ㄌㆦㆻ̇ㄌㆦㆻ̇ㄎㄨㆤ,,loklokkhue,loklokkhoe,ㄌㆦㆻㄌㆦㆻㄎㄨㆤ,,llkh,llkh,ㄌㄌㄎ,,True,False
@@ -48749,6 +48749,7 @@ ha̍k-su̍t,學術,True,False,0,False,10,ha̍k-su̍t,hak8sut8,hak8sut8,ㄏㄚㆻ
 an-tsuân,安全,True,False,0,False,10,an-choân,an1tsuan5,an1choan5,ㄢㄗㄨㄢˊ,,antsuan,anchoan,ㄢㄗㄨㄢ,,ats,ach,ㄢㄗ,,True,False
 an-sim,安心,True,False,0,False,10,an-sim,an1sim1,an1sim1,ㄢㄒㄧㆬ,,ansim,ansim,ㄢㄒㄧㆬ,,as,as,ㄢㄒ,,True,False
 an-pâi,安排,True,False,0,False,10,an-pâi,an1pai5,an1pai5,ㄢㄅㄞˊ,,anpai,anpai,ㄢㄅㄞ,,ap,ap,ㄢㄅ,,True,False
+sòng-phàn,宋盼,True,False,0,False,10,sòng-phàn,song3phan3,song3phan3,ㄙㆲ˪ㄆㄢ˪,,songphan,songphan,ㄙㆲㄆㄢ,,sph,sph,ㄙㄆ,,True,False
 uân-tsuân,完全,True,False,0,False,10,oân-choân,uan5tsuan5,oan5choan5,ㄨㄢˊㄗㄨㄢˊ,,uantsuan,oanchoan,ㄨㄢㄗㄨㄢ,,uts,och,ㄨㄗ,,True,False
 uân-sîng,完成,True,False,0,False,10,oân-sêng,uan5sing5,oan5seng5,ㄨㄢˊㄒㄧㄥˊ,,uansing,oanseng,ㄨㄢㄒㄧㄥ,,us,os,ㄨㄒ,,True,False
 tsong-kàu,宗教,True,False,0,False,10,chong-kàu,tsong1kau3,chong1kau3,ㄗㆲㄍㄠ˪,,tsongkau,chongkau,ㄗㆲㄍㄠ,,tsk,chk,ㄗㄍ,,True,False
