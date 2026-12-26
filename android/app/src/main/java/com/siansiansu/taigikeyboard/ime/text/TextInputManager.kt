@@ -22,8 +22,8 @@ import com.siansiansu.taigikeyboard.ime.text.keyboard.KeyboardUiCoordinator
 import com.siansiansu.taigikeyboard.ime.text.keyboard.KeyboardUiState
 import com.siansiansu.taigikeyboard.ime.text.keyboard.SplitKeyboardPolicy
 import com.siansiansu.taigikeyboard.ime.text.keyboard.TextInputKeyHandler
-import com.siansiansu.taigikeyboard.ime.text.keyboard.goodTaigiPage
 import com.siansiansu.taigikeyboard.ime.text.keyboard.performSpaceFlickSwitch
+import com.siansiansu.taigikeyboard.ime.text.keyboard.showsGoodTaigiGrid
 import com.siansiansu.taigikeyboard.ime.text.layout.LayoutManager
 import com.siansiansu.taigikeyboard.ime.text.smartbar.SmartbarManager
 import kotlinx.coroutines.CoroutineScope
@@ -579,7 +579,7 @@ class TextInputManager(
             prefs.inputMode = inputMode
             // The ordinary rows come with the layout reload the mode change starts, as from the toolbar. A push
             // before it would take the grid away and show the old script's rows; those letters need no page turn.
-            if (goodTaigiPage(prefs.goodTaigi, KeyboardMode.CHARACTERS, inputMode, isSplit = false) == null) return
+            if (!showsGoodTaigiGrid(prefs.goodTaigi, KeyboardMode.CHARACTERS, inputMode, isSplit = false)) return
             // The keys learn the mode with this push; without it the page turns to the old script first.
             invalidateAllKeys()
         }

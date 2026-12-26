@@ -216,9 +216,8 @@ private fun KeyboardSurface(
                 .collectAsState()
                 .value
         }
-        val page = goodTaigiPage(grid, layout.mode, appearance.inputMode, isSplit)
-        if (composer != null && page != null) {
-            GoodTaigiGrid(ime, composer, grid, page, appearance, keyDimensions, layout.rows.size, oneHandedMode == OneHandedMode.LEFT)
+        if (composer != null && showsGoodTaigiGrid(grid, layout.mode, appearance.inputMode, isSplit)) {
+            GoodTaigiGrid(ime, composer, grid, appearance, keyDimensions, layout.rows.size, oneHandedMode == OneHandedMode.LEFT)
         } else {
             // A field without a composer never shows the grid, so it has nothing to go back to.
             val rows = remember(layout, grid, isSplit, composer == null) {

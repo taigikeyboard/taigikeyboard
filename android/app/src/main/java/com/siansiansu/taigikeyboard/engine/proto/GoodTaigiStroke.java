@@ -1070,49 +1070,6 @@ public  final class GoodTaigiStroke extends
     ring_.add(value.toStringUtf8());
   }
 
-  public static final int PAGE_FIELD_NUMBER = 21;
-  private int page_;
-  /**
-   * <code>.taigi.engine.GoodTaigiPage page = 21;</code>
-   * @return The enum numeric value on the wire for page.
-   */
-  @java.lang.Override
-  public int getPageValue() {
-    return page_;
-  }
-  /**
-   * <code>.taigi.engine.GoodTaigiPage page = 21;</code>
-   * @return The page.
-   */
-  @java.lang.Override
-  public com.siansiansu.taigikeyboard.engine.proto.GoodTaigiPage getPage() {
-    com.siansiansu.taigikeyboard.engine.proto.GoodTaigiPage result = com.siansiansu.taigikeyboard.engine.proto.GoodTaigiPage.forNumber(page_);
-    return result == null ? com.siansiansu.taigikeyboard.engine.proto.GoodTaigiPage.UNRECOGNIZED : result;
-  }
-  /**
-   * <code>.taigi.engine.GoodTaigiPage page = 21;</code>
-   * @param value The enum numeric value on the wire for page to set.
-   */
-  private void setPageValue(int value) {
-      page_ = value;
-  }
-  /**
-   * <code>.taigi.engine.GoodTaigiPage page = 21;</code>
-   * @param value The page to set.
-   * @throws IllegalArgumentException if UNRECOGNIZED is provided.
-   */
-  private void setPage(com.siansiansu.taigikeyboard.engine.proto.GoodTaigiPage value) {
-    page_ = value.getNumber();
-
-  }
-  /**
-   * <code>.taigi.engine.GoodTaigiPage page = 21;</code>
-   */
-  private void clearPage() {
-
-    page_ = 0;
-  }
-
   public static final int LETTER_CASE_FIELD_NUMBER = 22;
   private int letterCase_;
   /**
@@ -2453,53 +2410,6 @@ public  final class GoodTaigiStroke extends
     }
 
     /**
-     * <code>.taigi.engine.GoodTaigiPage page = 21;</code>
-     * @return The enum numeric value on the wire for page.
-     */
-    @java.lang.Override
-    public int getPageValue() {
-      return instance.getPageValue();
-    }
-    /**
-     * <code>.taigi.engine.GoodTaigiPage page = 21;</code>
-     * @param value The page to set.
-     * @throws IllegalArgumentException if UNRECOGNIZED is provided.
-     * @return This builder for chaining.
-     */
-    public Builder setPageValue(int value) {
-      copyOnWrite();
-      instance.setPageValue(value);
-      return this;
-    }
-    /**
-     * <code>.taigi.engine.GoodTaigiPage page = 21;</code>
-     * @return The page.
-     */
-    @java.lang.Override
-    public com.siansiansu.taigikeyboard.engine.proto.GoodTaigiPage getPage() {
-      return instance.getPage();
-    }
-    /**
-     * <code>.taigi.engine.GoodTaigiPage page = 21;</code>
-     * @param value The enum numeric value on the wire for page to set.
-     * @return This builder for chaining.
-     */
-    public Builder setPage(com.siansiansu.taigikeyboard.engine.proto.GoodTaigiPage value) {
-      copyOnWrite();
-      instance.setPage(value);
-      return this;
-    }
-    /**
-     * <code>.taigi.engine.GoodTaigiPage page = 21;</code>
-     * @return This builder for chaining.
-     */
-    public Builder clearPage() {
-      copyOnWrite();
-      instance.clearPage();
-      return this;
-    }
-
-    /**
      * <pre>
      * The Shift state. It cases the labels and the preview; the host cases the typed tokens.
      * </pre>
@@ -2716,16 +2626,15 @@ public  final class GoodTaigiStroke extends
             "toneRing_",
             "tones_",
             "ring_",
-            "page_",
             "letterCase_",
             "forceLowercaseNasalMarker_",
             "committed_",
           };
           java.lang.String info =
-              "\u0000\u0018\u0000\u0000\u0001\u0018\u0018\u0000\u0005\u0000\u0001\u0208\u0002\u0004" +
+              "\u0000\u0017\u0000\u0000\u0001\u0018\u0017\u0000\u0005\u0000\u0001\u0208\u0002\u0004" +
               "\u0003/\u0004\u0208\u0005\u0208\u0006\u0007\u0007\u0007\b\u0007\t\u0007\n\u021a\u000b" +
               "\u0007\f\u0007\r\u0007\u000e\u0007\u000f\u021a\u0010\u0007\u0011\u0007\u0012\u0007" +
-              "\u0013\u021a\u0014\u021a\u0015\f\u0016\f\u0017\u0007\u0018\u0208";
+              "\u0013\u021a\u0014\u021a\u0016\f\u0017\u0007\u0018\u0208";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

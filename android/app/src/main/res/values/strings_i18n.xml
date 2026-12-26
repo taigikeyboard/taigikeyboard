@@ -184,7 +184,6 @@
     <string name="i18n_layout_gridDigits">數字齒</string>
     <string name="i18n_layout_gridWheel">提示箍仔</string>
     <string name="i18n_layout_gridTrail">顯示指頭仔痕</string>
-    <string name="i18n_layout_gridPages">英文數字齒盤用掰的</string>
     <string name="i18n_layout_gridOpen">1 2 3 5 7 調</string>
     <string name="i18n_layout_gridStopped">4 8 調 (-p -t -k -h)</string>
     <string name="i18n_layout_gridRing">緊箍仔</string>

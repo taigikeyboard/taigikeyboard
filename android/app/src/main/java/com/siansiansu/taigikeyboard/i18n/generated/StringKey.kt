@@ -191,7 +191,6 @@ enum class StringKey(
     LAYOUT_GRID_DIGITS(R.string.i18n_layout_gridDigits),
     LAYOUT_GRID_WHEEL(R.string.i18n_layout_gridWheel),
     LAYOUT_GRID_TRAIL(R.string.i18n_layout_gridTrail),
-    LAYOUT_GRID_PAGES(R.string.i18n_layout_gridPages),
     LAYOUT_GRID_OPEN(R.string.i18n_layout_gridOpen),
     LAYOUT_GRID_STOPPED(R.string.i18n_layout_gridStopped),
     LAYOUT_GRID_RING(R.string.i18n_layout_gridRing),

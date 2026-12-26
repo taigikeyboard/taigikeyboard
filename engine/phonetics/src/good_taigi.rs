@@ -2,11 +2,9 @@
 //! Relative coordinates keep device pixels out of the decoder. Host document text stays out too, but
 //! for the end of it that ↻ repeats (`repeat_committed`).
 mod layers;
-mod pages;
 use crate::case_transform::{apply_nasal_marker_case, raise_case, LetterCase, NASAL_UPPER};
 use protos::engine::{
-    GoodTaigiPage as Page, GoodTaigiResult as Output, GoodTaigiStroke as Stroke,
-    LetterCase as ProtoCase,
+    GoodTaigiResult as Output, GoodTaigiStroke as Stroke, LetterCase as ProtoCase,
 };
 
 /// How long a finger rests on the center of a key before its hold acts, in milliseconds. The vowels
@@ -454,7 +452,6 @@ fn is_function(action: &str) -> bool {
     matches!(
         action,
         "abc"
-            | "taigi"
             | "numbers"
             | "delete"
             | "translate"
@@ -1063,9 +1060,8 @@ fn cased_tail(s: &Stroke, text: String) -> String {
 
 pub(super) fn resolve(s: &Stroke) -> Output {
     let mut out = decode(s);
-    // The other pages print capitals whatever the Shift state, a mark is typed as previewed, and a
-    // literal suffix is committed as it is.
-    if s.page() == Page::Taigi && out.action.is_empty() {
+    // A mark is typed as previewed, and a literal suffix is committed as it is.
+    if out.action.is_empty() {
         let end = out.preview.len()
             - if out.preview.ends_with(&out.literal) {
                 out.literal.len()
@@ -1079,10 +1075,6 @@ pub(super) fn resolve(s: &Stroke) -> Output {
 }
 
 fn decode(s: &Stroke) -> Output {
-    // English and numbers are plain keys: no endpoint of an earlier touch, no syllable tracing.
-    if s.page() != Page::Taigi {
-        return pages::resolve(s);
-    }
     // The endpoint is an opaque value passed back by the host.
     // A prompt outward stroke after a glide can start another syllable.
     let mut contact;
@@ -1301,26 +1293,21 @@ mod tests {
     #[test]
     fn a_function_key_has_no_preview() {
         let tap = |key, y| {
-            let mut s = Stroke {
+            resolve(&Stroke {
                 key,
                 mode: "tl".into(),
                 path: vec![0, y, 60],
                 ..Default::default()
-            };
-            let taigi = resolve(&s);
-            s.set_page(Page::Number);
-            [taigi, resolve(&s)]
+            })
         };
         for key in [0, 4, 5, 9, 10, 14, 15, 19] {
-            for out in tap(key, 0) {
-                assert_eq!(out.preview, "", "key {key} {}", out.action);
-                assert_ne!(out.action, "");
-            }
+            let out = tap(key, 0);
+            assert_eq!(out.preview, "", "key {key} {}", out.action);
+            assert_ne!(out.action, "");
         }
-        for out in tap(19, -60) {
-            assert_eq!((out.action.as_str(), out.preview.as_str()), ("direct", "⤴"));
-        }
-        assert!(tap(1, 0).iter().all(|out| !out.preview.is_empty()));
+        let out = tap(19, -60);
+        assert_eq!((out.action.as_str(), out.preview.as_str()), ("direct", "⤴"));
+        assert!(!tap(1, 0).preview.is_empty());
     }
 
     #[test]

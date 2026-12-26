@@ -182,7 +182,6 @@ enum StringKey: String {
     case layoutGridDigits = "i18n_layout_gridDigits"
     case layoutGridWheel = "i18n_layout_gridWheel"
     case layoutGridTrail = "i18n_layout_gridTrail"
-    case layoutGridPages = "i18n_layout_gridPages"
     case layoutGridOpen = "i18n_layout_gridOpen"
     case layoutGridStopped = "i18n_layout_gridStopped"
     case layoutGridRing = "i18n_layout_gridRing"

@@ -85,7 +85,7 @@ class GoodTaigiLayoutSelectionTest {
         assertEquals("new1", prefs[PreferenceKeys.GOOD_TAIGI_LAYOUT_ID])
         assertEquals("new2", prefs[PreferenceKeys.TPS_GOOD_TAIGI_LAYOUT_ID])
         val switches = GridSettings(checkNotNull(prefs[PreferenceKeys.GOOD_TAIGI]))
-        assertEquals("1111010000", switches.flags)
+        assertEquals("111101000", switches.flags)
         assertEquals("1011", switches.extra)
         assertEquals(emptyMap<GoodTaigiSlotBank, List<String>>(), switches.slots)
     }

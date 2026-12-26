@@ -1,14 +1,14 @@
 # GoodTaigi English and number flick pages
 
-> **Status**: Built (design accepted by the maintainer, 2026-12-23). Key tables and decoding: `engine/phonetics/src/good_taigi/pages.rs`.
+> **Status**: Not implemented; the design is kept for later (maintainer, 2026-12-26). A first version was built and then removed together with its switch: pull requests #1466 (pages), #1487 (azooKey look) and #1553 (switch). Commit `39cbdb7da` on `main` still has it; the file names below are those at that commit.
 
-With a [GoodTaigi](good-taigi.md) card selected, `ABC` and `123` leave the flick grid for the QWERTY English rows and the ordinary symbol rows. With Flick English and numbers on (Settings › GoodTaigi, off by default) both are flick pages of the same grid instead; the rest of this document describes them. The frame is GoodTaigi's; the twelve middle keys follow azooKey (`references/azooKey/AzooKeyCore/Sources/KeyboardViews/Custard/FlickEnglishCustard.swift`, `FlickNumberSymbolsCustard.swift`, checked at `e5c31f1e`).
+With a [GoodTaigi](good-taigi.md) card selected, `ABC` and `123` leave the flick grid for the QWERTY English rows and the ordinary symbol rows. In this design both are flick pages of the same grid instead. The frame is GoodTaigi's; the twelve middle keys follow azooKey (`references/azooKey/AzooKeyCore/Sources/KeyboardViews/Custard/FlickEnglishCustard.swift`, `FlickNumberSymbolsCustard.swift`, checked at `e5c31f1e`).
 
-The tables show the built-in grid. In a custom layout with moved keys the function keys follow its arrangement on these pages too, and unless 文/A sits right above Space the English page has two space keys ([`good-taigi.md`](good-taigi.md) § Custom layouts).
+The tables show the built-in grid. In a custom layout with moved keys ([`good-taigi.md`](good-taigi.md) § Custom layouts) the function keys follow its arrangement on these pages too, while the middle keys stay put, since these pages have characters of their own. The English page takes the arrangement of the layout it was entered from. Unless 文/A sits right above Space, it has two space keys instead of one tall one.
 
 ## Decisions
 
-- One switch turns on both pages, and it is off by default (maintainer, 2026-12-25; until then they were always on). It also decides what the toolbar's `EN` chip opens. While it is off, the bottom-left key of the English rows and of both symbol pages (and of Android's `1 2 / 3 4` page) is `九宮`, back to the grid in the Taigi mode used last (maintainer, 2026-12-26), in place of `123` / `ABC`: those only turned between English and the symbols. The symbols are opened from the grid. The symbol page has no digit row; digits are on the English rows. A split keyboard, and on Android a password field, shows the ordinary letters instead of the grid, so there the keys stay `123` / `ABC`. Storage: iOS `gridPages`, Android the tenth flag of `keyboard__good_taigi`. (azooKey has a separate English layout setting too, `EnglishKeyboardLayout`.)
+- One switch turns on both pages, and it is off by default (maintainer, 2026-12-25; until then they were always on). It also decides what the toolbar's `EN` chip opens. While it is off, the ordinary rows show, with the `九宮` key back to the grid ([`good-taigi.md`](good-taigi.md)). The symbol page has no digit row; digits are on the English rows. Storage in the first version: iOS `gridPages`, Android the tenth flag of `keyboard__good_taigi`; Android now drops that flag on the next save. (azooKey has a separate English layout setting too, `EnglishKeyboardLayout`.)
 - The 漢 / lô key does nothing in English, so on that page it joins the space key below it as one space key two cells high.
 - There is no third flick page for the `#+=` symbols. The toolbar's symbol panel covers them.
 - On Android a field that takes no composition (a password) keeps the ordinary key rows, as on the Taigi page.
@@ -84,12 +84,12 @@ Each cell reads tap, ← left, ↑ up, → right, ↓ down. A dash means no char
    - The bottom row has no room below it, so its downward pentagon and its cross move up to stay on the keyboard.
 5. **English goes through the ordinary English key path**, so capitalization and word suggestions keep working. The key labels are always capitals; the Shift key shows the case.
 
-## Where the code goes
+## Where the code went
 
-- Engine: `GoodTaigiStroke.page` names the page. Key tables and flick decoding for the two pages live in Rust, shared by both platforms, and return before the syllable tracing.
+- Engine: `GoodTaigiStroke.page` names the page. Key tables and flick decoding for the two pages live in Rust (`good_taigi/pages.rs`), shared by both platforms, and return before the syllable tracing. The field number 21 is now reserved in `phonetics.proto`; a new version takes a new one.
 - iOS (`GoodTaigiKeys`) and Android (`goodTaigiPage`): pick the page from the keyboard page and script, switch pages, and draw the joined space key. Theme, font and hints are the existing ones.
 - The pentagon and the cross: `GoodTaigiFlickBubble` (`.swift`, `.kt`), the same geometry on both platforms.
 
 ## Symbols added to the panel
 
-The symbol panel (`SymbolData.swift`, `SymbolData.kt`) lacked 16 characters of the ordinary symbol rows: `※ § † ¶ ‰ ℃ ℉ © ® ™ • ± ≠ ≈ ∞ √`. A GoodTaigi user could no longer type them without changing layout, so the same pull request added them to the panel on both platforms (maintainer, 2026-12-23). The panel is shared, so every other layout gets them too.
+The symbol panel (`SymbolData.swift`, `SymbolData.kt`) lacked 16 characters of the ordinary symbol rows: `※ § † ¶ ‰ ℃ ℉ © ® ™ • ± ≠ ≈ ∞ √`. A GoodTaigi user could no longer type them without changing layout, so #1466 added them to the panel on both platforms (maintainer, 2026-12-23). They stayed when the pages were removed. The panel is shared, so every other layout gets them too.

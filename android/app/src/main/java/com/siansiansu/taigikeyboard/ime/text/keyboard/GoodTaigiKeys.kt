@@ -26,23 +26,17 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.core.graphics.ColorUtils
 import com.siansiansu.taigikeyboard.R
 import com.siansiansu.taigikeyboard.engine.RustEngineBridge
 import com.siansiansu.taigikeyboard.engine.goodTaigi
-import com.siansiansu.taigikeyboard.engine.proto.GoodTaigiPage
 import com.siansiansu.taigikeyboard.engine.proto.GoodTaigiStroke
 import com.siansiansu.taigikeyboard.ime.text.key.KeyCode
 import com.siansiansu.taigikeyboard.ime.text.key.KeyData
 import com.siansiansu.taigikeyboard.ime.text.key.KeyType
 import com.siansiansu.taigikeyboard.ime.text.layout.GoodTaigiArrangement
 import com.siansiansu.taigikeyboard.ime.theme.getColorFromAttr
-import com.siansiansu.taigikeyboard.ime.theme.pressedKeyFillArgb
 
 internal const val GOOD_TAIGI_COLUMNS = 5
-
-/** Darkens a held key whose see-through theme fill has no pressed fill: black at 35 %. */
-private const val PRESSED_DIM = 0x59000000
 
 private const val ROWS = 4
 internal const val GOOD_TAIGI_KEYS = GOOD_TAIGI_COLUMNS * ROWS
@@ -53,7 +47,6 @@ internal const val DELETE_KEY = 4
 private const val NUMBERS_KEY = 5
 internal const val SCRIPT_KEY = 9
 internal const val SHIFT_KEY = 10
-internal const val SPACE_KEY = 14
 internal const val EMOJI_KEY = 15
 internal const val TONE_KEY = 16
 internal const val SHORTCUT_KEY = 17
@@ -85,7 +78,6 @@ internal fun hasLanding(
  * Draws the grid's keys with the labels the engine gives for [request].
  *
  * @param gridHeight the height in px of all four rows ([goodTaigiGridHeight]).
- * @param pressedKey the key held on an English or number page, which takes the pressed fill.
  */
 @Composable
 internal fun GoodTaigiKeys(
@@ -95,7 +87,6 @@ internal fun GoodTaigiKeys(
     dimensions: KeyDimensions,
     gridHeight: Int,
     isPreview: Boolean = false,
-    pressedKey: Int? = null,
 ) {
     val labels = remember(request) { RustEngineBridge.goodTaigi(request)?.labelsList.orEmpty() }
     val context = LocalContext.current
@@ -119,26 +110,19 @@ internal fun GoodTaigiKeys(
             .background(if (appearance.colorSettings.background != null) Color.Transparent else background),
     ) {
         if (labels.size != GOOD_TAIGI_KEYS * GoodTaigiKeyLabels.SLOTS) return@Box
-        val joinsSpace = request.page == GoodTaigiPage.GOOD_TAIGI_PAGE_ENGLISH && settings.arrangement.joinsEnglishSpace
         for (i in 0 until GOOD_TAIGI_KEYS) {
-            val key = settings.arrangement.keyAt(i, request.left, request.page) ?: continue
-            val isJoinedSpace = joinsSpace && key == SPACE_KEY
-            // The upper place of a joined space key is covered by the lower one.
-            if (isJoinedSpace && GoodTaigiArrangement.row(i) != GoodTaigiArrangement.row(settings.arrangement.placeOf(SPACE_KEY))) continue
+            val key = settings.arrangement.keyAt(i, request.left) ?: continue
             // 文/A keeps its place in the grid but shows nothing where it could flip nothing.
-            val isBlank = key == SCRIPT_KEY && (!appearance.isScriptToggleAvailable || request.mode == "english")
+            val isBlank = key == SCRIPT_KEY && !appearance.isScriptToggleAvailable
             val all = if (isBlank) List(GoodTaigiKeyLabels.SLOTS) { "" } else labels.subList(key * GoodTaigiKeyLabels.SLOTS, (key + 1) * GoodTaigiKeyLabels.SLOTS)
             val left = with(density) { (i % GOOD_TAIGI_COLUMNS * pitchX + dimensions.keyMarginH).toDp() }
-            val row = if (isJoinedSpace) i / GOOD_TAIGI_COLUMNS - 1 else i / GOOD_TAIGI_COLUMNS
-            val top = with(density) { (row * pitchY + dimensions.keyMarginV).toDp() }
+            val top = with(density) { (i / GOOD_TAIGI_COLUMNS * pitchY + dimensions.keyMarginV).toDp() }
             GoodTaigiKey(
                 key = key,
                 labels = if (settings.showsHints) all else listOf(all[0]) + List(GoodTaigiKeyLabels.SLOTS - 1) { "" },
-                size = if (isJoinedSpace) keySize.copy(height = keySize.height + with(density) { pitchY.toDp().value }) else keySize,
+                size = keySize,
                 isBlank = isBlank,
-                isPressed = key == pressedKey,
-                isSwitchedOn = request.page == GoodTaigiPage.GOOD_TAIGI_PAGE_TAIGI &&
-                    (key == LETTERS_KEY && settings.hasLetters || key == NUMBERS_KEY && settings.hasDigits),
+                isSwitchedOn = key == LETTERS_KEY && settings.hasLetters || key == NUMBERS_KEY && settings.hasDigits,
                 appearance = appearance,
                 palette = palette,
                 isPreview = isPreview,
@@ -154,7 +138,6 @@ private fun GoodTaigiKey(
     labels: List<String>,
     size: Size,
     isBlank: Boolean,
-    isPressed: Boolean,
     isSwitchedOn: Boolean,
     appearance: KeyboardAppearance,
     palette: ThemePalette,
@@ -165,17 +148,15 @@ private fun GoodTaigiKey(
     val data = remember(key, isBlank) { if (isBlank) KeyData(0) else keyData(key) }
     val isFunction = isFunctionKey(data)
     val customFill = if (isFunction || key == RETURN_KEY) colors.specialKeyFillColor else colors.normalKeyFillColor
-    val themedFill =
+    val fill =
         resolveBackgroundColor(
             themeColors = palette,
             data = data,
             isFunctionKey = isFunction,
-            pressed = isPressed,
+            pressed = false,
             isFullWidthPunctuation = appearance.isFullWidthPunctuation,
             customFill = customFill,
         )
-    val isDimmed = isPressed && customFill != null && pressedKeyFillArgb(customFill) == null
-    val fill = if (isDimmed) ColorUtils.compositeColors(PRESSED_DIM, themedFill) else themedFill
     val tapVisual =
         when (key) {
             SCRIPT_KEY -> KeyVisual.Icon(R.drawable.ic_translate, palette.keyFg)

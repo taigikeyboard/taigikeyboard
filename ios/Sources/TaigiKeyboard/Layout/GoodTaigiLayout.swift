@@ -16,7 +16,6 @@ enum GoodTaigiKeys {
     static let script = 9
     static let tone = 16
     static let shortcut = 17
-    static let space = 14
     static let emoji = 15
     static let columns = 5
     static let count = 20
@@ -51,15 +50,10 @@ enum GoodTaigiKeys {
         row(i) * columns + columns - 1 - i % columns
     }
 
-    /// The flick page for a keyboard page and script, nil for one that keeps its own keys: emoji,
-    /// and English and numbers unless `flickPages` is on.
-    static func page(for type: Keyboard.KeyboardType, mode: InputMode, flickPages: Bool) -> Taigi_Engine_GoodTaigiPage? {
-        switch type {
-        case .alphabetic where mode != .english: .taigi
-        case .alphabetic where flickPages: .english
-        case .numeric where flickPages: .number
-        default: nil
-        }
+    /// Whether the grid takes the place of the key rows on a keyboard page and script: English, numbers and
+    /// emoji keep their own keys.
+    static func showsGrid(for type: Keyboard.KeyboardType, mode: InputMode) -> Bool {
+        type == .alphabetic && mode != .english
     }
 }
 
@@ -149,17 +143,12 @@ struct GoodTaigiKey: View {
     let fill: Color
     let cornerRadius: CGFloat
     let borderWidth: CGFloat
-    /// Darkens the fill of a held key.
-    var isDimmed = false
 
     var body: some View {
         let labels = GoodTaigiKeyLabels.stackingSides(labels)
         let shape = RoundedRectangle(cornerRadius: cornerRadius)
         ZStack {
             shape.fill(fill)
-            if isDimmed {
-                shape.fill(.black.opacity(0.35))
-            }
             if borderWidth > 0 {
                 shape.strokeBorder(textColor, lineWidth: borderWidth)
             }

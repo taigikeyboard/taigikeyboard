@@ -42,8 +42,8 @@ internal object GoodTaigiLayoutSelection {
             }
 
         /**
-         * What the grid is drawn and typed with ([GridSettings]): the switches and the active layout. The
-         * English page keeps the layout it was entered from, so its function keys do not move.
+         * What the grid is drawn and typed with ([GridSettings]): the switches and the active layout. English
+         * keeps the layout it was entered from, so the grid comes back as it was.
          */
         fun gridConfig(): String {
             val layout = (if (inputMode == "english") copy(inputMode = lastTaigiInputMode) else this).active()
