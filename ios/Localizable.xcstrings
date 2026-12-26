@@ -3206,7 +3206,7 @@
       }
     },
     "i18n_layout_commonLayoutsSection": {
-      "comment": "Section header on the Layout tab for layouts whose keys are the same in Tâi-lô and Pe̍h-ōe-jī; also the matching use option in the custom-layout editor. TL/POJ DRAFT — pending USER proofread.",
+      "comment": "Section header on the Layout tab above the user's custom layouts for Tâi-lô and Pe̍h-ōe-jī; also the matching use option when a custom layout is created or saved. TL/POJ DRAFT — pending USER proofread.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -3728,7 +3728,7 @@
       }
     },
     "i18n_layout_pojLayoutsSection": {
-      "comment": "Section header on the Layout tab for layouts used only in Pe̍h-ōe-jī; also the matching use option in the custom-layout editor. TL/POJ DRAFT — pending USER proofread.",
+      "comment": "Section header on the Layout tab above the user's custom layouts for Pe̍h-ōe-jī; also the matching use option when a custom layout is created or saved. TL/POJ DRAFT — pending USER proofread.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -3818,7 +3818,7 @@
       }
     },
     "i18n_layout_tlLayoutsSection": {
-      "comment": "Section header on the Layout tab for layouts used only in Tâi-lô; also the matching use option in the custom-layout editor. TL/POJ DRAFT — pending USER proofread.",
+      "comment": "Section header on the Layout tab above the user's custom layouts for Tâi-lô; also the matching use option when a custom layout is created or saved. TL/POJ DRAFT — pending USER proofread.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -3854,7 +3854,7 @@
       }
     },
     "i18n_layout_tpsLayoutsSection": {
-      "comment": "Section header on the Layout tab for the Phonetic Symbols layouts; also the matching use option in the custom-layout editor. TL/POJ DRAFT — pending USER proofread.",
+      "comment": "Section header on the Layout tab above the user's custom layouts for Phonetic Symbols; also the matching use option when a custom layout is created or saved. TL/POJ DRAFT — pending USER proofread.",
       "extractionState": "manual",
       "localizations": {
         "en": {

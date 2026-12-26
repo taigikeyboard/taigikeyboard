@@ -4,11 +4,11 @@ import SwiftUI
 ///
 /// A gallery of horizontal shelves (`GalleryShelf`, shared with the Theme tab), in two parts.
 ///
-/// Custom Layouts manages the user's layouts, GoodTaigi ones last: a create card whose menu picks a
-/// regular or a GoodTaigi layout (a sheet then names it and picks where it shows, and opens
-/// `LayoutEditorView` or `GoodTaigiEditorView`), then a card per layout, which opens its editor. A card's
-/// menu shares its link (`CustomLayoutLink`); a link pasted into the create sheet adds the layout it
-/// carries. Nothing here changes the layout in use.
+/// Custom Layouts manages the user's layouts: a create card whose menu picks a regular or a GoodTaigi
+/// layout (a sheet then names it and picks where it shows, and opens `LayoutEditorView` or
+/// `GoodTaigiEditorView`), then a shelf per use that has any (`LayoutUse`), GoodTaigi layouts last. A
+/// card opens its layout's editor; its menu shares the link (`CustomLayoutLink`), and a link pasted into
+/// the create sheet adds the layout it carries. Nothing here changes the layout in use.
 ///
 /// Then one shelf per script — Tâi-lô, Pe̍h-ōe-jī, Phonetic Symbols — chooses that script's layout: the
 /// custom layouts that show in it, every built-in one, the GoodTaigi card last. Each script has its own
@@ -80,11 +80,15 @@ struct LayoutTab: View {
                                 .disabled(!canAddGoodTaigiLayout)
                             }
                         }
-                        ForEach(customLayouts) { layout in
-                            customLayoutCard(layout)
-                        }
-                        ForEach(goodTaigiLayouts) { layout in
-                            goodTaigiLayoutCard(layout)
+                    }
+                    ForEach(LayoutUse.allCases.filter(hasCustomLayout), id: \.self) { use in
+                        GalleryShelf(title: lang.string(use.nameKey)) {
+                            ForEach(customLayouts.filter { $0.use == use }) { layout in
+                                customLayoutCard(layout)
+                            }
+                            ForEach(goodTaigiLayouts.filter { $0.use == use }) { layout in
+                                goodTaigiLayoutCard(layout)
+                            }
                         }
                     }
 
@@ -155,6 +159,10 @@ struct LayoutTab: View {
             .onChange(of: layoutRevision) { _, _ in reloadCustomLayouts() }
             .onChange(of: selectionValues) { _, _ in reloadShownLayouts() }
         }
+    }
+
+    private func hasCustomLayout(for use: LayoutUse) -> Bool {
+        customLayouts.contains { $0.use == use } || goodTaigiLayouts.contains { $0.use == use }
     }
 
     /// A card on a script's shelf: checked while it is that script's layout, and makes it so.

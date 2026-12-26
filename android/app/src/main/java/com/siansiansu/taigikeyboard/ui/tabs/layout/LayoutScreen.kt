@@ -63,9 +63,9 @@ import com.siansiansu.taigikeyboard.ui.theme.AppStyle
 //
 // Custom Layouts manages the user's layouts: a create card whose menu picks a regular keyboard or a GoodTaigi one and
 // whose dialog names the layout and picks where it shows, then opens LayoutEditorActivity / GoodTaigiEditorActivity
-// (a link pasted into the dialog adds the layout it carries instead, whichever kind the dialog is for); then a card
-// per layout, which opens its editor, with an edit / share / duplicate / delete menu. Nothing here changes the layout
-// in use.
+// (a link pasted into the dialog adds the layout it carries instead, whichever kind the dialog is for); then a shelf
+// per use that has any layout (LayoutUse), GoodTaigi ones last, whose cards open the editor and have an edit / share /
+// duplicate / delete menu. Nothing here changes the layout in use.
 //
 // Then one shelf per script — Tâi-lô, Pe̍h-ōe-jī, Phonetic Symbols — chooses that script's layout: the custom layouts
 // that show in it, every built-in one, the GoodTaigi card last. Each script has its own layout, so each shelf checks
@@ -175,72 +175,80 @@ fun LayoutScreen(
                         },
                     )
                 }
-                customLayouts.forEach { layout ->
-                    GalleryCard(
-                        title = layout.name,
-                        isSelected = false,
-                        onClick = { context.startActivity(LayoutEditorActivity.editIntent(context, layout.id)) },
-                        preview = { CustomLayoutPreview(layout, tables) },
-                        accessory = {
-                            GalleryCardMenu(
-                                contentDescription = layout.name,
-                                actions =
-                                    buildList {
-                                        add(
-                                            GalleryCardAction(L10n.commonEdit) {
-                                                context.startActivity(LayoutEditorActivity.editIntent(context, layout.id))
-                                            },
-                                        )
-                                        // Text only, like the menu's other items (ui-style-guide § External links exception).
-                                        add(
-                                            GalleryCardAction(L10n.layoutShare) {
-                                                shareLayoutLink(context, CustomLayoutLink.text(layout))
-                                            },
-                                        )
-                                        // A new layout, so hidden at the cap like the create card (mirrors iOS).
-                                        if (canCreateLayout) {
-                                            add(GalleryCardAction(L10n.commonDuplicate) { prefs.duplicateCustomLayout(layout, stringResolver.commonDuplicateName(layout.name)) })
-                                        }
-                                        add(GalleryCardAction(L10n.commonDelete, isDestructive = true) { prefs.deleteCustomLayout(layout.id) })
-                                    },
-                            )
-                        },
-                    )
-                }
-                goodTaigiLayouts.forEach { layout ->
-                    GalleryCard(
-                        title = layout.name,
-                        isSelected = false,
-                        onClick = { context.startActivity(GoodTaigiEditorActivity.editIntent(context, layout.id)) },
-                        preview = {
-                            GalleryScreenshot(
-                                previewRes = KeyboardLayoutOptions.goodTaigiPreviews.getValue(layout.use.cardMode(inputMode)),
+            }
+            LayoutUse.entries.forEach { use ->
+                val regular = customLayouts.filter { it.use == use }
+                val goodTaigi = goodTaigiLayouts.filter { it.use == use }
+                if (regular.isNotEmpty() || goodTaigi.isNotEmpty()) {
+                    GalleryShelf(stringRes(use.labelKey)) {
+                        regular.forEach { layout ->
+                            GalleryCard(
                                 title = layout.name,
-                            )
-                        },
-                        accessory = {
-                            GalleryCardMenu(
-                                contentDescription = layout.name,
-                                actions =
-                                    buildList {
-                                        add(
-                                            GalleryCardAction(L10n.commonEdit) {
-                                                context.startActivity(GoodTaigiEditorActivity.editIntent(context, layout.id))
+                                isSelected = false,
+                                onClick = { context.startActivity(LayoutEditorActivity.editIntent(context, layout.id)) },
+                                preview = { CustomLayoutPreview(layout, tables) },
+                                accessory = {
+                                    GalleryCardMenu(
+                                        contentDescription = layout.name,
+                                        actions =
+                                            buildList {
+                                                add(
+                                                    GalleryCardAction(L10n.commonEdit) {
+                                                        context.startActivity(LayoutEditorActivity.editIntent(context, layout.id))
+                                                    },
+                                                )
+                                                // Text only, like the menu's other items (ui-style-guide § External links exception).
+                                                add(
+                                                    GalleryCardAction(L10n.layoutShare) {
+                                                        shareLayoutLink(context, CustomLayoutLink.text(layout))
+                                                    },
+                                                )
+                                                // A new layout, so hidden at the cap like the create card (mirrors iOS).
+                                                if (canCreateLayout) {
+                                                    add(GalleryCardAction(L10n.commonDuplicate) { prefs.duplicateCustomLayout(layout, stringResolver.commonDuplicateName(layout.name)) })
+                                                }
+                                                add(GalleryCardAction(L10n.commonDelete, isDestructive = true) { prefs.deleteCustomLayout(layout.id) })
                                             },
-                                        )
-                                        add(
-                                            GalleryCardAction(L10n.layoutShare) {
-                                                shareLayoutLink(context, CustomLayoutLink.text(layout))
-                                            },
-                                        )
-                                        if (canCreateGoodTaigiLayout) {
-                                            add(GalleryCardAction(L10n.commonDuplicate) { prefs.duplicateGoodTaigiLayout(layout, stringResolver.commonDuplicateName(layout.name)) })
-                                        }
-                                        add(GalleryCardAction(L10n.commonDelete, isDestructive = true) { prefs.deleteGoodTaigiLayout(layout.id) })
-                                    },
+                                    )
+                                },
                             )
-                        },
-                    )
+                        }
+                        goodTaigi.forEach { layout ->
+                            GalleryCard(
+                                title = layout.name,
+                                isSelected = false,
+                                onClick = { context.startActivity(GoodTaigiEditorActivity.editIntent(context, layout.id)) },
+                                preview = {
+                                    GalleryScreenshot(
+                                        previewRes = KeyboardLayoutOptions.goodTaigiPreviews.getValue(layout.use.cardMode(inputMode)),
+                                        title = layout.name,
+                                    )
+                                },
+                                accessory = {
+                                    GalleryCardMenu(
+                                        contentDescription = layout.name,
+                                        actions =
+                                            buildList {
+                                                add(
+                                                    GalleryCardAction(L10n.commonEdit) {
+                                                        context.startActivity(GoodTaigiEditorActivity.editIntent(context, layout.id))
+                                                    },
+                                                )
+                                                add(
+                                                    GalleryCardAction(L10n.layoutShare) {
+                                                        shareLayoutLink(context, CustomLayoutLink.text(layout))
+                                                    },
+                                                )
+                                                if (canCreateGoodTaigiLayout) {
+                                                    add(GalleryCardAction(L10n.commonDuplicate) { prefs.duplicateGoodTaigiLayout(layout, stringResolver.commonDuplicateName(layout.name)) })
+                                                }
+                                                add(GalleryCardAction(L10n.commonDelete, isDestructive = true) { prefs.deleteGoodTaigiLayout(layout.id) })
+                                            },
+                                    )
+                                },
+                            )
+                        }
+                    }
                 }
             }
 

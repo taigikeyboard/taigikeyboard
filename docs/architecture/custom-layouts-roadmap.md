@@ -64,7 +64,7 @@ Same record and JSON; per-platform tables. Android keeps its layout JSON: `Layou
 
 ## Selection contract
 
-Tâi-lô, Pe̍h-ōe-jī and TPS each have their own layout; picking one for a script never changes another's (maintainer, 2026-12-24). The Layout tab has two parts (maintainer, 2026-12-26). The Custom Layouts shelf manages the user's layouts: a card opens its editor, and nothing there changes the layout in use. Then one shelf per script chooses that script's layout, custom layouts that show in it included, so a universal one is on both romanization shelves and is chosen in each; one card is checked per shelf (`shownLayout(in:)`, Android `LayoutPicks.shownLayout`). The keyboard's panel checks only what shows now.
+Tâi-lô, Pe̍h-ōe-jī and TPS each have their own layout; picking one for a script never changes another's (maintainer, 2026-12-24). The Layout tab has two parts (maintainer, 2026-12-26). Custom Layouts manages the user's layouts, on one shelf per use that has any (Universal, Tâi-lô, Pe̍h-ōe-jī, Phonetic Symbols): a card opens its editor, and nothing there changes the layout in use. Then one shelf per script chooses that script's layout, custom layouts that show in it included, so a universal one is on both romanization shelves and is chosen in each; one card is checked per shelf (`shownLayout(in:)`, Android `LayoutPicks.shownLayout`). The keyboard's panel checks only what shows now.
 
 The live selection = `keyboardLayoutType = base` + `selectedCustomLayoutId` (App Group defaults). One `SharedSettings` operation applies a custom layout; built-in selection clears it. Whether a script shows the GoodTaigi grid instead: [`good-taigi.md`](good-taigi.md) § Custom layouts.
 
