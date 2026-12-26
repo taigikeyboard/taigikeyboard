@@ -60,6 +60,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
@@ -131,6 +132,9 @@ private val PHOTO_THUMBNAIL_SIZE = 44.dp
 // Mirrors iOS ThemeEditorView.previewToggle `.easeInOut(duration: 0.2)`.
 private const val PREVIEW_TOGGLE_ANIMATION_MS = 200
 
+// Material 3's compact-height breakpoint: a phone in landscape is below it.
+private const val COMPACT_HEIGHT_DP = 480
+
 // The system's 48dp keyboard navigation bar at the share computeBottomInsetPadding keeps of an inset.
 private val IME_NAVIGATION_BAR_INSET = 48.dp * 0.9f
 
@@ -177,7 +181,11 @@ fun ThemeEditorScreen(
     var colorPickerTarget by remember { mutableStateOf<ColorPickerTarget?>(null) }
     // The pinned preview folds away so the settings get the whole screen to scroll in
     // (USER 2026-09-28). Mirrors iOS ThemeEditorView.isPreviewCollapsed.
-    var isPreviewCollapsed by rememberSaveable { mutableStateOf(false) }
+    val tallPreviewCollapsed = rememberSaveable { mutableStateOf(false) }
+    // The same for a phone in landscape, where the preview would leave the settings no room: starts folded.
+    val shortPreviewCollapsed = rememberSaveable { mutableStateOf(true) }
+    val isShortScreen = LocalConfiguration.current.screenHeightDp < COMPACT_HEIGHT_DP
+    var isPreviewCollapsed by if (isShortScreen) shortPreviewCollapsed else tallPreviewCollapsed
     // Which keyboard the preview shows; starts on the one in use and changes only the preview.
     var previewsGoodTaigi by rememberSaveable { mutableStateOf(prefs.goodTaigi.startsWith("1")) }
 

@@ -30,7 +30,10 @@ struct ThemeEditorView: View {
     @State private var pickedPhoto: PhotosPickerItem?
     /// The pinned preview folds away so the settings get the whole screen to scroll in
     /// (USER 2026-09-28: the short list above the preview was hard to scroll).
-    @State private var isPreviewCollapsed = false
+    @State private var isTallPreviewCollapsed = false
+    /// The same for a phone in landscape, where the preview would leave the settings no room: starts folded.
+    @State private var isShortPreviewCollapsed = true
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
     /// Which keyboard the preview shows; starts on the one in use and changes only the preview.
     @State private var previewsGoodTaigi = SharedSettings.sharedUserDefaults.bool(forKey: "goodTaigi")
 
@@ -237,10 +240,20 @@ struct ThemeEditorView: View {
         )
     }
 
+    private var isPreviewCollapsed: Bool {
+        verticalSizeClass == .compact ? isShortPreviewCollapsed : isTallPreviewCollapsed
+    }
+
     /// Folds the preview away (or back), freeing the screen for the settings list.
     private var previewToggle: some View {
         Button {
-            withAnimation(.easeInOut(duration: 0.2)) { isPreviewCollapsed.toggle() }
+            withAnimation(.easeInOut(duration: 0.2)) {
+                if verticalSizeClass == .compact {
+                    isShortPreviewCollapsed.toggle()
+                } else {
+                    isTallPreviewCollapsed.toggle()
+                }
+            }
         } label: {
             Image(latinSystemName: isPreviewCollapsed ? "chevron.up" : "chevron.down")
         }

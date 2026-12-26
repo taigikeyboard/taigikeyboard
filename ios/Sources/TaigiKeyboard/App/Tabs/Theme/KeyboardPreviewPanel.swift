@@ -19,6 +19,8 @@ struct KeyboardPreviewPanel: View {
     let showsGoodTaigi: Bool?
 
     @State private var previewState: KeyboardState
+    /// The screen the layout was last solved for; `body` reads it to solve the layout again after a rotation.
+    @State private var screenSize = UIScreen.main.bounds.size
     // No next-word envelope: a preview commit teaches next word nothing.
     @State private var composingManager = ComposingManager()
 
@@ -40,6 +42,7 @@ struct KeyboardPreviewPanel: View {
     }
 
     var body: some View {
+        let _ = screenSize
         let services = KeyboardServices(state: previewState)
         let layout = CustomLayoutService()
             .keyboardLayout(for: previewState.keyboardContext, appearance: appearance)
@@ -68,6 +71,22 @@ struct KeyboardPreviewPanel: View {
         .onChange(of: colorScheme) { _, newValue in
             previewState.keyboardContext.colorScheme = newValue
         }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { _ in
+            // The row heights and key widths follow the screen's orientation. A rotation changes this
+            // width before `UIScreen` reports the turned bounds, so they are read once it is through.
+            DispatchQueue.main.async {
+                let size = UIScreen.main.bounds.size
+                guard size != screenSize else { return }
+                Self.setScreen(size, in: previewState.keyboardContext)
+                screenSize = size
+            }
+        }
+    }
+
+    /// KeyboardKit picks the row height by the context's orientation, a value of its own beside the screen size.
+    private static func setScreen(_ size: CGSize, in context: KeyboardContext) {
+        context.screenSize = size
+        context.interfaceOrientation = size.width > size.height ? .landscapeLeft : .portrait
     }
 
     private static func configure(_ state: KeyboardState, colorScheme: ColorScheme) {
@@ -78,7 +97,7 @@ struct KeyboardPreviewPanel: View {
         if ctx.isLiquidGlassAvailable {
             ctx.isLiquidGlassEnabled = true
         }
-        ctx.screenSize = UIScreen.main.bounds.size
+        setScreen(UIScreen.main.bounds.size, in: ctx)
         ctx.colorScheme = colorScheme
         state.autocompleteContext.suggestionsFromService = [
             .init(text: "mī-tê", title: "mī-tê", subtitle: "麵茶"),
