@@ -450,4 +450,24 @@ class ComposingDelegateSwallowTest {
         assertEquals("hó--ah", hostIc.documentText)
         assertEquals(0, defaultManager.composingCaretUtf16)
     }
+
+    @Test
+    fun defaultDelegate_swallowsPrecedingOwnNbsp_onBothImmediateAndDeferredComposeHosts() {
+        for (mode in BatchMode.entries) {
+            val fake =
+                FakeEditableIc(
+                    initialText = "guá\u00A0--ah",
+                    initialCompStart = 4,
+                    initialCompEnd = 8,
+                    batchMode = mode,
+                )
+            DefaultComposingDelegate.commitSwallowingPrecedingSpace(
+                text = "--ah",
+                composingDisplay = "--ah",
+                ic = fake.ic,
+            )
+            assertEquals("mode=$mode", "guá--ah", fake.documentText)
+            assertFalse("mode=$mode", fake.hasComposingRegion)
+        }
+    }
 }

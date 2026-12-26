@@ -112,6 +112,8 @@ class TaigiKeyboard : LifecycleInputMethodService() {
      */
     private var plainSpaceUptimeMs: Long? = null
     private var plainSpaceUptimeAtEventStart: Long? = null
+    private var plainSpaceWasOwnNbsp: Boolean = false
+    private var plainSpaceWasOwnNbspAtEventStart: Boolean = false
 
     private var appliedInputMode: String? = null
 
@@ -120,6 +122,8 @@ class TaigiKeyboard : LifecycleInputMethodService() {
         autoSpaceTracker.beginInputEvent()
         plainSpaceUptimeAtEventStart = plainSpaceUptimeMs
         plainSpaceUptimeMs = null
+        plainSpaceWasOwnNbspAtEventStart = plainSpaceWasOwnNbsp
+        plainSpaceWasOwnNbsp = false
     }
 
     /**
@@ -127,9 +131,13 @@ class TaigiKeyboard : LifecycleInputMethodService() {
      * or swallowing the first idle Space against an armed auto-space, so a
      * rapid second Space stays eligible for double-space-to-period.
      */
-    internal fun notePlainSpace() {
+    internal fun notePlainSpace(wasOwnNbsp: Boolean = false) {
         plainSpaceUptimeMs = SystemClock.uptimeMillis()
+        plainSpaceWasOwnNbsp = wasOwnNbsp
     }
+
+    internal val wasPlainSpaceOwnNbsp: Boolean
+        get() = plainSpaceWasOwnNbspAtEventStart
 
     /**
      * Milliseconds since the plain space press the event before this one wrote,
@@ -143,12 +151,16 @@ class TaigiKeyboard : LifecycleInputMethodService() {
     internal fun applyEngineArm(
         nextArm: AutoSpaceArmKind,
         armedCaretOffset: Int? = null,
+        sentinelIndex: Int? = null,
     ) {
-        autoSpaceTracker.applyEngineArm(nextArm, armedCaretOffset)
+        autoSpaceTracker.applyEngineArm(nextArm, armedCaretOffset, sentinelIndex)
     }
 
-    internal fun armEnglishAutoSpace(armedCaretOffset: Int? = null) {
-        autoSpaceTracker.armEnglishAutoSpace(armedCaretOffset)
+    internal fun armEnglishAutoSpace(
+        armedCaretOffset: Int? = null,
+        sentinelIndex: Int? = null,
+    ) {
+        autoSpaceTracker.armEnglishAutoSpace(armedCaretOffset, sentinelIndex)
     }
 
     /**
@@ -168,8 +180,11 @@ class TaigiKeyboard : LifecycleInputMethodService() {
     internal val isCandidateSpacingOn: Boolean
         get() = spacesCandidateCommits(prefs.isAutoSpaceEnabled, prefs.isOutputBothScripts)
 
-    internal fun promoteAutoSpaceArmToComposition(caretMatchesArm: Boolean = true) {
-        autoSpaceTracker.promoteToComposition(caretMatchesArm)
+    internal fun promoteAutoSpaceArmToComposition(
+        caretMatchesArm: Boolean = true,
+        caretVerified: Boolean = false,
+    ) {
+        autoSpaceTracker.promoteToComposition(caretMatchesArm, caretVerified)
     }
 
     /** Mirrors iOS `ActionHandler.performInputEvent`'s `defer` disarm check. */
@@ -204,6 +219,7 @@ class TaigiKeyboard : LifecycleInputMethodService() {
     internal fun clearSpaceMarks() {
         autoSpaceTracker.clearAll()
         plainSpaceUptimeMs = null
+        plainSpaceWasOwnNbsp = false
     }
 
     lateinit var textInputManager: TextInputManager

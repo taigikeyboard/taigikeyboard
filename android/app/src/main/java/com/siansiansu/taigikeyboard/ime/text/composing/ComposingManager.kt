@@ -83,6 +83,7 @@ class ComposingManager(
     // the same call and answers `NextWordDecided`. `null` (tests), the engine drops the handshake.
     private val nextWordContext: () -> NextWordContext? = { null },
     private val isCompositionCaretArmed: () -> Boolean = { false },
+    private val isCompositionCaretVerified: () -> Boolean = { false },
     private val onCompositionEnded: () -> Unit = {},
     private val logger: LoggerBackend = NullLoggerBackend,
 ) {
@@ -328,7 +329,15 @@ class ComposingManager(
     fun commitComposition(ic: InputConnection): ContinuousCommitOutcome {
         logger.tdebug(TAG) { "[COMPOSE] fn=commitComposition" }
         if (!_isComposing.value) return ContinuousCommitOutcome.Ignored
-        val hostCursor = probeHostCursorContext(ic, _displayText.value, isCompositionCaretArmed(), composingCaretUtf16)
+        val caretArmed = isCompositionCaretArmed()
+        val hostCursor =
+            probeHostCursorContext(
+                ic,
+                _displayText.value,
+                caretArmed,
+                composingCaretUtf16,
+                promoteOwnNbsp = isCompositionCaretVerified(),
+            )
         val result = RustEngineBridge.composingCommitRaw(
             settingsProvider.current,
             currentGeneration,
@@ -355,7 +364,14 @@ class ComposingManager(
         val resolvedHostCursor =
             hostCursor
                 ?: if (_isComposing.value) {
-                    probeHostCursorContext(ic, _displayText.value, isCompositionCaretArmed(), composingCaretUtf16)
+                    val caretArmed = isCompositionCaretArmed()
+                    probeHostCursorContext(
+                        ic,
+                        _displayText.value,
+                        caretArmed,
+                        composingCaretUtf16,
+                        promoteOwnNbsp = isCompositionCaretVerified(),
+                    )
                 } else {
                     null
                 }
@@ -457,7 +473,15 @@ class ComposingManager(
         logger.tdebug(TAG) {
             "[COMPOSE] fn=commitContinuous script=${pick.script} canonicalLen=${pick.canonicalText.length} consumedBytes=${pick.consumedBytes} syllCount=${pick.syllableCount}"
         }
-        val hostCursor = probeHostCursorContext(ic, _displayText.value, isCompositionCaretArmed(), composingCaretUtf16)
+        val caretArmed = isCompositionCaretArmed()
+        val hostCursor =
+            probeHostCursorContext(
+                ic,
+                _displayText.value,
+                caretArmed,
+                composingCaretUtf16,
+                promoteOwnNbsp = isCompositionCaretVerified(),
+            )
         val result = RustEngineBridge.composingCommitContinuous(
             pick = pick,
             settings = settingsProvider.current,

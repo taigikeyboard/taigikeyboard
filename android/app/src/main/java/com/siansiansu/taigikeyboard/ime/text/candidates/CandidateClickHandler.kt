@@ -16,6 +16,7 @@ import com.siansiansu.taigikeyboard.ime.core.logging.TraceContext
 import com.siansiansu.taigikeyboard.ime.core.logging.TraceId
 import com.siansiansu.taigikeyboard.ime.core.logging.debug
 import com.siansiansu.taigikeyboard.ime.dictionary.TaigiWord
+import com.siansiansu.taigikeyboard.ime.text.composing.CaretArmMatch
 import com.siansiansu.taigikeyboard.ime.text.composing.charAfterSuppressesTrailingSpace
 import com.siansiansu.taigikeyboard.ime.text.composing.firstCluster
 import com.siansiansu.taigikeyboard.ime.text.composing.lastCluster
@@ -109,6 +110,7 @@ class CandidateClickHandler(
                 var wordToWrite = selectedWord.roman
                 var shouldAppend = false
                 var expectedCaret: Int? = null
+                var sentinelIndex: Int? = null
 
                 ic.beginBatchEdit()
                 try {
@@ -118,7 +120,7 @@ class CandidateClickHandler(
                     val prefixBeforeWord = textBeforeCursor.dropLast(currentWord.length)
                     val hasSelection = !ic.getSelectedText(0).isNullOrEmpty()
                     val charAfter = if (hasSelection) "" else firstCluster(ic.getTextAfterCursor(8, 0)?.toString().orEmpty())
-                    val preBase = tracker.computeIdleWriteBase(ic)
+                    val preAnchor = tracker.computeIdleWriteAnchor(ic)
 
                     if (taigikeyboard.prefs.isAutoSpaceEnabled &&
                         taigikeyboard.prefs.isHanLoAutoSpaceEnabled &&
@@ -145,8 +147,8 @@ class CandidateClickHandler(
                             wordToWrite = res.replacementText
                         }
                         if (res.nextArm == AutoSpaceArmKind.AUTO_SPACE_ARM_BARE_HANJI) {
-                            val bareHanjiCaret = preBase?.let { (it - currentWord.length + wordToWrite.length).coerceAtLeast(0) }
-                            taigikeyboard.applyEngineArm(res.nextArm, bareHanjiCaret)
+                            val bareHanjiCaret = preAnchor?.let { (it.offset - currentWord.length + wordToWrite.length).coerceAtLeast(0) }
+                            taigikeyboard.applyEngineArm(res.nextArm, bareHanjiCaret, preAnchor?.sentinelIndex)
                         } else {
                             taigikeyboard.applyEngineArm(AutoSpaceArmKind.AUTO_SPACE_ARM_NONE)
                         }
@@ -163,13 +165,14 @@ class CandidateClickHandler(
                         ic.deleteSurroundingText(currentWord.length, 0)
                     }
                     ic.commitText(totalWritten, 1)
-                    expectedCaret = preBase?.let { (it - currentWord.length + totalWritten.length).coerceAtLeast(0) }
+                    expectedCaret = preAnchor?.let { (it.offset - currentWord.length + totalWritten.length).coerceAtLeast(0) }
+                    sentinelIndex = if (currentWord.isEmpty()) preAnchor?.sentinelIndex else null
                 } finally {
                     ic.endBatchEdit()
                 }
                 onClearCandidates()
                 if (shouldAppend) {
-                    taigikeyboard.armEnglishAutoSpace(expectedCaret)
+                    taigikeyboard.armEnglishAutoSpace(expectedCaret, sentinelIndex)
                 }
                 logger.debug(TAG) { "[ENGLISH-CLICK] Replaced with '$wordToWrite' appendSpace=$shouldAppend" }
             } finally {
@@ -232,15 +235,19 @@ class CandidateClickHandler(
         val tracker = taigikeyboard.autoSpaceTracker
         val applied: com.siansiansu.taigikeyboard.engine.PredictionCommit
         var expectedCaret: Int? = null
+        var sentinelIndex: Int? = null
         ic.beginBatchEdit()
         try {
+            val armMatch = tracker.checkArmedCaret(ic)
+            val caretMatchesArm = tracker.wasEngineSpaceArmedAtEventStart && armMatch != CaretArmMatch.MISMATCH
             val hostCursor =
                 probeHostCursorContext(
                     ic = ic,
                     composingDisplay = "",
-                    caretMatchesArm = tracker.wasEngineSpaceArmedAtEventStart && tracker.matchesArmedCaret(ic),
+                    caretMatchesArm = caretMatchesArm,
+                    promoteOwnNbsp = tracker.wasEngineSpaceArmedAtEventStart && armMatch == CaretArmMatch.VERIFIED,
                 )
-            val preBase = tracker.computeIdleWriteBase(ic)
+            val preAnchor = tracker.computeIdleWriteAnchor(ic)
             val resolved =
                 manager.commitPrediction(pick, hostCursor = hostCursor)
                     ?: run {
@@ -256,12 +263,13 @@ class CandidateClickHandler(
                     resolved.text +
                     (if (resolved.appendsTrailingSpace) " " else "")
             ic.commitText(written, 1)
-            expectedCaret = preBase?.let { (it - (if (resolved.swallowsPrecedingAutoSpace) 1 else 0) + written.length).coerceAtLeast(0) }
+            expectedCaret = preAnchor?.let { (it.offset - (if (resolved.swallowsPrecedingAutoSpace) 1 else 0) + written.length).coerceAtLeast(0) }
+            sentinelIndex = if (resolved.swallowsPrecedingAutoSpace) null else preAnchor?.sentinelIndex
         } finally {
             ic.endBatchEdit()
         }
         logger.debug(TAG) { "[NEXTWORD-CLICK] id=${word.id}, roman='${word.roman}', hanji='${word.hanji}', text='${applied.text}'" }
-        taigikeyboard.applyEngineArm(applied.nextArm, expectedCaret)
+        taigikeyboard.applyEngineArm(applied.nextArm, expectedCaret, sentinelIndex)
         // NextWord learns the canonical reading, not the rendered `roman` (the
         // Syllable Separator rewrites its hyphens, §49); iOS learns from the
         // same sidechannel.
@@ -298,7 +306,7 @@ class CandidateClickHandler(
             return
         }
         val tracker = taigikeyboard.autoSpaceTracker
-        val preBase = tracker.computeMarkedCommitBase(ic, composingManager.composingCaretUtf16)
+        val preAnchor = tracker.computeMarkedCommitAnchor(ic, composingManager.composingCaretUtf16)
         val outcome: ContinuousCommitOutcome
         ic.beginBatchEdit()
         try {
@@ -315,8 +323,9 @@ class CandidateClickHandler(
             ContinuousCommitOutcome.Nailed -> onRequestCandidateRefresh()
             is ContinuousCommitOutcome.Finalized -> {
                 val writtenLen = composingManager.lastCommitWrittenLength + if (outcome.appendsTrailingSpace) 1 else 0
-                val expectedCaret = preBase?.let { (it - (if (composingManager.lastCommitSwallowedSpace) 1 else 0) + writtenLen).coerceAtLeast(0) }
-                taigikeyboard.applyEngineArm(outcome.nextArm, expectedCaret)
+                val expectedCaret = preAnchor?.let { (it.offset - (if (composingManager.lastCommitSwallowedSpace) 1 else 0) + writtenLen).coerceAtLeast(0) }
+                val sentinelIndex = if (composingManager.lastCommitSwallowedSpace) null else preAnchor?.sentinelIndex
+                taigikeyboard.applyEngineArm(outcome.nextArm, expectedCaret, sentinelIndex)
             }
             ContinuousCommitOutcome.Ignored -> Unit
         }

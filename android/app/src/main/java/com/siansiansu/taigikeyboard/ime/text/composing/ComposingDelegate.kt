@@ -78,7 +78,7 @@ object DefaultComposingDelegate : ComposingDelegate {
                 } else {
                     null
                 }
-            if (before != null && before.endsWith(" $markedPrefix")) {
+            if (before != null && (before.endsWith(" $markedPrefix") || before.endsWith("\u00A0$markedPrefix"))) {
                 ic.setComposingText("", 1)
                 ic.finishComposingText()
                 ic.deleteSurroundingText(1, 0)

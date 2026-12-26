@@ -138,4 +138,39 @@ class HostCursorProbeTest {
             assertFalse("expected no suppress for '$after'", charAfterSuppressesTrailingSpace(after, stubPunct))
         }
     }
+
+    @Test
+    fun probe_promotesOwnNbspOnlyWhenArmedAndRequested() {
+        assertEquals(
+            HostCursorContext.available(caretMatchesArm = true, charBefore = "\u00A0", charAfter = ""),
+            probeHostCursorContext(fakeIc(before = "guá\u00A0").first, "", caretMatchesArm = true),
+        )
+        assertEquals(
+            HostCursorContext.available(caretMatchesArm = true, charBefore = " ", charAfter = ""),
+            probeHostCursorContext(
+                fakeIc(before = "guá\u00A0").first,
+                "",
+                caretMatchesArm = true,
+                promoteOwnNbsp = true,
+            ),
+        )
+        assertEquals(
+            HostCursorContext.available(caretMatchesArm = false, charBefore = "\u00A0", charAfter = ""),
+            probeHostCursorContext(
+                fakeIc(before = "guá\u00A0").first,
+                "",
+                caretMatchesArm = false,
+                promoteOwnNbsp = true,
+            ),
+        )
+        assertEquals(
+            HostCursorContext.available(caretMatchesArm = true, charBefore = " ", charAfter = ""),
+            probeHostCursorContext(
+                fakeIc(before = "guá\u00A0--ah").first,
+                composingDisplay = "--ah",
+                caretMatchesArm = true,
+                promoteOwnNbsp = true,
+            ),
+        )
+    }
 }
