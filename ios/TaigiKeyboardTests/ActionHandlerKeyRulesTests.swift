@@ -73,4 +73,10 @@ final class ActionHandlerKeyRulesTests: XCTestCase {
             XCTAssertFalse(ActionHandler.isAsciiDigit(excluded), excluded)
         }
     }
+
+    func testDoubleSpacePeriodLookbehind_promotesOwnNbspOnlyWhenFlagged() {
+        XCTAssertEqual(ActionHandler.doubleSpacePeriodLookbehind(context: "guá\u{00A0}", wasOwnNbsp: true), "á ")
+        XCTAssertEqual(ActionHandler.doubleSpacePeriodLookbehind(context: "guá\u{00A0}", wasOwnNbsp: false), "á\u{00A0}")
+        XCTAssertEqual(ActionHandler.doubleSpacePeriodLookbehind(context: "guá ", wasOwnNbsp: false), "á ")
+    }
 }

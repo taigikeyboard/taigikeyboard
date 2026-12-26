@@ -52,6 +52,9 @@ final class HostTextWriter {
     /// Set when the pending commit should swallow the preceding auto-inserted
     /// space before writing `pendingCommit` (leading-hyphen commit, §23).
     private var pendingCommitSwallowsPrecedingSpace = false
+    /// Captured at `requestSwallowPrecedingSpace()` before `applyEngineArm(.autoSpaceArmNone)`
+    /// clears `armedCaretAnchor` ahead of `endEvent()`.
+    private var pendingCommitAllowsOwnNbsp = false
 
     /// Turn 2 of a two-turn swallow commit (`setMarkedText("") + unmarkText()` in
     /// Turn 1, then `deleteBackward() + insertText(text)` on the next main-thread
@@ -62,7 +65,7 @@ final class HostTextWriter {
     /// so touch-caret moves inside the same field can be detected even when
     /// `textDidChange` does not fire.
     private static let anchorWindowChars = 32
-    private var armedCaretAnchor: (beforeTail: String, afterHead: String)?
+    private var armedCaretAnchor: (beforeTail: String, strippedBeforeTail: String?, afterHead: String, expectsTrailingSpace: Bool)?
     private var shouldArmCaretAnchorOnEndEvent = false
 
     /// Last marked region and UTF-16 caret written via `update(_:caret:)`.
@@ -79,7 +82,7 @@ final class HostTextWriter {
 
     /// What the host should report right after the last marked replacement,
     /// until one text-change callback has been checked against it.
-    private var expectedEcho: (textBeforeCaret: String, textAfterCaret: String?, writtenAt: TimeInterval)?
+    private var expectedEcho: (textBeforeCaret: String, strippedTextBeforeCaret: String?, textAfterCaret: String?, writtenAt: TimeInterval)?
 
     init(
         proxy: @escaping () -> UITextDocumentProxy,
@@ -105,6 +108,7 @@ final class HostTextWriter {
     func requestSwallowPrecedingSpace() {
         guard pendingCommit != nil else { return }
         pendingCommitSwallowsPrecedingSpace = true
+        pendingCommitAllowsOwnNbsp = (armedCaretAnchor?.expectsTrailingSpace == true)
     }
 
     /// Executes any queued Turn 2 swallow write synchronously under
@@ -123,15 +127,42 @@ final class HostTextWriter {
 
     /// Captures the bounded text immediately before and after an idle auto-space write.
     func snapshotArmedCaretAnchor(preWriteBefore: String, writtenText: String, after: String?) {
+        let strippedBeforeTail: String? = preWriteBefore.hasSuffix("\u{FEFF}")
+            ? String((String(preWriteBefore.dropLast()) + writtenText).suffix(Self.anchorWindowChars))
+            : nil
         armedCaretAnchor = (
             beforeTail: String((preWriteBefore + writtenText).suffix(Self.anchorWindowChars)),
+            strippedBeforeTail: strippedBeforeTail,
             afterHead: String((after ?? "").prefix(Self.anchorWindowChars)),
+            expectsTrailingSpace: writtenText.hasSuffix(" "),
         )
     }
 
     func clearArmedCaretAnchor() {
         armedCaretAnchor = nil
         shouldArmCaretAnchorOnEndEvent = false
+    }
+
+    static func isSpaceOrOwnNbsp(_ ch: Character?) -> Bool {
+        ch == " " || ch == "\u{00A0}"
+    }
+
+    static func equalsOrOwnTrailingNbsp(_ actual: String, _ expected: String) -> Bool {
+        if actual == expected {
+            return true
+        }
+        return expected.hasSuffix(" ")
+            && actual.hasSuffix("\u{00A0}")
+            && actual.dropLast() == expected.dropLast()
+    }
+
+    static func hasSuffixOrOwnTrailingNbsp(_ actual: String, _ expected: String) -> Bool {
+        if actual.hasSuffix(expected) {
+            return true
+        }
+        return expected.hasSuffix(" ")
+            && actual.hasSuffix("\u{00A0}")
+            && actual.dropLast().hasSuffix(expected.dropLast())
     }
 
     /// True when the live proxy reports a collapsed caret matching the last armed auto-space write.
@@ -141,7 +172,17 @@ final class HostTextWriter {
         guard (proxy.selectedText ?? "").isEmpty else { return false }
         let before = textBeforeMarkedText ?? proxy.documentContextBeforeInput ?? ""
         let after = effectiveAfterText() ?? ""
-        let beforeMatches = before.hasSuffix(anchor.beforeTail)
+        let beforeMatches: Bool = if Self.hasSuffixOrOwnTrailingNbsp(before, anchor.beforeTail) {
+            true
+        } else if let stripped = anchor.strippedBeforeTail,
+                  Self.hasSuffixOrOwnTrailingNbsp(before, stripped),
+                  stripped.count >= Self.anchorWindowChars
+                  || !Self.hasSuffixOrOwnTrailingNbsp(before, "\u{FEFF}" + stripped)
+        {
+            true
+        } else {
+            false
+        }
         let afterMatches = anchor.afterHead.isEmpty ? after.isEmpty : after.hasPrefix(anchor.afterHead)
         return beforeMatches && afterMatches
     }
@@ -172,7 +213,15 @@ final class HostTextWriter {
     func cursorContext(caretMatchesArm: Bool) -> RustEngineBridge.HostCursorContext {
         let proxy = proxy()
         let hasSelection = !(proxy.selectedText ?? "").isEmpty
-        let before = textBeforeMarkedText ?? proxy.documentContextBeforeInput
+        let rawBefore = textBeforeMarkedText ?? proxy.documentContextBeforeInput
+        let before: String? = if caretMatchesArm,
+                                 armedCaretAnchor?.expectsTrailingSpace == true,
+                                 rawBefore?.last == "\u{00A0}"
+        {
+            rawBefore.map { String($0.dropLast()) + " " }
+        } else {
+            rawBefore
+        }
         return Self.makeCursorContext(
             hasSelection: hasSelection,
             before: before,
@@ -185,6 +234,7 @@ final class HostTextWriter {
     /// switching input fields before the next run-loop turn fires).
     func cancelDeferredWrite() {
         deferredWrite = nil
+        pendingCommitAllowsOwnNbsp = false
         textBeforeMarkedText = nil
         lastMarkedText = ""
         lastCaretUTF16 = 0
@@ -198,11 +248,16 @@ final class HostTextWriter {
         isInEvent = false
         let shouldSwallow = pendingCommitSwallowsPrecedingSpace
         pendingCommitSwallowsPrecedingSpace = false
+        let allowOwnNbsp = pendingCommitAllowsOwnNbsp
+        pendingCommitAllowsOwnNbsp = false
         let shouldArmAnchor = shouldArmCaretAnchorOnEndEvent
         shouldArmCaretAnchorOnEndEvent = false
         guard let text = pendingCommit else { return }
         pendingCommit = nil
-        if shouldSwallow, hasMarkedText, textBeforeMarkedText?.last == " " {
+        if shouldSwallow,
+           hasMarkedText,
+           textBeforeMarkedText?.last == " " || (allowOwnNbsp && textBeforeMarkedText?.last == "\u{00A0}")
+        {
             let proxy = proxy()
             proxy.setMarkedText("", selectedRange: NSRange(location: 0, length: 0))
             proxy.unmarkText()
@@ -217,14 +272,16 @@ final class HostTextWriter {
                 let hasSelection = !(proxy.selectedText ?? "").isEmpty
                 let docBefore = proxy.documentContextBeforeInput ?? ""
                 let docAfter = proxy.documentContextAfterInput
-                let didDeleteSpace = !hasSelection && docBefore.last == " "
+                let didDeleteSpace = !hasSelection
+                    && (docBefore.last == " " || (allowOwnNbsp && docBefore.last == "\u{00A0}"))
                 if didDeleteSpace {
                     proxy.deleteBackward()
                 }
                 proxy.insertText(text)
                 let base = didDeleteSpace ? String(docBefore.dropLast()) : docBefore
                 if !text.isEmpty {
-                    expectedEcho = (base + text, docAfter, now())
+                    let strippedBase = base.hasSuffix("\u{FEFF}") ? String(base.dropLast()) : nil
+                    expectedEcho = (base + text, strippedBase.map { $0 + text }, docAfter, now())
                 }
                 if shouldArmAnchor {
                     snapshotArmedCaretAnchor(preWriteBefore: base, writtenText: text, after: docAfter)
@@ -253,8 +310,19 @@ final class HostTextWriter {
         expectedEcho = nil
         guard now() - expected.writtenAt <= Self.commitEchoWindow else { return false }
         let proxy = proxy()
-        return (proxy.documentContextBeforeInput ?? "") == expected.textBeforeCaret
-            && (proxy.documentContextAfterInput ?? "") == (expected.textAfterCaret ?? "")
+        let before = proxy.documentContextBeforeInput ?? ""
+        let after = proxy.documentContextAfterInput ?? ""
+        let beforeMatches: Bool = if Self.equalsOrOwnTrailingNbsp(before, expected.textBeforeCaret) {
+            true
+        } else if let stripped = expected.strippedTextBeforeCaret,
+                  Self.equalsOrOwnTrailingNbsp(before, stripped),
+                  !Self.equalsOrOwnTrailingNbsp(before, "\u{FEFF}" + stripped)
+        {
+            true
+        } else {
+            false
+        }
+        return beforeMatches && after == (expected.textAfterCaret ?? "")
     }
 
     // MARK: - Composition
@@ -349,7 +417,8 @@ final class HostTextWriter {
         lastCaretUTF16 = 0
         expectedEcho = nil
         if let textBefore = textBeforeMarkedText, !text.isEmpty {
-            expectedEcho = (textBefore + text, docAfter, now())
+            let stripped = textBefore.hasSuffix("\u{FEFF}") ? String(textBefore.dropLast()) : nil
+            expectedEcho = (textBefore + text, stripped.map { $0 + text }, docAfter, now())
         }
         if armCaretAnchor {
             snapshotArmedCaretAnchor(preWriteBefore: baseBefore, writtenText: text, after: docAfter)

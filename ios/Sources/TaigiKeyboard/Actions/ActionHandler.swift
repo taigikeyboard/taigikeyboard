@@ -65,6 +65,8 @@ public class ActionHandler: StandardKeyboardActionHandler {
     /// `Space → Backspace → Space` never reads as a double space.
     private var plainSpaceUptime: TimeInterval?
     private var plainSpaceUptimeAtEventStart: TimeInterval?
+    private var plainSpaceWasOwnNbsp = false
+    private(set) var plainSpaceWasOwnNbspAtEventStart = false
 
     /// Space-bar flick: KeyboardKit still tracks a flick as a press of the space bar, so the
     /// release it sends is held back while the touch may be a flick (`SpaceFlickController`).
@@ -91,6 +93,8 @@ public class ActionHandler: StandardKeyboardActionHandler {
         let wasComposingAtEventStart = composingManager.isComposing
         plainSpaceUptimeAtEventStart = plainSpaceUptime
         plainSpaceUptime = nil
+        plainSpaceWasOwnNbspAtEventStart = plainSpaceWasOwnNbsp
+        plainSpaceWasOwnNbsp = false
         hostText.beginEvent()
         defer {
             if !composingManager.isComposing {
@@ -262,6 +266,7 @@ public class ActionHandler: StandardKeyboardActionHandler {
         englishAutoSpaceArmed = false
         compositionCaretMatchesArm = false
         plainSpaceUptime = nil
+        plainSpaceWasOwnNbsp = false
         hostText.cancelDeferredWrite()
         composingManager.disarmAutoSpace()
     }
@@ -269,8 +274,9 @@ public class ActionHandler: StandardKeyboardActionHandler {
     /// Marks this event as a plain space press — either writing a literal space
     /// or swallowing the first idle Space against an armed auto-space, so a
     /// rapid second Space stays eligible for double-space-to-period.
-    func notePlainSpace() {
+    func notePlainSpace(wasOwnNbsp: Bool = false) {
         plainSpaceUptime = ProcessInfo.processInfo.systemUptime
+        plainSpaceWasOwnNbsp = wasOwnNbsp
     }
 
     /// Milliseconds since the plain space press the event before this one wrote,
