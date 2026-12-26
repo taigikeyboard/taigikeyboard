@@ -75649,8 +75649,8 @@ tín動,tín-tāng,False,False,0,False,25,tín-tāng,tin2tang7,tin2tang7,ㄉㄧ�
 絕句,tsua̍t-kù,False,False,0,False,25,choa̍t-kù,tsuat8ku3,choat8ku3,ㄗㄨㄚㆵ̇ㄍㄨ˪,,tsuatku,choatku,ㄗㄨㄚㆵㄍㄨ,,tsk,chk,ㄗㄍ,,False,False,False,False,False,True,True,False,True,False,False,False,False
 絕命,tsua̍t-bīng,False,False,0,False,25,choa̍t-bēng,tsuat8bing7,choat8beng7,ㄗㄨㄚㆵ̇ㆠㄧㄥ˫,,tsuatbing,choatbeng,ㄗㄨㄚㆵㆠㄧㄥ,,tsb,chb,ㄗㆠ,,False,False,False,False,False,False,True,False,False,False,False,False,False
 絕喟,tsua̍t-khuì,True,False,0,False,25,choa̍t-khùi,tsuat8khui3,choat8khui3,ㄗㄨㄚㆵ̇ㄎㄨㄧ˪,,tsuatkhui,choatkhui,ㄗㄨㄚㆵㄎㄨㄧ,,tskh,chkh,ㄗㄎ,,True,True,False,False,False,False,False,False,False,False,False,False,False
-絕嗣,tsua̍t-sîr,False,False,323,False,25,choa̍t-sîr,tsuat8sir5,choat8sir5,ㄗㄨㄚㆵ̇ㄙㆨˊ,,tsuatsir,choatsir,ㄗㄨㄚㆵㄙㆨ,,tss,chs,ㄗㄙ,,True,False,False,False,False,False,False,False,False,False,False,False,False
-絕嗣,tsua̍t-sû,True,False,0,False,25,choa̍t-sû,tsuat8su5,choat8su5,ㄗㄨㄚㆵ̇ㄙㄨˊ,,tsuatsu,choatsu,ㄗㄨㄚㆵㄙㄨ,,tss,chs,ㄗㄙ,,True,False,False,False,False,True,True,False,False,False,False,False,False
+絕嗣,tsua̍t-sû,False,False,0,False,25,choa̍t-sû,tsuat8su5,choat8su5,ㄗㄨㄚㆵ̇ㄙㄨˊ,,tsuatsu,choatsu,ㄗㄨㄚㆵㄙㄨ,,tss,chs,ㄗㄙ,,False,False,False,False,False,True,True,False,False,False,False,False,False
+絕嗣,tsua̍t-sū,True,False,0,False,25,choa̍t-sū,tsuat8su7,choat8su7,ㄗㄨㄚㆵ̇ㄙㄨ˫,,tsuatsu,choatsu,ㄗㄨㄚㆵㄙㄨ,,tss,chs,ㄗㄙ,,True,False,False,False,False,False,False,False,False,False,False,False,False
 絕地,tsua̍t-tuē,False,False,0,False,25,choa̍t-tōe,tsuat8tue7,choat8toe7,ㄗㄨㄚㆵ̇ㄉㄨㆤ˫,,tsuattue,choattoe,ㄗㄨㄚㆵㄉㄨㆤ,,tst,cht,ㄗㄉ,,False,False,False,False,False,False,True,False,False,False,False,False,False
 絕妙,tsua̍t-biāu,False,False,0,False,25,choa̍t-biāu,tsuat8biau7,choat8biau7,ㄗㄨㄚㆵ̇ㆠㄧㄠ˫,,tsuatbiau,choatbiau,ㄗㄨㄚㆵㆠㄧㄠ,,tsb,chb,ㄗㆠ,,False,False,False,False,False,False,True,False,False,False,False,False,False
 絕對,tsua̍t-tuì,True,False,0,False,25,choa̍t-tùi,tsuat8tui3,choat8tui3,ㄗㄨㄚㆵ̇ㄉㄨㄧ˪,,tsuattui,choattui,ㄗㄨㄚㆵㄉㄨㄧ,,tst,cht,ㄗㄉ,,True,False,False,False,False,True,True,False,False,False,False,False,False
@@ -118281,7 +118281,7 @@ tàu跤手,tàu-kha-tshiú,False,False,0,False,16,tàu-kha-chhiú,tau3kha1tshiu2
 榴彈炮,liû-tuânn-phàu,False,False,0,False,16,liû-tôaⁿ-phàu,liu5tuann5phau3,liu5toann5phau3,ㄌㄧㄨˊㄉㄨㆩˊㄆㄠ˪,,liutuannphau,liutoannphau,ㄌㄧㄨㄉㄨㆩㄆㄠ,,ltph,ltph,ㄌㄉㄆ,,False,False,True,False,False,False,False,False,False,False,False,False,False
 槌仔面,thuî-á-bīn,False,False,0,False,16,thûi-á-bīn,thui5a2bin7,thui5a2bin7,ㄊㄨㄧˊㄚˋㆠㄧㄣ˫,,thuiabin,thuiabin,ㄊㄨㄧㄚㆠㄧㄣ,,thab,thab,ㄊㄚㆠ,,False,False,False,False,False,True,False,False,False,False,False,False,False
 槌摃搥,thuî-kòng-thuî,False,False,0,False,16,thûi-kòng-thûi,thui5kong3thui5,thui5kong3thui5,ㄊㄨㄧˊㄍㆲ˪ㄊㄨㄧˊ,,thuikongthui,thuikongthui,ㄊㄨㄧㄍㆲㄊㄨㄧ,,thkth,thkth,ㄊㄍㄊ,,False,False,False,True,False,False,False,False,False,False,False,False,False
-槌摃鐵,thuî-kòng-thih,False,False,0,False,16,thûi-kòng-thih,thui5kong3thih4,thui5kong3thih4,ㄊㄨㄧˊㄍㆲ˪ㄊㄧㆷ,,thuikongthih,thuikongthih,ㄊㄨㄧㄍㆲㄊㄧㆷ,,thkth,thkth,ㄊㄍㄊ,,False,False,False,False,False,True,True,False,False,False,False,False,False
+槌摃鐵,thuî-kòng-thih,True,False,0,False,16,thûi-kòng-thih,thui5kong3thih4,thui5kong3thih4,ㄊㄨㄧˊㄍㆲ˪ㄊㄧㆷ,,thuikongthih,thuikongthih,ㄊㄨㄧㄍㆲㄊㄧㆷ,,thkth,thkth,ㄊㄍㄊ,,True,False,False,False,False,True,True,False,False,False,False,False,False
 槐藍菜,huâi-lâm-tshài,False,False,0,False,16,hoâi-lâm-chhài,huai5lam5tshai3,hoai5lam5chhai3,ㄏㄨㄞˊㄌㆰˊㄘㄞ˪,,huailamtshai,hoailamchhai,ㄏㄨㄞㄌㆰㄘㄞ,,hltsh,hlchh,ㄏㄌㄘ,,False,False,False,False,False,False,True,False,False,False,False,False,False
 槽頭肉,tsô-thâu-bah,False,False,0,False,16,chô-thâu-bah,tso5thau5bah4,cho5thau5bah4,ㄗㄛˊㄊㄠˊㆠㄚㆷ,,tsothaubah,chothaubah,ㄗㄛㄊㄠㆠㄚㆷ,,tsthb,chthb,ㄗㄊㆠ,,False,False,False,False,False,False,True,False,False,False,False,False,False
 樂府詩,ga̍k-hú-si,False,False,0,False,16,ga̍k-hú-si,gak8hu2si1,gak8hu2si1,ㆣㄚㆻ̇ㄏㄨˋㄒㄧ,,gakhusi,gakhusi,ㆣㄚㆻㄏㄨㄒㄧ,,ghs,ghs,ㆣㄏㄒ,,False,False,False,False,False,False,False,False,True,False,False,False,False
@@ -154975,7 +154975,7 @@ si-lí-khóng 筅,si-lí-khóng-tshíng,False,False,0,False,12,si-lí-khóng-chh
 安平,an-pîng,False,False,0,False,10,an-pêng,an1ping5,an1peng5,ㄢㄅㄧㄥˊ,,anping,anpeng,ㄢㄅㄧㄥ,,ap,ap,ㄢㄅ,,False,False,False,False,False,True,True,False,False,False,True,False,False
 安心,an-sim,True,False,0,False,10,an-sim,an1sim1,an1sim1,ㄢㄒㄧㆬ,,ansim,ansim,ㄢㄒㄧㆬ,,as,as,ㄢㄒ,,True,False,False,False,False,True,True,False,False,False,False,False,False
 安排,an-pâi,True,False,0,False,10,an-pâi,an1pai5,an1pai5,ㄢㄅㄞˊ,,anpai,anpai,ㄢㄅㄞ,,ap,ap,ㄢㄅ,,True,False,False,False,False,True,True,False,False,False,False,False,False
-宋盼,sòng-phàn,False,False,0,False,10,sòng-phàn,song3phan3,song3phan3,ㄙㆲ˪ㄆㄢ˪,,songphan,songphan,ㄙㆲㄆㄢ,,sph,sph,ㄙㄆ,,False,False,False,False,False,True,False,False,False,False,False,False,False
+宋盼,sòng-phàn,True,False,0,False,10,sòng-phàn,song3phan3,song3phan3,ㄙㆲ˪ㄆㄢ˪,,songphan,songphan,ㄙㆲㄆㄢ,,sph,sph,ㄙㄆ,,True,False,False,False,False,True,False,False,False,False,False,False,False
 完全,uân-tsuân,True,False,0,False,10,oân-choân,uan5tsuan5,oan5choan5,ㄨㄢˊㄗㄨㄢˊ,,uantsuan,oanchoan,ㄨㄢㄗㄨㄢ,,uts,och,ㄨㄗ,,True,False,False,False,False,True,True,False,False,False,False,False,False
 完成,uân-sîng,True,False,0,False,10,oân-sêng,uan5sing5,oan5seng5,ㄨㄢˊㄒㄧㄥˊ,,uansing,oanseng,ㄨㄢㄒㄧㄥ,,us,os,ㄨㄒ,,True,False,False,False,False,True,False,False,False,False,False,False,False
 完滿,uân-buán,False,False,0,False,10,oân-boán,uan5buan2,oan5boan2,ㄨㄢˊㆠㄨㄢˋ,,uanbuan,oanboan,ㄨㄢㆠㄨㄢ,,ub,ob,ㄨㆠ,,False,False,False,False,False,False,False,False,False,False,False,False,True
