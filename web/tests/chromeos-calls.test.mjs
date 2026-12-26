@@ -998,3 +998,349 @@ test("SurroundingTracker prefers expectedBaseCaret, detects same-offset edits, f
   assert.equal(escapeThenType.hostCursor().available, true);
   assert.equal(escapeThenType.hostCursor().charBefore, "a");
 });
+
+test("SurroundingTracker tolerates Slate zero-width sentinel removal and preserves BOM guard", () => {
+  // 1. Empty Slate Case B commit: `\uFEFF` removed on commit shifts expectedCaret by -1.
+  const slateCaseB = new SurroundingTracker();
+  slateCaseB.update({ text: "\uFEFF", focus: 1, anchor: 1, offset: 0 });
+  slateCaseB.noteReply({
+    handled: true,
+    emits: [{ type: "preedit", text: "gua2", caret: 4 }],
+  });
+  slateCaseB.update({ text: "\uFEFFgua2", focus: 5, anchor: 5, offset: 0 });
+  slateCaseB.noteReply({
+    handled: true,
+    emits: [
+      { type: "clearPreedit" },
+      { type: "commit", text: "guá " },
+      { type: "deleteSurrounding", offset: -1, count: 1 },
+    ],
+  });
+  // First pending write confirms with sentinel removed -> shifts remaining delete expectedCaret 4 -> 3.
+  assert.deepEqual(
+    slateCaseB.update({ text: "guá ", focus: 4, anchor: 4, offset: 0 }),
+    { disarm: false },
+  );
+  assert.deepEqual(
+    slateCaseB.update({ text: "guá", focus: 3, anchor: 3, offset: 0 }),
+    { disarm: false },
+  );
+  assert.equal(slateCaseB.hostCursor().charBefore, "á");
+
+  // 2. Case A: Slate commit + next preedit arriving in one snapshot.
+  const slateCaseA = new SurroundingTracker();
+  slateCaseA.update({ text: "\uFEFF", focus: 1, anchor: 1, offset: 0 });
+  slateCaseA.noteReply({
+    handled: true,
+    emits: [
+      { type: "commit", text: "guá " },
+      { type: "preedit", text: "-", caret: 1 },
+    ],
+  });
+  assert.deepEqual(
+    slateCaseA.update({ text: "guá -", focus: 5, anchor: 5, offset: 0 }),
+    { disarm: false },
+  );
+  assert.equal(slateCaseA.hostCursor().available, true);
+  assert.equal(slateCaseA.hostCursor().charBefore, " ");
+
+  // 3. Non-Slate BOM kept immediately before committedText still disarms.
+  const nonSlateBom = new SurroundingTracker();
+  nonSlateBom.update({
+    text: "\uFEFF\uFEFF",
+    focus: 2,
+    anchor: 2,
+    offset: 0,
+  });
+  nonSlateBom.noteReply({
+    handled: true,
+    emits: [{ type: "commit", text: "a" }],
+  });
+  assert.deepEqual(
+    nonSlateBom.update({ text: "\uFEFFa", focus: 2, anchor: 2, offset: 0 }),
+    { disarm: true },
+  );
+
+  // 4. Slate `\uFEFF` removal combined with trailing `\u00A0` promotion.
+  const slateNbsp = new SurroundingTracker();
+  slateNbsp.update({ text: "\uFEFF", focus: 1, anchor: 1, offset: 0 });
+  slateNbsp.noteReply({
+    handled: true,
+    emits: [{ type: "commit", text: "guá " }],
+  });
+  assert.deepEqual(
+    slateNbsp.update({ text: "guá\u00a0", focus: 4, anchor: 4, offset: 0 }),
+    { disarm: false },
+  );
+  assert.equal(slateNbsp.hostCursor().charBefore, " ");
+
+  // 5. Coalesced writes after `\uFEFF` propagate sentinelAbsIndex to later entries.
+  const coalescedPunct = new SurroundingTracker();
+  coalescedPunct.update({ text: "\uFEFF", focus: 1, anchor: 1, offset: 0 });
+  coalescedPunct.noteReply({
+    handled: true,
+    emits: [{ type: "commit", text: "guá " }],
+  });
+  coalescedPunct.noteReply({
+    handled: true,
+    emits: [
+      { type: "deleteSurrounding", offset: -1, count: 1 },
+      { type: "commit", text: ", " },
+    ],
+  });
+  assert.deepEqual(
+    coalescedPunct.update({ text: "guá, ", focus: 5, anchor: 5, offset: 0 }),
+    { disarm: false },
+  );
+  assert.equal(coalescedPunct.ownTrailingSpaceCaret, 5);
+
+  const coalescedTwoWords = new SurroundingTracker();
+  coalescedTwoWords.update({ text: "\uFEFF", focus: 1, anchor: 1, offset: 0 });
+  coalescedTwoWords.noteReply({
+    handled: true,
+    emits: [{ type: "commit", text: "guá " }],
+  });
+  coalescedTwoWords.noteReply({
+    handled: true,
+    emits: [{ type: "commit", text: "lí " }],
+  });
+  assert.deepEqual(
+    coalescedTwoWords.update({
+      text: "guá lí ",
+      focus: 7,
+      anchor: 7,
+      offset: 0,
+    }),
+    { disarm: false },
+  );
+
+  const coalescedCaseA = new SurroundingTracker();
+  coalescedCaseA.update({ text: "\uFEFF", focus: 1, anchor: 1, offset: 0 });
+  coalescedCaseA.noteReply({
+    handled: true,
+    emits: [{ type: "commit", text: "guá " }],
+  });
+  coalescedCaseA.noteReply({
+    handled: true,
+    emits: [
+      { type: "deleteSurrounding", offset: -1, count: 1 },
+      { type: "commit", text: "--ah " },
+      { type: "preedit", text: "a", caret: 1 },
+    ],
+  });
+  assert.deepEqual(
+    coalescedCaseA.update({
+      text: "guá--ah a",
+      focus: 9,
+      anchor: 9,
+      offset: 0,
+    }),
+    { disarm: false },
+  );
+  assert.equal(coalescedCaseA.hostCursor().charBefore, " ");
+
+  // 6. Two-step idle sentinel removal (`\uFEFFguá ` exact, then `guá ` shifted).
+  const twoStepIdle = new SurroundingTracker();
+  twoStepIdle.update({ text: "\uFEFF", focus: 1, anchor: 1, offset: 0 });
+  twoStepIdle.noteReply({
+    handled: true,
+    emits: [{ type: "commit", text: "guá " }],
+  });
+  assert.deepEqual(
+    twoStepIdle.update({ text: "\uFEFFguá ", focus: 5, anchor: 5, offset: 0 }),
+    { disarm: false },
+  );
+  assert.deepEqual(
+    twoStepIdle.update({ text: "guá ", focus: 4, anchor: 4, offset: 0 }),
+    { disarm: false },
+  );
+  assert.equal(twoStepIdle.ownTrailingSpaceCaret, 4);
+  assert.equal(twoStepIdle.hostCursor().charBefore, " ");
+
+  // Two-step idle sentinel removal with own NBSP.
+  const twoStepIdleNbsp = new SurroundingTracker();
+  twoStepIdleNbsp.update({ text: "\uFEFF", focus: 1, anchor: 1, offset: 0 });
+  twoStepIdleNbsp.noteReply({
+    handled: true,
+    emits: [{ type: "commit", text: "guá " }],
+  });
+  assert.deepEqual(
+    twoStepIdleNbsp.update({
+      text: "\uFEFFguá\u00a0",
+      focus: 5,
+      anchor: 5,
+      offset: 0,
+    }),
+    { disarm: false },
+  );
+  assert.deepEqual(
+    twoStepIdleNbsp.update({
+      text: "guá\u00a0",
+      focus: 4,
+      anchor: 4,
+      offset: 0,
+    }),
+    { disarm: false },
+  );
+  assert.equal(twoStepIdleNbsp.ownTrailingSpaceCaret, 4);
+  assert.equal(twoStepIdleNbsp.hostCursor().charBefore, " ");
+
+  // Non-Slate BOM kept while caret moves left still disarms.
+  const bomLeftArrow = new SurroundingTracker();
+  bomLeftArrow.update({ text: "\uFEFF", focus: 1, anchor: 1, offset: 0 });
+  bomLeftArrow.noteReply({
+    handled: true,
+    emits: [{ type: "commit", text: "guá " }],
+  });
+  assert.deepEqual(
+    bomLeftArrow.update({ text: "\uFEFFguá ", focus: 5, anchor: 5, offset: 0 }),
+    { disarm: false },
+  );
+  assert.deepEqual(
+    bomLeftArrow.update({ text: "\uFEFFguá ", focus: 4, anchor: 4, offset: 0 }),
+    { disarm: true },
+  );
+
+  // 7. Two-step composing sentinel removal with 1-unit preedit, plus foreign-edit control.
+  const twoStepComposing = new SurroundingTracker();
+  twoStepComposing.update({ text: "\uFEFF", focus: 1, anchor: 1, offset: 0 });
+  twoStepComposing.noteReply({
+    handled: true,
+    emits: [{ type: "commit", text: "guá " }],
+  });
+  assert.deepEqual(
+    twoStepComposing.update({
+      text: "\uFEFFguá ",
+      focus: 5,
+      anchor: 5,
+      offset: 0,
+    }),
+    { disarm: false },
+  );
+  twoStepComposing.noteReply({
+    handled: true,
+    emits: [{ type: "preedit", text: "-", caret: 1 }],
+  });
+  assert.deepEqual(
+    twoStepComposing.update({ text: "guá -", focus: 5, anchor: 5, offset: 0 }),
+    { disarm: false },
+  );
+  assert.equal(twoStepComposing.ownTrailingSpaceCaret, 4);
+  assert.equal(twoStepComposing.hostCursor().charBefore, " ");
+
+  const twoStepForeignEdit = new SurroundingTracker();
+  twoStepForeignEdit.update({ text: "\uFEFF", focus: 1, anchor: 1, offset: 0 });
+  twoStepForeignEdit.noteReply({
+    handled: true,
+    emits: [{ type: "commit", text: "guá " }],
+  });
+  assert.deepEqual(
+    twoStepForeignEdit.update({
+      text: "\uFEFFguá ",
+      focus: 5,
+      anchor: 5,
+      offset: 0,
+    }),
+    { disarm: false },
+  );
+  twoStepForeignEdit.noteReply({
+    handled: true,
+    emits: [{ type: "preedit", text: "-", caret: 1 }],
+  });
+  assert.deepEqual(
+    twoStepForeignEdit.update({
+      text: "Xguá -",
+      focus: 6,
+      anchor: 6,
+      offset: 0,
+    }),
+    { disarm: true },
+  );
+
+  // 8. Coalesced 1-unit commit after delete rejects false `"exact"` when sentinel is gone.
+  const coalescedFullWidthComma = new SurroundingTracker();
+  coalescedFullWidthComma.update({
+    text: "\uFEFF",
+    focus: 1,
+    anchor: 1,
+    offset: 0,
+  });
+  coalescedFullWidthComma.noteReply({
+    handled: true,
+    emits: [{ type: "commit", text: "guá " }],
+  });
+  coalescedFullWidthComma.noteReply({
+    handled: true,
+    emits: [
+      { type: "deleteSurrounding", offset: -1, count: 1 },
+      { type: "commit", text: "，" },
+    ],
+  });
+  assert.deepEqual(
+    coalescedFullWidthComma.update({
+      text: "guá，",
+      focus: 4,
+      anchor: 4,
+      offset: 0,
+    }),
+    { disarm: false },
+  );
+  assert.equal(coalescedFullWidthComma.hostCursor().available, true);
+
+  // Real BOM still present matches `"exact"` cleanly.
+  const coalescedFullWidthCommaBom = new SurroundingTracker();
+  coalescedFullWidthCommaBom.update({
+    text: "\uFEFF",
+    focus: 1,
+    anchor: 1,
+    offset: 0,
+  });
+  coalescedFullWidthCommaBom.noteReply({
+    handled: true,
+    emits: [{ type: "commit", text: "guá " }],
+  });
+  coalescedFullWidthCommaBom.noteReply({
+    handled: true,
+    emits: [
+      { type: "deleteSurrounding", offset: -1, count: 1 },
+      { type: "commit", text: "，" },
+    ],
+  });
+  assert.deepEqual(
+    coalescedFullWidthCommaBom.update({
+      text: "\uFEFFguá，",
+      focus: 5,
+      anchor: 5,
+      offset: 0,
+    }),
+    { disarm: false },
+  );
+  assert.equal(coalescedFullWidthCommaBom.hostCursor().available, true);
+
+  // 9. Two coalesced 1-unit commits reject false `"exact"` when sentinel is gone.
+  const coalescedOneUnitCommits = new SurroundingTracker();
+  coalescedOneUnitCommits.update({
+    text: "\uFEFF",
+    focus: 1,
+    anchor: 1,
+    offset: 0,
+  });
+  coalescedOneUnitCommits.noteReply({
+    handled: true,
+    emits: [{ type: "commit", text: "我" }],
+  });
+  coalescedOneUnitCommits.noteReply({
+    handled: true,
+    emits: [{ type: "commit", text: "我" }],
+  });
+  assert.deepEqual(
+    coalescedOneUnitCommits.update({
+      text: "我我",
+      focus: 2,
+      anchor: 2,
+      offset: 0,
+    }),
+    { disarm: false },
+  );
+  assert.equal(coalescedOneUnitCommits.hostCursor().available, true);
+});
