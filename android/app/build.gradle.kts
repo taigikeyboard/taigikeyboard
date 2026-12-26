@@ -37,7 +37,7 @@ android {
         // versionCode is a literal (epoch minutes at the stamp), so the Play
         // bundle and the GitHub APK of one commit carry the same code. Play
         // refuses a code it has seen: run the command again for a new one.
-        versionCode = 29970334
+        versionCode = 29971725
         versionName = "3.11.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
