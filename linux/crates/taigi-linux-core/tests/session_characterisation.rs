@@ -1449,8 +1449,8 @@ fn idle_alphanumeric_keys_prepend_han_lo_space_across_capable_terminal_and_selec
     );
     assert_eq!(terminal.press_with('w' as u32, 0), (false, Vec::new()));
 
-    // Commit look-around across digits: 100| + 我 -> " 我", 100| + guá -> "guá ",
-    // and Han-Lo OFF 100| + 我 -> "我".
+    // Commit look-around across digits: 100| + 我 -> " 我", 100| + guá -> " guá ",
+    // (ON, OFF) 100| + guá -> " guá " and 100| + 我 -> "我", and (OFF, *, *) 100| + guá -> "guá".
     let mut digit_commit = Session::new(true, true);
     set_capabilities(&mut digit_commit.state, CAP_SURROUNDING_TEXT);
     SettingsFileStore::new(&digit_commit._directory.path().join("config"))
@@ -1492,7 +1492,7 @@ fn idle_alphanumeric_keys_prepend_han_lo_space_across_capable_terminal_and_selec
         digit_commit.press_with(RETURN, state::SHIFT).1,
         [
             Emit::ClearPreedit,
-            commit("guá"),
+            commit(" guá"),
             commit(" "),
             Emit::HideLookupTable
         ]
@@ -1501,6 +1501,24 @@ fn idle_alphanumeric_keys_prepend_han_lo_space_across_capable_terminal_and_selec
     SettingsFileStore::new(&digit_commit._directory.path().join("config"))
         .update(|doc| doc.set_bool(&keys::IS_HAN_LO_AUTO_SPACE_ENABLED, false))
         .expect("settings");
+    set_surrounding_text(
+        &digit_commit.runtime,
+        digit_commit.token,
+        &mut digit_commit.state,
+        Some(("100", 3, 3)),
+    );
+    for ch in "gua2".chars() {
+        digit_commit.press(ch as u32);
+    }
+    assert_eq!(
+        digit_commit.press_with(RETURN, state::SHIFT).1,
+        [
+            Emit::ClearPreedit,
+            commit(" guá"),
+            commit(" "),
+            Emit::HideLookupTable
+        ]
+    );
     set_surrounding_text(
         &digit_commit.runtime,
         digit_commit.token,
@@ -1519,5 +1537,22 @@ fn idle_alphanumeric_keys_prepend_han_lo_space_across_capable_terminal_and_selec
     assert_eq!(
         digit_commit.press(RETURN),
         [Emit::ClearPreedit, commit("我"), Emit::HideLookupTable]
+    );
+
+    SettingsFileStore::new(&digit_commit._directory.path().join("config"))
+        .update(|doc| doc.set_bool(&keys::IS_AUTO_SPACE_ENABLED, false))
+        .expect("settings");
+    set_surrounding_text(
+        &digit_commit.runtime,
+        digit_commit.token,
+        &mut digit_commit.state,
+        Some(("100", 3, 3)),
+    );
+    for ch in "gua2".chars() {
+        digit_commit.press(ch as u32);
+    }
+    assert_eq!(
+        digit_commit.press_with(RETURN, state::SHIFT).1,
+        [Emit::ClearPreedit, commit("guá"), Emit::HideLookupTable]
     );
 }

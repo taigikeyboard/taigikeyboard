@@ -664,7 +664,41 @@ final class RustEngineBridgeContinuousTests: XCTestCase {
             generation: envelopeGen,
             hostCursor: .available(caretMatchesArm: false, charBefore: "0", charAfter: ""),
         )
-        XCTAssertEqual(romanAfterDigit.outcome, finalized(earnsAutoSpace: true, prependsLeadingSpace: false, appendsTrailingSpace: true, nextArm: .autoSpaceArmRomanSpace))
+        XCTAssertEqual(romanAfterDigit.outcome, finalized(earnsAutoSpace: true, prependsLeadingSpace: true, appendsTrailingSpace: true, nextArm: .autoSpaceArmRomanSpace))
+
+        _ = RustEngineBridge.composingStart("gua", settings: onNoHanLo, generation: envelopeGen)
+        let romanAfterDigitNoHanLo = RustEngineBridge.composingCommitContinuous(
+            guaPick,
+            settings: onNoHanLo,
+            generation: envelopeGen,
+            hostCursor: .available(caretMatchesArm: false, charBefore: "0", charAfter: ""),
+        )
+        XCTAssertEqual(romanAfterDigitNoHanLo.outcome, finalized(earnsAutoSpace: true, prependsLeadingSpace: true, appendsTrailingSpace: true, nextArm: .autoSpaceArmRomanSpace))
+
+        let allOff = StubEngineSettings(
+            isHanjiFirst: true,
+            isAutoSpaceEnabled: false,
+            isHanLoAutoSpaceEnabled: false,
+            isHanLoInWordHyphenEnabled: false,
+        )
+        _ = RustEngineBridge.composingStart("gua", settings: allOff, generation: envelopeGen)
+        let romanAfterDigitAllOff = RustEngineBridge.composingCommitContinuous(
+            guaPick,
+            settings: allOff,
+            generation: envelopeGen,
+            hostCursor: .available(caretMatchesArm: false, charBefore: "0", charAfter: ""),
+        )
+        XCTAssertEqual(romanAfterDigitAllOff.outcome, finalized(earnsAutoSpace: true, prependsLeadingSpace: false))
+
+        let romanPredAfterDigitNoHanLo = RustEngineBridge.composingCommitPrediction(
+            RustEngineBridge.PredictionPick(script: .roman, roman: "guá", hanji: "我", canonicalTl: "guá", canonicalText: "我"),
+            settings: onNoHanLo,
+            generation: envelopeGen,
+            hostCursor: .available(caretMatchesArm: false, charBefore: "0", charAfter: ""),
+        )
+        XCTAssertEqual(romanPredAfterDigitNoHanLo?.prependsLeadingSpace, true)
+        XCTAssertEqual(romanPredAfterDigitNoHanLo?.appendsTrailingSpace, true)
+        XCTAssertEqual(romanPredAfterDigitNoHanLo?.nextArm, .autoSpaceArmRomanSpace)
 
         _ = RustEngineBridge.composingStart("khoo", settings: onHanLoSpace, generation: envelopeGen)
         let fullWidthBefore = RustEngineBridge.composingCommitContinuous(
@@ -699,6 +733,15 @@ final class RustEngineBridgeContinuousTests: XCTestCase {
             hostCursor: .available(caretMatchesArm: false, charBefore: "0", charAfter: ""),
         )
         XCTAssertEqual(tpsAfterDigit.outcome, finalized(earnsAutoSpace: false, prependsLeadingSpace: false))
+
+        _ = RustEngineBridge.composingStart("gua", settings: tpsHanLo, generation: envelopeGen)
+        let tpsRomanAfterDigit = RustEngineBridge.composingCommitContinuous(
+            guaPick,
+            settings: tpsHanLo,
+            generation: envelopeGen,
+            hostCursor: .available(caretMatchesArm: false, charBefore: "0", charAfter: ""),
+        )
+        XCTAssertEqual(tpsRomanAfterDigit.outcome, finalized(earnsAutoSpace: true, prependsLeadingSpace: false))
 
         let predAfterDigit = RustEngineBridge.composingCommitPrediction(
             RustEngineBridge.PredictionPick(script: .hanji, roman: "khoo", hanji: "箍", canonicalTl: "khoo", canonicalText: "箍"),

@@ -478,13 +478,14 @@ test("idle alphanumeric keys prepend Han-Lo space after Hanji without trailing a
   await commitCandidate(page, stdEditor, "khoo", "箍");
   await expectText(stdEditor, "100 箍");
 
-  // Digit before Roman commit does not prepend (Alnum| -> Alnum).
+  // Digit before Roman commit prepends under Switch 1 (100| + guá -> "100 guá ").
   await seedRaw(stdEditor, "100");
   await stdEditor.press("`");
   await commitRaw(stdEditor, "gua2");
-  await expectText(stdEditor, "100guá ");
+  await expectText(stdEditor, "100 guá ");
 
-  // Under AUTO_ON (Han-Lo OFF), idle digits, Telex tone keys, and digit-before-Hanji stay adjacent.
+  // Under AUTO_ON (Han-Lo OFF), idle digits, Telex tone keys, and digit-before-Hanji stay adjacent;
+  // digit-before-Roman commits still prepend.
   const offEditor = await open(page, {
     settings: { ...AUTO_ON, toneInputScheme: "telex" },
   });
@@ -499,4 +500,18 @@ test("idle alphanumeric keys prepend Han-Lo space after Hanji without trailing a
   await seedRaw(offEditor, "100");
   await commitCandidate(page, offEditor, "khoo", "箍");
   await expectText(offEditor, "100箍");
+  const autoOnStdEditor = await open(page, { settings: AUTO_ON });
+  await seedRaw(autoOnStdEditor, "100");
+  await autoOnStdEditor.press("`");
+  await commitRaw(autoOnStdEditor, "gua2");
+  await expectText(autoOnStdEditor, "100 guá ");
+
+  // Under ALL_OFF (OFF, *, *), digit-before-Roman commits do not prepend.
+  const allOffEditor = await open(page, {
+    settings: { autoSpaceEnabled: false },
+  });
+  await seedRaw(allOffEditor, "100");
+  await allOffEditor.press("`");
+  await commitRaw(allOffEditor, "gua2");
+  await expectText(allOffEditor, "100guá");
 });
