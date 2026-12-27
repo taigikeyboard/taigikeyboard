@@ -5,8 +5,10 @@
 //! `swift` probe against the macOS 27 SDK.
 
 use taigi_desktop_core::keys::{
-    mini_keyboard_key, KeyEventSnapshot, KeyModifiers, LineEdgeKey, NavigationKey, RecordedPress,
+    is_keypad_key_code, mini_keyboard_key, KeyEventSnapshot, KeyModifiers, LineEdgeKey,
+    NavigationKey, RecordedPress,
 };
+use taigi_desktop_core::policies::{is_bare_shifted_chord_key, is_punctuation_chord_key};
 
 use crate::proto::KeyEvent;
 
@@ -18,6 +20,7 @@ pub(crate) const SHIFT: u64 = 1 << 17;
 pub(crate) const CONTROL: u64 = 1 << 18;
 pub(crate) const OPTION: u64 = 1 << 19;
 pub(crate) const COMMAND: u64 = 1 << 20;
+const NUMERIC_PAD: u64 = 1 << 21;
 
 /// Carbon's ANSI key codes (`kVK_ANSI_*`, positions on the keyboard) for the
 /// number row and keypad keys the core reads by position, each with the code
@@ -83,6 +86,99 @@ pub(crate) fn snapshot(event: &KeyEvent) -> KeyEventSnapshot {
         line_edge_key: event.special_key.and_then(line_edge_key),
         is_remapped: false,
     }
+}
+
+/// The US Shift layer for non-letter keys, used to resolve bare-shifted TPS
+/// punctuation chords (e.g. `⌥1` → `!` → `！`) and shifted Option chords.
+fn us_shifted_character(unshifted: &str) -> Option<&'static str> {
+    match unshifted {
+        "`" => Some("~"),
+        "1" => Some("!"),
+        "2" => Some("@"),
+        "3" => Some("#"),
+        "4" => Some("$"),
+        "5" => Some("%"),
+        "6" => Some("^"),
+        "7" => Some("&"),
+        "8" => Some("*"),
+        "9" => Some("("),
+        "0" => Some(")"),
+        "-" => Some("_"),
+        "=" => Some("+"),
+        "[" => Some("{"),
+        "]" => Some("}"),
+        "\\" => Some("|"),
+        ";" => Some(":"),
+        "'" => Some("\""),
+        "," => Some("<"),
+        "." => Some(">"),
+        "/" => Some("?"),
+        _ => None,
+    }
+}
+
+/// Rewrites a macOS snapshot for TPS punctuation chords (#1243, aligned with
+/// #1413/#1414) so `taigi_desktop_core`'s `tps_punctuation_chord` handles
+/// them without altering Windows/Linux behavior:
+/// - Option (⌥) replaces Control (⌃) as the TPS punctuation chord modifier on
+///   macOS, and Control on a mapped punctuation key is rewritten to a host
+///   chord (Alt) so the core leaves it to the host app.
+/// - Bare main-block keys in `policies::is_bare_shifted_chord_key` (except
+///   `=`) type the full-width mark of their US Shift layer (e.g. `⌥1` → `！`,
+///   `⌥/` → `？`, `⌥-` → `——`). Keypad keys (`is_keypad_key_code` /
+///   `NUMERIC_PAD`) are excluded.
+/// - `⌥=` and `⌃=` are excluded from TPS punctuation chords; plain `+`
+///   (`Shift + =`) still maps to `＋` via `full_width_mapped`.
+pub(crate) fn tps_punctuation_snapshot(
+    event: &KeyEvent,
+    snapshot: &KeyEventSnapshot,
+) -> Option<KeyEventSnapshot> {
+    if snapshot.is_named_special_key {
+        return None;
+    }
+    let mods = snapshot.modifiers;
+    if mods.control && !mods.alt && !mods.win {
+        if snapshot
+            .unmodified_characters()
+            .is_some_and(is_punctuation_chord_key)
+        {
+            return Some(KeyEventSnapshot {
+                modifiers: KeyModifiers {
+                    control: false,
+                    alt: true,
+                    ..mods
+                },
+                ..snapshot.clone()
+            });
+        }
+        return None;
+    }
+    if !mods.alt || mods.control || mods.win {
+        return None;
+    }
+    if event.modifier_flags & NUMERIC_PAD != 0 || snapshot.key_code.is_some_and(is_keypad_key_code)
+    {
+        return None;
+    }
+    let unmodified = snapshot.unmodified_characters()?;
+    let mark_key = if mods.shift || (is_bare_shifted_chord_key(unmodified) && unmodified != "=") {
+        us_shifted_character(unmodified).unwrap_or(unmodified)
+    } else {
+        unmodified
+    };
+    if !is_punctuation_chord_key(mark_key) {
+        return None;
+    }
+    Some(KeyEventSnapshot {
+        characters_ignoring_modifiers: Some(mark_key.to_owned()),
+        modifiers: KeyModifiers {
+            shift: mods.shift,
+            control: true,
+            alt: false,
+            win: false,
+        },
+        ..snapshot.clone()
+    })
 }
 
 /// Whether `event` is a click on a cap TL and POJ do not have — a TPS glyph
@@ -397,5 +493,90 @@ mod tests {
         let mut empty = event("a", 0);
         empty.characters_ignoring_modifiers = Some(String::new());
         assert_eq!(snapshot(&empty).unmodified_characters(), Some(""));
+    }
+
+    #[test]
+    fn tps_punctuation_chord_uses_option_on_mac_and_excludes_equal_and_keypad() {
+        let make = |chars: &str, unmod: &str, flags: u64, key_code: Option<u32>| KeyEvent {
+            key_code,
+            characters: Some(chars.to_owned()),
+            characters_ignoring_modifiers: Some(unmod.to_owned()),
+            modifier_flags: flags,
+            special_key: None,
+            mini_keyboard_text: None,
+        };
+
+        // Bare shifted keys (1..0, /, -) and mapped bare punctuation (, . ; [)
+        // under Option rewrite to Control + mark_key.
+        for (chars, unmod, key_code, expected) in [
+            ("¡", "1", Some(0x12), "!"),
+            ("™", "2", Some(0x13), "@"),
+            ("£", "3", Some(0x14), "#"),
+            ("¢", "4", Some(0x15), "$"),
+            ("∞", "5", Some(0x17), "%"),
+            ("§", "6", Some(0x16), "^"),
+            ("¶", "7", Some(0x1A), "&"),
+            ("•", "8", Some(0x1C), "*"),
+            ("ª", "9", Some(0x19), "("),
+            ("º", "0", Some(0x1D), ")"),
+            ("–", "-", Some(0x1B), "_"),
+            ("÷", "/", Some(0x2C), "?"),
+            ("≤", ",", Some(0x2B), ","),
+            ("≥", ".", Some(0x2F), "."),
+            ("…", ";", Some(0x29), ";"),
+            ("“", "[", Some(0x21), "["),
+        ] {
+            let ev = make(chars, unmod, OPTION, key_code);
+            let snap = snapshot(&ev);
+            let rewritten = tps_punctuation_snapshot(&ev, &snap).expect(unmod);
+            assert_eq!(
+                rewritten.characters_ignoring_modifiers.as_deref(),
+                Some(expected),
+                "{unmod}"
+            );
+            assert_eq!(rewritten.modifiers, KeyModifiers::CONTROL, "{unmod}");
+        }
+
+        // Option + Shift + punctuation keeps Shift and resolves the shifted mark.
+        let opt_shift_comma = make("¯", "<", OPTION | SHIFT, Some(0x2B));
+        let rewritten =
+            tps_punctuation_snapshot(&opt_shift_comma, &snapshot(&opt_shift_comma)).unwrap();
+        assert_eq!(
+            rewritten.characters_ignoring_modifiers.as_deref(),
+            Some("<")
+        );
+        assert_eq!(
+            rewritten.modifiers,
+            KeyModifiers::CONTROL.with(KeyModifiers::SHIFT)
+        );
+
+        // `=` is excluded from bare Option/Control chords (`⌥=`, `⌃=`), as are
+        // host-reserved `~`, letters, and keypad keys.
+        for (chars, unmod, flags, key_code) in [
+            ("≠", "=", OPTION, Some(0x18)),
+            ("=", "=", CONTROL, Some(0x18)),
+            ("`", "~", OPTION | SHIFT, Some(0x32)),
+            ("ß", "s", OPTION, Some(0x01)),
+            ("¡", "1", OPTION, Some(0x53)),         // kVK_ANSI_Keypad1
+            ("–", "-", OPTION, Some(0x4E)),         // kVK_ANSI_KeypadMinus
+            ("÷", "/", OPTION, Some(0x4B)),         // kVK_ANSI_KeypadDivide
+            ("≠", "=", OPTION, Some(0x51)),         // kVK_ANSI_KeypadEquals
+            ("–", "-", OPTION | NUMERIC_PAD, None), // numericPad flag without key_code
+        ] {
+            let ev = make(chars, unmod, flags, key_code);
+            assert!(
+                tps_punctuation_snapshot(&ev, &snapshot(&ev)).is_none(),
+                "{unmod} flags={flags:#x} key_code={key_code:?}"
+            );
+        }
+
+        // Control on mapped punctuation keys (`,`, `[`) is rewritten to a host
+        // chord (Alt) so the core passes it to the host.
+        for (chars, unmod, flags) in [(",", ",", CONTROL), ("\u{1B}", "[", CONTROL)] {
+            let ev = make(chars, unmod, flags, None);
+            let rewritten = tps_punctuation_snapshot(&ev, &snapshot(&ev)).expect(unmod);
+            assert!(!rewritten.modifiers.control, "{unmod}");
+            assert!(rewritten.modifiers.alt, "{unmod}");
+        }
     }
 }
