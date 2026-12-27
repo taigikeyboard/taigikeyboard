@@ -2755,3 +2755,106 @@ fn idle_alphanumeric_prepend_gates_and_executes_without_arming_trailing_space() 
     assert!(!tps.run(ComposingKeyIntent::PassThrough, &key("1")));
     assert!(tps.calls().is_empty(), "{:?}", tps.calls());
 }
+
+#[test]
+fn digit_before_roman_commit_and_mid_composition_han_lo_digit_insert() {
+    use taigi_desktop_core::keys::ToneInputScheme;
+
+    let cursor = |before: &str| {
+        Some(HostCursorContext {
+            availability: HostContextAvailability::HostContextAvailable as i32,
+            caret_matches_arm: false,
+            char_before: before.to_owned(),
+            char_after: String::new(),
+            can_delete_surrounding: true,
+        })
+    };
+
+    // (ON, OFF, *): 0| + Roman commit prepends; 0| + Hanji commit does not.
+    let mut on_off = new_rig(true);
+    on_off.surface.host_cursor = cursor("0");
+    on_off.type_word("gua2");
+    assert!(on_off.run(ComposingKeyIntent::Commit, &no_key()));
+    assert_eq!(
+        on_off.calls(),
+        ["commit  guá", "list closed", "insert \" \"", "arm"]
+    );
+    on_off.surface.calls.clear();
+    on_off.surface.host_cursor = cursor("0");
+    on_off.type_word("gua");
+    on_off.select_cell("我");
+    assert!(on_off.run(ComposingKeyIntent::CommitAlternateScript, &no_key()));
+    assert_eq!(
+        on_off.calls(),
+        ["commit  guá", "list closed", "insert \" \"", "arm"]
+    );
+    drop(on_off);
+
+    // (ON, ON, *): 0| + Roman commit prepends.
+    let mut on_on = configured_rig(true, |settings| {
+        settings.set_bool(&keys::IS_HAN_LO_AUTO_SPACE_ENABLED, true);
+    });
+    on_on.surface.host_cursor = cursor("0");
+    on_on.type_word("gua2");
+    assert!(on_on.run(ComposingKeyIntent::Commit, &no_key()));
+    assert_eq!(
+        on_on.calls(),
+        ["commit  guá", "list closed", "insert \" \"", "arm"]
+    );
+    on_on.surface.calls.clear();
+    on_on.surface.host_cursor = cursor("0");
+    on_on.type_word("gua");
+    on_on.select_cell("我");
+    assert!(on_on.run(ComposingKeyIntent::CommitAlternateScript, &no_key()));
+    assert_eq!(
+        on_on.calls(),
+        ["commit  guá", "list closed", "insert \" \"", "arm"]
+    );
+    drop(on_on);
+
+    // (OFF, *, *) and TPS do not prepend before Roman commits after a digit.
+    let mut off = new_rig(false);
+    off.surface.host_cursor = cursor("0");
+    off.type_word("gua2");
+    assert!(off.run(ComposingKeyIntent::Commit, &no_key()));
+    assert_eq!(off.calls(), ["commit guá", "list closed"]);
+    drop(off);
+
+    let mut tps = configured_tps_rig(|settings| {
+        settings.set_bool(&keys::IS_AUTO_SPACE_ENABLED, true);
+        settings.set_bool(&keys::IS_HAN_LO_AUTO_SPACE_ENABLED, true);
+    });
+    tps.surface.host_cursor = cursor("0");
+    tps.type_word("gua2");
+    assert!(tps.run(ComposingKeyIntent::Commit, &no_key()));
+    assert_eq!(tps.calls(), ["commit guá", "list closed"]);
+    drop(tps);
+
+    // Mid-composition Telex: gua (我) + CommitThenInsert("0") spaces under (ON, ON, *) only.
+    let mut telex_on = configured_rig(true, |settings| {
+        settings.set_bool(&keys::IS_HAN_LO_AUTO_SPACE_ENABLED, true);
+        settings.set_choice(&keys::TONE_INPUT_SCHEME, ToneInputScheme::Telex);
+    });
+    telex_on.surface.host_cursor = cursor("");
+    telex_on.type_word("gua");
+    telex_on.select_cell("我");
+    assert!(telex_on.run(
+        ComposingKeyIntent::CommitThenInsert("0".to_owned()),
+        &no_key()
+    ));
+    assert_eq!(telex_on.calls(), ["commit 我 0", "list closed"]);
+    drop(telex_on);
+
+    let mut telex_off = configured_rig(true, |settings| {
+        settings.set_bool(&keys::IS_HAN_LO_AUTO_SPACE_ENABLED, false);
+        settings.set_choice(&keys::TONE_INPUT_SCHEME, ToneInputScheme::Telex);
+    });
+    telex_off.surface.host_cursor = cursor("");
+    telex_off.type_word("gua");
+    telex_off.select_cell("我");
+    assert!(telex_off.run(
+        ComposingKeyIntent::CommitThenInsert("0".to_owned()),
+        &no_key()
+    ));
+    assert_eq!(telex_off.calls(), ["commit 我0", "list closed"]);
+}
