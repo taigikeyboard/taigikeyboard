@@ -554,6 +554,7 @@ pub(crate) fn assemble_candidates(
                             prev_in_neutral,
                             at_buffer_start,
                             han_lo_auto_space,
+                            !config.is_tps_layout(),
                         )
                     }) {
                         let composed_from_edges = slot0.edge_count >= 2;

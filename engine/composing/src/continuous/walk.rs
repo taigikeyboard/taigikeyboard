@@ -492,6 +492,7 @@ pub(super) fn walker_slot0(
     prev_in_neutral: bool,
     at_buffer_start: bool,
     han_lo_auto_space: bool,
+    allow_roman_digit: bool,
 ) -> WalkerSlot0 {
     let crate::shadow::ContinuousKeys {
         shadow,
@@ -562,6 +563,7 @@ pub(super) fn walker_slot0(
         prev_in_neutral,
         at_buffer_start,
         han_lo_auto_space,
+        allow_roman_digit,
         han_lo_in_word_joiner,
     );
     // v3.5.9 B-4 (Codex pre-impl BLOCK #2 close): the walker
@@ -695,6 +697,7 @@ pub(crate) fn sentence_hanji(
     prev_in_neutral: bool,
     at_buffer_start: bool,
     han_lo_auto_space: bool,
+    allow_roman_digit: bool,
     han_lo_in_word_joiner: Option<&str>,
 ) -> Option<String> {
     let shadow_to_raw_end = &continuous_keys.shadow_to_raw_end;
@@ -785,6 +788,13 @@ pub(crate) fn sentence_hanji(
                 }
                 _ => piece,
             };
+            let is_alnum_word_boundary = !out.is_empty()
+                && !out.ends_with('-')
+                && !piece.starts_with(['-', '·'])
+                && ((han_lo_auto_space
+                    && phonetics::api::is_han_lo_alphanumeric_boundary(&out, &piece))
+                    || (allow_roman_digit
+                        && crate::commit_text::is_roman_digit_word_boundary(&out, &piece)));
             if choice.hanji.is_some() && leading != phonetics::api::LeadingKhinsiann::None {
                 if out.ends_with('-') && piece.starts_with('-') {
                     out.push_str(piece.trim_start_matches('-'));
@@ -795,12 +805,14 @@ pub(crate) fn sentence_hanji(
                 phonetics::api::push_hanji_with_interword_khinsiann(&mut out, &piece, true);
             } else if edge_idx > 0
                 && typed_run > 0
-                && crate::commit_text::starts_with_romanization(&piece)
+                && (crate::commit_text::starts_with_romanization(&piece)
+                    || (phonetics::api::starts_with_ascii_digit(&piece) && is_alnum_word_boundary))
                 && !piece.starts_with('-')
                 && !out.ends_with('-')
             {
-                // A `-` / `--` the user typed in front of a romanized word
-                // stays, as the nailed commit keeps it (`我tsia̍h--lâi`).
+                // A `-` / `--` the user typed in front of a romanized word (or a
+                // digit word on a spaced boundary) stays, as the nailed commit
+                // keeps it (`我tsia̍h--lâi`, `打-110`, `phah-110`).
                 out.extend(std::iter::repeat_n('-', typed_run));
                 out.push_str(&piece);
             } else if edge_idx == 0
@@ -811,13 +823,9 @@ pub(crate) fn sentence_hanji(
             {
                 out.push_str(raw_leading_run);
                 out.push_str(&piece);
-            } else if han_lo_auto_space
-                && !out.is_empty()
-                && !out.ends_with('-')
-                && !piece.starts_with(['-', '·'])
-                && phonetics::api::is_han_lo_boundary(&out, &piece)
-            {
-                // D7 Rule 2: cross-word Hanji↔Latin edge joins always use ' '.
+            } else if is_alnum_word_boundary {
+                // D7 Rule 2: cross-word Hanji↔Alnum (when Han-Lo ON) and
+                // non-TPS Roman↔Digit edge joins always use ' '.
                 out.push(' ');
                 out.push_str(&piece);
             } else {
