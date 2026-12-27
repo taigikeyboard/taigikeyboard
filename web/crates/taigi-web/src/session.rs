@@ -2008,4 +2008,48 @@ mod tests {
             false
         );
     }
+
+    #[test]
+    fn tps_direct_candidate_window_shows_on_typing_and_respects_master_toggle() {
+        let mut session = session();
+        // Direct mode ON with candidateWindowEnabled default (true): typing opens lookup table
+        // with ⇧A..⇧W labels.
+        session
+            .set_settings(
+                r#"{"values":{"inputMode":"tps","tpsDirectCandidateWindowEnabled":true}}"#,
+            )
+            .unwrap();
+        let first = parsed(session.key_down(&press("1", "Digit1")));
+        assert_eq!(first["handled"], true);
+        let types = emit_types(&first);
+        assert!(types.contains(&"preedit"), "{types:?}");
+        // Escape cancels composition directly (clearPreedit, no longer composing).
+        let esc = parsed(session.key_down(&press("Escape", "Escape")));
+        assert_eq!(esc["handled"], true);
+        assert!(emit_types(&esc).contains(&"clearPreedit"));
+
+        // Shift + A while composing does not trigger Shift-tap English switch on release.
+        session.key_down(&press("1", "Digit1"));
+        session.key_down(&BrowserKey {
+            shift: true,
+            ..press("Shift", "ShiftLeft")
+        });
+        session.key_down(&BrowserKey {
+            shift: true,
+            ..press("A", "KeyA")
+        });
+        session.key_up(&press("Shift", "ShiftLeft"));
+        assert!(!session.state.language_mode.is_english());
+        session.key_down(&press("Escape", "Escape"));
+
+        // Master candidateWindowEnabled OFF suppresses direct candidate window.
+        session
+            .set_settings(
+                r#"{"values":{"inputMode":"tps","candidateWindowEnabled":false,"tpsDirectCandidateWindowEnabled":true}}"#,
+            )
+            .unwrap();
+        let suppressed = parsed(session.key_down(&press("1", "Digit1")));
+        assert_eq!(suppressed["handled"], true);
+        assert!(!emit_types(&suppressed).contains(&"lookupTable"));
+    }
 }

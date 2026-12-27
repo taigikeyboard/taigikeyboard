@@ -80,7 +80,16 @@ mod tests {
             CandidateIndexLabel::text_for_slot(9, CandidateSlotKeySet::Digits),
             ""
         );
-        assert_eq!(CandidateIndexLabel::widest_label_forms().len(), 9 * 4);
+        let tps_shifted: Vec<String> = (0..9)
+            .map(|slot| {
+                CandidateIndexLabel::text_for_slot(slot, CandidateSlotKeySet::TpsShiftedLetters)
+            })
+            .collect();
+        assert_eq!(
+            tps_shifted,
+            ["⇧A", "⇧S", "⇧Z", "⇧X", "⇧C", "⇧Q", "⇧W", "⇧F", "⇧V"]
+        );
+        assert_eq!(CandidateIndexLabel::widest_label_forms().len(), 9 * 5);
     }
 
     /// The row a nine-cell page numbers, as a layout would answer it.

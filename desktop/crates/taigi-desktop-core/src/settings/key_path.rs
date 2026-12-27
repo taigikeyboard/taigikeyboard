@@ -50,6 +50,7 @@ pub fn key_path_settings() -> Vec<KeyPathSetting> {
         keys::IS_HAN_LO_AUTO_SPACE_ENABLED,
         keys::IS_HAN_LO_IN_WORD_HYPHEN_ENABLED,
         keys::IS_CANDIDATE_WINDOW_ENABLED,
+        keys::IS_TPS_DIRECT_CANDIDATE_WINDOW_ENABLED,
         keys::IS_LITERAL_ROMAN_CANDIDATE_ENABLED,
         keys::IS_NASAL_MARKER_UPPERCASE_ENABLED,
         keys::IS_KHINSIANN_IN_HANJI_ENABLED,

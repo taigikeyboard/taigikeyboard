@@ -196,6 +196,7 @@ export class Settings {
       candidateAppearanceMode,
       candidateDisplayMode,
       candidateTextSize,
+      candidateWindowEnabled,
       fHyphenEnabled,
       fontType,
       hanLoAutoSpaceEnabled,
@@ -206,6 +207,7 @@ export class Settings {
       khinsiannInHanjiEnabled,
       outputBothScripts,
       tpsAutoCorrectEnabled,
+      tpsDirectCandidateWindowEnabled,
       tpsKeyboardShown,
       tpsManualConversionEnabled,
     } = elements;
@@ -243,6 +245,14 @@ export class Settings {
     // Manual TPS conversion via Shift tap (`allows_tps_manual_conversion`):
     // greys outside TPS while keeping its stored value.
     tpsManualConversionEnabled.disabled = !isTyping;
+    // TPS direct candidate window mode (`allows_tps_direct_candidate_window`):
+    // greys outside TPS or when Show Candidate Window is off, while keeping its
+    // stored value.
+    const candidateWindow = /** @type {HTMLInputElement} */ (
+      candidateWindowEnabled
+    );
+    tpsDirectCandidateWindowEnabled.disabled =
+      !isTyping || !candidateWindow.checked;
     // No Hanji to lead with (`allows_swap_toggle`) or mark (`shows_hanji`).
     const isRomanOnly = candidateDisplayMode.value === "romanOnly";
     isTranslateSwapped.disabled = isRomanOnly;
