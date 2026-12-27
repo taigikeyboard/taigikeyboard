@@ -289,26 +289,27 @@ fn fused_shadow(raw: &str, mode: InputMode) -> String {
 fn fused_shadow_with_barriers(
     raw: &str,
     mode: InputMode,
-) -> (String, Vec<usize>, Vec<(usize, usize)>) {
+) -> (String, Vec<usize>, Vec<usize>, Vec<(usize, usize)>) {
     let lower = lookup_form(raw);
     let (canonical, _) = canonicalize_poj_shadow(&lower, mode);
     let layers = separator_layers(&canonical, mode);
-    let (barriers, hyphen_runs) = match mode {
+    let (barriers, space_barriers, hyphen_runs) = match mode {
         InputMode::Tps => {
-            let mut barriers = layers.space_barriers;
+            let space_barriers = layers.space_barriers;
+            let mut barriers = space_barriers.clone();
             for &b in &layers.barriers {
                 if b > 0 && b < layers.shadow.len() && !barriers.contains(&b) {
                     barriers.push(b);
                 }
             }
             barriers.sort_unstable();
-            (barriers, Vec::new())
+            (barriers, space_barriers, Vec::new())
         }
         InputMode::Tl | InputMode::Poj | InputMode::English => {
-            (layers.barriers, layers.hyphen_runs)
+            (layers.barriers, Vec::new(), layers.hyphen_runs)
         }
     };
-    (layers.shadow, barriers, hyphen_runs)
+    (layers.shadow, barriers, space_barriers, hyphen_runs)
 }
 
 /// Canonicalize POJ-display input (`pe̍h-ōe-jī`, `chóa`, `peⁿ`, `so͘`)

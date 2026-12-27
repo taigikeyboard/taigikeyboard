@@ -219,22 +219,20 @@ fn tps_typed_marks_and_spaces_pin_the_reading() {
             "{raw} lists {hanji}: {cells:?}"
         );
     }
-    // Controls: no mark and no space keep every reading (§17 case 2), and
-    // the interior-space phrases §31 / §35 rely on stay.
+    // Controls: no mark and no space keep every reading (§17 case 2);
+    // hyphen-only `-` separates syllables without pinning tone (`ㄇ-ㄒㄧ`,
+    // `ㄉㄞ-ㆣㄧˋ`); space pins tone 1 / 4 (`ㄍㄠ ㄉㄞ˪`, `ㄍㆲ ㄍㄛ˪`,
+    // `ㄍㄠ ㄏㄨㆤ˫`, `ㄅㄨㄣ ㄐㆪˊ`).
     for (raw, hanji) in [
         ("ㄉㄞㄨㄢ", "台灣"),
         ("ㄌㄧㄫㆤ", "冷的"),
         ("ㄍㄠ ㄉㄞ˪", "交代"),
-        ("ㄇ ㄒㄧ", "毋是"),
-        // The interior space writes tone 1 / 4, so those readings lead once
-        // the span carries a mark; kong2-ko3 / kau3-hue7 / pun2-tsinn5 are
-        // the likelier words in the corpus. With no reading of that tone the
-        // other tones still lead (tai5-gi2).
+        ("ㄇ-ㄒㄧ", "毋是"),
         ("ㄍㆲ ㄍㄛ˪", "公告"),
         ("ㄍㄠ ㄏㄨㆤ˫", "交會"),
         ("ㄅㄨㄣ ㄐㆪˊ", "分錢"),
-        ("ㄉㄞ ㆣㄧˋ", "台語"),
-        // No space, no preference.
+        ("ㄉㄞ-ㆣㄧˋ", "台語"),
+        // No space, no tone pin on the leading syllable.
         ("ㄍㄠㄏㄨㆤ˫", "教會"),
         ("ㄐㄧㆵㆤ˫", "一下"),
     ] {

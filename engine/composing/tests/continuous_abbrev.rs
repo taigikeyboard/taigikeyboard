@@ -1949,19 +1949,35 @@ fn tps_boundary_abbreviations_disambiguate_space_hyphen_and_keystroke_flows() {
             "{raw:?}"
         );
     }
-    // `ㄍㄧ ㄅ` / `ㄍㄧ-ㄅ` stay phonetic (valid TPS syllable chunk `ㄍㄧ`).
-    for raw in ["ㄍㄧ ㄅ", "ㄍㄧ-ㄅ"] {
-        let words = hanji(raw, "tps");
-        assert!(!words.contains(&"教育部".to_string()), "{raw:?}: {words:?}");
-        assert!(
-            words.contains(&"舉辦".to_string()) && words.contains(&"基本".to_string()),
-            "{raw:?}: {words:?}"
-        );
-        assert!(
-            !words.contains(&"級".to_string()) && !words.contains(&"急".to_string()),
-            "{raw:?}: {words:?}"
-        );
-    }
+    // `ㄍㄧ ㄅ` / `ㄍㄧ-ㄅ` stay phonetic (valid TPS syllable chunk `ㄍㄧ`):
+    // space pins `ㄍㄧ` to tone 1 (基本 only, dropping tone-2 舉辦), while
+    // hyphen-only `-` keeps both tones.
+    let gi_space_p = hanji("ㄍㄧ ㄅ", "tps");
+    assert!(
+        !gi_space_p.contains(&"教育部".to_string()),
+        "{gi_space_p:?}"
+    );
+    assert!(
+        gi_space_p.contains(&"基本".to_string()) && !gi_space_p.contains(&"舉辦".to_string()),
+        "{gi_space_p:?}"
+    );
+    assert!(
+        !gi_space_p.contains(&"級".to_string()) && !gi_space_p.contains(&"急".to_string()),
+        "{gi_space_p:?}"
+    );
+    let gi_hyphen_p = hanji("ㄍㄧ-ㄅ", "tps");
+    assert!(
+        !gi_hyphen_p.contains(&"教育部".to_string()),
+        "{gi_hyphen_p:?}"
+    );
+    assert!(
+        gi_hyphen_p.contains(&"舉辦".to_string()) && gi_hyphen_p.contains(&"基本".to_string()),
+        "{gi_hyphen_p:?}"
+    );
+    assert!(
+        !gi_hyphen_p.contains(&"級".to_string()) && !gi_hyphen_p.contains(&"急".to_string()),
+        "{gi_hyphen_p:?}"
+    );
 
     // Keystroke flows through `Intent::TpsKey`: bypasses coda folding and Rule 1 palatalization.
     for (typed, expected) in [
@@ -2037,11 +2053,16 @@ fn tps_standalone_syllables_khinsiann_leading_boundary_and_aliases() {
             "{raw:?}: {words:?}"
         );
     }
-    for raw in ["ㄇ ㄍ", "ㄇ-ㄍ"] {
-        // Front-segment `m̄` (tone 7) is dropped by §41 `SpaceClosed` on `ㄇ ` / `ㄇ-`,
-        // leaving the abbreviation hit 物件 alone.
-        assert_eq!(hanji(raw, "tps"), vec!["物件"], "{raw:?}");
-    }
+    // Front-segment `m̄` (tone 7) is dropped by §41 `SpaceClosed` on `ㄇ `,
+    // leaving the abbreviation hit 物件 alone; hyphen-only `ㄇ-` does not pin
+    // tone so 物件 still leads alongside front-segment `毋`.
+    assert_eq!(hanji("ㄇ ㄍ", "tps"), vec!["物件"]);
+    let m_hyphen_k = hanji("ㄇ-ㄍ", "tps");
+    assert_eq!(
+        m_hyphen_k.first().map(String::as_str),
+        Some("物件"),
+        "{m_hyphen_k:?}"
+    );
     assert_eq!(hanji("ㄫ ㄙ", "tps"), vec!["黃酸"]);
 
     // Khinsiann `--` filtering and mixed cluster segments.

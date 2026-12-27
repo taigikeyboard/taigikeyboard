@@ -104,9 +104,8 @@ pub enum TpsCloseKind {
     /// The keyboard space closing the span's unmarked last syllable (§41):
     /// tone 1 on an open rime, 4 on a stop coda.
     SpaceClosed,
-    /// A space inside the span: a syllable boundary that admits any tone
-    /// (§31 `ㄍㄠ`␣`ㄉㄞ˪` 交代, §35 `ㄇ`␣`ㄒㄧ` 毋是). In a span with a typed
-    /// mark it orders tones 1 / 4 first (`TonePin::space_tone_rank`).
+    /// A hyphen-only boundary (`-` without space) inside a TPS span: requires a
+    /// syllable end at `body_end` while admitting any tone (no tone pin).
     Boundary,
 }
 
@@ -140,48 +139,18 @@ impl TonePin {
         }
     }
 
-    /// The `CandidateSortKey` `space_tone` rank of an admitted `reading`: `1`
-    /// when a syllable the user closed with an interior space carries a tone
-    /// TPS would have written with a mark, `0` otherwise. The space is how a
-    /// TPS user writes tones 1 and 4, so `ㄍㆲ`␣`ㄍㄛ˪` lists 公告 `kong-kò`
-    /// before 廣告 `kóng-kò`; it orders and never drops a reading (§17 case 4).
-    /// Read only in a span with a typed mark: without one the user is not
-    /// typing tones, and `ㄉㄞ`␣`ㄍㄧ` keeps its order. `matched_key` as in
-    /// [`TonePin::admits`].
-    pub(super) fn space_tone_rank(&self, matched_key: Option<&str>, reading: &str) -> u8 {
-        let TonePin::TpsTyped { body, closes } = self else {
-            return 0;
-        };
-        let types_tones = closes
-            .iter()
-            .any(|close| matches!(close.kind, TpsCloseKind::Marked(_)));
-        let has_interior_space = closes
-            .iter()
-            .any(|close| close.kind == TpsCloseKind::Boundary);
-        if !types_tones || !has_interior_space {
-            return 0;
-        }
-        let tones = tps_close_tones(matched_key.unwrap_or(body), closes, reading);
-        u8::from(tones.is_some_and(|tones| {
-            closes.iter().zip(tones).any(|(close, tone)| {
-                close.kind == TpsCloseKind::Boundary && !is_unmarked_tps_tone(tone)
-            })
-        }))
+    /// The `CandidateSortKey` `space_tone` rank of an admitted `reading`.
+    /// Every TPS keyboard space (interior or trailing) now strictly pins
+    /// tones 1 / 4 via [`TpsCloseKind::SpaceClosed`], while
+    /// [`TpsCloseKind::Boundary`] is reserved for a hyphen-only `-` separator
+    /// that must not bias tone ordering — so this always returns `0`.
+    pub(super) fn space_tone_rank(&self, _matched_key: Option<&str>, _reading: &str) -> u8 {
+        0
     }
 
-    /// [`TonePin::space_tone_rank`] of a custom or learned row, aligned on the
-    /// row's own glyphs as `admits_tps_user_row` aligns it.
-    pub(super) fn space_tone_rank_user_row(&self, roman: &str) -> u8 {
-        let TonePin::TpsTyped { body, .. } = self else {
-            return 0;
-        };
-        let rank = |reading: &str| {
-            tps_matched_body(reading, body)
-                .map(|matched_body| self.space_tone_rank(Some(&matched_body), reading))
-        };
-        rank(&phonetics::api::custom_tps_reading(roman))
-            .or_else(|| rank(&phonetics::api::custom_tl_literal_tps_reading(roman)?))
-            .unwrap_or(0)
+    /// [`TonePin::space_tone_rank`] of a custom or learned row.
+    pub(super) fn space_tone_rank_user_row(&self, _roman: &str) -> u8 {
+        0
     }
 
     /// [`TonePin::admits`] for a `custom_dictionary.db` entry: custom
@@ -784,21 +753,23 @@ mod tps_close_pin_tests {
         }
     }
 
-    // trace: `ㄍㆲ`␣`ㄍㄛ˪` — space at 6, ˪ = 3 at 12. 公告 kong1-ko3 is what
-    // the space writes; 廣告 kong2-ko3 stays admitted, one rank behind.
+    // Hyphen-only `Boundary` never biases tone order (even alongside a mark),
+    // while `SpaceClosed` strictly filters to tones 1 / 4.
     #[test]
-    fn an_interior_space_ranks_unmarked_tones_first_and_drops_nothing() {
-        let spaced = pin("ㄍㆲㄍㄛ", &[close(6, Boundary), close(12, Marked('3'))]);
-        assert!(spaced.admits(Some("tps:ㄍㆲㄍㄛ"), "kóng-kò"));
-        assert_eq!(spaced.space_tone_rank(Some("tps:ㄍㆲㄍㄛ"), "kong-kò"), 0);
-        assert_eq!(spaced.space_tone_rank(Some("tps:ㄍㆲㄍㄛ"), "kóng-kò"), 1);
-        // A user row aligns on its own glyphs.
-        assert_eq!(spaced.space_tone_rank_user_row("kong-kò"), 0);
-        assert_eq!(spaced.space_tone_rank_user_row("kóng-kò"), 1);
-        // A stop coda: tone 4 is the unmarked one, tone 8 is not.
-        let stop = pin("ㄐㄧㆵㆤ", &[close(9, Boundary), close(12, Marked('5'))]);
-        assert_eq!(stop.space_tone_rank(None, "tsit-ê"), 0);
-        assert_eq!(stop.space_tone_rank(None, "tsi̍t-ê"), 1);
+    fn hyphen_boundary_does_not_bias_space_tone_rank() {
+        let hyphen = pin("ㄍㆲㄍㄛ", &[close(6, Boundary), close(12, Marked('3'))]);
+        assert!(hyphen.admits(Some("tps:ㄍㆲㄍㄛ"), "kóng-kò"));
+        assert_eq!(hyphen.space_tone_rank(Some("tps:ㄍㆲㄍㄛ"), "kong-kò"), 0);
+        assert_eq!(hyphen.space_tone_rank(Some("tps:ㄍㆲㄍㄛ"), "kóng-kò"), 0);
+        assert_eq!(hyphen.space_tone_rank_user_row("kong-kò"), 0);
+        assert_eq!(hyphen.space_tone_rank_user_row("kóng-kò"), 0);
+
+        let spaced = pin(
+            "ㄍㆲㄍㄛ",
+            &[close(6, SpaceClosed), close(12, Marked('3'))],
+        );
+        assert!(spaced.admits(Some("tps:ㄍㆲㄍㄛ"), "kong-kò"));
+        assert!(!spaced.admits(Some("tps:ㄍㆲㄍㄛ"), "kóng-kò"));
     }
 
     #[test]

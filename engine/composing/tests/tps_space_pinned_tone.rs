@@ -142,6 +142,55 @@ fn fixture_rows() -> Vec<Row> {
             syll: 2,
             freq: 900,
         },
+        Row {
+            toneless_key: "",
+            hanji: "件",
+            tl: "kiānn",
+            syll: 1,
+            freq: 300,
+        },
+        Row {
+            toneless_key: "",
+            hanji: "一件",
+            tl: "tsi̍t-kiānn",
+            syll: 2,
+            freq: 900,
+        },
+        Row {
+            toneless_key: "",
+            hanji: "正",
+            tl: "tsiann",
+            syll: 1,
+            freq: 100,
+        },
+        Row {
+            toneless_key: "",
+            hanji: "誠",
+            tl: "tsiânn",
+            syll: 1,
+            freq: 400,
+        },
+        Row {
+            toneless_key: "",
+            hanji: "實",
+            tl: "si̍t",
+            syll: 1,
+            freq: 500,
+        },
+        Row {
+            toneless_key: "",
+            hanji: "正實",
+            tl: "tsiann-si̍t",
+            syll: 2,
+            freq: 100,
+        },
+        Row {
+            toneless_key: "",
+            hanji: "誠實",
+            tl: "tsiânn-si̍t",
+            syll: 2,
+            freq: 500,
+        },
     ]
 }
 
@@ -430,10 +479,11 @@ fn pinned_candidate_span_consumes_the_trailing_separator() {
     );
 }
 
-// §17 case 4: an interior space orders the readings of the unmarked tone it
-// writes first and drops none; without the space the corpus order stands.
+// §17 case 4 + §41: an interior space strictly pins tones 1 / 4 (dropping
+// wrong-tone phrases like 廣告 kóng-kò), while hyphen-only `-` or no space
+// keeps every tone in corpus order.
 #[test]
-fn interior_space_ranks_the_unmarked_tone_first() {
+fn interior_space_pins_unmarked_tone_and_hyphen_keeps_all_tones() {
     let _lock = engine_install_lock();
     install_fixture_tps();
     let two_syllable_words = |raw: &str| {
@@ -441,28 +491,84 @@ fn interior_space_ranks_the_unmarked_tone_first() {
         hanji.retain(|h| h == "公告" || h == "廣告");
         hanji
     };
-    let (kong, ko) = (tps("kong"), tps("kò"));
+    let (kong, ko, ko_untoned) = (tps("kong"), tps("kò"), tps("ko"));
+    // Interior space (with or without a tone mark on the next syllable) keeps
+    // only tone-1 公告 and drops tone-2 廣告.
+    assert_eq!(two_syllable_words(&format!("{kong} {ko}")), ["公告"]);
     assert_eq!(
-        two_syllable_words(&format!("{kong} {ko}")),
-        ["公告", "廣告"]
+        two_syllable_words(&format!("{kong} {ko_untoned}")),
+        ["公告"]
     );
+    // No space or hyphen-only `-` keeps both in corpus order.
     assert_eq!(two_syllable_words(&format!("{kong}{ko}")), ["廣告", "公告"]);
-    // No mark in the span: the user is not typing tones.
     assert_eq!(
-        two_syllable_words(&format!("{kong} {}", tps("ko"))),
+        two_syllable_words(&format!("{kong}-{ko}")),
         ["廣告", "公告"]
     );
-    // Text typed past the words: 廣告 never sinks below the shorter 公.
-    let front = fetch_hanji(&format!("{kong} {ko}{}", tps("si")));
-    let at = |word: &str| front.iter().position(|h| h == word);
-    assert!(at("廣告").is_some() && at("廣告") < at("公"), "{front:?}");
-    // A word the user filed still leads.
+    // Custom tone-2 entry is also gated by the interior space pin.
     let custom = vec![CustomEntry {
         roman: "kóng-kò".to_owned(),
         hanji: Some("廣告".to_owned()),
     }];
     assert_eq!(
         fetch_hanji_with_custom(&format!("{kong} {ko}"), custom).first(),
-        Some(&"廣告".to_owned())
+        Some(&"公告".to_owned())
     );
+}
+
+#[test]
+fn interior_space_pins_tone_four_phrase_and_drops_tone_eight() {
+    let _lock = engine_install_lock();
+    install_fixture_tps();
+    // Space (alone or alongside `-`) pins tone 4: `一件` (tsit8) is dropped,
+    // so the walker synthesizes `這件` (tsit4 + kiann7).
+    for raw in ["ㄐㄧㆵ ㄍㄧㆩ", "ㄐㄧㆵ -ㄍㄧㆩ", "ㄐㄧㆵ- ㄍㄧㆩ"] {
+        let hanji = fetch_hanji(raw);
+        assert_eq!(
+            hanji.first().map(String::as_str),
+            Some("這件"),
+            "{raw:?} must lead with 這件; got {hanji:?}"
+        );
+        assert!(
+            !hanji.iter().any(|h| h == "一件"),
+            "{raw:?} must NOT surface 一件 (tone 8); got {hanji:?}"
+        );
+    }
+    // Hyphen-only (`-` without space) or no separator keeps all tones (`一件`).
+    for raw in ["ㄐㄧㆵ-ㄍㄧㆩ", "ㄐㄧㆵㄍㄧㆩ"] {
+        let hanji = fetch_hanji(raw);
+        assert!(
+            hanji.iter().any(|h| h == "一件"),
+            "{raw:?} without space must still surface 一件; got {hanji:?}"
+        );
+    }
+}
+
+#[test]
+fn interior_space_pins_tone_one_phrase_and_drops_tone_five() {
+    let _lock = engine_install_lock();
+    install_fixture_tps();
+    // No separator or hyphen-only (`-` without space): both `誠實` (tone 5)
+    // and `正實` (tone 1) surface.
+    for raw in ["ㄐㄧㆩㄒㄧㆵ", "ㄐㄧㆩ-ㄒㄧㆵ"] {
+        let hanji = fetch_hanji(raw);
+        assert!(
+            hanji.iter().any(|h| h == "誠實") && hanji.iter().any(|h| h == "正實"),
+            "{raw:?} without space must surface both 誠實 and 正實; got {hanji:?}"
+        );
+    }
+    // Space (alone or alongside `-`): strictly pins tone 1 → `正實` only,
+    // dropping `誠實` (tone 5).
+    for raw in ["ㄐㄧㆩ ㄒㄧㆵ", "ㄐㄧㆩ -ㄒㄧㆵ", "ㄐㄧㆩ- ㄒㄧㆵ"] {
+        let hanji = fetch_hanji(raw);
+        assert_eq!(
+            hanji.first().map(String::as_str),
+            Some("正實"),
+            "{raw:?} must lead with 正實 (tone 1); got {hanji:?}"
+        );
+        assert!(
+            !hanji.iter().any(|h| h == "誠實"),
+            "{raw:?} must NOT surface 誠實 (tone 5); got {hanji:?}"
+        );
+    }
 }

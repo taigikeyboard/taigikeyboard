@@ -206,6 +206,8 @@ pub(crate) struct ContinuousKeys {
     pub shadow_to_raw_end: Vec<usize>,
     pub lattice: Lattice,
     pub barriers: Vec<usize>,
+    /// The TPS separator (Space) barriers among them.
+    pub space_barriers: Vec<usize>,
     /// The typed `-` runs among them, `(shadow offset, run length)`.
     pub hyphen_runs: Vec<(usize, usize)>,
     /// [`ShadowLattice::one_syllable_segments`].
@@ -237,9 +239,9 @@ pub(crate) fn build_continuous_keys(
         shadow_to_raw_end,
         lattice,
         barriers,
+        space_barriers,
         hyphen_runs,
         one_syllable_segments,
-        ..
     } = shadow_lattice;
     ContinuousKeys {
         keys,
@@ -249,6 +251,7 @@ pub(crate) fn build_continuous_keys(
         shadow_to_raw_end,
         lattice,
         barriers,
+        space_barriers,
         hyphen_runs,
         one_syllable_segments,
     }
@@ -292,9 +295,9 @@ pub(crate) fn left_anchored_keys_and_restrictions(
         shadow_to_raw_end,
         lattice,
         barriers,
+        space_barriers,
         hyphen_runs,
         one_syllable_segments,
-        ..
     } = shadow_lattice;
     // v3.5.9 B-2 — `mode` selects the FST key family the emitted keys are
     // namespaced into ([`span_key`]). The lattice itself was already built
@@ -443,6 +446,7 @@ pub(crate) fn left_anchored_keys_and_restrictions(
             end,
             mode,
             barriers,
+            space_barriers,
             hyphen_runs,
             one_syllable_segments,
         )
@@ -545,11 +549,13 @@ pub(crate) fn span_key(
     end: usize,
     mode: InputMode,
     barriers: &[usize],
+    space_barriers: &[usize],
     hyphen_runs: &[(usize, usize)],
     one_syllable_segments: &[(usize, usize)],
 ) -> Option<SpanKey> {
     let span = &shadow[start..end];
     let span_barriers = span_local_barriers(barriers, start, end);
+    let span_space_barriers = span_local_barriers(space_barriers, start, end);
     let body = fst_body_for_span(span, mode, &span_barriers);
     if body.is_empty() {
         return None;
@@ -578,7 +584,13 @@ pub(crate) fn span_key(
     Some(SpanKey {
         key: format!("{prefix}{body}"),
         final_only,
-        tone_pin: span_tone_pin(span, mode, boundaries, one_syllable_stretches),
+        tone_pin: span_tone_pin(
+            span,
+            mode,
+            boundaries,
+            &span_space_barriers,
+            one_syllable_stretches,
+        ),
     })
 }
 
@@ -633,6 +645,7 @@ pub(crate) fn span_tone_pin(
     span: &str,
     mode: InputMode,
     boundaries: Vec<TypedBoundary>,
+    space_barriers: &[usize],
     one_syllable_stretches: Vec<(usize, usize)>,
 ) -> TonePin {
     match mode {
@@ -647,7 +660,7 @@ pub(crate) fn span_tone_pin(
             }
         }
         InputMode::Tps => {
-            let closes = tps_span_closes(span, &boundaries);
+            let closes = tps_span_closes(span, &boundaries, space_barriers);
             if closes.is_empty() {
                 TonePin::None
             } else {
@@ -661,33 +674,45 @@ pub(crate) fn span_tone_pin(
     }
 }
 
-/// §17 case 4 + §41 — every syllable close typed in the TPS `span`, in
-/// toneless-body offsets and in order: each tone mark
-/// ([`TpsCloseKind::Marked`] with its tone), each space strictly inside the
-/// span ([`TpsCloseKind::Boundary`], any tone — S18 `ㄉㄞ`␣`ㄍㄧ` opens on
-/// tai5, S23 `ㄇ`␣`ㄒㄧ` 毋是 on m7, so an interior space never drops a tone;
-/// `TonePin::space_tone_rank` orders tones 1 / 4 first), and the space ending the span after an unmarked syllable
-/// ([`TpsCloseKind::SpaceClosed`], §41: tone 1 / 4). A close needs a glyph
-/// since the previous one, so an orphan mark, or a space right after a
-/// mark, adds nothing. `boundaries` are the span-local barriers
-/// [`span_key`] built (TPS barriers are spaces and strictly interior typed
-/// hyphens); the one at 0 is the
-/// boundary the span opens on and closes nothing in it.
-fn tps_span_closes(span: &str, boundaries: &[TypedBoundary]) -> Vec<TpsClose> {
-    let is_barrier = |at: usize| at > 0 && boundaries.iter().any(|b| b.at == at);
+/// Every syllable close typed in the TPS `span`, in toneless-body offsets and
+/// in order:
+/// - Each tone mark → [`TpsCloseKind::Marked`] with its tone.
+/// - Any space barrier (interior or trailing, alone or alongside `-`) →
+///   [`TpsCloseKind::SpaceClosed`] (strictly pins tone 1 / 4).
+/// - A hyphen-only barrier (no space at that offset) →
+///   [`TpsCloseKind::Boundary`] (syllable boundary only, any tone).
+///
+/// A close needs a glyph since the previous one, so an orphan mark, or a
+/// space right after a mark, adds nothing. The barrier at 0 is the boundary
+/// the span opens on and closes nothing in it.
+fn tps_span_closes(
+    span: &str,
+    boundaries: &[TypedBoundary],
+    space_barriers: &[usize],
+) -> Vec<TpsClose> {
+    let barrier_kind = |at: usize| -> Option<TpsCloseKind> {
+        if at == 0 || !boundaries.iter().any(|b| b.at == at) {
+            return None;
+        }
+        if space_barriers.contains(&at) {
+            Some(TpsCloseKind::SpaceClosed)
+        } else {
+            Some(TpsCloseKind::Boundary)
+        }
+    };
     let mut closes: Vec<TpsClose> = Vec::new();
     let mut body_end = 0usize;
     for (at, c) in span.char_indices() {
-        if is_barrier(at) {
-            push_tps_close(&mut closes, body_end, TpsCloseKind::Boundary);
+        if let Some(kind) = barrier_kind(at) {
+            push_tps_close(&mut closes, body_end, kind);
         }
         match phonetics::tps_tone_mark_number(c) {
             Some(tone) => push_tps_close(&mut closes, body_end, TpsCloseKind::Marked(tone)),
             None => body_end += c.len_utf8(),
         }
     }
-    if is_barrier(span.len()) {
-        push_tps_close(&mut closes, body_end, TpsCloseKind::SpaceClosed);
+    if let Some(kind) = barrier_kind(span.len()) {
+        push_tps_close(&mut closes, body_end, kind);
     }
     closes
 }
@@ -735,7 +760,7 @@ fn whole_buffer_span_key(
     mode: InputMode,
     inv: Option<&SyllableInventory>,
 ) -> Option<SpanKey> {
-    let (shadow, barriers, hyphen_runs) = fused_shadow_with_barriers(raw, mode);
+    let (shadow, barriers, space_barriers, hyphen_runs) = fused_shadow_with_barriers(raw, mode);
     let one_syllable_segments = inv
         .map(|inv| crate::syllabifier::one_syllable_segments(&shadow, inv, mode, &barriers))
         .unwrap_or_default();
@@ -745,6 +770,7 @@ fn whole_buffer_span_key(
         shadow.len(),
         mode,
         &barriers,
+        &space_barriers,
         &hyphen_runs,
         &one_syllable_segments,
     )
@@ -1268,12 +1294,13 @@ mod tests {
     // Boundary at toneless 6); end 18 is not a barrier → no SpaceClosed.
     #[test]
     fn span_key_shifts_barriers_into_span_coordinates() {
-        let k = span_key("ㄎㄛㆻㄫㄉㄞ", 6, 18, InputMode::Tps, &[12], &[], &[]).expect("body");
+        let k =
+            span_key("ㄎㄛㆻㄫㄉㄞ", 6, 18, InputMode::Tps, &[12], &[12], &[], &[]).expect("body");
         assert_eq!(k.key, "tps:ㆻㄫㄉㄞ");
         assert_eq!(k.final_only, vec![7]);
         assert_eq!(
             k.tone_pin,
-            tps_pin("ㆻㄫㄉㄞ", &[(6, TpsCloseKind::Boundary)])
+            tps_pin("ㆻㄫㄉㄞ", &[(6, TpsCloseKind::SpaceClosed)])
         );
     }
 
@@ -1293,8 +1320,17 @@ mod tests {
     // the span closes on it with no tone mark → pinned.
     #[test]
     fn span_key_excludes_barrier_at_start_and_pins_barrier_at_end() {
-        let k =
-            span_key("ㄎㄛㆻㄫㄉㄞ", 12, 18, InputMode::Tps, &[12, 18], &[], &[]).expect("body");
+        let k = span_key(
+            "ㄎㄛㆻㄫㄉㄞ",
+            12,
+            18,
+            InputMode::Tps,
+            &[12, 18],
+            &[12, 18],
+            &[],
+            &[],
+        )
+        .expect("body");
         assert_eq!(k.key, "tps:ㄉㄞ");
         assert_eq!(k.final_only, vec![7]);
         assert_eq!(
@@ -1303,7 +1339,7 @@ mod tests {
         );
 
         let opens_on_barrier =
-            span_key("ㄎㄛㆻㄫㄉㄞ", 12, 18, InputMode::Tps, &[12], &[], &[]).expect("body");
+            span_key("ㄎㄛㆻㄫㄉㄞ", 12, 18, InputMode::Tps, &[12], &[12], &[], &[]).expect("body");
         assert!(opens_on_barrier.final_only.is_empty());
         assert_eq!(opens_on_barrier.tone_pin, TonePin::None);
     }
@@ -1317,15 +1353,23 @@ mod tests {
     #[test]
     fn span_key_cross_barrier_restricts_but_does_not_pin() {
         let through =
-            span_key("ㄎㄛㆻㄫㄉㄞ", 0, 18, InputMode::Tps, &[9], &[], &[]).expect("body");
+            span_key("ㄎㄛㆻㄫㄉㄞ", 0, 18, InputMode::Tps, &[9], &[9], &[], &[]).expect("body");
         assert_eq!(through.key, "tps:ㄎㄛㆻㄫㄉㄞ");
         assert_eq!(through.final_only, vec![10]);
         assert_eq!(
             through.tone_pin,
+            tps_pin("ㄎㄛㆻㄫㄉㄞ", &[(9, TpsCloseKind::SpaceClosed)])
+        );
+
+        let hyphen_only =
+            span_key("ㄎㄛㆻㄫㄉㄞ", 0, 18, InputMode::Tps, &[9], &[], &[], &[]).expect("body");
+        assert_eq!(
+            hyphen_only.tone_pin,
             tps_pin("ㄎㄛㆻㄫㄉㄞ", &[(9, TpsCloseKind::Boundary)])
         );
 
-        let stops = span_key("ㄎㄛㆻㄫㄉㄞ", 0, 9, InputMode::Tps, &[9], &[], &[]).expect("body");
+        let stops =
+            span_key("ㄎㄛㆻㄫㄉㄞ", 0, 9, InputMode::Tps, &[9], &[9], &[], &[]).expect("body");
         assert_eq!(stops.key, "tps:ㄎㄛㆻ");
         assert_eq!(stops.final_only, vec![10]);
         assert_eq!(
@@ -1340,12 +1384,15 @@ mod tests {
         assert_eq!(whole_buffer_tone_pin("ㄒㄧ ", InputMode::Tps, None), si);
         // Repeated trailing spaces are one pin, not several.
         assert_eq!(whole_buffer_tone_pin("ㄒㄧ  ", InputMode::Tps, None), si);
-        // Interior spaces are any-tone boundaries; the body is the fused surface.
+        // Both interior and trailing spaces pin tone 1 / 4 (`SpaceClosed`).
         assert_eq!(
             whole_buffer_tone_pin("ㄍㄠ ㄉㄞ ", InputMode::Tps, None),
             tps_pin(
                 "ㄍㄠㄉㄞ",
-                &[(6, TpsCloseKind::Boundary), (12, TpsCloseKind::SpaceClosed)]
+                &[
+                    (6, TpsCloseKind::SpaceClosed),
+                    (12, TpsCloseKind::SpaceClosed)
+                ]
             )
         );
     }
@@ -1356,9 +1403,17 @@ mod tests {
             whole_buffer_tone_pin("ㄒㄧ", InputMode::Tps, None),
             TonePin::None
         );
-        // An interior space alone is a boundary of any tone, not a tone-1 pin.
+        // An interior space pins tone 1 / 4 (`SpaceClosed`), alone or with `-`.
+        for raw in ["ㄍㄠ ㄉㄞ", "ㄍㄠ -ㄉㄞ", "ㄍㄠ- ㄉㄞ"] {
+            assert_eq!(
+                whole_buffer_tone_pin(raw, InputMode::Tps, None),
+                tps_pin("ㄍㄠㄉㄞ", &[(6, TpsCloseKind::SpaceClosed)]),
+                "{raw:?}"
+            );
+        }
+        // Hyphen-only (`-` without space) is a pure syllable boundary (`Boundary`).
         assert_eq!(
-            whole_buffer_tone_pin("ㄍㄠ ㄉㄞ", InputMode::Tps, None),
+            whole_buffer_tone_pin("ㄍㄠ-ㄉㄞ", InputMode::Tps, None),
             tps_pin("ㄍㄠㄉㄞ", &[(6, TpsCloseKind::Boundary)])
         );
     }
@@ -1531,22 +1586,22 @@ mod tests {
     #[test]
     fn span_key_pins_typed_tones_only_for_a_digit_bearing_tl_poj_span() {
         // Partial: toneless lookup body + typed-tone pin.
-        let k = span_key("teng5sek", 0, 8, InputMode::Poj, &[], &[], &[]).expect("body");
+        let k = span_key("teng5sek", 0, 8, InputMode::Poj, &[], &[], &[], &[]).expect("body");
         assert_eq!(k.key, "poj:tengsek");
         assert_eq!(k.tone_pin, typed_tones(InputMode::Poj, "teng5sek"));
         // Fully toned: verbatim toned key AND the pin.
-        let k = span_key("teng5sek4", 0, 9, InputMode::Tl, &[], &[], &[]).expect("body");
+        let k = span_key("teng5sek4", 0, 9, InputMode::Tl, &[], &[], &[], &[]).expect("body");
         assert_eq!(k.key, "tl:teng5sek4");
         assert_eq!(k.tone_pin, typed_tones(InputMode::Tl, "teng5sek4"));
         // Toneless: unpinned (the all-tones affordance).
-        let k = span_key("tengsek", 0, 7, InputMode::Poj, &[], &[], &[]).expect("body");
+        let k = span_key("tengsek", 0, 7, InputMode::Poj, &[], &[], &[], &[]).expect("body");
         assert_eq!(k.tone_pin, TonePin::None);
         // English: digits are not tones.
-        let k = span_key("teng5sek", 0, 8, InputMode::English, &[], &[], &[]).expect("body");
+        let k = span_key("teng5sek", 0, 8, InputMode::English, &[], &[], &[], &[]).expect("body");
         assert_eq!(k.key, "tl:tengsek");
         assert_eq!(k.tone_pin, TonePin::None);
         // Interior sub-span of a longer shadow pins its own slice only.
-        let k = span_key("teng5sek", 5, 8, InputMode::Poj, &[], &[], &[]).expect("body");
+        let k = span_key("teng5sek", 5, 8, InputMode::Poj, &[], &[], &[], &[]).expect("body");
         assert_eq!(k.key, "poj:sek");
         assert_eq!(k.tone_pin, TonePin::None);
     }
@@ -1556,10 +1611,10 @@ mod tests {
         // #867, walker-edge shape: `tshiu2-ki-a2` → shadow `tshiu2kia2`,
         // barriers 6 and 8. The (6, 10) edge `kia2` drops 6 (its own start)
         // and keeps 8 as local 2, inside `kia` → toneless key.
-        let k = span_key("tshiu2kia2", 6, 10, InputMode::Tl, &[6, 8], &[], &[]).expect("body");
+        let k = span_key("tshiu2kia2", 6, 10, InputMode::Tl, &[6, 8], &[], &[], &[]).expect("body");
         assert_eq!(k.key, "tl:kia");
         // Typed without the hyphen, `kia2` is one toned syllable → verbatim.
-        let k = span_key("tshiu2kia2", 6, 10, InputMode::Tl, &[6], &[], &[]).expect("body");
+        let k = span_key("tshiu2kia2", 6, 10, InputMode::Tl, &[6], &[], &[], &[]).expect("body");
         assert_eq!(k.key, "tl:kia2");
     }
 
@@ -2164,7 +2219,8 @@ mod tests {
         };
         // A one-syllable stretch rides on the pin in span coordinates; one
         // the span does not contain is left out.
-        let k = span_key("siamtioh", 0, 8, InputMode::Tl, &[4], &[], &[(0, 4)]).expect("body");
+        let k =
+            span_key("siamtioh", 0, 8, InputMode::Tl, &[4], &[], &[], &[(0, 4)]).expect("body");
         assert_eq!(
             k.tone_pin,
             TonePin::TypedTones {
@@ -2177,49 +2233,52 @@ mod tests {
                 one_syllable_stretches: vec![(0, 4)],
             }
         );
-        let k = span_key("siamtioh", 4, 8, InputMode::Tl, &[4], &[], &[(0, 4)]).expect("body");
+        let k =
+            span_key("siamtioh", 4, 8, InputMode::Tl, &[4], &[], &[], &[(0, 4)]).expect("body");
         assert!(matches!(
             k.tone_pin,
             TonePin::TypedTones { ref one_syllable_stretches, .. }
                 if one_syllable_stretches.is_empty()
         ));
         // trace: shadow `khiah`, barrier at 3 → span (0,5) carries it.
-        let k = span_key("khiah", 0, 5, InputMode::Tl, &[3], &[], &[]).expect("body");
+        let k = span_key("khiah", 0, 5, InputMode::Tl, &[3], &[], &[], &[]).expect("body");
         assert_eq!(k.key, "tl:khiah");
         assert_eq!(k.tone_pin, boundary(InputMode::Tl, "khiah", vec![3]));
         // Digits and a boundary together: offsets count the typed digit.
-        let k = span_key("khi3ah", 0, 6, InputMode::Tl, &[4], &[], &[]).expect("body");
+        let k = span_key("khi3ah", 0, 6, InputMode::Tl, &[4], &[], &[], &[]).expect("body");
         assert_eq!(k.tone_pin, boundary(InputMode::Tl, "khi3ah", vec![4]));
         // POJ reads the same shape.
-        let k = span_key("khiah", 0, 5, InputMode::Poj, &[3], &[], &[]).expect("body");
+        let k = span_key("khiah", 0, 5, InputMode::Poj, &[3], &[], &[], &[]).expect("body");
         assert_eq!(k.tone_pin, boundary(InputMode::Poj, "khiah", vec![3]));
         // The barrier at a span's own start is carried as `at: 0` with its
         // kind — read only by a reading that opens with `--` itself.
-        let k = span_key("khiah", 3, 5, InputMode::Tl, &[3], &[(3, 2)], &[]).expect("body");
+        let k =
+            span_key("khiah", 3, 5, InputMode::Tl, &[3], &[], &[(3, 2)], &[]).expect("body");
         assert_eq!(
             k.tone_pin,
             boundary_kinds(InputMode::Tl, "ah", vec![(0, true)])
         );
-        let k = span_key("khiah", 3, 5, InputMode::Tl, &[3], &[], &[]).expect("body");
+        let k = span_key("khiah", 3, 5, InputMode::Tl, &[3], &[], &[], &[]).expect("body");
         assert_eq!(
             k.tone_pin,
             boundary_kinds(InputMode::Tl, "ah", vec![(0, false)])
         );
         // …and the `--` subset marks an interior boundary's kind.
-        let k = span_key("khiah", 0, 5, InputMode::Tl, &[3], &[(3, 2)], &[]).expect("body");
+        let k =
+            span_key("khiah", 0, 5, InputMode::Tl, &[3], &[], &[(3, 2)], &[]).expect("body");
         assert_eq!(
             k.tone_pin,
             boundary_kinds(InputMode::Tl, "khiah", vec![(3, true)])
         );
         // No barrier, no digit → unpinned as before; English never pins.
         assert_eq!(
-            span_key("khiah", 0, 5, InputMode::Tl, &[], &[], &[])
+            span_key("khiah", 0, 5, InputMode::Tl, &[], &[], &[], &[])
                 .unwrap()
                 .tone_pin,
             TonePin::None
         );
         assert_eq!(
-            span_key("khiah", 0, 5, InputMode::English, &[3], &[], &[])
+            span_key("khiah", 0, 5, InputMode::English, &[3], &[], &[], &[])
                 .unwrap()
                 .tone_pin,
             TonePin::None
