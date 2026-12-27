@@ -756,6 +756,14 @@ mod tests {
         assert_eq!(custom_display_roman("ㄊㄞˊ", InputMode::Tl, true), "thâi");
         assert_eq!(custom_display_roman("ㄊㄞˊ", InputMode::Poj, true), "thâi");
         assert_eq!(custom_display_roman("ㄊㄞˊ", InputMode::Tps, true), "ㄊㄞˊ");
+        assert_eq!(
+            custom_display_roman("˙ㄐㄧㄚˋ", InputMode::Tl, true),
+            "--tsiá"
+        );
+        assert_eq!(
+            custom_display_roman("ㆭˊ ˙ㄘㄨ˪", InputMode::Tl, true),
+            "n̂g--tshù"
+        );
     }
 
     // A stop syllable in a non-stop tone (`páh`, tone 2) has no TPS tone
