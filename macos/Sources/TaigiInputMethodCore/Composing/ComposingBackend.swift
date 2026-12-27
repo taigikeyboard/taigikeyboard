@@ -176,6 +176,18 @@ final class ComposingBackend {
         return session(.tpsKeyboardPress(message), in: request, op: "tpsKeyboardPress")?.effects
     }
 
+    /// A Shift tap during an active TPS composition: converts the phonetic
+    /// symbol before the caret according to the manual conversion table.
+    /// Answered `handled: false` with no effects when idle, outside TPS, when
+    /// manual conversion is disabled, or when the caret is at index 0.
+    func tpsManualConvert(in request: ComposingRequest) -> ComposingKeyReply? {
+        guard owns(request.session) else { return nil }
+        var message = Taigi_DesktopShell_TpsManualConvertRequest()
+        message.token = request.session.value
+        message.panel = Self.panel(request, attaches: false)
+        return session(.tpsManualConvert(message), in: request, op: "tpsManualConvert")
+    }
+
     /// The list on screen again under the settings in force now, after a
     /// switch outside the key path changed them: fetched again (`refetch`,
     /// Candidate Display) or the same list re-rendered (the Hanji/romanization

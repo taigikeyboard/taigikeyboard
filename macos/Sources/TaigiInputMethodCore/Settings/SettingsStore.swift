@@ -196,6 +196,19 @@ final class SettingsStore: @unchecked Sendable {
             name: "tpsAutoCorrectToneEightDotEnabled",
             defaultValue: EngineSettings.defaults.tpsAutoCorrectRules.toneEightDot,
         )
+        /// TPS Shift-tap manual symbol conversion — desktop-core
+        /// `keys::IS_TPS_MANUAL_CONVERSION_ENABLED`, default ON.
+        static let isTpsManualConversionEnabled = SettingsKey(
+            name: "tpsManualConversionEnabled",
+            defaultValue: true,
+        )
+        /// Whether the `ㄧ` manual conversion cycle includes `ㆳ`
+        /// (`ㄧ → ㆪ → ㆳ → ㄧ` instead of `ㄧ ↔ ㆪ`) — desktop-core
+        /// `keys::IS_TPS_MANUAL_CONVERSION_INN_VARIANT_ENABLED`, default OFF.
+        static let isTpsManualConversionInnVariantEnabled = SettingsKey(
+            name: "tpsManualConversionInnVariantEnabled",
+            defaultValue: false,
+        )
         static let isCustomDictEnabled = SettingsKey(
             name: "customDictEnabled",
             defaultValue: EngineSettings.defaults.isCustomDictEnabled,
@@ -972,6 +985,8 @@ final class SettingsStore: @unchecked Sendable {
             Keys.isTpsAcSyllabicNgBeforeToneEnabled.name,
             Keys.isTpsAcNasalizedDiphthongEnabled.name,
             Keys.isTpsAcToneEightDotEnabled.name,
+            Keys.isTpsManualConversionEnabled.name,
+            Keys.isTpsManualConversionInnVariantEnabled.name,
             Keys.isHanjiFirst.name,
             Keys.isOutputBothScripts.name,
             Keys.isAutoSpaceEnabled.name,
@@ -1180,6 +1195,16 @@ final class SettingsStore: @unchecked Sendable {
     var isHanLoInWordHyphenEnabled: Bool {
         get { bool(Keys.isHanLoInWordHyphenEnabled) }
         set { userDefaults.set(newValue, forKey: Keys.isHanLoInWordHyphenEnabled.name) }
+    }
+
+    var isTpsManualConversionEnabled: Bool {
+        get { bool(Keys.isTpsManualConversionEnabled) }
+        set { userDefaults.set(newValue, forKey: Keys.isTpsManualConversionEnabled.name) }
+    }
+
+    var isTpsManualConversionInnVariantEnabled: Bool {
+        get { bool(Keys.isTpsManualConversionInnVariantEnabled) }
+        set { userDefaults.set(newValue, forKey: Keys.isTpsManualConversionInnVariantEnabled.name) }
     }
 
     /// The app UI display language tag. Read as a raw tag rather than a `DisplayLanguage` so a value

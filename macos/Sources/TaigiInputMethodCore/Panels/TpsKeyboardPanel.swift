@@ -205,6 +205,7 @@ final class TpsKeyboardPanel {
     /// panel, which checks it is still the one typing before anything is
     /// written. Nothing showing, nothing typed.
     func press(_ glyph: String) {
+        target?.cancelPendingShiftTap()
         target?.typeTpsKeyboardGlyph(glyph, generation: generation)
     }
 
@@ -214,6 +215,7 @@ final class TpsKeyboardPanel {
         let keys = MiniKeyboardView(base: Self.baseSize)
         keys.frame = background.bounds
         keys.autoresizingMask = [.width, .height]
+        keys.onPressDown = { [weak self] in self?.target?.cancelPendingShiftTap() }
         keys.onPress = { [weak self] in self?.press($0) }
         keys.onPlaced = { [weak self] in self?.target?.miniKeyboardPlaced($0) }
         background.addSubview(keys)
@@ -231,6 +233,11 @@ protocol TpsKeyboardTarget: AnyObject {
     /// Types `glyph` if the session is still the one that showed the panel
     /// in tenure `generation`, still owns the engine and still has its client.
     func typeTpsKeyboardGlyph(_ glyph: String, generation: Int)
+
+    /// Disarms any pending physical Shift-tap when a panel cap is clicked
+    /// (e.g. Shift+click on a Shift glyph) so releasing Shift afterward does
+    /// not also trigger TPS manual conversion.
+    func cancelPendingShiftTap()
 
     /// The user moved or resized the panel: kept for every later session.
     func miniKeyboardPlaced(_ placement: MiniKeyboardPlacement)
@@ -259,6 +266,7 @@ private final class MiniKeyboardView: NSView {
         )
     }
 
+    var onPressDown: @MainActor () -> Void = {}
     var onPress: @MainActor (String) -> Void = { _ in }
     var onPlaced: @MainActor (MiniKeyboardPlacement) -> Void = { _ in }
 
@@ -300,7 +308,11 @@ private final class MiniKeyboardView: NSView {
         indents = rows.map { CGFloat($0.indent) }
         capViews = rows.map { row in
             row.caps.map { cap in
-                let view = TpsKeyCapView(cap: cap) { [weak self] in self?.onPress($0) }
+                let view = TpsKeyCapView(
+                    cap: cap,
+                    onPressDown: { [weak self] in self?.onPressDown() },
+                    onPress: { [weak self] in self?.onPress($0) },
+                )
                 addSubview(view)
                 return view
             }
@@ -408,6 +420,7 @@ private final class TpsKeyCapView: NSView {
     private static let cornerRadius: CGFloat = 6
 
     let cap: Taigi_DesktopShell_TpsKeyCap
+    private let onPressDown: @MainActor () -> Void
     private let onPress: @MainActor (String) -> Void
 
     /// The key's label top left, the Shift glyph top right, the glyph large in
@@ -475,8 +488,13 @@ private final class TpsKeyCapView: NSView {
         }
     }
 
-    init(cap: Taigi_DesktopShell_TpsKeyCap, onPress: @escaping @MainActor (String) -> Void) {
+    init(
+        cap: Taigi_DesktopShell_TpsKeyCap,
+        onPressDown: @escaping @MainActor () -> Void,
+        onPress: @escaping @MainActor (String) -> Void,
+    ) {
         self.cap = cap
+        self.onPressDown = onPressDown
         self.onPress = onPress
         label = NSTextField(labelWithString: cap.label)
         shiftGlyph = NSTextField(labelWithString: cap.shiftGlyph)
@@ -530,6 +548,7 @@ private final class TpsKeyCapView: NSView {
     /// Taken, so the drag and the release come back to this cap; the cap
     /// lights while the button is down over it, as a button does.
     override func mouseDown(with _: NSEvent) {
+        onPressDown()
         isPressed = true
     }
 

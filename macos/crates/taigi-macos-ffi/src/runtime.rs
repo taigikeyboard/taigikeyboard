@@ -140,6 +140,9 @@ impl Shell {
             Request::TpsKeyboardPress(press) => session
                 .tps_keyboard_press(self.runtime()?, &press)
                 .map(Reply::Session),
+            Request::TpsManualConvert(convert) => session
+                .tps_manual_convert(self.runtime()?, &convert)
+                .map(Reply::Session),
             Request::Represent(represent) => session
                 .represent(self.runtime()?, &represent)
                 .map(Reply::Session),

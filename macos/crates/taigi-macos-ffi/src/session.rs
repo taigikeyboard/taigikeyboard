@@ -33,7 +33,7 @@ use crate::proto::{
     self, effect, ActivateRequest, CancelRequest, CandidateCell, CandidatesChanged,
     CommitCompositionRequest, CommitForSymbolPickerRequest, Effect, InsertSymbolRequest,
     KeyRequest, PanelState, ReleaseRequest, RepresentRequest, SessionReply,
-    TpsKeyboardPressRequest,
+    TpsKeyboardPressRequest, TpsManualConvertRequest,
 };
 use crate::runtime::{Refusal, DESKTOP_PLATFORM};
 
@@ -256,6 +256,44 @@ impl Session {
                 // before it types.
                 let no_key = KeyEventSnapshot::default();
                 perform_intent(&intent, &no_key, &settings, manager, candidates, surface)
+            },
+        )
+    }
+
+    /// A Shift tap while composing TPS: converts the phonetic symbol
+    /// immediately before the caret according to the manual conversion table
+    /// (`ComposingKeyIntent::TpsManualConvert`). Answered `handled` false,
+    /// with no effects, when idle, outside TPS, when manual conversion is
+    /// disabled, or when the caret is at index 0.
+    pub(crate) fn tps_manual_convert(
+        &mut self,
+        runtime: &DesktopRuntime,
+        request: &TpsManualConvertRequest,
+    ) -> Result<SessionReply, Refusal> {
+        let panel = required(&request.panel, "tps_manual_convert.panel")?;
+        self.run_owned(
+            runtime,
+            request.token,
+            panel,
+            |manager, candidates, surface| {
+                let settings = runtime.settings.current();
+                if !settings.is_tps_manual_conversion_enabled()
+                    || !manager.is_composing()
+                    || !manager.is_tps_composition()
+                    || manager.is_left_by_mode_change(settings.choice(&keys::INPUT_MODE))
+                    || manager.display_caret_utf16() == 0
+                {
+                    return false;
+                }
+                let no_key = KeyEventSnapshot::default();
+                perform_intent(
+                    &ComposingKeyIntent::TpsManualConvert,
+                    &no_key,
+                    &settings,
+                    manager,
+                    candidates,
+                    surface,
+                )
             },
         )
     }
@@ -2315,6 +2353,77 @@ mod tests {
             })),
             "tps_keyboard_press.panel"
         );
+        assert_eq!(
+            missing(Request::TpsManualConvert(TpsManualConvertRequest {
+                token,
+                panel: None,
+            })),
+            "tps_manual_convert.panel"
+        );
+    }
+
+    #[test]
+    fn tps_manual_convert_converts_before_caret_and_respects_guards() {
+        let (_engine, shell) = engine_shell();
+        let convert = |typist: &Typist<'_>| {
+            typist.serve(Request::TpsManualConvert(TpsManualConvertRequest {
+                token: typist.token,
+                panel: Some(no_list()),
+            }))
+        };
+
+        // Idle under TPS: unhandled, no effects.
+        let tps = Typist::activated(shell, vec![text("inputMode", "tps")]);
+        let idle = convert(&tps);
+        assert!(!idle.handled);
+        assert!(effects(&idle).is_empty());
+
+        // Active TPS composition: ㄚ (`8`) -> ㆩ -> ㄚ, and ㄣ (`p`) <-> ㆬ.
+        tps.key(typed("8"), no_list());
+        let first = convert(&tps);
+        assert!(first.handled);
+        assert_eq!(effects(&first), vec![marked("ㆩ", 1)]);
+        let back = convert(&tps);
+        assert!(back.handled);
+        assert_eq!(effects(&back), vec![marked("ㄚ", 1)]);
+
+        // Caret at index 0: unhandled, no effects.
+        tps.key(chord("\u{F702}", 0, Some(LEFT_ARROW)), no_list());
+        let at_zero = convert(&tps);
+        assert!(!at_zero.handled);
+        assert!(effects(&at_zero).is_empty());
+
+        // Option disabled: unhandled, no effects.
+        let disabled = Typist {
+            shell,
+            token: tps.token,
+            settings: vec![
+                text("inputMode", "tps"),
+                boolean("tpsManualConversionEnabled", false),
+            ],
+        };
+        tps.key(chord("\u{F703}", 0, Some(RIGHT_ARROW)), no_list());
+        let off = convert(&disabled);
+        assert!(!off.handled);
+        assert!(effects(&off).is_empty());
+
+        // ㄧ cycle: default OFF is ㄧ <-> ㆪ; ON is ㄧ -> ㆪ -> ㆳ -> ㄧ.
+        let tps_inn_off = Typist::activated(shell, vec![text("inputMode", "tps")]);
+        tps_inn_off.key(typed("u"), no_list());
+        assert_eq!(effects(&convert(&tps_inn_off)), vec![marked("ㆪ", 1)]);
+        assert_eq!(effects(&convert(&tps_inn_off)), vec![marked("ㄧ", 1)]);
+
+        let tps_inn_on = Typist::activated(
+            shell,
+            vec![
+                text("inputMode", "tps"),
+                boolean("tpsManualConversionInnVariantEnabled", true),
+            ],
+        );
+        tps_inn_on.key(typed("u"), no_list());
+        assert_eq!(effects(&convert(&tps_inn_on)), vec![marked("ㆪ", 1)]);
+        assert_eq!(effects(&convert(&tps_inn_on)), vec![marked("ㆳ", 1)]);
+        assert_eq!(effects(&convert(&tps_inn_on)), vec![marked("ㄧ", 1)]);
     }
 
     /// rust-ffi-safety.md §6 T3 on the session: eight threads type into one

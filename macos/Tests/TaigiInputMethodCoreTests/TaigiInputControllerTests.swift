@@ -213,21 +213,14 @@ final class TaigiInputControllerTests: XCTestCase {
         XCTAssertTrue(presenter.isShowing, "removed: the default, a window")
     }
 
-    /// Keydown only. The mask carried `flagsChanged` while a solo-Shift tap
-    /// drove English (ABC); that feature went on 2026-08-26 — there is no English mode
-    /// here now, the user switches input sources — and a mask still asking for
-    /// modifier transitions would be this input method owning events nothing
-    /// reads.
-    ///
-    /// Widening it also costs IMK's automatic `commitComposition:` on a click
-    /// outside the composition (`IMKInputController.h:154-157`), so this is the
-    /// pin that keeps that cost from being paid by accident.
-    func testRecognizedEvents_isKeyDownOnly() throws {
+    /// Keydown and flagsChanged: `.flagsChanged` feeds solo Shift-tap
+    /// detection for TPS manual conversion.
+    func testRecognizedEvents_isKeyDownAndFlagsChanged() throws {
         let controller = try TestFixtures.makeInputController()
 
         XCTAssertEqual(
             NSEvent.EventTypeMask(rawValue: UInt64(controller.recognizedEvents(nil))),
-            .keyDown,
+            [.keyDown, .flagsChanged],
         )
     }
 

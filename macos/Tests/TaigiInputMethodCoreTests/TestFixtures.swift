@@ -165,6 +165,26 @@ enum TestFixtures {
         ))
     }
 
+    static func flagsChangedEvent(
+        keyCode: UInt16,
+        modifiers: NSEvent.ModifierFlags,
+        timestamp: TimeInterval = 0,
+        windowNumber: Int = 0,
+    ) throws -> NSEvent {
+        try XCTUnwrap(NSEvent.keyEvent(
+            with: .flagsChanged,
+            location: .zero,
+            modifierFlags: modifiers,
+            timestamp: timestamp,
+            windowNumber: windowNumber,
+            context: nil,
+            characters: "",
+            charactersIgnoringModifiers: "",
+            isARepeat: false,
+            keyCode: keyCode,
+        ))
+    }
+
     /// A key-down for one of the six navigation keys: the function-key scalar
     /// under the `.function` flag, which is what AppKit names as the arrow.
     static func arrowKeyDownEvent(

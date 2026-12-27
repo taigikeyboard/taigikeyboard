@@ -50,6 +50,7 @@ message DesktopRequest {
     UserDataRequest user_data = 26;
     UserDataRulesRequest user_data_rules = 27;
     UserDataExportFileNameRequest user_data_export_file_name = 28;
+    TpsManualConvertRequest tps_manual_convert = 29;
   }
 
   // The key-path settings as they stand for this request, applied before it
@@ -243,6 +244,16 @@ message TpsKeyboardPressRequest {
   uint64 token = 1;
   string glyph = 2;
   PanelState panel = 3;
+}
+
+// A Shift tap while composing TPS: converts the phonetic symbol immediately
+// before the caret according to the manual conversion table
+// (`ComposingKeyIntent::TpsManualConvert`). Answered `handled` false, with no
+// effects, when idle, outside TPS, when manual conversion is disabled, or when
+// the caret is at index 0. Refused with FAIL_INVARIANT without a panel.
+message TpsManualConvertRequest {
+  uint64 token = 1;
+  PanelState panel = 2;
 }
 
 // The list on screen again under the settings this request carries, after

@@ -48,6 +48,13 @@ struct GeneralSettingsView: View {
     @AppStorage(SettingsStore.Keys.isTpsAutoCorrectEnabled.name)
     private var isTpsAutoCorrectEnabled = SettingsStore.Keys.isTpsAutoCorrectEnabled.defaultValue
 
+    @AppStorage(SettingsStore.Keys.isTpsManualConversionEnabled.name)
+    private var isTpsManualConversionEnabled = SettingsStore.Keys.isTpsManualConversionEnabled.defaultValue
+
+    @AppStorage(SettingsStore.Keys.isTpsManualConversionInnVariantEnabled.name)
+    private var isTpsManualConversionInnVariantEnabled =
+        SettingsStore.Keys.isTpsManualConversionInnVariantEnabled.defaultValue
+
     /// The STORED swap — the same key the `` ` `` shortcut flips, so the
     /// picker and the chord are one setting seen from two places. Read raw
     /// on purpose: the picker shows what is stored, and `candidateDisplayMode`
@@ -184,6 +191,21 @@ struct GeneralSettingsView: View {
                     SettingsRowLabel(titleKey: .settingsTpsAutoCorrect)
                 }
                 .disabled(inputMode != .tps)
+
+                Toggle(isOn: $isTpsManualConversionEnabled) {
+                    SettingsRowLabel(titleKey: .settingsTpsManualConversion)
+                }
+                .disabled(inputMode != .tps)
+
+                if inputMode == .tps, isTpsManualConversionEnabled {
+                    Picker(selection: $isTpsManualConversionInnVariantEnabled) {
+                        Text(verbatim: "ㄧ↔ㆪ").tag(false)
+                        Text(verbatim: "ㄧ→ㆪ→ㆳ→ㄧ").tag(true)
+                    } label: {
+                        SettingsRowLabel(titleKey: .settingsTpsManualConversionInnVariant)
+                    }
+                    .padding(.leading, 16)
+                }
 
                 // S33 (USER 2026-09-08): off means no window at all — the
                 // user types romanization and Space / Return write it as

@@ -175,6 +175,36 @@ final class TaigiInputControllerKeyboardLayoutTests: XCTestCase {
         waiting.client.afterKeyboardLayoutOverride = nil
     }
 
+    func testTpsShiftTap_worksUnderTpsWithNonQwertySavedLayout_andNotUnderRomanization() throws {
+        userDefaults.set("dvorak", forKey: SettingsStore.Keys.keyboardLayout.name)
+        let session = try makeSession()
+
+        // Under TL, Shift-tap is unhandled even while composing.
+        _ = try session.controller.handle(TestFixtures.keyDownEvent(characters: "t"), client: session.client)
+        _ = try session.controller.handle(
+            TestFixtures.flagsChangedEvent(keyCode: 56, modifiers: .shift, timestamp: 1.0),
+            client: session.client,
+        )
+        XCTAssertFalse(try session.controller.handle(
+            TestFixtures.flagsChangedEvent(keyCode: 56, modifiers: [], timestamp: 1.1),
+            client: session.client,
+        ))
+
+        // Switch to TPS (QWERTY override) and verify Shift-tap converts ㄚ -> ㆩ.
+        session.controller.performShortcutAction(.toggleTps)
+        XCTAssertEqual(session.client.keyboardLayoutOverrides.last, "com.apple.keylayout.US")
+        _ = try session.controller.handle(TestFixtures.keyDownEvent(characters: "8"), client: session.client)
+        _ = try session.controller.handle(
+            TestFixtures.flagsChangedEvent(keyCode: 56, modifiers: .shift, timestamp: 2.0),
+            client: session.client,
+        )
+        XCTAssertTrue(try session.controller.handle(
+            TestFixtures.flagsChangedEvent(keyCode: 56, modifiers: [], timestamp: 2.1),
+            client: session.client,
+        ))
+        XCTAssertEqual(session.client.writes.last, .setMarkedText("ㆩ", selectionLocation: 1))
+    }
+
     private func makeSession() throws -> (controller: TaigiInputController, client: RecordingTextInputClient) {
         let controller = try TestFixtures.makeInputController()
         controller.settings = SettingsStore(userDefaults: userDefaults)
