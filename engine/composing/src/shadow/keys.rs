@@ -543,6 +543,7 @@ pub(crate) struct SpanKey {
 /// - **The tone pin reads the same span-local barriers.** [`span_tone_pin`]
 ///   gets them as `boundaries`; its TPS closes sit in toneless-body offsets
 ///   of the span.
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn span_key(
     shadow: &str,
     start: usize,
@@ -760,7 +761,12 @@ fn whole_buffer_span_key(
     mode: InputMode,
     inv: Option<&SyllableInventory>,
 ) -> Option<SpanKey> {
-    let (shadow, barriers, space_barriers, hyphen_runs) = fused_shadow_with_barriers(raw, mode);
+    let super::FusedShadow {
+        shadow,
+        barriers,
+        space_barriers,
+        hyphen_runs,
+    } = fused_shadow_with_barriers(raw, mode);
     let one_syllable_segments = inv
         .map(|inv| crate::syllabifier::one_syllable_segments(&shadow, inv, mode, &barriers))
         .unwrap_or_default();
@@ -1294,8 +1300,17 @@ mod tests {
     // Boundary at toneless 6); end 18 is not a barrier → no SpaceClosed.
     #[test]
     fn span_key_shifts_barriers_into_span_coordinates() {
-        let k =
-            span_key("ㄎㄛㆻㄫㄉㄞ", 6, 18, InputMode::Tps, &[12], &[12], &[], &[]).expect("body");
+        let k = span_key(
+            "ㄎㄛㆻㄫㄉㄞ",
+            6,
+            18,
+            InputMode::Tps,
+            &[12],
+            &[12],
+            &[],
+            &[],
+        )
+        .expect("body");
         assert_eq!(k.key, "tps:ㆻㄫㄉㄞ");
         assert_eq!(k.final_only, vec![7]);
         assert_eq!(
@@ -1338,8 +1353,17 @@ mod tests {
             tps_pin("ㄉㄞ", &[(6, TpsCloseKind::SpaceClosed)])
         );
 
-        let opens_on_barrier =
-            span_key("ㄎㄛㆻㄫㄉㄞ", 12, 18, InputMode::Tps, &[12], &[12], &[], &[]).expect("body");
+        let opens_on_barrier = span_key(
+            "ㄎㄛㆻㄫㄉㄞ",
+            12,
+            18,
+            InputMode::Tps,
+            &[12],
+            &[12],
+            &[],
+            &[],
+        )
+        .expect("body");
         assert!(opens_on_barrier.final_only.is_empty());
         assert_eq!(opens_on_barrier.tone_pin, TonePin::None);
     }
@@ -2219,8 +2243,7 @@ mod tests {
         };
         // A one-syllable stretch rides on the pin in span coordinates; one
         // the span does not contain is left out.
-        let k =
-            span_key("siamtioh", 0, 8, InputMode::Tl, &[4], &[], &[], &[(0, 4)]).expect("body");
+        let k = span_key("siamtioh", 0, 8, InputMode::Tl, &[4], &[], &[], &[(0, 4)]).expect("body");
         assert_eq!(
             k.tone_pin,
             TonePin::TypedTones {
@@ -2233,8 +2256,7 @@ mod tests {
                 one_syllable_stretches: vec![(0, 4)],
             }
         );
-        let k =
-            span_key("siamtioh", 4, 8, InputMode::Tl, &[4], &[], &[], &[(0, 4)]).expect("body");
+        let k = span_key("siamtioh", 4, 8, InputMode::Tl, &[4], &[], &[], &[(0, 4)]).expect("body");
         assert!(matches!(
             k.tone_pin,
             TonePin::TypedTones { ref one_syllable_stretches, .. }
@@ -2252,8 +2274,7 @@ mod tests {
         assert_eq!(k.tone_pin, boundary(InputMode::Poj, "khiah", vec![3]));
         // The barrier at a span's own start is carried as `at: 0` with its
         // kind — read only by a reading that opens with `--` itself.
-        let k =
-            span_key("khiah", 3, 5, InputMode::Tl, &[3], &[], &[(3, 2)], &[]).expect("body");
+        let k = span_key("khiah", 3, 5, InputMode::Tl, &[3], &[], &[(3, 2)], &[]).expect("body");
         assert_eq!(
             k.tone_pin,
             boundary_kinds(InputMode::Tl, "ah", vec![(0, true)])
@@ -2264,8 +2285,7 @@ mod tests {
             boundary_kinds(InputMode::Tl, "ah", vec![(0, false)])
         );
         // …and the `--` subset marks an interior boundary's kind.
-        let k =
-            span_key("khiah", 0, 5, InputMode::Tl, &[3], &[], &[(3, 2)], &[]).expect("body");
+        let k = span_key("khiah", 0, 5, InputMode::Tl, &[3], &[], &[(3, 2)], &[]).expect("body");
         assert_eq!(
             k.tone_pin,
             boundary_kinds(InputMode::Tl, "khiah", vec![(3, true)])

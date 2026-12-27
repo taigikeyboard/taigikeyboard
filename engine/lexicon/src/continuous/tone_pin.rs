@@ -764,10 +764,7 @@ mod tps_close_pin_tests {
         assert_eq!(hyphen.space_tone_rank_user_row("kong-kò"), 0);
         assert_eq!(hyphen.space_tone_rank_user_row("kóng-kò"), 0);
 
-        let spaced = pin(
-            "ㄍㆲㄍㄛ",
-            &[close(6, SpaceClosed), close(12, Marked('3'))],
-        );
+        let spaced = pin("ㄍㆲㄍㄛ", &[close(6, SpaceClosed), close(12, Marked('3'))]);
         assert!(spaced.admits(Some("tps:ㄍㆲㄍㄛ"), "kong-kò"));
         assert!(!spaced.admits(Some("tps:ㄍㆲㄍㄛ"), "kóng-kò"));
     }
