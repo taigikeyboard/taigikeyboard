@@ -205,6 +205,7 @@ test("a chord's write keeps the font and the language", async ({ page }) => {
 const CAPTIONED_GENERAL_ROWS = [
   ["toneInputScheme", "settings.toneSchemeStandardInfo"],
   ["tpsManualConversionEnabled", "settings.tpsManualConversionInfo"],
+  ["tpsDirectCandidateWindowEnabled", "settings.tpsDirectCandidateWindowInfo"],
   ["hanLoMixedEnabled", "settings.hanLoMixedInfo"],
   ["literalRomanCandidateEnabled", "desktop.literalRomanCandidateInfo"],
   ["outputBothScripts", "settings.outputBothScriptsInfo"],
@@ -236,7 +237,7 @@ function stringFor(lang, key) {
 test("General settings show inline captions and swap Tone Keys live", async ({
   page,
 }) => {
-  expect(Object.keys(CAPTIONS)).toHaveLength(11);
+  expect(Object.keys(CAPTIONS)).toHaveLength(12);
   await open(page, { settings: { displayLanguage: "en" } });
 
   for (const [name, captionKey] of CAPTIONED_GENERAL_ROWS) {
