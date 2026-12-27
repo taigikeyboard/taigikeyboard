@@ -180,4 +180,9 @@ test("TPS auto-correct sub-rule toggles start hidden under General", () => {
     general.match(/name="tpsAutoCorrect[^"]*Enabled" checked/g)?.length,
     17,
   );
+  assert.equal(general.match(/data-tps-manual-rule hidden/g)?.length, 1);
+  assert.match(
+    general,
+    /<label class="setting setting-nested" data-tps-manual-rule hidden>[\s\S]*?<select name="tpsManualConversionInnVariantEnabled" data-boolean>[\s\S]*?<option value="false" selected>ㄧ↔ㆪ<\/option>[\s\S]*?<option value="true">ㄧ→ㆪ→ㆳ→ㄧ<\/option>/,
+  );
 });

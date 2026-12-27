@@ -309,7 +309,12 @@
     "tpsManualConversionInfo": {
       "comment": "Secondary caption for the Phonetic Symbol Conversion toggle on the web sidebar.",
       "scope": { "platforms": ["web"], "surfaces": ["host"] },
-      "values": { "hanji": "拍字的時，揤shift一遍會將徛線頭前的方音符號轉換（例：ㄚ→ㆩ）。", "tailo": "Phah-jī ê sî, tshi̍h shift tsi̍t-piàn ē tsiong khiā-suànn thâu-tsîng ê hong-im-hû-hō tsuán-uānn (lē: ㄚ→ㆩ).", "poj": "Phah-jī ê sî, chhi̍h shift chi̍t-piàn ē chiong khiā-sòaⁿ thâu-chêng ê hong-im-hû-hō choán-ōaⁿ (lē: ㄚ→ㆩ).", "en": "While typing, tap Shift once to convert the phonetic symbol before the caret (e.g. ㄚ→ㆩ).", "ja": "入力中に Shift を1回押すと、カーソル直前の方音符号を変換します（例：ㄚ→ㆩ）。" }
+      "values": { "hanji": "拍字的時，揤shift一遍會將游標頭前的方音符號轉換（例：ㄚ↔ㆩ）。", "tailo": "Phah-jī ê sî, tshi̍h shift tsi̍t-piàn ē tsiong iû-piau thâu-tsîng ê hong-im-hû-hō tsuán-uānn (lē: ㄚ↔ㆩ).", "poj": "Phah-jī ê sî, chhi̍h shift chi̍t-piàn ē chiong iû-piau thâu-chêng ê hong-im-hû-hō choán-ōaⁿ (lē: ㄚ↔ㆩ).", "en": "While typing, tap Shift once to convert the phonetic symbol before the caret (e.g. ㄚ↔ㆩ).", "ja": "入力中に Shift を1回押すと、カーソル直前の方音符号を変換します（例：ㄚ↔ㆩ）。" }
+    },
+    "tpsManualConversionInnVariant": {
+      "comment": "Nested select label under Phonetic Symbol Conversion on the web sidebar: choose the ㄧ manual conversion cycle (ㄧ↔ㆪ by default, or ㄧ→ㆪ→ㆳ→ㄧ).",
+      "scope": { "platforms": ["web"], "surfaces": ["host"] },
+      "values": { "hanji": "ㄧ循環", "tailo": "ㄧ sûn-khuân", "poj": "ㄧ sûn-khoân", "en": "ㄧ Cycle", "ja": "ㄧの循環" }
     },
     "autoSpace": {
       "comment": "Toggle label: auto-insert a space after committing a word.",

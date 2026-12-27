@@ -1207,13 +1207,21 @@ test("TPS Manual Conversion toggle follows Input Mode, persists, and converts on
 }) => {
   const editor = await open(page);
   const manualToggle = page.locator('input[name="tpsManualConversionEnabled"]');
+  const innVariantRow = page.locator("label[data-tps-manual-rule]");
+  const innVariantSelect = page.locator(
+    'select[name="tpsManualConversionInnVariantEnabled"]',
+  );
 
   await expect(manualToggle).toBeDisabled();
   await expect(manualToggle).toBeChecked();
+  await expect(innVariantRow).toBeHidden();
+  await expect(innVariantSelect).toHaveValue("false");
 
   await inputMode(page).selectOption("tps");
   await expect(manualToggle).toBeEnabled();
   await expect(manualToggle).toBeChecked();
+  await expect(innVariantRow).toBeVisible();
+  await expect(innVariantSelect).toHaveValue("false");
 
   await editor.focus();
   await editor.press("1");
@@ -1225,11 +1233,49 @@ test("TPS Manual Conversion toggle follows Input Mode, persists, and converts on
   await editor.press("ShiftLeft");
   await expect(preedit(page)).toContainText("ㄅ");
 
-  // Unchecked: persists across reload, and Shift tap switches to English instead.
+  // `ㄣ ↔ ㆬ` 2-cycle; `ㄧ ↔ ㆪ` when the nested `ㄧ` cycle select is `false`.
+  await editor.press("Backspace");
+  await editor.press("p");
+  await expect(preedit(page)).toContainText("ㄣ");
+  await editor.press("ShiftLeft");
+  await expect(preedit(page)).toContainText("ㆬ");
+  await editor.press("ShiftLeft");
+  await expect(preedit(page)).toContainText("ㄣ");
+
+  await editor.press("Backspace");
+  await editor.press("u");
+  await expect(preedit(page)).toContainText("ㄧ");
+  await editor.press("ShiftLeft");
+  await expect(preedit(page)).toContainText("ㆪ");
+  await editor.press("ShiftLeft");
+  await expect(preedit(page)).toContainText("ㄧ");
+
+  // Selecting `ㄧ→ㆪ→ㆳ→ㄧ` turns `ㄧ` into a 3-cycle and persists across reload.
+  await innVariantSelect.selectOption("true");
+  await page.reload();
+  await expect(inputMode(page)).toHaveValue("tps");
+  await expect(innVariantRow).toBeVisible();
+  await expect(innVariantSelect).toHaveValue("true");
+  await expect(editor).toHaveAttribute("contenteditable", "true");
+
+  await editor.focus();
+  await editor.press("u");
+  await expect(preedit(page)).toContainText("ㄧ");
+  await editor.press("ShiftLeft");
+  await expect(preedit(page)).toContainText("ㆪ");
+  await editor.press("ShiftLeft");
+  await expect(preedit(page)).toContainText("ㆳ");
+  await editor.press("ShiftLeft");
+  await expect(preedit(page)).toContainText("ㄧ");
+
+  // Unchecking the parent hides the nested row, persists across reload, and
+  // Shift tap switches to English instead.
   await manualToggle.uncheck();
+  await expect(innVariantRow).toBeHidden();
   await page.reload();
   await expect(inputMode(page)).toHaveValue("tps");
   await expect(manualToggle).not.toBeChecked();
+  await expect(innVariantRow).toBeHidden();
   await expect(editor).toHaveAttribute("contenteditable", "true");
 
   await editor.focus();
@@ -1239,17 +1285,25 @@ test("TPS Manual Conversion toggle follows Input Mode, persists, and converts on
   await expect(preedit(page)).toBeHidden();
   await expect(editor).toContainText("ㄅ");
 
-  // Switching away greys out while preserving unchecked state; reset restores checked.
+  // Switching away greys out parent & hides nested row while preserving state;
+  // re-enabling shows nested row; General reset restores defaults (ON / ㄧ↔ㆪ).
   await inputMode(page).selectOption("tl");
   await expect(manualToggle).toBeDisabled();
+  await expect(innVariantRow).toBeHidden();
   await inputMode(page).selectOption("tps");
   await expect(manualToggle).not.toBeChecked();
+  await expect(innVariantRow).toBeHidden();
+  await manualToggle.check();
+  await expect(innVariantRow).toBeVisible();
+  await expect(innVariantSelect).toHaveValue("true");
   await page
     .locator("#settings details")
     .first()
     .locator(".setting-reset")
     .click();
   await expect(manualToggle).toBeChecked();
+  await expect(innVariantSelect).toHaveValue("false");
+  await expect(innVariantRow).toBeHidden();
 });
 
 test("auto-space settings follow the 3-row cascade, dim under TPS, and reset", async ({

@@ -518,7 +518,11 @@ message TpsCycleRing { repeated string members = 1; }
 // Desktop / Web — convert the TPS glyph or tone mark immediately before the
 // caret via the desktop manual conversion table, literally (no TPS auto-correct
 // re-applied). Idle, caret at start, or an unmapped character is a no-op.
-message TpsManualConvert {}
+message TpsManualConvert {
+  // When true, `ㄧ` cycles through `ㆳ` (`ㄧ → ㆪ → ㆳ → ㄧ`) instead of the
+  // default 2-cycle (`ㄧ ↔ ㆪ`, with `ㆳ → ㄧ`).
+  bool include_inn_variant = 1;
+}
 
 // Move the caret inside the pending tail: LEFT / RIGHT step
 // one Unicode scalar value (`⌥←` / `⌥→` on macOS, `Ctrl+←` / `Ctrl+→` on

@@ -169,6 +169,14 @@ pub const IS_TPS_MANUAL_CONVERSION_ENABLED: SettingsKey<bool> =
     SettingsKey::new("tpsManualConversionEnabled", true);
 // Pinned at compile time so a silent flip to OFF is loud.
 const _: () = assert!(IS_TPS_MANUAL_CONVERSION_ENABLED.default);
+
+/// Whether manual TPS conversion cycles `ㄧ` through `ㆳ` (`ㄧ → ㆪ → ㆳ → ㄧ`)
+/// instead of `ㄧ ↔ ㆪ`. Child of `IS_TPS_MANUAL_CONVERSION_ENABLED`; defaults
+/// OFF (`false`) on Web.
+pub const IS_TPS_MANUAL_CONVERSION_INN_VARIANT_ENABLED: SettingsKey<bool> =
+    SettingsKey::new("tpsManualConversionInnVariantEnabled", false);
+// Pinned at compile time so a silent flip to ON is loud.
+const _: () = assert!(!IS_TPS_MANUAL_CONVERSION_INN_VARIANT_ENABLED.default);
 // RETIRED 2026-09-30: `frequencyRecordingEnabled`. No platform has a UI for it
 // and the engine counts every pick now. A hand-edited `false` in an existing
 // `settings.json` is inert; spelling reserved.
@@ -560,7 +568,7 @@ pub(crate) const CLEARED_COMPOSING_CHORD: &str = "";
 /// Swift twin: `SettingsStore.swift` `resetGeneralSettings`. The input mode
 /// takes the romanization TPS returns to and the mini keyboard with it; the
 /// Telex guide's wish resets beside them.
-pub(crate) const GENERAL_KEYS: [&str; 40] = [
+pub(crate) const GENERAL_KEYS: [&str; 41] = [
     INPUT_MODE.name,
     KEYBOARD_LAYOUT.name,
     LAST_ROMANIZATION_MODE.name,
@@ -591,6 +599,7 @@ pub(crate) const GENERAL_KEYS: [&str; 40] = [
     IS_TPS_AC_NASALIZED_DIPHTHONG_ENABLED.name,
     IS_TPS_AC_TONE_EIGHT_DOT_ENABLED.name,
     IS_TPS_MANUAL_CONVERSION_ENABLED.name,
+    IS_TPS_MANUAL_CONVERSION_INN_VARIANT_ENABLED.name,
     IS_HANJI_FIRST.name,
     OUTPUT_BOTH_SCRIPTS.name,
     IS_AUTO_SPACE_ENABLED.name,

@@ -241,8 +241,18 @@ export class Settings {
       }
     }
     // Manual TPS conversion via Shift tap (`allows_tps_manual_conversion`):
-    // greys outside TPS while keeping its stored value.
-    tpsManualConversionEnabled.disabled = !isTyping;
+    // greys outside TPS while keeping its stored value. Its nested `ㄧ` cycle
+    // switch unfolds only when TPS is active and manual conversion is on.
+    const tpsManual = /** @type {HTMLInputElement} */ (
+      tpsManualConversionEnabled
+    );
+    tpsManual.disabled = !isTyping;
+    const showTpsManualRules = isTyping && tpsManual.checked;
+    for (const item of this.#form.querySelectorAll("[data-tps-manual-rule]")) {
+      if (item instanceof HTMLElement) {
+        item.hidden = !showTpsManualRules;
+      }
+    }
     // No Hanji to lead with (`allows_swap_toggle`) or mark (`shows_hanji`).
     const isRomanOnly = candidateDisplayMode.value === "romanOnly";
     isTranslateSwapped.disabled = isRomanOnly;

@@ -299,14 +299,21 @@ pub fn adjust_with_rules(
 }
 
 /// Converts a single TPS glyph or tone mark using the desktop manual
+/// conversion table (`None` for unmapped characters), with the default
+/// `ㄧ ↔ ㆪ` cycle (`include_inn_variant = false`).
+pub fn manual_convert(ch: char) -> Option<char> {
+    manual_convert_with_inn_variant(ch, false)
+}
+
+/// Converts a single TPS glyph or tone mark using the desktop manual
 /// conversion table (`None` for unmapped characters).
 ///
 /// The replacement is literal (caller does not re-run keystroke auto-correct),
-/// keeping cycles such as `ㄣ → ㆬ → ㄇ → ㄣ` and stop-coda reversions (`ㆴ → ㄅ`)
-/// intact. Every glyph comes back to itself; `ㆳ`, the duplicate encoding of
-/// `ㆪ` ([`crate::fold_tps_glyph_alias`]), converts as `ㆪ` does and is never
-/// written.
-pub fn manual_convert(ch: char) -> Option<char> {
+/// keeping cycles such as `ㄣ ↔ ㆬ` and stop-coda reversions (`ㆴ → ㄅ`)
+/// intact. When `include_inn_variant` is `false` (default), `ㄧ ↔ ㆪ` and
+/// `ㆳ` (the duplicate encoding of `ㆪ`, [`crate::fold_tps_glyph_alias`])
+/// converts to `ㄧ` without being written; when `true`, `ㄧ → ㆪ → ㆳ → ㄧ`.
+pub fn manual_convert_with_inn_variant(ch: char, include_inn_variant: bool) -> Option<char> {
     Some(match ch {
         'ㄅ' => 'ㆠ',
         'ㆠ' => 'ㆴ',
@@ -320,9 +327,10 @@ pub fn manual_convert(ch: char) -> Option<char> {
         'ㆢ' => 'ㄐ',
         'ㄗ' => 'ㆡ',
         'ㆡ' => 'ㄗ',
-        '\u{3127}' => '\u{31aa}', // ㄧ → ㆪ
-        '\u{31aa}' => '\u{3127}', // ㆪ → ㄧ
-        '\u{31b3}' => '\u{3127}', // ㆳ → ㄧ
+        '\u{3127}' => '\u{31aa}',                        // ㄧ → ㆪ
+        '\u{31aa}' if include_inn_variant => '\u{31b3}', // ㆪ → ㆳ
+        '\u{31aa}' => '\u{3127}',                        // ㆪ → ㄧ
+        '\u{31b3}' => '\u{3127}',                        // ㆳ → ㄧ
         'ㄨ' => 'ㆫ',
         'ㆫ' => 'ㄨ',
         'ㄚ' => 'ㆩ',
@@ -338,8 +346,7 @@ pub fn manual_convert(ch: char) -> Option<char> {
         'ㄢ' => 'ㆰ',
         'ㆰ' => 'ㄢ',
         'ㄣ' => 'ㆬ',
-        'ㆬ' => 'ㄇ',
-        'ㄇ' => 'ㄣ',
+        'ㆬ' => 'ㄣ',
         'ㆭ' => 'ㄥ',
         'ㄥ' => 'ㆭ',
         'ㆲ' => 'ㆱ',
@@ -657,7 +664,7 @@ mod tests {
     }
 
     #[test]
-    fn manual_convert_covers_all_44_entries_and_ignores_unmapped_chars() {
+    fn manual_convert_covers_all_43_entries_and_ignores_unmapped_chars() {
         let pairs = [
             ('ㄅ', 'ㆠ'),
             ('ㆠ', 'ㆴ'),
@@ -689,8 +696,7 @@ mod tests {
             ('ㄢ', 'ㆰ'),
             ('ㆰ', 'ㄢ'),
             ('ㄣ', 'ㆬ'),
-            ('ㆬ', 'ㄇ'),
-            ('ㄇ', 'ㄣ'),
+            ('ㆬ', 'ㄣ'),
             ('ㆭ', 'ㄥ'),
             ('ㄥ', 'ㆭ'),
             ('ㆲ', 'ㆱ'),
@@ -704,7 +710,7 @@ mod tests {
             ('ㆻ', 'ㄍ'),
             ('ㆷ', 'ㄏ'),
         ];
-        assert_eq!(pairs.len(), 44);
+        assert_eq!(pairs.len(), 43);
         for (input, expected) in pairs {
             assert_eq!(super::manual_convert(input), Some(expected), "{input:?}");
             // Tapping on comes back to the glyph typed; `ㆳ` joins `ㆪ`'s cycle.
@@ -715,12 +721,32 @@ mod tests {
                     .any(|c| c == typed),
                 "{input:?}"
             );
+            let with_variant = super::manual_convert_with_inn_variant(input, true);
+            let expected_with_variant = if input == '\u{31aa}' {
+                '\u{31b3}'
+            } else {
+                expected
+            };
+            assert_eq!(with_variant, Some(expected_with_variant), "{input:?}");
+            assert!(
+                std::iter::successors(Some(expected_with_variant), |&c| {
+                    super::manual_convert_with_inn_variant(c, true)
+                })
+                .take(3)
+                .any(|c| c == input),
+                "inn-variant cycle must return to {input:?}"
+            );
         }
         for unmapped in [
-            ' ', '-', 'ㄤ', 'ㄛ', 'ㄜ', 'ㄊ', 'ㄆ', 'ㄝ', 'ㆨ', '\u{02cb}', '\u{02eb}', '\u{02d9}',
-            '\u{0307}', 'a',
+            ' ', '-', 'ㄇ', 'ㄤ', 'ㄛ', 'ㄜ', 'ㄊ', 'ㄆ', 'ㄝ', 'ㆨ', '\u{02cb}', '\u{02eb}',
+            '\u{02d9}', '\u{0307}', 'a',
         ] {
             assert_eq!(super::manual_convert(unmapped), None, "{unmapped:?}");
+            assert_eq!(
+                super::manual_convert_with_inn_variant(unmapped, true),
+                None,
+                "{unmapped:?}"
+            );
         }
     }
 }

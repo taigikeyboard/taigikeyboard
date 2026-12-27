@@ -1570,7 +1570,7 @@ mod tests {
             assert_eq!(released["handled"], false);
             assert!(!on.state.language_mode.is_english());
 
-            // `ㄛ` and `ㄜ` are unmapped in-buffer no-ops without toggling English.
+            // `ㄛ`, `ㄜ`, and `ㄇ` are unmapped in-buffer no-ops without toggling English.
             on.key_down(&press("i", "KeyI"));
             let o_noop = shift_tap_side(&mut on, "ShiftLeft");
             assert_eq!(o_noop["handled"], true);
@@ -1581,6 +1581,59 @@ mod tests {
             assert_eq!(er_noop["handled"], true);
             assert!(!emit_types(&er_noop).contains(&"commit"));
             assert!(!on.state.language_mode.is_english());
+            on.key_down(&press("a", "KeyA"));
+            let m_noop = shift_tap_side(&mut on, "ShiftLeft");
+            assert_eq!(m_noop["handled"], true);
+            assert!(!emit_types(&m_noop).contains(&"commit"));
+            assert!(!on.state.language_mode.is_english());
+        }
+
+        // `ㄣ ↔ ㆬ` 2-cycle (without cycling into `ㄇ`).
+        {
+            let mut nasal = typing_tps();
+            nasal.key_down(&press("p", "KeyP"));
+            assert_eq!(last_preedit(&shift_tap_side(&mut nasal, "ShiftLeft")), "ㆬ");
+            assert_eq!(
+                last_preedit(&shift_tap_side(&mut nasal, "ShiftRight")),
+                "ㄣ"
+            );
+        }
+
+        // `ㄧ` cycle: default OFF is `ㄧ ↔ ㆪ`; ON is `ㄧ → ㆪ → ㆳ → ㄧ` (Shift tap and ⇧ cap).
+        {
+            let mut inn_off = typing_tps();
+            inn_off.key_down(&press("u", "KeyU"));
+            assert_eq!(
+                last_preedit(&shift_tap_side(&mut inn_off, "ShiftLeft")),
+                "ㆪ"
+            );
+            assert_eq!(
+                last_preedit(&shift_tap_side(&mut inn_off, "ShiftLeft")),
+                "ㄧ"
+            );
+            assert_eq!(last_preedit(&parsed(inn_off.tps_shift_press())), "ㆪ");
+            assert_eq!(last_preedit(&parsed(inn_off.tps_shift_press())), "ㄧ");
+
+            inn_off
+                .set_settings(
+                    r#"{"values":{"inputMode":"tps","tpsManualConversionInnVariantEnabled":true}}"#,
+                )
+                .unwrap();
+            assert_eq!(
+                last_preedit(&shift_tap_side(&mut inn_off, "ShiftLeft")),
+                "ㆪ"
+            );
+            assert_eq!(
+                last_preedit(&shift_tap_side(&mut inn_off, "ShiftRight")),
+                "ㆳ"
+            );
+            assert_eq!(
+                last_preedit(&shift_tap_side(&mut inn_off, "ShiftLeft")),
+                "ㄧ"
+            );
+            assert_eq!(last_preedit(&parsed(inn_off.tps_shift_press())), "ㆪ");
+            assert_eq!(last_preedit(&parsed(inn_off.tps_shift_press())), "ㆳ");
+            assert_eq!(last_preedit(&parsed(inn_off.tps_shift_press())), "ㄧ");
         }
 
         // Idle TPS Shift tap still toggles English.

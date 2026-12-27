@@ -117,6 +117,12 @@
           <label class="setting"><span data-i18n="settings.tpsManualConversion">Phonetic Symbol Conversion</span>
             <input type="checkbox" name="tpsManualConversionEnabled" checked>
           </label>
+          <label class="setting setting-nested" data-tps-manual-rule hidden><span data-i18n="settings.tpsManualConversionInnVariant">ㄧ Cycle</span>
+            <select name="tpsManualConversionInnVariantEnabled" data-boolean>
+              <option value="false" selected>ㄧ↔ㆪ</option>
+              <option value="true">ㄧ→ㆪ→ㆳ→ㄧ</option>
+            </select>
+          </label>
           <label class="setting"><span data-i18n="settings.candidateWindow">Show Candidate Window</span>
             <input type="checkbox" name="candidateWindowEnabled" checked>
           </label>

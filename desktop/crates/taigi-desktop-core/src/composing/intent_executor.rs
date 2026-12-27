@@ -137,7 +137,10 @@ pub fn perform_intent(
             true
         }
         ComposingKeyIntent::TpsManualConvert => {
-            if manager.tps_manual_convert(surface) {
+            if manager.tps_manual_convert(
+                settings.is_tps_manual_conversion_inn_variant_enabled(),
+                surface,
+            ) {
                 close_open_list(list, surface);
             }
             true
