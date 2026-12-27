@@ -200,14 +200,13 @@ impl TonePin {
         match mode {
             phonetics::InputMode::Tps => self.admits_tps_user_row(roman),
             _ => {
-                let converted;
-                let reading = if phonetics::api::contains_tps(roman) {
-                    converted = phonetics::api::custom_search_reading(roman);
-                    converted.as_str()
+                let canonical = if phonetics::api::contains_tps(roman) {
+                    let tl = phonetics::api::custom_search_reading(roman);
+                    phonetics::api::canonical_tl_form(&tl, phonetics::InputMode::Tl)
                 } else {
-                    roman
+                    phonetics::api::canonical_tl_form(roman, mode)
                 };
-                self.admits(None, &phonetics::api::canonical_tl_form(reading, mode))
+                self.admits(None, &canonical)
             }
         }
     }
@@ -684,6 +683,10 @@ mod typed_tone_pin_tests {
             ("ㄘㄚㆻ\u{0307}", "tshak8", "chhak8", "tshak4", "chhak4"),
             ("ㄘㄚㆷ˙", "tshah8", "chhah8", "tshah4", "chhah4"),
             ("ㄘㄚㆷ\u{0307}", "tshah8", "chhah8", "tshah4", "chhah4"),
+            // TPS `ㄝㄥ` (TL special final `eng`) must fold under `InputMode::Tl` even when
+            // queried in POJ mode, so it is not misread as POJ `eng` -> TL `ing`.
+            ("ㄝㄥ", "eng1", "eng1", "ing1", "ing1"),
+            ("ㄉㄝㄥˋ", "teng2", "teng2", "ting2", "ting2"),
         ];
         for &(tps_roman, tl_ok, poj_ok, tl_bad, poj_bad) in cases {
             assert!(

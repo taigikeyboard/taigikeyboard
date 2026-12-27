@@ -369,10 +369,13 @@ pub(super) fn custom_entry_to_candidate(
     // native form (POJ display form on a POJ-mode entry). Folding
     // through `canonical_tl_form` keeps the freq key mode-invariant
     // so a custom entry typed in POJ and the same word coming back
-    // from `dict.bin` share one frequency bucket. `roman` itself is
-    // left raw (the walker / `custom_toneless_key` need it in the
-    // user's native form so POJ-family lattice keys match against
-    // POJ-form custom roman — see `composing::shadow::custom_toneless_key`).
+    // from `dict.bin` share one frequency bucket. For Latin entries,
+    // `roman` itself is left raw (the walker / `custom_toneless_key`
+    // need it in the user's native form so POJ-family lattice keys
+    // match against POJ-form custom roman — see
+    // `composing::shadow::custom_toneless_key`); for TPS entries under
+    // `Tl` / `Poj`, `roman` uses `canonical_tl` so downstream display
+    // and pin matching see canonical TL.
     // R2 identity sidechannel: fold the user's native-form roman (POJ
     // display form on a POJ-mode entry) to canonical TL ONCE, then reuse
     // for both the hanji-absent `display_text` fallback and the
