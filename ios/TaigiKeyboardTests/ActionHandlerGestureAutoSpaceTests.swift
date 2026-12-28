@@ -94,6 +94,36 @@ final class ActionHandlerGestureAutoSpaceTests: XCTestCase {
         handler.handle(.end, on: action)
     }
 
+    func testGridPairedMarksRestoreSurroundingText() throws {
+        for marks in ["（）", "「」", "〈〉", "《》", "()", "’’", "””", "\"\""] {
+            proxy.reset()
+            proxy.insertText("台文")
+            proxy.adjustTextPosition(byCharacterOffset: -1)
+            let pair = try XCTUnwrap(handler.insertGridMark(marks))
+            XCTAssertEqual(proxy.documentContextBeforeInput, "台" + String(marks.prefix(1)))
+            XCTAssertEqual(proxy.documentContextAfterInput, String(marks.suffix(1)) + "文")
+            XCTAssertTrue(handler.deleteGridPair(pair))
+            XCTAssertEqual(proxy.fullDocument, "台文")
+            XCTAssertEqual(proxy.documentContextBeforeInput, "台")
+        }
+    }
+
+    func testGridClosingMarkSuppressesAutomaticSpaceAndProtectsNonemptyPair() throws {
+        let pair = try XCTUnwrap(handler.insertGridMark("()"))
+        typeWordAndReturn("gua")
+        handler.hostText.flushDeferredWrite()
+        XCTAssertEqual(proxy.fullDocument, "(gua)")
+        XCTAssertFalse(handler.deleteGridPair(pair))
+        XCTAssertEqual(proxy.fullDocument, "(gua)")
+    }
+
+    func testGridDeleteAfterCaretMoveLeavesTextAlone() throws {
+        let pair = try XCTUnwrap(handler.insertGridMark("「」"))
+        proxy.adjustTextPosition(byCharacterOffset: 1)
+        XCTAssertFalse(handler.deleteGridPair(pair))
+        XCTAssertEqual(proxy.fullDocument, "「」")
+    }
+
     private func typeWordAndReturn(_ letters: String) {
         for ch in letters {
             tap(.character(String(ch)))
@@ -282,15 +312,20 @@ private final class StatefulTextDocumentProxy: NSObject, UITextDocumentProxy {
         nil
     }
 
-    var documentIdentifier: UUID {
-        UUID()
-    }
+    let documentIdentifier = UUID()
 
     var hasText: Bool {
         !fullDocument.isEmpty
     }
 
-    func adjustTextPosition(byCharacterOffset _: Int) {}
+    func adjustTextPosition(byCharacterOffset offset: Int) {
+        guard markedText.isEmpty else { return }
+        if offset == -1, let ch = beforeMarked.popLast() {
+            afterMarked.insert(ch, at: afterMarked.startIndex)
+        } else if offset == 1, !afterMarked.isEmpty {
+            beforeMarked.append(afterMarked.removeFirst())
+        }
+    }
 
     func setMarkedText(_ markedText: String, selectedRange: NSRange) {
         self.markedText = markedText

@@ -76,7 +76,8 @@ fun LayoutCalloutStrip(
             repeat(CustomLayout.MAX_CALLOUTS) { index ->
                 Slot(
                     entry = entries?.getOrNull(index),
-                    isSelected = index == selectedSlot || index == partnerSlot,
+                    isSelected = index == selectedSlot,
+                    isPartner = index == partnerSlot,
                     enabled = entries != null,
                     dashColor = AppStyle.secondaryLabel(isDark),
                     onTap = { onTapSlot(index) },
@@ -120,6 +121,7 @@ internal fun Modifier.calloutBubble(
 private fun Slot(
     entry: String?,
     isSelected: Boolean,
+    isPartner: Boolean,
     enabled: Boolean,
     dashColor: Color,
     onTap: () -> Unit,
@@ -132,7 +134,7 @@ private fun Slot(
             .height(44.dp)
             .background(if (isSelected) MaterialTheme.colorScheme.primary else Color.Transparent, shape)
             .alpha(if (enabled) 1f else 0.5f)
-            .dashedOutline(dashColor, 8.dp, isVisible = entry == null && !isSelected)
+            .dashedOutline(dashColor, 8.dp, isVisible = (entry == null || isPartner) && !isSelected)
             .clickable(enabled = enabled, onClick = onTap)
             .semantics {
                 contentDescription = entry ?: emptyLabel

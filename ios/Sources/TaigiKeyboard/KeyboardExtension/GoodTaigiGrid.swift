@@ -33,6 +33,8 @@ struct GoodTaigiGrid: View {
     @State private var stroke: Taigi_Engine_GoodTaigiStroke?
     @State private var start = Date.distantPast
     @State private var last = Date.distantPast
+    @State private var emptyPair: ActionHandler.GridPair?
+    @State private var wheelOnLeft = false
     @State private var landing = -1
     @State private var endpoint = ""
     @State private var history: [(String, String)] = []
@@ -117,8 +119,9 @@ struct GoodTaigiGrid: View {
                     if switches.wheel, petals.count == 9, petals.dropFirst().contains(where: { !$0.isEmpty }) {
                         let cell = CGSize(width: w, height: h)
                         let touch = CGPoint(x: position.x, y: position.y + h)
-                        wheelView(GoodTaigiWheel.radius(cell), style: look.goodTaigiWheelStyle, callout: callout, highlight: highlight)
-                            .position(GoodTaigiWheel.center(touch: touch, cell: cell, top: -candidateTheme.height))
+                        let frame = GoodTaigiWheel.placement(touch: touch, cell: cell, top: -candidateTheme.height, onLeft: wheelOnLeft)
+                        wheelView(frame.radius, style: look.goodTaigiWheelStyle, callout: callout, highlight: highlight)
+                            .position(frame.center)
                     } else {
                         Text(preview).font(.title3).padding(10).background(highlight.fill, in: Capsule())
                             .foregroundStyle(highlight.text).position(position)
@@ -167,15 +170,26 @@ struct GoodTaigiGrid: View {
             callout?.backgroundColor ?? Color(uiColor: .systemGray6)
             ForEach(0 ..< 16, id: \.self) { j in
                 if suggestions.indices.contains(first + j) {
-                    Text(suggestions[first + j].text).font(.callout).lineLimit(1).minimumScaleFactor(0.5)
-                        .foregroundStyle(callout?.foregroundColor ?? Color.primary)
-                        .frame(width: w * 1.25, height: h)
-                        .overlay(alignment: .bottom) {
-                            if focused == first + j {
-                                Circle().fill(mark).frame(width: 7, height: 7).padding(.bottom, 4)
-                            }
+                    let item = suggestions[first + j]
+                    let context = parent.keyboardContext
+                    let title = CandidateCellHelper.displayTitle(for: item, isHanjiFirst: context.isHanjiFirst, isTPSLayout: mode == .tps, candidateDisplayMode: context.candidateDisplayMode)
+                    let subtitle = CandidateCellHelper.displaySubtitle(for: item, isHanjiFirst: context.isHanjiFirst, isTPSLayout: mode == .tps, candidateDisplayMode: context.candidateDisplayMode)
+                    VStack(spacing: 1) {
+                        Text(title).font(.system(size: min(h * 0.32, 19)))
+                        if let subtitle, !subtitle.isEmpty, subtitle != title {
+                            Text(subtitle).font(.system(size: min(h * 0.21, 14))).opacity(0.8)
                         }
-                        .position(x: (CGFloat(j % 4) + 0.5) * w * 1.25, y: (CGFloat(j / 4) + 0.5) * h)
+                    }
+                    .padding(.horizontal, 3).padding(.bottom, 6)
+                    .lineLimit(1).minimumScaleFactor(0.5)
+                    .foregroundStyle(callout?.foregroundColor ?? Color.primary)
+                    .frame(width: w * 1.25, height: h)
+                    .overlay(alignment: .bottom) {
+                        if focused == first + j {
+                            Circle().fill(mark).frame(width: 7, height: 7).padding(.bottom, 4)
+                        }
+                    }
+                    .position(x: (CGFloat(j % 4) + 0.5) * w * 1.25, y: (CGFloat(j / 4) + 0.5) * h)
                 }
             }
         }.frame(width: w * 5, height: h * 4)
@@ -419,10 +433,15 @@ struct GoodTaigiGrid: View {
             finishMark(!secondMark)
             // A blank 文/A key and the place of a removed emoji key take no touch.
             guard k >= 0, k != 9 || isScriptToggleAvailable else { return }
+            wheelOnLeft = value.startLocation.x >= w * 2.5
+            if k != 4 {
+                emptyPair = nil
+            }
+            (parent.services.actionHandler as? ActionHandler)?.goodTaigiFeedback()
             var s = request(k)
             if secondMark {
                 s.previous = k == 5 ? "@double" : "@mark"
-            } else if k == landing, GoodTaigiKeys.continuesStroke(k, endpoint: endpoint), value.time.timeIntervalSince(last) < 0.38, history.last?.1 == raw || (endpoint == "@again" && repeatRaw == raw) {
+            } else if k == landing, GoodTaigiKeys.continuesStroke(k, endpoint: endpoint), value.time.timeIntervalSince(last) < (k == 17 ? 0.32 : 0.38), history.last?.1 == raw || (endpoint == "@again" && repeatRaw == raw) {
                 s.previous = endpoint
             }
             stroke = s
@@ -495,7 +514,7 @@ struct GoodTaigiGrid: View {
                 resetContact()
                 if valid {
                     clear()
-                    parent.onSuggestionTap(current[pick])
+                    pickSuggestion(current[pick])
                 }
             }
             return
@@ -533,7 +552,7 @@ struct GoodTaigiGrid: View {
             landing = GoodTaigiKeys.hasLanding(Int(s.key), isInsideRows: isInsideRows) ? index(value.location) : -1
             guard raw == s.raw, !hasActedOnHold else { return }
             let digit = s.key == 5 && s.digits && result.endpoint == "@double"
-            let mark = s.key == 18 && s.previous != "@mark" && s.marks.dropFirst(9).contains(where: { !$0.isEmpty })
+            let mark = s.key == 18 && s.previous != "@mark" && (result.preview == "-" || s.marks.dropFirst(9).contains(where: { !$0.isEmpty }))
             if digit || mark,
                value.time.timeIntervalSince(start) * 1000 < Double(Self.holdMs(s.key)),
                abs(value.translation.width) < w * 0.18, abs(value.translation.height) < h * 0.18
@@ -543,7 +562,7 @@ struct GoodTaigiGrid: View {
                 pendingGeneration = parent.composingManager.currentGeneration
                 pendingMark = result
                 markTimer = Task { @MainActor in
-                    do { try await Task.sleep(nanoseconds: 300_000_000) } catch { return }
+                    do { try await Task.sleep(nanoseconds: mark ? 320_000_000 : 300_000_000) } catch { return }
                     finishMark(true)
                 }
             } else {
@@ -591,6 +610,22 @@ struct GoodTaigiGrid: View {
         }
     }
 
+    private func pickSuggestion(_ item: AutocompleteSuggestion) {
+        parent.onSuggestionTap(CandidateCellHelper.suggestionToHandle(for: item, isHanjiFirst: parent.keyboardContext.isHanjiFirst, isTPSLayout: mode == .tps))
+    }
+
+    private func punctuation(_ mark: String, handler: ActionHandler) {
+        defer { selection = 0 }
+        if !raw.isEmpty {
+            let words = currentSuggestions()
+            if !words.isEmpty {
+                let index = GoodTaigiKeys.punctuationChoice(words, selected: selection, hanji: isFullWidth)
+                pickSuggestion(words[index])
+            }
+        }
+        emptyPair = handler.insertGridMark(mark)
+    }
+
     private func apply(_ r: Taigi_Engine_GoodTaigiResult) {
         guard let handler = parent.services.actionHandler as? ActionHandler else { return }
         endpoint = ""
@@ -629,6 +664,12 @@ struct GoodTaigiGrid: View {
             selection = 0
         case "delete":
             selection = 0
+            if let anchor = emptyPair {
+                emptyPair = nil
+                if handler.deleteGridPair(anchor) {
+                    return
+                }
+            }
             if history.isEmpty {
                 handler.handle(.backspace)
             } else {
@@ -651,11 +692,11 @@ struct GoodTaigiGrid: View {
             defer { selection = 0 }
             let current = raw.isEmpty ? [] : currentSuggestions()
             if current.indices.contains(selection) {
-                parent.onSuggestionTap(current[selection])
+                pickSuggestion(current[selection])
             } else {
                 handler.handle(.primary(.return))
             }
-        case "punctuation": handler.handle(.character(r.preview))
+        case "punctuation": punctuation(r.preview, handler: handler)
         default:
             for token in r.tokens {
                 for c in token {

@@ -48,7 +48,8 @@ const QUICK: [&str; 18] = [
     "kám",
 ];
 const MARKS: [&str; 18] = [
-    "-", "!", "", ",", "", ".", "", "?", "", "", "", "", "", "", "", "", "", "",
+    "-", "!", "、", ",", "/", ".", "⋯", "?", "~", ":", "《》", ">", "「」", "<", "〈〉", "@",
+    "（）", "&",
 ];
 const DIR: [(i32, i32); 9] = [
     (0, 0),
@@ -89,6 +90,27 @@ fn marks(s: &Stroke, layer: usize) -> Row<'_> {
 /// A punctuation mark in the keyboard's punctuation width; other text unchanged.
 fn sized(is_full_width: bool, value: &str) -> &str {
     match (is_full_width, value) {
+        (true, "/") => "／",
+        (false, "／") => "/",
+        (true, "...") => "⋯",
+        (false, "⋯") => "...",
+        (true, "@") => "＠",
+        (false, "＠") => "@",
+        (true, "&") => "＆",
+        (false, "＆") => "&",
+        (true, ">") => "＞",
+        (false, "＞") => ">",
+        (true, "<") => "＜",
+        (false, "＜") => "<",
+        (true, "()") => "（）",
+        (false, "（）") => "()",
+        (true, "””") => "《》",
+        (false, "《》") => "””",
+        (true, "’’") => "〈〉",
+        (false, "〈〉") => "’’",
+        (true, "\"\"") => "「」",
+        (false, "「」") => "\"\"",
+        (false, "、") => "&",
         (true, "!") => "！",
         (true, "?") => "？",
         (true, ".") => "。",
@@ -186,7 +208,7 @@ fn base_row(s: &Stroke, key: i32) -> Row<'_> {
         8 if poj => {
             return [
                 "i",
-                "ioo",
+                "",
                 "",
                 "iu",
                 "io",
@@ -248,7 +270,7 @@ fn base_row(s: &Stroke, key: i32) -> Row<'_> {
                 if d { "ir" } else { "" },
                 "",
                 "io",
-                "ioo",
+                "",
                 "ia",
                 "in",
             ];
@@ -288,7 +310,7 @@ fn tails<'a>(s: &Stroke, base: &str) -> Option<Row<'a>> {
         "iu" | "ai" | "au" | "ui" | "ue" | "oe" | "iau" | "uai" | "oai" => "h nn",
         "ir" => "h p t k m n ng",
         "er" => "h k m",
-        "oo" | "ioo" | "ere" | "or" | "ior" | "ee" | "ng" | "nn" => "h",
+        "oo" | "ere" | "or" | "ior" | "ee" | "ng" | "nn" => "h",
         _ if base.ends_with("nn") => return Some(["h", "", "", "h", "", "-á", "", "", ""]),
         _ if nasal_stem(base).is_some() => "ng nn m",
         _ if ["m", "ng", "nn"].iter().any(|v| base.ends_with(v)) => "h",
@@ -867,13 +889,8 @@ fn split_candidate(s: &Stroke, out: &mut Output) {
         }
         out.tokens.push(rest.into());
         if is_shortcut {
-            out.endpoint = match (valid(tail), s.previous.as_str()) {
-                (true, _) => "@quick",
-                // The second of two taps has split again, so a flick after it is a plain one.
-                (false, "@split") => "",
-                (false, _) => "@split",
-            }
-            .into();
+            // A quick second press uses the pre-split text, regardless of its length.
+            out.endpoint = "@quick".into();
         }
         return;
     }
@@ -937,22 +954,8 @@ fn space_action(s: &Stroke, elapsed: i32) -> &'static str {
     }
 }
 
-/// Whether the second touch of a double tap replaces what the first one did. After splitting a longer
-/// word (`@split`) a second tap splits again; only a flick is the second bank's, or a turn back from one
-/// of its landings.
 fn replaces_first_tap(s: &Stroke) -> bool {
-    match s.previous.as_str() {
-        "@quick" => true,
-        "@split" => {
-            let path = s.path.as_chunks::<3>().0;
-            path.last().is_some_and(|p| {
-                nearest(["x"; 9], p[0].clamp(-800, 800), p[1].clamp(-800, 800)) != 0
-            }) || path
-                .iter()
-                .any(|p| p[0].unsigned_abs().max(p[1].unsigned_abs()) >= 64)
-        }
-        _ => false,
-    }
+    s.previous == "@quick"
 }
 
 /// The shortcut bank a stroke reads: the second one after a hold or a double tap.
@@ -1177,11 +1180,15 @@ fn decode(s: &Stroke) -> Output {
             }
             18 => {
                 let bank = marks(s, 1);
-                if (held_center(s) || s.previous == "@mark") && bank.iter().any(|v| !v.is_empty()) {
+                if tap && s.previous == "@mark" && keys[0] == "-" && !held_center(s) {
+                    t = "--".into();
+                } else if (held_center(s) || s.previous == "@mark")
+                    && bank.iter().any(|v| !v.is_empty())
+                {
                     layers::display(&mut out, s, 18, bank, nearest(bank, x, y));
                     t = bank[nearest(bank, x, y)].into();
                 }
-                if t == "-" || t.is_empty() {
+                if matches!(t.as_str(), "-" | "--" | "") {
                     ""
                 } else {
                     "punctuation"
@@ -1620,6 +1627,25 @@ mod tests {
     }
 
     #[test]
+    fn i_flicks_keep_io_without_an_ioo_slot() {
+        for (mode, key, removed, io) in [("tl", 12, 6, 5), ("tps", 12, 6, 5), ("poj", 8, 1, 4)] {
+            for dialect in [false, true] {
+                for direct_ng in [false, true] {
+                    let s = Stroke {
+                        mode: mode.into(),
+                        dialect,
+                        direct_ng,
+                        ..Default::default()
+                    };
+                    let choices = row(&s, key);
+                    assert_eq!(choices[removed], "");
+                    assert_eq!(choices[io], "io");
+                }
+            }
+        }
+    }
+
+    #[test]
     fn coda() {
         assert_eq!(flick(12, &[0, -110, 90], "").preview, "ia");
         assert_eq!(flick(12, &[0, -100, 90, 0, 0, 180], "").preview, "iann");
@@ -1649,7 +1675,7 @@ mod tests {
                 let r = resolve(&s);
                 assert_eq!(r.action, "split");
                 assert_eq!(r.tokens, [rest], "{mode} {word}");
-                assert_eq!(r.endpoint, "@split");
+                assert_eq!(r.endpoint, "@quick");
             }
         }
         s.mode = "tps".into();
@@ -1793,20 +1819,21 @@ mod tests {
     }
 
     #[test]
-    fn quick_taps_keep_splitting_a_long_word() {
-        let out = double_tap("tl", "tithauhong", "ti-thauhong", &[0, 0, 40]);
-        assert_eq!((out.action.as_str(), out.replace), ("split", false));
-        assert_eq!(out.tokens, ["uhong"]);
-        // A flick after two splits is a shortcut of the first bank.
-        assert_eq!(out.endpoint, "");
-        // A tap that wobbles is still a tap; a short slanted flick is a flick.
-        let out = double_tap(
-            "tl",
-            "tithauhong",
-            "ti-thauhong",
-            &[0, 0, 0, 20, 0, 20, 0, 0, 40],
-        );
-        assert_eq!((out.action.as_str(), out.replace), ("split", false));
+    fn double_tap_repeats_only_the_final_syllable_of_a_long_word() {
+        for (mode, raw, split, token) in [
+            ("tl", "huetshiatsiam", "hu-etshiatsiam", "-tsiam"),
+            ("tl", "huetshiatsiam7", "hu-etshiatsiam7", "-tsiam7"),
+            ("tl", "hue-tshiatsiam", "hue-tshi-atsiam", "-tsiam"),
+            ("poj", "hoechhiachiam", "ho-echhiachiam", "-chiam"),
+            ("tl", "tithauhong", "ti-thauhong", "-hong"),
+        ] {
+            for path in [&[0, 0, 40][..], &[0, 0, 0, 20, 0, 20, 0, 0, 40]] {
+                let out = double_tap(mode, raw, split, path);
+                assert_eq!(out.action, "repeat", "{mode} {raw}");
+                assert!(out.replace);
+                assert_eq!(out.tokens, [token]);
+            }
+        }
         assert!(double_tap("tl", "tithauhong", "ti-thauhong", &[0, 0, 0, 15, 15, 40]).replace);
     }
 
@@ -2269,7 +2296,40 @@ mod tests {
         s.previous = "@mark".into();
         s.marks[9] = "」".into();
         s.path = vec![0, 0, 0];
+        assert_eq!(resolve(&s).tokens, ["--"]);
+        s.path = vec![0, 0, 0, 0, 0, 300];
         assert_eq!(resolve(&s).preview, "」");
+    }
+
+    #[test]
+    fn mark_width_and_neutral_tone() {
+        let mut s = Stroke {
+            key: 18,
+            path: vec![0, 0, 30],
+            ..Default::default()
+        };
+        assert_eq!(
+            marks(&s, 0),
+            ["-", "!", "&", ",", "/", ".", "...", "?", "~"]
+        );
+        assert_eq!(
+            marks(&s, 1),
+            [":", "””", ">", r#""""#, "<", "’’", "@", "()", "&"]
+        );
+        s.hanji = true;
+        assert_eq!(
+            marks(&s, 0),
+            ["-", "！", "、", "，", "／", "。", "⋯", "？", "～"]
+        );
+        assert_eq!(
+            marks(&s, 1),
+            ["：", "《》", "＞", "「」", "＜", "〈〉", "＠", "（）", "＆"]
+        );
+        assert_eq!(resolve(&s).tokens, ["-"]);
+        s.mode = "poj".into();
+        s.previous = "@mark".into();
+        s.poj_dot = true;
+        assert_eq!(resolve(&s).tokens, ["·"]);
     }
 
     #[test]

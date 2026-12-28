@@ -87,6 +87,7 @@ internal fun GoodTaigiEditorScreen(
     isEditing: Boolean,
     /** The grid's switches; the banks they carry are not used. */
     grid: GridSettings,
+    fullWidth: Boolean,
     /** The romanization script used last, which a universal layout's board pictures and its edit is saved for. */
     romanizationMode: String,
     allowsScriptToggle: Boolean,
@@ -263,13 +264,14 @@ internal fun GoodTaigiEditorScreen(
             val scrollsWhole = maxHeight - boardWidth / GALLERY_PREVIEW_ASPECT < 495.dp
             val mode = draft.use.cardMode(romanizationMode)
             // Each engine key's labels as the draft makes them.
+            val wide = mode == "tps" || fullWidth
             val labels =
-                remember(draft, bank, grid, mode) {
+                remember(draft, bank, grid, mode, wide) {
                     // The tone key shows the bank being edited.
                     val tones = if (bank == GoodTaigiSlotBank.STOPPED_TONES) GoodTaigiSlotBank.STOPPED_TONES else GoodTaigiSlotBank.OPEN_TONES
                     val request =
                         GridSettings(grid.encodeWith(draft.slots + (GoodTaigiSlotBank.OPEN_TONES to values(tones))))
-                            .request(mode, raw = "", isFullWidth = true, left = false)
+                            .request(mode, raw = "", isFullWidth = wide, left = false)
                     RustEngineBridge
                         .goodTaigi(request)
                         ?.labelsList
@@ -279,7 +281,30 @@ internal fun GoodTaigiEditorScreen(
             val shownBank = bank
             // The key the bubble is about: the open one, unless it is the place of the removed emoji key.
             val shownKey = openKey.takeUnless { it == EMOJI_KEY && !draft.arrangement.hasEmojiKey }
-            val slots = if (shownBank != null) values(shownBank) else shownKey?.let(labels::getOrNull).orEmpty()
+            // Ask the same decoder that draws the keys. Retain the canonical values for edits:
+            // the two Roman & labels have different Hanji counterparts.
+            val marks = GoodTaigiSlotBank.MARKS
+            val display = remember(draft, shownBank, mode, wide, grid) {
+                if (shownBank != marks) {
+                    emptyMap()
+                } else {
+                    val entries = (values(marks) + GoodTaigiSlotBank.PUNCTUATION).distinct()
+                    val request = grid.request(mode, raw = "", isFullWidth = wide, left = false)
+                    entries
+                        .chunked(GoodTaigiSlotBank.LAYER_SLOTS)
+                        .flatMap { row ->
+                            val result = RustEngineBridge.goodTaigi(
+                                request
+                                    .toBuilder()
+                                    .clearMarks()
+                                    .addAllMarks(row + List(marks.slotCount - row.size) { "" })
+                                    .build(),
+                            )
+                            row.zip(result?.labelsList.orEmpty().drop(marks.key * GoodTaigiSlotBank.LAYER_SLOTS))
+                        }.toMap()
+                }
+            }
+            val slots = if (shownBank != null) values(shownBank).map { display[it] ?: it } else shownKey?.let(labels::getOrNull).orEmpty()
             val layerTitles = listOf(L10n.layoutGridFlick, L10n.layoutGridHoldFlick)
             val header: @Composable () -> Unit = {
                 Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(16.dp), Alignment.CenterHorizontally) {
@@ -394,7 +419,7 @@ internal fun GoodTaigiEditorScreen(
                         }
                         if (shownBank == GoodTaigiSlotBank.MARKS) {
                             LayoutTraySection(L10n.layoutGridMarks) {
-                                LayoutSpareGrid(GoodTaigiSlotBank.PUNCTUATION, onTap = ::mark, isDimmed = nothingDimmed, marked = marked)
+                                LayoutSpareGrid(GoodTaigiSlotBank.PUNCTUATION, onTap = ::mark, isDimmed = nothingDimmed, marked = marked, labels = display)
                             }
                         }
                         if (shownBank == GoodTaigiSlotBank.QUICK || isTone) {

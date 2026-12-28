@@ -8,6 +8,23 @@ final class GoodTaigiWheelTests: XCTestCase {
         CGRect(x: CGFloat(key % 5) * 75, y: CGFloat(key / 5) * 54, width: 75, height: 54)
     }
 
+    func testGoodTaigiWheel_topRowSlidesAsideWithoutLeavingExtension() {
+        for width: CGFloat in [51, 75, 120] {
+            let size = CGSize(width: width, height: 54)
+            for key in [1, 2, 3] {
+                let x = width * (CGFloat(key) + 0.5)
+                let left = key >= 2
+                let start = GoodTaigiWheel.placement(touch: CGPoint(x: x, y: 27), cell: size, top: -50, onLeft: left)
+                let end = GoodTaigiWheel.placement(touch: CGPoint(x: x, y: -27), cell: size, top: -50, onLeft: left)
+                XCTAssertLessThan(end.center.y, start.center.y)
+                XCTAssertGreaterThanOrEqual(end.center.y - end.radius, -50.001)
+                XCTAssertGreaterThanOrEqual(end.center.x - end.radius, -0.001)
+                XCTAssertLessThanOrEqual(end.center.x + end.radius, width * 5 + 0.001)
+                XCTAssertGreaterThan(abs(end.center.x - x), end.radius)
+            }
+        }
+    }
+
     func testGoodTaigiWheel_followsTheFingerUpToTheTopOfTheKeyboard() {
         let size = CGSize(width: 75, height: 54)
         let radius = GoodTaigiWheel.radius(size)

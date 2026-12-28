@@ -42,6 +42,9 @@ import com.siansiansu.taigikeyboard.engine.goodTaigi
 import com.siansiansu.taigikeyboard.engine.proto.AutoSpaceArmKind
 import com.siansiansu.taigikeyboard.engine.proto.GoodTaigiResult
 import com.siansiansu.taigikeyboard.engine.proto.GoodTaigiStroke
+import com.siansiansu.taigikeyboard.ime.dictionary.TaigiWord
+import com.siansiansu.taigikeyboard.ime.text.candidates.CandidateCellText
+import com.siansiansu.taigikeyboard.ime.text.candidates.candidateCellText
 import com.siansiansu.taigikeyboard.ime.text.composing.ComposingManager
 import com.siansiansu.taigikeyboard.ime.text.composing.clusters
 import com.siansiansu.taigikeyboard.ime.text.key.KeyCode
@@ -197,7 +200,7 @@ private interface GridGesture {
     val tracking: Boolean
     val choosing: Boolean
     val focused: Int
-    val options: List<String>
+    val options: List<CandidateCellText>
     val labels: List<String>
     val picked: Int
     val preview: String
@@ -241,7 +244,9 @@ private fun GestureOverlay(
             session.options.forEachIndexed { i, label ->
                 val x = (i % 4 + .5f) * column
                 val y = (i / 4 + .5f) * h
-                paint.drawLabel(canvas, label, Offset(x, y), h * .34f, column * .86f, textColor)
+                val sub = label.subtitle?.takeIf { it.isNotBlank() && it != label.title }
+                paint.drawLabel(canvas, label.title, Offset(x, if (sub == null) y else y - h * .14f), h * .32f, column * .92f, textColor)
+                if (sub != null) paint.drawLabel(canvas, sub, Offset(x, y + h * .14f), h * .21f, column * .92f, textColor)
                 if (i == session.focused % 16) {
                     paint.color = highlightColor
                     canvas.drawCircle(x, y + h * .36f, h * .06f, paint)
@@ -461,7 +466,7 @@ private class PreviewGesture(
     override var tracking by mutableStateOf(false)
     override val choosing = false
     override val focused = 0
-    override val options = emptyList<String>()
+    override val options = emptyList<CandidateCellText>()
     override var labels by mutableStateOf<List<String>>(emptyList())
     override var picked by mutableStateOf(0)
     override var preview by mutableStateOf("")
@@ -521,6 +526,24 @@ private class PreviewGesture(
     }
 }
 
+/** Skip the optional literal echo in Hanji mode, never shortening the selected span. */
+internal fun punctuationChoice(
+    words: List<TaigiWord>,
+    selected: Int,
+    hanji: Boolean,
+): Int {
+    if (selected > 0 && selected in words.indices) return selected
+    val first = words.firstOrNull() ?: return 0
+    if (!hanji || !first.hanji.isNullOrEmpty()) return 0
+    val span = first.additionalInfo[TaigiWord.MetadataKeys.CONSUMED_BYTES] ?: return 0
+    return words
+        .indexOfFirst {
+            !it.hanji.isNullOrEmpty() &&
+                it.additionalInfo[TaigiWord.MetadataKeys.CONSUMED_BYTES] == span &&
+                it.additionalInfo[TaigiWord.MetadataKeys.CELL_SCRIPT] != TaigiWord.MetadataKeys.CELL_SCRIPT_ROMAN
+        }.coerceAtLeast(0)
+}
+
 private class GridSession(
     val ime: ImeKeyEventDispatcher,
     minimumStep: Float,
@@ -551,7 +574,17 @@ private class GridSession(
         .gridSuggestions()
         .drop(focused / 16 * 16)
         .take(16)
-        .map { it.displayText }
+        .map {
+            val prefs = service.prefs
+            candidateCellText(
+                it.hanji,
+                if (prefs.isTpsLayout) it.tpsText.ifEmpty { it.roman } else it.roman,
+                prefs.isTpsLayout,
+                prefs.candidateDisplayMode,
+                prefs.isHanjiFirst,
+                it.additionalInfo[TaigiWord.MetadataKeys.CELL_SCRIPT],
+            )
+        }
 
     private fun aim(
         w: Float,
@@ -682,12 +715,12 @@ private class GridSession(
                 startY = touch.startY
                 stroke = request.toBuilder().setKey(i).setRaw(raw)
                 if (secondMark) {
-                    stroke?.setPrevious(if (i == 5)"@double" else "@mark")
-                } else if (i == landing && continuesStroke(i, endpoint) && touch.time - last < 380 && (history.lastOrNull()?.second == raw || endpoint == "@again" && repeatRaw == raw)) {
+                    stroke?.setPrevious(if (i == 5) "@double" else "@mark")
+                } else if (i == landing && continuesStroke(i, endpoint) && touch.time - last < (if (i == 17) 320 else 380) && (history.lastOrNull()?.second == raw || endpoint == "@again" && repeatRaw == raw)) {
                     stroke?.setPrevious(endpoint)
                 }
                 hasRepeatedDelete = false
-                if (i == DELETE_KEY) startDeleteRepeat()
+                if (i == DELETE_KEY) startDeleteRepeat() else emptyPair = null
                 ime.keyPressVibrate()
                 ime.keyPressSound(
                     KeyData(
@@ -761,6 +794,7 @@ private class GridSession(
             val steps = ((x - startX) / ime.cursorSwipeUnitPx).toInt()
             val delta = steps - moved
             if (delta != 0) {
+                emptyPair = null
                 history.clear()
                 caretMoved = true
                 endpoint = ""
@@ -780,7 +814,7 @@ private class GridSession(
             if (s.raw != raw || s.key == DELETE_KEY && hasRepeatedDelete) return
             // Delay only a center tap whose next tap can replace it.
             val pendingDigit = s.key == 5 && s.digits && result.endpoint == "@double"
-            val pendingMark = s.key == 18 && s.previous != "@mark" && s.marksList.drop(9).any { it.isNotEmpty() }
+            val pendingMark = s.key == 18 && s.previous != "@mark" && (result.preview == "-" || s.marksList.drop(9).any { it.isNotEmpty() })
             if ((pendingMark || pendingDigit) &&
                 touch.elapsed < holdMs(s.key) &&
                 kotlin.math.abs(x - startX) < w * 0.18f &&
@@ -791,7 +825,7 @@ private class GridSession(
                 pending = Runnable {
                     cancelMark()
                     if (connection === service.currentInputConnection && s.raw == raw) apply(result)
-                }.also { handler.postDelayed(it, 300) }
+                }.also { handler.postDelayed(it, if (pendingMark) 320L else 300L) }
             } else {
                 apply(result)
             }
@@ -833,7 +867,55 @@ private class GridSession(
         manager.requestTaigiCandidateRefresh()
     }
 
+    private data class EmptyPair(
+        val connection: android.view.inputmethod.InputConnection,
+        val before: String,
+        val after: String,
+    )
+
+    private var emptyPair: EmptyPair? = null
+
+    private fun pairContext(): EmptyPair? {
+        val ic = service.currentInputConnection ?: return null
+        if (!ic.getSelectedText(0).isNullOrEmpty()) return null
+        return EmptyPair(ic, ic.getTextBeforeCursor(32, 0)?.toString() ?: return null, ic.getTextAfterCursor(32, 0)?.toString() ?: return null)
+    }
+
+    private fun punctuation(mark: String) {
+        val bar = service.smartbarManager
+        if (raw.isNotEmpty()) {
+            val words = manager.settledSuggestions()
+            val index = punctuationChoice(words, bar.gridChoice, service.prefs.isFullWidthPunctuation)
+            words.getOrNull(index)?.let { bar.onTaigiCandidateClicked(it, index) }
+        }
+        if (mark !in setOf("（）", "「」", "〈〉", "《》", "()", "’’", "””", "\"\"", "...")) {
+            ime.dispatchKeyPress(KeyData.ofEntry(mark))
+            return
+        }
+        val ic = service.currentInputConnection ?: return
+        val cm = manager.getComposingManager()
+        val wasComposing = cm?.isComposing() == true
+        service.beginInputEvent()
+        ic.beginBatchEdit()
+        try {
+            cm?.commitComposition(ic)
+            cm?.disarmAutoSpace()
+            service.applyEngineArm(AutoSpaceArmKind.AUTO_SPACE_ARM_NONE)
+            if (mark == "...") {
+                ic.commitText(mark, 1)
+            } else if (ic.commitText(mark.take(1), 1) && ic.commitText(mark.takeLast(1), 0)) {
+                emptyPair = pairContext()?.takeIf { it.before.endsWith(mark.first()) && it.after.startsWith(mark.last()) }
+            }
+        } finally {
+            ic.endBatchEdit()
+            service.finalizeInputEvent(cm, wasComposing)
+        }
+    }
+
     private fun apply(result: GoodTaigiResult) {
+        val pair = emptyPair
+        emptyPair = null
+        if (pair != null && result.action == "delete" && raw.isEmpty() && pair == pairContext() && pair.connection.deleteSurroundingText(1, 1)) return
         endpoint = ""
         if (history.lastOrNull()?.let { it.second != raw } == true) {
             history.clear()
@@ -907,7 +989,7 @@ private class GridSession(
                 val choice = bar.gridChoice
                 if (raw.isNotEmpty() && choice in words.indices) bar.onTaigiCandidateClicked(words[choice], choice) else press(KeyCode.ENTER)
             }
-            "punctuation" -> ime.dispatchKeyPress(KeyData.ofEntry(result.preview))
+            "punctuation" -> punctuation(result.preview)
             else -> {
                 result.tokensList.forEach { token ->
                     // POJ o\u0358 is one key press, as on a key of its own: its dot alone would end the composition.

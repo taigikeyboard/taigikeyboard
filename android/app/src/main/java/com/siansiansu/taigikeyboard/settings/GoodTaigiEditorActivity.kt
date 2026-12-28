@@ -63,6 +63,7 @@ class GoodTaigiEditorActivity : ComponentActivity() {
                 initial = initial,
                 isEditing = editing != null,
                 grid = grid,
+                fullWidth = prefs.isFullWidthPunctuation,
                 romanizationMode = prefs.layoutScriptOwner.inputMode,
                 allowsScriptToggle = prefs.candidateDisplayMode.allowsSwapToggle,
                 // A failed save (a new layout past the cap) keeps the editor open with the draft.

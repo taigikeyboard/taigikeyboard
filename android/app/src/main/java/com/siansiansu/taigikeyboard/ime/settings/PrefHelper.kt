@@ -338,6 +338,9 @@ class PrefHelper(
         updateCacheBatchAndPersist(layoutWrites { pickGoodTaigi(script, layoutId = "") })
     }
 
+    val gridActive: Boolean
+        get() = GoodTaigiLayoutSelection.isGridOn(goodTaigi) && inputMode != "english"
+
     fun observeGoodTaigi(): Flow<String> =
         dataStore.data
             .map { it[PreferenceKeys.GOOD_TAIGI] ?: GoodTaigiLayoutSelection.DEFAULT_CONFIG }
@@ -761,7 +764,7 @@ class PrefHelper(
         get() = literalRomanCandidateEnabled
 
     override val pojMarkerOptions: PojMarkerOptions
-        get() = PojMarkerOptions(enableDoubleTapOO, enableDoubleTapNN, isNasalMarkerUppercaseEnabled)
+        get() = PojMarkerOptions(enableDoubleTapOO && !gridActive, enableDoubleTapNN && !gridActive, isNasalMarkerUppercaseEnabled)
 
     override val isCustomDictEnabled: Boolean
         get() = customDictEnabled

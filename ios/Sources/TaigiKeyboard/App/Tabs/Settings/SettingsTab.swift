@@ -291,6 +291,7 @@ struct SettingsTab: View {
                     .onChange(of: isGlobeKeyEnabled) { _, newValue in
                         settings.isGlobeKeyEnabled = newValue
                     }
+                    .disabled(SharedSettings.shared.isGoodTaigiGridOn && SharedSettings.shared.inputMode != .english)
 
                     Toggle(isOn: $isSpaceFlickEnabled) {
                         HStack {
@@ -301,6 +302,7 @@ struct SettingsTab: View {
                     .onChange(of: isSpaceFlickEnabled) { _, newValue in
                         settings.isSpaceFlickEnabled = newValue
                     }
+                    .disabled(SharedSettings.shared.isGoodTaigiGridOn && SharedSettings.shared.inputMode != .english)
                 } header: {
                     Text(lang.string(.settingsKeyboardSectionTitle))
                         .font(AppStyle.sectionHeaderFont)
@@ -312,11 +314,13 @@ struct SettingsTab: View {
                         .onChange(of: isDoubleTapOOEnabled) { _, newValue in
                             settings.isDoubleTapOOEnabled = newValue
                         }
+                        .disabled(SharedSettings.shared.isGoodTaigiGridOn && SharedSettings.shared.inputMode != .english)
 
                     Toggle(lang.string(.settingsDoubleTapNN), isOn: $isDoubleTapNNEnabled)
                         .onChange(of: isDoubleTapNNEnabled) { _, newValue in
                             settings.isDoubleTapNNEnabled = newValue
                         }
+                        .disabled(SharedSettings.shared.isGoodTaigiGridOn && SharedSettings.shared.inputMode != .english)
 
                     // Nasal mark in POJ capitals (§53) — the case rule of the marker the row above
                     // composes: a picker over the stored switch, ᴺ or ⁿ, on a selection sub-page.

@@ -233,7 +233,7 @@ private fun GridKeyView(
 ) {
     val place = key.place
     val isPrimary = place != null && place == interaction?.selected
-    val isSelected = interaction?.isSelectionMuted != true && (isPrimary || (place != null && place == interaction?.swapPartner))
+    val isSelected = interaction?.isSelectionMuted != true && isPrimary
     val corner = gap * 1.5f
     val shape = RoundedCornerShape(corner)
     val dashColor = AppStyle.secondaryLabel(isDark)
@@ -263,7 +263,7 @@ private fun GridKeyView(
                 Modifier
                     .fillMaxSize()
                     .background(fill, shape)
-                    .dashedOutline(dashColor, corner, isVisible = key.isRemoved && !isSelected)
+                    .dashedOutline(dashColor, corner, isVisible = (key.isRemoved || (place != null && place == interaction?.swapPartner)) && !isSelected)
                     // The digit row is the base's and inert; a removed place shows no face.
                     .alpha(
                         when {

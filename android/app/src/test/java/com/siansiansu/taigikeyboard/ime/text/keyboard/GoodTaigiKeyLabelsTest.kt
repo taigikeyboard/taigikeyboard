@@ -4,19 +4,33 @@
 package com.siansiansu.taigikeyboard.ime.text.keyboard
 
 import androidx.compose.ui.geometry.Size
+import com.siansiansu.taigikeyboard.ime.dictionary.TaigiWord
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.math.abs
 
 class GoodTaigiKeyLabelsTest {
+    @Test
+    fun punctuationPicksAnEqualSpanHanjiButRespectsExplicitAndRomanChoices() {
+        val span = TaigiWord.MetadataKeys.CONSUMED_BYTES
+        val echo = TaigiWord(1, "likamtsai", null, mapOf(span to "9"))
+        val phrase = TaigiWord(2, "lí kám tsai", "你敢知", mapOf(span to "9"))
+        val part = TaigiWord(3, "li̍k", "綠", mapOf(span to "3"))
+        val words = listOf(echo, phrase, part)
+        assertEquals(1, punctuationChoice(words, 0, true))
+        assertEquals(0, punctuationChoice(words, 0, false))
+        assertEquals(2, punctuationChoice(words, 2, true))
+        assertEquals(0, punctuationChoice(listOf(echo, part), 0, true))
+    }
+
     // Phone portrait, narrow one-handed, landscape and tablet keys, in dp.
     private val sizes = listOf(Size(66f, 49f), Size(51f, 49f), Size(120f, 41f), Size(170f, 49f), Size(51f, 28f))
 
     // The engine's fullest keys per script (tap, then clockwise from east).
     private val keys =
         mapOf(
-            "tl i" to listOf("i", "iu", "ior", "ir", "", "io", "ioo", "ia", "in"),
+            "tl i" to listOf("i", "iu", "ior", "ir", "", "io", "", "ia", "in"),
             "tl e" to listOf("e", "ee", "", "iau", "uai", "", "ere", "er", "ian"),
             "tl ts with ng" to listOf("ts", "j", "ng", "s", "-á", "tshng", "tsh", "tsh", "nng"),
             "poj ch" to listOf("ch", "j", "ng", "s", "ⁿ", "chhng", "chh", "chh", "nng"),

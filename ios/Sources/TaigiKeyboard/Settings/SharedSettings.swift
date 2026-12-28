@@ -1339,8 +1339,8 @@ extension SharedSettings: EngineSettings {
     /// `EngineSettingsProvider.current` live-read contract.
     var pojMarkerOptions: PojMarkerOptions {
         PojMarkerOptions(
-            isDoubleTapOOEnabled: isDoubleTapOOEnabled,
-            isDoubleTapNNEnabled: isDoubleTapNNEnabled,
+            isDoubleTapOOEnabled: isDoubleTapOOEnabled && !isGoodTaigiGridOn,
+            isDoubleTapNNEnabled: isDoubleTapNNEnabled && !isGoodTaigiGridOn,
             isNasalMarkerUppercaseEnabled: isNasalMarkerUppercaseEnabled,
         )
     }
