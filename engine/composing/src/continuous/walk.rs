@@ -12,8 +12,8 @@ use crate::shadow::{
 };
 use lexicon::dictionary_reader::{DEV_BIT, NO_ROWID};
 use lexicon::{
-    edge_words_for_key_with_barriers, ConsumedSpan, ContinuousFetchCtx, CustomEntry, EdgeUserRows,
-    LearnedEntry, SyllableInventory, COVERAGE_KIND_FULL,
+    edge_words_for_key_with_barriers, ConsumedSpan, ContinuousFetchCtx, CustomEntry, EdgePlace,
+    EdgeUserRows, LearnedEntry, SyllableInventory, COVERAGE_KIND_FULL,
 };
 use ranking::WALKER_COST_UNPRICED;
 
@@ -234,7 +234,12 @@ pub(crate) fn walk_buffer(
                 .iter()
                 .any(|&(offset, run)| offset == start && run >= 2);
             let whole_input = (start, end) == (0, shadow.len());
-            let in_sentence = !after_khinsiann && !whole_input;
+            let place = EdgePlace {
+                in_sentence: !after_khinsiann && !whole_input,
+                meets_khinsiann: hyphen_runs
+                    .iter()
+                    .any(|&(offset, run)| (start..end).contains(&offset) && run >= 2),
+            };
             // A typed tone closes a syllable, so an input that spells one syllable
             // with its tone is that syllable: `ue5` is 鞋, never 有的. Without a tone
             // it stays open (`mau` can be 嘛有) and the prices decide. The tone is a
@@ -256,7 +261,7 @@ pub(crate) fn walk_buffer(
                     learned: &learned_for_edge,
                 },
                 ctx,
-                in_sentence,
+                place,
             );
             if !words.is_empty() {
                 let has_user_row = !custom_for_edge.is_empty() || !learned_for_edge.is_empty();

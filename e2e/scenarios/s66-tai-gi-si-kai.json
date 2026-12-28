@@ -1,9 +1,9 @@
 {
   "id": "s66-tai-gi-si-kai",
-  "source": "Dogfood S66 (USER 2026-09-21): `tai-gi-si-kai` → `tâi-gí-sī-kái`; the candidate picked under 羅馬字 output commits the typed form. S66 names the reading only, so no hanji is asserted.",
+  "source": "Dogfood S66 (USER 2026-09-21): `tai-gi-si-kai` → `tâi-gí-sī-kái`, typed here with the tones of 是 and 改 since the toneless input also reads 台語是蓋 and 台語詩解; the candidate picked under 羅馬字 output commits the typed form. S66 names the reading only, so no hanji is asserted.",
   "settings": { "romanization": "tl", "continuous_input": true, "output": "roman" },
   "steps": [
-    { "type": "text", "value": "tai-gi-si-kai" },
+    { "type": "text", "value": "tai-gi-si7-kai2" },
     { "type": "pick", "tl": "tâi-gí-sī-kái" }
   ],
   "expect": {

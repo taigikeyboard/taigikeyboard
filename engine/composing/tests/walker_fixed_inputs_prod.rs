@@ -65,6 +65,37 @@ fn fixed_inputs_put_the_intended_word_at_slot_0() {
     }
 }
 
+// Kautian #5655 「錢就予伊撏去矣。」: 去矣 is 去 + 矣, both switched on. 去啊
+// `khì--ah` is a word of Taihoa alone, which a fresh install has off.
+#[test]
+fn a_word_with_a_typed_khinsiann_never_comes_from_a_switched_off_dictionary() {
+    if !production_lexicon_ready() {
+        eprintln!("production artifacts absent — run `make dict`; skipping.");
+        return;
+    }
+    for (mode, raw, hanji, roman) in [
+        ("tl", "khi--ah", "去矣", "khì--ah"),
+        ("poj", "khi--ah", "去矣", "khì--ah"),
+        ("tl", "guabehkhi--ah", "我欲去矣", "guá beh khì--ah"),
+        ("tps", "ㄎㄧ˪--ㄚㆷ", "去矣", "khì ah"),
+        // 食飯 `tsia̍h-pn̄g`, switched off too, does not meet the `--`.
+        (
+            "tl",
+            "ginalangtsiahpngbesai--ah",
+            "囡仔人食飯袂使矣",
+            "gín-á-lâng tsia̍h-pn̄g bē-sái--ah",
+        ),
+    ] {
+        let cells = fetch_cells(&fresh_install_config(mode), raw, fresh_install_fetch());
+        let (slot0_hanji, slot0_roman, _, _) = cells.first().expect("slot 0");
+        assert_eq!(
+            (slot0_hanji.as_deref(), slot0_roman.as_str()),
+            (Some(hanji), roman),
+            "{mode} {raw}"
+        );
+    }
+}
+
 // A sentence reads the switched-off Taijit / Taihoa / iTaigi words (§57);
 // with every dictionary off it reads none.
 #[test]
