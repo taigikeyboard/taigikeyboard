@@ -334,26 +334,51 @@ public final class TaigiInputController: IMKInputController {
     private let inputModeWriteGuard = SelfWriteGuard()
     private let displayModeWriteGuard = SelfWriteGuard()
 
+    /// Carbon key codes for left and right Shift (`kVK_Shift`, `kVK_RightShift`).
+    private static let leftShiftKeyCode: UInt16 = 56
+    private static let rightShiftKeyCode: UInt16 = 60
+
+    /// Maximum Shift hold duration (seconds) that still counts as a tap.
+    /// Matches desktop-core `SHIFT_TAP_MAX_MILLISECONDS` (500 ms).
+    static let shiftTapMaxDuration: TimeInterval = 0.5
+
+    /// A solo Shift press waiting for its quick release, or `nil` when disarmed.
+    @MainActor
+    private var pendingShiftTap: (keyCode: UInt16, timestamp: TimeInterval)?
+
+    /// Set when another key, modifier, or panel click occurs while Shift is
+    /// held so releasing one Shift (or another modifier) cannot re-arm a tap
+    /// before all Shift keys are released.
+    @MainActor
+    private var shiftTapDisqualified = false
+
+    @MainActor
+    private func resetShiftTap() {
+        pendingShiftTap = nil
+        shiftTapDisqualified = false
+    }
+
+    /// Disarms any pending physical Shift-tap when a mini-keyboard cap is
+    /// clicked (e.g. Shift+click on a Shift glyph).
+    @MainActor
+    func cancelPendingShiftTap() {
+        if pendingShiftTap != nil {
+            pendingShiftTap = nil
+            shiftTapDisqualified = true
+        }
+    }
+
     // MARK: - IMK entry points
 
-    /// Keydown only — the default, restated rather than left implicit so a
-    /// future edit meets the cost of widening it before paying it.
+    /// Keydown and flagsChanged: `.flagsChanged` feeds solo Shift-tap detection
+    /// for TPS manual conversion (`handleFlagsChanged`).
     ///
-    /// It carried `flagsChanged` too until 2026-08-26, for a solo-Shift English (ABC)
-    /// toggle this input method no longer implements — it has no English mode
-    /// at all now (USER): a Mac switches input sources with ⌘Space, and
-    /// switching hands the user the real ABC source rather than a
-    /// pass-through imitation of one. Nothing reads a modifier transition any
-    /// more, and a mask that keeps asking for them is an input method owning
-    /// events it does not act on.
-    ///
-    /// Widening past keydown costs IMK's automatic `commitComposition:` on a
-    /// click outside the composition (`IMKInputController.h:154-157`), which is
-    /// why the `commitComposition(_:)` override below force-commits — kept even
-    /// now that the mask is narrow again, because it is also what the manual
-    /// commit paths call. `TaigiInputControllerTests` pins the mask.
+    /// IMK documents its automatic `commitComposition:` on a click outside the
+    /// composition only for a keydown-only mask (`IMKInputController.h:154-157`).
+    /// Whoever sends it, `commitComposition(_:)` below force-commits.
+    /// `TaigiInputControllerTests` pins the mask.
     override public func recognizedEvents(_: Any!) -> Int {
-        Int(NSEvent.EventTypeMask.keyDown.rawValue)
+        Int(NSEvent.EventTypeMask([.keyDown, .flagsChanged]).rawValue)
     }
 
     /// CHROMIUM DEADLOCK RULE — never query the client synchronously from here
@@ -477,6 +502,7 @@ public final class TaigiInputController: IMKInputController {
         lastCommittedCaretAnchor = nil
         clearMarkedTracking()
         pendingSwallowCommit = nil
+        resetShiftTap()
         syncPanels()
     }
 
@@ -499,6 +525,7 @@ public final class TaigiInputController: IMKInputController {
     override public func commitComposition(_ sender: Any!) {
         onMainActor(sender) { controller, client in
             Self.logger.notice("commitComposition session=\(controller.sessionToken.value) tenure=\(controller.tenure)")
+            controller.resetShiftTap()
             controller.flushPendingSwallowCommit()
             controller.finishComposition(into: client)
         }
@@ -530,6 +557,7 @@ public final class TaigiInputController: IMKInputController {
     override public func hidePalettes() {
         Self.logger.debug("hidePalettes")
         onMainActor(nil) { controller, _ in
+            controller.resetShiftTap()
             controller.dismissPalettes()
             TpsKeyboardPanel.shared.hide(ownedBy: controller.sessionToken)
             TelexGuidePanel.shared.hide(ownedBy: controller.sessionToken)
@@ -545,6 +573,18 @@ public final class TaigiInputController: IMKInputController {
             // cannot cross an isolation boundary.
             let key = KeyEventSnapshot(event)
             return onMainActor(sender) { controller, client in controller.handle(key, client: client) }
+        case .flagsChanged:
+            let keyCode = event.keyCode
+            let modifiers = event.modifierFlags
+            let timestamp = event.timestamp
+            return onMainActor(sender) { controller, client in
+                controller.handleFlagsChanged(
+                    keyCode: keyCode,
+                    modifiers: modifiers,
+                    timestamp: timestamp,
+                    client: client,
+                )
+            }
         default:
             return false
         }
@@ -784,6 +824,12 @@ public final class TaigiInputController: IMKInputController {
 
     @MainActor
     private func handle(_ key: KeyEventSnapshot, client: IMKTextInput?) -> Bool {
+        if pendingShiftTap != nil {
+            pendingShiftTap = nil
+            if key.modifiers.contains(.shift) {
+                shiftTapDisqualified = true
+            }
+        }
         flushPendingSwallowCommit()
         // Every key gets exactly one chance at the swap: the idle arm is consumed
         // here — before ANY early return, so an event this session cannot
@@ -879,6 +925,75 @@ public final class TaigiInputController: IMKInputController {
         updateComposingAutoSpaceAnchor(wasComposing: wasComposing, idleArm: armedSwap, wroteText: result.wroteText)
         if !handled {
             lastCommittedCaretAnchor = nil
+        }
+        return handled
+    }
+
+    @MainActor
+    private func handleFlagsChanged(
+        keyCode: UInt16,
+        modifiers: NSEvent.ModifierFlags,
+        timestamp: TimeInterval,
+        client: IMKTextInput?,
+    ) -> Bool {
+        let chording = modifiers.intersection(KeyEventSnapshot.chordingModifiers)
+        let isShiftKey = keyCode == Self.leftShiftKeyCode || keyCode == Self.rightShiftKeyCode
+        guard isShiftKey else {
+            pendingShiftTap = nil
+            shiftTapDisqualified = chording.contains(.shift)
+            return false
+        }
+
+        if chording.contains(.shift) {
+            if chording != .shift {
+                pendingShiftTap = nil
+                shiftTapDisqualified = true
+            } else if pendingShiftTap == nil, !shiftTapDisqualified {
+                pendingShiftTap = (keyCode: keyCode, timestamp: timestamp)
+            } else if pendingShiftTap?.keyCode != keyCode {
+                pendingShiftTap = nil
+                shiftTapDisqualified = true
+            }
+            return false
+        }
+
+        let pending = pendingShiftTap
+        pendingShiftTap = nil
+        shiftTapDisqualified = false
+
+        guard let pending,
+              pending.keyCode == keyCode,
+              chording.isEmpty,
+              timestamp >= pending.timestamp,
+              (timestamp - pending.timestamp) < Self.shiftTapMaxDuration
+        else {
+            return false
+        }
+
+        guard isSessionActive,
+              backend.owns(sessionToken),
+              let client,
+              !isSymbolPickerOpen,
+              settings.inputMode == .tps,
+              settings.isTpsManualConversionEnabled,
+              backend.isComposing(sessionToken),
+              lastMarkedCaretUTF16 > 0
+        else {
+            return false
+        }
+
+        flushPendingSwallowCommit()
+        defer { isMarkedTextVisible = backend.isComposing(sessionToken) }
+        var handled = false
+        _ = sendOutcome(
+            client: client,
+            armedAnchor: composingAutoSpaceAnchor,
+            isComposing: true,
+        ) { request in
+            backend.tpsManualConvert(in: request).map { reply in
+                handled = reply.handled
+                return reply.effects
+            }
         }
         return handled
     }
@@ -1276,6 +1391,7 @@ public final class TaigiInputController: IMKInputController {
     /// since a glyph lands at the caret.
     @MainActor
     func typeTpsKeyboardGlyph(_ glyph: String, generation: Int) {
+        cancelPendingShiftTap()
         flushPendingSwallowCommit()
         let liveClient = { [self] () -> IMKTextInput? in
             guard generation == tenure, backend.owns(sessionToken) else { return nil }
@@ -1355,6 +1471,7 @@ public final class TaigiInputController: IMKInputController {
     /// session that is going away.
     @MainActor
     private func endSession(_ client: IMKTextInput?, reason: String) {
+        resetShiftTap()
         flushPendingSwallowCommit()
         tenure += 1
         let endingTenure = tenure
@@ -1401,6 +1518,7 @@ public final class TaigiInputController: IMKInputController {
     @MainActor
     func suspendForExternalInputSource() {
         guard isSessionActive, backend.owns(sessionToken) else { return }
+        resetShiftTap()
         flushPendingSwallowCommit()
         tenure += 1
         let suspendingTenure = tenure

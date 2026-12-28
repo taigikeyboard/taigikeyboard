@@ -176,6 +176,13 @@ pub const IS_TPS_MANUAL_CONVERSION_ENABLED: SettingsKey<bool> =
     SettingsKey::new("tpsManualConversionEnabled", true);
 // Pinned at compile time so a silent flip to OFF is loud.
 const _: () = assert!(IS_TPS_MANUAL_CONVERSION_ENABLED.default);
+/// Whether manual TPS conversion cycles `ㄧ` through `ㆳ` (`ㄧ → ㆪ → ㆳ → ㄧ`)
+/// instead of `ㄧ ↔ ㆪ`. Child of `IS_TPS_MANUAL_CONVERSION_ENABLED`; defaults
+/// OFF (`false`).
+pub const IS_TPS_MANUAL_CONVERSION_INN_VARIANT_ENABLED: SettingsKey<bool> =
+    SettingsKey::new("tpsManualConversionInnVariantEnabled", false);
+// Pinned at compile time so a silent flip to ON is loud.
+const _: () = assert!(!IS_TPS_MANUAL_CONVERSION_INN_VARIANT_ENABLED.default);
 /// TPS direct candidate window mode: shows the candidate window immediately
 /// while typing TPS glyphs, picks candidates with Shift+ASZXCQWFV (and Numpad
 /// 1–9), and moves the caret with the platform caret chord (Option/Ctrl+Arrows).
@@ -575,7 +582,7 @@ pub(crate) const CLEARED_COMPOSING_CHORD: &str = "";
 /// Swift twin: `SettingsStore.swift` `resetGeneralSettings`. The input mode
 /// takes the romanization TPS returns to and the mini keyboard with it; the
 /// Telex guide's wish resets beside them.
-pub(crate) const GENERAL_KEYS: [&str; 42] = [
+pub(crate) const GENERAL_KEYS: [&str; 43] = [
     INPUT_MODE.name,
     KEYBOARD_LAYOUT.name,
     LAST_ROMANIZATION_MODE.name,
@@ -606,6 +613,7 @@ pub(crate) const GENERAL_KEYS: [&str; 42] = [
     IS_TPS_AC_NASALIZED_DIPHTHONG_ENABLED.name,
     IS_TPS_AC_TONE_EIGHT_DOT_ENABLED.name,
     IS_TPS_MANUAL_CONVERSION_ENABLED.name,
+    IS_TPS_MANUAL_CONVERSION_INN_VARIANT_ENABLED.name,
     IS_TPS_DIRECT_CANDIDATE_WINDOW_ENABLED.name,
     IS_HANJI_FIRST.name,
     OUTPUT_BOTH_SCRIPTS.name,

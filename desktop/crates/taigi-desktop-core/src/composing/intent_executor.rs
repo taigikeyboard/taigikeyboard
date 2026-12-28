@@ -141,7 +141,10 @@ pub fn perform_intent(
             true
         }
         ComposingKeyIntent::TpsManualConvert => {
-            if manager.tps_manual_convert(surface) {
+            if manager.tps_manual_convert(
+                settings.is_tps_manual_conversion_inn_variant_enabled(),
+                surface,
+            ) {
                 if settings.is_tps_direct_candidate_window_enabled() {
                     refresh(settings, manager, list, surface);
                 } else {

@@ -302,6 +302,14 @@ impl SettingsDocument {
         self.allows_tps_manual_conversion() && self.bool(&keys::IS_TPS_MANUAL_CONVERSION_ENABLED)
     }
 
+    /// Whether manual TPS conversion includes `ㆳ` in the `ㄧ` cycle
+    /// (`ㄧ → ㆪ → ㆳ → ㄧ` instead of `ㄧ ↔ ㆪ`). Active only when manual
+    /// conversion itself is active.
+    pub fn is_tps_manual_conversion_inn_variant_enabled(&self) -> bool {
+        self.is_tps_manual_conversion_enabled()
+            && self.bool(&keys::IS_TPS_MANUAL_CONVERSION_INN_VARIANT_ENABLED)
+    }
+
     /// Whether TPS direct candidate window mode may take effect: TPS input
     /// mode with `IS_CANDIDATE_WINDOW_ENABLED` on.
     pub fn allows_tps_direct_candidate_window(&self) -> bool {
@@ -1316,17 +1324,25 @@ mod tests {
         let mut doc = SettingsDocument::default();
         assert!(!doc.allows_tps_manual_conversion());
         assert!(!doc.is_tps_manual_conversion_enabled());
+        assert!(!doc.is_tps_manual_conversion_inn_variant_enabled());
 
         doc.set_choice(&keys::INPUT_MODE, InputMode::Tps);
         assert!(doc.allows_tps_manual_conversion());
         assert!(doc.is_tps_manual_conversion_enabled());
+        assert!(!doc.is_tps_manual_conversion_inn_variant_enabled());
+
+        doc.set_bool(&keys::IS_TPS_MANUAL_CONVERSION_INN_VARIANT_ENABLED, true);
+        assert!(doc.is_tps_manual_conversion_inn_variant_enabled());
 
         doc.set_bool(&keys::IS_TPS_MANUAL_CONVERSION_ENABLED, false);
         assert!(!doc.is_tps_manual_conversion_enabled());
+        assert!(!doc.is_tps_manual_conversion_inn_variant_enabled());
 
         doc.reset_general();
         assert!(!doc.contains(keys::IS_TPS_MANUAL_CONVERSION_ENABLED.name));
+        assert!(!doc.contains(keys::IS_TPS_MANUAL_CONVERSION_INN_VARIANT_ENABLED.name));
         doc.set_choice(&keys::INPUT_MODE, InputMode::Tps);
         assert!(doc.is_tps_manual_conversion_enabled());
+        assert!(!doc.is_tps_manual_conversion_inn_variant_enabled());
     }
 }

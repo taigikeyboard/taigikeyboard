@@ -22,6 +22,47 @@ public  final class TpsManualConvert extends
     TpsManualConvertOrBuilder {
   private TpsManualConvert() {
   }
+  public static final int INCLUDE_INN_VARIANT_FIELD_NUMBER = 1;
+  private boolean includeInnVariant_;
+  /**
+   * <pre>
+   * When true, `ㄧ` cycles through `ㆳ` (`ㄧ → ㆪ → ㆳ → ㄧ`) instead of the
+   * default 2-cycle (`ㄧ ↔ ㆪ`, with `ㆳ → ㄧ`).
+   * </pre>
+   *
+   * <code>bool include_inn_variant = 1;</code>
+   * @return The includeInnVariant.
+   */
+  @java.lang.Override
+  public boolean getIncludeInnVariant() {
+    return includeInnVariant_;
+  }
+  /**
+   * <pre>
+   * When true, `ㄧ` cycles through `ㆳ` (`ㄧ → ㆪ → ㆳ → ㄧ`) instead of the
+   * default 2-cycle (`ㄧ ↔ ㆪ`, with `ㆳ → ㄧ`).
+   * </pre>
+   *
+   * <code>bool include_inn_variant = 1;</code>
+   * @param value The includeInnVariant to set.
+   */
+  private void setIncludeInnVariant(boolean value) {
+
+    includeInnVariant_ = value;
+  }
+  /**
+   * <pre>
+   * When true, `ㄧ` cycles through `ㆳ` (`ㄧ → ㆪ → ㆳ → ㄧ`) instead of the
+   * default 2-cycle (`ㄧ ↔ ㆪ`, with `ㆳ → ㄧ`).
+   * </pre>
+   *
+   * <code>bool include_inn_variant = 1;</code>
+   */
+  private void clearIncludeInnVariant() {
+
+    includeInnVariant_ = false;
+  }
+
   public static com.siansiansu.taigikeyboard.engine.proto.TpsManualConvert parseFrom(
       java.nio.ByteBuffer data)
       throws com.google.protobuf.InvalidProtocolBufferException {
@@ -125,6 +166,49 @@ public  final class TpsManualConvert extends
     }
 
 
+    /**
+     * <pre>
+     * When true, `ㄧ` cycles through `ㆳ` (`ㄧ → ㆪ → ㆳ → ㄧ`) instead of the
+     * default 2-cycle (`ㄧ ↔ ㆪ`, with `ㆳ → ㄧ`).
+     * </pre>
+     *
+     * <code>bool include_inn_variant = 1;</code>
+     * @return The includeInnVariant.
+     */
+    @java.lang.Override
+    public boolean getIncludeInnVariant() {
+      return instance.getIncludeInnVariant();
+    }
+    /**
+     * <pre>
+     * When true, `ㄧ` cycles through `ㆳ` (`ㄧ → ㆪ → ㆳ → ㄧ`) instead of the
+     * default 2-cycle (`ㄧ ↔ ㆪ`, with `ㆳ → ㄧ`).
+     * </pre>
+     *
+     * <code>bool include_inn_variant = 1;</code>
+     * @param value The includeInnVariant to set.
+     * @return This builder for chaining.
+     */
+    public Builder setIncludeInnVariant(boolean value) {
+      copyOnWrite();
+      instance.setIncludeInnVariant(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * When true, `ㄧ` cycles through `ㆳ` (`ㄧ → ㆪ → ㆳ → ㄧ`) instead of the
+     * default 2-cycle (`ㄧ ↔ ㆪ`, with `ㆳ → ㄧ`).
+     * </pre>
+     *
+     * <code>bool include_inn_variant = 1;</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearIncludeInnVariant() {
+      copyOnWrite();
+      instance.clearIncludeInnVariant();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:taigi.engine.TpsManualConvert)
   }
   @java.lang.Override
@@ -140,9 +224,11 @@ public  final class TpsManualConvert extends
         return new Builder();
       }
       case BUILD_MESSAGE_INFO: {
-          java.lang.Object[] objects = null;
+          java.lang.Object[] objects = new java.lang.Object[] {
+            "includeInnVariant_",
+          };
           java.lang.String info =
-              "\u0000\u0000";
+              "\u0000\u0001\u0000\u0000\u0001\u0001\u0001\u0000\u0000\u0000\u0001\u0007";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

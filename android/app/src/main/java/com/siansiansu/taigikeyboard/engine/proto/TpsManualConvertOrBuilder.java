@@ -9,4 +9,15 @@ package com.siansiansu.taigikeyboard.engine.proto;
 public interface TpsManualConvertOrBuilder extends
     // @@protoc_insertion_point(interface_extends:taigi.engine.TpsManualConvert)
     com.google.protobuf.MessageLiteOrBuilder {
+
+  /**
+   * <pre>
+   * When true, `ㄧ` cycles through `ㆳ` (`ㄧ → ㆪ → ㆳ → ㄧ`) instead of the
+   * default 2-cycle (`ㄧ ↔ ㆪ`, with `ㆳ → ㄧ`).
+   * </pre>
+   *
+   * <code>bool include_inn_variant = 1;</code>
+   * @return The includeInnVariant.
+   */
+  boolean getIncludeInnVariant();
 }

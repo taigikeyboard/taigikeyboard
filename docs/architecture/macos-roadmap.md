@@ -89,10 +89,11 @@ through `Prepare` (`macos-desktop-core-roadmap.md` P6).
   `engine/composing/src/handle.rs` `EngineHandle`; per-controller counters would collide
   across clients). Effect vocabulary = existing cross-platform
   proto effects; attributed marked text (underline + markedClauseSegment);
-  `commitComposition` without `super`; **`recognizedEvents = .keyDown` ONLY**
-  (IMK sends `commitComposition:` on a click outside the marked
-  region only for the exact default keydown mask, `IMKInputController.h:154-157`,
-  so chords bind as menu key equivalents rather than widen this, see D5);
+  `commitComposition` without `super`; `recognizedEvents` = `.keyDown` plus
+  `.flagsChanged`, the latter only for the TPS Shift tap (IMK documents its own
+  `commitComposition:` on a click outside the marked region only for the exact
+  default keydown mask, `IMKInputController.h:154-157`; chords still bind as menu
+  key equivalents, see D5);
   logger sink installed once at bootstrap. **Chromium deadlock rule**: never
   query the client synchronously inside `activateServer` (azooKey-Desktop
   regression-test model). Pinned by
@@ -130,7 +131,7 @@ through `Prepare` (`macos-desktop-core-roadmap.md` P6).
   `InputMethodController.swift:73-84`, azooKey
   `azooKeyMacInputControllerHelper.swift:8-20`) and none classifies a settings
   chord in its key handler. This leaves `ComposingKeyIntent` and the
-  keydown-only `recognizedEvents` mask untouched, and avoids classifying a
+  `recognizedEvents` mask untouched, and avoids classifying a
   chord out of `characters`, which Control rewrites. It also has to be verified
   on an installed copy: the SDK does not document whether a Text Input Menu key
   equivalent fires while the menu is closed and the host is frontmost.

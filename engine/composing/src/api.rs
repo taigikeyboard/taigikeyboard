@@ -529,7 +529,10 @@ pub enum Intent {
     },
 
     /// Desktop / Web manual conversion of the TPS glyph before the caret.
-    TpsManualConvert,
+    TpsManualConvert {
+        /// When true, `ㄧ` cycles through `ㆳ` (`ㄧ → ㆪ → ㆳ → ㄧ`).
+        include_inn_variant: bool,
+    },
     /// Composing caret — step one char inside the pending tail, one word over
     /// a converted word, or jump to the tail's start / end; see the
     /// `MoveCaret` proto comment for the contract (no refetch, a move the

@@ -394,10 +394,18 @@ fn tps_oral_vowel_plus_ng_converts_and_individual_rule_toggles_gate_cleanly() {
 }
 
 fn manual_convert(engine: &mut Engine, cfg: &AppConfig) -> ComposingResponse {
+    manual_convert_with_inn_variant(engine, cfg, false)
+}
+
+fn manual_convert_with_inn_variant(
+    engine: &mut Engine,
+    cfg: &AppConfig,
+    include_inn_variant: bool,
+) -> ComposingResponse {
     requests::handle(
-        &req(Method::TpsManualConvert(
-            protos::engine::TpsManualConvert {},
-        )),
+        &req(Method::TpsManualConvert(protos::engine::TpsManualConvert {
+            include_inn_variant,
+        })),
         engine,
         cfg,
     )
@@ -407,17 +415,21 @@ fn manual_convert(engine: &mut Engine, cfg: &AppConfig) -> ComposingResponse {
 #[test]
 fn tps_manual_convert_cycles_glyphs_and_keeps_literal_stop_codas() {
     let cfg = config_tps();
-    // 2-cycles & 3-cycles via TpsManualConvert.
+    // 2-cycles & optional 3-cycle for ㄧ via TpsManualConvert.
     let mut engine = Engine::new();
     tps_key(&mut engine, "ㄧ");
     for expected in ["ㆪ", "ㄧ"] {
         manual_convert(&mut engine, &cfg);
         assert_eq!(raw_of(&engine), expected);
     }
+    for expected in ["ㆪ", "ㆳ", "ㄧ"] {
+        manual_convert_with_inn_variant(&mut engine, &cfg, true);
+        assert_eq!(raw_of(&engine), expected);
+    }
 
     let mut nasal = Engine::new();
     tps_key(&mut nasal, "ㄣ");
-    for expected in ["ㆬ", "ㄇ", "ㄣ"] {
+    for expected in ["ㆬ", "ㄣ"] {
         manual_convert(&mut nasal, &cfg);
         assert_eq!(raw_of(&nasal), expected);
     }
@@ -459,8 +471,8 @@ fn tps_manual_convert_cycles_glyphs_and_keeps_literal_stop_codas() {
         }
     }
 
-    // `ㄤ`, `ㄛ`, and `ㄜ` are unmapped -> no-op with empty effects.
-    for unmapped in ["ㄤ", "ㄛ", "ㄜ"] {
+    // `ㄇ`, `ㄤ`, `ㄛ`, and `ㄜ` are unmapped -> no-op with empty effects.
+    for unmapped in ["ㄇ", "ㄤ", "ㄛ", "ㄜ"] {
         let mut e = Engine::new();
         tps_key(&mut e, unmapped);
         assert!(manual_convert(&mut e, &cfg).effect.is_empty());

@@ -225,6 +225,9 @@ enum StringKey: String {
     case settingsCAffricate = "i18n_settings_cAffricate"
     case settingsFHyphen = "i18n_settings_fHyphen"
     case settingsTpsAutoCorrect = "i18n_settings_tpsAutoCorrect"
+    case settingsTpsManualConversion = "i18n_settings_tpsManualConversion"
+    case settingsTpsManualConversionInfo = "i18n_settings_tpsManualConversionInfo"
+    case settingsTpsManualConversionInnVariant = "i18n_settings_tpsManualConversionInnVariant"
     case settingsAutoSpace = "i18n_settings_autoSpace"
     case settingsAutoSpaceInfo = "i18n_settings_autoSpaceInfo"
     case settingsHanLoAutoSpace = "i18n_settings_hanLoAutoSpace"
@@ -252,6 +255,7 @@ enum StringKey: String {
         case .settingsLiteralRomanCandidate: .desktopLiteralRomanCandidateInfo
         case .settingsToneSchemeStandard: .settingsToneSchemeStandardInfo
         case .settingsToneSchemeTelex: .settingsToneSchemeTelexInfo
+        case .settingsTpsManualConversion: .settingsTpsManualConversionInfo
         case .settingsAutoSpace: .settingsAutoSpaceInfo
         case .settingsHanLoAutoSpace: .settingsHanLoAutoSpaceInfo
         case .settingsHanLoInWordHyphen: .settingsHanLoInWordHyphenInfo

@@ -118,11 +118,14 @@ pub fn tps_key(
 /// desktop manual conversion table (`composing.proto` `TpsManualConvert`),
 /// without re-running keystroke auto-correct.
 pub fn tps_manual_convert(
+    include_inn_variant: bool,
     settings: &EngineSettings,
     stamp: RequestStamp,
 ) -> Option<ComposingTransition> {
     dispatch(
-        composing_request::Method::TpsManualConvert(TpsManualConvert {}),
+        composing_request::Method::TpsManualConvert(TpsManualConvert {
+            include_inn_variant,
+        }),
         "composingTpsManualConvert",
         stamp,
         Some(app_config(settings)),

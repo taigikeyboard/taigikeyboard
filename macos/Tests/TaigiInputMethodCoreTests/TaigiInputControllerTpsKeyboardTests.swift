@@ -515,6 +515,106 @@ final class TaigiInputControllerTpsKeyboardTests: XCTestCase {
         XCTAssertEqual(perRuleSession.client.writes.last, .setMarkedText("ㄐㄧㄚㄉ", selectionLocation: 4))
     }
 
+    // MARK: - Shift-tap manual conversion
+
+    func testTpsShiftTap_convertsSymbolBeforeCaret_andRespectsInnVariantAndThreshold() throws {
+        let session = try makeSession(under: .tps)
+        let leftShift: UInt16 = 56
+        let rightShift: UInt16 = 60
+
+        func tapShift(keyCode: UInt16 = leftShift, downAt: TimeInterval, upAt: TimeInterval) throws -> Bool {
+            let down = try TestFixtures.flagsChangedEvent(keyCode: keyCode, modifiers: .shift, timestamp: downAt)
+            XCTAssertFalse(session.controller.handle(down, client: session.client))
+            let up = try TestFixtures.flagsChangedEvent(keyCode: keyCode, modifiers: [], timestamp: upAt)
+            return session.controller.handle(up, client: session.client)
+        }
+
+        // Idle: Shift-tap is unhandled and writes nothing.
+        XCTAssertFalse(try tapShift(downAt: 1.0, upAt: 1.1))
+        XCTAssertEqual(session.client.writes, [])
+
+        // ㄚ (`8`) -> ㆩ -> ㄚ (left and right Shift both work).
+        _ = try session.controller.handle(TestFixtures.keyDownEvent(characters: "8"), client: session.client)
+        XCTAssertEqual(session.client.writes.last, .setMarkedText("ㄚ", selectionLocation: 1))
+        XCTAssertTrue(try tapShift(keyCode: leftShift, downAt: 2.0, upAt: 2.15))
+        XCTAssertEqual(session.client.writes.last, .setMarkedText("ㆩ", selectionLocation: 1))
+        XCTAssertTrue(try tapShift(keyCode: rightShift, downAt: 3.0, upAt: 3.15))
+        XCTAssertEqual(session.client.writes.last, .setMarkedText("ㄚ", selectionLocation: 1))
+
+        // Held >= 500 ms: does not trigger conversion.
+        XCTAssertFalse(try tapShift(downAt: 4.0, upAt: 4.5))
+        XCTAssertEqual(session.client.writes.last, .setMarkedText("ㄚ", selectionLocation: 1))
+
+        // Caret at index 0: unhandled, no conversion.
+        _ = try session.controller.handle(TestFixtures.arrowKeyDownEvent(.leftArrow), client: session.client)
+        XCTAssertEqual(session.client.writes.last, .setMarkedText("ㄚ", selectionLocation: 0))
+        XCTAssertFalse(try tapShift(downAt: 5.0, upAt: 5.1))
+        XCTAssertEqual(session.client.writes.last, .setMarkedText("ㄚ", selectionLocation: 0))
+
+        // Option disabled: unhandled even with caret > 0.
+        _ = try session.controller.handle(TestFixtures.arrowKeyDownEvent(.rightArrow), client: session.client)
+        userDefaults.set(false, forKey: SettingsStore.Keys.isTpsManualConversionEnabled.name)
+        XCTAssertFalse(try tapShift(downAt: 6.0, upAt: 6.1))
+        XCTAssertEqual(session.client.writes.last, .setMarkedText("ㄚ", selectionLocation: 1))
+
+        // Re-enable and verify ㄣ (`p`) <-> ㆬ and ㄇ (`a`) no-op.
+        userDefaults.set(true, forKey: SettingsStore.Keys.isTpsManualConversionEnabled.name)
+        _ = try session.controller.handle(TestFixtures.keyDownEvent(characters: "\u{1B}"), client: session.client)
+        _ = try session.controller.handle(TestFixtures.keyDownEvent(characters: "p"), client: session.client)
+        XCTAssertTrue(try tapShift(downAt: 7.0, upAt: 7.1))
+        XCTAssertEqual(session.client.writes.last, .setMarkedText("ㆬ", selectionLocation: 1))
+        XCTAssertTrue(try tapShift(downAt: 8.0, upAt: 8.1))
+        XCTAssertEqual(session.client.writes.last, .setMarkedText("ㄣ", selectionLocation: 1))
+
+        _ = try session.controller.handle(TestFixtures.keyDownEvent(characters: "\u{1B}"), client: session.client)
+        _ = try session.controller.handle(TestFixtures.keyDownEvent(characters: "a"), client: session.client)
+        XCTAssertEqual(session.client.writes.last, .setMarkedText("ㄇ", selectionLocation: 1))
+        _ = try tapShift(downAt: 9.0, upAt: 9.1)
+        XCTAssertEqual(session.client.writes.last, .setMarkedText("ㄇ", selectionLocation: 1))
+
+        // ㄧ (`u`) cycle: default OFF is ㄧ <-> ㆪ; ON is ㄧ -> ㆪ -> ㆳ -> ㄧ.
+        _ = try session.controller.handle(TestFixtures.keyDownEvent(characters: "\u{1B}"), client: session.client)
+        _ = try session.controller.handle(TestFixtures.keyDownEvent(characters: "u"), client: session.client)
+        XCTAssertTrue(try tapShift(downAt: 10.0, upAt: 10.1))
+        XCTAssertEqual(session.client.writes.last, .setMarkedText("ㆪ", selectionLocation: 1))
+        XCTAssertTrue(try tapShift(downAt: 11.0, upAt: 11.1))
+        XCTAssertEqual(session.client.writes.last, .setMarkedText("ㄧ", selectionLocation: 1))
+
+        userDefaults.set(true, forKey: SettingsStore.Keys.isTpsManualConversionInnVariantEnabled.name)
+        XCTAssertTrue(try tapShift(downAt: 12.0, upAt: 12.1))
+        XCTAssertEqual(session.client.writes.last, .setMarkedText("ㆪ", selectionLocation: 1))
+        XCTAssertTrue(try tapShift(downAt: 13.0, upAt: 13.1))
+        XCTAssertEqual(session.client.writes.last, .setMarkedText("ㆳ", selectionLocation: 1))
+        XCTAssertTrue(try tapShift(downAt: 14.0, upAt: 14.1))
+        XCTAssertEqual(session.client.writes.last, .setMarkedText("ㄧ", selectionLocation: 1))
+    }
+
+    /// Holding physical Shift and clicking a Shift glyph on the TPS panel must
+    /// disarm the pending Shift-tap so releasing Shift does not immediately
+    /// convert the glyph that was just clicked.
+    func testTpsPanelShiftGlyphClick_bypassesPendingShiftTap() throws {
+        let session = try makeSession(under: .tps)
+        session.controller.performShortcutAction(.showTpsKeyboard)
+
+        let down = try TestFixtures.flagsChangedEvent(keyCode: 56, modifiers: .shift, timestamp: 1.0)
+        XCTAssertFalse(session.controller.handle(down, client: session.client))
+
+        // Simulate clicking the Shift glyph `ㆣ` on the TPS panel while Shift is held.
+        TpsKeyboardPanel.shared.press("ㆣ")
+        XCTAssertEqual(session.client.writes.last, .setMarkedText("ㆣ", selectionLocation: 1))
+
+        let up = try TestFixtures.flagsChangedEvent(keyCode: 56, modifiers: [], timestamp: 1.1)
+        XCTAssertFalse(session.controller.handle(up, client: session.client))
+        XCTAssertEqual(session.client.writes.last, .setMarkedText("ㆣ", selectionLocation: 1))
+
+        // A subsequent standalone Shift tap still works normally (`ㆣ` -> `ㆻ`).
+        let nextDown = try TestFixtures.flagsChangedEvent(keyCode: 56, modifiers: .shift, timestamp: 2.0)
+        XCTAssertFalse(session.controller.handle(nextDown, client: session.client))
+        let nextUp = try TestFixtures.flagsChangedEvent(keyCode: 56, modifiers: [], timestamp: 2.1)
+        XCTAssertTrue(session.controller.handle(nextUp, client: session.client))
+        XCTAssertEqual(session.client.writes.last, .setMarkedText("ㆻ", selectionLocation: 1))
+    }
+
     // MARK: - Harness
 
     /// Presses at `start` (window coordinates), drags by `delta` on screen and

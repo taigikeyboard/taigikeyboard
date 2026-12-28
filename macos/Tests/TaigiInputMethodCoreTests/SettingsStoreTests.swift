@@ -59,6 +59,8 @@ final class SettingsStoreTests: XCTestCase {
         userDefaults.set(true, forKey: SettingsStore.Keys.isKhinsiannInHanjiEnabled.name)
         userDefaults.set(true, forKey: SettingsStore.Keys.isOutputBothScripts.name)
         userDefaults.set(false, forKey: SettingsStore.Keys.isTpsAutoCorrectEnabled.name)
+        userDefaults.set(false, forKey: SettingsStore.Keys.isTpsManualConversionEnabled.name)
+        userDefaults.set(true, forKey: SettingsStore.Keys.isTpsManualConversionInnVariantEnabled.name)
         userDefaults.set(CandidateLayout.horizontal.rawValue, forKey: SettingsStore.Keys.candidateLayout.name)
         userDefaults.set("1.0.0", forKey: SettingsStore.Keys.updateLastNotifiedVersion.name)
 
@@ -81,6 +83,8 @@ final class SettingsStoreTests: XCTestCase {
             SettingsStore.Keys.isKhinsiannInHanjiEnabled,
             SettingsStore.Keys.isOutputBothScripts,
             SettingsStore.Keys.isTpsAutoCorrectEnabled,
+            SettingsStore.Keys.isTpsManualConversionEnabled,
+            SettingsStore.Keys.isTpsManualConversionInnVariantEnabled,
             SettingsStore.Keys.isHanLoAutoSpaceEnabled,
             SettingsStore.Keys.isHanLoInWordHyphenEnabled,
         ] {
@@ -90,6 +94,19 @@ final class SettingsStoreTests: XCTestCase {
         XCTAssertNil(userDefaults.object(forKey: SettingsStore.Keys.nasalMarkerCaseMode.name), "removed, not written")
         XCTAssertEqual(store.candidateLayout, .horizontal, "外觀's key")
         XCTAssertEqual(store.updateLastNotifiedVersion, "1.0.0", "bookkeeping")
+    }
+
+    func testTpsManualConversionSettings_defaultsAndLiveReads() {
+        let store = makeStore()
+        XCTAssertTrue(store.isTpsManualConversionEnabled)
+        XCTAssertFalse(store.isTpsManualConversionInnVariantEnabled)
+        XCTAssertNil(userDefaults.object(forKey: SettingsStore.Keys.isTpsManualConversionEnabled.name))
+        XCTAssertNil(userDefaults.object(forKey: SettingsStore.Keys.isTpsManualConversionInnVariantEnabled.name))
+
+        userDefaults.set(false, forKey: SettingsStore.Keys.isTpsManualConversionEnabled.name)
+        userDefaults.set(true, forKey: SettingsStore.Keys.isTpsManualConversionInnVariantEnabled.name)
+        XCTAssertFalse(store.isTpsManualConversionEnabled)
+        XCTAssertTrue(store.isTpsManualConversionInnVariantEnabled)
     }
 
     // MARK: - Keyboard layout
