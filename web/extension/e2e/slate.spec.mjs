@@ -119,6 +119,7 @@ test("the auto-space swap replaces the trailing space in one edit", async ({
   await page.keyboard.press("`");
   await commitWord(page);
   await expect.poll(() => text(page)).toBe("tâi-uân ");
+  await expect(page.locator(EDITOR)).toContainText("tâi-uân");
   await page.keyboard.press(".");
   await expect.poll(() => text(page)).toBe("tâi-uân. ");
 });
@@ -175,6 +176,7 @@ test("auto-space swap after a Slate zero-width sentinel deletes the space instea
   });
   await commitWord(page);
   await expect.poll(() => text(page)).toBe("tâi-uân ");
+  await expect(page.locator(EDITOR)).toContainText("tâi-uân");
   await page.keyboard.press(",");
   await expect.poll(() => text(page)).toBe("tâi-uân, ");
 });

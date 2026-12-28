@@ -792,6 +792,8 @@ class EditableWrites {
    * @type {MutationObserver | null}
    */
   #render = null;
+  /** @type {ReturnType<typeof setTimeout> | null} */
+  #renderTimer = null;
 
   /** @param {HTMLElement} host */
   constructor(host) {
@@ -857,7 +859,9 @@ class EditableWrites {
       if (this.#ownSpaceSeen !== null) {
         this.#ownSpaceSeen = settled;
       }
-      this.#stopAwaitingRender();
+      if (this.#renderTimer === null) {
+        this.#renderTimer = setTimeout(this.#stopAwaitingRender, 0);
+      }
     });
     observer.observe(this.#host, {
       childList: true,
@@ -871,6 +875,10 @@ class EditableWrites {
   }
 
   #stopAwaitingRender = () => {
+    if (this.#renderTimer !== null) {
+      clearTimeout(this.#renderTimer);
+      this.#renderTimer = null;
+    }
     if (this.#render === null) {
       return;
     }
