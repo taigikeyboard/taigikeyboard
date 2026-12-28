@@ -1,0 +1,11 @@
+# Read by `cargo audit` in this workspace (.github/workflows/rust-audit.yml).
+[advisories]
+ignore = [
+    # zbus < 6.9.0 drops its connection on a message with an unknown header
+    # field: a local denial of service (CVSS 5.5) with no 5.x fix. The IBus
+    # engine exits when `Connection::closed()` returns, the advisory's own
+    # workaround; the popup's theme connection has no such guard and only stops
+    # following theme changes. Remove with the move to zbus 6
+    # (.github/dependabot.yml, `/linux`).
+    "RUSTSEC-2026-0724",
+]
