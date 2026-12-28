@@ -339,6 +339,35 @@ test("plain contenteditable (white-space: normal): swaps, swallows, and protects
   await expect.poll(readNormalized).toBe("tâi-uân .");
 });
 
+test("a commit the editor refuses never lets the auto-space swap delete the user's text", async ({
+  context,
+  worker,
+  page,
+}) => {
+  await storeSettings(worker, AUTO_ON);
+  await openTyping(context, worker, page, FIELDS, "#editable");
+  const editable = page.locator("#editable");
+  // An editor at its length limit: it cancels the insertion and changes nothing.
+  await editable.evaluate((el) => {
+    el.textContent = "abc";
+    getSelection()?.collapse(el.firstChild, 3);
+    el.addEventListener("beforeinput", (event) => {
+      const heard = el.dataset.heard ?? "";
+      el.dataset.heard = `${heard}${/** @type {InputEvent} */ (event).inputType} `;
+      event.preventDefault();
+    });
+  });
+  await page.keyboard.press("`");
+  await commitWord(page);
+  await expect(editable).toHaveAttribute("data-heard", "insertText ");
+  await page.keyboard.press(".");
+  await expect(editable).toHaveAttribute(
+    "data-heard",
+    "insertText insertText ",
+  );
+  await expect(editable).toHaveText("abc");
+});
+
 test("plain contenteditable: Han-Lo ON spaces Hanji+Roman and stops at replaced elements", async ({
   context,
   worker,
