@@ -3,7 +3,7 @@
 // after its key, and the markup's selected option or `checked` is that key's
 // default. `data-boolean` marks a select over a stored boolean, `data-requires` a
 // checkbox that greys, keeping its value, while the one it names is off. A
-// section's `.setting-reset` drops its rows' keys, and the one in `data-also`, which
+// section's `.setting-reset` drops its rows' keys, and those in `data-also`, which
 // no row shows. `data-keep` marks a row it leaves: as on the desktops, a reset does
 // not switch the language under the user.
 
@@ -177,9 +177,15 @@ export class Settings {
         continue;
       }
       if (control instanceof HTMLSelectElement) {
+        const effectiveValue =
+          control.name === "nasalMarkerCaseMode" &&
+          value === undefined &&
+          values.nasalMarkerUppercaseEnabled === false
+            ? "small"
+            : value;
         const options = Array.from(control.options);
         const shown =
-          options.find((option) => option.value === String(value)) ??
+          options.find((option) => option.value === String(effectiveValue)) ??
           options.find((option) => option.defaultSelected);
         if (shown) {
           shown.selected = true;
@@ -196,6 +202,7 @@ export class Settings {
       candidateAppearanceMode,
       candidateDisplayMode,
       candidateTextSize,
+      candidateWindowEnabled,
       fHyphenEnabled,
       fontType,
       hanLoAutoSpaceEnabled,
@@ -206,6 +213,7 @@ export class Settings {
       khinsiannInHanjiEnabled,
       outputBothScripts,
       tpsAutoCorrectEnabled,
+      tpsDirectCandidateWindowEnabled,
       tpsKeyboardShown,
       tpsManualConversionEnabled,
     } = elements;
@@ -253,6 +261,14 @@ export class Settings {
         item.hidden = !showTpsManualRules;
       }
     }
+    // TPS direct candidate window mode (`allows_tps_direct_candidate_window`):
+    // greys outside TPS or when Show Candidate Window is off, while keeping its
+    // stored value.
+    const candidateWindow = /** @type {HTMLInputElement} */ (
+      candidateWindowEnabled
+    );
+    tpsDirectCandidateWindowEnabled.disabled =
+      !isTyping || !candidateWindow.checked;
     // No Hanji to lead with (`allows_swap_toggle`) or mark (`shows_hanji`).
     const isRomanOnly = candidateDisplayMode.value === "romanOnly";
     isTranslateSwapped.disabled = isRomanOnly;
@@ -329,7 +345,11 @@ export class Settings {
       }
     }
     if (button.dataset.also) {
-      delete values[button.dataset.also];
+      for (const key of button.dataset.also.trim().split(/\s+/)) {
+        if (key) {
+          delete values[key];
+        }
+      }
     }
     this.#changed();
   }

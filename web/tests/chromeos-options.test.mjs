@@ -127,16 +127,19 @@ test("markup drift fails the build", () => {
   assert.throws(() => optionsMarkup("<p>no form</p>"), /form id="settings"/);
 });
 
-test("all 11 inline captions are scoped for web and kept in the ChromeOS form", () => {
+test("all 13 inline captions are scoped for web and kept in the ChromeOS form", () => {
   assert.deepEqual(CAPTIONS, {
     "settings.toneSchemeStandard": "settings.toneSchemeStandardInfo",
     "settings.toneSchemeTelex": "settings.toneSchemeTelexInfo",
     "settings.tpsManualConversion": "settings.tpsManualConversionInfo",
+    "settings.tpsDirectCandidateWindow":
+      "settings.tpsDirectCandidateWindowInfo",
     "settings.hanLoMixed": "settings.hanLoMixedInfo",
     "settings.literalRomanCandidate": "desktop.literalRomanCandidateInfo",
     "settings.outputBothScripts": "settings.outputBothScriptsInfo",
     "settings.khinsiannInHanji": "settings.khinsiannInHanjiInfo",
     "settings.syllableSeparator": "settings.syllableSeparatorInfo",
+    "settings.nasalMarkerUppercase": "settings.nasalMarkerUppercaseInfo",
     "settings.autoSpace": "settings.autoSpaceInfo",
     "settings.hanLoAutoSpace": "settings.hanLoAutoSpaceInfo",
     "settings.hanLoInWordHyphen": "settings.hanLoInWordHyphenInfo",
@@ -159,11 +162,13 @@ test("all 11 inline captions are scoped for web and kept in the ChromeOS form", 
   for (const name of [
     "toneInputScheme",
     "tpsManualConversionEnabled",
+    "tpsDirectCandidateWindowEnabled",
     "hanLoMixedEnabled",
     "literalRomanCandidateEnabled",
     "outputBothScripts",
     "khinsiannInHanjiEnabled",
     "syllableSeparator",
+    "nasalMarkerCaseMode",
     "autoSpaceEnabled",
     "hanLoAutoSpaceEnabled",
     "hanLoInWordHyphenEnabled",

@@ -94,6 +94,17 @@ pub(crate) fn spaces_romanized_words(left: &str, right: &str) -> bool {
     ends_in_romanization(left) && starts_with_romanization(right) && !right.starts_with(['-', '·'])
 }
 
+/// Whether a Latin word and an ASCII-digit word meet across `left` / `right`
+/// in WYSIWYG multi-segment continuous joins (`phah` + `110` → `phah 110`,
+/// `110` + `tiān-uē` → `110 tiān-uē`, `角1` + `tsînn` → `角1 tsînn`).
+/// Canonical identity joins keep [`spaces_romanized_words`].
+pub(crate) fn is_roman_digit_word_boundary(left: &str, right: &str) -> bool {
+    (phonetics::api::trailing_script(left) == phonetics::api::BoundaryScript::Latin
+        && phonetics::api::starts_with_ascii_digit(right))
+        || (phonetics::api::ends_with_ascii_digit(left)
+            && phonetics::api::leading_script(right) == phonetics::api::BoundaryScript::Latin)
+}
+
 /// Whether `text` ends in a Latin romanization syllable (`tāi-tsì`, `啥mih`,
 /// `啥siⁿ`, `烏o͘`, `tai-`), as opposed to Hanji (`m̄好`, `tsit塊`, `頭路`),
 /// bracketed annotations (`台 (tâi)`), or Bopomofo (`ㄏㄧㆵ`).

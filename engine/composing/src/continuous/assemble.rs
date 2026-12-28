@@ -259,7 +259,7 @@ pub(crate) fn assemble_candidates(
     let syllable_joiner = config.rendered_syllable_joiner();
     let han_lo_auto_space = config.effective_han_lo_auto_space();
     let han_lo_in_word_joiner = config.effective_han_lo_in_word_joiner();
-    let force_lowercase_nasal_marker = config.force_lowercase_nasal_marker;
+    let nasal_marker_case_mode = phonetics::case_transform::nasal_marker_case_mode(config);
     let dedupe_commit_hanji = super::dedupe::should_dedupe_commit_hanji(config, mode);
     let khinsiann_in_hanji = config.khinsiann_in_hanji;
     let raw_leading_run = crate::nailed::typed_separator_run(raw);
@@ -554,6 +554,7 @@ pub(crate) fn assemble_candidates(
                             prev_in_neutral,
                             at_buffer_start,
                             han_lo_auto_space,
+                            !config.is_tps_layout(),
                         )
                     }) {
                         let composed_from_edges = slot0.edge_count >= 2;
@@ -578,7 +579,6 @@ pub(crate) fn assemble_candidates(
                             bitmask: 0,
                             user_weight: slot0.user_weight,
                             context_rank: ranking::CONTEXT_RANK_NONE,
-                            space_tone_rank: 0,
                             coverage_kind: slot0.coverage_kind,
                             is_custom: slot0.is_custom,
                         };
@@ -674,7 +674,6 @@ pub(crate) fn assemble_candidates(
                             && custom_identity_idx.is_none();
                         if let Some(i) = exact_idx.filter(|_| custom_identity_idx.is_none()) {
                             let twin = &c[i];
-                            slot0_cand.space_tone_rank = twin.space_tone_rank;
                             if twin.user_weight > slot0_cand.user_weight {
                                 slot0_cand.user_weight = twin.user_weight;
                             }
@@ -722,7 +721,7 @@ pub(crate) fn assemble_candidates(
                                 });
                         }
                         // A one-word path is one word like any other row, so it
-                        // joins the thirteen stages (ranking-lab proposal, 2026-11):
+                        // joins the twelve stages (ranking-lab proposal, 2026-11):
                         // a word picked through the abbreviation `kip` can pass
                         // 級, then the Step 4d post-pass places it. A path of
                         // several words stays pinned at slot 0.
@@ -1117,12 +1116,15 @@ pub(crate) fn assemble_candidates(
         // rule the preedit follows (`normalize_tone`), triggered by the
         // marker, not the mode. `raise_case` leaves the marker as stored,
         // so without this a Caps Lock strip read `SIAⁿ` under a `SIAᴺ`
-        // preedit.
+        // preedit. Under `FollowFirstN`, each marker aligns with its typed
+        // `nn`/`nN`/`Nn`/`NN` pair in the candidate's consumed raw span.
         for cand in &mut candidates {
+            let raw_slice = raw.get(cand.consumed_span.0 as usize..cand.consumed_span.1 as usize);
             if let std::borrow::Cow::Owned(roman) =
-                phonetics::case_transform::apply_nasal_marker_case(
+                phonetics::case_transform::apply_nasal_marker_case_with_raw(
                     &cand.roman,
-                    force_lowercase_nasal_marker,
+                    raw_slice,
+                    nasal_marker_case_mode,
                 )
             {
                 cand.roman = roman;
@@ -1132,9 +1134,10 @@ pub(crate) fn assemble_candidates(
             // only ever touches those.
             if let Some(hanji) = &cand.hanji {
                 if let std::borrow::Cow::Owned(hanji) =
-                    phonetics::case_transform::apply_nasal_marker_case(
+                    phonetics::case_transform::apply_nasal_marker_case_with_raw(
                         hanji,
-                        force_lowercase_nasal_marker,
+                        raw_slice,
+                        nasal_marker_case_mode,
                     )
                 {
                     cand.hanji = Some(hanji);
@@ -1158,22 +1161,8 @@ pub(crate) fn assemble_candidates(
         // slot is pinned ahead of this sort; a dictionary word the walker
         // reaches over several edges (`hoogua` → 予我) is a whole-input row
         // and leads with its tier.
-        // Within one length the front words can also honour the tone a TPS space
-        // writes (§17 case 4), which the sort key leaves out of their tier;
-        // the user's picks already lead and stay (a listed custom word always covers
-        // the whole input).
-        // Before the same-Hanji dedupe below, which keeps the first row: 二十
-        // typed `ㆢㄧ`␣`ㄗㄚㆴ˙` keeps `ji-tsa̍p`, not the likelier `jī-tsa̍p`.
         if shape == ListShape::Word {
-            candidates.sort_by_key(|candidate| {
-                let end = candidate.consumed_span.1;
-                let space_tone = if end == raw_len || candidate.user_weight > 0.0 {
-                    0
-                } else {
-                    candidate.space_tone_rank
-                };
-                (std::cmp::Reverse(end), space_tone)
-            });
+            candidates.sort_by_key(|candidate| std::cmp::Reverse(candidate.consumed_span.1));
         }
         // Same-commit-Hanji visual dedupe — when every cell displays and
         // commits plain Hanji alone (TPS layout/buffer or Hanji-first paired

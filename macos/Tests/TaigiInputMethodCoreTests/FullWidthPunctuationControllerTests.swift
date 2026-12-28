@@ -265,23 +265,122 @@ final class FullWidthPunctuationControllerTests: XCTestCase {
         XCTAssertEqual(session.client.insertedTexts, [])
     }
 
-    /// Under TPS the bare `,` types a glyph, so ⌃ is how its mark is typed —
-    /// full width, the only width TPS writes. The key is read under the
-    /// modifier: `⌃[` arrives as Escape and types `「`, cancelling nothing.
-    func testUnderTps_controlPunctuationTypesTheFullWidthMark() throws {
+    /// Under TPS on macOS, Option (⌥) replaces Control (⌃) as the punctuation
+    /// chord modifier (#1243): bare `,` `.` `;` `[` type their full-width
+    /// marks, bare number-row keys / `-` / `/` type their US Shift layer's
+    /// full-width mark, and shifted Option chords (e.g. `⌥⇧,`) type their
+    /// shifted full-width mark (`《`).
+    func testUnderTps_optionPunctuationTypesTheFullWidthMark() throws {
         let session = try makeSession(configure: { _ = $0.switchInputMode(.pick(.tps)) })
 
-        for (characters, unmodified, expected) in [(",", ",", "，"), ("\u{1B}", "[", "「"), ("\u{1C}", "\\", "、")] {
+        let cases: [(String, String, NSEvent.ModifierFlags, UInt16, String)] = [
+            ("≤", ",", .option, 0x2B, "，"),
+            ("≥", ".", .option, 0x2F, "。"),
+            ("…", ";", .option, 0x29, "；"),
+            ("“", "[", .option, 0x21, "「"),
+            ("«", "\\", .option, 0x2A, "、"),
+            ("¡", "1", .option, 0x12, "！"),
+            ("™", "2", .option, 0x13, "＠"),
+            ("£", "3", .option, 0x14, "＃"),
+            ("¢", "4", .option, 0x15, "＄"),
+            ("∞", "5", .option, 0x17, "％"),
+            ("§", "6", .option, 0x16, "……"),
+            ("¶", "7", .option, 0x1A, "＆"),
+            ("•", "8", .option, 0x1C, "＊"),
+            ("ª", "9", .option, 0x19, "（"),
+            ("º", "0", .option, 0x1D, "）"),
+            ("–", "-", .option, 0x1B, "——"),
+            ("÷", "/", .option, 0x2C, "？"),
+            ("¯", "<", [.option, .shift], 0x2B, "《"),
+        ]
+        for (characters, unmodified, modifiers, keyCode, expected) in cases {
             session.client.clearWrites()
             let handled = try session.controller.handle(
                 TestFixtures.keyDownEvent(
-                    characters: characters, modifiers: .control, charactersIgnoringModifiers: unmodified,
+                    characters: characters,
+                    modifiers: modifiers,
+                    charactersIgnoringModifiers: unmodified,
+                    keyCode: keyCode,
                 ),
                 client: session.client,
             )
             XCTAssertTrue(handled, unmodified)
-            XCTAssertEqual(session.client.insertedTexts, [expected])
+            XCTAssertEqual(session.client.insertedTexts, [expected], unmodified)
         }
+    }
+
+    /// Under TPS on macOS, Control (⌃) punctuation chords pass through to the
+    /// host, and `⌥=` / `⌃=` never output `＋`.
+    func testUnderTps_controlPunctuationAndOptionOrControlEqualPassThrough() throws {
+        let session = try makeSession(configure: { _ = $0.switchInputMode(.pick(.tps)) })
+
+        let passThroughCases: [(String, String, NSEvent.ModifierFlags, UInt16)] = [
+            (",", ",", .control, 0x2B),
+            ("\u{1B}", "[", .control, 0x21),
+            ("\u{1C}", "\\", .control, 0x2A),
+            ("≠", "=", .option, 0x18),
+            ("=", "=", .control, 0x18),
+            // Numpad keys under Option keep the host's chord.
+            ("¡", "1", [.option, .numericPad], 0x53),
+            ("–", "-", [.option, .numericPad], 0x4E),
+            ("≠", "=", [.option, .numericPad], 0x51),
+        ]
+        for (characters, unmodified, modifiers, keyCode) in passThroughCases {
+            session.client.clearWrites()
+            let handled = try session.controller.handle(
+                TestFixtures.keyDownEvent(
+                    characters: characters,
+                    modifiers: modifiers,
+                    charactersIgnoringModifiers: unmodified,
+                    keyCode: keyCode,
+                ),
+                client: session.client,
+            )
+            XCTAssertFalse(handled, "\(unmodified) modifiers=\(modifiers.rawValue)")
+            XCTAssertEqual(session.client.insertedTexts, [], unmodified)
+        }
+    }
+
+    /// Plain `+` (`Shift + =`) keeps mapping to full-width `＋` in both
+    /// Hanji-first mode and TPS mode.
+    func testPlainPlus_stillInsertsFullWidthPlus() throws {
+        let hanjiFirst = try makeSession(configure: { $0.storedIsHanjiFirst = true })
+        XCTAssertTrue(try hanjiFirst.controller.handle(
+            TestFixtures.keyDownEvent(characters: "+", modifiers: .shift, charactersIgnoringModifiers: "+", keyCode: 0x18),
+            client: hanjiFirst.client,
+        ))
+        XCTAssertEqual(hanjiFirst.client.insertedTexts, ["＋"])
+
+        let tps = try makeSession(configure: { _ = $0.switchInputMode(.pick(.tps)) })
+        XCTAssertTrue(try tps.controller.handle(
+            TestFixtures.keyDownEvent(characters: "+", modifiers: .shift, charactersIgnoringModifiers: "+", keyCode: 0x18),
+            client: tps.client,
+        ))
+        XCTAssertEqual(tps.client.insertedTexts, ["＋"])
+    }
+
+    /// A composing shortcut recorded on an Option or Control punctuation key
+    /// keeps its priority over the macOS TPS punctuation chord rewrite (#1414).
+    func testUnderTps_recordedComposingShortcutKeepsPriorityOverPunctuationChord() throws {
+        UserDefaults.standard.set("o|0031", forKey: "composingShortcut.commitLiteral")
+        let session = try makeSession(configure: { _ = $0.switchInputMode(.pick(.tps)) })
+
+        // Type `1` (`ㄅ`) to start a TPS composition, then press `⌥1`.
+        XCTAssertTrue(try session.controller.handle(
+            TestFixtures.keyDownEvent(characters: "1", keyCode: 0x12),
+            client: session.client,
+        ))
+        let handled = try session.controller.handle(
+            TestFixtures.keyDownEvent(
+                characters: "¡",
+                modifiers: .option,
+                charactersIgnoringModifiers: "1",
+                keyCode: 0x12,
+            ),
+            client: session.client,
+        )
+        XCTAssertTrue(handled)
+        XCTAssertEqual(session.client.insertedTexts, ["ㄅ"])
     }
 
     // MARK: - Helpers

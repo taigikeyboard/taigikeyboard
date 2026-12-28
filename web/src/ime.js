@@ -737,4 +737,15 @@ retryButton.addEventListener("click", () => {
   loadDictionaries(session);
 });
 
+requireElement("clear-learning").addEventListener("click", () => {
+  try {
+    apply(call((current) => current.clearLearningRecords()));
+    learning.scheduleSave();
+    announce(translate("web.learningRecordsCleared"));
+  } catch (error) {
+    console.error(error);
+  }
+  editor.focus();
+});
+
 start();

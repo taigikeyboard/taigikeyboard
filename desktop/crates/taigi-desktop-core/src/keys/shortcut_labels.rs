@@ -57,6 +57,13 @@ pub fn slot_keys_label(slot_keys: CandidateSlotKeySet, platform: DesktopPlatform
     if slot_keys == CandidateSlotKeySet::TpsDigits {
         return TPS_SLOT_KEYS_LABEL.to_owned();
     }
+    if slot_keys == CandidateSlotKeySet::TpsShiftedLetters {
+        return ComposingKeyChord {
+            key: CandidateSlotKeySet::TPS_SHIFTED_LETTER_ROW.concat(),
+            modifiers: KeyModifiers::SHIFT,
+        }
+        .display(platform);
+    }
     ComposingKeyChord {
         key: slot_keys_run(slot_keys),
         modifiers: KeyModifiers::NONE,
@@ -72,7 +79,10 @@ pub(crate) fn shifted_slot_keys_label(
     slot_keys: CandidateSlotKeySet,
     platform: DesktopPlatform,
 ) -> Option<String> {
-    if slot_keys == CandidateSlotKeySet::TpsDigits {
+    if matches!(
+        slot_keys,
+        CandidateSlotKeySet::TpsDigits | CandidateSlotKeySet::TpsShiftedLetters
+    ) {
         return None;
     }
     Some(
@@ -211,6 +221,28 @@ mod tests {
                 shifted_slot_keys_label(CandidateSlotKeySet::TpsDigits, platform),
                 None
             );
+            assert_eq!(
+                slot_keys_label(CandidateSlotKeySet::TpsShiftedLetters, platform),
+                "Shift+ASZXCQWFV"
+            );
+            assert_eq!(
+                shifted_slot_keys_label(CandidateSlotKeySet::TpsShiftedLetters, platform),
+                None
+            );
         }
+        assert_eq!(
+            slot_keys_label(
+                CandidateSlotKeySet::TpsShiftedLetters,
+                DesktopPlatform::MacOS
+            ),
+            "⇧ASZXCQWFV"
+        );
+        assert_eq!(
+            shifted_slot_keys_label(
+                CandidateSlotKeySet::TpsShiftedLetters,
+                DesktopPlatform::MacOS
+            ),
+            None
+        );
     }
 }

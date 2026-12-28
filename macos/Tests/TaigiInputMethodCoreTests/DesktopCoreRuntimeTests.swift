@@ -164,6 +164,7 @@ final class DesktopCoreRuntimeTests: XCTestCase {
             Keys.inputMode.name: .text(Keys.inputMode.defaultValue.rawValue),
             Keys.candidateDisplayMode.name: .text(Keys.candidateDisplayMode.defaultValue.rawValue),
             Keys.syllableSeparator.name: .text(Keys.syllableSeparator.defaultValue.rawValue),
+            Keys.nasalMarkerCaseMode.name: .text(Keys.nasalMarkerCaseMode.defaultValue.rawValue),
             Keys.toneInputScheme.name: .text(Keys.toneInputScheme.defaultValue.rawValue),
         ]
         for key in booleans {

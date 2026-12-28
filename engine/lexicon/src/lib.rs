@@ -38,8 +38,8 @@ pub use continuous::{
     fetch_partial_prefix_candidates, fetch_partial_prefix_candidates_unbounded,
     find_dictionary_reading, homophone_words_for_key, reading_is_dictionary_word,
     AbbrevLeadingBoundary, AbbrevQuery, AbbrevSegment, AbbrevSegments, ConsumedSpan,
-    ContinuousFetchCtx, CustomEntry, EdgeBest, EdgeUserRows, LearnedEntry, RawCandidate, TonePin,
-    TpsClose, TpsCloseKind, TypedBoundary, COVERAGE_KIND_ABBREV, COVERAGE_KIND_FULL,
+    ContinuousFetchCtx, CustomEntry, EdgeBest, EdgePlace, EdgeUserRows, LearnedEntry, RawCandidate,
+    TonePin, TpsClose, TpsCloseKind, TypedBoundary, COVERAGE_KIND_ABBREV, COVERAGE_KIND_FULL,
     COVERAGE_KIND_PARTIAL_PREFIX, PARTIAL_PREFIX_HYDRATE_CAP, PARTIAL_PREFIX_OUTPUT_CAP,
 };
 pub use error::LexiconError;

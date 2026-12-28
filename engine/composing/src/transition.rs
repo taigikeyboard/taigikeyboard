@@ -1596,6 +1596,7 @@ fn confirm_composition_then_insert(
             text,
             &committed,
             gate_active,
+            config.effective_han_lo_auto_space(),
             suppress_trailing,
         );
         let verdict = crate::auto_space::resolve_commit_auto_space(
@@ -1660,6 +1661,7 @@ fn confirm_composition_then_insert(
                         text,
                         &committed.text,
                         gate_active,
+                        config.effective_han_lo_auto_space(),
                         suppress_trailing,
                     );
                     // The pick's resolution names its own segment; the write

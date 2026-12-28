@@ -63,10 +63,21 @@ enum RetiredSettingsCleanup {
 
     static func run(userDefaults: UserDefaults = .standard) {
         carryOverHyphenlessRoman(userDefaults: userDefaults)
+        carryOverNasalMarkerUppercase(userDefaults: userDefaults)
         carryOverCandidateSize(userDefaults: userDefaults)
         for name in retiredDefaultsNames {
             userDefaults.removeObject(forKey: name)
         }
+    }
+
+    private static func carryOverNasalMarkerUppercase(userDefaults: UserDefaults) {
+        let legacyName = SettingsStore.Keys.isNasalMarkerUppercaseEnabled.name
+        guard let stored = userDefaults.object(forKey: legacyName) else { return }
+        let modeName = SettingsStore.Keys.nasalMarkerCaseMode.name
+        if stored as? Bool == false, userDefaults.object(forKey: modeName) == nil {
+            userDefaults.set(NasalMarkerCaseMode.small.rawValue, forKey: modeName)
+        }
+        userDefaults.removeObject(forKey: legacyName)
     }
 
     private static func carryOverHyphenlessRoman(userDefaults: UserDefaults) {

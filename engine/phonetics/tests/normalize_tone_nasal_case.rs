@@ -6,7 +6,7 @@
 //! the rule end-to-end through the public API.
 
 use phonetics::api::normalize_tone;
-use protos::engine::AppConfig;
+use protos::engine::{AppConfig, NasalMarkerCaseMode};
 
 fn normalize(input: &str, cfg: AppConfig) -> String {
     normalize_tone(input, &cfg)
@@ -179,6 +179,42 @@ fn normalize_tone_force_lowercase_nasal_marker_keeps_the_marker_lowercase_after_
     for (input, expected) in cases {
         assert_eq!(
             normalize(input, poj_doubletap_lowercase_nasal()),
+            expected,
+            "input {input:?}"
+        );
+    }
+}
+
+fn poj_doubletap_follow_first_n() -> AppConfig {
+    AppConfig {
+        nasal_marker_case_mode: NasalMarkerCaseMode::FollowFirstN as i32,
+        ..poj_doubletap()
+    }
+}
+
+#[test]
+fn normalize_tone_follow_first_n_uses_first_n_case_for_all_four_combinations() {
+    let cases = [
+        ("siann5", "si\u{e2}\u{207f}"),
+        ("sianN5", "si\u{e2}\u{207f}"),
+        ("siaNn5", "si\u{e2}\u{1d3a}"),
+        ("siaNN5", "si\u{e2}\u{1d3a}"),
+        ("SIAnn5", "SI\u{c2}\u{207f}"),
+        ("SIAnN5", "SI\u{c2}\u{207f}"),
+        ("SIANn5", "SI\u{c2}\u{1d3a}"),
+        ("SIANN5", "SI\u{c2}\u{1d3a}"),
+        ("HOOnn2", "H\u{d3}\u{358}\u{207f}"),
+        ("HOOnN2", "H\u{d3}\u{358}\u{207f}"),
+        ("HOONn2", "H\u{d3}\u{358}\u{1d3a}"),
+        ("HOONN2", "H\u{d3}\u{358}\u{1d3a}"),
+        ("SIAnn5-siaNn5", "SI\u{c2}\u{207f}-si\u{e2}\u{1d3a}"),
+        // Literal typed markers stay as typed.
+        ("SIA\u{1d3a}5", "SI\u{c2}\u{1d3a}"),
+        ("SIA\u{207f}5", "SI\u{c2}\u{207f}"),
+    ];
+    for (input, expected) in cases {
+        assert_eq!(
+            normalize(input, poj_doubletap_follow_first_n()),
             expected,
             "input {input:?}"
         );

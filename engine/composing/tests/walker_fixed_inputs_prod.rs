@@ -65,6 +65,37 @@ fn fixed_inputs_put_the_intended_word_at_slot_0() {
     }
 }
 
+// Kautian #5655 「錢就予伊撏去矣。」: 去矣 is 去 + 矣, both switched on. 去啊
+// `khì--ah` is a word of Taihoa alone, which a fresh install has off.
+#[test]
+fn a_word_with_a_typed_khinsiann_never_comes_from_a_switched_off_dictionary() {
+    if !production_lexicon_ready() {
+        eprintln!("production artifacts absent — run `make dict`; skipping.");
+        return;
+    }
+    for (mode, raw, hanji, roman) in [
+        ("tl", "khi--ah", "去矣", "khì--ah"),
+        ("poj", "khi--ah", "去矣", "khì--ah"),
+        ("tl", "guabehkhi--ah", "我欲去矣", "guá beh khì--ah"),
+        ("tps", "ㄎㄧ˪--ㄚㆷ", "去矣", "khì ah"),
+        // 食飯 `tsia̍h-pn̄g`, switched off too, does not meet the `--`.
+        (
+            "tl",
+            "ginalangtsiahpngbesai--ah",
+            "囡仔人食飯袂使矣",
+            "gín-á-lâng tsia̍h-pn̄g bē-sái--ah",
+        ),
+    ] {
+        let cells = fetch_cells(&fresh_install_config(mode), raw, fresh_install_fetch());
+        let (slot0_hanji, slot0_roman, _, _) = cells.first().expect("slot 0");
+        assert_eq!(
+            (slot0_hanji.as_deref(), slot0_roman.as_str()),
+            (Some(hanji), roman),
+            "{mode} {raw}"
+        );
+    }
+}
+
 // A sentence reads the switched-off Taijit / Taihoa / iTaigi words (§57);
 // with every dictionary off it reads none.
 #[test]
@@ -219,22 +250,20 @@ fn tps_typed_marks_and_spaces_pin_the_reading() {
             "{raw} lists {hanji}: {cells:?}"
         );
     }
-    // Controls: no mark and no space keep every reading (§17 case 2), and
-    // the interior-space phrases §31 / §35 rely on stay.
+    // Controls: no mark and no space keep every reading (§17 case 2);
+    // hyphen-only `-` separates syllables without pinning tone (`ㄇ-ㄒㄧ`,
+    // `ㄉㄞ-ㆣㄧˋ`); space pins tone 1 / 4 (`ㄍㄠ ㄉㄞ˪`, `ㄍㆲ ㄍㄛ˪`,
+    // `ㄍㄠ ㄏㄨㆤ˫`, `ㄅㄨㄣ ㄐㆪˊ`).
     for (raw, hanji) in [
         ("ㄉㄞㄨㄢ", "台灣"),
         ("ㄌㄧㄫㆤ", "冷的"),
         ("ㄍㄠ ㄉㄞ˪", "交代"),
-        ("ㄇ ㄒㄧ", "毋是"),
-        // The interior space writes tone 1 / 4, so those readings lead once
-        // the span carries a mark; kong2-ko3 / kau3-hue7 / pun2-tsinn5 are
-        // the likelier words in the corpus. With no reading of that tone the
-        // other tones still lead (tai5-gi2).
+        ("ㄇ-ㄒㄧ", "毋是"),
         ("ㄍㆲ ㄍㄛ˪", "公告"),
         ("ㄍㄠ ㄏㄨㆤ˫", "交會"),
         ("ㄅㄨㄣ ㄐㆪˊ", "分錢"),
-        ("ㄉㄞ ㆣㄧˋ", "台語"),
-        // No space, no preference.
+        ("ㄉㄞ-ㆣㄧˋ", "台語"),
+        // No space, no tone pin on the leading syllable.
         ("ㄍㄠㄏㄨㆤ˫", "教會"),
         ("ㄐㄧㆵㆤ˫", "一下"),
     ] {

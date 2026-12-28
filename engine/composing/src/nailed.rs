@@ -76,18 +76,22 @@ use crate::commit_text::{ends_in_romanization, is_pure_romanization, starts_with
 /// romanization at their meeting edge (`iáu` + `leh` → `iáu leh`, `啥mih` +
 /// `tāi-tsì` → `啥mih tāi-tsì`, `iáu` + `m̄好` → `iáu m̄好`), when
 /// `output_both_scripts` annotates every pick in brackets (`hit (彼)` +
-/// `tui (隻)`, `彼 (hit)` + `隻 (tui)`), or when `han_lo_auto_space` is on
-/// across a Hanji↔roman boundary. Pure Hanji and Bopomofo join with no
-/// automatic space.
+/// `tui (隻)`, `彼 (hit)` + `隻 (tui)`), when `allow_roman_digit` is true
+/// (non-TPS) across a Latin↔ASCII-digit word boundary (`phah` + `110`,
+/// `110` + `tiān-uē`, `角1` + `tsînn`), or when `han_lo_auto_space` is on
+/// across a Hanji↔alphanumeric boundary (`打` + `110`, `110` + `電話`,
+/// `角1` + `錢`). Pure Hanji and Bopomofo join with no automatic space.
 pub(crate) fn has_word_space_boundary_with_han_lo(
     left: &str,
     right: &str,
     output_both_scripts: bool,
     han_lo_auto_space: bool,
+    allow_roman_digit: bool,
 ) -> bool {
     output_both_scripts
         || (ends_in_romanization(left) && starts_with_romanization(right))
-        || (han_lo_auto_space && phonetics::api::is_han_lo_boundary(left, right))
+        || (allow_roman_digit && crate::commit_text::is_roman_digit_word_boundary(left, right))
+        || (han_lo_auto_space && phonetics::api::is_han_lo_alphanumeric_boundary(left, right))
 }
 
 /// Pure `Σ text.of(nailed[i])` join (the display, or the learned TL),
@@ -140,6 +144,7 @@ fn nailed_prefix_with_oracle(
         output_both_scripts,
         false,
         false,
+        true,
         syllable_joiner,
         is_compound,
     )
@@ -152,6 +157,7 @@ fn nailed_join_with_oracle(
     output_both_scripts: bool,
     khinsiann_in_hanji: bool,
     han_lo_auto_space: bool,
+    allow_roman_digit: bool,
     syllable_joiner: Option<&str>,
     is_compound: impl Fn(&str, &str, u8) -> bool,
 ) -> String {
@@ -180,6 +186,7 @@ fn nailed_join_with_oracle(
                 output_both_scripts,
                 khinsiann_in_hanji,
                 han_lo_auto_space,
+                allow_roman_digit,
                 in_neutral,
                 syllable_joiner,
             )
@@ -239,6 +246,7 @@ fn push_inter_segment_boundary(
     output_both_scripts: bool,
     khinsiann_in_hanji: bool,
     han_lo_auto_space: bool,
+    allow_roman_digit: bool,
     prev_in_neutral: bool,
     syllable_joiner: Option<&str>,
 ) -> phonetics::api::LeadingKhinsiann {
@@ -254,6 +262,7 @@ fn push_inter_segment_boundary(
                 next_rendered,
                 output_both_scripts,
                 han_lo_boundary,
+                allow_roman_digit,
             )
         }
         SegmentText::AssociationTl => true,
@@ -507,14 +516,21 @@ impl SegmentText {
 /// The compound oracle reads the user's dictionary switches from
 /// `config.dictionary_sources` (absent = every source, an un-wired sender).
 fn nailed_join(nailed: &[NailedSegment], text: SegmentText, config: &AppConfig) -> String {
-    let (output_both_scripts, khinsiann_in_hanji, han_lo_auto_space, syllable_joiner) = match text {
+    let (
+        output_both_scripts,
+        khinsiann_in_hanji,
+        han_lo_auto_space,
+        allow_roman_digit,
+        syllable_joiner,
+    ) = match text {
         SegmentText::Display => (
             config.output_both_scripts,
             config.khinsiann_in_hanji,
             config.effective_han_lo_auto_space(),
+            !config.is_tps_layout(),
             config.rendered_syllable_joiner(),
         ),
-        SegmentText::AssociationTl => (false, false, false, None),
+        SegmentText::AssociationTl => (false, false, false, false, None),
     };
     let eligible = nailed.len() >= 2
         && nailed
@@ -527,6 +543,7 @@ fn nailed_join(nailed: &[NailedSegment], text: SegmentText, config: &AppConfig) 
             output_both_scripts,
             khinsiann_in_hanji,
             han_lo_auto_space,
+            allow_roman_digit,
             syllable_joiner,
             |_, _, _| false,
         );
@@ -541,6 +558,7 @@ fn nailed_join(nailed: &[NailedSegment], text: SegmentText, config: &AppConfig) 
                 output_both_scripts,
                 khinsiann_in_hanji,
                 han_lo_auto_space,
+                allow_roman_digit,
                 syllable_joiner,
                 |_, _, _| false,
             ));
@@ -551,6 +569,7 @@ fn nailed_join(nailed: &[NailedSegment], text: SegmentText, config: &AppConfig) 
             output_both_scripts,
             khinsiann_in_hanji,
             han_lo_auto_space,
+            allow_roman_digit,
             syllable_joiner,
             |hanji, reading, n| compound_hanji_exists(hanji, reading, n, &filter, prefix, dict),
         ))
@@ -562,6 +581,7 @@ fn nailed_join(nailed: &[NailedSegment], text: SegmentText, config: &AppConfig) 
             output_both_scripts,
             khinsiann_in_hanji,
             han_lo_auto_space,
+            allow_roman_digit,
             syllable_joiner,
             |_, _, _| false,
         )
@@ -617,6 +637,7 @@ pub(crate) fn join_nailed_prefix_and_tail(
             derived,
             config.output_both_scripts,
             han_lo_auto_space,
+            !config.is_tps_layout(),
         ) && !derived.starts_with(['-', '·']);
         let han_lo_space_dot = han_lo_auto_space
             && config.rendered_syllable_joiner() == Some(" ")
@@ -698,6 +719,7 @@ mod tests {
             auto_space_enabled: false,
             han_lo_auto_space_enabled: false,
             han_lo_in_word_hyphen_enabled: false,
+            nasal_marker_case_mode: 0,
         }
     }
 
@@ -1422,11 +1444,11 @@ mod tests {
         );
     }
     #[test]
-    fn digit_literal_edges_currently_join_without_word_space() {
+    fn digit_literal_edges_join_with_word_space_under_non_tps() {
         let config = cfg("tl", false, false);
-        assert_eq!(combined_display(&[seg("guá")], "123", &config), "guá123");
-        assert_eq!(nailed_prefix(&[seg("guá"), seg("123")], &config), "guá123");
-        assert_eq!(nailed_prefix(&[seg("123"), seg("guá")], &config), "123guá");
+        assert_eq!(combined_display(&[seg("guá")], "123", &config), "guá 123");
+        assert_eq!(nailed_prefix(&[seg("guá"), seg("123")], &config), "guá 123");
+        assert_eq!(nailed_prefix(&[seg("123"), seg("guá")], &config), "123 guá");
     }
 
     #[test]
@@ -1470,6 +1492,7 @@ mod tests {
                 both,
                 true,
                 false,
+                true,
                 None,
                 |_, _, _| false,
             )
@@ -1551,6 +1574,7 @@ mod tests {
                 false,
                 true,
                 true,
+                true,
                 Some(" "),
                 |_, _, _| false,
             )
@@ -1568,6 +1592,67 @@ mod tests {
                 seg_raw("·leh", "--leh", "--leh"),
             ]),
             "講 \u{00b7}leh"
+        );
+    }
+
+    #[test]
+    fn nailed_join_spaces_digit_word_boundaries_per_config_and_keeps_attachments() {
+        let off = cfg("tl", true, false);
+        let on_off = AppConfig {
+            auto_space_enabled: true,
+            ..cfg("tl", true, false)
+        };
+        let on_on = AppConfig {
+            auto_space_enabled: true,
+            han_lo_auto_space_enabled: true,
+            ..cfg("tl", true, false)
+        };
+        let tps = AppConfig {
+            auto_space_enabled: true,
+            han_lo_auto_space_enabled: true,
+            ..cfg("tps", true, false)
+        };
+
+        // Hanji <-> Digit spaces when Han-Lo ON only.
+        for (segs, expected_on, expected_off) in [
+            (vec![seg("打"), seg("110")], "打 110", "打110"),
+            (vec![seg("110"), seg("電話")], "110 電話", "110電話"),
+            (vec![seg("角1"), seg("錢")], "角1 錢", "角1錢"),
+        ] {
+            assert_eq!(nailed_prefix(&segs, &on_on), expected_on);
+            assert_eq!(nailed_prefix(&segs, &on_off), expected_off);
+            assert_eq!(nailed_prefix(&segs, &off), expected_off);
+            assert_eq!(nailed_prefix(&segs, &tps), expected_off);
+        }
+
+        // Roman <-> Digit spaces under non-TPS even when Auto-Space is off; never under TPS.
+        for (segs, expected_tl) in [
+            (vec![seg("phah"), seg("110")], "phah 110"),
+            (vec![seg("110"), seg("tiān-uē")], "110 tiān-uē"),
+            (vec![seg("角1"), seg("tsînn")], "角1 tsînn"),
+        ] {
+            assert_eq!(nailed_prefix(&segs, &off), expected_tl);
+            assert_eq!(nailed_prefix(&segs, &on_off), expected_tl);
+            assert_eq!(nailed_prefix(&segs, &on_on), expected_tl);
+        }
+        assert_eq!(nailed_prefix(&[seg("phah"), seg("110")], &tps), "phah110");
+        assert_eq!(
+            nailed_prefix(&[seg("110"), seg("tiān-uē")], &tps),
+            "110tiān-uē"
+        );
+        assert_eq!(
+            combined_display(&[seg("110")], "tianue", &off),
+            "110 tianue"
+        );
+        assert_eq!(combined_display(&[seg("110")], "tianue", &tps), "110tianue");
+
+        // Digit <-> Digit, trailing '-', and neutral-tone openings stay attached.
+        assert_eq!(nailed_prefix(&[seg("110"), seg("119")], &on_on), "110119");
+        assert_eq!(nailed_prefix(&[seg("tai-"), seg("110")], &on_on), "tai-110");
+        assert_eq!(nailed_prefix(&[seg("110"), seg("--ah")], &on_on), "110--ah");
+        assert_eq!(
+            nailed_prefix(&[seg("110"), seg("\u{00b7}ah")], &on_on),
+            "110\u{00b7}ah"
         );
     }
 }

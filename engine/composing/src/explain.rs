@@ -68,9 +68,6 @@ pub struct CandidatePiece {
     pub preference: &'static str,
     /// `full`, `prefix` or `abbreviation`.
     pub coverage: &'static str,
-    /// [`RawCandidate::space_tone_rank`] as the sort key reads it: `0` for a
-    /// word covering only the front of the input.
-    pub space_tone: u8,
     /// `learned`, `bundled` or `none` — whether it continues the previous word.
     pub context: &'static str,
     /// Recorded user selection count (`0` when never picked).
@@ -189,6 +186,7 @@ pub fn mechanism(
             listed.prev_in_neutral,
             listed.at_buffer_start,
             config.effective_han_lo_auto_space(),
+            !config.is_tps_layout(),
             config.effective_han_lo_in_word_joiner(),
         )
     };
@@ -243,15 +241,16 @@ fn explain_mechanism(
             ),
             None => std::borrow::Cow::Borrowed(hanji),
         };
-        phonetics::case_transform::apply_nasal_marker_case(
+        phonetics::case_transform::apply_nasal_marker_case_with_raw(
             &joined,
-            config.force_lowercase_nasal_marker,
+            Some(&listed.raw),
+            phonetics::case_transform::nasal_marker_case_mode(config),
         )
         .into_owned()
     });
     // One word is still the walker's path, but it is ranked with the rest
     // (`continuous::assemble` Step 4), so it is an ordinary row: tagging it
-    // `sentence` would pull it back out of the thirteen stages. A path of
+    // `sentence` would pull it back out of the twelve stages. A path of
     // several words stays a sentence, and so does a one-word path the Step 4d
     // post-pass moved ahead of one-syllable prefix picks — no sort field
     // placed it, so it reads `path_over_prefix_pick` and the picks it passed
@@ -340,11 +339,6 @@ fn explain_mechanism(
                     COVERAGE_KIND_PARTIAL_PREFIX => "prefix",
                     COVERAGE_KIND_ABBREV => "abbreviation",
                     _ => "full",
-                },
-                space_tone: if end == raw_len {
-                    candidate.space_tone_rank
-                } else {
-                    0
                 },
                 context: match candidate.context_rank {
                     CONTEXT_RANK_USER => "learned",

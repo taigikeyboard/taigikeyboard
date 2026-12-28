@@ -37,6 +37,12 @@ pub struct ComposingKeyBindings {
     /// reason as `tone_scheme`: under Standard it takes `f` off the slot row,
     /// so the slot keys follow from both.
     pub is_f_hyphen_enabled: bool,
+    /// TPS direct candidate window mode
+    /// (`keys::IS_TPS_DIRECT_CANDIDATE_WINDOW_ENABLED`). When on (alongside
+    /// `input_mode == InputMode::Tps` and `is_candidate_window_enabled`), TPS
+    /// shows the candidate window directly while typing and picks slots with
+    /// `CandidateSlotKeySet::TpsShiftedLetters`.
+    pub is_tps_direct_candidate_window_enabled: bool,
 }
 
 impl Default for ComposingKeyBindings {
@@ -80,6 +86,7 @@ impl ComposingKeyBindings {
             input_mode: InputMode::DEFAULT,
             is_candidate_window_enabled: true,
             is_f_hyphen_enabled: false,
+            is_tps_direct_candidate_window_enabled: false,
         }
     }
 
@@ -99,17 +106,34 @@ impl ComposingKeyBindings {
             input_mode: document.choice(&keys::INPUT_MODE),
             is_candidate_window_enabled: document.bool(&keys::IS_CANDIDATE_WINDOW_ENABLED),
             is_f_hyphen_enabled: document.bool(&keys::IS_F_HYPHEN_ENABLED),
+            is_tps_direct_candidate_window_enabled: document
+                .bool(&keys::IS_TPS_DIRECT_CANDIDATE_WINDOW_ENABLED),
             ..Self::resolve(&stored, document.choice(&keys::TONE_INPUT_SCHEME))
         }
     }
 
-    /// The keys that pick a candidate — derived, never stored: the keypad
-    /// under TPS, whose main block types glyphs; otherwise the tone scheme's
+    /// Whether TPS direct candidate window mode is currently active: TPS input
+    /// mode, the candidate window switch on, and the TPS direct switch on.
+    pub fn is_tps_direct_candidate_window_active(&self) -> bool {
+        self.input_mode == InputMode::Tps
+            && self.is_candidate_window_enabled
+            && self.is_tps_direct_candidate_window_enabled
+    }
+
+    /// The keys that pick a candidate — derived, never stored: under TPS,
+    /// `TpsShiftedLetters` while direct candidate window mode is active or
+    /// `TpsDigits` otherwise; under TL / POJ, the tone scheme's
     /// (`ToneInputScheme::slot_key_set`), less `f` while Type - with f gives
     /// it the hyphen (USER 2026-11-10).
     pub fn slot_key_set(&self) -> CandidateSlotKeySet {
         match self.input_mode {
-            InputMode::Tps => CandidateSlotKeySet::TpsDigits,
+            InputMode::Tps => {
+                if self.is_tps_direct_candidate_window_active() {
+                    CandidateSlotKeySet::TpsShiftedLetters
+                } else {
+                    CandidateSlotKeySet::TpsDigits
+                }
+            }
             InputMode::Tl | InputMode::Poj => match self.tone_scheme.slot_key_set() {
                 CandidateSlotKeySet::BareKeys if self.is_f_hyphen_enabled => {
                     CandidateSlotKeySet::BareKeysWithoutF
@@ -823,5 +847,33 @@ mod tests {
             assert_eq!(bindings.input_mode, InputMode::Tps);
             assert_eq!(bindings.slot_key_set(), CandidateSlotKeySet::TpsDigits);
         }
+    }
+
+    #[test]
+    fn tps_direct_candidate_window_selects_shifted_letters_only_when_window_enabled() {
+        let mut document = SettingsDocument::default();
+        document.set_bool(&keys::IS_TPS_DIRECT_CANDIDATE_WINDOW_ENABLED, true);
+        // Under TL/POJ it stays inactive.
+        let tl = ComposingKeyBindings::from_document(&document, PLATFORM);
+        assert!(!tl.is_tps_direct_candidate_window_active());
+        assert_eq!(tl.slot_key_set(), CandidateSlotKeySet::BareKeys);
+
+        // Under TPS with candidateWindowEnabled ON → active, TpsShiftedLetters.
+        document.set_choice(&keys::INPUT_MODE, InputMode::Tps);
+        let tps_direct = ComposingKeyBindings::from_document(&document, PLATFORM);
+        assert!(tps_direct.is_tps_direct_candidate_window_active());
+        assert_eq!(
+            tps_direct.slot_key_set(),
+            CandidateSlotKeySet::TpsShiftedLetters
+        );
+
+        // With candidateWindowEnabled OFF → inactive, falls back to TpsDigits.
+        document.set_bool(&keys::IS_CANDIDATE_WINDOW_ENABLED, false);
+        let tps_window_off = ComposingKeyBindings::from_document(&document, PLATFORM);
+        assert!(!tps_window_off.is_tps_direct_candidate_window_active());
+        assert_eq!(
+            tps_window_off.slot_key_set(),
+            CandidateSlotKeySet::TpsDigits
+        );
     }
 }

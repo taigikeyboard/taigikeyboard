@@ -100,17 +100,14 @@ pub(super) fn merge_custom_dedupe_sort(
         if !ctx.tone_pin.admits_learned(&entry.canonical_tl, ctx.mode) {
             continue;
         }
-        out.push(RawCandidate {
-            space_tone_rank: ctx.tone_pin.space_tone_rank_user_row(&entry.canonical_tl),
-            ..learned_entry_to_candidate(
-                entry,
-                (0, raw_len),
-                ctx.freq_map,
-                ctx.now_ms,
-                ctx.context,
-                coverage_kind,
-            )
-        });
+        out.push(learned_entry_to_candidate(
+            entry,
+            (0, raw_len),
+            ctx.freq_map,
+            ctx.now_ms,
+            ctx.context,
+            coverage_kind,
+        ));
     }
     dedupe_by_roman_hanji_span(&mut out, ctx.khinsiann_in_hanji, ctx.han_lo_in_word_joiner);
     // Hàn-Lô lām: every word's romanization, the user's words included; a
@@ -219,18 +216,15 @@ fn push_custom_entries(
         if !admits(&entry.roman) || !ctx.tone_pin.admits_custom(&entry.roman, ctx.mode) {
             continue;
         }
-        out.push(RawCandidate {
-            space_tone_rank: ctx.tone_pin.space_tone_rank_user_row(&entry.roman),
-            ..custom_entry_to_candidate(
-                entry,
-                (0, raw_len),
-                ctx.freq_map,
-                ctx.now_ms,
-                ctx.context,
-                coverage_kind,
-                ctx.mode,
-            )
-        });
+        out.push(custom_entry_to_candidate(
+            entry,
+            (0, raw_len),
+            ctx.freq_map,
+            ctx.now_ms,
+            ctx.context,
+            coverage_kind,
+            ctx.mode,
+        ));
     }
 }
 
@@ -297,8 +291,6 @@ pub(super) fn record_to_candidate(
         bitmask,
         user_weight,
         context_rank,
-        // Stamped by the callers that hold the span's tone pin.
-        space_tone_rank: 0,
         coverage_kind,
         // dict.bin FST hit — `source_tier_rank` derives the rank from
         // `bitmask`; `is_custom = false` keeps the kautian/taigitv/…
@@ -352,7 +344,16 @@ pub(super) fn custom_entry_to_candidate(
     coverage_kind: u8,
     input_mode: phonetics::InputMode,
 ) -> RawCandidate {
-    let roman = entry.roman.clone();
+    let canonical_tl = custom_canonical_tl(&entry.roman, input_mode);
+    let roman = if matches!(
+        input_mode,
+        phonetics::InputMode::Tl | phonetics::InputMode::Poj
+    ) && phonetics::api::contains_tps(&entry.roman)
+    {
+        canonical_tl.clone()
+    } else {
+        entry.roman.clone()
+    };
     let hanji = entry.hanji.clone();
     // v3.5.9 B-4 — `display_text` is the platform's
     // `user_frequency.db` commit key. When `hanji` is absent the
@@ -360,10 +361,13 @@ pub(super) fn custom_entry_to_candidate(
     // native form (POJ display form on a POJ-mode entry). Folding
     // through `canonical_tl_form` keeps the freq key mode-invariant
     // so a custom entry typed in POJ and the same word coming back
-    // from `dict.bin` share one frequency bucket. `roman` itself is
-    // left raw (the walker / `custom_toneless_key` need it in the
-    // user's native form so POJ-family lattice keys match against
-    // POJ-form custom roman — see `composing::shadow::custom_toneless_key`).
+    // from `dict.bin` share one frequency bucket. For Latin entries,
+    // `roman` itself is left raw (the walker / `custom_toneless_key`
+    // need it in the user's native form so POJ-family lattice keys
+    // match against POJ-form custom roman — see
+    // `composing::shadow::custom_toneless_key`); for TPS entries under
+    // `Tl` / `Poj`, `roman` uses `canonical_tl` so downstream display
+    // and pin matching see canonical TL.
     // R2 identity sidechannel: fold the user's native-form roman (POJ
     // display form on a POJ-mode entry) to canonical TL ONCE, then reuse
     // for both the hanji-absent `display_text` fallback and the
@@ -376,7 +380,6 @@ pub(super) fn custom_entry_to_candidate(
     // (Bopomofo, no TL) → `canonical_tl` stays Bopomofo for a Bopomofo
     // stored row; the platform treats a non-TL form as "no canonical TL"
     // only for the wire-empty case.
-    let canonical_tl = custom_canonical_tl(&roman, input_mode);
     let display_text = hanji.clone().unwrap_or_else(|| canonical_tl.clone());
     // R5 pair-key (#7): same `(display_text, canonical_tl)` identity as
     // `record_to_candidate`. For a hanji-absent custom/OOV entry
@@ -410,8 +413,6 @@ pub(super) fn custom_entry_to_candidate(
         bitmask: 0,
         user_weight,
         context_rank,
-        // Stamped by the callers that hold the span's tone pin.
-        space_tone_rank: 0,
         coverage_kind,
         is_custom: true,
     }
@@ -617,7 +618,12 @@ fn dedupe_by_reading(
 /// `input_mode` — the TL half of its `(hanji, canonical TL)` identity, read
 /// in [`phonetics::api::stored_roman_mode`].
 fn custom_canonical_tl(roman: &str, input_mode: phonetics::InputMode) -> String {
-    phonetics::api::canonical_tl_form(roman, phonetics::api::stored_roman_mode(roman, input_mode))
+    let mode = phonetics::api::stored_roman_mode(roman, input_mode);
+    if mode != phonetics::InputMode::Tps && phonetics::api::contains_tps(roman) {
+        let tl = phonetics::api::custom_search_reading(roman);
+        return phonetics::api::canonical_tl_form(&tl, phonetics::InputMode::Tl);
+    }
+    phonetics::api::canonical_tl_form(roman, mode)
 }
 
 impl CustomEntry {
@@ -743,7 +749,6 @@ mod item12_custom_dedupe_tests {
             bitmask,
             user_weight: 0.0,
             context_rank: CONTEXT_RANK_NONE,
-            space_tone_rank: 0,
             coverage_kind: COVERAGE_KIND_FULL,
             is_custom: false,
         }
@@ -866,6 +871,99 @@ mod item12_custom_dedupe_tests {
             "display_text must be canonical TL `guá` for cross-mode freq-key collision"
         );
         assert_eq!(c.hanji, None);
+    }
+
+    #[test]
+    fn custom_entry_to_candidate_bopomofo_stored_folds_canonical_tl_across_all_tones() {
+        let cases: &[(&str, &str, &str)] = &[
+            // ㄘㆮˋ → TL tsháinn (tshainn2) / POJ chháiⁿ (chhainn2)
+            ("ㄘㆮˋ", "tsháinn", "chháiⁿ"),
+            // ˪ (tone 3) and ˫ (tone 7)
+            ("ㄘㆮ˪", "tshàinn", "chhàiⁿ"),
+            ("ㄘㆮ˫", "tshāinn", "chhāiⁿ"),
+            // Entering-tone codas (-p ㆴ / -t ㆵ / -k ㆻ / -h ㆷ, typed via ㄅ/ㄉ/ㄍ/ㄏ keys)
+            ("ㄘㄚㆴ", "tshap", "chhap"),
+            ("ㄘㄚㆵ", "tshat", "chhat"),
+            ("ㄘㄚㆻ", "tshak", "chhak"),
+            ("ㄘㄚㆷ", "tshah", "chhah"),
+            // Entering-tone codas + ˙ (U+02D9 / U+0307) in tone 8
+            ("ㄘㄚㆴ˙", "tsha̍p", "chha̍p"),
+            ("ㄘㄚㆴ\u{0307}", "tsha̍p", "chha̍p"),
+            ("ㄘㄚㆵ˙", "tsha̍t", "chha̍t"),
+            ("ㄘㄚㆵ\u{0307}", "tsha̍t", "chha̍t"),
+            ("ㄘㄚㆻ˙", "tsha̍k", "chha̍k"),
+            ("ㄘㄚㆻ\u{0307}", "tsha̍k", "chha̍k"),
+            ("ㄘㄚㆷ˙", "tsha̍h", "chha̍h"),
+            ("ㄘㄚㆷ\u{0307}", "tsha̍h", "chha̍h"),
+        ];
+        for &(tps_roman, expected_tl, expected_poj) in cases {
+            for mode in [phonetics::InputMode::Tl, phonetics::InputMode::Poj] {
+                let c = custom_entry_to_candidate(
+                    &CustomEntry {
+                        roman: tps_roman.to_owned(),
+                        hanji: None,
+                    },
+                    (0, 7),
+                    &FrequencyMap::new(),
+                    0,
+                    ContextRanks::empty(),
+                    COVERAGE_KIND_FULL,
+                    mode,
+                );
+                assert_eq!(
+                    c.canonical_tl, expected_tl,
+                    "canonical_tl for {tps_roman} in {mode:?}"
+                );
+                assert_eq!(
+                    c.display_text, expected_tl,
+                    "display_text for {tps_roman} in {mode:?}"
+                );
+                assert_eq!(c.roman, expected_tl, "roman for {tps_roman} in {mode:?}");
+                assert_eq!(
+                    phonetics::api::tl_display_to_poj_display(&c.roman),
+                    expected_poj,
+                    "POJ display render for {tps_roman}"
+                );
+            }
+        }
+
+        // Dedupe + user_frequency alignment with a dict.bin `tsháinn` row.
+        let mut freq_map = FrequencyMap::new();
+        freq_map.insert(
+            "彩".to_owned(),
+            "tsháinn".to_owned(),
+            ranking::FrequencyData {
+                count: 5,
+                last_used_ms: 1_000,
+                ..Default::default()
+            },
+        );
+        let mut dict = dict_cand("tsháinn", Some("彩"), 1 << 0);
+        dict.consumed_span = (0, 8);
+        let custom = custom_entry_to_candidate(
+            &CustomEntry {
+                roman: "ㄘㆮˋ".to_owned(),
+                hanji: Some("彩".to_owned()),
+            },
+            (0, 8),
+            &freq_map,
+            2_000,
+            ContextRanks::empty(),
+            COVERAGE_KIND_FULL,
+            phonetics::InputMode::Poj,
+        );
+        assert!(
+            custom.user_weight > 0.0,
+            "TPS-stored custom row must hit `(hanji, canonical_tl)` frequency bucket"
+        );
+        let mut out = vec![dict, custom];
+        dedupe_by_roman_hanji_span(&mut out, false, None);
+        assert_eq!(
+            out.len(),
+            1,
+            "TPS-stored custom row must dedupe against TL dict row"
+        );
+        assert!(out[0].is_custom);
     }
 
     #[test]

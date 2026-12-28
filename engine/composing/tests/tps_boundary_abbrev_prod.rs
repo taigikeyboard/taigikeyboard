@@ -53,11 +53,13 @@ fn tps_boundary_abbreviations_disambiguate_production_collisions() {
         }
     }
 
-    // `ㄍㄧ ㄅ` / `ㄍㄧ-ㄅ` stay phonetic: keep 舉辦 / 基本, reject 教育部.
+    // `ㄍㄧ ㄅ` / `ㄍㄧ-ㄅ` stay phonetic and reject 教育部:
+    // space pins `ㄍㄧ` to tone 1 (基本 only, dropping tone-2 舉辦);
+    // hyphen-only `-` keeps both 舉辦 and 基本.
     let gi_space_p = fetch_tps("ㄍㄧ ㄅ");
     assert!(!has_hanji(&gi_space_p, "教育部"), "{gi_space_p:?}");
     assert!(
-        has_hanji(&gi_space_p, "舉辦") && has_hanji(&gi_space_p, "基本"),
+        has_hanji(&gi_space_p, "基本") && !has_hanji(&gi_space_p, "舉辦"),
         "{gi_space_p:?}"
     );
     let gi_hyphen_p = fetch_tps("ㄍㄧ-ㄅ");
@@ -75,10 +77,13 @@ fn tps_boundary_abbreviations_disambiguate_production_collisions() {
     let in_k = fetch_tps("ㄧㄋ ㄍ");
     assert!(has_hanji(&in_k, "因果"), "{in_k:?}");
     assert!(!has_hanji(&in_k, "一年級"), "{in_k:?}");
+    let ik_p_hyphen = fetch_tps("ㄧㄍ-ㄅ");
+    assert!(has_hanji(&ik_p_hyphen, "譯本"), "{ik_p_hyphen:?}");
     let ik_p = fetch_tps("ㄧㄍ ㄅ");
-    assert!(has_hanji(&ik_p, "譯本"), "{ik_p:?}");
+    assert!(!has_hanji(&ik_p, "譯本"), "{ik_p:?}");
     for excluded in ["有機肥", "夜間部"] {
         assert!(!has_hanji(&ik_p, excluded), "{ik_p:?}");
+        assert!(!has_hanji(&ik_p_hyphen, excluded), "{ik_p_hyphen:?}");
     }
 
     // Trailing Space / Hyphen suppress 教育部.

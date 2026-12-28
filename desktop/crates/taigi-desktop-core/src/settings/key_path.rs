@@ -99,6 +99,7 @@ pub fn key_path_settings() -> Vec<KeyPathSetting> {
         KeyPathSetting::choice(keys::TONE_INPUT_SCHEME),
         KeyPathSetting::choice(keys::CANDIDATE_DISPLAY_MODE),
         KeyPathSetting::choice(keys::SYLLABLE_SEPARATOR),
+        KeyPathSetting::choice(keys::NASAL_MARKER_CASE_MODE),
     ]
     .into_iter()
     .chain(switches)
@@ -116,7 +117,9 @@ mod tests {
     /// it, never a key. Nor the mini keyboard's placement or the Telex guide,
     /// which no key reads. Nor the keyboard layout: the Windows key translation reads it
     /// before a key reaches the shared path, and macOS sets it on IMK, not in
-    /// a snapshot.
+    /// a snapshot. Nor
+    /// `tpsDirectCandidateWindowEnabled`: only Web exposes it, and Web hands the
+    /// core its whole settings document, not this snapshot.
     #[test]
     fn the_key_path_settings_are_the_ones_the_key_path_reads() {
         let mut expected: Vec<String> = keys::GENERAL_KEYS
@@ -128,6 +131,7 @@ mod tests {
                     && **name != keys::MINI_KEYBOARD_SCALE.name
                     && **name != keys::TELEX_GUIDE_SHOWN.name
                     && **name != keys::KEYBOARD_LAYOUT.name
+                    && **name != keys::IS_TPS_DIRECT_CANDIDATE_WINDOW_ENABLED.name
             })
             .chain(&keys::DICTIONARY_SOURCE_KEYS)
             .chain(&[

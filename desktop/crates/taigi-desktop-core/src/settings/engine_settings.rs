@@ -267,6 +267,55 @@ impl SettingChoice for SyllableSeparator {
     }
 }
 
+/// How the POJ nasal marker (`ⁿ` / `ᴺ`) is cased (`behavioral-invariants.md` §53):
+/// follows the preceding letter's case (`SIÂᴺ`, default), always lowercase `ⁿ`
+/// (`SIÂⁿ`), or follows the first `n`/`N` of a typed `nn` pair (`nn`/`nN` → `ⁿ`,
+/// `Nn`/`NN` → `ᴺ`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum NasalMarkerCaseMode {
+    FollowPreviousLetter,
+    AlwaysLowercase,
+    FollowFirstN,
+}
+
+impl NasalMarkerCaseMode {
+    /// The `AppConfig.nasal_marker_case_mode` wire value.
+    pub fn wire(self) -> protos::engine::NasalMarkerCaseMode {
+        match self {
+            Self::FollowPreviousLetter => protos::engine::NasalMarkerCaseMode::FollowPreviousLetter,
+            Self::AlwaysLowercase => protos::engine::NasalMarkerCaseMode::AlwaysLowercase,
+            Self::FollowFirstN => protos::engine::NasalMarkerCaseMode::FollowFirstN,
+        }
+    }
+
+    /// The picker row's i18n key.
+    pub fn label_key(self) -> crate::strings::StringKey {
+        use crate::strings::StringKey;
+        match self {
+            Self::FollowPreviousLetter => StringKey::SettingsNasalMarkerUppercaseCapital,
+            Self::AlwaysLowercase => StringKey::SettingsNasalMarkerUppercaseSmall,
+            Self::FollowFirstN => StringKey::SettingsNasalMarkerUppercaseFirstN,
+        }
+    }
+}
+
+impl SettingChoice for NasalMarkerCaseMode {
+    const ALL: &'static [Self] = &[
+        Self::FollowPreviousLetter,
+        Self::AlwaysLowercase,
+        Self::FollowFirstN,
+    ];
+    /// Legacy default: marker follows the preceding letter's case (`SIÂᴺ`).
+    const DEFAULT: Self = Self::FollowPreviousLetter;
+    fn raw(self) -> &'static str {
+        match self {
+            Self::FollowPreviousLetter => "capital",
+            Self::AlwaysLowercase => "small",
+            Self::FollowFirstN => "firstN",
+        }
+    }
+}
+
 /// Immutable snapshot of everything the engine needs to render a composition.
 ///
 /// A snapshot rather than a set of getters because a single user intent can
@@ -305,14 +354,12 @@ pub struct EngineSettings {
     /// `syllableSeparator` (`android/.../PrefHelper.kt`). macOS keeps a Swift
     /// twin: `macos/.../EngineSettings.swift` `syllableSeparator`.
     pub syllable_separator: SyllableSeparator,
-    /// Nasal mark in POJ capitals (`behavioral-invariants.md` §53) — the POJ nasal marker follows
-    /// the case of the letters before it (`SIÂᴺ`); off, always `ⁿ`. Sent
-    /// inverted as `AppConfig.force_lowercase_nasal_marker` on the base config.
-    /// CROSS-PLATFORM INVARIANT — default ON on every platform; mirrored by
-    /// `isNasalMarkerUppercaseEnabled` (`ios/.../SharedSettings.swift`) and
-    /// `isNasalMarkerUppercaseEnabled` (`android/.../PrefHelper.kt`). macOS keeps
-    /// a Swift twin: `macos/.../EngineSettings.swift` `isNasalMarkerUppercaseEnabled`.
-    pub is_nasal_marker_uppercase_enabled: bool,
+    /// Nasal mark in POJ capitals (`behavioral-invariants.md` §53) — three-state
+    /// mode sent as `AppConfig.nasal_marker_case_mode` (with legacy
+    /// `force_lowercase_nasal_marker` kept in sync). Default is
+    /// `FollowPreviousLetter` (`SIÂᴺ`) on every platform. macOS keeps a Swift
+    /// twin: `macos/.../EngineSettings.swift` `nasalMarkerCaseMode`.
+    pub nasal_marker_case_mode: NasalMarkerCaseMode,
     /// Gates the custom-dictionary lookup itself: off means the engine reads
     /// no custom rows (`AppConfig.custom_dictionary_disabled`). CROSS-PLATFORM INVARIANT —
     /// `SharedSettings.swift` `isCustomDictEnabledKey` (ON).
@@ -399,7 +446,7 @@ impl EngineSettings {
             candidate_display_mode: MODE,
             is_literal_roman_candidate_enabled: false,
             syllable_separator: SyllableSeparator::Hyphen,
-            is_nasal_marker_uppercase_enabled: true,
+            nasal_marker_case_mode: NasalMarkerCaseMode::FollowPreviousLetter,
             is_custom_dict_enabled: true,
             dictionary_sources: DictionarySourceToggles::DEFAULT,
             is_hanji_conversion_enabled: false,

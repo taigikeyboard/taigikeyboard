@@ -235,8 +235,10 @@ enum StringKey: String {
     case settingsHanLoInWordHyphen = "i18n_settings_hanLoInWordHyphen"
     case settingsHanLoInWordHyphenInfo = "i18n_settings_hanLoInWordHyphenInfo"
     case settingsNasalMarkerUppercase = "i18n_settings_nasalMarkerUppercase"
+    case settingsNasalMarkerUppercaseInfo = "i18n_settings_nasalMarkerUppercaseInfo"
     case settingsNasalMarkerUppercaseCapital = "i18n_settings_nasalMarkerUppercaseCapital"
     case settingsNasalMarkerUppercaseSmall = "i18n_settings_nasalMarkerUppercaseSmall"
+    case settingsNasalMarkerUppercaseFirstN = "i18n_settings_nasalMarkerUppercaseFirstN"
     case settingsKhinsiannInHanji = "i18n_settings_khinsiannInHanji"
     case settingsHanLoMixed = "i18n_settings_hanLoMixed"
     case settingsHanLoMixedInfo = "i18n_settings_hanLoMixedInfo"
@@ -257,6 +259,7 @@ enum StringKey: String {
         case .settingsAutoSpace: .settingsAutoSpaceInfo
         case .settingsHanLoAutoSpace: .settingsHanLoAutoSpaceInfo
         case .settingsHanLoInWordHyphen: .settingsHanLoInWordHyphenInfo
+        case .settingsNasalMarkerUppercase: .settingsNasalMarkerUppercaseInfo
         case .settingsKhinsiannInHanji: .settingsKhinsiannInHanjiInfo
         case .settingsHanLoMixed: .settingsHanLoMixedInfo
         default: nil

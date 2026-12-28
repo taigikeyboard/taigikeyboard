@@ -316,6 +316,16 @@
       "scope": { "platforms": ["web", "macos"], "surfaces": ["host"] },
       "values": { "hanji": "ㄧ循環", "tailo": "ㄧ sûn-khuân", "poj": "ㄧ sûn-khoân", "en": "ㄧ Cycle", "ja": "ㄧの循環" }
     },
+    "tpsDirectCandidateWindow": {
+      "comment": "Toggle label on the web sidebar: show the candidate window immediately while typing TPS glyphs, selecting with Shift + ASZXCQWFV (or Numpad 1–9). Off by default.",
+      "scope": { "platforms": ["web"], "surfaces": ["host"] },
+      "values": { "hanji": "方音符號直接顯示選字窗", "tailo": "Hong-im-hû-hō ti̍t-tsiap hián-sī suán-jī-thang", "poj": "Hong-im-hû-hō ti̍t-chiap hián-sī soán-jī-thang", "en": "Show Candidates While Typing (TPS)", "ja": "方音符号の入力中に候補を直接表示" }
+    },
+    "tpsDirectCandidateWindowInfo": {
+      "comment": "Secondary caption for the TPS direct candidate window toggle on the web sidebar.",
+      "scope": { "platforms": ["web"], "surfaces": ["host"] },
+      "values": { "hanji": "拍方音符號的時直接開選字窗，用 Shift + ASZXCQWFV（抑是數字鍵盤 1–9）揀字。", "tailo": "Phah hong-im-hû-hō ê sî ti̍t-tsiap khui suán-jī-thang, iōng Shift + ASZXCQWFV (iah-sī sòo-jī kiān-puânn 1–9) kíng-jī.", "poj": "Phah hong-im-hû-hō ê sî ti̍t-chiap khui soán-jī-thang, iōng Shift + ASZXCQWFV (iah-sī sò͘-jī kiān-pôaⁿ 1–9) kéng-jī.", "en": "Shows the candidate window immediately while typing TPS; select with Shift + ASZXCQWFV (or Numpad 1–9).", "ja": "方音符号の入力中に候補ウィンドウを直接表示し、Shift + ASZXCQWFV（またはテンキー 1–9）で選択します。" }
+    },
     "autoSpace": {
       "comment": "Toggle label: auto-insert a space after committing a word.",
       "scope": { "platforms": ["android", "ios", "macos", "windows", "linux", "web"], "surfaces": ["host", "extension"] },
@@ -429,17 +439,57 @@
     "nasalMarkerUppercase": {
       "comment": "Picker label: how the POJ nasal marker is written in capitals — the stored switch, true = ᴺ (nasalMarkerUppercaseCapital, the default), false = ⁿ (nasalMarkerUppercaseSmall). All five platforms (host settings) plus the mobile keyboard settings overlay.",
       "scope": { "platforms": ["android", "ios", "macos", "windows", "linux", "web"], "surfaces": ["host", "extension"] },
-      "values": { "hanji": "白話字大本字的鼻音符號輸出", "tailo": "Pe̍h-uē-jī tuā-pún-jī ê phīnn-im hû-hō su-tshut", "poj": "Pe̍h-ōe-jī tōa-pún-jī ê phīⁿ-im hû-hō su-chhut", "en": "Nasal mark in POJ capitals", "ja": "白話字の大文字での鼻音記号" }
+      "values": {
+        "hanji": "白話字鼻音符號",
+        "tailo": "Pe̍h-uē-jī phīnn-im hû-hō",
+        "poj": "Pe̍h-ōe-jī phīⁿ-im hû-hō",
+        "en": "POJ nasal mark",
+        "ja": "白話字の鼻音記号"
+      }
+    },
+    "nasalMarkerUppercaseInfo": {
+      "comment": "Secondary caption for the POJ nasal vowel mark picker, showing example inputs SIANn5 and TIUnn.",
+      "scope": { "platforms": ["macos", "windows", "linux", "web"], "surfaces": ["host"] },
+      "values": {
+        "hanji": "若拍：SIANn5、TIUnn",
+        "tailo": "Nā phah: SIANn5, TIUnn",
+        "poj": "Nā phah: SIANn5, TIUnn",
+        "en": "e.g. typing SIANn5, TIUnn",
+        "ja": "例：SIANn5、TIUnn を入力"
+      }
     },
     "nasalMarkerUppercaseCapital": {
-      "comment": "Picker value (default): in capitals the nasal marker follows the letters before it, ᴺ (SIÂᴺ).",
+      "comment": "Picker value (default): in capitals the nasal marker follows the preceding vowel (SIÂᴺ, TIUᴺ).",
       "scope": { "platforms": ["android", "ios", "macos", "windows", "linux", "web"], "surfaces": ["host", "extension"] },
-      "values": { "hanji": "ᴺ（SIÂᴺ）", "tailo": "ᴺ (SIÂᴺ)", "poj": "ᴺ (SIÂᴺ)", "en": "ᴺ (SIÂᴺ)", "ja": "ᴺ（SIÂᴺ）" }
+      "values": {
+        "hanji": "SIÂᴺ、TIUᴺ",
+        "tailo": "SIÂᴺ, TIUᴺ",
+        "poj": "SIÂᴺ, TIUᴺ",
+        "en": "SIÂᴺ, TIUᴺ",
+        "ja": "SIÂᴺ、TIUᴺ"
+      }
     },
     "nasalMarkerUppercaseSmall": {
-      "comment": "Picker value: the nasal marker is always the small ⁿ, even in capitals (SIÂⁿ).",
+      "comment": "Picker value: the nasal marker is always the small ⁿ, even in capitals (SIÂⁿ, TIUⁿ).",
       "scope": { "platforms": ["android", "ios", "macos", "windows", "linux", "web"], "surfaces": ["host", "extension"] },
-      "values": { "hanji": "ⁿ（SIÂⁿ）", "tailo": "ⁿ (SIÂⁿ)", "poj": "ⁿ (SIÂⁿ)", "en": "ⁿ (SIÂⁿ)", "ja": "ⁿ（SIÂⁿ）" }
+      "values": {
+        "hanji": "SIÂⁿ、TIUⁿ",
+        "tailo": "SIÂⁿ, TIUⁿ",
+        "poj": "SIÂⁿ, TIUⁿ",
+        "en": "SIÂⁿ, TIUⁿ",
+        "ja": "SIÂⁿ、TIUⁿ"
+      }
+    },
+    "nasalMarkerUppercaseFirstN": {
+      "comment": "Picker value: the nasal marker follows the first n of a typed nn pair (SIÂᴺ, TIUⁿ).",
+      "scope": { "platforms": ["macos", "windows", "linux", "web"], "surfaces": ["host"] },
+      "values": {
+        "hanji": "SIÂᴺ、TIUⁿ",
+        "tailo": "SIÂᴺ, TIUⁿ",
+        "poj": "SIÂᴺ, TIUⁿ",
+        "en": "SIÂᴺ, TIUⁿ",
+        "ja": "SIÂᴺ、TIUⁿ"
+      }
     },
     "khinsiannInHanji": {
       "comment": "Toggle label: opt-in neutral-tone (khinsiann) markers (-- / -) in Hanji output across all platforms.",

@@ -5,6 +5,7 @@
 import { expect, test } from "@playwright/test";
 import {
   candidates,
+  expectState,
   expectText,
   open,
   preedit,
@@ -199,4 +200,104 @@ test("a text the textarea stored reads as plain text, markers and all", async ({
   expect(await page.evaluate(() => localStorage.getItem("taigi.text"))).toBe(
     "1. 一\n*二* # 三\n\n- 四",
   );
+});
+
+test("Delete Learning Records clears learned picks but keeps text and custom words", async ({
+  page,
+}) => {
+  const RAW = "kausiu";
+  const DEFAULT_TOP = "教授";
+  const PICKED = "狗岫";
+  const CUSTOM_RAW = "tsitesu";
+  const CUSTOM_ROMAN = "tsit-e-su";
+  const CUSTOM_HANJI = "自訂詞";
+
+  /** @param {import("@playwright/test").Page} target */
+  const topCell = (target) =>
+    candidates(target)
+      .filter({ has: target.locator(".index", { hasText: /^.+$/ }) })
+      .first()
+      .locator(".text");
+
+  /**
+   * @param {import("@playwright/test").Locator} targetEditor
+   * @param {string} raw
+   * @param {string} hanji
+   */
+  const expectTop = async (targetEditor, raw, hanji) => {
+    await expect(async () => {
+      await targetEditor.pressSequentially(raw);
+      try {
+        await expect(topCell(page)).toHaveText(hanji, { timeout: 500 });
+      } finally {
+        await targetEditor.press("Escape");
+      }
+    }).toPass();
+  };
+
+  /** @returns {Promise<string>} */
+  const snapshotDigest = () =>
+    page.evaluate(async () => {
+      const { readSnapshot } = await import("./learning.js");
+      const files = (await readSnapshot()) ?? {};
+      return JSON.stringify(
+        Object.keys(files)
+          .sort()
+          .map((name) => [name, Array.from(files[name])]),
+      );
+    });
+
+  // Seed a custom word through the dev page (shares IndexedDB on the same origin).
+  await page.goto("/dev.html");
+  await expectState(page, "ready");
+  await page.locator("#sidebar-toggle").click();
+  await expect(page.locator("#custom-roman")).toBeEnabled();
+  await page.locator("#custom-roman").fill(CUSTOM_ROMAN);
+  await page.locator("#custom-hanji").fill(CUSTOM_HANJI);
+  await page.locator("#custom-save").click();
+  await expect(page.locator("#custom-list")).toContainText(CUSTOM_HANJI);
+  await expect
+    .poll(() =>
+      page.evaluate(async () => {
+        const { readSnapshot } = await import("./learning.js");
+        return Object.keys((await readSnapshot()) ?? {}).length;
+      }),
+    )
+    .toBe(4);
+
+  const editor = await open(page);
+  await expectTop(editor, RAW, DEFAULT_TOP);
+  await expectTop(editor, CUSTOM_RAW, CUSTOM_HANJI);
+
+  // Pick a lower-ranked candidate three times so learning ranks it first.
+  for (let round = 0; round < 3; round += 1) {
+    await editor.pressSequentially(RAW);
+    await candidates(page).filter({ hasText: PICKED }).first().click();
+    await editor.press("Enter");
+  }
+  await expectText(editor, PICKED.repeat(3));
+  await expectTop(editor, RAW, PICKED);
+
+  const beforeClear = await snapshotDigest();
+  const clearButton = page.locator("#clear-learning");
+  // trace: web.clearLearningRecords / web.learningRecordsCleared en (browser locale).
+  await expect(clearButton).toHaveText("Delete Learning Records");
+  await clearButton.click();
+  await expect(page.locator("#mode-flash")).toBeVisible();
+  await expect(page.locator("#mode-flash")).toHaveText(
+    "Learning records deleted",
+  );
+  await expect.poll(snapshotDigest).not.toBe(beforeClear);
+
+  // Learning is gone, while editor text and custom words remain.
+  await expectText(editor, PICKED.repeat(3));
+  await expectTop(editor, RAW, DEFAULT_TOP);
+  await expectTop(editor, CUSTOM_RAW, CUSTOM_HANJI);
+
+  // The cleared learning state is persisted in IndexedDB across reloads.
+  await page.reload();
+  await expectState(page, "ready");
+  await expectText(editor, PICKED.repeat(3));
+  await expectTop(editor, RAW, DEFAULT_TOP);
+  await expectTop(editor, CUSTOM_RAW, CUSTOM_HANJI);
 });

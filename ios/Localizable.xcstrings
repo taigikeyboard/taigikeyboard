@@ -4526,49 +4526,49 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nasal mark in POJ capitals"
+            "value": "POJ nasal mark"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "白話字の大文字での鼻音記号"
+            "value": "白話字の鼻音記号"
           }
         }
       }
     },
     "i18n_settings_nasalMarkerUppercaseCapital": {
-      "comment": "Picker value (default): in capitals the nasal marker follows the letters before it, ᴺ (SIÂᴺ).",
+      "comment": "Picker value (default): in capitals the nasal marker follows the preceding vowel (SIÂᴺ, TIUᴺ).",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "ᴺ (SIÂᴺ)"
+            "value": "SIÂᴺ, TIUᴺ"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "ᴺ（SIÂᴺ）"
+            "value": "SIÂᴺ、TIUᴺ"
           }
         }
       }
     },
     "i18n_settings_nasalMarkerUppercaseSmall": {
-      "comment": "Picker value: the nasal marker is always the small ⁿ, even in capitals (SIÂⁿ).",
+      "comment": "Picker value: the nasal marker is always the small ⁿ, even in capitals (SIÂⁿ, TIUⁿ).",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "ⁿ (SIÂⁿ)"
+            "value": "SIÂⁿ, TIUⁿ"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "ⁿ（SIÂⁿ）"
+            "value": "SIÂⁿ、TIUⁿ"
           }
         }
       }

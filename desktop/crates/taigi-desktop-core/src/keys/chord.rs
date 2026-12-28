@@ -69,7 +69,7 @@ pub(crate) const KEYPAD_DIGIT_KEY_CODES: [u16; 9] =
 /// or `VK_OEM_NEC_EQUAL` (0x92), the code the macOS translation gives the
 /// keypad `=`. A keypad key types the same character as its main-block twin
 /// but is never a TPS layout key (`tps_layout.rs`).
-pub(crate) fn is_keypad_key_code(code: u16) -> bool {
+pub fn is_keypad_key_code(code: u16) -> bool {
     (0x60..=0x6F).contains(&code) || code == 0x92
 }
 

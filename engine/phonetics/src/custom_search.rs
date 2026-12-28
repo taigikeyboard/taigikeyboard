@@ -756,6 +756,14 @@ mod tests {
         assert_eq!(custom_display_roman("ㄊㄞˊ", InputMode::Tl, true), "thâi");
         assert_eq!(custom_display_roman("ㄊㄞˊ", InputMode::Poj, true), "thâi");
         assert_eq!(custom_display_roman("ㄊㄞˊ", InputMode::Tps, true), "ㄊㄞˊ");
+        assert_eq!(
+            custom_display_roman("˙ㄐㄧㄚˋ", InputMode::Tl, true),
+            "--tsiá"
+        );
+        assert_eq!(
+            custom_display_roman("ㆭˊ ˙ㄘㄨ˪", InputMode::Tl, true),
+            "n̂g--tshù"
+        );
     }
 
     // A stop syllable in a non-stop tone (`páh`, tone 2) has no TPS tone
@@ -849,5 +857,25 @@ mod tests {
         ] {
             assert_eq!(custom_display_roman(saved, InputMode::Tl, true), tl);
         }
+    }
+
+    #[test]
+    fn tps_stored_tshainn2_derives_tl_and_poj_notone_and_matches_queries() {
+        assert_eq!(custom_search_reading("ㄘㆮˋ"), "tshainn2");
+
+        let stored = derive_custom_search_keys("ㄘㆮˋ");
+        assert!(has(&stored, "tl", FORM_NOTONE, "tshainn"));
+        assert!(has(&stored, "poj", FORM_NOTONE, "chhainn"));
+
+        let q_tl = derive_custom_query_key("tsháinn", "tl").unwrap();
+        assert!(
+            query_hits_stored(&stored, &q_tl),
+            "TL query `tsháinn` must find TPS-stored `ㄘㆮˋ`"
+        );
+        let q_poj = derive_custom_query_key("chháiⁿ", "poj").unwrap();
+        assert!(
+            query_hits_stored(&stored, &q_poj),
+            "POJ query `chháiⁿ` must find TPS-stored `ㄘㆮˋ`"
+        );
     }
 }

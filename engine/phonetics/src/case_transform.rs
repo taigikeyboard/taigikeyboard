@@ -25,6 +25,31 @@ pub enum LetterCase {
 pub(crate) const NASAL_LOWER: char = '\u{207F}'; // ⁿ
 pub(crate) const NASAL_UPPER: char = '\u{1D3A}'; // ᴺ
 
+/// Three-state POJ nasal-marker casing mode (`behavioral-invariants.md` §53).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum NasalMarkerCaseMode {
+    /// Follow the preceding letter's case (`SIÂᴺ`, `Siâⁿ`).
+    FollowPreviousLetter,
+    /// Always emit lowercase `ⁿ` (`SIÂⁿ`).
+    AlwaysLowercase,
+    /// Follow the first `n`/`N` of a typed `nn` pair (`nn`/`nN` → `ⁿ`, `Nn`/`NN` → `ᴺ`).
+    FollowFirstN,
+}
+
+/// Resolve the effective [`NasalMarkerCaseMode`] from an `AppConfig` snapshot.
+pub fn nasal_marker_case_mode(config: &protos::engine::AppConfig) -> NasalMarkerCaseMode {
+    match config.effective_nasal_marker_case_mode() {
+        protos::engine::NasalMarkerCaseMode::AlwaysLowercase => {
+            NasalMarkerCaseMode::AlwaysLowercase
+        }
+        protos::engine::NasalMarkerCaseMode::FollowFirstN => NasalMarkerCaseMode::FollowFirstN,
+        protos::engine::NasalMarkerCaseMode::Unspecified
+        | protos::engine::NasalMarkerCaseMode::FollowPreviousLetter => {
+            NasalMarkerCaseMode::FollowPreviousLetter
+        }
+    }
+}
+
 /// Uppercase the first char of `input` and keep the rest as typed
 /// (`tsh` → `Tsh`, `a̍` → `A̍`); a lone `ⁿ` becomes `ᴺ`.
 pub fn uppercase_tone_char(input: &str) -> String {
@@ -125,24 +150,130 @@ pub fn adjust_nasal_marker_case(text: &str) -> String {
     result
 }
 
-/// ⁿ becomes ᴺ in capitals (`behavioral-invariants.md` §53): the marker follows the preceding
-/// letter's case ([`adjust_nasal_marker_case`]), or with `force_lowercase`
-/// (`AppConfig.force_lowercase_nasal_marker`, the switch OFF) it is always
-/// `ⁿ` ([`lowercase_nasal_markers`]). Borrowed when nothing would change.
-pub fn apply_nasal_marker_case(text: &str, force_lowercase: bool) -> Cow<'_, str> {
-    let rewrites = if force_lowercase {
-        text.contains(NASAL_UPPER)
-    } else {
-        text.contains(NASAL_LOWER) || text.contains(NASAL_UPPER)
-    };
-    if !rewrites {
-        return Cow::Borrowed(text);
+/// ⁿ becomes ᴺ in capitals (`behavioral-invariants.md` §53):
+/// - `FollowPreviousLetter`: the marker follows the preceding letter's case
+///   ([`adjust_nasal_marker_case`]).
+/// - `AlwaysLowercase`: every `ᴺ` U+1D3A is rewritten as `ⁿ` U+207F
+///   ([`lowercase_nasal_markers`]).
+/// - `FollowFirstN`: markers already carry the first-`n` case from double-tap
+///   preprocessing (or literal input), so the text is borrowed unchanged.
+///
+/// Borrowed when nothing would change.
+pub fn apply_nasal_marker_case(text: &str, mode: NasalMarkerCaseMode) -> Cow<'_, str> {
+    apply_nasal_marker_case_with_raw(text, None, mode)
+}
+
+/// Candidate-side counterpart of [`apply_nasal_marker_case`]: under
+/// `FollowFirstN`, aligns each nasal marker in `text` with the corresponding
+/// typed `nn`/`nN`/`Nn`/`NN` pair (or literal `ⁿ`/`ᴺ`) in `raw_input` so
+/// dictionary candidates mirror the user's first-`n` case (`nn`/`nN` → `ⁿ`,
+/// `Nn`/`NN` → `ᴺ`). Any extra marker with no typed counterpart stays as-is.
+pub fn apply_nasal_marker_case_with_raw<'a>(
+    text: &'a str,
+    raw_input: Option<&str>,
+    mode: NasalMarkerCaseMode,
+) -> Cow<'a, str> {
+    match mode {
+        NasalMarkerCaseMode::AlwaysLowercase => {
+            if !text.contains(NASAL_UPPER) {
+                Cow::Borrowed(text)
+            } else {
+                Cow::Owned(lowercase_nasal_markers(text))
+            }
+        }
+        NasalMarkerCaseMode::FollowPreviousLetter => {
+            if !text.contains(NASAL_LOWER) && !text.contains(NASAL_UPPER) {
+                Cow::Borrowed(text)
+            } else {
+                Cow::Owned(adjust_nasal_marker_case(text))
+            }
+        }
+        NasalMarkerCaseMode::FollowFirstN => {
+            let Some(raw) = raw_input else {
+                return Cow::Borrowed(text);
+            };
+            if !text.contains(NASAL_LOWER) && !text.contains(NASAL_UPPER) {
+                return Cow::Borrowed(text);
+            }
+            let raw_cases = typed_nasal_marker_cases(raw);
+            if raw_cases.is_empty() {
+                return Cow::Borrowed(text);
+            }
+            let mut result = String::with_capacity(text.len());
+            let mut idx = 0;
+            let mut changed = false;
+            let mut is_after_n = false;
+            for ch in text.chars() {
+                if ch == NASAL_LOWER || ch == NASAL_UPPER {
+                    is_after_n = false;
+                    if let Some(&is_upper) = raw_cases.get(idx) {
+                        let target = if is_upper { NASAL_UPPER } else { NASAL_LOWER };
+                        if target != ch {
+                            changed = true;
+                        }
+                        result.push(target);
+                        idx += 1;
+                    } else {
+                        result.push(ch);
+                    }
+                } else {
+                    // `an-ne`: this `n`-`n` is the typed pair, not a marker.
+                    let is_n = matches!(ch, 'n' | 'N');
+                    if is_n && is_after_n {
+                        idx += 1;
+                        is_after_n = false;
+                    } else if ch.is_alphabetic() {
+                        is_after_n = is_n;
+                    }
+                    result.push(ch);
+                }
+            }
+            if changed {
+                Cow::Owned(result)
+            } else {
+                Cow::Borrowed(text)
+            }
+        }
     }
-    Cow::Owned(if force_lowercase {
-        lowercase_nasal_markers(text)
-    } else {
-        adjust_nasal_marker_case(text)
-    })
+}
+
+/// Extract the intended case (`true` = `ᴺ`, `false` = `ⁿ`) for each nasal
+/// marker typed in `raw`: a vowel followed by `[nN][nN]` takes the first `n`'s
+/// case (`nn`/`nN` → `false`, `Nn`/`NN` → `true`), matching
+/// `tone_render::convert_nasal_double_n`; literal `ᴺ`/`ⁿ` keep their own case.
+///
+/// Raw input alone cannot tell a marker from an `nn` across a syllable break
+/// (`anne` = `an-ne`), so that pair is listed too, separator typed or not, and
+/// the caller steps over it where the rendered text reads `n`-`n`.
+fn typed_nasal_marker_cases(raw: &str) -> Vec<bool> {
+    const NASAL_VOWELS: &str = "aeiouAEIOU";
+    let chars: Vec<char> = raw.chars().collect();
+    let mut cases = Vec::new();
+    let mut i = 0;
+    while i < chars.len() {
+        if chars[i] == NASAL_UPPER {
+            cases.push(true);
+            i += 1;
+        } else if chars[i] == NASAL_LOWER {
+            cases.push(false);
+            i += 1;
+        } else if matches!(chars[i], 'n' | 'N') && i > 0 && NASAL_VOWELS.contains(chars[i - 1]) {
+            let separators = chars[i + 1..]
+                .iter()
+                .take_while(|c| !c.is_alphabetic())
+                .count();
+            let next = i + 1 + separators;
+            if matches!(chars.get(next), Some('n' | 'N')) {
+                cases.push(chars[i] == 'N');
+                i = next + 1;
+            } else {
+                i += 1;
+            }
+        } else {
+            i += 1;
+        }
+    }
+    cases
 }
 
 /// Every `ᴺ` U+1D3A written as `ⁿ` U+207F; the letters keep their case.
@@ -228,24 +359,58 @@ mod tests {
     #[test]
     fn apply_nasal_marker_case_follows_the_switch_and_borrows_when_unchanged() {
         assert_eq!(
-            apply_nasal_marker_case("SI\u{c2}\u{1d3a}", true),
+            apply_nasal_marker_case("SI\u{c2}\u{1d3a}", NasalMarkerCaseMode::AlwaysLowercase),
             "SI\u{c2}\u{207f}"
         );
         assert_eq!(
-            apply_nasal_marker_case("SI\u{c2}\u{1d3a}-Si\u{e2}\u{207f}", true),
+            apply_nasal_marker_case(
+                "SI\u{c2}\u{1d3a}-Si\u{e2}\u{207f}",
+                NasalMarkerCaseMode::AlwaysLowercase
+            ),
             "SI\u{c2}\u{207f}-Si\u{e2}\u{207f}"
         );
         assert_eq!(
-            apply_nasal_marker_case("SI\u{c2}\u{207f}", false),
+            apply_nasal_marker_case(
+                "SI\u{c2}\u{207f}",
+                NasalMarkerCaseMode::FollowPreviousLetter
+            ),
             "SI\u{c2}\u{1d3a}"
         );
+        // FollowFirstN without raw borrows unchanged (preserves preprocessing).
+        assert!(matches!(
+            apply_nasal_marker_case(
+                "SI\u{c2}\u{207f}-si\u{e2}\u{1d3a}",
+                NasalMarkerCaseMode::FollowFirstN
+            ),
+            Cow::Borrowed("SI\u{c2}\u{207f}-si\u{e2}\u{1d3a}")
+        ));
+        // FollowFirstN with raw aligns each marker to its first n.
+        for (raw, expected) in [
+            ("SIAnn", "SI\u{c2}\u{207f}"),
+            ("SIAnN", "SI\u{c2}\u{207f}"),
+            ("SIANn", "SI\u{c2}\u{1d3a}"),
+            ("SIANN", "SI\u{c2}\u{1d3a}"),
+        ] {
+            assert_eq!(
+                apply_nasal_marker_case_with_raw(
+                    "SI\u{c2}\u{207f}",
+                    Some(raw),
+                    NasalMarkerCaseMode::FollowFirstN
+                ),
+                expected,
+                "raw={raw}"
+            );
+        }
         // Nothing to rewrite: no allocation either way.
         assert!(matches!(
-            apply_nasal_marker_case("T\u{c2}I-G\u{cd}", false),
+            apply_nasal_marker_case(
+                "T\u{c2}I-G\u{cd}",
+                NasalMarkerCaseMode::FollowPreviousLetter
+            ),
             Cow::Borrowed(_)
         ));
         assert!(matches!(
-            apply_nasal_marker_case("si\u{e2}\u{207f}", true),
+            apply_nasal_marker_case("si\u{e2}\u{207f}", NasalMarkerCaseMode::AlwaysLowercase),
             Cow::Borrowed(_)
         ));
     }

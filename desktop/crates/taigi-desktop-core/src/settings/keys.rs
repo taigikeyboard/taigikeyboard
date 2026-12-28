@@ -22,8 +22,8 @@ use super::choices::{
 };
 use super::document::{SettingsDocument, SettingsKey};
 use super::engine_settings::{
-    CandidateDisplayMode, DictionarySourceToggles, EngineSettings, InputMode, Romanization,
-    SyllableSeparator,
+    CandidateDisplayMode, DictionarySourceToggles, EngineSettings, InputMode, NasalMarkerCaseMode,
+    Romanization, SyllableSeparator,
 };
 use crate::engine::user_data::{LearningRecordKind, LearningRecordOrder};
 use crate::strings::DisplayLanguage;
@@ -80,9 +80,16 @@ pub const SYLLABLE_SEPARATOR: SettingsKey<SyllableSeparator> =
 /// `SettingsDocument::from_json` carries a stored `true` over as `none`, then
 /// drops the key. macOS twin: `RetiredSettingsCleanup.swift`.
 pub(crate) const RETIRED_HYPHENLESS_ROMAN_ENABLED: &str = "hyphenlessRomanEnabled";
-pub const IS_NASAL_MARKER_UPPERCASE_ENABLED: SettingsKey<bool> = SettingsKey::new(
-    "nasalMarkerUppercaseEnabled",
-    ENGINE_DEFAULTS.is_nasal_marker_uppercase_enabled,
+/// Legacy two-state POJ nasal-marker switch. Kept for backward compatibility
+/// with Windows/Linux UIs and upgrading pre-three-state documents; read by
+/// `SettingsDocument::engine_settings` when `NASAL_MARKER_CASE_MODE` is absent.
+pub const IS_NASAL_MARKER_UPPERCASE_ENABLED: SettingsKey<bool> =
+    SettingsKey::new("nasalMarkerUppercaseEnabled", true);
+/// Three-state POJ nasal-marker casing mode (`behavioral-invariants.md` §53).
+/// macOS keeps a Swift twin: `SettingsStore.swift` `nasalMarkerCaseMode`.
+pub const NASAL_MARKER_CASE_MODE: SettingsKey<NasalMarkerCaseMode> = SettingsKey::new(
+    "nasalMarkerCaseMode",
+    ENGINE_DEFAULTS.nasal_marker_case_mode,
 );
 pub const IS_KHINSIANN_IN_HANJI_ENABLED: SettingsKey<bool> = SettingsKey::new(
     "khinsiannInHanjiEnabled",
@@ -169,7 +176,6 @@ pub const IS_TPS_MANUAL_CONVERSION_ENABLED: SettingsKey<bool> =
     SettingsKey::new("tpsManualConversionEnabled", true);
 // Pinned at compile time so a silent flip to OFF is loud.
 const _: () = assert!(IS_TPS_MANUAL_CONVERSION_ENABLED.default);
-
 /// Whether manual TPS conversion cycles `ㄧ` through `ㆳ` (`ㄧ → ㆪ → ㆳ → ㄧ`)
 /// instead of `ㄧ ↔ ㆪ`. Child of `IS_TPS_MANUAL_CONVERSION_ENABLED`; defaults
 /// OFF (`false`).
@@ -177,6 +183,14 @@ pub const IS_TPS_MANUAL_CONVERSION_INN_VARIANT_ENABLED: SettingsKey<bool> =
     SettingsKey::new("tpsManualConversionInnVariantEnabled", false);
 // Pinned at compile time so a silent flip to ON is loud.
 const _: () = assert!(!IS_TPS_MANUAL_CONVERSION_INN_VARIANT_ENABLED.default);
+/// TPS direct candidate window mode: shows the candidate window immediately
+/// while typing TPS glyphs, picks candidates with Shift+ASZXCQWFV (and Numpad
+/// 1–9), and moves the caret with the platform caret chord (Option/Ctrl+Arrows).
+/// Defaults OFF (`false`); requires `IS_CANDIDATE_WINDOW_ENABLED` to be ON.
+pub const IS_TPS_DIRECT_CANDIDATE_WINDOW_ENABLED: SettingsKey<bool> =
+    SettingsKey::new("tpsDirectCandidateWindowEnabled", false);
+// Pinned at compile time so a silent flip to ON is loud.
+const _: () = assert!(!IS_TPS_DIRECT_CANDIDATE_WINDOW_ENABLED.default);
 // RETIRED 2026-09-30: `frequencyRecordingEnabled`. No platform has a UI for it
 // and the engine counts every pick now. A hand-edited `false` in an existing
 // `settings.json` is inert; spelling reserved.
@@ -568,7 +582,7 @@ pub(crate) const CLEARED_COMPOSING_CHORD: &str = "";
 /// Swift twin: `SettingsStore.swift` `resetGeneralSettings`. The input mode
 /// takes the romanization TPS returns to and the mini keyboard with it; the
 /// Telex guide's wish resets beside them.
-pub(crate) const GENERAL_KEYS: [&str; 41] = [
+pub(crate) const GENERAL_KEYS: [&str; 43] = [
     INPUT_MODE.name,
     KEYBOARD_LAYOUT.name,
     LAST_ROMANIZATION_MODE.name,
@@ -600,6 +614,7 @@ pub(crate) const GENERAL_KEYS: [&str; 41] = [
     IS_TPS_AC_TONE_EIGHT_DOT_ENABLED.name,
     IS_TPS_MANUAL_CONVERSION_ENABLED.name,
     IS_TPS_MANUAL_CONVERSION_INN_VARIANT_ENABLED.name,
+    IS_TPS_DIRECT_CANDIDATE_WINDOW_ENABLED.name,
     IS_HANJI_FIRST.name,
     OUTPUT_BOTH_SCRIPTS.name,
     IS_AUTO_SPACE_ENABLED.name,
@@ -609,6 +624,7 @@ pub(crate) const GENERAL_KEYS: [&str; 41] = [
     IS_LITERAL_ROMAN_CANDIDATE_ENABLED.name,
     SYLLABLE_SEPARATOR.name,
     IS_NASAL_MARKER_UPPERCASE_ENABLED.name,
+    NASAL_MARKER_CASE_MODE.name,
     IS_KHINSIANN_IN_HANJI_ENABLED.name,
 ];
 

@@ -880,3 +880,143 @@ fn non_latin_tail_and_bracket_only_roman_pick_follow_commit_rules() {
         protos::engine::AutoSpaceArmKind::AutoSpaceArmBracketSpace
     );
 }
+
+#[test]
+fn han_lo_confirm_then_insert_spaces_hanji_and_digit_boundaries() {
+    use protos::engine::{AutoSpaceArmKind, HostContextAvailability, HostCursorContext};
+
+    let off = AppConfig {
+        is_hanji_first: true,
+        ..config_tl()
+    };
+    let on_off = AppConfig {
+        auto_space_enabled: true,
+        han_lo_auto_space_enabled: false,
+        is_hanji_first: true,
+        ..config_tl()
+    };
+    let on_on = AppConfig {
+        auto_space_enabled: true,
+        han_lo_auto_space_enabled: true,
+        is_hanji_first: true,
+        ..config_tl()
+    };
+    let tps = AppConfig {
+        input_mode: "tps".into(),
+        auto_space_enabled: true,
+        han_lo_auto_space_enabled: true,
+        is_hanji_first: true,
+        ..config_tl()
+    };
+    let gua_pick = CommitContinuous {
+        consumed_bytes: 3,
+        syllable_count: 1,
+        canonical_text: "我".into(),
+        association_tl: "guá".into(),
+        hanji: Some("我".into()),
+        script: CommitScript::Lead as i32,
+        roman: "guá".into(),
+    };
+    let digit_pick = CommitContinuous {
+        consumed_bytes: 9,
+        syllable_count: 3,
+        canonical_text: "110".into(),
+        association_tl: "it-it-khòng".into(),
+        hanji: Some("110".into()),
+        script: CommitScript::Lead as i32,
+        roman: "it-it-khòng".into(),
+    };
+    let tai_roman_pick = CommitContinuous {
+        consumed_bytes: 3,
+        syllable_count: 1,
+        canonical_text: "tâi".into(),
+        association_tl: "tâi".into(),
+        hanji: Some("台".into()),
+        script: CommitScript::Other as i32,
+        roman: "tâi".into(),
+    };
+
+    // Finalized Hanji pick + "0": spaces under (ON, ON, *) only.
+    for (cfg, expected) in [
+        (&on_on, "我 0"),
+        (&on_off, "我0"),
+        (&off, "我0"),
+        (&tps, "我0"),
+    ] {
+        let mut engine = Engine::new();
+        start(&mut engine, "gua", cfg);
+        let applied = insert(&mut engine, Some(gua_pick.clone()), "0", cfg);
+        assert_one_write(&applied.response, expected);
+        let commit = applied.response.commit.unwrap();
+        assert!(!commit.leaves_trailing_auto_space);
+        assert_eq!(commit.next_arm(), AutoSpaceArmKind::AutoSpaceArmNone);
+    }
+
+    // Excluded characters after Hanji stay attached under (ON, ON, *).
+    for (text, expected) in [("５", "我５"), (",", "我,"), ("(", "我("), (" ", "我 ")] {
+        let mut engine = Engine::new();
+        start(&mut engine, "gua", &on_on);
+        let applied = insert(&mut engine, Some(gua_pick.clone()), text, &on_on);
+        assert_one_write(&applied.response, expected);
+        assert!(!applied.response.commit.unwrap().leaves_trailing_auto_space);
+    }
+
+    // Finalized digit pick + "0", "箍", and "é" under (ON, ON, *).
+    for (text, expected, expected_arm) in [
+        ("0", "1100", AutoSpaceArmKind::AutoSpaceArmNone),
+        ("箍", "110 箍", AutoSpaceArmKind::AutoSpaceArmBareHanji),
+        ("é", "110é", AutoSpaceArmKind::AutoSpaceArmNone),
+    ] {
+        let mut engine = Engine::new();
+        start(&mut engine, "ititkhong", &on_on);
+        let applied = insert(&mut engine, Some(digit_pick.clone()), text, &on_on);
+        assert_one_write(&applied.response, expected);
+        assert_eq!(
+            applied.response.commit.unwrap().next_arm(),
+            expected_arm,
+            "text={text:?}"
+        );
+    }
+
+    // Partial/unpicked preedit ending in Latin ("我 ta") spaces Han-Lo and gets a space from gate_active.
+    let mut engine = Engine::new();
+    start(&mut engine, "guata", &on_on);
+    let partial_pick = CommitContinuous {
+        consumed_bytes: 3,
+        syllable_count: 1,
+        canonical_text: "我".into(),
+        association_tl: "guá".into(),
+        hanji: Some("我".into()),
+        script: CommitScript::Lead as i32,
+        roman: "guá".into(),
+    };
+    let applied = insert(&mut engine, Some(partial_pick), "0", &on_on);
+    assert_one_write(&applied.response, "我 ta 0");
+    // Unpicked Hanji-ending preedit + "0" spaces via han_lo_auto_space.
+    let mut engine = Engine::new();
+    start(&mut engine, "我", &on_on);
+    let applied = insert(&mut engine, None, "0", &on_on);
+    assert_one_write(&applied.response, "我 0");
+
+    // Combined look-behind + look-ahead.
+    let host_digit = HostCursorContext {
+        availability: HostContextAvailability::HostContextAvailable as i32,
+        caret_matches_arm: false,
+        char_before: "0".into(),
+        char_after: String::new(),
+        can_delete_surrounding: true,
+    };
+    let mut engine = Engine::new();
+    start(&mut engine, "gua", &on_on);
+    let resp = insert_with_cursor(&mut engine, Some(gua_pick), "0", &on_on, host_digit.clone());
+    assert_one_write(&resp, "我 0");
+    assert!(resp.commit.unwrap().prepends_leading_space);
+
+    let mut engine = Engine::new();
+    start(&mut engine, "tai", &on_off);
+    let resp = insert_with_cursor(&mut engine, Some(tai_roman_pick), ",", &on_off, host_digit);
+    assert_one_write(&resp, "tâi, ");
+    let commit = resp.commit.unwrap();
+    assert!(commit.prepends_leading_space);
+    assert!(commit.leaves_trailing_auto_space);
+}
