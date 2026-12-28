@@ -71,6 +71,7 @@ pub(crate) fn explain_segmentation(
     prev_in_neutral: bool,
     at_buffer_start: bool,
     han_lo_auto_space: bool,
+    allow_roman_digit: bool,
     han_lo_in_word_joiner: Option<&str>,
 ) -> Segmentation {
     let Some(keys) = keys else {
@@ -98,6 +99,7 @@ pub(crate) fn explain_segmentation(
                 prev_in_neutral,
                 at_buffer_start,
                 han_lo_auto_space,
+                allow_roman_digit,
                 han_lo_in_word_joiner,
             )
         })

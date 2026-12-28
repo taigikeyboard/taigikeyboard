@@ -265,7 +265,9 @@ export const STRINGS = {
     "web.extensionTurnOn": "開始拍字",
     "web.extensionTurnOff": "停止拍字",
     "web.extensionUnavailable": "這頁袂當用台語齒盤",
-    "web.extensionUnsupported": "這格無支援"
+    "web.extensionUnsupported": "這格無支援",
+    "web.clearLearningRecords": "刣掉學習記錄",
+    "web.learningRecordsCleared": "學習記錄刣掉矣"
   },
   "en": {
     "common.delete": "Delete",
@@ -531,7 +533,9 @@ export const STRINGS = {
     "web.extensionTurnOn": "Start Typing",
     "web.extensionTurnOff": "Stop Typing",
     "web.extensionUnavailable": "TaigiKeyboard cannot run on this page",
-    "web.extensionUnsupported": "Field not supported"
+    "web.extensionUnsupported": "Field not supported",
+    "web.clearLearningRecords": "Delete Learning Records",
+    "web.learningRecordsCleared": "Learning records deleted"
   },
   "ja": {
     "common.delete": "削除",
@@ -797,7 +801,9 @@ export const STRINGS = {
     "web.extensionTurnOn": "入力を始める",
     "web.extensionTurnOff": "入力をやめる",
     "web.extensionUnavailable": "このページではTaigiKeyboardを使えません",
-    "web.extensionUnsupported": "この欄は非対応です"
+    "web.extensionUnsupported": "この欄は非対応です",
+    "web.clearLearningRecords": "学習記録を削除",
+    "web.learningRecordsCleared": "学習記録を削除しました"
   },
   "tailo": {
     "common.delete": "San-tû",
@@ -1063,7 +1069,9 @@ export const STRINGS = {
     "web.extensionTurnOn": "Khai-sí phah-jī",
     "web.extensionTurnOff": "Thîng-tsí phah-jī",
     "web.extensionUnavailable": "Tsit ia̍h bē-tàng iōng Tâi-gí Khí-puânn",
-    "web.extensionUnsupported": "Tsit keh bô tsi-uān"
+    "web.extensionUnsupported": "Tsit keh bô tsi-uān",
+    "web.clearLearningRecords": "Thâi-tiāu ha̍k-si̍p kì-lio̍k",
+    "web.learningRecordsCleared": "Ha̍k-si̍p kì-lio̍k thâi-tiāu--ah"
   },
   "poj": {
     "common.delete": "San-tû",
@@ -1329,7 +1337,9 @@ export const STRINGS = {
     "web.extensionTurnOn": "Khai-sí phah-jī",
     "web.extensionTurnOff": "Thêng-chí phah-jī",
     "web.extensionUnavailable": "Chit ia̍h bē-tàng iōng Tâi-gí Khí-pôaⁿ",
-    "web.extensionUnsupported": "Chit keh bô chi-oān"
+    "web.extensionUnsupported": "Chit keh bô chi-oān",
+    "web.clearLearningRecords": "Thâi-tiāu ha̍k-si̍p kì-lio̍k",
+    "web.learningRecordsCleared": "Ha̍k-si̍p kì-lio̍k thâi-tiāu--ah"
   }
 };
 

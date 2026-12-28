@@ -180,6 +180,8 @@ updates:
       # migration (Builder::address, Value patterns, blocking Destroy under
       # its runtime) checked on an IBus VM. Revisit on a CVE, a dependency
       # that needs 6, or a toolchain break (maintainer 2026-10-29; #548).
+      # RUSTSEC-2026-0724 (fixed only in 6.9.0) is ignored in
+      # linux/.cargo/audit.toml until that migration.
       - dependency-name: zbus
         update-types:
           - version-update:semver-major

@@ -29,6 +29,7 @@ on:
       - 'desktop/**/Cargo.toml'
       - 'linux/Cargo.lock'
       - 'linux/**/Cargo.toml'
+      - 'linux/.cargo/audit.toml'
       - 'macos/Cargo.lock'
       - 'macos/**/Cargo.toml'
       - 'web/Cargo.lock'
@@ -46,6 +47,7 @@ on:
       - 'desktop/**/Cargo.toml'
       - 'linux/Cargo.lock'
       - 'linux/**/Cargo.toml'
+      - 'linux/.cargo/audit.toml'
       - 'macos/Cargo.lock'
       - 'macos/**/Cargo.toml'
       - 'web/Cargo.lock'
@@ -81,7 +83,7 @@ jobs:
             web
 
       - name: Install cargo-audit + cargo-deny (prebuilt)
-        uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2.91.3
+        uses: taiki-e/install-action@f3a5dec8ce3745cc672898b7480dc5425573cb87 # v2.91.8
         with:
           tool: cargo-audit,cargo-deny
 

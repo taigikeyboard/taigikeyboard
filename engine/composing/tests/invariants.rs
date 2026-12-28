@@ -254,6 +254,78 @@ fn invariant_commit_preedit_then_insert_under_continuous_honors_host_cursor() {
     assert!(!commit.swallows_preceding_auto_space);
     assert!(commit.prepends_leading_space);
     assert_eq!(commit.next_arm(), AutoSpaceArmKind::AutoSpaceArmNone);
+
+    // Switch 1 ON (Han-Lo OFF) prepends leading space when host reports ASCII digit before Latin preedit.
+    let mut engine = Engine::new();
+    let _ = composing::requests::handle(
+        &ComposingRequest {
+            method: Some(Method::Start(protos::engine::Start { text: "gua".into() })),
+            ..Default::default()
+        },
+        &mut engine,
+        &config_no_hanlo,
+    )
+    .unwrap();
+    let resp = composing::requests::handle(
+        &ComposingRequest {
+            method: Some(Method::CommitPreeditThenInsertExternal(
+                CommitPreeditThenInsertExternal {
+                    text: "😀".into()
+                },
+            )),
+            host_cursor: Some(HostCursorContext {
+                availability: HostContextAvailability::HostContextAvailable as i32,
+                caret_matches_arm: false,
+                char_before: "1".into(),
+                char_after: String::new(),
+                can_delete_surrounding: true,
+            }),
+            ..Default::default()
+        },
+        &mut engine,
+        &config_no_hanlo,
+    )
+    .unwrap();
+    let commit = resp.commit.as_ref().expect("commit resolution present");
+    assert!(!commit.swallows_preceding_auto_space);
+    assert!(commit.prepends_leading_space);
+    assert_eq!(commit.next_arm(), AutoSpaceArmKind::AutoSpaceArmNone);
+
+    // Switch 1 OFF does not prepend leading space after ASCII digit.
+    let config_off = config_tl();
+    let mut engine = Engine::new();
+    let _ = composing::requests::handle(
+        &ComposingRequest {
+            method: Some(Method::Start(protos::engine::Start { text: "gua".into() })),
+            ..Default::default()
+        },
+        &mut engine,
+        &config_off,
+    )
+    .unwrap();
+    let resp = composing::requests::handle(
+        &ComposingRequest {
+            method: Some(Method::CommitPreeditThenInsertExternal(
+                CommitPreeditThenInsertExternal {
+                    text: "😀".into()
+                },
+            )),
+            host_cursor: Some(HostCursorContext {
+                availability: HostContextAvailability::HostContextAvailable as i32,
+                caret_matches_arm: false,
+                char_before: "1".into(),
+                char_after: String::new(),
+                can_delete_surrounding: true,
+            }),
+            ..Default::default()
+        },
+        &mut engine,
+        &config_off,
+    )
+    .unwrap();
+    let commit = resp.commit.as_ref().expect("commit resolution present");
+    assert!(!commit.prepends_leading_space);
+    assert_eq!(commit.next_arm(), AutoSpaceArmKind::AutoSpaceArmNone);
 }
 
 #[test]

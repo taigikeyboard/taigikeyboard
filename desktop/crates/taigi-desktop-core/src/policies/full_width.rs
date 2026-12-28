@@ -6,10 +6,12 @@
 //! (USER 2026-10-07). TPS is full width only; there Ctrl on a key of this map
 //! types its mark (`ComposingKeyIntent::tps_punctuation_chord`), except the
 //! keys in [`HOST_CHORD_KEYS`], and the swap attaches the full-width glyph.
-//! The web page also takes the chord on the bare keys in
+//! The web page and native macOS also take the chord on the bare keys in
 //! [`BARE_SHIFTED_CHORD_KEYS`], typing the mark of their Shift layer, and on
-//! a Mac it takes Option (⌥) instead of Control (`taigi-web`
-//! `tps_punctuation_snapshot`); the native desktops do not yet (#1243).
+//! a Mac they take Option (⌥) instead of Control (`taigi-web` /
+//! `taigi-macos-ffi` `tps_punctuation_snapshot`, with native macOS excluding
+//! `=` from the bare-shifted chord while keeping plain `+` → `＋`); native
+//! Windows and Linux do not yet (#1243).
 
 /// The MOE manual's symbol shortcut table, minus what this input method must keep
 /// half-width: digits (tone markers), the hyphen (syllable separator),

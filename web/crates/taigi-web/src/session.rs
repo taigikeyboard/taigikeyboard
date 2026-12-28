@@ -1964,7 +1964,7 @@ mod tests {
         let zero = parsed(session.key_down(&press("0", "Digit0")));
         assert_eq!(zero["handled"], false);
 
-        // Digit before idle Hanji prepends space; digit before raw Latin does not (Alnum| -> Alnum).
+        // Digit before idle Hanji prepends space; digit before raw Latin prepends under Switch 1.
         session.set_host_cursor(true, false, "0", "", true);
         let hanji = parsed(session.key_down(&press("箍", "Unidentified")));
         assert_eq!(hanji["handled"], true);
@@ -1977,13 +1977,27 @@ mod tests {
         let latin_after_digit = parsed(session.key_down(&shift_enter));
         assert_eq!(
             committed(&latin_after_digit),
-            "guá ",
+            " guá ",
             "{latin_after_digit:?}"
         );
 
-        // Han-Lo OFF and TPS do not prepend.
+        // Telex idle `d` after ASCII digit stays unspaced (`3d`).
         session
-            .set_settings(r#"{"values":{"autoSpaceEnabled":true,"hanLoAutoSpaceEnabled":false}}"#)
+            .set_settings(
+                r#"{"values":{"toneInputScheme":"telex","autoSpaceEnabled":true,"hanLoAutoSpaceEnabled":true}}"#,
+            )
+            .unwrap();
+        session.set_host_cursor(true, false, "3", "", true);
+        assert_eq!(
+            parsed(session.key_down(&press("d", "KeyD")))["handled"],
+            false
+        );
+
+        // (ON, OFF): digit before idle Hanji does not prepend; digit before raw Latin still prepends.
+        session
+            .set_settings(
+                r#"{"values":{"toneInputScheme":"standard","autoSpaceEnabled":true,"hanLoAutoSpaceEnabled":false}}"#,
+            )
             .unwrap();
         session.set_host_cursor(true, false, "我", "", true);
         assert_eq!(
@@ -1994,6 +2008,33 @@ mod tests {
         assert_eq!(
             parsed(session.key_down(&press("箍", "Unidentified")))["handled"],
             false
+        );
+        session.set_host_cursor(true, false, "0", "", true);
+        session.key_down(&press("g", "KeyG"));
+        session.key_down(&press("u", "KeyU"));
+        session.key_down(&press("a", "KeyA"));
+        session.key_down(&press("2", "Digit2"));
+        let on_off_latin_after_digit = parsed(session.key_down(&shift_enter));
+        assert_eq!(
+            committed(&on_off_latin_after_digit),
+            " guá ",
+            "{on_off_latin_after_digit:?}"
+        );
+
+        // (OFF, *, *) and TPS do not prepend before raw Latin after digit.
+        session
+            .set_settings(r#"{"values":{"autoSpaceEnabled":false,"hanLoAutoSpaceEnabled":false}}"#)
+            .unwrap();
+        session.set_host_cursor(true, false, "0", "", true);
+        session.key_down(&press("g", "KeyG"));
+        session.key_down(&press("u", "KeyU"));
+        session.key_down(&press("a", "KeyA"));
+        session.key_down(&press("2", "Digit2"));
+        let off_latin_after_digit = parsed(session.key_down(&shift_enter));
+        assert_eq!(
+            committed(&off_latin_after_digit),
+            "guá",
+            "{off_latin_after_digit:?}"
         );
 
         session

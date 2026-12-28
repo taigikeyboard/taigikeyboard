@@ -1616,6 +1616,28 @@
         "en": "Field not supported",
         "ja": "この欄は非対応です"
       }
+    },
+    "clearLearningRecords": {
+      "comment": "Button at the bottom of the web writing page's sidebar: deletes every learning record (word frequency, next-word association, learned phrases) in one go while keeping the editor's text and custom words.",
+      "scope": { "platforms": ["web"], "surfaces": ["host"] },
+      "values": {
+        "hanji": "刣掉學習記錄",
+        "tailo": "Thâi-tiāu ha̍k-si̍p kì-lio̍k",
+        "poj": "Thâi-tiāu ha̍k-si̍p kì-lio̍k",
+        "en": "Delete Learning Records",
+        "ja": "学習記録を削除"
+      }
+    },
+    "learningRecordsCleared": {
+      "comment": "Brief flash notification shown after clicking Delete Learning Records on the web writing page.",
+      "scope": { "platforms": ["web"], "surfaces": ["host"] },
+      "values": {
+        "hanji": "學習記錄刣掉矣",
+        "tailo": "Ha̍k-si̍p kì-lio̍k thâi-tiāu--ah",
+        "poj": "Ha̍k-si̍p kì-lio̍k thâi-tiāu--ah",
+        "en": "Learning records deleted",
+        "ja": "学習記録を削除しました"
+      }
     }
   }
 }
