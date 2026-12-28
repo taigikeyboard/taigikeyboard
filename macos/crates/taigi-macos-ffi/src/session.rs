@@ -23,10 +23,11 @@ use taigi_desktop_core::engine::{
     HostCursorContext as EngineHostCursorContext,
 };
 use taigi_desktop_core::keys::{
-    CandidateNavigation, ComposingKeyBindings, ComposingKeyIntent, KeyEventSnapshot, TpsKeyCapIndex,
+    CandidateNavigation, ComposingAction, ComposingKeyBindings, ComposingKeyIntent,
+    KeyEventSnapshot, TpsKeyCapIndex,
 };
 use taigi_desktop_core::runtime::DesktopRuntime;
-use taigi_desktop_core::settings::keys;
+use taigi_desktop_core::settings::{keys, InputMode};
 
 use crate::key_translation;
 use crate::proto::{
@@ -120,7 +121,23 @@ impl Session {
                         surface,
                     );
                 }
-                let key = key_translation::snapshot(event);
+                let snapshot = key_translation::snapshot(event);
+                // Under TPS on macOS, Option (⌥) replaces Control (⌃) for
+                // punctuation chords and bare keys in
+                // `policies::is_bare_shifted_chord_key` (except `=`) type
+                // their Shift mark. A composing chord the user recorded keeps
+                // its action (`ComposingKeyIntent::intent` tier 4).
+                let has_recorded_binding = manager.composing_state().is_composing()
+                    && bindings
+                        .action_for(&snapshot, DESKTOP_PLATFORM)
+                        .is_some_and(|action| action != ComposingAction::CommitAlternateScript);
+                let key = if settings.choice(&keys::INPUT_MODE) == InputMode::Tps
+                    && !has_recorded_binding
+                {
+                    key_translation::tps_punctuation_snapshot(event, &snapshot).unwrap_or(snapshot)
+                } else {
+                    snapshot
+                };
                 let intent = ComposingKeyIntent::intent(
                     &key,
                     manager.composing_state(),
@@ -2385,5 +2402,109 @@ mod tests {
                 );
             }
         });
+    }
+
+    #[test]
+    fn under_tps_option_punctuation_chords_work_and_exclude_equal_ctrl_and_keypad() {
+        let (_engine, shell) = engine_shell();
+        let typist = Typist::activated(shell, vec![text("inputMode", "tps")]);
+
+        let mac_key = |chars: &str, unmod: &str, flags: u64, key_code: Option<u32>| KeyEvent {
+            key_code,
+            characters: Some(chars.to_owned()),
+            characters_ignoring_modifiers: Some(unmod.to_owned()),
+            modifier_flags: flags,
+            special_key: None,
+            mini_keyboard_text: None,
+        };
+
+        // Option + bare-shifted keys and mapped punctuation produce full-width marks.
+        for (chars, unmod, flags, key_code, expected) in [
+            ("≤", ",", OPTION, Some(0x2B), "，"),
+            ("≥", ".", OPTION, Some(0x2F), "。"),
+            ("…", ";", OPTION, Some(0x29), "；"),
+            ("“", "[", OPTION, Some(0x21), "「"),
+            ("¡", "1", OPTION, Some(0x12), "！"),
+            ("§", "6", OPTION, Some(0x16), "……"),
+            ("–", "-", OPTION, Some(0x1B), "——"),
+            ("÷", "/", OPTION, Some(0x2C), "？"),
+            ("¯", "<", OPTION | SHIFT, Some(0x2B), "《"),
+        ] {
+            let reply = typist.key(mac_key(chars, unmod, flags, key_code), no_list());
+            assert!(reply.handled, "{unmod}");
+            assert_eq!(effects(&reply), vec![insert(expected)], "{unmod}");
+        }
+
+        // Plain `+` (Shift + =) still outputs full-width `＋`.
+        let plain_plus = typist.key(mac_key("+", "+", SHIFT, Some(0x18)), no_list());
+        assert!(plain_plus.handled);
+        assert_eq!(effects(&plain_plus), vec![insert("＋")]);
+
+        // Option + =, Control + =, Control + , / [, and Option + keypad keys
+        // all pass through to the host.
+        for (chars, unmod, flags, key_code) in [
+            ("≠", "=", OPTION, Some(0x18)),
+            ("=", "=", CONTROL, Some(0x18)),
+            (",", ",", CONTROL, Some(0x2B)),
+            ("\u{1B}", "[", CONTROL, Some(0x21)),
+            ("¡", "1", OPTION | NUMERIC_PAD, Some(0x53)),
+            ("–", "-", OPTION | NUMERIC_PAD, Some(0x4E)),
+            ("≠", "=", OPTION | NUMERIC_PAD, Some(0x51)),
+        ] {
+            let reply = typist.key(mac_key(chars, unmod, flags, key_code), no_list());
+            assert!(
+                !reply.handled,
+                "{unmod} flags={flags:#x} key_code={key_code:?}"
+            );
+            assert!(effects(&reply).is_empty(), "{unmod}");
+        }
+    }
+
+    #[test]
+    fn under_tps_recorded_composing_binding_keeps_priority_over_option_and_ctrl_rewrite() {
+        let (_engine, shell) = engine_shell();
+        // Bind CommitLiteral to Option+1 (`o|0031` — macOS spells Option as `o`).
+        let typist = Typist::activated(
+            shell,
+            vec![
+                text("inputMode", "tps"),
+                text("composingShortcut.commitLiteral", "o|0031"),
+            ],
+        );
+        // Type a TPS glyph (`1` -> `ㄅ`), then press Option+1: should commit as
+        // typed (`ㄅ`), NOT insert `！`.
+        assert!(typist.key(typed("1"), no_list()).handled);
+        let option_one = KeyEvent {
+            key_code: Some(0x12),
+            characters: Some("¡".to_owned()),
+            characters_ignoring_modifiers: Some("1".to_owned()),
+            modifier_flags: OPTION,
+            special_key: None,
+            mini_keyboard_text: None,
+        };
+        let reply = typist.key(option_one, no_list());
+        assert!(reply.handled);
+        assert_eq!(effects(&reply), vec![insert("ㄅ"), closed()]);
+
+        // Bind CommitLiteral to Control+, (`c|002C`).
+        let typist_ctrl = Typist::activated(
+            shell,
+            vec![
+                text("inputMode", "tps"),
+                text("composingShortcut.commitLiteral", "c|002C"),
+            ],
+        );
+        assert!(typist_ctrl.key(typed("1"), no_list()).handled);
+        let ctrl_comma = KeyEvent {
+            key_code: Some(0x2B),
+            characters: Some(",".to_owned()),
+            characters_ignoring_modifiers: Some(",".to_owned()),
+            modifier_flags: CONTROL,
+            special_key: None,
+            mini_keyboard_text: None,
+        };
+        let reply = typist_ctrl.key(ctrl_comma, no_list());
+        assert!(reply.handled);
+        assert_eq!(effects(&reply), vec![insert("ㄅ"), closed()]);
     }
 }
