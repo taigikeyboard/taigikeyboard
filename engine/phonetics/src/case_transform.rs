@@ -202,8 +202,10 @@ pub fn apply_nasal_marker_case_with_raw<'a>(
             let mut result = String::with_capacity(text.len());
             let mut idx = 0;
             let mut changed = false;
+            let mut is_after_n = false;
             for ch in text.chars() {
                 if ch == NASAL_LOWER || ch == NASAL_UPPER {
+                    is_after_n = false;
                     if let Some(&is_upper) = raw_cases.get(idx) {
                         let target = if is_upper { NASAL_UPPER } else { NASAL_LOWER };
                         if target != ch {
@@ -215,6 +217,14 @@ pub fn apply_nasal_marker_case_with_raw<'a>(
                         result.push(ch);
                     }
                 } else {
+                    // `an-ne`: this `n`-`n` is the typed pair, not a marker.
+                    let is_n = matches!(ch, 'n' | 'N');
+                    if is_n && is_after_n {
+                        idx += 1;
+                        is_after_n = false;
+                    } else if ch.is_alphabetic() {
+                        is_after_n = is_n;
+                    }
                     result.push(ch);
                 }
             }
@@ -231,6 +241,10 @@ pub fn apply_nasal_marker_case_with_raw<'a>(
 /// marker typed in `raw`: a vowel followed by `[nN][nN]` takes the first `n`'s
 /// case (`nn`/`nN` → `false`, `Nn`/`NN` → `true`), matching
 /// `tone_render::convert_nasal_double_n`; literal `ᴺ`/`ⁿ` keep their own case.
+///
+/// Raw input alone cannot tell a marker from an `nn` across a syllable break
+/// (`anne` = `an-ne`), so that pair is listed too, separator typed or not, and
+/// the caller steps over it where the rendered text reads `n`-`n`.
 fn typed_nasal_marker_cases(raw: &str) -> Vec<bool> {
     const NASAL_VOWELS: &str = "aeiouAEIOU";
     let chars: Vec<char> = raw.chars().collect();
@@ -243,14 +257,18 @@ fn typed_nasal_marker_cases(raw: &str) -> Vec<bool> {
         } else if chars[i] == NASAL_LOWER {
             cases.push(false);
             i += 1;
-        } else if i + 1 < chars.len()
-            && matches!(chars[i], 'n' | 'N')
-            && matches!(chars[i + 1], 'n' | 'N')
-            && i > 0
-            && NASAL_VOWELS.contains(chars[i - 1])
-        {
-            cases.push(chars[i] == 'N');
-            i += 2;
+        } else if matches!(chars[i], 'n' | 'N') && i > 0 && NASAL_VOWELS.contains(chars[i - 1]) {
+            let separators = chars[i + 1..]
+                .iter()
+                .take_while(|c| !c.is_alphabetic())
+                .count();
+            let next = i + 1 + separators;
+            if matches!(chars.get(next), Some('n' | 'N')) {
+                cases.push(chars[i] == 'N');
+                i = next + 1;
+            } else {
+                i += 1;
+            }
         } else {
             i += 1;
         }

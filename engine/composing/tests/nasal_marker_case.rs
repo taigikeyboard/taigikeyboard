@@ -42,6 +42,13 @@ fn fixture_rows() -> Vec<Row> {
             syll: 1,
             freq: 100,
         },
+        Row {
+            toneless_key: "annesiann",
+            hanji: "按呢聲",
+            tl: "an-ne-siann",
+            syll: 3,
+            freq: 9000,
+        },
     ]
 }
 
@@ -50,7 +57,7 @@ fn install_fixture() {
     let dict_path = write_temp("dictionary.bin", &build_tkdb_v4(&rows));
     let fst_path = build_dictionary_fst(&rows);
     let association_path = write_temp("association.bin", &empty_association_bin());
-    let syllables_path = build_syllables_fst(&["siann1", "im1"]);
+    let syllables_path = build_syllables_fst(&["siann1", "im1", "an1", "ne1"]);
     install_lexicon(&fst_path, &dict_path, &association_path, &syllables_path);
 }
 
@@ -289,4 +296,24 @@ fn follow_first_n_handles_compounds_and_roman_only_collapse() {
         1,
         "collapsed to one cell: {cells:?}"
     );
+}
+
+/// An `nn` across a syllable break (`an-ne`) is no nasal marker, so it must not
+/// hand its case to the marker after it.
+#[test]
+fn follow_first_n_skips_an_nn_across_a_syllable_break() {
+    let _lock = engine_install_lock();
+    install_fixture();
+    for (raw, expected) in [
+        ("annesiaNn", "an-ne-sia\u{1d3a}"),
+        ("aNnesiann", "an-ne-sia\u{207f}"),
+        ("an-nesiaNn", "an-ne-sia\u{1d3a}"),
+    ] {
+        let cells = fetch_with_mode(raw, NasalMarkerCaseMode::FollowFirstN);
+        assert_eq!(
+            cell_with_hanji(&cells, "按呢聲").1,
+            expected,
+            "candidate for {raw}: {cells:?}"
+        );
+    }
 }
