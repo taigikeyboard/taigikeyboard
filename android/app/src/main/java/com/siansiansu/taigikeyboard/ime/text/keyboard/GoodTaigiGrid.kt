@@ -43,8 +43,7 @@ import com.siansiansu.taigikeyboard.engine.proto.AutoSpaceArmKind
 import com.siansiansu.taigikeyboard.engine.proto.GoodTaigiResult
 import com.siansiansu.taigikeyboard.engine.proto.GoodTaigiStroke
 import com.siansiansu.taigikeyboard.ime.dictionary.TaigiWord
-import com.siansiansu.taigikeyboard.ime.text.candidates.CandidateCellText
-import com.siansiansu.taigikeyboard.ime.text.candidates.candidateCellText
+import com.siansiansu.taigikeyboard.ime.text.overlays.HeldCandidatePanel
 import com.siansiansu.taigikeyboard.ime.text.composing.ComposingManager
 import com.siansiansu.taigikeyboard.ime.text.composing.clusters
 import com.siansiansu.taigikeyboard.ime.text.key.KeyCode
@@ -136,8 +135,16 @@ internal fun GoodTaigiGrid(
         },
     ) {
         GoodTaigiKeys(request, settings, appearance, dimensions, gridHeight)
-        GestureOverlay(session, settings.showsWheel, appearance, Size(dimensions.containerWidth / 5f, gridHeight / 4f), Modifier.matchParentSize())
-        TrailOverlay(trail, appearance, Modifier.matchParentSize())
+        if (session.choosing) {
+            val prefs = service.prefs
+            HeldCandidatePanel(
+                session.panelWords, session.focused, appearance, prefs.isTpsLayout,
+                prefs.isHanjiFirst, prefs.candidateDisplayMode, Modifier.matchParentSize(),
+            )
+        } else {
+            GestureOverlay(session, settings.showsWheel, appearance, Size(dimensions.containerWidth / 5f, gridHeight / 4f), Modifier.matchParentSize())
+            TrailOverlay(trail, appearance, Modifier.matchParentSize())
+        }
     }
 }
 
@@ -198,9 +205,6 @@ private fun TrailOverlay(
 /** What [GestureOverlay] draws of the touch in progress. */
 private interface GridGesture {
     val tracking: Boolean
-    val choosing: Boolean
-    val focused: Int
-    val options: List<CandidateCellText>
     val labels: List<String>
     val picked: Int
     val preview: String
@@ -237,22 +241,7 @@ private fun GestureOverlay(
         val w = size.width / 5
         val h = size.height / 4
 
-        if (session.choosing) {
-            val column = size.width / 4
-            paint.color = panelColor
-            canvas.drawRect(0f, 0f, size.width, size.height, paint)
-            session.options.forEachIndexed { i, label ->
-                val x = (i % 4 + .5f) * column
-                val y = (i / 4 + .5f) * h
-                val sub = label.subtitle?.takeIf { it.isNotBlank() && it != label.title }
-                paint.drawLabel(canvas, label.title, Offset(x, if (sub == null) y else y - h * .14f), h * .32f, column * .92f, textColor)
-                if (sub != null) paint.drawLabel(canvas, sub, Offset(x, y + h * .14f), h * .21f, column * .92f, textColor)
-                if (i == session.focused % 16) {
-                    paint.color = highlightColor
-                    canvas.drawCircle(x, y + h * .36f, h * .06f, paint)
-                }
-            }
-        } else if (session.tracking) {
+        if (session.tracking) {
             val y = (session.y - h).coerceIn(h / 2, size.height - h / 2)
             if (palette != null) {
                 paint.color = ringColor
@@ -272,7 +261,7 @@ private fun GestureOverlay(
             canvas.drawRect(px - 2 * density, y - h * .26f, px + 2 * density, y + h * .26f, paint)
         }
     }
-    if (!session.choosing && !session.tracking && session.preview.isNotEmpty()) {
+    if (!session.tracking && session.preview.isNotEmpty()) {
         FlickWheel(session, showsWheel, appearance.goodTaigiWheelStyle, cell, paint, panelColor, textColor, ringColor.takeIf { palette != null }, highlightColor, highlightTextColor)
     }
 }
@@ -464,9 +453,6 @@ private class PreviewGesture(
     private var hold: Runnable? = null
 
     override var tracking by mutableStateOf(false)
-    override val choosing = false
-    override val focused = 0
-    override val options = emptyList<CandidateCellText>()
     override var labels by mutableStateOf<List<String>>(emptyList())
     override var picked by mutableStateOf(0)
     override var preview by mutableStateOf("")
@@ -534,7 +520,7 @@ internal fun punctuationChoice(
 ): Int {
     if (selected > 0 && selected in words.indices) return selected
     val first = words.firstOrNull() ?: return 0
-    if (!hanji || !first.hanji.isNullOrEmpty()) return 0
+    if (!hanji || !first.hanji.isNullOrEmpty() || first.additionalInfo.containsKey(TaigiWord.MetadataKeys.CELL_SCRIPT)) return 0
     val span = first.additionalInfo[TaigiWord.MetadataKeys.CONSUMED_BYTES] ?: return 0
     return words
         .indexOfFirst {
@@ -568,32 +554,23 @@ private class GridSession(
     private var pageTurn: Runnable? = null
     private var edge = 0
     private var caretMoved = false
-    override var choosing by mutableStateOf(false)
-    override var focused by mutableStateOf(0)
-    override val options get() = service.smartbarManager
-        .gridSuggestions()
-        .drop(focused / 16 * 16)
-        .take(16)
-        .map {
-            val prefs = service.prefs
-            candidateCellText(
-                it.hanji,
-                if (prefs.isTpsLayout) it.tpsText.ifEmpty { it.roman } else it.roman,
-                prefs.isTpsLayout,
-                prefs.candidateDisplayMode,
-                prefs.isHanjiFirst,
-                it.additionalInfo[TaigiWord.MetadataKeys.CELL_SCRIPT],
-            )
-        }
+    var choosing by mutableStateOf(false)
+    var focused by mutableStateOf(0)
+    // A late refresh must not move words under the finger.
+    var panelWords: List<TaigiWord> = emptyList()
+        private set
 
     private fun aim(
         w: Float,
         h: Float,
     ) {
-        val words = manager.settledSuggestions()
-        if (words.isEmpty()) return
-        if (!choosing) focused = service.smartbarManager.gridChoice.coerceIn(words.indices)
-        choosing = true
+        if (!choosing) {
+            panelWords = manager.settledSuggestions().toList()
+            if (panelWords.isEmpty()) return
+            focused = service.smartbarManager.gridChoice.coerceIn(panelWords.indices)
+            choosing = true
+        }
+        val words = panelWords
         if (kotlin.math.abs(x - startX) + kotlin.math.abs(y - startY) < h * .15f) return
         val col = (x / (w * 1.25f)).toInt().coerceIn(0, 3)
         val row = (y / h).toInt().coerceIn(0, 3)
@@ -626,6 +603,7 @@ private class GridSession(
         deleteRepeat?.let { handler.removeCallbacks(it) }
         deleteRepeat = null
         choosing = false
+        panelWords = emptyList()
         pageTurn?.let { handler.removeCallbacks(it) }
         pageTurn = null
         edge = 0
@@ -776,12 +754,13 @@ private class GridSession(
             if (phase == Phase.ENDED) {
                 val bar = service.smartbarManager
                 val words = bar.gridSuggestions()
-                val commit = choosing && focused in words.indices && raw == s.raw
+                val item = panelWords.getOrNull(focused)
+                val index = if (choosing && raw == s.raw && item != null) words.indexOf(item) else -1
                 resetContact()
-                if (commit) {
+                if (index >= 0) {
                     history.clear()
                     endpoint = ""
-                    bar.onTaigiCandidateClicked(words[focused], focused)
+                    bar.onTaigiCandidateClicked(words[index], index)
                 }
             }
             return
@@ -885,7 +864,7 @@ private class GridSession(
         val bar = service.smartbarManager
         if (raw.isNotEmpty()) {
             val words = manager.settledSuggestions()
-            val index = punctuationChoice(words, bar.gridChoice, service.prefs.isFullWidthPunctuation)
+            val index = punctuationChoice(words, bar.gridChoice, service.prefs.isHanjiFirst)
             words.getOrNull(index)?.let { bar.onTaigiCandidateClicked(it, index) }
         }
         if (mark !in setOf("（）", "「」", "〈〉", "《》", "()", "’’", "””", "\"\"", "...")) {

@@ -17,6 +17,8 @@ class GoodTaigiKeyLabelsTest {
         val echo = TaigiWord(1, "likamtsai", null, mapOf(span to "9"))
         val phrase = TaigiWord(2, "lí kám tsai", "你敢知", mapOf(span to "9"))
         val part = TaigiWord(3, "li̍k", "綠", mapOf(span to "3"))
+        val roman = TaigiWord(4, "lí kám tsai", null, mapOf(span to "9", TaigiWord.MetadataKeys.CELL_SCRIPT to TaigiWord.MetadataKeys.CELL_SCRIPT_ROMAN))
+        assertEquals(0, punctuationChoice(listOf(roman, phrase), 0, true))
         val words = listOf(echo, phrase, part)
         assertEquals(1, punctuationChoice(words, 0, true))
         assertEquals(0, punctuationChoice(words, 0, false))

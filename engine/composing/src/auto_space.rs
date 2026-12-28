@@ -74,7 +74,11 @@ pub(crate) fn char_after_suppresses_trailing(host_cursor: Option<&HostCursorCont
             .chars()
             .next()
             .is_some_and(is_horizontal_whitespace)
-            || is_attaching_punctuation(&h.char_after))
+            || is_attaching_punctuation(&h.char_after)
+            // A closer already to the right of the caret needs no extra gap.
+            // Keep this look-ahead separate from typed punctuation: inserting
+            // a straight opening quote must not swallow a preceding space.
+            || matches!(h.char_after.as_str(), "〉" | "》" | "’" | "”" | "\""))
 }
 
 fn has_armed_space(arm: AutoSpaceArmKind) -> bool {
@@ -572,6 +576,47 @@ mod tests {
             )
             .prepends
         );
+    }
+
+    #[test]
+    fn paired_marks_keep_word_spacing_but_not_a_gap_at_the_close() {
+        for auto in [true, false] {
+            let config = cfg("tl", auto, false, false, false);
+            for (left, right) in [
+                ("（", "）"),
+                ("「", "」"),
+                ("〈", "〉"),
+                ("《", "》"),
+                ("(", ")"),
+                ("’", "’"),
+                ("”", "”"),
+                ("\"", "\""),
+            ] {
+                for before in [left, " "] {
+                    let v = resolve_commit_auto_space(
+                        AutoSpaceArmKind::AutoSpaceArmNone,
+                        "guá",
+                        false,
+                        true,
+                        &config,
+                        Some(&host(before, right, false, true)),
+                    );
+                    assert!(!v.appends, "extra space before {right}");
+                    assert_eq!(v.next_arm, AutoSpaceArmKind::AutoSpaceArmNone);
+                }
+            }
+            for after in ["", "l", "「", "《", "（"] {
+                let v = resolve_commit_auto_space(
+                    AutoSpaceArmKind::AutoSpaceArmNone,
+                    "guá",
+                    false,
+                    true,
+                    &config,
+                    Some(&host("", after, false, true)),
+                );
+                assert_eq!(v.appends, auto);
+            }
+        }
     }
 
     #[test]

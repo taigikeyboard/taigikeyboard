@@ -8,7 +8,8 @@ struct GoodTaigiGrid: View {
     /// where each candidate carries both scripts, and TPS is always full-width.
     let isFullWidth: Bool
     let left: Bool
-    let suggestions: [AutocompleteSuggestion]
+    // Keep the visible cells and the touch targets in the same order until release.
+    @State private var suggestions: [AutocompleteSuggestion] = []
     @State private var choosing = false
     @State private var focused = 0
     @State private var edge = 0
@@ -105,7 +106,7 @@ struct GoodTaigiGrid: View {
                     }
                 }
                 if touching, choosing {
-                    candidatePanel(w, h, callout: callout, mark: highlight.fill)
+                    candidatePanel(w, h, mark: highlight.fill)
                 } else if touching, tracking {
                     ZStack {
                         floating(RoundedRectangle(cornerRadius: 10), callout: callout)
@@ -164,43 +165,57 @@ struct GoodTaigiGrid: View {
         }
     }
 
-    private func candidatePanel(_ w: CGFloat, _ h: CGFloat, callout: KeyboardCalloutStyle?, mark: Color) -> some View {
+    // The expand button's cells, with fixed hit targets while the finger is down.
+    private func candidatePanel(_ w: CGFloat, _ h: CGFloat, mark: Color) -> some View {
         let first = focused / 16 * 16
+        let context = parent.keyboardContext
+        let subtitles = CandidateCellHelper.contentHasSubtitles(
+            suggestions,
+            isHanjiFirst: context.isHanjiFirst,
+            isTPSLayout: mode == .tps,
+            candidateDisplayMode: context.candidateDisplayMode,
+        )
         return ZStack(alignment: .topLeading) {
-            callout?.backgroundColor ?? Color(uiColor: .systemGray6)
+            if let surface = candidateTheme.surface {
+                ThemeBackgroundSurface(surface: surface).equatable()
+            } else {
+                Color.keyboardBackground
+            }
             ForEach(0 ..< 16, id: \.self) { j in
                 if suggestions.indices.contains(first + j) {
-                    let item = suggestions[first + j]
-                    let context = parent.keyboardContext
-                    let title = CandidateCellHelper.displayTitle(for: item, isHanjiFirst: context.isHanjiFirst, isTPSLayout: mode == .tps, candidateDisplayMode: context.candidateDisplayMode)
-                    let subtitle = CandidateCellHelper.displaySubtitle(for: item, isHanjiFirst: context.isHanjiFirst, isTPSLayout: mode == .tps, candidateDisplayMode: context.candidateDisplayMode)
-                    VStack(spacing: 1) {
-                        Text(title).font(.system(size: min(h * 0.32, 19)))
-                        if let subtitle, !subtitle.isEmpty, subtitle != title {
-                            Text(subtitle).font(.system(size: min(h * 0.21, 14))).opacity(0.8)
-                        }
-                    }
-                    .padding(.horizontal, 3).padding(.bottom, 6)
-                    .lineLimit(1).minimumScaleFactor(0.5)
-                    .foregroundStyle(callout?.foregroundColor ?? Color.primary)
+                    ExpandedCandidateGridCell(
+                        suggestion: suggestions[first + j],
+                        isHanjiFirst: context.isHanjiFirst,
+                        candidateDisplayMode: context.candidateDisplayMode,
+                        contentHasSubtitles: subtitles,
+                        isTPSLayout: mode == .tps,
+                        isSelected: focused == first + j,
+                        isFirstCandidate: first + j == 0,
+                        onTap: { _ in },
+                    )
+                    .minimumScaleFactor(0.5)
                     .frame(width: w * 1.25, height: h)
                     .overlay(alignment: .bottom) {
                         if focused == first + j {
-                            Circle().fill(mark).frame(width: 7, height: 7).padding(.bottom, 4)
+                            Circle().fill(mark).frame(width: 7, height: 7).padding(.bottom, 2)
                         }
                     }
                     .position(x: (CGFloat(j % 4) + 0.5) * w * 1.25, y: (CGFloat(j / 4) + 0.5) * h)
                 }
             }
-        }.frame(width: w * 5, height: h * 4)
+        }
+        .frame(width: w * 5, height: h * 4)
+        .allowsHitTesting(false)
     }
 
     private func aim(_ value: GoodTaigiTouch, _ w: CGFloat, _ h: CGFloat) {
-        guard !suggestions.isEmpty else { return }
         if !choosing {
-            focused = max(0, min(selection, suggestions.count - 1))
+            let words = currentSuggestions()
+            guard !words.isEmpty else { return }
+            suggestions = words
+            focused = max(0, min(selection, words.count - 1))
+            choosing = true
         }
-        choosing = true
         guard abs(value.translation.width) + abs(value.translation.height) >= h * 0.15 else { return }
         let col = max(0, min(3, Int(value.location.x / (w * 1.25))))
         let row = max(0, min(3, Int(value.location.y / h)))
@@ -233,6 +248,7 @@ struct GoodTaigiGrid: View {
 
     private func resetContact() {
         choosing = false
+        suggestions = []
         edge = 0
         pageTurn?.cancel()
         pageTurn = nil
@@ -509,12 +525,13 @@ struct GoodTaigiGrid: View {
             if ended {
                 let pick = focused
                 let current = currentSuggestions()
-                let valid = choosing && raw == s.raw && suggestions.indices.contains(pick) && current.indices.contains(pick)
-                    && current[pick].text == suggestions[pick].text && current[pick].subtitle == suggestions[pick].subtitle
+                let item = choosing && raw == s.raw && suggestions.indices.contains(pick) ? suggestions[pick] : nil
                 resetContact()
-                if valid {
+                if let item, let match = current.first(where: {
+                    $0.text == item.text && $0.subtitle == item.subtitle && $0.additionalInfo == item.additionalInfo
+                }) {
                     clear()
-                    pickSuggestion(current[pick])
+                    pickSuggestion(match)
                 }
             }
             return
@@ -619,7 +636,7 @@ struct GoodTaigiGrid: View {
         if !raw.isEmpty {
             let words = currentSuggestions()
             if !words.isEmpty {
-                let index = GoodTaigiKeys.punctuationChoice(words, selected: selection, hanji: isFullWidth)
+                let index = GoodTaigiKeys.punctuationChoice(words, selected: selection, hanji: parent.keyboardContext.isHanjiFirst)
                 pickSuggestion(words[index])
             }
         }

@@ -64,6 +64,7 @@ import com.siansiansu.taigikeyboard.ime.text.candidates.candidateCellBackground
 import com.siansiansu.taigikeyboard.ime.text.candidates.candidateCellText
 import com.siansiansu.taigikeyboard.ime.text.candidates.candidateLineStyle
 import com.siansiansu.taigikeyboard.ime.text.keyboard.computeBottomInsetPadding
+import com.siansiansu.taigikeyboard.ime.text.keyboard.KeyboardAppearance
 import com.siansiansu.taigikeyboard.ime.text.smartbar.KeyboardChromeColors
 import com.siansiansu.taigikeyboard.ime.text.smartbar.iconRes
 import com.siansiansu.taigikeyboard.ime.theme.ThemeSurface
@@ -343,6 +344,50 @@ private fun CandidateRow(
     }
 }
 
+/** Same cells as the expand button. Only the grid owns the active pointer. */
+@Composable
+internal fun HeldCandidatePanel(
+    words: List<TaigiWord>,
+    focused: Int,
+    appearance: KeyboardAppearance,
+    isTPSLayout: Boolean,
+    isHanjiFirst: Boolean,
+    candidateDisplayMode: CandidateDisplayMode,
+    modifier: Modifier,
+) {
+    val context = LocalContext.current
+    val settings = appearance.colorSettings
+    val tints = settings.candidateTints
+    val colors = rememberCandidateOverlayColors(
+        settings.hashCode(), settings.candidateTextColor,
+        tints?.first ?: getColorFromAttr(context, R.attr.key_bgColor),
+        tints?.second ?: getColorFromAttr(context, R.attr.semiTransparentColor),
+        null,
+    )
+    val font = remember(appearance.typeface) { FontFamily(ComposeTypeface(appearance.typeface)) }
+    val first = focused / 16 * 16
+    BoxWithConstraints(modifier.themeBackground(settings.surface, colors.background)) {
+        val width = maxWidth / 4
+        val height = maxHeight / 4
+        Column {
+            repeat(4) { row ->
+                Row(Modifier.height(height)) {
+                    repeat(4) { col ->
+                        val index = first + row * 4 + col
+                        if (index in words.indices) {
+                            CandidateCell(
+                                CandidateRowLayout.RowItem(words[index], index, with(LocalDensity.current) { width.roundToPx() }),
+                                width, colors, font, isTPSLayout, isHanjiFirst, candidateDisplayMode,
+                                onClick = null, focused = index == focused,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
 @Composable
 private fun CandidateCell(
     item: CandidateRowLayout.RowItem,
@@ -352,7 +397,8 @@ private fun CandidateCell(
     isTPSLayout: Boolean,
     isHanjiFirst: Boolean,
     candidateDisplayMode: CandidateDisplayMode,
-    onClick: () -> Unit,
+    onClick: (() -> Unit)?,
+    focused: Boolean = false,
 ) {
     val word = item.word
     // First candidate (engine ranker top, index 0) gets the filled keycap-color hint — mirrors
@@ -363,7 +409,7 @@ private fun CandidateCell(
 
     val backgroundColor =
         candidateCellBackground(
-            isPressed = isPressed,
+            isPressed = isPressed || focused,
             isFirstCandidate = isFirstCandidate,
             firstCandidateColor = colors.firstCandidateBackground,
             pressedColor = colors.pressed,
@@ -375,7 +421,7 @@ private fun CandidateCell(
                 .width(cellWidth)
                 .heightIn(min = CellMinHeight)
                 .fillMaxHeight()
-                .clickable(interactionSource = interaction, indication = null, onClick = onClick),
+                .then(if (onClick == null) Modifier else Modifier.clickable(interactionSource = interaction, indication = null, onClick = onClick)),
         contentAlignment = Alignment.Center,
     ) {
         // The first-candidate cell insets its background vertically (legacy InsetDrawable) so the
@@ -389,8 +435,11 @@ private fun CandidateCell(
                     .background(backgroundColor),
         )
 
+        if (focused) {
+            Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 1.dp).size(6.dp).background(colors.primary, RoundedCornerShape(50)))
+        }
         Column(
-            modifier = Modifier.padding(vertical = CellVerticalPadding, horizontal = CellHorizontalPadding),
+            modifier = if (onClick == null) Modifier.padding(horizontal = 3.dp) else Modifier.padding(vertical = CellVerticalPadding, horizontal = CellHorizontalPadding),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             val displayRoman = if (isTPSLayout) word.tpsText else word.roman

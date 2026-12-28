@@ -18,7 +18,7 @@ enum GoodTaigiKeys {
         if selected > 0, words.indices.contains(selected) {
             return selected
         }
-        guard hanji, let first = words.first, first.additionalInfo["hanji"] == nil,
+        guard hanji, let first = words.first, first.additionalInfo["hanji"] == nil, first.additionalInfo["cellScript"] == nil,
               let span = first.additionalInfo["consumedBytes"] else { return 0 }
         return words.firstIndex {
             $0.additionalInfo["hanji"] != nil && $0.additionalInfo["consumedBytes"] == span && $0.additionalInfo["cellScript"] != "roman"
