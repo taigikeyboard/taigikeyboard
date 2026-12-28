@@ -189,6 +189,7 @@ pub fn mechanism(
             listed.prev_in_neutral,
             listed.at_buffer_start,
             config.effective_han_lo_auto_space(),
+            !config.is_tps_layout(),
             config.effective_han_lo_in_word_joiner(),
         )
     };
