@@ -151,31 +151,25 @@ pub fn edge_words_for_key_with_barriers(
     // on the user's `user_frequency` or the previous word's context, and
     // either is the edge when the dictionary has nothing under the key.
     for entry in custom {
-        homophones.push(RawCandidate {
-            space_tone_rank: tone_pin.space_tone_rank_user_row(&entry.roman),
-            ..custom_entry_to_candidate(
-                entry,
-                consumed_span,
-                ctx.freq_map,
-                ctx.now_ms,
-                ctx.context,
-                COVERAGE_KIND_FULL,
-                ctx.mode,
-            )
-        });
+        homophones.push(custom_entry_to_candidate(
+            entry,
+            consumed_span,
+            ctx.freq_map,
+            ctx.now_ms,
+            ctx.context,
+            COVERAGE_KIND_FULL,
+            ctx.mode,
+        ));
     }
     for entry in learned {
-        homophones.push(RawCandidate {
-            space_tone_rank: tone_pin.space_tone_rank_user_row(&entry.canonical_tl),
-            ..learned_entry_to_candidate(
-                entry,
-                consumed_span,
-                ctx.freq_map,
-                ctx.now_ms,
-                ctx.context,
-                COVERAGE_KIND_FULL,
-            )
-        });
+        homophones.push(learned_entry_to_candidate(
+            entry,
+            consumed_span,
+            ctx.freq_map,
+            ctx.now_ms,
+            ctx.context,
+            COVERAGE_KIND_FULL,
+        ));
     }
     // A custom row repeating a dictionary word replaces it, as in the list,
     // so slot 0 and the list show the same copy. A learned twin either shares
@@ -301,7 +295,6 @@ fn rival_homophones(
         .filter(|cand| {
             cand.rowid != winner.rowid
                 && cand.walker_cost != WALKER_COST_UNPRICED
-                && cand.space_tone_rank == winner.space_tone_rank
                 && has_hanji(cand)
         })
         .collect();
@@ -338,10 +331,10 @@ fn with_rivals(
 }
 
 /// The edge's word among its homophones: the [`CandidateSortKey`] the
-/// candidate list sorts by (E1 P5a / P5b) — a selected word first, then the
-/// tone a TPS space writes (§17 case 4), then a context hit, then the word the corpus writes most (`walker_cost`), with the
-/// dictionary score / freq / source dims only breaking an equal cost. Every homophone
-/// shares `coverage_kind` / `consumed_span`, so `raw_len = consumed_span.1`
+/// candidate list sorts by (E1 P5a / P5b) — a selected word first, then a
+/// context hit, then the word the corpus writes most (`walker_cost`), with the
+/// dictionary score / freq / source dims only breaking an equal cost. Every
+/// homophone shares `coverage_kind` / `consumed_span`, so `raw_len = consumed_span.1`
 /// pins `tier` equal; the insertion index breaks a full tie.
 ///
 /// With a previous-word context (§56) the pick may change the WORD but never
@@ -479,7 +472,6 @@ mod edge_word_pick_tests {
             bitmask: 0,
             user_weight,
             context_rank,
-            space_tone_rank: 0,
             coverage_kind: COVERAGE_KIND_FULL,
             is_custom: false,
         }
