@@ -12,6 +12,7 @@ mod composing_caret;
 mod composing_tps_cycle;
 mod confirm_composition_then_insert;
 mod continuous_abbrev;
+mod continuous_custom_display_roman;
 mod continuous_custom_priority;
 mod continuous_custom_reach;
 mod continuous_custom_unicode_form;

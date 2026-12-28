@@ -85,11 +85,11 @@ fn fetch_with_custom(
     fetch_cells(&cfg, raw, fetch)
 }
 
-/// A custom 聲 stored with the capital marker.
-fn custom_capital_siann() -> Vec<CustomEntry> {
+/// A custom row carrying the capital nasal marker in its Han-Lo hanji.
+fn custom_capital_siann_hanji() -> Vec<CustomEntry> {
     vec![CustomEntry {
-        roman: "SIA\u{1d3a}".into(),
-        hanji: Some("聲".into()),
+        roman: "siann".into(),
+        hanji: Some("我SIA\u{1d3a}".into()),
     }]
 }
 
@@ -97,19 +97,23 @@ fn custom_capital_siann() -> Vec<CustomEntry> {
 fn the_rule_is_triggered_by_the_marker_not_the_mode() {
     let _lock = engine_install_lock();
     install_fixture();
-    // TL has no nasal marker of its own, but a custom row that carries one
-    // follows the same rule the TL preedit already applies to a typed
-    // marker: as stored under the default (`SIAᴺ` after capitals), `ⁿ`
-    // when forced.
-    for (force_lowercase, expected) in [(false, "SIA\u{1d3a}"), (true, "SIA\u{207f}")] {
-        let cells = fetch_with_custom("SIANN", "tl", force_lowercase, custom_capital_siann());
+    // TL has no nasal marker of its own, so a POJ-saved custom roman converts
+    // to TL (`SIANN`); a custom row that still carries a nasal marker (e.g.
+    // inside its Han-Lo hanji) follows the same rule the TL preedit already
+    // applies to a typed marker: `SIAᴺ` under the default, `SIAⁿ` when forced.
+    for (force_lowercase, expected) in [(false, "我SIA\u{1d3a}"), (true, "我SIA\u{207f}")] {
+        let cells = fetch_with_custom("SIANN", "tl", force_lowercase, custom_capital_siann_hanji());
         assert!(
-            cells
-                .iter()
-                .any(|c| c.0.as_deref() == Some("聲") && c.1 == expected),
+            cells.iter().any(|c| c.0.as_deref() == Some(expected)),
             "force_lowercase={force_lowercase}: {cells:?}"
         );
     }
+    let poj_roman_custom = vec![CustomEntry {
+        roman: "SIA\u{1d3a}".into(),
+        hanji: Some("聲".into()),
+    }];
+    let cells = fetch_with_custom("SIANN", "tl", false, poj_roman_custom);
+    assert_eq!(cell_with_hanji(&cells, "聲").1, "SIANN");
 }
 
 #[test]
