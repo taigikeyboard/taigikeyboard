@@ -3,7 +3,7 @@
 // after its key, and the markup's selected option or `checked` is that key's
 // default. `data-boolean` marks a select over a stored boolean, `data-requires` a
 // checkbox that greys, keeping its value, while the one it names is off. A
-// section's `.setting-reset` drops its rows' keys, and the one in `data-also`, which
+// section's `.setting-reset` drops its rows' keys, and those in `data-also`, which
 // no row shows. `data-keep` marks a row it leaves: as on the desktops, a reset does
 // not switch the language under the user.
 
@@ -325,7 +325,11 @@ export class Settings {
       }
     }
     if (button.dataset.also) {
-      delete values[button.dataset.also];
+      for (const key of button.dataset.also.trim().split(/\s+/)) {
+        if (key) {
+          delete values[key];
+        }
+      }
     }
     this.#changed();
   }
