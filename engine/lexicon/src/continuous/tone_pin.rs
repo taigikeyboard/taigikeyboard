@@ -139,20 +139,6 @@ impl TonePin {
         }
     }
 
-    /// The `CandidateSortKey` `space_tone` rank of an admitted `reading`.
-    /// Every TPS keyboard space (interior or trailing) now strictly pins
-    /// tones 1 / 4 via [`TpsCloseKind::SpaceClosed`], while
-    /// [`TpsCloseKind::Boundary`] is reserved for a hyphen-only `-` separator
-    /// that must not bias tone ordering — so this always returns `0`.
-    pub(super) fn space_tone_rank(&self, _matched_key: Option<&str>, _reading: &str) -> u8 {
-        0
-    }
-
-    /// [`TonePin::space_tone_rank`] of a custom or learned row.
-    pub(super) fn space_tone_rank_user_row(&self, _roman: &str) -> u8 {
-        0
-    }
-
     /// [`TonePin::admits`] for a `custom_dictionary.db` entry: custom
     /// entries are synthesized whole-buffer (no matched key), and their
     /// roman may be stored in the user's native POJ form, so it is folded
@@ -814,31 +800,17 @@ mod tps_close_pin_tests {
         }
     }
 
-    // Hyphen-only `Boundary` never biases tone order (even alongside a mark),
-    // while `SpaceClosed` strictly filters to tones 1 / 4.
+    // A hyphen-only `Boundary` admits every tone, while `SpaceClosed` strictly
+    // filters to tones 1 / 4.
     #[test]
-    fn hyphen_boundary_does_not_bias_space_tone_rank() {
+    fn hyphen_boundary_admits_the_tones_a_space_drops() {
         let hyphen = pin("ㄍㆲㄍㄛ", &[close(6, Boundary), close(12, Marked('3'))]);
+        assert!(hyphen.admits(Some("tps:ㄍㆲㄍㄛ"), "kong-kò"));
         assert!(hyphen.admits(Some("tps:ㄍㆲㄍㄛ"), "kóng-kò"));
-        assert_eq!(hyphen.space_tone_rank(Some("tps:ㄍㆲㄍㄛ"), "kong-kò"), 0);
-        assert_eq!(hyphen.space_tone_rank(Some("tps:ㄍㆲㄍㄛ"), "kóng-kò"), 0);
-        assert_eq!(hyphen.space_tone_rank_user_row("kong-kò"), 0);
-        assert_eq!(hyphen.space_tone_rank_user_row("kóng-kò"), 0);
 
         let spaced = pin("ㄍㆲㄍㄛ", &[close(6, SpaceClosed), close(12, Marked('3'))]);
         assert!(spaced.admits(Some("tps:ㄍㆲㄍㄛ"), "kong-kò"));
         assert!(!spaced.admits(Some("tps:ㄍㆲㄍㄛ"), "kóng-kò"));
-    }
-
-    #[test]
-    fn no_space_or_no_mark_ranks_nothing() {
-        // No space: `ㄐㄧㆵㆤ˫` 一下 keeps its order (#1419).
-        let marked = pin("ㄍㆲㄍㄛ", &[close(12, Marked('3'))]);
-        assert_eq!(marked.space_tone_rank(None, "kóng-kò"), 0);
-        // No mark: the user is not typing tones (§31 `ㄉㄞ`␣`ㄍㄧ`).
-        let spaced = pin("ㄍㆲㄍㄛ", &[close(6, Boundary)]);
-        assert_eq!(spaced.space_tone_rank(None, "kóng-kò"), 0);
-        assert_eq!(super::TonePin::None.space_tone_rank(None, "kóng-kò"), 0);
     }
 
     #[test]

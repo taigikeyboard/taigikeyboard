@@ -247,11 +247,10 @@ fn partial_tone_phrases_with_only_final_tone_mark_convert_to_dictionary_words() 
     }
 }
 
-// §17 case 4: the word list orders the tone an interior space writes first
-// among the words of one length, with text typed past them too, and keeps
-// longer words ahead of shorter ones.
+// §17 case 4: the word list offers only the tone an interior space writes, with
+// text typed past it too, and keeps longer words ahead of shorter ones.
 #[test]
-fn a_front_word_list_puts_the_tone_the_space_writes_first() {
+fn a_front_word_list_keeps_only_the_tone_the_space_writes() {
     if !production_lexicon_ready() {
         eprintln!("production artifacts absent — run `make dict`; skipping.");
         return;
