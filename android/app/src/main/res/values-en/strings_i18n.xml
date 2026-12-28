@@ -265,9 +265,9 @@
     <string name="i18n_settings_vibrationFeedback">Vibration</string>
     <string name="i18n_settings_doubleTapOO">Double-tap oo → o͘</string>
     <string name="i18n_settings_doubleTapNN">Double-tap nn → ⁿ</string>
-    <string name="i18n_settings_nasalMarkerUppercase">Nasal mark in POJ capitals</string>
-    <string name="i18n_settings_nasalMarkerUppercaseCapital">ᴺ (SIÂᴺ)</string>
-    <string name="i18n_settings_nasalMarkerUppercaseSmall">ⁿ (SIÂⁿ)</string>
+    <string name="i18n_settings_nasalMarkerUppercase">POJ nasal mark</string>
+    <string name="i18n_settings_nasalMarkerUppercaseCapital">SIÂᴺ, TIUᴺ</string>
+    <string name="i18n_settings_nasalMarkerUppercaseSmall">SIÂⁿ, TIUⁿ</string>
     <string name="i18n_settings_khinsiannInHanji">Neutral Tone in Hanji (--)</string>
     <string name="i18n_settings_hanLoMixed">Romanized Words as Candidates</string>
     <string name="i18n_settings_hanLoMixedInfo">Offer each word\'s romanization as its own candidate for mixed Hanji and romanization writing.</string>

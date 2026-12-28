@@ -55,6 +55,7 @@ final class SettingsStoreTests: XCTestCase {
         userDefaults.set(true, forKey: SettingsStore.Keys.isLiteralRomanCandidateEnabled.name)
         userDefaults.set(SyllableSeparator.space.rawValue, forKey: SettingsStore.Keys.syllableSeparator.name)
         userDefaults.set(false, forKey: SettingsStore.Keys.isNasalMarkerUppercaseEnabled.name)
+        userDefaults.set(NasalMarkerCaseMode.firstN.rawValue, forKey: SettingsStore.Keys.nasalMarkerCaseMode.name)
         userDefaults.set(true, forKey: SettingsStore.Keys.isKhinsiannInHanjiEnabled.name)
         userDefaults.set(true, forKey: SettingsStore.Keys.isOutputBothScripts.name)
         userDefaults.set(false, forKey: SettingsStore.Keys.isTpsAutoCorrectEnabled.name)
@@ -86,6 +87,7 @@ final class SettingsStoreTests: XCTestCase {
             XCTAssertNil(userDefaults.object(forKey: key.name), "\(key.name) removed, not written")
         }
         XCTAssertNil(userDefaults.object(forKey: SettingsStore.Keys.syllableSeparator.name), "removed, not written")
+        XCTAssertNil(userDefaults.object(forKey: SettingsStore.Keys.nasalMarkerCaseMode.name), "removed, not written")
         XCTAssertEqual(store.candidateLayout, .horizontal, "外觀's key")
         XCTAssertEqual(store.updateLastNotifiedVersion, "1.0.0", "bookkeeping")
     }

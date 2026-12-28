@@ -127,7 +127,7 @@ test("markup drift fails the build", () => {
   assert.throws(() => optionsMarkup("<p>no form</p>"), /form id="settings"/);
 });
 
-test("all 12 inline captions are scoped for web and kept in the ChromeOS form", () => {
+test("all 13 inline captions are scoped for web and kept in the ChromeOS form", () => {
   assert.deepEqual(CAPTIONS, {
     "settings.toneSchemeStandard": "settings.toneSchemeStandardInfo",
     "settings.toneSchemeTelex": "settings.toneSchemeTelexInfo",
@@ -139,6 +139,7 @@ test("all 12 inline captions are scoped for web and kept in the ChromeOS form", 
     "settings.outputBothScripts": "settings.outputBothScriptsInfo",
     "settings.khinsiannInHanji": "settings.khinsiannInHanjiInfo",
     "settings.syllableSeparator": "settings.syllableSeparatorInfo",
+    "settings.nasalMarkerUppercase": "settings.nasalMarkerUppercaseInfo",
     "settings.autoSpace": "settings.autoSpaceInfo",
     "settings.hanLoAutoSpace": "settings.hanLoAutoSpaceInfo",
     "settings.hanLoInWordHyphen": "settings.hanLoInWordHyphenInfo",
@@ -167,6 +168,7 @@ test("all 12 inline captions are scoped for web and kept in the ChromeOS form", 
     "outputBothScripts",
     "khinsiannInHanjiEnabled",
     "syllableSeparator",
+    "nasalMarkerCaseMode",
     "autoSpaceEnabled",
     "hanLoAutoSpaceEnabled",
     "hanLoInWordHyphenEnabled",

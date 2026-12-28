@@ -73,8 +73,8 @@ struct GeneralSettingsView: View {
 
     @AppStorage(SettingsStore.Keys.syllableSeparator.name)
     private var syllableSeparator = SettingsStore.Keys.syllableSeparator.defaultValue
-    @AppStorage(SettingsStore.Keys.isNasalMarkerUppercaseEnabled.name)
-    private var isNasalMarkerUppercaseEnabled = SettingsStore.Keys.isNasalMarkerUppercaseEnabled.defaultValue
+    @AppStorage(SettingsStore.Keys.nasalMarkerCaseMode.name)
+    private var nasalMarkerCaseMode = SettingsStore.Keys.nasalMarkerCaseMode.defaultValue
     @AppStorage(SettingsStore.Keys.isKhinsiannInHanjiEnabled.name)
     private var isKhinsiannInHanjiEnabled = SettingsStore.Keys.isKhinsiannInHanjiEnabled.defaultValue
     @AppStorage(SettingsStore.Keys.isHanLoMixedEnabled.name)
@@ -247,16 +247,15 @@ struct GeneralSettingsView: View {
                 }
 
                 // Nasal mark in POJ capitals (§53): the other setting that shapes the
-                // output's romanization — a pop-up over the stored switch, ᴺ or ⁿ.
-                Picker(selection: $isNasalMarkerUppercaseEnabled) {
-                    Text(language.string(.settingsNasalMarkerUppercaseCapital)).tag(true)
-                    Text(language.string(.settingsNasalMarkerUppercaseSmall)).tag(false)
+                // output's romanization — a three-state pop-up: ᴺ, ⁿ, or follow first n.
+                Picker(selection: $nasalMarkerCaseMode) {
+                    ForEach(NasalMarkerCaseMode.allCases, id: \.self) { mode in
+                        Text(language.string(mode.displayNameKey)).tag(mode)
+                    }
                 } label: {
                     SettingsRowLabel(
                         titleKey: .settingsNasalMarkerUppercase,
-                        selectedOptionKey: isNasalMarkerUppercaseEnabled
-                            ? .settingsNasalMarkerUppercaseCapital
-                            : .settingsNasalMarkerUppercaseSmall,
+                        selectedOptionKey: nasalMarkerCaseMode.displayNameKey,
                     )
                 }
 

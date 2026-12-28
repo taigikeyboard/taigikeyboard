@@ -698,6 +698,7 @@ test("a section's reset takes back its own rows and keeps the language", async (
       inputMode: "poj",
       displayLanguage: "en",
       lastRomanizationMode: "poj",
+      nasalMarkerUppercaseEnabled: false,
       candidateAppearanceMode: "dark",
     },
   });

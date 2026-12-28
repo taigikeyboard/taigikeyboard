@@ -211,6 +211,7 @@ const CAPTIONED_GENERAL_ROWS = [
   ["outputBothScripts", "settings.outputBothScriptsInfo"],
   ["khinsiannInHanjiEnabled", "settings.khinsiannInHanjiInfo"],
   ["syllableSeparator", "settings.syllableSeparatorInfo"],
+  ["nasalMarkerCaseMode", "settings.nasalMarkerUppercaseInfo"],
   ["autoSpaceEnabled", "settings.autoSpaceInfo"],
   ["hanLoAutoSpaceEnabled", "settings.hanLoAutoSpaceInfo"],
   ["hanLoInWordHyphenEnabled", "settings.hanLoInWordHyphenInfo"],
@@ -237,7 +238,7 @@ function stringFor(lang, key) {
 test("General settings show inline captions and swap Tone Keys live", async ({
   page,
 }) => {
-  expect(Object.keys(CAPTIONS)).toHaveLength(12);
+  expect(Object.keys(CAPTIONS)).toHaveLength(13);
   await open(page, { settings: { displayLanguage: "en" } });
 
   for (const [name, captionKey] of CAPTIONED_GENERAL_ROWS) {

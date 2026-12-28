@@ -32,9 +32,11 @@ pub fn handle(request: &CaseRequest, config: &AppConfig) -> Option<CaseResponse>
             transform_input_case(&req.text, proto_to_letter_case(req.letter_case()))
         }
     };
-    // ⁿ becomes ᴺ in capitals OFF (§53): the raise-only ops write `ᴺ` after a capital; fold
-    // it back so the platform never receives the capital marker.
-    let output = if config.force_lowercase_nasal_marker {
+    // Always-lowercase nasal marker (§53): the raise-only ops write `ᴺ` after a
+    // capital; fold it back so the platform never receives the capital marker.
+    let output = if config.effective_nasal_marker_case_mode()
+        == protos::engine::NasalMarkerCaseMode::AlwaysLowercase
+    {
         crate::case_transform::lowercase_nasal_markers(&output)
     } else {
         output

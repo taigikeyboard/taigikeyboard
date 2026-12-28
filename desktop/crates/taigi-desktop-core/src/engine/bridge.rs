@@ -9,7 +9,7 @@ use protos::engine::{
 };
 
 use super::lexicon::dictionary_toggles;
-use crate::settings::EngineSettings;
+use crate::settings::{EngineSettings, NasalMarkerCaseMode};
 
 static LAST_REQUEST_ID: AtomicU32 = AtomicU32::new(0);
 
@@ -119,7 +119,9 @@ pub(super) fn app_config(settings: &EngineSettings) -> AppConfig {
         is_hanji_first: settings.is_hanji_first,
         candidate_display_mode: settings.candidate_display_mode.wire() as i32,
         syllable_separator: settings.syllable_separator.wire() as i32,
-        force_lowercase_nasal_marker: !settings.is_nasal_marker_uppercase_enabled,
+        force_lowercase_nasal_marker: settings.nasal_marker_case_mode
+            == NasalMarkerCaseMode::AlwaysLowercase,
+        nasal_marker_case_mode: settings.nasal_marker_case_mode.wire() as i32,
         tps_or_maps_to_er: super::TPS_OR_MAPS_TO_ER,
         hanji_conversion: settings
             .is_hanji_conversion_enabled
@@ -229,16 +231,37 @@ mod tests {
 
     // INVARIANT_NASAL_MARKER_CASE_FOLLOWS_THE_SWITCH (behavioral-invariants.md §53)
     #[test]
-    fn nasal_marker_uppercase_off_forces_the_lowercase_marker_through_the_config() {
+    fn nasal_marker_case_mode_reaches_the_config_with_legacy_bool_in_sync() {
+        use protos::engine::NasalMarkerCaseMode as WireNasalMarkerCaseMode;
+        let default = app_config(&EngineSettings::default());
         assert!(
-            !app_config(&EngineSettings::default()).force_lowercase_nasal_marker,
-            "ships ON = wire default"
+            !default.force_lowercase_nasal_marker,
+            "ships FollowPreviousLetter"
         );
-        let settings = EngineSettings {
-            is_nasal_marker_uppercase_enabled: false,
+        assert_eq!(
+            default.nasal_marker_case_mode(),
+            WireNasalMarkerCaseMode::FollowPreviousLetter
+        );
+
+        let always_lower = app_config(&EngineSettings {
+            nasal_marker_case_mode: NasalMarkerCaseMode::AlwaysLowercase,
             ..EngineSettings::default()
-        };
-        assert!(app_config(&settings).force_lowercase_nasal_marker);
+        });
+        assert!(always_lower.force_lowercase_nasal_marker);
+        assert_eq!(
+            always_lower.nasal_marker_case_mode(),
+            WireNasalMarkerCaseMode::AlwaysLowercase
+        );
+
+        let first_n = app_config(&EngineSettings {
+            nasal_marker_case_mode: NasalMarkerCaseMode::FollowFirstN,
+            ..EngineSettings::default()
+        });
+        assert!(!first_n.force_lowercase_nasal_marker);
+        assert_eq!(
+            first_n.nasal_marker_case_mode(),
+            WireNasalMarkerCaseMode::FollowFirstN
+        );
     }
 
     #[test]

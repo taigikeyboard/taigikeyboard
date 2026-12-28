@@ -97,6 +97,7 @@ pub fn key_path_settings() -> Vec<KeyPathSetting> {
         KeyPathSetting::choice(keys::TONE_INPUT_SCHEME),
         KeyPathSetting::choice(keys::CANDIDATE_DISPLAY_MODE),
         KeyPathSetting::choice(keys::SYLLABLE_SEPARATOR),
+        KeyPathSetting::choice(keys::NASAL_MARKER_CASE_MODE),
     ]
     .into_iter()
     .chain(switches)

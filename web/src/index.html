@@ -145,10 +145,11 @@
               <option value="none" data-i18n="settings.syllableSeparatorNone">None</option>
             </select>
           </label>
-          <label class="setting"><span data-i18n="settings.nasalMarkerUppercase">Nasal mark in POJ capitals</span>
-            <select name="nasalMarkerUppercaseEnabled" data-boolean>
-              <option value="true" selected data-i18n="settings.nasalMarkerUppercaseCapital">ᴺ (SIÂᴺ)</option>
-              <option value="false" data-i18n="settings.nasalMarkerUppercaseSmall">ⁿ (SIÂⁿ)</option>
+          <label class="setting"><span data-i18n="settings.nasalMarkerUppercase">POJ nasal mark</span>
+            <select name="nasalMarkerCaseMode">
+              <option value="capital" selected data-i18n="settings.nasalMarkerUppercaseCapital">SIÂᴺ, TIUᴺ</option>
+              <option value="small" data-i18n="settings.nasalMarkerUppercaseSmall">SIÂⁿ, TIUⁿ</option>
+              <option value="firstN" data-i18n="settings.nasalMarkerUppercaseFirstN">SIÂᴺ, TIUⁿ</option>
             </select>
           </label>
           <label class="setting"><span data-i18n="settings.autoSpace">Romanization Auto-Space</span>
@@ -170,7 +171,7 @@
               <option value="poj">Pe̍h-ōe-jī</option>
             </select>
           </label>
-          <button class="setting-reset" type="button" data-also="lastRomanizationMode" data-i18n="theme.editorResetAll">Reset to Defaults</button>
+          <button class="setting-reset" type="button" data-also="lastRomanizationMode nasalMarkerUppercaseEnabled" data-i18n="theme.editorResetAll">Reset to Defaults</button>
         </details>
         <details class="sidebar-section">
           <summary data-i18n="desktop.appearanceTab">Appearance</summary>

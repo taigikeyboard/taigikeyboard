@@ -2,7 +2,7 @@
 //! (`normalize_tone`, `to_tone_marks`, `tone_digits_to_marks`) and back to numbers.
 
 use crate::api::{composing_mode, is_letter_like, InputMode};
-use crate::case_transform::{apply_nasal_marker_case, match_case};
+use crate::case_transform::{apply_nasal_marker_case, match_case, nasal_marker_case_mode};
 use crate::syllable::{is_stop_tone, normalize_to_tl, split_initial_final, strip_tone_mark};
 use crate::tps::is_zhuyin;
 use protos::engine::AppConfig;
@@ -76,7 +76,11 @@ fn fold_double_o(input: &str) -> String {
     result
 }
 
-/// Vowel + "nn" → vowel + "ⁿ".
+/// Vowel + "nn" → vowel + nasal marker, with the FIRST `n`'s case deciding the
+/// marker (`nn`/`nN` → `ⁿ`, `Nn`/`NN` → `ᴺ`), mirroring [`fold_double_o`].
+/// `apply_nasal_marker_case` then either keeps that first-`n` decision
+/// (`FollowFirstN`), normalizes to the preceding letter (`FollowPreviousLetter`),
+/// or forces lowercase `ⁿ` (`AlwaysLowercase`).
 fn convert_nasal_double_n(input: &str) -> String {
     const NASAL_VOWELS: &str = "aeiouAEIOU";
     let chars: Vec<char> = input.chars().collect();
@@ -89,7 +93,11 @@ fn convert_nasal_double_n(input: &str) -> String {
             && i > 0
             && NASAL_VOWELS.contains(chars[i - 1])
         {
-            result.push('\u{207F}');
+            result.push(if chars[i] == 'N' {
+                '\u{1D3A}'
+            } else {
+                '\u{207F}'
+            });
             i += 2;
         } else {
             result.push(chars[i]);
@@ -113,7 +121,7 @@ pub fn normalize_tone(input: &str, config: &AppConfig) -> String {
     } else {
         to_tone_marks(&preprocessed, mode)
     };
-    apply_nasal_marker_case(&tone_marked, config.force_lowercase_nasal_marker).into_owned()
+    apply_nasal_marker_case(&tone_marked, nasal_marker_case_mode(config)).into_owned()
 }
 
 /// Stable text component of a literal candidate's learning identity.
@@ -127,7 +135,7 @@ pub fn literal_learning_text(input: &str, config: &AppConfig) -> String {
     let mode = composing_mode(config);
     let preprocessed = preprocess_for_normalize_tone(input, mode, config);
     let tone_marked = to_tone_marks(&preprocessed, mode);
-    apply_nasal_marker_case(&tone_marked, config.force_lowercase_nasal_marker).into_owned()
+    apply_nasal_marker_case(&tone_marked, nasal_marker_case_mode(config)).into_owned()
 }
 
 fn renders_roman_tones(config: &AppConfig, mode: InputMode) -> bool {

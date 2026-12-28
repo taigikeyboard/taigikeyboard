@@ -265,9 +265,9 @@
     <string name="i18n_settings_vibrationFeedback">バイブレーション</string>
     <string name="i18n_settings_doubleTapOO">oo を続けて入力 → o͘</string>
     <string name="i18n_settings_doubleTapNN">nn を続けて入力 → ⁿ</string>
-    <string name="i18n_settings_nasalMarkerUppercase">白話字の大文字での鼻音記号</string>
-    <string name="i18n_settings_nasalMarkerUppercaseCapital">ᴺ（SIÂᴺ）</string>
-    <string name="i18n_settings_nasalMarkerUppercaseSmall">ⁿ（SIÂⁿ）</string>
+    <string name="i18n_settings_nasalMarkerUppercase">白話字の鼻音記号</string>
+    <string name="i18n_settings_nasalMarkerUppercaseCapital">SIÂᴺ、TIUᴺ</string>
+    <string name="i18n_settings_nasalMarkerUppercaseSmall">SIÂⁿ、TIUⁿ</string>
     <string name="i18n_settings_khinsiannInHanji">漢字に軽声（--）を表示</string>
     <string name="i18n_settings_hanLoMixed">ローマ字語も候補に</string>
     <string name="i18n_settings_hanLoMixedInfo">各語にローマ字の候補も加え、漢字とローマ字の混在文を書きやすくします。</string>

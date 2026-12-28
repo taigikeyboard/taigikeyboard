@@ -1056,6 +1056,79 @@ public  final class AppConfig extends
     hanLoInWordHyphenEnabled_ = false;
   }
 
+  public static final int NASAL_MARKER_CASE_MODE_FIELD_NUMBER = 26;
+  private int nasalMarkerCaseMode_;
+  /**
+   * <pre>
+   * Three-state POJ nasal-marker casing (§53). When UNSPECIFIED (0), falls
+   * back to `force_lowercase_nasal_marker` (field 11) via
+   * `AppConfig::effective_nasal_marker_case_mode`.
+   * </pre>
+   *
+   * <code>.taigi.engine.NasalMarkerCaseMode nasal_marker_case_mode = 26;</code>
+   * @return The enum numeric value on the wire for nasalMarkerCaseMode.
+   */
+  @java.lang.Override
+  public int getNasalMarkerCaseModeValue() {
+    return nasalMarkerCaseMode_;
+  }
+  /**
+   * <pre>
+   * Three-state POJ nasal-marker casing (§53). When UNSPECIFIED (0), falls
+   * back to `force_lowercase_nasal_marker` (field 11) via
+   * `AppConfig::effective_nasal_marker_case_mode`.
+   * </pre>
+   *
+   * <code>.taigi.engine.NasalMarkerCaseMode nasal_marker_case_mode = 26;</code>
+   * @return The nasalMarkerCaseMode.
+   */
+  @java.lang.Override
+  public com.siansiansu.taigikeyboard.engine.proto.NasalMarkerCaseMode getNasalMarkerCaseMode() {
+    com.siansiansu.taigikeyboard.engine.proto.NasalMarkerCaseMode result = com.siansiansu.taigikeyboard.engine.proto.NasalMarkerCaseMode.forNumber(nasalMarkerCaseMode_);
+    return result == null ? com.siansiansu.taigikeyboard.engine.proto.NasalMarkerCaseMode.UNRECOGNIZED : result;
+  }
+  /**
+   * <pre>
+   * Three-state POJ nasal-marker casing (§53). When UNSPECIFIED (0), falls
+   * back to `force_lowercase_nasal_marker` (field 11) via
+   * `AppConfig::effective_nasal_marker_case_mode`.
+   * </pre>
+   *
+   * <code>.taigi.engine.NasalMarkerCaseMode nasal_marker_case_mode = 26;</code>
+   * @param value The enum numeric value on the wire for nasalMarkerCaseMode to set.
+   */
+  private void setNasalMarkerCaseModeValue(int value) {
+      nasalMarkerCaseMode_ = value;
+  }
+  /**
+   * <pre>
+   * Three-state POJ nasal-marker casing (§53). When UNSPECIFIED (0), falls
+   * back to `force_lowercase_nasal_marker` (field 11) via
+   * `AppConfig::effective_nasal_marker_case_mode`.
+   * </pre>
+   *
+   * <code>.taigi.engine.NasalMarkerCaseMode nasal_marker_case_mode = 26;</code>
+   * @param value The nasalMarkerCaseMode to set.
+   * @throws IllegalArgumentException if UNRECOGNIZED is provided.
+   */
+  private void setNasalMarkerCaseMode(com.siansiansu.taigikeyboard.engine.proto.NasalMarkerCaseMode value) {
+    nasalMarkerCaseMode_ = value.getNumber();
+
+  }
+  /**
+   * <pre>
+   * Three-state POJ nasal-marker casing (§53). When UNSPECIFIED (0), falls
+   * back to `force_lowercase_nasal_marker` (field 11) via
+   * `AppConfig::effective_nasal_marker_case_mode`.
+   * </pre>
+   *
+   * <code>.taigi.engine.NasalMarkerCaseMode nasal_marker_case_mode = 26;</code>
+   */
+  private void clearNasalMarkerCaseMode() {
+
+    nasalMarkerCaseMode_ = 0;
+  }
+
   public static com.siansiansu.taigikeyboard.engine.proto.AppConfig parseFrom(
       java.nio.ByteBuffer data)
       throws com.google.protobuf.InvalidProtocolBufferException {
@@ -2251,6 +2324,83 @@ public  final class AppConfig extends
       return this;
     }
 
+    /**
+     * <pre>
+     * Three-state POJ nasal-marker casing (§53). When UNSPECIFIED (0), falls
+     * back to `force_lowercase_nasal_marker` (field 11) via
+     * `AppConfig::effective_nasal_marker_case_mode`.
+     * </pre>
+     *
+     * <code>.taigi.engine.NasalMarkerCaseMode nasal_marker_case_mode = 26;</code>
+     * @return The enum numeric value on the wire for nasalMarkerCaseMode.
+     */
+    @java.lang.Override
+    public int getNasalMarkerCaseModeValue() {
+      return instance.getNasalMarkerCaseModeValue();
+    }
+    /**
+     * <pre>
+     * Three-state POJ nasal-marker casing (§53). When UNSPECIFIED (0), falls
+     * back to `force_lowercase_nasal_marker` (field 11) via
+     * `AppConfig::effective_nasal_marker_case_mode`.
+     * </pre>
+     *
+     * <code>.taigi.engine.NasalMarkerCaseMode nasal_marker_case_mode = 26;</code>
+     * @param value The nasalMarkerCaseMode to set.
+     * @throws IllegalArgumentException if UNRECOGNIZED is provided.
+     * @return This builder for chaining.
+     */
+    public Builder setNasalMarkerCaseModeValue(int value) {
+      copyOnWrite();
+      instance.setNasalMarkerCaseModeValue(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Three-state POJ nasal-marker casing (§53). When UNSPECIFIED (0), falls
+     * back to `force_lowercase_nasal_marker` (field 11) via
+     * `AppConfig::effective_nasal_marker_case_mode`.
+     * </pre>
+     *
+     * <code>.taigi.engine.NasalMarkerCaseMode nasal_marker_case_mode = 26;</code>
+     * @return The nasalMarkerCaseMode.
+     */
+    @java.lang.Override
+    public com.siansiansu.taigikeyboard.engine.proto.NasalMarkerCaseMode getNasalMarkerCaseMode() {
+      return instance.getNasalMarkerCaseMode();
+    }
+    /**
+     * <pre>
+     * Three-state POJ nasal-marker casing (§53). When UNSPECIFIED (0), falls
+     * back to `force_lowercase_nasal_marker` (field 11) via
+     * `AppConfig::effective_nasal_marker_case_mode`.
+     * </pre>
+     *
+     * <code>.taigi.engine.NasalMarkerCaseMode nasal_marker_case_mode = 26;</code>
+     * @param value The enum numeric value on the wire for nasalMarkerCaseMode to set.
+     * @return This builder for chaining.
+     */
+    public Builder setNasalMarkerCaseMode(com.siansiansu.taigikeyboard.engine.proto.NasalMarkerCaseMode value) {
+      copyOnWrite();
+      instance.setNasalMarkerCaseMode(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Three-state POJ nasal-marker casing (§53). When UNSPECIFIED (0), falls
+     * back to `force_lowercase_nasal_marker` (field 11) via
+     * `AppConfig::effective_nasal_marker_case_mode`.
+     * </pre>
+     *
+     * <code>.taigi.engine.NasalMarkerCaseMode nasal_marker_case_mode = 26;</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearNasalMarkerCaseMode() {
+      copyOnWrite();
+      instance.clearNasalMarkerCaseMode();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:taigi.engine.AppConfig)
   }
   @java.lang.Override
@@ -2289,12 +2439,13 @@ public  final class AppConfig extends
             "autoSpaceEnabled_",
             "hanLoAutoSpaceEnabled_",
             "hanLoInWordHyphenEnabled_",
+            "nasalMarkerCaseMode_",
           };
           java.lang.String info =
-              "\u0000\u0015\u0000\u0001\u0002\u0019\u0015\u0000\u0000\u0000\u0002\u0208\u0003\u0007" +
+              "\u0000\u0016\u0000\u0001\u0002\u001a\u0016\u0000\u0000\u0000\u0002\u0208\u0003\u0007" +
               "\u0004\u0007\u0005\u0007\b\u0007\t\f\u000b\u0007\f\u0007\r\u1009\u0000\u000e\f\u000f" +
               "\u1009\u0001\u0010\u0007\u0011\u0007\u0012\u0007\u0013\u0007\u0014\u0007\u0015\u0007" +
-              "\u0016\u1009\u0002\u0017\u0007\u0018\u0007\u0019\u0007";
+              "\u0016\u1009\u0002\u0017\u0007\u0018\u0007\u0019\u0007\u001a\f";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

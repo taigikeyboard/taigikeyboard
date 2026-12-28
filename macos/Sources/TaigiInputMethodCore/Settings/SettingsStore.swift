@@ -102,6 +102,11 @@ final class SettingsStore: @unchecked Sendable {
             name: "nasalMarkerUppercaseEnabled",
             defaultValue: EngineSettings.defaults.isNasalMarkerUppercaseEnabled,
         )
+        /// Stored as the enum's raw value like `syllableSeparator`.
+        static let nasalMarkerCaseMode = SettingsKey(
+            name: "nasalMarkerCaseMode",
+            defaultValue: EngineSettings.defaults.nasalMarkerCaseMode,
+        )
         static let isKhinsiannInHanjiEnabled = SettingsKey(
             name: "khinsiannInHanjiEnabled",
             defaultValue: EngineSettings.defaults.isKhinsiannInHanjiEnabled,
@@ -981,6 +986,7 @@ final class SettingsStore: @unchecked Sendable {
             Keys.isLiteralRomanCandidateEnabled.name,
             Keys.syllableSeparator.name,
             Keys.isNasalMarkerUppercaseEnabled.name,
+            Keys.nasalMarkerCaseMode.name,
             Keys.isKhinsiannInHanjiEnabled.name,
         )
     }

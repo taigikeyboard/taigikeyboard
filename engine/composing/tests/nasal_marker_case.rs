@@ -8,7 +8,7 @@
 //!
 //! Hermetic `LexiconHandle` install comes from `tests/common/mod.rs`.
 
-use protos::engine::AppConfig;
+use protos::engine::{AppConfig, NasalMarkerCaseMode};
 
 use crate::common;
 use crate::common::Fetch;
@@ -42,6 +42,13 @@ fn fixture_rows() -> Vec<Row> {
             syll: 1,
             freq: 100,
         },
+        Row {
+            toneless_key: "annesiann",
+            hanji: "按呢聲",
+            tl: "an-ne-siann",
+            syll: 3,
+            freq: 9000,
+        },
     ]
 }
 
@@ -50,7 +57,7 @@ fn install_fixture() {
     let dict_path = write_temp("dictionary.bin", &build_tkdb_v4(&rows));
     let fst_path = build_dictionary_fst(&rows);
     let association_path = write_temp("association.bin", &empty_association_bin());
-    let syllables_path = build_syllables_fst(&["siann1", "im1"]);
+    let syllables_path = build_syllables_fst(&["siann1", "im1", "an1", "ne1"]);
     install_lexicon(&fst_path, &dict_path, &association_path, &syllables_path);
 }
 
@@ -207,6 +214,106 @@ fn under_a_roman_only_display_the_literal_and_the_dictionary_row_now_read_the_sa
             cells.iter().filter(|c| c.1 == expected).count(),
             1,
             "one cell reads {expected}: {cells:?}"
+        );
+    }
+}
+
+fn fetch_with_mode(raw: &str, mode: NasalMarkerCaseMode) -> Vec<Cell> {
+    let cfg = AppConfig {
+        nn_doubletap_enabled: true,
+        nasal_marker_case_mode: mode as i32,
+        ..config("poj")
+    };
+    fetch_cells(&cfg, raw, Fetch::default())
+}
+
+#[test]
+fn follow_first_n_distinguishes_all_four_nn_case_combinations() {
+    let _lock = engine_install_lock();
+    install_fixture();
+    // Four-way contrast for both lowercase-stem and uppercase-stem inputs:
+    // nn / nN → ⁿ (U+207F), Nn / NN → ᴺ (U+1D3A).
+    let cases = [
+        ("siann", "sia\u{207f}", "sia\u{207f}"),
+        ("sianN", "sia\u{207f}", "sia\u{207f}"),
+        ("siaNn", "sia\u{1d3a}", "sia\u{1d3a}"),
+        ("siaNN", "sia\u{1d3a}", "sia\u{1d3a}"),
+        ("SIAnn", "SIA\u{207f}", "Sia\u{207f}"),
+        ("SIAnN", "SIA\u{207f}", "Sia\u{207f}"),
+        ("SIANn", "SIA\u{1d3a}", "Sia\u{1d3a}"),
+        ("SIANN", "SIA\u{1d3a}", "SIA\u{1d3a}"),
+    ];
+    for (raw, expected_literal, expected_candidate) in cases {
+        let cells = fetch_with_mode(raw, NasalMarkerCaseMode::FollowFirstN);
+        assert_eq!(cells[0].1, expected_literal, "literal for {raw}");
+        assert_eq!(
+            cell_with_hanji(&cells, "聲").1,
+            expected_candidate,
+            "candidate for {raw}"
+        );
+    }
+}
+
+#[test]
+fn follow_first_n_handles_compounds_and_roman_only_collapse() {
+    let _lock = engine_install_lock();
+    install_fixture();
+    assert_eq!(
+        cell_with_hanji(
+            &fetch_with_mode("SIAnnIM", NasalMarkerCaseMode::FollowFirstN),
+            "聲音"
+        )
+        .1,
+        "Sia\u{207f}-im"
+    );
+    assert_eq!(
+        cell_with_hanji(
+            &fetch_with_mode("SIANnIM", NasalMarkerCaseMode::FollowFirstN),
+            "聲音"
+        )
+        .1,
+        "Sia\u{1d3a}-im"
+    );
+    assert_eq!(
+        cell_with_hanji(
+            &fetch_with_mode("SIANNIM", NasalMarkerCaseMode::FollowFirstN),
+            "聲音"
+        )
+        .1,
+        "SIA\u{1d3a}-IM"
+    );
+    // Romanization Only: literal `siaᴺ` and candidate `siaᴺ` collapse cleanly.
+    let cfg = AppConfig {
+        nn_doubletap_enabled: true,
+        nasal_marker_case_mode: NasalMarkerCaseMode::FollowFirstN as i32,
+        ..common::config_with_display_mode("poj", 2)
+    };
+    let cells = fetch_cells(&cfg, "siaNn", Fetch::default());
+    assert_eq!(cells[0].1, "sia\u{1d3a}");
+    assert_eq!(cells[0].2, "聲");
+    assert_eq!(
+        cells.iter().filter(|c| c.1 == "sia\u{1d3a}").count(),
+        1,
+        "collapsed to one cell: {cells:?}"
+    );
+}
+
+/// An `nn` across a syllable break (`an-ne`) is no nasal marker, so it must not
+/// hand its case to the marker after it.
+#[test]
+fn follow_first_n_skips_an_nn_across_a_syllable_break() {
+    let _lock = engine_install_lock();
+    install_fixture();
+    for (raw, expected) in [
+        ("annesiaNn", "an-ne-sia\u{1d3a}"),
+        ("aNnesiann", "an-ne-sia\u{207f}"),
+        ("an-nesiaNn", "an-ne-sia\u{1d3a}"),
+    ] {
+        let cells = fetch_with_mode(raw, NasalMarkerCaseMode::FollowFirstN);
+        assert_eq!(
+            cell_with_hanji(&cells, "按呢聲").1,
+            expected,
+            "candidate for {raw}: {cells:?}"
         );
     }
 }

@@ -108,6 +108,25 @@ enum SyllableSeparator: String, CaseIterable, Sendable {
     }
 }
 
+/// How the POJ nasal marker (`ⁿ` / `ᴺ`) is cased (`behavioral-invariants.md` §53):
+/// follows the preceding letter's case (`SIÂᴺ`, default), always lowercase `ⁿ`
+/// (`SIÂⁿ`), or follows the first `n`/`N` of a typed `nn` pair (`nn`/`nN` → `ⁿ`,
+/// `Nn`/`NN` → `ᴺ`). Raw values mirror desktop-core `NasalMarkerCaseMode::raw`.
+enum NasalMarkerCaseMode: String, CaseIterable, Sendable {
+    case capital
+    case small
+    case firstN
+
+    /// The picker row's label.
+    var displayNameKey: StringKey {
+        switch self {
+        case .capital: .settingsNasalMarkerUppercaseCapital
+        case .small: .settingsNasalMarkerUppercaseSmall
+        case .firstN: .settingsNasalMarkerUppercaseFirstN
+        }
+    }
+}
+
 /// What a fresh install composes under: the default table `SettingsStore.Keys`
 /// reads its engine-setting defaults from. Desktop-core reads the settings
 /// themselves, from the snapshot each request carries
@@ -153,13 +172,13 @@ struct EngineSettings: Sendable {
     /// android/…/ime/settings/PrefHelper.kt, both `hyphen`.
     let syllableSeparator: SyllableSeparator
 
-    /// Nasal mark in POJ capitals (`behavioral-invariants.md` §53) — the POJ nasal marker follows
-    /// the case of the letters before it (`SIÂᴺ`); off, it is always `ⁿ`.
-    /// Sent inverted as `AppConfig.force_lowercase_nasal_marker` on the base
-    /// config.
-    /// CROSS-PLATFORM INVARIANT — mirrors `isNasalMarkerUppercaseEnabled` in
-    /// ios/Sources/TaigiKeyboard/Settings/SharedSettings.swift and
-    /// `nasalMarkerUppercaseEnabled` in android/…/ime/settings/PrefHelper.kt, all ON.
+    /// Nasal mark in POJ capitals (`behavioral-invariants.md` §53) — three-state
+    /// mode sent as `AppConfig.nasal_marker_case_mode`. Default is `.capital`
+    /// (`SIÂᴺ`). Mirrors desktop-core `EngineSettings::nasal_marker_case_mode`.
+    let nasalMarkerCaseMode: NasalMarkerCaseMode
+
+    /// Legacy two-state nasal marker switch default kept for `key_path_settings`
+    /// parity (`nasalMarkerUppercaseEnabled`).
     let isNasalMarkerUppercaseEnabled: Bool
 
     /// Whether the user's own dictionary contributes candidates. Gates the
@@ -221,6 +240,7 @@ struct EngineSettings: Sendable {
         candidateDisplayMode: .sideBySide,
         isLiteralRomanCandidateEnabled: false,
         syllableSeparator: .hyphen,
+        nasalMarkerCaseMode: .capital,
         isNasalMarkerUppercaseEnabled: true,
         isCustomDictEnabled: true,
         dictionarySources: .defaults,
