@@ -50,7 +50,6 @@ pub fn key_path_settings() -> Vec<KeyPathSetting> {
         keys::IS_HAN_LO_AUTO_SPACE_ENABLED,
         keys::IS_HAN_LO_IN_WORD_HYPHEN_ENABLED,
         keys::IS_CANDIDATE_WINDOW_ENABLED,
-        keys::IS_TPS_DIRECT_CANDIDATE_WINDOW_ENABLED,
         keys::IS_LITERAL_ROMAN_CANDIDATE_ENABLED,
         keys::IS_NASAL_MARKER_UPPERCASE_ENABLED,
         keys::IS_KHINSIANN_IN_HANJI_ENABLED,
@@ -116,7 +115,9 @@ mod tests {
     /// which no key reads. Nor the keyboard layout: the Windows key translation reads it
     /// before a key reaches the shared path, and macOS sets it on IMK, not in
     /// a snapshot. Nor `tpsManualConversionEnabled`: Web's Shift-tap session
-    /// path reads it directly, and no other platform exposes it yet.
+    /// path reads it directly, and no other platform exposes it yet. Nor
+    /// `tpsDirectCandidateWindowEnabled`: only Web exposes it, and Web hands the
+    /// core its whole settings document, not this snapshot.
     #[test]
     fn the_key_path_settings_are_the_ones_the_key_path_reads() {
         let mut expected: Vec<String> = keys::GENERAL_KEYS
@@ -129,6 +130,7 @@ mod tests {
                     && **name != keys::TELEX_GUIDE_SHOWN.name
                     && **name != keys::KEYBOARD_LAYOUT.name
                     && **name != keys::IS_TPS_MANUAL_CONVERSION_ENABLED.name
+                    && **name != keys::IS_TPS_DIRECT_CANDIDATE_WINDOW_ENABLED.name
             })
             .chain(&keys::DICTIONARY_SOURCE_KEYS)
             .chain(&[
