@@ -1683,10 +1683,11 @@ final class AutoSpaceControllerTests: XCTestCase {
         XCTAssertFalse(try tps.controller.handle(TestFixtures.keyDownEvent(characters: "é"), client: tps.client))
     }
 
-    func testDigitCursorLookAround_prependsHanLoSpaceBeforeHanji_andNotBeforeLatin() throws {
+    func testDigitCursorLookAround_prependsBeforeHanjiUnderHanLo_andBeforeLatinUnderAutoSpace() throws {
         // Standalone test so `makeChromiumTelexHanLoSession`'s swapped Space/Return bindings do not leak in.
-        // Commit look-around across digits: 100| + 我 -> "100 我", 我 + 1 + 0 + 人 -> "我 10 人",
-        // 100| + guá (raw Latin) -> "100guá ", and Han-Lo OFF 100| + 我 -> "100我".
+        // Commit look-around across digits: (ON, ON) 100| + 我 -> "100 我", 我 + 1 + 0 + 人 -> "我 10 人",
+        // 100| + guá (raw Latin) -> "100 guá "; (ON, OFF) 100| + guá -> "100 guá " and 100| + 我 -> "100我";
+        // (OFF, *, *) 100| + guá -> "100guá".
         try withHanjiFirst(true) {
             let digitBeforeHanji = try makeDocumentSession {
                 $0.isAutoSpaceEnabled = true
@@ -1731,7 +1732,20 @@ final class AutoSpaceControllerTests: XCTestCase {
             digitBeforeLatin.client.selectedRangeToReturn = NSRange(location: 3, length: 0)
             try digitBeforeLatin.type("gua2")
             _ = try digitBeforeLatin.controller.handle(TestFixtures.keyDownEvent(characters: "\r", modifiers: .shift), client: digitBeforeLatin.client)
-            XCTAssertEqual(digitBeforeLatin.client.documentTextForReads, "100guá ")
+            XCTAssertEqual(digitBeforeLatin.client.documentTextForReads, "100 guá ")
+
+            let hanLoOffLatin = try makeDocumentSession {
+                $0.isAutoSpaceEnabled = true
+                $0.isHanLoAutoSpaceEnabled = false
+            }
+            for index in 0 ... 20 {
+                hanLoOffLatin.client.caretRects[index] = CGRect(x: 120, y: 400, width: 1, height: 18)
+            }
+            hanLoOffLatin.client.documentTextForReads = "100"
+            hanLoOffLatin.client.selectedRangeToReturn = NSRange(location: 3, length: 0)
+            try hanLoOffLatin.type("gua2")
+            _ = try hanLoOffLatin.controller.handle(TestFixtures.keyDownEvent(characters: "\r", modifiers: .shift), client: hanLoOffLatin.client)
+            XCTAssertEqual(hanLoOffLatin.client.documentTextForReads, "100 guá ")
 
             let hanLoOffHanji = try makeDocumentSession {
                 $0.isAutoSpaceEnabled = true
@@ -1746,6 +1760,19 @@ final class AutoSpaceControllerTests: XCTestCase {
             try hanLoOffHanji.walk(to: "我")
             _ = try hanLoOffHanji.controller.handle(TestFixtures.keyDownEvent(characters: "\r"), client: hanLoOffHanji.client)
             XCTAssertEqual(hanLoOffHanji.client.documentTextForReads, "100我")
+
+            let allOffLatin = try makeDocumentSession {
+                $0.isAutoSpaceEnabled = false
+                $0.isHanLoAutoSpaceEnabled = false
+            }
+            for index in 0 ... 20 {
+                allOffLatin.client.caretRects[index] = CGRect(x: 120, y: 400, width: 1, height: 18)
+            }
+            allOffLatin.client.documentTextForReads = "100"
+            allOffLatin.client.selectedRangeToReturn = NSRange(location: 3, length: 0)
+            try allOffLatin.type("gua2")
+            _ = try allOffLatin.controller.handle(TestFixtures.keyDownEvent(characters: "\r", modifiers: .shift), client: allOffLatin.client)
+            XCTAssertEqual(allOffLatin.client.documentTextForReads, "100guá")
         }
     }
 
@@ -2025,7 +2052,8 @@ final class AutoSpaceControllerTests: XCTestCase {
     }
 
     func testStaleMarkedRangeAfterPassedThroughKey_recoversViaCompositionStartAnchor() throws {
-        // Case 1: `guá ` + unhandled `1` + `lí ` + `--ah` + `,` under stale `_markedRange`.
+        // Case 1: `guá ` + unhandled `1` + `lí ` + `--ah` + `,` under stale `_markedRange`
+        // (Switch 1 prepends before `lí` after ASCII `1`).
         do {
             let session = try makeDocumentSession {
                 $0.isAutoSpaceEnabled = true
@@ -2048,16 +2076,16 @@ final class AutoSpaceControllerTests: XCTestCase {
 
             try session.type("li2")
             _ = try session.controller.handle(TestFixtures.keyDownEvent(characters: "\r", modifiers: .shift), client: session.client)
-            XCTAssertEqual(session.client.documentTextForReads, "guá 1lí ")
-            XCTAssertEqual(session.controller.armedAutoSpaceAnchor?.caret, 8)
+            XCTAssertEqual(session.client.documentTextForReads, "guá 1 lí ")
+            XCTAssertEqual(session.controller.armedAutoSpaceAnchor?.caret, 9)
 
             try session.type("--ah")
             _ = try session.controller.handle(TestFixtures.keyDownEvent(characters: "\r", modifiers: .shift), client: session.client)
-            XCTAssertEqual(session.client.documentTextForReads, "guá 1lí--ah ")
+            XCTAssertEqual(session.client.documentTextForReads, "guá 1 lí--ah ")
 
             let swapped = try session.controller.handle(TestFixtures.keyDownEvent(characters: ","), client: session.client)
             XCTAssertTrue(swapped)
-            XCTAssertEqual(session.client.documentTextForReads, "guá 1lí--ah, ")
+            XCTAssertEqual(session.client.documentTextForReads, "guá 1 lí--ah, ")
         }
 
         // Case 2: Hanji `我` + unhandled Space + `guá ` + `--ah`.

@@ -393,3 +393,227 @@ fn cross_script_custom_han_lo_twin_replaces_builtin_in_poj_and_caps_tl() {
         }
     }
 }
+
+#[test]
+fn walker_sentence_spaces_digit_word_boundaries_without_changing_identity() {
+    let _lock = engine_install_lock();
+    let rows = vec![
+        Row {
+            toneless_key: "phah",
+            hanji: "打",
+            tl: "phah",
+            syll: 1,
+            freq: 9000,
+        },
+        Row {
+            toneless_key: "ititkhong",
+            hanji: "110",
+            tl: "it-it-khòng",
+            syll: 3,
+            freq: 9000,
+        },
+        Row {
+            toneless_key: "tianue",
+            hanji: "電話",
+            tl: "tiān-uē",
+            syll: 2,
+            freq: 9000,
+        },
+        Row {
+            toneless_key: "tsitpahkhoo",
+            hanji: "100箍",
+            tl: "tsi̍t-pah-khoo",
+            syll: 3,
+            freq: 9000,
+        },
+    ];
+    let dict_path = write_temp("dictionary.bin", &build_tkdb_v4(&rows));
+    let fst_path = build_dictionary_fst(&rows);
+    let association_path = write_temp("association.bin", &empty_association_bin());
+    let syllables_path = build_syllables_fst(&[
+        "phah4", "pha4", "it4", "i4", "khong3", "khong1", "kho3", "tian7", "tia1", "ue7", "u1",
+        "tsit8", "tsi1", "pah4", "pa1", "khoo1",
+    ]);
+    install_lexicon(&fst_path, &dict_path, &association_path, &syllables_path);
+
+    let on_on = AppConfig {
+        auto_space_enabled: true,
+        han_lo_auto_space_enabled: true,
+        ..config("tl")
+    };
+    let on_off = AppConfig {
+        auto_space_enabled: true,
+        han_lo_auto_space_enabled: false,
+        ..config("tl")
+    };
+    let off = config("tl");
+    let tps = AppConfig {
+        auto_space_enabled: true,
+        han_lo_auto_space_enabled: true,
+        ..config("tps")
+    };
+
+    let first_pair = |cfg: &AppConfig, raw: &str, fetch: Fetch| {
+        fetch_at_pos_response(cfg, raw, fetch)
+            .continuous
+            .map(|c| c.candidates)
+            .unwrap_or_default()
+            .into_iter()
+            .find(|c| c.consumed_span_end as usize == raw.len() && c.hanji.is_some())
+            .map(|c| (c.hanji.unwrap_or_default(), c.display_text))
+    };
+
+    // Hanji <-> Digit walker sentence: spaces when Han-Lo ON; display_text stays canonical.
+    assert_eq!(
+        first_pair(&on_on, "phahititkhongtianue", Fetch::default()),
+        Some(("打 110 電話".to_owned(), "打110電話".to_owned()))
+    );
+    assert_eq!(
+        first_pair(&on_off, "phahititkhongtianue", Fetch::default()),
+        Some(("打110電話".to_owned(), "打110電話".to_owned()))
+    );
+    assert_eq!(
+        first_pair(&off, "phahititkhongtianue", Fetch::default()),
+        Some(("打110電話".to_owned(), "打110電話".to_owned()))
+    );
+    assert_eq!(
+        first_pair(&tps, "phahititkhongtianue", Fetch::default()),
+        Some(("打110電話".to_owned(), "打110電話".to_owned()))
+    );
+
+    // Single-entry 100箍 remains untouched even with Han-Lo ON.
+    assert_eq!(
+        first_pair(&on_on, "tsitpahkhoo", Fetch::default()),
+        Some(("100箍".to_owned(), "100箍".to_owned()))
+    );
+
+    // Non-TPS Roman <-> Digit walker sentence via custom roman-only entries.
+    let roman_custom = Fetch {
+        custom: vec![
+            CustomEntry {
+                roman: "phah".into(),
+                hanji: None,
+            },
+            CustomEntry {
+                roman: "tiān-uē".into(),
+                hanji: None,
+            },
+        ],
+        ..Fetch::default()
+    };
+    let res = fetch_at_pos_response(&off, "phahititkhongtianue", roman_custom.clone())
+        .continuous
+        .map(|c| c.candidates)
+        .unwrap_or_default()
+        .into_iter()
+        .find(|c| {
+            c.consumed_span_end as usize == "phahititkhongtianue".len()
+                && c.hanji
+                    .as_deref()
+                    .is_some_and(|h| h.contains("110") && h.contains("phah"))
+        });
+    assert_eq!(
+        res.map(|c| (c.hanji.unwrap_or_default(), c.display_text)),
+        Some(("phah 110 tiān-uē".to_owned(), "phah110tiān-uē".to_owned()))
+    );
+
+    // Layout-level TPS exemption holds even when the buffer is ASCII romanization.
+    let tps_roman_pair = fetch_at_pos_response(&tps, "phahititkhongtianue", roman_custom.clone())
+        .continuous
+        .map(|c| c.candidates)
+        .unwrap_or_default()
+        .into_iter()
+        .find(|c| {
+            c.consumed_span_end as usize == "phahititkhongtianue".len()
+                && c.hanji
+                    .as_deref()
+                    .is_some_and(|h| h.contains("110") && h.contains("phah"))
+        })
+        .map(|c| (c.hanji.unwrap_or_default(), c.display_text));
+    assert_eq!(
+        tps_roman_pair,
+        Some(("phah110tiān-uē".to_owned(), "phah110tiān-uē".to_owned()))
+    );
+
+    // Typed hyphens before a digit word stay in lockstep between the walker
+    // sentence candidate and picked segments (nailed commit).
+    let picked_commit = |cfg: &AppConfig, raw: &str, fetch: Fetch, first_is_hanji: bool| {
+        use composing::api::Engine;
+        use composing::requests;
+        use composing::CommitScript;
+
+        let (mut engine, first_resp) = crate::common::fetched_engine(cfg, raw, fetch.clone());
+        let pick_from = |engine: &mut Engine,
+                         resp: protos::engine::ComposingResponse,
+                         match_text: &str,
+                         script: CommitScript| {
+            let cands = resp.continuous.expect("continuous").candidates;
+            let c = cands
+                .iter()
+                .find(|c| {
+                    if script == CommitScript::Hanji {
+                        c.hanji.as_deref() == Some(match_text)
+                    } else {
+                        c.roman == match_text && c.consumed_span_end < raw.len() as u32
+                    }
+                })
+                .cloned()
+                .unwrap_or_else(|| panic!("missing {match_text:?} in {raw:?}; got {cands:?}"));
+            requests::apply(crate::common::pick_of(&c, script), engine, cfg)
+        };
+
+        let _ = pick_from(
+            &mut engine,
+            first_resp,
+            if first_is_hanji { "打" } else { "phah" },
+            if first_is_hanji {
+                CommitScript::Hanji
+            } else {
+                CommitScript::Roman
+            },
+        );
+        let second_resp = requests::apply(fetch.intent(), &mut engine, cfg);
+        let resp = pick_from(&mut engine, second_resp, "110", CommitScript::Hanji);
+        crate::common::commit_text(&resp)
+    };
+
+    for (cfg, raw, custom, first_is_hanji, expected) in [
+        (&on_on, "phah-ititkhong", Fetch::default(), true, "打-110"),
+        (&on_off, "phah-ititkhong", Fetch::default(), true, "打110"),
+        (&off, "phah-ititkhong", Fetch::default(), true, "打110"),
+        (&on_on, "phah--ititkhong", Fetch::default(), true, "打--110"),
+        (
+            &off,
+            "phah-ititkhong",
+            roman_custom.clone(),
+            false,
+            "phah-110",
+        ),
+        (
+            &tps,
+            "phah-ititkhong",
+            roman_custom.clone(),
+            false,
+            "phah110",
+        ),
+    ] {
+        let walker = fetch_at_pos_response(cfg, raw, custom.clone())
+            .continuous
+            .map(|c| c.candidates)
+            .unwrap_or_default()
+            .into_iter()
+            .find(|c| {
+                c.consumed_span_end as usize == raw.len()
+                    && c.hanji.as_deref().is_some_and(|h| {
+                        h.contains("110") && (h.contains('打') || h.contains("phah"))
+                    })
+            })
+            .and_then(|c| c.hanji);
+        assert_eq!(walker.as_deref(), Some(expected), "walker {raw} {cfg:?}");
+        assert_eq!(
+            picked_commit(cfg, raw, custom.clone(), first_is_hanji).as_deref(),
+            Some(expected),
+            "picked {raw} {cfg:?}"
+        );
+    }
+}

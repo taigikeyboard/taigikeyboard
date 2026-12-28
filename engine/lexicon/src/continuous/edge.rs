@@ -71,7 +71,10 @@ pub fn best_candidate_for_key_with_barriers(
         consumed_span,
         EdgeUserRows { custom, learned },
         ctx,
-        false,
+        EdgePlace {
+            in_sentence: false,
+            meets_khinsiann: false,
+        },
     )
     .into_iter()
     .next()
@@ -84,6 +87,15 @@ pub struct EdgeUserRows<'a> {
     pub custom: &'a [&'a CustomEntry],
     /// Learned phrases (§50).
     pub learned: &'a [&'a LearnedEntry],
+}
+
+/// Where an edge sits in the input.
+#[derive(Clone, Copy)]
+pub struct EdgePlace {
+    /// Neighbouring words can help to choose this edge's word.
+    pub in_sentence: bool,
+    /// The edge follows a typed `--` or has one inside it.
+    pub meets_khinsiann: bool,
 }
 
 /// The words the sentence walk weighs on one edge: the pick
@@ -99,7 +111,9 @@ pub struct EdgeUserRows<'a> {
 /// `in_sentence` = false gives the pick alone: for an edge no neighbouring
 /// word can help to choose. The switched-off `SENTENCE_SOURCES` join the
 /// homophones in a sentence, and elsewhere name a word of two or more
-/// syllables, only when nothing switched on spells the edge.
+/// syllables, only when nothing switched on spells the edge. An edge that meets
+/// a typed `--` never reads them: 去 + 矣 is the word `khi--ah` asks for, not
+/// Taihoa's 去啊.
 pub fn edge_words_for_key_with_barriers(
     key: &str,
     tps_final_only: &[usize],
@@ -107,13 +121,16 @@ pub fn edge_words_for_key_with_barriers(
     consumed_span: ConsumedSpan,
     EdgeUserRows { custom, learned }: EdgeUserRows<'_>,
     ctx: &ContinuousFetchCtx<'_>,
-    in_sentence: bool,
+    EdgePlace {
+        in_sentence,
+        meets_khinsiann,
+    }: EdgePlace,
 ) -> Vec<EdgeBest> {
     let filter = Filter::from_enabled_bitmask(ctx.enabled_sources_bitmask);
     let mut homophones: Vec<RawCandidate> = Vec::new();
     let mut wide = filter;
     // Every dictionary off means none in a sentence either (§57).
-    if !wide.all_enabled && wide.enabled_mask != 0 {
+    if !meets_khinsiann && !wide.all_enabled && wide.enabled_mask != 0 {
         wide.enabled_mask |= SENTENCE_SOURCES;
     }
     let mut auto_words: Vec<RawCandidate> = Vec::new();
@@ -151,31 +168,25 @@ pub fn edge_words_for_key_with_barriers(
     // on the user's `user_frequency` or the previous word's context, and
     // either is the edge when the dictionary has nothing under the key.
     for entry in custom {
-        homophones.push(RawCandidate {
-            space_tone_rank: tone_pin.space_tone_rank_user_row(&entry.roman),
-            ..custom_entry_to_candidate(
-                entry,
-                consumed_span,
-                ctx.freq_map,
-                ctx.now_ms,
-                ctx.context,
-                COVERAGE_KIND_FULL,
-                ctx.mode,
-            )
-        });
+        homophones.push(custom_entry_to_candidate(
+            entry,
+            consumed_span,
+            ctx.freq_map,
+            ctx.now_ms,
+            ctx.context,
+            COVERAGE_KIND_FULL,
+            ctx.mode,
+        ));
     }
     for entry in learned {
-        homophones.push(RawCandidate {
-            space_tone_rank: tone_pin.space_tone_rank_user_row(&entry.canonical_tl),
-            ..learned_entry_to_candidate(
-                entry,
-                consumed_span,
-                ctx.freq_map,
-                ctx.now_ms,
-                ctx.context,
-                COVERAGE_KIND_FULL,
-            )
-        });
+        homophones.push(learned_entry_to_candidate(
+            entry,
+            consumed_span,
+            ctx.freq_map,
+            ctx.now_ms,
+            ctx.context,
+            COVERAGE_KIND_FULL,
+        ));
     }
     // A custom row repeating a dictionary word replaces it, as in the list,
     // so slot 0 and the list show the same copy. A learned twin either shares
@@ -301,7 +312,6 @@ fn rival_homophones(
         .filter(|cand| {
             cand.rowid != winner.rowid
                 && cand.walker_cost != WALKER_COST_UNPRICED
-                && cand.space_tone_rank == winner.space_tone_rank
                 && has_hanji(cand)
         })
         .collect();
@@ -338,10 +348,10 @@ fn with_rivals(
 }
 
 /// The edge's word among its homophones: the [`CandidateSortKey`] the
-/// candidate list sorts by (E1 P5a / P5b) — a selected word first, then the
-/// tone a TPS space writes (§17 case 4), then a context hit, then the word the corpus writes most (`walker_cost`), with the
-/// dictionary score / freq / source dims only breaking an equal cost. Every homophone
-/// shares `coverage_kind` / `consumed_span`, so `raw_len = consumed_span.1`
+/// candidate list sorts by (E1 P5a / P5b) — a selected word first, then a
+/// context hit, then the word the corpus writes most (`walker_cost`), with the
+/// dictionary score / freq / source dims only breaking an equal cost. Every
+/// homophone shares `coverage_kind` / `consumed_span`, so `raw_len = consumed_span.1`
 /// pins `tier` equal; the insertion index breaks a full tie.
 ///
 /// With a previous-word context (§56) the pick may change the WORD but never
@@ -479,7 +489,6 @@ mod edge_word_pick_tests {
             bitmask: 0,
             user_weight,
             context_rank,
-            space_tone_rank: 0,
             coverage_kind: COVERAGE_KIND_FULL,
             is_custom: false,
         }

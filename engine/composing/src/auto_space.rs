@@ -2,8 +2,9 @@
 //! (`docs/architecture/auto-space-revamp-roadmap.md` D1, D5, D6, D9–D11, D13).
 
 use phonetics::api::{
-    ends_with_han_lo_alphanumeric, is_attaching_punctuation, is_spaced_punctuation, leading_script,
-    starts_with_han_lo_alphanumeric, trailing_script, BoundaryScript,
+    ends_with_ascii_digit, is_attaching_punctuation, is_han_lo_alphanumeric_boundary,
+    is_spaced_punctuation, leading_script, starts_with_han_lo_alphanumeric, trailing_script,
+    BoundaryScript,
 };
 use protos::engine::{
     AppConfig, AutoSpaceArmKind, HostContextAvailability, HostCursorContext, IdleAutoSpaceAction,
@@ -98,13 +99,25 @@ fn should_prepend_han_lo_space(
     }
     match host_cursor.map(|h| (h, h.availability())) {
         Some((h, HostContextAvailability::HostContextAvailable)) => {
-            let before_is_hanji = trailing_script(&h.char_before) == BoundaryScript::Hanji;
-            let before_is_alnum = ends_with_han_lo_alphanumeric(&h.char_before);
-            (before_is_hanji && text_is_alnum) || (before_is_alnum && text_is_hanji)
+            is_han_lo_alphanumeric_boundary(&h.char_before, text)
         }
         Some((_, HostContextAvailability::HostContextSelection)) => false,
         _ => prev_arm == AutoSpaceArmKind::AutoSpaceArmBareHanji && text_is_alnum,
     }
+}
+
+fn should_prepend_digit_to_roman_space(
+    text: &str,
+    host_cursor: Option<&HostCursorContext>,
+) -> bool {
+    if leading_script(text) != BoundaryScript::Latin {
+        return false;
+    }
+    matches!(
+        host_cursor.map(|h| (h, h.availability())),
+        Some((h, HostContextAvailability::HostContextAvailable))
+            if ends_with_ascii_digit(&h.char_before)
+    )
 }
 
 /// Compute swallow / prepend / trailing-append / `next_arm` for a finalizing
@@ -148,8 +161,8 @@ pub(crate) fn resolve_commit_auto_space(
     };
 
     let prepends = !swallows
-        && han_lo_on
-        && should_prepend_han_lo_space(committed_text, prev_arm, host_cursor);
+        && ((han_lo_on && should_prepend_han_lo_space(committed_text, prev_arm, host_cursor))
+            || (auto_on && should_prepend_digit_to_roman_space(committed_text, host_cursor)));
 
     let suppress_trailing = char_after_suppresses_trailing(host_cursor);
     let (appends, next_arm) = if is_candidate_or_prediction
@@ -1294,9 +1307,9 @@ mod tests {
             }
         );
 
-        // Alnum| -> Alnum never prepends.
+        // Bare Latin| -> Alnum and Digit| -> Digit never prepend.
         for (before, commit, expected_appends, expected_arm) in [
-            ("0", "guá", true, AutoSpaceArmKind::AutoSpaceArmRomanSpace),
+            ("a", "guá", true, AutoSpaceArmKind::AutoSpaceArmRomanSpace),
             ("0", "110", false, AutoSpaceArmKind::AutoSpaceArmNone),
             ("a", "110", false, AutoSpaceArmKind::AutoSpaceArmNone),
         ] {
@@ -1403,5 +1416,180 @@ mod tests {
         assert!(!v_no_swallow.swallows);
         assert!(!v_no_swallow.prepends);
         assert!(!v_no_swallow.appends);
+    }
+
+    #[test]
+    fn digit_before_roman_commit_prepends_under_switch_one_only_and_never_on_idle_keys() {
+        let off = cfg("tl", false, false, false, false);
+        let off_brackets = cfg("tl", false, false, false, true);
+        let on_off = cfg("tl", true, false, false, false);
+        let on_on_off = cfg("tl", true, true, false, false);
+        let on_on_on = cfg("tl", true, true, true, false);
+        let tps = cfg("tps", true, true, true, true);
+
+        // (ON, OFF, *): Digit| -> Roman-opening commits prepend; Hanji-opening commits do not.
+        for (commit, is_bracketed, expected_appends, expected_arm) in [
+            (
+                "khoo",
+                false,
+                true,
+                AutoSpaceArmKind::AutoSpaceArmRomanSpace,
+            ),
+            ("guá", false, true, AutoSpaceArmKind::AutoSpaceArmRomanSpace),
+            ("m̄好", false, false, AutoSpaceArmKind::AutoSpaceArmNone),
+            (
+                "tâi-gí (台語)",
+                true,
+                false,
+                AutoSpaceArmKind::AutoSpaceArmNone,
+            ),
+        ] {
+            let v = resolve_commit_auto_space(
+                AutoSpaceArmKind::AutoSpaceArmNone,
+                commit,
+                is_bracketed,
+                true,
+                &on_off,
+                Some(&host("0", "", false, true)),
+            );
+            assert_eq!(
+                v,
+                CommitAutoSpaceVerdict {
+                    swallows: false,
+                    prepends: true,
+                    appends: expected_appends,
+                    next_arm: expected_arm,
+                },
+                "(ON, OFF) commit={commit:?}"
+            );
+        }
+        for (commit, is_bracketed) in [("箍", false), ("啥mih", false), ("台語 (tâi-gí)", true)]
+        {
+            assert!(
+                !resolve_commit_auto_space(
+                    AutoSpaceArmKind::AutoSpaceArmNone,
+                    commit,
+                    is_bracketed,
+                    true,
+                    &on_off,
+                    Some(&host("0", "", false, true)),
+                )
+                .prepends,
+                "(ON, OFF) must not prepend Hanji commit={commit:?}"
+            );
+        }
+
+        // (ON, ON, OFF) and (ON, ON, ON): both Roman-opening and Hanji-opening commits prepend.
+        for c in [&on_on_off, &on_on_on] {
+            for (commit, expected_appends, expected_arm) in [
+                ("khoo", true, AutoSpaceArmKind::AutoSpaceArmRomanSpace),
+                ("m̄好", false, AutoSpaceArmKind::AutoSpaceArmBareHanji),
+                ("箍", false, AutoSpaceArmKind::AutoSpaceArmBareHanji),
+                ("啥mih", true, AutoSpaceArmKind::AutoSpaceArmRomanSpace),
+            ] {
+                let v = resolve_commit_auto_space(
+                    AutoSpaceArmKind::AutoSpaceArmNone,
+                    commit,
+                    false,
+                    true,
+                    c,
+                    Some(&host("0", "", false, true)),
+                );
+                assert_eq!(
+                    v,
+                    CommitAutoSpaceVerdict {
+                        swallows: false,
+                        prepends: true,
+                        appends: expected_appends,
+                        next_arm: expected_arm,
+                    },
+                    "cfg={c:?} commit={commit:?}"
+                );
+            }
+        }
+
+        // (OFF, *, *) (with or without Brackets) and TPS never prepend.
+        for c in [&off, &off_brackets, &tps] {
+            for (commit, is_bracketed) in [("guá", false), ("tâi-gí (台語)", true)] {
+                assert!(
+                    !resolve_commit_auto_space(
+                        AutoSpaceArmKind::AutoSpaceArmNone,
+                        commit,
+                        is_bracketed,
+                        true,
+                        c,
+                        Some(&host("0", "", false, true)),
+                    )
+                    .prepends,
+                    "cfg={c:?} commit={commit:?}"
+                );
+            }
+        }
+
+        // Neutral/hyphen/digit openings, full-width digits, selection, and unavailable never prepend.
+        for (commit, h) in [
+            ("--ah", host("0", "", false, true)),
+            ("-siann", host("0", "", false, true)),
+            ("·ah", host("0", "", false, true)),
+            ("110", host("0", "", false, true)),
+            ("guá", host("５", "", false, true)),
+            ("guá", selection()),
+            ("guá", unavailable()),
+        ] {
+            assert!(
+                !resolve_commit_auto_space(
+                    AutoSpaceArmKind::AutoSpaceArmNone,
+                    commit,
+                    false,
+                    true,
+                    &on_on_off,
+                    Some(&h),
+                )
+                .prepends,
+                "commit={commit:?} h={h:?}"
+            );
+        }
+
+        // Look-ahead still suppresses trailing space independently of Digit| -> Roman prepend.
+        assert_eq!(
+            resolve_commit_auto_space(
+                AutoSpaceArmKind::AutoSpaceArmNone,
+                "guá",
+                false,
+                true,
+                &on_off,
+                Some(&host("0", ",", false, true)),
+            ),
+            CommitAutoSpaceVerdict {
+                swallows: false,
+                prepends: true,
+                appends: false,
+                next_arm: AutoSpaceArmKind::AutoSpaceArmNone,
+            }
+        );
+
+        // Idle keys (Telex / mobile English) after ASCII digit stay unspaced (3C, 3d, 5G).
+        for c in [&on_off, &on_on_off] {
+            for text in ["c", "d"] {
+                for is_external_text in [false, true] {
+                    let mut st = AutoSpaceState::default();
+                    let res = resolve_idle_key(
+                        &ResolveIdleKey {
+                            text: text.to_owned(),
+                            is_bare_space: false,
+                            is_external_text,
+                        },
+                        &mut st,
+                        c,
+                        Some(&host("0", "", false, false)),
+                    );
+                    assert_eq!(
+                        res.action(),
+                        IdleAutoSpaceAction::IdleAutoSpaceNone,
+                        "cfg={c:?} text={text:?} ext={is_external_text}"
+                    );
+                }
+            }
+        }
     }
 }

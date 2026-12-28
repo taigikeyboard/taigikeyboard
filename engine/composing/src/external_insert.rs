@@ -27,19 +27,37 @@ pub(crate) fn augment_insert(
     composing_display_text: &str,
     gate_active: bool,
 ) -> AugmentedInsert {
-    augment_insert_with_after(text, composing_display_text, gate_active, false)
+    augment_insert_with_after(text, composing_display_text, gate_active, false, false)
 }
 
-/// [`augment_insert`], suppressing a trailing auto space when the host's
-/// `char_after` probe reports whitespace (including `\u{00A0}`) or attaching
-/// punctuation (D10).
+/// [`augment_insert`], applying Han-Lo alphanumeric boundary spacing when
+/// `han_lo_auto_space` is on and suppressing a trailing auto space when the
+/// host's `char_after` probe reports whitespace (including `\u{00A0}`) or
+/// attaching punctuation (D10).
 pub(crate) fn augment_insert_with_after(
     text: &str,
     composing_display_text: &str,
     gate_active: bool,
+    han_lo_auto_space: bool,
     suppress_trailing: bool,
 ) -> AugmentedInsert {
-    if !gate_active || text.is_empty() {
+    if text.is_empty() {
+        return AugmentedInsert {
+            text: text.to_owned(),
+            leaves_trailing_auto_space: false,
+        };
+    }
+    if !gate_active {
+        if han_lo_auto_space
+            && !composing_display_text.is_empty()
+            && !composing_display_text.ends_with('-')
+            && phonetics::api::is_han_lo_alphanumeric_boundary(composing_display_text, text)
+        {
+            return AugmentedInsert {
+                text: format!(" {text}"),
+                leaves_trailing_auto_space: false,
+            };
+        }
         return AugmentedInsert {
             text: text.to_owned(),
             leaves_trailing_auto_space: false,
@@ -126,5 +144,28 @@ mod tests {
         assert_eq!(off.text, "?");
         assert!(!off.leaves_trailing_auto_space);
         assert_eq!(augment_insert("", "guá", true).text, "");
+    }
+
+    #[test]
+    fn augment_insert_spaces_han_lo_alphanumeric_boundary_when_enabled() {
+        for (display, text, expected) in [
+            ("我", "0", " 0"),
+            ("我", "é", " é"),
+            ("110", "箍", " 箍"),
+            ("我", "５", "５"),
+            ("我", ",", ","),
+            ("我", "(", "("),
+            ("我", " ", " "),
+            ("110", "0", "0"),
+            ("110", "é", "é"),
+            ("我-", "0", "0"),
+        ] {
+            let on = augment_insert_with_after(text, display, false, true, false);
+            assert_eq!(on.text, expected, "on: {display:?} + {text:?}");
+            assert!(!on.leaves_trailing_auto_space);
+            let off = augment_insert_with_after(text, display, false, false, false);
+            assert_eq!(off.text, text, "off: {display:?} + {text:?}");
+            assert!(!off.leaves_trailing_auto_space);
+        }
     }
 }

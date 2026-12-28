@@ -30,7 +30,7 @@ mod tps_layout;
 
 pub use action::{ChordField, ComposingAction};
 pub use bindings::ComposingKeyBindings;
-pub use chord::{ChordRejection, ComposingKeyChord, SEMICOLON_KEY_CODE};
+pub use chord::{is_keypad_key_code, ChordRejection, ComposingKeyChord, SEMICOLON_KEY_CODE};
 pub use input_method_menu::{menu_rows, MenuCommand, MenuRow, MENU};
 pub use intent::{
     caret_chord_modifiers, CandidateNavigation, CaretDirection, ComposingKeyIntent, ComposingState,

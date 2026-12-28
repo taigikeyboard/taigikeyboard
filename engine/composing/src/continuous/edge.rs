@@ -113,6 +113,7 @@ pub(super) fn edge_lookup(
         shadow,
         shadow_to_raw_end,
         barriers,
+        space_barriers,
         hyphen_runs,
         one_syllable_segments,
         ..
@@ -153,6 +154,7 @@ pub(super) fn edge_lookup(
         end,
         mode,
         barriers,
+        space_barriers,
         hyphen_runs,
         one_syllable_segments,
     )?;

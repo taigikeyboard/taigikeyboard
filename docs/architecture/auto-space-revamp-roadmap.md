@@ -51,13 +51,14 @@ Rows assume `input_mode != "tps"` (under TPS, every row is inert per D5) and `Sy
 | Multi-word / nailed / word-aligned phrase (`我tsia̍h` / `guá tsia̍h`, `記khí-lâi` / `kì khí-lâi`) | unchanged *(nailed follows existing rules)* | unchanged | `我 tsia̍h` / `記 khí-lâi` | `我 tsia̍h` / `記 khí-lâi` *(cross-word stays `' '`)* |
 | In-entry digit↔Hanji / digit↔Latin (`角1`, `3C產品`) | unchanged | unchanged | `3C 產品`; single-entry `角1` unchanged | `3C-產品`; single-entry `角1` unchanged *(D6 single-entry formatting excludes digits)* |
 | Cross-commit / idle digit↔Hanji (`100\|` + `箍`, `第` + `1` + `名`, `我\|` + `110`) | no prepend | no prepend | `100 箍`, `第 1 名`, `我 110` *(no trailing space or `RomanSpace` on digits)* | same as `(ON, ON, OFF)` |
+| `Digit\|` + Roman-starting commit (`100\|` + `khoo` / `guá` / `m̄好`, host look-behind only) | no prepend | prepends `' '` → `100 khoo␣` / `100 guá␣` / `100 m̄好` | prepends `' '` → `100 khoo␣` / `100 guá␣` / `100 m̄好` | same as `(ON, ON, OFF)` |
 | Trailing auto-space after Roman-ending commit (`guá`, `啥mih`) | none | appends `' '`, arms `RomanSpace` | appends `' '`, arms `RomanSpace` | appends `' '`, arms `RomanSpace` |
 | `RomanSpace` (`guá␣`) + Hanji-starting commit (`人` / `啥mih`) | no arm | swallows `' '` → `guá人` / `guá啥mih␣` | keeps `' '` → `guá 人` / `guá 啥 mih␣` | keeps `' '` → `guá 人` / `guá 啥-mih␣` |
 | `RomanSpace` (`guá␣`) + Roman-starting commit (`m̄好`) | no arm | keeps `' '` → `guá m̄好` | keeps `' '` → `guá m̄好` | keeps `' '` → `guá m̄好` |
 | `Hanji\|` + Roman-starting or digit-opening commit (`我\|` + `guá` / `hello` / `110`) | no prepend | no prepend | prepends `' '` via `char_before` (or `BareHanji` fallback) → `我 guá␣` / `我 hello` / `我 110` | same as `(ON, ON, OFF)` |
 | `Hanji\|` + idle non-composing alphanumeric key (`q`/`w` under Telex, ASCII `0`–`9`, mobile English) | no prepend | no prepend | prepends `' '` via `char_before` (or `BareHanji` fallback once), no trailing space or arm → `我 qw` / `我 10` | same as `(ON, ON, OFF)` |
 | `Roman\|` or `Digit\|` + Hanji-starting commit (no arm, e.g. after caret move, pasted Latin, or typed digits) | no prepend | no prepend | prepends `' '` via `char_before` → `goá 人` / `100 箍` | same as `(ON, ON, OFF)` |
-| `Alnum\|` + Roman-starting or digit-opening commit (no arm, e.g. `goá\|` + `guá`, `100\|` + `guá`, `100\|` + `110`) | no prepend | no prepend | no prepend *(never auto-prepend `Alnum\|→Alnum`)* | no prepend |
+| Bare `Latin\|` + Roman/digit commit, or `Digit\|` + digit commit (`goá\|` + `guá`, `iPhone\|` + `16`, `100\|` + `110`), or idle `Digit\|` + Latin key (`3C`, `3d`) | no prepend | no prepend | no prepend *(never auto-prepend bare `Latin\|→Alnum`, `Digit\|→Digit`, or idle `Digit\|→Latin`)* | no prepend |
 | `Annotate in Brackets` (`台語 (tâi-gí)␣`) + Hanji-starting commit (`我 (guá)`) | existing D2 bracket spacing | keeps `' '` (`BracketSpace` never swallows before Hanji) | keeps `' '` | keeps `' '` |
 | Armed space (`RomanSpace` / `BracketSpace`) + leading `'-'` commit (`--ah`, `-siann`) | no arm | swallows `' '` if host verifies `' '` | swallows `' '` if host verifies `' '` | swallows `' '` if host verifies `' '` |
 | Armed space + idle attaching punctuation (`,`, `.`, `，`, `。`, etc.) | no arm | swaps `' '` for punctuation if host verifies `' '` | same | same |
@@ -157,7 +158,11 @@ message IdleAutoSpaceResolution {
   - `optional IdleAutoSpaceResolution idle_auto_space = 7;`
 - **Retired**: `ConfirmCompositionThenInsert` legacy tags `3` (`auto_space_enabled`) and `4` (`candidate_spacing_enabled`) are retired (`reserved`) in Phase 5 (#1430) now that every caller populates `AppConfig` tags `23–25` and supplies `HostCursorContext`.
 - **Follow-ups (#1509–#1511)**: `HOST_CONTEXT_SELECTION = 3` suppresses swallows and `BareHanji` prepend on active selections; composing `Space` yields `AutoSpaceArmNone` (never deletes user-typed space); `CommitPreeditThenInsertExternal` honors `host_cursor`; idle khinsiann `·` joiner runs in `engine/composing` `resolve_idle_key`; `TextBeforeCaret`, dead `policies::auto_space::is_gate_active`, and unused mobile `engineRomanSpaceArmed` shadows are removed.
-- **Follow-up (alphanumeric Han-Lo cursor look-around prepend)**: `should_prepend_han_lo_space` (shared by `resolve_commit_auto_space` and `resolve_idle_key`) uses `phonetics::api::starts_with_han_lo_alphanumeric` / `ends_with_han_lo_alphanumeric` so cursor look-around treats D6 Latin letters plus ASCII digits `0`–`9` symmetrically opposite Hanji across commits and idle keys (`100|` + `箍` → `100 箍`, `第` + `1` + `名` → `第 1 名`, `我|` + `110` → `我 110`, `我` + `q`/`1` → `我 q`/`我 1`). Digits never earn trailing auto-space or `RomanSpace`, `Alnum|→Alnum` never prepends, and D6 `BoundaryScript` / single-entry formatting stays Latin↔Hanji only (`角1` unchanged, `3C產品` formats only `C`↔`產`). Mobile English mode widens D13 look-behind to ASCII digits; desktop Shift-tap English mode remains pure pass-through.
+- **Follow-up (alphanumeric Han-Lo cursor look-around prepend)**: `should_prepend_han_lo_space` (shared by `resolve_commit_auto_space` and `resolve_idle_key`) uses `phonetics::api::is_han_lo_alphanumeric_boundary` / `starts_with_han_lo_alphanumeric` so cursor look-around treats D6 Latin letters plus ASCII digits `0`–`9` symmetrically opposite Hanji across commits and idle keys (`100|` + `箍` → `100 箍`, `第` + `1` + `名` → `第 1 名`, `我|` + `110` → `我 110`, `我` + `q`/`1` → `我 q`/`我 1`). Digits never earn trailing auto-space or `RomanSpace`, bare `Latin|→Alnum` and `Digit|→Digit` never prepend, and D6 `BoundaryScript` / single-entry formatting stays Latin↔Hanji only (`角1` unchanged, `3C產品` formats only `C`↔`產`). Mobile English mode widens D13 look-behind to ASCII digits; desktop Shift-tap English mode remains pure pass-through.
+- **Follow-up (digit-to-roman commit prepend, mid-composition Han-Lo insert, and multi-segment digit joins)**:
+  - `resolve_commit_auto_space` additionally prepends `' '` via `should_prepend_digit_to_roman_space` (gated on `effective_auto_space()`, Switch 1, non-TPS, host look-behind `HostContextAvailable` only — no `BareDigit` arm) when a finalizing Taigi commit opens with a D6 Latin letter immediately after an ASCII digit `0`–`9` (`100|` + `khoo` → `100 khoo `, `100|` + `m̄好` → `100 m̄好`, `100|` + `tâi-gí (台語)` → `100 tâi-gí (台語) `). `(OFF, *, *)` (including with Annotate in Brackets ON) and TPS do not prepend; `100|` + `--ah` / `-siann` / `·ah` / `110` stay unprepended; `resolve_idle_key` keeps idle `Digit|→Latin` unspaced (`3C`, `5G`, `2nd`, `100px`, `3d`).
+  - `ConfirmCompositionThenInsert` (`external_insert::augment_insert_with_after`) spaces Hanji↔alphanumeric boundaries when `effective_han_lo_auto_space()` is on (`我` + `0` → `我 0`, `110` + `箍` → `110 箍`).
+  - Multi-segment continuous WYSIWYG joins (`nailed.rs` `SegmentText::Display` / `join_nailed_prefix_and_tail` and `continuous/walk.rs` `sentence_hanji`) space Hanji↔alphanumeric boundaries when `effective_han_lo_auto_space()` is on (`打 110`, `110 電話`, `角1 錢`) and non-TPS Latin↔ASCII-digit word boundaries (`phah 110`, `110 tiān-uē`, `角1 tsînn`), while canonical identity (`display_text`, `learned_composition`, `spaces_romanized_words`) and single-entry formatting (`角1`, `3C`, `第1名`, `100箍`) stay untouched.
 
 ### Unified decision flow
 
@@ -174,12 +179,12 @@ flowchart TD
     H -- Yes --> I["swallows_preceding_auto_space = true"]
     H -- No --> J["Decline swallow (never eat user space)"]
     G -- No --> K["Keep preceding space"]
-    F -- No --> L{"HanLo ON and Hanji <-> Alnum (Latin or ASCII 0-9)?"}
+    F -- No --> L{"(HanLo ON and Hanji <-> Alnum) OR (AutoSpace ON and Digit| -> Roman)?"}
     L -- Yes --> M{"host_cursor available?"}
-    M -- Yes --> N{"char_before / commit-start cross-script?"}
+    M -- Yes --> N{"char_before / commit-start matches boundary?"}
     N -- Yes --> O["prepends_leading_space = true"]
     N -- No --> P["No leading space"]
-    M -- No --> Q{"arm == BareHanji and commit starts Alnum?"}
+    M -- No --> Q{"HanLo ON and arm == BareHanji and commit starts Alnum?"}
     Q -- Yes --> O
     Q -- No --> P
     I --> R{"Trailing space eligible (ends Roman + AutoSpace ON, OR BracketSpace)?"}
@@ -282,6 +287,7 @@ Update existing `autoSpace*` strings to clarify Romanization scope, and add the 
 ## Deliberately not adopted
 
 - **Single-entry dictionary formatting for digit↔Hanji** (`角1`): D6 restricts `BoundaryScript` / `format_han_lo_boundaries` to Latin letters and CJK ideographs; single dictionary entries like `角1` stay untouched (while cursor look-around across commits and idle keys separates Hanji from ASCII digits `0`–`9`: `100|` + `箍` → `100 箍`, `第` + `1` + `名` → `第 1 名`, `我|` + `110` → `我 110`).
+- **Spacing inside recalled learned phrases containing digits** (`打` + `110` → learns `打110`): keeping canonical `(漢字, canonical-TL)` identity and single-entry formatting untouched means picking `打` + `110` under Han-Lo ON writes `打 110` and learns canonical `打110`; recalling that learned phrase as a single entry displays `打110` (matching single-entry dictionary forms like `角1` and `100箍`).
 - **Auto-space or Han-Lo spacing under TPS** (D5): Bopomofo/TPS mode stays fully exempt.
 - **Rewriting existing explicit separators in dictionary or custom entries** (D7): entries like `gá-suh 爐`, `tso̍h--日`, or `厚 tshì-sìr` keep the separator their source chose.
 - **Blindly deleting user-typed spaces without provenance** (D10): destructive swallows always require both an armed provenance slot and host verification.

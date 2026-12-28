@@ -180,11 +180,19 @@ fn leading_untoned_syllable_with_marked_final_finds_phrase() {
     assert!(!has(&thoo_khui, "開"), "{thoo_khui:?}");
     assert!(!has(&thoo_khui, "區"), "{thoo_khui:?}");
 
-    let spaced_phrase = fetch_hanji("ㄐㄧㆵ ㆤ˫");
+    // Hyphen-only `-` is a pure syllable boundary (any tone), so 一下 survives;
+    // an interior space strictly pins tone 4, dropping 一下 (tone 8).
+    let hyphen_phrase = fetch_hanji("ㄐㄧㆵ-ㆤ˫");
     assert_eq!(
-        spaced_phrase.first().map(String::as_str),
+        hyphen_phrase.first().map(String::as_str),
         Some("一下"),
-        "{spaced_phrase:?}"
+        "{hyphen_phrase:?}"
+    );
+
+    let spaced_phrase = fetch_hanji("ㄐㄧㆵ ㆤ˫");
+    assert!(
+        !has(&spaced_phrase, "一下"),
+        "interior space pins tone 4 and must drop 一下 (tone 8); got {spaced_phrase:?}"
     );
 
     let space_closed = fetch_hanji("ㄐㄧㆵ ");

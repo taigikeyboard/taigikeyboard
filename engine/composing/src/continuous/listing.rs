@@ -382,7 +382,6 @@ fn literal_roman_candidate(
         bitmask: 0,
         user_weight: 0.0,
         context_rank: ranking::CONTEXT_RANK_NONE,
-        space_tone_rank: 0,
         coverage_kind: COVERAGE_KIND_FULL,
         is_custom: false,
     })
@@ -501,7 +500,6 @@ pub(crate) mod tests {
             bitmask: 0,
             user_weight: 0.0,
             context_rank: ranking::CONTEXT_RANK_NONE,
-            space_tone_rank: 0,
             coverage_kind: lexicon::COVERAGE_KIND_FULL,
             is_custom: false,
         }
