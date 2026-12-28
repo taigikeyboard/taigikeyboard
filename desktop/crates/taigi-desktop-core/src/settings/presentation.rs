@@ -68,7 +68,8 @@ pub fn output_script_label(is_hanji: bool) -> StringKey {
 }
 
 /// The Nasal mark in POJ capitals pop-up's roster: the stored switch as the
-/// two markers it picks between, ᴺ (the default) first.
+/// two markers it picks between, ᴺ (the default) first. Kept for Windows /
+/// Linux UIs that remain two-state.
 pub const NASAL_MARKER_STYLES: &[bool] = &[true, false];
 
 /// The Nasal mark in POJ capitals pop-up's row for the stored switch.
@@ -78,6 +79,11 @@ pub fn nasal_marker_style_label(is_uppercase: bool) -> StringKey {
     } else {
         StringKey::SettingsNasalMarkerUppercaseSmall
     }
+}
+
+/// Three-state Nasal mark in POJ capitals row label.
+pub fn nasal_marker_case_mode_label(mode: super::NasalMarkerCaseMode) -> StringKey {
+    mode.label_key()
 }
 
 /// What a page reports after a job (`UserDataPageChrome.swift` `UserDataPageMessage`

@@ -2,7 +2,9 @@
 //! Relative coordinates keep device pixels out of the decoder. Host document text stays out too, but
 //! for the end of it that ↻ repeats (`repeat_committed`).
 mod layers;
-use crate::case_transform::{apply_nasal_marker_case, raise_case, LetterCase, NASAL_UPPER};
+use crate::case_transform::{
+    apply_nasal_marker_case, raise_case, LetterCase, NasalMarkerCaseMode, NASAL_UPPER,
+};
 use protos::engine::{
     GoodTaigiResult as Output, GoodTaigiStroke as Stroke, LetterCase as ProtoCase,
 };
@@ -1046,7 +1048,12 @@ fn cased(s: &Stroke, text: String) -> String {
     if !s.force_lowercase_nasal_marker && raised.chars().eq([NASAL_UPPER]) {
         return raised;
     }
-    apply_nasal_marker_case(&raised, s.force_lowercase_nasal_marker).into_owned()
+    let mode = if s.force_lowercase_nasal_marker {
+        NasalMarkerCaseMode::AlwaysLowercase
+    } else {
+        NasalMarkerCaseMode::FollowPreviousLetter
+    };
+    apply_nasal_marker_case(&raised, mode).into_owned()
 }
 
 /// `text` as the Shift state types it after other letters: one Shift is spent by then.

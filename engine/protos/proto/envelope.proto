@@ -79,6 +79,19 @@ enum SyllableSeparator {
   SYLLABLE_SEPARATOR_SPACE       = 3;
 }
 
+// How the POJ nasal marker (`ⁿ` U+207F / `ᴺ` U+1D3A) is cased
+// (`behavioral-invariants.md` §53). `UNSPECIFIED` (proto3 default, every
+// legacy caller that only sets `force_lowercase_nasal_marker`) falls back to
+// `force_lowercase_nasal_marker` through
+// `AppConfig::effective_nasal_marker_case_mode`: `true` → ALWAYS_LOWERCASE,
+// `false` → FOLLOW_PREVIOUS_LETTER.
+enum NasalMarkerCaseMode {
+  NASAL_MARKER_CASE_MODE_UNSPECIFIED            = 0;
+  NASAL_MARKER_CASE_MODE_FOLLOW_PREVIOUS_LETTER = 1;
+  NASAL_MARKER_CASE_MODE_ALWAYS_LOWERCASE       = 2;
+  NASAL_MARKER_CASE_MODE_FOLLOW_FIRST_N         = 3;
+}
+
 // 2026-09-01 added `candidate_display_mode`: Romanization Only cells hide the hanji, so
 // rows that differ only in hanji (homophones 食/𤆬 tsia̍h) become visible
 // duplicates that only the engine can collapse consistently for four
@@ -199,6 +212,10 @@ message AppConfig {
   bool auto_space_enabled = 23;
   bool han_lo_auto_space_enabled = 24;
   bool han_lo_in_word_hyphen_enabled = 25;
+  // Three-state POJ nasal-marker casing (§53). When UNSPECIFIED (0), falls
+  // back to `force_lowercase_nasal_marker` (field 11) via
+  // `AppConfig::effective_nasal_marker_case_mode`.
+  NasalMarkerCaseMode nasal_marker_case_mode = 26;
 }
 
 // Per-rule toggles for TPS keystroke auto-correct (`engine/phonetics/src/tps_adjust.rs`).

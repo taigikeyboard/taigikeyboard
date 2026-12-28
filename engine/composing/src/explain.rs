@@ -243,9 +243,10 @@ fn explain_mechanism(
             ),
             None => std::borrow::Cow::Borrowed(hanji),
         };
-        phonetics::case_transform::apply_nasal_marker_case(
+        phonetics::case_transform::apply_nasal_marker_case_with_raw(
             &joined,
-            config.force_lowercase_nasal_marker,
+            Some(&listed.raw),
+            phonetics::case_transform::nasal_marker_case_mode(config),
         )
         .into_owned()
     });

@@ -284,4 +284,27 @@ public interface AppConfigOrBuilder extends
    * @return The hanLoInWordHyphenEnabled.
    */
   boolean getHanLoInWordHyphenEnabled();
+
+  /**
+   * <pre>
+   * Three-state POJ nasal-marker casing (§53). When UNSPECIFIED (0), falls
+   * back to `force_lowercase_nasal_marker` (field 11) via
+   * `AppConfig::effective_nasal_marker_case_mode`.
+   * </pre>
+   *
+   * <code>.taigi.engine.NasalMarkerCaseMode nasal_marker_case_mode = 26;</code>
+   * @return The enum numeric value on the wire for nasalMarkerCaseMode.
+   */
+  int getNasalMarkerCaseModeValue();
+  /**
+   * <pre>
+   * Three-state POJ nasal-marker casing (§53). When UNSPECIFIED (0), falls
+   * back to `force_lowercase_nasal_marker` (field 11) via
+   * `AppConfig::effective_nasal_marker_case_mode`.
+   * </pre>
+   *
+   * <code>.taigi.engine.NasalMarkerCaseMode nasal_marker_case_mode = 26;</code>
+   * @return The nasalMarkerCaseMode.
+   */
+  com.siansiansu.taigikeyboard.engine.proto.NasalMarkerCaseMode getNasalMarkerCaseMode();
 }

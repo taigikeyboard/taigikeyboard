@@ -259,7 +259,7 @@ pub(crate) fn assemble_candidates(
     let syllable_joiner = config.rendered_syllable_joiner();
     let han_lo_auto_space = config.effective_han_lo_auto_space();
     let han_lo_in_word_joiner = config.effective_han_lo_in_word_joiner();
-    let force_lowercase_nasal_marker = config.force_lowercase_nasal_marker;
+    let nasal_marker_case_mode = phonetics::case_transform::nasal_marker_case_mode(config);
     let dedupe_commit_hanji = super::dedupe::should_dedupe_commit_hanji(config, mode);
     let khinsiann_in_hanji = config.khinsiann_in_hanji;
     let raw_leading_run = crate::nailed::typed_separator_run(raw);
@@ -1117,12 +1117,15 @@ pub(crate) fn assemble_candidates(
         // rule the preedit follows (`normalize_tone`), triggered by the
         // marker, not the mode. `raise_case` leaves the marker as stored,
         // so without this a Caps Lock strip read `SIAⁿ` under a `SIAᴺ`
-        // preedit.
+        // preedit. Under `FollowFirstN`, each marker aligns with its typed
+        // `nn`/`nN`/`Nn`/`NN` pair in the candidate's consumed raw span.
         for cand in &mut candidates {
+            let raw_slice = raw.get(cand.consumed_span.0 as usize..cand.consumed_span.1 as usize);
             if let std::borrow::Cow::Owned(roman) =
-                phonetics::case_transform::apply_nasal_marker_case(
+                phonetics::case_transform::apply_nasal_marker_case_with_raw(
                     &cand.roman,
-                    force_lowercase_nasal_marker,
+                    raw_slice,
+                    nasal_marker_case_mode,
                 )
             {
                 cand.roman = roman;
@@ -1132,9 +1135,10 @@ pub(crate) fn assemble_candidates(
             // only ever touches those.
             if let Some(hanji) = &cand.hanji {
                 if let std::borrow::Cow::Owned(hanji) =
-                    phonetics::case_transform::apply_nasal_marker_case(
+                    phonetics::case_transform::apply_nasal_marker_case_with_raw(
                         hanji,
-                        force_lowercase_nasal_marker,
+                        raw_slice,
+                        nasal_marker_case_mode,
                     )
                 {
                     cand.hanji = Some(hanji);

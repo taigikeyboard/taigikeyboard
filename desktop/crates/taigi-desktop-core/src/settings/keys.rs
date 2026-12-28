@@ -22,8 +22,8 @@ use super::choices::{
 };
 use super::document::{SettingsDocument, SettingsKey};
 use super::engine_settings::{
-    CandidateDisplayMode, DictionarySourceToggles, EngineSettings, InputMode, Romanization,
-    SyllableSeparator,
+    CandidateDisplayMode, DictionarySourceToggles, EngineSettings, InputMode, NasalMarkerCaseMode,
+    Romanization, SyllableSeparator,
 };
 use crate::engine::user_data::{LearningRecordKind, LearningRecordOrder};
 use crate::strings::DisplayLanguage;
@@ -80,9 +80,16 @@ pub const SYLLABLE_SEPARATOR: SettingsKey<SyllableSeparator> =
 /// `SettingsDocument::from_json` carries a stored `true` over as `none`, then
 /// drops the key. macOS twin: `RetiredSettingsCleanup.swift`.
 pub(crate) const RETIRED_HYPHENLESS_ROMAN_ENABLED: &str = "hyphenlessRomanEnabled";
-pub const IS_NASAL_MARKER_UPPERCASE_ENABLED: SettingsKey<bool> = SettingsKey::new(
-    "nasalMarkerUppercaseEnabled",
-    ENGINE_DEFAULTS.is_nasal_marker_uppercase_enabled,
+/// Legacy two-state POJ nasal-marker switch. Kept for backward compatibility
+/// with Windows/Linux UIs and upgrading pre-three-state documents; read by
+/// `SettingsDocument::engine_settings` when `NASAL_MARKER_CASE_MODE` is absent.
+pub const IS_NASAL_MARKER_UPPERCASE_ENABLED: SettingsKey<bool> =
+    SettingsKey::new("nasalMarkerUppercaseEnabled", true);
+/// Three-state POJ nasal-marker casing mode (`behavioral-invariants.md` §53).
+/// macOS keeps a Swift twin: `SettingsStore.swift` `nasalMarkerCaseMode`.
+pub const NASAL_MARKER_CASE_MODE: SettingsKey<NasalMarkerCaseMode> = SettingsKey::new(
+    "nasalMarkerCaseMode",
+    ENGINE_DEFAULTS.nasal_marker_case_mode,
 );
 pub const IS_KHINSIANN_IN_HANJI_ENABLED: SettingsKey<bool> = SettingsKey::new(
     "khinsiannInHanjiEnabled",
@@ -560,7 +567,7 @@ pub(crate) const CLEARED_COMPOSING_CHORD: &str = "";
 /// Swift twin: `SettingsStore.swift` `resetGeneralSettings`. The input mode
 /// takes the romanization TPS returns to and the mini keyboard with it; the
 /// Telex guide's wish resets beside them.
-pub(crate) const GENERAL_KEYS: [&str; 40] = [
+pub(crate) const GENERAL_KEYS: [&str; 41] = [
     INPUT_MODE.name,
     KEYBOARD_LAYOUT.name,
     LAST_ROMANIZATION_MODE.name,
@@ -600,6 +607,7 @@ pub(crate) const GENERAL_KEYS: [&str; 40] = [
     IS_LITERAL_ROMAN_CANDIDATE_ENABLED.name,
     SYLLABLE_SEPARATOR.name,
     IS_NASAL_MARKER_UPPERCASE_ENABLED.name,
+    NASAL_MARKER_CASE_MODE.name,
     IS_KHINSIANN_IN_HANJI_ENABLED.name,
 ];
 

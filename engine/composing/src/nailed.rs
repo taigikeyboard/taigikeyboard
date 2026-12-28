@@ -698,6 +698,7 @@ mod tests {
             auto_space_enabled: false,
             han_lo_auto_space_enabled: false,
             han_lo_in_word_hyphen_enabled: false,
+            nasal_marker_case_mode: 0,
         }
     }
 

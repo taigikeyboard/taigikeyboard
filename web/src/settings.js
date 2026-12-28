@@ -177,9 +177,15 @@ export class Settings {
         continue;
       }
       if (control instanceof HTMLSelectElement) {
+        const effectiveValue =
+          control.name === "nasalMarkerCaseMode" &&
+          value === undefined &&
+          values.nasalMarkerUppercaseEnabled === false
+            ? "small"
+            : value;
         const options = Array.from(control.options);
         const shown =
-          options.find((option) => option.value === String(value)) ??
+          options.find((option) => option.value === String(effectiveValue)) ??
           options.find((option) => option.defaultSelected);
         if (shown) {
           shown.selected = true;

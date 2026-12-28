@@ -150,6 +150,25 @@ impl engine::AppConfig {
     pub fn effective_bracket_spacing(&self) -> bool {
         !self.is_tps_layout() && !self.is_roman_only_display() && self.output_both_scripts
     }
+
+    /// Effective POJ nasal-marker casing mode (§53).
+    ///
+    /// When `nasal_marker_case_mode` is `Unspecified` (proto3 default or an
+    /// unknown value from a newer platform), falls back to the legacy
+    /// `force_lowercase_nasal_marker` bool so older callers keep their exact
+    /// behaviour.
+    pub fn effective_nasal_marker_case_mode(&self) -> engine::NasalMarkerCaseMode {
+        match self.nasal_marker_case_mode() {
+            engine::NasalMarkerCaseMode::Unspecified => {
+                if self.force_lowercase_nasal_marker {
+                    engine::NasalMarkerCaseMode::AlwaysLowercase
+                } else {
+                    engine::NasalMarkerCaseMode::FollowPreviousLetter
+                }
+            }
+            mode => mode,
+        }
+    }
 }
 
 /// The §42 split (Candidate Display = Hanji with Romanization): each row
@@ -208,7 +227,7 @@ pub fn split_single_script_cells<T: Clone>(
 
 #[cfg(test)]
 mod tests {
-    use super::engine::{AppConfig, CandidateDisplayMode, SyllableSeparator};
+    use super::engine::{AppConfig, CandidateDisplayMode, NasalMarkerCaseMode, SyllableSeparator};
 
     fn config(input_mode: &str, swapped: bool) -> AppConfig {
         AppConfig {
@@ -370,6 +389,31 @@ mod tests {
         for separator in [SyllableSeparator::None, SyllableSeparator::Space] {
             assert_eq!(separated("tps", separator).rendered_syllable_joiner(), None);
         }
+    }
+
+    #[test]
+    fn effective_nasal_marker_case_mode_falls_back_to_legacy_bool() {
+        assert_eq!(
+            AppConfig::default().effective_nasal_marker_case_mode(),
+            NasalMarkerCaseMode::FollowPreviousLetter
+        );
+        let legacy_lower = AppConfig {
+            force_lowercase_nasal_marker: true,
+            ..AppConfig::default()
+        };
+        assert_eq!(
+            legacy_lower.effective_nasal_marker_case_mode(),
+            NasalMarkerCaseMode::AlwaysLowercase
+        );
+        let first_n = AppConfig {
+            force_lowercase_nasal_marker: true,
+            nasal_marker_case_mode: NasalMarkerCaseMode::FollowFirstN as i32,
+            ..AppConfig::default()
+        };
+        assert_eq!(
+            first_n.effective_nasal_marker_case_mode(),
+            NasalMarkerCaseMode::FollowFirstN
+        );
     }
 
     #[test]

@@ -451,7 +451,13 @@ impl SettingsDocument {
             is_literal_roman_candidate_enabled: input_mode != InputMode::Tps
                 && self.bool(&keys::IS_LITERAL_ROMAN_CANDIDATE_ENABLED),
             syllable_separator: self.choice(&keys::SYLLABLE_SEPARATOR),
-            is_nasal_marker_uppercase_enabled: self.bool(&keys::IS_NASAL_MARKER_UPPERCASE_ENABLED),
+            nasal_marker_case_mode: if self.contains(keys::NASAL_MARKER_CASE_MODE.name) {
+                self.choice(&keys::NASAL_MARKER_CASE_MODE)
+            } else if !self.bool(&keys::IS_NASAL_MARKER_UPPERCASE_ENABLED) {
+                super::NasalMarkerCaseMode::AlwaysLowercase
+            } else {
+                super::NasalMarkerCaseMode::FollowPreviousLetter
+            },
             is_custom_dict_enabled: self.bool(&keys::IS_CUSTOM_DICT_ENABLED),
             dictionary_sources: self.dictionary_sources(),
             is_hanji_conversion_enabled: input_mode == InputMode::Tps
@@ -982,16 +988,35 @@ mod tests {
 
     #[test]
     fn nasal_marker_uppercase_reads_the_stored_switch() {
+        use super::super::NasalMarkerCaseMode;
         let mut doc = SettingsDocument::default();
-        assert!(
-            doc.engine_settings().is_nasal_marker_uppercase_enabled,
-            "ships ON"
+        assert_eq!(
+            doc.engine_settings().nasal_marker_case_mode,
+            NasalMarkerCaseMode::FollowPreviousLetter,
+            "ships FollowPreviousLetter"
         );
+        // Legacy bool fallback when nasalMarkerCaseMode is absent.
         doc.set_bool(&keys::IS_NASAL_MARKER_UPPERCASE_ENABLED, false);
-        assert!(!doc.engine_settings().is_nasal_marker_uppercase_enabled);
+        assert_eq!(
+            doc.engine_settings().nasal_marker_case_mode,
+            NasalMarkerCaseMode::AlwaysLowercase
+        );
+        // Explicit three-state choice takes precedence over the legacy bool.
+        doc.set_choice(
+            &keys::NASAL_MARKER_CASE_MODE,
+            NasalMarkerCaseMode::FollowFirstN,
+        );
+        assert_eq!(
+            doc.engine_settings().nasal_marker_case_mode,
+            NasalMarkerCaseMode::FollowFirstN
+        );
         doc.reset_general();
         assert!(
             !doc.contains(keys::IS_NASAL_MARKER_UPPERCASE_ENABLED.name),
+            "一般's key"
+        );
+        assert!(
+            !doc.contains(keys::NASAL_MARKER_CASE_MODE.name),
             "一般's key"
         );
     }
@@ -1095,7 +1120,7 @@ mod tests {
             candidate_display_mode: CandidateDisplayMode::SideBySide,
             is_literal_roman_candidate_enabled: true,
             syllable_separator: SyllableSeparator::None,
-            is_nasal_marker_uppercase_enabled: false,
+            nasal_marker_case_mode: super::super::NasalMarkerCaseMode::AlwaysLowercase,
             is_custom_dict_enabled: false,
             dictionary_sources: DictionarySourceToggles {
                 kautian: false,
