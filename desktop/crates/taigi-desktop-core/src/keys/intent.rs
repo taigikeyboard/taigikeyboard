@@ -259,9 +259,15 @@ impl ComposingKeyIntent {
         if !modifiers.has_host_chord() {
             if let Some(first) = key.characters.as_deref().and_then(|s| s.chars().next()) {
                 match first {
-                    // Under TPS the first Escape only closes the window the
-                    // user opened (D7); the next cancels, as everywhere.
-                    '\u{1B}' if is_showing_candidates && bindings.input_mode == InputMode::Tps => {
+                    // Under on-demand TPS the first Escape only closes the
+                    // window the user opened (D7); the next cancels, as
+                    // everywhere. Under TPS direct candidate window mode
+                    // Escape cancels the composition immediately.
+                    '\u{1B}'
+                        if is_showing_candidates
+                            && bindings.input_mode == InputMode::Tps
+                            && !bindings.is_tps_direct_candidate_window_active() =>
+                    {
                         return Self::CloseCandidates
                     }
                     '\u{1B}' => return Self::composition_or_host(is_composing, Self::Cancel),
@@ -423,12 +429,27 @@ impl ComposingKeyIntent {
         bindings: &ComposingKeyBindings,
         platform: DesktopPlatform,
     ) -> Option<Self> {
+        let is_direct = bindings.is_tps_direct_candidate_window_active();
         if is_showing_candidates {
             if let Some(slot) = bindings.slot_key_set().slot_for_event(key) {
                 return Some(Self::SelectCandidateSlot { slot, flip: false });
             }
-            if Self::is_bare_space(key) {
+            if !is_direct && Self::is_bare_space(key) {
                 return Some(Self::CommitHighlightedCandidate);
+            }
+            if is_direct && Self::is_shifted_space(key) {
+                return Some(Self::CommitHighlightedCandidate);
+            }
+            if is_direct && key.modifiers == KeyModifiers::SHIFT {
+                if let Some(
+                    nav @ (NavigationKey::LeftArrow
+                    | NavigationKey::RightArrow
+                    | NavigationKey::UpArrow
+                    | NavigationKey::DownArrow),
+                ) = key.navigation_key
+                {
+                    return Some(Self::navigate(nav));
+                }
             }
         }
         // A key that types a glyph types it, and a bare Space is the
@@ -483,6 +504,12 @@ impl ComposingKeyIntent {
     /// Space with no modifier — TPS's separator and its window's confirm key.
     fn is_bare_space(key: &KeyEventSnapshot) -> bool {
         key.modifiers.is_empty() && key.characters.as_deref() == Some(" ")
+    }
+
+    /// Space with Shift held — confirms the highlighted candidate in TPS direct
+    /// candidate window mode (where bare Space stays the tone-1/4 separator).
+    fn is_shifted_space(key: &KeyEventSnapshot) -> bool {
+        key.modifiers == KeyModifiers::SHIFT && key.characters.as_deref() == Some(" ")
     }
 
     /// The commit a keyless event runs over a composition before it writes
@@ -2519,5 +2546,190 @@ mod tests {
                 flip: false
             }
         );
+    }
+
+    #[test]
+    fn tps_direct_candidate_window_keys_keep_typing_and_pick_with_shift_letters() {
+        let mut bindings = ComposingKeyBindings::default();
+        bindings.input_mode = InputMode::Tps;
+        bindings.is_candidate_window_enabled = true;
+        bindings.is_tps_direct_candidate_window_enabled = true;
+
+        // Shift + a s z x c q w f v pick slots 0..=8 while the window is up.
+        for (slot, letter) in ["A", "S", "Z", "X", "C", "Q", "W", "F", "V"]
+            .into_iter()
+            .enumerate()
+        {
+            let key = KeyEventSnapshot::chord(Some(letter), letter, KeyModifiers::SHIFT);
+            assert_eq!(
+                ComposingKeyIntent::intent(
+                    &key,
+                    ComposingState::Composing,
+                    true,
+                    &bindings,
+                    PLATFORM
+                ),
+                ComposingKeyIntent::SelectCandidateSlot { slot, flip: false },
+                "{letter}"
+            );
+        }
+        // Numpad 1..=9 still pick behind the scenes.
+        let numpad_2 =
+            KeyEventSnapshot::chord(Some("2"), "2", KeyModifiers::NONE).with_key_code(0x62);
+        assert_eq!(
+            ComposingKeyIntent::intent(
+                &numpad_2,
+                ComposingState::Composing,
+                true,
+                &bindings,
+                PLATFORM
+            ),
+            ComposingKeyIntent::SelectCandidateSlot {
+                slot: 1,
+                flip: false
+            }
+        );
+        // Number row 1..=9 still type TPS glyphs even with the window up.
+        let number_row_1 = KeyEventSnapshot::text("1", KeyModifiers::NONE).with_key_code(0x31);
+        assert_eq!(
+            ComposingKeyIntent::intent(
+                &number_row_1,
+                ComposingState::Composing,
+                true,
+                &bindings,
+                PLATFORM
+            ),
+            ComposingKeyIntent::TpsKey("ㄅ".into())
+        );
+        // Bare Space stays TPS separator rather than confirming highlighted candidate.
+        assert_eq!(
+            ComposingKeyIntent::intent(
+                &text(" "),
+                ComposingState::Composing,
+                true,
+                &bindings,
+                PLATFORM
+            ),
+            ComposingKeyIntent::TpsKey(" ".into())
+        );
+        // Shift+Space confirms the highlighted candidate in direct mode.
+        let shift_space = KeyEventSnapshot::text(" ", KeyModifiers::SHIFT);
+        assert_eq!(
+            ComposingKeyIntent::intent(
+                &shift_space,
+                ComposingState::Composing,
+                true,
+                &bindings,
+                PLATFORM
+            ),
+            ComposingKeyIntent::CommitHighlightedCandidate
+        );
+        // When direct mode is OFF, Shift+Space preserves original TPS behavior (not intercepted).
+        let mut on_demand = bindings.clone();
+        on_demand.is_tps_direct_candidate_window_enabled = false;
+        assert_eq!(
+            ComposingKeyIntent::intent(
+                &shift_space,
+                ComposingState::Composing,
+                true,
+                &on_demand,
+                PLATFORM
+            ),
+            ComposingKeyIntent::CommitThenInsert(" ".into())
+        );
+        // Enter confirms highlighted candidate.
+        let mut enter = text("\r");
+        enter.is_named_special_key = true;
+        assert_eq!(
+            ComposingKeyIntent::intent(
+                &enter,
+                ComposingState::Composing,
+                true,
+                &bindings,
+                PLATFORM
+            ),
+            ComposingKeyIntent::CommitHighlightedCandidate
+        );
+        // Escape cancels composition directly (does not merely close candidates).
+        assert_eq!(
+            ComposingKeyIntent::intent(
+                &text("\u{1B}"),
+                ComposingState::Composing,
+                true,
+                &bindings,
+                PLATFORM
+            ),
+            ComposingKeyIntent::Cancel
+        );
+        // Caret movement follows the platform caret chord (Option on macOS, Ctrl on Windows/Linux).
+        for (platform, chord_mod) in [
+            (DesktopPlatform::MacOS, KeyModifiers::ALT),
+            (DesktopPlatform::Windows, KeyModifiers::CONTROL),
+            (DesktopPlatform::Linux, KeyModifiers::CONTROL),
+        ] {
+            for (nav, dir) in [
+                (NavigationKey::LeftArrow, CaretDirection::Left),
+                (NavigationKey::RightArrow, CaretDirection::Right),
+                (NavigationKey::UpArrow, CaretDirection::Start),
+                (NavigationKey::DownArrow, CaretDirection::End),
+            ] {
+                let chord = KeyEventSnapshot::navigation(nav, chord_mod);
+                assert_eq!(
+                    ComposingKeyIntent::intent(
+                        &chord,
+                        ComposingState::Composing,
+                        true,
+                        &bindings,
+                        platform
+                    ),
+                    ComposingKeyIntent::MoveCaret(dir),
+                    "{platform:?} {nav:?}"
+                );
+            }
+            // Bare arrows and Shift+Arrows navigate the open candidate window in direct mode.
+            for (nav, cand_nav) in [
+                (NavigationKey::LeftArrow, CandidateNavigation::Left),
+                (NavigationKey::RightArrow, CandidateNavigation::Right),
+                (NavigationKey::UpArrow, CandidateNavigation::Up),
+                (NavigationKey::DownArrow, CandidateNavigation::Down),
+            ] {
+                let bare = KeyEventSnapshot::navigation(nav, KeyModifiers::NONE);
+                assert_eq!(
+                    ComposingKeyIntent::intent(
+                        &bare,
+                        ComposingState::Composing,
+                        true,
+                        &bindings,
+                        platform
+                    ),
+                    ComposingKeyIntent::Navigate(cand_nav),
+                    "{platform:?} bare {nav:?}"
+                );
+                let shifted = KeyEventSnapshot::navigation(nav, KeyModifiers::SHIFT);
+                assert_eq!(
+                    ComposingKeyIntent::intent(
+                        &shifted,
+                        ComposingState::Composing,
+                        true,
+                        &bindings,
+                        platform
+                    ),
+                    ComposingKeyIntent::Navigate(cand_nav),
+                    "{platform:?} shift {nav:?}"
+                );
+                // With direct mode OFF, Shift+Arrows must NOT navigate (preserves original behavior).
+                assert_eq!(
+                    ComposingKeyIntent::intent(
+                        &shifted,
+                        ComposingState::Composing,
+                        true,
+                        &on_demand,
+                        platform
+                    ),
+                    ComposingKeyIntent::CommitThenPassThrough,
+                    "{platform:?} on-demand shift {nav:?}"
+                );
+            }
+        }
     }
 }

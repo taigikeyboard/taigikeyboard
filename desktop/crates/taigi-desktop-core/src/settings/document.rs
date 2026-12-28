@@ -302,6 +302,19 @@ impl SettingsDocument {
         self.allows_tps_manual_conversion() && self.bool(&keys::IS_TPS_MANUAL_CONVERSION_ENABLED)
     }
 
+    /// Whether TPS direct candidate window mode may take effect: TPS input
+    /// mode with `IS_CANDIDATE_WINDOW_ENABLED` on.
+    pub fn allows_tps_direct_candidate_window(&self) -> bool {
+        self.is_typing_tps() && self.bool(&keys::IS_CANDIDATE_WINDOW_ENABLED)
+    }
+
+    /// Whether TPS opens and refreshes the candidate window directly while
+    /// typing (rather than on demand).
+    pub fn is_tps_direct_candidate_window_enabled(&self) -> bool {
+        self.allows_tps_direct_candidate_window()
+            && self.bool(&keys::IS_TPS_DIRECT_CANDIDATE_WINDOW_ENABLED)
+    }
+
     /// Annotate in Brackets as the engine gets it: the stored switch where
     /// [`Self::allows_output_both_scripts`].
     pub fn effective_output_both_scripts(&self) -> bool {
@@ -460,8 +473,14 @@ impl SettingsDocument {
             },
             is_custom_dict_enabled: self.bool(&keys::IS_CUSTOM_DICT_ENABLED),
             dictionary_sources: self.dictionary_sources(),
+            // Inline Hanji conversion (and its word-only ListShape::Word
+            // candidate list) belongs to on-demand desktop TPS. Under TPS
+            // direct candidate window mode it stays off so the engine uses
+            // ListShape::Sentence and lists whole-sentence / phrase candidates
+            // directly, matching TL / POJ.
             is_hanji_conversion_enabled: input_mode == InputMode::Tps
-                && self.bool(&keys::IS_CANDIDATE_WINDOW_ENABLED),
+                && self.bool(&keys::IS_CANDIDATE_WINDOW_ENABLED)
+                && !self.is_tps_direct_candidate_window_enabled(),
             // A romanization initial: off under TPS, whose `c` key is a glyph.
             is_c_affricate_enabled: self.allows_c_affricate()
                 && self.bool(&keys::IS_C_AFFRICATE_ENABLED),
@@ -1169,10 +1188,17 @@ mod tests {
     #[test]
     fn only_tps_with_the_candidate_window_on_converts_to_hanji() {
         // trace: `engine_settings` — `input_mode == Tps &&
-        // IS_CANDIDATE_WINDOW_ENABLED` (default on).
+        // IS_CANDIDATE_WINDOW_ENABLED && !is_tps_direct_candidate_window_enabled()`.
         let mut doc = SettingsDocument::default();
         assert!(!doc.engine_settings().is_hanji_conversion_enabled);
         doc.set_choice(&keys::INPUT_MODE, InputMode::Tps);
+        assert!(doc.engine_settings().is_hanji_conversion_enabled);
+        doc.set_bool(&keys::IS_TPS_DIRECT_CANDIDATE_WINDOW_ENABLED, true);
+        assert!(
+            !doc.engine_settings().is_hanji_conversion_enabled,
+            "direct candidate window mode uses sentence-level candidates instead of inline word-only conversion"
+        );
+        doc.set_bool(&keys::IS_TPS_DIRECT_CANDIDATE_WINDOW_ENABLED, false);
         assert!(doc.engine_settings().is_hanji_conversion_enabled);
         doc.set_bool(&keys::IS_CANDIDATE_WINDOW_ENABLED, false);
         assert!(!doc.engine_settings().is_hanji_conversion_enabled);

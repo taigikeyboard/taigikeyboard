@@ -489,6 +489,11 @@ impl HostSimulator {
                         let s = digit.to_string();
                         KeyEventSnapshot::text(&s, mods).with_key_code(0x31 + clamped as u16)
                     }
+                    CandidateSlotKeySet::TpsShiftedLetters => {
+                        let key = CandidateSlotKeySet::TPS_SHIFTED_LETTER_ROW[clamped];
+                        let upper = key.to_ascii_uppercase();
+                        KeyEventSnapshot::chord(Some(&upper), &upper, KeyModifiers::SHIFT)
+                    }
                 }
             }
             SimStep::Navigate(dir) => {

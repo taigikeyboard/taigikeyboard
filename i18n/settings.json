@@ -311,6 +311,16 @@
       "scope": { "platforms": ["web"], "surfaces": ["host"] },
       "values": { "hanji": "拍字的時，揤shift一遍會將徛線頭前的方音符號轉換（例：ㄚ→ㆩ）。", "tailo": "Phah-jī ê sî, tshi̍h shift tsi̍t-piàn ē tsiong khiā-suànn thâu-tsîng ê hong-im-hû-hō tsuán-uānn (lē: ㄚ→ㆩ).", "poj": "Phah-jī ê sî, chhi̍h shift chi̍t-piàn ē chiong khiā-sòaⁿ thâu-chêng ê hong-im-hû-hō choán-ōaⁿ (lē: ㄚ→ㆩ).", "en": "While typing, tap Shift once to convert the phonetic symbol before the caret (e.g. ㄚ→ㆩ).", "ja": "入力中に Shift を1回押すと、カーソル直前の方音符号を変換します（例：ㄚ→ㆩ）。" }
     },
+    "tpsDirectCandidateWindow": {
+      "comment": "Toggle label on the web sidebar: show the candidate window immediately while typing TPS glyphs, selecting with Shift + ASZXCQWFV (or Numpad 1–9). Off by default.",
+      "scope": { "platforms": ["web"], "surfaces": ["host"] },
+      "values": { "hanji": "方音符號直接顯示選字窗", "tailo": "Hong-im-hû-hō ti̍t-tsiap hián-sī suán-jī-thang", "poj": "Hong-im-hû-hō ti̍t-chiap hián-sī soán-jī-thang", "en": "Show Candidates While Typing (TPS)", "ja": "方音符号の入力中に候補を直接表示" }
+    },
+    "tpsDirectCandidateWindowInfo": {
+      "comment": "Secondary caption for the TPS direct candidate window toggle on the web sidebar.",
+      "scope": { "platforms": ["web"], "surfaces": ["host"] },
+      "values": { "hanji": "拍方音符號的時直接開選字窗，用 Shift + ASZXCQWFV（抑是數字鍵盤 1–9）揀字。", "tailo": "Phah hong-im-hû-hō ê sî ti̍t-tsiap khui suán-jī-thang, iōng Shift + ASZXCQWFV (iah-sī sòo-jī kiān-puânn 1–9) kíng-jī.", "poj": "Phah hong-im-hû-hō ê sî ti̍t-chiap khui soán-jī-thang, iōng Shift + ASZXCQWFV (iah-sī sò͘-jī kiān-pôaⁿ 1–9) kéng-jī.", "en": "Shows the candidate window immediately while typing TPS; select with Shift + ASZXCQWFV (or Numpad 1–9).", "ja": "方音符号の入力中に候補ウィンドウを直接表示し、Shift + ASZXCQWFV（またはテンキー 1–9）で選択します。" }
+    },
     "autoSpace": {
       "comment": "Toggle label: auto-insert a space after committing a word.",
       "scope": { "platforms": ["android", "ios", "macos", "windows", "linux", "web"], "surfaces": ["host", "extension"] },

@@ -112,7 +112,11 @@ pub fn perform_intent(
                     if let Some(cap) = tps_keyboard_cap_of(key, InputMode::Tps) {
                         surface.tps_keyboard_cap_typed(cap);
                     }
-                    close_open_list(list, surface);
+                    if settings.is_tps_direct_candidate_window_enabled() {
+                        refresh(settings, manager, list, surface);
+                    } else {
+                        close_open_list(list, surface);
+                    }
                 }
                 // A Space after the closed last syllable (O1, revised by D7):
                 // it opens the window for the last word, as Zhuyin input
@@ -138,13 +142,17 @@ pub fn perform_intent(
         }
         ComposingKeyIntent::TpsManualConvert => {
             if manager.tps_manual_convert(surface) {
-                close_open_list(list, surface);
+                if settings.is_tps_direct_candidate_window_enabled() {
+                    refresh(settings, manager, list, surface);
+                } else {
+                    close_open_list(list, surface);
+                }
             }
             true
         }
         ComposingKeyIntent::DeleteBackward => {
             manager.delete_backward(surface);
-            if is_tps(settings) {
+            if is_tps(settings) && !settings.is_tps_direct_candidate_window_enabled() {
                 close_open_list(list, surface);
             } else {
                 refresh(settings, manager, list, surface);
@@ -282,11 +290,13 @@ pub fn perform_intent(
         }
         ComposingKeyIntent::MoveCaret(direction) => {
             // No refetch: the text did not change, so the candidates, the
-            // highlight and the page still describe it. Under TPS the window
-            // goes: it is opened for the word before the caret, and the
-            // caret left it.
+            // highlight and the page still describe it. Under on-demand TPS
+            // the window goes: it is opened for the word before the caret, and
+            // the caret left it. Under TPS direct candidate window mode,
+            // Hanji conversion is off so the list is the whole tail's
+            // sentence list (as under TL / POJ) and stays up untouched.
             manager.move_caret(*direction, surface);
-            if is_tps(settings) {
+            if is_tps(settings) && !settings.is_tps_direct_candidate_window_enabled() {
                 close_open_list(list, surface);
             }
             true
@@ -593,7 +603,13 @@ fn commit_candidate(
             close_list(list, surface);
             append_auto_space(appends_trailing_space, surface);
         }
-        CandidateCommitOutcome::Nailed { refetch: false } => close_list(list, surface),
+        CandidateCommitOutcome::Nailed { refetch: false } => {
+            if settings.is_tps_direct_candidate_window_enabled() {
+                refresh(settings, manager, list, surface);
+            } else {
+                close_list(list, surface);
+            }
+        }
         CandidateCommitOutcome::Nailed { refetch: true }
         | CandidateCommitOutcome::Ignored
         | CandidateCommitOutcome::Unavailable => refresh(settings, manager, list, surface),
