@@ -36,17 +36,23 @@ pub enum CandidateSlotKeySet {
     /// Read by key code, so a layout's other characters on those keys pick
     /// by position, and Shift+`1` stays the ㆠ it types.
     TpsDigits,
+    /// `Shift + a s z x c q w f v` (plus bare keypad `1`…`9`), the set under
+    /// TPS direct candidate window mode. Every letter in the row has no glyph
+    /// on the TPS Shift layer (`tps_layout.rs`), so typing keeps the full
+    /// number row and Shift layer while picking stays one chord away.
+    TpsShiftedLetters,
 }
 
 impl CandidateSlotKeySet {
     /// Every set, for anything measured against every form a slot can be
     /// drawn in (`CandidateIndexLabel::widest_label_forms`). Not a
     /// `SettingChoice`: nothing stores a set any more.
-    pub const ALL: [Self; 4] = [
+    pub const ALL: [Self; 5] = [
         Self::BareKeys,
         Self::BareKeysWithoutF,
         Self::Digits,
         Self::TpsDigits,
+        Self::TpsShiftedLetters,
     ];
 
     /// The keys `BareKeys` puts on slots 0…8, in slot order. Lowercase, as
@@ -56,13 +62,18 @@ impl CandidateSlotKeySet {
     /// The keys `BareKeysWithoutF` puts on slots 0…7, in slot order.
     pub const BARE_KEY_ROW_WITHOUT_F: [&'static str; 8] = ["q", "w", "d", "z", "x", "v", "y", ";"];
 
+    /// The keys `TpsShiftedLetters` puts on slots 0…8 behind Shift, in slot
+    /// order. Lowercase, as matched after case-folding.
+    pub const TPS_SHIFTED_LETTER_ROW: [&'static str; 9] =
+        ["a", "s", "z", "x", "c", "q", "w", "f", "v"];
+
     /// The bare-key row a bare-key set picks with, or `None` for the digit
-    /// sets.
+    /// and shifted-letter sets.
     fn bare_key_row(self) -> Option<&'static [&'static str]> {
         match self {
             Self::BareKeys => Some(&Self::BARE_KEY_ROW),
             Self::BareKeysWithoutF => Some(&Self::BARE_KEY_ROW_WITHOUT_F),
-            Self::Digits | Self::TpsDigits => None,
+            Self::Digits | Self::TpsDigits | Self::TpsShiftedLetters => None,
         }
     }
 
@@ -82,7 +93,21 @@ impl CandidateSlotKeySet {
                 self.slot_for_key(event.unmodified_characters(), event.modifiers)
             }
             Self::TpsDigits => Self::number_row_slot(event).or_else(|| Self::keypad_slot(event)),
+            Self::TpsShiftedLetters => {
+                Self::tps_shifted_letter_slot(event).or_else(|| Self::keypad_slot(event))
+            }
         }
+    }
+
+    /// Exactly Shift on one of [`Self::TPS_SHIFTED_LETTER_ROW`].
+    fn tps_shifted_letter_slot(event: &KeyEventSnapshot) -> Option<usize> {
+        if event.modifiers != KeyModifiers::SHIFT {
+            return None;
+        }
+        let key = event.unmodified_characters()?.to_ascii_lowercase();
+        Self::TPS_SHIFTED_LETTER_ROW
+            .iter()
+            .position(|letter| *letter == key)
     }
 
     /// A bare number-row `1`…`9`, by key code.
@@ -127,7 +152,7 @@ impl CandidateSlotKeySet {
                 self.bare_key_row()?.iter().position(|bare| *bare == key)
             }
             Self::Digits => ComposingKeyIntent::direct_selection_slot(key),
-            Self::TpsDigits => None,
+            Self::TpsDigits | Self::TpsShiftedLetters => None,
         }
     }
 
@@ -161,7 +186,7 @@ impl CandidateSlotKeySet {
             }
             // Under TPS a commit is always the Hanji; there is no other
             // script to aim at a slot.
-            Self::TpsDigits => None,
+            Self::TpsDigits | Self::TpsShiftedLetters => None,
         }
     }
 
@@ -169,9 +194,18 @@ impl CandidateSlotKeySet {
     /// page holds — what the candidate window draws beside a cell; `""` for
     /// a slot the set leaves unkeyed.
     pub(crate) fn label_for_slot(self, slot: usize) -> String {
-        match self.bare_key_row() {
-            Some(row) => row.get(slot).copied().unwrap_or_default().to_owned(),
-            None => (slot + 1).to_string(),
+        match self {
+            Self::BareKeys | Self::BareKeysWithoutF => self
+                .bare_key_row()
+                .and_then(|row| row.get(slot))
+                .copied()
+                .unwrap_or_default()
+                .to_owned(),
+            Self::Digits | Self::TpsDigits => (slot + 1).to_string(),
+            Self::TpsShiftedLetters => Self::TPS_SHIFTED_LETTER_ROW
+                .get(slot)
+                .map(|letter| format!("⇧{}", letter.to_ascii_uppercase()))
+                .unwrap_or_default(),
         }
     }
 }
@@ -376,5 +410,53 @@ mod tests {
         assert_eq!(set.slot_for_event(&num_lock_off), None);
         assert_eq!(set.slot_for_key(Some("3"), KeyModifiers::NONE), None);
         assert_eq!(set.label_for_slot(0), "1");
+    }
+
+    #[test]
+    fn tps_shifted_letters_pick_by_shift_letter_or_keypad_and_label_with_shift_glyph() {
+        let set = CandidateSlotKeySet::TpsShiftedLetters;
+        assert_eq!(set.page_size(), 9);
+        for (slot, letter) in CandidateSlotKeySet::TPS_SHIFTED_LETTER_ROW
+            .iter()
+            .enumerate()
+        {
+            let upper = letter.to_ascii_uppercase();
+            let shifted = KeyEventSnapshot::chord(Some(&upper), &upper, KeyModifiers::SHIFT);
+            assert_eq!(set.slot_for_event(&shifted), Some(slot), "{letter}");
+            // Caps Lock + Shift sends lowercase with SHIFT held.
+            let caps_shifted = KeyEventSnapshot::chord(Some(letter), letter, KeyModifiers::SHIFT);
+            assert_eq!(set.slot_for_event(&caps_shifted), Some(slot), "{letter}");
+            // Bare letter types a TPS glyph, never picks.
+            let bare = KeyEventSnapshot::text(letter, KeyModifiers::NONE);
+            assert_eq!(set.slot_for_event(&bare), None, "{letter}");
+            // Extra modifier misses.
+            let ctrl_shift = KeyEventSnapshot::chord(
+                Some(&upper),
+                &upper,
+                KeyModifiers::CONTROL.with(KeyModifiers::SHIFT),
+            );
+            assert_eq!(set.slot_for_event(&ctrl_shift), None, "{letter}");
+        }
+        // Unassigned or TPS-Shift-layer letters miss.
+        let shift_e = KeyEventSnapshot::chord(Some("E"), "E", KeyModifiers::SHIFT);
+        assert_eq!(set.slot_for_event(&shift_e), None);
+        // Number row 1..=9 does not pick (it types TPS glyphs).
+        let number_row_1 = KeyEventSnapshot::text("1", KeyModifiers::NONE).with_key_code(0x31);
+        assert_eq!(set.slot_for_event(&number_row_1), None);
+        // Keypad 1..=9 still picks behind the scenes.
+        let keypad_3 =
+            KeyEventSnapshot::chord(Some("3"), "3", KeyModifiers::NONE).with_key_code(0x63);
+        assert_eq!(set.slot_for_event(&keypad_3), Some(2));
+        let num_lock_off = KeyEventSnapshot::named_special(KeyModifiers::NONE).with_key_code(0x63);
+        assert_eq!(set.slot_for_event(&num_lock_off), None);
+        // No alternate-script flip under TPS.
+        let shift_a = KeyEventSnapshot::chord(Some("A"), "A", KeyModifiers::SHIFT);
+        assert_eq!(set.shifted_slot_for_event(&shift_a), None);
+        // Labels are ⇧A..⇧V.
+        let labels: Vec<String> = (0..9).map(|slot| set.label_for_slot(slot)).collect();
+        assert_eq!(
+            labels,
+            ["⇧A", "⇧S", "⇧Z", "⇧X", "⇧C", "⇧Q", "⇧W", "⇧F", "⇧V"]
+        );
     }
 }
