@@ -235,6 +235,9 @@ for (const host of EDITABLE_HOSTS) {
     await page.keyboard.press("`");
     await commitWord(page);
     await expect.poll(read).toBe("tâi-uân ");
+    // Wait for async-rendering editors (Slate/React) to commit the text into
+    // the DOM so `EditableWrites.#awaitRender` and `deleteBefore` see it.
+    await expect(page.locator(host.selector)).toContainText("tâi-uân");
     await page.keyboard.press("`");
     await commitWord(page);
     await expect.poll(read).toBe("tâi-uân台灣");
