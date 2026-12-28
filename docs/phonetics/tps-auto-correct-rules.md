@@ -93,11 +93,11 @@ A TPS custom layout may carry a ↻ key (`Method::TpsCycle` → `composing::tran
 
 ---
 
-## Manual Symbol Conversion (Web Shift Tap, Not Auto-Correct)
+## Manual Symbol Conversion (Web and macOS Shift Tap, Not Auto-Correct)
 
-On Web, tapping either Shift key inside an active TPS buffer with **「方音符號手動轉換」** (`tpsManualConversionEnabled`, default ON) enabled sends `Method::TpsManualConvert` → `composing::transition::tps_manual_convert` → `phonetics::tps_manual_convert_with_inn_variant`. It replaces the single glyph or tone mark immediately before the caret literally without re-running keystroke auto-correct; idle buffers, caret at index 0, and unmapped glyphs (such as `ㄇ` and `ㄤ`) are no-ops. When idle, outside TPS, or with the toggle OFF, Shift-tap keeps the standard Taigi ↔ English switch. A click on a `⇧` cap of the Web key panel only converts: it never switches to English.
+On Web and macOS, tapping either Shift key inside an active TPS buffer with **「方音符號手動轉換」** (`tpsManualConversionEnabled`, default ON) enabled sends `Method::TpsManualConvert` → `composing::transition::tps_manual_convert` → `phonetics::tps_manual_convert_with_inn_variant`. It replaces the single glyph or tone mark immediately before the caret literally without re-running keystroke auto-correct; idle buffers, caret at index 0, and unmapped glyphs (such as `ㄇ` and `ㄤ`) are no-ops. When idle, outside TPS, or with the toggle OFF, Shift-tap keeps the standard Taigi ↔ English switch on Web and does nothing on macOS. A click on a `⇧` cap of the Web key panel only converts: it never switches to English.
 
-A nested Web selector under Manual Symbol Conversion — **「ㄧ循環」** (`tpsManualConversionInnVariantEnabled`, default `false` = `ㄧ↔ㆪ`; visible only when Input Mode is TPS and Manual Symbol Conversion is ON) — sets `TpsManualConvert.include_inn_variant` to switch the `ㄧ` cycle between `ㄧ↔ㆪ` (with `ㆳ → ㄧ`) and `ㄧ→ㆪ→ㆳ→ㄧ`.
+A nested Web and macOS selector under Manual Symbol Conversion — **「ㄧ循環」** (`tpsManualConversionInnVariantEnabled`, default `false` = `ㄧ↔ㆪ`; visible only when Input Mode is TPS and Manual Symbol Conversion is ON) — sets `TpsManualConvert.include_inn_variant` to switch the `ㄧ` cycle between `ㄧ↔ㆪ` (with `ㆳ → ㄧ`) and `ㄧ→ㆪ→ㆳ→ㄧ`.
 
 43-entry conversion table:
 

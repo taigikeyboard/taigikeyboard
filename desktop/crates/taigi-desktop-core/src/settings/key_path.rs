@@ -114,7 +114,7 @@ mod tests {
     /// the custom dictionary switch, one row per composing action — each
     /// once. Not the romanization TPS returns to: only a mode switch reads
     /// it, never a key. Nor the mini keyboard's placement or the Telex guide,
-    /// Nor the keyboard layout: the Windows key translation reads it
+    /// which no key reads. Nor the keyboard layout: the Windows key translation reads it
     /// before a key reaches the shared path, and macOS sets it on IMK, not in
     /// a snapshot.
     #[test]

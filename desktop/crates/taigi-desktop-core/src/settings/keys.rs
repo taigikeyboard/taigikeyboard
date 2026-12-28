@@ -172,7 +172,7 @@ const _: () = assert!(IS_TPS_MANUAL_CONVERSION_ENABLED.default);
 
 /// Whether manual TPS conversion cycles `ㄧ` through `ㆳ` (`ㄧ → ㆪ → ㆳ → ㄧ`)
 /// instead of `ㄧ ↔ ㆪ`. Child of `IS_TPS_MANUAL_CONVERSION_ENABLED`; defaults
-/// OFF (`false`) on Web.
+/// OFF (`false`).
 pub const IS_TPS_MANUAL_CONVERSION_INN_VARIANT_ENABLED: SettingsKey<bool> =
     SettingsKey::new("tpsManualConversionInnVariantEnabled", false);
 // Pinned at compile time so a silent flip to ON is loud.

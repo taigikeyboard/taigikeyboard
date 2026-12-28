@@ -373,9 +373,9 @@ public final class TaigiInputController: IMKInputController {
     /// Keydown and flagsChanged: `.flagsChanged` feeds solo Shift-tap detection
     /// for TPS manual conversion (`handleFlagsChanged`).
     ///
-    /// Widening past keydown costs IMK's automatic `commitComposition:` on a
-    /// click outside the composition (`IMKInputController.h:154-157`), which is
-    /// why `commitComposition(_:)` below force-commits.
+    /// IMK documents its automatic `commitComposition:` on a click outside the
+    /// composition only for a keydown-only mask (`IMKInputController.h:154-157`).
+    /// Whoever sends it, `commitComposition(_:)` below force-commits.
     /// `TaigiInputControllerTests` pins the mask.
     override public func recognizedEvents(_: Any!) -> Int {
         Int(NSEvent.EventTypeMask([.keyDown, .flagsChanged]).rawValue)
