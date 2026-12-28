@@ -276,8 +276,15 @@ fn strip_ascii_tone_digits(s: &str) -> String {
 /// toned buffer verbatim ([`fst_body_for_span`]).
 ///
 /// [`fst_body_for_span`]: keys::fst_body_for_span
+pub(super) struct FusedShadow {
+    pub shadow: String,
+    pub barriers: Vec<usize>,
+    pub space_barriers: Vec<usize>,
+    pub hyphen_runs: Vec<(usize, usize)>,
+}
+
 fn fused_shadow(raw: &str, mode: InputMode) -> String {
-    fused_shadow_with_barriers(raw, mode).0
+    fused_shadow_with_barriers(raw, mode).shadow
 }
 
 /// [`fused_shadow`] plus the barriers (shadow coordinates) a whole-buffer
@@ -286,29 +293,32 @@ fn fused_shadow(raw: &str, mode: InputMode) -> String {
 /// plus strictly interior typed hyphen barriers (so `ㄍ-ㄧ-ㄅ` blocks
 /// phonetic partial-prefix leaks while trailing `ㄒㄧ-` and leading `-ㄉㄎ`
 /// leave §41 unpinned).
-fn fused_shadow_with_barriers(
-    raw: &str,
-    mode: InputMode,
-) -> (String, Vec<usize>, Vec<(usize, usize)>) {
+fn fused_shadow_with_barriers(raw: &str, mode: InputMode) -> FusedShadow {
     let lower = lookup_form(raw);
     let (canonical, _) = canonicalize_poj_shadow(&lower, mode);
     let layers = separator_layers(&canonical, mode);
-    let (barriers, hyphen_runs) = match mode {
+    let (barriers, space_barriers, hyphen_runs) = match mode {
         InputMode::Tps => {
-            let mut barriers = layers.space_barriers;
+            let space_barriers = layers.space_barriers;
+            let mut barriers = space_barriers.clone();
             for &b in &layers.barriers {
                 if b > 0 && b < layers.shadow.len() && !barriers.contains(&b) {
                     barriers.push(b);
                 }
             }
             barriers.sort_unstable();
-            (barriers, Vec::new())
+            (barriers, space_barriers, Vec::new())
         }
         InputMode::Tl | InputMode::Poj | InputMode::English => {
-            (layers.barriers, layers.hyphen_runs)
+            (layers.barriers, Vec::new(), layers.hyphen_runs)
         }
     };
-    (layers.shadow, barriers, hyphen_runs)
+    FusedShadow {
+        shadow: layers.shadow,
+        barriers,
+        space_barriers,
+        hyphen_runs,
+    }
 }
 
 /// Canonicalize POJ-display input (`pe̍h-ōe-jī`, `chóa`, `peⁿ`, `so͘`)

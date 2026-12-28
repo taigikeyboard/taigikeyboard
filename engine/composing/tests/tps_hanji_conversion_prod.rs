@@ -273,7 +273,7 @@ fn a_front_word_list_puts_the_tone_the_space_writes_first() {
     let at = |tl: &str| rows.iter().position(|(_, _, row_tl)| row_tl == tl);
     let (kongko, kongko2, kong) = (at("kong-kò"), at("kóng-kò"), at("kong"));
     assert!(
-        kongko.is_some() && kongko < kongko2 && kongko2 < kong,
+        kongko.is_some() && kongko2.is_none() && kongko < kong,
         "{rows:?}"
     );
     // One Hanji with both readings: the row kept is the reading typed.
