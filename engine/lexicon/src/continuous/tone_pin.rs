@@ -199,7 +199,15 @@ impl TonePin {
         }
         match mode {
             phonetics::InputMode::Tps => self.admits_tps_user_row(roman),
-            _ => self.admits(None, &phonetics::api::canonical_tl_form(roman, mode)),
+            _ => {
+                let canonical = if phonetics::api::contains_tps(roman) {
+                    let tl = phonetics::api::custom_search_reading(roman);
+                    phonetics::api::canonical_tl_form(&tl, phonetics::InputMode::Tl)
+                } else {
+                    phonetics::api::canonical_tl_form(roman, mode)
+                };
+                self.admits(None, &canonical)
+            }
         }
     }
 
@@ -645,6 +653,59 @@ mod typed_tone_pin_tests {
         assert!(!space.admits(None, "sī"));
         assert!(space.admits(Some("tps:ㄒㄧ"), "si"));
         assert!(!space.admits(Some("tps:ㄒㄧ"), "sī"));
+    }
+
+    #[test]
+    fn admits_custom_bopomofo_stored_in_tl_and_poj_across_all_tones() {
+        let pin = |mode, typed: &str| TonePin::TypedTones {
+            mode,
+            typed: typed.to_owned(),
+            boundaries: Vec::new(),
+            one_syllable_stretches: Vec::new(),
+        };
+        let cases: &[(&str, &str, &str, &str, &str)] = &[
+            // ㄘㆮˋ → TL tsháinn (tshainn2) / POJ chháiⁿ (chhainn2)
+            ("ㄘㆮˋ", "tshainn2", "chhainn2", "tshainn3", "chhainn3"),
+            // ˪ (tone 3) and ˫ (tone 7)
+            ("ㄘㆮ˪", "tshainn3", "chhainn3", "tshainn2", "chhainn2"),
+            ("ㄘㆮ˫", "tshainn7", "chhainn7", "tshainn2", "chhainn2"),
+            // Entering-tone codas (-p ㆴ / -t ㆵ / -k ㆻ / -h ㆷ, typed via ㄅ/ㄉ/ㄍ/ㄏ keys)
+            ("ㄘㄚㆴ", "tshap4", "chhap4", "tshap8", "chhap8"),
+            ("ㄘㄚㆵ", "tshat4", "chhat4", "tshat8", "chhat8"),
+            ("ㄘㄚㆻ", "tshak4", "chhak4", "tshak8", "chhak8"),
+            ("ㄘㄚㆷ", "tshah4", "chhah4", "tshah8", "chhah8"),
+            // Entering-tone codas + ˙ (U+02D9 / U+0307) for tone 8
+            ("ㄘㄚㆴ˙", "tshap8", "chhap8", "tshap4", "chhap4"),
+            ("ㄘㄚㆴ\u{0307}", "tshap8", "chhap8", "tshap4", "chhap4"),
+            ("ㄘㄚㆵ˙", "tshat8", "chhat8", "tshat4", "chhat4"),
+            ("ㄘㄚㆵ\u{0307}", "tshat8", "chhat8", "tshat4", "chhat4"),
+            ("ㄘㄚㆻ˙", "tshak8", "chhak8", "tshak4", "chhak4"),
+            ("ㄘㄚㆻ\u{0307}", "tshak8", "chhak8", "tshak4", "chhak4"),
+            ("ㄘㄚㆷ˙", "tshah8", "chhah8", "tshah4", "chhah4"),
+            ("ㄘㄚㆷ\u{0307}", "tshah8", "chhah8", "tshah4", "chhah4"),
+            // TPS `ㄝㄥ` (TL special final `eng`) must fold under `InputMode::Tl` even when
+            // queried in POJ mode, so it is not misread as POJ `eng` -> TL `ing`.
+            ("ㄝㄥ", "eng1", "eng1", "ing1", "ing1"),
+            ("ㄉㄝㄥˋ", "teng2", "teng2", "ting2", "ting2"),
+        ];
+        for &(tps_roman, tl_ok, poj_ok, tl_bad, poj_bad) in cases {
+            assert!(
+                pin(Tl, tl_ok).admits_custom(tps_roman, Tl),
+                "TL {tl_ok} must admit {tps_roman}"
+            );
+            assert!(
+                pin(Poj, poj_ok).admits_custom(tps_roman, Poj),
+                "POJ {poj_ok} must admit {tps_roman}"
+            );
+            assert!(
+                !pin(Tl, tl_bad).admits_custom(tps_roman, Tl),
+                "TL {tl_bad} must reject {tps_roman}"
+            );
+            assert!(
+                !pin(Poj, poj_bad).admits_custom(tps_roman, Poj),
+                "POJ {poj_bad} must reject {tps_roman}"
+            );
+        }
     }
 }
 

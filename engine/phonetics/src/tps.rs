@@ -978,10 +978,11 @@ pub fn to_zhuyin(text: &str, encode_safe: bool, or_maps_to_er: bool) -> String {
 }
 
 /// Convert a TPS string to a TL tone-numbered string. Mirrors `fromZhuyin` in
-/// `zhuyin.js`, except that a `˙` with no syllable before it is dropped here
-/// (`REV_TONES` consumes it as a toneless tone 8); the converter restores it as
-/// a neutral-tone `--`. Word segmentation is **not** performed here — that is
-/// the segmenter's job, which belongs with the Lexicon slice.
+/// `zhuyin.js`: a syllable-initial `˙` (U+02D9, when no initial or vowel
+/// precedes it) emits the neutral-tone marker `--`, while a syllable-final `˙`
+/// is consumed by `REV_TONES` as tone 8. Word segmentation is **not**
+/// performed here — that is the segmenter's job, which belongs with the Lexicon
+/// slice.
 pub fn from_zhuyin(text: &str) -> String {
     let rev_punct = [
         ("\u{3002}", "."),
@@ -1003,6 +1004,12 @@ pub fn from_zhuyin(text: &str) -> String {
 
     while !remaining.is_empty() {
         let mut matched = false;
+
+        if initial.is_empty() && vowel.is_empty() && remaining.starts_with(TPS_NEUTRAL_MARK) {
+            remaining = remaining[TPS_NEUTRAL_MARK.len()..].to_string();
+            parts.push(Part::Neutral);
+            continue;
+        }
 
         for (tps, tl) in REV_TONES.iter() {
             if remaining.starts_with(*tps) {
@@ -1085,6 +1092,7 @@ pub fn from_zhuyin(text: &str) -> String {
         }
         match part {
             Part::Syllable(s) => out.push_str(s),
+            Part::Neutral => out.push_str("--"),
             Part::Other(c) => out.push(*c),
         }
     }
@@ -1093,6 +1101,7 @@ pub fn from_zhuyin(text: &str) -> String {
 
 enum Part {
     Syllable(String),
+    Neutral,
     Other(char),
 }
 
@@ -1249,6 +1258,14 @@ mod tests {
     #[test]
     fn from_zhuyin_basic_round_trip() {
         assert_eq!(from_zhuyin("ㄉㄧㄠˊ"), "tiau5");
+    }
+
+    #[test]
+    fn from_zhuyin_leading_neutral_dot_maps_to_double_hyphen() {
+        assert_eq!(from_zhuyin("˙ㄐㄧㄚˋ"), "--tsia2");
+        assert_eq!(from_zhuyin("ㆭˊ ˙ㄘㄨ˪"), "ng5--tshu3");
+        // Trailing ˙ (U+02D9) after a syllable remains tone 8.
+        assert_eq!(from_zhuyin("ㄘㄚㆷ˙"), "tshah8");
     }
 
     /// `ir` [ɨ] central vowel after a sibilant/affricate initial must NOT
