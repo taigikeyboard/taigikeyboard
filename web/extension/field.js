@@ -760,6 +760,19 @@ function editableCursorContext(host, range) {
   return { available: true, charBefore, charAfter };
 }
 
+/** Held to type `?` or start a chord: on its own, no key of the site's. */
+const MODIFIER_KEYS = new Set([
+  "Shift",
+  "Control",
+  "Alt",
+  "AltGraph",
+  "Meta",
+  "CapsLock",
+]);
+
+/** The DOM changes that show an editor rendered a write. */
+const RENDER_CHANGES = { childList: true, characterData: true, subtree: true };
+
 /**
  * The writes on a `contenteditable` host, as `Surface` calls them.
  * @implements {SurfaceEditor}
@@ -792,6 +805,17 @@ class EditableWrites {
    * @type {MutationObserver | null}
    */
   #render = null;
+  /**
+   * What surrounds Slate's own caret after a write it has not rendered yet,
+   * while the DOM still shows the text and the caret from before it. `null`
+   * once the DOM is current. Slate alone: another editor that cancelled a
+   * write and changed nothing has refused it, and a delete that trusts the
+   * refused text would take a character of the user's.
+   * @type {HostCursor | null}
+   */
+  #unrendered = null;
+  /** The text of the batch's last write, `""` after a deletion. */
+  #lastInserted = "";
 
   /** @param {HTMLElement} host */
   constructor(host) {
@@ -808,20 +832,41 @@ class EditableWrites {
     this.#didWrite = false;
     this.#isEditorWrite = false;
     this.#wroteTrailingSpace = false;
-    this.#stopAwaitingRender();
+    this.#lastInserted = "";
+    let isRendered = false;
+    const charAfter = this.#charAfterSelection();
+    const changes = new MutationObserver(() => {});
+    changes.observe(this.#host, RENDER_CHANGES);
     try {
       writes();
       if (this.#isDeletePending) {
         this.#isDeletePending = false;
         this.#wroteTrailingSpace = false;
+        this.#lastInserted = "";
         this.#didWrite =
           this.#edit("deleteContentBackward", "delete", null) || this.#didWrite;
       }
     } finally {
       this.#isBatching = false;
+      isRendered = changes.takeRecords().length > 0;
+      changes.disconnect();
     }
+    // A reply that only redraws the panel leaves an earlier write's render
+    // still to come.
     if (!this.#didWrite) {
       return null;
+    }
+    this.#stopAwaitingRender();
+    const isRenderPending = this.#isEditorWrite && !isRendered;
+    if (isRenderPending && this.#host.hasAttribute("data-slate-editor")) {
+      const charBefore = clusterBefore(
+        this.#lastInserted,
+        this.#lastInserted.length,
+      );
+      this.#unrendered =
+        charBefore === ""
+          ? UNAVAILABLE_CURSOR
+          : { available: true, charBefore, charAfter };
     }
     const after = this.#currentSeen();
     this.#seen = after;
@@ -835,7 +880,7 @@ class EditableWrites {
         this.#ownSpaceSeen = settled;
       }
     });
-    if (this.#isEditorWrite) {
+    if (isRenderPending) {
       this.#awaitRender();
     }
     return null;
@@ -846,8 +891,9 @@ class EditableWrites {
    * through React), replacing the caret's text node: until then, the caret
    * the microtask saw is the one before the write. The first change to the
    * host's DOM is that render, and the caret it lands on is this write's.
-   * The next key or click ends the wait first: `Surface.takeForeignChange`
-   * and `caretMoved` see whatever those do (undo, a click) as foreign.
+   * The site's next key or click ends the wait first:
+   * `Surface.takeForeignChange` and `caretMoved` see whatever those do (undo,
+   * a click) as foreign.
    * @returns {void}
    */
   #awaitRender() {
@@ -859,25 +905,42 @@ class EditableWrites {
       }
       this.#stopAwaitingRender();
     });
-    observer.observe(this.#host, {
-      childList: true,
-      characterData: true,
-      subtree: true,
-    });
+    observer.observe(this.#host, RENDER_CHANGES);
     this.#render = observer;
     // After `content.js`'s listeners, which are the window's first.
-    addEventListener("keydown", this.#stopAwaitingRender, true);
-    addEventListener("pointerdown", this.#stopAwaitingRender, true);
+    addEventListener("keydown", this.#onSiteInput, true);
+    addEventListener("pointerdown", this.#onSiteInput, true);
   }
 
+  /**
+   * A key the engine took never gets here; a bare modifier and a click on the
+   * candidates change nothing in the field.
+   * @param {KeyboardEvent | PointerEvent} event
+   * @returns {void}
+   */
+  #onSiteInput = (event) => {
+    const isModifier =
+      event instanceof KeyboardEvent && MODIFIER_KEYS.has(event.key);
+    const isOnOverlay = event
+      .composedPath()
+      .some(
+        (target) =>
+          target instanceof Element && target.localName === "taigi-keyboard",
+      );
+    if (!isModifier && !isOnOverlay) {
+      this.#stopAwaitingRender();
+    }
+  };
+
   #stopAwaitingRender = () => {
+    this.#unrendered = null;
     if (this.#render === null) {
       return;
     }
     this.#render.disconnect();
     this.#render = null;
-    removeEventListener("keydown", this.#stopAwaitingRender, true);
-    removeEventListener("pointerdown", this.#stopAwaitingRender, true);
+    removeEventListener("keydown", this.#onSiteInput, true);
+    removeEventListener("pointerdown", this.#onSiteInput, true);
   };
 
   /**
@@ -906,6 +969,23 @@ class EditableWrites {
    * @returns {boolean}
    */
   #edit(inputType, command, data) {
+    if (this.#range() === null) {
+      return false;
+    }
+    return (
+      this.#dispatch(inputType, data) ||
+      document.execCommand(command, false, data ?? undefined)
+    );
+  }
+
+  /**
+   * Fires `beforeinput` over the selection. Answers whether a listener
+   * cancelled it, which makes the edit the editor's own.
+   * @param {"insertText" | "deleteContentBackward"} inputType
+   * @param {string | null} data
+   * @returns {boolean}
+   */
+  #dispatch(inputType, data) {
     const range = this.#range();
     if (range === null) {
       return false;
@@ -918,11 +998,11 @@ class EditableWrites {
       composed: true,
       targetRanges: [new StaticRange(range)],
     });
-    if (!this.#host.dispatchEvent(event)) {
-      this.#isEditorWrite = true;
-      return true;
+    if (this.#host.dispatchEvent(event)) {
+      return false;
     }
-    return document.execCommand(command, false, data ?? undefined);
+    this.#isEditorWrite = true;
+    return true;
   }
 
   /**
@@ -934,6 +1014,7 @@ class EditableWrites {
     this.#isDeletePending = false;
     const isDone = this.#edit("insertText", "insertText", text);
     if (isDone) {
+      this.#lastInserted = text;
       this.#wroteTrailingSpace = text.endsWith(" ");
     }
     this.#didWrite ||= isDone;
@@ -949,6 +1030,10 @@ class EditableWrites {
     this.#wroteTrailingSpace = false;
     const range = this.#range();
     if (range === null) {
+      return;
+    }
+    if (this.#unrendered !== null) {
+      this.#deleteUnrendered(count);
       return;
     }
     const found = rangeBefore(
@@ -974,6 +1059,37 @@ class EditableWrites {
   }
 
   /**
+   * The text to delete is in the editor's model alone, so there is nothing in
+   * the DOM to select: a collapsed `deleteContentBackward`, as Backspace
+   * fires, deletes one character before the editor's own caret. One it does
+   * not cancel would have the browser delete from the outdated DOM.
+   * @param {number} count
+   * @returns {void}
+   */
+  #deleteUnrendered(count) {
+    for (let deleted = 0; deleted < count; deleted += 1) {
+      if (!this.#dispatch("deleteContentBackward", null)) {
+        return;
+      }
+      this.#lastInserted = "";
+      this.#didWrite = true;
+    }
+  }
+
+  /**
+   * The character after the caret, or after the selection a write replaces.
+   * @returns {string}
+   */
+  #charAfterSelection() {
+    if (this.#unrendered !== null) {
+      return this.#unrendered.charAfter;
+    }
+    const range = this.#range()?.cloneRange();
+    range?.collapse(false);
+    return range ? editableCursorContext(this.#host, range).charAfter : "";
+  }
+
+  /**
    * Reads the base+combining cluster before and single scalar after a
    * collapsed caret within the enclosing block of this editable host.
    * @returns {HostCursor}
@@ -982,6 +1098,9 @@ class EditableWrites {
     const range = this.#range();
     if (range === null) {
       return UNAVAILABLE_CURSOR;
+    }
+    if (this.#unrendered !== null) {
+      return this.#unrendered;
     }
     if (!range.collapsed) {
       return SELECTION_CURSOR;
