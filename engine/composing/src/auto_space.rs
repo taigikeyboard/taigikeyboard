@@ -579,6 +579,37 @@ mod tests {
     }
 
     #[test]
+    fn period_moves_before_auto_space_without_leaving_a_gap_inside_paired_marks() {
+        let config = cfg("tl", true, false, false, false);
+        let period = ResolveIdleKey {
+            text: ".".to_owned(),
+            is_bare_space: false,
+            is_external_text: false,
+        };
+        for (after, expected) in [
+            ("", ". "),
+            ("《", ". "),
+            ("》", "."),
+            ("〉", "."),
+            ("’", "."),
+            ("”", "."),
+            ("\"", "."),
+        ] {
+            let mut state = AutoSpaceState {
+                idle_arm: AutoSpaceArmKind::AutoSpaceArmRomanSpace,
+                composing_arm: AutoSpaceArmKind::AutoSpaceArmNone,
+            };
+            let cursor = host(" ", after, true, true);
+            let result = resolve_idle_key(&period, &mut state, &config, Some(&cursor));
+            assert_eq!(
+                result.action(),
+                IdleAutoSpaceAction::IdleAutoSpaceSwapPrecedingSpaceWithText
+            );
+            assert_eq!(result.replacement_text, expected, "following {after:?}");
+        }
+    }
+
+    #[test]
     fn paired_marks_keep_word_spacing_but_not_a_gap_at_the_close() {
         for auto in [true, false] {
             let config = cfg("tl", auto, false, false, false);
