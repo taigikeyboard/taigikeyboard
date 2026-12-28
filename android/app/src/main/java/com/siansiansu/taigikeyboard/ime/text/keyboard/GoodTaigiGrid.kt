@@ -43,13 +43,13 @@ import com.siansiansu.taigikeyboard.engine.proto.AutoSpaceArmKind
 import com.siansiansu.taigikeyboard.engine.proto.GoodTaigiResult
 import com.siansiansu.taigikeyboard.engine.proto.GoodTaigiStroke
 import com.siansiansu.taigikeyboard.ime.dictionary.TaigiWord
-import com.siansiansu.taigikeyboard.ime.text.overlays.HeldCandidatePanel
 import com.siansiansu.taigikeyboard.ime.text.composing.ComposingManager
 import com.siansiansu.taigikeyboard.ime.text.composing.clusters
 import com.siansiansu.taigikeyboard.ime.text.key.KeyCode
 import com.siansiansu.taigikeyboard.ime.text.key.KeyData
 import com.siansiansu.taigikeyboard.ime.text.key.KeyType
 import com.siansiansu.taigikeyboard.ime.text.keyboard.GoodTaigiTouchTracker.Phase
+import com.siansiansu.taigikeyboard.ime.text.overlays.HeldCandidatePanel
 import com.siansiansu.taigikeyboard.ime.theme.GoodTaigiWheelStyle
 import com.siansiansu.taigikeyboard.ime.theme.getColorFromAttr
 import com.siansiansu.taigikeyboard.ime.theme.isDarkArgb
@@ -138,8 +138,13 @@ internal fun GoodTaigiGrid(
         if (session.choosing) {
             val prefs = service.prefs
             HeldCandidatePanel(
-                session.panelWords, session.focused, appearance, prefs.isTpsLayout,
-                prefs.isHanjiFirst, prefs.candidateDisplayMode, Modifier.matchParentSize(),
+                session.panelWords,
+                session.focused,
+                appearance,
+                prefs.isTpsLayout,
+                prefs.isHanjiFirst,
+                prefs.candidateDisplayMode,
+                Modifier.matchParentSize(),
             )
         } else {
             GestureOverlay(session, settings.showsWheel, appearance, Size(dimensions.containerWidth / 5f, gridHeight / 4f), Modifier.matchParentSize())
@@ -556,6 +561,7 @@ private class GridSession(
     private var caretMoved = false
     var choosing by mutableStateOf(false)
     var focused by mutableStateOf(0)
+
     // A late refresh must not move words under the finger.
     var panelWords: List<TaigiWord> = emptyList()
         private set

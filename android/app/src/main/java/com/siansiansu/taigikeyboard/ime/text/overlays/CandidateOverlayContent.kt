@@ -63,8 +63,8 @@ import com.siansiansu.taigikeyboard.ime.text.candidates.CandidateRowLayout
 import com.siansiansu.taigikeyboard.ime.text.candidates.candidateCellBackground
 import com.siansiansu.taigikeyboard.ime.text.candidates.candidateCellText
 import com.siansiansu.taigikeyboard.ime.text.candidates.candidateLineStyle
-import com.siansiansu.taigikeyboard.ime.text.keyboard.computeBottomInsetPadding
 import com.siansiansu.taigikeyboard.ime.text.keyboard.KeyboardAppearance
+import com.siansiansu.taigikeyboard.ime.text.keyboard.computeBottomInsetPadding
 import com.siansiansu.taigikeyboard.ime.text.smartbar.KeyboardChromeColors
 import com.siansiansu.taigikeyboard.ime.text.smartbar.iconRes
 import com.siansiansu.taigikeyboard.ime.theme.ThemeSurface
@@ -359,7 +359,8 @@ internal fun HeldCandidatePanel(
     val settings = appearance.colorSettings
     val tints = settings.candidateTints
     val colors = rememberCandidateOverlayColors(
-        settings.hashCode(), settings.candidateTextColor,
+        settings.hashCode(),
+        settings.candidateTextColor,
         tints?.first ?: getColorFromAttr(context, R.attr.key_bgColor),
         tints?.second ?: getColorFromAttr(context, R.attr.semiTransparentColor),
         null,
@@ -377,8 +378,14 @@ internal fun HeldCandidatePanel(
                         if (index in words.indices) {
                             CandidateCell(
                                 CandidateRowLayout.RowItem(words[index], index, with(LocalDensity.current) { width.roundToPx() }),
-                                width, colors, font, isTPSLayout, isHanjiFirst, candidateDisplayMode,
-                                onClick = null, focused = index == focused,
+                                width,
+                                colors,
+                                font,
+                                isTPSLayout,
+                                isHanjiFirst,
+                                candidateDisplayMode,
+                                onClick = null,
+                                focused = index == focused,
                             )
                         }
                     }
@@ -436,7 +443,13 @@ private fun CandidateCell(
         )
 
         if (focused) {
-            Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 1.dp).size(6.dp).background(colors.primary, RoundedCornerShape(50)))
+            Box(
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 1.dp)
+                    .size(6.dp)
+                    .background(colors.primary, RoundedCornerShape(50)),
+            )
         }
         Column(
             modifier = if (onClick == null) Modifier.padding(horizontal = 3.dp) else Modifier.padding(vertical = CellVerticalPadding, horizontal = CellHorizontalPadding),
