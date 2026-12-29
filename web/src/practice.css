@@ -189,7 +189,7 @@ body.practice main {
 .practice-card {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-  align-items: baseline;
+  align-items: start;
   row-gap: 0.35rem;
   overflow: hidden;
   padding: 1.5rem 1.25rem 1.25rem;
@@ -212,13 +212,12 @@ body.practice #editor[hidden] {
   display: flex;
   justify-content: center;
   width: 0;
-  min-height: 1.35em;
   overflow: visible;
   color: var(--text);
   font-family: var(--text-font);
   font-size: clamp(1.85rem, 6.5vw, 2.75rem);
   font-weight: 600;
-  line-height: 1.25;
+  line-height: 1.35;
   white-space: nowrap;
   opacity: 0;
   pointer-events: none;
@@ -232,7 +231,7 @@ body.practice #editor[hidden] {
   font-family: var(--text-font);
   font-size: clamp(1.85rem, 6.5vw, 2.75rem);
   font-weight: 600;
-  line-height: 1.25;
+  line-height: 1.35;
   white-space: nowrap;
 }
 
@@ -243,13 +242,14 @@ body.practice #editor[hidden] {
   align-items: baseline;
   gap: clamp(0.85rem, 2.5vw, 1.25rem);
   min-width: 0;
+  min-height: 1.35em;
   padding-left: clamp(0.85rem, 2.5vw, 1.25rem);
   overflow: hidden;
   color: var(--secondary);
   font-family: var(--text-font);
   font-size: clamp(1.85rem, 6.5vw, 2.75rem);
   font-weight: 600;
-  line-height: 1.25;
+  line-height: 1.35;
   white-space: nowrap;
   mask-image: linear-gradient(to right, #000 calc(100% - 1.25rem), transparent);
 }

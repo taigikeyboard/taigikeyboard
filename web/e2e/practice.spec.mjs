@@ -201,9 +201,43 @@ test("starts timer on first keystroke, auto-advances on match, and recovers from
   await expect(input).toHaveText("");
   await expect(input).not.toHaveAttribute("data-state");
 
-  // Skip advances to another word without restarting the clock.
+  // Skip advances to another word without restarting the clock or shifting card height.
   const firstWord = (await page.locator("#prompt-word").textContent()) ?? "";
+  const geometryBefore = await page.evaluate(() => ({
+    cardHeight:
+      document.getElementById("practice-card")?.getBoundingClientRect()
+        .height ?? 0,
+    wordTop:
+      document.getElementById("prompt-word")?.getBoundingClientRect().top ?? 0,
+  }));
   await page.locator("#skip").click();
+  const geometryDuring = await page.evaluate(() => ({
+    cardHeight:
+      document.getElementById("practice-card")?.getBoundingClientRect()
+        .height ?? 0,
+    wordTop:
+      document.getElementById("prompt-word")?.getBoundingClientRect().top ?? 0,
+  }));
+  expect(
+    Math.abs(geometryDuring.cardHeight - geometryBefore.cardHeight),
+  ).toBeLessThanOrEqual(0.5);
+  expect(
+    Math.abs(geometryDuring.wordTop - geometryBefore.wordTop),
+  ).toBeLessThanOrEqual(0.5);
+  await expect(page.locator("#prompt-outgoing")).toHaveText("");
+  const geometryAfter = await page.evaluate(() => ({
+    cardHeight:
+      document.getElementById("practice-card")?.getBoundingClientRect()
+        .height ?? 0,
+    wordTop:
+      document.getElementById("prompt-word")?.getBoundingClientRect().top ?? 0,
+  }));
+  expect(
+    Math.abs(geometryAfter.cardHeight - geometryBefore.cardHeight),
+  ).toBeLessThanOrEqual(0.5);
+  expect(
+    Math.abs(geometryAfter.wordTop - geometryBefore.wordTop),
+  ).toBeLessThanOrEqual(0.5);
   await expect(page.locator("#prompt-word")).not.toHaveText(firstWord);
   await expect(input).toHaveText("");
 
