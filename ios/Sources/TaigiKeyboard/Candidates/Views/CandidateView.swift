@@ -32,15 +32,6 @@ struct CandidateView: View {
     @Environment(\.candidateViewStyle) private var style
     @Environment(\.colorScheme) private var colorScheme
 
-    /// Larger negative offset on iOS 26+, smaller on older versions to avoid clipping.
-    private var topOffset: CGFloat {
-        if #available(iOS 26.0, *) {
-            -6
-        } else {
-            -2
-        }
-    }
-
     var body: some View {
         HStack(spacing: 0) {
             ToolShortcutsToolbar(
@@ -69,10 +60,10 @@ struct CandidateView: View {
                 .transition(.move(edge: .top))
             }
         }
+        .padding(.top, CandidateTheme.topInset)
         .frame(height: style.height)
         .background(style.resolvedBarBackground(for: colorScheme))
         .clipped()
-        .offset(y: topOffset)
         .onChange(of: currentInputMode) { _, _ in
             autoCollapseIfNeeded()
         }

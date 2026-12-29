@@ -35,7 +35,7 @@ struct CandidateSuggestionsRow: View {
 
                 if leavesExpandSlotEmpty {
                     Color.clear
-                        .frame(width: Self.expandSlotWidth, height: theme.height)
+                        .frame(width: Self.expandSlotWidth, height: theme.rowHeight)
                         .anchorPreference(key: CandidateExpandSlotKey.self, value: .bounds) { $0 }
                 } else {
                     separator
@@ -148,7 +148,7 @@ struct CandidateSuggestionsRow: View {
                 .font(KeyboardFonts.globalFont(size: 18))
                 .foregroundColor(theme.primaryTextColor)
                 .scaleEffect(1.2)
-                .frame(width: Self.expandSlotWidth, height: theme.height)
+                .frame(width: Self.expandSlotWidth, height: theme.rowHeight)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

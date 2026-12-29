@@ -11,11 +11,14 @@ struct CandidateTheme: Equatable {
 
     static let baseHeight: CGFloat = 50
     static let bottomPadding: CGFloat = 6
+    /// Space above the row. On iOS 27 it matches the gap KeyboardKit leaves between the row and the first keys.
+    static let topInset: CGFloat = 4
     static let basePrimaryFontSize: CGFloat = 20
     static let baseSecondaryFontSize: CGFloat = 15
 
     // MARK: - Resolved values
 
+    /// The whole candidate bar, `topInset` included: the panels below the bar start here.
     let height: CGFloat
     let primaryFontSize: CGFloat
     let secondaryFontSize: CGFloat
@@ -47,6 +50,11 @@ struct CandidateTheme: Equatable {
     /// as its surface.
     let emojiChrome: EmojiChromeColors?
 
+    /// The candidates and tool buttons, below `topInset`.
+    var rowHeight: CGFloat {
+        height - Self.topInset
+    }
+
     // MARK: - Factory
 
     /// Derive a theme from user-adjustable settings.
@@ -72,7 +80,7 @@ struct CandidateTheme: Equatable {
         let customTextColor = colorSettings.candidateTextColor?.color
         let tints = colorSettings.candidateTints
         return CandidateTheme(
-            height: baseHeight * candidateTextSizeScale + bottomPadding,
+            height: baseHeight * candidateTextSizeScale + bottomPadding + topInset,
             primaryFontSize: primaryBase * candidateTextSizeScale,
             secondaryFontSize: secondaryBase * candidateTextSizeScale,
             primaryTextColor: customTextColor ?? Color(.label),
@@ -88,7 +96,7 @@ struct CandidateTheme: Equatable {
     /// Baseline theme (scale = 1.0, default system colors). Used as the
     /// SwiftUI environment fallback when no composition root is in scope.
     static let standard: CandidateTheme = .init(
-        height: baseHeight + bottomPadding,
+        height: baseHeight + bottomPadding + topInset,
         primaryFontSize: basePrimaryFontSize,
         secondaryFontSize: baseSecondaryFontSize,
         primaryTextColor: Color(.label),
