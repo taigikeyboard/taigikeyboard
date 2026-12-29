@@ -574,7 +574,10 @@ private fun resolveKeyVisual(
         KeyCode.SWITCH_TO_TEXT_CONTEXT,
         KeyCode.VIEW_CHARACTERS,
         -> KeyVisual.Label(resources.getString(R.string.key__view_characters))
-        KeyCode.VIEW_GOOD_TAIGI -> KeyVisual.Label(resources.getString(R.string.key__view_good_taigi))
+        // The key of its own in English is named for the language, the one in place of `ABC` for the grid.
+        KeyCode.VIEW_GOOD_TAIGI -> KeyVisual.Label(
+            resources.getString(if (mode == KeyboardMode.CHARACTERS) R.string.key__view_taigi else R.string.key__view_good_taigi),
+        )
         KeyCode.VIEW_NUMERIC -> KeyVisual.Label(resources.getString(R.string.key__view_numeric))
         KeyCode.VIEW_NUMERIC_ADVANCED -> {
             // In SYMBOLS mode with full-width punctuation, this slot becomes "、".

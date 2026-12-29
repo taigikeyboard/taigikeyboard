@@ -11,7 +11,8 @@ struct LayoutConverter {
     var splitGapFraction: CGFloat?
 
     /// Whole-row English alphabetic layout uses the built-in iOS Return width (`0.25` portrait /
-    /// `0.195` landscape); Taigi and symbol pages keep the compact width (`0.15` / `0.095`).
+    /// `0.195` landscape); Taigi and symbol pages, and English beside the key back to the GoodTaigi
+    /// grid, keep the compact width (`0.15` / `0.095`).
     var usesWideReturnKey = false
 
     /// Entry point: converts [[KeyDef]] to KeyboardLayout. The 文/A key is

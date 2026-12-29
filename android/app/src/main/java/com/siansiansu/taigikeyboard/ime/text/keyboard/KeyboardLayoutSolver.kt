@@ -55,6 +55,8 @@ object KeyboardLayoutSolver {
         }
         val fraction = slotFraction(keyCode, keyboardLayoutType, dimensions.isLandscape, dimensions.isSplit)
         return when {
+            // Beside `,` and `.` on the English row: a letter's width leaves Space its room.
+            keyCode == KeyCode.VIEW_GOOD_TAIGI && mode == KeyboardMode.CHARACTERS -> desiredKeyWidth
             fraction != null -> (dimensions.containerWidth * fraction).roundToInt() - 2 * dimensions.keyMarginH
             keyCode == KeyCode.SPACE && mode == KeyboardMode.SYMBOLS -> (desiredKeyWidth * 0.56f).toInt()
             else -> desiredKeyWidth

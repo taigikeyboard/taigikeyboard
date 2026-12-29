@@ -69,19 +69,32 @@ internal fun showsGoodTaigiGrid(
 ): Boolean = config.startsWith("1") && !isSplit && mode == KeyboardMode.CHARACTERS && inputMode != "english"
 
 /**
- * The key rows shown while the grid is selected: English, the symbol pages and `1 2 / 3 4`. The key that turns between them
- * goes back to the grid instead, which is where both are opened from. A split keyboard shows the ordinary letters
- * instead of the grid, so its rows stay as they are.
+ * The key rows shown while the grid is selected: English, the symbol pages and `1 2 / 3 4`. English gets a key of its own
+ * back to the grid, before Return; its bottom-left key and that of the symbols opened from it stay `123` / `ABC`, as on
+ * every other layout. From the symbols opened in Taigi the letters are the grid. A split keyboard shows the ordinary
+ * letters instead of the grid, so its rows stay as they are.
  * CROSS-PLATFORM INVARIANT — mirrors iOS CustomLayoutService.keyboardLayout.
  */
 internal fun KeyboardLayoutData.withGoodTaigiKey(
     config: String,
+    inputMode: String,
     isSplit: Boolean,
 ): KeyboardLayoutData {
-    if (isSplit || !config.startsWith("1")) return this
-    val replaced = if (mode == KeyboardMode.CHARACTERS) KeyCode.VIEW_SYMBOLS else KeyCode.VIEW_CHARACTERS
+    val isLetters = mode == KeyboardMode.CHARACTERS
+    // The symbols turn back to the letters they were opened from.
+    if (isSplit || !config.startsWith("1") || isLetters != (inputMode == "english")) return this
     val key = KeyData(KeyCode.VIEW_GOOD_TAIGI, label = "view_good_taigi", type = KeyType.SYSTEM_GUI)
-    return copy(rows = rows.map { row -> row.map { if (it.code == replaced) key else it } })
+    return copy(
+        rows = rows.map { row ->
+            row.flatMap {
+                when {
+                    isLetters && it.code == KeyCode.ENTER -> listOf(key, it)
+                    !isLetters && it.code == KeyCode.VIEW_CHARACTERS -> listOf(key)
+                    else -> listOf(it)
+                }
+            }
+        },
+    )
 }
 
 /** The grid's height: that of the key rows it replaces, so switching layouts keeps the keyboard's size. */

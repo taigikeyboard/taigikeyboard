@@ -26,26 +26,28 @@ class CustomLayoutService {
         config.buttonCornerRadius = appearance.keyCornerRadius
         let gapFraction = Self.isSplittable(context.keyboardType) ? splitGapFraction : nil
         let isEnglishAlphabetic = context.keyboardType == .alphabetic && SharedSettings.shared.inputMode == .english
+        // A split keyboard shows the ordinary letters in place of the GoodTaigi grid, so its rows stay as they are.
+        let leadsToGrid = gapFraction == nil && SharedSettings.shared.isGoodTaigiGridOn
         let converter = LayoutConverter(
             context: context,
             config: config,
             splitGapFraction: gapFraction,
-            usesWideReturnKey: isEnglishAlphabetic,
+            usesWideReturnKey: isEnglishAlphabetic && !leadsToGrid,
         )
         let keyDefs = selectLayout(for: context)
 
         layoutLogger.debug("[LAYOUT] keyboardType=\(String(describing: context.keyboardType)) rows=\(keyDefs.count) splitGap=\(gapFraction.map { "\($0)" } ?? "none")")
 
         var layout = converter.convert(keyDefs)
-        // While the GoodTaigi grid is on, the key that turns between the English letters and the symbols goes
-        // back to the grid instead, which is where both are opened from. A split keyboard shows the ordinary
-        // letters in place of the grid, so its rows stay as they are.
+        // While the GoodTaigi grid is on, English has a key of its own back to it, and the bottom-left key turns
+        // between the letters and the symbols as on every other layout: `123` / `ABC` in English; from the
+        // symbols opened in Taigi the letters are the grid.
         // CROSS-PLATFORM INVARIANT — mirrors Android KeyboardLayoutData.withGoodTaigiKey.
-        guard gapFraction == nil, SharedSettings.shared.isGoodTaigiGridOn else { return layout }
-        switch context.keyboardType {
-        case .alphabetic where isEnglishAlphabetic: replace(.keyboardType(.numeric), in: &layout)
-        case .numeric, .symbolic: replace(.keyboardType(.alphabetic), in: &layout)
-        default: break
+        guard leadsToGrid else { return layout }
+        if isEnglishAlphabetic {
+            insertGoodTaigiKey(in: &layout, config: config)
+        } else if context.keyboardType != .alphabetic, SharedSettings.shared.inputMode != .english {
+            replace(.keyboardType(.alphabetic), in: &layout)
         }
         return layout
     }
@@ -61,6 +63,14 @@ class CustomLayoutService {
     }
 
     // MARK: - Private
+
+    /// Puts the key back to the GoodTaigi grid between Space and Return, in the room the compact Return leaves.
+    private func insertGoodTaigiKey(in layout: inout KeyboardLayout, config: KeyboardLayoutConfiguration) {
+        guard let row = layout.itemRows.indices.last,
+              let column = layout.itemRows[row].firstIndex(where: { $0.action == .primary(.return) }) else { return }
+        let key = KeyboardAction.goodTaigi.standardLayoutItem(for: config, width: .percentage(LayoutConstants.goodTaigiKey))
+        layout.itemRows[row].insert(key, at: column)
+    }
 
     /// Puts the key back to the GoodTaigi grid where `action` is, at the same size.
     private func replace(_ action: KeyboardAction, in layout: inout KeyboardLayout) {

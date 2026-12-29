@@ -223,8 +223,8 @@ private fun KeyboardSurface(
             GoodTaigiGrid(ime, composer, grid, appearance, keyDimensions, layout.rows.size, oneHandedMode == OneHandedMode.LEFT)
         } else {
             // A field without a composer never shows the grid, so it has nothing to go back to.
-            val rows = remember(layout, grid, isSplit, composer == null) {
-                if (composer == null) layout else layout.withGoodTaigiKey(grid, isSplit)
+            val rows = remember(layout, grid, appearance.inputMode, isSplit, composer == null) {
+                if (composer == null) layout else layout.withGoodTaigiKey(grid, appearance.inputMode, isSplit)
             }
             KeyboardLayout(
                 layoutData = rows,
