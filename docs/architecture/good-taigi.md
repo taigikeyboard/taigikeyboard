@@ -50,6 +50,7 @@ A GoodTaigi custom layout is the grid with its keys rearranged and its own flick
 
 Defaults contain four banks of 18 (shortcuts, punctuation, ordinary tones and checked tones), followed by nine shortcut-wheel slots. Each full bank contains two rows of nine (tap, then clockwise from east). An absent bank uses the shared defaults. An explicitly empty slot is disabled. A populated second punctuation layer adds a 300 ms double-tap window for center taps only. A different grid key flushes the first tap. Leaving the keyboard cancels a pending mark.
 
+- In TL and TPS, e ↗ gives ian with en → ian enabled, en otherwise. Without lifting, turn ↓ for enn (ㆥ) in either case, or ↘ for iang or eng respectively. The ↙ sector stays empty and keeps the first result. Compare i ↑ → ↓ for iann and i ↑ → ↙ for iam.
 - After a ↗, turn ↙, ↓ or ↘ for am, ann or ang. Verify i ↑ ↓ ↓ gives iannh.
 - Flicking from e starts enabled. The independent triangle and direct ng options start disabled. Try TL i ↑ ↘ ← and u ↖ ↓ →, then POJ i ← ↘ ↑ and o ↑ → ↙. Release at the source for iau and uai (POJ oai), tap there to add h, or continue downward for nasalization. Check that a two-leg i ↑ ↓ still gives iann.
 - With direct ng, flick southwest from TL a/i/o or POJ a/e/o. Check POJ ere southeast with dialect vowels enabled. Turn off en conversion and check e northeast.

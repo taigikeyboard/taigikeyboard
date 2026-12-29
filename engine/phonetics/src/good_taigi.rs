@@ -294,6 +294,16 @@ fn nasal_stem(base: &str) -> Option<&str> {
     base.strip_suffix('n')
         .filter(|v| matches!(*v, "a" | "e" | "i" | "u" | "ia" | "ua" | "oa" | "ir"))
 }
+// The TL e shortcut may be spelled ian, but only the ng turn keeps the converted stem.
+// A real ia + n reached from i still allows both iann and iam.
+fn coda_stem<'a>(base: &'a str, tail: &str, e_shortcut: bool) -> Option<&'a str> {
+    if e_shortcut && tail == "nn" {
+        Some("e")
+    } else {
+        nasal_stem(base)
+    }
+}
+
 fn tails<'a>(s: &Stroke, base: &str) -> Option<Row<'a>> {
     if base == "m" {
         return Some(["h", "", "ng", "h", "", "-á", "", "", ""]);
@@ -588,6 +598,14 @@ fn trace(s: &Stroke, out: &mut Output) -> String {
     }
     let mut corner = None;
     let mut last_coda = None;
+    let mut e_shortcut = false;
+    let coda_row = |word: &str, shortcut: bool| {
+        let mut options = tails(s, word)?;
+        if shortcut {
+            options[4] = ""; // No em. Leave this sector empty, including on the wheel.
+        }
+        Some(options)
+    };
     let mut skip = 0;
     if let Some((word, end)) = triangle(s) {
         base = word.into();
@@ -743,6 +761,10 @@ fn trace(s: &Stroke, out: &mut Output) -> String {
                     // A continuous downward sweep crosses the upper edge of
                     // the next key before reaching the intended m landing.
                     anchor = (dx * 100, dy * 100);
+                    e_shortcut = s.mode != "poj"
+                        && keys[0] == "e"
+                        && slot == 8
+                        && matches!(candidate.as_str(), "ian" | "en");
                     base.clone_from(&candidate);
                     layer = true;
                 }
@@ -751,10 +773,14 @@ fn trace(s: &Stroke, out: &mut Output) -> String {
                 continue;
             }
         }
+        // A long diagonal may overshoot the key. Measure the turn from its tip.
+        if e_shortcut && x >= anchor.0 && y <= anchor.1 {
+            anchor = (x, y);
+        }
         let (u, v) = (x - anchor.0, y - anchor.1);
         let distance = u.abs().max(v.abs());
         candidate.clone_from(&base);
-        last_coda = Some((base.clone(), 0));
+        last_coda = Some((base.clone(), 0, e_shortcut));
         is_astray = false;
         if distance
             < if held && base == "m" || skip == 0 && anchor == (0, 0) {
@@ -769,7 +795,7 @@ fn trace(s: &Stroke, out: &mut Output) -> String {
             candidate.push_str("ng");
             base.clone_from(&candidate);
             anchor = (x, y);
-            last_coda = Some((base.clone(), 0));
+            last_coda = Some((base.clone(), 0, e_shortcut));
             continue;
         }
         if base == "m" && !(u < 0 && v.abs() < -u) && v <= u.abs() {
@@ -780,7 +806,7 @@ fn trace(s: &Stroke, out: &mut Output) -> String {
             candidate.push('h');
             continue;
         }
-        let Some(options) = tails(s, &base) else {
+        let Some(options) = coda_row(&base, e_shortcut) else {
             continue;
         };
         // Find the direction first: a turn toward one without a final adds nothing, rather than the
@@ -812,9 +838,10 @@ fn trace(s: &Stroke, out: &mut Output) -> String {
             }
             continue;
         }
-        last_coda = Some((base.clone(), j));
-        if nasal_stem(&base).is_some() {
-            candidate.pop();
+        last_coda = Some((base.clone(), j, e_shortcut));
+        if let Some(stem) = coda_stem(&base, options[j], e_shortcut) {
+            candidate.clear();
+            candidate.push_str(stem);
         }
         candidate.push_str(options[j]);
         if candidate == "en" && !s.keep_en {
@@ -822,9 +849,10 @@ fn trace(s: &Stroke, out: &mut Output) -> String {
         }
         if distance >= 80 && tails(s, &candidate).is_some() {
             anchor = (x, y);
+            e_shortcut = false;
             base.clone_from(&candidate);
             if nasal_stem(&base).is_some() {
-                last_coda = Some((base.clone(), 0));
+                last_coda = Some((base.clone(), 0, e_shortcut));
             }
         }
     }
@@ -838,9 +866,9 @@ fn trace(s: &Stroke, out: &mut Output) -> String {
         layers::display(out, s, s.key, hints, if rested == 0 { slot } else { 0 });
         out.labels[if keys[rested] == "h" { 3 } else { 2 }] = cased_tail(s, encode(s, "ng"));
     }
-    if let Some((word, slot)) = last_coda {
-        if let Some(options) = tails(s, &word) {
-            layers::coda(out, s, &word, options, slot)
+    if let Some((word, slot, e_shortcut)) = last_coda {
+        if let Some(options) = coda_row(&word, e_shortcut) {
+            layers::coda(out, s, &word, options, slot, e_shortcut)
         }
     }
     if !held
@@ -2234,6 +2262,61 @@ mod tests {
         assert_eq!(flick(12, &[0, -100, 70, 0, 0, 150], "").tokens, ["iann"]);
         assert_eq!(flick(7, &[95, -95, 70], "").tokens, ["an"]);
         assert_eq!(flick(12, &[0, -100, 70, 100, 0, 150], "").tokens, ["iang"]);
+    }
+
+    #[test]
+    fn e_shortcut_keeps_its_nucleus_when_turning_down() {
+        for keep_en in [false, true] {
+            let first = if keep_en { "en" } else { "ian" };
+            let ng = if keep_en { "eng" } else { "iang" };
+            for pause in [0, 210] {
+                let mut s = Stroke {
+                    key: 8,
+                    mode: "tl".into(),
+                    keep_en,
+                    path: vec![100, -100, 70, 100, -100, 70 + pause],
+                    ..Default::default()
+                };
+                let wheel = resolve(&s);
+                assert_eq!(wheel.tokens, [first]);
+                for (x, expected) in [(100, "enn"), (0, first), (200, ng)] {
+                    s.path.truncate(6);
+                    s.path.extend([x, 0, 150 + pause]);
+                    let out = resolve(&s);
+                    assert_eq!(out.tokens, [expected]);
+                    assert_eq!(out.preview, expected);
+                }
+                assert_eq!(wheel.labels[4], "");
+                assert_eq!(wheel.labels[3], "nn");
+                s.mode = "tps".into();
+                s.path.truncate(6);
+                let wheel = resolve(&s);
+                assert_eq!(wheel.labels[4], "");
+                assert_eq!(wheel.labels[3], "ㆥ");
+                assert_eq!(wheel.labels[2], encode(&s, ng));
+                s.path.extend([100, 0, 150 + pause]);
+                assert_eq!(resolve(&s).tokens, ["ㆥ"]);
+            }
+        }
+        let e = [100, -100, 70];
+        for (end, expected) in [
+            ([100, 0, 130, 100, 100, 190], "ennh"),
+            ([100, 0, 130, 0, 0, 190], "enn-á"),
+            ([150, -150, 110, 150, 0, 190], "enn"),
+        ] {
+            assert_eq!(flick(8, &[&e[..], &end].concat(), "").preview, expected);
+        }
+        let poj = Stroke {
+            mode: "poj".into(),
+            key: 11,
+            path: vec![-100, -100, 70, -100, 0, 140],
+            ..Default::default()
+        };
+        assert_eq!(resolve(&poj).tokens, [encode(&poj, "iann")]);
+        for (x, expected) in [(100, "iann"), (0, "iam")] {
+            let out = flick(12, &[0, -100, 70, 100, -100, 140, x, 0, 210], "");
+            assert_eq!(out.tokens, [expected]);
+        }
     }
 
     #[test]
