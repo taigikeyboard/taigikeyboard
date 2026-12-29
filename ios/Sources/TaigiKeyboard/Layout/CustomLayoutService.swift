@@ -26,18 +26,23 @@ class CustomLayoutService {
         config.buttonCornerRadius = appearance.keyCornerRadius
         let gapFraction = Self.isSplittable(context.keyboardType) ? splitGapFraction : nil
         let isEnglishAlphabetic = context.keyboardType == .alphabetic && SharedSettings.shared.inputMode == .english
-        // While the GoodTaigi grid is on, English has a key back to it. The symbol pages need none: their `ABC` leads
-        // to the letters of the mode in use, which in Taigi are the grid. A split keyboard shows the ordinary letters
+        // While the GoodTaigi grid is on, English and the symbol pages have a key back to it in the same place; on the
+        // symbol pages it takes that of 文/A, which the grid has itself. A split keyboard shows the ordinary letters
         // in place of the grid, so its rows stay as they are.
-        // CROSS-PLATFORM INVARIANT — mirrors Android KeyboardLayoutData.withGoodTaigiKey, which also drops the emoji key.
-        let hasGoodTaigiKey = isEnglishAlphabetic && gapFraction == nil && SharedSettings.shared.isGoodTaigiGridOn
+        // CROSS-PLATFORM INVARIANT — mirrors Android KeyboardLayoutData.withGoodTaigiKey, which also drops the
+        // emoji key of the English row.
+        let isSymbolPage = context.keyboardType == .numeric || context.keyboardType == .symbolic
+        let hasGoodTaigiKey = (isEnglishAlphabetic || isSymbolPage) && gapFraction == nil && SharedSettings.shared.isGoodTaigiGridOn
         let converter = LayoutConverter(
             context: context,
             config: config,
             splitGapFraction: gapFraction,
             usesWideReturnKey: isEnglishAlphabetic && !hasGoodTaigiKey,
         )
-        let keyDefs = selectLayout(for: context)
+        var keyDefs = selectLayout(for: context)
+        if hasGoodTaigiKey {
+            keyDefs = keyDefs.map { row in row.filter { $0 != .translate } }
+        }
 
         layoutLogger.debug("[LAYOUT] keyboardType=\(String(describing: context.keyboardType)) rows=\(keyDefs.count) splitGap=\(gapFraction.map { "\($0)" } ?? "none")")
 
@@ -60,7 +65,7 @@ class CustomLayoutService {
 
     // MARK: - Private
 
-    /// Puts the key back to the GoodTaigi grid between Space and Return, in the room the compact Return leaves.
+    /// Puts the key back to the GoodTaigi grid between Space and Return, beside the compact Return.
     private func insertGoodTaigiKey(in layout: inout KeyboardLayout, config: KeyboardLayoutConfiguration) {
         guard let row = layout.itemRows.indices.last,
               let column = layout.itemRows[row].firstIndex(where: { $0.action == .primary(.return) }) else { return }

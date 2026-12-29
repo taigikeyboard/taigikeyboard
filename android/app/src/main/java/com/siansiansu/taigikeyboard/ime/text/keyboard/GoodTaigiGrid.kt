@@ -69,10 +69,10 @@ internal fun showsGoodTaigiGrid(
 ): Boolean = config.startsWith("1") && !isSplit && mode == KeyboardMode.CHARACTERS && inputMode != "english"
 
 /**
- * The English rows shown while the grid is selected: with a key back to it before Return, in the room of the emoji key,
- * which a hold of Return still opens. The symbol pages need no such key: their `ABC` leads to the letters of the mode in
- * use, which in Taigi are the grid. A split keyboard shows the ordinary letters instead of the grid, so its rows stay
- * as they are.
+ * The English and symbol rows shown while the grid is selected: with a key back to it before Return. In English it takes
+ * the room of the emoji key, which a hold of Return still opens; on the symbol pages that of 文/A, which the grid has
+ * itself. The `1 2 / 3 4` pad has no room for it and keeps its keys. A split keyboard shows the ordinary letters instead
+ * of the grid, so its rows stay as they are.
  * CROSS-PLATFORM INVARIANT — mirrors iOS CustomLayoutService.keyboardLayout, which has room to keep the emoji key.
  */
 internal fun KeyboardLayoutData.withGoodTaigiKey(
@@ -80,14 +80,19 @@ internal fun KeyboardLayoutData.withGoodTaigiKey(
     inputMode: String,
     isSplit: Boolean,
 ): KeyboardLayoutData {
-    if (isSplit || !config.startsWith("1") || mode != KeyboardMode.CHARACTERS || inputMode != "english") return this
+    if (isSplit || !config.startsWith("1")) return this
+    val replaced = when (mode) {
+        KeyboardMode.CHARACTERS -> if (inputMode == "english") KeyCode.SWITCH_TO_MEDIA_CONTEXT else return this
+        KeyboardMode.SYMBOLS, KeyboardMode.SYMBOLS2 -> KeyCode.TRANSLATE
+        else -> return this
+    }
     val key = KeyData(KeyCode.VIEW_GOOD_TAIGI, label = "view_good_taigi", type = KeyType.SYSTEM_GUI)
     return copy(
         rows = rows.map { row ->
             row.flatMap {
                 when (it.code) {
                     KeyCode.ENTER -> listOf(key, it)
-                    KeyCode.SWITCH_TO_MEDIA_CONTEXT -> emptyList()
+                    replaced -> emptyList()
                     else -> listOf(it)
                 }
             }

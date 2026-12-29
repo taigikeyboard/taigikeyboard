@@ -6,31 +6,47 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertSame
 import org.junit.Test
 
-/** English has a key back to the GoodTaigi grid while it is on; the symbol pages keep theirs. Mirrors iOS GoodTaigiReturnKeyTests. */
+/** English and the symbol pages have a key back to the GoodTaigi grid while it is on. Mirrors iOS GoodTaigiReturnKeyTests. */
 class GoodTaigiReturnKeyTest {
+    /** The bottom row [codes] become with the grid on. */
+    private fun bottomRow(
+        mode: KeyboardMode,
+        inputMode: String,
+        vararg codes: Int,
+    ): List<Int> =
+        KeyboardLayoutData(mode, "rows", "ltr", listOf(listOf(KeyData('a'.code)), codes.map { KeyData(it) }))
+            .withGoodTaigiKey("1", inputMode, isSplit = false)
+            .rows
+            .also { assertEquals(listOf('a'.code), it.first().map { key -> key.code }) }
+            .last()
+            .map { it.code }
+
     @Test
     fun english_hasAKeyBackToTheGridInTheRoomOfTheEmojiKey() {
-        val rows = listOf(
-            listOf(KeyData('a'.code)),
-            listOf(KeyData(KeyCode.VIEW_SYMBOLS), KeyData(KeyCode.SWITCH_TO_MEDIA_CONTEXT), KeyData(KeyCode.SPACE), KeyData(KeyCode.ENTER)),
-        )
-        val codes = KeyboardLayoutData(KeyboardMode.CHARACTERS, "rows", "ltr", rows)
-            .withGoodTaigiKey("1", "english", isSplit = false)
-            .rows
-            .map { row -> row.map { it.code } }
         assertEquals(
-            listOf(listOf('a'.code), listOf(KeyCode.VIEW_SYMBOLS, KeyCode.SPACE, KeyCode.VIEW_GOOD_TAIGI, KeyCode.ENTER)),
-            codes,
+            listOf(KeyCode.VIEW_SYMBOLS, KeyCode.SPACE, KeyCode.VIEW_GOOD_TAIGI, KeyCode.ENTER),
+            bottomRow(
+                KeyboardMode.CHARACTERS,
+                "english",
+                KeyCode.VIEW_SYMBOLS,
+                KeyCode.SWITCH_TO_MEDIA_CONTEXT,
+                KeyCode.SPACE,
+                KeyCode.ENTER,
+            ),
         )
     }
 
     @Test
-    fun symbolPages_areTheOrdinaryOnes() {
-        val rows = listOf(listOf(KeyData(KeyCode.VIEW_CHARACTERS), KeyData(KeyCode.SWITCH_TO_MEDIA_CONTEXT), KeyData(KeyCode.ENTER)))
-        for (mode in listOf(KeyboardMode.SYMBOLS, KeyboardMode.SYMBOLS2, KeyboardMode.NUMERIC_ADVANCED)) {
-            val layout = KeyboardLayoutData(mode, "rows", "ltr", rows)
+    fun symbolPages_haveItInPlaceOfTheScriptKey() {
+        val expected = listOf(KeyCode.VIEW_CHARACTERS, KeyCode.SPACE, KeyCode.VIEW_GOOD_TAIGI, KeyCode.ENTER)
+        for (mode in listOf(KeyboardMode.SYMBOLS, KeyboardMode.SYMBOLS2)) {
             for (inputMode in listOf("english", "tl")) {
-                assertSame("$mode $inputMode", layout, layout.withGoodTaigiKey("1", inputMode, isSplit = false))
+                // Romanization Only and TPS drop the script key before.
+                assertEquals(
+                    expected,
+                    bottomRow(mode, inputMode, KeyCode.VIEW_CHARACTERS, KeyCode.SPACE, KeyCode.TRANSLATE, KeyCode.ENTER),
+                )
+                assertEquals(expected, bottomRow(mode, inputMode, KeyCode.VIEW_CHARACTERS, KeyCode.SPACE, KeyCode.ENTER))
             }
         }
     }
