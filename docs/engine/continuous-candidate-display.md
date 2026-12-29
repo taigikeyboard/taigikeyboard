@@ -17,7 +17,7 @@ The Continuous-input engine is the single candidate source on every platform. On
 | `consumed_span_end` | 2 | Byte offset in the raw pending input; sent back as `CommitContinuous.consumed_bytes` |
 | `syllable_count` | 3 | Sent back as `CommitContinuous.syllable_count` |
 | `display_text` | 4 | Canonical key = `hanji.unwrap_or(roman)`; the `user_frequency.db` / NextWord key, sent back as `CommitContinuous.canonical_text` |
-| `roman` | 8 | Display romanization: TL, or POJ-rendered in POJ mode, recased to the typed span. Always present |
+| `roman` | 8 | Display romanization: TL, or POJ-rendered in POJ mode, recased to the typed span; a custom word saved in another spelling is converted first (a Bopomofo one keeps its spelling under TPS). Always present |
 | `hanji` | 9 | `optional string`: absent = roman-only candidate (no Hanji exists), distinct from a present empty string |
 | `canonical_tl` | 10 | Canonical TL identity (Core Principle #6), sent back as `CommitContinuous.association_tl` |
 | `tps_text` | 11 | Under the TPS layout: the one-script cell text — the Hanji, or a Hanji-less candidate's `roman` rendered as Bopomofo. Empty otherwise. Display only |

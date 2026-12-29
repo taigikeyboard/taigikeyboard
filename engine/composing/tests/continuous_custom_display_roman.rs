@@ -1,7 +1,8 @@
 //! Custom-dictionary candidate `roman` display conversion across input modes.
 //!
 //! A custom entry saved in POJ, TL, or TPS renders its displayed `roman` in
-//! the active input mode (`phonetics::api::custom_display_roman`), while its
+//! the active input mode (`phonetics::api::custom_display_roman`; TL under TPS,
+//! as a dictionary row's, whose cell shows `tps_text`), while its
 //! identity and commit fields (`canonical_tl`, `display_text`) stay unchanged.
 
 use crate::common::{
@@ -10,7 +11,7 @@ use crate::common::{
     Fetch, Row,
 };
 use lexicon::CustomEntry;
-use test_support::{engine_install_lock, write_temp};
+use test_support::{engine_install_lock, write_fst_set, write_temp};
 
 fn fixture_rows() -> Vec<Row> {
     vec![Row {
@@ -128,24 +129,115 @@ fn tl_and_tps_custom_entries_display_mode_native_roman() {
     assert_eq!(cell.3, "tsháinn");
 }
 
+// Under TPS a dictionary row's `roman` is TL and the cell shows `tps_text`; a
+// custom row is the same, whichever Latin spelling was saved.
 #[test]
-fn poj_and_tl_custom_entries_display_tps_roman_in_tps_mode_and_keep_identity() {
+fn latin_custom_entries_carry_tl_roman_in_tps_mode() {
     let _lock = engine_install_lock();
     install_tps_fixture();
 
+    for saved in ["chhái\u{207f}", "tsháinn"] {
+        let cells = fetch_cells(&config("tps"), "ㄘㆮ", custom_fetch(saved, Some("彩")));
+        let cell = cell_with_hanji(&cells, "彩");
+        assert_eq!(cell.1, "tsháinn", "{saved}");
+        assert_eq!(cell.2, "彩");
+        assert_eq!(cell.3, "tsháinn", "{saved}");
+    }
+}
+
+fn install_sentence_fixture(tps: bool) {
+    let row = |toneless_key, hanji, tl| Row {
+        toneless_key,
+        hanji,
+        tl,
+        syll: 1,
+        freq: 9000,
+    };
+    let rows = vec![
+        row("gua", "我", "guá"),
+        row("tek", "德", "tek"),
+        row("tshainn", "青", "tshainn"),
+        row("hui", "卉", "hùi"),
+    ];
+    let dict_path = write_temp("dictionary-custom-sentence.bin", &build_tkdb_v4(&rows));
+    let association_path = write_temp("association-custom-sentence.bin", &empty_association_bin());
+    let (fst_path, syllables_path) = if tps {
+        (
+            build_dictionary_fst_tps(&rows),
+            build_syllables_fst_tps(&rows),
+        )
+    } else {
+        (
+            build_dictionary_fst(&rows),
+            write_fst_set(
+                "syllables-custom-sentence.fst",
+                // Raw keys: the helpers fold `tek` to POJ's reading `tik`.
+                ["gua", "gua2", "tek", "tek4", "oo", "oo7", "ann", "ann7"]
+                    .iter()
+                    .map(|syllable| format!("tl:{syllable}").into_bytes())
+                    .collect(),
+            ),
+        )
+    };
+    install_lexicon(&fst_path, &dict_path, &association_path, &syllables_path);
+}
+
+fn sentence_fetch(roman: &str, hanji: &str) -> Fetch {
+    let mut fetch = custom_fetch(roman, Some(hanji));
+    fetch.edge_custom = fetch.custom.clone();
+    fetch
+}
+
+// One POJ letter can be two TL letters (`ō͘` → `ōo`), so the case has to come
+// from what was typed, not from the saved letters.
+#[test]
+fn caps_lock_raises_every_letter_of_a_converted_one_letter_syllable() {
+    let _lock = engine_install_lock();
+    install_sentence_fixture(false);
+    for (raw, saved, hanji, expected) in [
+        ("OO", "ō\u{0358}", "芋", "ŌO"),
+        ("Oo", "ō\u{0358}", "芋", "Ōo"),
+        ("ANN", "ā\u{207f}", "餡", "ĀNN"),
+    ] {
+        let cells = fetch_cells(&config("tl"), raw, custom_fetch(saved, Some(hanji)));
+        assert_eq!(cell_with_hanji(&cells, hanji).1, expected, "{raw}");
+    }
+}
+
+// A POJ custom word in the sentence must not make its TL neighbours read as
+// POJ: the dictionary's `tek` is not POJ `tek` (TL `tik`).
+#[test]
+fn a_poj_custom_word_leaves_the_rest_of_the_sentence_in_tl() {
+    let _lock = engine_install_lock();
+    install_sentence_fixture(false);
+    for (raw, hanji, expected) in [("tekoo", "德芋", "tek ōo"), ("GUAOO", "我芋", "GUÁ ŌO")]
+    {
+        let cells = fetch_cells(&config("tl"), raw, sentence_fetch("ō\u{0358}", "芋"));
+        assert_eq!(cell_with_hanji(&cells, hanji).1, expected, "{raw}");
+    }
+}
+
+#[test]
+fn a_tps_sentence_with_a_poj_custom_word_has_a_tl_identity() {
+    let _lock = engine_install_lock();
+    install_sentence_fixture(true);
     let cells = fetch_cells(
         &config("tps"),
-        "ㄘㆮ",
-        custom_fetch("chhái\u{207f}", Some("彩")),
+        "ㆣㄨㄚㄘㆮ",
+        sentence_fetch("chhái\u{207f}", "彩"),
     );
-    let cell = cell_with_hanji(&cells, "彩");
-    assert_eq!(cell.1, "ㄘㆮˋ");
-    assert_eq!(cell.2, "彩");
-    assert_ne!(cell.3, "ㄘㆮˋ", "canonical_tl must not be rewritten to TPS");
+    assert_eq!(cell_with_hanji(&cells, "我彩").3, "guá tsháinn");
+    // A dictionary word on the path keeps the TL its own row counts under.
+    let cells = fetch_cells(&config("tps"), "ㆣㄨㄚㄏㄨㄧ", Fetch::default());
+    assert_eq!(cell_with_hanji(&cells, "我卉").3, "guá hùi");
+}
 
-    let cells = fetch_cells(&config("tps"), "ㄘㆮ", custom_fetch("tsháinn", Some("彩")));
-    let cell = cell_with_hanji(&cells, "彩");
-    assert_eq!(cell.1, "ㄘㆮˋ");
-    assert_eq!(cell.2, "彩");
-    assert_eq!(cell.3, "tsháinn");
+// The dictionary marks a few words its own way (`hùi`); the same word saved
+// from it stays one row with that spelling.
+#[test]
+fn a_custom_word_already_in_tl_keeps_its_spelling() {
+    let _lock = engine_install_lock();
+    install_latin_fixture();
+    let cells = fetch_cells(&config("tl"), "hui", custom_fetch("hùi", Some("卉")));
+    assert_eq!(cell_with_hanji(&cells, "卉").1, "hùi");
 }

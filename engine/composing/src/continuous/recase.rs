@@ -118,51 +118,6 @@ pub(super) fn recase_tl_as_poj_display(roman: &str) -> String {
     out
 }
 
-/// Presentation-only conversion for a custom-dictionary candidate's `roman`
-/// into `mode` via [`phonetics::api::custom_display_roman`], preserving
-/// per-token casing (title-case, mixed-case, and Caps Lock) in TL / POJ modes.
-/// Never feed `display_text` or `canonical_tl` here.
-pub(super) fn recase_custom_display_roman(
-    roman: &str,
-    mode: phonetics::InputMode,
-    or_maps_to_er: bool,
-) -> String {
-    let rendered = phonetics::api::custom_display_roman(roman, mode, or_maps_to_er);
-    if !matches!(mode, phonetics::InputMode::Tl | phonetics::InputMode::Poj) {
-        return rendered;
-    }
-    let source_tokens: Vec<&str> = roman.split_inclusive(['-', ' ']).collect();
-    let target_tokens: Vec<&str> = rendered.split_inclusive(['-', ' ']).collect();
-    if source_tokens.len() != target_tokens.len() {
-        return rendered;
-    }
-    let mut out = String::with_capacity(rendered.len());
-    for (source, target) in source_tokens.into_iter().zip(target_tokens) {
-        if is_all_caps_latin_token(source) {
-            out.push_str(&phonetics::case_transform::full_uppercase_tone_string(
-                target,
-            ));
-        } else {
-            out.push_str(&phonetics::case_transform::match_case(target, source));
-        }
-    }
-    out
-}
-
-fn is_all_caps_latin_token(token: &str) -> bool {
-    let mut upper_count = 0usize;
-    for ch in token.chars() {
-        if ch == '\u{207f}' || ch == '\u{1d3a}' || !ch.is_alphabetic() {
-            continue;
-        }
-        if !ch.is_uppercase() {
-            return false;
-        }
-        upper_count += 1;
-    }
-    upper_count >= 2
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -303,59 +258,6 @@ mod tests {
         assert_eq!(
             recase_tl_as_poj_display("keng-lâm su-īnn"),
             "keng-lâm su-īⁿ"
-        );
-    }
-
-    #[test]
-    fn recase_custom_display_roman_converts_across_modes_and_preserves_case() {
-        use phonetics::InputMode;
-
-        // POJ → TL: lowercase, titlecase, Caps Lock, and POJ `o͘` → TL `oo`.
-        assert_eq!(
-            recase_custom_display_roman("chhái\u{207f}", InputMode::Tl, true),
-            "tsháinn"
-        );
-        assert_eq!(
-            recase_custom_display_roman("Chhái\u{207f}", InputMode::Tl, true),
-            "Tsháinn"
-        );
-        assert_eq!(
-            recase_custom_display_roman("CHHÁI\u{207f}", InputMode::Tl, true),
-            "TSHÁINN"
-        );
-        assert_eq!(
-            recase_custom_display_roman("SÒ\u{0358}", InputMode::Tl, true),
-            "SÒO"
-        );
-        assert_eq!(
-            recase_custom_display_roman("KENG-lâm", InputMode::Tl, true),
-            "KENG-lâm"
-        );
-
-        // TL → POJ and TPS → TL / POJ / TPS.
-        assert_eq!(
-            recase_custom_display_roman("tsháinn", InputMode::Poj, true),
-            "chhái\u{207f}"
-        );
-        assert_eq!(
-            recase_custom_display_roman("TSHÁINN", InputMode::Poj, true),
-            "CHHÁI\u{207f}"
-        );
-        assert_eq!(
-            recase_custom_display_roman("ㄘㆮˋ", InputMode::Tl, true),
-            "tsháinn"
-        );
-        assert_eq!(
-            recase_custom_display_roman("ㄘㆮˋ", InputMode::Poj, true),
-            "chhái\u{207f}"
-        );
-        assert_eq!(
-            recase_custom_display_roman("chhái\u{207f}", InputMode::Tps, true),
-            "ㄘㆮˋ"
-        );
-        assert_eq!(
-            recase_custom_display_roman("chhái\u{207f}", InputMode::English, true),
-            "chhái\u{207f}"
         );
     }
 }

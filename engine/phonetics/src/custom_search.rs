@@ -23,6 +23,7 @@ use crate::api::{
     contains_tps, parse_input_mode, poj_display_to_tl_display, tl_display_to_poj_display,
     tl_display_to_tps, to_tone_number, tone_digits_to_marks, InputMode,
 };
+use crate::case_transform::{full_uppercase_tone_string, match_case};
 use crate::derivation::{derive_abbrev, derive_notone};
 use crate::display_rewrite::tl_display_keeping_tl_finals;
 use crate::key_family::KeyFamily;
@@ -186,13 +187,15 @@ fn without_number_tokens(reading: &str) -> String {
     out
 }
 
-/// A stored custom-dictionary roman as the Custom Dictionary list shows it
-/// in `mode`, whichever spelling was saved. English shows the saved
-/// spelling. TL and TPS read a Latin roman as TL (as `stored_roman_mode` does), so
-/// a TL special final stays (`téng`, as [`canonical_tl_form`] keeps it), unless
-/// it carries a POJ-only spelling (`chêng` → `tsîng`); POJ reads it as POJ. A
-/// token that is not a syllable stays as written in TL / POJ; TPS, which cannot spell it (`iPhone`, a stop syllable in a non-stop
-/// tone), shows the whole saved spelling.
+/// A stored custom-dictionary roman as the Custom Dictionary list and the
+/// candidates show it in `mode`, whichever spelling was saved. English shows
+/// the saved spelling. TL and TPS read a Latin roman as TL (as
+/// `stored_roman_mode` does), so a TL special final stays (`téng`, as
+/// [`canonical_tl_form`] keeps it), unless it carries a POJ-only spelling
+/// (`chêng` → `tsîng`); POJ reads it as POJ. The saved capitals stay
+/// (`KENG-lâm`). A token that is not a syllable stays as written in TL / POJ;
+/// TPS, which cannot spell it (`iPhone`, a stop syllable in a non-stop tone),
+/// shows the whole saved spelling.
 ///
 /// [`canonical_tl_form`]: crate::api::canonical_tl_form
 pub fn custom_display_roman(roman: &str, mode: InputMode, or_maps_to_er: bool) -> String {
@@ -211,8 +214,10 @@ pub fn custom_display_roman(roman: &str, mode: InputMode, or_maps_to_er: bool) -
     match mode {
         InputMode::English => roman.to_owned(),
         InputMode::Tps if is_bopomofo => roman.to_owned(),
-        InputMode::Tl => reading(),
-        InputMode::Poj => tl_display_to_poj_display(&reading()),
+        InputMode::Tl if is_bopomofo => reading(),
+        InputMode::Poj if is_bopomofo => tl_display_to_poj_display(&reading()),
+        InputMode::Tl => with_saved_capitals(roman, &reading()),
+        InputMode::Poj => with_saved_capitals(roman, &tl_display_to_poj_display(&reading())),
         InputMode::Tps => {
             if tl_syllable_tokens(roman).any(is_number_token) {
                 return roman.to_owned();
@@ -226,6 +231,33 @@ pub fn custom_display_roman(roman: &str, mode: InputMode, or_maps_to_er: bool) -
             }
         }
     }
+}
+
+/// `rendered` with the capitals of `saved`, token by token: the display
+/// rewrites keep a syllable's first capital only. An all-capitals syllable
+/// stays so whatever its new letter count (`CHHÁIⁿ` → `TSHÁINN`).
+fn with_saved_capitals(saved: &str, rendered: &str) -> String {
+    let is_all_capitals = |token: &str| {
+        let mut letters = token
+            .chars()
+            .filter(|c| c.is_alphabetic() && !matches!(c, '\u{207f}' | '\u{1d3a}'))
+            .peekable();
+        letters.next_if(|c| c.is_uppercase()).is_some()
+            && letters.peek().is_some()
+            && letters.all(char::is_uppercase)
+    };
+    // The rewrites keep every `-` / space, so the tokens line up.
+    saved
+        .split_inclusive(['-', ' '])
+        .zip(rendered.split_inclusive(['-', ' ']))
+        .map(|(source, target)| {
+            if is_all_capitals(source) {
+                full_uppercase_tone_string(target)
+            } else {
+                match_case(target, source)
+            }
+        })
+        .collect()
 }
 
 /// A token with a digit and no letter (`2`, `2.`, `101`) is no syllable. TPS
@@ -710,6 +742,19 @@ mod tests {
                 "ㄗㄨㄧˋ ㆲˊ ㄘㄨㆵ"
             );
             assert_eq!(custom_display_roman(saved, InputMode::English, true), saved);
+        }
+    }
+
+    #[test]
+    fn display_roman_keeps_the_saved_capitals() {
+        for (saved, tl, poj) in [
+            ("CHHÁI\u{207f}", "TSHÁINN", "CHHÁI\u{207f}"),
+            ("Chhái\u{207f}", "Tsháinn", "Chhái\u{207f}"),
+            ("SÒ\u{0358}", "SÒO", "SÒ\u{0358}"),
+            ("KENG-lâm", "KENG-lâm", "KENG-lâm"),
+        ] {
+            assert_eq!(custom_display_roman(saved, InputMode::Tl, true), tl);
+            assert_eq!(custom_display_roman(saved, InputMode::Poj, true), poj);
         }
     }
 
