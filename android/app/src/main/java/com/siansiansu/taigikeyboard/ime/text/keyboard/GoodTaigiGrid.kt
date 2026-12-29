@@ -71,7 +71,7 @@ internal fun showsGoodTaigiGrid(
 /**
  * The English and symbol rows shown while the grid is selected: with a key back to it before Return. In English it takes
  * the room of the emoji key, which a hold of Return still opens; on the symbol pages that of 文/A, which the grid has
- * itself. The `1 2 / 3 4` pad has no room for it and keeps its keys. A split keyboard shows the ordinary letters instead
+ * itself. `ABC` there and on the `1 2 / 3 4` pad, which has no room for the key, always leads to English. A split keyboard shows the ordinary letters instead
  * of the grid, so its rows stay as they are.
  * CROSS-PLATFORM INVARIANT — mirrors iOS CustomLayoutService.keyboardLayout, which has room to keep the emoji key.
  */
@@ -84,6 +84,7 @@ internal fun KeyboardLayoutData.withGoodTaigiKey(
     val replaced = when (mode) {
         KeyboardMode.CHARACTERS -> if (inputMode == "english") KeyCode.SWITCH_TO_MEDIA_CONTEXT else return this
         KeyboardMode.SYMBOLS, KeyboardMode.SYMBOLS2 -> KeyCode.TRANSLATE
+        KeyboardMode.NUMERIC_ADVANCED -> null
         else -> return this
     }
     val key = KeyData(KeyCode.VIEW_GOOD_TAIGI, label = "view_good_taigi", type = KeyType.SYSTEM_GUI)
@@ -91,7 +92,8 @@ internal fun KeyboardLayoutData.withGoodTaigiKey(
         rows = rows.map { row ->
             row.flatMap {
                 when (it.code) {
-                    KeyCode.ENTER -> listOf(key, it)
+                    KeyCode.ENTER -> if (mode == KeyboardMode.NUMERIC_ADVANCED) listOf(it) else listOf(key, it)
+                    KeyCode.VIEW_CHARACTERS -> listOf(it.copy(code = KeyCode.VIEW_ENGLISH))
                     replaced -> emptyList()
                     else -> listOf(it)
                 }

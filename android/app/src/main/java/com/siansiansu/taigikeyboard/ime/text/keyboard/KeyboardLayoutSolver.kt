@@ -102,7 +102,7 @@ object KeyboardLayoutSolver {
         }
         return when (keyCode) {
             KeyCode.SHIFT, KeyCode.DELETE -> SHIFT_DELETE_SLOT
-            KeyCode.VIEW_CHARACTERS, KeyCode.VIEW_SYMBOLS, KeyCode.VIEW_SYMBOLS2,
+            KeyCode.VIEW_CHARACTERS, KeyCode.VIEW_ENGLISH, KeyCode.VIEW_SYMBOLS, KeyCode.VIEW_SYMBOLS2,
             KeyCode.SWITCH_TO_MEDIA_CONTEXT, KeyCode.LANGUAGE_SWITCH,
             -> if (isLandscape) SYSTEM_SLOT_LANDSCAPE else SYSTEM_SLOT_PORTRAIT
             KeyCode.ENTER -> if (isLandscape) ENTER_SLOT_LANDSCAPE else ENTER_SLOT_PORTRAIT

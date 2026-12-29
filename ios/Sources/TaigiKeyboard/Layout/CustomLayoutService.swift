@@ -27,8 +27,8 @@ class CustomLayoutService {
         let gapFraction = Self.isSplittable(context.keyboardType) ? splitGapFraction : nil
         let isEnglishAlphabetic = context.keyboardType == .alphabetic && SharedSettings.shared.inputMode == .english
         // While the GoodTaigi grid is on, English and the symbol pages have a key back to it in the same place; on the
-        // symbol pages it takes that of 文/A, which the grid has itself. A split keyboard shows the ordinary letters
-        // in place of the grid, so its rows stay as they are.
+        // symbol pages it takes that of 文/A, which the grid has itself, and `ABC` there always
+        // leads to English. A split keyboard shows the ordinary letters in place of the grid, so its rows stay as they are.
         // CROSS-PLATFORM INVARIANT — mirrors Android KeyboardLayoutData.withGoodTaigiKey, which also drops the
         // emoji key of the English row.
         let isSymbolPage = context.keyboardType == .numeric || context.keyboardType == .symbolic
@@ -49,6 +49,9 @@ class CustomLayoutService {
         var layout = converter.convert(keyDefs)
         if hasGoodTaigiKey {
             insertGoodTaigiKey(in: &layout, config: config)
+            if isSymbolPage {
+                replaceLettersKey(in: &layout)
+            }
         }
         return layout
     }
@@ -71,6 +74,15 @@ class CustomLayoutService {
               let column = layout.itemRows[row].firstIndex(where: { $0.action == .primary(.return) }) else { return }
         let key = KeyboardAction.goodTaigi.standardLayoutItem(for: config, width: .percentage(LayoutConstants.goodTaigiKey))
         layout.itemRows[row].insert(key, at: column)
+    }
+
+    /// Makes `ABC` lead to English, at the same size.
+    private func replaceLettersKey(in layout: inout KeyboardLayout) {
+        for row in layout.itemRows.indices {
+            for column in layout.itemRows[row].indices where layout.itemRows[row][column].action == .keyboardType(.alphabetic) {
+                layout.itemRows[row][column].action = .goodTaigiEnglish
+            }
+        }
     }
 
     /// Returns the globe or iPhone variant based on device requirements

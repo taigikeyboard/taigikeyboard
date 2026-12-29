@@ -37,8 +37,8 @@ class GoodTaigiReturnKeyTest {
     }
 
     @Test
-    fun symbolPages_haveItInPlaceOfTheScriptKey() {
-        val expected = listOf(KeyCode.VIEW_CHARACTERS, KeyCode.SPACE, KeyCode.VIEW_GOOD_TAIGI, KeyCode.ENTER)
+    fun symbolPages_haveItInPlaceOfTheScriptKeyAndLeadToEnglish() {
+        val expected = listOf(KeyCode.VIEW_ENGLISH, KeyCode.SPACE, KeyCode.VIEW_GOOD_TAIGI, KeyCode.ENTER)
         for (mode in listOf(KeyboardMode.SYMBOLS, KeyboardMode.SYMBOLS2)) {
             for (inputMode in listOf("english", "tl")) {
                 // Romanization Only and TPS drop the script key before.
@@ -48,6 +48,16 @@ class GoodTaigiReturnKeyTest {
                 )
                 assertEquals(expected, bottomRow(mode, inputMode, KeyCode.VIEW_CHARACTERS, KeyCode.SPACE, KeyCode.ENTER))
             }
+        }
+    }
+
+    @Test
+    fun numberPad_leadsToEnglishAndHasNoRoomForTheKey() {
+        for (inputMode in listOf("english", "tl")) {
+            assertEquals(
+                listOf(KeyCode.VIEW_ENGLISH, KeyCode.VIEW_SYMBOLS, KeyCode.ENTER),
+                bottomRow(KeyboardMode.NUMERIC_ADVANCED, inputMode, KeyCode.VIEW_CHARACTERS, KeyCode.VIEW_SYMBOLS, KeyCode.ENTER),
+            )
         }
     }
 

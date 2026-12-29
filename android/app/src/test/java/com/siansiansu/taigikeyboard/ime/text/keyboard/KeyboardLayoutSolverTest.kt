@@ -248,6 +248,13 @@ class KeyboardLayoutSolverTest {
         assertEquals(90, width(KeyCode.VIEW_GOOD_TAIGI))
     }
 
+    @Test
+    fun `ABC keeps its width when it leads to English`() {
+        for (mode in listOf(KeyboardMode.SYMBOLS, KeyboardMode.SYMBOLS2, KeyboardMode.NUMERIC_ADVANCED)) {
+            assertEquals("$mode", width(KeyCode.VIEW_CHARACTERS, mode), width(KeyCode.VIEW_ENGLISH, mode))
+        }
+    }
+
     private fun dimensions(isLandscape: Boolean = false): KeyDimensions =
         KeyboardLayoutSolver.solveKeyDimensions(
             KeyDimensionsInput(

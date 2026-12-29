@@ -56,13 +56,14 @@ final class GoodTaigiReturnKeyTests: XCTestCase {
         XCTAssertEqual(row.suffix(2).map(fraction).reduce(0, +), fraction(ordinary.last), accuracy: 1e-9)
     }
 
-    func testSymbolPages_haveItInPlaceOfTheScriptKey() {
+    func testSymbolPages_haveItInPlaceOfTheScriptKeyAndLeadToEnglish() {
         for type in [Keyboard.KeyboardType.numeric, .symbolic] {
             for mode in [InputMode.english, .tl] {
                 let row = bottomRow(type, mode: mode, isGridOn: true).map(\.action)
                 let ordinary = bottomRow(type, mode: mode, isGridOn: false).map(\.action)
-                XCTAssertEqual(row.first, .keyboardType(.alphabetic))
-                XCTAssertEqual(row, ordinary.dropLast().filter { $0 != .custom(named: "translate") } + [.goodTaigi, .primary(.return)])
+                XCTAssertEqual(ordinary.first, .keyboardType(.alphabetic))
+                let kept = ordinary.dropFirst().dropLast().filter { $0 != .custom(named: "translate") }
+                XCTAssertEqual(row, [.goodTaigiEnglish] + kept + [.goodTaigi, .primary(.return)])
             }
         }
     }
@@ -112,7 +113,7 @@ final class GoodTaigiReturnKeyTests: XCTestCase {
                         context.keyboardType = type
                         let rows = CustomLayoutService().keyboardLayout(for: context, splitGapFraction: split).itemRows
                         let actions = rows.flatMap { $0.map(\.action) }
-                        XCTAssertFalse(actions.contains(.goodTaigi), "\(choice) \(mode) \(type)")
+                        XCTAssertFalse(actions.contains(where: \.isGoodTaigiSwitch), "\(choice) \(mode) \(type)")
                         XCTAssertEqual(rows.last?.first?.action, .keyboardType(key), "\(choice) \(mode) \(type)")
                     }
                 }
