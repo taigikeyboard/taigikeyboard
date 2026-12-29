@@ -789,14 +789,14 @@
       "placeholders": { "count": "string" }
     },
     "inspectorBack": {
-      "comment": "Link from the dev page back to the writing page.",
+      "comment": "Link from a subpage back to the writing page.",
       "scope": { "platforms": ["web"], "surfaces": ["host"] },
       "values": {
-        "hanji": "轉去網頁版",
-        "tailo": "Tńg-khì bāng-ia̍h pán",
-        "poj": "Tńg-khì bāng-ia̍h pán",
-        "en": "Back to the page",
-        "ja": "ページに戻る"
+        "hanji": "轉去簿仔紙",
+        "tailo": "Tńg-khì phōo-á-tsuá",
+        "poj": "Tńg-khì phō͘-á-chóa",
+        "en": "Back to Notepad",
+        "ja": "メモ帳に戻る"
       }
     },
     "inspectorInput": {
