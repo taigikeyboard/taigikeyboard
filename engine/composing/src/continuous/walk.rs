@@ -593,7 +593,25 @@ pub(super) fn walker_slot0(
     // (`assemble_candidates`) reads it instead of re-folding `slot0.roman`.
     // The fold drops the per-edge recase: a pick counted under `Kóng` would
     // rank nothing typed `kong`.
-    let canonical_tl = phonetics::api::canonical_tl_form(&space_joined, mode);
+    // Under TPS that fold is the identity, so the words bring their own reading:
+    // a custom word saved in POJ counts as its TL, and a dictionary word keeps
+    // the TL its own row counts under (`hùi`, which the fold would move).
+    let canonical_tl = if mode == phonetics::InputMode::Tps {
+        path.choices
+            .iter()
+            .zip(&parts)
+            .map(|(choice, part)| {
+                if choice.canonical_tl.is_empty() {
+                    phonetics::api::canonical_tl_form(part, mode)
+                } else {
+                    choice.canonical_tl.clone()
+                }
+            })
+            .collect::<Vec<_>>()
+            .join(" ")
+    } else {
+        phonetics::api::canonical_tl_form(&space_joined, mode)
+    };
     // The identity, joined from each edge's own (`EdgeChoice::display_text`):
     // the stored Hanji, the canonical TL of a romanization word — so a
     // sentence holding one is the same word under TL and POJ input. A

@@ -158,7 +158,8 @@ pub struct RawCandidate {
     /// `display_text` so platform UI can render dual-line cells
     /// (roman line + hanji line) the same way the legacy lexicon
     /// path does. At this lexicon layer it equals the underlying
-    /// `DictionaryRecord.tl`; `requests::handle_fetch_at_pos` then
+    /// `DictionaryRecord.tl` (a custom row's saved spelling is converted to
+    /// match, `custom_candidate_roman`); `requests::handle_fetch_at_pos` then
     /// applies the presentation transforms — per-segment recasing and,
     /// in POJ input mode, a TL→POJ-display rewrite (`oo`→`o͘`,
     /// `nn`→`ⁿ`, …) — before emission. NEVER consulted for the engine

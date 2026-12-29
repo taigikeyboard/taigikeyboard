@@ -345,15 +345,7 @@ pub(super) fn custom_entry_to_candidate(
     input_mode: phonetics::InputMode,
 ) -> RawCandidate {
     let canonical_tl = custom_canonical_tl(&entry.roman, input_mode);
-    let roman = if matches!(
-        input_mode,
-        phonetics::InputMode::Tl | phonetics::InputMode::Poj
-    ) && phonetics::api::contains_tps(&entry.roman)
-    {
-        canonical_tl.clone()
-    } else {
-        entry.roman.clone()
-    };
+    let roman = custom_candidate_roman(&entry.roman, input_mode);
     let hanji = entry.hanji.clone();
     // v3.5.9 B-4 — `display_text` is the platform's
     // `user_frequency.db` commit key. When `hanji` is absent the
@@ -361,13 +353,9 @@ pub(super) fn custom_entry_to_candidate(
     // native form (POJ display form on a POJ-mode entry). Folding
     // through `canonical_tl_form` keeps the freq key mode-invariant
     // so a custom entry typed in POJ and the same word coming back
-    // from `dict.bin` share one frequency bucket. For Latin entries,
-    // `roman` itself is left raw (the walker / `custom_toneless_key`
-    // need it in the user's native form so POJ-family lattice keys
-    // match against POJ-form custom roman — see
-    // `composing::shadow::custom_toneless_key`); for TPS entries under
-    // `Tl` / `Poj`, `roman` uses `canonical_tl` so downstream display
-    // and pin matching see canonical TL.
+    // from `dict.bin` share one frequency bucket.
+    // `roman` is the display side ([`custom_candidate_roman`]); the walker
+    // keys and the tone pins read `entry.roman`, not this.
     // R2 identity sidechannel: fold the user's native-form roman (POJ
     // display form on a POJ-mode entry) to canonical TL ONCE, then reuse
     // for both the hanji-absent `display_text` fallback and the
@@ -473,7 +461,7 @@ pub(super) fn learned_entry_to_candidate(
 /// - **Key**: two candidates are one when they share `(hanji,
 ///   consumed_span)` and EITHER the raw `roman` OR the word identity
 ///   `canonical_tl` (Core Principle #6) — two passes, roman first. A
-///   custom roman is kept in the user's stored form (POJ spelling, or NFD
+///   custom roman can still differ in form (a POJ spelling in POJ mode, or NFD
 ///   `li` + U+0301 from an import) while `dict.bin` TL is NFC;
 ///   `canonical_tl` folds both onto one canonical NFC TL, so the raw bytes
 ///   never split one word in two (2026-10-07: `li2` listed 李 `lí` twice).
@@ -624,6 +612,32 @@ fn custom_canonical_tl(roman: &str, input_mode: phonetics::InputMode) -> String 
         return phonetics::api::canonical_tl_form(&tl, phonetics::InputMode::Tl);
     }
     phonetics::api::canonical_tl_form(roman, mode)
+}
+
+/// A custom entry's `roman` in the spelling a dictionary row carries, so the
+/// recase, the sentence join and the POJ render treat both alike: TL in TL and
+/// TPS mode, whichever spelling was saved. POJ mode keeps a Latin spelling as
+/// saved (the POJ render reads it), TPS keeps Bopomofo, English keeps all.
+/// A spelling already in TL stays byte for byte: the dictionary's own `hùi`
+/// would come back as `huì` and list beside the row it was copied from.
+fn custom_candidate_roman(roman: &str, input_mode: phonetics::InputMode) -> String {
+    use phonetics::InputMode;
+    let is_bopomofo = phonetics::api::contains_tps(roman);
+    let is_tl_with_marks = || {
+        phonetics::api::tl_literal_custom_reading(roman).is_some()
+            && !roman.bytes().any(|byte| byte.is_ascii_digit())
+    };
+    let converts = match input_mode {
+        InputMode::Tl => !is_tl_with_marks(),
+        InputMode::Poj => is_bopomofo,
+        InputMode::Tps => !is_bopomofo && !is_tl_with_marks(),
+        InputMode::English => false,
+    };
+    if converts {
+        phonetics::api::custom_display_roman(roman, InputMode::Tl, false)
+    } else {
+        roman.to_owned()
+    }
 }
 
 impl CustomEntry {
@@ -832,7 +846,7 @@ mod item12_custom_dedupe_tests {
             COVERAGE_KIND_FULL,
             phonetics::InputMode::Tl,
         );
-        assert_eq!(c.roman, "g\u{00f3}a", "roman must stay raw");
+        assert_eq!(c.roman, "gu\u{00e1}", "roman shows the TL spelling");
         assert_eq!(
             c.display_text, "gu\u{00e1}",
             "display_text must fold to canonical TL even in Tl mode"
