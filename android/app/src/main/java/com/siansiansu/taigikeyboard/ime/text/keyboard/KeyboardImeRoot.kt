@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemGestures
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -174,6 +175,8 @@ private fun KeyboardSurface(
             )
         }
         val isSplit = splitSpec != null
+        // Only the letter page says it: the `1 2 / 3 4` page never splits, and a composition carried there keeps its letters' rule.
+        SideEffect { if (layout.mode == KeyboardMode.CHARACTERS) prefs.isSplitKeyboardShown = isSplit }
         val solverWidth = splitSpec?.effectiveKeyAreaWidth ?: containerWidth
         val compactLandscapeHeight = SplitKeyboardPolicy.useCompactLandscapeHeight(
             isLandscape = isLandscape,

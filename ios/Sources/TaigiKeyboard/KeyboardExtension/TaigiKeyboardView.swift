@@ -299,7 +299,8 @@ struct TaigiKeyboardView: View {
             if isGoodTaigiGridUp {
                 OneHandedDockLayout(mode: effectiveOneHandedMode) {
                     GoodTaigiGrid(parent: self, mode: currentInputMode, isFullWidth: SharedSettings.shared.isFullWidthPunctuation,
-                                  left: effectiveOneHandedMode == .left, suggestions: suggestions, selection: $gridChoice)
+                                  left: effectiveOneHandedMode == .left, selection: $gridChoice)
+                        .candidateViewStyle(candidateStyle)
                         .frame(height: layout.totalHeight)
                 }
             }

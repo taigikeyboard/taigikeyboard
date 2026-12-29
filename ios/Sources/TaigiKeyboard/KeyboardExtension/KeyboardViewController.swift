@@ -64,7 +64,9 @@ class KeyboardViewController: KeyboardInputViewController, ComposingDelegate {
     /// Split state the current layout was built with. The split is baked into the layout;
     /// `refreshSplitKeyboardIfNeeded()` re-renders when it changes
     /// (`KeyboardViewController+SplitKeyboard.swift`).
-    var lastSplitKeyboardState: SplitKeyboardTrigger.State = .whole
+    var lastSplitKeyboardState: SplitKeyboardTrigger.State = .whole {
+        didSet { SharedSettings.shared.isSplitKeyboardShown = lastSplitKeyboardState.geometry != nil }
+    }
 
     /// A split forced from the callout on a screen that does not split by itself. Kept in memory
     /// only, for the screen size it was made on (`SplitKeyboardTrigger.ManualSplit`).

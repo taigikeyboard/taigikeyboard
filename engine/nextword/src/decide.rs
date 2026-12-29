@@ -383,12 +383,14 @@ fn is_word(part: &&str) -> bool {
 }
 
 // Whether the first char ends the context (sentence end or clause mark);
-// triggers the shared reset path.
+// triggers the shared reset path. The half-width ellipsis starts with a full
+// stop but, like `…`, does not end the context.
 pub(crate) fn breaks_context(text: &str) -> bool {
-    text.chars()
-        .next()
-        .map(|c| CONTEXT_BREAK_PUNCTUATION.contains(&c))
-        .unwrap_or(false)
+    !text.starts_with("...")
+        && text
+            .chars()
+            .next()
+            .is_some_and(|c| CONTEXT_BREAK_PUNCTUATION.contains(&c))
 }
 
 fn snapshot_into_decide_result(
@@ -623,6 +625,14 @@ mod tests {
             kinds.as_slice(),
             [Some(next_word_effect::Kind::CancelContextTimeout(_))]
         ));
+    }
+
+    #[test]
+    fn no_ellipsis_breaks_context() {
+        for mark in ["…", "……", "⋯", "..."] {
+            assert!(!breaks_context(mark), "{mark}");
+        }
+        assert!(breaks_context("."));
     }
 
     // INVARIANT_NEXTWORD_CLAUSE_MARK_BREAKS_CONTEXT (behavioral-invariants.md §40)

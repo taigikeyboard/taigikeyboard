@@ -9,6 +9,18 @@ enum GoodTaigiWheel {
         min(cell.height * 1.3, cell.width * 1.18)
     }
 
+    /// Stay in the extension. As headroom runs out, move beside the hand and keep following
+    /// the stroke vertically. Use the initial side so crossing the middle cannot flip the wheel.
+    static func placement(touch: CGPoint, cell: CGSize, top: CGFloat, onLeft: Bool) -> (center: CGPoint, radius: CGFloat) {
+        let normal = center(touch: touch, cell: cell, top: top)
+        let r = radius(cell)
+        let progress = min(1, max(0, (top + 2 * r + gap * cell.height - touch.y) / (2 * r)))
+        let compact = r * (1 - progress * 0.24)
+        let side = touch.x + (onLeft ? -1 : 1) * (compact + cell.width * 0.48)
+        let x = min(5 * cell.width - compact, max(compact, side))
+        return (CGPoint(x: normal.x + progress * (x - normal.x), y: max(top + compact, normal.y - progress * r)), compact)
+    }
+
     /// The center of the wheel for a finger at `touch`, inside the sides of the grid. A keyboard extension
     /// draws nothing above its own view, so over the top rows the wheel stops at `top`; Android's has a
     /// window of its own and goes on.

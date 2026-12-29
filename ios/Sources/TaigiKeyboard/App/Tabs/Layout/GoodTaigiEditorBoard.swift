@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The GoodTaigi grid as the draft makes it, on the board of `LayoutKeyGrid`. Every key takes taps; the
-/// open one and the one marked to swap with it are drawn selected.
+/// open one and the one marked to swap with it use a fill and an outline respectively.
 struct GoodTaigiEditorBoard: View {
     @Environment(DisplayLanguageStore.self) private var lang
     let arrangement: GoodTaigiArrangement
@@ -43,7 +43,7 @@ struct GoodTaigiEditorBoard: View {
     }
 
     private func key(_ key: Int, _ labels: [String], cell: CGSize) -> some View {
-        let isSelected = key == selected || key == partner
+        let isSelected = key == selected
         let gap = min(cell.width, cell.height) * 0.1
         let isRemoved = key == GoodTaigiKeys.emoji && !arrangement.hasEmojiKey
         let isBlank = isRemoved || key == GoodTaigiKeys.script && !(mode != .tps && SharedSettings.shared.candidateDisplayMode.allowsSwapToggle)
@@ -59,7 +59,7 @@ struct GoodTaigiEditorBoard: View {
             borderWidth: 0,
         )
         // A removed key's place, as `LayoutKeyGrid` draws it.
-        .overlay(shape.strokeBorder(Color.secondary, style: StrokeStyle(lineWidth: 1, dash: [3])).opacity(isRemoved && !isSelected ? 1 : 0))
+        .overlay(shape.strokeBorder(Color.secondary, style: StrokeStyle(lineWidth: 1, dash: [3])).opacity((isRemoved || key == partner) && !isSelected ? 1 : 0))
         .animation(nil, value: isSelected)
         .contentShape(Rectangle())
         .onTapGesture { onTap(key) }

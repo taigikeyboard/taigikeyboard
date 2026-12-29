@@ -49,7 +49,7 @@ import com.siansiansu.taigikeyboard.ui.theme.AppStyle
 
 /**
  * The GoodTaigi grid as the draft makes it, on the board of LayoutKeyGrid. Every key takes taps; the open one
- * ([selected], null while none is or one of its slots is selected) and the one marked to swap with it ([partner]) are drawn selected. [labels] holds each engine
+ * ([selected], null while none is or one of its slots is selected) and the one marked to swap with it ([partner]) use a fill and an outline respectively. [labels] holds each engine
  * key's labels; [bank] is the open key's, which names it. Mirrors iOS GoodTaigiEditorBoard.
  */
 @Composable
@@ -71,7 +71,7 @@ internal fun GoodTaigiEditorBoard(
         val corner = gap * 1.5f
         if (labels.size != GOOD_TAIGI_KEYS) return@BoxWithConstraints
         arrangement.keys.forEachIndexed { place, key ->
-            val isSelected = key == selected || key == partner
+            val isSelected = key == selected
             val isRemoved = key == EMOJI_KEY && !arrangement.hasEmojiKey
             val isBlank = isRemoved || key == SCRIPT_KEY && !isScriptToggleAvailable
             val textColor = (if (isSelected) Color.White else layoutKeyTextColor(isDark)).toArgb()
@@ -89,7 +89,7 @@ internal fun GoodTaigiEditorBoard(
                     .clip(RoundedCornerShape(corner))
                     .background(fill)
                     // A removed key's place, as LayoutKeyGrid draws it.
-                    .dashedOutline(AppStyle.secondaryLabel(isDark), corner, isVisible = isRemoved && !isSelected)
+                    .dashedOutline(AppStyle.secondaryLabel(isDark), corner, isVisible = (isRemoved || key == partner) && !isSelected)
                     .editable(name, isSelected) { onTap(key) },
             ) {
                 GoodTaigiKeyLegend(

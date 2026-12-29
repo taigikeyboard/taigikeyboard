@@ -13,6 +13,18 @@ enum GoodTaigiCard {
 
 /// The grid's engine keys: row-major, 0–19.
 enum GoodTaigiKeys {
+    /// A literal echo can precede the first full Hanji candidate. Never substitute a shorter prefix.
+    static func punctuationChoice(_ words: [AutocompleteSuggestion], selected: Int, hanji: Bool) -> Int {
+        if selected > 0, words.indices.contains(selected) {
+            return selected
+        }
+        guard hanji, let first = words.first, first.additionalInfo["hanji"] == nil, first.additionalInfo["cellScript"] == nil,
+              let span = first.additionalInfo["consumedBytes"] else { return 0 }
+        return words.firstIndex {
+            $0.additionalInfo["hanji"] != nil && $0.additionalInfo["consumedBytes"] == span && $0.additionalInfo["cellScript"] != "roman"
+        } ?? 0
+    }
+
     static let script = 9
     static let tone = 16
     static let shortcut = 17
@@ -102,7 +114,7 @@ enum GoodTaigiKeyLabels {
         let fit = min(1, inner.height / (hasHints ? tap + (isCaptioned ? 1 : 2) * hint + captionGap : tap))
         let pairTop = (size.height - (tap + hint) * fit - captionGap) / 2
         return rows.enumerated().flatMap { index, slots -> [Placement] in
-            let sizes = slots.map { ($0 == 0 ? tap : hint) * fit }
+            let sizes = slots.map { ($0 != 0 ? hint : labels[$0] == "斷" ? tap * 0.78 : tap) * fit }
             let widths = zip(slots, sizes).map { labels[$0].isEmpty ? 0 : width($0, $1) }
             // The middle label stays centred, so both sides reserve the wider one.
             let side = max(widths[0], widths[2])

@@ -4,6 +4,19 @@ import XCTest
 
 /// The grid's labels never touch each other or leave the key, whatever the script, options or key size.
 final class GoodTaigiKeyLabelsTests: XCTestCase {
+    func testPunctuationSkipsOnlyAnEqualSpanLiteralInHanjiMode() {
+        let echo = AutocompleteSuggestion(text: "likamtsai", title: "likamtsai", subtitle: nil, additionalInfo: ["consumedBytes": "9"])
+        let phrase = AutocompleteSuggestion(text: "lí kám tsai", title: "lí kám tsai", subtitle: "你敢知", additionalInfo: ["consumedBytes": "9", "hanji": "你敢知"])
+        let part = AutocompleteSuggestion(text: "li̍k", title: "li̍k", subtitle: "綠", additionalInfo: ["consumedBytes": "3", "hanji": "綠"])
+        let roman = AutocompleteSuggestion(text: "lí kám tsai", title: "lí kám tsai", subtitle: nil, additionalInfo: ["consumedBytes": "9", "cellScript": "roman"])
+        XCTAssertEqual(GoodTaigiKeys.punctuationChoice([roman, phrase], selected: 0, hanji: true), 0)
+        let words = [echo, phrase, part]
+        XCTAssertEqual(GoodTaigiKeys.punctuationChoice(words, selected: 0, hanji: true), 1)
+        XCTAssertEqual(GoodTaigiKeys.punctuationChoice(words, selected: 0, hanji: false), 0)
+        XCTAssertEqual(GoodTaigiKeys.punctuationChoice(words, selected: 2, hanji: true), 2)
+        XCTAssertEqual(GoodTaigiKeys.punctuationChoice([echo, part], selected: 0, hanji: true), 0)
+    }
+
     /// iPhone portrait, narrow one-handed, landscape and iPad keys.
     private static let sizes = [CGSize(width: 68, height: 48), CGSize(width: 50, height: 48), CGSize(width: 120, height: 31), CGSize(width: 150, height: 70)]
 

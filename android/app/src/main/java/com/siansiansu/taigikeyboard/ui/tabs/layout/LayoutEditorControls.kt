@@ -174,11 +174,12 @@ internal fun LayoutSpareGrid(
     isDimmed: (String) -> Boolean,
     marked: String?,
     minChipWidth: Dp = TRAY_CHIP_MIN_WIDTH,
+    labels: Map<String, String> = emptyMap(),
     leading: (@Composable (Modifier) -> Unit)? = null,
 ) {
     val cells: List<@Composable (Modifier) -> Unit> =
         listOfNotNull(leading) +
-            spares.map { spare -> { modifier -> LayoutSpareChip(spare, onTap, isDimmed(spare), spare == marked, modifier) } }
+            spares.map { spare -> { modifier -> LayoutSpareChip(spare, onTap, isDimmed(spare), spare == marked, modifier, labels[spare] ?: spare) } }
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val columns = ((maxWidth + TRAY_SPACING) / (minChipWidth + TRAY_SPACING)).toInt().coerceAtLeast(1)
         Column(verticalArrangement = Arrangement.spacedBy(TRAY_SPACING)) {
@@ -199,15 +200,16 @@ internal fun LayoutSpareChip(
     isDimmed: Boolean,
     isMarked: Boolean,
     modifier: Modifier,
+    label: String = spare,
 ) {
     LayoutTrayChip(
         onClick = { onTap(spare) },
-        description = spare,
+        description = label,
         enabled = !isDimmed,
         isSelected = isMarked,
         modifier = modifier,
     ) {
-        Text(spare, style = MaterialTheme.typography.bodyLarge, maxLines = 1)
+        Text(label, style = MaterialTheme.typography.bodyLarge, maxLines = 1)
     }
 }
 

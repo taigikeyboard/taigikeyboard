@@ -12,6 +12,7 @@ final class ActionHandlerGestureAutoSpaceTests: XCTestCase {
     private var controller: KeyboardViewController!
     private var handler: ActionHandler!
     private var proxy: StatefulTextDocumentProxy!
+    private var lastPair: ActionHandler.GridPair?
 
     private var savedInputMode: InputMode!
     private var savedAutoSpace: Bool!
@@ -92,6 +93,134 @@ final class ActionHandlerGestureAutoSpaceTests: XCTestCase {
         handler.handle(.press, on: action)
         handler.handle(.release, on: action)
         handler.handle(.end, on: action)
+    }
+
+    func testGridPairedMarksRestoreSurroundingText() throws {
+        for marks in ["（）", "「」", "〈〉", "《》", "()", "’’", "””", "\"\""] {
+            proxy.reset()
+            proxy.insertText("台文")
+            proxy.adjustTextPosition(byCharacterOffset: -1)
+            let pair = try XCTUnwrap(handler.insertGridMark(marks))
+            XCTAssertEqual(proxy.documentContextBeforeInput, "台" + String(marks.prefix(1)))
+            XCTAssertEqual(proxy.documentContextAfterInput, String(marks.suffix(1)) + "文")
+            XCTAssertTrue(handler.deleteGridPair(pair))
+            XCTAssertEqual(proxy.fullDocument, "台文")
+            XCTAssertEqual(proxy.documentContextBeforeInput, "台")
+        }
+    }
+
+    func testGridClosingMarkSuppressesAutomaticSpaceAndProtectsNonemptyPair() throws {
+        let pair = try XCTUnwrap(handler.insertGridMark("()"))
+        typeWordAndReturn("gua")
+        handler.hostText.flushDeferredWrite()
+        XCTAssertEqual(proxy.fullDocument, "(gua)")
+        XCTAssertFalse(handler.deleteGridPair(pair))
+        XCTAssertEqual(proxy.fullDocument, "(gua)")
+    }
+
+    func testGridHalfWidthEllipsisAttachesToTheWord() {
+        typeWordAndReturn("gua")
+        XCTAssertEqual(proxy.fullDocument, "gua ")
+        XCTAssertNil(handler.insertGridMark("..."))
+        XCTAssertEqual(proxy.fullDocument, "gua... ")
+    }
+
+    func testGridDeleteAfterCaretMoveLeavesTextAlone() throws {
+        let pair = try XCTUnwrap(handler.insertGridMark("「」"))
+        proxy.adjustTextPosition(byCharacterOffset: 1)
+        XCTAssertFalse(handler.deleteGridPair(pair))
+        XCTAssertEqual(proxy.fullDocument, "「」")
+    }
+
+    /// The mark must follow the candidate it commits, in one host write: iOS reports the writes of one
+    /// main-thread turn merged, inserted text first (`HostTextWriter`).
+    @discardableResult
+    private func commitGuaThenMark(_ mark: String, hanjiFirst: Bool, before: String = "", after: String = "") -> String {
+        SharedSettings.shared.storedIsHanjiFirst = hanjiFirst
+        proxy.reset()
+        proxy.insertText(before + after)
+        for _ in after {
+            proxy.adjustTextPosition(byCharacterOffset: -1)
+        }
+        for ch in "gua" {
+            tap(.character(String(ch)))
+        }
+        let pick = AutocompleteSuggestion(text: "我", subtitle: "guá", additionalInfo: [
+            "isContinuous": "true", "displayText": "guá", "roman": "guá", "canonicalTl": "guá",
+            "hanji": "我", "consumedBytes": "3", "syllableCount": "1",
+        ])
+        proxy.mergesTurn = true
+        lastPair = handler.insertGridMark(mark, committing: pick)
+        proxy.endTurn()
+        handler.hostText.flushDeferredWrite()
+        return proxy.fullDocument
+    }
+
+    func testGridMarkFollowsTheCandidateItCommits() {
+        for mark in ["，", "。", "！", "？", "、", "：", "⋯", "～", "／", "@", "（）", "「」", "〈〉", "《》"] {
+            XCTAssertEqual(commitGuaThenMark(mark, hanjiFirst: true), "我" + mark)
+        }
+    }
+
+    func testGridPairCommittedWithACandidateHoldsTheCaret() throws {
+        for marks in ["（）", "「」", "〈〉", "《》"] {
+            commitGuaThenMark(marks, hanjiFirst: true, before: "台", after: "文")
+            XCTAssertEqual(proxy.documentContextBeforeInput, "台我" + String(marks.prefix(1)))
+            XCTAssertEqual(proxy.documentContextAfterInput, String(marks.suffix(1)) + "文")
+            XCTAssertTrue(try handler.deleteGridPair(XCTUnwrap(lastPair)))
+            XCTAssertEqual(proxy.fullDocument, "台我文")
+        }
+    }
+
+    func testGridMarkCommittedWithACandidateKeepsTheTextAroundIt() {
+        XCTAssertEqual(commitGuaThenMark("，", hanjiFirst: true, before: "台", after: "文"), "台我，文")
+    }
+
+    func testGridPairCommitsTheRawTextWithoutACandidate() throws {
+        for ch in "gua" {
+            tap(.character(String(ch)))
+        }
+        proxy.mergesTurn = true
+        let pair = try XCTUnwrap(handler.insertGridMark("「」"))
+        proxy.endTurn()
+        handler.hostText.flushDeferredWrite()
+        XCTAssertEqual(proxy.documentContextBeforeInput, "gua「")
+        XCTAssertEqual(proxy.documentContextAfterInput, "」")
+        XCTAssertTrue(handler.deleteGridPair(pair))
+        XCTAssertEqual(proxy.fullDocument, "gua")
+    }
+
+    func testGridPairAfterALeadingHyphenSwallowHoldsTheCaret() throws {
+        typeWordAndReturn("hoo")
+        for ch in "--ah" {
+            tap(.character(String(ch)))
+        }
+        let pair = try XCTUnwrap(handler.insertGridMark("（）"))
+        handler.hostText.flushDeferredWrite()
+        XCTAssertEqual(proxy.documentContextBeforeInput, "hoo--ah（")
+        XCTAssertEqual(proxy.documentContextAfterInput, "）")
+        XCTAssertTrue(handler.deleteGridPair(pair))
+        XCTAssertEqual(proxy.fullDocument, "hoo--ah")
+    }
+
+    func testTypingRightAfterAGridPairGoesBetweenTheMarks() {
+        commitGuaThenMark("「」", hanjiFirst: true)
+        typeWordAndReturn("gua")
+        handler.hostText.flushDeferredWrite()
+        XCTAssertEqual(proxy.fullDocument, "我「gua」")
+    }
+
+    func testGridMarkTakesTheAutoSpaceOfTheCandidateItCommits() {
+        XCTAssertEqual(commitGuaThenMark("，", hanjiFirst: false), "guá，")
+        XCTAssertEqual(commitGuaThenMark("?", hanjiFirst: false), "guá? ")
+        XCTAssertEqual(commitGuaThenMark("...", hanjiFirst: false), "guá... ")
+        XCTAssertEqual(commitGuaThenMark("（）", hanjiFirst: false), "guá （）")
+    }
+
+    func testGridMarkAfterCommittedMarkSwapsItsSpace() {
+        XCTAssertEqual(commitGuaThenMark("?", hanjiFirst: false), "guá? ")
+        tap(.character("!"))
+        XCTAssertEqual(proxy.fullDocument, "guá?! ")
     }
 
     private func typeWordAndReturn(_ letters: String) {
@@ -247,6 +376,32 @@ private final class StatefulTextDocumentProxy: NSObject, UITextDocumentProxy {
     private var markedCaretUTF16 = 0
     private var afterMarked = ""
 
+    /// Holds the writes of a turn, then applies them as iOS 27 does: all inserted text, the caret moves,
+    /// the last `setMarkedText`, the unmark.
+    var mergesTurn = false
+    private var turnInserts = ""
+    private var turnMarked: (text: String, range: NSRange)?
+    private var turnUnmarks = false
+    private var turnCaretMoves: [Int] = []
+
+    func endTurn() {
+        mergesTurn = false
+        if !turnInserts.isEmpty {
+            insertText(turnInserts)
+        }
+        turnCaretMoves.forEach(adjustTextPosition)
+        if let turnMarked {
+            setMarkedText(turnMarked.text, selectedRange: turnMarked.range)
+        }
+        if turnUnmarks {
+            unmarkText()
+        }
+        turnInserts = ""
+        turnMarked = nil
+        turnUnmarks = false
+        turnCaretMoves = []
+    }
+
     var fullDocument: String {
         beforeMarked + markedText + afterMarked
     }
@@ -282,30 +437,50 @@ private final class StatefulTextDocumentProxy: NSObject, UITextDocumentProxy {
         nil
     }
 
-    var documentIdentifier: UUID {
-        UUID()
-    }
+    let documentIdentifier = UUID()
 
     var hasText: Bool {
         !fullDocument.isEmpty
     }
 
-    func adjustTextPosition(byCharacterOffset _: Int) {}
+    func adjustTextPosition(byCharacterOffset offset: Int) {
+        if mergesTurn {
+            turnCaretMoves.append(offset)
+            return
+        }
+        guard markedText.isEmpty else { return }
+        if offset == -1, let ch = beforeMarked.popLast() {
+            afterMarked.insert(ch, at: afterMarked.startIndex)
+        } else if offset == 1, !afterMarked.isEmpty {
+            beforeMarked.append(afterMarked.removeFirst())
+        }
+    }
 
     func setMarkedText(_ markedText: String, selectedRange: NSRange) {
+        if mergesTurn {
+            turnMarked = (markedText, selectedRange)
+            return
+        }
         self.markedText = markedText
         markedCaretUTF16 = min(max(selectedRange.location, 0), markedText.utf16.count)
     }
 
     func unmarkText() {
-        let parts = splitMarked()
-        beforeMarked += parts.prefix
-        afterMarked = parts.suffix + afterMarked
+        if mergesTurn {
+            turnUnmarks = true
+            return
+        }
+        // The caret goes to the end, as WebKit leaves it; UIKit keeps the one inside the marked text.
+        beforeMarked += markedText
         markedText = ""
         markedCaretUTF16 = 0
     }
 
     func insertText(_ text: String) {
+        if mergesTurn {
+            turnInserts += text
+            return
+        }
         if !markedText.isEmpty {
             beforeMarked += text
             markedText = ""

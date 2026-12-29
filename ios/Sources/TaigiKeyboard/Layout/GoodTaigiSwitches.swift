@@ -37,7 +37,7 @@ struct GoodTaigiSwitches: DynamicProperty {
             Row(id: "gridTriples", label: "iau · uai / oai  \(lang.string(.layoutGridTriples))", isOn: $triples),
             Row(id: "gridTriangle", label: lang.string(.layoutGridTriangle), isOn: $triangle),
             Row(id: "gridNg", label: lang.string(.layoutGridNg), isOn: $directNg),
-            Row(id: "gridConvert", label: "en → ian", isOn: $convert),
+            Row(id: "gridConvert", label: "en → ian  ·  TL e↗↓ enn", isOn: $convert),
             Row(id: "gridDialect", label: lang.string(.layoutGridDialect), isOn: $dialect),
             Row(id: "gridToneRing", label: lang.string(.layoutGridToneRing), isOn: $toneRing),
             // Shown in every mode, like the POJ section's rows.

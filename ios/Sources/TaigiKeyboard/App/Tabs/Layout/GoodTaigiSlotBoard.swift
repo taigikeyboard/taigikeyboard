@@ -33,7 +33,7 @@ struct GoodTaigiSlotBoard: View {
         let value = values.indices.contains(index) ? values[index] : ""
         let label = bank?.label(of: value) ?? value
         let isEditable = bank?.isEditable(index) ?? false
-        let isSelected = index == selected || index == partner
+        let isSelected = index == selected
         let isEmpty = value.isEmpty && (isEditable || values.isEmpty)
         let shape = RoundedRectangle(cornerRadius: 6)
         return Text(verbatim: isEmpty ? (isEditable ? "＋" : "") : isEditable || bank == nil ? label : Self.arrows[0])
@@ -44,7 +44,7 @@ struct GoodTaigiSlotBoard: View {
             .padding(.horizontal, 2)
             .frame(maxWidth: .infinity, minHeight: 44, maxHeight: 44)
             .background(isSelected ? Color.accentColor : Color.clear, in: shape)
-            .overlay(shape.strokeBorder(Color.secondary, style: StrokeStyle(lineWidth: 1, dash: [3])).opacity(isEmpty && !isSelected ? 1 : 0))
+            .overlay(shape.strokeBorder(Color.secondary, style: StrokeStyle(lineWidth: 1, dash: [3])).opacity((isEmpty || index == partner) && !isSelected ? 1 : 0))
             .opacity(isEditable ? 1 : 0.5)
             .animation(nil, value: isSelected)
             .contentShape(shape)

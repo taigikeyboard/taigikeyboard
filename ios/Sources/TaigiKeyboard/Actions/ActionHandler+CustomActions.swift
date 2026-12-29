@@ -1,5 +1,6 @@
 // ActionHandler extension: custom button actions (translate toggle, open main app).
 
+import AudioToolbox
 import Foundation
 import KeyboardKit
 
@@ -9,6 +10,69 @@ extension KeyboardAction {
 }
 
 extension ActionHandler {
+    // The grid handles touch-down itself. Play once per contact, never once per emitted letter.
+    func goodTaigiFeedback() {
+        if feedbackContext.settings.isAudioFeedbackEnabled {
+            AudioServicesPlaySystemSound(1104)
+        }
+        if feedbackContext.settings.isHapticFeedbackEnabled {
+            triggerHapticFeedback(.lightImpact)
+        }
+    }
+
+    /// An empty pair of marks the grid just typed, which one Backspace takes back.
+    struct GridPair {
+        let document: UUID
+        let generation: UInt64
+        let marks: String
+    }
+
+    /// Types a mark of the grid. `suggestion` is the candidate it commits first: both are one input
+    /// event, so the host gets one write — two in one turn arrive mark first (`HostTextWriter`).
+    @discardableResult
+    func insertGridMark(_ mark: String, committing suggestion: AutocompleteSuggestion? = nil) -> GridPair? {
+        guard ["（）", "「」", "〈〉", "《》", "()", "’’", "””", "\"\""].contains(mark) else {
+            guard let suggestion else {
+                handle(.character(mark))
+                return nil
+            }
+            performInputEvent {
+                handleSuggestionSelection(suggestion)
+                _ = handleCharacterInput(mark)
+            }
+            keyboardController?.performAutocomplete()
+            return nil
+        }
+        performInputEvent {
+            if let suggestion {
+                handleSuggestionSelection(suggestion)
+            }
+            commitCompositionWithLeadingHyphenSwallow()
+            hostText.insertPair(mark)
+            recordExternalCommitAfterComposition(mark)
+            nextWordController.clearDisplay()
+        }
+        let document = controllerContext.textDocumentProxy.documentIdentifier
+        return GridPair(document: document, generation: composingManager.currentGeneration, marks: mark)
+    }
+
+    /// Deletes `pair` while the caret is still between its marks.
+    func deleteGridPair(_ pair: GridPair) -> Bool {
+        hostText.flushDeferredWrite()
+        let proxy = controllerContext.textDocumentProxy
+        guard !composingManager.isComposing, composingManager.currentGeneration == pair.generation, proxy.documentIdentifier == pair.document,
+              proxy.selectedText?.isEmpty != false, proxy.documentContextBeforeInput?.last == pair.marks.first,
+              proxy.documentContextAfterInput?.first == pair.marks.last else { return false }
+        clearSpaceMarks()
+        nextWordController.resetAndClearUI()
+        proxy.adjustTextPosition(byCharacterOffset: 1)
+        // Never erase an unrelated character if the host refused the caret movement.
+        guard proxy.documentContextBeforeInput?.hasSuffix(pair.marks) == true else { return false }
+        hostText.deleteBackward()
+        hostText.deleteBackward()
+        return true
+    }
+
     func handleCustomAction(_ name: String) {
         switch name {
         case "translate":

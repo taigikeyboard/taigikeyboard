@@ -59,7 +59,17 @@ internal object GoodTaigiKeyLabels {
         val fit = minOf(1f, innerHeight / if (hasHints) tap + (if (isCaptioned) 1 else 2) * hint + CAPTION_GAP else tap)
         val pairTop = (size.height - (tap + hint) * fit - CAPTION_GAP) / 2
         return rows.flatMapIndexed { row, slots ->
-            val sizes = slots.map { (if (it == 0) tap else hint) * fit }
+            val sizes = slots.map {
+                (
+                    if (it != 0) {
+                        hint
+                    } else if (labels[it] == "斷") {
+                        tap * .78f
+                    } else {
+                        tap
+                    }
+                ) * fit
+            }
             val widths = slots.mapIndexed { column, slot -> if (labels[slot].isEmpty()) 0f else width(slot, sizes[column]) }
             // The middle label stays centred, so both sides reserve the wider one.
             val side = maxOf(widths[0], widths[2])

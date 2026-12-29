@@ -42,14 +42,14 @@ struct LayoutCalloutStrip: View {
     /// An entry, or an empty dashed slot past the list's end; drawn selected in the board's colour.
     private func slot(_ index: Int) -> some View {
         let entry = entries.flatMap { $0.indices.contains(index) ? $0[index] : nil }
-        let isSelected = index == selectedSlot || index == partnerSlot
+        let isSelected = index == selectedSlot
         let shape = RoundedRectangle(cornerRadius: 8)
         return Text(verbatim: entry ?? (entries == nil ? "" : "＋"))
             .font(.system(size: entry == nil ? 18 : 22))
             .foregroundStyle(isSelected ? Color.white : entry == nil ? Color.secondary : Color.primary)
             .frame(maxWidth: .infinity, minHeight: Self.cellHeight, maxHeight: Self.cellHeight)
             .background(isSelected ? Color.accentColor : Color.clear, in: shape)
-            .overlay(shape.strokeBorder(Color.secondary, style: StrokeStyle(lineWidth: 1, dash: [3])).opacity(entry == nil && !isSelected ? 1 : 0))
+            .overlay(shape.strokeBorder(Color.secondary, style: StrokeStyle(lineWidth: 1, dash: [3])).opacity((entry == nil || index == partnerSlot) && !isSelected ? 1 : 0))
             .opacity(entries == nil ? 0.5 : 1)
             .animation(nil, value: isSelected)
             .contentShape(shape)

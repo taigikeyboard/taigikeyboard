@@ -60,7 +60,8 @@ internal fun GoodTaigiSlotBoard(
                         index = index,
                         value = values.getOrElse(index) { "" },
                         isKeyOpen = values.isNotEmpty(),
-                        isSelected = index == selected || index == partner,
+                        isSelected = index == selected,
+                        isPartner = index == partner,
                         onTap = onTap,
                         modifier = Modifier.weight(1f),
                     )
@@ -77,6 +78,7 @@ private fun Slot(
     value: String,
     isKeyOpen: Boolean,
     isSelected: Boolean,
+    isPartner: Boolean,
     onTap: (Int) -> Unit,
     modifier: Modifier,
 ) {
@@ -94,7 +96,7 @@ private fun Slot(
             .clip(shape)
             .alpha(if (isEditable) 1f else 0.5f)
             .background(if (isSelected) MaterialTheme.colorScheme.primary else Color.Transparent)
-            .dashedOutline(AppStyle.secondaryLabel(isDark), SLOT_CORNER, isVisible = isEmpty && !isSelected)
+            .dashedOutline(AppStyle.secondaryLabel(isDark), SLOT_CORNER, isVisible = (isEmpty || isPartner) && !isSelected)
             .clickable(enabled = isEditable) { onTap(index) }
             .clearAndSetSemantics {
                 if (isEditable) {

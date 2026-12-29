@@ -70,7 +70,7 @@ struct LayoutKeyGrid: View {
 
     @ViewBuilder
     private func key(_ keyDef: KeyDef, place: CustomLayout.Place?, fontSize: CGFloat, gap: CGFloat) -> some View {
-        let isSelected = place != nil && (place == interaction?.selected || place == interaction?.swapPartner)
+        let isSelected = place != nil && place == interaction?.selected
         // A removed key's place: a dashed outline the editor can fill again.
         let isRemoved = place.map { interaction?.removed.contains($0) ?? false } ?? false
         let shape = RoundedRectangle(cornerRadius: gap * 1.5)
@@ -82,7 +82,7 @@ struct LayoutKeyGrid: View {
             .foregroundStyle(isSelected ? Color.white : Color.primary)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(fill, in: shape)
-            .overlay(shape.strokeBorder(Color.secondary, style: StrokeStyle(lineWidth: 1, dash: [3])).opacity(isRemoved && !isSelected ? 1 : 0))
+            .overlay(shape.strokeBorder(Color.secondary, style: StrokeStyle(lineWidth: 1, dash: [3])).opacity((isRemoved || (place != nil && place == interaction?.swapPartner)) && !isSelected ? 1 : 0))
             // Selection lights and clears at once, even as part of an animated edit.
             .animation(nil, value: isSelected)
             .padding(gap / 2)

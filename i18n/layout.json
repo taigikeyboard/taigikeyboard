@@ -34,7 +34,7 @@
     "gridToneRing": {
       "comment": "GoodTaigi keyboard preferences in the app.",
       "scope": { "platforms": ["android", "ios"], "surfaces": ["host", "extension"] },
-      "values": {"hanji": "聲調緊箍仔", "tailo": "Siann-tiāu kín khoo-á", "poj": "Siaⁿ-tiāu kín kho͘-á", "en": "Tone wheel", "ja": "声調リング"}
+      "values": {"hanji": "緊箍仔改做聲調箍仔", "tailo": "Kín khoo-á kái tsò siann-tiāu khoo-á", "poj": "Kín kho͘-á kái chò siaⁿ-tiāu kho͘-á", "en": "Tone wheel", "ja": "声調リング"}
     },
     "gridDot": {
       "comment": "GoodTaigi keyboard preferences in the app.",
@@ -64,7 +64,7 @@
     "gridMarks": {
       "comment": "GoodTaigi keyboard preferences in the app.",
       "scope": { "platforms": ["android", "ios"], "surfaces": ["host", "extension"] },
-      "values": {"hanji": "標符仔", "tailo": "Piau-hû-á", "poj": "Piau-hû-á", "en": "Punctuation", "ja": "句読点"}
+      "values": {"hanji": "標符齒", "tailo": "Piau-hû-khí", "poj": "Piau-hû-khí", "en": "Punctuation", "ja": "句読点"}
     },
     "gridTriangle": {
       "comment": "GoodTaigi keyboard preferences in the app.",

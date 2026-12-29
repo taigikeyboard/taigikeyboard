@@ -131,10 +131,10 @@ class HostCursorProbeTest {
     fun charAfterSuppressesTrailingSpace_matchesEngineWhitespaceAndLineBreakRules() {
         val attaching = setOf(",", "，", "。", "？")
         val stubPunct: (String) -> Boolean = { it in attaching }
-        for (after in listOf(" ", "\u00A0", "\t", "\u3000", ",", "，", "。", "？")) {
+        for (after in listOf(" ", "\u00A0", "\t", "\u3000", ",", "，", "。", "？", "〉", "》", "’", "”", "\"")) {
             assertTrue("expected suppress for '$after'", charAfterSuppressesTrailingSpace(after, stubPunct))
         }
-        for (after in listOf("", "(", "a", "\n", "\r", "\u000B", "\u000C", "\u0085", "\u2028", "\u2029")) {
+        for (after in listOf("", "(", "《", "“", "a", "\n", "\r", "\u000B", "\u000C", "\u0085", "\u2028", "\u2029")) {
             assertFalse("expected no suppress for '$after'", charAfterSuppressesTrailingSpace(after, stubPunct))
         }
     }

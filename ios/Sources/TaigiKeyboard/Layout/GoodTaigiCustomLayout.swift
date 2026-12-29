@@ -52,7 +52,7 @@ enum GoodTaigiSlotBank: String, CaseIterable, Codable {
     static let shortcutPrefix = "#"
 
     /// What the editor's tray offers.
-    static let punctuation = "-!?,.、：；…—「」『』（）《》〈〉～".map(String.init)
+    static let punctuation = "-!?,.、：；…—「」『』（）《》〈〉～⋯/@&<>".map(String.init) + ["（）", "「」", "〈〉", "《》"]
     static let toneCodes = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "--", "␣"]
     static let commands = ["斷候選", "↻"]
 

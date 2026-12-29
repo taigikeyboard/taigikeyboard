@@ -69,14 +69,14 @@ final class ActionHandlerCommitRulesTests: XCTestCase {
         )
     }
 
-    func testCharAfterSuppressesTrailingSpace_whitespaceNbspAndAttachingPunctOnly() {
-        for after in [" ", "\u{00A0}", "\t", "\u{3000}", ",", "，", "。", "？"] {
+    func testCharAfterSuppressesTrailingSpace_whitespaceNbspAttachingPunctAndClosers() {
+        for after in [" ", "\u{00A0}", "\t", "\u{3000}", ",", "，", "。", "？", "〉", "》", "’", "”", "\""] {
             XCTAssertTrue(
                 ActionHandler.charAfterSuppressesTrailingSpace(after),
                 "expected suppress for \(after.debugDescription)",
             )
         }
-        for after in ["", "(", "a", "\n", "\r", "\u{000B}", "\u{000C}", "\u{0085}", "\u{2028}", "\u{2029}"] {
+        for after in ["", "(", "《", "“", "a", "\n", "\r", "\u{000B}", "\u{000C}", "\u{0085}", "\u{2028}", "\u{2029}"] {
             XCTAssertFalse(
                 ActionHandler.charAfterSuppressesTrailingSpace(after),
                 "expected no suppress for \(after.debugDescription)",

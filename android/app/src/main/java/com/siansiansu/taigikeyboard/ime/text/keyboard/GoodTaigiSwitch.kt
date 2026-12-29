@@ -48,7 +48,7 @@ internal fun goodTaigiSwitches(prefs: PrefHelper): List<GoodTaigiSwitch> {
         flag(5, "iau · uai / oai  ${L10n.layoutGridTriples}"),
         flag(6, L10n.layoutGridTriangle),
         flag(7, L10n.layoutGridNg),
-        flag(3, "en → ian"),
+        flag(3, "en → ian  ·  TL e↗↓ enn"),
         flag(2, L10n.layoutGridDialect),
         extra(2, L10n.layoutGridToneRing),
         // Shown in every mode, like the POJ section's rows.

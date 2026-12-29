@@ -395,47 +395,40 @@
       "paragraphs": [
         {
           "text": {
-            "hanji": "揤中央，掰對細字。緊揤 a 兩改，第二改揤咧，ah 就留咧。歇一下仔才倒掰就是 ah-á。",
-            "tailo": "Jih tiong-ng, pue tuì sè-jī. Kín jih a nn̄g kái, tē-jī kái jih leh, ah tō lâu leh. Hioh tsi̍t-ē-á tsiah tò pue tō sī ah-á.",
-            "poj": "Jih tiong-ng, poe tùi sè-jī. Kín jih a nn̄g kái, tē-jī kái jih leh, ah tō lâu leh. Hioh chi̍t-ē-á chiah tò poe tō sī ah-á.",
-            "en": "Tap the center or flick toward a hint. Tap a twice and hold the second touch to keep ah. Pause briefly, then flick left for ah-á.",
-            "ja": "中央をタップするか、小さい文字へフリックします。a を二度押して二度目を押さえたままにすると ah が残ります。少し待って左へ動かすと ah-á になります。"
+            "hanji": "滑台語（GoodTaigi）予你會當用一肢指頭仔拍台文。參考日語的 Flick，共聲母、韻母、韻尾佮聲調排佇九格內。",
+            "tailo": "Kut Tâi-gí (GoodTaigi) hōo lí ē-tàng īng tsi̍t ki tsíng-thâu-á phah Tâi-bûn. Tsham-khó Ji̍t-gí ê Flick, kā siann-bú, ūn-bú, ūn-bué kah siann-tiāu pâi tī káu ke̍h lāi.",
+            "poj": "Kut Tâi-gí (GoodTaigi) hō͘ lí ē-tàng ēng chi̍t ki chéng-thâu-á phah Tâi-bûn. Chham-khó Ji̍t-gí ê Flick, kā siaⁿ-bú, ūn-bú, ūn-bóe kah siaⁿ-tiāu pâi tī káu keh lāi.",
+            "en": "GoodTaigi adapts the Japanese nine-key flick keyboard to Taiwanese initials, vowels, endings and tones. Type with one finger.",
+            "ja": "滑台語（GoodTaigi）は日本語のフリック入力をもとに、台湾語の声母・韻母・韻尾・声調を指一本で入力できるようにした配列です。"
           }
         },
         {
           "text": {
-            "hanji": "TL   p↑ ph · t→ n · i↑↓ iann\nPOJ   p↑ ph · t→ n · i←↓ iaⁿ\nㄅ↑ ㄆ · ㄉ→ ㄋ · ㄚ↓ ㄞ\na · a↑ at   a · a↗ ak   a · a↖ ap\na · a→ an   a · a↘ ang   a · a↙ am",
-            "tailo": "TL   p↑ ph · t→ n · i↑↓ iann\nPOJ   p↑ ph · t→ n · i←↓ iaⁿ\nㄅ↑ ㄆ · ㄉ→ ㄋ · ㄚ↓ ㄞ\na · a↑ at   a · a↗ ak   a · a↖ ap\na · a→ an   a · a↘ ang   a · a↙ am",
-            "poj": "TL   p↑ ph · t→ n · i↑↓ iann\nPOJ   p↑ ph · t→ n · i←↓ iaⁿ\nㄅ↑ ㄆ · ㄉ→ ㄋ · ㄚ↓ ㄞ\na · a↑ at   a · a↗ ak   a · a↖ ap\na · a→ an   a · a↘ ang   a · a↙ am",
-            "en": "TL   p↑ ph · t→ n · i↑↓ iann\nPOJ   p↑ ph · t→ n · i←↓ iaⁿ\nㄅ↑ ㄆ · ㄉ→ ㄋ · ㄚ↓ ㄞ\na · a↑ at   a · a↗ ak   a · a↖ ap\na · a→ an   a · a↘ ang   a · a↙ am",
-            "ja": "TL   p↑ ph · t→ n · i↑↓ iann\nPOJ   p↑ ph · t→ n · i←↓ iaⁿ\nㄅ↑ ㄆ · ㄉ→ ㄋ · ㄚ↓ ㄞ\na · a↑ at   a · a↗ ak   a · a↖ ap\na · a→ an   a · a↘ ang   a · a↙ am"
+            "hanji": "佇「佈局」揀滑台語。台羅、白話字佮方音符號攏會使用。揤中央，抑是掰對細字才放手。揤咧、揤兩改、連紲掰，攏會拍出無仝的音！",
+            "tailo": "Tī Pòo-kio̍k kíng Kut Tâi-gí. Tâi-lô, Pe̍h-uē-jī kah Hong-im hû-hō lóng ē-sái īng. Jih tiong-ng, á-sī pue tuì sè-jī tsiah pàng-tshiú. Jih leh, jih nn̄g kái, liân-suà pue, lóng ē phah tshut bô-kâng ê im!",
+            "poj": "Tī Pò͘-kio̍k kéng Kut Tâi-gí. Tâi-lô, Pe̍h-ōe-jī kah Hong-im hû-hō lóng ē-sái ēng. Jih tiong-ng, á-sī poe tùi sè-jī chiah pàng-chhiú. Jih leh, jih nn̄g kái, liân-sòa poe, lóng ē phah chhut bô-kâng ê im!",
+            "en": "Choose GoodTaigi in Layouts for TL, POJ or phonetic symbols. Tap for the center letter, or slide toward a hint and lift. Holding, double-tapping and chaining flicks type other sounds!",
+            "ja": "配列で滑台語を選びます。台羅・白話字・方音符号に対応しています。中央はタップ、小さな文字はその方向へ滑らせて離します。長押し、二度押し、連続フリックで別の音も打てます！"
           }
         },
         {
           "text": {
-            "hanji": "TL   i↑↘← iau · u↖↓→ uai\nPOJ   i←↘↑ iau · o↑→↙ oai\nTL   a↙ ang · i↙ ing · o↙ ong\nPOJ   a↙ ang · e↙ eng · o↙ ong\n← -á · ←→ ê · ←↓ --á · ←← --ê · → n\n↑↘ tshng · 1→↙ --bē",
-            "tailo": "TL   i↑↘← iau · u↖↓→ uai\nPOJ   i←↘↑ iau · o↑→↙ oai\nTL   a↙ ang · i↙ ing · o↙ ong\nPOJ   a↙ ang · e↙ eng · o↙ ong\n← -á · ←→ ê · ←↓ --á · ←← --ê · → n\n↑↘ tshng · 1→↙ --bē",
-            "poj": "TL   i↑↘← iau · u↖↓→ uai\nPOJ   i←↘↑ iau · o↑→↙ oai\nTL   a↙ ang · i↙ ing · o↙ ong\nPOJ   a↙ ang · e↙ eng · o↙ ong\n← -á · ←→ ê · ←↓ --á · ←← --ê · → n\n↑↘ tshng · 1→↙ --bē",
-            "en": "TL   i↑↘← iau · u↖↓→ uai\nPOJ   i←↘↑ iau · o↑→↙ oai\nTL   a↙ ang · i↙ ing · o↙ ong\nPOJ   a↙ ang · e↙ eng · o↙ ong\n← -á · ←→ ê · ←↓ --á · ←← --ê · → n\n↑↘ tshng · 1→↙ --bē",
-            "ja": "TL   i↑↘← iau · u↖↓→ uai\nPOJ   i←↘↑ iau · o↑→↙ oai\nTL   a↙ ang · i↙ ing · o↙ ong\nPOJ   a↙ ang · e↙ eng · o↙ ong\n← -á · ←→ ê · ←↓ --á · ←← --ê · → n\n↑↘ tshng · 1→↙ --bē"
-          }
-        },
-        {
-          "text": {
-            "hanji": "TL   a↗↓ ann · a↗↙ am · a↗↘ ang\nPOJ   a↖↓ aⁿ · a↖↙ am · a↖↘ ang",
-            "tailo": "TL   a↗↓ ann · a↗↙ am · a↗↘ ang\nPOJ   a↖↓ aⁿ · a↖↙ am · a↖↘ ang",
-            "poj": "TL   a↗↓ ann · a↗↙ am · a↗↘ ang\nPOJ   a↖↓ aⁿ · a↖↙ am · a↖↘ ang",
-            "en": "TL   a↗↓ ann · a↗↙ am · a↗↘ ang\nPOJ   a↖↓ aⁿ · a↖↙ am · a↖↘ ang",
-            "ja": "TL   a↗↓ ann · a↗↙ am · a↗↘ ang\nPOJ   a↖↓ aⁿ · a↖↙ am · a↖↘ ang"
-          }
-        },
-        {
-          "text": {
-            "hanji": "對 ␣ 抑是 ⇥ 正倒掰徙游標。揤 ⇥ 換後一个，揤牢徙光點，放手揀詞。揤「斷」斷音節，隨揤 ⌫ 退掉連字符。緊齒佮聲調齒攏會使設「斷候選」。↵ 掰起去直送。",
-            "tailo": "␣ / ⇥ tuì tsiànn tò pue, suá iû-piau. Jih ⇥ uānn āu tsi̍t ê, jih tiâu suá kng-tiám, pàng tshiú kíng sû. Jih 斷 tn̄g im-tsiat, suî jih ⌫ thè tiau -. Kín-khí kap siann-tiāu-khí lóng ē-sái siat 斷候選. ↵ ↑ ti̍t sàng.",
-            "poj": "␣ / ⇥ tùi chiàⁿ tò pue, sóa iû-piau. Ji̍h ⇥ ōaⁿ āu chi̍t ê, ji̍h tiâu sóa kng-tiám, pàng chhiú kéng sû. Ji̍h 斷 tn̄g im-chiat, sûi ji̍h ⌫ thè tiau -. Kín-khí kap siaⁿ-tiāu-khí lóng ē-sái siat 斷候選. ↵ ↑ ti̍t sàng.",
-            "en": "Drag ␣ or ⇥ to move the caret. Tap ⇥ for the next word or hold, aim the dot and release to pick. Tap 斷 to split a syllable, then ⌫ to undo. Assign 斷候選 to shortcuts or tones. Flick ↵ up to commit the reading.",
-            "ja": "␣ または ⇥ を左右に動かすとカーソルが移動します。⇥ で次の候補、長押しで点を動かし、離して選択します。斷 で音節を区切り、直後の ⌫ で戻します。斷候選 はショートカットと声調キーに設定できます。↵ を上にフリックすると読みを確定します。"
+            "hanji": "換你拍看覓！佇網頁揤「？」，綴咧拍。",
+            "tailo": "Uānn lí phah khuànn-māi! Tī bāng-ia̍h jih ?, tuè leh phah.",
+            "poj": "Ōaⁿ lí phah khòaⁿ-māi! Tī bāng-ia̍h jih ?, tè leh phah.",
+            "en": "Now you try! On the web page, tap ? and follow along.",
+            "ja": "実際に打ってみましょう！ウェブ版で「？」を押し、お手本に合わせて練習します。"
+          },
+          "attachment": {
+            "type": "link",
+            "text": {
+              "hanji": "去滑台語網頁綴咧拍",
+              "tailo": "Khì Kut Tâi-gí bāng-ia̍h tuè leh phah",
+              "poj": "Khì Kut Tâi-gí bāng-ia̍h tè leh phah",
+              "en": "Practice GoodTaigi online",
+              "ja": "ウェブ版で練習する"
+            },
+            "url": "https://wenwriting.cc/goodtaigi"
           }
         }
       ]

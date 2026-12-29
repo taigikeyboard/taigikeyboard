@@ -4,12 +4,28 @@
 package com.siansiansu.taigikeyboard.ime.text.keyboard
 
 import androidx.compose.ui.geometry.Size
+import com.siansiansu.taigikeyboard.ime.dictionary.TaigiWord
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.math.abs
 
 class GoodTaigiKeyLabelsTest {
+    @Test
+    fun punctuationPicksAnEqualSpanHanjiButRespectsExplicitAndRomanChoices() {
+        val span = TaigiWord.MetadataKeys.CONSUMED_BYTES
+        val echo = TaigiWord(1, "likamtsai", null, mapOf(span to "9"))
+        val phrase = TaigiWord(2, "lí kám tsai", "你敢知", mapOf(span to "9"))
+        val part = TaigiWord(3, "li̍k", "綠", mapOf(span to "3"))
+        val roman = TaigiWord(4, "lí kám tsai", null, mapOf(span to "9", TaigiWord.MetadataKeys.CELL_SCRIPT to TaigiWord.MetadataKeys.CELL_SCRIPT_ROMAN))
+        assertEquals(0, punctuationChoice(listOf(roman, phrase), 0, true))
+        val words = listOf(echo, phrase, part)
+        assertEquals(1, punctuationChoice(words, 0, true))
+        assertEquals(0, punctuationChoice(words, 0, false))
+        assertEquals(2, punctuationChoice(words, 2, true))
+        assertEquals(0, punctuationChoice(listOf(echo, part), 0, true))
+    }
+
     // Phone portrait, narrow one-handed, landscape and tablet keys, in dp.
     private val sizes = listOf(Size(66f, 49f), Size(51f, 49f), Size(120f, 41f), Size(170f, 49f), Size(51f, 28f))
 

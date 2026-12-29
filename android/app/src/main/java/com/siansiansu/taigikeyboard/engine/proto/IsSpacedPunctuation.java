@@ -11,7 +11,8 @@ package com.siansiansu.taigikeyboard.engine.proto;
  * itself: the half-width (Latin) marks (`guá ` + `?` → `guá? `). A
  * full-width mark takes the space's place and leaves none (`taigi ` + `，` →
  * `taigi，`), and arms nothing; behavioral-invariants §23. Answers
- * `BoolResult`; false for empty or multi-character text.
+ * `BoolResult`; `...` is one mark; false for empty text or text with anything
+ * beside the mark.
  * </pre>
  *
  * Protobuf type {@code taigi.engine.IsSpacedPunctuation}
@@ -161,7 +162,8 @@ public  final class IsSpacedPunctuation extends
    * itself: the half-width (Latin) marks (`guá ` + `?` → `guá? `). A
    * full-width mark takes the space's place and leaves none (`taigi ` + `，` →
    * `taigi，`), and arms nothing; behavioral-invariants §23. Answers
-   * `BoolResult`; false for empty or multi-character text.
+   * `BoolResult`; `...` is one mark; false for empty text or text with anything
+   * beside the mark.
    * </pre>
    *
    * Protobuf type {@code taigi.engine.IsSpacedPunctuation}

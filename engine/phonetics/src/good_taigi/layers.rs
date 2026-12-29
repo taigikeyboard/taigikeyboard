@@ -75,7 +75,14 @@ pub(super) fn display(out: &mut Output, s: &Stroke, key: i32, row: Row<'_>, slot
         })
         .to_vec();
 }
-pub(super) fn coda(out: &mut Output, s: &Stroke, base: &str, row: Row<'_>, slot: usize) {
+pub(super) fn coda(
+    out: &mut Output,
+    s: &Stroke,
+    base: &str,
+    row: Row<'_>,
+    slot: usize,
+    e_shortcut: bool,
+) {
     out.picked = slot as i32;
     out.labels = row
         .map(|v| match v {
@@ -83,7 +90,10 @@ pub(super) fn coda(out: &mut Output, s: &Stroke, base: &str, row: Row<'_>, slot:
             "" | "-á" => cased_tail(s, v.to_owned()),
             _ if s.mode == "tps" => encode(
                 s,
-                &format!("{}{v}", super::nasal_stem(base).unwrap_or(base)),
+                &format!(
+                    "{}{v}",
+                    super::coda_stem(base, v, e_shortcut).unwrap_or(base)
+                ),
             ),
             _ => cased_tail(s, encode(s, v)),
         })

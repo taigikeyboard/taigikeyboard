@@ -63,7 +63,7 @@ enum class GoodTaigiSlotBank(
         const val SHORTCUT_PREFIX = "#"
 
         // What the editor's tray offers.
-        val PUNCTUATION = "-!?,.、：；…—「」『』（）《》〈〉～".map(Char::toString)
+        val PUNCTUATION = "-!?,.、：；…—「」『』（）《》〈〉～⋯/@&<>".map(Char::toString) + listOf("（）", "「」", "〈〉", "《》")
         val TONE_CODES = listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "--", "␣")
         val COMMANDS = listOf("斷候選", "↻")
 
