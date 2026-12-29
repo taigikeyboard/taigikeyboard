@@ -242,6 +242,13 @@ class KeyboardLayoutSolverTest {
         assertEquals(90, KeyboardLayoutSolver.keyWidth('a'.code, KeyboardMode.CHARACTERS, "phahTaigi", splitDims))
     }
 
+    @Test
+    fun `the key back to the GoodTaigi grid is a letter wide in English and a system key on the symbol pages`() {
+        // trace: 1000 * f - 10 → letter 0.10f = 90, system slot 0.13f = 120
+        assertEquals(90, width(KeyCode.VIEW_GOOD_TAIGI))
+        assertEquals(120, width(KeyCode.VIEW_GOOD_TAIGI, KeyboardMode.SYMBOLS))
+    }
+
     private fun dimensions(isLandscape: Boolean = false): KeyDimensions =
         KeyboardLayoutSolver.solveKeyDimensions(
             KeyDimensionsInput(

@@ -450,7 +450,7 @@ private fun fitHintAboveLabel(
     return fit.baseline
 }
 
-/** Keys that switch between the letter and symbol keyboards ("123", "ABC", "#+=", "九宮"). */
+/** Keys that switch between the letter and symbol keyboards ("123", "ABC", "#+=", "九宮", "台"). */
 private val KEYBOARD_SWITCH_CODES = setOf(KeyCode.VIEW_SYMBOLS, KeyCode.VIEW_CHARACTERS, KeyCode.VIEW_SYMBOLS2, KeyCode.VIEW_GOOD_TAIGI)
 
 /**
