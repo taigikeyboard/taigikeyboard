@@ -577,12 +577,15 @@ class TextInputManager(
             manager?.disarmAutoSpace()
             taigikeyboard.clearSpaceMarks()
             prefs.inputMode = inputMode
+            // Applied here, as for a space flick, not once the stored mode is observed: the symbols stay up until then.
             // The ordinary rows come with the layout reload the mode change starts, as from the toolbar. A push or a
             // page turn before it would show the old script's rows, so from the symbols the page turns with it.
             if (!showsGoodTaigiGrid(prefs.goodTaigi, KeyboardMode.CHARACTERS, inputMode, isSplit = false)) {
                 uiCoordinator.showCharactersAfterReload()
+                taigikeyboard.applyInputModeChange(inputMode)
                 return
             }
+            taigikeyboard.applyInputModeChange(inputMode)
             // The keys learn the mode with this push; without it the page turns to the old script first.
             invalidateAllKeys()
         }

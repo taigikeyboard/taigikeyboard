@@ -64,6 +64,7 @@ class GoodTaigiReturnKeyTest {
     @Test
     fun rows_areUntouchedWithAnotherLayoutAndOnASplitKeyboard() {
         val rows = listOf(listOf(KeyData(KeyCode.VIEW_SYMBOLS), KeyData(KeyCode.VIEW_CHARACTERS), KeyData(KeyCode.VIEW_SYMBOLS2), KeyData(KeyCode.ENTER)))
+        // The `1 2 / 3 4` pad never splits itself: there `isSplit` is that of the letters it leads to.
         for (mode in KeyboardMode.entries) {
             val layout = KeyboardLayoutData(mode, "rows", "ltr", rows)
             for (inputMode in listOf("english", "tl")) {

@@ -1031,7 +1031,7 @@ internal fun lastGrapheme(text: String): String = text.takeLast(lastGraphemeLeng
  * layout-page and emoji-page keys, the `文/A` script-swap key, and the TPS ↻ key
  * (it edits only the composition) — so the auto-space arm outlives it.
  * `VIEW_NUMERIC_ADVANCED` is left out: under full width it writes `、`. `VIEW_GOOD_TAIGI` and `VIEW_ENGLISH`
- * never get here: `TextInputManager.sendKeyPress` turns them into `VIEW_CHARACTERS`.
+ * never get here: `TextInputManager.sendKeyPress` handles them.
  * CROSS-PLATFORM INVARIANT — mirrors iOS `ActionHandler.keepsAutoSpaceArm`.
  */
 internal fun keepsAutoSpaceArm(

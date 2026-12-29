@@ -223,8 +223,10 @@ private fun KeyboardSurface(
             GoodTaigiGrid(ime, composer, grid, appearance, keyDimensions, layout.rows.size, oneHandedMode == OneHandedMode.LEFT)
         } else {
             // A field without a composer never shows the grid, so it has nothing to go back to.
-            val rows = remember(layout, grid, appearance.inputMode, isSplit, composer == null) {
-                if (composer == null) layout else layout.withGoodTaigiKey(grid, appearance.inputMode, isSplit)
+            // The `1 2 / 3 4` page never splits, but beside split letters it has no grid to go back to either.
+            val isLettersSplit = if (layout.mode == KeyboardMode.NUMERIC_ADVANCED) prefs.isSplitKeyboardShown else isSplit
+            val rows = remember(layout, grid, appearance.inputMode, isLettersSplit, composer == null) {
+                if (composer == null) layout else layout.withGoodTaigiKey(grid, appearance.inputMode, isLettersSplit)
             }
             KeyboardLayout(
                 layoutData = rows,
