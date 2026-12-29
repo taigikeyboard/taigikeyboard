@@ -148,6 +148,7 @@ final class DesktopCoreRuntimeTests: XCTestCase {
             Keys.isTpsAcSyllabicMBeforeToneEnabled, Keys.isTpsAcSyllabicNgBeforeToneEnabled,
             Keys.isTpsAcNasalizedDiphthongEnabled, Keys.isTpsAcToneEightDotEnabled,
             Keys.isTpsManualConversionEnabled, Keys.isTpsManualConversionInnVariantEnabled,
+            Keys.isTpsDirectCandidateWindowEnabled,
             Keys.isKautianEnabled, Keys.isTaigitvEnabled, Keys.isItaigiEnabled, Keys.isSitbutEnabled,
             Keys.isTaihoaEnabled, Keys.isTaijitEnabled, Keys.isKunggeEnabled, Keys.isSttiEnabled,
             Keys.isKhpooEnabled, Keys.isVariantEnabled, Keys.isKhiinEnabled, Keys.isLkkEnabled,

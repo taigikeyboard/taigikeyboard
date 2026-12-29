@@ -75,6 +75,7 @@ pub fn key_path_settings() -> Vec<KeyPathSetting> {
         keys::IS_TPS_AC_TONE_EIGHT_DOT_ENABLED,
         keys::IS_TPS_MANUAL_CONVERSION_ENABLED,
         keys::IS_TPS_MANUAL_CONVERSION_INN_VARIANT_ENABLED,
+        keys::IS_TPS_DIRECT_CANDIDATE_WINDOW_ENABLED,
         keys::IS_CUSTOM_DICT_ENABLED,
         keys::IS_KAUTIAN_ENABLED,
         // Whether a typed romanization key flashes its cap.
@@ -117,9 +118,7 @@ mod tests {
     /// it, never a key. Nor the mini keyboard's placement or the Telex guide,
     /// which no key reads. Nor the keyboard layout: the Windows key translation reads it
     /// before a key reaches the shared path, and macOS sets it on IMK, not in
-    /// a snapshot. Nor
-    /// `tpsDirectCandidateWindowEnabled`: only Web exposes it, and Web hands the
-    /// core its whole settings document, not this snapshot.
+    /// a snapshot.
     #[test]
     fn the_key_path_settings_are_the_ones_the_key_path_reads() {
         let mut expected: Vec<String> = keys::GENERAL_KEYS
@@ -131,7 +130,6 @@ mod tests {
                     && **name != keys::MINI_KEYBOARD_SCALE.name
                     && **name != keys::TELEX_GUIDE_SHOWN.name
                     && **name != keys::KEYBOARD_LAYOUT.name
-                    && **name != keys::IS_TPS_DIRECT_CANDIDATE_WINDOW_ENABLED.name
             })
             .chain(&keys::DICTIONARY_SOURCE_KEYS)
             .chain(&[

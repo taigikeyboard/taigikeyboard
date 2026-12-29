@@ -36,6 +36,15 @@ final class CandidateIndexLabelTests: XCTestCase {
         XCTAssertEqual(CandidateIndexLabel.text(forSlot: 9, keySet: .bareKeys), "")
     }
 
+    /// TPS direct candidate window mode draws shifted letters `⇧A`–`⇧V` in slot order.
+    func testSlotKeys_underTpsShiftedLetters_areTheNineShiftedLettersInSlotOrder() {
+        XCTAssertEqual(
+            (0 ..< 9).map { CandidateIndexLabel.text(forSlot: $0, keySet: .tpsShiftedLetters) },
+            ["⇧A", "⇧S", "⇧Z", "⇧X", "⇧C", "⇧Q", "⇧W", "⇧F", "⇧V"],
+        )
+        XCTAssertEqual(CandidateIndexLabel.text(forSlot: 9, keySet: .tpsShiftedLetters), "")
+    }
+
     // MARK: - What each layout draws
 
     /// The horizontal page renumbers from the first slot key on every page,

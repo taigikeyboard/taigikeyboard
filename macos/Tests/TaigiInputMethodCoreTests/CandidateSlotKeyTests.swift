@@ -55,14 +55,20 @@ final class CandidateSlotKeyTests: XCTestCase {
     func testEverySlotKey_ofEverySet_isRefusedAsAChord() throws {
         for keySet in CandidateSlotKeySet.allCases {
             for slot in 0 ..< HorizontalPageLayout.pageSize {
-                let key = keySet.label(forSlot: slot)
+                let label = keySet.label(forSlot: slot)
                 // `bareKeysWithoutF` leaves its ninth slot unkeyed.
-                if key.isEmpty {
+                if label.isEmpty {
                     continue
                 }
+                let (key, modifiers): (String, NSEvent.ModifierFlags) = switch keySet {
+                case .tpsShiftedLetters:
+                    (String(label.dropFirst()).lowercased(), .shift)
+                case .bareKeys, .bareKeysWithoutF, .digits, .tpsDigits:
+                    (label, [])
+                }
                 XCTAssertEqual(
-                    try XCTUnwrap(KeyRules.chord(key: key, modifiers: [])),
-                    .failure(.typesRomanization), "\(keySet) slot \(slot) (`\(key)`)",
+                    try XCTUnwrap(KeyRules.chord(key: key, modifiers: modifiers)),
+                    .failure(.typesRomanization), "\(keySet) slot \(slot) (`\(label)`)",
                 )
             }
         }
@@ -113,6 +119,23 @@ final class CandidateSlotKeyTests: XCTestCase {
         XCTAssertEqual(labels, ["q", "w", "d", "z", "x", "v", "y", ";", ""])
         XCTAssertEqual(labels.joined(), try TestFixtures.composingShortcuts(in: store).slotKeys)
         XCTAssertEqual(store.candidateSlotKeySet.pageSize, 8)
+    }
+
+    /// Under TPS direct candidate window mode, the window draws shifted letters
+    /// (`⇧A`–`⇧V`) matching desktop-core's `CandidateSlotKeySet::TpsShiftedLetters`,
+    /// and reverts to `.tpsDigits` when the candidate window is disabled.
+    func testTpsDirectCandidateWindow_drawsTheCoresShiftedLetters() throws {
+        let store = try makeScratchSettingsStore()
+        store.userDefaults.set(InputMode.tps.rawValue, forKey: SettingsStore.Keys.inputMode.name)
+        store.userDefaults.set(true, forKey: SettingsStore.Keys.isTpsDirectCandidateWindowEnabled.name)
+        XCTAssertEqual(store.candidateSlotKeySet, .tpsShiftedLetters)
+        let labels = (0 ..< HorizontalPageLayout.pageSize).map { store.candidateSlotKeySet.label(forSlot: $0) }
+        XCTAssertEqual(labels, ["⇧A", "⇧S", "⇧Z", "⇧X", "⇧C", "⇧Q", "⇧W", "⇧F", "⇧V"])
+        XCTAssertEqual(try TestFixtures.composingShortcuts(in: store).slotKeys, "⇧ASZXCQWFV")
+        XCTAssertEqual(store.candidateSlotKeySet.pageSize, 9)
+
+        store.userDefaults.set(false, forKey: SettingsStore.Keys.isCandidateWindowEnabled.name)
+        XCTAssertEqual(store.candidateSlotKeySet, .tpsDigits)
     }
 
     // MARK: - The labels

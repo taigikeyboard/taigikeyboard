@@ -2443,6 +2443,54 @@ mod tests {
         assert_eq!(effects(&convert(&tps_inn_on)), vec![marked("ㄧ", 1)]);
     }
 
+    /// TPS direct candidate window mode shows candidates immediately while
+    /// typing TPS glyphs, selects with Shift + ASZXCQWFV, and leaves on-demand
+    /// TPS untouched when disabled.
+    #[test]
+    fn tps_direct_candidate_window_shows_candidates_immediately_and_selects_with_shift_letters() {
+        let (_engine, shell) = engine_shell();
+
+        // Disabled (default): typing TPS does not open the candidate window.
+        let tps_off = Typist::activated(shell, vec![text("inputMode", "tps")]);
+        let off_reply = tps_off.key(typed("u"), no_list());
+        assert!(off_reply.handled);
+        assert!(
+            !effects(&off_reply)
+                .iter()
+                .any(|e| matches!(e, effect::Effect::CandidatesChanged(_))),
+            "default TPS should stay on-demand: {off_reply:?}"
+        );
+
+        // Enabled: typing TPS immediately emits candidates.
+        let tps_on = Typist::activated(
+            shell,
+            vec![
+                text("inputMode", "tps"),
+                boolean("tpsDirectCandidateWindowEnabled", true),
+            ],
+        );
+        let on_reply = tps_on.key(typed("u"), no_list());
+        assert!(on_reply.handled);
+        let candidates = effects(&on_reply).into_iter().find_map(|e| match e {
+            effect::Effect::CandidatesChanged(c) => Some(c),
+            _ => None,
+        });
+        assert!(
+            candidates.as_ref().is_some_and(|c| !c.cells.is_empty()),
+            "direct TPS mode should emit candidates immediately: {on_reply:?}"
+        );
+
+        // Shift + A picks slot 0 and commits the candidate.
+        let picked = tps_on.key(chord("A", SHIFT, None), list(Some(0)));
+        assert!(picked.handled);
+        assert!(
+            effects(&picked)
+                .iter()
+                .any(|e| matches!(e, effect::Effect::InsertText(_))),
+            "Shift + A should commit slot 0: {picked:?}"
+        );
+    }
+
     /// rust-ffi-safety.md §6 T3 on the session: eight threads type into one
     /// session with the window switched on and off. Each request runs under
     /// the snapshot it carried — a switched-off key never shows a list.

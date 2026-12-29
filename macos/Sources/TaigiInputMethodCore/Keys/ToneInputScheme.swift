@@ -66,6 +66,10 @@ enum CandidateSlotKeySet: CaseIterable, Sendable {
     /// the window is up, which under TPS opens on demand (desktop TPS
     /// roadmap D7). Drawn as the digits, as desktop-core labels it.
     case tpsDigits
+    /// `⇧A ⇧S ⇧Z ⇧X ⇧C ⇧Q ⇧W ⇧F ⇧V` (plus bare keypad `1`…`9`), the set under
+    /// TPS direct candidate window mode. Drawn as the shifted letters only,
+    /// matching desktop-core `CandidateSlotKeySet::TpsShiftedLetters`.
+    case tpsShiftedLetters
 
     /// The keys `bareKeys` puts on slots 0…8, in slot order. Lowercase, as a
     /// bare key types its lowercase form.
@@ -73,6 +77,10 @@ enum CandidateSlotKeySet: CaseIterable, Sendable {
 
     /// The keys `bareKeysWithoutF` puts on slots 0…7, in slot order.
     static let bareKeyRowWithoutF = ["q", "w", "d", "z", "x", "v", "y", ";"]
+
+    /// The shifted-letter labels `tpsShiftedLetters` puts on slots 0…8, in slot
+    /// order. Mirrors desktop-core `TPS_SHIFTED_LETTER_ROW`.
+    static let tpsShiftedLetterRow = ["⇧A", "⇧S", "⇧Z", "⇧X", "⇧C", "⇧Q", "⇧W", "⇧F", "⇧V"]
 
     /// How many candidates a page shows under this set: one per key, so no
     /// cell is drawn that no key picks (USER 2026-11-12). Twin of
@@ -89,6 +97,7 @@ enum CandidateSlotKeySet: CaseIterable, Sendable {
         case .bareKeys: Self.bareKeyRow[slot]
         case .bareKeysWithoutF: slot < Self.bareKeyRowWithoutF.count ? Self.bareKeyRowWithoutF[slot] : ""
         case .digits, .tpsDigits: String(slot + 1)
+        case .tpsShiftedLetters: Self.tpsShiftedLetterRow[slot]
         }
     }
 }
