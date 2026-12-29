@@ -1,0 +1,358 @@
+// Typing practice subpage (`/practice.html`): typing flow, candidate panel
+// room, mode completion, mismatch recovery, CSP, and masked-settings isolation.
+
+import { expect, test } from "@playwright/test";
+
+import { expectState, seedSettings, TIER } from "./helpers.mjs";
+
+/** @typedef {import("@playwright/test").Page} Page */
+
+/**
+ * Converts a display TL or POJ reading into numeric ASCII keystrokes.
+ * @param {string} roman
+ * @returns {string}
+ */
+function romanToKeys(roman) {
+  const parts = [];
+  for (const rawSyl of roman.split(/[-\u00b7\s]+/).filter(Boolean)) {
+    let tone = "";
+    let letters = "";
+    for (const ch of rawSyl.normalize("NFC").normalize("NFD")) {
+      const code = ch.codePointAt(0) ?? 0;
+      if (code === 0x0301) tone = "2";
+      else if (code === 0x0300) tone = "3";
+      else if (code === 0x0302) tone = "5";
+      else if (code === 0x0304) tone = "7";
+      else if (code === 0x030d) tone = "8";
+      else if (code === 0x030b) tone = "9";
+      else if (code === 0x0358) letters += "o";
+      else if (code === 0x207f) letters += "nn";
+      else letters += ch;
+    }
+    if (!tone) {
+      tone = /[ptkh]$/.test(letters) ? "4" : "1";
+    }
+    parts.push(letters + tone);
+  }
+  return parts.join("");
+}
+
+/**
+ * Opens `/practice.html` with English UI and waits for the engine to be ready.
+ * @param {Page} page
+ * @param {{ settings?: Record<string, string | boolean>, docked?: boolean }} [options]
+ * @returns {Promise<void>}
+ */
+async function openPractice(page, { settings, docked = false } = {}) {
+  await seedSettings(page, { displayLanguage: "en", ...settings });
+  if (docked) {
+    await page.addInitScript(() => {
+      if (sessionStorage.getItem("test.practiceDocked") === null) {
+        sessionStorage.setItem("test.practiceDocked", "");
+        localStorage.setItem("taigi.sidebar", "open");
+      }
+      document.addEventListener("DOMContentLoaded", () => {
+        for (const section of document.querySelectorAll(".sidebar-section")) {
+          /** @type {HTMLDetailsElement} */ (section).open = true;
+        }
+      });
+    });
+  }
+  await page.goto("/practice.html");
+  await expectState(page, "ready");
+  await expect(page.locator("#input")).toHaveAttribute(
+    "contenteditable",
+    "plaintext-only",
+  );
+  await expect(page.locator("#input")).toBeFocused();
+}
+
+/**
+ * Normalizes a text string for matching candidates against the prompt word.
+ * @param {string} text
+ * @returns {string}
+ */
+function stripSpaces(text) {
+  return text.normalize("NFC").replace(/\s+/g, "");
+}
+
+/**
+ * Types the current Hanji prompt using its displayed reading hint, clicking
+ * the matching candidate (handling multi-page lists) and pressing Enter.
+ * @param {Page} page
+ * @returns {Promise<void>}
+ */
+async function typeCurrentHanjiWord(page) {
+  const target = stripSpaces(
+    (await page.locator("#prompt-word").textContent()) ?? "",
+  );
+  const hint = (await page.locator("#prompt-hint").textContent()) ?? "";
+  const input = page.locator("#input");
+  await input.focus();
+  await input.pressSequentially(romanToKeys(hint));
+  await expect(page.locator("#panel")).toBeVisible();
+
+  for (let pageTurn = 0; pageTurn < 20; pageTurn += 1) {
+    const items = page.locator("#candidates li");
+    const count = await items.count();
+    for (let i = 0; i < count; i += 1) {
+      const text = stripSpaces(
+        (await items.nth(i).locator(".text").textContent()) ?? "",
+      );
+      if (text === target) {
+        await items.nth(i).click();
+        await input.press("Enter");
+        return;
+      }
+    }
+    const pageDown = page.locator("#page-down");
+    const unfold = page.locator("#unfold");
+    if ((await unfold.isVisible()) && (await unfold.isEnabled())) {
+      await unfold.click();
+    } else if ((await pageDown.isVisible()) && (await pageDown.isEnabled())) {
+      await pageDown.click();
+    } else {
+      break;
+    }
+  }
+  await input.press("Enter");
+}
+
+test("loads cleanly with no CSP violations and keeps the candidate panel unclipped", async ({
+  page,
+}) => {
+  /** @type {string[]} */
+  const pageErrors = [];
+  page.on("pageerror", (error) => pageErrors.push(error.message));
+  await page.addInitScript(() => {
+    const testWindow = /** @type {Window & { violations?: string[] }} */ (
+      window
+    );
+    testWindow.violations = [];
+    document.addEventListener("securitypolicyviolation", (event) => {
+      testWindow.violations?.push(
+        `${event.violatedDirective} ${event.sourceFile}:${event.lineNumber}`,
+      );
+    });
+  });
+
+  await openPractice(page);
+  await expect(page.locator("#prompt-word")).not.toBeEmpty();
+  await expect(page.locator("#prompt-hint")).toBeVisible();
+  await expect(page.locator("#start-hint")).toBeVisible();
+
+  const hint = (await page.locator("#prompt-hint").textContent()) ?? "";
+  await page.locator("#input").pressSequentially(romanToKeys(hint));
+  const panelBox = await page.locator("#panel").boundingBox();
+  const editorBox = await page.locator("#editor").boundingBox();
+  expect(panelBox).not.toBeNull();
+  expect(editorBox).not.toBeNull();
+  expect(panelBox?.height ?? 0).toBeGreaterThan(30);
+  expect(panelBox?.width ?? 0).toBeLessThanOrEqual((editorBox?.width ?? 0) + 1);
+
+  expect(
+    await page.evaluate(
+      () =>
+        /** @type {Window & { violations?: string[] }} */ (window).violations,
+    ),
+  ).toEqual([]);
+  expect(pageErrors).toEqual([]);
+});
+
+test("starts timer on first keystroke, auto-advances on match, and recovers from mismatch, skip, and restart", async ({
+  page,
+}) => {
+  await openPractice(page);
+  const input = page.locator("#input");
+  await expect(page.locator("#stat-time")).toHaveText("60.0s");
+  await expect(page.locator("#stat-progress")).toHaveText("0");
+
+  // Type a mismatched string in English mode via Shift tap or punctuation.
+  await input.pressSequentially("!");
+  await expect(page.locator("#start-hint")).toHaveAttribute(
+    "data-hidden",
+    "true",
+  );
+  await expect(input).toHaveAttribute("data-state", "mismatch");
+
+  // Escape while idle clears the wrong text.
+  await input.press("Escape");
+  await expect(input).toHaveText("");
+  await expect(input).not.toHaveAttribute("data-state");
+
+  // Skip advances to another word without restarting the clock.
+  const firstWord = (await page.locator("#prompt-word").textContent()) ?? "";
+  await page.locator("#skip").click();
+  await expect(page.locator("#prompt-word")).not.toHaveText(firstWord);
+  await expect(input).toHaveText("");
+
+  // Restart resets stats and re-shows the start hint.
+  await page.locator("#restart").click();
+  await expect(page.locator("#stat-time")).toHaveText("60.0s");
+  await expect(page.locator("#stat-progress")).toHaveText("0");
+  await expect(page.locator("#start-hint")).toHaveAttribute(
+    "data-hidden",
+    "false",
+  );
+
+  // Completing the current word increments progress and clears `#input`.
+  await typeCurrentHanjiWord(page);
+  await expect(page.locator("#stat-progress")).toHaveText("1");
+  await expect(input).toHaveText("");
+  await expect(page.locator("#start-hint")).toHaveAttribute(
+    "data-hidden",
+    "true",
+  );
+});
+
+test("Words mode finishes a 15-word run, shows results, and restarts cleanly", async ({
+  page,
+}) => {
+  await openPractice(page);
+  await page.locator(".mode-switch label").filter({ hasText: "Words" }).click();
+  await page.locator('button[data-preset="15"]').click();
+  await expect(page.locator("#stat-progress")).toHaveText("0 / 15");
+
+  for (let i = 0; i < 15; i += 1) {
+    await typeCurrentHanjiWord(page);
+  }
+
+  await expect(page.locator("#results-card")).toBeVisible();
+  await expect(page.locator("#practice-card")).toBeHidden();
+  await expect(page.locator("#editor")).toBeHidden();
+  await expect(page.locator("#result-completed")).toHaveText("15");
+  await expect(page.locator("#result-skipped")).toHaveText("0");
+  await expect(page.locator("#history-list li")).toHaveCount(15);
+
+  await page.locator("#try-again").click();
+  await expect(page.locator("#results-card")).toBeHidden();
+  await expect(page.locator("#practice-card")).toBeVisible();
+  await expect(page.locator("#stat-progress")).toHaveText("0 / 15");
+  await expect(page.locator("#input")).toHaveAttribute(
+    "contenteditable",
+    "plaintext-only",
+  );
+  await expect(page.locator("#input")).toBeFocused();
+});
+
+test("masks the three interfering settings during practice without altering saved values on index.html", async ({
+  page,
+}) => {
+  await openPractice(page, {
+    docked: true,
+    settings: {
+      khinsiannInHanjiEnabled: true,
+      hanLoAutoSpaceEnabled: true,
+      hanLoInWordHyphenEnabled: true,
+      autoSpaceEnabled: true,
+      outputBothScripts: true,
+    },
+  });
+
+  // The three masked checkboxes are unchecked, disabled, and annotated.
+  for (const name of [
+    "outputBothScripts",
+    "khinsiannInHanjiEnabled",
+    "hanLoInWordHyphenEnabled",
+  ]) {
+    const checkbox = page.locator(`input[name="${name}"]`);
+    await expect(checkbox).not.toBeChecked();
+    await expect(checkbox).toBeDisabled();
+    await expect(
+      checkbox.locator("..").locator(".practice-disabled-note"),
+    ).toBeVisible();
+  }
+  // Auto-space settings stay enabled and checked.
+  await expect(page.locator('input[name="autoSpaceEnabled"]')).toBeEnabled();
+  await expect(page.locator('input[name="autoSpaceEnabled"]')).toBeChecked();
+  await expect(
+    page.locator('input[name="hanLoAutoSpaceEnabled"]'),
+  ).toBeEnabled();
+  await expect(
+    page.locator('input[name="hanLoAutoSpaceEnabled"]'),
+  ).toBeChecked();
+
+  // Switch to Romanization output with Space separator and complete a word.
+  await page.locator('select[name="isTranslateSwapped"]').selectOption("false");
+  await page.locator('select[name="syllableSeparator"]').selectOption("space");
+  const romanTarget = (await page.locator("#prompt-word").textContent()) ?? "";
+  const input = page.locator("#input");
+  await input.focus();
+  await input.pressSequentially(romanToKeys(romanTarget));
+  await expect(page.locator("#panel")).toBeVisible();
+  const normRoman = (/** @type {string} */ s) =>
+    s
+      .normalize("NFC")
+      .toLowerCase()
+      .replace(/[-\u00b7\s]+/g, "");
+  const romanWant = normRoman(romanTarget);
+  const romanItems = page.locator("#candidates li");
+  const romanCount = await romanItems.count();
+  for (let i = 0; i < romanCount; i += 1) {
+    const cellText =
+      (await romanItems.nth(i).locator(".text").textContent()) ?? "";
+    if (normRoman(cellText) === romanWant) {
+      await romanItems.nth(i).click();
+      break;
+    }
+  }
+  await input.press("Enter");
+  await expect(page.locator("#stat-progress")).toHaveText("1");
+
+  // Trigger global chord TL -> POJ; masked checkboxes stay off and disabled.
+  await input.press(`${TIER}+KeyC`);
+  await expect(page.locator('select[name="inputMode"]')).toHaveValue("poj");
+  await expect(
+    page.locator('input[name="outputBothScripts"]'),
+  ).not.toBeChecked();
+  await expect(page.locator('input[name="outputBothScripts"]')).toBeDisabled();
+
+  // Switch to TPS raw Bopomofo mode with mini keyboard and complete a word.
+  await page.locator('select[name="inputMode"]').selectOption("tps");
+  await page.locator('input[name="candidateWindowEnabled"]').uncheck();
+  await page.locator('input[name="tpsKeyboardShown"]').check();
+  await expect(page.locator("#tps-keyboard")).toBeVisible();
+  const tpsTarget = ((await page.locator("#prompt-word").textContent()) ?? "")
+    .normalize("NFD")
+    .replace(/\s+/g, "")
+    .replaceAll("\u02d9", "")
+    .replaceAll("\u0307", "\u02d9");
+  await input.focus();
+  for (const glyph of Array.from(tpsTarget)) {
+    const direct = page.locator(`#tps-keyboard button[data-glyph="${glyph}"]`);
+    if ((await direct.count()) > 0) {
+      const cap = direct.first();
+      const box = await cap.boundingBox();
+      await cap.click({
+        position: { x: (box?.width ?? 20) / 2, y: (box?.height ?? 20) * 0.75 },
+      });
+    } else {
+      const cap = page
+        .locator(`#tps-keyboard button[data-shift-glyph="${glyph}"]`)
+        .first();
+      const box = await cap.boundingBox();
+      await cap.click({
+        position: { x: (box?.width ?? 20) / 2, y: (box?.height ?? 20) * 0.25 },
+      });
+    }
+  }
+  await input.press("Enter");
+  await expect(page.locator("#stat-progress")).toHaveText("2");
+
+  // Returning to index.html restores all three original saved settings untouched.
+  await page.goto("/index.html");
+  await expectState(page, "ready");
+  const stored = await page.evaluate(() =>
+    JSON.parse(localStorage.getItem("taigi.settings") ?? "{}"),
+  );
+  expect(stored.values.khinsiannInHanjiEnabled).toBe(true);
+  expect(stored.values.hanLoInWordHyphenEnabled).toBe(true);
+  expect(stored.values.outputBothScripts).toBe(true);
+  await expect(
+    page.locator('input[name="khinsiannInHanjiEnabled"]'),
+  ).toBeChecked();
+  await expect(
+    page.locator('input[name="hanLoInWordHyphenEnabled"]'),
+  ).toBeChecked();
+  await expect(page.locator('input[name="outputBothScripts"]')).toBeChecked();
+});
