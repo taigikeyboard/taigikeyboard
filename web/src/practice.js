@@ -48,6 +48,9 @@ import { TpsKeyboard } from "./tps_keyboard.js";
 const PRACTICE_PREFS_KEY = "taigi.practice";
 const MATCH_FLASH_MS = 220;
 const MODE_FLASH_HOLD = 800;
+const SLIDE_DURATION_MS = 200;
+const SLIDE_EASING = "cubic-bezier(0.22, 1, 0.36, 1)";
+const REDUCED_MOTION = window.matchMedia("(prefers-reduced-motion: reduce)");
 
 /**
  * @template {HTMLElement} [T=HTMLElement]
@@ -148,6 +151,7 @@ const statProgress = requireElement("stat-progress");
 const statSpeed = requireElement("stat-speed");
 const practiceCard = requireElement("practice-card");
 const resultsCard = requireElement("results-card");
+const promptOutgoing = requireElement("prompt-outgoing");
 const promptWord = requireElement("prompt-word");
 const promptHint = requireElement("prompt-hint");
 const promptUpcoming = requireElement("prompt-upcoming");
@@ -240,6 +244,17 @@ let modeFlashTimer;
 let matchFlashTimer;
 /** @type {ReturnType<typeof setInterval> | undefined} */
 let tickTimer;
+/** @type {Animation[]} */
+let promptAnimations = [];
+
+/** @returns {void} */
+function cancelPromptAnimations() {
+  for (const animation of promptAnimations) {
+    animation.cancel();
+  }
+  promptAnimations = [];
+  promptOutgoing.textContent = "";
+}
 
 showReadingInput.checked = prefs.showReading;
 syncModeControls();
@@ -391,8 +406,12 @@ function renderStats() {
   statSpeed.textContent = `${snapshot.wpm} ${translate("web.practiceWpmUnit")}`;
 }
 
-/** @returns {void} */
-function renderPractice() {
+/**
+ * @param {boolean} [animateAdvance]
+ * @returns {void}
+ */
+function renderPractice(animateAdvance = false) {
+  cancelPromptAnimations();
   const snapshot = practice.snapshot(performance.now());
   const values = currentSettingsValues();
   const isFinished = snapshot.status === "finished";
@@ -434,6 +453,21 @@ function renderPractice() {
     inputElement.contentEditable = "plaintext-only";
   }
 
+  const shouldAnimate =
+    animateAdvance &&
+    !REDUCED_MOTION.matches &&
+    typeof promptWord.animate === "function";
+  const previousTarget = shouldAnimate ? (promptWord.textContent ?? "") : "";
+  const prevWordRect = shouldAnimate
+    ? promptWord.getBoundingClientRect()
+    : null;
+  const prevFirstRect = shouldAnimate
+    ? (promptUpcoming.children[0]?.getBoundingClientRect() ?? null)
+    : null;
+  const prevSecondRect = shouldAnimate
+    ? (promptUpcoming.children[1]?.getBoundingClientRect() ?? null)
+    : null;
+
   const prompt = renderPracticePrompt(snapshot.current, values);
   promptWord.textContent = prompt.target;
   promptHint.textContent = prompt.hint;
@@ -445,6 +479,77 @@ function renderPractice() {
       return span;
     }),
   );
+
+  if (shouldAnimate && prevWordRect !== null) {
+    const nextWordRect = promptWord.getBoundingClientRect();
+    const stepPx = prevFirstRect
+      ? Math.max(24, prevFirstRect.left - nextWordRect.left)
+      : Math.max(48, prevWordRect.width + 20);
+    promptAnimations.push(
+      promptWord.animate(
+        [
+          { transform: `translateX(${stepPx}px)`, opacity: 0.52 },
+          { transform: "translateX(0)", opacity: 1 },
+        ],
+        { duration: SLIDE_DURATION_MS, easing: SLIDE_EASING },
+      ),
+    );
+    if (previousTarget) {
+      promptOutgoing.textContent = previousTarget;
+      const outgoingAnimation = promptOutgoing.animate(
+        [
+          { transform: "translateX(0)", opacity: 0.85 },
+          { transform: `translateX(${-stepPx}px)`, opacity: 0 },
+        ],
+        { duration: 180, easing: SLIDE_EASING },
+      );
+      outgoingAnimation.onfinish = () => {
+        promptOutgoing.textContent = "";
+      };
+      promptAnimations.push(outgoingAnimation);
+    }
+    const nextFirst = promptUpcoming.children[0];
+    if (nextFirst instanceof HTMLElement) {
+      const dx1 = prevSecondRect
+        ? Math.max(
+            24,
+            prevSecondRect.left - nextFirst.getBoundingClientRect().left,
+          )
+        : stepPx;
+      promptAnimations.push(
+        nextFirst.animate(
+          [
+            { transform: `translateX(${dx1}px)`, opacity: 0.3 },
+            { transform: "translateX(0)", opacity: 0.52 },
+          ],
+          { duration: SLIDE_DURATION_MS, easing: SLIDE_EASING },
+        ),
+      );
+    }
+    const nextSecond = promptUpcoming.children[1];
+    if (nextSecond instanceof HTMLElement) {
+      promptAnimations.push(
+        nextSecond.animate(
+          [
+            { transform: `translateX(${stepPx}px)`, opacity: 0 },
+            { transform: "translateX(0)", opacity: 0.3 },
+          ],
+          { duration: SLIDE_DURATION_MS, easing: SLIDE_EASING },
+        ),
+      );
+    }
+    if (prefs.showReading) {
+      promptAnimations.push(
+        promptHint.animate(
+          [
+            { transform: "translateX(12px)", opacity: 0 },
+            { transform: "translateX(0)", opacity: 1 },
+          ],
+          { duration: 180, easing: SLIDE_EASING },
+        ),
+      );
+    }
+  }
 }
 
 /** @returns {void} */
@@ -560,7 +665,7 @@ function evaluateInput() {
     } else if (practice.status === "running") {
       startTick();
     }
-    renderPractice();
+    renderPractice(!finished);
     return;
   }
   if (status === "mismatch") {
@@ -586,7 +691,7 @@ function skipWord() {
   if (finished) {
     stopTick();
   }
-  renderPractice();
+  renderPractice(!finished);
   focusInput();
 }
 

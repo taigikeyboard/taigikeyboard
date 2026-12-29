@@ -191,6 +191,7 @@ body.practice main {
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: baseline;
   row-gap: 0.35rem;
+  overflow: hidden;
   padding: 1.5rem 1.25rem 1.25rem;
   border: 1px solid var(--hairline);
   border-radius: 16px;
@@ -202,6 +203,25 @@ body.practice main {
 .results-card[hidden],
 body.practice #editor[hidden] {
   display: none;
+}
+
+.prompt-outgoing {
+  grid-column: 2;
+  grid-row: 1;
+  justify-self: center;
+  display: flex;
+  justify-content: center;
+  width: 0;
+  min-height: 1.35em;
+  overflow: visible;
+  color: var(--text);
+  font-family: var(--text-font);
+  font-size: clamp(1.85rem, 6.5vw, 2.75rem);
+  font-weight: 600;
+  line-height: 1.25;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
 }
 
 .prompt-word {
@@ -446,6 +466,12 @@ body.practice .practice-section-note {
   .practice-card {
     grid-template-columns: auto minmax(0, 1fr);
     text-align: left;
+  }
+
+  .prompt-outgoing {
+    grid-column: 1;
+    justify-self: start;
+    justify-content: flex-start;
   }
 
   .prompt-word {
