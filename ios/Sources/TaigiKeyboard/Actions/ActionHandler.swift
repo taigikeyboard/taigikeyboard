@@ -349,6 +349,14 @@ public class ActionHandler: StandardKeyboardActionHandler {
             }
 
             super.handle(gesture, on: action)
+            // On press, as KeyboardKit's own page keys: `123` turns the page on press and leaves `ABC` under the
+            // finger, so a release on `ABC` may belong to `123`.
+            if gesture == .press, action == .goodTaigiEnglish {
+                performInputEvent {
+                    showLetters(of: .english)
+                    retainAutoSpaceArm()
+                }
+            }
             return
         }
 

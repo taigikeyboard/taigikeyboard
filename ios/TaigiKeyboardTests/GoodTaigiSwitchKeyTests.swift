@@ -61,6 +61,23 @@ final class GoodTaigiSwitchKeyTests: XCTestCase {
         }
     }
 
+    /// `123` turns the page on press, which puts `ABC` under the finger: the release of that same tap goes to `ABC`.
+    func testNumericKeyOfTheEnglishRow_staysOnTheSymbolPageOnceReleased() throws {
+        let context = controller.state.keyboardContext
+        let handler = try XCTUnwrap(controller.actionHandler)
+        // KeyboardKit resets the page on the main queue once the keyboard appears.
+        RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+        SharedSettings.shared.inputMode = .english
+        context.keyboardType = .alphabetic
+        handler.handle(.press, on: .keyboardType(.numeric))
+        XCTAssertEqual(context.keyboardType, .numeric)
+        for gesture in [Keyboard.Gesture.release, .end] {
+            handler.handle(gesture, on: .goodTaigiEnglish)
+        }
+        RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+        XCTAssertEqual(context.keyboardType, .numeric)
+    }
+
     func testFeedback_isThatOfTheOtherPageKeys() throws {
         let handler = try XCTUnwrap(controller.actionHandler)
         handler.feedbackContext.settings.isAudioFeedbackEnabled = true
