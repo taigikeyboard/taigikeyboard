@@ -251,14 +251,20 @@ test("masks the three interfering settings during practice without altering save
       hanLoInWordHyphenEnabled: true,
       autoSpaceEnabled: true,
       outputBothScripts: true,
+      moeDictEnabled: false,
+      iTaigiDictEnabled: true,
+      variantEnabled: true,
+      lkkDictEnabled: true,
+      devDictEnabled: false,
     },
   });
 
-  // The three masked checkboxes are unchecked, disabled, and annotated.
+  // The forced-off checkboxes are unchecked, disabled, and annotated.
   for (const name of [
     "outputBothScripts",
     "khinsiannInHanjiEnabled",
     "hanLoInWordHyphenEnabled",
+    "lkkDictEnabled",
   ]) {
     const checkbox = page.locator(`input[name="${name}"]`);
     await expect(checkbox).not.toBeChecked();
@@ -267,6 +273,23 @@ test("masks the three interfering settings during practice without altering save
       checkbox.locator("..").locator(".practice-disabled-note"),
     ).toBeVisible();
   }
+  // Manage Dictionaries toggles are locked to compiled defaults with a notice.
+  await expect(page.locator("[data-practice-dict-note]")).toBeVisible();
+  for (const name of ["moeDictEnabled", "devDictEnabled"]) {
+    const checkbox = page.locator(`input[name="${name}"]`);
+    await expect(checkbox).toBeChecked();
+    await expect(checkbox).toBeDisabled();
+  }
+  for (const name of ["iTaigiDictEnabled", "variantEnabled"]) {
+    const checkbox = page.locator(`input[name="${name}"]`);
+    await expect(checkbox).not.toBeChecked();
+    await expect(checkbox).toBeDisabled();
+  }
+  const dictReset = page
+    .locator('summary[data-i18n="desktop.dictionarySourcesLink"]')
+    .locator("..")
+    .locator(".setting-reset");
+  await expect(dictReset).toBeDisabled();
   // Auto-space settings stay enabled and checked.
   await expect(page.locator('input[name="autoSpaceEnabled"]')).toBeEnabled();
   await expect(page.locator('input[name="autoSpaceEnabled"]')).toBeChecked();
@@ -349,7 +372,7 @@ test("masks the three interfering settings during practice without altering save
   await input.press("Enter");
   await expect(page.locator("#stat-progress")).toHaveText("2");
 
-  // Returning to index.html restores all three original saved settings untouched.
+  // Returning to index.html restores all original saved settings untouched.
   await page.goto("/index.html");
   await expectState(page, "ready");
   const stored = await page.evaluate(() =>
@@ -358,6 +381,11 @@ test("masks the three interfering settings during practice without altering save
   expect(stored.values.khinsiannInHanjiEnabled).toBe(true);
   expect(stored.values.hanLoInWordHyphenEnabled).toBe(true);
   expect(stored.values.outputBothScripts).toBe(true);
+  expect(stored.values.moeDictEnabled).toBe(false);
+  expect(stored.values.iTaigiDictEnabled).toBe(true);
+  expect(stored.values.variantEnabled).toBe(true);
+  expect(stored.values.lkkDictEnabled).toBe(true);
+  expect(stored.values.devDictEnabled).toBe(false);
   await expect(
     page.locator('input[name="khinsiannInHanjiEnabled"]'),
   ).toBeChecked();
@@ -365,6 +393,11 @@ test("masks the three interfering settings during practice without altering save
     page.locator('input[name="hanLoInWordHyphenEnabled"]'),
   ).toBeChecked();
   await expect(page.locator('input[name="outputBothScripts"]')).toBeChecked();
+  await expect(page.locator('input[name="moeDictEnabled"]')).not.toBeChecked();
+  await expect(page.locator('input[name="iTaigiDictEnabled"]')).toBeChecked();
+  await expect(page.locator('input[name="variantEnabled"]')).toBeChecked();
+  await expect(page.locator('input[name="lkkDictEnabled"]')).toBeChecked();
+  await expect(page.locator('input[name="devDictEnabled"]')).not.toBeChecked();
 });
 
 test("handles same-mode click mid-composition, paste-started countdown, and foreign IME composition", async ({

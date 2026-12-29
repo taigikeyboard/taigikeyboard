@@ -16,8 +16,9 @@
 /** @typedef {import("../types/shared.d.ts").SettingsValue} SettingsValue */
 
 /**
- * Settings forced off during typing practice so commits stay predictable
- * without changing what the writing page keeps in `taigi.settings`.
+ * Settings forced off during typing practice so commits and word pools stay
+ * predictable without changing what the writing page keeps in
+ * `taigi.settings`.
  *
  * @type {readonly string[]}
  */
@@ -25,6 +26,53 @@ export const PRACTICE_DISABLED_SETTINGS = Object.freeze([
   "outputBothScripts",
   "khinsiannInHanjiEnabled",
   "hanLoInWordHyphenEnabled",
+  "lkkDictEnabled",
+  "customDictEnabled",
+]);
+
+/**
+ * Dictionary toggles locked to their compiled defaults during typing practice
+ * (deleted from the effective document on read without altering what
+ * `taigi.settings` keeps for the writing page).
+ *
+ * @type {readonly string[]}
+ */
+export const PRACTICE_DEFAULT_DICTIONARY_SETTINGS = Object.freeze([
+  "moeDictEnabled",
+  "kautianAltReadingEnabled",
+  "kautianAccentLukangEnabled",
+  "kautianAccentSansiaEnabled",
+  "kautianAccentTaipakEnabled",
+  "kautianAccentGilanEnabled",
+  "kautianAccentTainanEnabled",
+  "kautianAccentKaohsiungEnabled",
+  "kautianAccentKinmenEnabled",
+  "kautianAccentMakungEnabled",
+  "kautianAccentSintikEnabled",
+  "kautianAccentTaichungEnabled",
+  "kautianNameAppendixEnabled",
+  "newwordDictEnabled",
+  "kunggeDictEnabled",
+  "sttiDictEnabled",
+  "iTaigiDictEnabled",
+  "taiwanJapanDictEnabled",
+  "taiHuaDictEnabled",
+  "taiwanPlantDictEnabled",
+  "variantEnabled",
+  "khiin",
+  "khpooDictEnabled",
+  "devDictEnabled",
+]);
+
+/**
+ * Every setting key whose stored value is preserved untouched across practice
+ * writes.
+ *
+ * @type {readonly string[]}
+ */
+export const PRACTICE_LOCKED_SETTINGS = Object.freeze([
+  ...PRACTICE_DISABLED_SETTINGS,
+  ...PRACTICE_DEFAULT_DICTIONARY_SETTINGS,
 ]);
 
 /** @type {readonly number[]} */
@@ -41,7 +89,9 @@ const POJ_NASAL_UPPER = "\u1d3a";
 const POJ_NASAL_LOWER = "\u207f";
 
 /**
- * Returns a copy of `document` with the practice-masked keys set to `false`.
+ * Returns a copy of `document` with forced-off keys set to `false` and
+ * default-locked dictionary keys omitted so controls and the engine use
+ * compiled defaults.
  *
  * @param {SettingsDocument} document
  * @returns {SettingsDocument}
@@ -52,11 +102,14 @@ export function maskPracticeDocument(document) {
   for (const key of PRACTICE_DISABLED_SETTINGS) {
     values[key] = false;
   }
+  for (const key of PRACTICE_DEFAULT_DICTIONARY_SETTINGS) {
+    delete values[key];
+  }
   return { ...document, values };
 }
 
 /**
- * Restores the original stored value (or key absence) of every masked key
+ * Restores the original stored value (or key absence) of every locked key
  * from `stored` into a copy of `next`.
  *
  * @param {SettingsDocument} next
@@ -66,7 +119,7 @@ export function maskPracticeDocument(document) {
 export function restoreMaskedKeys(next, stored) {
   /** @type {Record<string, SettingsValue>} */
   const values = { ...next.values };
-  for (const key of PRACTICE_DISABLED_SETTINGS) {
+  for (const key of PRACTICE_LOCKED_SETTINGS) {
     if (Object.hasOwn(stored.values, key)) {
       values[key] = stored.values[key];
     } else {
@@ -168,20 +221,6 @@ export function formatRomanWithSeparator(roman, separator) {
 }
 
 /**
- * Selects the Hanji display text for `word` under `values` (applying POJ
- * spelling for Han-Lo entries when `inputMode === "poj"`).
- *
- * @param {PracticeWord} word
- * @param {Record<string, SettingsValue>} values
- * @returns {string}
- */
-function targetHanji(word, values) {
-  return values.inputMode === "poj" && word.hanjiPoj
-    ? word.hanjiPoj
-    : word.hanji;
-}
-
-/**
  * Builds the prompt target and optional reading hint for `word` under the
  * active settings document values.
  *
@@ -192,7 +231,7 @@ function targetHanji(word, values) {
 export function renderPracticePrompt(word, values) {
   const scriptMode = activeTargetScript(values);
   const primary = word.readings[0];
-  const hanji = targetHanji(word, values);
+  const hanji = word.hanji;
   if (scriptMode === "hanji") {
     const inputMode =
       values.inputMode === "poj" || values.inputMode === "tps"
@@ -237,26 +276,6 @@ function normalizeRoman(text) {
 }
 
 /**
- * Filters `words` to entries reachable under `values`. In romanization/TPS
- * output modes all words are always reachable; in Hanji mode, words whose
- * required dictionary toggle is explicitly `false` are excluded.
- *
- * @param {readonly PracticeWord[]} words
- * @param {Record<string, SettingsValue>} values
- * @returns {readonly PracticeWord[]}
- */
-export function eligiblePracticeWords(words, values) {
-  if (activeTargetScript(values) !== "hanji") {
-    return words;
-  }
-  const filtered = words.filter(
-    (word) =>
-      word.requiresDict === undefined || values[word.requiresDict] !== false,
-  );
-  return filtered.length > 0 ? filtered : words;
-}
-
-/**
  * Normalizes a TPS Bopomofo string for comparison: NFC, fold `ㆳ` to `ㆪ`,
  * fold entering-tone spacing dot `˙` (`U+02D9`) after `ㆴㆵㆻㆷ` to combining
  * dot above (`U+0307`) before dropping whitespace.
@@ -287,7 +306,7 @@ export function checkPracticeAnswer(committed, word, values) {
   const scriptMode = activeTargetScript(values);
   if (scriptMode === "hanji") {
     const actual = committed.normalize("NFC").replace(/\s+/g, "");
-    const expected = targetHanji(word, values).normalize("NFC");
+    const expected = word.hanji.normalize("NFC");
     if (actual === expected) {
       return "match";
     }
@@ -414,32 +433,6 @@ export class PracticeSession {
     this.#mode = mode;
     this.#target = target;
     this.reset();
-  }
-
-  /**
-   * Replaces the eligible word pool without resetting the active run.
-   * Returns `true` if the current target word changed.
-   *
-   * @param {readonly PracticeWord[]} words
-   * @returns {boolean}
-   */
-  setWords(words) {
-    if (words.length === 0) {
-      throw new Error("practice word pool must not be empty");
-    }
-    if (
-      words.length === this.#words.length &&
-      words.every((word, index) => word === this.#words[index])
-    ) {
-      return false;
-    }
-    this.#words = words;
-    const allowed = new Set(words.map((word) => word.hanji));
-    const previousCurrent = this.#queue[0]?.hanji ?? null;
-    this.#queue = this.#queue.filter((word) => allowed.has(word.hanji));
-    this.#lastQueuedHanji = this.#queue.at(-1)?.hanji ?? null;
-    this.#ensureQueue(1 + PREVIEW_COUNT);
-    return (this.#queue[0]?.hanji ?? null) !== previousCurrent;
   }
 
   /** @returns {void} */

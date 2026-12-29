@@ -13,8 +13,8 @@ import {
   createPracticeSettingsStore,
   DEFAULT_TIME_TARGET,
   DEFAULT_WORD_TARGET,
-  eligiblePracticeWords,
   maskPracticeDocument,
+  PRACTICE_DEFAULT_DICTIONARY_SETTINGS,
   PRACTICE_DISABLED_SETTINGS,
   PracticeSession,
   renderPracticePrompt,
@@ -242,13 +242,14 @@ let matchFlashTimer;
 let tickTimer;
 
 showReadingInput.checked = prefs.showReading;
-syncWordPool();
 syncModeControls();
 renderPractice();
 
 /**
- * Forces the three masked settings unchecked and disabled after every
- * `Settings.#show()` pass, adding an explanatory note beneath each label.
+ * Forces the masked settings unchecked/disabled and locks Manage Dictionaries
+ * toggles to their compiled defaults after every `Settings.#show()` pass,
+ * adding explanatory notes beneath each forced-off label and at the top of
+ * the dictionary section.
  *
  * @returns {void}
  */
@@ -275,21 +276,43 @@ function disableMaskedControls() {
     }
     note.textContent = noteText;
   }
+  for (const name of PRACTICE_DEFAULT_DICTIONARY_SETTINGS) {
+    const control = form.elements.namedItem(name);
+    if (!(control instanceof HTMLInputElement)) {
+      continue;
+    }
+    control.checked = control.defaultChecked;
+    control.disabled = true;
+  }
+  const dictSummary = form.querySelector(
+    'summary[data-i18n="desktop.dictionarySourcesLink"]',
+  );
+  const dictSection = dictSummary?.closest("details");
+  if (
+    dictSummary instanceof HTMLElement &&
+    dictSection instanceof HTMLElement
+  ) {
+    let sectionNote = dictSection.querySelector(
+      ":scope > [data-practice-dict-note]",
+    );
+    if (!(sectionNote instanceof HTMLElement)) {
+      const created = document.createElement("p");
+      created.className = "practice-disabled-note practice-section-note";
+      created.dataset.practiceDictNote = "";
+      dictSummary.after(created);
+      sectionNote = created;
+    }
+    sectionNote.textContent = translate("web.practiceDictionariesLocked");
+    const resetButton = dictSection.querySelector(".setting-reset");
+    if (resetButton instanceof HTMLButtonElement) {
+      resetButton.disabled = true;
+    }
+  }
 }
 
 /** @returns {Record<string, import("../types/shared.d.ts").SettingsValue>} */
 function currentSettingsValues() {
   return /** @type {SettingsDocument} */ (JSON.parse(settings.json)).values;
-}
-
-/** @returns {void} */
-function syncWordPool() {
-  const changed = practice.setWords(
-    eligiblePracticeWords(PRACTICE_WORDS, currentSettingsValues()),
-  );
-  if (changed) {
-    clearInputAndSession(true);
-  }
 }
 
 /** @returns {void} */
@@ -823,7 +846,6 @@ function changeSettings(json) {
   redrawShortcuts();
   redrawTelexGuide();
   redrawModeLine();
-  syncWordPool();
   syncModeControls();
   renderPractice();
   evaluateInput();
@@ -886,9 +908,13 @@ function apply(reply) {
     const rawReply = /** @type {SettingsDocument} */ (
       JSON.parse(reply.settings)
     );
-    const hasLeakedMask = PRACTICE_DISABLED_SETTINGS.some(
-      (key) => rawReply.values[key] !== false,
-    );
+    const hasLeakedMask =
+      PRACTICE_DISABLED_SETTINGS.some(
+        (key) => rawReply.values[key] !== false,
+      ) ||
+      PRACTICE_DEFAULT_DICTIONARY_SETTINGS.some((key) =>
+        Object.hasOwn(rawReply.values, key),
+      );
     settings.adopt(JSON.stringify(maskPracticeDocument(rawReply)));
     disableMaskedControls();
     if (hasLeakedMask) {
@@ -897,7 +923,6 @@ function apply(reply) {
     redrawShortcuts();
     redrawTelexGuide();
     redrawModeLine();
-    syncWordPool();
     syncModeControls();
     renderPractice();
   }

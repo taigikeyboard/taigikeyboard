@@ -290,6 +290,7 @@ export const STRINGS = {
     "web.practiceStartHint": "開始拍字就開始計時",
     "web.practiceDoneTitle": "練習結果",
     "web.practiceSettingOff": "練習時暫時關掉，原底 ê 設定會保留。",
+    "web.practiceDictionariesLocked": "練習時固定用預設辭典（漢羅合用建議用字關掉），原底 ê 設定會保留。",
     "web.practiceHistory": "詞紀錄"
   },
   "en": {
@@ -581,6 +582,7 @@ export const STRINGS = {
     "web.practiceStartHint": "Timer starts on your first keystroke",
     "web.practiceDoneTitle": "Results",
     "web.practiceSettingOff": "Off during practice; your saved setting is kept.",
+    "web.practiceDictionariesLocked": "Locked to defaults during practice (with Han-Lo Recommended Characters off); your saved settings are kept.",
     "web.practiceHistory": "Words"
   },
   "ja": {
@@ -872,6 +874,7 @@ export const STRINGS = {
     "web.practiceStartHint": "最初の入力でタイマーが開始します",
     "web.practiceDoneTitle": "結果",
     "web.practiceSettingOff": "練習中はオフになります（保存済みの設定は維持されます）。",
+    "web.practiceDictionariesLocked": "練習中は既定の辞書に固定されます（漢羅併用 推奨用字はオフ、保存済みの設定は維持されます）。",
     "web.practiceHistory": "入力した語"
   },
   "tailo": {
@@ -1163,6 +1166,7 @@ export const STRINGS = {
     "web.practiceStartHint": "Khai-sí phah-jī tō khai-sí kè-sî",
     "web.practiceDoneTitle": "Liān-si̍p kiat-kó",
     "web.practiceSettingOff": "Liān-si̍p sî tsiām-sî kuainn--tiāu, guân-té ê siat-tīng ē pó-liû.",
+    "web.practiceDictionariesLocked": "Liān-si̍p sî kòo-tīng iōng ī-siat sû-tián (Hàn-lô ha̍p-iōng kiàn-gī iōng-jī kuainn--tiāu), guân-té ê siat-tīng ē pó-liû.",
     "web.practiceHistory": "Sû kì-lo̍k"
   },
   "poj": {
@@ -1454,6 +1458,7 @@ export const STRINGS = {
     "web.practiceStartHint": "Khai-sí phah-jī tō khai-sí kè-sî",
     "web.practiceDoneTitle": "Liān-si̍p kiat-kó",
     "web.practiceSettingOff": "Liān-si̍p sî chiām-sî koaiⁿ--tiāu, goân-té ê siat-tēng ē pó-liû.",
+    "web.practiceDictionariesLocked": "Liān-si̍p sî kò͘-tēng iōng ī-siat sû-tián (Hàn-lô ha̍p-iōng kiàn-gī iōng-jī koaiⁿ--tiāu), goân-té ê siat-tēng ē pó-liû.",
     "web.practiceHistory": "Sû kì-lo̍k"
   }
 };

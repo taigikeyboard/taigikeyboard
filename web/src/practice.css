@@ -407,6 +407,10 @@ body.practice .practice-disabled-note {
   line-height: 1.45;
 }
 
+body.practice .practice-section-note {
+  margin: 0.25rem 0 0.75rem;
+}
+
 @media (max-width: 560px) {
   body.practice {
     padding: 3.25rem 1rem 2rem;

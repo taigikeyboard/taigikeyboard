@@ -9,11 +9,11 @@ import {
   activeTargetScript,
   checkPracticeAnswer,
   createPracticeSettingsStore,
-  eligiblePracticeWords,
   formatRomanWithSeparator,
+  PRACTICE_DEFAULT_DICTIONARY_SETTINGS,
   PRACTICE_DISABLED_SETTINGS,
+  PRACTICE_LOCKED_SETTINGS,
   PracticeSession,
-  renderPracticePrompt,
 } from "../src/practice_session.js";
 import { PRACTICE_WORDS } from "../src/practice_words.js";
 import { initSync, Session } from "../target/pkg/taigi_web.js";
@@ -108,12 +108,18 @@ function createLoadedSession(settingsJson = "{}") {
   return session;
 }
 
-test("createPracticeSettingsStore masks the three keys on read without clobbering stored values", () => {
+test("createPracticeSettingsStore locks masked and dictionary keys without clobbering stored values", () => {
   const mem = memoryStore({
     inputMode: "tl",
     khinsiannInHanjiEnabled: true,
     hanLoInWordHyphenEnabled: true,
     outputBothScripts: true,
+    lkkDictEnabled: true,
+    customDictEnabled: true,
+    moeDictEnabled: false,
+    iTaigiDictEnabled: true,
+    variantEnabled: true,
+    devDictEnabled: false,
     autoSpaceEnabled: true,
     hanLoAutoSpaceEnabled: true,
   });
@@ -123,10 +129,13 @@ test("createPracticeSettingsStore masks the three keys on read without clobberin
   for (const key of PRACTICE_DISABLED_SETTINGS) {
     assert.equal(read.values[key], false);
   }
+  for (const key of PRACTICE_DEFAULT_DICTIONARY_SETTINGS) {
+    assert.equal(Object.hasOwn(read.values, key), false);
+  }
   assert.equal(read.values.autoSpaceEnabled, true);
   assert.equal(read.values.hanLoAutoSpaceEnabled, true);
 
-  // Writing a chord update (reply.settings) preserves the original true values.
+  // Writing a chord update (reply.settings) preserves every saved value.
   practiceStore.write(
     JSON.stringify({
       revision: 2,
@@ -140,6 +149,12 @@ test("createPracticeSettingsStore masks the three keys on read without clobberin
   assert.equal(mem.peek().values.khinsiannInHanjiEnabled, true);
   assert.equal(mem.peek().values.hanLoInWordHyphenEnabled, true);
   assert.equal(mem.peek().values.outputBothScripts, true);
+  assert.equal(mem.peek().values.lkkDictEnabled, true);
+  assert.equal(mem.peek().values.customDictEnabled, true);
+  assert.equal(mem.peek().values.moeDictEnabled, false);
+  assert.equal(mem.peek().values.iTaigiDictEnabled, true);
+  assert.equal(mem.peek().values.variantEnabled, true);
+  assert.equal(mem.peek().values.devDictEnabled, false);
 
   // Concurrent edit in another tab turning one masked key off is preserved.
   mem.setExternal({
@@ -148,15 +163,21 @@ test("createPracticeSettingsStore masks the three keys on read without clobberin
       inputMode: "poj",
       khinsiannInHanjiEnabled: false,
       outputBothScripts: true,
+      lkkDictEnabled: true,
+      moeDictEnabled: true,
     },
   });
   practiceStore.write(JSON.stringify({ revision: 4, values: {} }));
   assert.equal(mem.peek().values.khinsiannInHanjiEnabled, false);
   assert.equal(mem.peek().values.outputBothScripts, true);
+  assert.equal(mem.peek().values.lkkDictEnabled, true);
+  assert.equal(mem.peek().values.moeDictEnabled, true);
   assert.equal(
     Object.hasOwn(mem.peek().values, "hanLoInWordHyphenEnabled"),
     false,
   );
+  assert.equal(Object.hasOwn(mem.peek().values, "customDictEnabled"), false);
+  assert.equal(Object.hasOwn(mem.peek().values, "variantEnabled"), false);
 });
 
 test("activeTargetScript mirrors engine script precedence across modes", () => {
@@ -204,12 +225,10 @@ test("formatRomanWithSeparator handles hyphen, space, none, and khinsiann runs",
   assert.equal(formatRomanWithSeparator("tńg--lâi", "none"), "tńg·lâi");
 });
 
-test("checkPracticeAnswer handles Hanji, Romanization, POJ nasal case, Han-Lo POJ, and TPS", () => {
+test("checkPracticeAnswer handles Hanji, Romanization, POJ nasal case, and TPS", () => {
   const taiuan = wordOf("台灣");
   const tnglai = wordOf("轉來");
-  const siannmih = wordOf("啥mih");
-  const ingam = wordOf("ing暗");
-  const loolat = wordOf("lóo力");
+  const huannhi = wordOf("歡喜");
 
   assert.equal(checkPracticeAnswer("", taiuan, {}), "empty");
   assert.equal(checkPracticeAnswer("   ", taiuan, {}), "empty");
@@ -217,22 +236,6 @@ test("checkPracticeAnswer handles Hanji, Romanization, POJ nasal case, Han-Lo PO
   assert.equal(checkPracticeAnswer("台灣", taiuan, {}), "match");
   assert.equal(checkPracticeAnswer("台灣 ", taiuan, {}), "match");
   assert.equal(checkPracticeAnswer("臺", taiuan, {}), "mismatch");
-
-  // Han-Lo with auto-space and POJ rendering
-  assert.equal(checkPracticeAnswer("啥 mih ", siannmih, {}), "match");
-  assert.equal(checkPracticeAnswer("啥mih", siannmih, {}), "match");
-  assert.equal(
-    renderPracticePrompt(ingam, { inputMode: "poj" }).target,
-    "eng暗",
-  );
-  assert.equal(
-    checkPracticeAnswer("eng 暗 ", ingam, { inputMode: "poj" }),
-    "match",
-  );
-  assert.equal(
-    checkPracticeAnswer("ló\u0358 力 ", loolat, { inputMode: "poj" }),
-    "match",
-  );
 
   // Romanization ignores separator and case / POJ uppercase nasal, keeps tones strict
   const romanValues = { inputMode: "tl", isTranslateSwapped: false };
@@ -243,7 +246,7 @@ test("checkPracticeAnswer handles Hanji, Romanization, POJ nasal case, Han-Lo PO
   assert.equal(checkPracticeAnswer("tài-uân", taiuan, romanValues), "mismatch");
   assert.equal(checkPracticeAnswer("tńg ·lâi", tnglai, romanValues), "match");
   assert.equal(
-    checkPracticeAnswer("SIÁ\u1d3a MIH", siannmih, {
+    checkPracticeAnswer("HOA\u1d3a HÍ", huannhi, {
       inputMode: "poj",
       isTranslateSwapped: false,
     }),
@@ -288,75 +291,28 @@ test("checkPracticeAnswer handles Hanji, Romanization, POJ nasal case, Han-Lo PO
   assert.equal(checkPracticeAnswer("ㄉㄚㆻ ˙ㄍㆤ", takke, tpsRaw), "mismatch");
 });
 
-test("eligiblePracticeWords and PracticeSession.setWords filter unreachable words without resetting", () => {
-  const noLkk = eligiblePracticeWords(PRACTICE_WORDS, {
-    lkkDictEnabled: false,
-  });
-  assert.equal(noLkk.length, 158);
-  assert.equal(
-    noLkk.some((word) => word.requiresDict === "lkkDictEnabled"),
-    false,
+test("PRACTICE_LOCKED_SETTINGS covers every Manage Dictionaries control in practice.html", () => {
+  const html = readFileSync(
+    new URL("../src/practice.html", import.meta.url),
+    "utf8",
   );
-
-  const noDev = eligiblePracticeWords(PRACTICE_WORDS, {
-    devDictEnabled: false,
-  });
-  assert.equal(noDev.length, 163);
-  assert.equal(
-    noDev.some((word) => word.hanji === "台灣"),
-    false,
+  const summaryMarker = 'data-i18n="desktop.dictionarySourcesLink"';
+  const summaryAt = html.indexOf(summaryMarker);
+  assert.ok(summaryAt >= 0, "missing Manage Dictionaries summary");
+  const sectionEnd = html.indexOf("</details>", summaryAt);
+  assert.ok(sectionEnd > summaryAt, "missing </details>");
+  const section = html.slice(summaryAt, sectionEnd);
+  const names = Array.from(
+    section.matchAll(/<input[^>]*\bname="([^"]+)"/g),
+    (match) => match[1],
   );
-
-  const noBoth = eligiblePracticeWords(PRACTICE_WORDS, {
-    lkkDictEnabled: false,
-    devDictEnabled: false,
-  });
-  assert.equal(noBoth.length, 157);
-
-  assert.equal(
-    eligiblePracticeWords(PRACTICE_WORDS, {
-      inputMode: "tl",
-      isTranslateSwapped: false,
-      lkkDictEnabled: false,
-      devDictEnabled: false,
-    }).length,
-    164,
+  assert.ok(
+    names.length >= 25,
+    `expected >=25 dictionary inputs, got ${names.length}`,
   );
-  assert.equal(
-    eligiblePracticeWords(PRACTICE_WORDS, {
-      inputMode: "tps",
-      candidateWindowEnabled: false,
-      lkkDictEnabled: false,
-      devDictEnabled: false,
-    }).length,
-    164,
-  );
-
-  const taiuan = wordOf("台灣");
-  const siannmih = wordOf("啥mih");
-  const anne = wordOf("按呢");
-  const session = new PracticeSession([taiuan, siannmih, anne], {
-    mode: "words",
-    target: 10,
-    random: () => 0,
-  });
-  session.startIfReady(1000);
-  session.completeCurrent(2000, session.current.hanji);
-  const currentBefore = session.current;
-  const kept = session.setWords([currentBefore, anne]);
-  assert.equal(kept, false);
-  assert.equal(session.current.hanji, currentBefore.hanji);
-  assert.equal(session.snapshot(2500).completed, 1);
-
-  const replacement = [taiuan, siannmih, anne].find(
-    (word) => word.hanji !== currentBefore.hanji,
-  );
-  assert.ok(replacement);
-  const changed = session.setWords([replacement]);
-  assert.equal(changed, true);
-  assert.equal(session.current.hanji, replacement.hanji);
-  assert.equal(session.status, "running");
-  assert.equal(session.snapshot(3000).completed, 1);
+  const locked = new Set(PRACTICE_LOCKED_SETTINGS);
+  const missing = names.filter((name) => !locked.has(name));
+  assert.deepEqual(missing, []);
 });
 
 test("PracticeSession handles timer expiry, word target completion, draw-bag repeats, skip, and reset", () => {
@@ -413,8 +369,18 @@ test("PracticeSession handles timer expiry, word target completion, draw-bag rep
   }
 });
 
-test("WASM: every word in PRACTICE_WORDS is reachable under default settings", () => {
-  const session = createLoadedSession("{}");
+test("WASM: every word in PRACTICE_WORDS is reachable with locked default dicts and lkk/custom off", () => {
+  assert.equal(PRACTICE_WORDS.length, 158);
+  const mem = memoryStore({
+    lkkDictEnabled: true,
+    customDictEnabled: true,
+    moeDictEnabled: false,
+    devDictEnabled: false,
+    iTaigiDictEnabled: true,
+    variantEnabled: true,
+  });
+  const practiceStore = createPracticeSettingsStore(mem.raw);
+  const session = createLoadedSession(JSON.stringify(practiceStore.read()));
   /** @type {string[]} */
   const unreachable = [];
   for (const word of PRACTICE_WORDS) {
@@ -432,35 +398,19 @@ test("WASM: every word in PRACTICE_WORDS is reachable under default settings", (
     cancel(session);
   }
   assert.deepEqual(unreachable, []);
-});
 
-test("WASM: eligible words stay reachable with optional dicts off, and TPS raw matches with spaces", () => {
-  const dictOffValues = {
-    lkkDictEnabled: false,
-    devDictEnabled: false,
-  };
-  const dictOffSession = createLoadedSession(
-    JSON.stringify({ values: dictOffValues }),
+  // lkkDictEnabled is forced off: 啥mih / 啥 mih must not appear.
+  const siannReplies = type(session, "siann2mih4");
+  const siannTable = lastOf(
+    siannReplies.at(-1) ?? { handled: false, emits: [] },
+    "lookupTable",
   );
-  const eligible = eligiblePracticeWords(PRACTICE_WORDS, dictOffValues);
-  assert.equal(eligible.length, 157);
-  /** @type {string[]} */
-  const unreachable = [];
-  for (const word of eligible) {
-    const reading = word.readings[0];
-    const keys = tlToKeys(reading.tl);
-    const replies = type(dictOffSession, keys);
-    const last = replies.at(-1);
-    const table = last && lastOf(last, "lookupTable");
-    const found = Boolean(
-      table?.cells.some((cell) => cell.text === word.hanji),
-    );
-    if (!found) {
-      unreachable.push(`${word.hanji} (${reading.tl} -> ${keys})`);
-    }
-    cancel(dictOffSession);
-  }
-  assert.deepEqual(unreachable, []);
+  assert.equal(
+    siannTable?.cells.some((cell) => /mih/i.test(cell.text)),
+    false,
+    `expected no lkk Han-Lo candidate in ${JSON.stringify(siannTable?.cells)}`,
+  );
+  cancel(session);
 
   /** @param {import("../types/shared.d.ts").Reply} reply */
   const committedText = (reply) =>
@@ -471,7 +421,9 @@ test("WASM: eligible words stay reachable with optional dicts off, and TPS raw m
 
   /** @param {Record<string, string | boolean>} tpsValues */
   const checkTpsPool = (tpsValues) => {
-    const session = createLoadedSession(JSON.stringify({ values: tpsValues }));
+    const tpsSession = createLoadedSession(
+      JSON.stringify({ values: tpsValues }),
+    );
     /** @type {string[]} */
     const mismatched = [];
     for (const word of PRACTICE_WORDS) {
@@ -481,22 +433,22 @@ test("WASM: eligible words stay reachable with optional dicts off, and TPS raw m
         .replace(/\s+/g, " ")
         .replaceAll("\u02d9", "")
         .replaceAll("\u0307", "\u02d9");
-      session.disarmAutoSpace();
+      tpsSession.disarmAutoSpace();
       let committed = "";
       for (const glyph of Array.from(sequence)) {
         if (glyph === " ") {
-          committed += committedText(press(session, " ", "Space"));
+          committed += committedText(press(tpsSession, " ", "Space"));
         } else {
-          committed += committedText(JSON.parse(session.tpsKeyPress(glyph)));
+          committed += committedText(JSON.parse(tpsSession.tpsKeyPress(glyph)));
         }
       }
-      committed += committedText(press(session, "Enter", "Enter"));
+      committed += committedText(press(tpsSession, "Enter", "Enter"));
       if (checkPracticeAnswer(committed, word, tpsValues) !== "match") {
         mismatched.push(
           `${word.hanji} (${word.readings[0].tps} -> ${JSON.stringify(committed)})`,
         );
       }
-      cancel(session);
+      cancel(tpsSession);
     }
     return mismatched;
   };
@@ -515,13 +467,19 @@ test("WASM: eligible words stay reachable with optional dicts off, and TPS raw m
   );
 });
 
-test("WASM: masked settings stay off in commits while underlying storage stays untouched", () => {
+test("WASM: masked settings and dictionary locks stay active while underlying storage stays untouched", () => {
   const mem = memoryStore({
     khinsiannInHanjiEnabled: true,
     hanLoAutoSpaceEnabled: true,
     hanLoInWordHyphenEnabled: true,
     autoSpaceEnabled: true,
     outputBothScripts: true,
+    lkkDictEnabled: true,
+    customDictEnabled: true,
+    moeDictEnabled: false,
+    devDictEnabled: false,
+    iTaigiDictEnabled: true,
+    variantEnabled: true,
   });
   const practiceStore = createPracticeSettingsStore(mem.raw);
   const initialValues = practiceStore.read().values;
@@ -543,28 +501,7 @@ test("WASM: masked settings stay off in commits while underlying storage stays u
     "match",
   );
 
-  // 啥mih: hanLoInWordHyphenEnabled is masked off, hanLoAutoSpaceEnabled stays on -> "啥 mih ".
-  session.disarmAutoSpace();
-  const siannReplies = type(session, "siann2mih4");
-  const siannTable = lastOf(
-    siannReplies.at(-1) ?? { handled: false, emits: [] },
-    "lookupTable",
-  );
-  const siannIndex =
-    siannTable?.cells.findIndex((cell) => cell.text === "啥 mih") ?? -1;
-  assert.ok(
-    siannIndex >= 0,
-    `expected "啥 mih" candidate in ${JSON.stringify(siannTable?.cells)}`,
-  );
-  session.clickCandidate(siannIndex);
-  const hanloCommit = committedText(press(session, "Enter", "Enter"));
-  assert.equal(hanloCommit, "啥 mih ");
-  assert.equal(
-    checkPracticeAnswer(hanloCommit, wordOf("啥mih"), initialValues),
-    "match",
-  );
-
-  // 台灣: outputBothScripts is masked off -> "台灣" (no brackets).
+  // 台灣: outputBothScripts is masked off -> "台灣" (no brackets), reachable because devDictEnabled uses default true.
   session.disarmAutoSpace();
   type(session, "taiuan");
   const taiCommit = committedText(press(session, "Enter", "Enter"));
@@ -574,7 +511,7 @@ test("WASM: masked settings stay off in commits while underlying storage stays u
     "match",
   );
 
-  // Ctrl+Alt+C chord flips TL -> POJ; writing reply.settings keeps masked keys true.
+  // Ctrl+Alt+C chord flips TL -> POJ; writing reply.settings keeps every saved value intact.
   const chordReply = press(session, "c", "KeyC", { ctrl: true, alt: true });
   assert.ok(chordReply.settings);
   practiceStore.write(chordReply.settings);
@@ -582,33 +519,12 @@ test("WASM: masked settings stay off in commits while underlying storage stays u
   assert.equal(mem.peek().values.khinsiannInHanjiEnabled, true);
   assert.equal(mem.peek().values.hanLoInWordHyphenEnabled, true);
   assert.equal(mem.peek().values.outputBothScripts, true);
-
-  // Check POJ Han-Lo words match real engine commits.
-  const pojValues = practiceStore.read().values;
-  for (const hanji of ["ing暗", "lóo力"]) {
-    const word = wordOf(hanji);
-    const expected = (word.hanjiPoj ?? word.hanji).normalize("NFC");
-    session.disarmAutoSpace();
-    const replies = type(session, tlToKeys(word.readings[0].poj));
-    const table = lastOf(
-      replies.at(-1) ?? { handled: false, emits: [] },
-      "lookupTable",
-    );
-    const matchIndex = table?.cells.findIndex(
-      (cell) => cell.text.normalize("NFC").replace(/\s+/g, "") === expected,
-    );
-    assert.ok(
-      matchIndex !== undefined && matchIndex >= 0,
-      `expected POJ Han-Lo candidate ${word.hanjiPoj} for ${hanji} in ${JSON.stringify(table?.cells)}`,
-    );
-    session.clickCandidate(matchIndex);
-    const committed = committedText(press(session, "Enter", "Enter"));
-    assert.equal(
-      checkPracticeAnswer(committed, word, pojValues),
-      "match",
-      `commit ${committed} did not match ${word.hanjiPoj}`,
-    );
-  }
+  assert.equal(mem.peek().values.lkkDictEnabled, true);
+  assert.equal(mem.peek().values.customDictEnabled, true);
+  assert.equal(mem.peek().values.moeDictEnabled, false);
+  assert.equal(mem.peek().values.devDictEnabled, false);
+  assert.equal(mem.peek().values.iTaigiDictEnabled, true);
+  assert.equal(mem.peek().values.variantEnabled, true);
 
   // Romanization output with Space separator.
   practiceStore.write(
