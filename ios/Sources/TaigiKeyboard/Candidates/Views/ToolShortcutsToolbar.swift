@@ -53,7 +53,7 @@ struct ToolShortcutsToolbar: View {
                 .foregroundColor(theme.primaryTextColor)
                 .rotationEffect(.degrees(isExpanded ? 45 : 0))
                 .animation(.easeInOut(duration: 0.2), value: isExpanded)
-                .frame(width: ToolShortcutsMetrics.toggleWidth, height: theme.height)
+                .frame(width: ToolShortcutsMetrics.toggleWidth, height: theme.rowHeight)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -246,7 +246,7 @@ private struct ToolShortcutIcon: View {
             .fontWeight(.light)
             .foregroundColor(theme.primaryTextColor)
             .scaleEffect(metrics.iconScale)
-            .frame(width: metrics.iconWidth, height: theme.height)
+            .frame(width: metrics.iconWidth, height: theme.rowHeight)
             .contentShape(Rectangle())
     }
 }

@@ -34,7 +34,7 @@ final class CandidateButtonViewLayoutTests: XCTestCase {
             isFirstCandidate: true,
             onTap: { _ in },
         )
-        .frame(width: 160, height: theme.height)
+        .frame(width: 160, height: theme.rowHeight)
         .clipped()
         .background(Color.white)
         .candidateTheme(theme)
