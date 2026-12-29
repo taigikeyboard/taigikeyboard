@@ -24,6 +24,9 @@ object KeyCode {
     /** Back to the GoodTaigi grid, in the Taigi mode used last. */
     const val VIEW_GOOD_TAIGI = -208
 
+    /** `ABC` on the symbol pages while the GoodTaigi grid is on: English, whichever mode they were opened in. */
+    const val VIEW_ENGLISH = -209
+
     const val LANGUAGE_SWITCH = -210
     const val SHOW_INPUT_METHOD_PICKER = -211
     const val SWITCH_TO_TEXT_CONTEXT = -212

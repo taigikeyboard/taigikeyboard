@@ -29,6 +29,10 @@ enum LayoutConstants {
         static let englishLandscape: CGFloat = 0.195
     }
 
+    /// The key back to the GoodTaigi grid on the English and symbol rows: what the compact Return leaves
+    /// of the wide one in either orientation, so the English space bar keeps its place and width.
+    static let goodTaigiKey: CGFloat = 0.10
+
     // MARK: - Letter Rows
 
     /// Shift and Backspace — wide enough for a comfortable hit target.

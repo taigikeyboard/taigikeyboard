@@ -559,15 +559,15 @@ class TextInputManager(
      *  [com.siansiansu.taigikeyboard.ime.media.MediaInputManager], and the
      *  [ImeKeyEventDispatcher] `onDispatchKeyPress` lambda. */
     fun sendKeyPress(keyData: KeyData) {
-        if (keyData.code == KeyCode.VIEW_GOOD_TAIGI) {
-            showLetters(if (prefs.inputMode == "english") prefs.lastTaigiInputMode else prefs.inputMode)
-        } else {
-            keyHandler.sendKeyPress(keyData)
+        when (keyData.code) {
+            KeyCode.VIEW_GOOD_TAIGI -> showLetters(if (prefs.inputMode == "english") prefs.lastTaigiInputMode else prefs.inputMode)
+            KeyCode.VIEW_ENGLISH -> showLetters("english")
+            else -> keyHandler.sendKeyPress(keyData)
         }
     }
 
     /**
-     * Switches to [inputMode] and shows its letters, for the GoodTaigi grid and the key that goes back to it. The
+     * Switches to [inputMode] and shows its letters, for the GoodTaigi grid and the keys between it, English and the symbols. The
      * composition is the old script's: it is committed first, or the mode change would drop it.
      */
     internal fun showLetters(inputMode: String) {
@@ -577,9 +577,15 @@ class TextInputManager(
             manager?.disarmAutoSpace()
             taigikeyboard.clearSpaceMarks()
             prefs.inputMode = inputMode
-            // The ordinary rows come with the layout reload the mode change starts, as from the toolbar. A push
-            // before it would take the grid away and show the old script's rows; those letters need no page turn.
-            if (!showsGoodTaigiGrid(prefs.goodTaigi, KeyboardMode.CHARACTERS, inputMode, isSplit = false)) return
+            // Applied here, as for a space flick, not once the stored mode is observed: the symbols stay up until then.
+            // The ordinary rows come with the layout reload the mode change starts, as from the toolbar. A push or a
+            // page turn before it would show the old script's rows, so from the symbols the page turns with it.
+            if (!showsGoodTaigiGrid(prefs.goodTaigi, KeyboardMode.CHARACTERS, inputMode, isSplit = false)) {
+                uiCoordinator.showCharactersAfterReload()
+                taigikeyboard.applyInputModeChange(inputMode)
+                return
+            }
+            taigikeyboard.applyInputModeChange(inputMode)
             // The keys learn the mode with this push; without it the page turns to the old script first.
             invalidateAllKeys()
         }

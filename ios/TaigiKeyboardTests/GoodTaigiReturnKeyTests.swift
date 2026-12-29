@@ -2,7 +2,7 @@ import KeyboardKit
 @testable import TaigiKeyboard
 import XCTest
 
-/// English and the symbol pages lead back to the GoodTaigi grid while it is on. Mirrors Android GoodTaigiReturnKeyTest.
+/// English and the symbol pages have a key back to the GoodTaigi grid while it is on. Mirrors Android GoodTaigiReturnKeyTest.
 @MainActor
 final class GoodTaigiReturnKeyTests: XCTestCase {
     private let defaults = SharedSettings.sharedUserDefaults
@@ -21,25 +21,50 @@ final class GoodTaigiReturnKeyTests: XCTestCase {
         }
     }
 
-    /// The first key of the bottom row on `type`, entered in English or Tâi-lô.
+    /// The bottom row on `type`, entered in English or Tâi-lô.
+    private func bottomRow(
+        _ type: Keyboard.KeyboardType,
+        mode: InputMode,
+        isGridOn: Bool,
+        splitGapFraction: CGFloat? = nil,
+    ) -> [KeyboardLayoutItem] {
+        SharedSettings.shared.inputMode = mode
+        defaults.set(isGridOn, forKey: "goodTaigi")
+        let context = KeyboardContext(settings: KeyboardSettings())
+        context.keyboardType = type
+        return CustomLayoutService().keyboardLayout(for: context, splitGapFraction: splitGapFraction).itemRows.last ?? []
+    }
+
     private func bottomLeftKey(
         _ type: Keyboard.KeyboardType,
         mode: InputMode,
         isGridOn: Bool,
         splitGapFraction: CGFloat? = nil,
     ) -> KeyboardAction? {
-        SharedSettings.shared.inputMode = mode
-        defaults.set(isGridOn, forKey: "goodTaigi")
-        let context = KeyboardContext(settings: KeyboardSettings())
-        context.keyboardType = type
-        return CustomLayoutService().keyboardLayout(for: context, splitGapFraction: splitGapFraction).itemRows.last?.first?.action
+        bottomRow(type, mode: mode, isGridOn: isGridOn, splitGapFraction: splitGapFraction).first?.action
     }
 
-    func testSwitchKey_goesBackToTheGridWhileItIsOn() {
-        XCTAssertEqual(bottomLeftKey(.alphabetic, mode: .english, isGridOn: true), .goodTaigi)
-        for mode in [InputMode.english, .tl] {
-            XCTAssertEqual(bottomLeftKey(.numeric, mode: mode, isGridOn: true), .goodTaigi)
-            XCTAssertEqual(bottomLeftKey(.symbolic, mode: mode, isGridOn: true), .goodTaigi)
+    func testEnglish_hasItsOwnKeyBackToTheGridAndKeepsTheOthersInPlace() {
+        let ordinary = bottomRow(.alphabetic, mode: .english, isGridOn: false)
+        let row = bottomRow(.alphabetic, mode: .english, isGridOn: true)
+        XCTAssertEqual(row.map(\.action), ordinary.dropLast().map(\.action) + [.goodTaigi, .primary(.return)])
+        // The two keys share the wide Return's room, so Space stays as it is.
+        func fraction(_ item: KeyboardLayoutItem?) -> CGFloat {
+            guard case let .percentage(value) = item?.size.width else { return 0 }
+            return value
+        }
+        XCTAssertEqual(row.suffix(2).map(fraction).reduce(0, +), fraction(ordinary.last), accuracy: 1e-9)
+    }
+
+    func testSymbolPages_haveItInPlaceOfTheScriptKeyAndLeadToEnglish() {
+        for type in [Keyboard.KeyboardType.numeric, .symbolic] {
+            for mode in [InputMode.english, .tl] {
+                let row = bottomRow(type, mode: mode, isGridOn: true).map(\.action)
+                let ordinary = bottomRow(type, mode: mode, isGridOn: false).map(\.action)
+                XCTAssertEqual(ordinary.first, .keyboardType(.alphabetic))
+                let kept = ordinary.dropFirst().dropLast().filter { $0 != .custom(named: "translate") }
+                XCTAssertEqual(row, [.goodTaigiEnglish] + kept + [.goodTaigi, .primary(.return)])
+            }
         }
     }
 
@@ -47,6 +72,7 @@ final class GoodTaigiReturnKeyTests: XCTestCase {
         XCTAssertEqual(bottomLeftKey(.alphabetic, mode: .english, isGridOn: false), .keyboardType(.numeric))
         XCTAssertEqual(bottomLeftKey(.numeric, mode: .tl, isGridOn: false), .keyboardType(.alphabetic))
         XCTAssertEqual(bottomLeftKey(.alphabetic, mode: .english, isGridOn: true, splitGapFraction: 0.2), .keyboardType(.numeric))
+        XCTAssertFalse(bottomRow(.alphabetic, mode: .english, isGridOn: true, splitGapFraction: 0.2).contains { $0.action == .goodTaigi })
         XCTAssertEqual(bottomLeftKey(.numeric, mode: .tl, isGridOn: true, splitGapFraction: 0.2), .keyboardType(.alphabetic))
     }
 
@@ -87,7 +113,7 @@ final class GoodTaigiReturnKeyTests: XCTestCase {
                         context.keyboardType = type
                         let rows = CustomLayoutService().keyboardLayout(for: context, splitGapFraction: split).itemRows
                         let actions = rows.flatMap { $0.map(\.action) }
-                        XCTAssertFalse(actions.contains(.goodTaigi), "\(choice) \(mode) \(type)")
+                        XCTAssertFalse(actions.contains(where: \.isGoodTaigiSwitch), "\(choice) \(mode) \(type)")
                         XCTAssertEqual(rows.last?.first?.action, .keyboardType(key), "\(choice) \(mode) \(type)")
                     }
                 }

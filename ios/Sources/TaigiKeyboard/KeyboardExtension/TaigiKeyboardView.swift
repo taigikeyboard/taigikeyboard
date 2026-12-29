@@ -518,9 +518,9 @@ struct TaigiKeyboardView: View {
             // The split keyboard's gap is a `.none` item: keep KeyboardKit's invisible style, or
             // the theme's shadow below would draw a key there.
             guard params.action != .none else { return params.standardStyle() }
-            // The key back to the GoodTaigi grid looks like the `123` / `ABC` it replaces: KeyboardKit
+            // `台` and `ABC` of the GoodTaigi grid look like the `123` / `ABC` keys: KeyboardKit
             // fills a custom action as a letter key.
-            var style = params.action == .goodTaigi
+            var style = params.action.isGoodTaigiSwitch
                 ? KeyboardAction.keyboardType(.alphabetic).standardButtonStyle(for: keyboardContext, isPressed: params.isPressed)
                 : params.standardStyle()
             style.keyboardFont = p.font.buttonKeyboardFont(for: params.action)

@@ -46,6 +46,9 @@ internal class KeyboardUiCoordinator(
 
     private var layoutReloadJob: Job? = null
 
+    /** Whether the next [reloadCharacters] turns to the letters once it has published them. */
+    private var showsCharactersAfterReload = false
+
     fun publishKeyVariation(keyVariation: KeyVariation) {
         _keyboardUi.update { current ->
             if (current.keyVariation == keyVariation) current else current.copy(keyVariation = keyVariation)
@@ -151,6 +154,8 @@ internal class KeyboardUiCoordinator(
     fun setActiveKeyboardMode(mode: KeyboardMode) {
         val actualMode = if (mode == KeyboardMode.CLIPBOARD) KeyboardMode.CHARACTERS else mode
         activeKeyboardMode = actualMode
+        // A page turned in the meantime stands.
+        showsCharactersAfterReload = false
         if (_keyboardUi.value.layouts.containsKey(actualMode)) {
             publishActiveMode(actualMode)
             onActiveModeChanged()
@@ -210,6 +215,11 @@ internal class KeyboardUiCoordinator(
         }
     }
 
+    /** Turns from another page to the letters with the reload an input-mode change starts, not to the old mode's. */
+    fun showCharactersAfterReload() {
+        showsCharactersAfterReload = activeKeyboardMode != KeyboardMode.CHARACTERS
+    }
+
     /**
      * Recomputes the CHARACTERS layout off the main thread and publishes it.
      * [overrideInputMode] lets an input-mode change render before the async
@@ -227,6 +237,7 @@ internal class KeyboardUiCoordinator(
             }
             publishLayout(KeyboardMode.CHARACTERS, KeyboardLayoutData.from(computed))
             onLayoutChanged()
+            if (showsCharactersAfterReload) setActiveKeyboardMode(KeyboardMode.CHARACTERS)
         }
     }
 

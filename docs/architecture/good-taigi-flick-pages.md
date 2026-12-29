@@ -8,7 +8,7 @@ The tables show the built-in grid. In a custom layout with moved keys ([`good-ta
 
 ## Decisions
 
-- One switch turns on both pages, and it is off by default (maintainer, 2026-12-25; until then they were always on). It also decides what the toolbar's `EN` chip opens. While it is off, the ordinary rows show, with the `九宮` key back to the grid ([`good-taigi.md`](good-taigi.md)). The symbol page has no digit row; digits are on the English rows. Storage in the first version: iOS `gridPages`, Android the tenth flag of `keyboard__good_taigi`; Android now drops that flag on the next save. (azooKey has a separate English layout setting too, `EnglishKeyboardLayout`.)
+- One switch turns on both pages, and it is off by default (maintainer, 2026-12-25; until then they were always on). It also decides what the toolbar's `EN` chip opens. While it is off, the ordinary rows show, with a key back to the grid ([`good-taigi.md`](good-taigi.md)). The symbol page has no digit row; digits are on the English rows. Storage in the first version: iOS `gridPages`, Android the tenth flag of `keyboard__good_taigi`; Android now drops that flag on the next save. (azooKey has a separate English layout setting too, `EnglishKeyboardLayout`.)
 - The 漢 / lô key does nothing in English, so on that page it joins the space key below it as one space key two cells high.
 - There is no third flick page for the `#+=` symbols. The toolbar's symbol panel covers them.
 - On Android a field that takes no composition (a password) keeps the ordinary key rows, as on the Taigi page.

@@ -69,19 +69,37 @@ internal fun showsGoodTaigiGrid(
 ): Boolean = config.startsWith("1") && !isSplit && mode == KeyboardMode.CHARACTERS && inputMode != "english"
 
 /**
- * The key rows shown while the grid is selected: English, the symbol pages and `1 2 / 3 4`. The key that turns between them
- * goes back to the grid instead, which is where both are opened from. A split keyboard shows the ordinary letters
- * instead of the grid, so its rows stay as they are.
- * CROSS-PLATFORM INVARIANT — mirrors iOS CustomLayoutService.keyboardLayout.
+ * The English and symbol rows shown while the grid is selected: with a key back to it before Return. In English it takes
+ * the room of the emoji key, which a hold of Return still opens; on the symbol pages that of 文/A, which the grid has
+ * itself. `ABC` there and on the `1 2 / 3 4` pad, which has no room for the key, always leads to English. A split keyboard shows the ordinary letters instead
+ * of the grid, so its rows stay as they are.
+ * CROSS-PLATFORM INVARIANT — mirrors iOS CustomLayoutService.keyboardLayout, which has room to keep the emoji key.
  */
 internal fun KeyboardLayoutData.withGoodTaigiKey(
     config: String,
+    inputMode: String,
     isSplit: Boolean,
 ): KeyboardLayoutData {
     if (isSplit || !config.startsWith("1")) return this
-    val replaced = if (mode == KeyboardMode.CHARACTERS) KeyCode.VIEW_SYMBOLS else KeyCode.VIEW_CHARACTERS
+    val replaced = when (mode) {
+        KeyboardMode.CHARACTERS -> if (inputMode == "english") KeyCode.SWITCH_TO_MEDIA_CONTEXT else return this
+        KeyboardMode.SYMBOLS, KeyboardMode.SYMBOLS2 -> KeyCode.TRANSLATE
+        KeyboardMode.NUMERIC_ADVANCED -> null
+        else -> return this
+    }
     val key = KeyData(KeyCode.VIEW_GOOD_TAIGI, label = "view_good_taigi", type = KeyType.SYSTEM_GUI)
-    return copy(rows = rows.map { row -> row.map { if (it.code == replaced) key else it } })
+    return copy(
+        rows = rows.map { row ->
+            row.flatMap {
+                when (it.code) {
+                    KeyCode.ENTER -> if (mode == KeyboardMode.NUMERIC_ADVANCED) listOf(it) else listOf(key, it)
+                    KeyCode.VIEW_CHARACTERS -> listOf(it.copy(code = KeyCode.VIEW_ENGLISH))
+                    replaced -> emptyList()
+                    else -> listOf(it)
+                }
+            }
+        },
+    )
 }
 
 /** The grid's height: that of the key rows it replaces, so switching layouts keeps the keyboard's size. */

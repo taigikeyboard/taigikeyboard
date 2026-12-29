@@ -26,26 +26,32 @@ class CustomLayoutService {
         config.buttonCornerRadius = appearance.keyCornerRadius
         let gapFraction = Self.isSplittable(context.keyboardType) ? splitGapFraction : nil
         let isEnglishAlphabetic = context.keyboardType == .alphabetic && SharedSettings.shared.inputMode == .english
+        // While the GoodTaigi grid is on, English and the symbol pages have a key back to it in the same place; on the
+        // symbol pages it takes that of 文/A, which the grid has itself, and `ABC` there always
+        // leads to English. A split keyboard shows the ordinary letters in place of the grid, so its rows stay as they are.
+        // CROSS-PLATFORM INVARIANT — mirrors Android KeyboardLayoutData.withGoodTaigiKey, which also drops the
+        // emoji key of the English row.
+        let isSymbolPage = context.keyboardType == .numeric || context.keyboardType == .symbolic
+        let hasGoodTaigiKey = (isEnglishAlphabetic || isSymbolPage) && gapFraction == nil && SharedSettings.shared.isGoodTaigiGridOn
         let converter = LayoutConverter(
             context: context,
             config: config,
             splitGapFraction: gapFraction,
-            usesWideReturnKey: isEnglishAlphabetic,
+            usesWideReturnKey: isEnglishAlphabetic && !hasGoodTaigiKey,
         )
-        let keyDefs = selectLayout(for: context)
+        var keyDefs = selectLayout(for: context)
+        if hasGoodTaigiKey {
+            keyDefs = keyDefs.map { row in row.filter { $0 != .translate } }
+        }
 
         layoutLogger.debug("[LAYOUT] keyboardType=\(String(describing: context.keyboardType)) rows=\(keyDefs.count) splitGap=\(gapFraction.map { "\($0)" } ?? "none")")
 
         var layout = converter.convert(keyDefs)
-        // While the GoodTaigi grid is on, the key that turns between the English letters and the symbols goes
-        // back to the grid instead, which is where both are opened from. A split keyboard shows the ordinary
-        // letters in place of the grid, so its rows stay as they are.
-        // CROSS-PLATFORM INVARIANT — mirrors Android KeyboardLayoutData.withGoodTaigiKey.
-        guard gapFraction == nil, SharedSettings.shared.isGoodTaigiGridOn else { return layout }
-        switch context.keyboardType {
-        case .alphabetic where isEnglishAlphabetic: replace(.keyboardType(.numeric), in: &layout)
-        case .numeric, .symbolic: replace(.keyboardType(.alphabetic), in: &layout)
-        default: break
+        if hasGoodTaigiKey {
+            insertGoodTaigiKey(in: &layout, config: config)
+            if isSymbolPage {
+                replaceLettersKey(in: &layout)
+            }
         }
         return layout
     }
@@ -62,11 +68,19 @@ class CustomLayoutService {
 
     // MARK: - Private
 
-    /// Puts the key back to the GoodTaigi grid where `action` is, at the same size.
-    private func replace(_ action: KeyboardAction, in layout: inout KeyboardLayout) {
+    /// Puts the key back to the GoodTaigi grid between Space and Return, beside the compact Return.
+    private func insertGoodTaigiKey(in layout: inout KeyboardLayout, config: KeyboardLayoutConfiguration) {
+        guard let row = layout.itemRows.indices.last,
+              let column = layout.itemRows[row].firstIndex(where: { $0.action == .primary(.return) }) else { return }
+        let key = KeyboardAction.goodTaigi.standardLayoutItem(for: config, width: .percentage(LayoutConstants.goodTaigiKey))
+        layout.itemRows[row].insert(key, at: column)
+    }
+
+    /// Makes `ABC` lead to English, at the same size.
+    private func replaceLettersKey(in layout: inout KeyboardLayout) {
         for row in layout.itemRows.indices {
-            for column in layout.itemRows[row].indices where layout.itemRows[row][column].action == action {
-                layout.itemRows[row][column].action = .goodTaigi
+            for column in layout.itemRows[row].indices where layout.itemRows[row][column].action == .keyboardType(.alphabetic) {
+                layout.itemRows[row][column].action = .goodTaigiEnglish
             }
         }
     }

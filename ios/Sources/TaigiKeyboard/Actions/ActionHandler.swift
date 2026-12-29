@@ -358,6 +358,12 @@ public class ActionHandler: StandardKeyboardActionHandler {
         performRelease(of: action)
     }
 
+    /// KeyboardKit gives a custom action no click and no haptic; `台` and `ABC` of the GoodTaigi grid have those of
+    /// the other page keys.
+    override public func tryTriggerFeedback(for gesture: Keyboard.Gesture, on action: KeyboardAction) {
+        super.tryTriggerFeedback(for: gesture, on: action.isGoodTaigiSwitch ? .keyboardType(.alphabetic) : action)
+    }
+
     /// One key release: the Taigi handler first, KeyboardKit for anything it leaves.
     private func performRelease(of action: KeyboardAction) {
         var handled = false
@@ -437,7 +443,7 @@ public class ActionHandler: StandardKeyboardActionHandler {
     /// CROSS-PLATFORM INVARIANT — mirrors Android `keepsAutoSpaceArm`.
     static func keepsAutoSpaceArm(_ action: KeyboardAction) -> Bool {
         switch action {
-        case .shift, .keyboardType, .custom("translate"), .goodTaigi: true
+        case .shift, .keyboardType, .custom("translate"), .goodTaigi, .goodTaigiEnglish: true
         case let .character(char): char == CustomLayout.cycleKey
         default: false
         }
