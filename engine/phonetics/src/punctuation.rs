@@ -20,10 +20,11 @@
 /// straight quotes (`"` `'`) are excluded because the same glyph serves as
 /// both opening and closing; attaching them would corrupt `guá "…"` into
 /// `guá" …`. The ellipsis and the dash sit against the word before them
-/// (#879; `伊——罕得`) in one cell (`…` `—`) or two (`……` `——`).
-const ATTACHING: [&str; 24] = [
+/// (#879; `伊——罕得`) in one cell (`…` `—`) or two (`……` `——`); `...` is the
+/// half-width ellipsis, spaced like the full stop (`guá... `).
+const ATTACHING: [&str; 25] = [
     "。", "！", "？", ".", "!", "?", "，", ",", "、", "；", ";", "：", ":", ")", "）", "]", "】",
-    "」", "』", "…", "……", "⋯", "—", "——",
+    "」", "』", "…", "……", "⋯", "...", "—", "——",
 ];
 
 /// True when `text` is, whole, one entry of [`ATTACHING`].
@@ -52,14 +53,14 @@ mod tests {
     // INVARIANT_AUTO_SPACE_PUNCTUATION_SWAP (behavioral-invariants.md §23)
     #[test]
     fn attaching_set_is_the_cross_platform_roster() {
-        // trace: the 24 entries of `ATTACHING` — the 19 glyphs iOS /
+        // trace: the 25 entries of `ATTACHING` — the 19 glyphs iOS /
         // Android / macOS `AutoSpacePunctuation` and desktop-core
         // `policies::auto_space` each held before it moved here, plus the
-        // ellipsis and the dash in one and two cells (#879); openers and
+        // ellipsis and the dash in one and two cells (#879) and `...`; openers and
         // straight quotes are outside it.
         for glyph in [
             "。", "！", "？", ".", "!", "?", "，", ",", "、", "；", ";", "：", ":", ")", "）", "]",
-            "】", "」", "』", "…", "……", "⋯", "—", "——",
+            "】", "」", "』", "…", "……", "⋯", "...", "—", "——",
         ] {
             assert!(is_attaching_punctuation(glyph), "{glyph}");
         }
@@ -86,6 +87,8 @@ mod tests {
             "………",
             "…⋯",
             "—— ",
+            "..",
+            "....",
             "-",
             "--",
         ] {
@@ -95,9 +98,9 @@ mod tests {
 
     #[test]
     fn only_the_half_width_attaching_marks_keep_the_space() {
-        // trace: the eight ASCII glyphs of `ATTACHING`; its sixteen
+        // trace: the nine ASCII entries of `ATTACHING`; its sixteen
         // full-width ones are not spaced, nor is anything outside it.
-        for glyph in [".", "!", "?", ",", ";", ":", ")", "]"] {
+        for glyph in [".", "!", "?", ",", ";", ":", ")", "]", "..."] {
             assert!(is_spaced_punctuation(glyph), "{glyph}");
         }
         for glyph in [

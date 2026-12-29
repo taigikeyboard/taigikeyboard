@@ -288,7 +288,6 @@ fun SettingsOverlayContent(
         SwitchRow(
             label = L10n.settingsGlobeKey,
             checked = isGlobeKeyEnabled,
-            enabled = !prefs.gridActive,
             onCheckedChange = {
                 isGlobeKeyEnabled = it
                 prefs.isGlobeKeyEnabled = it
@@ -301,7 +300,6 @@ fun SettingsOverlayContent(
         SwitchRow(
             label = L10n.settingsSpaceFlick,
             checked = isSpaceFlickEnabled,
-            enabled = !prefs.gridActive,
             onCheckedChange = {
                 isSpaceFlickEnabled = it
                 prefs.isSpaceFlickEnabled = it
@@ -316,7 +314,6 @@ fun SettingsOverlayContent(
         SwitchRow(
             label = L10n.settingsDoubleTapOO,
             checked = doubleOO,
-            enabled = !prefs.gridActive,
             onCheckedChange = {
                 doubleOO = it
                 prefs.enableDoubleTapOO = it
@@ -329,7 +326,6 @@ fun SettingsOverlayContent(
         SwitchRow(
             label = L10n.settingsDoubleTapNN,
             checked = doubleNN,
-            enabled = !prefs.gridActive,
             onCheckedChange = {
                 doubleNN = it
                 prefs.enableDoubleTapNN = it

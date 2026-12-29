@@ -110,7 +110,6 @@ fn sized(is_full_width: bool, value: &str) -> &str {
         (false, "〈〉") => "’’",
         (true, "\"\"") => "「」",
         (false, "「」") => "\"\"",
-        (false, "、") => "&",
         (true, "!") => "！",
         (true, "?") => "？",
         (true, ".") => "。",
@@ -208,7 +207,7 @@ fn base_row(s: &Stroke, key: i32) -> Row<'_> {
         8 if poj => {
             return [
                 "i",
-                "",
+                "ioo",
                 "",
                 "iu",
                 "io",
@@ -270,7 +269,7 @@ fn base_row(s: &Stroke, key: i32) -> Row<'_> {
                 if d { "ir" } else { "" },
                 "",
                 "io",
-                "",
+                "ioo",
                 "ia",
                 "in",
             ];
@@ -320,7 +319,7 @@ fn tails<'a>(s: &Stroke, base: &str) -> Option<Row<'a>> {
         "iu" | "ai" | "au" | "ui" | "ue" | "oe" | "iau" | "uai" | "oai" => "h nn",
         "ir" => "h p t k m n ng",
         "er" => "h k m",
-        "oo" | "ere" | "or" | "ior" | "ee" | "ng" | "nn" => "h",
+        "oo" | "ioo" | "ere" | "or" | "ior" | "ee" | "ng" | "nn" => "h",
         _ if base.ends_with("nn") => return Some(["h", "", "", "h", "", "-á", "", "", ""]),
         _ if nasal_stem(base).is_some() => "ng nn m",
         _ if ["m", "ng", "nn"].iter().any(|v| base.ends_with(v)) => "h",
@@ -1655,8 +1654,8 @@ mod tests {
     }
 
     #[test]
-    fn i_flicks_keep_io_without_an_ioo_slot() {
-        for (mode, key, removed, io) in [("tl", 12, 6, 5), ("tps", 12, 6, 5), ("poj", 8, 1, 4)] {
+    fn i_flicks_reach_ioo_in_every_script() {
+        for (mode, key, ioo, io) in [("tl", 12, 6, 5), ("tps", 12, 6, 5), ("poj", 8, 1, 4)] {
             for dialect in [false, true] {
                 for direct_ng in [false, true] {
                     let s = Stroke {
@@ -1666,10 +1665,25 @@ mod tests {
                         ..Default::default()
                     };
                     let choices = row(&s, key);
-                    assert_eq!(choices[removed], "");
-                    assert_eq!(choices[io], "io");
+                    assert_eq!(choices[ioo], "ioo", "{mode}");
+                    assert_eq!(choices[io], "io", "{mode}");
                 }
             }
+        }
+    }
+
+    #[test]
+    fn a_saved_mark_without_a_half_width_form_types_itself() {
+        let mut s = Stroke {
+            key: 18,
+            path: vec![0, 0, 30],
+            ..Default::default()
+        };
+        s.marks = vec![String::new(); 18];
+        s.marks[0] = "、".into();
+        for hanji in [false, true] {
+            s.hanji = hanji;
+            assert_eq!(resolve(&s).preview, "、");
         }
     }
 
@@ -2393,7 +2407,7 @@ mod tests {
         };
         assert_eq!(
             marks(&s, 0),
-            ["-", "!", "&", ",", "/", ".", "...", "?", "~"]
+            ["-", "!", "、", ",", "/", ".", "...", "?", "~"]
         );
         assert_eq!(
             marks(&s, 1),

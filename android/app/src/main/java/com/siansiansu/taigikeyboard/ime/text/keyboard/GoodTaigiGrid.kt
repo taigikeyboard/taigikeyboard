@@ -873,7 +873,7 @@ private class GridSession(
             val index = punctuationChoice(words, bar.gridChoice, service.prefs.isHanjiFirst)
             words.getOrNull(index)?.let { bar.onTaigiCandidateClicked(it, index) }
         }
-        if (mark !in setOf("（）", "「」", "〈〉", "《》", "()", "’’", "””", "\"\"", "...")) {
+        if (mark !in setOf("（）", "「」", "〈〉", "《》", "()", "’’", "””", "\"\"")) {
             ime.dispatchKeyPress(KeyData.ofEntry(mark))
             return
         }
@@ -886,9 +886,7 @@ private class GridSession(
             cm?.commitComposition(ic)
             cm?.disarmAutoSpace()
             service.applyEngineArm(AutoSpaceArmKind.AUTO_SPACE_ARM_NONE)
-            if (mark == "...") {
-                ic.commitText(mark, 1)
-            } else if (ic.commitText(mark.take(1), 1) && ic.commitText(mark.takeLast(1), 0)) {
+            if (ic.commitText(mark.take(1), 1) && ic.commitText(mark.takeLast(1), 0)) {
                 emptyPair = pairContext()?.takeIf { it.before.endsWith(mark.first()) && it.after.startsWith(mark.last()) }
             }
         } finally {

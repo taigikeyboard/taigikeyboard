@@ -338,8 +338,12 @@ class PrefHelper(
         updateCacheBatchAndPersist(layoutWrites { pickGoodTaigi(script, layoutId = "") })
     }
 
-    val gridActive: Boolean
-        get() = GoodTaigiLayoutSelection.isGridOn(goodTaigi) && inputMode != "english"
+    /**
+     * Whether the keyboard on screen is split, which shows the ordinary letters in place of the grid. Kept by
+     * `KeyboardImeRoot`; not stored. Mirrors iOS `SharedSettings.isSplitKeyboardShown`.
+     */
+    @Volatile
+    var isSplitKeyboardShown = false
 
     fun observeGoodTaigi(): Flow<String> =
         dataStore.data
@@ -764,7 +768,11 @@ class PrefHelper(
         get() = literalRomanCandidateEnabled
 
     override val pojMarkerOptions: PojMarkerOptions
-        get() = PojMarkerOptions(enableDoubleTapOO && !gridActive, enableDoubleTapNN && !gridActive, isNasalMarkerUppercaseEnabled)
+        get() {
+            // A grid flick types a whole final, so there `oo` / `nn` are never a double tap.
+            val isGridShown = GoodTaigiLayoutSelection.isGridOn(goodTaigi) && inputMode != "english" && !isSplitKeyboardShown
+            return PojMarkerOptions(enableDoubleTapOO && !isGridShown, enableDoubleTapNN && !isGridShown, isNasalMarkerUppercaseEnabled)
+        }
 
     override val isCustomDictEnabled: Boolean
         get() = customDictEnabled

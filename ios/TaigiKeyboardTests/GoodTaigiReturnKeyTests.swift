@@ -50,6 +50,23 @@ final class GoodTaigiReturnKeyTests: XCTestCase {
         XCTAssertEqual(bottomLeftKey(.numeric, mode: .tl, isGridOn: true, splitGapFraction: 0.2), .keyboardType(.alphabetic))
     }
 
+    func testDoubleTapMarkersStopOnlyWhileTheGridShows() {
+        let settings = SharedSettings.shared
+        let saved = (settings.isDoubleTapOOEnabled, settings.isDoubleTapNNEnabled)
+        settings.isDoubleTapOOEnabled = true
+        settings.isDoubleTapNNEnabled = true
+        settings.selectGoodTaigi(.poj)
+        defer {
+            settings.isSplitKeyboardShown = false
+            (settings.isDoubleTapOOEnabled, settings.isDoubleTapNNEnabled) = saved
+        }
+        for isSplit in [false, true] {
+            settings.isSplitKeyboardShown = isSplit
+            XCTAssertEqual(settings.pojMarkerOptions.isDoubleTapOOEnabled, isSplit)
+            XCTAssertEqual(settings.pojMarkerOptions.isDoubleTapNNEnabled, isSplit)
+        }
+    }
+
     /// Every other layout, picked right after the grid as from its card, in its own mode and in the English entered
     /// from it: the switch key of all three pages stays, whole or split.
     func testEveryOtherLayoutKeepsItsKeys() {

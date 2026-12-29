@@ -572,6 +572,10 @@ final class SharedSettings {
         userDefaults.bool(forKey: "goodTaigi")
     }
 
+    /// Whether the keyboard on screen is split, which shows the ordinary letters in place of the grid. Kept by
+    /// `KeyboardViewController`; not stored. Mirrors Android `PrefHelper.isSplitKeyboardShown`.
+    var isSplitKeyboardShown = false
+
     /// `goodTaigi` is what the keyboard shows now, English included.
     private func showGoodTaigiGrid(_ isShown: Bool) {
         // Every App Group write wakes the extension's `syncSettings()`; skip an unchanged one.
@@ -1338,9 +1342,11 @@ extension SharedSettings: EngineSettings {
     /// Live-reads the three underlying booleans per call, matching the
     /// `EngineSettingsProvider.current` live-read contract.
     var pojMarkerOptions: PojMarkerOptions {
-        PojMarkerOptions(
-            isDoubleTapOOEnabled: isDoubleTapOOEnabled && !isGoodTaigiGridOn,
-            isDoubleTapNNEnabled: isDoubleTapNNEnabled && !isGoodTaigiGridOn,
+        // A grid flick types a whole final, so there `oo` / `nn` are never a double tap.
+        let isGridShown = isGoodTaigiGridOn && !isSplitKeyboardShown
+        return PojMarkerOptions(
+            isDoubleTapOOEnabled: isDoubleTapOOEnabled && !isGridShown,
+            isDoubleTapNNEnabled: isDoubleTapNNEnabled && !isGridShown,
             isNasalMarkerUppercaseEnabled: isNasalMarkerUppercaseEnabled,
         )
     }

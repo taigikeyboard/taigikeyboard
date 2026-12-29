@@ -117,6 +117,13 @@ final class ActionHandlerGestureAutoSpaceTests: XCTestCase {
         XCTAssertEqual(proxy.fullDocument, "(gua)")
     }
 
+    func testGridHalfWidthEllipsisAttachesToTheWord() {
+        typeWordAndReturn("gua")
+        XCTAssertEqual(proxy.fullDocument, "gua ")
+        XCTAssertNil(handler.insertGridMark("..."))
+        XCTAssertEqual(proxy.fullDocument, "gua... ")
+    }
+
     func testGridDeleteAfterCaretMoveLeavesTextAlone() throws {
         let pair = try XCTUnwrap(handler.insertGridMark("「」"))
         proxy.adjustTextPosition(byCharacterOffset: 1)

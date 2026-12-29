@@ -151,7 +151,8 @@ public nonisolated struct Taigi_Engine_IsJoinerPunctuation: Sendable {
 /// itself: the half-width (Latin) marks (`guá ` + `?` → `guá? `). A
 /// full-width mark takes the space's place and leaves none (`taigi ` + `，` →
 /// `taigi，`), and arms nothing; behavioral-invariants §23. Answers
-/// `BoolResult`; false for empty or multi-character text.
+/// `BoolResult`; `...` is one mark; false for empty text or text with anything
+/// beside the mark.
 public nonisolated struct Taigi_Engine_IsSpacedPunctuation: Sendable {
   // SwiftProtobuf.Message conformance is added in an extension below. See the
   // `Message` and `Message+*Additions` files in the SwiftProtobuf library for

@@ -168,21 +168,17 @@ struct SettingsSelectionOverlay: View {
                     settingsToggle(lang.string(.settingsGlobeKey), isOn: $isGlobeKeyEnabled) {
                         SharedSettings.shared.isGlobeKeyEnabled = $0
                     }
-                    .disabled(SharedSettings.shared.isGoodTaigiGridOn && SharedSettings.shared.inputMode != .english)
                     settingsToggle(lang.string(.settingsSpaceFlick), isOn: $isSpaceFlickEnabled) {
                         SharedSettings.shared.isSpaceFlickEnabled = $0
                     }
-                    .disabled(SharedSettings.shared.isGoodTaigiGridOn && SharedSettings.shared.inputMode != .english)
 
                     sectionHeader(lang.string(.settingsPojMode))
                     settingsToggle(lang.string(.settingsDoubleTapOO), isOn: $isDoubleTapOOEnabled) {
                         SharedSettings.shared.isDoubleTapOOEnabled = $0
                     }
-                    .disabled(SharedSettings.shared.isGoodTaigiGridOn && SharedSettings.shared.inputMode != .english)
                     settingsToggle(lang.string(.settingsDoubleTapNN), isOn: $isDoubleTapNNEnabled) {
                         SharedSettings.shared.isDoubleTapNNEnabled = $0
                     }
-                    .disabled(SharedSettings.shared.isGoodTaigiGridOn && SharedSettings.shared.inputMode != .english)
                     menuPickerRow(
                         lang.string(.settingsNasalMarkerUppercase),
                         selection: $isNasalMarkerUppercaseEnabled,

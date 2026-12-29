@@ -28,8 +28,7 @@ extension ActionHandler {
     }
 
     func insertGridMark(_ mark: String) -> GridPair? {
-        let pair = ["（）", "「」", "〈〉", "《》", "()", "’’", "””", "\"\""].contains(mark)
-        guard pair || mark == "..." else {
+        guard ["（）", "「」", "〈〉", "《》", "()", "’’", "””", "\"\""].contains(mark) else {
             handle(.character(mark))
             return nil
         }
@@ -39,7 +38,6 @@ extension ActionHandler {
             recordExternalCommitAfterComposition(mark)
             nextWordController.clearDisplay()
         }
-        guard pair else { return nil }
         let proxy = controllerContext.textDocumentProxy
         proxy.adjustTextPosition(byCharacterOffset: -1)
         if let before = proxy.documentContextBeforeInput, let after = proxy.documentContextAfterInput,

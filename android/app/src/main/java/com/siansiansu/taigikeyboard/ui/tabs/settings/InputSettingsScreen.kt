@@ -357,7 +357,6 @@ fun InputSettingsScreen(
                     SwitchRow(
                         label = L10n.settingsGlobeKey,
                         checked = isGlobeKeyEnabled,
-                        enabled = !prefs.gridActive,
                         infoText = L10n.settingsGlobeKeyInfo,
                         onCheckedChange = {
                             isGlobeKeyEnabled = it
@@ -368,7 +367,6 @@ fun InputSettingsScreen(
                     SwitchRow(
                         label = L10n.settingsSpaceFlick,
                         checked = isSpaceFlickEnabled,
-                        enabled = !prefs.gridActive,
                         infoText = L10n.settingsSpaceFlickInfoAndroid,
                         onCheckedChange = {
                             isSpaceFlickEnabled = it
@@ -385,7 +383,6 @@ fun InputSettingsScreen(
                     SwitchRow(
                         label = L10n.settingsDoubleTapOO,
                         checked = doubleOO,
-                        enabled = !prefs.gridActive,
                         onCheckedChange = {
                             doubleOO = it
                             prefs.enableDoubleTapOO = it
@@ -395,7 +392,6 @@ fun InputSettingsScreen(
                     SwitchRow(
                         label = L10n.settingsDoubleTapNN,
                         checked = doubleNN,
-                        enabled = !prefs.gridActive,
                         onCheckedChange = {
                             doubleNN = it
                             prefs.enableDoubleTapNN = it

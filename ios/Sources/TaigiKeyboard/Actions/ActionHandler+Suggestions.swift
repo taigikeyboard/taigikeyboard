@@ -185,8 +185,8 @@ extension ActionHandler {
     }
 
     /// True when `charAfter` is horizontal whitespace (including `\u{00A0}` NBSP
-    /// and `\u{3000}` ideographic space) or attaching punctuation (D10 best-effort
-    /// 1-char look-ahead). Mirrors `engine/composing/src/auto_space.rs::char_after_suppresses_trailing`
+    /// and `\u{3000}` ideographic space), attaching punctuation or a closing mark
+    /// (D10 best-effort 1-char look-ahead). Mirrors `engine/composing/src/auto_space.rs::char_after_suppresses_trailing`
     /// for mobile English mode (D13).
     // CROSS-PLATFORM INVARIANT — mirrors android/.../composing/HostCursorProbe.kt charAfterSuppressesTrailingSpace.
     static func charAfterSuppressesTrailingSpace(_ charAfter: String) -> Bool {
@@ -197,6 +197,6 @@ extension ActionHandler {
         if first.properties.isWhitespace, !isLineBreak {
             return true
         }
-        return RustEngineBridge.isAttachingPunctuation(charAfter)
+        return ["〉", "》", "’", "”", "\""].contains(charAfter) || RustEngineBridge.isAttachingPunctuation(charAfter)
     }
 }

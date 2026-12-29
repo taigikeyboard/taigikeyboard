@@ -32,7 +32,7 @@ class GoodTaigiKeyLabelsTest {
     // The engine's fullest keys per script (tap, then clockwise from east).
     private val keys =
         mapOf(
-            "tl i" to listOf("i", "iu", "ior", "ir", "", "io", "", "ia", "in"),
+            "tl i" to listOf("i", "iu", "ior", "ir", "", "io", "ioo", "ia", "in"),
             "tl e" to listOf("e", "ee", "", "iau", "uai", "", "ere", "er", "ian"),
             "tl ts with ng" to listOf("ts", "j", "ng", "s", "-á", "tshng", "tsh", "tsh", "nng"),
             "poj ch" to listOf("ch", "j", "ng", "s", "ⁿ", "chhng", "chh", "chh", "nng"),

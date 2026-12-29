@@ -395,7 +395,7 @@
       "paragraphs": [
         {
           "text": {
-            "hanji": "滑台語（GoodTaigi）是專為欲用手機仔高速拍台文的人設計的輸入模式。參考日語 Flick 輸入法（フリック入力）九宮格的底盤，為台語豐富的聲母、韻母、韻尾佮聲調特色做貼峇的設計，所有的音攏會當怙一肢指頭仔掰2-3擺拍出來，效率是傳統qwerty齒盤翻倍。",
+            "hanji": "滑台語（GoodTaigi）予你會當用一肢指頭仔拍台文。參考日語的 Flick，共聲母、韻母、韻尾佮聲調排佇九格內。",
             "tailo": "Kut Tâi-gí (GoodTaigi) hōo lí ē-tàng īng tsi̍t ki tsíng-thâu-á phah Tâi-bûn. Tsham-khó Ji̍t-gí ê Flick, kā siann-bú, ūn-bú, ūn-bué kah siann-tiāu pâi tī káu ke̍h lāi.",
             "poj": "Kut Tâi-gí (GoodTaigi) hō͘ lí ē-tàng ēng chi̍t ki chéng-thâu-á phah Tâi-bûn. Chham-khó Ji̍t-gí ê Flick, kā siaⁿ-bú, ūn-bú, ūn-bóe kah siaⁿ-tiāu pâi tī káu keh lāi.",
             "en": "GoodTaigi adapts the Japanese nine-key flick keyboard to Taiwanese initials, vowels, endings and tones. Type with one finger.",
@@ -404,27 +404,27 @@
         },
         {
           "text": {
-            "hanji": "佇「佈局」內底揀滑台語，台羅、白話字佮方音符號攏會使用。揤一下仔就拍中央的字。欲拍邊仔的細字，對中央掰向彼爿放開就拍好。揤咧、揤兩改、連紲掰，攏會拍出無仝的音，濟濟組合技等你來發現！",
-            "tailo": "Kíng Kut Tâi-gí. Tâi-lô, Pe̍h-uē-jī kah Hong-im hû-hō lóng ē-sái īng. Jih tiong-ng, á-sī pue tuì sè-jī tsiah pàng-tshiú. Jih leh, jih nn̄g kái, liân-suà pue, lóng ē phah tshut bô-kâng ê im!",
-            "poj": "Kéng Kut Tâi-gí. Tâi-lô, Pe̍h-ōe-jī kah Hong-im hû-hō lóng ē-sái ēng. Jih tiong-ng, á-sī poe tùi sè-jī chiah pàng-chhiú. Jih leh, jih nn̄g kái, liân-sòa poe, lóng ē phah chhut bô-kâng ê im!",
-            "en": "Choose GoodTaigi in Layouts for TL, POJ or phonetic symbols. Tap for the center letter or slide toward a hint and lift. Try holding, double-tapping and chaining flicks to discover more sounds!",
-            "ja": "配列で滑台語を選びます。台羅・白話字・方音符号に対応しています。中央はタップ、小さな文字はその方向へ滑らせて離します。長押し、二度押し、連続フリックも試してみましょう！"
+            "hanji": "佇「佈局」揀滑台語。台羅、白話字佮方音符號攏會使用。揤中央，抑是掰對細字才放手。揤咧、揤兩改、連紲掰，攏會拍出無仝的音！",
+            "tailo": "Tī Pòo-kio̍k kíng Kut Tâi-gí. Tâi-lô, Pe̍h-uē-jī kah Hong-im hû-hō lóng ē-sái īng. Jih tiong-ng, á-sī pue tuì sè-jī tsiah pàng-tshiú. Jih leh, jih nn̄g kái, liân-suà pue, lóng ē phah tshut bô-kâng ê im!",
+            "poj": "Tī Pò͘-kio̍k kéng Kut Tâi-gí. Tâi-lô, Pe̍h-ōe-jī kah Hong-im hû-hō lóng ē-sái ēng. Jih tiong-ng, á-sī poe tùi sè-jī chiah pàng-chhiú. Jih leh, jih nn̄g kái, liân-sòa poe, lóng ē phah chhut bô-kâng ê im!",
+            "en": "Choose GoodTaigi in Layouts for TL, POJ or phonetic symbols. Tap for the center letter, or slide toward a hint and lift. Holding, double-tapping and chaining flicks type other sounds!",
+            "ja": "配列で滑台語を選びます。台羅・白話字・方音符号に対応しています。中央はタップ、小さな文字はその方向へ滑らせて離します。長押し、二度押し、連続フリックで別の音も打てます！"
           }
         },
         {
           "text": {
-            "hanji": "揤下跤的網鍊，入去揤「？」，會當看著滑台語的完整教學，嘛會當綴咧練習～",
-            "tailo": "Uānn lí phah khuànn-māi! Jih ? tuè leh phah.",
-            "poj": "Ōaⁿ lí phah khòaⁿ-māi! Jih ? tè leh phah.",
-            "en": "Try it online. Tap ? to watch each gesture, follow along and try it yourself.",
-            "ja": "ウェブ版で「？」を押すと、お手本を見ながら練習できます。"
+            "hanji": "換你拍看覓！佇網頁揤「？」，綴咧拍。",
+            "tailo": "Uānn lí phah khuànn-māi! Tī bāng-ia̍h jih ?, tuè leh phah.",
+            "poj": "Ōaⁿ lí phah khòaⁿ-māi! Tī bāng-ia̍h jih ?, tè leh phah.",
+            "en": "Now you try! On the web page, tap ? and follow along.",
+            "ja": "実際に打ってみましょう！ウェブ版で「？」を押し、お手本に合わせて練習します。"
           },
           "attachment": {
             "type": "link",
             "text": {
               "hanji": "去滑台語網頁綴咧拍",
-              "tailo": "Khì Kut Tâi-gí tuè leh phah",
-              "poj": "Khì Kut Tâi-gí tè leh phah",
+              "tailo": "Khì Kut Tâi-gí bāng-ia̍h tuè leh phah",
+              "poj": "Khì Kut Tâi-gí bāng-ia̍h tè leh phah",
               "en": "Practice GoodTaigi online",
               "ja": "ウェブ版で練習する"
             },

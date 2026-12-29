@@ -138,8 +138,8 @@ internal fun firstCluster(text: String): String {
 
 /**
  * True when [charAfter] is horizontal whitespace (including `\u00A0` NBSP and
- * `\u3000` ideographic space, excluding line/paragraph breaks) or attaching
- * punctuation (D10 best-effort 1-char look-ahead). Mirrors
+ * `\u3000` ideographic space, excluding line/paragraph breaks), attaching
+ * punctuation or a closing mark (D10 best-effort 1-char look-ahead). Mirrors
  * `engine/composing/src/auto_space.rs::char_after_suppresses_trailing` for
  * mobile English mode (D13).
  *
@@ -166,5 +166,5 @@ internal fun charAfterSuppressesTrailingSpace(
             first == 0x202F ||
             first == 0x3000
     if (isUnicodeWhitespace && !isLineBreak) return true
-    return isAttachingPunctuation(charAfter)
+    return charAfter in setOf("〉", "》", "’", "”", "\"") || isAttachingPunctuation(charAfter)
 }
