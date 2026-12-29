@@ -6,7 +6,8 @@ use super::dedupe::{
 };
 use super::partial_prefix::fetch_via_lexicon_partial_inner;
 use super::recase::{
-    recase_all, recase_hanji, recase_roman, recase_tl_as_poj_display, shows_poj_roman_in_hanji,
+    recase_all, recase_custom_display_roman, recase_hanji, recase_roman, recase_tl_as_poj_display,
+    shows_poj_roman_in_hanji,
 };
 use super::walk::{
     sentence_roman_with_khinsiann_spaces, synth_consumed_span, synth_cut, walker_slot0, SynthCut,
@@ -1077,8 +1078,16 @@ pub(crate) fn assemble_candidates(
         // untouched; `hanji` was rendered at Step 3
         // (`apply_hanji_display`). No-op for TL / English /
         // (legacy-mapped) TPS.
-        if mode == phonetics::InputMode::Poj {
-            for cand in &mut candidates {
+        let mut custom_roman_rendered = false;
+        for cand in &mut candidates {
+            if cand.is_custom {
+                let rendered =
+                    recase_custom_display_roman(&cand.roman, mode, config.tps_or_maps_to_er);
+                if rendered != cand.roman {
+                    cand.roman = rendered;
+                    custom_roman_rendered = true;
+                }
+            } else if mode == phonetics::InputMode::Poj {
                 cand.roman = recase_tl_as_poj_display(&cand.roman);
             }
         }
@@ -1145,6 +1154,7 @@ pub(crate) fn assemble_candidates(
             }
         }
         if mode == phonetics::InputMode::Poj
+            || custom_roman_rendered
             || syllable_joiner.is_some()
             || han_lo_in_word_joiner.is_some()
             || roman_separators_rendered

@@ -878,4 +878,38 @@ mod tests {
             "POJ query `chháiⁿ` must find TPS-stored `ㄘㆮˋ`"
         );
     }
+
+    #[test]
+    fn display_roman_converts_chhainn_across_poj_tl_and_tps() {
+        for saved in ["chhái\u{207f}", "tsháinn", "ㄘㆮˋ"] {
+            assert_eq!(
+                custom_display_roman(saved, InputMode::Tl, true),
+                "tsháinn",
+                "saved={saved}"
+            );
+            assert_eq!(
+                custom_display_roman(saved, InputMode::Poj, true),
+                "chhái\u{207f}",
+                "saved={saved}"
+            );
+            assert_eq!(
+                custom_display_roman(saved, InputMode::Tps, true),
+                "ㄘㆮˋ",
+                "saved={saved}"
+            );
+            assert_eq!(
+                custom_display_roman(saved, InputMode::English, true),
+                saved,
+                "saved={saved}"
+            );
+        }
+        assert_eq!(
+            custom_display_roman("băng-só\u{0358}-khó\u{0358}", InputMode::Tl, true),
+            "ba\u{30b}ng-sóo-khóo"
+        );
+        assert_eq!(
+            custom_display_roman("ba\u{30b}ng-sóo-khóo", InputMode::Poj, true),
+            "băng-só\u{0358}-khó\u{0358}"
+        );
+    }
 }
