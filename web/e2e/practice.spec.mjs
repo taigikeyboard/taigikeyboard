@@ -138,8 +138,29 @@ test("loads cleanly with no CSP violations and keeps the candidate panel unclipp
 
   await openPractice(page);
   await expect(page.locator("#prompt-word")).not.toBeEmpty();
+  await expect(page.locator("#prompt-upcoming span")).toHaveCount(2);
   await expect(page.locator("#prompt-hint")).toBeVisible();
   await expect(page.locator("#start-hint")).toBeVisible();
+
+  const wordBox = await page.locator("#prompt-word").boundingBox();
+  const upcomingBox = await page.locator("#prompt-upcoming").boundingBox();
+  expect(wordBox).not.toBeNull();
+  expect(upcomingBox).not.toBeNull();
+  expect(upcomingBox?.x ?? 0).toBeGreaterThanOrEqual(
+    (wordBox?.x ?? 0) + (wordBox?.width ?? 0) - 1,
+  );
+  const wordMidY = (wordBox?.y ?? 0) + (wordBox?.height ?? 0) / 2;
+  const upcomingMidY = (upcomingBox?.y ?? 0) + (upcomingBox?.height ?? 0) / 2;
+  expect(Math.abs(upcomingMidY - wordMidY)).toBeLessThanOrEqual(10);
+  const fontSizes = await page.evaluate(() => ({
+    word: getComputedStyle(
+      /** @type {Element} */ (document.getElementById("prompt-word")),
+    ).fontSize,
+    upcoming: getComputedStyle(
+      /** @type {Element} */ (document.getElementById("prompt-upcoming")),
+    ).fontSize,
+  }));
+  expect(fontSizes.upcoming).toBe(fontSizes.word);
 
   const hint = (await page.locator("#prompt-hint").textContent()) ?? "";
   await page.locator("#input").pressSequentially(romanToKeys(hint));

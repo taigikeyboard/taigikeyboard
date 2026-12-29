@@ -324,6 +324,7 @@ test("PracticeSession handles timer expiry, word target completion, draw-bag rep
   });
   assert.equal(timed.status, "ready");
   assert.equal(timed.snapshot(5000).remainingMs, 60000);
+  assert.equal(timed.snapshot(5000).upcoming.length, 2);
   timed.startIfReady(1000);
   assert.equal(timed.status, "running");
   assert.equal(timed.completeCurrent(31000, "台灣"), false);

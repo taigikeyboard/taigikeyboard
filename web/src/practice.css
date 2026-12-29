@@ -187,10 +187,10 @@ body.practice main {
 }
 
 .practice-card {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.35rem;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: baseline;
+  row-gap: 0.35rem;
   padding: 1.5rem 1.25rem 1.25rem;
   border: 1px solid var(--hairline);
   border-radius: 16px;
@@ -205,16 +205,46 @@ body.practice #editor[hidden] {
 }
 
 .prompt-word {
+  grid-column: 2;
+  grid-row: 1;
   min-height: 1.35em;
   color: var(--text);
   font-family: var(--text-font);
-  font-size: clamp(2.1rem, 7vw, 3rem);
+  font-size: clamp(1.85rem, 6.5vw, 2.75rem);
   font-weight: 600;
   line-height: 1.25;
-  overflow-wrap: anywhere;
+  white-space: nowrap;
+}
+
+.prompt-upcoming {
+  grid-column: 3;
+  grid-row: 1;
+  display: flex;
+  align-items: baseline;
+  gap: clamp(0.85rem, 2.5vw, 1.25rem);
+  min-width: 0;
+  padding-left: clamp(0.85rem, 2.5vw, 1.25rem);
+  overflow: hidden;
+  color: var(--secondary);
+  font-family: var(--text-font);
+  font-size: clamp(1.85rem, 6.5vw, 2.75rem);
+  font-weight: 600;
+  line-height: 1.25;
+  white-space: nowrap;
+  mask-image: linear-gradient(to right, #000 calc(100% - 1.25rem), transparent);
+}
+
+.prompt-upcoming span:first-child {
+  opacity: 0.52;
+}
+
+.prompt-upcoming span:nth-child(2) {
+  opacity: 0.3;
 }
 
 .prompt-hint {
+  grid-column: 1 / -1;
+  grid-row: 2;
   min-height: 1.5em;
   color: var(--secondary);
   font-family: var(--text-font);
@@ -224,19 +254,6 @@ body.practice #editor[hidden] {
 
 .prompt-hint[data-hidden="true"] {
   visibility: hidden;
-}
-
-.prompt-upcoming {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 0.45rem 1rem;
-  min-height: 1.5em;
-  margin-top: 0.5rem;
-  color: var(--secondary);
-  font-family: var(--text-font);
-  font-size: 0.9375rem;
-  opacity: 0.65;
 }
 
 .results-card {
@@ -422,6 +439,21 @@ body.practice .practice-section-note {
 
   .result-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 480px) {
+  .practice-card {
+    grid-template-columns: auto minmax(0, 1fr);
+    text-align: left;
+  }
+
+  .prompt-word {
+    grid-column: 1;
+  }
+
+  .prompt-upcoming {
+    grid-column: 2;
   }
 }
 

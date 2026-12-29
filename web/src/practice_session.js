@@ -82,7 +82,7 @@ export const WORD_PRESETS = Object.freeze([15, 30, 50]);
 
 export const DEFAULT_TIME_TARGET = 60;
 export const DEFAULT_WORD_TARGET = 30;
-const PREVIEW_COUNT = 4;
+const PREVIEW_COUNT = 2;
 const KHINSIANN_DOT = "\u00b7";
 const TPS_NEUTRAL_MARK = "\u02d9";
 const POJ_NASAL_UPPER = "\u1d3a";
