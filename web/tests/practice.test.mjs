@@ -476,3 +476,23 @@ test("WASM: masked settings stay off in commits while underlying storage stays u
     `TPS commit ${JSON.stringify(tpsCommit)} did not match 台灣`,
   );
 });
+
+test('practice.html keeps <form id="settings"> byte-identical to index.html', () => {
+  /** @param {string} html */
+  const extractForm = (html) => {
+    const start = html.indexOf('<form id="settings">');
+    assert.ok(start >= 0, 'missing <form id="settings">');
+    const end = html.indexOf("</form>", start);
+    assert.ok(end > start, "missing </form>");
+    return html.slice(start, end + "</form>".length);
+  };
+  const indexHtml = readFileSync(
+    new URL("../src/index.html", import.meta.url),
+    "utf8",
+  );
+  const practiceHtml = readFileSync(
+    new URL("../src/practice.html", import.meta.url),
+    "utf8",
+  );
+  assert.equal(extractForm(practiceHtml), extractForm(indexHtml));
+});
