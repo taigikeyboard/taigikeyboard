@@ -627,20 +627,19 @@ struct GoodTaigiGrid: View {
         }
     }
 
+    private func resolved(_ item: AutocompleteSuggestion) -> AutocompleteSuggestion {
+        CandidateCellHelper.suggestionToHandle(for: item, isHanjiFirst: parent.keyboardContext.isHanjiFirst, isTPSLayout: mode == .tps)
+    }
+
     private func pickSuggestion(_ item: AutocompleteSuggestion) {
-        parent.onSuggestionTap(CandidateCellHelper.suggestionToHandle(for: item, isHanjiFirst: parent.keyboardContext.isHanjiFirst, isTPSLayout: mode == .tps))
+        parent.onSuggestionTap(resolved(item))
     }
 
     private func punctuation(_ mark: String, handler: ActionHandler) {
         defer { selection = 0 }
-        if !raw.isEmpty {
-            let words = currentSuggestions()
-            if !words.isEmpty {
-                let index = GoodTaigiKeys.punctuationChoice(words, selected: selection, hanji: parent.keyboardContext.isHanjiFirst)
-                pickSuggestion(words[index])
-            }
-        }
-        emptyPair = handler.insertGridMark(mark)
+        let words = raw.isEmpty ? [] : currentSuggestions()
+        let choice = words.isEmpty ? nil : words[GoodTaigiKeys.punctuationChoice(words, selected: selection, hanji: parent.keyboardContext.isHanjiFirst)]
+        emptyPair = handler.insertGridMark(mark, committing: choice.map(resolved))
     }
 
     private func apply(_ r: Taigi_Engine_GoodTaigiResult) {
@@ -681,9 +680,9 @@ struct GoodTaigiGrid: View {
             selection = 0
         case "delete":
             selection = 0
-            if let anchor = emptyPair {
+            if let pair = emptyPair {
                 emptyPair = nil
-                if handler.deleteGridPair(anchor) {
+                if handler.deleteGridPair(pair) {
                     return
                 }
             }

@@ -20,44 +20,54 @@ extension ActionHandler {
         }
     }
 
+    /// An empty pair of marks the grid just typed, which one Backspace takes back.
     struct GridPair {
         let document: UUID
         let generation: UInt64
-        let before: String
-        let after: String
+        let marks: String
     }
 
-    func insertGridMark(_ mark: String) -> GridPair? {
+    /// Types a mark of the grid. `suggestion` is the candidate it commits first: both are one input
+    /// event, so the host gets one write — two in one turn arrive mark first (`HostTextWriter`).
+    @discardableResult
+    func insertGridMark(_ mark: String, committing suggestion: AutocompleteSuggestion? = nil) -> GridPair? {
         guard ["（）", "「」", "〈〉", "《》", "()", "’’", "””", "\"\""].contains(mark) else {
-            handle(.character(mark))
+            guard let suggestion else {
+                handle(.character(mark))
+                return nil
+            }
+            performInputEvent {
+                handleSuggestionSelection(suggestion)
+                _ = handleCharacterInput(mark)
+            }
+            keyboardController?.performAutocomplete()
             return nil
         }
         performInputEvent {
+            if let suggestion {
+                handleSuggestionSelection(suggestion)
+            }
             commitCompositionWithLeadingHyphenSwallow()
-            hostText.insert(mark)
+            hostText.insertPair(mark)
             recordExternalCommitAfterComposition(mark)
             nextWordController.clearDisplay()
         }
-        let proxy = controllerContext.textDocumentProxy
-        proxy.adjustTextPosition(byCharacterOffset: -1)
-        if let before = proxy.documentContextBeforeInput, let after = proxy.documentContextAfterInput,
-           before.last == mark.first, after.first == mark.last
-        {
-            return GridPair(document: proxy.documentIdentifier, generation: composingManager.currentGeneration, before: before, after: after)
-        }
-        return nil
+        let document = controllerContext.textDocumentProxy.documentIdentifier
+        return GridPair(document: document, generation: composingManager.currentGeneration, marks: mark)
     }
 
-    func deleteGridPair(_ anchor: GridPair) -> Bool {
+    /// Deletes `pair` while the caret is still between its marks.
+    func deleteGridPair(_ pair: GridPair) -> Bool {
+        hostText.flushDeferredWrite()
         let proxy = controllerContext.textDocumentProxy
-        guard !composingManager.isComposing, composingManager.currentGeneration == anchor.generation, proxy.documentIdentifier == anchor.document,
-              proxy.selectedText?.isEmpty != false, proxy.documentContextBeforeInput == anchor.before,
-              proxy.documentContextAfterInput == anchor.after else { return false }
+        guard !composingManager.isComposing, composingManager.currentGeneration == pair.generation, proxy.documentIdentifier == pair.document,
+              proxy.selectedText?.isEmpty != false, proxy.documentContextBeforeInput?.last == pair.marks.first,
+              proxy.documentContextAfterInput?.first == pair.marks.last else { return false }
         clearSpaceMarks()
         nextWordController.resetAndClearUI()
         proxy.adjustTextPosition(byCharacterOffset: 1)
         // Never erase an unrelated character if the host refused the caret movement.
-        guard let right = anchor.after.first, proxy.documentContextBeforeInput?.hasSuffix(String(anchor.before.suffix(1)) + String(right)) == true else { return false }
+        guard proxy.documentContextBeforeInput?.hasSuffix(pair.marks) == true else { return false }
         hostText.deleteBackward()
         hostText.deleteBackward()
         return true

@@ -49,6 +49,9 @@ final class HostTextWriter {
     /// until `endEvent()` replaces it with this text.
     private var pendingCommit: String?
 
+    /// The held commit ends in a pair of marks (`insertPair(_:)`): the caret goes back between them.
+    private var heldCommitEndsInPair = false
+
     /// Set when the pending commit should swallow the preceding auto-inserted
     /// space before writing `pendingCommit` (leading-hyphen commit, §23).
     private var pendingCommitSwallowsPrecedingSpace = false
@@ -56,9 +59,10 @@ final class HostTextWriter {
     /// clears `armedCaretAnchor` ahead of `endEvent()`.
     private var pendingCommitAllowsOwnNbsp = false
 
-    /// Turn 2 of a two-turn swallow commit (`setMarkedText("") + unmarkText()` in
+    /// Turn 2 of a two-turn write: a swallow commit (`setMarkedText("") + unmarkText()` in
     /// Turn 1, then `deleteBackward() + insertText(text)` on the next main-thread
-    /// turn so UIKit/Compose hosts apply unmark before backward deletion).
+    /// turn so UIKit/Compose hosts apply unmark before backward deletion), or the caret
+    /// move of a pair written with a commit (`insertPair(_:)`).
     private var deferredWrite: (() -> Void)?
 
     /// Bounded pre/post context captured at the end of an armed auto-space write
@@ -111,7 +115,7 @@ final class HostTextWriter {
         pendingCommitAllowsOwnNbsp = (armedCaretAnchor?.expectsTrailingSpace == true)
     }
 
-    /// Executes any queued Turn 2 swallow write synchronously under
+    /// Executes any queued Turn 2 write synchronously under
     /// `performAsSelfCommit`, before another keystroke or write lands.
     func flushDeferredWrite() {
         guard let write = deferredWrite else { return }
@@ -230,7 +234,7 @@ final class HostTextWriter {
         )
     }
 
-    /// Drops any queued Turn 2 swallow write without running it (e.g. when
+    /// Drops any queued Turn 2 write without running it (e.g. when
     /// switching input fields before the next run-loop turn fires).
     func cancelDeferredWrite() {
         deferredWrite = nil
@@ -252,6 +256,8 @@ final class HostTextWriter {
         pendingCommitAllowsOwnNbsp = false
         let shouldArmAnchor = shouldArmCaretAnchorOnEndEvent
         shouldArmCaretAnchorOnEndEvent = false
+        let endsInPair = heldCommitEndsInPair
+        heldCommitEndsInPair = false
         guard let text = pendingCommit else { return }
         pendingCommit = nil
         if shouldSwallow,
@@ -278,6 +284,10 @@ final class HostTextWriter {
                     proxy.deleteBackward()
                 }
                 proxy.insertText(text)
+                if endsInPair {
+                    proxy.adjustTextPosition(byCharacterOffset: -1)
+                    return
+                }
                 let base = didDeleteSpace ? String(docBefore.dropLast()) : docBefore
                 if !text.isEmpty {
                     let strippedBase = base.hasSuffix("\u{FEFF}") ? String(base.dropLast()) : nil
@@ -293,6 +303,14 @@ final class HostTextWriter {
             return
         }
         replaceMarkedText(with: text, armCaretAnchor: shouldArmAnchor)
+        if endsInPair {
+            deferredWrite = { [weak self] in
+                self?.proxy().adjustTextPosition(byCharacterOffset: -1)
+            }
+            schedule { [weak self] in
+                self?.flushDeferredWrite()
+            }
+        }
     }
 
     /// Whether a host text-change callback is the echo of the keyboard's own
@@ -385,6 +403,38 @@ final class HostTextWriter {
         } else {
             proxy().insertText(text)
         }
+    }
+
+    /// Inserts a pair of marks and puts the caret between them. After a held commit the caret moves on the
+    /// next main-thread turn: in the same turn the move reaches the host before the text, and a caret set
+    /// inside the marked text does not survive `unmarkText()` in WebKit.
+    func insertPair(_ marks: String) {
+        flushDeferredWrite()
+        if let held = pendingCommit {
+            pendingCommit = held + marks
+            heldCommitEndsInPair = true
+        } else {
+            let proxy = proxy()
+            proxy.insertText(marks)
+            proxy.adjustTextPosition(byCharacterOffset: -1)
+        }
+    }
+
+    /// The cursor as the host will report it once the held commit is written; `nil` when none is held.
+    func heldCommitCursorContext() -> RustEngineBridge.HostCursorContext? {
+        guard let held = pendingCommit else { return nil }
+        return Self.makeCursorContext(
+            hasSelection: false,
+            before: (textBeforeMarkedText ?? "") + held,
+            after: effectiveAfterText(),
+            caretMatchesArm: shouldArmCaretAnchorOnEndEvent,
+        )
+    }
+
+    /// Writes `text` in place of the auto space that ends the held commit.
+    func replaceHeldTrailingSpace(with text: String) {
+        guard let held = pendingCommit, held.hasSuffix(" ") else { return }
+        pendingCommit = String(held.dropLast()) + text
     }
 
     func deleteBackward() {

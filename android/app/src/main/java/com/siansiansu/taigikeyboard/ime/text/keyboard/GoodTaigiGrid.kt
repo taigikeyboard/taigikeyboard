@@ -886,13 +886,15 @@ private class GridSession(
             cm?.commitComposition(ic)
             cm?.disarmAutoSpace()
             service.applyEngineArm(AutoSpaceArmKind.AUTO_SPACE_ARM_NONE)
-            if (ic.commitText(mark.take(1), 1) && ic.commitText(mark.takeLast(1), 0)) {
-                emptyPair = pairContext()?.takeIf { it.before.endsWith(mark.first()) && it.after.startsWith(mark.last()) }
-            }
+            ic.commitText(mark.take(1), 1)
+            ic.commitText(mark.takeLast(1), 0)
         } finally {
             ic.endBatchEdit()
             service.finalizeInputEvent(cm, wasComposing)
         }
+        bar.clearCandidates()
+        // Read after the batch: a Compose text field reports the text from before it until it ends.
+        emptyPair = pairContext()?.takeIf { it.before.endsWith(mark.first()) && it.after.startsWith(mark.last()) }
     }
 
     private fun apply(result: GoodTaigiResult) {

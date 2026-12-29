@@ -277,7 +277,9 @@ struct GoodTaigiEditorView: View {
         LayoutTrayButton(isSelected: spare == marked, action: { mark(spare) }) {
             Text(verbatim: label)
                 .lineLimit(1)
-                .padding(.horizontal, 8)
+                // A pair of full-width marks is wider than the 44 pt cell less a full inset.
+                .minimumScaleFactor(0.7)
+                .padding(.horizontal, 4)
         }
     }
 

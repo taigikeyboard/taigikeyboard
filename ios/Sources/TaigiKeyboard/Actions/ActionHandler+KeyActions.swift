@@ -222,6 +222,32 @@ extension ActionHandler {
             return
         }
 
+        // A mark typed in the same event as the candidate before it (`insertGridMark`): the
+        // candidate is still held, so its auto space is swapped in the held text, not in the host.
+        if let hostCursor = hostText.heldCommitCursorContext() {
+            if engineSpaceArmed,
+               RustEngineBridge.isAttachingPunctuation(char) || RustEngineBridge.isJoinerPunctuation(char)
+            {
+                let res = composingManager.resolveIdleKey(
+                    text: char,
+                    isBareSpace: false,
+                    isExternalText: false,
+                    hostCursor: hostCursor,
+                )
+                if res.action == .idleAutoSpaceSwapPrecedingSpaceWithText {
+                    hostText.replaceHeldTrailingSpace(with: res.replacementText)
+                } else {
+                    hostText.insert(char)
+                }
+                applyEngineArm(res.nextArm, fromMarkedCommit: true)
+            } else {
+                hostText.insert(char)
+                composingManager.recordExternalCommit(char)
+                applyEngineArm(.autoSpaceArmNone, fromMarkedCommit: true)
+            }
+            return
+        }
+
         // Attaching punctuation and the khinsiann `·` joiner when the engine has
         // an armed space: delegate to `ResolveIdleKey` (op 47).
         if wasEngineSpaceArmedAtEventStart,
