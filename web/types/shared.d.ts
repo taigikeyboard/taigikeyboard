@@ -328,6 +328,7 @@ export interface PracticeReading {
 export interface PracticeWord {
   hanji: string;
   hanjiPoj?: string;
+  requiresDict?: "lkkDictEnabled" | "devDictEnabled";
   readings: PracticeReading[];
 }
 

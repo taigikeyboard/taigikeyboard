@@ -237,14 +237,39 @@ function normalizeRoman(text) {
 }
 
 /**
+ * Filters `words` to entries reachable under `values`. In romanization/TPS
+ * output modes all words are always reachable; in Hanji mode, words whose
+ * required dictionary toggle is explicitly `false` are excluded.
+ *
+ * @param {readonly PracticeWord[]} words
+ * @param {Record<string, SettingsValue>} values
+ * @returns {readonly PracticeWord[]}
+ */
+export function eligiblePracticeWords(words, values) {
+  if (activeTargetScript(values) !== "hanji") {
+    return words;
+  }
+  const filtered = words.filter(
+    (word) =>
+      word.requiresDict === undefined || values[word.requiresDict] !== false,
+  );
+  return filtered.length > 0 ? filtered : words;
+}
+
+/**
  * Normalizes a TPS Bopomofo string for comparison: NFC, fold `ㆳ` to `ㆪ`,
- * and drop whitespace.
+ * fold entering-tone spacing dot `˙` (`U+02D9`) after `ㆴㆵㆻㆷ` to combining
+ * dot above (`U+0307`) before dropping whitespace.
  *
  * @param {string} text
  * @returns {string}
  */
 function normalizeTps(text) {
-  return text.normalize("NFC").replaceAll("ㆳ", "ㆪ").replace(/\s+/g, "");
+  return text
+    .normalize("NFC")
+    .replaceAll("ㆳ", "ㆪ")
+    .replace(/([ㆴㆵㆻㆷ])\u02d9/g, "$1\u0307")
+    .replace(/\s+/g, "");
 }
 
 /**
@@ -268,16 +293,14 @@ export function checkPracticeAnswer(committed, word, values) {
     }
     return expected.startsWith(actual) ? "prefix" : "mismatch";
   }
+  const primary = word.readings[0];
   if (scriptMode === "tps") {
     const actual = normalizeTps(committed);
+    const normalized = normalizeTps(primary.tps);
     /** @type {string[]} */
-    const accepted = [];
-    for (const reading of word.readings) {
-      const normalized = normalizeTps(reading.tps);
-      accepted.push(normalized);
-      if (reading.tl.includes("--")) {
-        accepted.push(normalized.replaceAll(TPS_NEUTRAL_MARK, ""));
-      }
+    const accepted = [normalized];
+    if (primary.tl.includes("--")) {
+      accepted.push(normalized.replaceAll(TPS_NEUTRAL_MARK, ""));
     }
     if (accepted.includes(actual)) {
       return "match";
@@ -287,15 +310,11 @@ export function checkPracticeAnswer(committed, word, values) {
       : "mismatch";
   }
   const actual = normalizeRoman(committed);
-  const accepted = word.readings.map((reading) =>
-    normalizeRoman(reading[scriptMode]),
-  );
-  if (accepted.includes(actual)) {
+  const expected = normalizeRoman(primary[scriptMode]);
+  if (actual === expected) {
     return "match";
   }
-  return accepted.some((candidate) => candidate.startsWith(actual))
-    ? "prefix"
-    : "mismatch";
+  return expected.startsWith(actual) ? "prefix" : "mismatch";
 }
 
 /**
@@ -395,6 +414,32 @@ export class PracticeSession {
     this.#mode = mode;
     this.#target = target;
     this.reset();
+  }
+
+  /**
+   * Replaces the eligible word pool without resetting the active run.
+   * Returns `true` if the current target word changed.
+   *
+   * @param {readonly PracticeWord[]} words
+   * @returns {boolean}
+   */
+  setWords(words) {
+    if (words.length === 0) {
+      throw new Error("practice word pool must not be empty");
+    }
+    if (
+      words.length === this.#words.length &&
+      words.every((word, index) => word === this.#words[index])
+    ) {
+      return false;
+    }
+    this.#words = words;
+    const allowed = new Set(words.map((word) => word.hanji));
+    const previousCurrent = this.#queue[0]?.hanji ?? null;
+    this.#queue = this.#queue.filter((word) => allowed.has(word.hanji));
+    this.#lastQueuedHanji = this.#queue.at(-1)?.hanji ?? null;
+    this.#ensureQueue(1 + PREVIEW_COUNT);
+    return (this.#queue[0]?.hanji ?? null) !== previousCurrent;
   }
 
   /** @returns {void} */

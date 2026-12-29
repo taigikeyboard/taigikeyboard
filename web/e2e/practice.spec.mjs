@@ -224,6 +224,11 @@ test("Words mode finishes a 15-word run, shows results, and restarts cleanly", a
   await expect(page.locator("#result-skipped")).toHaveText("0");
   await expect(page.locator("#history-list li")).toHaveCount(15);
 
+  // Stray Enter on the finished screen must not discard results.
+  await page.keyboard.press("Enter");
+  await expect(page.locator("#results-card")).toBeVisible();
+  await expect(page.locator("#result-completed")).toHaveText("15");
+
   await page.locator("#try-again").click();
   await expect(page.locator("#results-card")).toBeHidden();
   await expect(page.locator("#practice-card")).toBeVisible();
@@ -314,11 +319,16 @@ test("masks the three interfering settings during practice without altering save
   await expect(page.locator("#tps-keyboard")).toBeVisible();
   const tpsTarget = ((await page.locator("#prompt-word").textContent()) ?? "")
     .normalize("NFD")
-    .replace(/\s+/g, "")
+    .trim()
+    .replace(/\s+/g, " ")
     .replaceAll("\u02d9", "")
     .replaceAll("\u0307", "\u02d9");
   await input.focus();
   for (const glyph of Array.from(tpsTarget)) {
+    if (glyph === " ") {
+      await input.press("Space");
+      continue;
+    }
     const direct = page.locator(`#tps-keyboard button[data-glyph="${glyph}"]`);
     if ((await direct.count()) > 0) {
       const cap = direct.first();
@@ -355,4 +365,68 @@ test("masks the three interfering settings during practice without altering save
     page.locator('input[name="hanLoInWordHyphenEnabled"]'),
   ).toBeChecked();
   await expect(page.locator('input[name="outputBothScripts"]')).toBeChecked();
+});
+
+test("handles same-mode click mid-composition, paste-started countdown, and foreign IME composition", async ({
+  page,
+}) => {
+  await openPractice(page);
+  const input = page.locator("#input");
+
+  // Clicking the already-selected Time mode mid-composition commits cleanly.
+  await input.pressSequentially("tai5");
+  await expect(page.locator("#panel")).toBeVisible();
+  await page.locator(".mode-switch label").filter({ hasText: "Time" }).click();
+  await expect(page.locator("#message")).not.toHaveAttribute(
+    "data-state",
+    "failed",
+  );
+  await expect(input).toBeFocused();
+  await page.locator("#restart").click();
+  await expect(page.locator("#stat-time")).toHaveText("60.0s");
+  await expect(page.locator("#stat-progress")).toHaveText("0");
+
+  // Completing the first word via direct paste starts the countdown ticker.
+  const firstTarget = (await page.locator("#prompt-word").textContent()) ?? "";
+  await page.evaluate((text) => {
+    const el = document.getElementById("input");
+    if (!el) throw new Error("missing #input");
+    el.textContent = text;
+    el.dispatchEvent(
+      new InputEvent("input", {
+        bubbles: true,
+        inputType: "insertFromPaste",
+        data: text,
+      }),
+    );
+  }, firstTarget);
+  await expect(page.locator("#stat-progress")).toHaveText("1");
+  await expect(page.locator("#stat-time")).not.toHaveText("60.0s");
+
+  // Foreign IME composition is ignored until compositionend.
+  await page.locator("#restart").click();
+  await expect(page.locator("#stat-progress")).toHaveText("0");
+  const secondTarget = (await page.locator("#prompt-word").textContent()) ?? "";
+  await page.evaluate((text) => {
+    const el = document.getElementById("input");
+    if (!el) throw new Error("missing #input");
+    el.dispatchEvent(new CompositionEvent("compositionstart", { data: "" }));
+    el.textContent = text;
+    el.dispatchEvent(
+      new InputEvent("input", {
+        bubbles: true,
+        isComposing: true,
+        inputType: "insertCompositionText",
+        data: text,
+      }),
+    );
+  }, secondTarget);
+  await expect(page.locator("#stat-progress")).toHaveText("0");
+  await page.evaluate((text) => {
+    const el = document.getElementById("input");
+    if (!el) throw new Error("missing #input");
+    el.dispatchEvent(new CompositionEvent("compositionend", { data: text }));
+  }, secondTarget);
+  await expect(page.locator("#stat-progress")).toHaveText("1");
+  await expect(page.locator("#stat-time")).not.toHaveText("60.0s");
 });

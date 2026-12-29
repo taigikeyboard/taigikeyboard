@@ -27,6 +27,7 @@ export const PRACTICE_WORDS = [
   },
   {
     hanji: "台灣",
+    requiresDict: "devDictEnabled",
     readings: [{ tl: "tâi-uân", poj: "tâi-oân", tps: "ㄉㄞˊ ㄨㄢˊ" }],
   },
   {
@@ -891,14 +892,17 @@ export const PRACTICE_WORDS = [
   },
   {
     hanji: "啥mih",
+    requiresDict: "lkkDictEnabled",
     readings: [{ tl: "siánn-mih", poj: "siáⁿ-mih", tps: "ㄒㄧㆩˋ ㄇㄧㆷ" }],
   },
   {
     hanji: "kah意",
+    requiresDict: "lkkDictEnabled",
     readings: [{ tl: "kah-ì", poj: "kah-ì", tps: "ㄍㄚㆷ ㄧ˪" }],
   },
   {
     hanji: "hip相",
+    requiresDict: "lkkDictEnabled",
     readings: [
       { tl: "hip-siòng", poj: "hip-siòng", tps: "ㄏㄧㆴ ㄒㄧㆲ˪" },
       { tl: "hip-siōng", poj: "hip-siōng", tps: "ㄏㄧㆴ ㄒㄧㆲ˫" },
@@ -907,10 +911,12 @@ export const PRACTICE_WORDS = [
   {
     hanji: "ing暗",
     hanjiPoj: "eng暗",
+    requiresDict: "lkkDictEnabled",
     readings: [{ tl: "ing-àm", poj: "eng-àm", tps: "ㄧㄥ ㆰ˪" }],
   },
   {
     hanji: "iáu未",
+    requiresDict: "lkkDictEnabled",
     readings: [
       { tl: "iáu-buē", poj: "iáu-bōe", tps: "ㄧㄠˋ ㆠㄨㆤ˫" },
       { tl: "iáu-bē", poj: "iáu-bē", tps: "ㄧㄠˋ ㆠㆤ˫" },
@@ -919,6 +925,7 @@ export const PRACTICE_WORDS = [
   {
     hanji: "lóo力",
     hanjiPoj: "ló͘力",
+    requiresDict: "lkkDictEnabled",
     readings: [{ tl: "lóo-la̍t", poj: "ló͘-la̍t", tps: "ㄌㆦˋ ㄌㄚㆵ̇" }],
   },
 ];

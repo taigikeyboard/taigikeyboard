@@ -5,7 +5,6 @@
 
 import { TitleField } from "./header.js";
 import { translate } from "./i18n.js";
-import { Learning } from "./learning.js";
 import { createSession, dictionaries, keepForOffline } from "./loader.js";
 import { Panel } from "./panel.js";
 import { hostPlatform } from "./platform.js";
@@ -14,6 +13,7 @@ import {
   createPracticeSettingsStore,
   DEFAULT_TIME_TARGET,
   DEFAULT_WORD_TARGET,
+  eligiblePracticeWords,
   maskPracticeDocument,
   PRACTICE_DISABLED_SETTINGS,
   PracticeSession,
@@ -228,9 +228,10 @@ disableMaskedControls();
 
 /** @type {Session | null} */
 let session = null;
-const learning = new Learning(() => session, run);
 /** @type {boolean} */
 let isReady = false;
+/** @type {boolean} */
+let isComposingForeign = false;
 /** @type {[string, Record<string, string> | undefined] | null} */
 let said = null;
 /** @type {ReturnType<typeof setTimeout> | undefined} */
@@ -241,6 +242,7 @@ let matchFlashTimer;
 let tickTimer;
 
 showReadingInput.checked = prefs.showReading;
+syncWordPool();
 syncModeControls();
 renderPractice();
 
@@ -278,6 +280,16 @@ function disableMaskedControls() {
 /** @returns {Record<string, import("../types/shared.d.ts").SettingsValue>} */
 function currentSettingsValues() {
   return /** @type {SettingsDocument} */ (JSON.parse(settings.json)).values;
+}
+
+/** @returns {void} */
+function syncWordPool() {
+  const changed = practice.setWords(
+    eligiblePracticeWords(PRACTICE_WORDS, currentSettingsValues()),
+  );
+  if (changed) {
+    clearInputAndSession(true);
+  }
 }
 
 /** @returns {void} */
@@ -509,7 +521,7 @@ function flashMatched() {
 
 /** @returns {void} */
 function evaluateInput() {
-  if (practice.status === "finished" || panel.isShown) {
+  if (practice.status === "finished" || panel.isShown || isComposingForeign) {
     return;
   }
   const text = inputElement.textContent ?? "";
@@ -522,6 +534,8 @@ function evaluateInput() {
     clearInputAndSession(finished);
     if (finished) {
       stopTick();
+    } else if (practice.status === "running") {
+      startTick();
     }
     renderPractice();
     return;
@@ -698,7 +712,6 @@ async function start() {
     starting = await createSession(hostPlatform(), navigator.language);
     session = starting;
     restoreSettings(starting);
-    learning.attach(starting);
     redrawShortcuts();
     tpsKeyboard.draw(
       /** @type {WireTpsRow[]} */ (JSON.parse(starting.tpsKeyboardRows())),
@@ -768,7 +781,6 @@ function applyEmit(emit) {
         console.error("web.commit.refused", emit.text);
         say("web.writeFailed", "failed", { text: emit.text });
       }
-      learning.scheduleSave();
       break;
     case "deleteSurrounding":
       surface.deleteBefore(emit.count);
@@ -811,6 +823,7 @@ function changeSettings(json) {
   redrawShortcuts();
   redrawTelexGuide();
   redrawModeLine();
+  syncWordPool();
   syncModeControls();
   renderPractice();
   evaluateInput();
@@ -884,6 +897,7 @@ function apply(reply) {
     redrawShortcuts();
     redrawTelexGuide();
     redrawModeLine();
+    syncWordPool();
     syncModeControls();
     renderPractice();
   }
@@ -995,7 +1009,13 @@ inputElement.addEventListener("keyup", (event) => {
   }
 });
 
-inputElement.addEventListener("input", () => {
+inputElement.addEventListener("input", (event) => {
+  if (
+    isComposingForeign ||
+    (event instanceof InputEvent && event.isComposing)
+  ) {
+    return;
+  }
   // Strip pasted line breaks and evaluate manual Backspace / English-mode edits.
   const value = inputElement.textContent ?? "";
   if (value.includes("\n")) {
@@ -1005,11 +1025,18 @@ inputElement.addEventListener("input", () => {
 });
 
 inputElement.addEventListener("compositionstart", () => {
+  isComposingForeign = true;
   notice.toggleAttribute("data-active", true);
 });
 
 inputElement.addEventListener("compositionend", () => {
+  isComposingForeign = false;
   notice.toggleAttribute("data-active", false);
+  const value = inputElement.textContent ?? "";
+  if (value.includes("\n")) {
+    inputElement.textContent = value.replace(/\n/g, " ");
+  }
+  evaluateInput();
 });
 
 new ResizeObserver(placePanel).observe(editorBox);
@@ -1019,9 +1046,20 @@ document.addEventListener(
   "pointerdown",
   (event) => {
     const target = /** @type {Node | null} */ (event.target);
+    const modeLabel =
+      target instanceof Element ? target.closest(".mode-switch label") : null;
+    const switchesMode =
+      modeLabel !== null && modeLabel.querySelector("input:checked") === null;
+    const presetButton =
+      target instanceof Element ? target.closest(".preset-button") : null;
+    const switchesPreset =
+      presetButton !== null &&
+      presetButton.getAttribute("aria-pressed") !== "true";
     const skipsCommit =
       target instanceof Element &&
-      Boolean(target.closest("#skip, #restart, .preset-button, .mode-switch"));
+      (Boolean(target.closest("#skip, #restart")) ||
+        switchesMode ||
+        switchesPreset);
     if (skipsCommit) {
       return;
     }
@@ -1062,6 +1100,14 @@ for (const radio of modeInputs) {
   });
 }
 
+for (const label of document.querySelectorAll(".mode-switch label")) {
+  label.addEventListener("click", () => {
+    if (label.querySelector("input:checked") !== null) {
+      focusInput();
+    }
+  });
+}
+
 showReadingInput.addEventListener("change", () => {
   prefs.showReading = showReadingInput.checked;
   savePrefs(prefs);
@@ -1073,30 +1119,6 @@ skipButton.addEventListener("click", skipWord);
 restartButton.addEventListener("click", restartRun);
 tryAgainButton.addEventListener("click", restartRun);
 
-document.addEventListener("keydown", (event) => {
-  if (
-    practice.status !== "finished" ||
-    event.defaultPrevented ||
-    event.repeat ||
-    event.key !== "Enter" ||
-    event.metaKey ||
-    event.ctrlKey ||
-    event.altKey ||
-    event.isComposing
-  ) {
-    return;
-  }
-  const target = /** @type {HTMLElement | null} */ (event.target);
-  if (
-    target === inputElement ||
-    target?.closest("button, a, select, input, textarea, #sidebar")
-  ) {
-    return;
-  }
-  event.preventDefault();
-  restartRun();
-});
-
 retryButton.addEventListener("click", () => {
   if (session === null) {
     start();
@@ -1104,17 +1126,6 @@ retryButton.addEventListener("click", () => {
   }
   showLoading();
   loadDictionaries(session);
-});
-
-requireElement("clear-learning").addEventListener("click", () => {
-  try {
-    apply(call((current) => current.clearLearningRecords()));
-    learning.scheduleSave();
-    announce(translate("web.learningRecordsCleared"));
-  } catch (error) {
-    console.error(error);
-  }
-  focusInput();
 });
 
 start();

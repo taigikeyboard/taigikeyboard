@@ -9,6 +9,7 @@ import {
   activeTargetScript,
   checkPracticeAnswer,
   createPracticeSettingsStore,
+  eligiblePracticeWords,
   formatRomanWithSeparator,
   PRACTICE_DISABLED_SETTINGS,
   PracticeSession,
@@ -249,19 +250,113 @@ test("checkPracticeAnswer handles Hanji, Romanization, POJ nasal case, Han-Lo PO
     "match",
   );
 
-  // Multi-reading word accepts either valid reading
+  // Multi-reading word accepts only its primary reading in romanization/TPS modes
+  const sinkhu = wordOf("身軀");
+  assert.equal(checkPracticeAnswer("sin-khu", sinkhu, romanValues), "match");
+  assert.equal(checkPracticeAnswer("hun-su", sinkhu, romanValues), "mismatch");
+  assert.equal(
+    checkPracticeAnswer("sin-khu", sinkhu, {
+      inputMode: "poj",
+      isTranslateSwapped: false,
+    }),
+    "match",
+  );
+  assert.equal(
+    checkPracticeAnswer("hun-su", sinkhu, {
+      inputMode: "poj",
+      isTranslateSwapped: false,
+    }),
+    "mismatch",
+  );
   const anne = wordOf("按呢");
   assert.equal(checkPracticeAnswer("án-ne", anne, romanValues), "match");
-  assert.equal(checkPracticeAnswer("án-ni", anne, romanValues), "match");
+  assert.equal(checkPracticeAnswer("án-ni", anne, romanValues), "mismatch");
 
-  // TPS raw Bopomofo accepts with or without neutral dot and folds ㆳ -> ㆪ
+  // TPS raw Bopomofo accepts primary reading with or without neutral dot, folds
+  // ㆳ -> ㆪ, and folds entering-tone spacing dot after ㆴㆵㆻㆷ before stripping spaces
   const tpsRaw = { inputMode: "tps", candidateWindowEnabled: false };
   const thinnting = wordOf("天頂");
+  const takke = wordOf("逐家");
+  assert.equal(checkPracticeAnswer("ㄒㄧㄣ ㄎㄨ", sinkhu, tpsRaw), "match");
+  assert.equal(checkPracticeAnswer("ㄏㄨㄣ ㄙㄨ", sinkhu, tpsRaw), "mismatch");
   assert.equal(checkPracticeAnswer("ㄉㆭˋ ˙ㄌㄞˊ", tnglai, tpsRaw), "match");
   assert.equal(checkPracticeAnswer("ㄉㆭˋㄌㄞˊ", tnglai, tpsRaw), "match");
   assert.equal(checkPracticeAnswer("ㄉㄞˊ", taiuan, tpsRaw), "prefix");
   assert.equal(checkPracticeAnswer("ㄉㄞˊ ㄨㄢˊ", taiuan, tpsRaw), "match");
   assert.equal(checkPracticeAnswer("ㄊㆳ ㄉㄧㄥˋ", thinnting, tpsRaw), "match");
+  assert.equal(checkPracticeAnswer("ㄉㄚㆻ˙ ㄍㆤ", takke, tpsRaw), "match");
+  assert.equal(checkPracticeAnswer("ㄉㄚㆻ ˙ㄍㆤ", takke, tpsRaw), "mismatch");
+});
+
+test("eligiblePracticeWords and PracticeSession.setWords filter unreachable words without resetting", () => {
+  const noLkk = eligiblePracticeWords(PRACTICE_WORDS, {
+    lkkDictEnabled: false,
+  });
+  assert.equal(noLkk.length, 158);
+  assert.equal(
+    noLkk.some((word) => word.requiresDict === "lkkDictEnabled"),
+    false,
+  );
+
+  const noDev = eligiblePracticeWords(PRACTICE_WORDS, {
+    devDictEnabled: false,
+  });
+  assert.equal(noDev.length, 163);
+  assert.equal(
+    noDev.some((word) => word.hanji === "台灣"),
+    false,
+  );
+
+  const noBoth = eligiblePracticeWords(PRACTICE_WORDS, {
+    lkkDictEnabled: false,
+    devDictEnabled: false,
+  });
+  assert.equal(noBoth.length, 157);
+
+  assert.equal(
+    eligiblePracticeWords(PRACTICE_WORDS, {
+      inputMode: "tl",
+      isTranslateSwapped: false,
+      lkkDictEnabled: false,
+      devDictEnabled: false,
+    }).length,
+    164,
+  );
+  assert.equal(
+    eligiblePracticeWords(PRACTICE_WORDS, {
+      inputMode: "tps",
+      candidateWindowEnabled: false,
+      lkkDictEnabled: false,
+      devDictEnabled: false,
+    }).length,
+    164,
+  );
+
+  const taiuan = wordOf("台灣");
+  const siannmih = wordOf("啥mih");
+  const anne = wordOf("按呢");
+  const session = new PracticeSession([taiuan, siannmih, anne], {
+    mode: "words",
+    target: 10,
+    random: () => 0,
+  });
+  session.startIfReady(1000);
+  session.completeCurrent(2000, session.current.hanji);
+  const currentBefore = session.current;
+  const kept = session.setWords([currentBefore, anne]);
+  assert.equal(kept, false);
+  assert.equal(session.current.hanji, currentBefore.hanji);
+  assert.equal(session.snapshot(2500).completed, 1);
+
+  const replacement = [taiuan, siannmih, anne].find(
+    (word) => word.hanji !== currentBefore.hanji,
+  );
+  assert.ok(replacement);
+  const changed = session.setWords([replacement]);
+  assert.equal(changed, true);
+  assert.equal(session.current.hanji, replacement.hanji);
+  assert.equal(session.status, "running");
+  assert.equal(session.snapshot(3000).completed, 1);
 });
 
 test("PracticeSession handles timer expiry, word target completion, draw-bag repeats, skip, and reset", () => {
@@ -337,6 +432,87 @@ test("WASM: every word in PRACTICE_WORDS is reachable under default settings", (
     cancel(session);
   }
   assert.deepEqual(unreachable, []);
+});
+
+test("WASM: eligible words stay reachable with optional dicts off, and TPS raw matches with spaces", () => {
+  const dictOffValues = {
+    lkkDictEnabled: false,
+    devDictEnabled: false,
+  };
+  const dictOffSession = createLoadedSession(
+    JSON.stringify({ values: dictOffValues }),
+  );
+  const eligible = eligiblePracticeWords(PRACTICE_WORDS, dictOffValues);
+  assert.equal(eligible.length, 157);
+  /** @type {string[]} */
+  const unreachable = [];
+  for (const word of eligible) {
+    const reading = word.readings[0];
+    const keys = tlToKeys(reading.tl);
+    const replies = type(dictOffSession, keys);
+    const last = replies.at(-1);
+    const table = last && lastOf(last, "lookupTable");
+    const found = Boolean(
+      table?.cells.some((cell) => cell.text === word.hanji),
+    );
+    if (!found) {
+      unreachable.push(`${word.hanji} (${reading.tl} -> ${keys})`);
+    }
+    cancel(dictOffSession);
+  }
+  assert.deepEqual(unreachable, []);
+
+  /** @param {import("../types/shared.d.ts").Reply} reply */
+  const committedText = (reply) =>
+    reply.emits
+      .filter((emit) => emit.type === "commit")
+      .map((emit) => emit.text)
+      .join("");
+
+  /** @param {Record<string, string | boolean>} tpsValues */
+  const checkTpsPool = (tpsValues) => {
+    const session = createLoadedSession(JSON.stringify({ values: tpsValues }));
+    /** @type {string[]} */
+    const mismatched = [];
+    for (const word of PRACTICE_WORDS) {
+      const sequence = word.readings[0].tps
+        .normalize("NFD")
+        .trim()
+        .replace(/\s+/g, " ")
+        .replaceAll("\u02d9", "")
+        .replaceAll("\u0307", "\u02d9");
+      session.disarmAutoSpace();
+      let committed = "";
+      for (const glyph of Array.from(sequence)) {
+        if (glyph === " ") {
+          committed += committedText(press(session, " ", "Space"));
+        } else {
+          committed += committedText(JSON.parse(session.tpsKeyPress(glyph)));
+        }
+      }
+      committed += committedText(press(session, "Enter", "Enter"));
+      if (checkPracticeAnswer(committed, word, tpsValues) !== "match") {
+        mismatched.push(
+          `${word.hanji} (${word.readings[0].tps} -> ${JSON.stringify(committed)})`,
+        );
+      }
+      cancel(session);
+    }
+    return mismatched;
+  };
+
+  assert.deepEqual(
+    checkTpsPool({ inputMode: "tps", candidateWindowEnabled: false }),
+    [],
+  );
+  assert.deepEqual(
+    checkTpsPool({
+      inputMode: "tps",
+      candidateWindowEnabled: false,
+      tpsAutoCorrectToneEightDotEnabled: false,
+    }),
+    [],
+  );
 });
 
 test("WASM: masked settings stay off in commits while underlying storage stays untouched", () => {
