@@ -99,7 +99,7 @@ class EmojiPopView: UIView {
 extension EmojiPopView {
     private func createEmojiButton(_ emoji: String) -> UIButton {
         let button = UIButton(type: .custom)
-        button.titleLabel?.font = EmojiFont
+        button.titleLabel?.font = EmojiFontSource.next() // TaigiKeyboard: local patch
         button.setTitle(emoji, for: .normal)
         button.frame = CGRect(x: CGFloat(emojiButtons.count) * EmojiSize.width, y: 0, width: EmojiSize.width, height: EmojiSize.height)
         button.addTarget(self, action: #selector(selectEmojiType(_:)), for: .touchUpInside)

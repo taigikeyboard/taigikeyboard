@@ -264,6 +264,12 @@ struct TaigiKeyboardView: View {
         goodTaigi && !isSplit && GoodTaigiKeys.showsGrid(for: keyboardContext.keyboardType, mode: currentInputMode)
     }
 
+    /// The grid or the emoji keyboard shows in place of the key rows. KeyboardKit keeps the rows under the emoji
+    /// keyboard too, transparent.
+    private var areKeyRowsCovered: Bool {
+        isGoodTaigiGridUp || keyboardContext.keyboardType == .emojis
+    }
+
     /// Writes the input mode and moves the view with it, so no frame shows the old one.
     func switchInputMode(to mode: InputMode) {
         // The theme editor's preview shows the Taigi keyboards only; its switch between them stands in the Taigi candidate row.
@@ -430,9 +436,9 @@ struct TaigiKeyboardView: View {
                 let spaceBarFrame = SpaceBarFrameReporter(
                     isSpaceBar: activeFlickSurface != nil && params.item.action == .space,
                 )
-                if isGoodTaigiGridUp {
-                    // The grid covers the rows: they hold their height and draw no key, because a key
-                    // that is only transparent keeps its whole view tree in the extension's memory.
+                if areKeyRowsCovered {
+                    // The rows hold their height and draw no key, because a key that is only transparent
+                    // keeps its whole view tree in the extension's memory.
                     Color.clear.frame(height: params.item.size.height)
                 } else if borderWidth > 0, params.item.action != .none {
                     // Border follows the key text color (role-first → adaptive
