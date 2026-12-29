@@ -259,7 +259,7 @@ struct TaigiKeyboardView: View {
         showsGoodTaigi ?? isGoodTaigiOn
     }
 
-    /// The GoodTaigi grid takes the place of the key rows, which stay laid out but hidden.
+    /// The GoodTaigi grid takes the place of the key rows, which keep their height but draw no keys.
     private var isGoodTaigiGridUp: Bool {
         goodTaigi && !isSplit && GoodTaigiKeys.showsGrid(for: keyboardContext.keyboardType, mode: currentInputMode)
     }
@@ -430,7 +430,11 @@ struct TaigiKeyboardView: View {
                 let spaceBarFrame = SpaceBarFrameReporter(
                     isSpaceBar: activeFlickSurface != nil && params.item.action == .space,
                 )
-                if borderWidth > 0, params.item.action != .none {
+                if isGoodTaigiGridUp {
+                    // The grid covers the rows: they hold their height and draw no key, because a key
+                    // that is only transparent keeps its whole view tree in the extension's memory.
+                    Color.clear.frame(height: params.item.size.height)
+                } else if borderWidth > 0, params.item.action != .none {
                     // Border follows the key text color (role-first → adaptive
                     // Color(.label) when the theme leaves keyTextColor nil), so the
                     // The Outlined family's outline stays visible on both light and adaptive-dark
@@ -441,11 +445,9 @@ struct TaigiKeyboardView: View {
                             .padding(params.item.edgeInsets),
                     )
                     .modifier(spaceBarFrame)
-                    .opacity(isGoodTaigiGridUp ? 0 : 1)
                 } else {
                     params.view
                         .modifier(spaceBarFrame)
-                        .opacity(isGoodTaigiGridUp ? 0 : 1)
                 }
             },
             collapsedView: { $0.view },
