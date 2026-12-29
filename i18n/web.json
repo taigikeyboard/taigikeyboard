@@ -789,14 +789,14 @@
       "placeholders": { "count": "string" }
     },
     "inspectorBack": {
-      "comment": "Link from the dev page back to the writing page.",
+      "comment": "Link from a subpage back to the writing page.",
       "scope": { "platforms": ["web"], "surfaces": ["host"] },
       "values": {
-        "hanji": "轉去網頁版",
-        "tailo": "Tńg-khì bāng-ia̍h pán",
-        "poj": "Tńg-khì bāng-ia̍h pán",
-        "en": "Back to the page",
-        "ja": "ページに戻る"
+        "hanji": "轉去簿仔紙",
+        "tailo": "Tńg-khì phōo-á-tsuá",
+        "poj": "Tńg-khì phō͘-á-chóa",
+        "en": "Back to Notepad",
+        "ja": "メモ帳に戻る"
       }
     },
     "inspectorInput": {
@@ -1615,6 +1615,261 @@
         "poj": "Ha̍k-si̍p kì-lio̍k thâi-tiāu--ah",
         "en": "Learning records deleted",
         "ja": "学習記録を削除しました"
+      }
+    },
+    "practiceTitle": {
+      "comment": "Title and heading of the web typing practice subpage (/practice.html).",
+      "scope": { "platforms": ["web"], "surfaces": ["host"] },
+      "values": {
+        "hanji": "拍字練習",
+        "tailo": "Phah-jī liān-si̍p",
+        "poj": "Phah-jī liān-si̍p",
+        "en": "Typing Practice",
+        "ja": "タイピング練習"
+      }
+    },
+    "practiceInput": {
+      "comment": "Accessible label of the single-line input box on the typing practice page.",
+      "scope": { "platforms": ["web"], "surfaces": ["host"] },
+      "values": {
+        "hanji": "拍字練習輸入格",
+        "tailo": "Phah-jī liān-si̍p su-ji̍p keh",
+        "poj": "Phah-jī liān-si̍p su-ji̍p keh",
+        "en": "Practice input",
+        "ja": "練習入力欄"
+      }
+    },
+    "practiceModeLabel": {
+      "comment": "Accessible label for the Time / Words mode switcher on the typing practice page.",
+      "scope": { "platforms": ["web"], "surfaces": ["host"] },
+      "values": {
+        "hanji": "練習模式",
+        "tailo": "Liān-si̍p bôo-sik",
+        "poj": "Liān-si̍p bô͘-sek",
+        "en": "Practice mode",
+        "ja": "練習モード"
+      }
+    },
+    "practiceModeTime": {
+      "comment": "Segmented control option for countdown timer mode on the typing practice page.",
+      "scope": { "platforms": ["web"], "surfaces": ["host"] },
+      "values": {
+        "hanji": "計時",
+        "tailo": "Kè-sî",
+        "poj": "Kè-sî",
+        "en": "Time",
+        "ja": "時間"
+      }
+    },
+    "practiceModeWords": {
+      "comment": "Segmented control option for fixed word-count mode on the typing practice page.",
+      "scope": { "platforms": ["web"], "surfaces": ["host"] },
+      "values": {
+        "hanji": "詞數",
+        "tailo": "Sû sòo",
+        "poj": "Sû sò͘",
+        "en": "Words",
+        "ja": "語数"
+      }
+    },
+    "practiceSeconds": {
+      "comment": "Preset duration button label in Time mode. {count} is the number of seconds.",
+      "scope": { "platforms": ["web"], "surfaces": ["host"] },
+      "placeholders": { "count": "string" },
+      "values": {
+        "hanji": "{count} 秒",
+        "tailo": "{count} bió",
+        "poj": "{count} bió",
+        "en": "{count}s",
+        "ja": "{count}秒"
+      }
+    },
+    "practiceWords": {
+      "comment": "Preset word-count button label in Words mode. {count} is the number of words.",
+      "scope": { "platforms": ["web"], "surfaces": ["host"] },
+      "placeholders": { "count": "string" },
+      "values": {
+        "hanji": "{count} 詞",
+        "tailo": "{count} sû",
+        "poj": "{count} sû",
+        "en": "{count} words",
+        "ja": "{count}語"
+      }
+    },
+    "practiceShowReading": {
+      "comment": "Checkbox toggling the reading/Hanji hint beneath the prompt word.",
+      "scope": { "platforms": ["web"], "surfaces": ["host"] },
+      "values": {
+        "hanji": "顯示讀音",
+        "tailo": "Hián-sī tho̍k-im",
+        "poj": "Hián-sī tho̍k-im",
+        "en": "Show reading",
+        "ja": "読みを表示"
+      }
+    },
+    "practiceSkip": {
+      "comment": "Button that skips the current word and moves to the next.",
+      "scope": { "platforms": ["web"], "surfaces": ["host"] },
+      "values": {
+        "hanji": "跳過",
+        "tailo": "Thiàu--kuè",
+        "poj": "Thiàu--kòe",
+        "en": "Skip",
+        "ja": "スキップ"
+      }
+    },
+    "practiceRestart": {
+      "comment": "Button that resets the current practice run.",
+      "scope": { "platforms": ["web"], "surfaces": ["host"] },
+      "values": {
+        "hanji": "重新開始",
+        "tailo": "Tiông-sin khai-sí",
+        "poj": "Tiông-sin khai-sí",
+        "en": "Restart",
+        "ja": "やり直す"
+      }
+    },
+    "practiceTryAgain": {
+      "comment": "Button on the practice results card to start another run.",
+      "scope": { "platforms": ["web"], "surfaces": ["host"] },
+      "values": {
+        "hanji": "重新練習",
+        "tailo": "Tiông-sin liān-si̍p",
+        "poj": "Tiông-sin liān-si̍p",
+        "en": "Practice again",
+        "ja": "もう一度練習"
+      }
+    },
+    "practiceTime": {
+      "comment": "Stat label showing remaining time (Time mode) or elapsed time (Words mode).",
+      "scope": { "platforms": ["web"], "surfaces": ["host"] },
+      "values": {
+        "hanji": "時間",
+        "tailo": "Sî-kan",
+        "poj": "Sî-kan",
+        "en": "Time",
+        "ja": "時間"
+      }
+    },
+    "practiceProgress": {
+      "comment": "Stat label showing completed count or completed/target progress.",
+      "scope": { "platforms": ["web"], "surfaces": ["host"] },
+      "values": {
+        "hanji": "進度",
+        "tailo": "Tsìn-tōo",
+        "poj": "Chìn-tō͘",
+        "en": "Progress",
+        "ja": "進捗"
+      }
+    },
+    "practiceSpeed": {
+      "comment": "Stat label showing typing pace in words per minute.",
+      "scope": { "platforms": ["web"], "surfaces": ["host"] },
+      "values": {
+        "hanji": "速度",
+        "tailo": "Sok-tōo",
+        "poj": "Sok-tō͘",
+        "en": "Speed",
+        "ja": "速度"
+      }
+    },
+    "practiceCompleted": {
+      "comment": "Result stat label for how many words were completed.",
+      "scope": { "platforms": ["web"], "surfaces": ["host"] },
+      "values": {
+        "hanji": "完成",
+        "tailo": "Uân-sîng",
+        "poj": "Oân-sêng",
+        "en": "Completed",
+        "ja": "完了"
+      }
+    },
+    "practiceSkipped": {
+      "comment": "Result stat label for how many words were skipped.",
+      "scope": { "platforms": ["web"], "surfaces": ["host"] },
+      "values": {
+        "hanji": "跳過",
+        "tailo": "Thiàu--kuè",
+        "poj": "Thiàu--kòe",
+        "en": "Skipped",
+        "ja": "スキップ"
+      }
+    },
+    "practiceWpmUnit": {
+      "comment": "Unit suffix for words per minute.",
+      "scope": { "platforms": ["web"], "surfaces": ["host"] },
+      "values": {
+        "hanji": "詞/分",
+        "tailo": "sû/hun",
+        "poj": "sû/hun",
+        "en": "WPM",
+        "ja": "語/分"
+      }
+    },
+    "practiceCpmUnit": {
+      "comment": "Unit suffix for characters per minute.",
+      "scope": { "platforms": ["web"], "surfaces": ["host"] },
+      "values": {
+        "hanji": "字/分",
+        "tailo": "jī/hun",
+        "poj": "jī/hun",
+        "en": "CPM",
+        "ja": "文字/分"
+      }
+    },
+    "practiceStartHint": {
+      "comment": "Short line beneath the input box before typing begins.",
+      "scope": { "platforms": ["web"], "surfaces": ["host"] },
+      "values": {
+        "hanji": "開始拍字就開始計時",
+        "tailo": "Khai-sí phah-jī tō khai-sí kè-sî",
+        "poj": "Khai-sí phah-jī tō khai-sí kè-sî",
+        "en": "Timer starts on your first keystroke",
+        "ja": "最初の入力でタイマーが開始します"
+      }
+    },
+    "practiceDoneTitle": {
+      "comment": "Heading of the results card when a typing practice run finishes.",
+      "scope": { "platforms": ["web"], "surfaces": ["host"] },
+      "values": {
+        "hanji": "練習結果",
+        "tailo": "Liān-si̍p kiat-kó",
+        "poj": "Liān-si̍p kiat-kó",
+        "en": "Results",
+        "ja": "結果"
+      }
+    },
+    "practiceSettingOff": {
+      "comment": "Caption shown under the three settings forced off during typing practice.",
+      "scope": { "platforms": ["web"], "surfaces": ["host"] },
+      "values": {
+        "hanji": "練習時暫時關掉，原底 ê 設定會保留。",
+        "tailo": "Liān-si̍p sî tsiām-sî kuainn--tiāu, guân-té ê siat-tīng ē pó-liû.",
+        "poj": "Liān-si̍p sî chiām-sî koaiⁿ--tiāu, goân-té ê siat-tēng ē pó-liû.",
+        "en": "Off during practice; your saved setting is kept.",
+        "ja": "練習中はオフになります（保存済みの設定は維持されます）。"
+      }
+    },
+    "practiceDictionariesLocked": {
+      "comment": "Notice at the top of the Manage Dictionaries section during typing practice explaining that dictionary toggles are locked to defaults with Han-Lo Recommended Characters off.",
+      "scope": { "platforms": ["web"], "surfaces": ["host"] },
+      "values": {
+        "hanji": "練習時固定用預設辭典（漢羅合用建議用字關掉），原底 ê 設定會保留。",
+        "tailo": "Liān-si̍p sî kòo-tīng iōng ī-siat sû-tián (Hàn-lô ha̍p-iōng kiàn-gī iōng-jī kuainn--tiāu), guân-té ê siat-tīng ē pó-liû.",
+        "poj": "Liān-si̍p sî kò͘-tēng iōng ī-siat sû-tián (Hàn-lô ha̍p-iōng kiàn-gī iōng-jī koaiⁿ--tiāu), goân-té ê siat-tēng ē pó-liû.",
+        "en": "Locked to defaults during practice (with Han-Lo Recommended Characters off); your saved settings are kept.",
+        "ja": "練習中は既定の辞書に固定されます（漢羅併用 推奨用字はオフ、保存済みの設定は維持されます）。"
+      }
+    },
+    "practiceHistory": {
+      "comment": "Heading for the list of completed and skipped words on the results card.",
+      "scope": { "platforms": ["web"], "surfaces": ["host"] },
+      "values": {
+        "hanji": "詞紀錄",
+        "tailo": "Sû kì-lo̍k",
+        "poj": "Sû kì-lo̍k",
+        "en": "Words",
+        "ja": "入力した語"
       }
     }
   }

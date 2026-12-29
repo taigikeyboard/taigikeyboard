@@ -1,0 +1,446 @@
+<!doctype html>
+<html lang="en" data-font="iansui">
+  <head>
+    <meta charset="utf-8">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; style-src-attr 'unsafe-inline'; img-src 'self'; font-src 'self'; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light dark">
+    <title data-i18n="web.practiceTitle">Typing Practice</title>
+    <link rel="icon" href="icons/196.png">
+    <link rel="stylesheet" href="fonts.css">
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="practice.css">
+    <script type="module" src="practice.js"></script>
+  </head>
+  <body class="practice">
+    <script src="prepaint.js"></script>
+    <button id="sidebar-toggle" class="corner-button" type="button" aria-controls="sidebar" data-i18n-aria-label="desktop.menuSettings" data-i18n-title="desktop.menuSettings">
+      <svg viewBox="0 0 20 20" aria-hidden="true">
+        <rect x="2.75" y="4" width="14.5" height="12" rx="2.25" fill="none" stroke="currentColor" stroke-width="1.5"/>
+        <path d="M7.75 4v12" fill="none" stroke="currentColor" stroke-width="1.5"/>
+      </svg>
+    </button>
+    <aside id="sidebar" popover data-i18n-aria-label="desktop.menuSettings">
+      <div class="sidebar-close">
+        <button class="corner-button" type="button" popovertarget="sidebar" popovertargetaction="hide" data-i18n-aria-label="common.close" data-i18n-title="common.close">
+          <svg viewBox="0 0 20 20" aria-hidden="true">
+            <path d="M5 5l10 10M15 5L5 15" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+          </svg>
+        </button>
+      </div>
+      <form id="settings">
+        <details class="sidebar-section">
+          <summary data-i18n="desktop.generalTab">General</summary>
+          <label class="setting"><span data-i18n="settings.inputScript">Input Script</span>
+            <select name="inputMode">
+              <option value="tl" selected data-i18n="settings.tlMode">Tâi-lô</option>
+              <option value="poj" data-i18n="settings.pojMode">Pe̍h-ōe-jī</option>
+              <option value="tps" data-i18n="settings.tpsMode">Phonetic Symbols</option>
+            </select>
+          </label>
+          <label class="setting"><span data-i18n="desktop.shortcutShowTpsKeyboard">Show Mini Keyboard</span>
+            <input type="checkbox" name="tpsKeyboardShown">
+          </label>
+          <label class="setting"><span data-i18n="settings.toneInputScheme">Tone Keys</span>
+            <select name="toneInputScheme">
+              <option value="standard" selected data-i18n="settings.toneSchemeStandard">Numeric Tones</option>
+              <option value="telex" data-i18n="settings.toneSchemeTelex">Telex</option>
+            </select>
+          </label>
+          <label class="setting"><span data-i18n="settings.hanLoMixed">Romanized Words as Candidates</span>
+            <input type="checkbox" name="hanLoMixedEnabled">
+          </label>
+          <label class="setting"><span data-i18n="settings.cAffricate">Type ts / ch with c</span>
+            <input type="checkbox" name="cAffricateEnabled">
+          </label>
+          <label class="setting"><span data-i18n="settings.fHyphen">Type - with f</span>
+            <input type="checkbox" name="fHyphenEnabled">
+          </label>
+          <label class="setting"><span data-i18n="settings.tpsAutoCorrect">Phonetic Symbol Correction</span>
+            <input type="checkbox" name="tpsAutoCorrectEnabled" checked>
+          </label>
+          <h3 class="setting-group setting-group-nested" data-tps-rule hidden data-i18n="settings.tpsAutoCorrectSectionPalatalization">Sibilant Palatalization</h3>
+          <label class="setting setting-nested" data-tps-rule hidden><span data-i18n="settings.tpsAutoCorrectRulePalatalization">ㄗㄘㄙㆡ (+ ㄧ/ㆪ) → ㄐㄑㄒㆢ</span>
+            <input type="checkbox" name="tpsAutoCorrectPalatalizationEnabled" checked>
+          </label>
+          <h3 class="setting-group setting-group-nested" data-tps-rule hidden data-i18n="settings.tpsAutoCorrectSectionEntering">Entering-Tone Codas</h3>
+          <label class="setting setting-nested" data-tps-rule hidden><span data-i18n="settings.tpsAutoCorrectRuleStopP">(Oral vowel +) ㄅ → ㆴ</span>
+            <input type="checkbox" name="tpsAutoCorrectStopPEnabled" checked>
+          </label>
+          <label class="setting setting-nested" data-tps-rule hidden><span data-i18n="settings.tpsAutoCorrectRuleStopT">(Oral vowel +) ㄉ → ㆵ</span>
+            <input type="checkbox" name="tpsAutoCorrectStopTEnabled" checked>
+          </label>
+          <label class="setting setting-nested" data-tps-rule hidden><span data-i18n="settings.tpsAutoCorrectRuleStopK">(Oral vowel +) ㄍ → ㆻ</span>
+            <input type="checkbox" name="tpsAutoCorrectStopKEnabled" checked>
+          </label>
+          <label class="setting setting-nested" data-tps-rule hidden><span data-i18n="settings.tpsAutoCorrectRuleStopH">(Non-entering final +) ㄏ → ㆷ</span>
+            <input type="checkbox" name="tpsAutoCorrectStopHEnabled" checked>
+          </label>
+          <h3 class="setting-group setting-group-nested" data-tps-rule hidden data-i18n="settings.tpsAutoCorrectSectionNasal">Nasal Codas</h3>
+          <label class="setting setting-nested" data-tps-rule hidden><span data-i18n="settings.tpsAutoCorrectRuleNasalM">(Oral vowel +) ㄇ → ㆬ</span>
+            <input type="checkbox" name="tpsAutoCorrectNasalMEnabled" checked>
+          </label>
+          <label class="setting setting-nested" data-tps-rule hidden><span data-i18n="settings.tpsAutoCorrectRuleNasalN">(Oral vowel +) ㄋ → ㄣ</span>
+            <input type="checkbox" name="tpsAutoCorrectNasalNEnabled" checked>
+          </label>
+          <label class="setting setting-nested" data-tps-rule hidden><span data-i18n="settings.tpsAutoCorrectRuleNasalNg">(Oral vowel +) ㄫ → ㄥ</span>
+            <input type="checkbox" name="tpsAutoCorrectNasalNgEnabled" checked>
+          </label>
+          <label class="setting setting-nested" data-tps-rule hidden><span data-i18n="settings.tpsAutoCorrectRuleNasalSyllabicNg">(Oral vowel +) ㆭ → ㄥ</span>
+            <input type="checkbox" name="tpsAutoCorrectNasalSyllabicNgEnabled" checked>
+          </label>
+          <h3 class="setting-group setting-group-nested" data-tps-rule hidden data-i18n="settings.tpsAutoCorrectSectionSyllabic">Syllabic Nasals</h3>
+          <label class="setting setting-nested" data-tps-rule hidden><span data-i18n="settings.tpsAutoCorrectRuleSyllabicMAfterInitial">(Initial +) ㄇ → ㆬ</span>
+            <input type="checkbox" name="tpsAutoCorrectSyllabicMAfterInitialEnabled" checked>
+          </label>
+          <label class="setting setting-nested" data-tps-rule hidden><span data-i18n="settings.tpsAutoCorrectRuleSyllabicNAfterInitial">(Initial +) ㄋ → ㄣ</span>
+            <input type="checkbox" name="tpsAutoCorrectSyllabicNAfterInitialEnabled" checked>
+          </label>
+          <label class="setting setting-nested" data-tps-rule hidden><span data-i18n="settings.tpsAutoCorrectRuleSyllabicNgAfterInitial">(Initial +) ㄫ → ㆭ</span>
+            <input type="checkbox" name="tpsAutoCorrectSyllabicNgAfterInitialEnabled" checked>
+          </label>
+          <label class="setting setting-nested" data-tps-rule hidden><span data-i18n="settings.tpsAutoCorrectRuleSyllabicMBeforeTone">ㄇ (+ tone) → ㆬ</span>
+            <input type="checkbox" name="tpsAutoCorrectSyllabicMBeforeToneEnabled" checked>
+          </label>
+          <label class="setting setting-nested" data-tps-rule hidden><span data-i18n="settings.tpsAutoCorrectRuleSyllabicNgBeforeTone">ㄫ (+ tone) → ㆭ</span>
+            <input type="checkbox" name="tpsAutoCorrectSyllabicNgBeforeToneEnabled" checked>
+          </label>
+          <h3 class="setting-group setting-group-nested" data-tps-rule hidden data-i18n="settings.tpsAutoCorrectSectionNasalized">Nasalized Vowels</h3>
+          <label class="setting setting-nested" data-tps-rule hidden><span data-i18n="settings.tpsAutoCorrectRuleNasalizedDiphthong">(ㄧ +) ㆮ → ㆯ</span>
+            <input type="checkbox" name="tpsAutoCorrectNasalizedDiphthongEnabled" checked>
+          </label>
+          <h3 class="setting-group setting-group-nested" data-tps-rule hidden data-i18n="settings.tpsAutoCorrectSectionToneEight">Entering Tone 8</h3>
+          <label class="setting setting-nested" data-tps-rule hidden><span data-i18n="settings.tpsAutoCorrectRuleToneEightDot">ㆴㆵㆻㆷ (+ ˙) → ㆴ̇ ㆵ̇ ㆻ̇ ㆷ̇</span>
+            <input type="checkbox" name="tpsAutoCorrectToneEightDotEnabled" checked>
+          </label>
+          <label class="setting"><span data-i18n="settings.tpsManualConversion">Phonetic Symbol Conversion</span>
+            <input type="checkbox" name="tpsManualConversionEnabled" checked>
+          </label>
+          <label class="setting setting-nested" data-tps-manual-rule hidden><span data-i18n="settings.tpsManualConversionInnVariant">ㄧ Cycle</span>
+            <select name="tpsManualConversionInnVariantEnabled" data-boolean>
+              <option value="false" selected>ㄧ↔ㆪ</option>
+              <option value="true">ㄧ→ㆪ→ㆳ→ㄧ</option>
+            </select>
+          </label>
+          <label class="setting"><span data-i18n="settings.tpsDirectCandidateWindow">Show Candidates While Typing (TPS)</span>
+            <input type="checkbox" name="tpsDirectCandidateWindowEnabled">
+          </label>
+          <label class="setting"><span data-i18n="settings.candidateWindow">Show Candidate Window</span>
+            <input type="checkbox" name="candidateWindowEnabled" checked>
+          </label>
+          <label class="setting"><span data-i18n="settings.literalRomanCandidate">Show Typed Text First</span>
+            <input type="checkbox" name="literalRomanCandidateEnabled">
+          </label>
+          <label class="setting"><span data-i18n="settings.outputScript">Output Script</span>
+            <select name="isTranslateSwapped" data-boolean>
+              <option value="true" selected data-i18n="settings.outputScriptHanji">Hanji</option>
+              <option value="false" data-i18n="settings.outputScriptRoman">Romanization</option>
+            </select>
+          </label>
+          <label class="setting"><span data-i18n="settings.outputBothScripts">Annotate in Brackets</span>
+            <input type="checkbox" name="outputBothScripts">
+          </label>
+          <label class="setting"><span data-i18n="settings.khinsiannInHanji">Neutral Tone in Hanji (--)</span>
+            <input type="checkbox" name="khinsiannInHanjiEnabled">
+          </label>
+          <label class="setting"><span data-i18n="settings.syllableSeparator">Syllable Separator</span>
+            <select name="syllableSeparator">
+              <option value="hyphen" selected data-i18n="desktop.telexGuideHyphen">Hyphen</option>
+              <option value="space" data-i18n="settings.syllableSeparatorSpace">Space</option>
+              <option value="none" data-i18n="settings.syllableSeparatorNone">None</option>
+            </select>
+          </label>
+          <label class="setting"><span data-i18n="settings.nasalMarkerUppercase">POJ nasal mark</span>
+            <select name="nasalMarkerCaseMode">
+              <option value="capital" selected data-i18n="settings.nasalMarkerUppercaseCapital">SIÂᴺ, TIUᴺ</option>
+              <option value="small" data-i18n="settings.nasalMarkerUppercaseSmall">SIÂⁿ, TIUⁿ</option>
+              <option value="firstN" data-i18n="settings.nasalMarkerUppercaseFirstN">SIÂᴺ, TIUⁿ</option>
+            </select>
+          </label>
+          <label class="setting"><span data-i18n="settings.autoSpace">Romanization Auto-Space</span>
+            <input type="checkbox" name="autoSpaceEnabled">
+          </label>
+          <label class="setting"><span data-i18n="settings.hanLoAutoSpace">Han-Lo Auto-Space</span>
+            <input type="checkbox" name="hanLoAutoSpaceEnabled">
+          </label>
+          <label class="setting"><span data-i18n="settings.hanLoInWordHyphen">Han-Lo In-Word Hyphen</span>
+            <input type="checkbox" name="hanLoInWordHyphenEnabled">
+          </label>
+          <label class="setting"><span data-i18n="settings.displayLanguage">Display Language</span>
+            <select name="displayLanguage" data-keep>
+              <option value="system" selected data-i18n="settings.displayLanguageAutomatic">Automatic</option>
+              <option value="hanji">漢字</option>
+              <option value="en">English</option>
+              <option value="ja">日本語</option>
+              <option value="tailo">Tâi-lô</option>
+              <option value="poj">Pe̍h-ōe-jī</option>
+            </select>
+          </label>
+          <button class="setting-reset" type="button" data-also="lastRomanizationMode nasalMarkerUppercaseEnabled" data-i18n="theme.editorResetAll">Reset to Defaults</button>
+        </details>
+        <details class="sidebar-section">
+          <summary data-i18n="desktop.appearanceTab">Appearance</summary>
+          <label class="setting"><span data-i18n="desktop.appearanceTab">Appearance</span>
+            <select name="candidateAppearanceMode">
+              <option value="auto" selected data-i18n="settings.displayLanguageAutomatic">Automatic</option>
+              <option value="light" data-i18n="desktop.candidateAppearanceLight">Light</option>
+              <option value="dark" data-i18n="desktop.candidateAppearanceDark">Dark</option>
+            </select>
+          </label>
+          <label class="setting"><span data-i18n="theme.customFont">Font</span>
+            <select name="fontType">
+              <option value="system" data-i18n="common.fontSystemDefault">System</option>
+              <option value="openHuninn" data-i18n="common.fontOpenHuninn">Open Huninn</option>
+              <option value="iansui" selected data-i18n="common.fontIansui">Iansui</option>
+              <option value="genYoMin" data-i18n="common.fontGenYoMin">GenYoMin</option>
+              <option value="genYoGothic" data-i18n="common.fontGenYoGothic">GenYoGothic</option>
+            </select>
+          </label>
+          <label class="setting"><span data-i18n="desktop.candidateWindowLayout">Candidate Window Layout</span>
+            <select name="candidateLayout">
+              <option value="expandable" data-i18n="desktop.candidateLayoutExpandable">Horizontal Expandable</option>
+              <option value="verticalExpandable" data-i18n="desktop.candidateLayoutVerticalExpandable">Vertical Expandable</option>
+              <option value="horizontal" data-i18n="desktop.candidateLayoutHorizontal">Horizontal</option>
+              <option value="vertical" selected data-i18n="desktop.candidateLayoutVertical">Vertical</option>
+            </select>
+          </label>
+          <label class="setting"><span data-i18n="desktop.candidateWindowSize">Candidate Window Size</span>
+            <select name="candidateTextSize">
+              <option value="13" data-i18n="desktop.sizeExtraSmall">Extra Small</option>
+              <option value="15" data-i18n="desktop.sizeSmall">Small</option>
+              <option value="17" selected data-i18n="desktop.sizeMedium">Standard</option>
+              <option value="20" data-i18n="desktop.sizeLarge">Large</option>
+              <option value="23" data-i18n="desktop.sizeExtraLarge">Extra Large</option>
+            </select>
+          </label>
+          <label class="setting"><span data-i18n="settings.candidateDisplayMode">Candidate Display</span>
+            <select name="candidateDisplayMode">
+              <option value="sideBySide" selected data-i18n="settings.candidateDisplayModeSideBySide">Hanji–Romanization Pairing</option>
+              <option value="combined" data-i18n="settings.candidateDisplayModeCombined">Hanji with Romanization</option>
+              <option value="romanOnly" data-i18n="settings.candidateDisplayModeRomanOnly">Romanization Only</option>
+            </select>
+          </label>
+          <button class="setting-reset" type="button" data-i18n="theme.editorResetAll">Reset to Defaults</button>
+        </details>
+        <details class="sidebar-section">
+          <summary data-i18n="desktop.shortcutsTab">Shortcuts</summary>
+          <div id="shortcuts"></div>
+        </details>
+        <details class="sidebar-section">
+          <summary data-i18n="desktop.dictionarySourcesLink">Manage Dictionaries</summary>
+          <h3 class="setting-group" data-i18n="dictionary.moeSectionTitle">MOE Characters</h3>
+          <label class="setting"><span data-i18n="common.moeDict">MOE Dictionary of Common Taiwanese Words</span>
+            <input type="checkbox" name="moeDictEnabled" checked>
+          </label>
+          <label class="setting setting-nested"><span data-i18n="dictionary.kautianAltReading">Alternative Readings</span>
+            <input type="checkbox" name="kautianAltReadingEnabled" checked data-requires="moeDictEnabled">
+          </label>
+          <label class="setting setting-nested"><span data-i18n="dictionary.kautianAccentLukang">Lukang (Quanzhou-leaning)</span>
+            <input type="checkbox" name="kautianAccentLukangEnabled" checked data-requires="moeDictEnabled">
+          </label>
+          <label class="setting setting-nested"><span data-i18n="dictionary.kautianAccentSansia">Sansia (Quanzhou-leaning)</span>
+            <input type="checkbox" name="kautianAccentSansiaEnabled" checked data-requires="moeDictEnabled">
+          </label>
+          <label class="setting setting-nested"><span data-i18n="dictionary.kautianAccentTaipak">Taipei (Quanzhou-leaning)</span>
+            <input type="checkbox" name="kautianAccentTaipakEnabled" checked data-requires="moeDictEnabled">
+          </label>
+          <label class="setting setting-nested"><span data-i18n="dictionary.kautianAccentGilan">Yilan (Zhangzhou-leaning)</span>
+            <input type="checkbox" name="kautianAccentGilanEnabled" checked data-requires="moeDictEnabled">
+          </label>
+          <label class="setting setting-nested"><span data-i18n="dictionary.kautianAccentTainan">Tainan (Mixed)</span>
+            <input type="checkbox" name="kautianAccentTainanEnabled" checked data-requires="moeDictEnabled">
+          </label>
+          <label class="setting setting-nested"><span data-i18n="dictionary.kautianAccentKaohsiung">Kaohsiung (Mixed)</span>
+            <input type="checkbox" name="kautianAccentKaohsiungEnabled" checked data-requires="moeDictEnabled">
+          </label>
+          <label class="setting setting-nested"><span data-i18n="dictionary.kautianAccentKinmen">Kinmen (Quanzhou-leaning)</span>
+            <input type="checkbox" name="kautianAccentKinmenEnabled" checked data-requires="moeDictEnabled">
+          </label>
+          <label class="setting setting-nested"><span data-i18n="dictionary.kautianAccentMakung">Makung (Quanzhou-leaning)</span>
+            <input type="checkbox" name="kautianAccentMakungEnabled" checked data-requires="moeDictEnabled">
+          </label>
+          <label class="setting setting-nested"><span data-i18n="dictionary.kautianAccentSintik">Hsinchu (Quanzhou-leaning)</span>
+            <input type="checkbox" name="kautianAccentSintikEnabled" checked data-requires="moeDictEnabled">
+          </label>
+          <label class="setting setting-nested"><span data-i18n="dictionary.kautianAccentTaichung">Taichung (Zhangzhou-leaning)</span>
+            <input type="checkbox" name="kautianAccentTaichungEnabled" checked data-requires="moeDictEnabled">
+          </label>
+          <label class="setting setting-nested"><span data-i18n="dictionary.kautianNameAppendix">Surname Appendix</span>
+            <input type="checkbox" name="kautianNameAppendixEnabled" checked data-requires="moeDictEnabled">
+          </label>
+          <label class="setting"><span data-i18n="common.newwordDict">PTS Taigi New-Word Lexicon</span>
+            <input type="checkbox" name="newwordDictEnabled" checked>
+          </label>
+          <label class="setting"><span data-i18n="common.kunggeDict">NTCRI Taiwanese Craft Glossary</span>
+            <input type="checkbox" name="kunggeDictEnabled" checked>
+          </label>
+          <label class="setting"><span data-i18n="common.sttiDict">MOE Academic Subject Terminology (Taigi)</span>
+            <input type="checkbox" name="sttiDictEnabled" checked>
+          </label>
+          <h3 class="setting-group" data-i18n="dictionary.otherSectionTitle">Other Dictionaries</h3>
+          <label class="setting"><span data-i18n="common.iTaigiDict">iTaigi</span>
+            <input type="checkbox" name="iTaigiDictEnabled">
+          </label>
+          <label class="setting"><span data-i18n="common.taiwanJapanDict">Taiwanese-Japanese Dictionary (Taigi Edition)</span>
+            <input type="checkbox" name="taiwanJapanDictEnabled">
+          </label>
+          <label class="setting"><span data-i18n="common.taiHuaDict">Taigi-Mandarin Online Cross-Reference</span>
+            <input type="checkbox" name="taiHuaDictEnabled">
+          </label>
+          <label class="setting"><span data-i18n="common.taiwanPlantDict">Taiwan Plant Name Glossary</span>
+            <input type="checkbox" name="taiwanPlantDictEnabled">
+          </label>
+          <h3 class="setting-group" data-i18n="dictionary.supplementSectionTitle">Supplementary Data</h3>
+          <label class="setting"><span data-i18n="dictionary.variantDictionary">Variant Characters</span>
+            <input type="checkbox" name="variantEnabled">
+          </label>
+          <label class="setting"><span data-i18n="dictionary.khiin">Conventional Characters</span>
+            <input type="checkbox" name="khiin">
+          </label>
+          <label class="setting"><span data-i18n="common.accentDict">Accent Variations</span>
+            <input type="checkbox" name="khpooDictEnabled" checked>
+          </label>
+          <label class="setting"><span data-i18n="dictionary.lkkDict">Han-Lo Recommended Characters</span>
+            <input type="checkbox" name="lkkDictEnabled" checked>
+          </label>
+          <label class="setting"><span data-i18n="dictionary.devSupplementDict">Supplementary Word List</span>
+            <input type="checkbox" name="devDictEnabled" checked>
+          </label>
+          <button class="setting-reset" type="button" data-i18n="theme.editorResetAll">Reset to Defaults</button>
+        </details>
+      </form>
+      <footer>
+        <!-- Icons from Font Awesome Free 7.3.1 (https://fontawesome.com), CC BY 4.0. Copyright Fonticons, Inc. -->
+        <div class="social-links">
+          <a href="https://www.facebook.com/profile.php?id=61589036184924" target="_blank" rel="noopener noreferrer" title="Facebook"><svg viewBox="0 0 512 512" aria-hidden="true"><path fill="currentColor" d="M512 256C512 114.6 397.4 0 256 0S0 114.6 0 256C0 376 82.7 476.8 194.2 504.5l0-170.3-52.8 0 0-78.2 52.8 0 0-33.7c0-87.1 39.4-127.5 125-127.5 16.2 0 44.2 3.2 55.7 6.4l0 70.8c-6-.6-16.5-1-29.6-1-42 0-58.2 15.9-58.2 57.2l0 27.8 83.6 0-14.4 78.2-69.3 0 0 175.9C413.8 494.8 512 386.9 512 256z"/></svg><span class="unseen">Facebook</span></a>
+          <a href="https://www.instagram.com/taigikeyboardtw" target="_blank" rel="noopener noreferrer" title="Instagram"><svg viewBox="0 0 448 512" aria-hidden="true"><path fill="currentColor" d="M224.3 141a115 115 0 1 0 -.6 230 115 115 0 1 0 .6-230zm-.6 40.4a74.6 74.6 0 1 1 .6 149.2 74.6 74.6 0 1 1 -.6-149.2zm93.4-45.1a26.8 26.8 0 1 1 53.6 0 26.8 26.8 0 1 1 -53.6 0zm129.7 27.2c-1.7-35.9-9.9-67.7-36.2-93.9-26.2-26.2-58-34.4-93.9-36.2-37-2.1-147.9-2.1-184.9 0-35.8 1.7-67.6 9.9-93.9 36.1s-34.4 58-36.2 93.9c-2.1 37-2.1 147.9 0 184.9 1.7 35.9 9.9 67.7 36.2 93.9s58 34.4 93.9 36.2c37 2.1 147.9 2.1 184.9 0 35.9-1.7 67.7-9.9 93.9-36.2 26.2-26.2 34.4-58 36.2-93.9 2.1-37 2.1-147.8 0-184.8zM399 388c-7.8 19.6-22.9 34.7-42.6 42.6-29.5 11.7-99.5 9-132.1 9s-102.7 2.6-132.1-9c-19.6-7.8-34.7-22.9-42.6-42.6-11.7-29.5-9-99.5-9-132.1s-2.6-102.7 9-132.1c7.8-19.6 22.9-34.7 42.6-42.6 29.5-11.7 99.5-9 132.1-9s102.7-2.6 132.1 9c19.6 7.8 34.7 22.9 42.6 42.6 11.7 29.5 9 99.5 9 132.1s2.7 102.7-9 132.1z"/></svg><span class="unseen">Instagram</span></a>
+          <a href="https://line.me/ti/g2/327Bif-yFUtYyqZeRUeJTn6kCchkCQMmlMLTNw" target="_blank" rel="noopener noreferrer" title="LINE"><svg viewBox="0 0 512 512" aria-hidden="true"><path fill="currentColor" d="M311 196.8l0 81.3c0 2.1-1.6 3.7-3.7 3.7l-13 0c-1.3 0-2.4-.7-3-1.5L254 230 254 278.2c0 2.1-1.6 3.7-3.7 3.7l-13 0c-2.1 0-3.7-1.6-3.7-3.7l0-81.3c0-2.1 1.6-3.7 3.7-3.7l12.9 0c1.1 0 2.4 .6 3 1.6l37.3 50.3 0-48.2c0-2.1 1.6-3.7 3.7-3.7l13 0c2.1-.1 3.8 1.6 3.8 3.5l0 .1zm-93.7-3.7l-13 0c-2.1 0-3.7 1.6-3.7 3.7l0 81.3c0 2.1 1.6 3.7 3.7 3.7l13 0c2.1 0 3.7-1.6 3.7-3.7l0-81.3c0-1.9-1.6-3.7-3.7-3.7zm-31.4 68.1l-35.6 0 0-64.4c0-2.1-1.6-3.7-3.7-3.7l-13 0c-2.1 0-3.7 1.6-3.7 3.7l0 81.3c0 1 .3 1.8 1 2.5 .7 .6 1.5 1 2.5 1l52.2 0c2.1 0 3.7-1.6 3.7-3.7l0-13c0-1.9-1.6-3.7-3.5-3.7l.1 0zm193.7-68.1l-52.3 0c-1.9 0-3.7 1.6-3.7 3.7l0 81.3c0 1.9 1.6 3.7 3.7 3.7l52.2 0c2.1 0 3.7-1.6 3.7-3.7l0-13.1c0-2.1-1.6-3.7-3.7-3.7l-35.5 0 0-13.6 35.5 0c2.1 0 3.7-1.6 3.7-3.7l0-13.1c0-2.1-1.6-3.7-3.7-3.7l-35.5 0 0-13.7 35.5 0c2.1 0 3.7-1.6 3.7-3.7l0-13c-.1-1.9-1.7-3.7-3.7-3.7l.1 0zM512 93.4l0 326c-.1 51.2-42.1 92.7-93.4 92.6l-326 0C41.4 511.9-.1 469.8 0 418.6l0-326C.1 41.4 42.2-.1 93.4 0l326 0c51.2 .1 92.7 42.1 92.6 93.4zM441.6 233.5c0-83.4-83.7-151.3-186.4-151.3S68.8 150.1 68.8 233.5c0 74.7 66.3 137.4 155.9 149.3 21.8 4.7 19.3 12.7 14.4 42.1-.8 4.7-3.8 18.4 16.1 10.1s107.3-63.2 146.5-108.2c27-29.7 39.9-59.8 39.9-93.1l0-.2z"/></svg><span class="unseen">LINE</span></a>
+          <a href="https://discord.gg/UFn9RdynPu" target="_blank" rel="noopener noreferrer" title="Discord"><svg viewBox="0 0 576 512" aria-hidden="true"><path fill="currentColor" d="M492.5 69.8c-.2-.3-.4-.6-.8-.7-38.1-17.5-78.4-30-119.7-37.1-.4-.1-.8 0-1.1 .1s-.6 .4-.8 .8c-5.5 9.9-10.5 20.2-14.9 30.6-44.6-6.8-89.9-6.8-134.4 0-4.5-10.5-9.5-20.7-15.1-30.6-.2-.3-.5-.6-.8-.8s-.7-.2-1.1-.2c-41.3 7.1-81.6 19.6-119.7 37.1-.3 .1-.6 .4-.8 .7-76.2 113.8-97.1 224.9-86.9 334.5 0 .3 .1 .5 .2 .8s.3 .4 .5 .6c44.4 32.9 94 58 146.8 74.2 .4 .1 .8 .1 1.1 0s.7-.4 .9-.7c11.3-15.4 21.4-31.8 30-48.8 .1-.2 .2-.5 .2-.8s0-.5-.1-.8-.2-.5-.4-.6-.4-.3-.7-.4c-15.8-6.1-31.2-13.4-45.9-21.9-.3-.2-.5-.4-.7-.6s-.3-.6-.3-.9 0-.6 .2-.9 .3-.5 .6-.7c3.1-2.3 6.2-4.7 9.1-7.1 .3-.2 .6-.4 .9-.4s.7 0 1 .1c96.2 43.9 200.4 43.9 295.5 0 .3-.1 .7-.2 1-.2s.7 .2 .9 .4c2.9 2.4 6 4.9 9.1 7.2 .2 .2 .4 .4 .6 .7s.2 .6 .2 .9-.1 .6-.3 .9-.4 .5-.6 .6c-14.7 8.6-30 15.9-45.9 21.8-.2 .1-.5 .2-.7 .4s-.3 .4-.4 .7-.1 .5-.1 .8 .1 .5 .2 .8c8.8 17 18.8 33.3 30 48.8 .2 .3 .6 .6 .9 .7s.8 .1 1.1 0c52.9-16.2 102.6-41.3 147.1-74.2 .2-.2 .4-.4 .5-.6s.2-.5 .2-.8c12.3-126.8-20.5-236.9-86.9-334.5zm-302 267.7c-29 0-52.8-26.6-52.8-59.2s23.4-59.2 52.8-59.2c29.7 0 53.3 26.8 52.8 59.2 0 32.7-23.4 59.2-52.8 59.2zm195.4 0c-29 0-52.8-26.6-52.8-59.2s23.4-59.2 52.8-59.2c29.7 0 53.3 26.8 52.8 59.2 0 32.7-23.2 59.2-52.8 59.2z"/></svg><span class="unseen">Discord</span></a>
+          <a href="https://github.com/taigikeyboard/taigikeyboard/issues" target="_blank" rel="noopener noreferrer" title="GitHub Issues"><svg viewBox="0 0 512 512" aria-hidden="true"><path fill="currentColor" d="M216.5 362.5c-66-8-112.5-55.5-112.5-117 0-25 9-52 24-70-6.5-16.5-5.5-51.5 2-66 20-2.5 47 8 63 22.5 19-6 39-9 63.5-9s44.5 3 62.5 8.5c15.5-14 43-24.5 63-22 7 13.5 8 48.5 1.5 65.5 16 19 24.5 44.5 24.5 70.5 0 61.5-46.5 108-113.5 116.5 17 11 28.5 35 28.5 62.5l0 52C323 491.5 335.5 500 350.5 494 441 459.5 512 369 512 257 512 115.5 397 0 255.5 0S0 115.5 0 257c0 111 70.5 203 165.5 237.5 13.5 5 26.5-4 26.5-17.5l0-40c-7 3-16 5-24 5-33 0-52.5-18-66.5-51.5-5.5-13.5-11.5-21.5-23-23-6-.5-8-3-8-6 0-6 10-10.5 20-10.5 14.5 0 27 9 40 27.5 10 14.5 20.5 21 33 21s20.5-4.5 32-16c8.5-8.5 15-16 21-21z"/></svg><span class="unseen">GitHub Issues</span></a>
+        </div>
+        <p>&copy; 2026 Bîn-hiân · <a href="https://taigikeyboard.tw/#sponsor" target="_blank" rel="noopener">贊助支持</a></p>
+        <div class="build-info"><a id="build-commit" href="https://github.com/taigikeyboard/taigikeyboard/commits/main" target="_blank" rel="noopener">main</a> · <time id="build-time"></time></div>
+      </footer>
+    </aside>
+    <header class="practice-bar">
+      <div class="title-row">
+        <h1 data-i18n="web.practiceTitle">Typing Practice</h1>
+        <a href="index.html" data-i18n="web.inspectorBack">Back to Notepad</a>
+      </div>
+      <div class="practice-controls">
+        <div class="mode-switch" role="radiogroup" data-i18n-aria-label="web.practiceModeLabel">
+          <label>
+            <input type="radio" name="practiceMode" value="time" checked>
+            <span data-i18n="web.practiceModeTime">Time</span>
+          </label>
+          <label>
+            <input type="radio" name="practiceMode" value="words">
+            <span data-i18n="web.practiceModeWords">Words</span>
+          </label>
+        </div>
+        <div id="presets" class="presets"></div>
+        <label class="reading-toggle">
+          <input id="show-reading" type="checkbox" checked>
+          <span data-i18n="web.practiceShowReading">Show reading</span>
+        </label>
+        <div class="control-actions">
+          <button id="skip" class="practice-button" type="button" data-i18n="web.practiceSkip">Skip</button>
+          <button id="restart" class="practice-button" type="button" data-i18n="web.practiceRestart">Restart</button>
+        </div>
+      </div>
+    </header>
+    <main>
+      <section class="practice-stats" aria-live="off">
+        <div class="stat">
+          <span class="stat-label" data-i18n="web.practiceTime">Time</span>
+          <strong id="stat-time">60.0s</strong>
+        </div>
+        <div class="stat">
+          <span class="stat-label" data-i18n="web.practiceProgress">Progress</span>
+          <strong id="stat-progress">0</strong>
+        </div>
+        <div class="stat">
+          <span class="stat-label" data-i18n="web.practiceSpeed">Speed</span>
+          <strong id="stat-speed">0</strong>
+        </div>
+      </section>
+      <section id="practice-card" class="practice-card">
+        <div id="prompt-outgoing" class="prompt-outgoing" aria-hidden="true"></div>
+        <div id="prompt-word" class="prompt-word"></div>
+        <div id="prompt-upcoming" class="prompt-upcoming" aria-hidden="true"></div>
+        <div id="prompt-hint" class="prompt-hint"></div>
+      </section>
+      <section id="results-card" class="results-card" hidden>
+        <h2 data-i18n="web.practiceDoneTitle">Results</h2>
+        <p id="result-primary" class="result-primary"></p>
+        <dl class="result-grid">
+          <div>
+            <dt data-i18n="web.practiceCompleted">Completed</dt>
+            <dd id="result-completed">0</dd>
+          </div>
+          <div>
+            <dt data-i18n="web.practiceSkipped">Skipped</dt>
+            <dd id="result-skipped">0</dd>
+          </div>
+          <div>
+            <dt data-i18n="web.practiceWpmUnit">WPM</dt>
+            <dd id="result-wpm">0</dd>
+          </div>
+          <div>
+            <dt data-i18n="web.practiceCpmUnit">CPM</dt>
+            <dd id="result-cpm">0</dd>
+          </div>
+        </dl>
+        <p id="result-mode" class="result-mode"></p>
+        <button id="try-again" class="practice-button primary" type="button" data-i18n="web.practiceTryAgain">Practice again</button>
+        <div class="history-section">
+          <h3 data-i18n="web.practiceHistory">Words</h3>
+          <ul id="history-list" class="history-list"></ul>
+        </div>
+      </section>
+      <div id="editor">
+        <div class="input-wrap">
+          <!-- biome-ignore lint/a11y/useFocusableInteractive: contenteditable makes it focusable; TitleField manages native caret geometry for Panel -->
+          <!-- biome-ignore lint/a11y/useSemanticElements: an input element does not expose Range caret rects across WebKit and Firefox -->
+          <div id="input" contenteditable="false" role="textbox" aria-multiline="false" data-i18n-aria-label="web.practiceInput" spellcheck="false" autocapitalize="off" autocorrect="off"></div>
+        </div>
+        <p id="start-hint" class="start-hint" data-i18n="web.practiceStartHint">Timer starts on your first keystroke</p>
+        <div id="preedit"></div>
+        <div id="panel" hidden>
+          <div id="list" class="list">
+            <ol id="candidates" class="candidates"></ol>
+            <div id="page-arrows" class="page-arrows" aria-hidden="true" hidden>
+              <button id="unfold" class="unfold" type="button" tabindex="-1" hidden>
+                <svg viewBox="0 0 10 10" aria-hidden="true"><path d="M2.5 4l2.5 2.5L7.5 4" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </button>
+              <button id="page-up" type="button" tabindex="-1">
+                <svg viewBox="0 0 10 10" aria-hidden="true"><path d="M2.5 6l2.5-2.5L7.5 6" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </button>
+              <button id="page-down" type="button" tabindex="-1">
+                <svg viewBox="0 0 10 10" aria-hidden="true"><path d="M2.5 4l2.5 2.5L7.5 4" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </button>
+            </div>
+          </div>
+        </div>
+        <div id="ruler" aria-hidden="true"></div>
+        <div id="mode-flash" aria-hidden="true" hidden></div>
+        <section id="telex-guide"></section>
+      </div>
+      <div class="actions">
+        <div id="load-slot">
+          <progress id="progress" aria-labelledby="message" max="1" value="0"></progress>
+          <button id="retry" class="action" type="button" data-i18n="desktop.updateRetryAction">Try Again</button>
+        </div>
+        <div id="mode-line">
+          <span id="mode-name"></span>
+          <span class="separator">·</span>
+          <span id="mode-detail"></span>
+          <span id="notice" role="status" data-i18n="web.otherInputMethod">Another input method is active. Turn it off to type here.</span>
+        </div>
+      </div>
+      <section id="tps-keyboard" data-i18n-aria-label="desktop.shortcutShowTpsKeyboard"></section>
+      <p id="message" class="unseen" role="status" data-state="loading"></p>
+      <div id="spoken" class="unseen" aria-live="polite"></div>
+    </main>
+  </body>
+</html>

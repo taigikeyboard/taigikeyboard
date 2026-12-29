@@ -1,0 +1,490 @@
+/* Typing practice subpage (`/practice.html`). Layered over `style.css` so
+   it shares the site's palette, typography, sidebar, candidate panel, and
+   mini keyboard without altering shared selectors. */
+
+body.practice {
+  align-items: center;
+  padding: 3.5rem 1.5rem 2rem;
+}
+
+.practice-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+  margin-bottom: 1rem;
+}
+
+body.practice > .practice-bar,
+body.practice > main {
+  width: 100%;
+  max-width: var(--measure);
+  min-width: 0;
+}
+
+body.practice main {
+  gap: 0.9rem;
+}
+
+.title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem 1.5rem;
+}
+
+.practice-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem 0.9rem;
+}
+
+.mode-switch {
+  display: inline-grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  padding: 2px;
+  border-radius: 8px;
+  background: var(--field);
+}
+
+.mode-switch label {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 4rem;
+  padding: 0.3rem 0.65rem;
+  border-radius: 6px;
+  color: var(--secondary);
+  font-size: 0.875rem;
+  text-align: center;
+  cursor: pointer;
+}
+
+.mode-switch input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.mode-switch label:has(input:checked) {
+  background: var(--bg);
+  box-shadow: 0 0 0 1px var(--border);
+  color: var(--text);
+  font-weight: 600;
+}
+
+.mode-switch label:has(input:focus-visible) {
+  box-shadow: 0 0 0 3px var(--ring);
+}
+
+.presets {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.preset-button {
+  min-height: 2rem;
+  padding: 0.25rem 0.6rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--field);
+  color: var(--secondary);
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.preset-button[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--card);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.reading-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  color: var(--secondary);
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+
+.reading-toggle input {
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.control-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-left: auto;
+}
+
+.practice-button {
+  min-height: 2rem;
+  padding: 0.25rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--field);
+  color: var(--text);
+  font-size: 0.875rem;
+}
+
+.practice-button.primary {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: #ffffff;
+  font-weight: 600;
+}
+
+.practice-button.primary:hover {
+  background: var(--accent);
+  color: #ffffff;
+  opacity: 0.92;
+}
+
+.practice-button:disabled {
+  cursor: default;
+  opacity: 0.45;
+}
+
+.practice-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.5rem;
+  min-height: 3.75rem;
+}
+
+.stat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 0.55rem 0.5rem;
+  border: 1px solid var(--hairline);
+  border-radius: 12px;
+  background: var(--card);
+}
+
+.stat-label {
+  color: var(--secondary);
+  font-size: 0.75rem;
+  line-height: 1.2;
+}
+
+.stat strong {
+  margin-top: 0.15rem;
+  font-size: 1.125rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.3;
+}
+
+.practice-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: start;
+  row-gap: 0.35rem;
+  overflow: hidden;
+  padding: 1.5rem 1.25rem 1.25rem;
+  border: 1px solid var(--hairline);
+  border-radius: 16px;
+  background: var(--card);
+  text-align: center;
+}
+
+.practice-card[hidden],
+.results-card[hidden],
+body.practice #editor[hidden] {
+  display: none;
+}
+
+.prompt-outgoing {
+  grid-column: 2;
+  grid-row: 1;
+  justify-self: center;
+  display: flex;
+  justify-content: center;
+  width: 0;
+  overflow: visible;
+  color: var(--text);
+  font-family: var(--text-font);
+  font-size: clamp(1.85rem, 6.5vw, 2.75rem);
+  font-weight: 600;
+  line-height: 1.35;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.prompt-word {
+  grid-column: 2;
+  grid-row: 1;
+  min-height: 1.35em;
+  color: var(--text);
+  font-family: var(--text-font);
+  font-size: clamp(1.85rem, 6.5vw, 2.75rem);
+  font-weight: 600;
+  line-height: 1.35;
+  white-space: nowrap;
+}
+
+.prompt-upcoming {
+  grid-column: 3;
+  grid-row: 1;
+  display: flex;
+  align-items: baseline;
+  gap: clamp(0.85rem, 2.5vw, 1.25rem);
+  min-width: 0;
+  min-height: 1.35em;
+  padding-left: clamp(0.85rem, 2.5vw, 1.25rem);
+  overflow: hidden;
+  color: var(--secondary);
+  font-family: var(--text-font);
+  font-size: clamp(1.85rem, 6.5vw, 2.75rem);
+  font-weight: 600;
+  line-height: 1.35;
+  white-space: nowrap;
+  mask-image: linear-gradient(to right, #000 calc(100% - 1.25rem), transparent);
+}
+
+.prompt-upcoming span:first-child {
+  opacity: 0.52;
+}
+
+.prompt-upcoming span:nth-child(2) {
+  opacity: 0.3;
+}
+
+.prompt-hint {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  min-height: 1.5em;
+  color: var(--secondary);
+  font-family: var(--text-font);
+  font-size: 1.0625rem;
+  line-height: 1.4;
+}
+
+.prompt-hint[data-hidden="true"] {
+  visibility: hidden;
+}
+
+.results-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.9rem;
+  padding: 1.5rem 1.25rem;
+  border: 1px solid var(--hairline);
+  border-radius: 16px;
+  background: var(--card);
+  text-align: center;
+}
+
+.results-card h2 {
+  margin: 0;
+  font-size: 1.25rem;
+}
+
+.result-primary {
+  margin: 0;
+  color: var(--accent);
+  font-size: 2rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+
+.result-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.5rem;
+  width: 100%;
+  margin: 0;
+}
+
+.result-grid div {
+  padding: 0.5rem 0.25rem;
+  border: 1px solid var(--hairline);
+  border-radius: 10px;
+  background: var(--field);
+}
+
+.result-grid dt {
+  color: var(--secondary);
+  font-size: 0.75rem;
+}
+
+.result-grid dd {
+  margin: 0.15rem 0 0;
+  font-size: 1.125rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.result-mode {
+  margin: 0;
+  color: var(--secondary);
+  font-size: 0.875rem;
+}
+
+.history-section {
+  width: 100%;
+  margin-top: 0.25rem;
+  text-align: left;
+}
+
+.history-section h3 {
+  margin: 0 0 0.5rem;
+  color: var(--secondary);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.history-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.history-list li {
+  padding: 0.2rem 0.55rem;
+  border: 1px solid var(--hairline);
+  border-radius: 999px;
+  background: var(--field);
+  font-family: var(--text-font);
+  font-size: 0.875rem;
+}
+
+.history-list li[data-skipped="true"] {
+  color: var(--secondary);
+  text-decoration: line-through;
+}
+
+/* Keep `#editor` tall so `Panel.place()` has full vertical room for all four
+   candidate layouts and `#telex-guide` below the single-line input. */
+body.practice #editor {
+  min-height: 18rem;
+  align-items: center;
+}
+
+.input-wrap {
+  width: 100%;
+  max-width: 24rem;
+  margin-top: 0.25rem;
+}
+
+#input {
+  width: 100%;
+  min-height: 50px;
+  padding: 10px 16px;
+  overflow-x: auto;
+  border: 1.5px solid var(--border);
+  border-radius: 12px;
+  outline: none;
+  background: var(--field);
+  color: var(--text);
+  font: 22px / 30px var(--text-font);
+  text-align: center;
+  white-space: pre;
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s,
+    background 0.15s;
+}
+
+#input[contenteditable="false"] {
+  color: var(--secondary);
+}
+
+#input:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--ring);
+}
+
+#input[data-state="mismatch"] {
+  border-color: light-dark(#c9342b, #ff6961);
+  box-shadow: 0 0 0 3px
+    light-dark(rgba(201, 52, 43, 0.16), rgba(255, 105, 97, 0.24));
+}
+
+#input[data-state="matched"] {
+  border-color: light-dark(#1a7f37, #3fb950);
+  box-shadow: 0 0 0 3px
+    light-dark(rgba(26, 127, 55, 0.16), rgba(63, 185, 80, 0.24));
+}
+
+.start-hint {
+  min-height: 1.4em;
+  margin: 0.5rem 0 0;
+  color: var(--secondary);
+  font-size: 0.8125rem;
+  text-align: center;
+}
+
+.start-hint[data-hidden="true"] {
+  visibility: hidden;
+}
+
+body.practice .practice-disabled-note {
+  display: block;
+  margin-top: 0.125rem;
+  color: var(--secondary);
+  font-size: 0.8125rem;
+  line-height: 1.45;
+}
+
+body.practice .practice-section-note {
+  margin: 0.25rem 0 0.75rem;
+}
+
+@media (max-width: 560px) {
+  body.practice {
+    padding: 3.25rem 1rem 2rem;
+  }
+
+  .control-actions {
+    margin-left: 0;
+  }
+
+  .result-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 480px) {
+  .practice-card {
+    grid-template-columns: auto minmax(0, 1fr);
+    text-align: left;
+  }
+
+  .prompt-outgoing {
+    grid-column: 1;
+    justify-self: start;
+    justify-content: flex-start;
+  }
+
+  .prompt-word {
+    grid-column: 1;
+  }
+
+  .prompt-upcoming {
+    grid-column: 2;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #input {
+    transition: none;
+  }
+}
