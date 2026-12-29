@@ -450,7 +450,7 @@ private fun fitHintAboveLabel(
     return fit.baseline
 }
 
-/** Keys that switch between the letter and symbol keyboards ("123", "ABC", "#+=", "九宮", "台"). */
+/** Keys that switch between the letter and symbol keyboards ("123", "ABC", "#+=", "台"). */
 private val KEYBOARD_SWITCH_CODES = setOf(KeyCode.VIEW_SYMBOLS, KeyCode.VIEW_CHARACTERS, KeyCode.VIEW_SYMBOLS2, KeyCode.VIEW_GOOD_TAIGI)
 
 /**
@@ -574,10 +574,7 @@ private fun resolveKeyVisual(
         KeyCode.SWITCH_TO_TEXT_CONTEXT,
         KeyCode.VIEW_CHARACTERS,
         -> KeyVisual.Label(resources.getString(R.string.key__view_characters))
-        // The key of its own in English is named for the language, the one in place of `ABC` for the grid.
-        KeyCode.VIEW_GOOD_TAIGI -> KeyVisual.Label(
-            resources.getString(if (mode == KeyboardMode.CHARACTERS) R.string.key__view_taigi else R.string.key__view_good_taigi),
-        )
+        KeyCode.VIEW_GOOD_TAIGI -> KeyVisual.Label(resources.getString(R.string.key__view_good_taigi))
         KeyCode.VIEW_NUMERIC -> KeyVisual.Label(resources.getString(R.string.key__view_numeric))
         KeyCode.VIEW_NUMERIC_ADVANCED -> {
             // In SYMBOLS mode with full-width punctuation, this slot becomes "、".

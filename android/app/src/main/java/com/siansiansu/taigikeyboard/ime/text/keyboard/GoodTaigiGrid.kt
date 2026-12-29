@@ -69,27 +69,25 @@ internal fun showsGoodTaigiGrid(
 ): Boolean = config.startsWith("1") && !isSplit && mode == KeyboardMode.CHARACTERS && inputMode != "english"
 
 /**
- * The key rows shown while the grid is selected: English, the symbol pages and `1 2 / 3 4`. English gets a key of its own
- * back to the grid, before Return; its bottom-left key and that of the symbols opened from it stay `123` / `ABC`, as on
- * every other layout. From the symbols opened in Taigi the letters are the grid. A split keyboard shows the ordinary
- * letters instead of the grid, so its rows stay as they are.
- * CROSS-PLATFORM INVARIANT — mirrors iOS CustomLayoutService.keyboardLayout.
+ * The English rows shown while the grid is selected: with a key back to it before Return, in the room of the emoji key,
+ * which a hold of Return still opens. The symbol pages need no such key: their `ABC` leads to the letters of the mode in
+ * use, which in Taigi are the grid. A split keyboard shows the ordinary letters instead of the grid, so its rows stay
+ * as they are.
+ * CROSS-PLATFORM INVARIANT — mirrors iOS CustomLayoutService.keyboardLayout, which has room to keep the emoji key.
  */
 internal fun KeyboardLayoutData.withGoodTaigiKey(
     config: String,
     inputMode: String,
     isSplit: Boolean,
 ): KeyboardLayoutData {
-    val isLetters = mode == KeyboardMode.CHARACTERS
-    // The symbols turn back to the letters they were opened from.
-    if (isSplit || !config.startsWith("1") || isLetters != (inputMode == "english")) return this
+    if (isSplit || !config.startsWith("1") || mode != KeyboardMode.CHARACTERS || inputMode != "english") return this
     val key = KeyData(KeyCode.VIEW_GOOD_TAIGI, label = "view_good_taigi", type = KeyType.SYSTEM_GUI)
     return copy(
         rows = rows.map { row ->
             row.flatMap {
-                when {
-                    isLetters && it.code == KeyCode.ENTER -> listOf(key, it)
-                    !isLetters && it.code == KeyCode.VIEW_CHARACTERS -> listOf(key)
+                when (it.code) {
+                    KeyCode.ENTER -> listOf(key, it)
+                    KeyCode.SWITCH_TO_MEDIA_CONTEXT -> emptyList()
                     else -> listOf(it)
                 }
             }

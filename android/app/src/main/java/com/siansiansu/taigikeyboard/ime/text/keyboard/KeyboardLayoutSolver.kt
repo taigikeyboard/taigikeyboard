@@ -55,8 +55,6 @@ object KeyboardLayoutSolver {
         }
         val fraction = slotFraction(keyCode, keyboardLayoutType, dimensions.isLandscape, dimensions.isSplit)
         return when {
-            // Beside `,` and `.` on the English row: a letter's width leaves Space its room.
-            keyCode == KeyCode.VIEW_GOOD_TAIGI && mode == KeyboardMode.CHARACTERS -> desiredKeyWidth
             fraction != null -> (dimensions.containerWidth * fraction).roundToInt() - 2 * dimensions.keyMarginH
             keyCode == KeyCode.SPACE && mode == KeyboardMode.SYMBOLS -> (desiredKeyWidth * 0.56f).toInt()
             else -> desiredKeyWidth
@@ -94,7 +92,7 @@ object KeyboardLayoutSolver {
         if (isSplit) {
             return when (keyCode) {
                 KeyCode.SHIFT, KeyCode.DELETE -> SPLIT_SHIFT_DELETE_SLOT
-                KeyCode.VIEW_CHARACTERS, KeyCode.VIEW_SYMBOLS, KeyCode.VIEW_SYMBOLS2, KeyCode.VIEW_GOOD_TAIGI,
+                KeyCode.VIEW_CHARACTERS, KeyCode.VIEW_SYMBOLS, KeyCode.VIEW_SYMBOLS2,
                 KeyCode.SWITCH_TO_MEDIA_CONTEXT, KeyCode.LANGUAGE_SWITCH,
                 -> SPLIT_SYSTEM_SLOT
                 KeyCode.ENTER -> SPLIT_ENTER_SLOT
@@ -104,7 +102,7 @@ object KeyboardLayoutSolver {
         }
         return when (keyCode) {
             KeyCode.SHIFT, KeyCode.DELETE -> SHIFT_DELETE_SLOT
-            KeyCode.VIEW_CHARACTERS, KeyCode.VIEW_SYMBOLS, KeyCode.VIEW_SYMBOLS2, KeyCode.VIEW_GOOD_TAIGI,
+            KeyCode.VIEW_CHARACTERS, KeyCode.VIEW_SYMBOLS, KeyCode.VIEW_SYMBOLS2,
             KeyCode.SWITCH_TO_MEDIA_CONTEXT, KeyCode.LANGUAGE_SWITCH,
             -> if (isLandscape) SYSTEM_SLOT_LANDSCAPE else SYSTEM_SLOT_PORTRAIT
             KeyCode.ENTER -> if (isLandscape) ENTER_SLOT_LANDSCAPE else ENTER_SLOT_PORTRAIT

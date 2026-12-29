@@ -116,8 +116,7 @@ final class ButtonTextProvider {
         case .settings:
             nil
         case .goodTaigi:
-            // The key of its own in English is named for the language, the one in place of `ABC` for the grid.
-            keyboardContext.keyboardType == .alphabetic ? "台" : "九宮"
+            "台"
         case let .custom(name):
             name == "translate" ? nil : name
         default:

@@ -6,34 +6,32 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertSame
 import org.junit.Test
 
-/** English and the symbol pages lead back to the GoodTaigi grid while it is on. Mirrors iOS GoodTaigiReturnKeyTests. */
+/** English has a key back to the GoodTaigi grid while it is on; the symbol pages keep theirs. Mirrors iOS GoodTaigiReturnKeyTests. */
 class GoodTaigiReturnKeyTest {
-    private fun codes(
-        mode: KeyboardMode,
-        inputMode: String,
-    ): List<Int> {
-        val switchKey = if (mode == KeyboardMode.CHARACTERS) KeyCode.VIEW_SYMBOLS else KeyCode.VIEW_CHARACTERS
-        val rows = listOf(listOf(KeyData('a'.code)), listOf(KeyData(switchKey), KeyData(KeyCode.SPACE), KeyData(KeyCode.ENTER)))
-        return KeyboardLayoutData(mode, "rows", "ltr", rows)
-            .withGoodTaigiKey("1", inputMode, isSplit = false)
-            .rows
-            .flatten()
-            .map { it.code }
-    }
-
     @Test
-    fun english_hasItsOwnKeyBackToTheGrid() {
+    fun english_hasAKeyBackToTheGridInTheRoomOfTheEmojiKey() {
+        val rows = listOf(
+            listOf(KeyData('a'.code)),
+            listOf(KeyData(KeyCode.VIEW_SYMBOLS), KeyData(KeyCode.SWITCH_TO_MEDIA_CONTEXT), KeyData(KeyCode.SPACE), KeyData(KeyCode.ENTER)),
+        )
+        val codes = KeyboardLayoutData(KeyboardMode.CHARACTERS, "rows", "ltr", rows)
+            .withGoodTaigiKey("1", "english", isSplit = false)
+            .rows
+            .map { row -> row.map { it.code } }
         assertEquals(
-            listOf('a'.code, KeyCode.VIEW_SYMBOLS, KeyCode.SPACE, KeyCode.VIEW_GOOD_TAIGI, KeyCode.ENTER),
-            codes(KeyboardMode.CHARACTERS, "english"),
+            listOf(listOf('a'.code), listOf(KeyCode.VIEW_SYMBOLS, KeyCode.SPACE, KeyCode.VIEW_GOOD_TAIGI, KeyCode.ENTER)),
+            codes,
         )
     }
 
     @Test
-    fun symbols_turnBackToTheLettersTheyWereOpenedFrom() {
+    fun symbolPages_areTheOrdinaryOnes() {
+        val rows = listOf(listOf(KeyData(KeyCode.VIEW_CHARACTERS), KeyData(KeyCode.SWITCH_TO_MEDIA_CONTEXT), KeyData(KeyCode.ENTER)))
         for (mode in listOf(KeyboardMode.SYMBOLS, KeyboardMode.SYMBOLS2, KeyboardMode.NUMERIC_ADVANCED)) {
-            assertEquals("$mode", listOf('a'.code, KeyCode.VIEW_GOOD_TAIGI, KeyCode.SPACE, KeyCode.ENTER), codes(mode, "tl"))
-            assertEquals("$mode", listOf('a'.code, KeyCode.VIEW_CHARACTERS, KeyCode.SPACE, KeyCode.ENTER), codes(mode, "english"))
+            val layout = KeyboardLayoutData(mode, "rows", "ltr", rows)
+            for (inputMode in listOf("english", "tl")) {
+                assertSame("$mode $inputMode", layout, layout.withGoodTaigiKey("1", inputMode, isSplit = false))
+            }
         }
     }
 

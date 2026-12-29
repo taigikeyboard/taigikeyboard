@@ -2,7 +2,7 @@ import KeyboardKit
 @testable import TaigiKeyboard
 import XCTest
 
-/// English and the symbol pages lead back to the GoodTaigi grid while it is on. Mirrors Android GoodTaigiReturnKeyTest.
+/// English has a key back to the GoodTaigi grid while it is on; the symbol pages keep theirs. Mirrors Android GoodTaigiReturnKeyTest.
 @MainActor
 final class GoodTaigiReturnKeyTests: XCTestCase {
     private let defaults = SharedSettings.sharedUserDefaults
@@ -56,10 +56,13 @@ final class GoodTaigiReturnKeyTests: XCTestCase {
         XCTAssertEqual(row.suffix(2).map(fraction).reduce(0, +), fraction(ordinary.last), accuracy: 1e-9)
     }
 
-    func testSymbols_turnBackToTheLettersTheyWereOpenedFrom() {
+    func testSymbolPages_areTheOrdinaryOnes() {
         for type in [Keyboard.KeyboardType.numeric, .symbolic] {
-            XCTAssertEqual(bottomLeftKey(type, mode: .tl, isGridOn: true), .goodTaigi)
-            XCTAssertEqual(bottomRow(type, mode: .english, isGridOn: true).map(\.action), bottomRow(type, mode: .english, isGridOn: false).map(\.action))
+            for mode in [InputMode.english, .tl] {
+                let row = bottomRow(type, mode: mode, isGridOn: true).map(\.action)
+                XCTAssertEqual(row.first, .keyboardType(.alphabetic))
+                XCTAssertEqual(row, bottomRow(type, mode: mode, isGridOn: false).map(\.action))
+            }
         }
     }
 
