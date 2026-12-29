@@ -318,3 +318,56 @@ export interface SurfaceEditor {
   state(): unknown;
   snapshot(): unknown;
 }
+
+export interface PracticeReading {
+  tl: string;
+  poj: string;
+  tps: string;
+}
+
+export interface PracticeWord {
+  hanji: string;
+  hanjiPoj?: string;
+  readings: PracticeReading[];
+}
+
+export type PracticeScriptMode = "hanji" | "tl" | "poj" | "tps";
+
+export type PracticeCheckStatus = "empty" | "prefix" | "match" | "mismatch";
+
+export interface PracticePrompt {
+  scriptMode: PracticeScriptMode;
+  target: string;
+  hint: string;
+}
+
+export type PracticeMode = "time" | "words";
+
+export type PracticeStatus = "ready" | "running" | "finished";
+
+export interface PracticeConfig {
+  mode: PracticeMode;
+  target: number;
+}
+
+export interface PracticeHistoryItem {
+  word: PracticeWord;
+  target: string;
+  skipped: boolean;
+}
+
+export interface PracticeSnapshot {
+  status: PracticeStatus;
+  mode: PracticeMode;
+  target: number;
+  elapsedMs: number;
+  remainingMs: number | null;
+  completed: number;
+  skipped: number;
+  completedChars: number;
+  wpm: number;
+  cpm: number;
+  current: PracticeWord;
+  upcoming: PracticeWord[];
+  history: PracticeHistoryItem[];
+}
