@@ -68762,7 +68762,7 @@ tín動,tín-tāng,False,False,0,False,25,tín-tāng,tin2tang7,tin2tang7,ㄉㄧ�
 當班,tong-pan,False,False,0,False,25,tong-pan,tong1pan1,tong1pan1,ㄉㆲㄅㄢ,,tongpan,tongpan,ㄉㆲㄅㄢ,,tp,tp,ㄉㄅ,,False,False,False,False,False,True,False,False,False,False,False,False,False
 當用,tong-iōng,False,False,0,False,25,tong-iōng,tong1iong7,tong1iong7,ㄉㆲㄧㆲ˫,,tongiong,tongiong,ㄉㆲㄧㆲ,,ti,ti,ㄉㄧ,,False,False,False,False,False,False,True,False,False,False,False,False,False
 當番,tong-huan,False,False,0,False,25,tong-hoan,tong1huan1,tong1hoan1,ㄉㆲㄏㄨㄢ,,tonghuan,tonghoan,ㄉㆲㄏㄨㄢ,,th,th,ㄉㄏ,,False,False,False,False,False,False,True,False,False,False,False,False,False
-當當,tng-tang,True,False,0,False,25,tng-tang,tng1tang1,tng1tang1,ㄉㆭㄉㄤ,,tngtang,tngtang,ㄉㆭㄉㄤ,,tt,tt,ㄉㄉ,,True,False,False,False,False,False,False,False,False,False,False,False,False
+當當,tng-tang,False,True,0,False,25,tng-tang,tng1tang1,tng1tang1,ㄉㆭㄉㄤ,,tngtang,tngtang,ㄉㆭㄉㄤ,,tt,tt,ㄉㄉ,,True,False,False,False,False,False,False,False,False,False,False,False,False
 當當,tng-tng,False,False,0,False,25,tng-tng,tng1tng1,tng1tng1,ㄉㆭㄉㆭ,,tngtng,tngtng,ㄉㆭㄉㆭ,,tt,tt,ㄉㄉ,,False,False,False,False,False,False,True,False,False,False,False,False,False
 當當,tng-tong,True,False,0,False,25,tng-tong,tng1tong1,tng1tong1,ㄉㆭㄉㆲ,,tngtong,tngtong,ㄉㆭㄉㆲ,,tt,tt,ㄉㄉ,,True,False,False,True,False,False,False,False,False,False,False,False,False
 當當,tong-tong,True,False,0,False,25,tong-tong,tong1tong1,tong1tong1,ㄉㆲㄉㆲ,,tongtong,tongtong,ㄉㆲㄉㆲ,,tt,tt,ㄉㄉ,,True,False,False,False,False,True,True,False,False,False,False,False,False
