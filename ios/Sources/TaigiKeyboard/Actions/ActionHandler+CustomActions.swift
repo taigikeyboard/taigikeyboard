@@ -9,6 +9,7 @@ extension KeyboardAction {
     static let goodTaigi = KeyboardAction.custom(named: "goodTaigi")
 
     /// `ABC` on the symbol pages while the GoodTaigi grid is on: English, whichever mode they were opened in.
+    /// Acts on press (`ActionHandler.handle(_:on:)`).
     static let goodTaigiEnglish = KeyboardAction.custom(named: "goodTaigiEnglish")
 
     /// Whether this is one of the two keys above, which look like the `123` / `ABC` keys.
@@ -87,14 +88,12 @@ extension ActionHandler {
             handleTranslateToggle()
         case "goodTaigi":
             showLetters(of: settings.inputMode == .english ? settings.lastTaigiInputMode : settings.inputMode)
-        case "goodTaigiEnglish":
-            showLetters(of: .english)
         default:
             break
         }
     }
 
-    private func showLetters(of mode: InputMode) {
+    func showLetters(of mode: InputMode) {
         if settings.inputMode != mode {
             commitCompositionForSpaceFlick()
             settings.inputMode = mode
