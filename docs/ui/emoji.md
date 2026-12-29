@@ -24,7 +24,7 @@
 | `Emojis/TaigiEmojiData.swift` | Loads bundled `emoji.json`, maps `emoji/` categories → ISEmojiView `[EmojiCategory]`, CoreText glyph-filters. Single source, no fallback |
 | `KeyboardExtension/KeyboardViewController+EmojiDelegate.swift` | `EmojiServiceDelegate`: emoji insert (atomic), switch-to-alphabetic, dismiss, backspace |
 | `Layout/KeyDef.swift` / `LayoutConverter.swift` | `.emoji` key def → KeyboardKit `.keyboardType(.emojis)` |
-| `ios/Vendor/ISEmojiView/` | Vendored third-party emoji UI (category bar, grid, skin-tone pop-preview, recents) |
+| `ios/Vendor/ISEmojiView/` | Vendored third-party emoji UI (category bar, grid, skin-tone pop-preview, recents). Emoji are drawn with `EmojiFontSource`, never a label with a font made by name: CoreText keeps every image drawn from such a font, which took the extension to 200 MB |
 
 ### Android
 
