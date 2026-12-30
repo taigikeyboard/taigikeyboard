@@ -671,6 +671,17 @@ fn a_custom_dictionary_the_engine_took_over_is_re_derived_once_for_a_new_derivat
         assert_eq!(store.count().unwrap(), 2, "{stamp}");
         assert_eq!(pragma(&path, "user_version"), 11, "{stamp}");
 
+        // #1461: comparing with the same deriver that rebuilt the keys cannot
+        // tell us whether typing the saved TL spelling actually finds the row.
+        for typed in ["peng", "peng1"] {
+            let query = phonetics::api::derive_custom_query_key(typed, "tl").unwrap();
+            let rows = store.keystroke_rows(&query, CustomDictionaryStore::KEYSTROKE_LIMIT);
+            assert!(
+                matches!(rows.as_slice(), [row] if row.id == "E2" && row.roman == "peng" && row.hanji == "冰"),
+                "stamp {stamp}, typed {typed}: {rows:?}"
+            );
+        }
+
         // Stamped: a reopen derives nothing again.
         drop(store);
         raw(&path)

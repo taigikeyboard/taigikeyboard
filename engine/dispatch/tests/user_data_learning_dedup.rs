@@ -446,6 +446,38 @@ fn composing_learning_deduplicates_against_dictionaries_and_shares_one_gate() {
     assert_eq!(learned_count(stores, "陳三", "tân sann"), Some(1));
     assert_eq!(freq_count(stores, "陳三", "tân-sann"), 1);
 
+    // 6b. #1461: the same spelling reaches the saved TL reading and the
+    // bundled POJ reading. A pick must count under the corresponding TL.
+    reset_all_stores(stores);
+    save_custom_entry("peng", "冰");
+    for (mode, typed, tl) in [
+        ("tl", "peng", "peng"),
+        ("tl", "peng1", "peng"),
+        ("poj", "peng", "ping"),
+    ] {
+        let cfg = AppConfig {
+            input_mode: mode.to_owned(),
+            is_hanji_first: true,
+            ..default_cfg.clone()
+        };
+        for ch in typed.chars() {
+            composing_with(
+                cfg.clone(),
+                composing_request::Method::Append(protos::engine::Append {
+                    char: ch.to_string(),
+                }),
+            );
+        }
+        let (row, picked) = fetch_and_pick_segment(&cfg, "冰", tl);
+        assert_eq!(row.consumed_span_end as usize, typed.len());
+        let commit = picked.commit.expect("a pick");
+        assert_eq!(commit.outcome, CommitOutcome::Finalized as i32);
+        assert_eq!(commit.document_text, "冰");
+    }
+    assert_eq!(freq_count(stores, "冰", "peng"), 2);
+    assert_eq!(freq_count(stores, "冰", "ping"), 1);
+    assert!(!has_any_learned(stores, "冰"));
+
     // 7a. `CommitAsShown` (TPS Hanji conversion) shares the write gate.
     reset_all_stores(stores);
     let tps_cfg = tps_converting_config();
