@@ -353,6 +353,7 @@ export interface PracticePrompt {
   scriptMode: PracticeScriptMode;
   target: string;
   hint: string;
+  sokphahHint: string;
 }
 
 export type PracticeMode = "time" | "words";

@@ -13,6 +13,7 @@ import {
   createPracticeSettingsStore,
   DEFAULT_TIME_TARGET,
   DEFAULT_WORD_TARGET,
+  isTypingSokphah,
   maskPracticeDocument,
   PRACTICE_DEFAULT_DICTIONARY_SETTINGS,
   PRACTICE_DISABLED_SETTINGS,
@@ -30,6 +31,7 @@ import {
 } from "./settings.js";
 import { drawShortcuts } from "./shortcuts.js";
 import { drawBuild, Sidebar } from "./sidebar.js";
+import { SokphahKeyboard } from "./sokphah_keyboard.js";
 import { Surface } from "./surface.js";
 import { TelexGuide } from "./telex_guide.js";
 import { TpsKeyboard } from "./tps_keyboard.js";
@@ -42,6 +44,7 @@ import { TpsKeyboard } from "./tps_keyboard.js";
 /** @typedef {import("../types/shared.d.ts").WireEmit} WireEmit */
 /** @typedef {import("../types/shared.d.ts").WireModeLine} WireModeLine */
 /** @typedef {import("../types/shared.d.ts").WireShortcuts} WireShortcuts */
+/** @typedef {import("../types/shared.d.ts").WireSokphahRow} WireSokphahRow */
 /** @typedef {import("../types/shared.d.ts").WireTelexGuide} WireTelexGuide */
 /** @typedef {import("../types/shared.d.ts").WireTpsRow} WireTpsRow */
 
@@ -87,7 +90,7 @@ const RAW_LOCAL_STORE = {
 };
 
 /**
- * @returns {{ mode: PracticeMode, target: number, showReading: boolean }}
+ * @returns {{ mode: PracticeMode, target: number, showReading: boolean, showSokphahHint: boolean }}
  */
 function readPrefs() {
   try {
@@ -101,16 +104,22 @@ function readPrefs() {
         mode === "words" ? DEFAULT_WORD_TARGET : DEFAULT_TIME_TARGET;
       const target = presets.includes(parsed.target) ? parsed.target : fallback;
       const showReading = parsed.showReading !== false;
-      return { mode, target, showReading };
+      const showSokphahHint = parsed.showSokphahHint !== false;
+      return { mode, target, showReading, showSokphahHint };
     }
   } catch {
     // Damaged or blocked storage.
   }
-  return { mode: "time", target: DEFAULT_TIME_TARGET, showReading: true };
+  return {
+    mode: "time",
+    target: DEFAULT_TIME_TARGET,
+    showReading: true,
+    showSokphahHint: true,
+  };
 }
 
 /**
- * @param {{ mode: PracticeMode, target: number, showReading: boolean }} prefs
+ * @param {{ mode: PracticeMode, target: number, showReading: boolean, showSokphahHint: boolean }} prefs
  * @returns {void}
  */
 function savePrefs(prefs) {
@@ -139,6 +148,10 @@ const modeInputs = /** @type {NodeListOf<HTMLInputElement>} */ (
 const showReadingInput = /** @type {HTMLInputElement} */ (
   requireElement("show-reading")
 );
+const sokphahHintToggle = requireElement("sokphah-hint-toggle");
+const showSokphahHintInput = /** @type {HTMLInputElement} */ (
+  requireElement("show-sokphah-hint")
+);
 const skipButton = /** @type {HTMLButtonElement} */ (requireElement("skip"));
 const restartButton = /** @type {HTMLButtonElement} */ (
   requireElement("restart")
@@ -154,6 +167,7 @@ const resultsCard = requireElement("results-card");
 const promptOutgoing = requireElement("prompt-outgoing");
 const promptWord = requireElement("prompt-word");
 const promptHint = requireElement("prompt-hint");
+const promptSokphahHint = requireElement("prompt-sokphah-hint");
 const promptUpcoming = requireElement("prompt-upcoming");
 const startHint = requireElement("start-hint");
 const resultPrimary = requireElement("result-primary");
@@ -220,6 +234,22 @@ const tpsKeyboard = new TpsKeyboard(
   },
 );
 
+const sokphahKeyboard = new SokphahKeyboard(
+  requireElement("sokphah-keyboard"),
+  (key) => {
+    if (practice.status === "finished" || session === null) {
+      return;
+    }
+    focusInput();
+    if (surface.takeForeignChange()) {
+      run((current) => current.caretMoved());
+    }
+    startClockOnTyping();
+    syncHostCursor();
+    apply(call((current) => current.sokphahKeyPress(key)));
+  },
+);
+
 const telexGuide = new TelexGuide(requireElement("telex-guide"));
 const sidebar = new Sidebar(
   requireElement("sidebar-toggle"),
@@ -257,6 +287,7 @@ function cancelPromptAnimations() {
 }
 
 showReadingInput.checked = prefs.showReading;
+showSokphahHintInput.checked = prefs.showSokphahHint;
 syncModeControls();
 renderPractice();
 
@@ -382,7 +413,11 @@ function currentModeSummary() {
       : prompt.scriptMode === "tps"
         ? translate("settings.tpsMode")
         : translate("settings.outputScriptRoman");
-  return `${inputMode} → ${outputLabel}`;
+  const inputLabel =
+    values.sokphahEnabled === true && values.inputMode !== "tps"
+      ? `${inputMode} · ${translate("settings.sokPhahMode")}`
+      : inputMode;
+  return `${inputLabel} → ${outputLabel}`;
 }
 
 /**
@@ -404,6 +439,45 @@ function renderStats() {
     statProgress.textContent = `${snapshot.completed} / ${snapshot.target}`;
   }
   statSpeed.textContent = `${snapshot.wpm} ${translate("web.practiceWpmUnit")}`;
+}
+
+/**
+ * Renders a space-separated Sok-phah key hint (`"tj wzn/wud"`) as
+ * per-syllable `<kbd>` keycap chips while keeping plain space-separated
+ * `textContent` for copy-paste, screen readers, and tests.
+ *
+ * @param {HTMLElement} host
+ * @param {string} hint
+ * @returns {void}
+ */
+function renderSokphahHint(host, hint) {
+  const syllables = hint.split(" ").filter(Boolean);
+  if (syllables.length === 0) {
+    host.replaceChildren();
+    return;
+  }
+  /** @type {(Node | string)[]} */
+  const nodes = [];
+  for (const [i, syllable] of syllables.entries()) {
+    if (i > 0) {
+      nodes.push(" ");
+    }
+    const group = document.createElement("span");
+    group.className = "sokphah-syllable";
+    for (const [j, alt] of syllable.split("/").entries()) {
+      if (j > 0) {
+        const sep = document.createElement("span");
+        sep.className = "sokphah-alt-sep";
+        sep.textContent = "/";
+        group.append(sep);
+      }
+      const kbd = document.createElement("kbd");
+      kbd.textContent = alt;
+      group.append(kbd);
+    }
+    nodes.push(group);
+  }
+  host.replaceChildren(...nodes);
 }
 
 /**
@@ -468,10 +542,20 @@ function renderPractice(animateAdvance = false) {
     ? (promptUpcoming.children[1]?.getBoundingClientRect() ?? null)
     : null;
 
-  const prompt = renderPracticePrompt(snapshot.current, values);
+  const sokphahActive = isTypingSokphah(values);
+  sokphahHintToggle.hidden = !sokphahActive;
+  promptSokphahHint.hidden = !sokphahActive;
+
+  const prompt = renderPracticePrompt(
+    snapshot.current,
+    values,
+    (tl) => run((current) => current.sokphahKeyHint(tl)) ?? "",
+  );
   promptWord.textContent = prompt.target;
   promptHint.textContent = prompt.hint;
   promptHint.dataset.hidden = String(!prefs.showReading);
+  renderSokphahHint(promptSokphahHint, prompt.sokphahHint);
+  promptSokphahHint.dataset.hidden = String(!prefs.showSokphahHint);
   promptUpcoming.replaceChildren(
     ...snapshot.upcoming.map((word) => {
       const span = document.createElement("span");
@@ -541,6 +625,17 @@ function renderPractice(animateAdvance = false) {
     if (prefs.showReading) {
       promptAnimations.push(
         promptHint.animate(
+          [
+            { transform: "translateX(12px)", opacity: 0 },
+            { transform: "translateX(0)", opacity: 1 },
+          ],
+          { duration: 180, easing: SLIDE_EASING },
+        ),
+      );
+    }
+    if (sokphahActive && prefs.showSokphahHint) {
+      promptAnimations.push(
+        promptSokphahHint.animate(
           [
             { transform: "translateX(12px)", opacity: 0 },
             { transform: "translateX(0)", opacity: 1 },
@@ -844,8 +939,14 @@ async function start() {
     tpsKeyboard.draw(
       /** @type {WireTpsRow[]} */ (JSON.parse(starting.tpsKeyboardRows())),
     );
+    sokphahKeyboard.draw(
+      /** @type {WireSokphahRow[]} */ (
+        JSON.parse(starting.sokphahKeyboardRows())
+      ),
+    );
     redrawTelexGuide();
     redrawModeLine();
+    renderPractice();
     if (practice.status !== "finished") {
       inputElement.contentEditable = "plaintext-only";
       focusInput();
@@ -899,7 +1000,7 @@ function call(action) {
 function applyEmit(emit) {
   switch (emit.type) {
     case "preedit":
-      panel.showPreedit(emit.text, emit.caret);
+      panel.showPreedit(emit.text, emit.caret, emit.boundaries);
       break;
     case "clearPreedit":
       panel.clearPreedit();
@@ -935,6 +1036,9 @@ function applyEmit(emit) {
       break;
     case "tpsKeyboardCapTyped":
       tpsKeyboard.flash(emit.row, emit.cap);
+      break;
+    case "sokphahKeyboardCapTyped":
+      sokphahKeyboard.flash(emit.row, emit.cap);
       break;
   }
 }
@@ -1193,7 +1297,11 @@ document.addEventListener(
     if (skipsCommit) {
       return;
     }
-    if (!panel.contains(target) && !tpsKeyboard.contains(target)) {
+    if (
+      !panel.contains(target) &&
+      !tpsKeyboard.contains(target) &&
+      !sokphahKeyboard.contains(target)
+    ) {
       run((current) => current.caretMoved());
       apply(call((current) => current.commitComposition()));
     } else {
@@ -1240,6 +1348,13 @@ for (const label of document.querySelectorAll(".mode-switch label")) {
 
 showReadingInput.addEventListener("change", () => {
   prefs.showReading = showReadingInput.checked;
+  savePrefs(prefs);
+  renderPractice();
+  focusInput();
+});
+
+showSokphahHintInput.addEventListener("change", () => {
+  prefs.showSokphahHint = showSokphahHintInput.checked;
   savePrefs(prefs);
   renderPractice();
   focusInput();

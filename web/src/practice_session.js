@@ -151,6 +151,17 @@ export function createPracticeSettingsStore(rawStore) {
 }
 
 /**
+ * Whether Sok-phah shorthand typing is currently active under `values`
+ * (orthogonal to TL/POJ and masked off while TPS is selected).
+ *
+ * @param {Record<string, SettingsValue>} values
+ * @returns {boolean}
+ */
+export function isTypingSokphah(values) {
+  return values.sokphahEnabled === true && values.inputMode !== "tps";
+}
+
+/**
  * Derives the active target output script from settings values, mirroring
  * `SettingsDocument` and `engine/composing/src/commit_text.rs`.
  *
@@ -221,17 +232,22 @@ export function formatRomanWithSeparator(roman, separator) {
 }
 
 /**
- * Builds the prompt target and optional reading hint for `word` under the
- * active settings document values.
+ * Builds the prompt target, optional reading hint, and optional Sok-phah key
+ * hint for `word` under the active settings document values.
  *
  * @param {PracticeWord} word
  * @param {Record<string, SettingsValue>} values
+ * @param {(tl: string) => string} [resolveSokphahHint]
  * @returns {PracticePrompt}
  */
-export function renderPracticePrompt(word, values) {
+export function renderPracticePrompt(word, values, resolveSokphahHint) {
   const scriptMode = activeTargetScript(values);
   const primary = word.readings[0];
   const hanji = word.hanji;
+  const sokphahHint =
+    isTypingSokphah(values) && resolveSokphahHint
+      ? resolveSokphahHint(primary.tl)
+      : "";
   if (scriptMode === "hanji") {
     const inputMode =
       values.inputMode === "poj" || values.inputMode === "tps"
@@ -244,10 +260,10 @@ export function renderPracticePrompt(word, values) {
             primary[inputMode],
             values.syllableSeparator,
           );
-    return { scriptMode, target: hanji, hint };
+    return { scriptMode, target: hanji, hint, sokphahHint };
   }
   if (scriptMode === "tps") {
-    return { scriptMode, target: primary.tps, hint: hanji };
+    return { scriptMode, target: primary.tps, hint: hanji, sokphahHint };
   }
   return {
     scriptMode,
@@ -256,6 +272,7 @@ export function renderPracticePrompt(word, values) {
       values.syllableSeparator,
     ),
     hint: hanji,
+    sokphahHint,
   };
 }
 
