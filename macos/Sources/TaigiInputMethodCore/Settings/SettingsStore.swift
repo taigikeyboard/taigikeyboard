@@ -845,10 +845,26 @@ final class SettingsStore: @unchecked Sendable {
         choice(Keys.keyboardLayout)
     }
 
+    /// Stored Sok-phah (速拍) toggle (roadmap D12). Masked off under TPS via
+    /// `isTypingSokphah`.
+    var isSokphahEnabled: Bool {
+        get { bool(Keys.isSokphahEnabled) }
+        set { userDefaults.set(newValue, forKey: Keys.isSokphahEnabled.name) }
+    }
+
+    /// Whether Sok-phah is active right now: enabled and not masked by TPS.
+    /// CROSS-PLATFORM INVARIANT — mirrors desktop-core
+    /// `SettingsDocument::is_typing_sokphah`.
+    var isTypingSokphah: Bool {
+        inputMode != .tps && isSokphahEnabled
+    }
+
     /// The keys that pick a candidate, as the window labels them: shifted
     /// letters under TPS direct candidate window mode, digits under on-demand
-    /// TPS, and otherwise the tone scheme's keys, less `f` while Type - with f
-    /// gives it the hyphen.
+    /// TPS, `1`…`9` under Sok-phah (for focused selection and the symbol
+    /// picker — passive Sok-phah labels are overridden per candidate list in
+    /// `windowContent`), and otherwise the tone scheme's keys, less `f` while
+    /// Type - with f gives it the hyphen.
     /// CROSS-PLATFORM INVARIANT — mirrors desktop-core
     /// `ComposingKeyBindings::slot_key_set`, which decides which key picks;
     /// drift draws a key beside a candidate that does not pick it.
@@ -857,6 +873,9 @@ final class SettingsStore: @unchecked Sendable {
             return isTpsDirectCandidateWindowEnabled && isCandidateWindowEnabled
                 ? .tpsShiftedLetters
                 : .tpsDigits
+        }
+        if isTypingSokphah {
+            return .digits
         }
         let set = toneInputScheme.slotKeySet
         return set == .bareKeys && bool(Keys.isFHyphenEnabled) ? .bareKeysWithoutF : set
@@ -904,12 +923,12 @@ final class SettingsStore: @unchecked Sendable {
         set { userDefaults.set(newValue, forKey: Keys.isTelexGuideShown.name) }
     }
 
-    /// Whether the Telex guide should be up: asked for, and TPS, which types
-    /// no Telex keys, is not being typed.
+    /// Whether the Telex guide should be up: asked for, and neither TPS nor
+    /// Sok-phah, neither of which types Telex keys.
     /// CROSS-PLATFORM INVARIANT — mirrors desktop-core
     /// `SettingsDocument::is_telex_guide_wanted`.
     var isTelexGuideWanted: Bool {
-        inputMode != .tps && isTelexGuideShown
+        inputMode != .tps && !isTypingSokphah && isTelexGuideShown
     }
 
     /// The symbol picker's recent picks, as stored; desktop-core normalizes
@@ -1134,9 +1153,12 @@ final class SettingsStore: @unchecked Sendable {
         return answer.inputMode
     }
 
-    /// Projected top-level input method derived from `inputMode`.
+    /// Projected top-level input method derived from `inputMode` and `isSokphahEnabled`.
     var inputMethod: GeneralInputMethod {
-        inputMode == .tps ? .tps : .romanization
+        if inputMode == .tps {
+            return .tps
+        }
+        return isSokphahEnabled ? .sokphah : .romanization
     }
 
     /// Romanization shown by the General picker: the active romanization, or
@@ -1149,7 +1171,7 @@ final class SettingsStore: @unchecked Sendable {
     }
 
     /// Switches the projected `Input Method` picker while preserving
-    /// `lastRomanizationMode` across trips through TPS.
+    /// `lastRomanizationMode` and `isSokphahEnabled` across trips through TPS.
     @discardableResult
     func setInputMethod(_ method: GeneralInputMethod) -> InputMode? {
         switch method {
@@ -1159,6 +1181,13 @@ final class SettingsStore: @unchecked Sendable {
             }
             return switchInputMode(.pick(.tps))
         case .romanization:
+            isSokphahEnabled = false
+            if inputMode == .tps {
+                return switchInputMode(.toggleTps)
+            }
+            return inputMode
+        case .sokphah:
+            isSokphahEnabled = true
             if inputMode == .tps {
                 return switchInputMode(.toggleTps)
             }

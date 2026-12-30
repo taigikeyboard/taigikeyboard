@@ -36,6 +36,8 @@ struct GeneralSettingsView: View {
     @AppStorage(SettingsStore.Keys.lastRomanizationMode.name)
     private var lastRomanizationMode = SettingsStore.Keys.lastRomanizationMode.defaultValue
 
+    @AppStorage(SettingsStore.Keys.isSokphahEnabled.name)
+    private var isSokphahEnabled = SettingsStore.Keys.isSokphahEnabled.defaultValue
     @AppStorage(SettingsStore.Keys.keyboardLayout.name)
     private var keyboardLayout = SettingsStore.Keys.keyboardLayout.defaultValue
 
@@ -165,7 +167,7 @@ struct GeneralSettingsView: View {
 
     private var romanizationSection: some View {
         Section {
-            // TPS uses a fixed layout.
+            // TPS and Sok-phah use fixed QWERTY positions.
             Picker(selection: keyboardLayoutSelection) {
                 ForEach(KeyboardLayout.allCases, id: \.self) { layout in
                     Text(layout.displayName).tag(layout)
@@ -173,12 +175,12 @@ struct GeneralSettingsView: View {
             } label: {
                 SettingsRowLabel(titleKey: .settingsKeyboardLayout)
             }
-            .disabled(inputMode == .tps)
+            .disabled(inputMode == .tps || isTypingSokphah)
 
             // Which keys type a tone is a fact about how the syllable is
             // spelled, not a shortcut (USER 2026-09-08), and the slot keys
             // follow from it rather than being chosen on the shortcut pane.
-            // Greyed under TPS, which ignores `toneInputScheme`.
+            // Greyed under TPS and Sok-phah, which ignore `toneInputScheme`.
             Picker(selection: $toneInputScheme) {
                 Text(language.string(ToneInputScheme.standard.labelKey)).tag(ToneInputScheme.standard)
                 Text(language.string(ToneInputScheme.telex.labelKey)).tag(ToneInputScheme.telex)
@@ -188,19 +190,19 @@ struct GeneralSettingsView: View {
                     selectedOptionKey: toneInputScheme.labelKey,
                 )
             }
-            .disabled(inputMode == .tps)
+            .disabled(inputMode == .tps || isTypingSokphah)
 
-            // TPS has no `c` initial, so the row greys there.
+            // TPS has no `c` initial and Sok-phah binds `c` to `ts`, so the row greys there.
             Toggle(isOn: $isCAffricateEnabled) {
                 SettingsRowLabel(titleKey: .settingsCAffricate)
             }
-            .disabled(inputMode == .tps)
+            .disabled(inputMode == .tps || isTypingSokphah)
 
-            // TPS has no romanization hyphen on `f`, so the row greys there too.
+            // TPS has no romanization hyphen on `f` and Sok-phah binds `f` to `ph`/`iu`, so the row greys there too.
             Toggle(isOn: $isFHyphenEnabled) {
                 SettingsRowLabel(titleKey: .settingsFHyphen)
             }
-            .disabled(inputMode == .tps)
+            .disabled(inputMode == .tps || isTypingSokphah)
         } header: {
             Text(language.string(.settingsOutputScriptRoman))
         }
@@ -483,7 +485,7 @@ struct GeneralSettingsView: View {
     /// and written through `SettingsStore.setInputMethod(_:)`.
     private var inputMethodSelection: Binding<GeneralInputMethod> {
         Binding(
-            get: { inputMode == .tps ? .tps : .romanization },
+            get: { inputMode == .tps ? .tps : (isSokphahEnabled ? .sokphah : .romanization) },
             set: { SettingsStore().setInputMethod($0) },
         )
     }
@@ -502,10 +504,14 @@ struct GeneralSettingsView: View {
         )
     }
 
-    /// TPS shows its fixed layout without replacing the saved TL/POJ choice.
+    private var isTypingSokphah: Bool {
+        inputMode != .tps && isSokphahEnabled
+    }
+
+    /// TPS and Sok-phah show fixed QWERTY positions without replacing the saved TL/POJ choice.
     private var keyboardLayoutSelection: Binding<KeyboardLayout> {
         Binding(
-            get: { inputMode == .tps ? .qwerty : keyboardLayout },
+            get: { (inputMode == .tps || isTypingSokphah) ? .qwerty : keyboardLayout },
             set: { keyboardLayout = $0 },
         )
     }

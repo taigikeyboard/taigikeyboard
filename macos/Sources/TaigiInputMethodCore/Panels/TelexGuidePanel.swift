@@ -110,12 +110,13 @@ final class TelexGuidePanel {
     /// so neither a handover nor a TL↔POJ switch flickers.
     func show(
         inputMode: InputMode,
+        isSokphah: Bool = false,
         language: DisplayLanguageStore,
         ownedBy owner: ComposingSessionToken,
     ) {
-        // TPS types no Telex keys; its chord is inert there too. A guide
-        // still up goes all the same.
-        guard inputMode != .tps else {
+        // TPS and Sok-phah type no Telex keys; the chord is inert there too.
+        // A guide still up goes all the same.
+        guard inputMode != .tps, !isSokphah else {
             hideNow()
             return
         }

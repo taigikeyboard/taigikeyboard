@@ -304,6 +304,9 @@ public final class TaigiInputController: IMKInputController {
     private var inputModeObservation: AnyObject?
 
     @MainActor
+    private var sokphahEnabledObservation: AnyObject?
+
+    @MainActor
     private var keyboardLayoutObservation: AnyObject?
 
     /// Re-applied on every activation, even when this controller is reused.
@@ -423,6 +426,14 @@ public final class TaigiInputController: IMKInputController {
             controller.inputModeObservation = controller.settings.observeChanges(
                 of: SettingsStore.Keys.inputMode,
                 skipping: controller.inputModeWriteGuard,
+                onMainActor: { [weak controller] in
+                    controller?.dismissPalettes()
+                    controller?.applyKeyboardLayout()
+                    controller?.syncPanels()
+                },
+            )
+            controller.sokphahEnabledObservation = controller.settings.observeChanges(
+                of: SettingsStore.Keys.isSokphahEnabled,
                 onMainActor: { [weak controller] in
                     controller?.dismissPalettes()
                     controller?.applyKeyboardLayout()
@@ -620,7 +631,7 @@ public final class TaigiInputController: IMKInputController {
         // no notice reads as the keyboard breaking — the next syllable
         // composes under rules nothing on screen said had changed
         // (USER 2026-08-26).
-        flash(mode.displayNameKey)
+        flashInputMode(mode)
     }
 
     /// The list and the picker taken down without touching the composition:
@@ -669,6 +680,7 @@ public final class TaigiInputController: IMKInputController {
         if settings.isTelexGuideWanted {
             TelexGuidePanel.shared.show(
                 inputMode: settings.inputMode,
+                isSokphah: settings.isTypingSokphah,
                 language: displayLanguage,
                 ownedBy: sessionToken,
             )
@@ -685,7 +697,9 @@ public final class TaigiInputController: IMKInputController {
     private func applyKeyboardLayout() {
         guard isSessionActive, ComposingSessionCoordinator.shared.isOwnInputSourceSelected, let client = lastClient
         else { return }
-        let layout: KeyboardLayout = settings.inputMode == .tps ? .qwerty : settings.keyboardLayout
+        let layout: KeyboardLayout = (settings.inputMode == .tps || settings.isTypingSokphah)
+            ? .qwerty
+            : settings.keyboardLayout
         guard appliedKeyboardLayout != layout else { return }
         client.overrideKeyboard(withKeyboardNamed: layout.inputSourceID)
         appliedKeyboardLayout = layout
@@ -706,7 +720,7 @@ public final class TaigiInputController: IMKInputController {
         // Inert under the mode: no write, no flash, and nothing on screen
         // taken down — first, before the teardown below (Windows and Linux
         // gate there too).
-        guard !action.isInert(under: settings.inputMode) else { return }
+        guard !action.isInert(under: settings.inputMode, isSokphah: settings.isTypingSokphah) else { return }
         // The two mode switches tear down in `switchInputMode(_:)`, once the
         // write has landed: a switch the core did not answer changes nothing.
         if action != .toggleRomanization, action != .toggleTps {
@@ -1310,6 +1324,17 @@ public final class TaigiInputController: IMKInputController {
         flashText(displayLanguage.string(mode))
     }
 
+    /// Announces an input mode, appending `· <Sok-phah>` while Sok-phah is
+    /// active under a romanization (roadmap D12).
+    @MainActor
+    func flashInputMode(_ mode: InputMode) {
+        let base = displayLanguage.string(mode.displayNameKey)
+        let text = (mode != .tps && settings.isSokphahEnabled)
+            ? "\(base) · \(displayLanguage.string(.settingsSokPhahMode))"
+            : base
+        flashText(text)
+    }
+
     @MainActor
     func flashText(_ text: String) {
         if let modeFlashOverride {
@@ -1510,6 +1535,7 @@ public final class TaigiInputController: IMKInputController {
         displayModeObservation = nil
         candidateWindowObservation = nil
         inputModeObservation = nil
+        sokphahEnabledObservation = nil
         keyboardLayoutObservation = nil
         appliedKeyboardLayout = nil
         tpsKeyboardObservation = nil

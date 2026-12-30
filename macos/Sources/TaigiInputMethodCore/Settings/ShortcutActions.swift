@@ -180,15 +180,17 @@ enum ShortcutAction: CaseIterable, Sendable {
         self == .showSymbolPicker
     }
 
-    /// Whether this action does nothing under `mode` — the switches and the
-    /// guide that are about a romanization's candidates and keys. No write, no flash, nothing taken down.
+    /// Whether this action does nothing under `mode` (and `isSokphah`) — the
+    /// switches and the guide that are about a romanization's candidates and
+    /// keys. No write, no flash, nothing taken down.
     /// CROSS-PLATFORM INVARIANT — mirrors desktop-core
-    /// `ShortcutAction::is_inert_under` (`keys/shortcut_actions.rs`), which
+    /// `ShortcutAction::is_inert_for` (`keys/shortcut_actions.rs`), which
     /// Windows and Linux gate on. Drift makes a chord act on one desktop and
     /// not another.
-    func isInert(under mode: InputMode) -> Bool {
+    func isInert(under mode: InputMode, isSokphah: Bool = false) -> Bool {
         switch self {
-        case .toggleTranslateSwapped, .cycleCandidateDisplayMode, .showTelexGuide: mode == .tps
+        case .toggleTranslateSwapped, .cycleCandidateDisplayMode: mode == .tps
+        case .showTelexGuide: mode == .tps || isSokphah
         case .toggleRomanization, .toggleTps, .showSymbolPicker, .showTpsKeyboard, .openLastSettingsPane: false
         }
     }

@@ -61,9 +61,10 @@ final class SettingsRowLabelTests: XCTestCase {
         // laid out at its own width.
         // Manage Fonts is laid out on both sides of its switch: Romanization
         // adds Same as Hanji.
-        let states: [(inputMode: InputMode, toneScheme: ToneInputScheme, theme: CandidateColorTheme)] = [
-            (.tl, .telex, .default),
-            (.tps, .standard, .custom),
+        let states: [(inputMode: InputMode, isSokphah: Bool, toneScheme: ToneInputScheme, theme: CandidateColorTheme)] = [
+            (.tl, false, .telex, .default),
+            (.tl, true, .telex, .default),
+            (.tps, false, .standard, .custom),
         ]
         for lang in DisplayLanguage.productionLanguages {
             let store = makeStore(lang)
@@ -73,9 +74,10 @@ final class SettingsRowLabelTests: XCTestCase {
                     state.inputMode == .tps ? InputMode.poj.rawValue : InputMode.tl.rawValue,
                     forKey: SettingsStore.Keys.lastRomanizationMode.name,
                 )
+                userDefaults.set(state.isSokphah, forKey: SettingsStore.Keys.isSokphahEnabled.name)
                 userDefaults.set(state.toneScheme.rawValue, forKey: SettingsStore.Keys.toneInputScheme.name)
                 userDefaults.set(state.theme.rawValue, forKey: SettingsStore.Keys.candidateColorTheme.name)
-                let context = "\(lang.tag)-\(state.inputMode.rawValue)"
+                let context = "\(lang.tag)-\(state.inputMode.rawValue)-\(state.isSokphah ? "sh" : "plain")"
 
                 assertFitsDetailWidth(GeneralSettingsView(), store: store, context: "general-\(context)")
                 assertFitsDetailWidth(AppearanceSettingsView(), store: store, context: "appearance-\(context)")

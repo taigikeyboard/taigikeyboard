@@ -196,6 +196,11 @@ final class ShortcutActionsTests: XCTestCase {
         )
         for mode in [InputMode.tl, .poj] {
             XCTAssertEqual(ShortcutAction.allCases.filter { $0.isInert(under: mode) }, [], "\(mode)")
+            XCTAssertEqual(
+                ShortcutAction.allCases.filter { $0.isInert(under: mode, isSokphah: true) },
+                [.showTelexGuide],
+                "\(mode) sokphah",
+            )
         }
     }
 
