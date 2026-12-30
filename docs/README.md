@@ -73,6 +73,7 @@ Status: **Active** = living contract, kept in sync with the code · **Reference*
 | `architecture/bracket-annotation-roadmap.md` | Annotate in Brackets on every platform — D1–D4 | Done |
 | `architecture/auto-space-revamp-roadmap.md` | Engine-level auto-space and Han-Lo spacing revamp — 3-switch cascade, word-aware in-entry formatting, engine provenance FSM, host context (D1–D14) | Active |
 | `architecture/khiunnkhau-contrib-roadmap.md` | Accent-variation contribution — superseded by the community-dictionary repository; D1–D7 kept | Superseded |
+| `architecture/shorthand-input-roadmap.md` | Shorthand input mode (initial + vowel cluster + coda + numeric tone) — phoneme inventory, slot geometry, E1–E5 experiment plan | Active |
 
 ## `ui/` — app and keyboard UI
 
@@ -123,6 +124,7 @@ A report stays while code cites it, it holds rationale found nowhere else, or it
 | `reports/2026-10-30-walker-bigram-penalty.md` | Bigram P6.1 — penalty-only conditional bigram in the walker simulator |
 | `reports/2026-12-08-live-conversion-survey.md` | Live conversion (preedit shows the model's pick before Enter) in model-based IMEs; research open |
 | `reports/2026-12-07-hanlo-usage-tsbp.md` | Which words Han-Lo text writes in romanization (tsbp); input for pricing Hàn-Lô lām romanization twins |
+| `reports/2026-12-20-sokphah-scheme-comparison.md` | Sok-phah 14v vs. Simple Number Tone and Telex (`c → ts`, `f → -`) — continuous and end-to-end word-commit benchmarks with plain-English metric definitions |
 | `releases/v3.5.8/plan.md` | v3.5.8 continuous-input plan (code still cites its phases) |
 
 ## Other
