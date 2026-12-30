@@ -119,7 +119,7 @@
     "syllableSeparatorSpace": {
       "comment": "Syllable Separator picker value: a space between syllables (tâi uân, hōo ·guá).",
       "scope": { "platforms": ["android", "ios", "macos", "windows", "linux", "web"], "surfaces": ["host", "extension"] },
-      "values": { "hanji": "空白", "tailo": "Khang-pe̍h", "poj": "Khang-pe̍h", "en": "Space", "ja": "スペース" }
+      "values": { "hanji": "空白", "tailo": "Khàng-pe̍h", "poj": "Khàng-pe̍h", "en": "Space", "ja": "スペース" }
     },
     "syllableSeparatorNone": {
       "comment": "Syllable Separator picker value: nothing between syllables (tâiuân, hōo·guá).",
