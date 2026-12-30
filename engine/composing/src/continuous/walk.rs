@@ -395,7 +395,8 @@ pub(crate) enum SynthWords {
     /// A dictionary word lies on the path: each path edge is one word.
     Edges,
     /// No dictionary word anywhere on the path: the greedy-longest syllable
-    /// reading, as shadow spans.
+    /// reading (or exact backward-reachability reading under Sok-phah), as
+    /// shadow spans.
     Syllables(Vec<(usize, usize)>),
 }
 

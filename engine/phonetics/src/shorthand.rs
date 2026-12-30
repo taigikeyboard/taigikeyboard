@@ -213,6 +213,19 @@ static SH_DECODE_TABLE: Lazy<HashMap<String, (&'static str, String)>> = Lazy::ne
     table
 });
 
+/// Whether ASCII byte `b` (case-insensitive) is one of the 8 Sok-phah
+/// non-initial letters (`a, e, i, o, u, q, z, r` — the 7 Pure-V keys plus the
+/// dialectal modifier `r`). No Sok-phah syllable ever begins with one of these
+/// bytes, so seeing one immediately after a lattice parse's `farthest` offset
+/// means no new syllable can start there (that parse survives only if its last
+/// syllable grows, e.g. `bidvr` → `bi|dvrh`), so §18 guard (g) backs off.
+pub fn is_sh_non_initial_letter(b: u8) -> bool {
+    matches!(
+        b.to_ascii_lowercase(),
+        b'a' | b'e' | b'i' | b'o' | b'u' | b'q' | b'z' | b'r'
+    )
+}
+
 /// Encode one canonical toneless TL syllable plus optional tone digit (`"1"..="9"` or `""`)
 /// into Sok-phah shorthand (`"tsiah", "8"` → `"cqh8"`).
 pub fn encode_tl_syllable(canonical_tl_toneless: &str, tone: &str) -> Option<String> {
@@ -1318,5 +1331,34 @@ mod tests {
         }
         assert_eq!(sh_key_hint_from_tl("kêe"), None);
         assert_eq!(sh_key_hint_from_tl(""), None);
+    }
+
+    #[test]
+    fn non_initial_letters_are_exact_complement_of_initial_encode() {
+        let initial_bytes: std::collections::HashSet<u8> = INITIAL_ENCODE
+            .iter()
+            .map(|&(_, sh)| {
+                assert_eq!(sh.len(), 1);
+                sh.as_bytes()[0]
+            })
+            .collect();
+        for b in b'a'..=b'z' {
+            let expected = !initial_bytes.contains(&b);
+            assert_eq!(
+                is_sh_non_initial_letter(b),
+                expected,
+                "lowercase {:?}",
+                b as char
+            );
+            assert_eq!(
+                is_sh_non_initial_letter(b.to_ascii_uppercase()),
+                expected,
+                "uppercase {:?}",
+                b.to_ascii_uppercase() as char
+            );
+        }
+        for b in *b"05- " {
+            assert!(!is_sh_non_initial_letter(b), "non-letter {:?}", b as char);
+        }
     }
 }

@@ -346,7 +346,8 @@ pub(crate) fn left_anchored_keys_and_restrictions(
     // (`a`+`i` ending where `ai` is a single syllable too) is a legitimate
     // different-word candidate and must survive. In practice (b)+(c) coincide
     // for the reported bug (`ta`/`tsu` have no interior predecessor). A phrase
-    // candidate is dropped only by (d) / (f), as a closed dead end. Display layer
+    // candidate is dropped only by (d) / (f) as a closed dead end, or by (g)
+    // as an off-path Sok-phah span. Display layer
     // only: the lattice keeps every edge, so the walker
     // (`walk_buffer`) + min-hop `span_min_syllable_count` still
     // see every split (non-greedy `ta`+`nia` recovery, Codex PR #290 P1,
@@ -374,6 +375,25 @@ pub(crate) fn left_anchored_keys_and_restrictions(
     // 2026-10-10). Depth-1 recompute again: lattice edges leaving `end` also
     // hold chains, which would rescue `ta` in `taigi` (`i`+`gi` runs past
     // `tai`).
+    //
+    // (g) Sok-phah (`InputMode::Sh`) — unfinished-input on-path heuristic:
+    // because Sok-phah's 2,732-entry decode table is Sardinas–Patterson
+    // uniquely decodable, at most one syllable parse reaches `farthest`. That
+    // does not prove off-path spans are dead once more keys arrive (e.g.
+    // `tjgi` is off-path at `tjgik` yet right at `tjgikz`), so dropping them
+    // is a heuristic for unfinished input: it clears `wis` (`iang`) on `wisn`,
+    // `siw` on `siwmsi`, `gzt` on `gztj`, `wisn` on `wisni`, and `ticwi` on
+    // `ticwig` while restoring the live first syllable (`wi`, `si`, `gz`,
+    // `hol`). Trade-off: on open tails where the next onset temporarily forms
+    // a coda or packed final on the preceding syllable (`kokc`, `tjgik`), the
+    // shorter word hides temporarily (normally one keystroke; two or three
+    // before `vbh` / `vbrh`, whose `vb` prefix is not a syllable) until the
+    // next key resolves it.
+    // Back off when `lowered[farthest]` is one of the 8 non-initial letters
+    // (`a/e/i/o/u/q/z/r`, `phonetics::is_sh_non_initial_letter`), where no new
+    // syllable can start (so that parse survives only if its last syllable
+    // grows), keeping `kok` on mid-typing `kokyq`, `boli` on `bolipq`, and
+    // `tjgi` on typo `tjgikr`. TL / POJ / TPS keep guards (a)–(f) unchanged.
     let lowered = shadow.to_ascii_lowercase();
     // §18 recompute is barrier-aware (Codex post-impl 2026-08-19 BLOCK 2):
     // the lattice above was built with barriers, so re-deriving the
@@ -397,10 +417,20 @@ pub(crate) fn left_anchored_keys_and_restrictions(
     // that leaves `end` and dies (`sisiunn7`) counts, while a span before a
     // mistyped tail (`tai5gi2` + `boh7`) does not.
     let (farthest, reaches_farthest) = offsets_reaching_farthest(lattice.edges());
-    // Dead with a close in `end..until`.
+    // When the byte right after a Sok-phah parse's `farthest` offset cannot
+    // start a new syllable (so that parse survives only if its last syllable
+    // grows) — back off guard (g) so ordinary mid-typing (`kokyq`, `bolipq`)
+    // and typos (`tjgikr`) keep the earlier live prefix.
+    let sh_farthest_blocked = mode == InputMode::Sh
+        && lowered
+            .as_bytes()
+            .get(farthest)
+            .is_some_and(|&b| phonetics::is_sh_non_initial_letter(b));
+    // Dead with a close in `end..until`, or off-path under Sok-phah guard (g).
     let dead_before = |end: usize, until: usize| {
         !reaches_farthest.contains(&end)
-            && remainder_has_closed_syllable(shadow, end, until, mode, barriers)
+            && ((mode == InputMode::Sh && !sh_farthest_blocked)
+                || remainder_has_closed_syllable(shadow, end, until, mode, barriers))
     };
     let is_closed_dead_end = |end: usize| dead_before(end, shadow.len());
     // (b)'s anchor: the longest single, unless a close the best path consumes
@@ -438,7 +468,7 @@ pub(crate) fn left_anchored_keys_and_restrictions(
         if end == 0 || end > shadow.len() || !shadow.is_char_boundary(end) {
             continue;
         }
-        // The (a)–(f) rule above.
+        // The (a)–(g) rule above.
         let is_anchor = Some(end) == anchor_single_end;
         if !is_anchor
             && (is_closed_dead_end(end)
@@ -857,6 +887,9 @@ pub(crate) fn key_final_only_offsets(
 /// suppresses the slot-0 synth and leaves the span-local list
 /// untouched (pre-S2 behavior, same contract as
 /// `continuous::synth_consumed_span`'s trailing-hyphen suppression).
+/// Under `InputMode::Sh`, resolves via backward reachability so all-OOV
+/// uniquely-decodable buffers like `wisn` do not dead-end on a greedy prefix
+/// trap (`wis`).
 /// `shadow` is ASCII-lowercased here; lowercasing is byte-length and
 /// char-boundary preserving, so the returned offsets index `shadow`
 /// identically.
@@ -867,6 +900,9 @@ pub(crate) fn greedy_longest_syllabification(
     barriers: &[usize],
 ) -> Option<Vec<(usize, usize)>> {
     let lowered = shadow.to_ascii_lowercase();
+    if mode == InputMode::Sh {
+        return sh_exact_syllabification(&lowered, inv, barriers);
+    }
     let mut segs: Vec<(usize, usize)> = Vec::new();
     let mut pos = 0usize;
     while pos < lowered.len() {
@@ -887,6 +923,45 @@ pub(crate) fn greedy_longest_syllabification(
     // Forward-only single-syllable steps land exactly on `len`; the
     // guard is belt-and-suspenders.
     (pos == lowered.len()).then_some(segs)
+}
+
+fn sh_exact_syllabification(
+    lowered: &str,
+    inv: &SyllableInventory,
+    barriers: &[usize],
+) -> Option<Vec<(usize, usize)>> {
+    let n = lowered.len();
+    if n == 0 {
+        return Some(Vec::new());
+    }
+    let mut reaches_end = vec![false; n + 1];
+    let mut next_end: Vec<Option<usize>> = vec![None; n];
+    reaches_end[n] = true;
+    for pos in (0..n).rev() {
+        if !lowered.is_char_boundary(pos) {
+            continue;
+        }
+        if let Some(end) =
+            valid_span_endings_lowered_with_barriers(lowered, pos, inv, InputMode::Sh, 1, barriers)
+                .into_iter()
+                .rev()
+                .find(|&end| reaches_end[end])
+        {
+            reaches_end[pos] = true;
+            next_end[pos] = Some(end);
+        }
+    }
+    if !reaches_end[0] {
+        return None;
+    }
+    let mut segs = Vec::new();
+    let mut pos = 0;
+    while pos < n {
+        let end = next_end[pos]?;
+        segs.push((pos, end));
+        pos = end;
+    }
+    Some(segs)
 }
 
 /// v3.5.8 OOV-cost fix (Codex PR #290 P1 `r3255035136`, 2026-05-18) —
@@ -2989,5 +3064,139 @@ mod tests {
         ] {
             assert_eq!(abbrev_query(raw, InputMode::Tps), None, "{raw:?}");
         }
+    }
+
+    fn build_sh_inventory(samples: &[&str]) -> SyllableInventory {
+        let mut keys: Vec<String> = Vec::with_capacity(samples.len() * 2);
+        for s in samples {
+            keys.push(format!("sh:{s}"));
+            if let Some(last) = s.as_bytes().last() {
+                if last.is_ascii_digit() && *last != b'0' && s.len() > 1 {
+                    keys.push(format!("sh:{}", &s[..s.len() - 1]));
+                }
+            }
+        }
+        let path = test_support::write_fst_set(
+            "sh_inventory.fst",
+            keys.into_iter().map(String::into_bytes).collect(),
+        );
+        SyllableInventory::open(&path).expect("open sh inventory")
+    }
+
+    #[test]
+    fn sh_off_path_single_and_phrase_spans_are_dropped() {
+        fn mapped(keys: &[((u32, u32), String)]) -> Vec<((u32, u32), &str)> {
+            keys.iter()
+                .map(|(span, key)| (*span, key.as_str()))
+                .collect()
+        }
+        let keys_for = |raw: &str, inv: &SyllableInventory| {
+            build_continuous_keys(raw, inv, InputMode::Sh).keys
+        };
+
+        let wis_inv = build_sh_inventory(&["wi", "wis", "sn", "sn2", "ni"]);
+        // Control: single syllable still suppresses its shorter prefix `wi`.
+        assert_eq!(mapped(&keys_for("wis", &wis_inv)), vec![((0, 3), "sh:wis")]);
+        // Dead-end `wis` is dropped even without a tone digit, restoring `wi`.
+        assert_eq!(
+            mapped(&keys_for("wisn", &wis_inv)),
+            vec![((0, 2), "sh:wi"), ((0, 4), "sh:wisn")]
+        );
+        // Dead-end phrase `wisn` and off-path `wi` are dropped on `wisni`.
+        assert_eq!(
+            mapped(&keys_for("wisni", &wis_inv)),
+            vec![((0, 3), "sh:wis"), ((0, 5), "sh:wisni")]
+        );
+        // Non-initial tail byte `r` after `farthest = 4` proves `wi|sn` cannot
+        // continue, so guard (g) backs off (keeping `wis` and `wisn`).
+        assert_eq!(
+            mapped(&keys_for("wisnr", &wis_inv)),
+            vec![((0, 3), "sh:wis"), ((0, 4), "sh:wisn")]
+        );
+        // Valid-initial tail byte `k` after `farthest = 4` keeps guard (g) active.
+        assert_eq!(
+            mapped(&keys_for("wisnk", &wis_inv)),
+            vec![((0, 2), "sh:wi"), ((0, 4), "sh:wisn")]
+        );
+        // Non-initial `q` backs off guard (g), yet tone digit `2` still closes
+        // the remainder via `remainder_has_closed_syllable`, keeping `wis` dropped.
+        assert_eq!(
+            mapped(&keys_for("wisn2q", &wis_inv)),
+            vec![((0, 2), "sh:wi"), ((0, 5), "sh:wisn")]
+        );
+        // Non-initial tail back-off regressions (`kokyq`, `bolipq`, `tjgikr`).
+        let kok_inv = build_sh_inventory(&["ko", "kok", "ky"]);
+        assert_eq!(
+            mapped(&keys_for("kokyq", &kok_inv)),
+            vec![((0, 3), "sh:kok"), ((0, 4), "sh:koky")]
+        );
+        let boli_inv = build_sh_inventory(&["bo", "li", "lip"]);
+        assert_eq!(
+            mapped(&keys_for("bolipq", &boli_inv)),
+            vec![((0, 2), "sh:bo"), ((0, 4), "sh:boli"), ((0, 5), "sh:bolip"),]
+        );
+        let tjgi_inv = build_sh_inventory(&["tj", "gi", "gik"]);
+        assert_eq!(
+            mapped(&keys_for("tjgikr", &tjgi_inv)),
+            vec![((0, 2), "sh:tj"), ((0, 4), "sh:tjgi"), ((0, 5), "sh:tjgik"),]
+        );
+        // Typed-hyphen and toned controls.
+        assert_eq!(
+            mapped(&keys_for("wi-sn", &wis_inv)),
+            vec![((0, 2), "sh:wi"), ((0, 5), "sh:wisn")]
+        );
+        assert_eq!(
+            mapped(&keys_for("wis-n", &wis_inv)),
+            vec![((0, 3), "sh:wis")]
+        );
+        assert_eq!(
+            mapped(&keys_for("wisn2", &wis_inv)),
+            vec![((0, 2), "sh:wi"), ((0, 5), "sh:wisn")]
+        );
+
+        let siwm_inv = build_sh_inventory(&["si", "siw", "wm"]);
+        assert_eq!(
+            mapped(&keys_for("siwmsi", &siwm_inv)),
+            vec![
+                ((0, 2), "sh:si"),
+                ((0, 4), "sh:siwm"),
+                ((0, 6), "sh:siwmsi"),
+            ]
+        );
+
+        let holh_inv = build_sh_inventory(&["ho", "hol", "holh", "hi"]);
+        assert_eq!(
+            mapped(&keys_for("holh", &holh_inv)),
+            vec![((0, 4), "sh:holh")]
+        );
+        assert_eq!(
+            mapped(&keys_for("holhi", &holh_inv)),
+            vec![((0, 3), "sh:hol"), ((0, 5), "sh:holhi")]
+        );
+    }
+
+    #[test]
+    fn greedy_longest_syllabification_sh_recovers_non_greedy_unique_parse() {
+        let inv = build_sh_inventory(&["wi", "wis", "sn", "ni"]);
+        assert_eq!(
+            greedy_longest_syllabification("wisn", &inv, InputMode::Sh, &[]),
+            Some(vec![(0, 2), (2, 4)])
+        );
+        assert_eq!(
+            greedy_longest_syllabification("wis", &inv, InputMode::Sh, &[]),
+            Some(vec![(0, 3)])
+        );
+        assert_eq!(
+            greedy_longest_syllabification("wisni", &inv, InputMode::Sh, &[]),
+            Some(vec![(0, 3), (3, 5)])
+        );
+        assert_eq!(
+            greedy_longest_syllabification("wisr", &inv, InputMode::Sh, &[]),
+            None
+        );
+        assert_eq!(
+            greedy_longest_syllabification("", &inv, InputMode::Sh, &[]),
+            Some(Vec::new())
+        );
     }
 }

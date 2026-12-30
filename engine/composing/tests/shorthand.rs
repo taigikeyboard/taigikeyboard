@@ -598,3 +598,130 @@ fn sh_preedit_syllable_spaces_displays_spaces_without_leaking_on_commit() {
     assert_eq!(nailed_selected.preceding[0].text, "台");
     assert_eq!(nailed_selected.preceding[0].roman, "tâi");
 }
+
+#[test]
+fn off_path_ghost_spans_are_dropped_and_true_first_syllables_survive() {
+    if !production_lexicon_ready() {
+        return;
+    }
+
+    let wisn = fetch_sh("wisn", false);
+    assert!(
+        has_hanji(&wisn, "醫生") && has_hanji(&wisn, "異性"),
+        "wisn should surface 醫生 and 異性; got {wisn:?}"
+    );
+    assert!(
+        wisn.iter()
+            .any(|c| c.0.as_deref() == Some("伊") && c.1 == "i")
+            || wisn
+                .iter()
+                .any(|c| c.0.as_deref() == Some("醫") && c.1 == "i"),
+        "wisn should restore wi candidates (伊/醫); got {wisn:?}"
+    );
+    assert!(
+        !wisn
+            .iter()
+            .any(|c| c.1 == "iang" || c.0.as_deref() == Some("央")),
+        "wisn must drop off-path wis (iang/央); got {wisn:?}"
+    );
+
+    // Control: standalone `wis` keeps `iang` and Step 4b `醫生`, suppressing `wi`.
+    let wis = fetch_sh("wis", false);
+    assert!(has_hanji(&wis, "央"), "wis should keep 央; got {wis:?}");
+    assert!(
+        has_hanji(&wis, "醫生"),
+        "wis should keep Step 4b prefix 醫生; got {wis:?}"
+    );
+    assert!(
+        !wis.iter()
+            .any(|c| c.0.as_deref() == Some("伊") && c.1 == "i"),
+        "wis must suppress shorter single-syllable wi (伊); got {wis:?}"
+    );
+
+    // Dead-end phrase `wisn` (醫生) must be dropped on `wisni`, while `wis` (央) stays.
+    let wisni = fetch_sh("wisni", false);
+    assert!(
+        has_hanji(&wisni, "央"),
+        "wisni should keep 央; got {wisni:?}"
+    );
+    assert!(
+        !has_hanji(&wisni, "醫生"),
+        "wisni must drop off-path phrase 醫生; got {wisni:?}"
+    );
+
+    // `gztj`: drop off-path `gzt` (月/gua̍t), restore `gz` (我/guá).
+    let gztj = fetch_sh("gztj", false);
+    assert!(
+        gztj.iter()
+            .any(|c| c.0.as_deref() == Some("我") && c.1 == "guá"),
+        "gztj should restore gz (我/guá); got {gztj:?}"
+    );
+    assert!(
+        !gztj
+            .iter()
+            .any(|c| c.0.as_deref() == Some("月") || c.1 == "gua̍t"),
+        "gztj must drop off-path gzt (月/gua̍t); got {gztj:?}"
+    );
+
+    // `siwmsi`: restore `si` (是/sī) alongside `是毋是`.
+    let siwmsi = fetch_sh("siwmsi", false);
+    assert!(
+        has_hanji(&siwmsi, "是毋是"),
+        "siwmsi should keep 是毋是; got {siwmsi:?}"
+    );
+    assert!(
+        siwmsi
+            .iter()
+            .any(|c| c.0.as_deref() == Some("是") && c.1 == "sī"),
+        "siwmsi should restore si (是/sī); got {siwmsi:?}"
+    );
+
+    // `ticwig`: keep `重要`, drop off-path phrase `ticwi` (中醫).
+    let ticwig = fetch_sh("ticwig", false);
+    assert!(
+        has_hanji(&ticwig, "重要"),
+        "ticwig should keep 重要; got {ticwig:?}"
+    );
+    assert!(
+        !has_hanji(&ticwig, "中醫"),
+        "ticwig must drop off-path phrase 中醫; got {ticwig:?}"
+    );
+
+    // `holhi` restores `hol` (好/齁), while standalone `holh` still narrows to `honnh`.
+    let holhi = fetch_sh("holhi", false);
+    assert!(
+        holhi
+            .iter()
+            .any(|c| c.0.as_deref() == Some("好") && c.1 == "hònn")
+            || holhi
+                .iter()
+                .any(|c| c.0.as_deref() == Some("齁") && c.1 == "honn"),
+        "holhi should restore hol (好/齁); got {holhi:?}"
+    );
+    let holh = fetch_sh("holh", false);
+    assert!(has_hanji(&holh, "乎"), "holh should keep 乎; got {holh:?}");
+    assert!(
+        !holh
+            .iter()
+            .any(|c| c.0.as_deref() == Some("齁") && c.1 == "honn"),
+        "holh must narrow to honnh without 齁; got {holh:?}"
+    );
+
+    // Non-initial tail byte at `farthest` backs off guard (g) so typos and
+    // stalled parses keep the earlier live word.
+    let kokyq = fetch_sh("kokyq", false);
+    assert!(
+        has_hanji(&kokyq, "國"),
+        "kokyq should keep 國 (kok); got {kokyq:?}"
+    );
+    let bolipq = fetch_cells(&config("sh"), "bolipq", Fetch::default());
+    assert!(
+        has_hanji(&bolipq, "母女") || has_hanji(&bolipq, "無理"),
+        "bolipq should keep 母女/無理 (boli) with all sources enabled; got {bolipq:?}"
+    );
+    let tjgikr = fetch_sh("tjgikr", false);
+    assert!(
+        has_hanji(&tjgikr, "台語"),
+        "tjgikr should keep 台語 (tjgi); got {tjgikr:?}"
+    );
+}
