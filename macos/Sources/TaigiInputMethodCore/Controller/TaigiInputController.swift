@@ -662,6 +662,7 @@ public final class TaigiInputController: IMKInputController {
         if settings.isTpsKeyboardShown {
             TpsKeyboardPanel.shared.show(
                 mode: settings.inputMode,
+                isSokphah: settings.isTypingSokphah,
                 placement: settings.miniKeyboardPlacement,
                 ownedBy: sessionToken,
                 target: self,
@@ -1461,6 +1462,38 @@ public final class TaigiInputController: IMKInputController {
             armedAnchor: wasComposing ? composingArm : armedSwap,
             isComposing: wasComposing,
         ) { backend.tpsKeyboardPress(glyph, in: $0) }
+        updateComposingAutoSpaceAnchor(wasComposing: wasComposing, idleArm: armedSwap, wroteText: result.wroteText)
+    }
+
+    /// A click on a cap of the Sok-phah mini keyboard: typed directly through
+    /// `Input(key)`, even while the candidate list is focused.
+    @MainActor
+    func typeSokphahKeyboardKey(_ key: String, generation: Int) {
+        cancelPendingShiftTap()
+        flushPendingSwallowCommit()
+        let liveClient = { [self] () -> IMKTextInput? in
+            guard generation == tenure, backend.owns(sessionToken) else { return nil }
+            return lastClient
+        }
+        guard liveClient() != nil else { return }
+        let wasComposing = backend.isComposing(sessionToken)
+        let armedSwap = armedAutoSpaceAnchor
+        armedAutoSpaceAnchor = nil
+        let composingArm = wasComposing ? composingAutoSpaceAnchor : nil
+        if !wasComposing {
+            composingAutoSpaceAnchor = nil
+        }
+        dismissSymbolPicker()
+        guard let client = liveClient() else {
+            composingAutoSpaceAnchor = nil
+            return
+        }
+        defer { isMarkedTextVisible = backend.isComposing(sessionToken) }
+        let result = sendOutcome(
+            client: client,
+            armedAnchor: wasComposing ? composingArm : armedSwap,
+            isComposing: wasComposing,
+        ) { backend.sokphahKeyboardPress(key, in: $0) }
         updateComposingAutoSpaceAnchor(wasComposing: wasComposing, idleArm: armedSwap, wroteText: result.wroteText)
     }
 

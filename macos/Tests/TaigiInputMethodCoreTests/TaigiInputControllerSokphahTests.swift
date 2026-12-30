@@ -20,6 +20,8 @@ final class TaigiInputControllerSokphahTests: XCTestCase {
     }
 
     override func tearDown() async throws {
+        TpsKeyboardPanel.shared.flashSleep = { try await Task.sleep(for: $0) }
+        TpsKeyboardPanel.shared.hideNow()
         userDefaults.removePersistentDomain(forName: suiteName)
         try await super.tearDown()
     }
@@ -168,6 +170,182 @@ final class TaigiInputControllerSokphahTests: XCTestCase {
         session.client.clearWrites()
         session.controller.commitComposition(session.client)
         XCTAssertEqual(session.client.writes.last, .insertText("tsia\u{030D}h"))
+    }
+
+    func testUnifiedMiniKeyboard_rendersSokphah36Caps_swapsWithTps_flashes_clicksWhileFocused_andPersistsPlacement() async throws {
+        var releaseSleep: CheckedContinuation<Void, Never>?
+        defer { releaseSleep?.resume() }
+        let sleeping = expectation(description: "flash timer started")
+        TpsKeyboardPanel.shared.flashSleep = { _ in
+            await withCheckedContinuation { continuation in
+                releaseSleep = continuation
+                sleeping.fulfill()
+            }
+        }
+        let session = try makeSession()
+        defer { session.controller.deactivateServer(session.client) }
+
+        session.controller.performShortcutAction(.showTpsKeyboard)
+        XCTAssertTrue(TpsKeyboardPanel.shared.isShowing)
+        XCTAssertEqual(TpsKeyboardPanel.shared.sokphahCaps.count, 36)
+        XCTAssertEqual(TpsKeyboardPanel.shared.caps.count, 0)
+        XCTAssertEqual(TpsKeyboardPanel.shared.sokphahLegendText, TpsKeyboardPanel.sokphahLegend)
+
+        // Switching to TPS shows 42 TPS caps without the Sok-phah legend; back restores Sok-phah.
+        session.controller.performShortcutAction(.toggleTps)
+        XCTAssertEqual(TpsKeyboardPanel.shared.caps.count, 42)
+        XCTAssertEqual(TpsKeyboardPanel.shared.sokphahCaps.count, 0)
+        XCTAssertNil(TpsKeyboardPanel.shared.sokphahLegendText)
+
+        session.controller.performShortcutAction(.toggleTps)
+        XCTAssertEqual(TpsKeyboardPanel.shared.sokphahCaps.count, 36)
+        XCTAssertEqual(TpsKeyboardPanel.shared.sokphahLegendText, TpsKeyboardPanel.sokphahLegend)
+
+        // Typing `c` flashes row 3, cap 2 (36-cap Sok-phah coordinates) and clears after flashSleep.
+        XCTAssertTrue(try session.type("c"))
+        XCTAssertEqual(TpsKeyboardPanel.shared.flashedCapIndex?.row, 3)
+        XCTAssertEqual(TpsKeyboardPanel.shared.flashedCapIndex?.cap, 2)
+        let flashTask = try XCTUnwrap(TpsKeyboardPanel.shared.flashTask)
+        await fulfillment(of: [sleeping], timeout: 5)
+        releaseSleep?.resume()
+        releaseSleep = nil
+        await flashTask.value
+        XCTAssertNil(TpsKeyboardPanel.shared.flashedCapIndex)
+
+        // Reset flashSleep for the remaining interactions.
+        TpsKeyboardPanel.shared.flashSleep = { try await Task.sleep(for: $0) }
+        session.controller.commitComposition(session.client)
+
+        // Clicking cap `2` (row 0, cap 1) through OS dispatch appends '2' even while candidate list is focused.
+        try session.type("tj5gi2")
+        XCTAssertTrue(try session.controller.handle(
+            TestFixtures.keyDownEvent(characters: "\u{F701}", keyCode: UInt16(kVK_DownArrow)),
+            client: session.client,
+        ))
+        XCTAssertEqual(session.presenter.slotKeySet, .digits)
+        let window = try XCTUnwrap(TpsKeyboardPanel.shared.window)
+        try drag(window, from: NSPoint(x: 102, y: window.frame.height - 36), by: .zero)
+        XCTAssertEqual(session.client.writes.last, .setMarkedText("tj5 gi2 2", selectionLocation: 9))
+        XCTAssertEqual(session.presenter.slotKeySet, .sokphahPassive)
+
+        // Dragging the panel ground persists MiniKeyboardPlacement.
+        let before = window.frame
+        try drag(window, from: NSPoint(x: 5, y: 40), by: CGVector(dx: -40, dy: 60))
+        XCTAssertEqual(window.frame.minX, before.minX - 40, accuracy: 1)
+        XCTAssertNotNil(session.controller.settings.miniKeyboardPlacement.shares)
+    }
+
+    func testMiniKeyboardLayoutSwitchDuringDrag_cancelsDragAndReplacesFrame() throws {
+        let session = try makeSession()
+        defer { session.controller.deactivateServer(session.client) }
+
+        session.controller.performShortcutAction(.showTpsKeyboard)
+        let window = try XCTUnwrap(TpsKeyboardPanel.shared.window)
+        let sokphahHeight = window.frame.height
+        let pressed = window.convertPoint(toScreen: NSPoint(x: 5, y: 40))
+        let dragged = NSPoint(x: pressed.x - 20, y: pressed.y + 20)
+        for (type, pointer) in [(NSEvent.EventType.leftMouseDown, pressed), (.leftMouseDragged, dragged)] {
+            try window.sendEvent(XCTUnwrap(NSEvent.mouseEvent(
+                with: type,
+                location: window.convertPoint(fromScreen: pointer),
+                modifierFlags: [],
+                timestamp: 0,
+                windowNumber: window.windowNumber,
+                context: nil,
+                eventNumber: 0,
+                clickCount: 1,
+                pressure: 1,
+            )))
+        }
+
+        // Switching layout mid-drag cancels the drag and resizes to the new layout's aspect ratio.
+        session.controller.performShortcutAction(.toggleTps)
+        XCTAssertLessThan(window.frame.height, sokphahHeight)
+
+        // Finishing the cancelled mouse gesture must not persist a bogus scale.
+        try window.sendEvent(XCTUnwrap(NSEvent.mouseEvent(
+            with: .leftMouseUp,
+            location: window.convertPoint(fromScreen: dragged),
+            modifierFlags: [],
+            timestamp: 0,
+            windowNumber: window.windowNumber,
+            context: nil,
+            eventNumber: 0,
+            clickCount: 1,
+            pressure: 1,
+        )))
+        XCTAssertNil(session.controller.settings.miniKeyboardPlacement.shares)
+    }
+
+    func testMiniKeyboardShiftClick_capitalizesLettersAndPreservesDigits() throws {
+        var letter = Taigi_DesktopShell_SokphahKeyCap()
+        letter.key = "c"
+        var digit = Taigi_DesktopShell_SokphahKeyCap()
+        digit.key = "5"
+        var hyphen = Taigi_DesktopShell_SokphahKeyCap()
+        hyphen.key = "-"
+        XCTAssertEqual(TpsKeyboardPanel.pressedSokphahKey(of: letter, isShiftHeld: false), "c")
+        XCTAssertEqual(TpsKeyboardPanel.pressedSokphahKey(of: letter, isShiftHeld: true), "C")
+        XCTAssertEqual(TpsKeyboardPanel.pressedSokphahKey(of: digit, isShiftHeld: true), "5")
+        XCTAssertEqual(TpsKeyboardPanel.pressedSokphahKey(of: hyphen, isShiftHeld: true), "-")
+
+        let session = try makeSession()
+        defer { session.controller.deactivateServer(session.client) }
+
+        session.controller.performShortcutAction(.showTpsKeyboard)
+        let window = try XCTUnwrap(TpsKeyboardPanel.shared.window)
+        // Shift-click cap `c` (row 3, cap 2) -> uppercase `C`, then finish `qh8`.
+        try drag(
+            window,
+            from: NSPoint(x: 241.5, y: window.frame.height - 198),
+            by: .zero,
+            modifiers: .shift,
+        )
+        try session.type("qh8")
+        XCTAssertEqual(session.client.writes.last, .setMarkedText("Cqh8", selectionLocation: 4))
+        session.client.clearWrites()
+        XCTAssertTrue(try session.controller.handle(
+            TestFixtures.keyDownEvent(characters: "\r", modifiers: .shift, keyCode: UInt16(kVK_Return)),
+            client: session.client,
+        ))
+        XCTAssertEqual(session.client.writes.last, .insertText("Tsia\u{030D}h"))
+
+        // Shift-click digit cap `2` (row 0, cap 1) keeps `2`.
+        try session.type("tj5")
+        try drag(
+            window,
+            from: NSPoint(x: 102, y: window.frame.height - 36),
+            by: .zero,
+            modifiers: .shift,
+        )
+        XCTAssertEqual(session.client.writes.last, .setMarkedText("tj5 2", selectionLocation: 5))
+    }
+
+    private func drag(
+        _ window: NSWindow,
+        from start: NSPoint,
+        by delta: CGVector,
+        modifiers: NSEvent.ModifierFlags = [],
+    ) throws {
+        let pressed = window.convertPoint(toScreen: start)
+        let released = NSPoint(x: pressed.x + delta.dx, y: pressed.y + delta.dy)
+        for (type, pointer) in [
+            (NSEvent.EventType.leftMouseDown, pressed),
+            (.leftMouseDragged, released),
+            (.leftMouseUp, released),
+        ] {
+            try window.sendEvent(XCTUnwrap(NSEvent.mouseEvent(
+                with: type,
+                location: window.convertPoint(fromScreen: pointer),
+                modifierFlags: modifiers,
+                timestamp: 0,
+                windowNumber: window.windowNumber,
+                context: nil,
+                eventNumber: 0,
+                clickCount: 1,
+                pressure: 1,
+            )))
+        }
     }
 
     private struct Session: CandidateBarSession {
