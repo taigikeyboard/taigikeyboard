@@ -110,6 +110,7 @@ pub(crate) mod test_support {
             system_locale: Box::new(|| "en-US".to_owned()),
             platform: TEST_PLATFORM,
             clock: Arc::new(SystemClock),
+            sh_preedit_syllable_spaces: false,
         })
     }
 }

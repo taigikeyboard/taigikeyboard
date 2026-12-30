@@ -162,7 +162,8 @@ pub(super) fn app_config(settings: &EngineSettings) -> AppConfig {
         han_lo_in_word_hyphen_enabled: settings.is_han_lo_in_word_hyphen_enabled,
         learning_paused: settings.is_learning_paused,
         prefer_poj_output: settings.is_sokphah_enabled && settings.input_mode == InputMode::Poj,
-        sh_preedit_syllable_spaces: false,
+        sh_preedit_syllable_spaces: settings.is_sokphah_enabled
+            && settings.sh_preedit_syllable_spaces,
     }
 }
 
@@ -467,6 +468,23 @@ mod tests {
         let config = app_config(&poj_plain);
         assert_eq!(config.input_mode, "poj");
         assert!(!config.prefer_poj_output);
+        assert!(!config.sh_preedit_syllable_spaces);
+
+        let spaced_sh = EngineSettings {
+            input_mode: InputMode::Tl,
+            is_sokphah_enabled: true,
+            sh_preedit_syllable_spaces: true,
+            ..EngineSettings::default()
+        };
+        assert!(app_config(&spaced_sh).sh_preedit_syllable_spaces);
+
+        let spaced_plain = EngineSettings {
+            input_mode: InputMode::Tl,
+            is_sokphah_enabled: false,
+            sh_preedit_syllable_spaces: true,
+            ..EngineSettings::default()
+        };
+        assert!(!app_config(&spaced_plain).sh_preedit_syllable_spaces);
     }
 
     #[test]

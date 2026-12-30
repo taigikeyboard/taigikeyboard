@@ -209,6 +209,7 @@ impl Shell {
             system_locale: Box::new(move || system_locale.clone()),
             platform: DESKTOP_PLATFORM,
             clock: Arc::new(SystemClock),
+            sh_preedit_syllable_spaces: false,
         }
     }
 

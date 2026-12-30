@@ -64,6 +64,7 @@ impl WebSession {
             system_locale: Box::new(move || locale.clone()),
             platform,
             clock: Arc::clone(&clock),
+            sh_preedit_syllable_spaces: false,
         });
         Ok(Self {
             runtime,

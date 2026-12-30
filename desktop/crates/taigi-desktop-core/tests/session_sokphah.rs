@@ -74,6 +74,7 @@ impl Fixture {
             system_locale: Box::new(|| "en-US".to_owned()),
             platform: DesktopPlatform::Linux,
             clock: Arc::new(SystemClock),
+            sh_preedit_syllable_spaces: false,
         });
         Self {
             runtime,
@@ -200,6 +201,7 @@ fn sokphah_poj_output_and_toggle_romanization_stays_in_sokphah() {
         system_locale: Box::new(|| "en-US".to_owned()),
         platform: DesktopPlatform::Linux,
         clock: Arc::new(SystemClock),
+        sh_preedit_syllable_spaces: false,
     });
     let mut state = EngineState::default();
     perform_global(
@@ -310,4 +312,284 @@ fn sokphah_punctuation_idle_and_mid_composition() {
         reply.emits
     );
     assert!(reply.emits.is_empty());
+}
+
+#[test]
+fn sokphah_executor_guards_and_opt_in_spaced_preedit() {
+    use taigi_desktop_core::composing::{composing_key_may_swallow, pass_through_may_prepend};
+    use taigi_desktop_core::keys::ToneInputScheme;
+
+    // Bug 1: TPS_KEYBOARD_SHOWN under Sok-phah emits ONLY SokphahKeyboardCapTyped,
+    // never TpsKeyboardCapTyped (42-cap vs 36-cap coordinate mismatch).
+    let mut settings = SettingsDocument::default();
+    settings.set_bool(&keys::IS_SOKPHAH_ENABLED, true);
+    settings.set_bool(&keys::TPS_KEYBOARD_SHOWN, true);
+    let mut fixture = Fixture::with_settings(settings);
+    for ch in ["c", "-"] {
+        let reply = process_key(
+            &fixture.runtime,
+            TOKEN,
+            &mut fixture.state,
+            &KeyEventSnapshot::text(ch, KeyModifiers::NONE),
+        );
+        assert!(reply.handled);
+        assert!(
+            reply
+                .emits
+                .iter()
+                .any(|emit| matches!(emit, Emit::SokphahKeyboardCapTyped(_))),
+            "{ch}: expected SokphahKeyboardCapTyped; got {:?}",
+            reply.emits
+        );
+        assert!(
+            !reply
+                .emits
+                .iter()
+                .any(|emit| matches!(emit, Emit::TpsKeyboardCapTyped(_))),
+            "{ch}: must not emit TpsKeyboardCapTyped under Sok-phah; got {:?}",
+            reply.emits
+        );
+    }
+    drop(fixture);
+
+    // Bug 2: pass_through_may_prepend treats stored Telex as Standard under Sok-phah,
+    // so q/w/z start compositions instead of passing through for Han-Lo prepend.
+    let mut telex_sh = SettingsDocument::default();
+    telex_sh.set_bool(&keys::IS_SOKPHAH_ENABLED, true);
+    telex_sh.set_choice(&keys::TONE_INPUT_SCHEME, ToneInputScheme::Telex);
+    telex_sh.set_bool(&keys::IS_AUTO_SPACE_ENABLED, true);
+    telex_sh.set_bool(&keys::IS_HAN_LO_AUTO_SPACE_ENABLED, true);
+    for ch in ["q", "w", "z"] {
+        assert!(
+            !pass_through_may_prepend(&KeyEventSnapshot::text(ch, KeyModifiers::NONE), &telex_sh),
+            "{ch} starts a Sok-phah composition even with stored Telex"
+        );
+    }
+
+    // Bug 3: composing_key_may_swallow covers passive quick-pick keys (;, ', /)
+    // and focused digit slots (1..=9) when Sok-phah candidates are on screen.
+    let mut spaced_sh = SettingsDocument::default();
+    spaced_sh.set_bool(&keys::IS_SOKPHAH_ENABLED, true);
+    spaced_sh.set_bool(&keys::IS_AUTO_SPACE_ENABLED, true);
+    for ch in [";", "'", "/", "1", "9"] {
+        assert!(
+            composing_key_may_swallow(
+                &KeyEventSnapshot::text(ch, KeyModifiers::NONE),
+                true,
+                &spaced_sh,
+                DesktopPlatform::MacOS,
+            ),
+            "{ch} can pick/commit under Sok-phah with candidates visible"
+        );
+    }
+
+    // Opt-in sh_preedit_syllable_spaces renders spaced preedit and commits space-free.
+    let turn = ENGINE
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    let runtime = DesktopRuntime::new(RuntimeParts {
+        settings: Arc::new(StaticSettingsProvider::new(spaced_sh)),
+        settings_store: None,
+        data_directory: None,
+        dictionaries: Box::new(|| None),
+        dictionary_version: 1,
+        system_locale: Box::new(|| "en-US".to_owned()),
+        platform: DesktopPlatform::MacOS,
+        clock: Arc::new(SystemClock),
+        sh_preedit_syllable_spaces: true,
+    });
+    let mut state = EngineState::default();
+    let mut last_preedit = None;
+    for ch in ["t", "j", "5", "g", "i", "2"] {
+        let reply = process_key(
+            &runtime,
+            TOKEN,
+            &mut state,
+            &KeyEventSnapshot::text(ch, KeyModifiers::NONE),
+        );
+        assert!(reply.handled);
+        last_preedit = reply.emits.iter().rev().find_map(|emit| match emit {
+            Emit::Preedit { text, caret } => Some((text.clone(), *caret)),
+            _ => None,
+        });
+    }
+    assert_eq!(last_preedit, Some(("tj5 gi2".into(), 7)));
+    let enter = KeyEventSnapshot {
+        characters: Some("\r".into()),
+        is_named_special_key: true,
+        ..KeyEventSnapshot::default()
+    };
+    let reply = process_key(&runtime, TOKEN, &mut state, &enter);
+    assert!(reply.emits.contains(&Emit::Commit("tâigí".into())));
+    end_session(&runtime, TOKEN, &mut state);
+    drop(turn);
+}
+
+#[test]
+fn mid_composition_mode_switch_commits_under_drawn_settings() {
+    use taigi_desktop_core::session::commit_composition;
+
+    let turn = ENGINE
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    let mut initial = SettingsDocument::default();
+    initial.set_bool(&keys::IS_SOKPHAH_ENABLED, true);
+    let store = MutableSettings::new(initial);
+    let runtime = DesktopRuntime::new(RuntimeParts {
+        settings: Arc::new(store.handle()),
+        settings_store: Some(Box::new(store.handle())),
+        data_directory: None,
+        dictionaries: Box::new(|| None),
+        dictionary_version: 1,
+        system_locale: Box::new(|| "en-US".to_owned()),
+        platform: DesktopPlatform::MacOS,
+        clock: Arc::new(SystemClock),
+        sh_preedit_syllable_spaces: true,
+    });
+    let mut state = EngineState::default();
+    let type_str = |runtime: &DesktopRuntime, state: &mut EngineState, text: &str| {
+        for ch in text.chars() {
+            let s = ch.to_string();
+            let reply = process_key(
+                runtime,
+                TOKEN,
+                state,
+                &KeyEventSnapshot::text(&s, KeyModifiers::NONE),
+            );
+            assert!(reply.handled);
+        }
+    };
+
+    // Sok-phah -> TPS: tj5gi2 commits decoded "tâigí", not raw "tj5gi2".
+    type_str(&runtime, &mut state, "tj5gi2");
+    store
+        .update_document(&mut |doc| doc.set_choice(&keys::INPUT_MODE, InputMode::Tps))
+        .unwrap();
+    let next = process_key(
+        &runtime,
+        TOKEN,
+        &mut state,
+        &KeyEventSnapshot::text("1", KeyModifiers::NONE),
+    );
+    assert!(
+        next.emits.contains(&Emit::Commit("tâigí".into())),
+        "expected Commit(tâigí), got {:?}",
+        next.emits
+    );
+    end_session(&runtime, TOKEN, &mut state);
+
+    // Sok-phah -> TPS: cqh8 commits decoded "tsia̍h", not raw "cqh8".
+    store
+        .update_document(&mut |doc| {
+            doc.set_choice(&keys::INPUT_MODE, InputMode::Tl);
+            doc.set_bool(&keys::IS_SOKPHAH_ENABLED, true);
+        })
+        .unwrap();
+    type_str(&runtime, &mut state, "cqh8");
+    store
+        .update_document(&mut |doc| doc.set_choice(&keys::INPUT_MODE, InputMode::Tps))
+        .unwrap();
+    let next = process_key(
+        &runtime,
+        TOKEN,
+        &mut state,
+        &KeyEventSnapshot::text("1", KeyModifiers::NONE),
+    );
+    assert!(
+        next.emits.contains(&Emit::Commit("tsia\u{030D}h".into())),
+        "expected Commit(tsia̍h), got {:?}",
+        next.emits
+    );
+    end_session(&runtime, TOKEN, &mut state);
+
+    // Sok-phah -> TPS followed by focus loss (lifecycle commit): still decodes.
+    store
+        .update_document(&mut |doc| {
+            doc.set_choice(&keys::INPUT_MODE, InputMode::Tl);
+            doc.set_bool(&keys::IS_SOKPHAH_ENABLED, true);
+        })
+        .unwrap();
+    type_str(&runtime, &mut state, "cqh8");
+    store
+        .update_document(&mut |doc| doc.set_choice(&keys::INPUT_MODE, InputMode::Tps))
+        .unwrap();
+    let focus_loss = commit_composition(&runtime, TOKEN, &mut state);
+    assert!(
+        focus_loss.contains(&Emit::Commit("tsia\u{030D}h".into())),
+        "expected focus-loss Commit(tsia̍h), got {focus_loss:?}"
+    );
+    end_session(&runtime, TOKEN, &mut state);
+
+    // Sok-phah -> TL: tj5gi2 commits decoded "tâigí", not "tj5gí".
+    store
+        .update_document(&mut |doc| {
+            doc.set_choice(&keys::INPUT_MODE, InputMode::Tl);
+            doc.set_bool(&keys::IS_SOKPHAH_ENABLED, true);
+        })
+        .unwrap();
+    type_str(&runtime, &mut state, "tj5gi2");
+    store
+        .update_document(&mut |doc| doc.set_bool(&keys::IS_SOKPHAH_ENABLED, false))
+        .unwrap();
+    let next = process_key(
+        &runtime,
+        TOKEN,
+        &mut state,
+        &KeyEventSnapshot::text("a", KeyModifiers::NONE),
+    );
+    assert!(
+        next.emits.contains(&Emit::Commit("tâigí".into())),
+        "expected Commit(tâigí), got {:?}",
+        next.emits
+    );
+    end_session(&runtime, TOKEN, &mut state);
+
+    // TL -> Sok-phah: tai5 commits "tâi", not raw "tai5".
+    store
+        .update_document(&mut |doc| {
+            doc.set_choice(&keys::INPUT_MODE, InputMode::Tl);
+            doc.set_bool(&keys::IS_SOKPHAH_ENABLED, false);
+        })
+        .unwrap();
+    type_str(&runtime, &mut state, "tai5");
+    store
+        .update_document(&mut |doc| doc.set_bool(&keys::IS_SOKPHAH_ENABLED, true))
+        .unwrap();
+    let next = process_key(
+        &runtime,
+        TOKEN,
+        &mut state,
+        &KeyEventSnapshot::text("c", KeyModifiers::NONE),
+    );
+    assert!(
+        next.emits.contains(&Emit::Commit("tâi".into())),
+        "expected Commit(tâi), got {:?}",
+        next.emits
+    );
+    end_session(&runtime, TOKEN, &mut state);
+
+    // Same-family control: TL <-> POJ inside Sok-phah still adopts the new output script.
+    store
+        .update_document(&mut |doc| {
+            doc.set_choice(&keys::INPUT_MODE, InputMode::Tl);
+            doc.set_bool(&keys::IS_SOKPHAH_ENABLED, true);
+        })
+        .unwrap();
+    type_str(&runtime, &mut state, "cqh8");
+    store
+        .update_document(&mut |doc| doc.set_choice(&keys::INPUT_MODE, InputMode::Poj))
+        .unwrap();
+    let enter = KeyEventSnapshot {
+        characters: Some("\r".into()),
+        is_named_special_key: true,
+        ..KeyEventSnapshot::default()
+    };
+    let reply = process_key(&runtime, TOKEN, &mut state, &enter);
+    assert!(
+        reply.emits.contains(&Emit::Commit("chia\u{030D}h".into())),
+        "expected Commit(chia̍h), got {:?}",
+        reply.emits
+    );
+    end_session(&runtime, TOKEN, &mut state);
+    drop(turn);
 }

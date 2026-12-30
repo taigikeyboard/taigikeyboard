@@ -75,6 +75,7 @@ fn typing_latency() {
         system_locale: Box::new(|| "en-US".to_owned()),
         platform: PLATFORM,
         clock: Arc::new(SystemClock),
+        sh_preedit_syllable_spaces: false,
     });
 
     let started_with = process_usage();

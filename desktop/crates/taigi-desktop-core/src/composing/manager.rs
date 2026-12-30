@@ -77,11 +77,16 @@ pub struct ComposingManager {
     /// (`is_left_by_mode_change`).
     composition_mode: Option<(InputMode, bool)>,
     /// The settings the preedit on screen was last written under; `None`
-    /// while idle. A TPS composition is listed, picked from and committed
-    /// under them (`composition_settings`): the Hanji the preedit shows is
-    /// the conversion those settings asked for.
+    /// while idle. A TPS composition — and any composition left behind by a
+    /// cross-family mode switch (`is_left_by_mode_change`) — is listed,
+    /// picked from and committed under them (`composition_settings`): the
+    /// text on screen is the conversion or shorthand buffer those settings
+    /// produced.
     preedit_settings: Option<EngineSettings>,
     settings: Arc<dyn SettingsProvider>,
+    /// Host-capability opt-in for inserting ASCII spaces at Sok-phah syllable
+    /// boundaries in preedit display (`RuntimeParts::sh_preedit_syllable_spaces`).
+    sh_preedit_syllable_spaces: bool,
     /// Where the reports no composition carries go (a character typed outside
     /// one, a forgotten context), stamped with `clock` — as is every engine
     /// request (`stamp`).
@@ -110,10 +115,16 @@ impl ComposingManager {
             composition_mode: None,
             preedit_settings: None,
             settings,
+            sh_preedit_syllable_spaces: false,
             next_word,
             clock,
             current_generation: starting_generation,
         }
+    }
+
+    pub fn with_sh_preedit_syllable_spaces(mut self, enabled: bool) -> Self {
+        self.sh_preedit_syllable_spaces = enabled;
+        self
     }
 
     pub fn is_composing(&self) -> bool {
@@ -165,10 +176,14 @@ impl ComposingManager {
         }
     }
 
+    fn settings_from(&self, doc: &SettingsDocument, now_ms: i64) -> EngineSettings {
+        let mut settings = doc.engine_settings_at(now_ms);
+        settings.sh_preedit_syllable_spaces = self.sh_preedit_syllable_spaces;
+        settings
+    }
+
     fn current_settings(&self) -> EngineSettings {
-        self.settings
-            .current()
-            .engine_settings_at(self.clock.now_ms())
+        self.settings_from(&self.settings.current(), self.clock.now_ms())
     }
 
     /// Whether the composition in flight was typed in a different
@@ -516,25 +531,29 @@ impl ComposingManager {
     }
 
     /// The settings a request that reads or ends the composition on screen
-    /// goes out under — a fetch, a pick, a commit. A TPS composition takes
-    /// the settings its preedit was last written under: a conversion is
-    /// shown only to the config it was walked for, and the engine resolves a
-    /// list's start from it, so after a switch left the composition behind
-    /// (`is_left_by_mode_change`) or the dictionary switches changed, the
-    /// list, the pick and the commit still describe the Hanji on screen (a
-    /// pick under other settings could be resolved against another start and
-    /// swallow the words before it). The next key redraws under the settings
-    /// in force. Any other composition takes the settings in force.
+    /// goes out under — a fetch, a pick, a commit. A TPS composition — or any
+    /// composition left behind by a cross-family mode switch
+    /// (`is_left_by_mode_change`: full romanization, Sok-phah, TPS) — takes
+    /// the settings its preedit was last written under, so the list, pick and
+    /// commit still match the buffer on screen (a Sok-phah buffer still decodes
+    /// instead of committing raw shorthand keystrokes after a switch to TPS or
+    /// TL, and a TL buffer does not decode as Sok-phah). Same-family TL ↔ POJ
+    /// switches keep the settings in force so the output script updates
+    /// mid-composition; if a cross-family switch follows without an intervening
+    /// preedit write (e.g. Sok-phah TL → POJ → TPS), the commit falls back to
+    /// `preedit_settings` (the settings that last wrote the preedit).
     fn composition_settings(&self) -> EngineSettings {
         let current_doc = self.settings.current();
         let now_ms = self.clock.now_ms();
         match &self.preedit_settings {
-            Some(drawn) if self.is_tps_composition() => {
+            Some(drawn)
+                if self.is_tps_composition() || self.is_left_by_mode_change(&current_doc) =>
+            {
                 let mut settings = drawn.clone();
                 settings.is_learning_paused = current_doc.is_learning_paused(now_ms);
                 settings
             }
-            _ => current_doc.engine_settings_at(now_ms),
+            _ => self.settings_from(&current_doc, now_ms),
         }
     }
 
@@ -684,7 +703,7 @@ impl ComposingManager {
             .effects
             .iter()
             .any(|effect| matches!(effect, Effect::UpdatePreedit { .. }));
-        if transition.is_composing && writes_preedit && settings.input_mode == InputMode::Tps {
+        if transition.is_composing && writes_preedit {
             self.preedit_settings = Some(settings.clone());
         }
         for effect in &transition.effects {

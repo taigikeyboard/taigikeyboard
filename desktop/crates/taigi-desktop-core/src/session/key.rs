@@ -500,8 +500,9 @@ pub(super) fn commit_for_picker(
     )
 }
 
-/// The first key after a switch across TPS that left a composition behind
-/// commits it as shown before the key is read: a `Commit` with no key, which
+/// The first key after a cross-family mode switch (full romanization,
+/// Sok-phah, or TPS) that left a composition behind commits it under the
+/// settings that drew it before the key is read: a `Commit` with no key, which
 /// `perform_intent` opens with `commit_composition_left_by_mode_change` and
 /// then finds nothing left to write. Only for an engine a key already built
 /// — with none there is no composition.

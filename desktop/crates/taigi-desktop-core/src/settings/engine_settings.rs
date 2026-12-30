@@ -458,6 +458,11 @@ pub struct EngineSettings {
     /// roadmap D12). `engine/bridge.rs` translates `(input_mode,
     /// is_sokphah_enabled)` to wire `input_mode = "sh"` + `prefer_poj_output`.
     pub is_sokphah_enabled: bool,
+    /// Host-capability opt-in (`RuntimeParts::sh_preedit_syllable_spaces`):
+    /// inserts ASCII syllable spaces in Sok-phah preedit display for native
+    /// single-string marked-text hosts (#1607). Defaults `false` (Web uses CSS
+    /// zero-character `.preedit-gap`).
+    pub sh_preedit_syllable_spaces: bool,
 }
 
 impl EngineSettings {
@@ -497,6 +502,7 @@ impl EngineSettings {
             is_han_lo_in_word_hyphen_enabled: false,
             is_learning_paused: false,
             is_sokphah_enabled: false,
+            sh_preedit_syllable_spaces: false,
         }
     };
 }

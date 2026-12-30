@@ -348,7 +348,7 @@ fn flash_romanization_cap(
     settings: &SettingsDocument,
     surface: &mut impl IntentSurface,
 ) {
-    if is_tps(settings) || !settings.bool(&keys::TPS_KEYBOARD_SHOWN) {
+    if is_tps(settings) || is_sokphah(settings) || !settings.bool(&keys::TPS_KEYBOARD_SHOWN) {
         return;
     }
     if let Some(cap) = tps_keyboard_cap_of(text, settings.choice(&keys::INPUT_MODE)) {
@@ -356,11 +356,11 @@ fn flash_romanization_cap(
     }
 }
 
-/// Ends a composition a switch across TPS left behind
-/// (`ComposingManager::is_left_by_mode_change`): commits it as shown — the
-/// raw commit writes the preedit, whatever the mode now — and closes its
-/// list, so a glyph buffer never
-/// takes a Latin key, nor a romanization buffer a glyph. `perform_intent`
+/// Ends a composition left behind by a cross-family mode switch (full
+/// romanization, Sok-phah, or TPS; `ComposingManager::is_left_by_mode_change`):
+/// commits it under the settings that drew it (Hanji conversion as shown for
+/// TPS, decoded TL/POJ for Sok-phah, derived romanization for TL/POJ) and
+/// closes its list so buffers never mix alphabets. `perform_intent`
 /// runs it first for whatever reaches it, and every shell sends a keyless
 /// `Commit` through it at the start of a key, before the key is classified
 /// as idle (`ComposingManager::is_left_by_mode_change`); that covers both
@@ -406,7 +406,11 @@ pub fn pass_through_may_prepend(snapshot: &KeyEventSnapshot, settings: &Settings
         return false;
     }
     let input_mode = settings.choice(&keys::INPUT_MODE);
-    let tone_scheme: ToneInputScheme = settings.choice(&keys::TONE_INPUT_SCHEME);
+    let tone_scheme: ToneInputScheme = if settings.is_typing_sokphah() {
+        ToneInputScheme::Standard
+    } else {
+        settings.choice(&keys::TONE_INPUT_SCHEME)
+    };
     let Some(typed) = ComposingKeyIntent::document_text(snapshot, input_mode) else {
         return false;
     };
@@ -488,9 +492,16 @@ pub fn composing_key_may_swallow(
     }
     let bindings = ComposingKeyBindings::from_document(settings, platform);
     let is_showing_candidates = is_showing_candidates && bindings.is_candidate_window_enabled;
-    let may_commit = |state| {
+    let may_commit = |state, focused| {
         matches!(
-            ComposingKeyIntent::intent(snapshot, state, is_showing_candidates, &bindings, platform),
+            ComposingKeyIntent::intent_with_focus(
+                snapshot,
+                state,
+                is_showing_candidates,
+                focused,
+                &bindings,
+                platform,
+            ),
             ComposingKeyIntent::Commit
                 | ComposingKeyIntent::CommitThenInsert(_)
                 | ComposingKeyIntent::CommitThenPassThrough
@@ -499,8 +510,12 @@ pub fn composing_key_may_swallow(
                 | ComposingKeyIntent::SelectCandidateSlot { .. }
         )
     };
-    may_commit(ComposingState::Composing)
-        || (!is_showing_candidates && may_commit(ComposingState::HyphenOnly))
+    let may_commit_any_focus = |state| {
+        may_commit(state, is_showing_candidates)
+            || (is_showing_candidates && settings.is_typing_sokphah() && may_commit(state, false))
+    };
+    may_commit_any_focus(ComposingState::Composing)
+        || (!is_showing_candidates && may_commit_any_focus(ComposingState::HyphenOnly))
 }
 
 /// Whether a picked `symbol` (`insert_symbol`) would take an armed auto

@@ -587,6 +587,7 @@ impl SettingsDocument {
             is_han_lo_in_word_hyphen_enabled: self.effective_han_lo_in_word_hyphen(),
             is_learning_paused: self.bool(&keys::LEARNING_PAUSED),
             is_sokphah_enabled: self.is_typing_sokphah(),
+            sh_preedit_syllable_spaces: false,
         }
     }
 
@@ -1269,6 +1270,7 @@ mod tests {
             is_han_lo_in_word_hyphen_enabled: false,
             is_learning_paused: false,
             is_sokphah_enabled: false,
+            sh_preedit_syllable_spaces: false,
         };
         assert_eq!(doc.engine_settings(), expected);
         doc.reset_general();

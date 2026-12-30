@@ -46,6 +46,10 @@ pub struct RuntimeParts {
     /// What the composing path stamps learning with: `SystemClock`, except
     /// where the target has none.
     pub clock: Arc<dyn Clock>,
+    /// Host-capability opt-in: inserts ASCII syllable spaces in Sok-phah
+    /// preedit display for single-string native IME hosts (#1607). `false`
+    /// for hosts with zero-character CSS gaps (Web).
+    pub sh_preedit_syllable_spaces: bool,
 }
 
 /// One per process: what every engine object of the input method reads,
@@ -59,6 +63,7 @@ pub struct DesktopRuntime {
     system_locale: Box<dyn Fn() -> String + Send + Sync>,
     platform: DesktopPlatform,
     clock: Arc<dyn Clock>,
+    sh_preedit_syllable_spaces: bool,
     first_key: OnceLock<FirstKeySetup>,
     /// The one composing engine driver per process, keyed by context token.
     /// Held for the length of one key, never across a call back into the
@@ -83,6 +88,7 @@ impl DesktopRuntime {
             system_locale: parts.system_locale,
             platform: parts.platform,
             clock: parts.clock,
+            sh_preedit_syllable_spaces: parts.sh_preedit_syllable_spaces,
             first_key: OnceLock::new(),
             coordinator: OnceLock::new(),
         }
@@ -151,7 +157,11 @@ impl DesktopRuntime {
         self.coordinator.get_or_init(|| {
             let settings: Arc<dyn SettingsProvider> = Arc::clone(&self.settings) as _;
             let clock = Arc::clone(&self.clock);
-            Mutex::new(ComposingSessionCoordinator::for_desktop(settings, clock))
+            Mutex::new(ComposingSessionCoordinator::for_desktop(
+                settings,
+                clock,
+                self.sh_preedit_syllable_spaces,
+            ))
         })
     }
 
@@ -268,6 +278,7 @@ mod tests {
             system_locale: Box::new(|| "ja-JP".to_owned()),
             platform: TEST_PLATFORM,
             clock: Arc::new(SystemClock),
+            sh_preedit_syllable_spaces: false,
         })
     }
 

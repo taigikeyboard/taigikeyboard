@@ -1312,7 +1312,7 @@ fn a_switch_across_tps_leaves_the_composition_behind() {
     rig.settings
         .edit(|document| document.set_bool(&keys::IS_SOKPHAH_ENABLED, true));
     assert!(rig.manager.is_left_by_mode_change(&rig.settings.current()));
-    let _ = rig.commit_composition();
+    assert_eq!(rig.commit_composition().as_deref(), Some("tâi"));
     rig.type_text("tj5");
     assert!(!rig.manager.is_left_by_mode_change(&rig.settings.current()));
     rig.settings
