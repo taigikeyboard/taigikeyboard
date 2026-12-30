@@ -1,6 +1,6 @@
 //! The partial-prefix fetch (step 2 empty-keys arm, step 4b extension scan).
 
-use super::recase::recase_all;
+use super::recase::{recase_all, recase_sh_roman};
 
 use crate::shadow::build_partial_prefix_key;
 use lexicon::{ConsumedSpan, ContinuousFetchCtx, RawCandidate};
@@ -63,7 +63,13 @@ pub(super) fn fetch_via_lexicon_partial_inner(
     // first syllable boundary (e.g. typing `T` → keys.is_empty() arm,
     // unrecased; then `Ta` → else-arm + Step 4b, recased).
     if let Some(seg) = raw.get(..raw_len as usize) {
-        recase_all(&mut out, seg);
+        if mode == phonetics::InputMode::Sh {
+            for candidate in &mut out {
+                candidate.roman = recase_sh_roman(&candidate.roman, &candidate.canonical_tl, seg);
+            }
+        } else {
+            recase_all(&mut out, seg);
+        }
     }
     out
 }

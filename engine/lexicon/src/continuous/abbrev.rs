@@ -177,7 +177,7 @@ impl AbbrevQuery {
                     &mut on_boundary,
                 )
             }
-            phonetics::InputMode::English => return false,
+            phonetics::InputMode::Sh | phonetics::InputMode::English => return false,
         };
         let Some(total_syllables) = total_syllables else {
             return false;

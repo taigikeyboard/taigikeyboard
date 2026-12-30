@@ -10,6 +10,7 @@ use crate::api::{contains_tps, InputMode};
 pub fn stored_roman_mode(roman: &str, mode: InputMode) -> InputMode {
     match mode {
         InputMode::Tps if !contains_tps(roman) => InputMode::Tl,
+        InputMode::Sh => InputMode::Tl,
         mode => mode,
     }
 }

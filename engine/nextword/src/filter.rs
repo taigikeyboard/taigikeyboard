@@ -415,8 +415,8 @@ fn shape_prediction(
     config: &AppConfig,
     roman_twins: bool,
 ) -> Option<EnginePrediction> {
-    // The TPS layout renders predictions from TL, as it did while TPS arrived as `"tl"`.
-    let use_tl = config.input_mode == "tl" || config.is_tps_layout();
+    // Render predictions from TL unless POJ output is active (POJ mode or Sok-phah with prefer_poj_output).
+    let use_tl = !config.renders_poj();
     let mut roman = if use_tl {
         m.tl.clone()
     } else {
@@ -522,6 +522,7 @@ mod tests {
             han_lo_in_word_hyphen_enabled: false,
             nasal_marker_case_mode: 0,
             learning_paused: false,
+            prefer_poj_output: false,
         }
     }
 
@@ -550,6 +551,7 @@ mod tests {
             han_lo_in_word_hyphen_enabled: false,
             nasal_marker_case_mode: 0,
             learning_paused: false,
+            prefer_poj_output: false,
         }
     }
 

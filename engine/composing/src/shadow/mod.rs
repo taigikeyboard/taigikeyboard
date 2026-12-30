@@ -11,8 +11,9 @@ mod lattice;
 
 pub(crate) use keys::{
     abbrev_query, build_continuous_keys, build_partial_prefix_key, custom_toneless_key,
-    greedy_longest_syllabification, oov_reading_barriers, span_key, span_min_syllable_count,
-    tl_literal_toneless_key, whole_buffer_tone_pin, ContinuousKeys, SpanKey,
+    custom_toneless_keys, greedy_longest_syllabification, oov_reading_barriers, span_key,
+    span_min_syllable_count, tl_literal_toneless_key, whole_buffer_tone_pin, ContinuousKeys,
+    SpanKey,
 };
 pub(crate) use lattice::{build_shadow_lattice_with_barriers, ShadowLattice};
 
@@ -40,7 +41,9 @@ pub(crate) fn strip_tones_for_mode(s: &str, mode: InputMode) -> String {
             .chars()
             .filter(|c| !phonetics::is_tps_tone_mark(*c))
             .collect(),
-        InputMode::Tl | InputMode::Poj | InputMode::English => strip_ascii_tone_digits(s),
+        InputMode::Tl | InputMode::Poj | InputMode::Sh | InputMode::English => {
+            strip_ascii_tone_digits(s)
+        }
     }
 }
 
@@ -309,7 +312,7 @@ fn fused_shadow_with_barriers(raw: &str, mode: InputMode) -> FusedShadow {
             barriers.sort_unstable();
             (barriers, space_barriers, Vec::new())
         }
-        InputMode::Tl | InputMode::Poj | InputMode::English => {
+        InputMode::Tl | InputMode::Poj | InputMode::Sh | InputMode::English => {
             (layers.barriers, Vec::new(), layers.hyphen_runs)
         }
     };
@@ -482,10 +485,10 @@ pub(crate) fn canonicalize_poj_shadow(input: &str, mode: InputMode) -> (String, 
     // auto-corrected into a `tl:` family hit. English non-ASCII stays literal
     // (`hello` not reinterpreted as Taigi); TPS Bopomofo never matches these
     // Latin rules.
-    let rules = if matches!(mode, InputMode::Poj) {
-        phonetics::NORMALIZE_TO_POJ_GLYPH_RULES
-    } else {
-        phonetics::TL_ENCODING_RULES
+    let rules = match mode {
+        InputMode::Poj => phonetics::NORMALIZE_TO_POJ_GLYPH_RULES,
+        InputMode::Sh => &[],
+        _ => phonetics::TL_ENCODING_RULES,
     };
     apply_normalize_with_offsets(intermediate_lower, map, rules)
 }

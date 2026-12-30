@@ -55,14 +55,24 @@ pub(super) fn custom_reach(fused_key: &str, roman: &str) -> CustomReach {
         let reading = phonetics::api::custom_tps_reading(roman).to_lowercase();
         tps_matched_body(&reading, body)
             .and_then(|matched_body| {
-                reach.syllable_ends(&matched_body, &reading, SyllableSurface::derive)
+                reach.syllable_ends(
+                    &matched_body,
+                    &reading,
+                    SyllableSurface::derive,
+                    phonetics::sh_num_syllable_ends_variants_from_tl,
+                )
             })
             .or_else(|| {
                 let alt = phonetics::api::custom_tl_literal_tps_reading(roman)?.to_lowercase();
                 (alt != reading)
                     .then(|| {
                         tps_matched_body(&alt, body).and_then(|matched_body| {
-                            reach.syllable_ends(&matched_body, &alt, SyllableSurface::derive)
+                            reach.syllable_ends(
+                                &matched_body,
+                                &alt,
+                                SyllableSurface::derive,
+                                phonetics::sh_num_syllable_ends_variants_from_tl,
+                            )
                         })
                     })
                     .flatten()
@@ -70,14 +80,26 @@ pub(super) fn custom_reach(fused_key: &str, roman: &str) -> CustomReach {
     } else {
         let reading = phonetics::api::custom_search_reading(roman).to_lowercase();
         reach
-            .syllable_ends(body, &reading, SyllableSurface::derive)
+            .syllable_ends(
+                body,
+                &reading,
+                SyllableSurface::derive,
+                phonetics::sh_num_syllable_ends_variants_from_tl,
+            )
             .or_else(|| {
                 if reach.family != KeyFamily::Tl.prefix() {
                     return None;
                 }
                 let alt = phonetics::api::tl_literal_custom_reading(roman)?.to_lowercase();
                 (alt != reading)
-                    .then(|| reach.syllable_ends(body, &alt, SyllableSurface::derive))
+                    .then(|| {
+                        reach.syllable_ends(
+                            body,
+                            &alt,
+                            SyllableSurface::derive,
+                            phonetics::sh_num_syllable_ends_variants_from_tl,
+                        )
+                    })
                     .flatten()
             })
     };
@@ -190,9 +212,12 @@ impl<'a> SyllableReach<'a> {
         let Some(matched_body) = matched_key.strip_prefix(self.family) else {
             return true;
         };
-        let Some(ends) = self.syllable_ends(matched_body, record_tl, |surface, reading| {
-            faces.syllable_ends(surface, reading)
-        }) else {
+        let Some(ends) = self.syllable_ends(
+            matched_body,
+            record_tl,
+            |surface, reading| faces.syllable_ends(surface, reading),
+            |reading| faces.sh_num_syllable_ends_variants(reading),
+        ) else {
             return true;
         };
         self.reaches_final_syllable(&ends)
@@ -227,6 +252,7 @@ impl<'a> SyllableReach<'a> {
         matched_body: &str,
         record_tl: &str,
         derive: impl Fn(SyllableSurface, &str) -> (String, Vec<u32>),
+        sh_variants: impl Fn(&str) -> Option<Vec<(String, Vec<u32>)>>,
     ) -> Option<Vec<u32>> {
         match KeyFace::of(self.family, matched_body)? {
             face @ (KeyFace::TpsNum | KeyFace::TpsNotone) => {
@@ -253,6 +279,23 @@ impl<'a> SyllableReach<'a> {
             face @ (KeyFace::PojNum | KeyFace::PojNotone) => {
                 let num = derive(SyllableSurface::PojNum, record_tl);
                 Self::covering(matched_body, num, face == KeyFace::PojNotone)
+            }
+            face @ (KeyFace::ShNum | KeyFace::ShNotone) => {
+                let toneless = face == KeyFace::ShNotone;
+                let mut fallback = None;
+                for variant in sh_variants(record_tl)? {
+                    if let Some(ends) = Self::covering(matched_body, variant, toneless) {
+                        // Prefer an exact variant (`"hol"` on `"honnh"` has ends `[3]`,
+                        // whereas `"holh"` also prefix-matches with ends `[4]`).
+                        if ends.last().copied() == Some(matched_body.len() as u32) {
+                            return Some(ends);
+                        }
+                        if fallback.is_none() {
+                            fallback = Some(ends);
+                        }
+                    }
+                }
+                fallback
             }
         }
     }
@@ -303,5 +346,40 @@ mod tests {
         let fused = fused_custom_typed_key("tps:ㄉㄞˊㆣㄧˋ");
         assert_eq!(custom_reach(&fused, "Tâi-gí 2"), CustomReach::Exact);
         assert_eq!(custom_reach(&fused, "Tâi-gí"), CustomReach::Exact);
+    }
+
+    #[test]
+    fn custom_reach_and_admits_handle_sh_nnh_lh_and_l_variants() {
+        let faces = SyllableFaces::default();
+        for key in ["sh:hol", "sh:hol4", "sh:holh", "sh:holh4"] {
+            let fused = fused_custom_typed_key(key);
+            assert_eq!(custom_reach(&fused, "honnh"), CustomReach::Exact, "{key}");
+            let reach = SyllableReach::new(key).unwrap();
+            assert!(reach.admits(key, "honnh", &faces), "{key}");
+        }
+        assert_eq!(
+            custom_reach(&fused_custom_typed_key("sh:delyam"), "khennh-tham"),
+            CustomReach::Exact
+        );
+        assert_eq!(
+            custom_reach(&fused_custom_typed_key("sh:delhyam"), "khennh-tham"),
+            CustomReach::Exact
+        );
+        assert_eq!(
+            custom_reach(&fused_custom_typed_key("sh:hol"), "honnh-á"),
+            CustomReach::Unreached
+        );
+        for key in ["sh:tjwzn", "sh:tjwud", "sh:tj5wzn5", "sh:tj5wud5"] {
+            let fused = fused_custom_typed_key(key);
+            assert_eq!(custom_reach(&fused, "tâi-uân"), CustomReach::Exact, "{key}");
+            let reach = SyllableReach::new(key).unwrap();
+            assert!(reach.admits(key, "tâi-uân", &faces), "{key}");
+        }
+        for key in ["sh:tvx", "sh:tic", "sh:tvx7", "sh:tic7"] {
+            let fused = fused_custom_typed_key(key);
+            assert_eq!(custom_reach(&fused, "tiōng"), CustomReach::Exact, "{key}");
+            let reach = SyllableReach::new(key).unwrap();
+            assert!(reach.admits(key, "tiōng", &faces), "{key}");
+        }
     }
 }

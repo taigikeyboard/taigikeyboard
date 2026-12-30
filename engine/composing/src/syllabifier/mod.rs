@@ -61,7 +61,7 @@ pub(crate) fn valid_span_endings_lowered_with_barriers(
         InputMode::Tps => {
             tps::valid_span_endings_lowered(lowered, pos, inv, max_syllables, barriers)
         }
-        InputMode::Tl | InputMode::Poj | InputMode::English => {
+        InputMode::Tl | InputMode::Poj | InputMode::Sh | InputMode::English => {
             let barriers = if typed_hyphen_is_boundary(mode) {
                 barriers
             } else {
@@ -115,5 +115,5 @@ pub(crate) fn is_inside_any(segments: &[(usize, usize)], at: usize) -> bool {
 /// English never pins a boundary, so a one-layer split would surface
 /// nothing.
 pub(crate) fn typed_hyphen_is_boundary(mode: InputMode) -> bool {
-    matches!(mode, InputMode::Tl | InputMode::Poj)
+    matches!(mode, InputMode::Tl | InputMode::Poj | InputMode::Sh)
 }

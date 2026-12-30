@@ -128,54 +128,82 @@ pub fn typed_syllable_walk(
     let (face, ends) = match mode {
         InputMode::Poj => poj_num_syllable_ends_from_tl(reading),
         InputMode::Tl => tl_num_syllable_ends_from_tl(reading),
+        InputMode::Sh => crate::shorthand::sh_num_syllable_ends_from_tl(reading)?,
         InputMode::Tps | InputMode::English => return None,
     };
     let mut syllable_ends: Vec<usize> = Vec::with_capacity(ends.len());
-    let mut cursor = 0usize;
-    let mut start = 0usize;
-    for end in ends {
-        let end = end as usize;
-        let syllable = face.get(start..end)?;
-        start = end;
-        let letters = syllable.trim_end_matches(|c: char| c.is_ascii_digit());
-        if letters.is_empty() {
-            return None;
-        }
-        let face_tone = syllable[letters.len()..].chars().next();
-        let alias = nasal_oo_alias_spelling(letters);
-        let rest = &typed[cursor..];
-        let consumed = if starts_with_ignore_ascii_case(rest, letters) {
-            letters.len()
-        } else if let Some(alias) = alias
-            .as_deref()
-            .filter(|alias| starts_with_ignore_ascii_case(rest, alias))
-        {
-            alias.len()
-        } else if starts_with_ignore_ascii_case(letters, rest)
-            || alias.is_some_and(|alias| starts_with_ignore_ascii_case(&alias, rest))
-        {
-            // Typed text ends inside this syllable (its boundary, or
-            // mid-syllable on the partial-prefix path).
-            return Some(TypedSyllableWalk {
-                ends: syllable_ends,
-                typed_consumed: true,
-            });
-        } else {
-            return None;
-        };
-        cursor += consumed;
-        if let Some(typed_tone) = typed[cursor..].chars().next().filter(char::is_ascii_digit) {
-            if Some(typed_tone) != face_tone {
-                return None;
-            }
-            cursor += 1;
-        }
-        syllable_ends.push(cursor);
-    }
+    let typed_consumed = walk_typed_syllables(mode, typed, 0, &face, &ends, 0, &mut syllable_ends)?;
     Some(TypedSyllableWalk {
         ends: syllable_ends,
-        typed_consumed: cursor == typed.len(),
+        typed_consumed,
     })
+}
+
+fn walk_typed_syllables(
+    mode: InputMode,
+    typed: &str,
+    cursor: usize,
+    face: &str,
+    ends: &[u32],
+    face_start: usize,
+    out_ends: &mut Vec<usize>,
+) -> Option<bool> {
+    let Some((&end, rest_ends)) = ends.split_first() else {
+        return Some(cursor == typed.len());
+    };
+    let end = end as usize;
+    let syllable = face.get(face_start..end)?;
+    let letters = syllable.trim_end_matches(|c: char| c.is_ascii_digit());
+    if letters.is_empty() {
+        return None;
+    }
+    let face_tone = syllable[letters.len()..].chars().next();
+    // D6a: Sok-phah keeps `o`/`oo` strict (no `oonn` alias).
+    // D1 Option A / D2: Sok-phah accepts the shorter `l` alias for `-nnh` (`lh`)
+    // and medial+packed aliases (`id/is/ic/ud/us` for `qn/qx/vx/zn/zx`), backtracking
+    // so `delhi` matches `khennh-hi` (`del` + `hi`) cleanly.
+    let alias = if mode == InputMode::Sh {
+        crate::shorthand::sh_syllable_alias(letters)
+    } else {
+        nasal_oo_alias_spelling(letters)
+    };
+    let rest = &typed[cursor..];
+    let saved_len = out_ends.len();
+
+    for candidate in std::iter::once(letters).chain(alias.as_deref()) {
+        if !starts_with_ignore_ascii_case(rest, candidate) {
+            continue;
+        }
+        let mut next_cursor = cursor + candidate.len();
+        if let Some(typed_tone) = typed[next_cursor..]
+            .chars()
+            .next()
+            .filter(char::is_ascii_digit)
+        {
+            if Some(typed_tone) != face_tone {
+                continue;
+            }
+            next_cursor += 1;
+        }
+        out_ends.push(next_cursor);
+        if let Some(consumed) =
+            walk_typed_syllables(mode, typed, next_cursor, face, rest_ends, end, out_ends)
+        {
+            return Some(consumed);
+        }
+        out_ends.truncate(saved_len);
+    }
+
+    if starts_with_ignore_ascii_case(letters, rest)
+        || alias
+            .as_deref()
+            .is_some_and(|a| starts_with_ignore_ascii_case(a, rest))
+    {
+        // Typed text ends inside this syllable (its boundary, or
+        // mid-syllable on the partial-prefix path).
+        return Some(true);
+    }
+    None
 }
 
 fn starts_with_ignore_ascii_case(haystack: &str, prefix: &str) -> bool {
@@ -1028,5 +1056,65 @@ mod khinsiann_flag_tests {
         assert_eq!(tl_syllable_khinsiann_flags("--ah"), vec![true]);
         assert_eq!(tl_syllable_khinsiann_flags("khiah"), vec![false]);
         assert!(tl_syllable_khinsiann_flags("").is_empty());
+    }
+
+    #[test]
+    fn typed_syllable_walk_sh_accepts_nnh_short_alias_with_backtracking() {
+        use super::typed_syllable_walk;
+        use crate::InputMode;
+
+        assert_eq!(
+            typed_syllable_walk(InputMode::Sh, "hol", "honnh").map(|w| (w.ends, w.typed_consumed)),
+            Some((vec![3], true))
+        );
+        assert_eq!(
+            typed_syllable_walk(InputMode::Sh, "hol4", "honnh").map(|w| (w.ends, w.typed_consumed)),
+            Some((vec![4], true))
+        );
+        assert_eq!(typed_syllable_walk(InputMode::Sh, "hol5", "honnh"), None);
+        assert_eq!(
+            typed_syllable_walk(InputMode::Sh, "holh", "honnh").map(|w| (w.ends, w.typed_consumed)),
+            Some((vec![4], true))
+        );
+        assert_eq!(
+            typed_syllable_walk(InputMode::Sh, "holh4", "honnh")
+                .map(|w| (w.ends, w.typed_consumed)),
+            Some((vec![5], true))
+        );
+        assert_eq!(
+            typed_syllable_walk(InputMode::Sh, "ho", "honnh").map(|w| (w.ends, w.typed_consumed)),
+            Some((vec![], true))
+        );
+        assert_eq!(
+            typed_syllable_walk(InputMode::Sh, "hzlhi", "huann-hí")
+                .map(|w| (w.ends, w.typed_consumed)),
+            Some((vec![3, 5], true))
+        );
+        assert_eq!(
+            typed_syllable_walk(InputMode::Sh, "delhi", "khennh-hi")
+                .map(|w| (w.ends, w.typed_consumed)),
+            Some((vec![3, 5], true))
+        );
+        assert_eq!(
+            typed_syllable_walk(InputMode::Sh, "delhhi", "khennh-hi")
+                .map(|w| (w.ends, w.typed_consumed)),
+            Some((vec![4, 6], true))
+        );
+        // D2: accepts both primary diphthong+coda (`tjwzn`) and medial+packed alias (`tjwud`).
+        for (typed, expected) in [
+            ("tjwzn", Some((vec![2, 5], true))),
+            ("tj5wzn5", Some((vec![3, 7], true))),
+            ("tjwz", Some((vec![2], true))),
+            ("tjwud", Some((vec![2, 5], true))),
+            ("tj5wud5", Some((vec![3, 7], true))),
+            ("tjwu", Some((vec![2], true))),
+        ] {
+            assert_eq!(
+                typed_syllable_walk(InputMode::Sh, typed, "tâi-uân")
+                    .map(|w| (w.ends, w.typed_consumed)),
+                expected,
+                "typed={typed}"
+            );
+        }
     }
 }

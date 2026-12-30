@@ -4,10 +4,11 @@
 use lexicon::RawCandidate;
 
 /// Whether a word's Hanji shows its TL romanization runs in POJ
-/// (`phonetics::api::render_hanji_display`): in POJ mode, for a dictionary or
-/// learned word. A custom word's Hanji is shown as the user saved it.
-pub(crate) fn shows_poj_roman_in_hanji(mode: phonetics::InputMode, is_custom: bool) -> bool {
-    mode == phonetics::InputMode::Poj && !is_custom
+/// (`phonetics::api::render_hanji_display`): when rendering POJ (POJ mode, or
+/// Sok-phah with `prefer_poj_output`), for a dictionary or learned word. A
+/// custom word's Hanji is shown as the user saved it.
+pub(crate) fn shows_poj_roman_in_hanji(renders_poj: bool, is_custom: bool) -> bool {
+    renders_poj && !is_custom
 }
 
 /// v3.5.8 — derive the keyboard `LetterCase` intent from a user raw
@@ -41,6 +42,13 @@ fn raw_segment_letter_case(raw_seg: &str) -> phonetics::case_transform::LetterCa
 /// is a non-issue (Codex pre-impl 2026-05-18).
 pub(super) fn recase_roman(roman: &str, raw_seg: &str) -> String {
     phonetics::case_transform::raise_case(roman, raw_segment_letter_case(raw_seg))
+}
+
+/// D10 per-syllable recasing for Sok-phah (`InputMode::Sh`), falling back to
+/// [`recase_roman`] when the raw slice cannot align to a syllable boundary.
+pub(super) fn recase_sh_roman(roman: &str, canonical_tl: &str, raw_seg: &str) -> String {
+    phonetics::recase_sh_roman(roman, canonical_tl, raw_seg)
+        .unwrap_or_else(|| recase_roman(roman, raw_seg))
 }
 
 /// The Taigi romanized words of a dictionary or learned Han-Lo `hanji`

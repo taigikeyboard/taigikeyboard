@@ -63,14 +63,18 @@ pub fn derive_custom_search_keys(roman: &str) -> Vec<CustomSearchKey> {
     let mut keys = Vec::new();
     push_latin_family(&mut keys, KeyFamily::Tl, &tl);
     push_latin_family(&mut keys, KeyFamily::Poj, &poj);
-    push_tps_family(&mut keys, &without_number_tokens(&tl));
+    let no_numbers = without_number_tokens(&tl);
+    push_tps_family(&mut keys, &no_numbers);
+    push_sh_family(&mut keys, &no_numbers);
     // Ambiguous Latin spellings (no POJ-only markers) carrying TL `eng` [ɛŋ]
-    // also index their TL `eng` / TPS `ㄝㄥ` keys alongside the POJ `ing` /
-    // `ㄧㄥ` fold above.
+    // also index their TL `eng` / TPS `ㄝㄥ` / Sok-phah keys alongside the
+    // POJ `ing` / `ㄧㄥ` fold above.
     if let Some(tl_literal) = tl_literal_custom_reading(roman) {
         if tl_literal != tl {
+            let tl_literal_no_numbers = without_number_tokens(&tl_literal);
             push_latin_family(&mut keys, KeyFamily::Tl, &tl_literal);
-            push_tps_family(&mut keys, &without_number_tokens(&tl_literal));
+            push_tps_family(&mut keys, &tl_literal_no_numbers);
+            push_sh_family(&mut keys, &tl_literal_no_numbers);
         }
     }
     dedup_nonempty(keys)
@@ -214,9 +218,9 @@ pub fn custom_display_roman(roman: &str, mode: InputMode, or_maps_to_er: bool) -
     match mode {
         InputMode::English => roman.to_owned(),
         InputMode::Tps if is_bopomofo => roman.to_owned(),
-        InputMode::Tl if is_bopomofo => reading(),
+        InputMode::Tl | InputMode::Sh if is_bopomofo => reading(),
         InputMode::Poj if is_bopomofo => tl_display_to_poj_display(&reading()),
-        InputMode::Tl => with_saved_capitals(roman, &reading()),
+        InputMode::Tl | InputMode::Sh => with_saved_capitals(roman, &reading()),
         InputMode::Poj => with_saved_capitals(roman, &tl_display_to_poj_display(&reading())),
         InputMode::Tps => {
             if tl_syllable_tokens(roman).any(is_number_token) {
@@ -284,6 +288,7 @@ pub fn derive_custom_query_key(input: &str, input_mode: &str) -> Option<CustomSe
     } else {
         match parse_input_mode(input_mode) {
             InputMode::Poj => KeyFamily::Poj,
+            InputMode::Sh => KeyFamily::Sh,
             InputMode::Tl | InputMode::Tps | InputMode::English => KeyFamily::Tl,
         }
     };
@@ -295,6 +300,15 @@ pub fn derive_custom_query_key(input: &str, input_mode: &str) -> Option<CustomSe
         let tone_aware = input.chars().any(is_tps_tone_mark);
         let form = if tone_aware { FORM_NUM } else { FORM_NOTONE };
         (form, strip_tps_input(input, tone_aware))
+    } else if family == KeyFamily::Sh {
+        let tone_aware = input.chars().any(|c| c.is_ascii_digit());
+        let form = if tone_aware { FORM_NUM } else { FORM_NOTONE };
+        let key: String = input
+            .chars()
+            .filter(|c| *c != '-' && !c.is_whitespace())
+            .map(|c| c.to_ascii_lowercase())
+            .collect();
+        (form, key)
     } else {
         let tone_aware = input.chars().any(|c| c.is_ascii_digit());
         if tone_aware {
@@ -325,6 +339,13 @@ pub fn toneless_edge_key(body: &str, mode: InputMode) -> CustomSearchKey {
     let (family, key) = match mode {
         InputMode::Tps => (KeyFamily::Tps, body.to_owned()),
         InputMode::Poj => (KeyFamily::Poj, derive_notone(body)),
+        InputMode::Sh => (
+            KeyFamily::Sh,
+            body.chars()
+                .filter(|c| !c.is_ascii_digit())
+                .map(|c| c.to_ascii_lowercase())
+                .collect(),
+        ),
         InputMode::Tl | InputMode::English => (KeyFamily::Tl, derive_notone(body)),
     };
     CustomSearchKey {
@@ -369,6 +390,21 @@ fn push_tps_family(keys: &mut Vec<CustomSearchKey>, tl: &str) {
         FORM_ABBREV,
         tps_notone_or_variant(&abbrev),
     );
+}
+
+fn push_sh_family(keys: &mut Vec<CustomSearchKey>, tl: &str) {
+    // Sok-phah has no abbreviation keys (spec § Scope).
+    // D1 Option A: emit primary `lh` plus per-syllable short alias `l` for `-nnh`.
+    if let Some(variants) = crate::shorthand::sh_num_syllable_ends_variants_from_tl(tl) {
+        for (sh_num, _) in variants {
+            push_key(keys, KeyFamily::Sh, FORM_NUM, sh_num);
+        }
+    }
+    if let Some(variants) = crate::shorthand::sh_notone_variants_from_tl(tl) {
+        for sh_notone in variants {
+            push_key(keys, KeyFamily::Sh, FORM_NOTONE, sh_notone);
+        }
+    }
 }
 
 fn push_key(keys: &mut Vec<CustomSearchKey>, family: KeyFamily, form: &'static str, key: String) {
@@ -923,7 +959,6 @@ mod tests {
             "POJ query `chháiⁿ` must find TPS-stored `ㄘㆮˋ`"
         );
     }
-
     #[test]
     fn display_roman_converts_chhainn_across_poj_tl_and_tps() {
         for saved in ["chhái\u{207f}", "tsháinn", "ㄘㆮˋ"] {
@@ -956,5 +991,33 @@ mod tests {
             custom_display_roman("ba\u{30b}ng-sóo-khóo", InputMode::Poj, true),
             "băng-só\u{0358}-khó\u{0358}"
         );
+    }
+
+    #[test]
+    fn custom_search_keys_emit_sh_nnh_lh_and_l_variants() {
+        let keys = derive_custom_search_keys("honnh");
+        let sh_keys: Vec<(&str, &str)> = keys
+            .iter()
+            .filter(|k| k.family == "sh")
+            .map(|k| (k.form, k.key.as_str()))
+            .collect();
+        assert!(sh_keys.contains(&("num", "holh4")), "{sh_keys:?}");
+        assert!(sh_keys.contains(&("num", "hol4")), "{sh_keys:?}");
+        assert!(sh_keys.contains(&("notone", "holh")), "{sh_keys:?}");
+        assert!(sh_keys.contains(&("notone", "hol")), "{sh_keys:?}");
+    }
+
+    #[test]
+    fn custom_search_keys_emit_sh_medial_packed_aliases() {
+        let keys = derive_custom_search_keys("tâi-uân");
+        let sh_keys: Vec<(&str, &str)> = keys
+            .iter()
+            .filter(|k| k.family == "sh")
+            .map(|k| (k.form, k.key.as_str()))
+            .collect();
+        assert!(sh_keys.contains(&("num", "tj5wzn5")), "{sh_keys:?}");
+        assert!(sh_keys.contains(&("num", "tj5wud5")), "{sh_keys:?}");
+        assert!(sh_keys.contains(&("notone", "tjwzn")), "{sh_keys:?}");
+        assert!(sh_keys.contains(&("notone", "tjwud")), "{sh_keys:?}");
     }
 }

@@ -20,7 +20,30 @@ pub(crate) fn derived_display(raw: &str, config: &AppConfig) -> String {
     if phonetics::api::contains_tps(raw) {
         return strip_tps_separator_markers(raw);
     }
+    if config.is_sh_layout() {
+        return raw.to_string();
+    }
     phonetics::api::normalize_tone(raw, config)
+}
+
+/// The tail text written when committing a pending tail directly (Design X, D7b):
+/// Sok-phah decodes the raw shorthand buffer to TL or POJ; other modes match
+/// [`derived_display`].
+pub(crate) fn commit_tail_display(raw: &str, config: &AppConfig) -> String {
+    if raw.is_empty() {
+        return String::new();
+    }
+    if phonetics::api::contains_tps(raw) {
+        return strip_tps_separator_markers(raw);
+    }
+    if config.is_sh_layout() {
+        return phonetics::decode_sh_buffer(
+            raw,
+            config.renders_poj(),
+            phonetics::case_transform::nasal_marker_case_mode(config),
+        );
+    }
+    derived_display(raw, config)
 }
 
 /// The text a raw buffer is learned under — what [`derived_display`]
@@ -30,6 +53,9 @@ pub(crate) fn derived_display(raw: &str, config: &AppConfig) -> String {
 pub(crate) fn learning_text(raw: &str, config: &AppConfig) -> String {
     if phonetics::api::contains_tps(raw) {
         return strip_tps_separator_markers(raw);
+    }
+    if config.is_sh_layout() {
+        return phonetics::sh_canonical_tl_from_raw(raw);
     }
     phonetics::api::literal_learning_text(raw, config)
 }
@@ -121,7 +147,7 @@ pub(crate) fn display_caret_utf16(
         return display.encode_utf16().count();
     }
     let mut display_chars = display.chars().peekable();
-    let consumed_digits = if phonetics::api::contains_tps(raw) {
+    let consumed_digits = if phonetics::api::contains_tps(raw) || config.is_sh_layout() {
         Vec::new()
     } else {
         phonetics::api::consumed_tone_digit_offsets(raw, config)
@@ -228,6 +254,7 @@ mod tests {
             han_lo_in_word_hyphen_enabled: false,
             nasal_marker_case_mode: 0,
             learning_paused: false,
+            prefer_poj_output: false,
         }
     }
 

@@ -4,7 +4,7 @@ use super::edge::{
     custom_edge_keys, edge_key_map, edge_lookup, learned_edge_keys, rows_for_edge, EdgeLookup,
 };
 use super::recase::{
-    recase_hanji, recase_roman, recase_tl_as_poj_display, shows_poj_roman_in_hanji,
+    recase_hanji, recase_roman, recase_sh_roman, recase_tl_as_poj_display, shows_poj_roman_in_hanji,
 };
 
 use crate::shadow::{
@@ -466,7 +466,10 @@ pub(super) fn synth_cut(
         // which the §34 literal owns in TL/POJ (TPS has no literal).
         Some(segs)
             if segs.len() == 1
-                && matches!(mode, phonetics::InputMode::Tl | phonetics::InputMode::Poj) =>
+                && matches!(
+                    mode,
+                    phonetics::InputMode::Tl | phonetics::InputMode::Poj | phonetics::InputMode::Sh
+                ) =>
         {
             None
         }
@@ -494,6 +497,7 @@ pub(super) fn walker_slot0(
     continuous_keys: &crate::shadow::ContinuousKeys,
     ctx: &ContinuousFetchCtx<'_>,
     cut: &SynthCut,
+    renders_poj: bool,
     prev_in_neutral: bool,
     at_buffer_start: bool,
     han_lo_auto_space: bool,
@@ -524,7 +528,7 @@ pub(super) fn walker_slot0(
     // for; greedy-longest segments are independent of `path.edges`.
     let (parts, syllable_count) = match words {
         SynthWords::Edges => {
-            let parts = edge_romans(raw, shadow_to_raw_end, path);
+            let parts = edge_romans(raw, shadow_to_raw_end, path, mode);
             let s = path
                 .choices
                 .iter()
@@ -535,11 +539,22 @@ pub(super) fn walker_slot0(
         }
         SynthWords::Syllables(segs) => {
             // v3.5.9 D / C-3b — mode-aware tone strip. TPS no-dict
-            // synth strips Bopomofo tone marks per syllable; TL/POJ
+            // synth strips Bopomofo tone marks per syllable; Sok-phah
+            // decodes each shorthand syllable to canonical TL; TL/POJ
             // keep the byte-identical ASCII-digit drop.
             let parts = segs
                 .iter()
-                .map(|&(s, e)| strip_tones_for_mode(&shadow[s..e], mode))
+                .map(|&(s, e)| {
+                    if mode == phonetics::InputMode::Sh {
+                        phonetics::decode_sh_buffer(
+                            &shadow[s..e],
+                            false,
+                            phonetics::case_transform::NasalMarkerCaseMode::FollowPreviousLetter,
+                        )
+                    } else {
+                        strip_tones_for_mode(&shadow[s..e], mode)
+                    }
+                })
                 .collect::<Vec<_>>();
             let s = segs.len().min(u8::MAX as usize) as u8;
             (parts, s)
@@ -563,6 +578,7 @@ pub(super) fn walker_slot0(
         raw,
         continuous_keys,
         mode,
+        renders_poj,
         ctx.khinsiann_in_hanji,
         edges,
         prev_in_neutral,
@@ -610,7 +626,10 @@ pub(super) fn walker_slot0(
             .collect::<Vec<_>>()
             .join(" ")
     } else {
-        phonetics::api::canonical_tl_form(&space_joined, mode)
+        phonetics::api::canonical_tl_form(
+            &space_joined,
+            phonetics::api::stored_roman_mode(&space_joined, mode),
+        )
     };
     // The identity, joined from each edge's own (`EdgeChoice::display_text`):
     // the stored Hanji, the canonical TL of a romanization word — so a
@@ -623,7 +642,10 @@ pub(super) fn walker_slot0(
                 (_, false) => choice.display_text.clone(),
                 (Some(hanji), true) => hanji.clone(),
                 (None, true) if !choice.canonical_tl.is_empty() => choice.canonical_tl.clone(),
-                (None, true) => phonetics::api::canonical_tl_form(part, mode),
+                (None, true) => phonetics::api::canonical_tl_form(
+                    part,
+                    phonetics::api::stored_roman_mode(part, mode),
+                ),
             };
             push_sentence_piece(&mut out, &piece);
         }
@@ -675,6 +697,7 @@ pub(crate) fn edge_romans(
     raw: &str,
     shadow_to_raw_end: &[usize],
     path: &crate::lattice::BestPath,
+    mode: phonetics::InputMode,
 ) -> Vec<String> {
     path.edges
         .iter()
@@ -685,6 +708,17 @@ pub(crate) fn edge_romans(
                 .zip(shadow_to_raw_end.get(e))
                 .and_then(|(&start, &end)| raw.get(start..end))
             {
+                Some(seg) if mode == phonetics::InputMode::Sh => {
+                    if c.dict_hit {
+                        recase_sh_roman(&c.roman, &c.canonical_tl, seg)
+                    } else {
+                        phonetics::decode_sh_buffer(
+                            seg,
+                            false,
+                            phonetics::case_transform::NasalMarkerCaseMode::FollowPreviousLetter,
+                        )
+                    }
+                }
                 Some(seg) => recase_roman(&c.roman, seg),
                 None => c.roman.clone(),
             }
@@ -715,6 +749,7 @@ pub(crate) fn sentence_hanji(
     raw: &str,
     continuous_keys: &crate::shadow::ContinuousKeys,
     mode: phonetics::InputMode,
+    renders_poj: bool,
     khinsiann_in_hanji: bool,
     edges: bool,
     prev_in_neutral: bool,
@@ -738,7 +773,7 @@ pub(crate) fn sentence_hanji(
                     .get(shadow_to_raw_end[s]..shadow_to_raw_end[e])
                     .unwrap_or(part)
                     .to_owned(),
-                (None, phonetics::InputMode::Poj) => recase_tl_as_poj_display(part),
+                (None, _) if renders_poj => recase_tl_as_poj_display(part),
                 (None, _) => part.to_owned(),
             }
         };
@@ -767,7 +802,7 @@ pub(crate) fn sentence_hanji(
             };
             let options = phonetics::api::HanjiDisplayOptions {
                 khinsiann: khinsiann_in_hanji,
-                poj_roman: shows_poj_roman_in_hanji(mode, choice.is_custom),
+                poj_roman: shows_poj_roman_in_hanji(renders_poj, choice.is_custom),
                 han_lo_in_word_joiner,
             };
             let piece = match &choice.hanji {
@@ -894,13 +929,14 @@ pub(super) fn sentence_roman_with_khinsiann_spaces(
     raw: &str,
     continuous_keys: &crate::shadow::ContinuousKeys,
     cut: &SynthCut,
+    mode: phonetics::InputMode,
     prev_in_neutral: bool,
     at_buffer_start: bool,
 ) -> Option<String> {
     if !matches!(cut.words, SynthWords::Edges) {
         return None;
     }
-    let mut parts = edge_romans(raw, &continuous_keys.shadow_to_raw_end, &cut.path);
+    let mut parts = edge_romans(raw, &continuous_keys.shadow_to_raw_end, &cut.path, mode);
     let mut in_neutral = prev_in_neutral;
     let mut changed = false;
     for (edge_idx, ((&(start, _), choice), part)) in cut

@@ -23,13 +23,14 @@ use std::path::PathBuf;
 const TABLE_NAME: &str = "learned_phrases";
 const SEARCH_KEY_TABLE_NAME: &str = "learned_search_key";
 /// `user_version` — a key-derivation change bumps it and adds a backfill step.
+/// v5: search keys include Sok-phah (`sh`) readings — re-derived once on open.
+/// v4 (2026-12-23): re-derived again for TL `eng` (`ㄝㄥ`, was `ㄧㄥ` alone).
 /// v3 (2026-12-10): every phrase's search keys re-derived once
 /// ([`LearnedPhraseStore::rederive_search_keys_if_needed`]) — the abbreviation
 /// block reads the stored `abbrev` keys, and a row learned before the
 /// 2026-09-18 leading-unit face (§46), or by a platform's native store, holds
 /// the first-letter one.
-/// v4 (2026-12-23): re-derived again for TL `eng` (`ㄝㄥ`, was `ㄧㄥ` alone).
-const SCHEMA_VERSION: i64 = 4;
+const SCHEMA_VERSION: i64 = 5;
 /// v2: pure-Hanji neutral-tone keys normalized
 /// ([`migrate_khinsiann_hanji_if_needed`]).
 const KHINSIANN_HANJI_VERSION: i64 = 2;

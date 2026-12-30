@@ -52,6 +52,21 @@ impl engine::AppConfig {
         matches!(self.input_mode.as_str(), "tps" | "TPS")
     }
 
+    /// Whether the keyboard is on the Sok-phah shorthand layout (`"sh"`).
+    pub fn is_sh_layout(&self) -> bool {
+        matches!(
+            self.input_mode.as_str(),
+            "sh" | "SH" | "sokphah" | "sok-phah"
+        )
+    }
+
+    /// Whether romanization output renders in POJ: POJ input mode, or
+    /// Sok-phah shorthand when `prefer_poj_output` is set.
+    pub fn renders_poj(&self) -> bool {
+        matches!(self.input_mode.as_str(), "poj" | "POJ")
+            || (self.is_sh_layout() && self.prefer_poj_output)
+    }
+
     /// Whether candidate lists go out as §42 split cells
     /// ([`split_single_script_cells`]): Hanji with Romanization, off the TPS
     /// layout (TPS is Hanji-first by construction and ignores Candidate Display).

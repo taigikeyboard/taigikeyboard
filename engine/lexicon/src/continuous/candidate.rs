@@ -628,7 +628,7 @@ fn custom_candidate_roman(roman: &str, input_mode: phonetics::InputMode) -> Stri
             && !roman.bytes().any(|byte| byte.is_ascii_digit())
     };
     let converts = match input_mode {
-        InputMode::Tl => !is_tl_with_marks(),
+        InputMode::Tl | InputMode::Sh => !is_tl_with_marks(),
         InputMode::Poj => is_bopomofo,
         InputMode::Tps => !is_bopomofo && !is_tl_with_marks(),
         InputMode::English => false,
