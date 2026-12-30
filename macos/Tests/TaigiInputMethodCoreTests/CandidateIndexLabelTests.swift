@@ -399,4 +399,26 @@ final class CandidateIndexLabelTests: XCTestCase {
             "the ninth key falls off the page rather than reaching a tenth cell",
         )
     }
+
+    func testEveryLayout_drawsPassiveSokphahLabels_andSwitchesToDigitsInPlace() {
+        for panel in TestFixtures.candidatePanels() {
+            panel.slotKeySet = .sokphahPassive
+            _ = panel.updateCandidates(Self.cells)
+
+            let passive = numberedCells(in: panel)
+            XCTAssertEqual(
+                passive.map(\.digit),
+                [";", "'", "/"],
+                "\(type(of: panel)): passive Sok-phah labels slots 1–3 only",
+            )
+            XCTAssertEqual(passive.map(\.item.absoluteIndex), [1, 2, 3])
+
+            panel.slotKeySet = .digits
+            panel.refreshCellDecorations()
+            let focused = numberedCells(in: panel)
+            XCTAssertFalse(focused.isEmpty)
+            XCTAssertEqual(focused.first?.digit, "1")
+            assertDigitsMatchSlots(in: panel)
+        }
+    }
 }

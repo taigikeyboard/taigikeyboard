@@ -523,6 +523,7 @@ final class RecordingCandidatePresenter: CandidatePresenter {
     enum Call: Equatable {
         case show(CandidateWindowContent, caretRect: CGRect)
         case updateCells(CandidateWindowContent, isOwner: Bool)
+        case setSlotKeySet(CandidateSlotKeySet, isOwner: Bool)
         case navigate(CandidateNavigation)
         case hide(isOwner: Bool)
         case hideForHandover
@@ -593,6 +594,13 @@ final class RecordingCandidatePresenter: CandidatePresenter {
         leadCellIsUnkeyed = content.leadCellIsUnkeyed
         cells = content.cells
         selectedIndex = min(selectedIndex, cells.count - 1)
+    }
+
+    func setSlotKeySet(_ slotKeySet: CandidateSlotKeySet, ownedBy owner: ComposingSessionToken) {
+        let isOwner = self.owner == owner
+        calls.append(.setSlotKeySet(slotKeySet, isOwner: isOwner))
+        guard isOwner, !cells.isEmpty else { return }
+        self.slotKeySet = slotKeySet
     }
 
     func navigate(_ direction: CandidateNavigation, ownedBy owner: ComposingSessionToken) {

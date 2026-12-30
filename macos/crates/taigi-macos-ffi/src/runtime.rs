@@ -140,6 +140,9 @@ impl Shell {
             Request::TpsKeyboardPress(press) => session
                 .tps_keyboard_press(self.runtime()?, &press)
                 .map(Reply::Session),
+            Request::SokphahKeyboardPress(press) => session
+                .sokphah_keyboard_press(self.runtime()?, &press)
+                .map(Reply::Session),
             Request::TpsManualConvert(convert) => session
                 .tps_manual_convert(self.runtime()?, &convert)
                 .map(Reply::Session),
@@ -158,6 +161,7 @@ impl Shell {
             | Request::SymbolPickerKey(_)
             | Request::SwitchInputMode(_)
             | Request::TpsKeyboardRows(_)
+            | Request::SokphahKeyboardRows(_)
             | Request::PassThroughSwap(_)
             | Request::SymbolSwap(_)
             | Request::SymbolPickerSymbols(_)
@@ -209,7 +213,7 @@ impl Shell {
             system_locale: Box::new(move || system_locale.clone()),
             platform: DESKTOP_PLATFORM,
             clock: Arc::new(SystemClock),
-            sh_preedit_syllable_spaces: false,
+            sh_preedit_syllable_spaces: true,
         }
     }
 
@@ -252,6 +256,7 @@ mod tests {
         assert_eq!((parts.dictionaries)(), Some(PathBuf::from("/Resources")));
         assert_eq!((parts.system_locale)(), "zh-Hant-TW");
         assert!(parts.settings_store.is_none(), "nothing writes settings");
+        assert!(parts.sh_preedit_syllable_spaces);
 
         let parts = shell.runtime_parts(configure_request(None, None));
         assert_eq!(parts.data_directory, None);

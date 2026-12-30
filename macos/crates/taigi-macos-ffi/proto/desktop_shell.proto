@@ -51,6 +51,8 @@ message DesktopRequest {
     UserDataRulesRequest user_data_rules = 27;
     UserDataExportFileNameRequest user_data_export_file_name = 28;
     TpsManualConvertRequest tps_manual_convert = 29;
+    SokphahKeyboardRowsRequest sokphah_keyboard_rows = 30;
+    SokphahKeyboardPressRequest sokphah_keyboard_press = 31;
   }
 
   // The key-path settings as they stand for this request, applied before it
@@ -163,6 +165,7 @@ message DesktopResponse {
     UserDataReply user_data = 18;
     UserDataRulesReply user_data_rules = 19;
     UserDataExportFileNameReply user_data_export_file_name = 20;
+    SokphahKeyboardRowsReply sokphah_keyboard_rows = 21;
   }
 }
 
@@ -258,6 +261,16 @@ message TpsManualConvertRequest {
   PanelState panel = 2;
 }
 
+// A click on a cap of the Sok-phah mini keyboard: `key` typed directly
+// through `ComposingKeyIntent::sokphah_keyboard_press` (`Input(key)`),
+// even while the candidate list is focused. Refused with FAIL_INVARIANT
+// without a key or a panel.
+message SokphahKeyboardPressRequest {
+  uint64 token = 1;
+  string key = 2;
+  PanelState panel = 3;
+}
+
 // The list on screen again under the settings this request carries, after
 // a switch outside the key path changed them: fetched again (`refetch`) or
 // the same list presented again. The reply's effects say what became of
@@ -348,6 +361,7 @@ message Effect {
     CandidatesClosed candidates_closed = 7;
     Navigate navigate = 8;
     TpsKeyboardKeyTyped tps_keyboard_key_typed = 9;
+    SetCandidateFocus set_candidate_focus = 10;
   }
 }
 
@@ -388,6 +402,10 @@ message CandidatesChanged {
   // (`CandidateSource::cell_following`). Unset: the window keeps its
   // selection on its index, as for a list re-rendered in place.
   optional uint32 selected_index = 4;
+  // True while Sok-phah is active and the candidate list is unfocused (D11
+  // Option 1): slots 1–3 draw passive quick-pick labels `;`, `'`, `/`.
+  // False when focused (`1`–`9`) or outside Sok-phah.
+  bool is_passive_sokphah = 5;
 }
 
 message CandidateCell {
@@ -419,10 +437,18 @@ enum CandidateNavigation {
 
 // The engine took a key: the on-screen mini keyboard flashes the cap that
 // types it (desktop TPS roadmap D6). Both counted from 0, as
-// `TpsKeyboardRowsReply` lists the rows and their caps.
+// `TpsKeyboardRowsReply` lists the rows and their caps (or
+// `SokphahKeyboardRowsReply` under Sok-phah).
 message TpsKeyboardKeyTyped {
   uint32 row = 1;
   uint32 cap = 2;
+}
+
+// Transitions the Sok-phah candidate window between passive typing mode
+// (labels `;`, `'`, `/`) and focused selection mode (labels `1`–`9`) in
+// place without refetching candidates (roadmap D11 Option 1).
+message SetCandidateFocus {
+  bool is_focused = 1;
 }
 
 // ---- The key rules of the Shortcuts pane and the symbol picker (P14) ----
@@ -619,6 +645,27 @@ message TpsKeyCap {
   optional string shift_glyph = 3;
   // A click on the cap's top half asks for the Shift layer.
   bool is_top_half_shift = 4;
+}
+
+// The Sok-phah mini keyboard's four rows (36 caps, locked D5 table),
+// built in desktop-core (`keys::sokphah_keyboard_rows`). Pure, no snapshot.
+message SokphahKeyboardRowsRequest {}
+
+message SokphahKeyboardRowsReply {
+  repeated SokphahKeyboardRow rows = 1;
+}
+
+message SokphahKeyboardRow {
+  float indent = 1;
+  repeated SokphahKeyCap caps = 2;
+}
+
+message SokphahKeyCap {
+  string label = 1;
+  string key = 2;
+  optional string initial = 3;
+  optional string vowel = 4;
+  optional string coda = 5;
 }
 
 // One key while the symbol picker is up, read under the settings snapshot

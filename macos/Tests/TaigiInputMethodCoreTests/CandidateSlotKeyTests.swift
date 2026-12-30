@@ -54,6 +54,11 @@ final class CandidateSlotKeyTests: XCTestCase {
     /// is recorded.
     func testEverySlotKey_ofEverySet_isRefusedAsAChord() throws {
         for keySet in CandidateSlotKeySet.allCases {
+            // Passive Sok-phah uses `'` and `/` as bare typing-time quick-picks
+            // rather than reserved global/composing chord refusals.
+            if keySet == .sokphahPassive {
+                continue
+            }
             for slot in 0 ..< HorizontalPageLayout.pageSize {
                 let label = keySet.label(forSlot: slot)
                 // `bareKeysWithoutF` leaves its ninth slot unkeyed.
@@ -63,7 +68,7 @@ final class CandidateSlotKeyTests: XCTestCase {
                 let (key, modifiers): (String, NSEvent.ModifierFlags) = switch keySet {
                 case .tpsShiftedLetters:
                     (String(label.dropFirst()).lowercased(), .shift)
-                case .bareKeys, .bareKeysWithoutF, .digits, .tpsDigits:
+                case .bareKeys, .bareKeysWithoutF, .digits, .tpsDigits, .sokphahPassive:
                     (label, [])
                 }
                 XCTAssertEqual(
@@ -146,6 +151,11 @@ final class CandidateSlotKeyTests: XCTestCase {
             (0 ..< 9).map { CandidateSlotKeySet.digits.label(forSlot: $0) },
             ["1", "2", "3", "4", "5", "6", "7", "8", "9"],
         )
+        XCTAssertEqual(
+            (0 ..< 9).map { CandidateSlotKeySet.sokphahPassive.label(forSlot: $0) },
+            ["", ";", "'", "/", "", "", "", "", ""],
+        )
+        XCTAssertEqual(CandidateSlotKeySet.sokphahPassive.pageSize, 9)
     }
 
     /// The raw value `key` records as; nil when it records nothing.

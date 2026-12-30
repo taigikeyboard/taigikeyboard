@@ -1,7 +1,7 @@
 //! The composing session behind the seam
 //! (docs/architecture/macos-desktop-core-roadmap.md D3): `Activate` / `Key` /
 //! `CommitComposition` / `Cancel` / `CommitForSymbolPicker` /
-//! `InsertSymbol` / `TpsKeyboardPress` / `Represent` / `Release` on the process's one
+//! `InsertSymbol` / `TpsKeyboardPress` / `SokphahKeyboardPress` / `Represent` / `Release` on the process's one
 //! coordinator, answered as the effects Swift replays after the call
 //! returns: desktop-core's classifier (`ComposingKeyIntent`) and executor
 //! (`perform_intent`), hosted for the macOS controller. The per-key
@@ -34,7 +34,7 @@ use crate::proto::{
     self, effect, ActivateRequest, CancelRequest, CandidateCell, CandidatesChanged,
     CommitCompositionRequest, CommitForSymbolPickerRequest, Effect, InsertSymbolRequest,
     KeyRequest, PanelState, ReleaseRequest, RepresentRequest, SessionReply,
-    TpsKeyboardPressRequest, TpsManualConvertRequest,
+    SokphahKeyboardPressRequest, TpsKeyboardPressRequest, TpsManualConvertRequest,
 };
 use crate::runtime::{Refusal, DESKTOP_PLATFORM};
 
@@ -53,6 +53,7 @@ use crate::runtime::{Refusal, DESKTOP_PLATFORM};
 #[derive(Default)]
 pub(crate) struct Session {
     candidates: CandidateSource,
+    is_candidate_list_focused: bool,
 }
 
 impl Session {
@@ -72,6 +73,7 @@ impl Session {
             manager.disarm_auto_space();
         }
         self.candidates.clear();
+        self.is_candidate_list_focused = false;
         Ok(owner_reply(false, Vec::new(), manager))
     }
 
@@ -104,12 +106,14 @@ impl Session {
                     candidates.clear();
                     surface.list_closed();
                 }
-                // A composition a switch across TPS left behind — from a
-                // chord, the input-method menu or the settings window — is
-                // committed as shown before this key is read, which is then
-                // the new mode's first (`commit_composition_left_by_mode_change`,
-                // which `perform_intent` runs first: the `Commit` itself then
-                // finds nothing left). Keyless, as on Windows and Linux.
+                // A composition left behind by a cross-family mode switch
+                // (full romanization, Sok-phah, or TPS) — from a chord, the
+                // input-method menu or the settings window — is committed
+                // under the settings that drew it before this key is read,
+                // which is then the new mode's first
+                // (`commit_composition_left_by_mode_change`, which
+                // `perform_intent` runs first: the `Commit` itself then finds
+                // nothing left). Keyless, as on Windows and Linux.
                 if manager.is_left_by_mode_change(&settings) {
                     let no_key = KeyEventSnapshot::default();
                     perform_intent(
@@ -138,10 +142,11 @@ impl Session {
                 } else {
                     snapshot
                 };
-                let intent = ComposingKeyIntent::intent(
+                let intent = ComposingKeyIntent::intent_with_focus(
                     &key,
                     manager.composing_state(),
                     !candidates.is_empty(),
+                    surface.is_candidate_list_focused(),
                     &bindings,
                     DESKTOP_PLATFORM,
                 );
@@ -277,6 +282,37 @@ impl Session {
         )
     }
 
+    /// A click on a cap of the Sok-phah mini keyboard: `key` typed directly
+    /// through `Input(key)`, even while the candidate list is focused.
+    /// Answered `handled` false outside Sok-phah or for a key off the 36-cap
+    /// panel.
+    pub(crate) fn sokphah_keyboard_press(
+        &mut self,
+        runtime: &DesktopRuntime,
+        request: &SokphahKeyboardPressRequest,
+    ) -> Result<SessionReply, Refusal> {
+        if request.key.is_empty() {
+            return Err(Refusal::Missing("sokphah_keyboard_press.key"));
+        }
+        let panel = required(&request.panel, "sokphah_keyboard_press.panel")?;
+        self.run_owned(
+            runtime,
+            request.token,
+            panel,
+            |manager, candidates, surface| {
+                let settings = runtime.settings.current();
+                let Some(intent) = ComposingKeyIntent::sokphah_keyboard_press(
+                    &request.key,
+                    settings.is_typing_sokphah(),
+                ) else {
+                    return false;
+                };
+                let no_key = KeyEventSnapshot::default();
+                perform_intent(&intent, &no_key, &settings, manager, candidates, surface)
+            },
+        )
+    }
+
     /// A Shift tap while composing TPS: converts the phonetic symbol
     /// immediately before the caret according to the manual conversion table
     /// (`ComposingKeyIntent::TpsManualConvert`). Answered `handled` false,
@@ -398,8 +434,14 @@ impl Session {
         };
         if !panel.is_list_on_screen {
             self.candidates.clear();
+            self.is_candidate_list_focused = false;
         }
-        let mut surface = RecordingSurface::new(panel);
+        let is_typing_sokphah = runtime.settings.current().is_typing_sokphah();
+        let mut surface = RecordingSurface::new(
+            panel,
+            &mut self.is_candidate_list_focused,
+            is_typing_sokphah,
+        );
         let handled = work(manager, &mut self.candidates, &mut surface);
         let effects = surface.finish(manager);
         Ok(owner_reply(handled, effects, manager))
@@ -445,15 +487,27 @@ fn owner_reply(handled: bool, effects: Vec<Effect>, manager: &ComposingManager) 
 /// order and answers the window's questions from the panel state Swift sent.
 pub(crate) struct RecordingSurface<'a> {
     panel: &'a PanelState,
+    is_candidate_list_focused: &'a mut bool,
+    is_typing_sokphah: bool,
     effects: Vec<Effect>,
 }
 
 impl<'a> RecordingSurface<'a> {
-    pub(crate) fn new(panel: &'a PanelState) -> Self {
+    pub(crate) fn new(
+        panel: &'a PanelState,
+        is_candidate_list_focused: &'a mut bool,
+        is_typing_sokphah: bool,
+    ) -> Self {
         Self {
             panel,
+            is_candidate_list_focused,
+            is_typing_sokphah,
             effects: Vec::new(),
         }
+    }
+
+    fn is_candidate_list_focused(&self) -> bool {
+        *self.is_candidate_list_focused
     }
 
     fn record(&mut self, effect: effect::Effect) {
@@ -618,10 +672,12 @@ impl IntentSurface for RecordingSurface<'_> {
             anchor_end_utf16: 0,
             // A refetched represent's only (`select_changed_list`).
             selected_index: None,
+            is_passive_sokphah: self.is_typing_sokphah && !*self.is_candidate_list_focused,
         }));
     }
 
     fn list_closed(&mut self) {
+        *self.is_candidate_list_focused = false;
         self.record(effect::Effect::CandidatesClosed(proto::CandidatesClosed {}));
     }
 
@@ -646,6 +702,36 @@ impl IntentSurface for RecordingSurface<'_> {
 
     /// Swift's key panel flashes the cap.
     fn tps_keyboard_cap_typed(&mut self, cap: TpsKeyCapIndex) {
+        self.record(effect::Effect::TpsKeyboardKeyTyped(
+            proto::TpsKeyboardKeyTyped {
+                row: cap.row as u32,
+                cap: cap.cap as u32,
+            },
+        ));
+    }
+
+    fn focus_candidates(&mut self, direction: Option<CandidateNavigation>) {
+        if !*self.is_candidate_list_focused {
+            *self.is_candidate_list_focused = true;
+            self.record(effect::Effect::SetCandidateFocus(
+                proto::SetCandidateFocus { is_focused: true },
+            ));
+        }
+        if let Some(dir) = direction {
+            self.navigate(dir);
+        }
+    }
+
+    fn unfocus_candidates(&mut self) {
+        if *self.is_candidate_list_focused {
+            *self.is_candidate_list_focused = false;
+            self.record(effect::Effect::SetCandidateFocus(
+                proto::SetCandidateFocus { is_focused: false },
+            ));
+        }
+    }
+
+    fn sokphah_keyboard_cap_typed(&mut self, cap: TpsKeyCapIndex) {
         self.record(effect::Effect::TpsKeyboardKeyTyped(
             proto::TpsKeyboardKeyTyped {
                 row: cap.row as u32,
@@ -883,6 +969,14 @@ mod tests {
             }))
         }
 
+        fn sokphah_keyboard_press(&self, key: &str, panel: PanelState) -> SessionReply {
+            self.serve(Request::SokphahKeyboardPress(SokphahKeyboardPressRequest {
+                token: self.token,
+                key: key.to_owned(),
+                panel: Some(panel),
+            }))
+        }
+
         fn represent(&self, refetch: bool, panel: PanelState) -> SessionReply {
             self.serve(Request::Represent(RepresentRequest {
                 token: self.token,
@@ -911,7 +1005,8 @@ mod tests {
         panel: &PanelState,
         run: impl FnOnce(&mut RecordingSurface),
     ) -> Vec<effect::Effect> {
-        let mut surface = RecordingSurface::new(panel);
+        let mut focused = false;
+        let mut surface = RecordingSurface::new(panel, &mut focused, false);
         run(&mut surface);
         unwrapped(surface.effects)
     }
@@ -1015,12 +1110,16 @@ mod tests {
             slot_indices: HashMap::from([(0, 9), (2, 11)]),
             host_cursor: None,
         };
-        let surface = RecordingSurface::new(&panel);
+        let mut focused = false;
+        let surface = RecordingSurface::new(&panel, &mut focused, false);
         assert_eq!(surface.selected_index(), Some(4));
         assert_eq!(surface.index_for_key_slot(0), Some(9));
         assert_eq!(surface.index_for_key_slot(1), None);
         assert_eq!(surface.index_for_key_slot(2), Some(11));
-        assert_eq!(RecordingSurface::new(&no_list()).selected_index(), None);
+        assert_eq!(
+            RecordingSurface::new(&no_list(), &mut focused, false).selected_index(),
+            None
+        );
     }
 
     // ---- Key: golden replies for the executor's arms ----
@@ -2148,6 +2247,8 @@ mod tests {
         owner_list_is_intact();
         assert!(other.tps_keyboard_press("ㄅ", list(Some(0))).ignored);
         owner_list_is_intact();
+        assert!(other.sokphah_keyboard_press("c", list(Some(0))).ignored);
+        owner_list_is_intact();
         for request in [
             Request::CommitForSymbolPicker(CommitForSymbolPickerRequest {
                 token: owner.token,
@@ -2157,6 +2258,16 @@ mod tests {
                 token: owner.token,
                 symbol: String::new(),
                 panel: Some(no_list()),
+            }),
+            Request::SokphahKeyboardPress(SokphahKeyboardPressRequest {
+                token: owner.token,
+                key: String::new(),
+                panel: Some(no_list()),
+            }),
+            Request::SokphahKeyboardPress(SokphahKeyboardPressRequest {
+                token: owner.token,
+                key: "c".to_owned(),
+                panel: None,
             }),
             Request::Represent(RepresentRequest {
                 token: owner.token,
@@ -2663,5 +2774,156 @@ mod tests {
         let reply = typist_ctrl.key(ctrl_comma, no_list());
         assert!(reply.handled);
         assert_eq!(effects(&reply), vec![insert("ㄅ"), closed()]);
+    }
+
+    #[test]
+    fn sokphah_spaced_preedit_caret_stepping_d11_focus_and_space_free_commits() {
+        const DOWN_ARROW: u32 = 0xF701;
+        let (_engine, shell) = engine_shell();
+        let typist = Typist::activated(
+            shell,
+            vec![
+                boolean("sokphahEnabled", true),
+                boolean("tpsKeyboardShown", true),
+            ],
+        );
+        let mut last_reply = None;
+        for (idx, ch) in ["t", "j", "5", "g", "i", "2"].into_iter().enumerate() {
+            let reply = typist.key(typed(ch), if idx == 0 { no_list() } else { list(Some(0)) });
+            assert!(reply.handled);
+            // Single 36-cap flash per key even with tpsKeyboardShown=true.
+            let flashes: Vec<_> = effects(&reply)
+                .into_iter()
+                .filter(|e| matches!(e, effect::Effect::TpsKeyboardKeyTyped(_)))
+                .collect();
+            assert_eq!(flashes.len(), 1, "expected exactly 1 cap flash for {ch}");
+            last_reply = Some(reply);
+        }
+        let last = last_reply.unwrap();
+        assert!(
+            effects(&last).contains(&marked("tj5 gi2", 7)),
+            "expected spaced marked text tj5 gi2 at caret 7; got {:?}",
+            effects(&last)
+        );
+        let shown = shown_list(&last);
+        assert!(shown.is_passive_sokphah);
+
+        // Passive digit appends tone digit rather than picking a candidate.
+        let digit_passive = typist.key(typed("3"), list(Some(0)));
+        assert!(digit_passive.handled);
+        assert!(
+            effects(&digit_passive).contains(&marked("tj5 gi2 3", 9)),
+            "got {:?}",
+            effects(&digit_passive)
+        );
+        assert!(typist.key(typed("\u{8}"), list(Some(0))).handled);
+
+        // Option+Left steps cleanly over the virtual space (7 -> 6 -> 5 -> 3 -> 2 -> 1 -> 0).
+        let mut carets = vec![7u32];
+        for _ in 0..6 {
+            let moved = typist.key(chord("\u{F702}", OPTION, Some(LEFT_ARROW)), list(Some(0)));
+            let c = effects(&moved)
+                .into_iter()
+                .find_map(|e| match e {
+                    effect::Effect::SetMarkedText(m) => Some(m.caret_utf16),
+                    _ => None,
+                })
+                .expect("SetMarkedText on MoveCaret");
+            carets.push(c);
+        }
+        assert_eq!(carets, vec![7, 6, 5, 3, 2, 1, 0]);
+
+        // Down arrow focuses the list (SetCandidateFocus(true) + Navigate(Down)).
+        let focused = typist.key(chord("\u{F701}", 0, Some(DOWN_ARROW)), list(Some(0)));
+        assert!(focused.handled);
+        let focus_effects = effects(&focused);
+        assert_eq!(
+            focus_effects,
+            vec![
+                effect::Effect::SetCandidateFocus(proto::SetCandidateFocus { is_focused: true }),
+                effect::Effect::Navigate(proto::Navigate {
+                    direction: proto::CandidateNavigation::Down as i32,
+                }),
+            ]
+        );
+
+        // Represent preserves focused state.
+        let rep_focused = typist.serve(Request::Represent(RepresentRequest {
+            token: typist.token,
+            refetch: true,
+            panel: Some(list(Some(0))),
+        }));
+        assert!(!shown_list(&rep_focused).is_passive_sokphah);
+
+        // First Escape while focused only unfocuses; re-focus then test SokphahKeyboardPress.
+        let esc1 = typist.key(typed("\u{1B}"), list(Some(0)));
+        assert_eq!(
+            effects(&esc1),
+            vec![effect::Effect::SetCandidateFocus(
+                proto::SetCandidateFocus { is_focused: false }
+            )]
+        );
+        let refocused = typist.key(chord("\u{F701}", 0, Some(DOWN_ARROW)), list(Some(0)));
+        assert!(
+            effects(&refocused).contains(&effect::Effect::SetCandidateFocus(
+                proto::SetCandidateFocus { is_focused: true }
+            ))
+        );
+
+        // SokphahKeyboardPress("2") while focused still appends '2' at caret (0) and unfocuses.
+        let press = typist.serve(Request::SokphahKeyboardPress(SokphahKeyboardPressRequest {
+            token: typist.token,
+            key: "2".to_owned(),
+            panel: Some(list(Some(0))),
+        }));
+        assert!(press.handled);
+        let press_effects = effects(&press);
+        assert!(press_effects.contains(&effect::Effect::SetCandidateFocus(
+            proto::SetCandidateFocus { is_focused: false }
+        )));
+        assert!(
+            press_effects.contains(&marked("2 tj5 gi2", 1)),
+            "got {press_effects:?}"
+        );
+
+        // Escape while unfocused cancels the composition immediately.
+        let esc2 = typist.key(typed("\u{1B}"), list(Some(0)));
+        assert_eq!(effects(&esc2), vec![cleared(), closed()]);
+
+        // Design X CommitRaw and lifecycle CommitComposition stay space-free.
+        for ch in ["f", "i", "k", "5"] {
+            typist.key(typed(ch), if ch == "f" { no_list() } else { list(Some(0)) });
+        }
+        let commit_raw = typist.key(chord("\r", SHIFT, Some(CARRIAGE_RETURN)), list(Some(0)));
+        assert!(effects(&commit_raw).contains(&insert("phîk")));
+
+        for ch in ["t", "j", "5", "g", "i", "2"] {
+            typist.key(typed(ch), if ch == "t" { no_list() } else { list(Some(0)) });
+        }
+        let lifecycle = typist.commit_composition();
+        assert!(effects(&lifecycle).contains(&insert("tâigí")));
+
+        // SokphahKeyboardPress outside Sok-phah or under TPS is unhandled.
+        let plain = Typist::activated(shell, vec![]);
+        let ignored_plain =
+            plain.serve(Request::SokphahKeyboardPress(SokphahKeyboardPressRequest {
+                token: plain.token,
+                key: "a".to_owned(),
+                panel: Some(no_list()),
+            }));
+        assert!(!ignored_plain.handled);
+        assert!(effects(&ignored_plain).is_empty());
+
+        let tps = Typist::activated(
+            shell,
+            vec![text("inputMode", "tps"), boolean("sokphahEnabled", true)],
+        );
+        let ignored_tps = tps.serve(Request::SokphahKeyboardPress(SokphahKeyboardPressRequest {
+            token: tps.token,
+            key: "a".to_owned(),
+            panel: Some(no_list()),
+        }));
+        assert!(!ignored_tps.handled);
+        assert!(effects(&ignored_tps).is_empty());
     }
 }

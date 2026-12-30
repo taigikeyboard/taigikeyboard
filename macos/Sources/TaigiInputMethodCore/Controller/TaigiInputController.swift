@@ -826,11 +826,12 @@ public final class TaigiInputController: IMKInputController {
         CandidateWindowContent(
             cells: list.cells,
             selectedIndex: list.selectedIndex,
-            // The set the user chose — the only keys that pick. A rebind
-            // cannot strand a stale hint: reaching the shortcut pane moves
-            // focus off the client, and `finishComposition` takes the bar
-            // down with the session.
-            slotKeySet: settings.candidateSlotKeySet,
+            // The set the user chose — the only keys that pick, except under
+            // passive Sok-phah where slots 1–3 show `;`, `'`, `/` until focused
+            // (D11 Option 1). A rebind cannot strand a stale hint: reaching the
+            // shortcut pane moves focus off the client, and `finishComposition`
+            // takes the bar down with the session.
+            slotKeySet: list.isPassiveSokphah ? .sokphahPassive : settings.candidateSlotKeySet,
             // The §34 literal is what the user is already typing, not an offer
             // to pick, so it takes no key and the keys start on the cell after
             // it (USER 2026-09-09).
@@ -1281,6 +1282,11 @@ public final class TaigiInputController: IMKInputController {
                 candidatePresenter.navigate(direction, ownedBy: sessionToken)
             case let .tpsKeyboardKeyTyped(row, cap):
                 TpsKeyboardPanel.shared.flash(row: row, cap: cap, ownedBy: sessionToken)
+            case let .setCandidateFocus(isFocused):
+                candidatePresenter.setSlotKeySet(
+                    isFocused ? settings.candidateSlotKeySet : .sokphahPassive,
+                    ownedBy: sessionToken,
+                )
             }
         }
         if wroteText {

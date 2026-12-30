@@ -70,6 +70,10 @@ enum CandidateSlotKeySet: CaseIterable, Sendable {
     /// TPS direct candidate window mode. Drawn as the shifted letters only,
     /// matching desktop-core `CandidateSlotKeySet::TpsShiftedLetters`.
     case tpsShiftedLetters
+    /// Passive Sok-phah (D11 Option 1) 1-key quick-pick labels on slots 1–3:
+    /// `;`, `'`, `/`, leaving every other slot blank until `↓` / `Tab` focuses
+    /// the list and switches labels to `.digits`.
+    case sokphahPassive
 
     /// The keys `bareKeys` puts on slots 0…8, in slot order. Lowercase, as a
     /// bare key types its lowercase form.
@@ -105,6 +109,13 @@ enum CandidateSlotKeySet: CaseIterable, Sendable {
         case .bareKeysWithoutF: slot < Self.bareKeyRowWithoutF.count ? Self.bareKeyRowWithoutF[slot] : ""
         case .digits, .tpsDigits: String(slot + 1)
         case .tpsShiftedLetters: Self.tpsShiftedLetterRow[slot]
+        case .sokphahPassive:
+            switch slot {
+            case 1: ";"
+            case 2: "'"
+            case 3: "/"
+            default: ""
+            }
         }
     }
 }
