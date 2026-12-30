@@ -22,9 +22,6 @@ struct ExpandedCandidateOverlay: View {
     // on read). Injected by TaigiKeyboardView via .environment(displayLanguageStore).
     @Environment(DisplayLanguageStore.self) private var lang
     @State private var currentPage: Int = 0
-    @State private var isUpButtonPressed: Bool = false
-    @State private var isDownButtonPressed: Bool = false
-    @State private var isTranslateButtonPressed: Bool = false
 
     var body: some View {
         GeometryReader { geometry in
@@ -165,22 +162,19 @@ struct ExpandedCandidateOverlay: View {
 
     private func controlButtonPanel(proxy: ScrollViewProxy) -> some View {
         VStack(spacing: 0) {
-            Button(action: { onCollapse() }) {
+            BarButton(action: { onCollapse() }) { isPressed in
                 Image(latinSystemName: "chevron.up")
                     .font(KeyboardFonts.globalFont(size: 20))
                     .foregroundColor(theme.primaryTextColor)
+                    .opacity(isPressed ? 0.5 : 1.0)
                     .frame(width: 60, height: 56, alignment: .center)
-                    .background(Color.clear)
-                    .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
             .accessibilityLabel(lang.string(.keyboardExpandCandidates))
 
             VStack(spacing: 3) {
                 ExpandedCandidateControlButton(
                     iconName: "arrowtriangle.up.fill",
                     yOffset: 2,
-                    isPressed: $isUpButtonPressed,
                     accessibilityLabel: lang.string(.commonPagePrevious),
                     action: {
                         scrollToPreviousPage { id in proxy.scrollTo(id, anchor: .top) }
@@ -190,7 +184,6 @@ struct ExpandedCandidateOverlay: View {
                 ExpandedCandidateControlButton(
                     iconName: "arrowtriangle.down.fill",
                     yOffset: 16,
-                    isPressed: $isDownButtonPressed,
                     accessibilityLabel: lang.string(.commonPageNext),
                     action: {
                         scrollToNextPage { id in proxy.scrollTo(id, anchor: .top) }
@@ -203,7 +196,6 @@ struct ExpandedCandidateOverlay: View {
                     ExpandedCandidateControlButton(
                         iconName: "translate",
                         yOffset: 25,
-                        isPressed: $isTranslateButtonPressed,
                         accessibilityLabel: lang.string(.commonToggleTranslateSwapped),
                         action: { onTranslateToggle() },
                     )

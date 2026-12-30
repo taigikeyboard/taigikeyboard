@@ -143,15 +143,14 @@ struct CandidateSuggestionsRow: View {
     }
 
     private var expandChevronButton: some View {
-        Button(action: { expandState.toggle() }) {
+        BarButton(action: { expandState.toggle() }) { isPressed in
             Image(latinSystemName: expandState.isExpanded ? "chevron.up" : "chevron.down")
                 .font(KeyboardFonts.globalFont(size: 18))
                 .foregroundColor(theme.primaryTextColor)
                 .scaleEffect(1.2)
+                .opacity(isPressed ? 0.5 : 1.0)
                 .frame(width: Self.expandSlotWidth, height: theme.rowHeight)
-                .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
         .accessibilityLabel(lang.string(.keyboardExpandCandidates))
     }
 }

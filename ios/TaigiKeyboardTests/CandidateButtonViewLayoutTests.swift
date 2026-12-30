@@ -39,7 +39,7 @@ final class CandidateButtonViewLayoutTests: XCTestCase {
         .background(Color.white)
         .candidateTheme(theme)
 
-        let pixels = try RenderedPixels(bar, scale: 1)
+        let pixels = try RenderedPixels(hosting: bar, size: CGSize(width: 160, height: theme.rowHeight.rounded()))
         let rows = (0 ..< pixels.height).filter { y in
             (0 ..< pixels.width).contains { x in
                 let (red, green, blue) = pixels.rgb(x: x, y: y)
