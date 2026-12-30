@@ -20,7 +20,6 @@ struct ToolShortcutsToolbar: View {
     // Resolves smartbar a11y labels under the picker's display language (mirrors Android
     // InputView.applyAccessibilityStrings). Reading lang.string(_:) in body registers the live-switch.
     @Environment(DisplayLanguageStore.self) private var lang
-    @State private var isKeyboardButtonPressed = false
 
     var body: some View {
         HStack(spacing: 0) {
@@ -42,21 +41,20 @@ struct ToolShortcutsToolbar: View {
 
     /// `+` expand/collapse button; rotates 45° into a `×` when expanded.
     private var toggleButton: some View {
-        Button(action: {
+        BarButton(action: {
             withAnimation(.easeInOut(duration: 0.2)) {
                 isExpanded.toggle()
             }
-        }) {
+        }) { isPressed in
             Image(latinSystemName: "plus")
                 .font(KeyboardFonts.globalFont(size: 16))
                 .fontWeight(.light)
                 .foregroundColor(theme.primaryTextColor)
                 .rotationEffect(.degrees(isExpanded ? 45 : 0))
                 .animation(.easeInOut(duration: 0.2), value: isExpanded)
+                .opacity(isPressed ? 0.5 : 1.0)
                 .frame(width: ToolShortcutsMetrics.toggleWidth, height: theme.rowHeight)
-                .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
         .accessibilityLabel(lang.string(.keyboardToggleToolbar))
     }
 
@@ -95,7 +93,7 @@ struct ToolShortcutsToolbar: View {
 
     private func inputModeButton(mode: InputMode, label: String, metrics: ToolShortcutsMetrics) -> some View {
         let isSelected = currentInputMode == mode
-        return Button(action: { onInputModeChange(mode) }) {
+        return BarButton(action: { onInputModeChange(mode) }) { isPressed in
             Text(verbatim: label)
                 .font(KeyboardFonts.globalFont(size: 16))
                 .fontWeight(isSelected ? .semibold : .regular)
@@ -109,9 +107,10 @@ struct ToolShortcutsToolbar: View {
                         .fill(isSelected ? Color.accentColor : Color.clear),
                 )
                 .animation(nil, value: isSelected)
+                .opacity(isPressed ? 0.5 : 1.0)
+                .frame(maxWidth: .infinity)
+                .frame(height: theme.rowHeight)
         }
-        .buttonStyle(.plain)
-        .frame(maxWidth: .infinity)
         // VoiceOver reads the full mode name (Tâi-lô/Pe̍h-ōe-jī/…) via the existing InputMode.displayNameKey
         // while the visible chip stays the short code (TL/POJ/…). Selected state is conveyed by the
         // .isSelected trait, not baked into the label, so VoiceOver announces "selected" itself.
@@ -130,22 +129,15 @@ struct ToolShortcutsToolbar: View {
     }
 
     /// Keyboard button — tap: the last callout pick (dismiss / toggle a one-handed side),
-    /// long-press: the one-handed callout. Plain gestures instead of `Button` so the
-    /// long-press does not also fire the tap.
+    /// long-press: the one-handed callout.
     private func keyboardButton(metrics: ToolShortcutsMetrics) -> some View {
-        ToolShortcutIcon(systemName: keyboardToolbarAction.systemImageName, metrics: metrics)
-            .modifier(ToolShortcutPressFeedback(isPressed: isKeyboardButtonPressed))
-            .onTapGesture(perform: onKeyboardButtonTap)
-            .onLongPressGesture(
-                minimumDuration: 0.4,
-                perform: onKeyboardButtonLongPress,
-                onPressingChanged: { isKeyboardButtonPressed = $0 },
-            )
-            .frame(maxWidth: .infinity)
-            .accessibilityElement()
-            .accessibilityAddTraits(.isButton)
-            .accessibilityLabel(lang.string(keyboardToolbarAction.labelKey))
-            .accessibilityAction(named: lang.string(.keyboardOneHandedMode), onKeyboardButtonLongPress)
+        BarButton(action: onKeyboardButtonTap, onLongPress: onKeyboardButtonLongPress) { isPressed in
+            ToolShortcutIcon(systemName: keyboardToolbarAction.systemImageName, metrics: metrics)
+                .modifier(ToolShortcutPressFeedback(isPressed: isPressed))
+                .frame(maxWidth: .infinity)
+        }
+        .accessibilityLabel(lang.string(keyboardToolbarAction.labelKey))
+        .accessibilityAction(named: lang.string(.keyboardOneHandedMode), onKeyboardButtonLongPress)
     }
 }
 
@@ -222,11 +214,11 @@ private struct ToolShortcutButton: View {
     let action: () -> Void
 
     var body: some View {
-        Button(action: action) {
+        BarButton(action: action) { isPressed in
             ToolShortcutIcon(systemName: systemName, metrics: metrics)
+                .modifier(ToolShortcutPressFeedback(isPressed: isPressed))
+                .frame(maxWidth: .infinity)
         }
-        .buttonStyle(ToolShortcutButtonStyle())
-        .frame(maxWidth: .infinity)
         // No accessibilityHint: the label already names the action and VoiceOver appends
         // "button, double tap to activate" — an explicit hint would just restate it.
         .accessibilityLabel(accessibilityLabel)
@@ -252,14 +244,6 @@ private struct ToolShortcutIcon: View {
 }
 
 /// Press feedback for tool shortcut buttons (scale + opacity).
-private struct ToolShortcutButtonStyle: SwiftUI.ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .modifier(ToolShortcutPressFeedback(isPressed: configuration.isPressed))
-    }
-}
-
-/// Shared press look for `ToolShortcutButtonStyle` and the gesture-driven keyboard button.
 private struct ToolShortcutPressFeedback: ViewModifier {
     let isPressed: Bool
 
@@ -267,6 +251,5 @@ private struct ToolShortcutPressFeedback: ViewModifier {
         content
             .opacity(isPressed ? 0.5 : 1.0)
             .scaleEffect(isPressed ? 0.85 : 1.0)
-            .animation(.easeInOut(duration: 0.1), value: isPressed)
     }
 }

@@ -18,7 +18,6 @@ struct CandidateButtonView: View {
     let isFirstCandidate: Bool
     let onTap: (AutocompleteSuggestion) -> Void
 
-    @State private var isPressed = false
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.candidateViewStyle) private var style
     @Environment(\.candidateTheme) private var theme
@@ -53,7 +52,7 @@ struct CandidateButtonView: View {
         )
     }
 
-    private var backgroundColor: Color {
+    private func backgroundColor(isPressed: Bool) -> Color {
         style.itemStyle.resolvedBackgroundColor(
             for: colorScheme,
             isSelected: isSelected,
@@ -76,13 +75,16 @@ struct CandidateButtonView: View {
     }
 
     var body: some View {
-        Button(action: {
-            onTap(CandidateCellHelper.suggestionToHandle(
-                for: suggestion,
-                isHanjiFirst: isHanjiFirst,
-                isTPSLayout: isTPSLayout,
-            ))
-        }) {
+        BarButton(
+            touchOutset: CGSize(width: CandidateViewModels.UI.buttonSpacing / 2, height: 0),
+            action: {
+                onTap(CandidateCellHelper.suggestionToHandle(
+                    for: suggestion,
+                    isHanjiFirst: isHanjiFirst,
+                    isTPSLayout: isTPSLayout,
+                ))
+            },
+        ) { isPressed in
             VStack(alignment: .center, spacing: 0) {
                 Text(displayTitle)
                     .font(KeyboardFonts.globalFont(size: theme.primaryFontSize))
@@ -104,20 +106,14 @@ struct CandidateButtonView: View {
             // Fill the bar height so the highlight is sized by the bar (inset below), not by
             // the text, and always fits inside the bar's clip.
             .frame(maxHeight: .infinity)
+            .background(
+                RoundedRectangle(cornerRadius: cornerRadius)
+                    .fill(backgroundColor(isPressed: isPressed))
+                    .padding(.horizontal, -2)
+                    .padding(.vertical, Self.highlightInset(primaryFontSize: theme.primaryFontSize)),
+            )
+            .scaleEffect(isPressed ? 0.95 : 1.0)
         }
-        .background(
-            RoundedRectangle(cornerRadius: cornerRadius)
-                .fill(backgroundColor)
-                .padding(.horizontal, -2)
-                .padding(.vertical, Self.highlightInset(primaryFontSize: theme.primaryFontSize)),
-        )
-        .scaleEffect(isPressed ? 0.95 : 1.0)
-        .buttonStyle(PlainButtonStyle())
-        .onLongPressGesture(minimumDuration: 0, maximumDistance: .infinity, pressing: { pressing in
-            withAnimation(.easeInOut(duration: 0.1)) {
-                isPressed = pressing
-            }
-        }, perform: {})
         // Explicit label with `, ` separator (matches ExpandedCandidateGridCell) instead of the
         // auto-derived title+subtitle concat; announce the navigated selection so VoiceOver does
         // not leave the highlighted candidate state purely visual.

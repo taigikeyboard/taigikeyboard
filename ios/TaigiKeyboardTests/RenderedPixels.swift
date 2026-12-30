@@ -12,7 +12,34 @@ struct RenderedPixels {
     init(_ view: some View, scale: CGFloat) throws {
         let renderer = ImageRenderer(content: view)
         renderer.scale = scale
-        let image = try XCTUnwrap(renderer.cgImage)
+        try self.init(XCTUnwrap(renderer.cgImage))
+    }
+
+    /// Renders through a window, for a view that contains UIKit views: `ImageRenderer` draws a
+    /// placeholder in their place.
+    @MainActor
+    init(hosting view: some View, size: CGSize) throws {
+        // Centered in a much larger window: the device safe area shifts a view in a window about its height.
+        let margin: CGFloat = 200
+        let bounds = CGRect(x: 0, y: 0, width: size.width + 2 * margin, height: size.height + 2 * margin)
+        let host = UIHostingController(rootView: view.frame(maxWidth: .infinity, maxHeight: .infinity).ignoresSafeArea())
+        let window = UIWindow(frame: bounds)
+        window.rootViewController = host
+        window.isHidden = false
+        defer { window.isHidden = true }
+        host.view.layoutIfNeeded()
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        format.preferredRange = .standard
+        var isCaptured = false
+        let image = UIGraphicsImageRenderer(size: size, format: format).image { _ in
+            isCaptured = host.view.drawHierarchy(in: bounds.offsetBy(dx: -margin, dy: -margin), afterScreenUpdates: true)
+        }
+        XCTAssertTrue(isCaptured, "drawHierarchy captured no image")
+        try self.init(XCTUnwrap(image.cgImage))
+    }
+
+    private init(_ image: CGImage) throws {
         width = image.width
         height = image.height
         var rgba = [UInt8](repeating: 0, count: width * height * 4)

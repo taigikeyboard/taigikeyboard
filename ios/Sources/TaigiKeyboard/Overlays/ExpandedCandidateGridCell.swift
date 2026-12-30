@@ -15,7 +15,6 @@ struct ExpandedCandidateGridCell: View {
     let isFirstCandidate: Bool
     let onTap: (AutocompleteSuggestion) -> Void
 
-    @State private var isPressed: Bool = false
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.candidateViewStyle) private var style
     @Environment(\.candidateTheme) private var theme
@@ -50,7 +49,7 @@ struct ExpandedCandidateGridCell: View {
         )
     }
 
-    private var backgroundColor: Color {
+    private func backgroundColor(isPressed: Bool) -> Color {
         style.itemStyle.resolvedBackgroundColor(
             for: colorScheme,
             isSelected: isSelected,
@@ -63,13 +62,19 @@ struct ExpandedCandidateGridCell: View {
     }
 
     var body: some View {
-        Button(action: {
-            onTap(CandidateCellHelper.suggestionToHandle(
-                for: suggestion,
-                isHanjiFirst: isHanjiFirst,
-                isTPSLayout: isTPSLayout,
-            ))
-        }) {
+        BarButton(
+            touchOutset: CGSize(
+                width: CandidateViewModels.UI.expandedItemSpacing / 2,
+                height: CandidateViewModels.UI.expandedRowSpacing / 2,
+            ),
+            action: {
+                onTap(CandidateCellHelper.suggestionToHandle(
+                    for: suggestion,
+                    isHanjiFirst: isHanjiFirst,
+                    isTPSLayout: isTPSLayout,
+                ))
+            },
+        ) { isPressed in
             VStack(alignment: .center, spacing: 2) {
                 Text(displayTitle)
                     .font(KeyboardFonts.globalFont(size: theme.primaryFontSize))
@@ -93,19 +98,12 @@ struct ExpandedCandidateGridCell: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
             .background(
                 RoundedRectangle(cornerRadius: 10)
-                    .fill(backgroundColor)
+                    .fill(backgroundColor(isPressed: isPressed))
                     .padding(.horizontal, 4)
                     .padding(.vertical, 2),
             )
             .scaleEffect(isPressed ? 0.95 : 1.0)
-            .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
-        .onLongPressGesture(minimumDuration: 0, maximumDistance: .infinity, pressing: { pressing in
-            withAnimation(.easeInOut(duration: 0.1)) {
-                isPressed = pressing
-            }
-        }, perform: {})
         .accessibilityLabel(Text(verbatim: "\(displayTitle)\(displaySubtitle.map { ", " + $0 } ?? "")"))
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }

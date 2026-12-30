@@ -4,7 +4,6 @@ import SwiftUI
 struct ExpandedCandidateControlButton: View {
     let iconName: String
     let yOffset: CGFloat
-    @Binding var isPressed: Bool
     /// VoiceOver label — the parent resolves it via DisplayLanguageStore so it follows the picker.
     let accessibilityLabel: String
     let action: () -> Void
@@ -12,7 +11,7 @@ struct ExpandedCandidateControlButton: View {
     @Environment(\.candidateTheme) private var theme
 
     var body: some View {
-        Button(action: action) {
+        BarButton(action: action) { isPressed in
             Image(latinSystemName: iconName)
                 .font(KeyboardFonts.globalFont(size: 20))
                 .foregroundColor(theme.primaryTextColor)
@@ -21,16 +20,9 @@ struct ExpandedCandidateControlButton: View {
                 // CROSS-PLATFORM INVARIANT — mirrors android .../overlays/CandidateOverlayContent.kt buttonPressed.
                 .background(isPressed ? theme.pressedCandidateColor ?? Color.gray.opacity(0.3) : Color.clear)
                 .scaleEffect(isPressed ? 0.95 : 1.0)
-                .contentShape(Rectangle())
-                .offset(y: yOffset)
         }
-        .buttonStyle(.plain)
         .accessibilityLabel(accessibilityLabel)
-        .onLongPressGesture(minimumDuration: 0, maximumDistance: .infinity, pressing: { pressing in
-            withAnimation(.easeInOut(duration: 0.1)) {
-                isPressed = pressing
-            }
-        }, perform: {})
+        .offset(y: yOffset)
     }
 }
 
