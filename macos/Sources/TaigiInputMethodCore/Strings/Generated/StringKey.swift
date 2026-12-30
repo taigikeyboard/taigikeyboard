@@ -209,6 +209,7 @@ enum StringKey: String {
     case settingsPojMode = "i18n_settings_pojMode"
     case settingsTlMode = "i18n_settings_tlMode"
     case settingsTpsMode = "i18n_settings_tpsMode"
+    case settingsSokPhahMode = "i18n_settings_sokPhahMode"
     case settingsCandidateDisplayMode = "i18n_settings_candidateDisplayMode"
     case settingsCandidateDisplayModeSideBySide = "i18n_settings_candidateDisplayModeSideBySide"
     case settingsCandidateDisplayModeCombined = "i18n_settings_candidateDisplayModeCombined"
