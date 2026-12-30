@@ -481,6 +481,17 @@ public nonisolated struct Taigi_Engine_AppConfig: @unchecked Sendable {
     set {_uniqueStorage()._preferPojOutput = newValue}
   }
 
+  /// When true under `input_mode = "sh"` (Sok-phah), `derived_display` inserts
+  /// ASCII spaces at phonetic syllable boundaries (`phonetics::sh_syllable_boundaries`)
+  /// so single-string native IME preedit hosts (macOS IMKit, Windows TSF,
+  /// Linux IBus/Fcitx5) render visual syllable breaks while keeping raw input,
+  /// candidate lookup, and all commit paths space-free (#1607). Defaults false
+  /// so hosts with zero-character CSS gaps (Web) keep raw preedit unchanged.
+  public var shPreeditSyllableSpaces: Bool {
+    get {_storage._shPreeditSyllableSpaces}
+    set {_uniqueStorage()._shPreeditSyllableSpaces = newValue}
+  }
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -761,7 +772,7 @@ nonisolated extension Taigi_Engine_NasalMarkerCaseMode: SwiftProtobuf._ProtoName
 
 nonisolated extension Taigi_Engine_AppConfig: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".AppConfig"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{4}\u{2}input_mode\0\u{3}oo_doubletap_enabled\0\u{3}nn_doubletap_enabled\0\u{3}is_hanji_first\0\u{4}\u{3}output_both_scripts\0\u{3}candidate_display_mode\0\u{4}\u{2}force_lowercase_nasal_marker\0\u{3}tps_or_maps_to_er\0\u{3}hanji_conversion\0\u{3}syllable_separator\0\u{3}dictionary_sources\0\u{3}custom_dictionary_disabled\0\u{3}c_types_affricate\0\u{3}f_types_hyphen\0\u{3}khinsiann_in_hanji\0\u{3}han_lo_mixed\0\u{3}tps_auto_correct_disabled\0\u{3}tps_auto_correct_rules\0\u{3}auto_space_enabled\0\u{3}han_lo_auto_space_enabled\0\u{3}han_lo_in_word_hyphen_enabled\0\u{3}nasal_marker_case_mode\0\u{3}learning_paused\0\u{3}prefer_poj_output\0\u{b}tone_mode\0\u{b}is_association_recording_enabled\0\u{b}platform_id\0\u{b}hyphenless_roman\0\u{c}\u{1}\u{1}\u{c}\u{6}\u{1}\u{c}\u{7}\u{1}\u{c}\u{a}\u{1}")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{4}\u{2}input_mode\0\u{3}oo_doubletap_enabled\0\u{3}nn_doubletap_enabled\0\u{3}is_hanji_first\0\u{4}\u{3}output_both_scripts\0\u{3}candidate_display_mode\0\u{4}\u{2}force_lowercase_nasal_marker\0\u{3}tps_or_maps_to_er\0\u{3}hanji_conversion\0\u{3}syllable_separator\0\u{3}dictionary_sources\0\u{3}custom_dictionary_disabled\0\u{3}c_types_affricate\0\u{3}f_types_hyphen\0\u{3}khinsiann_in_hanji\0\u{3}han_lo_mixed\0\u{3}tps_auto_correct_disabled\0\u{3}tps_auto_correct_rules\0\u{3}auto_space_enabled\0\u{3}han_lo_auto_space_enabled\0\u{3}han_lo_in_word_hyphen_enabled\0\u{3}nasal_marker_case_mode\0\u{3}learning_paused\0\u{3}prefer_poj_output\0\u{3}sh_preedit_syllable_spaces\0\u{b}tone_mode\0\u{b}is_association_recording_enabled\0\u{b}platform_id\0\u{b}hyphenless_roman\0\u{c}\u{1}\u{1}\u{c}\u{6}\u{1}\u{c}\u{7}\u{1}\u{c}\u{a}\u{1}")
 
   fileprivate class _StorageClass {
     var _inputMode: String = String()
@@ -788,6 +799,7 @@ nonisolated extension Taigi_Engine_AppConfig: SwiftProtobuf.Message, SwiftProtob
     var _nasalMarkerCaseMode: Taigi_Engine_NasalMarkerCaseMode = .unspecified
     var _learningPaused: Bool = false
     var _preferPojOutput: Bool = false
+    var _shPreeditSyllableSpaces: Bool = false
 
       // This property is used as the initial default value for new instances of the type.
       // The type itself is protecting the reference to its storage via CoW semantics.
@@ -822,6 +834,7 @@ nonisolated extension Taigi_Engine_AppConfig: SwiftProtobuf.Message, SwiftProtob
       _nasalMarkerCaseMode = source._nasalMarkerCaseMode
       _learningPaused = source._learningPaused
       _preferPojOutput = source._preferPojOutput
+      _shPreeditSyllableSpaces = source._shPreeditSyllableSpaces
     }
   }
 
@@ -864,6 +877,7 @@ nonisolated extension Taigi_Engine_AppConfig: SwiftProtobuf.Message, SwiftProtob
         case 26: try { try decoder.decodeSingularEnumField(value: &_storage._nasalMarkerCaseMode) }()
         case 27: try { try decoder.decodeSingularBoolField(value: &_storage._learningPaused) }()
         case 28: try { try decoder.decodeSingularBoolField(value: &_storage._preferPojOutput) }()
+        case 29: try { try decoder.decodeSingularBoolField(value: &_storage._shPreeditSyllableSpaces) }()
         default: break
         }
       }
@@ -948,6 +962,9 @@ nonisolated extension Taigi_Engine_AppConfig: SwiftProtobuf.Message, SwiftProtob
       if _storage._preferPojOutput != false {
         try visitor.visitSingularBoolField(value: _storage._preferPojOutput, fieldNumber: 28)
       }
+      if _storage._shPreeditSyllableSpaces != false {
+        try visitor.visitSingularBoolField(value: _storage._shPreeditSyllableSpaces, fieldNumber: 29)
+      }
     }
     try unknownFields.traverse(visitor: &visitor)
   }
@@ -981,6 +998,7 @@ nonisolated extension Taigi_Engine_AppConfig: SwiftProtobuf.Message, SwiftProtob
         if _storage._nasalMarkerCaseMode != rhs_storage._nasalMarkerCaseMode {return false}
         if _storage._learningPaused != rhs_storage._learningPaused {return false}
         if _storage._preferPojOutput != rhs_storage._preferPojOutput {return false}
+        if _storage._shPreeditSyllableSpaces != rhs_storage._shPreeditSyllableSpaces {return false}
         return true
       }
       if !storagesAreEqual {return false}

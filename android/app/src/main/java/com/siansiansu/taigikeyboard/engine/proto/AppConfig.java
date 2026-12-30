@@ -1223,6 +1223,59 @@ public  final class AppConfig extends
     preferPojOutput_ = false;
   }
 
+  public static final int SH_PREEDIT_SYLLABLE_SPACES_FIELD_NUMBER = 29;
+  private boolean shPreeditSyllableSpaces_;
+  /**
+   * <pre>
+   * When true under `input_mode = "sh"` (Sok-phah), `derived_display` inserts
+   * ASCII spaces at phonetic syllable boundaries (`phonetics::sh_syllable_boundaries`)
+   * so single-string native IME preedit hosts (macOS IMKit, Windows TSF,
+   * Linux IBus/Fcitx5) render visual syllable breaks while keeping raw input,
+   * candidate lookup, and all commit paths space-free (#1607). Defaults false
+   * so hosts with zero-character CSS gaps (Web) keep raw preedit unchanged.
+   * </pre>
+   *
+   * <code>bool sh_preedit_syllable_spaces = 29;</code>
+   * @return The shPreeditSyllableSpaces.
+   */
+  @java.lang.Override
+  public boolean getShPreeditSyllableSpaces() {
+    return shPreeditSyllableSpaces_;
+  }
+  /**
+   * <pre>
+   * When true under `input_mode = "sh"` (Sok-phah), `derived_display` inserts
+   * ASCII spaces at phonetic syllable boundaries (`phonetics::sh_syllable_boundaries`)
+   * so single-string native IME preedit hosts (macOS IMKit, Windows TSF,
+   * Linux IBus/Fcitx5) render visual syllable breaks while keeping raw input,
+   * candidate lookup, and all commit paths space-free (#1607). Defaults false
+   * so hosts with zero-character CSS gaps (Web) keep raw preedit unchanged.
+   * </pre>
+   *
+   * <code>bool sh_preedit_syllable_spaces = 29;</code>
+   * @param value The shPreeditSyllableSpaces to set.
+   */
+  private void setShPreeditSyllableSpaces(boolean value) {
+
+    shPreeditSyllableSpaces_ = value;
+  }
+  /**
+   * <pre>
+   * When true under `input_mode = "sh"` (Sok-phah), `derived_display` inserts
+   * ASCII spaces at phonetic syllable boundaries (`phonetics::sh_syllable_boundaries`)
+   * so single-string native IME preedit hosts (macOS IMKit, Windows TSF,
+   * Linux IBus/Fcitx5) render visual syllable breaks while keeping raw input,
+   * candidate lookup, and all commit paths space-free (#1607). Defaults false
+   * so hosts with zero-character CSS gaps (Web) keep raw preedit unchanged.
+   * </pre>
+   *
+   * <code>bool sh_preedit_syllable_spaces = 29;</code>
+   */
+  private void clearShPreeditSyllableSpaces() {
+
+    shPreeditSyllableSpaces_ = false;
+  }
+
   public static com.siansiansu.taigikeyboard.engine.proto.AppConfig parseFrom(
       java.nio.ByteBuffer data)
       throws com.google.protobuf.InvalidProtocolBufferException {
@@ -2593,6 +2646,61 @@ public  final class AppConfig extends
       return this;
     }
 
+    /**
+     * <pre>
+     * When true under `input_mode = "sh"` (Sok-phah), `derived_display` inserts
+     * ASCII spaces at phonetic syllable boundaries (`phonetics::sh_syllable_boundaries`)
+     * so single-string native IME preedit hosts (macOS IMKit, Windows TSF,
+     * Linux IBus/Fcitx5) render visual syllable breaks while keeping raw input,
+     * candidate lookup, and all commit paths space-free (#1607). Defaults false
+     * so hosts with zero-character CSS gaps (Web) keep raw preedit unchanged.
+     * </pre>
+     *
+     * <code>bool sh_preedit_syllable_spaces = 29;</code>
+     * @return The shPreeditSyllableSpaces.
+     */
+    @java.lang.Override
+    public boolean getShPreeditSyllableSpaces() {
+      return instance.getShPreeditSyllableSpaces();
+    }
+    /**
+     * <pre>
+     * When true under `input_mode = "sh"` (Sok-phah), `derived_display` inserts
+     * ASCII spaces at phonetic syllable boundaries (`phonetics::sh_syllable_boundaries`)
+     * so single-string native IME preedit hosts (macOS IMKit, Windows TSF,
+     * Linux IBus/Fcitx5) render visual syllable breaks while keeping raw input,
+     * candidate lookup, and all commit paths space-free (#1607). Defaults false
+     * so hosts with zero-character CSS gaps (Web) keep raw preedit unchanged.
+     * </pre>
+     *
+     * <code>bool sh_preedit_syllable_spaces = 29;</code>
+     * @param value The shPreeditSyllableSpaces to set.
+     * @return This builder for chaining.
+     */
+    public Builder setShPreeditSyllableSpaces(boolean value) {
+      copyOnWrite();
+      instance.setShPreeditSyllableSpaces(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * When true under `input_mode = "sh"` (Sok-phah), `derived_display` inserts
+     * ASCII spaces at phonetic syllable boundaries (`phonetics::sh_syllable_boundaries`)
+     * so single-string native IME preedit hosts (macOS IMKit, Windows TSF,
+     * Linux IBus/Fcitx5) render visual syllable breaks while keeping raw input,
+     * candidate lookup, and all commit paths space-free (#1607). Defaults false
+     * so hosts with zero-character CSS gaps (Web) keep raw preedit unchanged.
+     * </pre>
+     *
+     * <code>bool sh_preedit_syllable_spaces = 29;</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearShPreeditSyllableSpaces() {
+      copyOnWrite();
+      instance.clearShPreeditSyllableSpaces();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:taigi.engine.AppConfig)
   }
   @java.lang.Override
@@ -2634,13 +2742,14 @@ public  final class AppConfig extends
             "nasalMarkerCaseMode_",
             "learningPaused_",
             "preferPojOutput_",
+            "shPreeditSyllableSpaces_",
           };
           java.lang.String info =
-              "\u0000\u0018\u0000\u0001\u0002\u001c\u0018\u0000\u0000\u0000\u0002\u0208\u0003\u0007" +
+              "\u0000\u0019\u0000\u0001\u0002\u001d\u0019\u0000\u0000\u0000\u0002\u0208\u0003\u0007" +
               "\u0004\u0007\u0005\u0007\b\u0007\t\f\u000b\u0007\f\u0007\r\u1009\u0000\u000e\f\u000f" +
               "\u1009\u0001\u0010\u0007\u0011\u0007\u0012\u0007\u0013\u0007\u0014\u0007\u0015\u0007" +
               "\u0016\u1009\u0002\u0017\u0007\u0018\u0007\u0019\u0007\u001a\f\u001b\u0007\u001c" +
-              "\u0007";
+              "\u0007\u001d\u0007";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

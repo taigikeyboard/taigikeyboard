@@ -1046,7 +1046,10 @@ fn start_under_continuous(
 /// pending tail — its Hanji conversion when the request asks for one, else
 /// its derived display) plus the external text are committed in one
 /// `CommitTextReplacingPreedit` — nailed segments were never in the
-/// document, so they must ride the commit here too. Then exits Continuous.
+/// document, so they must ride the commit here too. Under `InputMode::Sh`,
+/// the pending tail is instead decoded via [`combined_commit_display`]
+/// (D7b Design X, space-free per behavioral-invariants §67) rather than
+/// written as raw or spaced preedit text. Then exits Continuous.
 /// Empty `text` collapses to `noop`.
 fn commit_preedit_then_insert_external_under_continuous(
     state: &mut EngineState,
@@ -1057,7 +1060,12 @@ fn commit_preedit_then_insert_external_under_continuous(
     if external.is_empty() {
         return noop(state, config);
     }
-    let preedit = phase_preedit(&state.phase, config).display_text;
+    let preedit = match &state.phase {
+        Phase::Continuous { raw, nailed, .. } if config.is_sh_layout() => {
+            combined_commit_display(nailed, raw, config)
+        }
+        _ => phase_preedit(&state.phase, config).display_text,
+    };
     let prev_arm = state.auto_space.composing_arm;
     let verdict = crate::auto_space::resolve_commit_auto_space(
         prev_arm,
@@ -1361,6 +1369,8 @@ fn nail_pick_keeping_composition(
 
 /// `Intent::CommitAsShown` — write the composition as the preedit shows it
 /// ([`phase_preedit`]: nailed segments, converted words, unconverted glyphs)
+/// — or, under `InputMode::Sh`, its decoded space-free form via
+/// [`combined_commit_display`] (D7b Design X, behavioral-invariants §67) —
 /// and go idle. It teaches what a final pick teaches — the §50 phrase and the
 /// next-word sequence — only when nothing is pending and the user picked
 /// every segment (B4, H7); otherwise it teaches nothing and answers
@@ -1375,7 +1385,11 @@ fn commit_as_shown(
     let Phase::Continuous { raw, nailed, .. } = &state.phase else {
         return noop(state, config).into();
     };
-    let text = phase_preedit(&state.phase, config).display_text;
+    let text = if config.is_sh_layout() {
+        combined_commit_display(nailed, raw, config)
+    } else {
+        phase_preedit(&state.phase, config).display_text
+    };
     if text.is_empty() {
         return noop(state, config).into();
     }
@@ -1409,7 +1423,11 @@ fn commit_as_typed(state: &mut EngineState, config: &AppConfig) -> ComposingResp
         .map(|segment| segment.raw_text.as_str())
         .chain([raw.as_str()])
         .collect();
-    let text = derived_display(&typed, config);
+    let text = if config.is_sh_layout() {
+        typed
+    } else {
+        derived_display(&typed, config)
+    };
     if text.is_empty() {
         return noop(state, config);
     }

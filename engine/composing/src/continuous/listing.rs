@@ -584,6 +584,7 @@ pub(crate) mod tests {
             nasal_marker_case_mode: 0,
             learning_paused: false,
             prefer_poj_output: false,
+            sh_preedit_syllable_spaces: false,
         }
     }
 

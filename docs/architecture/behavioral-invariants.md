@@ -81,6 +81,7 @@ The cross-platform behavior contract every Rust slice and platform change must p
 64. [Split keyboard on wide mobile screens follows shared geometry, row-splitting, and precedence rules](#64--split-keyboard-on-wide-mobile-screens-follows-shared-geometry-row-splitting-and-precedence-rules)
 65. [Space-bar flick switches between English and the last-used Taigi input mode](#65--space-bar-flick-switches-between-english-and-the-last-used-taigi-input-mode)
 66. [Temporarily pausing adaptive learning suppresses writes without affecting reads](#66--temporarily-pausing-adaptive-learning-suppresses-writes-without-affecting-reads)
+67. [Sok-phah preedit syllable spacing never leaks into raw input or commits](#67--sok-phah-preedit-syllable-spacing-never-leaks-into-raw-input-or-commits)
 - [Change protocol](#change-protocol) · [Cross-references](#cross-references)
 
 ---
@@ -1502,6 +1503,22 @@ Adaptive learning can be paused for 30 minutes or indefinitely until turned off 
 
 ---
 
+## §67 — Sok-phah preedit syllable spacing never leaks into raw input or commits
+
+Under Sok-phah (`InputMode::Sh`), syllable breaks shown in the inline preedit are purely visual (`#1607`, Option D). Unlike §30 (TL/POJ, where the engine never inserts separators of its own), Sok-phah hosts choose between engine-inserted virtual ASCII spaces and rich-DOM CSS gaps while keeping raw buffers and all committed outputs identical and free of virtual syllable spaces.
+
+### `INVARIANT_sh_preedit_syllable_spaces`
+
+- Under `InputMode::Sh`, no virtual syllable space reaches raw input, any commit path (`CommitRaw`, `CommitAsShown`, `CommitAsTyped`, `CommitPreeditThenInsertExternal`, candidate commits), learning/next-word, the literal-roman candidate row, or a nailed prefix/tail (pending tails decode per D7b Design X except `CommitAsTyped`, which writes raw shorthand; normal §10.2 word spaces between a romanized nailed prefix and the tail still apply as in other modes).
+- Single-string native preedit hosts (such as macOS) opt in via `AppConfig.sh_preedit_syllable_spaces = true` so `derived_display` inserts ASCII `' '` at `phonetics::sh_syllable_boundaries(raw)` purely for visual preedit display.
+- Rich-DOM hosts (Web) keep `AppConfig.sh_preedit_syllable_spaces = false` and render syllable gaps with a zero-character CSS `.preedit-gap` span.
+- When `sh_preedit_syllable_spaces` is enabled, `display_caret_utf16` projects raw offsets across virtual spaces with strict `< caret` so a caret sitting at a syllable boundary lands before the virtual space, never after it.
+
+**Scope**: Rust `engine/composing/src/derived.rs`, `engine/composing/src/transition.rs`, `engine/composing/src/nailed.rs`.
+
+**Tests**: `engine/composing/src/derived.rs`, `engine/composing/tests/shorthand.rs`.
+
+---
 ### GoodTaigi flick input
 
 [GoodTaigi](good-taigi.md) is a mobile layout, on iOS and Android. While its grid is up, the composing caret can move inside the pending tail (`MoveCaret`), and the marked text (iOS) or composing region (Android) shows it at the engine's UTF-16 preedit offset. The flick wheel floats above the finger on both; over the top rows Android's reaches past the keyboard, while iOS's stops at the top of the candidate bar, because a keyboard extension draws nothing above its own view.

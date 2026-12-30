@@ -333,4 +333,19 @@ public interface AppConfigOrBuilder extends
    * @return The preferPojOutput.
    */
   boolean getPreferPojOutput();
+
+  /**
+   * <pre>
+   * When true under `input_mode = "sh"` (Sok-phah), `derived_display` inserts
+   * ASCII spaces at phonetic syllable boundaries (`phonetics::sh_syllable_boundaries`)
+   * so single-string native IME preedit hosts (macOS IMKit, Windows TSF,
+   * Linux IBus/Fcitx5) render visual syllable breaks while keeping raw input,
+   * candidate lookup, and all commit paths space-free (#1607). Defaults false
+   * so hosts with zero-character CSS gaps (Web) keep raw preedit unchanged.
+   * </pre>
+   *
+   * <code>bool sh_preedit_syllable_spaces = 29;</code>
+   * @return The shPreeditSyllableSpaces.
+   */
+  boolean getShPreeditSyllableSpaces();
 }

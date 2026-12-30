@@ -594,13 +594,16 @@ fn nailed_join(nailed: &[NailedSegment], text: SegmentText, config: &AppConfig) 
 
 /// The Model B composing-buffer surface for a `(nailed, raw)` pair:
 /// `Σ nailed[i].display_text` followed by the derived display of the
-/// pending `raw` tail. **Single source of truth** — both
+/// pending `raw` tail. **Single source of truth** — for non-`sh` modes, both
 /// [`Phase::composing_display`] and the `transition.rs` Continuous paths
 /// route through this so the rendered preedit and the hard-finalize commit
-/// can never diverge (Codex post-impl review point). The one preedit that
-/// is not this string is a shown Hanji conversion (`transition::phase_preedit`),
-/// which `CommitAsShown` and `CommitPreeditThenInsertExternal` write; the
-/// other commits write this one.
+/// stay identical (except a shown TPS Hanji conversion from
+/// `transition::phase_preedit`, which `CommitAsShown` and
+/// `CommitPreeditThenInsertExternal` write). Under `InputMode::Sh`, commits
+/// route through [`combined_commit_display`] instead so shorthand decoding
+/// (D7b Design X) and opt-in visual preedit spaces
+/// (`AppConfig.sh_preedit_syllable_spaces`, behavioral-invariants §67) never
+/// leak into committed text.
 ///
 /// [`Phase::composing_display`]: crate::api::Phase::composing_display
 pub(crate) fn combined_display(nailed: &[NailedSegment], raw: &str, config: &AppConfig) -> String {
@@ -742,6 +745,7 @@ mod tests {
             nasal_marker_case_mode: 0,
             learning_paused: false,
             prefer_poj_output: false,
+            sh_preedit_syllable_spaces: false,
         }
     }
 

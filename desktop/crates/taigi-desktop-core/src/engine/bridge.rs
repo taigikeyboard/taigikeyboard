@@ -157,6 +157,7 @@ pub(super) fn app_config(settings: &EngineSettings) -> AppConfig {
         han_lo_in_word_hyphen_enabled: settings.is_han_lo_in_word_hyphen_enabled,
         learning_paused: settings.is_learning_paused,
         prefer_poj_output: false,
+        sh_preedit_syllable_spaces: false,
     }
 }
 

@@ -371,3 +371,230 @@ fn custom_and_learned_rows_surface_under_sokphah() {
         );
     }
 }
+
+// INVARIANT_sh_preedit_syllable_spaces (§67)
+#[test]
+fn sh_preedit_syllable_spaces_displays_spaces_without_leaking_on_commit() {
+    use composing::api::{CaretDirection, CommitScript};
+    if !production_lexicon_ready() {
+        return;
+    }
+    let off = sh_config(false);
+    let spaced = AppConfig {
+        sh_preedit_syllable_spaces: true,
+        ..off.clone()
+    };
+
+    // Control: disabled keeps raw preedit unchanged.
+    let mut engine = Engine::new();
+    let start = engine.apply(
+        Intent::Start {
+            text: "tj5gi2".into(),
+        },
+        &off,
+    );
+    let preedit = start.preedit.unwrap();
+    assert_eq!(preedit.display_text, "tj5gi2");
+    assert_eq!(preedit.caret_utf16, 6);
+
+    // Enabled: spaced preedit, caret steps cleanly over virtual boundary space.
+    let mut engine = Engine::new();
+    let start = engine.apply(
+        Intent::Start {
+            text: "tj5gi2".into(),
+        },
+        &spaced,
+    );
+    let preedit = start.preedit.unwrap();
+    assert_eq!(preedit.display_text, "tj5 gi2");
+    assert_eq!(preedit.caret_utf16, 7);
+
+    let mut carets = vec![preedit.caret_utf16];
+    for _ in 0..6 {
+        let moved = engine.apply(
+            Intent::MoveCaret {
+                direction: Some(CaretDirection::Left),
+            },
+            &spaced,
+        );
+        let p = moved.preedit.unwrap();
+        assert_eq!(p.display_text, "tj5 gi2");
+        carets.push(p.caret_utf16);
+    }
+    assert_eq!(carets, vec![7, 6, 5, 3, 2, 1, 0]);
+
+    // DeleteBackward from caret=4 (displayed "tj5 g|i2") deletes 'g', leaving "tj5i2".
+    let mut engine = Engine::new();
+    engine.apply(
+        Intent::Start {
+            text: "tj5gi2".into(),
+        },
+        &spaced,
+    );
+    for _ in 0..2 {
+        engine.apply(
+            Intent::MoveCaret {
+                direction: Some(CaretDirection::Left),
+            },
+            &spaced,
+        );
+    }
+    let deleted = engine.apply(Intent::DeleteBackward, &spaced);
+    assert_eq!(deleted.preedit.unwrap().raw_input, "tj5i2");
+
+    // All commit paths stay space-free (and Design X decodes where applicable).
+    let mut e = Engine::new();
+    e.apply(
+        Intent::Start {
+            text: "tj5gi2".into(),
+        },
+        &spaced,
+    );
+    let raw_reply = e.apply(Intent::CommitRaw, &spaced);
+    assert_eq!(commit_text(&raw_reply).as_deref(), Some("tâigí"));
+    let selected = raw_reply
+        .effect
+        .iter()
+        .find_map(|eff| match eff.kind.as_ref() {
+            Some(protos::engine::effect::Kind::NextWordWordSelected(w)) => Some(w),
+            _ => None,
+        })
+        .expect("CommitRaw emits NextWordWordSelected");
+    assert_eq!(selected.text, "tâigí");
+    assert_eq!(selected.roman, "tâigí");
+
+    // POJ spaced CommitRaw writes POJ text, while NextWord learning stays canonical TL and space-free.
+    let poj_spaced = AppConfig {
+        prefer_poj_output: true,
+        ..spaced.clone()
+    };
+    let mut e = Engine::new();
+    e.apply(
+        Intent::Start {
+            text: "tj5wzn".into(),
+        },
+        &poj_spaced,
+    );
+    let poj_raw_reply = e.apply(Intent::CommitRaw, &poj_spaced);
+    assert_eq!(commit_text(&poj_raw_reply).as_deref(), Some("tâioan"));
+    let poj_selected = poj_raw_reply
+        .effect
+        .iter()
+        .find_map(|eff| match eff.kind.as_ref() {
+            Some(protos::engine::effect::Kind::NextWordWordSelected(w)) => Some(w),
+            _ => None,
+        })
+        .expect("POJ CommitRaw emits NextWordWordSelected");
+    assert_eq!(poj_selected.text, "tâiuan");
+    assert_eq!(poj_selected.roman, "tâiuan");
+
+    let mut e = Engine::new();
+    e.apply(
+        Intent::Start {
+            text: "tj5gi2".into(),
+        },
+        &spaced,
+    );
+    assert_eq!(
+        commit_text(&e.apply(Intent::CommitAsShown, &spaced)).as_deref(),
+        Some("tâigí")
+    );
+
+    let mut e = Engine::new();
+    e.apply(
+        Intent::Start {
+            text: "tj5gi2".into(),
+        },
+        &spaced,
+    );
+    assert_eq!(
+        commit_text(&e.apply(Intent::CommitAsTyped, &spaced)).as_deref(),
+        Some("tj5gi2")
+    );
+
+    let mut e = Engine::new();
+    e.apply(
+        Intent::Start {
+            text: "tj5gi2".into(),
+        },
+        &spaced,
+    );
+    assert_eq!(
+        commit_text(&e.apply(
+            Intent::ConfirmCompositionThenInsert {
+                candidate: None,
+                text: ".".into(),
+            },
+            &spaced,
+        ))
+        .as_deref(),
+        Some("tâigí.")
+    );
+
+    let mut e = Engine::new();
+    e.apply(
+        Intent::Start {
+            text: "tj5gi2".into(),
+        },
+        &spaced,
+    );
+    assert_eq!(
+        commit_text(&e.apply(
+            Intent::CommitPreeditThenInsertExternal {
+                text: "😀".into()
+            },
+            &spaced,
+        ))
+        .as_deref(),
+        Some("tâigí😀")
+    );
+
+    // FetchAtPos returns the same candidates and space-free literal row.
+    let cells = fetch_cells(&spaced, "tj5gi2", Fetch::default());
+    assert!(has_hanji(&cells, "台語"), "expected 台語; got {cells:?}");
+    assert!(
+        cells.iter().any(|c| c.0.is_none() && c.1 == "tâigí"),
+        "expected space-free literal tâigí; got {cells:?}"
+    );
+
+    // Nailed prefix + multi-syllable pending tail renders spaced tail, commits space-free.
+    let hanji_spaced = AppConfig {
+        is_hanji_first: true,
+        ..spaced.clone()
+    };
+    let mut e = Engine::new();
+    e.apply(
+        Intent::Start {
+            text: "tj5tjwzn".into(),
+        },
+        &hanji_spaced,
+    );
+    let nailed = e.apply(
+        Intent::CommitContinuous {
+            canonical_text: "台".into(),
+            association_tl: "tâi".into(),
+            hanji: Some("台".into()),
+            consumed_bytes: 3,
+            syllable_count: 1,
+            script: Some(CommitScript::Lead),
+            roman: "tâi".into(),
+        },
+        &hanji_spaced,
+    );
+    assert_eq!(nailed.preedit.unwrap().display_text, "台tj wzn");
+    let committed = e.apply(Intent::CommitRaw, &hanji_spaced);
+    assert_eq!(commit_text(&committed).as_deref(), Some("台taiuan"));
+    let nailed_selected = committed
+        .effect
+        .iter()
+        .find_map(|eff| match eff.kind.as_ref() {
+            Some(protos::engine::effect::Kind::NextWordWordSelected(w)) => Some(w),
+            _ => None,
+        })
+        .expect("nailed + tail CommitRaw emits NextWordWordSelected");
+    assert_eq!(nailed_selected.text, "taiuan");
+    assert_eq!(nailed_selected.roman, "taiuan");
+    assert_eq!(nailed_selected.preceding.len(), 1);
+    assert_eq!(nailed_selected.preceding[0].text, "台");
+    assert_eq!(nailed_selected.preceding[0].roman, "tâi");
+}

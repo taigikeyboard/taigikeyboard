@@ -215,6 +215,7 @@ oi     | 0+  | 0+  |  ·  |  ·  |  ·  |  ·  |  ·  |  ·  |  ·  |  ·  |
 ### D7a — Inline preedit
 
 - **Choice**: Show raw shorthand letters in the inline preedit + Model B candidates in the strip/window (slot 0 = walker's best Hanji/romanization), reusing the existing TL/POJ Model B composing state machine with zero preedit flicker.
+- **Syllable boundary spacing (`#1607`, Option D)**: The raw buffer and all commit/learning paths stay free of virtual syllable spaces ([`behavioral-invariants.md`](behavioral-invariants.md) §67). Rich-DOM hosts (Web) keep `AppConfig.sh_preedit_syllable_spaces = false` and render syllable gaps with a zero-character CSS `.preedit-gap` span; single-string native preedit hosts (such as macOS) opt in to `AppConfig.sh_preedit_syllable_spaces = true` so `derived_display` inserts ASCII `' '` at phonetic syllable boundaries with boundary-before-space caret projection (`< caret`).
 
 ### D7b — `Enter` / `Shift+Enter` & OOV valid syllables (Design X)
 
