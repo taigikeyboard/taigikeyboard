@@ -288,3 +288,222 @@ test("setHostCursor and disarmAutoSpace drive Han-Lo boundaries, look-ahead, and
     cancel(session);
   }
 });
+
+test("sok-phah typing, D11 passive/focused cycle, OOV Shift+Enter, POJ output, and mini keyboard", () => {
+  session.setSettings(JSON.stringify({ values: { sokphahEnabled: true } }));
+  try {
+    const rows = JSON.parse(session.sokphahKeyboardRows());
+    assert.deepEqual(
+      rows.map((/** @type {{ caps: unknown[] }} */ row) => row.caps.length),
+      [10, 10, 9, 7],
+    );
+
+    const tlLine = JSON.parse(session.modeLine());
+    assert.equal(tlLine.script, "Tâi-lô · Sok-phah");
+
+    // Passive live window shows `;`, `'`, `/` quick-pick labels on slots 1/2/3, keeps cursorVisible: true, and digits type tones.
+    // Primary diphthong+coda (`tj5wzn5`) resolves `台灣`.
+    const replies = type(session, "tj5wzn5");
+    const last = replies.at(-1);
+    assert.ok(last);
+    const passiveTable = lastOf(last, "lookupTable");
+    assert.ok(passiveTable);
+    assert.equal(passiveTable.cursorVisible, true);
+    assert.deepEqual(passiveTable.labels, [
+      "",
+      ";",
+      "'",
+      "/",
+      "",
+      "",
+      "",
+      "",
+      "",
+    ]);
+    assert.equal(passiveTable.cells[0].text, "台灣");
+    assert.ok(lastOf(last, "sokphahKeyboardCapTyped"));
+
+    // ArrowDown focuses the window and arms 1..9 labels; Escape unfocuses; 2nd Escape cancels.
+    const focusedReply = press(session, "ArrowDown", "ArrowDown");
+    const focusedTable = lastOf(focusedReply, "lookupTable");
+    assert.ok(focusedTable);
+    assert.equal(focusedTable.labels[0], "1");
+    const unfocusedReply = press(session, "Escape", "Escape");
+    const unfocusedTable = lastOf(unfocusedReply, "lookupTable");
+    assert.ok(unfocusedTable);
+    assert.deepEqual(unfocusedTable.labels, [
+      "",
+      ";",
+      "'",
+      "/",
+      "",
+      "",
+      "",
+      "",
+      "",
+    ]);
+    cancel(session);
+
+    // Passive `;` picks slot 1 (2nd candidate), `'` picks slot 2 (3rd), `/` picks slot 3 (4th).
+    const tj5Last = type(session, "tj5").at(-1);
+    assert.ok(tj5Last);
+    const tj5Table = lastOf(tj5Last, "lookupTable");
+    assert.ok(tj5Table && tj5Table.cells.length >= 4);
+    const secondText = tj5Table.cells[1].text;
+    const thirdText = tj5Table.cells[2].text;
+    const fourthText = tj5Table.cells[3].text;
+    const pickSecond = press(session, ";", "Semicolon");
+    assert.equal(lastOf(pickSecond, "commit")?.text, secondText);
+
+    type(session, "tj5");
+    const pickThird = press(session, "'", "Quote");
+    assert.equal(lastOf(pickThird, "commit")?.text, thirdText);
+
+    type(session, "tj5");
+    const pickFourth = press(session, "/", "Slash");
+    assert.equal(lastOf(pickFourth, "commit")?.text, fourthText);
+
+    // Idle `;` types full-width `；`; idle `'` types full-width `、`; mid-composition `\` commits slot 0 + `、`.
+    const idleSemi = press(session, ";", "Semicolon");
+    assert.equal(lastOf(idleSemi, "commit")?.text, "；");
+    const idleQuote = press(session, "'", "Quote");
+    assert.equal(lastOf(idleQuote, "commit")?.text, "、");
+
+    // Zero-initial syllabic nasals `wm7` -> `毋`, `wx5` -> `黃`.
+    const m7Last = type(session, "wm7").at(-1);
+    assert.ok(m7Last);
+    const m7Table = lastOf(m7Last, "lookupTable");
+    assert.ok(m7Table?.cells.some((c) => c.text === "毋"));
+    cancel(session);
+    const wx5Last = type(session, "wx5").at(-1);
+    assert.ok(wx5Last);
+    const wx5Table = lastOf(wx5Last, "lookupTable");
+    assert.ok(wx5Table?.cells.some((c) => c.text === "黃"));
+    cancel(session);
+
+    // Dual-accepted medial+packed alias `tj5wud5` also resolves `台灣`.
+    const aliasLast = type(session, "tj5wud5").at(-1);
+    assert.ok(aliasLast);
+    assert.equal(lastOf(aliasLast, "lookupTable")?.cells[0].text, "台灣");
+    cancel(session);
+
+    // Packed `-n`/`-ng` closed finals: `ls5` -> `人`, `kc2` -> `講`.
+    const ls5Last = type(session, "ls5").at(-1);
+    assert.ok(ls5Last);
+    const ls5Table = lastOf(ls5Last, "lookupTable");
+    assert.ok(ls5Table?.cells.some((c) => c.text === "人"));
+    cancel(session);
+    const kc2Last = type(session, "kc2").at(-1);
+    assert.ok(kc2Last);
+    const kc2Table = lastOf(kc2Last, "lookupTable");
+    assert.ok(kc2Table?.cells.some((c) => c.text === "講"));
+    cancel(session);
+
+    // 1+2 composed `ioo = iw`: `niw2` -> `兩`.
+    const niw2Last = type(session, "niw2").at(-1);
+    assert.ok(niw2Last);
+    const niw2Table = lastOf(niw2Last, "lookupTable");
+    assert.ok(niw2Table?.cells.some((c) => c.text === "兩"));
+    cancel(session);
+
+    const backLast = type(session, "tj5wud5").at(-1);
+    assert.ok(backLast);
+    const firstText = lastOf(backLast, "lookupTable")?.cells[0].text;
+    assert.ok(firstText);
+    const backslash = press(session, "\\", "Backslash");
+    assert.equal(lastOf(backslash, "commit")?.text, `${firstText}、`);
+
+    // Enter commits slot 0 directly from passive mode.
+    type(session, "tj5wud5");
+    const committed = press(session, "Enter", "Enter");
+    assert.equal(lastOf(committed, "commit")?.text, "台灣");
+
+    // OOV Shift+Enter decodes phonotactically (TL then POJ).
+    type(session, "fik5");
+    const oovTl = press(session, "Enter", "Enter", { shift: true });
+    assert.equal(lastOf(oovTl, "commit")?.text, "phîk");
+
+    // Ctrl+Alt+C (ToggleRomanization) flips TL -> POJ while keeping Sok-phah active.
+    const toggled = press(session, "c", "KeyC", { ctrl: true, alt: true });
+    assert.ok(toggled.settings);
+    const toggledValues = JSON.parse(toggled.settings).values;
+    assert.equal(toggledValues.inputMode, "poj");
+    assert.equal(toggledValues.sokphahEnabled, true);
+    const pojLine = JSON.parse(session.modeLine());
+    assert.equal(pojLine.script, "Pe̍h-ōe-jī · Sok-phah");
+
+    session.setSettings(
+      JSON.stringify({
+        values: { inputMode: "poj", sokphahEnabled: true },
+      }),
+    );
+    type(session, "fik5");
+    const oovPoj = press(session, "Enter", "Enter", { shift: true });
+    assert.equal(lastOf(oovPoj, "commit")?.text, "phêk");
+
+    // Mini keyboard click types into the composition and flashes a cap.
+    const capReply = JSON.parse(session.sokphahKeyPress("c"));
+    assert.ok(lastOf(capReply, "sokphahKeyboardCapTyped"));
+    assert.equal(lastOf(capReply, "preedit")?.text, "c");
+    cancel(session);
+
+    // Shift-click uppercase preserves case for D10 recasing (POJ mode active here).
+    const upperCapReply = JSON.parse(session.sokphahKeyPress("C"));
+    assert.ok(lastOf(upperCapReply, "sokphahKeyboardCapTyped"));
+    assert.equal(lastOf(upperCapReply, "preedit")?.text, "C");
+    session.sokphahKeyPress("q");
+    session.sokphahKeyPress("h");
+    session.sokphahKeyPress("8");
+    const upperPoj = press(session, "Enter", "Enter", { shift: true });
+    assert.equal(lastOf(upperPoj, "commit")?.text, "Chia̍h");
+    cancel(session);
+
+    // Virtual syllable boundaries in Sok-phah preedit (CSS gaps on the page).
+    const multiLast = type(session, "tj5wzn5").at(-1);
+    assert.ok(multiLast);
+    const multiPreedit = lastOf(multiLast, "preedit");
+    assert.equal(multiPreedit?.text, "tj5wzn5");
+    assert.equal(multiPreedit?.caret, 7);
+    assert.deepEqual(multiPreedit?.boundaries, [3]);
+    cancel(session);
+
+    const partialLast = type(session, "tj5w").at(-1);
+    assert.ok(partialLast);
+    assert.deepEqual(lastOf(partialLast, "preedit")?.boundaries, [3]);
+    cancel(session);
+
+    const singleLast = type(session, "tj5").at(-1);
+    assert.ok(singleLast);
+    assert.equal(lastOf(singleLast, "preedit")?.boundaries, undefined);
+    cancel(session);
+
+    const hyphenLast = type(session, "tj5-wzn5").at(-1);
+    assert.ok(hyphenLast);
+    assert.equal(lastOf(hyphenLast, "preedit")?.boundaries, undefined);
+    cancel(session);
+
+    // Nailed prefix shifts the pending tail's virtual boundary offset.
+    const nailLast = type(session, "tj5wzn5gi2").at(-1);
+    assert.ok(nailLast);
+    assert.deepEqual(lastOf(nailLast, "preedit")?.boundaries, [3, 7]);
+    const nailTable = lastOf(nailLast, "lookupTable");
+    assert.ok(nailTable);
+    const taiIndex = nailTable.cells.findIndex((c) => c.text === "台");
+    assert.ok(taiIndex >= 0, "expected single-syllable 台 candidate");
+    session.clickCandidate(taiIndex);
+    const nailedReply = press(session, "Enter", "Enter");
+    const nailedPreedit = lastOf(nailedReply, "preedit");
+    assert.ok(nailedPreedit);
+    assert.equal(nailedPreedit.text, "台wzn5gi2");
+    assert.deepEqual(nailedPreedit.boundaries, [5]);
+    cancel(session);
+  } finally {
+    session.setSettings("{}");
+  }
+
+  // Outside Sok-phah, TL preedit emits no virtual syllable boundaries.
+  const tlLast = type(session, "taiuan").at(-1);
+  assert.ok(tlLast);
+  assert.equal(lastOf(tlLast, "preedit")?.boundaries, undefined);
+  cancel(session);
+});

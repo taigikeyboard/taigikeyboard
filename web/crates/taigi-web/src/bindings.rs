@@ -14,7 +14,7 @@ use wasm_bindgen::prelude::*;
 
 use crate::key::BrowserKey;
 use crate::layout::{Measured, TextRuler};
-use crate::reply::tps_rows_json;
+use crate::reply::{sokphah_rows_json, tps_rows_json};
 use crate::session::{WebSession, DICTIONARY_VERSION};
 
 /// Where the dictionary bytes are registered. No file exists there; the
@@ -192,6 +192,12 @@ impl Session {
         tps_rows_json()
     }
 
+    /// The Sok-phah mini keyboard hint panel's rows, JSON.
+    #[wasm_bindgen(js_name = sokphahKeyboardRows)]
+    pub fn sokphah_keyboard_rows(&self) -> String {
+        sokphah_rows_json()
+    }
+
     /// The Telex guide's card, JSON: `title` and `rows` of `key` and
     /// `meaning`, in the display language.
     #[wasm_bindgen(js_name = telexGuide)]
@@ -218,6 +224,18 @@ impl Session {
         self.inner.tps_shift_press()
     }
 
+    /// A click on a Sok-phah mini keyboard cap: `key` is the ASCII character it types.
+    #[wasm_bindgen(js_name = sokphahKeyPress)]
+    pub fn sokphah_key_press(&mut self, key: &str) -> String {
+        self.inner.sokphah_key_press(key)
+    }
+
+    /// Space-separated toneless Sok-phah key hint for a canonical TL reading
+    /// (`"tâi-uân"` → `"tj wzn/wud"`), or `""` when unparseable.
+    #[wasm_bindgen(js_name = sokphahKeyHint)]
+    pub fn sokphah_key_hint(&self, record_tl: &str) -> String {
+        self.inner.sokphah_key_hint(record_tl)
+    }
     /// A click on the panel's page arrows.
     #[wasm_bindgen(js_name = turnPage)]
     pub fn turn_page(&mut self, is_forward: bool) -> String {

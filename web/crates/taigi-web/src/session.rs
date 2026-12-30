@@ -13,8 +13,8 @@ use taigi_desktop_core::platform::DesktopPlatform;
 use taigi_desktop_core::runtime::{DesktopRuntime, RuntimeParts};
 use taigi_desktop_core::session::{
     begin_session, click_from_panel, commit_composition, end_session, navigate_from_panel,
-    process_key, refresh_composition, toggle_language_mode, tps_keyboard_press, tps_shift_tap,
-    Emit, EngineState, ListSelection, SurroundingCursor,
+    process_key, refresh_composition, sokphah_keyboard_press, toggle_language_mode,
+    tps_keyboard_press, tps_shift_tap, Emit, EngineState, ListSelection, SurroundingCursor,
 };
 use taigi_desktop_core::settings::{InputMode, SettingsProvider};
 
@@ -356,6 +356,17 @@ impl WebSession {
         self.reply(true, &emits, None)
     }
 
+    /// A click on a cap of the Sok-phah mini keyboard, naming the key it types.
+    pub(crate) fn sokphah_key_press(&mut self, key: &str) -> String {
+        let emits = sokphah_keyboard_press(&self.runtime, CONTEXT, &mut self.state, key);
+        self.reply(true, &emits, None)
+    }
+
+    /// Space-separated toneless Sok-phah key hint for a canonical TL reading.
+    pub(crate) fn sokphah_key_hint(&self, record_tl: &str) -> String {
+        dispatch::sh_key_hint_from_tl(record_tl).unwrap_or_default()
+    }
+
     fn clear_host_cursor(&mut self) {
         self.state.surrounding = SurroundingCursor::Unavailable;
     }
@@ -424,6 +435,7 @@ impl WebSession {
             &self.runtime.strings(),
             self.state.language_mode,
             settings.engine_settings().input_mode,
+            settings.is_typing_sokphah(),
         )
     }
 
@@ -489,6 +501,33 @@ impl WebSession {
         u64::try_from(self.clock.now_ms()).unwrap_or(0)
     }
 
+    /// Unicode scalar offsets of virtual syllable boundaries inside the active
+    /// Sok-phah preedit `text`, shifted past any nailed prefix.
+    fn preedit_boundaries(&self, text: &str) -> Vec<u32> {
+        let Some(coordinator) = self.runtime.try_coordinator() else {
+            return Vec::new();
+        };
+        let Some(manager) = coordinator.manager_ref(CONTEXT) else {
+            return Vec::new();
+        };
+        if !manager.is_composing()
+            || !manager.is_sokphah_composition()
+            || manager.display_text() != text
+        {
+            return Vec::new();
+        }
+        let raw = manager.raw_input();
+        if raw.is_empty() || !text.ends_with(raw) {
+            return Vec::new();
+        }
+        let tail_byte_start = text.len() - raw.len();
+        let tail_char_start = text[..tail_byte_start].chars().count();
+        dispatch::sh_syllable_boundaries(raw)
+            .into_iter()
+            .map(|offset| (tail_char_start + raw[..offset].chars().count()) as u32)
+            .collect()
+    }
+
     /// `announced` is what the flash says, for a reply that announces.
     fn reply(&self, handled: bool, emits: &[Emit], announced: Option<String>) -> String {
         let mode = ModeText {
@@ -509,7 +548,11 @@ impl WebSession {
                 .enumerate()
                 .map(|(index, emit)| {
                     let list = (laid_out == Some(index)).then(|| wire_list(self.selection()));
-                    wire_emit(emit, &mode, list, lengths)
+                    let boundaries = match emit {
+                        Emit::Preedit { text, .. } => self.preedit_boundaries(text),
+                        _ => Vec::new(),
+                    };
+                    wire_emit(emit, &mode, list, lengths, boundaries)
                 })
                 .collect(),
             settings: self.settings.take_unsent(),
@@ -2102,7 +2145,6 @@ mod tests {
             false
         );
     }
-
     #[test]
     fn tps_direct_candidate_window_shows_on_typing_and_respects_master_toggle() {
         let mut session = session();
@@ -2145,5 +2187,93 @@ mod tests {
         let suppressed = parsed(session.key_down(&press("1", "Digit1")));
         assert_eq!(suppressed["handled"], true);
         assert!(!emit_types(&suppressed).contains(&"lookupTable"));
+    }
+
+    #[test]
+    fn sokphah_preedit_emits_virtual_syllable_boundaries() {
+        let mut session = session();
+        let last_preedit = |reply: &str| {
+            let value: Value = serde_json::from_str(reply).unwrap();
+            value["emits"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .rev()
+                .find(|emit| emit["type"] == "preedit")
+                .cloned()
+                .expect("preedit emit")
+        };
+        let type_ascii = |session: &mut WebSession, text: &str| {
+            let mut last = String::new();
+            for ch in text.chars() {
+                let code = if ch.is_ascii_alphabetic() {
+                    format!("Key{}", ch.to_ascii_uppercase())
+                } else if ch.is_ascii_digit() {
+                    format!("Digit{ch}")
+                } else if ch == '-' {
+                    "Minus".to_owned()
+                } else {
+                    "Unidentified".to_owned()
+                };
+                last = session.key_down(&press(&ch.to_string(), &code));
+            }
+            last
+        };
+
+        session
+            .set_settings(r#"{"values":{"sokphahEnabled":true}}"#)
+            .unwrap();
+
+        let tj5 = last_preedit(&type_ascii(&mut session, "tj5"));
+        assert_eq!(tj5["text"], "tj5");
+        assert!(tj5.get("boundaries").is_none());
+
+        let tj5w = last_preedit(&type_ascii(&mut session, "w"));
+        assert_eq!(tj5w["text"], "tj5w");
+        assert_eq!(tj5w["boundaries"], json!([3]));
+
+        let tj5wzn5 = last_preedit(&type_ascii(&mut session, "zn5"));
+        assert_eq!(tj5wzn5["text"], "tj5wzn5");
+        assert_eq!(tj5wzn5["caret"], 7);
+        assert_eq!(tj5wzn5["boundaries"], json!([3]));
+
+        // Moving the caret left preserves boundaries and shifts only caret.
+        // `session()` runs with `DesktopPlatform::Linux`, whose caret chord is Ctrl+ArrowLeft.
+        let left = BrowserKey {
+            key: "ArrowLeft".to_owned(),
+            code: "ArrowLeft".to_owned(),
+            ctrl: true,
+            ..BrowserKey::default()
+        };
+        let moved = last_preedit(&session.key_down(&left));
+        assert_eq!(moved["text"], "tj5wzn5");
+        assert_eq!(moved["caret"], 6);
+        assert_eq!(moved["boundaries"], json!([3]));
+
+        session.end_session();
+
+        // Explicit hyphen suppresses virtual boundary.
+        let hyphenated = last_preedit(&type_ascii(&mut session, "tj5-wzn5"));
+        assert_eq!(hyphenated["text"], "tj5-wzn5");
+        assert!(hyphenated.get("boundaries").is_none());
+
+        session.end_session();
+
+        // Non-Sok-phah TL emits no boundaries.
+        session
+            .set_settings(r#"{"values":{"inputMode":"tl","sokphahEnabled":false}}"#)
+            .unwrap();
+        let tl = last_preedit(&type_ascii(&mut session, "taiuan"));
+        assert_eq!(tl["text"], "taiuan");
+        assert!(tl.get("boundaries").is_none());
+    }
+
+    #[test]
+    fn sokphah_key_hint_returns_space_separated_toneless_keys() {
+        let session = session();
+        assert_eq!(session.sokphah_key_hint("tâi-uân"), "tj wzn/wud");
+        assert_eq!(session.sokphah_key_hint("liáu-āu"), "lig wg");
+        assert_eq!(session.sokphah_key_hint("tńg--lâi"), "tx lj");
+        assert_eq!(session.sokphah_key_hint(""), "");
     }
 }

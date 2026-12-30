@@ -61,6 +61,55 @@ function drawCell({ text, annotation }, label, position, flags) {
 /** Between the composition and a list beside it. */
 const LIST_GAP = 8;
 
+/**
+ * Renders `text` with an inline caret mark at `caret` and zero-character
+ * visual syllable gaps at `boundaries` (all Unicode scalar offsets).
+ * Placing `.preedit-caret` before `.preedit-gap` at the same index keeps the
+ * caret attached to the preceding syllable while keeping `textContent` exact.
+ * @param {HTMLElement} container
+ * @param {string} text
+ * @param {number} caret
+ * @param {readonly number[]} [boundaries]
+ * @returns {void}
+ */
+export function renderPreedit(container, text, caret, boundaries = []) {
+  const characters = Array.from(text);
+  const clampedCaret = Math.max(0, Math.min(caret, characters.length));
+  const boundarySet = new Set(
+    boundaries.filter((offset) => offset > 0 && offset < characters.length),
+  );
+  /** @type {Array<string | HTMLSpanElement>} */
+  const nodes = [];
+  let buffer = "";
+  const flush = () => {
+    if (buffer.length > 0) {
+      nodes.push(buffer);
+      buffer = "";
+    }
+  };
+  for (let i = 0; i <= characters.length; i++) {
+    if (i === clampedCaret) {
+      flush();
+      const mark = document.createElement("span");
+      mark.className = "preedit-caret";
+      mark.textContent = "|";
+      nodes.push(mark);
+    }
+    if (boundarySet.has(i)) {
+      flush();
+      const gap = document.createElement("span");
+      gap.className = "preedit-gap";
+      gap.setAttribute("aria-hidden", "true");
+      nodes.push(gap);
+    }
+    if (i < characters.length) {
+      buffer += characters[i];
+    }
+  }
+  flush();
+  container.replaceChildren(...nodes);
+}
+
 export class Panel {
   /** @type {HTMLElement} */
   #root;
@@ -186,20 +235,14 @@ export class Panel {
   }
 
   /**
-   * `caret` counts Unicode scalars.
+   * `caret` and `boundaries` count Unicode scalars.
    * @param {string} text
    * @param {number} caret
+   * @param {readonly number[]} [boundaries]
    * @returns {void}
    */
-  showPreedit(text, caret) {
-    const characters = Array.from(text);
-    const mark = document.createElement("span");
-    mark.textContent = "|";
-    this.#preedit.replaceChildren(
-      characters.slice(0, caret).join(""),
-      mark,
-      characters.slice(caret).join(""),
-    );
+  showPreedit(text, caret, boundaries = []) {
+    renderPreedit(this.#preedit, text, caret, boundaries);
   }
 
   /** @returns {void} */
@@ -363,7 +406,9 @@ export class Panel {
       ...shown.map((cell, position) =>
         drawCell(cell, labels[position], position, {
           isCurrent: cursorVisible && start + position === cursor,
-          isLiteral: labels[position] === "",
+          isLiteral: page
+            ? page.leadCellIsUnkeyed && start + position === 0
+            : labels[position] === "",
         }),
       ),
     );

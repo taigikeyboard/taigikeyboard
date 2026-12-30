@@ -15,6 +15,7 @@ import { wireSave } from "./save.js";
 import { Settings } from "./settings.js";
 import { drawShortcuts } from "./shortcuts.js";
 import { drawBuild, Sidebar } from "./sidebar.js";
+import { SokphahKeyboard } from "./sokphah_keyboard.js";
 import { Surface } from "./surface.js";
 import { TelexGuide } from "./telex_guide.js";
 import { TpsKeyboard } from "./tps_keyboard.js";
@@ -24,6 +25,7 @@ import { TpsKeyboard } from "./tps_keyboard.js";
 /** @typedef {import("../types/shared.d.ts").WireEmit} WireEmit */
 /** @typedef {import("../types/shared.d.ts").WireModeLine} WireModeLine */
 /** @typedef {import("../types/shared.d.ts").WireShortcuts} WireShortcuts */
+/** @typedef {import("../types/shared.d.ts").WireSokphahRow} WireSokphahRow */
 /** @typedef {import("../types/shared.d.ts").WireTelexGuide} WireTelexGuide */
 /** @typedef {import("../types/shared.d.ts").WireTpsRow} WireTpsRow */
 
@@ -113,6 +115,17 @@ const tpsKeyboard = new TpsKeyboard(
     apply(call((session) => session.tpsShiftPress()));
   },
 );
+const sokphahKeyboard = new SokphahKeyboard(
+  requireElement("sokphah-keyboard"),
+  (key) => {
+    focusForCap();
+    if (surface.takeForeignChange()) {
+      run((current) => current.caretMoved());
+    }
+    syncHostCursor();
+    apply(call((session) => session.sokphahKeyPress(key)));
+  },
+);
 
 /**
  * The next physical key belongs in the text too, not to a sidebar control. A
@@ -128,7 +141,6 @@ function focusForCap() {
     typeInto(editorSurface);
   }
 }
-
 const telexGuide = new TelexGuide(requireElement("telex-guide"));
 const sidebar = new Sidebar(
   requireElement("sidebar-toggle"),
@@ -331,6 +343,11 @@ async function start() {
     tpsKeyboard.draw(
       /** @type {WireTpsRow[]} */ (JSON.parse(starting.tpsKeyboardRows())),
     );
+    sokphahKeyboard.draw(
+      /** @type {WireSokphahRow[]} */ (
+        JSON.parse(starting.sokphahKeyboardRows())
+      ),
+    );
     redrawTelexGuide();
     redrawModeLine();
     editor.setEditable(true);
@@ -389,7 +406,7 @@ function call(action) {
 function applyEmit(emit) {
   switch (emit.type) {
     case "preedit":
-      panel.showPreedit(emit.text, emit.caret);
+      panel.showPreedit(emit.text, emit.caret, emit.boundaries);
       break;
     case "clearPreedit":
       panel.clearPreedit();
@@ -427,6 +444,9 @@ function applyEmit(emit) {
       break;
     case "tpsKeyboardCapTyped":
       tpsKeyboard.flash(emit.row, emit.cap);
+      break;
+    case "sokphahKeyboardCapTyped":
+      sokphahKeyboard.flash(emit.row, emit.cap);
       break;
   }
 }
@@ -689,7 +709,11 @@ document.addEventListener(
   "pointerdown",
   (event) => {
     const target = /** @type {Node | null} */ (event.target);
-    if (!panel.contains(target) && !tpsKeyboard.contains(target)) {
+    if (
+      !panel.contains(target) &&
+      !tpsKeyboard.contains(target) &&
+      !sokphahKeyboard.contains(target)
+    ) {
       run((current) => current.caretMoved());
       apply(call((current) => current.commitComposition()));
     } else {
