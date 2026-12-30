@@ -371,11 +371,20 @@ body.practice #editor[hidden] {
   text-decoration: line-through;
 }
 
-/* Keep `#editor` tall so `Panel.place()` has full vertical room for all four
-   candidate layouts and `#telex-guide` below the single-line input. */
+/* Let `#editor` flex-shrink like `index.html` so the mini keyboard stays in
+   the viewport on shorter or zoomed windows. `#input` + `#start-hint` fit in
+   ~5rem, and `Panel.place()` fits the candidate list to `#editor`'s height. */
 body.practice #editor {
-  min-height: 18rem;
+  min-height: 5.5rem;
   align-items: center;
+}
+
+/* `body.practice main` already spaces its children with `gap`; drop the
+   shared `margin-top` that `style.css` adds for `index.html` (whose `main`
+   has no `gap`). */
+body.practice .actions,
+body.practice #tps-keyboard {
+  margin-top: 0;
 }
 
 .input-wrap {
@@ -481,6 +490,161 @@ body.practice .practice-section-note {
   .prompt-upcoming {
     grid-column: 2;
   }
+}
+
+/* Compact practice chrome on shorter or zoomed (>100%) viewports so the
+   mini keyboard stays on screen without scrolling, matching `index.html`.
+   Use `padding-top`/`padding-bottom` rather than shorthand `padding` so
+   `:root[data-sidebar="open"] body` keeps its docked sidebar `padding-left`. */
+@media (max-height: 55rem) {
+  body.practice {
+    padding-bottom: 1rem;
+  }
+
+  .practice-bar {
+    gap: 0.5rem;
+    margin-bottom: 0.6rem;
+  }
+
+  body.practice .title-row h1 {
+    font-size: 1.75rem;
+  }
+
+  body.practice main {
+    gap: 0.6rem;
+  }
+
+  .practice-stats {
+    min-height: 0;
+  }
+
+  .stat {
+    padding: 0.35rem 0.5rem;
+  }
+
+  .practice-card {
+    row-gap: 0.25rem;
+    padding: 0.9rem 1.25rem 0.8rem;
+  }
+
+  .prompt-outgoing,
+  .prompt-word,
+  .prompt-upcoming {
+    font-size: clamp(1.65rem, 5.5vw, 2.25rem);
+  }
+}
+
+/* On viewports wide enough that `#sidebar-toggle` sits in the left gutter,
+   reclaim top padding too. */
+@media (max-height: 55rem) and (min-width: 46rem) {
+  body.practice {
+    padding-top: 1.5rem;
+  }
+}
+
+/* Inline stat label + value when there is room across three columns. */
+@media (max-height: 55rem) and (min-width: 35rem) {
+  .stat {
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 0.1rem 0.45rem;
+  }
+
+  .stat strong {
+    margin-top: 0;
+    font-size: 1rem;
+  }
+}
+
+@media (max-height: 46.25rem) {
+  body.practice {
+    padding-bottom: 0.5rem;
+  }
+
+  .practice-bar {
+    gap: 0.35rem;
+    margin-bottom: 0.4rem;
+  }
+
+  body.practice .title-row h1 {
+    font-size: 1.375rem;
+  }
+
+  .practice-controls {
+    gap: 0.35rem 0.65rem;
+  }
+
+  .mode-switch label {
+    padding: 0.2rem 0.55rem;
+  }
+
+  .preset-button,
+  .practice-button {
+    min-height: 1.75rem;
+    padding-block: 0.15rem;
+  }
+
+  body.practice main {
+    gap: 0.4rem;
+  }
+
+  .stat {
+    padding: 0.25rem 0.5rem;
+  }
+
+  .practice-card {
+    row-gap: 0.15rem;
+    padding: 0.6rem 1rem 0.55rem;
+  }
+
+  .prompt-outgoing,
+  .prompt-word,
+  .prompt-upcoming {
+    font-size: clamp(1.4rem, 4.5vw, 1.85rem);
+  }
+
+  .prompt-hint {
+    font-size: 0.9375rem;
+  }
+
+  body.practice #editor {
+    min-height: 4.125rem;
+  }
+
+  .input-wrap {
+    margin-top: 0;
+  }
+
+  #input {
+    min-height: 42px;
+    padding: 6px 14px;
+    font-size: 20px;
+    line-height: 28px;
+  }
+
+  .start-hint {
+    margin-top: 0.25rem;
+  }
+
+  body.practice .actions {
+    min-height: 1.75rem;
+  }
+
+  body.practice #retry {
+    min-height: 1.75rem;
+  }
+}
+
+@media (max-height: 46.25rem) and (min-width: 46rem) {
+  body.practice {
+    padding-top: 0.75rem;
+  }
+}
+
+/* `#telex-guide` sits `bottom: 24px` inside `#editor` and never shares the
+   screen with a mini keyboard; keep room below `#input` so it cannot overlap. */
+:root[data-telex-guide] body.practice #editor {
+  min-height: 18rem;
 }
 
 @media (prefers-reduced-motion: reduce) {

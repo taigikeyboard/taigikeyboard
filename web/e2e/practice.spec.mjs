@@ -518,3 +518,125 @@ test("handles same-mode click mid-composition, paste-started countdown, and fore
   await expect(page.locator("#stat-progress")).toHaveText("1");
   await expect(page.locator("#stat-time")).not.toHaveText("60.0s");
 });
+
+test("keeps the mini keyboard in view without scrolling across normal and zoomed viewports", async ({
+  page,
+}) => {
+  await openPractice(page, {
+    settings: { inputMode: "tps", tpsKeyboardShown: true },
+  });
+  const kb = page.locator("#tps-keyboard");
+  await expect(kb).toBeVisible();
+
+  for (const viewport of [
+    { width: 1440, height: 800 },
+    { width: 1536, height: 760 },
+    { width: 1280, height: 720 },
+    { width: 1152, height: 640 },
+    { width: 1280, height: 633 },
+    { width: 960, height: 533 },
+  ]) {
+    await page.setViewportSize(viewport);
+    const label = `${viewport.width}x${viewport.height}`;
+    const scroll = await page.evaluate(() => ({
+      scrollHeight: document.documentElement.scrollHeight,
+      clientHeight: document.documentElement.clientHeight,
+    }));
+    expect(scroll.scrollHeight, label).toBeLessThanOrEqual(
+      scroll.clientHeight + 0.5,
+    );
+    const kbBox = await kb.boundingBox();
+    const wordBox = await page.locator("#prompt-word").boundingBox();
+    const inputBox = await page.locator("#input").boundingBox();
+    expect(kbBox, label).not.toBeNull();
+    expect(wordBox, label).not.toBeNull();
+    expect(inputBox, label).not.toBeNull();
+    expect(kbBox?.y ?? -1, label).toBeGreaterThanOrEqual(0);
+    expect((kbBox?.y ?? 0) + (kbBox?.height ?? 0), label).toBeLessThanOrEqual(
+      viewport.height + 0.5,
+    );
+    expect(wordBox?.y ?? -1, label).toBeGreaterThanOrEqual(0);
+    expect(
+      (inputBox?.y ?? 0) + (inputBox?.height ?? 0),
+      label,
+    ).toBeLessThanOrEqual(viewport.height + 0.5);
+  }
+
+  // Docked sidebar open at 1152x640 must keep the mini keyboard in view and
+  // clear the practice header horizontally.
+  await page.setViewportSize({ width: 1152, height: 640 });
+  await openPractice(page, {
+    docked: true,
+    settings: { inputMode: "tps", tpsKeyboardShown: true },
+  });
+  await expect(kb).toBeVisible();
+  const dockedScroll = await page.evaluate(() => ({
+    scrollHeight: document.documentElement.scrollHeight,
+    clientHeight: document.documentElement.clientHeight,
+  }));
+  expect(dockedScroll.scrollHeight).toBeLessThanOrEqual(
+    dockedScroll.clientHeight + 0.5,
+  );
+  const dockedKbBox = await kb.boundingBox();
+  const barBox = await page.locator(".practice-bar").boundingBox();
+  const sidebarBox = await page.locator("#sidebar").boundingBox();
+  expect(dockedKbBox).not.toBeNull();
+  expect(barBox).not.toBeNull();
+  expect(sidebarBox).not.toBeNull();
+  expect(
+    (dockedKbBox?.y ?? 0) + (dockedKbBox?.height ?? 0),
+  ).toBeLessThanOrEqual(640.5);
+  expect(barBox?.x ?? 0).toBeGreaterThanOrEqual(
+    (sidebarBox?.x ?? 0) + (sidebarBox?.width ?? 0) - 1,
+  );
+
+  // Narrow viewport (< 46rem) keeps top padding so #sidebar-toggle never
+  // overlaps the practice header.
+  await page.setViewportSize({ width: 500, height: 640 });
+  const narrowBarBox = await page.locator(".practice-bar").boundingBox();
+  const toggleBox = await page.locator("#sidebar-toggle").boundingBox();
+  expect(narrowBarBox).not.toBeNull();
+  expect(toggleBox).not.toBeNull();
+  expect(narrowBarBox?.y ?? 0).toBeGreaterThanOrEqual(
+    (toggleBox?.y ?? 0) + (toggleBox?.height ?? 0) - 1,
+  );
+});
+
+test("keeps candidate panel and Telex guide clear of surrounding controls at zoomed viewport", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1152, height: 640 });
+  await openPractice(page, {
+    settings: { inputMode: "tps", tpsKeyboardShown: true },
+  });
+  const input = page.locator("#input");
+  const kb = page.locator("#tps-keyboard");
+  await expect(kb).toBeVisible();
+  await input.press("1");
+  await input.press("8");
+  await input.press("ArrowDown");
+  const panel = page.locator("#panel");
+  await expect(panel).toBeVisible();
+  const panelBox = await panel.boundingBox();
+  const kbBox = await kb.boundingBox();
+  expect(panelBox).not.toBeNull();
+  expect(kbBox).not.toBeNull();
+  expect(panelBox?.height ?? 0).toBeGreaterThan(30);
+  expect((panelBox?.y ?? 0) + (panelBox?.height ?? 0)).toBeLessThanOrEqual(
+    (kbBox?.y ?? 0) + 1,
+  );
+  expect((kbBox?.y ?? 0) + (kbBox?.height ?? 0)).toBeLessThanOrEqual(640.5);
+
+  await openPractice(page, {
+    settings: { toneInputScheme: "telex", telexGuideShown: true },
+  });
+  const guide = page.locator("#telex-guide");
+  await expect(guide).toBeVisible();
+  const guideBox = await guide.boundingBox();
+  const inputBox = await page.locator("#input").boundingBox();
+  expect(guideBox).not.toBeNull();
+  expect(inputBox).not.toBeNull();
+  expect(guideBox?.y ?? 0).toBeGreaterThanOrEqual(
+    (inputBox?.y ?? 0) + (inputBox?.height ?? 0) - 1,
+  );
+});
