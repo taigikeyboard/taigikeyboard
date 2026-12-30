@@ -98,15 +98,26 @@ impl ShortcutAction {
     /// keys for the guide to show (roadmap § D3).
     pub fn is_inert_under(self, mode: InputMode) -> bool {
         match self {
-            Self::ToggleTranslateSwapped
-            | Self::CycleCandidateDisplayMode
-            | Self::ShowTelexGuide => mode == InputMode::Tps,
+            Self::ToggleTranslateSwapped | Self::CycleCandidateDisplayMode => {
+                mode == InputMode::Tps
+            }
+            Self::ShowTelexGuide => mode == InputMode::Tps,
             Self::ToggleRomanization
             | Self::ToggleTps
             | Self::ShowTpsKeyboard
             | Self::ShowSymbolPicker
             | Self::OpenLastSettingsPane => false,
         }
+    }
+
+    /// Like [`Self::is_inert_under`], also treating `ShowTelexGuide` as inert
+    /// while Sok-phah is active (`SettingsDocument::is_typing_sokphah`,
+    /// roadmap D12) because Sok-phah uses numeric tones rather than Telex.
+    pub fn is_inert_for(self, settings: &SettingsDocument) -> bool {
+        if self == Self::ShowTelexGuide && settings.is_typing_sokphah() {
+            return true;
+        }
+        self.is_inert_under(settings.choice(&keys::INPUT_MODE))
     }
 
     /// The global action `snapshot` is, if its recorded chord matches — read
@@ -1170,5 +1181,16 @@ mod tests {
             ShortcutAction::ShowTelexGuide.switched_label_key(&settings),
             None
         );
+    }
+
+    #[test]
+    fn sokphah_makes_only_the_telex_guide_inert() {
+        let mut settings = SettingsDocument::default();
+        settings.set_bool(&keys::IS_SOKPHAH_ENABLED, true);
+        assert!(ShortcutAction::ShowTelexGuide.is_inert_for(&settings));
+        assert!(!ShortcutAction::ToggleRomanization.is_inert_for(&settings));
+        assert!(!ShortcutAction::ToggleTranslateSwapped.is_inert_for(&settings));
+        assert!(!ShortcutAction::CycleCandidateDisplayMode.is_inert_for(&settings));
+        assert!(!ShortcutAction::ShowTpsKeyboard.is_inert_for(&settings));
     }
 }

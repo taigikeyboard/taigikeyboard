@@ -197,10 +197,11 @@ pub fn process_key(
     let composing_state = composing_state(runtime, token);
     let is_composing = composing_state.is_composing();
     let is_showing_candidates = !state.candidates.is_empty();
-    let intent = ComposingKeyIntent::intent(
+    let intent = ComposingKeyIntent::intent_with_focus(
         snapshot,
         composing_state,
         is_showing_candidates,
+        state.is_candidate_list_focused,
         &bindings,
         runtime.platform(),
     );
@@ -520,7 +521,7 @@ fn commit_left_by_mode_change(
         .unwrap_or_else(|poisoned| poisoned.into_inner());
     let is_left_by_mode_change = coordinator
         .manager_ref(token)
-        .is_some_and(|manager| manager.is_left_by_mode_change(settings.choice(&keys::INPUT_MODE)));
+        .is_some_and(|manager| manager.is_left_by_mode_change(settings));
     if !is_left_by_mode_change {
         return;
     }
@@ -589,6 +590,9 @@ pub fn click_from_panel(
             return Vec::new();
         };
         state.selection.select(index);
+        if settings.is_typing_sokphah() {
+            state.is_candidate_list_focused = true;
+        }
     }
     let mut emits = Vec::new();
     present_table(runtime, state, &settings, &bindings, &mut emits);
@@ -666,7 +670,7 @@ pub fn tps_shift_tap(
             let manager = coordinator.claim(token);
             manager.is_composing()
                 && manager.is_tps_composition()
-                && !manager.is_left_by_mode_change(settings.choice(&keys::INPUT_MODE))
+                && !manager.is_left_by_mode_change(&settings)
         }
     };
     if !is_active_tps {
@@ -685,6 +689,42 @@ pub fn tps_shift_tap(
     Some(reply.emits)
 }
 
+/// A click on a cap of the on-screen Sok-phah mini keyboard: types that key
+/// directly into the composition (unfocusing any focused list), ignored
+/// outside Sok-phah, off the 36-cap panel, or in English mode.
+pub fn sokphah_keyboard_press(
+    runtime: &DesktopRuntime,
+    token: ContextToken,
+    state: &mut EngineState,
+    key: &str,
+) -> Vec<Emit> {
+    let settings = runtime.settings.current();
+    let Some(intent) =
+        ComposingKeyIntent::sokphah_keyboard_press(key, settings.is_typing_sokphah())
+    else {
+        return Vec::new();
+    };
+    if state.language_mode.is_english() {
+        return Vec::new();
+    }
+    let bindings = ComposingKeyBindings::from_document(&settings, runtime.platform());
+    let mut emits = Vec::new();
+    if state.symbol_picker.take().is_some() {
+        present_table(runtime, state, &settings, &bindings, &mut emits);
+    }
+    runtime.prepare_for_first_key();
+    let mut reply = run_key(
+        runtime,
+        token,
+        state,
+        &KeyEventSnapshot::default(),
+        intent,
+        &settings,
+        &bindings,
+    );
+    emits.append(&mut reply.emits);
+    emits
+}
 /// The Windows `run_key` + `perform_work`, against the recorder.
 fn run_key(
     runtime: &DesktopRuntime,
@@ -723,6 +763,7 @@ fn run_key(
             && was_composing_armed
             && spaces_candidate_commits(settings),
         selection: &mut state.selection,
+        is_candidate_list_focused: &mut state.is_candidate_list_focused,
         is_vertical: is_vertical_layout(settings),
     };
     let handled = perform_intent(

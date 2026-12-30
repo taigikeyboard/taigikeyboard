@@ -33,7 +33,7 @@ pub fn perform_global(
 ) -> Vec<Emit> {
     let settings = runtime.settings.current();
     let mut emits = Vec::new();
-    if action.is_inert_under(settings.choice(&keys::INPUT_MODE)) {
+    if action.is_inert_for(&settings) {
         return emits;
     }
     // Resolved once, before the action's write: the tables below are laid
@@ -90,12 +90,19 @@ pub fn mode_label(runtime: &DesktopRuntime, settings: &SettingsDocument) -> Stri
     if input_mode == InputMode::Tps {
         return strings.resolve(input_mode.label_key()).to_owned();
     }
-    let romanization = input_mode.label_key();
+    let romanization = if settings.is_typing_sokphah() {
+        format!(
+            "{} · {}",
+            strings.resolve(input_mode.label_key()),
+            strings.resolve(crate::strings::StringKey::SettingsSokPhahMode)
+        )
+    } else {
+        strings.resolve(input_mode.label_key()).to_owned()
+    };
     let engine_settings = settings.engine_settings();
     let display_mode = engine_settings.candidate_display_mode;
     let label = format!(
-        "{} · {}",
-        strings.resolve(romanization),
+        "{romanization} · {}",
         strings.resolve(display_mode.label_key())
     );
     if display_mode != CandidateDisplayMode::SideBySide {
@@ -221,6 +228,7 @@ pub(super) fn pick_symbol(
         is_swap_armed,
         is_composing_swallow_armed: false,
         selection: &mut state.selection,
+        is_candidate_list_focused: &mut state.is_candidate_list_focused,
         is_vertical: is_vertical_layout(settings),
     };
     {

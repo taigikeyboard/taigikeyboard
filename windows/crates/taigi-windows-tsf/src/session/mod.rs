@@ -226,9 +226,9 @@ impl TextService_Impl {
         let is_left_by_mode_change = runtime
             .try_coordinator()
             .and_then(|coordinator| {
-                coordinator.manager_ref(token).map(|manager| {
-                    manager.is_left_by_mode_change(settings.choice(&keys::INPUT_MODE))
-                })
+                coordinator
+                    .manager_ref(token)
+                    .map(|manager| manager.is_left_by_mode_change(&settings))
             })
             .unwrap_or(false);
         if is_left_by_mode_change {
@@ -1028,7 +1028,7 @@ impl TextService_Impl {
     /// space in the document, whatever the mode.
     pub(crate) fn perform_global(&self, action: ShortcutAction, identity: usize) {
         let runtime = Runtime::shared();
-        if action.is_inert_under(runtime.settings.current().choice(&keys::INPUT_MODE)) {
+        if action.is_inert_for(&runtime.settings.current()) {
             return;
         }
         let token = self

@@ -1276,7 +1276,7 @@ fn a_switch_across_tps_leaves_the_composition_behind() {
     let _lock = engine_lock();
     let mut rig = rig();
     rig.type_tps(&GA_BA);
-    assert!(!rig.manager.is_left_by_mode_change(InputMode::Tps));
+    assert!(!rig.manager.is_left_by_mode_change(&rig.settings.current()));
     // trace, read by running: `ㄍㄚ ㄅㄚ˫` shows 家罷.
     assert_eq!(rig.recorder.preedits().last(), Some(&"家罷"));
     rig.settings
@@ -1284,15 +1284,15 @@ fn a_switch_across_tps_leaves_the_composition_behind() {
     // A fetch after the switch mirrors the same composition: it keeps the
     // mode the composition began in.
     rig.manager.fetch_candidates();
-    assert!(rig.manager.is_left_by_mode_change(InputMode::Tl));
+    assert!(rig.manager.is_left_by_mode_change(&rig.settings.current()));
     assert_eq!(rig.commit_composition().as_deref(), Some("家罷"));
-    assert!(!rig.manager.is_left_by_mode_change(InputMode::Tl));
+    assert!(!rig.manager.is_left_by_mode_change(&rig.settings.current()));
 
     // The other way: a romanization composition under TPS.
     rig.type_text("tsiah8-png7");
     rig.settings
         .edit(|document| document.set_choice(&keys::INPUT_MODE, InputMode::Tps));
-    assert!(rig.manager.is_left_by_mode_change(InputMode::Tps));
+    assert!(rig.manager.is_left_by_mode_change(&rig.settings.current()));
     assert_eq!(
         rig.commit_composition().as_deref(),
         Some("tsia\u{30d}h-pn\u{304}g")
@@ -1305,5 +1305,20 @@ fn a_switch_across_tps_leaves_the_composition_behind() {
     rig.settings
         .edit(|document| document.set_choice(&keys::INPUT_MODE, InputMode::Poj));
     assert!(rig.manager.is_composing());
-    assert!(!rig.manager.is_left_by_mode_change(InputMode::Poj));
+    assert!(!rig.manager.is_left_by_mode_change(&rig.settings.current()));
+
+    // Full romanization → Sok-phah crosses alphabet families; TL ↔ POJ inside
+    // Sok-phah stays in the same family.
+    rig.settings
+        .edit(|document| document.set_bool(&keys::IS_SOKPHAH_ENABLED, true));
+    assert!(rig.manager.is_left_by_mode_change(&rig.settings.current()));
+    let _ = rig.commit_composition();
+    rig.type_text("tj5");
+    assert!(!rig.manager.is_left_by_mode_change(&rig.settings.current()));
+    rig.settings
+        .edit(|document| document.set_choice(&keys::INPUT_MODE, InputMode::Tl));
+    assert!(!rig.manager.is_left_by_mode_change(&rig.settings.current()));
+    rig.settings
+        .edit(|document| document.set_bool(&keys::IS_SOKPHAH_ENABLED, false));
+    assert!(rig.manager.is_left_by_mode_change(&rig.settings.current()));
 }

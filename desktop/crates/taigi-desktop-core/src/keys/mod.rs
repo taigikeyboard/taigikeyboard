@@ -22,6 +22,7 @@ mod shortcut_actions;
 pub mod shortcut_labels;
 mod slot_key_set;
 mod snapshot;
+mod sokphah_keyboard_rows;
 mod symbol_picker;
 mod telex_guide_rows;
 mod tone_input_scheme;
@@ -48,6 +49,9 @@ pub use shift_tap::{
 pub use shortcut_actions::{global_rejection, ShortcutAction, ShortcutConflicts};
 pub use slot_key_set::CandidateSlotKeySet;
 pub use snapshot::{KeyEventSnapshot, KeyModifiers, LineEdgeKey, NavigationKey};
+pub use sokphah_keyboard_rows::{
+    sokphah_keyboard_cap_of, sokphah_keyboard_rows, SokphahKeyCap, SokphahKeyboardRow,
+};
 pub use symbol_picker::SymbolPickerIntent;
 pub use telex_guide_rows::{telex_guide_rows, TelexGuideRow};
 pub use tone_input_scheme::ToneInputScheme;

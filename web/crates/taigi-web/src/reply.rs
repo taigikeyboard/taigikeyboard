@@ -80,6 +80,10 @@ pub(crate) enum WireEmit<'a> {
         row: usize,
         cap: usize,
     },
+    SokphahKeyboardCapTyped {
+        row: usize,
+        cap: usize,
+    },
 }
 
 /// The panel's lengths as `CandidateMetrics` resolves them, whole pixels, each
@@ -515,6 +519,10 @@ pub(crate) fn wire_emit<'a>(
         Emit::OpenSettings => WireEmit::OpenSettings,
         Emit::ToggleTpsKeyboard => WireEmit::ToggleTpsKeyboard,
         Emit::TpsKeyboardCapTyped(index) => WireEmit::TpsKeyboardCapTyped {
+            row: index.row,
+            cap: index.cap,
+        },
+        Emit::SokphahKeyboardCapTyped(index) => WireEmit::SokphahKeyboardCapTyped {
             row: index.row,
             cap: index.cap,
         },

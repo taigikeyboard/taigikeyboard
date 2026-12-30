@@ -78,6 +78,7 @@ pub fn key_path_settings() -> Vec<KeyPathSetting> {
         keys::IS_TPS_MANUAL_CONVERSION_ENABLED,
         keys::IS_TPS_MANUAL_CONVERSION_INN_VARIANT_ENABLED,
         keys::IS_TPS_DIRECT_CANDIDATE_WINDOW_ENABLED,
+        keys::IS_SOKPHAH_ENABLED,
         keys::IS_CUSTOM_DICT_ENABLED,
         keys::IS_KAUTIAN_ENABLED,
         // Whether a typed romanization key flashes its cap.

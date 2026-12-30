@@ -275,6 +275,11 @@ impl SettingsDocument {
                 }
             }
             InputMethod::Romanization => {
+                // Clear any stored Sok-phah toggle so Windows/Linux (whose
+                // 2-option picker hides Sok-phah) cannot remain stuck greyed out.
+                if self.bool(&keys::IS_SOKPHAH_ENABLED) {
+                    self.set_bool(&keys::IS_SOKPHAH_ENABLED, false);
+                }
                 if self.is_typing_tps() {
                     let target = self.displayed_romanization().input_mode();
                     self.switch_input_mode(InputModeRequest::Pick(target))
@@ -302,17 +307,28 @@ impl SettingsDocument {
         !self.is_typing_tps()
     }
 
-    /// Whether the Keyboard Layout picker takes effect (disabled under TPS).
+    /// Whether the Keyboard Layout picker takes effect (disabled under TPS and
+    /// Sok-phah, whose positions are fixed to QWERTY).
     pub fn allows_keyboard_layout(&self) -> bool {
-        !self.is_typing_tps()
+        !self.is_typing_tps() && !self.is_typing_sokphah()
     }
 
-    /// Whether Tone Keys takes effect (disabled under TPS, which ignores
-    /// `toneInputScheme`).
+    /// Whether Tone Keys takes effect (disabled under TPS and Sok-phah, which
+    /// ignore `toneInputScheme`).
     pub fn allows_tone_input_scheme(&self) -> bool {
+        !self.is_typing_tps() && !self.is_typing_sokphah()
+    }
+
+    /// Whether the Sok-phah shorthand toggle can take effect: any mode except
+    /// TPS, which keeps its own key layout and preserves the stored toggle.
+    pub fn allows_sokphah(&self) -> bool {
         !self.is_typing_tps()
     }
 
+    /// Whether Sok-phah is active right now: enabled and not masked by TPS.
+    pub fn is_typing_sokphah(&self) -> bool {
+        self.allows_sokphah() && self.bool(&keys::IS_SOKPHAH_ENABLED)
+    }
     /// Whether Annotate in Brackets takes effect: a cell shows Hanji, and the
     /// input mode is not TPS, whose Hanji conversion commits as shown — only
     /// the picked words would carry brackets and none a space after
@@ -341,17 +357,17 @@ impl SettingsDocument {
     }
 
     /// Whether Type ts / ch with c takes effect: romanization modes only — TPS
-    /// maps `c` to a phonetic glyph, where `engine_settings` masks the stored
-    /// switch off.
+    /// maps `c` to a phonetic glyph and Sok-phah maps `c` directly to `ts`,
+    /// where `engine_settings` masks the stored switch off.
     pub fn allows_c_affricate(&self) -> bool {
-        !self.is_typing_tps()
+        !self.is_typing_tps() && !self.is_typing_sokphah()
     }
 
     /// Whether Type - with f takes effect: romanization modes only — TPS maps
-    /// `f` to a phonetic glyph, where `engine_settings` masks the stored
-    /// switch off.
+    /// `f` to a phonetic glyph and Sok-phah maps `f` to `ph`/`iu`, where
+    /// `engine_settings` masks the stored switch off.
     pub fn allows_f_hyphen(&self) -> bool {
-        !self.is_typing_tps()
+        !self.is_typing_tps() && !self.is_typing_sokphah()
     }
 
     /// Whether TPS keystroke auto-correct takes effect: TPS input mode only.
@@ -428,9 +444,9 @@ impl SettingsDocument {
         self.allows_han_lo_in_word_hyphen() && self.bool(&keys::IS_HAN_LO_IN_WORD_HYPHEN_ENABLED)
     }
 
-    /// The layout keys are read in: the chosen one, except under TPS, whose
-    /// glyphs keep their QWERTY positions. macOS twin: the picker binding
-    /// and `TaigiInputController` keyboard override (QWERTY under TPS).
+    /// The layout keys are read in: the chosen one, except under TPS and
+    /// Sok-phah, whose positions are fixed to QWERTY. macOS twin: the picker
+    /// binding and `TaigiInputController` keyboard override (QWERTY under TPS).
     pub fn key_reading_layout(&self) -> KeyboardLayout {
         if !self.allows_keyboard_layout() {
             return KeyboardLayout::Qwerty;
@@ -438,11 +454,11 @@ impl SettingsDocument {
         self.choice(&keys::KEYBOARD_LAYOUT)
     }
 
-    /// Whether the Telex guide should be up: the user asked for it and TPS,
-    /// which types no Telex keys, is not being typed (#684). macOS twin:
-    /// `SettingsStore.isTelexGuideWanted`.
+    /// Whether the Telex guide should be up: the user asked for it and neither
+    /// TPS nor Sok-phah, which type no Telex keys, is being typed (#684).
+    /// macOS twin: `SettingsStore.isTelexGuideWanted`.
     pub fn is_telex_guide_wanted(&self) -> bool {
-        !self.is_typing_tps() && self.bool(&keys::TELEX_GUIDE_SHOWN)
+        !self.is_typing_tps() && !self.is_typing_sokphah() && self.bool(&keys::TELEX_GUIDE_SHOWN)
     }
 
     /// Puts every setting the General pane owns back to shipped state.
@@ -570,6 +586,7 @@ impl SettingsDocument {
             is_han_lo_auto_space_enabled: self.effective_han_lo_auto_space(),
             is_han_lo_in_word_hyphen_enabled: self.effective_han_lo_in_word_hyphen(),
             is_learning_paused: self.bool(&keys::LEARNING_PAUSED),
+            is_sokphah_enabled: self.is_typing_sokphah(),
         }
     }
 
@@ -1251,6 +1268,7 @@ mod tests {
             is_han_lo_auto_space_enabled: false,
             is_han_lo_in_word_hyphen_enabled: false,
             is_learning_paused: false,
+            is_sokphah_enabled: false,
         };
         assert_eq!(doc.engine_settings(), expected);
         doc.reset_general();
@@ -1433,7 +1451,6 @@ mod tests {
         assert!(doc.engine_settings().is_tps_auto_correct_enabled);
         assert!(doc.engine_settings().tps_auto_correct_rules.stop_h);
     }
-
     #[test]
     fn tps_manual_conversion_defaults_on_only_under_tps_and_resets_with_general() {
         let mut doc = SettingsDocument::default();
@@ -1519,5 +1536,75 @@ mod tests {
             doc.choice(&keys::SELECTED_SETTINGS_PANE),
             crate::settings::SettingsPane::Appearance
         );
+    }
+
+    #[test]
+    fn sokphah_toggle_is_orthogonal_to_tl_poj_and_masked_under_tps() {
+        let mut doc = SettingsDocument::default();
+        assert!(!doc.is_typing_sokphah());
+        assert!(!doc.engine_settings().is_sokphah_enabled);
+
+        doc.set_bool(&keys::IS_SOKPHAH_ENABLED, true);
+        doc.set_bool(&keys::TPS_KEYBOARD_SHOWN, true);
+        doc.set_bool(&keys::TELEX_GUIDE_SHOWN, true);
+        assert!(doc.is_typing_sokphah());
+        assert!(doc.engine_settings().is_sokphah_enabled);
+        assert!(doc.bool(&keys::TPS_KEYBOARD_SHOWN));
+        assert!(!doc.allows_keyboard_layout());
+        assert!(!doc.allows_tone_input_scheme());
+        assert!(!doc.allows_c_affricate());
+        assert!(!doc.allows_f_hyphen());
+        assert!(!doc.is_telex_guide_wanted());
+        assert_eq!(
+            doc.key_reading_layout(),
+            crate::settings::KeyboardLayout::Qwerty
+        );
+
+        // ToggleRomanization flips TL ↔ POJ while keeping Sok-phah active.
+        assert_eq!(
+            doc.switch_input_mode(InputModeRequest::ToggleRomanization),
+            InputMode::Poj
+        );
+        assert!(doc.is_typing_sokphah());
+        assert_eq!(doc.engine_settings().input_mode, InputMode::Poj);
+        assert!(doc.engine_settings().is_sokphah_enabled);
+
+        // TPS masks Sok-phah without discarding the stored boolean or mini keyboard choice.
+        assert_eq!(
+            doc.switch_input_mode(InputModeRequest::ToggleTps),
+            InputMode::Tps
+        );
+        assert!(!doc.allows_sokphah());
+        assert!(!doc.is_typing_sokphah());
+        assert!(!doc.engine_settings().is_sokphah_enabled);
+        assert!(doc.bool(&keys::TPS_KEYBOARD_SHOWN));
+        assert!(doc.bool(&keys::IS_SOKPHAH_ENABLED));
+
+        // Returning from TPS restores POJ + Sok-phah.
+        assert_eq!(
+            doc.switch_input_mode(InputModeRequest::ToggleTps),
+            InputMode::Poj
+        );
+        assert!(doc.is_typing_sokphah());
+        assert!(doc.bool(&keys::TPS_KEYBOARD_SHOWN));
+
+        // Picking Romanization clears any stored Sok-phah toggle so 2-option
+        // hosts cannot leave the Romanization section stuck greyed out.
+        assert_eq!(
+            doc.set_input_method(InputMethod::Romanization),
+            InputMode::Poj
+        );
+        assert!(!doc.bool(&keys::IS_SOKPHAH_ENABLED));
+        assert!(!doc.is_typing_sokphah());
+        assert!(doc.allows_keyboard_layout());
+        assert!(doc.allows_tone_input_scheme());
+        assert!(doc.allows_c_affricate());
+        assert!(doc.allows_f_hyphen());
+
+        doc.set_bool(&keys::IS_SOKPHAH_ENABLED, true);
+        doc.reset_general();
+        assert!(!doc.contains(keys::IS_SOKPHAH_ENABLED.name));
+        assert!(!doc.contains(keys::TPS_KEYBOARD_SHOWN.name));
+        assert!(!doc.is_typing_sokphah());
     }
 }

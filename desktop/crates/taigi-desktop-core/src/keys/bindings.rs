@@ -43,6 +43,10 @@ pub struct ComposingKeyBindings {
     /// shows the candidate window directly while typing and picks slots with
     /// `CandidateSlotKeySet::TpsShiftedLetters`.
     pub is_tps_direct_candidate_window_enabled: bool,
+    /// Whether Sok-phah shorthand is active (`SettingsDocument::is_typing_sokphah`,
+    /// roadmap D12). Carried here so the classifier arms passive digits and
+    /// focus-gated candidate slots off one value.
+    pub is_sokphah_enabled: bool,
 }
 
 impl Default for ComposingKeyBindings {
@@ -87,6 +91,7 @@ impl ComposingKeyBindings {
             is_candidate_window_enabled: true,
             is_f_hyphen_enabled: false,
             is_tps_direct_candidate_window_enabled: false,
+            is_sokphah_enabled: false,
         }
     }
 
@@ -108,6 +113,7 @@ impl ComposingKeyBindings {
             is_f_hyphen_enabled: document.bool(&keys::IS_F_HYPHEN_ENABLED),
             is_tps_direct_candidate_window_enabled: document
                 .bool(&keys::IS_TPS_DIRECT_CANDIDATE_WINDOW_ENABLED),
+            is_sokphah_enabled: document.is_typing_sokphah(),
             ..Self::resolve(&stored, document.choice(&keys::TONE_INPUT_SCHEME))
         }
     }
@@ -133,6 +139,9 @@ impl ComposingKeyBindings {
                 } else {
                     CandidateSlotKeySet::TpsDigits
                 }
+            }
+            InputMode::Tl | InputMode::Poj if self.is_sokphah_enabled => {
+                CandidateSlotKeySet::Digits
             }
             InputMode::Tl | InputMode::Poj => match self.tone_scheme.slot_key_set() {
                 CandidateSlotKeySet::BareKeys if self.is_f_hyphen_enabled => {
