@@ -86,7 +86,13 @@ final class HostTextWriter {
 
     /// What the host should report right after the last marked replacement,
     /// until one text-change callback has been checked against it.
-    private var expectedEcho: (textBeforeCaret: String, strippedTextBeforeCaret: String?, textAfterCaret: String?, writtenAt: TimeInterval)?
+    private var expectedEcho: (
+        textBeforeCaret: String,
+        strippedTextBeforeCaret: String?,
+        textAfterCaret: String?,
+        commit: String,
+        writtenAt: TimeInterval,
+    )?
 
     init(
         proxy: @escaping () -> UITextDocumentProxy,
@@ -151,13 +157,25 @@ final class HostTextWriter {
         ch == " " || ch == "\u{00A0}"
     }
 
-    static func equalsOrOwnTrailingNbsp(_ actual: String, _ expected: String) -> Bool {
-        if actual == expected {
+    /// Whether `actual` is the `expected` text before the caret, read from the
+    /// same or another starting point. The proxy reports only a stretch of the
+    /// document, and near a line or sentence end that stretch starts somewhere
+    /// else after a commit (observed on iOS 27: `焦\n焦` read back as `焦`, or
+    /// with earlier lines added). So the shorter text must end the longer one,
+    /// and the whole `commit` must be in `actual`. A repeated word is ambiguous:
+    /// `焦` after `焦焦` could also be a deletion, and reads as the same text.
+    static func isSameTextBeforeCaret(_ actual: String, _ expected: String, commit: String) -> Bool {
+        hasSuffixOrOwnTrailingNbsp(actual, expected)
+            || (hasSuffixOrOwnTrailingNbsp(actual, commit) && isSuffixOrOwnTrailingNbsp(actual, of: expected))
+    }
+
+    private static func isSuffixOrOwnTrailingNbsp(_ actual: String, of expected: String) -> Bool {
+        if expected.hasSuffix(actual) {
             return true
         }
         return expected.hasSuffix(" ")
             && actual.hasSuffix("\u{00A0}")
-            && actual.dropLast() == expected.dropLast()
+            && expected.dropLast().hasSuffix(actual.dropLast())
     }
 
     static func hasSuffixOrOwnTrailingNbsp(_ actual: String, _ expected: String) -> Bool {
@@ -291,7 +309,7 @@ final class HostTextWriter {
                 let base = didDeleteSpace ? String(docBefore.dropLast()) : docBefore
                 if !text.isEmpty {
                     let strippedBase = base.hasSuffix("\u{FEFF}") ? String(base.dropLast()) : nil
-                    expectedEcho = (base + text, strippedBase.map { $0 + text }, docAfter, now())
+                    expectedEcho = (base + text, strippedBase.map { $0 + text }, docAfter, text, now())
                 }
                 if shouldArmAnchor {
                     snapshotArmedCaretAnchor(preWriteBefore: base, writtenText: text, after: docAfter)
@@ -317,12 +335,13 @@ final class HostTextWriter {
     /// commit rather than a real edit. UIKit hosts report `unmarkText()` of
     /// non-empty marked text as a text change; the commit it replaced
     /// (`insertText`) raised none. An echo arrives within
-    /// `commitEchoWindow` and shows exactly the expected document around the
-    /// caret: the text before the marked region plus the commit, and the text
-    /// after the caret untouched — the before/after match azooKey's
-    /// `ExpectedEditTracker` makes. Only the first callback after a commit is
+    /// `commitEchoWindow` and shows the expected document around the caret:
+    /// the text before the marked region plus the commit, as far as the proxy
+    /// reports it (`isSameTextBeforeCaret`), and the text after the caret
+    /// untouched — like azooKey's `ExpectedEditTracker`, which compares both
+    /// for equality. Only the first callback after a commit is
     /// checked, so a host that never echoes (Flutter) leaves nothing behind;
-    /// any doubt reads as a real edit.
+    /// anything else reads as a real edit.
     func isEchoOfOwnCommit() -> Bool {
         guard let expected = expectedEcho else { return false }
         expectedEcho = nil
@@ -330,11 +349,15 @@ final class HostTextWriter {
         let proxy = proxy()
         let before = proxy.documentContextBeforeInput ?? ""
         let after = proxy.documentContextAfterInput ?? ""
-        let beforeMatches: Bool = if Self.equalsOrOwnTrailingNbsp(before, expected.textBeforeCaret) {
+        let beforeMatches: Bool = if Self.isSameTextBeforeCaret(
+            before,
+            expected.textBeforeCaret,
+            commit: expected.commit,
+        ) {
             true
         } else if let stripped = expected.strippedTextBeforeCaret,
-                  Self.equalsOrOwnTrailingNbsp(before, stripped),
-                  !Self.equalsOrOwnTrailingNbsp(before, "\u{FEFF}" + stripped)
+                  Self.isSameTextBeforeCaret(before, stripped, commit: expected.commit),
+                  !Self.hasSuffixOrOwnTrailingNbsp(before, "\u{FEFF}" + stripped)
         {
             true
         } else {
@@ -468,7 +491,7 @@ final class HostTextWriter {
         expectedEcho = nil
         if let textBefore = textBeforeMarkedText, !text.isEmpty {
             let stripped = textBefore.hasSuffix("\u{FEFF}") ? String(textBefore.dropLast()) : nil
-            expectedEcho = (textBefore + text, stripped.map { $0 + text }, docAfter, now())
+            expectedEcho = (textBefore + text, stripped.map { $0 + text }, docAfter, text, now())
         }
         if armCaretAnchor {
             snapshotArmedCaretAnchor(preWriteBefore: baseBefore, writtenText: text, after: docAfter)
