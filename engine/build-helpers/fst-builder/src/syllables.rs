@@ -47,7 +47,7 @@ use std::path::Path;
 
 use phonetics::{
     canonicalize_poj_syllable, canonicalize_tl_syllable, canonicalize_tps_syllable,
-    nasal_oo_alias_spelling, tl_numeric_token_to_tps,
+    encode_tl_syllable, nasal_oo_alias_spelling, tl_numeric_token_to_tps,
 };
 
 const INVALID_SAMPLE_LIMIT: usize = 10;
@@ -125,9 +125,12 @@ pub(crate) fn run_build_with_options(
     let mut keys: Vec<String> = Vec::new();
     let mut invalid_samples: Vec<String> = Vec::new();
 
-    let tl_counts = ingest_family(Family::Tl, tl_input_path, &mut keys, &mut invalid_samples)?;
-    let poj_counts = ingest_family(Family::Poj, poj_input_path, &mut keys, &mut invalid_samples)?;
-    let tps_counts = ingest_family(Family::Tps, tps_input_path, &mut keys, &mut invalid_samples)?;
+    let (tl_counts, sh_valid_syllables) =
+        ingest_family(Family::Tl, tl_input_path, &mut keys, &mut invalid_samples)?;
+    let (poj_counts, _) =
+        ingest_family(Family::Poj, poj_input_path, &mut keys, &mut invalid_samples)?;
+    let (tps_counts, _) =
+        ingest_family(Family::Tps, tps_input_path, &mut keys, &mut invalid_samples)?;
 
     // Per-family non-empty + valid > 0 gates (Codex pre-impl B-1 SHOULD/BLOCK,
     // extended to TPS in C-0): aggregate gates allowed a regressed POJ
@@ -151,6 +154,12 @@ pub(crate) fn run_build_with_options(
                 c.syllables_extracted,
             ));
         }
+    }
+    if sh_valid_syllables == 0 {
+        return Err(
+            "sh: zero valid Sok-phah syllables derived from TL input — check shorthand encoder"
+                .to_string(),
+        );
     }
 
     let syllables_extracted = tl_counts.syllables_extracted
@@ -238,16 +247,18 @@ struct FamilyCounts {
 }
 
 /// Read one family's input file, accumulate prefixed keys into `keys`,
-/// and return the family's per-stream counters.
+/// and return the family's per-stream counters plus Sok-phah valid count
+/// (non-zero for `Family::Tl` only).
 fn ingest_family(
     family: Family,
     input_path: &str,
     keys: &mut Vec<String>,
     invalid_samples: &mut Vec<String>,
-) -> Result<FamilyCounts, String> {
+) -> Result<(FamilyCounts, usize), String> {
     let file = File::open(Path::new(input_path))
         .map_err(|e| format!("open {} input `{}`: {}", family.prefix(), input_path, e))?;
     let mut counts = FamilyCounts::default();
+    let mut sh_valid_syllables = 0usize;
     for line_res in BufReader::new(file).lines() {
         let line = line_res
             .map_err(|e| format!("read {} input `{}`: {}", family.prefix(), input_path, e))?;
@@ -293,6 +304,22 @@ fn ingest_family(
                             keys.push(format!("{}{}", prefix, toneless));
                         }
                     }
+                    // Emit Sok-phah (`sh:`) keys alongside `tl:` (D6a: strict o/oo, no oonn alias;
+                    // D1 Option A / D2: emit both primary and alias for `-nnh` (`lh`/`l`) and
+                    // medial finals (`qn/qx/vx/zn/zx` + `id/is/ic/ud/us`)).
+                    if matches!(family, Family::Tl) {
+                        if let Some(sh_toneless) = encode_tl_syllable(&canonical_toneless, "") {
+                            let sh_spellings = std::iter::once(sh_toneless.clone())
+                                .chain(phonetics::sh_syllable_alias(&sh_toneless));
+                            for spelling in sh_spellings {
+                                sh_valid_syllables += 1;
+                                keys.push(format!("sh:{spelling}"));
+                                if !tone.is_empty() {
+                                    keys.push(format!("sh:{spelling}{tone}"));
+                                }
+                            }
+                        }
+                    }
                 }
                 None => {
                     if invalid_samples.len() < INVALID_SAMPLE_LIMIT {
@@ -302,7 +329,7 @@ fn ingest_family(
             }
         }
     }
-    Ok(counts)
+    Ok((counts, sh_valid_syllables))
 }
 
 /// Read one family's lines from `stdin` (legacy/test convenience). The
@@ -622,7 +649,7 @@ mod tests {
     fn run_build_succeeds_with_minimal_triple_input() {
         // Sanity: tiny well-formed triple input writes an FST containing
         // all three families' canonical pairs.
-        let tl = write_temp("tl-ok", "tai5\n");
+        let tl = write_temp("tl-ok", "tai5\nhonnh4\n");
         let poj = write_temp("poj-ok", "chit8\n");
         // TPS `ㄐㄧˋ` (tsi2-shape with tone-2) — pre-canonicalized one
         // syllable per line per C-0 contract.
@@ -635,15 +662,23 @@ mod tests {
             tps.to_str().unwrap(),
         )
         .expect("triple build should succeed");
-        assert_eq!(stats.tl_lines_in, 1);
+        assert_eq!(stats.tl_lines_in, 2);
         assert_eq!(stats.poj_lines_in, 1);
         assert_eq!(stats.tps_lines_in, 1);
-        // tl: 2 keys (tai, tai5), poj: 2 (chit, chit8), tps: 2 (toneless, +tone) → 6 distinct.
-        assert_eq!(stats.distinct_keys_out, 6);
+        // tl: 6 (tai, tai5, honnh, honnh4, plus nasal-oo alias hoonnh, hoonnh4),
+        // sh: 6 (tj, tj5, holh, holh4, hol, hol4), poj: 2 (chit, chit8),
+        // tps: 2 (toneless, +tone) → 16 distinct.
+        assert_eq!(stats.distinct_keys_out, 16);
         let bytes = std::fs::read(&out).expect("read out");
         let set = fst::Set::new(bytes).expect("parse fst");
         assert!(set.contains(b"tl:tai"));
         assert!(set.contains(b"tl:tai5"));
+        assert!(set.contains(b"sh:tj"));
+        assert!(set.contains(b"sh:tj5"));
+        assert!(set.contains(b"sh:holh"));
+        assert!(set.contains(b"sh:holh4"));
+        assert!(set.contains(b"sh:hol"));
+        assert!(set.contains(b"sh:hol4"));
         assert!(set.contains(b"poj:chit"));
         assert!(set.contains(b"poj:chit8"));
         assert!(set.contains("tps:\u{3110}\u{3127}".as_bytes()));
@@ -696,6 +731,43 @@ mod tests {
         // POJ family must remain isolated to explicit POJ inputs.
         assert!(!set.contains(b"poj:teng2"));
         assert!(!set.contains(b"poj:geng5"));
+        let _ = std::fs::remove_file(tl);
+        let _ = std::fs::remove_file(poj);
+        let _ = std::fs::remove_file(tps);
+        let _ = std::fs::remove_file(out);
+    }
+
+    #[test]
+    fn sh_emits_primary_diphthong_coda_and_medial_packed_aliases() {
+        let tl = write_temp("tl-d2-med", "uan5\ntiong7\n");
+        let poj = write_temp("poj-d2-med", "chit8\n");
+        let tps = write_temp("tps-d2-med", "\u{3110}\u{3127}\u{02cb}\n");
+        let out = write_temp("out-d2-med", "");
+        run_build(
+            out.to_str().unwrap(),
+            tl.to_str().unwrap(),
+            poj.to_str().unwrap(),
+            tps.to_str().unwrap(),
+        )
+        .expect("d2 medial build should succeed");
+        let bytes = std::fs::read(&out).expect("read out");
+        let set = fst::Set::new(bytes).expect("parse fst");
+        for key in [
+            b"sh:wzn".as_slice(),
+            b"sh:wzn5",
+            b"sh:wud",
+            b"sh:wud5",
+            b"sh:tvx",
+            b"sh:tvx7",
+            b"sh:tic",
+            b"sh:tic7",
+        ] {
+            assert!(
+                set.contains(key),
+                "missing {:?}",
+                std::str::from_utf8(key).unwrap()
+            );
+        }
         let _ = std::fs::remove_file(tl);
         let _ = std::fs::remove_file(poj);
         let _ = std::fs::remove_file(tps);

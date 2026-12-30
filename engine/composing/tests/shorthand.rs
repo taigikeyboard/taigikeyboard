@@ -1,0 +1,373 @@
+//! Production-lexicon integration tests for Sok-phah (速拍, `input_mode = "sh"`).
+
+use composing::api::{Engine, Intent};
+use lexicon::{CustomEntry, EngineHandle as LexiconHandle, LearnedEntry};
+use phonetics::InputMode;
+use protos::engine::AppConfig;
+
+use crate::common::{
+    commit_text, config, default_source_toggles, fetch_cells, production_lexicon_ready, Cell, Fetch,
+};
+
+fn sh_config(prefer_poj_output: bool) -> AppConfig {
+    AppConfig {
+        dictionary_sources: Some(default_source_toggles()),
+        prefer_poj_output,
+        ..config("sh")
+    }
+}
+
+fn fetch_sh(raw: &str, prefer_poj_output: bool) -> Vec<Cell> {
+    fetch_cells(&sh_config(prefer_poj_output), raw, Fetch::default())
+}
+
+fn has_hanji(cells: &[Cell], hanji: &str) -> bool {
+    cells.iter().any(|c| c.0.as_deref() == Some(hanji))
+}
+
+#[test]
+fn syllable_inventory_contains_sh_key() {
+    if !production_lexicon_ready() {
+        eprintln!("production artifacts absent — run `make dict`; skipping.");
+        return;
+    }
+    let present = LexiconHandle::with_state(|state| {
+        Ok(state
+            .syllable_inventory
+            .as_ref()
+            .is_some_and(|inv| inv.contains_in(InputMode::Sh, "tj5")))
+    })
+    .unwrap();
+    assert!(present, "syllables.fst must contain sh:tj5");
+}
+
+#[test]
+fn continuous_sokphah_core_nasals_dialectals_and_boundaries() {
+    if !production_lexicon_ready() {
+        return;
+    }
+    for (raw, expected) in [
+        ("tjgi", "台語"),
+        ("tj5gi2", "台語"),
+        ("cqh", "食"),
+        ("wm", "毋"),
+        ("wx", "黃"),
+        ("wvx", "用"),
+        ("wic", "用"),
+        ("wig", "妖"),
+        ("wuj", "歪"),
+        ("spniw", "新娘"),
+        ("sp1niw5", "新娘"),
+        ("niw2", "兩"),
+    ] {
+        let cells = fetch_sh(raw, false);
+        assert!(
+            has_hanji(&cells, expected),
+            "{raw}: expected {expected}; got {cells:?}"
+        );
+    }
+
+    // D1 Option A: `-nnh` primary `lh` plus short alias `l`.
+    for raw in ["hol", "hol4", "holh", "holh4"] {
+        let cells = fetch_sh(raw, false);
+        assert!(
+            has_hanji(&cells, "乎"),
+            "{raw}: expected 乎 (honnh); got {cells:?}"
+        );
+    }
+    let hol5_cells = fetch_sh("hol5", false);
+    assert!(
+        !has_hanji(&hol5_cells, "乎"),
+        "hol5 must not surface honnh (乎); got {hol5_cells:?}"
+    );
+    let hol_cells = fetch_sh("hol", false);
+    assert!(
+        hol_cells
+            .iter()
+            .any(|c| c.1.contains("nn") && !c.1.contains("nnh")),
+        "hol should also surface -nn candidates alongside honnh; got {hol_cells:?}"
+    );
+    let hzlhi_cells = fetch_sh("hzlhi", false);
+    assert!(
+        has_hanji(&hzlhi_cells, "歡喜"),
+        "hzlhi should surface 歡喜; got {hzlhi_cells:?}"
+    );
+
+    // Explicit dialectal `<v>+r` resolves without panicking or dropping lookup.
+    let er_cells = fetch_sh("wer", false);
+    assert!(!er_cells.is_empty(), "wer should return candidates");
+
+    // Explicit `-` and `--` boundaries are honored.
+    let plain_split = fetch_sh("tj5-gi2", false);
+    assert!(
+        has_hanji(&plain_split, "台語"),
+        "tj5-gi2 should keep 台語; got {plain_split:?}"
+    );
+    let khinsiann_split = fetch_sh("di--wah", false);
+    assert!(
+        khinsiann_split
+            .iter()
+            .any(|c| c.1.contains("--") && c.0.as_deref() == Some("去矣")),
+        "di--wah should keep 去矣 with --; got {khinsiann_split:?}"
+    );
+}
+
+#[test]
+fn abbreviations_are_disabled_in_sokphah() {
+    if !production_lexicon_ready() {
+        return;
+    }
+    // `ss` is a valid TL abbreviation for 鎖匙 (`só-sî`), but Sok-phah disables abbrev lookup.
+    let cells = fetch_sh("ss", false);
+    assert!(
+        !has_hanji(&cells, "鎖匙"),
+        "ss must not match TL abbreviation 鎖匙 in Sok-phah; got {cells:?}"
+    );
+    let tl_cells = fetch_cells(&config("tl"), "ss", Fetch::default());
+    assert!(
+        has_hanji(&tl_cells, "鎖匙"),
+        "control: tl ss still matches 鎖匙"
+    );
+}
+
+#[test]
+fn d7c_tl_vs_poj_output_and_d10_recasing() {
+    if !production_lexicon_ready() {
+        return;
+    }
+    let tl_cqh = fetch_sh("cqh", false);
+    let poj_cqh = fetch_sh("cqh", true);
+    assert!(
+        tl_cqh
+            .iter()
+            .any(|c| c.0.as_deref() == Some("食") && c.1 == "tsia̍h"),
+        "TL output should render tsia̍h; got {tl_cqh:?}"
+    );
+    assert!(
+        poj_cqh
+            .iter()
+            .any(|c| c.0.as_deref() == Some("食") && c.1 == "chia̍h"),
+        "POJ output should render chia̍h; got {poj_cqh:?}"
+    );
+
+    // D10 recasing: per-syllable and all-caps (primary diphthong+coda and medial+packed alias).
+    assert!(fetch_sh("Cqh", false).iter().any(|c| c.1 == "Tsia̍h"));
+    assert!(fetch_sh("CQH", false).iter().any(|c| c.1 == "TSIA̍H"));
+    assert!(fetch_sh("Tjwzn", false).iter().any(|c| c.1 == "Tâi-uân"));
+    assert!(fetch_sh("TjWzn", false).iter().any(|c| c.1 == "Tâi-Uân"));
+    assert!(fetch_sh("TjWzn", true).iter().any(|c| c.1 == "Tâi-Oân"));
+    assert!(fetch_sh("Tjwud", false).iter().any(|c| c.1 == "Tâi-uân"));
+    assert!(fetch_sh("TjWud", false).iter().any(|c| c.1 == "Tâi-Uân"));
+    assert!(fetch_sh("TjWud", true).iter().any(|c| c.1 == "Tâi-Oân"));
+}
+
+#[test]
+fn zero_initial_disambiguation_and_custom_learned_rows() {
+    if !production_lexicon_ready() {
+        return;
+    }
+    for query in ["tjwzn", "tjwud"] {
+        let tj_u = fetch_sh(query, false);
+        assert!(
+            has_hanji(&tj_u, "台灣"),
+            "{query} should surface 台灣; got {tj_u:?}"
+        );
+    }
+    let beh_u = fetch_sh("behwu", false);
+    assert!(
+        beh_u
+            .iter()
+            .any(|c| c.1.contains("beh") && c.1.contains("ū")),
+        "behwu should parse as beh + u (zero-initial); got {beh_u:?}"
+    );
+    let behu = fetch_sh("behu", false);
+    assert!(
+        !behu.iter().any(|c| c.1 == "beh-ū"),
+        "behu must not split into zero-initial beh-ū without `w`; got {behu:?}"
+    );
+
+    for query in ["tjwzn", "tjwud"] {
+        let custom_cells = fetch_cells(
+            &sh_config(false),
+            query,
+            Fetch {
+                custom: vec![CustomEntry {
+                    roman: "tâi-uân".into(),
+                    hanji: Some("自訂台灣".into()),
+                }],
+                ..Default::default()
+            },
+        );
+        assert!(
+            has_hanji(&custom_cells, "自訂台灣"),
+            "custom tâi-uân should surface under sh {query}; got {custom_cells:?}"
+        );
+
+        let learned_cells = fetch_cells(
+            &sh_config(false),
+            query,
+            Fetch {
+                learned: vec![LearnedEntry {
+                    canonical_tl: "tâi-uân".into(),
+                    hanji: "學過台灣".into(),
+                }],
+                ..Default::default()
+            },
+        );
+        assert!(
+            has_hanji(&learned_cells, "學過台灣"),
+            "learned tâi-uân should surface under sh {query}; got {learned_cells:?}"
+        );
+    }
+}
+
+#[test]
+fn packed_closed_finals_surface_expected_hanji() {
+    if !production_lexicon_ready() {
+        return;
+    }
+    for (raw, expected) in [
+        ("ls5", "人"),
+        ("kc2", "講"),
+        ("ws5", "紅"),
+        ("wp1", "𪜶"),
+        ("kn1", "經"),
+        ("kd1", "間"),
+        ("kt1", "君"),
+        ("tjwzn", "台灣"),
+        ("tjwud", "台灣"),
+        // Primary diphthong+coda and dual-accepted medial+packed -n/-ng, plus 1+2 triphthongs
+        ("tvx7wig3", "重要"),
+        ("tic7wig3", "重要"),
+        ("su2wvx7", "使用"),
+        ("su2wic7", "使用"),
+        ("kuj1", "乖"),
+    ] {
+        let cells = fetch_sh(raw, false);
+        assert!(
+            has_hanji(&cells, expected),
+            "{raw}: expected {expected}; got {cells:?}"
+        );
+    }
+}
+
+#[test]
+fn d7a_raw_preedit_vs_d7b_design_x_commit_raw_and_punctuation() {
+    if !production_lexicon_ready() {
+        return;
+    }
+    let tl_cfg = sh_config(false);
+    let poj_cfg = sh_config(true);
+
+    for (raw, cfg, expected_commit) in [
+        ("fik5", &tl_cfg, "phîk"),
+        ("fik5", &poj_cfg, "phêk"),
+        ("tj5-fik5", &tl_cfg, "tâi-phîk"),
+        ("hkr", &tl_cfg, "hkr"),
+        ("hol", &tl_cfg, "honn"),
+        ("hol4", &tl_cfg, "honnh"),
+        ("hol8", &tl_cfg, "ho\u{030d}nnh"),
+        ("holh", &tl_cfg, "honnh"),
+        ("holh4", &tl_cfg, "honnh"),
+        ("holh8", &tl_cfg, "ho\u{030d}nnh"),
+        ("hzlhi", &poj_cfg, "hoa\u{207f}hi"),
+        ("sqlhb", &poj_cfg, "sia\u{207f}hoe"),
+        ("HzlHi", &tl_cfg, "HuannHi"),
+        // Extended `<v>+r` dialectal codas (outside TL_FINALS) still decode on Shift+Enter.
+        ("kern5", &tl_cfg, "k\u{00ea}rn"),
+        ("kern5", &poj_cfg, "k\u{00ea}rn"),
+        ("korp8", &tl_cfg, "ko\u{030d}rp"),
+        ("niw5", &tl_cfg, "ni\u{00f4}o"),
+        ("niw5", &poj_cfg, "ni\u{00f4}\u{0358}"),
+        ("hiwh8", &tl_cfg, "hio\u{030d}oh"),
+        ("hiwh8", &poj_cfg, "hio\u{030d}\u{0358}h"),
+        ("siwm7si7", &tl_cfg, "sim\u{0304}s\u{012b}"),
+        ("kbrl2", &tl_cfg, "ker\u{00e9}nn"),
+        ("kbrl2", &poj_cfg, "ker\u{00e9}\u{207f}"),
+    ] {
+        let mut engine = Engine::new();
+        let start = engine.apply(Intent::Start { text: raw.into() }, cfg);
+        assert_eq!(start.preedit.unwrap().display_text, raw, "D7a raw preedit");
+        let commit = engine.apply(Intent::CommitRaw, cfg);
+        assert_eq!(
+            commit_text(&commit).as_deref(),
+            Some(expected_commit),
+            "D7b CommitRaw for {raw}"
+        );
+    }
+
+    // OOV + punctuation commits decoded text followed by punctuation.
+    let mut engine = Engine::new();
+    let start = engine.apply(
+        Intent::Start {
+            text: "fik5".into(),
+        },
+        &tl_cfg,
+    );
+    assert_eq!(start.preedit.unwrap().display_text, "fik5");
+    let finished = engine.apply(
+        Intent::ConfirmCompositionThenInsert {
+            candidate: None,
+            text: ".".into(),
+        },
+        &tl_cfg,
+    );
+    assert_eq!(commit_text(&finished).as_deref(), Some("phîk."));
+}
+
+#[test]
+fn custom_and_learned_rows_surface_under_sokphah() {
+    if !production_lexicon_ready() {
+        return;
+    }
+    let custom_cells = fetch_cells(
+        &sh_config(false),
+        "tjgi",
+        Fetch {
+            custom: vec![CustomEntry {
+                roman: "tâi-gí".into(),
+                hanji: Some("自訂台語".into()),
+            }],
+            ..Default::default()
+        },
+    );
+    assert!(
+        has_hanji(&custom_cells, "自訂台語"),
+        "custom entry should surface under sh tjgi; got {custom_cells:?}"
+    );
+
+    let learned_cells = fetch_cells(
+        &sh_config(false),
+        "tjgi",
+        Fetch {
+            learned: vec![LearnedEntry {
+                canonical_tl: "tâi-gí".into(),
+                hanji: "學過台語".into(),
+            }],
+            ..Default::default()
+        },
+    );
+    assert!(
+        has_hanji(&learned_cells, "學過台語"),
+        "learned entry should surface under sh tjgi; got {learned_cells:?}"
+    );
+
+    // D1 Option A: custom -nnh entries surface under both `l` and `lh` (toneless and toned).
+    for query in ["hol", "holh", "hol4", "holh4"] {
+        let nnh_custom = fetch_cells(
+            &sh_config(false),
+            query,
+            Fetch {
+                custom: vec![CustomEntry {
+                    roman: "honnh".into(),
+                    hanji: Some("呼呼自訂".into()),
+                }],
+                ..Default::default()
+            },
+        );
+        assert!(
+            has_hanji(&nnh_custom, "呼呼自訂"),
+            "custom honnh should surface under sh {query}; got {nnh_custom:?}"
+        );
+    }
+}
