@@ -183,6 +183,56 @@ final class HostTextWriterTests: XCTestCase {
         }
     }
 
+    func testHostTextWriter_echoOfOwnCommit_matchesWhenHostReportsAnotherStretchOfTheSameText() {
+        // Near a line or sentence end the proxy's text before the caret starts
+        // at another place after the commit — seen on the iOS 27 simulator; the
+        // NBSP case combines that with a WebKit host's trailing space.
+        // (case, text before the composition, commit, text before the caret after it)
+        let cases: [(String, String, String, String)] = [
+            ("first word on a new line", "焦\n", "焦", "焦"),
+            ("a line dropped", "順紲食飯。\n真好。\n", "焦", "真好。\n焦"),
+            ("a sentence dropped", "順紲食飯。真好。", "焦", "真好。焦"),
+            ("earlier lines added", "焦", "焦", "真好\n真好\n焦焦"),
+            ("trailing space reported as NBSP", "焦\n", "guá ", "guá\u{00A0}"),
+        ]
+        for (name, base, commit, reported) in cases {
+            clock = 0
+            proxy.textBeforeCaret = base
+            proxy.textAfterCaret = nil
+            writer.update("ta")
+            writer.beginEvent()
+            writer.commit(commit)
+            writer.endEvent()
+            clock = 0.04
+            proxy.textBeforeCaret = reported
+
+            XCTAssertTrue(writer.isEchoOfOwnCommit(), name)
+        }
+    }
+
+    func testHostTextWriter_echoOfOwnCommit_rejectsAStretchWithoutTheWholeCommit() {
+        // (case, text before the caret after `台語` was committed on a new line)
+        let cases: [(String, String?)] = [
+            ("only the end of the commit", "語"),
+            ("caret back on the line before", "焦"),
+            ("commit under another line", "真\n台語"),
+            ("nothing", nil),
+        ]
+        for (name, reported) in cases {
+            clock = 0
+            proxy.textBeforeCaret = "焦\n"
+            proxy.textAfterCaret = nil
+            writer.update("taigi")
+            writer.beginEvent()
+            writer.commit("台語")
+            writer.endEvent()
+            clock = 0.04
+            proxy.textBeforeCaret = reported
+
+            XCTAssertFalse(writer.isEchoOfOwnCommit(), name)
+        }
+    }
+
     func testHostTextWriter_echoOfOwnCommit_onlyFirstCallbackIsChecked() {
         // Flutter never echoes: the next callback is a real edit, and a later
         // one that happens to look like the echo must not be swallowed.
