@@ -797,7 +797,10 @@ mod tests {
 
         // Pausing mid-TPS-composition updates composition_settings immediately.
         let mut paused_doc = (*settings.current()).clone();
-        crate::settings::learning_pause::pause(&mut paused_doc, start);
+        paused_doc.set_i64(
+            &crate::settings::keys::LEARNING_PAUSED_UNTIL_MS,
+            start + crate::settings::learning_pause::PAUSE_DURATION_MS,
+        );
         *settings.0.lock().unwrap() = Arc::new(paused_doc);
         assert!(manager.current_settings().is_learning_paused);
         assert!(manager.composition_settings().is_learning_paused);

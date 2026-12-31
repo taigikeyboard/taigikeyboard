@@ -1125,6 +1125,13 @@ final class SettingsStore: @unchecked Sendable {
     }
 
     /// The order the Learning Records page reopens on.
+    var learningRecordsOrder: Taigi_DesktopShell_LearningRecordOrder {
+        get { spelledChoice(Keys.learningRecordsOrder, UserDataRules.learningRecordOrderSpellings) }
+        set {
+            setSpelledChoice(newValue, Keys.learningRecordsOrder, UserDataRules.learningRecordOrderSpellings)
+        }
+    }
+
     /// Reads a stored 64-bit integer, or `nil` when absent or not an integer
     /// (rejecting `Bool` and floating-point `NSNumber`s, which Foundation
     /// otherwise bridges as integers).
@@ -1147,21 +1154,29 @@ final class SettingsStore: @unchecked Sendable {
         set { userDefaults.set(newValue, forKey: Keys.learningPausedUntilMs.name) }
     }
 
-    /// Whether adaptive learning writes are paused at `nowMs`.
-    func isLearningPaused(at nowMs: Int64) -> Bool {
-        learningPausedUntilMs > nowMs
+    /// Milliseconds left in the current pause at `nowMs`, or `0` when active,
+    /// expired, or farther ahead than `learningPauseDurationMs` (e.g. clock
+    /// stepped backward).
+    func learningPauseRemainingMs(at nowMs: Int64) -> Int64 {
+        let until = learningPausedUntilMs
+        let (diff, overflow) = until.subtractingReportingOverflow(nowMs)
+        guard !overflow, diff > 0, diff <= Self.learningPauseDurationMs else {
+            return 0
+        }
+        return diff
     }
 
-    /// Whole minutes left in the current pause, rounded up (`1...30` for a
-    /// fresh pause, never `0`), or `nil` when active or expired.
+    /// Whether adaptive learning writes are paused at `nowMs`.
+    func isLearningPaused(at nowMs: Int64) -> Bool {
+        learningPauseRemainingMs(at: nowMs) > 0
+    }
+
+    /// Whole minutes left in the current pause, rounded up (`1...30`, never
+    /// `0`), or `nil` when active or expired.
     func learningPauseRemainingMinutes(at nowMs: Int64) -> Int? {
-        let until = learningPausedUntilMs
-        guard until > nowMs else { return nil }
-        let (diff, overflow) = until.subtractingReportingOverflow(nowMs)
-        let remainingMs = overflow ? Int64.max : diff
-        let (rounded, roundOverflow) = remainingMs.addingReportingOverflow(59999)
-        let minutes = (roundOverflow ? Int64.max : rounded) / 60000
-        return Int(clamping: max(minutes, 1))
+        let remainingMs = learningPauseRemainingMs(at: nowMs)
+        guard remainingMs > 0 else { return nil }
+        return Int((remainingMs + 59999) / 60000)
     }
 
     /// Starts (or restarts) a 30-minute learning pause beginning at `nowMs`.
@@ -1184,13 +1199,6 @@ final class SettingsStore: @unchecked Sendable {
         }
         pauseLearning(at: nowMs)
         return true
-    }
-
-    var learningRecordsOrder: Taigi_DesktopShell_LearningRecordOrder {
-        get { spelledChoice(Keys.learningRecordsOrder, UserDataRules.learningRecordOrderSpellings) }
-        set {
-            setSpelledChoice(newValue, Keys.learningRecordsOrder, UserDataRules.learningRecordOrderSpellings)
-        }
     }
 
     /// `choice(_:)` for a value whose own raw value is not its stored

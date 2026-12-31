@@ -890,7 +890,18 @@ final class SettingsStoreTests: XCTestCase {
         XCTAssertFalse(store.isLearningPaused(at: until))
         XCTAssertNil(store.learningPauseRemainingMinutes(at: until))
 
+        // Deadlines farther ahead than the pause duration (clock stepped backward) expire.
+        XCTAssertFalse(store.isLearningPaused(at: start - 1))
+        XCTAssertNil(store.learningPauseRemainingMinutes(at: start - 1))
+        XCTAssertFalse(store.isLearningPaused(at: start - 86_400_000))
+        XCTAssertNil(store.learningPauseRemainingMinutes(at: start - 86_400_000))
+
+        // Toggling after a backward clock jump starts a fresh 30-minute pause from the corrected time.
+        XCTAssertTrue(store.toggleLearningPause(at: start - 86_400_000))
+        XCTAssertEqual(store.learningPausedUntilMs, start - 86_400_000 + SettingsStore.learningPauseDurationMs)
+
         // Resetting General settings leaves the temporary pause deadline alone.
+        store.learningPausedUntilMs = until
         store.resetGeneralSettings()
         XCTAssertEqual(store.learningPausedUntilMs, until)
 
@@ -899,9 +910,11 @@ final class SettingsStoreTests: XCTestCase {
         XCTAssertEqual(store.learningPausedUntilMs, 0)
         XCTAssertNil(userDefaults.object(forKey: SettingsStore.Keys.learningPausedUntilMs.name))
 
-        // Extreme timestamps saturate without trapping.
+        // Extreme timestamps saturate without trapping and reject overflowed deltas.
         store.pauseLearning(at: Int64.max - 10)
         XCTAssertEqual(store.learningPausedUntilMs, Int64.max)
-        XCTAssertEqual(store.learningPauseRemainingMinutes(at: Int64.min), Int(Int64.max / 60000))
+        XCTAssertEqual(store.learningPauseRemainingMinutes(at: Int64.max - 10), 1)
+        XCTAssertFalse(store.isLearningPaused(at: Int64.min))
+        XCTAssertNil(store.learningPauseRemainingMinutes(at: Int64.min))
     }
 }

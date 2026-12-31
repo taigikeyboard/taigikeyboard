@@ -302,5 +302,19 @@ final class UserDataEndToEndTests: XCTestCase {
         XCTAssertEqual(textClient.documentTextForReads, beforePausedDoc + "台語台語")
         await learningModel.load()
         XCTAssertEqual(learningModel.list.rows.first { $0.text == "台語" }?.count, countBeforePause + 1)
+
+        // Far-future deadline (beyond 30 minutes) is treated as expired by Rust, so learning proceeds.
+        settings.learningPausedUntilMs = wallNowMs + SettingsStore.learningPauseDurationMs + 60000
+        for scalar in "taigi" {
+            XCTAssertTrue(
+                try controller.handle(TestFixtures.keyDownEvent(characters: String(scalar)), client: textClient),
+            )
+        }
+        XCTAssertTrue(
+            try controller.handle(TestFixtures.keyDownEvent(characters: "\r"), client: textClient),
+        )
+        XCTAssertEqual(textClient.documentTextForReads, beforePausedDoc + "台語台語台語")
+        await learningModel.load()
+        XCTAssertEqual(learningModel.list.rows.first { $0.text == "台語" }?.count, countBeforePause + 2)
     }
 }

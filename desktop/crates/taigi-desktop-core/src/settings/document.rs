@@ -1197,7 +1197,10 @@ mod tests {
     fn engine_settings_at_resolves_learning_pause_against_clock() {
         let mut doc = SettingsDocument::default();
         let start = 1_700_000_000_000;
-        super::super::learning_pause::pause(&mut doc, start);
+        doc.set_i64(
+            &keys::LEARNING_PAUSED_UNTIL_MS,
+            start + super::super::learning_pause::PAUSE_DURATION_MS,
+        );
         assert!(!doc.engine_settings().is_learning_paused);
         assert!(doc.engine_settings_at(start).is_learning_paused);
         assert!(
