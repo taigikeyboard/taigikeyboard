@@ -80,6 +80,7 @@ The cross-platform behavior contract every Rust slice and platform change must p
 63. [A custom long-press list types the board's full-width forms under full-width punctuation](#63--a-custom-long-press-list-types-the-boards-full-width-forms-under-full-width-punctuation)
 64. [Split keyboard on wide mobile screens follows shared geometry, row-splitting, and precedence rules](#64--split-keyboard-on-wide-mobile-screens-follows-shared-geometry-row-splitting-and-precedence-rules)
 65. [Space-bar flick switches between English and the last-used Taigi input mode](#65--space-bar-flick-switches-between-english-and-the-last-used-taigi-input-mode)
+66. [Temporarily pausing adaptive learning suppresses writes without affecting reads](#66--temporarily-pausing-adaptive-learning-suppresses-writes-without-affecting-reads)
 - [Change protocol](#change-protocol) · [Cross-references](#cross-references)
 
 ---
@@ -1480,6 +1481,23 @@ Both mobile apps offer an opt-in quick left or right flick on the space bar to s
 - Slow-drag platform difference: on Android, when flick is enabled, holding the space bar past `300 ms` enters `SpaceCursorSwipe.activateAtOrigin` and lifts as neither a space nor a switch (`TouchOutcome.NONE` if lifted past `300 ms` without moving); on iOS, KeyboardKit retains ownership of a non-flick touch (`SpaceFlickReleaseGate` replays a held space if KeyboardKit released before long-press cursor drag began).
 
 **Tests**: iOS `ios/TaigiKeyboardTests/SpaceFlickTests.swift`, `ios/TaigiKeyboardTests/SettingsKeyTests.swift`, `ios/TaigiKeyboardTests/SharedSettingsTests.swift`, `ios/TaigiKeyboardTests/ComposingManagerTests.swift`; Android `android/app/src/test/java/com/siansiansu/taigikeyboard/ime/text/keyboard/SpaceFlickTest.kt`, `android/app/src/test/java/com/siansiansu/taigikeyboard/ime/settings/LayoutPicksTest.kt`.
+
+---
+
+## §66 — Temporarily pausing adaptive learning suppresses writes without affecting reads
+
+Adaptive learning can be temporarily paused (default 30 minutes) so typing sensitive text or lending the keyboard does not update user-frequency counts, learned phrases, learned-phrase touch counts, or next-word associations (#1357).
+
+### `INVARIANT_learning_pause_write_gate`
+
+- While `AppConfig.learning_paused` is `true`, the engine suppresses every adaptive learning write (`stores.frequency.record`, `stores.learned_phrases.learn_phrase`, `stores.record_usage`, and `stores.association.record`) while keeping reads and ranking over existing learned data active and leaving explicit `UserDataRequest` management enabled.
+- Words committed while paused never link into a persisted association bigram with words committed after resuming (`PersistedState.last_selection_paused` breaks the pause-to-resume boundary while retaining in-memory context for read-only ranking).
+- The desktop default pause duration is 30 minutes (`1_800_000 ms`), persisted as wall-clock Unix epoch milliseconds under `learningPausedUntilMs` (not cleared by General settings reset); learning resumes automatically once `now_ms >= learningPausedUntilMs`.
+- Pending UI follow-up parity: macOS exposes the toggle in the input-source menu first; Windows, Linux, iOS, Android, and Web UIs remain to be wired over the same `AppConfig.learning_paused` gate.
+
+**Scope**: Rust `engine/protos/proto/envelope.proto`, `engine/dispatch/src/user_data/learning.rs`, `engine/dispatch/src/user_data/with_stores.rs`, `engine/nextword/src/api.rs`, `engine/nextword/src/decide.rs`, `desktop/crates/taigi-desktop-core/src/settings/learning_pause.rs`, `desktop/crates/taigi-desktop-core/src/settings/document.rs`, `desktop/crates/taigi-desktop-core/src/composing/manager.rs`, `macos/crates/taigi-macos-ffi/src/settings.rs`; macOS `macos/Sources/TaigiInputMethodCore/Settings/SettingsStore.swift`, `macos/Sources/TaigiInputMethodCore/Controller/TaigiInputController+Menu.swift`.
+
+**Tests**: `engine/dispatch/tests/user_data_learning_pause.rs`, `engine/nextword/src/decide.rs`, `desktop/crates/taigi-desktop-core/src/settings/learning_pause.rs`, `macos/Tests/TaigiInputMethodCoreTests/UserDataEndToEndTests.swift`, `macos/Tests/TaigiInputMethodCoreTests/TaigiInputControllerMenuTests.swift`.
 
 ---
 

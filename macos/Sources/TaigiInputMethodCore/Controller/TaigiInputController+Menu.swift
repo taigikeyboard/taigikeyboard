@@ -48,6 +48,8 @@ extension TaigiInputController {
         // Sendable, so sending `self` into a main-actor closure does not
         // compile. The store itself is `@unchecked Sendable`.
         let injectedLanguage = displayLanguageOverride
+        let settingsStore = settings
+        let nowMs = nowMsProvider()
         let groups = MainActor.assumeIsolated { () -> [[InputSourceMenuRow]] in
             let language = injectedLanguage ?? DisplayLanguageStore.shared
             // Can rebuild the menu bar and relabel the settings window as a side effect: the sync
@@ -113,6 +115,23 @@ extension TaigiInputController {
                     selector: #selector(showTpsKeyboard(_:)),
                 ),
             ]
+            // Single toggled menu item with verb-led changeable label (Apple HIG
+            // Menus § Toggled items: "Consider using a changeable label that
+            // describes an item’s current state." · "Include a verb if a
+            // changeable label isn’t clear enough.") Plain title only — the IMK
+            // menu agent strips attributedTitle, images, badges, and subtitles.
+            // No key equivalent by design.
+            let pauseLearning: InputSourceMenuRow = if let remaining = settingsStore.learningPauseRemainingMinutes(at: nowMs) {
+                InputSourceMenuRow(
+                    label: language.resolver.desktopMenuResumeLearning(minutes: remaining),
+                    action: #selector(toggleLearningPause(_:)),
+                )
+            } else {
+                InputSourceMenuRow(
+                    label: language.resolver.desktopMenuPauseLearning(minutes: SettingsStore.learningPauseDurationMinutes),
+                    action: #selector(toggleLearningPause(_:)),
+                )
+            }
             // One doorway (USER 2026-08-26). There was a row per settings pane
             // from 2026-08-21 until then: each carried its own ⌃⇧ chord, and
             // once those were retired the five rows were five names for one
@@ -141,7 +160,7 @@ extension TaigiInputController {
                 label: language.string(.homeAboutKeyboard),
                 action: #selector(showAbout(_:)),
             )
-            return [shortcuts, [settings], [checkForUpdates, about]]
+            return [shortcuts, [pauseLearning], [settings], [checkForUpdates, about]]
         }
         return InputSourceMenuRenderer.menu(groups)
     }
@@ -235,6 +254,23 @@ extension TaigiInputController {
     @objc
     private func showTpsKeyboard(_: Any!) {
         performGlobalShortcut(.showTpsKeyboard)
+    }
+
+    @objc
+    private func toggleLearningPause(_: Any!) {
+        Self.logger.debug("toggle learning pause")
+        onMainActor(nil) { controller, _ in
+            let nowMs = controller.nowMsProvider()
+            let paused = controller.settings.toggleLearningPause(at: nowMs)
+            let notice = if paused {
+                controller.displayLanguage.resolver.desktopLearningPausedNotice(
+                    minutes: SettingsStore.learningPauseDurationMinutes,
+                )
+            } else {
+                controller.displayLanguage.string(.desktopLearningResumedNotice)
+            }
+            controller.flashText(notice)
+        }
     }
 
     private func performGlobalShortcut(_ action: ShortcutAction) {

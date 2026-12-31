@@ -2093,6 +2093,87 @@
         "en": "Shows what you typed as the first candidate. When off, use “Output What You Are Typing” to commit it.",
         "ja": "入力中の文字を候補の先頭に表示します。オフのときは「入力中の文字を出力」で確定します。"
       }
+    },
+    "menuPauseLearning": {
+      "comment": "macOS input-source menu row while adaptive learning is active (#1357): clicking pauses learning writes for {minutes} minutes. Kautian main readings: 暫停 tsiām-thîng/chiām-thêng, 學習 ha̍k-si̍p, 分鐘 hun-tsing/hun-cheng. TL/POJ pending USER proofread.",
+      "scope": {
+        "platforms": [
+          "macos"
+        ],
+        "surfaces": [
+          "host"
+        ]
+      },
+      "placeholders": {
+        "minutes": "int"
+      },
+      "values": {
+        "hanji": "暫停學習（{minutes} 分鐘）",
+        "tailo": "Tsiām-thîng ha̍k-si̍p ({minutes} hun-tsing)",
+        "poj": "Chiām-thêng ha̍k-si̍p ({minutes} hun-cheng)",
+        "en": "Pause Learning ({minutes} min)",
+        "ja": "学習を一時停止（{minutes} 分）"
+      }
+    },
+    "menuResumeLearning": {
+      "comment": "macOS input-source menu row while adaptive learning is paused (#1357): clicking resumes learning immediately; {minutes} is remaining minutes rounded up (1–30). Kautian main readings: 恢復 hue-ho̍k/hoe-ho̍k, 學習 ha̍k-si̍p, 賰 tshun/chhun, 分鐘 hun-tsing/hun-cheng. TL/POJ pending USER proofread.",
+      "scope": {
+        "platforms": [
+          "macos"
+        ],
+        "surfaces": [
+          "host"
+        ]
+      },
+      "placeholders": {
+        "minutes": "int"
+      },
+      "values": {
+        "hanji": "恢復學習（賰 {minutes} 分鐘）",
+        "tailo": "Hue-ho̍k ha̍k-si̍p (tshun {minutes} hun-tsing)",
+        "poj": "Hoe-ho̍k ha̍k-si̍p (chhun {minutes} hun-cheng)",
+        "en": "Resume Learning ({minutes} min left)",
+        "ja": "学習を再開（残り {minutes} 分）"
+      }
+    },
+    "learningPausedNotice": {
+      "comment": "Brief HUD flash shown when the user pauses adaptive learning from the macOS input-source menu (#1357). TL/POJ pending USER proofread.",
+      "scope": {
+        "platforms": [
+          "macos"
+        ],
+        "surfaces": [
+          "host"
+        ]
+      },
+      "placeholders": {
+        "minutes": "int"
+      },
+      "values": {
+        "hanji": "暫停學習 {minutes} 分鐘",
+        "tailo": "Tsiām-thîng ha̍k-si̍p {minutes} hun-tsing",
+        "poj": "Chiām-thêng ha̍k-si̍p {minutes} hun-cheng",
+        "en": "Learning Paused ({minutes} min)",
+        "ja": "学習を一時停止しました（{minutes} 分）"
+      }
+    },
+    "learningResumedNotice": {
+      "comment": "Brief HUD flash shown when the user resumes adaptive learning from the macOS input-source menu (#1357). TL/POJ pending USER proofread.",
+      "scope": {
+        "platforms": [
+          "macos"
+        ],
+        "surfaces": [
+          "host"
+        ]
+      },
+      "values": {
+        "hanji": "恢復學習",
+        "tailo": "Hue-ho̍k ha̍k-si̍p",
+        "poj": "Hoe-ho̍k ha̍k-si̍p",
+        "en": "Learning Resumed",
+        "ja": "学習を再開しました"
+      }
     }
   }
 }
