@@ -100,17 +100,17 @@ fn clamp_px(value: i64, range: std::ops::RangeInclusive<i64>) -> u32 {
     value.clamp(*range.start(), *range.end()) as u32
 }
 
-/// Shows `content`'s current page. An empty list hides the window.
 /// Whether this window draws the candidate list, or the framework does
 /// (Fcitx5 classic UI, the IBus panel). The window is an X11 window placed at
-/// the caret's screen position. A caret relative to the app's own window (a
-/// Wayland app; Fcitx5 `CapabilityFlag::RelativeRect`) has no screen position
-/// to place it at — the framework's list is the one the compositor can put
+/// the caret's screen position. A Wayland app has none to give
+/// (`has_screen_caret` false: its caret is relative to its own window, or not
+/// reported at all) — the framework's list is the one the compositor can put
 /// on the caret. `systemCandidateWindow` hands the list over always.
-pub fn draws_candidates(document: &SettingsDocument, caret_is_relative: bool) -> bool {
-    !caret_is_relative && !document.bool(&keys::IS_SYSTEM_CANDIDATE_WINDOW_ENABLED)
+pub fn draws_candidates(document: &SettingsDocument, has_screen_caret: bool) -> bool {
+    has_screen_caret && !document.bool(&keys::IS_SYSTEM_CANDIDATE_WINDOW_ENABLED)
 }
 
+/// Shows `content`'s current page. An empty list hides the window.
 pub fn present(content: &LookupTableContent, state: &EngineState, style: PopupStyle, caret: Caret) {
     let Some(client) = client() else {
         return;
@@ -885,11 +885,11 @@ mod tests {
     }
 
     #[test]
-    fn the_framework_draws_for_a_relative_caret_or_when_asked() {
+    fn the_framework_draws_without_a_screen_caret_or_when_asked() {
         let mut document = SettingsDocument::default();
-        assert!(draws_candidates(&document, false));
-        // A Wayland app's window-relative caret: no screen point to sit on.
-        assert!(!draws_candidates(&document, true));
+        assert!(draws_candidates(&document, true));
+        // A Wayland app's caret: no screen point to sit on.
+        assert!(!draws_candidates(&document, false));
         document.set_bool(&keys::IS_SYSTEM_CANDIDATE_WINDOW_ENABLED, true);
         assert!(!draws_candidates(&document, false));
         assert!(!draws_candidates(&document, true));

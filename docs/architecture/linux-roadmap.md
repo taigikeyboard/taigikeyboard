@@ -292,8 +292,11 @@ introspection XML and the `serialize` functions were read, not remembered).
   window (Fcitx5 `CapabilityFlag::RelativeRect`; measured on Cinnamon Wayland at
   175 %: the rect is window-relative logical pixels, and the XWayland window lands
   at 1.75× of it), which no X11 window can be placed against (named; no
-  layer-shell). For such a caret the Fcitx5 addon hands the list to classic UI
-  (`taigi_popup_draws`, `taigi-linux-core` `popup::draws_candidates`), which the
+  layer-shell). Fcitx5's own Wayland frontends (`waylandim`, the KWin virtual
+  keyboard) report neither the flag nor a rect (upstream source; not run on
+  Plasma). For either the Fcitx5 addon hands the list to classic UI
+  (`taigi_engine_route_list`, `taigi-linux-core` `engine_state::route_list`), and
+  the core then pages it in equal pages, as the framework does; classic UI is what the
   compositor can place — where it offers that; on Cinnamon Wayland classic UI is
   off the caret too, as for every Fcitx5 input method. The **System Candidate
   Window** switch (`systemCandidateWindow`, first on the pane) hands the list over

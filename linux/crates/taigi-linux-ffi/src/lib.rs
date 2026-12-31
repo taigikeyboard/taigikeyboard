@@ -18,8 +18,8 @@ use taigi_desktop_core::composing::ContextToken;
 use taigi_desktop_core::keys::CandidateNavigation;
 use taigi_linux_core::popup::{self, Caret, Event};
 use taigi_linux_core::{
-    chrome, mini_keyboard, new_engine_state, session, Emit, EngineState, LookupTableContent,
-    MenuItem, Runtime,
+    chrome, mini_keyboard, new_engine_state, popup_draws_list, route_list, session, Emit,
+    EngineState, LookupTableContent, MenuItem, Runtime,
 };
 use taigi_linux_platform::{open_settings, RawKeyEvent};
 
@@ -432,6 +432,37 @@ pub unsafe extern "C" fn taigi_engine_set_password_field(
     engine.state.is_password_field = is_password;
 }
 
+/// Decides who draws the list of the calls that follow
+/// (`taigi_linux_core::route_list`).
+///
+/// # Safety
+/// `engine` is a live engine.
+#[no_mangle]
+pub unsafe extern "C" fn taigi_engine_route_list(engine: *mut TaigiEngine, has_screen_caret: bool) {
+    if engine.is_null() {
+        return;
+    }
+    // SAFETY: non-null and, by contract, a live engine the caller owns.
+    let engine = unsafe { &mut *engine };
+    guarded("taigi_engine_route_list", (), || {
+        route_list(
+            &mut engine.state,
+            &engine.runtime.settings.current(),
+            has_screen_caret,
+        );
+    });
+}
+
+/// Whether the popup draws the list, as `taigi_engine_route_list` decided.
+///
+/// # Safety
+/// `engine` is a live engine or null.
+#[no_mangle]
+pub unsafe extern "C" fn taigi_engine_popup_draws(engine: *const TaigiEngine) -> bool {
+    // SAFETY: null, or by contract a live engine.
+    unsafe { engine.as_ref() }.is_some_and(|engine| popup_draws_list(&engine.state))
+}
+
 /// # Safety
 /// `engine` is a live engine; `text`, when non-null, a NUL-terminated
 /// UTF-8 string the call only borrows.
@@ -842,23 +873,6 @@ pub unsafe extern "C" fn taigi_popup_show(
 #[no_mangle]
 pub extern "C" fn taigi_popup_hide() {
     guarded("taigi_popup_hide", (), popup::hide);
-}
-
-/// Whether the candidate window draws the list, or the framework's does
-/// (`popup::draws_candidates`). With no runtime yet, the setting reads as its
-/// default.
-#[no_mangle]
-pub extern "C" fn taigi_popup_draws(caret_is_relative: bool) -> bool {
-    guarded(
-        "taigi_popup_draws",
-        !caret_is_relative,
-        || match POPUP_RUNTIME.get() {
-            Some(runtime) => {
-                popup::draws_candidates(&runtime.settings.current(), caret_is_relative)
-            }
-            None => popup::draws_candidates(&Default::default(), caret_is_relative),
-        },
-    )
 }
 
 /// The focused field's caret, in screen pixels.

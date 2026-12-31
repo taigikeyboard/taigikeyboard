@@ -304,7 +304,8 @@ impl ListLayout for PopupListLayout {
 
 static LAYOUT: OnceLock<Arc<PopupListLayout>> = OnceLock::new();
 
-/// The process-wide measurer both shells install on every [`EngineState`].
+/// The process-wide measurer both shells install on an `EngineState` while the
+/// popup draws its list (`engine_state::route_list`).
 pub fn shared_list_layout() -> Arc<PopupListLayout> {
     LAYOUT
         .get_or_init(|| Arc::new(PopupListLayout::new(Arc::new(PopupTextRuler::new()))))

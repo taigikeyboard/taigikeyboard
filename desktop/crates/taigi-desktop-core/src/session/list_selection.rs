@@ -1,8 +1,9 @@
 //! The highlight over a list: paged by [`LookupSelection`] when the shell's
 //! framework pages it, or held by an [`ExpandableListModel`] when the shell
 //! draws its own window and can measure it ([`ListLayout`]). The session reads
-//! one type either way; Linux installs `PopupListLayout` on every engine when
-//! the popup can measure (`taigi-linux-core` `list_layout.rs`).
+//! one type either way; Linux installs `PopupListLayout` while its popup draws
+//! the list, and none while Fcitx5 or IBus does (`taigi-linux-core`
+//! `engine_state::route_list`).
 
 use std::fmt::Debug;
 
@@ -250,6 +251,15 @@ impl ListSelection {
             }
             None => {}
         }
+    }
+
+    /// Back to equal pages of `count` cells, for a shell that no longer
+    /// measures its list. A layout given later lays the list out again.
+    pub(super) fn drop_layout(&mut self, count: usize) {
+        self.adopt(None, count);
+        self.clear_page_starts();
+        self.content_floor = 0;
+        self.needs_layout = true;
     }
 }
 

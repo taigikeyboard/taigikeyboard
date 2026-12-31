@@ -66,6 +66,16 @@ void caretAt(const InputContext &ic) {
     taigi_popup_caret(rect.left(), rect.top(), rect.width(), rect.height());
 }
 
+/* Whether the caret is a point on the screen, which the candidate window needs.
+ * A Wayland app has none: through the D-Bus frontends its rect is relative to
+ * its own window (`RelativeRect`), and Fcitx5's own Wayland frontends
+ * (waylandim's "wayland" / "wayland_v2", the KWin virtual keyboard) set neither
+ * the flag nor a rect. */
+bool hasScreenCaret(const InputContext &ic) {
+    return !ic.capabilityFlags().test(CapabilityFlag::RelativeRect) &&
+           ic.frontendName() != "wayland" && ic.frontendName() != "wayland_v2";
+}
+
 /* The sub-config the configure row names. */
 constexpr char kSettingsSubConfig[] = "settings";
 
@@ -142,6 +152,7 @@ void State::keyEvent(KeyEvent &event) {
         return;
     }
     syncFieldFlags();
+    taigi_engine_route_list(handle_, hasScreenCaret(ic_));
     TaigiReply *reply = taigi_engine_key(handle_, event.rawKey().sym(), event.rawKey().code(),
                                          statesFor(event));
     if (!reply) {
@@ -158,6 +169,7 @@ void State::beginSession() {
     if (!handle_) {
         return;
     }
+    taigi_engine_route_list(handle_, hasScreenCaret(ic_));
     replay(taigi_engine_begin_session(handle_));
 }
 
@@ -172,6 +184,7 @@ void State::navigate(uint32_t direction) {
     if (!handle_) {
         return;
     }
+    taigi_engine_route_list(handle_, hasScreenCaret(ic_));
     replay(taigi_engine_navigate(handle_, direction));
 }
 
@@ -179,6 +192,7 @@ void State::click(uint32_t position) {
     if (!handle_) {
         return;
     }
+    taigi_engine_route_list(handle_, hasScreenCaret(ic_));
     replay(taigi_engine_click(handle_, position));
 }
 
@@ -189,6 +203,7 @@ void State::pressCap(uint32_t press) {
         return;
     }
     syncFieldFlags();
+    taigi_engine_route_list(handle_, hasScreenCaret(ic_));
     replay(taigi_engine_press_cap(handle_, press));
 }
 
@@ -203,6 +218,7 @@ void State::menuActivate(const std::string &id) {
     if (!handle_) {
         return;
     }
+    taigi_engine_route_list(handle_, hasScreenCaret(ic_));
     replay(taigi_engine_menu_activate(handle_, id.c_str()));
 }
 
@@ -287,14 +303,12 @@ void State::replay(TaigiReply *reply) {
 
 /* The candidate window draws the list where it can be placed on the caret;
  * classic UI stays the current UI (preedit, tray, every other input method) and
- * would otherwise draw a second list from the same reply. A caret relative to
- * the app's window (a Wayland app reports one) has no screen point the window
- * could sit at, so the framework's list draws it there — and always when the
- * user chose the system candidate window (`taigi_popup_draws`). Clicks on the
- * window come back through `Engine::watchPopup`. */
+ * would otherwise draw a second list from the same reply. Without a screen
+ * position (`hasScreenCaret`), or when the user chose the system candidate
+ * window, the framework's list draws it (`taigi_engine_route_list`). Clicks on
+ * the window come back through `Engine::watchPopup`. */
 void State::showCandidates(const TaigiReply *reply, size_t index) {
-    const bool relative = ic_.capabilityFlags().test(CapabilityFlag::RelativeRect);
-    if (!taigi_popup_draws(relative)) {
+    if (!taigi_engine_popup_draws(handle_)) {
         taigi_popup_hide();
         showFrameworkList(reply, index);
         return;

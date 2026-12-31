@@ -79,10 +79,9 @@ Then add 台語齒盤 (TaigiKeyboard under an English or Japanese locale; listed
 On GNOME under Wayland, use IBus — GNOME's own framework. GNOME gives Fcitx5
 only window-relative caret coordinates from a Wayland app (the GTK module sets
 `RelativeRect`), and tells no other process where that window sits, so the
-candidate window cannot be placed under the caret: it lands over the text
-field. Fcitx5's own panel has the same limit; upstream's answer is the Kimpanel
-GNOME Shell extension, which draws Fcitx5's list instead of this candidate
-window. On an X11 session (the dogfood setup: KDE Plasma on X11) apps report
+candidate window cannot be placed under the caret. TaigiKeyboard hands the list
+to Fcitx5 there, whose own panel has the same limit; upstream's answer is the
+Kimpanel GNOME Shell extension, which draws Fcitx5's list. On an X11 session (the dogfood setup: KDE Plasma on X11) apps report
 screen coordinates, and Fcitx5 places the window under the caret.
 
 Packaged installs, per-distribution paths and where user data lives:

@@ -105,6 +105,14 @@ void taigi_engine_set_capabilities(TaigiEngine *engine, uint32_t caps);
 /* The focused field hides what is typed (CapabilityFlag::Password): keys
  * pass through uncomposed, nothing is learned. */
 void taigi_engine_set_password_field(TaigiEngine *engine, bool is_password);
+/* Decides who draws the list, before each call that may show one: the candidate
+ * window, or the framework's own list through the taigi_reply_table_* accessors
+ * when the caret has no screen position — a Wayland app's — or the user chose
+ * the system candidate window. The core pages the list the way its drawer
+ * does. */
+void taigi_engine_route_list(TaigiEngine *engine, bool has_screen_caret);
+/* What taigi_engine_route_list decided: true for the candidate window. */
+bool taigi_engine_popup_draws(const TaigiEngine *engine);
 /* The client's surrounding text, caret and selection anchor in characters
  * (Fcitx5 SurroundingText); NULL `text` when it holds none valid. The
  * auto-space swap deletes only a space this reports before the caret. */
@@ -146,7 +154,7 @@ int32_t taigi_reply_delete_offset(const TaigiReply *reply, size_t index);
 uint32_t taigi_reply_delete_count(const TaigiReply *reply, size_t index);
 
 /* A TAIGI_EMIT_LOOKUP_TABLE entry as the framework's own list draws it, for
- * when taigi_popup_draws answers false. Rows are the whole list, every page,
+ * when taigi_engine_popup_draws answers false. Rows are the whole list, every page,
  * each as one string: a horizontal list stacks the two scripts on two lines,
  * a vertical one puts them on one line. Labels are one per page position, and
  * there may be none (the Telex guide). The cursor is an absolute row. Any
@@ -176,12 +184,6 @@ enum {
 void taigi_popup_show(TaigiEngine *engine, const TaigiReply *reply, size_t index, int32_t x,
                       int32_t y, int32_t w, int32_t h);
 void taigi_popup_hide(void);
-/* Whether the candidate window draws the list (taigi_popup_show), or the
- * framework's own list does (the taigi_reply_table_* accessors). False for a
- * caret relative to the app's window — Fcitx5 CapabilityFlag::RelativeRect, a
- * Wayland app — which the window cannot be placed against, and whenever the
- * user chose the system candidate window. */
-bool taigi_popup_draws(bool caret_is_relative);
 /* The focused field's caret, in screen pixels: a candidate window or mini
  * keyboard that is up goes to it (the keyboard, to its screen). An all-zero
  * rect is a field that has not reported one, and does nothing. */
