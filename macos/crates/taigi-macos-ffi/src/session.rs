@@ -2926,4 +2926,101 @@ mod tests {
         assert!(!ignored_tps.handled);
         assert!(effects(&ignored_tps).is_empty());
     }
+
+    #[test]
+    fn sokphah_focused_mode_keeps_secret_symbol_picks_and_persists_across_partial_pick() {
+        const DOWN_ARROW: u32 = 0xF701;
+        let (_engine, shell) = engine_shell();
+        let typist = Typist::activated(shell, vec![boolean("sokphahEnabled", true)]);
+
+        let type_str = |text: &str| {
+            let mut last = None;
+            for (idx, ch) in text.chars().enumerate() {
+                let s = ch.to_string();
+                let reply = typist.key(typed(&s), if idx == 0 { no_list() } else { list(Some(0)) });
+                assert!(reply.handled);
+                last = Some(reply);
+            }
+            last.expect("non-empty text")
+        };
+
+        // Capture candidates 2, 3, and 4 for `tj5`.
+        let tj5 = type_str("tj5");
+        let tj5_list = shown_list(&tj5);
+        assert!(tj5_list.is_passive_sokphah);
+        assert!(tj5_list.cells.len() >= 4);
+        let picks = [
+            (";", tj5_list.cells[1].text.clone()),
+            ("'", tj5_list.cells[2].text.clone()),
+            ("/", tj5_list.cells[3].text.clone()),
+        ];
+        typist.key(typed("\u{1B}"), list(Some(0)));
+
+        // Focused mode secretly keeps `;`, `'`, and `/` picking slots 1, 2, and 3.
+        for (key, expected) in picks {
+            type_str("tj5");
+            let focused = typist.key(chord("\u{F701}", 0, Some(DOWN_ARROW)), list(Some(0)));
+            assert!(
+                effects(&focused).contains(&effect::Effect::SetCandidateFocus(
+                    proto::SetCandidateFocus { is_focused: true }
+                ))
+            );
+            let picked = typist.key(typed(key), list(Some(0)));
+            assert!(picked.handled);
+            assert!(
+                effects(&picked).contains(&insert(&expected)),
+                "key {key}: expected InsertText({expected}), got {:?}",
+                effects(&picked)
+            );
+            assert!(effects(&picked).contains(&closed()));
+        }
+
+        // Partial pick (nailing `台` out of `tj5wzn5gi2`) keeps focus active.
+        let focus_and_nail_tai = || {
+            let multi = type_str("tj5wzn5gi2");
+            let multi_list = shown_list(&multi);
+            assert!(multi_list.is_passive_sokphah);
+            let tai_index = multi_list
+                .cells
+                .iter()
+                .position(|cell| cell.text == "台")
+                .expect("expected single-syllable 台 candidate") as u32;
+            let focused = typist.key(chord("\u{F701}", 0, Some(DOWN_ARROW)), list(Some(0)));
+            assert!(
+                effects(&focused).contains(&effect::Effect::SetCandidateFocus(
+                    proto::SetCandidateFocus { is_focused: true }
+                ))
+            );
+            let nailed = typist.key(chord("\r", 0, Some(CARRIAGE_RETURN)), list(Some(tai_index)));
+            assert!(nailed.handled);
+            assert!(nailed.is_composing);
+            let nailed_effects = effects(&nailed);
+            assert!(
+                !nailed_effects.contains(&effect::Effect::SetCandidateFocus(
+                    proto::SetCandidateFocus { is_focused: false }
+                )),
+                "partial pick must not unfocus; got {nailed_effects:?}"
+            );
+            assert!(!shown_list(&nailed).is_passive_sokphah);
+        };
+
+        focus_and_nail_tai();
+        // Next a-z keystroke returns to passive mode.
+        let typed_after = typist.key(typed("a"), list(Some(0)));
+        assert!(
+            effects(&typed_after).contains(&effect::Effect::SetCandidateFocus(
+                proto::SetCandidateFocus { is_focused: false }
+            ))
+        );
+        assert!(shown_list(&typed_after).is_passive_sokphah);
+        typist.key(typed("\u{1B}"), list(Some(0)));
+
+        // Full commit back to idle resets the next composition to passive mode.
+        focus_and_nail_tai();
+        let finished = typist.key(chord("\r", 0, Some(CARRIAGE_RETURN)), list(Some(0)));
+        assert!(!finished.is_composing);
+        assert!(effects(&finished).contains(&closed()));
+        let fresh = type_str("tj5");
+        assert!(shown_list(&fresh).is_passive_sokphah);
+    }
 }

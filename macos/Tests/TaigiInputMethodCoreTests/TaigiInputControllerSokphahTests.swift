@@ -131,6 +131,98 @@ final class TaigiInputControllerSokphahTests: XCTestCase {
         XCTAssertEqual(session.client.writes.last, .insertText("tâigí"))
     }
 
+    func testFocusedSecretSymbolQuickPicks_andFocusPersistsAcrossPartialPick() throws {
+        let session = try makeSession()
+        defer { session.controller.deactivateServer(session.client) }
+
+        // Capture candidates 2, 3, and 4 for `tj5`.
+        try session.type("tj5")
+        let tj5Cells = try XCTUnwrap(session.presenter.shownContent?.cells)
+        XCTAssertGreaterThanOrEqual(tj5Cells.count, 4)
+        let picks: [(String, String)] = [
+            (";", tj5Cells[1].text),
+            ("'", tj5Cells[2].text),
+            ("/", tj5Cells[3].text),
+        ]
+        XCTAssertTrue(try session.controller.handle(
+            TestFixtures.keyDownEvent(characters: "\u{1B}", keyCode: UInt16(kVK_Escape)),
+            client: session.client,
+        ))
+
+        // Focused mode (`.digits` labels) secretly keeps `;`, `'`, and `/` picking slots 1–3.
+        for (key, expected) in picks {
+            try session.type("tj5")
+            XCTAssertTrue(try session.controller.handle(
+                TestFixtures.keyDownEvent(characters: "\u{F701}", keyCode: UInt16(kVK_DownArrow)),
+                client: session.client,
+            ))
+            XCTAssertEqual(session.presenter.slotKeySet, .digits)
+            session.client.clearWrites()
+            XCTAssertTrue(try session.type(key))
+            XCTAssertEqual(session.client.writes.last, .insertText(expected))
+            XCTAssertFalse(session.presenter.isShowing)
+        }
+
+        // Partial pick (nailing `台` out of 3 syllables `tj5wzn5gi2`) keeps `.digits` active.
+        func focusAndNailTai() throws {
+            try session.type("tj5wzn5gi2")
+            XCTAssertEqual(session.presenter.slotKeySet, .sokphahPassive)
+            let cells = try XCTUnwrap(session.presenter.shownContent?.cells)
+            let taiIndex = try XCTUnwrap(cells.firstIndex(where: { $0.text == "台" }))
+
+            // First Tab focuses and advances from 0 to 1 in RecordingCandidatePresenter.
+            XCTAssertTrue(try session.controller.handle(
+                TestFixtures.keyDownEvent(characters: "\t", keyCode: UInt16(kVK_Tab)),
+                client: session.client,
+            ))
+            XCTAssertEqual(session.presenter.slotKeySet, .digits)
+            while session.presenter.selectedIndex < taiIndex {
+                XCTAssertTrue(try session.controller.handle(
+                    TestFixtures.keyDownEvent(characters: "\t", keyCode: UInt16(kVK_Tab)),
+                    client: session.client,
+                ))
+            }
+            if session.presenter.selectedIndex > taiIndex {
+                XCTAssertTrue(try session.controller.handle(
+                    TestFixtures.keyDownEvent(characters: "\u{F702}", keyCode: UInt16(kVK_LeftArrow)),
+                    client: session.client,
+                ))
+            }
+            XCTAssertEqual(session.presenter.selectedIndex, taiIndex)
+
+            XCTAssertTrue(try session.controller.handle(
+                TestFixtures.keyDownEvent(characters: "\r", keyCode: UInt16(kVK_Return)),
+                client: session.client,
+            ))
+            XCTAssertTrue(session.presenter.isShowing)
+            XCTAssertEqual(session.presenter.slotKeySet, .digits)
+            if case let .setMarkedText(text, _)? = session.client.writes.last {
+                XCTAssertTrue(text.hasPrefix("台"), "expected nailed marked text starting with 台, got \(text)")
+            } else {
+                XCTFail("expected setMarkedText after nail, got \(session.client.writes)")
+            }
+        }
+
+        try focusAndNailTai()
+        // Next a-z keystroke returns to passive symbol labels.
+        XCTAssertTrue(try session.type("a"))
+        XCTAssertEqual(session.presenter.slotKeySet, .sokphahPassive)
+        XCTAssertTrue(try session.controller.handle(
+            TestFixtures.keyDownEvent(characters: "\u{1B}", keyCode: UInt16(kVK_Escape)),
+            client: session.client,
+        ))
+
+        // Full commit back to idle resets the next composition to passive mode.
+        try focusAndNailTai()
+        XCTAssertTrue(try session.controller.handle(
+            TestFixtures.keyDownEvent(characters: "\r", keyCode: UInt16(kVK_Return)),
+            client: session.client,
+        ))
+        XCTAssertFalse(session.presenter.isShowing)
+        try session.type("tj5")
+        XCTAssertEqual(session.presenter.slotKeySet, .sokphahPassive)
+    }
+
     func testOutputScriptFollowsTlAndPojUnderSokphah() throws {
         let session = try makeSession()
         defer { session.controller.deactivateServer(session.client) }
