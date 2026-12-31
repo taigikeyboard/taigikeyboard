@@ -34,9 +34,9 @@ See the [macOS installation screenshots](../media/screenshots/install/README.md#
 
 ## Windows
 
-Requires Windows 10 or later, x64.
+Requires Windows 10 or later on x64, or Windows 11 on ARM64. The same installer covers both.
 
-1. Download `TaigiKeyboard-<version>.exe` from [taigikeyboard.tw](https://taigikeyboard.tw) and run it. The installer is not code-signed, so SmartScreen may warn: More info → Run anyway.
+1. Download `TaigiKeyboard-<version>.exe` from [taigikeyboard.tw](https://taigikeyboard.tw) and run it. The installer is code-signed from 2026.12.1 on, but SmartScreen may still warn while a release is new: More info → Run anyway.
 2. Open Settings → Time & language → Language & region. Under Preferred languages, open the three-dot menu beside Chinese (Traditional, Taiwan), then choose Language options. Add the language first if it is not listed.
 3. Scroll to Keyboards → Installed keyboards and check for TaigiKeyboard. If it is missing, click Add a keyboard and select TaigiKeyboard. If it still does not appear, sign out and sign in again.
 4. Press Windows + Space to switch to TaigiKeyboard.
