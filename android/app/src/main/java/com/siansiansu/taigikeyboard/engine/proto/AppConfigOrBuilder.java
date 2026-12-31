@@ -307,4 +307,18 @@ public interface AppConfigOrBuilder extends
    * @return The nasalMarkerCaseMode.
    */
   com.siansiansu.taigikeyboard.engine.proto.NasalMarkerCaseMode getNasalMarkerCaseMode();
+
+  /**
+   * <pre>
+   * Adaptive learning writes paused (e.g., temporary 30-minute pause, #1357).
+   * When true, the engine suppresses all adaptive learning writes (word
+   * frequency, learned phrases, next-word associations) while continuing to
+   * read and rank with existing learned data. Negative/opt-in so an un-wired
+   * sender keeps learning active.
+   * </pre>
+   *
+   * <code>bool learning_paused = 27;</code>
+   * @return The learningPaused.
+   */
+  boolean getLearningPaused();
 }

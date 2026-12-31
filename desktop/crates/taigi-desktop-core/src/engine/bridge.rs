@@ -155,6 +155,7 @@ pub(super) fn app_config(settings: &EngineSettings) -> AppConfig {
         auto_space_enabled: settings.is_auto_space_enabled,
         han_lo_auto_space_enabled: settings.is_han_lo_auto_space_enabled,
         han_lo_in_word_hyphen_enabled: settings.is_han_lo_in_word_hyphen_enabled,
+        learning_paused: false,
     }
 }
 

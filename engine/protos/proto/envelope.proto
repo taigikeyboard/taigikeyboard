@@ -216,6 +216,12 @@ message AppConfig {
   // back to `force_lowercase_nasal_marker` (field 11) via
   // `AppConfig::effective_nasal_marker_case_mode`.
   NasalMarkerCaseMode nasal_marker_case_mode = 26;
+  // Adaptive learning writes paused (e.g., temporary 30-minute pause, #1357).
+  // When true, the engine suppresses all adaptive learning writes (word
+  // frequency, learned phrases, next-word associations) while continuing to
+  // read and rank with existing learned data. Negative/opt-in so an un-wired
+  // sender keeps learning active.
+  bool learning_paused = 27;
 }
 
 // Per-rule toggles for TPS keystroke auto-correct (`engine/phonetics/src/tps_adjust.rs`).
