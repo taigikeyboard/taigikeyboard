@@ -79,8 +79,7 @@ impl CandidateSlotKeySet {
 
     /// Whether the labels carry `⇧`, which sets them more than twice as wide as
     /// a bare key: the window reserves that width only while they are drawn
-    /// (`CandidateMetrics::draws_shifted_slot_keys`). macOS keeps a Swift twin:
-    /// `CandidateSlotKeySet.hasShiftedLabels`.
+    /// (`CandidateMetrics::draws_shifted_slot_keys`).
     pub fn has_shifted_labels(self) -> bool {
         self == Self::TpsShiftedLetters
     }
