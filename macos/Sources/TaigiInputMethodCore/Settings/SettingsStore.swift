@@ -934,6 +934,9 @@ final class SettingsStore: @unchecked Sendable {
             Keys.candidateSelectedTextColor.name,
             Keys.candidateBackgroundColor.name,
             Keys.candidateSelectedBackgroundColor.name,
+            // Linux's system candidate window switch; a shared settings file
+            // still clears it here.
+            "systemCandidateWindow",
         )
     }
 

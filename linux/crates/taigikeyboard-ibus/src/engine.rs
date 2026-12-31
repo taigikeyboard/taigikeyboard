@@ -14,13 +14,13 @@ use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::sync::{Arc, Mutex};
 use taigi_desktop_core::composing::ContextToken;
 use taigi_desktop_core::keys::CandidateNavigation;
-use taigi_linux_core::Emit;
 use taigi_linux_core::{chrome, mini_keyboard, MenuItem, Runtime};
 use taigi_linux_core::{
     new_engine_state,
     popup::{self, Caret},
 };
 use taigi_linux_core::{session, EngineState};
+use taigi_linux_core::{Emit, LookupTableContent};
 use taigi_linux_platform::RawKeyEvent;
 use zbus::object_server::SignalEmitter;
 use zbus::zvariant::{OwnedObjectPath, Value};
@@ -167,17 +167,27 @@ impl Engine {
                     Self::delete_surrounding_text(emitter, offset, count).await
                 }
                 Emit::LookupTable(content) => {
-                    // The window draws the page. An empty table goes to the
-                    // daemon as well, so GNOME Shell does not draw a second
-                    // list from the same reply.
-                    let style = popup::PopupStyle::from_document(&self.runtime.settings.current());
-                    let caret = *self
-                        .caret
-                        .lock()
-                        .unwrap_or_else(|poisoned| poisoned.into_inner());
-                    set_target(&POPUP_TARGET, self.path.clone());
-                    popup::present(&content, &self.state, style, caret);
-                    Self::update_lookup_table(emitter, empty_table_value(), false).await
+                    // The daemon never tells an engine that a caret is
+                    // relative (`SetCursorLocationRelative` reaches only the
+                    // panel), so the switch alone hands the list to the panel.
+                    let document = self.runtime.settings.current();
+                    if !popup::draws_candidates(&document, false) {
+                        popup::hide();
+                        clear_target(&POPUP_TARGET, &self.path);
+                        Self::update_lookup_table(emitter, table_value(&content), true).await
+                    } else {
+                        // The window draws the page. An empty table goes to the
+                        // daemon as well, so GNOME Shell does not draw a second
+                        // list from the same reply.
+                        let style = popup::PopupStyle::from_document(&document);
+                        let caret = *self
+                            .caret
+                            .lock()
+                            .unwrap_or_else(|poisoned| poisoned.into_inner());
+                        set_target(&POPUP_TARGET, self.path.clone());
+                        popup::present(&content, &self.state, style, caret);
+                        Self::update_lookup_table(emitter, empty_table_value(), false).await
+                    }
                 }
                 Emit::HideLookupTable => {
                     popup::hide();
@@ -394,6 +404,44 @@ fn menu_values(runtime: &Runtime) -> MenuValues {
     }
     .to_value();
     MenuValues { root, rows }
+}
+
+/// The list as the panel draws it (`systemCandidateWindow`): the whole list
+/// with the core's page size and absolute cursor, so the panel shows the page
+/// the slot keys and clicks index.
+fn table_value(content: &LookupTableContent) -> Value<'static> {
+    let labels = panel_labels(content);
+    let candidates = content.joined_candidates();
+    LookupTable {
+        page_size: content.page_size,
+        cursor_pos: content.cursor,
+        cursor_visible: content.cursor_visible,
+        round: false,
+        orientation: if content.vertical {
+            Orientation::Vertical
+        } else {
+            Orientation::Horizontal
+        },
+        candidates: &candidates,
+        labels: &labels,
+    }
+    .to_value()
+}
+
+/// The labels as the panel must receive them. It fills an empty label list —
+/// and each empty string — with its own `1…9, 0` (GNOME 46
+/// `ibusCandidatePopup.js` `setCandidates`), so a label-less table (the Telex
+/// guide) sends one space per page position, and a blank label (the unkeyed
+/// literal) a space.
+fn panel_labels(content: &LookupTableContent) -> Vec<String> {
+    if content.labels.is_empty() {
+        return vec![" ".to_owned(); content.page_size as usize];
+    }
+    content
+        .labels
+        .iter()
+        .map(|label| if label.is_empty() { " " } else { label }.to_owned())
+        .collect()
 }
 
 fn empty_table_value() -> Value<'static> {
@@ -708,5 +756,30 @@ impl Service {
                 })
             })
             .ok();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn table(labels: &[&str]) -> LookupTableContent {
+        LookupTableContent {
+            cells: Vec::new(),
+            labels: labels.iter().map(|label| (*label).to_owned()).collect(),
+            cursor: 0,
+            cursor_visible: true,
+            page_size: 3,
+            vertical: false,
+        }
+    }
+
+    #[test]
+    fn a_blank_label_reaches_the_panel_as_a_space() {
+        // The unkeyed literal: GNOME would number an empty string.
+        assert_eq!(panel_labels(&table(&["", "q", "w"])), [" ", "q", "w"]);
+        // The Telex guide: no labels at all, one space per page position.
+        assert_eq!(panel_labels(&table(&[])), [" ", " ", " "]);
+        assert_eq!(panel_labels(&table(&["q", "w", "d"])), ["q", "w", "d"]);
     }
 }

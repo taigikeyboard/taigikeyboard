@@ -23,7 +23,6 @@ const ATTR_UNDERLINE_SINGLE: u32 = 1;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Orientation {
     Horizontal = 0,
-    #[allow(dead_code)]
     Vertical = 1,
 }
 

@@ -3,8 +3,9 @@
 //! Clicks come back on the child's stdout and wake the shell through a
 //! pipe — Fcitx5 watches the read end, IBus blocks a thread on it.
 //!
-//! The window places itself on X11. A Wayland session still gets the
-//! window, and may not be able to put it on the caret.
+//! The window places itself on X11. A Wayland app's caret is relative to its
+//! own window, so the candidate list goes to the framework there
+//! (`draws_candidates`); the mini keyboard stays this window's.
 
 use std::collections::VecDeque;
 use std::io::{Read, Write};
@@ -100,6 +101,16 @@ fn clamp_px(value: i64, range: std::ops::RangeInclusive<i64>) -> u32 {
 }
 
 /// Shows `content`'s current page. An empty list hides the window.
+/// Whether this window draws the candidate list, or the framework does
+/// (Fcitx5 classic UI, the IBus panel). The window is an X11 window placed at
+/// the caret's screen position. A caret relative to the app's own window (a
+/// Wayland app; Fcitx5 `CapabilityFlag::RelativeRect`) has no screen position
+/// to place it at — the framework's list is the one the compositor can put
+/// on the caret. `systemCandidateWindow` hands the list over always.
+pub fn draws_candidates(document: &SettingsDocument, caret_is_relative: bool) -> bool {
+    !caret_is_relative && !document.bool(&keys::IS_SYSTEM_CANDIDATE_WINDOW_ENABLED)
+}
+
 pub fn present(content: &LookupTableContent, state: &EngineState, style: PopupStyle, caret: Caret) {
     let Some(client) = client() else {
         return;
@@ -871,6 +882,17 @@ mod tests {
         assert_eq!(body.cells.len(), 3);
         assert_eq!(body.cells[0].text, "9");
         assert_eq!(body.cursor, Some(1));
+    }
+
+    #[test]
+    fn the_framework_draws_for_a_relative_caret_or_when_asked() {
+        let mut document = SettingsDocument::default();
+        assert!(draws_candidates(&document, false));
+        // A Wayland app's window-relative caret: no screen point to sit on.
+        assert!(!draws_candidates(&document, true));
+        document.set_bool(&keys::IS_SYSTEM_CANDIDATE_WINDOW_ENABLED, true);
+        assert!(!draws_candidates(&document, false));
+        assert!(!draws_candidates(&document, true));
     }
 
     #[test]

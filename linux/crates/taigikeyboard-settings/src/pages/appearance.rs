@@ -1,4 +1,5 @@
-//! The Appearance pane, the Linux row set (roadmap L4): layout, the two
+//! The Appearance pane, the Linux row set (roadmap L4): whether Fcitx5 /
+//! IBus draws the candidate list instead (System Candidate Window), layout, the two
 //! scripts' sizes and typefaces, the window's padding and corners, and its
 //! color theme. A text field at the top is for trying the running input method;
 //! the candidate window that opens there is the real one. Default follows the
@@ -46,6 +47,16 @@ pub fn build<'a>(
     clamp.set_child(Some(&pinned));
     let bar = gtk::Box::new(gtk::Orientation::Vertical, 0);
     bar.append(&clamp);
+
+    // Who draws the list comes first: the rows below style TaigiKeyboard's
+    // own window, which this switch hands over to Fcitx5 / IBus.
+    let system = adw::PreferencesGroup::new();
+    context.switch_row(
+        &system,
+        StringKey::DesktopSystemCandidateWindow,
+        keys::IS_SYSTEM_CANDIDATE_WINDOW_ENABLED,
+    );
+    page.add(&system);
 
     let group = adw::PreferencesGroup::new();
     let strings = context.strings;
