@@ -851,16 +851,26 @@ mod tests {
 
     #[test]
     fn tps_direct_candidate_window_selects_shifted_letters_only_when_window_enabled() {
+        // The list measurers read the document's own check
+        // (`CandidateMetrics::draws_shifted_slot_keys`): the two must agree.
+        let assert_document_agrees = |document: &SettingsDocument, set: CandidateSlotKeySet| {
+            assert_eq!(
+                document.is_tps_direct_candidate_window_enabled(),
+                set.has_shifted_labels()
+            );
+        };
         let mut document = SettingsDocument::default();
         document.set_bool(&keys::IS_TPS_DIRECT_CANDIDATE_WINDOW_ENABLED, true);
         // Under TL/POJ it stays inactive.
         let tl = ComposingKeyBindings::from_document(&document, PLATFORM);
+        assert_document_agrees(&document, tl.slot_key_set());
         assert!(!tl.is_tps_direct_candidate_window_active());
         assert_eq!(tl.slot_key_set(), CandidateSlotKeySet::BareKeys);
 
         // Under TPS with candidateWindowEnabled ON → active, TpsShiftedLetters.
         document.set_choice(&keys::INPUT_MODE, InputMode::Tps);
         let tps_direct = ComposingKeyBindings::from_document(&document, PLATFORM);
+        assert_document_agrees(&document, tps_direct.slot_key_set());
         assert!(tps_direct.is_tps_direct_candidate_window_active());
         assert_eq!(
             tps_direct.slot_key_set(),
@@ -870,6 +880,7 @@ mod tests {
         // With candidateWindowEnabled OFF → inactive, falls back to TpsDigits.
         document.set_bool(&keys::IS_CANDIDATE_WINDOW_ENABLED, false);
         let tps_window_off = ComposingKeyBindings::from_document(&document, PLATFORM);
+        assert_document_agrees(&document, tps_window_off.slot_key_set());
         assert!(!tps_window_off.is_tps_direct_candidate_window_active());
         assert_eq!(
             tps_window_off.slot_key_set(),

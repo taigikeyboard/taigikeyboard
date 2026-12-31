@@ -139,6 +139,7 @@ mod tests {
             CandidateFontSelection::default(),
             CandidateCellArrangement::Inline,
             CandidateChrome::MACOS,
+            false,
             &RunRecorder::new(),
         );
         let cells = [
@@ -196,12 +197,13 @@ mod tests {
             CandidateFontSelection::default(),
             CandidateCellArrangement::Stacked,
             CandidateChrome::MACOS,
+            false,
             &recorder,
         );
         recorder.push_cells(&cells, &pass1);
         let runs = recorder.into_runs();
 
-        for form in &CandidateIndexLabel::widest_label_forms() {
+        for form in &CandidateIndexLabel::widest_label_forms(false) {
             assert!(
                 runs.iter()
                     .any(|(text, size)| text == form && *size == pass1.index_font().size),
@@ -224,6 +226,7 @@ mod tests {
             CandidateFontSelection::default(),
             CandidateCellArrangement::Stacked,
             CandidateChrome::MACOS,
+            false,
             &answers,
         );
         let candidate_size = pass2.candidate_font().size;

@@ -46,15 +46,17 @@ impl CandidateIndexLabel {
         index_for_slot(slot + shift)
     }
 
-    /// Every form a slot can be drawn in — each slot under each set — so the
-    /// column is measured against all of them and does not change width
-    /// when the user switches tone scheme.
-    pub(crate) fn widest_label_forms() -> Vec<String> {
-        (0..HorizontalPageLayout::PAGE_SIZE)
-            .flat_map(|slot| {
-                CandidateSlotKeySet::ALL
-                    .iter()
-                    .map(move |set| Self::text_for_slot(slot, *set))
+    /// Every bare form, or every `⇧` form, a slot can be drawn in, so the
+    /// column is measured against all of that kind and does not change width
+    /// when the user switches tone scheme. The `⇧` forms are apart because
+    /// only TPS direct candidate window mode draws them, and every other mode
+    /// would carry their width as blank space in each cell.
+    pub(crate) fn widest_label_forms(shifted: bool) -> Vec<String> {
+        CandidateSlotKeySet::ALL
+            .iter()
+            .filter(|set| set.has_shifted_labels() == shifted)
+            .flat_map(|set| {
+                (0..HorizontalPageLayout::PAGE_SIZE).map(|slot| Self::text_for_slot(slot, *set))
             })
             .collect()
     }
@@ -89,7 +91,10 @@ mod tests {
             tps_shifted,
             ["⇧A", "⇧S", "⇧Z", "⇧X", "⇧C", "⇧Q", "⇧W", "⇧F", "⇧V"]
         );
-        assert_eq!(CandidateIndexLabel::widest_label_forms().len(), 9 * 5);
+        assert_eq!(CandidateIndexLabel::widest_label_forms(true), tps_shifted);
+        let bare_forms = CandidateIndexLabel::widest_label_forms(false);
+        assert_eq!(bare_forms.len(), 9 * 4);
+        assert!(bare_forms.iter().all(|form| !form.contains('⇧')));
     }
 
     /// The row a nine-cell page numbers, as a layout would answer it.

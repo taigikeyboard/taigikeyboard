@@ -50,6 +50,7 @@ fn page_metrics(
         CandidateFontSelection::default(),
         arrangement,
         CandidateChrome::MACOS,
+        settings.is_tps_direct_candidate_window_enabled(),
         measurer,
     )
 }
@@ -90,6 +91,8 @@ struct RowKey {
     size: CandidateSizeChoice,
     /// `fontType`, which picks the face the panel draws in (`settings.js`).
     font: Option<String>,
+    /// Whether the keys drawn carry `⇧`, which widens every cell.
+    draws_shifted_slot_keys: bool,
 }
 
 /// A horizontal row's cells as measured: what the packing needs except the
@@ -264,6 +267,7 @@ impl ListLayout for PageListLayout {
             cells: cells.to_vec(),
             size: settings.choice(&keys::CANDIDATE_SIZE),
             font: settings.raw_string("fontType").map(str::to_owned),
+            draws_shifted_slot_keys: settings.is_tps_direct_candidate_window_enabled(),
         };
         let mut cache = self.row_cache();
         let (row, maximum_window_width) = match cache.as_ref() {
@@ -305,8 +309,10 @@ mod tests {
     use std::sync::Mutex;
     use taigi_desktop_core::candidates::ExpandableAxis;
     use taigi_desktop_core::session::PAGE_SIZE;
+    use taigi_desktop_core::settings::InputMode;
 
-    /// Every character `size / 2` wide, and it keeps what it was asked.
+    /// Every character `size / 2` wide but `⇧`, `size`, and it keeps what it
+    /// was asked.
     #[derive(Debug)]
     struct FixedRuler {
         maximum_window_width: Mutex<f32>,
@@ -338,7 +344,10 @@ mod tests {
                 maximum_window_width: *self.maximum_window_width.lock().unwrap(),
                 widths: runs
                     .iter()
-                    .map(|(text, size)| text.chars().count() as f32 * size / 2.0)
+                    .map(|(text, size)| {
+                        let ems = text.chars().map(|c| if c == '⇧' { 1.0 } else { 0.5 });
+                        ems.sum::<f32>() * size
+                    })
                     .collect(),
             })
         }
@@ -530,6 +539,31 @@ mod tests {
         settings.set_raw_string("fontType", "iansui");
         layout.horizontal_page_starts(&cells, &settings, PAGE_SIZE);
         assert!(ruler.asked() > relaid);
+    }
+
+    #[test]
+    fn only_tps_direct_mode_reserves_the_shifted_keys_width() {
+        let ruler = Arc::new(FixedRuler::new());
+        let layout = PageListLayout::new(ruler.clone());
+        let cells = annotated(30);
+        let mut settings = settings_with(CandidateLayout::Horizontal);
+        let floor = |settings: &SettingsDocument| {
+            *ruler.maximum_window_width.lock().unwrap() = 2000.0;
+            layout
+                .horizontal_page_starts(&cells, settings, PAGE_SIZE)
+                .expect("pages")
+                .1
+        };
+        let bare = floor(&settings);
+        // The stored switch alone changes nothing outside TPS.
+        settings.set_bool(&keys::IS_TPS_DIRECT_CANDIDATE_WINDOW_ENABLED, true);
+        assert_eq!(floor(&settings), bare);
+        // The same list under the wider keys: not the cached measurement.
+        settings.set_choice(&keys::INPUT_MODE, InputMode::Tps);
+        settings.set_bool(&keys::IS_CANDIDATE_WINDOW_ENABLED, true);
+        assert!(floor(&settings) > bare);
+        settings.set_bool(&keys::IS_TPS_DIRECT_CANDIDATE_WINDOW_ENABLED, false);
+        assert_eq!(floor(&settings), bare);
     }
 
     #[test]

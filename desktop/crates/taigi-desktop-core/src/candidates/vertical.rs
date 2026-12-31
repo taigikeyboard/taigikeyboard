@@ -458,6 +458,7 @@ mod tests {
             CandidateSizeChoice::Large,
             CandidateFontSelection::default(),
             CandidateCellArrangement::Inline,
+            false,
             &EmMeasurer,
         )
     }

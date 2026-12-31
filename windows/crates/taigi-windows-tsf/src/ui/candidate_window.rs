@@ -349,21 +349,32 @@ impl CandidateWindow {
         self.replace_cells(content.cells);
         self.transition = None;
         let layout: CandidateLayout = settings.choice(&keys::CANDIDATE_LAYOUT);
-        let measurer = DWriteMeasurer {
-            factory: &self.factory,
-        };
-        let metrics = CandidateMetrics::resolve(
-            settings.choice::<CandidateSizeChoice>(&keys::CANDIDATE_SIZE),
-            self.font_selection(settings),
-            layout.cell_arrangement(),
-            &measurer,
-        )
-        .for_content(self.content_has_annotations());
+        let metrics = self
+            .resolve_metrics(settings, layout)
+            .for_content(self.content_has_annotations());
         self.metrics = Some(metrics.clone());
         self.measure_cells(&metrics);
         self.layout = Some(self.build_layout(layout, &metrics));
         self.size = self.natural_size();
         Some(self.frame())
+    }
+
+    /// The metrics for `settings` under the live `slot_key_set`.
+    fn resolve_metrics(
+        &self,
+        settings: &SettingsDocument,
+        layout: CandidateLayout,
+    ) -> CandidateMetrics {
+        let measurer = DWriteMeasurer {
+            factory: &self.factory,
+        };
+        CandidateMetrics::resolve(
+            settings.choice::<CandidateSizeChoice>(&keys::CANDIDATE_SIZE),
+            self.font_selection(settings),
+            layout.cell_arrangement(),
+            self.slot_key_set.has_shifted_labels(),
+            &measurer,
+        )
     }
 
     /// Which typeface this window draws in, resolved against the library.
@@ -472,10 +483,15 @@ impl CandidateWindow {
         let expanded = matches!(&self.layout, Some(LayoutModel::Expandable(model)) if model.mode() == ExpandableDisplayMode::Expanded);
         self.replace_cells(cells);
         let layout: CandidateLayout = settings.choice(&keys::CANDIDATE_LAYOUT);
-        let metrics = self
-            .metrics
-            .clone()?
-            .for_content(self.content_has_annotations());
+        // The key column's width is part of the metrics, so a set that draws
+        // the other kind of label needs them resolved again.
+        let shown = self.metrics.clone()?;
+        let metrics = if shown.draws_shifted_slot_keys() == slot_key_set.has_shifted_labels() {
+            shown
+        } else {
+            self.resolve_metrics(settings, layout)
+        }
+        .for_content(self.content_has_annotations());
         self.metrics = Some(metrics.clone());
         self.measure_cells(&metrics);
         let mut model = self.build_layout(layout, &metrics);
