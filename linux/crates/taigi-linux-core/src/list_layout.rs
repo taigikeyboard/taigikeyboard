@@ -224,6 +224,7 @@ impl ListLayout for PopupListLayout {
             CandidateFontSelection::default(),
             layout.cell_arrangement(),
             CHROME,
+            settings.is_tps_direct_candidate_window_enabled(),
             &recorder,
         );
         recorder.push_cells(cells, &sizes);

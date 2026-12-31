@@ -129,8 +129,12 @@ pub struct CandidateMetrics {
     /// under Inline (never measured there) — what a stacked cell's paint
     /// centres by.
     stacked_line_heights: Option<(f32, f32)>,
-    /// The slot the key is centred in — wide enough for every form it can
-    /// take, so the column keeps one width as the live key set changes.
+    /// Whether the key column holds the `⇧` labels of TPS direct candidate
+    /// window mode (`CandidateSlotKeySet::has_shifted_labels`).
+    draws_shifted_slot_keys: bool,
+    /// The slot the key is centred in — wide enough for every form of its
+    /// kind, bare or `⇧`, so the column keeps one width across tone schemes
+    /// and widens only in TPS direct candidate window mode.
     index_width: f32,
     /// The candidate column never renders narrower than one full-width glyph.
     primary_column_floor: f32,
@@ -144,6 +148,7 @@ impl CandidateMetrics {
         size: CandidateSizeChoice,
         font_selection: CandidateFontSelection,
         cell_arrangement: CandidateCellArrangement,
+        draws_shifted_slot_keys: bool,
         measurer: &dyn TextMeasurer,
     ) -> Self {
         Self::resolve_with_chrome(
@@ -151,6 +156,7 @@ impl CandidateMetrics {
             font_selection,
             cell_arrangement,
             CandidateChrome::WINDOWS,
+            draws_shifted_slot_keys,
             measurer,
         )
     }
@@ -162,6 +168,7 @@ impl CandidateMetrics {
         font_selection: CandidateFontSelection,
         cell_arrangement: CandidateCellArrangement,
         chrome: CandidateChrome,
+        draws_shifted_slot_keys: bool,
         measurer: &dyn TextMeasurer,
     ) -> Self {
         let candidate_font_size = size.font_size();
@@ -208,7 +215,7 @@ impl CandidateMetrics {
                 (candidate_line + annotation_line + stacked_line_gap + vertical_padding).ceil()
             }
         };
-        let index_width = CandidateIndexLabel::widest_label_forms()
+        let index_width = CandidateIndexLabel::widest_label_forms(draws_shifted_slot_keys)
             .iter()
             .map(|form| measurer.width(form, index_font).ceil())
             .fold(index_font_size, f32::max)
@@ -230,6 +237,7 @@ impl CandidateMetrics {
             item_height,
             stacked_item_height: item_height,
             stacked_line_heights,
+            draws_shifted_slot_keys,
             index_width,
             primary_column_floor,
         }
@@ -332,6 +340,10 @@ impl CandidateMetrics {
 
     pub fn item_height(&self) -> f32 {
         self.item_height
+    }
+
+    pub fn draws_shifted_slot_keys(&self) -> bool {
+        self.draws_shifted_slot_keys
     }
 
     pub fn index_width(&self) -> f32 {
@@ -510,6 +522,7 @@ pub(crate) mod test_support {
             size,
             CandidateFontSelection::default(),
             arrangement,
+            false,
             &EmMeasurer,
         )
     }
@@ -597,6 +610,27 @@ mod tests {
     }
 
     #[test]
+    fn only_shifted_slot_keys_widen_the_key_column() {
+        let resolve = |shifted| {
+            CandidateMetrics::resolve(
+                S::Standard,
+                CandidateFontSelection::default(),
+                Stacked,
+                shifted,
+                &EmMeasurer,
+            )
+        };
+        // trace: index font 10 × 17/16 → 11. Bare: "w" 5.5 → 6, under the 11 pt
+        // floor, 11 + 2 pt slot padding = 13. Shifted: "⇧A" 11 + 5.5 → 17, + 2.
+        let bare = resolve(false);
+        let shifted = resolve(true);
+        assert_eq!(bare.index_width(), 13.0);
+        assert_eq!(shifted.index_width(), 19.0);
+        assert_eq!(shifted.base_width() - bare.base_width(), 6.0);
+        assert_eq!(shifted.for_content(false).index_width(), 19.0);
+    }
+
+    #[test]
     fn corner_geometry_matches_macos() {
         // trace: an inline window rounds to half its row; a stacked one to a
         // fixed 16 (inset 2, highlight 14), under half of every step's row;
@@ -636,6 +670,7 @@ mod tests {
                     CandidateFontSelection::default(),
                     Inline,
                     CandidateChrome::MACOS,
+                    false,
                     &EmMeasurer,
                 );
                 [
@@ -784,6 +819,7 @@ mod tests {
             CandidateSizeChoice::Standard,
             CandidateFontSelection::BuiltIn(CandidateFontChoice::Iansui),
             Inline,
+            false,
             &measurer,
         );
         assert_eq!(
@@ -795,6 +831,7 @@ mod tests {
             CandidateSizeChoice::Standard,
             CandidateFontSelection::Custom(CustomFontId(1)),
             Inline,
+            false,
             &measurer,
         );
         assert_eq!(
@@ -860,10 +897,10 @@ mod tests {
                 for size in S::ALL {
                     for measurer in [&tall, &fractional, &compact] {
                         let inline = CandidateMetrics::resolve_with_chrome(
-                            *size, selection, Inline, chrome, measurer,
+                            *size, selection, Inline, chrome, false, measurer,
                         );
                         let stacked = CandidateMetrics::resolve_with_chrome(
-                            *size, selection, Stacked, chrome, measurer,
+                            *size, selection, Stacked, chrome, false, measurer,
                         );
                         let unannotated = stacked.for_content(false);
                         assert_eq!(
@@ -878,15 +915,16 @@ mod tests {
             }
 
             // Standard = 17 pt, vertical_padding = 8 pt under Windows chrome.
-            let stacked_tall = CandidateMetrics::resolve(S::Standard, selection, Stacked, &tall);
+            let stacked_tall =
+                CandidateMetrics::resolve(S::Standard, selection, Stacked, false, &tall);
             assert_eq!(stacked_tall.for_content(false).item_height(), 36.0);
 
             let stacked_fractional =
-                CandidateMetrics::resolve(S::Standard, selection, Stacked, &fractional);
+                CandidateMetrics::resolve(S::Standard, selection, Stacked, false, &fractional);
             assert_eq!(stacked_fractional.for_content(false).item_height(), 29.0);
 
             let stacked_compact =
-                CandidateMetrics::resolve(S::Standard, selection, Stacked, &compact);
+                CandidateMetrics::resolve(S::Standard, selection, Stacked, false, &compact);
             assert_eq!(stacked_compact.for_content(false).item_height(), 25.0);
         }
 
@@ -895,6 +933,7 @@ mod tests {
             S::Standard,
             CandidateFontSelection::BuiltIn(CandidateFontChoice::Iansui),
             Stacked,
+            false,
             &tall,
         );
         assert_eq!(

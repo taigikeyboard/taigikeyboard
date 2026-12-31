@@ -44,8 +44,8 @@ pub enum CandidateSlotKeySet {
 }
 
 impl CandidateSlotKeySet {
-    /// Every set, for anything measured against every form a slot can be
-    /// drawn in (`CandidateIndexLabel::widest_label_forms`). Not a
+    /// Every set, for anything measured against every form of a kind a slot can
+    /// be drawn in (`CandidateIndexLabel::widest_label_forms`). Not a
     /// `SettingChoice`: nothing stores a set any more.
     pub const ALL: [Self; 5] = [
         Self::BareKeys,
@@ -75,6 +75,14 @@ impl CandidateSlotKeySet {
             Self::BareKeysWithoutF => Some(&Self::BARE_KEY_ROW_WITHOUT_F),
             Self::Digits | Self::TpsDigits | Self::TpsShiftedLetters => None,
         }
+    }
+
+    /// Whether the labels carry `⇧`, which sets them more than twice as wide as
+    /// a bare key: the window reserves that width only while they are drawn
+    /// (`CandidateMetrics::draws_shifted_slot_keys`). macOS keeps a Swift twin:
+    /// `CandidateSlotKeySet.hasShiftedLabels`.
+    pub fn has_shifted_labels(self) -> bool {
+        self == Self::TpsShiftedLetters
     }
 
     /// How many candidates a page shows under this set: one per key, so no
