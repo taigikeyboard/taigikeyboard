@@ -350,8 +350,11 @@ impl ComposingKeyIntent {
                 if let Some(slot) = slot_keys.shifted_slot_for_event(key) {
                     return Self::SelectCandidateSlot { slot, flip: true };
                 }
-            } else if let Some(slot) = CandidateSlotKeySet::sokphah_passive_slot_for_event(key) {
-                return Self::SelectCandidateSlot { slot, flip: false };
+            }
+            if is_sokphah {
+                if let Some(slot) = CandidateSlotKeySet::sokphah_passive_slot_for_event(key) {
+                    return Self::SelectCandidateSlot { slot, flip: false };
+                }
             }
         }
         // Tier 4 — what the user put on this key, read before the host-chord
@@ -3015,17 +3018,40 @@ mod tests {
             ),
             ComposingKeyIntent::PassThrough
         );
+        // Focused `;` / `'` / `/` secretly keep picking slots 1, 2, and 3;
+        // shifted punctuation still commits and inserts.
         assert_eq!(
             classify_sh(&text(";"), true, true),
-            ComposingKeyIntent::CommitThenInsert(";".into())
+            ComposingKeyIntent::SelectCandidateSlot {
+                slot: 1,
+                flip: false
+            }
         );
         assert_eq!(
             classify_sh(&text("'"), true, true),
-            ComposingKeyIntent::CommitThenInsert("'".into())
+            ComposingKeyIntent::SelectCandidateSlot {
+                slot: 2,
+                flip: false
+            }
         );
         assert_eq!(
             classify_sh(&text("/"), true, true),
-            ComposingKeyIntent::CommitThenInsert("/".into())
+            ComposingKeyIntent::SelectCandidateSlot {
+                slot: 3,
+                flip: false
+            }
+        );
+        assert_eq!(
+            classify_sh(&shift_semicolon, true, true),
+            ComposingKeyIntent::CommitThenInsert(":".into())
+        );
+        assert_eq!(
+            classify_sh(&shift_apostrophe, true, true),
+            ComposingKeyIntent::CommitThenInsert("\"".into())
+        );
+        assert_eq!(
+            classify_sh(&shift_slash, true, true),
+            ComposingKeyIntent::CommitThenInsert("?".into())
         );
     }
 

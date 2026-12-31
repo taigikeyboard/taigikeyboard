@@ -296,6 +296,9 @@ impl IntentSurface for KeySurface<'_> {
         *self.selection = ListSelection::new(list.len());
         self.selection
             .set_unkeyed_lead(list.leads_with_literal_roman());
+        if list.is_empty() {
+            *self.is_candidate_list_focused = false;
+        }
     }
 
     fn list_closed(&mut self) {

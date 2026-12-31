@@ -5,6 +5,7 @@ import { expect, test } from "@playwright/test";
 
 import {
   candidates,
+  current,
   expectText,
   inputMethod,
   open,
@@ -315,4 +316,81 @@ test("renders CSS-gap virtual syllable boundaries in sok-phah preedit without co
   // Committing writes no virtual spaces.
   await editor.press("Enter");
   await expectText(editor, "台灣");
+});
+
+test("focused mode keeps secret ;/'// quick-picks and stays in number mode after a partial pick", async ({
+  page,
+}) => {
+  const editor = await open(page, { settings: { sokphahEnabled: true } });
+
+  // Capture candidates 2, 3, and 4 for `tj5`.
+  await editor.pressSequentially("tj5");
+  await expect(panel(page)).toBeVisible();
+  const secondHanji =
+    (await candidates(page).nth(1).locator(".text").textContent()) ?? "";
+  const thirdHanji =
+    (await candidates(page).nth(2).locator(".text").textContent()) ?? "";
+  const fourthHanji =
+    (await candidates(page).nth(3).locator(".text").textContent()) ?? "";
+
+  // Focused mode keeps `;`, `'`, and `/` as secret quick-picks for slots 2, 3, and 4.
+  await editor.press("ArrowDown");
+  await expect(candidates(page).first().locator(".index")).toHaveText("1");
+  await editor.press(";");
+  await expectText(editor, secondHanji);
+
+  await editor.pressSequentially("tj5");
+  await editor.press("ArrowDown");
+  await expect(candidates(page).first().locator(".index")).toHaveText("1");
+  await editor.press("'");
+  await expectText(editor, `${secondHanji}${thirdHanji}`);
+
+  await editor.pressSequentially("tj5");
+  await editor.press("ArrowDown");
+  await expect(candidates(page).first().locator(".index")).toHaveText("1");
+  await editor.press("/");
+  await expectText(editor, `${secondHanji}${thirdHanji}${fourthHanji}`);
+
+  // Partial pick (nailing `台` out of 3 syllables `tj5wzn5gi2`) stays in number mode.
+  const selectTaiAndNail = async () => {
+    await editor.pressSequentially("tj5wzn5gi2");
+    await expect(candidates(page).first().locator(".index")).toHaveText("");
+    await editor.press("Tab");
+    await expect(candidates(page).first().locator(".index")).toHaveText("1");
+    const count = await candidates(page).count();
+    let found = false;
+    for (let i = 0; i < count; i++) {
+      if (
+        (await current(page).locator(".text").textContent())?.trim() === "台"
+      ) {
+        found = true;
+        break;
+      }
+      await editor.press("Tab");
+    }
+    expect(found).toBe(true);
+    await editor.press("Enter");
+    await expect(preedit(page)).toHaveText("台wzn5gi2|");
+    await expect(candidates(page).first().locator(".index")).toHaveText("1");
+    await expect(candidates(page).nth(1).locator(".index")).toHaveText("2");
+  };
+
+  await selectTaiAndNail();
+  // Next a-z keystroke switches back to passive symbol labels.
+  await editor.press("a");
+  await expect(candidates(page).nth(0).locator(".index")).toHaveText("");
+  await expect(candidates(page).nth(1).locator(".index")).toHaveText(";");
+  await expect(candidates(page).nth(2).locator(".index")).toHaveText("'");
+  await expect(candidates(page).nth(3).locator(".index")).toHaveText("/");
+  await editor.press("Escape");
+
+  // Full commit back to idle resets the next composition to passive symbol labels.
+  await selectTaiAndNail();
+  await editor.press("Enter");
+  await expect(preedit(page)).toBeHidden();
+  await editor.pressSequentially("tj5");
+  await expect(candidates(page).nth(0).locator(".index")).toHaveText("");
+  await expect(candidates(page).nth(1).locator(".index")).toHaveText(";");
+  await expect(candidates(page).nth(2).locator(".index")).toHaveText("'");
+  await expect(candidates(page).nth(3).locator(".index")).toHaveText("/");
 });

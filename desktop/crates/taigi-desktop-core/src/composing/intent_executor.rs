@@ -666,9 +666,6 @@ fn commit_candidate(
             }
         }
         CandidateCommitOutcome::Nailed { refetch: true } => {
-            if is_sokphah(settings) {
-                surface.unfocus_candidates();
-            }
             refresh(settings, manager, list, surface);
         }
         CandidateCommitOutcome::Ignored | CandidateCommitOutcome::Unavailable => {

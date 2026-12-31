@@ -363,6 +363,29 @@ test("sok-phah typing, D11 passive/focused cycle, OOV Shift+Enter, POJ output, a
     const pickFourth = press(session, "/", "Slash");
     assert.equal(lastOf(pickFourth, "commit")?.text, fourthText);
 
+    // Focused (number) mode secretly keeps `;`, `'`, and `/` as quick-picks for slots 1/2/3.
+    type(session, "tj5");
+    const focusForSemi = press(session, "ArrowDown", "ArrowDown");
+    assert.equal(lastOf(focusForSemi, "lookupTable")?.labels[0], "1");
+    assert.equal(
+      lastOf(press(session, ";", "Semicolon"), "commit")?.text,
+      secondText,
+    );
+
+    type(session, "tj5");
+    press(session, "ArrowDown", "ArrowDown");
+    assert.equal(
+      lastOf(press(session, "'", "Quote"), "commit")?.text,
+      thirdText,
+    );
+
+    type(session, "tj5");
+    press(session, "ArrowDown", "ArrowDown");
+    assert.equal(
+      lastOf(press(session, "/", "Slash"), "commit")?.text,
+      fourthText,
+    );
+
     // Idle `;` types full-width `；`; idle `'` types full-width `、`; mid-composition `\` commits slot 0 + `、`.
     const idleSemi = press(session, ";", "Semicolon");
     assert.equal(lastOf(idleSemi, "commit")?.text, "；");
@@ -482,7 +505,7 @@ test("sok-phah typing, D11 passive/focused cycle, OOV Shift+Enter, POJ output, a
     assert.equal(lastOf(hyphenLast, "preedit")?.boundaries, undefined);
     cancel(session);
 
-    // Nailed prefix shifts the pending tail's virtual boundary offset.
+    // Nailed prefix shifts the pending tail's virtual boundary offset and keeps focused digit labels.
     const nailLast = type(session, "tj5wzn5gi2").at(-1);
     assert.ok(nailLast);
     assert.deepEqual(lastOf(nailLast, "preedit")?.boundaries, [3, 7]);
@@ -496,6 +519,76 @@ test("sok-phah typing, D11 passive/focused cycle, OOV Shift+Enter, POJ output, a
     assert.ok(nailedPreedit);
     assert.equal(nailedPreedit.text, "台wzn5gi2");
     assert.deepEqual(nailedPreedit.boundaries, [5]);
+    assert.deepEqual(lastOf(nailedReply, "lookupTable")?.labels, [
+      "1",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "7",
+      "8",
+      "9",
+    ]);
+    // Next a-z keystroke returns to passive symbol labels.
+    const typedAfterNail = press(session, "a", "KeyA");
+    assert.deepEqual(lastOf(typedAfterNail, "lookupTable")?.labels, [
+      "",
+      ";",
+      "'",
+      "/",
+      "",
+      "",
+      "",
+      "",
+      "",
+    ]);
+    cancel(session);
+
+    // Focused nail via ArrowDown/Tab -> full commit back to idle resets the next composition to passive mode.
+    type(session, "tj5wzn5gi2");
+    let focusedNailTable = lastOf(
+      press(session, "ArrowDown", "ArrowDown"),
+      "lookupTable",
+    );
+    assert.ok(focusedNailTable);
+    assert.equal(focusedNailTable.labels[0], "1");
+    for (
+      let step = 0;
+      step < focusedNailTable.cells.length &&
+      focusedNailTable.cursor !== taiIndex;
+      step++
+    ) {
+      focusedNailTable = lastOf(press(session, "Tab", "Tab"), "lookupTable");
+      assert.ok(focusedNailTable);
+    }
+    assert.equal(focusedNailTable.cursor, taiIndex);
+    const nailedAgain = press(session, "Enter", "Enter");
+    assert.deepEqual(lastOf(nailedAgain, "lookupTable")?.labels, [
+      "1",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "7",
+      "8",
+      "9",
+    ]);
+    press(session, "Enter", "Enter");
+    const freshTj5 = type(session, "tj5").at(-1);
+    assert.ok(freshTj5);
+    assert.deepEqual(lastOf(freshTj5, "lookupTable")?.labels, [
+      "",
+      ";",
+      "'",
+      "/",
+      "",
+      "",
+      "",
+      "",
+      "",
+    ]);
     cancel(session);
   } finally {
     session.setSettings("{}");

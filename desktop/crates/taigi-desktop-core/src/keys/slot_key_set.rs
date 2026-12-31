@@ -216,9 +216,10 @@ impl CandidateSlotKeySet {
         }
     }
 
-    /// Passive Sok-phah (D11) 1-key quick-pick for the 2nd (`;`, slot 1),
-    /// 3rd (`'`, slot 2), and 4th (`/`, slot 3) keyed candidates while the
-    /// window is unfocused. Bare keys only: `Shift+;` (`:`), `Shift+'` (`"`),
+    /// Sok-phah (D11) 1-key quick-pick for the 2nd (`;`, slot 1), 3rd (`'`,
+    /// slot 2), and 4th (`/`, slot 3) keyed candidates whenever Sok-phah
+    /// candidates are shown (both passive and focused; labels are drawn only
+    /// while passive). Bare keys only: `Shift+;` (`:`), `Shift+'` (`"`),
     /// `Shift+/` (`?`), and host chords stay free.
     pub(crate) fn sokphah_passive_slot_for_event(event: &KeyEventSnapshot) -> Option<usize> {
         if !event.modifiers.is_empty() {
