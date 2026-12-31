@@ -89,7 +89,7 @@
     "outputBothScriptsHelp": {
       "comment": "Help text for the Annotate in Brackets toggle in mobile settings.",
       "scope": { "platforms": ["android", "ios"], "surfaces": ["host"] },
-      "values": { "hanji": "拍開「括號標註」，漢字佮羅馬字會做伙送出，像台語 (Tâi-gí)。", "tailo": "Phah-khui “Kuat-hō phiau-tsù”, hàn-jī kah lô-má-jī ē tsò-hué sàng-tshut, tshiūnn 台語 (Tâi-gí).", "poj": "Phah-khui “Koat-hō phiau-chù”, hàn-jī kah lô-má-jī ē chò-hóe sàng-chhut, chhiūⁿ 台語 (Tâi-gí).", "en": "Turn on Annotate in Brackets to enter Hanji and romanization together, like 台語 (Tâi-gí).", "ja": "「括弧で併記」をオンにすると、漢字とローマ字を一緒に入力します。例：台語 (Tâi-gí)。" }
+      "values": { "hanji": "拍開「括號標註」，漢字佮羅馬字會做伙送出，像台語 (Tâi-gí)。", "tailo": "Phah-khui “Kuat-hō phiau-tsù”, Hàn-jī kah Lô-má-jī ē tsò-hué sàng-tshut, tshiūnn 台語 (Tâi-gí).", "poj": "Phah-khui “Koat-hō phiau-chù”, Hàn-jī kah Lô-má-jī ē chò-hóe sàng-chhut, chhiūⁿ 台語 (Tâi-gí).", "en": "Turn on Annotate in Brackets to enter Hanji and romanization together, like 台語 (Tâi-gí).", "ja": "「括弧で併記」をオンにすると、漢字とローマ字を一緒に入力します。例：台語 (Tâi-gí)。" }
     },
     "inputScript": {
       "comment": "Desktop General pane: label of the TL / POJ picker (USER 2026-09-18: \"input/output script\"), paired with outputScript below. Mobile keeps inputMode (Input Mode) — its picker also holds TPS.",
@@ -144,7 +144,7 @@
     "literalRomanCandidateInfo": {
       "comment": "Help text for the Show Typed Text First toggle.",
       "scope": { "platforms": ["android", "ios"], "surfaces": ["host"] },
-      "values": { "hanji": "候選詞列第一格顯示你拍的羅馬字，點揤抑是揤 Enter 送出。關閉了後干焦會當用 Enter 送出。", "tailo": "Hāu-suán sû lia̍t tē-it keh hián-sī lí phah ê lô-má-jī, tiám-tshi̍h ah-sī tshi̍h Enter sàng-tshut. Kuainn--khí-lâi liáu-āu kan-ta ē-tàng iōng Enter sàng-tshut.", "poj": "Hāu-soán sû lia̍t tē-it keh hián-sī lí phah ê lô-má-jī, tiám-chhi̍h ah-sī chhi̍h Enter sàng-chhut. Koaiⁿ--khí-lâi liáu-āu kan-ta ē-tàng iōng Enter sàng-chhut.", "en": "Shows what you typed in the first slot of the candidate bar; tap it or press Enter to commit. When off, only Enter commits it.", "ja": "入力したローマ字を候補バーの先頭に表示し、タップか Enter で確定できます。オフの場合は Enter でのみ確定できます。" }
+      "values": { "hanji": "候選詞列第一格顯示你拍的羅馬字，點揤抑是揤 Enter 送出。關閉了後干焦會當用 Enter 送出。", "tailo": "Hāu-suán sû lia̍t tē-it keh hián-sī lí phah ê Lô-má-jī, tiám-tshi̍h ah-sī tshi̍h Enter sàng-tshut. Kuainn--khí-lâi liáu-āu kan-ta ē-tàng iōng Enter sàng-tshut.", "poj": "Hāu-soán sû lia̍t tē-it keh hián-sī lí phah ê Lô-má-jī, tiám-chhi̍h ah-sī chhi̍h Enter sàng-chhut. Koaiⁿ--khí-lâi liáu-āu kan-ta ē-tàng iōng Enter sàng-chhut.", "en": "Shows what you typed in the first slot of the candidate bar; tap it or press Enter to commit. When off, only Enter commits it.", "ja": "入力したローマ字を候補バーの先頭に表示し、タップか Enter で確定できます。オフの場合は Enter でのみ確定できます。" }
     },
     "autoCapitalization": {
       "comment": "Toggle label: automatic capitalization in English mode.",
@@ -334,12 +334,12 @@
     "autoSpaceInfo": {
       "comment": "Secondary caption for the Auto-Space toggle.",
       "scope": { "platforms": ["macos", "windows", "linux", "web"], "surfaces": ["host"] },
-      "values": { "hanji": "送出羅馬字了後自動加空格。", "tailo": "Sàng-tshut lô-má-jī liáu-āu tsū-tōng ka khang-keh.", "poj": "Sàng-chhut lô-má-jī liáu-āu chū-tōng ka khang-keh.", "en": "Automatically inserts a space after committing romanization.", "ja": "ローマ字の確定後に自動でスペースを入れます。" }
+      "values": { "hanji": "送出羅馬字了後自動加空格。", "tailo": "Sàng-tshut Lô-má-jī liáu-āu tsū-tōng ka khang-keh.", "poj": "Sàng-chhut Lô-má-jī liáu-āu chū-tōng ka khang-keh.", "en": "Automatically inserts a space after committing romanization.", "ja": "ローマ字の確定後に自動でスペースを入れます。" }
     },
     "autoSpaceHelp": {
       "comment": "Help text for the Auto-Space toggle in mobile settings.",
       "scope": { "platforms": ["android", "ios"], "surfaces": ["host"] },
-      "values": { "hanji": "拍開「羅馬字自動空白」，送出羅馬字了後會自動加空格。", "tailo": "Phah-khui “Lô-má-jī tsū-tōng khàng-pe̍h”, sàng-tshut lô-má-jī liáu-āu ē tsū-tōng ka khang-keh.", "poj": "Phah-khui “Lô-má-jī chū-tōng khàng-pe̍h”, sàng-chhut lô-má-jī liáu-āu ē chū-tōng ka khang-keh.", "en": "Turn on Romanization Auto-Space to add a space after romanization automatically.", "ja": "「ローマ字自動スペース」をオンにすると、ローマ字の後に自動でスペースが入ります。" }
+      "values": { "hanji": "拍開「羅馬字自動空白」，送出羅馬字了後會自動加空格。", "tailo": "Phah-khui “Lô-má-jī tsū-tōng khàng-pe̍h”, sàng-tshut Lô-má-jī liáu-āu ē tsū-tōng ka khang-keh.", "poj": "Phah-khui “Lô-má-jī chū-tōng khàng-pe̍h”, sàng-chhut Lô-má-jī liáu-āu ē chū-tōng ka khang-keh.", "en": "Turn on Romanization Auto-Space to add a space after romanization automatically.", "ja": "「ローマ字自動スペース」をオンにすると、ローマ字の後に自動でスペースが入ります。" }
     },
     "hanLoAutoSpace": {
       "comment": "Toggle label: automatically insert a space at Hanji–romanization boundaries.",
@@ -349,7 +349,7 @@
     "hanLoAutoSpaceInfo": {
       "comment": "Secondary caption for the Han-Lo Auto-Space toggle.",
       "scope": { "platforms": ["android", "ios", "macos", "windows", "linux", "web"], "surfaces": ["host"] },
-      "values": { "hanji": "漢字佮羅馬字之間自動加空格，像我 guá、啥 mih。", "tailo": "Hàn-jī kah lô-má-jī tsi-kan tsū-tōng ka khang-keh, tshiūnn 我 guá、啥 mih.", "poj": "Hàn-jī kah lô-má-jī chi-kan chū-tōng ka khang-keh, chhiūⁿ 我 guá、啥 mih.", "en": "Automatically adds a space between Hanji and romanization, e.g. 我 guá, 啥 mih.", "ja": "漢字とローマ字の間に自動でスペースを入れます（例：我 guá、啥 mih）。" }
+      "values": { "hanji": "漢字佮羅馬字之間自動加空格，像我 guá、啥 mih。", "tailo": "Hàn-jī kah Lô-má-jī tsi-kan tsū-tōng ka khang-keh, tshiūnn 我 guá、啥 mih.", "poj": "Hàn-jī kah Lô-má-jī chi-kan chū-tōng ka khang-keh, chhiūⁿ 我 guá、啥 mih.", "en": "Automatically adds a space between Hanji and romanization, e.g. 我 guá, 啥 mih.", "ja": "漢字とローマ字の間に自動でスペースを入れます（例：我 guá、啥 mih）。" }
     },
     "hanLoInWordHyphen": {
       "comment": "Toggle label: join in-word Hanji–romanization boundaries using Syllable Separator.",
@@ -504,7 +504,7 @@
     "hanLoMixedInfo": {
       "comment": "Help text for the romanization candidates toggle (engine `han_lo_mixed`).",
       "scope": { "platforms": ["android", "ios", "macos", "windows", "linux", "web"], "surfaces": ["host"] },
-      "values": { "hanji": "若開開，逐个詞攏會有羅馬字候選詞，方便漢羅濫寫。", "tailo": "Nā khui--khui, ta̍k ê sû lóng ē ū lô-má-jī hāu-suán-sû, hong-piān Hàn-Lô lām-siá.", "poj": "Nā khui--khui, ta̍k ê sû lóng ē ū lô-má-jī hāu-soán-sû, hong-piān Hàn-Lô lām-siá.", "en": "Offer each word's romanization as its own candidate for mixed Hanji and romanization writing.", "ja": "各語にローマ字の候補も加え、漢字とローマ字の混在文を書きやすくします。" }
+      "values": { "hanji": "若開開，逐个詞攏會有羅馬字候選詞，方便漢羅濫寫。", "tailo": "Nā khui--khui, ta̍k ê sû lóng ē ū Lô-má-jī hāu-suán-sû, hong-piān Hàn-Lô lām-siá.", "poj": "Nā khui--khui, ta̍k ê sû lóng ē ū Lô-má-jī hāu-soán-sû, hong-piān Hàn-Lô lām-siá.", "en": "Offer each word's romanization as its own candidate for mixed Hanji and romanization writing.", "ja": "各語にローマ字の候補も加え、漢字とローマ字の混在文を書きやすくします。" }
     },
     "khinsiannInHanjiInfo": {
       "comment": "Help text for the neutral-tone in Hanji toggle.",
