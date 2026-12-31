@@ -145,6 +145,22 @@ uint32_t taigi_reply_caret(const TaigiReply *reply, size_t index);
 int32_t taigi_reply_delete_offset(const TaigiReply *reply, size_t index);
 uint32_t taigi_reply_delete_count(const TaigiReply *reply, size_t index);
 
+/* A TAIGI_EMIT_LOOKUP_TABLE entry as the framework's own list draws it, for
+ * when taigi_popup_draws answers false. Rows are the whole list, every page,
+ * each as one string: a horizontal list stacks the two scripts on two lines,
+ * a vertical one puts them on one line. Labels are one per page position, and
+ * there may be none (the Telex guide). The cursor is an absolute row. Any
+ * other entry, and a row or position out of range, answers 0 / false / "".
+ * Strings are owned by the reply and valid until taigi_reply_free. */
+size_t taigi_reply_table_count(const TaigiReply *reply, size_t index);
+const char *taigi_reply_table_candidate(const TaigiReply *reply, size_t index, size_t row);
+size_t taigi_reply_table_label_count(const TaigiReply *reply, size_t index);
+const char *taigi_reply_table_label(const TaigiReply *reply, size_t index, size_t position);
+uint32_t taigi_reply_table_cursor(const TaigiReply *reply, size_t index);
+bool taigi_reply_table_cursor_visible(const TaigiReply *reply, size_t index);
+uint32_t taigi_reply_table_page_size(const TaigiReply *reply, size_t index);
+bool taigi_reply_table_vertical(const TaigiReply *reply, size_t index);
+
 /* What `taigi_popup_poll` reports. A click selects and never commits; a
  * page turn is the previous (position 0) or next (position 1) page. A press is
  * a click on the mini keyboard; its position goes to taigi_engine_press_cap. */
@@ -160,6 +176,12 @@ enum {
 void taigi_popup_show(TaigiEngine *engine, const TaigiReply *reply, size_t index, int32_t x,
                       int32_t y, int32_t w, int32_t h);
 void taigi_popup_hide(void);
+/* Whether the candidate window draws the list (taigi_popup_show), or the
+ * framework's own list does (the taigi_reply_table_* accessors). False for a
+ * caret relative to the app's window — Fcitx5 CapabilityFlag::RelativeRect, a
+ * Wayland app — which the window cannot be placed against, and whenever the
+ * user chose the system candidate window. */
+bool taigi_popup_draws(bool caret_is_relative);
 /* The focused field's caret, in screen pixels: a candidate window or mini
  * keyboard that is up goes to it (the keyboard, to its screen). An all-zero
  * rect is a field that has not reported one, and does nothing. */

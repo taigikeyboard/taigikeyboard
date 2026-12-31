@@ -10,6 +10,7 @@
 #include <fcitx-utils/keysym.h>
 #include <fcitx-utils/log.h>
 #include <fcitx-utils/utf8.h>
+#include <fcitx/candidatelist.h>
 #include <fcitx/event.h>
 #include <fcitx/inputpanel.h>
 #include <fcitx/statusarea.h>
@@ -67,6 +68,39 @@ void caretAt(const InputContext &ic) {
 
 /* The sub-config the configure row names. */
 constexpr char kSettingsSubConfig[] = "settings";
+
+/* A row of the framework's list (`State::showFrameworkList`): selecting it (a
+ * click) only highlights, as a click in the candidate window does; the commit
+ * stays a key's. */
+class CandidateWordImpl final : public CandidateWord {
+public:
+    CandidateWordImpl(State *state, uint32_t position, Text text)
+        : CandidateWord(std::move(text)), state_(state), position_(position) {}
+
+    void select(InputContext * /*ic*/) const override { state_->click(position_); }
+
+private:
+    State *state_;
+    uint32_t position_;
+};
+
+/* The framework's list with its paging and cursor moves routed through the
+ * core: classic UI's page arrows and scroll call `prev` / `next` /
+ * `prevCandidate` / `nextCandidate` on the list itself, and a page turned only
+ * here would leave the core's page — the one the slot keys and clicks index —
+ * behind. Each call answers a fresh reply that rebuilds the list. */
+class CandidateListImpl final : public CommonCandidateList {
+public:
+    explicit CandidateListImpl(State *state) : state_(state) {}
+
+    void prev() override { state_->navigate(TAIGI_NAVIGATE_PAGE_UP); }
+    void next() override { state_->navigate(TAIGI_NAVIGATE_PAGE_DOWN); }
+    void prevCandidate() override { state_->navigate(TAIGI_NAVIGATE_PREVIOUS); }
+    void nextCandidate() override { state_->navigate(TAIGI_NAVIGATE_NEXT); }
+
+private:
+    State *state_;
+};
 
 } // namespace
 
@@ -251,14 +285,68 @@ void State::replay(TaigiReply *reply) {
     }
 }
 
-/* The candidate window, not the framework's list: classic UI stays the
- * current UI (preedit, tray, every other input method) and would otherwise
- * draw a second list from the same reply. Clicks come back through
- * `Engine::watchPopup`. */
+/* The candidate window draws the list where it can be placed on the caret;
+ * classic UI stays the current UI (preedit, tray, every other input method) and
+ * would otherwise draw a second list from the same reply. A caret relative to
+ * the app's window (a Wayland app reports one) has no screen point the window
+ * could sit at, so the framework's list draws it there — and always when the
+ * user chose the system candidate window (`taigi_popup_draws`). Clicks on the
+ * window come back through `Engine::watchPopup`. */
 void State::showCandidates(const TaigiReply *reply, size_t index) {
+    const bool relative = ic_.capabilityFlags().test(CapabilityFlag::RelativeRect);
+    if (!taigi_popup_draws(relative)) {
+        taigi_popup_hide();
+        showFrameworkList(reply, index);
+        return;
+    }
     ic_.inputPanel().setCandidateList(nullptr);
     const auto &rect = ic_.cursorRect();
     taigi_popup_show(handle_, reply, index, rect.left(), rect.top(), rect.width(), rect.height());
+}
+
+/* The list as classic UI draws it: page size = the slot keys, labels = the
+ * slot keys, the highlight at the absolute row the core keeps. Paging and
+ * cursor moves from the panel go back through the core (`navigate`), so the
+ * list is rebuilt from the next reply rather than paged here. */
+void State::showFrameworkList(const TaigiReply *reply, size_t index) {
+    auto list = std::make_unique<CandidateListImpl>(this);
+    const size_t rows = taigi_reply_table_count(reply, index);
+    const size_t labels = taigi_reply_table_label_count(reply, index);
+    const uint32_t pageSize = taigi_reply_table_page_size(reply, index);
+    /* A table with no labels (the Telex guide) still needs one label per page
+     * position: the panel indexes the vector by row. */
+    std::vector<std::string> labelTexts;
+    labelTexts.reserve(std::max<size_t>(labels, pageSize));
+    for (size_t position = 0; position < labels; ++position) {
+        labelTexts.emplace_back(std::string(taigi_reply_table_label(reply, index, position)) + " ");
+    }
+    for (size_t position = labels; position < pageSize; ++position) {
+        labelTexts.emplace_back("");
+    }
+    list->setLabels(labelTexts);
+    list->setPageSize(static_cast<int>(pageSize));
+    list->setLayoutHint(taigi_reply_table_vertical(reply, index) ? CandidateLayoutHint::Vertical
+                                                                  : CandidateLayoutHint::Horizontal);
+    /* No setSelectionKey: it only rewrites the labels (both calls fill the same
+     * vector), so an empty KeyList would blank the slot keys set above. Slot
+     * keys reach the core through keyEvent regardless. */
+    for (size_t row = 0; row < rows; ++row) {
+        list->append(std::make_unique<CandidateWordImpl>(
+            this, static_cast<uint32_t>(row % (pageSize == 0 ? 1 : pageSize)),
+            Text(taigi_reply_table_candidate(reply, index, row))));
+    }
+    /* The page is the highlight's: setGlobalCursorIndex alone leaves the list
+     * on page 0. */
+    if (taigi_reply_table_cursor_visible(reply, index) && rows > 0) {
+        const uint32_t cursor = taigi_reply_table_cursor(reply, index);
+        if (pageSize > 0) {
+            list->setPage(static_cast<int>(cursor / pageSize));
+        }
+        list->setGlobalCursorIndex(static_cast<int>(cursor));
+    } else {
+        list->setGlobalCursorIndex(-1);
+    }
+    ic_.inputPanel().setCandidateList(std::move(list));
 }
 
 // Engine

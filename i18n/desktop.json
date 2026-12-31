@@ -753,6 +753,35 @@
         "ja": "角の丸み"
       }
     },
+    "systemCandidateWindow": {
+      "comment": "Linux Appearance switch: Fcitx5 or IBus draws the candidate list instead of TaigiKeyboard's own window, which cannot sit on the caret when a Wayland app reports its caret relative to its own window.",
+      "scope": {
+        "platforms": ["linux"],
+        "surfaces": ["host"]
+      },
+      "values": {
+        "hanji": "原生選字窗",
+        "tailo": "Guân-sing suán-jī-thang",
+        "poj": "Goân-seng soán-jī-thang",
+        "en": "System Candidate Window",
+        "ja": "システムの候補ウィンドウ"
+      }
+    },
+    "systemCandidateWindowInfo": {
+      "comment": "Secondary caption for desktop.systemCandidateWindow on Linux.",
+      "captionFor": "desktop.systemCandidateWindow",
+      "scope": {
+        "platforms": ["linux"],
+        "surfaces": ["host"]
+      },
+      "values": {
+        "hanji": "選字窗改做用 Fcitx5 抑是 IBus 來顯示，莫用台語齒盤家己的選字窗。若選字窗位置怪怪（Wayland 有時會按呢），請共這開開。",
+        "tailo": "Suán-jī-thang kái tsò iōng Fcitx5 iah-sī IBus lâi hián-sī, mài iōng Tâi-gí khí-puânn ka-kī ê suán-jī-thang. Nā suán-jī-thang uī-tì kuài-kuài(Wayland ū-sî ē án-ne), tshiánn kā tse khui--khui.",
+        "poj": "Soán-jī-thang kái chò iōng Fcitx5 iah-sī IBus lâi hián-sī, mài iōng Tâi-gí khí-pôaⁿ ka-kī ê soán-jī-thang. Nā soán-jī-thang ūi-tì koài-koài(Wayland ū-sî ē án-ne), chhiáⁿ kā che khui--khui.",
+        "en": "Show the candidates with Fcitx5 or IBus instead of TaigiKeyboard’s own window. If the candidate window shows up in an odd place (which can happen on Wayland), turn this on.",
+        "ja": "TaigiKeyboard 独自のウィンドウではなく、Fcitx5 または IBus で候補を表示します。候補ウィンドウの位置がおかしい場合（Wayland で起こることがあります）は、オンにしてください。"
+      }
+    },
     "candidateWindowPadding": {
       "comment": "Linux / macOS Appearance row: the air around the candidate window's text, in px. It scales the window pad, the cell pad and the gaps together. On macOS it is a cell's side padding in points, and untouched it follows the text size.",
       "scope": {

@@ -288,8 +288,18 @@ introspection XML and the `serialize` functions were read, not remembered).
   is the sample. The engine rereads settings on the next composition's first
   key. A vertical cell keeps them on one line. The
   window is override-redirect X11, placed under the caret (`InputContext::cursorRect`,
-  IBus `SetCursorLocation`). A Wayland session cannot place it the same way, so it
-  may not sit on the caret there (named; no layer-shell). Appearance rows the window does not honour stay
+  IBus `SetCursorLocation`). A Wayland app reports its caret relative to its own
+  window (Fcitx5 `CapabilityFlag::RelativeRect`; measured on Cinnamon Wayland at
+  175 %: the rect is window-relative logical pixels, and the XWayland window lands
+  at 1.75× of it), which no X11 window can be placed against (named; no
+  layer-shell). For such a caret the Fcitx5 addon hands the list to classic UI
+  (`taigi_popup_draws`, `taigi-linux-core` `popup::draws_candidates`), which the
+  compositor can place — where it offers that; on Cinnamon Wayland classic UI is
+  off the caret too, as for every Fcitx5 input method. The **System Candidate
+  Window** switch (`systemCandidateWindow`, first on the pane) hands the list over
+  always: classic UI on Fcitx5, the IBus panel on IBus, whose daemon never tells
+  an engine that a caret is relative (`SetCursorLocationRelative` reaches only the
+  panel). Appearance rows the window does not honour stay
   **not shown**: the light / dark mode and the single Candidate Text Size (§ L3). The Manage
   Typefaces pane is **not shown** either
   (a family is chosen from the fonts fontconfig already sees, not from a library

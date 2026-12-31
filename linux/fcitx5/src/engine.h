@@ -54,6 +54,7 @@ private:
     void syncFieldFlags();
     void replay(TaigiReply *reply);
     void showCandidates(const TaigiReply *reply, size_t index);
+    void showFrameworkList(const TaigiReply *reply, size_t index);
 
     Engine *engine_;
     InputContext &ic_;

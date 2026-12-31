@@ -408,6 +408,15 @@ pub const CANDIDATE_SELECTED_BACKGROUND_COLOR: SettingsKey<&'static str> =
     SettingsKey::new("candidateSelectedBackgroundColor", "#1A5FB4");
 /// What the corner radius and the window padding are allowed to be.
 pub const CANDIDATE_CHROME_PX_RANGE: std::ops::RangeInclusive<i64> = 0..=32;
+/// Linux only: Fcitx5 or IBus draws the candidate list (classic UI, the IBus
+/// panel) instead of `taigikeyboard-popup`. The popup is an X11 window placed
+/// at the caret's screen position; a Wayland app reports its caret relative
+/// to its own window, which no X11 window can be placed against. Fcitx5 hands
+/// the list over by itself for such a caret (`CapabilityFlag::RelativeRect`);
+/// IBus never tells the engine, so this switch is the IBus user's way out.
+/// macOS and Windows draw their own windows and do not read it.
+pub const IS_SYSTEM_CANDIDATE_WINDOW_ENABLED: SettingsKey<bool> =
+    SettingsKey::new("systemCandidateWindow", false);
 
 /// `#RRGGBB` (or `RRGGBB`) as `0xRRGGBB`. Anything else is `fallback`.
 /// CROSS-PLATFORM INVARIANT — macOS keeps a Swift twin:
@@ -630,7 +639,7 @@ pub(crate) const GENERAL_KEYS: [&str; 43] = [
 
 /// The keys the Appearance pane's reset removes (`SettingsStore.swift`
 /// `resetAppearanceSettings` is the macOS twin).
-pub(crate) const APPEARANCE_KEYS: [&str; 16] = [
+pub(crate) const APPEARANCE_KEYS: [&str; 17] = [
     APPEARANCE_MODE.name,
     CANDIDATE_LAYOUT.name,
     CANDIDATE_DISPLAY_MODE.name,
@@ -647,6 +656,7 @@ pub(crate) const APPEARANCE_KEYS: [&str; 16] = [
     CANDIDATE_SELECTED_TEXT_COLOR.name,
     CANDIDATE_BACKGROUND_COLOR.name,
     CANDIDATE_SELECTED_BACKGROUND_COLOR.name,
+    IS_SYSTEM_CANDIDATE_WINDOW_ENABLED.name,
 ];
 
 /// The 13 source toggles + 12 subcollection toggles the Dictionary Sources pane's reset

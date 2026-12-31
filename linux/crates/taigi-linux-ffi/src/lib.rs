@@ -51,6 +51,11 @@ struct ReplyEmit {
     delete_count: u32,
     /// The cells the candidate window (`taigi_popup_show`) draws.
     table: Option<LookupTableContent>,
+    /// The same rows, one string each, for the framework's list
+    /// (`taigi_reply_table_candidate`).
+    table_candidates: Vec<CString>,
+    /// One per page position (`taigi_reply_table_label`).
+    table_labels: Vec<CString>,
 }
 
 /// The panel menu rows, resolved in the display language of the moment.
@@ -104,6 +109,8 @@ fn reply_emit(emit: Emit) -> Option<ReplyEmit> {
         delete_offset: 0,
         delete_count: 0,
         table: None,
+        table_candidates: Vec::new(),
+        table_labels: Vec::new(),
     };
     match emit {
         Emit::Preedit { text, caret } => {
@@ -123,6 +130,12 @@ fn reply_emit(emit: Emit) -> Option<ReplyEmit> {
         }
         Emit::LookupTable(content) => {
             reply.kind = EMIT_LOOKUP_TABLE;
+            reply.table_candidates = content
+                .joined_candidates()
+                .iter()
+                .map(|text| c_string(text))
+                .collect();
+            reply.table_labels = content.labels.iter().map(|label| c_string(label)).collect();
             reply.table = Some(content);
         }
         Emit::HideLookupTable => reply.kind = EMIT_HIDE_LOOKUP_TABLE,
@@ -689,6 +702,105 @@ pub unsafe extern "C" fn taigi_reply_delete_count(reply: *const TaigiReply, inde
     unsafe { emit_at(reply, index) }.map_or(0, |emit| emit.delete_count)
 }
 
+/// # Safety
+/// `reply` is a live reply or null.
+#[no_mangle]
+pub unsafe extern "C" fn taigi_reply_table_count(reply: *const TaigiReply, index: usize) -> usize {
+    // SAFETY: forwarded contract.
+    unsafe { emit_at(reply, index) }.map_or(0, |emit| emit.table_candidates.len())
+}
+
+/// # Safety
+/// `reply` is a live reply or null. The pointer lives until `taigi_reply_free`.
+#[no_mangle]
+pub unsafe extern "C" fn taigi_reply_table_candidate(
+    reply: *const TaigiReply,
+    index: usize,
+    row: usize,
+) -> *const c_char {
+    static EMPTY: &CStr = c"";
+    // SAFETY: forwarded contract.
+    unsafe { emit_at(reply, index) }
+        .and_then(|emit| emit.table_candidates.get(row))
+        .map_or(EMPTY.as_ptr(), |text| text.as_ptr())
+}
+
+/// # Safety
+/// `reply` is a live reply or null.
+#[no_mangle]
+pub unsafe extern "C" fn taigi_reply_table_label_count(
+    reply: *const TaigiReply,
+    index: usize,
+) -> usize {
+    // SAFETY: forwarded contract.
+    unsafe { emit_at(reply, index) }.map_or(0, |emit| emit.table_labels.len())
+}
+
+/// # Safety
+/// `reply` is a live reply or null. The pointer lives until `taigi_reply_free`.
+#[no_mangle]
+pub unsafe extern "C" fn taigi_reply_table_label(
+    reply: *const TaigiReply,
+    index: usize,
+    position: usize,
+) -> *const c_char {
+    static EMPTY: &CStr = c"";
+    // SAFETY: forwarded contract.
+    unsafe { emit_at(reply, index) }
+        .and_then(|emit| emit.table_labels.get(position))
+        .map_or(EMPTY.as_ptr(), |text| text.as_ptr())
+}
+
+/// The table of entry `index`, when it is a lookup table.
+///
+/// # Safety
+/// `reply` is a live reply or null.
+unsafe fn table_at<'a>(reply: *const TaigiReply, index: usize) -> Option<&'a LookupTableContent> {
+    // SAFETY: forwarded contract.
+    unsafe { emit_at(reply, index) }.and_then(|emit| emit.table.as_ref())
+}
+
+/// # Safety
+/// `reply` is a live reply or null.
+#[no_mangle]
+pub unsafe extern "C" fn taigi_reply_table_cursor(reply: *const TaigiReply, index: usize) -> u32 {
+    // SAFETY: forwarded contract.
+    unsafe { table_at(reply, index) }.map_or(0, |table| table.cursor)
+}
+
+/// # Safety
+/// `reply` is a live reply or null.
+#[no_mangle]
+pub unsafe extern "C" fn taigi_reply_table_cursor_visible(
+    reply: *const TaigiReply,
+    index: usize,
+) -> bool {
+    // SAFETY: forwarded contract.
+    unsafe { table_at(reply, index) }.is_some_and(|table| table.cursor_visible)
+}
+
+/// # Safety
+/// `reply` is a live reply or null.
+#[no_mangle]
+pub unsafe extern "C" fn taigi_reply_table_page_size(
+    reply: *const TaigiReply,
+    index: usize,
+) -> u32 {
+    // SAFETY: forwarded contract.
+    unsafe { table_at(reply, index) }.map_or(0, |table| table.page_size)
+}
+
+/// # Safety
+/// `reply` is a live reply or null.
+#[no_mangle]
+pub unsafe extern "C" fn taigi_reply_table_vertical(
+    reply: *const TaigiReply,
+    index: usize,
+) -> bool {
+    // SAFETY: forwarded contract.
+    unsafe { table_at(reply, index) }.is_some_and(|table| table.vertical)
+}
+
 /// The runtime `taigi_popup_show` reads the font sizes from. One per process.
 static POPUP_RUNTIME: OnceLock<Arc<Runtime>> = OnceLock::new();
 
@@ -730,6 +842,23 @@ pub unsafe extern "C" fn taigi_popup_show(
 #[no_mangle]
 pub extern "C" fn taigi_popup_hide() {
     guarded("taigi_popup_hide", (), popup::hide);
+}
+
+/// Whether the candidate window draws the list, or the framework's does
+/// (`popup::draws_candidates`). With no runtime yet, the setting reads as its
+/// default.
+#[no_mangle]
+pub extern "C" fn taigi_popup_draws(caret_is_relative: bool) -> bool {
+    guarded(
+        "taigi_popup_draws",
+        !caret_is_relative,
+        || match POPUP_RUNTIME.get() {
+            Some(runtime) => {
+                popup::draws_candidates(&runtime.settings.current(), caret_is_relative)
+            }
+            None => popup::draws_candidates(&Default::default(), caret_is_relative),
+        },
+    )
 }
 
 /// The focused field's caret, in screen pixels.
@@ -847,6 +976,28 @@ mod tests {
             assert_eq!(table.page_size, 9);
             assert!(!table.vertical);
             assert!(emit_at(reply, 0).is_some_and(|emit| emit.table.is_none()));
+            // The framework list's accessors read the same table.
+            assert_eq!(taigi_reply_table_count(reply, 1), 2);
+            assert_eq!(
+                CStr::from_ptr(taigi_reply_table_candidate(reply, 1, 1)).to_str(),
+                Ok("tâi")
+            );
+            assert_eq!(taigi_reply_table_label_count(reply, 1), 2);
+            assert_eq!(
+                CStr::from_ptr(taigi_reply_table_label(reply, 1, 0)).to_str(),
+                Ok("q")
+            );
+            assert_eq!(taigi_reply_table_cursor(reply, 1), 1);
+            assert!(taigi_reply_table_cursor_visible(reply, 1));
+            assert_eq!(taigi_reply_table_page_size(reply, 1), 9);
+            assert!(!taigi_reply_table_vertical(reply, 1));
+            // A preedit entry is no table.
+            assert_eq!(taigi_reply_table_count(reply, 0), 0);
+            assert_eq!(taigi_reply_table_page_size(reply, 0), 0);
+            assert_eq!(
+                CStr::from_ptr(taigi_reply_table_candidate(reply, 1, 9)).to_str(),
+                Ok("")
+            );
             // Out of range answers the documented zero / empty, never a fault.
             assert_eq!(taigi_reply_kind(reply, 9), 0);
             assert_eq!(CStr::from_ptr(taigi_reply_text(reply, 9)).to_str(), Ok(""));

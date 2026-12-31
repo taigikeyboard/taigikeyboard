@@ -70,8 +70,9 @@ pub struct LookupTableContent {
 impl LookupTableContent {
     /// Each cell as one string, for a panel with one text column.
     ///
-    /// Linux draws the cells itself (`taigikeyboard-popup`) and does not use
-    /// this. A horizontal list stacks the two scripts: the leading script,
+    /// Linux's framework list uses this (Fcitx5 classic UI, the IBus panel:
+    /// a Wayland app's caret, or `systemCandidateWindow`); its own window,
+    /// `taigikeyboard-popup`, draws the cells. A horizontal list stacks the two scripts: the leading script,
     /// then the other on the next line. Classic UI splits that newline
     /// (`Text::splitByLine`, since 5.0.6) and an IBus label draws it, so the
     /// row is as wide as the wider script. A vertical list keeps them on one
