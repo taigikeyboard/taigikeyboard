@@ -124,8 +124,8 @@
       },
       "values": {
         "hanji": "自訂詞庫使用 CSV 純文字檔案，第 1 欄囥欲拍的羅馬字，第 2 欄囥漢字，毋免囥標題。",
-        "tailo": "Tsū-tīng-sû-khòo sú-iōng CSV sûn bûn-jī tòng-àn, tē 1 lân khǹg beh phah ê lô-má-jī, tē 2 lân khǹg hàn-jī, m̄-bián khǹg piau-tê.",
-        "poj": "Chū-tēng-sû-khò͘ sú-iōng CSV sûn bûn-jī tòng-àn, tē 1 lân khǹg beh phah ê lô-má-jī, tē 2 lân khǹg hàn-jī, m̄-bián khǹg piau-tê.",
+        "tailo": "Tsū-tīng-sû-khòo sú-iōng CSV sûn bûn-jī tòng-àn, tē 1 nuâ khǹg beh phah ê Lô-má-jī, tē 2 nuâ khǹg Hàn-jī, m̄-bián khǹg piau-tê.",
+        "poj": "Chū-tēng-sû-khò͘ sú-iōng CSV sûn bûn-jī tòng-àn, tē 1 nuâ khǹg beh phah ê Lô-má-jī, tē 2 nuâ khǹg Hàn-jī, m̄-bián khǹg piau-tê.",
         "en": "The custom dictionary uses a plain-text CSV file: column 1 holds the romanization to type, column 2 holds the Hanji. No header row.",
         "ja": "カスタム辞書はプレーンテキストの CSV ファイルを使用します。1 列目に入力するローマ字、2 列目に漢字を記入します。ヘッダー行は不要です。"
       }
