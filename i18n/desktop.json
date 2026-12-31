@@ -776,8 +776,8 @@
       },
       "values": {
         "hanji": "選字窗改做用 Fcitx5 抑是 IBus 來顯示，莫用台語齒盤家己的選字窗。若選字窗位置怪怪（Wayland 有時會按呢），請共這開開。",
-        "tailo": "Suán-jī-thang kái tsò iōng Fcitx5 iah-sī IBus lâi hián-sī, mài iōng Tâi-gí khí-puânn ka-kī ê suán-jī-thang. Nā suán-jī-thang uī-tì kuài-kuài(Wayland ū-sî ē án-ne), tshiánn kā tse khui--khui.",
-        "poj": "Soán-jī-thang kái chò iōng Fcitx5 iah-sī IBus lâi hián-sī, mài iōng Tâi-gí khí-pôaⁿ ka-kī ê soán-jī-thang. Nā soán-jī-thang ūi-tì koài-koài(Wayland ū-sî ē án-ne), chhiáⁿ kā che khui--khui.",
+        "tailo": "Suán-jī-thang kái tsò iōng Fcitx5 iah-sī IBus lâi hián-sī, mài iōng Tâi-gí khí-puânn ka-kī ê suán-jī-thang. Nā suán-jī-thang uī-tì kuài-kuài (Wayland ū-sî ē án-ne), tshiánn kā tse khui--khui.",
+        "poj": "Soán-jī-thang kái chò iōng Fcitx5 iah-sī IBus lâi hián-sī, mài iōng Tâi-gí khí-pôaⁿ ka-kī ê soán-jī-thang. Nā soán-jī-thang ūi-tì koài-koài (Wayland ū-sî ē án-ne), chhiáⁿ kā che khui--khui.",
         "en": "Show the candidates with Fcitx5 or IBus instead of TaigiKeyboard’s own window. If the candidate window shows up in an odd place (which can happen on Wayland), turn this on.",
         "ja": "TaigiKeyboard 独自のウィンドウではなく、Fcitx5 または IBus で候補を表示します。候補ウィンドウの位置がおかしい場合（Wayland で起こることがあります）は、オンにしてください。"
       }
