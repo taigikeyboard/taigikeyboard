@@ -502,7 +502,7 @@ impl SettingsDocument {
             is_auto_space_enabled: self.effective_auto_space(),
             is_han_lo_auto_space_enabled: self.effective_han_lo_auto_space(),
             is_han_lo_in_word_hyphen_enabled: self.effective_han_lo_in_word_hyphen(),
-            is_learning_paused: false,
+            is_learning_paused: self.bool(&keys::LEARNING_PAUSED),
         }
     }
 
@@ -1213,6 +1213,17 @@ mod tests {
         );
         doc.reset_general();
         assert!(doc.is_learning_paused(start));
+
+        // Manual indefinite pause stays active past the 30-minute deadline and
+        // across General settings reset.
+        doc.set_bool(&keys::LEARNING_PAUSED, true);
+        assert!(doc.engine_settings().is_learning_paused);
+        assert!(
+            doc.engine_settings_at(start + super::super::learning_pause::PAUSE_DURATION_MS * 10)
+                .is_learning_paused
+        );
+        doc.reset_general();
+        assert!(doc.engine_settings().is_learning_paused);
     }
 
     #[test]

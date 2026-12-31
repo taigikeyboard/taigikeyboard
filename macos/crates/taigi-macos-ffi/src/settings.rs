@@ -180,6 +180,10 @@ mod tests {
             Some(setting_value::Value::Boolean(true))
         );
         assert_eq!(
+            default_of("learningPaused"),
+            Some(setting_value::Value::Boolean(false))
+        );
+        assert_eq!(
             default_of("learningPausedUntilMs"),
             Some(setting_value::Value::Integer(0))
         );
@@ -221,6 +225,11 @@ mod tests {
         );
         assert!(document.is_learning_paused(1_700_000_000_000 - 1));
         assert!(!document.is_learning_paused(1_700_000_000_000));
+
+        let manually_paused = document_from(&[boolean("learningPaused", true)]).unwrap();
+        assert!(manually_paused.is_learning_paused(0));
+        assert!(manually_paused.is_learning_paused(1_700_000_000_000));
+        assert!(manually_paused.engine_settings().is_learning_paused);
         let bindings = ComposingKeyBindings::from_document(&document, DesktopPlatform::MacOS);
         let page_forward = bindings
             .chord(ComposingAction::PageForward, ChordField::First)
@@ -269,6 +278,14 @@ mod tests {
         assert_eq!(
             document_from(&[boolean("inputMode", true)]).unwrap_err(),
             SettingsRefusal::WrongKind("inputMode".to_owned())
+        );
+        assert_eq!(
+            document_from(&[integer("learningPaused", 1)]).unwrap_err(),
+            SettingsRefusal::WrongKind("learningPaused".to_owned())
+        );
+        assert_eq!(
+            document_from(&[text("learningPaused", "true")]).unwrap_err(),
+            SettingsRefusal::WrongKind("learningPaused".to_owned())
         );
         assert_eq!(
             document_from(&[boolean("learningPausedUntilMs", true)]).unwrap_err(),

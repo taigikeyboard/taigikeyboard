@@ -813,5 +813,13 @@ mod tests {
         );
         assert!(!manager.current_settings().is_learning_paused);
         assert!(!manager.composition_settings().is_learning_paused);
+
+        // Manual indefinite pause keeps learning paused even past the 30-minute deadline.
+        let mut manual_doc = (*settings.current()).clone();
+        manual_doc.set_bool(&crate::settings::keys::LEARNING_PAUSED, true);
+        *settings.0.lock().unwrap() = Arc::new(manual_doc);
+        assert!(manager.current_settings().is_learning_paused);
+        assert!(manager.composition_settings().is_learning_paused);
+        assert_eq!(manager.composition_settings().input_mode, InputMode::Tps);
     }
 }

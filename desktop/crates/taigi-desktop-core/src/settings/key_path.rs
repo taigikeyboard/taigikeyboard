@@ -82,6 +82,7 @@ pub fn key_path_settings() -> Vec<KeyPathSetting> {
         keys::IS_KAUTIAN_ENABLED,
         // Whether a typed romanization key flashes its cap.
         keys::TPS_KEYBOARD_SHOWN,
+        keys::LEARNING_PAUSED,
     ]
     .into_iter()
     .chain(
@@ -139,6 +140,7 @@ mod tests {
                 keys::CANDIDATE_DISPLAY_MODE.name,
                 keys::IS_CUSTOM_DICT_ENABLED.name,
                 // Temporary runtime state read by the key path; not in GENERAL_KEYS.
+                keys::LEARNING_PAUSED.name,
                 keys::LEARNING_PAUSED_UNTIL_MS.name,
             ])
             .map(|name| (*name).to_owned())
