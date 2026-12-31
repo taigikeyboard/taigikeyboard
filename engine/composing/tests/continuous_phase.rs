@@ -1218,6 +1218,7 @@ fn nailed_segment_public_fields_round_trip() {
         raw_span: (0, 4),
         syllable_count: 2,
         is_picked: true,
+        picked_while_paused: false,
     };
     assert_eq!(seg.display_text, "珠仔");
     assert_eq!(seg.canonical_text, "珠仔");
@@ -1226,6 +1227,7 @@ fn nailed_segment_public_fields_round_trip() {
     assert_eq!(seg.raw_span, (0, 4));
     assert_eq!(seg.syllable_count, 2);
     assert!(seg.is_picked);
+    assert!(!seg.picked_while_paused);
 }
 
 // `display_text` = swap/TPS/both-scripts marked-region string; `canonical_text`

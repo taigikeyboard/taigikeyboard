@@ -285,6 +285,7 @@ mod tests {
                     roman: "gí".into(),
                     trigger_prediction: false,
                     preceding: vec![],
+                    learning_paused: false,
                 })),
                 wire(effect::Kind::NextWordClearForNewComposing(
                     NextWordClearForNewComposing {},

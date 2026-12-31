@@ -11,8 +11,9 @@ use common::{open_user_data, tl_config};
 
 use protos::engine::{
     composing_request, next_word_request, next_word_response, request, response, AppConfig,
-    CommitContinuous, CommitOutcome, CommitPrediction, CommitScript, ComposingRequest,
-    ComposingResponse, DecisionInput, DictionarySourceToggles, FetchAtPos, NextWordContext,
+    CommitAsShown, CommitContinuous, CommitOutcome, CommitPrediction, CommitScript,
+    ComposingRequest, ComposingResponse, ConfirmCompositionThenInsert, DecisionInput,
+    DictionarySourceToggles, FetchAtPos, HanjiConversion, MoveCaret, NextWordContext,
     NextWordRequest, PredictNext, Response, Start, WordSelected,
 };
 use userdata::{AssociationPair, JournalMode, UserDataPaths, UserDataStores};
@@ -49,13 +50,13 @@ fn composing(
     }
 }
 
-fn commit_continuous(
+fn commit_continuous_payload(
     hanji: &str,
     tl: &str,
     consumed_bytes: u32,
     syllable_count: u32,
-) -> composing_request::Method {
-    composing_request::Method::CommitContinuous(CommitContinuous {
+) -> CommitContinuous {
+    CommitContinuous {
         script: CommitScript::Lead as i32,
         roman: tl.to_owned(),
         canonical_text: hanji.to_owned(),
@@ -63,7 +64,30 @@ fn commit_continuous(
         hanji: Some(hanji.to_owned()),
         consumed_bytes,
         syllable_count,
-    })
+    }
+}
+
+fn commit_continuous(
+    hanji: &str,
+    tl: &str,
+    consumed_bytes: u32,
+    syllable_count: u32,
+) -> composing_request::Method {
+    composing_request::Method::CommitContinuous(commit_continuous_payload(
+        hanji,
+        tl,
+        consumed_bytes,
+        syllable_count,
+    ))
+}
+
+fn tps_converting_config(learning_paused: bool) -> AppConfig {
+    AppConfig {
+        input_mode: "tps".to_owned(),
+        hanji_conversion: Some(HanjiConversion {}),
+        learning_paused,
+        ..AppConfig::default()
+    }
 }
 
 fn word_selected(
@@ -84,6 +108,7 @@ fn word_selected(
                 trigger_prediction,
                 input: Some(DecisionInput { now_ms }),
                 preceding: Vec::new(),
+                learning_paused: false,
             })),
         }),
     );
@@ -345,10 +370,276 @@ fn learning_pause_suppresses_all_writes_while_preserving_reads_and_resume_bounda
     assert_eq!(frequency_count(stores, "葉"), Some(1));
     assert!(has_pair(stores, "茶", "葉"));
 
+    // Mid-composition pause -> resume (CommitContinuous): a segment picked
+    // while paused must not teach a phrase or link into any association pair.
+    let paused = paused_config(true);
+    composing(
+        active.clone(),
+        8,
+        composing_request::Method::Start(Start {
+            text: "kah".to_owned(),
+        }),
+        None,
+    );
+    composing(
+        active.clone(),
+        8,
+        commit_continuous("甲", "kah", 3, 1),
+        Some(NextWordContext {
+            generation: 0,
+            now_ms: 20_000,
+        }),
+    );
+    composing(
+        paused.clone(),
+        9,
+        composing_request::Method::Start(Start {
+            text: "tshikbosu".to_owned(),
+        }),
+        None,
+    );
+    composing(
+        paused.clone(),
+        9,
+        commit_continuous("測", "tshik", 5, 1),
+        Some(NextWordContext {
+            generation: 0,
+            now_ms: 21_000,
+        }),
+    );
+    composing(
+        active.clone(),
+        9,
+        commit_continuous("無詞", "bô-sû", 4, 2),
+        Some(NextWordContext {
+            generation: 0,
+            now_ms: 22_000,
+        }),
+    );
+    assert_eq!(learn_count(stores, "測無詞"), None);
+    assert_eq!(frequency_count(stores, "測"), None);
+    assert_eq!(frequency_count(stores, "無詞"), Some(1));
+    assert!(!has_pair(stores, "甲", "測"));
+    assert!(!has_pair(stores, "測", "無詞"));
+
+    // Paused ConfirmCompositionThenInsert writes no phrase, frequency, or pair.
+    composing(
+        paused.clone(),
+        10,
+        composing_request::Method::Start(Start {
+            text: "tshikbosu".to_owned(),
+        }),
+        None,
+    );
+    composing(
+        paused.clone(),
+        10,
+        commit_continuous("測", "tshik", 5, 1),
+        Some(NextWordContext {
+            generation: 0,
+            now_ms: 23_000,
+        }),
+    );
+    composing(
+        paused.clone(),
+        10,
+        composing_request::Method::ConfirmCompositionThenInsert(ConfirmCompositionThenInsert {
+            candidate: Some(commit_continuous_payload("無詞", "bô-sû", 4, 2)),
+            text: "，".to_owned(),
+        }),
+        Some(NextWordContext {
+            generation: 0,
+            now_ms: 23_500,
+        }),
+    );
+    assert_eq!(learn_count(stores, "測無詞"), None);
+    assert_eq!(frequency_count(stores, "測"), None);
+    assert_eq!(frequency_count(stores, "無詞"), Some(1));
+    assert!(!has_pair(stores, "測", "無詞"));
+
+    // Mid-composition pause -> resume (ConfirmCompositionThenInsert).
+    composing(
+        paused.clone(),
+        11,
+        composing_request::Method::Start(Start {
+            text: "pahsu".to_owned(),
+        }),
+        None,
+    );
+    composing(
+        paused.clone(),
+        11,
+        commit_continuous("拍", "pah", 3, 1),
+        Some(NextWordContext {
+            generation: 0,
+            now_ms: 24_000,
+        }),
+    );
+    composing(
+        active.clone(),
+        11,
+        composing_request::Method::ConfirmCompositionThenInsert(ConfirmCompositionThenInsert {
+            candidate: Some(commit_continuous_payload("詞", "sû", 2, 1)),
+            text: "。".to_owned(),
+        }),
+        Some(NextWordContext {
+            generation: 0,
+            now_ms: 24_500,
+        }),
+    );
+    assert_eq!(learn_count(stores, "拍詞"), None);
+    assert_eq!(frequency_count(stores, "拍"), None);
+    assert!(!has_pair(stores, "拍", "詞"));
+
+    // Paused CommitAsShown (TPS Hanji conversion).
+    let tps_paused = tps_converting_config(true);
+    let tps_active = tps_converting_config(false);
+    composing(
+        tps_paused.clone(),
+        12,
+        composing_request::Method::Start(Start {
+            text: "ㄘㄧㆵ".to_owned(),
+        }),
+        None,
+    );
+    composing(
+        tps_paused.clone(),
+        12,
+        composing_request::Method::MoveCaret(MoveCaret { direction: 3 }),
+        None,
+    );
+    let tps_first = composing(
+        tps_paused.clone(),
+        12,
+        commit_continuous("測", "tshik", "ㄘㄧㆵ".len() as u32, 1),
+        Some(NextWordContext {
+            generation: 0,
+            now_ms: 25_100,
+        }),
+    );
+    assert!(
+        tps_first.is_composing,
+        "TPS Hanji conversion pick keeps composition open"
+    );
+    composing(
+        tps_paused.clone(),
+        12,
+        composing_request::Method::Append(protos::engine::Append {
+            r#char: "ㄅㄛ".to_owned(),
+        }),
+        None,
+    );
+    let tps_second = composing(
+        tps_paused.clone(),
+        12,
+        commit_continuous("無", "bô", "ㄅㄛ".len() as u32, 1),
+        Some(NextWordContext {
+            generation: 0,
+            now_ms: 25_200,
+        }),
+    );
+    assert!(
+        tps_second.is_composing,
+        "TPS Hanji conversion pick keeps composition open"
+    );
+    let shown_paused = composing(
+        tps_paused.clone(),
+        12,
+        composing_request::Method::CommitAsShown(CommitAsShown {}),
+        Some(NextWordContext {
+            generation: 0,
+            now_ms: 25_300,
+        }),
+    );
+    assert_eq!(
+        shown_paused.commit.map(|c| c.outcome),
+        Some(CommitOutcome::Finalized as i32)
+    );
+    assert_eq!(learn_count(stores, "測無"), None);
+    assert_eq!(frequency_count(stores, "測"), None);
+    assert_eq!(frequency_count(stores, "無"), None);
+    assert!(!has_pair(stores, "測", "無"));
+
+    // All-nailed paused -> resumed CommitAsShown keeps both phrase and
+    // cross-boundary association suppressed.
+    composing(
+        tps_paused.clone(),
+        13,
+        composing_request::Method::Start(Start {
+            text: "ㄘㄧㆵ".to_owned(),
+        }),
+        None,
+    );
+    composing(
+        tps_paused.clone(),
+        13,
+        composing_request::Method::MoveCaret(MoveCaret { direction: 3 }),
+        None,
+    );
+    composing(
+        tps_paused.clone(),
+        13,
+        commit_continuous("測", "tshik", "ㄘㄧㆵ".len() as u32, 1),
+        Some(NextWordContext {
+            generation: 0,
+            now_ms: 26_000,
+        }),
+    );
+    composing(
+        tps_paused.clone(),
+        13,
+        composing_request::Method::Append(protos::engine::Append {
+            r#char: "ㄅㄛ".to_owned(),
+        }),
+        None,
+    );
+    composing(
+        tps_paused,
+        13,
+        commit_continuous("無", "bô", "ㄅㄛ".len() as u32, 1),
+        Some(NextWordContext {
+            generation: 0,
+            now_ms: 26_100,
+        }),
+    );
+    let shown_resumed = composing(
+        tps_active,
+        13,
+        composing_request::Method::CommitAsShown(CommitAsShown {}),
+        Some(NextWordContext {
+            generation: 0,
+            now_ms: 26_200,
+        }),
+    );
+    assert_eq!(
+        shown_resumed.commit.map(|c| c.outcome),
+        Some(CommitOutcome::Finalized as i32)
+    );
+    composing(
+        active.clone(),
+        14,
+        composing_request::Method::Start(Start {
+            text: "hue".to_owned(),
+        }),
+        None,
+    );
+    composing(
+        active.clone(),
+        14,
+        commit_continuous("花", "hue", 3, 1),
+        Some(NextWordContext {
+            generation: 0,
+            now_ms: 27_000,
+        }),
+    );
+    assert_eq!(learn_count(stores, "測無"), None);
+    assert!(!has_pair(stores, "測", "無"));
+    assert!(!has_pair(stores, "無", "花"));
+
     // Multi-segment phrase learning resumes normally.
     composing(
         active.clone(),
-        7,
+        15,
         composing_request::Method::Start(Start {
             text: "tshikbosu".to_owned(),
         }),
@@ -356,12 +647,12 @@ fn learning_pause_suppresses_all_writes_while_preserving_reads_and_resume_bounda
     );
     composing(
         active.clone(),
-        7,
+        15,
         commit_continuous("測", "tshik", 5, 1),
         None,
     );
-    composing(active, 7, commit_continuous("無詞", "bô-sû", 4, 2), None);
+    composing(active, 15, commit_continuous("無詞", "bô-sû", 4, 2), None);
     assert_eq!(learn_count(stores, "測無詞"), Some(1));
     assert_eq!(frequency_count(stores, "測"), Some(1));
-    assert_eq!(frequency_count(stores, "無詞"), Some(1));
+    assert_eq!(frequency_count(stores, "無詞"), Some(2));
 }

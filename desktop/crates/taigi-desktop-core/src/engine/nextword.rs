@@ -39,6 +39,7 @@ pub fn character_typed(character: &str, settings: &EngineSettings, stamp: Reques
                 now_ms: stamp.now_ms,
             }),
             preceding: Vec::new(),
+            learning_paused: false,
         }),
         "nextwordWordSelected",
         settings,

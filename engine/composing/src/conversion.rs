@@ -116,6 +116,7 @@ impl ConvertedSegment {
             raw_span: next_raw_span(nailed, end - start),
             syllable_count: self.syllable_count,
             is_picked: false,
+            picked_while_paused: false,
         }
     }
 }

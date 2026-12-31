@@ -770,6 +770,9 @@ message NextWordWordSelected {
   string                 roman              = 2;
   bool                   trigger_prediction = 3;
   repeated CommittedWord preceding          = 4;
+  // True when the terminal nailed segment was picked while
+  // `AppConfig.learning_paused` was true (§66).
+  bool                   learning_paused    = 5;
 }
 
 // Continuous-input abort. Maps to

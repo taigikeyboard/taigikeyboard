@@ -78,8 +78,9 @@ public nonisolated enum Taigi_Engine_ErrorCode: SwiftProtobuf.Enum, Swift.CaseIt
 /// composing path.
 ///
 /// v3.5.5 added `is_hanji_first` for the NextWord engine (tag 6
-/// `is_association_recording_enabled` retired 2026-09-25 — association
-/// recording is always on since the toggle left every UI; tag 7
+/// `is_association_recording_enabled` retired 2026-09-25 — the permanent
+/// per-store toggle left every UI, while temporary all-store pauses use
+/// `learning_paused` tag 27; tag 7
 /// `platform_id` retired 2026-10-09 — it had branched the compound-split
 /// separator and the noise-punct set until those converged to one
 /// platform-neutral contract, behavioral-invariants.md §40; after that it

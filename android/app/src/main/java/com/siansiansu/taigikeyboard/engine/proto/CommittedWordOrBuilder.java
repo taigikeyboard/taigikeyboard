@@ -33,4 +33,15 @@ public interface CommittedWordOrBuilder extends
    */
   com.google.protobuf.ByteString
       getRomanBytes();
+
+  /**
+   * <pre>
+   * True when this nailed segment was picked while `AppConfig.learning_paused`
+   * was true (§66).
+   * </pre>
+   *
+   * <code>bool learning_paused = 3;</code>
+   * @return The learningPaused.
+   */
+  boolean getLearningPaused();
 }

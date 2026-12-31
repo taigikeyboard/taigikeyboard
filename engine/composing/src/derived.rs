@@ -588,6 +588,7 @@ mod tests {
                 raw_span: (0, 4),
                 syllable_count: 1,
                 is_picked: true,
+                picked_while_paused: false,
             }],
             conversion: None,
         };
@@ -608,6 +609,7 @@ mod tests {
                 raw_span: (0, 4),
                 syllable_count: 1,
                 is_picked: true,
+                picked_while_paused: false,
             }],
             conversion: None,
         };

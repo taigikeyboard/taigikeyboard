@@ -275,6 +275,10 @@ public nonisolated struct Taigi_Engine_WordSelected: Sendable {
 
   public var preceding: [Taigi_Engine_CommittedWord] = []
 
+  /// True when this terminal word was picked while `AppConfig.learning_paused`
+  /// was true (e.g. nailed while paused and finalized after resuming, §66).
+  public var learningPaused: Bool = false
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -291,6 +295,10 @@ public nonisolated struct Taigi_Engine_CommittedWord: Sendable {
   public var text: String = String()
 
   public var roman: String = String()
+
+  /// True when this nailed segment was picked while `AppConfig.learning_paused`
+  /// was true (§66).
+  public var learningPaused: Bool = false
 
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
@@ -939,7 +947,7 @@ nonisolated extension Taigi_Engine_DecisionInput: SwiftProtobuf.Message, SwiftPr
 
 nonisolated extension Taigi_Engine_WordSelected: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".WordSelected"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}text\0\u{1}roman\0\u{3}require_roman_mode\0\u{3}trigger_prediction\0\u{1}input\0\u{1}preceding\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}text\0\u{1}roman\0\u{3}require_roman_mode\0\u{3}trigger_prediction\0\u{1}input\0\u{1}preceding\0\u{3}learning_paused\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -953,6 +961,7 @@ nonisolated extension Taigi_Engine_WordSelected: SwiftProtobuf.Message, SwiftPro
       case 4: try { try decoder.decodeSingularBoolField(value: &self.triggerPrediction) }()
       case 5: try { try decoder.decodeSingularMessageField(value: &self._input) }()
       case 6: try { try decoder.decodeRepeatedMessageField(value: &self.preceding) }()
+      case 7: try { try decoder.decodeSingularBoolField(value: &self.learningPaused) }()
       default: break
       }
     }
@@ -981,6 +990,9 @@ nonisolated extension Taigi_Engine_WordSelected: SwiftProtobuf.Message, SwiftPro
     if !self.preceding.isEmpty {
       try visitor.visitRepeatedMessageField(value: self.preceding, fieldNumber: 6)
     }
+    if self.learningPaused != false {
+      try visitor.visitSingularBoolField(value: self.learningPaused, fieldNumber: 7)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -991,6 +1003,7 @@ nonisolated extension Taigi_Engine_WordSelected: SwiftProtobuf.Message, SwiftPro
     if lhs.triggerPrediction != rhs.triggerPrediction {return false}
     if lhs._input != rhs._input {return false}
     if lhs.preceding != rhs.preceding {return false}
+    if lhs.learningPaused != rhs.learningPaused {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
@@ -998,7 +1011,7 @@ nonisolated extension Taigi_Engine_WordSelected: SwiftProtobuf.Message, SwiftPro
 
 nonisolated extension Taigi_Engine_CommittedWord: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".CommittedWord"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}text\0\u{1}roman\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}text\0\u{1}roman\0\u{3}learning_paused\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -1008,6 +1021,7 @@ nonisolated extension Taigi_Engine_CommittedWord: SwiftProtobuf.Message, SwiftPr
       switch fieldNumber {
       case 1: try { try decoder.decodeSingularStringField(value: &self.text) }()
       case 2: try { try decoder.decodeSingularStringField(value: &self.roman) }()
+      case 3: try { try decoder.decodeSingularBoolField(value: &self.learningPaused) }()
       default: break
       }
     }
@@ -1020,12 +1034,16 @@ nonisolated extension Taigi_Engine_CommittedWord: SwiftProtobuf.Message, SwiftPr
     if !self.roman.isEmpty {
       try visitor.visitSingularStringField(value: self.roman, fieldNumber: 2)
     }
+    if self.learningPaused != false {
+      try visitor.visitSingularBoolField(value: self.learningPaused, fieldNumber: 3)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
   public static func ==(lhs: Taigi_Engine_CommittedWord, rhs: Taigi_Engine_CommittedWord) -> Bool {
     if lhs.text != rhs.text {return false}
     if lhs.roman != rhs.roman {return false}
+    if lhs.learningPaused != rhs.learningPaused {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

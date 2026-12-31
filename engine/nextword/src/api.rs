@@ -38,6 +38,7 @@ pub(crate) enum Intent {
         trigger_prediction: bool,
         now_ms: i64,
         preceding: Vec<CommittedWord>,
+        learning_paused: bool,
     },
     /// Backspace — re-queries using the last character as context.
     Backspace { last_char: String, now_ms: i64 },

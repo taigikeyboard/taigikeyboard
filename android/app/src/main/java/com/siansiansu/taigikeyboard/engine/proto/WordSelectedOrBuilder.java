@@ -70,4 +70,15 @@ public interface WordSelectedOrBuilder extends
    * <code>repeated .taigi.engine.CommittedWord preceding = 6;</code>
    */
   int getPrecedingCount();
+
+  /**
+   * <pre>
+   * True when this terminal word was picked while `AppConfig.learning_paused`
+   * was true (e.g. nailed while paused and finalized after resuming, §66).
+   * </pre>
+   *
+   * <code>bool learning_paused = 7;</code>
+   * @return The learningPaused.
+   */
+  boolean getLearningPaused();
 }

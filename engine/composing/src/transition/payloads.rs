@@ -54,9 +54,10 @@ pub(super) fn next_word_terminal(
     text: String,
     roman: String,
     preceding: &[NailedSegment],
+    learning_paused: bool,
 ) -> Effect {
     if preceding.iter().all(|segment| segment.is_picked) {
-        next_word_word_selected(text, roman, true, preceding)
+        next_word_word_selected(text, roman, true, preceding, learning_paused)
     } else {
         next_word_clear_for_new_composing()
     }
@@ -73,6 +74,7 @@ pub(super) fn next_word_nailed_terminal(nailed: &[NailedSegment]) -> Effect {
             // candidate and keys on its raw form.
             association_roman(&last.association_tl, &last.raw_text),
             preceding,
+            last.picked_while_paused,
         ),
         _ => next_word_clear_for_new_composing(),
     }
@@ -86,12 +88,14 @@ fn next_word_word_selected(
     roman: String,
     trigger_prediction: bool,
     preceding: &[NailedSegment],
+    learning_paused: bool,
 ) -> Effect {
     let preceding = preceding
         .iter()
         .map(|segment| CommittedWord {
             text: segment.canonical_text.clone(),
             roman: association_roman(&segment.association_tl, &segment.raw_text),
+            learning_paused: segment.picked_while_paused,
         })
         .collect();
     Effect {
@@ -100,6 +104,7 @@ fn next_word_word_selected(
             roman,
             trigger_prediction,
             preceding,
+            learning_paused,
         })),
     }
 }
@@ -152,7 +157,7 @@ pub(super) fn learned_composition(
     let mut hanji = String::new();
     let mut any_hanji = false;
     for seg in nailed {
-        if !seg.is_picked || seg.association_tl.is_empty() {
+        if !seg.is_picked || seg.picked_while_paused || seg.association_tl.is_empty() {
             return None;
         }
         // `commit_continuous` stored an empty hanji as `None` already. A
@@ -227,5 +232,57 @@ pub(super) fn next_word_clear_for_new_composing() -> Effect {
         kind: Some(effect::Kind::NextWordClearForNewComposing(
             NextWordClearForNewComposing {},
         )),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn picked_seg(hanji: &str, tl: &str, picked_while_paused: bool) -> NailedSegment {
+        NailedSegment {
+            display_text: hanji.to_owned(),
+            canonical_text: hanji.to_owned(),
+            raw_text: tl.to_owned(),
+            association_tl: tl.to_owned(),
+            hanji: Some(hanji.to_owned()),
+            raw_span: (0, tl.len()),
+            syllable_count: 1,
+            is_picked: true,
+            picked_while_paused,
+        }
+    }
+
+    #[test]
+    fn paused_nailed_segment_suppresses_learned_phrase_and_propagates_to_next_word() {
+        let cfg = AppConfig::default();
+        let nailed = [
+            picked_seg("測", "tshik", true),
+            picked_seg("無", "bô", false),
+        ];
+        assert!(learned_composition(&nailed, &cfg).is_none());
+
+        let effect = next_word_nailed_terminal(&nailed);
+        let Some(effect::Kind::NextWordWordSelected(selected)) = effect.kind else {
+            panic!("expected NextWordWordSelected, got {:?}", effect.kind);
+        };
+        assert_eq!(selected.text, "無");
+        assert!(!selected.learning_paused);
+        assert_eq!(selected.preceding.len(), 1);
+        assert_eq!(selected.preceding[0].text, "測");
+        assert!(selected.preceding[0].learning_paused);
+
+        let trailing_paused = [
+            picked_seg("測", "tshik", false),
+            picked_seg("無", "bô", true),
+        ];
+        assert!(learned_composition(&trailing_paused, &cfg).is_none());
+        let Some(effect::Kind::NextWordWordSelected(selected)) =
+            next_word_nailed_terminal(&trailing_paused).kind
+        else {
+            panic!("expected NextWordWordSelected");
+        };
+        assert!(selected.learning_paused);
+        assert!(!selected.preceding[0].learning_paused);
     }
 }

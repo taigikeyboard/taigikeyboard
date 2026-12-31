@@ -242,6 +242,47 @@ public  final class NextWordWordSelected extends
     preceding_.remove(index);
   }
 
+  public static final int LEARNING_PAUSED_FIELD_NUMBER = 5;
+  private boolean learningPaused_;
+  /**
+   * <pre>
+   * True when the terminal nailed segment was picked while
+   * `AppConfig.learning_paused` was true (§66).
+   * </pre>
+   *
+   * <code>bool learning_paused = 5;</code>
+   * @return The learningPaused.
+   */
+  @java.lang.Override
+  public boolean getLearningPaused() {
+    return learningPaused_;
+  }
+  /**
+   * <pre>
+   * True when the terminal nailed segment was picked while
+   * `AppConfig.learning_paused` was true (§66).
+   * </pre>
+   *
+   * <code>bool learning_paused = 5;</code>
+   * @param value The learningPaused to set.
+   */
+  private void setLearningPaused(boolean value) {
+
+    learningPaused_ = value;
+  }
+  /**
+   * <pre>
+   * True when the terminal nailed segment was picked while
+   * `AppConfig.learning_paused` was true (§66).
+   * </pre>
+   *
+   * <code>bool learning_paused = 5;</code>
+   */
+  private void clearLearningPaused() {
+
+    learningPaused_ = false;
+  }
+
   public static com.siansiansu.taigikeyboard.engine.proto.NextWordWordSelected parseFrom(
       java.nio.ByteBuffer data)
       throws com.google.protobuf.InvalidProtocolBufferException {
@@ -576,6 +617,49 @@ public  final class NextWordWordSelected extends
       return this;
     }
 
+    /**
+     * <pre>
+     * True when the terminal nailed segment was picked while
+     * `AppConfig.learning_paused` was true (§66).
+     * </pre>
+     *
+     * <code>bool learning_paused = 5;</code>
+     * @return The learningPaused.
+     */
+    @java.lang.Override
+    public boolean getLearningPaused() {
+      return instance.getLearningPaused();
+    }
+    /**
+     * <pre>
+     * True when the terminal nailed segment was picked while
+     * `AppConfig.learning_paused` was true (§66).
+     * </pre>
+     *
+     * <code>bool learning_paused = 5;</code>
+     * @param value The learningPaused to set.
+     * @return This builder for chaining.
+     */
+    public Builder setLearningPaused(boolean value) {
+      copyOnWrite();
+      instance.setLearningPaused(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * True when the terminal nailed segment was picked while
+     * `AppConfig.learning_paused` was true (§66).
+     * </pre>
+     *
+     * <code>bool learning_paused = 5;</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearLearningPaused() {
+      copyOnWrite();
+      instance.clearLearningPaused();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:taigi.engine.NextWordWordSelected)
   }
   @java.lang.Override
@@ -597,10 +681,11 @@ public  final class NextWordWordSelected extends
             "triggerPrediction_",
             "preceding_",
             com.siansiansu.taigikeyboard.engine.proto.CommittedWord.class,
+            "learningPaused_",
           };
           java.lang.String info =
-              "\u0000\u0004\u0000\u0000\u0001\u0004\u0004\u0000\u0001\u0000\u0001\u0208\u0002\u0208" +
-              "\u0003\u0007\u0004\u001b";
+              "\u0000\u0005\u0000\u0000\u0001\u0005\u0005\u0000\u0001\u0000\u0001\u0208\u0002\u0208" +
+              "\u0003\u0007\u0004\u001b\u0005\u0007";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {
