@@ -157,6 +157,9 @@ final class DesktopCoreRuntime {
         case .text:
             guard let stored = userDefaults.string(forKey: descriptor.name) else { return nil }
             value.text = stored
+        case .integer:
+            guard let stored = SettingsStore.storedInt64(forKey: descriptor.name, in: userDefaults) else { return nil }
+            value.integer = stored
         case .unspecified, .UNRECOGNIZED:
             return nil
         }

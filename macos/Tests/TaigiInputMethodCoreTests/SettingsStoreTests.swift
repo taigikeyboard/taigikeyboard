@@ -871,4 +871,37 @@ final class SettingsStoreTests: XCTestCase {
         XCTAssertEqual(CandidateDisplayMode.allCases.filter(\.allowsSwapToggle), [.sideBySide, .combined])
         XCTAssertEqual(CandidateDisplayMode.allCases.filter { !$0.showsHanji }, [.romanOnly])
     }
+
+    func testLearningPause_boundariesToggleOverflowAndResetPreservation() {
+        let store = makeStore()
+        let start: Int64 = 1_700_000_000_000
+        let until = start + SettingsStore.learningPauseDurationMs
+
+        XCTAssertFalse(store.isLearningPaused(at: start))
+        XCTAssertNil(store.learningPauseRemainingMinutes(at: start))
+
+        XCTAssertTrue(store.toggleLearningPause(at: start))
+        XCTAssertEqual(store.learningPausedUntilMs, until)
+        XCTAssertTrue(store.isLearningPaused(at: start))
+        XCTAssertEqual(store.learningPauseRemainingMinutes(at: start), 30)
+        XCTAssertEqual(store.learningPauseRemainingMinutes(at: until - 60001), 2)
+        XCTAssertEqual(store.learningPauseRemainingMinutes(at: until - 60000), 1)
+        XCTAssertEqual(store.learningPauseRemainingMinutes(at: until - 1), 1)
+        XCTAssertFalse(store.isLearningPaused(at: until))
+        XCTAssertNil(store.learningPauseRemainingMinutes(at: until))
+
+        // Resetting General settings leaves the temporary pause deadline alone.
+        store.resetGeneralSettings()
+        XCTAssertEqual(store.learningPausedUntilMs, until)
+
+        // Toggling while paused resumes immediately.
+        XCTAssertFalse(store.toggleLearningPause(at: start + 1000))
+        XCTAssertEqual(store.learningPausedUntilMs, 0)
+        XCTAssertNil(userDefaults.object(forKey: SettingsStore.Keys.learningPausedUntilMs.name))
+
+        // Extreme timestamps saturate without trapping.
+        store.pauseLearning(at: Int64.max - 10)
+        XCTAssertEqual(store.learningPausedUntilMs, Int64.max)
+        XCTAssertEqual(store.learningPauseRemainingMinutes(at: Int64.min), Int(Int64.max / 60000))
+    }
 }

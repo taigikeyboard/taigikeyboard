@@ -252,6 +252,10 @@ mod test_support {
     pub(crate) fn text(name: &str, value: &str) -> SettingEntry {
         entry(name, setting_value::Value::Text(value.to_owned()))
     }
+
+    pub(crate) fn integer(name: &str, value: i64) -> SettingEntry {
+        entry(name, setting_value::Value::Integer(value))
+    }
 }
 
 #[cfg(test)]

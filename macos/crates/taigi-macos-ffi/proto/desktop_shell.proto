@@ -99,12 +99,14 @@ enum SettingKind {
   SETTING_KIND_UNSPECIFIED = 0;
   SETTING_KIND_BOOLEAN = 1;
   SETTING_KIND_TEXT = 2;
+  SETTING_KIND_INTEGER = 3;
 }
 
 message SettingValue {
   oneof value {
     bool boolean = 1;
     string text = 2;
+    int64 integer = 3;
   }
 }
 

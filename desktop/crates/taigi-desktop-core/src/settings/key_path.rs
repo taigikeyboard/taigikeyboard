@@ -14,6 +14,7 @@ use crate::keys::ComposingAction;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum KeyPathSetting {
     Switch(SettingsKey<bool>),
+    Integer(SettingsKey<i64>),
     /// A string: a choice, stored as its persisted spelling, or a composing
     /// chord field, which has no stored default — absent is what the field
     /// ships with, `""` a cleared field.
@@ -34,6 +35,7 @@ impl KeyPathSetting {
     pub fn name(&self) -> &str {
         match self {
             Self::Switch(key) => key.name,
+            Self::Integer(key) => key.name,
             Self::Text { name, .. } => name,
         }
     }
@@ -101,6 +103,7 @@ pub fn key_path_settings() -> Vec<KeyPathSetting> {
         KeyPathSetting::choice(keys::CANDIDATE_DISPLAY_MODE),
         KeyPathSetting::choice(keys::SYLLABLE_SEPARATOR),
         KeyPathSetting::choice(keys::NASAL_MARKER_CASE_MODE),
+        KeyPathSetting::Integer(keys::LEARNING_PAUSED_UNTIL_MS),
     ]
     .into_iter()
     .chain(switches)
@@ -135,6 +138,8 @@ mod tests {
             .chain(&[
                 keys::CANDIDATE_DISPLAY_MODE.name,
                 keys::IS_CUSTOM_DICT_ENABLED.name,
+                // Temporary runtime state read by the key path; not in GENERAL_KEYS.
+                keys::LEARNING_PAUSED_UNTIL_MS.name,
             ])
             .map(|name| (*name).to_owned())
             .chain(

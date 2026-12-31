@@ -424,6 +424,15 @@ final class SettingsStore: @unchecked Sendable {
             defaultValue: Taigi_DesktopShell_LearningRecordOrder.mostUsed,
         )
 
+        /// Temporary adaptive-learning pause deadline in Unix epoch
+        /// milliseconds (#1357). Absent or `<= nowMs` means learning is active.
+        /// Not included in `resetGeneralSettings()`.
+        /// Mirrors desktop-core `keys::LEARNING_PAUSED_UNTIL_MS`.
+        static let learningPausedUntilMs = SettingsKey<Int64>(
+            name: "learningPausedUntilMs",
+            defaultValue: 0,
+        )
+
         /// The candidate window's layout. Presentation-only — the engine never
         /// reads it — and macOS-only, so like `displayLanguage` its default is
         /// owned by its own type rather than `EngineSettings.defaults`.
@@ -1116,6 +1125,67 @@ final class SettingsStore: @unchecked Sendable {
     }
 
     /// The order the Learning Records page reopens on.
+    /// Reads a stored 64-bit integer, or `nil` when absent or not an integer
+    /// (rejecting `Bool` and floating-point `NSNumber`s, which Foundation
+    /// otherwise bridges as integers).
+    static func storedInt64(forKey name: String, in userDefaults: UserDefaults) -> Int64? {
+        guard let number = userDefaults.object(forKey: name) as? NSNumber,
+              CFGetTypeID(number) != CFBooleanGetTypeID(),
+              !CFNumberIsFloatType(number)
+        else { return nil }
+        return number.int64Value
+    }
+
+    static let learningPauseDurationMinutes = 30
+    // CROSS-PLATFORM INVARIANT — mirrors desktop-core settings::learning_pause::PAUSE_DURATION_MS.
+    static let learningPauseDurationMs: Int64 = Int64(learningPauseDurationMinutes) * 60 * 1000
+
+    /// The stored Unix epoch ms deadline until which learning writes are paused,
+    /// or `0` when inactive.
+    var learningPausedUntilMs: Int64 {
+        get { Self.storedInt64(forKey: Keys.learningPausedUntilMs.name, in: userDefaults) ?? Keys.learningPausedUntilMs.defaultValue }
+        set { userDefaults.set(newValue, forKey: Keys.learningPausedUntilMs.name) }
+    }
+
+    /// Whether adaptive learning writes are paused at `nowMs`.
+    func isLearningPaused(at nowMs: Int64) -> Bool {
+        learningPausedUntilMs > nowMs
+    }
+
+    /// Whole minutes left in the current pause, rounded up (`1...30` for a
+    /// fresh pause, never `0`), or `nil` when active or expired.
+    func learningPauseRemainingMinutes(at nowMs: Int64) -> Int? {
+        let until = learningPausedUntilMs
+        guard until > nowMs else { return nil }
+        let (diff, overflow) = until.subtractingReportingOverflow(nowMs)
+        let remainingMs = overflow ? Int64.max : diff
+        let (rounded, roundOverflow) = remainingMs.addingReportingOverflow(59999)
+        let minutes = (roundOverflow ? Int64.max : rounded) / 60000
+        return Int(clamping: max(minutes, 1))
+    }
+
+    /// Starts (or restarts) a 30-minute learning pause beginning at `nowMs`.
+    func pauseLearning(at nowMs: Int64) {
+        let (until, overflow) = nowMs.addingReportingOverflow(Self.learningPauseDurationMs)
+        learningPausedUntilMs = overflow ? Int64.max : until
+    }
+
+    /// Resumes adaptive learning immediately by clearing the stored deadline.
+    func resumeLearning() {
+        userDefaults.removeObject(forKey: Keys.learningPausedUntilMs.name)
+    }
+
+    /// Toggles learning pause state at `nowMs`; returns whether learning is now paused.
+    @discardableResult
+    func toggleLearningPause(at nowMs: Int64) -> Bool {
+        if isLearningPaused(at: nowMs) {
+            resumeLearning()
+            return false
+        }
+        pauseLearning(at: nowMs)
+        return true
+    }
+
     var learningRecordsOrder: Taigi_DesktopShell_LearningRecordOrder {
         get { spelledChoice(Keys.learningRecordsOrder, UserDataRules.learningRecordOrderSpellings) }
         set {
