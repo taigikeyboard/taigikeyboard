@@ -438,7 +438,7 @@ final class CandidateMetricsTests: XCTestCase {
         XCTAssertEqual(CandidateMetrics(appearance: CandidateSizeChoice.extraSmall.appearance).indexFontSize, 8)
         // The slot holds the WIDEST form the key can take — `⌥9`, not `9` —
         // so the column keeps one width as the live key changes.
-        let widest = CandidateIndexLabel.widestLabelForms
+        let widest = CandidateIndexLabel.widestLabelForms(shifted: false)
             .map { ceil(($0 as NSString).size(withAttributes: [.font: small.indexFont]).width) }
             .max() ?? 0
         XCTAssertEqual(small.indexWidth, widest + 2)
@@ -448,6 +448,34 @@ final class CandidateMetricsTests: XCTestCase {
             "a bare digit alone would leave no room for the chord",
         )
         XCTAssertEqual(small.indexColumnWidth, small.indexWidth + small.indexCandidateGap)
+    }
+
+    /// Only TPS direct candidate window mode pays for the `⇧` labels' width:
+    /// every other mode keeps the column its bare keys need, and the layout
+    /// variants of one value keep its column.
+    @MainActor
+    func testIndexColumn_widensForShiftedLabelsOnlyInTpsDirectMode() throws {
+        let store = try makeScratchSettingsStore()
+        let shiftedLabelWidth = { (metrics: CandidateMetrics) in
+            ceil(("⇧W" as NSString).size(withAttributes: [.font: metrics.indexFont]).width)
+        }
+        let romanization = store.candidateMetrics
+        store.userDefaults.set(true, forKey: SettingsStore.Keys.isTpsDirectCandidateWindowEnabled.name)
+        XCTAssertEqual(store.candidateMetrics, romanization, "the stored switch changes nothing outside TPS")
+        XCTAssertLessThan(romanization.indexWidth, shiftedLabelWidth(romanization))
+
+        store.userDefaults.set(InputMode.tps.rawValue, forKey: SettingsStore.Keys.inputMode.name)
+        let direct = store.candidateMetrics
+        XCTAssertNotEqual(direct, romanization, "the panel cache rebuilds on inequality")
+        XCTAssertGreaterThanOrEqual(direct.indexWidth, shiftedLabelWidth(direct))
+        for variant in [direct.arranged(.stacked), direct.arranged(.stacked).forContent(hasAnnotations: false),
+                        direct.withHanjiLeads(false)]
+        {
+            XCTAssertEqual(variant.indexWidth, direct.indexWidth)
+        }
+
+        store.userDefaults.set(false, forKey: SettingsStore.Keys.isTpsDirectCandidateWindowEnabled.name)
+        XCTAssertEqual(store.candidateMetrics.indexWidth, romanization.indexWidth)
     }
 
     /// The slot is charged to the narrowest cell there is, because every cell

@@ -795,6 +795,7 @@ final class SettingsStore: @unchecked Sendable {
             appearance: candidateAppearance,
             fontSelection: candidateFontSelection,
             romanFontSelection: romanFontSelection,
+            drawsShiftedSlotKeys: candidateSlotKeySet.hasShiftedLabels,
         )
     }
 

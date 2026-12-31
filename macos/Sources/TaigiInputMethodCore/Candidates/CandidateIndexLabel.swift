@@ -65,11 +65,19 @@ enum CandidateIndexLabel {
         return indexForSlot(slot + shift)
     }
 
-    /// Every form a slot can be drawn in — each slot under each set — so the
-    /// column is measured against all of them and does not change width when
-    /// the user switches tone scheme (`CandidateMetrics.indexWidth`).
+    /// Every bare form, or every `⇧` form, a slot can be drawn in, so the
+    /// column is measured against all of that kind and does not change width
+    /// when the user switches tone scheme (`CandidateMetrics.indexWidth`).
     /// Measured rather than counted, since a letter sets wider than a digit.
-    static let widestLabelForms: [String] = (0 ..< HorizontalPageLayout.pageSize).flatMap { slot in
-        CandidateSlotKeySet.allCases.map { text(forSlot: slot, keySet: $0) }
+    ///
+    /// The `⇧` labels are measured apart from the bare ones: only TPS direct
+    /// candidate window mode draws them, and every other mode would otherwise
+    /// carry their width as blank space in each cell.
+    static func widestLabelForms(shifted: Bool) -> [String] {
+        CandidateSlotKeySet.allCases
+            .filter { $0.hasShiftedLabels == shifted }
+            .flatMap { keySet in
+                (0 ..< HorizontalPageLayout.pageSize).map { text(forSlot: $0, keySet: keySet) }
+            }
     }
 }

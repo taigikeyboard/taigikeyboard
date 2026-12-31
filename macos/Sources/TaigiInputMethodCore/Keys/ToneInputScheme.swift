@@ -82,6 +82,13 @@ enum CandidateSlotKeySet: CaseIterable, Sendable {
     /// order. Mirrors desktop-core `TPS_SHIFTED_LETTER_ROW`.
     static let tpsShiftedLetterRow = ["⇧A", "⇧S", "⇧Z", "⇧X", "⇧C", "⇧Q", "⇧W", "⇧F", "⇧V"]
 
+    /// Whether the labels carry `⇧`, which sets them more than twice as wide as
+    /// a bare key: the window reserves that width only while they are drawn
+    /// (`CandidateMetrics.drawsShiftedSlotKeys`).
+    var hasShiftedLabels: Bool {
+        self == .tpsShiftedLetters
+    }
+
     /// How many candidates a page shows under this set: one per key, so no
     /// cell is drawn that no key picks (USER 2026-11-12). Twin of
     /// desktop-core `CandidateSlotKeySet::page_size`.
