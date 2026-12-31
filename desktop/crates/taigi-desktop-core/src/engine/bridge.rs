@@ -155,7 +155,7 @@ pub(super) fn app_config(settings: &EngineSettings) -> AppConfig {
         auto_space_enabled: settings.is_auto_space_enabled,
         han_lo_auto_space_enabled: settings.is_han_lo_auto_space_enabled,
         han_lo_in_word_hyphen_enabled: settings.is_han_lo_in_word_hyphen_enabled,
-        learning_paused: false,
+        learning_paused: settings.is_learning_paused,
     }
 }
 
@@ -420,6 +420,16 @@ mod tests {
                 .expect("the compound oracle reads the switches");
             assert!(!sources.taihoa && sources.kautian, "{mode:?}");
         }
+    }
+
+    #[test]
+    fn learning_paused_reaches_the_config() {
+        assert!(!app_config(&EngineSettings::default()).learning_paused);
+        let paused = EngineSettings {
+            is_learning_paused: true,
+            ..EngineSettings::default()
+        };
+        assert!(app_config(&paused).learning_paused);
     }
 
     #[test]

@@ -26,6 +26,7 @@ mod font_selection;
 pub mod key_path;
 pub mod keys;
 pub mod launch;
+pub mod learning_pause;
 pub mod learning_records;
 pub mod listing;
 pub mod presentation;

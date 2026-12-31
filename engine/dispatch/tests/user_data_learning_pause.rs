@@ -89,14 +89,15 @@ fn word_selected(
     );
     match response.payload {
         Some(response::Payload::Nextword(nextword)) => match nextword.result {
-            Some(next_word_response::Result::Decide(decided)) => {
-                decided.effects.into_iter().find_map(|effect| match effect.kind {
+            Some(next_word_response::Result::Decide(decided)) => decided
+                .effects
+                .into_iter()
+                .find_map(|effect| match effect.kind {
                     Some(protos::engine::next_word_effect::Kind::QueryPredictions(q)) => {
                         Some(q.generation)
                     }
                     _ => None,
-                })
-            }
+                }),
             other => panic!("expected a decision, got {other:?}"),
         },
         other => panic!("expected a nextword payload, got {other:?}"),
@@ -237,10 +238,7 @@ fn learning_pause_suppresses_all_writes_while_preserving_reads_and_resume_bounda
     assert_eq!(frequency_count(stores, "測"), None);
     assert_eq!(frequency_count(stores, "無詞"), None);
     assert_eq!(learn_count(stores, "做進出口"), Some(seeded_learn_count));
-    assert_eq!(
-        frequency_count(stores, "做進出口"),
-        Some(seeded_freq_count)
-    );
+    assert_eq!(frequency_count(stores, "做進出口"), Some(seeded_freq_count));
     assert!(!has_pair(stores, "測", "無詞"));
     assert!(!has_pair(stores, "買", "菜"));
     assert!(!has_pair(stores, "做進出口", "買"));
@@ -356,13 +354,13 @@ fn learning_pause_suppresses_all_writes_while_preserving_reads_and_resume_bounda
         }),
         None,
     );
-    composing(active.clone(), 7, commit_continuous("測", "tshik", 5, 1), None);
     composing(
-        active,
+        active.clone(),
         7,
-        commit_continuous("無詞", "bô-sû", 4, 2),
+        commit_continuous("測", "tshik", 5, 1),
         None,
     );
+    composing(active, 7, commit_continuous("無詞", "bô-sû", 4, 2), None);
     assert_eq!(learn_count(stores, "測無詞"), Some(1));
     assert_eq!(frequency_count(stores, "測"), Some(1));
     assert_eq!(frequency_count(stores, "無詞"), Some(1));
