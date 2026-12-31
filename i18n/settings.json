@@ -84,7 +84,7 @@
     "outputBothScriptsInfo": {
       "comment": "Secondary caption for the Annotate in Brackets toggle.",
       "scope": { "platforms": ["macos", "windows", "linux", "web"], "surfaces": ["host"] },
-      "values": { "hanji": "漢字佮羅馬字做伙送出，像台語 (Tâi-gí)。", "tailo": "Hàn-jī kah lô-má-jī tsò-hué sàng-tshut, tshiūnn 台語 (Tâi-gí).", "poj": "Hàn-jī kah lô-má-jī chò-hóe sàng-chhut, chhiūⁿ 台語 (Tâi-gí).", "en": "Commits Hanji and romanization together, e.g. 台語 (Tâi-gí).", "ja": "漢字とローマ字を一緒に確定します（例：台語 (Tâi-gí)）。" }
+      "values": { "hanji": "漢字佮羅馬字做伙送出，像台語 (Tâi-gí)。", "tailo": "Hàn-jī kah Lô-má-jī tsò-hué sàng-tshut, tshiūnn 台語 (Tâi-gí).", "poj": "Hàn-jī kah Lô-má-jī chò-hóe sàng-chhut, chhiūⁿ 台語 (Tâi-gí).", "en": "Commits Hanji and romanization together, e.g. 台語 (Tâi-gí).", "ja": "漢字とローマ字を一緒に確定します（例：台語 (Tâi-gí)）。" }
     },
     "outputBothScriptsHelp": {
       "comment": "Help text for the Annotate in Brackets toggle in mobile settings.",
