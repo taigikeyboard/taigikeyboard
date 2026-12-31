@@ -2261,4 +2261,258 @@ final class AutoSpaceControllerTests: XCTestCase {
             }
         }
     }
+
+    // MARK: - Stale Chromium _availableText during composition
+
+    func testStaleAvailableTextTrailingChars_prependsDigitSpaceForShortAndLongWords() throws {
+        try withHanjiFirst(true) {
+            let cases: [(trailing: String, typed: String, pick: String?, expected: String)] = [
+                ("\n", "e5", nil, "1 ê \n"),
+                ("\n", "e5", "个", "1 个\n"),
+                ("\n", "e5", "的", "1 的\n"),
+                ("\n", "khoo", "箍", "1 箍\n"),
+                ("\n", "khoo", "khoo", "1 khoo \n"),
+                ("z", "e5", nil, "1 ê z"),
+                ("z", "e5", "个", "1 个z"),
+                ("z", "khoo", "箍", "1 箍z"),
+                ("z", "khoo", "khoo", "1 khoo z"),
+                ("abcdef", "e5", nil, "1 ê abcdef"),
+                ("abcdef", "e5", "个", "1 个abcdef"),
+                ("abcdef", "khoo", "箍", "1 箍abcdef"),
+                ("abcdef", "khoo", "khoo", "1 khoo abcdef"),
+            ]
+            for testCase in cases {
+                let session = try makeDocumentSession {
+                    $0.isAutoSpaceEnabled = true
+                    $0.isHanLoAutoSpaceEnabled = true
+                    $0.userDefaults.set(true, forKey: SettingsStore.Keys.isHanLoMixedEnabled.name)
+                }
+                for index in 0 ... 20 {
+                    session.client.caretRects[index] = CGRect(x: 120, y: 400, width: 1, height: 18)
+                }
+                let doc = "1\(testCase.trailing)"
+                session.client.documentTextForReads = doc
+                session.client.selectedRangeToReturn = NSRange(location: 1, length: 0)
+                session.client.availableTextLagOverride = doc
+                try session.type(testCase.typed)
+                if let pick = testCase.pick {
+                    try session.walk(to: pick)
+                    _ = try session.controller.handle(
+                        TestFixtures.keyDownEvent(characters: "\r"),
+                        client: session.client,
+                    )
+                } else {
+                    _ = try session.controller.handle(
+                        TestFixtures.keyDownEvent(characters: "\r", modifiers: .shift),
+                        client: session.client,
+                    )
+                }
+                XCTAssertEqual(
+                    session.client.documentTextForReads,
+                    testCase.expected,
+                    "trailing=\(testCase.trailing.debugDescription) typed=\(testCase.typed) pick=\(String(describing: testCase.pick))",
+                )
+            }
+        }
+    }
+
+    func testStaleAvailableTextTrailingNewline_oneCharRomanCommitArmsSwapAndSwallowsIdleSpace() throws {
+        // Half-width `,` swaps with armed trailing space after a 1-char commit.
+        do {
+            let session = try makeDocumentSession {
+                $0.isAutoSpaceEnabled = true
+                $0.isHanLoAutoSpaceEnabled = true
+            }
+            session.client.documentTextForReads = "\n"
+            session.client.selectedRangeToReturn = NSRange(location: 0, length: 0)
+            session.client.availableTextLagOverride = "\n"
+            try session.type("e5")
+            _ = try session.controller.handle(
+                TestFixtures.keyDownEvent(characters: "\r", modifiers: .shift),
+                client: session.client,
+            )
+            XCTAssertEqual(session.client.documentTextForReads, "ê \n")
+            XCTAssertEqual(session.controller.armedAutoSpaceAnchor, AutoSpaceCaretAnchor(caret: 2))
+
+            session.client.availableTextLagOverride = nil
+            let swapped = try session.controller.handle(
+                TestFixtures.keyDownEvent(characters: ","),
+                client: session.client,
+            )
+            XCTAssertTrue(swapped)
+            XCTAssertEqual(session.client.documentTextForReads, "ê, \n")
+        }
+
+        // Bare idle Space swallows without doubling.
+        do {
+            let session = try makeDocumentSession {
+                $0.isAutoSpaceEnabled = true
+                $0.isHanLoAutoSpaceEnabled = true
+            }
+            session.client.documentTextForReads = "\n"
+            session.client.selectedRangeToReturn = NSRange(location: 0, length: 0)
+            session.client.availableTextLagOverride = "\n"
+            try session.type("e5")
+            _ = try session.controller.handle(
+                TestFixtures.keyDownEvent(characters: "\r", modifiers: .shift),
+                client: session.client,
+            )
+            XCTAssertEqual(session.client.documentTextForReads, "ê \n")
+            XCTAssertEqual(session.controller.armedAutoSpaceAnchor, AutoSpaceCaretAnchor(caret: 2))
+
+            session.client.availableTextLagOverride = nil
+            session.client.clearWrites()
+            let swallowed = try session.controller.handle(
+                TestFixtures.keyDownEvent(characters: " "),
+                client: session.client,
+            )
+            XCTAssertTrue(swallowed)
+            XCTAssertTrue(session.client.writes.isEmpty)
+            XCTAssertEqual(session.client.documentTextForReads, "ê \n")
+        }
+    }
+
+    func testResolveMarkedRange_anchorConfirmationPrecedenceAndSafety() {
+        // 1. Unconfirmed mismatch stays nil / .unavailable.
+        do {
+            let client = RecordingTextInputClient()
+            client.documentTextForReads = "1\n"
+            client.selectedRangeToReturn = NSRange(location: 2, length: 0)
+            client.availableTextLagOverride = "1\n"
+            XCTAssertNil(TaigiInputController.resolveMarkedRange(
+                in: client,
+                rawMarked: NSRange(location: 1, length: 1),
+                expectedMarkedText: "ê",
+                expectedCaretUTF16: 1,
+            ))
+            let probe = TaigiInputController.probeHostCursorWithAnchor(
+                in: client,
+                armedAnchor: nil,
+                isComposing: true,
+                expectedMarkedText: "ê",
+                expectedCaretUTF16: 1,
+            )
+            XCTAssertEqual(probe.snapshot.availability, .unavailable)
+        }
+
+        // 2. Post-click safety: older lastCommittedCaretAnchor cannot confirm a
+        // mismatched location when compositionStartAnchor is nil or disagrees.
+        for startAnchor: AutoSpaceCaretAnchor? in [nil, AutoSpaceCaretAnchor(caret: 0)] {
+            let client = RecordingTextInputClient()
+            client.documentTextForReads = "1\n"
+            client.selectedRangeToReturn = NSRange(location: 2, length: 0)
+            client.availableTextLagOverride = "1\n"
+            XCTAssertNil(
+                TaigiInputController.resolveMarkedRange(
+                    in: client,
+                    rawMarked: NSRange(location: 1, length: 1),
+                    compositionStartAnchor: startAnchor,
+                    fallbackAnchors: [AutoSpaceCaretAnchor(caret: 1)],
+                    expectedMarkedText: "ê",
+                    expectedCaretUTF16: 1,
+                ),
+                "startAnchor=\(String(describing: startAnchor))",
+            )
+        }
+
+        // 3. Lagging compositionStartAnchor still yields to an older hint that
+        // matches live composition text in a synced buffer.
+        do {
+            let client = RecordingTextInputClient()
+            client.documentTextForReads = "我guá"
+            client.selectedRangeToReturn = NSRange(location: 3, length: 0)
+            let resolved = TaigiInputController.resolveMarkedRangeWithBufferState(
+                in: client,
+                rawMarked: NSRange(location: 0, length: 3),
+                compositionStartAnchor: AutoSpaceCaretAnchor(caret: 0),
+                fallbackAnchors: [AutoSpaceCaretAnchor(caret: 1)],
+                expectedMarkedText: "guá",
+                expectedCaretUTF16: 3,
+            )
+            XCTAssertEqual(
+                resolved,
+                ResolvedMarkedRange(range: NSRange(location: 1, length: 3), bufferContainsMarkedText: true),
+            )
+        }
+
+        // 4. Slate U+FEFF sentinel removed mid-composition: startAnchor captured
+        // with sentinelIndex 0 confirms shifted offset 0 over stale "\n", while
+        // an intact U+FEFF still rejects it.
+        do {
+            let client = RecordingTextInputClient()
+            client.documentTextForReads = "\u{FEFF}\n"
+            let start = TaigiInputController.startAnchor(at: NSRange(location: 1, length: 0), in: client)
+            XCTAssertEqual(start, AutoSpaceCaretAnchor(caret: 1, sentinelIndex: 0))
+
+            client.documentTextForReads = "ê\n"
+            client.selectedRangeToReturn = NSRange(location: 1, length: 0)
+            client.availableTextLagOverride = "\n"
+            let shifted = TaigiInputController.resolveMarkedRangeWithBufferState(
+                in: client,
+                rawMarked: NSRange(location: 0, length: 1),
+                compositionStartAnchor: start,
+                expectedMarkedText: "ê",
+                expectedCaretUTF16: 1,
+            )
+            XCTAssertEqual(
+                shifted,
+                ResolvedMarkedRange(range: NSRange(location: 0, length: 1), bufferContainsMarkedText: false),
+            )
+
+            client.availableTextLagOverride = "\u{FEFF}\n"
+            XCTAssertNil(TaigiInputController.resolveMarkedRangeWithBufferState(
+                in: client,
+                rawMarked: NSRange(location: 0, length: 1),
+                compositionStartAnchor: start,
+                expectedMarkedText: "ê",
+                expectedCaretUTF16: 1,
+            ))
+        }
+    }
+
+    func testStaleAvailableTextCharAfter_readsAtMarkedLocationWhenBufferLags() throws {
+        try withHanjiFirst(true) {
+            let cases: [(doc: String, lag: Bool, typed: String, pick: String?, expected: String)] = [
+                ("1,", true, "e5", nil, "1 ê,"),
+                ("1,", true, "khoo", "khoo", "1 khoo,"),
+                ("1 ", true, "e5", nil, "1 ê "),
+                ("1 ", true, "khoo", "khoo", "1 khoo "),
+                ("1a,", true, "e5", nil, "1 ê a,"),
+                ("1,", false, "e5", nil, "1 ê,"),
+            ]
+            for testCase in cases {
+                let session = try makeDocumentSession {
+                    $0.isAutoSpaceEnabled = true
+                    $0.isHanLoAutoSpaceEnabled = true
+                    $0.userDefaults.set(true, forKey: SettingsStore.Keys.isHanLoMixedEnabled.name)
+                }
+                for index in 0 ... 20 {
+                    session.client.caretRects[index] = CGRect(x: 120, y: 400, width: 1, height: 18)
+                }
+                session.client.documentTextForReads = testCase.doc
+                session.client.selectedRangeToReturn = NSRange(location: 1, length: 0)
+                if testCase.lag {
+                    session.client.availableTextLagOverride = testCase.doc
+                }
+                try session.type(testCase.typed)
+                if let pick = testCase.pick {
+                    try session.walk(to: pick)
+                    _ = try session.controller.handle(
+                        TestFixtures.keyDownEvent(characters: "\r"),
+                        client: session.client,
+                    )
+                } else {
+                    _ = try session.controller.handle(
+                        TestFixtures.keyDownEvent(characters: "\r", modifiers: .shift),
+                        client: session.client,
+                    )
+                }
+                XCTAssertEqual(
+                    session.client.documentTextForReads,
+                    testCase.expected,
+                    "doc=\(testCase.doc.debugDescription) lag=\(testCase.lag) typed=\(testCase.typed) pick=\(String(describing: testCase.pick))",
+                )
+            }
+        }
+    }
 }

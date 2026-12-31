@@ -243,22 +243,26 @@ public final class TaigiInputController: IMKInputController {
     var lastCommittedCaretAnchor: AutoSpaceCaretAnchor?
 
     /// Caret offset captured immediately before the first `setMarkedText` of
-    /// the current composition (while the host is still idle), recovering
-    /// stale `_markedRange.location` even after passed-through keys such as
-    /// digits, Space, or `Shift+Enter`. Never sets `caretMatchesArm`.
+    /// the current composition (while the host is still idle), with an optional
+    /// preceding `\u{FEFF}` `sentinelIndex`. Used by `resolveMarkedRange` both
+    /// to recover stale `_markedRange.location` after passed-through keys
+    /// (digits, Space, `Shift+Enter`) and to confirm `candidate.location` when
+    /// Chromium's `_availableText` lags behind the active composition. Never
+    /// sets `caretMatchesArm`.
     @MainActor
     var compositionStartAnchor: AutoSpaceCaretAnchor?
 
+    /// Captures a composition start anchor from `selection`, recording an
+    /// immediately preceding `\u{FEFF}` sentinel (Slate `[data-slate-zero-width]`)
+    /// so shifted offsets stay verifiable after Slate removes the sentinel.
     @MainActor
-    var markedRangeFallbackAnchors: [AutoSpaceCaretAnchor] {
-        var hints: [AutoSpaceCaretAnchor] = []
-        if let start = compositionStartAnchor {
-            hints.append(start)
-        }
-        if let committed = lastCommittedCaretAnchor, committed != compositionStartAnchor {
-            hints.append(committed)
-        }
-        return hints
+    static func startAnchor(at selection: NSRange, in client: IMKTextInput) -> AutoSpaceCaretAnchor? {
+        guard selection.location != NSNotFound else { return nil }
+        let sentinelIndex = selection.location > 0
+            && client.attributedSubstring(from: NSRange(location: selection.location - 1, length: 1))?.string == "\u{FEFF}"
+            ? selection.location - 1
+            : nil
+        return AutoSpaceCaretAnchor(caret: selection.location, sentinelIndex: sentinelIndex)
     }
 
     /// Where the mode flash goes. `nil` means the shared HUD panel; a test injects a
@@ -1074,7 +1078,8 @@ public final class TaigiInputController: IMKInputController {
         if let preProbedHostCursor {
             hostCursor = { preProbedHostCursor.snapshot }
         } else if let client {
-            let fallbacks = markedRangeFallbackAnchors
+            let startAnchor = compositionStartAnchor
+            let fallbacks = lastCommittedCaretAnchor.map { [$0] } ?? []
             if isComposing {
                 let expectedMarked = lastMarkedText
                 let expectedCaret = lastMarkedCaretUTF16
@@ -1083,6 +1088,7 @@ public final class TaigiInputController: IMKInputController {
                     let probe = Self.probeHostCursorWithAnchor(
                         in: client,
                         armedAnchor: armedAnchor,
+                        compositionStartAnchor: startAnchor,
                         fallbackAnchors: fallbacks,
                         isComposing: true,
                         expectedMarkedText: expectedMarked,
@@ -1099,6 +1105,7 @@ public final class TaigiInputController: IMKInputController {
                     let probe = Self.probeHostCursorWithAnchor(
                         in: client,
                         armedAnchor: armedAnchor,
+                        compositionStartAnchor: startAnchor,
                         fallbackAnchors: fallbacks,
                         isComposing: false,
                     )
@@ -1160,7 +1167,8 @@ public final class TaigiInputController: IMKInputController {
             writeStart = Self.writeStart(
                 in: client,
                 armedAnchor: armedAnchor,
-                fallbackAnchors: markedRangeFallbackAnchors,
+                compositionStartAnchor: compositionStartAnchor,
+                fallbackAnchors: lastCommittedCaretAnchor.map { [$0] } ?? [],
                 expectedMarkedText: expectedMarked,
                 expectedCaretUTF16: expectedCaret,
                 recentMarkedTexts: recentMarked,
@@ -1194,9 +1202,7 @@ public final class TaigiInputController: IMKInputController {
             case let .setMarkedText(text, caretUTF16):
                 if lastMarkedText.isEmpty, !text.isEmpty {
                     let selection = client.selectedRange()
-                    compositionStartAnchor = selection.location != NSNotFound
-                        ? AutoSpaceCaretAnchor(caret: selection.location)
-                        : nil
+                    compositionStartAnchor = Self.startAnchor(at: selection, in: client)
                 } else if text.isEmpty {
                     compositionStartAnchor = nil
                 }
