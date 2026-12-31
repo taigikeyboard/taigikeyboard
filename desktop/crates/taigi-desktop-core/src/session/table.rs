@@ -60,6 +60,13 @@ fn lay_out_table(state: &mut EngineState, settings: &SettingsDocument, page_size
         picker.selection.set_page_size(page_size);
     }
     let Some(layout) = &state.list_layout else {
+        // The shell may have taken its layout away (Linux handing the list to
+        // the framework): equal pages again, as the table tells the framework.
+        let count = state.candidates.cells().len();
+        state.selection.drop_layout(count);
+        if let Some(picker) = &mut state.symbol_picker {
+            picker.selection.drop_layout(picker.symbols.len());
+        }
         return;
     };
     let (selection, mut cells): (&mut ListSelection, _) = match &mut state.symbol_picker {
@@ -318,6 +325,35 @@ mod tests {
         present(&mut state);
         present(&mut state);
         assert_eq!(*layout.asked.lock().unwrap(), 1);
+    }
+
+    #[test]
+    fn a_layout_taken_away_leaves_equal_pages() {
+        // Pages by width, then a model: the framework that takes the list over
+        // draws `page_size` cells a page whatever the layout was.
+        let layouts: [Arc<dyn ListLayout>; 2] =
+            [Arc::new(ThreeAPage), Arc::new(RowLayout::default())];
+        for layout in layouts {
+            let mut state = EngineState {
+                list_layout: Some(layout.clone()),
+                symbol_picker: Some(picker_of(40)),
+                ..EngineState::default()
+            };
+            present(&mut state);
+            state.symbol_picker.as_mut().unwrap().selection.select(20);
+            state.list_layout = None;
+            present(&mut state);
+            let selection = &state.symbol_picker.as_ref().unwrap().selection;
+            assert!(selection.expandable().is_none());
+            assert_eq!(selection.selected_index(), Some(20));
+            assert_eq!(selection.page_bounds(), (18, 27));
+            assert_eq!(selection.content_floor(), 0);
+            // Given back, it lays the same list out again.
+            state.list_layout = Some(layout);
+            present(&mut state);
+            let selection = &state.symbol_picker.as_ref().unwrap().selection;
+            assert!(selection.expandable().is_some() || selection.page_bounds() == (18, 21));
+        }
     }
 
     #[test]

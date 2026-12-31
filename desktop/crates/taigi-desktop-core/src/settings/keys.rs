@@ -412,7 +412,7 @@ pub const CANDIDATE_CHROME_PX_RANGE: std::ops::RangeInclusive<i64> = 0..=32;
 /// panel) instead of `taigikeyboard-popup`. The popup is an X11 window placed
 /// at the caret's screen position; a Wayland app reports its caret relative
 /// to its own window, which no X11 window can be placed against. Fcitx5 hands
-/// the list over by itself for such a caret (`CapabilityFlag::RelativeRect`);
+/// the list over by itself for such an app (`hasScreenCaret` in its shell);
 /// IBus never tells the engine, so this switch is the IBus user's way out.
 /// macOS and Windows draw their own windows and do not read it.
 pub const IS_SYSTEM_CANDIDATE_WINDOW_ENABLED: SettingsKey<bool> =

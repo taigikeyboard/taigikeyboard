@@ -11,13 +11,14 @@
 use std::path::PathBuf;
 use std::sync::{Mutex, MutexGuard};
 use taigi_desktop_core::composing::ContextToken;
-use taigi_desktop_core::settings::keys;
+use taigi_desktop_core::keys::CandidateNavigation;
+use taigi_desktop_core::settings::{keys, CandidateLayout, SettingChoice};
 use taigi_desktop_storage::SettingsFileStore;
 use taigi_linux_core::session::{
-    begin_session, end_session, process_raw_key, set_capabilities, set_surrounding_text,
-    EngineState, SurroundingCursor,
+    begin_session, click_from_panel, end_session, navigate_from_panel, process_raw_key,
+    set_capabilities, set_surrounding_text, EngineState, SurroundingCursor,
 };
-use taigi_linux_core::{Emit, LookupTableContent, Runtime};
+use taigi_linux_core::{new_engine_state, route_list, Emit, LookupTableContent, Runtime};
 use taigi_linux_platform::key_translation::state;
 use taigi_linux_platform::{RawKeyEvent, UserDirectories};
 
@@ -1555,4 +1556,72 @@ fn idle_alphanumeric_keys_prepend_han_lo_space_across_capable_terminal_and_selec
         digit_commit.press_with(RETURN, state::SHIFT).1,
         [Emit::ClearPreedit, commit("guá"), Emit::HideLookupTable]
     );
+}
+
+/// Fcitx5 classic UI and the IBus panel show rows `cursor / page_size *
+/// page_size ..` of the table. Under every layout a slot key and a click must
+/// mean the row they are shown beside, on the later pages too.
+#[test]
+fn the_frameworks_page_is_the_page_the_keys_and_clicks_index() {
+    let _serial = serial();
+    for layout in CandidateLayout::ALL.iter().copied() {
+        let mut session = Session::new(false, false);
+        SettingsFileStore::new(&session._directory.path().join("config"))
+            .update(|document| {
+                document.set_choice(&keys::CANDIDATE_LAYOUT, layout);
+            })
+            .expect("settings written");
+        session.state = new_engine_state();
+        // A Wayland app: no screen caret, so the framework draws.
+        route_list(
+            &mut session.state,
+            &session.runtime.settings.current(),
+            false,
+        );
+        let mut table = session.type_word("tai");
+        for page in 0..3 {
+            if page > 0 {
+                table = table_of(navigate_from_panel(
+                    &session.runtime,
+                    session.token,
+                    &mut session.state,
+                    CandidateNavigation::PageDown,
+                ));
+            }
+            let page_size = table.page_size as usize;
+            let start = table.cursor as usize / page_size * page_size;
+            assert_eq!(start, page * page_size, "{layout:?}: the page turned");
+            // The literal leads the first page and takes no key.
+            let unkeyed = usize::from(page == 0);
+            for position in 0..page_size.min(table.cells.len() - start) {
+                if let Some(slot) = position.checked_sub(unkeyed) {
+                    assert_eq!(
+                        session.state.selection.candidate_index_for_key_slot(slot),
+                        Some(start + position),
+                        "{layout:?} page {page} key {slot}"
+                    );
+                }
+                let clicked = table_of(click_from_panel(
+                    &session.runtime,
+                    &mut session.state,
+                    position,
+                ));
+                assert_eq!(
+                    clicked.cursor as usize,
+                    start + position,
+                    "{layout:?} page {page} click {position}"
+                );
+            }
+        }
+    }
+}
+
+fn table_of(emits: Vec<Emit>) -> LookupTableContent {
+    emits
+        .into_iter()
+        .find_map(|emit| match emit {
+            Emit::LookupTable(table) => Some(table),
+            _ => None,
+        })
+        .expect("a list")
 }

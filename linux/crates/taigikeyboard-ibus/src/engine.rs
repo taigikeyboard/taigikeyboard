@@ -18,6 +18,7 @@ use taigi_linux_core::{chrome, mini_keyboard, MenuItem, Runtime};
 use taigi_linux_core::{
     new_engine_state,
     popup::{self, Caret},
+    popup_draws_list, route_list,
 };
 use taigi_linux_core::{session, EngineState};
 use taigi_linux_core::{Emit, LookupTableContent};
@@ -140,7 +141,13 @@ impl Engine {
     /// Runs `work` against this engine's state under a panic boundary;
     /// answers `fallback` on a panic.
     fn guarded<T>(&mut self, what: &str, fallback: T, work: impl FnOnce(&mut Self) -> T) -> T {
-        match catch_unwind(AssertUnwindSafe(|| work(self))) {
+        match catch_unwind(AssertUnwindSafe(|| {
+            // The daemon never tells an engine that a caret is relative
+            // (`SetCursorLocationRelative` reaches only the panel), so the
+            // switch alone hands the list to the panel.
+            route_list(&mut self.state, &self.runtime.settings.current(), true);
+            work(self)
+        })) {
             Ok(answer) => answer,
             Err(_) => {
                 log::error!(
@@ -167,11 +174,7 @@ impl Engine {
                     Self::delete_surrounding_text(emitter, offset, count).await
                 }
                 Emit::LookupTable(content) => {
-                    // The daemon never tells an engine that a caret is
-                    // relative (`SetCursorLocationRelative` reaches only the
-                    // panel), so the switch alone hands the list to the panel.
-                    let document = self.runtime.settings.current();
-                    if !popup::draws_candidates(&document, false) {
+                    if !popup_draws_list(&self.state) {
                         popup::hide();
                         clear_target(&POPUP_TARGET, &self.path);
                         Self::update_lookup_table(emitter, table_value(&content), true).await
@@ -179,7 +182,8 @@ impl Engine {
                         // The window draws the page. An empty table goes to the
                         // daemon as well, so GNOME Shell does not draw a second
                         // list from the same reply.
-                        let style = popup::PopupStyle::from_document(&document);
+                        let style =
+                            popup::PopupStyle::from_document(&self.runtime.settings.current());
                         let caret = *self
                             .caret
                             .lock()
