@@ -35,8 +35,8 @@
         {
           "text": {
             "hanji": "台羅是教育部公布的臺灣台語羅馬字拼音方案。白話字較早，19 世紀就有人咧用。兩種攏是羅馬字，拼法有淡薄仔無仝，像落雨，白話字寫 lo̍h-hō͘，台羅寫 lo̍h-hōo。",
-            "tailo": "Tâi-lô sī Kàu-io̍k-pōo kong-pòo ê Tâi-uân Tâi-gí Lô-má-jī Phing-im Hong-àn. Pe̍h-uē-jī khah tsá, 19 sè-kí tō ū-lâng teh iōng. Nn̄g tsióng lóng sī lô-má-jī, ping-huat ū tām-po̍h-á bô kâng, tshiūnn 落雨, Pe̍h-uē-jī siá lo̍h-hō͘, Tâi-lô siá lo̍h-hōo.",
-            "poj": "Tâi-lô sī Kàu-io̍k-pō͘ kong-pò͘ ê Tâi-oân Tâi-gí Lô-má-jī Pheng-im Hong-àn. Pe̍h-ōe-jī khah chá, 19 sè-kí tō ū-lâng teh iōng. Nn̄g chióng lóng sī lô-má-jī, peng-hoat ū tām-po̍h-á bô kâng, chhiūⁿ 落雨, Pe̍h-ōe-jī siá lo̍h-hō͘, Tâi-lô siá lo̍h-hōo.",
+            "tailo": "Tâi-lô sī Kàu-io̍k-pōo kong-pòo ê Tâi-uân Tâi-gí Lô-má-jī Phing-im Hong-àn. Pe̍h-uē-jī khah tsá, 19 sè-kí tō ū-lâng teh iōng. Nn̄g tsióng lóng sī Lô-má-jī, ping-huat ū tām-po̍h-á bô kâng, tshiūnn 落雨, Pe̍h-uē-jī siá lo̍h-hō͘, Tâi-lô siá lo̍h-hōo.",
+            "poj": "Tâi-lô sī Kàu-io̍k-pō͘ kong-pò͘ ê Tâi-oân Tâi-gí Lô-má-jī Pheng-im Hong-àn. Pe̍h-ōe-jī khah chá, 19 sè-kí tō ū-lâng teh iōng. Nn̄g chióng lóng sī Lô-má-jī, peng-hoat ū tām-po̍h-á bô kâng, chhiūⁿ 落雨, Pe̍h-ōe-jī siá lo̍h-hō͘, Tâi-lô siá lo̍h-hōo.",
             "en": "Tâi-lô is the Taiwanese Taigi Romanization System published by the Ministry of Education. Pe̍h-ōe-jī is older and has been in use since the 19th century. Both are romanizations, and some spellings differ. 落雨, for example, is lo̍h-hō͘ in Pe̍h-ōe-jī and lo̍h-hōo in Tâi-lô.",
             "ja": "台羅は教育部が定めた臺灣台語羅馬字拼音方案です。白話字はそれより古く、19世紀から使われています。どちらもローマ字ですが、綴りが少し違います。たとえば落雨は、白話字で lo̍h-hō͘、台羅で lo̍h-hōo と書きます。"
           }
@@ -231,8 +231,8 @@
         {
           "text": {
             "hanji": "空白齒正爿的轉換齒，會切換漢字模式佮羅馬字模式。預設是漢字模式，揀候選詞會送出漢字。",
-            "tailo": "Khàng-pe̍h khí tsiànn-pîng ê tsuán-uānn khí, ē tshiat-uānn Hàn-jī bôo-sik kah Lô-má-jī bôo-sik. Ī-siat sī Hàn-jī bôo-sik, kíng hāu-suán-sû ē sàng-tshut hàn-jī.",
-            "poj": "Khàng-pe̍h khí chiàⁿ-pêng ê choán-ōaⁿ khí, ē chhiat-ōaⁿ Hàn-jī bô͘-sek kah Lô-má-jī bô͘-sek. Ī-siat sī Hàn-jī bô͘-sek, kéng hāu-soán-sû ē sàng-chhut hàn-jī.",
+            "tailo": "Khàng-pe̍h khí tsiànn-pîng ê tsuán-uānn khí, ē tshiat-uānn Hàn-jī bôo-sik kah Lô-má-jī bôo-sik. Ī-siat sī Hàn-jī bôo-sik, kíng hāu-suán-sû ē sàng-tshut Hàn-jī.",
+            "poj": "Khàng-pe̍h khí chiàⁿ-pêng ê choán-ōaⁿ khí, ē chhiat-ōaⁿ Hàn-jī bô͘-sek kah Lô-má-jī bô͘-sek. Ī-siat sī Hàn-jī bô͘-sek, kéng hāu-soán-sû ē sàng-chhut Hàn-jī.",
             "en": "The key to the right of the space bar switches between Hanji mode and Romanization mode. Hanji mode is the default, and tapping a candidate enters Hanji.",
             "ja": "スペースキー右のキーで、漢字モードとローマ字モードを切り替えます。既定は漢字モードで、候補を選ぶと漢字が入力されます。"
           },
@@ -459,8 +459,8 @@
         {
           "text": {
             "hanji": "漢羅對應：漢字佮羅馬字做伙顯示，用轉換齒決定送出佗一个。",
-            "tailo": "Hàn-Lô tuì-ìng: hàn-jī kah lô-má-jī tsò-hué hián-sī, iōng tsuán-uānn khí kuat-tīng sàng-tshut tó tsi̍t ê.",
-            "poj": "Hàn-Lô tùi-èng: hàn-jī kah lô-má-jī chò-hóe hián-sī, iōng choán-ōaⁿ khí koat-tēng sàng-chhut tó chi̍t ê.",
+            "tailo": "Hàn-Lô tuì-ìng: Hàn-jī kah Lô-má-jī tsò-hué hián-sī, iōng tsuán-uānn khí kuat-tīng sàng-tshut tó tsi̍t ê.",
+            "poj": "Hàn-Lô tùi-èng: Hàn-jī kah Lô-má-jī chò-hóe hián-sī, iōng choán-ōaⁿ khí koat-tēng sàng-chhut tó chi̍t ê.",
             "en": "Hanji–Romanization Pairing: Hanji and romanization appear together, and the switch key decides which one is entered.",
             "ja": "漢字とローマ字の対応：漢字とローマ字を一緒に表示し、切り替えキーでどちらを入力するか決めます。"
           },
@@ -472,8 +472,8 @@
         {
           "text": {
             "hanji": "漢羅濫：漢字佮羅馬字分做兩格，揀佗一格就送出佗一種。",
-            "tailo": "Hàn-Lô lām: hàn-jī kah lô-má-jī hun-tsò nn̄g keh, kíng tó tsi̍t keh tō sàng-tshut tó tsi̍t tsióng.",
-            "poj": "Hàn-Lô lām: hàn-jī kah lô-má-jī hun-chò nn̄g keh, kéng tó chi̍t keh tō sàng-chhut tó chi̍t chióng.",
+            "tailo": "Hàn-Lô lām: Hàn-jī kah Lô-má-jī hun-tsò nn̄g keh, kíng tó tsi̍t keh tō sàng-tshut tó tsi̍t tsióng.",
+            "poj": "Hàn-Lô lām: Hàn-jī kah Lô-má-jī hun-chò nn̄g keh, kéng tó chi̍t keh tō sàng-chhut tó chi̍t chióng.",
             "en": "Hanji with Romanization: Hanji and romanization appear as separate candidates; tap either one to enter it.",
             "ja": "漢字＋ローマ字：漢字とローマ字を別々の候補として並べ、選んだほうを入力します。"
           },
@@ -485,8 +485,8 @@
         {
           "text": {
             "hanji": "羅馬字：干焦顯示羅馬字，送出羅馬字。",
-            "tailo": "Lô-má-jī: kan-na hián-sī lô-má-jī, sàng-tshut lô-má-jī.",
-            "poj": "Lô-má-jī: kan-na hián-sī lô-má-jī, sàng-chhut lô-má-jī.",
+            "tailo": "Lô-má-jī: kan-na hián-sī Lô-má-jī, sàng-tshut Lô-má-jī.",
+            "poj": "Lô-má-jī: kan-na hián-sī Lô-má-jī, sàng-chhut Lô-má-jī.",
             "en": "Romanization Only: only the romanization is shown and entered.",
             "ja": "ローマ字のみ：ローマ字だけを表示し、入力します。"
           },
@@ -521,8 +521,8 @@
       },
       "summary": {
         "hanji": "「括號標註」共漢字佮羅馬字做伙送出。「自動插入空白」送出羅馬字了後自動加空格。",
-        "tailo": "“Kuat-hō phiau-tsù” kā hàn-jī kah lô-má-jī tsò-hué sàng-tshut. “Tsū-tōng tshah-ji̍p khàng-pe̍h” sàng-tshut lô-má-jī liáu-āu tsū-tōng ka khang-keh.",
-        "poj": "“Koat-hō phiau-chù” kā hàn-jī kah lô-má-jī chò-hóe sàng-chhut. “Chū-tōng chhah-ji̍p khàng-pe̍h” sàng-chhut lô-má-jī liáu-āu chū-tōng ka khang-keh.",
+        "tailo": "“Kuat-hō phiau-tsù” kā Hàn-jī kah Lô-má-jī tsò-hué sàng-tshut. “Tsū-tōng tshah-ji̍p khàng-pe̍h” sàng-tshut Lô-má-jī liáu-āu tsū-tōng ka khang-keh.",
+        "poj": "“Koat-hō phiau-chù” kā Hàn-jī kah Lô-má-jī chò-hóe sàng-chhut. “Chū-tōng chhah-ji̍p khàng-pe̍h” sàng-chhut Lô-má-jī liáu-āu chū-tōng ka khang-keh.",
         "en": "Annotate in Brackets enters Hanji and romanization together. Auto-Space adds a space after romanization.",
         "ja": "「括弧で併記」は漢字とローマ字を一緒に入力します。「自動スペース」はローマ字の後にスペースを入れます。"
       },
@@ -530,8 +530,8 @@
         {
           "text": {
             "hanji": "「選字窗顯示原本拍的字」拍開了後，候選詞頭一格就是你拍的羅馬字，揤一下就送出。",
-            "tailo": "“Suán-jī-thang hián-sī guân-pún phah ê jī” phah-khui liáu-āu, hāu-suán-sû thâu tsi̍t keh tō sī lí phah ê lô-má-jī, tshi̍h tsi̍t-ē tō sàng-tshut.",
-            "poj": "“Soán-jī-thang hián-sī goân-pún phah ê jī” phah-khui liáu-āu, hāu-soán-sû thâu chi̍t keh tō sī lí phah ê lô-má-jī, chhi̍h chi̍t-ē tō sàng-chhut.",
+            "tailo": "“Suán-jī-thang hián-sī guân-pún phah ê jī” phah-khui liáu-āu, hāu-suán-sû thâu tsi̍t keh tō sī lí phah ê Lô-má-jī, tshi̍h tsi̍t-ē tō sàng-tshut.",
+            "poj": "“Soán-jī-thang hián-sī goân-pún phah ê jī” phah-khui liáu-āu, hāu-soán-sû thâu chi̍t keh tō sī lí phah ê Lô-má-jī, chhi̍h chi̍t-ē tō sàng-chhut.",
             "en": "With Show Typed Text First on, the first candidate is exactly what you typed. Tap it to enter it.",
             "ja": "「入力中の文字を先頭に表示」をオンにすると、候補の先頭に入力したローマ字が表示され、タップで入力できます。"
           },
@@ -543,8 +543,8 @@
         {
           "text": {
             "hanji": "有的詞辭典無收，揣無候選詞，這格會當直接送出羅馬字。方音符號毋免送出羅馬字，所以這个設定干焦用佇白話字佮台羅。",
-            "tailo": "Ū ê sû sû-tián bô siu, tshuē bô hāu-suán-sû, tsit keh ē-tàng ti̍t-tsiap sàng-tshut lô-má-jī. Hong-im-hû-hō m̄-bián sàng-tshut lô-má-jī, sóo-í tsit ê siat-tīng kan-na iōng tī Pe̍h-uē-jī kah Tâi-lô.",
-            "poj": "Ū ê sû sû-tián bô siu, chhōe bô hāu-soán-sû, chit keh ē-tàng ti̍t-chiap sàng-chhut lô-má-jī. Hong-im-hû-hō m̄-bián sàng-chhut lô-má-jī, só͘-í chit ê siat-tēng kan-na iōng tī Pe̍h-ōe-jī kah Tâi-lô.",
+            "tailo": "Ū ê sû sû-tián bô siu, tshuē bô hāu-suán-sû, tsit keh ē-tàng ti̍t-tsiap sàng-tshut Lô-má-jī. Hong-im-hû-hō m̄-bián sàng-tshut Lô-má-jī, sóo-í tsit ê siat-tīng kan-na iōng tī Pe̍h-uē-jī kah Tâi-lô.",
+            "poj": "Ū ê sû sû-tián bô siu, chhōe bô hāu-soán-sû, chit keh ē-tàng ti̍t-chiap sàng-chhut Lô-má-jī. Hong-im-hû-hō m̄-bián sàng-chhut Lô-má-jī, só͘-í chit ê siat-tēng kan-na iōng tī Pe̍h-ōe-jī kah Tâi-lô.",
             "en": "Some words aren't in any dictionary and never show up as candidates. This slot lets you enter them in romanization. Phonetic Symbols doesn't output romanization, so this setting applies only to Pe̍h-ōe-jī and Tâi-lô.",
             "ja": "辞書にない語は候補に出てきません。このマスを使えば、そのままローマ字で入力できます。方音符号ではローマ字を出力しないため、この設定は白話字と台羅だけで使えます。"
           }
@@ -552,8 +552,8 @@
         {
           "text": {
             "hanji": "關起來的時，嘛會使揤 Enter 送出拍的羅馬字。",
-            "tailo": "Kuainn--khí-lâi ê sî, mā ē-sái tshi̍h Enter sàng-tshut phah ê lô-má-jī.",
-            "poj": "Koaiⁿ--khí-lâi ê sî, mā ē-sái chhi̍h Enter sàng-chhut phah ê lô-má-jī.",
+            "tailo": "Kuainn--khí-lâi ê sî, mā ē-sái tshi̍h Enter sàng-tshut phah ê Lô-má-jī.",
+            "poj": "Koaiⁿ--khí-lâi ê sî, mā ē-sái chhi̍h Enter sàng-chhut phah ê Lô-má-jī.",
             "en": "When it's off, you can still press Enter to enter what you typed.",
             "ja": "オフのときも、Enter で入力したローマ字を確定できます。"
           }
@@ -561,8 +561,8 @@
         {
           "text": {
             "hanji": "拍開「括號標註」，漢字佮羅馬字會做伙送出，像台語 (Tâi-gí)。",
-            "tailo": "Phah-khui “Kuat-hō phiau-tsù”, hàn-jī kah lô-má-jī ē tsò-hué sàng-tshut, tshiūnn 台語 (Tâi-gí).",
-            "poj": "Phah-khui “Koat-hō phiau-chù”, hàn-jī kah lô-má-jī ē chò-hóe sàng-chhut, chhiūⁿ 台語 (Tâi-gí).",
+            "tailo": "Phah-khui “Kuat-hō phiau-tsù”, Hàn-jī kah Lô-má-jī ē tsò-hué sàng-tshut, tshiūnn 台語 (Tâi-gí).",
+            "poj": "Phah-khui “Koat-hō phiau-chù”, Hàn-jī kah Lô-má-jī ē chò-hóe sàng-chhut, chhiūⁿ 台語 (Tâi-gí).",
             "en": "Turn on Annotate in Brackets to enter Hanji and romanization together, like 台語 (Tâi-gí).",
             "ja": "「括弧で併記」をオンにすると、漢字とローマ字を一緒に入力します。例：台語 (Tâi-gí)"
           },
@@ -587,8 +587,8 @@
         {
           "text": {
             "hanji": "拍開「自動插入空白」，送出羅馬字了後會自動加空格。",
-            "tailo": "Phah-khui “Tsū-tōng tshah-ji̍p khàng-pe̍h”, sàng-tshut lô-má-jī liáu-āu ē tsū-tōng ka khang-keh.",
-            "poj": "Phah-khui “Chū-tōng chhah-ji̍p khàng-pe̍h”, sàng-chhut lô-má-jī liáu-āu ē chū-tōng ka khang-keh.",
+            "tailo": "Phah-khui “Tsū-tōng tshah-ji̍p khàng-pe̍h”, sàng-tshut Lô-má-jī liáu-āu ē tsū-tōng ka khang-keh.",
+            "poj": "Phah-khui “Chū-tōng chhah-ji̍p khàng-pe̍h”, sàng-chhut Lô-má-jī liáu-āu ē chū-tōng ka khang-keh.",
             "en": "Turn on Auto-Space to add a space after romanization automatically.",
             "ja": "「自動スペース」をオンにすると、ローマ字の後に自動でスペースが入ります。"
           }
@@ -704,8 +704,8 @@
         {
           "text": {
             "hanji": "「辭典管理」頁的「揣字」，會使用漢字抑是羅馬字查辭典有收啥物詞。",
-            "tailo": "“Sû-tián kuán-lí” ia̍h ê “Tshuē jī”, ē-sái iōng hàn-jī ia̍h-sī lô-má-jī tshâ sû-tián ū siu siánn-mih sû.",
-            "poj": "“Sû-tián koán-lí” ia̍h ê “Chhōe jī”, ē-sái iōng hàn-jī ia̍h-sī lô-má-jī chhâ sû-tián ū siu siáⁿ-mih sû.",
+            "tailo": "“Sû-tián kuán-lí” ia̍h ê “Tshuē jī”, ē-sái iōng Hàn-jī ia̍h-sī Lô-má-jī tshâ sû-tián ū siu siánn-mih sû.",
+            "poj": "“Sû-tián koán-lí” ia̍h ê “Chhōe jī”, ē-sái iōng Hàn-jī ia̍h-sī Lô-má-jī chhâ sû-tián ū siu siáⁿ-mih sû.",
             "en": "Search in Manage Dictionaries to look up any word by Hanji or romanization.",
             "ja": "「辞書の管理」の検索で、漢字またはローマ字から収録語を調べられます。"
           },
@@ -742,8 +742,8 @@
         {
           "text": {
             "hanji": "辭典無的詞，會使家己加：「詞庫」>「自訂詞庫」揤 ＋，輸入羅馬字佮漢字。",
-            "tailo": "Sû-tián bô ê sû, ē-sái ka-kī ka: “Sû-khòo” > “Tsū-tīng-sû-khòo” tshi̍h ＋, su-ji̍p lô-má-jī kah hàn-jī.",
-            "poj": "Sû-tián bô ê sû, ē-sái ka-kī ka: “Sû-khò͘” > “Chū-tēng-sû-khò͘” chhi̍h ＋, su-ji̍p lô-má-jī kah hàn-jī.",
+            "tailo": "Sû-tián bô ê sû, ē-sái ka-kī ka: “Sû-khòo” > “Tsū-tīng-sû-khòo” tshi̍h ＋, su-ji̍p Lô-má-jī kah Hàn-jī.",
+            "poj": "Sû-tián bô ê sû, ē-sái ka-kī ka: “Sû-khò͘” > “Chū-tēng-sû-khò͘” chhi̍h ＋, su-ji̍p Lô-má-jī kah Hàn-jī.",
             "en": "Add words the dictionaries don't have: in Dictionary > Custom Dictionary, tap + and enter the romanization and the Hanji.",
             "ja": "辞書にない語は自分で追加できます。「辞書」>「カスタム辞書」で ＋ をタップし、ローマ字と漢字を入力します。"
           }
@@ -751,8 +751,8 @@
         {
           "text": {
             "hanji": "嘛會使匯入 CSV：第 1 欄羅馬字，第 2 欄漢字，免標題。",
-            "tailo": "Mā ē-sái huē-ji̍p CSV: tē 1 nuâ lô-má-jī, tē 2 nuâ hàn-jī, bián piau-tê.",
-            "poj": "Mā ē-sái hōe-ji̍p CSV: tē 1 nôa lô-má-jī, tē 2 nôa hàn-jī, bián piau-tê.",
+            "tailo": "Mā ē-sái huē-ji̍p CSV: tē 1 nuâ Lô-má-jī, tē 2 nuâ Hàn-jī, bián piau-tê.",
+            "poj": "Mā ē-sái hōe-ji̍p CSV: tē 1 nôa Lô-má-jī, tē 2 nôa Hàn-jī, bián piau-tê.",
             "en": "You can also import a CSV file: romanization in column 1, Hanji in column 2, no header.",
             "ja": "CSV の読み込みもできます。1列目にローマ字、2列目に漢字。見出し行は不要です。"
           }
@@ -803,8 +803,8 @@
         {
           "text": {
             "hanji": "欲共學過的詞加入自訂詞庫，iOS 共彼項紀錄向正爿滑，Android 揤彼項紀錄的 ＋。有漢字的紀錄才會當加。",
-            "tailo": "Beh kā ha̍k--kuè ê sû ka-ji̍p tsū-tīng-sû-khòo, iOS kā hit hāng kì-lio̍k ǹg tsiànn-pîng ku̍t, Android tshi̍h hit hāng kì-lio̍k ê ＋. Ū hàn-jī ê kì-lio̍k tsiah ē-tàng ka.",
-            "poj": "Beh kā ha̍k--kòe ê sû ka-ji̍p chū-tēng-sû-khò͘, iOS kā hit hāng kì-lio̍k ǹg chiàⁿ-pêng ku̍t, Android chhi̍h hit hāng kì-lio̍k ê ＋. Ū hàn-jī ê kì-lio̍k chiah ē-tàng ka.",
+            "tailo": "Beh kā ha̍k--kuè ê sû ka-ji̍p tsū-tīng-sû-khòo, iOS kā hit hāng kì-lio̍k ǹg tsiànn-pîng ku̍t, Android tshi̍h hit hāng kì-lio̍k ê ＋. Ū Hàn-jī ê kì-lio̍k tsiah ē-tàng ka.",
+            "poj": "Beh kā ha̍k--kòe ê sû ka-ji̍p chū-tēng-sû-khò͘, iOS kā hit hāng kì-lio̍k ǹg chiàⁿ-pêng ku̍t, Android chhi̍h hit hāng kì-lio̍k ê ＋. Ū Hàn-jī ê kì-lio̍k chiah ē-tàng ka.",
             "en": "To keep a learned word in your Custom Dictionary, swipe right on it on iOS, or tap + next to it on Android. Only records with Hanji can be added.",
             "ja": "学習した語をカスタム辞書に追加するには、iOS では右にスワイプ、Android では ＋ をタップします。漢字のある記録だけ追加できます。"
           }

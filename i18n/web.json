@@ -1855,8 +1855,8 @@
       "scope": { "platforms": ["web"], "surfaces": ["host"] },
       "values": {
         "hanji": "練習時固定用預設辭典（漢羅合用建議用字關掉），原底 ê 設定會保留。",
-        "tailo": "Liān-si̍p sî kòo-tīng iōng ī-siat sû-tián (Hàn-lô ha̍p-iōng kiàn-gī iōng-jī kuainn--tiāu), guân-té ê siat-tīng ē pó-liû.",
-        "poj": "Liān-si̍p sî kò͘-tēng iōng ī-siat sû-tián (Hàn-lô ha̍p-iōng kiàn-gī iōng-jī koaiⁿ--tiāu), goân-té ê siat-tēng ē pó-liû.",
+        "tailo": "Liān-si̍p sî kòo-tīng iōng ī-siat sû-tián (Hàn-Lô ha̍p-iōng kiàn-gī iōng-jī kuainn--tiāu), guân-té ê siat-tīng ē pó-liû.",
+        "poj": "Liān-si̍p sî kò͘-tēng iōng ī-siat sû-tián (Hàn-Lô ha̍p-iōng kiàn-gī iōng-jī koaiⁿ--tiāu), goân-té ê siat-tēng ē pó-liû.",
         "en": "Locked to defaults during practice (with Han-Lo Recommended Characters off); your saved settings are kept.",
         "ja": "練習中は既定の辞書に固定されます（漢羅併用 推奨用字はオフ、保存済みの設定は維持されます）。"
       }
