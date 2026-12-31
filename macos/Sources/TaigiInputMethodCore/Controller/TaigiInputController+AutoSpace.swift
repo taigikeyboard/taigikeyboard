@@ -50,7 +50,7 @@ struct AutoSpaceCaretAnchor: Sendable, Equatable {
     }
 
     var sentinelShiftedCaret: Int? {
-        guard sentinelIndex != nil, caret > 1 else { return nil }
+        guard sentinelIndex != nil, caret > 0 else { return nil }
         return caret - 1
     }
 
@@ -78,6 +78,19 @@ struct AutoSpaceCaretAnchor: Sendable, Equatable {
         }
         return shifted
     }
+}
+
+/// Result of resolving the active marked range. `bufferContainsMarkedText`
+/// is `false` when the candidate was probed (`!expectedMarkedText.isEmpty`
+/// and `candidate.length == expectedLength`) and did not match the
+/// composition text — either because `attributedSubstring` returned `nil`/empty
+/// or because an anchor confirmed a stale-`_availableText` mismatch — so
+/// callers avoid advancing past an absent marked span when reading `charAfter`.
+/// It is `true` when matching text was read (including recovered ranges) or
+/// when no text probe ran (`expectedMarkedText.isEmpty` or length mismatch).
+struct ResolvedMarkedRange: Sendable, Equatable {
+    let range: NSRange
+    let bufferContainsMarkedText: Bool
 }
 
 /// Result of probing the host cursor, carrying both the engine-facing snapshot
@@ -130,23 +143,35 @@ extension TaigiInputController {
         }
     }
 
-    /// Resolves the active marked range while guarding against Chromium's stale
-    /// `_markedRange.location` bug (`render_widget_host_view_cocoa.mm:3308-3316,
-    /// 3324-3328, 3534`): `insertText:replacementRange:` clears `_hasMarkedText`
-    /// without resetting `_markedRange.location`, so subsequent `setMarkedText:`
-    /// calls update only `_markedRange.length`, leave `markedRange().location`
-    /// pinned at the previous composition's start, and overwrite
-    /// `_textSelectionRange` from that stale location.
+    /// Resolves the active marked range while guarding against two Chromium
+    /// `RenderWidgetHostViewCocoa` quirks:
+    /// 1. Stale `_markedRange.location` (`render_widget_host_view_cocoa.mm:3308-3316,
+    ///    3324-3328, 3534`): `insertText:replacementRange:` clears `_hasMarkedText`
+    ///    without resetting `_markedRange.location`, so subsequent `setMarkedText:`
+    ///    calls update only `_markedRange.length`, leave `markedRange().location`
+    ///    pinned at the previous composition's start, and overwrite
+    ///    `_textSelectionRange` from that stale location.
+    /// 2. Lagging `_availableText` (`WidgetBase::ImeSetComposition` omitting
+    ///    `set_handling_input_event(true)`): `attributedSubstring(from:)` reads
+    ///    pre-composition text after the caret during composition.
+    ///
+    /// Live-text recovery (`recoverMarkedRange`) runs first across `armedAnchor`,
+    /// `compositionStartAnchor`, and older `fallbackAnchors`. When no hint
+    /// recovers live matching text and `candidate` reads a mismatch, `armedAnchor`
+    /// or `compositionStartAnchor` (never older `fallbackAnchors` alone) may
+    /// confirm `candidate.location`, returning `bufferContainsMarkedText: false`;
+    /// unconfirmed mismatches still return `nil`.
     @MainActor
-    static func resolveMarkedRange(
+    static func resolveMarkedRangeWithBufferState(
         in client: IMKTextInput,
         rawMarked: NSRange? = nil,
         armedAnchor: AutoSpaceCaretAnchor? = nil,
+        compositionStartAnchor: AutoSpaceCaretAnchor? = nil,
         fallbackAnchors: [AutoSpaceCaretAnchor] = [],
         expectedMarkedText: String = "",
         expectedCaretUTF16: Int = 0,
         recentMarkedTexts: [String] = [],
-    ) -> NSRange? {
+    ) -> ResolvedMarkedRange? {
         let marked = rawMarked ?? client.markedRange()
         guard marked.location != NSNotFound else { return nil }
         let selection = client.selectedRange()
@@ -163,59 +188,97 @@ extension TaigiInputController {
         } else {
             candidate = marked
         }
-        if expectedLength > 0 {
-            let rawActual = candidate.length == expectedLength
-                ? client.attributedSubstring(from: candidate)?.string
-                : nil
-            let hasReadableActual = !(rawActual?.isEmpty ?? true)
-            let candidateMatchesText = rawActual.map {
-                !$0.isEmpty && matchesCompositionText(
-                    $0,
-                    expectedMarkedText: expectedMarkedText,
-                    recentMarkedTexts: recentMarkedTexts,
-                )
-            } ?? false
-            if let armedAnchor {
-                if armedAnchor.matchedLocation(for: candidate.location, in: client) == nil {
-                    if let recovered = recoverMarkedRange(
-                        from: armedAnchor,
-                        skippingLocation: candidate.location,
-                        expectedLength: expectedLength,
-                        expectedMarkedText: expectedMarkedText,
-                        recentMarkedTexts: recentMarkedTexts,
-                        in: client,
-                    ) {
-                        return recovered
-                    }
-                } else if candidateMatchesText || !hasReadableActual {
-                    return candidate
-                }
-            }
-            for hint in fallbackAnchors where hint != armedAnchor {
-                if hint.matchedLocation(for: candidate.location, in: client) != nil {
-                    // The freshest hint confirms `candidate.location` is current;
-                    // stop so an older hint cannot jump to matching text elsewhere.
-                    if candidateMatchesText || !hasReadableActual {
-                        break
-                    }
-                    continue
-                }
+        guard expectedLength > 0 else {
+            return ResolvedMarkedRange(range: candidate, bufferContainsMarkedText: true)
+        }
+        let probedCandidate = candidate.length == expectedLength
+        let rawActual = probedCandidate
+            ? client.attributedSubstring(from: candidate)?.string
+            : nil
+        let hasReadableActual = !(rawActual?.isEmpty ?? true)
+        let candidateMatchesText = rawActual.map {
+            !$0.isEmpty && matchesCompositionText(
+                $0,
+                expectedMarkedText: expectedMarkedText,
+                recentMarkedTexts: recentMarkedTexts,
+            )
+        } ?? false
+        let bufferContainsMarkedText = !probedCandidate || candidateMatchesText
+        let armedMatchesCandidate = armedAnchor?.matchedLocation(for: candidate.location, in: client) != nil
+        if let armedAnchor {
+            if !armedMatchesCandidate {
                 if let recovered = recoverMarkedRange(
-                    from: hint,
+                    from: armedAnchor,
                     skippingLocation: candidate.location,
                     expectedLength: expectedLength,
                     expectedMarkedText: expectedMarkedText,
                     recentMarkedTexts: recentMarkedTexts,
                     in: client,
                 ) {
-                    return recovered
+                    return ResolvedMarkedRange(range: recovered, bufferContainsMarkedText: true)
                 }
-            }
-            if hasReadableActual, !candidateMatchesText {
-                return nil
+            } else if candidateMatchesText || !hasReadableActual {
+                return ResolvedMarkedRange(range: candidate, bufferContainsMarkedText: bufferContainsMarkedText)
             }
         }
-        return candidate
+        var hints: [AutoSpaceCaretAnchor] = []
+        if let compositionStartAnchor, compositionStartAnchor != armedAnchor {
+            hints.append(compositionStartAnchor)
+        }
+        for hint in fallbackAnchors where hint != armedAnchor && hint != compositionStartAnchor {
+            hints.append(hint)
+        }
+        let startMatchesCandidate = compositionStartAnchor?.matchedLocation(for: candidate.location, in: client) != nil
+        for hint in hints {
+            if hint.matchedLocation(for: candidate.location, in: client) != nil {
+                // The freshest hint confirms `candidate.location` is current;
+                // stop so an older hint cannot jump to matching text elsewhere.
+                if candidateMatchesText || !hasReadableActual {
+                    break
+                }
+                continue
+            }
+            if let recovered = recoverMarkedRange(
+                from: hint,
+                skippingLocation: candidate.location,
+                expectedLength: expectedLength,
+                expectedMarkedText: expectedMarkedText,
+                recentMarkedTexts: recentMarkedTexts,
+                in: client,
+            ) {
+                return ResolvedMarkedRange(range: recovered, bufferContainsMarkedText: true)
+            }
+        }
+        if hasReadableActual, !candidateMatchesText {
+            if armedMatchesCandidate || startMatchesCandidate {
+                return ResolvedMarkedRange(range: candidate, bufferContainsMarkedText: false)
+            }
+            return nil
+        }
+        return ResolvedMarkedRange(range: candidate, bufferContainsMarkedText: bufferContainsMarkedText)
+    }
+
+    @MainActor
+    static func resolveMarkedRange(
+        in client: IMKTextInput,
+        rawMarked: NSRange? = nil,
+        armedAnchor: AutoSpaceCaretAnchor? = nil,
+        compositionStartAnchor: AutoSpaceCaretAnchor? = nil,
+        fallbackAnchors: [AutoSpaceCaretAnchor] = [],
+        expectedMarkedText: String = "",
+        expectedCaretUTF16: Int = 0,
+        recentMarkedTexts: [String] = [],
+    ) -> NSRange? {
+        resolveMarkedRangeWithBufferState(
+            in: client,
+            rawMarked: rawMarked,
+            armedAnchor: armedAnchor,
+            compositionStartAnchor: compositionStartAnchor,
+            fallbackAnchors: fallbackAnchors,
+            expectedMarkedText: expectedMarkedText,
+            expectedCaretUTF16: expectedCaretUTF16,
+            recentMarkedTexts: recentMarkedTexts,
+        )?.range
     }
 
     @MainActor
@@ -255,6 +318,7 @@ extension TaigiInputController {
     static func probeHostCursorWithAnchor(
         in client: IMKTextInput,
         armedAnchor: AutoSpaceCaretAnchor?,
+        compositionStartAnchor: AutoSpaceCaretAnchor? = nil,
         fallbackAnchors: [AutoSpaceCaretAnchor] = [],
         isComposing: Bool,
         expectedMarkedText: String = "",
@@ -266,9 +330,10 @@ extension TaigiInputController {
         let resolvedArmCaret: Int?
         let caretMatchesArm: Bool
         if isComposing {
-            guard let marked = resolveMarkedRange(
+            guard let resolved = resolveMarkedRangeWithBufferState(
                 in: client,
                 armedAnchor: armedAnchor,
+                compositionStartAnchor: compositionStartAnchor,
                 fallbackAnchors: fallbackAnchors,
                 expectedMarkedText: expectedMarkedText,
                 expectedCaretUTF16: expectedCaretUTF16,
@@ -281,8 +346,15 @@ extension TaigiInputController {
                     precededByZeroWidthSentinel: false,
                 )
             }
+            let marked = resolved.range
             anchorLoc = marked.location
-            afterLoc = marked.location + marked.length
+            // When Blink's `_availableText` lags behind `setMarkedText:`
+            // (WidgetBase::ImeSetComposition skips SyncSelectionIfRequired),
+            // the buffer omits the marked text, so the character immediately
+            // after the caret sits at `marked.location`.
+            afterLoc = resolved.bufferContainsMarkedText
+                ? marked.location + marked.length
+                : marked.location
             resolvedArmCaret = marked.location > 0
                 ? armedAnchor?.matchedLocation(for: marked.location, in: client)
                 : nil
@@ -416,6 +488,7 @@ extension TaigiInputController {
     static func writeStart(
         in client: IMKTextInput,
         armedAnchor: AutoSpaceCaretAnchor? = nil,
+        compositionStartAnchor: AutoSpaceCaretAnchor? = nil,
         fallbackAnchors: [AutoSpaceCaretAnchor] = [],
         expectedMarkedText: String = "",
         expectedCaretUTF16: Int = 0,
@@ -427,6 +500,7 @@ extension TaigiInputController {
                 in: client,
                 rawMarked: marked,
                 armedAnchor: armedAnchor,
+                compositionStartAnchor: compositionStartAnchor,
                 fallbackAnchors: fallbackAnchors,
                 expectedMarkedText: expectedMarkedText,
                 expectedCaretUTF16: expectedCaretUTF16,

@@ -94,7 +94,7 @@ extension TaigiInputController {
         var markedTextLength = 0
         if selection.location == NSNotFound || selection.length == 0 {
             compositionStartAnchor = preferredStartAnchor
-                ?? (selection.location != NSNotFound ? AutoSpaceCaretAnchor(caret: selection.location) : nil)
+                ?? Self.startAnchor(at: selection, in: client)
             isSymbolPickerPlaceholderMarked = true
             markedTextLength = Self.symbolPickerPlaceholder.utf16.count
             ClientWriter(client: client)
@@ -174,7 +174,8 @@ extension TaigiInputController {
         return Self.probeHostCursorWithAnchor(
             in: client,
             armedAnchor: armedAnchor,
-            fallbackAnchors: markedRangeFallbackAnchors,
+            compositionStartAnchor: compositionStartAnchor,
+            fallbackAnchors: lastCommittedCaretAnchor.map { [$0] } ?? [],
             isComposing: true,
             expectedMarkedText: Self.symbolPickerPlaceholder,
             expectedCaretUTF16: Self.symbolPickerPlaceholder.utf16.count,
