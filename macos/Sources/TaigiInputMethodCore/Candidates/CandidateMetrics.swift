@@ -113,6 +113,11 @@ struct CandidateMetrics: Equatable, Sendable {
     /// the metrics are what a cell bakes into its constraints — the cell reads
     /// one value rather than two that could disagree.
     let cellArrangement: CandidateCellArrangement
+    /// Whether the key column holds the `⇧` labels of TPS direct candidate
+    /// window mode (`CandidateSlotKeySet.hasShiftedLabels`). Here because a
+    /// cell bakes the column's width into its constraints, so turning the mode
+    /// on or off has to rebuild the panels.
+    let drawsShiftedSlotKeys: Bool
 
     /// How tall one cell renders. An inline cell is one line of candidate; a
     /// stacked one is two line boxes plus the air between them — and keeps
@@ -321,6 +326,7 @@ struct CandidateMetrics: Equatable, Sendable {
         fontSelection: CandidateFontSelection = .default,
         romanFontSelection: CandidateFontSelection? = nil,
         cellArrangement: CandidateCellArrangement = .inline,
+        drawsShiftedSlotKeys: Bool = false,
     ) {
         let textScale = appearance.primaryFontSize / Self.baseCandidateFontSize
         let romanFontSelection = romanFontSelection ?? fontSelection
@@ -349,6 +355,7 @@ struct CandidateMetrics: Equatable, Sendable {
         verticalPadding = Self.verticalPadding(forSidePadding: Int(sidePadding))
         tahoeSeparatorInset = Self.tahoeSeparatorInset(forSidePadding: Int(sidePadding))
         self.cellArrangement = cellArrangement
+        self.drawsShiftedSlotKeys = drawsShiftedSlotKeys
         let faces = fontSelection == romanFontSelection ? [fontSelection] : [fontSelection, romanFontSelection]
         let primarySize = appearance.primaryFontSize
         let secondarySize = appearance.secondaryFontSize
@@ -394,6 +401,7 @@ struct CandidateMetrics: Equatable, Sendable {
             fontSelection: fontSelection,
             romanFontSelection: romanFontSelection,
             cellArrangement: cellArrangement,
+            drawsShiftedSlotKeys: drawsShiftedSlotKeys,
         )
     }
 
@@ -405,6 +413,7 @@ struct CandidateMetrics: Equatable, Sendable {
             fontSelection: fontSelection,
             romanFontSelection: romanFontSelection,
             cellArrangement: arrangement,
+            drawsShiftedSlotKeys: drawsShiftedSlotKeys,
         )
     }
 
@@ -451,27 +460,34 @@ extension CandidateMetrics {
         2 * horizontalPadding + indexColumnWidth + primaryColumnFloor
     }
 
-    /// The slot the key is centred in: wide enough for every form it can take,
-    /// so the column keeps one width as the live key changes under the user
-    /// (`CandidateIndexLabel.widestLabelForms`). Measured at the index font,
+    /// The slot the key is centred in: wide enough for every form of its kind,
+    /// bare or `⇧`, so the column keeps one width across tone schemes and
+    /// widens only in TPS direct candidate window mode
+    /// (`CandidateIndexLabel.widestLabelForms(shifted:)`). Measured at the index font,
     /// which is the system's — the slot has to hold `⌥9`, not just `9`.
     ///
-    /// Cached per size for the reason `primaryColumnFloor` is: every cell of
+    /// Cached per size and label kind for the reason `primaryColumnFloor` is: every cell of
     /// every keystroke's list reads it, and the answer cannot change.
     var indexWidth: CGFloat {
-        if let cached = Self.indexWidths[indexFontSize] {
+        let key = IndexWidthKey(fontSize: indexFontSize, shifted: drawsShiftedSlotKeys)
+        if let cached = Self.indexWidths[key] {
             return cached
         }
         let font = indexFont
-        let widest = CandidateIndexLabel.widestLabelForms
+        let widest = CandidateIndexLabel.widestLabelForms(shifted: drawsShiftedSlotKeys)
             .map { ceil(($0 as NSString).size(withAttributes: [.font: font]).width) }
             .max() ?? indexFontSize
         let width = widest + Self.indexSlotPadding
-        Self.indexWidths[indexFontSize] = width
+        Self.indexWidths[key] = width
         return width
     }
 
-    private static var indexWidths: [CGFloat: CGFloat] = [:]
+    private struct IndexWidthKey: Hashable {
+        let fontSize: CGFloat
+        let shifted: Bool
+    }
+
+    private static var indexWidths: [IndexWidthKey: CGFloat] = [:]
 
     /// What the key column costs a cell: its slot plus the gap after it.
     /// Charged to every cell, including the ones whose position carries no

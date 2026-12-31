@@ -214,6 +214,13 @@ final class SettingsStore: @unchecked Sendable {
             name: "tpsManualConversionInnVariantEnabled",
             defaultValue: false,
         )
+        /// Show the candidate window immediately while typing TPS glyphs —
+        /// desktop-core `keys::IS_TPS_DIRECT_CANDIDATE_WINDOW_ENABLED`,
+        /// default OFF.
+        static let isTpsDirectCandidateWindowEnabled = SettingsKey(
+            name: "tpsDirectCandidateWindowEnabled",
+            defaultValue: false,
+        )
         static let isCustomDictEnabled = SettingsKey(
             name: "customDictEnabled",
             defaultValue: EngineSettings.defaults.isCustomDictEnabled,
@@ -788,6 +795,7 @@ final class SettingsStore: @unchecked Sendable {
             appearance: candidateAppearance,
             fontSelection: candidateFontSelection,
             romanFontSelection: romanFontSelection,
+            drawsShiftedSlotKeys: candidateSlotKeySet.hasShiftedLabels,
         )
     }
 
@@ -801,15 +809,18 @@ final class SettingsStore: @unchecked Sendable {
         choice(Keys.keyboardLayout)
     }
 
-    /// The keys that pick a candidate, as the window labels them: the digits
-    /// under TPS, whose window opens on demand; otherwise the tone scheme's,
-    /// less `f` while Type - with f gives it the hyphen.
+    /// The keys that pick a candidate, as the window labels them: shifted
+    /// letters under TPS direct candidate window mode, digits under on-demand
+    /// TPS, and otherwise the tone scheme's keys, less `f` while Type - with f
+    /// gives it the hyphen.
     /// CROSS-PLATFORM INVARIANT — mirrors desktop-core
     /// `ComposingKeyBindings::slot_key_set`, which decides which key picks;
     /// drift draws a key beside a candidate that does not pick it.
     var candidateSlotKeySet: CandidateSlotKeySet {
         if inputMode == .tps {
-            return .tpsDigits
+            return isTpsDirectCandidateWindowEnabled && isCandidateWindowEnabled
+                ? .tpsShiftedLetters
+                : .tpsDigits
         }
         let set = toneInputScheme.slotKeySet
         return set == .bareKeys && bool(Keys.isFHyphenEnabled) ? .bareKeysWithoutF : set
@@ -995,6 +1006,7 @@ final class SettingsStore: @unchecked Sendable {
             Keys.isTpsAcToneEightDotEnabled.name,
             Keys.isTpsManualConversionEnabled.name,
             Keys.isTpsManualConversionInnVariantEnabled.name,
+            Keys.isTpsDirectCandidateWindowEnabled.name,
             Keys.isHanjiFirst.name,
             Keys.isOutputBothScripts.name,
             Keys.isAutoSpaceEnabled.name,
@@ -1214,6 +1226,11 @@ final class SettingsStore: @unchecked Sendable {
     var isTpsManualConversionInnVariantEnabled: Bool {
         get { bool(Keys.isTpsManualConversionInnVariantEnabled) }
         set { userDefaults.set(newValue, forKey: Keys.isTpsManualConversionInnVariantEnabled.name) }
+    }
+
+    var isTpsDirectCandidateWindowEnabled: Bool {
+        get { bool(Keys.isTpsDirectCandidateWindowEnabled) }
+        set { userDefaults.set(newValue, forKey: Keys.isTpsDirectCandidateWindowEnabled.name) }
     }
 
     /// The app UI display language tag. Read as a raw tag rather than a `DisplayLanguage` so a value

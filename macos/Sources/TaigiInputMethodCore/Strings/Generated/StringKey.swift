@@ -228,6 +228,8 @@ enum StringKey: String {
     case settingsTpsManualConversion = "i18n_settings_tpsManualConversion"
     case settingsTpsManualConversionInfo = "i18n_settings_tpsManualConversionInfo"
     case settingsTpsManualConversionInnVariant = "i18n_settings_tpsManualConversionInnVariant"
+    case settingsTpsDirectCandidateWindow = "i18n_settings_tpsDirectCandidateWindow"
+    case settingsTpsDirectCandidateWindowInfo = "i18n_settings_tpsDirectCandidateWindowInfo"
     case settingsAutoSpace = "i18n_settings_autoSpace"
     case settingsAutoSpaceInfo = "i18n_settings_autoSpaceInfo"
     case settingsHanLoAutoSpace = "i18n_settings_hanLoAutoSpace"
@@ -256,6 +258,7 @@ enum StringKey: String {
         case .settingsToneSchemeStandard: .settingsToneSchemeStandardInfo
         case .settingsToneSchemeTelex: .settingsToneSchemeTelexInfo
         case .settingsTpsManualConversion: .settingsTpsManualConversionInfo
+        case .settingsTpsDirectCandidateWindow: .settingsTpsDirectCandidateWindowInfo
         case .settingsAutoSpace: .settingsAutoSpaceInfo
         case .settingsHanLoAutoSpace: .settingsHanLoAutoSpaceInfo
         case .settingsHanLoInWordHyphen: .settingsHanLoInWordHyphenInfo

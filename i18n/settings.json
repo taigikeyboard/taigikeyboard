@@ -317,13 +317,13 @@
       "values": { "hanji": "ㄧ循環", "tailo": "ㄧ sûn-khuân", "poj": "ㄧ sûn-khoân", "en": "ㄧ Cycle", "ja": "ㄧの循環" }
     },
     "tpsDirectCandidateWindow": {
-      "comment": "Toggle label on the web sidebar: show the candidate window immediately while typing TPS glyphs, selecting with Shift + ASZXCQWFV (or Numpad 1–9). Off by default.",
-      "scope": { "platforms": ["web"], "surfaces": ["host"] },
+      "comment": "Toggle label on the web sidebar and macOS General pane: show the candidate window immediately while typing TPS glyphs, selecting with Shift + ASZXCQWFV (or Numpad 1–9). Off by default.",
+      "scope": { "platforms": ["web", "macos"], "surfaces": ["host"] },
       "values": { "hanji": "方音符號直接顯示選字窗", "tailo": "Hong-im-hû-hō ti̍t-tsiap hián-sī suán-jī-thang", "poj": "Hong-im-hû-hō ti̍t-chiap hián-sī soán-jī-thang", "en": "Show Candidates While Typing (TPS)", "ja": "方音符号の入力中に候補を直接表示" }
     },
     "tpsDirectCandidateWindowInfo": {
-      "comment": "Secondary caption for the TPS direct candidate window toggle on the web sidebar.",
-      "scope": { "platforms": ["web"], "surfaces": ["host"] },
+      "comment": "Secondary caption for the TPS direct candidate window toggle on the web sidebar and macOS General pane.",
+      "scope": { "platforms": ["web", "macos"], "surfaces": ["host"] },
       "values": { "hanji": "拍方音符號的時直接開選字窗，用 Shift + ASZXCQWFV（抑是數字鍵盤 1–9）揀字。", "tailo": "Phah hong-im-hû-hō ê sî ti̍t-tsiap khui suán-jī-thang, iōng Shift + ASZXCQWFV (iah-sī sòo-jī kiān-puânn 1–9) kíng-jī.", "poj": "Phah hong-im-hû-hō ê sî ti̍t-chiap khui soán-jī-thang, iōng Shift + ASZXCQWFV (iah-sī sò͘-jī kiān-pôaⁿ 1–9) kéng-jī.", "en": "Shows the candidate window immediately while typing TPS; select with Shift + ASZXCQWFV (or Numpad 1–9).", "ja": "方音符号の入力中に候補ウィンドウを直接表示し、Shift + ASZXCQWFV（またはテンキー 1–9）で選択します。" }
     },
     "autoSpace": {
