@@ -1,6 +1,5 @@
 import AppKit
 import KeyboardShortcuts
-import os
 @testable import TaigiInputMethodCore
 import XCTest
 
@@ -88,19 +87,16 @@ final class TaigiInputControllerMenuTests: XCTestCase {
         // The literal oracle for this surface: the copy is the authored Hanji.
         XCTAssertEqual(
             items.map(\.title),
-            [
-                "切換台羅/白話字", "切換方音符號", "切換羅馬字顯示", "顯示小齒盤",
-                "", "暫停學習（30 分鐘）", "", "台語齒盤設定", "", "檢查更新", "關於齒盤",
-            ],
+            ["切換台羅/白話字", "切換方音符號", "切換羅馬字顯示", "顯示小齒盤", "", "台語齒盤設定", "", "檢查更新", "關於齒盤"],
         )
-        XCTAssertEqual(items.filter(\.isSeparatorItem).count, 3)
+        XCTAssertEqual(items.filter(\.isSeparatorItem).count, 2)
         XCTAssertFalse(try XCTUnwrap(items.first).isSeparatorItem)
         XCTAssertFalse(try XCTUnwrap(items.last).isSeparatorItem)
         XCTAssertEqual(
             items.filter { !$0.isSeparatorItem }.map(\.action),
             [
                 Self.toggleRomanization, Self.toggleTps, Self.cycleCandidateDisplayMode, Self.showTpsKeyboard,
-                Self.toggleLearningPause, Self.openSettings, Self.checkForUpdates, Self.showAbout,
+                Self.openSettings, Self.checkForUpdates, Self.showAbout,
             ],
         )
     }
@@ -389,52 +385,6 @@ final class TaigiInputControllerMenuTests: XCTestCase {
         XCTAssertFalse(try menu().autoenablesItems)
     }
 
-    func testLearningPauseRow_togglesCountsDownExpiresAndLocalizesWithoutKeyEquivalent() throws {
-        let startMs: Int64 = 1_700_000_000_000
-        let nowMs = OSAllocatedUnfairLock(initialState: startMs)
-        controller.nowMsProvider = { nowMs.withLock { $0 } }
-
-        let active = try item(action: Self.toggleLearningPause, in: menu())
-        XCTAssertEqual(active.title, "暫停學習（30 分鐘）")
-        XCTAssertEqual(active.keyEquivalent, "")
-        XCTAssertEqual(active.keyEquivalentModifierMask, [])
-
-        try select(Self.toggleLearningPause)
-        XCTAssertEqual(controller.settings.learningPausedUntilMs, startMs + SettingsStore.learningPauseDurationMs)
-        XCTAssertEqual(flashes, ["暫停學習 30 分鐘"])
-
-        let paused = try item(action: Self.toggleLearningPause, in: menu())
-        XCTAssertEqual(paused.title, "恢復學習（賰 30 分鐘）")
-        XCTAssertEqual(paused.keyEquivalent, "")
-        XCTAssertEqual(paused.keyEquivalentModifierMask, [])
-
-        nowMs.withLock { $0 = startMs + 6 * 60000 + 1 }
-        XCTAssertEqual(try item(action: Self.toggleLearningPause, in: menu()).title, "恢復學習（賰 24 分鐘）")
-
-        try XCTUnwrap(controller.displayLanguageOverride).setLanguage(.english)
-        XCTAssertEqual(try item(action: Self.toggleLearningPause, in: menu()).title, "Resume Learning (24 min left)")
-
-        try XCTUnwrap(controller.displayLanguageOverride).setLanguage(.hanji)
-        nowMs.withLock { $0 = startMs + 29 * 60000 + 59000 }
-        XCTAssertEqual(try item(action: Self.toggleLearningPause, in: menu()).title, "恢復學習（賰 1 分鐘）")
-
-        // Reaching the exact deadline reverts the menu label automatically.
-        let expiredMs = startMs + SettingsStore.learningPauseDurationMs
-        nowMs.withLock { $0 = expiredMs }
-        XCTAssertEqual(try item(action: Self.toggleLearningPause, in: menu()).title, "暫停學習（30 分鐘）")
-
-        // Pause again, then click while paused to resume immediately.
-        try select(Self.toggleLearningPause)
-        XCTAssertEqual(controller.settings.learningPausedUntilMs, expiredMs + SettingsStore.learningPauseDurationMs)
-        try select(Self.toggleLearningPause)
-        XCTAssertEqual(controller.settings.learningPausedUntilMs, 0)
-        XCTAssertEqual(try item(action: Self.toggleLearningPause, in: menu()).title, "暫停學習（30 分鐘）")
-        XCTAssertEqual(flashes, ["暫停學習 30 分鐘", "暫停學習 30 分鐘", "恢復學習"])
-
-        try XCTUnwrap(controller.displayLanguageOverride).setLanguage(.english)
-        XCTAssertEqual(try item(action: Self.toggleLearningPause, in: menu()).title, "Pause Learning (30 min)")
-    }
-
     // The controller's own menu actions are private, so `#selector` cannot name
     // them from here; the selector string is what IMK routes on anyway.
     private static let checkForUpdates = NSSelectorFromString("checkForUpdates:")
@@ -443,7 +393,6 @@ final class TaigiInputControllerMenuTests: XCTestCase {
     private static let toggleTps = NSSelectorFromString("toggleTps:")
     private static let cycleCandidateDisplayMode = NSSelectorFromString("cycleCandidateDisplayMode:")
     private static let showTpsKeyboard = NSSelectorFromString("showTpsKeyboard:")
-    private static let toggleLearningPause = NSSelectorFromString("toggleLearningPause:")
     /// The doorway's command: `showPreferences:` is the selector the system
     /// reserves for it (`IMKInputController.h:165-170`), so the row sends that
     /// rather than a second one of the controller's own.

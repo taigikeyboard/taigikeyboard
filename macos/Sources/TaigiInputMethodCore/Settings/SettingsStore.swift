@@ -16,6 +16,17 @@ struct SettingsKey<Value: Sendable>: Sendable {
     let defaultValue: Value
 }
 
+/// The 3-state adaptive-learning pause picker in Developer Options (#1357).
+enum LearningPauseMode: String, CaseIterable, Identifiable, Sendable {
+    case off
+    case thirtyMinutes
+    case untilTurnedOff
+
+    var id: String {
+        rawValue
+    }
+}
+
 /// Reads and writes the settings the composing engine is driven by.
 ///
 /// Live-read by construction: every getter goes to `UserDefaults` on every access
@@ -431,6 +442,15 @@ final class SettingsStore: @unchecked Sendable {
         static let learningPausedUntilMs = SettingsKey<Int64>(
             name: "learningPausedUntilMs",
             defaultValue: 0,
+        )
+
+        /// Manual indefinite adaptive-learning pause (#1357). When `true`,
+        /// learning writes stay paused until switched back to Off. Not
+        /// included in `resetGeneralSettings()`.
+        /// Mirrors desktop-core `keys::LEARNING_PAUSED`.
+        static let isLearningPaused = SettingsKey<Bool>(
+            name: "learningPaused",
+            defaultValue: false,
         )
 
         /// The candidate window's layout. Presentation-only — the engine never
@@ -1154,29 +1174,68 @@ final class SettingsStore: @unchecked Sendable {
         set { userDefaults.set(newValue, forKey: Keys.learningPausedUntilMs.name) }
     }
 
-    /// Milliseconds left in the current pause at `nowMs`, or `0` when active,
-    /// expired, or farther ahead than `learningPauseDurationMs` (e.g. clock
-    /// stepped backward).
-    func learningPauseRemainingMs(at nowMs: Int64) -> Int64 {
-        let until = learningPausedUntilMs
-        let (diff, overflow) = until.subtractingReportingOverflow(nowMs)
-        guard !overflow, diff > 0, diff <= Self.learningPauseDurationMs else {
+    /// Whether adaptive learning writes are manually paused indefinitely.
+    var isLearningManuallyPaused: Bool {
+        get { bool(Keys.isLearningPaused) }
+        set { userDefaults.set(newValue, forKey: Keys.isLearningPaused.name) }
+    }
+
+    /// Milliseconds left in a timed pause with deadline `pausedUntilMs` at
+    /// `nowMs`, or `0` when inactive, expired, or farther ahead than
+    /// `learningPauseDurationMs` (e.g. clock stepped backward).
+    static func learningPauseRemainingMs(pausedUntilMs: Int64, at nowMs: Int64) -> Int64 {
+        let (diff, overflow) = pausedUntilMs.subtractingReportingOverflow(nowMs)
+        guard !overflow, diff > 0, diff <= learningPauseDurationMs else {
             return 0
         }
         return diff
     }
 
-    /// Whether adaptive learning writes are paused at `nowMs`.
-    func isLearningPaused(at nowMs: Int64) -> Bool {
-        learningPauseRemainingMs(at: nowMs) > 0
-    }
-
-    /// Whole minutes left in the current pause, rounded up (`1...30`, never
-    /// `0`), or `nil` when active or expired.
-    func learningPauseRemainingMinutes(at nowMs: Int64) -> Int? {
-        let remainingMs = learningPauseRemainingMs(at: nowMs)
+    /// Whole minutes left in a timed pause with deadline `pausedUntilMs` at
+    /// `nowMs`, rounded up (`1...30`, never `0`), or `nil` when inactive or expired.
+    static func learningPauseRemainingMinutes(pausedUntilMs: Int64, at nowMs: Int64) -> Int? {
+        let remainingMs = learningPauseRemainingMs(pausedUntilMs: pausedUntilMs, at: nowMs)
         guard remainingMs > 0 else { return nil }
         return Int((remainingMs + 59999) / 60000)
+    }
+
+    /// Effective 3-state pause mode derived from the two stored keys at `nowMs`.
+    static func learningPauseMode(
+        manuallyPaused: Bool,
+        pausedUntilMs: Int64,
+        at nowMs: Int64,
+    ) -> LearningPauseMode {
+        if manuallyPaused {
+            return .untilTurnedOff
+        }
+        return learningPauseRemainingMs(pausedUntilMs: pausedUntilMs, at: nowMs) > 0 ? .thirtyMinutes : .off
+    }
+
+    /// Milliseconds left in the current timed pause at `nowMs`, or `0` when
+    /// inactive, expired, or farther ahead than `learningPauseDurationMs`.
+    func learningPauseRemainingMs(at nowMs: Int64) -> Int64 {
+        Self.learningPauseRemainingMs(pausedUntilMs: learningPausedUntilMs, at: nowMs)
+    }
+
+    /// Whether adaptive learning writes are paused at `nowMs` (manually or via
+    /// an active timed pause).
+    func isLearningPaused(at nowMs: Int64) -> Bool {
+        isLearningManuallyPaused || learningPauseRemainingMs(at: nowMs) > 0
+    }
+
+    /// Whole minutes left in the current timed pause, rounded up (`1...30`,
+    /// never `0`), or `nil` when inactive or expired.
+    func learningPauseRemainingMinutes(at nowMs: Int64) -> Int? {
+        Self.learningPauseRemainingMinutes(pausedUntilMs: learningPausedUntilMs, at: nowMs)
+    }
+
+    /// Current 3-state pause mode at `nowMs`.
+    func learningPauseMode(at nowMs: Int64) -> LearningPauseMode {
+        Self.learningPauseMode(
+            manuallyPaused: isLearningManuallyPaused,
+            pausedUntilMs: learningPausedUntilMs,
+            at: nowMs,
+        )
     }
 
     /// Starts (or restarts) a 30-minute learning pause beginning at `nowMs`.
@@ -1185,20 +1244,25 @@ final class SettingsStore: @unchecked Sendable {
         learningPausedUntilMs = overflow ? Int64.max : until
     }
 
-    /// Resumes adaptive learning immediately by clearing the stored deadline.
+    /// Resumes adaptive learning immediately by clearing both stored pause keys.
     func resumeLearning() {
+        userDefaults.removeObject(forKey: Keys.isLearningPaused.name)
         userDefaults.removeObject(forKey: Keys.learningPausedUntilMs.name)
     }
 
-    /// Toggles learning pause state at `nowMs`; returns whether learning is now paused.
-    @discardableResult
-    func toggleLearningPause(at nowMs: Int64) -> Bool {
-        if isLearningPaused(at: nowMs) {
+    /// Applies the selected 3-state pause mode at `nowMs`, clearing the
+    /// opposing key so manual and timed states never conflict.
+    func setLearningPauseMode(_ mode: LearningPauseMode, at nowMs: Int64) {
+        switch mode {
+        case .off:
             resumeLearning()
-            return false
+        case .thirtyMinutes:
+            userDefaults.removeObject(forKey: Keys.isLearningPaused.name)
+            pauseLearning(at: nowMs)
+        case .untilTurnedOff:
+            userDefaults.removeObject(forKey: Keys.learningPausedUntilMs.name)
+            isLearningManuallyPaused = true
         }
-        pauseLearning(at: nowMs)
-        return true
     }
 
     /// `choice(_:)` for a value whose own raw value is not its stored

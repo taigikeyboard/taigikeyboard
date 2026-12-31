@@ -5,8 +5,7 @@
 //! words are decided here. The Mac builds the same list in Swift
 //! (`TaigiInputController.menu()`), held to it by
 //! `TaigiInputControllerMenuTests`, which asserts the same authored Hanji as
-//! the test below (macOS also exposes a temporary Pause Learning row, #1357,
-//! ahead of Windows/Linux follow-up parity).
+//! the test below.
 
 use super::ShortcutAction;
 use crate::platform::DesktopPlatform;

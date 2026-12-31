@@ -175,7 +175,7 @@ public final class TaigiInputController: IMKInputController {
     /// The display language the chrome renders in — the process-wide store,
     /// or the one a test injected.
     @MainActor
-    var displayLanguage: DisplayLanguageStore {
+    private var displayLanguage: DisplayLanguageStore {
         displayLanguageOverride ?? DisplayLanguageStore.shared
     }
 
@@ -188,12 +188,6 @@ public final class TaigiInputController: IMKInputController {
     /// Settable so a test can point it at its own suite; the shipped one writes
     /// the settings of whoever is running the tests.
     var settings = SettingsStore()
-
-    /// Wall-clock source in Unix milliseconds for learning-pause expiry and menu
-    /// countdown display. Injectable so tests advance time deterministically.
-    var nowMsProvider: @Sendable () -> Int64 = {
-        Int64((Date().timeIntervalSince1970 * 1000).rounded(.towardZero))
-    }
 
     /// The display language the input-source menu renders in. Injectable for the same reason
     /// `settings` is: a test drives it from its own defaults suite rather than the machine's.

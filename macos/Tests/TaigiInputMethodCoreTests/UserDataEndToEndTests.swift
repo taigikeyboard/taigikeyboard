@@ -276,7 +276,7 @@ final class UserDataEndToEndTests: XCTestCase {
         let countBeforePause = try XCTUnwrap(learningModel.list.rows.first { $0.text == "台語" }?.count)
 
         let wallNowMs = Int64((Date().timeIntervalSince1970 * 1000).rounded(.towardZero))
-        settings.pauseLearning(at: wallNowMs)
+        settings.setLearningPauseMode(.thirtyMinutes, at: wallNowMs)
         let beforePausedDoc = try XCTUnwrap(textClient.documentTextForReads)
         for scalar in "taigi" {
             XCTAssertTrue(
@@ -290,7 +290,7 @@ final class UserDataEndToEndTests: XCTestCase {
         await learningModel.load()
         XCTAssertEqual(learningModel.list.rows.first { $0.text == "台語" }?.count, countBeforePause)
 
-        settings.resumeLearning()
+        settings.setLearningPauseMode(.off, at: wallNowMs)
         for scalar in "taigi" {
             XCTAssertTrue(
                 try controller.handle(TestFixtures.keyDownEvent(characters: String(scalar)), client: textClient),
@@ -316,5 +316,32 @@ final class UserDataEndToEndTests: XCTestCase {
         XCTAssertEqual(textClient.documentTextForReads, beforePausedDoc + "台語台語台語")
         await learningModel.load()
         XCTAssertEqual(learningModel.list.rows.first { $0.text == "台語" }?.count, countBeforePause + 2)
+
+        // Manual indefinite pause suppresses SQLite writes until switched back to Off.
+        settings.setLearningPauseMode(.untilTurnedOff, at: wallNowMs)
+        for scalar in "taigi" {
+            XCTAssertTrue(
+                try controller.handle(TestFixtures.keyDownEvent(characters: String(scalar)), client: textClient),
+            )
+        }
+        XCTAssertTrue(
+            try controller.handle(TestFixtures.keyDownEvent(characters: "\r"), client: textClient),
+        )
+        XCTAssertEqual(textClient.documentTextForReads, beforePausedDoc + "台語台語台語台語")
+        await learningModel.load()
+        XCTAssertEqual(learningModel.list.rows.first { $0.text == "台語" }?.count, countBeforePause + 2)
+
+        settings.setLearningPauseMode(.off, at: wallNowMs)
+        for scalar in "taigi" {
+            XCTAssertTrue(
+                try controller.handle(TestFixtures.keyDownEvent(characters: String(scalar)), client: textClient),
+            )
+        }
+        XCTAssertTrue(
+            try controller.handle(TestFixtures.keyDownEvent(characters: "\r"), client: textClient),
+        )
+        XCTAssertEqual(textClient.documentTextForReads, beforePausedDoc + "台語台語台語台語台語")
+        await learningModel.load()
+        XCTAssertEqual(learningModel.list.rows.first { $0.text == "台語" }?.count, countBeforePause + 3)
     }
 }
