@@ -22,8 +22,7 @@ enum SettingsPane: String, CaseIterable, Identifiable {
     /// words they added themselves. `learningRecords` is desktop-core's
     /// `SettingsPane::raw` for the same pane.
     case learningRecords
-    /// Last (USER 2026-09-08): what the input method draws IN, after what
-    /// it draws FROM.
+    /// After what it draws FROM (USER 2026-09-08); followed by Developer Options.
     case fontManagement
     /// Always visible at the bottom of the sidebar (#1357).
     case developerOptions

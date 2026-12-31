@@ -6,26 +6,44 @@ import SwiftUI
 ///
 /// Bound with `@AppStorage` so the form updates live if the defaults domain is
 /// edited externally; while a timed pause is active, `TimelineView` refreshes
-/// the remaining-minute caption and flips the picker back to Off on expiry.
+/// at each minute boundary and stops at exact expiry.
 struct DeveloperOptionsView: View {
     @Environment(DisplayLanguageStore.self) private var language
 
-    @AppStorage(SettingsStore.Keys.isLearningPaused.name)
-    private var isLearningManuallyPaused = SettingsStore.Keys.isLearningPaused.defaultValue
+    private let userDefaults: UserDefaults
+
+    @AppStorage private var isLearningManuallyPaused: Bool
 
     // SwiftUI `@AppStorage` has no `Int64` overload, so keep an `Int` observer
     // to redraw on external `UserDefaults` changes while reading the validated
     // `Int64` value through `SettingsStore.learningPausedUntilMs`.
-    @AppStorage(SettingsStore.Keys.learningPausedUntilMs.name)
-    private var learningPausedUntilObserver = 0
+    @AppStorage private var learningPausedUntilObserver: Int
+
+    init(userDefaults: UserDefaults = .standard) {
+        self.userDefaults = userDefaults
+        _isLearningManuallyPaused = AppStorage(
+            wrappedValue: SettingsStore.Keys.isLearningPaused.defaultValue,
+            SettingsStore.Keys.isLearningPaused.name,
+            store: userDefaults,
+        )
+        _learningPausedUntilObserver = AppStorage(
+            wrappedValue: 0,
+            SettingsStore.Keys.learningPausedUntilMs.name,
+            store: userDefaults,
+        )
+    }
 
     var body: some View {
         let _ = learningPausedUntilObserver
-        let learningPausedUntilMs = SettingsStore().learningPausedUntilMs
+        let learningPausedUntilMs = SettingsStore(userDefaults: userDefaults).learningPausedUntilMs
+        let nowMs = Self.unixMillis(Date())
+        let scheduleDates = isLearningManuallyPaused
+            ? []
+            : Self.timelineDates(pausedUntilMs: learningPausedUntilMs, nowMs: nowMs)
         Form {
             Section {
-                if learningPausedUntilMs > 0, !isLearningManuallyPaused {
-                    TimelineView(.periodic(from: .now, by: 30)) { context in
+                if !scheduleDates.isEmpty {
+                    TimelineView(.explicit(scheduleDates)) { context in
                         pauseLearningRow(
                             pausedUntilMs: learningPausedUntilMs,
                             at: Self.unixMillis(context.date),
@@ -34,7 +52,7 @@ struct DeveloperOptionsView: View {
                 } else {
                     pauseLearningRow(
                         pausedUntilMs: learningPausedUntilMs,
-                        at: Self.unixMillis(Date()),
+                        at: nowMs,
                     )
                 }
             }
@@ -55,7 +73,7 @@ struct DeveloperOptionsView: View {
         let selection = Binding<LearningPauseMode>(
             get: { mode },
             set: { newMode in
-                SettingsStore().setLearningPauseMode(newMode, at: Self.unixMillis(Date()))
+                SettingsStore(userDefaults: userDefaults).setLearningPauseMode(newMode, at: Self.unixMillis(Date()))
             },
         )
         // Apple HIG, Pop-up buttons
@@ -74,6 +92,36 @@ struct DeveloperOptionsView: View {
             Text(language.string(.desktopLearningPauseTitle))
             Text(Self.pauseCaption(mode: mode, remainingMinutes: remainingMinutes, in: language))
         }
+    }
+
+    /// Dates for an active timed pause: `[now, minute decrements..., expiry, .distantFuture]`.
+    ///
+    /// `TimelineView(.explicit(_:))` requires both bookends:
+    /// - Including `nowMs` first prevents SwiftUI from rendering `dates.first`
+    ///   (one minute early, or `Off` when `< 1 min` remains) on initial draw.
+    /// - Appending `.distantFuture` ensures the final expiry entry fires before
+    ///   updates stop, because SwiftUI treats the sequence as interval boundaries
+    ///   and drops the last element.
+    ///
+    /// Each millisecond uses the `+0.5 ms` midpoint so IEEE-754 `Date`
+    /// round-tripping through `unixMillis` returns the exact integer millisecond.
+    /// Empty when inactive, expired, or past the 30-minute bound.
+    static func timelineDates(pausedUntilMs: Int64, nowMs: Int64) -> [Date] {
+        guard let currentMinutes = SettingsStore.learningPauseRemainingMinutes(
+            pausedUntilMs: pausedUntilMs,
+            at: nowMs,
+        ) else {
+            return []
+        }
+        let initial = date(forUnixMillis: nowMs)
+        let transitions = (0 ..< currentMinutes).reversed().map { remainingAfterTick in
+            date(forUnixMillis: pausedUntilMs - Int64(remainingAfterTick) * 60000)
+        }
+        return [initial] + transitions + [.distantFuture]
+    }
+
+    private static func date(forUnixMillis millis: Int64) -> Date {
+        Date(timeIntervalSince1970: (Double(millis) + 0.5) / 1000)
     }
 
     /// Status caption beneath the Pause Learning picker title.
@@ -95,7 +143,7 @@ struct DeveloperOptionsView: View {
         }
     }
 
-    private static func unixMillis(_ date: Date) -> Int64 {
+    static func unixMillis(_ date: Date) -> Int64 {
         Int64((date.timeIntervalSince1970 * 1000).rounded(.towardZero))
     }
 }

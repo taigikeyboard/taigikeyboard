@@ -1,3 +1,5 @@
+import AppKit
+import SwiftUI
 @testable import TaigiInputMethodCore
 import XCTest
 
@@ -969,5 +971,111 @@ final class SettingsStoreTests: XCTestCase {
             DeveloperOptionsView.pauseCaption(mode: .untilTurnedOff, remainingMinutes: nil, in: english),
             "Paused until you switch back to Off.",
         )
+    }
+
+    @MainActor
+    func testDeveloperOptionsTimelineDates_hitEveryMinuteBoundaryAndStopAtExpiry() {
+        let baseMs: Int64 = 1_700_000_000_000
+
+        // Inactive, expired, and beyond-bound deadlines schedule no refresh dates.
+        XCTAssertTrue(DeveloperOptionsView.timelineDates(pausedUntilMs: 0, nowMs: baseMs).isEmpty)
+        XCTAssertTrue(DeveloperOptionsView.timelineDates(pausedUntilMs: baseMs, nowMs: baseMs).isEmpty)
+        XCTAssertTrue(
+            DeveloperOptionsView.timelineDates(
+                pausedUntilMs: baseMs + SettingsStore.learningPauseDurationMs + 1,
+                nowMs: baseMs,
+            ).isEmpty,
+        )
+
+        // Fresh 30-minute pause (including odd-millisecond deadlines):
+        // [now, 29...1, expiry (nil), .distantFuture].
+        for offset: Int64 in [0, 1, 7] {
+            let nowMs = baseMs + offset
+            let untilMs = nowMs + SettingsStore.learningPauseDurationMs
+            let dates = DeveloperOptionsView.timelineDates(pausedUntilMs: untilMs, nowMs: nowMs)
+            XCTAssertEqual(dates.count, 32)
+            XCTAssertEqual(dates.last, .distantFuture)
+            XCTAssertTrue(zip(dates, dates.dropFirst()).allSatisfy { $0 < $1 })
+            let tickMs = dates.dropLast().map(DeveloperOptionsView.unixMillis)
+            XCTAssertEqual(tickMs.first, nowMs)
+            let remaining = tickMs.map { SettingsStore.learningPauseRemainingMinutes(pausedUntilMs: untilMs, at: $0) }
+            XCTAssertEqual(remaining, Array((1 ... 30).reversed()).map(Optional.some) + [nil])
+        }
+
+        // Mid-pause schedules initial render plus only the remaining transitions up to expiry + sentinel.
+        let twoMinLeft = DeveloperOptionsView.timelineDates(
+            pausedUntilMs: baseMs + 60001,
+            nowMs: baseMs,
+        )
+        XCTAssertEqual(twoMinLeft.last, .distantFuture)
+        XCTAssertEqual(
+            twoMinLeft.dropLast().map {
+                SettingsStore.learningPauseRemainingMinutes(pausedUntilMs: baseMs + 60001, at: DeveloperOptionsView.unixMillis($0))
+            },
+            [2, 1, nil],
+        )
+
+        let oneMsLeft = DeveloperOptionsView.timelineDates(
+            pausedUntilMs: baseMs + 1,
+            nowMs: baseMs,
+        )
+        XCTAssertEqual(oneMsLeft.last, .distantFuture)
+        XCTAssertEqual(
+            oneMsLeft.dropLast().map {
+                SettingsStore.learningPauseRemainingMinutes(pausedUntilMs: baseMs + 1, at: DeveloperOptionsView.unixMillis($0))
+            },
+            [1, nil],
+        )
+    }
+
+    @MainActor
+    func testDeveloperOptionsTimelineView_rendersInitialMinutesAndFlipsToOffAtExpiry() {
+        final class TransitionRecorder {
+            var minutes: [Int?] = []
+            func record(_ value: Int?) {
+                if minutes.isEmpty || minutes.last != value {
+                    minutes.append(value)
+                }
+            }
+        }
+
+        struct ProbeView: View {
+            let dates: [Date]
+            let untilMs: Int64
+            let recorder: TransitionRecorder
+
+            var body: some View {
+                TimelineView(.explicit(dates)) { context in
+                    let remaining = SettingsStore.learningPauseRemainingMinutes(
+                        pausedUntilMs: untilMs,
+                        at: DeveloperOptionsView.unixMillis(context.date),
+                    )
+                    let _ = recorder.record(remaining)
+                    Text(remaining.map(String.init) ?? "off")
+                }
+            }
+        }
+
+        let nowMs = DeveloperOptionsView.unixMillis(Date())
+        let untilMs = nowMs + 300
+        let dates = DeveloperOptionsView.timelineDates(pausedUntilMs: untilMs, nowMs: nowMs)
+        let recorder = TransitionRecorder()
+
+        let window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 200, height: 100),
+            styleMask: [.titled],
+            backing: .buffered,
+            defer: false,
+        )
+        window.contentView = NSHostingView(rootView: ProbeView(dates: dates, untilMs: untilMs, recorder: recorder))
+        window.orderFrontRegardless()
+        defer { window.orderOut(nil) }
+
+        let deadline = Date().addingTimeInterval(2.0)
+        while recorder.minutes != [1, nil], Date() < deadline {
+            RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+        }
+        RunLoop.main.run(until: Date().addingTimeInterval(0.2))
+        XCTAssertEqual(recorder.minutes, [1, nil])
     }
 }

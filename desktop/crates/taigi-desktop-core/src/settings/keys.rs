@@ -330,7 +330,9 @@ pub const LEARNING_RECORDS_ORDER: SettingsKey<LearningRecordOrder> =
     SettingsKey::new("learningRecordsOrder", LearningRecordOrder::DEFAULT);
 
 /// Pause adaptive learning until this Unix epoch timestamp in milliseconds
-/// (#1357). Absent or `<= now_ms` means learning is active. Temporary runtime
+/// (#1357). Absent, `<= now_ms`, or farther ahead than 30 minutes means no
+/// timed pause is active (learning may still be paused manually via
+/// `LEARNING_PAUSED`). Temporary runtime
 /// state — not in `GENERAL_KEYS` (same as `UPDATE_NEXT_CHECK_MS` and
 /// `RECENT_SYMBOLS`). Do not reuse retired `associationRecordingEnabled` or
 /// `frequencyRecordingEnabled`.

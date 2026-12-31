@@ -436,7 +436,9 @@ final class SettingsStore: @unchecked Sendable {
         )
 
         /// Temporary adaptive-learning pause deadline in Unix epoch
-        /// milliseconds (#1357). Absent or `<= nowMs` means learning is active.
+        /// milliseconds (#1357). Absent, `<= nowMs`, or farther ahead than 30
+        /// minutes means no timed pause is active (learning may still be paused
+        /// manually via `isLearningPaused`).
         /// Not included in `resetGeneralSettings()`.
         /// Mirrors desktop-core `keys::LEARNING_PAUSED_UNTIL_MS`.
         static let learningPausedUntilMs = SettingsKey<Int64>(

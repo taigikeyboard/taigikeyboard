@@ -94,6 +94,17 @@ final class SettingsRowLabelTests: XCTestCase {
                     )
                 }
             }
+            let settingsStore = SettingsStore(userDefaults: userDefaults)
+            let nowMs = DeveloperOptionsView.unixMillis(Date())
+            for mode in LearningPauseMode.allCases {
+                settingsStore.setLearningPauseMode(mode, at: nowMs)
+                assertFitsDetailWidth(
+                    DeveloperOptionsView(userDefaults: userDefaults),
+                    store: store,
+                    context: "developerOptions-\(mode.rawValue)-\(lang.tag)",
+                )
+            }
+            settingsStore.setLearningPauseMode(.off, at: nowMs)
         }
     }
 
