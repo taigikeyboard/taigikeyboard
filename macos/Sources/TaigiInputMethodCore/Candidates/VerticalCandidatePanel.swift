@@ -14,11 +14,12 @@ import AppKit
 ///   extensions to the tail, so a long one at row 30 must not widen the nine
 ///   rows the user sees. Within one list the window never shrinks back, so
 ///   scrolling up does not make it jitter (`widenForRevealedRows`).
-/// - Rows are built for the viewport plus a small buffer as it moves, and
-///   kept until the next list replaces them (`materialiseRows`). Building
-///   every row up front — up to two hundred layer-backed views with three
-///   labels each, before the window is presented — was a visible pause on
-///   every keystroke on a slower Mac.
+/// - Rows are built for the viewport plus a small buffer as it moves
+///   (`materialiseRows`), and their views are filled again for the next list
+///   rather than made again. Building every row up front — up to two hundred
+///   layer-backed views with three labels each, before the window is
+///   presented — was a visible pause on every keystroke on a slower Mac, and
+///   making a dozen new ones per key was still most of the key's time.
 ///
 /// Upstream's column alignment IS kept — every row's annotation starts at the
 /// same x — because this window shows two scripts per row.
@@ -45,12 +46,12 @@ final class VerticalCandidatePanel: CandidateBasePanel {
     private static let separatorHeight: CGFloat = 1
 
     private var cells: [CandidateCellContent] = []
-    /// `metrics.measurePrimaryWidth` / `metrics.annotationWidth` per cell,
-    /// measured once per list. Kept apart rather than summed per cell: the
-    /// window is sized to the widest column plus the widest annotation, which
-    /// need not be the same row (`resolveWidth`).
-    private var primaryWidths: [CGFloat] = []
-    private var annotationWidths: [CGFloat] = []
+    /// The widest `metrics.measurePrimaryWidth` / `metrics.annotationWidth`
+    /// over the revealed rows (`revealRows`). Kept apart rather than summed per
+    /// cell: the window is sized to the widest column plus the widest
+    /// annotation, which need not be the same row (`resolveWidth`).
+    private var widestPrimary: CGFloat = 0
+    private var widestAnnotation: CGFloat = 0
     /// How many rows from the top the viewport has shown so far — the rows
     /// the width is measured over. Only ever grows within a list.
     private var revealedRows = 0
@@ -73,6 +74,20 @@ final class VerticalCandidatePanel: CandidateBasePanel {
     /// rather than positional because the set is sparse: the Tahoe rule that
     /// hides the hairlines touching the selection asks by row.
     private var separatorViewsByRow: [Int: CandidateSeparatorView] = [:]
+    /// The previous list's rows during a rebuild, still in the window. Row r
+    /// of the new list takes row r's views where they are; what no row took is
+    /// detached when the rebuild ends (`detachRetiredRows`).
+    private var retiredItemViews: [Int: CandidateItemView] = [:]
+    private var retiredSeparatorViews: [Int: CandidateSeparatorView] = [:]
+    /// Detached views the next new row is made from, at most one opening's
+    /// worth: a list scrolled to its end must not leave hundreds behind.
+    private var spareItemViews: [CandidateItemView] = []
+    private var spareSeparatorViews: [CandidateSeparatorView] = []
+    /// The metrics every view above was built at, which a cell bakes in: a
+    /// list at other metrics takes none of them.
+    private var builtMetrics: CandidateMetrics?
+    /// False for good once `stopReusingCells` was called.
+    private var reusesCells = true
     /// What every row of the current list renders at — resolved once per
     /// list by `rebuildRows`, read by every later materialisation. The row
     /// width is the rows container's.
@@ -175,13 +190,22 @@ final class VerticalCandidatePanel: CandidateBasePanel {
 
     override func clear() {
         cells = []
-        primaryWidths = []
-        annotationWidths = []
         revealedRows = 0
         selectedIndex = 0
         anchorRow = 0
-        removeRowViews()
+        retireRows()
+        detachRetiredRows()
         hide()
+    }
+
+    override func stopReusingCells() {
+        reusesCells = false
+        dropSpareRows()
+    }
+
+    private func dropSpareRows() {
+        spareItemViews = []
+        spareSeparatorViews = []
     }
 
     // MARK: - Selection
@@ -248,7 +272,9 @@ final class VerticalCandidatePanel: CandidateBasePanel {
         defer { isBuildingLayout = false }
 
         anchorRow = 0
-        removeRowViews()
+        retireRows()
+        defer { detachRetiredRows() }
+        builtMetrics = metrics
         guard !cells.isEmpty else { return .zero }
 
         let itemHeight = metrics.itemHeight
@@ -267,9 +293,10 @@ final class VerticalCandidatePanel: CandidateBasePanel {
 
         // Width: the rows the opening viewport shows set it; the rest join
         // as the viewport reaches them.
-        primaryWidths = cells.map { metrics.measurePrimaryWidth($0) }
-        annotationWidths = cells.map { metrics.annotationWidth($0) }
-        revealedRows = rowsIntersectingViewport(minY: 0, height: windowHeight)
+        revealedRows = 0
+        widestPrimary = 0
+        widestAnnotation = 0
+        revealRows(upTo: rowsIntersectingViewport(minY: 0, height: windowHeight))
         let geometry = resolveWidth()
         rowsContainer.frame.size = NSSize(width: geometry.itemWidth, height: naturalContentHeight)
         rowTrailingInset = geometry.itemTrailing
@@ -296,6 +323,15 @@ final class VerticalCandidatePanel: CandidateBasePanel {
         min(Int(ceil((minY + height) / rowHeight)), cells.count)
     }
 
+    /// Extends the revealed rows to the first `count`, measuring the new ones.
+    private func revealRows(upTo count: Int) {
+        for cell in cells[revealedRows ..< count] {
+            widestPrimary = max(widestPrimary, metrics.measurePrimaryWidth(cell))
+            widestAnnotation = max(widestAnnotation, metrics.annotationWidth(cell))
+        }
+        revealedRows = count
+    }
+
     /// The widths every row of the current list renders at, from the revealed
     /// rows: the widest revealed candidate column plus the widest revealed
     /// annotation — which can come from different rows, since every row's
@@ -305,11 +341,10 @@ final class VerticalCandidatePanel: CandidateBasePanel {
     /// one; sizing to the widest single row truncated kuānn beside 汗 once
     /// 舅仔 / kǔ-á had widened the column.
     private func resolveWidth() -> (windowWidth: CGFloat, itemWidth: CGFloat, itemTrailing: CGFloat, primaryColumnWidth: CGFloat) {
-        let widestPrimary = primaryWidths.prefix(revealedRows).max() ?? 0
         let scroller = scrollerLayout(hasOverflow: cells.count > visibleRows)
         let contentWidth = metrics.inlineColumnWidth(
             widestPrimary: widestPrimary,
-            widestAnnotation: annotationWidths.prefix(revealedRows).max() ?? 0,
+            widestAnnotation: widestAnnotation,
             budget: maximumWindowWidth - scroller.allowance,
         )
         let geometry = scroller.geometry(contentWidth: contentWidth, naturalPadding: metrics.horizontalPadding)
@@ -338,7 +373,7 @@ final class VerticalCandidatePanel: CandidateBasePanel {
         let viewport = effectiveViewport
         let revealed = rowsIntersectingViewport(minY: viewport.minY, height: viewport.height)
         guard revealed > revealedRows else { return }
-        revealedRows = revealed
+        revealRows(upTo: revealed)
         let geometry = resolveWidth()
         guard geometry.itemWidth != rowsContainer.frame.width
             || geometry.primaryColumnWidth != rowPrimaryColumnWidth
@@ -438,29 +473,78 @@ final class VerticalCandidatePanel: CandidateBasePanel {
     private func materialiseRow(_ row: Int) {
         let itemHeight = metrics.itemHeight
         let itemWidth = rowsContainer.bounds.width
-        let item = CandidateItemView(style: style, metrics: metrics)
+        let item = itemView(forRow: row)
         item.absoluteIndex = row
         item.highlightColor = highlightColor
         item.trailingInset = rowTrailingInset
         item.setPrimaryColumnWidth(rowPrimaryColumnWidth)
         item.configure(cells[row])
         item.frame = NSRect(x: 0, y: yForRow(row), width: itemWidth, height: itemHeight)
-        item.onClick = { [weak self, weak item] in
-            guard let self, let item else { return }
-            select(item.absoluteIndex)
-        }
-        rowsContainer.addSubview(item)
         itemViewsByRow[row] = item
 
         guard row + 1 < cells.count else { return }
-        let separator = CandidateSeparatorView()
+        let separator = separatorView(forRow: row)
         separator.horizontalInset = style == .tahoe ? metrics.tahoeSeparatorInset : 0
         separator.frame = NSRect(
             x: 0, y: yForRow(row) + itemHeight,
             width: itemWidth, height: Self.separatorHeight,
         )
-        rowsContainer.addSubview(separator)
         separatorViewsByRow[row] = separator
+    }
+
+    /// A cell in the window for `row` to fill, not highlighted: the one
+    /// already there, a spare, or a new one.
+    private func itemView(forRow row: Int) -> CandidateItemView {
+        let item = retiredItemViews.removeValue(forKey: row) ?? spareItemViews.popLast() ?? makeItemView()
+        item.isHighlighted = false
+        if item.superview == nil {
+            rowsContainer.addSubview(item)
+        }
+        return item
+    }
+
+    private func makeItemView() -> CandidateItemView {
+        let item = CandidateItemView(style: style, metrics: metrics)
+        item.onClick = { [weak self, weak item] in
+            guard let self, let item else { return }
+            select(item.absoluteIndex)
+        }
+        return item
+    }
+
+    private func separatorView(forRow row: Int) -> CandidateSeparatorView {
+        let separator = retiredSeparatorViews.removeValue(forKey: row)
+            ?? spareSeparatorViews.popLast() ?? CandidateSeparatorView()
+        if separator.superview == nil {
+            rowsContainer.addSubview(separator)
+        }
+        return separator
+    }
+
+    /// Takes the rows out of the list, leaving their views in the window for
+    /// the next one to fill.
+    private func retireRows() {
+        retiredItemViews = itemViewsByRow
+        itemViewsByRow = [:]
+        retiredSeparatorViews = separatorViewsByRow
+        separatorViewsByRow = [:]
+        guard !reusesCells || builtMetrics != metrics else { return }
+        detachRetiredRows()
+        dropSpareRows()
+    }
+
+    /// Takes the views no row filled out of the window, keeping as spares
+    /// what the next list can use.
+    private func detachRetiredRows() {
+        retiredItemViews.values.forEach { $0.removeFromSuperview() }
+        retiredSeparatorViews.values.forEach { $0.removeFromSuperview() }
+        if reusesCells {
+            let limit = visibleRows + 1 + Self.materialiseBuffer
+            spareItemViews = Array((spareItemViews + retiredItemViews.values).prefix(limit))
+            spareSeparatorViews = Array((spareSeparatorViews + retiredSeparatorViews.values).prefix(limit))
+        }
+        retiredItemViews = [:]
+        retiredSeparatorViews = [:]
     }
 
     // MARK: - Scrolling
@@ -551,13 +635,6 @@ final class VerticalCandidatePanel: CandidateBasePanel {
         // bring its row back on screen — a Space against an off-screen
         // highlight would commit a candidate the user cannot see.
         ensureSelectionVisible()
-    }
-
-    private func removeRowViews() {
-        itemViewsByRow.values.forEach { $0.removeFromSuperview() }
-        itemViewsByRow = [:]
-        separatorViewsByRow.values.forEach { $0.removeFromSuperview() }
-        separatorViewsByRow = [:]
     }
 }
 

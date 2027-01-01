@@ -152,13 +152,12 @@ final class CandidateStackedCellTests: XCTestCase {
     /// metrics — the panel cache's key — must never move with the content, or
     /// a one-script list would rebuild the window on the next keystroke.
     func testStackedPanels_renderAListWithNoAnnotationOneLineTall_andReflowOnRerender() {
-        let caret = CGRect(x: 120, y: 400, width: 1, height: 18)
         for panel in TestFixtures.candidatePanels() {
             let configured = panel.configuredMetrics
             let oneLine = configured.arranged(.inline).itemHeight
             let label = String(describing: type(of: panel))
 
-            let size = panel.layout(Self.oneScriptCells, forCaret: caret)
+            let size = panel.layout(Self.oneScriptCells, within: nil)
 
             XCTAssertEqual(panel.metrics.itemHeight, oneLine, label)
             if configured.cellArrangement == .stacked {

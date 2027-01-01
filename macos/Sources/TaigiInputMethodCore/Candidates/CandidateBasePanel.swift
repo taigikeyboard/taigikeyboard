@@ -27,7 +27,7 @@ class CandidateBasePanel: NSPanel, CandidateWindowDragging {
     /// The size metrics every cell and layout in this window renders at:
     /// `configuredMetrics` resolved for the list on screen
     /// (`CandidateMetrics.forContent(hasAnnotations:)` has the why).
-    /// Re-resolved by both cell entry points — `layout(_:forCaret:)` and
+    /// Re-resolved by both cell entry points — `layout(_:within:)` and
     /// `rerender(_:)` — BEFORE any layout reads it, so every row of one list
     /// shares one height and a mode change under an open window reflows it.
     private(set) var metrics: CandidateMetrics
@@ -51,7 +51,7 @@ class CandidateBasePanel: NSPanel, CandidateWindowDragging {
     private static let fallbackMaximumWindowWidth: CGFloat = 640
 
     /// The widest this window may render, resolved from the screen the caret
-    /// sits on (`layout(_:forCaret:)`).
+    /// sits on (`layout(_:within:)`).
     ///
     /// The layouts size their cells against it rather than against a fixed
     /// multiple of the slot width: a candidate too long for its cell truncates
@@ -170,26 +170,27 @@ class CandidateBasePanel: NSPanel, CandidateWindowDragging {
 
     // MARK: - Placement
 
-    /// Lays `cells` out for the screen `caretRect` is on and answers with the
-    /// window size that fits them.
+    /// Lays `cells` out for a screen showing `visibleFrame` and answers with
+    /// the window size that fits them. Nil, for no screen, keeps the last
+    /// budget.
     ///
-    /// The budget is resolved here rather than in `present`, which is handed
-    /// the same caret only AFTER the layout has answered with a size: cells are
-    /// measured against the budget, so it has to be known before they are laid
-    /// out, not once they are placed. `final` so no layout can spend a budget
-    /// that was never resolved.
-    final func layout(_ cells: [CandidateCellContent], forCaret caretRect: CGRect) -> CGSize {
+    /// The budget is resolved here rather than in `present`, which comes only
+    /// AFTER the layout has answered with a size: cells are measured against
+    /// the budget, so it has to be known before they are laid out, not once
+    /// they are placed. `final` so no layout can spend a budget that was never
+    /// resolved.
+    final func layout(_ cells: [CandidateCellContent], within visibleFrame: CGRect?) -> CGSize {
         resolveMetrics(for: cells)
-        if let screen = ScreenLookup.screen(containing: caretRect.origin) {
+        if let visibleFrame {
             maximumWindowWidth = max(
                 metrics.baseWidth,
-                screen.visibleFrame.width - 2 * Self.screenEdgeMargin,
+                visibleFrame.width - 2 * Self.screenEdgeMargin,
             )
         }
         return updateCandidates(cells)
     }
 
-    /// The in-place counterpart of `layout(_:forCaret:)`: the same list under
+    /// The in-place counterpart of `layout(_:within:)`: the same list under
     /// a new rendering, through `rerenderCandidates`. `final` for the same
     /// reason — the metrics the new cells render at are resolved here, before
     /// any layout reads them.
@@ -225,18 +226,17 @@ class CandidateBasePanel: NSPanel, CandidateWindowDragging {
         metrics = configuredMetrics.forContent(hasAnnotations: cells.contains { $0.annotation != nil })
     }
 
-    /// Places the window sized `panelSize` near `caretRect` and brings it on
-    /// screen, one level above the host so the host's own floating panels do
-    /// not cover it and it does not float over unrelated apps.
+    /// Places the window sized `panelSize` near `caretRect`, inside its
+    /// screen's `visibleFrame`, and brings it on screen, one level above the
+    /// host so the host's own floating panels do not cover it and it does not
+    /// float over unrelated apps.
     func present(
         panelSize: CGSize,
         anchoredTo caretRect: CGRect,
+        within visibleFrame: CGRect,
         hostWindowLevel: CGWindowLevel,
         hostBundleIdentifier: String?,
-    ) -> Bool {
-        guard let screen = ScreenLookup.screen(containing: caretRect.origin) else {
-            return false
-        }
+    ) {
         lastCaretRect = caretRect
         self.hostBundleIdentifier = hostBundleIdentifier
         // Nil resolves against the system's appearance. Set before `syncTheme`
@@ -249,7 +249,7 @@ class CandidateBasePanel: NSPanel, CandidateWindowDragging {
             CandidatePanelPositioning.frame(
                 anchoredTo: caretRect,
                 panelSize: panelSize,
-                within: screen.visibleFrame,
+                within: visibleFrame,
             ),
             display: true,
         )
@@ -259,7 +259,6 @@ class CandidateBasePanel: NSPanel, CandidateWindowDragging {
         // `orderFront(nil)` is documented to do nothing for an application
         // that is not active, which an input method never is.
         orderFrontRegardless()
-        return true
     }
 
     /// Re-places the window after navigation changed its size (a shorter last
@@ -365,6 +364,12 @@ class CandidateBasePanel: NSPanel, CandidateWindowDragging {
     func clear() {
         hide()
     }
+
+    /// Lets go of every cell kept to be filled again, and keeps none from now
+    /// on: the typefaces they are set in are going away or have moved, and no
+    /// fresh list comes to this window any more. Nothing to do for a layout
+    /// that makes its cells anew.
+    func stopReusingCells() {}
 
     /// Moves the selection the way this layout reads `direction`.
     func navigate(_: CandidateNavigation) {
