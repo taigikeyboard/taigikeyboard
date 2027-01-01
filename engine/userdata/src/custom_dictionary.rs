@@ -2,16 +2,16 @@
 //! from any romanization. Port of the former Swift `CustomDictionaryStore`;
 //! SQL byte-identical apart from the keystroke order (`KEYSTROKE_ORDER`), the
 //! restored times (#1032) and the other readings of a TPS key
-//! (`push_other_readings`).
+//! (`OtherReadings`).
 
 use crate::database::{
-    has_column, immediate_transaction, is_taken_over, mark_taken_over, user_version, JournalMode,
-    StoreSchema, UserDataDatabase, UserDataDatabaseError,
+    deferred_transaction, has_column, immediate_transaction, is_taken_over, mark_taken_over,
+    user_version, JournalMode, StoreSchema, UserDataDatabase, UserDataDatabaseError,
 };
 use crate::timestamp::{utc_timestamp_now, RESTORED_TIMESTAMP_SQL};
 use crate::tps_readings::{exact_patterns, is_not_literal_sql, prefix_patterns, KeyPattern};
 use phonetics::api::{CustomSearchKey, InputMode};
-use rusqlite::{params, Connection, OptionalExtension};
+use rusqlite::{params, CachedStatement, Connection, OptionalExtension};
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -157,51 +157,75 @@ pub struct CustomDictionaryStore {
 /// restore, which carries `createdAt` but mints new ids (#1032).
 const KEYSTROKE_ORDER: &str = "entry.roman, entry.created_at, entry.hanzi, entry.id";
 
-/// Appends the entries with a `form` key under one of `patterns`, the other
-/// readings of the TPS `query_key` (§35), that `seen` does not hold yet:
-/// shortest key first, at most `limit` new ones per pattern.
-fn push_other_readings(
-    connection: &Connection,
-    query_key: &CustomSearchKey,
-    form: &str,
-    patterns: &[KeyPattern],
-    limit: usize,
-    seen: &mut HashSet<String>,
-    rows: &mut Vec<CustomDictionaryRow>,
-) -> rusqlite::Result<()> {
-    if patterns.is_empty() {
-        return Ok(());
-    }
-    // `|| ''` keeps SQLite from re-planning the statement on every bind.
-    let mut statement = connection.prepare_cached(&format!(
-        "SELECT entry.id, entry.roman, entry.hanzi, entry.created_at, entry.updated_at\nFROM {TABLE_NAME} AS entry\nJOIN {SEARCH_KEY_TABLE_NAME} AS search_key ON search_key.entry_id = entry.id\nWHERE search_key.family = ?1 AND search_key.form = ?2\n  AND search_key.key >= ?3 AND search_key.key < ?4\n  AND search_key.key GLOB (?5 || '')\n  AND {}\nGROUP BY entry.id\nORDER BY MIN(length(search_key.key)), {KEYSTROKE_ORDER};",
-        is_not_literal_sql("search_key.key", "?6")
-    ))?;
-    for pattern in patterns {
-        let matched = statement.query_map(
-            params![
-                query_key.family,
-                form,
-                pattern.range_start,
-                pattern.range_end,
-                pattern.glob,
-                query_key.key
-            ],
-            decode_row,
-        )?;
-        let mut added = 0;
-        for row in matched {
-            if added == limit {
-                break;
-            }
-            let row = row?;
-            if seen.insert(row.id.clone()) {
-                rows.push(row);
-                added += 1;
-            }
+/// One read's search for the other readings of TPS keys (§35). It keeps the
+/// statement for the whole read: `prepare_cached` per key would put it back in
+/// the cache between keys, which clears its bindings, and SQLite plans the
+/// query again after that, since it looks at bound values (`family`, `form`)
+/// when it plans.
+struct OtherReadings<'connection> {
+    connection: &'connection Connection,
+    statement: Option<CachedStatement<'connection>>,
+}
+
+impl<'connection> OtherReadings<'connection> {
+    fn new(connection: &'connection Connection) -> Self {
+        Self {
+            connection,
+            statement: None,
         }
     }
-    Ok(())
+
+    /// Prepared on first use: a key with one reading needs no statement.
+    fn statement(&mut self) -> rusqlite::Result<&mut CachedStatement<'connection>> {
+        let statement = match self.statement.take() {
+            Some(statement) => statement,
+            // `|| ''` keeps SQLite from re-planning the statement on every bind.
+            None => self.connection.prepare_cached(&format!(
+                "SELECT entry.id, entry.roman, entry.hanzi, entry.created_at, entry.updated_at\nFROM {TABLE_NAME} AS entry\nJOIN {SEARCH_KEY_TABLE_NAME} AS search_key ON search_key.entry_id = entry.id\nWHERE search_key.family = ?1 AND search_key.form = ?2\n  AND search_key.key >= ?3 AND search_key.key < ?4\n  AND search_key.key GLOB (?5 || '')\n  AND {}\nGROUP BY entry.id\nORDER BY MIN(length(search_key.key)), {KEYSTROKE_ORDER};",
+                is_not_literal_sql("search_key.key", "?6")
+            ))?,
+        };
+        Ok(self.statement.insert(statement))
+    }
+
+    /// Appends the entries with a `form` key under one of `patterns`, the other
+    /// readings of the TPS `query_key`, that `seen` does not hold yet: shortest
+    /// key first, at most `limit` new ones per pattern.
+    fn push(
+        &mut self,
+        query_key: &CustomSearchKey,
+        form: &str,
+        patterns: &[KeyPattern],
+        limit: usize,
+        seen: &mut HashSet<String>,
+        rows: &mut Vec<CustomDictionaryRow>,
+    ) -> rusqlite::Result<()> {
+        for pattern in patterns {
+            let matched = self.statement()?.query_map(
+                params![
+                    query_key.family,
+                    form,
+                    pattern.range_start,
+                    pattern.range_end,
+                    pattern.glob,
+                    query_key.key
+                ],
+                decode_row,
+            )?;
+            let mut added = 0;
+            for row in matched {
+                if added == limit {
+                    break;
+                }
+                let row = row?;
+                if seen.insert(row.id.clone()) {
+                    rows.push(row);
+                    added += 1;
+                }
+            }
+        }
+        Ok(())
+    }
 }
 
 /// Newest edit first; `id` breaks ties (an import stamps thousands of rows with
@@ -290,11 +314,12 @@ impl CustomDictionaryStore {
                 let words = prefix_patterns(query_key);
                 let abbreviations = exact_patterns(query_key);
                 let mut seen = rows.iter().map(|row| row.id.clone()).collect();
-                push_other_readings(
-                    connection, query_key, query_key.form, &words, limit, &mut seen, &mut rows,
+                let mut other_readings = OtherReadings::new(connection);
+                other_readings.push(
+                    query_key, query_key.form, &words, limit, &mut seen, &mut rows,
                 )?;
-                push_other_readings(
-                    connection, query_key, "abbrev", &abbreviations, limit, &mut seen, &mut rows,
+                other_readings.push(
+                    query_key, "abbrev", &abbreviations, limit, &mut seen, &mut rows,
                 )?;
                 Ok(rows)
             })
@@ -316,33 +341,36 @@ impl CustomDictionaryStore {
     ) -> Vec<CustomDictionaryRow> {
         self.database
             .read(|connection| {
-                let mut statement = connection.prepare_cached(&format!(
-                    "SELECT DISTINCT entry.id, entry.roman, entry.hanzi, entry.created_at, entry.updated_at\nFROM {TABLE_NAME} AS entry\nJOIN {SEARCH_KEY_TABLE_NAME} AS search_key ON search_key.entry_id = entry.id\nWHERE search_key.family = ?1 AND search_key.form = ?2 AND search_key.key = ?3\nORDER BY {KEYSTROKE_ORDER}\nLIMIT ?4;"
-                ))?;
-                let mut seen = HashSet::new();
-                let mut rows = Vec::new();
-                for query_key in query_keys {
-                    let matched = statement.query_map(
-                        params![query_key.family, query_key.form, query_key.key, limit as i64],
-                        decode_row,
-                    )?;
-                    for row in matched {
-                        let row = row?;
-                        if seen.insert(row.id.clone()) {
-                            rows.push(row);
+                // One transaction: a file lock per read, not per statement.
+                deferred_transaction(connection, |connection| {
+                    let mut statement = connection.prepare_cached(&format!(
+                        "SELECT DISTINCT entry.id, entry.roman, entry.hanzi, entry.created_at, entry.updated_at\nFROM {TABLE_NAME} AS entry\nJOIN {SEARCH_KEY_TABLE_NAME} AS search_key ON search_key.entry_id = entry.id\nWHERE search_key.family = ?1 AND search_key.form = ?2 AND search_key.key = ?3\nORDER BY {KEYSTROKE_ORDER}\nLIMIT ?4;"
+                    ))?;
+                    let mut other_readings = OtherReadings::new(connection);
+                    let mut seen = HashSet::new();
+                    let mut rows = Vec::new();
+                    for query_key in query_keys {
+                        let matched = statement.query_map(
+                            params![query_key.family, query_key.form, query_key.key, limit as i64],
+                            decode_row,
+                        )?;
+                        for row in matched {
+                            let row = row?;
+                            if seen.insert(row.id.clone()) {
+                                rows.push(row);
+                            }
                         }
+                        other_readings.push(
+                            query_key,
+                            query_key.form,
+                            &exact_patterns(query_key),
+                            limit,
+                            &mut seen,
+                            &mut rows,
+                        )?;
                     }
-                    push_other_readings(
-                        connection,
-                        query_key,
-                        query_key.form,
-                        &exact_patterns(query_key),
-                        limit,
-                        &mut seen,
-                        &mut rows,
-                    )?;
-                }
-                Ok(rows)
+                    Ok(rows)
+                })
             })
             .unwrap_or_default()
     }
