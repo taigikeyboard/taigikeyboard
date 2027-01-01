@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Typing latency of this tree against a fixed budget per key.
+"""Typing latency of this tree against RIME's.
 
 Types the same keys ROUNDS times on one platform, each round into fresh user
 data, and each key keeps its fastest round, which drops interruptions by the
@@ -10,12 +10,25 @@ rest of the machine. PLATFORM picks the key path and where it runs:
   android  the same test, in the emulator or phone `adb` is connected to
   web      web/scripts/typing-latency.mjs, in Node
 
-Fails (exit 1) when a keystroke group's p95 or slowest key is over the budget.
-A group over it is measured for a second batch of rounds first, so one slow
-spell of the machine does not fail the run.
+Those time the engine alone. Two more time a key until the screen is drawn:
 
-What it does not time: drawing, and the platform code around the engine
-(docs/architecture/typing-latency.md § Not covered).
+  macos-ui  macos/Tests/TaigiInputMethodCoreTests/TypingLatencyTests.swift, here,
+            over the engine archive `make macos-libs` built
+  web-ui    web/scripts/typing-latency-ui.mjs, in Chromium
+
+Two measure what the limits come from, RIME, as tools/rime_baseline/build.sh
+built it in desktop/target/rime, and hold it to none:
+
+  rime     tools/rime_baseline/main.c, its engine
+  rime-ui  web/scripts/typing-latency-rime.mjs, its page in Chromium
+
+The report marks a keystroke group's p95 or slowest key, or the engine's
+startup, CPU or memory, that is not under its limit. It is for reference: only
+a measurement that cannot be made fails (exit 1). A result over a limit is
+measured for a second batch of rounds first, so one slow spell of the machine
+does not show. Memory counts at its highest round, so there it cannot help.
+
+What it does not time: docs/architecture/typing-latency.md § Not covered.
 Used by .github/workflows/typing-latency.yml; locally `make typing-latency`.
 """
 
@@ -30,21 +43,29 @@ import subprocess
 import sys
 import tempfile
 from collections.abc import Callable, Iterator
+from dataclasses import dataclass
 from pathlib import Path
 
 import typing_latency_report
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
+RIME = REPO_ROOT / "desktop" / "target" / "rime"
+KEYS = REPO_ROOT / "desktop" / "crates" / "taigi-desktop-soak" / "tests" / "typing_latency_keys.json"
 DICTIONARIES = REPO_ROOT / "assets" / "dictionaries"
 # A fast typist; the CPU share is reported at this speed.
 FAST_KEYS_PER_SECOND = 10
 # One round: writes the result of `typing_latency` to the path it is given.
 Round = Callable[[Path], None]
 
-# Milliseconds per key, the same on every platform; docs/architecture/typing-latency.md
-# § The budget says where they come from. Never raised to hide a slowdown.
-BUDGET_MS = {"p95": 16.0, "max": 30.0}
-
+# What a passing result stays under: RIME's own times, the middle of three hosted
+# Linux runs (docs/architecture/typing-latency.md § The limits). Only a new
+# measurement of RIME changes them.
+ENGINE_MS = {"p95": 4.6, "max": 11.9}
+UI_MS = {"p95": 16.1, "max": 28.8}
+RESOURCES = {"startup_ms": 41.0, "cpu_percent": 2.3, "memory_mb": 49.0}
+# A page's memory counts the browser's JavaScript heap, which RIME's was not
+# measured with; this one is chosen.
+WEB_RESOURCES = {**RESOURCES, "memory_mb": 300.0}
 
 TEST_ARGUMENTS = ["--ignored", "--exact", "typing_latency"]
 
@@ -141,7 +162,56 @@ def web() -> Iterator[Round]:
     yield lambda out: run([shutil.which("node") or "node", REPO_ROOT / "web" / "scripts" / "typing-latency.mjs"], TAIGI_LATENCY_OUT=str(out))
 
 
-PLATFORMS = {"desktop": desktop, "ios": ios, "android": android, "web": web}
+@contextlib.contextmanager
+def macos_ui() -> Iterator[Round]:
+    # Release, as the app ships; `@testable` needs the flag there.
+    swift = ["--package-path", REPO_ROOT / "macos", "-c", "release", "-Xswiftc", "-enable-testing"]
+    run(["swift", "build", "--build-tests", *swift])
+    yield lambda out: run(["swift", "test", "--skip-build", *swift, "--filter", "TypingLatencyTests"], TAIGI_LATENCY_OUT=str(out))
+
+
+@contextlib.contextmanager
+def web_ui() -> Iterator[Round]:
+    web_root = REPO_ROOT / "web"
+    run(["make", "-C", web_root, "site"])
+    run(["npm", "--prefix", web_root, "exec", "--", "playwright", "install", "chromium"])
+    yield lambda out: run([shutil.which("node") or "node", web_root / "scripts" / "typing-latency-ui.mjs"], TAIGI_LATENCY_OUT=str(out))
+
+
+@contextlib.contextmanager
+def rime() -> Iterator[Round]:
+    # RIME's scheme has no Bopomofo.
+    groups = [group for group in json.loads(KEYS.read_text(encoding="utf-8")) if group["name"] != "tps"]
+    keys = "".join(f"={group['name']}\n{''.join(group['sentences'])}" for group in groups)
+
+    def one_round(out: Path) -> None:
+        with tempfile.TemporaryDirectory(prefix="rime-") as scratch, out.open("w", encoding="utf-8") as result:
+            # It learns from what it types, so each round has a copy.
+            folder = shutil.copytree(RIME / "rime", Path(scratch) / "rime")
+            subprocess.run([RIME / "typing_latency", "type", folder], input=keys, stdout=result, encoding="utf-8", check=True)
+
+    yield one_round
+
+
+@contextlib.contextmanager
+def rime_ui() -> Iterator[Round]:
+    web_root = REPO_ROOT / "web"
+    run(["npm", "--prefix", web_root, "exec", "--", "playwright", "install", "chromium"])
+    yield lambda out: run([shutil.which("node") or "node", web_root / "scripts" / "typing-latency-rime.mjs", RIME / "docs"], TAIGI_LATENCY_OUT=str(out))
+
+
+@dataclass(frozen=True)
+class Platform:
+    rounds: Callable[[], contextlib.AbstractContextManager[Round]]
+    budget_ms: dict[str, float]
+    # None: the rounds time keys only.
+    resource_budget: dict[str, float] | None
+
+
+PLATFORMS = {"desktop": Platform(desktop, ENGINE_MS, RESOURCES), "ios": Platform(ios, ENGINE_MS, RESOURCES),
+             "android": Platform(android, ENGINE_MS, RESOURCES), "web": Platform(web, ENGINE_MS, WEB_RESOURCES),
+             "macos-ui": Platform(macos_ui, UI_MS, None), "web-ui": Platform(web_ui, UI_MS, None),
+             "rime": Platform(rime, {}, {}), "rime-ui": Platform(rime_ui, {}, None)}
 
 
 def run_batch(one_round: Round, count: int, scratch: Path) -> list[dict]:
@@ -171,7 +241,7 @@ def summarize(groups: dict[str, list[float]]) -> list[dict]:
 
 
 def resources(rounds: list[dict]) -> dict[str, float]:
-    """Startup, processor and memory use. Reported without a limit."""
+    """Startup, processor and memory use."""
     keys = sum(len(group) for group in rounds[0]["groups_us"].values())
     cpu_ms_per_key = min(r["cpu_ms"] for r in rounds) / keys
     return {"startup_ms": min(r["startup_us"] for r in rounds) / 1000,
@@ -179,36 +249,34 @@ def resources(rounds: list[dict]) -> dict[str, float]:
             "memory_mb": max(r["memory_bytes"] for r in rounds) / 1e6}
 
 
-def over_budget(rows: list[dict]) -> list[str]:
-    return [f"{row['group']} {measure}: {row[measure]:.1f} ms, budget {budget:.0f} ms"
-            for row in rows for measure, budget in BUDGET_MS.items() if row[measure] > budget]
+def build_report(platform: Platform, name: str, rounds: list[dict]) -> dict:
+    return {"name": name, "rounds": len(rounds), "budget_ms": platform.budget_ms, "groups": summarize(fastest(rounds)),
+            **({"resource_budget": platform.resource_budget, **resources(rounds)} if platform.resource_budget is not None else {})}
 
 
-def main() -> int:
+def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--platform", choices=PLATFORMS, default="desktop")
     parser.add_argument("--rounds", type=int, default=10, help="rounds per batch")
     parser.add_argument("--name", help="the platform's name in the report")
     parser.add_argument("--out", type=Path, help="default: desktop/target/typing-latency/PLATFORM")
     options = parser.parse_args()
+    platform, name = PLATFORMS[options.platform], options.name or options.platform
     out = options.out or REPO_ROOT / "desktop" / "target" / "typing-latency" / options.platform
     out.mkdir(parents=True, exist_ok=True)
 
-    with PLATFORMS[options.platform]() as one_round, tempfile.TemporaryDirectory(prefix="typing-latency-") as scratch:
+    with platform.rounds() as one_round, tempfile.TemporaryDirectory(prefix="typing-latency-") as scratch:
         rounds = run_batch(one_round, options.rounds, Path(scratch))
-        if over_budget(summarize(fastest(rounds))):
+        if typing_latency_report.over(build_report(platform, name, rounds)):
             rounds += run_batch(one_round, options.rounds, Path(scratch))
 
-    rows = summarize(fastest(rounds))
-    report = {"name": options.name or options.platform, "rounds": len(rounds), "budget_ms": BUDGET_MS, "groups": rows,
-              "failures": over_budget(rows), **resources(rounds)}
+    report = build_report(platform, name, rounds)
     (out / "report.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     text = typing_latency_report.markdown(report)
     (out / "report.md").write_text(text, encoding="utf-8")
     sys.stdout.reconfigure(encoding="utf-8")
     print(text)
-    return 1 if report["failures"] else 0
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    main()

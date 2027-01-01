@@ -217,6 +217,10 @@ enum TestFixtures {
     static let chordRulesURL = repositoryRoot
         .appendingPathComponent("macos/crates/taigi-macos-ffi/fixtures/chord_rules.tsv")
 
+    /// The keystrokes every platform's typing latency check types.
+    static let typingLatencyKeysURL = repositoryRoot
+        .appendingPathComponent("desktop/crates/taigi-desktop-soak/tests/typing_latency_keys.json")
+
     /// Every symbol of the shipped table in file order — the picker's list
     /// with nothing recent.
     static func shippedSymbols() throws -> [String] {
@@ -657,9 +661,13 @@ final class RecordingCandidatePresenter: CandidatePresenter {
 /// process, so every suite shares it — over the repository's dictionaries
 /// and with no data directory, so nothing a test types is learned.
 enum TestDesktopCore {
+    /// Set before the runtime's first use, by the one test that runs in a
+    /// process of its own and times the learning too (`TypingLatencyTests`).
+    nonisolated(unsafe) static var dataDirectory: URL?
+
     nonisolated(unsafe) static let runtime = DesktopCoreRuntime.configure(
         DesktopCoreRuntime.Configuration(
-            dataDirectory: nil,
+            dataDirectory: dataDirectory,
             dictionariesDirectory: TestFixtures.dictionaryDirectory,
             dictionaryStamp: 1,
             systemLocale: "en-US",

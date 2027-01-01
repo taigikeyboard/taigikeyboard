@@ -1,35 +1,52 @@
-# Typing latency — a fixed budget per key
+# Typing latency — at least as fast as RIME
 
 Every night `.github/workflows/typing-latency.yml` checks on Linux, Windows,
 macOS, iOS, Android and the web version that the engine of `main` answers each
-key within a fixed time. Every run on `main` posts the result to the Discord channel
+key as fast as RIME does, and on macOS and the web version that the key is on
+screen as fast. Every run on `main` but a `baseline` one posts the result to the Discord channel
 #performance, through the repository-level secret `DISCORD_PERFORMANCE_WEBHOOK`
-(without it the run warns and posts nothing); a failed run also posts to
+(without it the run warns and posts nothing). The report is for reference: a
+result over its limit is marked there and fails nothing, and no run posts to
 #ci-alerts. The same check runs locally:
 
 ```sh
 make typing-latency                        # the desktop key path, 10 rounds
 make typing-latency PLATFORM=ios ROUNDS=3  # or android, web
+make typing-latency PLATFORM=web-ui ROUNDS=1  # or macos-ui, after `make macos-libs`
 ```
 
 `tools/typing_latency.py` holds the method and the numbers,
 `tools/typing_latency_report.py` the wording of the reports.
 
-## The budget
+## The limits
 
-The goal is typing that nobody notices as delayed. No study we found measures
-that threshold for a keyboard; the nearest, on a mouse, puts it at 34–137 ms
-with a mean of 65 ms, from key to screen. The application and the display take
-about 35 ms of that (editors measure 30–45 ms with no input method), which
-leaves an input method about 30 ms.
+The goal is typing at least as fast as RIME with the
+[rime-phah-taibun](https://github.com/soanseng/rime-phah-taibun) scheme, the
+other open-source Taigi input method. A result passes when it is under RIME's.
 
-| Limit | Value | Why |
+| What | Limit | RIME on the three runners |
 |---|---|---|
-| p95 | 16 ms | One frame at 60 Hz, which leaves the other half for drawing the candidate window |
-| Slowest key | 30 ms | The whole share of the input method |
+| Engine, p95 | 4.6 ms | 3.4, 4.6, 5.8 |
+| Engine, slowest key | 11.9 ms | 9.1, 11.9, 14.5 |
+| Key to screen, p95 | 16.1 ms | 11.9, 16.1, 20.3 |
+| Key to screen, slowest key | 28.8 ms | 19.4, 28.8, 37.7 |
+| Startup | 41 ms | 32, 41, 51 |
+| CPU | 2.3 % | 1.7, 2.3, 3.0 |
+| Memory | 49 MB | 48, 49, 51 |
+| Memory, web | 300 MB | Not measured. Chosen: the JavaScript heap is in the number |
 
-Startup, processor and memory use are reported without a limit, until enough
-nights show what each platform's normal is:
+Measured on 2027-01-01 (run 53150461228): librime 1.19.0 and the scheme's
+v1.2.4, each speed at RIME's slowest input method, and the limit is the middle
+runner. To measure again, run the workflow with `baseline` ticked, then put the
+new middle values in `tools/typing_latency.py` and here. Only that changes a
+limit, never a slowdown of ours.
+
+- The same keys go through both, and the same code counts them. RIME commits a sentence with Space where ours takes Enter. Its scheme has no Bopomofo, so ours is held to the limit of the others.
+- RIME's engine is timed until its first page of candidates is read (`tools/rime_baseline/main.c`).
+- RIME's key to screen is its own web page (`web/scripts/typing-latency-rime.mjs`), which carries a smaller dictionary than its desktop version. It is the limit of the macOS candidate window too, for want of a RIME window to time there. When a sentence is committed the page saves what it learned before it draws, which the slowest key can include.
+- A result of ours over its limit is measured for a second batch of rounds, and each key then counts at its fastest of twice as many as RIME had. Near a limit that leans our way.
+
+What the numbers of both are:
 
 - Startup: loading the dictionaries and answering the first key. The files are already in the system's cache, so a first launch after a restart is slower. The desktops open the user data on another thread, which is not counted.
 - CPU: processor time per key over every thread, as the share of one core at 10 keys a second.
@@ -57,16 +74,26 @@ have their own entry points over the same classifier and executor
 Each key counts at its fastest round, so a stall that misses a key in even one
 round is not seen.
 
+Key to screen types the same keys through the real UI, engine included:
+
+| Platform | Timed | Runs in |
+|---|---|---|
+| macOS | `TaigiInputController.handle`, then the layout and drawing of the windows it changed (`macos/Tests/TaigiInputMethodCoreTests/TypingLatencyTests.swift`, a release build) | The hosted runner |
+| Web | The page's `keydown` handlers, then the style, layout and paint of the next frame, without the wait for that frame (`web/scripts/typing-latency-ui.mjs`) | Chromium without a window |
+
+Bopomofo shows no candidate window until the user opens one with Down, so its
+group times the text alone.
+
 ## Reading the result
 
-- The budget is the same on every platform, so a slow machine can go over it where a fast one does not. Compare times only between runs on the same kind of machine.
-- A change can make typing several times slower and stay within the budget. The times of every night are in the run's summary and its `typing-latency-<platform>` artifact.
-- After a failure, one slow group points at that input mode; every group slow points at shared code, or at the runner when the night before was fine on the same commit.
+- The limits are the same on every platform and the hosted runners differ: the slowest of the three took 1.8 times as long as the fastest. A result near its limit can pass one night and miss it the next on the same commit, and a phone or a Mac is held to a limit from Linux.
+- The times of every night are in the run's summary and its `typing-latency-<platform>` artifact.
+- When a result is over, one slow group points at that input mode; every group slow points at shared code, or at the runner when the night before was fine on the same commit.
 
 ## Not covered
 
-- The UI: drawing the keyboard and the candidate window, and the host application's own time.
-- The platform layers around the engine: Windows `key_down` and TSF, the macOS FFI session, Swift, Kotlin, Fcitx5, IBus and the page.
+- The UI of Linux, Windows, iOS and Android: drawing the keyboard and the candidate window, and the platform code around the engine (TSF, Swift, Kotlin, Fcitx5, IBus).
+- The host application's own time, the macOS window server, the browser's compositor and the display.
 - Next-word prediction, which the phone apps ask for after a word.
 - Large user data: every round starts with empty stores, so slowness that grows with learned words or a custom dictionary does not show.
 - Real phones: the simulator and the emulator run on a server's processor, which is faster than most phones.

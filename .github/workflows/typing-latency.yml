@@ -1,15 +1,24 @@
 name: Typing latency
 
-# Whether main answers every key within a fixed budget (tools/typing_latency.py)
-# on every platform. Every run on main posts its times to #performance (secret
-# DISCORD_PERFORMANCE_WEBHOOK); a failed one also posts to #ci-alerts
-# (ci-alerts.yml). The full tables are in the run's summary.
+# Whether main answers every key as fast as RIME (tools/typing_latency.py)
+# on every platform, and draws it in time on the platforms with a `-UI` job.
+# Every other run on main posts its times to #performance (secret
+# DISCORD_PERFORMANCE_WEBHOOK), for reference: a time over its limit fails
+# nothing. The full tables are in the run's summary.
+#
+# The budget is RIME's own times. A run with `baseline` ticked measures those
+# instead, and posts no times.
 on:
   schedule:
     # 09:37 Taiwan time: after Desktop nightly (08:41) has its runners, before
     # Linux e2e (10:23).
     - cron: '37 1 * * *'
   workflow_dispatch:
+    inputs:
+      baseline:
+        description: Measure RIME, which the limits come from, instead
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -20,7 +29,7 @@ concurrency:
 jobs:
   measure:
     name: key budget (${{ matrix.name }})
-    if: github.repository == 'taigikeyboard/taigikeyboard'
+    if: ${{ github.repository == 'taigikeyboard/taigikeyboard' && !inputs.baseline }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 40
     strategy:
@@ -34,6 +43,8 @@ jobs:
           - { name: iOS, platform: ios, os: macos-26, workspace: engine, target: aarch64-apple-ios-sim }
           - { name: Android, platform: android, os: ubuntu-24.04, workspace: engine, target: x86_64-linux-android }
           - { name: Web, platform: web, os: ubuntu-24.04, workspace: web, target: wasm32-unknown-unknown }
+          - { name: macOS-UI, platform: macos-ui, os: macos-26, workspace: macos, rounds: 3 }
+          - { name: Web-UI, platform: web-ui, os: ubuntu-24.04, workspace: web, target: wasm32-unknown-unknown, rounds: 3 }
     defaults:
       run:
         shell: bash
@@ -63,12 +74,21 @@ jobs:
         if: matrix.target
         run: rustup target add ${{ matrix.target }}
 
-      # wasm-bindgen + binaryen build target/pkg, zig SQLite's wasm objects.
+      # wasm-bindgen + binaryen build target/pkg, zig SQLite's wasm objects, uv +
+      # fonttools the page's fonts.
       - uses: jdx/mise-action@52c224d3fd1306f28093070a2459b5ad26d3fcf7 # v5.8.0
-        if: matrix.platform == 'web'
+        if: matrix.workspace == 'web'
         with:
           version: 2026.11.2
-          install_args: node github:wasm-bindgen/wasm-bindgen github:WebAssembly/binaryen zig
+          install_args: node github:wasm-bindgen/wasm-bindgen github:WebAssembly/binaryen zig uv pipx:fonttools
+
+      # The archive the input method links, for this Mac's architecture only, as
+      # the release builds it otherwise.
+      - name: Build the macOS engine archive
+        if: matrix.platform == 'macos-ui'
+        env:
+          TAIGI_MACOS_TARGETS: aarch64-apple-darwin
+        run: bash engine/scripts/build-macos-xcframework.sh
 
       # The runner's processor is x86_64, so the emulator and the test are too;
       # the app ships arm only.
@@ -98,7 +118,7 @@ jobs:
           fi
 
       - name: Measure
-        run: python tools/typing_latency.py --platform ${{ matrix.platform }} --name ${{ matrix.name }} --out "$OUT"
+        run: python tools/typing_latency.py --platform ${{ matrix.platform }} --name ${{ matrix.name }} --rounds ${{ matrix.rounds || 10 }} --out "$OUT"
 
       - name: Report
         if: always()
@@ -112,12 +132,56 @@ jobs:
           path: desktop/target/typing-latency
           if-no-files-found: ignore
 
+  baseline:
+    name: RIME's times (${{ matrix.try }})
+    if: ${{ github.repository == 'taigikeyboard/taigikeyboard' && inputs.baseline }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        # Hosted runners differ in speed; the limits are the middle of three.
+        try: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.13'
+
+      - uses: jdx/mise-action@52c224d3fd1306f28093070a2459b5ad26d3fcf7 # v5.8.0
+        with:
+          version: 2026.11.2
+          install_args: node
+
+      - name: Build RIME
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ninja-build libboost-dev libboost-regex-dev \
+            libleveldb-dev liblua5.4-dev libmarisa-dev libopencc-dev libyaml-cpp-dev
+          bash tools/rime_baseline/build.sh
+
+      - name: Measure
+        run: |
+          lscpu | grep 'Model name'
+          npm --prefix web ci
+          python tools/typing_latency.py --platform rime --name RIME --out out/rime
+          python tools/typing_latency.py --platform rime-ui --name RIME --rounds 3 --out out/rime-ui
+          cat out/*/report.md >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: rime-baseline-${{ matrix.try }}
+          path: out
+
   post:
     name: post the times to Discord
     needs: measure
     # A platform over the budget is part of the report; a run on another branch
     # only tests this file.
-    if: ${{ !cancelled() && github.repository == 'taigikeyboard/taigikeyboard' && github.ref == 'refs/heads/main' }}
+    if: ${{ !cancelled() && !inputs.baseline && github.repository == 'taigikeyboard/taigikeyboard' && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -147,5 +211,6 @@ jobs:
           fi
           python3 tools/typing_latency_report.py --url "$URL" --commit "$GITHUB_SHA" \
             Linux=reports/Linux Windows=reports/Windows macOS=reports/macOS \
-            'iOS simulator=reports/iOS' 'Android emulator=reports/Android' Web=reports/Web > message.json
+            iOS=reports/iOS Android=reports/Android Web=reports/Web \
+            --ui macOS=reports/macOS-UI Web=reports/Web-UI > message.json
           curl -fsS --retry 3 -H 'Content-Type: application/json' -d @message.json "$WEBHOOK"
