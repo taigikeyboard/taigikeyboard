@@ -43,12 +43,13 @@
       }
     },
     "shortcutSectionOutput": {
-      "comment": "Shortcuts pane, second block's header: the keys that end a composition into the document, and the switch for which script is written. 輸出 rather than 拍字 (USER 2026-09-10) — the block is about what reaches the document, not about the typing itself.",
+      "comment": "Shortcuts pane second block header (the keys that end a composition into the document) and General pane Output section header across desktops and web. 輸出 rather than 拍字 (USER 2026-09-10) — the block is about what reaches the document, not about the typing itself.",
       "scope": {
         "platforms": [
           "macos",
           "windows",
-          "linux"
+          "linux",
+          "web"
         ],
         "surfaces": [
           "host"

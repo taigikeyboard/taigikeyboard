@@ -124,7 +124,7 @@ extension KeyboardShortcuts.Name {
 /// rows, the handler registration, and the enable/disable gate — adding a case
 /// adds the action everywhere at once.
 /// The case order is the row order of the Shortcuts pane (USER 2026-09-21): the
-/// three switches in the order the General pane lists what they switch — Input Script,
+/// three switches in the order the General pane lists what they switch — Input Method / Romanization,
 /// Output Script, Candidate Display — then the windows a key raises, the ones used while
 /// typing first and the settings window last.
 enum ShortcutAction: CaseIterable, Sendable {

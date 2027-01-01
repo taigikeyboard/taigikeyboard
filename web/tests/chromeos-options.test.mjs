@@ -42,13 +42,32 @@ test("rows ChromeOS cannot honour are hidden, kept for Settings to read", () => 
     assert.match(rowOf(name), /<label class="setting" hidden>/, name);
   }
   for (const name of [
-    "inputMode",
+    "inputMethod",
+    "romanization",
     "candidateLayout",
     "candidateDisplayMode",
     "displayLanguage",
   ]) {
     assert.match(rowOf(name), /<label class="setting">/, name);
   }
+});
+
+test("General organizes rows under the 5 titled section headings", () => {
+  const generalEnd = form.indexOf("</details>");
+  const general = form.slice(0, generalEnd);
+  const headings = Array.from(
+    general.matchAll(/<h3 class="setting-group" data-i18n="([^"]+)">/g),
+    (match) => match[1],
+  );
+  assert.deepEqual(headings, [
+    "settings.outputScriptRoman",
+    "settings.tpsMode",
+    "desktop.shortcutSectionOutput",
+    "settings.autoSpaceSectionTitle",
+    "settings.candidateWindowSectionTitle",
+  ]);
+  assert.match(general, /<hr class="setting-divider">/);
+  assert.match(general, /data-also="inputMode lastRomanizationMode /);
 });
 
 test("the Shortcuts section is shown, for the worker's list", () => {

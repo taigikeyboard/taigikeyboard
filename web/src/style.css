@@ -322,6 +322,12 @@ summary:focus-visible {
   padding-left: 0.75rem;
 }
 
+.setting-divider {
+  margin: 0.75rem 0 0;
+  border: 0;
+  border-top: 1px solid var(--hairline);
+}
+
 .setting {
   display: flex;
   align-items: center;

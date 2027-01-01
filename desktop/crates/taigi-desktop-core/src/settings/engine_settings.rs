@@ -60,6 +60,26 @@ impl SettingChoice for InputMode {
     }
 }
 
+/// Top-level input method picker projected onto `INPUT_MODE` and
+/// `LAST_ROMANIZATION_MODE` (`settings.inputMethod`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum InputMethod {
+    Romanization,
+    Tps,
+}
+
+impl InputMethod {
+    pub const ALL: &'static [Self] = &[Self::Romanization, Self::Tps];
+
+    pub fn label_key(self) -> crate::strings::StringKey {
+        use crate::strings::StringKey;
+        match self {
+            Self::Romanization => StringKey::SettingsOutputScriptRoman,
+            Self::Tps => StringKey::SettingsTpsMode,
+        }
+    }
+}
+
 /// One of the two romanizations — the value Switch TPS returns to
 /// (`keys::LAST_ROMANIZATION_MODE`). Its own type so that TPS cannot be
 /// stored there: a stored `"tps"` is a value this type does not name and
@@ -82,6 +102,14 @@ impl Romanization {
         match self {
             Self::Tl => Self::Poj,
             Self::Poj => Self::Tl,
+        }
+    }
+
+    pub fn label_key(self) -> crate::strings::StringKey {
+        use crate::strings::StringKey;
+        match self {
+            Self::Tl => StringKey::SettingsTlMode,
+            Self::Poj => StringKey::SettingsPojMode,
         }
     }
 }

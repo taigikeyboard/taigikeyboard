@@ -11,10 +11,11 @@ import {
   expectState,
   expectText,
   firstSection,
-  inputMode,
+  inputMethod,
   open,
   panel,
   preedit,
+  romanization,
   setRootTextSize,
   settled,
   TIER,
@@ -68,12 +69,12 @@ test("the sidebar remembers being closed", async ({ page }) => {
 test("a narrow window opens the sidebar as a drawer", async ({ page }) => {
   await page.setViewportSize({ width: 500, height: 700 });
   const editor = await open(page);
-  await expect(inputMode(page)).toBeHidden();
+  await expect(inputMethod(page)).toBeHidden();
   await toggle(page).click();
-  await expect(inputMode(page)).toBeVisible();
+  await expect(inputMethod(page)).toBeVisible();
   await expect(toggle(page)).toHaveAttribute("aria-expanded", "true");
   await page.getByRole("button", { name: "Close" }).click();
-  await expect(inputMode(page)).toBeHidden();
+  await expect(inputMethod(page)).toBeHidden();
   await expect(toggle(page)).toHaveAttribute("aria-expanded", "false");
   await expect(editor).toBeVisible();
 });
@@ -131,7 +132,7 @@ test("the drawer's values stay readable at a large text size", async ({
 test("every section starts folded and unfolds on a click", async ({ page }) => {
   await open(page, { folded: true });
   const moe = page.locator('input[name="moeDictEnabled"]');
-  await expect(inputMode(page)).toBeHidden();
+  await expect(inputMethod(page)).toBeHidden();
   await expect(page.getByLabel("Appearance")).toBeHidden();
   await expect(moe).toBeHidden();
   await page.locator("summary").nth(3).click();
@@ -167,17 +168,38 @@ test("the settings chord opens and closes the sidebar", async ({ page }) => {
   await expect(toggle(page)).toHaveAttribute("aria-expanded", "true");
 });
 
-test("Input Mode reaches the session and survives a reload", async ({
+test("Input Method reaches the session, remembers POJ across TPS, and stores no fake keys", async ({
   page,
 }) => {
   // trace: tps_layout.rs KEYS '8' → ㄚ.
   const editor = await open(page);
-  await inputMode(page).selectOption("tps");
+  const toneSelect = page.locator('select[name="toneInputScheme"]');
+  await romanization(page).selectOption("poj");
+  await inputMethod(page).selectOption("tps");
+  await expect(romanization(page)).toBeDisabled();
+  await expect(romanization(page)).toHaveValue("poj");
+  await expect(toneSelect).toBeDisabled();
   await editor.focus();
   await editor.press("8");
   await expect(preedit(page)).toContainText("ㄚ");
   await page.reload();
-  await expect(inputMode(page)).toHaveValue("tps");
+  await expect(inputMethod(page)).toHaveValue("tps");
+  await expect(romanization(page)).toBeDisabled();
+  await expect(romanization(page)).toHaveValue("poj");
+  await expect(toneSelect).toBeDisabled();
+
+  const storedKeys = await page.evaluate(() =>
+    Object.keys(
+      JSON.parse(localStorage.getItem("taigi.settings") ?? "{}").values ?? {},
+    ),
+  );
+  expect(storedKeys).not.toContain("inputMethod");
+  expect(storedKeys).not.toContain("romanization");
+
+  await inputMethod(page).selectOption("romanization");
+  await expect(romanization(page)).toBeEnabled();
+  await expect(romanization(page)).toHaveValue("poj");
+  await expect(toneSelect).toBeEnabled();
 });
 
 test("Candidate Display reaches the session", async ({ page }) => {
@@ -193,17 +215,17 @@ test("a chord's write shows in the form", async ({ page }) => {
   // trace: Ctrl+Alt+C = ToggleRomanization, TL → POJ.
   const editor = await open(page);
   await editor.press(`${TIER}+c`);
-  await expect(inputMode(page)).toHaveValue("poj");
+  await expect(romanization(page)).toHaveValue("poj");
 });
 
 test("a form change keeps what a chord wrote", async ({ page }) => {
   const editor = await open(page);
   await editor.press(`${TIER}+c`);
-  await expect(inputMode(page)).toHaveValue("poj");
+  await expect(romanization(page)).toHaveValue("poj");
   await page.getByLabel("Appearance").selectOption("dark");
-  await expect(inputMode(page)).toHaveValue("poj");
+  await expect(romanization(page)).toHaveValue("poj");
   await page.reload();
-  await expect(inputMode(page)).toHaveValue("poj");
+  await expect(romanization(page)).toHaveValue("poj");
 });
 
 test("Appearance pins the theme before first paint", async ({ page }) => {
@@ -225,7 +247,8 @@ test("Appearance pins the theme before first paint", async ({ page }) => {
 
 test("a stored value no control offers shows the default", async ({ page }) => {
   await open(page, { settings: { inputMode: "bopomofo" } });
-  await expect(inputMode(page)).toHaveValue("tl");
+  await expect(inputMethod(page)).toHaveValue("romanization");
+  await expect(romanization(page)).toHaveValue("tl");
 });
 
 test("the panel stays inside the editor at its foot", async ({ page }) => {
@@ -282,9 +305,9 @@ test("a document with no revision takes a form change", async ({ page }) => {
   });
   await page.reload();
   await expect(editor).toHaveAttribute("contenteditable", "true");
-  await inputMode(page).selectOption("tps");
+  await inputMethod(page).selectOption("tps");
   await page.reload();
-  await expect(inputMode(page)).toHaveValue("tps");
+  await expect(inputMethod(page)).toHaveValue("tps");
 });
 
 test.describe(() => {
@@ -335,9 +358,9 @@ test("/ moves into the editor from anywhere but a text field", async ({
   await page.getByLabel("Romanization Auto-Space").focus();
   await page.keyboard.press("/");
   await expect(editor).toBeFocused();
-  await inputMode(page).focus();
+  await inputMethod(page).focus();
   await page.keyboard.press("/");
-  await expect(inputMode(page)).toBeFocused();
+  await expect(inputMethod(page)).toBeFocused();
 });
 
 // ZenPen's page: the title and the text, nothing drawn around them once loaded.
@@ -603,7 +626,7 @@ test("c affricate and f hyphen toggles grey out under TPS", async ({
   await expect(fToggle).toBeDisabled();
   await expect(fToggle).toBeChecked();
 
-  await inputMode(page).selectOption("tl");
+  await inputMethod(page).selectOption("romanization");
   await expect(cToggle).toBeEnabled();
   await expect(cToggle).toBeChecked();
   await expect(fToggle).toBeEnabled();
@@ -626,7 +649,7 @@ test("TPS auto-correct toggle greys outside TPS and keeps value", async ({
   await expect(tpsHeading).toBeHidden();
   await expect(tpsRule).toBeHidden();
 
-  await inputMode(page).selectOption("tps");
+  await inputMethod(page).selectOption("tps");
   await expect(tpsAutoCorrect).toBeEnabled();
   await expect(tpsAutoCorrect).toBeChecked();
   await expect(tpsHeading).toBeVisible();
@@ -642,12 +665,12 @@ test("TPS auto-correct toggle greys outside TPS and keeps value", async ({
   await expect(tpsHeading).toBeHidden();
   await expect(tpsRule).toBeHidden();
 
-  await inputMode(page).selectOption("tl");
+  await inputMethod(page).selectOption("romanization");
   await expect(tpsAutoCorrect).toBeDisabled();
   await expect(tpsAutoCorrect).not.toBeChecked();
   await expect(tpsRule).toBeHidden();
 
-  await inputMode(page).selectOption("tps");
+  await inputMethod(page).selectOption("tps");
   await expect(tpsAutoCorrect).toBeEnabled();
   await expect(tpsAutoCorrect).not.toBeChecked();
   await expect(tpsRule).toBeHidden();
@@ -702,8 +725,9 @@ test("a section's reset takes back its own rows and keeps the language", async (
       candidateAppearanceMode: "dark",
     },
   });
-  await resetSectionOf(page, 'select[name="inputMode"]').click();
-  await expect(inputMode(page)).toHaveValue("tl");
+  await resetSectionOf(page, 'select[name="inputMethod"]').click();
+  await expect(inputMethod(page)).toHaveValue("romanization");
+  await expect(romanization(page)).toHaveValue("tl");
   await expect(page.locator('select[name="displayLanguage"]')).toHaveValue(
     "en",
   );
@@ -1218,7 +1242,7 @@ test("TPS Manual Conversion toggle follows Input Mode, persists, and converts on
   await expect(innVariantRow).toBeHidden();
   await expect(innVariantSelect).toHaveValue("false");
 
-  await inputMode(page).selectOption("tps");
+  await inputMethod(page).selectOption("tps");
   await expect(manualToggle).toBeEnabled();
   await expect(manualToggle).toBeChecked();
   await expect(innVariantRow).toBeVisible();
@@ -1254,7 +1278,7 @@ test("TPS Manual Conversion toggle follows Input Mode, persists, and converts on
   // Selecting `ㄧ→ㆪ→ㆳ→ㄧ` turns `ㄧ` into a 3-cycle and persists across reload.
   await innVariantSelect.selectOption("true");
   await page.reload();
-  await expect(inputMode(page)).toHaveValue("tps");
+  await expect(inputMethod(page)).toHaveValue("tps");
   await expect(innVariantRow).toBeVisible();
   await expect(innVariantSelect).toHaveValue("true");
   await expect(editor).toHaveAttribute("contenteditable", "true");
@@ -1274,7 +1298,7 @@ test("TPS Manual Conversion toggle follows Input Mode, persists, and converts on
   await manualToggle.uncheck();
   await expect(innVariantRow).toBeHidden();
   await page.reload();
-  await expect(inputMode(page)).toHaveValue("tps");
+  await expect(inputMethod(page)).toHaveValue("tps");
   await expect(manualToggle).not.toBeChecked();
   await expect(innVariantRow).toBeHidden();
   await expect(editor).toHaveAttribute("contenteditable", "true");
@@ -1288,10 +1312,10 @@ test("TPS Manual Conversion toggle follows Input Mode, persists, and converts on
 
   // Switching away greys out parent & hides nested row while preserving state;
   // re-enabling shows nested row; General reset restores defaults (ON / ㄧ↔ㆪ).
-  await inputMode(page).selectOption("tl");
+  await inputMethod(page).selectOption("romanization");
   await expect(manualToggle).toBeDisabled();
   await expect(innVariantRow).toBeHidden();
-  await inputMode(page).selectOption("tps");
+  await inputMethod(page).selectOption("tps");
   await expect(manualToggle).not.toBeChecked();
   await expect(innVariantRow).toBeHidden();
   await manualToggle.check();
@@ -1360,7 +1384,7 @@ test("auto-space settings follow the 3-row cascade, dim under TPS, and reset", a
   await expect(hanLoInWord).toBeEnabled();
 
   // TPS keeps all three visible and dimmed while preserving stored checked states.
-  await inputMode(page).selectOption("tps");
+  await inputMethod(page).selectOption("tps");
   await expect(autoSpace).toBeVisible();
   await expect(hanLoAutoSpace).toBeVisible();
   await expect(hanLoInWord).toBeVisible();
@@ -1376,7 +1400,8 @@ test("auto-space settings follow the 3-row cascade, dim under TPS, and reset", a
 
   // Resetting General clears all three back to unchecked defaults.
   await resetSectionOf(page, '[name="autoSpaceEnabled"]').click();
-  await expect(inputMode(page)).toHaveValue("tl");
+  await expect(inputMethod(page)).toHaveValue("romanization");
+  await expect(romanization(page)).toHaveValue("tl");
   await expect(autoSpace).not.toBeChecked();
   await expect(hanLoAutoSpace).not.toBeChecked();
   await expect(hanLoInWord).not.toBeChecked();

@@ -62,8 +62,8 @@ final class SettingsStore: @unchecked Sendable {
             defaultValue: KeyboardLayout.qwerty,
         )
         /// The romanization Switch TPS returns to: the one last left for
-        /// TPS. Written only by `switchInputMode(_:)`, with the core's answer;
-        /// read only by the core, through that request — `tl` or `poj`, and
+        /// TPS. Written by `switchInputMode(_:)` when leaving romanization for
+        /// TPS, and by `setRomanization(_:)` while in TPS — `tl` or `poj`, and
         /// absent reads as TL (desktop-core `keys::LAST_ROMANIZATION_MODE`).
         static let lastRomanizationMode = SettingsKey(
             name: "lastRomanizationMode",
@@ -1126,6 +1126,50 @@ final class SettingsStore: @unchecked Sendable {
         }
         userDefaults.set(answer.inputMode.rawValue, forKey: Keys.inputMode.name)
         return answer.inputMode
+    }
+
+    /// Projected top-level input method derived from `inputMode`.
+    var inputMethod: GeneralInputMethod {
+        inputMode == .tps ? .tps : .romanization
+    }
+
+    /// Romanization shown by the General picker: the active romanization, or
+    /// the remembered `lastRomanizationMode` while TPS is active.
+    var displayedRomanization: RomanizationScript {
+        if inputMode != .tps {
+            return inputMode == .poj ? .poj : .tl
+        }
+        return userDefaults.string(forKey: Keys.lastRomanizationMode.name) == InputMode.poj.rawValue ? .poj : .tl
+    }
+
+    /// Switches the projected `Input Method` picker while preserving
+    /// `lastRomanizationMode` across trips through TPS.
+    @discardableResult
+    func setInputMethod(_ method: GeneralInputMethod) -> InputMode? {
+        switch method {
+        case .tps:
+            if inputMode == .tps {
+                return .tps
+            }
+            return switchInputMode(.pick(.tps))
+        case .romanization:
+            if inputMode == .tps {
+                return switchInputMode(.toggleTps)
+            }
+            return inputMode
+        }
+    }
+
+    /// Switches the projected `Romanization` picker: updates `inputMode`
+    /// directly when typing romanization, or updates `lastRomanizationMode`
+    /// without leaving TPS.
+    @discardableResult
+    func setRomanization(_ script: RomanizationScript) -> InputMode? {
+        if inputMode == .tps {
+            userDefaults.set(script.inputMode.rawValue, forKey: Keys.lastRomanizationMode.name)
+            return .tps
+        }
+        return switchInputMode(.pick(script.inputMode))
     }
 
     /// The pane the settings window shows. Written as well as read, because a

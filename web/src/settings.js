@@ -2,10 +2,12 @@
 // shape and key spellings, is what the session reads: each form control is named
 // after its key, and the markup's selected option or `checked` is that key's
 // default. `data-boolean` marks a select over a stored boolean, `data-requires` a
-// checkbox that greys, keeping its value, while the one it names is off. A
-// section's `.setting-reset` drops its rows' keys, and those in `data-also`, which
-// no row shows. `data-keep` marks a row it leaves: as on the desktops, a reset does
-// not switch the language under the user.
+// checkbox that greys, keeping its value, while the one it names is off, and
+// `data-projected` marks a control derived from persisted keys rather than
+// stored under its own `name`. A section's `.setting-reset` drops its non-projected
+// rows' keys, and those in `data-also`, which no row shows. `data-keep` marks a
+// row it leaves: as on the desktops, a reset does not switch the language under
+// the user.
 
 import { setDisplayLanguage } from "./i18n.js";
 
@@ -107,7 +109,11 @@ export class Settings {
         target instanceof HTMLInputElement ||
         target instanceof HTMLSelectElement
       ) {
-        this.#write(target.name, storedValue(target));
+        if ("projected" in target.dataset) {
+          this.#writeProjected(target.name, target.value);
+        } else {
+          this.#write(target.name, storedValue(target));
+        }
         onChange(this.json);
       }
     });
@@ -170,6 +176,9 @@ export class Settings {
         this.#form.querySelectorAll("[name]")
       );
     for (const control of controls) {
+      if ("projected" in control.dataset) {
+        continue;
+      }
       const value = values[control.name];
       if (control instanceof HTMLInputElement && control.type === "checkbox") {
         control.checked =
@@ -207,11 +216,13 @@ export class Settings {
       fontType,
       hanLoAutoSpaceEnabled,
       hanLoInWordHyphenEnabled,
-      inputMode,
+      inputMethod,
       hanLoMixedEnabled,
       isTranslateSwapped,
       khinsiannInHanjiEnabled,
       outputBothScripts,
+      romanization,
+      toneInputScheme,
       tpsAutoCorrectEnabled,
       tpsDirectCandidateWindowEnabled,
       tpsKeyboardShown,
@@ -230,8 +241,20 @@ export class Settings {
         control.disabled = !required.checked;
       }
     }
+    // Project Input Method × Romanization onto `inputMode` and
+    // `lastRomanizationMode` without storing fake keys.
+    const storedMode =
+      values.inputMode === "poj" || values.inputMode === "tps"
+        ? values.inputMode
+        : "tl";
+    const lastRoman = values.lastRomanizationMode === "poj" ? "poj" : "tl";
+    const isTyping = storedMode === "tps";
+    inputMethod.value = isTyping ? "tps" : "romanization";
+    romanization.value = isTyping ? lastRoman : storedMode;
+    romanization.disabled = isTyping;
+    // TPS ignores `toneInputScheme`, so Tone Keys greys alongside c/f/layout.
+    toneInputScheme.disabled = isTyping;
     // The row stays in its place outside TPS: the choice waits for the way back.
-    const isTyping = inputMode.value === "tps";
     tpsKeyboardShown.disabled = !isTyping;
     // TPS maps `c` and `f` to phonetic glyphs (`allows_c_affricate`,
     // `allows_f_hyphen`), while stored switches keep their values.
@@ -329,6 +352,43 @@ export class Settings {
   }
 
   /**
+   * Projects changes from `data-projected` controls onto the real persisted
+   * keys (`inputMode`, `lastRomanizationMode`) without storing fake names.
+   * @param {string} name
+   * @param {string} value
+   * @returns {void}
+   */
+  #writeProjected(name, value) {
+    const { values } = this.#document;
+    const storedMode =
+      values.inputMode === "poj" || values.inputMode === "tps"
+        ? values.inputMode
+        : "tl";
+    const lastRoman = values.lastRomanizationMode === "poj" ? "poj" : "tl";
+    if (name === "inputMethod") {
+      if (value === "tps") {
+        if (storedMode !== "tps") {
+          values.lastRomanizationMode = storedMode;
+        }
+        values.inputMode = "tps";
+      } else if (storedMode === "tps") {
+        values.inputMode = lastRoman;
+      }
+      this.#changed();
+      return;
+    }
+    if (name === "romanization") {
+      const target = value === "poj" ? "poj" : "tl";
+      if (storedMode === "tps") {
+        values.lastRomanizationMode = target;
+      } else {
+        values.inputMode = target;
+      }
+      this.#changed();
+    }
+  }
+
+  /**
    * @param {HTMLElement} button
    * @returns {void}
    */
@@ -338,7 +398,9 @@ export class Settings {
     if (section) {
       const resettable =
         /** @type {NodeListOf<HTMLInputElement | HTMLSelectElement>} */ (
-          section.querySelectorAll("[name]:not([data-keep])")
+          section.querySelectorAll(
+            "[name]:not([data-keep]):not([data-projected])",
+          )
         );
       for (const { name } of resettable) {
         delete values[name];

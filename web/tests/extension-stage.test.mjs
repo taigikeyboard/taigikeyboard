@@ -42,7 +42,8 @@ test("the extension options form hides only the key panel and font rows", () => 
     assert.match(rowOf(form, name), /<label class="setting" hidden>/, name);
   }
   for (const name of [
-    "inputMode",
+    "inputMethod",
+    "romanization",
     "candidateLayout",
     "candidateDisplayMode",
     "candidateAppearanceMode",

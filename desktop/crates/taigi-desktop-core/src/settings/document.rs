@@ -19,8 +19,8 @@ use serde_json::Value;
 
 use super::choices::{KeyboardLayout, SettingChoice};
 use super::engine_settings::{
-    next_input_mode, CandidateDisplayMode, DictionarySourceToggles, EngineSettings, InputMode,
-    InputModeRequest, KautianSubcollections, SyllableSeparator,
+    next_input_mode, CandidateDisplayMode, DictionarySourceToggles, EngineSettings, InputMethod,
+    InputMode, InputModeRequest, KautianSubcollections, Romanization, SyllableSeparator,
 };
 use super::keys;
 use crate::strings::DisplayLanguage;
@@ -246,6 +246,73 @@ impl SettingsDocument {
         self.choice::<InputMode>(&keys::INPUT_MODE) == InputMode::Tps
     }
 
+    /// Projected top-level input method derived from `INPUT_MODE`.
+    pub fn input_method(&self) -> InputMethod {
+        if self.is_typing_tps() {
+            InputMethod::Tps
+        } else {
+            InputMethod::Romanization
+        }
+    }
+
+    /// Romanization shown in the General picker: the active romanization, or
+    /// the remembered `LAST_ROMANIZATION_MODE` while TPS is active.
+    pub fn displayed_romanization(&self) -> Romanization {
+        self.choice::<InputMode>(&keys::INPUT_MODE)
+            .romanization()
+            .unwrap_or_else(|| self.choice(&keys::LAST_ROMANIZATION_MODE))
+    }
+
+    /// Switches the projected `Input Method` picker while preserving
+    /// `LAST_ROMANIZATION_MODE` across trips through TPS.
+    pub fn set_input_method(&mut self, method: InputMethod) -> InputMode {
+        match method {
+            InputMethod::Tps => {
+                if self.is_typing_tps() {
+                    InputMode::Tps
+                } else {
+                    self.switch_input_mode(InputModeRequest::Pick(InputMode::Tps))
+                }
+            }
+            InputMethod::Romanization => {
+                if self.is_typing_tps() {
+                    let target = self.displayed_romanization().input_mode();
+                    self.switch_input_mode(InputModeRequest::Pick(target))
+                } else {
+                    self.choice(&keys::INPUT_MODE)
+                }
+            }
+        }
+    }
+
+    /// Switches the projected `Romanization` picker: updates `INPUT_MODE`
+    /// directly when typing romanization, or updates `LAST_ROMANIZATION_MODE`
+    /// without leaving TPS.
+    pub fn set_romanization(&mut self, romanization: Romanization) -> InputMode {
+        if self.is_typing_tps() {
+            self.set_choice(&keys::LAST_ROMANIZATION_MODE, romanization);
+            InputMode::Tps
+        } else {
+            self.switch_input_mode(InputModeRequest::Pick(romanization.input_mode()))
+        }
+    }
+
+    /// Whether the Romanization picker is editable (disabled under TPS).
+    pub fn allows_romanization(&self) -> bool {
+        !self.is_typing_tps()
+    }
+
+    /// Whether the Keyboard Layout picker takes effect (disabled under TPS).
+    pub fn allows_keyboard_layout(&self) -> bool {
+        !self.is_typing_tps()
+    }
+
+    /// Whether Tone Keys takes effect (disabled under TPS, which ignores
+    /// `toneInputScheme`).
+    pub fn allows_tone_input_scheme(&self) -> bool {
+        !self.is_typing_tps()
+    }
+
     /// Whether Annotate in Brackets takes effect: a cell shows Hanji, and the
     /// input mode is not TPS, whose Hanji conversion commits as shown — only
     /// the picked words would carry brackets and none a space after
@@ -365,7 +432,7 @@ impl SettingsDocument {
     /// glyphs keep their QWERTY positions. macOS twin: the picker binding
     /// and `TaigiInputController` keyboard override (QWERTY under TPS).
     pub fn key_reading_layout(&self) -> KeyboardLayout {
-        if self.is_typing_tps() {
+        if !self.allows_keyboard_layout() {
             return KeyboardLayout::Qwerty;
         }
         self.choice(&keys::KEYBOARD_LAYOUT)
@@ -1392,5 +1459,65 @@ mod tests {
         doc.set_choice(&keys::INPUT_MODE, InputMode::Tps);
         assert!(doc.is_tps_manual_conversion_enabled());
         assert!(!doc.is_tps_manual_conversion_inn_variant_enabled());
+    }
+
+    #[test]
+    fn projected_input_method_and_romanization_preserve_last_romanization_and_gating() {
+        let mut doc = SettingsDocument::default();
+        assert_eq!(doc.input_method(), InputMethod::Romanization);
+        assert_eq!(doc.displayed_romanization(), Romanization::Tl);
+        assert!(doc.allows_romanization());
+        assert!(doc.allows_keyboard_layout());
+        assert!(doc.allows_tone_input_scheme());
+
+        assert_eq!(doc.set_romanization(Romanization::Poj), InputMode::Poj);
+        assert_eq!(doc.choice(&keys::INPUT_MODE), InputMode::Poj);
+        assert_eq!(doc.displayed_romanization(), Romanization::Poj);
+
+        let rev_before_noop = doc.revision;
+        assert_eq!(
+            doc.set_input_method(InputMethod::Romanization),
+            InputMode::Poj
+        );
+        assert_eq!(doc.revision, rev_before_noop);
+
+        assert_eq!(doc.set_input_method(InputMethod::Tps), InputMode::Tps);
+        assert_eq!(doc.input_method(), InputMethod::Tps);
+        assert_eq!(doc.choice(&keys::LAST_ROMANIZATION_MODE), Romanization::Poj);
+        assert_eq!(doc.displayed_romanization(), Romanization::Poj);
+        assert!(!doc.allows_romanization());
+        assert!(!doc.allows_keyboard_layout());
+        assert!(!doc.allows_tone_input_scheme());
+
+        assert_eq!(doc.set_romanization(Romanization::Tl), InputMode::Tps);
+        assert_eq!(doc.displayed_romanization(), Romanization::Tl);
+        assert_eq!(doc.choice(&keys::INPUT_MODE), InputMode::Tps);
+
+        assert_eq!(doc.set_romanization(Romanization::Poj), InputMode::Tps);
+        assert_eq!(
+            doc.set_input_method(InputMethod::Romanization),
+            InputMode::Poj
+        );
+        assert!(doc.allows_romanization());
+        assert!(doc.allows_keyboard_layout());
+        assert!(doc.allows_tone_input_scheme());
+
+        doc.set_string(&keys::DISPLAY_LANGUAGE, DisplayLanguage::Japanese.tag());
+        doc.set_i64(&keys::UPDATE_NEXT_CHECK_MS, 42);
+        doc.set_choice(
+            &keys::SELECTED_SETTINGS_PANE,
+            crate::settings::SettingsPane::Appearance,
+        );
+        doc.reset_general();
+        assert_eq!(doc.input_method(), InputMethod::Romanization);
+        assert_eq!(doc.displayed_romanization(), Romanization::Tl);
+        assert!(!doc.contains(keys::INPUT_MODE.name));
+        assert!(!doc.contains(keys::LAST_ROMANIZATION_MODE.name));
+        assert_eq!(doc.display_language(), DisplayLanguage::Japanese);
+        assert_eq!(doc.i64(&keys::UPDATE_NEXT_CHECK_MS), 42);
+        assert_eq!(
+            doc.choice(&keys::SELECTED_SETTINGS_PANE),
+            crate::settings::SettingsPane::Appearance
+        );
     }
 }

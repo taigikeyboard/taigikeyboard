@@ -713,3 +713,102 @@ fn auto_space_cascade_captions_follow_parent_switches_and_tps() {
         }
     }
 }
+
+#[test]
+fn general_sections_render_and_tps_dims_romanization_and_tone_keys_while_preserving_poj() {
+    use taigi_desktop_core::settings::{InputMode, Romanization};
+    use taigi_desktop_core::strings::{DisplayLanguage, StringKey, StringResolver};
+
+    let strings = StringResolver::new(DisplayLanguage::English);
+    let dir = directory_with_settings(|document| {
+        document.set_string(&keys::DISPLAY_LANGUAGE, DisplayLanguage::English.tag());
+        document.set_choice(&keys::INPUT_MODE, InputMode::Poj);
+    });
+    let mut pump = planned(&dir, SettingsPane::General, false).expect("general plans");
+
+    // All 5 titled section headers are present.
+    for title_key in [
+        StringKey::SettingsOutputScriptRoman,
+        StringKey::SettingsTpsMode,
+        StringKey::DesktopShortcutSectionOutput,
+        StringKey::SettingsAutoSpaceSectionTitle,
+        StringKey::SettingsCandidateWindowSectionTitle,
+    ] {
+        assert!(
+            !text_blocks_matching(&pump, strings.resolve(title_key)).is_empty(),
+            "missing section title {title_key:?}"
+        );
+    }
+
+    // "Romanization" appears twice: once as the row label (enabled, full opacity)
+    // and once as the section header (default opacity).
+    let roman_blocks =
+        text_blocks_matching(&pump, strings.resolve(StringKey::SettingsOutputScriptRoman));
+    assert_eq!(roman_blocks.len(), 2);
+    assert!(roman_blocks
+        .iter()
+        .all(|(_, opacity, _)| *opacity != Some(cards::DISABLED_LABEL_OPACITY)));
+
+    // Switch Input Method to Phonetic Symbols (index 1).
+    let method_combo = find_row_combo_box(&pump, strings.resolve(StringKey::SettingsInputMethod));
+    let revision = pump
+        .event_revision(method_combo, EventId::ComboBoxSelectionChanged)
+        .expect("Input Method listens for selection");
+    pump.queue_event(QueuedEvent::new(
+        method_combo,
+        EventId::ComboBoxSelectionChanged,
+        revision,
+        EventPayload::SelectionIndex(Some(1)),
+    ));
+    assert_eq!(pump.dispatch_events(), Ok(1));
+    pump.dispatch_components(16).expect("components dispatch");
+
+    // Under TPS, the Romanization row label dims while its section header stays full opacity.
+    let roman_blocks_tps =
+        text_blocks_matching(&pump, strings.resolve(StringKey::SettingsOutputScriptRoman));
+    assert_eq!(roman_blocks_tps.len(), 2);
+    assert_eq!(
+        roman_blocks_tps
+            .iter()
+            .filter(|(_, opacity, _)| *opacity == Some(cards::DISABLED_LABEL_OPACITY))
+            .count(),
+        1,
+        "only the Romanization row label should dim under TPS"
+    );
+
+    // Tone Keys header and caption also dim under TPS.
+    for (key, expected) in [
+        (
+            StringKey::SettingsToneInputScheme,
+            cards::DISABLED_LABEL_OPACITY,
+        ),
+        (
+            StringKey::SettingsToneSchemeStandardInfo,
+            cards::DISABLED_LABEL_OPACITY,
+        ),
+    ] {
+        let blocks = text_blocks_matching(&pump, strings.resolve(key));
+        assert_eq!(blocks.len(), 1, "{key:?}");
+        assert_eq!(blocks[0].1, Some(expected), "{key:?}");
+    }
+
+    // Switching Input Method back to Romanization (index 0) restores POJ.
+    let method_combo = find_row_combo_box(&pump, strings.resolve(StringKey::SettingsInputMethod));
+    let revision = pump
+        .event_revision(method_combo, EventId::ComboBoxSelectionChanged)
+        .expect("Input Method listens for selection");
+    pump.queue_event(QueuedEvent::new(
+        method_combo,
+        EventId::ComboBoxSelectionChanged,
+        revision,
+        EventPayload::SelectionIndex(Some(0)),
+    ));
+    assert_eq!(pump.dispatch_events(), Ok(1));
+    pump.dispatch_components(16).expect("components dispatch");
+
+    let document = SettingsFileStore::new(dir.path())
+        .load()
+        .expect("load settings");
+    assert_eq!(document.choice(&keys::INPUT_MODE), InputMode::Poj);
+    assert_eq!(document.displayed_romanization(), Romanization::Poj);
+}
