@@ -10,12 +10,12 @@ name: Linux e2e
 # (PR3a); their own install check lives in linux-build.yml.
 #
 # USER 2026-09-25: schedule only ("switch everything to scheduled runs") — no pull_request
-# trigger. The whole distribution matrix runs nightly (USER 2026-09-24:
-# 03:00 Taiwan time = 19:00 UTC) and on demand. A scheduled failure mails whoever
+# trigger. The whole distribution matrix runs daily and on demand. A scheduled failure mails whoever
 # last edited the cron.
 on:
   schedule:
-    - cron: '0 19 * * *'
+    # 10:23 Taiwan time.
+    - cron: '23 2 * * *'
   workflow_dispatch:
 
 permissions:

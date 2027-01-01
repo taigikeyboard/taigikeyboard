@@ -8,8 +8,8 @@ name: Desktop nightly
 # nothing; `force` rebuilds an unchanged `main`.
 on:
   schedule:
-    # 00:41 Asia/Taipei. Not a minute on a multiple of 5 (web.yml says why).
-    - cron: '41 16 * * *'
+    # 08:41 Taiwan time.
+    - cron: '41 0 * * *'
   workflow_dispatch:
     inputs:
       force:

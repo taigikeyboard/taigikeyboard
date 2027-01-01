@@ -106,6 +106,6 @@ Rules: an e2e failure is an observed failure and goes through the normal bugfix 
 ## Decisions
 
 1. A desktop-session run that finds its VM powered off, unreachable or locked reports `skipped` with the reason, never a failure.
-2. The Linux CI matrix is scheduled only: nightly 19:00 UTC plus `workflow_dispatch`, no pull-request trigger (`.github/workflows/linux-e2e.yml`).
+2. The Linux CI matrix is scheduled only: daily at 02:23 UTC (10:23 Taiwan time) plus `workflow_dispatch`, no pull-request trigger (`.github/workflows/linux-e2e.yml`).
 3. macOS, Windows, Android and iOS are tested by hand; no e2e driver is planned for them.
 4. A screenshot per step is kept in the run dir as evidence, never asserted on.

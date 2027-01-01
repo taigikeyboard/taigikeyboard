@@ -9,8 +9,8 @@ name: Taigitv watch
 # Details: dictionary/docs/SOURCES.md § taigitv.
 on:
   schedule:
-    # Monday 09:00 Taiwan time.
-    - cron: '0 1 * * 1'
+    # Monday 11:43 Taiwan time.
+    - cron: '43 3 * * 1'
   workflow_dispatch:
 
 permissions: {}

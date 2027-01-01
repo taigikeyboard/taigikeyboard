@@ -16,7 +16,8 @@ name: Rust dependency audit
 # engine's run, but each lockfile pins its own third-party versions.
 on:
   schedule:
-    - cron: '0 0 * * 1'
+    # Monday 10:52 Taiwan time.
+    - cron: '52 2 * * 1'
   workflow_dispatch:
   pull_request:
     paths:

@@ -13,7 +13,8 @@ name: Rust dependency audit (Windows deny)
 # for every workspace by rust-audit.yml's cargo audit, which keeps windows/.
 on:
   schedule:
-    - cron: '0 0 * * 1'
+    # Monday 11:08 Taiwan time.
+    - cron: '8 3 * * 1'
   workflow_dispatch:
   pull_request:
     paths:

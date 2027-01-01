@@ -18,10 +18,10 @@ current-at-release values when cutting a dictionary refresh.
 - **Notes**: Multi-sheet; pipeline `select`/`expand`/`merge` stages
   handle the pivoting. Largest single source (~49k rows).
 - **Update watch**: `.github/workflows/kautian-watch.yml` downloads
-  <https://sutian.moe.edu.tw/media/senn/ods/kautian.ods> daily at 00:00 UTC
-  (08:00 Taiwan time), with HTTPS certificate verification. The downstream
+  <https://sutian.moe.edu.tw/media/senn/ods/kautian.ods> daily at 00:13 UTC
+  (08:13 Taiwan time), with HTTPS certificate verification. The downstream
   `taigikeyboard/kautian-mirror` checks this repository's main at 09:00 Taiwan
-  time, leaving one hour for the upstream rebuild and verification. The
+  time, leaving 47 minutes for the upstream rebuild and verification. The
   maintainer merges each data PR; the site picks up merged data on a
   later scheduled run.
   GitHub scheduled runs can be delayed; the two schedules are not a strict
@@ -86,7 +86,7 @@ current-at-release values when cutting a dictionary refresh.
 - **Licence**: **CC BY 4.0** — verified 2026-09-05 against the publisher (公視台語台 台語新詞辭庫, <https://www.taigitv.org.tw/taigi-words>).
 - **Notes**: Supplement dictionary for neologisms; ~2.1k rows.
 - **Update watch**: `.github/workflows/taigitv-watch.yml` reads the whole list
-  every Monday at 09:00 Taiwan time (`tools/taigitv_watch.py`), because the site
+  every Monday at 11:43 Taiwan time (`tools/taigitv_watch.py`), because the site
   has no feed, download or update date. Words are compared by site ID; added,
   removed and changed words go to one open issue and to Discord #kautian (the
   webhook of the kautian watch), and the same changes are not reported again
