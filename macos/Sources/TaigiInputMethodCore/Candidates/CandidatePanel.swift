@@ -65,14 +65,11 @@ final class CandidatePanel: CandidatePresenter {
         // they are built.
         panel.slotKeySet = content.slotKeySet
         panel.leadCellIsUnkeyed = content.leadCellIsUnkeyed
-        let panelSize = panel.layout(content.cells, forCaret: caretRect)
-        let presented = panel.present(
-            panelSize: panelSize,
-            anchoredTo: caretRect,
-            hostWindowLevel: hostWindowLevel,
-            hostBundleIdentifier: hostBundleIdentifier,
-        )
-        guard presented else {
+        // Asked once for both steps: each ask is a round trip to the window
+        // server, which can hold the key for a whole display frame.
+        let visibleFrame = ScreenLookup.screen(containing: caretRect.origin)?.visibleFrame
+        let panelSize = panel.layout(content.cells, within: visibleFrame)
+        guard let visibleFrame else {
             // No display to place it on. The panel still holds the fresh list,
             // so leaving it up would show it somewhere unrelated — it comes
             // down, and ownership goes with it.
@@ -80,6 +77,13 @@ final class CandidatePanel: CandidatePresenter {
             hideNow()
             return
         }
+        panel.present(
+            panelSize: panelSize,
+            anchoredTo: caretRect,
+            within: visibleFrame,
+            hostWindowLevel: hostWindowLevel,
+            hostBundleIdentifier: hostBundleIdentifier,
+        )
         // Taken only once the window is really on screen: an owner recorded for
         // a window that was never shown would turn the NEXT session's
         // `hide(ownedBy:)` into a no-op against a window it does not own.
@@ -165,6 +169,7 @@ final class CandidatePanel: CandidatePresenter {
         guard !affected.isEmpty else { return }
         for (layout, cached) in affected {
             cached.clear()
+            cached.stopReusingCells()
             panels[layout] = nil
             if cached === panel {
                 owner = nil
@@ -181,8 +186,11 @@ final class CandidatePanel: CandidatePresenter {
     /// can land mid-composition — a font manager working in the background, or
     /// a delayed delivery — and a cleared panel drops its owner, leaving the
     /// arrow keys and the slot keys with nothing to act on until the next show.
+    /// Its spare cells go now: `releaseCachedPanels` no longer finds the panel,
+    /// and a cell still set in a typeface keeps it from being unregistered.
     func forgetCachedPanels() {
         panels.removeAll()
+        panel?.stopReusingCells()
     }
 
     /// The panel for `layout`, taking down whichever other layout's panel was
