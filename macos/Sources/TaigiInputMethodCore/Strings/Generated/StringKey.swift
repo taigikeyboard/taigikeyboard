@@ -216,7 +216,6 @@ enum StringKey: String {
     case settingsOutputBothScripts = "i18n_settings_outputBothScripts"
     case settingsOutputBothScriptsInfo = "i18n_settings_outputBothScriptsInfo"
     case settingsInputMethod = "i18n_settings_inputMethod"
-    case settingsInputScript = "i18n_settings_inputScript"
     case settingsOutputScript = "i18n_settings_outputScript"
     case settingsOutputScriptHanji = "i18n_settings_outputScriptHanji"
     case settingsOutputScriptRoman = "i18n_settings_outputScriptRoman"

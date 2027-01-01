@@ -7,7 +7,7 @@
       "values": { "hanji": "恢復", "tailo": "Hue-ho̍k", "poj": "Hoe-ho̍k", "en": "Reset", "ja": "リセット" }
     },
     "inputMode": {
-      "comment": "Settings row + sub-screen title for selecting the active input mode (mobile). The desktop General pane labels its TL / POJ picker inputScript instead.",
+      "comment": "Settings row + sub-screen title for selecting the active input mode (mobile). Desktop and Web General panes use inputMethod + outputScriptRoman instead.",
       "scope": { "platforms": ["android", "ios"], "surfaces": ["host"] },
       "values": { "hanji": "輸入模式", "tailo": "Su-ji̍p bôo-sik", "poj": "Su-ji̍p bô͘-sek", "en": "Input Mode", "ja": "入力モード" }
     },
@@ -97,12 +97,12 @@
       "values": { "hanji": "輸入法", "tailo": "Su-ji̍p-huat", "poj": "Su-ji̍p-hoat", "en": "Input Method", "ja": "入力方式" }
     },
     "inputScript": {
-      "comment": "Desktop General pane: label of the TL / POJ picker (USER 2026-09-18: \"input/output script\"), paired with outputScript below. Mobile keeps inputMode (Input Mode) — its picker also holds TPS.",
-      "scope": { "platforms": ["macos", "windows", "linux", "web"], "surfaces": ["host"] },
+      "comment": "Web Ranking Engine Lab (dev.html): label of the TL / POJ / TPS input-mode picker. Desktop and Web General panes split this into inputMethod + outputScriptRoman (#1647).",
+      "scope": { "platforms": ["web"], "surfaces": ["host"] },
       "values": { "hanji": "輸入文字", "tailo": "Su-ji̍p bûn-jī", "poj": "Su-ji̍p bûn-jī", "en": "Input Script", "ja": "入力文字" }
     },
     "outputScript": {
-      "comment": "Desktop General pane: label of the Hanji / romanization picker — which script a commit writes, the same stored swap the backtick shortcut flips. Paired with inputScript above.",
+      "comment": "Desktop and Web General pane: label of the Hanji / romanization picker — which script a commit writes, the same stored swap the backtick shortcut flips.",
       "scope": { "platforms": ["macos", "windows", "linux", "web"], "surfaces": ["host"] },
       "values": { "hanji": "輸出文字", "tailo": "Su-tshut bûn-jī", "poj": "Su-chhut bûn-jī", "en": "Output Script", "ja": "出力文字" }
     },

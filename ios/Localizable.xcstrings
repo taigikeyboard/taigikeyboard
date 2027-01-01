@@ -4394,7 +4394,7 @@
       }
     },
     "i18n_settings_inputMode": {
-      "comment": "Settings row + sub-screen title for selecting the active input mode (mobile). The desktop General pane labels its TL / POJ picker inputScript instead.",
+      "comment": "Settings row + sub-screen title for selecting the active input mode (mobile). Desktop and Web General panes use inputMethod + outputScriptRoman instead.",
       "extractionState": "manual",
       "localizations": {
         "en": {
