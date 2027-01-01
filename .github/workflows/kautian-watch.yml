@@ -12,8 +12,8 @@ name: Kautian watch
 # Refresh steps: dictionary/docs/SOURCES.md § kautian.
 on:
   schedule:
-    # 08:00 Taiwan time, before kautian-mirror's 09:00 downstream check.
-    - cron: '0 0 * * *'
+    # 08:13 Taiwan time, before kautian-mirror's 09:00 downstream check.
+    - cron: '13 0 * * *'
   workflow_dispatch:
     inputs:
       discord_issue:

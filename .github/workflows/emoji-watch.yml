@@ -8,9 +8,9 @@ name: Emoji watch
 # August–October, monthly otherwise. Bump steps: emoji/data/SOURCES.md § Version pin.
 on:
   schedule:
-    # 08:00 Taiwan time.
-    - cron: '0 0 * 8-10 1'
-    - cron: '0 0 1 1-7,11-12 *'
+    # 12:07 Taiwan time.
+    - cron: '7 4 * 8-10 1'
+    - cron: '7 4 1 1-7,11-12 *'
   workflow_dispatch:
 
 permissions:

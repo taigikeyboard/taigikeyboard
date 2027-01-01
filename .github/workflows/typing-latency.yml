@@ -6,9 +6,9 @@ name: Typing latency
 # (ci-alerts.yml). The full tables are in the run's summary.
 on:
   schedule:
-    # 02:23 Asia/Taipei: after Desktop nightly (00:41) has its runners, before
-    # Linux e2e (03:00).
-    - cron: '23 18 * * *'
+    # 09:37 Taiwan time: after Desktop nightly (08:41) has its runners, before
+    # Linux e2e (10:23).
+    - cron: '37 1 * * *'
   workflow_dispatch:
 
 permissions:

@@ -20,7 +20,7 @@ as an update. The release flow (`desktop-release.md`) is unchanged by it.
 
 A failed run posts to #ci-alerts (`.github/workflows/ci-alerts.yml`).
 
-The schedule is 00:41 Asia/Taipei.
+The schedule is 08:41 Taiwan time. GitHub often starts it hours later.
 
 | File | Install |
 |---|---|
