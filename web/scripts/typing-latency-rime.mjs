@@ -75,7 +75,9 @@ await withPage(site, PORT, async (browser, origin) => {
   await editor.focus();
   const press = async (/** @type {string} */ character) => {
     // RIME commits with Space.
-    await page.keyboard.press(character === "\n" ? "Space" : keyName(character));
+    await page.keyboard.press(
+      character === "\n" ? "Space" : keyName(character),
+    );
     return page.evaluate(
       () =>
         /** @type {TimedWindow} */ (/** @type {unknown} */ (window))
