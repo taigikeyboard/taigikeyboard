@@ -1,6 +1,6 @@
 ---
 name: release-desktop
-description: Stage a DESKTOP hotfix — a patch release (`YYYY.M.P`, P > 0) of ONE desktop platform (`macos` / `windows` / `linux` / `chromeos` / `extension`) at the version already in the tree - upgrade check, rebuild, commit, and stage that platform's installers on an unpublished draft; stops before publishing. Required arg: the platform; optional: a release base. The monthly full release is the automatic train (`desktop-train.yml` / `desktop-publish.yml`), not this skill. Mobile train (iOS + Android) is `make release-mobile`, not a skill.
+description: Stage a DESKTOP hotfix — a patch release (`YYYY.M.P`, P > 0) of ONE desktop platform (`macos` / `windows` / `linux` / `chromeos` / `extension`) at the version already in the tree - upgrade check, rebuild, commit, and stage that platform's installers on an unpublished draft; stops before publishing. Required arg: the platform; optional: a release base. The full release is the train the maintainer starts from Discord (`desktop-train.yml` / `desktop-publish.yml`), not this skill. Mobile train (iOS + Android) is `make release-mobile`, not a skill.
 disable-model-invocation: true
 ---
 
@@ -8,9 +8,9 @@ disable-model-invocation: true
 
 The desktop train is macOS + Windows + Linux + ChromeOS + the browser
 extension, sharing one CalVer
-version, unrelated to the mobile number. The **monthly full release
-(`YYYY.M.0`) runs itself**: `desktop-train.yml` cuts and stages on the 1st,
-`desktop-publish.yml` publishes on the 5th
+version, unrelated to the mobile number. The **full release (`YYYY.M.0`) is
+the train**, which the maintainer starts from Discord: `/release` runs
+`desktop-train.yml` (cut and stage), `/publish` runs `desktop-publish.yml`
 (`docs/architecture/desktop-release.md` § The flow). This skill is only the
 **hotfix**: a patch of one platform after a release is published
 (`docs/architecture/desktop-release.md` § Hold, hotfix, re-stage).
@@ -30,14 +30,14 @@ Not this skill — say so and stop:
 
 | Situation | What to do instead |
 |---|---|
-| No `<platform>`, or a `.0` target (a full release) | The train: `gh workflow run desktop-train.yml` (or wait for the 1st) |
-| The month's `desktop-YYYY.M.0` draft is staged and unpublished (between the 1st and the 5th) | Fix on `main`, then `gh workflow run desktop-train.yml` re-stages the draft from `main`'s tip |
+| No `<platform>`, or a `.0` target (a full release) | The train: the maintainer's `/release` in Discord, or `gh workflow run desktop-train.yml` |
+| The month's `desktop-YYYY.M.0` draft is staged and unpublished | Fix on `main`, then `gh workflow run desktop-train.yml` re-stages the draft from `main`'s tip |
 | Hold the train | `gh variable set RELEASE_HOLD --body "<reason>"` |
 
 This skill takes the patch as far as it can go without a person: it rebuilds,
 commits, and stages the platform's installers on a draft release nobody can
 reach (staging also dispatches the beta run that posts it to Discord (`DISCORD_BETA_WEBHOOK`)). It
-stops there. The publish schedule only picks up the month's `.0` draft, so a
+stops there. `/publish` only picks up the `.0` draft, so a
 patch is published by hand — that is the maintainer's, because it is the
 decision the draft exists to protect, and publishing announces the release.
 

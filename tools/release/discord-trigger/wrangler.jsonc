@@ -1,0 +1,9 @@
+// Deploy and secrets: docs/architecture/desktop-release.md § One-time: the Discord trigger.
+{
+  "name": "desktop-release-trigger",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "observability": { "enabled": true }
+}

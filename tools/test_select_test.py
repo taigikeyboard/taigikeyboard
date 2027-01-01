@@ -349,6 +349,15 @@ class PlatformSelectionTests(SelectorTestCase):
         self.assertEqual(selection.commands, {})
         self.assertEqual(selection.unmapped, [])
 
+    def test_discord_release_trigger_selects_its_tests(self) -> None:
+        selection = self.select("tools/release/discord-trigger/wrangler.jsonc")
+
+        self.assertEqual(
+            selection.commands["python"],
+            [Command("node --test tools/release/discord-trigger/worker.test.mjs")],
+        )
+        self.assertEqual(selection.unmapped, [])
+
     def test_ios_test_wrapper_selects_tools_and_ios(self) -> None:
         selection = self.select("tools/ios-test.sh")
 

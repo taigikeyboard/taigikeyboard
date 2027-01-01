@@ -9,7 +9,7 @@
 # the hosted `*-build.yml` runs, via `tools/release/lib/desktop-release.sh`)
 # stages each platform's installer on a DRAFT release, which no user can reach.
 # Between the two halves beta testers use the build; `desktop-publish.yml`
-# publishes the month's draft on the 5th (a patch is published by hand).
+# publishes the full release's draft (a patch is published by hand).
 # Publishing is what fires `.github/workflows/desktop-announce.yml`, which runs
 # this; `make desktop-announce` is the same thing by hand.
 #

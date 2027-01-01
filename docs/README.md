@@ -65,7 +65,7 @@ Status: **Active** = living contract, kept in sync with the code · **Reference*
 | `architecture/user-data-engine-roadmap.md` | User-data stores moved into `engine/userdata` — U1–U11 | Done |
 | `architecture/unified-word-frequency-roadmap.md` | E1 unified word frequency for the walker | Done |
 | `architecture/bigram-lm-roadmap.md` | Cross-word bigram model — D1–D7, not-adopted list | Done |
-| `architecture/release-automation-roadmap.md` | Desktop release train automation — cut on the 1st, publish on the 5th, `RELEASE_HOLD` | Done |
+| `architecture/release-automation-roadmap.md` | Desktop release train automation — cut and publish started from Discord, `RELEASE_HOLD` | Done |
 | `architecture/windows-arm64-roadmap.md` | Windows on Arm64 — Arm64X forwarder, universal installer | Done |
 | `architecture/linux-arm64-roadmap.md` | Linux arm64 packages on an Arm runner | Active |
 | `architecture/mobile-beta-roadmap.md` | Mobile beta builds — fastlane to Play internal testing + TestFlight internal | Active |
