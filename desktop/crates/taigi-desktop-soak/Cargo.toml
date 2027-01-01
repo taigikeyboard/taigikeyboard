@@ -18,6 +18,7 @@ serde_json.workspace = true
 taigi-desktop-core = { workspace = true, features = ["user-data"] }
 taigi-desktop-storage.workspace = true
 tempfile.workspace = true
+test-support.workspace = true
 
 [lints]
 workspace = true

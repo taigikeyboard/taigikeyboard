@@ -1,56 +1,151 @@
 #!/usr/bin/env python3
 """Typing latency of this tree against a fixed budget per key.
 
-Runs `desktop/crates/taigi-desktop-soak/tests/typing_latency.rs` ROUNDS times.
-Every round types the same keys into fresh user data, and each key keeps its
-fastest round, which drops interruptions by the rest of the machine.
+Types the same keys ROUNDS times on one platform, each round into fresh user
+data, and each key keeps its fastest round, which drops interruptions by the
+rest of the machine. PLATFORM picks the key path and where it runs:
+
+  desktop  desktop/crates/taigi-desktop-soak/tests/typing_latency.rs, here
+  ios      engine/dispatch/tests/typing_latency.rs, in an iPhone simulator
+  android  the same test, in the emulator or phone `adb` is connected to
+  web      web/scripts/typing-latency.mjs, in Node
 
 Fails (exit 1) when a keystroke group's p95 or slowest key is over the budget.
 A group over it is measured for a second batch of rounds first, so one slow
 spell of the machine does not fail the run.
 
-What it does not time: the candidate window and the host application.
+What it does not time: drawing, and the platform code around the engine
+(docs/architecture/typing-latency.md § Not covered).
 Used by .github/workflows/typing-latency.yml; locally `make typing-latency`.
 """
 
 from __future__ import annotations
 
 import argparse
+import contextlib
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
+from collections.abc import Callable, Iterator
 from pathlib import Path
 
+import typing_latency_report
+
 REPO_ROOT = Path(__file__).resolve().parents[1]
-TARGET_DIR = REPO_ROOT / "desktop" / "target"
+DICTIONARIES = REPO_ROOT / "assets" / "dictionaries"
+# A fast typist; the CPU share is reported at this speed.
+FAST_KEYS_PER_SECOND = 10
+# One round: writes the result of `typing_latency` to the path it is given.
+Round = Callable[[Path], None]
 
 # Milliseconds per key, the same on every platform; docs/architecture/typing-latency.md
 # § The budget says where they come from. Never raised to hide a slowdown.
 BUDGET_MS = {"p95": 16.0, "max": 30.0}
 
 
-def build() -> Path:
-    """The release-mode test binary."""
+TEST_ARGUMENTS = ["--ignored", "--exact", "typing_latency"]
+
+
+def run(command: list[str | Path], **environment: str) -> str:
+    done = subprocess.run([str(part) for part in command], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, encoding="utf-8",
+                          errors="replace", env={**os.environ, **environment}, check=False)
+    if done.returncode != 0:
+        raise SystemExit(f"{command[0]} failed:\n{done.stdout}")
+    return done.stdout
+
+
+def build_test(workspace: str, package: str, target: str | None = None, **environment: str) -> Path:
+    """The release-mode `typing_latency` test binary of `package`."""
     lines = subprocess.run(
-        ["cargo", "test", "--release", "--manifest-path", str(REPO_ROOT / "desktop" / "Cargo.toml"), "-p", "taigi-desktop-soak",
+        ["cargo", "test", "--release", "-p", package, *(["--target", target] if target else []),
          "--test", "typing_latency", "--no-run", "--message-format=json-render-diagnostics"],
-        check=True, stdout=subprocess.PIPE, encoding="utf-8", env={**os.environ, "CARGO_TARGET_DIR": str(TARGET_DIR)}).stdout.splitlines()
-    binaries = [m["executable"] for m in map(json.loads, lines)
+        check=True, stdout=subprocess.PIPE, encoding="utf-8", cwd=REPO_ROOT / workspace,
+        env={**os.environ, **environment}).stdout.splitlines()
+    messages = [json.loads(line) for line in lines if line.startswith("{")]
+    binaries = [m["executable"] for m in messages
                 if m.get("reason") == "compiler-artifact" and m["target"]["name"] == "typing_latency" and m.get("executable")]
     return Path(binaries[-1])
 
 
-def run_batch(binary: Path, count: int, scratch: Path) -> list[dict]:
+@contextlib.contextmanager
+def desktop() -> Iterator[Round]:
+    binary = build_test("desktop", "taigi-desktop-soak")
+    yield lambda out: run([binary, *TEST_ARGUMENTS], TAIGI_LATENCY_OUT=str(out))
+
+
+@contextlib.contextmanager
+def ios() -> Iterator[Round]:
+    binary = build_test("engine", "dispatch", "aarch64-apple-ios-sim")
+    devices = json.loads(run(["xcrun", "simctl", "list", "devices", "available", "-j"]))["devices"]
+    iphones = [device for runtime, found in sorted(devices.items()) if "SimRuntime.iOS" in runtime
+               for device in found if "iPhone" in device["name"]]
+    if not iphones:
+        raise SystemExit("no iPhone simulator is installed")
+    device = next((device for device in iphones if device["state"] == "Booted"), iphones[-1])
+    was_booted = device["state"] == "Booted"
+    if not was_booted:
+        run(["xcrun", "simctl", "boot", device["udid"]])
+    try:
+        run(["xcrun", "simctl", "bootstatus", device["udid"]])
+        # A simulator process sees the Mac's own files.
+        yield lambda out: run(["xcrun", "simctl", "spawn", device["udid"], binary, *TEST_ARGUMENTS],
+                              SIMCTL_CHILD_TAIGI_LATENCY_OUT=str(out), SIMCTL_CHILD_TAIGI_LATENCY_DICTIONARIES=str(DICTIONARIES))
+    finally:
+        if not was_booted:
+            run(["xcrun", "simctl", "shutdown", device["udid"]])
+
+
+def ndk_environment(target: str) -> dict[str, str]:
+    """The NDK's compiler and linker for `target`, as cargo and the cc crate read them."""
+    found = (Path(os.environ["ANDROID_HOME"]) / "ndk").iterdir()
+    newest = max(found, key=lambda path: [int(part) for part in path.name.split(".")])
+    tools = next((newest / "toolchains" / "llvm" / "prebuilt").iterdir()) / "bin"
+    # 28 is the app's minSdk (android/app/build.gradle.kts).
+    clang, archiver = str(tools / f"{target}28-clang"), str(tools / "llvm-ar")
+    name = target.replace("-", "_")
+    return {f"CC_{name}": clang, f"AR_{name}": archiver, f"CARGO_TARGET_{name.upper()}_LINKER": clang}
+
+
+@contextlib.contextmanager
+def android() -> Iterator[Round]:
+    abi = run(["adb", "shell", "getprop", "ro.product.cpu.abi"]).strip()
+    target = {"arm64-v8a": "aarch64-linux-android", "x86_64": "x86_64-linux-android"}[abi]
+    binary = build_test("engine", "dispatch", target, **ndk_environment(target))
+    folder = "/data/local/tmp/taigi-typing-latency"
+    run(["adb", "shell", f"rm -rf {folder} && mkdir -p {folder}"])
+    try:
+        run(["adb", "push", binary, f"{folder}/typing_latency"])
+        run(["adb", "push", *(DICTIONARIES / name for name in ("dictionary.fst", "dictionary.bin", "association.bin", "syllables.fst")), folder])
+
+        def one_round(out: Path) -> None:
+            run(["adb", "shell", f"cd {folder} && TAIGI_LATENCY_OUT={folder}/round.json TAIGI_LATENCY_DICTIONARIES={folder} "
+                                 f"./typing_latency {' '.join(TEST_ARGUMENTS)}"])
+            run(["adb", "pull", f"{folder}/round.json", out])
+
+        yield one_round
+    finally:
+        run(["adb", "shell", f"rm -rf {folder}"])
+
+
+@contextlib.contextmanager
+def web() -> Iterator[Round]:
+    run(["make", "-C", REPO_ROOT / "web", "build"])
+    yield lambda out: run([shutil.which("node") or "node", REPO_ROOT / "web" / "scripts" / "typing-latency.mjs"], TAIGI_LATENCY_OUT=str(out))
+
+
+PLATFORMS = {"desktop": desktop, "ios": ios, "android": android, "web": web}
+
+
+def run_batch(one_round: Round, count: int, scratch: Path) -> list[dict]:
     rounds = []
     for _ in range(count):
         out = scratch / "round.json"
-        done = subprocess.run([str(binary), "--ignored", "--exact", "typing_latency"], stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                              text=True, errors="replace", env={**os.environ, "TAIGI_LATENCY_OUT": str(out)}, check=False)
-        if done.returncode != 0:
-            raise SystemExit(f"{binary} failed:\n{done.stdout}")
+        one_round(out)
         rounds.append(json.loads(out.read_text(encoding="utf-8")))
+        out.unlink()
     return rounds
 
 
@@ -70,45 +165,46 @@ def summarize(groups: dict[str, list[float]]) -> list[dict]:
     return rows
 
 
+def resources(rounds: list[dict]) -> dict[str, float]:
+    """Startup, processor and memory use. Reported without a limit."""
+    def startup_us(result: dict) -> float:
+        return result["setup_us"] + next(iter(result["groups_us"].values()))[0]
+
+    keys = sum(len(group) for group in rounds[0]["groups_us"].values())
+    cpu_ms_per_key = min(r["cpu_ms"] for r in rounds) / keys
+    return {"startup_ms": min(map(startup_us, rounds)) / 1000,
+            "cpu_percent": cpu_ms_per_key * FAST_KEYS_PER_SECOND / 1000 * 100,
+            "memory_mb": max(r["memory_bytes"] for r in rounds) / 1e6}
+
+
 def over_budget(rows: list[dict]) -> list[str]:
     return [f"{row['group']} {measure}: {row[measure]:.1f} ms, budget {budget:.0f} ms"
             for row in rows for measure, budget in BUDGET_MS.items() if row[measure] > budget]
 
 
-def markdown(report: dict) -> str:
-    lines = [f"### Typing latency: {report['commit']}", "",
-             f"{report['rounds']} rounds, {sys.platform}. Milliseconds per key; "
-             f"the budget is p95 {BUDGET_MS['p95']:.0f} ms and slowest key {BUDGET_MS['max']:.0f} ms.", "",
-             "| Group | Keys | p50 | p95 | p99 | Slowest |", "|---|---:|---:|---:|---:|---:|"]
-    lines += [f"| {row['group']} | {row['keys']} | {row['p50']:.2f} | {row['p95']:.2f} | {row['p99']:.2f} | {row['max']:.2f} |"
-              for row in report["groups"]]
-    lines += ["", f"Loading the dictionaries on the first key (no budget): {report['setup_ms']:.1f} ms.", ""]
-    lines += [f"**Over budget:** {failure}" for failure in report["failures"]] or ["Every group is within the budget."]
-    return "\n".join(lines) + "\n"
-
-
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--platform", choices=PLATFORMS, default="desktop")
     parser.add_argument("--rounds", type=int, default=10, help="rounds per batch")
-    parser.add_argument("--out", type=Path, default=TARGET_DIR / "typing-latency")
+    parser.add_argument("--name", help="the platform's name in the report")
+    parser.add_argument("--out", type=Path, help="default: desktop/target/typing-latency/PLATFORM")
     options = parser.parse_args()
+    out = options.out or REPO_ROOT / "desktop" / "target" / "typing-latency" / options.platform
+    out.mkdir(parents=True, exist_ok=True)
 
-    options.out.mkdir(parents=True, exist_ok=True)
-    binary = build()
-    with tempfile.TemporaryDirectory(prefix="typing-latency-") as scratch:
-        rounds = run_batch(binary, options.rounds, Path(scratch))
+    with PLATFORMS[options.platform]() as one_round, tempfile.TemporaryDirectory(prefix="typing-latency-") as scratch:
+        rounds = run_batch(one_round, options.rounds, Path(scratch))
         if over_budget(summarize(fastest(rounds))):
-            rounds += run_batch(binary, options.rounds, Path(scratch))
+            rounds += run_batch(one_round, options.rounds, Path(scratch))
 
     rows = summarize(fastest(rounds))
-    commit = subprocess.run(["git", "-C", str(REPO_ROOT), "describe", "--always", "--dirty", "--exclude=*"],
-                            check=True, stdout=subprocess.PIPE, text=True).stdout.strip()
-    report = {"commit": commit, "rounds": len(rounds), "budget_ms": BUDGET_MS, "groups": rows, "failures": over_budget(rows),
-              "setup_ms": min(r["setup_us"] for r in rounds) / 1000}
-    (options.out / "report.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
-    (options.out / "report.md").write_text(markdown(report), encoding="utf-8")
+    report = {"name": options.name or options.platform, "rounds": len(rounds), "budget_ms": BUDGET_MS, "groups": rows,
+              "failures": over_budget(rows), **resources(rounds)}
+    (out / "report.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+    text = typing_latency_report.markdown(report)
+    (out / "report.md").write_text(text, encoding="utf-8")
     sys.stdout.reconfigure(encoding="utf-8")
-    print(markdown(report))
+    print(text)
     return 1 if report["failures"] else 0
 
 

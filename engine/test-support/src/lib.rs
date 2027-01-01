@@ -17,6 +17,7 @@ mod files;
 mod production;
 mod registration;
 mod tkdb;
+mod usage;
 
 pub use files::{fst_entry, write_fst_set, write_temp};
 pub use production::{
@@ -28,6 +29,7 @@ pub use tkdb::{
     build_tkdb, build_tkdb_with_bigrams, build_tkdb_with_model, build_tkwa,
     walker_cost_from_fixture_frequency, TkdbBigrams, TkdbModel, TkdbRow, TkwaEntry, TKDB_VERSION,
 };
+pub use usage::{process_usage, ProcessUsage};
 
 /// Serializes `lexicon::EngineHandle::install` vs. assertion within ONE test
 /// binary. Each binary is its own process with its own global lexicon

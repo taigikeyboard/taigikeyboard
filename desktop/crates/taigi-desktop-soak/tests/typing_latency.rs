@@ -13,6 +13,7 @@ use taigi_desktop_core::runtime::{DesktopRuntime, RuntimeParts};
 use taigi_desktop_core::session::{begin_session, process_key, EngineState};
 use taigi_desktop_core::settings::{keys, InputMode};
 use taigi_desktop_storage::{LiveSettings, SettingsFileStore};
+use test_support::process_usage;
 
 /// Keystroke groups; `\n` is Enter. Drawn from `corpus/taigi-typing`.
 const KEYSTROKES: &str = include_str!("typing_latency_keys.json");
@@ -76,12 +77,15 @@ fn typing_latency() {
         clock: Arc::new(SystemClock),
     });
 
+    let started_with = process_usage();
     let started = Instant::now();
     let setup = runtime.prepare_for_first_key();
     let setup_us = started.elapsed().as_secs_f64() * 1e6;
     assert!(setup.lexicon.is_some(), "the shipped dictionaries load");
     // The stores finish opening on the engine's own thread.
     std::thread::sleep(Duration::from_millis(500));
+
+    let loaded = process_usage();
 
     let mut state = EngineState::default();
     let mut groups_us = serde_json::Map::new();
@@ -102,6 +106,12 @@ fn typing_latency() {
         }
         groups_us.insert(group.name.clone(), keys_us.into());
     }
-    let result = serde_json::json!({ "setup_us": setup_us, "groups_us": groups_us });
+    let used = process_usage();
+    let result = serde_json::json!({
+        "setup_us": setup_us,
+        "groups_us": groups_us,
+        "cpu_ms": used.cpu_ms - loaded.cpu_ms,
+        "memory_bytes": used.memory_bytes - started_with.memory_bytes,
+    });
     std::fs::write(out, result.to_string()).expect("write the result");
 }

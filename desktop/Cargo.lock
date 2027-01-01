@@ -861,6 +861,7 @@ dependencies = [
  "taigi-desktop-core",
  "taigi-desktop-storage",
  "tempfile",
+ "test-support",
 ]
 
 [[package]]
@@ -897,6 +898,13 @@ dependencies = [
  "once_cell",
  "rustix",
  "windows-sys",
+]
+
+[[package]]
+name = "test-support"
+version = "0.1.0"
+dependencies = [
+ "fst",
 ]
 
 [[package]]
