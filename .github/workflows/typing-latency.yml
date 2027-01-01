@@ -1,0 +1,63 @@
+name: Typing latency
+
+# Whether main answers every key within a fixed budget (tools/typing_latency.py)
+# on each desktop's runner. The tables are in the run's summary; a failed night
+# posts to #ci-alerts (ci-alerts.yml).
+on:
+  schedule:
+    # 02:23 Asia/Taipei: after Desktop nightly (00:41) has its runners, before
+    # Linux e2e (03:00).
+    - cron: '23 18 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: typing-latency-${{ github.event_name }}-${{ github.ref }}
+
+jobs:
+  measure:
+    name: key budget (${{ matrix.os }})
+    if: github.repository == 'taigikeyboard/taigikeyboard'
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2025, macos-26]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install protoc
+        uses: ./.github/actions/setup-protoc
+
+      - uses: ./.github/actions/setup-rust
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: desktop
+          key: typing-latency
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.13'
+
+      - name: Measure
+        run: python tools/typing_latency.py
+
+      - name: Report
+        if: always()
+        run: cat desktop/target/typing-latency/report.md >> "$GITHUB_STEP_SUMMARY" || true
+
+      - name: Keep the report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: typing-latency-${{ matrix.os }}
+          path: desktop/target/typing-latency
+          if-no-files-found: ignore

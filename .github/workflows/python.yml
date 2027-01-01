@@ -124,6 +124,9 @@ jobs:
       - name: Contributors generator tests
         run: python tools/contributors_test.py
 
+      - name: Typing latency budget tests
+        run: python tools/typing_latency_test.py
+
       # Also keeps the script in step with .github/ISSUE_TEMPLATE/layout.yml.
       - name: Layout submission tests
         run: python -m unittest discover -s tools/layouts -p 'test_*.py'
