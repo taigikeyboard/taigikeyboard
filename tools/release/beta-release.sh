@@ -176,18 +176,12 @@ announce() {
     [[ -n "$downloads" ]] || fail "$assets_dir holds none of ${DESKTOP_ASSETS[*]}"
 
     message="$(python3 -c '
-import datetime, sys, zoneinfo
+import sys
 version, sha7, downloads = sys.argv[1:4]
-# The train releases on the 5th: this month'"'"'s if it is still ahead (Taiwan
-# time), otherwise next month'"'"'s.
-today = datetime.datetime.now(zoneinfo.ZoneInfo("Asia/Taipei")).date()
-release = today.replace(day=5)
-if today.day >= 5:
-    release = (today.replace(day=1) + datetime.timedelta(days=32)).replace(day=5)
 print(
     f"**Desktop beta {version} ({sha7}) is ready for testing**\n"
     "If no major issues turn up (crashes, unable to type), "
-    f"this build is released to all users on {release:%B} {release.day}.\n\n"
+    "this build is released to all users.\n\n"
     f"{downloads}"
 )
 ' "$SHORT_VERSION" "${source_sha:0:7}" "$downloads")"

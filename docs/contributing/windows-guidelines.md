@@ -149,11 +149,11 @@ shared engine). Read before modifying Windows code. Design record: `docs/archite
 
 ## Release
 
-- The installer is built and staged by the monthly train (`desktop-train.yml` on the 1st) or a hotfix
+- The installer is built and staged by the monthly train (`desktop-train.yml`) or a hotfix
   `make desktop-patch PLATFORM=windows` (any machine with `gh`), both running the GitHub-hosted
   `windows-build.yml` onto the **draft** `desktop-<version>` release; `make windows-release` (a Windows
   host, Git Bash) is the by-hand path (`docs/architecture/windows-release.md`). Nothing reaches a user
-  until the draft is published — `desktop-publish.yml` on the 5th after the maintainer's approval, or
+  until the draft is published — `desktop-publish.yml` after the maintainer's approval, or
   by hand for a patch (apart from the beta links posted to Discord) — and the publish
   runs the announcement itself (`docs/architecture/desktop-release.md`). Never dispatch any of it
   without the maintainer's explicit release instruction.

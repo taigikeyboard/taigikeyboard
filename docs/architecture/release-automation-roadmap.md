@@ -3,6 +3,7 @@
 > **Type**: Planning (multi-PR)
 > **Keywords**: `release`, `release train`, `CalVer`, `generate-notes`, `GitHub App`, `schedule`
 > **Status**: Accepted 2026-11-12 — all phases merged; first hosted runs 2026-12-01 (cut) and 2026-12-05 (publish)
+> **Changed 2027-01-01**: both schedules are removed; the maintainer starts the cut and the publish from Discord (D6). The dates and `schedule:` lines below are the original design.
 
 ## Goal
 
@@ -22,7 +23,8 @@ Decisions (maintainer, 2026-11-12):
 - **D3 Writing to `main`** — a GitHub App on the `main` ruleset's bypass list pushes the release commit. Its token also publishes the draft, which matters: a release published with `GITHUB_TOKEN` does not fire `desktop-announce.yml` (GitHub suppresses workflow events caused by `GITHUB_TOKEN`).
 - **D4 Hold + hotfix** — a repository variable `RELEASE_HOLD` stops the train; a hotfix is a patch staged by hand with `/release-desktop <platform>` as today.
 - Version scheme: CalVer `YYYY.M.P`, no zero-padded month (decided earlier, memory `project_release_train`).
-- **D5 Approval gate** (maintainer, 2026-11-14: "I'd rather approve; at least the build no longer has to run on my machine") — the `release` environment has the maintainer as required reviewer again, so every job that reads release secrets (cut push, macOS signing, beta, publish, announcement — which also mints the Chrome Web Store token) waits for one click. Reason: maintainers may merge their own pull requests without approval (the `main` ruleset requires none since 2026-12-25), so the branch gate alone would let a merged workflow read the secrets. Schedules still start the train; the secret-using jobs are grouped to keep the clicks few: two approvals per cut (`cut`, `sign-and-beta`) and two on the 5th (maintainer 2026-11-14); since 2026-12 the Windows signing needs its own Windows machine, a third approval per cut.
+- **D5 Approval gate** (maintainer, 2026-11-14: "I'd rather approve; at least the build no longer has to run on my machine") — the `release` environment has the maintainer as required reviewer again, so every job that reads release secrets (cut push, macOS signing, beta, publish, announcement — which also mints the Chrome Web Store token) waits for one click. Reason: maintainers may merge their own pull requests without approval (the `main` ruleset requires none since 2026-12-25), so the branch gate alone would let a merged workflow read the secrets. Schedules still start the train (until D6); the secret-using jobs are grouped to keep the clicks few: two approvals per cut (`cut`, `sign-and-beta`) and two on the 5th (maintainer 2026-11-14); since 2026-12 the Windows signing needs its own Windows machine, a third approval per cut.
+- **D6 Started from Discord, no schedule** (maintainer, 2027-01-01: "remove the schedules; I want to trigger it by hand from a private Discord channel only I am in") — GitHub started the 2027-01-01 cut seven hours late, after a dispatched run had finished, and the late run deleted the complete draft. `/train` and `/publish` reach a Cloudflare Worker that dispatches the two workflows; `/train` leaves a complete draft alone unless told `restage:True`. Setup: `desktop-release.md` § One-time: the Discord trigger.
 
 The flow as it runs today: [`desktop-release.md` § The flow](desktop-release.md#the-flow).
 

@@ -15,7 +15,7 @@
 
 ## Active / In-flight items
 
-- **Desktop release automation** — [`architecture/release-automation-roadmap.md`](architecture/release-automation-roadmap.md): the desktop train cuts itself on the 1st and publishes on the 5th (CalVer, GitHub-generated release notes, no LLM, GitHub App release identity, `RELEASE_HOLD`). Accepted 2026-11-12; all phases merged, first hosted runs 2026-12-01 (cut) and 2026-12-05 (publish).
+- **Desktop release automation** — [`architecture/release-automation-roadmap.md`](architecture/release-automation-roadmap.md): the desktop train cuts and publishes in CI, started from Discord since 2027-01 (CalVer, GitHub-generated release notes, no LLM, GitHub App release identity, `RELEASE_HOLD`). Accepted 2026-11-12; all phases merged, first hosted runs 2026-12-01 (cut) and 2026-12-05 (publish).
 
 - **Web version** — [`architecture/web-roadmap.md`](architecture/web-roadmap.md): the Rust engine in WASM behind a browser shell. Done: Phases 0–8 (8b dropped), decisions D1–D9; live at `taigikeyboard.tw/web/`. Phase 4's iPad and AltGr device checks stay open.
 - **Linux on Arm64** — [`architecture/linux-arm64-roadmap.md`](architecture/linux-arm64-roadmap.md): arm64 `.deb` + aarch64 `.rpm` built on an Arm runner beside the x86_64 packages; code is already architecture-neutral, only packaging / CI / release tooling change. Accepted 2026-11-24; Phases 0–3 done (packaging parameterised by architecture, CI on the Arm runner, release tooling; the website buttons are a separate website pull request), Phase 4 (arm64 VM dogfood) next.

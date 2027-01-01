@@ -1,9 +1,13 @@
 name: Desktop train
 
-# The monthly desktop cut (docs/architecture/release-automation-roadmap.md,
-# Phase 5): 09:23 Asia/Taipei on the 1st, version YYYY.M.0, every platform
-# staged on the draft, the draft mirrored to R2 and posted to Discord. desktop-publish.yml
-# publishes the draft on the 5th (Phase 6).
+# The desktop cut (docs/architecture/release-automation-roadmap.md, Phase 5),
+# started by the maintainer: `/train` in Discord (tools/release/discord-trigger)
+# or `gh workflow run`. Version YYYY.M.0, every platform staged on the draft,
+# the draft mirrored to R2 and posted to Discord. desktop-publish.yml publishes
+# the draft (Phase 6).
+#
+# No schedule: a tick hours late re-staged, and so deleted, a draft that a
+# dispatch had already completed (2027-01-01).
 #
 # Three jobs read release secrets, so a cut asks for three approvals of the
 # `release` environment (D5):
@@ -18,13 +22,13 @@ name: Desktop train
 # plan and every build from a scratch branch: no push to main, no draft, no
 # signing, no beta, no approval.
 on:
-  schedule:
-    # 09:23 Asia/Taipei. Off the hour and off multiples of 5 (web.yml says why):
-    # GitHub delays or drops scheduled runs at peak minutes; the 2026-12-01 cut
-    # at '0 1 1 * *' had not started almost two hours later.
-    - cron: '23 1 1 * *'
   workflow_dispatch:
     inputs:
+      restage:
+        description: Replace this month's draft even when it is already complete
+        required: false
+        type: boolean
+        default: true
       dry_run:
         description: Plan and build only — push, stage and sign nothing
         required: false
@@ -70,6 +74,7 @@ jobs:
           RELEASE_HOLD: ${{ vars.RELEASE_HOLD }}
           # A dispatch off main stages nothing, so it posts nothing either.
           DRY_RUN: ${{ inputs.dry_run == true || github.ref != 'refs/heads/main' }}
+          RESTAGE: ${{ inputs.restage }}
           DISCORD_PR_WEBHOOK: ${{ secrets.DISCORD_PR_WEBHOOK }}
         run: bash tools/release/desktop-train.sh plan
 
@@ -255,11 +260,9 @@ jobs:
           persist-credentials: false
 
       # What the beta half needs on this image (beta-release.sh: the AWS CLI
-      # for R2, Python 3.9+ for zoneinfo), checked before anything is signed.
+      # for R2), checked before anything is signed.
       - name: Check the beta tools
-        run: |
-          aws --version
-          python3 -c 'import sys; assert sys.version_info >= (3, 9), sys.version'
+        run: aws --version
 
       - uses: ./.github/actions/macos-sign-attach
         with:

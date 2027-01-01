@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# The monthly desktop train's steps, run by `.github/workflows/desktop-train.yml`
-# (the cut on the 1st) and `.github/workflows/desktop-publish.yml` (the publish on
-# the 5th) — docs/architecture/release-automation-roadmap.md, Phases 5 and 6.
+# The desktop train's steps, run by `.github/workflows/desktop-train.yml`
+# (the cut) and `.github/workflows/desktop-publish.yml` (the publish), both
+# started by the maintainer — docs/architecture/release-automation-roadmap.md, Phases 5 and 6.
 #
 # Usage: desktop-train.sh plan           decide stop / cut / recut; for a cut, make
 #                                        the release commit and push it to a
@@ -9,8 +9,9 @@
 #        desktop-train.sh draft          start this version's draft afresh on the
 #                                        checked-out commit
 #        desktop-train.sh check-assets   fail unless every platform is on the draft
-#        desktop-train.sh check-publish  decide stop / publish for this month's
-#                                        draft; fail unless it is complete and on main
+#        desktop-train.sh check-publish  decide stop / publish for the full
+#                                        release's draft; fail unless it is
+#                                        complete and on main
 #
 # `plan` holds no release secret: it runs `cargo update` (inside set-versions)
 # and pushes only a scratch branch, with GITHUB_TOKEN. The App token that moves
@@ -18,7 +19,7 @@
 # reviewer (roadmap D5).
 #
 # Environment: GH_TOKEN; plan and check-publish also read RELEASE_HOLD (the repository
-# variable, D4), DRY_RUN (true | false), GITHUB_RUN_ID / GITHUB_RUN_ATTEMPT,
+# variable, D4); plan reads DRY_RUN and RESTAGE (true | false), GITHUB_RUN_ID / GITHUB_RUN_ATTEMPT,
 # DISCORD_PR_WEBHOOK. Outputs go to $GITHUB_OUTPUT, notes for the person who
 # approves the cut to $GITHUB_STEP_SUMMARY (stdout when run by hand).
 
@@ -44,9 +45,39 @@ notify() {
     discord_post "$DISCORD_PR_WEBHOOK" "$1" || fail "cannot post to Discord"
 }
 
-# The version this run cuts: the month it is in Taiwan, where the schedule's
-# 09:00 on the 1st is.
+# The version this run cuts: the month it is in Taiwan.
 train_version() { TZ=Asia/Taipei date +%Y.%-m.0; }
+
+# The version check-publish publishes: the one unpublished full release, even
+# when it was cut in an earlier month; this month's when there is none, which
+# check_publish then reports. Never one older than what is published: the
+# announcement would point the website and every installed copy back at it.
+# Runs before the library is sourced, which fixes every name from the version.
+publish_version() {
+    local releases drafts newest
+    releases="$(gh release list --repo taigikeyboard/taigikeyboard --limit 100 --json tagName,isDraft \
+        --jq '.[] | select(.tagName | test("^desktop-[0-9]+\\.[0-9]+\\.[0-9]+$")) | "\(.isDraft) \(.tagName | ltrimstr("desktop-"))"')" ||
+        fail "cannot list the releases"
+    drafts="$(awk '$1 == "true" && $2 ~ /^[0-9][0-9][0-9][0-9]\.[0-9]+\.0$/ { print $2 }' <<< "$releases")"
+    [[ -n "$drafts" ]] || { train_version; return; }
+    [[ "$drafts" != *$'\n'* ]] ||
+        fail "more than one unpublished full release: ${drafts//$'\n'/, } — delete the drafts that are superseded, then publish again"
+    newest="$(awk '$1 == "false" { print $2 }' <<< "$releases" | sort -V | tail -1)"
+    [[ -z "$newest" || "$(printf '%s\n' "$newest" "$drafts" | sort -V | tail -1)" == "$drafts" ]] ||
+        fail "the draft desktop-$drafts is older than the published desktop-$newest — delete it"
+    printf '%s\n' "$drafts"
+}
+
+# Whether this version's draft already carries every installer and receipt.
+draft_is_complete() {
+    local asset name
+    _read_staged_asset_names || return 1
+    for asset in "${DESKTOP_ASSETS[@]}"; do
+        for name in "$asset" "$asset.sha256"; do
+            grep -qxF "$name" <<< "$STAGED_ASSET_NAMES" || return 1
+        done
+    done
+}
 
 plan() {
     if [[ -n "${RELEASE_HOLD:-}" ]]; then
@@ -70,6 +101,12 @@ plan() {
         state="$(desktop_release_state)" || exit 1
         [[ "$state" != published ]] ||
             fail "$DESKTOP_TAG is already published — a fix now is a patch: make version-desktop ${version%.0}.1, then /release-desktop <platform>"
+        # A second `/train`, queued behind the first, must not delete what it staged.
+        if [[ "${RESTAGE:-true}" != true && "$state" == draft ]] && draft_is_complete; then
+            summary "The $DESKTOP_TAG draft is already complete — nothing to do. To replace it: \`/train restage:True\`, or \`gh workflow run desktop-train.yml\`."
+            output action stop
+            return
+        fi
         summary "The tree is already at $version: re-staging the $DESKTOP_TAG draft from ${head:0:7}."
         output action recut
         output source_sha "$head"
@@ -165,13 +202,13 @@ check_assets() {
     require_staged_assets macos windows linux chromeos extension
 }
 
-# The 5th: publish this month's draft only when it is complete and staged from
-# a commit main has. Holds no secret; the workflow's `publish` job re-reads the
-# draft and publishes it with the App token after the approval.
+# Publish the draft only when it is complete and staged from a commit main has.
+# Holds no secret; the workflow's `publish` job re-reads the draft and publishes
+# it with the App token after the approval.
 check_publish() {
     output version "$SHORT_VERSION"
     [[ -z "${RELEASE_HOLD:-}" ]] ||
-        stop_publish "RELEASE_HOLD is set (\"$RELEASE_HOLD\") — not publishing $DESKTOP_TAG. \`gh variable delete RELEASE_HOLD\`, then \`gh workflow run desktop-publish.yml\` this month."
+        stop_publish "RELEASE_HOLD is set (\"$RELEASE_HOLD\") — not publishing. \`gh variable delete RELEASE_HOLD\`, then \`gh workflow run desktop-publish.yml\`."
 
     local state others release_id url fingerprint tag target status tagged
     state="$(desktop_release_state)" || exit 1
@@ -179,7 +216,7 @@ check_publish() {
         absent)
             # An empty month (posted by `plan`) or a failed cut (posted by ci-alerts.yml).
             others="$(other_desktop_drafts)"
-            [[ -z "$others" ]] || summary "Unpublished desktop drafts from other months: $others — publish one by hand or delete it."
+            [[ -z "$others" ]] || summary "Other unpublished desktop drafts: $others — a patch is published by hand."
             stop_publish "No $DESKTOP_TAG draft — nothing to publish (an empty month, or the cut did not stage)."
             ;;
         published) stop_publish "$DESKTOP_TAG is already published." ;;
@@ -220,11 +257,17 @@ check_publish() {
         "Publishing fires desktop-announce.yml, which asks for its own approval. Check \`RELEASE_HOLD\` is still unset before approving."
 }
 
-# The release object's names: `plan` and `check-publish` name this month's
-# version (a mid-month patch moves the tree past it); the other
+# The release object's names: `plan` names this month's version and
+# `check-publish` the draft's (a mid-month patch moves the tree past both); the other
 # steps read the version from the checkout (the release commit).
 SHORT_VERSION=""
-case "${1:-}" in plan | check-publish) SHORT_VERSION="$(train_version)" ;; esac
+case "${1:-}" in
+    plan) SHORT_VERSION="$(train_version)" ;;
+    # Held, nothing is published, so the drafts are not looked at.
+    check-publish)
+        if [[ -n "${RELEASE_HOLD:-}" ]]; then SHORT_VERSION="$(train_version)"; else SHORT_VERSION="$(publish_version)"; fi
+        ;;
+esac
 # shellcheck source=lib/desktop-release.sh
 source "$REPOSITORY_DIR/tools/release/lib/desktop-release.sh"
 

@@ -1,4 +1,4 @@
-# Desktop release — one draft, every desktop build, published on the 5th
+# Desktop release — one draft, every desktop build, published by hand
 
 How a desktop version (macOS + Windows + Linux + ChromeOS + the browser extension, one shared number) gets from a commit to
 a user. The platform-specific halves are `macos-release.md` (certificates,
@@ -12,18 +12,18 @@ Nightly test builds of `main` are outside this flow: `nightly-builds.md`.
 ## The flow
 
 A desktop release happens in two halves with a beta window between them, and
-**nothing reaches a user until the draft is published** — on the 5th, after the
-maintainer approves the publish job — apart from the beta links posted to
+**nothing reaches a user until the draft is published** — when the maintainer
+starts the publish and approves its job — apart from the beta links posted to
 the Discord channel of `DISCORD_BETA_WEBHOOK` (#announcements), which the stage sends on its own:
 
 | | Runs | Does |
 |---|---|---|
-| Cut (monthly) | **automatic** — `.github/workflows/desktop-train.yml`, 09:23 Asia/Taipei on the 1st (or `gh workflow run desktop-train.yml`; `-f dry_run=true` plans and builds only) | Stops while `RELEASE_HOLD` is set, or with a Discord note when no pull request merged since the last desktop release. Otherwise writes the `YYYY.M.0` release commit, then three `release`-environment approvals: **cut** fast-forwards `main` to it with the App token; **sign the installer** signs the Windows half once it is built (`windows-release.md` § Signing); after every platform built and attached, **sign-and-beta** signs and notarizes the `.pkg`, checks the draft carries every installer and mirrors it to R2 and posts it to Discord (Beta row). A re-run in a month whose release commit is already on `main` re-stages the draft from `main` (the two signing approvals). The start and any failure post to #ci-alerts |
+| Cut | `/train` in Discord (§ One-time: the Discord trigger), or `gh workflow run desktop-train.yml` (`-f dry_run=true` plans and builds only) — `.github/workflows/desktop-train.yml` | Stops while `RELEASE_HOLD` is set, when `/train` finds this month's draft already complete (`/train restage:True` replaces it, and `gh workflow run` always does), or with a Discord note when no pull request merged since the last desktop release. Otherwise writes the `YYYY.M.0` release commit, then three `release`-environment approvals: **cut** fast-forwards `main` to it with the App token; **sign the installer** signs the Windows half once it is built (`windows-release.md` § Signing); after every platform built and attached, **sign-and-beta** signs and notarizes the `.pkg`, checks the draft carries every installer and mirrors it to R2 and posts it to Discord (Beta row). A re-run in a month whose release commit is already on `main` re-stages the draft from `main` (the two signing approvals). The start and any failure post to #ci-alerts |
 | Stage all | `make desktop-release` (any machine with `gh`) — what the train's builds replace; kept for a re-stage by hand | Creates the empty draft on this commit, then dispatches `macos-build.yml`, `windows-build.yml`, `linux-build.yml`, `chromeos-build.yml` and `extension-build.yml` together and waits for each: GitHub-hosted runners build the signed, notarized `.pkg`, the `.exe`, the Linux `.deb` / `.rpm` / Arch packages and the two Chrome Web Store zips (ChromeOS, browser extension) from the same commit and attach them to the same draft. Every platform or none, onto a draft it re-creates each run (`tools/release/stage-desktop.sh`) |
 | Stage a patch | `make desktop-patch PLATFORM=macos\|windows\|linux\|chromeos\|extension` | The same run for ONE platform: its installers only, on a draft of their own version. Windows and macOS wait for the signing approval |
-| Beta | **automatic** dispatch of `desktop-beta.yml` at the end of a successful stage; the run waits for the maintainer's approval like every job using the `release` environment (required reviewer since 2026-11-14; only `main` and ruleset-protected `*-*.*.*` tags may use its secrets) | Copies the draft's installers to R2 `beta/<version>-<sha7>-<run id>/` for testers, who cannot open a draft, and lists the links in the run's job summary. Only the newest beta is kept (`tools/release/beta-release.sh`). The run then posts each installer's R2 link and the release-on-the-5th note to the Discord channel of `DISCORD_BETA_WEBHOOK` (#announcements), with link previews suppressed, through the `DISCORD_BETA_WEBHOOK` secret (`release` environment); a failed post only warns — the job summary still has the links. The beta is not on the website (2026-11-14) |
-| **Test** | the maintainer and the beta testers, optional, between the 1st and the 5th | Open the draft's page — a draft is visible in the web UI to anyone who can write the repository — download the assets, install, use them |
-| Publish (monthly) | **automatic** — `.github/workflows/desktop-publish.yml`, 09:23 Asia/Taipei on the 5th (or `gh workflow run desktop-publish.yml`); a patch is still published by hand (**Publish release** on the draft's page, or `gh release edit desktop-<version> --draft=false`) | Stops while `RELEASE_HOLD` is set, when the month has no `desktop-YYYY.M.0` draft, or when it is already published. Fails (#ci-alerts) unless the draft carries every installer and `.sha256`, targets a commit `main` has, and no tag names another commit. Then one `release`-environment approval: **publish** publishes the draft with the App token, which creates the tag. To hold, reject that approval (a failure note in #ci-alerts) or set `RELEASE_HOLD` before the 5th |
+| Beta | **automatic** dispatch of `desktop-beta.yml` at the end of a successful stage; the run waits for the maintainer's approval like every job using the `release` environment (required reviewer since 2026-11-14; only `main` and ruleset-protected `*-*.*.*` tags may use its secrets) | Copies the draft's installers to R2 `beta/<version>-<sha7>-<run id>/` for testers, who cannot open a draft, and lists the links in the run's job summary. Only the newest beta is kept (`tools/release/beta-release.sh`). The run then posts each installer's R2 link to the Discord channel of `DISCORD_BETA_WEBHOOK` (#announcements), with link previews suppressed, through the `DISCORD_BETA_WEBHOOK` secret (`release` environment); a failed post only warns — the job summary still has the links. The beta is not on the website (2026-11-14) |
+| **Test** | the maintainer and the beta testers, optional, between the cut and the publish | Open the draft's page — a draft is visible in the web UI to anyone who can write the repository — download the assets, install, use them |
+| Publish | `/publish` in Discord, or `gh workflow run desktop-publish.yml` — `.github/workflows/desktop-publish.yml`; a patch is still published by hand (**Publish release** on the draft's page, or `gh release edit desktop-<version> --draft=false`) | Takes the one unpublished `desktop-YYYY.M.0` draft, whichever month cut it. Stops while `RELEASE_HOLD` is set or when there is no such draft. Fails (#ci-alerts) when there is more than one or the draft is older than the newest published version, and unless the draft carries every installer and `.sha256`, targets a commit `main` has, and no tag names another commit. Then one `release`-environment approval: **publish** publishes the draft with the App token, which creates the tag. To stop it, reject that approval (a failure note in #ci-alerts) |
 | Announce | **automatic** — publishing fires `.github/workflows/desktop-announce.yml` | Proves each download is anonymously reachable, writes every `_data/*_release.json` in one commit, waits for the live macOS and Windows appcasts (Linux, ChromeOS and the browser extension have none). A release carrying a macOS `.pkg` then bumps the Homebrew cask (next row). Once the website is live, the release is posted to #announcements (`DISCORD_BETA_WEBHOOK`): the version, one bullet per platform, the website's download link — last in the job, even after a cask or store failure, and only on the first attempt of the run publishing fired, so a re-run never posts it twice; a dispatch with `post_announcement` posts it when that run never did. A successful run posts nothing else; a failed one (a refused post included) posts to #ci-alerts. `make desktop-announce` is the same script, for a re-run; it prints the #announcements text without posting it |
 | Submit to the Chrome Web Store | **automatic** — `desktop-announce.yml`, after the cask, for each Chrome Web Store zip the release carries; after a local `make desktop-announce`, the `chrome-web-store.sh submit` commands it printed | Uploads `TaigiKeyboard-<version>-chromeos.zip` and `TaigiKeyboard-<version>-extension.zip`, each to its own item, and submits each for review — the package only, never the listing. The store, not the release, is how users install and update it. Steps and failure cases: `chromeos-release.md` § Upload; the extension step runs even when the ChromeOS one is refused |
 | Bump the Homebrew cask | **automatic** — `desktop-announce.yml`, once the whole announcement succeeded; after a local `make desktop-announce`, `bash tools/release/bump-cask.sh <macos_version> <macos_sha256>` with the values it printed | `tools/release/bump-cask.sh` sets `version` and `sha256` (the announcement's hash of the package, checked against its receipt and the R2 copy) in `Casks/taigikeyboard.rb` of `taigikeyboard/homebrew-tap`; idempotent, refuses a downgrade. Then a job without secrets runs `brew trust --cask taigikeyboard/tap/taigikeyboard` (current Homebrew loads a non-official cask only once trusted) and `brew audit --cask --strict --online taigikeyboard/tap/taigikeyboard` — after the push (rationale: `release-automation-roadmap.md` Phase 7), so an audit failure (#ci-alerts) means the live cask is wrong: fix or revert the tap commit by hand. A failed announcement leaves the cask alone; re-running it bumps the cask. A Windows-, Linux-, ChromeOS- or extension-only patch leaves the cask alone |
@@ -32,10 +32,10 @@ the Discord channel of `DISCORD_BETA_WEBHOOK` (#announcements), which the stage 
 
 | Situation | What the maintainer does | Effect |
 |---|---|---|
-| Something is wrong with this month's build | `gh variable set RELEASE_HOLD --body "<reason>"` | The 5th publishes nothing; the 1st cuts nothing while it is set |
-| Resume | `gh variable delete RELEASE_HOLD`, fix on `main`, then `gh workflow run desktop-train.yml` — or let the next month's cut pick it up | A month whose release commit is already on `main` re-stages the draft from `main`'s tip (no version commit, only the two signing approvals). Publishing follows on the 5th, or `gh workflow run desktop-publish.yml` in the same month. The publish looks for the current month's `YYYY.M.0` only: a draft held past month's end is published by hand or superseded by the next cut |
-| A fix while the month's draft is staged (1st–5th) | Fix on `main`, then `gh workflow run desktop-train.yml` | Re-stages the same `YYYY.M.0` draft from `main`'s tip; no patch, since the release is not out yet |
-| A published release needs a fix (hotfix) | Fix on `main`, `make version-desktop YYYY.M.P`, `/release-desktop <platform>` (`make desktop-patch PLATFORM=<platform>`), test, publish by hand | One platform's patch on its own draft; the schedule never publishes a patch, and the next cut lines every platform up again |
+| Something is wrong with this month's build | `gh variable set RELEASE_HOLD --body "<reason>"` | `/train` and `/publish` do nothing while it is set |
+| Resume | `gh variable delete RELEASE_HOLD`, fix on `main`, then `/train restage:True` | A month whose release commit is already on `main` re-stages the draft from `main`'s tip (no version commit, only the two signing approvals). Then `/publish`. A later month's cut leaves an unpublished older draft in place, and the publish refuses to choose between two: delete the superseded one |
+| A fix while the draft is staged | Fix on `main`, then `/train restage:True` | Re-stages the same `YYYY.M.0` draft from `main`'s tip; no patch, since the release is not out yet. Only within the draft's own month: later, `/train` cuts the new month's version, and the old draft has to be deleted |
+| A published release needs a fix (hotfix) | Fix on `main`, `make version-desktop YYYY.M.P`, `/release-desktop <platform>` (`make desktop-patch PLATFORM=<platform>`), test, publish by hand | One platform's patch on its own draft; `/publish` never publishes a patch, and the next cut lines every platform up again |
 
 Between releases the tree carries the last **published** version; only the
 cut's release commit moves it to `YYYY.M.0` (maintainer, 2026-11-13). No
@@ -184,15 +184,15 @@ builds) to the Discord channel
 #ci-alerts. Its webhook URL is the repository-level secret
 `DISCORD_CI_ALERTS_WEBHOOK` — not an environment secret, so a failure is
 reported without waiting for an approval. Without it the workflow warns and
-posts nothing. It also posts when a Desktop train run starts (scheduled or
-dispatched; held, empty-month and dry runs included, since the post precedes
+posts nothing. It also posts when a Desktop train run starts (held,
+empty-month and dry runs included, since the post precedes
 the plan), so the cut's `release` approvals are not
 missed. A rejected `release` approval is expected to conclude `failure`
 and alert (not yet observed).
 
 ### One-time: the release App
 
-The scheduled train acts through a GitHub App, not `GITHUB_TOKEN`
+The train acts through a GitHub App, not `GITHUB_TOKEN`
 (`release-automation-roadmap.md` D3). This section is the one
 place its setup is written down.
 
@@ -228,6 +228,45 @@ repositories and checks both bypasses. It changes nothing; run it after any
 change to the installation too.
 
 
+### One-time: the Discord trigger
+
+`/train` and `/publish` go to the Cloudflare Worker `desktop-release-trigger`
+(`tools/release/discord-trigger/`). It accepts a command only with Discord's
+signature, from one channel and one user, and starts the workflow on `main`;
+the reply links the run. It approves nothing: every signing, cut and publish job
+still waits for the `release` environment's reviewer on GitHub.
+
+1. Discord Developer Portal: create an application of its own — a server
+   reaches an application's commands either through this Worker or through a
+   connected bot, never both — and install it to the server with the scope
+   `applications.commands`. Keep its public key and its bot token.
+2. GitHub: a fine-grained personal access token with resource owner
+   `taigikeyboard`, for the repository `taigikeyboard/taigikeyboard` only, permission **Actions: write** and nothing else. Never add
+   **Deployments**: with it the token could approve the `release` jobs.
+3. In `tools/release/discord-trigger/`, deploy and set the four secrets. The
+   ids come from Discord's Copy ID (Settings → Advanced → Developer Mode) and
+   stay out of the repository:
+
+   ```bash
+   npx wrangler@4 deploy
+   npx wrangler@4 secret put DISCORD_PUBLIC_KEY
+   npx wrangler@4 secret put ALLOWED_CHANNEL_ID
+   npx wrangler@4 secret put ALLOWED_USER_ID
+   npx wrangler@4 secret put GITHUB_TOKEN
+   ```
+
+4. Developer Portal → General Information → **Interactions Endpoint URL**: the
+   `workers.dev` URL the deploy printed. Discord saves it only once the Worker
+   answers its signed ping.
+5. `DISCORD_BOT_TOKEN=… node register-commands.mjs <server id>` creates the two
+   commands; run it again after changing them.
+
+When the GitHub token expires, the reply says `HTTP 401`: make a new one and
+repeat its `secret put`. A leaked token can start, cancel and disable workflows —
+a nightly or a web deploy of `main` included, which no reviewer gates — and
+delete a draft by starting the train, but cannot sign or publish a desktop
+release; revoke it on GitHub.
+
 ### One-time: the R2 mirror
 
 The announcement uploads to the R2 bucket `taigikeyboard-downloads` through R2's
@@ -261,6 +300,7 @@ there.
 | Piece | File |
 |---|---|
 | The release object: preflight, draft, tag alignment, create-or-attach, read-back | `tools/release/lib/desktop-release.sh` |
+| The Discord commands that start the cut and the publish | `tools/release/discord-trigger/` |
 | The website: anonymous fetches, the R2 mirror (`require_r2`, `r2`), the one-commit site write, the manifest poll | `tools/release/lib/release-site.sh` |
 | The announcement, run by the publish | `tools/release/announce-release.sh` + `.github/workflows/desktop-announce.yml` |
 | What only a Mac can say about the package | `macos/scripts/publish-release.sh` |
