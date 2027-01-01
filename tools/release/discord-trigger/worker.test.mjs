@@ -32,13 +32,13 @@ afterEach(() => {
   globalThis.fetch = realFetch;
 });
 
-const release = (action, overrides = {}, options = undefined) => ({
+const command = (name, overrides = {}) => ({
   type: 2,
   application_id: '300',
   token: 'reply-token',
   channel_id: CHANNEL,
   member: { user: { id: USER } },
-  data: { name: 'release', options: [{ name: action, type: 1, options }] },
+  data: { name },
   ...overrides,
 });
 
@@ -64,8 +64,8 @@ test('answers Discord’s ping', async () => {
   assert.deepEqual(await (await send({ type: 1 })).json(), { type: 1 });
 });
 
-test('/release train starts the train on main without replacing a complete draft, and replies with the run', async () => {
-  const response = await send(release('train'));
+test('/release starts the train on main without replacing a complete draft, and replies with the run', async () => {
+  const response = await send(command('release'));
   assert.deepEqual(await response.json(), { type: 5 });
   const [dispatch, reply] = calls;
   assert.match(dispatch.url, /\/repos\/taigikeyboard\/taigikeyboard\/actions\/workflows\/desktop-train\.yml\/dispatches$/);
@@ -76,50 +76,43 @@ test('/release train starts the train on main without replacing a complete draft
   assert.match(reply.body.content, new RegExp(RUN_URL));
 });
 
-test('/release train restage:True asks for the draft to be replaced', async () => {
-  await send(release('train', {}, [{ name: 'restage', type: 5, value: true }]));
-  assert.deepEqual(calls[0].body.inputs, { restage: 'true' });
-});
-
-test('/release publish starts the publish workflow', async () => {
-  await send(release('publish'));
+test('/publish starts the publish workflow', async () => {
+  await send(command('publish'));
   assert.match(calls[0].url, /desktop-publish\.yml\/dispatches$/);
   assert.deepEqual(calls[0].body, { ref: 'main', inputs: {} });
 });
 
 test('says so when GitHub refuses, and when it cannot be reached', async () => {
   github = () => new Response('{}', { status: 401 });
-  await send(release('train'));
+  await send(command('release'));
   assert.match(calls[1].body.content, /refused.*401/);
 
   calls = [];
   github = () => {
     throw new TypeError('network');
   };
-  await send(release('train'));
+  await send(command('release'));
   assert.match(calls[1].body.content, /Check the Actions page/);
 });
 
 test('starts nothing for another user, channel, command or a direct message', async () => {
   for (const interaction of [
-    release('train', { member: { user: { id: '999' } } }),
-    release('train', { channel_id: '999' }),
-    release('train', { member: undefined, user: { id: USER } }),
-    release('toString'),
-    release('train', { data: { name: 'release' } }),
-    release('train', { data: { name: 'other', options: [{ name: 'train', type: 1 }] } }),
-    release('train', { type: 3 }),
+    command('release', { member: { user: { id: '999' } } }),
+    command('release', { channel_id: '999' }),
+    command('release', { member: undefined, user: { id: USER } }),
+    command('toString'),
+    command('release', { type: 3 }),
   ]) {
     const response = await send(interaction);
     assert.equal((await response.json()).data.flags, 64);
   }
-  assert.equal((await (await send(release('train', { channel_id: undefined }), { environment: { ...env, ALLOWED_CHANNEL_ID: undefined } })).json()).type, 4);
+  assert.equal((await (await send(command('release', { channel_id: undefined }), { environment: { ...env, ALLOWED_CHANNEL_ID: undefined } })).json()).type, 4);
   assert.deepEqual(calls, []);
 });
 
 test('rejects a tampered, old or unsigned request', async () => {
-  assert.equal((await send(release('train'), { tamper: true })).status, 401);
-  assert.equal((await send(release('train'), { age: 600 })).status, 401);
+  assert.equal((await send(command('release'), { tamper: true })).status, 401);
+  assert.equal((await send(command('release'), { age: 600 })).status, 401);
   const unsigned = new Request('https://trigger.example/', { method: 'POST', body: '{"type":1}' });
   assert.equal((await worker.fetch(unsigned, env, {})).status, 401);
   assert.equal((await worker.fetch(new Request('https://trigger.example/'), env, {})).status, 405);

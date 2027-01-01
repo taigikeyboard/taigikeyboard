@@ -1,7 +1,7 @@
 name: Desktop publish
 
 # The desktop publish (release-automation-roadmap.md, Phase 6), started by the
-# maintainer: `/release publish` in Discord (tools/release/discord-trigger) or
+# maintainer: `/publish` in Discord (tools/release/discord-trigger) or
 # `gh workflow run`. Publishes the draft desktop-train.yml staged. Gate rules: desktop-release.md § The flow. Two approvals of the
 # `release` environment (D5): `publish` here, then desktop-announce.yml, which
 # publishing fires — the App token publishes because GitHub starts no workflow

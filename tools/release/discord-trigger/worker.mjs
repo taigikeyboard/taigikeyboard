@@ -1,4 +1,4 @@
-// Starts the desktop release workflows from Discord: `/release train` and `/release publish`,
+// Starts the desktop release workflows from Discord: `/release` and `/publish`,
 // accepted only from one user in one channel. Setup: docs/architecture/desktop-release.md
 // § One-time: the Discord trigger.
 //
@@ -17,14 +17,11 @@ const MESSAGE = 4;
 const DEFERRED_MESSAGE = 5;
 const EPHEMERAL = 64;
 
-// `/release <action>` → the workflow it starts on `main` and that workflow's inputs.
-const WORKFLOWS = {
-  train: {
-    file: 'desktop-train.yml',
-    // A complete draft is replaced only on request: a repeated command must not delete it.
-    inputs: (options) => ({ restage: String(options.restage === true) }),
-  },
-  publish: { file: 'desktop-publish.yml', inputs: () => ({}) },
+// Command name → the workflow it starts on `main` and that workflow's inputs.
+const COMMANDS = {
+  // A repeated `/release` must not delete the draft the first one completed.
+  release: { file: 'desktop-train.yml', inputs: { restage: 'false' } },
+  publish: { file: 'desktop-publish.yml', inputs: {} },
 };
 
 function hexBytes(hex) {
@@ -44,8 +41,8 @@ async function isFromDiscord(request, body, publicKey) {
 }
 
 // → the sentence the command's reply ends up showing.
-async function startWorkflow(action, options, token) {
-  const { file, inputs } = WORKFLOWS[action];
+async function startWorkflow(command, token) {
+  const { file, inputs } = COMMANDS[command];
   const response = await fetch(`https://api.github.com/repos/${REPOSITORY}/actions/workflows/${file}/dispatches`, {
     method: 'POST',
     headers: {
@@ -56,20 +53,20 @@ async function startWorkflow(action, options, token) {
       // The first version whose answer names the run it started.
       'X-GitHub-Api-Version': '2026-03-10',
     },
-    body: JSON.stringify({ ref: 'main', inputs: inputs(options) }),
+    body: JSON.stringify({ ref: 'main', inputs }),
   });
   if (!response.ok) return `GitHub refused to start ${file}: HTTP ${response.status}`;
   const run = await response.json();
   return `Started ${file}. It ends on its own, with the reason in its summary, when there is nothing to do: ${run.html_url}`;
 }
 
-async function runAction(interaction, action, options, env) {
+async function runCommand(interaction, command, env) {
   let content;
   try {
-    content = await startWorkflow(action, options, env.GITHUB_TOKEN);
+    content = await startWorkflow(command, env.GITHUB_TOKEN);
   } catch (error) {
     console.error(error);
-    content = `No answer from GitHub for /release ${action}. Check the Actions page before trying again.`;
+    content = `No answer from GitHub for /${command}. Check the Actions page before trying again.`;
   }
   const reply = await fetch(
     `https://discord.com/api/v10/webhooks/${interaction.application_id}/${interaction.token}/messages/@original`,
@@ -91,21 +88,17 @@ export default {
     const interaction = JSON.parse(body);
     if (interaction.type === PING) return Response.json({ type: PONG });
 
-    // A subcommand arrives as the command's one option, holding its own options.
-    const [subcommand] = interaction.data?.options ?? [];
-    const action = subcommand?.name;
+    const command = interaction.data?.name;
     const isAllowed =
       interaction.type === APPLICATION_COMMAND &&
-      interaction.data.name === 'release' &&
-      Object.hasOwn(WORKFLOWS, action ?? '') &&
+      Object.hasOwn(COMMANDS, command ?? '') &&
       Boolean(env.ALLOWED_CHANNEL_ID && env.ALLOWED_USER_ID) &&
       interaction.channel_id === env.ALLOWED_CHANNEL_ID &&
       interaction.member?.user?.id === env.ALLOWED_USER_ID;
     if (!isAllowed) return Response.json({ type: MESSAGE, data: { content: 'Not available here.', flags: EPHEMERAL } });
 
-    const options = Object.fromEntries((subcommand.options ?? []).map(({ name, value }) => [name, value]));
     // Discord allows 3 seconds for the first answer; the run link follows in an edit.
-    ctx.waitUntil(runAction(interaction, action, options, env));
+    ctx.waitUntil(runCommand(interaction, command, env));
     return Response.json({ type: DEFERRED_MESSAGE });
   },
 };
