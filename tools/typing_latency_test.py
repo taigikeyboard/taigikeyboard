@@ -44,7 +44,8 @@ class DiscordTests(unittest.TestCase):
 
     def test_every_platform_passing(self) -> None:
         title, text = self.message(Linux=self.report(4.0))
-        self.assertEqual(title, "✅ Engine typing latency: 1 of 1 platforms passed")
+        self.assertEqual(title, "✅ Engine speed: 1 of 1 platforms passed")
+        self.assertIn("✅ Linux", text)
         self.assertNotIn("❌", text)
 
     def test_the_target_is_named(self) -> None:
@@ -54,12 +55,12 @@ class DiscordTests(unittest.TestCase):
 
     def test_a_platform_over_the_budget_fails_the_night_and_says_where(self) -> None:
         title, text = self.message(Linux=self.report(4.0), Android=self.report(20.0))
-        self.assertEqual(title, "❌ Engine typing latency: 1 of 2 platforms passed")
+        self.assertEqual(title, "❌ Engine speed: 1 of 2 platforms passed")
         self.assertIn("❌ **Android**: POJ, 95% of keys: 20.0 ms (limit 16)", text)
 
     def test_a_platform_without_a_report_is_not_a_pass(self) -> None:
         title, text = self.message(Linux=self.report(4.0), iOS=None)
-        self.assertEqual(title, "❌ Engine typing latency: 1 of 2 platforms passed")
+        self.assertEqual(title, "❌ Engine speed: 1 of 2 platforms passed")
         self.assertIn("⚠️ **iOS**: the test did not finish", text)
 
 

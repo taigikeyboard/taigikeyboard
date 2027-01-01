@@ -59,12 +59,10 @@ for (const [index, { name, sentences }] of groups.entries()) {
   const session = new Session(settings, "linux", "en");
   // The dictionaries and the stores belong to the wasm instance, not a session.
   if (index === 0) {
-    const files = session
-      .dictionaryFiles()
-      .map((file) => ({
-        file,
-        bytes: readFileSync(new URL(file, dictionaries)),
-      }));
+    const files = session.dictionaryFiles().map((file) => ({
+      file,
+      bytes: readFileSync(new URL(file, dictionaries)),
+    }));
     const started = performance.now();
     assert.equal(session.openUserData(), true);
     for (const { file, bytes } of files) {

@@ -18,15 +18,14 @@ from pathlib import Path
 PASS, FAIL, MISSING = "✅", "❌", "⚠️"
 GROUPS = {"tl": "TL", "tl-digits": "TL with tone numbers", "poj": "POJ", "tps": "Bopomofo (TPS)"}
 MEASURES = {"p95": "95% of keys", "max": "slowest key"}
-# The engine parts one timed key runs, in order.
-ENGINE_PARTS = ("Spelling: turns the key into the text being typed", "Dictionary search: finds the matching words",
-                "Your words: adds learned and custom words", "Ranking: puts the likeliest word first")
-TESTED = "⚙️ **Engine: tested**, from the key press until the candidates are ready"
-NOT_TESTED = "🖼️ **UI: not tested**, drawing the keyboard and the candidate window"
-# Reported without a limit: (report key, table heading, what it is).
-RESOURCES = (("startup_ms", "start ms", "Startup: loading the dictionaries and answering the first key"),
-             ("cpu_percent", "CPU %", "CPU: share of one processor core at 10 keys a second"),
-             ("memory_mb", "MB", "Memory: what the engine holds after about 3,500 keys"))
+# What the engine runs for one timed key, in order.
+ENGINE_STEPS = "Spelling → dictionary search → your learned and custom words → ranking"
+TESTED = "⚙️ **Engine: tested**"
+NOT_TESTED = "🖼️ **UI: not tested** (drawing the keyboard and candidate window)"
+# Reported without a limit: (report key, table heading, unit, decimals, what it is).
+RESOURCES = (("startup_ms", "startup", " ms", 0, "loading the dictionaries and answering the first key"),
+             ("cpu_percent", "CPU", "%", 1, "share of one processor core at 10 keys a second"),
+             ("memory_mb", "memory", " MB", 0, "what the engine holds after about 3,500 keys"))
 GREEN, RED = 0x2ECC71, 0xE74C3C
 
 
@@ -52,31 +51,36 @@ def markdown(report: dict) -> str:
     lines += [f"| {mark(row, budget)} | {GROUPS[row['group']]} | {row['keys']} | {row['p50']:.2f} | {row['p95']:.2f} "
               f"| {row['p99']:.2f} | {row['max']:.2f} |" for row in report["groups"]]
     lines += ["", "No limit yet:", ""]
-    lines += [f"- {meaning}: {report[key]:.1f} {unit}" for (key, _, meaning), unit in zip(RESOURCES, ("ms", "%", "MB"), strict=True)]
+    lines += [f"- {heading[0].upper()}{heading[1:]}: {report[key]:.{decimals}f}{unit} ({meaning})"
+              for key, heading, unit, decimals, meaning in RESOURCES]
     return "\n".join(lines) + "\n"
 
 
-def table(reports: dict[str, dict | None], budget: dict[str, float]) -> str:
+def icon(report: dict | None) -> str:
+    return MISSING if report is None else FAIL if over(report) else PASS
+
+
+def speed_table(reports: dict[str, dict | None], budget: dict[str, float]) -> str:
     """A line per platform: its slowest input method, against the limits.
 
     Narrow enough for a phone, which wraps a code block at about 40 characters.
     """
-    width = max(map(len, [*reports, "Limit"])) + 2
-    rows = [" " * width + "".join(f"{header:>9}" for header in ("95% keys", "slowest")),
+    # An icon and its space take the width of three characters.
+    width = max(map(len, reports)) + 3
+    rows = [" " * width + "".join(f"{heading:>9}" for heading in ("95% keys", "slowest")),
             f"{'Limit':{width}}" + "".join(f"{limit:9.0f}" for limit in budget.values())]
     for name, report in reports.items():
-        if report is None:
-            rows.append(f"{name:{width}}{'no result':>18} {MISSING}")
-            continue
-        worst = (max(row[measure] for row in report["groups"]) for measure in budget)
-        rows.append(f"{name:{width}}" + "".join(f"{value:9.1f}" for value in worst) + f" {FAIL if over(report) else PASS}")
+        worst = [max(row[measure] for row in report["groups"]) for measure in budget] if report else []
+        cells = "".join(f"{value:9.1f}" for value in worst) or f"{'no result':>11}"
+        rows.append(f"{icon(report)} {name:{width - 3}}{cells}")
     return "```\n" + "\n".join(rows) + "\n```"
 
 
 def resource_table(reports: dict[str, dict]) -> str:
-    width = max(map(len, reports)) + 2
-    rows = [" " * width + "".join(f"{heading:>9}" for _, heading, _ in RESOURCES)]
-    rows += [f"{name:{width}}" + "".join(f"{report[key]:9.1f}" for key, _, _ in RESOURCES) for name, report in reports.items()]
+    width = max(map(len, reports))
+    rows = [" " * width + "".join(f"{heading:>9}" for _, heading, *_ in RESOURCES)]
+    rows += [f"{name:{width}}" + "".join(f"{f'{report[key]:.{decimals}f}{unit}':>9}" for key, _, unit, decimals, _ in RESOURCES)
+             for name, report in reports.items()]
     return "```\n" + "\n".join(rows) + "\n```"
 
 
@@ -86,18 +90,18 @@ def discord(reports: dict[str, dict | None], url: str, commit: str) -> dict:
     failures = [f"{FAIL} **{name}**: {failure}" for name, report in finished.items() for failure in over(report)]
     failures += [f"{MISSING} **{name}**: the test did not finish" for name in reports if name not in finished]
     passed = sum(not over(report) for report in finished.values())
-    fields = [{"name": "What was tested", "value": "\n".join([TESTED, *(f"• {part}" for part in ENGINE_PARTS), NOT_TESTED])}]
-    if finished:
-        budget = next(iter(finished.values()))["budget_ms"]
-        fields += [{"name": "A platform passes when", "value": "\n".join(f"• {limit}" for limit in limits(budget))},
-                   {"name": "Engine results in milliseconds (each platform's slowest input method)", "value": table(reports, budget)},
-                   {"name": "Startup, CPU and memory of the engine (no limit yet)",
-                    "value": "\n".join(f"• {meaning}" for _, _, meaning in RESOURCES) + "\n" + resource_table(finished)}]
+    fields = []
     if failures:
         fields.append({"name": "Needs a look", "value": "\n".join(failures)[:1024]})
+    fields.append({"name": "Target", "value": f"{TESTED}\n{NOT_TESTED}"})
+    if finished:
+        budget = next(iter(finished.values()))["budget_ms"]
+        fields += [{"name": "Typing speed, in milliseconds per key", "value": speed_table(reports, budget)},
+                   {"name": "Startup, CPU and memory (no limit yet)", "value": resource_table(finished)}]
+    fields.append({"name": "What the engine does in that time", "value": ENGINE_STEPS})
     return {"allowed_mentions": {"parse": []},
-            "embeds": [{"title": f"{FAIL if failures else PASS} Engine typing latency: {passed} of {len(reports)} platforms passed",
-                        "url": url, "description": f"Time the engine takes to answer one key. `main` at {commit[:9]}; open the title for every input method.",
+            "embeds": [{"title": f"{FAIL if failures else PASS} Engine speed: {passed} of {len(reports)} platforms passed",
+                        "url": url, "description": f"`{commit[:9]}` · open the title for every input method",
                         "color": RED if failures else GREEN, "fields": fields}]}
 
 
