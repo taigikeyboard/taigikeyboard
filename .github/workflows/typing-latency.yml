@@ -1,6 +1,6 @@
 name: Typing latency
 
-# Whether main answers every key within a fixed budget (tools/typing_latency.py)
+# Whether main answers every key as fast as RIME (tools/typing_latency.py)
 # on every platform, and draws it in time on the platforms with a `-UI` job.
 # Every run on main posts its times to #performance (secret
 # DISCORD_PERFORMANCE_WEBHOOK); a failed one also posts to #ci-alerts
@@ -74,12 +74,13 @@ jobs:
         if: matrix.target
         run: rustup target add ${{ matrix.target }}
 
-      # wasm-bindgen + binaryen build target/pkg, zig SQLite's wasm objects.
+      # wasm-bindgen + binaryen build target/pkg, zig SQLite's wasm objects, uv +
+      # fonttools the page's fonts.
       - uses: jdx/mise-action@52c224d3fd1306f28093070a2459b5ad26d3fcf7 # v5.8.0
         if: matrix.workspace == 'web'
         with:
           version: 2026.11.2
-          install_args: node github:wasm-bindgen/wasm-bindgen github:WebAssembly/binaryen zig ${{ matrix.platform == 'web-ui' && 'uv pipx:fonttools' || '' }}
+          install_args: node github:wasm-bindgen/wasm-bindgen github:WebAssembly/binaryen zig uv pipx:fonttools
 
       # The archive the input method links, for this Mac's architecture only, as
       # the release builds it otherwise.

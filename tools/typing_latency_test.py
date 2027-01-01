@@ -7,7 +7,11 @@ import unittest
 import typing_latency
 import typing_latency_report
 
-ENGINE, UI = typing_latency.PLATFORMS["desktop"], typing_latency.PLATFORMS["macos-ui"]
+# Round limits of the tests' own: the real ones are measurements.
+RESOURCES = {"startup_ms": 200, "cpu_percent": 10, "memory_mb": 50}
+ENGINE = typing_latency.Platform(typing_latency.desktop, {"p95": 16, "max": 30}, RESOURCES)
+WEB = typing_latency.Platform(typing_latency.web, {"p95": 16, "max": 30}, {**RESOURCES, "memory_mb": 300})
+UI = typing_latency.Platform(typing_latency.web_ui, {"p95": 30, "max": 100}, None)
 
 
 def report(platform: typing_latency.Platform, keys_ms: list[float], group: str = "poj", **resources: float) -> dict:
@@ -36,6 +40,11 @@ class BudgetTests(unittest.TestCase):
         self.assertEqual(self.failures([1.0] * 100, startup_ms=250, memory_mb=51),
                          ["startup: 250 ms (limit 200)", "memory: 51 MB (limit 50)"])
 
+    def test_rime_itself_has_no_limit(self) -> None:
+        rime = report(typing_latency.PLATFORMS["rime"], [999.0] * 100, startup_ms=999)
+        self.assertEqual(typing_latency_report.over(rime), [])
+        self.assertIn("| POJ | 100 | 999.00 |", typing_latency_report.markdown(rime))
+
     def test_each_key_keeps_its_fastest_round(self) -> None:
         rounds = [{"groups_us": {"tl": [1000.0, 9000.0]}}, {"groups_us": {"tl": [5000.0, 2000.0]}}]
         self.assertEqual(typing_latency.fastest(rounds), {"tl": [1.0, 2.0]})
@@ -59,7 +68,7 @@ class DiscordTests(unittest.TestCase):
 
     def test_the_number_over_its_limit_is_marked(self) -> None:
         title, fields = self.message({"macOS": report(ENGINE, [4.0] * 100)}, {"macOS": report(UI, [20.0] * 99 + [142.0])})
-        self.assertEqual(title, "❌ Typing speed: macOS over the limit")
+        self.assertEqual(title, "❌ Typing speed: macOS slower than RIME")
         self.assertIn("✅ macOS", fields["⚙️ Engine (ms per key)"])
         self.assertIn("❌ macOS       20.0     >142.0", fields["🖼️ Key to screen (ms per key)"])
 
@@ -69,7 +78,7 @@ class DiscordTests(unittest.TestCase):
         self.assertIn("⚠️ iOS no result", " ".join(fields["⚙️ Engine (ms per key)"].split()))
 
     def test_the_web_memory_limit_stands_apart(self) -> None:
-        web = report(typing_latency.PLATFORMS["web"], [4.0] * 100, memory_mb=249)
+        web = report(WEB, [4.0] * 100, memory_mb=249)
         _, fields = self.message({"Linux": report(ENGINE, [4.0] * 100), "Web": web})
         self.assertEqual([line.strip() for line in fields["💾 Memory (MB)"].splitlines() if "<" in line], ["MB < 50", "MB < 300"])
 

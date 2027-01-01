@@ -102,7 +102,7 @@ def headline(engine: Reports, ui: Reports) -> str:
     reports = [*engine.items(), *ui.items()]
     late = list(dict.fromkeys(name for name, report in reports if report and over(report)))
     lost = list(dict.fromkeys(name for name, report in reports if report is None))
-    problems = [f"{', '.join(late)} over the limit"] * bool(late) + [f"no result from {', '.join(lost)}"] * bool(lost)
+    problems = [f"{', '.join(late)} slower than RIME"] * bool(late) + [f"no result from {', '.join(lost)}"] * bool(lost)
     return f"{FAIL if problems else PASS} Typing speed: {'; '.join(problems) or 'all passed'}"
 
 

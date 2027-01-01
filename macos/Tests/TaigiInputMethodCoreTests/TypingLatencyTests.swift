@@ -34,7 +34,9 @@ final class TypingLatencyTests: XCTestCase {
         let saved = UserDefaults.standard.persistentDomain(forName: domain)
         UserDefaults.standard.removePersistentDomain(forName: domain)
         defer {
-            if let saved { UserDefaults.standard.setPersistentDomain(saved, forName: domain) }
+            if let saved {
+                UserDefaults.standard.setPersistentDomain(saved, forName: domain)
+            }
         }
 
         let groups = try JSONDecoder().decode([Group].self, from: Data(contentsOf: TestFixtures.typingLatencyKeysURL))

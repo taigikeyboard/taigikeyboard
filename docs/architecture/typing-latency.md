@@ -1,9 +1,9 @@
-# Typing latency — a fixed budget per key
+# Typing latency — at least as fast as RIME
 
 Every night `.github/workflows/typing-latency.yml` checks on Linux, Windows,
 macOS, iOS, Android and the web version that the engine of `main` answers each
-key within a fixed time, and on macOS and the web version that the key is on
-screen within one. Every run on `main` posts the result to the Discord channel
+key as fast as RIME does, and on macOS and the web version that the key is on
+screen as fast. Every run on `main` posts the result to the Discord channel
 #performance, through the repository-level secret `DISCORD_PERFORMANCE_WEBHOOK`
 (without it the run warns and posts nothing); a failed run also posts to
 #ci-alerts. The same check runs locally:
@@ -17,30 +17,34 @@ make typing-latency PLATFORM=web-ui ROUNDS=1  # or macos-ui, after `make macos-l
 `tools/typing_latency.py` holds the method and the numbers,
 `tools/typing_latency_report.py` the wording of the reports.
 
-## The budget
+## The limits
 
-The goal is typing that nobody notices as delayed. No study we found measures
-that threshold for a keyboard; the nearest, on a mouse, puts it at 34–137 ms
-with a mean of 65 ms, from key to screen. The application and the display take
-about 35 ms of that (editors measure 30–45 ms with no input method), which
-leaves an input method about 30 ms.
+The goal is typing at least as fast as RIME with the
+[rime-phah-taibun](https://github.com/soanseng/rime-phah-taibun) scheme, the
+other open-source Taigi input method. A result passes when it is under RIME's.
 
-A result passes when it is under its limit.
-
-| What | Limit | Why |
+| What | Limit | RIME on the three runners |
 |---|---|---|
-| Engine, p95 | 16 ms | One frame at 60 Hz, which leaves the other half for drawing the candidate window |
-| Engine, slowest key | 30 ms | The whole share of the input method |
-| Key to screen, p95 | 30 ms | The whole share of the input method: the mean of 65 ms, less the 35 ms |
-| Key to screen, slowest key | 100 ms | The top of the range, 137 ms, less the 35 ms: nearly everyone notices more |
-| Startup | 200 ms | One short wait, at the first key |
-| CPU | 10 % | A tenth of one core while typing fast |
-| Memory | 50 MB | Leaves room for the keyboard under the 64 MB an iOS extension may use |
-| Memory, web | 300 MB | The browser's JavaScript heap is in the number |
+| Engine, p95 | 4.6 ms | 3.4, 4.6, 5.8 |
+| Engine, slowest key | 11.9 ms | 9.1, 11.9, 14.5 |
+| Key to screen, p95 | 16.1 ms | 11.9, 16.1, 20.3 |
+| Key to screen, slowest key | 28.8 ms | 19.4, 28.8, 37.7 |
+| Startup | 41 ms | 32, 41, 51 |
+| CPU | 2.3 % | 1.7, 2.3, 3.0 |
+| Memory | 49 MB | 48, 49, 51 |
+| Memory, web | 300 MB | Not measured. Chosen: the JavaScript heap is in the number |
 
-The last four are chosen, not derived from a study. They were set on 2027-01-01,
-when the highest of three hosted runs was 22 ms (web 152), 4.3 %, 42 MB and, on
-the web, 252 MB.
+Measured on 2027-01-01 (run 53150461228): librime 1.19.0 and the scheme's
+v1.2.4, each speed at RIME's slowest input method, and the limit is the middle
+runner. To measure again, run the workflow with `baseline` ticked, then put the
+new middle values in `tools/typing_latency.py` and here. Only that changes a
+limit, never a slowdown of ours.
+
+- The same keys go through both, and the same code counts them. RIME commits a sentence with Space where ours takes Enter. Its scheme has no Bopomofo, so ours is held to the limit of the others.
+- RIME's engine is timed until its first page of candidates is read (`tools/rime_baseline/main.c`).
+- RIME's key to screen is its own web page (`web/scripts/typing-latency-rime.mjs`), which carries a smaller dictionary than its desktop version. It is the limit of the macOS candidate window too, for want of a RIME window to time there.
+
+What the numbers of both are:
 
 - Startup: loading the dictionaries and answering the first key. The files are already in the system's cache, so a first launch after a restart is slower. The desktops open the user data on another thread, which is not counted.
 - CPU: processor time per key over every thread, as the share of one core at 10 keys a second.
@@ -80,8 +84,8 @@ group times the text alone.
 
 ## Reading the result
 
-- The budget is the same on every platform, so a slow machine can go over it where a fast one does not. Compare times only between runs on the same kind of machine.
-- A change can make typing several times slower and stay within the budget. The times of every night are in the run's summary and its `typing-latency-<platform>` artifact.
+- The limits are the same on every platform and the hosted runners differ: the slowest of the three took 1.8 times as long as the fastest. A result near its limit can pass one night and fail the next on the same commit, and a phone or a Mac is held to a limit from Linux.
+- The times of every night are in the run's summary and its `typing-latency-<platform>` artifact.
 - After a failure, one slow group points at that input mode; every group slow points at shared code, or at the runner when the night before was fine on the same commit.
 
 ## Not covered

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Typing latency of this tree against a fixed budget per key.
+"""Typing latency of this tree against RIME's.
 
 Types the same keys ROUNDS times on one platform, each round into fresh user
 data, and each key keeps its fastest round, which drops interruptions by the
@@ -56,14 +56,15 @@ FAST_KEYS_PER_SECOND = 10
 # One round: writes the result of `typing_latency` to the path it is given.
 Round = Callable[[Path], None]
 
-# What a passing result stays under; docs/architecture/typing-latency.md § The budget
-# says where the numbers come from. Never raised to hide a slowdown.
-ENGINE_MS = {"p95": 16.0, "max": 30.0}
-UI_MS = {"p95": 30.0, "max": 100.0}
-RESOURCES = {"startup_ms": 200.0, "cpu_percent": 10.0, "memory_mb": 50.0}
-# A page's memory counts the browser's JavaScript heap.
+# What a passing result stays under: RIME's own times, the middle of three hosted
+# Linux runs (docs/architecture/typing-latency.md § The limits). Only a new
+# measurement of RIME changes them.
+ENGINE_MS = {"p95": 4.6, "max": 11.9}
+UI_MS = {"p95": 16.1, "max": 28.8}
+RESOURCES = {"startup_ms": 41.0, "cpu_percent": 2.3, "memory_mb": 49.0}
+# A page's memory counts the browser's JavaScript heap, which RIME's was not
+# measured with; this one is chosen.
 WEB_RESOURCES = {**RESOURCES, "memory_mb": 300.0}
-
 
 TEST_ARGUMENTS = ["--ignored", "--exact", "typing_latency"]
 
