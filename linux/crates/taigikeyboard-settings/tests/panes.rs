@@ -650,7 +650,8 @@ fn general_rows_show_captions_and_tone_keys_updates_live(
     }
 
     for uncaptioned in [
-        StringKey::SettingsInputScript,
+        StringKey::SettingsInputMethod,
+        StringKey::SettingsOutputScriptRoman,
         StringKey::SettingsCAffricate,
     ] {
         let row = row_by_title(&general, &english, uncaptioned);
@@ -782,19 +783,55 @@ fn c_affricate_and_f_hyphen_grey_out_under_tps(window: &Rc<SettingsWindow>) {
             .find(|row| row.title() == title)
             .unwrap_or_else(|| panic!("missing switch row {title}"))
     };
+    let combo_row = |key: StringKey| {
+        let title = english.resolve(key);
+        find_all::<adw::ComboRow>(&general)
+            .into_iter()
+            .find(|row| row.title() == title)
+            .unwrap_or_else(|| panic!("missing combo row {title}"))
+    };
+    let group_titles: Vec<String> = find_all::<adw::PreferencesGroup>(&general)
+        .into_iter()
+        .filter_map(|group| {
+            let title = group.title();
+            (!title.is_empty()).then(|| title.to_string())
+        })
+        .collect();
+    assert_eq!(
+        group_titles,
+        vec![
+            english.resolve(StringKey::SettingsOutputScriptRoman),
+            english.resolve(StringKey::SettingsTpsMode),
+            english.resolve(StringKey::DesktopShortcutSectionOutput),
+            english.resolve(StringKey::SettingsAutoSpaceSectionTitle),
+            english.resolve(StringKey::SettingsCandidateWindowSectionTitle),
+        ]
+    );
+    let method_row = combo_row(StringKey::SettingsInputMethod);
+    let romanization_row = combo_row(StringKey::SettingsOutputScriptRoman);
+    let tone_row = combo_row(StringKey::SettingsToneInputScheme);
     let c_row = switch_row(StringKey::SettingsCAffricate);
     let f_row = switch_row(StringKey::SettingsFHyphen);
     let tps_auto_correct_row = switch_row(StringKey::SettingsTpsAutoCorrect);
+    assert!(romanization_row.is_sensitive());
+    assert!(tone_row.is_sensitive());
     assert!(c_row.is_sensitive() && c_row.is_active());
     assert!(f_row.is_sensitive() && f_row.is_active());
     assert!(!tps_auto_correct_row.is_sensitive() && !tps_auto_correct_row.is_active());
 
-    window.update(|document| document.set_choice(&keys::INPUT_MODE, InputMode::Tps));
+    // Select POJ, then switch Input Method -> TPS -> Romanization.
+    romanization_row.set_selected(1);
+    assert_eq!(romanization_row.selected(), 1);
+    method_row.set_selected(1);
+    assert!(!romanization_row.is_sensitive() && romanization_row.selected() == 1);
+    assert!(!tone_row.is_sensitive());
     assert!(!c_row.is_sensitive() && c_row.is_active());
     assert!(!f_row.is_sensitive() && f_row.is_active());
     assert!(tps_auto_correct_row.is_sensitive() && !tps_auto_correct_row.is_active());
 
-    window.update(|document| document.set_choice(&keys::INPUT_MODE, InputMode::Poj));
+    method_row.set_selected(0);
+    assert!(romanization_row.is_sensitive() && romanization_row.selected() == 1);
+    assert!(tone_row.is_sensitive());
     assert!(c_row.is_sensitive() && c_row.is_active());
     assert!(f_row.is_sensitive() && f_row.is_active());
     assert!(!tps_auto_correct_row.is_sensitive() && !tps_auto_correct_row.is_active());
