@@ -32,24 +32,27 @@
       <form id="settings">
         <details class="sidebar-section">
           <summary data-i18n="desktop.generalTab">General</summary>
-          <label class="setting"><span data-i18n="settings.inputScript">Input Script</span>
-            <select name="inputMode">
+          <label class="setting"><span data-i18n="settings.inputMethod">Input Method</span>
+            <select name="inputMethod" data-projected>
+              <option value="romanization" selected data-i18n="settings.outputScriptRoman">Romanization</option>
+              <option value="tps" data-i18n="settings.tpsMode">Phonetic Symbols</option>
+            </select>
+          </label>
+          <label class="setting"><span data-i18n="settings.outputScriptRoman">Romanization</span>
+            <select name="romanization" data-projected>
               <option value="tl" selected data-i18n="settings.tlMode">Tâi-lô</option>
               <option value="poj" data-i18n="settings.pojMode">Pe̍h-ōe-jī</option>
-              <option value="tps" data-i18n="settings.tpsMode">Phonetic Symbols</option>
             </select>
           </label>
           <label class="setting"><span data-i18n="desktop.shortcutShowTpsKeyboard">Show Mini Keyboard</span>
             <input type="checkbox" name="tpsKeyboardShown">
           </label>
+          <h3 class="setting-group" data-i18n="settings.outputScriptRoman">Romanization</h3>
           <label class="setting"><span data-i18n="settings.toneInputScheme">Tone Keys</span>
             <select name="toneInputScheme">
               <option value="standard" selected data-i18n="settings.toneSchemeStandard">Numeric Tones</option>
               <option value="telex" data-i18n="settings.toneSchemeTelex">Telex</option>
             </select>
-          </label>
-          <label class="setting"><span data-i18n="settings.hanLoMixed">Romanized Words as Candidates</span>
-            <input type="checkbox" name="hanLoMixedEnabled">
           </label>
           <label class="setting"><span data-i18n="settings.cAffricate">Type ts / ch with c</span>
             <input type="checkbox" name="cAffricateEnabled">
@@ -57,6 +60,7 @@
           <label class="setting"><span data-i18n="settings.fHyphen">Type - with f</span>
             <input type="checkbox" name="fHyphenEnabled">
           </label>
+          <h3 class="setting-group" data-i18n="settings.tpsMode">Phonetic Symbols</h3>
           <label class="setting"><span data-i18n="settings.tpsAutoCorrect">Phonetic Symbol Correction</span>
             <input type="checkbox" name="tpsAutoCorrectEnabled" checked>
           </label>
@@ -126,20 +130,15 @@
           <label class="setting"><span data-i18n="settings.tpsDirectCandidateWindow">Show Candidates While Typing (TPS)</span>
             <input type="checkbox" name="tpsDirectCandidateWindowEnabled">
           </label>
-          <label class="setting"><span data-i18n="settings.candidateWindow">Show Candidate Window</span>
-            <input type="checkbox" name="candidateWindowEnabled" checked>
-          </label>
-          <label class="setting"><span data-i18n="settings.literalRomanCandidate">Show Typed Text First</span>
-            <input type="checkbox" name="literalRomanCandidateEnabled">
-          </label>
+          <h3 class="setting-group" data-i18n="desktop.shortcutSectionOutput">Output</h3>
           <label class="setting"><span data-i18n="settings.outputScript">Output Script</span>
             <select name="isTranslateSwapped" data-boolean>
               <option value="true" selected data-i18n="settings.outputScriptHanji">Hanji</option>
               <option value="false" data-i18n="settings.outputScriptRoman">Romanization</option>
             </select>
           </label>
-          <label class="setting"><span data-i18n="settings.outputBothScripts">Annotate in Brackets</span>
-            <input type="checkbox" name="outputBothScripts">
+          <label class="setting"><span data-i18n="settings.hanLoMixed">Romanized Words as Candidates</span>
+            <input type="checkbox" name="hanLoMixedEnabled">
           </label>
           <label class="setting"><span data-i18n="settings.khinsiannInHanji">Neutral Tone in Hanji (--)</span>
             <input type="checkbox" name="khinsiannInHanjiEnabled">
@@ -158,6 +157,10 @@
               <option value="firstN" data-i18n="settings.nasalMarkerUppercaseFirstN">SIÂᴺ, TIUⁿ</option>
             </select>
           </label>
+          <label class="setting"><span data-i18n="settings.outputBothScripts">Annotate in Brackets</span>
+            <input type="checkbox" name="outputBothScripts">
+          </label>
+          <h3 class="setting-group" data-i18n="settings.autoSpaceSectionTitle">Auto-Space</h3>
           <label class="setting"><span data-i18n="settings.autoSpace">Romanization Auto-Space</span>
             <input type="checkbox" name="autoSpaceEnabled">
           </label>
@@ -167,6 +170,14 @@
           <label class="setting"><span data-i18n="settings.hanLoInWordHyphen">Han-Lo In-Word Hyphen</span>
             <input type="checkbox" name="hanLoInWordHyphenEnabled">
           </label>
+          <h3 class="setting-group" data-i18n="settings.candidateWindowSectionTitle">Candidate Window</h3>
+          <label class="setting"><span data-i18n="settings.candidateWindow">Show Candidate Window</span>
+            <input type="checkbox" name="candidateWindowEnabled" checked>
+          </label>
+          <label class="setting"><span data-i18n="settings.literalRomanCandidate">Show Typed Text First</span>
+            <input type="checkbox" name="literalRomanCandidateEnabled">
+          </label>
+          <hr class="setting-divider">
           <label class="setting"><span data-i18n="settings.displayLanguage">Display Language</span>
             <select name="displayLanguage" data-keep>
               <option value="system" selected data-i18n="settings.displayLanguageAutomatic">Automatic</option>
@@ -177,7 +188,7 @@
               <option value="poj">Pe̍h-ōe-jī</option>
             </select>
           </label>
-          <button class="setting-reset" type="button" data-also="lastRomanizationMode nasalMarkerUppercaseEnabled" data-i18n="theme.editorResetAll">Reset to Defaults</button>
+          <button class="setting-reset" type="button" data-also="inputMode lastRomanizationMode nasalMarkerUppercaseEnabled" data-i18n="theme.editorResetAll">Reset to Defaults</button>
         </details>
         <details class="sidebar-section">
           <summary data-i18n="desktop.appearanceTab">Appearance</summary>

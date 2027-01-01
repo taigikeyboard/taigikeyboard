@@ -53,7 +53,7 @@ test("the Shortcuts section is drawn on a new install and follows the form", asy
     .locator(".setting")
     .filter({ hasText: "Output the Other Script" });
   await expect(other).toContainText("QWDFZXVY");
-  await page.locator('select[name="inputMode"]').selectOption("tps");
+  await page.locator('select[name="inputMethod"]').selectOption("tps");
   await expect(other).not.toContainText("QWDFZXVY");
 });
 
@@ -76,7 +76,13 @@ test("inline captions render, follow Tone Keys and Display Language, and dim whe
     await expect(note).toHaveCount(1);
     await expect(note).toHaveText(stringFor("en", captionKey));
   }
-  for (const name of ["inputMode", "cAffricateEnabled", "displayLanguage"]) {
+  for (const name of [
+    "inputMethod",
+    "romanization",
+    "cAffricateEnabled",
+    "displayLanguage",
+  ]) {
+    await expect(rowOf(name)).toHaveCount(1);
     await expect(rowOf(name).locator("span[data-i18n] > small")).toHaveCount(0);
   }
   await expect(page.locator("#shortcuts")).toContainText("QWDFZXVY");
@@ -144,7 +150,7 @@ test("auto-space rows follow the 3-row cascade and dim under TPS", async ({
   const autoSpace = page.locator('input[name="autoSpaceEnabled"]');
   const hanLoAutoSpace = page.locator('input[name="hanLoAutoSpaceEnabled"]');
   const hanLoInWord = page.locator('input[name="hanLoInWordHyphenEnabled"]');
-  const inputMode = page.locator('select[name="inputMode"]');
+  const inputMethod = page.locator('select[name="inputMethod"]');
 
   await expect(autoSpace).toBeVisible();
   await expect(hanLoAutoSpace).toBeVisible();
@@ -173,7 +179,7 @@ test("auto-space rows follow the 3-row cascade and dim under TPS", async ({
   await expect(hanLoInWord).toBeEnabled();
 
   // TPS keeps all three visible and disabled while preserving stored values.
-  await inputMode.selectOption("tps");
+  await inputMethod.selectOption("tps");
   await expect(autoSpace).toBeVisible();
   await expect(hanLoAutoSpace).toBeVisible();
   await expect(hanLoInWord).toBeVisible();

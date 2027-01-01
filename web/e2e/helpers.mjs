@@ -201,7 +201,10 @@ export const setRootTextSize = (page, size) =>
     document.documentElement.style.fontSize = size;
   }, size);
 /** @param {Page} page */
-export const inputMode = (page) => page.locator('select[name="inputMode"]');
+export const inputMethod = (page) => page.locator('select[name="inputMethod"]');
+/** @param {Page} page */
+export const romanization = (page) =>
+  page.locator('select[name="romanization"]');
 /** @param {Page} page */
 export const panel = (page) => page.locator("#panel");
 

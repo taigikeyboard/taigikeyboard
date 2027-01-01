@@ -231,6 +231,16 @@ body.options {
   border-top: 1px solid var(--hairline);
 }
 
+.options .setting-divider {
+  margin: 8px 0 0;
+  border: 0;
+  border-top: 1px solid var(--hairline);
+}
+
+.options .options-card .setting-divider + .setting {
+  border-top: 0;
+}
+
 /* Chrome's dropdown (md-select): an outlined 200px box, its text
    left-aligned, a small filled arrow in the secondary colour. */
 .options .setting select {

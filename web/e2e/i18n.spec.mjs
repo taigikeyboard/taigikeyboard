@@ -247,7 +247,8 @@ test("General settings show inline captions and swap Tone Keys live", async ({
     await expect(note).toHaveText(stringFor("en", captionKey));
   }
   for (const name of [
-    "inputMode",
+    "inputMethod",
+    "romanization",
     "cAffricateEnabled",
     "displayLanguage",
     "candidateLayout",
@@ -308,6 +309,25 @@ test("inline captions update across all five display languages", async ({
     ).toHaveText(stringFor(lang, "settings.toneSchemeTelexInfo"));
     await setting(page, "toneInputScheme").selectOption("standard");
   }
+  // General section headings translate alongside the rows.
+  const generalHeadings = page.locator(
+    "#settings .sidebar-section:first-of-type > h3.setting-group:not(.setting-group-nested)",
+  );
+  await expect(generalHeadings).toHaveText([
+    stringFor("en", "settings.outputScriptRoman"),
+    stringFor("en", "settings.tpsMode"),
+    stringFor("en", "desktop.shortcutSectionOutput"),
+    stringFor("en", "settings.autoSpaceSectionTitle"),
+    stringFor("en", "settings.candidateWindowSectionTitle"),
+  ]);
+  await setting(page, "displayLanguage").selectOption("ja");
+  await expect(generalHeadings).toHaveText([
+    stringFor("ja", "settings.outputScriptRoman"),
+    stringFor("ja", "settings.tpsMode"),
+    stringFor("ja", "desktop.shortcutSectionOutput"),
+    stringFor("ja", "settings.autoSpaceSectionTitle"),
+    stringFor("ja", "settings.candidateWindowSectionTitle"),
+  ]);
 });
 
 test("disabled captioned rows dim both label and caption", async ({ page }) => {

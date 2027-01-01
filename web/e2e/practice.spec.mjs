@@ -384,14 +384,14 @@ test("masks the three interfering settings during practice without altering save
 
   // Trigger global chord TL -> POJ; masked checkboxes stay off and disabled.
   await input.press(`${TIER}+KeyC`);
-  await expect(page.locator('select[name="inputMode"]')).toHaveValue("poj");
+  await expect(page.locator('select[name="romanization"]')).toHaveValue("poj");
   await expect(
     page.locator('input[name="outputBothScripts"]'),
   ).not.toBeChecked();
   await expect(page.locator('input[name="outputBothScripts"]')).toBeDisabled();
 
   // Switch to TPS raw Bopomofo mode with mini keyboard and complete a word.
-  await page.locator('select[name="inputMode"]').selectOption("tps");
+  await page.locator('select[name="inputMethod"]').selectOption("tps");
   await page.locator('input[name="candidateWindowEnabled"]').uncheck();
   await page.locator('input[name="tpsKeyboardShown"]').check();
   await expect(page.locator("#tps-keyboard")).toBeVisible();

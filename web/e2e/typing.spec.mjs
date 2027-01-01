@@ -8,10 +8,11 @@ import {
   commitWord,
   expectState,
   expectText,
-  inputMode,
+  inputMethod,
   open,
   panel,
   preedit,
+  romanization,
   TIER,
 } from "./helpers.mjs";
 
@@ -168,9 +169,9 @@ test("a chord that writes the settings survives a reload", async ({ page }) => {
   // trace: Ctrl+Alt+C = ToggleRomanization, TL → POJ.
   const editor = await open(page);
   await editor.press(`${TIER}+c`);
-  await expect(inputMode(page)).toHaveValue("poj");
+  await expect(romanization(page)).toHaveValue("poj");
   await page.reload();
-  await expect(inputMode(page)).toHaveValue("poj");
+  await expect(romanization(page)).toHaveValue("poj");
 });
 
 test("a switch names the new mode, then gets out of the way", async ({
@@ -244,7 +245,8 @@ test("a stored document the session refuses leaves the defaults", async ({
     localStorage.setItem("taigi.settings", "[]");
   });
   const editor = await open(page);
-  await expect(inputMode(page)).toHaveValue("tl");
+  await expect(inputMethod(page)).toHaveValue("romanization");
+  await expect(romanization(page)).toHaveValue("tl");
   await commitWord(editor);
   await expectText(editor, "台灣");
 });
