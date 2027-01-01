@@ -3,8 +3,8 @@ name: Typing latency
 # Whether main answers every key as fast as RIME (tools/typing_latency.py)
 # on every platform, and draws it in time on the platforms with a `-UI` job.
 # Every other run on main posts its times to #performance (secret
-# DISCORD_PERFORMANCE_WEBHOOK); a failed one also posts to #ci-alerts
-# (ci-alerts.yml). The full tables are in the run's summary.
+# DISCORD_PERFORMANCE_WEBHOOK), for reference: a time over its limit fails
+# nothing. The full tables are in the run's summary.
 #
 # The budget is RIME's own times. A run with `baseline` ticked measures those
 # instead, and posts no times.

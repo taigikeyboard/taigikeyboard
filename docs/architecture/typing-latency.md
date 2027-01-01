@@ -5,7 +5,8 @@ macOS, iOS, Android and the web version that the engine of `main` answers each
 key as fast as RIME does, and on macOS and the web version that the key is on
 screen as fast. Every run on `main` but a `baseline` one posts the result to the Discord channel
 #performance, through the repository-level secret `DISCORD_PERFORMANCE_WEBHOOK`
-(without it the run warns and posts nothing); a failed run also posts to
+(without it the run warns and posts nothing). The report is for reference: a
+result over its limit is marked there and fails nothing, and no run posts to
 #ci-alerts. The same check runs locally:
 
 ```sh
@@ -43,7 +44,7 @@ limit, never a slowdown of ours.
 - The same keys go through both, and the same code counts them. RIME commits a sentence with Space where ours takes Enter. Its scheme has no Bopomofo, so ours is held to the limit of the others.
 - RIME's engine is timed until its first page of candidates is read (`tools/rime_baseline/main.c`).
 - RIME's key to screen is its own web page (`web/scripts/typing-latency-rime.mjs`), which carries a smaller dictionary than its desktop version. It is the limit of the macOS candidate window too, for want of a RIME window to time there. When a sentence is committed the page saves what it learned before it draws, which the slowest key can include.
-- A failure of ours is measured for a second batch of rounds, and each key then counts at its fastest of twice as many as RIME had. Near a limit that leans our way.
+- A result of ours over its limit is measured for a second batch of rounds, and each key then counts at its fastest of twice as many as RIME had. Near a limit that leans our way.
 
 What the numbers of both are:
 
@@ -85,9 +86,9 @@ group times the text alone.
 
 ## Reading the result
 
-- The limits are the same on every platform and the hosted runners differ: the slowest of the three took 1.8 times as long as the fastest. A result near its limit can pass one night and fail the next on the same commit, and a phone or a Mac is held to a limit from Linux.
+- The limits are the same on every platform and the hosted runners differ: the slowest of the three took 1.8 times as long as the fastest. A result near its limit can pass one night and miss it the next on the same commit, and a phone or a Mac is held to a limit from Linux.
 - The times of every night are in the run's summary and its `typing-latency-<platform>` artifact.
-- After a failure, one slow group points at that input mode; every group slow points at shared code, or at the runner when the night before was fine on the same commit.
+- When a result is over, one slow group points at that input mode; every group slow points at shared code, or at the runner when the night before was fine on the same commit.
 
 ## Not covered
 

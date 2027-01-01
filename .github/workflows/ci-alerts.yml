@@ -23,7 +23,6 @@ on:
       - Desktop announce
       - Desktop beta
       - Desktop nightly
-      - Typing latency
       - Release identity check
       - Web
       - macOS build

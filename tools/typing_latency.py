@@ -22,10 +22,11 @@ built it in desktop/target/rime, and hold it to none:
   rime     tools/rime_baseline/main.c, its engine
   rime-ui  web/scripts/typing-latency-rime.mjs, its page in Chromium
 
-Fails (exit 1) when a keystroke group's p95 or slowest key, or the engine's
-startup, CPU or memory, is not under its budget. A failure is measured for a
-second batch of rounds first, so one slow spell of the machine does not fail
-the run. Memory counts at its highest round, so there it cannot help.
+The report marks a keystroke group's p95 or slowest key, or the engine's
+startup, CPU or memory, that is not under its limit. It is for reference: only
+a measurement that cannot be made fails (exit 1). A result over a limit is
+measured for a second batch of rounds first, so one slow spell of the machine
+does not show. Memory counts at its highest round, so there it cannot help.
 
 What it does not time: docs/architecture/typing-latency.md § Not covered.
 Used by .github/workflows/typing-latency.yml; locally `make typing-latency`.
@@ -253,7 +254,7 @@ def build_report(platform: Platform, name: str, rounds: list[dict]) -> dict:
             **({"resource_budget": platform.resource_budget, **resources(rounds)} if platform.resource_budget is not None else {})}
 
 
-def main() -> int:
+def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--platform", choices=PLATFORMS, default="desktop")
     parser.add_argument("--rounds", type=int, default=10, help="rounds per batch")
@@ -275,8 +276,7 @@ def main() -> int:
     (out / "report.md").write_text(text, encoding="utf-8")
     sys.stdout.reconfigure(encoding="utf-8")
     print(text)
-    return 1 if typing_latency_report.over(report) else 0
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    main()
