@@ -184,9 +184,9 @@ typing-soak:
 	$(if $(SECS),TAIGI_SOAK_SECS=$(SECS) )$(if $(SEED),TAIGI_SOAK_SEED=$(SEED) )$(if $(OUT_DIR),TAIGI_SOAK_OUT_DIR=$(abspath $(OUT_DIR)) )cargo test --release --manifest-path desktop/Cargo.toml -p taigi-desktop-soak --test typing_soak typing_soak_run -- --ignored --nocapture
 
 # Typing latency of this tree against the fixed budget per key.
-# Usage: make typing-latency [ROUNDS=10]
+# Usage: make typing-latency [PLATFORM=desktop|ios|android|web] [ROUNDS=10]
 typing-latency:
-	python3 tools/typing_latency.py$(if $(ROUNDS), --rounds $(ROUNDS))
+	python3 tools/typing_latency.py$(if $(PLATFORM), --platform $(PLATFORM))$(if $(ROUNDS), --rounds $(ROUNDS))
 
 # The macOS Cargo workspace (`macos/`: the `taigi-macos-ffi` archive the app
 # links): native tests + clippy + fmt, any host. Here, not in macos/Makefile,
@@ -430,7 +430,7 @@ help:
 	@echo "  make ios-test           Run iOS simulator tests via tools/ios-test.sh (IOS_SIMULATOR, IOS_TEST_ARGS)"
 	@echo "  make desktop-check      Native gate for the desktop-shared crates (desktop/)"
 	@echo "  make typing-soak        Stateful desktop typing soak (SECS=1800 default; e.g. SECS=600)"
-	@echo "  make typing-latency     Typing latency against the fixed budget per key (ROUNDS=10)"
+	@echo "  make typing-latency     Typing latency against the fixed budget per key (PLATFORM=desktop|ios|android|web, ROUNDS=10)"
 	@echo "  make macos-rust-check   Native gate for the macOS Cargo workspace (macos/)"
 	@echo "  make linux-check        Host-side compile + test gate for the Linux input method"
 	@echo "  make windows-check      Host-side compile + test gate for the Windows input method"
