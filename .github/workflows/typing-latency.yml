@@ -1,8 +1,9 @@
 name: Typing latency
 
 # Whether main answers every key within a fixed budget (tools/typing_latency.py)
-# on each desktop's runner. The tables are in the run's summary; a failed night
-# posts to #ci-alerts (ci-alerts.yml).
+# on each desktop's runner. Every run posts its times to #performance (secret
+# DISCORD_PERFORMANCE_WEBHOOK); a failed one also posts to #ci-alerts
+# (ci-alerts.yml). The full tables are in the run's summary.
 on:
   schedule:
     # 02:23 Asia/Taipei: after Desktop nightly (00:41) has its runners, before
@@ -61,3 +62,51 @@ jobs:
           name: typing-latency-${{ matrix.os }}
           path: desktop/target/typing-latency
           if-no-files-found: ignore
+
+  post:
+    name: post the times to Discord
+    needs: measure
+    # A platform over the budget is part of the report.
+    if: ${{ !cancelled() && github.repository == 'taigikeyboard/taigikeyboard' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      # A run where no platform got as far as a report still posts.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        continue-on-error: true
+        with:
+          pattern: typing-latency-*
+          path: reports
+
+      - name: Post to Discord
+        env:
+          WEBHOOK: ${{ secrets.DISCORD_PERFORMANCE_WEBHOOK }}
+          URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          if [ -z "$WEBHOOK" ]; then
+            echo "::warning::DISCORD_PERFORMANCE_WEBHOOK not set; skipping"
+            exit 0
+          fi
+          for platform in Linux:ubuntu-24.04 Windows:windows-2025 macOS:macos-26; do
+            report="reports/typing-latency-${platform#*:}/report.json"
+            [ -f "$report" ] || report=/dev/null
+            jq -n --arg platform "${platform%%:*}" \
+              '{platform: $platform, report: (try input catch null)}' "$report"
+          done | jq -s --arg url "$URL" --arg commit "${GITHUB_SHA:0:9}" '
+            def ms: . * 10 | round | "\(. / 10 | floor).\(. % 10)";
+            def left($width): . + " " * ($width - length);
+            def right($width): " " * ($width - length) + .;
+            def table: ["group         p50   p95   max"] + [.groups[] |
+              (.group | left(10)) + ([.p50, .p95, .max] | map(ms | right(6)) | join(""))] | join("\n");
+            def verdict: if .report == null then "no report"
+              elif .report.failures == [] then "within budget" else "over budget" end;
+            (map(.report | values | .budget_ms) | first) as $budget |
+            {allowed_mentions: {parse: []},
+             embeds: [{title: "Typing latency \($commit)", url: $url,
+               description: ("Milliseconds per key." + if $budget then
+                 " Budget: p95 \($budget.p95) ms, slowest key \($budget.max) ms." else "" end),
+               color: (if all(verdict == "within budget") then 3066993 else 15158332 end),
+               fields: map({name: "\(.platform): \(verdict)",
+                 value: (if .report then "```\n\(.report | table)\n```" else "See the run." end)})}]}' \
+          | curl -fsS --retry 3 -H 'Content-Type: application/json' -d @- "$WEBHOOK"

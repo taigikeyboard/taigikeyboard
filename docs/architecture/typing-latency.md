@@ -1,8 +1,10 @@
 # Typing latency — a fixed budget per key
 
 Every night `.github/workflows/typing-latency.yml` checks on Linux, Windows and
-macOS that `main` answers each key within a fixed time. A failed night posts to
-#ci-alerts. The same check runs locally:
+macOS that `main` answers each key within a fixed time. Every run posts its
+times to the Discord channel #performance, through the repository-level secret
+`DISCORD_PERFORMANCE_WEBHOOK` (without it the run warns and posts nothing); a
+failed run also posts to #ci-alerts. The same check runs locally:
 
 ```sh
 make typing-latency             # 10 rounds
