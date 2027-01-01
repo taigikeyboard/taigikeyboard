@@ -370,8 +370,346 @@ test("PracticeSession handles timer expiry, word target completion, draw-bag rep
   }
 });
 
+test("PRACTICE_WORDS integrity and phonetic coverage (>= 3 words per initial, common vowel cluster, nasalized vowel, coda, and closed final)", () => {
+  const INITIALS_ORDER = [
+    "tsh",
+    "ts",
+    "ph",
+    "th",
+    "kh",
+    "ng",
+    "p",
+    "m",
+    "b",
+    "t",
+    "n",
+    "l",
+    "k",
+    "g",
+    "s",
+    "j",
+    "h",
+    "",
+  ];
+  const ALL_INITIALS = [
+    "",
+    "p",
+    "ph",
+    "m",
+    "b",
+    "t",
+    "th",
+    "n",
+    "l",
+    "k",
+    "kh",
+    "ng",
+    "g",
+    "ts",
+    "tsh",
+    "s",
+    "j",
+    "h",
+  ];
+  const CODAS_ORDER = ["nnh", "nn", "ng", "p", "t", "k", "h", "m", "n", ""];
+  const ALL_CODAS = ["", "m", "n", "ng", "p", "t", "k", "h", "nn", "nnh"];
+  const COMMON_VOWELS = [
+    "a",
+    "e",
+    "i",
+    "o",
+    "oo",
+    "u",
+    "ai",
+    "au",
+    "ia",
+    "io",
+    "iu",
+    "ua",
+    "ue",
+    "ui",
+    "iau",
+    "uai",
+    "m",
+    "ng",
+  ];
+  const COMMON_NASALS = [
+    "ann",
+    "enn",
+    "inn",
+    "onn",
+    "ainn",
+    "iann",
+    "iunn",
+    "uann",
+    "uainn",
+  ];
+  const PACKED_FINALS = [
+    "ang",
+    "ing",
+    "ong",
+    "an",
+    "in",
+    "un",
+    "ian",
+    "iang",
+    "iong",
+    "uan",
+  ];
+
+  /** @param {string} syl */
+  const stripTone = (syl) =>
+    syl
+      .toLowerCase()
+      .normalize("NFD")
+      .replace(/[\u0301\u0300\u0302\u030c\u0304\u030d\u0306\u030b]/g, "")
+      .normalize("NFC")
+      .replace(/[1-9]$/, "");
+
+  /** @param {string} rawSyl */
+  const splitSyl = (rawSyl) => {
+    const s = stripTone(rawSyl);
+    let init = "";
+    let fin = s;
+    if (s !== "m" && s !== "mh" && s !== "ng" && s !== "ngh") {
+      for (const cand of INITIALS_ORDER) {
+        if (cand && s.startsWith(cand) && s.length > cand.length) {
+          const rem = s.slice(cand.length);
+          const validStart =
+            "aeiou".includes(rem[0]) ||
+            rem === "m" ||
+            rem === "mh" ||
+            rem === "ng" ||
+            rem === "ngh";
+          if (!validStart) {
+            continue;
+          }
+          if (cand === "m" && (rem === "m" || rem === "mh")) {
+            continue;
+          }
+          if (cand === "ng" && (rem === "ng" || rem === "ngh")) {
+            continue;
+          }
+          init = cand;
+          break;
+        }
+      }
+      fin = s.slice(init.length);
+    }
+    if (fin === "m" || fin === "mh" || fin === "ng" || fin === "ngh") {
+      return fin.endsWith("h")
+        ? { init, fin, vowel: fin.slice(0, -1), coda: "h" }
+        : { init, fin, vowel: fin, coda: "" };
+    }
+    let vowel = fin;
+    let coda = "";
+    for (const cd of CODAS_ORDER) {
+      if (cd && fin.endsWith(cd) && fin.length > cd.length) {
+        vowel = fin.slice(0, -cd.length);
+        coda = cd;
+        break;
+      }
+    }
+    return { init, fin, vowel, coda };
+  };
+
+  /** @type {Set<string>} */
+  const seenHanji = new Set();
+  /** @type {Map<string, Set<string>>} */
+  const byInit = new Map();
+  /** @type {Map<string, Set<string>>} */
+  const byVowel = new Map();
+  /** @type {Map<string, Set<string>>} */
+  const byCoda = new Map();
+  /** @type {Map<string, Set<string>>} */
+  const byFinal = new Map();
+  /**
+   * @param {Map<string, Set<string>>} map
+   * @param {string} key
+   * @param {string} hanji
+   */
+  const record = (map, key, hanji) => {
+    let set = map.get(key);
+    if (!set) {
+      set = new Set();
+      map.set(key, set);
+    }
+    set.add(hanji);
+  };
+
+  /** @type {Map<string, number>} */
+  const initSyls = new Map();
+  /** @type {Map<string, number>} */
+  const vowelSyls = new Map();
+  /** @type {Map<string, number>} */
+  const codaSyls = new Map();
+  /** @type {Map<string, number>} */
+  const finalSyls = new Map();
+  /**
+   * @param {Map<string, number>} map
+   * @param {string} key
+   */
+  const countSyl = (map, key) => {
+    map.set(key, (map.get(key) ?? 0) + 1);
+  };
+
+  for (const word of PRACTICE_WORDS) {
+    assert.equal(word.hanji, word.hanji.normalize("NFC"));
+    assert.equal(
+      seenHanji.has(word.hanji),
+      false,
+      `duplicate hanji ${word.hanji}`,
+    );
+    seenHanji.add(word.hanji);
+    assert.ok(word.readings.length >= 1, `missing readings for ${word.hanji}`);
+    for (const reading of word.readings) {
+      assert.equal(reading.tl, reading.tl.normalize("NFC"));
+      assert.equal(reading.poj, reading.poj.normalize("NFC"));
+      assert.equal(reading.tps, reading.tps.normalize("NFC"));
+    }
+    const syls = word.readings[0].tl.split(/[-\s]+/).filter(Boolean);
+    assert.ok(
+      syls.length >= 2,
+      `expected >= 2 syllables for ${word.hanji} (${word.readings[0].tl})`,
+    );
+    for (const syl of syls) {
+      const { init, fin, vowel, coda } = splitSyl(syl);
+      record(byInit, init, word.hanji);
+      record(byVowel, vowel, word.hanji);
+      record(byCoda, coda, word.hanji);
+      record(byFinal, fin, word.hanji);
+      countSyl(initSyls, init);
+      countSyl(vowelSyls, vowel);
+      countSyl(codaSyls, coda);
+      countSyl(finalSyls, fin);
+    }
+  }
+
+  for (const [label, keys, map] of /** @type {const} */ ([
+    ["initial", ALL_INITIALS, byInit],
+    ["vowel cluster", COMMON_VOWELS, byVowel],
+    ["nasalized final", COMMON_NASALS, byFinal],
+    ["coda", ALL_CODAS, byCoda],
+    ["packed final", PACKED_FINALS, byFinal],
+  ])) {
+    const missing = keys
+      .map((key) => ({ key: key || "(zero)", count: map.get(key)?.size ?? 0 }))
+      .filter((entry) => entry.count < 3);
+    assert.deepEqual(
+      missing,
+      [],
+      `${label} coverage < 3 words: ${JSON.stringify(missing)}`,
+    );
+  }
+
+  // Relative syllable-share alignment against weighted 2-4 char corpus tokens
+  // (`dictionary/shared/data/word_unigrams.tsv`, excluding mandarin/taigi_typing).
+  /** @type {Record<string, Record<string, number>>} */
+  const corpusTargets = {
+    init: {
+      "": 0.120432,
+      p: 0.045786,
+      ph: 0.009724,
+      m: 0.011979,
+      b: 0.043879,
+      t: 0.107162,
+      th: 0.0296,
+      n: 0.012224,
+      l: 0.067264,
+      k: 0.121312,
+      kh: 0.0396,
+      ng: 0.000725,
+      g: 0.023603,
+      ts: 0.101657,
+      tsh: 0.040075,
+      s: 0.125363,
+      j: 0.019454,
+      h: 0.080161,
+    },
+    vowel: {
+      a: 0.121477,
+      e: 0.052487,
+      i: 0.260673,
+      o: 0.085729,
+      oo: 0.034999,
+      u: 0.070766,
+      ai: 0.052145,
+      au: 0.027284,
+      ia: 0.073801,
+      io: 0.044473,
+      iu: 0.029185,
+      ua: 0.063829,
+      ue: 0.024764,
+      ui: 0.02346,
+      iau: 0.01613,
+      uai: 0.001627,
+      m: 0.006279,
+      ng: 0.010891,
+    },
+    coda: {
+      "": 0.491113,
+      m: 0.03092,
+      n: 0.131929,
+      ng: 0.137227,
+      p: 0.01239,
+      t: 0.054054,
+      k: 0.047803,
+      h: 0.038263,
+      nn: 0.056291,
+      nnh: 0.000009,
+    },
+    packed: {
+      ang: 0.096001,
+      ing: 0.200809,
+      ong: 0.110491,
+      an: 0.080903,
+      in: 0.140124,
+      un: 0.084838,
+      ian: 0.084231,
+      iang: 0.008122,
+      iong: 0.094351,
+      uan: 0.100133,
+    },
+  };
+
+  for (const [
+    label,
+    keys,
+    counts,
+    maxTvdPp,
+    maxDiffPp,
+  ] of /** @type {const} */ ([
+    ["init", ALL_INITIALS, initSyls, 1.5, 1.0],
+    ["vowel", COMMON_VOWELS, vowelSyls, 1.5, 1.0],
+    ["coda", ALL_CODAS, codaSyls, 2.0, 1.5],
+    ["packed", PACKED_FINALS, finalSyls, 2.0, 1.5],
+  ])) {
+    const total = keys.reduce((sum, key) => sum + (counts.get(key) ?? 0), 0);
+    const target = corpusTargets[label];
+    let l1Pp = 0;
+    let maxDiff = 0;
+    for (const key of keys) {
+      const actualPp = (100 * (counts.get(key) ?? 0)) / total;
+      const diffPp = Math.abs(actualPp - 100 * target[key]);
+      l1Pp += diffPp;
+      if (diffPp > maxDiff) {
+        maxDiff = diffPp;
+      }
+    }
+    const tvdPp = l1Pp / 2;
+    assert.ok(
+      tvdPp <= maxTvdPp,
+      `${label} TVD ${tvdPp.toFixed(2)}% exceeds ${maxTvdPp}%`,
+    );
+    assert.ok(
+      maxDiff <= maxDiffPp,
+      `${label} max bucket diff ${maxDiff.toFixed(2)}pp exceeds ${maxDiffPp}pp`,
+    );
+  }
+});
+
 test("WASM: every word in PRACTICE_WORDS is reachable with locked default dicts and lkk/custom off", () => {
-  assert.equal(PRACTICE_WORDS.length, 158);
+  assert.equal(PRACTICE_WORDS.length, 500);
   const mem = memoryStore({
     lkkDictEnabled: true,
     customDictEnabled: true,
@@ -382,8 +720,27 @@ test("WASM: every word in PRACTICE_WORDS is reachable with locked default dicts 
   });
   const practiceStore = createPracticeSettingsStore(mem.raw);
   const session = createLoadedSession(JSON.stringify(practiceStore.read()));
+  /** @type {Set<string>} */
+  const tpsCapGlyphs = new Set();
+  for (const row of JSON.parse(session.tpsKeyboardRows())) {
+    for (const cap of row.caps) {
+      if (cap.glyph) {
+        tpsCapGlyphs.add(cap.glyph);
+      }
+      if (cap.shiftGlyph) {
+        tpsCapGlyphs.add(cap.shiftGlyph);
+      }
+    }
+  }
+  const normRoman = (/** @type {string} */ s) =>
+    s
+      .normalize("NFC")
+      .toLowerCase()
+      .replace(/[-\u00b7\s]+/g, "");
   /** @type {string[]} */
   const unreachable = [];
+  /** @type {string[]} */
+  const missingTpsCaps = [];
   for (const word of PRACTICE_WORDS) {
     const reading = word.readings[0];
     const keys = tlToKeys(reading.tl);
@@ -397,8 +754,49 @@ test("WASM: every word in PRACTICE_WORDS is reachable with locked default dicts 
       unreachable.push(`${word.hanji} (${reading.tl} -> ${keys})`);
     }
     cancel(session);
+
+    const tpsSequence = reading.tps
+      .normalize("NFD")
+      .trim()
+      .replace(/\s+/g, " ")
+      .replaceAll("\u02d9", "")
+      .replaceAll("\u0307", "\u02d9");
+    for (const glyph of Array.from(tpsSequence)) {
+      if (glyph !== " " && !tpsCapGlyphs.has(glyph)) {
+        missingTpsCaps.push(`${word.hanji} (${reading.tps}) missing ${glyph}`);
+      }
+    }
   }
   assert.deepEqual(unreachable, []);
+  assert.deepEqual(missingTpsCaps, []);
+
+  // Romanization-first mode: every word's primary reading appears on page 1 (first 5 candidates).
+  const romanValues = {
+    ...practiceStore.read().values,
+    inputMode: "tl",
+    isTranslateSwapped: false,
+    syllableSeparator: "space",
+  };
+  const romanSession = createLoadedSession(
+    JSON.stringify({ values: romanValues }),
+  );
+  /** @type {string[]} */
+  const missingRomanPage1 = [];
+  for (const word of PRACTICE_WORDS) {
+    const reading = word.readings[0];
+    const keys = tlToKeys(reading.tl);
+    const replies = type(romanSession, keys);
+    const last = replies.at(-1);
+    const table = last && lastOf(last, "lookupTable");
+    const want = normRoman(reading.tl);
+    const idx =
+      table?.cells.findIndex((cell) => normRoman(cell.text) === want) ?? -1;
+    if (idx < 0 || idx >= 5) {
+      missingRomanPage1.push(`${word.hanji} (${reading.tl}) idx=${idx}`);
+    }
+    cancel(romanSession);
+  }
+  assert.deepEqual(missingRomanPage1, []);
 
   // lkkDictEnabled is forced off: 啥mih / 啥 mih must not appear.
   const siannReplies = type(session, "siann2mih4");
