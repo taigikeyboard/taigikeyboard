@@ -1643,6 +1643,10 @@ public nonisolated struct Taigi_Engine_NextWordWordSelected: Sendable {
 
   public var preceding: [Taigi_Engine_CommittedWord] = []
 
+  /// True when the terminal nailed segment was picked while
+  /// `AppConfig.learning_paused` was true (§66).
+  public var learningPaused: Bool = false
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -3523,7 +3527,7 @@ nonisolated extension Taigi_Engine_ResetCandidateContext: SwiftProtobuf.Message,
 
 nonisolated extension Taigi_Engine_NextWordWordSelected: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".NextWordWordSelected"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}text\0\u{1}roman\0\u{3}trigger_prediction\0\u{1}preceding\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}text\0\u{1}roman\0\u{3}trigger_prediction\0\u{1}preceding\0\u{3}learning_paused\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -3535,6 +3539,7 @@ nonisolated extension Taigi_Engine_NextWordWordSelected: SwiftProtobuf.Message, 
       case 2: try { try decoder.decodeSingularStringField(value: &self.roman) }()
       case 3: try { try decoder.decodeSingularBoolField(value: &self.triggerPrediction) }()
       case 4: try { try decoder.decodeRepeatedMessageField(value: &self.preceding) }()
+      case 5: try { try decoder.decodeSingularBoolField(value: &self.learningPaused) }()
       default: break
       }
     }
@@ -3553,6 +3558,9 @@ nonisolated extension Taigi_Engine_NextWordWordSelected: SwiftProtobuf.Message, 
     if !self.preceding.isEmpty {
       try visitor.visitRepeatedMessageField(value: self.preceding, fieldNumber: 4)
     }
+    if self.learningPaused != false {
+      try visitor.visitSingularBoolField(value: self.learningPaused, fieldNumber: 5)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -3561,6 +3569,7 @@ nonisolated extension Taigi_Engine_NextWordWordSelected: SwiftProtobuf.Message, 
     if lhs.roman != rhs.roman {return false}
     if lhs.triggerPrediction != rhs.triggerPrediction {return false}
     if lhs.preceding != rhs.preceding {return false}
+    if lhs.learningPaused != rhs.learningPaused {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

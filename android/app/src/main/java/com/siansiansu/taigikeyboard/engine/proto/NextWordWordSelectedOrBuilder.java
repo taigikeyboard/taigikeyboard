@@ -53,4 +53,15 @@ public interface NextWordWordSelectedOrBuilder extends
    * <code>repeated .taigi.engine.CommittedWord preceding = 4;</code>
    */
   int getPrecedingCount();
+
+  /**
+   * <pre>
+   * True when the terminal nailed segment was picked while
+   * `AppConfig.learning_paused` was true (§66).
+   * </pre>
+   *
+   * <code>bool learning_paused = 5;</code>
+   * @return The learningPaused.
+   */
+  boolean getLearningPaused();
 }

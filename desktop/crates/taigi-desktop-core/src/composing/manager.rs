@@ -166,7 +166,9 @@ impl ComposingManager {
     }
 
     fn current_settings(&self) -> EngineSettings {
-        self.settings.current().engine_settings()
+        self.settings
+            .current()
+            .engine_settings_at(self.clock.now_ms())
     }
 
     /// Whether the composition in flight was typed on the other side of TPS
@@ -511,9 +513,15 @@ impl ComposingManager {
     /// swallow the words before it). The next key redraws under the settings
     /// in force. Any other composition takes the settings in force.
     fn composition_settings(&self) -> EngineSettings {
+        let current_doc = self.settings.current();
+        let now_ms = self.clock.now_ms();
         match &self.preedit_settings {
-            Some(drawn) if self.is_tps_composition() => drawn.clone(),
-            _ => self.current_settings(),
+            Some(drawn) if self.is_tps_composition() => {
+                let mut settings = drawn.clone();
+                settings.is_learning_paused = current_doc.is_learning_paused(now_ms);
+                settings
+            }
+            _ => current_doc.engine_settings_at(now_ms),
         }
     }
 
@@ -747,5 +755,71 @@ mod tests {
                 now_ms: 42_000,
             }
         );
+    }
+
+    #[test]
+    fn composition_settings_refreshes_learning_pause_across_clock_and_tps_preedit() {
+        use std::sync::atomic::{AtomicI64, Ordering};
+
+        struct MovableClock(AtomicI64);
+        impl Clock for MovableClock {
+            fn now_ms(&self) -> i64 {
+                self.0.load(Ordering::Relaxed)
+            }
+        }
+
+        struct SharedSettings(std::sync::Mutex<Arc<SettingsDocument>>);
+        impl SettingsProvider for SharedSettings {
+            fn current(&self) -> Arc<SettingsDocument> {
+                Arc::clone(&self.0.lock().unwrap())
+            }
+        }
+
+        let start = 1_700_000_000_000;
+        let clock = Arc::new(MovableClock(AtomicI64::new(start)));
+        let mut tps_doc = SettingsDocument::default();
+        tps_doc.set_choice(&crate::settings::keys::INPUT_MODE, InputMode::Tps);
+        let settings = Arc::new(SharedSettings(std::sync::Mutex::new(Arc::new(tps_doc))));
+        let mut manager = ComposingManager::new(
+            Arc::clone(&settings) as Arc<dyn SettingsProvider>,
+            Box::new(EngineNextWord),
+            Arc::clone(&clock) as Arc<dyn Clock>,
+            1,
+        );
+        // Simulate an active TPS composition whose cached preedit_settings had learning active.
+        manager.composition_input_mode = Some(InputMode::Tps);
+        manager.preedit_settings = Some(EngineSettings {
+            input_mode: InputMode::Tps,
+            is_learning_paused: false,
+            ..EngineSettings::DEFAULT
+        });
+        assert!(!manager.composition_settings().is_learning_paused);
+
+        // Pausing mid-TPS-composition updates composition_settings immediately.
+        let mut paused_doc = (*settings.current()).clone();
+        paused_doc.set_i64(
+            &crate::settings::keys::LEARNING_PAUSED_UNTIL_MS,
+            start + crate::settings::learning_pause::PAUSE_DURATION_MS,
+        );
+        *settings.0.lock().unwrap() = Arc::new(paused_doc);
+        assert!(manager.current_settings().is_learning_paused);
+        assert!(manager.composition_settings().is_learning_paused);
+        assert_eq!(manager.composition_settings().input_mode, InputMode::Tps);
+
+        // Advancing the clock to the exact deadline automatically resumes learning.
+        clock.0.store(
+            start + crate::settings::learning_pause::PAUSE_DURATION_MS,
+            Ordering::Relaxed,
+        );
+        assert!(!manager.current_settings().is_learning_paused);
+        assert!(!manager.composition_settings().is_learning_paused);
+
+        // Manual indefinite pause keeps learning paused even past the 30-minute deadline.
+        let mut manual_doc = (*settings.current()).clone();
+        manual_doc.set_bool(&crate::settings::keys::LEARNING_PAUSED, true);
+        *settings.0.lock().unwrap() = Arc::new(manual_doc);
+        assert!(manager.current_settings().is_learning_paused);
+        assert!(manager.composition_settings().is_learning_paused);
+        assert_eq!(manager.composition_settings().input_mode, InputMode::Tps);
     }
 }

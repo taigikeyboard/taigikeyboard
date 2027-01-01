@@ -160,6 +160,7 @@ final class DesktopCoreRuntimeTests: XCTestCase {
             Keys.isKautianAccentSintikEnabled, Keys.isKautianAccentTaichungEnabled,
             Keys.isKautianNameAppendixEnabled, Keys.isKautianAltReadingEnabled,
             Keys.isTpsKeyboardShown,
+            Keys.isLearningPaused,
         ]
         var expected: [String: Taigi_DesktopShell_SettingValue.OneOf_Value?] = [
             Keys.inputMode.name: .text(Keys.inputMode.defaultValue.rawValue),
@@ -167,6 +168,7 @@ final class DesktopCoreRuntimeTests: XCTestCase {
             Keys.syllableSeparator.name: .text(Keys.syllableSeparator.defaultValue.rawValue),
             Keys.nasalMarkerCaseMode.name: .text(Keys.nasalMarkerCaseMode.defaultValue.rawValue),
             Keys.toneInputScheme.name: .text(Keys.toneInputScheme.defaultValue.rawValue),
+            Keys.learningPausedUntilMs.name: .integer(Keys.learningPausedUntilMs.defaultValue),
         ]
         for key in booleans {
             expected[key.name] = .boolean(key.defaultValue)
@@ -246,5 +248,25 @@ final class DesktopCoreRuntimeTests: XCTestCase {
     func testSnapshot_leavesOtherSettingsOut() throws {
         userDefaults.set("en", forKey: Keys.displayLanguage.name)
         XCTAssertNil(try snapshotValue(Keys.displayLanguage.name))
+    }
+
+    /// An integer reaches the core with the same reader `SettingsStore` uses:
+    /// `Bool` and floating-point `NSNumber` values are rejected and left out.
+    func testSnapshot_integerReadsAsSettingsStoreDoes() throws {
+        let key = Keys.learningPausedUntilMs
+        let stored: [Any] = [Int64(1_700_000_000_000), Int(0), -5, true, false, 1.5, "123"]
+        for value in stored {
+            userDefaults.set(value, forKey: key.name)
+            let swift = SettingsStore(userDefaults: userDefaults).learningPausedUntilMs
+            let sent = try snapshotValue(key.name)
+            let core = if case let .integer(sent) = sent {
+                sent
+            } else {
+                key.defaultValue
+            }
+            XCTAssertEqual(core, swift, "stored \(value)")
+        }
+        userDefaults.removeObject(forKey: key.name)
+        XCTAssertNil(try snapshotValue(key.name))
     }
 }

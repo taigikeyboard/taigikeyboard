@@ -79,6 +79,7 @@ public nonisolated enum Taigi_DesktopShell_SettingKind: SwiftProtobuf.Enum, Swif
   case unspecified // = 0
   case boolean // = 1
   case text // = 2
+  case integer // = 3
   case UNRECOGNIZED(Int)
 
   public init() {
@@ -90,6 +91,7 @@ public nonisolated enum Taigi_DesktopShell_SettingKind: SwiftProtobuf.Enum, Swif
     case 0: self = .unspecified
     case 1: self = .boolean
     case 2: self = .text
+    case 3: self = .integer
     default: self = .UNRECOGNIZED(rawValue)
     }
   }
@@ -99,6 +101,7 @@ public nonisolated enum Taigi_DesktopShell_SettingKind: SwiftProtobuf.Enum, Swif
     case .unspecified: return 0
     case .boolean: return 1
     case .text: return 2
+    case .integer: return 3
     case .UNRECOGNIZED(let i): return i
     }
   }
@@ -108,6 +111,7 @@ public nonisolated enum Taigi_DesktopShell_SettingKind: SwiftProtobuf.Enum, Swif
     .unspecified,
     .boolean,
     .text,
+    .integer,
   ]
 
 }
@@ -924,11 +928,20 @@ public nonisolated struct Taigi_DesktopShell_SettingValue: Sendable {
     set {value = .text(newValue)}
   }
 
+  public var integer: Int64 {
+    get {
+      if case .integer(let v)? = value {return v}
+      return 0
+    }
+    set {value = .integer(newValue)}
+  }
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public nonisolated enum OneOf_Value: Equatable, Sendable {
     case boolean(Bool)
     case text(String)
+    case integer(Int64)
 
   }
 
@@ -3438,7 +3451,7 @@ nonisolated extension Taigi_DesktopShell_ErrorCode: SwiftProtobuf._ProtoNameProv
 }
 
 nonisolated extension Taigi_DesktopShell_SettingKind: SwiftProtobuf._ProtoNameProviding {
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0SETTING_KIND_UNSPECIFIED\0\u{1}SETTING_KIND_BOOLEAN\0\u{1}SETTING_KIND_TEXT\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0SETTING_KIND_UNSPECIFIED\0\u{1}SETTING_KIND_BOOLEAN\0\u{1}SETTING_KIND_TEXT\0\u{1}SETTING_KIND_INTEGER\0")
 }
 
 nonisolated extension Taigi_DesktopShell_HostContextAvailability: SwiftProtobuf._ProtoNameProviding {
@@ -4121,7 +4134,7 @@ nonisolated extension Taigi_DesktopShell_SettingDescriptor: SwiftProtobuf.Messag
 
 nonisolated extension Taigi_DesktopShell_SettingValue: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".SettingValue"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}boolean\0\u{1}text\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}boolean\0\u{1}text\0\u{1}integer\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -4145,6 +4158,14 @@ nonisolated extension Taigi_DesktopShell_SettingValue: SwiftProtobuf.Message, Sw
           self.value = .text(v)
         }
       }()
+      case 3: try {
+        var v: Int64?
+        try decoder.decodeSingularInt64Field(value: &v)
+        if let v = v {
+          if self.value != nil {try decoder.handleConflictingOneOf()}
+          self.value = .integer(v)
+        }
+      }()
       default: break
       }
     }
@@ -4163,6 +4184,10 @@ nonisolated extension Taigi_DesktopShell_SettingValue: SwiftProtobuf.Message, Sw
     case .text?: try {
       guard case .text(let v)? = self.value else { preconditionFailure() }
       try visitor.visitSingularStringField(value: v, fieldNumber: 2)
+    }()
+    case .integer?: try {
+      guard case .integer(let v)? = self.value else { preconditionFailure() }
+      try visitor.visitSingularInt64Field(value: v, fieldNumber: 3)
     }()
     case nil: break
     }

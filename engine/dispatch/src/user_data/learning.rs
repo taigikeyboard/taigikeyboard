@@ -102,6 +102,9 @@ pub(crate) fn record_composing_learning(
     config: &AppConfig,
     learning: ComposingLearning,
 ) {
+    if config.learning_paused {
+        return;
+    }
     if let Some(composition) = learning.composition {
         match resolve_composition(stores, config, composition) {
             LearningOutcome::ExistingEntry {

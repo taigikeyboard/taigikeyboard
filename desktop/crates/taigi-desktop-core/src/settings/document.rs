@@ -502,7 +502,21 @@ impl SettingsDocument {
             is_auto_space_enabled: self.effective_auto_space(),
             is_han_lo_auto_space_enabled: self.effective_han_lo_auto_space(),
             is_han_lo_in_word_hyphen_enabled: self.effective_han_lo_in_word_hyphen(),
+            is_learning_paused: self.bool(&keys::LEARNING_PAUSED),
         }
+    }
+
+    /// Whether adaptive learning writes are paused at `now_ms` (#1357).
+    pub fn is_learning_paused(&self, now_ms: i64) -> bool {
+        super::learning_pause::is_paused(self, now_ms)
+    }
+
+    /// Like [`Self::engine_settings`], resolving time-dependent fields (such as
+    /// `is_learning_paused`) against `now_ms`.
+    pub fn engine_settings_at(&self, now_ms: i64) -> EngineSettings {
+        let mut settings = self.engine_settings();
+        settings.is_learning_paused = self.is_learning_paused(now_ms);
+        settings
     }
 
     /// Reads the 16 per-rule TPS keystroke auto-correct toggles.
@@ -1169,6 +1183,7 @@ mod tests {
             is_auto_space_enabled: false,
             is_han_lo_auto_space_enabled: false,
             is_han_lo_in_word_hyphen_enabled: false,
+            is_learning_paused: false,
         };
         assert_eq!(doc.engine_settings(), expected);
         doc.reset_general();
@@ -1176,6 +1191,39 @@ mod tests {
         assert!(!doc.engine_settings().is_khinsiann_in_hanji_enabled);
         assert!(!doc.contains(keys::IS_HAN_LO_MIXED_ENABLED.name));
         assert!(!doc.engine_settings().is_han_lo_mixed_enabled);
+    }
+
+    #[test]
+    fn engine_settings_at_resolves_learning_pause_against_clock() {
+        let mut doc = SettingsDocument::default();
+        let start = 1_700_000_000_000;
+        doc.set_i64(
+            &keys::LEARNING_PAUSED_UNTIL_MS,
+            start + super::super::learning_pause::PAUSE_DURATION_MS,
+        );
+        assert!(!doc.engine_settings().is_learning_paused);
+        assert!(doc.engine_settings_at(start).is_learning_paused);
+        assert!(
+            doc.engine_settings_at(start + super::super::learning_pause::PAUSE_DURATION_MS - 1)
+                .is_learning_paused
+        );
+        assert!(
+            !doc.engine_settings_at(start + super::super::learning_pause::PAUSE_DURATION_MS)
+                .is_learning_paused
+        );
+        doc.reset_general();
+        assert!(doc.is_learning_paused(start));
+
+        // Manual indefinite pause stays active past the 30-minute deadline and
+        // across General settings reset.
+        doc.set_bool(&keys::LEARNING_PAUSED, true);
+        assert!(doc.engine_settings().is_learning_paused);
+        assert!(
+            doc.engine_settings_at(start + super::super::learning_pause::PAUSE_DURATION_MS * 10)
+                .is_learning_paused
+        );
+        doc.reset_general();
+        assert!(doc.engine_settings().is_learning_paused);
     }
 
     #[test]

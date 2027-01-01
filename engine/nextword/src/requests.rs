@@ -24,6 +24,7 @@ fn decode_intent(req: &NextWordRequest) -> Result<DecodedRequest, NextWordError>
                 trigger_prediction: m.trigger_prediction,
                 now_ms,
                 preceding: m.preceding,
+                learning_paused: m.learning_paused,
             })
         }
         Method::Backspace(m) => {

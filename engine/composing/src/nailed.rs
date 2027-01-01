@@ -50,6 +50,10 @@ pub struct NailedSegment {
     /// a segment records no usage, keeps the composition from teaching a §50
     /// phrase, and is never one end of a next-word pair (B4, H7).
     pub is_picked: bool,
+    /// Whether this segment was picked while `AppConfig.learning_paused` was
+    /// true (§66). Keeps a composition that finishes after resuming from
+    /// teaching a §50 phrase or linking this segment into any next-word pair.
+    pub picked_while_paused: bool,
 }
 
 impl NailedSegment {
@@ -675,6 +679,7 @@ mod tests {
             raw_span: (0, display.len()),
             syllable_count: 1,
             is_picked: true,
+            picked_while_paused: false,
         }
     }
 
@@ -691,6 +696,7 @@ mod tests {
             raw_span: (0, display.len()),
             syllable_count,
             is_picked: true,
+            picked_while_paused: false,
         }
     }
 
@@ -720,6 +726,7 @@ mod tests {
             han_lo_auto_space_enabled: false,
             han_lo_in_word_hyphen_enabled: false,
             nasal_marker_case_mode: 0,
+            learning_paused: false,
         }
     }
 

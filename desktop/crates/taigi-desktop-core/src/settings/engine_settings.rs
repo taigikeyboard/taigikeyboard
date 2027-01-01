@@ -423,6 +423,12 @@ pub struct EngineSettings {
     /// Off by default. macOS keeps a Swift twin: `EngineSettings.swift`
     /// `isHanLoInWordHyphenEnabled`.
     pub is_han_lo_in_word_hyphen_enabled: bool,
+    /// Effective adaptive-learning pause state (`AppConfig.learning_paused`,
+    /// #1357): covers both manual indefinite pause (read by
+    /// `SettingsDocument::engine_settings`) and the timed 30-minute pause
+    /// (resolved against the request clock via
+    /// `SettingsDocument::engine_settings_at`). False by default.
+    pub is_learning_paused: bool,
 }
 
 impl EngineSettings {
@@ -460,6 +466,7 @@ impl EngineSettings {
             is_auto_space_enabled: false,
             is_han_lo_auto_space_enabled: false,
             is_han_lo_in_word_hyphen_enabled: false,
+            is_learning_paused: false,
         }
     };
 }

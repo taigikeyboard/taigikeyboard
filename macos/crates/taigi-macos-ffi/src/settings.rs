@@ -26,6 +26,10 @@ fn descriptor(setting: &KeyPathSetting) -> SettingDescriptor {
             SettingKind::Boolean,
             Some(setting_value::Value::Boolean(key.default)),
         ),
+        KeyPathSetting::Integer(key) => (
+            SettingKind::Integer,
+            Some(setting_value::Value::Integer(key.default)),
+        ),
         KeyPathSetting::Text { default, .. } => (
             SettingKind::Text,
             default.map(|text| setting_value::Value::Text(text.to_owned())),
@@ -48,6 +52,9 @@ fn write(
     match (setting, value) {
         (KeyPathSetting::Switch(key), setting_value::Value::Boolean(value)) => {
             document.set_bool(key, *value);
+        }
+        (KeyPathSetting::Integer(key), setting_value::Value::Integer(value)) => {
+            document.set_i64(key, *value);
         }
         (KeyPathSetting::Text { name, .. }, setting_value::Value::Text(text)) => {
             document.set_raw_string(name, text);
@@ -127,7 +134,7 @@ impl SettingsProvider for SnapshotSettings {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::test_support::{boolean, text};
+    use crate::test_support::{boolean, integer, text};
     use taigi_desktop_core::keys::{
         ChordField, ComposingAction, ComposingKeyBindings, ToneInputScheme,
     };
@@ -172,6 +179,14 @@ mod tests {
             default_of("candidateWindowEnabled"),
             Some(setting_value::Value::Boolean(true))
         );
+        assert_eq!(
+            default_of("learningPaused"),
+            Some(setting_value::Value::Boolean(false))
+        );
+        assert_eq!(
+            default_of("learningPausedUntilMs"),
+            Some(setting_value::Value::Integer(0))
+        );
         assert_eq!(default_of("composingShortcut.nextCandidate"), None);
         for descriptor in &descriptors {
             let kind = SettingKind::try_from(descriptor.kind).unwrap();
@@ -197,12 +212,24 @@ mod tests {
             text("composingShortcut.pageForward", "o|005D"),
             text("composingShortcut.nextCandidate", ""),
             text("composingShortcut.confirmHighlighted.second", "|0020"),
+            integer("learningPausedUntilMs", 1_700_000_000_000),
         ])
         .unwrap();
         let engine = document.engine_settings();
         assert_eq!(engine.input_mode, InputMode::Poj);
         assert!(engine.is_hanji_first);
         assert!(!engine.dictionary_sources.kautian);
+        assert_eq!(
+            document.i64(&taigi_desktop_core::settings::keys::LEARNING_PAUSED_UNTIL_MS),
+            1_700_000_000_000
+        );
+        assert!(document.is_learning_paused(1_700_000_000_000 - 1));
+        assert!(!document.is_learning_paused(1_700_000_000_000));
+
+        let manually_paused = document_from(&[boolean("learningPaused", true)]).unwrap();
+        assert!(manually_paused.is_learning_paused(0));
+        assert!(manually_paused.is_learning_paused(1_700_000_000_000));
+        assert!(manually_paused.engine_settings().is_learning_paused);
         let bindings = ComposingKeyBindings::from_document(&document, DesktopPlatform::MacOS);
         let page_forward = bindings
             .chord(ComposingAction::PageForward, ChordField::First)
@@ -251,6 +278,26 @@ mod tests {
         assert_eq!(
             document_from(&[boolean("inputMode", true)]).unwrap_err(),
             SettingsRefusal::WrongKind("inputMode".to_owned())
+        );
+        assert_eq!(
+            document_from(&[integer("learningPaused", 1)]).unwrap_err(),
+            SettingsRefusal::WrongKind("learningPaused".to_owned())
+        );
+        assert_eq!(
+            document_from(&[text("learningPaused", "true")]).unwrap_err(),
+            SettingsRefusal::WrongKind("learningPaused".to_owned())
+        );
+        assert_eq!(
+            document_from(&[boolean("learningPausedUntilMs", true)]).unwrap_err(),
+            SettingsRefusal::WrongKind("learningPausedUntilMs".to_owned())
+        );
+        assert_eq!(
+            document_from(&[text("learningPausedUntilMs", "123")]).unwrap_err(),
+            SettingsRefusal::WrongKind("learningPausedUntilMs".to_owned())
+        );
+        assert_eq!(
+            document_from(&[integer("autoSpaceEnabled", 1)]).unwrap_err(),
+            SettingsRefusal::WrongKind("autoSpaceEnabled".to_owned())
         );
     }
 

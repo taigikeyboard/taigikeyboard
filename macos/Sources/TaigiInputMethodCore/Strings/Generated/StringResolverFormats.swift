@@ -19,6 +19,14 @@ extension StringResolver {
         format(.desktopUpdatePendingVersionLabel, version)
     }
 
+    func desktopLearningPauseForMinutes(minutes: Int) -> String {
+        format(.desktopLearningPauseForMinutes, Int64(minutes))
+    }
+
+    func desktopLearningPauseTimedInfo(minutes: Int) -> String {
+        format(.desktopLearningPauseTimedInfo, Int64(minutes))
+    }
+
     func dictionaryImportResult(imported: Int, skipped: Int) -> String {
         format(.dictionaryImportResult, Int64(imported), Int64(skipped))
     }

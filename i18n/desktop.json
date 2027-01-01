@@ -2093,6 +2093,156 @@
         "en": "Shows what you typed as the first candidate. When off, use “Output What You Are Typing” to commit it.",
         "ja": "入力中の文字を候補の先頭に表示します。オフのときは「入力中の文字を出力」で確定します。"
       }
+    },
+    "developerOptionsTab": {
+      "comment": "Settings window sidebar row for Developer Options (#1357). Kautian main readings: 開發者 khai-huat-tsiá/khai-hoat-chiá, 選項 suán-hāng/soán-hāng. TL/POJ pending USER proofread.",
+      "scope": {
+        "platforms": [
+          "macos"
+        ],
+        "surfaces": [
+          "host"
+        ]
+      },
+      "values": {
+        "hanji": "開發者選項",
+        "tailo": "Khai-huat-tsiá suán-hāng",
+        "poj": "Khai-hoat-chiá soán-hāng",
+        "en": "Developer Options",
+        "ja": "開発者オプション"
+      }
+    },
+    "learningPauseTitle": {
+      "comment": "Developer Options picker label controlling adaptive learning pause (#1357). Kautian main readings: 暫停 tsiām-thîng/chiām-thêng, 學習 ha̍k-si̍p. TL/POJ pending USER proofread.",
+      "scope": {
+        "platforms": [
+          "macos"
+        ],
+        "surfaces": [
+          "host"
+        ]
+      },
+      "values": {
+        "hanji": "暫停學習",
+        "tailo": "Tsiām-thîng ha̍k-si̍p",
+        "poj": "Chiām-thêng ha̍k-si̍p",
+        "en": "Pause Learning",
+        "ja": "学習を一時停止"
+      }
+    },
+    "learningPauseOff": {
+      "comment": "Pause Learning picker option: adaptive learning is active (#1357). Matches web.json 'Off'. TL/POJ pending USER proofread.",
+      "scope": {
+        "platforms": [
+          "macos"
+        ],
+        "surfaces": [
+          "host"
+        ]
+      },
+      "values": {
+        "hanji": "關掉",
+        "tailo": "Kuainn-tiāu",
+        "poj": "Koaiⁿ-tiāu",
+        "en": "Off",
+        "ja": "オフ"
+      }
+    },
+    "learningPauseForMinutes": {
+      "comment": "Pause Learning picker option: pause adaptive learning for {minutes} minutes (#1357). Kautian main readings: 暫停 tsiām-thîng/chiām-thêng, 分鐘 hun-tsing/hun-cheng. TL/POJ pending USER proofread.",
+      "scope": {
+        "platforms": [
+          "macos"
+        ],
+        "surfaces": [
+          "host"
+        ]
+      },
+      "placeholders": {
+        "minutes": "int"
+      },
+      "values": {
+        "hanji": "暫停 {minutes} 分鐘",
+        "tailo": "Tsiām-thîng {minutes} hun-tsing",
+        "poj": "Chiām-thêng {minutes} hun-cheng",
+        "en": "For {minutes} minutes",
+        "ja": "{minutes} 分間"
+      }
+    },
+    "learningPauseUntilTurnedOff": {
+      "comment": "Pause Learning picker option: pause adaptive learning indefinitely until switched back to Off (#1357). Kautian main readings: 一直 it-ti̍t, 到 kàu, 手動 tshiú-tōng/chhiú-tōng, 恢復 hue-ho̍k/hoe-ho̍k. TL/POJ pending USER proofread.",
+      "scope": {
+        "platforms": [
+          "macos"
+        ],
+        "surfaces": [
+          "host"
+        ]
+      },
+      "values": {
+        "hanji": "一直到手動恢復",
+        "tailo": "It-ti̍t kàu tshiú-tōng hue-ho̍k",
+        "poj": "It-ti̍t kàu chhiú-tōng hoe-ho̍k",
+        "en": "Until turned off",
+        "ja": "オフにするまで"
+      }
+    },
+    "learningPauseActiveInfo": {
+      "comment": "Developer Options caption when Pause Learning is Off (#1357). TL/POJ pending USER proofread.",
+      "scope": {
+        "platforms": [
+          "macos"
+        ],
+        "surfaces": [
+          "host"
+        ]
+      },
+      "values": {
+        "hanji": "詞頻、詞句佮詞關聯紀錄正常運作中。",
+        "tailo": "Sû-pîn, sû-kù kah sû-kuan-liân kì-lio̍k tsìng-siông ūn-tsok tiong.",
+        "poj": "Sû-pîn, sû-kù kah sû-koan-liân kì-lio̍k chèng-siông ūn-chok tiong.",
+        "en": "Adaptive learning is active.",
+        "ja": "学習機能は有効です。"
+      }
+    },
+    "learningPauseTimedInfo": {
+      "comment": "Developer Options caption while a timed learning pause is active (#1357); {minutes} is remaining minutes rounded up (1–30). Kautian main readings: 賰 tshun/chhun, 分鐘 hun-tsing/hun-cheng, 自動 tsū-tōng/chū-tōng, 恢復 hue-ho̍k/hoe-ho̍k. TL/POJ pending USER proofread.",
+      "scope": {
+        "platforms": [
+          "macos"
+        ],
+        "surfaces": [
+          "host"
+        ]
+      },
+      "placeholders": {
+        "minutes": "int"
+      },
+      "values": {
+        "hanji": "暫停記錄學習資料，賰 {minutes} 分鐘自動恢復。",
+        "tailo": "Tsiām-thîng kì-lio̍k ha̍k-si̍p tsu-liāu, tshun {minutes} hun-tsing tsū-tōng hue-ho̍k.",
+        "poj": "Chiām-thêng kì-lio̍k ha̍k-si̍p chu-liāu, chhun {minutes} hun-cheng chū-tōng hoe-ho̍k.",
+        "en": "Paused — resumes automatically in {minutes} min.",
+        "ja": "一時停止中 — {minutes} 分後に自動で再開します。"
+      }
+    },
+    "learningPauseManualInfo": {
+      "comment": "Developer Options caption while adaptive learning is paused indefinitely (#1357). TL/POJ pending USER proofread.",
+      "scope": {
+        "platforms": [
+          "macos"
+        ],
+        "surfaces": [
+          "host"
+        ]
+      },
+      "values": {
+        "hanji": "暫停記錄學習資料，直到手動改轉去關掉。",
+        "tailo": "Tsiām-thîng kì-lio̍k ha̍k-si̍p tsu-liāu, ti̍t-kàu tshiú-tōng kái tńg-khì kuainn-tiāu.",
+        "poj": "Chiām-thêng kì-lio̍k ha̍k-si̍p chu-liāu, ti̍t-kàu chhiú-tōng kái tńg-khì koaiⁿ-tiāu.",
+        "en": "Paused until you switch back to Off.",
+        "ja": "オフに戻すまで一時停止します。"
+      }
     }
   }
 }

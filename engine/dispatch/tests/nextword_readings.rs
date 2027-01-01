@@ -38,6 +38,7 @@ fn word_selected(text: &str, roman: &str, now_ms: i64) -> u64 {
             trigger_prediction: true,
             input: Some(DecisionInput { now_ms }),
             preceding: Vec::new(),
+            learning_paused: false,
         }))
     else {
         panic!("expected a decision");

@@ -329,6 +329,23 @@ pub const LEARNING_RECORDS_KIND: SettingsKey<LearningRecordKind> =
 pub const LEARNING_RECORDS_ORDER: SettingsKey<LearningRecordOrder> =
     SettingsKey::new("learningRecordsOrder", LearningRecordOrder::DEFAULT);
 
+/// Pause adaptive learning until this Unix epoch timestamp in milliseconds
+/// (#1357). Absent, `<= now_ms`, or farther ahead than 30 minutes means no
+/// timed pause is active (learning may still be paused manually via
+/// `LEARNING_PAUSED`). Temporary runtime
+/// state — not in `GENERAL_KEYS` (same as `UPDATE_NEXT_CHECK_MS` and
+/// `RECENT_SYMBOLS`). Do not reuse retired `associationRecordingEnabled` or
+/// `frequencyRecordingEnabled`.
+/// macOS keeps a Swift twin: `SettingsStore.swift` `learningPausedUntilMs`.
+pub const LEARNING_PAUSED_UNTIL_MS: SettingsKey<i64> = SettingsKey::new("learningPausedUntilMs", 0);
+
+/// Manual indefinite adaptive-learning pause (#1357). When `true`,
+/// learning writes stay paused until the user switches back to Off.
+/// Not in `GENERAL_KEYS`. Do not reuse retired
+/// `associationRecordingEnabled` or `frequencyRecordingEnabled`.
+/// macOS keeps a Swift twin: `SettingsStore.swift` `isLearningPaused`.
+pub const LEARNING_PAUSED: SettingsKey<bool> = SettingsKey::new("learningPaused", false);
+
 /// Presentation choices the candidate window and settings window read.
 /// Spellings are iOS's where a matching iOS setting exists (`fontType`), the
 /// desktop's own otherwise — the same as the macOS Swift twin's

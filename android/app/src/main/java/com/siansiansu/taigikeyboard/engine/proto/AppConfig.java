@@ -1129,6 +1129,56 @@ public  final class AppConfig extends
     nasalMarkerCaseMode_ = 0;
   }
 
+  public static final int LEARNING_PAUSED_FIELD_NUMBER = 27;
+  private boolean learningPaused_;
+  /**
+   * <pre>
+   * Adaptive learning writes paused (e.g., temporary 30-minute pause, #1357).
+   * When true, the engine suppresses all adaptive learning writes (word
+   * frequency, learned phrases, next-word associations) while continuing to
+   * read and rank with existing learned data. Negative/opt-in so an un-wired
+   * sender keeps learning active.
+   * </pre>
+   *
+   * <code>bool learning_paused = 27;</code>
+   * @return The learningPaused.
+   */
+  @java.lang.Override
+  public boolean getLearningPaused() {
+    return learningPaused_;
+  }
+  /**
+   * <pre>
+   * Adaptive learning writes paused (e.g., temporary 30-minute pause, #1357).
+   * When true, the engine suppresses all adaptive learning writes (word
+   * frequency, learned phrases, next-word associations) while continuing to
+   * read and rank with existing learned data. Negative/opt-in so an un-wired
+   * sender keeps learning active.
+   * </pre>
+   *
+   * <code>bool learning_paused = 27;</code>
+   * @param value The learningPaused to set.
+   */
+  private void setLearningPaused(boolean value) {
+
+    learningPaused_ = value;
+  }
+  /**
+   * <pre>
+   * Adaptive learning writes paused (e.g., temporary 30-minute pause, #1357).
+   * When true, the engine suppresses all adaptive learning writes (word
+   * frequency, learned phrases, next-word associations) while continuing to
+   * read and rank with existing learned data. Negative/opt-in so an un-wired
+   * sender keeps learning active.
+   * </pre>
+   *
+   * <code>bool learning_paused = 27;</code>
+   */
+  private void clearLearningPaused() {
+
+    learningPaused_ = false;
+  }
+
   public static com.siansiansu.taigikeyboard.engine.proto.AppConfig parseFrom(
       java.nio.ByteBuffer data)
       throws com.google.protobuf.InvalidProtocolBufferException {
@@ -2401,6 +2451,58 @@ public  final class AppConfig extends
       return this;
     }
 
+    /**
+     * <pre>
+     * Adaptive learning writes paused (e.g., temporary 30-minute pause, #1357).
+     * When true, the engine suppresses all adaptive learning writes (word
+     * frequency, learned phrases, next-word associations) while continuing to
+     * read and rank with existing learned data. Negative/opt-in so an un-wired
+     * sender keeps learning active.
+     * </pre>
+     *
+     * <code>bool learning_paused = 27;</code>
+     * @return The learningPaused.
+     */
+    @java.lang.Override
+    public boolean getLearningPaused() {
+      return instance.getLearningPaused();
+    }
+    /**
+     * <pre>
+     * Adaptive learning writes paused (e.g., temporary 30-minute pause, #1357).
+     * When true, the engine suppresses all adaptive learning writes (word
+     * frequency, learned phrases, next-word associations) while continuing to
+     * read and rank with existing learned data. Negative/opt-in so an un-wired
+     * sender keeps learning active.
+     * </pre>
+     *
+     * <code>bool learning_paused = 27;</code>
+     * @param value The learningPaused to set.
+     * @return This builder for chaining.
+     */
+    public Builder setLearningPaused(boolean value) {
+      copyOnWrite();
+      instance.setLearningPaused(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Adaptive learning writes paused (e.g., temporary 30-minute pause, #1357).
+     * When true, the engine suppresses all adaptive learning writes (word
+     * frequency, learned phrases, next-word associations) while continuing to
+     * read and rank with existing learned data. Negative/opt-in so an un-wired
+     * sender keeps learning active.
+     * </pre>
+     *
+     * <code>bool learning_paused = 27;</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearLearningPaused() {
+      copyOnWrite();
+      instance.clearLearningPaused();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:taigi.engine.AppConfig)
   }
   @java.lang.Override
@@ -2440,12 +2542,13 @@ public  final class AppConfig extends
             "hanLoAutoSpaceEnabled_",
             "hanLoInWordHyphenEnabled_",
             "nasalMarkerCaseMode_",
+            "learningPaused_",
           };
           java.lang.String info =
-              "\u0000\u0016\u0000\u0001\u0002\u001a\u0016\u0000\u0000\u0000\u0002\u0208\u0003\u0007" +
+              "\u0000\u0017\u0000\u0001\u0002\u001b\u0017\u0000\u0000\u0000\u0002\u0208\u0003\u0007" +
               "\u0004\u0007\u0005\u0007\b\u0007\t\f\u000b\u0007\f\u0007\r\u1009\u0000\u000e\f\u000f" +
               "\u1009\u0001\u0010\u0007\u0011\u0007\u0012\u0007\u0013\u0007\u0014\u0007\u0015\u0007" +
-              "\u0016\u1009\u0002\u0017\u0007\u0018\u0007\u0019\u0007\u001a\f";
+              "\u0016\u1009\u0002\u0017\u0007\u0018\u0007\u0019\u0007\u001a\f\u001b\u0007";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

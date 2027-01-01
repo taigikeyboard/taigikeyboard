@@ -1,3 +1,5 @@
+import AppKit
+import SwiftUI
 @testable import TaigiInputMethodCore
 import XCTest
 
@@ -870,5 +872,210 @@ final class SettingsStoreTests: XCTestCase {
     func testCandidateDisplayMode_rules_perMode() {
         XCTAssertEqual(CandidateDisplayMode.allCases.filter(\.allowsSwapToggle), [.sideBySide, .combined])
         XCTAssertEqual(CandidateDisplayMode.allCases.filter { !$0.showsHanji }, [.romanOnly])
+    }
+
+    @MainActor
+    func testLearningPause_modesBoundariesOverflowResetAndCaptions() {
+        let store = makeStore()
+        let start: Int64 = 1_700_000_000_000
+        let until = start + SettingsStore.learningPauseDurationMs
+
+        XCTAssertFalse(store.isLearningPaused(at: start))
+        XCTAssertEqual(store.learningPauseMode(at: start), .off)
+        XCTAssertNil(store.learningPauseRemainingMinutes(at: start))
+
+        // Timed 30-minute mode.
+        store.setLearningPauseMode(.thirtyMinutes, at: start)
+        XCTAssertFalse(store.isLearningManuallyPaused)
+        XCTAssertEqual(store.learningPausedUntilMs, until)
+        XCTAssertTrue(store.isLearningPaused(at: start))
+        XCTAssertEqual(store.learningPauseMode(at: start), .thirtyMinutes)
+        XCTAssertEqual(store.learningPauseRemainingMinutes(at: start), 30)
+        XCTAssertEqual(store.learningPauseRemainingMinutes(at: until - 60001), 2)
+        XCTAssertEqual(store.learningPauseRemainingMinutes(at: until - 60000), 1)
+        XCTAssertEqual(store.learningPauseRemainingMinutes(at: until - 1), 1)
+        XCTAssertFalse(store.isLearningPaused(at: until))
+        XCTAssertEqual(store.learningPauseMode(at: until), .off)
+        XCTAssertNil(store.learningPauseRemainingMinutes(at: until))
+
+        // Deadlines farther ahead than the pause duration (clock stepped backward) expire.
+        XCTAssertFalse(store.isLearningPaused(at: start - 1))
+        XCTAssertEqual(store.learningPauseMode(at: start - 1), .off)
+        XCTAssertNil(store.learningPauseRemainingMinutes(at: start - 1))
+        XCTAssertFalse(store.isLearningPaused(at: start - 86_400_000))
+        XCTAssertNil(store.learningPauseRemainingMinutes(at: start - 86_400_000))
+
+        // Resetting General settings leaves the timed deadline alone.
+        store.resetGeneralSettings()
+        XCTAssertEqual(store.learningPausedUntilMs, until)
+
+        // Switching to manual indefinite pause clears the deadline and stays paused regardless of clock.
+        store.setLearningPauseMode(.untilTurnedOff, at: start + 1000)
+        XCTAssertTrue(store.isLearningManuallyPaused)
+        XCTAssertNil(userDefaults.object(forKey: SettingsStore.Keys.learningPausedUntilMs.name))
+        XCTAssertEqual(store.learningPauseMode(at: start + 1000), .untilTurnedOff)
+        XCTAssertTrue(store.isLearningPaused(at: start + SettingsStore.learningPauseDurationMs * 100))
+        XCTAssertTrue(store.isLearningPaused(at: Int64.max))
+        XCTAssertNil(store.learningPauseRemainingMinutes(at: start + 1000))
+
+        // Resetting General settings leaves manual pause alone too.
+        store.resetGeneralSettings()
+        XCTAssertTrue(store.isLearningManuallyPaused)
+
+        // Switching from manual to timed clears the manual flag and starts a fresh 30-min timer.
+        store.setLearningPauseMode(.thirtyMinutes, at: start + 5000)
+        XCTAssertNil(userDefaults.object(forKey: SettingsStore.Keys.isLearningPaused.name))
+        XCTAssertEqual(store.learningPausedUntilMs, start + 5000 + SettingsStore.learningPauseDurationMs)
+        XCTAssertEqual(store.learningPauseMode(at: start + 5000), .thirtyMinutes)
+
+        // Switching back to Off clears both keys.
+        store.setLearningPauseMode(.untilTurnedOff, at: start + 6000)
+        store.setLearningPauseMode(.off, at: start + 7000)
+        XCTAssertNil(userDefaults.object(forKey: SettingsStore.Keys.isLearningPaused.name))
+        XCTAssertNil(userDefaults.object(forKey: SettingsStore.Keys.learningPausedUntilMs.name))
+        XCTAssertEqual(store.learningPauseMode(at: start + 7000), .off)
+        XCTAssertFalse(store.isLearningPaused(at: start + 7000))
+
+        // Extreme timestamps saturate without trapping and reject overflowed deltas.
+        store.pauseLearning(at: Int64.max - 10)
+        XCTAssertEqual(store.learningPausedUntilMs, Int64.max)
+        XCTAssertEqual(store.learningPauseRemainingMinutes(at: Int64.max - 10), 1)
+        XCTAssertFalse(store.isLearningPaused(at: Int64.min))
+        XCTAssertNil(store.learningPauseRemainingMinutes(at: Int64.min))
+
+        // Captions follow display language for all three states.
+        let hanji = TestFixtures.makeDisplayLanguageStore(.hanji, userDefaults: userDefaults)
+        XCTAssertEqual(
+            DeveloperOptionsView.pauseCaption(mode: .off, remainingMinutes: nil, in: hanji),
+            "詞頻、詞句佮詞關聯紀錄正常運作中。",
+        )
+        XCTAssertEqual(
+            DeveloperOptionsView.pauseCaption(mode: .thirtyMinutes, remainingMinutes: 24, in: hanji),
+            "暫停記錄學習資料，賰 24 分鐘自動恢復。",
+        )
+        XCTAssertEqual(
+            DeveloperOptionsView.pauseCaption(mode: .untilTurnedOff, remainingMinutes: nil, in: hanji),
+            "暫停記錄學習資料，直到手動改轉去關掉。",
+        )
+
+        let english = TestFixtures.makeDisplayLanguageStore(.english, userDefaults: userDefaults)
+        XCTAssertEqual(
+            DeveloperOptionsView.pauseCaption(mode: .off, remainingMinutes: nil, in: english),
+            "Adaptive learning is active.",
+        )
+        XCTAssertEqual(
+            DeveloperOptionsView.pauseCaption(mode: .thirtyMinutes, remainingMinutes: 24, in: english),
+            "Paused — resumes automatically in 24 min.",
+        )
+        XCTAssertEqual(
+            DeveloperOptionsView.pauseCaption(mode: .untilTurnedOff, remainingMinutes: nil, in: english),
+            "Paused until you switch back to Off.",
+        )
+    }
+
+    @MainActor
+    func testDeveloperOptionsTimelineDates_hitEveryMinuteBoundaryAndStopAtExpiry() {
+        let baseMs: Int64 = 1_700_000_000_000
+
+        // Inactive, expired, and beyond-bound deadlines schedule no refresh dates.
+        XCTAssertTrue(DeveloperOptionsView.timelineDates(pausedUntilMs: 0, nowMs: baseMs).isEmpty)
+        XCTAssertTrue(DeveloperOptionsView.timelineDates(pausedUntilMs: baseMs, nowMs: baseMs).isEmpty)
+        XCTAssertTrue(
+            DeveloperOptionsView.timelineDates(
+                pausedUntilMs: baseMs + SettingsStore.learningPauseDurationMs + 1,
+                nowMs: baseMs,
+            ).isEmpty,
+        )
+
+        // Fresh 30-minute pause (including odd-millisecond deadlines):
+        // [now, 29...1, expiry (nil), .distantFuture].
+        for offset: Int64 in [0, 1, 7] {
+            let nowMs = baseMs + offset
+            let untilMs = nowMs + SettingsStore.learningPauseDurationMs
+            let dates = DeveloperOptionsView.timelineDates(pausedUntilMs: untilMs, nowMs: nowMs)
+            XCTAssertEqual(dates.count, 32)
+            XCTAssertEqual(dates.last, .distantFuture)
+            XCTAssertTrue(zip(dates, dates.dropFirst()).allSatisfy { $0 < $1 })
+            let tickMs = dates.dropLast().map(DeveloperOptionsView.unixMillis)
+            XCTAssertEqual(tickMs.first, nowMs)
+            let remaining = tickMs.map { SettingsStore.learningPauseRemainingMinutes(pausedUntilMs: untilMs, at: $0) }
+            XCTAssertEqual(remaining, Array((1 ... 30).reversed()).map(Optional.some) + [nil])
+        }
+
+        // Mid-pause schedules initial render plus only the remaining transitions up to expiry + sentinel.
+        let twoMinLeft = DeveloperOptionsView.timelineDates(
+            pausedUntilMs: baseMs + 60001,
+            nowMs: baseMs,
+        )
+        XCTAssertEqual(twoMinLeft.last, .distantFuture)
+        XCTAssertEqual(
+            twoMinLeft.dropLast().map {
+                SettingsStore.learningPauseRemainingMinutes(pausedUntilMs: baseMs + 60001, at: DeveloperOptionsView.unixMillis($0))
+            },
+            [2, 1, nil],
+        )
+
+        let oneMsLeft = DeveloperOptionsView.timelineDates(
+            pausedUntilMs: baseMs + 1,
+            nowMs: baseMs,
+        )
+        XCTAssertEqual(oneMsLeft.last, .distantFuture)
+        XCTAssertEqual(
+            oneMsLeft.dropLast().map {
+                SettingsStore.learningPauseRemainingMinutes(pausedUntilMs: baseMs + 1, at: DeveloperOptionsView.unixMillis($0))
+            },
+            [1, nil],
+        )
+    }
+
+    @MainActor
+    func testDeveloperOptionsTimelineView_rendersInitialMinutesAndFlipsToOffAtExpiry() {
+        final class TransitionRecorder {
+            var minutes: [Int?] = []
+            func record(_ value: Int?) {
+                if minutes.isEmpty || minutes.last != value {
+                    minutes.append(value)
+                }
+            }
+        }
+
+        struct ProbeView: View {
+            let dates: [Date]
+            let untilMs: Int64
+            let recorder: TransitionRecorder
+
+            var body: some View {
+                TimelineView(.explicit(dates)) { context in
+                    let remaining = SettingsStore.learningPauseRemainingMinutes(
+                        pausedUntilMs: untilMs,
+                        at: DeveloperOptionsView.unixMillis(context.date),
+                    )
+                    let _ = recorder.record(remaining)
+                    Text(remaining.map(String.init) ?? "off")
+                }
+            }
+        }
+
+        let nowMs = DeveloperOptionsView.unixMillis(Date())
+        let untilMs = nowMs + 300
+        let dates = DeveloperOptionsView.timelineDates(pausedUntilMs: untilMs, nowMs: nowMs)
+        let recorder = TransitionRecorder()
+
+        let window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 200, height: 100),
+            styleMask: [.titled],
+            backing: .buffered,
+            defer: false,
+        )
+        window.contentView = NSHostingView(rootView: ProbeView(dates: dates, untilMs: untilMs, recorder: recorder))
+        window.orderFrontRegardless()
+        defer { window.orderOut(nil) }
+
+        let deadline = Date().addingTimeInterval(2.0)
+        while recorder.minutes != [1, nil], Date() < deadline {
+            RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+        }
+        RunLoop.main.run(until: Date().addingTimeInterval(0.2))
+        XCTAssertEqual(recorder.minutes, [1, nil])
     }
 }

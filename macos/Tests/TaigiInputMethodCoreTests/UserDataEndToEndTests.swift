@@ -264,5 +264,84 @@ final class UserDataEndToEndTests: XCTestCase {
         settings.learningRecordsOrder = .mostRecent
         XCTAssertEqual(userDefaults.string(forKey: "learningRecordsKind"), "learnedPhrase")
         XCTAssertEqual(userDefaults.string(forKey: "learningRecordsOrder"), "mostRecent")
+
+        // 5. Learning pause suppresses SQLite writes while still committing text; resuming writes again.
+        // INVARIANT_learning_pause_write_gate (behavioral-invariants.md §66)
+        settings.isAutoSpaceEnabled = false
+        userDefaults.set(true, forKey: SettingsStore.Keys.isHanjiFirst.name)
+        userDefaults.set(false, forKey: SettingsStore.Keys.isLiteralRomanCandidateEnabled.name)
+        learningModel.kind = .frequency
+        learningModel.order = .mostUsed
+        await learningModel.load()
+        let countBeforePause = try XCTUnwrap(learningModel.list.rows.first { $0.text == "台語" }?.count)
+
+        let wallNowMs = Int64((Date().timeIntervalSince1970 * 1000).rounded(.towardZero))
+        settings.setLearningPauseMode(.thirtyMinutes, at: wallNowMs)
+        let beforePausedDoc = try XCTUnwrap(textClient.documentTextForReads)
+        for scalar in "taigi" {
+            XCTAssertTrue(
+                try controller.handle(TestFixtures.keyDownEvent(characters: String(scalar)), client: textClient),
+            )
+        }
+        XCTAssertTrue(
+            try controller.handle(TestFixtures.keyDownEvent(characters: "\r"), client: textClient),
+        )
+        XCTAssertEqual(textClient.documentTextForReads, beforePausedDoc + "台語")
+        await learningModel.load()
+        XCTAssertEqual(learningModel.list.rows.first { $0.text == "台語" }?.count, countBeforePause)
+
+        settings.setLearningPauseMode(.off, at: wallNowMs)
+        for scalar in "taigi" {
+            XCTAssertTrue(
+                try controller.handle(TestFixtures.keyDownEvent(characters: String(scalar)), client: textClient),
+            )
+        }
+        XCTAssertTrue(
+            try controller.handle(TestFixtures.keyDownEvent(characters: "\r"), client: textClient),
+        )
+        XCTAssertEqual(textClient.documentTextForReads, beforePausedDoc + "台語台語")
+        await learningModel.load()
+        XCTAssertEqual(learningModel.list.rows.first { $0.text == "台語" }?.count, countBeforePause + 1)
+
+        // Far-future deadline (beyond 30 minutes) is treated as expired by Rust, so learning proceeds.
+        settings.learningPausedUntilMs = wallNowMs + SettingsStore.learningPauseDurationMs + 60000
+        for scalar in "taigi" {
+            XCTAssertTrue(
+                try controller.handle(TestFixtures.keyDownEvent(characters: String(scalar)), client: textClient),
+            )
+        }
+        XCTAssertTrue(
+            try controller.handle(TestFixtures.keyDownEvent(characters: "\r"), client: textClient),
+        )
+        XCTAssertEqual(textClient.documentTextForReads, beforePausedDoc + "台語台語台語")
+        await learningModel.load()
+        XCTAssertEqual(learningModel.list.rows.first { $0.text == "台語" }?.count, countBeforePause + 2)
+
+        // Manual indefinite pause suppresses SQLite writes until switched back to Off.
+        settings.setLearningPauseMode(.untilTurnedOff, at: wallNowMs)
+        for scalar in "taigi" {
+            XCTAssertTrue(
+                try controller.handle(TestFixtures.keyDownEvent(characters: String(scalar)), client: textClient),
+            )
+        }
+        XCTAssertTrue(
+            try controller.handle(TestFixtures.keyDownEvent(characters: "\r"), client: textClient),
+        )
+        XCTAssertEqual(textClient.documentTextForReads, beforePausedDoc + "台語台語台語台語")
+        await learningModel.load()
+        XCTAssertEqual(learningModel.list.rows.first { $0.text == "台語" }?.count, countBeforePause + 2)
+
+        settings.setLearningPauseMode(.off, at: wallNowMs)
+        for scalar in "taigi" {
+            XCTAssertTrue(
+                try controller.handle(TestFixtures.keyDownEvent(characters: String(scalar)), client: textClient),
+            )
+        }
+        XCTAssertTrue(
+            try controller.handle(TestFixtures.keyDownEvent(characters: "\r"), client: textClient),
+        )
+        XCTAssertEqual(textClient.documentTextForReads, beforePausedDoc + "台語台語台語台語台語")
+        await learningModel.load()
+        XCTAssertEqual(learningModel.list.rows.first { $0.text == "台語" }?.count, countBeforePause + 3)
     }
 }

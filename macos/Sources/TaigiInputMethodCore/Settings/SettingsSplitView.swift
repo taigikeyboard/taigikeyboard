@@ -22,9 +22,10 @@ enum SettingsPane: String, CaseIterable, Identifiable {
     /// words they added themselves. `learningRecords` is desktop-core's
     /// `SettingsPane::raw` for the same pane.
     case learningRecords
-    /// Last (USER 2026-09-08): what the input method draws IN, after what
-    /// it draws FROM.
+    /// After what it draws FROM (USER 2026-09-08); followed by Developer Options.
     case fontManagement
+    /// Always visible at the bottom of the sidebar (#1357).
+    case developerOptions
     /// Unlisted: the input-source menu's About row opens it, and the sidebar
     /// shows no row for it (USER 2026-09-20: "it does not need to appear in the settings menu").
     case about
@@ -47,6 +48,7 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         case .learningRecords: .dictionaryLearningRecords
         case .dictionarySources: .desktopDictionarySourcesLink
         case .fontManagement: .desktopFontManagementTab
+        case .developerOptions: .desktopDeveloperOptionsTab
         case .about: .homeAboutKeyboard
         }
     }
@@ -62,6 +64,7 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         case .learningRecords: "clock.arrow.circlepath"
         case .dictionarySources: "books.vertical"
         case .fontManagement: "textformat"
+        case .developerOptions: "wrench.and.screwdriver"
         case .about: "info.circle"
         }
     }
@@ -180,6 +183,8 @@ struct SettingsDetailView: View {
             DictionaryTogglesView()
         case .fontManagement:
             FontManagementPage()
+        case .developerOptions:
+            DeveloperOptionsView()
         case .about:
             AboutPage()
         }

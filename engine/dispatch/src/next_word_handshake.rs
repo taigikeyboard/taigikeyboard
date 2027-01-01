@@ -77,6 +77,7 @@ fn next_word_request(effect: Effect, now_ms: i64) -> Result<NextWordRequest, Eff
                 trigger_prediction: selected.trigger_prediction,
                 input,
                 preceding: selected.preceding,
+                learning_paused: selected.learning_paused,
             })
         }
         Some(effect::Kind::NextWordClearForNewComposing(_)) => {

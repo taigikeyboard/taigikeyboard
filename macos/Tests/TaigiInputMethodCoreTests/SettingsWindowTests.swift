@@ -308,7 +308,7 @@ final class SettingsWindowTests: XCTestCase {
             SettingsPane.allCases.map(\.rawValue),
             [
                 "general", "appearance", "shortcuts", "dictionarySources", "customDictionary",
-                "learningRecords", "fontManagement", "about",
+                "learningRecords", "fontManagement", "developerOptions", "about",
             ],
         )
     }
@@ -336,7 +336,7 @@ final class SettingsWindowTests: XCTestCase {
         let hanji = makeStore(.hanji)
         XCTAssertEqual(
             SettingsPane.allCases.map { hanji.string($0.labelKey) },
-            ["一般", "外觀", "快速齒", "辭典管理", "自訂詞庫", "學習紀錄", "字型管理", "關於齒盤"],
+            ["一般", "外觀", "快速齒", "辭典管理", "自訂詞庫", "學習紀錄", "字型管理", "開發者選項", "關於齒盤"],
         )
 
         let english = makeStore(.english)
@@ -344,7 +344,7 @@ final class SettingsWindowTests: XCTestCase {
             SettingsPane.allCases.map { english.string($0.labelKey) },
             [
                 "General", "Appearance", "Shortcuts", "Manage Dictionaries", "Custom Dictionary",
-                "Learning Records", "Manage Fonts", "About the Keyboard",
+                "Learning Records", "Manage Fonts", "Developer Options", "About the Keyboard",
             ],
         )
     }

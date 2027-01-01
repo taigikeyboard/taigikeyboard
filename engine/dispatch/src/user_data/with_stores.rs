@@ -225,8 +225,12 @@ pub(super) fn handle_nextword(
         response,
         associations,
     } = nextword::EngineHandle::instance().handle_recording(&request, config, generation)?;
-    let pairs: Vec<AssociationPair> = associations.into_iter().map(association_pair).collect();
-    stores.association.record(&pairs);
+    // Defence in depth: `nextword::decide` already returns empty
+    // `associations` whenever `config.learning_paused` is true.
+    if !config.learning_paused && !associations.is_empty() {
+        let pairs: Vec<AssociationPair> = associations.into_iter().map(association_pair).collect();
+        stores.association.record(&pairs);
+    }
     Ok(response)
 }
 

@@ -101,6 +101,7 @@ fn the_bundled_context_ranks_alone_before_the_stores_open() {
         trigger_prediction: false,
         input: Some(DecisionInput { now_ms: NOW_MS }),
         preceding: Vec::new(),
+        learning_paused: false,
     }));
     start(1, "tse");
 

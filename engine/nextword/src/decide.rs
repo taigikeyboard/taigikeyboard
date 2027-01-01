@@ -42,6 +42,7 @@ pub(crate) fn decide(state: &mut PersistedState, intent: Intent, config: &AppCon
             trigger_prediction,
             now_ms,
             preceding,
+            learning_paused,
         } => decide_word_selected(
             state,
             WordSelection {
@@ -50,12 +51,13 @@ pub(crate) fn decide(state: &mut PersistedState, intent: Intent, config: &AppCon
                 require_roman_mode,
                 trigger_prediction,
                 preceding,
+                learning_paused,
             },
             now_ms,
             config,
         ),
         Intent::Backspace { last_char, now_ms } => {
-            decide_backspace(state, last_char, now_ms).into()
+            decide_backspace(state, last_char, now_ms, config.learning_paused).into()
         }
         Intent::ContextTimeoutFired | Intent::ResetAll => reset_and_clear_predictions(state).into(),
         Intent::ClearForNewComposing => decide_clear_for_new_composing(state).into(),
@@ -72,6 +74,7 @@ struct WordSelection {
     require_roman_mode: bool,
     trigger_prediction: bool,
     preceding: Vec<CommittedWord>,
+    learning_paused: bool,
 }
 
 /// A committed word as a bigram side: display text + canonical TL.
@@ -89,6 +92,7 @@ fn decide_word_selected(
         require_roman_mode,
         trigger_prediction,
         preceding,
+        learning_paused,
     } = selection;
     // Enter commits raw romanization only; skip entirely in Hanji mode. The
     // stored swap, unfolded: a TPS commit reads it as it always has.
@@ -99,24 +103,34 @@ fn decide_word_selected(
     // One commit is one sequence (§40): the last committed word leads it
     // only inside the association window; inside the commit every adjacent
     // pair is learned, whatever time the nails took. A sentence end or a
-    // clause mark inside it breaks the chain.
+    // clause mark inside it breaks the chain. A segment picked while paused
+    // (§66) records no pairs and breaks the chain without leaking across it.
     let mut associations = Vec::new();
-    let mut previous = committed_context(state, now_ms);
+    let terminal_paused = config.learning_paused || learning_paused;
+    let mut previous = (!state.last_selection_paused)
+        .then(|| committed_context(state, now_ms))
+        .flatten();
+    let mut last_word: Option<(ContextWord, bool)> = None;
     let mut preceding_moved_context = false;
     for word in preceding {
         if is_noise_text(&word.text) {
             if breaks_context(&word.text) {
                 previous = None;
+                last_word = None;
                 preceding_moved_context = true;
             }
             continue;
         }
-        previous = Some(learn_word(
+        let word_paused = config.learning_paused || word.learning_paused;
+        let context = learn_word(
             previous,
             word.text,
             &word.roman,
+            !word_paused,
             &mut associations,
-        ));
+        );
+        previous = (!word_paused).then(|| context.clone());
+        last_word = Some((context, word_paused));
         preceding_moved_context = true;
     }
 
@@ -128,8 +142,14 @@ fn decide_word_selected(
         if !breaks && !preceding_moved_context {
             return result_unchanged(state).into();
         }
-        let result = match previous.filter(|_| !breaks) {
-            Some(context) => commit_context(state, context, now_ms, false),
+        let result = match last_word.filter(|_| !breaks) {
+            Some((context, word_paused)) => commit_context(
+                state,
+                context,
+                now_ms,
+                false,
+                config.learning_paused || word_paused,
+            ),
             None => reset_and_clear_predictions(state),
         };
         return Decided {
@@ -138,9 +158,9 @@ fn decide_word_selected(
         };
     }
 
-    let context = learn_word(previous, text, &roman, &mut associations);
+    let context = learn_word(previous, text, &roman, !terminal_paused, &mut associations);
     Decided {
-        result: commit_context(state, context, now_ms, trigger_prediction),
+        result: commit_context(state, context, now_ms, trigger_prediction, terminal_paused),
         associations,
     }
 }
@@ -166,18 +186,21 @@ fn learn_word(
     previous: Option<ContextWord>,
     text: String,
     roman: &str,
+    record_associations: bool,
     associations: &mut Vec<Association>,
 ) -> ContextWord {
     let text_tl = roman.to_owned();
-    if let Some((previous, previous_tl)) = previous {
-        associations.push(Association {
-            previous,
-            previous_tl,
-            next: text.clone(),
-            next_tl: text_tl.clone(),
-        });
+    if record_associations {
+        if let Some((previous, previous_tl)) = previous {
+            associations.push(Association {
+                previous,
+                previous_tl,
+                next: text.clone(),
+                next_tl: text_tl.clone(),
+            });
+        }
+        associations.extend(compound_association_pairs(&text, &text_tl));
     }
-    associations.extend(compound_association_pairs(&text, &text_tl));
     (text, text_tl)
 }
 
@@ -189,11 +212,13 @@ fn commit_context(
     (word, word_tl): ContextWord,
     now_ms: i64,
     trigger_prediction: bool,
+    learning_paused: bool,
 ) -> DecideResult {
     let mut effects = vec![reschedule_context_timeout()];
     state.last_selected_word = Some(word.clone());
     state.last_selected_roman = Some(word_tl.clone());
     state.last_selection_time_ms = now_ms;
+    state.last_selection_paused = learning_paused;
     state.current_generation = state.current_generation.wrapping_add(1);
     if trigger_prediction {
         effects.push(NextWordEffect {
@@ -208,10 +233,18 @@ fn commit_context(
     snapshot_into_decide_result(state, effects)
 }
 
-fn decide_backspace(state: &mut PersistedState, last_char: String, now_ms: i64) -> DecideResult {
+fn decide_backspace(
+    state: &mut PersistedState,
+    last_char: String,
+    now_ms: i64,
+    learning_paused: bool,
+) -> DecideResult {
     state.last_selected_word = Some(last_char.clone());
     state.last_selected_roman = None;
     state.last_selection_time_ms = now_ms;
+    // Backspace exposes a previous character that may have been typed while
+    // paused, so only a non-paused commit or reset clears the flag (§66).
+    state.last_selection_paused |= learning_paused;
     state.current_generation = state.current_generation.wrapping_add(1);
 
     let effects = vec![NextWordEffect {
@@ -435,6 +468,7 @@ mod tests {
             han_lo_auto_space_enabled: false,
             han_lo_in_word_hyphen_enabled: false,
             nasal_marker_case_mode: 0,
+            learning_paused: false,
         }
     }
 
@@ -455,6 +489,7 @@ mod tests {
                 trigger_prediction: false,
                 preceding: Vec::new(),
                 now_ms: 1_000,
+                learning_paused: false,
             },
             Intent::WordSelected {
                 text: "，".to_owned(),
@@ -463,6 +498,7 @@ mod tests {
                 trigger_prediction: false,
                 preceding: vec![committed(text, text)],
                 now_ms: 1_000,
+                learning_paused: false,
             },
         ]
     }
@@ -471,6 +507,15 @@ mod tests {
         CommittedWord {
             text: text.to_owned(),
             roman: roman.to_owned(),
+            learning_paused: false,
+        }
+    }
+
+    fn committed_paused(text: &str, roman: &str) -> CommittedWord {
+        CommittedWord {
+            text: text.to_owned(),
+            roman: roman.to_owned(),
+            learning_paused: true,
         }
     }
 
@@ -483,6 +528,7 @@ mod tests {
             trigger_prediction: true,
             preceding,
             now_ms,
+            learning_paused: false,
         }
     }
 
@@ -794,6 +840,7 @@ mod tests {
                 trigger_prediction: true,
                 preceding: Vec::new(),
                 now_ms: 1_000,
+                learning_paused: false,
             },
             &config(false),
         );
@@ -946,6 +993,7 @@ mod tests {
                 trigger_prediction: false,
                 preceding: Vec::new(),
                 now_ms: 1_000,
+                learning_paused: false,
             },
             &config(false),
         );
@@ -1012,6 +1060,7 @@ mod tests {
                 trigger_prediction: false,
                 preceding: Vec::new(),
                 now_ms: 1_000,
+                learning_paused: false,
             },
             &config(false),
         );
@@ -1042,6 +1091,7 @@ mod tests {
                 trigger_prediction: false,
                 preceding: Vec::new(),
                 now_ms: 5_000,
+                learning_paused: false,
             },
             &config(false),
         );
@@ -1067,6 +1117,7 @@ mod tests {
                 trigger_prediction: true,
                 preceding: Vec::new(),
                 now_ms: 1_000,
+                learning_paused: false,
             },
             Intent::Backspace {
                 last_char: "你".to_owned(),
@@ -1127,6 +1178,7 @@ mod tests {
                 trigger_prediction: true,
                 preceding: Vec::new(),
                 now_ms: 1_000,
+                learning_paused: false,
             },
             &config(true), // is_hanji_first = true
         );
@@ -1151,6 +1203,7 @@ mod tests {
                 trigger_prediction: true,
                 preceding: Vec::new(),
                 now_ms: 5_000,
+                learning_paused: false,
             },
             &config(false),
         );
@@ -1240,6 +1293,7 @@ mod tests {
                 trigger_prediction: true,
                 preceding: Vec::new(),
                 now_ms: 20_000,
+                learning_paused: false,
             },
             &config(false),
         );
@@ -1319,5 +1373,184 @@ mod tests {
         state.predictions_visible = false;
         let result = apply(&mut state, Intent::ClearForNewComposing, &config(false));
         assert!(result.effects.is_empty());
+    }
+
+    #[test]
+    fn word_selected_while_learning_paused_emits_no_associations_but_keeps_context() {
+        let mut state = PersistedState::default();
+        let paused = AppConfig {
+            learning_paused: true,
+            ..config(false)
+        };
+        let first = decide(
+            &mut state,
+            Intent::WordSelected {
+                text: "食".to_owned(),
+                roman: "tsia̍h".to_owned(),
+                require_roman_mode: false,
+                trigger_prediction: true,
+                now_ms: 1_000,
+                preceding: Vec::new(),
+                learning_paused: false,
+            },
+            &paused,
+        );
+        assert!(first.associations.is_empty());
+        assert_eq!(state.last_selected_word.as_deref(), Some("食"));
+        assert!(state.last_selection_paused);
+
+        let second = decide(
+            &mut state,
+            Intent::WordSelected {
+                text: "飯".to_owned(),
+                roman: "pn̄g".to_owned(),
+                require_roman_mode: false,
+                trigger_prediction: false,
+                now_ms: 2_000,
+                preceding: Vec::new(),
+                learning_paused: false,
+            },
+            &paused,
+        );
+        assert!(second.associations.is_empty());
+        assert_eq!(
+            committed_context(&state, 3_000),
+            Some(("飯".to_owned(), "pn̄g".to_owned()))
+        );
+    }
+
+    #[test]
+    fn resuming_learning_does_not_link_previous_word_typed_while_paused() {
+        let mut state = PersistedState::default();
+        let paused = AppConfig {
+            learning_paused: true,
+            ..config(false)
+        };
+        let active = config(false);
+        let word = |text: &str, roman: &str, now_ms: i64| Intent::WordSelected {
+            text: text.to_owned(),
+            roman: roman.to_owned(),
+            require_roman_mode: false,
+            trigger_prediction: false,
+            now_ms,
+            preceding: Vec::new(),
+            learning_paused: false,
+        };
+
+        let a = decide(&mut state, word("食", "tsia̍h", 1_000), &paused);
+        assert!(a.associations.is_empty());
+        assert!(state.last_selection_paused);
+
+        let b = decide(&mut state, word("茶", "tê", 2_000), &active);
+        assert!(
+            b.associations.is_empty(),
+            "first word after resume must not link to a paused word"
+        );
+        assert!(!state.last_selection_paused);
+
+        let c = decide(&mut state, word("葉", "hio̍h", 3_000), &active);
+        assert_eq!(
+            c.associations,
+            vec![Association {
+                previous: "茶".to_owned(),
+                previous_tl: "tê".to_owned(),
+                next: "葉".to_owned(),
+                next_tl: "hio̍h".to_owned(),
+            }]
+        );
+    }
+
+    #[test]
+    fn backspace_after_resuming_keeps_paused_boundary() {
+        let mut state = PersistedState::default();
+        let paused = AppConfig {
+            learning_paused: true,
+            ..config(false)
+        };
+        let active = config(false);
+
+        let a = decide(
+            &mut state,
+            commit("祕密", "pì-bi̍t", Vec::new(), 1_000),
+            &paused,
+        );
+        assert!(a.associations.is_empty());
+        assert!(state.last_selection_paused);
+
+        let bs = decide(
+            &mut state,
+            Intent::Backspace {
+                last_char: "祕".to_owned(),
+                now_ms: 2_000,
+            },
+            &active,
+        );
+        assert!(bs.associations.is_empty());
+        assert!(state.last_selection_paused);
+
+        let b = decide(&mut state, commit("茶", "tê", Vec::new(), 3_000), &active);
+        assert!(b.associations.is_empty());
+        assert!(!state.last_selection_paused);
+
+        let c = decide(&mut state, commit("葉", "hio̍h", Vec::new(), 4_000), &active);
+        assert_eq!(pairs(&c), vec!["茶/tê→葉/hio̍h"]);
+    }
+
+    #[test]
+    fn preceding_word_picked_while_paused_breaks_chain_without_leaking_pairs() {
+        let active = config(false);
+
+        // Middle paused segment breaks chain without bridging across it.
+        let mut state = after_gua();
+        let decided = decide(
+            &mut state,
+            commit(
+                "丙",
+                "piánn",
+                vec![
+                    committed("甲", "kah"),
+                    committed_paused("測", "tshik"),
+                    committed("乙", "it"),
+                ],
+                1_000,
+            ),
+            &active,
+        );
+        assert_eq!(pairs(&decided), vec!["我/guá→甲/kah", "乙/it→丙/piánn"]);
+        assert!(!state.last_selection_paused);
+
+        // All-paused composition finalized after resume emits no pairs and keeps
+        // the paused boundary for the next active commit.
+        let mut state = PersistedState::default();
+        let decided = decide(
+            &mut state,
+            Intent::WordSelected {
+                text: "無詞".to_owned(),
+                roman: "bô-sû".to_owned(),
+                require_roman_mode: false,
+                trigger_prediction: false,
+                now_ms: 1_000,
+                preceding: vec![committed_paused("測", "tshik")],
+                learning_paused: true,
+            },
+            &active,
+        );
+        assert!(decided.associations.is_empty());
+        assert!(state.last_selection_paused);
+
+        let after = decide(&mut state, commit("茶", "tê", Vec::new(), 2_000), &active);
+        assert!(after.associations.is_empty());
+        assert!(!state.last_selection_paused);
+
+        // Non-breaking trailing symbol preserves the paused last word and flag.
+        let mut state = PersistedState::default();
+        let decided = decide(
+            &mut state,
+            commit("★", "", vec![committed_paused("測", "tshik")], 1_000),
+            &active,
+        );
+        assert!(decided.associations.is_empty());
+        assert_eq!(state.last_selected_word.as_deref(), Some("測"));
+        assert!(state.last_selection_paused);
     }
 }

@@ -14,6 +14,7 @@ pub(crate) struct PersistedState {
     pub last_selected_word: Option<String>,
     pub last_selected_roman: Option<String>,
     pub last_selection_time_ms: i64,
+    pub last_selection_paused: bool,
     pub predictions_visible: bool,
     /// Monotonic counter bumped on every state-mutating intent. The platform tags
     /// in-flight prediction queries with the generation at dispatch time;
@@ -37,6 +38,7 @@ pub(crate) enum Intent {
         trigger_prediction: bool,
         now_ms: i64,
         preceding: Vec<CommittedWord>,
+        learning_paused: bool,
     },
     /// Backspace — re-queries using the last character as context.
     Backspace { last_char: String, now_ms: i64 },

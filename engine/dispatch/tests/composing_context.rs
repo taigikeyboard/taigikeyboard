@@ -111,6 +111,7 @@ fn commit(text: &str, roman: &str, now_ms: i64) {
         trigger_prediction: false,
         input: Some(DecisionInput { now_ms }),
         preceding: Vec::new(),
+        learning_paused: false,
     }));
 }
 

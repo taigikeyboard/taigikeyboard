@@ -1307,7 +1307,11 @@ public final class TaigiInputController: IMKInputController {
     /// announcing a mode nothing here owns.
     @MainActor
     func flash(_ mode: StringKey) {
-        let text = displayLanguage.string(mode)
+        flashText(displayLanguage.string(mode))
+    }
+
+    @MainActor
+    func flashText(_ text: String) {
         if let modeFlashOverride {
             modeFlashOverride(text)
         } else {

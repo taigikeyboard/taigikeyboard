@@ -273,6 +273,7 @@ fn frequency_and_context_ranks_share_across_khinsiann_and_plain_hanji() {
                     trigger_prediction: false,
                     input: Some(DecisionInput { now_ms: ts }),
                     preceding: Vec::new(),
+                    learning_paused: false,
                 })),
             }),
         );

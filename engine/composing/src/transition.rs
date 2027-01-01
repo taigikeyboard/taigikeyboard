@@ -934,7 +934,7 @@ fn commit_raw_continuous(
             &strip_tps_separator_markers(&raw),
             buffer_input_mode(&raw, config),
         );
-        next_word_terminal(tail_text, tail_roman, &nailed)
+        next_word_terminal(tail_text, tail_roman, &nailed, config.learning_paused)
     } else {
         // raw empty → all input is nailed; the last nailed segment is the
         // final word. `nailed` is non-empty here (combined non-empty with
@@ -1125,6 +1125,7 @@ fn nail_segment(
         association_tl,
         hanji,
         syllable_count,
+        config.learning_paused,
     );
     new_nailed.push(segment);
 
@@ -1175,6 +1176,7 @@ fn is_pick_of(raw: &str, start: usize, consumed_bytes: usize, display_text: &str
 }
 
 /// The segment a pick of `raw_text` nails after `nailed`.
+#[allow(clippy::too_many_arguments)]
 fn picked_segment(
     nailed: &[NailedSegment],
     raw_text: String,
@@ -1183,6 +1185,7 @@ fn picked_segment(
     association_tl: String,
     hanji: Option<String>,
     syllable_count: u8,
+    picked_while_paused: bool,
 ) -> NailedSegment {
     NailedSegment {
         display_text,
@@ -1193,6 +1196,7 @@ fn picked_segment(
         hanji: hanji.filter(|hanji| !hanji.is_empty()),
         syllable_count,
         is_picked: true,
+        picked_while_paused,
     }
 }
 
@@ -1345,6 +1349,7 @@ fn nail_pick_keeping_composition(
         association_tl,
         hanji,
         syllable_count,
+        config.learning_paused,
     );
     new_nailed.push(segment);
     let rest = raw[consumed_bytes..].to_string();
