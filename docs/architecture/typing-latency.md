@@ -2,7 +2,7 @@
 
 Every night `.github/workflows/typing-latency.yml` checks on Linux, Windows,
 macOS, iOS, Android and the web version that the engine of `main` answers each
-key within a fixed time. Every run posts the result to the Discord channel
+key within a fixed time. Every run on `main` posts the result to the Discord channel
 #performance, through the repository-level secret `DISCORD_PERFORMANCE_WEBHOOK`
 (without it the run warns and posts nothing); a failed run also posts to
 #ci-alerts. The same check runs locally:
@@ -67,5 +67,6 @@ round is not seen.
 
 - The UI: drawing the keyboard and the candidate window, and the host application's own time.
 - The platform layers around the engine: Windows `key_down` and TSF, the macOS FFI session, Swift, Kotlin, Fcitx5, IBus and the page.
+- Next-word prediction, which the phone apps ask for after a word.
 - Large user data: every round starts with empty stores, so slowness that grows with learned words or a custom dictionary does not show.
 - Real phones: the simulator and the emulator run on a server's processor, which is faster than most phones.

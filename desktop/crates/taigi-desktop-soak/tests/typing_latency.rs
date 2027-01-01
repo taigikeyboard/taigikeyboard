@@ -89,6 +89,7 @@ fn typing_latency() {
 
     let mut state = EngineState::default();
     let mut groups_us = serde_json::Map::new();
+    let mut first_key_us = None;
     for group in &groups {
         runtime.update_settings("typing_latency", |document| {
             document.set_choice(&keys::INPUT_MODE, input_mode(&group.name));
@@ -104,11 +105,12 @@ fn typing_latency() {
             // A group that stops composing would time keys nothing handles.
             assert!(reply.handled, "{}: {character:?} not handled", group.name);
         }
+        first_key_us.get_or_insert(keys_us[0]);
         groups_us.insert(group.name.clone(), keys_us.into());
     }
     let used = process_usage();
     let result = serde_json::json!({
-        "setup_us": setup_us,
+        "startup_us": setup_us + first_key_us.unwrap_or_default(),
         "groups_us": groups_us,
         "cpu_ms": used.cpu_ms - loaded.cpu_ms,
         "memory_bytes": used.memory_bytes - started_with.memory_bytes,

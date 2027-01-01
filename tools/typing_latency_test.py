@@ -26,9 +26,9 @@ class BudgetTests(unittest.TestCase):
         self.assertEqual(typing_latency.fastest(rounds), {"tl": [1.0, 2.0]})
 
     def test_resources_from_the_rounds(self) -> None:
-        rounds = [{"setup_us": 5000.0, "groups_us": {"tl": [1000.0, 9000.0]}, "cpu_ms": 4.0, "memory_bytes": 3e7},
-                  {"setup_us": 4000.0, "groups_us": {"tl": [3000.0, 2000.0]}, "cpu_ms": 6.0, "memory_bytes": 4e7}]
-        # Startup 5 + 1 ms against 4 + 3; 4 ms over 2 keys, 10 keys a second = 20 ms of every 1,000.
+        rounds = [{"startup_us": 6000.0, "groups_us": {"tl": [1000.0, 9000.0]}, "cpu_ms": 4.0, "memory_bytes": 3e7},
+                  {"startup_us": 7000.0, "groups_us": {"tl": [3000.0, 2000.0]}, "cpu_ms": 6.0, "memory_bytes": 4e7}]
+        # 4 ms over 2 keys, 10 keys a second = 20 ms of every 1,000.
         self.assertEqual(typing_latency.resources(rounds), {"startup_ms": 6.0, "cpu_percent": 2.0, "memory_mb": 40.0})
 
 

@@ -1,7 +1,7 @@
 //! One timed pass over the desktop benchmark's keystrokes, sent the way the
 //! iOS and Android keyboards send them: each key is a request that changes the
-//! composition and a `FetchAtPos` for the candidate strip, both encoded bytes
-//! through `dispatch::process_request`, the function behind the Swift and JNI
+//! composition (`Append` for the first key too, where iOS sends `Start`) and a
+//! `FetchAtPos` for the candidate strip, both encoded bytes through `dispatch::process_request`, the function behind the Swift and JNI
 //! bridges. `tools/typing_latency.py` runs it inside an iOS simulator and an
 //! Android emulator and holds the budget.
 
@@ -123,6 +123,7 @@ fn typing_latency() {
 
     let mut now_ms = START_MS;
     let mut groups_us = serde_json::Map::new();
+    let mut first_key_us = None;
     for group in groups.as_array().expect("groups") {
         let name = group["name"].as_str().expect("name");
         let mut keyboard = Keyboard {
@@ -158,11 +159,12 @@ fn typing_latency() {
             }
         }
         now_ms = keyboard.now_ms;
+        first_key_us.get_or_insert(keys_us[0]);
         groups_us.insert(name.to_owned(), keys_us.into());
     }
     let used = process_usage();
     let result = serde_json::json!({
-        "setup_us": setup_us,
+        "startup_us": setup_us + first_key_us.unwrap_or_default(),
         "groups_us": groups_us,
         "cpu_ms": used.cpu_ms - loaded.cpu_ms,
         "memory_bytes": used.memory_bytes - started_with.memory_bytes,

@@ -87,8 +87,8 @@ def resource_table(reports: dict[str, dict]) -> str:
 def discord(reports: dict[str, dict | None], url: str, commit: str) -> dict:
     """The webhook payload for one run; `None` is a platform without a report."""
     finished = {name: report for name, report in reports.items() if report}
-    failures = [f"{FAIL} **{name}**: {failure}" for name, report in finished.items() for failure in over(report)]
-    failures += [f"{MISSING} **{name}**: the test did not finish" for name in reports if name not in finished]
+    missing = [f"{MISSING} **{name}**: the test did not finish" for name in reports if name not in finished]
+    failures = missing + [f"{FAIL} **{name}**: {failure}" for name, report in finished.items() for failure in over(report)]
     passed = sum(not over(report) for report in finished.values())
     fields = []
     if failures:

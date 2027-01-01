@@ -1,7 +1,7 @@
 name: Typing latency
 
 # Whether main answers every key within a fixed budget (tools/typing_latency.py)
-# on every platform. Every run posts its times to #performance (secret
+# on every platform. Every run on main posts its times to #performance (secret
 # DISCORD_PERFORMANCE_WEBHOOK); a failed one also posts to #ci-alerts
 # (ci-alerts.yml). The full tables are in the run's summary.
 on:

@@ -49,7 +49,7 @@ initSync({
   ),
 });
 const dictionaries = new URL("assets/dictionaries/", root);
-let setupUs = 0;
+let startupUs = 0;
 let loaded = process.cpuUsage();
 /** @type {Record<string, number[]>} */
 const groupsUs = {};
@@ -69,10 +69,10 @@ for (const [index, { name, sentences }] of groups.entries()) {
       session.addDictionary(file, bytes);
     }
     session.install();
-    // The first key builds the lookup tables; the desktops do that before one.
+    // The first key builds the lookup tables: startup, not typing.
     session.keyDown(keyJson("a"));
     session.commitComposition();
-    setupUs = (performance.now() - started) * 1000;
+    startupUs = (performance.now() - started) * 1000;
     loaded = process.cpuUsage();
   }
   groupsUs[name] = [...sentences.join("")].map((character) => {
@@ -89,7 +89,7 @@ const used = process.cpuUsage(loaded);
 writeFileSync(
   out,
   JSON.stringify({
-    setup_us: setupUs,
+    startup_us: startupUs,
     groups_us: groupsUs,
     cpu_ms: (used.user + used.system) / 1000,
     memory_bytes: process.memoryUsage.rss() - startedWith,

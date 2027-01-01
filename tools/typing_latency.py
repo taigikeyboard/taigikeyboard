@@ -50,11 +50,16 @@ TEST_ARGUMENTS = ["--ignored", "--exact", "typing_latency"]
 
 
 def run(command: list[str | Path], **environment: str) -> str:
-    done = subprocess.run([str(part) for part in command], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, encoding="utf-8",
+    done = subprocess.run([str(part) for part in command], capture_output=True, encoding="utf-8",
                           errors="replace", env={**os.environ, **environment}, check=False)
     if done.returncode != 0:
-        raise SystemExit(f"{command[0]} failed:\n{done.stdout}")
+        raise SystemExit(f"{command[0]} failed:\n{done.stdout}{done.stderr}")
     return done.stdout
+
+
+def clean_up(command: list[str]) -> None:
+    """Never raises: what failed before it is the error to report."""
+    subprocess.run(command, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
 
 
 def build_test(workspace: str, package: str, target: str | None = None, **environment: str) -> Path:
@@ -95,7 +100,7 @@ def ios() -> Iterator[Round]:
                               SIMCTL_CHILD_TAIGI_LATENCY_OUT=str(out), SIMCTL_CHILD_TAIGI_LATENCY_DICTIONARIES=str(DICTIONARIES))
     finally:
         if not was_booted:
-            run(["xcrun", "simctl", "shutdown", device["udid"]])
+            clean_up(["xcrun", "simctl", "shutdown", device["udid"]])
 
 
 def ndk_environment(target: str) -> dict[str, str]:
@@ -127,7 +132,7 @@ def android() -> Iterator[Round]:
 
         yield one_round
     finally:
-        run(["adb", "shell", f"rm -rf {folder}"])
+        clean_up(["adb", "shell", f"rm -rf {folder}"])
 
 
 @contextlib.contextmanager
@@ -167,12 +172,9 @@ def summarize(groups: dict[str, list[float]]) -> list[dict]:
 
 def resources(rounds: list[dict]) -> dict[str, float]:
     """Startup, processor and memory use. Reported without a limit."""
-    def startup_us(result: dict) -> float:
-        return result["setup_us"] + next(iter(result["groups_us"].values()))[0]
-
     keys = sum(len(group) for group in rounds[0]["groups_us"].values())
     cpu_ms_per_key = min(r["cpu_ms"] for r in rounds) / keys
-    return {"startup_ms": min(map(startup_us, rounds)) / 1000,
+    return {"startup_ms": min(r["startup_us"] for r in rounds) / 1000,
             "cpu_percent": cpu_ms_per_key * FAST_KEYS_PER_SECOND / 1000 * 100,
             "memory_mb": max(r["memory_bytes"] for r in rounds) / 1e6}
 
