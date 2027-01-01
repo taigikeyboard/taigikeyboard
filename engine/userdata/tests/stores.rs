@@ -948,6 +948,43 @@ fn words_typed_as_is_do_not_crowd_out_a_tps_keys_other_readings() {
     assert_eq!(found[learned_limit], "結仔");
 }
 
+// A walk asks for all its edges in one read, each answered as if asked alone.
+// trace: `ka-ta` files `ㄍㄚㄉㄚ`, `kat-a` `ㄍㄚㆵㄚ`; `má` `ㄇㄚ`, `m̄-á` `ㆬㄚ`:
+// each edge below holds one of its pair and finds the other by its reading.
+#[test]
+fn every_edge_of_a_walk_finds_its_other_readings() {
+    let directory = scratch();
+    let custom = custom_store(
+        &directory,
+        Arc::new(derive_custom_search_keys),
+        CustomDictionaryStore::MAX_ENTRIES,
+    );
+    let learned = learned_store(&directory, LearnedPhraseStore::MAX_ENTRIES);
+    for (roman, hanji) in [
+        ("ka-ta", "家焦"),
+        ("kat-a", "結仔"),
+        ("má", "馬"),
+        ("m̄-á", "毋仔"),
+    ] {
+        custom
+            .upsert(&CustomDictionaryRow::new(roman, hanji))
+            .unwrap();
+        learned.learn_phrase(hanji, roman);
+    }
+    // Flushes the queued learns.
+    assert_eq!(learned.all_rows().unwrap().len(), 4);
+    let edges = ["ㄍㄚㆵㄚ", "ㄇㄚ", "ㄍㄚㄉㄚ"]
+        .map(|body| phonetics::api::toneless_edge_key(body, InputMode::Tps));
+    let expected = ["結仔", "家焦", "馬", "毋仔"];
+
+    let rows = custom.rows_with_keys(&edges, CustomDictionaryStore::KEYSTROKE_LIMIT);
+    let found: Vec<&str> = rows.iter().map(|row| row.hanji.as_str()).collect();
+    assert_eq!(found, expected);
+    let rows = learned.rows_matching_any(&edges, LearnedPhraseStore::KEYSTROKE_LIMIT);
+    let found: Vec<&str> = rows.iter().map(|row| row.hanji.as_str()).collect();
+    assert_eq!(found, expected);
+}
+
 // trace: `m̄-á` files `ㆬㄚ`, `má` files `ㄇㄚ` — one key sequence.
 #[test]
 fn a_learned_phrase_typed_as_is_outlasts_more_composed_other_readings() {

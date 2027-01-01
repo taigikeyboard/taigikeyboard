@@ -4,11 +4,11 @@
 //! byte-identical apart from the `.taigi` v4 restore (`import_merge`,
 //! #1032), the §46 abbreviation query (`abbreviation_rows`), the v3
 //! search-key re-derivation (`rederive_search_keys_if_needed`) and the other
-//! readings of a TPS key (`push_other_readings`).
+//! readings of a TPS key (`OtherReadings`).
 
 use crate::custom_dictionary::SearchKeyDeriver;
 use crate::database::{
-    immediate_transaction, migrate_to_version, normalize_khinsiann_rows,
+    deferred_transaction, immediate_transaction, migrate_to_version, normalize_khinsiann_rows,
     strip_khinsiann_if_changed, user_version, JournalMode, StoreSchema, UserDataDatabase,
     UserDataDatabaseError,
 };
@@ -16,7 +16,7 @@ use crate::timestamp::RESTORED_TIMESTAMP_SQL;
 use crate::tps_readings::{exact_patterns, is_not_literal_sql};
 use phonetics::api::CustomSearchKey;
 use rusqlite::types::Value;
-use rusqlite::{params, Connection};
+use rusqlite::{params, CachedStatement, Connection};
 use std::collections::HashMap;
 use std::path::PathBuf;
 
@@ -56,50 +56,70 @@ pub struct LearnedPhraseRow {
     pub learn_count: i64,
 }
 
-/// Appends the phrases whose `form` key is another reading of the TPS
-/// `query_key` (§35), most composed first, at most `limit` new ones per
-/// pattern.
-fn push_other_readings(
-    connection: &Connection,
-    query_key: &CustomSearchKey,
-    form: &str,
-    limit: usize,
-    rows: &mut Vec<LearnedPhraseRow>,
-) -> rusqlite::Result<()> {
-    let patterns = exact_patterns(query_key);
-    if patterns.is_empty() {
-        return Ok(());
-    }
-    // `|| ''` keeps SQLite from re-planning the statement on every bind.
-    let mut statement = connection.prepare_cached(&format!(
-        "SELECT p.hanzi, p.roman, p.learn_count\nFROM {TABLE_NAME} p\nJOIN {SEARCH_KEY_TABLE_NAME} k ON k.phrase_id = p.id\nWHERE k.family = ?1 AND k.form = ?2 AND k.key >= ?3 AND k.key < ?4 AND k.key GLOB (?5 || '') AND {}\nORDER BY p.learn_count DESC, p.updated_at DESC;",
-        is_not_literal_sql("k.key", "?6")
-    ))?;
-    for pattern in &patterns {
-        let matched = statement.query_map(
-            params![
-                query_key.family,
-                form,
-                pattern.range_start,
-                pattern.range_end,
-                pattern.glob,
-                query_key.key
-            ],
-            decode_row,
-        )?;
-        let mut added = 0;
-        for row in matched {
-            if added == limit {
-                break;
-            }
-            let row = row?;
-            if !rows.contains(&row) {
-                rows.push(row);
-                added += 1;
-            }
+/// One read's search for the other readings of TPS keys (§35). It keeps the
+/// statement for the whole read, as the custom dictionary's does
+/// (`custom_dictionary::OtherReadings`).
+struct OtherReadings<'connection> {
+    connection: &'connection Connection,
+    statement: Option<CachedStatement<'connection>>,
+}
+
+impl<'connection> OtherReadings<'connection> {
+    fn new(connection: &'connection Connection) -> Self {
+        Self {
+            connection,
+            statement: None,
         }
     }
-    Ok(())
+
+    /// Prepared on first use: a key with one reading needs no statement.
+    fn statement(&mut self) -> rusqlite::Result<&mut CachedStatement<'connection>> {
+        let statement = match self.statement.take() {
+            Some(statement) => statement,
+            // `|| ''` keeps SQLite from re-planning the statement on every bind.
+            None => self.connection.prepare_cached(&format!(
+                "SELECT p.hanzi, p.roman, p.learn_count\nFROM {TABLE_NAME} p\nJOIN {SEARCH_KEY_TABLE_NAME} k ON k.phrase_id = p.id\nWHERE k.family = ?1 AND k.form = ?2 AND k.key >= ?3 AND k.key < ?4 AND k.key GLOB (?5 || '') AND {}\nORDER BY p.learn_count DESC, p.updated_at DESC;",
+                is_not_literal_sql("k.key", "?6")
+            ))?,
+        };
+        Ok(self.statement.insert(statement))
+    }
+
+    /// Appends the phrases whose `form` key is another reading of the TPS
+    /// `query_key`, most composed first, at most `limit` new ones per pattern.
+    fn push(
+        &mut self,
+        query_key: &CustomSearchKey,
+        form: &str,
+        limit: usize,
+        rows: &mut Vec<LearnedPhraseRow>,
+    ) -> rusqlite::Result<()> {
+        for pattern in &exact_patterns(query_key) {
+            let matched = self.statement()?.query_map(
+                params![
+                    query_key.family,
+                    form,
+                    pattern.range_start,
+                    pattern.range_end,
+                    pattern.glob,
+                    query_key.key
+                ],
+                decode_row,
+            )?;
+            let mut added = 0;
+            for row in matched {
+                if added == limit {
+                    break;
+                }
+                let row = row?;
+                if !rows.contains(&row) {
+                    rows.push(row);
+                    added += 1;
+                }
+            }
+        }
+        Ok(())
+    }
 }
 
 /// Keeps the phrases final commits taught, answers the exact whole-buffer query on
@@ -361,25 +381,29 @@ impl LearnedPhraseStore {
     ) -> Vec<LearnedPhraseRow> {
         self.database
             .read(|connection| {
-                // Cached: the one statement the keystroke path runs here.
-                let mut statement = connection.prepare_cached(&format!(
-                    "SELECT p.hanzi, p.roman, p.learn_count\nFROM {TABLE_NAME} p\nJOIN {SEARCH_KEY_TABLE_NAME} k ON k.phrase_id = p.id\nWHERE k.family = ? AND k.form = ? AND k.key = ?\nORDER BY p.learn_count DESC, p.updated_at DESC\nLIMIT ?;"
-                ))?;
-                let mut rows: Vec<LearnedPhraseRow> = Vec::new();
-                for query_key in query_keys {
-                    let matched = statement.query_map(
-                        params![query_key.family, query_key.form, query_key.key, limit as i64],
-                        decode_row,
-                    )?;
-                    for row in matched {
-                        let row = row?;
-                        if !rows.contains(&row) {
-                            rows.push(row);
+                // One transaction: a file lock per read, not per statement.
+                deferred_transaction(connection, |connection| {
+                    // Cached: the keystroke path runs it.
+                    let mut statement = connection.prepare_cached(&format!(
+                        "SELECT p.hanzi, p.roman, p.learn_count\nFROM {TABLE_NAME} p\nJOIN {SEARCH_KEY_TABLE_NAME} k ON k.phrase_id = p.id\nWHERE k.family = ? AND k.form = ? AND k.key = ?\nORDER BY p.learn_count DESC, p.updated_at DESC\nLIMIT ?;"
+                    ))?;
+                    let mut other_readings = OtherReadings::new(connection);
+                    let mut rows: Vec<LearnedPhraseRow> = Vec::new();
+                    for query_key in query_keys {
+                        let matched = statement.query_map(
+                            params![query_key.family, query_key.form, query_key.key, limit as i64],
+                            decode_row,
+                        )?;
+                        for row in matched {
+                            let row = row?;
+                            if !rows.contains(&row) {
+                                rows.push(row);
+                            }
                         }
+                        other_readings.push(query_key, query_key.form, limit, &mut rows)?;
                     }
-                    push_other_readings(connection, query_key, query_key.form, limit, &mut rows)?;
-                }
-                Ok(rows)
+                    Ok(rows)
+                })
             })
             .unwrap_or_default()
     }
@@ -407,7 +431,7 @@ impl LearnedPhraseStore {
                         decode_row,
                     )?
                     .collect::<rusqlite::Result<Vec<_>>>()?;
-                push_other_readings(connection, query_key, "abbrev", limit, &mut rows)?;
+                OtherReadings::new(connection).push(query_key, "abbrev", limit, &mut rows)?;
                 Ok(rows)
             })
             .unwrap_or_default()
