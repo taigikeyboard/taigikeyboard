@@ -64,7 +64,7 @@ jobs:
         run: rustup target add ${{ matrix.target }}
 
       # wasm-bindgen + binaryen build target/pkg, zig SQLite's wasm objects.
-      - uses: jdx/mise-action@c722c743dbd892aaee8cd40b27c07c71f159aa28 # v5.7.0
+      - uses: jdx/mise-action@52c224d3fd1306f28093070a2459b5ad26d3fcf7 # v5.8.0
         if: matrix.platform == 'web'
         with:
           version: 2026.11.2
