@@ -1,4 +1,4 @@
-// Covers Typing / Keyboard / POJ / TPS / GoodTaigi / Feedback (the Settings tab's sections and order) / Open main app.
+// Covers Output / Auto-Space / Keyboard / POJ / TPS / GoodTaigi / Feedback (the Settings tab's sections and order) / Open main app.
 
 import KeyboardKit
 import SwiftUI
@@ -105,7 +105,7 @@ struct SettingsSelectionOverlay: View {
         VStack(spacing: 0) {
             ScrollView(.vertical, showsIndicators: false) {
                 VStack(alignment: .leading, spacing: 2) {
-                    sectionHeader(lang.string(.settingsTypingSectionTitle))
+                    sectionHeader(lang.string(.desktopShortcutSectionOutput))
                     menuPickerRow(
                         lang.string(.settingsCandidateDisplayMode),
                         selection: $candidateDisplayMode,
@@ -115,15 +115,6 @@ struct SettingsSelectionOverlay: View {
                     settingsToggle(lang.string(.settingsLiteralRomanCandidate), isOn: $literalRomanCandidateEnabled) {
                         SharedSettings.shared.isLiteralRomanCandidateEnabled = $0
                     }
-                    settingsToggle(lang.string(.settingsOutputBothScripts), isOn: $isOutputBothScripts) {
-                        SharedSettings.shared.storedIsOutputBothScripts = $0
-                    }
-                    // Annotate in Brackets is meaningless without hanji; stored value stays untouched.
-                    .disabled(!candidateDisplayMode.showsHanji)
-                    settingsToggle(lang.string(.settingsKhinsiannInHanji), isOn: $khinsiannInHanjiEnabled) {
-                        SharedSettings.shared.isKhinsiannInHanjiEnabled = $0
-                    }
-                    .disabled(!candidateDisplayMode.showsHanji)
                     // Romanization candidates: the engine ignores it under Romanization Only, side by
                     // side led by the romanization and on TPS, so it greys there, as on the desktops
                     // (`SettingsDocument::allows_han_lo_mixed`).
@@ -135,16 +126,24 @@ struct SettingsSelectionOverlay: View {
                             storedHanjiFirst: SharedSettings.shared.storedIsHanjiFirst,
                         ) || SharedSettings.shared.inputMode == .tps,
                     )
+                    settingsToggle(lang.string(.settingsKhinsiannInHanji), isOn: $khinsiannInHanjiEnabled) {
+                        SharedSettings.shared.isKhinsiannInHanjiEnabled = $0
+                    }
+                    .disabled(!candidateDisplayMode.showsHanji)
                     menuPickerRow(
                         lang.string(.settingsSyllableSeparator),
                         selection: $syllableSeparator,
                         options: SyllableSeparator.allCases.map { ($0, lang.string($0.displayNameKey)) },
                     ) { SharedSettings.shared.syllableSeparator = $0 }
-                    settingsToggle(lang.string(.settingsAutoCapitalization), isOn: $autoCapitalizationEnabled) {
-                        UserDefaults.keyboardSettings.set($0, forKey: Self.autoCapKey)
+                    settingsToggle(lang.string(.settingsOutputBothScripts), isOn: $isOutputBothScripts) {
+                        SharedSettings.shared.storedIsOutputBothScripts = $0
                     }
+                    // Annotate in Brackets is meaningless without hanji; stored value stays untouched.
+                    .disabled(!candidateDisplayMode.showsHanji)
+
                     // Auto-space cascade (auto-space-revamp-roadmap.md D4, D5): quick overlay
                     // shows Switches 1 & 2 only (Switch 3 stays in host Settings).
+                    sectionHeader(lang.string(.settingsAutoSpaceSectionTitle))
                     settingsToggle(lang.string(.settingsAutoSpace), isOn: $autoSpaceEnabled) {
                         SharedSettings.shared.isAutoSpaceEnabled = $0
                     }
@@ -155,6 +154,9 @@ struct SettingsSelectionOverlay: View {
                     .disabled(SharedSettings.shared.inputMode == .tps || !autoSpaceEnabled)
 
                     sectionHeader(lang.string(.settingsKeyboardSectionTitle))
+                    settingsToggle(lang.string(.settingsAutoCapitalization), isOn: $autoCapitalizationEnabled) {
+                        UserDefaults.keyboardSettings.set($0, forKey: Self.autoCapKey)
+                    }
                     if showsSplitKeyboard {
                         // The write posts `UserDefaults.didChangeNotification` in this process too, so
                         // `syncSettings()` re-renders split / whole rows (`refreshSplitKeyboardIfNeeded()`).

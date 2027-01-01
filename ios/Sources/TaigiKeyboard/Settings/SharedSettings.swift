@@ -1325,9 +1325,8 @@ final class SharedSettings {
         isTpsOrMappedToER = true
         // Back to the default theme (the factory appearance); stored user themes are not deleted.
         selectedThemeId = ThemeId.default
-        // Writes the persisted value only. The caller (resetAllSettings) must then call
-        // DisplayLanguageStore.syncFromSettings(), or the on-screen language will not follow.
-        displayLanguage = DisplayLanguage.defaultTag
+        // displayLanguage is preserved across reset (aligned with desktop/web #1647) so resetting
+        // preferences never switches the app UI language under the user.
 
         // KeyboardKit-owned defaults live in a separate store; reset via
         // `SettingsResetCoordinator.resetAll()` when you need both sides.

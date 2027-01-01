@@ -4,7 +4,8 @@ import UIKit
 
 /// Settings tab.
 ///
-/// Input mode, typing options, keyboard toggles, feedback, and diagnostics.
+/// Input mode, output, auto-space, keyboard toggles, mode-specific options, GoodTaigi sub-page,
+/// feedback, display language, diagnostics, and reset.
 /// Some toggles are shared with the keyboard extension through KeyboardKit `@AppStorage` in the App Group.
 struct SettingsTab: View {
     @Environment(DisplayLanguageStore.self) private var lang
@@ -80,21 +81,6 @@ struct SettingsTab: View {
     var body: some View {
         NavigationStack {
             Form {
-                // App UI display language — its own Section (separate card), kept distinct from the
-                // input-mode row below so the two "language / mode" pickers don't read as related.
-                Section {
-                    NavigationLink {
-                        DisplayLanguagePickerView()
-                    } label: {
-                        HStack {
-                            Text(lang.string(.settingsDisplayLanguage))
-                            Spacer()
-                            Text(lang.selectionLabel(for: lang.selected))
-                                .foregroundColor(.secondary)
-                        }
-                    }
-                }
-
                 // Input mode
                 Section {
                     NavigationLink {
@@ -114,7 +100,7 @@ struct SettingsTab: View {
                     }
                 }
 
-                // Typing options: candidates, then output format, then automatic behaviour.
+                // Output options (grouped per Apple HIG Layout; mirrors desktop/web #1647 order).
                 Section {
                     // Navigation-link picker = gray value + selection subpage, the same shape as the
                     // Input Mode / Font rows. Explicit: a Form's automatic style is a menu on iOS 27.
@@ -140,29 +126,6 @@ struct SettingsTab: View {
                         settings.isLiteralRomanCandidateEnabled = newValue
                     }
 
-                    Toggle(isOn: $isOutputBothScripts) {
-                        HStack {
-                            Text(lang.string(.settingsOutputBothScripts))
-                            SettingInfoButton(description: lang.string(.settingsOutputBothScriptsHelp))
-                        }
-                    }
-                    // Annotate in Brackets is meaningless without hanji; stored value stays untouched.
-                    .disabled(!candidateDisplayMode.showsHanji)
-                    .onChange(of: isOutputBothScripts) { _, newValue in
-                        settings.storedIsOutputBothScripts = newValue
-                    }
-
-                    Toggle(isOn: $khinsiannInHanjiEnabled) {
-                        HStack {
-                            Text(lang.string(.settingsKhinsiannInHanji))
-                            SettingInfoButton(description: lang.string(.settingsKhinsiannInHanjiInfo))
-                        }
-                    }
-                    .disabled(!candidateDisplayMode.showsHanji)
-                    .onChange(of: khinsiannInHanjiEnabled) { _, newValue in
-                        settings.isKhinsiannInHanjiEnabled = newValue
-                    }
-
                     // Romanization candidates: the engine ignores it under Romanization Only, side by
                     // side led by the romanization and on TPS, so it greys there, as on the desktops
                     // (`SettingsDocument::allows_han_lo_mixed`).
@@ -178,6 +141,17 @@ struct SettingsTab: View {
                     )
                     .onChange(of: hanLoMixedEnabled) { _, newValue in
                         settings.isHanLoMixedEnabled = newValue
+                    }
+
+                    Toggle(isOn: $khinsiannInHanjiEnabled) {
+                        HStack {
+                            Text(lang.string(.settingsKhinsiannInHanji))
+                            SettingInfoButton(description: lang.string(.settingsKhinsiannInHanjiInfo))
+                        }
+                    }
+                    .disabled(!candidateDisplayMode.showsHanji)
+                    .onChange(of: khinsiannInHanjiEnabled) { _, newValue in
+                        settings.isKhinsiannInHanjiEnabled = newValue
                     }
 
                     // Same shape as Candidate Display: a menu picker would draw the value in the accent colour.
@@ -196,17 +170,27 @@ struct SettingsTab: View {
                         settings.syllableSeparator = newValue
                     }
 
-                    Toggle(isOn: $autoCapitalizationEnabled) {
+                    Toggle(isOn: $isOutputBothScripts) {
                         HStack {
-                            Text(lang.string(.settingsAutoCapitalization))
-                            SettingInfoButton(description: featureSummary("caseSwitch"))
+                            Text(lang.string(.settingsOutputBothScripts))
+                            SettingInfoButton(description: lang.string(.settingsOutputBothScriptsHelp))
                         }
                     }
+                    // Annotate in Brackets is meaningless without hanji; stored value stays untouched.
+                    .disabled(!candidateDisplayMode.showsHanji)
+                    .onChange(of: isOutputBothScripts) { _, newValue in
+                        settings.storedIsOutputBothScripts = newValue
+                    }
+                } header: {
+                    Text(lang.string(.desktopShortcutSectionOutput))
+                        .font(AppStyle.sectionHeaderFont)
+                }
 
-                    // 3-switch auto-space cascade (auto-space-revamp-roadmap.md D1, D4, D5).
-                    // Apple HIG Toggles: "A toggle lets people choose between a pair of opposing
-                    // states, like on and off, using a different appearance to indicate each state."
-                    // Stored child values stay untouched when a parent is OFF or under TPS.
+                // 3-switch auto-space cascade (auto-space-revamp-roadmap.md D1, D4, D5).
+                // Apple HIG Toggles: "A toggle lets people choose between a pair of opposing
+                // states, like on and off, using a different appearance to indicate each state."
+                // Stored child values stay untouched when a parent is OFF or under TPS.
+                Section {
                     Toggle(isOn: $autoSpaceEnabled) {
                         HStack {
                             Text(lang.string(.settingsAutoSpace))
@@ -240,7 +224,7 @@ struct SettingsTab: View {
                         settings.isHanLoInWordHyphenEnabled = newValue
                     }
                 } header: {
-                    Text(lang.string(.settingsTypingSectionTitle))
+                    Text(lang.string(.settingsAutoSpaceSectionTitle))
                         .font(AppStyle.sectionHeaderFont)
                 }
 
@@ -257,6 +241,13 @@ struct SettingsTab: View {
                             Spacer()
                             Text(lang.string(selectedFontType.displayNameKey))
                                 .foregroundColor(.secondary)
+                        }
+                    }
+
+                    Toggle(isOn: $autoCapitalizationEnabled) {
+                        HStack {
+                            Text(lang.string(.settingsAutoCapitalization))
+                            SettingInfoButton(description: featureSummary("caseSwitch"))
                         }
                     }
 
@@ -352,8 +343,14 @@ struct SettingsTab: View {
                         .font(AppStyle.sectionHeaderFont)
                 }
 
-                // GoodTaigi, after the other mode-specific settings.
-                GoodTaigiSettingsSection()
+                // GoodTaigi, collapsed to a sub-page per Apple HIG Layout progressive disclosure.
+                Section {
+                    NavigationLink {
+                        GoodTaigiSettingsView()
+                    } label: {
+                        Text(lang.string(.layoutGoodTaigi))
+                    }
+                }
 
                 // Feedback
                 Section {
@@ -363,6 +360,21 @@ struct SettingsTab: View {
                 } header: {
                     Text(lang.string(.settingsFeedbackSectionTitle))
                         .font(AppStyle.sectionHeaderFont)
+                }
+
+                // App UI display language — kept above Device Info and excluded from Reset to Defaults
+                // (aligned with desktop/web #1647 so reset never switches the UI language under the user).
+                Section {
+                    NavigationLink {
+                        DisplayLanguagePickerView()
+                    } label: {
+                        HStack {
+                            Text(lang.string(.settingsDisplayLanguage))
+                            Spacer()
+                            Text(lang.selectionLabel(for: lang.selected))
+                                .foregroundColor(.secondary)
+                        }
+                    }
                 }
 
                 // Diagnostics
@@ -468,9 +480,7 @@ struct SettingsTab: View {
         isGlobeKeyEnabled = settings.isGlobeKeyEnabled
         isSpaceFlickEnabled = settings.isSpaceFlickEnabled
         isSplitKeyboardEnabled = settings.isSplitKeyboardEnabled
-        // Reset persists displayLanguage back to system (Automatic), but the live store is injected — sync it
-        // back so the UI language reverts immediately.
-        lang.syncFromSettings()
+        // displayLanguage is preserved across reset (aligned with desktop/web #1647).
 
         let impactFeedback = UIImpactFeedbackGenerator(style: .medium)
         impactFeedback.impactOccurred()

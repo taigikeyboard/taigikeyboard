@@ -367,6 +367,23 @@ class LayoutPicksTest {
         assertEquals("[{\"id\":\"g1\"}]", prefs[PreferenceKeys.USER_GOOD_TAIGI_LAYOUTS])
     }
 
+    @Test
+    fun `applyDefaultPreferences preserves display language while resetting other preferences`() {
+        prefs[PreferenceKeys.DISPLAY_LANGUAGE] = "tailo"
+        prefs[PreferenceKeys.INPUT_MODE] = "poj"
+        prefs[PreferenceKeys.AUTO_SPACE_ENABLED] = true
+
+        applyDefaultPreferences(prefs)
+
+        assertEquals("tailo", prefs[PreferenceKeys.DISPLAY_LANGUAGE])
+        assertEquals("tl", prefs[PreferenceKeys.INPUT_MODE])
+        assertFalse(prefs[PreferenceKeys.AUTO_SPACE_ENABLED] ?: true)
+
+        prefs.remove(PreferenceKeys.DISPLAY_LANGUAGE)
+        applyDefaultPreferences(prefs)
+        assertNull(prefs[PreferenceKeys.DISPLAY_LANGUAGE])
+    }
+
     // INVARIANT_space_flick_toggled_mode (docs/architecture/behavioral-invariants.md §65)
     @Test
     fun `space-bar flick round-trips each Taigi mode through English`() {

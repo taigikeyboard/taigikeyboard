@@ -68,6 +68,8 @@ object L10n {
         @Composable get() = stringRes(StringKey.COMMON_FONT_GEN_YO_MIN)
     val commonFontGenYoGothic: String
         @Composable get() = stringRes(StringKey.COMMON_FONT_GEN_YO_GOTHIC)
+    val desktopShortcutSectionOutput: String
+        @Composable get() = stringRes(StringKey.DESKTOP_SHORTCUT_SECTION_OUTPUT)
     val desktopTelexGuideHyphen: String
         @Composable get() = stringRes(StringKey.DESKTOP_TELEX_GUIDE_HYPHEN)
     val desktopMenuUndo: String
@@ -460,8 +462,6 @@ object L10n {
         @Composable get() = stringRes(StringKey.SETTINGS_ENGLISH_MODE)
     val settingsTpsMode: String
         @Composable get() = stringRes(StringKey.SETTINGS_TPS_MODE)
-    val settingsTypingSectionTitle: String
-        @Composable get() = stringRes(StringKey.SETTINGS_TYPING_SECTION_TITLE)
     val settingsCandidateDisplayMode: String
         @Composable get() = stringRes(StringKey.SETTINGS_CANDIDATE_DISPLAY_MODE)
     val settingsCandidateDisplayModeSideBySide: String
@@ -488,6 +488,8 @@ object L10n {
         @Composable get() = stringRes(StringKey.SETTINGS_LITERAL_ROMAN_CANDIDATE_INFO)
     val settingsAutoCapitalization: String
         @Composable get() = stringRes(StringKey.SETTINGS_AUTO_CAPITALIZATION)
+    val settingsAutoSpaceSectionTitle: String
+        @Composable get() = stringRes(StringKey.SETTINGS_AUTO_SPACE_SECTION_TITLE)
     val settingsAutoSpace: String
         @Composable get() = stringRes(StringKey.SETTINGS_AUTO_SPACE)
     val settingsAutoSpaceHelp: String

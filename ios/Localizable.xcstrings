@@ -631,6 +631,24 @@
         }
       }
     },
+    "i18n_desktop_shortcutSectionOutput": {
+      "comment": "Shortcuts pane second block header (the keys that end a composition into the document), desktop/web General pane Output section header, and iOS/Android host Settings and quick settings overlay Output section header. 輸出 rather than 拍字 (USER 2026-09-10) — the block is about what reaches the document, not about the typing itself.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Output"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "出力"
+          }
+        }
+      }
+    },
     "i18n_desktop_telexGuideHyphen": {
       "comment": "The syllable hyphen: the Syllable Separator picker's Hyphen value (settings.syllableSeparator). Named for the Telex guide's f row, which went when f left the Telex keys (2026-11-10).",
       "extractionState": "manual",
@@ -3979,6 +3997,24 @@
         }
       }
     },
+    "i18n_settings_autoSpaceSectionTitle": {
+      "comment": "Desktop and Web General pane, and iOS/Android host Settings and quick settings overlay: section header above the auto-space toggles.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auto-Space"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自動スペース"
+          }
+        }
+      }
+    },
     "i18n_settings_candidateDisplayMode": {
       "comment": "Picker label: how a candidate cell renders the (Hanji, romanization) pair — side by side (today) or romanization only. Host settings + iOS/Android in-keyboard settings overlay; desktop appearance pane.",
       "extractionState": "manual",
@@ -4947,24 +4983,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "オンでは「or」を ㄜ、オフでは ㄛ と表示します。検索結果には影響しません。"
-          }
-        }
-      }
-    },
-    "i18n_settings_typingSectionTitle": {
-      "comment": "Section header for typing-behaviour settings.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Typing"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "入力"
           }
         }
       }
