@@ -244,6 +244,39 @@ final class SettingsStoreTests: XCTestCase {
         XCTAssertNil(userDefaults.string(forKey: SettingsStore.Keys.lastRomanizationMode.name))
     }
 
+    func testProjectedInputMethodAndRomanization_preserveLastRomanizationAndReset() {
+        let store = makeStore()
+        XCTAssertEqual(store.inputMethod, .romanization)
+        XCTAssertEqual(store.displayedRomanization, .tl)
+
+        XCTAssertEqual(store.setRomanization(.poj), .poj)
+        XCTAssertEqual(store.inputMode, .poj)
+        XCTAssertEqual(store.displayedRomanization, .poj)
+
+        // Switching to the already-active input method leaves POJ intact.
+        XCTAssertEqual(store.setInputMethod(.romanization), .poj)
+        XCTAssertEqual(store.inputMode, .poj)
+
+        // Entering TPS remembers POJ and exposes it as displayedRomanization.
+        XCTAssertEqual(store.setInputMethod(.tps), .tps)
+        XCTAssertEqual(store.inputMethod, .tps)
+        XCTAssertEqual(userDefaults.string(forKey: SettingsStore.Keys.lastRomanizationMode.name), "poj")
+        XCTAssertEqual(store.displayedRomanization, .poj)
+
+        // Editing romanization while in TPS updates only lastRomanizationMode.
+        XCTAssertEqual(store.setRomanization(.tl), .tps)
+        XCTAssertEqual(store.inputMode, .tps)
+        XCTAssertEqual(store.displayedRomanization, .tl)
+        XCTAssertEqual(store.setRomanization(.poj), .tps)
+        XCTAssertEqual(store.setInputMethod(.romanization), .poj)
+        XCTAssertEqual(store.inputMode, .poj)
+
+        store.resetGeneralSettings()
+        XCTAssertEqual(store.inputMethod, .romanization)
+        XCTAssertEqual(store.displayedRomanization, .tl)
+        XCTAssertNil(userDefaults.string(forKey: SettingsStore.Keys.lastRomanizationMode.name))
+    }
+
     /// Under TPS the digits pick, and the stored swap is kept for the way
     /// back; both come back with the romanization.
     func testTps_picksWithTheKeypad_andKeepsTheStoredSwap() {

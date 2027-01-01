@@ -9,8 +9,8 @@ enum InputMode: String, CaseIterable, Sendable {
     case poj
     case tps
 
-    /// The Input Script picker's label for this mode — also what a switch
-    /// flashes, so the HUD names the mode in the words the pane uses.
+    /// The Input Method / Romanization picker's label for this mode — also
+    /// what a switch flashes, so the HUD names the mode in the words the pane uses.
     var displayNameKey: StringKey {
         switch self {
         case .tl: .settingsTlMode
@@ -20,10 +20,53 @@ enum InputMode: String, CaseIterable, Sendable {
     }
 }
 
+/// Top-level input method picker projected onto `inputMode` and
+/// `lastRomanizationMode` (`settings.inputMethod`).
+enum GeneralInputMethod: String, CaseIterable, Identifiable, Sendable {
+    case romanization
+    case tps
+
+    var id: String {
+        rawValue
+    }
+
+    var displayNameKey: StringKey {
+        switch self {
+        case .romanization: .settingsOutputScriptRoman
+        case .tps: .settingsTpsMode
+        }
+    }
+}
+
+/// One of the two romanization scripts shown by the General Romanization
+/// picker (projected onto `inputMode` / `lastRomanizationMode`).
+enum RomanizationScript: String, CaseIterable, Identifiable, Sendable {
+    case tl
+    case poj
+
+    var id: String {
+        rawValue
+    }
+
+    var displayNameKey: StringKey {
+        switch self {
+        case .tl: .settingsTlMode
+        case .poj: .settingsPojMode
+        }
+    }
+
+    var inputMode: InputMode {
+        switch self {
+        case .tl: .tl
+        case .poj: .poj
+        }
+    }
+}
+
 /// What asked for an input-mode change — desktop-core's `InputModeRequest`,
 /// which answers it (`SettingsStore.switchInputMode(_:)`).
 enum InputModeSwitch: Sendable, Equatable {
-    /// The Input Script picker chose this mode.
+    /// The Input Method / Romanization picker chose this mode.
     case pick(InputMode)
     /// Switch Romanization: TL ↔ POJ; from TPS, to the romanization not last
     /// used.

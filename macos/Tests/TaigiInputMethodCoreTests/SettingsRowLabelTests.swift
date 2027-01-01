@@ -69,6 +69,10 @@ final class SettingsRowLabelTests: XCTestCase {
             let store = makeStore(lang)
             for state in states {
                 userDefaults.set(state.inputMode.rawValue, forKey: SettingsStore.Keys.inputMode.name)
+                userDefaults.set(
+                    state.inputMode == .tps ? InputMode.poj.rawValue : InputMode.tl.rawValue,
+                    forKey: SettingsStore.Keys.lastRomanizationMode.name,
+                )
                 userDefaults.set(state.toneScheme.rawValue, forKey: SettingsStore.Keys.toneInputScheme.name)
                 userDefaults.set(state.theme.rawValue, forKey: SettingsStore.Keys.candidateColorTheme.name)
                 let context = "\(lang.tag)-\(state.inputMode.rawValue)"
