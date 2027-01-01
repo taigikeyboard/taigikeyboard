@@ -11,11 +11,12 @@ enum Contributors {
         Contributor(login: "siansiansu", image: "contributor_siansiansu"),
         Contributor(login: "madmaxieee", image: "contributor_madmaxieee"),
         Contributor(login: "luke871016", image: "contributor_luke871016"),
-        Contributor(login: "xerothermic", image: "contributor_xerothermic"),
         Contributor(login: "kuragegurashi", image: "contributor_kuragegurashi"),
+        Contributor(login: "xerothermic", image: "contributor_xerothermic"),
         Contributor(login: "ruoqiaowen", image: "contributor_ruoqiaowen"),
         Contributor(login: "MiaShopgal", image: "contributor_miashopgal"),
-        Contributor(login: "kisaragi-hiu", image: "contributor_kisaragi_hiu"),
         Contributor(login: "stevenkan", image: "contributor_stevenkan"),
+        Contributor(login: "kisaragi-hiu", image: "contributor_kisaragi_hiu"),
+        Contributor(login: "Ticba", image: "contributor_ticba"),
     ]
 }
