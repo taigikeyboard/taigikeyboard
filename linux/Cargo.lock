@@ -56,7 +56,7 @@ dependencies = [
  "ndk-context",
  "ndk-sys",
  "num_enum",
- "thiserror 2.0.24",
+ "thiserror 2.0.30",
 ]
 
 [[package]]
@@ -456,7 +456,7 @@ dependencies = [
  "phonetics",
  "protos",
  "ranking",
- "thiserror 2.0.24",
+ "thiserror 2.0.30",
  "unicode-normalization",
 ]
 
@@ -1349,7 +1349,7 @@ dependencies = [
  "jni-sys 0.4.1",
  "log",
  "simd_cesu8",
- "thiserror 2.0.24",
+ "thiserror 2.0.30",
  "windows-link 0.100.0",
 ]
 
@@ -1428,7 +1428,7 @@ dependencies = [
  "prost",
  "protos",
  "ranking",
- "thiserror 2.0.24",
+ "thiserror 2.0.30",
 ]
 
 [[package]]
@@ -1559,7 +1559,7 @@ name = "mmap-host"
 version = "0.1.0"
 dependencies = [
  "memmap2",
- "thiserror 2.0.24",
+ "thiserror 2.0.30",
 ]
 
 [[package]]
@@ -1607,7 +1607,7 @@ dependencies = [
  "once_cell",
  "phonetics",
  "protos",
- "thiserror 2.0.24",
+ "thiserror 2.0.30",
 ]
 
 [[package]]
@@ -2007,7 +2007,7 @@ dependencies = [
  "once_cell",
  "protos",
  "regex",
- "thiserror 2.0.24",
+ "thiserror 2.0.30",
  "unicode-normalization",
  "unicode-properties",
 ]
@@ -2303,7 +2303,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c51c9ae4df8a7fba42103df5c621fa3c37eccf3a3c650879e90fc48b11cc192c"
 dependencies = [
  "hashbrown 0.16.1",
- "thiserror 2.0.24",
+ "thiserror 2.0.30",
 ]
 
 [[package]]
@@ -2704,7 +2704,7 @@ dependencies = [
  "protos",
  "serde",
  "serde_json",
- "thiserror 2.0.24",
+ "thiserror 2.0.30",
 ]
 
 [[package]]
@@ -2715,7 +2715,7 @@ dependencies = [
  "serde_json",
  "taigi-desktop-core",
  "tempfile",
- "thiserror 2.0.24",
+ "thiserror 2.0.30",
 ]
 
 [[package]]
@@ -2751,7 +2751,7 @@ dependencies = [
  "env_logger",
  "log",
  "taigi-desktop-core",
- "thiserror 2.0.24",
+ "thiserror 2.0.30",
  "xkeysym",
 ]
 
@@ -2763,7 +2763,7 @@ dependencies = [
  "taigi-desktop-core",
  "taigi-linux-core",
  "taigi-linux-platform",
- "thiserror 2.0.24",
+ "thiserror 2.0.30",
  "zbus",
 ]
 
@@ -2826,11 +2826,11 @@ dependencies = [
 
 [[package]]
 name = "thiserror"
-version = "2.0.24"
+version = "2.0.30"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c21300cb2a837045128c2d4c73955e9e85128ad08d789c1b41c24ee1b116d8d6"
+checksum = "e72bd5725cd8a3a56d81a92de131c7ee547b4197a9936e3002faa58f2ab4fbf9"
 dependencies = [
- "thiserror-impl 2.0.24",
+ "thiserror-impl 2.0.30",
 ]
 
 [[package]]
@@ -2846,13 +2846,14 @@ dependencies = [
 
 [[package]]
 name = "thiserror-impl"
-version = "2.0.24"
+version = "2.0.30"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a34eeede7ab47a68da2c8682932c532f95f05d48040854615b1abea0beb3f2a1"
+checksum = "8ae202eebd806adbad2b4f062a93543f8994f95f6fb710b3a6a57b4b1a3f6b38"
 dependencies = [
  "proc-macro2",
  "quote",
  "syn 3.0.9",
+ "unicode-ident",
 ]
 
 [[package]]
@@ -3087,7 +3088,7 @@ dependencies = [
  "rusqlite",
  "serde",
  "serde_json",
- "thiserror 2.0.24",
+ "thiserror 2.0.30",
  "uuid",
 ]
 
