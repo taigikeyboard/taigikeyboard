@@ -29,6 +29,7 @@ use winit::application::ApplicationHandler;
 use winit::dpi::{PhysicalPosition, PhysicalSize};
 use winit::event::{ElementState, MouseButton, WindowEvent};
 use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop};
+use winit::monitor::MonitorHandle;
 use winit::window::{Window, WindowId, WindowLevel};
 
 const GAP_PX: f32 = 4.0;
@@ -176,10 +177,10 @@ impl ApplicationHandler<UserEvent> for App {
         self.window = Some(window);
         self.surface = Some(surface);
         // The session packs its first rows before any caret arrives.
-        let primary = event_loop
-            .primary_monitor()
-            .map(|monitor| (monitor.position(), monitor.size()));
-        self.report_screen(primary);
+        if let Some(primary) = event_loop.primary_monitor() {
+            let monitor = (primary.position(), primary.size());
+            self.report_screen(Some(monitor), scale_of(&primary));
+        }
         let pending = std::mem::take(&mut self.pending);
         for command in pending {
             self.apply(event_loop, command);
@@ -206,7 +207,17 @@ impl ApplicationHandler<UserEvent> for App {
                 button: MouseButton::Left,
                 ..
             } => self.click_at(self.cursor),
-            WindowEvent::ScaleFactorChanged { .. } => self.relayout(event_loop),
+            WindowEvent::ScaleFactorChanged {
+                mut inner_size_writer,
+                ..
+            } => {
+                self.relayout(event_loop);
+                // Without an answer winit resizes the window to its old size
+                // times the change, over the size the new layout asked for.
+                if let Some(size) = self.placed_size {
+                    let _ = inner_size_writer.request_inner_size(size);
+                }
+            }
             _ => {}
         }
     }
@@ -309,11 +320,10 @@ impl App {
     /// Up on the screen the caret was last seen on, where and as large as the
     /// user left it.
     fn show_keyboard(&mut self, event_loop: &ActiveEventLoop, panel: KeyboardPanel) {
-        let monitor = monitor_for(event_loop, self.caret);
+        let (monitor, scale) = monitor_for(event_loop, self.caret);
         let (Some(shown), Some(monitor)) = (&mut self.keyboard, monitor) else {
             return;
         };
-        let scale = scale_of(&shown.window);
         let is_coming_up = shown.keyboard.is_none();
         match &mut shown.keyboard {
             Some(keyboard) => {
@@ -346,11 +356,10 @@ impl App {
     }
 
     /// The keyboard follows the caret to another screen.
-    fn keyboard_to_screen(&mut self, monitor: Option<Monitor>) {
+    fn keyboard_to_screen(&mut self, monitor: Option<Monitor>, scale: f32) {
         let (Some(shown), Some(monitor)) = (&mut self.keyboard, monitor) else {
             return;
         };
-        let scale = scale_of(&shown.window);
         let Some(keyboard) = &mut shown.keyboard else {
             return;
         };
@@ -362,9 +371,18 @@ impl App {
     }
 
     fn keyboard_event(&mut self, event_loop: &ActiveEventLoop, event: WindowEvent) {
-        if matches!(event, WindowEvent::ScaleFactorChanged { .. }) {
-            let monitor = monitor_for(event_loop, self.caret);
-            self.keyboard_to_screen(monitor);
+        if let WindowEvent::ScaleFactorChanged {
+            mut inner_size_writer,
+            ..
+        } = event
+        {
+            let (monitor, scale) = monitor_for(event_loop, self.caret);
+            self.keyboard_to_screen(monitor, scale);
+            // As the candidate window: the frame's size, not winit's.
+            let shown = self.keyboard.as_ref();
+            if let Some(keyboard) = shown.and_then(|shown| shown.keyboard.as_ref()) {
+                let _ = inner_size_writer.request_inner_size(pixel_size(keyboard.frame()));
+            }
             return;
         }
         let Some(shown) = &mut self.keyboard else {
@@ -426,16 +444,15 @@ impl App {
     }
 
     fn relayout(&mut self, event_loop: &ActiveEventLoop) {
-        let monitor = monitor_for(event_loop, self.caret);
-        self.report_screen(monitor);
-        self.keyboard_to_screen(monitor);
+        let (monitor, scale) = monitor_for(event_loop, self.caret);
+        self.report_screen(monitor, scale);
+        self.keyboard_to_screen(monitor, scale);
         let Some(page) = self.page.clone() else {
             return;
         };
-        let scale = self.scale();
         let fit = fit_for(self.caret, monitor, scale, self.first_row);
         if self.laid_for == Some((fit, scale)) {
-            self.place(monitor);
+            self.place(monitor, scale);
             return;
         }
         self.fonts
@@ -452,18 +469,13 @@ impl App {
             }
         }
         self.arrangement = Some(arrangement);
-        self.place(monitor);
+        self.place(monitor, scale);
         if let Some(window) = &self.window {
             window.request_redraw();
         }
     }
 
-    /// The window's scale factor; 1 before the window exists.
-    fn scale(&self) -> f32 {
-        self.window.as_deref().map_or(1.0, scale_of)
-    }
-
-    fn place(&mut self, monitor: Option<Monitor>) {
+    fn place(&mut self, monitor: Option<Monitor>, scale: f32) {
         let Some(window) = self.window.clone() else {
             return;
         };
@@ -471,10 +483,7 @@ impl App {
             return;
         };
         let size = PhysicalSize::new(px(arrangement.width), px(arrangement.height));
-        let origin = held_origin(
-            self.placed,
-            place_at(self.caret, size, monitor, self.scale()),
-        );
+        let origin = held_origin(self.placed, place_at(self.caret, size, monitor, scale));
         if self.placed == Some(origin) {
             return;
         }
@@ -498,11 +507,11 @@ impl App {
 
     /// Tells the parent the width of `monitor` in px before scale, when it
     /// changed, so the session packs rows that fit it.
-    fn report_screen(&mut self, monitor: Option<Monitor>) {
+    fn report_screen(&mut self, monitor: Option<Monitor>, scale: f32) {
         let Some((_, size)) = monitor else {
             return;
         };
-        let screen = (size.width as f32 / self.scale()).floor() as u32;
+        let screen = (size.width as f32 / scale).floor() as u32;
         if self.reported_screen == Some(screen) {
             return;
         }
@@ -533,11 +542,8 @@ impl App {
             .as_ref()
             .map(|page| paint_chrome(page.chrome.clone(), self.appearance))
             .unwrap_or_default();
-        let scale = self
-            .window
-            .as_ref()
-            .map(|window| window.scale_factor() as f32)
-            .unwrap_or(1.0);
+        // The scale the arrangement was laid out at.
+        let scale = self.laid_for.map_or(1.0, |(_, scale)| scale);
         text::paint_arrangement(
             &self.fonts,
             &chrome,
@@ -632,8 +638,12 @@ fn can_float() -> bool {
     !cfg!(target_os = "linux") || std::env::var_os("DISPLAY").is_some()
 }
 
-fn scale_of(window: &Window) -> f32 {
-    let scale = window.scale_factor() as f32;
+/// Read from the monitor, never from the window: on X11 winit refreshes a
+/// window's own scale factor only on the `ConfigureNotify` a window manager
+/// sends, which an override-redirect window never gets. A window opened at
+/// login before the desktop set its DPI would keep scale 1 for good.
+fn scale_of(monitor: &MonitorHandle) -> f32 {
+    let scale = monitor.scale_factor() as f32;
     if scale.is_finite() && scale > 0.0 {
         scale
     } else {
@@ -673,7 +683,9 @@ fn hit_at(arrangement: &Arrangement, x: f32, y: f32) -> Option<&Hit> {
         .find(|hit| x >= hit.x && y >= hit.y && x < hit.x + hit.w && y < hit.y + hit.h)
 }
 
-fn monitor_for(event_loop: &ActiveEventLoop, caret: Caret) -> Option<Monitor> {
+/// The usable part of the monitor under the caret, and its scale now; scale 1
+/// when there is no monitor.
+fn monitor_for(event_loop: &ActiveEventLoop, caret: Caret) -> (Option<Monitor>, f32) {
     let contains = |origin: PhysicalPosition<i32>, size: PhysicalSize<u32>| {
         caret.x >= origin.x
             && caret.y >= origin.y
@@ -683,8 +695,11 @@ fn monitor_for(event_loop: &ActiveEventLoop, caret: Caret) -> Option<Monitor> {
     let found = event_loop
         .available_monitors()
         .find(|monitor| contains(monitor.position(), monitor.size()));
-    let monitor = found.or_else(|| event_loop.primary_monitor())?;
-    Some(usable((monitor.position(), monitor.size()), work_area()))
+    let Some(monitor) = found.or_else(|| event_loop.primary_monitor()) else {
+        return (None, 1.0);
+    };
+    let usable = usable((monitor.position(), monitor.size()), work_area());
+    (Some(usable), scale_of(&monitor))
 }
 
 /// `monitor` cut to the desktop's work area, as macOS keeps a panel inside
