@@ -1,7 +1,7 @@
 //! One timed pass over the fixed keystrokes of `typing_latency_keys.json`,
-//! through the key path every desktop shares (`session::process_key` over the
-//! shipped dictionaries and real user-data stores). `tools/typing_latency.py`
-//! runs it and holds the budget.
+//! through `session::process_key` over the shipped dictionaries and real
+//! user-data stores. `tools/typing_latency.py` runs it and holds the budget.
+//! The groups share the stores, so a later one sees what an earlier one taught.
 
 use std::sync::Arc;
 use std::time::{Duration, Instant};

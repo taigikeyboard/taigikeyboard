@@ -29,8 +29,13 @@ leaves an input method about 30 ms.
 The keystrokes are fixed: `typing_latency_keys.json` in
 `desktop/crates/taigi-desktop-soak/tests/`, 80 corpus sentences in four groups
 (TL, TL with tone digits, POJ, TPS). `typing_latency.rs` beside it types them
-through `session::process_key`, the key path every desktop shares, over the
-shipped dictionaries and real user-data stores.
+through `session::process_key` over the shipped dictionaries and real user-data
+stores. Linux and the web version run that function; Windows and macOS have
+their own entry points over the same classifier and executor
+(`ComposingKeyIntent::intent`, `perform_intent`).
+
+Each key counts at its fastest round, so a stall that misses a key in even one
+round is not seen.
 
 ## Reading the result
 
@@ -40,6 +45,7 @@ shipped dictionaries and real user-data stores.
 
 ## Not covered
 
-- Drawing the candidate window, and the host application's own time. macOS spends more of a key there than in the engine.
-- The Swift, TSF, Fcitx5 and IBus layers around the shared key path.
+- Drawing the candidate window, and the host application's own time.
+- The platform layers around the shared code: Windows `key_down` and TSF, the macOS FFI session and Swift, Fcitx5 and IBus.
+- Large user data: every round starts with empty stores, so slowness that grows with learned words or a custom dictionary does not show.
 - iOS, Android and the web version, which run the same engine through their own shells.
