@@ -65,4 +65,5 @@ Everything stays inside free tiers (checked 2026-11-14):
 ## Trying it
 
 - `gh workflow run desktop-nightly.yml --ref <branch> -f dry_run=true` builds and packages without uploading. A dispatch from any ref other than `main` is always a dry run.
+- `/nightly` in Discord (`desktop-release.md` § One-time: the Discord trigger) starts a run between two nights; an unchanged `main` still builds nothing.
 - `gh workflow run desktop-nightly.yml -f force=true` rebuilds and re-uploads an unchanged `main`.

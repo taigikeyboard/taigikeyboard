@@ -82,6 +82,12 @@ test('/publish starts the publish workflow', async () => {
   assert.deepEqual(calls[0].body, { ref: 'main', inputs: {} });
 });
 
+test('/nightly starts the nightly build', async () => {
+  await send(command('nightly'));
+  assert.match(calls[0].url, /desktop-nightly\.yml\/dispatches$/);
+  assert.deepEqual(calls[0].body, { ref: 'main', inputs: {} });
+});
+
 test('says so when GitHub refuses, and when it cannot be reached', async () => {
   github = () => new Response('{}', { status: 401 });
   await send(command('release'));

@@ -1,4 +1,4 @@
-// Creates or updates `/release` and `/publish` in one Discord server.
+// Creates or updates the trigger's commands in one Discord server.
 //
 // Usage: DISCORD_BOT_TOKEN=… node register-commands.mjs <server id>
 // The token is the trigger application's own, needed only here.
@@ -6,6 +6,7 @@
 const COMMANDS = [
   { name: 'release', description: 'Build the desktop release and stage its draft' },
   { name: 'publish', description: 'Publish the staged desktop draft' },
+  { name: 'nightly', description: 'Build main and replace the nightly packages' },
 ];
 
 const [serverId] = process.argv.slice(2);

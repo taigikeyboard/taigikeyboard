@@ -230,7 +230,7 @@ change to the installation too.
 
 ### One-time: the Discord trigger
 
-`/release` and `/publish` go to the Cloudflare Worker `desktop-release-trigger`
+`/release`, `/publish` and `/nightly` (`nightly-builds.md`) go to the Cloudflare Worker `desktop-release-trigger`
 (`tools/release/discord-trigger/`). It accepts a command only with Discord's
 signature, from one channel and one user, and starts the workflow on `main`;
 the reply links the run. It approves nothing: every signing, cut and publish job
@@ -258,7 +258,7 @@ still waits for the `release` environment's reviewer on GitHub.
 4. Developer Portal → General Information → **Interactions Endpoint URL**: the
    `workers.dev` URL the deploy printed. Discord saves it only once the Worker
    answers its signed ping.
-5. `DISCORD_BOT_TOKEN=… node register-commands.mjs <server id>` creates the two
+5. `DISCORD_BOT_TOKEN=… node register-commands.mjs <server id>` creates the
    commands; run it again after changing them.
 
 When the GitHub token expires, the reply says `HTTP 401`: make a new one and
@@ -300,7 +300,7 @@ there.
 | Piece | File |
 |---|---|
 | The release object: preflight, draft, tag alignment, create-or-attach, read-back | `tools/release/lib/desktop-release.sh` |
-| The Discord commands that start the cut and the publish | `tools/release/discord-trigger/` |
+| The Discord commands that start the cut, the publish and a nightly | `tools/release/discord-trigger/` |
 | The website: anonymous fetches, the R2 mirror (`require_r2`, `r2`), the one-commit site write, the manifest poll | `tools/release/lib/release-site.sh` |
 | The announcement, run by the publish | `tools/release/announce-release.sh` + `.github/workflows/desktop-announce.yml` |
 | What only a Mac can say about the package | `macos/scripts/publish-release.sh` |

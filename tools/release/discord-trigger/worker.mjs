@@ -1,4 +1,4 @@
-// Starts the desktop release workflows from Discord: `/release` and `/publish`,
+// Starts the desktop workflows from Discord: `/release`, `/publish` and `/nightly`,
 // accepted only from one user in one channel. Setup: docs/architecture/desktop-release.md
 // § One-time: the Discord trigger.
 //
@@ -22,6 +22,7 @@ const COMMANDS = {
   // A repeated `/release` must not delete the draft the first one completed.
   release: { file: 'desktop-train.yml', inputs: { restage: 'false' } },
   publish: { file: 'desktop-publish.yml', inputs: {} },
+  nightly: { file: 'desktop-nightly.yml', inputs: {} },
 };
 
 function hexBytes(hex) {
