@@ -1,4 +1,4 @@
-// Starts the desktop release workflows from Discord: `/train` and `/publish`,
+// Starts the desktop release workflows from Discord: `/release train` and `/release publish`,
 // accepted only from one user in one channel. Setup: docs/architecture/desktop-release.md
 // § One-time: the Discord trigger.
 //
@@ -17,7 +17,7 @@ const MESSAGE = 4;
 const DEFERRED_MESSAGE = 5;
 const EPHEMERAL = 64;
 
-// Command name → the workflow it starts on `main` and that workflow's inputs.
+// `/release <action>` → the workflow it starts on `main` and that workflow's inputs.
 const WORKFLOWS = {
   train: {
     file: 'desktop-train.yml',
@@ -44,8 +44,8 @@ async function isFromDiscord(request, body, publicKey) {
 }
 
 // → the sentence the command's reply ends up showing.
-async function startWorkflow(command, options, token) {
-  const { file, inputs } = WORKFLOWS[command];
+async function startWorkflow(action, options, token) {
+  const { file, inputs } = WORKFLOWS[action];
   const response = await fetch(`https://api.github.com/repos/${REPOSITORY}/actions/workflows/${file}/dispatches`, {
     method: 'POST',
     headers: {
@@ -63,13 +63,13 @@ async function startWorkflow(command, options, token) {
   return `Started ${file}. It ends on its own, with the reason in its summary, when there is nothing to do: ${run.html_url}`;
 }
 
-async function runCommand(interaction, command, options, env) {
+async function runAction(interaction, action, options, env) {
   let content;
   try {
-    content = await startWorkflow(command, options, env.GITHUB_TOKEN);
+    content = await startWorkflow(action, options, env.GITHUB_TOKEN);
   } catch (error) {
     console.error(error);
-    content = `No answer from GitHub for /${command}. Check the Actions page before trying again.`;
+    content = `No answer from GitHub for /release ${action}. Check the Actions page before trying again.`;
   }
   const reply = await fetch(
     `https://discord.com/api/v10/webhooks/${interaction.application_id}/${interaction.token}/messages/@original`,
@@ -91,18 +91,21 @@ export default {
     const interaction = JSON.parse(body);
     if (interaction.type === PING) return Response.json({ type: PONG });
 
-    const command = interaction.data?.name;
+    // A subcommand arrives as the command's one option, holding its own options.
+    const [subcommand] = interaction.data?.options ?? [];
+    const action = subcommand?.name;
     const isAllowed =
       interaction.type === APPLICATION_COMMAND &&
-      Object.hasOwn(WORKFLOWS, command ?? '') &&
+      interaction.data.name === 'release' &&
+      Object.hasOwn(WORKFLOWS, action ?? '') &&
       Boolean(env.ALLOWED_CHANNEL_ID && env.ALLOWED_USER_ID) &&
       interaction.channel_id === env.ALLOWED_CHANNEL_ID &&
       interaction.member?.user?.id === env.ALLOWED_USER_ID;
     if (!isAllowed) return Response.json({ type: MESSAGE, data: { content: 'Not available here.', flags: EPHEMERAL } });
 
-    const options = Object.fromEntries((interaction.data.options ?? []).map(({ name, value }) => [name, value]));
+    const options = Object.fromEntries((subcommand.options ?? []).map(({ name, value }) => [name, value]));
     // Discord allows 3 seconds for the first answer; the run link follows in an edit.
-    ctx.waitUntil(runCommand(interaction, command, options, env));
+    ctx.waitUntil(runAction(interaction, action, options, env));
     return Response.json({ type: DEFERRED_MESSAGE });
   },
 };

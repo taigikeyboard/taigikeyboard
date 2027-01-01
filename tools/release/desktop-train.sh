@@ -101,9 +101,9 @@ plan() {
         state="$(desktop_release_state)" || exit 1
         [[ "$state" != published ]] ||
             fail "$DESKTOP_TAG is already published — a fix now is a patch: make version-desktop ${version%.0}.1, then /release-desktop <platform>"
-        # A second `/train`, queued behind the first, must not delete what it staged.
+        # A second `/release train`, queued behind the first, must not delete what it staged.
         if [[ "${RESTAGE:-true}" != true && "$state" == draft ]] && draft_is_complete; then
-            summary "The $DESKTOP_TAG draft is already complete — nothing to do. To replace it: \`/train restage:True\`, or \`gh workflow run desktop-train.yml\`."
+            summary "The $DESKTOP_TAG draft is already complete — nothing to do. To replace it: \`/release train restage:True\`, or \`gh workflow run desktop-train.yml\`."
             output action stop
             return
         fi

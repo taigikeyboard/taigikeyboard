@@ -1,7 +1,7 @@
 name: Desktop train
 
 # The desktop cut (docs/architecture/release-automation-roadmap.md, Phase 5),
-# started by the maintainer: `/train` in Discord (tools/release/discord-trigger)
+# started by the maintainer: `/release train` in Discord (tools/release/discord-trigger)
 # or `gh workflow run`. Version YYYY.M.0, every platform staged on the draft,
 # the draft mirrored to R2 and posted to Discord. desktop-publish.yml publishes
 # the draft (Phase 6).
