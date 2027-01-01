@@ -34,8 +34,9 @@ pub const INPUT_MODE: SettingsKey<InputMode> =
     SettingsKey::new("inputMode", ENGINE_DEFAULTS.input_mode);
 /// The romanization TPS was entered from — where Switch TPS returns and
 /// what Switch Romanization leaves TPS away from (desktop TPS roadmap D5).
-/// Written only by `SettingsDocument::switch_input_mode`, only when a
-/// romanization is left for TPS. Desktop-only: mobile has no TPS chord.
+/// Written by `SettingsDocument::switch_input_mode` when a romanization is
+/// left for TPS, and by `SettingsDocument::set_romanization` while in TPS.
+/// Desktop-only: mobile has no TPS chord.
 pub const LAST_ROMANIZATION_MODE: SettingsKey<Romanization> =
     SettingsKey::new("lastRomanizationMode", Romanization::Tl);
 /// Whether the on-screen mini keyboard is up (desktop TPS roadmap D6),

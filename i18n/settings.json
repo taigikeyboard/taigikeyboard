@@ -91,6 +91,11 @@
       "scope": { "platforms": ["android", "ios"], "surfaces": ["host"] },
       "values": { "hanji": "拍開「括號標註」，漢字佮羅馬字會做伙送出，像台語 (Tâi-gí)。", "tailo": "Phah-khui “Kuat-hō phiau-tsù”, Hàn-jī kah Lô-má-jī ē tsò-hué sàng-tshut, tshiūnn 台語 (Tâi-gí).", "poj": "Phah-khui “Koat-hō phiau-chù”, Hàn-jī kah Lô-má-jī ē chò-hóe sàng-chhut, chhiūⁿ 台語 (Tâi-gí).", "en": "Turn on Annotate in Brackets to enter Hanji and romanization together, like 台語 (Tâi-gí).", "ja": "「括弧で併記」をオンにすると、漢字とローマ字を一緒に入力します。例：台語 (Tâi-gí)。" }
     },
+    "inputMethod": {
+      "comment": "Desktop and Web General pane: picker for Romanization vs Phonetic Symbols (and Sok-phah in the Sok-phah stack). Projected over inputMode, lastRomanizationMode, and sokphahEnabled.",
+      "scope": { "platforms": ["macos", "windows", "linux", "web"], "surfaces": ["host"] },
+      "values": { "hanji": "輸入法", "tailo": "Su-ji̍p-huat", "poj": "Su-ji̍p-hoat", "en": "Input Method", "ja": "入力方式" }
+    },
     "inputScript": {
       "comment": "Desktop General pane: label of the TL / POJ picker (USER 2026-09-18: \"input/output script\"), paired with outputScript below. Mobile keeps inputMode (Input Mode) — its picker also holds TPS.",
       "scope": { "platforms": ["macos", "windows", "linux", "web"], "surfaces": ["host"] },
@@ -325,6 +330,16 @@
       "comment": "Secondary caption for the TPS direct candidate window toggle on the web sidebar and macOS General pane.",
       "scope": { "platforms": ["web", "macos"], "surfaces": ["host"] },
       "values": { "hanji": "拍方音符號的時直接開選字窗，用 Shift + ASZXCQWFV（抑是數字鍵盤 1–9）揀字。", "tailo": "Phah hong-im-hû-hō ê sî ti̍t-tsiap khui suán-jī-thang, iōng Shift + ASZXCQWFV (iah-sī sòo-jī kiān-puânn 1–9) kíng-jī.", "poj": "Phah hong-im-hû-hō ê sî ti̍t-chiap khui soán-jī-thang, iōng Shift + ASZXCQWFV (iah-sī sò͘-jī kiān-pôaⁿ 1–9) kéng-jī.", "en": "Shows the candidate window immediately while typing TPS; select with Shift + ASZXCQWFV (or Numpad 1–9).", "ja": "方音符号の入力中に候補ウィンドウを直接表示し、Shift + ASZXCQWFV（またはテンキー 1–9）で選択します。" }
+    },
+    "autoSpaceSectionTitle": {
+      "comment": "Desktop and Web General pane: section header above the three auto-space toggles.",
+      "scope": { "platforms": ["macos", "windows", "linux", "web"], "surfaces": ["host"] },
+      "values": { "hanji": "自動空白", "tailo": "Tsū-tōng khàng-pe̍h", "poj": "Chū-tōng khàng-pe̍h", "en": "Auto-Space", "ja": "自動スペース" }
+    },
+    "candidateWindowSectionTitle": {
+      "comment": "Desktop and Web General pane: section header above Show Candidate Window and Show Typed Text First.",
+      "scope": { "platforms": ["macos", "windows", "linux", "web"], "surfaces": ["host"] },
+      "values": { "hanji": "選字窗", "tailo": "Suán-jī-thang", "poj": "Soán-jī-thang", "en": "Candidate Window", "ja": "候補ウィンドウ" }
     },
     "autoSpace": {
       "comment": "Toggle label: auto-insert a space after committing a word.",

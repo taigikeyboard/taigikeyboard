@@ -39,9 +39,9 @@ pub use choices::{
 };
 pub use document::{SettingsDocument, SettingsKey};
 pub use engine_settings::{
-    next_input_mode, CandidateDisplayMode, DictionarySourceToggles, EngineSettings, InputMode,
-    InputModeRequest, KautianSubcollections, NasalMarkerCaseMode, Romanization, SyllableSeparator,
-    TpsAutoCorrectRules,
+    next_input_mode, CandidateDisplayMode, DictionarySourceToggles, EngineSettings, InputMethod,
+    InputMode, InputModeRequest, KautianSubcollections, NasalMarkerCaseMode, Romanization,
+    SyllableSeparator, TpsAutoCorrectRules,
 };
 pub use font_selection::{set_stored_font_selection, stored_font_selection, StoredFontSelection};
 
