@@ -42,6 +42,7 @@ for folder in prelude essay stroke terra-pinyin bopomofo; do
   find "$src/$folder" -maxdepth 1 \( -name '*.yaml' -o -name '*.txt' \) -exec cp {} "$out/rime/" \;
 done
 cp -R "$src/phah-taibun/schema/." "$src/phah-taibun/lua" "$src/phah-taibun/opencc" "$src/phah-taibun/rime.lua" "$out/rime/"
+rm -rf "$out/docs"
 cp -R "$src/phah-taibun/docs" "$out/docs"
 
 cc -O2 -Wall -Wextra -I "$out/include" "$here/main.c" -L "$out/lib" -lrime -Wl,-rpath,"$out/lib" -o "$out/typing_latency"

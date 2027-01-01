@@ -25,7 +25,7 @@ MEASURES = {"p95": ("95% of keys", " ms", 1), "max": ("slowest key", " ms", 1), 
 # What the resource numbers stand for, in the run's summary.
 RESOURCES = {"startup_ms": "loading the dictionaries and answering the first key",
              "cpu_percent": "share of one processor core at 10 keys a second",
-             "memory_mb": "what the engine holds after about 3,500 keys"}
+             "memory_mb": "what the engine holds after the last key"}
 GREEN, RED = 0x2ECC71, 0xE74C3C
 Reports = dict[str, dict | None]
 

@@ -34,23 +34,29 @@ final class TypingLatencyTests: XCTestCase {
         let saved = UserDefaults.standard.persistentDomain(forName: domain)
         UserDefaults.standard.removePersistentDomain(forName: domain)
         defer {
+            UserDefaults.standard.removePersistentDomain(forName: domain)
             if let saved {
                 UserDefaults.standard.setPersistentDomain(saved, forName: domain)
             }
         }
+        // Typing teaches the shipped app, so it does here, from nothing.
+        let learned = try TestFixtures.scratchDirectory()
+        defer { try? FileManager.default.removeItem(at: learned) }
+        TestDesktopCore.dataDirectory = learned
 
         let groups = try JSONDecoder().decode([Group].self, from: Data(contentsOf: TestFixtures.typingLatencyKeysURL))
         var groupsUs: [String: [Double]] = [:]
         for group in groups {
             groupsUs[group.name] = try time(group)
         }
+        XCTAssertFalse(try FileManager.default.contentsOfDirectory(atPath: learned.path).isEmpty, "nothing was learned")
         try JSONEncoder().encode(Result(groupsUs: groupsUs)).write(to: URL(fileURLWithPath: out))
     }
 
     /// Microseconds per key.
     private func time(_ group: Group) throws -> [Double] {
         let inputMode = group.name.replacingOccurrences(of: "-digits", with: "")
-        setSettingRestoredAtTeardown(SettingsStore.Keys.inputMode.name, to: inputMode)
+        UserDefaults.standard.set(inputMode, forKey: SettingsStore.Keys.inputMode.name)
 
         let screen = try XCTUnwrap(NSScreen.screens.first, "a candidate window needs a display").visibleFrame
         let client = RecordingTextInputClient()

@@ -6,33 +6,17 @@
 // the budget.
 
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
-import { readFileSync, writeFileSync } from "node:fs";
-import { setTimeout as sleep } from "node:timers/promises";
-import { fileURLToPath } from "node:url";
+import { writeFileSync } from "node:fs";
 
-import { chromium } from "@playwright/test";
+import { groups, keyName, withPage } from "./typing-latency-page.mjs";
 
-/** @typedef {{ name: string, sentences: string[] }} Group */
 /** @typedef {{ us: number, handled: boolean, listed: boolean }} Painted */
 /** @typedef {Window & { taigiPainted: Promise<Painted> }} TimedWindow */
 
 // Its own port (e2e 4173, extension e2e 4174, layout-sim 4175).
 const PORT = 4176;
-const ORIGIN = `http://127.0.0.1:${PORT}`;
-const web = fileURLToPath(new URL("..", import.meta.url));
 const out = process.env.TAIGI_LATENCY_OUT;
 assert.ok(out, "TAIGI_LATENCY_OUT names the result file");
-/** @type {Group[]} */
-const groups = JSON.parse(
-  readFileSync(
-    new URL(
-      "../../desktop/crates/taigi-desktop-soak/tests/typing_latency_keys.json",
-      import.meta.url,
-    ),
-    "utf8",
-  ),
-);
 
 /** Runs in the page, before its own scripts. */
 function timeKeys() {
@@ -73,41 +57,7 @@ function timeKeys() {
   );
 }
 
-/**
- * The key as Playwright names it, with Shift held for a capital.
- * @param {string} character
- * @returns {string}
- */
-function keyName(character) {
-  if (character === "\n") {
-    return "Enter";
-  }
-  if (character === " ") {
-    return "Space";
-  }
-  return /[A-Z]/.test(character) ? `Shift+Key${character}` : character;
-}
-
-const server = spawn(
-  process.execPath,
-  ["scripts/serve.mjs", "target/site", String(PORT)],
-  { cwd: web, stdio: "ignore" },
-);
-const browser = await chromium.launch();
-try {
-  for (let tries = 0; ; tries += 1) {
-    assert.equal(server.exitCode, null, `the server on ${PORT} stopped`);
-    if (
-      await fetch(ORIGIN).then(
-        ({ ok }) => ok,
-        () => false,
-      )
-    ) {
-      break;
-    }
-    assert.ok(tries < 50, `nothing answers on ${PORT}`);
-    await sleep(100);
-  }
+await withPage("target/site", PORT, async (browser, origin) => {
   /** @type {Record<string, number[]>} */
   const groupsUs = {};
   for (const { name, sentences } of groups) {
@@ -119,7 +69,7 @@ try {
       JSON.stringify({ values: { inputMode: name.replace("-digits", "") } }),
     );
     await page.addInitScript(timeKeys);
-    await page.goto(`${ORIGIN}/index.html`);
+    await page.goto(`${origin}/index.html`);
     await page.locator('#message[data-state="ready"]').waitFor({
       state: "attached",
     });
@@ -160,7 +110,4 @@ try {
     await context.close();
   }
   writeFileSync(out, JSON.stringify({ groups_us: groupsUs }));
-} finally {
-  await browser.close();
-  server.kill();
-}
+});

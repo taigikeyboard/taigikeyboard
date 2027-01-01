@@ -114,11 +114,7 @@ int main(int argc, char** argv) {
     printf("%s%.1f", comma, press(' ', &listed));
     comma = ", ";
     keys++;
-    // A sentence RIME commits in parts; only the first is a key of the others.
-    for (int left = 0; composing(); left++) {
-      if (left == 60) fail("a sentence does not commit");
-      press(' ', &listed);
-    }
+    if (composing()) fail("a sentence did not commit whole");
   }
   cpu = cpu_ms() - cpu;
   if (listed < keys / 2) fail("too few keys showed candidates");

@@ -4,34 +4,18 @@
 // The limits of our page come from it (docs/architecture/typing-latency.md).
 
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
-import { readFileSync, writeFileSync } from "node:fs";
-import { setTimeout as sleep } from "node:timers/promises";
-import { fileURLToPath } from "node:url";
+import { writeFileSync } from "node:fs";
 
-import { chromium } from "@playwright/test";
+import { groups, keyName, withPage } from "./typing-latency-page.mjs";
 
-/** @typedef {{ name: string, sentences: string[] }} Group */
 /** @typedef {{ us: number, listed: boolean } | null} Painted */
 /** @typedef {Window & { rimePainted: Promise<Painted> }} TimedWindow */
 
 // Its own port (typing-latency-ui 4176).
 const PORT = 4177;
-const ORIGIN = `http://127.0.0.1:${PORT}`;
-const web = fileURLToPath(new URL("..", import.meta.url));
 const out = process.env.TAIGI_LATENCY_OUT;
 const site = process.argv[2];
 assert.ok(out && site, "TAIGI_LATENCY_OUT and the page's folder");
-/** @type {Group[]} */
-const groups = JSON.parse(
-  readFileSync(
-    new URL(
-      "../../desktop/crates/taigi-desktop-soak/tests/typing_latency_keys.json",
-      import.meta.url,
-    ),
-    "utf8",
-  ),
-);
 
 /** Runs in the page, before its own scripts. */
 function timeKeys() {
@@ -76,46 +60,22 @@ function timeKeys() {
   );
 }
 
-const server = spawn(
-  process.execPath,
-  ["scripts/serve.mjs", site, String(PORT)],
-  { cwd: web, stdio: "ignore" },
-);
-const browser = await chromium.launch();
-try {
-  for (let tries = 0; ; tries += 1) {
-    assert.equal(server.exitCode, null, `the server on ${PORT} stopped`);
-    if (
-      await fetch(`${ORIGIN}/try/index.html`).then(
-        ({ ok }) => ok,
-        () => false,
-      )
-    ) {
-      break;
-    }
-    assert.ok(tries < 50, `nothing answers on ${PORT}`);
-    await sleep(100);
-  }
+await withPage(site, PORT, async (browser, origin) => {
   const context = await browser.newContext();
   // The page alone: no visitor counting, no other site's scripts.
   await context.route(
-    (url) => url.origin !== ORIGIN,
+    (url) => url.origin !== origin,
     (route) => route.abort(),
   );
   const page = await context.newPage();
   await page.addInitScript(timeKeys);
-  await page.goto(`${ORIGIN}/try/index.html`);
+  await page.goto(`${origin}/try/index.html`);
   const editor = page.locator("#editor");
   await editor.waitFor({ timeout: 90_000 });
   await editor.focus();
   const press = async (/** @type {string} */ character) => {
-    await page.keyboard.press(
-      character === "\n"
-        ? "Space"
-        : /[A-Z]/.test(character)
-          ? `Shift+Key${character}`
-          : character,
-    );
+    // RIME commits with Space.
+    await page.keyboard.press(character === "\n" ? "Space" : keyName(character));
     return page.evaluate(
       () =>
         /** @type {TimedWindow} */ (/** @type {unknown} */ (window))
@@ -143,7 +103,4 @@ try {
     assert.ok(listed > keys.length / 2, `${name}: no candidates`);
   }
   writeFileSync(out, JSON.stringify({ groups_us: groupsUs }));
-} finally {
-  await browser.close();
-  server.kill();
-}
+});

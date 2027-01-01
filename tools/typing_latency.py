@@ -25,7 +25,7 @@ built it in desktop/target/rime, and hold it to none:
 Fails (exit 1) when a keystroke group's p95 or slowest key, or the engine's
 startup, CPU or memory, is not under its budget. A failure is measured for a
 second batch of rounds first, so one slow spell of the machine does not fail
-the run.
+the run. Memory counts at its highest round, so there it cannot help.
 
 What it does not time: docs/architecture/typing-latency.md § Not covered.
 Used by .github/workflows/typing-latency.yml; locally `make typing-latency`.

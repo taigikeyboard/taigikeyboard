@@ -3,7 +3,7 @@
 Every night `.github/workflows/typing-latency.yml` checks on Linux, Windows,
 macOS, iOS, Android and the web version that the engine of `main` answers each
 key as fast as RIME does, and on macOS and the web version that the key is on
-screen as fast. Every run on `main` posts the result to the Discord channel
+screen as fast. Every run on `main` but a `baseline` one posts the result to the Discord channel
 #performance, through the repository-level secret `DISCORD_PERFORMANCE_WEBHOOK`
 (without it the run warns and posts nothing); a failed run also posts to
 #ci-alerts. The same check runs locally:
@@ -42,7 +42,8 @@ limit, never a slowdown of ours.
 
 - The same keys go through both, and the same code counts them. RIME commits a sentence with Space where ours takes Enter. Its scheme has no Bopomofo, so ours is held to the limit of the others.
 - RIME's engine is timed until its first page of candidates is read (`tools/rime_baseline/main.c`).
-- RIME's key to screen is its own web page (`web/scripts/typing-latency-rime.mjs`), which carries a smaller dictionary than its desktop version. It is the limit of the macOS candidate window too, for want of a RIME window to time there.
+- RIME's key to screen is its own web page (`web/scripts/typing-latency-rime.mjs`), which carries a smaller dictionary than its desktop version. It is the limit of the macOS candidate window too, for want of a RIME window to time there. When a sentence is committed the page saves what it learned before it draws, which the slowest key can include.
+- A failure of ours is measured for a second batch of rounds, and each key then counts at its fastest of twice as many as RIME had. Near a limit that leans our way.
 
 What the numbers of both are:
 
