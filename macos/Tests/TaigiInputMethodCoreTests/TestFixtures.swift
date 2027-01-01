@@ -217,6 +217,10 @@ enum TestFixtures {
     static let chordRulesURL = repositoryRoot
         .appendingPathComponent("macos/crates/taigi-macos-ffi/fixtures/chord_rules.tsv")
 
+    /// The keystrokes every platform's typing latency check types.
+    static let typingLatencyKeysURL = repositoryRoot
+        .appendingPathComponent("desktop/crates/taigi-desktop-soak/tests/typing_latency_keys.json")
+
     /// Every symbol of the shipped table in file order — the picker's list
     /// with nothing recent.
     static func shippedSymbols() throws -> [String] {

@@ -3,120 +3,141 @@
 
 Run as a script, it prints the Discord message for one nightly run:
 
-  typing_latency_report.py --url RUN_URL --commit SHA "Linux=reports/linux" ...
+  typing_latency_report.py --url RUN_URL --commit SHA "Linux=reports/Linux" ... --ui "Web=reports/Web-UI" ...
 
 Each argument is a platform's name and the folder of its report.json; a folder
-without one is a platform that did not finish.
+without one is a platform that did not finish. `--ui` names the reports that
+time a key until the screen is drawn; the others time the engine.
 """
 
 from __future__ import annotations
 
 import argparse
 import json
+from collections.abc import Callable
 from pathlib import Path
 
 PASS, FAIL, MISSING = "✅", "❌", "⚠️"
 GROUPS = {"tl": "TL", "tl-digits": "TL with tone numbers", "poj": "POJ", "tps": "Bopomofo (TPS)"}
-MEASURES = {"p95": "95% of keys", "max": "slowest key"}
-# What the engine runs for one timed key, in order.
-ENGINE_STEPS = "Spelling → dictionary search → your learned and custom words → ranking"
-TESTED = "⚙️ **Engine: tested**"
-NOT_TESTED = "🖼️ **UI: not tested** (drawing the keyboard and candidate window)"
-# Reported without a limit: (report key, table heading, unit, decimals, what it is).
-RESOURCES = (("startup_ms", "startup", " ms", 0, "loading the dictionaries and answering the first key"),
-             ("cpu_percent", "CPU", "%", 1, "share of one processor core at 10 keys a second"),
-             ("memory_mb", "memory", " MB", 0, "what the engine holds after about 3,500 keys"))
+# Report key -> (its words in a sentence, unit, decimals).
+MEASURES = {"p95": ("95% of keys", " ms", 1), "max": ("slowest key", " ms", 1), "startup_ms": ("startup", " ms", 0),
+            "cpu_percent": ("CPU", "%", 1), "memory_mb": ("memory", " MB", 0)}
+# What the resource numbers stand for, in the run's summary.
+RESOURCES = {"startup_ms": "loading the dictionaries and answering the first key",
+             "cpu_percent": "share of one processor core at 10 keys a second",
+             "memory_mb": "what the engine holds after about 3,500 keys"}
 GREEN, RED = 0x2ECC71, 0xE74C3C
+Reports = dict[str, dict | None]
 
 
-def mark(row: dict, budget: dict[str, float]) -> str:
-    return PASS if all(row[measure] <= limit for measure, limit in budget.items()) else FAIL
+def amount(measure: str, value: float) -> str:
+    _, unit, decimals = MEASURES[measure]
+    return f"{value:.{decimals}f}{unit}"
 
 
-def limits(budget: dict[str, float]) -> list[str]:
-    return [f"{MEASURES[measure]}: {limit:.0f} ms or less" for measure, limit in budget.items()]
+def heading(name: str, measure: str, budget: dict[str, float]) -> str:
+    """A column's name, with its limit when it has one."""
+    return f"{name} < {budget[measure]:g}" if measure in budget else name
+
+
+def slowest(report: dict) -> dict[str, float]:
+    """Each speed measure at the platform's slowest input method."""
+    return {measure: max(row[measure] for row in report["groups"]) for measure in report["budget_ms"]}
 
 
 def over(report: dict) -> list[str]:
-    return [f"{GROUPS[row['group']]}, {MEASURES[measure]}: {row[measure]:.1f} ms (limit {limit:.0f})"
-            for row in report["groups"] for measure, limit in report["budget_ms"].items() if row[measure] > limit]
+    """Every result that is not under its limit."""
+    keys = [f"{GROUPS[row['group']]}, {MEASURES[measure][0]}: {amount(measure, row[measure])} (limit {limit:g})"
+            for row in report["groups"] for measure, limit in report["budget_ms"].items() if row[measure] >= limit]
+    return keys + [f"{MEASURES[measure][0]}: {amount(measure, report[measure])} (limit {limit:g})"
+                   for measure, limit in report.get("resource_budget", {}).items() if report[measure] >= limit]
 
 
 def markdown(report: dict) -> str:
-    budget = report["budget_ms"]
-    lines = [f"### {FAIL if over(report) else PASS} Typing latency: {report['name']}, engine", "",
-             f"- {TESTED}", f"- {NOT_TESTED}", f"- Passes when {' and '.join(limits(budget))}", "",
+    """The run's summary of one platform."""
+    failures, budget = over(report), report["budget_ms"]
+    target = "engine" if "resource_budget" in report else "key to screen"
+    lines = [f"### {FAIL if failures else PASS} Typing latency: {report['name']}, {target}", "",
+             *(f"- {FAIL} {failure}" for failure in failures), *([""] if failures else []),
              f"Milliseconds per key, {report['rounds']} rounds.", "",
-             "| | Input | Keys | Half of keys | 95% of keys | 99% of keys | Slowest key |", "|---|---|---:|---:|---:|---:|---:|"]
-    lines += [f"| {mark(row, budget)} | {GROUPS[row['group']]} | {row['keys']} | {row['p50']:.2f} | {row['p95']:.2f} "
-              f"| {row['p99']:.2f} | {row['max']:.2f} |" for row in report["groups"]]
-    lines += ["", "No limit yet:", ""]
-    lines += [f"- {heading[0].upper()}{heading[1:]}: {report[key]:.{decimals}f}{unit} ({meaning})"
-              for key, heading, unit, decimals, meaning in RESOURCES]
+             f"| | Input | Keys | Half of keys | {heading('95%', 'p95', budget)} | 99% of keys | {heading('Slowest', 'max', budget)} |",
+             "|---|---|---:|---:|---:|---:|---:|"]
+    for row in report["groups"]:
+        mark = PASS if all(row[measure] < limit for measure, limit in budget.items()) else FAIL
+        lines.append(f"| {mark} | {GROUPS[row['group']]} | {row['keys']} | {row['p50']:.2f} | {row['p95']:.2f} "
+                     f"| {row['p99']:.2f} | {row['max']:.2f} |")
+    limits = report.get("resource_budget", {})
+    lines += [""] if "resource_budget" in report else []
+    for measure, meaning in RESOURCES.items() if "resource_budget" in report else ():
+        limit = f", limit {limits[measure]:g}" if measure in limits else ""
+        mark = FAIL if limit and report[measure] >= limits[measure] else PASS
+        lines.append(f"- {mark} {MEASURES[measure][0]}: {amount(measure, report[measure])}{limit} ({meaning})")
     return "\n".join(lines) + "\n"
 
 
-def icon(report: dict | None) -> str:
-    return MISSING if report is None else FAIL if over(report) else PASS
-
-
-def speed_table(reports: dict[str, dict | None], budget: dict[str, float]) -> str:
-    """A line per platform: its slowest input method, against the limits.
+def table(reports: Reports, headings: dict[str, str], values: Callable[[dict], dict[str, float]],
+          limits: Callable[[dict], dict[str, float]]) -> str:
+    """A line per platform under `heading < limit`; platforms with limits of their own get a part of their own.
 
     Narrow enough for a phone, which wraps a code block at about 40 characters.
     """
     # An icon and its space take the width of three characters.
     width = max(map(len, reports)) + 3
-    rows = [" " * width + "".join(f"{heading:>9}" for heading in ("95% keys", "slowest")),
-            f"{'Limit':{width}}" + "".join(f"{limit:9.0f}" for limit in budget.values())]
+    parts: dict[tuple[float, ...], list[str]] = {}
     for name, report in reports.items():
-        worst = [max(row[measure] for row in report["groups"]) for measure in budget] if report else []
-        cells = "".join(f"{value:9.1f}" for value in worst) or f"{'no result':>11}"
-        rows.append(f"{icon(report)} {name:{width - 3}}{cells}")
-    return "```\n" + "\n".join(rows) + "\n```"
+        if report is None:
+            continue
+        budget, measured = limits(report), values(report)
+        late = {measure: measured[measure] >= budget[measure] for measure in headings}
+        cells = "".join(f"{('>' if late[measure] else '') + f'{measured[measure]:.{MEASURES[measure][2]}f}':>11}" for measure in headings)
+        parts.setdefault(tuple(budget[measure] for measure in headings), []).append(
+            f"{FAIL if any(late.values()) else PASS} {name:{width - 3}}{cells}")
+    blocks = [[" " * width + "".join(f"{f'{name} < {limit:g}':>11}" for name, limit in zip(headings.values(), budget, strict=True)), *rows]
+              for budget, rows in parts.items()]
+    lost = [f"{MISSING} {name:{width - 3}}{'no result':>11}" for name, report in reports.items() if report is None]
+    return "```\n" + "\n\n".join("\n".join(block) for block in [*blocks, *([lost] if lost else [])]) + "\n```"
 
 
-def resource_table(reports: dict[str, dict]) -> str:
-    width = max(map(len, reports))
-    rows = [" " * width + "".join(f"{heading:>9}" for _, heading, *_ in RESOURCES)]
-    rows += [f"{name:{width}}" + "".join(f"{f'{report[key]:.{decimals}f}{unit}':>9}" for key, _, unit, decimals, _ in RESOURCES)
-             for name, report in reports.items()]
-    return "```\n" + "\n".join(rows) + "\n```"
+def headline(engine: Reports, ui: Reports) -> str:
+    reports = [*engine.items(), *ui.items()]
+    late = list(dict.fromkeys(name for name, report in reports if report and over(report)))
+    lost = list(dict.fromkeys(name for name, report in reports if report is None))
+    problems = [f"{', '.join(late)} over the limit"] * bool(late) + [f"no result from {', '.join(lost)}"] * bool(lost)
+    return f"{FAIL if problems else PASS} Typing speed: {'; '.join(problems) or 'all passed'}"
 
 
-def discord(reports: dict[str, dict | None], url: str, commit: str) -> dict:
+def discord(engine: Reports, ui: Reports, url: str, commit: str) -> dict:
     """The webhook payload for one run; `None` is a platform without a report."""
-    finished = {name: report for name, report in reports.items() if report}
-    missing = [f"{MISSING} **{name}**: the test did not finish" for name in reports if name not in finished]
-    failures = missing + [f"{FAIL} **{name}**: {failure}" for name, report in finished.items() for failure in over(report)]
-    passed = sum(not over(report) for report in finished.values())
-    fields = []
-    if failures:
-        fields.append({"name": "Needs a look", "value": "\n".join(failures)[:1024]})
-    fields.append({"name": "Target", "value": f"{TESTED}\n{NOT_TESTED}"})
+    title = headline(engine, ui)
+    speed = ({"p95": "95%", "max": "max"}, slowest, lambda report: report["budget_ms"])
+    finished = {name: report for name, report in engine.items() if report}
+    fields = [(heading, table(reports, *speed)) for heading, reports in
+              (("⚙️ Engine (ms per key)", engine), ("🖼️ Key to screen (ms per key)", ui)) if reports]
     if finished:
-        budget = next(iter(finished.values()))["budget_ms"]
-        fields += [{"name": "Typing speed, in milliseconds per key", "value": speed_table(reports, budget)},
-                   {"name": "Startup, CPU and memory (no limit yet)", "value": resource_table(finished)}]
-    fields.append({"name": "What the engine does in that time", "value": ENGINE_STEPS})
+        fields += [(heading, table(finished, headings, lambda report: report, lambda report: report["resource_budget"])) for heading, headings in
+                   (("🚀 Startup (ms) and CPU (%)", {"startup_ms": "ms", "cpu_percent": "%"}), ("💾 Memory (MB)", {"memory_mb": "MB"}))]
     return {"allowed_mentions": {"parse": []},
-            "embeds": [{"title": f"{FAIL if failures else PASS} Engine speed: {passed} of {len(reports)} platforms passed",
-                        "url": url, "description": f"`{commit[:9]}` · open the title for every input method",
-                        "color": RED if failures else GREEN, "fields": fields}]}
+            "embeds": [{"title": title, "url": url, "description": f"`{commit[:9]}`", "color": GREEN if title.startswith(PASS) else RED,
+                        "fields": [{"name": heading, "value": text} for heading, text in fields]}]}
+
+
+def read(arguments: list[str]) -> Reports:
+    reports: Reports = {}
+    for argument in arguments:
+        name, folder = argument.split("=", 1)
+        path = Path(folder) / "report.json"
+        reports[name] = json.loads(path.read_text(encoding="utf-8")) if path.exists() else None
+    return reports
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--url", required=True)
     parser.add_argument("--commit", required=True)
-    parser.add_argument("platforms", nargs="+", metavar="NAME=FOLDER")
+    parser.add_argument("engine", nargs="+", metavar="NAME=FOLDER")
+    parser.add_argument("--ui", nargs="+", default=[], metavar="NAME=FOLDER")
     options = parser.parse_args()
-    reports: dict[str, dict | None] = {}
-    for platform in options.platforms:
-        name, folder = platform.split("=", 1)
-        path = Path(folder) / "report.json"
-        reports[name] = json.loads(path.read_text(encoding="utf-8")) if path.exists() else None
-    print(json.dumps(discord(reports, options.url, options.commit)))
+    print(json.dumps(discord(read(options.engine), read(options.ui), options.url, options.commit)))
 
 
 if __name__ == "__main__":
