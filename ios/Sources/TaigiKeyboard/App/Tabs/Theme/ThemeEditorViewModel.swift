@@ -206,7 +206,10 @@ final class ThemeEditorViewModel: ObservableObject {
     // MARK: - Role colors (seeded, never nil)
 
     private func baselineColor(_ keyPath: WritableKeyPath<KeyboardColorSettings, CodableColor?>) -> CodableColor {
-        filledBaseline.colors[keyPath: keyPath] ?? UserThemeSeed.color(keyPath)
+        if keyPath == \.gridInk || keyPath == \.gridMint || keyPath == \.gridBead {
+            return filledBaseline.colors[keyPath: keyPath] ?? CodableColor(hex: 0x1674DF)
+        }
+        return filledBaseline.colors[keyPath: keyPath] ?? UserThemeSeed.color(keyPath)
     }
 
     func colorBinding(_ keyPath: WritableKeyPath<KeyboardColorSettings, CodableColor?>) -> Binding<Color> {

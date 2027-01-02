@@ -15,7 +15,7 @@ import java.util.UUID
 
 /** Mirrors iOS `SharedSettings` § GoodTaigi custom layouts. */
 internal object GoodTaigiLayoutSelection {
-    const val DEFAULT_CONFIG = "01010"
+    const val DEFAULT_CONFIG = "01001\u001e1111\u001e\u001e0100111101"
     const val DEFAULT_LAYOUTS = "[]"
 
     /** The input modes with a layout of their own. */

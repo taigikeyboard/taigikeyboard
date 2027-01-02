@@ -326,6 +326,10 @@ data class KeyboardColorSettings(
      * User-picked color of what is chosen on the GoodTaigi grid while a key is held. null = the
      * fixed blue; a user theme keeps it null until customized. Painted via [goodTaigiHighlight].
      */
+    val gridInk: Int? = null,
+    val gridMint: Int? = null,
+    val gridBead: Int? = null,
+    val gridEffect: Int? = null,
     val goodTaigiHighlightColor: Int? = null,
 ) {
     /**
@@ -435,6 +439,10 @@ data class KeyboardColorSettings(
             keyTextColor = keyTextColor ?: UserThemeSeed.KEY_TEXT,
             candidateTextColor = candidateTextColor ?: UserThemeSeed.CANDIDATE_TEXT,
             candidateHighlightColor = candidateHighlightColor,
+            gridInk = gridInk,
+            gridMint = gridMint,
+            gridBead = gridBead,
+            gridEffect = gridEffect,
             goodTaigiHighlightColor = goodTaigiHighlightColor,
         ).withKeyFill(normalKeyFillColor ?: UserThemeSeed.KEY_FILL)
 
@@ -447,6 +455,10 @@ data class KeyboardColorSettings(
         specialKeyFillColor?.let { json.put("specialKeyFillColor", it) }
         candidateTextColor?.let { json.put("candidateTextColor", it) }
         candidateHighlightColor?.let { json.put("candidateHighlightColor", it) }
+        gridInk?.let { json.put("gridInk", it) }
+        gridMint?.let { json.put("gridMint", it) }
+        gridBead?.let { json.put("gridBead", it) }
+        gridEffect?.let { json.put("gridEffect", it) }
         goodTaigiHighlightColor?.let { json.put("goodTaigiHighlightColor", it) }
         return json
     }
@@ -481,6 +493,10 @@ data class KeyboardColorSettings(
                 specialKeyFillColor = obj.optIntOrNull("specialKeyFillColor"),
                 candidateTextColor = obj.optIntOrNull("candidateTextColor"),
                 candidateHighlightColor = obj.optIntOrNull("candidateHighlightColor"),
+                gridInk = obj.optIntOrNull("gridInk"),
+                gridMint = obj.optIntOrNull("gridMint"),
+                gridBead = obj.optIntOrNull("gridBead"),
+                gridEffect = obj.optIntOrNull("gridEffect"),
                 goodTaigiHighlightColor = obj.optIntOrNull("goodTaigiHighlightColor"),
             )
     }

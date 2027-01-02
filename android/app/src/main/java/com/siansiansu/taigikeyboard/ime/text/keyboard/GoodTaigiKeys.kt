@@ -122,7 +122,7 @@ internal fun GoodTaigiKeys(
                 labels = if (settings.showsHints) all else listOf(all[0]) + List(GoodTaigiKeyLabels.SLOTS - 1) { "" },
                 size = keySize,
                 isBlank = isBlank,
-                isSwitchedOn = key == LETTERS_KEY && settings.hasLetters || key == NUMBERS_KEY && settings.hasDigits,
+                isSwitchedOn = key == LETTERS_KEY && request.letters || key == (if (request.mode == "tps") SHIFT_KEY else NUMBERS_KEY) && request.digits,
                 appearance = appearance,
                 palette = palette,
                 isPreview = isPreview,
@@ -160,7 +160,7 @@ private fun GoodTaigiKey(
     val tapVisual =
         when (key) {
             SCRIPT_KEY -> KeyVisual.Icon(R.drawable.ic_translate, palette.keyFg)
-            SHIFT_KEY -> resolveShiftVisual(appearance.caps, appearance.capsLock, palette)
+            SHIFT_KEY -> if (labels.firstOrNull() != "⇧") null else resolveShiftVisual(appearance.caps, appearance.capsLock, palette)
             RETURN_KEY ->
                 // Keeps the editor's action symbol while composing, as on iOS.
                 resolveEnterVisual(isPreview, isComposing = false, appearance.confirmKeyLabel, appearance.imeOptions, palette.keyEnterFg)
@@ -175,7 +175,7 @@ private fun GoodTaigiKey(
         if (isSwitchedOn) {
             Box(Modifier.fillMaxSize().background(Color(colors.goodTaigiHighlight.first).copy(alpha = 0.09f), RoundedCornerShape(appearance.keyCornerRadius.dp)))
         }
-        GoodTaigiKeyLegend(labels, size, tapVisual, textColor, appearance.typeface, appearance.keyFontSizeScale)
+        GoodTaigiKeyLegend(labels, size, tapVisual, textColor, appearance.typeface, appearance.keyFontSizeScale * if (labels.firstOrNull()?.any { it in 'ㄅ'..'ㆿ' } == true) .92f else 1f)
     }
 }
 

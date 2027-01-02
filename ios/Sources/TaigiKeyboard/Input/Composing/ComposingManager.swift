@@ -184,7 +184,13 @@ public class ComposingManager: ComposingStateProvider, ContinuousCandidateFetche
             return []
         }
         apply(fetched.transition)
-        return fetched.candidates ?? []
+        let words = fetched.candidates ?? []
+        guard (settings as? SharedSettings)?.useGridPojDot == true else { return words }
+        return words.map { candidate in
+            var displayed = candidate
+            displayed.roman = candidate.roman.replacingOccurrences(of: "--", with: "·")
+            return displayed
+        }
     }
 
     /// Commit one Continuous candidate. The pick MUST come verbatim from a

@@ -3,6 +3,7 @@
 import AudioToolbox
 import Foundation
 import KeyboardKit
+import UIKit
 
 extension KeyboardAction {
     /// Back to the GoodTaigi grid, in the Taigi mode used last.
@@ -25,7 +26,7 @@ extension ActionHandler {
             AudioServicesPlaySystemSound(1104)
         }
         if feedbackContext.settings.isHapticFeedbackEnabled {
-            triggerHapticFeedback(.lightImpact)
+            UIImpactFeedbackGenerator(style: .medium).impactOccurred(intensity: 1)
         }
     }
 
@@ -109,7 +110,7 @@ extension ActionHandler {
     func handleTranslateToggle() {
         keyboardContext.toggleTranslateSwapped()
         if feedbackContext.settings.isHapticFeedbackEnabled {
-            triggerHapticFeedback(.lightImpact)
+            UIImpactFeedbackGenerator(style: .medium).impactOccurred(intensity: 1)
         }
     }
 

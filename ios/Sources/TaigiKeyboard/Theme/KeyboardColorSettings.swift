@@ -404,6 +404,10 @@ struct KeyboardColorSettings: Equatable {
     var candidateHighlightColor: CodableColor?
     /// User-picked color of what is chosen on the GoodTaigi grid while a key is held. nil = the
     /// fixed blue; a user theme keeps it nil until customized. Painted via `goodTaigiHighlight`.
+    var gridInk: CodableColor?
+    var gridMint: CodableColor?
+    var gridBead: CodableColor?
+    var gridEffect: Int?
     var goodTaigiHighlightColor: CodableColor?
 
     static let `default` = KeyboardColorSettings()
@@ -536,6 +540,10 @@ extension KeyboardColorSettings: Codable {
     /// surface now (USER 2026-09-19). Encoding writes only the current keys.
     private enum CodingKeys: String, CodingKey {
         case background, keyTextColor, normalKeyFillColor, specialKeyFillColor, candidateTextColor, candidateHighlightColor
+        case gridInk
+        case gridMint
+        case gridBead
+        case gridEffect
         case goodTaigiHighlightColor
         case legacyBackgroundColor = "backgroundColor"
         case legacyBackgroundGradient = "backgroundGradient"
@@ -548,6 +556,10 @@ extension KeyboardColorSettings: Codable {
         specialKeyFillColor = try container.decodeIfPresent(CodableColor.self, forKey: .specialKeyFillColor)
         candidateTextColor = try container.decodeIfPresent(CodableColor.self, forKey: .candidateTextColor)
         candidateHighlightColor = try container.decodeIfPresent(CodableColor.self, forKey: .candidateHighlightColor)
+        gridInk = try container.decodeIfPresent(CodableColor.self, forKey: .gridInk)
+        gridMint = try container.decodeIfPresent(CodableColor.self, forKey: .gridMint)
+        gridBead = try container.decodeIfPresent(CodableColor.self, forKey: .gridBead)
+        gridEffect = try container.decodeIfPresent(Int.self, forKey: .gridEffect)
         goodTaigiHighlightColor = try container.decodeIfPresent(CodableColor.self, forKey: .goodTaigiHighlightColor)
         // `try?`: a background `type` this build does not know (written by a newer build),
         // or a legacy gradient with too few stops, degrades to the next fallback instead
@@ -571,6 +583,10 @@ extension KeyboardColorSettings: Codable {
         try container.encodeIfPresent(specialKeyFillColor, forKey: .specialKeyFillColor)
         try container.encodeIfPresent(candidateTextColor, forKey: .candidateTextColor)
         try container.encodeIfPresent(candidateHighlightColor, forKey: .candidateHighlightColor)
+        try container.encodeIfPresent(gridInk, forKey: .gridInk)
+        try container.encodeIfPresent(gridMint, forKey: .gridMint)
+        try container.encodeIfPresent(gridBead, forKey: .gridBead)
+        try container.encodeIfPresent(gridEffect, forKey: .gridEffect)
         try container.encodeIfPresent(goodTaigiHighlightColor, forKey: .goodTaigiHighlightColor)
     }
 }
@@ -617,6 +633,10 @@ extension KeyboardColorSettings {
             keyTextColor: keyTextColor ?? UserThemeSeed.keyText,
             candidateTextColor: candidateTextColor ?? UserThemeSeed.candidateText,
             candidateHighlightColor: candidateHighlightColor,
+            gridInk: gridInk,
+            gridMint: gridMint,
+            gridBead: gridBead,
+            gridEffect: gridEffect,
             goodTaigiHighlightColor: goodTaigiHighlightColor,
         )
         seeded.keyFillColor = normalKeyFillColor ?? UserThemeSeed.keyFill

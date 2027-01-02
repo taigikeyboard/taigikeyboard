@@ -109,12 +109,17 @@ enum GoodTaigiKeyLabels {
         let isCaptioned = !labels[3].isEmpty && labels.indices.allSatisfy { $0 == 0 || $0 == 3 || labels[$0].isEmpty }
         let isLarge = !hasHints || isCaptioned
         // A key without hints reads like the other layouts' keys.
-        let tap = fontScale * min(isLarge ? 34 : 30, size.height * (isLarge ? 0.46 : 0.38))
+        let tap = fontScale * (["ABC", "123"].contains(labels[0]) ? 0.72 : labels[0] == "⇥" ? 0.83 : 1) * min(isLarge ? 34 : 30, size.height * (isLarge ? 0.46 : 0.38))
         let hint = tap * 0.58
         let fit = min(1, inner.height / (hasHints ? tap + (isCaptioned ? 1 : 2) * hint + captionGap : tap))
         let pairTop = (size.height - (tap + hint) * fit - captionGap) / 2
         return rows.enumerated().flatMap { index, slots -> [Placement] in
-            let sizes = slots.map { ($0 != 0 ? hint : labels[$0] == "斷" ? tap * 0.78 : tap) * fit }
+            let sizes = slots.map { slot -> CGFloat in
+                if slot == 0 {
+                    return (labels[slot] == "斷" ? tap * 0.78 : tap) * fit
+                }
+                return hint * fit * (["ㆴ", "ㆵ", "ㆻ", "ㆷ"].contains(labels[slot]) ? 0.82 : 1)
+            }
             let widths = zip(slots, sizes).map { labels[$0].isEmpty ? 0 : width($0, $1) }
             // The middle label stays centred, so both sides reserve the wider one.
             let side = max(widths[0], widths[2])

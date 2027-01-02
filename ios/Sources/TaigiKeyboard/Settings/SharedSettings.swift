@@ -255,7 +255,12 @@ final class SharedSettings {
     // Access via state.keyboardContext.settings.isAutocapitalizationEnabled
 
     var isAutoSpaceEnabled: Bool {
-        get { userDefaults.value(for: Self.isAutoSpaceEnabledKey) }
+        get {
+            if isGoodTaigiGridOn, !isSplitKeyboardShown, inputMode != .english, userDefaults.object(forKey: "autoSpaceEnabled") == nil, userDefaults.object(forKey: "gridFreshDefaults") != nil {
+                return true
+            }
+            return userDefaults.value(for: Self.isAutoSpaceEnabledKey)
+        }
         set { userDefaults.set(newValue, for: Self.isAutoSpaceEnabledKey) }
     }
 
@@ -574,11 +579,18 @@ final class SharedSettings {
 
     /// Whether the keyboard on screen is split, which shows the ordinary letters in place of the grid. Kept by
     /// `KeyboardViewController`; not stored. Mirrors Android `PrefHelper.isSplitKeyboardShown`.
+    var useGridPojDot: Bool {
+        inputMode == .poj && isGoodTaigiGridOn && !isSplitKeyboardShown && userDefaults.bool(forKey: "gridPojDot")
+    }
+
     var isSplitKeyboardShown = false
 
     /// `goodTaigi` is what the keyboard shows now, English included.
     private func showGoodTaigiGrid(_ isShown: Bool) {
         // Every App Group write wakes the extension's `syncSettings()`; skip an unchanged one.
+        if isShown, userDefaults.object(forKey: "goodTaigi") == nil {
+            userDefaults.set(true, forKey: "gridFreshDefaults")
+        }
         guard isGoodTaigiGridOn != isShown else { return }
         userDefaults.set(isShown, forKey: "goodTaigi")
     }

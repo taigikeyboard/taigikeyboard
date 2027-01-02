@@ -345,4 +345,22 @@ public interface GoodTaigiStrokeOrBuilder extends
    */
   com.google.protobuf.ByteString
       getCommittedBytes();
+
+  /**
+   * <code>bool direct_nn = 25;</code>
+   * @return The directNn.
+   */
+  boolean getDirectNn();
+
+  /**
+   * <code>bool direct_m = 26;</code>
+   * @return The directM.
+   */
+  boolean getDirectM();
+
+  /**
+   * <code>bool rime_gestures = 27;</code>
+   * @return The rimeGestures.
+   */
+  boolean getRimeGestures();
 }

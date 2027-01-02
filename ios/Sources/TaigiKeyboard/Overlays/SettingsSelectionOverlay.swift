@@ -198,6 +198,10 @@ struct SettingsSelectionOverlay: View {
                     ForEach(goodTaigiSwitches.rows(lang)) { row in
                         settingsToggle(row.label, isOn: row.isOn) { _ in }
                     }
+                    .alert(goodTaigiSwitches.explanation, isPresented: goodTaigiSwitches.alertVisible) {
+                        Button(action: { goodTaigiSwitches.accept() }) { Text(verbatim: "換") }
+                        Button(role: .cancel, action: {}) { Text(verbatim: "照舊") }
+                    }
 
                     sectionHeader(lang.string(.settingsFeedbackSectionTitle))
                     settingsToggle(lang.string(.settingsSoundFeedback), isOn: $isAudioFeedbackEnabled) {

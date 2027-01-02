@@ -48,10 +48,10 @@ class CustomLayoutService {
 
         var layout = converter.convert(keyDefs)
         if hasGoodTaigiKey {
-            insertGoodTaigiKey(in: &layout, config: config)
             if isSymbolPage {
                 replaceLettersKey(in: &layout)
             }
+            insertGoodTaigiKey(in: &layout, config: config)
         }
         return layout
     }
@@ -73,7 +73,12 @@ class CustomLayoutService {
         guard let row = layout.itemRows.indices.last,
               let column = layout.itemRows[row].firstIndex(where: { $0.action == .primary(.return) }) else { return }
         let key = KeyboardAction.goodTaigi.standardLayoutItem(for: config, width: .percentage(LayoutConstants.goodTaigiKey))
-        layout.itemRows[row].insert(key, at: column)
+        var page = key
+        if let index = layout.itemRows[row].firstIndex(where: { $0.action == .keyboardType(.numeric) || $0.action == .goodTaigiEnglish }) {
+            page.action = layout.itemRows[row][index].action
+            layout.itemRows[row][index].action = .goodTaigi
+        }
+        layout.itemRows[row].insert(page, at: column)
     }
 
     /// Makes `ABC` lead to English, at the same size.

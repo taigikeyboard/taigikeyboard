@@ -54,7 +54,13 @@ internal object GoodTaigiKeyLabels {
         // A line below the tap label and nothing around it: the two are centred as a pair.
         val isCaptioned = labels[3].isNotEmpty() && labels.withIndex().all { (slot, label) -> slot == 0 || slot == 3 || label.isEmpty() }
         // A key without hints reads like the other layouts' keys.
-        val tap = fontScale * if (hasHints && !isCaptioned) minOf(30f, size.height * 0.38f) else minOf(34f, size.height * 0.46f)
+        val tap = fontScale * (
+            when (labels[0]) {
+                "ABC", "123", "?123" -> .72f
+                "⇥" -> .83f
+                else -> 1f
+            }
+        ) * if (hasHints && !isCaptioned) minOf(30f, size.height * 0.38f) else minOf(34f, size.height * 0.46f)
         val hint = tap * 0.58f
         val fit = minOf(1f, innerHeight / if (hasHints) tap + (if (isCaptioned) 1 else 2) * hint + CAPTION_GAP else tap)
         val pairTop = (size.height - (tap + hint) * fit - CAPTION_GAP) / 2
@@ -62,7 +68,7 @@ internal object GoodTaigiKeyLabels {
             val sizes = slots.map {
                 (
                     if (it != 0) {
-                        hint
+                        if (labels[it] in listOf("ㆴ", "ㆵ", "ㆻ", "ㆷ")) hint * .82f else hint
                     } else if (labels[it] == "斷") {
                         tap * .78f
                     } else {

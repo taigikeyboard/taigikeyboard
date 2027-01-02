@@ -98,7 +98,7 @@ struct CandidateSuggestionsRow: View {
                             contentHasSubtitles: contentHasSubtitles,
                             isTPSLayout: isTPSLayout,
                             isSelected: selectedCandidateIndex == index,
-                            isFirstCandidate: index == 0,
+                            isFirstCandidate: index == 0 && selectedCandidateIndex <= 0,
                             onTap: onSuggestionTap,
                         )
                         .id("candidate_\(index)")
