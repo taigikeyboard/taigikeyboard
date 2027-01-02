@@ -1159,6 +1159,12 @@ public nonisolated struct Taigi_Engine_TpsManualConvert: Sendable {
   /// default 2-cycle (`ㄧ ↔ ㆪ`, with `ㆳ → ㄧ`).
   public var includeInnVariant: Bool = false
 
+  /// Bitmask of active standalone-key swap rules (`TpsManualConvertSwapRules`):
+  /// bit 0: `z` (`ㆷ→ㆠ`), bit 1: `g` (`ㆵ→ㆣ`), bit 2: `b` (`ㆻ→ㆡ`),
+  /// bit 3: `t` (`ㆴ→ㆢ`), bit 4: `p` (`ㄣㆬ→ㆰ`), bit 5: `'` (`、→ㆱ`),
+  /// bit 6: `ㄎㄫ→ㄎ` / `ㆭㄥ→ㄫㆭㄥ` (`ㄫ→ㆭ→ㄥ→ㄫ`).
+  public var swapRulesMask: UInt32 = 0
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -2858,7 +2864,7 @@ nonisolated extension Taigi_Engine_TpsCycleRing: SwiftProtobuf.Message, SwiftPro
 
 nonisolated extension Taigi_Engine_TpsManualConvert: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".TpsManualConvert"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}include_inn_variant\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}include_inn_variant\0\u{3}swap_rules_mask\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -2867,6 +2873,7 @@ nonisolated extension Taigi_Engine_TpsManualConvert: SwiftProtobuf.Message, Swif
       // enabled. https://github.com/apple/swift-protobuf/issues/1034
       switch fieldNumber {
       case 1: try { try decoder.decodeSingularBoolField(value: &self.includeInnVariant) }()
+      case 2: try { try decoder.decodeSingularUInt32Field(value: &self.swapRulesMask) }()
       default: break
       }
     }
@@ -2876,11 +2883,15 @@ nonisolated extension Taigi_Engine_TpsManualConvert: SwiftProtobuf.Message, Swif
     if self.includeInnVariant != false {
       try visitor.visitSingularBoolField(value: self.includeInnVariant, fieldNumber: 1)
     }
+    if self.swapRulesMask != 0 {
+      try visitor.visitSingularUInt32Field(value: self.swapRulesMask, fieldNumber: 2)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
   public static func ==(lhs: Taigi_Engine_TpsManualConvert, rhs: Taigi_Engine_TpsManualConvert) -> Bool {
     if lhs.includeInnVariant != rhs.includeInnVariant {return false}
+    if lhs.swapRulesMask != rhs.swapRulesMask {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

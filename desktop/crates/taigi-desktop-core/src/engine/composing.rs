@@ -125,6 +125,7 @@ pub fn tps_manual_convert(
     dispatch(
         composing_request::Method::TpsManualConvert(TpsManualConvert {
             include_inn_variant,
+            swap_rules_mask: 0,
         }),
         "composingTpsManualConvert",
         stamp,

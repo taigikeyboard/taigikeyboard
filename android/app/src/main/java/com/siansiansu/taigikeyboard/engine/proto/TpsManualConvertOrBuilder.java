@@ -20,4 +20,17 @@ public interface TpsManualConvertOrBuilder extends
    * @return The includeInnVariant.
    */
   boolean getIncludeInnVariant();
+
+  /**
+   * <pre>
+   * Bitmask of active standalone-key swap rules (`TpsManualConvertSwapRules`):
+   * bit 0: `z` (`ㆷ→ㆠ`), bit 1: `g` (`ㆵ→ㆣ`), bit 2: `b` (`ㆻ→ㆡ`),
+   * bit 3: `t` (`ㆴ→ㆢ`), bit 4: `p` (`ㄣㆬ→ㆰ`), bit 5: `'` (`、→ㆱ`),
+   * bit 6: `ㄎㄫ→ㄎ` / `ㆭㄥ→ㄫㆭㄥ` (`ㄫ→ㆭ→ㄥ→ㄫ`).
+   * </pre>
+   *
+   * <code>uint32 swap_rules_mask = 2;</code>
+   * @return The swapRulesMask.
+   */
+  int getSwapRulesMask();
 }

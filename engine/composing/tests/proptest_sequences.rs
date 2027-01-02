@@ -81,9 +81,12 @@ fn arb_intent() -> impl Strategy<Value = Intent> {
             .map(|ring| ring.iter().map(|m| m.to_string()).collect())
             .collect(),
         }),
-        any::<bool>().prop_map(|include_inn_variant| Intent::TpsManualConvert {
-            include_inn_variant,
-        }),
+        (any::<bool>(), 0u32..128).prop_map(|(include_inn_variant, swap_rules_mask)| {
+            Intent::TpsManualConvert {
+                include_inn_variant,
+                swap_rules_mask,
+            }
+        },),
         Just(Intent::CommitRaw),
         Just(Intent::Reset),
     ]

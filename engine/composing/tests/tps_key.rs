@@ -402,9 +402,19 @@ fn manual_convert_with_inn_variant(
     cfg: &AppConfig,
     include_inn_variant: bool,
 ) -> ComposingResponse {
+    manual_convert_with_rules(engine, cfg, include_inn_variant, 0)
+}
+
+fn manual_convert_with_rules(
+    engine: &mut Engine,
+    cfg: &AppConfig,
+    include_inn_variant: bool,
+    swap_rules_mask: u32,
+) -> ComposingResponse {
     requests::handle(
         &req(Method::TpsManualConvert(protos::engine::TpsManualConvert {
             include_inn_variant,
+            swap_rules_mask,
         })),
         engine,
         cfg,

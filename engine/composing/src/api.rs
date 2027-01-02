@@ -532,6 +532,8 @@ pub enum Intent {
     TpsManualConvert {
         /// When true, `ㄧ` cycles through `ㆳ` (`ㄧ → ㆪ → ㆳ → ㄧ`).
         include_inn_variant: bool,
+        /// Bitmask of active standalone-key swap rules (`TpsManualConvertSwapRules`).
+        swap_rules_mask: u32,
     },
     /// Composing caret — step one char inside the pending tail, one word over
     /// a converted word, or jump to the tail's start / end; see the
